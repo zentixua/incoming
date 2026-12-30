@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.nuclear;
 
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -12,6 +13,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -97,6 +99,29 @@ public final class FlashAftermath {
 
     // ---------------------------------------------------------------- EMP
 
+    private static final byte[] NONE = {};
+    /** Chunks looked through while the missile flies: their sections with lamps ({@link Emp#lamps}). */
+    private static final Long2ObjectOpenHashMap<byte[]> LOOKED = new Long2ObjectOpenHashMap<>();
+    /** Chunks looked through a tick: the default view in four seconds, the farthest in the half minute of a fall. */
+    private static final int LOOKS = 8;
+    private static int looked;
+
+    /** A burst is on its way: the next chunks of the view. */
+    static void foretell(ClientLevel level, Vec3 cam) {
+        int view = Minecraft.getInstance().options.getEffectiveRenderDistance(), wide = 2 * view + 1;
+        for (int n = 0; n < LOOKS && looked < wide * wide; n++, looked++) {
+            int cx = (Mth.floor(cam.x) >> 4) - view + looked % wide, cz = (Mth.floor(cam.z) >> 4) - view + looked / wide;
+            LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+            if (chunk != null) LOOKED.put(ChunkPos.asLong(cx, cz), Emp.lamps(chunk));
+        }
+    }
+
+    /** No burst is on its way. */
+    static void forget() {
+        looked = 0;
+        LOOKED.clear();
+    }
+
     /**
      * Search sections near the camera for lamps, nearest first, and arcs: each found lamp gets its discharges immediately. Searching the
      * entire render distance takes longer than the wave (a global section palette always answers "maybe" to "is there a lamp"), so
@@ -108,6 +133,18 @@ public final class FlashAftermath {
         private final List<long[]> sections = new ArrayList<>();
         private final List<Arc> arcs = new ArrayList<>();
         private int next;
+
+        /** Sections of it that may have a lit lamp, by number from the lowest. */
+        private static byte[] lamps(LevelChunk chunk) {
+            LevelChunkSection[] secs = chunk.getSections();
+            byte[] out = NONE;
+            for (int i = 0; i < secs.length; i++) {
+                if (secs[i].hasOnlyAir() || !secs[i].getStates().maybeHas(FlashAftermath::lit)) continue;
+                out = java.util.Arrays.copyOf(out, out.length + 1);
+                out[out.length - 1] = (byte) i;
+            }
+            return out;
+        }
 
         Emp(Detonation d, double radius, ClientLevel level) {
             this.d = d;
@@ -121,11 +158,8 @@ public final class FlashAftermath {
                     if (!Outage.covers(d.burst().x, d.burst().z, radius, Districts.of(cx, cz))) continue;
                     LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
                     if (chunk == null) continue;
-                    LevelChunkSection[] secs = chunk.getSections();
-                    for (int i = 0; i < secs.length; i++) {
-                        if (secs[i].hasOnlyAir() || !secs[i].getStates().maybeHas(FlashAftermath::lit)) continue;
-                        sections.add(new long[]{cx, i, cz});
-                    }
+                    byte[] known = LOOKED.get(ChunkPos.asLong(cx, cz));
+                    for (byte i : known != null ? known : lamps(chunk)) sections.add(new long[]{cx, i & 0xFF, cz});
                 }
             }
             sections.sort(Comparator.comparingDouble(s -> Math.hypot((s[0] << 4) + 8 - cam.x, (s[2] << 4) + 8 - cam.z)));

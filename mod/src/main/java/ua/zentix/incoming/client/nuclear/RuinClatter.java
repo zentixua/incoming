@@ -149,6 +149,31 @@ final class RuinClatter {
         standing.subList(0, done).clear();
     }
 
+    /** A chunk's ruins of {@code d}, their wind and their sounds, thrown away: run in the background at world entry ({@link ClientNuclear#warm}), or the first chunks of a session's first burst go through code Java has not compiled. */
+    static void warm(Detonation d) {
+        List<S2C.NukeDebris.Piece> pieces = new ArrayList<>();
+        double[] kg = new double[64];
+        for (int i = 0; i < kg.length; i++) {
+            pieces.add(new S2C.NukeDebris.Piece(new BlockPos(300 + i % 16, 70 + i % 5, i / 4), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()));
+            kg[i] = i % 6 == 0 ? -25 : 2300;
+        }
+        WaveEvents events = new WaveEvents();
+        RuinClatter ruins = new RuinClatter(d, Runnable::run, null);
+        Clatter out = new Clatter(new ua.zentix.base.api.sound.Spectrum[]{Sources.RUIN_GLASS.spectrum(), Sources.RUIN_CLATTER.spectrum()});
+        events.receive(new S2C.NukeDebris(d.id(), pieces, 200), 0, 0, p -> d.arrivalTicks(Math.sqrt(p.pos().distToCenterSqr(d.burst()))));
+        List<Clatter.Play> heard = new ArrayList<>();
+        double[] air = new double[3];
+        for (int t = 0; t < 60; t++) {
+            int now = t;
+            events.drain(t, () -> true, (batch, some) -> {
+                ruins.add(batch, some, java.util.Arrays.copyOf(kg, some.size()));
+                for (S2C.NukeDebris.Piece p : some) BlastGust.of(d, Vec3.atCenterOf(p.pos()), () -> now).at(p.pos().getX() + 1, p.pos().getY(), p.pos().getZ(), air);
+            }, null);
+            ruins.tick(t, t, new Vec3(500, 66, 0), p -> 64, out, () -> true);
+            out.tick(t, 500, 66, 0, ua.zentix.base.api.sound.Propagation.Weather.NIGHT, heard);
+        }
+    }
+
     private final double[] watts = new double[Clatter.WAVE_KINDS], seconds = new double[Clatter.WAVE_KINDS], x = new double[Clatter.WAVE_KINDS],
             y = new double[Clatter.WAVE_KINDS], z = new double[Clatter.WAVE_KINDS];
 

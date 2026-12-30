@@ -752,11 +752,14 @@ public final class ClientNuclear {
             boolean surface = i % 2 == 0;
             // each round another one: a detonation's own tables are kept
             Detonation d = new Detonation(-1 - i, new Vec3(0, surface ? 64 : 564, 0), 64, 15, surface, 0, 0, 5, 20_000, 0, 1, false, 1);
+            WaveLayers.fresh(d);
             new BlastWall(d);
             if (i == 0) CondensationRings.warm();
             new CondensationRings(d, 63);
             PallGround.warm(d, new PallField(d));
             GroundTremble.warm(d);
+            new FireField(d);
+            RuinClatter.warm(d);
             NuclearHaze.wave(d, false);
             Mushroom.of(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0, surface ? Ground.TURF : Ground.WATER);
             Mushroom.cap(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0);
@@ -900,6 +903,7 @@ public final class ClientNuclear {
         CLOCK.tick(now);
         ClientClock.tick(level, mc.isPaused());
         APPROACHES.tick();
+        Foretold.tick(level, APPROACHES);
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         GroundChanges.tick();
         Sightline.Heights heights = ground(level);

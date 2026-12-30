@@ -252,7 +252,8 @@ public final class NearLitter {
                 // law once per distance and dynamic-pressure fraction step (loose-soil entrainment integral ~6 μs per site, with up to
                 // a thousand sites per blast): ShockAtBody depends only on distance, tuft and grit on material, rather than size
                 int ri = (int) Math.round(slant / SLANT_STEP), ai = (int) Math.round(along / ALONG_STEP);
-                long key = ((long) ri << 16) | ((long) ai << 8) | ((long) surfaceIndex(c.surface) << 1) | (c.kind == Fragments.Kind.LEAF ? 1 : 0);
+                // a nuclear front is as strong all round the eye, it only comes later ({@link ShockAtBody#arriving}): one law for it, not one for every step of distance
+                long key = ((long) (gust != null ? 0 : ri) << 16) | ((long) ai << 8) | ((long) surfaceIndex(c.surface) << 1) | (c.kind == Fragments.Kind.LEAF ? 1 : 0);
                 ShockAtBody shock = shocks.get(ri);
                 if (shock == null) shocks.put(ri, shock = front.apply(ri * SLANT_STEP));
                 LocalLitter.Lift lift = lifts.get(key);

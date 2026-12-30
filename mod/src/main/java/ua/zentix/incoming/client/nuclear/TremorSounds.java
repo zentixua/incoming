@@ -96,8 +96,11 @@ final class TremorSounds {
             if (TremorLaw.passes(last, t, g.frontAt())) push(ModSounds.NUKE_PUSH_OVER.get(), ear, 1, touch * TremorLaw.over(g.frontMps(), open));
         }
         if (!any && rings == 0 && loose == 0 && FALLING.isEmpty()) {
-            homes.clear();
-            scanned = 0;
+            if (Foretold.rattles()) search(level, ear, true);
+            else {
+                homes.clear();
+                scanned = 0;
+            }
             clock = 0;
             silent();
             return;
@@ -170,7 +173,8 @@ final class TremorSounds {
     @Nullable private static Vec3 from;
     private static int scanned;
 
-    private static void rattle(ClientLevel level, Vec3 ear, double panes, boolean may) {
+    /** Looks round for them, a share a tick. */
+    private static void search(ClientLevel level, Vec3 ear, boolean may) {
         if (may && (from == null || scanned == 0 || from.distanceTo(ear) > ACROSS / 2.0)) {
             // a search once begun is finished: who flies on would never see its end
             if (from == null || scanned == 0 || scanned >= CELLS) {
@@ -200,6 +204,10 @@ final class TremorSounds {
             }
             if (scanned >= CELLS) homes = found;
         }
+    }
+
+    private static void rattle(ClientLevel level, Vec3 ear, double panes, boolean may) {
+        search(level, ear, may);
         if (panes <= 0) {
             // led to silence, not dropped: a loop counts its pause before a new start only while it is led
             for (FlashSounds.Loop l : LOOSE) l.play(ear, ear, 0, 1, 1);
