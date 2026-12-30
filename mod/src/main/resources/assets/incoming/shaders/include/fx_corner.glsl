@@ -108,7 +108,7 @@ void layerCorner(bool tube, vec3 place) {
         light.rgb *= mix(vec3(1.0), FxSkyFix, float(UV2.y) / 240.0);
         // Add fireball light to the lightmap relative to open-sky light on screen, capped at daylight brightness.
         // The screen cannot show more; self-lit material (FULL_BRIGHT) does not receive it.
-        vec3 add = balls(Position / unfold, 0.0);
+        vec3 add = balls(Position / unfold);
         add += firelight(Sampler7, PallFireAt0, PallFire0, Position / unfold) + firelight(Sampler8, PallFireAt1, PallFire1, Position / unfold);
         light.rgb += add / max(1.0, dot(add, LUMA));
     }

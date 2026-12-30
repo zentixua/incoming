@@ -14,6 +14,8 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.client.far.FarView;
+import ua.zentix.incoming.client.matter.Detonated;
+import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.incoming.client.nuclear.NukePall;
 import ua.zentix.scene.light.Daylight;
 import ua.zentix.scene.light.Sight;
@@ -104,6 +106,7 @@ final class TubePass {
         s.safeGetUniform("TubeAir").set(a[0], a[1], a[2], a[3]);
         s.safeGetUniform("TubeHaze").set(haze[0], haze[1], haze[2], 0f);
         s.safeGetUniform("TubeNear").set(near[0], near[1], near[2], near[3]);
+        s.safeGetUniform("TubeMost").set((float) (Detonated.FAR * NukeLight.ceiling(Double.MAX_VALUE)));
         s.safeGetUniform("TubeFog").set(thick[0], thick[1], thick[2], 0f);
     }
 

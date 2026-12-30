@@ -117,6 +117,20 @@ public final class Buildings {
         return t;
     }
 
+    /** A mountain of rock under soil, 160 x 160 and up to some 70 high, riddled with caves as the game digs them: most of it lies on no land right under it, and is land all the same. */
+    public static Town mountain() {
+        Town t = new Town();
+        t.ground = Stuffs.ROCK;
+        for (int x = 0; x < 160; x++) for (int z = 0; z < 160; z++) {
+            int top = (int) (48 + 14 * Math.sin(x * .05) * Math.cos(z * .045) + 6 * Math.sin(x * .13 + z * .11));
+            for (int y = 0; y <= top; y++) {
+                double hollow = Math.sin(x * .19 + y * .07) + Math.sin(z * .17 - y * .11) + Math.sin(y * .31 + x * .05 + z * .04);
+                if (hollow < 0.6 || y > top - 4) t.set(x, y, z, y > top - 3 ? Stuffs.SOIL : Stuffs.ROCK);
+            }
+        }
+        return t;
+    }
+
     public static int height(int x, int z) {
         return (int) (12 + 7 * Math.sin(x * .11) * Math.cos(z * .09) + 3 * Math.sin(x * .31 + z * .23));
     }

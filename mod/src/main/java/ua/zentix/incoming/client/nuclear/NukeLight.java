@@ -95,7 +95,7 @@ public final class NukeLight {
      * Time constant of that slow adaptation (presentation, est.): a flash under a second long (15 kt) keeps nearly the square
      * root, a pulse of seconds (100 kt and more) is followed to {@link #FOLLOW_LASTING} within a few seconds.
      */
-    static final double SLOW_UP_S = 4.0;
+    public static final double SLOW_UP_S = 4.0;
     /** {@link FarView#ambient} of a clear night: the one-exposure change fades out toward it (night stays as it was). */
     static final double NIGHT_AMBIENT = 0.17;
     /**
@@ -248,7 +248,7 @@ public final class NukeLight {
      * The light counts as lasting while it stands over the daylight by more than this, ln(1/r) (est.: a tenth brighter than
      * the day; below that the frame's exposure is within 8 % of the unflashed one whatever the follow share).
      */
-    static final double ABOVE_DAY = 0.1;
+    public static final double ABOVE_DAY = 0.1;
 
     /**
      * The slow adaptation a after dt seconds under a light x = ln(1/r) over the daylight: it grows while the light lasts and
@@ -329,12 +329,12 @@ public final class NukeLight {
     }
 
     /** Daylight share of the sky's ambient light: 1 by day, 0 at a clear night or darker. */
-    static double dayShare(double ambient) {
+    public static double dayShare(double ambient) {
         return Math.clamp((ambient - NIGHT_AMBIENT) / (1 - NIGHT_AMBIENT), 0, 1);
     }
 
     /** Flash exposure against the unflashed one, r ≤ 1. */
-    static double ratio(double exposure, double bodyExposure) {
+    public static double ratio(double exposure, double bodyExposure) {
         return Math.min(1, exposure / Math.max(bodyExposure, 1e-30));
     }
 
@@ -345,7 +345,7 @@ public final class NukeLight {
      * as before. The ball's light is in eye units (× E = E0·r): at the frame's exposure E0·(daylight gain) it is × (daylight
      * gain) / r^day, and the change fades out with day.
      */
-    static double ballGain(double ratio, double day, double slow, double shown) {
+    public static double ballGain(double ratio, double day, double slow, double shown) {
         return daylightGain(ratio, day, slow, shown) * Math.pow(Math.max(ratio, 1e-30), -day);
     }
 
@@ -354,7 +354,7 @@ public final class NukeLight {
      * r^(f·day), f moving from {@link #FOLLOW_DAY} to {@link #FOLLOW_LASTING} with the slow adaptation's share, and less where that leaves what the picture shows far over white
      * ({@link #BLINDING}); {@code shown}: how much of the light the land on it gives back, a field's 1 ({@link #FIELD}).
      */
-    static double daylightGain(double ratio, double day, double slow, double shown) {
+    public static double daylightGain(double ratio, double day, double slow, double shown) {
         double f = FOLLOW_DAY + (FOLLOW_LASTING - FOLLOW_DAY) * Math.clamp(slow, 0, 1), r = Math.max(Math.min(ratio, 1), 1e-30), gain = Math.pow(r, f * day);
         // what faces the ball stands at so many whites; where that of it which the land gives back is far over white the frame follows the rest of the way
         return gain / (1 + (gain * Math.pow(r, -day) - 1) * shown / BLINDING);

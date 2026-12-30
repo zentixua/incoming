@@ -131,4 +131,21 @@ class KeptTest {
         // nought of either sign
         for (int i = 0; i < kept.n; i++) assertEquals(kept.u[i] + 0.0, rested.u[i] + 0.0, 0, "block " + i);
     }
+
+    /**
+     * Whether rock over caves goes on far enough to be land is known from the block beside it: a look at a mountainside after a pile of charges begins at thousands of its blocks, and every one of them went over
+     * hundreds of others for that, two thirds of all the time its laws took.
+     */
+    @Test
+    void aMountainOverCavesIsGoneOverOnce() {
+        Town t = Buildings.mountain();
+        Frame.Ground ground = new Frame.Ground(t);
+        int asked = 0, land = 0;
+        for (int x = 50; x < 110; x++) for (int z = 50; z < 110; z++) for (int y = 40; y < 70; y++) if (t.at(x, y, z).natural()) {
+            asked++;
+            if (ground.is(x, y, z)) land++;
+        }
+        assertTrue(land > asked / 2, land + " of " + asked + " are land");
+        assertTrue(ground.walked < 4L * asked, ground.walked + " blocks gone over for " + asked);
+    }
 }
