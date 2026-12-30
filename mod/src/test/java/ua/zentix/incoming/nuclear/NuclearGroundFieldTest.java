@@ -70,7 +70,7 @@ class NuclearGroundFieldTest {
         NuclearEvents events = new NuclearEvents();
         Detonation d = surface(events.nextId());
         events.add(d, 0, 0);
-        events.prune(x -> NuclearEvents.FORGET_AFTER_S + 1);
+        events.prune(x -> NuclearEvents.FORGET_AFTER_S + 1, x -> false);
         assertTrue(events.groundFields().isEmpty() && events.past().contains(d) && events.history(d) == null);
     }
 

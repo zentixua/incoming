@@ -69,21 +69,21 @@ class VoxyColumnsTest {
     void groundAtBlockLevelIsExact() {
         int[] c = new Stack(0).put(3, 4, 63, STONE).put(3, 4, 64, GRASS).summarize(9, -2);
         int v = at(c, 3, 4);
-        assertTrue(LssColumns.present(v));
-        assertEquals(65, LssColumns.height(v), "first air over the grass");
-        assertEquals(MapColor.GRASS.id, LssColumns.color(v));
-        assertEquals(0, LssColumns.waterDepth(v));
-        assertFalse(LssColumns.present(at(c, 0, 0)), "column where Voxy saw nothing - unknown");
+        assertTrue(Column.present(v));
+        assertEquals(65, Column.height(v), "first air over the grass");
+        assertEquals(MapColor.GRASS.id, Column.color(v));
+        assertEquals(0, Column.waterDepth(v));
+        assertFalse(Column.present(at(c, 0, 0)), "column where Voxy saw nothing - unknown");
     }
 
     @Test
     void plantsDoNotStopTheHeightmapButGlassKeepsTheColourBelow() {
         int[] c = new Stack(0).put(1, 1, 64, GRASS).put(1, 1, 65, TALL_GRASS)
                 .put(2, 2, 70, STONE).put(2, 2, 71, GLASS).summarize(9, -2);
-        assertEquals(65, LssColumns.height(at(c, 1, 1)), "grass does not hold MOTION_BLOCKING");
-        assertEquals(MapColor.GRASS.id, LssColumns.color(at(c, 1, 1)));
-        assertEquals(71, LssColumns.height(at(c, 2, 2)), "under the glass there is a stone, like a layer of chunks");
-        assertEquals(MapColor.STONE.id, LssColumns.color(at(c, 2, 2)));
+        assertEquals(65, Column.height(at(c, 1, 1)), "grass does not hold MOTION_BLOCKING");
+        assertEquals(MapColor.GRASS.id, Column.color(at(c, 1, 1)));
+        assertEquals(71, Column.height(at(c, 2, 2)), "under the glass there is a stone, like a layer of chunks");
+        assertEquals(MapColor.STONE.id, Column.color(at(c, 2, 2)));
     }
 
     @Test
@@ -91,7 +91,7 @@ class VoxyColumnsTest {
         Stack s = new Stack(0);
         for (int y = 60; y < 70; y++) s.put(0, 0, y, GLASS);
         s.put(0, 0, 59, STONE);
-        assertFalse(LssColumns.present(at(s.summarize(9, -2), 0, 0)));
+        assertFalse(Column.present(at(s.summarize(9, -2), 0, 0)));
     }
 
     @Test
@@ -101,19 +101,19 @@ class VoxyColumnsTest {
         s.put(6, 6, 10, SAND);
         for (int y = 11; y <= 40; y++) s.put(6, 6, y, WATER);
         int[] c = s.summarize(9, -2);
-        assertEquals(99, LssColumns.height(at(c, 5, 5)));
-        assertEquals(MapColor.WATER.id, LssColumns.color(at(c, 5, 5)));
-        assertEquals(8, LssColumns.waterDepth(at(c, 5, 5)));
-        assertEquals(LssColumns.MAX_WATER_DEPTH, LssColumns.waterDepth(at(c, 6, 6)), "deeper 16 - the same");
+        assertEquals(99, Column.height(at(c, 5, 5)));
+        assertEquals(MapColor.WATER.id, Column.color(at(c, 5, 5)));
+        assertEquals(8, Column.waterDepth(at(c, 5, 5)));
+        assertEquals(Column.MAX_WATER_DEPTH, Column.waterDepth(at(c, 6, 6)), "deeper 16 - the same");
     }
 
     @Test
     void coarseLevelTakesTheMiddleOfTheVoxel() {
         // level 2: voxel 4 block; top of the grass - somewhere from 65 to 68 block, middle - 66
         int[] c = new Stack(2).put(0, 0, 64, GRASS).put(1, 0, 60, SAND).put(1, 0, 64, WATER).put(1, 0, 68, WATER).summarize(2, -1);
-        assertEquals(66, LssColumns.height(at(c, 0, 0)));
-        assertEquals(VoxyColumns.height(2, 68), LssColumns.height(at(c, 1, 0)));
-        assertEquals(8, LssColumns.waterDepth(at(c, 1, 0)), "two voxels of water per 4 block");
+        assertEquals(66, Column.height(at(c, 0, 0)));
+        assertEquals(VoxyColumns.height(2, 68), Column.height(at(c, 1, 0)));
+        assertEquals(8, Column.waterDepth(at(c, 1, 0)), "two voxels of water per 4 block");
         // level 4: voxel 16 blocks - middle, error up to 8 blocks
         assertEquals(64 + 8, VoxyColumns.height(4, 64));
         assertEquals(65, VoxyColumns.height(0, 64));
@@ -141,14 +141,14 @@ class VoxyColumnsTest {
     @Test
     void canopyGroundUnderLeaves() {
         int[] c = new Stack(0).put(3, 4, 30, SOIL).put(3, 4, 32, LEAF).put(3, 4, 33, LEAF).put(5, 4, 30, SOIL).summarize(9, -2);
-        TerrainSource.Column crown = LssColumns.column(at(c, 3, 4));
-        assertEquals(34, crown.height());
-        assertEquals(3, crown.canopy());
-        assertEquals(31, crown.ground());
-        assertEquals(0, LssColumns.column(at(c, 5, 4)).canopy());
+        int crown = at(c, 3, 4);
+        assertEquals(34, Column.height(crown));
+        assertEquals(3, Column.canopy(crown));
+        assertEquals(31, Column.ground(crown));
+        assertEquals(0, Column.canopy(at(c, 5, 4)));
         // leaves with nothing under them in the sections read: the ground is unknown
         int[] open = new Stack(0).put(3, 4, 40, LEAF).summarize(9, 1);
-        assertTrue(Double.isNaN(LssColumns.column(at(open, 3, 4)).ground()));
+        assertTrue(Double.isNaN(Column.ground(at(open, 3, 4))));
     }
 
     /**
@@ -159,9 +159,9 @@ class VoxyColumnsTest {
     void coarseCanopyNeedsAnAirGap() {
         // level 2 (4-block voxels): ground voxel at 28-31, air 32-35, leaves 36-39
         int[] gap = new Stack(2).put(3, 4, 28, SOIL).put(3, 4, 36, LEAF).summarize(9, -2);
-        TerrainSource.Column c = LssColumns.column(at(gap, 3, 4));
-        assertEquals(32, c.ground(), "the ground voxel's top");
+        int c = at(gap, 3, 4);
+        assertEquals(32, Column.ground(c), "the ground voxel's top");
         int[] mixed = new Stack(2).put(3, 4, 28, SOIL).put(3, 4, 32, LEAF).summarize(9, -2);
-        assertTrue(Double.isNaN(LssColumns.column(at(mixed, 3, 4)).ground()), "no gap: unknown");
+        assertTrue(Double.isNaN(Column.ground(at(mixed, 3, 4))), "no gap: unknown");
     }
 }

@@ -74,29 +74,29 @@ class LssColumnsTest {
     }
 
     @Nullable
-    private static TerrainSource.Column top(LssColumns.Section[] sections, int minSection, int x, int z) {
-        return LssColumns.column(LssColumns.summarize(minSection, sections)[z * 16 + x]);
+    private static int top(LssColumns.Section[] sections, int minSection, int x, int z) {
+        return LssColumns.summarize(minSection, sections)[z * 16 + x];
     }
 
     /** Earth: height - the first air above the top block (like a height map), color - its color on the map. */
     @Test
     void groundTopAndColour() {
         var s = column(-4, 12, 3, 5, 60, Blocks.STONE.defaultBlockState(), Blocks.DIRT.defaultBlockState(), Blocks.GRASS_BLOCK.defaultBlockState());
-        TerrainSource.Column c = top(s, -4, 3, 5);
-        assertEquals(63, c.height());
-        assertEquals(MapColor.GRASS, c.color());
-        assertEquals(0, c.waterDepth());
-        assertNull(top(s, -4, 4, 5), "column without blocks - unknown");
+        int c = top(s, -4, 3, 5);
+        assertEquals(63, Column.height(c));
+        assertEquals(MapColor.GRASS.id, Column.color(c));
+        assertEquals(0, Column.waterDepth(c));
+        assertEquals(0, top(s, -4, 4, 5), "column without blocks - unknown");
     }
 
     /** Grass and flowers do not hold the MOTION_BLOCKING height map (the layer of chunks takes it): the top is the block below them; holds foliage. */
     @Test
     void plantsDoNotCountLeavesDo() {
         var grass = column(0, 8, 0, 0, 64, Blocks.DIRT.defaultBlockState(), Blocks.SHORT_GRASS.defaultBlockState());
-        assertEquals(65, top(grass, 0, 0, 0).height());
-        assertEquals(MapColor.DIRT, top(grass, 0, 0, 0).color());
+        assertEquals(65, Column.height(top(grass, 0, 0, 0)));
+        assertEquals(MapColor.DIRT.id, Column.color(top(grass, 0, 0, 0)));
         var tree = column(0, 8, 0, 0, 64, Blocks.DIRT.defaultBlockState(), Blocks.OAK_LOG.defaultBlockState(), Blocks.OAK_LEAVES.defaultBlockState());
-        assertEquals(67, top(tree, 0, 0, 0).height(), "crown - a barrier to rays");
+        assertEquals(67, Column.height(top(tree, 0, 0, 0)), "crown - a barrier to rays");
     }
 
     /**
@@ -110,30 +110,30 @@ class LssColumnsTest {
         var leaves = Blocks.OAK_LEAVES.defaultBlockState();
         var beside = column(0, 8, 0, 0, 64, Blocks.DIRT.defaultBlockState(), Blocks.GRASS_BLOCK.defaultBlockState(), air, air, air, air,
                 leaves, leaves, leaves);
-        TerrainSource.Column c = top(beside, 0, 0, 0);
-        assertEquals(73, c.height());
-        assertEquals(7, c.canopy());
-        assertEquals(66, c.ground(), "the grass under the crown");
+        int c = top(beside, 0, 0, 0);
+        assertEquals(73, Column.height(c));
+        assertEquals(7, Column.canopy(c));
+        assertEquals(66, Column.ground(c), "the grass under the crown");
         var log = Blocks.OAK_LOG.defaultBlockState();
         var trunk = column(0, 8, 0, 0, 64, Blocks.DIRT.defaultBlockState(), Blocks.GRASS_BLOCK.defaultBlockState(), log, log, log, log,
                 leaves, leaves, leaves);
-        assertEquals(70, top(trunk, 0, 0, 0).ground(), "the log's top");
+        assertEquals(70, Column.ground(top(trunk, 0, 0, 0)), "the log's top");
         var field = column(0, 8, 0, 0, 64, Blocks.DIRT.defaultBlockState(), Blocks.GRASS_BLOCK.defaultBlockState());
-        assertEquals(0, top(field, 0, 0, 0).canopy());
-        assertEquals(66, top(field, 0, 0, 0).ground());
+        assertEquals(0, Column.canopy(top(field, 0, 0, 0)));
+        assertEquals(66, Column.ground(top(field, 0, 0, 0)));
         // a column saved before canopies were measured: leaves on top, ground unknown
-        int old = LssColumns.pack(73, MapColor.PLANT.id, 0);
-        assertTrue(Double.isNaN(LssColumns.column(old).ground()));
-        assertEquals(66, LssColumns.column(LssColumns.pack(66, MapColor.GRASS.id, 0)).ground(), "no leaves: the top");
+        int old = Column.pack(73, MapColor.PLANT.id, 0);
+        assertTrue(Double.isNaN(Column.ground(old)));
+        assertEquals(66, Column.ground(Column.pack(66, MapColor.GRASS.id, 0)), "no leaves: the top");
     }
 
     /** The glass holds a height map, but it has no color on the map: the color and height of the first block with the color below it. */
     @Test
     void colourlessTopLooksBelow() {
         var s = column(0, 8, 0, 0, 70, Blocks.STONE.defaultBlockState(), Blocks.GLASS.defaultBlockState());
-        TerrainSource.Column c = top(s, 0, 0, 0);
-        assertEquals(71, c.height());
-        assertEquals(MapColor.STONE, c.color());
+        int c = top(s, 0, 0, 0);
+        assertEquals(71, Column.height(c));
+        assertEquals(MapColor.STONE.id, Column.color(c));
     }
 
     /** Water: depth to the bottom, no more than 16; through the empty section (LSS does not send it) the top is located. */
@@ -141,38 +141,38 @@ class LssColumnsTest {
     void waterDepthAndGaps() {
         var pond = column(0, 8, 2, 2, 60, Blocks.SAND.defaultBlockState(), Blocks.WATER.defaultBlockState(), Blocks.WATER.defaultBlockState(),
                 Blocks.WATER.defaultBlockState());
-        TerrainSource.Column c = top(pond, 0, 2, 2);
-        assertEquals(64, c.height());
-        assertEquals(MapColor.WATER, c.color());
-        assertEquals(3, c.waterDepth());
+        int c = top(pond, 0, 2, 2);
+        assertEquals(64, Column.height(c));
+        assertEquals(MapColor.WATER.id, Column.color(c));
+        assertEquals(3, Column.waterDepth(c));
         BlockState[] sea = new BlockState[30];
         java.util.Arrays.fill(sea, Blocks.WATER.defaultBlockState());
         sea[0] = Blocks.SAND.defaultBlockState();
-        assertEquals(LssColumns.MAX_WATER_DEPTH, top(column(0, 8, 0, 0, 30, sea), 0, 0, 0).waterDepth());
+        assertEquals(Column.MAX_WATER_DEPTH, Column.waterDepth(top(column(0, 8, 0, 0, 30, sea), 0, 0, 0)));
         // stone in section 0, section 1 empty (null), foliage in section 2
         var gap = column(0, 4, 1, 1, 5, Blocks.STONE.defaultBlockState());
         var leaves = column(0, 4, 1, 1, 40, Blocks.OAK_LEAVES.defaultBlockState());
         gap[2] = leaves[2];
-        assertEquals(41, top(gap, 0, 1, 1).height());
+        assertEquals(41, Column.height(top(gap, 0, 1, 1)));
     }
 
     /** Below zero and high - loss-free packaging; nothing - 0. */
     @Test
     void packing() {
-        int p = LssColumns.pack(-63, MapColor.DEEPSLATE.id, 0);
-        assertTrue(LssColumns.present(p));
-        assertEquals(-63, LssColumns.height(p));
-        assertEquals(MapColor.DEEPSLATE.id, LssColumns.color(p));
-        p = LssColumns.pack(320, MapColor.WATER.id, 16);
-        assertEquals(320, LssColumns.height(p));
-        assertEquals(16, LssColumns.waterDepth(p));
-        assertFalse(LssColumns.present(0));
-        assertNull(LssColumns.column(0));
+        int p = Column.pack(-63, MapColor.DEEPSLATE.id, 0);
+        assertTrue(Column.present(p));
+        assertEquals(-63, Column.height(p));
+        assertEquals(MapColor.DEEPSLATE.id, Column.color(p));
+        p = Column.pack(320, MapColor.WATER.id, 16);
+        assertEquals(320, Column.height(p));
+        assertEquals(16, Column.waterDepth(p));
+        assertFalse(Column.present(0));
+        assertTrue(Double.isNaN(Column.ground(0)));
     }
 
     private static int[] chunk(int base) {
         int[] c = new int[LssColumns.FULL];
-        for (int i = 0; i < c.length; i++) c[i] = LssColumns.pack(base + i, MapColor.STONE.id, 0);
+        for (int i = 0; i < c.length; i++) c[i] = Column.pack(base + i, MapColor.STONE.id, 0);
         return c;
     }
 
@@ -312,14 +312,14 @@ class LssColumnsTest {
             int[] truth = summary(sections);
             for (int i = 0; i < truth.length; i++) {
                 String at = "left " + left + ", from section " + sent.getFirst().y() + ", column " + (i & 15) + " " + (i >> 4);
-                assertEquals(LssColumns.height(truth[i]), LssColumns.height(now[i]), at);
-                assertEquals(LssColumns.waterDepth(truth[i]), LssColumns.waterDepth(now[i]), at);
-                assertTrue(LssColumns.present(now[i]), at);
+                assertEquals(Column.height(truth[i]), Column.height(now[i]), at);
+                assertEquals(Column.waterDepth(truth[i]), Column.waterDepth(now[i]), at);
+                assertTrue(Column.present(now[i]), at);
                 // the ground a bridge hid is not in the copy where it starts right over it: its height is known, its colour is not
-                if ((i & 15) < 8 || (i >> 4) >= 3) assertEquals(LssColumns.color(truth[i]), LssColumns.color(now[i]), at);
+                if ((i & 15) < 8 || (i >> 4) >= 3) assertEquals(Column.color(truth[i]), Column.color(now[i]), at);
             }
-            assertEquals(101, LssColumns.height(whole[12 * 16 + 12]));
-            assertEquals(left + 1, LssColumns.height(now[12 * 16 + 12]));
+            assertEquals(101, Column.height(whole[12 * 16 + 12]));
+            assertEquals(left + 1, Column.height(now[12 * 16 + 12]));
         }
     }
 
@@ -330,8 +330,8 @@ class LssColumnsTest {
         int[] coarse = LssColumns.coarse(chunk(100));
         int[] now = LssColumns.changed(4, low, coarse);
         assertEquals(LssColumns.FULL, now.length);
-        assertEquals(71, LssColumns.height(now[2 * 16 + 2]));
-        assertEquals(64, LssColumns.height(now[0]), "what stood here is gone down to the sections sent");
-        assertFalse(LssColumns.present(LssColumns.changed(4, low, null)[0]));
+        assertEquals(71, Column.height(now[2 * 16 + 2]));
+        assertEquals(64, Column.height(now[0]), "what stood here is gone down to the sections sent");
+        assertFalse(Column.present(LssColumns.changed(4, low, null)[0]));
     }
 }

@@ -186,7 +186,7 @@ public final class RedstoneQueueReviewGameTests {
     }
 
     private static void quietRemove(ServerLevel level, BlockPos pos) {
-        ColumnScar.replaceKeeping(level, pos, level.getBlockState(pos), Blocks.AIR.defaultBlockState());
+        ColumnScar.replace(level, pos, level.getBlockState(pos), Blocks.AIR.defaultBlockState());
     }
 
     private static int power(ServerLevel level, BlockPos pos) {

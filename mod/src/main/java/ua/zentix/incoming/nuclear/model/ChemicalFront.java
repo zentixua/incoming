@@ -13,20 +13,18 @@ package ua.zentix.incoming.nuclear.model;
  * dynamics: early milliseconds while the front is still inside the fireball and invisible are rough. An airburst uses
  * a free-air sphere even at the ground: no reflected wave or Mach stem is modeled for a conventional airburst.
  */
-public final class ChemicalFront {
+public final class ChemicalFront extends FrontTable {
     private static final int NODES = 600;
     /** First node, m: closer in, one segment from the charge. */
     static final double FIRST_M = 0.05;
 
     public final double tntKg;
     public final boolean surface;
-    private final double[] range, time;
 
     private ChemicalFront(double tntKg, boolean surface, double[] range, double[] time) {
+        super(range, time, BlastModel.SOUND_SPEED);
         this.tntKg = tntKg;
         this.surface = surface;
-        this.range = range;
-        this.time = time;
     }
 
     /**
@@ -67,16 +65,7 @@ public final class ChemicalFront {
 
     /** Front arrival time at range R, s. */
     public double arrivalSeconds(double rangeM) {
-        if (rangeM <= 0) return 0;
-        if (rangeM >= range[NODES]) return time[NODES] + (rangeM - range[NODES]) / BlastModel.SOUND_SPEED;
-        return interpolate(range, time, rangeM);
-    }
-
-    /** Front radius at time t, m. */
-    public double radiusAt(double seconds) {
-        if (seconds <= 0) return 0;
-        if (seconds >= time[NODES]) return range[NODES] + (seconds - time[NODES]) * BlastModel.SOUND_SPEED;
-        return interpolate(time, range, seconds);
+        return arrival(rangeM);
     }
 
     /** Positive-phase length behind a front of radius R, m: t₊ × front speed. */
@@ -87,16 +76,5 @@ public final class ChemicalFront {
     /** Pressure at a front of radius R, kPa. */
     public double kpa(double rangeM) {
         return BlastModel.overpressureKpa(rangeM, tntKg, surface);
-    }
-
-    private static double interpolate(double[] xs, double[] ys, double x) {
-        int lo = 0, hi = xs.length - 1;
-        while (hi - lo > 1) {
-            int m = (lo + hi) >>> 1;
-            if (xs[m] <= x) lo = m;
-            else hi = m;
-        }
-        double f = (x - xs[lo]) / Math.max(xs[hi] - xs[lo], 1e-300);
-        return ys[lo] + f * (ys[hi] - ys[lo]);
     }
 }

@@ -9,6 +9,7 @@ import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
+import ua.zentix.base.Base;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.scene.view.NoZeros;
 
@@ -44,7 +45,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     /** Sheet size, pixels. */
     static final int WIDTH = COLS * CELL, HEIGHT = ROWS * CELL;
     /**
-     * Fireball frames ({@code fx/particle/fireball_00…47}, 256×256): {@value #FIREBALL_BURN} burning, the remainder —
+     * Fireball frames (the blast library's, {@code textures/fireball/fireball_00…47}, 256×256): {@value #FIREBALL_BURN} burning, the remainder —
      * cooling into soot. Frames blend along motion vectors ({@code fireballv_00…47}): fire flows instead of
      * appearing doubled; 10 frames over 2–3 s of burning left the silhouette static (review #426).
      */
@@ -135,9 +136,9 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         // fireball: 12 rows of four 256² frames (4 cells high each) below the other maps, followed by their 128² motion
         // vectors, 8 per row; then the flame frames and theirs
         for (int i = 0; i < FIREBALL_FRAMES; i++) {
-            FIREBALL[i] = slot(String.format(Locale.ROOT, "fx/particle/fireball_%02d", i), i % FIREBALL_COLUMNS * FIREBALL_SIZE,
+            FIREBALL[i] = slot(fireball("fireball", i), i % FIREBALL_COLUMNS * FIREBALL_SIZE,
                     FIREBALL_ROW * CELL + i / FIREBALL_COLUMNS * FIREBALL_SIZE, FIREBALL_SIZE, FIREBALL_SIZE);
-            slot(String.format(Locale.ROOT, "fx/particle/fireballv_%02d", i), i % FIREBALL_FLOW_COLUMNS * FIREBALL_FLOW_SIZE,
+            slot(fireball("fireballv", i), i % FIREBALL_FLOW_COLUMNS * FIREBALL_FLOW_SIZE,
                     FIREBALL_FLOW_ROW * CELL + i / FIREBALL_FLOW_COLUMNS * FIREBALL_FLOW_SIZE, FIREBALL_FLOW_SIZE, FIREBALL_FLOW_SIZE);
             Sprite s = FIREBALL[i];
             FIREBALL_MIRRORED[i] = new Sprite(s.u1, s.v0, s.u0, s.v1);
@@ -186,8 +187,16 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
 
     private FxAtlas() {}
 
+    private static ResourceLocation fireball(String name, int i) {
+        return Base.id(String.format(Locale.ROOT, "textures/fireball/%s_%02d.png", name, i));
+    }
+
     private static Sprite slot(String path, int x, int y, int w, int h) {
-        SLOTS.add(new Slot(Incoming.id("textures/" + path + ".png"), x, y, w, h));
+        return slot(Incoming.id("textures/" + path + ".png"), x, y, w, h);
+    }
+
+    private static Sprite slot(ResourceLocation texture, int x, int y, int w, int h) {
+        SLOTS.add(new Slot(texture, x, y, w, h));
         return new Sprite((float) x / WIDTH, (float) y / HEIGHT, (float) (x + w) / WIDTH, (float) (y + h) / HEIGHT);
     }
 

@@ -124,7 +124,7 @@ class NukeExposureTest {
     }
 
     /**
-     * The blocks of {@code pall.glsl} modeled in Java: matter on screen ({@code pallShown}, {@link NukeExposure#shown}) and airlight ({@code pallAirLightOf},
+     * The blocks of {@code pall.glsl} modeled in Java: matter on screen ({@code pallShown}) and airlight ({@code pallAirLightOf},
      * {@link NukeExposure#airLight}). Each is compared whole, without comments: an edit in the shader needs one here and in the Java copy.
      */
     private record Block(String name, String from, String to, String text) {}

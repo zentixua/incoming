@@ -314,7 +314,7 @@ final class Waves {
 
     boolean running() { return !waves.isEmpty(); }
 
-    /** A front that throws comes later in places, by at most this part of the time its wind blows ({@code thrown.glsl}, {@code late}). */
+    /** The dust of a front that throws comes after its wind and is filled up to its height by at most this part of the time the wind blows ({@code thrown.glsl}, {@code comes}, {@code filled}; est., with room). */
     private static final double LATE = .8;
     /** How long the wind behind it carries and whirls the air, in parts of that time ({@code hurl.csh}). */
     private static final double BLOWS = 3.2;
@@ -350,13 +350,22 @@ final class Waves {
     /** Seconds of its own clock between a front of that age and its passing a place {@code off} m from its middle, coming or gone by. By its arrival, not by its speed of now: a front just born runs many times as fast. */
     static double away(Front law, double off, double age) { return Math.abs(law.passes(Math.min(off, law.outer())) - age); }
 
-    private static float @org.jetbrains.annotations.Nullable [] roll(Wave of, double at, MatterBlocks ground, float x, float z) {
-        if (of.ageAt(at) <= 0 || of.ageAt(at) >= of.law.arrival()[of.law.arrival().length - 1]) return null;
-        double[] when = of.law.arrival(), r = of.law.r(); double age = of.ageAt(at); int i = 1; while (when[i] < age) i++; double v = (r[i] - r[i - 1]) / Math.max(when[i] - when[i - 1], 1e-6), out = r[i] - v * (when[i] - age); if (out <= r[0] || at(of.law, of.law.up(), out) <= 0) return null;
-        double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) (out - DUSTY * v * at(of.law, of.law.duration(), out)), (float) (v * pace(of.rate)), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f)), 0, (float) (.25 * of.law.outer()), (float) at(of.law, of.law.top(), .25 * of.law.outer())};
+    /**
+     * How far the law still draws the bank for an eye {@code off} m from the burst, 0 to 1. While the front comes and goes by it does. Then the eye stands in dust the matter holds by the same law, and of the drawn bank it saw nothing more
+     * than a ruled pale strip along the horizon, at twice the price of the picture. By the time its wind blows there: the dust of a greater burst takes longer to come to rest.
+     */
+    static float holds(Front law, double off, double age) {
+        if (off >= law.outer()) return 1; double by = law.passes(off), rest = 1 + by - law.arrivalAt(off), x = Math.clamp((age - by - rest) / (1.5 * rest), 0, 1); return (float) (1 - x * x * (3 - 2 * x));
     }
 
-    /** Whether the ring of a front that throws is within {@code reach} m of a place between two engine times: it is there from the front's coming on for a part of its wind ({@code LATEST}, {@code LASTS}). */
+    private static float @org.jetbrains.annotations.Nullable [] roll(Wave of, double at, MatterBlocks ground, float x, float z) {
+        float holds = holds(of.law, Math.hypot(x - of.x, z - of.z), of.ageAt(at)); if (holds <= 0) return null;
+        if (of.ageAt(at) <= 0 || of.ageAt(at) >= of.law.arrival()[of.law.arrival().length - 1]) return null;
+        double[] when = of.law.arrival(), r = of.law.r(); double age = of.ageAt(at); int i = 1; while (when[i] < age) i++; double v = (r[i] - r[i - 1]) / Math.max(when[i] - when[i - 1], 1e-6), out = r[i] - v * (when[i] - age); if (out <= r[0] || at(of.law, of.law.up(), out) <= 0) return null;
+        double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) (out - DUSTY * v * at(of.law, of.law.duration(), out)), (float) (v * pace(of.rate)), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f)), 0, (float) (.25 * of.law.outer()), (float) at(of.law, of.law.top(), .25 * of.law.outer()), holds};
+    }
+
+    /** Whether the ring of a front that throws is within {@code reach} m of a place between two engine times: it is there from the front's coming on for a part of its wind ({@code thrown.glsl}, {@code comes}). */
     boolean over(double from, double to, float x, float z, double reach) {
         for (Wave w : waves) if (w.law.throwing() && over(w.law, w.ageAt(from), w.ageAt(to), Math.hypot(x - w.x, z - w.z), reach)) return true; return false;
     }

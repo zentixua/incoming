@@ -8,6 +8,9 @@ public interface Pilot {
     /** One tick toward {@code nav}, the attack on {@code aim} once {@code finalLeg}. */
     void fly(Craft c, Vec3 aim, Vec3 nav, boolean finalLeg);
 
+    /** Flying past the target to come back to it ({@link Autopilot.Reapproach}), held from the last tick. */
+    boolean extending();
+
     /** The decisions of this approach. */
     void save(CompoundTag tag);
 

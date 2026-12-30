@@ -37,7 +37,6 @@ class TrailPacketTimingTest {
     @AfterEach
     void restore() {
         FarFlightView.air = before;
-        FarFlightView.forgetLaws();
     }
 
     /** Server path: ICBM boost, place and velocity per server tick (game speed cap as the entity). */
@@ -131,10 +130,9 @@ class TrailPacketTimingTest {
             Trail style = p.style[i];
             if (style == null) continue;
             double age = Math.max(0, t - p.birth[i]);
-            FarFlightView.law(p, s, i, t, age, style, air);
-            int o = FarFlightView.LAW * i;
-            double[] at = {FarFlightView.LAWS[o], FarFlightView.LAWS[o + 1], FarFlightView.LAWS[o + 2]};
-            if (previous < 0 || FarFlightView.anchor(p, previous, i, FarFlightView.LAWS[o + 4]))
+            FarFlightView.law(p, i, age, style, air);
+            double[] at = FarFlightView.PLACE.clone();
+            if (previous < 0 || FarFlightView.anchor(p, previous, i, FarFlightView.LOOK[4]))
                 nodes.add(at);
             previous = i;
         }
@@ -260,9 +258,8 @@ class TrailPacketTimingTest {
             for (long s = points.first(); s < points.end(); s++) {
                 int i = TrailPoints.index(s);
                 if (points.style[i] == null || points.path[i] > 400) continue;
-                FarFlightView.law(points, s, i, ticks, ticks - points.birth[i], points.style[i], air);
-                int o = FarFlightView.LAW * i;
-                double y = FarFlightView.LAWS[o + 1], sigma = FarFlightView.LAWS[o + 4], along = points.path[i];
+                FarFlightView.law(points, i, ticks - points.birth[i], points.style[i], air);
+                double y = FarFlightView.PLACE[1], sigma = FarFlightView.LOOK[4], along = points.path[i];
                 if (!Double.isNaN(y0)) {
                     double step = along - p0;
                     report.append(String.format(java.util.Locale.ROOT, "class %.0f path %.0f: y %.1f σ %.1f%n", stability, along, y, sigma));

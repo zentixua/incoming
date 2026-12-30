@@ -2,7 +2,6 @@ package ua.zentix.incoming.guidance;
 
 import ua.zentix.base.api.Sightline;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -229,7 +228,7 @@ public final class Autopilot {
         // The envelope the turn flies now: a dive still handing over (FlightController.flown) turns by its own.
         WeaponSpec.Envelope e = c.flight().flying(turn.envelope());
         double ticks = turn.ticks() * e.lag() / turn.envelope().lag();
-        return Math.abs(Mth.wrapDegrees(toNav.yaw() - c.flight().yaw())) <= ticks * e.rate(vh);
+        return Math.abs(FlightController.wrapDegrees(toNav.yaw() - c.flight().yaw())) <= ticks * e.rate(vh);
     }
 
     /** Saves the approach decisions every guided law keeps ({@link Reapproach}, {@link Sightline}) under one layout. */
