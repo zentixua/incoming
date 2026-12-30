@@ -30,10 +30,11 @@ public final class WallProbe {
             Detonation d = a.d;
             double gx = eye.x - d.burst().x, gz = eye.z - d.burst().z, range = Math.hypot(gx, gz);
             BlastWall.Head s = a.wall.head(t);
+            boolean head = s != null;
             b.append(String.format(Locale.ROOT, " | det %d %.0f kt %s: t %.2f s, clock %.1f s, camera range %.0f, shock radius %.1f, fire growth %.4f",
                     d.id(), d.yieldKt(), d.surface() ? "surface" : "air", t, a.clockSeconds(0), range, d.frontRadius(ticks),
                     FireStorm.growth(a.clockSeconds(0))));
-            if (s == null) {
+            if (!head) {
                 b.append(", no head");
                 continue;
             }
