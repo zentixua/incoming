@@ -59,7 +59,7 @@ tools/matter_lab/run.sh puff /tmp/p finest=4 dt=2 minutes=15   # one cloud in th
 tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,far,inside light=day,low,night,dull,back width=1280
                        # light also noon, evening, dark: the game's own light and display (judge colour by these)
                        # house also room, pit, top, cell (a strike in a closed room: given against held); crop=30: field of view; eye=0:14:-70:0:12:0:70: eye, target, field of view; frames=8; on=1.5: go on first; save=<file>
-                       # ball=x:y:z:radius:r:g:b: a fire among the matter. States of one call are of one scene
+                       # ball=x:y:z:radius:r:g:b[:kept:core],…: fires among the matter; vast=1 on=.05: lit as beside a great cloud. States of one call are of one scene
 tools/matter_lab/run.sh film /tmp/f state=… move=turn|walk|still     # frame by frame, how far from a 64-frame picture
 tools/matter_lab/run.sh film /tmp/f state=… live=1                   # 60 frames a second, the matter goes on
                        # move=pan degrees=120: a second; eye= as in view; truth=20: the last instant again, 20 frames of full rays
@@ -79,6 +79,7 @@ tools/matter_lab/run.sh swept /tmp/f                                 # dust that
 tools/matter_lab/run.sh joined /tmp/f                                # a player joins `late=` s after a small burst: its cloud is whole in the next frame, and its past is run once
 tools/matter_lab/run.sh gap /tmp/f gaps=10                         # fires and a burst's cloud after a gap in the clock that no step was taken in, against an engine that ran through it: the same matter, height, place and width, in as many steps for any gap (from= wind= hearths= only=0|1)
 LAB_OPTS="-Dmatter.exact=false -Dlab.hidden=true -Dlab.leap=held" tools/matter_lab/run.sh gap /tmp/f only=1   # the same leap frame by frame, pictures leap-*.png: steps in a frame, and whether the picture stands until the end; lab.leap=free: all in one frame
+tools/matter_lab/run.sh spoilt /tmp/f                              # the memory of the card is written over under a fire and a cloud: the account alone, with floats and with zeros, then the smoke too
 LAB_OPTS="-Dmatter.exact=false -Dlab.hidden=true" tools/matter_lab/run.sh slow /tmp/f gaps=5,37,145 card=5   # the smoke's age on a weak card whose time is reckoned, not measured: hidden (still=1: the client stood still; gaps=0: ordinary play, bursts=1), card= ms a brick, thread= us a piece of what prepares a step, log=1 each frame; fails over 1 s behind
 LAB_OPTS=-Dlab.bound=true tools/matter_lab/run.sh strike /tmp/m end=.6   # any scene: whether every program writes only into the engine's own buffers and images, with foreign ones beside them (Bound); its last line
 tools/matter_lab/run.sh grounds /tmp/f                               # a small burst alone, then with a pinch of dust from `from=` s on over ground `high=` m higher: the air under its cloud rises as fast (log=1 step by step)

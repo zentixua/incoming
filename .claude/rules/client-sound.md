@@ -9,8 +9,8 @@ paths:
 # Sound engine
 
 Sound laws and OpenAL. Explosions, the mix, its voices and channels: `client-sound-blast.md`. In the libraries: the way to the ear (`base/api/sound`: `Propagation`, `Outdoor`, `Air`, `Spectrum`; `BlastPulse`, the wave at the ear; `Exposure`, its dose) and what one client has once
-(`scene/sound`: `Ear`, the only holder of `Mix`, `BlastVoices`, `Rumble`; `Loudness`, `Envelopes`, `SoundFilters`, terrain echo `BlastEchoes`, own sources `OwnSources`…), and how an explosion sounds (`blast/client`: `BlastSound`, `BlastMix`), the same for a strike and for TNT. Here: engines and other
-sources (`sound/`, `client/sound/`). Every blast of any part or mod enters through `Ear` (parts: `Scene.sound`), or its share of the ceiling is wrong; `ClientSounds.init` says which channels it holds outside the mix, which recordings it mixes (one the mix does not know counts as full for 30 s), its rumble (Sound Physics' rates go by sound id) and its law of hearing
+(`scene/sound`: `Ear`, the only holder of `Mix`, `BlastVoices`, `Rumble`; `Loudness`, `Envelopes`, `SoundFilters`, terrain echo `BlastEchoes`, own sources `OwnSources`…), and how an explosion sounds, a strike's or TNT's (`blast/client`: `BlastSound`, `BlastMix`). Here: engines and other
+sources (`sound/`, `client/sound/`). Every blast of any part or mod enters through `Ear` (parts: `Scene.sound`), or its share of the ceiling is wrong; `ClientSounds.init` names its channels outside the mix, the recordings it mixes (an unknown one counts as full for 30 s), its rumble (Sound Physics' rates go by sound id) and its law of hearing
 (times the scene's own, from `Scene.ear`). Files and `build_sounds.py`: `client-sound-assets.md`.
 
 ## Laws
@@ -20,22 +20,21 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   daytime shadow, octave background; audible while any octave exceeds it). Convective amplification
   (`Noise.convective`, × C⁻², 0 square to the path where flyovers are certified) in both `Hearing` (server) and
   `Emission` (client), not for the ICBM.
-- The scale stands on what the game itself plays, measured at its output (`Loudness.GAME_*`; vanilla TNT's files stand at −10 LUFS, a zombie at 3 m plays −23): before
-  that was measured a near blast played 3 dB under vanilla TNT and a Shahed at 50 m under a cow. A new sound is compared with those numbers first.
+- The scale stands on what the game itself plays, measured at its output (`Loudness.GAME_*`; vanilla TNT's files stand at −10 LUFS, a zombie at 3 m plays −23); a new sound is
+  compared with those numbers first. Set without them, a near blast played 3 dB under vanilla TNT and a Shahed at 50 m under a cow.
 - `Loudness.Law.FLIGHT` (engines, airflow): the background as below, `NEAR_LEVEL` 88 dBA at `NEAR_LUFS`, the rest of the way to `CEILING_LEVEL` in the last 1.5 dB
   (`LoudnessTest.nearEnginesStandOverTheGame`). Rocket motors and launches, SAM: `Law.JET`, one slope
-  (all of them lie above that knee: a booster 400 m off played as loud as one beside you). The other laws are for the world's sounds and the nuke.
-- `Loudness.Law.QUARTER`: a quarter of the decibels (`SLOPE`) between the quiet-night background `BACKGROUND_LUFS`
+  (they lie above that knee: a booster 400 m off played as loud as one beside you).
+- `Law.QUARTER`: a quarter of the decibels (`SLOPE`) between the quiet-night background `BACKGROUND_LUFS`
   (between the day and night ambience measured in game) and `CEILING_LEVEL` 137 dBA at `CEILING_LUFS` (fires, sirens,
   the grid, landings); `ENGINE_LUFS` at `Loudness.REF` (~115 dBA). The nuke
-  keeps `Loudness.Law.HALF` (half the decibels, ceiling at reference; chosen in `EngineSound.law`, `Sources.Source.law`;
+  keeps `Law.HALF` (half the decibels, ceiling at reference; chosen in `EngineSound.law`, `Sources.Source.law`;
   `LoudnessTest.nuclearLawKeepsItsNumbers`).
 - Engine layers sum their real ear power and map once (`ClientSounds.mix`, `PowerMix`); recording share is power;
   masking and the projectile camera are post-mapping factors. Minecraft volume is `Loudness.motor`/`volume`;
   `VoiceBudget` picks layers by volume relative to reference (`AUDIBLE` is a −65 LUFS channel floor, not audibility).
-  Launches at 25–45 m play quieter than a Shahed-136 blast at 50 m. Sirens fade over a second once
-  coasted (`SirenSound.COASTED`).
-- Distant sounds are near ones through `FAR_M` of air (`EngineSound.FAR_AIR`); the distant high cut applies only beyond.
+  Launches at 25–45 m play quieter than a Shahed-136 blast at 50 m. A coasted siren fades over a second (`SirenSound.COASTED`).
+- Distant sounds are near ones through `EngineSound.FAR_AIR` metres of air; the distant high cut applies only beyond.
   The server picks recipients by the same calculation (`Hearing.audible`): never raise volume "to make it audible", it
   desyncs server and client. Weapon sound numbers go in `WeaponSpec.*_NOISE` with sources, not in the layer.
 - Shahed: a certified 44 kW two-stroke motor glider overflight (`WeaponSpec.REF_DBA`) plus a propeller aircraft's
@@ -56,7 +55,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   The weather is the same on server and client. `PropagationTest.airFollowsWorldHumidity`.
 - World sounds other than motors and blasts (sirens, substation, districts, ruin collapse, ICBM launch, fire roar, crater
   falls) use `Sources`: spec source power (sourced or `(est.)`), ISO 9613 path, `Loudness`, arrival at sound speed. No
-  manual ranges (`ClientSounds.at` with volume > 1). Vanilla `LINEAR` attenuation fixes the distance at `play()` from
+  manual ranges. Vanilla `LINEAR` attenuation fixes the distance at `play()` from
   the volume (max(volume, 1) × 16): a sound ramping up from 0 uses `Attenuation.NONE` and its own law.
 - Landing debris/boosters (`S2C.Clatter`; in older recordings also glass and collapse falls, `S2C.Collapse.fall`) go
   through the nuclear `Clatter` (`StrikeClatter`, conventional ceiling); cavity subsidence (`fall` 0) keeps the quake.
@@ -97,26 +96,25 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
 - Pall muffle (`NukePall.muffle`: dust at ear and along the distance) combines with deafness while the pall is not OFF and
   `sound_muffling` is on.
 - Sound Physics Remastered: our sounds play 3 blocks from the ear (or at the delayed position) with our own path model,
-  so SPR's model would make distant hits near. Our direct filter (`Muffled`) replaces SPR's (`SoundFilters.direct`,
-  `SoundFiltersTest`); `AL_AIR_ABSORPTION_FACTOR`, which SPR sets on every sound, resets to 0 (`ownPath`), else highs are
-  cut twice; `update_moving_sounds` reapplies SPR every few ticks, and `SoundFilters.loops` in `ClientTickEvent.Post`
-  restores ours (`SoundFilters.OWN`). Its reflections over our echo are off by its own rate 0, which `SoundPhysicsRates`
-  puts into its table for every sound of our namespaces (a list kept in a pack fell behind by 25 of 75). Other sounds stay SPR's: our deafness/pall multiplies its filter
+  so SPR's would make distant hits near. Our direct filter (`Muffled`) replaces SPR's (`SoundFilters.direct`,
+  `SoundFiltersTest`); SPR's `AL_AIR_ABSORPTION_FACTOR` resets to 0 (`ownPath`), else highs are
+  cut twice; `update_moving_sounds` reapplies both every few ticks, and `SoundFilters.loops` in `ClientTickEvent.Post`
+  restores ours (`SoundFilters.OWN`). Its reflections over our echo are off: `SoundPhysicsRates` puts rate 0
+  into its table for every sound of our namespaces (a list kept in a pack fell behind by 25 of 75). Other sounds stay SPR's: our deafness/pall multiplies its filter
   (`SoundFilters.Spr`: a source has one direct filter and the pall muffles for minutes), read from `SoundPhysics.directFilter0` by reflection at `PlaySoundSourceEvent` (same task as
   `play()`); other loops keep its start filter (`SPR_AT_START`).
 - Projectile openness (`Occlusion`, `SoundFilters.open` through `level.clip`, which Sable overrides, so no own traversal):
   at most `Occlusion.RAYS` rays a tick for all (`Occlusion.Budget`, in turn; openness eases to the last ray)
   (`OcclusionTest`). `ThroughLeaves` checks air and empty shape before the leaves tag.
 - Louder than the file: a `Loud` sound (`SoundEngineMixin`, `AL_MAX_GAIN`) plays up to `Loudness.LIFT`, and near its file's loudness it is wide (`AL_SOURCE_RADIUS`): OpenAL
-  gives a point source at the side whole to one ear, so its peak has no room, while the same sound in both ears has 3 dB. Without either a blast at the side stood at −1 dBTP already.
+  gives a point source at the side whole to one ear, whose peak then has no room (−1 dBTP already); in both ears it has 3 dB.
 - A layer or loop lives while it has a channel in `instanceToChannel` (`ClientSounds.playing`, `AmbientLoop.playing`),
   never `isActive`/`isStopped`: zero category volume, F3+T, device changes and exhaustion drop channels without `stop`
   while `isActive` still says playing (also `SirenSound`); master 0 only blocks new sounds. Do not start while category
   volume is 0 (`canStartSilent` holds a silent channel). Owner-driven loops (`AmbientLoop`: fire roar, wind into fire)
-  fade and remove themselves once the owner stops driving them (a replaced detonation after a seek).
-- Own sources (`OwnSources`, echoes and the nuclear far shock) bypass the engine: SPR would add reflections to
-  reflections. One OpenAL context per process: call from the client thread (frame, tick). At most 12 (OpenAL Soft 256,
-  the engine takes up to 255). Engine restart (`SoundEngineLoadEvent`, device change, F3+T) destroys our objects: forget
+  fade and end once their owner stops driving them (a replaced detonation after a seek).
+- Own sources (`OwnSources`: echoes, a near blast's wave at the ear) bypass the engine: SPR would add reflections to
+  reflections. One OpenAL context per process: call from the client thread (frame, tick). At most `OwnSources.MAX` (channels: `client-sound-blast.md`). Engine restart (`SoundEngineLoadEvent`, device change, F3+T) destroys our objects: forget
   them without AL calls (`OwnSources.engineLoaded`). Gain over 1 via `AL_MAX_GAIN` (track at peak 0.98); master is
   listener gain; their category is "Master". `alGetError` is shared with the sound thread: check success through objects (`alIsSource`,
   `alIsBuffer`, sizes, types read back) and consume our own error (`OwnSources.spent`), else `Channel.create` loses a
@@ -131,7 +129,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
 - Nuclear volume follows peak pressure at the ear (`Outdoor.pressureVolume`, as conventional; edge by `Sightline`, shadow `Outdoor.shadowFrom`). Hills and
   shadow cut the front's highs (`Outdoor.pressureHighs`), ground and air do not: with `BlastSound.highs` the blow lost its edge over flat grass. A house round the
   ear (`WaveVoice`): `openToward` (12 blocks); farther terrain `Sightline`.
-- The front is one blow: `FrontLaw` mixes near, far and dull recordings by pressure, volumes adding (they are one blow, sample by sample), all begun in the
+- The front is one blow: `FrontLaw` mixes near, far and dull recordings of it by pressure, volumes adding sample by sample, all begun in the
   tick of arrival; the files' tails stand `LIFT_DB` high and the client takes that off by the positive phase. No swell, no steady tone, no second knock: a swelling
   wave with engine harmonics in it was heard as a drone flying by. Check by the judge of `docs/sound-trial/judge` (branch `claude/project-thread-wsajlf`).
 - Voices are `WaveVoice` (place, volume, walls and ear led every tick). Nothing of the wave stands at one point beside the listener: OpenAL leaves the other ear
