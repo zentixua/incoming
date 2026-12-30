@@ -390,7 +390,8 @@ public final class IncomingCommand {
 
     /** A command that goes on after its target: the last {@link Launch} it went through, along what it reads after. */
     private static int follow(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        Launch order = null;
+        // another mod's alias may lead straight to a target: that node is then the root of what was read
+        Launch order = ctx.getRootNode().getCommand() instanceof Launch l0 ? l0 : null;
         LaunchOrigin from = null;
         List<Vec3> via = new ArrayList<>();
         String tag = null;
