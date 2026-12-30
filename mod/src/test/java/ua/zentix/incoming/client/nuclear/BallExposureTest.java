@@ -75,9 +75,6 @@ class BallExposureTest {
             NukeLight.update(0, 1, 0);
             for (int i = 1; i <= 60; i++) NukeLight.update(i / 60., 1, 1000);
             double before = NukeLight.frameExposure();
-            float[] field = new float[576];
-            Arrays.fill(field, (float) NukeLight.FIELD);
-            NukeLight.metered(field, NukeLight.meterOf());
             NukeLight.metered(dark, NukeLight.meterOf() - 1);
             NukeLight.update(61 / 60., 1, 1000);
             assertEquals(1, NukeLight.frameExposure() / before, .02, "another world's answer");
@@ -119,6 +116,30 @@ class BallExposureTest {
         for (double own : new double[]{.001, .2, .6, .9}) assertEquals(own, packLit(own, own, 1e-6), 1e-4, "under a pack: as the sky beside it");
         assertEquals(1, packLit(1, 1, 0), .005);
         assertTrue(Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/fx/layer/NukePass.java")).contains("float day = (float) NukeLight.day(); s.safeGetUniform(\"BallFilm\")"), "with the player's Flash setting");
+    }
+
+    /** A trunk between the eye and the ball: no light at the eye for some frames, but the land is lit as before, and the frame does not jump as the ball comes out. */
+    @Test
+    void aTrunkBeforeTheBallIsNotTheEndOfIt() {
+        NukeLight.reset();
+        try {
+            float[] dark = new float[576];
+            Arrays.fill(dark, (float) NukeLight.FIELD / 5);
+            NukeLight.update(0, 1, 0);
+            double before = 1;
+            for (int i = 1; i < 180; i++) {
+                int of = NukeLight.meterOf();
+                NukeLight.update(i / 60., 1, i >= 120 && i < 126 ? 0 : 1000, 0, 1000);
+                // the card answers a frame later
+                NukeLight.metered(dark, of);
+                double now = NukeLight.shown();
+                assertTrue(now <= before && now > before * .85, "frame " + i + ": " + before + ", then " + now);
+                if (i >= 120) assertEquals(.2, now, .01, "frame " + i);
+                before = now;
+            }
+        } finally {
+            NukeLight.reset();
+        }
     }
 
     /** The meter goes by the show's time, not the clock on the wall: a video export and play ask at the same moments; the first answer after a replay's jump is taken whole, held or not. */

@@ -17,7 +17,7 @@ import java.nio.ByteBuffer;
 
 /**
  * The light meter of a nuclear burst by day: how much of the balls' light the land on the picture gives back, for the frame's one exposure ({@link NukeLight#metered}). {@code fx_nuke} is asked
- * in {@value #W} by {@value #H} places of the frame, a few times a second, and the answer is read some frames later: nothing waits for it, and the card draws {@value #W} times {@value #H} pixels.
+ * in {@value #W} by {@value #H} places of the frame, at most 25 times a second, and the answer is read some frames later: nothing waits for it, and the card draws {@value #W} times {@value #H} pixels.
  */
 final class BallMeter {
     private BallMeter() {}

@@ -41,8 +41,10 @@ public final class NukeLight {
     private static double told = 1, shown = 1;
     /** The show the meter is asked in: an answer of the world before is none. */
     private static int show;
-    /** No answer in this show yet: the first is taken whole, so that a replay put to a moment, held there too, is as bright as in play. */
-    private static boolean first = true;
+    /** A state rebuilt under a ball (a replay put to a moment, held there too, or an entry) waits for its first answer: that is taken whole, to be as bright as in play. */
+    private static boolean first;
+    /** A ball that gives the eye less than this in free sight, noon whites, leaves the frame as it is, whatever the meter says (est.). */
+    private static final double OVER = 0.01;
     /** Game time of the meter's last question, s, and between two of them: by the show's own time, so that a video export, whose frames take as long as they take, asks at the same moments as play. */
     private static double asked = Double.NaN;
     private static final double APART = 0.04;
@@ -70,7 +72,7 @@ public final class NukeLight {
     /**
      * What an open field gives back of the light of a ball on the ground, in shares of a white wall that faces it: by it {@link #BLINDING} was set. The frame is held by what the land on the picture gives back
      * ({@link #shown}), as a camera meters it: the logarithmic mean over the picture (Reinhard et al. 2002, Photographic Tone Reproduction for Digital Images, eq. 1). By the wall that faces the ball alone
-     * a street of walls that stand along the light, twenty times as dark as that wall, was held as dark as a field, and land that a shader pack draws bright was let burn out.
+     * a street of walls that stand along the light, a quarter as bright as a field, was held as dark as a field, and land that a shader pack draws bright was let burn out.
      */
     static final double FIELD = 0.052;
     /** The ends of the meter against {@link #FIELD} (est., as the least and the most exposure of a camera): a cave's mouth is not turned to day, snow stays brighter than grass. */
@@ -126,7 +128,7 @@ public final class NukeLight {
         ClientLevel level = mc.level;
         if (level == null) return;
         Vec3 camera = e.getCamera().getPosition();
-        double now = at / 20, fire = 0;
+        double now = at / 20, fire = 0, clear = 0;
         double ambient = FarView.ambient(level, partial);
         CAMERA.clear();
         var all = ClientNuclear.detonations();
@@ -138,12 +140,13 @@ public final class NukeLight {
             if (setting <= 0 && !ua.zentix.scene.view.FxViews.secondary()) eye = eased(a, eye, camera, partial, Double.isNaN(last) ? 1e9 : now - last);
             CAMERA.put(a, eye);
             fire += eye.light();
+            clear += unhidden(a, camera, partial);
             lights[i] = eye.light();
             ages[i++] = a.seconds(partial);
         }
         reached = reach(reached, fire > 0 || level.getBrightness(LightLayer.SKY, BlockPos.containing(camera)) > 0, Double.isNaN(last) ? Double.NaN : Math.max(0, now - last));
         double lasting = lasting(ambient, lights, ages);
-        update(now, ambient, fire, lasting);
+        update(now, ambient, fire, lasting, clear);
         if (!ua.zentix.scene.view.FxViews.secondary()) NukeFlash.frame();
     }
 
@@ -166,6 +169,11 @@ public final class NukeLight {
 
     /** As above; lasting: seconds the light has lasted ({@link #lasting}), for a rebuilt state. */
     static void update(double now, double ambient, double fire, double lasting) {
+        update(now, ambient, fire, lasting, fire);
+    }
+
+    /** As above; clear: the balls' light at the eye if nothing stood before them. */
+    static void update(double now, double ambient, double fire, double lasting, double clear) {
         sky = dayShare(ambient);
         day = sky * setting;
         bodyExposure = Sight.exposure(ambient, 0);
@@ -177,11 +185,16 @@ public final class NukeLight {
         double x = Math.log(1 / ratio(exposure, bodyExposure));
         // a rebuilt state (seek, world entry, sync, respawn) takes the adaptation of an eye that watched the light since it began
         slow = Double.isNaN(last) ? (x > ABOVE_DAY ? 1 - Math.exp(-Math.max(lasting, 0) / SLOW_UP_S) : 0) : adapt(slow, x, dt);
-        // no ball's light: the next one starts by the field's measure, and no late answer is its own
-        if (fire <= 0) { told = 1; show++; first = true; }
+        // no ball shines any more: the next one starts by the field's measure, and no late answer is its own. A ball behind a trunk still shines on the land, and the meter goes on
+        boolean shines = clear > OVER;
+        if (!shines) { told = 1; show++; }
+        first = shines && (first || Double.isNaN(last));
         shown = Double.isNaN(last) ? told : FlashLight.follow(shown, told, dt, NukeExposure.ADAPT_S);
         last = now;
     }
+
+    /** What the land gives back, as the frame is held by it now. */
+    static double shown() { return shown; }
 
     /** Whether the meter is to be asked in this frame. */
     public static boolean meterDue() { return first || !(Math.abs(last - asked) < APART); }
@@ -196,6 +209,10 @@ public final class NukeLight {
     public static void metered(float[] places, int of) {
         if (of != show) return;
         told = back(places);
+        boolean land = false;
+        for (float p : places) land |= p >= 0;
+        // before the land of an entered world is drawn there is nothing to go by
+        if (!land) return;
         if (first) shown = told;
         first = false;
     }
@@ -454,7 +471,7 @@ public final class NukeLight {
         slow = 0;
         told = shown = 1;
         show++;
-        first = true;
+        first = false;
         asked = Double.NaN;
         setting = 1;
         reached = 1;
@@ -472,7 +489,7 @@ public final class NukeLight {
         private double sky = 1;
         private double slow, reached = 1, told = 1, shown = 1;
         private int show;
-        private boolean first = true;
+        private boolean first;
         private boolean prepared;
         private double preparedAt = Double.NaN;
 
