@@ -36,7 +36,7 @@ final class LabMushroom {
             "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
             "strikes", "burst", "end", "state", "states", "where", "ages", "slice", "since", "cost",
             "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "film", "past", "count", "define",
-            "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "second");                                                                                                                             // a quarter of real blocks in the land
+            "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "second", "afloat");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
 
@@ -90,6 +90,7 @@ final class LabMushroom {
         lab.haze = LabScenes.f(set, "haze", lab.haze); String[] shots = set.getOrDefault("shots", "3,6,12,20,30,45,60,90,120,180,240,300").split(","); int shot = 0, n = 0, run = (int) LabScenes.f(set, "run", 0), drawn = 0; long t0 = System.nanoTime();
         while (shot < shots.length && Float.parseFloat(shots[shot]) <= air.now) shot++;
         List<Emitter> all = given.cloud().source().emitters(); float up = base + LabScenes.f(set, "stand", 30);
+        LabAfloat afloat = LabScenes.f(set, "afloat", 0) > 0 ? new LabAfloat(e, X, Z, base) : null;
         for (float t = (float) air.now; t < end - 1e-3; ) {
             // the burning land gives every other second, as FireStorms does
             if (storm != null && air.now >= fed) { long seed = d.seed() + (long) (fed * 20); List<Emitter> fires = storm.give(fed, 2, seed); if (!fires.isEmpty()) matter.add(MatterSource.of(fires), of.at(), base, fed, seed).wide().vast().piece(); fed += 2; }
@@ -97,6 +98,7 @@ final class LabMushroom {
             if (set.containsKey("breaks")) falls(world, X, Z, base, (float) air.now, LabScenes.f(set, "breaks", 0), kt);
             float dt = play.step(); if (dt == 0) break; t = (float) (e.time() - burst); n++;
             if (LabScenes.f(set, "cost", 0) > 0) { if (MatterGl.watch == null) MatterGl.watch = new MatterGl.Watch(); else if (n % 10 == 1) System.out.println(LabBench.line("COST of a step", MatterGl.watch.sum(), 10)); }
+            if (afloat != null && t >= LabScenes.f(set, "afloat", 0)) afloat.step(ox, oz);
             if (LabScenes.f(set, "tell", 0) > 0) System.out.printf(Locale.ROOT, "%.2f speed %.0f, leak %.1f, bricks %d %s, tight %.2f %.0fs%s%n", t, e.topSpeed, e.worstDivergence, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), e.tight(), (System.nanoTime() - t0) / 1e9, e.topSpeed > LabScenes.f(set, "tell", 0) ? " " + e.where(ox, oz, true) : "");
             if (LabScenes.f(set, "where", 0) > 1 && n % 5 == 0) bricks(e, X, Z, base);
             // the dust by its age since the front, on the way to the eye: the front's place and pace there are the wave's own
@@ -128,6 +130,7 @@ final class LabMushroom {
             else { lab.shoot(X, base + 2, Z - 1.7f * law, X, base + .5f * law, Z, 50); lab.shoot(X - 1.7f * law, base + 2, Z, X, base + .5f * law, Z, 50); }
             lab.save("mushroom", 4); if (lab.ends > 0) javax.imageio.ImageIO.write(lab.sheet.get(lab.sheet.size() - 1), "png", new File(out, "edge.png"));
         }
+        if (afloat != null && !afloat.end()) System.exit(1);
     }
 
     /** Where a camera at {@code dx}, {@code dz} from the burst looks: at it, or turned right by the third number of {@code cams=}, degrees. */

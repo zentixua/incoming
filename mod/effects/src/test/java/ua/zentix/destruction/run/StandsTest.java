@@ -81,6 +81,79 @@ class StandsTest {
         }
     }
 
+    /** A house of plain stone with a band of windows round it: over them only its corners carry the roof, and it is no island for that. */
+    @Test
+    void theRoofOfAStoneHouseIsNoIsland() {
+        for (Stuff window : new Stuff[]{Stuffs.GLASS, Stuff.AIR}) for (int thick : new int[]{3, 6}) {
+            Town t = new Town();
+            for (int x = 0; x < 11; x++) for (int z = 0; z < 11; z++) for (int y = 0; y < 12 + thick; y++) {
+                boolean wall = x % 10 == 0 || z % 10 == 0, corner = x % 10 == 0 && z % 10 == 0;
+                if (wall || y >= 12) t.set(x, y, z, wall && !corner && (y == 5 || y == 6) ? window : Stuffs.ROCK);
+            }
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            for (int x = 0; x < 11; x++) for (int z = 0; z < 11; z++) for (int y = 0; y < 3; y++) if (t.at(x, y, z).solid()) c.remove(x, y, z, 0, 0, 0, true);
+            c.close();
+            run(c);
+            assertEquals(0, hangs(c::at, 50, 60), "in the air, of a stone house with a roof " + thick + " thick and windows of " + window.name());
+            c.free();
+        }
+    }
+
+    /** A rugged top of rock on a house of brick: a block of it that stands alone at its height is no island, nor is the rest for its sake. */
+    @Test
+    void aRuggedRockOnAHouseIsNoIsland() {
+        for (int seed : new int[]{1, 2, 9, 10}) {
+            var random = new java.util.Random(seed);
+            Town t = new Town().house(0, 0, 5, 5, 7, Stuffs.BRICK, Stuffs.BOARDS);
+            for (int x = -3; x < 8; x++) for (int z = -3; z < 8; z++) t.box(x, 8, z, x, 11 + random.nextInt(3), z, Stuffs.ROCK);
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) for (int y = 0; y < 3; y++) if (t.at(x, y, z).solid()) c.remove(x, y, z, 0, 0, 0, true);
+            c.close();
+            run(c);
+            assertEquals(0, hangs(c::at, 50, 60), "in the air, of a rock on a house, " + seed);
+            c.free();
+        }
+    }
+
+    /** A tower of boards or brick that somebody built up to a ledge of an island carries the ledge and not the island. */
+    @Test
+    void aTowerUnderALedgeCarriesNoIsland() {
+        for (boolean cut : new boolean[]{true, false}) {
+            Stuff s = cut ? Stuffs.ROCK : Stuffs.SOIL;
+            Town t = new Town().box(0, 20, 0, 12, 27, 12, s).box(-1, 20, 6, -1, 21, 6, s).box(-1, 0, 6, -1, 19, 6, cut ? Stuffs.BRICK : Stuffs.BOARDS);
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            if (cut) for (int y = 5; y < 8; y++) c.remove(-1, y, 6, 0, 0, 0, true);
+            else c.remove(6, 27, 6, 0, 0, 0, true);
+            c.close();
+            run(c);
+            int left = 0;
+            for (int x = 0; x < 13; x++) for (int z = 0; z < 13; z++) for (int y = 20; y < 28; y++) if (c.at(x, y, z).solid()) left++;
+            assertEquals(13 * 13 * 8 - (cut ? 0 : 1), left, "of an island over a tower" + (cut ? " that was cut" : ", a block taken off it"));
+            c.free();
+        }
+    }
+
+    /** An island that a thin bridge of its own stone joins to a cliff is one all the same: the bridge cut, or a crater on the island, takes no more than itself. */
+    @Test
+    void aThinBridgeOfStoneCarriesNoIsland() {
+        for (Stuff s : new Stuff[]{Stuffs.ROCK, Stuffs.SOIL}) for (int bridge : new int[]{20, 23, 27}) for (boolean crater : new boolean[]{false, true}) {
+            Town t = new Town().box(-30, 0, -10, -8, 27, 22, s).box(0, 20, 0, 12, 27, 12, s).box(-7, bridge, 6, -1, bridge, 6, s);
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            if (crater) for (int x = 5; x < 8; x++) for (int z = 5; z < 8; z++) for (int y = 25; y < 28; y++) c.remove(x, y, z, 0, 0, 0, true);
+            else for (int x = -5; x < -2; x++) c.remove(x, bridge, 6, 0, 0, 0, true);
+            c.close();
+            run(c);
+            int left = 0;
+            for (int x = 0; x < 13; x++) for (int z = 0; z < 13; z++) for (int y = 20; y < 28; y++) if (c.at(x, y, z).solid()) left++;
+            assertEquals(13 * 13 * 8 - (crater ? 27 : 0), left, "of an island of " + s.name() + ", its bridge at " + bridge + (crater ? ", a crater on it" : " cut"));
+            c.free();
+        }
+    }
+
     /** An island stays when the bridge to it goes, and so does what somebody hung in the air beside the house. */
     @Test
     void whatHungBeforeHangsOn() {

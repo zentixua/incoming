@@ -392,6 +392,22 @@ final class LabScenes {
         return a;
     }
 
+    /**
+     * A great front passes over even ground whose air has cells of two levels, the wide ones over the fine: the dust of a column has one height whatever cells hold it. By each cell's own width the wide ones had the top of a heap that the fine
+     * ones under them knew nothing of, and it hung in clean air ({@code footing}, waves.glsl). Fails where any matter comes away from any, or where the front gives another amount than its ground has.
+     */
+    static void column(File out, Map<String, String> set) throws Exception {
+        LabWorld w = new LabWorld(-32, -32, 64, 64, -16, 32); w.ground = Ground.TURF.dust; w.hills = (x, z) -> 0; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, 448, out); MatterEngine e = lab.engine; e.vast = true; e.law.angle = f(set, "angle", .04f); e.law.finest = 5; e.law.windX = 3;
+        int n = 40; float from = f(set, "from", 1300), to = f(set, "to", 2300), v = 800, dt = .05f; double[] r = new double[n], at = new double[n], lasts = new double[n], top = new double[n], none = new double[n], fine = new double[n], throwing = new double[n];
+        for (int i = 0; i < n; i++) { r[i] = from + i * (to - from) / (n - 1.); at[i] = (r[i] - from) / v + .1; lasts[i] = 1.2; top[i] = 55; fine[i] = i == n - 1 ? 0 : 8; throwing[i] = 60; }
+        float far = f(set, "dist", 3300); e.eye(0, 2, 0); e.wave(new ua.zentix.matter.source.Front(r, at, lasts, top, List.of(w.ground), new double[][]{fine}, new double[][]{none}, new double[][]{none}, none, 60).thrown(throwing, throwing).of(List.of(Dust.of("turned soil", .26, .19, .12))), 0, -far, 0, 5);
+        LabAfloat afloat = new LabAfloat(e, 0, -far, 0); long t0 = System.nanoTime();
+        while (e.time() < (to - from) / v + 2.4) { e.step(dt, List.of()); afloat.step(0, 0); if (f(set, "log", 0) > 0) lab.log(String.format(Locale.ROOT, "tight %.2f raised %.0f %.0fs", e.tight(), e.raised, (System.nanoTime() - t0) / 1e9)); }
+        if (set.containsKey("keep")) LabState.save(e, "column@0:0:0", new File(out, "column.state"));
+        double given = 0; for (int i = 1; i < n; i++) given += Math.PI * (r[i] * r[i] - r[i - 1] * r[i - 1]) * (fine[i] + fine[i - 1]) / 2; System.out.printf(Locale.ROOT, "column: %.4f of the front's dust is raised, bricks %s%n", e.raised / given, Arrays.toString(e.bricksByLevel()));
+        System.exit(afloat.end() ? 0 : 1);
+    }
+
     /** A great burst's front as a camera 28 m high sees it come over a wood: throws of {@code ahead} and {@code up} m/s. */
     static void surge(File out, Map<String, String> set) throws Exception {
         int half = 160, tall = (int) f(set, "tall", 1); LabWorld w = new LabWorld(-half, -2 * half, 2 * half, 2 * half + 32, -16, Math.max(34 + 14 * tall, 20 + (int) f(set, "tower", 0))); w.ground = Ground.TURF.dust; java.util.Random z = new java.util.Random(3);
