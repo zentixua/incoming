@@ -169,8 +169,8 @@ final class DevBench extends DevTake {
         if (now - asked > 1_000_000_000L) {
             asked = now;
             heapMost = Math.max(heapMost, Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory());
-            // GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX and _DEDICATED_VIDMEM_NVX, KB; a processor that draws answers too
-            if (GL.getCapabilities().GL_NVX_gpu_memory_info && GL11C.glGetInteger(0x9047) > 2_000_000) cardLeast = Math.min(cardLeast, GL11C.glGetInteger(0x9049) * 1024L);
+            // GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX, KB; a processor that draws answers too
+            if (GL.getCapabilities().GL_NVX_gpu_memory_info && !GL11C.glGetString(GL11C.GL_RENDERER).contains("llvmpipe")) cardLeast = Math.min(cardLeast, GL11C.glGetInteger(0x9049) * 1024L);
             if (calls != 0) { texturesMost = Math.max(texturesMost, MemoryUtil.memGetLong(calls + 8L * TEXTURES)); buffersMost = Math.max(buffersMost, MemoryUtil.memGetLong(calls + 8L * BUFFERS)); }
         }
         return at >= from + seconds && end(report(mc, now));

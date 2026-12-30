@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # What the mod costs a client, by system: the same scenes every time, in a town made here, one table. Needs no prepared map, runs with a card and without one.
 #
-#   tools/client_bench.sh [--only idle,salvo,…] [--rounds 1] [--out <dir>] [--sodium | --photon | --vanilla] [--size 1920x1080] [--weak] [--no-card-passes]
+#   tools/client_bench.sh [--only idle,salvo,…] [--rounds 1] [--out <dir>] [--sodium | --photon | --vanilla] [--size 1920x1080] [--quality OFF|LOW|MEDIUM|HIGH] [--weak] [--no-card-passes]
 #   tools/client_bench.sh table <dir> [<dir> …]       the tables again; several folders: side by side, as before and after
 #
 # Scenes: idle; map (the strike map open); salvo (30 cruise missiles at the town); raid (3 minutes of all kinds); tower (one falls); fire (a burning street); near, far (15 kt at 1.2 and 6 km);
@@ -9,6 +9,8 @@
 # Of each: frames; the render thread's and the tick's processor time by system, garbage and who makes it, all threads (async-profiler); the frame cut into pieces, each with its time on the card and
 # on the processor, its calls of the driver and the bytes given to the card (devtest DevBench, tools/gl_count); the smoke's passes on the card (-Dmatter.passes); collections; memory of the card.
 # Without a card the processor draws: the pieces' card column and every "driver" number mean nothing, the smoke is coarser (-Dmatter.bricks=192), frames are few: read our own code's time, garbage and calls there.
+# --quality: the mod's Effects quality for the run (else MEDIUM, what a player begins with). OFF without a card is how the rest of the mod is measured there: with the smoke computed by the processor
+# a frame takes a second and holds twenty ticks' work.
 # --weak: a weak computer as far as one can be had here: 6 GB heap, four threads, OpenGL 4.1 without compute shaders (Mesa alone can be told so). --no-card-passes: without the stamps between the smoke's passes.
 # Files: mod/run/bench/<name>/<scene>.<round>.{tsv,prof,passes,png}, the picture from the scene's end; the recordings stay beside them (.jfr).
 set -euo pipefail
@@ -16,16 +18,16 @@ cd "$(dirname "$0")/.."
 D=tools/dev_client.sh RUN=mod/run/client world=mod/run/sandbox/saves/incoming_sandbox
 AP=4.2 AP_SHA=1d8faf6cfcbf63efdbdbc1d324f1822515987c455ac377fcfcd53b5ce6243d2b
 if [ "${1:-}" = table ]; then shift; exec python3 tools/client_bench.py "$@"; fi
-only=idle,map,salvo,raid,tower,fire,near,far,city rounds=1 out= view=--sodium size= weak= passes=-Dmatter.passes=true
+only=idle,map,salvo,raid,tower,fire,near,far,city rounds=1 out= view=--sodium size= weak= quality=MEDIUM passes=-Dmatter.passes=true
 while [ $# -gt 0 ]; do
   case "$1" in
-    --only) only=$2; shift ;; --rounds) rounds=$2; shift ;; --out) out=$2; shift ;; --sodium|--photon) view=$1 ;; --vanilla) view= ;; --size) size=$2; shift ;; --weak) weak=1 ;; --no-card-passes) passes= ;;
+    --only) only=$2; shift ;; --rounds) rounds=$2; shift ;; --out) out=$2; shift ;; --sodium|--photon) view=$1 ;; --vanilla) view= ;; --size) size=$2; shift ;; --quality) quality=${2^^}; shift ;; --weak) weak=1 ;; --no-card-passes) passes= ;;
     *) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 2 ;;
   esac; shift
 done
 source tools/soft_gl.sh
 card=1; by_lease || xvfb_on_card || card=
-out=${out:-mod/run/bench/$(git rev-parse --short HEAD)$([ -z "$weak" ] || echo -weak)}; mkdir -p "$out"; out=$(realpath "$out")
+out=${out:-mod/run/bench/$(git rev-parse --short HEAD)$([ -z "$weak" ] || echo -weak)$([ "$quality" = MEDIUM ] || echo "-${quality,,}")}; mkdir -p "$out"; out=$(realpath "$out")
 
 profiler() {
   local home=${INCOMING_PROFILER_HOME:-$HOME/.cache/incoming-async-profiler}
@@ -48,7 +50,10 @@ if [ -n "$weak" ]; then
 fi
 export INCOMING_CLIENT_JVM="$flags ${INCOMING_CLIENT_JVM:-}"
 
-trap '$D stop > /dev/null 2>&1 || true' EXIT
+config=$RUN/config/incoming-client.toml
+# the client's own settings come back as they were
+if [ -f "$config" ]; then cp "$config" "$out/.config"; fi
+trap '$D stop > /dev/null 2>&1 || true; if [ -f "$out/.config" ]; then mv "$out/.config" "$config"; else rm -f "$config"; fi' EXIT
 [ -d "$world" ] || { INCOMING_SANDBOX_START=900 tools/sandbox.sh start --size 640x360; tools/sandbox.sh stop; }
 say() { $D cmd "$1" > /dev/null 2>&1 || true; }
 begin() { "${wrap[@]}" $D start client-bench "$@" $view ${size:+--size "$size"}; }
@@ -56,7 +61,7 @@ begin() { "${wrap[@]}" $D start client-bench "$@" $view ${size:+--size "$size"};
 rehearsed() {
   local i log=$RUN/logs/latest.log
   for i in $(seq 150); do
-    grep -aq "landing rehearsed" "$log" && grep -aq "rehearsal over\|rehearsal given up\|needs OpenGL 4.3" "$log" && return
+    grep -aq "landing rehearsed" "$log" && { [ "$quality" = OFF ] || [ -n "$weak" ] || grep -aq "rehearsal over\|rehearsal given up" "$log"; } && return
     sleep 2
   done
   echo "the rehearsals did not end within 5 min: the first scene holds a part of them" >&2
@@ -89,9 +94,9 @@ scene() {
   case "$1" in
     idle) echo "now 5 30 " ;;
     map) echo "now 5 30 ui drone at:0,-90 scale:1" ;;
-    salvo) echo "now 0 60 incoming salvo missile 30 45 at 0 65 -90 from 0 -1500" ;;
+    salvo) echo "now 30 75 incoming salvo missile 30 45 at 0 65 -90 from 0 -1500" ;;
     raid) echo "now 0 180 incoming salvo drone 12 50 at 0 65 -90 from 300 -900;; @15 incoming salvo rocket 30 40 at -30 65 -80 from -500 -2500;; @35 incoming salvo missile 8 40 at 20 65 -100 from 200 -1500;; @55 incoming salvo loiter 6 30 at 0 65 -70 from 300 -800;; @75 incoming salvo shahed_238 8 50 at 0 65 -90 from 0 -1500;; @95 incoming salvo rocket 30 40 at 30 65 -90 from 500 -2500;; @115 incoming salvo missile 8 40 at -20 65 -100 from -200 -1500;; @135 incoming salvo drone 12 50 at 0 65 -90 from -300 -900" ;;
-    tower) echo "now 0 60 incoming salvo missile 6 3 at 0 68 -61 from 0 1500" ;;
+    tower) echo "now 50 50 incoming salvo missile 12 5 at 0 68 -61 from 0 1500" ;;
     fire) echo "now 45 45 incoming salvo rocket 40 45 at 0 65 -80 from 0 -2500;; @8 incoming salvo rocket 40 45 at 0 65 -80 from 0 -2500" ;;
     near) echo "flash 0 15 incoming nuke now at 0.5 65 -1200.5 15" ;;
     far) echo "flash 0 25 incoming nuke now at 0.5 65 -6000.5 15" ;;
@@ -101,8 +106,9 @@ scene() {
 }
 for s in ${only//,/ }; do scene "$s" > /dev/null; done
 rm -f "$RUN"/bench/*.tsv
+mkdir -p "$RUN/config"; printf 'effects_quality = "%s"\n' "$quality" > "$config"
 begin
-{ git log -1 --format='code %h of %cd' --date=short; git diff --quiet HEAD || echo 'and local edits'; cat "$RUN/dev/view"; echo "options: $INCOMING_CLIENT_JVM"; grep -m1 '^model name' /proc/cpuinfo; nproc
+{ git log -1 --format='code %h of %cd' --date=short; git diff --quiet HEAD || echo 'and local edits'; cat "$RUN/dev/view"; echo "effects quality $quality"; echo "options: $INCOMING_CLIENT_JVM"; grep -m1 '^model name' /proc/cpuinfo; nproc
   grep -m1 -h 'OpenGL Renderer\|Backend library\|^renderer:' "$RUN/dev/client.out" || true; [ -z "$card" ] || nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader 2>/dev/null || true; } | tee "$out/about"
 take() {
   local s=$1 name=$1.$2 pid at from to; read -r zero from seconds commands <<< "$(scene "$s")"

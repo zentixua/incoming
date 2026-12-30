@@ -64,17 +64,19 @@ class BenchProfile {
 
     private static Whose whose(RecordedStackTrace trace) {
         String system = null, method = null, common = null;
-        boolean driver = false, tick = false;
+        boolean driver = false, tick = false, wrapped = false;
         for (RecordedFrame f : trace.getFrames()) {
             if (f.getMethod() == null || f.getMethod().getType() == null) continue;
             String type = f.getMethod().getType().getName(), name = f.getMethod().getName();
+            // what a wrapper of ours lets the game do is the game's
+            if (name.contains("mixinextras$bridge") || type.startsWith("com.llamalad7.mixinextras")) wrapped = true;
             // only while nothing above it was Java: the driver under the call, not a caller of one
             if (system == null && type.startsWith("org.lwjgl.opengl")) driver = true;
             if (system == null && type.startsWith("ua.zentix.")) {
                 String s = system(type);
                 if (s.isEmpty()) { if (common == null) common = shorter(f); }
                 else { system = s; method = shorter(f); }
-            } else if (system == null && (name.contains("$incoming$") || name.contains("$zentix") || name.contains("$matter$"))) { system = "mixins"; method = shorter(f); }
+            } else if (system == null && !wrapped && (name.contains("$incoming$") || name.contains("$zentix") || name.contains("$matter$"))) { system = "mixins"; method = shorter(f); }
             if (type.equals("net.minecraft.client.Minecraft") && name.equals("tick")) tick = true;
         }
         if (system == null) { system = common == null ? "game" : "other of ours"; method = common; }
