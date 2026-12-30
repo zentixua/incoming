@@ -2,8 +2,6 @@ package ua.zentix.blast.client;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.shaders.ProgramManager;
-import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -16,6 +14,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -28,12 +27,12 @@ import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL20;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.blast.law.Fireball;
 import ua.zentix.matter.Matter;
 import ua.zentix.scene.Scene;
+import ua.zentix.scene.view.OwnShader;
 import ua.zentix.scene.view.TrueEye;
 import ua.zentix.scene.view.NoZeros;
 
@@ -59,7 +58,7 @@ final class FireDraw {
 
     void register(RegisterShadersEvent e) {
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Base.id("fireball"), DefaultVertexFormat.POSITION_TEX), s -> shader = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Base.id("fireball"), DefaultVertexFormat.POSITION_TEX, Map.of("MatterFront", FRONT_UNIT, "MatterSeen", PICTURE_UNIT)), s -> shader = s);
         } catch (IOException x) {
             throw new UncheckedIOException(x);
         }
@@ -164,11 +163,5 @@ final class FireDraw {
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + PICTURE_UNIT);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, seen == null ? 0 : seen.picture());
         GlStateManager._activeTexture(unit);
-        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-        ProgramManager.glUseProgram(s.getId());
-        // set each time: a 3D and a flat texture may not share a unit even unused
-        Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "MatterFront"), FRONT_UNIT);
-        Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "MatterSeen"), PICTURE_UNIT);
-        ProgramManager.glUseProgram(program);
     }
 }

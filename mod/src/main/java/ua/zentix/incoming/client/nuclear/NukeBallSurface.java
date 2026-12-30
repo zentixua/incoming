@@ -36,7 +36,7 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
     /** File pattern is p / {@link #P_MAX} in 16 bits ({@code pack.py}: BALL_P). */
     public static final double P_MAX = 2.0;
     /** Texture unit: ShaderInstance does not bind 3D textures (all its textures are 2D); own unit, own binding. */
-    static final int UNIT = 15;
+    public static final int UNIT = 15;
 
     /** Loaded file: map size, frame rise distance in ball radii, 16-bit pattern (frame, v, u). */
     public record Data(int side, float[] rises, short[] values) {
@@ -148,13 +148,12 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
         return d == null ? 0 : d.rises.length;
     }
 
-    /** Bind to {@code fx_nuke_ball} after shader {@code apply()}: unit {@link #UNIT}, sampler {@code PallBall}. */
-    public static void bind(ShaderInstance s) {
+    /** Bind for {@code fx_nuke_ball}: unit {@link #UNIT}, sampler {@code PallBall}. */
+    public static void bind() {
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + UNIT);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, data != null ? texture : Empty3D.texture());
         GlStateManager._activeTexture(unit);
-        com.mojang.blaze3d.shaders.Uniform.uploadInteger(com.mojang.blaze3d.shaders.Uniform.glGetUniformLocation(s.getId(), "PallBall"), UNIT);
     }
 
     /** Unbind after rendering. */
