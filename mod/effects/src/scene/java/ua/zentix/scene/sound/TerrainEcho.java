@@ -85,12 +85,7 @@ public final class TerrainEcho {
      *                  near/far and left/right edges — facet echo lasts this long from {@code early} ({@link EchoMix})
      */
     public record Reflection(double x, double y, double z, double azimuth, double delay, double energy, double extraPath, double distance,
-                             double early, double spread) {
-        /** Gain (amplitude) relative to direct impact. */
-        public double gain() {
-            return Math.sqrt(energy);
-        }
-    }
+                             double early, double spread) {}
 
     /** Ray step at distance r: farther means larger (distant slope already subtends a small angle). */
     static double step(double r) {

@@ -20,6 +20,7 @@ import ua.zentix.incoming.client.map.TerrainTiles;
 
 import java.lang.ref.WeakReference;
 import java.nio.FloatBuffer;
+import java.nio.ShortBuffer;
 import java.util.Arrays;
 
 /**
@@ -29,7 +30,7 @@ import java.util.Arrays;
  * <p>
  * The game's chunks where the client has them, past them the relief of the aiming map ({@link TerrainTiles}); unknown land casts nothing. The maps wrap by their size, so
  * walking reads only what is new, a tile of 16×16 texels at a time, nearest first within the time given; what {@link GroundChanges} says changed is read again.
- * They belong to the world and not to a view: every view of a frame reads the same ones.
+ * They belong to the world and not to a view: every view of a frame reads the same ones. Heights are kept and sent as the card holds them, in 16 bits.
  */
 final class BallGround {
     private BallGround() {}
@@ -41,6 +42,8 @@ final class BallGround {
     /** Period of all the maps, blocks. */
     static final int PERIOD = 8192;
     static final float UNKNOWN = -10000;
+    /** {@link #UNKNOWN} as the card holds it. */
+    private static final short NOTHING = Float.floatToFloat16(UNKNOWN);
     /** The relief beyond the chunks knows whole blocks only and stands this much lower here: a path or a slab must not shade its neighbours. */
     private static final float WHOLE = .5f;
     /** Water is looked through down to its bed this far. */
@@ -50,9 +53,10 @@ final class BallGround {
     private static WeakReference<ClientLevel> world = new WeakReference<>(null);
     private static long changesRead;
     private static Vec3 middle = Vec3.ZERO;
-    /** One tile as it is read, and what goes to the card at once. */
+    /** One tile as it is read, the same in the card's numbers, and what goes to the card at once. */
     private static final FloatBuffer TILE_READ = FloatBuffer.allocate(341);
-    private static FloatBuffer batch;
+    private static final short[] TILE_KEPT = new short[341];
+    private static ShortBuffer batch;
     private static int pbo = -1;
     private static float highest = UNKNOWN;
     private static final long GATHERS = 100_000_000L;
@@ -76,7 +80,7 @@ final class BallGround {
         /** Of a stale tile, the texels to read again: from x, from z, to x, to z. A chunk is one texel of the coarsest map, and the other 255 of its tile took as long as all the near ones. */
         final byte[] part;
         /** The map as it is here, level after level, and the tiles of it the card does not have yet; its levels coarser than a tile too. */
-        final float[][] image;
+        final short[][] image;
         final java.util.BitSet unsent;
         boolean coarse;
         final short[] order;
@@ -90,7 +94,7 @@ final class BallGround {
             unsent = new java.util.BitSet(tiles * tiles);
             int levels = 1;
             for (int s = side; s > 1; s /= 2) levels++;
-            image = new float[levels][];
+            image = new short[levels][];
             order = order(tiles / 2, map == 0 ? 0 : (map == 1 ? NEAR : MIDDLE) / (cell * TILE));
         }
 
@@ -114,7 +118,7 @@ final class BallGround {
     static void update(ClientLevel level, Vec3 eye, long nanos) {
         if (level != world.get() || LANDS[0].texture < 0) {
             packed();
-            for (Land l : LANDS) { l.forget(); if (l.texture >= 0) blank(l); }
+            for (Land l : LANDS) blank(l);
             world = new WeakReference<>(level); changesRead = GroundChanges.head();
         }
         middle = eye;
@@ -132,13 +136,14 @@ final class BallGround {
         boolean jumped = false;
         packed();
         for (Land l : LANDS) {
-            if (l.texture < 0) blank(l);
             int tx = Math.floorDiv(Mth.floor(eye.x), l.cell * TILE), tz = Math.floorDiv(Mth.floor(eye.z), l.cell * TILE);
             if (tx != l.tx || tz != l.tz) {
-                boolean jump = l.tx != Integer.MIN_VALUE && Math.max(Math.abs(tx - l.tx), Math.abs(tz - l.tz)) > 2;
+                int way = l.tx == Integer.MIN_VALUE ? 0 : Math.max(Math.abs(tx - l.tx), Math.abs(tz - l.tz));
+                // nothing of it is in reach any more
+                if (way >= l.tiles) blank(l);
                 l.tx = tx; l.tz = tz; l.done = 0;
                 // farther than the two spare tiles at once: what stands in the slots there is other land
-                if (jump) { moved(l); jumped = true; }
+                if (way > 2) { jumped = true; if (way < l.tiles) moved(l); }
             }
             for (; l.done < l.held.length; l.done++) {
                 int x = tx + l.order[2 * l.done], z = tz + l.order[2 * l.done + 1], slot = slot(l, x, z);
@@ -159,7 +164,8 @@ final class BallGround {
     /** The tile just read into its slot of the map; one whose heights are the same, as where the flash has but burnt the grass, is not sent again. */
     private static void keep(Land l, int slot, float top) {
         if (top != l.top[slot]) { l.top[slot] = top; l.raised = true; }
-        float[] tile = TILE_READ.array();
+        short[] tile = TILE_KEPT;
+        for (int i = 0; i < tile.length; i++) tile[i] = Float.floatToFloat16(TILE_READ.get(i));
         int x = slot % l.tiles * TILE, z = slot / l.tiles * TILE;
         boolean same = true;
         for (int j = 0; j < TILE && same; j++) same = Arrays.equals(l.image[0], (z + j) * l.side + x, (z + j) * l.side + x + TILE, tile, j * TILE, (j + 1) * TILE);
@@ -173,14 +179,22 @@ final class BallGround {
         l.unsent.set(slot);
     }
 
-    /** After a jump: slots of land now out of reach are emptied. */
+    /** After a jump: slots of land now out of reach are emptied, here and on the card, which does it alone: sent, a whole map took the frame 5 ms and more. */
     private static void moved(Land l) {
-        Arrays.fill(TILE_READ.array(), UNKNOWN);
+        java.util.BitSet gone = new java.util.BitSet(l.held.length);
         for (int k = 0; k < l.held.length; k++) {
             int x = l.tx + l.order[2 * k], z = l.tz + l.order[2 * k + 1], slot = slot(l, x, z);
             if (l.held[slot] == key(x, z) || l.held[slot] == Long.MIN_VALUE) continue;
-            l.held[slot] = Long.MIN_VALUE;
-            keep(l, slot, UNKNOWN);
+            l.held[slot] = Long.MIN_VALUE; l.top[slot] = UNKNOWN;
+            gone.set(slot);
+        }
+        if (gone.isEmpty()) return;
+        l.raised = true; l.stale.andNot(gone); l.unsent.andNot(gone);
+        int[] pieces = pieces(gone, l.tiles, l.held.length);
+        for (int m = 0, s = TILE; s > 0; m++, s /= 2) {
+            for (int k = 0; k < pieces.length; k += 4) for (int j = 0, from = (pieces[k + 1] * s) * (l.side >> m) + pieces[k] * s; j < pieces[k + 3] * s; j++, from += l.side >> m)
+                Arrays.fill(l.image[m], from, from + pieces[k + 2] * s, NOTHING);
+            CardClear.rectangles(l.texture, m, UNKNOWN, pieces, s);
         }
     }
 
@@ -219,7 +233,7 @@ final class BallGround {
     /** The tile as it was read last, for what is not read again. */
     private static void again(Land l, int slot) {
         int x = slot % l.tiles * TILE, z = slot / l.tiles * TILE;
-        for (int j = 0; j < TILE; j++) System.arraycopy(l.image[0], (z + j) * l.side + x, TILE_READ.array(), j * TILE, TILE);
+        for (int j = 0; j < TILE; j++) for (int i = 0; i < TILE; i++) TILE_READ.put(j * TILE + i, Float.float16ToFloat(l.image[0][(z + j) * l.side + x + i]));
     }
 
     private static long key(int x, int z) { return (long) x << 32 | z & 0xFFFFFFFFL; }
@@ -234,11 +248,14 @@ final class BallGround {
         for (int j = l.part[4 * slot + 1]; j <= l.part[4 * slot + 3]; j++) for (int i = l.part[4 * slot]; i <= l.part[4 * slot + 2]; i++) {
             int x = x0 + i * l.cell + l.cell / 2, z = z0 + j * l.cell + l.cell / 2;
             if (x >> 4 != cx || z >> 4 != cz) chunk = level.getChunkSource().getChunkNow(cx = x >> 4, cz = z >> 4);
-            TILE_READ.put(j * TILE + i, chunk != null ? top(chunk, x, z) : relief(x, z));
+            TILE_READ.put(j * TILE + i, held(chunk != null ? top(chunk, x, z) : relief(x, z)));
         }
         heights += (l.part[4 * slot + 2] - l.part[4 * slot] + 1) * (l.part[4 * slot + 3] - l.part[4 * slot + 1] + 1);
         return mips(TILE_READ, 0);
     }
+
+    /** A height to the grain the card has it with. */
+    private static float held(float height) { return Float.float16ToFloat(Float.floatToFloat16(height)); }
 
     /** Heights read so far, for the log. */
     private static long heights;
@@ -319,8 +336,8 @@ final class BallGround {
             long offset = 0;
             for (int k = from; k < to; k += 4) for (int m = 0, s = TILE; s > 0; m++, s /= 2) {
                 int w = all[k + 2] * s, h = all[k + 3] * s;
-                GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, m, all[k] * s, all[k + 1] * s, w, h, GL11.GL_RED, GL11.GL_FLOAT, offset);
-                offset += 4L * w * h;
+                GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, m, all[k] * s, all[k + 1] * s, w, h, GL11.GL_RED, GL30.GL_HALF_FLOAT, offset);
+                offset += 2L * w * h;
             }
         }
         if (l.coarse) {
@@ -329,7 +346,7 @@ final class BallGround {
             buffer(at);
             GlStateManager._bindTexture(l.texture);
             long offset = 0;
-            for (int m = 5, s = l.side >> 5; s > 0; m++, s /= 2) { GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, m, 0, 0, s, s, GL11.GL_RED, GL11.GL_FLOAT, offset); offset += 4L * s * s; }
+            for (int m = 5, s = l.side >> 5; s > 0; m++, s /= 2) { GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, m, 0, 0, s, s, GL11.GL_RED, GL30.GL_HALF_FLOAT, offset); offset += 2L * s * s; }
             l.coarse = false;
         }
         GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
@@ -340,11 +357,12 @@ final class BallGround {
         l.raised = false;
         float[] from = l.top;
         for (int n = l.tiles / 2, m = 5; n > 0; n /= 2, m++) {
-            float[] to = l.image[m];
+            float[] to = new float[n * n];
             for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {
                 int k = 2 * j * 2 * n + 2 * i;
-                float t = Math.max(Math.max(from[k], from[k + 1]), Math.max(from[k + 2 * n], from[k + 2 * n + 1]));
-                if (t != to[j * n + i]) { to[j * n + i] = t; l.coarse = true; }
+                float t = to[j * n + i] = Math.max(Math.max(from[k], from[k + 1]), Math.max(from[k + 2 * n], from[k + 2 * n + 1]));
+                short kept = Float.floatToFloat16(t);
+                if (kept != l.image[m][j * n + i]) { l.image[m][j * n + i] = kept; l.coarse = true; }
             }
             from = to;
         }
@@ -352,22 +370,25 @@ final class BallGround {
         for (Land any : LANDS) for (float t : any.top) highest = Math.max(highest, t);
     }
 
+    /** The map with nothing in it. */
     private static void blank(Land l) {
-        if (batch == null) batch = MemoryUtil.memAllocFloat(BATCH * TILE_FLOATS);
-        boolean first = l.texture < 0;
-        if (first) { l.texture = GlStateManager._genTexture(); l.forget(); }
-        GlStateManager._bindTexture(l.texture);
-        packed();
-        int m = 0;
-        for (int s = l.side; s > 0; s /= 2, m++) {
-            if (l.image[m] == null) l.image[m] = new float[s * s];
-            Arrays.fill(l.image[m], UNKNOWN);
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, m, GL30.GL_R16F, s, s, 0, GL11.GL_RED, GL11.GL_FLOAT, l.image[m]);
+        l.forget();
+        if (batch == null) batch = MemoryUtil.memAllocShort(BATCH * TILE_FLOATS);
+        if (l.texture < 0) {
+            l.texture = GlStateManager._genTexture();
+            GlStateManager._bindTexture(l.texture);
+            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, l.image.length - 1);
+            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST_MIPMAP_NEAREST);
+            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
+            for (int m = 0, s = l.side; s > 0; s /= 2, m++) {
+                l.image[m] = new short[s * s];
+                GlStateManager._texImage2D(GL11.GL_TEXTURE_2D, m, GL30.GL_R16F, s, s, 0, GL11.GL_RED, GL30.GL_HALF_FLOAT, null);
+            }
         }
-        l.unsent.clear(); l.coarse = false;
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, m - 1);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST_MIPMAP_NEAREST);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
+        for (int m = 0; m < l.image.length; m++) {
+            Arrays.fill(l.image[m], NOTHING);
+            CardClear.whole(l.texture, m, UNKNOWN);
+        }
     }
 
     /** Images follow each other without gaps: the game leaves its own row length behind. */
@@ -375,7 +396,7 @@ final class BallGround {
         GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
-        GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 4);
+        GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 2);
     }
 
     static int texture(int map) { return LANDS[map].texture; }

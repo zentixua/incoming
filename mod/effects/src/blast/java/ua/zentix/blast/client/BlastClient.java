@@ -100,18 +100,14 @@ public final class BlastClient {
     }
 
     /** Clouds given in this world, by the tick of the blast: who walks off and comes back is told again. */
-    private final Int2LongOpenHashMap given = new Int2LongOpenHashMap();
-    private WeakReference<ClientLevel> where = new WeakReference<>(null);
+    private static final Int2LongOpenHashMap GIVEN = new Int2LongOpenHashMap();
 
     private boolean again(Running.Shown<Shown.Seen> e) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (where.get() != level) {
-            given.clear();
-            where = new WeakReference<>(level);
-        }
-        given.values().removeIf(born -> born < level.getGameTime() - Shown.LASTS);
-        boolean again = given.containsKey(e.id()) && given.get(e.id()) == e.born();
-        given.put(e.id(), e.born());
+        of(level);
+        GIVEN.values().removeIf(born -> born < level.getGameTime() - Shown.LASTS);
+        boolean again = GIVEN.containsKey(e.id()) && GIVEN.get(e.id()) == e.born();
+        GIVEN.put(e.id(), e.born());
         return again;
     }
 
@@ -220,11 +216,12 @@ public final class BlastClient {
         LATER.clear();
     }
 
-    /** The world left takes its sounds along, before the first of a new one. */
+    /** The world left takes its sounds and clouds along, before the first of a new one. */
     private static void of(ClientLevel level) {
         if (in.refersTo(level)) return;
         in = new WeakReference<>(level);
         LATER.clear();
+        GIVEN.clear();
     }
 
     private static void heard(Shown.Seen s, Vec3 at, long seed) {

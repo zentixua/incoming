@@ -1,9 +1,7 @@
 package ua.zentix.incoming.nuclear.model;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.OptionalInt;
 
 /** Flat-ground reference only: the same pressure, fireball and exposed-skin laws as the event. No world access. */
 public record ImpactPreview(double yieldKt, boolean air, double height, double visibility, double scale,
@@ -27,25 +25,6 @@ public record ImpactPreview(double yieldKt, boolean air, double height, double v
 
     public double extent(boolean extra) {
         return contours.subList(0, extra ? contours.size() : 3).stream().mapToDouble(Contour::radius).max().orElse(1);
-    }
-
-    /** Integer kilotons; invalid and out-of-cap input is rejected, never silently shrunk. */
-    public static OptionalInt parseYield(String text, int cap) {
-        if (text.isEmpty() || text.length() > 7 || !text.chars().allMatch(c -> c >= '0' && c <= '9')) return OptionalInt.empty();
-        try {
-            int kt = Integer.parseInt(text);
-            return kt >= 1 && kt <= cap ? OptionalInt.of(kt) : OptionalInt.empty();
-        } catch (NumberFormatException e) {
-            return OptionalInt.empty();
-        }
-    }
-
-    public static int[] suggestions(int cap) {
-        return Arrays.stream(new int[] {1, 5, 15, 50, 100, 300, 1000}).filter(n -> n <= cap).toArray();
-    }
-
-    public static String yieldText(int kt) {
-        return kt == 1000 ? "1 Mt (1000 kt)" : kt + " kt";
     }
 
     public static String distance(double blocks) {

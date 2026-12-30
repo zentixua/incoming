@@ -54,21 +54,6 @@ public final class FrontLitter {
 
     private FrontLitter() {}
 
-    /**
-     * Ground grass/leaf detachment ring {inner, outer radius}, m: where u* behind the front exceeds the turf threshold. Searched from
-     * {@code from} (fireball edge: closer material burns and leaves with crater soil) to {@link #TEAR_MAX}; {@code hob}
-     * is burst height above ground: below an airburst the wind points down, so the ring starts farther out. {0, 0} — nowhere.
-     */
-    static double[] tearRing(ChemicalFront front, double from, double hob) {
-        return BlastLitter.turfRing(front, from, hob, TEAR_MAX);
-    }
-
-    /** Outer detachment ring radius, m ({@link #tearRing}). */
-    static double tearRange(ChemicalFront front, double from, double hob) {
-        return tearRing(front, from, hob)[1];
-    }
-
-
     /** Presentation redirects the kick upward; it must not add speed or kinetic energy to the drag integral. */
     static double[] launch(double speed, double lift) {
         double horizontal = speed / Math.sqrt(1 + lift * lift);
@@ -82,7 +67,8 @@ public final class FrontLitter {
      */
     static void spawn(ClientLevel level, Vec3 pos, @Nullable ChemicalFront front, double ball, double hob, RandomSource rnd) {
         if (front == null) return;
-        double[] ring = tearRing(front, Math.max(ball, 1), hob);
+        // from the fireball's edge (what is closer burns and leaves with the crater's soil); below an air burst the wind points down and the ring starts farther out
+        double[] ring = BlastLitter.turfRing(front, Math.max(ball, 1), hob, TEAR_MAX);
         double inner = ring[0], outer = ring[1];
         if (!(outer > inner)) return;
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();

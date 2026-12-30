@@ -2,13 +2,14 @@ package ua.zentix.incoming.client.nuclear;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Trace;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.scene.sound.AmbientLoop;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.nuclear.model.BlockedEar;
 import ua.zentix.incoming.nuclear.model.HearingModel;
@@ -342,50 +343,14 @@ public final class Deafness {
      * Ringing is in the head: an unpositioned loop (at the listener regardless of position or speed), bypassing path,
      * pall and Sound Physics filters. A world-space position at the ear would lag the listener by a tick: the tone would move side to side while walking.
      */
-    private static final class Ringing extends AbstractTickableSoundInstance {
-        /** Volume approaches its target by this much per tick. */
-        private static final float SLEW = 0.05f;
-        /** If the owner stays silent this many ticks, the ringing fades. */
-        private static final int ORPHAN = 10;
-        private float target;
-        private int quiet;
-        private boolean ending;
-
+    private static final class Ringing extends AmbientLoop {
         Ringing() {
-            super(ModSounds.NUKE_TINNITUS.get(), SoundSource.MASTER, SoundInstance.createUnseededRandom());
-            looping = true;
-            delay = 0;
-            volume = 0.001f;
+            super(ModSounds.NUKE_TINNITUS.get(), SoundSource.MASTER, 1, 0);
             relative = true;
-            attenuation = Attenuation.NONE;
-            x = y = z = 0;
         }
 
         void level(float v) {
-            target = v;
-            quiet = 0;
-        }
-
-        void end() {
-            ending = true;
-            target = 0;
-        }
-
-        /** Whether it is playing (like {@link ua.zentix.scene.sound.AmbientLoop#playing}). */
-        boolean playing() {
-            return !isStopped() && Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.containsKey(this);
-        }
-
-        @Override
-        public void tick() {
-            if (++quiet > ORPHAN) end();
-            volume += Math.max(-SLEW, Math.min(SLEW, target - volume));
-            if (ending && volume <= 0.002f) stop();
-        }
-
-        @Override
-        public boolean canStartSilent() {
-            return true;
+            set(Vec3.ZERO, Vec3.ZERO, v, 1, 1);
         }
     }
 }

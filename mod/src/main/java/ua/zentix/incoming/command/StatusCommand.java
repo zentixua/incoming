@@ -23,7 +23,7 @@ import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.strike.NuclearKeys;
 import ua.zentix.incoming.strike.Order;
 import ua.zentix.incoming.strike.OrderStatus;
-import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -201,11 +201,11 @@ final class StatusCommand {
 
     private static int clearTag(CommandSourceStack s, String tag) {
         if (!seesAll(s) && s.getEntity() instanceof ServerPlayer p) {
-            int n = ServerActions.recall(p.server, p.getUUID(), tag, p.getGameProfile().getName()).rounds();
+            int n = StandDown.recall(p.server, p.getUUID(), tag, p.getGameProfile().getName()).rounds();
             s.sendSuccess(() -> Component.translatable("incoming.recalled.tag", tag, n), false);
             return n;
         }
-        int n = ServerActions.clearTag(s.getServer(), tag, s.getTextName());
+        int n = StandDown.clearTag(s.getServer(), tag, s.getTextName());
         s.sendSuccess(() -> Component.translatable("incoming.cleared.tag", tag, n), true);
         return n;
     }
