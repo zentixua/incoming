@@ -21,5 +21,17 @@ times wider than high, and the pressure takes an even push up away again; of 32 
 
 **Whether it rolls** is measured on a film: lumps followed in the picture that rides with the front climb the reference's far face at 43 m/s, 9 and 6 m under the crest, at 21 three metres under it and at 1 on it. Dust that stands and is only uncovered gives 9, 6 and 3.
 
+## What the eye is shown
+The cells hold all the dust and move it. At 2 m by the eye and a third of a crest afar they cannot hold the shape of a lump, so two things tell the picture how a cell's dust lies in it; neither has mass, nor acts on the air.
+
+| Where | What | Files |
+|---|---|---|
+| To some 230 m from the eye | Grains: they wake in the ground as the front passes, go with the solved air and small whirls of their own, and live 4 to 8 s. Where they are dense the cell's dust is denser | `Grains`, `grains.csh`, `gather.csh`, `grained.glsl` |
+| From 110 m on, whole from 230 m | The drawn roll: a round face, and lumps named by when they left its foot, so one lump climbs, passes over the crest and stays behind. A sample is the roll's or the cells', whole, by chance | `Waves.roll`, `rolling.glsl` |
+
+- **An eye in the dust sees no clear way out.** The grains take a fixed amount from every cell, the fog mixed into the air beside a lump; three seconds behind the front the murk is thinner than that, and the sky stood open over a player. Half of a cell's dust stays within 20 m of an eye under the crest (`INMURK`). An eye over the crest gets no such floor: it made smooth balls of the billows.
+- **One front has the drawn roll:** the one nearest to the eye in time, by its arrival there, coming or gone by (`Waves.away`). Any other is shown by its cells alone, pale and flat from afar.
+- **The roll stands on one height of the ground**, that on the way to the eye: over hills its sides are drawn too high or too low.
+
 ## Cost
-No new pass, texture or value in the march (96 registers). The dust's bricks are asked for as any other wave's, so a step's cost has the bound it had, whatever the number of strikes.
+The march over a great wave takes 112 registers on AMD, by day and by night, of 96 without the grains and the roll; what else it draws stays at 96. The grains take 176 MB of the card's memory, only from the first wave that throws dust on (`Grains.make`). The dust's bricks are asked for as any other wave's, so a step's cost has the bound it had, whatever the number of strikes.

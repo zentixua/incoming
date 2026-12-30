@@ -309,6 +309,9 @@ final class Waves {
         double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) (out - DUSTY * v * at(of.law, of.law.duration(), out)), (float) (v * of.rate), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f))};
     }
 
+    /** Whether any front told of throws the air, now or later. */
+    boolean throwing() { for (Wave w : waves) if (w.law.throwing()) return true; return false; }
+
     /** The highest crest of the fronts that throw and whose edge is within {@code reach} m of a place at engine time {@code at}, m; 0: none is. */
     float crest(double at, float x, float z, float reach) {
         double most = 0; for (Wave w : waves) if (w.law.throwing()) { double off = Math.hypot(x - w.x, z - w.z), age = w.ageAt(at); if (off - reach < w.law.outer() && age >= w.law.passes(Math.max(off - reach, 0)) && age <= w.law.passes(Math.min(off + reach, w.law.outer()))) most = Math.max(most, at(w.law, w.law.top(), off)); }

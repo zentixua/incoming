@@ -23,7 +23,9 @@ final class Grains {
     /** The windows are kept for the two solutions the picture lies between and the one in the making. */
     private static final int SLOTS = 3;
     private final MatterEngine e; private final MatterGl.Program grains = MatterGl.program("grains"), gather = MatterGl.program("gather"), told = MatterGl.program("gather", "TOLD_1");
-    private final int[] first = new int[LEVELS + 1]; private final int of, sums, density, window;
+    private final int[] first = new int[LEVELS + 1]; private int of, sums, density, window;       // of: 0: not made yet
+    /** The card has no room for them: the wave is the cells' alone. */
+    private boolean none;
     /** Low corner and cell of the windows by slot, and the share of their height that is worked out: the dust does not reach higher. */
     private final float[] windows = new float[4 * LEVELS * SLOTS], tops = new float[LEVELS * SLOTS];
     /** The slot of the picture's halves, and the one that is made; -1: none. */
@@ -34,22 +36,28 @@ final class Grains {
 
     Grains(MatterEngine engine) {
         e = engine; for (int l = 0; l < LEVELS; l++) first[l + 1] = first[l] + (WIDE[l] * WIDE[l] * TALL[l] + 63) / 64 * 64;
+        constants();
+    }
+
+    /** Its memory, 176 MB: made when a front that throws is told, seconds before its dust comes, and not for the smoke of a drone. */
+    private void make() {
+        if (of != 0 || none) return; MatterGl.forgetErrors();
         of = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16L * first[LEVELS], GL15C.GL_DYNAMIC_COPY); sums = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 4L * ACROSS * UP * ACROSS, GL15C.GL_DYNAMIC_COPY);
         window = MatterGl.volume(GL30C.GL_RG8, ACROSS * SLOTS, UP, ACROSS * LEVELS, true);
         density = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_R16F, ACROSS * UP * ACROSS * 8L / 7); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, density); GL42C.glTexStorage3D(GL12C.GL_TEXTURE_3D, 6, GL30C.GL_R16F, ACROSS, UP, ACROSS);
         GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_LINEAR_MIPMAP_LINEAR); GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_LINEAR);
         for (int a : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, a, GL12C.GL_CLAMP_TO_EDGE);
-        constants();
+        if (GL11C.glGetError() != 0) { close(); none = true; }
     }
 
     void constants() { e.pictured(grains); e.pictured(gather); e.pictured(told); }
-    void close() { MatterGl.free(density, window); MatterGl.freeBuffers(of, sums); }
+    void close() { if (of != 0) { MatterGl.free(density, window); MatterGl.freeBuffers(of, sums); of = window = 0; } }
 
     private static float cell(int l) { return CELL * (1 << l); }
     private static float reach(int l) { return .5f * ACROSS * cell(l) + 12; }
 
     /** A step begins: whether a throwing front comes near enough to the eye to wake them. */
-    void comes(Waves waves) { float c = OFF ? 0 : waves.crest(e.time, e.eyeX, e.eyeZ, 1.5f * reach(LEVELS - 1)); if (c > 0) { until = e.time + LAST; crest = c; } }
+    void comes(Waves waves) { if (!OFF && waves.throwing()) make(); float c = of == 0 ? 0 : waves.crest(e.time, e.eyeX, e.eyeZ, 1.5f * reach(LEVELS - 1)); if (c > 0) { until = e.time + LAST; crest = c; } }
     boolean on() { return e.time < until; }
 
     /** A part of a step: they wake where the front comes and go with its air. */
@@ -88,7 +96,7 @@ final class Grains {
     void show(int late) { shown[late] = made; made = -1; }
 
     /** For a kept state (the lab's): the buffer of all grains, its bytes, and until when some live and how high the crest was. */
-    int buffer() { return of; }
+    int buffer() { make(); return of; }
     int bytes() { return 16 * first[LEVELS]; }
     double[] alive() { return new double[]{until, crest}; }
     void alive(double[] was) { until = was[0]; crest = (float) was[1]; fresh = false; }
