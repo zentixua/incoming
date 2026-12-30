@@ -55,7 +55,7 @@ FIREBALL_TILE = 256
 # fireball: frames of everything and burning; motion vector maps - 128², offset up to {FIREBALL_FLOW} frame pixels 256
 FIREBALL_FRAMES = 48
 BURN_FRAMES = 32
-FIREBALL_FLOW_FIREBALL_FLOW = 16.0
+FIREBALL_FLOW_TILE, FIREBALL_FLOW = 128, 16.0
 # bottom of the ball frame: the simulation column from the ground under the ball - no further than the radius of the ball from its middle (below - the ground
 #  for any weapon: the middle of the model ball - 0,45–1,5 radius above it), to the edge - smoothly on the last {DOWN_SOFT}
 DOWN, DOWN_SOFT = 1.5, 0.3
@@ -374,6 +374,14 @@ def flame(src, out):
                    "samples": meta.get("samples")}, f)
     print("flame frames", meta.get("source_frames"), "\n  fire", fire, "\n  half", round(half / height, 4),
           "\n  flow p99", [round(v, 1) for v in flows])
+
+
+BALL_N, BALL_TAU, BALL_P = 128, 10.0, 2.0
+# 15 kt in the air as the mod has it (CloudModel): ball radius, second maximum, the centre's rise (9840 - 1.3 R)(1 - e^(-t/121)) m
+BALL_R_M = 70.0 * 15 ** 0.4
+BALL_TMAX = 0.032 * 15 ** 0.5
+BALL_RISE_M, BALL_RISE_TAU = 9840 - 1.3 * BALL_R_M, 121.0
+T_AIR, T_PEAK, COOLING = 288.0, 7700.0, 0.35
 
 
 def octa_dirs(n):

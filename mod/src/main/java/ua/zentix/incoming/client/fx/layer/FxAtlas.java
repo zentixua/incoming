@@ -323,14 +323,6 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         return DISC;
     }
 
-    /** Flat white centre of {@code far/disc} (cloud veil around the eye): two pixels around its centre. */
-    public static Sprite white() {
-        return WHITE;
-    }
-
-    private static final Sprite WHITE = new Sprite((DISC.u0 + DISC.u1) / 2 - 1f / WIDTH, (DISC.v0 + DISC.v1) / 2 - 1f / HEIGHT,
-            (DISC.u0 + DISC.u1) / 2 + 1f / WIDTH, (DISC.v0 + DISC.v1) / 2 + 1f / HEIGHT);
-
     /** Gaussian halo without a core (glare, veil, glow; its middle row: a jet's strip). */
     public static Sprite glow() {
         return GLOW;
