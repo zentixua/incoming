@@ -172,8 +172,8 @@ public final class NukeLight {
         double x = Math.log(1 / ratio(exposure, bodyExposure));
         // a rebuilt state (seek, world entry, sync, respawn) takes the adaptation of an eye that watched the light since it began
         slow = Double.isNaN(last) ? (x > ABOVE_DAY ? 1 - Math.exp(-Math.max(lasting, 0) / SLOW_UP_S) : 0) : adapt(slow, x, dt);
-        // no ball's light: the next one starts by the field's measure
-        if (fire <= 0) told = 1;
+        // no ball's light: the next one starts by the field's measure, and no late answer is its own
+        if (fire <= 0) { told = 1; show++; }
         shown = Double.isNaN(last) ? told : FlashLight.follow(shown, told, dt, NukeExposure.ADAPT_S);
         last = now;
     }
@@ -272,7 +272,7 @@ public final class NukeLight {
     static double exposure() { return exposure; }
     static double bodyExposure() { return bodyExposure; }
     /** This frame's daylight share of the sky ({@link #dayShare}), without the Flash setting. */
-    public static double daySky() { return sky; }
+    static double daySky() { return sky; }
     /** This frame's daylight share of the sky ({@link #dayShare}) times the Flash setting ({@link #flashSetting}). */
     public static double day() { return day; }
 
@@ -454,7 +454,7 @@ public final class NukeLight {
         private double bodyExposure = 1;
         private double day = 1;
         private double sky = 1;
-        private double slow, reached = 1;
+        private double slow, reached = 1, told = 1, shown = 1;
         private boolean prepared;
         private double preparedAt = Double.NaN;
 
@@ -480,6 +480,12 @@ public final class NukeLight {
             double oldslow = NukeLight.slow;
             NukeLight.slow = slow;
             slow = oldslow;
+            double oldtold = NukeLight.told;
+            NukeLight.told = told;
+            told = oldtold;
+            double oldshown = NukeLight.shown;
+            NukeLight.shown = shown;
+            shown = oldshown;
             double oldreached = NukeLight.reached;
             NukeLight.reached = reached;
             reached = oldreached;

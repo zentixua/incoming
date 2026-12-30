@@ -51,7 +51,7 @@ void main() {
     open *= max(max(max(over.r, over.g), over.b), 1.0);
     float kept = pallDisplay(PallFlash.x);
     added.r *= ballGold(pallLinear3(world));
-    vec3 lit = ballShown(vec3(relit(world.r, kept, open.r, added.r), relit(world.g, kept, open.g, added.g), relit(world.b, kept, open.b, added.b)));
+    vec3 lit = ballShown(vec3(relit(world.r, kept, open.r, added.r), relit(world.g, kept, open.g, added.g), relit(world.b, kept, open.b, added.b)), pallLinear3(world) * PallFlash.x);
     vec3 shown = vec3(pallDisplay(lit.r), pallDisplay(lit.g), pallDisplay(lit.b));
     fragColor = vec4(shown, 1.0);
 }

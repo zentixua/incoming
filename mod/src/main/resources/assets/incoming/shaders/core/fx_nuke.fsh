@@ -149,10 +149,11 @@ vec3 ballLitWorld(ivec2 full, vec3 p, vec3 n, float kept, vec3 added) {
     // the world's own (daylight) light at the frame's one exposure; the ball's added light already is (§4.1)
     kept = pallDisplay(pallLinear(kept) * PallFlash.x);
     added.r *= ballGold(pallLinear3(world));
-    vec3 lit = ballShown(vec3(relit(world.r, kept, open.r, added.r), relit(world.g, kept, open.g, added.g), relit(world.b, kept, open.b, added.b)));
+    vec3 lin = pallLinear3(world), own = lin * pallLinear(kept);
+    vec3 lit = ballShown(vec3(relit(world.r, kept, open.r, added.r), relit(world.g, kept, open.g, added.g), relit(world.b, kept, open.b, added.b)), own);
     if (BallFilm.x > 0.0) {
-        vec3 lin = pallLinear3(world), block = min(lin / max(pallLinear3(open), vec3(1e-4)), vec3(1.0));
-        lit = mix(lit, vec3(packLit(lin.r, PallFlash.x, block.r, added.r), packLit(lin.g, PallFlash.x, block.g, added.g), packLit(lin.b, PallFlash.x, block.b, added.b)), BallFilm.x);
+        vec3 block = min(lin / max(pallLinear3(open), vec3(1e-4)), vec3(1.0));
+        lit = mix(lit, vec3(packLit(own.r, block.r, added.r), packLit(own.g, block.g, added.g), packLit(own.b, block.b, added.b)), BallFilm.x);
     }
     vec3 shown = vec3(pallDisplay(lit.r), pallDisplay(lit.g), pallDisplay(lit.b));
     // the pane's own light at the frame's flash exposure too, as on the unlit path (where the whole destination takes it)
@@ -212,7 +213,7 @@ float ballMetered(ivec2 full, vec3 p, vec3 n, vec3 added) {
     vec3 world = texelFetch(Sampler9, full, 0).rgb, open = blockLight(p, n, world);
     added.r *= ballGold(pallLinear3(world));
     vec3 back = vec3(relit(world.r, 0.0, open.r, added.r), relit(world.g, 0.0, open.g, added.g), relit(world.b, 0.0, open.b, added.b));
-    return dot(back, PALL_LUMA) / max(whole, 1e-6);
+    return min(dot(back, PALL_LUMA) / max(whole, 1e-6), 100.0);
 }
 
 void main() {

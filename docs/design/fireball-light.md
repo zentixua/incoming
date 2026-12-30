@@ -189,9 +189,10 @@ The two reviews measured each round. Their findings are why the proposal reads a
   | field, 1000 m, .5 / 1 / 2 s | 42 / 13 / 9 | 5.9 / 2.9 / 2.9 | the same |
   | street, 490 m, .5 / .6 / .75 s | 87 / 57 / 37 | 6.7 / 4.6 / 3.5 | 16 / 15 / 14 |
 - **To the screen.** By day the bright end is drawn together under white by one share for all channels (`pallPeak`, the curve of the
-  [Khronos PBR Neutral](https://github.com/KhronosGroup/ToneMapping/tree/main/PBR_Neutral) tone mapper with an earlier knee): cut off at white, lit land lost its blocks. By night it is cut off as before.
+  [Khronos PBR Neutral](https://github.com/KhronosGroup/ToneMapping/tree/main/PBR_Neutral) tone mapper with an earlier knee): cut off at white, lit land lost its blocks. Only by what the ball adds: snow and far haze stay as they are at its first
+  and last light. By night, and with the flash switched off, it is cut off as before.
 - **Under a shader pack** the frame has been through the pack's film curve, so what it shows is no plain colour: the light is taken back through the curve, the ball's added, and both shown through it again
-  (`packLit`; x / (1 + x), Reinhard's eq. 3, which is within .04 of Photon's own curve from a third of white on). Multiplied as a colour, Photon's sunlit dirt (.36 of white against .24 of Minecraft's own) was a flat orange
+  (`packLit`; x / (1 + x), Reinhard's eq. 3, which is within .06 of Photon's own curve from a third of white on). The daylight in the pixel is dimmed as the sky beside it is, and only what the ball adds bends the curve. Multiplied as a colour, Photon's sunlit dirt (.36 of white against .24 of Minecraft's own) was a flat orange
   at the limit of red in a third of its pixels a second after the flash.
 - **Earlier complaint (18.10):** "in the first seconds the second sun gives sharp shadows across the entire map". The
   fix gave faces turned away scattered and ground-reflected light, so the world is white at the peak and a face toward

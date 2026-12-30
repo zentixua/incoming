@@ -305,8 +305,8 @@ public final class NukePass {
         FrameChain.mark("light: hand");
     }
 
-    /** How the lit world is brought to the screen: a pack's frame has its film curve on it. By night both as they were. */
-    private static void film(ShaderInstance s) { float day = (float) NukeLight.daySky(); s.safeGetUniform("BallFilm").set(ShaderPack.on() ? day : 0, day); }
+    /** How the lit world is brought to the screen: a pack's frame has its film curve on it. By night and with the flash off both as they were. */
+    private static void film(ShaderInstance s) { float day = (float) NukeLight.day(); s.safeGetUniform("BallFilm").set(ShaderPack.on() ? day : 0, day); }
 
     private static void rays(ShaderInstance s) { s.safeGetUniform("InvViewProj").set(INVERSE); s.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z); }
 

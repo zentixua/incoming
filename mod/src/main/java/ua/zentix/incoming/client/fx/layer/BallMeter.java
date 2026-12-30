@@ -43,7 +43,7 @@ final class BallMeter {
         int drawn = GlStateManager._getInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), read = GlStateManager._getInteger(GL30C.GL_READ_FRAMEBUFFER_BINDING), bound = GL11C.glGetInteger(GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
         int[] at = new int[4];
         GL11C.glGetIntegerv(GL11C.GL_VIEWPORT, at);
-        if (picture < 0 && !made()) { GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, drawn); return; }
+        if (picture < 0 && !made()) { GlStateManager._glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, drawn); GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, read); return; }
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, frame);
         RenderSystem.viewport(0, 0, W, H); RenderSystem.disableBlend();
         s.safeGetUniform("BallMeter").set((float) width / W, (float) height / H);

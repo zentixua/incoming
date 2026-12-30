@@ -103,9 +103,43 @@ class BallExposureTest {
             else assertTrue(shown < top, "at " + top);
             before = shown;
         }
-        assertTrue(Files.readString(SHADERS.resolve("include/ball_light.glsl")).contains("return mix(lit / max(max(max(lit.r, lit.g), lit.b), 1.0), pallPeak(lit), BallFilm.y);"), "by night as it was");
+        assertTrue(Files.readString(SHADERS.resolve("include/ball_light.glsl")).contains("return mix(lit / max(max(max(lit.r, lit.g), lit.b), 1.0), pallPeak(lit), drawn);"), "by night as it was");
         for (String file : new String[]{"core/fx_nuke.fsh", "core/fx_nuke_hand.fsh"})
             assertTrue(Files.readString(SHADERS.resolve(file)).contains("vec3 lit = ballShown("), file);
+    }
+
+    /** Only what the ball adds is drawn together: snow and far haze stay as they are at the first and the last light of a ball, and nothing is with the flash off. */
+    @Test
+    void theDaysOwnLightStaysAsItIs() throws IOException {
+        String light = Files.readString(SHADERS.resolve("include/ball_light.glsl"));
+        assertTrue(light.contains("float drawn = BallFilm.y * smoothstep(0.0, 0.3, 1.0 - dot(own, PALL_LUMA) / max(dot(lit, PALL_LUMA), 1e-6));"));
+        for (double own : new double[]{.001, .2, .6, .9}) assertEquals(own, packLit(own, own, 1e-6), 1e-4, "under a pack: as the sky beside it");
+        assertEquals(1, packLit(1, 1, 0), .005);
+        assertTrue(Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/fx/layer/NukePass.java")).contains("float day = (float) NukeLight.day(); s.safeGetUniform(\"BallFilm\")"), "with the player's Flash setting");
+    }
+
+    /** A camera's picture beside the player's own (a screen in the world) keeps its measure to itself. */
+    @Test
+    void anotherViewDoesNotTouchThePlayersMeter() {
+        NukeLight.reset();
+        try {
+            float[] dark = new float[576];
+            Arrays.fill(dark, (float) NukeLight.FIELD / 5);
+            NukeLight.update(0, 1, 1000);
+            NukeLight.metered(dark, NukeLight.meterOf());
+            for (int i = 1; i <= 60; i++) NukeLight.update(i / 60., 1, 1000);
+            double own = NukeLight.frameExposure();
+            NukeLight.ViewState other = new NukeLight.ViewState();
+            other.swap();
+            NukeLight.update(1, 1, 1000);
+            NukeLight.update(1.1, 1, 0);
+            other.swap();
+            assertEquals(own, NukeLight.frameExposure(), 0);
+            NukeLight.update(61 / 60., 1, 1000);
+            assertEquals(1, NukeLight.frameExposure() / own, .02);
+        } finally {
+            NukeLight.reset();
+        }
     }
 
     /** Photon's film curve on a grey light x (T. Lottes, Advanced Techniques and Optimization of HDR Color Pipelines, GDC 2016, with that pack's five numbers). */
@@ -115,18 +149,18 @@ class BallExposureTest {
         return Math.min(1, Math.pow(x, a) / (Math.pow(x, a * d) * b + c));
     }
 
-    private static double packLit(double lin, double kept, double block, double added) throws IOException {
-        return GlslFunction.parse(Files.readString(SHADERS.resolve("include/ball_light.glsl")).replaceAll("//[^\n]*", ""), "packLit").call(Map.of("lin", lin, "kept", kept, "block", block, "added", added));
+    private static double packLit(double own, double block, double added) throws IOException {
+        return GlslFunction.parse(Files.readString(SHADERS.resolve("include/ball_light.glsl")).replaceAll("//[^\n]*", ""), "packLit").call(Map.of("own", own, "block", block, "added", added));
     }
 
     /** The land the pack draws, in more light, is what the pack itself would draw in that light; as a plain colour times the light it was at white from three times the sun on. */
     @Test
     void aPacksLandIsLitThroughThePacksCurve() throws IOException {
         for (double sun = .1; sun < 1.2; sun *= 1.2) for (double times : new double[]{1.2, 2, 3, 5, 10}) {
-            double seen = photon(sun), own = photon(sun * times), ours = packLit(seen, 1, seen, times - 1);
-            assertEquals(own, ours, seen > .3 ? .04 : .1, "drawn " + seen + ", " + times + " times the light");
+            double seen = photon(sun), own = photon(sun * times), ours = packLit(seen, seen, times - 1);
+            assertEquals(own, ours, seen > .3 ? .06 : .1, "drawn " + seen + ", " + times + " times the light");
         }
-        for (double seen = 0; seen < .97; seen += .05) assertEquals(seen, packLit(seen, 1, seen, 0), 1e-9, "no ball: the frame as it is");
+        for (double seen = 0; seen < .97; seen += .05) assertEquals(seen, packLit(seen, seen, 0), 1e-9, "no ball: the frame as it is");
     }
 
     /**
@@ -138,7 +172,7 @@ class BallExposureTest {
         double[] red = {1.25, 1.56, 1.77}, ground = {.335, .36, .36};
         for (int i = 0; i < 3; i++) {
             double r = NukeLight.ratio(FIELD[i][1], 1), light = whites(FIELD[i], 1.5) * ground[i] * red[i], day = NukeLight.daylightGain(r, 1, 0, 1.5);
-            double block = 255 * PallLight.display(packLit(.36, day, .36, light)), brighter = 255 * PallLight.display(packLit(.36 * 1.2, day, .36 * 1.2, light));
+            double block = 255 * PallLight.display(packLit(.36 * day, .36, light)), brighter = 255 * PallLight.display(packLit(.36 * 1.2 * day, .36 * 1.2, light));
             assertTrue(block > 140 && brighter < 250 && brighter - block > 10, "red " + block + " and " + brighter);
         }
     }
