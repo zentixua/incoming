@@ -70,7 +70,7 @@ public final class Panes {
 
     private record Found(long until, @Nullable CompletableFuture<Glass> glass) {}
 
-    private record Broken(long tick, BlockPos at, BlockState was, Vec3 speed) {}
+    private record Broken(long tick, BlockPos at, BlockState was) {}
 
     /** @param holds whether something is held by this glass, that of the neighbours that goes too counted in, and by nothing else */
     private record Went(List<Broken> list, boolean holds) {}
@@ -272,7 +272,7 @@ public final class Panes {
             for (Direction d : Direction.values()) faces |= (p.sky & 1 << d.ordinal()) != 0 && d.getStepX() * wx + d.getStepY() * wy + d.getStepZ() * wz < -.05 * l;
             // in the lee of its own house nothing reflects: the wave goes by
             long a = faces ? Break.ask(g.cells, p.x, p.y, p.z, load[0], load[1], wx / l, wy / l, wz / l) : Break.ask(g.cells, p.x, p.y, p.z, load[0], load[1], 0, 0, 0);
-            if (Break.breaks(a)) out.add(new Broken(began + (long) (load[2] * 20), new BlockPos(p.x, p.y, p.z), g.window.at(p.x, p.y, p.z), new Vec3(wx, wy, wz).scale(Break.speed(a) / l)));
+            if (Break.breaks(a)) out.add(new Broken(began + (long) (load[2] * 20), new BlockPos(p.x, p.y, p.z), g.window.at(p.x, p.y, p.z)));
         }
         out.sort(Comparator.comparingLong(Broken::tick));
         if (out.isEmpty() || !falls) return new Went(out, false);

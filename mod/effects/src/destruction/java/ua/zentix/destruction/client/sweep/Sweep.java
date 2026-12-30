@@ -187,7 +187,7 @@ public final class Sweep {
     /** Of {@link #SHEER}, how many a frame may draw; less only for the lab. */
     public static int sheer = SHEER;
     /** For the lab: what stands behind other things is drawn too. */
-    public static boolean all = Boolean.getBoolean("zentix.sweep.all");
+    public static boolean all;
     /** For the lab: the shaders are read anew. */
     public boolean anew;
 
