@@ -207,21 +207,15 @@ public final class Fragments {
      */
     public static boolean torn(ClientLevel level, BlockState state, BlockPos from, Kind kind, double x, double y, double z, double vx, double vy, double vz,
                                float size, Wind wind, int delay, boolean edge) {
-        return torn(level, state, from, kind, x, y, z, vx, vy, vz, size, Double.NaN, wind, delay, edge);
+        return torn(level, state, from, kind, x, y, z, vx, vy, vz, size, Double.NaN, wind, delay, edge, LIFE_MAX);
     }
 
     /**
-     * Same, but the body flies with its own still-air terminal speed {@code terminalMps}, m/s, and is drawn at
-     * {@code size}: enlarges matter invisible on screen at real size (camera litter — a 2 mm soil grain drawn with a 6–12 cm
-     * face, presentation), while flight, settling and drift remain those of the real body. NaN — terminal speed by size and
-     * material ({@link #terminal}).
+     * Same, but the body flies with its own still-air terminal speed {@code terminalMps}, m/s, and is drawn at {@code size}: enlarges matter invisible on
+     * screen at real size (camera litter — a 2 mm soil grain drawn with a 6–12 cm face, presentation), while flight, settling and drift remain those of
+     * the real body; NaN — terminal speed by size and material ({@link #terminal}). It begins to go after {@code most} ticks of flight at the latest,
+     * whether or not it has settled.
      */
-    public static boolean torn(ClientLevel level, BlockState state, BlockPos from, Kind kind, double x, double y, double z, double vx, double vy, double vz,
-                               float size, double terminalMps, Wind wind, int delay, boolean edge) {
-        return torn(level, state, from, kind, x, y, z, vx, vy, vz, size, terminalMps, wind, delay, edge, LIFE_MAX);
-    }
-
-    /** Same, and the piece begins to go after {@code most} ticks of flight at the latest, whether or not it has settled. */
     static boolean torn(ClientLevel level, BlockState state, BlockPos from, Kind kind, double x, double y, double z, double vx, double vy, double vz,
                         float size, double terminalMps, Wind wind, int delay, boolean edge, int most) {
         if (state.isAir() || state.getRenderShape() != RenderShape.MODEL || !state.shouldSpawnTerrainParticles()) return false;
