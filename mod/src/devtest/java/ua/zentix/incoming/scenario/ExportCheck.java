@@ -26,17 +26,21 @@ import java.util.function.BooleanSupplier;
 
 /**
  * A Flashback video shows from its first frame what the replay shows at that tick (#823; {@code export} scenario, in a launcher's folder with Connector as {@code far-land}). A nuclear strike
- * is recorded, with the camera under its falling ash. The replay is then played up to a tick, put there by a jump, and exported from there: the show's age, the time of day and the ash in the
+ * is recorded, with the camera under its falling ash. The replay is then played up to a tick, put there by a jump, and exported from there by another eye: the show's age, the time of day and the ash in the
  * air must agree. {@code -Dincoming.export.after=1700}: ticks from the burst to the end of the recording. Lines {@code SCENARIO export}, at the end {@code SCENARIO export ok|FAIL}.
  */
 final class ExportCheck {
     private static final int AFTER = Integer.getInteger("incoming.export.after", 1700), AWAY = 700, PLAYED = 400, PATIENCE = 12_000;
 
-    /** What there is at a moment: replay tick, the show's age in ticks, time of day, flakes in the air. */
+    /** What there is at a moment: replay tick, the show's age in ticks, time of day, flakes round the eye. */
     private record Seen(double tick, double age, long day, int ash) {
         static Seen now() {
             var all = ClientNuclear.detonations();
-            return new Seen(Replay.position(), all.isEmpty() ? -1 : all.getFirst().ticks(0), Minecraft.getInstance().level.getDayTime(), FxPool.INSTANCE.live(FxBudget.ASH));
+            return new Seen(Replay.position(), all.isEmpty() ? -1 : all.getFirst().ticks(0), Minecraft.getInstance().level.getDayTime(), around(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()));
+        }
+
+        private static int around(Vec3 eye) {
+            return FxPool.INSTANCE.near(FxBudget.ASH, eye.x, eye.y, eye.z, 30);
         }
 
         @Override
@@ -51,10 +55,14 @@ final class ExportCheck {
     private long started;
     private Vec3 eye;
     private Path saved;
-    private Seen played, jumped, exported;
+    private Seen played, jumped, wentOn, exported;
 
     ExportCheck() {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::tick);
+        // an export draws without the frame events; the first frame's flakes are there by now
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (net.neoforged.neoforge.client.event.ViewportEvent.ComputeFogColor e) -> {
+            if (exported == null && FlashbackReplay.exporting() && e.getCamera().getPosition().distanceTo(eye) > 40) exported = Seen.now();
+        });
         Minecraft mc = Minecraft.getInstance();
         steps.add(() -> mc.level != null && mc.player != null && inStep > 60);
         run(() -> {
@@ -113,18 +121,25 @@ final class ExportCheck {
         run(() -> {
             jumped = Seen.now();
             Incoming.LOG.info("SCENARIO export jumped: {}", jumped);
+            pause(false);
+        });
+        steps.add(() -> Replay.position() > jumped.tick + 5);
+        run(() -> {
+            pause(true);
+            wentOn = Seen.now();
+            Incoming.LOG.info("SCENARIO export went on: {}", wentOn);
             // the video begins while the replay stands elsewhere: at its own tick Flashback prepares nothing
             FarLandCheck.seek(at - PLAYED);
         });
         steps.add(() -> inStep > 60);
-        run(() -> FarLandCheck.export("export", eye, -90, 5, at, 20));
+        run(() -> FarLandCheck.export("export", eye.add(0, 8, 60), -90, 5, at, 20));
         steps.add(() -> exported != null);
         run(() -> {
             Incoming.LOG.info("SCENARIO export exported: {}", exported);
             // the clocks against the jump to the same tick: a slow machine plays past it
             if (Math.abs(exported.age - jumped.age) > 1) fails.add("the show's age");
             if (Math.abs(exported.day - jumped.day) > 20) fails.add("the time of day");
-            for (Seen s : List.of(jumped, exported)) if (s.ash < played.ash * .6 || s.ash > played.ash * 1.6) fails.add("ash " + s.ash + " for " + played.ash);
+            for (Seen s : List.of(jumped, wentOn, exported)) if (s.ash < played.ash * .6 || s.ash > played.ash * 1.6) fails.add("ash " + s.ash + " for " + played.ash);
         });
     }
 
@@ -159,8 +174,6 @@ final class ExportCheck {
 
     private void tick(ClientTickEvent.Post e) {
         if (FlashbackReplay.exporting()) {
-            // the last tick before the video's first frame overwrites those of the way there (Flashback goes from 40 ticks before)
-            if (Minecraft.getInstance().level != null && Replay.packetPosition() <= at) exported = Seen.now();
             return;
         }
         if (steps.isEmpty()) return;

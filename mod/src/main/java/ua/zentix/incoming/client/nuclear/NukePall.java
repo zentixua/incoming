@@ -71,7 +71,7 @@ public final class NukePall {
             unmuffle();
             sigma = mist = tauUp = tauDown = 0;
             ground = Double.NaN;
-            NukeAsh.tick(level, cam, 0, 0, null, back -> 0);
+            NukeAsh.tick(level, cam, 0, 0, null);
             return;
         }
         double s = 0, wet = 0, densest = 0, dust = 0, up = 0, down = 0;
@@ -141,14 +141,14 @@ public final class NukePall {
         earY = cam.y;
         earZ = cam.z;
         // debris comes from dust: spray haze carries none
-        NukeAsh.tick(level, cam, dust, s - wet, nearest, back -> ash(all, cam, back));
+        NukeAsh.tick(level, cam, dust, s - wet, nearest);
     }
 
-    /** Ash over the camera's place so many ticks ago, 0..1. */
-    private static double ash(List<ClientNuclear.Active> all, Vec3 cam, double back) {
+    /** Ash over a place {@code back} ticks before the moment shown, 0..1. */
+    static double ash(List<ClientNuclear.Active> all, Vec3 cam, float partial, double back) {
         double most = 0;
         for (ClientNuclear.Active a : all) {
-            double ticks = a.ticks(0) - back;
+            double ticks = a.ticks(partial) - back;
             if (ticks > 0 && a.pall.visible(ticks)) most = Math.max(most, a.pall.ashRate(cam.x - a.d.burst().x, cam.z - a.d.burst().z, ticks, water(a)));
         }
         return most;

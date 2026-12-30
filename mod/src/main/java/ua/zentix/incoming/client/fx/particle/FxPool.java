@@ -54,6 +54,8 @@ public final class FxPool {
         FxParticle p = parts[count];
         if (p == null) parts[count] = p = new FxParticle();
         p.init(spec, x, y, z, sizeScale0, sizeScale1, random, level);
+        // what is born after a clearing and before the next tick is of this world
+        if (this.level == null) this.level = level;
         count++;
         live[g]++;
     }
@@ -101,6 +103,35 @@ public final class FxPool {
         }
     }
 
+    /** All of a group are gone at once: the eye left them behind. Not from within a tick. */
+    public void drop(FxBudget b) {
+        int w = 0, kept = 0;
+        for (int i = 0; i < count; i++) {
+            FxParticle p = parts[i];
+            if (p.budget == b) continue;
+            if (i < settled) kept++;
+            if (w != i) {
+                parts[i] = parts[w];
+                parts[w] = p;
+            }
+            w++;
+        }
+        count = w;
+        settled = kept;
+        live[b.ordinal()] = 0;
+    }
+
+    /** Live particles of a group within {@code radius} of a point (for scenarios). */
+    public int near(FxBudget b, double ex, double ey, double ez, double radius) {
+        int n = 0;
+        for (int i = 0; i < count; i++) {
+            FxParticle p = parts[i];
+            double dx = p.x - ex, dy = p.y - ey, dz = p.z - ez;
+            if (p.budget == b && dx * dx + dy * dy + dz * dz < radius * radius) n++;
+        }
+        return n;
+    }
+
     /** World exit, dimension change, scenarios. */
     public void clear() {
         level = null;
@@ -115,17 +146,6 @@ public final class FxPool {
     /** Live particles per group. */
     public int live(FxBudget b) {
         return live[b.ordinal()];
-    }
-
-    /** Live particles of a group within {@code radius} of a point. */
-    public int near(FxBudget b, double ex, double ey, double ez, double radius) {
-        int n = 0;
-        for (int i = 0; i < count; i++) {
-            FxParticle p = parts[i];
-            double dx = p.x - ex, dy = p.y - ey, dz = p.z - ez;
-            if (p.budget == b && dx * dx + dy * dy + dz * dz < radius * radius) n++;
-        }
-        return n;
     }
 
     /** Particles denied group slots since game launch. */

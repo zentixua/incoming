@@ -7,11 +7,13 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.ClientTicks;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.particle.FxBudget;
 import ua.zentix.incoming.client.fx.particle.FxPool;
 import ua.zentix.incoming.nuclear.Detonation;
 
+import java.util.List;
 import java.util.function.DoubleUnaryOperator;
 
 /**
@@ -31,46 +33,77 @@ public final class NukeAsh {
     static final int LASTS = 420;
     /** The ash that has been falling round the eye is not there yet: after a jump of a replay, at a video export's start, for who joins, or where the camera was put. */
     private static boolean missing = true;
+    /** The eye of the frame before, and whether it had leapt there. */
     @Nullable
     private static Vec3 was;
+    private static boolean leapt;
+    /** Pall at the camera in the last tick. */
+    private static double dense;
 
     private NukeAsh() {}
 
     /**
      * Tick: {@code rate} — ash above the camera 0..1; {@code sigma} — pall at the camera (small litter falls in dense
-     * dust); {@code a} — the detonation whose pall covers the camera (wind, paper); {@code before} — the rate so many ticks ago.
+     * dust); {@code a} — the detonation whose pall covers the camera (wind, paper).
      */
-    static void tick(ClientLevel level, Vec3 cam, double rate, double sigma, @Nullable ClientNuclear.Active a, DoubleUnaryOperator before) {
-        if (leaves(was, cam)) missing = true;
+    static void tick(ClientLevel level, Vec3 cam, double rate, double sigma, @Nullable ClientNuclear.Active a) {
+        dense = sigma;
+        // while the flakes stand still none is born: they would only pile up
+        if (rate <= 0.01 || a == null || level.dimensionType().hasCeiling() || !ClientTicks.runs()) return;
+        fall(level, cam, a, Math.round((float) (rate * MAX_PER_TICK * Fx.density(cam))), 0, sigma, paper(a, cam, a.ticks(0)));
+    }
+
+    /**
+     * Before a frame is drawn, by the eye it is drawn for: a video export draws nothing until its first frame, and ticks know only the eye of the last one. Where the eye has come to, the
+     * ash is what fell there before it came.
+     */
+    static void frame(ClientLevel level, Vec3 cam, List<ClientNuclear.Active> all, float partial) {
+        boolean leaps = leaves(was, cam), flies = leaps && leapt;
         was = cam;
-        if (rate <= 0.01 || a == null || level.dimensionType().hasCeiling() || ClientNuclear.held()) return;
-        double ticks = a.ticks(0), dx = cam.x - a.d.burst().x, dz = cam.z - a.d.burst().z;
-        PallField.Water water = NukePall.water(a);
-        float density = Fx.density(cam);
-        if (missing) {
-            missing = false;
-            int[] born = fallen(before, density, FxPool.INSTANCE.near(FxBudget.ASH, cam.x, cam.y, cam.z, 2 * RADIUS));
-            // the youngest first: a full group refuses what lies on the ground by now
-            for (int back = 1; back < born.length; back++) fall(level, cam, a, born[back], back, sigma, born[back] == 0 ? 0 : a.pall.paperRate(dx, dz, ticks - back, water));
+        leapt = leaps;
+        if (leaps) missing = true;
+        // a camera on a fast missile leaves its ash behind in every frame: the next is made where it stops
+        if (!missing || flies || all.isEmpty() || level.dimensionType().hasCeiling() || !ready(level, cam)) return;
+        if (NukePall.ash(all, cam, partial, 0) <= 0.01) return;
+        missing = false;
+        ClientNuclear.Active over = all.getFirst();
+        double most = -1;
+        for (ClientNuclear.Active a : all) {
+            double ash = NukePall.ash(List.of(a), cam, partial, 0);
+            if (ash > most) {
+                most = ash;
+                over = a;
+            }
         }
-        fall(level, cam, a, Math.round((float) (rate * MAX_PER_TICK * density)), 0, sigma, a.pall.paperRate(dx, dz, ticks, water));
+        FxPool.INSTANCE.drop(FxBudget.ASH);
+        int[] born = fallen(back -> NukePall.ash(all, cam, partial, back), Fx.density(cam));
+        // the youngest first: a full group refuses what lies on the ground by now
+        for (int back = 1; back < born.length; back++) if (born[back] > 0) fall(level, cam, over, born[back], back, dense, paper(over, cam, over.ticks(partial) - back));
     }
 
-    /** Whether the eye was put to another place: what fell round it stays behind. No flight is so fast. */
+    private static double paper(ClientNuclear.Active a, Vec3 cam, double ticks) {
+        return a.pall.paperRate(cam.x - a.d.burst().x, cam.z - a.d.burst().z, ticks, NukePall.water(a));
+    }
+
+    /** Whether the land round the eye has come: ash falls on nothing else. */
+    private static boolean ready(ClientLevel level, Vec3 cam) {
+        for (int x = Mth.floor(cam.x - RADIUS) >> 4; x <= Mth.floor(cam.x + RADIUS) >> 4; x++)
+            for (int z = Mth.floor(cam.z - RADIUS) >> 4; z <= Mth.floor(cam.z + RADIUS) >> 4; z++) if (!level.getChunkSource().hasChunk(x, z)) return false;
+        return true;
+    }
+
+    /** Whether the eye was put to another place: what fell round it stays behind. */
     static boolean leaves(@Nullable Vec3 was, Vec3 now) {
-        return was == null || was.distanceToSqr(now) > RADIUS * RADIUS;
+        return was != null && was.distanceToSqr(now) > RADIUS * RADIUS;
     }
 
-    /** Flakes born in each of the last {@link #LASTS} ticks, by how many ticks ago, without {@code here}, those that are there: the eye came back to its place soon. */
-    static int[] fallen(DoubleUnaryOperator before, float density, int here) {
+    /** Flakes born in each of the last {@link #LASTS} ticks, by how many ticks ago. */
+    static int[] fallen(DoubleUnaryOperator before, float density) {
         int[] born = new int[LASTS];
         double rate = 0;
         for (int back = 1; back < LASTS; back++) {
             if (back % 20 == 1) rate = before.applyAsDouble(back);
             born[back] = rate <= 0.01 ? 0 : Math.round((float) (rate * MAX_PER_TICK * density));
-            int less = Math.min(here, born[back]);
-            born[back] -= less;
-            here -= less;
         }
         return born;
     }
@@ -137,6 +170,8 @@ public final class NukeAsh {
     static void reset() {
         missing = true;
         was = null;
+        leapt = false;
+        dense = 0;
     }
 
     /** Number of living flakes (for the scenario line). */

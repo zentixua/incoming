@@ -14,18 +14,11 @@ class NukeAshTest {
     /** What has been falling for minutes is all there; what begins now is not made up. */
     @Test
     void theAshOfTheTimeBeforeIsThere() {
-        assertEquals((NukeAsh.LASTS - 1) * NukeAsh.MAX_PER_TICK, Arrays.stream(NukeAsh.fallen(back -> 1, 1, 0)).sum());
-        assertEquals(0, Arrays.stream(NukeAsh.fallen(back -> 0, 1, 0)).sum());
-        int[] young = NukeAsh.fallen(back -> back < 60 ? .5 : 0, 1, 0);
+        assertEquals((NukeAsh.LASTS - 1) * NukeAsh.MAX_PER_TICK, Arrays.stream(NukeAsh.fallen(back -> 1, 1)).sum());
+        assertEquals(0, Arrays.stream(NukeAsh.fallen(back -> 0, 1)).sum());
+        int[] young = NukeAsh.fallen(back -> back < 60 ? .5 : 0, 1);
         assertTrue(young[59] > 0 && young[61] == 0, "ash that began three seconds ago is three seconds old");
-        assertEquals(0, NukeAsh.fallen(back -> 1, 1, 0)[0], "this tick's own are not born twice");
-    }
-
-    @Test
-    void whatIsThereIsNotDoubled() {
-        int all = Arrays.stream(NukeAsh.fallen(back -> .5, 1, 0)).sum();
-        assertEquals(all - 100, Arrays.stream(NukeAsh.fallen(back -> .5, 1, 100)).sum());
-        assertEquals(0, Arrays.stream(NukeAsh.fallen(back -> .5, 1, 10 * all)).sum());
+        assertEquals(0, NukeAsh.fallen(back -> 1, 1)[0], "this tick's own are not born twice");
     }
 
     /** The speed an aged flake is given is the one it comes to by the particle's own tick. */
@@ -45,7 +38,7 @@ class NukeAshTest {
     @Test
     void onlyAnEyePutElsewhereLeavesItsAsh() {
         Vec3 at = new Vec3(10, 80, 10);
-        assertTrue(NukeAsh.leaves(null, at));
+        assertFalse(NukeAsh.leaves(null, at), "the first eye of a world has left nothing");
         assertTrue(NukeAsh.leaves(at, at.add(700, 0, 0)));
         assertFalse(NukeAsh.leaves(at, at.add(4, -3, 4)), "an elytra with a rocket");
     }
