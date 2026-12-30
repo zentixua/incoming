@@ -63,7 +63,7 @@ final class LabPlay {
     /** Begins at a clock of {@code late} s with clean air: a joiner, who is told now of what happened before. */
     void join(double late) { tick = Math.round(late * 20); air.now = late; happens(); matter.take(lab.engine, lab.world, 0, 0); }
 
-    private void tick() { tick++; ticks.run(); happens(); }
+    void tick() { tick++; ticks.run(); happens(); }
     private void happens() { for (Tick t : List.copyOf(to)) if (t.at <= tick) { to.remove(t); air.now = t.at / 20.; t.does.run(); } }
 
     /** The clock, s. */
