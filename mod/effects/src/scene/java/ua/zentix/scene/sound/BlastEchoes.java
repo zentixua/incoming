@@ -193,7 +193,7 @@ public class BlastEchoes {
             short[] pcm = m.tracks().get(i).pcm();
             float[] x = new float[pcm.length];
             for (int j = 0; j < x.length; j++) x[j] = pcm[j] / 32768f;
-            out[i] = new float[][]{Envelope.of(x, EchoMix.RATE), Envelope.energy(x, EchoMix.RATE)};
+            out[i] = Envelope.both(x, EchoMix.RATE);
         }
         return out;
     }

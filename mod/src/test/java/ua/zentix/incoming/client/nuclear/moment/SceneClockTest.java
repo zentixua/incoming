@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.nuclear.moment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.List;
 import java.util.function.ToDoubleFunction;
@@ -9,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.Atmosphere.Length;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 
-/** The scene of a flash: every phase in its order, nothing jumps, the wave always wins. */
+/** The scene of a flash: every phase in its order, nothing jumps, the wave always wins. Its sweeps look at millions of moments: they write a message only for one that fails. */
 class SceneClockTest {
     private static final SceneClock.Devices CINEMA = new SceneClock.Devices(Length.LONG, Length.LONG, true, true), LIFE = new SceneClock.Devices(Length.SHORT, Length.SHORT, false, false);
     private static final double[] WAVES = {1, 4, 12, 30, 90}, YIELDS = {1, 15, 100, 1000};
@@ -40,11 +41,11 @@ class SceneClockTest {
             Weights last = at(0, wave, kt, strength, on);
             for (int i = 1; i <= (wave + 2) * 1000; i++) {
                 Weights w = at(i / 1000.0, wave, kt, strength, on);
-                assertTrue(w.armHeld() >= w.armUp(), "the arm sinks under the view it freed, " + w);
+                if (!(w.armHeld() >= w.armUp())) fail("the arm sinks under the view it freed, " + w);
                 for (var of : EACH.subList(2, EACH.size())) {
                     double v = of.applyAsDouble(w);
-                    assertTrue(v >= 0 && v <= 1, wave + " s " + kt + " kt: " + w);
-                    assertTrue(Math.abs(v - of.applyAsDouble(last)) <= .025, "a jump at " + i / 1000.0 + " s, wave " + wave + " s, " + kt + " kt: " + last + " " + w);
+                    if (!(v >= 0 && v <= 1)) fail(wave + " s " + kt + " kt: " + w);
+                    if (!(Math.abs(v - of.applyAsDouble(last)) <= .025)) fail("a jump at " + i / 1000.0 + " s, wave " + wave + " s, " + kt + " kt: " + last + " " + w);
                 }
                 last = w;
             }
@@ -56,7 +57,7 @@ class SceneClockTest {
     void smoothInTheWaveToo() {
         for (var on : List.of(CINEMA, LIFE)) for (double t = 0; t < 40; t += .25) for (double wave = 1; wave < 60; wave += .01) {
             Weights a = at(t, wave, 15, 1, on), b = at(t, wave + .01, 15, 1, on);
-            for (var of : EACH) assertEquals(of.applyAsDouble(a), of.applyAsDouble(b), .25, t + " s, wave " + wave);
+            for (var of : EACH) if (!(Math.abs(of.applyAsDouble(a) - of.applyAsDouble(b)) <= .25)) fail(t + " s, wave " + wave + ": " + a + " " + b);
         }
     }
 
@@ -216,7 +217,7 @@ class SceneClockTest {
                 Weights w = met(i / 1000.0, since, wave, 15, on);
                 for (var of : EACH.subList(2, EACH.size())) {
                     double v = of.applyAsDouble(w);
-                    assertTrue(v >= 0 && v <= 1 && Math.abs(v - of.applyAsDouble(last)) <= .03, "met at " + since + ", wave " + wave + ", at " + i / 1000.0 + ": " + last + " " + w);
+                    if (!(v >= 0 && v <= 1 && Math.abs(v - of.applyAsDouble(last)) <= .03)) fail("met at " + since + ", wave " + wave + ", at " + i / 1000.0 + ": " + last + " " + w);
                 }
                 last = w;
             }

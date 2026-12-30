@@ -80,9 +80,12 @@ class Take:
     shown: np.ndarray  # the second of each frame in its own clip
 
 
+LINEAR = (np.arange(256, dtype=np.float32) / 255) ** 2.2
+
+
 def light(frame: np.ndarray) -> np.ndarray:
     """Natural logarithm of linear luminance: exposure is a shift."""
-    return np.log((frame.astype(np.float32) / 255) ** 2.2 @ np.array([0.0722, 0.7152, 0.2126], np.float32) + 0.003)
+    return np.log(LINEAR[frame] @ np.array([0.0722, 0.7152, 0.2126], np.float32) + 0.003)
 
 
 def lab(frame: np.ndarray) -> np.ndarray:
@@ -166,7 +169,7 @@ def balance(ref: Take, our: Take) -> np.ndarray:
     return np.array([k, ma[0] - k * mb[0], ma[1] - mb[1], ma[2] - mb[2]])
 
 
-def cells(take: Take, pool, tint=(1, 0, 0, 0)) -> np.ndarray:
+def cells(take: Take, pool) -> np.ndarray:
     """(time, row, column, channel): L, a, b, texture in 4 octaves of size, sharpest edge, motion x and y in px/s, change
     on the spot per second once that motion is taken out."""
     h, w = take.frames[0].shape[:2]
@@ -179,7 +182,7 @@ def cells(take: Take, pool, tint=(1, 0, 0, 0)) -> np.ndarray:
     def one(i):
         f = take.frames[i]
         q, l = lab(f), light(f)
-        out = [mean(q[..., 0]) * tint[0] + tint[1], mean(q[..., 1]) + tint[2], mean(q[..., 2]) + tint[3]]
+        out = [mean(q[..., k]) for k in range(3)]
         for s in (1, 2, 4, 8):
             band = blur(l, s) - blur(l, 2 * s)
             out.append(np.sqrt(np.maximum(mean(band * band) - mean(band) ** 2, 0)))
@@ -204,28 +207,36 @@ def cells(take: Take, pool, tint=(1, 0, 0, 0)) -> np.ndarray:
     return o
 
 
+def tinted(grid: np.ndarray, tint: np.ndarray) -> np.ndarray:
+    """Cells of the take brought to another's exposure and tint (`balance`)."""
+    out = grid.copy()
+    out[..., :3] = out[..., :3] * (tint[0], 1, 1) + tint[1:]
+    return out
+
+
+def scaled(a: np.ndarray) -> np.ndarray:
+    """Cells with texture and edge as logarithms: their ratios become differences."""
+    out = np.array(a, np.float32)
+    out[..., 3:7] = np.log(out[..., 3:7] + 0.01)
+    out[..., 7] = np.log(out[..., 7] + 0.02)
+    return out
+
+
 def parts(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """The difference of two cells in each of GROUPS."""
-    return np.stack(
-        [
-            abs(a[..., 0] - b[..., 0]),
-            np.hypot(a[..., 1] - b[..., 1], a[..., 2] - b[..., 2]),
-            np.sqrt((np.log((a[..., 3:7] + 0.01) / (b[..., 3:7] + 0.01)) ** 2).mean(-1)),
-            abs(np.log((a[..., 7] + 0.02) / (b[..., 7] + 0.02))),
-            np.hypot(a[..., 8] - b[..., 8], a[..., 9] - b[..., 9]),
-            abs(a[..., 10] - b[..., 10]),
-        ],
-        -1,
-    )
+    """The difference of two cells (`scaled`) in each of GROUPS."""
+    d = a - b
+    s = d * d
+    return np.stack([abs(d[..., 0]), np.sqrt(s[..., 1] + s[..., 2]), np.sqrt(s[..., 3:7].mean(-1)), abs(d[..., 7]), np.sqrt(s[..., 8] + s[..., 9]), abs(d[..., 10])], -1)
 
 
 def differ(a: np.ndarray, b: np.ndarray, late: int = 2) -> np.ndarray:
     """By cell and group, both ways: what one has too much and what it lacks. Each cell against its nearest likeness within
     one cell and `late` frames of the other."""
     n, rows, cols = a.shape[:3]
+    a, b = scaled(a), scaled(b)
 
     def least(of, among):
-        best = np.full((n, rows, cols, len(GROUPS)), np.inf)
+        best = np.full((n, rows, cols, len(GROUPS)), np.inf, np.float32)
         for t in range(-late, late + 1):
             for y in (-1, 0, 1):
                 for x in (-1, 0, 1):
@@ -670,12 +681,12 @@ def main(argv: list[str] | None = None) -> int:
             ref = clip.sample(read, times)
             r = cells(ref, pool)
             tint = balance(ref, mine) if name == "ref" else np.array([1.0, 0, 0, 0])
-            o = cells(mine, pool, tint) if name == "ref" else grid
+            o = tinted(grid, tint) if name == "ref" else grid
             tolerance = FLOOR.copy()
             if name == "ref":
                 print("ours to its exposure and tint (L scale, L shift, a, b):", np.round(tint, 2).tolist())
                 for other in repeats(clip, read, ref, times):
-                    d = differ(r, cells(other, pool, balance(ref, other)))
+                    d = differ(r, tinted(cells(other, pool), balance(ref, other)))
                     tolerance = np.maximum(tolerance, np.percentile(d, 95, axis=(0, 1, 2)))
             table[name] = numbers(r, flicker_and_jump(halves(read, pool), clip.fps, pool)[0])
             ratio = differ(r, o) / tolerance

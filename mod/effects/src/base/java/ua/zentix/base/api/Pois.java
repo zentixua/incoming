@@ -1,4 +1,4 @@
-package ua.zentix.base.inside;
+package ua.zentix.base.api;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

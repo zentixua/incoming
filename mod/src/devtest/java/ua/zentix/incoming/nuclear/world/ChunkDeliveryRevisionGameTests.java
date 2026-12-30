@@ -147,12 +147,12 @@ public final class ChunkDeliveryRevisionGameTests {
     private static void applySingleSource(GameTestHelper h, LevelChunk chunk, BlockPos pos) {
         ServerLevel level = h.getLevel();
         int section = chunk.getSectionIndex(pos.getY());
-        int cell = section << RuinPlan.SECTION_SHIFT | (pos.getY() & 15) << 8 | (pos.getZ() & 15) << 4 | (pos.getX() & 15);
+        int cell = section << RuinPlan.SECTION_SHIFT | (pos.getY() & 15) << 8 | (pos.getZ() & 15) << 4 | (pos.getX() & 15) | RuinPlan.LIGHT;
         BlockState old = chunk.getBlockState(pos);
         long[] hashes = new long[chunk.getSectionsCount()];
         hashes[section] = RuinPlan.mix(0, old);
         RuinPlan plan = new RuinPlan(new int[]{cell}, hashes, new BlockState[]{Blocks.GLOWSTONE.defaultBlockState()},
-                new BlockState[]{old}, new int[0], new int[0], new long[]{pos.asLong()}, null, null, null, null, null, new long[0], null);
+                RuinPlan.Olds.of(new BlockState[]{old}, 1), new int[0], new short[0], null, null, null, null, null, new long[0], null);
         var d = NuclearWarhead.geometry(level, Vec3.atCenterOf(pos), 1, true, 1);
         h.assertTrue(plan.apply(level, chunk, d, new ColumnScar.Budget(false)), "single-position plan is stale");
     }

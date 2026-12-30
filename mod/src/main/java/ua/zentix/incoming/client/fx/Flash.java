@@ -46,10 +46,6 @@ public final class Flash {
         intensity = 0;
     }
 
-    public static float intensity() {
-        return intensity;
-    }
-
     public static void render(GuiGraphics g, DeltaTracker delta) {
         if (intensity <= 0) return;
         int a = Math.min(255, (int) (intensity * 255));

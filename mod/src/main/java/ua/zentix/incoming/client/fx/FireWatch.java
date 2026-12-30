@@ -132,10 +132,6 @@ int count = (int) (val >>> 32);
         }
     }
 
-    public static int total() {
-        return total;
-    }
-
     public static void reset() {
         clear();
         wait = 0;

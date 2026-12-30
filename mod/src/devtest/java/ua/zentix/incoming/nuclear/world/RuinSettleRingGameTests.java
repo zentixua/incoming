@@ -125,7 +125,7 @@ public final class RuinSettleRingGameTests {
         }
         long[] hashes = new long[24];
         hashes[0] = 1;
-        return new RuinPlan(at, hashes, states, olds, new int[0], new int[0], new long[0], null, null, null, null, null, new long[0], null);
+        return new RuinPlan(at, hashes, states, RuinPlan.Olds.of(olds, cells), new int[0], new short[0], null, null, null, null, null, new long[0], null);
     }
 
     /**
