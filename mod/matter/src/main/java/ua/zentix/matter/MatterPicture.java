@@ -179,6 +179,7 @@ public final class MatterPicture {
     private static final boolean ROLLS = !"false".equals(System.getProperty("matter.rolls"));
     /** Of a cell's dust, what a gap between old grains keeps ({@code grained.glsl}). */
     private static final float FILLED = .6f;
+    private static final float[] NO_CEILING = {1e8f, 2e8f};
     /** The phases of both pairs as the solutions left them. */
     private final int[] spots = new int[4];
     /** The same as they are at the time shown, one half ({@code place.csh}), and whether that is still so. */
@@ -801,7 +802,7 @@ public final class MatterPicture {
             bodies(q, share, v); q.f("HARD", s.hard);
             float[] ease = ease(at(skins[1], skins[0], 1 - share, MatterEngine.SKIN)); for (int i = 0; i < 2; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]);
             q.f("SLOPE", KNOB * (night > 0 ? 1 : s.hard));
-            if (!f) { grains.tell(q); float[] roll = ROLLS ? e.roll(shown) : null; q.f("FILLED", roll == null ? FILLED : FILLED * (float) Math.clamp((roll[2] - Math.hypot(v.eyeX - roll[0], v.eyeZ - roll[1])) / roll[3] - 1.2, 0, 1)); if (roll == null) q.f2("CREST", 0, 0); else { q.f4("ROLL", roll[0], roll[1], roll[2], roll[3]); q.f2("CREST", roll[4], roll[5]); } }
+            if (!f) { grains.tell(q); float[] roll = ROLLS ? e.roll(shown) : null; q.f("FILLED", roll == null ? FILLED : FILLED * (float) Math.clamp((roll[2] - Math.hypot(v.eyeX - roll[0], v.eyeZ - roll[1])) / roll[3] - 1.2, 0, 1)); float[] ceiling = roll == null ? NO_CEILING : e.ceiling(roll[4]); q.f2("CEILING", ceiling[0], ceiling[1]); if (roll == null) q.f2("CREST", 0, 0); else { q.f4("ROLL", roll[0], roll[1], roll[2], roll[3]); q.f2("CREST", roll[4], roll[5]); } }
             q.f("DETAIL", detail); if (!f && asked) {
                 GL20C.glUniform2i(q.at("GIVEN"), behind.shine == null ? 0 : 1, behind.among == 0 ? 0 : 1); if (behind.among != 0) GL20C.glUniform4fv(q.at("PLACES"), behind.places);
                 if (behind.shine != null) seen(3, behind.shine.at(), GL30C.GL_RGBA16F);

@@ -1165,6 +1165,12 @@ public final class MatterEngine {
         if (k == 2 && bodies.on()) { bodies.out(m1, n1, u1); watch("out", m1, n1); }
     }
 
+    /** Heights between which the dust of a front {@code crest} m high ends round the eye: over the highest ground there, or on hills it would be cut off. */
+    float[] ceiling(float crest) {
+        float top = blocks.height(eyeX, eyeZ); for (int i = 0; i < 24; i++) { double a = i * Math.PI / 4, r = i < 8 ? 120 : i < 16 ? 300 : 600; top = Math.max(top, blocks.height((float) (eyeX + r * Math.cos(a)), (float) (eyeZ + r * Math.sin(a)))); }
+        return new float[]{top + crest, top + 1.45f * crest};
+    }
+
     float @org.jetbrains.annotations.Nullable [] roll(double at) { return waves.roll(at, blocks, eyeX, eyeZ); }
 
     /** What the causes give, and the coarser levels' share of it all. */
