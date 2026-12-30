@@ -9,6 +9,8 @@ import sys
 FORMATS = {0x8814: "RGBA32F", 0x881A: "RGBA16F", 0x805B: "RGBA16", 0x8230: "RG32F", 0x822F: "RG16F", 0x8058: "RGBA8", 0x1908: "RGBA", 0x8C3A: "R11G11B10F", 0x8229: "R8", 0x822E: "R32F",
            0x8CAC: "D32F", 0x1902: "DEPTH", 0x81A5: "D16", 0x81A6: "D24", 0x88F0: "D24S8", 0x8CAD: "D32FS8"}
 
+MADE = ("image2", "image3", "storage2", "storage3", "renderbuffer")
+
 
 def read(path):
     began, rows = 0.0, []
@@ -25,16 +27,16 @@ def main(argv):
     began, rows = read(argv[0])
     blocks, size = [], None
     for t, call, what, size_bytes, ms in rows:
-        if call in ("image2", "image3", "storage2", "storage3", "renderbuffer"):
+        if call in MADE:
             form, dims = what.split(":")
             w, h, d = map(int, dims.split("x"))
             # the game's own frame is made first at every size, its depth before its colour
-            if call == "image2" and int(form, 16) == 0x1902 and size_bytes and (w, h) != size and (w > 640 or size is None):
+            if call == "image2" and int(form, 16) in (0x1902, 0x8CAD) and size_bytes and (w, h) != size and (w > 640 or size is None):
                 size = (w, h)
                 blocks.append((t, size, [], []))
             if blocks and size_bytes:
                 blocks[-1][2].append((call, FORMATS.get(int(form, 16), form), w, h, d, size_bytes))
-        if blocks and (call == "link" or ms >= 20):
+        if blocks and (call == "link" or call not in MADE or ms >= 20):
             blocks[-1][3].append((t, call, what, ms))
     for t, (w, h), made, calls in blocks:
         total = sum(m[5] for m in made)
@@ -45,7 +47,7 @@ def main(argv):
                 print(f"             {n} x {call:12} {form:11} {a}x{b}x{d}  {size_bytes / 2**20:.2f} MB  {a / w:.3f} of the width")
         slow = collections.defaultdict(list)
         for _, call, what, ms in calls:
-            if ms >= 20:
+            if call != "link" or ms >= 20:
                 slow[call].append(ms)
         for call, of in sorted(slow.items(), key=lambda s: -sum(s[1])):
             print(f"             {call}: {len(of)} times, {sum(of):.0f} ms, longest {max(of):.0f} ms")

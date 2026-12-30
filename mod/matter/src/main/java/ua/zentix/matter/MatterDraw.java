@@ -132,10 +132,10 @@ final class MatterDraw {
             cost().picture(e.costs.worked());
             if (Double.isNaN(e.picture.at()) || !e.picture.lit()) return;
             matter.show(); int width = f.width(), height = f.height(); MatterPicture.Screen screen = in.screen;
-            boolean takes = in.size.takes(width, height, System.nanoTime()) || matter.exact() || !was;
+            boolean takes = in.size.takes(width, height, System.nanoTime()) || matter.exact() || !matter.around.live() || !was;
             if (screen == null || screen.width != width || screen.height != height) {
-                // while the window is being drawn to a size the smoke is the last picture at another scale, as the window itself is
-                if (screen != null && !takes) { MatterLay.lay(screen, matter.shown, width, height); in.drawn = true; return; }
+                // while the window is being drawn to a size the smoke is the last picture at another scale
+                if (screen != null && !takes && Resting.alike(width, height, screen.width, screen.height)) { MatterLay.lay(screen, matter.shown, width, height); in.drawn = true; return; }
                 if (screen != null) screen.close(); MatterGl.forgetErrors(); in.screen = screen = null; in.screen = screen = new MatterPicture.Screen(width, height); MatterGl.check("a view of " + width + " x " + height);
             }
             screen.rays(cost().rays());

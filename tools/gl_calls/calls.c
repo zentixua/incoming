@@ -1,5 +1,5 @@
 // Stands between LWJGL and the driver (-Dorg.lwjgl.opengl.libname) and writes down what the game, its mods and we ask of the card's memory, and which call held the thread: see run.sh.
-// A line: seconds, call, its numbers, bytes, ms. Every picture and volume made without content of GL_CALLS_KB or more, every deletion of one, every program linked; any call here that took GL_CALLS_MS or more.
+// A line: seconds, call, its numbers, bytes, ms. Every picture and volume made without content of GL_CALLS_KB or more, every program linked; any call here that took GL_CALLS_MS or more.
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdint.h>
@@ -33,7 +33,8 @@ static void tell(const char *what, double from, const char *numbers, long bytes)
 #define GET(ret, name, ...) static ret (*p)(__VA_ARGS__); if (!p) p = (ret (*)(__VA_ARGS__)) real(#name); double from = now()
 #define LATE(name) do { if (now() - from >= slow) tell(#name, from, "-", 0); } while (0)
 static void made(const char *what, double from, I f, I w, I h, I d, I levels, int empty) {
-    long b = (long) ((double) w * h * d * bits(f) / 8 * (levels > 1 ? 4 / 3. : 1)); if ((!empty || b < least) && now() - from < slow) return;
+    long b = (long) ((double) w * h * d * bits(f) / 8 * (levels > 1 ? 4 / 3. : 1)); if (!empty) { if (now() - from >= slow) tell("upload", from, what, 0); return; }
+    if (b < least && now() - from < slow) return;
     char s[80]; snprintf(s, sizeof s, "0x%x:%dx%dx%d", f, w, h, d); tell(what, from, s, b);
 }
 static void o_glTexImage2D(E t, I l, I in, I w, I h, I b, E f, E ty, const void *d) { GET(void, glTexImage2D, E, I, I, I, I, I, E, E, const void *); p(t, l, in, w, h, b, f, ty, d); made("image2", from, in, w, h, 1, 1, !d); }
