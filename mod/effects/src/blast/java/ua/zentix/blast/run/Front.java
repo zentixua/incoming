@@ -83,7 +83,11 @@ final class Front {
         count = n;
         // what another mod added to the list goes the game's way too
         own.addAll(left);
-        if (!own.isEmpty()) BlockWriter.of(level, cause).exploded(window, own, x);
+        if (!own.isEmpty()) {
+            BlockWriter writer = BlockWriter.of(level, cause);
+            Charges.light(level, writer, own, x);
+            writer.exploded(window, own, x);
+        }
         for (int i = 0; i < blast.contact.torn; i++) torn.add(new BlockPos(blast.contact.loosened[3 * i], blast.contact.loosened[3 * i + 1], blast.contact.loosened[3 * i + 2]));
         // a hollow that claims have kept shut lets nothing sink
         if (n == 0) torn.clear();
