@@ -256,13 +256,25 @@ public final class TerrainSurvey {
      */
     public void ahead(ServerLevel level, Heightmap.Types type, Vec3 from, Vec3 to) {
         if (level.dimensionType().hasCeiling()) return;
+        corridor(from, to, (cx, cz) -> {
+            long c = ChunkPos.asLong(cx, cz);
+            if (!Terrain.ready(level, cx, cz) && Terrain.inMemory(level, c) == null && !known.get(type).containsKey(c)) request(level, type, c, false);
+        });
+    }
+
+    /** A chunk of the {@link #corridor}. */
+    @FunctionalInterface
+    interface Each {
+        void at(int chunkX, int chunkZ);
+    }
+
+    /** Chunks along {@code from → to} and their neighbours, in order: at each step only those the step before did not have. */
+    static void corridor(Vec3 from, Vec3 to, Each each) {
+        ChunkPos[] was = {null};
         GridWalk.walk(from.x, from.z, to.x, to.z, 16, (cx, cz) -> {
-            for (int dx = -1; dx <= 1; dx++)
-                for (int dz = -1; dz <= 1; dz++) {
-                    long c = ChunkPos.asLong(cx + dx, cz + dz);
-                    if (!Terrain.ready(level, cx + dx, cz + dz) && Terrain.inMemory(level, c) == null && !known.get(type).containsKey(c))
-                        request(level, type, c, false);
-                }
+            for (int x = cx - 1; x <= cx + 1; x++)
+                for (int z = cz - 1; z <= cz + 1; z++) if (was[0] == null || was[0].getChessboardDistance(x, z) > 1) each.at(x, z);
+            was[0] = new ChunkPos(cx, cz);
             return true;
         });
     }
