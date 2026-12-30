@@ -702,7 +702,7 @@ public final class LifecycleGameTests {
         areas.release(level, loading);
         h.assertTrue(areas.releasing() == 0 && TicketProbe.count(level, "incoming_area_load", loading.key()) == 0, "the area that was still loading is waiting in line");
         int limit = 2000 + 200 + side * side;
-        int[] tick = {0}, releasedAt = {-1}, keptReleasedAt = {-1}, waiting = {-1}, maxUnloading = {0};
+        int[] tick = {0}, releasedAt = {-1}, keptReleasedAt = {-1}, waiting = {0}, maxUnloading = {0};
         long[] last = {System.nanoTime()};
         h.onEachTick(() -> {
             tick[0]++;
@@ -718,6 +718,7 @@ public final class LifecycleGameTests {
                 areas.hold(level, kept);
                 h.assertTrue(regionRadii(level, "incoming_test_released", kept.key()).equals(List.of(distance)), "the area taken again is not taken entirely");
                 releasedAt[0] = tick[0];
+                waiting[0] = areas.releasing();
                 return;
             }
             String where = "tick " + (tick[0] - releasedAt[0]) + " after vacation: ";
@@ -730,16 +731,18 @@ public final class LifecycleGameTests {
                 boolean ticks = level.shouldTickBlocksAt(a.centre().toLong()) || level.isPositionEntityTicking(a.centre().getMiddleBlockPosition(64));
                 if (ticks != (a == kept && keptReleasedAt[0] < 0)) throw new GameTestAssertException(where + "district " + list.indexOf(a) + (ticks ? " ticking" : " not ticking"));
             }
-            if (waiting[0] < 0) waiting[0] = areas.releasing();
+            // room for two (half of 2000 unloading is not reached before the second) and one on credit
+            int gone = waiting[0] - areas.releasing();
+            waiting[0] = areas.releasing();
+            if (gone > 3) throw new GameTestAssertException(where + gone + " areas given back at once");
             if (areas.releasing() > 0) return;
             if (keptReleasedAt[0] < 0) {
                 areas.release(level, kept);
                 keptReleasedAt[0] = tick[0];
                 return;
             }
-            h.assertTrue(waiting[0] > 0, "districts were released at once, without queue");
-            Incoming.LOG.info("Release of districts in turn: after the first tick they waited for {} from {}, the queue passed for {} tick, at most {} holders were unloaded (limit {})",
-                    waiting[0], list.size() - 1, keptReleasedAt[0] - releasedAt[0], maxUnloading[0], limit);
+            Incoming.LOG.info("Release of {} districts in turn: the queue passed for {} tick, at most {} holders were unloaded (limit {})",
+                    list.size() - 1, keptReleasedAt[0] - releasedAt[0], maxUnloading[0], limit);
             h.succeed();
         });
     }

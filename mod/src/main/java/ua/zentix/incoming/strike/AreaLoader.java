@@ -396,13 +396,15 @@ public final class AreaLoader {
      * even after time expires. After this queue, excess is at most its rate plus one area, whether the server had
      * free time or not.
      * <p>
-     * An area is given back only {@link #SETTLE} ticks after its release, so that what leaves with it is seen at once.
+     * An area is given back only {@link #SETTLE} ticks after its release, so that what leaves with it is seen here (not in {@code /tick freeze}: vanilla's
+     * own tickets stand still in it).
      * <p>
      * Released-area chunks do not tick; queue runs even during {@code /tick freeze}, like loading.
      */
     private void drainReleases(ServerLevel level) {
         credit = Math.min(credit + UNLOAD_PER_TICK, UNLOAD_PER_TICK);
-        if (releasing.isEmpty()) return;
+        int now = level.getServer().getTickCount();
+        if (releasing.isEmpty() || now - releasing.values().iterator().next().tick() < SETTLE) return;
         ServerChunkCache chunks = level.getChunkSource();
         ChunkMap map = chunks.chunkMap;
         // Once per tick: release only adds to toDrop; generation holders it adds count toward unloading.
@@ -411,7 +413,7 @@ public final class AreaLoader {
         // leaving with them may release its area.
         for (int n = releasing.size(); n > 0 && !releasing.isEmpty(); n--) {
             Map.Entry<Area, Release> next = releasing.entrySet().iterator().next();
-            if (level.getServer().getTickCount() - next.getValue().tick() < SETTLE) return;
+            if (now - next.getValue().tick() < SETTLE) return;
             Area area = next.getKey();
             int unloading = map.toDrop.size() + map.pendingUnloads.size() - generating;
             boolean room = unloading <= UNLOAD_CALM / 2 && unloading + holders(area) <= UNLOAD_CALM;
