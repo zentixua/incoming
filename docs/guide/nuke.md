@@ -213,14 +213,15 @@ Several bursts share one air: their clouds lean with the same wind, meet and mer
 
 A ground burst leaves a crater and radioactive fallout downwind. A burst over open water raises white spray instead of
 dust; a wave that comes off the land carries its dust out over the water. The dust rises where the wave passes, and only
-from ground under the open sky: none is torn up inside a closed house, but it blows in through doors and broken walls. Bare earth, sand, fields and forests throw up thick dust; roads,
-roofs and rubble give much less.
+from ground under the open sky: none is torn up inside a closed house, but it blows in through doors and broken walls. Bare earth, sand, fields and forests throw up thick dust, and so does a town where the
+wave breaks its houses; bare rock and ice give none.
 
-From afar the wave is one even wall of dark dust along the whole horizon: at 15 kt about
-20 m high at 1.9 km from the burst, higher closer in and with a larger yield. Its face is dark, its crest is lit by the fireball. Billows climb the
+From afar the wave is a wide, even wall of dark dust; as it nears, it stands along the whole horizon. At 15 kt it is about 30 m high
+1 km from the burst and 20 m at 1.9 km; a larger yield raises it higher. Its face is dark, its crest is lit by the fireball. Billows climb the
 face, pass over the crest and stay behind, where an uneven, restless layer of dust lies. The wave goes over hills and round houses, and houses
-it is strong enough to break come down as it reaches them. Then it closes over you: on a meadow you see some 10 to 30 metres for about the
-first half minute. Most of that dust falls within a minute; the finest hangs on as a haze. The dust moves with the air around it: it rises
+it is strong enough to break come down as it reaches them. Then it closes over you: on a meadow within some 2.5 km of a 15 kt burst
+you see about 10 to 30 metres for the first half minute, on sand less. Over the meadow about half of the dust falls within a minute; after a larger
+burst, and over sand, bare earth and towns, it hangs for minutes. The dust moves with the air around it: it rises
 over ground the flash has heated, drifts with the wind, spreads, thins and settles. The dust of several bursts shares one
 air and adds up; at most eight waves lift dust at once.
 In moist air the wave leaves thin rings of mist at several heights round the ball and the stem: behind the front the air expands and cools
