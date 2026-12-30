@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -49,9 +50,9 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * <p>
  * Only with DH or Voxy players ({@link DhUpdates#room}, {@code compat/VoxyLods}), only chunks within
  * {@link #FAR_CHUNKS} of player: farther DH by default
- * sends no updates, and disk reads share I/O thread with player world loading; at most
- * {@link #READS} concurrent and {@link #PER_TICK} new reads per tick; inspect at most {@link #VISITS} requests per tick
- * (heavy zone tens of thousands, nearly all await plans).
+ * sends no updates, and disk reads share I/O thread with player world loading: they go one behind another ({@link FarReads}),
+ * {@link FarPace} new ones per tick; inspect at most {@link #VISITS} requests per tick
+ * (heavy zone tens of thousands, nearly all await plans). What a player looks at goes first ({@link FarOrder}).
  */
 public final class FarLods {
     /**
@@ -59,8 +60,8 @@ public final class FarLods {
      * realTimeUpdates.playerDistance}); same for Voxy player LODs ({@code compat/VoxyLods}).
      */
     public static final int FAR_CHUNKS = 256;
-    /** Concurrent disk reads and new reads per tick. */
-    static final int READS = 16, PER_TICK = 8;
+    /** Ticks a chunk may be on its way (read, snapshot, plan and copy, each handed on once a tick): so many times {@link FarPace#now} are at once. */
+    private static final int ON_THE_WAY = 4;
     /** Ticks wave-reached chunk awaits ready background plan; afterward no distant ruins (requested light/trace still sent). */
     static final int PLAN_WAIT = 1200;
     /**
@@ -82,12 +83,10 @@ public final class FarLods {
      * ruins, ring beyond heavy zone ({@link #SCORCH}, {@link #scorch}). Multiple simultaneous reasons possible.
      */
     private static final byte RUINS = 1, LIGHTS = 2, SCORCH = 4;
-    /** Maximum queued trace requests: ring feeds more as queue reads. */
-    static final int SCORCH_QUEUE = 2 * VISITS;
     /**
      * Server-thread trace snapshots per tick, tens of microseconds each.
      */
-    static final int SHOTS_PER_TICK = 2 * PER_TICK;
+    static final int SHOTS_PER_TICK = 2 * FarPace.AT_MOST;
     /**
      * Maximum trace-snapshot time per tick (first always): detailed-city section has global palette,
      * snapshot ({@code ChunkShot.register}) much costlier than chunk count suggests.
@@ -125,6 +124,8 @@ public final class FarLods {
         /** Ring chunks by distance, computed in background; empty once traversed (memory). */
         java.util.concurrent.CompletableFuture<long[]> order;
         int next;
+        /** Chunks a lamp request brought the trace to before their turn here. */
+        final LongOpenHashSet given = new LongOpenHashSet();
 
         Ring(ServerLevel level, Detonation d, double skip) {
             this.d = d;
@@ -167,11 +168,18 @@ public final class FarLods {
         return out;
     }
 
+    /** Ruins go first and wait for their plans in turn. */
+    private final ArrayDeque<Request> ruinQueue = new ArrayDeque<>();
     /**
-     * Queues: ruins first, light gets remaining visits (at least quarter, {@link #VISITS}). Blackout enqueues entire
-     * radius at once (up to 159 thousand light requests); shared queue would put wave ruins behind it.
+     * Traces and lamps, one order: a chunk is read once for both. Blackout enqueues entire radius at once (up to 416 thousand light requests), and as a queue of its own it took every read the
+     * traces had: the ring of 20 kt advanced by four chunks a second.
      */
-    private final ArrayDeque<Request> ruinQueue = new ArrayDeque<>(), lightQueue = new ArrayDeque<>(), scorchQueue = new ArrayDeque<>();
+    private final FarOrder order = new FarOrder();
+    private final FarReads reads = new FarReads();
+    private final FarPace pace = new FarPace();
+    /** What the near land leaves a player to see ({@link FarOrder#near}), once a second. */
+    private record Near(long at, float[] over) {}
+    private final java.util.Map<java.util.UUID, Near> near = new java.util.HashMap<>();
     /** This world's trace rings ({@link #scorch}), retained after traversal for light requests within them. */
     private final java.util.List<Ring> rings = new java.util.ArrayList<>();
     /** Read trace chunks awaiting server-thread snapshot. */
@@ -184,11 +192,8 @@ public final class FarLods {
     private final Long2ByteOpenHashMap queued = new Long2ByteOpenHashMap();
     /** Chunks being read. */
     private final LongOpenHashSet reading = new LongOpenHashSet();
-    /**
-     * Subset for trace (read, snapshot, plan, copy): ring starts new reads while fewer than half
-     * {@link #READS}; remainder for ruins/light (light and unplanned ruins in ring use same path, also count).
-     */
-    private final LongOpenHashSet scorchReading = new LongOpenHashSet();
+    /** Those of them that are not ruins: a quarter of the places stays free of them. */
+    private final LongOpenHashSet lesserReading = new LongOpenHashSet();
     /** Chunks requested again during read, plus reasons: enqueue again afterward. */
     private final Long2ByteOpenHashMap again = new Long2ByteOpenHashMap();
     /**
@@ -220,6 +225,9 @@ public final class FarLods {
     /** Tests: position treated as player ({@link #nearPlayer}), GameTest has no players. */
     @Nullable
     private ChunkPos viewer;
+    /** Tests: how that player looks; null: any way. */
+    @Nullable
+    private FarOrder.Eye viewerEye;
 
     /** For {@link ModAttachments#FAR_LODS}: per world, unsaved. */
     public FarLods() {}
@@ -307,12 +315,9 @@ public final class FarLods {
         byte was = queued.get(chunk);
         if ((was & kind) != 0) return;
         queued.put(chunk, (byte) (was | kind));
-        // ruined chunk handled by ruin queue (light/trace with it), traced chunk by trace queue (light with it);
-        // skip any entries in other queues
-        long now = level.getGameTime();
-        if (kind == RUINS) ruinQueue.add(new Request(chunk, now));
-        else if (kind == SCORCH && (was & RUINS) == 0) scorchQueue.add(new Request(chunk, now));
-        else if (kind == LIGHTS && was == 0) lightQueue.add(new Request(chunk, now));
+        // ruined chunk handled by ruin queue (light/trace with it); its entry in the order is skipped
+        if (kind == RUINS) ruinQueue.add(new Request(chunk, level.getGameTime()));
+        else if (was == 0) order.add(chunk);
     }
 
     /**
@@ -327,19 +332,21 @@ public final class FarLods {
         get(level).rings.add(new Ring(level, d, prepared ? NuclearPrep.heavyRadius(d) + 16 : -1));
     }
 
-    /** Trace rings feed wave-reached chunks while trace queue has room. */
+    /** Trace rings feed wave-reached chunks. */
     private void feedRings(ServerLevel level, long now) {
         for (Ring ring : rings) {
             long[] order = ring.order.getNow(null);
             if (order == null || ring.done()) continue;
-            for (int n = FEED_PER_TICK; n > 0 && ring.next < order.length && scorchQueue.size() < SCORCH_QUEUE; n--, ring.next++) {
+            for (int n = FEED_PER_TICK; n > 0 && ring.next < order.length; n--, ring.next++) {
                 if (ScarQueue.due(ring.d, new ChunkPos(order[ring.next])) > now) break;
-                request(level, order[ring.next], SCORCH);
+                if (!ring.given.remove(order[ring.next])) request(level, order[ring.next], SCORCH);
             }
             if (ring.next >= order.length) {
                 Incoming.LOG.info("Far scorch of detonation #{}: all {} chunks to {} m handed to the LOD queue", ring.d.id(), order.length, Math.round(ring.reach));
                 ring.order = java.util.concurrent.CompletableFuture.completedFuture(new long[0]);
                 ring.next = 0;
+                ring.given.clear();
+                ring.given.trim();
             }
         }
     }
@@ -351,14 +358,14 @@ public final class FarLods {
         return null;
     }
 
-    /** Chunk within DH range ({@link #FAR_CHUNKS}) of player in this world. */
+    /** Chunk within DH range ({@link #FAR_CHUNKS}) of a player in this world who has a far picture. */
     static boolean nearPlayer(ServerLevel level, long chunk) {
         int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);
         ChunkPos viewer = get(level).viewer;
         if (viewer != null && Math.max(Math.abs(viewer.x - x), Math.abs(viewer.z - z)) <= FAR_CHUNKS) return true;
         for (ServerPlayer p : level.players()) {
             ChunkPos at = p.chunkPosition();
-            if (Math.max(Math.abs(at.x - x), Math.abs(at.z - z)) <= FAR_CHUNKS) return true;
+            if (Math.max(Math.abs(at.x - x), Math.abs(at.z - z)) <= FAR_CHUNKS && DhUpdates.shows(p)) return true;
         }
         return false;
     }
@@ -380,8 +387,7 @@ public final class FarLods {
         if (queued.isEmpty()) {
             // queues contain only removed requests
             ruinQueue.clear();
-            lightQueue.clear();
-            scorchQueue.clear();
+            order.clear();
         }
         // Voxy-only requests removed without read (loaded, plan timeout) discarded
         if (!refreshFor.isEmpty() && level.getGameTime() % 20 == 0) refreshFor.keySet().removeIf(c -> !queued.containsKey(c) && !reading.contains(c));
@@ -401,35 +407,30 @@ public final class FarLods {
             return;
         }
         feedRings(level, now);
+        look(level, now);
+        // ruins that wait for plans begin nothing and need no haste
+        pace.tick(order.size() > 0 && order.seen(), reads.waiting() > 0);
+        int perTick = pace.now(), most = ON_THE_WAY * perTick;
         int room = DhUpdates.room(level) - reading.size(), ruinRoom = DhUpdates.ruinRoom(level) - reading.size();
         NuclearWorld nuclear = NuclearWorld.get(level);
         NuclearEvents events = NuclearEvents.get(level);
         int started = 0, visits = 0;
-        // ruins first, then trace; light gets remainder, at least quarter of visits: ruin requests awaiting plans
+        // ruins first; traces and lamps get the remainder, at least a quarter of visits: ruin requests awaiting plans
         // rotate round-robin
-        int ruinVisits = Math.min(ruinQueue.size(), lightQueue.isEmpty() ? VISITS : VISITS - VISITS / 4);
-        for (int n = ruinVisits; n > 0 && started < PER_TICK && reading.size() < READS && ruinRoom > 0; n--) {
+        int ruinVisits = Math.min(ruinQueue.size(), order.size() == 0 ? VISITS : VISITS - VISITS / 4);
+        for (int n = ruinVisits; n > 0 && started < perTick && reading.size() < most && ruinRoom > 0; n--) {
             visits++;
-            if (visit(level, ruinQueue, nuclear, events, now)) {
+            if (visit(level, ruinQueue.poll(), true, nuclear, events, now)) {
                 started++;
                 ruinRoom--;
                 room--;
             }
         }
-        // trace at most half reads (snapshot in ruin-pool queue also holds slot); with queued light, not all new reads
-        // per tick, leaving room for ruins/light
-        int scorchStarts = lightQueue.isEmpty() ? PER_TICK : PER_TICK - PER_TICK / 4;
-        for (int n = Math.min(scorchQueue.size(), (lightQueue.isEmpty() ? VISITS : VISITS - VISITS / 4) - visits);
-             n > 0 && started < scorchStarts && reading.size() < READS && scorchReading.size() < READS / 2 && room > 0; n--) {
+        for (; visits < VISITS && started < perTick && reading.size() < most && lesserReading.size() < most - most / 4 && room > 0; ) {
+            long chunk = order.take();
+            if (chunk == FarOrder.NONE) break;
             visits++;
-            if (visit(level, scorchQueue, nuclear, events, now)) {
-                started++;
-                room--;
-            }
-        }
-        for (int n = Math.min(lightQueue.size(), VISITS - visits); n > 0 && started < PER_TICK && reading.size() < READS && room > 0; n--) {
-            visits++;
-            if (visit(level, lightQueue, nuclear, events, now)) {
+            if (visit(level, new Request(chunk, now), false, nuclear, events, now)) {
                 started++;
                 room--;
             }
@@ -441,9 +442,73 @@ public final class FarLods {
         if (now >= nextReport && sent + unchanged + stale + unread + noPlan + partial > 0) {
             nextReport = now + 600;
             Incoming.LOG.info("Far Distant Horizons LODs ({}): sent {} chunks ({} with ruins, {} scorched), unchanged {}, stale plan {}, unread {}, "
-                            + "no plan in time {}, incomplete on disk {} (into the world: {}); queued {} (ruins {}, scorch {}), reading {}{}", level.dimension().location(),
-                    sent, sentRuins, sentScorch, unchanged, stale, unread, noPlan, partial, zone.summary(), queued.size(), ruinQueue.size(), scorchQueue.size(),
-                    reading.size(), ringSummary());
+                            + "no plan in time {}, incomplete on disk {} (into the world: {}); queued {} (ruins {}), reading {}, {} a tick{}", level.dimension().location(),
+                    sent, sentRuins, sentScorch, unchanged, stale, unread, noPlan, partial, zone.summary(), queued.size(), ruinQueue.size(),
+                    reading.size(), pace.now(), ringSummary());
+        }
+    }
+
+    /** The order learns where the players are, how they look, and how high the loaded land round them is. */
+    private void look(ServerLevel level, long now) {
+        if (order.size() == 0) return;
+        java.util.List<FarOrder.Eye> eyes = new java.util.ArrayList<>();
+        if (viewer != null) eyes.add(viewerEye != null ? viewerEye : new FarOrder.Eye(viewer.getMiddleBlockX(), level.getMaxBuildHeight(), viewer.getMiddleBlockZ(), 0, 0, true, null));
+        for (ServerPlayer p : level.players()) {
+            if (!DhUpdates.shows(p)) continue;
+            Near own = near.get(p.getUUID());
+            if (own == null || now - own.at >= 20) {
+                around(level, p.chunkPosition());
+                near.put(p.getUUID(), own = new Near(now, FarOrder.near(p.getX(), p.getEyeY(), p.getZ(), Math.min(FarOrder.NEAR_REACH, 16 * level.getServer().getPlayerList().getViewDistance()), surface(level))));
+            }
+            double a = Math.toRadians(p.getYHeadRot());
+            eyes.add(new FarOrder.Eye(p.getX(), p.getEyeY(), p.getZ(), -Math.sin(a), Math.cos(a), ua.zentix.incoming.work.ChunkDelivery.looksRound(p), own.over));
+        }
+        if (near.size() > eyes.size()) near.values().removeIf(n -> now - n.at > 20);
+        order.look(eyes);
+    }
+
+    /** Surface of the loaded land; the last chunk is kept, as one looks along a line. */
+    private static FarOrder.Surface surface(ServerLevel level) {
+        LevelChunk[] last = {null};
+        return (x, z) -> {
+            if (last[0] == null || last[0].getPos().x != x >> 4 || last[0].getPos().z != z >> 4) last[0] = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+            return last[0] == null ? Integer.MIN_VALUE : last[0].getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15) + 1;
+        };
+    }
+
+    /** Height of the land of a chunk read from disk, by every fourth column each way. */
+    private void surface(ProtoChunk copy) {
+        LevelChunkSection[] sections = copy.getSections();
+        int sum = 0, top = Integer.MIN_VALUE;
+        for (int n = 0; n < 16; n++) {
+            int x = (n & 3) * 5, z = (n >> 2) * 5, i = sections.length - 1, y = 15;
+            while (i >= 0 && (sections[i].hasOnlyAir() || sections[i].getBlockState(x, y, z).isAir())) {
+                if (sections[i].hasOnlyAir() || --y < 0) {
+                    i--;
+                    y = 15;
+                }
+            }
+            int at = i < 0 ? copy.getMinBuildHeight() : copy.getMinBuildHeight() + 16 * i + y + 1;
+            sum += at;
+            top = Math.max(top, at);
+        }
+        order.ground(copy.getPos().toLong(), sum / 16, top);
+    }
+
+    /** Heights of the loaded land round a player, a chunk of each square: the nearest hills hide the most. */
+    private void around(ServerLevel level, ChunkPos at) {
+        int side = 1 << FarOrder.SIDE, r = level.getServer().getPlayerList().getViewDistance() / side + 1;
+        for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) {
+            int x = ((at.x >> FarOrder.SIDE) + i) * side + side / 2, z = ((at.z >> FarOrder.SIDE) + j) * side + side / 2;
+            LevelChunk c = order.unknown(ChunkPos.asLong(x, z)) ? level.getChunkSource().getChunkNow(x, z) : null;
+            if (c == null) continue;
+            int sum = 0, top = Integer.MIN_VALUE;
+            for (int n = 0; n < 16; n++) {
+                int y = c.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (n & 3) * 5, (n >> 2) * 5) + 1;
+                sum += y;
+                top = Math.max(top, y);
+            }
+            order.ground(c.getPos().toLong(), sum / 16, top);
         }
     }
 
@@ -472,6 +537,8 @@ public final class FarLods {
         java.util.List<Read> taken = new java.util.ArrayList<>();
         java.util.List<ChunkShot> made = new java.util.ArrayList<>();
         long until = System.nanoTime() + SHOT_NANOS;
+        // a plan of soot and its copy take a few ms: with a queue for one tick's ruins a small pool stood idle for most of it. While ruins are prepared their plans enter by the same count
+        int tasks = RuinWorkers.capacity() * (NuclearWorld.get(level).prep().idle() ? 4 : 1);
         int tried = 0;
         // server thread only: peek/poll return same chunk
         for (Read r; (r = shots.peek()) != null; ) {
@@ -482,7 +549,7 @@ public final class FarLods {
             }
             String skip = r.scorch.read().skip();
             if (skip == null && (tried >= SHOTS_PER_TICK || !taken.isEmpty() && System.nanoTime() >= until
-                    || RuinWorkers.inFlight() + taken.size() >= RuinWorkers.capacity())) break;
+                    || RuinWorkers.inFlight() + taken.size() >= tasks)) break;
             shots.poll();
             if (skip != null) {
                 built.add(new Completion(new Built(r.chunk, null, false, r.lights, skip), r.generation));
@@ -514,14 +581,13 @@ public final class FarLods {
     }
 
     /**
-     * Request from {@code from}: removed (in world, not whole on disk, plan timeout), postponed round-robin (awaiting
+     * Request, of the ruin queue or of the order: removed (in world, not whole on disk, plan timeout), postponed round-robin (awaiting
      * ruin plan), or submitted for read (true).
      */
-    private boolean visit(ServerLevel level, ArrayDeque<Request> from, NuclearWorld nuclear, NuclearEvents events, long now) {
-        Request r = from.poll();
+    private boolean visit(ServerLevel level, Request r, boolean ofRuins, NuclearWorld nuclear, NuclearEvents events, long now) {
         byte kind = queued.get(r.chunk);
-        // removed earlier or also requested ruins/trace: handled by ruin/trace queue
-        if (kind == 0 || from != ruinQueue && (kind & RUINS) != 0 || from == lightQueue && (kind & SCORCH) != 0) return false;
+        // removed earlier or also requested ruins: handled by ruin queue
+        if (kind == 0 || !ofRuins && (kind & RUINS) != 0) return false;
         if (kind == LIGHTS) {
             // front copy built while request waited: light included with it
             int claim = nuclear.prep().frontClaim(level, r.chunk, true, now);
@@ -557,7 +623,7 @@ public final class FarLods {
                 return false;
             }
             if (state != WHOLE && state != FINAL || now - r.since < PLAN_WAIT) {
-                from.add(r);
+                ruinQueue.add(r);
                 return false;
             }
             noPlan++;
@@ -576,6 +642,7 @@ public final class FarLods {
         done(r.chunk);
         if (format == null) format = DiskShots.Format.of(level);
         reading.add(r.chunk);
+        if (!ofRuins) lesserReading.add(r.chunk);
         DiskShots.Format f = format;
         // Voxy-only request: send copy only if different from disk
         boolean lights = (kind & LIGHTS) != 0 && !refreshFor.containsKey(r.chunk);
@@ -585,11 +652,11 @@ public final class FarLods {
         Ring ring = near != null && NuclearClaims.get(level).denied(near.d.id(), r.chunk) ? null : near;
         long revision = generation;
         if (ring != null) {
-            scorchReading.add(r.chunk);
-            DiskShots.readScorch(f, pos).thenAccept(s -> shots.add(new Read(r.chunk, ring, s, lights, revision)));
+            if (!ring.done()) ring.given.add(r.chunk);
+            DiskShots.readScorch(f, pos, reads).thenAccept(s -> shots.add(new Read(r.chunk, ring, s, lights, revision)));
             return true;
         }
-        DiskShots.readSections(f, pos).thenApply(s -> build(f, s, plan, lights, false)).exceptionally(e -> new Built(r.chunk, null, false, false, "error: " + e))
+        DiskShots.readSections(f, pos, reads).thenApply(s -> build(f, s, plan, lights, false)).exceptionally(e -> new Built(r.chunk, null, false, false, "error: " + e))
                 .thenAccept(b -> built.add(new Completion(b, revision)));
         return true;
     }
@@ -630,7 +697,7 @@ public final class FarLods {
     /** Server thread: lamps by current grid; send to DH if changed from disk (or district light changed). */
     private void harvest(ServerLevel level, Built b, long revision) {
         reading.remove(b.chunk);
-        scorchReading.remove(b.chunk);
+        lesserReading.remove(b.chunk);
         byte asked = again.remove(b.chunk);
         for (byte kind : new byte[]{RUINS, SCORCH, LIGHTS}) if ((asked & kind) != 0) queue(level, b.chunk, kind);
         if (revision != generation) return;
@@ -639,6 +706,8 @@ public final class FarLods {
             else unread++;
             return;
         }
+        // whatever it was read for, it tells how high the land is
+        if (order.unknown(b.chunk)) surface(b.copy);
         // loaded during read: world has own path
         if (inWorld(level, b.chunk)) return;
         // unruined copy for chunk with front-held ruined copy would overwrite it
@@ -647,7 +716,8 @@ public final class FarLods {
         boolean dark = PowerGrid.get(level).dark(ChunkPos.getX(b.chunk), ChunkPos.getZ(b.chunk), ua.zentix.incoming.grid.Blackouts.now(level));
         int lamps = dark ? ChunkLights.applyToCopy(level, b.copy, true) : 0;
         java.util.Set<java.util.UUID> only = refreshFor.remove(b.chunk);
-        if (!b.ruined && lamps == 0 && !b.lights) {
+        // a dark district's chunk without a lamp is as it was; in one relit the far picture may still hold dark lamps
+        if (!b.ruined && lamps == 0 && (!b.lights || dark)) {
             unchanged++;
             return;
         }
@@ -709,8 +779,8 @@ public final class FarLods {
     public void clear(ServerLevel level) {
         generation++;
         ruinQueue.clear();
-        lightQueue.clear();
-        scorchQueue.clear();
+        order.clear();
+        reads.drop();
         // read trace chunks (shots) finish like in-flight reads
         rings.clear();
         queued.clear();
@@ -722,12 +792,23 @@ public final class FarLods {
 
     /** Tests: chunks near {@code at} treated like player range (DH); null restores actual players only. */
     public static void testViewer(ServerLevel level, @Nullable ChunkPos at) {
+        testViewer(level, at, null);
+    }
+
+    /** The same for a player who looks somewhere. */
+    static void testViewer(ServerLevel level, @Nullable ChunkPos at, @Nullable FarOrder.Eye eye) {
         get(level).viewer = at;
+        get(level).viewerEye = eye;
     }
 
     /** Tests: {@link FarZone} square-generation deadline, ticks; negative restores {@link FarZone#LOAD_LIMIT}. */
     public static void testZoneLoadLimit(ServerLevel level, int ticks) {
         get(level).zone.loadLimit(ticks >= 0 ? ticks : FarZone.LOAD_LIMIT);
+    }
+
+    /** Tests: chunks begun in a tick now. */
+    int paceForTest() {
+        return pace.now();
     }
 
     /** For tests: maximum queue visits per tick ({@link #VISITS}). */

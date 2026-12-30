@@ -241,7 +241,16 @@ final class DiskShots {
     record Sections(ChunkPos pos, LevelChunkSection[] sections, @Nullable String skip) {}
 
     static CompletableFuture<Sections> readSections(Format f, ChunkPos pos) {
-        return ua.zentix.incoming.util.RegionFiles.read(f.storage, f.regions, pos).thenApplyAsync(tag -> tag.map(t -> parseSections(f, pos, t)).orElseGet(() -> new Sections(pos, new LevelChunkSection[0], "not on disk")),
+        return readSections(f, pos, ua.zentix.incoming.util.RegionFiles.read(f.storage, f.regions, pos));
+    }
+
+    /** The same behind other reads of ours ({@link FarReads}). */
+    static CompletableFuture<Sections> readSections(Format f, ChunkPos pos, FarReads line) {
+        return readSections(f, pos, line.read(() -> ua.zentix.incoming.util.RegionFiles.read(f.storage, f.regions, pos)));
+    }
+
+    private static CompletableFuture<Sections> readSections(Format f, ChunkPos pos, CompletableFuture<Optional<CompoundTag>> read) {
+        return read.thenApplyAsync(tag -> tag.map(t -> parseSections(f, pos, t)).orElseGet(() -> new Sections(pos, new LevelChunkSection[0], "not on disk")),
                 RuinWorkers.executor(RuinWorkers.Priority.FAR)).exceptionally(e -> new Sections(pos, new LevelChunkSection[0], "read error: " + e));
     }
 
@@ -291,8 +300,8 @@ final class DiskShots {
      */
     record Scorch(Sections sections, Read read) {}
 
-    static CompletableFuture<Scorch> readScorch(Format f, ChunkPos pos) {
-        return ua.zentix.incoming.util.RegionFiles.read(f.storage, f.regions, pos).thenApplyAsync(tag -> tag.map(t -> parseScorch(f, pos, t)).orElseGet(() -> skippedScorch(pos, "not on disk")),
+    static CompletableFuture<Scorch> readScorch(Format f, ChunkPos pos, FarReads line) {
+        return line.read(() -> ua.zentix.incoming.util.RegionFiles.read(f.storage, f.regions, pos)).thenApplyAsync(tag -> tag.map(t -> parseScorch(f, pos, t)).orElseGet(() -> skippedScorch(pos, "not on disk")),
                 RuinWorkers.executor(RuinWorkers.Priority.FAR)).exceptionally(e -> skippedScorch(pos, "read error: " + e));
     }
 
