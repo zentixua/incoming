@@ -276,6 +276,7 @@ class ServerCost {
         }
         if (entity != null) return new Found(switch (entity) {
             case "ItemEntity" -> "entities of the game: items on the ground";
+            case "PrimedTnt" -> "entities of the game: lit TNT";
             case "FallingBlockEntity" -> "entities of the game: falling blocks";
             case "ServerPlayer", "Player" -> "network";
             default -> "entities of the game: mobs and the rest";

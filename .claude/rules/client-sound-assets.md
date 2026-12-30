@@ -27,8 +27,8 @@ The recordings and how `tools/build_sounds.py` builds them: Incoming's own, and 
 - Motor loops and starts: EBU R128 1.5 dB under their ceiling (`MOTOR_LUFS`, build events `MOTOR`; MLRS rail exit 2 dB lower,
   separation pop and catapult at reference: never louder than `REF` where a player can stand). Crushed loops play
   louder than explosions.
-- Loops are steady stationary-engine recordings, not flybys (Doppler shifts and jumps back every loop; stitched short
-  segments wobble). `engine()` checks steadiness (momentary loudness std ≤ 1 dB); without a steady recording use noise
+- Loops are steady stationary-engine recordings, not flybys (Doppler jumps back every loop) nor stitched short
+  segments (they wobble). `engine()` checks steadiness (momentary loudness std ≤ 1 dB); without a steady recording use noise
   with the recordings' mean spectrum (`noise_loop`).
 - Native speed: the build rejects `speed()` shifts beyond `SHIFT_MAX` (±25 %) without a `why` (Sachs for explosions, or
   "not physical"); nuclear sections (`NATIVE`: `sirens`, `nuke`, `after`) allow none, and their client pitches stay
@@ -75,8 +75,7 @@ The recordings and how `tools/build_sounds.py` builds them: Incoming's own, and 
   take in that section; a new take must pass `SoundAssetsTest` (`bomb.drill` measured −14.3 LUFS circular in a fresh
   take against −13.5 ± 0.5).
 - Without Freesound (cloud): `uv run tools/build_sounds.py --alone <sections>` builds only those sections, keeping other
-  `sounds.json` events and credits; a section
-  may use recordings already in SOUND-CREDITS.md (previews download without a login).
+  `sounds.json` events and credits; a section may use recordings already in SOUND-CREDITS.md (previews need no login).
 
 ## Measuring takes
 - Minecraft → OpenAL Soft → the WAV plays a mono file into stereo ~4 dB below file loudness, for every sound:
