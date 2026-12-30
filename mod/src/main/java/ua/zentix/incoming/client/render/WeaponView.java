@@ -2,9 +2,15 @@ package ua.zentix.incoming.client.render;
 
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -14,6 +20,7 @@ import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponType;
 
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** A weapon's own flight model in the interface, turned to its best side and fitted into a rectangle. */
@@ -61,6 +68,9 @@ public final class WeaponView {
         private final boolean coarse;
         /** Extent of the turned model on its screen axes: min x, y, max x, y. */
         private final QuadMesh.Cached<float[]> box = new QuadMesh.Cached<>(this::measure);
+        /** The turned model on the card: it stands still, and its vertices written anew each frame were half of what the map cost. */
+        private final QuadMesh.Cached<Map<RenderType, VertexBuffer>> layers = new QuadMesh.Cached<>(this::upload);
+        private final Map<RenderType, VertexBuffer> uploaded = new LinkedHashMap<>();
 
         View(WeaponType weapon, float yaw, float pitch, float roll, boolean coarse) {
             this.weapon = weapon;
@@ -83,6 +93,31 @@ public final class WeaponView {
             return b;
         }
 
+        private Map<RenderType, VertexBuffer> upload() {
+            uploaded.values().forEach(VertexBuffer::close);
+            uploaded.clear();
+            PoseStack pose = new PoseStack();
+            // the interface looks down its y axis; the fitting into the rectangle flattens the body, but it is lit as the round one it is
+            pose.last().normal().scaling(1, -1, 1);
+            pose.mulPose(turn);
+            for (RenderType type : new RenderType[]{WeaponModels.PLAIN, WeaponModels.TRANSLUCENT}) {
+                try (ByteBufferBuilder bytes = new ByteBufferBuilder(type.bufferSize())) {
+                    BufferBuilder to = new BufferBuilder(bytes, type.mode(), type.format());
+                    parts(pose, (mesh, at, coarse, alpha) -> {
+                        if (mesh.translucent == (type == WeaponModels.TRANSLUCENT)) mesh.mesh(coarse).draw(at.last(), to, QuadMesh.white(alpha), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+                    });
+                    MeshData mesh = to.build();
+                    if (mesh == null) continue;
+                    VertexBuffer card = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                    card.bind();
+                    card.upload(mesh);
+                    VertexBuffer.unbind();
+                    uploaded.put(type, card);
+                }
+            }
+            return uploaded;
+        }
+
         void draw(GuiGraphics g, int x, int y, int w, int h) {
             float[] b = box.get();
             float s = Math.min(w / (b[2] - b[0]), h / (b[3] - b[1]));
@@ -92,16 +127,22 @@ public final class WeaponView {
             pose.translate(x + w / 2f, y + h / 2f, 100);
             // flat in depth: a long body turned to the viewer must not come out through what is drawn over it
             pose.mulPose(new Matrix4f().scaling(s, -s, s * 0.2f));
-            // … but lit as the round body it is: the flattening is not for the normals
-            pose.last().normal().scaling(1, -1, 1);
             pose.translate(-(b[0] + b[2]) / 2, -(b[1] + b[3]) / 2, 0);
-            pose.mulPose(turn);
             RenderSystem.setShaderLights(KEY, FILL);
             // presentation: charcoal paint disappears on the dark panel, so the panel's lamp is stronger for it
             float lamp = weapon == WeaponType.DRONE || weapon == WeaponType.SHAHED_238 || weapon == WeaponType.BUNKER ? 1.7f : 1.1f;
             RenderSystem.setShaderColor(lamp, lamp, lamp, 1);
-            parts(pose, (mesh, at, coarse, alpha) -> mesh.drawPlain(at, g.bufferSource(), LightTexture.FULL_BRIGHT, alpha, coarse));
-            g.flush();
+            Matrix4f view = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.last().pose());
+            // as GuiGraphics.flush sets it round what it sends
+            RenderSystem.disableDepthTest();
+            layers.get().forEach((type, card) -> {
+                type.setupRenderState();
+                card.bind();
+                card.drawWithShader(view, RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
+                VertexBuffer.unbind();
+                type.clearRenderState();
+            });
+            RenderSystem.enableDepthTest();
             RenderSystem.setShaderColor(1, 1, 1, 1);
             Lighting.setupFor3DItems();
             pose.popPose();
