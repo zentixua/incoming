@@ -12,6 +12,8 @@ import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
@@ -23,7 +25,10 @@ import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.BreachModel;
 import ua.zentix.incoming.warhead.Warheads;
 
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * breach of the slab by an applied charge (FM 5-250, {@link BreachModel}; complaint 23.10: a rocket on the bridge deck a meter of stone
@@ -90,6 +95,13 @@ public final class BreachGameTests {
             h.succeed();
             return;
         }
+        // what the charge itself takes: seconds later a stone it threw up may come down and knock the thin block under the crater out (one blast in ten)
+        Set<BlockPos> taken = new HashSet<>();
+        Consumer<ExplosionEvent.Detonate> onBlast = e -> {
+            if (e.getLevel() == level && e.getExplosion().center().distanceTo(at) < 3) taken.addAll(e.getAffectedBlocks());
+        };
+        NeoForge.EVENT_BUS.addListener(onBlast);
+        StrikeGameTests.afterTest(h, () -> NeoForge.EVENT_BUS.unregister(onBlast));
         Warheads.detonate(level, weapon, at, null, null);
         double hole = breaks ? Math.sqrt(r * r - thickness * thickness) : 0;
         h.succeedWhen(() -> {
@@ -100,14 +112,15 @@ public final class BreachGameTests {
                     // the closest point of the block to the impact axis in plan
                     double near = Math.hypot(Math.max(Math.abs(dx) - 0.5, 0), Math.max(Math.abs(dz) - 0.5, 0));
                     for (int y = bottom; y <= top.getY(); y++) {
-                        BlockState s = level.getBlockState(new BlockPos(top.getX() + dx, y, top.getZ() + dz));
-                        if (!s.isAir()) {
+                        BlockPos p = new BlockPos(top.getX() + dx, y, top.getZ() + dz);
+                        if (!level.getBlockState(p).isAir()) {
                             // on the lower edge inside the breach circle - must be demolished; half block reserve: 1352 beam at the edge
                             //  holes lie through ~0,3 m, and in the corner of the block, which extends tens of centimeters into the circle,
                             //  the beam may not reach
                             if (breaks && y == bottom && near <= hole - 0.5) missed++;
                             continue;
                         }
+                        if (!taken.contains(p)) continue;
                         gone++;
                         if (y == bottom) bottomGone++;
                         // beyond the radius of the breach (and the crater in the stone) nothing was demolished: the span stands
@@ -118,6 +131,7 @@ public final class BreachGameTests {
             String got = String.format(Locale.ROOT, "%s (%.0f kg) on the slab %d m: R %.2f m, hole at the bottom r %.2f m; demolished %d, on the lower edge of %d, "
                     + "not demolished in circle %d, demolished behind it %d", weapon, tnt, thickness, r, hole, gone, bottomGone, missed, far);
             Incoming.LOG.info("BLASTBENCH breach {}", got);
+            h.assertTrue(gone > 0, "the charge took nothing: " + got);
             h.assertTrue(far == 0, got);
             if (breaks) {
                 h.assertTrue(missed == 0, got);
