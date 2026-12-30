@@ -53,12 +53,14 @@ public final class StrikeLab {
             case "unheard" -> LabScenes.unheard(set);
             case "hills" -> LabScenes.hills();
             case "gap" -> LabScenes.gap(out, set);
+            case "slow" -> LabSlow.run(out, set);
             case "late" -> LabScenes.late(out, set);
             case "view" -> LabScenes.view(out, set);
             case "check" -> LabScenes.check(set);
             case "seam" -> LabScenes.seam(out, set);
             case "raid" -> LabRaid.run(out, set);
             case "mushroom" -> LabMushroom.run(out, set);
+            case "launch" -> LabLaunch.run(out, set);
             case "swept" -> LabSwept.run(out, set);
             case "joined" -> LabMushroom.joined(set);
             case "grounds" -> LabMushroom.grounds(set);
