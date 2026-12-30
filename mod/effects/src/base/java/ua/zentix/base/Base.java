@@ -17,6 +17,7 @@ import ua.zentix.base.inside.Grains;
 import ua.zentix.base.inside.Hush;
 import ua.zentix.base.inside.Lanes;
 import ua.zentix.base.inside.SeaLevels;
+import ua.zentix.base.inside.TickTrace;
 
 /**
  * What every part shares: facts of blocks, the cause of an event, the one writer of blocks, the work of a tick, running events. It breaks, burns
@@ -34,6 +35,7 @@ public final class Base {
         Trace.on();
         Facts.register(bus);
         Lanes.register(bus);
+        TickTrace.register(bus);
         Events.register(bus);
         SeaLevels.register(bus);
         Hush.register();

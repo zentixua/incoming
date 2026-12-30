@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""What every system of the mod costs a dedicated server, scene by scene, in ms a tick, cores, memory and bytes to a player.
+
+  tools/server_bench.py run [scene …] [--label main] [--after 600] [--cores 2] [--runs 1]     no scene named: all
+  tools/server_bench.py table <dir> [<dir> …]       the tables of runs again; of two: side by side
+  tools/server_bench.py cost <file.jfr>             the same of any recording of a server, one from a real game too
+
+A scene has a server of its own (the mod with -PworldMods, Create and Sable beside it), three stand-in players on real lines over the loopback (devtest BenchProbe) and no client that
+would eat its cores. `during` is the scene, `after` the --after seconds that follow it. Ticks are exact (zentix.Tick), the parts of a tick are samples, one every 5 ms: a part of
+which few samples are told is a guess. Everything lands in mod/run/bench/<label>/<scene>: result.json, the recordings, server.log. About 5 GB of memory, no card.
+"""
+import argparse
+import json
+import os
+import pathlib
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import line  # noqa: E402
+import soak  # noqa: E402
+
+BENCH = soak.MOD / "run" / "bench"
+# the middle of the city: a street crossing, for its chunk is a multiple of four; far from where the world's own ground was made
+AT = 8192
+CITY = 28  # chunks to its edge
+PLAYERS = {"Alpha": (-120, 0), "Bravo": (300, 40), "Charlie": (-60, 1400)}  # in the city beside it, at its edge, far outside
+
+# scene: seconds it lasts, what it is
+SCENES = {
+    "idle": (120, "three players in the city, nothing happens"),
+    "raid30": (90, "30 missiles at the city, 8 posts of air defense"),
+    "raid100": (120, "100 missiles at the city, 8 posts of air defense"),
+    "tnt37": (60, "37 TNT under a tower of 30 storeys"),
+    "tnt500": (90, "500 TNT under a tower of 30 storeys"),
+    "falls": (120, "every second house within 160 blocks blown out from below"),
+    "fire": (600, "every second house within 160 blocks lit"),
+    "nuke15": (120, "15 kt on the ground 150 blocks outside the city"),
+    "nuke1000": (180, "1 Mt on the ground 150 blocks outside the city"),
+}
+
+
+class Bench(line.Line):
+    beside = ["-PworldMods"]
+
+    def __init__(self, scene, args):
+        soak.Soak.__init__(self, argparse.Namespace(seed=1, players=2, keep=False, heap=args.heap))
+        self.names, self.scene, self.bench, self.marks = [], scene, args, []
+
+    def do(self, command):
+        """A command of BenchProbe: a scene that is not there is not measured."""
+        if "done" not in (said := self.rcon("bench " + command)):
+            raise RuntimeError(f"{command}: {said}")
+
+    def jfr(self, what, *more):
+        out = self.jcmd(f"JFR.{what}", "name=bench", *more)
+        if "rror" in out or "Could not" in out:
+            raise RuntimeError(out)
+
+    def go(self):
+        self.prepare()
+        # one key; the game adds the rest
+        (soak.SERVER / "config/incoming-server.toml").write_text("[nuclear]\n\tmax_yield = 1000\n")
+        self.start_server(1)
+        self.rcon("gamerule doWeatherCycle false")
+        self.rcon("weather clear")
+        self.rcon("time set 6000")
+        self.rcon(f"line city {AT} 0 {CITY}")
+        for name, (x, z) in PLAYERS.items():
+            self.rcon(f"soak load {AT + x} {z}")
+        time.sleep(15)
+        for name, (x, z) in PLAYERS.items():
+            self.do(f"player {name} {AT + x} 141 {z}")
+        self.rcon("effect give @a minecraft:resistance infinite 4")
+        self.rcon("effect give @a minecraft:slow_falling infinite 0")
+        # the strike's classes are read and compiled before what is measured, out of the city's reach
+        self.rcon(f"incoming salvo missile 4 20 at {AT - 1500} -1200")
+        self.rcon(f"incoming salvo drone 4 20 at {AT - 1500} -1200")
+        self.ready()
+        self.settle_chunks()
+        self.jfr("start", "settings=profile", "jdk.ExecutionSample#period=5ms", "jdk.NativeMethodSample#period=5ms", "maxsize=2g", f"filename={self.out / 'bench.jfr'}")
+        time.sleep(5)
+        lasts, _ = SCENES[self.scene]
+        self.span("during", lasts, self.begin)
+        if self.scene != "idle":
+            self.span("after", self.bench.after, lambda: None)
+        self.jfr("stop")
+        for name in PLAYERS:
+            shutil.move(soak.SERVER / f"line-{name}.jsonl", self.out)
+        self.stop_server()
+
+    def settle_chunks(self):
+        """Until the ground of three players is sent, the compiler is done with it and the first strikes are over."""
+        time.sleep(self.bench.settle)
+        for _ in range(60):
+            if "idle=true" in self.rcon("soak"):
+                return
+            time.sleep(2)
+        raise RuntimeError("the first strikes do not end")
+
+    def span(self, name, seconds, act):
+        self.rcon("soak")
+        t = time.time()
+        act()
+        time.sleep(max(0, t + seconds - time.time()))
+        now = dict(p.split("=", 1) for p in self.rcon("soak").split())
+        self.marks.append({"name": name, "from": int(t * 1000), "to": int(time.time() * 1000), "chunks": now["chunks"], "entities": now["entities"], "types": now["types"], "idle": now["idle"]})
+        soak.say(f"{self.scene} {name}: " + " ".join(f"{k}={now[k]}" for k in ("ticks", "avg", "p95", "worst", "over50", "entities", "idle", "types")))
+
+    def ready(self):
+        """What a scene needs before it begins."""
+        if self.scene.startswith("raid"):
+            for x in (-160, 0, 160):
+                for z in (-160, 0, 160):
+                    if x or z:
+                        self.do(f"sam {AT + x} {z}")
+        if self.scene.startswith("tnt"):
+            self.do(f"tower {AT} 0")
+
+    def begin(self):
+        s = self.scene
+        if s.startswith("raid"):
+            soak.say(self.rcon(f"incoming salvo missile {s[4:]} 150 at {AT} 0"))
+        elif s.startswith("tnt"):
+            self.do(f"tnt {AT} 0 {s[3:]}")
+        elif s == "falls":
+            self.do(f"fell {AT} 0 10")
+        elif s == "fire":
+            self.do(f"burn {AT} 0 10")
+        elif s.startswith("nuke"):
+            soak.say(self.rcon(f"incoming nuke now at {AT + 16 * CITY + 150} 61 0 {s[4:]} ground"))
+
+
+def cost(jfr, marks=()):
+    """One dict a window (tools/ServerCost.java)."""
+    env = {k: v for k, v in os.environ.items() if k not in ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS")}
+    out = subprocess.run(["java", "-Xmx3g", str(soak.ROOT / "tools/ServerCost.java"), str(jfr)] + [f"{m['name']}:{m['from']}:{m['to']}" for m in marks], capture_output=True, text=True, env=env)
+    if out.returncode:
+        raise RuntimeError(out.stderr)
+    return [json.loads(row) for row in out.stdout.splitlines() if row.startswith("{")]
+
+
+def sent(out, mark):
+    """MB a player was sent in a window, his worst second, the packets that weigh most."""
+    all_ = {}
+    for name in PLAYERS:
+        rows = [json.loads(r) for r in open(out / f"line-{name}.jsonl")]
+        rows = [r for r in rows if "bytes" in r and mark["from"] <= r["t"] <= mark["to"]]
+        kinds = {}
+        for r in rows:
+            for k, (_, b) in r["kinds"].items():
+                kinds[k] = kinds.get(k, 0) + b
+        top = sorted(kinds.items(), key=lambda k: -k[1])[:4]
+        all_[name] = {"mb": sum(r["bytes"] for r in rows) / 2**20, "worstKb": max((r["bytes"] for r in rows), default=0) / 1024, "most": {k: b / 2**20 for k, b in top}}
+    return all_
+
+
+def run(scene, args, label):
+    soak.RUN = BENCH / label / scene
+    soak.SERVER = soak.RUN / "server"
+    shutil.rmtree(soak.RUN, ignore_errors=True)
+    b = Bench(scene, args)
+    b.line = argparse.Namespace(takes=[(0, [])], lss=False)
+    b.out = soak.RUN
+    try:
+        b.go()
+    finally:
+        soak.stop_all()
+        soak.started.clear()
+    rows = cost(soak.RUN / "bench.jfr", b.marks)
+    for row, mark in zip(rows, b.marks):
+        row |= {"scene": scene, "mark": mark, "sent": sent(soak.RUN, mark)}
+    commit = subprocess.check_output(["git", "-C", str(soak.ROOT), "rev-parse", "--short", "HEAD"], text=True).strip()
+    (soak.RUN / "result.json").write_text(json.dumps({"scene": scene, "commit": commit, "cores": args.cores or os.cpu_count(), "after": args.after, "windows": rows}, indent=1))
+    shutil.copy(soak.SERVER / "logs/latest.log", soak.RUN / "server.log")
+    shutil.rmtree(soak.SERVER / "world")
+    detail(rows)
+
+
+# --- tables
+
+def detail(rows, least=.02):
+    for r in rows:
+        if not r["ticks"]:
+            print(f"\n{r['name']}: no zentix.Tick in it (a recording of an older build, or not of a server)")
+            continue
+        print(f"\n**{r.get('scene', '')} {r['name']}**: {r['ticks']:.0f} ticks in {r['seconds']:.0f} s; {r['avg']:.2f} ms a tick ({r['cpu']:.2f} of them work), 95 % {r['p95']:.1f}, 99 % {r['p99']:.1f}, worst {r['worst']:.0f}, "
+              f"{r['over50']:.0f} over 50 ms; allocated {r['allocatedMb'] / max(1, r['seconds']):.0f} MB/s; {r['pauses']:.0f} collections, {r['pausedMs']:.0f} ms, longest {r['longestPause']:.0f}; heap after them {r['heapAfterMb']:.0f} MB; {r['samples']:.0f} samples")
+        print("| system | ms a tick | between ticks | on other threads, % | allocated, MB/s | what holds it |\n|---|---|---|---|---|---|")
+        by = {k: {p["system"]: p for p in r[k]} for k in ("systems", "between", "background", "allocation")}
+        names = sorted({n for v in by.values() for n in v}, key=lambda n: -sum(by[k].get(n, {"cost": 0})["cost"] for k in ("systems", "between")))
+        for n in names:
+            get = lambda k: by[k].get(n, {"cost": 0})["cost"]  # noqa: E731
+            heap = get("allocation") / max(1, r["seconds"])
+            if get("systems") + get("between") < least and get("background") < .02 and heap < 1:
+                continue
+            main = by["systems"].get(n) or by["between"].get(n) or by["background"].get(n) or by["allocation"].get(n)
+            print(f"| {n} | {get('systems'):.2f} | {get('between'):.2f} | {100 * get('background'):.0f} | {heap:.1f} | " + "; ".join(f"{m} {100 * c / max(1e-9, main['cost']):.0f} %" for m, c in list(main["methods"].items())[:4]) + " |")
+        print("Cores: " + ", ".join(f"{k} {v:.2f}" for k, v in list(r["cores"].items())[:8] if v > .005))
+        for s in r["slowest"][:3]:
+            print(f"- {s['ms']:.0f} ms ({s['cpu']:.0f} of work) at {s['at']:.0f} s: " + "; ".join(s["held"]))
+        for name, p in r.get("sent", {}).items():
+            print(f"- {name} was sent {p['mb']:.2f} MB, {p['worstKb']:.0f} KB in the worst second: " + ", ".join(f"{k} {b:.2f}" for k, b in p["most"].items()))
+
+
+def load(d):
+    """Result of a scene: of several runs (<label>.1, .2 …) the one in the middle by its mean tick."""
+    d = pathlib.Path(d)
+    dirs = [d] if d.exists() else sorted(d.parent.glob(d.name + ".*"))
+    found = {}
+    for x in dirs:
+        for f in x.glob("*/result.json"):
+            r = json.loads(f.read_text())
+            found.setdefault(r["scene"], []).append(r)
+    return {s: sorted(rs, key=lambda r: r["windows"][0]["avg"])[(len(rs) - 1) // 2] for s, rs in found.items()}
+
+
+def table(dirs, details):
+    all_ = [load(d) for d in dirs]
+    if details:
+        for a in all_:
+            for s in SCENES:
+                if s in a:
+                    detail(a[s]["windows"])
+    print("\n| scene | " + " | ".join(f"tick mean / 95 % / worst, ms | over 50 ms | MB/s | longest collection, ms | background cores | dearest systems, ms a tick" for _ in all_) + " |")
+    print("|---|" + "---|" * 6 * len(all_))
+    for s in SCENES:
+        for i, when in enumerate(("during", "after")):
+            cells = []
+            for a in all_:
+                w = a[s]["windows"][i] if s in a and i < len(a[s]["windows"]) else None
+                if not w:
+                    cells.append(" | " * 5)
+                    continue
+                back = sum(v for k, v in w["cores"].items() if k != "Server thread" and k != "Bench sink")
+                top = [p for p in w["systems"] if p["cost"] >= .05][:4]
+                cells.append(f"{w['avg']:.1f} / {w['p95']:.1f} / {w['worst']:.0f} | {w['over50']:.0f} | {w['allocatedMb'] / max(1, w['seconds']):.0f} | {w['longestPause']:.0f} | {back:.2f} | " + ", ".join(f"{p['system']} {p['cost']:.2f}" for p in top))
+            if any(c.strip(" |") for c in cells):
+                print(f"| {s} {when} | " + " | ".join(cells) + " |")
+
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    a.add_argument("what", choices=["run", "table", "cost"])
+    a.add_argument("of", nargs="*", help="scenes, folders of runs or a recording: " + ", ".join(SCENES))
+    a.add_argument("--label", default="run")
+    a.add_argument("--after", type=int, default=600, help="seconds measured after the scene")
+    a.add_argument("--settle", type=int, default=45)
+    a.add_argument("--runs", type=int, default=1)
+    a.add_argument("--cores", type=int, default=0, help="processors the server may use (0: all)")
+    a.add_argument("--heap", default="4g")
+    a.add_argument("--details", action="store_true", help="table: every scene by system")
+    args = a.parse_args()
+    if args.what == "cost":
+        return detail(cost(args.of[0]))
+    if args.what == "table":
+        return table(args.of or [BENCH / args.label], args.details)
+    if wrong := [s for s in args.of if s not in SCENES]:
+        a.error(f"no such scene: {wrong}")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    os.environ["JAVA_TOOL_OPTIONS"] = os.environ.get("JAVA_TOOL_OPTIONS", "") + " -Dincoming.line=true -Dincoming.bench=true -XX:FlightRecorderOptions=stackdepth=200" + (f" -XX:ActiveProcessorCount={args.cores}" if args.cores else "")
+    if args.cores:
+        os.sched_setaffinity(0, range(args.cores))
+    failed = []
+    for n in range(args.runs):
+        for scene in args.of or SCENES:
+            soak.say(f"--- {scene}: {SCENES[scene][1]}")
+            try:
+                run(scene, args, args.label if args.runs == 1 else f"{args.label}.{n + 1}")
+            except Exception as e:  # noqa: BLE001 the other scenes are still wanted
+                soak.say(f"{scene} FAILED: {e!r}")
+                failed.append(scene)
+    table([BENCH / args.label], False)
+    if failed:
+        sys.exit("failed: " + ", ".join(failed))
+
+
+if __name__ == "__main__":
+    main()
