@@ -117,11 +117,12 @@ public final class BlastSound {
         SoundEvent[] events = {NEAR, MID, FAR};
         // into the mix before they play: the very first tick's volume already counts this blast
         Mix.Blast blast = Ear.blast();
+        float open = SoundFilters.open(ear, pos.add(0, 1.5, 0)), gain = SoundFilters.blockedGain(open), highs = Ear.farAir(d) * SoundFilters.blockedHighs(open);
         for (int i = 0; i < 3; i++) {
             if (volumes[i] < Ear.AUDIBLE) continue;
             Mix.Layer layer = Ear.layer(events[i], volumes[i], pitch, seed, Mix.Kind.VIEW);
             blast.add(layer);
-            MixedShot shot = Ear.shot(events[i], pos, volumes[i], pitch, seed, blast, layer);
+            MixedShot shot = Ear.shot(events[i], pos, volumes[i], pitch, seed, gain, highs, blast, layer);
             shots.add(shot);
             if (volumes[i] > most) {
                 most = volumes[i];
@@ -132,7 +133,7 @@ public final class BlastSound {
             // a recording of its own: adds to the perspectives by power
             Mix.Layer layer = Ear.layer(LOW, l.sub(), pitch, seed ^ LOW_SALT, Mix.Kind.APART);
             blast.add(layer);
-            shots.add(Ear.shot(LOW, pos, l.sub(), pitch, seed ^ LOW_SALT, blast, layer));
+            shots.add(Ear.shot(LOW, pos, l.sub(), pitch, seed ^ LOW_SALT, gain, highs, blast, layer));
         }
         // echoes and the blow wait for the moment the recording really starts: told of it before it plays
         if (echoes != null) {
@@ -148,7 +149,10 @@ public final class BlastSound {
             float[] x = new float[track.length];
             for (int i = 0; i < x.length; i++) x[i] = track[i] / 32768f;
             pulse = OwnSources.play(owner, start, 0, Math.atan2(pos.z - ear.z, pos.x - ear.x), l.pulse(), track, BlastPulse.RATE, true, true, blast::lifted);
-            if (pulse) blast.add(Mix.Layer.own(Envelope.of(x, BlastPulse.RATE), Envelope.energy(x, BlastPulse.RATE), l.pulse(), 0));
+            if (pulse) {
+                float[][] envelopes = Envelope.both(x, BlastPulse.RATE);
+                blast.add(Mix.Layer.own(envelopes[0], envelopes[1], l.pulse(), 0));
+            }
         }
         last = String.format(Locale.ROOT, "%.0f kg d %.0f p %.0f Pa (%.1f dB) phase %.1f ms loud %.1f LUFS pitch %.2f near %.2f mid %.2f far %.2f sub %.2f pulse %.2f %s echo %s",
                 c.kg(), d, pa, 20 * Math.log10(Math.max(pa, 1e-9) / Exposure.REFERENCE_PA), 1000 * BlastMix.phase(c, d), loudness, pitch,

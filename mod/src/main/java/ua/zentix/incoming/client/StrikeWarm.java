@@ -89,7 +89,7 @@ public final class StrikeWarm {
                 short[] track = BlastPulse.render(pa, phase, 1);
                 float[] x = new float[track.length];
                 for (int k = 0; k < x.length; k++) x[k] = track[k] / 32768f;
-                sum += Envelope.of(x, BlastPulse.RATE).length + Envelope.energy(x, BlastPulse.RATE).length;
+                sum += Envelope.both(x, BlastPulse.RATE)[1].length;
             }
         }
         return sum;

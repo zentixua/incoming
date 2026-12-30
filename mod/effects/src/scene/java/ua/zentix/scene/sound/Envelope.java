@@ -23,15 +23,14 @@ public final class Envelope {
 
     /** Mean square of K-weighted mono recording {@code x} at {@code rate}, in {@link #WINDOW} from each tick's start. */
     public static float[] of(float[] x, int rate) {
-        double[] y = new double[x.length];
-        for (int i = 0; i < x.length; i++) y[i] = x[i];
-        kWeight(y, rate);
-        double[] c = new double[y.length + 1];
-        for (int i = 0; i < y.length; i++) c[i + 1] = c[i] + y[i] * y[i];
-        int w = (int) Math.round(WINDOW * rate), h = (int) Math.round(STEP * rate), n = Math.max(1, (y.length + h - 1) / h);
+        return of(power(x, rate), rate);
+    }
+
+    private static float[] of(double[] c, int rate) {
+        int length = c.length - 1, w = window(rate), h = step(rate), n = Math.max(1, (length + h - 1) / h);
         float[] ahead = new float[n];
         for (int k = 0; k < n; k++) {
-            int a = k * h, b = Math.min(y.length, a + w);
+            int a = k * h, b = Math.min(length, a + w);
             ahead[k] = (float) ((c[b] - c[a]) / w);
         }
         // tick k sounds in every 400 ms window containing it, including earlier starts (impact last tick — its window continues)
@@ -54,19 +53,47 @@ public final class Envelope {
      * and impact before it plays).
      */
     public static float[] energy(float[] x, int rate) {
-        double[] y = new double[x.length];
-        for (int i = 0; i < x.length; i++) y[i] = x[i];
-        kWeight(y, rate);
-        double[] c = new double[y.length + 1];
-        for (int i = 0; i < y.length; i++) c[i + 1] = c[i] + y[i] * y[i];
-        int w = (int) Math.round(WINDOW * rate), h = (int) Math.round(STEP * rate), n = Math.max(1, (y.length + h - 1) / h);
+        return energy(power(x, rate), rate);
+    }
+
+    private static float[] energy(double[] c, int rate) {
+        int length = c.length - 1, w = window(rate), h = step(rate), n = Math.max(1, (length + h - 1) / h);
         int tail = (w + h - 1) / h - 1;
         float[] out = new float[n + tail];
         for (int k = 0; k < out.length; k++) {
-            int b = Math.min(y.length, (k + 1) * h), a = Math.max(0, (k + 1) * h - w);
+            int b = Math.min(length, (k + 1) * h), a = Math.max(0, (k + 1) * h - w);
             out[k] = (float) (b > a ? (c[b] - c[a]) / w : 0);
         }
         return out;
+    }
+
+    /** {@link #of} and {@link #energy} of one recording: it is weighted once for both. */
+    public static float[][] both(float[] x, int rate) {
+        double[] c = power(x, rate);
+        return new float[][]{of(c, rate), energy(c, rate)};
+    }
+
+    /** Running sum of the K-weighted signal's square: {@code [i]} — of the first i samples. */
+    private static double[] power(float[] x, int rate) {
+        double[] c = new double[x.length + 1];
+        for (int i = 0; i < x.length; i++) c[i] = x[i];
+        kWeight(c, rate);
+        double sum = 0;
+        for (int i = 0; i < x.length; i++) {
+            double y = c[i];
+            c[i] = sum;
+            sum += y * y;
+        }
+        c[x.length] = sum;
+        return c;
+    }
+
+    private static int window(int rate) {
+        return (int) Math.round(WINDOW * rate);
+    }
+
+    private static int step(int rate) {
+        return (int) Math.round(STEP * rate);
     }
 
     /** Window loudness, LUFS (BS.1770: −0.691 + 10·lg mean square). */
@@ -88,6 +115,10 @@ public final class Envelope {
                 // entire file
             }
             float[] all = s.toFloatArray();
+            if (ch == 1) {
+                out[0] = all;
+                return rate;
+            }
             float[] mono = new float[all.length / ch];
             for (int i = 0; i < mono.length; i++) {
                 float v = 0;

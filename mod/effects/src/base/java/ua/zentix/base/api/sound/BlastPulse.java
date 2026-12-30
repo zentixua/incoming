@@ -63,8 +63,9 @@ public final class BlastPulse {
         int n = (int) Math.ceil(RATE * (t0 + TAIL));
         double[] x = new double[n];
         for (int i = 0; i < n; i++) {
-            double t = (double) i / RATE - t0;
-            x[i] = 0.5 * (1 + Math.tanh(t / theta)) * friedlander(t, tPlus);
+            double t = (double) i / RATE - t0, u = t / theta;
+            // past ±22 the tangent is ±1 to the last bit: that is nearly the whole track
+            x[i] = u < -22 ? 0 : u > 22 ? friedlander(t, tPlus) : 0.5 * (1 + Math.tanh(u)) * friedlander(t, tPlus);
         }
         if (highs < 1) {
             double h = Math.max(1e-3, highs);

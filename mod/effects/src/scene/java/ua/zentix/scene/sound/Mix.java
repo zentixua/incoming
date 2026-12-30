@@ -146,6 +146,8 @@ public final class Mix {
          * only what it still plays.
          */
         private double[] squares = new double[0];
+        /** Its layers or its start changed since {@link #squares} were worked out: a blast gets four or five layers in one tick. */
+        private boolean stale;
         private long base, last, from = Long.MIN_VALUE;
         /** Past {@link #last}: no longer holds the window. */
         private boolean silent;
@@ -168,7 +170,7 @@ public final class Mix {
                 live = true;
                 blasts.add(this);
             }
-            squares();
+            changed();
         }
 
         /**
@@ -179,7 +181,7 @@ public final class Mix {
             if (!(ticks > 0)) return;
             start += ticks;
             end += ticks;
-            squares();
+            changed();
         }
 
         /**
@@ -236,7 +238,16 @@ public final class Mix {
             return now;
         }
 
+        private void changed() {
+            stale = true;
+            silent = false;
+            held = true;
+            dirty = true;
+        }
+
         private void squares() {
+            if (!stale) return;
+            stale = false;
             base = (long) Math.floor(start);
             last = base - 1;
             for (long t = (long) Math.ceil(end); t >= base; t--) {
@@ -256,9 +267,6 @@ public final class Mix {
                 h = released || base + i < from ? p : Math.max(h, p);
                 squares[i] = h * h;
             }
-            silent = false;
-            held = true;
-            dirty = true;
         }
 
         /** Energy of the recordings it plays at {@code tick}, our own sources included (the chosen variants). */
@@ -325,6 +333,7 @@ public final class Mix {
         // a blast whose playing recordings ended no longer holds the window
         boolean sounding = false;
         for (Blast b : blasts) {
+            b.squares();
             if (!b.silent && b.last < tick) {
                 b.silent = true;
                 held = true;
@@ -368,6 +377,7 @@ public final class Mix {
         double[] sum = new double[(int) (hi - lo)];
         for (Blast b : blasts) {
             if (b.silent) continue;
+            b.squares();
             long from = Math.max(lo, b.base), to = Math.min(hi, b.base + b.squares.length);
             for (long t = from; t < to; t++) sum[(int) (t - lo)] += b.squares[(int) (t - b.base)];
         }
