@@ -44,7 +44,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   ball's glare and veil use the same probe (`FarSprites.eyeLight`). Glare quads are not cut at corners by matter
   (`fx.vsh`: light comes from the source). The probe runs after `NukePass` and the engine.
 - Under Iris the layer runs after the pack's passes: the pack neither lights nor fogs it. Light is the Minecraft light
-  map (except `Fx.Spec.prelit`); where the client has no chunk, open sky (vanilla is dark there: salvo smoke turned to
+  map; where the client has no chunk, open sky (vanilla is dark there: salvo smoke turned to
   black beads). Plus the frame's fireballs (`FxLights`: up to 4, (r/d)² against eye light, never brighter than day; else
   night dust by a yellow ball came out lilac), capped by the fire's own frame brightness (`FxAtlas.fireLightAt`,
   `fireball.json` from `tools/bake_fx/pack.py`; else soot under a night ball rings orange).

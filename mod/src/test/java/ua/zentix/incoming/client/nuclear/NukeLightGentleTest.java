@@ -87,6 +87,30 @@ class NukeLightGentleTest {
         assertEquals(1, NukeLight.taken(1), 1e-12);
     }
 
+    /** By day the sky and the sunlit land darken under a ball exactly as with the flash on (#895), while its own light stays the gentle one; at night nothing changes. */
+    @Test void theDayDarkensWhateverTheSetting() {
+        for (double lasts : new double[]{3, 0}) {
+            double[][] daylight = new double[3][120], ball = new double[3][120];
+            for (int k = 0; k < 3; k++) {
+                start(new double[]{1, 0.4, 0}[k], 1);
+                for (int i = 0; i < 120; i++) {
+                    double t = (i + 1) * DT;
+                    NukeLight.update(100 + t, 1, light(t) * Math.exp(lasts * Math.max(0, t - 0.13)));
+                    daylight[k][i] = NukeLight.daylight();
+                    ball[k][i] = NukeLight.frameExposure();
+                }
+            }
+            assertTrue(Math.pow(daylight[2][29], 1 / 2.2) < 0.5, "half a second after the burst the sky is less than half as bright on screen: " + daylight[2][29]);
+            for (int i = 0; i < 120; i++) for (int k = 1; k < 3; k++) {
+                assertEquals(daylight[0][i], daylight[k][i], 1e-3 * daylight[0][i], "setting " + k + ", frame " + i);
+                assertTrue(ball[k][i] <= ball[0][i] * (1 + 1e-9), "the ball's own light is no brighter for it");
+            }
+        }
+        start(0, 0.17);
+        NukeLight.update(100.5, 0.17, 100);
+        assertEquals(1, NukeLight.daylight(), 1e-9, "a clear night stays as it was");
+    }
+
     /** Each ball has its own rise: a second burst is as slow as the first, and takes nothing from the first's ceiling. */
     @Test void aBallRisesByItsOwnAge() {
         NukeLight.setting = 0;

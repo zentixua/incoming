@@ -40,11 +40,8 @@ public final class FxPool {
 
     private FxPool() {}
 
-    /**
-     * New configured particle at (x, y, z), sizes multiplied (spark tail thins toward its end). Full group —
-     * no spawn.
-     */
-    void spawn(Fx.Spec spec, ClientLevel level, double x, double y, double z, float sizeScale0, float sizeScale1) {
+    /** New particle of {@code spec}, its own from now on, at (x, y, z). Full group — no spawn. */
+    void spawn(Fx.Spec spec, ClientLevel level, double x, double y, double z) {
         // what is born after a clearing or a change of world, before the next tick, is of this one
         if (level != this.level) {
             clear();
@@ -54,7 +51,7 @@ public final class FxPool {
         if (live[g] >= spec.budget.limit) return;
         FxParticle p = parts[count];
         if (p == null) parts[count] = p = new FxParticle();
-        p.init(spec, x, y, z, sizeScale0, sizeScale1, random, level);
+        p.init(spec, x, y, z, random, level);
         count++;
         live[g]++;
     }
@@ -78,7 +75,7 @@ public final class FxPool {
         for (int i = 0; i < count; i++) {
             FxParticle p = parts[i];
             if (p.dead) {
-                live[p.budget.ordinal()]--;
+                live[p.s.budget.ordinal()]--;
                 continue;
             }
             if (w != i) {
@@ -107,7 +104,7 @@ public final class FxPool {
         int w = 0, kept = 0;
         for (int i = 0; i < count; i++) {
             FxParticle p = parts[i];
-            if (p.budget == b) continue;
+            if (p.s.budget == b) continue;
             if (i < settled) kept++;
             if (w != i) {
                 parts[i] = parts[w];
@@ -126,7 +123,7 @@ public final class FxPool {
         for (int i = 0; i < count; i++) {
             FxParticle p = parts[i];
             double dx = p.x - ex, dy = p.y - ey, dz = p.z - ez;
-            if (p.budget == b && dx * dx + dy * dy + dz * dz < radius * radius) n++;
+            if (p.s.budget == b && dx * dx + dy * dy + dz * dz < radius * radius) n++;
         }
         return n;
     }
