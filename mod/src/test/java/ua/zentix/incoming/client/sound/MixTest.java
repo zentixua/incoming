@@ -420,7 +420,7 @@ class MixTest {
         b.add(new Mix.Layer(flat(0.5, 20), 1, 1));
         EchoMix.Track t0 = new EchoMix.Track(0, 30, new short[2205], 0.5f), t1 = new EchoMix.Track(1, 40, new short[2205], 0.5f),
                 t2 = new EchoMix.Track(2, 55, new short[2205], 20f);
-        EchoMix.Mix done = new EchoMix.Mix(List.of(t0, t1, t2), 2, 3);
+        EchoMix.Mix done = new EchoMix.Mix(List.of(t0, t1, t2), 2);
         float[][][] env = {{flat(0.1, 20), flat(0.1, 20)}, {flat(0.1, 20), flat(0.1, 20)}, {flat(0.1, 20), flat(0.1, 20)}};
         assertEquals(2, BlastEchoes.queue(done, env, 2, b, (t, gain) -> t != t1));
         List<Mix.Layer> own = b.layers.stream().filter(l -> l.kind() == Mix.Kind.OWN).toList();

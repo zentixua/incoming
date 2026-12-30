@@ -372,6 +372,13 @@ public final class DevHands {
                 if (a.length < 4) throw new IllegalArgumentException("gap <way> <seconds> <name> <command>");
                 take = new DevGap(ua.zentix.incoming.client.fx.layer.BallTimes.Way.valueOf(a[0].toUpperCase(Locale.ROOT)), Double.parseDouble(a[1]), a[3], mc.gameDirectory.toPath().resolve("gap/" + a[2] + ".tsv"), res -> done(id, res));
             }
+            case "bench" -> {
+                if (mc.player == null) throw new IllegalStateException("not in a world");
+                if (take != null) throw new IllegalStateException("a try is running");
+                String[] a = arg.split(" ", 5);
+                if (a.length < 4) throw new IllegalArgumentException("bench <name> now|flash <from s> <seconds> [<command>[;; @<s> <command>]…]");
+                take = new DevBench(a[1], Double.parseDouble(a[2]), Double.parseDouble(a[3]), a.length < 5 ? "" : a[4], mc.gameDirectory.toPath().resolve("bench/" + a[0] + ".tsv"), res -> done(id, res));
+            }
             case "press" -> presses.add(new Object[] {id, arg, tick});
             case "light" -> done(id, "ok " + ua.zentix.incoming.client.nuclear.NukeLight.describe() + "; view secondary " + FxViews.secondary()
                     + " skipped " + FxViews.skipped() + ", target " + mc.getMainRenderTarget().width + "x" + mc.getMainRenderTarget().height);
@@ -428,7 +435,7 @@ public final class DevHands {
                 DiagSteps.apply(arg);
                 done(id, "ok");
             }
-            default -> throw new IllegalArgumentException("unknown: " + line + " (cmd, reload, shot, hud, press, ready, leave, open, fps, film, variants, way, gap, diag, age, skip, watch, smoke, describe)");
+            default -> throw new IllegalArgumentException("unknown: " + line + " (cmd, reload, shot, hud, press, ready, leave, open, fps, film, variants, way, gap, bench, diag, age, skip, watch, smoke, describe)");
         }
     }
 

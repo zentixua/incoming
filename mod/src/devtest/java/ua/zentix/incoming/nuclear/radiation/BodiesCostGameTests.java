@@ -174,7 +174,7 @@ public final class BodiesCostGameTests {
             run("fallout: a second of 10 players" + with, 10, () -> {
                 double s = 0;
                 for (ServerPlayer p : players) p.removeData(ModAttachments.RADIATION);
-                for (int k = 0; k < 20; k++) RadiationTicker.step(level, players, events.detonations(), events.groundFields());
+                for (int k = 0; k < 20; k++) RadiationTicker.step(level, events, players, events.detonations(), events.groundFields());
                 // the clocks stand within the tick: no dose, but the rate at each place
                 for (ServerPlayer p : players) s = s * 31 % 1e9 + RadiationTicker.dose(p).rate();
                 return s;

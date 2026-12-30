@@ -238,7 +238,7 @@ public final class ShieldingGameTests {
         double gz = ua.zentix.incoming.nuclear.model.FalloutModel.groundRate(d.falloutH1(at.x, at.z), seconds / 3600);
         h.assertTrue(gz > MobFallout.BACKGROUND, "no fallout at ground zero: " + gz);
         h.assertTrue(Detonation.underOpenSky(level, bare.getEyePosition()), "the players are not under the open sky");
-        RadiationTicker.step(level, List.of(bare, one, full, before), List.of(d));
+        RadiationTicker.step(level, NuclearEvents.get(level), List.of(bare, one, full, before), List.of(d), List.of());
         RadiationDose b = RadiationTicker.dose(bare), o = RadiationTicker.dose(one), f = RadiationTicker.dose(full);
         h.assertTrue(b.doseGy() > 0 && b.contamination() > 0, "control: dose " + b.doseGy() + " Gy, contamination " + b.contamination());
         ratio(h, o.contamination(), b.contamination(), 0.75, "rain contamination, one piece");
