@@ -146,7 +146,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   ruins are applied or the rest wait only for neighbours, each then taking its own neighbour ticket
   (`ScarQueue.holdForTile`; else slots stall).
 - Queue and preparation are memory-only (non-persistent `NuclearWorld`); after a restart chunks without `CHUNK_SCAR` get
-  ruins on load. So a burnt chunk need not be saved before its ruins (`savedWithRuins`), but only for the seconds round its wave: what is built there meanwhile is not saved either.
+  ruins on load.
 
 ## Settlement of the saved zone
 `RuinSettle` settles the whole ruin zone on disk after the wave, without players: `nuclear-settle.md`. Tests and the
