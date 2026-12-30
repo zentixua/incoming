@@ -2,15 +2,10 @@ package ua.zentix.incoming.client.map;
 
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.platform.TextureUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.TextureManager;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
@@ -162,9 +157,8 @@ public final class TerrainTiles {
 
     static final class Tile {
         final Key key;
-        /** Its picture on the card, once drawn; null before that and after {@link #release}. */
-        @Nullable
-        ResourceLocation id;
+        /** Its picture on the card, once drawn; {@link TilePages#NONE} before that and after {@link #release}. */
+        int slot = TilePages.NONE;
         /** The picture shows {@link #columns} and the northern neighbour's last row as they are now. */
         boolean painted;
         /** Latest build data; null if never built (or build failed). */
@@ -293,11 +287,7 @@ public final class TerrainTiles {
     private static boolean opened;
     /** Last map draw time ({@link #render}); 0 if never drawn in this world. */
     private static long shownAt;
-    /** Some tile has a picture on the card. */
-    private static boolean pictures;
-    /** Where a tile is painted before it goes to the card; one for all. */
-    @Nullable
-    private static NativeImage canvas;
+    private static final TilePages PAGES = new TilePages();
     /** Layer tile limit from the map size at the last draw ({@link #capacity}). */
     private static int capacity = MIN_TILES;
 
@@ -333,9 +323,9 @@ public final class TerrainTiles {
                 draw(g, map, layer, ready(layer, map, left, top, right, bottom), false);
                 continue;
             }
-            // Existing larger tiles first, as a base while required tiles build (zooming in does not empty the map).
-            for (int l = MAX_LEVEL; l > want; l--) draw(g, map, layer, visible(map, l, left, top, right, bottom), false);
             List<Key> keys = visible(map, want, left, top, right, bottom);
+            // Existing larger tiles first, as a base while required tiles build (zooming in does not empty the map).
+            if (!keys.stream().allMatch(k -> covers(layer, k))) for (int l = MAX_LEVEL; l > want; l--) draw(g, map, layer, visible(map, l, left, top, right, bottom), false);
             if (!layer.source.offThread()) keys.removeIf(k -> !nearPlayer(k));
             draw(g, map, layer, keys, true);
             evict(layer);
@@ -381,10 +371,7 @@ public final class TerrainTiles {
             });
             layer.source.known(current, GroundChanges::area);
         }
-        if (pictures && System.nanoTime() - shownAt > PICTURES_KEPT_NS) {
-            for (Layer layer : layers) for (Tile t : layer.tiles.values()) release(t);
-            pictures = false;
-        }
+        if (!PAGES.isEmpty() && System.nanoTime() - shownAt > PICTURES_KEPT_NS) forgetPictures();
         ticks++;
         // asked first: it counts the ticks the sight rests
         if (sightMoved() || ticks % PREFETCH_PERIOD == 0) {
@@ -641,11 +628,8 @@ public final class TerrainTiles {
      * queued tasks finish immediately; threads are daemons.
      */
     public static void reset() {
-        for (Layer layer : layers) {
-            for (Tile t : layer.tiles.values()) release(t);
-            layer.source.close();
-        }
-        pictures = false;
+        forgetPictures();
+        for (Layer layer : layers) layer.source.close();
         layers = List.of();
         far = null;
         level = null;
@@ -876,24 +860,31 @@ public final class TerrainTiles {
         return keys;
     }
 
+    private static float edge(double origin, double centre, double scale, double at) {
+        return (float) (origin + (at - centre) * scale);
+    }
+
+    /** The tile is drawn and leaves nothing of what lies under it: client chunks out of reach are not drawn, though they are remembered. */
+    static boolean covers(Layer layer, Key key) {
+        Tile t = layer.peek(key.level, key.tx, key.tz);
+        return t != null && t.columns != null && t.columns.complete() && (layer.source.offThread() || nearPlayer(key));
+    }
+
     /** @param create create a tile if absent (otherwise draw ready tiles only) */
     private static void draw(GuiGraphics g, MapProjection map, Layer layer, List<Key> keys, boolean create) {
         for (Key key : keys) {
             Tile t = create ? layer.create(key) : layer.tiles.get(key);
             if (t == null) continue;
             t.drawnFrame = frame;
-            if (t.columns == null) continue;
+            if (t.columns == null || t.columns.empty() || create && layer.far && covers(layers.getLast(), key)) continue;
             if (!t.painted) upload(layer, t);
+            // neighbours take their common edge from one number: nothing shows between them
             int span = key.span();
-            float x = (float) (map.ox() + (key.tx * (double) span - map.cx()) * map.k());
-            float y = (float) (map.oy() + (key.tz * (double) span - map.cz()) * map.k());
-            float s = (float) (span * map.k() / SIZE);
-            g.pose().pushPose();
-            g.pose().translate(x, y, 0);
-            g.pose().scale(s, s, 1);
-            g.blit(t.id, 0, 0, 0, 0, SIZE, SIZE, SIZE, SIZE);
-            g.pose().popPose();
+            float x0 = edge(map.ox(), map.cx(), map.k(), key.tx * (double) span), x1 = edge(map.ox(), map.cx(), map.k(), (key.tx + 1) * (double) span);
+            float y0 = edge(map.oy(), map.cz(), map.k(), key.tz * (double) span), y1 = edge(map.oy(), map.cz(), map.k(), (key.tz + 1) * (double) span);
+            PAGES.add(t.slot, x0, y0, x1, y1);
         }
+        PAGES.flush(g.pose().last().pose());
     }
 
     /**
@@ -1137,29 +1128,10 @@ public final class TerrainTiles {
         if (south != null) south.painted = false;
     }
 
-    /** The tile's own picture; its pixels stay on the card alone. */
-    private static final class Picture extends AbstractTexture {
-        @Override
-        public void load(ResourceManager resources) {}
-    }
-
     private static void upload(Layer layer, Tile t) {
         Tile north = layer.peek(t.key.level, t.key.tx, t.key.tz - 1);
-        int[] pixels = paint(t.columns, t.key.level, north == null ? null : north.columns);
-        TextureManager textures = Minecraft.getInstance().getTextureManager();
-        if (t.id == null) {
-            t.id = Incoming.id("map/" + layer.name + "/" + t.key.level + "/" + t.key.tx + "/" + t.key.tz);
-            Picture made = new Picture();
-            textures.register(t.id, made);
-            TextureUtil.prepareImage(made.getId(), SIZE, SIZE);
-        }
-        textures.getTexture(t.id).bind();
-        if (canvas == null) canvas = new NativeImage(SIZE, SIZE, false);
-        for (int z = 0; z < SIZE; z++) {
-            for (int x = 0; x < SIZE; x++) canvas.setPixelRGBA(x, z, pixels[z * SIZE + x]);
-        }
-        canvas.upload(0, 0, 0, false);
-        t.painted = pictures = true;
+        t.slot = PAGES.put(t.slot, paint(t.columns, t.key.level, north == null ? null : north.columns));
+        t.painted = true;
     }
 
     /** Above limit, evict least recently displayed, except visible this frame, needed for prefetch, or building. */
@@ -1174,9 +1146,14 @@ public final class TerrainTiles {
         }
     }
 
+    private static void forgetPictures() {
+        for (Layer layer : layers) for (Tile t : layer.tiles.values()) release(t);
+        PAGES.clear();
+    }
+
     private static void release(Tile t) {
-        if (t.id != null) Minecraft.getInstance().getTextureManager().release(t.id);
-        t.id = null;
+        PAGES.free(t.slot);
+        t.slot = TilePages.NONE;
         t.painted = false;
     }
 
