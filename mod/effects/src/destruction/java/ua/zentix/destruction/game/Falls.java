@@ -223,6 +223,7 @@ public final class Falls {
                 if (!w.endless()) continue;
                 DestructionMod.LOG.warn("Destruction: the fall at {} does not end by itself and is laid down as it is; it waits for: {}", w.centre.toShortString(), w.waits());
                 if (Trace.on()) Trace.write("fall.end", Vec3.atCenterOf(w.centre), w.id, w.moved, "its number, blocks moved: it did not end by itself and is laid down as it is; %s", w.waits());
+                if (w.laysDown()) continue;
                 all.remove(i--);
                 w.finish(System.nanoTime() + patience);
                 continue;

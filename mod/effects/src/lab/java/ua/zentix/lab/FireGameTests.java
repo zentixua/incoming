@@ -45,6 +45,7 @@ import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.fire.Fires;
 import ua.zentix.fire.inside.Field;
+import ua.zentix.fire.inside.PutOut;
 
 /** Fires in a world: the law itself is held by {@code FireTest}. */
 @GameTestHolder(Base.ID)
@@ -128,7 +129,7 @@ public final class FireGameTests {
             if (e.getLevel() != level || who == null || !gone.contains(who.event())) return;
             for (BlockPos p : e.getAffectedBlocks()) if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) wrong.add(p.toShortString());
         };
-        NeoForge.EVENT_BUS.addListener(ExplosionEvent.Detonate.class, asked);
+        Own.listen(t, ExplosionEvent.Detonate.class, asked);
         t.onEachTick(() -> {
             if (!Fires.burns(level, t.absolutePos(always))) {
                 t.setBlock(always, Blocks.AIR);
@@ -149,7 +150,6 @@ public final class FireGameTests {
             }
         });
         t.runAfterDelay(500, () -> {
-            NeoForge.EVENT_BUS.unregister(asked);
             t.assertTrue(wrong.isEmpty(), "claims are asked in the name of a strike that is gone: " + wrong);
             t.assertTrue(lit[0] >= 400, "lit only " + lit[0]);
             // numbers have been given out again many times by now: the fire that never went out is still its own
@@ -240,11 +240,8 @@ public final class FireGameTests {
         t.assertTrue(Fires.burns(level, a), "it does not stand lit");
         t.assertTrue(level.getChunkSource().getChunkNow(far.x - 1, far.z) == null, "a neighbour was loaded");
         t.assertTrue(chunk.writeAttachmentsToNBT(level.registryAccess()).contains("zentix_effects:burnt"), "it is not saved");
-        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced(far.x + x, far.z + z, true);
-        t.succeedWhen(() -> {
-            t.assertTrue(level.getBlockState(a).isAir(), "the wool has not burnt away");
-            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced(far.x + x, far.z + z, false);
-        });
+        Own.hold(t, far.x - 2, far.z - 2, far.x + 2, far.z + 2);
+        t.succeedWhen(() -> t.assertTrue(level.getBlockState(a).isAir(), "the wool has not burnt away"));
     }
 
     @GameTest(template = "pad", timeoutTicks = 100)
@@ -322,10 +319,10 @@ public final class FireGameTests {
         t.assertTrue(Fires.burns(level, a), "it is lit");
         var rule = level.getGameRules().getRule(GameRules.RULE_DOFIRETICK);
         rule.set(false, level.getServer());
+        Own.after(t, () -> rule.set(true, level.getServer()));
         t.startSequence().thenWaitUntil(() -> t.assertTrue(!Fires.burns(level, a), "it goes on")).thenExecute(() -> {
             Fires.light(level, a, cause(true));
             t.assertTrue(!Fires.burns(level, a) && !level.getBlockState(a).isAir(), "nothing is lit while the rule is off");
-            rule.set(true, level.getServer());
         }).thenSucceed();
     }
 
@@ -403,6 +400,29 @@ public final class FireGameTests {
         }
     }
 
+    /** Of each fire of the game that a command takes out a block log is told, under the name of who asked; not of those that stay. */
+    @GameTest(template = "pad", batch = "fires_put_out_told", timeoutTicks = 2400)
+    public static void aLogHearsOfFiresPutOut(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos wood = t.absolutePos(new BlockPos(2, 2, 2)), hearth = wood.east(2);
+        level.setBlockAndUpdate(wood, Blocks.OAK_LOG.defaultBlockState());
+        level.setBlockAndUpdate(wood.above(), Blocks.FIRE.defaultBlockState());
+        level.setBlockAndUpdate(hearth, Blocks.NETHERRACK.defaultBlockState());
+        level.setBlockAndUpdate(hearth.above(), Blocks.FIRE.defaultBlockState());
+        var who = new net.neoforged.neoforge.common.util.FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "asks"));
+        List<String> told = new ArrayList<>();
+        Own.log(t, (l, at, was, now, held, cause) -> {
+            if (l == level && at.closerThan(wood, 5)) told.add(at.toShortString() + was.getBlock() + now.getBlock() + cause.origin() + cause.player());
+        });
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(level.isPositionEntityTicking(wood), "the place is loading"))
+                .thenExecute(() -> PutOut.all(level.getServer(), who, x -> {}))
+                .thenWaitUntil(() -> t.assertTrue(!level.getBlockState(wood.above()).is(Blocks.FIRE), "it still burns")).thenIdle(5)
+                .thenExecute(() -> {
+                    t.assertTrue(level.getBlockState(hearth.above()).is(Blocks.FIRE), "the hearth is out");
+                    t.assertTrue(told.equals(List.of(wood.above().toShortString() + Blocks.FIRE + Blocks.AIR + Base.id("clearfire") + who.getUUID())), "told: " + told);
+                }).thenSucceed();
+    }
+
     /** Fires of every kind, here and in a chunk that lies in the save: one word puts them out for good, and leaves hearths and lamps. */
     @GameTest(template = "pad", batch = "fires_put_out", timeoutTicks = 60000)
     public static void everyFireIsPutOutForGood(GameTestHelper t) {
@@ -468,10 +488,7 @@ public final class FireGameTests {
     @GameTest(template = "pad", batch = "fires_put_out_craft", timeoutTicks = 2400)
     public static void fireOnACraftIsPutOut(GameTestHelper t) {
         ServerLevel level = t.getLevel();
-        if (!ModList.get().isLoaded("sable")) {
-            t.succeed();
-            return;
-        }
+        if (Own.noCraft(t)) return;
         BlockPos c = t.absolutePos(new BlockPos(1, 2, 1));
         BlockPos[] fire = {null};
         t.startSequence().thenWaitUntil(() -> t.assertTrue(level.isPositionEntityTicking(c), "the place is loading")).thenExecute(() -> {

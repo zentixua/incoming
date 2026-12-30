@@ -26,6 +26,8 @@ public final class Grains {
     private static final String OURS = "zentix_event";
     /** Ticks between two looks for places whose turn never came. */
     private static final int SWEEP = 200;
+    /** So many places at most wait for a chunk that has left memory, over one look: with more, those fall as the game has it. */
+    static final int MOST = 1 << 16;
 
     /** Places that wait for the game's tick to fall for a cause of ours. */
     private static final class Woken {
@@ -77,9 +79,15 @@ public final class Grains {
             w.swept = now;
             BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
             // one in a chunk that has left memory waits there for its tick, and one whose turn is in this tick is scheduled no more
-            w.at.long2ObjectEntrySet().removeIf(e -> level.isLoaded(p.set(e.getLongKey())) && !level.getBlockTicks().hasScheduledTick(p, e.getValue()) && !level.getBlockTicks().willTickThisTick(p, e.getValue()));
+            boolean many = w.at.size() > MOST;
+            w.at.long2ObjectEntrySet().removeIf(e -> !level.isLoaded(p.set(e.getLongKey())) ? many : !level.getBlockTicks().hasScheduledTick(p, e.getValue()) && !level.getBlockTicks().willTickThisTick(p, e.getValue()));
         }
         w.at.put(at.asLong(), block);
+    }
+
+    /** How many places wait (for tests). */
+    static int waiting(ServerLevel level) {
+        return level.getData(WOKEN).at.size();
     }
 
     /** The game's turn of such a block has come: it leaves its place. */

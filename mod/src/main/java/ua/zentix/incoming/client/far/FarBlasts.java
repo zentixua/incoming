@@ -826,13 +826,6 @@ public final class FarBlasts {
     }
 
 
-
-    /** Client scenarios: age of the oldest live blast, s (−1: none). */
-    public static double firstAge() {
-        for (Event e : EVENTS) if (e.alive) return BlastTime.seconds(BlastTime.ticks(), e.born, 0);
-        return -1;
-    }
-
     /**
      * Light and hot gas of the model's clouds on the frame's world ({@code HeatPass}): the fireball — a Lambertian grey body in the budget of the
      * model ({@link CloudModel#emittedLight}, as for {@link #fireballs} and the light on puffs); the gas — the cloud's thermal

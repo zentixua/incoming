@@ -83,7 +83,7 @@ public final class Fires {
      * and what is saved in chunks not in memory. What has burnt stays burnt; smoke in the air stays ({@link ua.zentix.base.api.CleanAir}).
      */
     public static void out(MinecraftServer server) {
-        PutOut.all(server, t -> {});
+        PutOut.all(server, null, t -> {});
     }
 
     /** Whether the game's own fire there is about to be put out: it lights nothing more. */

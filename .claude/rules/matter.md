@@ -123,6 +123,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   A great burst's first matter goes by time, not frames (`Matter.blind`, `volumes`; logged).
   Surfaces are kept between frames, the wider the cells the longer (`GameBlocks.columns`), distant ones until their chunk changes. Code first run as a strike lands is 20 to 100 times slower:
   it belongs into `MatterWarm`, a small unseen engine.
+- `Card.able` is the one answer whether programs that compute may be given to this driver (OpenGL 4.3, and not nouveau): smoke, `Flames` and `Sweep` ask it before they compile any.
 - A driver finishes a program at its first run and holds the frame for it. Every dispatch goes through `MatterGl.run`; in the rehearsal it lets `Firsts.FEW` new programs a frame, without a world (`MatterWarm.NOWHERE`: from the menu on, and on in the world until all have run), and the first
   event waits for the rest (`MatterWarm.waits`: then 25 ms of each frame are its own), so a new program needs a run in the rehearsal: the log line `rehearsal over` names what never ran, and the longest frame. The programs that lay
   the cloud on the frame run there too (`MatterLay`), and a view's pictures are made ahead (`MatterDraw.stock`). A `long frame` line of `CALLS` ends with its causes: `first:` what was made or run for the first

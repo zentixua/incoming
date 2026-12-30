@@ -45,6 +45,8 @@ public final class Frights {
 
     /** Server time for looking at those near a player at once, before the pulse comes to them one by one. */
     private static final long FIRST_NANOS = 4_000_000;
+    /** Ticks between two looks for mobs that are gone and still held. */
+    private static final int FORGET = 200;
 
     /** Seen this tick and not told yet, and what of the ball those near a player see. Unsaved level attachment. */
     public static final class Seen {
@@ -152,9 +154,18 @@ public final class Frights {
         return NuclearWarhead.seenShare(level, d, e);
     }
 
+    /** How many mobs the level's fright holds (for tests). */
+    public static int heldForTest(ServerLevel level) {
+        return level.getData(ModAttachments.FRIGHTS).shares.size() + Shelters.of(level).held();
+    }
+
     /** After the tick's nuclear work: what was seen in it goes out. */
     public static void onServerTick(ServerTickEvent.Post e) {
         for (ServerLevel level : e.getServer().getAllLevels()) {
+            if (level.getGameTime() % FORGET == 0) {
+                if (level.hasData(ModAttachments.SHELTERS)) Shelters.of(level).forget(level.getGameTime());
+                if (level.hasData(ModAttachments.FRIGHTS)) level.getData(ModAttachments.FRIGHTS).shares.keySet().removeIf(Shelters::gone);
+            }
             if (!level.hasData(ModAttachments.FRIGHTS)) continue;
             List<Seen.One> list = level.getData(ModAttachments.FRIGHTS).list;
             if (list.isEmpty()) continue;
