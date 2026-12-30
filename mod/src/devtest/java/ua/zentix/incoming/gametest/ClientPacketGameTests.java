@@ -18,6 +18,7 @@ import ua.zentix.incoming.registry.ModItems;
 import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.PickHints;
 import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.TargetMode;
 import ua.zentix.incoming.strike.Waypoints;
@@ -61,7 +62,7 @@ public final class ClientPacketGameTests {
         h.assertTrue(p.getData(ModAttachments.PICK_HINT.get()).held() != null, "the picked place is not prepared");
         ServerActions.fire(fire(p), PermissionGameTests.context(p));
         h.assertValueEqual(rounds(p), 0, "munitions left after the order");
-        ServerActions.recall(p);
+        StandDown.recall(p);
         h.succeed();
     }
 

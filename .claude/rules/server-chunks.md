@@ -18,12 +18,12 @@ Never reading unloaded chunks from tick: AGENTS.md.
   heights between measurements, even within a tick.
 - `TerrainSurvey` (disk heightmaps, then generator): answers publish only at world-tick end, else neighbouring corridor
   columns see different data and flight depends on disk speed. Orders live while asked: requesters re-ask within
-  `RENEW_TICKS`; unasked orders expire after `LEASE_TICKS` (without the lease the `cpu-raid` scenario fills the queue and
-  keeps generating after the last impact). Within the queue caps admission drops nothing.
-- Keep the heightmap sent to disk on `ChunkEvent.Unload` (else it is unknown for a tick or two);
+  `RENEW_TICKS`; unasked orders expire after `LEASE_TICKS` (else a raid's queue
+  generates long after the last impact). Within the queue caps admission drops nothing.
+- Keep the heightmap sent to disk on `ChunkEvent.Unload` (else the chunk is unknown for a tick or two);
   cancel a chunk's orders on load/unload; keep only full or primed maps (a partial chunk's `getHeight` primes and writes
-  an empty map). Pre-1.18 or wrong-length maps are unknown. A failure is
-  `UNKNOWN` for `RETRY_TICKS`; an I/O error is not an absent chunk.
+  an empty map). Pre-1.18 or wrong-length maps are unknown terrain; `below_zero_retrogen` alone is fine. A failure is
+  `UNKNOWN` for `RETRY_TICKS`, no WARN per tick; an I/O error is not an absent chunk.
 - Sea level is `Sea.of(level)` (base library; client: the server's word, resent for mid-session Flashback recordings); every height
   above sea starts there. `Air.SEA` only for level-free laws (`SeaLevelTest` counts its uses).
 - World wind changes on game ticks (`Wind.DAY`), not the world's day (not physical, guide `not-physical.md`): a sleep or

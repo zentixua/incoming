@@ -39,24 +39,6 @@ the visual check of that presentation. A small additive source bloom is drawn be
 with scene-depth and smoke occlusion; this is not a new world light or an Iris HDR integration.
 The soot texture is self-emissive.
 
-## Source and playback
-
-Ball frames - render of the free simulation JangaFX “Gasoline Explosion” (EmberGen, 131 frame). License CC0 verified by
- on the author's page and in the `LICENSE.txt`/`README.txt` archive. The commands above repeat the baking; the original VDB is not included in git.
-Clubs and soot are from the simulation, dimensions and time are from `CloudModel`. Conversion of temperature EmberGen to kelvins is approximate;
- surface radiation during combustion is about 314 kW/m² (CCPS: 200–350). The film curve is a presentation, not a change in physics.
-
-Render 512×512, 256 samples without adaptive sampling (noise reduction Cycles does not clean transparent soot: with 32 samples the frames
- cooled down were speckled), frames 256×256: burning - without enlargement, for wider frames the cooling pixel is
-, the average of several render pixels. Burning - 32 frame is equal in simulation time, cooling - 16 until the last
- frame with a luminous flame. The frame contains all the matter: the edge - in density, not in a circle; the half-size of the frame in the radii
- of the ball is in `fireball.json`. Motion vectors to the next frame are optical flow (Farneback); the
- shader blends adjacent frames along them.
-
-presentation: the top is fixed, adjacent frames are mixed in the shader along the motion vectors. The thin edge turns red and darkens;
-alpha is not lower than screen brightness, cores above white lose saturation. The ambient light is limited by the fire table on the screen,
- not the same overexposed sheet. Soft halo - presentation after Iris, no change in physical power.
-
 # Flame source and reproduction
 
 `flame_00.png` through `flame_31.png` (and their motion vectors `flamev_00.png` through `flamev_31.png`) are rendered from

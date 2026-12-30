@@ -161,6 +161,8 @@ public final class Wreck {
     private final Reference2DoubleOpenHashMap<Block> owed = new Reference2DoubleOpenHashMap<>();
     /** Blocks in the air by their numbers, and the cell each left ({@link Aloft}). */
     private final Int2LongOpenHashMap aloft = new Int2LongOpenHashMap();
+    /** Round the pieces as the last job left them; null: there were none, or it failed. */
+    private @Nullable AABB room;
     /** The pieces as the last job left them, for the save of a chunk that comes while the next is at work; what the job at work has made of them; and by block how it flies, null until a chunk asks. */
     private @Nullable Flying flying, made;
     private @Nullable Int2ObjectOpenHashMap<Flying.Way> ways;
@@ -186,6 +188,10 @@ public final class Wreck {
     int late, ticks, moved, most, anew;
     /** {@link #moved} when it last came to rest. */
     private int rested;
+    /** By {@link Falls#orders}, when its laws were last set to work. */
+    long ordered;
+    /** Ticks it has waited for its turn since. */
+    private int waits;
     /** {@link #again} was asked for. */
     private boolean beside;
 
@@ -308,13 +314,14 @@ public final class Wreck {
         else still.loosen(x, y, z);
     }
 
-    public void weakened(int x, int y, int z, float share) {
+    /** {@code bears}: something may come down with it. */
+    public void weakened(int x, int y, int z, float share, boolean bears) {
         drops = Math.max(drops, DROPS);
         told = ticks;
         idle = 0;
         doubt(x, y, z);
-        if (run != null) orders.add(() -> run.weakened(x, y, z, share));
-        else if (share <= 0) still.add(x, y, z, 0, 0, 0, true, false);
+        if (run != null) orders.add(() -> run.weakened(x, y, z, share, bears));
+        else if (share <= 0 && bears) still.add(x, y, z, 0, 0, 0, true, false);
     }
 
     /** It has gone on this long after the last event told to it, longer than anything takes to fall, and neither the laws nor the writing are behind. */
@@ -433,9 +440,31 @@ public final class Wreck {
         worstServer = Math.max(worstServer, t);
     }
 
+    /** An event broke something here, or something is under way: it does not wait for others. */
+    boolean moves() {
+        return stays || flying != null || settles || !changes.isEmpty();
+    }
+
+    /** Its laws wait for a thread. */
+    boolean queued() {
+        return job != null && !job.isDone() && began == 0;
+    }
+
+    /** There is something for its laws to do, and they are not at it. */
+    boolean wants() {
+        return job == null && idle == 0;
+    }
+
+    /** It is not its turn: that is no fall without end. */
+    void waited() {
+        told = ticks;
+        waits++;
+    }
+
     /** Sets the laws to work on the next tick of the fall; after the players have been told of this one. */
     void order() {
         if (job != null || idle > 0) return;
+        ordered = ++falls.orders;
         long t = System.nanoTime();
         begin();
         count(t);
@@ -468,10 +497,14 @@ public final class Wreck {
         List<Hull> near = hulls;
         List<Runnable> now = orders;
         orders = new ArrayList<>();
+        // this tick is its turn
+        int waited = Math.max(0, waits - 1);
+        waits = 0;
         ahead = false;
         laws(WorkBudget::background, () -> {
             long t = System.nanoTime();
             boolean due = run.due();
+            run.passes(waited * STEPS * Collapse.DT);
             for (Runnable r : now) r.run();
             run.hulls(near);
             // blocks knocked out leave the world before the long look at what stood on them
@@ -481,6 +514,7 @@ public final class Wreck {
             looks();
             byte[] news = track.tick(STEPS * Collapse.DT);
             made = run.pieces.isEmpty() ? null : run.flying();
+            if (made != null) room = around(run);
             nsLaws += t = System.nanoTime() - t;
             longest = Math.max(longest, t);
             nsFrame = run.nsFrame;
@@ -494,6 +528,7 @@ public final class Wreck {
     private void laws(Function<Supplier<byte[]>, CompletableFuture<byte[]>> on, Supplier<byte[]> work) {
         began = 0;
         worker = null;
+        room = null;
         job = on.apply(() -> {
             if (halted.get()) throw new IllegalStateException("the fall was let go");
             worker = Thread.currentThread();
@@ -685,6 +720,9 @@ public final class Wreck {
         List<Change> in = new ArrayList<>();
         IntOpenHashSet blocks = new IntOpenHashSet();
         LongOpenHashSet cells = new LongOpenHashSet();
+        // changes follow each other: the chunks round a block are asked for once and not for each of its neighbours
+        long asked = ChunkPos.INVALID_CHUNK_POS;
+        boolean ready = false;
         for (int i = 0; i < 64 && !changes.isEmpty(); i++) {
             Change c = changes.peek();
             // what became of the block or the cell a moment ago is known only when the portion is written
@@ -698,7 +736,10 @@ public final class Wreck {
             }
             BlockPos p = BlockPos.of(c.at);
             // the ticket holds the chunks of a running fall; one that is gone all the same keeps what it had
-            boolean ready = writer.ready(p);
+            if (ChunkPos.asLong(p) != asked) {
+                asked = ChunkPos.asLong(p);
+                ready = writer.ready(p);
+            }
             BlockState there = ready ? level.getBlockState(p) : AIR;
             if (c.kind == Kind.LEAVES) {
                 // somebody changed the place since: it is theirs now
@@ -876,6 +917,10 @@ public final class Wreck {
 
     /** Where the pieces are now. */
     private AABB room() {
+        return room != null ? room : (room = around(run));
+    }
+
+    private static AABB around(Collapse run) {
         float x0 = 1e9f, y0 = 1e9f, z0 = 1e9f, x1 = -1e9f, y1 = -1e9f, z1 = -1e9f;
         for (Piece p : run.pieces) {
             x0 = Math.min(x0, p.at.x - p.radius);

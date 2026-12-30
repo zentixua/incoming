@@ -53,6 +53,8 @@ import ua.zentix.fire.inside.PutOut;
 public final class FireGameTests {
     private static final ResourceLocation ORIGIN = Base.id("fire_test");
     private static final Set<BlockPos> THROUGH = new HashSet<>();
+    /** What strength each place was told to have left, in order. */
+    private static final Map<BlockPos, List<Float>> LEFT = new HashMap<>();
     /** Events named as what chars a block, by its place. */
     private static final Map<BlockPos, Set<UUID>> NAMED = new HashMap<>();
 
@@ -63,6 +65,7 @@ public final class FireGameTests {
             @Override
             public void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
                 if (left == 0) THROUGH.add(at.immutable());
+                LEFT.computeIfAbsent(at.immutable(), k -> new ArrayList<>()).add(left);
             }
 
             @Override
@@ -204,6 +207,30 @@ public final class FireGameTests {
             Fires.douse(level, a, 1, 1);
             t.succeed();
         });
+    }
+
+    /** A chunk goes with its fires and comes back: what they took from the wood before was told then, and is no news now. */
+    @GameTest(template = "pad", batch = "fires_come_back", timeoutTicks = 6000)
+    public static void aFireThatComesBackTellsNothingTwice(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        Yard yard = new Yard(level, new ChunkPos((t.absolutePos(BlockPos.ZERO).getX() >> 4) + 5200, 0));
+        List<BlockPos> logs = new ArrayList<>();
+        for (int x = 1; x < 5; x++) logs.add(yard.o.offset(x, 1, 13));
+        int[] told = new int[1];
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(level.isPositionEntityTicking(yard.o), "the place is loading")).thenExecute(() -> logs.forEach(p -> {
+            level.setBlockAndUpdate(p.above(), Blocks.AIR.defaultBlockState());
+            Fires.light(level, p, cause(true));
+        })).thenWaitUntil(() -> t.assertTrue(logs.stream().allMatch(p -> LEFT.containsKey(p) && LEFT.get(p).getLast() <= .8f), "they burn")).thenExecute(() -> {
+            told[0] = logs.stream().mapToInt(p -> LEFT.get(p).size()).sum();
+            yard.hold(false);
+        }).thenWaitUntil(() -> {
+            var map = level.getChunkSource().chunkMap;
+            t.assertTrue(map.getVisibleChunkIfPresent(yard.chunk.toLong()) == null && !map.pendingUnloads.containsKey(yard.chunk.toLong()), "the chunk is still in memory");
+        }).thenExecute(() -> yard.hold(true)).thenWaitUntil(() -> t.assertTrue(logs.stream().mapToInt(p -> LEFT.get(p).size()).sum() >= told[0] + 4, "they burn on")).thenExecute(() -> {
+            for (BlockPos p : logs) for (int i = 1; i < LEFT.get(p).size(); i++) t.assertTrue(LEFT.get(p).get(i) < LEFT.get(p).get(i - 1), "told twice: " + LEFT.get(p));
+            Fires.douse(level, yard.o.offset(3, 1, 13), 8, 1);
+            yard.hold(false);
+        }).thenSucceed();
     }
 
     /** Blocks written past the world: their fire goes with them; a wind blows out what it denies. */

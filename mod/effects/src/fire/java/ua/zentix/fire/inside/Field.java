@@ -1,5 +1,6 @@
 package ua.zentix.fire.inside;
 
+import it.unimi.dsi.fastutil.HashCommon;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -8,6 +9,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Comparator;
@@ -86,10 +88,14 @@ public final class Field implements Place, Fire.Told {
 
     // ---- written down in a step ----
     private final Long2ObjectLinkedOpenHashMap<Cell> gone = new Long2ObjectLinkedOpenHashMap<>();
+    /** A bit for the hash of each place in {@link #gone}: the law asks some hundred thousand times a step, and nearly none is there. */
+    private final long[] marks = new long[64];
     private final LongOpenHashSet looks = new LongOpenHashSet();
     private final List<Cell> news = new ArrayList<>();
     /** What was told of a block's strength and char, in tenths. */
     private final Long2ObjectLinkedOpenHashMap<int[]> said = new Long2ObjectLinkedOpenHashMap<>();
+    /** The same of cells that came with their chunk, until they are told of: what fire took from them before is no news, and a town that comes back would be looked at for all of it. */
+    private final Long2ObjectOpenHashMap<int[]> knew = new Long2ObjectOpenHashMap<>();
     private long last;
     private final Seats seats = new Seats();
     /** Commands that wait for a step to put all of it out, and those the step under way answers. */
@@ -102,10 +108,11 @@ public final class Field implements Place, Fire.Told {
     // the chunk asked last: a law asks for neighbours
     private @Nullable LevelChunk chunk;
     private long chunkAt = Long.MAX_VALUE;
-    /** Chunks that can be changed: those round them are in memory too. Null: not now. Good for one unit of work. */
+    /** Chunks that can be changed: those round them are in memory too. Null: not now. Good for the units of one tick. */
     private final Long2ObjectOpenHashMap<LevelChunk> open = new Long2ObjectOpenHashMap<>();
     private @Nullable LevelChunk opened;
     private long openedAt = Long.MAX_VALUE;
+    private int asked;
     private final BlockPos.MutableBlockPos spot = new BlockPos.MutableBlockPos();
 
     private Field(ServerLevel level) {
@@ -482,7 +489,8 @@ public final class Field implements Place, Fire.Told {
         Stuff s = Stuffs.of(c.getBlockState(spot.set(x, y, z)));
         if (!s.fuel() && s != Stuff.GLASS) return s;
         long key = BlockPos.asLong(x, y, z);
-        return !gone.isEmpty() && gone.containsKey(key) ? Stuff.AIR : !refused.isEmpty() && refused.contains(key) ? Stuff.STONE : s;
+        long mark = HashCommon.mix(key);
+        return (marks[(int) (mark >>> 6 & 63)] >>> mark & 1) != 0 && gone.containsKey(key) ? Stuff.AIR : !refused.isEmpty() && refused.contains(key) ? Stuff.STONE : s;
     }
 
     /** Rain and heat of the biome: a savanna is dry, a jungle wet (game numbers). */
@@ -502,8 +510,14 @@ public final class Field implements Place, Fire.Told {
     public void gone(Cell c) {
         long key = BlockPos.asLong(c.x, c.y, c.z);
         gone.put(key, c);
+        mark(key);
         LevelChunk in = chunk(c.x, c.z);
         if (in != null) in.getData(Burnt.TYPE).cells.put(key, c);
+    }
+
+    private void mark(long key) {
+        long mark = HashCommon.mix(key);
+        marks[(int) (mark >>> 6 & 63)] |= 1L << mark;
     }
 
     /** Another block stands there than the one that burnt: it is new. */
@@ -531,6 +545,7 @@ public final class Field implements Place, Fire.Told {
     public void forgotten(Cell c) {
         long key = BlockPos.asLong(c.x, c.y, c.z);
         said.remove(key);
+        knew.remove(key);
         LevelChunk in = chunk(c.x, c.z);
         // one that goes with its chunk stays in the chunk's own list, to be saved with it
         if (in == null || !in.hasData(Burnt.TYPE) || leaving) return;
@@ -554,13 +569,18 @@ public final class Field implements Place, Fire.Told {
                     s.by() < by.length ? by[s.by()] : 0));
         for (Cell.Saved s : read.cells()) {
             Cell cell = fire.at(c.getPos().getBlockX(s.x()), s.y(), c.getPos().getBlockZ(s.z()));
-            if (cell != null) b.cells.put(BlockPos.asLong(cell.x, cell.y, cell.z), cell);
+            if (cell == null) continue;
+            long key = BlockPos.asLong(cell.x, cell.y, cell.z);
+            b.cells.put(key, cell);
+            knew.put(key, new int[]{strength(cell), charred(cell)});
         }
         fresh();
     }
 
     private void unloaded(LevelChunk c) {
+        fresh();
         if (!c.hasData(Burnt.TYPE)) return;
+        fire.unread();
         leaving = true;
         for (Cell x : new ArrayList<>(c.getData(Burnt.TYPE).cells.values())) {
             if (fire.at(x.x, x.y, x.z) == x) fire.take(x.x, x.y, x.z);
@@ -582,7 +602,10 @@ public final class Field implements Place, Fire.Told {
     }
 
     private boolean unit() {
-        fresh();
+        // the chunks of a world come and go between two ticks, not between two units
+        int tick = level.getServer().getTickCount();
+        if (tick != asked || !due.isEmpty()) fresh();
+        asked = tick;
         if (fire.busy()) {
             if (fire.work()) finish();
             return fire.busy() || !due.isEmpty();
@@ -603,6 +626,7 @@ public final class Field implements Place, Fire.Told {
             writers.clear();
             if (!toldFar.isEmpty()) far(List.of());
             toldFar.clear();
+            fire.unread();
             return false;
         }
         fire.off = !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK);
@@ -614,6 +638,8 @@ public final class Field implements Place, Fire.Told {
     }
 
     private void begin(double dt) {
+        Arrays.fill(marks, 0);
+        gone.keySet().forEach(this::mark);
         Wind wind = Wind.at(level).low();
         fire.windX = wind.x() * wind.speed();
         fire.windZ = wind.z() * wind.speed();
@@ -677,10 +703,19 @@ public final class Field implements Place, Fire.Told {
         writer(by).wake(went);
     }
 
+    /** In tenths, as they are told. */
+    private static int strength(Cell c) {
+        return (int) Math.ceil(c.strength() * 10);
+    }
+
+    private static int charred(Cell c) {
+        return (int) (c.charred() * 10);
+    }
+
     private void tell(Cell c) {
         if (fire.at(c.x, c.y, c.z) != c || c.stuff == Stuff.POOL) return;
-        int[] was = said.computeIfAbsent(BlockPos.asLong(c.x, c.y, c.z), k -> new int[]{10, 0});
-        int left = (int) Math.ceil(c.strength() * 10), charred = (int) (c.charred() * 10);
+        int[] was = said.computeIfAbsent(BlockPos.asLong(c.x, c.y, c.z), k -> knew.containsKey(k) ? knew.remove(k) : new int[]{10, 0});
+        int left = strength(c), charred = charred(c);
         if (left == was[0] && charred == was[1]) return;
         Cause cause = causes.get(c.by());
         BlockPos p = new BlockPos(c.x, c.y, c.z);

@@ -165,7 +165,7 @@ public final class Destruction {
     /** Heat or water took strength from a block: {@code left} is the share of what it had whole; 0: it goes. */
     public static void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
         // grass, a crown, a torch: nothing stood on it
-        if (cause.may().breaks() && Materials.of(level.getBlockState(at)).solid()) DestructionMod.falls().at(level, at, cause).weakened(at.getX(), at.getY(), at.getZ(), left);
+        if (cause.may().breaks() && Materials.of(level.getBlockState(at)).solid()) DestructionMod.falls().weakened(level, at, left, cause);
     }
 
     /** A wave far away, where only glass gives way: windows go as it comes to them, over some ticks, from the middle outwards. What {@code field} answers false for is left. */
