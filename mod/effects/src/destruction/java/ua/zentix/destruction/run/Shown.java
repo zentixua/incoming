@@ -3,9 +3,12 @@ package ua.zentix.destruction.run;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.joml.Vector3i;
 
 /** An event on the player's side: what {@link Track} told, carried on between its words. */
 public final class Shown {
@@ -79,6 +82,9 @@ public final class Shown {
     public final List<Bit> bits = new ArrayList<>();
     public final List<Collapse.Blow> blows = new ArrayList<>();
 
+    /** Cells left in the {@link #past} with nothing in them since, and the block that left: the server may take it out of the world some ticks later. The caller clears it. */
+    public final Map<Vector3i, Integer> holes = new HashMap<>();
+
     private int fresh;
 
     public Shown(int x0, int y0, int z0) {
@@ -95,6 +101,22 @@ public final class Shown {
             p.off.mul(stays);
             p.turned.slerp(new Quaternionf(), 1 - stays);
         }
+    }
+
+    /**
+     * What was read since the lists were last cleared is past, and the world is further than that: the pieces are where they are, but none of their blocks is seen to come to rest, no blow is
+     * heard, and no cell is cleared by now, for another block may lie there already. What was left and not lain in since is in {@link #holes}.
+     */
+    public void past() {
+        for (int i = 0; i < left.size(); i++) {
+            int b = left.getInt(i);
+            holes.put(new Vector3i(liesX[b], liesY[b], liesZ[b]), b);
+        }
+        for (Lies l : lies) holes.remove(new Vector3i(l.x(), l.y(), l.z()));
+        left.clear();
+        lies.clear();
+        bits.clear();
+        blows.clear();
     }
 
     /** Steps of {@link Piece#drag} on the way. */

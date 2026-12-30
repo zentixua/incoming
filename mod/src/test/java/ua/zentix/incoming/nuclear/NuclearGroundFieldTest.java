@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Change 8 of time.md §9 in the saved events: a detonation forgotten at day 7 of its clock keeps its fallout as a ground field
+ * Rule 4 of time.md §8.3 in the saved events: a detonation forgotten at day 7 of its clock keeps its fallout as a ground field
  * while it lies above the floor, with its clocks; the field is dropped once below, cleared by {@code /incoming clear}, saved
  * and loaded; an unfinished crater keeps its progress after its detonation is forgotten; a world saved before fields loads.
  */
@@ -75,7 +75,7 @@ class NuclearGroundFieldTest {
         NuclearEvents events = new NuclearEvents();
         Detonation d = surface(events.nextId());
         events.add(d, 0, 0);
-        events.prune(x -> NuclearEvents.FORGET_AFTER_S + 1);
+        events.prune(x -> NuclearEvents.FORGET_AFTER_S + 1, x -> false);
         assertTrue(events.groundFields().isEmpty() && events.past().contains(d) && events.history(d) == null);
     }
 

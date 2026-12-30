@@ -24,7 +24,7 @@ class GroundWaveTest {
         assertTrue(GroundWave.bared(945, 0, kt, true, seen) > .98);
     }
 
-    /** The wall is opaque over a meadow as over a town, stands a tree and a half high and is lower far out; most of its dust falls (Silo S3E09, 15 kt on the ground). */
+    /** The wall is opaque over a meadow as over a town, stands a tree and a half high and is lower far out; most of its dust falls (the reference, 15 kt on the ground). */
     @Test
     void theWallStandsOverAMeadowToo() {
         Front w = GroundWave.nuclear(15, 0, true, 20_000, 100, false); double[] r = w.r(); int turf = Ground.TURF.ordinal(); double was = 0;
@@ -43,7 +43,7 @@ class GroundWaveTest {
         assertTrue(GroundWave.thrown(550) < 91);
     }
 
-    /** Over a lake the wall that has come from land is still a wall: a meadow's dust, a little less. Over open sea it is spray, and its wall is white. */
+    /** Over a lake the wall that has come from land is still a wall: a meadow's dust, a little less. A burst over the sea begins with spray. */
     @Test
     void overALakeTheWallStaysAndOverTheSeaItIsSpray() {
         Front land = GroundWave.nuclear(15, 0, true, 20_000, 100, false), sea = GroundWave.nuclear(15, 0, true, 20_000, 100, true); double[] r = land.r(); int turf = Ground.TURF.ordinal(), water = Ground.WATER.ordinal();
@@ -51,8 +51,8 @@ class GroundWaveTest {
             double lake = land.fine()[water][i] + land.coarse()[water][i], meadow = land.fine()[turf][i] + land.coarse()[turf][i];
             // nearer to the burst a meadow gives its torn soil too, which a lake has not
             assertTrue(lake > (r[i] < 900 ? 10 : .7 * meadow), r[i] + " m: " + lake + " of " + meadow);
-            assertEquals(0, sea.fine()[water][i] + sea.coarse()[water][i], 0, r[i] + " m: earth over the sea");
+            if (r[i] < 2000) assertTrue(sea.sprayed(r[i]) > .1 * lake, r[i] + " m: spray " + sea.sprayed(r[i]));
         }
-        assertFalse(land.sprays()); assertTrue(sea.sprays());
+        assertFalse(land.water().begins()); assertTrue(sea.water().begins());
     }
 }

@@ -28,14 +28,11 @@ public final class WorldNoise {
         this.metresPerBlock = Math.min(1 / blocksPerMetre, PATCH_M / MIN_PATCH_BLOCKS);
         int s = (int) (seed ^ seed >>> 32);
         noise.SetSeed(s);
-        noise.SetNoiseType(FastNoiseLite.NoiseType.OpenSimplex2);
         noise.SetFrequency((float) (1 / PATCH_M));
-        noise.SetFractalType(FastNoiseLite.FractalType.FBm);
         noise.SetFractalOctaves(4);
         noise.SetFractalLacunarity(2f);
         noise.SetFractalGain(0.5f);
         warp.SetSeed(s * 31 + 7);
-        warp.SetDomainWarpType(FastNoiseLite.DomainWarpType.OpenSimplex2);
         warp.SetDomainWarpAmp((float) WARP_M);
         warp.SetFrequency((float) (1 / WARP_WAVE_M));
     }
