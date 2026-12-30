@@ -130,10 +130,6 @@ public final class FireRoar {
         return level[q];
     }
 
-    public double margin(int q) {
-        return margin[q];
-    }
-
     /** Strength-weighted distance to the quarter's fires, m. */
     public double distance(int q) {
         return distance[q];

@@ -116,7 +116,7 @@ public final class Outdoor {
      */
     public static float volume(double r0, double v640, Path p) {
         double m = margin(r0, p);
-        double v = v640 * Math.pow(10, (m - 20 * Math.log10(r0 / NEAR)) / 40) * smoothstep(0, FADE, m);
+        double v = v640 * Math.pow(10, (m - 20 * Math.log10(r0 / NEAR)) / 40) * Propagation.smoothstep(0, FADE, m);
         return (float) Math.min(1, v);
     }
 
@@ -152,10 +152,5 @@ public final class Outdoor {
     public static Heard hear(double r0, double v640, Path p) {
         return new Heard(volume(r0, v640, p), highs(p), margin(r0, p), obstacle(false, p), shadow(false, p), masking(p),
                 ground(true, p) - ground(false, p));
-    }
-
-    private static double smoothstep(double a, double b, double x) {
-        double t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-        return t * t * (3 - 2 * t);
     }
 }

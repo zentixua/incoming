@@ -155,8 +155,8 @@ public final class Loudness {
         }
     }
 
-    /** {@link Law#QUARTER}'s slope, reference and ceiling gain (checks and derived file levels). */
-    public static final double SLOPE = Law.QUARTER.slope, REF = Law.QUARTER.ref, TOP = Law.QUARTER.top;
+    /** {@link Law#QUARTER}'s slope and reference (checks and derived file levels). */
+    public static final double SLOPE = Law.QUARTER.slope, REF = Law.QUARTER.ref;
 
     private Loudness() {}
 
