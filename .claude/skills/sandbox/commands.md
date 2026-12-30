@@ -62,8 +62,8 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   restores grass). `/fx surface <depth> [black|gray]`: saved partial damage on a fresh covering patch, no explosion
   (fracture/chip size by depth, 0 < depth ≤ 1).
 - `sight <spread> [lead s] [warm] [wide] [far]`: the binoculars go up over a new wood, are led across it for so many seconds (4) and rest; `warm`: up two seconds before; `wide`: little zoom, the edge of a wide zone in the frame. With `film` a picture;
-  without it the log gets the price, lines `SIGHT` (frame, render thread, card; reading and laying the ground). `sight 0`: the same way with no zone. `far` (sandbox started with `voxy`; `sight 60 4 far`): a hill under a wood 800 blocks off that
-  only Voxy has; the line `SIGHT far` then tells the place the sight took, the true one under the crosshair, blocks between them, whether the zone was drawn and when it came up.
+  without it the log gets the price, lines `SIGHT` (frame, render thread, card; reading and laying the ground). `sight 0`: the same way with no zone. `far` (sandbox started with `voxy` or `dh`; `sight 60 4 far`): a hill under a wood 800 blocks off that
+  only that mod has; the line `SIGHT far` then tells the place the sight took, the true one under the crosshair, blocks between them, whether the zone was drawn and when it came up.
 - `scenery grass|dirt|sand|paved|forest`: identical dust-source geometry, a 97×97 platform of one ground, or a forest
   of identical oaks (permeable canopies, trunks, central clearing). `scenery house open|door|glass|broken`: a stone
   brick house 10 blocks east, downwind in the `standard` air; `scenery street`: two rows of houses along X. Remove `house 0` before switching, then `wait 80`

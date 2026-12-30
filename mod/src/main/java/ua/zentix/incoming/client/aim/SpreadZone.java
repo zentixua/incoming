@@ -142,13 +142,14 @@ public final class SpreadZone {
             world = new WeakReference<>(level);
         }
         long start = System.nanoTime();
-        due |= GROUND.read(zone.centre().x, zone.centre().z, zone.radius(), level.getGameTime(), whole == 0 ? FIRST : NANOS, (x, z, out) -> tops(level, x, z, out));
+        due |= GROUND.read(zone.centre().x, zone.centre().z, zone.radius(), Minecraft.getInstance().gui.getGuiTicks(), whole == 0 ? FIRST : NANOS, (x, z, out) -> tops(level, x, z, out));
         long read = System.nanoTime(), now = clock.getAsLong();
         SPENT[0] += read - start;
         // once up it stays while the ground under the circle itself is known: what is read ahead round it may lag
-        if (whole != 0 && !GROUND.known(zone.centre().x, zone.centre().z, zone.radius())) whole = 0;
+        boolean known = GROUND.known(zone.centre().x, zone.centre().z, zone.radius());
+        if (!known) whole = 0;
         if (whole == 0) {
-            if (!GROUND.complete()) return;
+            if (!known || !GROUND.complete()) return;
             whole = now;
         }
         // the whole map at once is a few milliseconds at the widest: not each frame while it fills
@@ -172,14 +173,14 @@ public final class SpreadZone {
         SPENT[2]++;
     }
 
-    private static boolean tops(ClientLevel level, int cx, int cz, short[] out) {
+    private static SpreadGround.Answer tops(ClientLevel level, int cx, int cz, short[] out) {
         LevelChunk chunk = level.getChunkSource().getChunk(cx, cz, false);
         for (int i = 0; i < 256; i++) {
             int x = cx * 16 + (i & 15), z = cz * 16 + (i >> 4);
             double top = chunk == null ? TerrainTiles.sightGround(x, z) : DustTop.top(chunk, x, z) + 1;
             out[i] = (short) (Double.isNaN(top) ? SpreadGround.UNKNOWN : Math.round(top));
         }
-        return chunk != null || TerrainTiles.sightRead(cx, cz);
+        return chunk != null || TerrainTiles.sightRead(cx, cz) ? SpreadGround.Answer.READ : TerrainTiles.sightWants(cx, cz) ? SpreadGround.Answer.WAITED : SpreadGround.Answer.BEYOND;
     }
 
     private static int upload(int texture, int side, FloatBuffer from) {

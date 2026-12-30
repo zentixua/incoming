@@ -26,7 +26,6 @@ import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL33C;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
-import ua.zentix.incoming.client.VoxyIngest;
 import ua.zentix.incoming.client.aim.Designator;
 import ua.zentix.incoming.client.aim.SpreadZone;
 import ua.zentix.incoming.client.fx.layer.FxLayer;
@@ -44,7 +43,7 @@ import ua.zentix.sandbox.SandboxPart;
 /**
  * The binoculars led over a wood: {@code sight <spread> [lead s] [warm] [wide] [far]}. The sight goes up at second 0 (with {@code warm} two seconds before) over a new wood, is led
  * across it for {@code lead} seconds (4) and rests for two more. {@code wide}: hardly any zoom, so that the edge of a wide zone is in the frame. Without a film the log then has the price, lines {@code SIGHT}: frame, work of the render thread and of
- * the card in a frame; {@code sight 0} is the same way without a zone. {@code far}: the wood stands on a hill past the loaded chunks, given to Voxy alone ({@link FarWood}); at the end one line
+ * the card in a frame; {@code sight 0} is the same way without a zone. {@code far}: the wood stands on a hill past the loaded chunks, given to Voxy or Distant Horizons alone ({@link FarWood}); at the end one line
  * tells the place the sight took, the true one under the crosshair, how far apart they are and whether the zone was drawn. It compiles against builds that have no {@code SpreadZone.SPENT}: they say nothing of its parts.
  */
 @SandboxPart.Here
@@ -107,7 +106,7 @@ final class SightPart implements SandboxPart {
         if (usual == 0) usual = mc.options.renderDistance().get();
         // from under the eye to where the wood ends, as the zone needs it
         boolean away = c.args().contains("far");
-        if (away && !VoxyIngest.available()) throw new IllegalArgumentException("no Voxy here to draw far land: tools/sandbox.sh start voxy");
+        if (away && !FarWood.possible()) throw new IllegalArgumentException("nothing here draws far land: tools/sandbox.sh start voxy (or dh)");
         int ahead = away ? 0 : (int) (HIGH / Math.tan(Math.toRadians(DOWN))) + spread + PAST;
         mc.options.renderDistance().set(Math.max(usual, ahead / 16 + 2));
         // the server sends no farther than the client has said
@@ -262,9 +261,9 @@ final class SightPart implements SandboxPart {
         TargetPicker.Pick took = (TargetPicker.Pick) value(Designator.class, "pick");
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition(), truth = far.under(eye, mc.player.getLookAngle());
         String apart = took == null || truth == null ? "-" : String.format(Locale.ROOT, "%.1f", took.point().subtract(truth).horizontalDistance());
-        Incoming.LOG.info("SIGHT far: the sight took {}, true place under the crosshair {}, {} blocks apart, {} blocks away; zone {} drawn, {} of {} pixels bear it, up {} s after the sight came to rest",
+        Incoming.LOG.info("SIGHT far: the sight took {}, true place under the crosshair {}, {} blocks apart, {} blocks away; zone {} drawn, {} of {} pixels bear it, {}",
                 took == null ? "nothing" : text(took.point()), truth == null ? "sky" : text(truth), apart, truth == null ? "-" : Math.round(truth.distanceTo(eye)), marked > 50 ? "WAS" : "was NOT", marked,
-                with.length, Double.isNaN(upAt) ? "never" : String.format(Locale.ROOT, "%.2f", upAt - lead));
+                with.length, Double.isNaN(upAt) ? "not seen to come up" : String.format(Locale.ROOT, "up %.2f s after the sight came to rest", upAt - lead));
         mc.player.getMainHandItem().set(ModDataComponents.LOADOUT.get(), order(spread));
     }
 

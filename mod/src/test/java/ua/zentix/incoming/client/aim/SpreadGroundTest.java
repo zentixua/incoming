@@ -16,7 +16,7 @@ class SpreadGroundTest {
     private static SpreadGround.Source of(IntBinaryOperator top) {
         return (cx, cz, out) -> {
             for (int i = 0; i < 256; i++) out[i] = (short) top.applyAsInt(cx * 16 + (i & 15), cz * 16 + (i >> 4));
-            return true;
+            return SpreadGround.Answer.READ;
         };
     }
 
@@ -49,7 +49,7 @@ class SpreadGroundTest {
         SpreadGround.Source land = (cx, cz, out) -> {
             boolean far = cx >= 2;
             java.util.Arrays.fill(out, (short) (far && !here[0] ? SpreadGround.UNKNOWN : 64));
-            return !far || here[0];
+            return !far || here[0] ? SpreadGround.Answer.READ : cx < 5 ? SpreadGround.Answer.WAITED : SpreadGround.Answer.BEYOND;
         };
         for (int t = 100; t < 103; t++) g.read(0, 0, 40, t, ALL, land);
         assertFalse(g.complete());
@@ -60,6 +60,21 @@ class SpreadGroundTest {
         assertTrue(g.complete());
         assertTrue(g.known(0, 0, 40));
         assertEquals(64, g.at(40, 0));
+    }
+
+    /** What nobody has asked for round the zone does not hold it back, but is no known ground when the sight comes there. */
+    @Test
+    void groundBeyondWhatIsReadIsNotWaitedForAndNotKnown() {
+        SpreadGround g = new SpreadGround();
+        SpreadGround.Source land = (cx, cz, out) -> {
+            java.util.Arrays.fill(out, (short) (cx < 4 ? 64 : SpreadGround.UNKNOWN));
+            return cx < 4 ? SpreadGround.Answer.READ : SpreadGround.Answer.BEYOND;
+        };
+        g.read(0, 0, 40, 100, ALL, land);
+        assertTrue(g.complete());
+        assertTrue(g.known(0, 0, 40));
+        g.read(40, 0, 40, 101, ALL, land);
+        assertFalse(g.known(40, 0, 40));
     }
 
     /** The land's own steps stay: a ridge one block high and wide is ground. */

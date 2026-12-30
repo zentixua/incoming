@@ -1,8 +1,12 @@
 package ua.zentix.incoming.scenario;
 
+import java.util.Map;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.stream.Collectors;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
@@ -12,33 +16,37 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.ticks.ProtoChunkTicks;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.VoxyIngest;
+import ua.zentix.incoming.compat.DhChunks;
 import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.sandbox.Sandbox;
 
 /**
- * Land past the loaded chunks that Voxy alone draws: a plain, then a hill under a wood, south of the site ({@code sight … far}). The client gets it as from a server that shares its far
- * land ({@code S2C.VoxyChunk}, as {@code StreetPart} gives its street). The blocks are kept: what truly stands under the crosshair is asked of them.
+ * Land past the loaded chunks that Voxy or Distant Horizons alone draws: a plain, then a hill under a wood, south of the site ({@code sight … far}). The client gets it as from a server that shares its far
+ * land ({@code S2C.VoxyChunk}, as {@code StreetPart} gives its street); Distant Horizons takes it by its own interface. The blocks are kept: what truly stands under the crosshair is asked of them.
  */
 final class FarWood {
     /** From where to where along Z, half the width, and the hill: its middle, height and spread, blocks. */
     private static final int FROM = 160, TO = 1360, HALF = 288, MIDDLE = 1000, HIGH = 90, WIDE = 150, WOOD = 560;
     private static final int APART = 7;
-    /** Ticks for Voxy to mesh what it took in. */
-    private static final int MESHED = 200;
+    /** Ticks for the far land's mod to mesh what it took in: Distant Horizons says nothing of its queue. Chunks it is given a tick: it drops what does not fit there. */
+    private static final int MESHED = VoxyIngest.available() ? 200 : 800, A_TICK = 12;
 
     private final BlockPos site;
     private final Map<Long, LevelChunk> chunks = new ConcurrentHashMap<>();
+    private final Queue<ProtoChunk> toDh = new ConcurrentLinkedQueue<>();
     private volatile boolean given;
     private int calm;
 
@@ -59,16 +67,43 @@ final class FarWood {
             LevelChunk chunk = chunk(level, new ChunkPos(cx + x, cz + z));
             chunks.put(chunk.getPos().toLong(), chunk);
             var copy = new ProtoChunk(chunk.getPos(), UpgradeData.EMPTY, chunk.getSections(), new ProtoChunkTicks<>(), new ProtoChunkTicks<>(), level, biomes, null);
+            if (!VoxyIngest.available()) {
+                Heightmap.primeHeightmaps(copy, chunk.getHeightmaps().stream().map(Map.Entry::getKey).collect(Collectors.toSet()));
+                copy.setPersistedStatus(ChunkStatus.FULL);
+                copy.setLightCorrect(true);
+                toDh.add(copy);
+                continue;
+            }
             var packet = new S2C.VoxyChunk(level.dimension().location(), chunk.getPos().x, chunk.getPos().z, LodSections.ofCopy(copy, true));
             for (ServerPlayer p : level.players()) PacketDistributor.sendToPlayer(p, packet);
         }
         given = true;
     }
 
-    /** Voxy has it all and has had the time to draw it; asked once a tick. */
+    /** Whether a mod that draws far land is here to take it. */
+    static boolean possible() {
+        return VoxyIngest.available() || DhChunks.available();
+    }
+
+    /** Voxy or Distant Horizons has it all and has had the time to draw it; asked once a tick. */
     boolean taken() {
-        calm = given && waiting() == 0 ? calm + 1 : 0;
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        for (int n = 0; n < A_TICK && !toDh.isEmpty(); n++) {
+            ProtoChunk one = toDh.poll();
+            server.execute(() -> overwrite(server.overworld(), one));
+        }
+        calm = given && toDh.isEmpty() && (!VoxyIngest.available() || waiting() == 0) ? calm + 1 : 0;
         return calm > MESHED;
+    }
+
+    private static void overwrite(ServerLevel level, ProtoChunk chunk) {
+        try {
+            var m = DhChunks.class.getDeclaredMethod("overwrite", ServerLevel.class, ChunkAccess.class);
+            m.setAccessible(true);
+            m.invoke(null, level, chunk);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static int waiting() {
