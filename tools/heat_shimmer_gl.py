@@ -253,6 +253,7 @@ def run(program, scene):
             g.glUniformMatrix4fv(u(name), 1, False, value.astype(np.float32))
         else:
             getattr(g, f"glUniform{len(value)}f")(u(name), *value)
+    g.glUniform4f(u("HeatCount"), 0, 0, 4, 0)
     g.glUniform4f(u("HeatFrame"), 0, pixel, 0, 1 if scene["sources"] or "storm" in scene else 0)
     g.glUniform4f(u("HeatShadow"), 0, 0, 0, 0)
     g.glUniform1f(u("HeatReach"), 1e9)

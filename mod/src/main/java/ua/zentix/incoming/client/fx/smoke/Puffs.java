@@ -196,11 +196,6 @@ public final class Puffs implements ThinSmoke.Source {
         return ext / (2 * Math.PI * th.sigmaH(t) * th.sigmaV(t));
     }
 
-    /** No new puffs: source leaves after existing puffs fade. */
-    public void close() {
-        closed = true;
-    }
-
     /** World change, rewind: smoke vanishes immediately. */
     public void end() {
         gone = true;

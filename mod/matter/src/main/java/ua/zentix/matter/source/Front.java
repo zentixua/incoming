@@ -25,25 +25,26 @@ import java.util.function.DoubleUnaryOperator;
  * @param ahead    how fast the air near the ground is thrown ahead, m/s
  * @param up       how fast it is thrown up after that, m/s; it lifts the dust to about {@code top}. 0: this front only lifts dust. The throw lasts by {@code duration}, {@link #THROW} at least
  * @param once     by kind: fine dust, m² on a square metre, that lies there and is not found again once a wave has taken it, as on a street; 0: there is always more, as of soil
+ * @param water   what it does over water; null: water is a kind of ground as any
  */
 public record Front(double[] r, double[] arrival, double[] duration, double[] top, List<Dust> kinds, List<Dust> dusts, double[][] fine, double[][] coarse, double[][] mist,
-                    double[] heat, double warm, double[] ahead, double[] up, double[] once) {
+                    double[] heat, double warm, double[] ahead, double[] up, double[] once, @org.jetbrains.annotations.Nullable Water water) {
     /** Shortest time a throw takes, s: two or three steps. In less, some rings of the ground would be met between two steps and not thrown at all. */
     public static final double THROW = .25;
 
     /** One that only lifts dust. */
     public Front(double[] r, double[] arrival, double[] duration, double[] top, List<Dust> kinds, double[][] fine, double[][] coarse, double[][] mist, double[] heat, double warm) {
-        this(r, arrival, duration, top, kinds, kinds, fine, coarse, mist, heat, warm, new double[r.length], new double[r.length], new double[kinds.size()]);
+        this(r, arrival, duration, top, kinds, kinds, fine, coarse, mist, heat, warm, new double[r.length], new double[r.length], new double[kinds.size()], null);
     }
 
     /** The same front with a wind that throws the air, by its nodes. */
-    public Front thrown(double[] ahead, double[] up) { return new Front(r, arrival, duration, top, kinds, dusts, fine, coarse, mist, heat, warm, ahead, up, once); }
+    public Front thrown(double[] ahead, double[] up) { return new Front(r, arrival, duration, top, kinds, dusts, fine, coarse, mist, heat, warm, ahead, up, once, water); }
 
     /** The same front over kinds of ground whose dust lies there once ({@code once}). */
-    public Front lying(double[] once) { return new Front(r, arrival, duration, top, kinds, dusts, fine, coarse, mist, heat, warm, ahead, up, once); }
+    public Front lying(double[] once) { return new Front(r, arrival, duration, top, kinds, dusts, fine, coarse, mist, heat, warm, ahead, up, once, water); }
 
     /** The same front whose dust from each of its kinds of ground is one of these. */
-    public Front of(List<Dust> dusts) { return new Front(r, arrival, duration, top, kinds, dusts, fine, coarse, mist, heat, warm, ahead, up, once); }
+    public Front of(List<Dust> dusts) { return new Front(r, arrival, duration, top, kinds, dusts, fine, coarse, mist, heat, warm, ahead, up, once, water); }
 
     public Front {
         kinds = List.copyOf(kinds);
@@ -62,6 +63,23 @@ public record Front(double[] r, double[] arrival, double[] duration, double[] to
         return false;
     }
 
+    /**
+     * A front over water. It goes on with the dust of the land it has crossed, as {@link #fine} and {@link #coarse} of that kind say, and has lost it after some way: from {@code keeps} m past the shore to twice that its wall
+     * goes over into spray. On land it has its dust again at once.
+     *
+     * @param kind   the ground that is water
+     * @param spray  what it throws there
+     * @param lifts  how much of it, by node, m² on a square metre
+     * @param begins whether it comes from over open water
+     */
+    public record Water(Dust kind, Dust spray, double[] lifts, double keeps, boolean begins) {}
+
+    /** The same front that knows of water. */
+    public Front over(Water water) { return new Front(r, arrival, duration, top, kinds, dusts, fine, coarse, mist, heat, warm, ahead, up, once, water); }
+
+    /** Spray it throws from open water {@code at} m from the point. */
+    public double sprayed(double at) { if (water == null || at < r[0] || at >= outer()) return 0; int i = node(at); return mix(water.lifts, i, (at - r[i]) / (r[i + 1] - r[i])); }
+
     /** Share of a place's dust in the air after share {@code s} of the time it is lifted ({@code wave.csh} has the same): early quickly, then as the wind dies. */
     public static double rising(double s) {
         double x = Math.max(0, Math.min(1, s)), y = 1 - x;
@@ -77,12 +95,12 @@ public record Front(double[] r, double[] arrival, double[] duration, double[] to
         for (int i = 0; i < r.length; i++) {
             at[i] = r[i] * scale; when[i] = arrival.applyAsDouble(at[i]); lasts[i] = duration[i] * scale; high[i] = top[i] * scale; warms[i] = heat[i] * scale * scale;
         }
-        return new Front(at, when, lasts, high, kinds, dusts, fine, coarse, mist, warms, warm, ahead, up, once);
+        return new Front(at, when, lasts, high, kinds, dusts, fine, coarse, mist, warms, warm, ahead, up, once, water == null ? null : new Water(water.kind, water.spray, water.lifts, water.keeps * scale, water.begins));
     }
 
     /** The same front over ground soaked by rain: grains that stick together stay where they lie, powder and warmth go up as before. */
     public Front soaked() {
-        return new Front(r, arrival, duration, top, kinds, dusts, new double[kinds.size()][r.length], new double[kinds.size()][r.length], mist, heat, warm, ahead, up, once);
+        return new Front(r, arrival, duration, top, kinds, dusts, new double[kinds.size()][r.length], new double[kinds.size()][r.length], mist, heat, warm, ahead, up, once, water);
     }
 
     /** Dust thinner than this optical depth, seen from above, gets no bricks. */

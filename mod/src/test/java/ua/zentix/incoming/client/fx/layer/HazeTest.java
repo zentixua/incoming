@@ -151,7 +151,7 @@ class HazeTest {
         }
     }
 
-    /** A ray in a truncated cone ({@link HeatPass#coneSpan}) is the same as sampling ray points along the cone itself. */
+    /** A ray in a truncated cone ({@link HeatLaws#coneSpan}) is the same as sampling ray points along the cone itself. */
     @Tag("manual")
     @Test
     void coneSpanIsWhereTheRayIsInside() {
@@ -176,7 +176,7 @@ class HazeTest {
                 bp[k] = base[k] - a[k] * ba;
             }
             double R0 = r0 - g * ba, G = g * c;
-            double[] span = HeatPass.coneSpan(dot(dp, dp) - G * G, dot(dp, bp) + R0 * G, dot(bp, bp) - R0 * R0, t0, t1);
+            double[] span = HeatLaws.coneSpan(dot(dp, dp) - G * G, dot(dp, bp) + R0 * G, dot(bp, bp) - R0 * R0, t0, t1);
             // sampling: ray points in a cone
             double lo = Double.NaN, hi = Double.NaN;
             int n = 20000;

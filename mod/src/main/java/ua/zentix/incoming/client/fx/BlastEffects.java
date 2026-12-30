@@ -16,6 +16,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.FarBlasts;
@@ -34,6 +35,7 @@ import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.util.Particles;
 import ua.zentix.incoming.strike.WeaponType;
+import ua.zentix.incoming.util.OpenBox;
 import ua.zentix.incoming.warhead.BunkerCover;
 import ua.zentix.incoming.warhead.BunkerImpact;
 import ua.zentix.incoming.warhead.BuriedBlast;
@@ -72,13 +74,13 @@ public final class BlastEffects {
             // predating this field) has no casing
             Vec3 axis = p.weapon() == S2C.Blast.NO_WEAPON ? null : p.axis();
             switch (p.kind()) {
-                case S2C.Blast.MISSILE -> Effects.add(new Missile(p.pos(), mat, p.seed(), axis, cloud));
+                case S2C.Blast.MISSILE -> Effects.add(new Strike(p.pos(), mat, p.seed(), axis, cloud, 0.9f, 340));
                 case S2C.Blast.BUNKER -> {
                     Effects.add(new Bunker(p.pos(), mat, p.surfaceY(), p.seed(), cloud, inside));
                     if (inside) Effects.add(new InVoid(p.pos(), mat, p.seed()));
                 }
-                case S2C.Blast.ROCKET -> Effects.add(new Drone(p.pos(), mat, p.seed(), axis, true, cloud));
-                default -> Effects.add(new Drone(p.pos(), mat, p.seed(), axis, false, cloud));
+                case S2C.Blast.ROCKET -> Effects.add(new Strike(p.pos(), mat, p.seed(), axis, cloud, 1.25f, 240));
+                default -> Effects.add(new Strike(p.pos(), mat, p.seed(), axis, cloud, 1.1f, 240));
             }
         }
     }
@@ -276,7 +278,6 @@ public final class BlastEffects {
 
         abstract boolean run(ClientLevel level, int t);
 
-
         /**
          * Front at the listener: a conventional blast uses charge-based sound ({@link BlastSound#arrive}).
          *
@@ -284,17 +285,6 @@ public final class BlastEffects {
          */
         void arrive(ClientLevel level, int band) {
             if (source != null) BlastSound.arrive(BlastSounds.charge(source), pos, seed, clock, echoes);
-        }
-
-        /**
-         * Screen flash: light is instantaneous; strength follows {@link FlashFalloff} by distance, view direction and line of sight
-         * from the camera (on board a projectile and in the observer camera — from where the player looks, rather than their body), and by light
-         * around the eye: by day under open sky the screen barely brightens ({@link FlashFalloff#daylight}); at night and under cover — a flash.
-         *
-         * @param near within this distance — full strength, blocks
-         */
-        void flash(ClientLevel level, double near, double range, float decay) {
-            flash(level, pos, near, range, decay);
         }
 
         /**
@@ -314,12 +304,13 @@ public final class BlastEffects {
             flash(level, pos, near, range, decay, rgb);
         }
 
-        /** Same, with the light source at {@code at}. */
-        void flash(ClientLevel level, Vec3 at, double near, double range, float decay) {
-            flash(level, at, near, range, decay, 0xFFF1C8);
-        }
-
-        /** Same, with a custom colour. */
+        /**
+         * Screen flash of colour {@code rgb} from a source at {@code at}: light is instantaneous; strength follows {@link FlashFalloff} by distance, view direction and line of sight
+         * from the camera (on board a projectile and in the observer camera — from where the player looks, rather than their body), and by light
+         * around the eye: by day under open sky the screen barely brightens ({@link FlashFalloff#daylight}); at night and under cover — a flash.
+         *
+         * @param near within this distance — full strength, blocks
+         */
         void flash(ClientLevel level, Vec3 at, double near, double range, float decay, int rgb) {
             Minecraft mc = Minecraft.getInstance();
             Player player = mc.player;
@@ -405,15 +396,9 @@ public final class BlastEffects {
         static final Vec3 UP = new Vec3(0, 1, 0);
 
         /** Soil fountain at bomb ground entry (the bunker buster uses its own law in S5). */
-        void spray(ClientLevel level, int scale) {
-            if (!mat.isWater()) {
-                // a bomb entering water throws water, not the bed under it
-                Particles.burst(level, FxParticles.block(mat), pos.add(0, 1, 0), 1.5, 1.5, 1.5, scale == 1 ? 0.9 : 1.3, scale == 1 ? 350 : 900);
-                Particles.burst(level, FxParticles.block(mat), pos.add(0, 3, 0), 4, 3, 4, 0.4, scale == 1 ? 150 : 400);
-            } else {
-                Particles.burst(level, ParticleTypes.SPLASH, pos.add(0, 1, 0), 3, 3, 3, 0.8, scale == 1 ? 700 : 1800);
-                Particles.burst(level, ParticleTypes.BUBBLE_POP, pos.add(0, 1, 0), 4, 2, 4, 0.3, scale == 1 ? 150 : 400);
-            }
+        void spray(ClientLevel level) {
+            Particles.burst(level, FxParticles.block(mat), pos.add(0, 1, 0), 1.5, 1.5, 1.5, 0.9, 350);
+            Particles.burst(level, FxParticles.block(mat), pos.add(0, 3, 0), 4, 3, 4, 0.4, 150);
         }
     }
 
@@ -425,12 +410,31 @@ public final class BlastEffects {
 
     /** Ejecta clod: block particle with real gravity and lifetime covering the entire flight (vanilla uses 1.6 g and up to 2 s). */
     static final class Clod extends net.minecraft.client.particle.TerrainParticle {
+        /** Vertical motion was blocked once: vanilla moves the particle no more. */
+        private boolean stopped;
+
         Clod(ClientLevel level, Vec3 at, BlockState state, int life) {
             super(level, at.x, at.y, at.z, 0, 0, 0, state);
             // vanilla particles accelerate downward at 0.04 blocks per tick² — 16 m/s²
             this.gravity = (float) (GRAVITY / 0.04);
             this.friction = 0.995f;
             setLifetime(life);
+        }
+
+        /** Vanilla's, without its block sweep in open air, which would change nothing there (as {@link Fragments}). */
+        @Override
+        public void move(double dx, double dy, double dz) {
+            AABB box = getBoundingBox();
+            if (stopped || Fragments.craftNear(level, x, y, z)
+                    || !OpenBox.clear(level, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, dx, dy, dz)) {
+                double y0 = y;
+                super.move(dx, dy, dz);
+                stopped |= Math.abs(dy) >= 1.0E-5F && Math.abs(y - y0) < 1.0E-5F;
+                return;
+            }
+            setBoundingBox(box.move(dx, dy, dz));
+            setLocationFromBoundingbox();
+            onGround = false;
         }
 
         /** Without size to the eye, with its own to the blocks it meets ({@link StrikeRehearsal}). */
@@ -467,25 +471,23 @@ public final class BlastEffects {
         }
     }
 
-    // ================================================================ Shahed, Lancet, Grad (fx)
+    // ================================================================ surface strike: Shahed, Lancet, Grad, cruise missile
 
-    static final class Drone extends Timeline {
+    static final class Strike extends Timeline {
         /** Cloud model: flash, fireball size for fragments and sparks, fuel burning time. */
         private final CloudModel model;
-        /** MLRS rocket: its own sound — a dry burst. */
-        private final boolean rocket;
         private final FragmentQueue fragments;
+        /** Pitch of the ejecta's fall ({@link #crater}). */
+        private final float pitch;
+        /** Its echoes sound for so many ticks. */
+        private final int lasts;
 
-        Drone(Vec3 pos, GroundMaterial mat, long seed, @Nullable Vec3 axis, boolean rocket, CloudModel model) {
+        Strike(Vec3 pos, GroundMaterial mat, long seed, @Nullable Vec3 axis, CloudModel model, float pitch, int lasts) {
             super(pos, mat, seed, model.source);
-            this.rocket = rocket;
             this.model = model;
             this.fragments = new FragmentQueue(pos, axis, seed, model.source);
-        }
-
-        /** Model fireball radius, blocks: drives fragments, sparks and tongues of flame. */
-        float radius() {
-            return (float) Math.max(0.5 * model.fuelBall, model.heBall);
+            this.pitch = pitch;
+            this.lasts = lasts;
         }
 
         @Override
@@ -493,18 +495,17 @@ public final class BlastEffects {
             fragments.tick(level, t, random);
             if (t == 0) {
                 flash(level, model);
-                Explosions.solids(level, pos, radius(), model.source.fuelKg() > 0, model.source.chargeKg(), random);
+                float ball = (float) Math.max(0.5 * model.fuelBall, model.heBall);
+                Explosions.solids(level, pos, ball, model.source.fuelKg() > 0, model.source.chargeKg(), random);
                 litter(level, model);
                 fuelDrops(level, pos, model.source.fuelKg());
                 return true;
             }
             if (t == 1) ejecta(level, model);
-            // fuel not consumed by the fireball burns in the crater as Minecraft block fire (the fires library): its smoke and sound
-            // arrive in a packet with those blocks (`fuelFire`)
-            crater(model, pos, t, rocket ? 1.25f : 1.1f);
-            return t < 240;
+            // fuel not consumed by the fireball burns in the crater by the fires library (recordings before it: {@link #fuelFire}); no secondary explosions
+            crater(model, pos, t, pitch);
+            return t < lasts;
         }
-
     }
 
     /** Burning fuel drops a Shahed-136's 22.5 kg in its fireball throws (vanilla lava pops, est.); {@link #fuelDrops} scales from it. */
@@ -577,42 +578,6 @@ public final class BlastEffects {
 
     }
 
-    // ================================================================ cruise missile (mfx)
-
-    static final class Missile extends Timeline {
-        /** Cloud model: flash, fireball size, fuel burning time. */
-        private final CloudModel model;
-
-        private final FragmentQueue fragments;
-
-        Missile(Vec3 pos, GroundMaterial mat, long seed, @Nullable Vec3 axis, CloudModel model) {
-            super(pos, mat, seed, model.source);
-            this.model = model;
-            this.fragments = new FragmentQueue(pos, axis, seed, model.source);
-        }
-
-        float radius() {
-            return (float) Math.max(0.5 * model.fuelBall, model.heBall);
-        }
-
-        @Override
-        boolean run(ClientLevel level, int t) {
-            fragments.tick(level, t, random);
-            if (t == 0) {
-                flash(level, model);
-                Explosions.solids(level, pos, radius(), model.source.fuelKg() > 0, model.source.chargeKg(), random);
-                litter(level, model);
-                fuelDrops(level, pos, model.source.fuelKg());
-                return true;
-            }
-            if (t == 1) ejecta(level, model);
-            // no secondary explosions: secondary effects are crater fuel (server block fire) and server burning debris
-            crater(model, pos, t, 0.9f);
-            return t < 340;
-        }
-
-    }
-
     // ================================================================ bunker-busting bomb (bfx)
 
     static final class Bunker extends Timeline {
@@ -652,7 +617,7 @@ public final class BlastEffects {
                     pieces(level, new Ejecta(law.craterRadius(soil)), pos, UP, law.craterVolume(soil));
                 } else {
                     // underground, the flash is visible only inside the cavity and nearby
-                    flash(level, charge, 8, 70, 0.8f);
+                    flash(level, charge, 8, 70, 0.8f, 0xFFF1C8);
                 }
                 return true;
             }
@@ -708,8 +673,9 @@ public final class BlastEffects {
             @Override
             boolean run(ClientLevel level, int t) {
                 if (t == 0) {
+                    // a bomb entering water throws water, not the bed under it
                     if (mat.isWater()) Particles.burst(level, ParticleTypes.SPLASH, pos.add(0, 1, 0), 2, 2, 2, 0.8, 400);
-                    else spray(level, 1);
+                    else spray(level);
                 }
                 return t < 30;
             }
