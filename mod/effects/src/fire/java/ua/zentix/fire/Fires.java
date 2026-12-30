@@ -44,11 +44,16 @@ public final class Fires {
     }
 
     /**
-     * Wind of a wave went through a chunk, and its blocks may have been written past the world, whole sections at once: fire on blocks that are others now is
-     * forgotten, and what {@code stays} denies is blown out; the char stays.
+     * Wind of a wave went through a chunk, and its blocks may have been {@link #wrote written} past the world: fire on blocks that are others now is forgotten, and what
+     * {@code stays} denies is blown out; the char stays.
      */
     public static void gust(ServerLevel level, LevelChunk chunk, Predicate<BlockPos> stays) {
         Field.of(level).gust(chunk, stays);
+    }
+
+    /** Blocks of a chunk were written past the world, whole sections at once: what a fire has read of it holds no more. Everyone who writes so tells it. */
+    public static void wrote(ServerLevel level, LevelChunk chunk) {
+        Field.wrote(level, chunk);
     }
 
     /** Whether fire has touched blocks of the chunk: some may have burnt away. */

@@ -6,15 +6,20 @@ import java.util.Arrays;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
-/** What a step has read of its {@link Place}: flames that stand together ask for the same blocks a hundred times, and a block of the world is dear to read. */
+/**
+ * What a fire has read of its {@link Place}: flames that stand together ask for the same blocks a hundred times, step after step, and a block of the world is dear to
+ * read. It holds until somebody tells that a block became another.
+ */
 final class Known implements Place {
     private static final Stuff[] STUFFS = Stuff.values();
-    private static final byte UNREAD = 0, NOT_READY = 1, FIRST = 2;
+    private static final byte UNREAD = 0, FIRST = 1;
 
     private final Place place;
     /** By cube of 16. */
     private final Long2ObjectOpenHashMap<byte[]> cubes = new Long2ObjectOpenHashMap<>();
     private final List<byte[]> spare = new ArrayList<>();
+    /** The heights that were ever read, in cubes. */
+    private int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
     private long lastKey;
     private byte @Nullable [] last;
 
@@ -22,34 +27,80 @@ final class Known implements Place {
         this.place = place;
     }
 
-    /** All is to be read anew. Room is kept for as much as was read last. */
-    void forget() {
-        spare.clear();
-        for (byte[] cube : cubes.values()) {
-            Arrays.fill(cube, UNREAD);
-            spare.add(cube);
-        }
+    void clear() {
         cubes.clear();
+        spare.clear();
         last = null;
+    }
+
+    boolean isEmpty() {
+        return cubes.isEmpty();
+    }
+
+    /** Lets go of what is due in this step, a little each time: a mod may write past the world. */
+    void age(long step) {
+        last = null;
+        cubes.long2ObjectEntrySet().removeIf(e -> {
+            if (Changes.due(step, e.getLongKey())) return forget(e.getValue());
+            return false;
+        });
+    }
+
+    /** The chunk is another, or its neighbours are. */
+    void forget(int chunkX, int chunkZ) {
+        last = null;
+        for (int y = low; y <= high; y++) {
+            byte[] cube = cubes.remove(Place.key(chunkX, y, chunkZ));
+            if (cube != null) forget(cube);
+        }
+    }
+
+    private boolean forget(byte[] cube) {
+        Arrays.fill(cube, UNREAD);
+        // some for the next: more are not needed at once
+        if (spare.size() < 64) spare.add(cube);
+        return true;
+    }
+
+    /** What stands there became another; null: it has to be asked for. */
+    void set(int x, int y, int z, @Nullable Stuff s) {
+        byte[] cube = cube(x, y, z);
+        if (cube != null) cube[in(x, y, z)] = s == null ? UNREAD : (byte) (FIRST + s.ordinal());
+    }
+
+    private byte @Nullable [] cube(int x, int y, int z) {
+        long key = Place.key(x >> 4, y >> 4, z >> 4);
+        if (last == null || key != lastKey) {
+            last = cubes.get(key);
+            lastKey = key;
+        }
+        return last;
+    }
+
+    private static int in(int x, int y, int z) {
+        return (y & 15) << 8 | (z & 15) << 4 | x & 15;
     }
 
     @Override
     public @Nullable Stuff at(int x, int y, int z) {
-        long key = Place.key(x >> 4, y >> 4, z >> 4);
-        byte[] cube = last;
-        if (cube == null || key != lastKey) {
-            cube = cubes.get(key);
-            if (cube == null) cubes.put(key, cube = spare.isEmpty() ? new byte[4096] : spare.removeLast());
-            last = cube;
-            lastKey = key;
+        byte[] cube = cube(x, y, z);
+        int i = in(x, y, z);
+        if (cube != null && cube[i] != UNREAD) return STUFFS[cube[i] - FIRST];
+        Stuff s = place.at(x, y, z);
+        // not in memory now: that may change without a word
+        if (s == null) return null;
+        if (cube == null) {
+            cubes.put(lastKey, last = cube = spare.isEmpty() ? new byte[4096] : spare.removeLast());
+            low = Math.min(low, y >> 4);
+            high = Math.max(high, y >> 4);
         }
-        int i = (y & 15) << 8 | (z & 15) << 4 | x & 15;
-        byte b = cube[i];
-        if (b == UNREAD) {
-            Stuff s = place.at(x, y, z);
-            cube[i] = b = s == null ? NOT_READY : (byte) (FIRST + s.ordinal());
-        }
-        return b == NOT_READY ? null : STUFFS[b - FIRST];
+        cube[i] = (byte) (FIRST + s.ordinal());
+        return s;
+    }
+
+    @Override
+    public boolean ready(int x, int z) {
+        return place.ready(x, z);
     }
 
     @Override
