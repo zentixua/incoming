@@ -49,8 +49,8 @@ final class FlashBurn {
     /** For the log: chunks, blocks put straight into their sections, blocks set the game's way, sections marked, and sections that waited for the blow. */
     static int chunks, straight, slowly, lit, marked, waited;
 
-    /** Chunks put in as they were made where the packet was read, blocks changed between the two, and chunks done at once. */
-    private static int ready, since, atOnce;
+    /** Chunks put in as they were made where the packet was read, blocks changed between the two, chunks written block by block at once, and coloured at once. */
+    private static int ready, since, atOnce, anew;
 
     /** On the network's thread: all that can be known of the burnt chunk is made here, for hundreds of them come in the frames of the burst. */
     static Runnable receive(S2C.FlashBurnt p) {
@@ -87,16 +87,27 @@ final class FlashBurn {
         begin(level);
         chunks++;
         int[] masks = new int[chunk.getSectionsCount()];
-        // what the client has changed by itself, and what the player may be changing by hand, is decided block by block
-        if (made != null && made.of(chunk) && !RuinsAhead.ours(x, z) && !near(chunk.getPos())) {
+        if (made != null && !made.of(chunk)) made = null;
+        // the client has taken its houses down by itself: what pieces took does not come back
+        boolean ours = RuinsAhead.ours(x, z);
+        RuinsAhead.Stays stays = ours ? RuinsAhead.stays(x, z) : null;
+        // what the player may be changing by hand, and what is written down for the server's answer, is decided block by block
+        if (made != null && (!ours || stays != null) && !near(chunk.getPos())) {
             ready++;
-            put(level, chunk, p, made, masks);
+            put(level, chunk, p, made, stays, masks);
         } else {
             atOnce++;
             blocks(level, chunk, p, p.cells(), masks);
-            colour(level, chunk, p, masks);
         }
-        if ((java.util.Arrays.stream(masks).reduce(0, (a, b) -> a | b) & SectionMarks.COLOURS) != 0) COLOURED.add(p.chunk());
+        BurntChunk.Colour colour = made == null ? BurntChunk.Colour.ANEW : made.colour(chunk.getSections());
+        if (colour == BurntChunk.Colour.ANEW && p.levels().length > 0) {
+            anew++;
+            if (ScorchedBiomes.write(level.registryAccess().registryOrThrow(Registries.BIOME), chunk.getSections(), chunk.getMinSection(), new ScorchedBiomes.Cells(p.levels(), p.from())) > 0) colour = BurntChunk.Colour.DONE;
+        }
+        if (colour == BurntChunk.Colour.DONE) {
+            COLOURED.add(p.chunk());
+            for (int i = 0; i < masks.length; i++) masks[i] |= SectionMarks.COLOURS;
+        }
         // its colours are known here only; the ruins, once here, brought theirs
         if (p.levels().length > 0 && !RuinsAhead.delivered(x, z)) FlashbackReplay.also(() -> List.of(ClientboundChunksBiomesPacket.forChunks(List.of(chunk))));
         RuinsAhead.burnt(chunk, masks);
@@ -114,22 +125,16 @@ final class FlashBurn {
         return dx * dx + dz * dz < REACH * REACH;
     }
 
-    private static void colour(ClientLevel level, LevelChunk chunk, S2C.FlashBurnt p, int[] masks) {
-        if (p.levels().length == 0) return;
-        if (ScorchedBiomes.write(level.registryAccess().registryOrThrow(Registries.BIOME), chunk.getSections(), chunk.getMinSection(), new ScorchedBiomes.Cells(p.levels(), p.from())) == 0) return;
-        for (int i = 0; i < masks.length; i++) masks[i] |= SectionMarks.COLOURS;
-    }
-
     /** What was made ahead takes its place in the chunk. */
-    private static void put(ClientLevel level, LevelChunk chunk, S2C.FlashBurnt p, BurntChunk made, int[] masks) {
+    private static void put(ClientLevel level, LevelChunk chunk, S2C.FlashBurnt p, BurntChunk made, @Nullable RuinsAhead.Stays stays, int[] masks) {
         boolean[] empty = new boolean[masks.length];
         for (int i = 0; i < empty.length; i++) empty[i] = chunk.getSection(i).hasOnlyAir();
-        BurntChunk.Put put = made.put(chunk.getSections(), p.cells());
+        BurntChunk.Put put = made.put(chunk.getSections(), p, stays);
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int i = 0; i < empty.length; i++) if (empty[i] != chunk.getSection(i).hasOnlyAir()) {
             level.getChunkSource().getLightEngine().updateSectionStatus(SectionPos.of(chunk.getPos(), chunk.getSectionYFromSectionIndex(i)).origin(), chunk.getSection(i).hasOnlyAir());
         }
-        for (int i = 0; i < masks.length; i++) masks[i] |= made.masks()[i];
+        for (int i = 0; i < masks.length; i++) masks[i] |= put.masks()[i];
         straight += made.straight();
         lit += made.lit();
         since += put.since();
@@ -139,8 +144,6 @@ final class FlashBurn {
         }
         for (int c : made.surface()) ClientGas.blockChanged(level, place(chunk, c, at));
         if (made.straight() > 0) ground(chunk, made.surface().length == 0);
-        if (put.coloured()) for (int i = 0; i < masks.length; i++) masks[i] |= SectionMarks.COLOURS;
-        if (put.recolour()) colour(level, chunk, p, masks);
         if (put.left().length > 0) blocks(level, chunk, p, put.left(), masks);
     }
 
@@ -259,6 +262,6 @@ final class FlashBurn {
     }
 
     static String describe() {
-        return "burnt chunks " + chunks + ", made ahead " + ready + " (" + since + " blocks changed since), at once " + atOnce + ": blocks " + straight + " straight, " + slowly + " the game's way (" + lit + " for their light), sections marked " + marked + ", with their fall " + waited;
+        return "burnt chunks " + chunks + ", made ahead " + ready + " (" + since + " blocks changed since), at once " + atOnce + ", coloured at once " + anew + ": blocks " + straight + " straight, " + slowly + " the game's way (" + lit + " for their light), sections marked " + marked + ", with their fall " + waited;
     }
 }

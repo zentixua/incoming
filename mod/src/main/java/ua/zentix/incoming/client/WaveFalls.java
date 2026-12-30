@@ -1092,12 +1092,14 @@ public final class WaveFalls {
         return new LevelChunkSection(own(to.getStates()), biomes);
     }
 
-    /** A copy that shares nothing with {@code of}. Any thread. */
+    /** A copy that shares nothing with {@code of}. Any thread; throws where that is being written into and the copy could take no more blocks. */
     static PalettedContainer<BlockState> own(PalettedContainer<BlockState> of) {
         var data = of.data;
         List<BlockState> kinds = new ArrayList<>();
         // the palette of all states is one for everybody
         if (data.storage().getBits() <= 8) for (int i = 0; i < data.palette().getSize(); i++) kinds.add(data.palette().valueFor(i));
+        // copied beside the render thread while a new kind came in: the palette has it, and its cells no room for the number
+        if (kinds.contains(null) || data.storage().getBits() <= 8 && kinds.size() > 1 << data.storage().getBits()) throw new IllegalStateException("torn copy: " + kinds.size() + " kinds in " + data.storage().getBits() + " bits");
         return new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, PalettedContainer.Strategy.SECTION_STATES, data.configuration(), data.storage().copy(), kinds);
     }
 
