@@ -952,10 +952,20 @@ public final class FarFlightView {
         LOOK[5] *= mass(trail, i);
         if (LOOK[5] <= 0) LOOK[6] = 1;
         double drift = trail.wind[i] * Math.max(0, age - LAG) / 20;
-        PLACE[0] = trail.x[i] + air.wind().x() * drift + between(k, o, p, f);
+        if (air != windOf) {
+            windOf = air;
+            windX = air.wind().x();
+            windZ = air.wind().z();
+        }
+        PLACE[0] = trail.x[i] + windX * drift + between(k, o, p, f);
         PLACE[1] = trail.y[i] + lift + between(k, o + 1, p + 1, f);
-        PLACE[2] = trail.z[i] + air.wind().z() * drift + between(k, o + 2, p + 2, f);
+        PLACE[2] = trail.z[i] + windZ * drift + between(k, o + 2, p + 2, f);
     }
+
+    /** The way of the wind of the air last asked with: a sine and a cosine for a whole frame, not for each of its points. */
+    @Nullable
+    private static Air windOf;
+    private static double windX, windZ;
 
     private static double between(float[] k, int a, int b, double f) {
         return k[a] + (k[b] - k[a]) * f;
@@ -1424,8 +1434,15 @@ public final class FarFlightView {
         double c = (x * f.x() + y * f.y() + z * f.z()) / d, s = Math.sqrt(Math.max(0, 1 - c * c));
         double sa = r / d, ca = Math.sqrt(Math.max(0, 1 - sa * sa));
         if (c >= ca) return false;
-        return c * ca + s * sa < Math.cos(edge);
+        if (edge != edgeOf) {
+            edgeOf = edge;
+            cosEdge = Math.cos(edge);
+        }
+        return c * ca + s * sa < cosEdge;
     }
+
+    /** The view's edge last asked with and its cosine: one for all pieces of a frame. */
+    private static double edgeOf = Double.NaN, cosEdge;
 
     // ---------------------------------------------------------------- pure visibility geometry (unit tests)
 

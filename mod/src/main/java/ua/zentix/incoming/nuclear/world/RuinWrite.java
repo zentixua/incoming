@@ -24,6 +24,7 @@ import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.level.lighting.SkyLightEngine;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.fire.Fires;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.compat.SableTerrain;
@@ -128,6 +129,7 @@ public final class RuinWrite {
         // and recompiles on each such branch (1 Mt over a city at 3 km: six recompiles, 3.85 CPU-s in the 4 s of the
         // front, on cores the client's render thread waits for). RuinWriteShapeTest holds the phase sizes.
         cells();
+        Fires.wrote(level, chunk);
         if (was != null) sable();
         sectionStatus();
         PHASES[1] += System.nanoTime() - t;
