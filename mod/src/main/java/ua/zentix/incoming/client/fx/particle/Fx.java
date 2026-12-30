@@ -162,7 +162,7 @@ public final class Fx {
         double vx, vy, vz;
         float size0 = 1, size1 = 1;
         boolean growFast;
-        int life = 40;
+        int life = 40, age;
         float r0 = 1, g0 = 1, b0 = 1, r1 = 1, g1 = 1, b1 = 1;
         float colorCurve = 1;
         float alpha = 0.8f;
@@ -232,6 +232,12 @@ public final class Fx {
 
         public Spec life(int ticks) {
             life = ticks;
+            return this;
+        }
+
+        /** Born so many ticks ago: it goes on from there, in the place and with the speed it is given. */
+        public Spec aged(int ticks) {
+            age = ticks;
             return this;
         }
 

@@ -62,6 +62,8 @@ Flashback (0.39.10 is the last for 1.21.1; ARR, never redistribute) with Flashba
   an export waits for it each tick, and Voxy for its meshes (`FinishedFrames`: Flashback's own word for that does not pass Roxy); after a jump it throws three frames away. **A replay never writes into the player's database:** `FarCopy` lies over it in memory (`VoxyClientInstance.createStorage`), and `FarReplay` writes into nothing else. It extends a class of Voxy's, so the hook, which runs in every world, asks `FarLand.opened` and never it (`OptionalHookTest`).
   Ruins given to Voxy ahead of the wave count from when `VoxyHold` lets them go (`hides`); a recording begun during the flight has no other land than those.
   Not covered: what changes after the recording was stopped, or past 256 MB of far land in it, shows from its beginning, as in a recording made before this. Check: `far-land` scenario (`FarLandCheck`) in a launcher's folder with Connector.
+- An export clears what is in the air 40 ticks before its first frame, puts the camera to its place only at the end of them, and gives no more time: what falls or drifts for longer must be made at its age where
+  the eye arrives, in the frame (`NukeAsh.frame`: until one is drawn a tick knows the old eye), as after a jump. Check: `export` scenario (`ExportCheck`), run as `far-land`.
 - Video export draws frames without `RenderFrameEvent`: state reset only there keeps its pre-export value
   (`NukeLight.fresh` samples by game time). Export (`FlashbackReplay.exporting`, `Flashback.EXPORT_JOB` non-null) is not
   real-time, so frame-budget controls must not lower quality. The frame has the video's size
