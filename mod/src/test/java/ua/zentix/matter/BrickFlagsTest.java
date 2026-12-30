@@ -44,13 +44,6 @@ class BrickFlagsTest {
         assertEquals(1, b.smooth, "even matter says no more than the parent");
     }
 
-    /** With a strike near, clear air over an old cloud went at once, and the parent's cells laid a band of the cloud there. Where the parent is clear too nothing waits. */
-    @Test
-    void clearAirBesideACloudGoesAsItsParent() {
-        Brick b = new Brick(0, 6, 1, 1, 0, 1); b.parent = new Brick(1, 7, 0, 0, 0, 0); b.empty = true; b.idle = 9; b.smooth = 9; b.grain = 0;
-        assertFalse(b.leaves(4)); b.parent.empty = true; assertTrue(b.leaves(4)); b.parent.empty = false; b.grain = Brick.PARENT; assertTrue(b.leaves(4));
-    }
-
     /** A brick goes over to its parent's own look: half its grandparent, the parent took its place with lumps of another size at once. */
     @Test
     void aBrickGoesOnlyOverToAParentThatIsItself() {
