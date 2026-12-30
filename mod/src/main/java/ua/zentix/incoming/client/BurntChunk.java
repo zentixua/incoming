@@ -37,8 +37,11 @@ import ua.zentix.incoming.nuclear.world.ScorchedBiomes;
  */
 record BurntChunk(@Nullable LevelChunk chunk, @Nullable PalettedContainer<BlockState>[] stood, @Nullable LevelChunkSection[] own, PalettedContainerRO<Holder<Biome>>[] from,
                   @Nullable PalettedContainer<Holder<Biome>>[] colours, int[] masks, int[] left, int[] heights, int[] surface, int straight) {
-    /** Of {@link #put}: cells of the packet still to be written one by one, how many blocks were not as copied, whether colours changed, and whether they must be written anew over others that came since. */
-    record Put(int[] left, int since, boolean coloured, boolean recolour) {}
+    /** Of {@link #put}: by section what the blocks written touch, cells of the packet still to be written one by one, and how many blocks were not as copied. */
+    record Put(int[] masks, int[] left, int since) {}
+
+    /** Of {@link #colour}: nothing changes, the finished colours are in, or others came since and it must be done anew. */
+    enum Colour {STAYS, DONE, ANEW}
 
     boolean of(LevelChunk live) {
         return chunk == live;
@@ -103,35 +106,58 @@ record BurntChunk(@Nullable LevelChunk chunk, @Nullable PalettedContainer<BlockS
         return new BurntChunk(chunk, stood, own, from, colours, masks, left.toIntArray(), heights.toIntArray(), surface.toIntArray(), straight);
     }
 
-    /** Render thread: the chunk's own sections give way to these. */
-    Put put(LevelChunkSection[] live, int[] cells) {
+    /**
+     * Render thread: the chunk's own sections give way to these.
+     *
+     * @param stays what the client has changed by itself already keeps there; null: nothing
+     */
+    Put put(LevelChunkSection[] live, S2C.FlashBurnt p, @Nullable RuinsAhead.Stays stays) {
         IntOpenHashSet since = new IntOpenHashSet();
-        boolean coloured = false, recolour = false;
         for (int i = 0; i < live.length; i++) {
             LevelChunkSection now = live[i], next = own[i];
-            PalettedContainerRO<Holder<Biome>> biomes = now.getBiomes();
-            boolean stands = biomes == from[i];
-            recolour |= !stands;
-            if (stands && colours != null && colours[i] != null) {
-                biomes = colours[i];
-                coloured = true;
-            }
             int section = i << 12;
             if (stood[i] != null) SectionMarks.differ(stood[i], now.getStates(), c -> {
                 since.add(section | c);
                 if (next != null) next.setBlockState(c & 15, c >> 8, c >> 4 & 15, now.getBlockState(c & 15, c >> 8, c >> 4 & 15), false);
             });
-            LevelChunkSection to = next == null ? now : next;
-            if (to.getBiomes() != biomes) {
-                if (to instanceof SectionBiomes s) s.incoming$biomes(biomes);
-                else to = new LevelChunkSection(to.getStates(), biomes);
-            }
-            live[i] = to;
+            if (next != null) live[i] = dyed(next, now.getBiomes());
         }
-        if (since.isEmpty()) return new Put(left, 0, coloured, recolour);
+        int[] touched = stays == null ? masks.clone() : kept(live, p, stays);
+        if (since.isEmpty()) return new Put(touched, left, 0);
         // the packet is newer than whatever changed there
         IntArrayList again = new IntArrayList(left);
-        for (int c : cells) if (RuinPlan.sectionOf(c) < live.length && since.contains(RuinPlan.sectionOf(c) << 12 | c & 0xFFF) && !again.contains(c)) again.add(c);
-        return new Put(again.toIntArray(), since.size(), coloured, recolour);
+        for (int c : p.cells()) if (RuinPlan.sectionOf(c) < live.length && since.contains(RuinPlan.sectionOf(c) << 12 | c & 0xFFF) && !again.contains(c)) again.add(c);
+        return new Put(touched, again.toIntArray(), since.size());
+    }
+
+    /** What pieces took does not come back burnt; what is left of the masks. */
+    private int[] kept(LevelChunkSection[] live, S2C.FlashBurnt p, RuinsAhead.Stays stays) {
+        int[] out = new int[masks.length];
+        for (int c : p.cells()) {
+            int i = RuinPlan.sectionOf(c), cell = c & 0xFFF, x = c & 15, y = c >> 8 & 15, z = c >> 4 & 15;
+            if (i >= live.length || own[i] == null || RuinPlan.state(c) >= p.states().size()) continue;
+            BlockState told = p.states().get(RuinPlan.state(c)), now = stays.at(i, cell, told);
+            if (now != told) live[i].setBlockState(x, y, z, now, false);
+            if (now != stood[i].get(x, y, z)) out[i] |= SectionMarks.around(cell);
+        }
+        return out;
+    }
+
+    /** Render thread: the ground gets its colours, whichever way its blocks went. */
+    Colour colour(LevelChunkSection[] live) {
+        Colour out = Colour.STAYS;
+        for (int i = 0; i < live.length; i++) if (live[i].getBiomes() != from[i]) return Colour.ANEW;
+        if (colours != null) for (int i = 0; i < live.length; i++) if (colours[i] != null) {
+            live[i] = dyed(live[i], colours[i]);
+            out = Colour.DONE;
+        }
+        return out;
+    }
+
+    private static LevelChunkSection dyed(LevelChunkSection s, PalettedContainerRO<Holder<Biome>> biomes) {
+        if (s.getBiomes() == biomes) return s;
+        if (!(s instanceof SectionBiomes ready)) return new LevelChunkSection(s.getStates(), biomes);
+        ready.incoming$biomes(biomes);
+        return s;
     }
 }
