@@ -65,9 +65,9 @@ public final class CraterJob {
     private int surveyed;
     /**
      * Chunks are kept loaded in squares of {@link #SQUARE}×{@link #SQUARE} with the chunks around them: each ticket has the game work out the levels of all chunks near it,
-     * and one for every chunk cost twice what the digging did. By the square's middle: how many of its chunks are still to be dug; the squares held.
+     * and one for every chunk cost twice what the digging did. By the square's middle: how many of its chunks are still to be read by the survey, then to be dug; the squares held.
      */
-    private final Long2IntOpenHashMap undug = new Long2IntOpenHashMap();
+    private final Long2IntOpenHashMap left = new Long2IntOpenHashMap();
     private final LongOpenHashSet held = new LongOpenHashSet();
     private static final int SQUARE = 3;
     /** The survey has just finished and its plane is not saved yet ({@link #surveyedGround}). */
@@ -98,8 +98,8 @@ public final class CraterJob {
         }
         chunks.sort(Comparator.comparingDouble(this::nearest));
         this.next = Mth.clamp(startChunk, 0, chunks.size());
-        for (int i = next; i < chunks.size(); i++) undug.addTo(square(chunks.get(i)), 1);
         // a crater half dug before the survey existed: surveying now would read its own pit as the ground
+        count(next, chunks.size());
         this.ground = ground != null ? ground.clone() : next > 0 ? new double[] {0, 0, Double.POSITIVE_INFINITY} : null;
     }
 
@@ -158,12 +158,23 @@ public final class CraterJob {
         if (!NuclearTickets.neighbourhoodLoaded(level, cp)) return Step.WAIT;
         dig(level, level.getChunk(cp.x, cp.z), random);
         next++;
-        undug.addTo(square(cp), -1);
-        letGo(level, cp);
+        done(level, cp);
         return Step.PROGRESS;
     }
 
-    /** The middle of the chunk's square ({@link #undug}); the epicentre's chunk is one. */
+    /** Chunks {@code from} to {@code to} are the work ahead ({@link #left}). */
+    private void count(int from, int to) {
+        left.clear();
+        for (int i = from; i < to; i++) left.addTo(square(chunks.get(i)), 1);
+    }
+
+    /** One chunk of the work is done: its square is given up after the last. */
+    private void done(ServerLevel level, ChunkPos p) {
+        left.addTo(square(p), -1);
+        letGo(level, p);
+    }
+
+    /** The middle of the chunk's square ({@link #left}); the epicentre's chunk is one. */
     private long square(ChunkPos p) {
         ChunkPos c = new ChunkPos(gz);
         return ChunkPos.asLong(c.x + Math.floorDiv(p.x - c.x + SQUARE / 2, SQUARE) * SQUARE, c.z + Math.floorDiv(p.z - c.z + SQUARE / 2, SQUARE) * SQUARE);
@@ -177,10 +188,10 @@ public final class CraterJob {
         }
     }
 
-    /** Give up the chunk's square where nothing is left to dig. */
+    /** Give up the chunk's square where nothing is left to do. */
     private void letGo(ServerLevel level, ChunkPos p) {
         long square = square(p);
-        if (undug.get(square) == 0 && held.remove(square)) NuclearTickets.hold(level, new ChunkPos(square), false, SQUARE / 2 + 1);
+        if (left.get(square) == 0 && held.remove(square)) NuclearTickets.hold(level, new ChunkPos(square), false, SQUARE / 2 + 1);
     }
 
     /** Epicenter soil: determines crater radius, depth and rim material. */
@@ -207,10 +218,16 @@ public final class CraterJob {
      */
     private Step survey(ServerLevel level) {
         double bowl = reach();
+        if (surveyed == 0) {
+            int n = 0;
+            while (n < chunks.size() && nearest(chunks.get(n)) <= bowl) n++;
+            count(0, n);
+        }
         if (surveyed >= chunks.size() || nearest(chunks.get(surveyed)) > bowl) {
             // no ground anywhere in the bowl (void): each column keeps its own, as before the survey
             ground = sh.isEmpty() ? new double[] {0, 0, Double.POSITIVE_INFINITY} : CraterGround.fit(sx.elements(), sz.elements(), sh.elements(), sh.size());
             unsaved = true;
+            count(next, chunks.size());
             return Step.PROGRESS;
         }
         hold(level, surveyed);
@@ -235,6 +252,7 @@ public final class CraterJob {
             sh.add(heights[k]);
         }
         surveyed++;
+        done(level, cp);
         return Step.PROGRESS;
     }
 
@@ -269,6 +287,7 @@ public final class CraterJob {
         }
 
         void change(int x, int y, int z, BlockState old, BlockState now) {
+            if (old == now) return;
             at.add(BlockPos.asLong(x, y, z));
             was.add(old);
             with.add(now);
