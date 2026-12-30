@@ -157,12 +157,12 @@ public final class NukeBall {
      * Fireballs and caps as world light sources ({@code fx_nuke}: {@code PallBalls}, {@code PallBallLight}):
      * up to {@link #BALLS} strongest at the eye, from all detonations — ground in frame is lit even if the ball is behind the viewer.
      * Column i of {@code balls} — cap center relative to eye (xyz), cap radius (w), blocks; {@code light} — black-body light at its
-     * temperature ({@link FlashLight#world}) on a white wall at its surface, with eye adaptation ({@code exposure}, rgb), and air extinction, 1/block (w); {@code under} — height of the ground under it from the eye. Empty columns are zero. Returns whether any ball lights the ground
+     * temperature ({@link FlashLight#world}) on a white wall at its surface, with eye adaptation ({@code exposure}, rgb), and air extinction, 1/block (w); {@code under} — height of the ground under it from the eye; {@code dust} — its wave's dust ({@link UnderDust}), null: none is drawn. Empty columns are zero. Returns whether any ball lights the ground
      * directly beneath it (nearest to it) by at least {@link #BALL_SEEN} of frame open-sky light {@code open}
      * (brightness, linear); otherwise the composite pass skips it.
      */
     static boolean balls(List<ClientNuclear.Active> all, Vec3 eye, float partial, double airSigma, double exposure, double open,
-                         Matrix4f balls, Matrix4f light, Vector4f under, Vector4f held) {
+                         Matrix4f balls, Matrix4f light, Vector4f under, Vector4f held, @Nullable Matrix4f dust) {
         balls.zero();
         light.zero();
         java.util.Arrays.fill(BALL_WEIGHT, 0);
@@ -187,6 +187,10 @@ public final class NukeBall {
             balls.setColumn(slot, COLUMN.set((float) dx, (float) dy, (float) dz, (float) r));
             under.setComponent(slot, (float) (d.groundY() - eye.y));
             held.setComponent(slot, (float) NukeLight.ceiling(a.seconds(partial) * d.scale()));
+            if (dust != null) {
+                a.under.at(a.wall, a.seconds(partial), a.overWater(), Math.hypot(CENTRE[0] - d.burst().x, CENTRE[2] - d.burst().z), COLUMN);
+                dust.setColumn(slot, COLUMN);
+            }
             light.setColumn(slot, COLUMN.set((float) (BALL[0] * exposure), (float) (BALL[1] * exposure), (float) (BALL[2] * exposure),
                     (float) (airSigma / d.scale())));
         }
