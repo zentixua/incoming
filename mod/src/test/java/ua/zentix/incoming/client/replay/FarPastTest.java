@@ -1,7 +1,6 @@
 package ua.zentix.incoming.client.replay;
 
 import io.netty.buffer.Unpooled;
-import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -13,11 +12,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import ua.zentix.incoming.GameRegistries;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -32,9 +31,7 @@ class FarPastTest {
 
     @BeforeAll
     static void game() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        net.minecraft.server.Bootstrap.bootStrap();
+        GameRegistries.start();
     }
 
     private static long[] all(long voxel) {
