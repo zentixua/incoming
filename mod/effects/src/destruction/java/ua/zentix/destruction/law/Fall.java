@@ -1,5 +1,7 @@
 package ua.zentix.destruction.law;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -24,8 +26,12 @@ public final class Fall {
     public final List<int[]> lies = new ArrayList<>();
     private final Set<Long> pile = new HashSet<>();
     private final Cells cells;
-    private final Frame frame;
+    /** The look at work, and what each look let go. */
+    private Frame frame;
+    private final List<Part> parts = new ArrayList<>();
     private final Set<Long> gone = new HashSet<>();
+
+    private record Part(Frame of, Frame.Loose is) {}
 
     private Fall(Cells cells, Frame frame) {
         this.cells = cells;
@@ -56,14 +62,68 @@ public final class Fall {
             out.gone.add(key(r.x[i], r.y[i], r.z[i]));
         }
         out.run();
+        // what is still may have been cut off from what it was held by: asked until all stands
+        for (LongOpenHashSet cut = out.hangs(cells); !cut.isEmpty(); cut = out.hangs(cells)) {
+            int fell = out.fell.size();
+            out.frame = again(out.now(cells), out.frame, cut, reach);
+            out.run();
+            if (out.fell.size() == fell) break;
+        }
+        out.lay();
         return out;
+    }
+
+    private LongOpenHashSet hangs(Cells was) {
+        return frame.hangs(now(was), was, (x, y, z) -> true, (x, y, z) -> false, new int[0], null);
+    }
+
+    /** Another look, at what {@link Frame#hangs} has found. */
+    private static Frame again(Cells now, Frame old, LongOpenHashSet cut, int reach) {
+        IntArrayList x = new IntArrayList(cut.size()), y = new IntArrayList(cut.size()), z = new IntArrayList(cut.size());
+        Frame.each(cut, (i, j, k) -> {
+            x.add(i);
+            y.add(j);
+            z.add(k);
+        });
+        Frame f = Frame.around(now, x.elements(), y.elements(), z.elements(), cut.size(), reach, cut);
+        f.inherit(old);
+        return f;
+    }
+
+    /** The place without what is gone. */
+    private Cells now(Cells was) {
+        return new Cells() {
+            @Override
+            public Stuff at(int x, int y, int z) {
+                return gone.contains(key(x, y, z)) ? Stuff.AIR : was.at(x, y, z);
+            }
+
+            @Override
+            public boolean loosened(int x, int y, int z) {
+                return was.loosened(x, y, z);
+            }
+        };
     }
 
     /** Runs a frame that something already happened to until it is still. */
     public static Fall finish(Cells before, Frame frame) {
+        Fall out = still(before, frame);
+        out.lay();
+        return out;
+    }
+
+    /** The same without the pile: {@link #lay} once whoever asks has taken out what fell, and what lay on it. */
+    public static Fall still(Cells before, Frame frame) {
         Fall out = new Fall(before, frame);
         out.run();
         return out;
+    }
+
+    /** Where what fell comes to lie. */
+    public void lay() {
+        parts.sort((p, q) -> Integer.compare(low(p), low(q)));
+        for (Part p : parts) lay(p);
+        parts.clear();
     }
 
     private static long key(int x, int y, int z) {
@@ -78,7 +138,6 @@ public final class Fall {
     private void run() {
         // a blow is felt for some steps, as the pieces of a part come down one after another
         Map<Integer, double[]> blows = new HashMap<>();
-        List<Frame.Loose> all = new ArrayList<>();
         for (int k = 0; k < 600 && (!frame.quiet() || !blows.isEmpty()); k++) {
             for (var it = blows.entrySet().iterator(); it.hasNext(); ) {
                 var e = it.next();
@@ -90,18 +149,16 @@ public final class Fall {
             frame.crushed.clear();
             for (Frame.Loose l : frame.loose) {
                 for (int i : l.nodes()) leave(i);
-                all.add(l);
+                parts.add(new Part(frame, l));
                 hit(l, blows);
             }
             frame.loose.clear();
         }
-        all.sort((p, q) -> Integer.compare(low(p), low(q)));
-        for (Frame.Loose l : all) lay(l);
     }
 
-    private int low(Frame.Loose l) {
+    private static int low(Part p) {
         int y = Integer.MAX_VALUE;
-        for (int i : l.nodes()) y = Math.min(y, frame.y[i]);
+        for (int i : p.is.nodes()) y = Math.min(y, p.of.y[i]);
         return y;
     }
 
@@ -133,9 +190,11 @@ public final class Fall {
         }
     }
 
-    private void lay(Frame.Loose l) {
+    private void lay(Part part) {
+        Frame.Loose l = part.is;
+        Frame frame = part.of;
         int[] v = l.nodes().clone();
-        int foot = low(l);
+        int foot = low(part);
         long[] order = new long[v.length];
         for (int k = 0; k < v.length; k++) order[k] = (long) frame.y[v[k]] << 32 | v[k];
         Arrays.sort(order);

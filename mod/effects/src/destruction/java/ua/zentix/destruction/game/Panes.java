@@ -3,6 +3,7 @@ package ua.zentix.destruction.game;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,16 +36,17 @@ import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Load;
 import ua.zentix.base.api.Material;
 import ua.zentix.base.api.WorkBudget;
+import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Break;
 import ua.zentix.destruction.law.Cells;
-import ua.zentix.destruction.law.Fall;
+import ua.zentix.destruction.law.Frame;
 import ua.zentix.destruction.law.Removals;
 import ua.zentix.destruction.law.Stuff;
 
 /**
  * Glass far from a blast, where nothing else breaks: chunk by chunk from the middle outwards, as the wave comes to it. Only glass the street air
- * touches: a window, a shop front, a greenhouse, not a tank in a cellar. Glass that something stands on is broken by an event, and what it held falls.
+ * touches: a window, a shop front, a greenhouse, not a tank in a cellar. What it alone held falls, a roof on glass walls; the house it was a window of is not judged by it.
  */
 public final class Panes {
     private static final Logger LOG = LogUtils.getLogger();
@@ -70,16 +72,14 @@ public final class Panes {
 
     private record Broken(long tick, BlockPos at, BlockState was, Vec3 speed) {}
 
-    /** @param rests what may fall after it: glass that something stands on by nothing else; null: nothing does */
-    private record Went(List<Broken> list, @Nullable Removals rests) {}
+    /** @param holds whether something is held by this glass, that of the neighbours that goes too counted in, and by nothing else */
+    private record Went(List<Broken> list, boolean holds) {}
 
     private static final class Look {
         final CompletableFuture<Glass> glass;
         /** Of its chunk. */
         final long key;
         CompletableFuture<Went> broken;
-        /** Whether something falls after it; null: not asked. */
-        @Nullable CompletableFuture<Boolean> falls;
         int written;
 
         Look(long key, CompletableFuture<Glass> glass) {
@@ -96,6 +96,9 @@ public final class Panes {
         final long began;
         final int cx, cz;
         final List<Look> looks = new ArrayList<>();
+        /** What it breaks, by chunk, and the chunks whose glass holds something: a roof may stand on the glass of two, and the last to go asks for it. */
+        final Long2ObjectOpenHashMap<List<Broken>> broke = new Long2ObjectOpenHashMap<>();
+        final LongOpenHashSet holds = new LongOpenHashSet();
         int next;
 
         Sweep(ServerLevel level, Load.Field field, Cause cause) {
@@ -113,8 +116,6 @@ public final class Panes {
     private final List<Sweep> all = new ArrayList<>();
     private final Map<ServerLevel, Long2ObjectOpenHashMap<Found>> found = new IdentityHashMap<>();
     private int turn;
-    /** Whole buildings are asked about one at a time: falls that are under way share the threads. */
-    private @Nullable CompletableFuture<Boolean> asked;
     /** Of those cheap ones that run, at most: a fall waits behind them. */
     private static final int RUNNING = 16;
     private final List<CompletableFuture<?>> running = new ArrayList<>();
@@ -153,7 +154,7 @@ public final class Panes {
     private boolean work(Sweep s) {
         for (int i = 0; i < s.looks.size(); i++) {
             Look l = s.looks.get(i);
-            CompletableFuture<?> waits = l.falls != null ? l.falls : l.broken != null ? l.broken : l.glass;
+            CompletableFuture<?> waits = l.broken != null ? l.broken : l.glass;
             if (waits.isCompletedExceptionally()) {
                 LOG.error("Glass of a chunk round {} is left: its law has failed", s.field.middle(), waits.exceptionNow());
                 s.looks.remove(i);
@@ -168,15 +169,9 @@ public final class Panes {
             }
             if (!l.broken.isDone()) continue;
             List<Broken> list = l.broken.join().list;
-            Removals rests = l.broken.join().rests;
-            if (rests != null && l.falls == null) {
-                if (asked != null && !asked.isDone()) continue;
-                Cells cells = l.glass.join().cells;
-                l.falls = asked = WorkBudget.background(() -> !Fall.after(cells, rests, STREET).fell.isEmpty());
-                return true;
-            }
-            if (l.falls != null && !l.falls.isDone()) continue;
+            if (s.broke.putIfAbsent(l.key, list) == null && l.broken.join().holds) s.holds.add(l.key);
             if (l.written >= list.size()) {
+                unheld(s, l.key, list);
                 s.looks.remove(i);
                 return true;
             }
@@ -184,9 +179,7 @@ public final class Panes {
             // looked at again by the next wave: this glass is going
             var known = found.get(s.level);
             if (known != null) known.remove(l.key);
-            // where nothing lives nothing falls: a fall there would call for land that is not in memory
-            if (l.falls != null && l.falls.join() && s.level.isPositionEntityTicking(list.get(l.written).at)) give(s, l, list);
-            else write(s, l, list);
+            write(s, l, list);
             return true;
         }
         if (s.looks.size() >= AT_ONCE || over(s) || !free()) return false;
@@ -282,7 +275,7 @@ public final class Panes {
             if (Break.breaks(a)) out.add(new Broken(began + (long) (load[2] * 20), new BlockPos(p.x, p.y, p.z), g.window.at(p.x, p.y, p.z), new Vec3(wx, wy, wz).scale(Break.speed(a) / l)));
         }
         out.sort(Comparator.comparingLong(Broken::tick));
-        if (out.isEmpty() || !falls) return new Went(out, null);
+        if (out.isEmpty() || !falls) return new Went(out, false);
         Removals r = new Removals();
         for (Broken b : out) r.add(b.at.getX(), b.at.getY(), b.at.getZ(), 0, 0, 0, true, false);
         // the wave takes the neighbours' too: one roof may stand on both
@@ -290,12 +283,12 @@ public final class Panes {
             double wx = p[0] + .5 - m.x, wy = p[1] + .5 - m.y, wz = p[2] + .5 - m.z, l = Math.max(1e-3, Math.sqrt(wx * wx + wy * wy + wz * wz));
             if (field.at(p[0] + .5, p[1] + .5, p[2] + .5, load) && Break.breaks(Break.ask(g.cells, p[0], p[1], p[2], load[0], load[1], wx / l, wy / l, wz / l))) r.add(p[0], p[1], p[2], 0, 0, 0, true, false);
         }
-        return new Went(out, rests(g.cells, r) ? r : null);
+        return new Went(out, rests(g.cells, r) && hangs(g.cells, r));
     }
 
     /**
-     * Whether something round the glass is joined to nothing that goes down past it: a roof on glass walls. A quick look, for almost every window sits in
-     * a wall that does.
+     * Whether something round the glass is joined to nothing that goes down to the ground: a roof on glass walls, a chain between two lamps. A quick look, for almost every
+     * window sits in a wall that does.
      */
     private static boolean rests(Cells cells, Removals r) {
         LongOpenHashSet glass = new LongOpenHashSet(), stands = new LongOpenHashSet(), seen = new LongOpenHashSet();
@@ -312,7 +305,7 @@ public final class Panes {
             int low = lows[i];
             for (Direction d : Direction.values()) {
                 long from = BlockPos.offset(BlockPos.asLong(r.x[i], r.y[i], r.z[i]), d);
-                if (glass.contains(from) || !solid(cells, from)) continue;
+                if (glass.contains(from) || !bears(cells, from)) continue;
                 seen.clear();
                 way.clear();
                 seen.add(from);
@@ -321,11 +314,11 @@ public final class Panes {
                 while (!way.isEmpty() && !down) {
                     long p = way.removeLong(way.size() - 1);
                     // unknown is land that goes on
-                    down = BlockPos.getY(p) < low || stands.contains(p) || cells.at(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p)) == Stuff.UNKNOWN;
+                    down = BlockPos.getY(p) < low && ground(cells, p) || stands.contains(p) || cells.at(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p)) == Stuff.UNKNOWN;
                     // down last, so taken first
                     for (Direction n : DOWN_LAST) {
                         long q = BlockPos.offset(p, n);
-                        if (!glass.contains(q) && !seen.contains(q) && solid(cells, q)) {
+                        if (!glass.contains(q) && !seen.contains(q) && bears(cells, q)) {
                             seen.add(q);
                             way.add(q);
                         }
@@ -338,23 +331,41 @@ public final class Panes {
         return false;
     }
 
-    private static final Direction[] DOWN_LAST = {Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN};
-
-    private static boolean solid(Cells cells, long p) {
-        return cells.at(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p)).solid();
+    /** The same asked in full: what hung there with no help of the glass is let be. */
+    private static boolean hangs(Cells cells, Removals r) {
+        LongOpenHashSet glass = new LongOpenHashSet();
+        int[] at = new int[3 * r.size];
+        for (int i = 0; i < r.size; i++) {
+            glass.add(BlockPos.asLong(at[3 * i] = r.x[i], at[3 * i + 1] = r.y[i], at[3 * i + 2] = r.z[i]));
+        }
+        return !Frame.beside((x, y, z) -> glass.contains(BlockPos.asLong(x, y, z)) ? Stuff.AIR : cells.at(x, y, z), cells, (x, y, z) -> true, (x, y, z) -> false, at, null).isEmpty();
     }
 
-    /** Glass that held something: the destruction takes it and what falls. */
-    private static void give(Sweep s, Look l, List<Broken> list) {
-        Destruction.Event event = null;
-        long now = s.level.getGameTime();
-        for (int n = 0; l.written < list.size() && n < PORTION && list.get(l.written).tick <= now; n++) {
-            Broken b = list.get(l.written++);
-            if (s.level.getChunkSource().getChunkNow(b.at.getX() >> 4, b.at.getZ() >> 4) == null || !s.level.getBlockState(b.at).is(b.was.getBlock())) continue;
-            if (event == null) event = Destruction.open(s.level, b.at, s.cause);
-            event.remove(b.at, b.speed, true);
-        }
-        if (event != null) event.close();
+    private static final Direction[] DOWN_LAST = {Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN};
+
+    /** What the law of support lets fall: chains, bars and fences too. A torch or a carpet drops by the game's own rule. */
+    private static boolean bears(Cells cells, long p) {
+        Stuff s = cells.at(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p));
+        return s.solid() || s.form() == Stuff.Form.LOOSE && s.hold().weight() > 0;
+    }
+
+    /** What only hangs down past the glass does not stand. */
+    private static boolean ground(Cells cells, long p) {
+        int x = BlockPos.getX(p), y = BlockPos.getY(p), z = BlockPos.getZ(p);
+        return cells.at(x, y, z).natural() && cells.at(x, y - 1, z).natural() && cells.at(x, y - 2, z).natural();
+    }
+
+    /** What the glass of this chunk and of those round it held comes down, if all of it has gone. */
+    private static void unheld(Sweep s, long key, List<Broken> list) {
+        int cx = ChunkPos.getX(key), cz = ChunkPos.getZ(key);
+        boolean holds = false;
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) holds |= s.holds.contains(ChunkPos.asLong(cx + x, cz + z));
+        // where nothing lives nothing falls: a fall there would call for land that is not in memory
+        if (!holds || list.isEmpty() || !s.level.isPositionEntityTicking(list.getFirst().at)) return;
+        Map<BlockPos, BlockState> gone = new HashMap<>();
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (Broken b : s.broke.getOrDefault(ChunkPos.asLong(cx + x, cz + z), List.of()))
+            if (s.level.getChunkSource().getChunkNow(cx + x, cz + z) != null && !s.level.getBlockState(b.at).is(b.was.getBlock())) gone.put(b.at, b.was);
+        DestructionMod.falls().at(s.level, list.getFirst().at, s.cause).unheld(gone);
     }
 
     private static void write(Sweep s, Look l, List<Broken> list) {

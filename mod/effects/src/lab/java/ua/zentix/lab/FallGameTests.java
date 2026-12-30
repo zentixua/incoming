@@ -106,11 +106,94 @@ public final class FallGameTests {
         test.startSequence().thenWaitUntil(() -> {
             n[0] = count(l, o, 8, 20, 8);
             test.assertTrue(n[0] < 350, "nothing falls: " + n[0]);
-        }).thenExecute(() -> n[1] = ua.zentix.destruction.DestructionMod.falls().crash(l, o)).thenExecuteAfter(20, () -> {
+        }).thenExecute(() -> n[1] = ua.zentix.destruction.DestructionMod.falls().crash(l, o)).thenWaitUntil(() -> {
+            // at the moment all of it lies: after that the house goes on falling
             n[2] = count(l, o, 8, 20, 8);
-            System.out.printf("LAB crash: %d blocks stood or lay, %d were in the air, %d now%n", n[0], n[1], n[2]);
             test.assertTrue(n[1] > 30 && n[2] == n[0] + n[1], "of " + n[1] + " in the air " + (n[2] - n[0]) + " came back");
+            System.out.printf("LAB crash: %d blocks stood or lay, %d were in the air, %d now%n", n[0], n[1], n[2]);
         }).thenSucceed();
+    }
+
+    /** The server is killed after the blast has taken the foot and before the house has heard of it: what hangs then comes down once the world is read again. A batch of its own: {@link #aFallWithoutEndLetsTheServerStop} looks for threads that hang, and here one does. */
+    @GameTest(template = "pad", batch = "falls_cut", timeoutTicks = 20000)
+    public static void aFallCutByACrashGoesOn(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        if (!Physics.ready()) {
+            test.succeed();
+            return;
+        }
+        // farther than rubble flies: what comes to lie on it would hang with it
+        BlockPos o = place(test, 84), beside = o.offset(32, 9, 0);
+        House.flats(l, o, 9, 9, 6);
+        for (BlockPos p : BlockPos.betweenClosed(beside, beside.offset(4, 0, 4))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
+        var e = Destruction.open(l, o, House.cause());
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(8, 2, 8))) if (!l.getBlockState(p).isAir()) e.remove(p.immutable(), Vec3.ZERO, true);
+        e.close();
+        int[] n = new int[1];
+        // the look at what stood on the foot never ends, so the server goes down before it
+        test.startSequence().thenExecuteAfter(1, () -> ua.zentix.destruction.DestructionMod.falls().stick(l, o)).thenWaitUntil(() -> {
+            for (BlockPos p : BlockPos.betweenClosed(o, o.offset(8, 2, 8))) test.assertTrue(l.getBlockState(p).isAir(), "the foot stands");
+        }).thenExecute(() -> {
+            ua.zentix.destruction.DestructionMod.falls().crash(l, o);
+            n[0] = hanging(l, o, 9, 26, 9);
+            test.assertTrue(n[0] > 500, "nothing hangs after the crash: " + n[0]);
+        }).thenIdle(30).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            int now = hanging(l, o, 9, 26, 9);
+            System.out.println("FALL cut by a crash: " + n[0] + " hang, " + now + " when it has gone on");
+            int floor = 0;
+            for (BlockPos p : BlockPos.betweenClosed(beside, beside.offset(4, 0, 4))) if (l.getBlockState(p).is(Blocks.BRICKS)) floor++;
+            test.assertTrue(now == 0, now + " blocks hang");
+            test.assertTrue(floor == 25, floor + " are left of 25 that hung there before");
+        }).thenSucceed();
+    }
+
+    /** A floor somebody hung in the air loses its corner to the blast that takes a house beside it, and the server is killed while the house falls: the floor hangs on. */
+    @GameTest(template = "pad", batch = "falls_cut", timeoutTicks = 20000)
+    public static void whatHungBeforeACrashHangsOn(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        if (!Physics.ready()) {
+            test.succeed();
+            return;
+        }
+        BlockPos o = place(test, 88), beside = o.offset(32, 9, 0);
+        House.flats(l, o, 9, 9, 4);
+        for (BlockPos p : BlockPos.betweenClosed(beside, beside.offset(6, 0, 6))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
+        var e = Destruction.open(l, o, House.cause());
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(8, 2, 8))) if (!l.getBlockState(p).isAir()) e.remove(p.immutable(), Vec3.ZERO, true);
+        for (BlockPos p : BlockPos.betweenClosed(beside, beside.offset(1, 0, 1))) e.remove(p.immutable(), Vec3.ZERO, true);
+        e.close();
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(ua.zentix.destruction.DestructionMod.falls().aloft(l, o) > 200, "nothing falls")).thenExecute(() -> ua.zentix.destruction.DestructionMod.falls().crash(l, o))
+                .thenIdle(60).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+                    int left = 0;
+                    for (BlockPos p : BlockPos.betweenClosed(beside, beside.offset(6, 0, 6))) if (l.getBlockState(p).is(Blocks.BRICKS)) left++;
+                    test.assertTrue(left == 45, left + " blocks of the floor are left of 45");
+                    int now = hanging(l, o, 9, 20, 9);
+                    test.assertTrue(now == 0, now + " blocks hang");
+                }).thenSucceed();
+    }
+
+    /** A stop at any moment of the fall of a house with a mass of stone on its roof: neither rubble nor the stone hangs. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
+    public static void aStopAtAnyMomentLeavesNothingInTheAir(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 86);
+        int[] after = {3, 8, 14, 40};
+        var s = test.startSequence();
+        for (int i = 0; i < after.length; i++) {
+            BlockPos at = o.offset(i % 2 * 60, 0, i / 2 * 60);
+            int k = i;
+            s = s.thenExecute(() -> {
+                House.flats(l, at, 17, 9, 4);
+                for (BlockPos p : BlockPos.betweenClosed(at.offset(2, 16, 2), at.offset(6, 21, 6))) l.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
+                knock(l, at, at.offset(16, 2, 8), at);
+            }).thenIdle(after[i]).thenExecute(() -> {
+                Destruction.finish(l, at, 60);
+                int n = hanging(l, at, 17, 24, 9);
+                System.out.println("FALL stopped after " + after[k] + " ticks: hanging " + n);
+                test.assertTrue(n == 0, n + " blocks hang in the air, stopped after " + after[k]);
+            });
+        }
+        s.thenSucceed();
     }
 
     /** Two charges too far apart to be one fall cut a bridge at both its ends in one tick: each fall sees the other end stand, and the middle comes down all the same. */
