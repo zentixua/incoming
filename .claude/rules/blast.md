@@ -55,3 +55,4 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 
 ## Looking at it
 `tools/parts_shots.sh blast 0.1,0.5,1,2` (also `blast-house`, `blast-inside`, `blast-pond`, `blast-pool`, `blast-street`, heaps of TNT `heap-1` … `heap-500`, `heap-paved`, `heap-tower`; `monument`: what stays in the air after a fall), `tools/lab_film.sh blast`. Without a graphics card the scene is the same, only coarser and slow.
+What a pile costs the server: `LAB_CITY=10000 LAB_PILE=houses|open ./gradlew runPartsServer` (`lab/City`): ticks, seconds till the last TNT, blocks lost; `LAB_LIT=true` all of it lit already, `LAB_GAME=true` by the game's own explosions.
