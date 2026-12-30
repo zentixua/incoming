@@ -8,8 +8,8 @@
 
 A scene has a server of its own (the mod with -PworldMods, Create and Sable beside it), three stand-in players on real lines over the loopback (devtest BenchProbe) and no client that
 would eat its cores. `during` is the scene, `after` the --after seconds that follow it. Ticks are exact (zentix.Tick), the parts of a tick are samples, one every 5 ms: a part of
-which few samples are told is a guess. Compare only runs taken in turn (before, after,
-before, after): the same build differed by 10 to 25 % between two hours of one machine; `mobs of the game: spawning`, which no change of ours touches, shows it. Everything lands in mod/run/bench/<label>/<scene>: result.json, the recordings, server.log. About 5 GB of memory, no card.
+which few samples are told is a guess. Compare only runs taken in turn (before, after, before, after): the same build differed by 10 to 25 % between
+two hours of one machine; `mobs of the game: spawning`, which no change of ours touches, shows it. Everything lands in mod/run/bench/<label>/<scene>: result.json, the recordings, server.log. About 5 GB of memory, no card.
 """
 import argparse
 import datetime
