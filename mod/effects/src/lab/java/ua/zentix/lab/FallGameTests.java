@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -82,6 +83,40 @@ public final class FallGameTests {
     private static Vec3 middle(SubLevelAccess c) {
         var p = c.logicalPose().position();
         return new Vec3(p.x(), p.y(), p.z());
+    }
+
+    /** What hangs on a block that a part of ours removes goes in the same tick, with its things, not when the game next looks for its hold; what still has one stays. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 100)
+    public static void whatHangsGoesWithItsBlock(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 91);
+        for (BlockPos p : List.of(o, o.east(4), o.east(8))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
+        BlockPos post = o.east(12);
+        l.setBlock(post, Blocks.OAK_FENCE.defaultBlockState(), 2);
+        var frame = new net.minecraft.world.entity.decoration.ItemFrame(l, o.north(), Direction.NORTH);
+        frame.setItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CLOCK));
+        var picture = new net.minecraft.world.entity.decoration.Painting(l, o.east(4).north(), Direction.NORTH,
+                l.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.PAINTING_VARIANT).getHolderOrThrow(net.minecraft.world.entity.decoration.PaintingVariants.KEBAB));
+        var kept = new net.minecraft.world.entity.decoration.ItemFrame(l, o.east(8).north(), Direction.NORTH);
+        var knot = new net.minecraft.world.entity.decoration.LeashFenceKnotEntity(l, post);
+        var all = List.of(frame, picture, kept, knot);
+        for (var e : all) {
+            l.addFreshEntity(e);
+            test.assertTrue(e.survives(), e + " does not hang");
+        }
+        test.startSequence().thenIdle(2).thenExecute(() -> {
+            var portion = new BlockWriter.Portion();
+            for (BlockPos p : List.of(o, o.east(4), post)) portion.add(p, l.getBlockState(p), Blocks.AIR.defaultBlockState());
+            var done = BlockWriter.of(l, Cause.of(Base.id("lab_hung"), null, null, WorldRules.ALL)).set(portion);
+            test.assertTrue(done.size() == 3, "written " + done);
+        }).thenIdle(1).thenExecute(() -> {
+            for (var e : List.of(frame, picture, knot)) test.assertTrue(e.isRemoved(), e + " hangs in the air");
+            test.assertTrue(!kept.isRemoved(), "the frame on the standing block is gone");
+            var things = l.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(o).inflate(16)).stream().map(i -> i.getItem().getItem()).toList();
+            for (var i : List.of(net.minecraft.world.item.Items.CLOCK, net.minecraft.world.item.Items.ITEM_FRAME, net.minecraft.world.item.Items.PAINTING))
+                test.assertTrue(things.stream().filter(t -> t == i).count() == 1, i + " in " + things);
+            all.forEach(net.minecraft.world.entity.Entity::discard);
+        }).thenSucceed();
     }
 
     /** The server goes down in the middle of a fall: what was in the air is saved with the holes it left, every block once, and flies on when the world is read again. */
