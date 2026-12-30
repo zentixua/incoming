@@ -14,8 +14,8 @@ only: no caps, stems or outlines.
   (mass × mass extinction); heat as buoyancy, m⁴/s² (g·Q/(ρ·c_p·T)); gas, m³; push, m⁴/s (momentum over air density), with a part directed
   away from the axis. `Emitter.rate` gives them per second.
 - **Front** (`GroundWave` makes a detonation's, `LandBlast.wave` of the explosions library a charge's): by distance and kind of ground, the dust the blast wind lifts from a square metre, its arrival, duration and layer top.
-  A front may also throw the air near the ground (`ahead`, `up` by distance): then its dust is not lifted over the wind's time but cut from the ground as the front passes, and a hump that runs along under it lifts it over a crest. The law and the reference:
-  `docs/design/nuclear-wave.md`, `wave-passport.md`; in the shaders `thrown.glsl` (height, edge, the hump), `wave.csh` (the dust), `hurl.csh` (its motion, whirls, weight and drag).
+  A front may also throw the air near the ground (`ahead`, `up` by distance): then its dust is not lifted over the wind's time but stands up to one law's height as the front passes. The law and the reference:
+  `docs/design/nuclear-wave.md`, `wave-passport.md`; in the shaders `bank.glsl` (the shape), `thrown.glsl` (what the matter does with it), `wave.csh` (the dust), `hurl.csh` (its motion, whirls, weight and drag).
 - **Unevenness**: a weight by direction (for the wave: by place on the ground) from an integer hash of the seed, the same on every client. Where
   a ball throws more it reaches farther, not denser (radius × weight^⅓): a denser patch inside opaque matter is not seen. On the ground more is
   denser. presentation.

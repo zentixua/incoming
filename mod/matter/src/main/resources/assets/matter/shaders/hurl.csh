@@ -7,8 +7,8 @@ layout(binding = 9) uniform sampler3D NOISE;
 #define FIELDS
 #include bank
 #include thrown
-// What a front that throws does to the air as it passes: while its ring is over a place, it sets the air of the layer going ahead and whirling, once; then a hump runs along under the layer, which lifts the dust from the foot of the face
-// over the crest and lets it down behind. After that the layer tears and settles by the air's own law, under the weight of its dust and its drag on the ground
+// What a front that throws does to the air as it passes: while its ring is over a place, it sets the air of the layer going ahead and whirling, once, and moves its lumps on a little (rides).
+// No air lifts the dust: it is stamped to its height (bank.glsl, wave.csh). After that the layer tears and settles by the air's own law, under the weight of its dust and its drag on the ground
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(binding = 2) uniform sampler3D S;
 // presentation: AHEAD, UP: speed of the ring's air in parts of the throw; WHIRLS: of its whirls; GRIP: the share of it the air takes in a step; DRAG: how fast the dusty layer loses its way, by the time the wind blows

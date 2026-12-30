@@ -1,5 +1,5 @@
 // The one shape of a front's dust, m over the ground, so many metres behind its edge. Who draws, stamps, lifts or keeps it asks here and nowhere else. FIELDS: the noise's tile (NOISE) is there, for field().
-// presentation: the numbers were agreed by the eye with the series; by a crest of 25 m
+// presentation: the numbers were agreed by the eye with the reference; by a crest of 25 m
 #ifndef RISES
 #define RISES 38.                                                     // how far behind the edge, m, the face is at the crest: by the way and not by the time, or a quicker front had a flatter face
 #define STEEP 4.5                                                     // by which power of its height: dust stands up as a wall to 14 to 17 m of 25 and only then goes round to the crest

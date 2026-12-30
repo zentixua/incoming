@@ -10,7 +10,7 @@ uniform float TROD;                                                 // 1: anothe
 #define GOES_ .2                                                      // presentation: share of the front's speed at which a lump goes along while it climbs; the front runs out from under it
 #endif
 #ifndef GOESUP
-#define GOESUP 1.3                                                    // throws in which a lump goes up all of it: fast at the foot, at a fifth of that by the crest, as measured in the series
+#define GOESUP 1.3                                                    // throws in which a lump goes up all of it: fast at the foot, at a fifth of that by the crest, as measured in the reference
 #endif
 #ifndef HANDS
 #define HANDS 110.                                                    // the way from the eye, m, at which the roll takes over from the grains, and half the way it takes
