@@ -94,17 +94,17 @@ class TerrainTilesTest {
             kids[k] = new TerrainTiles.Columns();
             for (int i = 0; i < n * n; i++) {
                 if (k == 3) continue; // southeast is empty
-                // height encodes the child (8000·k) and the cell number (row·64 + column)
-                kids[k].set(i, new TerrainSource.Column(k * 8000 + i % 8000, MapColor.STONE, 0));
+                // height encodes the child (500·k) and the cell number (row·64 + column, modulo 500)
+                kids[k].set(i, Column.pack(k * 500 + i % 500, MapColor.STONE.id, 0));
             }
         }
         TerrainTiles.Columns c = TerrainTiles.compose(kids);
         // pixel (0, 0) - cell (1, 1) of the northwestern child
-        assertEquals(n + 1, c.height[0]);
+        assertEquals(n + 1, Column.height(c.at[0]));
         // pixel (40, 0) - cell (81 − 64 = 17, 1) northeast
-        assertEquals(8000 + n + 17, c.height[40]);
+        assertEquals(500 + n + 17, Column.height(c.at[40]));
         // pixel (0, 40) - cell (1, 17) southwestern
-        assertEquals(16000 + (17 * n + 1) % 8000, c.height[40 * n]);
+        assertEquals(1000 + (17 * n + 1) % 500, Column.height(c.at[40 * n]));
         assertFalse(c.has(40 * n + 40), "an empty child has a hole");
         assertEquals(3 * n * n / 4, c.filled);
     }
@@ -114,9 +114,9 @@ class TerrainTilesTest {
     void urgencyOrder() {
         long s = 1_000_000_000L, now = 1000 * s;
         TerrainTiles.Columns full = new TerrainTiles.Columns();
-        for (int i = 0; i < TerrainTiles.SIZE * TerrainTiles.SIZE; i++) full.set(i, new TerrainSource.Column(64, MapColor.GRASS, 0));
+        for (int i = 0; i < TerrainTiles.SIZE * TerrainTiles.SIZE; i++) full.set(i, Column.pack(64, MapColor.GRASS.id, 0));
         TerrainTiles.Columns partial = new TerrainTiles.Columns();
-        partial.set(0, new TerrainSource.Column(64, MapColor.GRASS, 0));
+        partial.set(0, Column.pack(64, MapColor.GRASS.id, 0));
         long never = Long.MAX_VALUE;
         assertEquals(-1, TerrainTiles.urgency(true, 0, true, null, never, now), "under construction");
         assertEquals(0, TerrainTiles.urgency(false, 0, false, null, never, now), "not yet built");
@@ -141,14 +141,14 @@ class TerrainTilesTest {
         // southeast child rebuilt: half without data, half above
         parent.putQuarter(3, filled((x, z) -> x < n / 2 ? Integer.MIN_VALUE : 40));
         assertEquals(n * n - n * n / 8, parent.filled, "a quarter has half holes");
-        assertEquals(1, parent.height[0]);
-        assertEquals(2, parent.height[n - 1]);
-        assertEquals(3, parent.height[(n - 1) * n]);
+        assertEquals(1, Column.height(parent.at[0]));
+        assertEquals(2, Column.height(parent.at[n - 1]));
+        assertEquals(3, Column.height(parent.at[(n - 1) * n]));
         assertFalse(parent.has(n / 2 * n + n / 2), "southeast, western half - hole");
-        assertEquals(40, parent.height[n * n - 1]);
+        assertEquals(40, Column.height(parent.at[n * n - 1]));
         parent.putQuarter(3, kids[3]);
         assertTrue(parent.complete(), "the holes are closed again");
-        assertEquals(4, parent.height[n * n - 1]);
+        assertEquals(4, Column.height(parent.at[n * n - 1]));
     }
 
     /** A rebuilt tile is painted anew when next drawn, and so are its southern neighbour, shaded by its last row, and the larger tiles over it with theirs; no other is. */
@@ -199,7 +199,7 @@ class TerrainTilesTest {
         // incomplete child: fresh - good (the source would give the same holes), it's time to ask again - first he
         TerrainTiles.Tile[] partial = kids(now - s);
         partial[2].columns = new TerrainTiles.Columns();
-        partial[2].columns.set(0, new TerrainSource.Column(64, MapColor.GRASS, 0));
+        partial[2].columns.set(0, Column.pack(64, MapColor.GRASS.id, 0));
         assertEquals(TerrainTiles.Kids.READY, TerrainTiles.kids(partial, never, now));
         partial[2].builtAt = now - 31 * s;
         assertEquals(TerrainTiles.Kids.REFRESHING, TerrainTiles.kids(partial, never, now), "incomplete after 30 s");
@@ -231,7 +231,7 @@ class TerrainTilesTest {
         for (int z = 0; z < n; z++) {
             for (int x = 0; x < n; x++) {
                 int y = h.at(x, z);
-                if (y != Integer.MIN_VALUE) c.set(z * n + x, new TerrainSource.Column(y, MapColor.GRASS, 0));
+                if (y != Integer.MIN_VALUE) c.set(z * n + x, Column.pack(y, MapColor.GRASS.id, 0));
             }
         }
         return c;
@@ -285,9 +285,9 @@ class TerrainTilesTest {
         TerrainSource.Reader reader = new TerrainSource.Reader() {
             @Nullable
             @Override
-            public TerrainSource.Column column(int x, int z) {
+            public int column(int x, int z) {
                 reads[0]++;
-                return null;
+                return 0;
             }
 
             @Override
@@ -313,7 +313,7 @@ class TerrainTilesTest {
         TerrainSource.Reader reader = new TerrainSource.Reader() {
             @Nullable
             @Override
-            public TerrainSource.Column column(int x, int z) {
+            public int column(int x, int z) {
                 throw new StackOverflowError();
             }
 
@@ -416,10 +416,10 @@ class TerrainTilesTest {
         List<int[]> reads = new ArrayList<>();
         TerrainSource.Reader reader = new TerrainSource.Reader() {
             @Override
-            public TerrainSource.Column column(int x, int z) {
+            public int column(int x, int z) {
                 clock[0]++;
                 reads.add(new int[] {x, z});
-                return new TerrainSource.Column(70, MapColor.STONE, 0);
+                return Column.pack(70, MapColor.STONE.id, 0);
             }
 
             @Override
@@ -482,11 +482,11 @@ class TerrainTilesTest {
         TerrainSource.Reader reader = new TerrainSource.Reader() {
             @Nullable
             @Override
-            public TerrainSource.Column column(int x, int z) {
+            public int column(int x, int z) {
                 clock[0]++;
                 reads[0]++;
                 // chunk (0, 0) - blocks 0...15: the client does not have it before arrival
-                return x < 16 && z < 16 && !chunkHere[0] ? null : new TerrainSource.Column(64, MapColor.GRASS, 0);
+                return x < 16 && z < 16 && !chunkHere[0] ? 0 : Column.pack(64, MapColor.GRASS.id, 0);
             }
 
             @Override
