@@ -596,17 +596,14 @@ public final class FxQuads implements SmokeTubes.Out {
             com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + RECT_UNIT);
             org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, rect);
             com.mojang.blaze3d.platform.GlStateManager._activeTexture(unit);
-            com.mojang.blaze3d.shaders.Uniform.uploadInteger(com.mojang.blaze3d.shaders.Uniform.glGetUniformLocation(s.getId(), "HalfRect"), RECT_UNIT);
             for (int i = 0; i < 4; i++) org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL30.GL_CLIP_DISTANCE0 + i);
         }
         if (split > 0) {
-            // tile cuts on their own unit, the unit into the program on every bind (Veil recompiles programs;
-            // OpenAir.bind)
+            // tile cuts on their own unit
             int unit = com.mojang.blaze3d.platform.GlStateManager._getActiveTexture();
             com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + CUT_UNIT);
             org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, cut);
             com.mojang.blaze3d.platform.GlStateManager._activeTexture(unit);
-            com.mojang.blaze3d.shaders.Uniform.uploadInteger(com.mojang.blaze3d.shaders.Uniform.glGetUniformLocation(s.getId(), "HalfCut"), CUT_UNIT);
         }
     }
 

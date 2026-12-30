@@ -18,6 +18,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.scene.Scene;
 import ua.zentix.scene.view.LateWeather;
 import ua.zentix.scene.view.LodDepth;
+import ua.zentix.scene.view.OwnShader;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.SeeThrough;
 import ua.zentix.scene.view.ShaderPack;
@@ -41,7 +42,11 @@ import java.io.IOException;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Effects layer: smoke, dust, fire, sparks, flashes ({@link FxPool}) and all far rendering ({@link FarRenderer}, with
@@ -78,6 +83,10 @@ public final class FxLayer {
     private static int rehearsed;
     /** The passes in turn: the quads and a source's probe; smoke at half resolution; the glow; light on the world; the balls; the mist round them; the ring on water. */
     private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, NUKE_PASS = 4, RINGS_PASS = 5, WATER_PASS = 6, SIGHT_PASS = 7, PASSES = 8;
+    /** The programs each pass drew with; a pass runs again when another mod has replaced one of them ({@link OwnShader}). */
+    private static final List<Set<OwnShader>> DREW = Stream.generate(() -> (Set<OwnShader>) new HashSet<OwnShader>()).limit(PASSES).toList();
+    /** The pass that ran again last: the next search begins behind it. */
+    private static int repeated;
 
     /**
      * Layer frame time on the render thread (collection, sorting, submission) per second: the sum, the longest; the
@@ -102,71 +111,73 @@ public final class FxLayer {
     /** Mod bus: layer shaders and scene depth (again on resource reload). */
     public static void registerShaders(RegisterShadersEvent e) {
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx"), FxQuads.FORMAT), s -> {
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx"), FxQuads.FORMAT, LayerUnits.ALL), s -> {
                 shader = s;
                 rehearsed = 0;
+                OwnShader.warmed = false;
+                DREW.forEach(Set::clear);
             });
         } catch (IOException ex) {
             shader = null;
             Incoming.LOG.error("Effects layer shader failed to load: no smoke, fire, mushroom cloud or far rendering", ex);
         }
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_probe"), SourceProbes.FORMAT), s -> SourceProbes.shader = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_probe"), SourceProbes.FORMAT, LayerUnits.ALL), s -> SourceProbes.shader = s);
         } catch (IOException ex) {
             SourceProbes.shader = null;
             Incoming.LOG.error("Source probe shader failed to load: glare of hidden distant fire is not dimmed", ex);
         }
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_rings"), DefaultVertexFormat.POSITION), RingPass::loaded);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_rings"), DefaultVertexFormat.POSITION, LayerUnits.ALL), RingPass::loaded);
         } catch (IOException ex) {
             RingPass.shader = null;
             Incoming.LOG.error("Condensation ring shader failed to load: no mist round a nuclear burst", ex);
         }
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_water"), DefaultVertexFormat.POSITION), s -> WaterDecal.shader = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_water"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> WaterDecal.shader = s);
         } catch (IOException ex) {
             WaterDecal.shader = null;
             Incoming.LOG.error("Water decal shader failed to load: no dark blast ring on water", ex);
         }
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke_ball"), DefaultVertexFormat.POSITION), s -> NukePass.ball = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke"), DefaultVertexFormat.POSITION), s -> NukePass.frame = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_nuke_ball"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> NukePass.ball = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_nuke"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> NukePass.frame = s);
         } catch (IOException ex) {
             NukePass.ball = NukePass.frame = null;
             Incoming.LOG.error("Nuclear light shaders failed to load: no fireball, no light of it on the world", ex);
         }
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke_shadow"), DefaultVertexFormat.POSITION), s -> BallShadow.rays = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke_soft"), DefaultVertexFormat.POSITION), s -> BallShadow.soft = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke_hand"), DefaultVertexFormat.POSITION), s -> NukePass.hand = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_nuke_shadow"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> BallShadow.rays = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_nuke_soft"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> BallShadow.soft = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_nuke_hand"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> NukePass.hand = s);
         } catch (IOException ex) {
             BallShadow.rays = BallShadow.soft = null;
             Incoming.LOG.error("Shaders of the nuclear ball's shadows failed to load: its light has none", ex);
         }
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_heat"), DefaultVertexFormat.POSITION), s -> HeatPass.shader = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_heat"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> HeatPass.shader = s);
         } catch (IOException ex) {
             HeatPass.shader = null;
             Incoming.LOG.error("Heat pass shader failed to load: no light of blasts and fire on the world, no heat shimmer", ex);
         }
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_heat_shadow"), DefaultVertexFormat.POSITION), s -> HeatPass.shadowShader = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_heat_shadow"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> HeatPass.shadowShader = s);
         } catch (IOException ex) {
             HeatPass.shadowShader = null;
             Incoming.LOG.error("Heat pass shadow shader failed to load: fire light on the world without shadows", ex);
         }
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_bloom_down"), DefaultVertexFormat.POSITION), s -> FxBloom.down = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_bloom_up"), DefaultVertexFormat.POSITION), s -> FxBloom.up = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_bloom_gather"), DefaultVertexFormat.POSITION), s -> FxBloom.gather = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_bloom"), DefaultVertexFormat.POSITION), s -> FxBloom.out = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_bloom_down"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> FxBloom.down = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_bloom_up"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> FxBloom.up = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_bloom_gather"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> FxBloom.gather = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_bloom"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> FxBloom.out = s);
         } catch (IOException ex) {
             FxBloom.down = FxBloom.up = FxBloom.gather = FxBloom.out = null;
             Incoming.LOG.error("Effects bloom shaders failed to load: fire, flashes and rocket flames without bloom", ex);
         }
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_half_depth"), DefaultVertexFormat.POSITION), s -> HalfPass.depthShader = s);
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_half_composite"), DefaultVertexFormat.POSITION), s -> HalfPass.composite = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_half_depth"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> HalfPass.depthShader = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_half_composite"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> HalfPass.composite = s);
         } catch (IOException ex) {
             HalfPass.depthShader = HalfPass.composite = null;
             Incoming.LOG.error("Half-resolution smoke shaders failed to load: smoke at full resolution", ex);
@@ -290,7 +301,8 @@ public final class FxLayer {
         heat.eye(FarRenderer.flamesAtEye() + ua.zentix.incoming.client.nuclear.FireStorms.eye(sky.camera(), air));
         FarView view = sky.exposed(Sight.exposure(sky.ambient(), heat.atEye()));
         heat.exposure = view.exposure();
-        int warmup = rehearsed;
+        int warmup = rehearsed < PASSES ? rehearsed : FxViews.secondary() ? PASSES : replaced();
+        OwnShader.watch(warmup < PASSES ? DREW.get(warmup) : null);
         // far-model atlas with all meshes in video memory, before the frame is collected (warm-up restarts the atlas)
         if (warmup == QUADS_PASS) FarRenderer.warmup();
         FRUSTUM.set(FarDraw.viewProjection(e, view.camera(), VIEW_PROJECTION));
@@ -440,7 +452,7 @@ public final class FxLayer {
             s.safeGetUniform("FxGlowPass").set(0f, 1f);
             // soft smoke with no detail finer than two pixels at half resolution, the rest in order at full (HalfPass)
             boolean quads = QUADS.prepare();
-            if (quads) TubePass.bind(s);
+            if (quads) TubePass.bind();
             if (quads) HalfPass.draw(QUADS, s, scene, VIEW_PROJECTION, GlStateManager.Viewport.width(), GlStateManager.Viewport.height());
             s.safeGetUniform("FxGlowPass").set(0f, 1f);
             LayerTimes.mark(LayerTimes.Pass.QUADS);
@@ -458,7 +470,14 @@ public final class FxLayer {
             FarDraw.end();
         }
         long spent = System.nanoTime() - start;
+        OwnShader.watch(null);
         if (warmup < PASSES) {
+            if (rehearsed == PASSES) {
+                Incoming.LOG.info("Effects layer: warm-up {} of {} again, a program was replaced, {} ms", warmup + 1, PASSES, String.format(Locale.ROOT, "%.1f", spent / 1e6));
+                // one that did not draw this time either will not the next time
+                DREW.get(warmup).removeIf(OwnShader::stale);
+                return;
+            }
             rehearsed = warmup + 1;
             Incoming.LOG.info("Effects layer: warm-up {} of {}, {} ms", rehearsed, PASSES, String.format(Locale.ROOT, "%.1f", spent / 1e6));
             return;
@@ -473,6 +492,17 @@ public final class FxLayer {
             cleanMax = spent;
             cleanCpu = cpuNanos() - cpu;
         }
+    }
+
+    /** The next pass with a program that has not drawn since it was replaced, once they stay as they are; {@link #PASSES}: none. */
+    private static int replaced() {
+        if (!OwnShader.settled()) return PASSES;
+        for (int i = 1; i <= PASSES; i++) {
+            int pass = (repeated + i) % PASSES;
+            if (DREW.get(pass).stream().anyMatch(OwnShader::stale)) return repeated = pass;
+        }
+        OwnShader.warmed = true;
+        return PASSES;
     }
 
     /** A profile without darkness or foam. */
