@@ -60,7 +60,7 @@ import ua.zentix.incoming.nuclear.world.ThermalShadow;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.Loadout;
-import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.VirtualFlights;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
@@ -2674,7 +2674,7 @@ public final class NuclearGameTests {
     public static void scheduledStrikeSavesAndClears(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 target = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
-        h.assertTrue(NuclearStrikes.launch(level, target, true, Loadout.Nuke.DEFAULT.yieldKt(), Loadout.Nuke.DEFAULT.airBurst(), null), "remote launch failed");
+        h.assertTrue(NuclearStrikes.launch(level, target, true, Loadout.Nuke.DEFAULT.yieldKt(), Loadout.Nuke.DEFAULT.airBurst(), null, null, IncomingConfig.SERVER.nukeFlightTime.get(), 0, null), "remote launch failed");
         List<NuclearEvents.ScheduledStrike> scheduled = NuclearEvents.get(level).scheduled();
         h.assertTrue(scheduled.size() == 1, "scheduled strikes: " + scheduled.size());
         NuclearEvents.ScheduledStrike s = scheduled.getFirst();
@@ -2717,7 +2717,7 @@ public final class NuclearGameTests {
         Vec3 target = Vec3.atBottomCenterOf(h.absolutePos(CENTER).offset(1500, 0, -1500));
         ChunkPos ground = new ChunkPos(BlockPos.containing(target));
         h.assertFalse(ua.zentix.incoming.util.Terrain.ready(level, ground.x, ground.z), "the explosion site is not fresh");
-        h.assertTrue(NuclearStrikes.launchFrom(level, target, 15, true, null, 0, null), "launch failed");
+        h.assertTrue(NuclearStrikes.launchFrom(level, target, false, 15, true, null, 0, null, IncomingConfig.SERVER.nukeFlightTime.get(), 0, null), "launch failed");
         long detonate = NuclearEvents.get(level).scheduled().getFirst().detonateTime();
         java.util.UUID groundKey = new java.util.UUID(0L, NuclearEvents.get(level).scheduled().getFirst().id());
         int[] tick = {0}, readyAt = {-1}, aroundAt = {-1};
@@ -2849,7 +2849,7 @@ public final class NuclearGameTests {
         Vec3 launcher = Vec3.atBottomCenterOf(h.absolutePos(CENTER.west(28)));
         Vec3 target = Vec3.atBottomCenterOf(h.absolutePos(CENTER.west(28)).west(500));
         // looks west (yaw 90), towards the target - the missile launches in 30 blocks behind, to the east, on the site
-        h.assertTrue(NuclearStrikes.launchFrom(level, target, 15, true, launcher, 90, null), "launch failed");
+        h.assertTrue(NuclearStrikes.launchFrom(level, target, false, 15, true, launcher, 90, null, IncomingConfig.SERVER.nukeFlightTime.get(), 0, null), "launch failed");
         h.assertTrue(NuclearEvents.get(level).scheduled().size() == 1, "hit not recorded");
         // the timer can be canceled immediately: a complete explosion is not needed in the test world, the rocket flies on its own
         NuclearStrikes.resetForTest(level);
@@ -2875,7 +2875,7 @@ public final class NuclearGameTests {
         ServerLevel level = h.getLevel();
         Vec3 launcher = Vec3.atBottomCenterOf(h.absolutePos(CENTER.west(28)));
         Vec3 target = launcher.add(-500, 0, 0);
-        h.assertTrue(NuclearStrikes.launchFrom(level, target, 15, true, launcher, 90, null), "launch ICBM failed");
+        h.assertTrue(NuclearStrikes.launchFrom(level, target, false, 15, true, launcher, 90, null, IncomingConfig.SERVER.nukeFlightTime.get(), 0, null), "launch ICBM failed");
         IcbmEntity icbm = level.getEntitiesOfClass(IcbmEntity.class, new net.minecraft.world.phys.AABB(launcher, launcher).inflate(64)).getFirst();
         Loadout.Nuke warhead = new Loadout.Nuke(15, true, true);
         Vec3 rail = Vec3.atCenterOf(h.absolutePos(CENTER)).add(0, 1, 0);
@@ -2896,7 +2896,7 @@ public final class NuclearGameTests {
         StrikeGameTests.afterTest(h, unwatch);
         int icbmId = NuclearEvents.get(level).scheduled().getFirst().id();
 
-        ServerActions.clearAll(level.getServer(), false, "check");
+        StandDown.clearAll(level.getServer(), false, "check");
         // numbers are not exact: the shutdown removes everything in the world, and it contains shells and the launcher of the previous batch
         h.assertTrue(lines.size() == 1 && lines.getFirst().startsWith("Clear — check: projectiles ") && lines.getFirst().contains(", launchers ")
                 && !lines.getFirst().contains("ICBM"), "normal hang up line: " + lines);
@@ -2908,7 +2908,7 @@ public final class NuclearGameTests {
         h.assertTrue(conventionalOnRail.isRemoved() && conventionalVirtual.isRemoved()
                 && !VirtualFlights.get(level).flights().contains(conventionalVirtual), "a regular release did not remove conventional missiles");
 
-        ServerActions.clearAll(level.getServer(), true, "check");
+        StandDown.clearAll(level.getServer(), true, "check");
         h.assertTrue(lines.size() == 2 && lines.get(1).startsWith("Clear with nukes — check: projectiles ")
                 && lines.get(1).contains("ICBM #" + icbmId + " (15 kt at "), "nuclear clear line: " + lines);
         h.assertTrue(icbm.isRemoved() && NuclearEvents.get(level).scheduled().isEmpty(), "nuclear shutdown did not cancel ICBM");

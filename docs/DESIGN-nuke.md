@@ -848,7 +848,7 @@ No per-tick per-event packets. Blocks use standard section-change packets.
 ```
 nuclear/
   model/     BlastModel, HobBlast, BlastInjury, ArrivalTable, FireballModel, CloudModel, ThermalModel,
-             PromptRadiationModel, FalloutModel, CraterModel, Yield (+ presets)       ← shared code, unit tests
+             PromptRadiationModel, FalloutModel, CraterModel, Yield                   ← shared code, unit tests
   Warhead, NuclearWarhead                                                            ← detonation: event, packets, immediate effects
   NuclearEvents (SavedData: Detonation, ScheduledStrike), NuclearTicker (LevelTickEvent)
   world/     ScarQueue, ChunkScar (attachment), ColumnScar, BlockResponse, TreeFall,

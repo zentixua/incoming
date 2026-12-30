@@ -58,6 +58,7 @@ import ua.zentix.incoming.client.nuclear.Geiger;
 import ua.zentix.incoming.client.nuclear.NukeFlash;
 import ua.zentix.incoming.client.nuclear.NukeRenderer;
 import ua.zentix.incoming.client.nuclear.NukeSky;
+import ua.zentix.incoming.client.nuclear.NukeSounds;
 import ua.zentix.incoming.client.render.DebrisRenderer;
 import ua.zentix.incoming.client.render.FarModels;
 import ua.zentix.incoming.client.render.FixedLauncherRenderer;
@@ -100,7 +101,10 @@ public final class IncomingClient {
         modBus.addListener(WeaponModels::baked);
         modBus.addListener(IncomingClient::keys);
         modBus.addListener(IncomingClient::layers);
-        modBus.addListener((net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent e) -> ClientSounds.engineLoaded());
+        modBus.addListener((net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent e) -> {
+            ClientSounds.engineLoaded();
+            NukeSounds.engineLoaded();
+        });
         ClientSounds.init();
         modBus.addListener(Fx::registerProviders);
         modBus.addListener(FxLayer::registerShaders);

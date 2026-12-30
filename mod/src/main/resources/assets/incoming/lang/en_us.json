@@ -277,8 +277,6 @@
   "incoming.nuke.burst.ground": "ground burst",
   "incoming.nuke.delayed": "Nuclear burst any moment",
   "incoming.nuke.detected": "An ICBM has been launched somewhere",
-  "incoming.yield.tactical": "(tactical)",
-  "incoming.yield.hiroshima": "(Hiroshima)",
   "incoming.geiger.rate": "☢ %s",
   "incoming.geiger.dose": "Dose: %s Gy",
   "incoming.unit.usv_h": "%s µSv/h",

@@ -67,7 +67,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - Speed of a dense city: benches `-PgametestOnly=nuke_city_lag` (chunks in view still whole behind the front) and
   `nuke_city_cost` (ms a chunk of one thread; a faster solver keeps the digests). The log's "Ruin cost" has the plans
   by overpressure and the fractures solved.
-- `RuinWorkers` code (`Blast`, `Collapse`, `RuinPlanner.finish`) never calls world or block code; block properties
+- `RuinWorkers` code (`Blast`, `Collapse`, `RuinPlanner.finish`) never calls world or block code (parsing a chunk from the disk does, as vanilla's own background loading); block properties
   come from `Blast.Props`, filled by the server from palettes (`Blast.publish`). Guarded by
   `backgroundSolversCallNoWorld` (bytecode walk), `backgroundPlanMatchesServerPlan`, `diskPlanMatchesMemoryPlan`. A plan
   running > 600 ticks is abandoned and planned on the server thread.
@@ -119,7 +119,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - Prebuilds ruins during ICBM flight under `WorkScheduler.PREP_SHARE`; a detonation discards the background layout
   unawaited (`handOff`). Preparation loads nothing into the world (the server thread cannot plan a zone in a flight).
 - Outside memory: disk in wave order (`DiskShots`), only final-block chunks (`DiskStatus.State.blocksFinal`); missing
-  heightmaps (editor maps) are primed from blocks (`DiskShots.Read.primed`, `Read.cost`). Disk planning continues after
+  heightmaps (editor maps) are primed from blocks where the chunk is read (`DiskShots.prime`, background). Disk planning continues after
   detonation on half the pool.
 - Chunks leave memory in flight (a player walks off, an earlier strike's settlement lets go). What a cursor passed as "in memory"
   is then read from disk (`far`: the window at the cursor; `Prep.left`: what the near preparation gave up or lost, in its place of the wave's
