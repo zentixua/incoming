@@ -505,4 +505,18 @@ class ManeuverLawTest {
     static double angle(Vec3 a, Vec3 b) {
         return Math.toDegrees(Math.atan2(a.cross(b).length(), a.dot(b)));
     }
+
+    /** Headings wrap as the game wraps them, to the last bit: within one turn, where the shortcut is, at its edges and beyond. */
+    @Test
+    void headingsWrapAsTheGameDoes() {
+        SplittableRandom r = new SplittableRandom(1);
+        double[] edges = {0, -0.0, 180, -180, 360, -360, 540, -540, 720, Math.nextDown(180.0), Math.nextUp(180.0), Math.nextDown(360.0), Math.nextUp(360.0),
+                Double.NaN, Double.POSITIVE_INFINITY};
+        for (int i = 0; i < 100_000 + 2 * edges.length; i++) {
+            double d = i < 2 * edges.length ? (i % 2 == 0 ? 1 : -1) * edges[i / 2] : r.nextDouble(-1000, 1000);
+            float f = (float) d;
+            assertEquals(Double.doubleToLongBits(Mth.wrapDegrees(d)), Double.doubleToLongBits(FlightController.wrapDegrees(d)), () -> "double " + d);
+            assertEquals(Float.floatToIntBits(Mth.wrapDegrees(f)), Float.floatToIntBits(FlightController.wrapDegrees(f)), () -> "float " + f);
+        }
+    }
 }
