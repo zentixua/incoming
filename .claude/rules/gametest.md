@@ -71,6 +71,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   runs minutes ahead and load pacing measures nothing (`RuinSettleScaleGameTests`).
 - Never measure wall time on CI (shared runners stall): use counting clocks `WorkClock.counting` (1 unit = 1 ms) for
   queue budgets and wherever the result depends on how work splits across ticks.
+- Chunk generation begins with a read from disk that ends on the server's thread: ask the chunk's state (`getPersistedStatus`), never count ticks.
 - When the outcome depends on when background work lands, finish it every tick with `BackgroundSettle.settle` (zone and
   settlement layouts, chunk I/O, `RuinWorkers`, then `InstantChunks.settle`), counting clocks (shared and
   `NuclearPrep.useClockForTest`) and `work.OpenLoadPace`; its 60 s wall limit only catches hangs. At 50 ms/tick,
