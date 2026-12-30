@@ -426,7 +426,8 @@ public final class TerrainTiles {
             }
         }
         // the player waits for the zone in the sight: its tiles are asked for each tick, as many at once as the source reads. Two in ten ticks made it wait 6-12 s
-        if (prefetching && far != null && !far.broken && far.source.offThread() && rests != null) request(current, far, sightKeys(rests), true, jobLimit(false, far.source.parallelism()));
+        // beside those round the player: Distant Horizons may never answer these, and with every place taken the sight's own were not even asked for
+        if (prefetching && far != null && !far.broken && far.source.offThread() && rests != null) request(current, far, sightKeys(rests), true, PREFETCH_JOBS + jobLimit(false, far.source.parallelism()));
         // Chunk layer is game-thread-only: partial reads each tick under a clock deadline; no remote or map means no work.
         if (!prefetching) return;
         long deadline = System.nanoTime() + PREFETCH_TICK_NS;
