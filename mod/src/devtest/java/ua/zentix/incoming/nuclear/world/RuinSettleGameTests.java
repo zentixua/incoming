@@ -787,7 +787,8 @@ public final class RuinSettleGameTests {
         settle.work(level, events, clock);
         gate.countDown();
         h.assertTrue(settle.awaitLayoutForTest(60_000), "the layout hangs");
-        h.assertTrue(write.isCompletedExceptionally(), "the write did not fail");
+        // the pass hears of the write before the write's own future does: a moment may lie between
+        h.assertTrue(write.handle((done, e) -> e != null).completeOnTimeout(false, 10, java.util.concurrent.TimeUnit.SECONDS).join(), "the write did not fail");
         h.assertTrue(layouts[0] == 1, "the failed write stopped the layout");
         clock.start(3_000_000);
         settle.work(level, events, clock);
@@ -931,6 +932,8 @@ public final class RuinSettleGameTests {
         int[] thrown = {0};
         java.util.function.Consumer<net.neoforged.neoforge.event.level.ExplosionEvent.Detonate> broken = e -> {
             if (e.getLevel() != level || !(e.getExplosion() instanceof ua.zentix.incoming.api.ClaimQuery)) return;
+            // no other's question, as of a house an earlier test left falling: it would stop the server
+            if (e.getAffectedBlocks().stream().noneMatch(b -> new ChunkPos(b).equals(target))) return;
             thrown[0]++;
             throw new IllegalStateException("test: the ruins cannot be made");
         };
