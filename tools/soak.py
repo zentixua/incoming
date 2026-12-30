@@ -337,7 +337,8 @@ class Soak:
                 subprocess.run(["jcmd", java[0], "GC.run"], capture_output=True)
                 time.sleep(2)
             info = subprocess.run(["jcmd", java[0], "GC.heap_info"], capture_output=True, text=True).stdout
-            out.append(int(re.search(r"used (\d+)K", info)[1]) // 1024)
+            used = re.search(r"used (\d+)K", info)
+            out.append(int(used[1]) // 1024 if used else None)  # the client did not answer in time
         return out
 
     def settle(self):
@@ -379,6 +380,8 @@ class Soak:
             time.sleep(1)
             if skipped() == before:
                 break
+        else:
+            say("the heap of the next row counts the dead too: Java skipped every collection")
         (RUN / f"{self.n:02d}.histo").write_text(histo)
         total = re.search(r"^Total\s+(\d+)\s+(\d+)", histo, re.M)
         status = pathlib.Path(f"/proc/{self.pid()}/status").read_text()
@@ -429,13 +432,13 @@ class Soak:
 
 
 def table(d):
-    print("| hour | after | rounds fired | heap, MB | mod's own objects, KB | threads | chunks | tickets | entities | tick avg / 95 % / worst, ms | saved data, KB | world, MB | sent per player, KB/s | clients' heaps, MB |")
-    print("|" + "---|" * 14)
+    print("| hour | after | rounds fired | heap, MB | mod's own objects, KB | threads | chunks | tickets | entities | tick avg / 95 % / worst, ms | saved data, KB | world, MB | sent per player, KB/s | clients' heaps, MB | left worlds kept |")
+    print("|" + "---|" * 15)
     for line in open(pathlib.Path(d) / "soak.jsonl"):
         r = json.loads(line)
         p = r["play"] or r["rest"]
         print(f"| {r['hour']} | {r['at']} | {r['fired']} | {r['heap_mb']} | {r['ours_kb']} | {r['threads']} | {r['chunks']} | {r['tickets']} | {r['entities']} | {p['avg']} / {p['p95']} / {p['worst']} "
-              f"| {r['data_kb']} | {r['world_mb']} | {r['sent_kbs'] or ''} | {' '.join(map(str, r.get('clients_mb', [])))} |")
+              f"| {r['data_kb']} | {r['world_mb']} | {r['sent_kbs'] or ''} | {' '.join(map(str, r.get('clients_mb', [])))} | {' '.join(map(str, r.get('old_worlds', [])))} |")
 
 
 def main():

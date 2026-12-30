@@ -21,6 +21,10 @@ abstract class OldWorldMixin {
     @Unique
     private static final Set<LevelAccessor> incoming$gone = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
+    /** Worlds this table was asked for after they went: each is told of once. */
+    @Unique
+    private final Set<LevelAccessor> incoming$told = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+
     @Inject(method = "invalidateLevel", at = @At("HEAD"))
     private static void incoming$goes(LevelAccessor level, CallbackInfo ci) {
         incoming$gone.add(level);
@@ -28,6 +32,6 @@ abstract class OldWorldMixin {
 
     @Inject(method = "get", at = @At("HEAD"))
     private void incoming$asked(LevelAccessor level, CallbackInfoReturnable<Object> ci) {
-        if (incoming$gone.remove(level)) Incoming.LOG.warn("OLD WORLD asked for again: {}", level, new Throwable());
+        if (incoming$gone.contains(level) && incoming$told.add(level)) Incoming.LOG.warn("OLD WORLD asked for again: {}", level, new Throwable());
     }
 }

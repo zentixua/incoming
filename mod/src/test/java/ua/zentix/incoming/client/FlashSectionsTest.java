@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client;
 
-import net.minecraft.world.level.LevelAccessor;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.FlashSections.Burst;
 
@@ -15,19 +14,13 @@ class FlashSectionsTest {
         return new Burst(1, 0, 0, 1000, front, sight, false);
     }
 
-    /** Between two worlds the game draws a frame: nothing may work on the old one in it. A server's own world of a single-player game is not the player's. */
+    /** Between two worlds the game draws a frame: nothing may wait for the old one's light in it. */
     @Test
     void aWorldThatIsLeftWaitsForNothing() {
         FlashSections.holdForTest(burst(0, false));
-        FlashSections.left(world(false));
         assertFalse(FlashSections.idle());
-        FlashSections.left(world(true));
+        FlashSections.left();
         assertTrue(FlashSections.idle());
-    }
-
-    private static LevelAccessor world(boolean clientSide) {
-        return (LevelAccessor) java.lang.reflect.Proxy.newProxyInstance(LevelAccessor.class.getClassLoader(), new Class<?>[]{LevelAccessor.class},
-                (p, m, a) -> m.getName().equals("isClientSide") ? clientSide : null);
     }
 
     /** Built sections wait for the server's word, and the word for the builders. */
