@@ -214,7 +214,7 @@ final class MatterWarm {
     private static void lay() {
         int bound = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), frame = GL30C.glGenFramebuffers(), t = MatterGl.flat(GL11C.GL_RGBA8, screen.width, screen.height);
         GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, frame); GL30C.glFramebufferTexture2D(GL30C.GL_DRAW_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, t, 0);
-        MatterLay.lay(screen, 1); GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, bound); GL30C.glDeleteFramebuffers(frame); MatterGl.free(t);
+        MatterLay.lay(screen, 1, screen.width, screen.height); GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, bound); GL30C.glDeleteFramebuffers(frame); MatterGl.free(t);
     }
 
     /** An event has come. What is left of the steps is dropped, once every program has run. */

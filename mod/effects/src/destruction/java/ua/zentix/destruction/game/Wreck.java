@@ -575,10 +575,13 @@ public final class Wreck {
         if (wrong) BlockWindow.stale(level);
         wrong = false;
         shotAt = ticks;
-        Seen after = shot = new Seen(level, centre, SEEN, writer, halted);
+        Seen was = shot, after = shot = new Seen(level, centre, SEEN, writer, halted);
         LongOpenHashSet owed = new LongOpenHashSet();
         for (Change c : changes) if (c.kind != Kind.BITS) owed.add(c.at);
-        orders.addFirst(() -> run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock())));
+        orders.addFirst(() -> {
+            run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock()));
+            was.old();
+        });
     }
 
     private Seen look() {
