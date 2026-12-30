@@ -96,6 +96,6 @@ final class Grains {
     /** What the march asks them. */
     void tell(MatterGl.Program q) {
         float[] w = new float[8 * LEVELS], high = new float[2 * LEVELS]; for (int h = 0; h < 2; h++) if (shown[h] >= 0) { System.arraycopy(windows, 4 * LEVELS * shown[h], w, 4 * LEVELS * h, 4 * LEVELS); System.arraycopy(tops, LEVELS * shown[h], high, LEVELS * h, LEVELS); }
-        GL20C.glUniform4fv(q.at("WINDOWS"), w); GL20C.glUniform1fv(q.at("TOPS"), high); q.f2("SHOWN", shown[0], shown[1]); q.f3("WIDTH", ACROSS, UP, ACROSS); MatterGl.read(12, window);
+        GL20C.glUniform4fv(q.at("WINDOWS"), w); GL20C.glUniform1fv(q.at("TOLDUP"), high); q.f2("SHOWN", shown[0], shown[1]); q.f3("WIDTH", ACROSS, UP, ACROSS); MatterGl.read(12, window);
     }
 }

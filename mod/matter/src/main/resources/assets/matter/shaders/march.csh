@@ -88,7 +88,8 @@ const float AWAY = .4;
 // presentation: the dust a wave throws up is dark within: of what lights it in its own shade it has only so much, light from grain to grain (GRAINS, other matter .78), of the sky's (UNDER) and of what is left deep inside (DEEP_).
 // So its face turned away is dark and its crests alone are lit; by the light of other smoke face and crest were of one tone
 // Close to an eye that stands in it (3 to 14 m) it has all of that last light: there it is brown, not black
-const float GRAINS = .4, UNDER = .4, DEEP_ = .25;
+// What looks at the open sky keeps it (TOPS), and a lump turned to the burst up to so much more of its light (LIT_): the crests alone are lit
+const float GRAINS = .4, UNDER = .4, DEEP_ = .25, TOPS = 1., LIT_ = 1.5;
 // Matter denser than this over the way to the sun, optical depth, shades its folds as if it were as dense as this: the shade goes by the fold's slope. By the whole depth, ten in a cell
 // of a hundred metres, a fold was wholly dark or not at all, and a cloud under a high sun had the spots of camouflage.
 const float HELD = 8.;
@@ -236,16 +237,16 @@ float great(float cell, vec3 p, float dust) { return 0.; }
 #define SELF .32
 #endif
 #ifndef TONED
-#define TONED .7
+#define TONED .5
 #endif
 #ifndef FACED
-#define FACED .66
+#define FACED .4
 #endif
 #ifndef SHUTS
 #define SHUTS .4
 #endif
 #ifndef OPENS
-#define OPENS .9
+#define OPENS .45
 #endif
 const float FULLY = .5;      // FULLY: extinction, 1/m, of dust that shades wholly
 #endif
@@ -347,7 +348,12 @@ void main() {
             // Beside walls the parent does not have all the matter yet: there it is taken as the parent will have it
             // All that lies on the nodes is the parent's there too: by its own a hill's dust kept other lumps to the last moment, and they changed in one frame.
             bool as_ = fract(j + float(i) * .41421) < .0625 * float(br[h].grain) && br[h].par >= 0; if (as_ && !walled(h)) { h = br[h].par; as_ = false; }
-            int n_ = as_ ? br[h].par : h; vec3 lc = (nodeOf(n_, high) + cellsOf(n_, EYE + d * s) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
+            vec3 held = EYE + d * s;       // where the cells are asked
+#if defined(VAST) && !defined(FRONT)
+            // the face of a roll stands before the air has carried its dust up there: what it is made of is asked at its foot
+            { float foot_ = footed(held, fract(j + float(i) * .32471)); if (foot_ < held.y) { held.y = foot_; h = finest(0, held); READ(1); if (h < 0) { s += most - st; continue; } as_ = false; } }
+#endif
+            int n_ = as_ ? br[h].par : h; vec3 lc = (nodeOf(n_, high) + cellsOf(n_, held) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
             vec3 gone = abs(fl.xyz * age) / CELL[br[n_].org.w]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
             float cell = CELL[br[h].org.w].x * (as_ ? 2. : 1.); bool empty_ = fl.w * cell < 1e-5 && room > 1. && !as_;
 #ifdef FRONT
@@ -356,7 +362,7 @@ void main() {
 #endif
             if (empty_) { TICK(clear); s += max(room * acrossOf(d, l), most) - st; continue; }
             bool apart, far_; vec4 a; {
-                vec3 x = EYE + d * s - fl.xyz * age, c = cellsOf(h, x);
+                vec3 x = held - fl.xyz * age, c = cellsOf(h, x);
                 if (age != 0.) {                                // between two solutions the matter goes with its velocity: on from the first, back from the second
                     if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); }
                     if (as_) lc -= fl.xyz * age / CELL[br[n_].org.w] * .5 * NODES; else lc = (nodeOf(h, high) + c * .5) * NODES;
@@ -378,7 +384,7 @@ void main() {
 #endif
             if (g > .02 && !apart) { int up_ = br[h].par;
                 if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }
-                if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
+                if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, held - fl.xyz * age), high, far_), g); READ(1); } }
             float e = a.w;
 #ifdef VAST
             fl.w = mix(fl.w, max(e, min(fl.w, FULL / (size_ * (1. + .4 * smoothstep(7., 12., size_) * (1. - vast_))))), max(vast_, brown(a)));
@@ -496,18 +502,18 @@ void main() {
 #if defined(VAST) && !defined(FRONT)
             for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, min(HUE[b].w, 1.) * (1. - smoothstep(1., 1.3, outOf(b, EYE + d * s, brown(a)))));
 #endif
-            vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
-            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb 
-#ifdef VAST
-                * min(pow(fold, 2. + 3. * dusty(a) * (1. - vast_)), 1.);       // presentation: dust by a ball that lights it brighter than the day is still seen in its billows
-#else
-                * min(fold * fold, 1.);                         // presentation: twice the sky's shade, the fire is behind the folds
-#endif
-                READ(1); }
             float laid = 0.;
 #ifdef VAST
             laid = (1. - vast_) * brown(a);
 #endif
+            vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
+            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb 
+#ifdef VAST
+                * min(pow(fold, 2. + 3. * dusty(a) * (1. - vast_)), 1. + LIT_ * laid);       // presentation: dust by a ball that lights it brighter than the day is still seen in its billows
+#else
+                * min(fold * fold, 1.);                         // presentation: twice the sky's shade, the fire is behind the folds
+#endif
+                READ(1); }
             vec4 ph = whole(phases);
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= mix(.78, GRAINS, laid); ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
@@ -522,7 +528,7 @@ void main() {
             // the wave's dust is known by its colour, dark and brown: smoke and the pale dust of walls keep their light
             last = mix(last, mix(1., DEEP_, smoothstep(3., 14., s)) * LUMPS * mix(min(pow(fold, 9.), 6.), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
 #endif
-            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms * mix(1., UNDER, laid);
+            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms * mix(1., mix(UNDER, TOPS, smoothstep(.25, .8, li.y)), laid);
 #ifdef NIGHT
             if (night > 0.) {     // by night light the eye sees no hue of the matter: brown dust under a blue sky was violet
                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
@@ -554,7 +560,11 @@ void main() {
 #else
     if (any(isnan(C)) || any(isinf(C))) { C = vec3(0); T = 1.; mw = 0.; }
     // the motion is that of the gas at the mean depth: summed over the ray it kept three values through the loop
-    float at = end; vec3 mv = vec3(0); if (mw > 1e-6) { at = md / mw; int b = finest(0, EYE + d * at); if (b >= 0) { mv = textureLod(FLOW, (nodeOf(b, high) + cellsOf(b, EYE + d * at) * .5) * NODES, 0.).xyz; } }
+    float at = end; vec3 mv = vec3(0); if (mw > 1e-6) { at = md / mw; int b = finest(0, EYE + d * at); if (b >= 0) { mv = textureLod(FLOW, (nodeOf(b, high) + cellsOf(b, EYE + d * at) * .5) * NODES, 0.).xyz; } 
+#if defined(VAST) && !defined(FRONT)
+        { vec4 go_ = rolls(EYE + d * at); mv = mix(mv, go_.xyz, go_.w * (1. - grained(EYE + d * at, high).y)); }
+#endif
+    }
     vec4 was = PREV * vec4(d * at - mv * JIT.z, 1.); vec2 pu = vec2(-9.); if (was.w > 0.) pu = was.xy / was.w * .5 + .5 - placeOf(pixel());
     ivec2 q = pixel(); if (max(mw, max(C.r, max(C.g, C.b))) > LEAST && (tileOf(q) & MET) == 0u) atomicOr(tile[tileAt(q)], MET); imageStore(O, q, vec4(C, T)); imageStore(OD, q, vec4(at, end, pu));
 #endif
