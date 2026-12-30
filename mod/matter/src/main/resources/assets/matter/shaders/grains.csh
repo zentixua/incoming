@@ -5,7 +5,7 @@
 #include waves
 #include thrown
 #include torn
-// Grains: what carries the shape of a throwing front's dust below the cells (Grains.java). They lie in the ground round the eye on a lattice that repeats, wake as the face of the roll reaches their height, and go with the
+// Grains: what carries the shape of a throwing front's dust below the cells (Grains.java). They lie in the ground round the eye on a lattice that repeats, wake as its ring passes over them, and go with the
 // solved air. A cell mixes the dust with its neighbours at every step, a grain never does. They give no matter: the cells hold all of it, the grains only say how it lies inside a cell (gather.csh).
 layout(local_size_x = 64) in;
 layout(std430, binding = 3) buffer Grain { uvec4 of[]; };          // place, bits of floats; age in 1/4000 s, 0: asleep | weight, 1/64 | a chance of its own
@@ -46,13 +46,12 @@ void go(uint i) {
         vec2 at = home + period * floor((EYE.xz - home) / period + .5); bool woke = false;
         for (int k = 0; k < WAVES && !woke; k++) {
             vec2 a = at - WAT[k].xy; float r = length(a); if (r >= WAT[k].z) continue;
-            vec4 th = thrown(k, r); if (th.y <= 0.) continue; float come = course(k, r).x, one = throws(th); vec2 s = (WAGE[k].xy - come) / one; if (s.y <= 0. || s.x > 2.) continue;
-            s -= late(a, th.z, WINDOW.w); if (s.y <= 0.) continue;
-            float high = stands(a, th.z, 0.), up = (float(q.y) + chance.y) / float(LATTICE.y) * FACE, y = up * high * th.z, round_ = ROUND_ * (course(k, r + th.z).x - come) / one;
-            float when = round_ * (1. - sqrt(1. - up * up)) + .5 * COMES + APART * smoothstep(.1, .35, up) * max(unoise(85, vec3(a, y).xzy / (vec3(.35, .22, .35) * th.z)) - .3, 0.);
-            if (s.x >= when || s.y < when) continue;
+            vec4 th = thrown(k, r), way = course(k, r); if (th.y <= 0.) continue; float from = way.x + late(a, th.z) * way.y, whole = LASTS * way.y;
+            // each at a moment of its own while the front's ring stamps the dust, as evenly as the cells get theirs (wave.csh)
+            float when = from + whole * .98 * fract(7.3 * chance.x + chance.z); if (WAGE[k].x >= when || WAGE[k].y < when) continue;
             int kind; vec4 l = ground(k, a, kind); if (l.y + l.z <= 0.) continue;
-            p = vec3(at.x, l.x + y, at.y); weight = clamp(64. * clump(p, a, up, th.z, WINDOW.w) * shreds(p, a, up, th.z, WINDOW.w), 1., 255.); dt = clamp((s.y - when) * one, 1e-3, DT); woke = true;
+            float high = min(STAMPED * stands(a, th.z), TALL) * l.w, up = (float(q.y) + chance.y) / float(LATTICE.y);
+            p = vec3(at.x, l.x + up * high, at.y); weight = clamp(64. * clump(p, a, up, th.z, WINDOW.w) * shreds(p, a, up, th.z, WINDOW.w), 1., 255.); dt = clamp(WAGE[k].y - when, 1e-3, DT); woke = true;
         }
         if (!woke) return;
     } else p = uintBitsToFloat(g.xyz);

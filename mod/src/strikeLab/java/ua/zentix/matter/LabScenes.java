@@ -376,19 +376,16 @@ final class LabScenes {
     }
 
     /** By the time since the front came to a place, from {@code far} m away and {@code turn} radians off the axis: speed ahead and up of its dust, how high its middle and its top tenth are, how fast it whirls across and upright. */
-    private static double[][] ages(MatterEngine e, double far, double turn, double v, double now) { return ages(e, -far * Math.sin(turn), -far * Math.cos(turn), turn, 0, v, now); }
-
-    /** The same of a burst at {@code bx}, {@code bz} over ground {@code base} high, along the way that {@code turn} tells. */
-    static double[][] ages(MatterEngine e, double bx, double bz, double turn, double base, double v, double now) {
+    private static double[][] ages(MatterEngine e, double far, double turn, double v, double now) {
         var u = LabMushroom.volume(e.u); var m = LabMushroom.volume(e.m); int W = e.ax * MatterEngine.PAD, H = e.ay * MatterEngine.PAD, N = 18; double[] ends = {-.1, 0, .05, .1, .15, .2, .3, .4, .5, .6, .7, .8, 1, 1.3, 1.6, 2, 2.5, 3.2, 4}; double[][] a = new double[N][8]; List<List<double[]>> all = new ArrayList<>(); for (int i = 0; i < N; i++) all.add(new ArrayList<>());
-        for (Brick b : e.grid.at) if (b != null) { float g = MatterGrid.ACROSS[b.level], h = MatterGrid.UP[b.level]; if (g > 8) continue;
+        for (Brick b : e.grid.at) if (b != null) { float g = MatterGrid.ACROSS[b.level], h = MatterGrid.UP[b.level]; if (g > 4) continue;
             for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
                 if (b.level > 0 && e.grid.get(b.level - 1, 2 * b.x + x / 8, MatterGrid.UP[b.level] / MatterGrid.UP[b.level - 1] > 1.5 ? 2 * b.y + y / 8 : b.y, 2 * b.z + z / 8) != null) continue;
-                double X = (b.x * 16 + x + .5) * g - bx, Y = (b.y * 16 + y + .5) * h - base, Z = (b.z * 16 + z + .5) * g - bz, r = Math.hypot(X, Z), s = now - r / v; if (Math.abs(X * Math.cos(turn) - Z * Math.sin(turn)) > 120) continue; int n = -1; for (int i = 0; i < N; i++) if (s >= ends[i] && s < ends[i + 1]) n = i; if (n < 0) continue;
+                double X = (b.x * 16 + x + .5) * g + far * Math.sin(turn), Y = (b.y * 16 + y + .5) * h, Z = (b.z * 16 + z + .5) * g + far * Math.cos(turn), r = Math.hypot(X, Z), s = now - r / v; if (Math.abs(X * Math.cos(turn) - Z * Math.sin(turn)) > 120) continue; int n = -1; for (int i = 0; i < N; i++) if (s >= ends[i] && s < ends[i + 1]) n = i; if (n < 0) continue;
                 int i = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * H + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * W + b.slot % e.ax * MatterEngine.PAD + x + 1); double d = m.get(i + 1) * g * g * h; if (!(d > 0)) continue;
-                a[n][0] += d; a[n][1] += d * (u.get(i) * X + u.get(i + 2) * Z) / r; a[n][2] += d * u.get(i + 1); a[n][3] += d * Y; a[n][6] += d * u.get(i + 1) * u.get(i + 1); double c = (u.get(i) * Z - u.get(i + 2) * X) / r; a[n][7] += d * c * c; all.get(n).add(new double[]{Y, d, (u.get(i) * X + u.get(i + 2) * Z) / r, u.get(i + 1)}); } }
-        for (int n = 0; n < N; n++) if (a[n][0] > 0) { var l = all.get(n); l.sort((o, q) -> Double.compare(q[0], o[0])); double sum = 0, top = 0, crest = 0, over = 0, lifts = 0, much = 0; for (double[] o : l) { sum += o[1]; if (sum < .15 * a[n][0]) { over += o[1] * o[2]; lifts += o[1] * o[3]; much += o[1]; } if (crest == 0 && sum > .02 * a[n][0]) crest = o[0]; if (top == 0 && sum > .1 * a[n][0]) top = o[0]; }
-            a[n][4] = top; a[n][5] = crest; for (int k = 1; k < 4; k++) a[n][k] /= a[n][0]; System.out.printf(Locale.ROOT, "  age %4.2f ahead %5.1f up %5.1f height %5.1f top %5.1f crest %5.1f, up or down %4.1f, across %4.1f; its top layer ahead %.1f up %.1f%n", .5 * (ends[n] + ends[n + 1]), a[n][1], a[n][2], a[n][3], top, crest, Math.sqrt(a[n][6] / a[n][0]), Math.sqrt(a[n][7] / a[n][0]), over / Math.max(much, 1e-9), lifts / Math.max(much, 1e-9)); }
+                a[n][0] += d; a[n][1] += d * (u.get(i) * X + u.get(i + 2) * Z) / r; a[n][2] += d * u.get(i + 1); a[n][3] += d * Y; a[n][6] += d * u.get(i + 1) * u.get(i + 1); double c = (u.get(i) * Z - u.get(i + 2) * X) / r; a[n][7] += d * c * c; all.get(n).add(new double[]{Y, d}); } }
+        for (int n = 0; n < N; n++) if (a[n][0] > 0) { var l = all.get(n); l.sort((o, q) -> Double.compare(q[0], o[0])); double sum = 0, top = 0, crest = 0; for (double[] o : l) { sum += o[1]; if (crest == 0 && sum > .02 * a[n][0]) crest = o[0]; if (sum > .1 * a[n][0]) { top = o[0]; break; } }
+            a[n][4] = top; a[n][5] = crest; for (int k = 1; k < 4; k++) a[n][k] /= a[n][0]; System.out.printf(Locale.ROOT, "  age %4.2f ahead %5.1f up %5.1f height %5.1f top %5.1f crest %5.1f, up or down %4.1f, across %4.1f%n", .5 * (ends[n] + ends[n + 1]), a[n][1], a[n][2], a[n][3], top, crest, Math.sqrt(a[n][6] / a[n][0]), Math.sqrt(a[n][7] / a[n][0])); }
         return a;
     }
 
@@ -446,9 +443,9 @@ final class LabScenes {
         if (set.containsKey("town") && f(set, "check", 0) > 0) {      // what the front swells in a yard must not leave it as a jet: on open ground its air is at 240 m/s
             double most = 0; while (e.time() < from + .25) { e.step(dt, List.of()); most = Math.max(most, e.topSpeed); } boolean good = most > 150 && most < 320; System.out.printf(Locale.ROOT, "%s: the fastest air among the houses %.0f m/s%n", good ? "town" : "FAILED town", most); System.exit(good ? 0 : 1);
         }
-        if (f(set, "check", 0) > 0) {     // the roll (docs/design/nuclear-wave.md): its dust goes ahead and up at the edge, is over the crest and hardly goes on by .4 s, and stands at about a crest, no more later on; the times are those of the table in ages()
-            while (e.time() < from + .4) e.step(dt, List.of()); double[][] a = ages(e, far, turn, v, comes + .4); double swift = Math.max(a[2][1], a[3][1]), rises = Math.max(Math.max(a[2][2], a[3][2]), a[4][2]), goes = a[7][1], stands = a[11][5], later = a[13][5];
-            boolean good = swift > 25 && rises > 10 && goes < .5 * swift && stands > 18 && stands < 40 && later > 18 && later < 40; System.out.printf(Locale.ROOT, "%s: ahead %.0f and up %.0f m/s at the edge, ahead %.0f after .45 s, stands %.0f m high, then %.0f%n", good ? "surge" : "FAILED surge", swift, rises, goes, stands, later); System.exit(good ? 0 : 1);
+        if (f(set, "check", 0) > 0) {     // by the film: first ahead, then up, then it stands, its highest ridges at up to two crests; its tongues come at different times, so the mean slows later; the times are those of the table in ages()
+            while (e.time() < from + .4) e.step(dt, List.of()); double[][] a = ages(e, far, turn, v, comes + .4); double swift = Math.max(a[2][1], a[3][1]), rises = Math.max(a[4][2], a[5][2]), stands = a[11][5], later = a[13][5];
+            boolean good = swift > 25 && a[2][2] < .4 * swift && rises > 10 && a[7][1] < .5 * swift && stands > 18 && stands < 50 && later > 18 && later < 50; System.out.printf(Locale.ROOT, "%s: ahead %.0f, then up %.0f m/s, stands %.0f m high, then %.0f%n", good ? "surge" : "FAILED surge", swift, rises, stands, later); System.exit(good ? 0 : 1);
         }
         while (shot < shots.length) { e.step(dt, List.of()); if (f(set, "tell", 0) > 0) System.out.printf(Locale.ROOT, "%.2f speed %.0f, bricks %d %s, tight %.2f, refused %d%n", e.time() - from, e.topSpeed, e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.tight(), e.grid.refused); if (f(set, "tell", 0) > 0 && e.topSpeed > 230) System.out.println(e.where(0, 0, true)); double now = e.time() - from; if (now < Float.parseFloat(shots[shot]) - 1e-3) continue; shot++;
             if (set.containsKey("keep")) LabState.save(e, "surge", new File(out, "surge" + shots[shot - 1] + ".state"));

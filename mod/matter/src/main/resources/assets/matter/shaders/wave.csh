@@ -5,7 +5,6 @@
 #include source
 #include waves
 #include thrown
-#include torn
 // The dust and heat the fronts lift from the ground they pass, in place.
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(rgba16f, binding = 1) uniform image3D O2;
@@ -15,32 +14,30 @@ layout(std430, binding = 3) buffer Lifted { uint low, high; };
 shared uint gL, gW;       // parts, and whole 32 m2: a coarse group under a great wave lifts more than one word of parts holds
 uniform vec4 KIND[16];     // by ground: red, blue of its dust; share that is mist, share of the heat it took that it gives back
 float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - exp(-2. * x) * (y * y / 2. - y / 2. + .25)) / .216166; } // DustModel.lifted
-// presentation: a front that throws tears its dust from the ground at its edge and stands it in the round face of its roll at once. This share of it comes after, evenly between these ages in throws, up to FLOOR crests: the roll lifts the air off
-// the ground, what comes in its place is clear, and who stood there saw bare ground round him. Given while the roll still lifts it was carried up with the rest, and the mass was as thin at the ground as at its top
-const float AFTER = .28, FLOOR = .2, WARM = .25; const vec2 GIVES = vec2(.25, 2.4);      // WARM: the ground's heat goes into the lowest quarter
+// presentation: dust that is thrown is born from the ground up to this part of its crest, between the tongues and in them, once this part of the time its wind blows has gone
+// by, lower before: the film's wall is opaque to two thirds of its crest .12 s after its edge has come, a face of 45 degrees no thrown grain could climb so soon
+const float BORN = .85, STEEP = .16, WARM = .25; // the ground's heat goes into the lowest quarter
+// presentation: a place has the more dust the higher it stands, SPREAD (near by) or SPREADFAR (in heaps) of its height in crests, but no less than THIN and no more than THICK of what the ground gives, or a high ridge was a veil and a low place black. Over all places it is some .9 of that near by and once in heaps (est.)
+const float THIN = .88, THICK = 1.3, SPREAD = .8, SPREADFAR = .5;
+// The heaps, six crests wide, in crests (wide): few high ones among many low. With as many high as low they all ended in one line
+float far(vec2 q, float top) { float n = .7 * unoise(97, vec3(q / (6. * top), 0)) + .3 * unoise(98, vec3(q / (2.6 * top), 0)); n = clamp((n - .32) / .5, 0., 1.); return mix(.5, HEAPED, n * n); }
 void lift() {
     if ((live[list[OFS + int(gl_WorkGroupID.x >> 3)]].awake & eighthOf(int(gl_WorkGroupID.x & 7u))) == uvec2(0)) return;
-    float sky = -1.; cell(); ivec3 at = tex(bi, c); vec4 more = vec4(0), more2 = vec4(0); bool any_ = false; if (texelFetch(A, at, 0).w <= 0.) return;
+    float sky = -1.; cell(); ivec3 at = tex(bi, c); vec4 s = vec4(0), s2 = vec4(0); bool any_ = false; if (texelFetch(A, at, 0).w <= 0.) return;
     vec3 h = CELL[br[bi].org.w], x = pos(bi, vec3(c) + .5);
     for (int k = 0; k < WAVES; k++) {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
-        vec4 t = course(k, r), th = thrown(k, r); bool throws_ = th.y > 0.; vec2 done = (WAGE[k].xy - t.x) / t.y; if (throws_) { done = clamp(((WAGE[k].xy - t.x) / throws(th) - GIVES.x) / (GIVES.y - GIVES.x), 0., 1.); } float share = throws_ ? done.y - done.x : lifted(done.y) - lifted(done.x), warm = t.z > 0. ? clamp((WAGE[k].y - t.x) / t.w, 0., 1.) - clamp((WAGE[k].x - t.x) / t.w, 0., 1.) : 0.;
-        // the face: how much of its dust comes within this step here
-        vec2 s = vec2(0); float one = 1., round_ = 0.; if (throws_) { one = throws(th); s = (WAGE[k].xy - t.x) / one - late(q, th.z, h.x); if (s.y > 0.) round_ = ROUND_ * (course(k, r + th.z).x - t.x) / one; if (s.y > 0. && s.x < round_ + COMES + .7 * APART) share = max(share, 1e-9); }
+        vec4 t = course(k, r), th = thrown(k, r); float broad = wide(th, h.x), heap = broad > 0. ? far(q, th.z) : 0.; if (th.y > 0.) t.x += late(q, th.z) * t.y; float share = th.y > 0. ? clamp((WAGE[k].y - t.x) / (LASTS * t.y), 0., 1.) - clamp((WAGE[k].x - t.x) / (LASTS * t.y), 0., 1.) : lifted((WAGE[k].y - t.x) / t.y) - lifted((WAGE[k].x - t.x) / t.y), warm = t.z > 0. ? clamp((WAGE[k].y - t.x) / t.w, 0., 1.) - clamp((WAGE[k].x - t.x) / t.w, 0., 1.) : 0.;
         if (share <= 0. && warm <= 0.) continue;
-        int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low = top; if (lo >= g.x + max(top * tallest(th), h.y)) continue;
-        float in_, hot, light = 1.;
-        if (throws_) {
-            low = max(max(WARM * th.z, h.y), .5); float floor_ = max(max(FLOOR * th.z, h.y), .5), high = stands(q, th.z, 0.) * th.z, face = max(FACE * high, h.y), y = over(x.y, g.x); in_ = share * AFTER * within(lo, lo + h.y, g.x, floor_) / (floor_ * h.y);
-            light = MIDDLE + TONE * clamp(lump(x, th.z, h.x), -1.6, 1.6); float at = clamp(y / high, 0., FACE), come = 0.; if (s.y > 0. && lo < g.x + face) { s -= APART * smoothstep(.1, .35, at) * max(unoise(85, vec3(q, y).xzy / (vec3(.35, .22, .35) * th.z)) - .3, 0.); come = risen(s.y, at, round_) - risen(s.x, at, round_); }
-            if (come > 0.) { float from = in_; in_ += (1. - AFTER) * come * within(lo, lo + h.y, g.x, face) / (face * h.y) * clump(x, q, at, th.z, h.x) * high / th.z; light = mix(light, mix(SOIL, 1., smoothstep(.05, FACE, at)) + TONE * clamp(lump(x, th.z, h.x), -1.6, 1.6), 1. - from / max(in_, 1e-9)); }
-        } else in_ = share * within(lo, lo + h.y, g.x, top) / (top * h.y);
-        hot = within(lo, lo + h.y, g.x, low) / (low * h.y);
+        int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low, stood = 1., most = tallest(th, h.x); if (lo >= g.x + max(top * most, h.y)) continue;
+        if (th.y > 0.) { stood = mix(min(STAMPED * stands(q, th.z), TALL), heap, broad); top = max(max(stood * g.w, h.y), .5); }
+        low = th.y > 0. ? max(max(WARM * g.w, h.y), .5) : top; float in_ = within(lo, lo + h.y, g.x, top) / (top * h.y), hot = within(lo, lo + h.y, g.x, low) / (low * h.y);
+        if (in_ + hot <= 0.) continue;
         // only under open air: the map of surfaces is too coarse for the walls of a room
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
-        vec2 e = g.yz * in_, dry = e * (1. - kind.z); more.yz += dry; more.w += warm * t.z * kind.w * hot; more2 += vec4((e.x + e.y) * kind.z, 0, (dry.x + dry.y) * kind.xy * light); any_ = true;
+        vec2 e = share * g.yz * in_ * (th.y > 0. ? clamp(mix(SPREAD, SPREADFAR, broad) * stood, THIN, THICK) : 1.), dry = e * (1. - kind.z); s.yz += dry; s.w += warm * t.z * kind.w * hot; s2 += vec4((e.x + e.y) * kind.z, 0, (dry.x + dry.y) * kind.xy); any_ = true;
     }
-    if (any_) { imageStore(O, at, grown(imageLoad(O, at), more, at)); imageStore(O2, at, grown(imageLoad(O2, at), more2, at)); if (!covered()) { float v = more.y * h.x * h.y * h.z, w = floor(v / 32.); atomicAdd(gL, uint((v - w * 32.) * 8192. + rnd(uvec3(br[bi].org.xyz * 16 + c + 40000) + uint(WAGE[0].y * 997.)))); if (w > 0.) atomicAdd(gW, uint(w)); } }
+    if (any_) { imageStore(O, at, grown(imageLoad(O, at), s, at)); imageStore(O2, at, grown(imageLoad(O2, at), s2, at)); if (!covered()) { float v = s.y * h.x * h.y * h.z, w = floor(v / 32.); atomicAdd(gL, uint((v - w * 32.) * 8192. + rnd(uvec3(br[bi].org.xyz * 16 + c + 40000) + uint(WAGE[0].y * 997.)))); if (w > 0.) atomicAdd(gW, uint(w)); } }
 }
 void add(uint n) { if (n == 0u) return; uint l = atomicAdd(low, n); if (l + n < l) atomicAdd(high, 1u); }
 void main() {

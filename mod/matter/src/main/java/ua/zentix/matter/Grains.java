@@ -49,7 +49,7 @@ final class Grains {
     private static float reach(int l) { return .5f * ACROSS * cell(l) + 12; }
 
     /** A step begins: whether a throwing front comes near enough to the eye to wake them. */
-    void comes(Waves waves) { float c = OFF ? 0 : waves.crest(e.eyeX, e.eyeZ, 1.5f * reach(LEVELS - 1)); if (c > 0) { until = e.time + LAST; crest = c; } }
+    void comes(Waves waves) { float c = OFF ? 0 : waves.crest(e.time, e.eyeX, e.eyeZ, 1.5f * reach(LEVELS - 1)); if (c > 0) { until = e.time + LAST; crest = c; } }
     boolean on() { return e.time < until; }
 
     /** A part of a step: they wake where the front comes and go with its air. */
