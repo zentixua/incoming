@@ -78,19 +78,14 @@ final class Grains {
             GL42C.glBindImageTexture(0, density, 0, true, 0, GL15C.GL_WRITE_ONLY, GL30C.GL_R16F); MatterGl.run(ACROSS / 8, UP / 8, ACROSS / 8); MatterGl.barrier();
             MatterGl.read(0, density); GL30C.glGenerateMipmap(GL12C.GL_TEXTURE_3D); gather.i("WHAT", 1); GL42C.glBindImageTexture(0, window, 0, true, 0, GL15C.GL_WRITE_ONLY, GL30C.GL_RG16F);
             MatterGl.run(ACROSS / 8, UP / 8, ACROSS / 8); MatterGl.barrier(); MatterGl.mark("gather");
-            if (System.getProperty("matter.grains.dump") != null) dump(l, w);   // TRIAL
         }
     }
 
-    // TRIAL
-    private void dump(int l, float[] w) {
-        GL11C.glFinish(); GL42C.glMemoryBarrier(GL42C.GL_ALL_BARRIER_BITS); ByteBuffer b = org.lwjgl.BufferUtils.createByteBuffer(4 * ACROSS * UP * ACROSS); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, density); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RED, GL11C.GL_FLOAT, b); byte[] o = new byte[b.capacity()]; b.get(0, o);
-        try { java.nio.file.Files.write(java.nio.file.Path.of(System.getProperty("matter.grains.dump"), "g" + l + ".raw"), o); } catch (java.io.IOException x) { throw new java.io.UncheckedIOException(x); } System.out.println("GRAINS window " + l + " " + java.util.Arrays.toString(w));
-    }
-
-    /** For a kept state: all grains and how long some live yet. */
-    ByteBuffer kept() { ByteBuffer b = org.lwjgl.BufferUtils.createByteBuffer(16 * first[LEVELS] + 16); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, of); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, b.slice(0, 16 * first[LEVELS])); b.putDouble(16 * first[LEVELS], until).putFloat(16 * first[LEVELS] + 8, crest); return b; }
-    void keep(ByteBuffer b) { if (b.capacity() != 16 * first[LEVELS] + 16) return; GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, of); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, b.slice(0, 16 * first[LEVELS])); until = b.getDouble(16 * first[LEVELS]); crest = b.getFloat(16 * first[LEVELS] + 8); fresh = false; }
+    /** For a kept state (the lab's): the buffer of all grains, its bytes, and until when some live and how high the crest was. */
+    int buffer() { return of; }
+    int bytes() { return 16 * first[LEVELS]; }
+    double[] alive() { return new double[]{until, crest}; }
+    void alive(double[] was) { until = was[0]; crest = (float) was[1]; fresh = false; }
 
     /** What the march asks them. */
     void tell(MatterGl.Program q) { GL20C.glUniform4fv(q.at("WINDOWS"), windows); q.f3("WIDTH", ACROSS, UP, ACROSS); MatterGl.read(12, window); }

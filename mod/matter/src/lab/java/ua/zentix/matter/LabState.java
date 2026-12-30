@@ -51,7 +51,12 @@ final class LabState {
             for (Part p : parts(e)) { int[] s = size(p.texture), of = size(e, p.texture); ByteBuffer d = BufferUtils.createByteBuffer(s[0] * s[1] * s[2] * p.bytes); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, p.format, p.type, d); write(o, d.slice(0, of[0] * of[1] * of[2] * p.bytes)); }
             o.writeInt(e.steps); o.writeDouble(e.topSpeed); o.writeFloat(e.tight); for (double v : e.picture.turns()) o.writeDouble(v); o.writeInt(GIVERS); e.keep(o);
         }
-        if (e.picture.grains.on()) try (DataOutputStream o = new DataOutputStream(new FileOutputStream(to + ".grains"))) { ByteBuffer d = e.picture.grains.kept(); byte[] b = new byte[d.capacity()]; d.get(0, b); o.write(b); }
+        if (e.picture.grains.on()) grains(e.picture.grains, new File(to + ".grains"));
+    }
+
+    /** The grains near the eye beside the state, in a file of their own: a state without them is as good. */
+    private static void grains(Grains g, File to) throws IOException {
+        try (DataOutputStream o = new DataOutputStream(new FileOutputStream(to))) { for (double v : g.alive()) o.writeDouble(v); ByteBuffer d = BufferUtils.createByteBuffer(g.bytes()); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, g.buffer()); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); write(o, d); }
     }
 
     private static void write(DataOutputStream o, ByteBuffer d) throws IOException { byte[] b = new byte[d.capacity()]; d.get(0, b); o.write(b); }
@@ -84,6 +89,7 @@ final class LabState {
             // whose cells give way: without it a strike after the burst had other neighbours in the lab than in the game
             try { if (i.readInt() != GIVERS) throw new java.io.EOFException("kept otherwise"); e.kept(i); } catch (java.io.EOFException older) { Matter.LOG.warn("[matter] this state does not say where its matter came from: which cells give way is not as in the game"); }
         }
-        File grains = new File(from + ".grains"); if (grains.exists()) { byte[] b = java.nio.file.Files.readAllBytes(grains.toPath()); ByteBuffer d = BufferUtils.createByteBuffer(b.length); d.put(0, b); e.picture.grains.keep(d); }
+        File kept = new File(from + ".grains"); if (!kept.exists()) return; Grains g = e.picture.grains;
+        try (DataInputStream i = new DataInputStream(new FileInputStream(kept))) { double[] alive = {i.readDouble(), i.readDouble()}; if (kept.length() != 16 + g.bytes()) return; ByteBuffer d = read(i, g.bytes()); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, g.buffer()); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); g.alive(alive); }
     }
 }
