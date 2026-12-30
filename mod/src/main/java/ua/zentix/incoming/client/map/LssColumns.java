@@ -30,72 +30,19 @@ import java.util.function.Predicate;
  * Column tops from chunks sent by the LOD Server Support server (see {@link LssTerrain}): the same data the client
  * chunk layer ({@link LoadedChunksTerrain}) takes from its world: first {@code MOTION_BLOCKING} heightmap block
  * (with canopies and buildings), then first vanilla map-coloured block below, and water depth beneath it. No LSS API:
- * computed and stored here, so covered by unit tests.
- * <p>
- * Column packed in an {@code int}: height + 2048 (12 bits), {@link MapColor} ID (6 bits), water depth 0–16 (5 bits),
- * presence bit, canopy depth 0–63 (6 bits) and its known bit (a column saved before canopies were measured has none:
- * unknown); 0 means nothing known about the column.
+ * computed and stored here ({@link Column}), so covered by unit tests.
  */
 final class LssColumns {
-    /** Water deeper than this has the same map darkness (as in {@link LoadedChunksTerrain}). */
-    static final int MAX_WATER_DEPTH = 16;
-    /** Blocks to search below the heightmap top for a coloured block under transparent ones (glass, light). */
-    static final int MAX_COLORLESS = 8;
     /** Detailed chunk columns: every column. */
     static final int FULL = 256;
     /** Coarse chunk columns: centre of each 4×4 block cell, the same columns as a level 2 tile. */
     static final int COARSE = 16;
-    private static final int PRESENT = 1 << 23;
-    /** Canopy depth known (bits 24–29 hold it). */
-    private static final int CANOPY = 1 << 30;
-    /**
-     * Deepest canopy kept, blocks, by every source (6 bits here): deeper reads as unknown, also the bound of a scan down through
-     * leaves (chosen: over twice a vanilla jungle or dark-oak crown's height over its floor; a modded giant tree past it is unknown).
-     */
-    static final int MAX_CANOPY = 63;
-    private static final int HEIGHT_BIAS = 2048;
     /** {@code MOTION_BLOCKING} heightmap blocks: block movement or contain fluid. */
     private static final Predicate<BlockState> MOTION_BLOCKING = Heightmap.Types.MOTION_BLOCKING.isOpaque();
     /** Ground under a canopy: what stops the scan down through leaves ({@code DustTop.top}). */
     private static final Predicate<BlockState> GROUND = Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque();
 
     private LssColumns() {}
-
-    static int pack(int height, int color, int waterDepth) {
-        return pack(height, color, waterDepth, -1);
-    }
-
-    /** As {@link #pack(int, int, int)} with the canopy depth (−1 or over {@link #MAX_CANOPY}: unknown). */
-    static int pack(int height, int color, int waterDepth, int canopy) {
-        int h = Math.max(0, Math.min(4095, height + HEIGHT_BIAS));
-        int c = canopy >= 0 && canopy <= MAX_CANOPY ? CANOPY | canopy << 24 : 0;
-        return PRESENT | h | (color & 0x3F) << 12 | Math.min(MAX_WATER_DEPTH, Math.max(0, waterDepth)) << 18 | c;
-    }
-
-    static int canopy(int packed) {
-        return (packed & CANOPY) != 0 ? packed >>> 24 & 0x3F : -1;
-    }
-
-    static boolean present(int packed) {
-        return (packed & PRESENT) != 0;
-    }
-
-    static int height(int packed) {
-        return (packed & 0xFFF) - HEIGHT_BIAS;
-    }
-
-    static int color(int packed) {
-        return packed >>> 12 & 0x3F;
-    }
-
-    static int waterDepth(int packed) {
-        return packed >>> 18 & 0x1F;
-    }
-
-    @Nullable
-    static TerrainSource.Column column(int packed) {
-        return present(packed) ? new TerrainSource.Column(height(packed), MapColor.byId(color(packed)), waterDepth(packed), canopy(packed)) : null;
-    }
 
     /** Chunk section: 16³ blocks at local coordinates. */
     interface Section {
@@ -146,10 +93,10 @@ final class LssColumns {
         int cut = minSection * 16;
         for (int i = 0; i < FULL; i++) {
             int old = at(was, i & 15, i >> 4);
-            if (!present(old)) continue;
-            if (!present(now[i])) now[i] = height(old) <= cut ? old : pack(cut, color(old), 0);
+            if (!Column.present(old)) continue;
+            if (!Column.present(now[i])) now[i] = Column.height(old) <= cut ? old : Column.pack(cut, Column.color(old), 0);
             // the same top: how deep the water or the crown over it is, the copy may not show
-            else if (was.length == FULL && height(old) == height(now[i]) && color(old) == color(now[i])) now[i] = old;
+            else if (was.length == FULL && Column.height(old) == Column.height(now[i]) && Column.color(old) == Column.color(now[i])) now[i] = old;
         }
         return now;
     }
@@ -169,11 +116,11 @@ final class LssColumns {
         if (y < 0) return 0;
         int ground = ground(sections, x, y, z);
         // First map-coloured block below, as in the client chunk layer.
-        for (int bottom = Math.max(0, y + 1 - MAX_COLORLESS); y >= bottom; y--) {
+        for (int bottom = Math.max(0, y + 1 - Column.MAX_COLORLESS); y >= bottom; y--) {
             BlockState state = block(sections, x, y, z);
             MapColor color = state == null ? MapColor.NONE : state.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
             if (color == MapColor.NONE) continue;
-            return pack(minY + y + 1, color.id, water(state.getFluidState()) ? waterDepth(sections, x, y, z) : 0,
+            return Column.pack(minY + y + 1, color.id, water(state.getFluidState()) ? waterDepth(sections, x, y, z) : 0,
                     ground < 0 ? -1 : Math.max(0, y - ground));
         }
         return 0;
@@ -186,7 +133,7 @@ final class LssColumns {
     private static int ground(@Nullable Section[] sections, int x, int top, int z) {
         BlockState t = block(sections, x, top, z);
         if (t == null || !DustTop.canopy(t)) return top;
-        for (int y = top; y >= Math.max(0, top - MAX_CANOPY); y--) {
+        for (int y = top; y >= Math.max(0, top - Column.MAX_CANOPY); y--) {
             BlockState state = block(sections, x, y, z);
             if (state != null && GROUND.test(state)) return y;
         }
@@ -205,7 +152,7 @@ final class LssColumns {
 
     private static int waterDepth(@Nullable Section[] sections, int x, int surface, int z) {
         int depth = 1;
-        while (depth < MAX_WATER_DEPTH && surface - depth >= 0) {
+        while (depth < Column.MAX_WATER_DEPTH && surface - depth >= 0) {
             BlockState below = block(sections, x, surface - depth, z);
             if (below == null || !water(below.getFluidState())) break;
             depth++;
@@ -285,7 +232,7 @@ final class LssColumns {
             return r == null ? null : r.get(slot(chunkX, chunkZ));
         }
 
-        /** Column (x, z) packed ({@link LssColumns#pack}); 0 if unknown. */
+        /** Column (x, z) packed ({@link Column#pack}); 0 if unknown. */
         int get(int x, int z) {
             int[] c = chunk(x >> 4, z >> 4);
             return c == null ? 0 : at(c, x, z);

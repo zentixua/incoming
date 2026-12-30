@@ -1,16 +1,17 @@
 package ua.zentix.incoming.warhead;
 
-import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+import it.unimi.dsi.fastutil.doubles.DoubleArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.api.Cause;
@@ -90,14 +91,12 @@ final class Craters {
         private final Cause cause;
         /** Ball path calculated in first work unit when world wind matches visible ball. */
         private FuelBall.Sweep ball;
-        /** Air-cell exposure calculated once on traversal insertion. */
-        private final Long2DoubleOpenHashMap pulse = new Long2DoubleOpenHashMap();
-        private final LongOpenHashSet seen = new LongOpenHashSet();
-        /** Fuel-block decision: ignition (once per block), whether fire already placed. */
-        private final Long2BooleanOpenHashMap burns = new Long2BooleanOpenHashMap();
-        private final LongOpenHashSet lit = new LongOpenHashSet();
-        /** Near-to-far by air distance ({@link #FIREBALL_CELLS}). */
+        private final Cells seen = new Cells();
+        /** Fuel blocks whose burning is decided: once for each. */
+        private final Cells decided = new Cells();
+        /** Near-to-far by air distance ({@link #FIREBALL_CELLS}), and beside each cell its exposure. */
         private final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
+        private final DoubleArrayFIFOQueue pulse = new DoubleArrayFIFOQueue();
         /** Starting cell height: below it traversal runs even above column ceilings ({@link #ceiling}). */
         private int startY;
         /** Column traversal ceiling ({@link #ceiling}). */
@@ -139,8 +138,8 @@ final class Craters {
             if (!happened.getAsBoolean() || !Terrain.ready(level, start)) return 0;
             if (!passes(level, start, level.getBlockState(start))) start = start.above();
             startY = start.getY();
-            seen.add(start.asLong());
-            pulse.put(start.asLong(), exposure(ball, pos, start));
+            seen.add(start);
+            pulse.enqueue(exposure(ball, pos, start));
             queue.enqueue(start.asLong());
             return portion(level);
         }
@@ -153,31 +152,28 @@ final class Craters {
             int done = 0;
             while (!queue.isEmpty() && cells < FIREBALL_CELLS && done < PORTION) {
                 p.set(queue.dequeueLong());
-                if (!level.isInWorldBounds(p) || !Terrain.ready(level, p)) continue;
-                BlockState here = level.getBlockState(p);
-                if (!passes(level, p, here)) continue;
+                double q = pulse.dequeueDouble();
+                if (!level.isInWorldBounds(p)) continue;
+                LevelChunk chunk = level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4);
+                if (chunk == null || !passes(level, p, chunk.getBlockState(p))) continue;
                 cells++;
                 done++;
-                double q = pulse.get(p.asLong());
                 for (Direction dir : DIRECTIONS) {
                     n.setWithOffset(p, dir);
-                    if (!Terrain.ready(level, n)) continue;
-                    BlockState s = level.getBlockState(n);
-                    if (s.isFlammable(level, n, dir.getOpposite())) {
-                        long key = n.asLong();
-                        if (!burns.containsKey(key)) {
-                            double share = Warheads.soaked(level, n) ? 0 : PulseIgnition.share(q, fuel(level, n, s, dir.getOpposite()));
-                            burns.put(key, share > 0 && level.random.nextDouble() < share);
-                        }
-                        if (burns.get(key) && lit.add(key)) lights.add(n.immutable());
+                    // most neighbours lie in the cell's own chunk
+                    LevelChunk at = chunk.getPos().x == n.getX() >> 4 && chunk.getPos().z == n.getZ() >> 4 ? chunk
+                            : level.getChunkSource().getChunkNow(n.getX() >> 4, n.getZ() >> 4);
+                    if (at == null) continue;
+                    BlockState s = at.getBlockState(n);
+                    if (!s.isAir() && s.isFlammable(level, n, dir.getOpposite()) && decided.add(n)) {
+                        double share = Warheads.soaked(level, n) ? 0 : PulseIgnition.share(q, fuel(level, n, s, dir.getOpposite()));
+                        if (share > 0 && level.random.nextDouble() < share) lights.add(n.immutable());
                     }
-                    if (seen.add(n.asLong())) {
-                        if (n.getY() > startY && n.getY() > ceiling(level, n.getX(), n.getZ())) continue;
-                        double qn = exposure(ball, pos, n);
-                        if (qn < PulseIgnition.FLOOR) continue;
-                        pulse.put(n.asLong(), qn);
-                        queue.enqueue(n.asLong());
-                    }
+                    if (!seen.add(n) || n.getY() > startY && n.getY() > ceiling(level, n.getX(), n.getZ())) continue;
+                    double qn = exposure(ball, pos, n);
+                    if (qn < PulseIgnition.FLOOR) continue;
+                    pulse.enqueue(qn);
+                    queue.enqueue(n.asLong());
                 }
             }
             // one question to the claims for all of them
@@ -211,6 +207,26 @@ final class Craters {
         @Override
         public String describe() {
             return "Fuel fireball at " + Mth.floor(pos.x) + " " + Mth.floor(pos.y) + " " + Mth.floor(pos.z);
+        }
+    }
+
+    /** A set of cells, a bit for each, by sections: a ball looks at a hundred thousand, and the next is mostly in the same section. */
+    private static final class Cells {
+        private final Long2ObjectOpenHashMap<long[]> sections = new Long2ObjectOpenHashMap<>();
+        private long last;
+        private long[] bits;
+
+        /** Whether it was not in the set yet. */
+        boolean add(BlockPos p) {
+            long section = SectionPos.asLong(p);
+            if (bits == null || section != last) {
+                last = section;
+                bits = sections.computeIfAbsent(section, k -> new long[64]);
+            }
+            int cell = SectionPos.sectionRelativePos(p);
+            boolean fresh = (bits[cell >> 6] & 1L << cell) == 0;
+            bits[cell >> 6] |= 1L << cell;
+            return fresh;
         }
     }
 

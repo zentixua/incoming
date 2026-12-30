@@ -69,13 +69,22 @@ OUT = os.path.join(ASSETS, "sounds")
 # explosions sound through the blast library (ua.zentix.blast.client.BlastSound): their recordings lie there, blast_near_1 as near_1.
 # Its sounds.json is written by hand: change it there when the number of variants changes.
 EXPLOSION = os.path.join(ROOT, "mod", "effects", "src", "blast", "resources", "assets", "zentix_effects", "sounds", "explosion")
+# ... and the rumble through the ear (ua.zentix.scene.sound.Ear), blast_rumble_1 as rumble_1
+SCENE = os.path.join(ROOT, "mod", "effects", "src", "scene", "resources", "assets", "zentix_effects", "sounds")
 LIBRARY = {"blast.near", "blast.mid", "blast.far", "blast.sub"}
 
 
 def ogg(name):
     """Where the recording lies."""
-    view = re.fullmatch(r"blast_((?:near|mid|far|sub)_\d+)", name)
-    return os.path.join(EXPLOSION, view[1] + ".ogg") if view else os.path.join(OUT, name + ".ogg")
+    view = re.fullmatch(r"blast_((near|mid|far|sub|rumble)_\d+)", name)
+    if not view:
+        return os.path.join(OUT, name + ".ogg")
+    return os.path.join(SCENE if view[2] == "rumble" else EXPLOSION, view[1] + ".ogg")
+
+
+def resource(name):
+    """The recording's name in Incoming's sounds.json."""
+    return name.replace("blast_rumble_", "zentix_effects:rumble_") if name.startswith("blast_rumble_") else f"incoming:{name}"
 
 
 CACHE = os.path.join(ROOT, "tools", ".sound-cache")
@@ -1639,7 +1648,7 @@ def write_json(old=None):
             continue
         sub, files = EVENTS[ev]
         entry = {"subtitle": sub} if sub else {}
-        entry["sounds"] = [{"name": f"incoming:{f}", "preload": True} if ev in PRELOAD else {"name": f"incoming:{f}"}
+        entry["sounds"] = [{"name": resource(f), "preload": True} if ev in PRELOAD else {"name": resource(f)}
                            for f in files]
         data[ev] = entry
     data |= {ev: {"subtitle": f"subtitles.incoming.{ev}", "sounds": sounds} for ev, sounds in VANILLA.items()}
