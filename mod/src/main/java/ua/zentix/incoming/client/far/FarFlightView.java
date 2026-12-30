@@ -215,6 +215,9 @@ public final class FarFlightView {
         /** Engine whose jet strikes ground ({@link LaunchJet#column}). */
         @Nullable
         Motor jetMotor;
+        /** What that jet strikes, and the dust its column has in the air and {@link #pour} has not laid yet, kg ({@link LaunchJet#columnDust}). */
+        GroundMaterial under = GroundMaterial.STONE;
+        double dust;
         /**
          * Projectile path length from start to {@link #cursor} tick, m, and bright flame length there (core and
          * afterburning, {@link Flame#flame}; no flame — 0): how far trail points remain in plume
@@ -407,11 +410,16 @@ public final class FarFlightView {
      * that is behind it through.
      */
     private static double share(Trail style, double speed, double[] p) {
+        return share(style, speed, p[1], Math.sqrt(sq(p[0] - from.x) + sq(p[1] - from.y) + sq(p[2] - from.z)), cell, air);
+    }
+
+    /** The same at the world height {@code y}, {@code far} m from the eye, where the volume's cells are {@code cell} m a metre from it. */
+    public static double share(Trail style, double speed, double y, double far, double cell, Air air) {
         if (cell == Double.POSITIVE_INFINITY) return 0;
-        double u = air.speed(p[1]), inv = style.inverseSpeed(speed, u);
-        TrailModel.look(style, GROWN, inv, 0, u, TrailModel.excess(p[1], air), TrailModel.riseScale(style, inv, air.brunt()), air.brunt(), air.stability(), WIDE);
+        double u = air.speed(y), inv = style.inverseSpeed(speed, u);
+        TrailModel.look(style, GROWN, inv, 0, u, TrailModel.excess(y, air), TrailModel.riseScale(style, inv, air.brunt()), air.brunt(), air.stability(), WIDE);
         double body = body(WIDE[1]); if (body == 0) return 0;
-        double cells = 2.355 * WIDE[4] / Math.max(.5, cell * Math.sqrt(sq(p[0] - from.x) + sq(p[1] - from.y) + sq(p[2] - from.z)));
+        double cells = 2.355 * WIDE[4] / Math.max(.5, cell * far);
         return body * smooth((cells - FEW) / (MANY - FEW));
     }
 
@@ -437,6 +445,7 @@ public final class FarFlightView {
         boolean on = t > f.poured && t - f.poured <= BRIDGE;
         double speed = v.length() * 20, dt = on ? t - f.poured : 1;
         int n = Math.min(MAX_NOZZLES, f.nozzles.size());
+        boolean laying = false;
         for (int k = 0; k < n; k++) {
             f.track.at(t, POS);
             f.track.offset(t, f.nozzles.get(k), POS);
@@ -444,14 +453,16 @@ public final class FarFlightView {
             if (!on || k >= f.pours) { from[0] = POS[0] - v.x; from[1] = POS[1] - v.y; from[2] = POS[2] - v.z; }
             double own = share(style, speed, POS), way = Math.sqrt(sq(POS[0] - from[0]) + sq(POS[1] - from[1]) + sq(POS[2] - from[2]));
             if (own > 0 && way > 0) {
+                laying = true;
                 double g = level == null ? Double.NaN : ground(level, POS[0], POS[2]), inverse = style.inverseSpeed(speed, air.speed(POS[1])), laid = inverse * way * 20 / dt;
                 // of what the ground takes, the jet that carries it there hangs in the air when the nozzle is gone
                 double kept = f.impinging ? LaunchJet.pointMatter(f.share, f.jetMotor == null ? 0 : LaunchJet.column(f.jetMotor, POS[1] - f.struck, inverse)) : 1;
                 MatterGame.trail(motor, POS[0], POS[1], POS[2], new Vec3(POS[0] - from[0], POS[1] - from[1], POS[2] - from[2]), jet, dt / 20, 2 * style.sigma0(), laid * own,
-                        kept, g, Math.max(0, FlightTracks.now() - t) + (long) dt - 1, f.owner * 31L + t);
+                        kept, g, f.under, f.dust / n, Math.max(0, FlightTracks.now() - t) + (long) dt - 1, f.owner * 31L + t);
             }
             System.arraycopy(POS, 0, f.pour[k], 0, 3);
         }
+        if (laying) f.dust = 0;     // a tick that no packet moved it in leaves its dust to the next one
         f.poured = t;
         f.pours = n;
     }
@@ -513,7 +524,11 @@ public final class FarFlightView {
         Trail trail = stage.trail();
         double speed = f.track.velocity(t).length() * 20, inverse = trail == null ? 0 : trail.inverseSpeed(speed, air.speed(NOZZLE[1]));
         double lands = trail == null ? 1 : LaunchJet.lands(LaunchJet.column(motor, NOZZLE[1] - ground, inverse), inverse * speed);
-        MatterGame.jet(motor, NOZZLE[0], NOZZLE[1], NOZZLE[2], f.track.velocity(t), fwd.scale(-1), ground, struck != null ? struck : GroundMaterial.STONE, lands, Math.max(0, FlightTracks.now() - t));
+        // nor is its dust: that of the volume's share, for the tube has none
+        double own = trail == null ? 0 : share(trail, speed, NOZZLE), column = own > 0 ? LaunchJet.column(motor, NOZZLE[1] - ground, inverse) : 0;
+        f.under = struck != null ? struck : GroundMaterial.STONE;
+        f.dust += LaunchJet.columnDust(motor, share, column, inverse * speed * own) / 20;
+        MatterGame.jet(motor, NOZZLE[0], NOZZLE[1], NOZZLE[2], f.track.velocity(t), fwd.scale(-1), ground, f.under, lands, LaunchJet.lands(column, inverse * speed * own), Math.max(0, FlightTracks.now() - t));
         f.impinging = true;
         f.share = share;
         f.struck = ground;
