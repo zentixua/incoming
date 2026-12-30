@@ -20,7 +20,7 @@ import java.util.Arrays;
 import java.util.function.Consumer;
 
 /**
- * What the interface costs a frame: {@code ui on cost}. The open screen, else the mod's own HUD, is drawn {@link #TIMES} times over within one frame; the log then has a line {@code UICOST}: the render
+ * What the interface costs a frame: {@code ui on cost}. The open screen, else the flights, the radar and the binoculars, is drawn {@link #TIMES} times over within one frame; the log then has a line {@code UICOST}: the render
  * thread's median time, batches sent out of the shared buffer (each a draw call; sprites and tiles are not in it) and bytes allocated, for one.
  */
 final class UiCost {
@@ -48,8 +48,8 @@ final class UiCost {
     private static final class Counted extends MultiBufferSource.BufferSource {
         int batches;
 
-        Counted() {
-            super(new ByteBufferBuilder(786432), new Object2ObjectLinkedOpenHashMap<>());
+        Counted(ByteBufferBuilder to) {
+            super(to, new Object2ObjectLinkedOpenHashMap<>());
         }
 
         @Override
@@ -62,12 +62,17 @@ final class UiCost {
     private static void run(String what, Consumer<GuiGraphics> draw) {
         if (!asked) return;
         asked = false;
-        var thread = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        Counted source = new Counted();
+        try (ByteBufferBuilder to = new ByteBufferBuilder(786432)) {
+            measure(what, draw, new Counted(to));
+        }
+    }
+
+    private static void measure(String what, Consumer<GuiGraphics> draw, Counted source) {
         GuiGraphics g = new GuiGraphics(Minecraft.getInstance(), source);
         for (int i = 0; i < TIMES; i++) draw.accept(g);
         source.batches = 0;
         long[] took = new long[TIMES];
+        var thread = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
         long bytes = thread.getCurrentThreadAllocatedBytes();
         for (int i = 0; i < TIMES; i++) {
             long start = System.nanoTime();
