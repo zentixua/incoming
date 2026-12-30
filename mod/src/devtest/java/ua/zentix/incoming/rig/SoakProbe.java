@@ -83,7 +83,54 @@ public final class SoakProbe {
             String line = sample(ctx.getSource().getServer());
             ctx.getSource().sendSuccess(() -> Component.literal(line), false);
             return 1;
-        }).then(Commands.literal("load").then(Commands.argument("at", ColumnPosArgument.columnPos()).executes(ctx -> {
+        }).then(Commands.literal("areas").executes(ctx -> {
+            ServerLevel l = ctx.getSource().getLevel();
+            StringBuilder b = new StringBuilder(StrikeWorld.get(l).areas().describe());
+            try {
+                Field f = ua.zentix.incoming.strike.AreaLoader.class.getDeclaredField("requests");
+                f.setAccessible(true);
+                for (Object o : ((Map<?, ?>) f.get(StrikeWorld.get(l).areas())).keySet()) {
+                    var a = (ua.zentix.incoming.strike.AreaLoader.Area) o;
+                    for (int x = -a.distance(); x <= a.distance(); x++) for (int z = -a.distance(); z <= a.distance(); z++) {
+                        if (ua.zentix.incoming.util.Terrain.ready(l, a.centre().x + x, a.centre().z + z)) continue;
+                        var h = l.getChunkSource().chunkMap.getUpdatingChunkIfPresent(ChunkPos.asLong(a.centre().x + x, a.centre().z + z));
+                        b.append(" UNREADY ").append(a.type()).append(' ').append(a.centre().x + x).append(',').append(a.centre().z + z).append(' ')
+                                .append(h == null ? "no holder" : "level " + h.getTicketLevel() + " " + h.getLatestStatus() + " persisted " + h.getPersistedStatus() + " refs " + h.getGenerationRefCount());
+                    }
+                }
+                for (String n : new String[]{"timelines", "pending"}) {
+                    Field t = StrikeWorld.class.getDeclaredField(n);
+                    t.setAccessible(true);
+                    for (Object o : (Iterable<?>) t.get(StrikeWorld.get(l))) {
+                        b.append(" TIMELINE ").append(o.getClass().getSimpleName());
+                        for (Field g : o.getClass().getDeclaredFields()) {
+                            if (g.getName().equals("after")) { g.setAccessible(true); b.append(" after=").append(g.get(o)); }
+                            if (g.getName().equals("shot")) {
+                                g.setAccessible(true);
+                                Object shot = g.get(o);
+                                for (String q : new String[]{"asked", "answer", "gone", "waited"}) { Field v = shot.getClass().getDeclaredField(q); v.setAccessible(true); b.append(' ').append(q).append('=').append(v.get(shot)); }
+                            }
+                        }
+                    }
+                }
+                Object falls = Class.forName("ua.zentix.destruction.DestructionMod").getMethod("falls").invoke(null);
+                Field all = falls.getClass().getDeclaredField("all");
+                all.setAccessible(true);
+                for (Object w : (Iterable<?>) all.get(falls)) {
+                    b.append(" FALL");
+                    for (String q : new String[]{"id", "centre", "ticks", "idle", "late", "opens", "settles", "laid"}) { Field v = w.getClass().getDeclaredField(q); v.setAccessible(true); b.append(' ').append(q).append('=').append(v.get(w)); }
+                    var m = w.getClass().getDeclaredMethod("waits");
+                    m.setAccessible(true);
+                    b.append(' ').append(m.invoke(w));
+                }
+                b.append(" UNITS ").append(StrikeWorld.get(l).impacts().size());
+            } catch (ReflectiveOperationException no) {
+                b.append(no);
+            }
+            String line = b.toString();
+            ctx.getSource().sendSuccess(() -> Component.literal(line), false);
+            return 1;
+        })).then(Commands.literal("load").then(Commands.argument("at", ColumnPosArgument.columnPos()).executes(ctx -> {
             // in the background, for half a minute: the game's own /forceload and /tp wait for the chunk on the server's thread
             ChunkPos at = ColumnPosArgument.getColumnPos(ctx, "at").toChunkPos();
             ctx.getSource().getLevel().getChunkSource().addRegionTicket(LOAD, at, 3, at);
