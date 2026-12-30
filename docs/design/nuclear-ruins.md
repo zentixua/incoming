@@ -30,7 +30,8 @@ advance, on site, from disk and in any chunk order.
 - 0-1 traversal from supports (up 0, sideways and down +1, ≤ 8). Supports: bearing blocks at the window bottom no higher
   than their chunk's ground, plus fixed blocks (strength < 0 or ≥ 50, `Props.fixed`).
 - A chunk's ground (`ChunkShot.ground`) is the lowest top of the chunk and the eight around it, if at that height at least half of their columns are solid
-  for 16 blocks down; else that is a roof or a platform, and the ground is what lies under the air below it. It lies below the chunk's own first- and
+  for 16 blocks down; else that is a roof or a platform, and the ground is what lies under the air below it
+  (over the void the platform is the land; land over a cave wider than the half is taken for a roof, not physical). It lies below the chunk's own first- and
   second-round breaks. It never depends on the plan's window; only the window's bottom layer still does.
 - A block holds within `Props.span`; ground inside structures (masonry) holds only if its support did not lengthen.
   Masonry that held as a row between supports and no longer does becomes a cantilever and falls. Its fall repairs
