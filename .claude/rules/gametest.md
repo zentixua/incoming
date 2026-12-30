@@ -79,6 +79,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   the end of the work, never a number of ticks (`StrikeWorld.idle()`, which waits for the falls too; for a bare charge `gametest/Charge.done`).
 - While a charge or a fall is counted (`Lanes.LAWS`) a tick of Incoming's GameTests lasts up to the game's 50 ms (`LawPace`), so a limit in ticks is the game's time there. Work on
   other threads (ruins, chunk loads) still needs `gameSpeed` or `BackgroundSettle`.
+- The world's wind goes by game time, and a batch runs at any: a flight's speed, place or time is asked against the solution for its own air, or the air is pinned (`seed`).
 - What a strike itself lit is asked with `Burning.onlyWhatWasLit` and gathered from the first tick: by the end of the strike its fire has passed on by its own law.
 - `StrikeWorld.idle()` is the whole world's: another test's explosion holds it up while the areas of `CraterFalls` close 10 s after their own. A check of what
   holds only near a fresh blast asks about its own strike and asserts `CraterFalls.covers`.
