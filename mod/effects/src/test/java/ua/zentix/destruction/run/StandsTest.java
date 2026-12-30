@@ -474,4 +474,143 @@ class StandsTest {
         assertTrue(c.at(24, 10, 4).solid() && c.at(-14, 13, 6).solid(), "a floor beside no hole, an island with one");
         c.free();
     }
+
+    /**
+     * A bridge of one arch, 66 clear, loses its foot at one pier. The look at it ended 48 blocks on, in the middle of the span, and what lay past that end was a hold whatever happened: 14 blocks of the
+     * deck stuck out from the far pier. It goes on to that pier now: the deck falls as it does to a look without an end.
+     */
+    @Test
+    void aLookDoesNotEndInTheMiddleOfASpan() {
+        for (int second : new int[]{-1, 60}) {
+            Town t = new Town().box(0, 0, 0, 2, 19, 4, Stuffs.MASONRY).box(69, 0, 0, 71, 19, 4, Stuffs.MASONRY).box(-14, 0, 0, -12, 20, 4, Stuffs.MASONRY).box(83, 0, 0, 85, 20, 4, Stuffs.MASONRY);
+            t.box(-12, 20, 0, 83, 20, 4, Stuffs.CONCRETE);
+            for (int x = 3; x < 69; x++) {
+                double q = (x - 35.5) / 33.5;
+                int y = (int) Math.round(8 + 9 * (1 - q * q));
+                t.box(x, y - 1, 0, x, y, 4, Stuffs.MASONRY);
+                if ((x - 3) % 4 == 0) t.box(x, y + 1, 2, x, 19, 2, Stuffs.MASONRY);
+            }
+            Collapse c = new Collapse(t, 1, 0, 2, 48, 3000, 1);
+            c.open();
+            for (int x = 0; x < 12; x++) for (int y = 0; y < 14; y++) for (int z = 0; z < 5; z++) if (t.at(x, y, z).solid()) c.remove(x, y, z, 0, 0, 0, true);
+            c.close();
+            for (int k = 0; k < second; k++) {
+                c.step();
+                c.taken();
+            }
+            if (second > 0) {
+                c.open();
+                for (int z = 0; z < 5; z++) c.remove(69, 0, z, 0, 0, 0, true);
+                c.close();
+            }
+            run(c);
+            int far = 0;
+            for (int x = 40; x < 69; x++) for (int z = 0; z < 5; z++) if (c.at(x, 20, z) == Stuffs.CONCRETE) far = Math.max(far, 69 - x);
+            assertTrue(far <= 7, "the deck sticks out " + far + " from the far pier, second charge at step " + second);
+            c.free();
+        }
+    }
+
+    /** A salvo along a bridge that goes on past what is seen: the second cut opens a tick after the first, before that one was judged, and is looked at anew. The first half does not count as built so. */
+    @Test
+    void aSecondCutDoesNotForgiveTheFirst() {
+        Town t = new Town().box(0, 14, 0, 400, 14, 4, Stuffs.CONCRETE);
+        for (int x = 0; x <= 400; x += 20) t.box(x, 0, 0, x, 13, 4, Stuffs.CONCRETE);
+        Cells seen = (x, y, z) -> Math.abs(x - 110) > 96 ? Stuff.UNKNOWN : t.at(x, y, z);
+        for (int second : new int[]{165, 172}) {
+            Collapse c = new Collapse(seen, 110, 0, 2, 48, 3000, 1);
+            for (int tick = 0; tick < 4; tick++) {
+                if (tick == 0 || tick == 1) c.open();
+                if (tick == 0 || tick == 3) for (int x = -1; x < 2; x++) for (int z = 0; z < 5; z++) c.remove((tick == 0 ? 110 : second) + x, 14, z, 0, 0, 0, true);
+                if (tick == 0 || tick == 3) c.close();
+                // as the server does: what is knocked out is told first
+                c.wait = tick == 0;
+                for (int k = 0; k < 3; k++) c.step();
+                c.wait = false;
+                c.taken();
+            }
+            run(c);
+            int left = 0;
+            for (int x = 101; x < 120; x++) for (int z = 0; z < 5; z++) if (c.at(x, 14, z) == Stuffs.CONCRETE) left++;
+            assertTrue(left < 40, left + " blocks of 80 are left of the span cut first, the second cut at " + second);
+            c.free();
+        }
+    }
+
+    /**
+     * A tower larger than a look. It ended inside the tower, and the next look judged that by what the first had left it to bear: one block mined and another look, as when a fall beside comes to its
+     * end, took 83,000 blocks. The second look measures the tower as it stood when the fall began.
+     */
+    @Test
+    void aSecondLookTakesNothing() {
+        Town t = Buildings.core(45, 45, 48, 13, 6, 3, false);
+        for (int storey : new int[]{0, 5, 10, 20}) {
+            Collapse c = new Collapse(t, 22, 0, 22, 48, 3000, 1);
+            c.open();
+            c.remove(1, 4 * storey + 3, 6, 0, 0, 0, true);
+            c.close();
+            run(c);
+            int before = c.count;
+            c.again();
+            run(c);
+            assertTrue(c.looks == 2 && c.count - before < 5, "fell of itself " + (c.count - before) + ", looks " + c.looks);
+            c.free();
+        }
+    }
+
+    /** Rubble that came to rest in a house bore nothing of it when the fall began: a second look that measured the house with it as a part lost it again, and thousands of its 7,335 blocks came down of themselves. */
+    @Test
+    void rubbleIsNoPartOfTheHouseItLiesIn() {
+        Collapse c = new Collapse(Buildings.lobby(5, Stuffs.BRICK), 16, 0, 26, 48, 3000, 6);
+        c.open();
+        for (int x = -4; x <= 4; x++) for (int y = -4; y <= 4; y++) for (int z = -4; z <= 4; z++) if (x * x + y * y + z * z <= 16) c.remove(16 + x, 7 + y, 26 + z, 0, 0, 0, false);
+        c.close();
+        run(c);
+        int before = c.count;
+        c.again();
+        run(c);
+        assertTrue(c.looks == 2 && c.count - before < 20, "fell of itself " + (c.count - before) + " after " + before + ", looks " + c.looks);
+        c.free();
+    }
+
+    /** A chunk that came into memory after the fall began: what a second charge undermines there comes down like any other house. */
+    @Test
+    void aHouseSeenOnlyLaterFallsToo() {
+        Town t = new Town();
+        for (int k = 0; k < 4; k++) t.house(k * 20, 0, 9, 9, 8, Stuffs.BRICK, Stuffs.BOARDS);
+        Collapse c = new Collapse((x, y, z) -> x >= 32 ? Stuff.UNKNOWN : t.at(x, y, z), 4, 0, 4, 48, 3000, 1);
+        c.open();
+        for (int z = 0; z < 9; z++) for (int y = 0; y < 4; y++) c.remove(0, y, z, 0, 0, 0, true);
+        c.close();
+        run(c);
+        c.refresh(t, (x, y, z, k) -> true);
+        c.open();
+        for (int x = 40; x < 49; x++) for (int z = 0; z < 9; z++) for (int y = 0; y < 4; y++) if (t.at(x, y, z).solid()) c.remove(x, y, z, 0, 0, 0, true);
+        c.close();
+        run(c);
+        int left = 0;
+        for (int x = 40; x < 49; x++) for (int z = 0; z < 9; z++) for (int y = 5; y < 9; y++) if (c.at(x, y, z).solid()) left++;
+        assertTrue(left < 20, left + " blocks hang over the house's lost foot");
+        c.free();
+    }
+
+    /** Somebody puts a plant where a post stood while the fall still runs: a second look takes it for a plant, and the deck it stands under goes with the next post. */
+    @Test
+    void whatIsPutIntoAHoleIsWhatItIs() {
+        Town t = new Town().box(0, 8, 0, 12, 8, 2, Stuffs.CONCRETE), then = new Town().box(0, 8, 0, 12, 8, 2, Stuffs.CONCRETE).box(6, 0, 0, 6, 7, 2, Stuffs.PLANT);
+        for (int x : new int[]{0, 6, 12}) t.box(x, 0, 0, x, 7, 2, Stuffs.CONCRETE);
+        for (int x : new int[]{0, 12}) then.box(x, 0, 0, x, 7, 2, Stuffs.CONCRETE);
+        Collapse c = new Collapse(t, 8, 0, 1, 48, 3000, 1);
+        c.open();
+        for (int y = 0; y < 8; y++) for (int z = 0; z < 3; z++) c.remove(6, y, z, 0, 0, 0, true);
+        c.close();
+        run(c);
+        c.refresh(then, (x, y, z, b) -> false);
+        c.open();
+        for (int y = 0; y < 8; y++) for (int z = 0; z < 3; z++) c.remove(12, y, z, 0, 0, 0, true);
+        c.close();
+        run(c);
+        assertTrue(c.count > 60, "only " + c.count + " are gone: the deck stands on a plant");
+        c.free();
+    }
 }
