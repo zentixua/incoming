@@ -20,7 +20,6 @@ import org.lwjgl.system.MemoryUtil;
 import java.util.Arrays;
 import ua.zentix.incoming.client.far.SmokeTubes;
 import ua.zentix.scene.view.SceneDepth;
-import ua.zentix.scene.view.OpenAir;
 import ua.zentix.scene.view.FxViews;
 
 /**

@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.fx.layer;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
@@ -47,6 +48,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
@@ -123,72 +125,34 @@ public final class FxLayer {
             shader = null;
             Incoming.LOG.error("Effects layer shader failed to load: no smoke, fire, mushroom cloud or far rendering", ex);
         }
+        program(e, "fx_plain", FxQuads.FORMAT, s -> plain = s, "the program with smoke tubes draws all quads, slower");
+        program(e, "fx_probe", SourceProbes.FORMAT, s -> SourceProbes.shader = s, "glare of hidden distant fire is not dimmed");
+        program(e, "fx_rings", DefaultVertexFormat.POSITION, RingPass::loaded, "no mist round a nuclear burst");
+        program(e, "fx_water", DefaultVertexFormat.POSITION, s -> WaterDecal.shader = s, "no dark blast ring on water");
+        String ball = "no nuclear fireball, no light of it on the world";
+        program(e, "fx_nuke_ball", DefaultVertexFormat.POSITION, s -> NukePass.ball = s, ball);
+        program(e, "fx_nuke", DefaultVertexFormat.POSITION, s -> NukePass.frame = s, ball);
+        program(e, "fx_nuke_shadow", DefaultVertexFormat.POSITION, s -> BallShadow.rays = s, "a nuclear ball's light has no shadows");
+        program(e, "fx_nuke_soft", DefaultVertexFormat.POSITION, s -> BallShadow.soft = s, "a nuclear ball's light has no shadows");
+        program(e, "fx_nuke_hand", DefaultVertexFormat.POSITION, s -> NukePass.hand = s, "no light of a nuclear ball on the hand");
+        program(e, "fx_heat", DefaultVertexFormat.POSITION, s -> HeatPass.shader = s, "no light of blasts and fire on the world, no heat shimmer");
+        program(e, "fx_heat_shadow", DefaultVertexFormat.POSITION, s -> HeatPass.shadowShader = s, "fire light on the world without shadows");
+        String glow = "fire, flashes and rocket flames without bloom", half = "smoke at full resolution";
+        program(e, "fx_bloom_down", DefaultVertexFormat.POSITION, s -> FxBloom.down = s, glow);
+        program(e, "fx_bloom_up", DefaultVertexFormat.POSITION, s -> FxBloom.up = s, glow);
+        program(e, "fx_bloom_gather", DefaultVertexFormat.POSITION, s -> FxBloom.gather = s, glow);
+        program(e, "fx_bloom", DefaultVertexFormat.POSITION, s -> FxBloom.out = s, glow);
+        program(e, "fx_half_depth", DefaultVertexFormat.POSITION, s -> HalfPass.depthShader = s, half);
+        program(e, "fx_half_composite", DefaultVertexFormat.POSITION, s -> HalfPass.composite = s, half);
+    }
+
+    /** One program of the layer for {@code to}; it gets null, and the log says what is missing for it ({@code without}), when the program does not load. */
+    private static void program(RegisterShadersEvent e, String name, VertexFormat format, Consumer<ShaderInstance> to, String without) {
         try {
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_plain"), FxQuads.FORMAT, LayerUnits.ALL), s -> plain = s);
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id(name), format, LayerUnits.ALL), to);
         } catch (IOException ex) {
-            plain = null;
-            Incoming.LOG.error("Effects layer shader without smoke tubes failed to load: the other one draws all, slower", ex);
-        }
-        try {
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_probe"), SourceProbes.FORMAT, LayerUnits.ALL), s -> SourceProbes.shader = s);
-        } catch (IOException ex) {
-            SourceProbes.shader = null;
-            Incoming.LOG.error("Source probe shader failed to load: glare of hidden distant fire is not dimmed", ex);
-        }
-        try {
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_rings"), DefaultVertexFormat.POSITION, LayerUnits.ALL), RingPass::loaded);
-        } catch (IOException ex) {
-            RingPass.shader = null;
-            Incoming.LOG.error("Condensation ring shader failed to load: no mist round a nuclear burst", ex);
-        }
-        try {
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_water"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> WaterDecal.shader = s);
-        } catch (IOException ex) {
-            WaterDecal.shader = null;
-            Incoming.LOG.error("Water decal shader failed to load: no dark blast ring on water", ex);
-        }
-        try {
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_nuke_ball"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> NukePass.ball = s);
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_nuke"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> NukePass.frame = s);
-        } catch (IOException ex) {
-            NukePass.ball = NukePass.frame = null;
-            Incoming.LOG.error("Nuclear light shaders failed to load: no fireball, no light of it on the world", ex);
-        }
-        try {
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_nuke_shadow"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> BallShadow.rays = s);
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_nuke_soft"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> BallShadow.soft = s);
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_nuke_hand"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> NukePass.hand = s);
-        } catch (IOException ex) {
-            BallShadow.rays = BallShadow.soft = null;
-            Incoming.LOG.error("Shaders of the nuclear ball's shadows failed to load: its light has none", ex);
-        }
-        try {
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_heat"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> HeatPass.shader = s);
-        } catch (IOException ex) {
-            HeatPass.shader = null;
-            Incoming.LOG.error("Heat pass shader failed to load: no light of blasts and fire on the world, no heat shimmer", ex);
-        }
-        try {
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_heat_shadow"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> HeatPass.shadowShader = s);
-        } catch (IOException ex) {
-            HeatPass.shadowShader = null;
-            Incoming.LOG.error("Heat pass shadow shader failed to load: fire light on the world without shadows", ex);
-        }
-        try {
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_bloom_down"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> FxBloom.down = s);
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_bloom_up"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> FxBloom.up = s);
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_bloom_gather"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> FxBloom.gather = s);
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_bloom"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> FxBloom.out = s);
-        } catch (IOException ex) {
-            FxBloom.down = FxBloom.up = FxBloom.gather = FxBloom.out = null;
-            Incoming.LOG.error("Effects bloom shaders failed to load: fire, flashes and rocket flames without bloom", ex);
-        }
-        try {
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_half_depth"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> HalfPass.depthShader = s);
-            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_half_composite"), DefaultVertexFormat.POSITION, LayerUnits.ALL), s -> HalfPass.composite = s);
-        } catch (IOException ex) {
-            HalfPass.depthShader = HalfPass.composite = null;
-            Incoming.LOG.error("Half-resolution smoke shaders failed to load: smoke at full resolution", ex);
+            to.accept(null);
+            Incoming.LOG.error("Shader {} failed to load: {}", name, without, ex);
         }
     }
 

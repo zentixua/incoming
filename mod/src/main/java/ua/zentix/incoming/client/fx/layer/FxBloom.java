@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.fx.layer;
 
-import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -11,7 +10,6 @@ import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
@@ -202,7 +200,7 @@ public final class FxBloom {
 
     /** Glow shaders are loaded and the targets have not failed. */
     static boolean ready() {
-        return !failed && down != null && up != null && gather != null && out != null;
+        return !S.failed && down != null && up != null && gather != null && out != null;
     }
 
     /**
@@ -341,26 +339,38 @@ public final class FxBloom {
 
     @Nullable
     static ShaderInstance down, up, gather, out;
-    /**
-     * Targets of the glow pass: emission (level {@link #glowLevel} of the pyramid) and the share of the glowing object
-     * of the same size; the gathered levels — their own texture of the size of the first level.
-     */
-    private static int fbo = -1, cover = -1, gathered = -1, gatheredFbo = -1, frameW, frameH, frameG = -1;
-    private static boolean failed;
-    private static final int MAX = 12;
-    private static int[] LEVEL = new int[MAX + 1], LEVEL_FBO = new int[MAX + 1], LEVEL_W = new int[MAX + 1], LEVEL_H = new int[MAX + 1];
-    private static int[] VIEWPORT = new int[4];
-    private static final float[] ZERO = new float[4];
-    /** GPU time of the glow passes (with the emission pass) and levels — for the scenario line. */
-    private static GpuTimer GPU = new GpuTimer();
-    /** Parts: emission pass, pyramid, output to the frame. */
-    private static GpuTimer PASS = new GpuTimer(), PYRAMID = new GpuTimer(), OUT = new GpuTimer();
-    private static int lastFirst, lastLast;
 
-    static {
-        java.util.Arrays.fill(LEVEL, -1);
-        java.util.Arrays.fill(LEVEL_FBO, -1);
+    /** What the pass keeps of one view of the world; another view has its own ({@link ViewState}). */
+    private static final class State {
+        /**
+         * Targets of the glow pass: emission (level {@link #glowLevel} of the pyramid) and the share of the glowing object
+         * of the same size; the gathered levels — their own texture of the size of the first level.
+         */
+        int fbo = -1, cover = -1, gathered = -1, gatheredFbo = -1, frameW, frameH, frameG = -1;
+        boolean failed;
+        int[] LEVEL = new int[MAX + 1], LEVEL_FBO = new int[MAX + 1], LEVEL_W = new int[MAX + 1], LEVEL_H = new int[MAX + 1];
+        int[] VIEWPORT = new int[4];
+        /** GPU time of the glow passes (with the emission pass) and levels — for the scenario line. */
+        GpuTimer GPU = new GpuTimer();
+        /** Parts: emission pass, pyramid, output to the frame. */
+        GpuTimer PASS = new GpuTimer(), PYRAMID = new GpuTimer(), OUT = new GpuTimer();
+        int lastFirst, lastLast;
+
+        State() {
+            java.util.Arrays.fill(LEVEL, -1);
+            java.util.Arrays.fill(LEVEL_FBO, -1);
+        }
+
+        void close() {
+            FxViews.textures(cover, gathered); FxViews.textures(LEVEL); FxViews.framebuffers(fbo, gatheredFbo);
+            FxViews.framebuffers(LEVEL_FBO); GPU.close(); PASS.close(); PYRAMID.close(); OUT.close();
+        }
     }
+
+    private static State S = new State();
+
+    private static final int MAX = 12;
+    private static final float[] ZERO = new float[4];
 
     /**
      * After the layer's quads (the layer's programs {@code fx}, the current blend state applies): quads from
@@ -372,33 +382,33 @@ public final class FxBloom {
         Mode q = quality();
         if (q == Mode.OFF || !quads.glows() || !ready()) return;
         int frame = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
-        int w = VIEWPORT[0] + VIEWPORT[2], h = VIEWPORT[1] + VIEWPORT[3];
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, S.VIEWPORT);
+        int w = S.VIEWPORT[0] + S.VIEWPORT[2], h = S.VIEWPORT[1] + S.VIEWPORT[3];
         int g = glowLevel(h, q);
         if (w <= 0 || h <= 0 || !target(w, h, g)) return;
         // no glowing objects in the frame — no emission and no halo
         if (!inFrame(quads.glowBox(), viewProjection)) return;
-        int timed = GPU.begin(), pass = PASS.begin();
+        int timed = S.GPU.begin(), pass = S.PASS.begin();
         // emission and the cover in front of the halo — with the same shader and blending, at level g, without hardware
         // depth (what is behind the world — by the distance to the world in the shader), over the whole frame: emission
         // exists only within the frame of the glowing objects, but the halo spreads beyond it, and smoke there dims it
         // the same way (in the scissor rectangle dust near the ground dimmed the halo only inside it — a rectangular
         // edge of the halo)
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
-        GlStateManager._viewport(0, 0, LEVEL_W[g], LEVEL_H[g]);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, S.fbo);
+        GlStateManager._viewport(0, 0, S.LEVEL_W[g], S.LEVEL_H[g]);
         GL30.glClearBufferfv(GL11.GL_COLOR, 0, ZERO);
         GL30.glClearBufferfv(GL11.GL_COLOR, 1, ZERO);
-        boolean any = quads.drawGlow(fx, (float) w / LEVEL_W[g]);
-        PASS.end(pass);
+        boolean any = quads.drawGlow(fx, (float) w / S.LEVEL_W[g]);
+        S.PASS.end(pass);
         if (any) halo(frame, w, h, g);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, frame);
-        GlStateManager._viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
+        GlStateManager._viewport(S.VIEWPORT[0], S.VIEWPORT[1], S.VIEWPORT[2], S.VIEWPORT[3]);
         // as for the layer after its quads
         RenderSystem.enableBlend();
         RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE,
                 GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
         RenderSystem.enableDepthTest();
-        GPU.end(timed);
+        S.GPU.end(timed);
     }
 
     private static final Vector4f CORNER = new Vector4f();
@@ -431,50 +441,50 @@ public final class FxBloom {
      */
     private static void halo(int frame, int w, int h, int g) {
         int first = first(h), last = last(w, h), n = last - first + 1;
-        lastFirst = first;
-        lastLast = last;
-        int timed = PYRAMID.begin();
+        S.lastFirst = first;
+        S.lastLast = last;
+        int timed = S.PYRAMID.begin();
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.disableBlend();
         triangle();
         // down: level k from level k − 1
-        begin(down, LEVEL[g]);
-        for (int k = g + 1; k <= last; k++) pass(down, k, LEVEL[k - 1], LEVEL_W[k - 1], LEVEL_H[k - 1]);
+        begin(down, S.LEVEL[g]);
+        for (int k = g + 1; k <= last; k++) pass(down, k, S.LEVEL[k - 1], S.LEVEL_W[k - 1], S.LEVEL_H[k - 1]);
         // gather levels first … last into their own texture of the size of the first
         ShaderInstance c = gather;
-        for (int i = 0; i < GATHER; i++) c.setSampler("Sampler" + i, LEVEL[first + Math.min(i, n - 1)]);
+        for (int i = 0; i < GATHER; i++) c.setSampler("Sampler" + i, S.LEVEL[first + Math.min(i, n - 1)]);
         gatherUniforms(of(c), n);
         FxViews.screenSize(c);
         c.apply();
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, gatheredFbo);
-        GlStateManager._viewport(0, 0, LEVEL_W[first], LEVEL_H[first]);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, S.gatheredFbo);
+        GlStateManager._viewport(0, 0, S.LEVEL_W[first], S.LEVEL_H[first]);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
         // finer than the first level — a tent up to half the frame: a level stretched fourfold linearly is not round at
         // the source (~10 %)
-        begin(up, gathered);
+        begin(up, S.gathered);
         for (int k = first - 1; k >= 1; k--) {
-            int src = k == first - 1 ? gathered : LEVEL[k + 1];
-            pass(up, k, src, LEVEL_W[k + 1], LEVEL_H[k + 1]);
+            int src = k == first - 1 ? S.gathered : S.LEVEL[k + 1];
+            pass(up, k, src, S.LEVEL_W[k + 1], S.LEVEL_H[k + 1]);
         }
-        PYRAMID.end(timed);
+        S.PYRAMID.end(timed);
         // onto the frame: around the glowing object and behind the smoke in front of it, the curve and "screen"
-        int shown = OUT.begin();
+        int shown = S.OUT.begin();
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, frame);
-        GlStateManager._viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
+        GlStateManager._viewport(S.VIEWPORT[0], S.VIEWPORT[1], S.VIEWPORT[2], S.VIEWPORT[3]);
         RenderSystem.enableBlend();
         RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR, GlStateManager.SourceFactor.ZERO,
                 GlStateManager.DestFactor.ONE);
         ShaderInstance s = out;
-        s.setSampler("Sampler1", cover);
-        outputUniforms(of(s), LEVEL_W[1], LEVEL_H[1], g, LEVEL_W[g], LEVEL_H[g], VIEWPORT[0], VIEWPORT[1]);
-        begin(s, LEVEL[1]);
+        s.setSampler("Sampler1", S.cover);
+        outputUniforms(of(s), S.LEVEL_W[1], S.LEVEL_H[1], g, S.LEVEL_W[g], S.LEVEL_H[g], S.VIEWPORT[0], S.VIEWPORT[1]);
+        begin(s, S.LEVEL[1]);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
         s.clear();
         // our vertex array was bound bypassing BufferUploader: it remembers that binding and would not re-issue it
         GlStateManager._glBindVertexArray(0);
         BufferUploader.invalidate();
-        OUT.end(shown);
+        S.OUT.end(shown);
     }
 
     /** Levels in the gather pass — no more (one sample each, {@code fx_bloom_gather}). */
@@ -492,8 +502,8 @@ public final class FxBloom {
 
     /** Pass into level k with the applied shader s from texture src of size sw×sh. */
     private static void pass(ShaderInstance s, int k, int src, int sw, int sh) {
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, LEVEL_FBO[k]);
-        GlStateManager._viewport(0, 0, LEVEL_W[k], LEVEL_H[k]);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, S.LEVEL_FBO[k]);
+        GlStateManager._viewport(0, 0, S.LEVEL_W[k], S.LEVEL_H[k]);
         com.mojang.blaze3d.shaders.Uniform step = s.getUniform("BloomStep");
         if (step != null) {
             step.set(1f / sw, 1f / sh, 0f, 0f);
@@ -531,160 +541,60 @@ public final class FxBloom {
      * set up.
      */
     private static boolean target(int w, int h, int g) {
-        if (fbo >= 0 && frameW == w && frameH == h && frameG == g) return true;
+        if (S.fbo >= 0 && S.frameW == w && S.frameH == h && S.frameG == g) return true;
         int draw = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         boolean ok = true;
         for (int k = 1; k <= MAX; k++) {
-            LEVEL_W[k] = size(w, k);
-            LEVEL_H[k] = size(h, k);
-            LEVEL[k] = texture(LEVEL[k], LEVEL_W[k], LEVEL_H[k], GL30.GL_R11F_G11F_B10F);
-            if (LEVEL_FBO[k] < 0) LEVEL_FBO[k] = GlStateManager.glGenFramebuffers();
-            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, LEVEL_FBO[k]);
-            GlStateManager._glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, LEVEL[k], 0);
-            ok &= GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE;
+            S.LEVEL_W[k] = size(w, k);
+            S.LEVEL_H[k] = size(h, k);
+            S.LEVEL[k] = light(S.LEVEL[k], k, GL30.GL_R11F_G11F_B10F);
+            if (S.LEVEL_FBO[k] < 0) S.LEVEL_FBO[k] = GlStateManager.glGenFramebuffers();
+            ok &= Targets.attach(S.LEVEL_FBO[k], S.LEVEL[k]);
         }
-        int first = first(h);
-        gathered = texture(gathered, LEVEL_W[first], LEVEL_H[first], GL30.GL_R11F_G11F_B10F);
-        if (gatheredFbo < 0) gatheredFbo = GlStateManager.glGenFramebuffers();
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, gatheredFbo);
-        GlStateManager._glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, gathered, 0);
-        ok &= GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE;
-        cover = texture(cover, LEVEL_W[g], LEVEL_H[g], GL30.GL_R8);
-        if (fbo < 0) fbo = GlStateManager.glGenFramebuffers();
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
-        GlStateManager._glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, LEVEL[g], 0);
-        GlStateManager._glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GlConst.GL_TEXTURE_2D, cover, 0);
-        GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1});
-        ok &= GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE;
+        S.gathered = light(S.gathered, first(h), GL30.GL_R11F_G11F_B10F);
+        if (S.gatheredFbo < 0) S.gatheredFbo = GlStateManager.glGenFramebuffers();
+        ok &= Targets.attach(S.gatheredFbo, S.gathered);
+        S.cover = light(S.cover, g, GL30.GL_R8);
+        if (S.fbo < 0) S.fbo = GlStateManager.glGenFramebuffers();
+        ok &= Targets.attach(S.fbo, S.LEVEL[g], S.cover);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
-        frameW = w;
-        frameH = h;
-        frameG = g;
+        S.frameW = w;
+        S.frameH = h;
+        S.frameG = g;
         if (!ok) {
             Incoming.LOG.error("Effects bloom: targets for {}×{} not created, no bloom", w, h);
-            failed = true;
+            S.failed = true;
         }
         return ok;
     }
 
-    private static int texture(int id, int w, int h, int format) {
-        if (id < 0) {
-            id = GlStateManager._genTexture();
-            GlStateManager._bindTexture(id);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_LINEAR);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
-        }
-        GlStateManager._bindTexture(id);
-        GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, format, w, h, 0, GL11.GL_RGB, GL11.GL_FLOAT, null);
-        return id;
-    }
+    /** A picture of the size of level k. */
+    private static int light(int id, int k, int format) { return Targets.texture(id, format, S.LEVEL_W[k], S.LEVEL_H[k], GL11.GL_LINEAR); }
 
     /** Once a second (layer tick). */
     static void second() {
-        GPU.second();
-        PASS.second();
-        PYRAMID.second();
-        OUT.second();
+        S.GPU.second();
+        S.PASS.second();
+        S.PYRAMID.second();
+        S.OUT.second();
     }
 
     /** For the scenario line: glow pass times and levels. */
     static String describe() {
         return String.format(Locale.ROOT, "bloom %s %.3f ms (longest %.3f, %d frames; glow pass %.3f, pyramid %.3f, out %.3f; %dx%d, glow level %d, levels %d-%d)",
-                quality(), GPU.lastMean, GPU.lastMax, GPU.lastFrames, PASS.lastMean, PYRAMID.lastMean, OUT.lastMean, frameW, frameH, frameG, lastFirst, lastLast);
+                quality(), S.GPU.lastMean, S.GPU.lastMax, S.GPU.lastFrames, S.PASS.lastMean, S.PYRAMID.lastMean, S.OUT.lastMean, S.frameW, S.frameH, S.frameG, S.lastFirst, S.lastLast);
     }
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
     public static final class ViewState {
-        private int fbo = -1;
-        private int cover = -1;
-        private int gathered = -1;
-        private int gatheredFbo = -1;
-        private int frameW;
-        private int frameH;
-        private int frameG = -1;
-        private boolean failed;
-        private int[] LEVEL = new int[MAX + 1];
-        private int[] LEVEL_FBO = new int[MAX + 1];
-        private int[] LEVEL_W = new int[MAX + 1];
-        private int[] LEVEL_H = new int[MAX + 1];
-        private int[] VIEWPORT = new int[4];
-        private GpuTimer GPU = new GpuTimer();
-        private GpuTimer PASS = new GpuTimer();
-        private GpuTimer PYRAMID = new GpuTimer();
-        private GpuTimer OUT = new GpuTimer();
-        private int lastFirst;
-        private int lastLast;
+        private State own = new State();
 
-        public ViewState() {
-            java.util.Arrays.fill(LEVEL, -1);
-            java.util.Arrays.fill(LEVEL_FBO, -1);
-        }
-
-        void close() {
-            FxViews.textures(cover, gathered); FxViews.textures(LEVEL); FxViews.framebuffers(fbo, gatheredFbo);
-            FxViews.framebuffers(LEVEL_FBO); GPU.close(); PASS.close(); PYRAMID.close(); OUT.close();
-        }
+        void close() { own.close(); }
 
         public void swap() {
-            int oldfbo = FxBloom.fbo;
-            FxBloom.fbo = fbo;
-            fbo = oldfbo;
-            int oldcover = FxBloom.cover;
-            FxBloom.cover = cover;
-            cover = oldcover;
-            int oldgathered = FxBloom.gathered;
-            FxBloom.gathered = gathered;
-            gathered = oldgathered;
-            int oldgatheredFbo = FxBloom.gatheredFbo;
-            FxBloom.gatheredFbo = gatheredFbo;
-            gatheredFbo = oldgatheredFbo;
-            int oldframeW = FxBloom.frameW;
-            FxBloom.frameW = frameW;
-            frameW = oldframeW;
-            int oldframeH = FxBloom.frameH;
-            FxBloom.frameH = frameH;
-            frameH = oldframeH;
-            int oldframeG = FxBloom.frameG;
-            FxBloom.frameG = frameG;
-            frameG = oldframeG;
-            boolean oldfailed = FxBloom.failed;
-            FxBloom.failed = failed;
-            failed = oldfailed;
-            int[] oldLEVEL = FxBloom.LEVEL;
-            FxBloom.LEVEL = LEVEL;
-            LEVEL = oldLEVEL;
-            int[] oldLEVEL_FBO = FxBloom.LEVEL_FBO;
-            FxBloom.LEVEL_FBO = LEVEL_FBO;
-            LEVEL_FBO = oldLEVEL_FBO;
-            int[] oldLEVEL_W = FxBloom.LEVEL_W;
-            FxBloom.LEVEL_W = LEVEL_W;
-            LEVEL_W = oldLEVEL_W;
-            int[] oldLEVEL_H = FxBloom.LEVEL_H;
-            FxBloom.LEVEL_H = LEVEL_H;
-            LEVEL_H = oldLEVEL_H;
-            int[] oldVIEWPORT = FxBloom.VIEWPORT;
-            FxBloom.VIEWPORT = VIEWPORT;
-            VIEWPORT = oldVIEWPORT;
-            GpuTimer oldGPU = FxBloom.GPU;
-            FxBloom.GPU = GPU;
-            GPU = oldGPU;
-            GpuTimer oldPASS = FxBloom.PASS;
-            FxBloom.PASS = PASS;
-            PASS = oldPASS;
-            GpuTimer oldPYRAMID = FxBloom.PYRAMID;
-            FxBloom.PYRAMID = PYRAMID;
-            PYRAMID = oldPYRAMID;
-            GpuTimer oldOUT = FxBloom.OUT;
-            FxBloom.OUT = OUT;
-            OUT = oldOUT;
-            int oldlastFirst = FxBloom.lastFirst;
-            FxBloom.lastFirst = lastFirst;
-            lastFirst = oldlastFirst;
-            int oldlastLast = FxBloom.lastLast;
-            FxBloom.lastLast = lastLast;
-            lastLast = oldlastLast;
+            State now = S;
+            S = own;
+            own = now;
         }
     }
 }

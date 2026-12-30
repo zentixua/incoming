@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.fx.layer;
 
-import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.blaze3d.platform.GlStateManager;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL;
@@ -311,18 +310,9 @@ public final class LayerTimes {
     private static boolean copy(int w, int h) {
         if (S.copyFbo >= 0 && S.copyW == w && S.copyH == h) return true;
         int draw = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        if (S.copy < 0) {
-            S.copy = GlStateManager._genTexture();
-            GlStateManager._bindTexture(S.copy);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_NEAREST);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
-        }
-        GlStateManager._bindTexture(S.copy);
-        GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, w, h, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
+        S.copy = Targets.texture(S.copy, GL30.GL_RGBA16F, w, h, GL11.GL_NEAREST);
         if (S.copyFbo < 0) S.copyFbo = GlStateManager.glGenFramebuffers();
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, S.copyFbo);
-        GlStateManager._glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, S.copy, 0);
-        boolean ok = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE;
+        boolean ok = Targets.attach(S.copyFbo, S.copy);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
         S.copyW = w;
         S.copyH = h;
