@@ -61,6 +61,7 @@ def zone(program, eye, proj, view, dist, tops, pane=None):
     g.glUniform4f(loc(program, "Zone"), -eye[0], -eye[2], RADIUS, EDGE)
     g.glUniform4f(loc(program, "Ground"), -MAP / 2 - eye[0], eye[1], -MAP / 2 - eye[2], 0 if tops is None else MAP)
     g.glUniform1f(loc(program, "Clouds"), 1e6)
+    g.glUniform1f(loc(program, "Shown"), 1)
     g.glUniform4f(loc(program, "Tint"), 1, 0, 0, .36)
     g.glUniform4f(loc(program, "Edge"), 0, 1, 0, 1)
     quad(program)
@@ -108,6 +109,12 @@ def main():
     leaf = [((-2, 100, 60), (2, 104, 64))]
     crown, _ = seen(inside, v2, p2, leaf)
     check((np.abs(zone(program, inside, p2, v2, crown, bare) - zone(program, inside, p2, v2, open_, bare)).max(-1) < .05).mean() > .999, "a crown right before the eye keeps the edge")
+
+    ridge, _ = seen(eye, view, proj, [((-30, 4, -RADIUS + 8), (30, 34, -RADIUS + 12))])
+    unread = bare.copy()
+    unread[:int(MAP // 2 - RADIUS) - 8] = -32768
+    full, half = (zone(program, eye, proj, view, ridge, tops) for tops in (bare, unread))
+    check(np.abs(full - half).max(-1)[ridge < ground - .01].max() < .05, "crowns with unread land behind them bear no second edge")
 
     built = bare.copy()
     built[MAP // 2 - 8:MAP // 2 + 6, MAP // 2 - 12:MAP // 2 + 2] = 14

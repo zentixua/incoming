@@ -367,10 +367,11 @@ public final class FxLayer {
             // water decal — under the pall and the quads: dust, spray and smoke over water lie on it (on the water's own top,
             // the nearest surface: fx_water reads the distance texture's g)
             if (WaterDecal.active()) WaterDecal.draw(e, view, scene, FOG);
+            LayerTimes.mark(LayerTimes.Pass.WATER);
             // the sight's zone lies on the land too
             if (warmup == SIGHT_PASS && scene >= 0) SightPass.rehearse(e, scene);
             if (aimed) SightPass.draw(e, scene, FxViews.width(frame.width), FxViews.height(frame.height));
-            LayerTimes.mark(LayerTimes.Pass.WATER);
+            LayerTimes.mark(LayerTimes.Pass.SIGHT);
             // fireballs, Wilson clouds and their light — before the quads: they lie on it, dimmed by what is in front of them (fx.vsh)
             boolean nuclear = nuke != null && NukePass.draw(nuke, scene, VIEW, e.getProjectionMatrix(), view.camera(), view.partial(), FOG.haze(view.range(), HAZE)) && nuke != NukePass.NONE;
             NukePass.Frame front = nuclear ? nuke : NukePass.NONE;
