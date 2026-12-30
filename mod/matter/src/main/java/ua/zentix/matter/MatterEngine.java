@@ -1135,7 +1135,7 @@ public final class MatterEngine {
         if (bodies.on()) MatterStream.after();       // the openness was drawn into: its new bricks are written after that
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) { open(b); changed.add(b); } else grid.opened(l, x, y, z); }, this::enough); MatterCalls.mark("reread");
         if (total == 0) { changed.clear(); return; }
-        agree(); watch("bricks", m, n); fill(); watch("filled", m, n); now = placed(now); frame(dt); upload(shut.isEmpty() && rooms.isEmpty() && beyond.isEmpty() ? now : closed(now, shut, this::waits)); MatterCalls.mark("sources");
+        agree(); watch("bricks", m, n); fill(); watch("filled", m, n); now = placed(now); frame(dt); upload(shut.isEmpty() && rooms.isEmpty() && beyond.isEmpty() ? now : closed(now, shut, this::waits), dt); MatterCalls.mark("sources");
         lately.addLast(now); if (lately.size() > 16) lately.removeFirst();
     }
 
@@ -1281,7 +1281,7 @@ public final class MatterEngine {
     /** Finds where this step has anything to carry, and empties what fell asleep. */
     private void rouse(float dt) {
         int bar = GL43C.GL_SHADER_STORAGE_BARRIER_BIT; wake.use(); waves.use(wake, time, time + dt); wake.i("OFS", 0);
-        wake.i("WHAT", 0); wake.i("TOUCHED", touch.groups()); if (touch.groups() > 0) { MatterGl.run((touch.groups() + 63) / 64, 1, 1); org.lwjgl.opengl.GL42C.glMemoryBarrier(bar); }
+        wake.i("WHAT", 0); wake.i("TOUCHED", touch.marks()); if (touch.marks() > 0) { MatterGl.run((touch.marks() + 63) / 64, 1, 1); org.lwjgl.opengl.GL42C.glMemoryBarrier(bar); }
         for (int w = 1; w < 3; w++) { wake.i("WHAT", w); MatterGl.run(total, 1, 1); org.lwjgl.opengl.GL42C.glMemoryBarrier(bar); }
         still.use(); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, m1, MatterGl.RGBA16F); MatterGl.write(2, n, MatterGl.RGBA16F); MatterGl.write(3, n1, MatterGl.RGBA16F); over(still, 8);
         MatterGl.mark("wake");
@@ -1368,12 +1368,12 @@ public final class MatterEngine {
 
     private void wind(MatterGl.Program q) { if (steps == 0) mixed = law.stirred; q.f4("WIND", law.windX, law.ground, law.windZ, law.windHeight); q.f("STIRRED", mixed); q.i("TICK", steps); gusts.give(q, law.windX, law.windZ); }
 
-    private void upload(List<Release> now) {
+    private void upload(List<Release> now, float dt) {
         int n = Math.min(now.size(), MOST);
         ByteBuffer b = BufferUtils.createByteBuffer(16 + n * Release.BYTES);       // read again below, so not in the card's sight yet
         b.putInt(n).putInt(0).putInt(0).putInt(0);
         float[] born = new float[n]; for (int i = 0; i < n; i++) now.get(i).write(b, born[i] = MatterGrid.ACROSS[levelFor(now.get(i))]);
-        b.flip(); touch.sort(grid, now, born, n, stream); for (int i = 0; i < n; i++) b.putFloat(16 + i * Release.BYTES + Release.CLEAR, touch.clear(i)); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 6, touch.buffer());
+        b.flip(); touch.sort(grid, now, born, n, bodies.top(time, dt), stream); for (int i = 0; i < n; i++) b.putFloat(16 + i * Release.BYTES + Release.CLEAR, touch.clear(i)); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 6, touch.buffer());
         stream.room(b.remaining()).put(0, b, 0, b.remaining()); stream.to(sources, 0, 0, b.remaining());
     }
 
@@ -1454,7 +1454,7 @@ public final class MatterEngine {
     void open(Brick b) {
         boolean first = !b.opened; b.opened = true;
         open.clear(); boolean known = blocks.fill(b.level, b.x, b.y, b.z, open); open.clear(); MatterCalls.mark(known ? "known" : "estimate");
-        boolean walls = walls(open), under = under(open); MatterGrid.read(b, known, open); b.clear = clear(b, open); if (b.level < MatterGrid.SHALLOW / 2) b.air(open); open.clear(); MatterCalls.mark("scan");       // no room has wider cells
+        boolean walls = walls(open), under = under(open); MatterGrid.read(b, known, open); b.clear = clear(b, open); b.shut = shut(b, open); if (b.level < MatterGrid.SHALLOW / 2) b.air(open); open.clear(); MatterCalls.mark("scan");       // no room has wider cells
         if (first && shown[b.slot]) { ByteBuffer c = spares.poll(); if (c == null) c = BufferUtils.createByteBuffer(open.capacity()); b.cells = c.put(0, open, 0, open.capacity()); }
         else cells(b, open);
         bodies.opened(b); if (walls == b.walls && under == b.under) return;
@@ -1481,6 +1481,20 @@ public final class MatterEngine {
     static float clear(Brick b, ByteBuffer open) {
         for (int y = PAD - 1; y >= 0; y--) for (int z = 0; z < PAD; z++) for (int x = 0; x < PAD; x++)
             if (open.getInt(4 * (x + PAD * (y + PAD * z))) != -1) return (b.y * 16 + y) * MatterGrid.UP[b.level];
+        return Float.NEGATIVE_INFINITY;
+    }
+
+    /** {@link Brick#shut} of a brick with these cells: a cell's own low face lies at its foot, those at its sides reach to its top. */
+    static float shut(Brick b, ByteBuffer open) {
+        for (int y = PAD - 1; y >= 0; y--) {
+            boolean low = false;
+            for (int z = 0; z < PAD; z++) for (int x = 0; x < PAD; x++) {
+                int v = 4 * (x + PAD * (y + PAD * z)); if (open.getInt(v) == -1) continue;
+                if (open.get(v) == 0 || open.get(v + 2) == 0) return (b.y * 16 + y) * MatterGrid.UP[b.level];
+                low |= open.get(v + 1) == 0;
+            }
+            if (low) return (b.y * 16 + y - 1) * MatterGrid.UP[b.level];
+        }
         return Float.NEGATIVE_INFINITY;
     }
 

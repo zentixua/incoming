@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client;
 
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -98,6 +99,8 @@ public final class BurntAhead {
     private static final Map<Long, Land> LAND = new ConcurrentHashMap<>();
     private static final ConcurrentLinkedQueue<S2C.BurnAhead> GOT = new ConcurrentLinkedQueue<>();
     private static final List<S2C.BurnAhead> EARLY = new ArrayList<>();
+    /** Of two missiles on their way to one place the word of the later one: it waits until the first has burst and is over, or is called off. In its place at once it left both with nothing ready. */
+    static final Map<Long, S2C.BurnAhead> NEXT = new java.util.HashMap<>();
     private static final Finished<Made> MADE = new Finished<>();
     /** How often what was built of a section went out of date, and at which of these it was last given to the builder: what cannot be kept is not tried again and again. */
     private static final Long2IntOpenHashMap VERSION = new Long2IntOpenHashMap(), TRIED = new Long2IntOpenHashMap();
@@ -107,6 +110,8 @@ public final class BurntAhead {
     private static final Long2IntOpenHashMap SHOWN = new Long2IntOpenHashMap(), BUILT = new Long2IntOpenHashMap(), WAITS = new Long2IntOpenHashMap();
     /** By strike when it burst, ns; its land is kept so long as {@link #OVER}. */
     private static final Int2LongOpenHashMap BURSTS = new Int2LongOpenHashMap();
+    /** Strikes that are over: a word of theirs that waited, or came late over a slow line, would lie here for good and keep the next missile's out. */
+    static final IntOpenHashSet PAST = new IntOpenHashSet();
     /** Chunks still to be looked through for sections to build, the nearest at the end. */
     private static final LongArrayList ROUND = new LongArrayList();
     private static int making;
@@ -149,6 +154,7 @@ public final class BurntAhead {
     }
 
     static void clear() {
+        NEXT.clear();
         // what stands on screen of a flash that has not come
         drop(l -> true);
         GOT.clear();
@@ -161,6 +167,7 @@ public final class BurntAhead {
         BUILT.clear();
         WAITS.clear();
         BURSTS.clear();
+        PAST.clear();
         ROUND.clear();
         making = 0;
         looked = 0;
@@ -170,11 +177,32 @@ public final class BurntAhead {
     static void cancelled(List<Integer> strikes) {
         GOT.removeIf(p -> strikes.contains(p.strike()));
         EARLY.removeIf(p -> strikes.contains(p.strike()));
-        drop(l -> strikes.contains(l.strike));
+        NEXT.values().removeIf(p -> strikes.contains(p.strike()));
+        letGo(l -> strikes.contains(l.strike));
     }
 
     static void burst(int strike) {
         BURSTS.put(strike, System.nanoTime());
+    }
+
+    /** These are over: whose word waited behind them has its turn. */
+    private static void letGo(Predicate<Land> which) {
+        drop(which);
+        NEXT.entrySet().removeIf(e -> !LAND.containsKey(e.getKey()) && EARLY.add(e.getValue()));
+    }
+
+    /**
+     * Whose land it is: the one launched first bursts first (est.).
+     *
+     * @param has   the word this place has
+     * @param burst its burst was there: it keeps the place till that is over
+     * @return which of the two it is to have; the other waits in {@code next}
+     */
+    static S2C.BurnAhead first(S2C.BurnAhead has, boolean burst, S2C.BurnAhead comes, Map<Long, S2C.BurnAhead> next) {
+        if (has.strike() == comes.strike()) return comes;
+        S2C.BurnAhead first = burst || has.strike() < comes.strike() ? has : comes;
+        next.put(comes.land().chunk(), first == has ? comes : has);
+        return first;
     }
 
     private static void drop(Predicate<Land> which) {
@@ -265,7 +293,8 @@ public final class BurntAhead {
             if (now - e.getLongValue() <= OVER) continue;
             Incoming.LOG.info("Burnt land built ahead of the flash: {}", describe());
             it.remove();
-            drop(l -> l.strike == strike);
+            PAST.add(strike);
+            letGo(l -> l.strike == strike);
         }
         if (ROUND.isEmpty() && now - looked > LOOK) {
             looked = now;
@@ -292,7 +321,7 @@ public final class BurntAhead {
             Land l = e.getValue();
             if (l.burnt) continue;
             if (level.getChunkSource().getChunk(ChunkPos.getX(e.getKey()), ChunkPos.getZ(e.getKey()), false) != l.live) {
-                drop(o -> o == l);
+                letGo(o -> o == l);
                 continue;
             }
             ROUND.add((long) e.getKey());
@@ -342,10 +371,13 @@ public final class BurntAhead {
     }
 
     /** False: its chunk is not here. */
-    private static boolean put(ClientLevel level, S2C.BurnAhead p) {
+    static boolean put(ClientLevel level, S2C.BurnAhead p) {
+        if (PAST.contains(p.strike())) return true;
         long key = p.land().chunk();
         LevelChunk live = level.getChunkSource().getChunk(ChunkPos.getX(key), ChunkPos.getZ(key), false);
-        drop(l -> l == LAND.get(key));
+        Land has = LAND.get(key);
+        if (live != null && has != null && has.live == live && first(new S2C.BurnAhead(has.strike, p.dimension(), has.told), over(has), p, NEXT) != p) return true;
+        if (has != null) drop(l -> l == has);
         if (live == null) return false;
         LAND.put(key, new Land(p.land(), p.strike(), live));
         return true;

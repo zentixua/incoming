@@ -151,9 +151,14 @@ runaway in a storm, a mushroom that leans. So a new place where one level reads 
 
 **Causes** give whole amounts for the step. A first pass sums the weights of the open cells a cause reaches in sight of its
 middle, a second shares the amounts by them, so a step adds exactly its amounts at any cell size and nothing behind a wall.
-A cell looks for walls only below the height over which every brick the cause reaches is open air (`Brick.clear`, `Touch.clear`): on
-open ground the lines of sight cross 28 times fewer cells. The answer is that of the full look but for two rare cases: a look of more than 96
+A cell looks for walls only below the height over which no face in the bricks the cause reaches is wholly shut (`Brick.shut`, `Touch.clear`): a wide cell that the
+ground cuts is not open air, but nothing in it stops a look. The answer is that of the full look but for two rare cases: a look of more than 96
 faces, which gives up and counts as seen, now starts nearer and finds the wall; and a line exactly through a cell's edge may take the other side.
+**What a cause cannot reach is left out before the card is asked** (`Touch.reaches`, `Touch.lies`), as clustered renderers cull lights by the cluster's bounds on the way to a mask of bits
+(Drobot, *Improved Culling for Tiled and Clustered Rendering*, SIGGRAPH 2017): an eighth of a brick with no ground near enough under it for a layer, or past the lobes a ball of its unevenness can
+have. A group asks its causes sixteen at a time between two barriers, for at each all 512 cells wait for the longest look of one. A step of a 100 kt burst seen from 3300 m (the lab's `mushroom`; pairs
+of an eighth and a cause / cells whose shape is worked out / faces crossed by looks): 2406 / 1.12 million / 1.02 million at .55 s before, 916 / .38 million / 0 now; over hills of 60 m with a
+town at .65 s 2676 / 1.15 million / 2.25 million before, 1256 / .44 million / 1.05 million now; the cells that get something are the same.
 A blast wave's dust comes from a map of the ground under open sky (height, kind) taken when the wave starts.
 
 ## 5. Blocks
