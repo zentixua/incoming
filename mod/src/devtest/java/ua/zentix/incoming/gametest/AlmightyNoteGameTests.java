@@ -17,7 +17,7 @@ import ua.zentix.incoming.grid.Node;
 import ua.zentix.incoming.grid.Outage;
 import ua.zentix.incoming.grid.PowerGrid;
 import ua.zentix.incoming.strike.Orders;
-import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -60,7 +60,7 @@ public final class AlmightyNoteGameTests {
         OrderStatusGameTests.listen(h, StrikeRoundEvent.Ended.class, e -> {
             if (tag.equals(e.getTag()) && ended.put(e.getRoundId(), e.getOutcome()) != null) twice[0]++;
         });
-        StrikeGameTests.afterTest(h, () -> ServerActions.clearTag(level.getServer(), tag, "test"));
+        StrikeGameTests.afterTest(h, () -> StandDown.clearTag(level.getServer(), tag, "test"));
         BlockPos c = h.absolutePos(RUNWAY_TARGET);
 
         int admitted = gm.run("incoming salvo grad 3 5 at " + c.getX() + " " + c.getZ() + " tag " + tag);
