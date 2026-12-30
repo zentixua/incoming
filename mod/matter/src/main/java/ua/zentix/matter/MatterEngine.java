@@ -470,7 +470,7 @@ public final class MatterEngine {
     /** By the bricks of a great cloud in its mist, 448 in all: 1.3 to 2.5 (est.). */
     private static final float SPARED = 3;
     /**
-     * The rolls of fronts ({@link Waves#widest}) have at most this share of all bricks, however many run: past it their cells grow, and only then. By the need of all others they lost their shape while the cloud's own
+     * The rolls of fronts ({@link Waves#widest}) are to have at most this share of all bricks, however many run: past it their cells grow. An estimate and no wall ({@link Waves#needs}): with many rolls round one eye it comes out up to twice as much. By the need of all others they lost their shape while the cloud's own
      * bricks were few; without a bound they took all there were, and the cloud was left in cells of hundreds of metres. Their parents up to cells of a crest count too.
      */
     static final double ROLLS = .4;

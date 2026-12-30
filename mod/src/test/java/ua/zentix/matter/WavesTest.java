@@ -42,7 +42,7 @@ class WavesTest {
         assertTrue(one < 4, "cells of one roll " + one + " times wider");
         // by the eye too: as it comes, stands there and has passed
         for (int k = 0; k <= 20; k++) {
-            roll[2] = 1690 + 20 * k; roll[3] = roll[2] + 110; float close = Waves.wider(roll, swift, 1, angle, 0, -1900, may / 2, true, 16);
+            roll[2] = 1690 + 20 * k; roll[3] = roll[2] + 110; float close = Waves.wider(roll, swift, 1, angle, 0, -1900, may / 2, true, 3);
             assertTrue(Waves.needs(roll, swift, 0, close, angle, 0, -1900, true) <= may / 2 && close < 2.5, "at " + roll[3] + " m " + close);
         }
     }
