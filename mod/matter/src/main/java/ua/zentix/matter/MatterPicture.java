@@ -472,6 +472,8 @@ public final class MatterPicture {
     }
 
     private @Nullable Open lamps;
+    /** How much it was day at the last picture, 0 to 1: the light is worked out before the next is asked for. */
+    private float day = 1;
     private final float[] lampsEye = new float[3];
 
     /** The shining bodies and the young skins of the earlier solution and of the later ({@link MatterEngine#hot}, {@link MatterEngine#skin}). */
@@ -538,7 +540,7 @@ public final class MatterPicture {
         MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, carried[4]);
         MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
         MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow); MatterGl.read(11, e.m); hot(light); e.lobes(light); GL20C.glUniform4fv(light.at("DRAWN"), drawn);
-        light.i("LAMPS", lamps == null ? 0 : 1); if (lamps != null) { light.f("DAY", lamps.day); light.f3("EYE", lampsEye[0], lampsEye[1], lampsEye[2]); light.f4("OPENAT", lamps.x, lamps.y, lamps.z, 1); light.f3("OPENWRAP", lamps.wx, lamps.wy, lamps.wz); MatterGl.read(3, lamps.texture); }
+        light.f("DAYLIT", day); light.i("LAMPS", lamps == null ? 0 : 1); if (lamps != null) { light.f("DAY", lamps.day); light.f3("EYE", lampsEye[0], lampsEye[1], lampsEye[2]); light.f4("OPENAT", lamps.x, lamps.y, lamps.z, 1); light.f3("OPENWRAP", lamps.wx, lamps.wy, lamps.wz); MatterGl.read(3, lamps.texture); }
     }
 
     /** The first {@code n} bricks of the bound list are new: in both halves they show what their parents show, until the next light. */
@@ -773,7 +775,7 @@ public final class MatterPicture {
     public void draw(View v, Behind behind, Screen s) {
         int distance = behind.distance; int[] part = null; MatterGl.mark(null);
         buffers();
-        int night = night(v.sunLight, v.skyLight) ? 2 : 0;
+        int night = night(v.sunLight, v.skyLight) ? 2 : 0; day = 1 - near(v)[3];
         double from = Double.isNaN(this.from) ? to : this.from; float share = (float) Pairs.share(this.from, to, shown); place(from, share); tiles(v, s, share);
         boolean asked = behind.shine != null || behind.among != 0;
         float hard = hard(skins[1], v.eyeX, v.eyeZ, light(v.sunLight, v.skyLight));
