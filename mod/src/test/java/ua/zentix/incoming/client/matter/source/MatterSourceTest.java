@@ -100,6 +100,10 @@ class MatterSourceTest {
             // the ground's part is taken over the tick, in its middle the missile is half a tick lower
             double raised = Ground.TURF.matter.loose ? Ground.TURF.dust(LaunchJet.DUST_PER_KG * motor.exhaust() * .05 * Grains.MIX_FINE, 0).fine() : 0;
             assertEquals(raised * share, low.fine() + air.fine(), .06 * raised, "dust raised once at " + f[0] + " m");
+            // snow is white as the smoke is, and counts with it: neither is lost where the tube has a part of the column
+            Amounts white = Jets.struck(motor, new Jets.Nozzle(0, 0, f[0] - way, 0, 0, -1, 0, 1), new Jets.Nozzle(.05, 0, f[0], 0, 0, -1, 0, 1), Ground.SNOW, LaunchJet.lands(column, laid), LaunchJet.lands(column, laid * own)).total();
+            double struck = low.mist() / LaunchJet.lands(column, laid), powder = white.mist() - low.mist(), hangs = Ground.SNOW.dust(LaunchJet.columnDust(motor, share, column, laid * own) / 20, 0).mist() / Ground.SNOW.dust(LaunchJet.DUST_PER_KG * motor.exhaust() * .05, 0).mist();
+            if (column < 1) assertEquals(struck / (motor.smokeFlow() * .05 * CloudModel.DROP_K), powder / Ground.SNOW.dust(LaunchJet.DUST_PER_KG * motor.exhaust() * .05 * Grains.MIX_FINE, LaunchJet.DUST_PER_KG * motor.exhaust() * .05 * Grains.MIX_COARSE).mist() + hangs, .06, "snow raised once at " + f[0] + " m");
             if (own < 1) continue;
             double mix = air.fine() / air.mist(); if (f[0] < 60) assertEquals(raised / (motor.smokeFlow() * .05 * CloudModel.DROP_K), mix, .15 * mix, "as brown as the cloud at " + f[0] + " m");
             assertTrue(mix <= last * 1.001, "cleaner with height"); last = mix; if (f[0] > 240) assertEquals(0, mix, 1e-9, "clean past the ground's reach");

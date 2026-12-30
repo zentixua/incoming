@@ -29,13 +29,8 @@ public final class Jets {
      * its trail has not laid in the air on the way; {@code dust}: of the dust it raises, the same ({@link LaunchJet#columnDust}). Its heat and its push stay whole; the part in the air is the trail's.
      */
     public static MatterSource struck(Motor motor, Nozzle a, Nozzle b, Ground ground, double lands, double dust) {
-        MatterSource s = of(motor, List.of(a, b), ground, 0, motor.exitRadius(), 3);
-        return new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).map(e -> new Emitter(struck(e.total(), lands, dust), e.keys(), e.dust(), e.uneven(), e.seed())).toList(), null);
-    }
-
-    /** The same with the share {@code k} of a motor's smoke and {@code dust} of the dust. */
-    private static Amounts struck(Amounts a, double k, double dust) {
-        return new Amounts(a.soot() * k, a.fine() * dust, a.coarse() * dust, a.mist() * k, a.grains(), a.heat(), a.gas(), a.pushX(), a.pushY(), a.pushZ(), a.outward());
+        MatterSource s = of(motor, List.of(a, b), ground, 0, motor.exitRadius(), 3, 0, lands, dust);
+        return new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null);
     }
 
     /**
@@ -62,7 +57,10 @@ public final class Jets {
     static final double RUN = 2.7, WIDE = .055;
 
     /** The same, the air's part along the run of its jet, {@code most} m of it at most. */
-    public static MatterSource of(Motor motor, List<Nozzle> path, Ground ground, double floor, double radius, long seed, double most) {
+    public static MatterSource of(Motor motor, List<Nozzle> path, Ground ground, double floor, double radius, long seed, double most) { return of(motor, path, ground, floor, radius, seed, most, 1, 1); }
+
+    /** The same, of what strikes the ground the shares {@code lands} of the smoke and {@code raised} of the dust. */
+    private static MatterSource of(Motor motor, List<Nozzle> path, Ground ground, double floor, double radius, long seed, double most, double lands, double raised) {
         List<Emitter> out = new ArrayList<>();
         double[] mass = new double[2];
         for (int i = 1; i < path.size(); i++) {
@@ -86,9 +84,9 @@ public final class Jets {
             double struck = LaunchJet.groundShare(motor, y - floor, jy);
             if (struck > 0) {
                 double l = LaunchJet.reach(y - floor, jy), r = LaunchJet.SPREAD * l + motor.exitRadius() * Math.sqrt(motor.nozzles());
-                double dust = ground.matter.loose ? LaunchJet.DUST_PER_KG * flow : 0;
+                double dust = ground.matter.loose ? LaunchJet.DUST_PER_KG * flow * raised : 0; Amounts p = products;
                 // the ground turns the jet's fall into outward flow and leaves its run along the ground
-                Amounts g = products.plus(ground.dust(dust * Grains.MIX_FINE, dust * Grains.MIX_COARSE))
+                Amounts g = new Amounts(p.soot() * lands, p.fine(), p.coarse(), p.mist() * lands, p.grains(), p.heat(), p.gas(), p.pushX(), p.pushY(), p.pushZ(), p.outward()).plus(ground.dust(dust * Grains.MIX_FINE, dust * Grains.MIX_COARSE))
                         .plus(Amounts.push(push * jx, 0, push * jz)).plus(Amounts.outward(push * Math.abs(jy))).times(struck);
                 out.add(Emitter.steady(g, a.age, b.age, Shape.disc(x + jx * l, floor, z + jz * l, 2 * r, Math.max(r, 0.5)), ground.dust, UNEVEN,
                         seed + i));

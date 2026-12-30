@@ -79,7 +79,7 @@ public final class LaunchJet {
     }
 
     /**
-     * Dust in a second of the column left in the air, kg: the jet draws in the cloud it raises round itself, so what hangs of it has as much dust to its smoke as the ground cloud has, and what the ground no longer strikes has none (est.); the ground's part
+     * Dust in a second of the column left in the air, kg: the jet draws in the cloud it raises round itself, so what hangs of it has as much dust to its smoke as the ground cloud has, and what the ground no longer strikes has none (est.; of a motor whose thrust still rises or falls less, by its flow, while its trail is laid at the full one); the ground's part
      * gives that much less ({@link #lands} with {@code laid} of the matter engine's share alone). With all of it at the ground the column's foot was clean smoke in the shade, a grey-blue veil in a brown cloud.
      * {@code ground}: {@link #groundShare}.
      */

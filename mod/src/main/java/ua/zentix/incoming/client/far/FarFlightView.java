@@ -213,7 +213,7 @@ public final class FarFlightView {
         /** Engine whose jet strikes ground ({@link LaunchJet#column}). */
         @Nullable
         Motor jetMotor;
-        /** What that jet strikes, and the dust its column has in the air this tick, kg ({@link LaunchJet#columnDust}). */
+        /** What that jet strikes, and the dust its column has in the air and {@link #pour} has not laid yet, kg ({@link LaunchJet#columnDust}). */
         GroundMaterial under = GroundMaterial.STONE;
         double dust;
         /**
@@ -443,6 +443,7 @@ public final class FarFlightView {
         boolean on = t > f.poured && t - f.poured <= BRIDGE;
         double speed = v.length() * 20, dt = on ? t - f.poured : 1;
         int n = Math.min(MAX_NOZZLES, f.nozzles.size());
+        boolean laying = false;
         for (int k = 0; k < n; k++) {
             f.track.at(t, POS);
             f.track.offset(t, f.nozzles.get(k), POS);
@@ -450,14 +451,16 @@ public final class FarFlightView {
             if (!on || k >= f.pours) { from[0] = POS[0] - v.x; from[1] = POS[1] - v.y; from[2] = POS[2] - v.z; }
             double own = share(style, speed, POS), way = Math.sqrt(sq(POS[0] - from[0]) + sq(POS[1] - from[1]) + sq(POS[2] - from[2]));
             if (own > 0 && way > 0) {
+                laying = true;
                 double g = level == null ? Double.NaN : ground(level, POS[0], POS[2]), inverse = style.inverseSpeed(speed, air.speed(POS[1])), laid = inverse * way * 20 / dt;
                 // of what the ground takes, the jet that carries it there hangs in the air when the nozzle is gone
                 double kept = f.impinging ? LaunchJet.pointMatter(f.share, f.jetMotor == null ? 0 : LaunchJet.column(f.jetMotor, POS[1] - f.struck, inverse)) : 1;
                 MatterGame.trail(motor, POS[0], POS[1], POS[2], new Vec3(POS[0] - from[0], POS[1] - from[1], POS[2] - from[2]), jet, dt / 20, 2 * style.sigma0(), laid * own,
-                        kept, g, f.under, f.impinging ? f.dust / n : 0, Math.max(0, FlightTracks.now() - t) + (long) dt - 1, f.owner * 31L + t);
+                        kept, g, f.under, f.dust / n, Math.max(0, FlightTracks.now() - t) + (long) dt - 1, f.owner * 31L + t);
             }
             System.arraycopy(POS, 0, f.pour[k], 0, 3);
         }
+        if (laying) f.dust = 0;     // a tick that no packet moved it in leaves its dust to the next one
         f.poured = t;
         f.pours = n;
     }
@@ -522,7 +525,7 @@ public final class FarFlightView {
         // nor is its dust: that of the volume's share, for the tube has none
         double own = trail == null ? 0 : share(trail, speed, NOZZLE), column = own > 0 ? LaunchJet.column(motor, NOZZLE[1] - ground, inverse) : 0;
         f.under = struck != null ? struck : GroundMaterial.STONE;
-        f.dust = LaunchJet.columnDust(motor, share, column, inverse * speed * own) / 20;
+        f.dust += LaunchJet.columnDust(motor, share, column, inverse * speed * own) / 20;
         MatterGame.jet(motor, NOZZLE[0], NOZZLE[1], NOZZLE[2], f.track.velocity(t), fwd.scale(-1), ground, f.under, lands, LaunchJet.lands(column, inverse * speed * own), Math.max(0, FlightTracks.now() - t));
         f.impinging = true;
         f.share = share;
