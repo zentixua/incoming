@@ -1,7 +1,5 @@
 package ua.zentix.incoming.entity;
 
-import net.minecraft.network.chat.Component;
-
 import java.util.Locale;
 
 /**
@@ -51,11 +49,6 @@ public enum FlightPhase {
 
     public String getSerializedName() {
         return name().toLowerCase(Locale.ROOT);
-    }
-
-    /** Player-facing phase name (HUD, projectile camera, operator map). */
-    public Component displayName() {
-        return Component.translatable("incoming.phase." + getSerializedName());
     }
 
     /** Launch booster burning (flame, thick smoke, roar). */

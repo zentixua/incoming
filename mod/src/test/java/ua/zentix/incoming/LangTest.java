@@ -133,6 +133,25 @@ class LangTest {
         assertEquals(new TreeSet<>(), missing, "keys named in code but absent from a lang file");
     }
 
+    /**
+     * Every line of the mod's own ({@code incoming.…}) is asked for: its key stands in the code, or begins with a prefix the code adds a name to.
+     * The rest the game or a neighbour asks by itself (names of items, deaths, statistics; Create: {@code incoming.display_source.<id>}).
+     */
+    @Test
+    void everyKeyIsAskedFor() throws Exception {
+        TreeSet<String> whole = new TreeSet<>(), prefixes = new TreeSet<>(List.of("incoming.display_source."));
+        Pattern literal = Pattern.compile("\"(incoming\\.[a-z0-9_.]+)\"(\\s*\\+)?");
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            for (Path f : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                Matcher m = literal.matcher(Files.readString(f));
+                while (m.find()) (m.group(2) == null ? whole : prefixes).add(m.group(1));
+            }
+        }
+        TreeSet<String> unused = new TreeSet<>(load("en_us").keySet());
+        unused.removeIf(key -> !key.startsWith("incoming.") || whole.contains(key) || prefixes.stream().anyMatch(key::startsWith));
+        assertEquals(new TreeSet<>(), unused, "translations nothing asks for");
+    }
+
     /** A path to a setting ("Settings → World") names a tab of the settings screen, in the words of the same language. */
     @Test
     void settingsPathsNameTabsOfTheScreen() throws Exception {
