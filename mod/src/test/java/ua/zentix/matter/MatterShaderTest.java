@@ -48,14 +48,14 @@ class MatterShaderTest {
     }
 
     /**
-     * What is long stands once in the two passes that carry matter and air, and is reached by a loop: a compiler writes a function out wherever it is called. With several calls of the flux and
+     * What is long stands once in the pass that carries matter, and is reached by a loop: a compiler writes a function out wherever it is called. With several calls of the flux and
      * a search through the levels behind every read {@code adv_m} was 212 KB of a card's code for 33, and held 112 registers for 81 (AMD's compiler): a card reads such a program again and again
      * and works on fewer cells at once. The rows beyond the brick are read in two places on purpose: as a loop they held more registers.
+     * Only a card says what such a change is worth: the same done to {@code adv_u} made it an eighth dearer on an RTX 3060.
      */
     @Test
     void theLongPartsOfTheTransportStandOnce() throws Exception {
         assertEquals(1, calls("adv_m.csh", "flux"), "flux"); assertEquals(1, calls("adv_m.csh", "ordered"), "ordered"); assertEquals(1, calls("adv_m.csh", "overAt"), "overAt"); assertEquals(2, calls("adv_m.csh", "outer"), "outer");
-        assertEquals(1, calls("adv_u.csh", "far_"), "far_"); assertEquals(1, calls("adv_u.csh", "trace"), "trace");
     }
 
     /** How often a program calls a function of its own. */

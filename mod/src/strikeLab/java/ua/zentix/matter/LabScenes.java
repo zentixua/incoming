@@ -598,7 +598,7 @@ final class LabScenes {
      * it stands where that one stood, on flat land.
      */
     static void run(String scene, File out, Map<String, String> set) throws Exception {
-        words(set, "slots few angle wind windz winddir windspeed end from dist shots states cost bench log breaks x z base eyes sweeps load cooling clean inside stable conf");
+        words(set, "slots few angle wind windz winddir windspeed end from dist shots states cost bench log breaks pieces x z base eyes sweeps load cooling clean inside stable conf");
         boolean house = scene.equals("house") || scene.equals("shut"), game = set.containsKey("eyes"); if (!game && (set.containsKey("x") || set.containsKey("z") || set.containsKey("base"))) throw new IllegalArgumentException("x=, z= and base= are places of a game's world: they need its eyes=; in the lab's own at=x:z"); String weapon = set.get("weapon"); String[] from = set.getOrDefault("from", house ? "near" : "mid").split(","); float[] at = LabStrikes.at(set);
         float[] c = weapon != null && !set.containsKey("from") ? strikeCamera(weapon, 0, f(set, "dist", 0)) : camera(scene, from[0], f(set, "dist", 0)); Vec3 eye = new Vec3(at[0] + c[0], c[1], at[1] + c[2]); int ox = 0, oz = 0, base = 0;
         if (game) {
@@ -621,6 +621,7 @@ final class LabScenes {
         if (scene.equals("door") && set.containsKey("breaks")) play.at(f(set, "breaks", 0), () -> { w.box(5, 0, -4, 6, 4, 5, 0); w.box(0, 4, -4, 6, 5, 5, 0); w.changed(1); lab.upload(); });     // its wall and a part of the roof are blown out
         // the player leaves and comes back: the house goes to coarse cells and to fine ones, and another strike asks for them
         if (scene.equals("shut")) { Vec3 here = eye; play.at(.4, () -> play.eye = here.add(0, 0, -400)); play.at(3.8, () -> { play.eye = here; play.matter.add(source, Vec3.ZERO, 0, 3.8, 7).sudden(); }); }
+        pieces(play, (int) f(set, "pieces", 0), ox + at[0], base, oz + at[1]);
         play.begin(ox, oz, 0); if (f(set, "cost", 0) > 0) MatterGl.watch = new MatterGl.Watch();
         boolean bench = f(set, "bench", 0) > 0; double[] spent = new double[5]; if (bench) { lab.width = 2560; lab.height = 1440; }
         float[] shots = weapon != null ? new float[]{.5f, 1, 2, 4, 8, 15, 30, 60} : new float[]{.5f, 1, 2, 4, 6, 9, 15, 25, 40, 60}; if (set.containsKey("shots")) { String[] g = set.get("shots").split("[:,]"); shots = new float[g.length]; for (int i = 0; i < g.length; i++) shots[i] = Float.parseFloat(g[i]); } int shot = 0, n = 0; long t0 = System.nanoTime();
@@ -659,6 +660,17 @@ final class LabScenes {
                 for (String v : from) { c = weapon != null && !set.containsKey("from") ? strikeCamera(weapon, (float) now, f(set, "dist", 0)) : camera(scene, v, f(set, "dist", 0)); lab.shoot(at[0] + c[0], base + c[1], at[1] + c[2], at[0] + c[3], base + c[4], at[1] + c[5], c[6]); }
                 lab.save(name, Math.max(3, from.length));
             }
+        }
+    }
+
+    /** So many solid pieces of up to two metres that a strike throws out of its place, by one seed: they turn, fall back through its cloud and are gone where they come down. The dust they would raise is not there. */
+    private static void pieces(LabPlay play, int many, double x, double y, double z) {
+        java.util.Random r = new java.util.Random(7); for (int i = 0; i < many; i++) {
+            Solid s = Solid.box(r.nextDouble(.4, 1), r.nextDouble(.3, .7), r.nextDouble(.4, 1)); double way = r.nextDouble(2 * Math.PI), out = r.nextDouble(3, 14), up = r.nextDouble(10, 24), spin = r.nextDouble(-4, 4), g = 9.81, down = 2 * up / g, high = y + 1.2;
+            play.at(0, () -> {
+                Matter.Body b = play.matter.add(s, (t, p) -> { p.when = t; p.x = x + Math.cos(way) * (2 + out * t); p.y = high + up * t - g / 2 * t * t; p.z = z + Math.sin(way) * (2 + out * t); p.vx = Math.cos(way) * out; p.vy = up - g * t; p.vz = Math.sin(way) * out; p.wy = spin; p.turn.rotationY(spin * t); });
+                play.at(down, b::vanish);
+            });
         }
     }
 
