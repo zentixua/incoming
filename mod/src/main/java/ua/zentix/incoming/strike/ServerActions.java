@@ -691,19 +691,10 @@ public final class ServerActions {
      * one projectile or salvo like player order; launcher checks owner permissions/inventory ({@code
      * launcher.LauncherOrders}) and pays one projectile at a time ({@link StrikeService#launch}).
      *
+     * @param feedback receives a listener's refusal (the launcher's status)
+     * @param made receives the answered order, as in {@link #strike}
      * @return true if launched (salvo started)
      */
-    public static boolean fromLauncher(ServerLevel level, String who, @Nullable UUID owner, Loadout l, Aim aim, Waypoints via, LaunchOrigin.Fixed at) {
-        return fromLauncher(level, who, owner, l, aim, via, at, null);
-    }
-
-    /** Same; {@code feedback} receives a listener's refusal (the launcher's status). */
-    public static boolean fromLauncher(ServerLevel level, String who, @Nullable UUID owner, Loadout l, Aim aim, Waypoints via, LaunchOrigin.Fixed at,
-                                       @Nullable Consumer<Component> feedback) {
-        return fromLauncher(level, who, owner, l, aim, via, at, feedback, null);
-    }
-
-    /** Same; {@code made} receives the answered order, as in {@link #strike}. */
     public static boolean fromLauncher(ServerLevel level, String who, @Nullable UUID owner, Loadout l, Aim aim, Waypoints via, LaunchOrigin.Fixed at,
                                        @Nullable Consumer<Component> feedback, @Nullable Consumer<Order> made) {
         Loadout loadout = clamp(l);
@@ -757,27 +748,27 @@ public final class ServerActions {
         Orders.carrierPending(order);
         order.accept(1);
         RoundRef round = order.round(0);
-        StrikeService.Result r;
+        boolean ok;
         String why = "launch failed";
         try {
-            r = owner == null ? StrikeService.launch(level, l.weapon(), aim.target(), aim.point(), course, ownerId, true, l.nuke(), via, from, round)
-                    : StrikeService.launchBy(level, l.weapon(), aim.target(), aim.point(), course, owner, true, l.nuke(), via, from, round);
+            var shot = new StrikeService.Shot(l.weapon(), aim.target(), aim.point(), course, ownerId, true, l.nuke(), via, from, round);
+            ok = owner == null ? StrikeService.launch(level, shot) : StrikeService.launch(level, shot, owner);
         } catch (RuntimeException e) {
             // Like salvo (SalvoData.tick): exception during launch counts as failed, refund payment.
             Incoming.LOG.error("Launch {} failed with an exception — {}", l.weapon().getSerializedName(), who, e);
-            r = StrikeService.Result.FAILED;
+            ok = false;
             why = "launch failed with an exception";
         }
         boolean refunded = order.payment() == StrikeOrderEvent.Payment.PER_RELEASE;
-        if (r.ok() && l.weapon().spec().launch() == WeaponSpec.Launch.ICBM) NuclearStrikes.preparing(level, round, ownerId, paid != null, null);
+        if (ok && l.weapon().spec().launch() == WeaponSpec.Launch.ICBM) NuclearStrikes.preparing(level, round, ownerId, paid != null, null);
         if (owner != null) {
-            if (r.ok()) StrikeService.confirm(owner, l.weapon());
+            if (ok) StrikeService.confirm(owner, l.weapon());
             else refuse(owner, Component.translatable("incoming.launch_failed"));
-            if (!r.ok() && paid != null) refunded = Munitions.refund(List.of(owner), owner.getUUID(), paid, why);
+            if (!ok && paid != null) refunded = Munitions.refund(List.of(owner), owner.getUUID(), paid, why);
         }
         // A fixed launcher's failed release put its munition back (StrikeService); nothing left a waived order.
-        if (!r.ok()) Orders.ended(level, round, l.weapon(), ownerId, RoundEnd.unreleased(StrikeRoundEvent.Outcome.FAILED, refunded));
-        return r.ok();
+        if (!ok) Orders.ended(level, round, l.weapon(), ownerId, RoundEnd.unreleased(StrikeRoundEvent.Outcome.FAILED, refunded));
+        return ok;
     }
 
     /**

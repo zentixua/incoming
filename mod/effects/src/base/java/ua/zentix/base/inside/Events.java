@@ -136,9 +136,9 @@ public final class Events {
         return level.hasData(HELD) ? level.getData(HELD).running : List.of();
     }
 
-    public static <S> Running.Event<S> start(ServerLevel level, Running.Type<S> type, Cause cause, Vec3 at, double reach, long age, S state) {
+    public static <S> Running.Event<S> start(ServerLevel level, Running.Type<S> type, Cause cause, Vec3 at, double reach, S state) {
         if (TYPES.get(type.id()) != type) throw new IllegalArgumentException("running event " + type.id() + " is not registered");
-        var e = new Event<>(level, type, cause, at, reach, level.getGameTime() - age, state);
+        var e = new Event<>(level, type, cause, at, reach, level.getGameTime(), state);
         level.getData(HELD).running.add(e);
         return e;
     }

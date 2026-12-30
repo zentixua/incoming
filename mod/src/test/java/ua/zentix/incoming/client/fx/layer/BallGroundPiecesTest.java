@@ -13,7 +13,7 @@ class BallGroundPiecesTest {
     @Test
     void everyTileOnceAndNoOther() {
         Random r = new Random(5);
-        for (int most : new int[]{1, 7, 256}) for (double share : new double[]{.02, .3, .9, 1}) {
+        for (int most : new int[]{1, 7, 256, 64 * 64}) for (double share : new double[]{.02, .3, .9, 1}) {
             BitSet tiles = new BitSet();
             for (int i = 0; i < 64 * 64; i++) if (r.nextDouble() < share) tiles.set(i);
             BitSet was = (BitSet) tiles.clone(), got = new BitSet();

@@ -488,7 +488,9 @@ public final class RuinSettleGameTests {
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
             ChunkPos pos = new ChunkPos(center.x + x, center.z + z);
             CompoundTag tag = ChunkSerializer.write(level, fixture(level, pos, 64));
-            tag.remove("Heightmaps"); // old editor maps: only four snapshots are primed per requestWindow call
+            tag.remove("Heightmaps"); // a map from an editor: they are primed where the chunk is read
+            // two rows are here before the rest is asked for: a window in part
+            if (z < 0) ctx.putDisk(level, DiskShots.parse(level, pos, tag));
             ua.zentix.incoming.util.RegionFiles.write(level, pos, tag);
         }
         boolean[] partial = {false};

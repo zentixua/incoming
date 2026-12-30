@@ -56,11 +56,6 @@ public final class GroundShock {
         public double durationSeconds() {
             return frequencyHz > 0 ? 1 / frequencyHz : 0;
         }
-
-        /** Peak acceleration, m/s², shared by the TM prediction and the time-domain pulse. */
-        public double peakAccelerationMps2() {
-            return 2 * Math.PI * frequencyHz * peakVelocityMps;
-        }
     }
 
     /** Ground motion at slant range in m; source and listener are assumed to be in the same medium. */
