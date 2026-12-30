@@ -81,6 +81,9 @@ const vec4 NEARBY = vec4(3.234, 2.417, 1.807, 1.351);
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
 // presentation: light of the sky away from a low sun, share of the mean one: .6 to .8 on a wall under a clear sky (est.), less here, for the depth of a wave of dust at sunset
 const float AWAY = .4;
+// presentation: the dust a wave throws up is dark within: of what lights it in its own shade it has only so much, light from grain to grain (GRAINS, other matter .78), of the sky's (UNDER) and of what is left deep inside (DEEP_).
+// So its face turned away is dark and its crests alone are lit; by the light of other smoke face and crest were of one tone
+const float GRAINS = .4, UNDER = .4, DEEP_ = .25;
 // Matter denser than this over the way to the sun, optical depth, shades its folds as if it were as dense as this: the shade goes by the fold's slope. By the whole depth, ten in a cell
 // of a hundred metres, a fold was wholly dark or not at all, and a cloud under a high sun had the spots of camouflage.
 const float HELD = 8.;
@@ -444,8 +447,12 @@ void main() {
                 * min(fold * fold, 1.);                         // presentation: twice the sky's shade, the fire is behind the folds
 #endif
                 READ(1); }
+            float laid = 0.;
+#ifdef VAST
+            laid = (1. - vast_) * brown(a);
+#endif
             vec4 ph = whole(phases);
-            for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
+            for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= mix(.78, GRAINS, laid); ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
             // the sky's light comes down from grain to grain, and at each the matter keeps its share of every colour: under dust little blue is left.
             // By diffusion a colour fades with sqrt((1 - a)(1 - g a)), a its albedo, g = .6; their mean fades as li.y does (light.csh)
@@ -456,9 +463,9 @@ void main() {
 #ifdef VAST
             last *= mix(1., 6. - 5. * hard(), vast_); up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
             // the wave's dust is known by its colour, dark and brown: smoke and the pale dust of walls keep their light
-            last = mix(last, LUMPS * mix(min(pow(fold, 9.), 6.), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
+            last = mix(last, DEEP_ * LUMPS * mix(min(pow(fold, 9.), 6.), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
 #endif
-            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms;
+            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms * mix(1., UNDER, laid);
 #ifdef NIGHT
             if (night > 0.) {     // by night light the eye sees no hue of the matter: brown dust under a blue sky was violet
                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
