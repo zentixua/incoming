@@ -81,4 +81,24 @@ class KeptTest {
             assertTrue(f.ways.asked < 2000, f.ways.asked + " blocks asked of " + f.n);
         }
     }
+
+    /** What a load is worked out with is let go while a building is at rest: what its bonds bear and give afterwards is the same to the last bit. */
+    @Test
+    void aBuildingThatRestedAnswersAsOneThatDidNot() {
+        Town t = Buildings.quarter(9, 4, 30);
+        Frame rested = look(t, 24, 0, 24), kept = look(t, 24, 0, 24);
+        for (Frame f : new Frame[]{rested, kept}) for (int cut = 0; cut < 5; cut++) {
+            // blocks of a foot one after another, and a blow: bonds give and break, parts fall
+            for (int z = 24; z < 27; z++) for (int y = 0; y < 3; y++) f.remove(24 + cut, y, z);
+            f.press(Math.max(0, f.at(30, 13, 30)), 40);
+            for (int k = 0; k < 4; k++) f.step(.05);
+            if (f == rested) f.idle();
+        }
+        assertTrue(kept.loose.size() + kept.crushed.size() > 0, "nothing fell");
+        assertEquals(kept.loose.size(), rested.loose.size());
+        assertEquals(kept.crushed, rested.crushed);
+        assertArrayEquals(kept.bears, rested.bears);
+        // nought of either sign
+        for (int i = 0; i < kept.n; i++) assertEquals(kept.u[i] + 0.0, rested.u[i] + 0.0, 0, "block " + i);
+    }
 }

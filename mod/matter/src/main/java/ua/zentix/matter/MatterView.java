@@ -7,6 +7,8 @@ import org.joml.Matrix4f;
 /** What one view keeps between its frames: its pictures and its last camera. One for the player's eye, one for each camera feed. */
 public final class MatterView {
     @Nullable MatterPicture.Screen screen;
+    /** When its pictures follow the frame's size. */
+    final Resting size = new Resting();
     int frame;
     long last;
     /** Time of the matter shown in the view's last frame, s: the past is found by how far it moved since, not by how long the frame took. */
