@@ -77,8 +77,8 @@ public final class RadarScope {
         int cx = x + W / 2, cy = y + 4 + (H - 23) / 2;
         float scale = (float) RADIUS / Math.max(1, s.range());
         sweep(g, cx + 0.5f, cy + 0.5f, (float) (TickTime.at(ticks, delta.getGameTimeDeltaPartialTick(false)) / SWEEP % 1));
-        HudDraw.circle(g, cx + 0.5f, cy + 0.5f, s.engageRange() * scale, DIM);
-        HudDraw.circle(g, cx + 0.5f, cy + 0.5f, RADIUS, LINE);
+        HudDraw.circle(g, cx + 0.5f, cy + 0.5f, s.engageRange() * scale, 1, DIM);
+        HudDraw.circle(g, cx + 0.5f, cy + 0.5f, RADIUS, 1, LINE);
         g.fill(cx - 1, cy - 1, cx + 1, cy + 1, Ui.WHITE);
         int hostile = 0;
         for (S2C.Blip b : s.blips()) {

@@ -29,25 +29,18 @@ public final class MapSymbols {
 
     /** Dashes on a black line: the way of a weapon. */
     public static void path(GuiGraphics g, float x0, float y0, float x1, float y1, int color) {
-        HudDraw.line(g, x0, y0, x1, y1, 3, Ui.BLACK);
         float dx = x1 - x0, dy = y1 - y0, len = (float) Math.sqrt(dx * dx + dy * dy), period = Math.max(8, len / 300);
+        HudDraw.segment(g, x0, y0, x1, y1, 3, Ui.BLACK);
         for (float s = 0; s < len; s += period) {
             float e = Math.min(len, s + period * 5 / 8);
-            HudDraw.line(g, x0 + dx * s / len, y0 + dy * s / len, x0 + dx * e / len, y0 + dy * e / len, 1, color);
+            HudDraw.segment(g, x0 + dx * s / len, y0 + dy * s / len, x0 + dx * e / len, y0 + dy * e / len, 1, color);
         }
+        g.flush();
     }
 
     public static void ring(GuiGraphics g, float x, float y, float r, int color) {
-        circle(g, x, y, r, 3, Ui.BLACK);
-        circle(g, x, y, r, 1, color);
-    }
-
-    private static void circle(GuiGraphics g, float cx, float cy, float r, int width, int color) {
-        int n = (int) Math.max(24, Math.min(240, 2 * Math.PI * r / 5));
-        for (int i = 0; i < n; i++) {
-            double a = 2 * Math.PI * i / n, b = 2 * Math.PI * (i + 1) / n;
-            HudDraw.line(g, cx + (float) (Math.cos(a) * r), cy + (float) (Math.sin(a) * r), cx + (float) (Math.cos(b) * r), cy + (float) (Math.sin(b) * r), width, color);
-        }
+        HudDraw.circle(g, x, y, r, 3, Ui.BLACK);
+        HudDraw.circle(g, x, y, r, 1, color);
     }
 
     /** Aiming cross. */
@@ -58,12 +51,13 @@ public final class MapSymbols {
     static void cross(GuiGraphics g, int x, int y, int color) {
         for (int pass = 0; pass < 2; pass++) {
             int e = 1 - pass, c = pass == 0 ? Ui.BLACK : color;
-            g.fill(x - 9 - e, y - e, x - 3 + e, y + 1 + e, c);
-            g.fill(x + 4 - e, y - e, x + 10 + e, y + 1 + e, c);
-            g.fill(x - e, y - 9 - e, x + 1 + e, y - 3 + e, c);
-            g.fill(x - e, y + 4 - e, x + 1 + e, y + 10 + e, c);
-            g.fill(x - e, y - e, x + 1 + e, y + 1 + e, c);
+            HudDraw.rect(g, x - 9 - e, y - e, x - 3 + e, y + 1 + e, c);
+            HudDraw.rect(g, x + 4 - e, y - e, x + 10 + e, y + 1 + e, c);
+            HudDraw.rect(g, x - e, y - 9 - e, x + 1 + e, y - 3 + e, c);
+            HudDraw.rect(g, x - e, y + 4 - e, x + 1 + e, y + 10 + e, c);
+            HudDraw.rect(g, x - e, y - e, x + 1 + e, y + 1 + e, c);
         }
+        g.flush();
     }
 
     /** The place of a burst. */
@@ -97,12 +91,13 @@ public final class MapSymbols {
     public static void launch(GuiGraphics g, int x, int y, int color) {
         for (int i = -6; i <= 6; i++) {
             int half = 6 - Math.abs(i);
-            g.fill(x - half, y + i, x + half + 1, y + i + 1, Ui.BLACK);
+            HudDraw.rect(g, x - half, y + i, x + half + 1, y + i + 1, Ui.BLACK);
         }
         for (int i = -4; i <= 4; i++) {
             int half = 4 - Math.abs(i);
-            g.fill(x - half, y + i, x + half + 1, y + i + 1, color);
+            HudDraw.rect(g, x - half, y + i, x + half + 1, y + i + 1, color);
         }
+        g.flush();
     }
 
     /** Filled square of half-size {@code r}, its black edge included. */
