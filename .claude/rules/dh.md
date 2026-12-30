@@ -51,18 +51,19 @@ Voxy reader, depth, `VoxyLods` delivery and LSS's server store: `voxy.md`.
   plan ruins within `FarLods.FAR_CHUNKS` of a player (`DhUpdates.offer`; the world stays untouched). The same path feeds
   Voxy (`voxy.md`). DH lights LODs from block luminance (`DhLightingEngine`); `DhApiChunkProcessingEvent` substitution
   does not change it.
-- Traces beyond the heavy zone (turf, plants, scorch, biomes): `FarLods.scorch` feeds the ring as the wave arrives, near
-  first, own queue after ruins (`SCORCH_QUEUE`, `FEED_PER_TICK`); one read for copy and snapshot
+- Traces beyond the heavy zone (turf, plants, scorch, biomes): `FarLods.scorch` feeds the ring as the wave arrives (`FEED_PER_TICK`); one read for copy and snapshot
   (`DiskShots.readScorch`); snapshot on the server thread (`SHOTS_PER_TICK`, `SHOT_NANOS`; a throw means no copy, not a
-  crash); plan and copy at `RuinWorkers.Priority.FAR`. Of 8 reads/tick shared with ruins and lighting, traces take ≤
-  half, ≤ 6 new/tick while lighting waits. 15 kt near a city ≈ 200 k chunks, ~20 min (turf to 2.5 km in ~8). Lighting
-  after the wave and heavy-zone chunks without a plan include the trace or erase it. An earlier trace absent from disk
-  is not repeated.
+  crash); plan and copy at `RuinWorkers.Priority.FAR`. An outage's lamps wait in the same order and a chunk is read once for both: as a queue of their own (416 k after 20 kt) they took every
+  read. Lighting after the wave and heavy-zone chunks without a plan include the trace or erase it. An earlier trace absent from disk is not repeated.
+- **What a player looks at and sees over the hills goes first** (`FarOrder`, squares of 8×8 chunks: in sight, hidden by land, aside; then the nearest). The height of a square comes from the first of its
+  chunks read, the near horizon from loaded heightmaps; both only order. `FarPace`: 8 chunks a tick as ever, up to 20 for land in sight while the disk has read all that was begun and the pool
+  takes it. `FarReads` hands the disk two reads at a time, so a player's own chunk waits behind two of ours, not a tick's worth. 20 kt from 4.3 km: 90 % of the
+  land in sight in 73 s (bench `far_first`), all 400 k in some 40 min. Only players with a far picture count (`DhUpdates.shows`): bots ask for nothing.
 - Heavy-zone chunk without final blocks on disk (`DiskStatus.State.PARTIAL`, absent, a 1.17 chunk): `FarZone` loads it
   for DH players, 5×5 squares, load-only non-ticking ticket (≤ 2 generating, ≤ 4 total, 2400-tick timeout); ruins go via
   loading and a mark; setting `nuclear.far_zone`.
-- Per tick: `FarLods.VISITS`, `DhUpdates.SCAN`. Ruins queue ahead of lighting (lighting ≥ a quarter); same-chunk
-  requests merge kinds (blackout enqueues 159 k in 5 s; shared, overtaken ruins waited 16 min). Changed loaded chunks:
+- Per tick: `FarLods.VISITS`, `DhUpdates.SCAN`. Ruins queue ahead of all else (which keeps a quarter of visits and places); same-chunk
+  requests merge kinds. Changed loaded chunks:
   `DhUpdates.mark`, ≤ once per 2 s per chunk, ≤ 20/tick (an overflowing DH queue drops far ones).
 - A loaded mark survives backpressure and unloading: `Terrain.inMemory` if still held, else ≤ 4 `FarLods.savedCopy`
   reads via `DiskShots` (pending saves visible; non-final data dropped; I/O failure retries). A later `mark` invalidates

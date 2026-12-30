@@ -18,6 +18,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -132,10 +133,29 @@ public final class Cracks {
         if (server.getTickCount() % EVERY != 0) return;
         told.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
         where.keySet().retainAll(told.keySet());
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) show(p, server.getTickCount());
+        Map<ServerLevel, Long2ObjectOpenHashMap<List<Seen>>> cracked = new HashMap<>();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) show(p, server.getTickCount(), cracked.computeIfAbsent(p.serverLevel(), l -> new Long2ObjectOpenHashMap<>()));
     }
 
-    private void show(ServerPlayer p, int now) {
+    /** What is cracked in a chunk; a block that is another by now is forgotten. */
+    private static List<Seen> cracked(ServerLevel level, long chunk) {
+        LevelChunk c = chunk(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
+        if (c == null || !c.hasData(HERE)) return List.of();
+        List<Seen> found = new ArrayList<>();
+        boolean gone = false;
+        for (var it = c.getData(HERE).all.long2ObjectEntrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            if (c.getBlockState(BlockPos.of(e.getLongKey())) != e.getValue().of) {
+                it.remove();
+                gone = true;
+            } else found.add(new Seen(e.getLongKey(), Math.min(9, (int) (e.getValue().strain * 10)), 0));
+        }
+        if (gone) c.setUnsaved(true);
+        return found.isEmpty() ? List.of() : found;
+    }
+
+    /** @param cracked of this look, by chunk: players who stand together share it, forty bots of a team went through the same 81 chunks each */
+    private void show(ServerPlayer p, int now, Long2ObjectOpenHashMap<List<Seen>> cracked) {
         ServerLevel level = p.serverLevel();
         Long2LongOpenHashMap was = told.get(p.getUUID());
         // a client keeps the cracks of a place through a change of worlds
@@ -146,19 +166,13 @@ public final class Cracks {
         BlockPos eye = p.blockPosition();
         int cx = SectionPos.blockToSectionCoord(eye.getX()), cz = SectionPos.blockToSectionCoord(eye.getZ()), r = (NEAR >> 4) + 1;
         for (int x = cx - r; x <= cx + r; x++) for (int z = cz - r; z <= cz + r; z++) {
-            LevelChunk c = chunk(level, x, z);
-            if (c == null || !c.hasData(HERE)) continue;
-            var all = c.getData(HERE).all;
-            boolean gone = false;
-            for (var it = all.long2ObjectEntrySet().iterator(); it.hasNext(); ) {
-                var e = it.next();
-                BlockPos at = BlockPos.of(e.getLongKey());
-                if (c.getBlockState(at) != e.getValue().of) {
-                    it.remove();
-                    gone = true;
-                } else if (at.closerThan(eye, NEAR)) near.add(new Seen(e.getLongKey(), Math.min(9, (int) (e.getValue().strain * 10)), at.distSqr(eye)));
+            long key = ChunkPos.asLong(x, z);
+            List<Seen> here = cracked.get(key);
+            if (here == null) cracked.put(key, here = cracked(level, key));
+            for (Seen s : here) {
+                BlockPos at = BlockPos.of(s.at);
+                if (at.closerThan(eye, NEAR)) near.add(new Seen(s.at, s.stage, at.distSqr(eye)));
             }
-            if (gone) c.setUnsaved(true);
         }
         if (near.size() > MOST) near.sort(Comparator.comparingDouble(Seen::far));
         for (int i = 0; i < Math.min(MOST, near.size()); i++) {

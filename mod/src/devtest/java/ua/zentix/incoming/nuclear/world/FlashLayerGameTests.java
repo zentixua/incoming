@@ -27,6 +27,27 @@ import ua.zentix.incoming.nuclear.NuclearEvents;
 public final class FlashLayerGameTests {
     private FlashLayerGameTests() {}
 
+    /** A window nobody has asked for is taken piece by piece, a snapshot at least each time, and what the pieces took is what the layer is planned from. */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_window", skyAccess = true, manualOnly = true)
+    public static void windowOfSnapshotsIsTakenInPieces(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ChunkPos pos = new ChunkPos(h.absolutePos(new BlockPos(32, 11, 32)));
+        int side = 2 * RuinPlanner.REACH + 1;
+        for (int i = 0; i < side * side; i++) level.getChunk(pos.x + i % side - RuinPlanner.REACH, pos.z + i / side - RuinPlanner.REACH);
+        Detonation d = new Detonation(NuclearEvents.get(level).nextId(), new Vec3(pos.getMiddleBlockX() + 700.5, 100, pos.getMiddleBlockZ() + 0.5), 99, 15, true, level.getGameTime(), 0, 0, 20_000, 7, 1f, false,
+                (float) IncomingConfig.GAME_WAVE_SPEED);
+        RuinContext ctx = new RuinContext(level, d);
+        int pieces = 1;
+        // no time at all: one snapshot a piece
+        while (!ctx.takeWindow(level, pos, 0)) h.assertTrue(++pieces <= side * side, "the window never ends");
+        h.assertTrue(pieces == side * side, pieces + " pieces for " + side * side + " snapshots");
+        ChunkShot had = ctx.shot(level, pos.x - RuinPlanner.REACH, pos.z - RuinPlanner.REACH);
+        h.assertTrue(ctx.takeWindow(level, pos, 0), "what was taken is asked for again");
+        RuinContext.Grid g = ctx.flashGrid(level, pos, false);
+        h.assertTrue(g.at(-RuinPlanner.REACH, -RuinPlanner.REACH) == had, "the layer took its snapshots anew");
+        h.succeed();
+    }
+
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_ahead", skyAccess = true, manualOnly = true)
     public static void layerPlannedInFlightIsOnlyWritten(GameTestHelper h) {
         ServerLevel level = h.getLevel();

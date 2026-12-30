@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What every system of the mod costs a dedicated server, scene by scene, in ms a tick, cores, memory and bytes to a player.
 
-  tools/server_bench.py run [scene …] [--label main] [--after 600] [--cores 2] [--runs 1]     no scene named: all
+  tools/server_bench.py run [scene …] [--label main] [--after 600] [--cores 2] [--runs 1] [--crowd 0]     no scene named: all
   tools/server_bench.py table <dir> [<dir> …]       the tables of runs again; of two: side by side
   tools/server_bench.py table --reread <dir>        from the recordings anew, after a change of ServerCost.java
   tools/server_bench.py cost <file.jfr>             the same of any recording of a server, one from a real game too
@@ -94,6 +94,8 @@ class Bench(line.Line):
         time.sleep(15)
         for name, (x, z) in PLAYERS.items():
             self.do(f"player {name} {AT + x} 141 {z}")
+        for i in range(self.bench.crowd):
+            self.do(f"player Crowd{i} {AT - 120 + i % 8} 141 {4 + i // 8}")
         self.rcon("effect give @a minecraft:resistance infinite 4")
         self.rcon("effect give @a minecraft:slow_falling infinite 0")
         # the strike's classes are read and compiled before what is measured, out of the city's reach
@@ -345,6 +347,7 @@ def main():
     a.add_argument("--settle", type=int, default=45)
     a.add_argument("--runs", type=int, default=1)
     a.add_argument("--cores", type=int, default=0, help="processors the server may use, or had when it was recorded (0: all)")
+    a.add_argument("--crowd", type=int, default=0, help="so many more players stand together beside Alpha, as bots of one team do")
     a.add_argument("--heap", default="4g")
     a.add_argument("--details", action="store_true", help="table: every scene by system")
     a.add_argument("--reread", action="store_true", help="table: count the recordings anew")

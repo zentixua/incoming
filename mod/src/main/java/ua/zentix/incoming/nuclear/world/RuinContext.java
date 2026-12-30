@@ -183,6 +183,26 @@ final class RuinContext {
     }
 
     /**
+     * Snapshots of a chunk's window ahead of {@link #flashGrid}, for {@code nanos} at a time, at least one (server thread). Those taken stay, as for every window that waits
+     * ({@link #requestWindow}).
+     *
+     * @return all are there
+     */
+    boolean takeWindow(ServerLevel level, ChunkPos centre, long nanos) {
+        long from = System.nanoTime();
+        boolean took = false;
+        for (int dz = -Grid.R; dz <= Grid.R; dz++) for (int dx = -Grid.R; dx <= Grid.R; dx++) {
+            long key = ChunkPos.asLong(centre.x + dx, centre.z + dz);
+            ChunkShot had = shots.get(key);
+            // one from disk may be of a chunk that is in memory by now: shot() tells
+            if (had != null && had.fresh() && !had.fromDisk()) continue;
+            if (took && System.nanoTime() - from >= nanos) return false;
+            took |= shot(level, centre.x + dx, centre.z + dz) != null;
+        }
+        return true;
+    }
+
+    /**
      * Disk-read chunk (server thread): snapshot if no in-memory snapshot or chunk not fully in memory now
      * (in-memory snapshot would not be used anyway), with heightmap for light shadow.
      */

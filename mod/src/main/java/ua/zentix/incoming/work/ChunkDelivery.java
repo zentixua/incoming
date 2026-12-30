@@ -505,6 +505,22 @@ public final class ChunkDelivery {
         return Math.max(1, perTick / 4);
     }
 
+    /** A player's look, asked for once where it is held against thousands of chunks. */
+    public record Look(net.minecraft.server.level.ChunkTrackingView view, double x, double z, float yaw, float pitch, boolean elsewhere) {
+        public static Look of(ServerPlayer p) {
+            return new Look(p.getChunkTrackingView(), p.getX(), p.getZ(), p.getYHeadRot(), p.getXRot(), looksElsewhere(p));
+        }
+
+        public boolean holds(ChunkPos pos) {
+            return view.contains(pos);
+        }
+
+        /** The same as {@link ChunkDelivery#inSight}. */
+        public boolean inSight(ChunkPos pos) {
+            return holds(pos) && (elsewhere || !unseen(pos.getMiddleBlockX() - x, pos.getMiddleBlockZ() - z, yaw, pitch));
+        }
+    }
+
     /** Whether one of the players who hold the chunk looks towards it or stands near it. */
     public static boolean inSight(List<ServerPlayer> players, ChunkPos pos) {
         for (ServerPlayer p : players) if (p.getChunkTrackingView().contains(pos) && !unseen(List.of(p), pos)) return true;
