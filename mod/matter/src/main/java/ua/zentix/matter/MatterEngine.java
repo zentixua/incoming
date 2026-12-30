@@ -857,17 +857,17 @@ public final class MatterEngine {
      * Bricks for a patch of dust {@code top} m deep, of optical depth {@code depth} from above, on the ground at {@code y}; finer where a front throws it, whose lobes are far smaller than its crest is high.
      * A patch wider than the bricks its nearest place asks for goes by its quarters: by its middle alone the dust at the eye had cells of 2 m or of half a metre as the wave's map happened to lie.
      */
-    void roomAt(float x, float y, float z, float side, float top, float depth, boolean thrown) {
+    void roomAt(float x, float y, float z, float side, float top, float depth, boolean thrown, float over) {
         // by the eye alone: a wave lifts nothing in a room, and a patch wide as a street whose middle lay in a house asked for that house's cells over all of it
         int asked = open(clamp(eyeX, x - side, x + side), clamp(eyeY, y, y + top), clamp(eyeZ, z - side, z + side)); float half = side / 2;
         if (side > 8 * MatterGrid.ACROSS[asked] && asked < open(x, y, z)) {
-            for (int k = 0; k < 4; k++) roomAt(x + ((k & 1) * 2 - 1) * half, y, z + ((k >> 1) * 2 - 1) * half, half, top, depth, thrown);
+            for (int k = 0; k < 4; k++) roomAt(x + ((k & 1) * 2 - 1) * half, y, z + ((k >> 1) * 2 - 1) * half, half, top, depth, thrown, over);
             return;
         }
         double finest = finest(top, Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ)), thrown);
         int l = open(x, y, z); while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= finest) l++;
         if (depth < .05f) l = Math.min(Math.max(l + 1, 2), grid.deep - 1);     // a veil has no detail worth its cells
-        room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? STANDS : 1), z + side);
+        room(l, x - side, y + .1f, z - side, x + side, y + over + top * (thrown ? STANDS : 1), z + side);
     }
 
     /** How far the first front that throws the air has run by the last step, m, and how fast it goes there, m/s; null: none. */
@@ -1325,13 +1325,14 @@ public final class MatterEngine {
         if (k == 2 && bodies.on()) { bodies.out(m1, n1, u1); watch("out", m1, n1); }
     }
 
-    /** Heights between which the dust of a front {@code crest} m high ends round the eye: over the highest ground there, or on hills it would be cut off. */
-    float[] ceiling(float crest) { return ceiling(blocks, eyeX, eyeZ, crest); }
-    static float[] ceiling(MatterBlocks ground, float x, float z, float crest) {
-        float top = ground.height(x, z); for (int i = 0; i < 24; i++) { double a = i * Math.PI / 4, r = i < 8 ? 120 : i < 16 ? 300 : 600; top = Math.max(top, ground.height((float) (x + r * Math.cos(a)), (float) (z + r * Math.sin(a)))); }
-        return new float[]{top + crest, top + 1.45f * crest};
+    /** Heights over the land it lies on ({@code land.glsl}) between which the dust of a front {@code crest} m high ends. */
+    static float[] ceiling(float crest) {
+        return new float[]{crest, 1.45f * crest};
     }
 
+    /** The ground of the front {@link #roll} told of last. */
+    int landOf() { return waves.landOf(); }
+    float[] landAt(double at) { return waves.landAt(at, eyeX, eyeZ); }
     float tops(double at) { return waves.tops(at, eyeX, eyeZ); }
     float @org.jetbrains.annotations.Nullable [] roll(double at) { return waves.roll(at, blocks, eyeX, eyeZ); }
     /** {@link Waves#sprays} of the front that {@link #roll} told of last. */

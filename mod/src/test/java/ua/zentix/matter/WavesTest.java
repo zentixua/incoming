@@ -7,6 +7,7 @@ import ua.zentix.matter.source.Front;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -28,6 +29,28 @@ class WavesTest {
         String text;
         try (var in = MatterEngine.class.getResourceAsStream("/assets/matter/shaders/waves.glsl")) { text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
         assertTrue(text.contains("const float STANDS = " + MatterEngine.STANDS + ";"));
+    }
+
+    /** The level of a place is made of ground that is read before the front comes there: changed under the bank, it would lift it. Only close round the burst it is mended later. */
+    @Test
+    void theLevelIsWholeBeforeTheFrontComes() {
+        double[] r = {0, 1000, 6000}, comes = {0, 4, 29}, one = {1, 1, 1}, none = {0, 0, 0}, top = {20, 20, 20}; double[][] row = {one}; Front law = new Front(r, comes, one, top, List.of(Dust.SAND), row, row, row, none, 1);
+        Waves.Wave w = new Waves.Wave(law, 0, 0, 0, 0, .6f, 1, 0, Waves.LARGE); w.over = true; int n = w.side / w.piece; double[] read = new double[n * n]; for (Waves.Piece p : w.pieces) read[p.j() / w.piece * n + p.i() / w.piece] = p.from();
+        int far = w.waits(); double latest = 0, last = 0; for (Waves.Piece p : w.pieces) { assertTrue(p.from() >= last, "in the front's order"); last = p.from(); }
+        for (Waves.Piece p : w.pieces) {
+            double x = Math.max(Math.max(p.i() * w.cell - w.outer, w.outer - (p.i() + w.piece) * w.cell), 0), z = Math.max(Math.max(p.j() * w.cell - w.outer, w.outer - (p.j() + w.piece) * w.cell), 0), near = Math.hypot(x, z); if (near < 900) continue; int i = p.i() / w.piece, j = p.j() / w.piece;
+            for (int b = Math.max(j - far, 0); b <= Math.min(j + far, n - 1); b++) for (int a = Math.max(i - far, 0); a <= Math.min(i + far, n - 1); a++) latest = Math.max(latest, read[b * n + a] - law.arrivalAt(near));
+        }
+        assertTrue(latest <= 0, "read " + latest + " s after the front has come");
+    }
+
+    /** What the shaders are given of the law ready reckoned is what they reckoned at every asking; and an eye that stands on the burst's own point divides by nothing. */
+    @Test
+    void whatIsTheSameForAPictureIsReckonedOnce() {
+        float[] c = Waves.scales(new float[]{10, 20, 1500, 250, 20, 64, 0, 1500, 76, 1}, 10, 1920);
+        assertArrayEquals(new float[]{.8f, 1.25f, (float) Math.sqrt(76), 4, (float) (1 / (Math.sqrt(76) * Math.sqrt(2))), (float) (2 * Math.sqrt(76)), 0, 1, 1900, .004f}, c, 1e-5f);
+        assertEquals(1, Waves.scales(new float[]{0, 0, 1500, 250, 20, 64, 0, 1500, 12, 1}, 0, 1900)[3], "the lumps of a small burst are not smaller for it");
+        for (float v : Waves.scales(new float[]{0, 0, 1500, 250, 20, 64, 0, 1500, 19, 1}, 0, 0)) assertTrue(Float.isFinite(v));
     }
 
     /** The bank is drawn as long as its front comes and goes by an eye; then the law lets go without a leap, and the picture has the cheap march again. For an eye the front never reaches it is drawn to the end. */
@@ -149,18 +172,10 @@ class WavesTest {
         double gone = law.passes(1950); assertTrue(Waves.trod(law, 1950, gone + .1)); assertFalse(Waves.trod(law, 1950, gone - .1), "still on its way: ahead of it the land is clear"); assertFalse(Waves.trod(law, 5000, 30), "it never came so far");
     }
 
-    /** Round the eye a front's dust ends over its crest, by the highest ground there: by the ground under an eye in a valley the dust on the hills was cut off. */
+    /** A front's dust ends over its crest, by the land it lies on and not by one height for all there is round the eye: on hills that went up and down in steps as the eye walked. */
     @Test
-    void theDustEndsOverTheHighestGroundRoundTheEye() {
-        MatterBlocks hill = new MatterBlocks() {
-            @Override public float height(float x, float z) { return Math.hypot(x - 300, z) < 60 ? 140 : 70; }
-            @Override public Dust kind(float x, float z) { return Dust.EARTH; }
-            @Override public boolean full(int x, int y, int z) { return false; }
-            @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
-            @Override public boolean fill(int level, int bx, int by, int bz, java.nio.ByteBuffer out) { return true; }
-        };
-        float[] there = MatterEngine.ceiling(hill, 0, 0, 25), flat = MatterEngine.ceiling(hill, -4000, 0, 25);
-        assertEquals(165, there[0], 1e-3); assertEquals(95, flat[0], 1e-3); assertTrue(there[1] > there[0] && flat[1] < 70 + 1.5 * 25);
+    void theDustEndsOverTheLandItLiesOn() {
+        float[] there = MatterEngine.ceiling(25); assertEquals(25, there[0], 1e-3); assertTrue(there[1] > there[0] && there[1] < 1.5 * 25);
     }
 
     /** One front has the drawn roll: the one about to reach the eye keeps it when another burst goes off, or its dark face would turn into a pale band in a frame. */
