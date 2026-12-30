@@ -140,6 +140,8 @@ public final class RuinsAhead {
         private Object @Nullable [] colours;
         /** Sections, its own and neighbours', to be drawn when its ruins are shown. */
         private final LongOpenHashSet owed = new LongOpenHashSet();
+        /** Sections the flash has burnt that nobody will see so: the chunk falls while the picture is still white, and they are drawn with that ({@link #hold}). */
+        private final LongOpenHashSet burnt = new LongOpenHashSet();
         /** The server said that its houses stay ({@link #stand}). */
         private boolean kept;
         /** What the ruins change in each section ({@link SectionMarks#bit}); null: not compared yet. */
@@ -326,8 +328,37 @@ public final class RuinsAhead {
         if (said != null) said.owed = true;
         for (long s : t.owed) dirty(s);
         t.owed.clear();
+        release(t);
         if (t.stage == BARE || t.arrived && t.stage != WHOLE) for (int i = 0; i < t.sections.length; i++) {
             if (t.chosen == null || t.chosen[i] || t.split != null && t.split[i]) dirty(section(t, i));
+        }
+    }
+
+    /** Whether the drawing of a burnt section waits for the blow, a moment from now ({@link WaveFalls#fallsUnseen}): built burnt first it was built twice, and seen once. */
+    static boolean hold(int x, int y, int z) {
+        Twin t = twin(x, z);
+        if (t == null || t.stage != STANDS || t.arrived || !WaveFalls.fallsUnseen(ChunkPos.asLong(x, z))) return false;
+        t.burnt.add(SectionPos.asLong(x, y, z));
+        return true;
+    }
+
+    private static void release(Twin t) {
+        for (long s : t.burnt) dirty(s);
+        t.burnt.clear();
+    }
+
+    /** The flash has changed blocks or colours of this chunk, {@code masks} by section ({@link SectionMarks#bit}): as {@link #blockChanged} for each of them. */
+    static void burnt(LevelChunk chunk, int[] masks) {
+        if (TWINS.isEmpty()) return;
+        int cx = chunk.getPos().x, cz = chunk.getPos().z;
+        Twin own = twin(cx, cz);
+        if (own != null) {
+            own.stale = true;
+            // what waits beside a chunk whose ruins are still to come has them already
+            if (!own.arrived) return;
+        }
+        for (int i = 0; i < masks.length; i++) if (masks[i] != 0) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+            if ((masks[i] & SectionMarks.bit(dx, dy, dz)) != 0) outdated(cx + dx, chunk.getMinSection() + i + dy, cz + dz, cx, cz);
         }
     }
 
@@ -733,6 +764,7 @@ public final class RuinsAhead {
             LevelChunk live = live(level, t);
             if (live == null) continue;
             if (t.stage != STANDS) continue;
+            if (!t.burnt.isEmpty() && t.timed && looked > t.due) release(t);
             FlashMarks marks = FlashMarksClient.of(t.chunk.getPos().toLong());
             if (marks != t.marks) {
                 t.marks = marks;
@@ -1004,6 +1036,7 @@ public final class RuinsAhead {
         Twin t = of(x, z, strike);
         if (t == null) return;
         t.awaited = awaited;
+        if (!awaited) release(t);
         if (!awaited && t.arrived && t.stage != WHOLE) whole(t);
     }
 
@@ -1035,7 +1068,8 @@ public final class RuinsAhead {
         }
         t.own = null;
         t.stood = null;
-        for (int i = 0; i < t.moved.length; i++) if (t.moved[i]) dirty(section(t, i));
+        for (int i = 0; i < t.moved.length; i++) if (t.moved[i]) t.burnt.add(section(t, i));
+        release(t);
         return true;
     }
 
@@ -1100,6 +1134,7 @@ public final class RuinsAhead {
     private static void whole(Twin t) {
         int was = t.stage;
         t.stage = WHOLE;
+        release(t);
         lost(t);
         java.util.Arrays.fill(t.real, true);
         LevelChunk live = world == null ? null : live(world, t);

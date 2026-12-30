@@ -106,6 +106,13 @@ public final class SectionMarks {
         return surface;
     }
 
+    /** The one in the place of the other leaves the land as high as it was, for dust, light and shadow alike. */
+    static boolean sameSurface(BlockState a, BlockState b) {
+        var stops = Heightmap.Types.MOTION_BLOCKING.isOpaque();
+        boolean one = stops.test(a);
+        return one == stops.test(b) && (!one || holds(a) == holds(b));
+    }
+
     /** Of {@link #holds}: it is no leaf; it holds a fluid. */
     private static final int BARE = 2, WET = 1;
 

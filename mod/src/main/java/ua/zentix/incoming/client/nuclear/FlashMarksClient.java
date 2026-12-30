@@ -57,9 +57,15 @@ public final class FlashMarksClient {
     public record Received(long chunk, Held now) implements Runnable {
         @Override
         public void run() {
+            Minecraft mc = Minecraft.getInstance();
+            run(mc.levelRenderer == null ? (x, y, z) -> {} : mc.levelRenderer::setSectionDirty);
+        }
+
+        /** {@code to}: gets the sections to be drawn anew. */
+        public void run(Sections to) {
             Held old = now.marks.isEmpty() ? CHUNKS.remove(chunk) : CHUNKS.put(chunk, now);
             INDEX.remove(chunk);
-            dirty(chunk, old == null ? NONE : old.round, now.round);
+            rebuilt(ChunkPos.getX(chunk), ChunkPos.getZ(chunk), old == null ? NONE : old.round, now.round, to);
             SHOWN.put(chunk, shown(now.marks, FlashMarksClient.now()));
         }
     }
@@ -183,7 +189,7 @@ public final class FlashMarksClient {
         if (mc.levelRenderer != null) rebuilt(ChunkPos.getX(chunk), ChunkPos.getZ(chunk), was, is, mc.levelRenderer::setSectionDirty);
     }
 
-    interface Sections {
+    public interface Sections {
         void at(int x, int y, int z);
     }
 

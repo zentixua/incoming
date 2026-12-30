@@ -641,7 +641,8 @@ public final class FlashScorch {
             else stale++;
             return;
         }
-        if (seen[k] && ChunkDelivery.flash(level, key)) whole.set(k);
+        // in one packet, or whole; what has caught fire goes with the world's next tick
+        if (seen[k] && (ChunkDelivery.flash(level, key) || lit == 0)) whole.set(k);
         applied++;
         blocks += plan.changedBlocks();
         fires += lit;

@@ -93,6 +93,7 @@ public final class IncomingNetwork {
                 .playToClient(S2C.VoxyChunkRaw.TYPE, S2C.VoxyChunkRaw.CODEC, (p, ctx) -> ClientHooks.get().voxyChunk(p.chunk()))
                 .playToClient(S2C.FlashDone.TYPE, S2C.FlashDone.CODEC, (p, ctx) -> ClientHooks.get().flashDone(p))
                 .playToClient(S2C.NukeFlashMarks.TYPE, S2C.NukeFlashMarks.CODEC, (p, ctx) -> ctx.enqueueWork(ClientHooks.get().nukeFlashMarks(p)))
+                .playToClient(S2C.FlashBurnt.TYPE, S2C.FlashBurnt.CODEC, (p, ctx) -> ctx.enqueueWork(ClientHooks.get().flashBurnt(p)))
                 .playToClient(S2C.RuinAhead.TYPE, S2C.RuinAhead.CODEC, (p, ctx) -> ClientHooks.get().ruinAhead(p))
                 .playToClient(S2C.LodBatchFinished.TYPE, S2C.LodBatchFinished.CODEC, (p, ctx) -> ClientHooks.get().lodBatchFinished(p, ctx));
     }

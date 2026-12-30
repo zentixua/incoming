@@ -62,6 +62,8 @@ public interface ClientHooks {
 
     default void nukeDebris(S2C.NukeDebris p) {}
 
+    /** As {@link #nukeFlashMarks}. */
+    default Runnable flashBurnt(S2C.FlashBurnt p) { return () -> {}; }
     /** On the network's thread; what it returns runs on the client's, in the packets' order. */
     default Runnable nukeFlashMarks(S2C.NukeFlashMarks p) { return () -> {}; }
 

@@ -810,7 +810,7 @@ public final class RuinPlan {
             // blocks outside plan positions checked before writes: afterward chunk different. Flash layer makes chunk differ
             // from pre-flash plan snapshot, so rescan plan columns from chunk
             standing = standing(level, chunk, budget);
-            write(level, chunk, t, flash == null && cells.length > 0 && standing == null && sameBlocks(chunk), standing, level.getGameTime());
+            write(level, chunk, t, flash == null && cells.length > 0 && standing == null && sameBlocks(chunk), standing, level.getGameTime(), false);
         } else if (recoloured) {
             DhUpdates.mark(level, chunk.getPos(), level.getGameTime());
         }
@@ -848,17 +848,50 @@ public final class RuinPlan {
         Int2IntOpenHashMap standing = standing(level, chunk, budget);
         // the distant terrain gets the chunk once, with its ruins: given with the light's marks too, a city's thousands of chunks were built twice within seconds
         long far = Math.max(level.getGameTime(), FlashScorch.deadline(d, chunk.getPos()) + FAR_WAITS);
+        // to who holds the chunk all of it goes in one packet, unless the chunk itself is about to
+        List<ServerPlayer> viewers = burntFor(level, chunk);
+        boolean one = !viewers.isEmpty();
         if (cells.length > 0) {
-            write(level, chunk, t, standing == null && sameBlocks(chunk), standing, far);
+            write(level, chunk, t, standing == null && sameBlocks(chunk), standing, far, one);
         } else if (recoloured) {
             DhUpdates.markUnlessMore(level, chunk.getPos(), far);
         }
-        if (recoloured) ScorchedBiomes.send(level, chunk);
+        if (recoloured && !one) ScorchedBiomes.send(level, chunk);
         ctx.flashed(chunk, this, shotCurrent);
-        ua.zentix.incoming.nuclear.flash.FlashSync.chars(level, chunk, d, flash());
+        ua.zentix.incoming.nuclear.flash.FlashSync.chars(level, chunk, d, flash(), !one);
+        if (one) burnt(chunk, standing, recoloured, viewers);
         int lit = light(level, chunk, d, budget);
         if (standing != null) unlit(level, chunk, standing);
         return lit;
+    }
+
+    /** Who gets the burnt land as one packet: all who have the chunk, where it ticks and does not go to them whole anyway. */
+    private static List<ServerPlayer> burntFor(ServerLevel level, LevelChunk chunk) {
+        ChunkHolder holder = level.getChunkSource().chunkMap.getVisibleChunkIfPresent(chunk.getPos().toLong());
+        return holder == null || holder.getTickingChunk() == null || ChunkDelivery.waiting(level, chunk) ? List.of() : ChunkDelivery.viewers(holder);
+    }
+
+    private void burnt(LevelChunk chunk, @Nullable Int2IntOpenHashMap standing, boolean recoloured, List<ServerPlayer> viewers) {
+        S2C.FlashBurnt packet = new S2C.FlashBurnt(chunk.getPos().toLong(), burntCells(standing), List.of(states), recoloured ? biomes.levels() : new byte[0], recoloured ? biomes.from() : NONE,
+                ua.zentix.incoming.nuclear.flash.FlashSync.of(chunk));
+        for (ServerPlayer p : viewers) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, packet);
+    }
+
+    /** What {@link #write} puts into the sections by itself; the rest goes through the world, and the world tells of it. */
+    private int[] burntCells(@Nullable Int2IntOpenHashMap standing) {
+        int[] out = new int[cells.length];
+        int n = 0;
+        for (int k = 0; k < cells.length; k++) if ((cells[k] & SLOW) == 0 && (standing == null || !standing.containsKey(k))) out[n++] = cells[k] & ~LIGHT;
+        return java.util.Arrays.copyOf(out, n);
+    }
+
+    /** The state index and the section of a cell as {@link S2C.FlashBurnt} has it; its lower twelve bits are its place there. */
+    public static int state(int cell) {
+        return cell >>> STATE_SHIFT & STATE_MASK;
+    }
+
+    public static int sectionOf(int cell) {
+        return section(cell);
     }
 
     /**
@@ -928,14 +961,14 @@ public final class RuinPlan {
      * @param standing  positions left as they are ({@link #standing})
      * @param far       tick from which the distant terrain gets the chunk
      */
-    private void write(ServerLevel level, LevelChunk chunk, long t, boolean untouched, @Nullable Int2IntOpenHashMap standing, long far) {
+    private void write(ServerLevel level, LevelChunk chunk, long t, boolean untouched, @Nullable Int2IntOpenHashMap standing, long far, boolean told) {
         PHASES[0] += System.nanoTime() - t;
         t = System.nanoTime();
         // One write in phases, each loop its own small method (Write), so a deoptimisation on a branch first taken at the
         // front (a city chunk after field chunks) costs C2 a small recompile: a single write method compiles to 100-135 kB
         // and recompiles on each such branch (1 Mt over a city at 3 km: six recompiles, 3.85 CPU-s in the 4 s of the
         // front, on cores the client's render thread waits for). RuinWriteShapeTest holds the phase sizes.
-        Write w = new Write(level, chunk, standing);
+        Write w = new Write(level, chunk, standing, told);
         w.cells();
         if (w.was != null) w.sable();
         w.sectionStatus();
@@ -996,7 +1029,11 @@ public final class RuinPlan {
         BlockState slowBlock;
         long slowBlockNanos;
 
-        Write(ServerLevel level, LevelChunk chunk, @Nullable Int2IntOpenHashMap standing) {
+        /** The caller tells the players of it. */
+        final boolean told;
+
+        Write(ServerLevel level, LevelChunk chunk, @Nullable Int2IntOpenHashMap standing, boolean told) {
+            this.told = told;
             this.standing = standing;
             this.level = level;
             this.chunk = chunk;
@@ -1054,6 +1091,7 @@ public final class RuinPlan {
             if (ticking) {
                 for (int c : cells) if ((c & SLOW) == 0) changed++;
             }
+            if (told) return;
             whole = (ticking && ChunkDelivery.whole(changed)) || ChunkDelivery.waiting(level, chunk);
             sections = ticking && !whole;
             if (!sections) return;

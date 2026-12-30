@@ -113,6 +113,18 @@ public final class WaveFalls {
         return comes - Math.min(AHEAD, comes * .45);
     }
 
+    /** So long after a burst the picture is white (15 kt at 740 m by day: .44 s) and burnt land is kept back in any case ({@link FlashSections}), s. */
+    private static final double WHITE = .4;
+
+    /** The near house in this chunk breaks before anybody sees the land under it burnt. */
+    static boolean fallsUnseen(long chunk) {
+        for (Event e : EVENTS.values()) {
+            Standing s = e.d == null ? null : e.standing.get(chunk);
+            if (s != null && s.part.near != null && !s.blown && !s.voxy && s.breaks <= WHITE) return true;
+        }
+        return false;
+    }
+
     private static void time(Event e, Standing s) {
         s.breaks = breaks(e, s.distance);
         s.passed = passed(e, s.part.x, s.part.z, 1);
@@ -599,7 +611,7 @@ public final class WaveFalls {
         if (System.nanoTime() - report > (COUNTED ? 500_000_000L : 5_000_000_000L) && !EVENTS.isEmpty()) {
             if (COUNTED) for (Event e : EVENTS.values()) if (e.d != null && e.sweep != null) Incoming.LOG.info("Wave falls: {} s, faces drawn {}; pieces {}", seconds(e, partial), e.sweep.drawn(), e.sweep.hidden());
             report = System.nanoTime();
-            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms ({}), came standing after the blow {} chunks, single blocks kept back till the ruins {}, given ahead {}, {}; {}; {}; the ball's shadows: {}; the smoke's ground: {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, RuinsAhead.BLOWN, RuinsAhead.late, RuinsAhead.lateBlocks, e.given, VoxyHold.state(), Sweep.SHARE, e.sweep, NukePass.land(), ClientGas.asked());
+            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms ({}), came standing after the blow {} chunks, single blocks kept back till the ruins {}, given ahead {}, {}; {}; {}; the ball's shadows: {}; the smoke's ground: {}; {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, RuinsAhead.BLOWN, RuinsAhead.late, RuinsAhead.lateBlocks, e.given, VoxyHold.state(), Sweep.SHARE, e.sweep, NukePass.land(), ClientGas.asked(), FlashBurn.describe());
         }
     }
 

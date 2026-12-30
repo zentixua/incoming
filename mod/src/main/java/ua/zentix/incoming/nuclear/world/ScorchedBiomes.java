@@ -72,7 +72,7 @@ public final class ScorchedBiomes {
      * Chunk tiers from plan: {@code levels} by cell columns ({@code qz << 2 | qx}, 0 unchanged); {@code from} is
      * lowest block (world y) where column cells change.
      */
-    record Cells(byte[] levels, int[] from) {
+    public record Cells(byte[] levels, int[] from) {
         boolean same(@Nullable Cells o) {
             return o != null && java.util.Arrays.equals(levels, o.levels) && java.util.Arrays.equals(from, o.from);
         }
@@ -89,7 +89,7 @@ public final class ScorchedBiomes {
      *
      * @return changed cell count
      */
-    static int write(Registry<Biome> registry, LevelChunkSection[] sections, int minSection, Cells cells) {
+    public static int write(Registry<Biome> registry, LevelChunkSection[] sections, int minSection, Cells cells) {
         @SuppressWarnings("unchecked")
         Holder<Biome>[] ours = (Holder<Biome>[]) new Holder<?>[LEVELS.size()];
         for (int i = 0; i < ours.length; i++) {
