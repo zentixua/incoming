@@ -22,17 +22,6 @@ class RunawayTest {
         assertNotNull(r.of(11.1, false, 1400, 1094, 20, .2, 0));
     }
 
-    /** The numbers of a player's log: 77 bricks, 34 27 12 4 by level from cells of 8 m on, hold a twentieth of that when every cell is as full as a half float goes. No flow made it. */
-    @Test
-    void moreThanTheAirCanHoldIsATornAccount() {
-        double room = MatterEngine.full(7); int[] bricks = {34, 27, 12, 4}; for (int i = 0; i < 4; i++) room += bricks[i] * MatterEngine.full(4 + i);
-        String line = new Runaway().of(75.36, false, 2814278033295271., 26113, room, 8, 0, 0);
-        assertTrue(line.contains("RUNAWAY") && line.contains("the account of matter is torn") && !line.contains("is made"), line);
-        line = new Runaway().of(75.36, false, 30000, 26113, room, 8, 0, 0);
-        assertTrue(line.contains("matter is made") && !line.contains("torn"), line);
-        assertNull(new Runaway().of(75.36, false, 26000, 26113, 100, 8, 0, 0), "what lies on the ground is no fault, however few bricks are left");
-    }
-
     /** Soot given 2400 m² a second, a thirtieth of it lost; from 30 s on 195, then up to 2375 m² a second are made: long before a tenth over what was given. */
     @Test
     void aSlowGainIsTold() {

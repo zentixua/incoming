@@ -1099,6 +1099,9 @@ public final class Matter {
             leave(level);
             if (events.isEmpty()) return;
         }
+        // the card lost its memory: what still burns gives its smoke again from the next frame on, what is over is gone. The pictures of the frames before are spoilt as well
+        if (engine != null && engine.lost) { LOG.warn("{}", engine.spoilt); pass.release(); again(); return; }
+        if (engine != null && engine.spoilt != null) { LOG.warn("{}", engine.spoilt); engine.spoilt = null; }
         // a leap across the world: the origin stays while matter is there, and so far from it a float has steps of centimetres
         if (engine != null && !idle && far(eye.x - originX, eye.z - originZ)) { drop(s -> far(s.at.x - eye.x, s.at.z - eye.z)); again(); }
         double now = around.now(partial); swept.at(now); meet(now, seen);
