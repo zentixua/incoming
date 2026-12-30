@@ -35,18 +35,22 @@ public final class Frame {
     static final double STANDING = 2.4, HANGING = 1.7;
     /**
      * A post or a wall hardly shortens under a load that bends the floors on it: stiffness up and down over that sideways. With both alike the lowest floor over a hole takes
-     * nearly all that stood there, breaks, and the next one after it; so the storeys over the hole share it. Not physical in number: real ones differ by hundreds.
+     * nearly all that stood there, breaks, and the next one after it; so the storeys over the hole share it. Real ones differ by hundreds; with 20 the lowest floor over one lost post of
+     * twenty storeys still took 1.6 times what it bears, and the tower came down by it.
      * Whole buildings do share so: six storeys of concrete without two outer columns side by side sank by 6 mm (Sasani and Sagiroglu 2008, Hotel San Diego), twenty without
      * an inner one by 10 mm (the same, Baptist Memorial Hospital), five of brick without a length of a bearing wall stood (Sinha and Hendry 1971).
      */
-    private static final double UPRIGHT = 20;
+    private static final double UPRIGHT = 400;
     /** Blocks pressed together by what they carry hold each other sideways by friction, share of that load. */
     private static final double RUBS = .15;
     /**
      * An overloaded bond does not snap: it gives, bears what it can and leaves the rest to its neighbours, so the wall over a door-wide hole
-     * stands. Stretched this many times past its limit it is lost: sideways, hanging, standing; the last two in the small way a post gives ({@link #UPRIGHT}). {@link #EASE}: overload that is let be.
+     * stands. Stretched this many times past its limit it is lost: sideways, what bends before it breaks and what does not ({@link #gives}); hanging and standing, in the small
+     * way a post gives ({@link #UPRIGHT}). {@link #EASE}: overload that is let be.
      */
-    private static final double SHEARS = 2.5, TEARS = 10, CRUSHES = 10, EASE = 1.02;
+    private static final double SHEARS = 2.5, SNAPS = 1.1, TEARS = UPRIGHT / 2, CRUSHES = UPRIGHT / 2, EASE = 1.02;
+    /** Rotation at its supports, rad, from which a material gives all of {@link #SHEARS}: boards and reinforced concrete do, brick and stone snap (est.). */
+    private static final double BENDS = .1;
     /** The same load worked out twice differs by less than this. */
     private static final double HAIR = 1.05;
     /** What stands on a foot narrower than its height over this falls over. */
@@ -92,8 +96,8 @@ public final class Frame {
     private static final int UNDER = 64, OVER = 512;
     /** Rounds after which a load is given up: a building takes tens. One that is not known breaks nothing: what is still missing would be taken for load. */
     private static final int LAST = 4000;
-    /** A load is known when no more than this share of it is missing. */
-    private static final double KNOWN = 1e-4;
+    /** A load is known when no more than this share of it is missing: of the energy, so a single bond may be off by the root of it and more, and what snaps is judged by a tenth. */
+    private static final double KNOWN = 1e-6;
 
     /** A part without support; {@code tipX, tipZ}: way it topples, 0 if it only drops; {@code why}: by what it was cut off, null unless {@link #tells}. */
     public record Loose(int[] nodes, double tipX, double tipZ, @Nullable String why) {}
@@ -1238,7 +1242,7 @@ public final class Frame {
             double f = stiff[e] * (u[b[e]] - u[a[e]]), bearable = kind[e] == 2 && f < 0 ? hangs[e] : bears[e], q = Math.abs(f) / bearable;
             if (q <= EASE) continue;
             over = true;
-            double most = kind[e] != 2 ? SHEARS : f > 0 ? CRUSHES : TEARS;
+            double most = kind[e] != 2 ? gives(e) : f > 0 ? CRUSHES : TEARS;
             if (Math.abs(f) / stiff[e] * whole[e] / bearable <= most) {
                 // gives no faster than it can be seen to: ten a second halve it
                 stiff[e] /= Math.min(q, 1 + 10 * dt);
@@ -1274,6 +1278,11 @@ public final class Frame {
             }
         }
         return t;
+    }
+
+    /** How far past its limit a bond sideways is stretched before it is lost: the more brittle of the two breaks. */
+    private double gives(int e) {
+        return SNAPS + (SHEARS - SNAPS) * Math.min(1, Math.min(stuff[a[e]].turn(), stuff[b[e]].turn()) / BENDS);
     }
 
     private void release(double[] tip) {
