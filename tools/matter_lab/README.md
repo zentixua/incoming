@@ -59,7 +59,7 @@ tools/matter_lab/run.sh puff /tmp/p finest=4 dt=2 minutes=15   # one cloud in th
 tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,far,inside light=day,low,night,dull,back width=1280
                        # light also noon, evening, dark: the game's own light and display (judge colour by these)
                        # house also room, pit, top, cell (a strike in a closed room: given against held); crop=30: field of view; eye=0:14:-70:0:12:0:70: eye, target, field of view; frames=8; on=1.5: go on first; save=<file>
-                       # ball=x:y:z:radius:r:g:b: a fire among the matter. States of one call are of one scene
+                       # ball=x:y:z:radius:r:g:b[:kept:core],…: fires among the matter; vast=1 on=.05: lit as beside a great cloud. States of one call are of one scene
 tools/matter_lab/run.sh film /tmp/f state=… move=turn|walk|still     # frame by frame, how far from a 64-frame picture
 tools/matter_lab/run.sh film /tmp/f state=… live=1                   # 60 frames a second, the matter goes on
                        # move=pan degrees=120: a second; eye= as in view; truth=20: the last instant again, 20 frames of full rays
