@@ -62,8 +62,8 @@ public final class HiddenLaunchGameTests {
         Vec3 site = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(24, 3, 40)));
         UUID owner = UUID.randomUUID();
         LaunchOrigin from = new LaunchOrigin.Place(site);
-        h.assertTrue(StrikeService.launchIcbm(level, new Target.Ground(site.add(0, 0, 160)), site.add(0, 0, 160),
-                Loadout.Nuke.DEFAULT, null, owner, from, NuclearKeys.MIN_WARNING).ok(), "ordered launch failed");
+        h.assertTrue(StrikeService.launchIcbm(level, new StrikeService.Shot(WeaponType.NUKE, new Target.Ground(site.add(0, 0, 160)), site.add(0, 0, 160), 0,
+                owner, true, Loadout.Nuke.DEFAULT, Waypoints.NONE, from, null), null, NuclearKeys.MIN_WARNING), "ordered launch failed");
         NuclearEvents.ScheduledStrike s = NuclearEvents.get(level).scheduled().stream().filter(x -> x.owner().filter(owner::equals).isPresent()).findFirst().orElseThrow();
         h.assertTrue(s.launchPos().subtract(site).horizontalDistance() < 1, "ICBM used player/console origin");
         IcbmEntity icbm = (IcbmEntity) StrikeWorld.projectiles(level).stream().filter(p -> owner.equals(p.ownerId())).findFirst().orElseThrow();
