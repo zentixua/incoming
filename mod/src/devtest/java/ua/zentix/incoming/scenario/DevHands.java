@@ -93,8 +93,13 @@ public final class DevHands {
         // the far land's depth is a frame's own
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (net.neoforged.neoforge.client.event.RenderLevelStageEvent e) -> {
             if (lod == null || e.getStage() != net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
-            done(lod, "ok " + DevReplay.lod());
+            String id = lod;
             lod = null;
+            try {
+                done(id, "ok " + DevReplay.lod());
+            } catch (RuntimeException ex) {
+                done(id, "error " + ex);
+            }
         });
         NeoForge.EVENT_BUS.addListener((ClientChatReceivedEvent.System e) -> {
             if (e.isOverlay()) {
@@ -419,10 +424,13 @@ public final class DevHands {
                 try {
                     done(id, "ok " + DevReplay.run(mc, arg.split(" +")));
                 } catch (ReflectiveOperationException | IOException ex) {
-                    done(id, "error " + ex);
+                    done(id, "error " + (ex instanceof java.lang.reflect.InvocationTargetException t ? t.getCause() : ex));
                 }
             }
-            case "lod" -> lod = id;
+            case "lod" -> {
+                if (mc.level == null) done(id, "error no world");
+                else lod = id;
+            }
             case "falls" -> done(id, "ok falls " + (ua.zentix.destruction.client.DestructionClient.shown().busy() ? "go on, " : "none, ") + ua.zentix.destruction.client.DestructionClient.shown().pieces + " pieces");
             case "land" -> {
                 String[] a = arg.split(" +");

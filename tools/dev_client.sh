@@ -19,6 +19,7 @@
 #                         player's; --debug: with one, for hot swap there too
 #                         --beside distanthorizons,sodium: those mods (mod/build.gradle, otherMods, or Modrinth project:version), without Create
 #                         and Sable; `none`: no other mod but spark. INCOMING_SHADERPACK=<file>: with iris, that pack
+#   tools/dev_client.sh tell '<words>'…   any word of the hands (DevHands): leave, open <save>, join <address>, replay <…> (Flashback), land <x> <z> <r>, falls, lod
 #   tools/dev_client.sh keep  save the world as it stands now (scene built, chunks made, the eye in place) as its kept copy
 #   tools/dev_client.sh again leave, put the kept copy back, open it: an untouched world in the same running game
 #   tools/dev_client.sh probe '<command>' [--from flash|now] [--seconds 12] [--warm 5] [--profile [--until <ms>]]
@@ -397,6 +398,7 @@ case "$c" in
   watch) need_running; hand "watch ${1:-on}" ;;
   smoke) need_running; hand "smoke ${1:-on}" ;;
   describe) need_running; hand describe ;;
+  tell) need_running; for a in "$@"; do hand "$a" 600 || exit 1; done ;;
   diag) need_running; for a in "$@"; do hand "diag $a" || exit 1; done ;;
   shot) need_running; [ $# -ge 1 ] || { echo "shot <name> [--settle s]" >&2; exit 2; }; shot "$@" ;;
   stop) stop ;;

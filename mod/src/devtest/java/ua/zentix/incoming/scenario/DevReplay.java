@@ -8,6 +8,8 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL15C;
+import org.lwjgl.opengl.GL21C;
 import ua.zentix.destruction.client.DestructionClient;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.client.replay.Replay;
@@ -154,7 +156,11 @@ final class DevReplay {
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, v.texture);
         int w = GL11C.glGetTexLevelParameteri(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_TEXTURE_WIDTH), h = GL11C.glGetTexLevelParameteri(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_TEXTURE_HEIGHT);
         float[] all = new float[w * h];
+        // a buffer another code left bound would take the picture instead
+        int pack = GL11C.glGetInteger(GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
+        GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, 0);
         GL11C.glGetTexImage(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_DEPTH_COMPONENT, GL11C.GL_FLOAT, all);
+        GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, pack);
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, was);
         StringBuilder b = new StringBuilder(v.describe() + ", " + w + "x" + h + ":");
         for (int y = 5; y >= 1; y -= 2) for (int x = 1; x <= 5; x += 2) {
