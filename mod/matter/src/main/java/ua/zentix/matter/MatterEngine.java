@@ -337,7 +337,7 @@ public final class MatterEngine {
         int more = 0, old = 0; for (Brick b : grid.at) if (b != null) { if (b.far) old++; else if (b.aside) more++; }
         asides = more; fars = old;
         // an old cloud that fades has fewer bricks, unless something else comes: what it leaves unused is not there for it, but is for what is expected
-        double held = Math.max(resting(time - gaveFading, time - gaveOther > OTHERS) * grid.slots - grid.ahead(), 0), slots = grid.slots - held;
+        double held = Math.max(resting(time - gaveFading, time - gaveOther > OTHERS) * grid.slots - grid.ahead(), picture.grains.on() ? SPARED_ * grid.slots : 0), slots = grid.slots - held;
         int others = used - more - old; double may = may(others, (int) slots), soon = more - yielding;
         aside = giving(aside, soon, more, may);
         // what is old and far has what all others leave; with nothing fresh near any more it comes back to its own cells before it is as all else again
@@ -654,11 +654,20 @@ public final class MatterEngine {
     private int levelFor(float x, float y, float z) { return levelFor(x, y, z, givers.far(x, y, z, 0, 0) ? 2 : 0); }
     private int levelFor(float x, float y, float z, int way) { return levelFor(x, y, z, 1, grain(x, y, z, 1), widest(x, y, z, 0, 0, 1, way), held(x, y, z, 0, 0), tight(way)); }
 
+    /**
+     * The finest level there is by the eye: while grains tell how a front's dust lies in its cells ({@link Grains}) smaller cells than these would show nothing and cost as much in every step. A player on the ground had a third
+     * of all bricks in cells of half a metre and a metre round his head. In cells of 2 m the mass still turns, in 4 m it only settles.
+     */
+    private int least() { return Math.max(law.finest, picture.grains.on() ? SPOKEN : 0); }
+    private static final int SPOKEN = 2;
+    /** Share of the bricks left unused for that time: what is saved by the eye is saved, and does not go into finer cells elsewhere. */
+    private static final double SPARED_ = .15;
+
     private int levelFor(float x, float y, float z, float slack, float grain, float widest, float held, float tight) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
-        int l = law.finest;
+        int least = least(), l = least;
         while (l < grid.deep - 1 && (MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d || MatterGrid.ACROSS[l + 1] <= grain)) l++;
-        while (l > law.finest && MatterGrid.ACROSS[l] > widest) l--;
+        while (l > least && MatterGrid.ACROSS[l] > widest) l--;
         while (l > 0 && MatterGrid.ACROSS[l] > held) l--;       // walls hold in an unseen past too, whose cells are wider
         return l;
     }
