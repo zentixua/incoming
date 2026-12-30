@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -233,20 +234,63 @@ final class NukeAfter {
     private double storm(ClientLevel level, double t, Vec3 ear) {
         FireStorm s = a.storm;
         s.refresh(t);
-        double gate = s.gate();
-        float[] map = s.map();
-        int side = s.side();
-        if (gate < 1e-3 || side == 0 || map.length < side * side * FireStorm.CHANNELS) return 0;
-        double cell = s.cell(), half = s.half(), area = cell * cell, y = d.groundY() + STORM_FLAME_M, sum = 0;
-        Vec3 b = d.burst();
-        for (int c = 0; c < side * side; c++) {
-            double flame = map[c * FireStorm.CHANNELS];
-            if (flame <= 0) continue;
-            double x = b.x + (c % side + 0.5) * cell - half, z = b.z + (c / side + 0.5) * cell - half;
-            if (realFire(d, level.getChunkSource().getChunk((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4, false) != null)) continue;
-            double watts = gate * flame * area * FirePlume.BLOCK_WATTS;
-            fire.add(x - ear.x, y - ear.y, z - ear.z, watts);
-            sum += watts;
+        double gate = s.gate(), cell = s.cell();
+        if (gate < 1e-3 || s.version() == 0) return 0;
+        Minecraft mc = Minecraft.getInstance();
+        Vec3 b = d.burst(), eye = mc.player == null ? ear : mc.player.position();
+        // chunks lie round the player, wherever the camera is, or round the one a spectator looks through
+        double chunks = 16 * (mc.options.getEffectiveRenderDistance() + 4) + GATHER * cell;
+        return storm(s.map(), s.side(), cell, gate * cell * cell * FirePlume.BLOCK_WATTS, ear.x - b.x, d.groundY() + STORM_FLAME_M - ear.y, ear.z - b.z,
+                (x, z) -> Math.max(Math.abs(x + b.x - eye.x), Math.abs(z + b.z - eye.z)) <= chunks || Math.max(Math.abs(x + b.x - ear.x), Math.abs(z + b.z - ear.z)) <= chunks,
+                (x, z) -> realFire(d, level.getChunkSource().getChunk(Mth.floor(x + b.x) >> 4, Mth.floor(z + b.z) >> 4, false) != null), fire);
+    }
+
+    /** Cells of a storm are heard one by one this many cells round the ear, farther off so many side by side as one fire: what is loud at the ear is the same to .1 dB ({@code NukeAfterRoarTest}). */
+    static final int EACH = 16, GATHER = 4;
+
+    /** A place, blocks from ground zero. */
+    interface Place {
+        boolean is(double x, double z);
+    }
+
+    /**
+     * The burning cells of a storm's {@code map} into {@code out}, for an ear at (x, z) from ground zero and {@code dy} under the flames.
+     *
+     * @param watts of a cell that burns all over
+     * @param near  whether local chunks may lie about a place: cells there are asked one by one too
+     * @param local whether the place burns with real fire and not by the model
+     * @return heat of all that was added, W
+     */
+    static double storm(float[] map, int side, double cell, double watts, double x, double dy, double z, Place near, Place local, FireRoar out) {
+        double half = side * cell / 2, each = EACH * cell, sum = 0;
+        for (int bz = 0; bz < side; bz += GATHER) {
+            for (int bx = 0; bx < side; bx += GATHER) {
+                double midX = (bx + GATHER / 2) * cell - half, midZ = (bz + GATHER / 2) * cell - half;
+                int toX = Math.min(side, bx + GATHER), toZ = Math.min(side, bz + GATHER);
+                if (Math.abs(midX - x) <= each && Math.abs(midZ - z) <= each || near.is(midX, midZ)) {
+                    for (int j = bz; j < toZ; j++) {
+                        for (int i = bx; i < toX; i++) {
+                            double burning = map[(j * side + i) * FireStorm.CHANNELS] * watts, cx = (i + .5) * cell - half, cz = (j + .5) * cell - half;
+                            if (burning <= 0 || local.is(cx, cz)) continue;
+                            out.add(cx - x, dy, cz - z, burning);
+                            sum += burning;
+                        }
+                    }
+                    continue;
+                }
+                float flames = 0, east = 0, south = 0;
+                for (int j = bz; j < toZ; j++) {
+                    for (int i = bx; i < toX; i++) {
+                        float flame = map[(j * side + i) * FireStorm.CHANNELS];
+                        flames += flame;
+                        east += flame * (i - bx);
+                        south += flame * (j - bz);
+                    }
+                }
+                if (flames <= 0) continue;
+                out.add((bx + east / flames + .5) * cell - half - x, dy, (bz + south / flames + .5) * cell - half - z, flames * watts);
+                sum += flames * watts;
+            }
         }
         return sum;
     }

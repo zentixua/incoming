@@ -51,7 +51,6 @@ import sys
 import tempfile
 from collections import deque
 from pathlib import Path
-from typing import Iterator
 
 import numpy as np
 from PIL import Image

@@ -2,6 +2,7 @@ package ua.zentix.scene.view;
 
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +35,8 @@ public final class OwnShader extends ShaderInstance {
     private static long changed;
 
     private final Map<String, Integer> units;
+    /** Pairs of a sampler's place in the program now known and its unit; null: not asked yet. The driver looks a name up each time it is asked, and may first have to end what it was given before. */
+    private int @Nullable [] places;
     /** The program last seen here, and whether it has drawn. */
     private int known;
     private boolean drew;
@@ -51,13 +54,23 @@ public final class OwnShader extends ShaderInstance {
         super.apply();
         look();
         int program = getId();
-        for (var e : units.entrySet()) {
-            int at = Uniform.glGetUniformLocation(program, e.getKey());
-            if (at >= 0) Uniform.uploadInteger(at, e.getValue());
-        }
+        if (places == null) places = places(program, units);
+        for (int i = 0; i < places.length; i += 2) Uniform.uploadInteger(places[i], places[i + 1]);
         if (watch != null) watch.put(this, program);
         else if (!drew && warmed) late = System.nanoTime();
         drew = true;
+    }
+
+    private static int[] places(int program, Map<String, Integer> units) {
+        var found = new IntArrayList();
+        units.forEach((name, unit) -> {
+            int at = Uniform.glGetUniformLocation(program, name);
+            if (at >= 0) {
+                found.add(at);
+                found.add((int) unit);
+            }
+        });
+        return found.toIntArray();
     }
 
     /** The draw is behind us: what the player waited for a program the warm-up did not have is told once. */
@@ -76,7 +89,7 @@ public final class OwnShader extends ShaderInstance {
 
     private void look() {
         if (getId() == known) return;
-        known = getId(); drew = false; changed = System.nanoTime();
+        known = getId(); places = null; drew = false; changed = System.nanoTime();
     }
 
     /** Whoever draws from here on is put into {@code to} with the program it drew with; null: nobody asks. */

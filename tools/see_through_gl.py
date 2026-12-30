@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["pyopengl", "numpy"]
+# dependencies = ["pyopengl", "numpy", "glfw"]
 # ///
 """Effects behind see-through blocks: the shipped shaders on Mesa llvmpipe (EGL, GL 3.3 core), no game, display or GPU.
 
@@ -8,139 +8,11 @@
 Links every program the see-through path touches and counts its samplers (at most 16, the GL minimum); runs scene_depth on synthetic captures (a pane is looked through, an opaque or depth-only surface and what is
 drawn later hide the layer as before) and the half-resolution distance reduction (a pair from one frame pixel). Exit 1 on a failed check. Known limit printed, not checked:
 two coplanar panes of different transmittance mix across half a half-resolution pixel."""
-import ctypes
 import sys
-import json
-import os
-from pathlib import Path
-import re
-
-os.environ["__EGL_VENDOR_LIBRARY_FILENAMES"] = "/usr/share/glvnd/egl_vendor.d/50_mesa.json"
-os.environ["EGL_PLATFORM"] = "surfaceless"
-os.environ["PYOPENGL_PLATFORM"] = "egl"
-os.environ["LIBGL_ALWAYS_SOFTWARE"] = "1"
-os.environ["GALLIUM_DRIVER"] = "llvmpipe"
-os.environ["MESA_GL_VERSION_OVERRIDE"] = "3.3"
 
 import numpy as np
 
-FAILED = []
-
-
-def check(ok, what):
-    print(("  ok      " if ok else "  FAILED  ") + what)
-    if not ok:
-        FAILED.append(what)
-
-from OpenGL import EGL as e, GL as g
-from OpenGL.GL.shaders import compileShader, compileProgram
-
-ROOT = Path(__file__).resolve().parents[1]
-SHADERS = ROOT / "mod/src/main/resources/assets/incoming/shaders"
-CORE = SHADERS / "core"
-# the surfaces and the distance are the scene library's, their readers ours
-SCENE = ROOT / "mod/effects/src/scene/resources/assets/zentix_effects/shaders/core"
-INCLUDE = SHADERS / "include"
-
-
-def context():
-    def attrs(*values):
-        return (e.EGLint * len(values))(*values)
-    d = e.eglGetDisplay(e.EGL_DEFAULT_DISPLAY)
-    e.eglInitialize(d, e.EGLint(), e.EGLint())
-    e.eglBindAPI(e.EGL_OPENGL_API)
-    cfg, n = e.EGLConfig(), e.EGLint()
-    e.eglChooseConfig(d, attrs(e.EGL_SURFACE_TYPE, e.EGL_PBUFFER_BIT, e.EGL_RENDERABLE_TYPE,
-                              e.EGL_OPENGL_BIT, e.EGL_NONE), ctypes.byref(cfg), 1, n)
-    surface = e.eglCreatePbufferSurface(d, cfg, attrs(e.EGL_WIDTH, 8, e.EGL_HEIGHT, 8, e.EGL_NONE))
-    ctx = e.eglCreateContext(d, cfg, e.EGL_NO_CONTEXT, attrs(0x3098, 3, 0x30FB, 3, 0x30FD, 1, e.EGL_NONE))
-    e.eglMakeCurrent(d, surface, surface, ctx)
-    renderer = g.glGetString(g.GL_RENDERER).decode()
-    if "llvmpipe" not in renderer:
-        sys.exit(f"not Mesa llvmpipe: {renderer}")
-    print(g.glGetString(g.GL_VERSION).decode(), renderer)
-
-
-def expand(source, seen=None):
-    if seen is None:
-        seen = set()
-
-    def include(match):
-        name = match[1]
-        if name in seen:
-            return ""
-        seen.add(name)
-        return expand((INCLUDE / name).read_text(), seen)
-
-    return re.sub(r"^\s*#moj_import\s+<incoming:([\w./]+)>", include, source, flags=re.M)
-
-
-def link(name):
-    core = SCENE if name.startswith("scene_") else CORE
-    setup = json.loads((core / (name + ".json")).read_text())
-    vertex = (core / (setup["vertex"].split(":")[-1] + ".vsh")).read_text()
-    fragment = (core / (setup["fragment"].split(":")[-1] + ".fsh")).read_text()
-    program = compileProgram(compileShader(expand(vertex), g.GL_VERTEX_SHADER),
-                             compileShader(expand(fragment), g.GL_FRAGMENT_SHADER), validate=False)
-    return program
-
-
-def loc(program, name):
-    return g.glGetUniformLocation(program, name)
-
-
-def quad(program):
-    pos = g.glGetAttribLocation(program, "Position")
-    vao = g.glGenVertexArrays(1)
-    g.glBindVertexArray(vao)
-    vbo = g.glGenBuffers(1)
-    g.glBindBuffer(g.GL_ARRAY_BUFFER, vbo)
-    verts = np.array([[-1, -1, 0], [1, -1, 0], [-1, 1, 0], [1, 1, 0]], dtype=np.float32)
-    g.glBufferData(g.GL_ARRAY_BUFFER, verts.nbytes, verts, g.GL_STATIC_DRAW)
-    g.glVertexAttribPointer(pos, 3, g.GL_FLOAT, False, 0, None)
-    g.glEnableVertexAttribArray(pos)
-    g.glDrawArrays(g.GL_TRIANGLE_STRIP, 0, 4)
-
-
-def texture(internal, fmt, w, h, data=None):
-    tex = g.glGenTextures(1)
-    old = g.glGetIntegerv(g.GL_TEXTURE_BINDING_2D)
-    g.glBindTexture(g.GL_TEXTURE_2D, tex)
-    for param, value in ((g.GL_TEXTURE_MIN_FILTER, g.GL_NEAREST), (g.GL_TEXTURE_MAG_FILTER, g.GL_NEAREST),
-                         (g.GL_TEXTURE_WRAP_S, g.GL_CLAMP_TO_EDGE), (g.GL_TEXTURE_WRAP_T, g.GL_CLAMP_TO_EDGE)):
-        g.glTexParameteri(g.GL_TEXTURE_2D, param, value)
-    if data is not None:
-        data = np.asarray(data, dtype=np.float32)
-    g.glTexImage2D(g.GL_TEXTURE_2D, 0, internal, w, h, 0, fmt, g.GL_FLOAT, data)
-    g.glBindTexture(g.GL_TEXTURE_2D, old)
-    return tex
-
-
-def target(w, h, colours, depth=False):
-    fbo = g.glGenFramebuffers(1)
-    g.glBindFramebuffer(g.GL_FRAMEBUFFER, fbo)
-    for i, (internal, fmt) in enumerate(colours):
-        tex = texture(internal, fmt, w, h)
-        g.glFramebufferTexture2D(g.GL_FRAMEBUFFER, g.GL_COLOR_ATTACHMENT0+i, g.GL_TEXTURE_2D, tex, 0)
-    g.glDrawBuffers(len(colours), [g.GL_COLOR_ATTACHMENT0+i for i in range(len(colours))])
-    if depth:
-        tex = texture(g.GL_DEPTH_COMPONENT32F, g.GL_DEPTH_COMPONENT, w, h)
-        g.glFramebufferTexture2D(g.GL_FRAMEBUFFER, g.GL_DEPTH_ATTACHMENT, g.GL_TEXTURE_2D, tex, 0)
-    if g.glCheckFramebufferStatus(g.GL_FRAMEBUFFER) != g.GL_FRAMEBUFFER_COMPLETE:
-        sys.exit("probe framebuffer incomplete")
-    g.glViewport(0, 0, w, h)
-
-
-def bind(program, i, tex):
-    g.glActiveTexture(g.GL_TEXTURE0 + i)
-    g.glBindTexture(g.GL_TEXTURE_2D, tex)
-    g.glUniform1i(loc(program, f"Sampler{i}"), i)
-
-
-def read(w, h, attachment=0, fmt=g.GL_RGBA):
-    g.glReadBuffer(g.GL_COLOR_ATTACHMENT0+attachment)
-    raw = g.glReadPixels(0, 0, w, h, fmt, g.GL_FLOAT)
-    return np.frombuffer(raw, dtype=np.float32).reshape((h, w, -1))
+from llvmpipe import FAILED, bind, check, context, g, link, loc, quad, read, target, texture
 
 
 def depth_cases(see, program):

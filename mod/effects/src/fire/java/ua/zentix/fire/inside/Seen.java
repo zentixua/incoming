@@ -1,6 +1,7 @@
 package ua.zentix.fire.inside;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2IntMaps;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.List;
@@ -115,14 +116,15 @@ public final class Seen {
         for (int i = 0; i + 1 < c.places.size(); i += 2) {
             int p = c.places.getInt(i), looks = c.places.getInt(i + 1);
             BlockPos at = new BlockPos(c.chunk.getBlockX(p & 15), (p >> 8) - 2048, c.chunk.getBlockZ(p >> 4 & 15));
-            if (looks == 0) now.remove(at.asLong());
-            else now.put(at.asLong(), new One(looks, level.getBlockState(at)));
+            BlockState state = level.getBlockState(at);
+            One one = looks == 0 ? null : new One(looks, state), old = one == null ? now.remove(at.asLong()) : now.put(at.asLong(), one);
             int high = Looks.flames(looks);
             int before = burn.get(at.asLong());
             if (before > 0 && high == 0 && Looks.wet(looks) && quenched != null) quenched.at(at.asLong(), before);
             if (high > 0) burn.put(at.asLong(), high);
             else burn.remove(at.asLong());
-            if (tell != null) tell.accept(at.asLong());
+            // a third of the news and more is only of flames, water or fuel: the block itself looks as it did
+            if (tell != null && Looks.skin(looks(one, state)) != Looks.skin(looks(old, state))) tell.accept(at.asLong());
         }
         if (burn.isEmpty()) seen.flames.remove(c.chunk.toLong());
         else seen.flames.put(c.chunk.toLong(), burn);
@@ -131,7 +133,7 @@ public final class Seen {
         seen.chunks = all;
     }
 
-    /** Called with every place whose looks changed; one listener, set at client setup. */
+    /** Called with every place whose block looks another way, whatever its flames do; one listener, set at client setup. */
     public static void listen(LongConsumer to) {
         listener = to;
     }
@@ -147,6 +149,10 @@ public final class Seen {
         if (seen == null) return 0;
         var chunk = seen.chunks.get(ChunkPos.asLong(at));
         One one = chunk == null ? null : chunk.get(at.asLong());
+        return looks(one, state);
+    }
+
+    private static int looks(@Nullable One one, BlockState state) {
         return one == null || !one.of.is(state.getBlock()) ? 0 : one.looks;
     }
 
@@ -172,8 +178,15 @@ public final class Seen {
         return level.hasData(SEEN) ? level.getData(SEEN).flames.get(chunk) : null;
     }
 
+    /** Client: all that burns in a chunk. */
+    public static void flames(Level level, long chunk, Flame to) {
+        Long2IntOpenHashMap burn = flames(level, chunk);
+        // forEach would box every number of a town
+        if (burn != null) for (var e : Long2IntMaps.fastIterable(burn)) to.at(e.getLongKey(), e.getIntValue());
+    }
+
     /** Client: all that burns. */
     public static void flames(Level level, Flame to) {
-        if (level.hasData(SEEN)) for (var chunk : level.getData(SEEN).flames.values()) chunk.forEach((at, high) -> to.at(at, high));
+        burning(level, (chunk, blocks) -> flames(level, chunk, to));
     }
 }

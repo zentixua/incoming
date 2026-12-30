@@ -1366,16 +1366,14 @@ def nuke():
         roll = F(cut(src(243782), 4.0, 20.0), lo=20, hi=900)
         x = mix((pad(s, int(16 * SR)), 1.0), (pad(np.pad(roll, (int(1.2 * SR), 0)), int(16 * SR)), 0.7),
                 (pad(syn.nuke_boom_far(16.0), int(16 * SR)), 0.6))
-        far.append(norm(fade(x, 0.002, 3.0), -12.8))
+        # never played itself: NukeEchoes takes its first BlastEchoes.GRAIN_SECONDS for the hills
+        far.append(norm(fade(x, 0.002, 3.0), -12.8)[:int(3.2 * SR)])
     variants("nuke.boom_far", "subtitles.incoming.nuke.blast", "nuke_boom_far", far)
 
     # hurricane wind (loop): post-front wind, volume from speed at the listener (NukeSounds)
     w = mix((F(cut(src(438880), 10.5, 43), lo=40), 1.0), (F(cut(src(438346), 20, 52.5), lo=60), 0.8),
             (syn.hurricane(32.5)[:int(32.5 * SR)], 0.35))
     write("nuke_wind", norm(loop(w, 10.0, 1.0), -11.5), "nuke.wind", "subtitles.incoming.nuke.wind")
-
-    # the front must sound on its tick: nothing of it is decoded at first use
-    PRELOAD.update(["nuke.boom_far", "nuke.wind"])
 
     # glass: windows shatter along the street, many shards out of sync
     shards = [cut(src(758207), 0, 1.9), cut(src(336425), 0, 3.6), cut(src(453499), 1.0, 4.7),
@@ -1466,14 +1464,13 @@ def scene():
     x = nuke_scene.melt()
     # 20 dB over what is heard, so that the coding does not eat it
     variants("nuke.melt", None, "nuke_melt", [x[:, 0] * 10, x[:, 1] * 10])
-    PRELOAD.update(["nuke.strike", "nuke.hum", "nuke.roar", "nuke.melt"])
+    PRELOAD.add("nuke.strike")  # the rest of a nuke is decoded when it is announced: NukeSounds.COMING
 
 
 def front():
     """The nuclear wave at the listener (client/nuclear/FrontLaw): near, far, and the dull roll it is from very far, two sides each."""
     for name, x in zip(("near", "far", "dull"), nuke_scene.fronts(src)):
         variants(f"nuke.front_{name}", "subtitles.incoming.nuke.blast", f"nuke_front_{name}", [x[:, 0], x[:, 1]])
-        PRELOAD.add(f"nuke.front_{name}")
 
 
 NATIVE |= {"ground"}
@@ -1490,7 +1487,6 @@ def ground():
     variants("nuke.rattle", None, "nuke_rattle", [limit(x * nuke_ground.db(-18), 0.95) for x in nuke_ground.rattle(src, rng)])
     # each at one height: how strong a crumb falls the client says
     variants("nuke.crumbs", None, "nuke_crumbs", [x * 0.7 / np.max(np.abs(x)) for x in nuke_ground.crumbs(src, rng)])
-    PRELOAD.update(["nuke.tremble_low", "nuke.tremble", "nuke.push", "nuke.push_over", "nuke.rattle", "nuke.crumbs"])
 
 
 def thunder():
@@ -1512,7 +1508,6 @@ def thunder():
         db = uniform_filter1d(db, int(0.7 * SR), mode="nearest")
         takes.append(x / rms(x) * 10 ** (db / 20) * syn.env_noise(n, 2.2, 0.3))
     variants("nuke.thunder", "subtitles.incoming.nuke.blast", "nuke_thunder", [fade(master(x, -13.0), 0.01, 0.5) for x in takes])
-    PRELOAD.add("nuke.thunder")
 
 
 def misc():

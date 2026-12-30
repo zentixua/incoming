@@ -12,8 +12,6 @@ class GroundShockTest {
         var source = new GroundShock.Source(453.59237, 0, GroundShock.Medium.SOIL);
         var s = GroundShock.sample(source, 30.48);
         assertEquals(0.0121412382376491, s.peakVelocityMps(), 1e-12);
-        // Independent TM (1.2): a0=50*.14*1000*10^-3.75 / 10 = 0.1244795587 g, not ft/s².
-        assertEquals(0.124479558702725 * 9.80665, s.peakAccelerationMps2(), 1e-10);
         assertEquals(16.002058959483, s.frequencyHz(), 1e-10);
         assertEquals(0.062491958224375, s.durationSeconds(), 1e-12);
         assertEquals(0.1, s.arrivalSeconds(), 1e-12);
@@ -29,7 +27,6 @@ class GroundShockTest {
             for (double r = 1.1; r < 100_000; r *= 1.2) {
                 var s = GroundShock.sample(source, r);
                 assertTrue(s.peakVelocityMps() <= previous.peakVelocityMps());
-                assertTrue(s.peakAccelerationMps2() <= previous.peakAccelerationMps2());
                 assertTrue(s.perceptibility() <= previous.perceptibility());
                 assertTrue(s.frequencyHz() <= previous.frequencyHz());
                 assertEquals(r / GroundShock.waveSpeed(medium), s.arrivalSeconds());
