@@ -81,7 +81,7 @@ void main() {
         // each level side of the cell by its own place: taken from the middle the wave stood half a cell too near on one side of the burst and too far on the other
         for (int a = 0; a < 3; a++) {
             if (open[a] <= 0. || (only >= 0 && a != only)) continue;
-            vec2 qa = q; if (a != 1) qa[a >> 1] -= .5 * h.x; float ra = max(length(qa), 1.), s = (WAGE[k].y - course(k, ra).x) / cs.y - dusty_, step_ = (WAGE[k].y - WAGE[k].x) / cs.y;
+            vec2 qa = q; if (a != 1) qa[a >> 1] -= .5 * h.x; float ra = max(length(qa), 1.), s = (WAGE[k].y - course(k, ra).x) / cs.y - dusty_, step_ = (WAGE[k].y - WAGE[k].x) / cs.y; if (step_ <= 0.) continue;       // its clock is held: the ring gives nothing twice
             float in_ = clamp((min(s, LASTS + step_) - max(s - step_, 0.)) / step_, 0., 1.); if (in_ <= 0.) continue;
             float high = max(filled(s * cs.y * speed, th.z, w_), h.y), ya = y - (a == 1 ? .5 * h.y : 0.), low = clamp((high - ya) / h.y + .5, 0., 1.); if (low <= 0.) continue;
             if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;

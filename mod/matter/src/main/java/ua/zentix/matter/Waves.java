@@ -296,10 +296,13 @@ final class Waves {
     /** The front that throws and whose edge is nearest to the eye in time, coming or gone by, at engine time {@code at}: its middle, how far the edge of its dust has run, m, its speed, m/s, its crest there, m, the ground there on the way to {@code x}, {@code z}, and 1 where another front has gone over that place before it and left its dust; null: none runs. */
     float @org.jetbrains.annotations.Nullable [] roll(double at, MatterBlocks ground, float x, float z) {
         float[] of = null; double soonest = 0; Wave drawn = null;
-        for (Wave w : waves) { float[] one = w.law.throwing() ? roll(w, at, ground, x, z) : null; if (one == null) continue; double off = away(w.law, Math.hypot(x - w.x, z - w.z), w.ageAt(at)) / w.rate; if (of == null || off < soonest) { of = one; soonest = off; drawn = w; } }
+        for (Wave w : waves) { float[] one = w.law.throwing() ? roll(w, at, ground, x, z) : null; if (one == null) continue; double off = away(w.law, Math.hypot(x - w.x, z - w.z), w.ageAt(at)) / pace(w.rate); if (of == null || off < soonest) { of = one; soonest = off; drawn = w; } }
         if (of != null) for (Wave w : waves) if (w != drawn && w.law.throwing() && trod(w.law, Math.hypot(x - w.x, z - w.z), w.ageAt(at))) of[6] = 1;
         return of;
     }
+
+    /** How fast a front's clock goes for the eye. One that is held, for the game's time was set back, still shows a front as it ran: at a speed of nothing its face is not drawn, and the pale cells stood there till the clock went on. */
+    static double pace(double rate) { return rate < .2 ? 1 : rate; }
 
     /** Whether a front of that age has gone over a place {@code off} m from its middle. */
     static boolean trod(Front law, double off, double age) { return off < law.outer() && age > law.passes(off); }
@@ -310,7 +313,7 @@ final class Waves {
     private static float @org.jetbrains.annotations.Nullable [] roll(Wave of, double at, MatterBlocks ground, float x, float z) {
         if (of.ageAt(at) <= 0 || of.ageAt(at) >= of.law.arrival()[of.law.arrival().length - 1]) return null;
         double[] when = of.law.arrival(), r = of.law.r(); double age = of.ageAt(at); int i = 1; while (when[i] < age) i++; double v = (r[i] - r[i - 1]) / Math.max(when[i] - when[i - 1], 1e-6), out = r[i] - v * (when[i] - age); if (out <= r[0] || at(of.law, of.law.up(), out) <= 0) return null;
-        double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) (out - DUSTY * v * at(of.law, of.law.duration(), out)), (float) (v * of.rate), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f)), 0, (float) (.25 * of.law.outer()), (float) at(of.law, of.law.top(), .25 * of.law.outer())};
+        double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) (out - DUSTY * v * at(of.law, of.law.duration(), out)), (float) (v * pace(of.rate)), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f)), 0, (float) (.25 * of.law.outer()), (float) at(of.law, of.law.top(), .25 * of.law.outer())};
     }
 
     /** Whether the ring of a front that throws is within {@code reach} m of a place between two engine times: it is there from the front's coming on for a part of its wind ({@code LATEST}, {@code LASTS}). */
@@ -325,13 +328,13 @@ final class Waves {
     /** Whether any front told of throws the air, now or later. */
     boolean throwing() { for (Wave w : waves) if (w.law.throwing()) return true; return false; }
 
-    /** The highest crest of the fronts that throw and whose edge is within {@code reach} m of a place at engine time {@code at}, m; 0: none is. */
+    /** The highest crest of the fronts that throw and whose wind blows within {@code reach} m of a place at engine time {@code at}, m; 0: none is. */
     float crest(double at, float x, float z, float reach) {
         double most = 0; for (Wave w : waves) if (w.law.throwing()) most = Math.max(most, crest(w.law, w.ageAt(at), Math.hypot(x - w.x, z - w.z), reach));
         return (float) most;
     }
     static double crest(Front law, double age, double off, double reach) {
-        return off - reach < law.outer() && age >= law.passes(Math.max(off - reach, 0)) && age <= law.passes(Math.min(off + reach, law.outer())) ? at(law, law.top(), off) : 0;
+        return off - reach < law.outer() && age >= at(law, law.arrival(), Math.max(off - reach, 0)) && age <= law.passes(Math.min(off + reach, law.outer())) ? at(law, law.top(), off) : 0;
     }
 
     /** Whether at engine time {@code from} a front still throws the air somewhere ({@link Front#up}). */
