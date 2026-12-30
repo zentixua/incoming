@@ -2,6 +2,7 @@ package ua.zentix.incoming.nuclear.world;
 
 import ua.zentix.base.api.Hung;
 import ua.zentix.base.api.WorkClock;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
@@ -298,54 +299,13 @@ public final class ScarQueue {
     private final Map<Integer, Long2ObjectOpenHashMap<RuinPlan>> prepared = new HashMap<>();
     /** Tests/status: ready-plan chunks and plans built at wave arrival. */
     private int appliedPrepared, appliedFresh, stalePlans;
-    /**
-     * Per detonation: [0] ready-plan ruins, [1] stale plans, [2] maximum wave lag
-     * for player-visible chunks (ticks), [3] total ready-plan replacement time, [4] longest (ns),
-     * [5] maximum unseen lag, [6] on-site-plan ruins, [7] total on-site planning/replacement time,
-     * [8] longest (ns, server thread), [9] chunks in memory at detonation, [10] subset with loaded neighbors
-     * ({@link RuinPlanner#REACH}), [11] subset using ready plan, [12] chunks sent to players before ruins,
-     * [13] chunks loaded after detonation, [14]/[15] total/max wave lag (ticks),
-     * [16] later-loaded ready-plan chunks (disk), [17]/[18] total/max lag, [19] in-memory chunks at
-     * detonation visible to player without loaded neighbors (no preplan, cannot snapshot window), [20] chunks
-     * with loaded neighbors ([10]) using ready plan: [20]/[10] same-set fraction ([11] from all [9]),
-     * [21] disk-read queue window neighbors ({@link RuinContext#requestWindow}), [22] not whole on disk,
-     * [23] maximum player wait from first post-wave send request ({@link #withholds}) to ruins (ticks),
-     * [24]/[25] maximum visible-chunk lag for ready/on-site plans (ticks),
-     * [26] visible chunks replanned before wave ({@link #lookAhead}: ready plan stale or absent),
-     * from [{@link #LAGS}] visible chunks by lag, one place a tick, the last {@link #LAG_TICKS} and more ({@link #seenLag}).
-     */
-    private final Map<Integer, long[]> preparedStats = new HashMap<>();
-    private static final int LAGS = 27, LAG_TICKS = 400;
-    private static final int STATS = LAGS + LAG_TICKS + 1;
+    /** By detonation ID, for the log. */
+    private final Int2ObjectOpenHashMap<RuinTally> tallies = new Int2ObjectOpenHashMap<>();
 
-    /** A visible chunk ruined {@code lag} ticks behind the wave. */
-    private static void seenLag(long[] st, long lag) {
-        st[LAGS + (int) Math.min(lag, LAG_TICKS)]++;
+    private RuinTally tally(int detonation) {
+        return tallies.computeIfAbsent(detonation, RuinTally::new);
     }
 
-    /** Lag (ticks) that 99 % of the visible chunks did not exceed. */
-    private static int lag99(long[] st) {
-        long all = 0;
-        for (int i = LAGS; i < STATS; i++) all += st[i];
-        long above = all / 100;
-        int lag = LAG_TICKS;
-        while (lag > 0 && (above -= st[LAGS + lag]) >= 0) lag--;
-        return lag;
-    }
-
-    /**
-     * In-memory-at-detonation chunks awaiting ruins (by detonation ID): when empty, immediately log criterion lines,
-     * without awaiting entire queue (test scenario may finish sooner).
-     */
-    private final Map<Integer, it.unimi.dsi.fastutil.longs.LongOpenHashSet> awaitingMemory = new HashMap<>();
-    /** Chunks sent before ruins (by detonation ID): each counted once in summary. */
-    private final Map<Integer, it.unimi.dsi.fastutil.longs.LongOpenHashSet> sentEarly = new HashMap<>();
-    /** Ruined chunks (by detonation ID): behind-wave zone progress ({@link NuclearPrep}). */
-    private final Map<Integer, it.unimi.dsi.fastutil.longs.LongOpenHashSet> ruinedBy = new HashMap<>();
-    /** In-memory-at-detonation chunks (by detonation ID): ready-plan ruin fraction. */
-    private final Map<Integer, it.unimi.dsi.fastutil.longs.LongOpenHashSet> atDetonation = new HashMap<>();
-    /** Subset with loaded neighbors at detonation ({@link RuinPlanner#REACH}): criterion A denominator. */
-    private final Map<Integer, it.unimi.dsi.fastutil.longs.LongOpenHashSet> withNeighbours = new HashMap<>();
     /** Job with background plan building ({@link RuinContext#submit}): enters ready queue once ready. */
     private final List<Job> background = new ArrayList<>();
     /**
@@ -505,26 +465,8 @@ public final class ScarQueue {
      */
     public void dropPrepared(int detonation, java.util.function.LongPredicate zone) {
         Long2ObjectOpenHashMap<RuinPlan> left = prepared.remove(detonation);
-        long[] st = preparedStats.remove(detonation);
-        if (st == null) st = new long[STATS];
-        Incoming.LOG.info("Ruins for detonation #{}: from prepared plan {}, stale plan {}, on the spot {}, unplaced {}; lag behind the wave up to {} ticks "
-                        + "(near players up to {}, elsewhere up to {}); chunk swap avg {} µs, longest {} ms",
-                detonation, st[0], st[1], st[6], left == null ? 0 : left.size(), Math.max(st[2], st[5]), st[2], st[5],
-                st[0] == 0 ? 0 : st[3] / st[0] / 1000, String.format(java.util.Locale.ROOT, "%.1f", st[4] / 1e6));
-        if (st[6] > 0) {
-            Incoming.LOG.info("Ruins for detonation #{}: plan and swap on the spot — avg {} ms, longest {} ms", detonation, ms(st[7] / st[6]), ms(st[8]));
-        }
-        criteria(detonation, st, "final");
-        RuinCost.log(detonation);
-        // “ruins placed for all chunks loaded at detonation” not logged after summary: counters removed with summary
-        var unplaced = awaitingMemory.remove(detonation);
-        if (unplaced != null && !unplaced.isEmpty()) {
-            Incoming.LOG.info("Ruins for detonation #{}: {} chunks loaded at detonation still have no ruins (waiting for neighbours at the edge of the loaded world)", detonation, unplaced.size());
-        }
-        sentEarly.remove(detonation);
-        atDetonation.remove(detonation);
-        withNeighbours.remove(detonation);
-        ruinedBy.remove(detonation);
+        RuinTally tally = tallies.remove(detonation);
+        (tally == null ? new RuinTally(detonation) : tally).close(left == null ? 0 : left.size());
         if (left != null && !left.isEmpty()) {
             // why timed out: still queued (neighbors not loaded) or never queued (unloaded)
             StringBuilder some = new StringBuilder();
@@ -549,9 +491,9 @@ public final class ScarQueue {
         if (RuinWrite.slowestWorldNanos > 0) {
             Incoming.LOG.info("Ruins: slowest through the world — chunk {}: {} cells, {} ms (block entities, POI, Distant Horizons LOD); "
                             + "slowest block {} — {} ms, Distant Horizons LOD {} ms",
-                    new ChunkPos(RuinWrite.slowestWorldChunk), RuinWrite.slowestWorldCells, ms(RuinWrite.slowestWorldNanos),
+                    new ChunkPos(RuinWrite.slowestWorldChunk), RuinWrite.slowestWorldCells, RuinTally.ms(RuinWrite.slowestWorldNanos),
                     RuinWrite.slowestWorldBlock == null ? "—" : BuiltInRegistries.BLOCK.getKey(RuinWrite.slowestWorldBlock.getBlock()),
-                    ms(RuinWrite.slowestWorldBlockNanos), ms(RuinWrite.slowestWorldDhNanos));
+                    RuinTally.ms(RuinWrite.slowestWorldBlockNanos), RuinTally.ms(RuinWrite.slowestWorldDhNanos));
             RuinWrite.slowestWorldNanos = 0;
             RuinWrite.slowestWorldBlock = null;
         }
@@ -559,34 +501,6 @@ public final class ScarQueue {
         if (left != null) {
             for (long c : left.keySet()) if (!jobs.containsKey(c)) logs.remove(c);
         }
-    }
-
-    /**
-     * Test criterion lines (A: ready-plan ruin fraction among chunks in memory at detonation, player lag;
-     * B: sent before ruins): when all in-memory-at-detonation chunks ruined, and at end.
-     */
-    private static void criteria(int detonation, long[] st, String when) {
-        Incoming.LOG.info("Ruins for detonation #{} ({}): lag behind the wave near players up to {} ticks, 99 % of them up to {} (prepared plan {}, planned on the spot {}), "
-                        + "elsewhere up to {}; stale plan {}, re-planned ahead of the wave near players {}; "
-                        + "a player waited for chunk ruins up to {} ticks (from the first chunk request after the wave)",
-                detonation, when, st[2], lag99(st), st[24], st[25], st[5], st[1], st[26], st[23]);
-        Incoming.LOG.info("Ruins for detonation #{}: {} chunks loaded at detonation, {} of them with loaded neighbours; from prepared plan {} ({} % of all, "
-                        + "{} % of chunks with neighbours); on a player's screen without neighbours {}",
-                detonation, st[9], st[10], st[11], percent(st[11], st[9]), percent(st[20], st[10]), st[19]);
-        Incoming.LOG.info("Ruins for detonation #{}: sent to players before ruins: {} (distinct chunks)", detonation, st[12]);
-        Incoming.LOG.info("Ruins for detonation #{}: disk windows — neighbours read {}, not whole on disk {} (solid in the window, like the world edge)",
-                detonation, st[21], st[22]);
-        Incoming.LOG.info("Ruins for detonation #{}: {} chunks loaded after detonation, planned on the spot — ruins avg {} ticks after the wave, max {}; "
-                        + "{} from prepared plan — avg {}, max {}",
-                detonation, st[13], st[13] == 0 ? 0 : st[14] / st[13], st[15], st[16], st[16] == 0 ? 0 : st[17] / st[16], st[18]);
-    }
-
-    private static String percent(long part, long whole) {
-        return whole == 0 ? "—" : String.format(java.util.Locale.ROOT, "%.1f", 100.0 * part / whole);
-    }
-
-    private static String ms(long nanos) {
-        return String.format(java.util.Locale.ROOT, "%.1f", nanos / 1e6);
     }
 
     /**
@@ -635,8 +549,8 @@ public final class ScarQueue {
 
     /** Chunk ruined by detonation (only prepared detonations while remembered). */
     public boolean ruined(int detonation, long chunk) {
-        var set = ruinedBy.get(detonation);
-        return set != null && set.contains(chunk);
+        RuinTally tally = tallies.get(detonation);
+        return tally != null && tally.ruined.contains(chunk);
     }
 
     /** Chunk awaits damage queue. */
@@ -786,17 +700,15 @@ public final class ScarQueue {
         }
         long key = chunk.getPos().toLong();
         Job job = jobs.get(key);
-        if (job != null && job.events.stream().anyMatch(e -> e.id() == d.id())) return;
+        if (queued(key, d)) return;
         if (job == null) {
             job = new Job(key, !underHold.containsKey(key));
             jobs.put(key, job);
         } else if (!job.ready && !job.pooled) {
             byDue.remove(job);
         }
-        if (job.events.stream().noneMatch(e -> e.id() == d.id())) {
-            job.events.add(d);
-            job.events.sort(Comparator.comparingInt(Detonation::id));
-        }
+        job.events.add(d);
+        job.events.sort(Comparator.comparingInt(Detonation::id));
         // ready queue means already due; newer detonation taken next; a pooled job keeps its place in the pool's order
         if (job.ready || job.pooled) return;
         job.due = job.wave = due(job.events.get(job.event), chunk.getPos());
@@ -963,7 +875,7 @@ public final class ScarQueue {
         Job job = jobs.get(chunk);
         if (job == null || job.event >= job.events.size() || job.wave > now) return;
         int id = job.events.get(job.event).id();
-        if (sentEarly.computeIfAbsent(id, k -> new it.unimi.dsi.fastutil.longs.LongOpenHashSet()).add(chunk)) preparedStats.computeIfAbsent(id, k -> new long[STATS])[12]++;
+        tally(id).sentEarly.add(chunk);
     }
 
     /** Chunks holding neighbor tickets (tests). */
@@ -1005,19 +917,9 @@ public final class ScarQueue {
         }
     }
 
-    /** Chunk ruined (or left memory): all in-memory-at-detonation chunks done, log criterion lines. */
-    private void placedFromMemory(int detonation, long chunk) {
-        var waiting = awaitingMemory.get(detonation);
-        if (waiting == null) return;
-        waiting.remove(chunk);
-        if (!waiting.isEmpty()) return;
-        awaitingMemory.remove(detonation);
-        criteria(detonation, preparedStats.computeIfAbsent(detonation, k -> new long[STATS]), "ruins placed for all chunks loaded at detonation");
-    }
-
     /** Unloaded: remove job (ticket-held chunk cannot unload: ticket removed earlier in {@link #clear}). */
     public void drop(ServerLevel level, ChunkPos pos) {
-        for (int id : new ArrayList<>(awaitingMemory.keySet())) placedFromMemory(id, pos.toLong());
+        for (RuinTally t : tallies.values()) t.placed(pos.toLong());
         Job job = jobs.remove(pos.toLong());
         if (job != null) release(level, job);
         // ready queue removes lazily: process job only if still in jobs
@@ -1050,12 +952,7 @@ public final class ScarQueue {
         java.util.Set<Integer> detonations = events.detonations().stream().map(Detonation::id).collect(java.util.stream.Collectors.toSet());
         budgets.keySet().removeIf(id -> !detonations.contains(id) && !events.clearedAlight(id));
         // summary only for prepared detonations (dropPrepared logs it), others forgotten
-        preparedStats.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
-        atDetonation.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
-        withNeighbours.keySet().retainAll(atDetonation.keySet());
-        ruinedBy.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
-        sentEarly.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
-        awaitingMemory.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
+        tallies.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
     }
 
     public void clear(ServerLevel level) {
@@ -1065,12 +962,7 @@ public final class ScarQueue {
         tileHoldsPeak = 0;
         scans.clear();
         prepared.clear();
-        preparedStats.clear();
-        atDetonation.clear();
-        withNeighbours.clear();
-        ruinedBy.clear();
-        sentEarly.clear();
-        awaitingMemory.clear();
+        tallies.clear();
         background.clear();
         jobs.clear();
         assembling.clear();
@@ -1156,7 +1048,7 @@ public final class ScarQueue {
         if (diagSeen > 0 || !readySeen.isEmpty()) {
             Incoming.LOG.info("DIAG ruin tick {}: seen ruined {} (lag up to {}), seen left {}, unseen ruined {}, unseen left {}, checked ahead {}, "
                             + "inspected {} (waited {}), nuclear lane {} ms, stopped: {}", now, diagSeen, diagSeenLag, readySeen.size(), diagUnseen,
-                    readyUnseen.size(), diagAhead, inspected, waitedThisTick, ms(clock.usedThisTickNanos()),
+                    readyUnseen.size(), diagAhead, inspected, waitedThisTick, RuinTally.ms(clock.usedThisTickNanos()),
                     readySeen.isEmpty() && readyUnseen.isEmpty() ? "queue empty"
                             : (readySeen.isEmpty() ? clock.canStart() : clock.canStartVisible(SEEN_BUSY_NANOS)) ? "time over (overdue)" : "budget");
         }
@@ -1206,20 +1098,15 @@ public final class ScarQueue {
                 } else {
                     // unloaded after detonation: skip; onChunkLoad queues on return
                     int end = Math.min(seenOnly ? scan.seen : scan.chunks.length, scan.next + OFFERS_PER_UNIT);
-                    long[] st = preparedStats.computeIfAbsent(scan.d.id(), k -> new long[STATS]);
-                    var memory = atDetonation.computeIfAbsent(scan.d.id(), k -> new it.unimi.dsi.fastutil.longs.LongOpenHashSet());
+                    RuinTally tally = tally(scan.d.id());
                     while (scan.next < end) {
                         long c = scan.chunks[scan.next++];
                         LevelChunk chunk = NuclearTickets.inMemory(level, c);
                         if (chunk == null) continue;
                         offer(chunk, scan.d);
-                        if (!inRange(chunk.getPos(), scan.d) || !memory.add(c)) continue;
-                        st[9]++;
-                        if (NuclearTickets.neighbourhoodLoaded(level, chunk.getPos(), RuinPlanner.REACH)) {
-                            st[10]++;
-                            withNeighbours.computeIfAbsent(scan.d.id(), k -> new it.unimi.dsi.fastutil.longs.LongOpenHashSet()).add(c);
-                        }
-                        else if (watched(level, chunk.getPos())) st[19]++;
+                        if (!inRange(chunk.getPos(), scan.d) || !tally.loaded.add(c)) continue;
+                        if (NuclearTickets.neighbourhoodLoaded(level, chunk.getPos(), RuinPlanner.REACH)) tally.withNeighbours.add(c);
+                        else if (watched(level, chunk.getPos())) tally.seenAlone++;
                     }
                 }
             } catch (RuntimeException e) {
@@ -1232,16 +1119,15 @@ public final class ScarQueue {
             }
             if (scan.next >= scan.chunks.length) {
                 scans.remove(scan);
-                // in-memory-at-detonation chunks awaiting ruins: log criteria once all done
-                var memory = atDetonation.get(scan.d.id());
-                if (memory != null) {
-                    var waiting = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-                    for (long c : memory) {
+                RuinTally tally = tallies.get(scan.d.id());
+                if (tally != null && !tally.loaded.isEmpty()) {
+                    var awaited = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+                    for (long c : tally.loaded) {
                         Job j = jobs.get(c);
-                        if (j != null && j.event < j.events.size() && j.events.subList(j.event, j.events.size()).contains(scan.d)) waiting.add(c);
+                        if (j != null && j.event < j.events.size() && j.events.subList(j.event, j.events.size()).contains(scan.d)) awaited.add(c);
                     }
-                    awaitingMemory.put(scan.d.id(), waiting);
-                    placedFromMemory(scan.d.id(), Long.MIN_VALUE);
+                    tally.awaited = awaited;
+                    tally.placed(Long.MIN_VALUE);
                 }
             }
         }
@@ -1373,13 +1259,13 @@ public final class ScarQueue {
         RuinPlan plan = plans != null ? plans.get(job.chunk) : null;
         Parked kept = parked.get(job.chunk);
         if (plan == null && kept != null && kept.detonation() == d.id()) return false;
-        long[] st = preparedStats.computeIfAbsent(d.id(), k -> new long[STATS]);
+        RuinTally tally = tally(d.id());
         if (plan != null) {
             if (plan.current(chunk, d)) return true;
             if (NukeDiag.ON) Incoming.LOG.info("DIAG stale plan {} ahead of the wave: {}", pos, plan.staleCells(chunk, d));
             plans.remove(job.chunk);
             stalePlans++;
-            st[1]++;
+            tally.stale++;
         }
         RuinContext ctx = NuclearWorld.get(level).ruins(level, d, now);
         if (background(ctx, job.chunk) && ctx.done(job.chunk)) {
@@ -1393,7 +1279,7 @@ public final class ScarQueue {
             if (ready != null) {
                 if (NukeDiag.ON) Incoming.LOG.info("DIAG stale planned-ahead plan {} ahead of the wave: {}", pos, ready.staleCells(chunk, d));
                 stalePlans++;
-                st[1]++;
+                tally.stale++;
             }
         }
         if (background(ctx, job.chunk) && ctx.running(job.chunk)) {
@@ -1405,7 +1291,7 @@ public final class ScarQueue {
         if (!background(ctx, job.chunk)) return plan != null;
         if (ctx.requestWindow(level, pos, RuinWorkers.Priority.SEEN) > 0) return plan != null;
         if (!ctx.submit(level, chunk, RuinWorkers.Priority.SEEN)) return plan != null;
-        st[26]++;
+        tally.replanned++;
         return true;
     }
 
@@ -1436,9 +1322,8 @@ public final class ScarQueue {
         RuinPlan plan = plans != null ? plans.get(key) : null;
         if (plan != null && (waitRadius = plan.waitsNeighbours(level, chunk)) > 0) return WAIT;
         if (plan != null) plans.remove(key);
-        long[] st = preparedStats.computeIfAbsent(d.id(), k -> new long[STATS]);
-        if (seen) st[2] = Math.max(st[2], lag);
-        else st[5] = Math.max(st[5], lag);
+        RuinTally tally = tally(d.id());
+        tally.due(lag, seen);
         if (plan != null) {
             plan = claimed(level, d, chunk, plan);
             List<LivingEntity> free = BlastBody.free(level, chunk);
@@ -1452,30 +1337,13 @@ public final class ScarQueue {
                 thrown(level, d, chunk, debris);
                 diagSource = "prepared";
                 appliedPrepared++;
-                st[0]++;
-                if (seen) {
-                    st[24] = Math.max(st[24], lag);
-                    seenLag(st, lag);
-                }
-                st[3] += took;
-                st[4] = Math.max(st[4], took);
-                var memory = atDetonation.get(d.id());
-                if (memory != null && memory.contains(key)) {
-                    st[11]++;
-                    var near = withNeighbours.get(d.id());
-                    if (near != null && near.contains(key)) st[20]++;
-                } else {
-                    // loaded after detonation, ready disk plan (phase 2)
-                    st[16]++;
-                    st[17] += lag;
-                    st[18] = Math.max(st[18], lag);
-                }
+                tally.prepared(key, lag, seen, took);
                 deferLogs(level, d, plan);
                 return RUINED;
             }
             if (NukeDiag.ON) Incoming.LOG.info("DIAG stale prepared plan {}: {}", chunk.getPos(), plan.staleCells(chunk, d));
             stalePlans++;
-            st[1]++;
+            tally.stale++;
             // stale: on-site plan in subsequent units (background or window fractures)
             return AGAIN;
         }
@@ -1517,26 +1385,14 @@ public final class ScarQueue {
             // background-build positions changed: rebuild from current chunk
             // (otherwise intact chunk gets ruin mark). Server-thread plan built this tick, valid
             stalePlans++;
-            st[1]++;
+            tally.stale++;
             ctx.stale(key);
             return AGAIN;
-        }
-        var memory = atDetonation.get(d.id());
-        if (memory == null || !memory.contains(key)) {
-            st[13]++;
-            st[14] += lag;
-            st[15] = Math.max(st[15], lag);
         }
         long took = System.nanoTime() - t0;
         thrown(level, d, chunk, debris);
         appliedFresh++;
-        st[6]++;
-        if (seen) {
-            st[25] = Math.max(st[25], lag);
-            seenLag(st, lag);
-        }
-        st[7] += took;
-        st[8] = Math.max(st[8], took);
+        tally.onTheSpot(key, lag, seen, took);
         deferLogs(level, d, plan);
         return RUINED;
     }
@@ -1752,10 +1608,10 @@ public final class ScarQueue {
             return LOOKED;
         }
         int reading = submit ? ctx.requestWindow(level, pos, priority) : 0;
-        long[] st = preparedStats.get(d.id());
-        if (st != null) {
-            st[21] = ctx.windowReads;
-            st[22] = ctx.windowAbsent;
+        RuinTally tally = tallies.get(d.id());
+        if (tally != null) {
+            tally.windowReads = ctx.windowReads;
+            tally.windowAbsent = ctx.windowAbsent;
         }
         if (submit && (reading > 0 || !RuinWorkers.admit(priority))) {
             // neighbor snapshots reading or detonation has too many tasks: retry next tick (a visible chunk) or when a
@@ -1809,12 +1665,12 @@ public final class ScarQueue {
         chunk.setData(ModAttachments.CHUNK_SCAR, d.id());
         chunk.setUnsaved(true);
         if (job.asked != Long.MIN_VALUE) {
-            long[] waited = preparedStats.computeIfAbsent(d.id(), k -> new long[STATS]);
-            waited[23] = Math.max(waited[23], now - job.asked);
+            RuinTally t = tally(d.id());
+            t.asked = Math.max(t.asked, now - job.asked);
             job.asked = Long.MIN_VALUE;
         }
-        placedFromMemory(d.id(), job.chunk);
-        if (prepared.containsKey(d.id())) ruinedBy.computeIfAbsent(d.id(), k -> new it.unimi.dsi.fastutil.longs.LongOpenHashSet()).add(job.chunk);
+        if (tally != null) tally.placed(job.chunk);
+        if (prepared.containsKey(d.id())) tally(d.id()).ruined.add(job.chunk);
         List<Log> fallen = logs.remove(job.chunk);
         if (fallen != null) fallen.forEach(l -> placeLog(level, d, l.at(), l.state()));
         job.event++;

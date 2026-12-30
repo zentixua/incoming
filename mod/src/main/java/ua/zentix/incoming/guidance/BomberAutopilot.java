@@ -37,7 +37,7 @@ public final class BomberAutopilot {
     private static boolean onCourse(Craft c, Vec3 aim, WeaponSpec.Envelope e) {
         Bearing b = Bearing.of(c.position(), aim);
         if (b.horizontal() > e.radius(c.speed()) + e.onset(c.speed())) return false;
-        double off = Math.toRadians(Mth.wrapDegrees(b.yaw() - c.flight().headingLevelled(c.speed(), e)));
+        double off = Math.toRadians(FlightController.wrapDegrees(b.yaw() - c.flight().headingLevelled(c.speed(), e)));
         return Math.cos(off) > 0 && Math.abs(Math.sin(off)) * b.horizontal() <= BOMB_ASIDE;
     }
 

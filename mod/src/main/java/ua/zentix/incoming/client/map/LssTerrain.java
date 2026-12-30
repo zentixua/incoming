@@ -187,7 +187,7 @@ final class LssTerrain implements TerrainSource {
             w.changed.add(ChunkPos.asLong(chunkX, chunkZ));
             w.dirty.set(true);
             int top = 0;
-            for (int c : columns) if (LssColumns.present(c)) top++;
+            for (int c : columns) if (Column.present(c)) top++;
             withTop.addAndGet(top);
         } catch (RuntimeException e) {
             if (failures.getAndIncrement() == 0) {
@@ -430,10 +430,9 @@ final class LssTerrain implements TerrainSource {
     public Reader open(ClientLevel level) {
         LssColumns.Store store = mine().store;
         return new Reader() {
-            @Nullable
             @Override
-            public Column column(int x, int z) {
-                return LssColumns.column(store.get(x, z));
+            public int column(int x, int z) {
+                return store.get(x, z);
             }
 
             @Override
@@ -441,10 +440,9 @@ final class LssTerrain implements TerrainSource {
         };
     }
 
-    @Nullable
     @Override
-    public Column peek(int x, int z) {
-        return LssColumns.column(mine().store.get(x, z));
+    public int peek(int x, int z) {
+        return mine().store.get(x, z);
     }
 
     @Override

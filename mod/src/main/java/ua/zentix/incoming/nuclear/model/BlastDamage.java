@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * scaled range where a large surface charge's pressure equals P_c (12 psi masonry — 3.6) is Jarrett's A, the radius where a
  * house is nearly completely demolished, so nearly every wall block there breaks. A block is one piece of wall: its
  * median breaking level is where half the walls go, Jarrett's B (50–75 % of external walls). Wall blocks therefore
- * break at K = that range × B/A (masonry 5.3, 5 psi wood 8.2); with the ±15 % threshold spread ({@code BlockResponse})
+ * break at K = that range × B/A (masonry 5.3, 5 psi wood 8.2); with a ±15 % spread of the threshold
  * nearly all of them go at A and none beyond Cb. Glazing ({@link #GLAZING_KPA}) is the first thing a wave breaks
  * (Jarrett's windows level D is a separate datum, and glass is not a wall): it keeps its own range, and no wall block
  * breaks farther, so the weakest soft blocks share the glass range. Trees (leaves, logs) are not walls either and keep
