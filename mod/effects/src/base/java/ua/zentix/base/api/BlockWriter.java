@@ -78,9 +78,10 @@ public final class BlockWriter {
     }
 
     private static boolean logged(ServerLevel level, BlockPos at, @Nullable CompoundTag held, Supplier<Cause> cause, BooleanSupplier change) {
-        if (LOGS.isEmpty()) return change.getAsBoolean();
-        BlockState was = level.getBlockState(at);
+        BlockState was = LOGS.isEmpty() ? null : level.getBlockState(at);
         if (!change.getAsBoolean()) return false;
+        Hung.changed(level, at);
+        if (was == null) return true;
         BlockState now = level.getBlockState(at);
         if (now != was) {
             Cause by = cause.get();
@@ -103,6 +104,7 @@ public final class BlockWriter {
     }
 
     private static List<BlockPos> tell(ServerLevel level, List<BlockPos> changed) {
+        for (BlockPos p : changed) Hung.changed(level, p);
         if (!changed.isEmpty()) for (var w : WATCHERS) w.accept(level, Collections.unmodifiableList(changed));
         return changed;
     }
@@ -224,6 +226,7 @@ public final class BlockWriter {
     public List<BlockPos> explodedOn(UUID craft, BlockWindow decided, List<BlockPos> at, Explosion explosion) {
         List<BlockPos> asked = on(craft, at), done = new ArrayList<>(asked.size());
         Grains.during(level, () -> done.addAll(explode(decided, asked, explosion, this::there)));
+        for (BlockPos p : done) Hung.changed(level, p);
         return done;
     }
 
@@ -258,6 +261,7 @@ public final class BlockWriter {
             // the sound and bits of a few are enough for all of them
             if (done.size() < HEARD) level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, p, Block.getId(was));
             Shots.changedAround(level, p);
+            Hung.changed(level, p);
             done.add(p);
         }
         for (Drop d : drops) Block.popResource(level, d.at, d.stack);
