@@ -2,6 +2,7 @@ package ua.zentix.destruction.law;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -84,6 +85,32 @@ class SplitTest {
         assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(20), () -> threads.awaitTermination(10, TimeUnit.SECONDS)));
     }
 
+    /** A crew with nothing to do holds no core, and comes when there is something again. */
+    @Test
+    void aCrewWithNothingToDoSleeps() {
+        List<Thread> helpers = new ArrayList<>();
+        Split.with(r -> {
+            Thread t = new Thread(r);
+            t.setDaemon(true);
+            helpers.add(t);
+            t.start();
+        }, 2, 64);
+        assertTimeoutPreemptively(Duration.ofSeconds(20), () -> {
+            try (Split.Crew crew = new Split.Crew(5)) {
+                for (int k = 0; k < 20; k++) {
+                    for (Thread t : helpers) while (t.getState() != Thread.State.WAITING) LockSupport.parkNanos(100_000);
+                    AtomicInteger done = new AtomicInteger();
+                    // nobody can do all of it alone: each part waits for the two beside it
+                    crew.each(3, (from, to, part) -> {
+                        done.incrementAndGet();
+                        while (done.get() < 3) Thread.onSpinWait();
+                    });
+                }
+            }
+            for (Thread t : helpers) t.join();
+        });
+    }
+
     /** An error comes out where the work was asked for, and only when no part of it runs any more. */
     @Test
     void anErrorIsThrownWhenAllHaveEnded() {
@@ -119,8 +146,14 @@ class SplitTest {
             assertEquals(2, asked.size());
             Split.Crew other = new Split.Crew(5);
             assertTrue(other.alone);
+            // nor are threads of another pool lent meanwhile
+            assertFalse(Split.lend());
             crew.close();
             asked.forEach(Runnable::run);
+            assertTrue(Split.lend());
+            parts();
+            assertEquals(2, asked.size());
+            Split.back();
             parts();
             assertEquals(4, asked.size());
         } finally {
