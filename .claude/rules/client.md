@@ -79,7 +79,7 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   (`ServerActions.mapPlayers`; GameTest `mapPlayersShowsOnlyWhomItShould`).
 - Map tiles (`TerrainTiles`; a column is a packed `int`, `Column`): a coarse one is made of four fresh fine ones (wait for them, never reread DH);
   prebuilt while the remote is in the inventory (`map_prefetch`), client chunks within 2 ms a tick; one with holes rereads when its chunk
-  arrives. Painted when drawn, not when built; pictures (`TilePages`) go 20 s after the map.
+  arrives. Painted when drawn, not when built; pictures (`TilePages`) go 20 s later.
 - Screen flash (`FlashFalloff`): by day the screen barely brightens and the sphere lights the surroundings by a few
   percent of sunlight (`daylight`); caves, houses and night get the flash (eye adapted to its surroundings,
   `FarView.adaptation`). Only explosions in view dazzle.
