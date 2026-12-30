@@ -213,8 +213,9 @@ float great(float cell, vec3 p, float dust) { return 0.; }
 #define GREATER 0.
 #endif
 #ifdef VAST
-// presentation: SKINNED: a front's dust is at least so dense under its skin, 1/m; ROUGH: how far its lumps lift and sink that, m; LITBY: how much of the sun's light and of the sky's and the ground's it gives back, or a mass lit from behind stood as pale as the sky over it
-const float SKINNED = .2, ROUGH = 3.; const vec2 LITBY = vec2(.6, .12);
+// presentation: SKINNED: a front's dust is at least so dense under its skin, 1/m; ROUGH: how far its lumps lift and sink that, m, by the place in the world (the land stands, and what the gas carries is pressed together behind a front: lumps read there were combs), OWN by the lumps it carries; LITBY: how much of the sun's light and of the sky's and the ground's it gives back, or a mass lit from behind stood as pale as the sky over it
+const float SKINNED = .2, ROUGH = 20., OWN = .6; const vec2 LITBY = vec2(.5, .12);
+float wisps(vec3 p) { const vec4 BY = vec4(.5, .3, .15, .05); return dot(BY, textureLod(NOISE, p / 48. + .31, 0.) - .64) + .45 * dot(BY, textureLod(NOISE, p / 13. + .77, 0.) - .64); }
 #endif
 void main() {
     float t = 0., T = 1., md = 0., end, stop, j; vec3 C = vec3(0), d; uvec2 phases; bool two;     // two: the ray sees the second solution
@@ -384,9 +385,9 @@ void main() {
                 e0 = max(e0, e * brown(a) * (1. - vast_) * max(VEIL * smoothstep(300., 600., s) * (1. - smoothstep(1., 5., (end - s) / size_)), .5 - .5 * smoothstep(20., 80., s)));
 #endif
 #ifdef VAST
-                // presentation: a front's dust has a skin: how far over or under the height it is seen to this place is, by the share of the dust round it, ROUGH m more or less by the lumps
-                float w_ = brown(a) * (1. - vast_), rho_ = max(fl.w, SKINNED) * smoothstep(0., .1, e / max(fl.w, 1e-6)) * smoothstep(.0005, .005, fl.w), high_ = (min(e / max(fl.w, 1e-6), 1.) - .5) * (cell + RAMP);
-                if (w_ > 0.) e0 = mix(e0, rho_ * smoothstep(-1., 4., high_ + ROUGH * clamp(nz, -1.5, 1.2)), w_);
+                // presentation: a front's dust has a skin: how far over or under the height it is seen to this place is, by the share of the dust round it
+                float w_ = brown(a) * (1. - vast_), rho_ = max(fl.w, SKINNED) * smoothstep(.02, .2, e / max(fl.w, 1e-6)) * smoothstep(.0005, .005, fl.w), high_ = (min(e / max(fl.w, 1e-6), 1.) - .5) * (cell + RAMP);
+                if (w_ > 0.) e0 = mix(e0, rho_ * smoothstep(-1., 4., high_ + ROUGH * wisps(EYE + d * s) + OWN * clamp(nz, -1.5, 1.2)), w_);
 #endif
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
 #ifdef VAST
@@ -427,7 +428,7 @@ void main() {
                 { vec3 al_ = min(a.rgb / a.w, vec3(1)); take = mix(max(dot(sqrt((1.001 - al_) * (1. - .6 * al_)), vec3(1)) / 1.26, 1.), 1., vast); }
 #endif
 #ifdef VAST
-                if (w_ > 0. && T * e0 * st > .01) more = mix(more, clamp(rho_ * 8. * (smoothstep(-1., 4., high_ - SUN.y * 4. + ROUGH * clamp(billow(x0 + SUN * 4., wa, size_, foot(mid)), -1.5, 1.2)) - .5), -2., 3.), w_);
+                if (w_ > 0. && T * e0 * st > .01) more = mix(more, clamp(rho_ * 8. * (smoothstep(-1., 4., high_ - SUN.y * 4. + ROUGH * wisps(EYE + d * s + SUN * 4.) + OWN * clamp(nz, -1.5, 1.2)) - .5), -2., 3.), w_);
 #endif
                 fold = .4 * more + mix(.6, DIM, vast) * pit; fold = exp(-(fold > 0. ? fold * take : fold)); li.y = min(li.y * fold, max(li.y, 1.)); e = e0;
 #ifdef VAST

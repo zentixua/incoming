@@ -21,7 +21,7 @@ float stands(vec2 q, float top) {
 // The land such a front leaves standing: how high its dust is seen over the ground, in parts of the crest. Round clubs a crest and a half and three fifths of one wide, on swells of three and a half: from afar it is the swells
 // that make hills of it, clubs of one height end in a ruled line. since: seconds since the front came by; each club swells and sinks by itself, ever slower.
 // presentation: LANDS: that height over the clubs' own; RESTLESS: how fast they do, rad/s, by how much of their height, and the seconds in which it slows to a half
-const float LANDS = .95; const vec3 RESTLESS = vec3(2.4, .35, 6.);
+const float LANDS = .85; const vec3 RESTLESS = vec3(4.2, .3, 8.);
 float clubs(int seed, vec2 p, float turn) {
     ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); float m = 0.;
     for (int n = 0; n < 9; n++) {
