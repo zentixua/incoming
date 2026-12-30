@@ -47,6 +47,23 @@ class MatterShaderTest {
         }
     }
 
+    /**
+     * What is long stands once in the two passes that carry matter and air, and is reached by a loop: a compiler writes a function out wherever it is called. With seven calls of the flux and
+     * its neighbours' look-up behind every read {@code adv_m} was 212 KB of a card's code, ten times what it is, and held 112 registers for 81: a card reads such a program again and again and
+     * works on fewer cells at once.
+     */
+    @Test
+    void theLongPartsOfTheTransportStandOnce() throws Exception {
+        assertEquals(1, calls("adv_m.csh", "flux"), "flux"); assertEquals(1, calls("adv_m.csh", "ordered"), "ordered"); assertEquals(1, calls("adv_m.csh", "overAt"), "overAt");
+        assertEquals(1, calls("adv_u.csh", "far_"), "far_"); assertEquals(1, calls("adv_u.csh", "trace"), "trace");
+    }
+
+    /** How often a program calls a function of its own. */
+    private static int calls(String program, String function) throws Exception {
+        Matcher m = Pattern.compile("\\b" + function + "\\(").matcher(MatterGl.source(program).replaceAll("//[^\n]*", "")); int n = -1;       // the first is where it is written
+        while (m.find()) n++; return n;
+    }
+
     private static final Pattern BUFFER = Pattern.compile("(?<!readonly )\\bbuffer\\s+\\w+\\s*\\{([^}]*)}"), MEMBER = Pattern.compile("(\\w+)\\s*(?:\\[\\w*])?\\s*;");
 
     /**

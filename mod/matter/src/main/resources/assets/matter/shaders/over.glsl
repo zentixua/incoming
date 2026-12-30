@@ -13,7 +13,7 @@ vec3 gust(vec3 p, float h, float H) {
 // the wind; one that a body covers is open and has the body's. A neighbour's faces are its own: this brick's copy of them may be of the last step.
 float over(sampler3D t, sampler3D open_, int b, vec3 p, int a, vec3 h) {
     vec3 H = CELL[br[b].org.w], x = pos(b, p), s = p - .5; s[a] += .5; ivec3 i = ivec3(floor(s)); vec3 f = s - vec3(i); float sum = 0., all_ = 0., most = 0.;
-    for (int n = 0; n < 8; n++) {
+    for (int n = 0, last = b < 0 ? -1 : 7; n <= last; n++) {      // the end is not known before it runs, or a compiler writes this out eight times at every call
         ivec3 o = oct(n), c = i + o; int d = b; find(d, c); ivec3 q = tex(d, c); vec3 w = mix(1. - f, f, vec3(o)); float k = w.x * w.y * w.z;
         if (k > 0. && whole(d, q, texelFetch(open_, q, 0))[a] > 0.) { sum += k * texelFetch(t, q, 0)[a]; all_ += k; if (a != 1) most += k * mean(vec3(x.x, (float(br[b].org.y * 16 + i.y + o.y) + .5) * H.y, x.z), H)[a]; }
     }

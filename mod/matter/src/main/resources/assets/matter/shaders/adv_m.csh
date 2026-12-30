@@ -10,9 +10,10 @@
 // Matter and heat: one axis of a conservative flux-form semi-Lagrangian step (Lin and Rood 1996) with van Leer slopes;
 // each axis divides by the air left in the cell by the axes before it, so even matter stays even. What falls is carried by the air's
 // speed less its own fall, so it too is never less than nothing.
-// A group takes 16 rows of a brick along AX: it reads each cell once, makes each flux once, and only then sums. A brick at the edge of its
-// level leaves its fluxes in EDGE, and the coarser cell beyond takes those, so nothing is lost or made there: it goes in a later turn (Turns).
-// The card pays for texels and for the length of the program: a texel is read in one place and kept, and what is long (a flux, a cell past the level's end) stands once, in a loop.
+// A group takes 16 rows of a brick along AX: it reads each cell once, makes each flux once, and only then sums. Levels go from the
+// finest up: a brick at the edge of its level leaves its fluxes in EDGE, and the coarser cell beyond takes those, so nothing is lost or
+// made there.
+// The card pays for texels, for the length of the program and for the registers it holds: a texel is read once and kept, what is long (a flux) stands in one place, in a loop.
 layout(local_size_x = 272) in;              // 17 faces of 16 rows; 16 groups a brick
 layout(rgba16f, binding = 0) uniform writeonly image3D O;
 layout(rgba16f, binding = 1) uniform writeonly image3D O2;
@@ -60,7 +61,7 @@ vec4 half0(uvec4 v) { return vec4(unpackHalf2x16(v.x), unpackHalf2x16(v.y)); }
 vec4 half1(uvec4 v) { return vec4(unpackHalf2x16(v.z), unpackHalf2x16(v.w)); }
 struct Cell { vec4 r0, r1; float m; };      // matter by the cell's air
 float cross_ = 0., free_ = 1., air_ = 0.;      // of the cell read last: speed at its low face and the share of that no body takes, its air
-// A cell read from the volumes has its matter as they hold it, not by its air.
+// A cell just read has its matter as the volumes hold it, not by its air.
 // A cell that a brick of this level holds, at texel t, with the velocity there: everything it needs lies in that brick and its apron. A block asleep is empty: only its air is asked.
 Cell ownAt(int b, ivec3 t, vec4 u0, bool side, bool full_) {
     float m = 1. + u0.w * DT;                               // with the gas born in the cell
@@ -212,7 +213,12 @@ void main() {
     df = vec3(d) - vec3(fall, fine) * (1. - lies);
     if (beyond < H) {
         float most = max(d, max(df.x, max(df.y, df.z))), least = min(d, min(df.x, min(df.y, df.z))); if (!reaches(i, most) || !reaches(i, least)) atomicOr(more, 1u);
-        barrier(); if (more != 0u) { if (id < 32 * (H - beyond)) outer(id, beyond, H); barrier(); }
+        barrier(); if (more != 0u) {
+            if (id < 32 * (H - beyond)) outer(id, beyond, H); barrier();
+#ifdef SLOW
+            if ((falls & 4u) != 0u) { fine = fineFall(get(i).r0.y) * LONG / CELL[L].y; df.z = d - fine * (1. - lies); }      // the first of it may lie that far off
+#endif
+        }
     }
     if (tangled) {
         float raw = d; for (int n = 0; n < 4; n++) {        // the air first, then coarse dust, grains, fine dust

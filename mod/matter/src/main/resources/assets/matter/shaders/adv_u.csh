@@ -30,16 +30,20 @@ float speed(sampler3D t, vec3 p, int a) {
     if (ends) { o = own_(t, q, a); q[a] = 17.; } else q = p;
     float f = far_(t, q, a); if (ends) f = mix(o, f, p[a] - 16.); return f;       // asked for in one place: it is long, and a card reads a long program again and again
 }
+// Air that goes less than this in a step, cells, is asked once. Half way back it would be asked .015 cells from p, and what it differs by there moves the place it comes from by some thousandths of a cell at the most:
+// less than the 1/256 by which a card tells apart two places between texels. Far from the cloud, in cells of tens of metres, that is most of the air, and half of all it reads.
+const float NEAR = .03;
 // v: the velocity at p
 vec3 trace(vec3 p, vec3 v, float s) {
+    if (all(lessThan(abs(k * v), vec3(NEAR)))) return p - s * k * v;
     vec3 q = p - .5 * s * k * v, w = v; for (int j = 0; j < 3; j++) w[j] = speed(U, q, j);
     return clamp(p - s * k * w, p - 14., p + 14.);
 }
 void main() {
     cell(); if (none()) return; if (MODE == 1 && covered()) return; k = DT / CELL[br[bi].org.w];
     vec4 own = texelFetch(U, tex(bi, c), 0), r = vec4(0); vec4 one4 = vec4(0); if (MODE == 1) one4 = texelFetch(PHI, tex(bi, c), 0); vec4 a4 = whole(bi, tex(bi, c), texelFetch(A, tex(bi, c), 0));
-    for (int a = 0; a < 3; a++) {
-        if (a4[a] <= 0. || only >= 0 && a != only) continue;
+    for (int a = max(only, 0), last = only < 0 ? 2 : only; a <= last; a++) {      // its ends are not known before it runs, or a compiler writes all of it out three times
+        if (a4[a] <= 0.) continue;
         vec3 p = vec3(c) + .5; p[a] -= .5;
         // at the middle of its own face its own part is the cell's, the two others the mean of four
         vec3 v = own.xyz; for (int j = 1; j < 3; j++) { int e = (a + j) % 3; v[e] = own_(U, p, e); }
