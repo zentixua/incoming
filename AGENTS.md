@@ -38,6 +38,7 @@ jar is started in an ordinary game once, before a release.
 
 **Checks fit the change.**
 ```sh
+echo noRecompile=1 >> ~/.gradle/gradle.properties             # once in a cloud session, before its first build: one minute, not five; no sources of Minecraft
 cd mod && ./gradlew --daemon build                            # no warnings, unit tests; never `gradlew --stop` (other sessions' daemons)
 cd mod && ./gradlew runGameTestServer -PgametestOnly=<regex>  # behaviour in a loaded game: the touched area
 cd mod && ./gradlew runScenarioSweep                          # flight; runScenarioRecord records a new baseline, explained in the PR

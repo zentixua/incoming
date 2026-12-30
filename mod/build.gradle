@@ -193,21 +193,8 @@ def debugged = { run ->
     run.jvmArgument "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:${project.findProperty('hotSwap') ?: '5005'}"
 }
 
+apply from: rootProject.file('gradle/minecraft.gradle')
 neoForge {
-    // -PnoRecompile: binary Minecraft, no decompile/recompile (Vineflower needs ~4 GB): CPU-render hosts with little free
-    // memory (netcup, tools/soft_gl.sh) only run clients and need no Minecraft sources
-    if (project.hasProperty('noRecompile')) {
-        enable {
-            version = project.neo_version
-            disableRecompilation = true
-        }
-    } else {
-        version = project.neo_version
-    }
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
-    }
     runs {
         // The standard dev client (docs/dev-pipeline.md, section 2; tools/dev_client.sh runs it without a window).
         // -PquickPlay=<save>: straight into that world of run/client/saves (vanilla --quickPlaySingleplayer).

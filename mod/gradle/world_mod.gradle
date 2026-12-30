@@ -36,19 +36,8 @@ sourceSets {
     }
 }
 
+apply from: rootProject.file('gradle/minecraft.gradle')
 neoForge {
-    if (project.hasProperty('noRecompile')) {
-        enable {
-            version = project.neo_version
-            disableRecompilation = true
-        }
-    } else {
-        version = project.neo_version
-    }
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
-    }
     mods {
         zentix_matter { sourceSet(matter.main) }
         zentix_effects { parts.each { sourceSet(it) } }
