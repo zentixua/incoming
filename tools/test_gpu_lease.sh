@@ -62,13 +62,15 @@ for _ in $(seq 150); do [ -f "$tmp/sh" ] && break; sleep 0.1; done
 wait $w 2>/dev/null
 
 # laptop_job.sh --gpu and sandbox.sh start from another session refuse before service startup and building
+# (the lease is of machines with nested KWin: one stands here in name)
+mkdir -p "$tmp/kwin"; printf '#!/bin/sh\nexit 97\n' > "$tmp/kwin/kwin_wayland"; chmod +x "$tmp/kwin/kwin_wayland"
 out=$(INCOMING_GPU_OWNER=FZC "$ROOT/tools/laptop_job.sh" --gpu film -- false 2>&1); rc=$?
 [ $rc = 75 ] && [[ $out == *"GPU held by SH"* ]] && ok "laptop_job --gpu from another session refused with 75" || bad "laptop_job --gpu: $rc $out"
 [ "$(cut -f1 "$INCOMING_GPU_LEASE")" = SH ] || { bad "lease is not held by SH; cannot continue: start would launch a client"; exit 1; }
 if [ -n "$(systemctl --user list-units "incoming-job-sandbox-$(basename "$ROOT")-*" --state=active --no-legend --plain 2>/dev/null)" ]; then
   echo "skip: sandbox in this tree is running (start would say \"already running\")"
 else
-  out=$(JAVA_HOME=/nonexistent INCOMING_GPU_OWNER=FZC "$ROOT/tools/sandbox.sh" start gpu 2>&1); rc=$?
+  out=$(PATH="$tmp/kwin:$PATH" JAVA_HOME=/nonexistent INCOMING_GPU_OWNER=FZC "$ROOT/tools/sandbox.sh" start gpu 2>&1); rc=$?
   # On the laptop, Artem's game may refuse first (also 75, no lease acquired)
   [ $rc = 75 ] && [[ $out == *"GPU held by SH"* || $out == *"Artem's game is running"* ]] && [ "$(cut -f1 "$INCOMING_GPU_LEASE")" = SH ] \
     && ok "sandbox start from another session refused with 75, lease held by SH" || bad "sandbox start: $rc $out"
@@ -133,7 +135,7 @@ out=$(INCOMING_GPU_OWNER=FZC "$ROOT/tools/nested_kwin.sh" wayland-test 64 64 tru
 out=$(INCOMING_GPU_OWNER=FZC "$ROOT/tools/laptop_job.sh" --gpu film -- false 2>&1); rc=$?
 [ $rc = 75 ] && [[ $out == *"client is running without a lease"* ]] && ok "laptop_job --gpu refused" || bad "laptop_job --gpu with unlocked client: $rc $out"
 if [ -z "$(systemctl --user list-units "incoming-job-sandbox-$(basename "$ROOT")-*" --state=active --no-legend --plain 2>/dev/null)" ]; then
-  out=$(JAVA_HOME=/nonexistent INCOMING_GPU_OWNER=FZC "$ROOT/tools/sandbox.sh" start gpu 2>&1); rc=$?
+  out=$(PATH="$tmp/kwin:$PATH" JAVA_HOME=/nonexistent INCOMING_GPU_OWNER=FZC "$ROOT/tools/sandbox.sh" start gpu 2>&1); rc=$?
   [ $rc = 75 ] && [[ $out == *"client is running without a lease"* || $out == *"Artem's game is running"* ]] && [ ! -s "$INCOMING_GPU_LEASE" ] \
     && ok "sandbox start refused with 75" || bad "sandbox start with unlocked client: $rc $out"
 fi

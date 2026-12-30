@@ -601,6 +601,7 @@ public final class Collapse {
                 if (frame.at(liesX[b], liesY[b], liesZ[b]) >= 0 && !pending.containsKey(key(liesX[b], liesY[b], liesZ[b]))) rubble.removeInt(i);
                 else carry(liesX[b], liesY[b], liesZ[b], stuff[b].hold().weight());
             }
+            if (old != null && old.quiet()) frame.stood();
             for (var w : weak.long2FloatEntrySet()) if (w.getFloatValue() > 0) frame.weaken(keyX(w.getLongKey()), keyY(w.getLongKey()), keyZ(w.getLongKey()), w.getFloatValue());
             weak.clear();
             asks = false;

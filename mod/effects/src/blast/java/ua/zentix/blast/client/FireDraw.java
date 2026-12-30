@@ -35,6 +35,7 @@ import ua.zentix.blast.law.Fireball;
 import ua.zentix.matter.Matter;
 import ua.zentix.scene.Scene;
 import ua.zentix.scene.view.TrueEye;
+import ua.zentix.scene.view.NoZeros;
 
 /**
  * Draws fireballs: 48 pictures of a simulated fire, each flowing into the next along its motion, behind the smoke that stands before it. After the
@@ -73,6 +74,7 @@ final class FireDraw {
             put(all, "fireball", i, i % 4 * PICTURE, i / 4 * PICTURE);
             put(all, "fireballv", i, i % 8 * MOTION, FLOWS_FROM + i / 8 * MOTION);
         }
+        NoZeros.speck(WIDTH, HEIGHT, all::getPixelRGBA, all::setPixelRGBA);
         DynamicTexture made = new DynamicTexture(all);
         made.setFilter(true, false);
         return made;
