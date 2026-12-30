@@ -52,5 +52,5 @@ while true; do
   if [ -z "$mine" ] && [ $quiet = 0 ] && [ $(( $(date +%s) - started )) -gt 300 ]; then
     echo "$(date +%T) no checks for ${sha:0:8} after 5 min (mergeable=$mergeable; a draft gets none until it is ready) — still waiting"; quiet=1
   fi
-  sleep 30
+  sleep 60
 done

@@ -59,6 +59,9 @@ cd mod && ./gradlew runScenarioSweep                          # flight; runScena
 
 **Work and merge.** Branch, code, draft PR (no CI yet), one independent review by a fresh session, ready, squash on green `Итог`. Serious findings (wrong behaviour,
 crash, data loss, tick or frame budget breach) block, the rest is fixed without another round. Commits end with your agent's `Co-Authored-By:`.
+- **GitHub stops the whole account at about 500 writes an hour** (pull requests, comments, reviews, merges; all sessions together), for everybody at once. One pull
+  request for a batch of small changes; commits gathered into one push; state and report are edits of the pull request's description, a comment only for what
+  someone must answer, several answers in one. Refused for "secondary rate limit": wait ten minutes, never retry in a loop. Subscribed to a pull request, do not poll it.
 
 **Artem** (in game ZentixUA) is the author and host. Chat in Russian, briefly. Do not control his computer or ask him to test for us. His ideas are
 a player's wishes: critique them, propose better ones. Only what team.md reserves for his word is asked; the rest is ours, recorded in the PR.
