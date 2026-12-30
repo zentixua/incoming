@@ -7,7 +7,6 @@ import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleRenderType;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
@@ -26,6 +25,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.nuclear.radiation.Shielding;
+import ua.zentix.scene.light.WorldLight;
 
 import java.lang.ref.WeakReference;
 
@@ -593,8 +593,7 @@ public final class Fragments {
 
         @Override
         protected int getLightColor(float partial) {
-            BlockPos pos = BlockPos.containing(x, y + bbHeight * 0.5, z);
-            return level.isLoaded(pos) ? LevelRenderer.getLightColor(level, pos) : 0;
+            return WorldLight.at(level, BlockPos.containing(x, y + bbHeight * 0.5, z));
         }
 
         @Override

@@ -11,7 +11,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -37,6 +36,7 @@ import ua.zentix.destruction.game.FallPackets;
 import ua.zentix.destruction.game.Materials;
 import ua.zentix.destruction.run.Shown;
 import ua.zentix.scene.Scene;
+import ua.zentix.scene.light.WorldLight;
 
 /**
  * The falls a player sees. The server tells a tick of a fall at a time; between two of them the pieces go on by their own speed, never
@@ -394,7 +394,7 @@ public final class FallsShown {
     private static int light(ClientLevel level, double x, double y, double z) {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, y, z);
         for (int up = 0; up < 3 && level.getBlockState(p).isSolidRender(level, p); up++) p.move(0, 1, 0);
-        return LevelRenderer.getLightColor(level, p);
+        return WorldLight.at(level, p);
     }
 
     /** Turned some way before the eye, a thousandth of a millimetre big. */

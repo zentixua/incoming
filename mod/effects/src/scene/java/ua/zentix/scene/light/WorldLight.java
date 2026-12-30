@@ -2,7 +2,9 @@ package ua.zentix.scene.light;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -32,6 +34,14 @@ public final class WorldLight {
         float[] far = linear(haze[0], haze[1], haze[2]), round = PackAir.into(level, f.partial(), far, f.fog()[1] > 0);
         return new Sky(new Vector3f(sunX, sunY, 0).normalize(), light, sky, far, round,
                 new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, near(level, f.eye(), day));
+    }
+
+    /**
+     * The game's light at a place, packed. Where the client holds no chunk, open sky: the game answers there with what is left of a chunk that went, often darkness, and a house falling
+     * among the far land had black blocks.
+     */
+    public static int at(ClientLevel level, BlockPos p) {
+        return level.isLoaded(p) ? LevelRenderer.getLightColor(level, p) : LightTexture.FULL_SKY;
     }
 
     /** The light of a view with nothing but the game's own sun. */
