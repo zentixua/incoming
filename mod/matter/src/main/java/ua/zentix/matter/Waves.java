@@ -31,6 +31,8 @@ final class Waves {
 
     static final class Wave {
         final Front law; final float x, z, outer, cell, uneven;
+        /** Age after which it drives the air nowhere. */
+        final double quiet;
         /** Its age is {@code age} at engine time {@code since} and goes on {@code rate} s a second. */
         double age, since, rate = 1;
         /** Height of a burst that has a roof over it, m; NaN: it has none. */
@@ -58,6 +60,7 @@ final class Waves {
 
         Wave(Front law, float x, float z, double since, double age, float uneven, long seed, int layer, int side) {
             this.law = law; this.x = x; this.z = z; this.since = since; this.age = age; this.uneven = uneven; this.seed = seed; this.layer = layer; this.side = side;
+            double q = 0; for (int i = 0; i < law.r().length; i++) if (law.up()[i] > 0) q = Math.max(q, law.arrival()[i] + SPENT * law.top()[i] / Math.max(law.up()[i], 1)); quiet = q;
             piece = side == LARGE ? 8 : 16;       // a large map's cells are asked at many points
             outer = (float) law.outer(); cell = 2 * outer / side; map = new float[side * side * 4];
             for (int j = 0; j < side; j += piece) for (int i = 0; i < side; i += piece) {
@@ -285,13 +288,113 @@ final class Waves {
 
     boolean running() { return !waves.isEmpty(); }
 
-    /** A front that throws comes later in places, by at most this part of the time its wind blows ({@code thrown.glsl}, {@code late}). */
-    private static final double LATE = .8;
-    /** How long the wind behind it carries and whirls the air, in parts of that time ({@code hurl.csh}). */
-    private static final double BLOWS = 3.2;
+    /** The dust of a front that throws is born in its face, within this part of the time its wind blows ({@code late} and {@code risen} in the shaders); what comes after, by the ground, needs no bricks of its own. Asked for all that time, the
+     *  roll's bricks stood for two seconds after it, and there were none for anything else. */
+    private static final double BORN = .45;
+    /** Throws, the time a throw takes a crest up, after which nothing stirs the air behind it any more ({@code hurl.csh}, {@code SPENT}). Its dust weighs on for some seconds, at the outermost edge no longer than this. */
+    private static final double SPENT = 12;
 
     /** Whether at engine time {@code from} a front still throws the air somewhere ({@link Front#up}). */
-    boolean throwing(double from) { for (Wave w : waves) if (w.law.throwing() && w.ageAt(from) < w.law.passes(w.law.outer()) + (BLOWS + LATE - 1) * w.law.duration()[w.law.duration().length - 1]) return true; return false; }
+    boolean throwing(double from) { for (Wave w : waves) if (w.ageAt(from) < w.quiet) return true; return false; }
+
+    /** The roll that runs with each front that throws, for the step under way: middle, how far its last and its first dust are, the height of its top over sea level and its crest; six numbers each. */
+    private final float[] roll = new float[6 * MOST]; private int rolling;
+    /** So many throws behind the edge the roll's dust goes over the crest and comes to rest: there it has cells of its own. */
+    private static final double TURNS = 1;
+    /** The crest is so many cells high in it: by three it was a row of steps, and its face and its top were one light. By the eye, where its lumps fill the view, up to {@code NEAR}. */
+    private static final float CELLS = 5, NEAR = 8;
+    /** Nearer than so many crests the mass behind it keeps such cells as many times longer: who stands under the wave sees nothing else. */
+    private static final float ROUND = 5, LONGER = 1.6f;
+    /** The part of the roll, from its edge back, that has its face and its crest. */
+    private static final float FACE = .4f;
+    /** The mass behind it may be in cells so many times as wide. */
+    private static final float MASS = 2;
+    /** Ground so much higher than the burst's still has the roll on it, m. */
+    private static final double HILLS = 120;
+
+    /** Where the rolls are by engine time {@code from} to {@code until}; their cells are so wide that all of them together need no more than {@code may} bricks, for an eye at {@code eyeX}, {@code eyeZ} and cells of {@code angle}. */
+    void rolls(double from, double until, MatterBlocks ground, float angle, float eyeX, float eyeZ, double may) {
+        rolling = 0;
+        for (Wave w : waves) if (w.law.throwing()) {
+            double[] when = w.law.arrival(), r = w.law.r(); double out = reach(when, r, w.ageAt(until)), top = at(w.law, w.law.top(), out), up = at(w.law, w.law.up(), out);
+            if (out <= 0 || out >= w.outer || up < THROWN) continue;
+            int k = 6 * rolling++; roll[k] = w.x; roll[k + 1] = w.z; roll[k + 2] = (float) reach(when, r, w.ageAt(from) - TURNS * top / up); roll[k + 3] = (float) out; roll[k + 4] = (float) (ground.height(w.x, w.z) + MatterEngine.TALL * top + Math.min(.1 * out, HILLS)); roll[k + 5] = (float) top;
+            swift[rolling - 1] = (float) ((out - reach(when, r, w.ageAt(from))) / Math.max(until - from, 1e-6));
+        }
+        // worked out before, by where they are, and not by the bricks they have: those last half a second a level after the roll has passed, and by them the cells came too late, and then far too wide
+        double all = may * passed(roll, rolling, eyeX, eyeZ), near = CLOSE * all; close = wider(roll, swift, rolling, angle, eyeX, eyeZ, near, true, MOST_CLOSE);
+        double left = all; for (int k = 0; k < rolling; k++) left -= needs(roll, swift, k, close, angle, eyeX, eyeZ, true); wider = wider(roll, swift, rolling, angle, eyeX, eyeZ, Math.max(left, (1 - CLOSE) * all), false, 16);
+    }
+
+    /** What stands by the eye is served first, but with no more than this share of what the rolls may have, else the roll along the horizon lost its cells for the moment in which it came near; and its cells grow no more than so many times. */
+    private static final double CLOSE = .6; private static final float MOST_CLOSE = 3;
+
+    /** How much wider the cells of these rolls have to be, by the eye ({@code by}) or everywhere else, so that all of them together need no more than {@code may} bricks. */
+    static float wider(float[] roll, float[] swift, int rolling, float angle, float eyeX, float eyeZ, double may, boolean by, float most) {
+        java.util.function.DoublePredicate fits = w -> { double n = 0; for (int k = 0; k < rolling; k++) n += needs(roll, swift, k, (float) w, angle, eyeX, eyeZ, by); return n <= may; };
+        if (rolling == 0 || fits.test(1)) return 1; double low = 0, high = Math.log(most); if (!fits.test(most)) return most;
+        for (int i = 0; i < 6; i++) { double at = (low + high) / 2; if (fits.test(Math.exp(at))) high = at; else low = at; }      // each question goes round every roll once: halving asks eight times, a step of a tenth thirty
+        return (float) Math.exp(high);
+    }
+
+    private final float[] swift = new float[MOST];
+    /** How much wider the rolls' cells are than they would be with bricks for all of them. */
+    private float wider = 1, close = 1;
+    float wider() { return wider; }
+    /** Seconds in which a brick that is no longer asked for goes, for each level (est., {@link Brick#leaves}). */
+    private static final float GOES = .5f;
+
+    /** So many times as many are there as the dust fills: beside it, over it and at the ground, for matter that is about to enter (15 kt, counted in the lab). */
+    private static final double SPILLS = 1.7;
+
+    /** Bricks a roll needs, by the eye ({@code by}) or everywhere else, with cells {@link #wider}: along its ring, face and mass behind it, and what it has just left. */
+    static double needs(float[] roll, float[] swift, int k, float wider, float angle, float eyeX, float eyeZ, boolean by) {
+        int parts = 64; double n = 0; float out = roll[6 * k + 3], deep = out - roll[6 * k + 2], top = roll[6 * k + 5], arc = (float) (2 * Math.PI * out / parts);
+        for (int i = 0; i < parts; i++) {
+            double turn = 2 * Math.PI * i / parts, at = Math.clamp((eyeX - roll[6 * k]) * Math.cos(turn) + (eyeZ - roll[6 * k + 1]) * Math.sin(turn), out - LONGER * deep, out);      // its nearest place: the front may have passed the eye while the mass is round it
+            float away = (float) Math.hypot(roll[6 * k] + at * Math.cos(turn) - eyeX, roll[6 * k + 1] + at * Math.sin(turn) - eyeZ), one = one(wider, wider, top, away, angle * away); boolean near = away < ROUND * top; if (near != by) continue;
+            // the face in its cells, the mass behind it in its own; each level stands in the one above it, which has that much longer to go
+            float cell = near ? one : MASS * one, tail = (near ? LONGER : 1) * deep; int l = level(one), m = level(cell); if (l < m) n += bricks(l, FACE * deep + swift[k] * GOES, arc, top);
+            for (int j = m; MatterGrid.ACROSS[j] < top; j++) n += bricks(j, tail + (j - m + 1) * swift[k] * GOES, arc, top);
+        }
+        return n;
+    }
+
+    private static int level(float cell) { int l = 0; while (l < MatterGrid.ACROSS.length - 1 && MatterGrid.ACROSS[l + 1] <= cell) l++; return l; }
+
+    private static double bricks(int l, float deep, float arc, float top) { float s = 16 * MatterGrid.ACROSS[l]; return SPILLS * arc / s * (deep / s + 1) * Math.ceil(MatterEngine.TALL * top / (16 * MatterGrid.UP[l])); }
+
+    /** Cells of a roll so high {@code away} m from the eye, where the setting gives {@code seen} m. By the eye they do not grow with the others: there the mass fills the view, and in cells of four metres lumps of three to ten were gone within a third of a second. */
+    private static float one(float close, float wider, float top, float away, float seen) {
+        float near = Math.clamp(2 - away / (ROUND * top), 0, 1); return (float) (Math.pow(wider, 1 - near) * Math.pow(close, near)) * Math.max(top / NEAR, Math.min(1.5f * seen, Math.max(top / CELLS, seen)));
+    }
+
+    /** What is left of the share of bricks for rolls that have passed the eye long since: its own dust hides them, and the cloud over it needs them more. */
+    static float passed(float[] roll, int rolling, float eyeX, float eyeZ) {
+        float most = 0; for (int k = 0; k < 6 * rolling; k += 6) most = Math.max(most, 1 - .5f * Math.clamp((roll[k + 3] - (float) Math.hypot(eyeX - roll[k], eyeZ - roll[k + 1])) / roll[k + 5] / 4 - 1, 0, 1)); return most;
+    }
+
+    double @org.jetbrains.annotations.Nullable [] running(double now) {
+        for (Wave w : waves) if (w.law.throwing()) { double a = w.ageAt(now), out = reach(w.law.arrival(), w.law.r(), a); return new double[]{out, (out - reach(w.law.arrival(), w.law.r(), a - .1)) / .1}; }
+        return null;
+    }
+
+    private static double reach(double[] when, double[] r, double age) {
+        if (age <= when[0]) return 0;
+        for (int i = 1; i < r.length; i++) if (when[i] > age) return r[i - 1] + (r[i] - r[i - 1]) * (age - when[i - 1]) / Math.max(when[i] - when[i - 1], 1e-9);
+        return r[r.length - 1];
+    }
+
+    /** The widest cells for a box from x, z on, {@code s} wide, as far as a roll is in it, m, {@code away} m from the eye, where the setting gives cells of {@code seen} m; behind the crest twice as wide ones do. */
+    float widest(float x, float y, float z, float s, float away, float seen) {
+        float cell = Float.MAX_VALUE;
+        for (int k = 0; k < 6 * rolling; k += 6) {
+            double x0 = x - roll[k], z0 = z - roll[k + 1], near = Math.hypot(Math.max(Math.max(x0, -x0 - s), 0), Math.max(Math.max(z0, -z0 - s), 0)), far = Math.hypot(Math.max(Math.abs(x0), Math.abs(x0 + s)), Math.max(Math.abs(z0), Math.abs(z0 + s)));
+            float top = roll[k + 5], deep = roll[k + 3] - roll[k + 2]; if (y >= roll[k + 4] || near > roll[k + 3] || far < roll[k + 3] - (away < ROUND * top ? LONGER : 1) * deep) continue;
+            float one = one(close, wider, top, away, seen); cell = Math.min(cell, far >= roll[k + 3] - FACE * deep || away < ROUND * top ? one : MASS * one);
+        }
+        return cell;
+    }
 
     /** Slower than this, m/s, a throw makes no lobes to see, and its dust gets the bricks of a layer. */
     private static final double THROWN = 8;
@@ -299,21 +402,9 @@ final class Waves {
     /** Pieces of this step that have their bricks, and cells of the one after them: a frame's time was up, the rest comes in the next. */
     private int roomed, celled;
 
-    /** How far the first front that throws the air has run by engine time {@code now}, m, and how fast it goes there, m/s; null: none. */
-    double @org.jetbrains.annotations.Nullable [] running(double now) {
-        for (Wave w : waves) if (w.law.throwing()) { double a = w.ageAt(now), out = reach(w.law, a); return new double[]{out, (out - reach(w.law, a - .1)) / .1}; }
-        return null;
-    }
-
-    private static double reach(ua.zentix.matter.source.Front law, double age) {
-        double[] when = law.arrival(), r = law.r(); if (age <= when[0]) return 0;
-        for (int i = 1; i < r.length; i++) if (when[i] > age) return r[i - 1] + (r[i] - r[i - 1]) * (age - when[i - 1]) / Math.max(when[i] - when[i - 1], 1e-9);
-        return r[r.length - 1];
-    }
-
     /** Bricks for the dust lifted from {@code from} to {@code until}, engine time; false: {@code enough} ended it, and it is to be asked again. */
     boolean room(MatterEngine e, double from, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
-        waves.removeIf(w -> { boolean over = w.ageAt(from) > w.law.end(); if (over) { taken[w.layer] = false; w.over = true; } return over; });
+        waves.removeIf(w -> { boolean over = w.ageAt(from) > Math.max(w.law.end(), w.quiet); if (over) { taken[w.layer] = false; w.over = true; } return over; });
         return room(waves, e, from, until, ground, enough);
     }
 
@@ -328,7 +419,7 @@ final class Waves {
                 int i = p.i + 2 * (c % half), j = p.j + 2 * (c / half), k = (j * w.side + i) * 4;
                 if (w.map[k + 1] + w.map[k + 2] < Front.SEEN) continue;
                 float dx = (i + .5f) * w.cell - w.outer, dz = (j + .5f) * w.cell - w.outer; double r = Math.hypot(dx, dz), a = at(w.law, w.law.arrival(), r); boolean thrown = at(w.law, w.law.up(), r) > THROWN;
-                if (a > w.ageAt(until) || a + (thrown ? 1 + LATE : 1) * at(w.law, w.law.duration(), r) < w.ageAt(from)) continue;
+                if (a > w.ageAt(until) || a + (thrown ? BORN : 1) * at(w.law, w.law.duration(), r) < w.ageAt(from)) continue;
                 // one patch may ask for many bricks, and each of them for the blocks where it is
                 if (one && enough.getAsBoolean()) { roomed = n - 1; celled = c; return false; }
                 one = true; float under = (float) Math.floor(w.map[k] / UNDER + .5f), y = w.map[k] - UNDER * under, top = w.map[k + 3] % 1000, depth = w.map[k + 1] + w.map[k + 2];

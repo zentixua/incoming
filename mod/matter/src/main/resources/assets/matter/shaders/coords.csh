@@ -3,6 +3,7 @@
 #include node
 #include source
 #include waves
+#include thrown
 #include rim
 #include drawn
 // What the gas carries for the picture's sake. Where the gas of a point was when its phase of
@@ -48,6 +49,19 @@ float given(int b, vec3 x, vec3 h) {
         vec4 t = course(k, r); if (WAGE[k].y < t.x || WAGE[k].x > t.x + t.y) continue;
         int n; vec4 g = ground(k, q, n);
         if (x.y > LOW - 2. * h.y && x.y < g.x + max(g.w, .5) + 2. * h.y) w = max(w, .8);
+    }
+    return w;
+}
+// presentation: in the roll of a front that throws the lumps are its dust: they go with their air, up the face, over the crest and down behind it, and come back to no bulk's way. By the law of calmer smoke they
+// ran on over the crest with the front, a pattern that slides over the dust. 1 there, less from TURNED.x throws on, 0 from TURNED.y.
+// SHEARED: 1/s, the fastest shear they follow there: in the small cells by the eye it is faster, and who stood in the mass saw them combed out into hair
+const vec2 TURNED = vec2(.9, 1.8); const float SHEARED = 6.;
+float inRoll(vec3 x) {
+    float w = 0.;
+    for (int k = 0; k < WAVES; k++) {
+        vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
+        vec4 th = thrown(k, r); if (th.y <= 0.) continue; float s = (WAGE[k].y - course(k, r).x) / throws(th); if (s < 0. || s > TURNED.y) continue;
+        int n; w = max(w, (1. - smoothstep(TURNED.x, TURNED.y, s)) * (1. - smoothstep(1.5, 2.5, over(x.y, ground(k, q, n).x) / th.z)));
     }
     return w;
 }
@@ -104,7 +118,7 @@ void main() {
     mat3 d; for (int i = 0; i < 3; i++) { vec3 e = vec3(0); e[i] = 1.; d[i] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[i]); }
     b = bi; p = c; v = velAt(U, bi, p) * DT; v = velAt(U, bi, p - .5 * v / h) * DT; p -= clamp(v / h, -14., 14.);
     // presentation: a lump goes with the gas as far as it lives through it, and with the large motion for the rest: fast shear drew it out into strokes
-    float fast = sqrt(dot(d[0], d[0]) + dot(d[1], d[1]) + dot(d[2], d[2])); vec3 go = mix(bulk, v, min(1., TEAR / max(fast, 1e-3))), pg = c - clamp(go / h, -14., 14.); int bg = bi; vec2 out_ = vec2(0), wide_ = vec2(widthOf(h.x));
+    float rolls = inRoll(here), fast = sqrt(dot(d[0], d[0]) + dot(d[1], d[1]) + dot(d[2], d[2])); vec3 go = mix(bulk, v, min(1., mix(TEAR, SHEARED, rolls) / max(fast, 1e-3))), pg = c - clamp(go / h, -14., 14.); int bg = bi; vec2 out_ = vec2(0), wide_ = vec2(widthOf(h.x));
     if (locate(bg, pg)) {
         deep(bg, pg); vec2 had = widths(widthAt(bg, pg)); if (AGAIN.x == 0) wide_.x = had.x; if (AGAIN.y == 0) wide_.y = had.y;
         // presentation: from four places a cell away, their mean: neighbours even out, so a lump goes where its gas goes and is not drawn out into a stroke
@@ -117,7 +131,7 @@ void main() {
     }
     bool there = locate(b, p); if (there) deep(b, p); v = go;
     // presentation: a lump goes with its gas and all the while comes back to the bulk's way, so an eddy moves it and never pulls it into hair, and nothing has to begin again for that
-    vec3 back = r2.xyz * (1. - exp(-DT / LATE)); r2.xyz -= back + v - bulk;
+    vec3 back = r2.xyz * (1. - exp(-DT / LATE)) * (1. - rolls); r2.xyz -= back + v - bulk;
     r0.xyz = AGAIN.x == 1 ? lifeSeed(PIECE.x) + r2.xyz + lead : r0.xyz - v - back;
     r1.xyz = AGAIN.x == 2 ? lifeSeed(PIECE.x) + r2.xyz + lead : r1.xyz - v - back;
     q0.xyz = AGAIN.y == 1 ? lifeSeed(PIECE.y) + r2.xyz : q0.xyz - v - back;
