@@ -369,8 +369,8 @@ void main() {
             bool as_ = fract(j + float(i) * .41421) < .0625 * float(br[h].grain) && br[h].par >= 0; if (as_ && !walled(h)) { h = br[h].par; as_ = false; }
             vec3 held = EYE + d * s;       // where the cells are asked
 #if defined(VAST) && !defined(FRONT)
-            // the face of a roll stands before the air has carried its dust up there: what it is made of is asked at its foot
-            { float foot_ = footed(held, fract(j + float(i) * .32471)); if (foot_ < held.y) { held.y = foot_; h = finest(0, held); READ(1); if (h < 0) { s += most - st; continue; } as_ = false; } }
+            // the face of a roll stands before the air has carried its dust up there: what it is made of is asked at its foot, and behind its edge, each sample somewhere else in 120 m: at one place a brick that had no dust yet was a post in the face, dark by night and pale by day
+            { float foot_ = footed(held, fract(j + float(i) * .32471)); if (foot_ < 1e8) { held.y = min(held.y, foot_); held.xz -= normalize(held.xz - ROLL.xy) * 120. * fract(j + float(i) * .7549); h = finest(0, held); READ(1); if (h < 0) { s += most - st; continue; } as_ = false; } }
 #endif
             int n_ = as_ ? br[h].par : h; vec3 lc = (nodeOf(n_, high) + cellsOf(n_, held) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
             vec3 gone = abs(fl.xyz * age) / CELL[br[n_].org.w]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
