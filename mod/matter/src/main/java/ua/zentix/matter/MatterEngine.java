@@ -142,16 +142,10 @@ public final class MatterEngine {
      * What a long step ({@link Matter#longer}) is measured by, cells a second: {@link #crossed}, which is beside the wind, or the wind itself and the fall of grains there are, of which half as many cells more
      * may be crossed: past four a sleeping block would not know of what comes ({@code wake.csh}).
      */
-    double carries() { return Math.max(crossed, blown() / 1.5); }
-
-    /** Cells a second that matter crosses at most: the fastest gas goes with the wind, and both count in cells as wide as they are ({@link #crossed} counts none under {@link #FINEST}). */
-    double swift() { return crossed * FINEST / Math.min(FINEST, Math.min(MatterGrid.ACROSS[finest()], MatterGrid.UP[finest()])) + blown(); }
-
-    /** The wind and the fall of grains, in the finest cells there are. */
-    private double blown() { return (ALOFT * Math.hypot(law.windX, law.windZ) + (thrown > 1 ? law.drop : 0)) / MatterGrid.ACROSS[finest()]; }
-
-    /** The finest level that has bricks. */
-    private int finest() { int l = 0; while (l < grid.deep - 1 && grid.levels.get(l).isEmpty()) l++; return l; }
+    double carries() {
+        int l = 0; while (l < grid.deep - 1 && grid.levels.get(l).isEmpty()) l++;
+        return Math.max(crossed, (ALOFT * Math.hypot(law.windX, law.windZ) + (thrown > 1 ? law.drop : 0)) / MatterGrid.ACROSS[l] / 1.5);
+    }
 
     /** The finest level of whose cells the wind and the fastest gas of the last reading cross at most three in {@code dt} s: farther a sleeping block would not know of what comes ({@code wake.csh}), and a cell would give more than it holds. */
     int crosses(double dt) { double wind = ALOFT * Math.hypot(law.windX, law.windZ), way = Math.max(wind, Math.min(topSpeed, 10 + 3 * wind)) * dt / 3; int l = 0; while (l < grid.deep - 1 && MatterGrid.ACROSS[l] < way) l++; return l; }

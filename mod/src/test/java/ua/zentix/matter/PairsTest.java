@@ -363,14 +363,4 @@ class PairsTest {
     void aLongStepCrossesTwoCells() {
         assertEquals(.1, Matter.longer(.02, 1), 1e-6); assertEquals(.3, Matter.longer(.3, 1), 1e-9); assertEquals(.4, Matter.longer(3, 1), 1e-9); assertEquals(.2, Matter.longer(3, 10), 1e-9); assertEquals(.1, Matter.longer(3, 100), 1e-6); assertEquals(.4, Matter.longer(3, 0), 1e-9);
     }
-
-    /** Frames of a slow card that each hold a step and last longer than it brings keep the clock in fast air as well, four cells crossed at most; no step is much longer than its frame. By the ordinary length alone the smoke went at .1 s a frame. */
-    @Test
-    void aStrainedCardKeepsTheClock() {
-        for (double pace : new double[]{.11, .15, .2}) for (double swift : new double[]{5, 12, 17}) {
-            double now = 3, end = 1; for (; now < 23; now += pace) { double owed = now + .05 - end, step = Math.max(Matter.longer(owed, swift), Matter.strained(owed, pace, 150, swift)); end += step; assertTrue(step <= Math.max(4 / swift, .1) + 1e-6, "cells crossed at " + swift); }
-            assertTrue(now - end < 2.1, pace + " s a frame, " + swift + " cells a second: " + (now - end) + " s behind");
-        }
-        assertEquals(0, Matter.strained(2, .05, 150, 5), "a card that keeps up has ordinary steps"); assertEquals(0, Matter.strained(2, .3, 10, 5), "and so has a slow game on a quick one"); assertEquals(.115 * 1.5, Matter.strained(2, .15, 150, 5), 1e-9);
-    }
 }

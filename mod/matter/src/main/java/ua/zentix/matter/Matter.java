@@ -940,7 +940,7 @@ public final class Matter {
     /** Where the engine's zero goes when time is let go, from {@code start}, {@code present}: where it would stand were nothing late. As far as the picture goes on by itself, and never back, or the air would run faster than time. */
     static double lets(double start, double present, double taken) { return Math.max(start, present - 2 * taken); }
 
-    /** Whether what the matter owes comes of a time nobody saw: for {@link #LASTS} s after a hidden time or a gap steps may be as long as they take ({@link #covers}), until something bursts in sight. A burst's first seconds and all other play have ordinary steps, or little longer ones ({@link #strained}), or its look changes. */
+    /** Whether what the matter owes comes of a time nobody saw: for {@link #LASTS} s after a hidden time or a gap steps may be as long as they take ({@link #covers}), until something bursts in sight. A burst's first seconds and all other play have ordinary steps, or its look changes. */
     static final class After {
         static final double LASTS = 10;
         private double from = Double.NaN, burst = Double.NaN, hid = Double.NaN;
@@ -986,15 +986,6 @@ public final class Matter {
 
     /** Length of a step, s, that makes up for {@code owed} s, where the fastest air crosses {@code crossed} of its cells a second. */
     static double longer(double owed, double crossed) { return Math.clamp(owed, 2 * STEP, Math.max(2 * STEP, Math.min(LONGEST_STEP, CROSSES / Math.max(crossed, 1e-9)))); }
-
-    /** The most cells matter may cross in a step on a card that cannot keep up, its own way and the wind's: a sleeping block knows of what comes from four away ({@code wake.csh}). */
-    private static final double STRAINS = 4;
-
-    /**
-     * Length of a step, s, in sight where every frame, {@code pace} s of late, holds one and lasts longer than an ordinary one brings, and the matter has over {@link #HEAVY} ms of the card in it: a little more than the frame (of a quarter of a second at most), so what is owed goes slowly, and never as much of it at once as in {@link #covers}, which changed the look of a near burst.
-     * 0: ordinary steps do. {@code swift}: cells matter crosses a second ({@link MatterEngine#swift}).
-     */
-    static double strained(double owed, double pace, double card, double swift) { return pace <= 2 * STEP || card <= HEAVY ? 0 : Math.min(Math.min(owed, Pairs.GAIN * pace), Math.min(LONGEST_STEP, STRAINS / Math.max(swift, 1e-9))); }
 
     /** Nothing was in the air until this frame: the time since the last one tells nothing. */
     private boolean rested;
@@ -1203,7 +1194,7 @@ public final class Matter {
             // two that a slow frame owes come as one: only the last is seen, and where the card makes the frames long two of them would make the next as long
             if (whole && step == STEP && Pairs.begins(now, t + STEP, 0)) step = 2 * STEP;
             // more than that as one too: a step costs the same however long it is, and smoke that is late hangs in the air for longer than it should. A burst's first moments only where they are late already
-            if (!EXACT && step == 2 * STEP && events.stream().noneMatch(s -> s.sudden && s.age(t, now) < EARLY) && !past && (single ? !eases && behind > LAG : !early || behind > LAG)) { step = (float) longer(Math.min(now + (seen ? STEP : AWAY + STEP) - t, single ? SHARED : LONGEST_STEP), engine.carries()); if (whole && seen && !after) step = (float) Math.max(step, strained(now + STEP - t, pace, pass.cost().alone, engine.swift())); }
+            if (!EXACT && step == 2 * STEP && events.stream().noneMatch(s -> s.sudden && s.age(t, now) < EARLY) && !past && (single ? !eases && behind > LAG : !early || behind > LAG)) step = (float) longer(Math.min(now + (seen ? STEP : AWAY + STEP) - t, single ? SHARED : LONGEST_STEP), engine.carries());
             if (held > 0) step = held;
             // ordinary steps that take longer than they bring never make up for what they owe, whatever takes the time: the card, or the thread that prepares them
             if (!past && !EXACT && !crosses && !unbegun && Pairs.begins(now, t, lead)) {

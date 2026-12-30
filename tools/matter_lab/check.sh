@@ -33,7 +33,7 @@ lab slow slow-card gaps=37 card=5 seconds=4 longest=320   # 37 s behind another 
 lab slow slow-thread gaps=37 card=2 thread=1500 seconds=6   # the same where the thread that prepares a step holds it (4 s behind, and 5.5 after 6 s of play)
 lab slow slow-still gaps=37 still=1 card=.6 wind=4 seconds=3   # the client stood still: crossed within a second in sight
 lab slow slow-hitch gaps=0 card=.1 game=33 bursts=1 hitch=.9 seconds=5 step=.45   # one long frame on a good card: no long step in wide cells for the bursts in sight
-lab slow slow-play gaps=0 weighs=1 kt=15 from=0 slots=64 card=2.4 game=20 seconds=8 most=99 longest=999 rate=.75   # a burst in sight where every frame lasts longer than a step: the smoke keeps up with the clock (.6 s of it a second without)
+lab slow slow-play gaps=0 weighs=1 card=.6 game=20 bursts=.3 hearths=3 seconds=8 longest=100 rate=.95   # a raid in sight on an RTX 3050 laptop: the smoke keeps up with the clock, by what the card is relieved of (1.0 s of it a second)
 unset LAB_OPTS
 lab even even end=1                     # an even wind stays even across every edge between levels (.01)
 lab mirror mirror                       # a town in the wind and its mirror image (.07 of the fastest air apart)
