@@ -1,11 +1,11 @@
 package ua.zentix.destruction.law;
 
-import java.util.HashMap;
-import java.util.Map;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 
 /** Blocks for tests: boxes on flat ground at y = 0 (soil below). */
 public final class Town implements Cells {
-    private final Map<Long, Stuff> put = new HashMap<>();
+    /** Not a HashMap: these keys fall into few of its bins, and a look at a building took most of a test's time. */
+    private final Long2ObjectOpenHashMap<Stuff> put = new Long2ObjectOpenHashMap<>();
     public Stuff ground = Stuffs.SOIL;
 
     public static long key(int x, int y, int z) {

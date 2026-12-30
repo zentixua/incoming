@@ -935,16 +935,6 @@ public final class NuclearPrep {
     /** Ready ruin plan for chunk reached by its detonation's wave; null if none. */
     @Nullable
     RuinPlan arrivedPlan(ServerLevel level, NuclearEvents events, long chunk, long now) {
-        Arrived a = arrived(level, events, chunk, now);
-        return a == null ? null : a.plan();
-    }
-
-    /** Ready ruin plan reached by its detonation's wave, with that detonation. */
-    record Arrived(RuinPlan plan, Detonation d) {}
-
-    /** {@link #arrivedPlan} with the detonation; null if none. */
-    @Nullable
-    Arrived arrived(ServerLevel level, NuclearEvents events, long chunk, long now) {
         for (Prep p : preps) {
             if (p.detonation < 0 || p.draining) continue;
             RuinPlan plan = p.plans.get(chunk);
@@ -952,7 +942,7 @@ public final class NuclearPrep {
             for (Detonation d : events.detonations()) {
                 // a chunk claim protection denied to the detonation gets no ruins in its copy either (NuclearClaims)
                 if (d.id() == p.detonation && ScarQueue.due(d, new ChunkPos(chunk)) <= now) {
-                    return new Arrived(NuclearClaims.get(level).denied(d.id(), chunk) ? RuinPlan.EMPTY : plan, d);
+                    return NuclearClaims.get(level).denied(d.id(), chunk) ? RuinPlan.EMPTY : plan;
                 }
             }
         }
