@@ -348,12 +348,22 @@ class FallTest {
         assertTrue(go("floating island", t, box(t, 7, 20, 7, 8, 20, 8)).fell.size() < 5);
     }
 
+    /** Land that is not in memory or somebody's claim right beside a wall does not bear it: without its foot the wall comes down. */
+    @Test
+    void aWallBesideWhatIsNotKnownFalls() {
+        Town t = new Town().box(15, 0, 0, 15, 11, 9, Stuffs.BRICK);
+        assertEquals(100, Fall.after((x, y, z) -> x > 15 ? Stuff.UNKNOWN : t.at(x, y, z), box(t, 15, 0, 0, 15, 1, 9), 48).fell.size());
+    }
+
     @Test
     void aCutEdgeHolds() {
         // it goes on to piers of its own; on the one pier alone it would fall to its last block (JoinedTest)
         Town t = new Town().box(-200, 12, 0, 200, 12, 3, Stuffs.CONCRETE).box(0, 0, 0, 1, 11, 3, Stuffs.MASONRY).box(-199, 0, 0, -198, 11, 3, Stuffs.MASONRY).box(198, 0, 0, 199, 11, 3, Stuffs.MASONRY);
         Fall f = go("long deck, looked at in part", t, box(t, 0, 5, 0, 1, 6, 3));
-        for (int[] b : f.fell) assertTrue(Math.abs(b[0]) <= 48);
+        // over what has no foot of its own a look goes as far again, and no farther
+        int far = 0;
+        for (int[] b : f.fell) far = Math.max(far, Math.abs(b[0]));
+        assertTrue(far <= 96, "fell " + far + " away");
     }
 
     @Test
