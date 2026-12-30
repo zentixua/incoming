@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.sodium;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.ChunkBuildOutput;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkJobResult;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.BurntAhead;
 import ua.zentix.incoming.client.RuinsAhead;
 
 import java.util.Map;
@@ -53,7 +54,7 @@ class SectionsAheadTest {
     void buildBegunLaterIsKeptWhicheverEndsFirst() {
         SectionsAhead store = new SectionsAhead();
         Output clean = new Output(), marked = new Output(), bare = new Output();
-        store.keep(5, marked, new RuinsAhead.Source(null, 0, 0, false, "marks", 2));
+        store.keep(5, marked, new RuinsAhead.Source(null, 0, 0, false, ua.zentix.incoming.nuclear.flash.FlashMarks.EMPTY, 2));
         store.keep(5, clean, new RuinsAhead.Source(null, 0, 0, false, null, 1));
         store.keep(5, bare, new RuinsAhead.Source(null, 0, 0, true, null, 3));
         assertEquals(1, clean.freed);
@@ -61,5 +62,22 @@ class SectionsAheadTest {
         store.forget(5);
         assertEquals(1, marked.freed);
         assertEquals(1, bare.freed);
+    }
+
+    /** The burnt land waits beside the ruins of the same section: one going out of date is no reason to build the other again. */
+    @Test
+    void burntLandAndRuinsAreKeptApart() {
+        SectionsAhead store = new SectionsAhead();
+        Output burnt = new Output(), again = new Output(), ruins = new Output();
+        store.keep(5, burnt, new BurntAhead.Source(5, 0, 1));
+        store.keep(5, ruins, new RuinsAhead.Source(null, 0, 0, false, null, 2));
+        store.keep(5, again, new BurntAhead.Source(5, 0, 3));
+        assertEquals(1, burnt.freed);
+        store.forget(5);
+        assertEquals(1, ruins.freed);
+        assertEquals(0, again.freed);
+        assertEquals(true, store.holdsBurnt(5));
+        store.forgetBurnt(5);
+        assertEquals(1, again.freed);
     }
 }

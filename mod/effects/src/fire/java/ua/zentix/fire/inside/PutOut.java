@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -14,6 +15,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.SoulFireBlock;
@@ -33,9 +35,11 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.BlockWriter;
+import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Moment;
 import ua.zentix.base.api.WorkBudget;
+import ua.zentix.base.api.WorldRules;
 
 /**
  * {@code /clearfire}: every fire of a server put out over some ticks. What burns by our laws is the {@link Field}'s; here is the game's own fire in a world's
@@ -45,7 +49,7 @@ import ua.zentix.base.api.WorkBudget;
 public final class PutOut {
     public static final String COMMAND = "clearfire";
     public static final Moment FIRES = new Moment("fires_put_out", COMMAND, s -> {
-        int burn = all(s.getServer(), t -> s.sendSuccess(() -> Component.translatable("zentix_effects.fire.cleared", t.blocks, t.fuel, t.game), true));
+        int burn = all(s.getServer(), s.getPlayer(), t -> s.sendSuccess(() -> Component.translatable("zentix_effects.fire.cleared", t.blocks, t.fuel, t.game), true));
         // whoever reads a command's answer as it returns (a command block, a game master's bridge) hears at least this
         s.sendSuccess(() -> Component.translatable("zentix_effects.fire.clearing", burn), false);
     });
@@ -88,6 +92,8 @@ public final class PutOut {
     private final LongOpenHashSet waiting = new LongOpenHashSet();
     private final LongArrayFIFOQueue turn = new LongArrayFIFOQueue();
     private long looked;
+    /** The last command, for a block log; of a chunk from before a restart nobody knows who asked. */
+    private Cause cause = cause(null);
 
     private PutOut(ServerLevel level) {
         this.level = level;
@@ -107,8 +113,8 @@ public final class PutOut {
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> finish(e.getServer()));
     }
 
-    /** Puts all of it out; {@code then} is told when that is done. @return how many places burn by our laws now */
-    public static int all(MinecraftServer server, Consumer<Tally> then) {
+    /** Puts all of it out; {@code then} is told when that is done. @param by who asked for it @return how many places burn by our laws now */
+    public static int all(MinecraftServer server, @Nullable ServerPlayer by, Consumer<Tally> then) {
         FIRES.done(server);
         List<ServerLevel> levels = new ArrayList<>();
         server.getAllLevels().forEach(levels::add);
@@ -117,12 +123,17 @@ public final class PutOut {
         for (ServerLevel l : levels) {
             burn += Field.of(l).burning();
             Field.of(l).out(t);
-            l.getData(WORK).ask(t);
+            l.getData(WORK).ask(t, by == null ? null : by.getUUID());
         }
         return burn;
     }
 
-    private void ask(Tally t) {
+    private static Cause cause(@Nullable UUID player) {
+        return new Cause(UUID.randomUUID(), Base.id(COMMAND), player, null, WorldRules.ALL);
+    }
+
+    private void ask(Tally t, @Nullable UUID player) {
+        cause = cause(player);
         asked.add(t);
         search.clear();
         ChunkMap map = level.getChunkSource().chunkMap;
@@ -200,7 +211,14 @@ public final class PutOut {
             c.setData(LEFT, true);
             return 0;
         }
-        BlockWriter.changing(level, () -> { for (BlockPos p : fires) level.removeBlock(p, false); });
+        // a craft's blocks are not the world's: no log is told of them
+        boolean craft = Craft.inPlotGrid(level, c.getPos());
+        BlockWriter.changing(level, () -> {
+            for (BlockPos p : fires) {
+                if (craft) level.removeBlock(p, false);
+                else BlockWriter.logged(level, p, () -> cause, () -> level.removeBlock(p, false));
+            }
+        });
         waiting.remove(at);
         if (c.hasData(LEFT)) c.removeData(LEFT);
         return fires.size();

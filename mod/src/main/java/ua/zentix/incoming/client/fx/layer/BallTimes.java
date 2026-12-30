@@ -9,19 +9,20 @@ import java.util.Locale;
 public final class BallTimes {
     private BallTimes() {}
 
-    /** What {@code tools/dev_client.sh variants} leaves out or does otherwise, to find what a part really costs: the shipped way; then all four rays of a texel every frame, as it was before, and on top of it each of the others. OPEN is the shipped way with all air outdoors; EACH and RESTED, for pictures, are as at 60 frames a second however slow these come: a ray of every texel every frame, and with squares resting; CARRIED with all of them resting always: what is left is what no fewer rays save. */
-    public enum Way { SHIPPED, AT_ONCE, NO_RAYS, ONE_STEP, NO_MEAN, BODIES_KEPT, NO_FILTER, NO_READING, OFF, OPEN, EACH, RESTED, CARRIED }
+    /** What {@code tools/dev_client.sh variants} leaves out or does otherwise, to find what a part really costs: the shipped way; then all four rays of a texel every frame, as it was before, and on top of it each of the others. OPEN is the shipped way with all air outdoors; NO_METER with the last answer of the light meter kept ({@link BallMeter}); EACH and RESTED, for pictures, are as at 60 frames a second however slow these come: a ray of every texel every frame, and with squares resting; CARRIED with all of them resting always: what is left is what no fewer rays save. */
+    public enum Way { SHIPPED, AT_ONCE, NO_RAYS, ONE_STEP, NO_MEAN, BODIES_KEPT, NO_FILTER, NO_READING, OFF, OPEN, NO_METER, EACH, RESTED, CARRIED }
 
     /** Set by the dev client alone. */
     public static volatile Way way = Way.SHIPPED;
 
-    static final int LAND = 0, SOLIDS = 1, BODIES = 2, CALLS = 3;
-    private static final String[] CARD = {"ball", "rays", "filter", "composite", "hand"}, WORK = {"land", "blocks", "bodies", "calls"};
-    /** On the card: the ball itself, the shadows' rays, their filter, the frame's copy with the whole composite, the hand. */
-    static final GpuTimer BALL = new GpuTimer(), RAYS = new GpuTimer(), SOFT = new GpuTimer(), FRAME = new GpuTimer(), HAND = new GpuTimer();
+    static final int LAND = 0, SOLIDS = 1, BODIES = 2, CALLS = 3, AIR = 4;
+    private static final String[] CARD = {"ball", "rays", "filter", "copy", "meter", "composite", "hand"}, WORK = {"land", "blocks", "bodies", "calls", "air"};
+    /** On the card: the ball itself, the shadows' rays, their filter, the frame's copy, the light meter, the light laid over the frame, the hand. A piece ends when the card has done all asked before it: one
+     * beside which the card waits for the processor, or finishes what was asked earlier, holds that too. */
+    static final GpuTimer BALL = new GpuTimer(), RAYS = new GpuTimer(), SOFT = new GpuTimer(), COPY = new GpuTimer(), METER = new GpuTimer(), FRAME = new GpuTimer(), HAND = new GpuTimer();
     private static final GpuTimer WHOLE = new GpuTimer();
     private static int whole = -1;
-    private static final GpuTimer[] ALL = {BALL, RAYS, SOFT, FRAME, HAND};
+    private static final GpuTimer[] ALL = {BALL, RAYS, SOFT, COPY, METER, FRAME, HAND};
     private static final long[] SUM = new long[WORK.length], MAX = new long[WORK.length];
     private static final StringBuilder LINES = new StringBuilder();
     private static boolean on;
@@ -42,6 +43,13 @@ public final class BallTimes {
 
     /** Forgets what was counted so far. */
     public static void clear() { held = true; for (GpuTimer t : ALL) t.second(); WHOLE.second(); roll(); }
+
+    /** The parts of {@link #means} after the whole frame. */
+    public static String[] names() {
+        String[] out = java.util.Arrays.copyOf(CARD, CARD.length + WORK.length);
+        System.arraycopy(WORK, 0, out, CARD.length, WORK.length);
+        return out;
+    }
 
     /** Means since {@link #clear}, ms: the whole frame on the card, its named passes, the named work of the processor. */
     public static double[] means() {

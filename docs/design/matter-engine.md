@@ -300,7 +300,7 @@ In the first three seconds after a great burst, when the whole game is at work a
 
 Memory is counted without the frames of a view (117 MB at 2560 × 1600), and all of it is freed in clean air: `matter/picture.md`.
 
-Needs OpenGL 4.3 with compute. Without it there is no engine matter, and with `effects_quality` OFF only a detonation's cloud; fire,
+Needs OpenGL 4.3 with compute, and not from the driver nouveau (`Card`). Without it there is no engine matter, and with `effects_quality` OFF only a detonation's cloud; fire,
 flash and debris stay. No second drawer is kept for that case.
 
 ## 9. Acceptance

@@ -30,7 +30,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
-import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL13C;
 import org.lwjgl.opengl.GL15C;
@@ -44,6 +43,7 @@ import org.lwjgl.opengl.GL43C;
 import org.lwjgl.system.MemoryUtil;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.matter.Card;
 import ua.zentix.scene.view.LodTarget;
 import ua.zentix.scene.view.ShaderPack;
 
@@ -244,7 +244,7 @@ public final class Sweep {
 
     /** Whether this card can do it at all; if not, what breaks goes without pieces. */
     public static boolean able() {
-        return !broken && GL.getCapabilities().OpenGL43;
+        return !broken && Card.here().able();
     }
 
     /** Only where {@link #able}. {@code origin}: near the middle of what will be broken. */

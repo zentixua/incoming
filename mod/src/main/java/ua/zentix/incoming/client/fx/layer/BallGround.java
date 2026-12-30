@@ -34,7 +34,7 @@ import java.util.Arrays;
 final class BallGround {
     private BallGround() {}
 
-    static final int MAPS = 3, TILE = 16, MIDDLE_CELL = 4, FAR_CELL = 16;
+    static final int TILE = 16, MIDDLE_CELL = 4, FAR_CELL = 16;
     static final int[] CELL = {1, MIDDLE_CELL, FAR_CELL}, SIDE = {1024, 512, 512};
     /** Each map is read this far from its middle, blocks: two tiles short of its half, so that a tile is there before the ray is ({@code BALL_REACH}). */
     static final int NEAR = 480, MIDDLE = 896, FAR = 3584;

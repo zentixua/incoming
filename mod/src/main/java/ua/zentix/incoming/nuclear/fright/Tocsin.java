@@ -73,6 +73,17 @@ final class Tocsin {
         ringers.put(bell, who);
     }
 
+    /** Lets go of the dead and the unloaded ({@link Shelters#forget}). */
+    void forget() {
+        bids.values().forEach(all -> all.removeIf(b -> b.who.gone()));
+        bids.values().removeIf(List::isEmpty);
+        ringers.values().removeIf(FrightGoal::gone);
+    }
+
+    int held() {
+        return bids.values().stream().mapToInt(List::size).sum() + ringers.size();
+    }
+
     /** Not this one. */
     void pass(FrightGoal who) {
         bids.values().forEach(all -> all.removeIf(b -> b.who == who));

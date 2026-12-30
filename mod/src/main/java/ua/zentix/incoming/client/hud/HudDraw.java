@@ -7,8 +7,6 @@ import net.minecraft.client.gui.GuiGraphics;
 public final class HudDraw {
     /** Map symbol outline: dark edge that keeps lines readable over any terrain (city, snow, water). */
     public static final int HALO = 0xB0000000;
-    /** Dash and gap of a dashed line, pixels. */
-    private static final float DASH = 8, GAP = 5;
 
     private HudDraw() {}
 
@@ -23,28 +21,6 @@ public final class HudDraw {
         int half = width / 2;
         g.fill(0, -half, Math.round(len), width - half, color);
         g.pose().popPose();
-    }
-
-    /** Segment with {@link #HALO} outline. */
-    public static void haloLine(GuiGraphics g, float x0, float y0, float x1, float y1, int width, int color) {
-        line(g, x0, y0, x1, y1, width + 2, HALO);
-        line(g, x0, y0, x1, y1, width, color);
-    }
-
-    /** Outlined dashed line: remaining track (projectile → target). At most 200 dashes. */
-    public static void dashed(GuiGraphics g, float x0, float y0, float x1, float y1, int width, int color) {
-        float dx = x1 - x0, dy = y1 - y0;
-        float len = (float) Math.sqrt(dx * dx + dy * dy);
-        if (len < 0.5f) return;
-        float period = Math.max(DASH + GAP, len / 200);
-        float ux = dx / len, uy = dy / len;
-        for (int pass = 0; pass < 2; pass++) {
-            for (float s = 0; s < len; s += period) {
-                float e = Math.min(len, s + period * DASH / (DASH + GAP));
-                if (pass == 0) line(g, x0 + ux * s, y0 + uy * s, x0 + ux * e, y0 + uy * e, width + 2, HALO);
-                else line(g, x0 + ux * s, y0 + uy * s, x0 + ux * e, y0 + uy * e, width, color);
-            }
-        }
     }
 
     /** Thin circle without an outline. */
@@ -105,16 +81,6 @@ public final class HudDraw {
         int steps = (int) Math.min(400, len / 6);
         for (int i = 1; i < steps; i++) {
             int x = x0 + (int) (dx * i / steps), y = y0 + (int) (dy * i / steps);
-            g.fill(x, y, x + 1, y + 1, color);
-        }
-    }
-
-    /** Dotted circle: one dot per ~6 pixels of arc. */
-    public static void dottedCircle(GuiGraphics g, double cx, double cy, double r, int color) {
-        int steps = (int) Math.max(24, Math.min(720, 2 * Math.PI * r / 6));
-        for (int i = 0; i < steps; i++) {
-            double a = 2 * Math.PI * i / steps;
-            int x = (int) Math.round(cx + Math.cos(a) * r), y = (int) Math.round(cy + Math.sin(a) * r);
             g.fill(x, y, x + 1, y + 1, color);
         }
     }

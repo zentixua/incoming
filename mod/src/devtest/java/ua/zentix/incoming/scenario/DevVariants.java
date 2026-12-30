@@ -15,9 +15,9 @@ import java.util.function.Consumer;
 /** {@code variants}: the light of a nuclear ball held at one moment ({@code /tick freeze}) and drawn in several ways in turn ({@link BallTimes.Way}), what each costs in one table: what no pass's timer shows is found by leaving parts out. */
 final class DevVariants extends DevTake {
     private static final BallTimes.Way[] WAYS = {BallTimes.Way.AT_ONCE, BallTimes.Way.NO_RAYS, BallTimes.Way.ONE_STEP, BallTimes.Way.NO_MEAN, BallTimes.Way.BODIES_KEPT, BallTimes.Way.NO_FILTER,
-            BallTimes.Way.NO_READING, BallTimes.Way.EACH, BallTimes.Way.RESTED, BallTimes.Way.CARRIED, BallTimes.Way.OFF, BallTimes.Way.SHIPPED, BallTimes.Way.AT_ONCE, BallTimes.Way.SHIPPED, BallTimes.Way.OFF};
+            BallTimes.Way.NO_READING, BallTimes.Way.NO_METER, BallTimes.Way.EACH, BallTimes.Way.RESTED, BallTimes.Way.CARRIED, BallTimes.Way.OFF, BallTimes.Way.SHIPPED, BallTimes.Way.AT_ONCE, BallTimes.Way.SHIPPED, BallTimes.Way.OFF};
     /** Of a burst that goes on: these in turn, {@link #TURN} s each, over and over; the first {@link #SKIP} s of a turn are not counted. */
-    private static final BallTimes.Way[] LIVE = {BallTimes.Way.OFF, BallTimes.Way.AT_ONCE, BallTimes.Way.SHIPPED, BallTimes.Way.NO_READING};
+    private static final BallTimes.Way[] LIVE = {BallTimes.Way.OFF, BallTimes.Way.AT_ONCE, BallTimes.Way.SHIPPED, BallTimes.Way.NO_METER, BallTimes.Way.NO_READING};
     private static final double TURN = .3, SKIP = .1;
     /** Between two ways, s: the last one's frames leave the card, and its clock settles. */
     private static final double SETTLE = 1.5;
@@ -26,7 +26,8 @@ final class DevVariants extends DevTake {
     private final double age, each;
     private final boolean live;
     /** By way: frames, seconds, and the sums of all that is counted. */
-    private final double[][] sums = new double[LIVE.length][2 + 14];
+    private final double[][] sums = new double[LIVE.length][6 + BallTimes.names().length];
+    private final double[] whole = new double[LIVE.length];
     private final long armed = System.nanoTime();
     private final Consumer<RenderFrameEvent.Pre> pre = e -> begins();
     private final Consumer<RenderFrameEvent.Post> post = e -> ends();
@@ -77,8 +78,10 @@ final class DevVariants extends DevTake {
             if (a == null || a == before || a.seconds(0) < age) return false;
             if (!live) mc.player.connection.sendCommand("tick freeze");
             BallTimes.start(now);
-            table.append(String.format(Locale.ROOT, "ok %s; " + (live ? "going on" : "held") + " from %.1f s after the flash, %.1f s " + (live ? "in all" : "a way") + "%n %-12s %6s %7s %7s %7s | %5s %5s %6s %9s %5s | %5s %6s %6s %5s | %5s %5s %5s%n", command, a.seconds(0), each, "way", "FPS", "card",
-                    "draws", "waits", "ball", "rays", "filter", "composite", "hand", "land", "blocks", "bodies", "calls", "MHz", "W", "age"));
+            table.append(String.format(Locale.ROOT, "ok %s; " + (live ? "going on" : "held") + " from %.1f s after the flash, %.1f s " + (live ? "in all" : "a way") + "%n %-12s %6s %7s %7s %7s |", command, a.seconds(0), each, "way", "FPS",
+                    "card", "draws", "waits"));
+            for (String name : BallTimes.names()) table.append(String.format(Locale.ROOT, " %9s", name));
+            table.append(String.format(Locale.ROOT, " | %5s %5s %5s%n", "MHz", "W", "age"));
             zero = now;
             next(now);
             return false;
@@ -97,10 +100,9 @@ final class DevVariants extends DevTake {
         if (live) return turn(now, t, m, c, a);
         // the same moment in each way, for the eye
         picture(mc, k + "_" + WAYS[k].name().toLowerCase(Locale.ROOT));
-        table.append(String.format(Locale.ROOT, " %-12s %6.1f %7.2f %7.2f %7.2f | %5.2f %5.2f %6.2f %9.2f %5.2f | %5.2f %6.2f %6.2f %5.2f | %5.0f %5.1f %5.2f%n", WAYS[k].name().toLowerCase(Locale.ROOT), frames / t, m[0],
-                    drew / 1e6 / Math.max(frames, 1), waited / 1e6 / Math.max(frames, 1), m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], c[2] == 0 ? 0 : c[0] / c[2], c[2] == 0 ? 0 : c[1] / c[2], a == null ? 0 : a.seconds(0)));
+        row(WAYS[k], frames / t, m, drew / 1e6 / Math.max(frames, 1), waited / 1e6 / Math.max(frames, 1), c[2] == 0 ? 0 : c[0] / c[2], c[2] == 0 ? 0 : c[1] / c[2], a);
         if (k + 1 < WAYS.length) { next(now); return false; }
-        return end(table + "card: the whole frame on it, first call to last; draws, waits: the processor in the frame's drawing and between two frames; all ms a frame. at_once is the light with all its rays every frame, each way below it leaves one thing out of that; shipped asks one ray a texel in turn");
+        return end(table + "card: the whole frame on it, first call to last; draws, waits: the processor in the frame's drawing and between two frames; all ms a frame. at_once is the light with all its rays every frame, each way below it leaves one thing out of that; shipped asks one ray a texel in turn; no_meter is shipped without the light meter");
     }
 
     private void picture(Minecraft mc, String name) {
@@ -114,18 +116,26 @@ final class DevVariants extends DevTake {
     /** A turn of a burst that goes on is over. */
     private boolean turn(long now, double t, double[] m, double[] c, @Nullable ClientNuclear.Active a) {
         double[] s = sums[k % LIVE.length];
-        s[0] += frames; s[1] += t;
-        for (int i = 0; i < m.length; i++) s[2 + i] += m[i] * frames;
-        s[12] += drew / 1e6; s[13] += waited / 1e6; s[14] += c[0]; s[15] += c[2];
+        s[0] += frames; s[1] += t; s[2] += drew / 1e6; s[3] += waited / 1e6; s[4] += c[0]; s[5] += c[2];
+        for (int i = 1; i < m.length; i++) s[5 + i] += m[i] * frames;
+        whole[k % LIVE.length] += m[0] * frames;
         // whole rounds: each way has the same moments of the burst
         if ((now - zero) / 1e9 < each || (k + 1) % LIVE.length != 0) { next(now); return false; }
         for (int i = 0; i < LIVE.length; i++) {
-            double[] w = sums[i];
+            double[] w = sums[i], mean = new double[1 + BallTimes.names().length];
             double n = Math.max(w[0], 1);
-            table.append(String.format(Locale.ROOT, " %-12s %6.1f %7.2f %7.2f %7.2f | %5.2f %5.2f %6.2f %9.2f %5.2f | %5.2f %6.2f %6.2f %5.2f | %5.0f %5s %5.2f%n", LIVE[i].name().toLowerCase(Locale.ROOT), w[0] / w[1], w[2] / n, w[12] / n, w[13] / n, w[3] / n,
-                    w[4] / n, w[5] / n, w[6] / n, w[7] / n, w[8] / n, w[9] / n, w[10] / n, w[11] / n, w[15] == 0 ? 0 : w[14] / w[15], "", a == null ? 0 : a.seconds(0)));
+            mean[0] = whole[i] / n;
+            for (int j = 1; j < mean.length; j++) mean[j] = w[5 + j] / n;
+            row(LIVE[i], w[0] / w[1], mean, w[2] / n, w[3] / n, w[5] == 0 ? 0 : w[4] / w[5], 0, a);
         }
         return end(table + "each way had " + (k + 1) / LIVE.length + " turns of " + (TURN - SKIP) + " s, one after another");
+    }
+
+    /** {@code m}: the whole frame on the card, then the parts of {@link BallTimes#names}. */
+    private void row(BallTimes.Way way, double fps, double[] m, double draws, double waits, double mhz, double watts, @Nullable ClientNuclear.Active a) {
+        table.append(String.format(Locale.ROOT, " %-12s %6.1f %7.2f %7.2f %7.2f |", way.name().toLowerCase(Locale.ROOT), fps, m[0], draws, waits));
+        for (int i = 1; i < m.length; i++) table.append(String.format(Locale.ROOT, " %9.2f", m[i]));
+        table.append(String.format(Locale.ROOT, " | %5.0f %5.1f %5.2f%n", mhz, watts, a == null ? 0 : a.seconds(0)));
     }
 
     private void next(long now) { k++; since = now; BallTimes.way = live ? LIVE[k % LIVE.length] : WAYS[k]; }

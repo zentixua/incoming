@@ -29,6 +29,7 @@ import ua.zentix.base.Base;
 import ua.zentix.base.api.Wind;
 import ua.zentix.fire.inside.Seen;
 import ua.zentix.fire.law.Looks;
+import ua.zentix.matter.Card;
 import ua.zentix.matter.GlKeep;
 import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.OwnLight;
@@ -118,11 +119,11 @@ final class Flames {
     private long ticks;
     private long looked;
     private boolean cold, broken;
-    /** Where the card has no OpenGL 4.4, or its driver would not take the programs. */
+    /** Where the card has no OpenGL 4.4 or cannot compute for us ({@link Card}), or its driver would not take the programs. */
     private final GameFire plain = new GameFire();
 
     private boolean able() {
-        return !broken && GL.getCapabilities().OpenGL44;
+        return !broken && Card.here().able() && GL.getCapabilities().OpenGL44;
     }
 
     /** After each tick of the client. */

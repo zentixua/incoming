@@ -308,6 +308,11 @@ public final class FrightGoal extends Goal {
         return d != null && beat == Beat.COVER && mob.isAlive() && !mob.isRemoved();
     }
 
+    /** Whether its mob is dead or unloaded. */
+    boolean gone() {
+        return Shelters.gone(mob);
+    }
+
     private static long now(PathfinderMob mob) {
         return mob.level().getGameTime();
     }

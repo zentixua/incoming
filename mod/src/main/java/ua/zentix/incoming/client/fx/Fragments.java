@@ -27,6 +27,7 @@ import org.joml.Vector3f;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.nuclear.radiation.Shielding;
 
+import java.lang.ref.WeakReference;
 
 /**
  * Block pieces torn off and carried by the shock wave: tumbling bodies with their block texture (like block-breaking
@@ -321,7 +322,7 @@ public final class Fragments {
     public static void reset() {
         LIVE.clear();
         CRAFT.clear();
-        Look.LAST.level = null;
+        Look.LAST.level.clear();
     }
 
     /**
@@ -331,7 +332,8 @@ public final class Fragments {
      */
     private static final class Look {
         static final Look LAST = new Look();
-        @Nullable ClientLevel level;
+        /** Weakly: through a portal no {@link #reset} comes, and the world left behind stayed in memory until the next piece flew. */
+        WeakReference<ClientLevel> level = new WeakReference<>(null);
         @Nullable BlockState state;
         long pos, tick;
         TextureAtlasSprite sprite;
@@ -343,8 +345,8 @@ public final class Fragments {
         static Look of(ClientLevel level, BlockState state, BlockPos from) {
             Look l = LAST;
             long pos = from.asLong();
-            if (l.level == level && l.state == state && l.pos == pos && l.tick == Fragments.tick) return l;
-            l.level = level;
+            if (l.level.get() == level && l.state == state && l.pos == pos && l.tick == Fragments.tick) return l;
+            if (l.level.get() != level) l.level = new WeakReference<>(level);
             l.state = state;
             l.pos = pos;
             l.tick = Fragments.tick;
