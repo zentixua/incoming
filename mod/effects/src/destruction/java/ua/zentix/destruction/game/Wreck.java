@@ -2,6 +2,7 @@ package ua.zentix.destruction.game;
 
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -12,6 +13,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -59,6 +61,7 @@ import ua.zentix.destruction.law.Frame;
 import ua.zentix.destruction.law.Removals;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.run.Collapse;
+import ua.zentix.destruction.run.Flying;
 import ua.zentix.destruction.run.Hull;
 import ua.zentix.destruction.run.Physics;
 import ua.zentix.destruction.run.Piece;
@@ -158,12 +161,19 @@ public final class Wreck {
     private final Reference2DoubleOpenHashMap<Block> owed = new Reference2DoubleOpenHashMap<>();
     /** Blocks in the air by their numbers, and the cell each left ({@link Aloft}). */
     private final Int2LongOpenHashMap aloft = new Int2LongOpenHashMap();
+    /** The pieces as the last job left them, for the save of a chunk that comes while the next is at work; what the job at work has made of them; and by block how it flies, null until a chunk asks. */
+    private @Nullable Flying flying, made;
+    private @Nullable Int2ObjectOpenHashMap<Flying.Way> ways;
+    /** How those flew that an earlier run left in the air, until the laws have taken them up: the server may go down again before. */
+    private final Int2ObjectOpenHashMap<Flying.Way> resumed = new Int2ObjectOpenHashMap<>();
     /** Chunks it took blocks from, or laid some in. */
     private final LongOpenHashSet holes = new LongOpenHashSet();
     /** Of all its events the largest share: they are one fall. */
     private float drops;
     private int idle, opens;
     private boolean broken;
+    /** The laws met an error: nothing moves any more, what is in the air is laid down ({@link #layDown}), off the server thread and written in portions as ever; and that has begun. */
+    private boolean settles, laid;
     // without physics: what is knocked out, what the last look found, the window it looked at
     private Removals still = new Removals(), took;
     private Fall found;
@@ -205,6 +215,7 @@ public final class Wreck {
     /** Everything in the air as the players who follow the fall have it; null while the laws are at work on it: the tick does not wait for them. */
     private FallPackets.@Nullable Whole whole() {
         if (job != null && !job.isDone()) return null;
+        if (settles) return new FallPackets.Whole(centre, NOTHING);
         if (job != null && !ahead) {
             byte[] news = result();
             if (news == null) return new FallPackets.Whole(centre, NOTHING);
@@ -219,7 +230,7 @@ public final class Wreck {
         try {
             return job.join();
         } catch (CompletionException e) {
-            if (!broken && !halted.get()) DestructionMod.LOG.error("Destruction: the fall at {} ends early", centre.toShortString(), e.getCause());
+            if (!broken && !halted.get()) DestructionMod.LOG.error("Destruction: the fall at {} ends early{}", centre.toShortString(), run == null || stuck ? "" : "; " + run.waits(), e.getCause());
             broken = true;
             return null;
         }
@@ -230,13 +241,13 @@ public final class Wreck {
      * whoever began it, unless claims there answer the two causes differently.
      */
     boolean takes(ServerLevel l, BlockPos p, Cause c) {
-        if (broken || l != level || !c.origin().equals(cause.origin()) || !c.may().equals(cause.may()) || !shot.holds(p, REACH / 2)) return false;
+        if (broken || settles || l != level || !c.origin().equals(cause.origin()) || !c.may().equals(cause.may()) || !shot.holds(p, REACH / 2)) return false;
         return Objects.equals(c.player(), cause.player()) && c.by() == cause.by() || shot.same(BlockWriter.of(level, c));
     }
 
-    /** Whether it sees all a look from there takes in. */
+    /** Whether all of the chunk is in its window. */
     boolean sees(ChunkPos at) {
-        return shot.holds(at.getMiddleBlockPosition(0), REACH);
+        return shot.holds(at.getMiddleBlockPosition(0), 8);
     }
 
     /** Whether the places the two look at meet. */
@@ -340,17 +351,24 @@ public final class Wreck {
             byte[] news = result();
             job = null;
             if (broken) {
-                abandon();
-                return false;
-            }
-            if (run != null) take(news);
+                if (run == null || settles || halted.get()) {
+                    abandon();
+                    return false;
+                }
+                // the motion is over, not the fall: what it had let go still comes down
+                broken = false;
+                settles = true;
+                untold();
+                shown.end();
+            } else if (run != null) take(news);
             else ends();
         }
         if (run == null && opens > 0 && ticks - opened > 20) {
             opens = 0;
             unclosed();
         }
-        boolean busy = !orders.isEmpty() || !aboard.isEmpty() || !changes.isEmpty() || !edge.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
+        if (laid && changes.isEmpty()) strays(Map.of());
+        boolean busy = settles && !laid || !orders.isEmpty() || !aboard.isEmpty() || !changes.isEmpty() || !edge.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
         if (!busy && beside) {
             beside = false;
             busy = old = true;
@@ -363,19 +381,36 @@ public final class Wreck {
     }
 
     /**
-     * After a failure: what the laws had told is written, what is in the air by then goes to bits, nothing is left half done. What they changed in the step that
-     * failed was never told, so the world's own count ({@link #aloft}) says what is in the air: a piece that settled in that step is no piece any more.
+     * After a failure that leaves no other end: what the laws had changed by then is written, what is in the air goes to bits, nothing is left half done. Of a fall that was let go
+     * the last step is not told, so the world's own count ({@link #aloft}) says what is in the air: a piece that settled in that step is no piece any more.
      */
     private void abandon() {
+        if (run != null && !stuck && !halted.get()) untold();
         while (write()) {}
         Map<Integer, Vec3> at = new HashMap<>();
         if (run != null && !stuck) for (Piece p : run.pieces) for (int i = 0; i < p.block.length; i++) if (p.block[i] < known) {
             Vector3f c = p.centre(i, new Vector3f());
             at.put(p.block[i], new Vec3(run.x0 + c.x, run.y0 + c.y, run.z0 + c.z));
         }
-        if (cause.may().rubbleStays()) for (int b : aloft.keySet().toIntArray()) bits(b, look(b), at.getOrDefault(b, Vec3.atCenterOf(BlockPos.of(aloft.get(b)))));
+        if (cause.may().rubbleStays()) strays(at);
         else at.forEach((b, p) -> bits(b, look(b), p));
         while (write()) {}
+    }
+
+    /** What the world has given up and nobody has a place for goes to bits, where it is or where it stood. */
+    private void strays(Map<Integer, Vec3> at) {
+        for (int b : aloft.keySet().toIntArray()) bits(b, look(b), at.getOrDefault(b, Vec3.atCenterOf(BlockPos.of(aloft.get(b)))));
+    }
+
+    /** What the step that failed had changed by then: a building it let go must not stay in the world, standing on nothing. */
+    private void untold() {
+        looks();
+        take(NOTHING);
+    }
+
+    /** The looks of the blocks that left since. */
+    private void looks() {
+        for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
     }
 
     private void unclosed() {
@@ -410,6 +445,11 @@ public final class Wreck {
             return;
         }
         refresh();
+        if (settles) {
+            laid = true;
+            laws(WorkBudget::background, layDown());
+            return;
+        }
         List<Hull> hulls = List.of();
         if (!run.pieces.isEmpty()) hulls = crafts.near(level, run, room());
         // blocks knocked out now fly at once, and one may start right beside a craft
@@ -428,8 +468,9 @@ public final class Wreck {
             run.wait = !due && run.due();
             for (int i = 0; i < STEPS; i++) run.step();
             if (run.wait) early += run.left.size();
-            for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
+            looks();
             byte[] news = track.tick(STEPS * Collapse.DT);
+            made = run.pieces.isEmpty() ? null : run.flying();
             nsLaws += t = System.nanoTime() - t;
             longest = Math.max(longest, t);
             nsFrame = run.nsFrame;
@@ -518,14 +559,22 @@ public final class Wreck {
             opens = 0;
             unclosed();
         }
+        flying = made;
+        resumed.clear();
+        made = null;
+        ways = null;
         most = Math.max(most, run.pieces.size());
-        if (!ahead) shown.send(new FallPackets.Tick(shown.id(), news));
+        if (!ahead && !settles) shown.send(new FallPackets.Tick(shown.id(), news));
         ahead = false;
         bytes += news.length;
         blows();
         aboard();
         carried();
-        for (int b : run.left) moves(new Change(Kind.LEAVES, b, BlockPos.asLong(run.cellX(b), run.cellY(b), run.cellZ(b)), look(b), null));
+        // from the cell it left: at the end of a fall it may lie again by now
+        for (int i = 0; i < run.left.size(); i++) {
+            int b = run.left.getInt(i);
+            moves(new Change(Kind.LEAVES, b, BlockPos.asLong(run.leftX(i), run.leftY(i), run.leftZ(i)), look(b), null));
+        }
         for (Collapse.Rest r : run.rests) {
             BlockState s = look(r.block()), lies = Materials.lies(s, r.turn(), r.block());
             look(r.block(), lies);
@@ -611,6 +660,7 @@ public final class Wreck {
             count(t);
             return true;
         }
+        ways = null;
         if (changes.isEmpty()) {
             if (edge.isEmpty()) return false;
             // what stood by a block that is gone hears of it once all are gone: torches drop, water and sand run
@@ -669,12 +719,12 @@ public final class Wreck {
                 landed(c.block);
                 if (c.kind == Kind.LIES || Materials.of(c.is).form() != Stuff.Form.CROWN) {
                     holes.add(ChunkPos.asLong(BlockPos.of(c.at)));
-                    Aloft.hole(level, falls.run, id, c.at, c.kind == Kind.LIES ? AIR : c.is, cause.may());
+                    Aloft.hole(level, falls, this, c.at, c.kind == Kind.LIES ? AIR : c.is, cause.may());
                 }
                 // where nothing stays as rubble, nothing is owed
                 if (c.kind != Kind.LEAVES || !cause.may().rubbleStays() || c.is.hasBlockEntity()) continue;
                 aloft.put(c.block, c.at);
-                Aloft.leaves(level, falls.run, id, c.block, BlockPos.of(c.at), c.is);
+                Aloft.leaves(level, falls, this, c.block, BlockPos.of(c.at), c.is, cause.may());
             }
             if (done.size() < in.size()) {
                 for (BlockPos p : done) cells.remove(p.asLong());
@@ -717,6 +767,28 @@ public final class Wreck {
         if (aloft.containsKey(block)) Aloft.lies(level, id, block, aloft.remove(block));
     }
 
+    /** How a block in the air flies, as the world has it now: one that has come down and is still to be written is on its last step. */
+    Flying.@Nullable Way way(int block) {
+        if (ways == null) {
+            ways = new Int2ObjectOpenHashMap<>(resumed);
+            for (int i = 0; flying != null && i < flying.pieces.length; i++) {
+                Flying.Way way = null;
+                int[] of = flying.pieces[i].block;
+                for (int k = 0; k < of.length; k++) if (aloft.containsKey(of[k])) {
+                    long at = aloft.get(of[k]);
+                    if (way == null) way = flying.way((long) id << 32 | flying.pieces[i].id, i, k, BlockPos.getX(at), BlockPos.getY(at), BlockPos.getZ(at));
+                    ways.put(of[k], way);
+                }
+            }
+            for (Change c : changes) if (c.kind != Kind.LEAVES && aloft.containsKey(c.block)) {
+                BlockPos from = BlockPos.of(aloft.get(c.block));
+                Vec3 to = (c.kind == Kind.LIES ? Vec3.atCenterOf(BlockPos.of(c.at)) : c.bits).subtract(Vec3.atCenterOf(from));
+                ways.put(c.block, new Flying.Way((long) id << 32 | -c.block & 0xFFFFFFFFL, from.getX(), from.getY(), from.getZ(), (float) to.x, (float) to.y, (float) to.z, new Quaternionf(), new Vector3f(), new Vector3f()));
+            }
+        }
+        return ways.get(block);
+    }
+
     /** For tests: how many blocks were told to the world before the long look at what stood on them began. */
     int early() {
         return early;
@@ -724,6 +796,23 @@ public final class Wreck {
 
     int aloft() {
         return aloft.size();
+    }
+
+    /** For tests: the motion meets an error at the next piece. */
+    void spoil() {
+        orders.add(run::spoil);
+        idle = 0;
+    }
+
+    /** For tests: the heights of all that is in the air, in one sum. */
+    double height() {
+        double sum = 0;
+        for (var e : aloft.int2LongEntrySet()) {
+            int x = BlockPos.getX(e.getLongValue()), y = BlockPos.getY(e.getLongValue()), z = BlockPos.getZ(e.getLongValue());
+            Flying.Way way = way(e.getIntKey());
+            sum += way == null ? y : way.centre(x, y, z, x, y, z).y + y;
+        }
+        return sum;
     }
 
     /** For tests: a law that never ends. */
@@ -866,6 +955,20 @@ public final class Wreck {
         });
     }
 
+    /** The end without motion, for a thread of the laws: what is in the air or will not stand comes down at once ({@link Collapse#finish}). */
+    private Supplier<byte[]> layDown() {
+        List<Runnable> now = orders;
+        orders = new ArrayList<>();
+        return () -> {
+            for (Runnable r : now) r.run();
+            run.wait = false;
+            run.finish();
+            made = null;
+            looks();
+            return NOTHING;
+        };
+    }
+
     /** The server stops or the world closes: what is in the air comes down now. {@code until}: by {@link System#nanoTime}, later the laws are not waited for. */
     void finish(long until) {
         if (job != null) {
@@ -876,19 +979,8 @@ public final class Wreck {
         }
         if (run != null) {
             refresh();
-            List<Runnable> now = orders;
-            orders = new ArrayList<>();
-            laws(Wreck::apart, () -> {
-                for (Runnable r : now) r.run();
-                run.wait = false;
-                run.finish();
-                for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
-                return NOTHING;
-            });
+            laws(Wreck::apart, layDown());
             if (last(until) == null) return;
-            // these moved once more in the same breath, rubble that lay too: the world has them where they left from
-            for (int i = 0; i < run.left.size(); i++) moves(new Change(Kind.LEAVES, run.left.getInt(i), BlockPos.asLong(run.leftX(i), run.leftY(i), run.leftZ(i)), look(run.left.getInt(i)), null));
-            run.left.clear();
             take(NOTHING);
         } else if (still.size > 0) {
             while (write()) {}
@@ -947,13 +1039,42 @@ public final class Wreck {
         }
     }
 
-    /** A fall that went down with its server goes on: what hangs beside the places it emptied. */
-    void resume(Long2ObjectOpenHashMap<BlockState> places) {
-        if (run == null || !cause.may().falls()) return;
+    /** Its laws are at work: nothing may be handed to them but by {@link #orders}. */
+    boolean works() {
+        return job != null;
+    }
+
+    /** A fall that went down with its server goes on: what was in the air flies on, and what hangs beside the places it emptied comes down. Only while its laws are not at work. */
+    void resume(Long2ObjectOpenHashMap<BlockState> places, List<Aloft.One> flown) {
+        if (run == null) return;
         idle = 0;
         told = ticks;
         old = stays = true;
         drops = Math.max(drops, DROPS);
+        Map<Flying.Way, List<Aloft.One>> bodies = new LinkedHashMap<>();
+        for (Aloft.One o : flown) bodies.computeIfAbsent(o.way(), k -> new ArrayList<>()).add(o);
+        bodies.forEach((way, of) -> {
+            BlockPos first = of.getFirst().at();
+            // saved without its way, it falls from where it stood
+            Flying.Way on = way != null ? way : new Flying.Way(0, first.getX(), first.getY(), first.getZ(), 0, 0, 0, new Quaternionf(), new Vector3f(), new Vector3f());
+            int[] b = new int[of.size()], x = b.clone(), y = b.clone(), z = b.clone();
+            for (int i = 0; i < b.length; i++) {
+                Aloft.One o = of.get(i);
+                x[i] = o.at().getX();
+                y[i] = o.at().getY();
+                z[i] = o.at().getZ();
+                b[i] = run.enlist(on, x[i], y[i], z[i], Materials.of(o.is()));
+                look(b[i], o.is());
+                // the server may go down again before they lie
+                aloft.put(b[i], o.at().asLong());
+                resumed.put(b[i], on);
+                Aloft.leaves(level, falls, this, b[i], o.at(), o.is(), cause.may());
+            }
+            orders.add(() -> run.fly(on, b, x, y, z, way != null));
+        });
+        known = run.count;
+        ways = null;
+        if (!cause.may().falls()) return;
         // it may go down again before it has moved anything
         int[] at = new int[places.size() * 3];
         Stuff[] was = new Stuff[places.size()];
@@ -961,7 +1082,7 @@ public final class Wreck {
         for (var e : places.long2ObjectEntrySet()) {
             BlockPos p = BlockPos.of(e.getLongKey());
             holes.add(ChunkPos.asLong(p));
-            Aloft.hole(level, falls.run, id, p.asLong(), e.getValue(), cause.may());
+            Aloft.hole(level, falls, this, p.asLong(), e.getValue(), cause.may());
             at[n * 3] = p.getX();
             at[n * 3 + 1] = p.getY();
             at[n * 3 + 2] = p.getZ();

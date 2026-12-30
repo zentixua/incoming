@@ -13,6 +13,7 @@ import net.minecraft.world.level.material.MapColor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.SectionMarks;
 import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.matter.blocks.Land;
@@ -30,6 +31,8 @@ public class OurLand implements Land {
     private static final TagKey<Block> OLD_PASSES = TagKey.create(Registries.BLOCK, Incoming.id("gas_passes")), OLD_HOLDS = TagKey.create(Registries.BLOCK, Incoming.id("gas_holds"));
 
     @Override public int top(LevelChunk chunk, int x, int z) { return DustTop.top(chunk, x, z); }
+
+    @Override public boolean @Nullable [] surface(LevelChunk chunk) { return SectionMarks.surface(chunk); }
 
     /** Under a canopy the forest floor. */
     @Override
@@ -82,6 +85,9 @@ public class OurLand implements Land {
         }
         return GroundChanges.head();
     }
+
+    /** A tower's foot is looked for round it ({@link #low}). */
+    @Override public int round() { return SceneDepth.landBeyond() ? 0 : ROUND_TOWER; }
 
     @Override public boolean since(long changes, Area to) { return GroundChanges.since(changes, to::changed); }
     @Override public boolean passes(BlockState block) { return Land.super.passes(block) || block.is(OLD_PASSES); }

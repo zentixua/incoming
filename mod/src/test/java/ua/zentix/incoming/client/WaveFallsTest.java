@@ -87,4 +87,44 @@ class WaveFallsTest {
         assertTrue(RuinsAhead.houses(new LevelChunkSection[] {deep, top}, RuinsAhead.left(new LevelChunkSection[] {deep, top}, -4, copy)));
         assertFalse(RuinsAhead.houses(new LevelChunkSection[] {deep, ruin}, RuinsAhead.left(new LevelChunkSection[] {deep, ruin}, -4, copy)), "stone deep down is no house");
     }
+
+    /**
+     * A chunk made ready in flight, then burnt by the flash in the tick before its blow: only the burnt blocks are done at the blow, and the chunk is as if all of it had been taken down block by
+     * block. It was taken down so for every chunk of a town, half of the longest frame.
+     */
+    @Test
+    void onlyWhatTheFlashChangedIsDoneAtTheBlow() {
+        LevelChunkSection stood = section(1), ruin = section(1), twice = section(1);
+        java.util.BitSet gone = new java.util.BitSet(4096);
+        for (int i = 0; i < 4096; i++) {
+            int x = i & 15, y = i >> 8, z = i >> 4 & 15;
+            BlockState was = (y < 3 ? Blocks.STONE : y == 3 ? Blocks.GRASS_BLOCK : x == 0 || z == 0 ? Blocks.BRICKS : y == 4 && x == 7 ? Blocks.SHORT_GRASS : Blocks.AIR).defaultBlockState();
+            BlockState then = (y < 3 ? Blocks.STONE : y == 3 ? Blocks.DIRT : y == 4 && x < 3 ? Blocks.COBBLESTONE : Blocks.AIR).defaultBlockState();
+            stood.setBlockState(x, y, z, was, false);
+            twice.setBlockState(x, y, z, was, false);
+            ruin.setBlockState(x, y, z, then, false);
+            if (y > 3 && !was.isAir()) gone.set(i);
+        }
+        java.util.BitSet[] all = {gone, null};
+        LevelChunkSection own = WaveFalls.ruined(stood, stood.getBiomes()), other = section(1);
+        PalettedContainer<BlockState> before = WaveFalls.own(stood.getStates());
+        LevelChunkSection[] ready = {own, null}, ruins = {ruin, other};
+        RuinsAhead.fell(ready, ruins, all);
+        // the flash: a lawn burnt bare in part, its grass gone, and a lamp put out that no piece takes
+        int burnt = 0;
+        for (LevelChunkSection s : new LevelChunkSection[] {stood, twice}) for (int z = 1; z < 9; z++) {
+            s.setBlockState(7, 3, z, Blocks.DIRT.defaultBlockState(), false);
+            s.setBlockState(7, 4, z, Blocks.AIR.defaultBlockState(), false);
+            burnt++;
+        }
+        LevelChunkSection[] live = {stood, other}, slow = {twice, other};
+        @SuppressWarnings("unchecked") PalettedContainer<BlockState>[] made = (PalettedContainer<BlockState>[]) new PalettedContainer<?>[] {before, null};
+        RuinsAhead.Blown blown = RuinsAhead.apply(live, ready, made, ruins, all);
+        RuinsAhead.fell(slow, ruins, all);
+        assertEquals(1, blown.ahead);
+        assertEquals(0, blown.atOnce, "nothing block by block");
+        assertEquals(burnt, blown.blocks, "the burnt ones alone");
+        for (int i = 0; i < 4096; i++) assertEquals(slow[0].getBlockState(i & 15, i >> 8, i >> 4 & 15), live[0].getBlockState(i & 15, i >> 8, i >> 4 & 15), "cell " + i);
+        assertEquals(other, live[1], "a section nothing falls in stays as it is");
+    }
 }

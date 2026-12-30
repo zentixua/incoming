@@ -160,6 +160,7 @@ public final class FlashSections {
      * for a burnt view is a quarter of a second at 60 frames a second, half of what the white lasts.
      */
     public static void light() {
+        FlashBurn.draw();
         ClientLevel level = Minecraft.getInstance().level;
         long now = System.nanoTime();
         frame = now - last;
