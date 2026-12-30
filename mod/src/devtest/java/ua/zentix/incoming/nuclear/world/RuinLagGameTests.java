@@ -139,7 +139,7 @@ public final class RuinLagGameTests {
         for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) level.getChunk(mid.x + x, mid.z + z);
         Detonation d = new Detonation(977, new Vec3(mid.getMiddleBlockX() + 28 * 16, 65, mid.getMiddleBlockZ()), 65, 15, true, level.getGameTime(), 0, 0, 20000, 42, 1f, false, 0.35f, 0, false);
         LevelChunk chunk = level.getChunk(mid.x, mid.z), next = level.getChunk(mid.x + 1, mid.z);
-        RuinPlan untouched = RuinPlanner.planFresh(level, d, next, false);
+        RuinPlan untouched = RuinPlans.planFresh(level, d, next, false);
         RuinContext ctx = new RuinContext(level, d);
         RuinPlan plan = RuinPlanner.plan(level, ctx, chunk);
         h.assertTrue(plan.changedBlocks() > 0, "the wave broke nothing: there is nothing to check");
