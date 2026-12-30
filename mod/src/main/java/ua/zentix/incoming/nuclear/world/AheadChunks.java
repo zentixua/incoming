@@ -61,8 +61,6 @@ public final class AheadChunks {
     private static final int LATE = 10;
     /** A client that begins anew more often than this, ticks, gets its chunks again only then: they are taken from the same few a tick as everybody's. */
     static final int ANEW = 200;
-    /** Chunks whose burnt land is told a tick, to a player: some dozens of blocks each. */
-    private static final int BURNT_PER_TICK = 8;
     /** Of these, while the wave's own work has filled the tick. */
     private static final int PER_TICK_BUSY = 2;
     /** Which beginning the client is at: it starts from nothing each time ({@link C2S.BuildsAhead}); null: it does not build ahead. */
@@ -96,9 +94,6 @@ public final class AheadChunks {
     private final Map<UUID, Sent> sent = new HashMap<>();
     /** By player: chunks to send, the first at the end. */
     private final Map<UUID, LongArrayList> todo = new HashMap<>();
-    /** The same of the land the flash will burn ({@link S2C.BurnAhead}): it is told in flight only, and before the ruins of the same chunk. */
-    private final Map<UUID, Sent> burntSent = new HashMap<>();
-    private final Map<UUID, LongArrayList> burntTodo = new HashMap<>();
     private final ConcurrentLinkedQueue<Built> built = new ConcurrentLinkedQueue<>();
     /** Sent to a player who then left them behind: Voxy may keep their ruins there. */
     private final LongOpenHashSet left = new LongOpenHashSet();
@@ -148,14 +143,7 @@ public final class AheadChunks {
             this.burst = burst;
             next = now + (burst ? REFRESH_BURST : REFRESH);
             todo.clear();
-            burntTodo.clear();
-            for (ServerPlayer p : level.players()) {
-                if (!burst) burns(p, plans, now);
-                find(p, d, plans, now);
-            }
-        }
-        if (!burst) for (var of : burntTodo.entrySet()) {
-            if (level.getPlayerByUUID(of.getKey()) instanceof ServerPlayer p) burns(level, p, of.getValue(), d, plans, clock);
+            for (ServerPlayer p : level.players()) find(p, d, plans, now);
         }
         // the players' first ones in turn: the copies cost the tick the same for one player and for many
         int left = PER_TICK;
@@ -168,37 +156,6 @@ public final class AheadChunks {
                 any = true;
                 if (send(level, queue.popLong(), d, when, plans, now)) left--;
             }
-        }
-    }
-
-    /** Chunks the player holds that the flash will burn, by the plans there are; the nearest at the end. */
-    private void burns(ServerPlayer p, LongFunction<RuinPlan> plans, long now) {
-        Integer start = builds(p);
-        if (start == null) return;
-        Sent had = Sent.of(burntSent.get(p.getUUID()), start, now);
-        burntSent.put(p.getUUID(), had);
-        had.chunks.keySet().removeIf(c -> !holds(p, c));
-        List<ChunkPos> found = new ArrayList<>();
-        p.getChunkTrackingView().forEach(c -> {
-            if (p.connection.chunkSender.isPending(c.toLong())) return;
-            RuinPlan plan = plans.apply(c.toLong());
-            if (plan != null && plan.layer != null && plan.layer != RuinPlan.EMPTY && !had.has(c.toLong(), plan.layer)) found.add(c);
-        });
-        found.sort(Comparator.comparingDouble(c -> -FarAhead.away(p, c.toLong())));
-        LongArrayList queue = new LongArrayList(found.size());
-        for (ChunkPos c : found) queue.add(c.toLong());
-        burntTodo.put(p.getUUID(), queue);
-    }
-
-    private void burns(ServerLevel level, ServerPlayer p, LongArrayList queue, Detonation d, LongFunction<RuinPlan> plans, WorkClock clock) {
-        for (int n = 0; n < BURNT_PER_TICK && !queue.isEmpty() && ChunkLine.free(p) && (n < PER_TICK_BUSY || clock.canStart()); n++) {
-            long key = queue.popLong();
-            RuinPlan plan = plans.apply(key);
-            LevelChunk chunk = plan == null || plan.layer == null ? null : level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
-            if (chunk == null || !holds(p, key)) continue;
-            burntSent.get(p.getUUID()).chunks.put(key, new WeakReference<>(plan.layer));
-            S2C.FlashBurnt land = plan.layer.foreseen(level, chunk, d);
-            if (land != null) ChunkLine.carry(p, new S2C.BurnAhead(strike, level.dimension().location(), land));
         }
     }
 
@@ -279,7 +236,6 @@ public final class AheadChunks {
         for (long chunk : left) DhUpdates.mark(level, new ChunkPos(chunk), level.getGameTime());
         left.clear();
         sent.clear();
-        burntSent.clear();
     }
 
     private static boolean holds(ServerPlayer p, long chunk) {

@@ -141,17 +141,6 @@ public record FlashMarks(List<Layer> layers) {
     /** For {@link FriendlyByteBuf} packets. */
     public static final StreamCodec<FriendlyByteBuf, FlashMarks> FRIENDLY = STREAM_CODEC.cast();
 
-    /** The same picture, whatever the numbers and the times of the detonations. */
-    public boolean looks(FlashMarks o) {
-        if (this == o) return true;
-        if (layers.size() != o.layers.size()) return false;
-        for (int i = 0; i < layers.size(); i++) {
-            Layer a = layers.get(i), b = o.layers.get(i);
-            if (!java.util.Arrays.equals(a.chars, b.chars) || !java.util.Arrays.equals(a.shadows, b.shadows) || !java.util.Arrays.equals(a.masks, b.masks)) return false;
-        }
-        return true;
-    }
-
     public boolean isEmpty() {
         return layers.isEmpty();
     }

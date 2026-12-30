@@ -7,7 +7,6 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -39,7 +38,6 @@ import ua.zentix.incoming.net.S2C;
 import ua.zentix.fire.Fires;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.flash.FlashChar;
-import ua.zentix.incoming.nuclear.flash.FlashMarks;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.work.ChunkDelivery;
 
@@ -883,22 +881,6 @@ public final class RuinPlan {
     S2C.FlashBurnt burnt(LevelChunk chunk, @Nullable Int2IntOpenHashMap standing, boolean recoloured) {
         return new S2C.FlashBurnt(chunk.getPos().toLong(), burntCells(standing), List.of(states), recoloured ? biomes.levels() : new byte[0], recoloured ? biomes.from() : NONE,
                 ua.zentix.incoming.nuclear.flash.FlashSync.of(chunk));
-    }
-
-    /**
-     * What {@link #applyFlash} will tell the players who hold the chunk, while the missile flies; null: nothing, or the chunk is not what the layer was planned for. Fires are foreseen as if there were
-     * room for all of them ({@code nukeMaxFires}). Server thread.
-     */
-    @Nullable
-    S2C.FlashBurnt foreseen(ServerLevel level, LevelChunk chunk, Detonation d) {
-        if (this == EMPTY || ctx == null || !current(chunk, (RuinPlan) null)) return null;
-        LevelChunkSection[] sections = chunk.getSections();
-        boolean recolours = biomes != null && ScorchedBiomes.colours(level.registryAccess().registryOrThrow(Registries.BIOME), i -> sections[i].getBiomes(), sections.length, chunk.getMinSection(), biomes) != null;
-        S2C.FlashBurnt now = burnt(chunk, standing(level, chunk, new ColumnScar.Budget(true)), recolours);
-        FlashMarks marks = now.marks().pruned(chunk);
-        if (flash().length > 0) marks = marks.withChars(d.id(), d.gameTime(), flash());
-        if (now.cells().length == 0 && !recolours && marks.isEmpty()) return null;
-        return new S2C.FlashBurnt(now.chunk(), now.cells(), now.states(), now.levels(), now.from(), marks);
     }
 
     /** What {@link #write} puts into the sections by itself; the rest goes through the world, and the world tells of it. */

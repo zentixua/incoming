@@ -282,54 +282,6 @@ public final class RuinLifecycleGameTests {
         });
     }
 
-    /** The flash changes a whole view, the wave changes it again within seconds: a chunk is written down once, with its ruins, and nothing else waits for that. */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "nuke_lifecycle_save", skyAccess = true, manualOnly = true)
-    public static void aChunkIsNotSavedBeforeItsRuins(GameTestHelper h) throws ReflectiveOperationException {
-        var level = h.getLevel();
-        var scars = NuclearWorld.get(level).scars();
-        var pos = new net.minecraft.world.level.ChunkPos(h.absolutePos(net.minecraft.core.BlockPos.ZERO));
-        var chunk = level.getChunk(pos.x, pos.z);
-        var beside = level.getChunk(pos.x + 1, pos.z);
-        var job = Class.forName(ScarQueue.class.getName() + "$Job").getDeclaredConstructor(long.class, boolean.class);
-        job.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        var jobs = (it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Object>) field(scars, "jobs").get(scars);
-        jobs.put(pos.toLong(), job.newInstance(pos.toLong(), false));
-        boolean waits, free;
-        try {
-            save(level, beside, chunk);
-            waits = chunk.isUnsaved();
-            free = !beside.isUnsaved();
-        } finally {
-            jobs.remove(pos.toLong());
-        }
-        h.assertTrue(waits && free, "burnt chunk kept for its ruins: " + waits + ", the one beside it saved: " + free);
-        // work of ours that waits leaves vanilla one chunk a tick
-        h.runAfterDelay(2, () -> {
-            try {
-                save(level, chunk);
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError(e);
-            }
-            h.assertTrue(!chunk.isUnsaved(), "not saved once no ruins are on the way");
-            h.succeed();
-        });
-    }
-
-    /** Vanilla's pass over changed chunks, these and no others, with all the time there is. */
-    private static void save(net.minecraft.server.level.ServerLevel level, net.minecraft.world.level.chunk.LevelChunk... chunks) throws ReflectiveOperationException {
-        var map = level.getChunkSource().chunkMap;
-        ((it.unimi.dsi.fastutil.longs.Long2LongMap) field(map, "chunkSaveCooldowns").get(map)).clear();
-        var pass = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("processUnloads", java.util.function.BooleanSupplier.class);
-        pass.setAccessible(true);
-        for (var other : map.getChunks()) if (other.getLatestChunk() != null) other.getLatestChunk().setUnsaved(false);
-        for (var c : chunks) {
-            c.setUnsaved(true);
-            map.getVisibleChunkIfPresent(c.getPos().toLong()).refreshAccessibility();
-        }
-        pass.invoke(map, (java.util.function.BooleanSupplier) () -> true);
-    }
-
     // Test-only fixture injection: delayed completion and estimated byte counts without a large world/allocation.
     private static Object preparation(NuclearPrep prep, int id) throws ReflectiveOperationException {
         Class<?> type = Class.forName(NuclearPrep.class.getName() + "$Prep");

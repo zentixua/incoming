@@ -146,37 +146,4 @@ class BurntChunkTest {
         assertSame(singed, live[0].getNoiseBiome(0, 0, 0));
         assertSame(dirt, live[0].getBlockState(3, 4, 7));
     }
-
-    @Test
-    void theBurntChunkIsForeseenBesideTheLiveOne() {
-        LevelChunkSection[] live = lawn(), was = live.clone();
-        S2C.FlashBurnt p = packet(cell(0, 3, 4, 7, 0));
-        BurntChunk made = made(live, p);
-        assertEquals(true, made.stands(live));
-        LevelChunkSection[] burnt = made.burnt(live, made.recoloured(live));
-        assertSame(was[0], live[0]);
-        assertSame(turf, live[0].getBlockState(3, 4, 7));
-        assertSame(dirt, burnt[0].getBlockState(3, 4, 7));
-        assertSame(live[1], burnt[1]);
-        // at the flash the world gets the same sections, and nothing in them is other than foreseen
-        made.put(live, p.cells());
-        assertSame(burnt[0], live[0]);
-        assertEquals(false, BurntAhead.any(BurntAhead.apart(burnt, live)));
-        // what is other is found where it is, with what it touches
-        live[1].setBlockState(0, 4, 5, plank);
-        LevelChunkSection[] foreseen = lawn();
-        foreseen[0] = live[0];
-        int[] apart = BurntAhead.apart(foreseen, live);
-        assertEquals(0, apart[0]);
-        assertEquals(SectionMarks.around(4 << 8 | 5 << 4), apart[1]);
-        assertEquals(0, apart[2]);
-    }
-
-    @Test
-    void aChunkThatChangedIsNoLongerWhatWasCopied() {
-        LevelChunkSection[] live = lawn();
-        BurntChunk made = made(live, packet(cell(0, 3, 4, 7, 0)));
-        live[0].setBlockState(8, 8, 8, plank);
-        assertEquals(false, made.stands(live));
-    }
 }

@@ -585,11 +585,6 @@ public final class IncomingClient {
         }
 
         @Override
-        public void burnAhead(S2C.BurnAhead p) {
-            BurntAhead.accept(p);
-        }
-
-        @Override
         public void ruinAhead(S2C.RuinAhead p) {
             RuinsAhead.accept(p);
             WaveFalls.accept(p);

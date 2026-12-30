@@ -103,38 +103,6 @@ record BurntChunk(@Nullable LevelChunk chunk, @Nullable PalettedContainer<BlockS
         return new BurntChunk(chunk, stood, own, from, colours, masks, left.toIntArray(), heights.toIntArray(), surface.toIntArray(), straight);
     }
 
-    /** Whether the chunk is still as it was copied. Render thread. */
-    boolean stands(LevelChunkSection[] live) {
-        for (int i = 0; i < live.length; i++) {
-            if (live[i].getBiomes() != from[i] || stood[i] != null && SectionMarks.differ(stood[i], live[i].getStates(), c -> {}) > 0) return false;
-        }
-        return true;
-    }
-
-    /** Sections of {@code live} in which nothing burns but the ground gets other colours. Any thread. */
-    @Nullable
-    LevelChunkSection[] recoloured(LevelChunkSection[] live) {
-        LevelChunkSection[] out = new LevelChunkSection[live.length];
-        if (colours != null) for (int i = 0; i < out.length; i++) if (own[i] == null && colours[i] != null) out[i] = new LevelChunkSection(live[i].getStates(), colours[i]);
-        return out;
-    }
-
-    /** The whole chunk burnt, beside the {@code live} one: what does not change is the same section. Render thread, after {@link #stands}. */
-    LevelChunkSection[] burnt(LevelChunkSection[] live, @Nullable LevelChunkSection[] recoloured) {
-        LevelChunkSection[] out = live.clone();
-        for (int i = 0; i < out.length; i++) {
-            PalettedContainer<Holder<Biome>> to = colours == null ? null : colours[i];
-            if (own[i] == null && to == null) continue;
-            LevelChunkSection s = own[i] != null ? own[i] : recoloured[i];
-            if (to != null && s.getBiomes() != to) {
-                if (s instanceof SectionBiomes b) b.incoming$biomes(to);
-                else s = new LevelChunkSection(s.getStates(), to);
-            }
-            out[i] = s;
-        }
-        return out;
-    }
-
     /** Render thread: the chunk's own sections give way to these. */
     Put put(LevelChunkSection[] live, int[] cells) {
         IntOpenHashSet since = new IntOpenHashSet();
