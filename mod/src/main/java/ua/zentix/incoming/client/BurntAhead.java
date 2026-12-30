@@ -102,6 +102,8 @@ public final class BurntAhead {
     private static boolean building, showing;
     /** For the log: chunks that burnt as foreseen and otherwise, sections shown as they were built, not marked a second time, and not ready. */
     private static int foreseen, otherwise, shown, once, late;
+    /** Sections given to the builder, and finished ones that something else outdated. */
+    private static int begun, lost;
 
     static {
         TRIED.defaultReturnValue(-1);
@@ -144,7 +146,7 @@ public final class BurntAhead {
         ROUND.clear();
         making = 0;
         burstAt = 0;
-        foreseen = otherwise = shown = once = late = 0;
+        foreseen = otherwise = shown = once = late = begun = lost = 0;
     }
 
     static void cancelled(List<Integer> strikes) {
@@ -186,6 +188,7 @@ public final class BurntAhead {
     public static void changed(int x, int y, int z) {
         if (showing || LAND.isEmpty()) return;
         long s = SectionPos.asLong(x, y, z);
+        if (RuinsAhead.holdsBurnt(s)) lost++;
         outdated(s);
         SHOWN.remove(s);
         Land own = LAND.get(ChunkPos.asLong(x, z));
@@ -272,6 +275,7 @@ public final class BurntAhead {
             int x = SectionPos.x(s), y = SectionPos.y(s), z = SectionPos.z(s);
             if (!builder.incoming$seen(x, y, z) || !ripe(x, z, now)) continue;
             TRIED.put(s, version);
+            begun++;
             building = true;
             try {
                 RuinsAhead.start(x, y, z);
@@ -452,6 +456,6 @@ public final class BurntAhead {
     }
 
     static String describe() {
-        return "chunks as foreseen " + foreseen + ", otherwise " + otherwise + "; sections shown as built ahead " + shown + ", not drawn a second time " + once + ", not ready " + late;
+        return "built in flight " + begun + ", outdated " + lost + "; chunks as foreseen " + foreseen + ", otherwise " + otherwise + "; sections shown as built ahead " + shown + ", not drawn a second time " + once + ", not ready " + late;
     }
 }
