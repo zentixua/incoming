@@ -65,7 +65,7 @@ public final class NukeRenderer {
     /** Mod bus: glow shader (also on resource reload). */
     public static void registerShaders(RegisterShadersEvent e) {
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("nuke_flare"), DefaultVertexFormat.POSITION_TEX_COLOR), s -> flare = s);
+            e.registerShader(new ua.zentix.scene.view.OwnShader(e.getResourceProvider(), Incoming.id("nuke_flare"), DefaultVertexFormat.POSITION_TEX_COLOR, ua.zentix.incoming.client.fx.layer.LayerUnits.ALL), s -> flare = s);
         } catch (IOException ex) {
             flare = null;
             Incoming.LOG.error("Nuclear glow shader failed to load: no flash afterimage", ex);

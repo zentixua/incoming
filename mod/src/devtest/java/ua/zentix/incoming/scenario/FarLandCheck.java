@@ -138,7 +138,7 @@ final class FarLandCheck {
                 mc.setScreen(new TitleScreen());
             });
         });
-        steps.add(() -> (saved = replay()) != null);
+        steps.add(() -> Minecraft.getInstance().level == null && inStep >= 100 && (saved = replay(started)) != null);
         run(() -> {
             disk = digest();
             try {
@@ -166,7 +166,8 @@ final class FarLandCheck {
         if (!"false".equals(System.getProperty("incoming.farland.export"))) {
             run(() -> seek(tickAfter));
             pause(60);
-            run(this::export);
+            // from the tick before the burst, begun while the replay stands at the ruins
+            run(() -> export("far_export", new Vec3(x - AWAY, 170, z), -90, 12, tickBefore, 60));
             steps.add(() -> exported);
         }
         run(() -> Minecraft.getInstance().tell(() -> {
@@ -416,7 +417,7 @@ final class FarLandCheck {
 
     // ---- Flashback
 
-    private static Object call(String type, String method, Object... args) {
+    static Object call(String type, String method, Object... args) {
         try {
             for (Method m : Class.forName(type).getMethods()) if (m.getName().equals(method) && m.getParameterCount() == args.length && fits(m, args)) return m.invoke(null, args);
             throw new NoSuchMethodException(type + "." + method);
@@ -430,7 +431,7 @@ final class FarLandCheck {
         return true;
     }
 
-    private static int written() {
+    static int written() {
         try {
             Object recorder = FlashbackReplay.recorder();
             var f = recorder.getClass().getDeclaredField("writtenTicks");
@@ -442,7 +443,7 @@ final class FarLandCheck {
     }
 
     /** Ends the recording and writes it without asking for a name; the setting is not saved. */
-    private static void save() {
+    static void save() {
         try {
             Object config = call("com.moulberry.flashback.Flashback", "getConfig"), controls = config.getClass().getField("recordingControls").get(config);
             controls.getClass().getField("quicksave").setBoolean(controls, true);
@@ -465,8 +466,8 @@ final class FarLandCheck {
         }
     }
 
-    private Path replay() {
-        if (Minecraft.getInstance().level != null || inStep < 100) return null;
+    /** The recording written since {@code started}, ms; null while it is being written. */
+    static Path replay(long started) {
         try (var files = Files.newDirectoryStream((Path) call("com.moulberry.flashback.Flashback", "getReplayFolder"), "*.zip")) {
             for (Path p : files) {
                 if (Files.getLastModifiedTime(p).toMillis() < started) continue;
@@ -482,7 +483,7 @@ final class FarLandCheck {
         return null;
     }
 
-    private static void seek(int tick) {
+    static void seek(int tick) {
         Object server = call("com.moulberry.flashback.Flashback", "getReplayServer");
         try {
             server.getClass().getField("replayPaused").setBoolean(server, true);
@@ -494,16 +495,16 @@ final class FarLandCheck {
 
     private boolean exported, exportedFrom;
 
-    /** A video of pictures from the tick before the burst to some seconds after it, begun while the replay stands at the ruins. */
-    private void export() {
+    /** A video of pictures of so many ticks from {@code from} into {@code folder}, by the eye given. */
+    static void export(String folder, Vec3 eye, float yaw, float pitch, int from, int ticks) {
         try {
-            Path to = Files.createDirectories(Minecraft.getInstance().gameDirectory.toPath().resolve("far_export"));
+            Path to = Files.createDirectories(Minecraft.getInstance().gameDirectory.toPath().resolve(folder));
             Object server = call("com.moulberry.flashback.Flashback", "getReplayServer");
             Object meta = server.getClass().getMethod("getMetadata").invoke(server);
             Object editor = call("com.moulberry.flashback.state.EditorStateManager", "get", (UUID) meta.getClass().getField("replayIdentifier").get(meta));
             var make = Class.forName("com.moulberry.flashback.exporting.ExportSettings").getDeclaredConstructors()[0];
             Class<?>[] kinds = make.getParameterTypes();
-            Object[] args = {"far", editor, new Vec3(x - AWAY, 170, z), -90f, 12f, 320, 180, tickBefore, tickBefore + 60, 4.0, false, constant(kinds[11], "PNG_SEQUENCE"), kinds[12].getEnumConstants()[0], "",
+            Object[] args = {"far", editor, eye, yaw, pitch, 320, 180, from, from + ticks, 4.0, false, constant(kinds[11], "PNG_SEQUENCE"), kinds[12].getEnumConstants()[0], "",
                     1_000_000, false, false, true, false, false, kinds[20].getEnumConstants()[0], to, "%04d"};
             Class<?> queue = Class.forName("com.moulberry.flashback.exporting.ExportJobQueue");
             @SuppressWarnings("unchecked") List<Object> jobs = (List<Object>) queue.getField("queuedJobs").get(null);
@@ -514,7 +515,7 @@ final class FarLandCheck {
         }
     }
 
-    private static Object constant(Class<?> of, String name) {
+    static Object constant(Class<?> of, String name) {
         return Arrays.stream(of.getEnumConstants()).filter(c -> ((Enum<?>) c).name().equals(name)).findFirst().orElseThrow();
     }
 

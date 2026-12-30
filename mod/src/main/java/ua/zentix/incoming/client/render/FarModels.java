@@ -165,7 +165,7 @@ public final class FarModels {
     /** Mod bus: atlas shader (again on resource reload). */
     public static void registerShaders(RegisterShadersEvent e) {
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("far_model"), DefaultVertexFormat.NEW_ENTITY),
+            e.registerShader(new ua.zentix.scene.view.OwnShader(e.getResourceProvider(), Incoming.id("far_model"), DefaultVertexFormat.NEW_ENTITY, ua.zentix.incoming.client.fx.layer.LayerUnits.ALL),
                     s -> shader = s);
         } catch (IOException ex) {
             shader = null;

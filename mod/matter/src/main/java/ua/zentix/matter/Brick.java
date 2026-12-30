@@ -46,6 +46,8 @@ final class Brick {
     boolean body;
     /** Height, engine metres, over which every cell and face of it and its apron is wholly open air. */
     float clear = Float.POSITIVE_INFINITY;
+    /** Height, engine metres, over which no face of it and its apron is wholly shut: lower than {@link #clear}, for a wide cell that the ground cuts is not open, yet nothing in it stops a look. */
+    float shut = Float.POSITIVE_INFINITY;
     /** Air of its cells by eighths, x first, then y and z, m³; as its blocks were told last. */
     private final float[] air = new float[8];
     /** Counts it: {@code of} as {@link MatterBlocks#fill} writes it, the brick's cells with an apron of one. */
