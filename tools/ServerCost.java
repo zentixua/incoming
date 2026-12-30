@@ -46,7 +46,7 @@ class ServerCost {
         final Map<String, Part> in = new HashMap<>(), out = new HashMap<>(), background = new HashMap<>(), heap = new HashMap<>(), waited = new HashMap<>();
         final Map<String, Double> cores = new HashMap<>();
         final Map<Long, Map<String, Integer>> byTick = new HashMap<>();
-        final Map<Long, Double> standing = new HashMap<>();
+        final Map<Long, Double> standing = new HashMap<>(), collected = new HashMap<>();
         int samplesIn, samplesOut, samplesBack, pauses, cut;
         double allocated, paused, longest;
         long used, most;
@@ -167,6 +167,11 @@ class ServerCost {
             case "jdk.ThreadCPULoad" -> {
                 // a share of the whole machine since the thread's last such event, ten seconds or, for a thread that ended, less
                 w.cores.merge(pool(e.getThread()), (e.getFloat("user") + e.getFloat("system")) * (double) cpus, Double::sum);
+            }
+            case "jdk.GCPhasePause" -> {
+                long from = nanos(e.getStartTime()), to = nanos(e.getEndTime());
+                var tick = w.spans.floorEntry(to);
+                if (tick != null && from < tick.getValue()[0]) w.collected.merge(tick.getKey(), (Math.min(to, tick.getValue()[0]) - Math.max(from, tick.getKey())) / 1e6, Double::sum);
             }
             // the collector's threads are nobody's in the events above; at its pauses only
             case "jdk.GCCPUTime" -> w.cores.merge("collector, in its pauses", (e.getDuration("userTime").toNanos() + e.getDuration("systemTime").toNanos()) / 1e10, Double::sum);
@@ -316,6 +321,7 @@ class ServerCost {
         num(b, "allocatedMb", w.allocated / (1 << 20));
         num(b, "pauses", w.pauses);
         num(b, "pausedMs", w.paused);
+        num(b, "collectedInTick", w.collected.values().stream().mapToDouble(x -> x).sum() / n);
         num(b, "longestPause", w.longest);
         num(b, "heapAfterMb", w.used >> 20);
         num(b, "heapMostMb", w.most >> 20);
@@ -334,7 +340,7 @@ class ServerCost {
         b.append(slow.stream().limit(5).map(t -> {
             Map<String, Integer> of = w.byTick.getOrDefault(nanos(t.getStartTime()), Map.of());
             int sum = Math.max(1, of.values().stream().mapToInt(x -> x).sum());
-            return "{" + q("ms") + ":" + f(t.getDuration().toNanos() / 1e6) + "," + q("cpu") + ":" + f(t.getDuration("cpu").toNanos() / 1e6) + "," + q("stood") + ":" + f(w.standing.getOrDefault(nanos(t.getStartTime()), 0.)) + "," + q("at") + ":" + f((nanos(t.getStartTime()) - begun) / 1e9) + "," + q("held") + ":["
+            return "{" + q("ms") + ":" + f(t.getDuration().toNanos() / 1e6) + "," + q("cpu") + ":" + f(t.getDuration("cpu").toNanos() / 1e6) + "," + q("stood") + ":" + f(w.standing.getOrDefault(nanos(t.getStartTime()), 0.)) + "," + q("collected") + ":" + f(w.collected.getOrDefault(nanos(t.getStartTime()), 0.)) + "," + q("at") + ":" + f((nanos(t.getStartTime()) - begun) / 1e9) + "," + q("held") + ":["
                     + of.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(4).map(x -> q(x.getKey() + " " + 100 * x.getValue() / sum + " %")).collect(Collectors.joining(",")) + "]}";
         }).collect(Collectors.joining(",")));
         return b.append("]}").toString();

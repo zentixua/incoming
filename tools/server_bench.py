@@ -104,12 +104,25 @@ class Bench(line.Line):
 
     def span(self, name, seconds, act):
         self.rcon("soak")
-        t = time.time()
+        t, queued = time.time(), self.queued()
         act()
         time.sleep(max(0, t + seconds - time.time()))
+        queued = self.queued() - queued
         now = dict(p.split("=", 1) for p in self.rcon("soak").split())
-        self.marks.append({"name": name, "from": int(t * 1000), "to": int(time.time() * 1000), "chunks": now["chunks"], "entities": now["entities"], "types": now["types"], "idle": now["idle"]})
+        self.marks.append({"name": name, "queued": queued / max(1, int(now["ticks"])), "from": int(t * 1000), "to": int(time.time() * 1000), "chunks": now["chunks"], "entities": now["entities"], "types": now["types"], "idle": now["idle"]})
         soak.say(f"{self.scene} {name}: " + " ".join(f"{k}={now[k]}" for k in ("ticks", "avg", "p95", "worst", "over50", "entities", "idle", "types")))
+
+    def queued(self):
+        """ms the server's thread was ready to work and had no core, since its start (the kernel's own count)."""
+        found = []
+        for t in pathlib.Path(f"/proc/{self.pid()}/task").iterdir():
+            try:
+                if (t / "comm").read_text().strip() == "Server thread":
+                    found.append([int(n) for n in (t / "schedstat").read_text().split()])
+            except OSError:  # it ended
+                pass
+        # threads it started and nobody named go by its name too: it is the one that worked most
+        return max(found)[1] / 1e6 if found else 0
 
     def ready(self):
         """What a scene needs before it begins."""
@@ -196,12 +209,16 @@ def run(scene, args, label):
 
 # --- tables
 
+def waited(r):
+    return f", {r['mark']['queued']:.2f} no free core" if "queued" in r.get("mark", {}) else ""
+
+
 def detail(rows, least=.02):
     for r in rows:
         if not r["ticks"]:
             print(f"\n{r['name']}: no zentix.Tick in it (a recording of an older build, or not of a server)")
             continue
-        print(f"\n**{r.get('scene', '')} {r['name']}**: {r['ticks']:.0f} ticks in {r['seconds']:.0f} s; {r['avg']:.2f} ms a tick ({r['cpu']:.2f} of them work), 95 % {r['p95']:.1f}, 99 % {r['p99']:.1f}, worst {r['worst']:.0f}, "
+        print(f"\n**{r.get('scene', '')} {r['name']}**: {r['ticks']:.0f} ticks in {r['seconds']:.0f} s; {r['avg']:.2f} ms a tick ({r['cpu']:.2f} of them work, {r['collectedInTick']:.2f} memory collected{waited(r)}), 95 % {r['p95']:.1f}, 99 % {r['p99']:.1f}, worst {r['worst']:.0f}, "
               f"{r['over50']:.0f} over 50 ms; allocated {r['allocatedMb'] / max(1, r['seconds']):.0f} MB/s; {r['pauses']:.0f} collections, {r['pausedMs']:.0f} ms, longest {r['longestPause']:.0f}; heap after them {r['heapAfterMb']:.0f} MB; {r['mark']['chunks'] + " chunks loaded at the end; " if "mark" in r else ""} {r['samples']:.0f} samples"
               + (f"; {100 * r['cut']:.0f} % of the stacks are cut short and may stand in a wrong line (-XX:FlightRecorderOptions=stackdepth=200)" if r["cut"] > .05 else ""))
         print("| system | ms a tick | stands and waits | between ticks | on other threads, % | allocated, MB/s | what holds it |\n|---|---|---|---|---|---|---|")
@@ -216,7 +233,7 @@ def detail(rows, least=.02):
             print(f"| {n} | {get('systems'):.2f} | {get('waits'):.2f} | {get('between'):.2f} | {100 * get('background'):.0f} | {heap:.1f} | " + "; ".join(f"{m} {100 * c / max(1e-9, main['cost']):.0f} %" for m, c in list(main["methods"].items())[:4]) + " |")
         print("Cores: " + ", ".join(f"{k} {v:.2f}" for k, v in list(r["cores"].items())[:8] if v > .005))
         for s in r["slowest"][:3]:
-            print(f"- {s['ms']:.0f} ms ({s['cpu']:.0f} of work, {s['stood']:.0f} stood waiting) at {s['at']:.0f} s: " + "; ".join(s["held"]))
+            print(f"- {s['ms']:.0f} ms ({s['cpu']:.0f} of work, {s['stood']:.0f} stood waiting, {s['collected']:.0f} memory collected) at {s['at']:.0f} s: " + "; ".join(s["held"]))
         for name, p in r.get("sent", {}).items():
             print(f"- {name} was sent {p['mb']:.2f} MB, {p['worstKb']:.0f} KB in the worst second: " + ", ".join(f"{k} {b:.2f}" for k, b in p["most"].items()))
 
