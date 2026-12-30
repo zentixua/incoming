@@ -124,8 +124,13 @@ class BallExposureTest {
         String meter = Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/fx/layer/BallMeter.java"));
         assertTrue(meter.contains("GL30C.GL_R32F, W, H, 0, GL11C.GL_RED, GL11C.GL_FLOAT, null)"), "the picture");
         assertTrue(meter.contains("glReadPixels(0, 0, W, H, GL11C.GL_RED, GL11C.GL_FLOAT, 0)"), "its reading");
-        assertTrue(meter.indexOf("GL_PIXEL_PACK_BUFFER, onCard") < meter.indexOf("glReadPixels(") && meter.indexOf("glReadPixels(") < meter.indexOf("glCopyBufferSubData("), "to the card first");
-        String after = meter.substring(meter.indexOf("void arrived()"));
+        String air = Files.readString(Path.of("effects/src/scene/java/ua/zentix/scene/light/PackAir.java"));
+        assertTrue(air.contains("sheet(GL11C.GL_RGBA8, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE)") && air.contains("glReadPixels(0, 0, W, H, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, 0)"), "a pack's air, its light");
+        assertTrue(air.contains("sheet(GL30C.GL_R32F, GL11C.GL_RED, GL11C.GL_FLOAT)") && air.contains("glReadPixels(0, 0, W, H, GL11C.GL_RED, GL11C.GL_FLOAT, 4L * W * H)"), "and its distance");
+        String read = Files.readString(Path.of("effects/src/scene/java/ua/zentix/scene/view/Readback.java"));
+        assertTrue(read.indexOf("GL_PIXEL_PACK_BUFFER, onCard") < read.indexOf("pixels.run()") && read.indexOf("pixels.run()") < read.indexOf("glCopyBufferSubData("), "to the card first");
+        for (String user : new String[]{meter, air}) assertTrue(!user.contains("glMapBufferRange(") && user.contains("Readback("), "one reader for both");
+        String after = read.substring(read.indexOf("void arrived("));
         assertTrue(after.indexOf("if (b == null)") >= 0 && after.indexOf("if (b == null)") < after.indexOf("glMapBufferRange("), "mapped anew only where it is not mapped for good");
     }
 

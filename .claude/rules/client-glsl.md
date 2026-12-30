@@ -24,6 +24,9 @@ inside Veil's jar inside Sable's). Failures show only in game, never in AMD's co
 - Every `uniform` of a `core` program is declared in its JSON and the JSON has nothing extra (except `sampler3D`, whose
   layer the engine sets): the engine does not set undeclared uniforms, so a map forgotten in one pass reads another
   texture or zero.
+- Veil puts the new program in place of ours inside `ShaderInstance.apply`, or at a frame's end, at the start and again as a world comes: what was written into the program before is lost, and the
+  driver has to finish it once more. So a program of ours is an `OwnShader`: it writes the units of samplers the game does not bind (`LayerUnits`) after `apply`, never who draws, and the
+  warm-up repeats a pass whose program was replaced. A `sampler3D` left on unit 0 beside a flat one: the draw is refused (`LayerUnitsTest`). Check: `JAVA_TOOL_OPTIONS=-Dincoming.gl.errors=true tools/sandbox.sh start --beside create,sable`: no `GL ERROR` in the log.
 - `ShaderSourceTest` checks the rules above and `veilPrintsEveryProgram` runs every program through
   `GlslParser.parse(…).toSourceString()` (glsl-processor is in the tests): do the same to see what a shader became.
 - Write float literals in `clamp` and `mix`: the language allows an int there, and Mesa (the cloud) takes `clamp(f, 0, 1.0)`,
