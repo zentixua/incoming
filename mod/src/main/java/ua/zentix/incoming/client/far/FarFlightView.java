@@ -213,6 +213,9 @@ public final class FarFlightView {
         /** Engine whose jet strikes ground ({@link LaunchJet#column}). */
         @Nullable
         Motor jetMotor;
+        /** What that jet strikes, and the dust its column has in the air this tick, kg ({@link LaunchJet#columnDust}). */
+        GroundMaterial under = GroundMaterial.STONE;
+        double dust;
         /**
          * Projectile path length from start to {@link #cursor} tick, m, and bright flame length there (core and
          * afterburning, {@link Flame#flame}; no flame — 0): how far trail points remain in plume
@@ -405,11 +408,16 @@ public final class FarFlightView {
      * that is behind it through.
      */
     private static double share(Trail style, double speed, double[] p) {
+        return share(style, speed, p[1], Math.sqrt(sq(p[0] - from.x) + sq(p[1] - from.y) + sq(p[2] - from.z)), cell, air);
+    }
+
+    /** The same at the world height {@code y}, {@code far} m from the eye, where the volume's cells are {@code cell} m a metre from it. */
+    public static double share(Trail style, double speed, double y, double far, double cell, Air air) {
         if (cell == Double.POSITIVE_INFINITY) return 0;
-        double u = air.speed(p[1]), inv = style.inverseSpeed(speed, u);
-        TrailModel.look(style, GROWN, inv, 0, u, TrailModel.excess(p[1], air), TrailModel.riseScale(style, inv, air.brunt()), air.brunt(), air.stability(), WIDE);
+        double u = air.speed(y), inv = style.inverseSpeed(speed, u);
+        TrailModel.look(style, GROWN, inv, 0, u, TrailModel.excess(y, air), TrailModel.riseScale(style, inv, air.brunt()), air.brunt(), air.stability(), WIDE);
         double body = body(WIDE[1]); if (body == 0) return 0;
-        double cells = 2.355 * WIDE[4] / Math.max(.5, cell * Math.sqrt(sq(p[0] - from.x) + sq(p[1] - from.y) + sq(p[2] - from.z)));
+        double cells = 2.355 * WIDE[4] / Math.max(.5, cell * far);
         return body * smooth((cells - FEW) / (MANY - FEW));
     }
 
@@ -446,7 +454,7 @@ public final class FarFlightView {
                 // of what the ground takes, the jet that carries it there hangs in the air when the nozzle is gone
                 double kept = f.impinging ? LaunchJet.pointMatter(f.share, f.jetMotor == null ? 0 : LaunchJet.column(f.jetMotor, POS[1] - f.struck, inverse)) : 1;
                 MatterGame.trail(motor, POS[0], POS[1], POS[2], new Vec3(POS[0] - from[0], POS[1] - from[1], POS[2] - from[2]), jet, dt / 20, 2 * style.sigma0(), laid * own,
-                        kept, g, Math.max(0, FlightTracks.now() - t) + (long) dt - 1, f.owner * 31L + t);
+                        kept, g, f.under, f.impinging ? f.dust / n : 0, Math.max(0, FlightTracks.now() - t) + (long) dt - 1, f.owner * 31L + t);
             }
             System.arraycopy(POS, 0, f.pour[k], 0, 3);
         }
@@ -511,7 +519,11 @@ public final class FarFlightView {
         Trail trail = stage.trail();
         double speed = f.track.velocity(t).length() * 20, inverse = trail == null ? 0 : trail.inverseSpeed(speed, air.speed(NOZZLE[1]));
         double lands = trail == null ? 1 : LaunchJet.lands(LaunchJet.column(motor, NOZZLE[1] - ground, inverse), inverse * speed);
-        MatterGame.jet(motor, NOZZLE[0], NOZZLE[1], NOZZLE[2], f.track.velocity(t), fwd.scale(-1), ground, struck != null ? struck : GroundMaterial.STONE, lands, Math.max(0, FlightTracks.now() - t));
+        // nor is its dust: that of the volume's share, for the tube has none
+        double own = trail == null ? 0 : share(trail, speed, NOZZLE), column = own > 0 ? LaunchJet.column(motor, NOZZLE[1] - ground, inverse) : 0;
+        f.under = struck != null ? struck : GroundMaterial.STONE;
+        f.dust = LaunchJet.columnDust(motor, share, column, inverse * speed * own) / 20;
+        MatterGame.jet(motor, NOZZLE[0], NOZZLE[1], NOZZLE[2], f.track.velocity(t), fwd.scale(-1), ground, f.under, lands, LaunchJet.lands(column, inverse * speed * own), Math.max(0, FlightTracks.now() - t));
         f.impinging = true;
         f.share = share;
         f.struck = ground;

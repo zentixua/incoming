@@ -25,6 +25,30 @@ public final class Jets {
     public record Nozzle(double age, double x, double y, double z, double jx, double jy, double jz, double thrust) {}
 
     /**
+     * What a motor's jet does to the ground during one tick, its nozzle on the way from {@code a} to {@code b}, heights over the ground; {@code lands}: share of the smoke going there that
+     * its trail has not laid in the air on the way; {@code dust}: of the dust it raises, the same ({@link LaunchJet#columnDust}). Its heat and its push stay whole; the part in the air is the trail's.
+     */
+    public static MatterSource struck(Motor motor, Nozzle a, Nozzle b, Ground ground, double lands, double dust) {
+        MatterSource s = of(motor, List.of(a, b), ground, 0, motor.exitRadius(), 3);
+        return new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).map(e -> new Emitter(struck(e.total(), lands, dust), e.keys(), e.dust(), e.uneven(), e.seed())).toList(), null);
+    }
+
+    /** The same with the share {@code k} of a motor's smoke and {@code dust} of the dust. */
+    private static Amounts struck(Amounts a, double k, double dust) {
+        return new Amounts(a.soot() * k, a.fine() * dust, a.coarse() * dust, a.mist() * k, a.grains(), a.heat(), a.gas(), a.pushX(), a.pushY(), a.pushZ(), a.outward());
+    }
+
+    /**
+     * What a motor's trail is while its nozzle goes from {@code a} to {@code b}, that {@code high} m over the ground (NaN: not known); {@code share}: of all the motor gives. Far over the ground for the law of what that takes: its share is taken off already.
+     * {@code dust}: kg of {@code ground}'s among it ({@link LaunchJet#columnDust}).
+     */
+    public static MatterSource trail(Motor motor, Nozzle a, Nozzle b, double radius, double share, double high, Ground ground, double dust, long seed) {
+        Amounts lifted = ground.matter.loose ? ground.dust(dust * Grains.MIX_FINE, dust * Grains.MIX_COARSE) : Amounts.heat(0);
+        MatterSource s = of(motor, List.of(a, b), ground, -1e6, radius, seed, b.jy < 0 && high > 0 ? high / -b.jy : Double.MAX_VALUE);
+        return new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() != Shape.Kind.DISC).map(e -> new Emitter(e.total().times(share).plus(lifted), e.keys(), e.dust(), .5, e.seed())).toList(), null);
+    }
+
+    /**
      * Matter of {@code motor} along {@code path}, over ground {@code ground} at height {@code floor}; {@code radius}: of the trail as its
      * matter leaves the flame, m (twice {@code TrailModel.Trail.sigma0}).
      */

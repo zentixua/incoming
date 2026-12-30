@@ -17,6 +17,7 @@ import ua.zentix.blast.law.Thermal;
 import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.plume.Smoke;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
+import ua.zentix.incoming.client.fx.smoke.LaunchJet;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.FuelPool;
@@ -83,6 +84,26 @@ class MatterSourceTest {
         assertEquals(soot[0], soot[1], 1e-9); assertEquals(soot[0], soot[2], 1e-9);
         assertEquals(-4, low[1], 0.01, "down to the ground and not past it");
         assertTrue(low[2] < -4, "free, it runs further: " + low[2]);
+    }
+
+    /**
+     * What an ICBM's jet leaves in the air over a loose pad is of the cloud it raises there: clean smoke at the column's foot stood in the brown cloud as a grey-blue veil. The dust is raised once, wherever it hangs, and there is less of it the higher the missile is.
+     */
+    @Test
+    void aColumnsFootIsOfTheCloudRoundIt() {
+        var stage = ua.zentix.incoming.client.ClientWeaponSpec.of(ua.zentix.incoming.strike.WeaponType.NUKE).airframe(false).far().stage(ua.zentix.incoming.entity.FlightPhase.BOOST); Motor motor = stage.motor();
+        double[][] flight = {{20, 25}, {37, 34}, {52, 41}, {85, 52}, {119, 61}, {250, 90}}; double last = Double.MAX_VALUE;       // height, m, and speed there, m/s
+        for (double own : new double[]{1, .4}) for (double[] f : flight) {
+            double inverse = stage.trail().inverseSpeed(f[1], 5), laid = inverse * f[1], share = LaunchJet.groundShare(motor, f[0], -1), column = LaunchJet.column(motor, f[0], inverse); double way = f[1] / 20;
+            Amounts low = Jets.struck(motor, new Jets.Nozzle(0, 0, f[0] - way, 0, 0, -1, 0, 1), new Jets.Nozzle(.05, 0, f[0], 0, 0, -1, 0, 1), Ground.TURF, LaunchJet.lands(column, laid), LaunchJet.lands(column, laid * own)).total(),
+                    air = Jets.trail(motor, new Jets.Nozzle(0, 0, -way, 0, 0, -1, 0, 1), new Jets.Nozzle(.05, 0, 0, 0, 0, -1, 0, 1), 5, laid * own * LaunchJet.pointMatter(share, column), f[0], Ground.TURF, LaunchJet.columnDust(motor, share, column, laid * own) / 20, 1).total();
+            // the ground's part is taken over the tick, in its middle the missile is half a tick lower
+            double raised = Ground.TURF.matter.loose ? Ground.TURF.dust(LaunchJet.DUST_PER_KG * motor.exhaust() * .05 * Grains.MIX_FINE, 0).fine() : 0;
+            assertEquals(raised * share, low.fine() + air.fine(), .06 * raised, "dust raised once at " + f[0] + " m");
+            if (own < 1) continue;
+            double mix = air.fine() / air.mist(); if (f[0] < 60) assertEquals(raised / (motor.smokeFlow() * .05 * CloudModel.DROP_K), mix, .15 * mix, "as brown as the cloud at " + f[0] + " m");
+            assertTrue(mix <= last * 1.001, "cleaner with height"); last = mix; if (f[0] > 240) assertEquals(0, mix, 1e-9, "clean past the ground's reach");
+        }
     }
 
     /** Walls a nuclear wave breaks give dust of the wave's own colour: pale as a crater's it stood over the houses as white cotton. */

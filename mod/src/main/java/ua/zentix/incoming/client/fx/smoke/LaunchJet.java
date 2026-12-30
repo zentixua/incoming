@@ -78,6 +78,15 @@ public final class LaunchJet {
         return 1 - column * Math.clamp(laid, 0, 1);
     }
 
+    /**
+     * Dust in a second of the column left in the air, kg: the jet draws in the cloud it raises round itself, so what hangs of it has as much dust to its smoke as the ground cloud has, and what the ground no longer strikes has none (est.); the ground's part
+     * gives that much less ({@link #lands} with {@code laid} of the matter engine's share alone). With all of it at the ground the column's foot was clean smoke in the shade, a grey-blue veil in a brown cloud.
+     * {@code ground}: {@link #groundShare}.
+     */
+    public static double columnDust(Motor motor, double ground, double column, double laid) {
+        return DUST_PER_KG * motor.exhaust() * ground * (1 - lands(column, laid));
+    }
+
     /** Variable-density diameter d′ = d·√(ρ_exit/ρ) of all nozzles together, m (Chen, Rodi 1980; Thring, Newby 1953). */
     static double diameter(Motor motor) {
         return 2 * motor.exitRadius() * Math.sqrt(motor.nozzles() * motor.exitDensity() / CloudModel.RHO);
