@@ -528,8 +528,7 @@ public final class DhGameTests {
 
     /**
      * An under-generated chunk without blocks on the disk (at the edge of the explored world there are thousands of such: the beginnings of structures, biomes) -
-     *  is the same as there is no chunk: its square is still generated and released. Chunk - the beginning of structures in memory, unloaded by
-     *  vanilla onto the disk itself. The server moves at the pace of the game.
+     *  is the same as there is no chunk: its square is still generated and released. Chunk - the beginning of structures in memory, put on the disk by the test. The server moves at the pace of the game.
      */
     @GameTest(template = "range", timeoutTicks = 2400, batch = "dh_far_zone_proto", skyAccess = true, manualOnly = true)
     public static void farZoneTakesProtoWithoutBlocks(GameTestHelper h) {
@@ -540,6 +539,8 @@ public final class DhGameTests {
         ChunkAccess proto = level.getChunk(c.x, c.z, ChunkStatus.STRUCTURE_STARTS, true);
         h.assertTrue(proto.getPersistedStatus() == ChunkStatus.STRUCTURE_STARTS, "chunk already " + proto.getPersistedStatus());
         for (LevelChunkSection s : proto.getSections()) h.assertTrue(s.hasOnlyAir(), "the beginnings of structures have blocks");
+        // written here: the server of the tests leaves half-made chunks off the disk (mixin/ChunkMapMixin)
+        ua.zentix.incoming.util.RegionFiles.write(level, c, net.minecraft.world.level.chunk.storage.ChunkSerializer.write(level, proto)).join();
         long[] lods0 = FarLods.get(level).stats(), zone0 = FarLods.get(level).zoneStats();
         DhUpdates.testSink(level, (l, chunk) -> {});
         FarLods.testViewer(level, c);
@@ -551,8 +552,9 @@ public final class DhGameTests {
         boolean[] requested = {false}, full = {false};
         h.onEachTick(() -> {
             if (!requested[0]) {
-                // wait for vanilla to unload it (and write it to disk)
+                // wait for vanilla to unload it
                 if (level.getChunkSource().chunkMap.getVisibleChunkIfPresent(c.toLong()) != null) return;
+                h.assertTrue(level.getChunkSource().chunkMap.read(c).join().map(t -> t.getString("Status").endsWith("structure_starts")).orElse(false), "no half-made chunk on the disk");
                 FarLods.request(level, c.toLong(), true);
                 requested[0] = true;
             }

@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Sea;
 import ua.zentix.incoming.client.ClientWeaponSpec;
+import ua.zentix.incoming.client.far.FarFlightView;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.fx.plume.Flame;
 import ua.zentix.incoming.client.fx.plume.FlameModel;
@@ -21,6 +22,7 @@ import org.joml.Quaternionf;
 import ua.zentix.incoming.client.fx.Exhaust;
 import ua.zentix.incoming.defense.InterceptorSpec;
 import ua.zentix.incoming.entity.InterceptorEntity;
+import ua.zentix.scene.view.FxViews;
 
 /**
  * SAM missile: model ({@link WeaponModels.Mesh#INTERCEPTOR_BODY}, nose along +Z) rotated by heading and pitch,
@@ -34,6 +36,8 @@ public class InterceptorRenderer extends EntityRenderer<InterceptorEntity> {
 
     @Override
     public void render(InterceptorEntity e, float entityYaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
+        // till its first point on the path the far view still draws it (StrikeProjectileRenderer)
+        if (!FxViews.secondary(entityRenderDispatcher.camera) && FarFlightView.draws(e.getUUID(), partialTick)) return;
         float yaw = Mth.rotLerp(partialTick, e.yRotO, e.getYRot()), pitch = Mth.lerp(partialTick, e.xRotO, e.getXRot());
         Quaternionf rotation = new Quaternionf().rotationYXZ(-yaw * Mth.DEG_TO_RAD, pitch * Mth.DEG_TO_RAD, 0);
         pose.pushPose();

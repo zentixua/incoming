@@ -263,11 +263,6 @@ public final class PallField {
         return columns[i];
     }
 
-    /** Node i's dust over hard ground relative to soil. */
-    double paved(int i) {
-        return paved[i];
-    }
-
     /**
      * The detonation's clock ({@code NukeClock}) for real client ticks since detonation, in ticks: real through the show,
      * the world clock after ({@code ClientNuclear.Active}). Fire, its smoke and its light follow it; dust and spray do not.
@@ -476,18 +471,9 @@ public final class PallField {
 
     /**
      * The smoke parcels along the wind at one moment ({@link SmokeParcels}): strength per node (travel j/(BINS − 1) of
-     * {@code length}, blocks), the axis length, and the first and last drawn node (−1: none).
+     * {@code length}, blocks), the axis length, and whether any is left.
      */
-    record Band(double ticks, float[] carried, double length, int first, int last) {
-        boolean drawn() {
-            return last >= 0;
-        }
-
-        /** Travel of node j's parcel past the fire zone's downwind edge, blocks. */
-        double at(int j) {
-            return length * j / (BINS - 1);
-        }
-
+    record Band(double ticks, float[] carried, double length, boolean drawn) {
         /** Strength of the parcel that has travelled {@code along} blocks, linear between nodes. */
         double strength(double along) {
             if (length <= 0) return carried[0];
@@ -505,22 +491,33 @@ public final class PallField {
         Band b = band;
         if (b != null && b.ticks == ticks) return b;
         float[] v = new float[BINS];
-        int first = -1, last = -1;
+        boolean drawn = false;
         double length = 0;
         if (fireReach > 0) {
             SmokeParcels.Clock c = parcelClock.apply(ticks);
             length = d.blocks(smoke.length(c));
             for (int j = 0; j < BINS; j++) {
                 v[j] = (float) smoke.carried(SmokeParcels.node(j, smoke.length(c)), c);
-                if (v[j] > 0) {
-                    if (first < 0) first = j;
-                    last = j;
-                }
+                drawn |= v[j] > 0;
             }
         }
-        b = new Band(ticks, v, length, first, last);
+        b = new Band(ticks, v, length, drawn);
         band = b;
         return b;
+    }
+
+    /** The smoke parcel over a point: its place at the fires that fed it (blocks from ground zero; {@code r} — share of {@link #reach}) and its strength. */
+    private record Parcel(double x, double z, double r, double strength) {}
+
+    /** The parcel over (dx, dz) from ground zero: the fire zone's haze shifted downwind and widened. */
+    private Parcel parcel(double dx, double dz, double ticks) {
+        Band b = band(ticks);
+        double ux = Math.cos(d.windDir()), uz = Math.sin(d.windDir());
+        // the band's axis abreast of the point; the newest parcel over it, by its travel past the zone's downwind edge
+        double down = dx * ux + dz * uz, along = Math.max(0, Math.min(b.length, down));
+        double travel = Math.max(0, Math.min(b.length, down - fireReach)), widen = widen(travel);
+        double x = (dx - ux * along) / widen, z = (dz - uz * along) / widen;
+        return new Parcel(x, z, Math.hypot(x, z) / reach, b.strength(travel));
     }
 
     /** Widening of the parcel at shift {@code along} blocks ({@link SmokeParcels#widen}). */
@@ -652,18 +649,11 @@ public final class PallField {
             sprayTop = Math.max(v[1], 1);
         }
         if (fireReach > 0) {
-            // the smoke parcel over the point: the fire zone's haze shifted downwind and widened, at its strength
-            Band b = band(ticks);
-            double ux = Math.cos(d.windDir()), uz = Math.sin(d.windDir());
-            // the band's axis abreast of the point; the newest parcel over it, by its travel past the zone's downwind edge
-            double down = dx * ux + dz * uz, along = Math.max(0, Math.min(b.length, down));
-            double travel = Math.max(0, Math.min(b.length, down - fireReach)), widen = widen(travel);
-            double sx = (dx - ux * along) / widen, sz = (dz - uz * along) / widen, uh = Math.hypot(sx, sz) / reach;
-            if (uh < 1) {
-                haze(bin(uh * reach), ticks, v);
-                double carried = b.strength(travel);
-                if (v[0] > 0 && carried > 0) {
-                    haze = v[0] * carried * (1 - water.at(sx, sz)) * edge(uh);
+            Parcel p = parcel(dx, dz, ticks);
+            if (p.r < 1) {
+                haze(bin(p.r * reach), ticks, v);
+                if (v[0] > 0 && p.strength > 0) {
+                    haze = v[0] * p.strength * (1 - water.at(p.x, p.z)) * edge(p.r);
                     hazeTop = Math.max(v[1], 1);
                 }
             }
@@ -697,16 +687,11 @@ public final class PallField {
             }
         }
         if (fireReach > 0) {
-            Band b = band(ticks);
-            double ux = Math.cos(d.windDir()), uz = Math.sin(d.windDir());
-            // the band's axis abreast of the point; the newest parcel over it, by its travel past the zone's downwind edge
-            double down = dx * ux + dz * uz, along = Math.max(0, Math.min(b.length, down));
-            double travel = Math.max(0, Math.min(b.length, down - fireReach)), widen = widen(travel);
-            double sx = (dx - ux * along) / widen, sz = (dz - uz * along) / widen, uh = Math.hypot(sx, sz) / reach;
-            if (uh < 1) {
-                int i = bin(uh * reach);
-                double haze = age(i, ticks) > 0 ? 0.8 * fire[i] * b.strength(travel) * edge(uh) : 0;
-                if (haze > ash) ash = Math.max(ash, haze * (1 - water.at(sx, sz)));
+            Parcel p = parcel(dx, dz, ticks);
+            if (p.r < 1) {
+                int i = bin(p.r * reach);
+                double haze = age(i, ticks) > 0 ? 0.8 * fire[i] * p.strength * edge(p.r) : 0;
+                if (haze > ash) ash = Math.max(ash, haze * (1 - water.at(p.x, p.z)));
             }
         }
         return Math.min(1, ash);

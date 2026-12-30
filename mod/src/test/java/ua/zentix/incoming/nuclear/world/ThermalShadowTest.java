@@ -1,12 +1,10 @@
 package ua.zentix.incoming.nuclear.world;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.core.Direction;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.GameRegistries;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.flash.FlashChar;
 
@@ -29,9 +27,7 @@ class ThermalShadowTest {
     @BeforeAll
     static void boot() {
         // RuinPlanner and FlashChar hold block states
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
-        Bootstrap.bootStrap();
+        GameRegistries.start();
     }
 
     private static Vec3 ground(double x) {
