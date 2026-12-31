@@ -356,7 +356,7 @@ public final class MatterPicture {
     }
     void turns(double[] was) { for (int i = 0; i < 2; i++) { Turns t = pairs[i].turns; t.ended = (int) was[3 * i]; t.gone = was[3 * i + 1]; t.rate = was[3 * i + 2]; } for (int i = 0; i < drawn.length; i++) drawn[i] = (float) was[6 + i]; }
     /** Seconds a phase of the first lives: as long as a cloud keeps its face (presentation). */
-    static final double LONG = 3.2;
+    static final double LONG = Double.parseDouble(System.getProperty("lab.long", "3.2"));
     /** {@code node.glsl}. */
     private static final double SPREAD = .85;
 
@@ -367,7 +367,7 @@ public final class MatterPicture {
      */
     static double life(double speed, double size) {
         double violent = Math.max(speed / 25, size > 0 ? speed / Math.max(size, 5) / 1.4 : 0);       // mist alone has no such height
-        return Math.clamp(.4 / (violent * violent), .4, LONG);
+        return Math.clamp(.4 / (violent * violent), Math.min(.4, LONG), LONG) * Double.parseDouble(System.getProperty("lab.short", "1"));
     }
 
     /** Cells seen from the eye under this angle, rad, have lumps small enough to turn by themselves: twice the MEDIUM setting's. */

@@ -51,6 +51,7 @@ final class LabScenes {
         }
         if (scene.equals("cell")) { w.box(-6, 0, -6, 7, 12, 7, 2); w.box(-4, 0, -4, 5, 4, 5, 0); }           // the strike goes off inside: a closed room under 8 m of stone, as the sandbox's "sealed"
         if (scene.equals("door")) { w.box(-5, 0, -5, 6, 5, 6, 2); w.box(-4, 0, -4, 5, 4, 5, 0); w.box(5, 0, 0, 6, 2, 1, 0); }      // the same in a house that still stands, its door open
+        if (scene.equals("vent")) { w.box(-4, -10, -4, 5, -5, 5, 0); w.box(0, -5, 0, 2, 0, 2, 0); }               // a charge went off under the ground and a hole two wide was dug down to it: a small thick stream comes out of it
         if (scene.equals("shut")) { w.box(10, 0, -6, 22, 7, 3, 2); w.box(11, 2, -5, 21, 6, 2, 0); }             // sealed, over the side of a brick of every level; the room is the most air of the cells of 4 m under its roof
         return w;
     }
@@ -746,6 +747,7 @@ final class LabScenes {
             case "inside" -> scene.equals("shut") ? new float[]{20.5f, 3.6f, 1.2f, 11, 4, -2, 80} : house ? new float[]{15, 1.6f, 3, 24, 2.5f, 8, 75} : new float[]{5, 1.6f, -9, 40, 8, 30, 75};
             case "room" -> new float[]{23.5f, 1.6f, 12.2f, 18, 1.8f, 9, 75};
             case "pit" -> new float[]{4, 4, -7, 12, -4, 1, 60};
+            case "vent" -> new float[]{6, 2, -9, 2, 3.5f, 1, 60};
             case "top" -> new float[]{30, 70, -40, 6, 0, 0, 60};
             default -> throw new IllegalArgumentException(name);
         };
@@ -817,15 +819,15 @@ final class LabScenes {
     static void fire(File out, Map<String, String> set) throws Exception {
         words(set, "fire state scene slots width sparse from seconds view fps ends blind");
         boolean camp = set.getOrDefault("fire", "oil").equals("campfire"), strike = set.containsKey("weapon"); LabState.Head h = set.containsKey("state") ? LabState.head(new File(set.get("state"))) : null; String scene = h != null ? h.scene() : set.getOrDefault("scene", "turf");
-        LabWorld w = h != null || strike ? world(scene) : new LabWorld(-64, -64, 128, 128, -8, 24); w.game = true; MatterLab lab = new MatterLab(w, h != null ? h.slots() : (int) f(set, "slots", MatterSettings.MEDIUM.bricks()), out); lab.ends = f(set, "ends", 0); lab.blind = f(set, "blind", 0) > 0;
+        boolean vent = scene.equals("vent"); LabWorld w = h != null || strike || vent ? world(scene) : new LabWorld(-64, -64, 128, 128, -8, 24); w.game = true; MatterLab lab = new MatterLab(w, h != null ? h.slots() : (int) f(set, "slots", MatterSettings.MEDIUM.bricks()), out); lab.ends = f(set, "ends", 0); lab.blind = f(set, "blind", 0) > 0;
         lab.width = (int) f(set, "width", 480); lab.height = lab.width * 9 / 16; MatterEngine e = lab.engine; if (h != null) LabState.load(e, new File(set.get("state"))); e.picture.sparse = (int) f(set, "sparse", e.picture.sparse);
         double from = h != null ? e.time() : f(set, "from", 3), all = from + f(set, "seconds", 6); int fps = (int) f(set, "fps", 30);
-        float[] c = strike ? camera(scene, set.getOrDefault("view", "mid"), 0) : camp ? new float[]{3, 1.7f, -13, 2, 5, 0, 65} : new float[]{0, 1.6f, -25, 1.5f, 5, 0, 40};
+        float[] c = strike || vent ? camera(scene, set.getOrDefault("view", vent ? "vent" : "mid"), 0) : camp ? new float[]{3, 1.7f, -13, 2, 5, 0, 65} : new float[]{0, 1.6f, -25, 1.5f, 5, 0, 40};
         LabPlay play = new LabPlay(lab, new Vec3(c[0], c[1], c[2])); play.air.windX = camp ? 1.2f : 3; play.air.windZ = camp ? .3f : 1;
-        if (strike) { w.ground = LabStrikes.land(set).dust; new LabStrikes(set, w, scene.equals("house")).give(play, 0, 0); } else play.at(0, () -> play.matter.add(camp ? LabExamples.campfire(all + 1, 3) : LabExamples.oil(all + 1, 7), Vec3.ZERO, 0, 0, 0).steady());
+        if (strike) { w.ground = LabStrikes.land(set).dust; new LabStrikes(set, w, scene.equals("house")).give(play, 0, 0); } else play.at(0, () -> play.matter.add(camp ? LabExamples.campfire(all + 1, 3) : LabExamples.oil(all + 1, 7), vent ? new Vec3(1, -6, 1) : Vec3.ZERO, vent ? -10 : 0, 0, 0).steady());
         play.begin(0, 0, 0); while (play.time() < from - 1e-3) play.unseen();
         // a pool's smoke needs some seconds to the left edge: until then nothing touches the ground and the sky there, so nothing may change
-        boolean bare = !camp && !strike && h == null; java.awt.image.BufferedImage first = null; double start = play.time(); int n = 0;
+        boolean bare = !camp && !strike && !vent && h == null; java.awt.image.BufferedImage first = null; double start = play.time(); int n = 0;
         for (; start + n / (double) fps < all; n++) {
             var i = play.frame(start + n / (double) fps, c, 1); if (play.came) System.out.println("frame " + n + " bricks " + java.util.Arrays.toString(e.bricksByLevel()));
             if (bare && first == null) first = i; else if (bare && e.time() < 3) for (int y = 0; y < lab.height; y++) for (int x = 0; x < lab.width / 16; x++) if (i.getRGB(x, y) != first.getRGB(x, y)) throw new IllegalStateException("frame " + n + ": untouched ground or sky changes at " + x + ", " + y);
