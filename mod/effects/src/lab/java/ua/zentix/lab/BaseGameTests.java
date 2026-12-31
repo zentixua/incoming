@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -72,6 +73,16 @@ public final class BaseGameTests {
     private static void is(GameTestHelper t, Block b, Material m) {
         BlockFacts f = BlockFacts.of(b.defaultBlockState());
         t.assertTrue(f.material() == m, b + " is " + f.material().name() + ", not " + m.name());
+    }
+
+    /** What the game does while a tick has time for it had minutes here: the schedule of a server that ticks without pauses ran ahead of the clock. */
+    @GameTest(template = "pad", batch = "clock")
+    public static void aTickHasTheTimeOfOneTick(GameTestHelper test) {
+        test.runAfterDelay(90, () -> {
+            long left = test.getLevel().getServer().getNextTickTime() - Util.getNanos();
+            test.assertTrue(left <= 50_000_000, "this tick has " + left / 1_000_000 + " ms");
+            test.succeed();
+        });
     }
 
     /** A library alone gives a server no command: a mod asks for it. */

@@ -63,6 +63,7 @@ public final class GroundWave {
                 double spray = sprays[i] = SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind);
                 Amounts a = g == Ground.WATER ? Amounts.matter(0, spray, 0, 0) : g.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE);
                 double loose = g == Ground.TURF ? litter : g == Ground.SOIL ? litter * bared : g == Ground.WATER ? litter * SHORE : 0;
+                loose = Math.max(loose, left(top[i]) * (g == Ground.WATER ? SHORE : 1) - a.fine() - a.coarse());
                 int k = g.ordinal();
                 fine[k][i] = a.fine() + loose * HANGS;
                 coarse[k][i] = a.coarse() + loose * (1 - HANGS);
@@ -97,6 +98,12 @@ public final class GroundWave {
      * millimetre of ground. Most of it is coarse and falls within a minute; share {@code HANGS} is the haze that stays: an eye in it sees 10 to 30 m for the first half minute, as there.
      */
     static final double LITTER = 15, HANGS = .3;
+    /**
+     * Depth from above of the dust a wall {@code crest} m high leaves on any ground at least. presentation: what is drawn as a wall is there when it has passed. By the law of what breaks the dust ends far sooner than the wall: 4 km from 20 kt one of ten metres went by
+     * and left grass. No more than {@link #MOST_LEFT}: near a burst and by a great one the law gives more; a wall as low as grass leaves none.
+     */
+    static double left(double crest) { double x = Math.clamp((crest - 2) / 6, 0, 1); return Math.min(LEAVES * crest, MOST_LEFT) * x * x * (3 - 2 * x); }
+    private static final double LEAVES = .25, MOST_LEFT = 5;
     /** presentation: so much of that the wave still carries where it has come from land over a lake or a river. With the spray alone, a fifth of a meadow's dust, the wall over water had holes and blue water shone through it. */
     static final double SHORE = .8;
     /** presentation: so many metres out over water the wall still has the dust of the shore, and after as many more it is all spray. So a lake is crossed as earth: a white cloud stood beside the dark wall over its shores. */

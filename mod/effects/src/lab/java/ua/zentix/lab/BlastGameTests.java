@@ -730,7 +730,7 @@ public final class BlastGameTests {
         // seen as they fall out: the fire and the TNT that lit take them later, as in the plain game. The laws work beside the ticks, which here do not wait
         // for the clock: with another test's laws before them in the queue the chest stood for hundreds of ticks
         for (int t = 5; t < 1990; t++) test.runAfterDelay(t, () -> {
-            WorkBudget.background(() -> 0).join();     // the queue before it is through
+            WorkBudget.background("blast", () -> 0).join();     // the queue before it is through
             int n = 0;
             for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, round)) if (i.getItem().is(Items.DIAMOND)) n += i.getItem().getCount();
             diamonds[0] = Math.max(diamonds[0], n);
@@ -1172,6 +1172,35 @@ public final class BlastGameTests {
             test.assertTrue(glass < 60 && roof == 0 && floors == 0, "a roof hangs without its glass: " + told);
             test.assertTrue(left[2] == 30, "claimed glass went: " + told);
             test.assertTrue(left[3] < 10 && left[4] < 30, "windows stand: " + told);
+        });
+    }
+
+    /** A charge of 96 t breaks the windows of a town 700 m away, when its wave gets there, with land not in memory between: no distance of ours ends it before the law does. */
+    @GameTest(template = "pad", batch = "glass_town", timeoutTicks = 4000)
+    public static void windowsGoAsFarAsTheLawOfGlassSays(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos o = place(90), h = o.offset(0, 0, 700);
+        for (int x = h.getX() - 24 >> 4; x <= h.getX() + 24 >> 4; x++) for (int z = h.getZ() - 24 >> 4; z <= h.getZ() + 24 >> 4; z++) level.setChunkForced(x, z, true);
+        for (int x = o.getX() - 80 >> 4; x <= o.getX() + 80 >> 4; x++) for (int z = o.getZ() - 80 >> 4; z <= o.getZ() + 80 >> 4; z++) level.setChunkForced(x, z, true);
+        fill(level, h.offset(-3, -1, -4), h.offset(3, 5, 4), Blocks.STONE_BRICKS);
+        fill(level, h.offset(-2, 0, -3), h.offset(2, 4, 3), Blocks.AIR);
+        fill(level, h.offset(-2, 1, -4), h.offset(2, 3, -4), Blocks.GLASS);
+        level.setBlock(h, Blocks.GLASS.defaultBlockState(), Block.UPDATE_CLIENTS);
+        BlockPos between = o.offset(0, 0, 350);
+        long[] when = {-1}, went = {-1};
+        test.runAfterDelay(5, () -> Detonation.of(Vec3.atCenterOf(o), 96_000, cause()).go(level, a -> when[0] = level.getGameTime()));
+        test.onEachTick(() -> {
+            if (when[0] >= 0 && went[0] < 0 && count(level, h.offset(-2, 1, -4), h.offset(2, 3, -4), Blocks.GLASS) < 15) went[0] = level.getGameTime() - when[0];
+        });
+        test.succeedWhen(() -> {
+            test.assertTrue(when[0] >= 0 && level.getGameTime() > when[0] + 200, "still going");
+            int left = count(level, h.offset(-2, 1, -4), h.offset(2, 3, -4), Blocks.GLASS);
+            System.out.println("LAB glass, 96 t at 700 m: " + left + " of 15 panes left, the first went after " + went[0] + " ticks");
+            test.assertTrue(level.getChunkSource().getChunkNow(between.getX() >> 4, between.getZ() >> 4) == null, "the land between is in memory");
+            test.assertTrue(left == 0, left + " of 15 panes stand");
+            test.assertTrue(went[0] >= 38 && went[0] <= 50, "the glass went " + went[0] + " ticks after the charge, the wave comes after 41");
+            test.assertTrue(level.getBlockState(h).is(Blocks.GLASS), "glass inside a house went");
         });
     }
 

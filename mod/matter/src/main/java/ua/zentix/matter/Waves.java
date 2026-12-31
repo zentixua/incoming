@@ -67,7 +67,7 @@ final class Waves {
         Wave(Front law, float x, float z, double since, double age, float uneven, long seed, int layer, int side) {
             this.law = law; this.x = x; this.z = z; this.since = since; this.age = age; this.uneven = uneven; this.seed = seed; this.layer = layer; this.side = side;
             piece = side == LARGE ? 8 : 16;       // a large map's cells are asked at many points
-            outer = (float) law.outer(); cell = 2 * outer / side; map = new float[side * side * 4]; level = new float[side * side]; country = new Country(side, cell, at(law, law.top(), outer / 4)); done = new byte[side / piece * (side / piece)]; java.util.Arrays.fill(done, (byte) -1); double early = 1.42 * (country.reach() + piece);
+            outer = (float) law.outer(); cell = 2 * outer / side; map = new float[side * side * 4]; level = new float[side * side]; country = new Country(side, cell, at(law, law.top(), outer / 4), r -> at(law, law.top(), r)); done = new byte[side / piece * (side / piece)]; java.util.Arrays.fill(done, (byte) -1); double early = 1.42 * (country.reach() + piece);
             for (int j = 0; j < side; j += piece) for (int i = 0; i < side; i += piece) {
                 double x0 = i * cell - outer, z0 = j * cell - outer, w = piece * cell;
                 double near = Math.hypot(Math.max(Math.max(x0, -x0 - w), 0), Math.max(Math.max(z0, -z0 - w), 0)) - cell, far = Math.hypot(Math.max(Math.abs(x0), Math.abs(x0 + w)), Math.max(Math.abs(z0), Math.abs(z0 + w)));
@@ -368,9 +368,9 @@ final class Waves {
     private static final double DUSTY = .17;
 
     /** The front that throws and whose edge is nearest to the eye in time, coming or gone by, at engine time {@code at}: its middle, how far the edge of its dust has run, m, its speed, m/s, its crest there, m, the ground there on the way to {@code x}, {@code z}, and 1 where another front has gone over that place before it and left its dust; null: none runs. */
-    float @org.jetbrains.annotations.Nullable [] roll(double at, MatterBlocks ground, float x, float z) {
+    float @org.jetbrains.annotations.Nullable [] roll(double at, MatterBlocks ground, float x, float y, float z) {
         float[] of = null; double soonest = 0; Wave drawn = null; shown = null;
-        for (Wave w : waves) { float[] one = w.law.throwing() ? roll(w, at, ground, x, z) : null; if (one == null) continue; double off = away(w.law, Math.hypot(x - w.x, z - w.z), w.ageAt(at)) / pace(w.rate); if (of == null || off < soonest) { of = one; soonest = off; drawn = w; } }
+        for (Wave w : waves) { float[] one = w.law.throwing() ? roll(w, at, ground, x, y, z) : null; if (one == null) continue; double off = away(w.law, Math.hypot(x - w.x, z - w.z), w.ageAt(at)) / pace(w.rate); if (of == null || off < soonest) { of = one; soonest = off; drawn = w; } }
         shown = drawn; if (of != null) for (Wave w : waves) if (w != drawn && w.law.throwing() && trod(w.law, Math.hypot(x - w.x, z - w.z), w.ageAt(at))) of[6] = 1;
         return of;
     }
@@ -406,14 +406,48 @@ final class Waves {
 
     /**
      * How far the law still draws the bank for an eye {@code off} m from the burst, 0 to 1. While the front comes and goes by it does. Then the eye stands in dust the matter holds by the same law, and of the drawn bank it saw nothing more
-     * than a ruled pale strip along the horizon, at twice the price of the picture. By the time its wind blows there: the dust of a greater burst takes longer to come to rest.
+     * than a ruled pale strip along the horizon, at twice the price of the picture. By the time its wind blows there: the dust of a greater burst takes longer to come to rest. {@code aloft}: how far the eye looks down on the dust from over it, 0 to 1 (as in {@code rolling.glsl}): it
+     * sees the bank go, and in a second and a half the bright land before it turned dark; from there it goes four times as slowly.
      */
-    static float holds(Front law, double off, double age) {
-        if (off >= law.outer()) return 1; double by = law.passes(off), rest = 1 + by - law.arrivalAt(off), x = Math.clamp((age - by - rest) / (1.5 * rest), 0, 1); return (float) (1 - x * x * (3 - 2 * x));
+    static float holds(Front law, double off, double age, double aloft) {
+        if (off >= law.outer()) return 1; double by = law.passes(off), rest = 1 + by - law.arrivalAt(off), x = Math.clamp((age - by - rest) / (1.5 * rest * (1 + 3 * aloft)), 0, 1); return (float) (1 - x * x * (3 - 2 * x));
     }
 
-    private static float @org.jetbrains.annotations.Nullable [] roll(Wave of, double at, MatterBlocks ground, float x, float z) {
-        float holds = holds(of.law, Math.hypot(x - of.x, z - of.z), of.ageAt(at)); if (holds <= 0) return null;
+    static float holds(Front law, double off, double age) { return holds(law, off, age, 0); }
+
+    /**
+     * How far an eye at {@code y} is over the thin dust of a front, 0 to 1: from where it comes out of the dust on, {@link #OUT} crests over the land, whole from {@link #WHOLE}, and only where the {@code crest} at the eye's own place is low. Under a higher one the matter's own dust covers the land, and
+     * the drawn bank beside it was a black hollow with pale flaps.
+     */
+    static double aloft(double y, double land, double crest) { return Double.isNaN(y) || crest <= 0 ? 0 : Math.clamp(((y - land) / crest - OUT) / (WHOLE - OUT), 0, 1) * Math.clamp((HIGH - crest) / (HIGH - LOW), 0, 1); }
+    /** Crests, m, from which down such an eye keeps the drawn bank under it, whole at the lower (est., by how much dust a wall leaves: ten metres high about one optical depth). */
+    private static final double HIGH = 15, LOW = 11, OUT = 1.1, WHOLE = 1.8;
+    /** By so many metres it then counts as farther off ({@code FARTHER} in {@code rolling.glsl}): past the last of what the bank does otherwise by the eye. */
+    static final float FARTHER = 500;
+    /** {@link #aloft}, 0 to 1, of the front whose land {@link #landAt} told of last: the one with the drawn bank, and after it has let go that whose dust still lies there. It leaps where another front takes its place or the last one is gone. */
+    float over(float x, float y, float z) { return ground == null || !ground.law.throwing() ? 0 : (float) aloft(ground, x, y, z); }
+    private static double aloft(Wave of, float x, float y, float z) {
+        double from = Math.hypot(x - of.x, z - of.z); if (from >= of.outer) return 0; int i = Math.clamp((int) ((x - of.x + of.outer) / of.cell), 0, of.side - 1), j = Math.clamp((int) ((z - of.z + of.outer) / of.cell), 0, of.side - 1); double crest = at(of.law, of.law.top(), from), aloft = aloft(y, of.land(i, j), crest);
+        return aloft <= 0 ? 0 : aloft * gentle(of.country.floor, of.level, of.side, of.cell, (x - of.x + of.outer) / of.cell, (z - of.z + of.outer) / of.cell, crest);
+    }
+
+    /**
+     * How far the land about a place of the map, in cells, is gentle to a layer {@code crest} m high, 0 to 1: by the share of it, the nearer the more, that stands out of that layer. Between hills the matter's own dust lies soft against the slopes; there the drawn bank
+     * under a raised eye was a pale lake with a cut edge.
+     */
+    static double gentle(float[] floor, float[] level, int side, float cell, double x, double z, double crest) {
+        double sum = 0, all = 0, far = ROUND / cell;
+        for (int j = Math.max((int) (z - far), 0); j <= Math.min((int) (z + far), side - 1); j++) for (int i = Math.max((int) (x - far), 0); i <= Math.min((int) (x + far), side - 1); i++) {
+            double u = 1 - (Math.pow(i + .5 - x, 2) + Math.pow(j + .5 - z, 2)) / (far * far); float h = floor[j * side + i]; if (u <= 0 || Float.isNaN(h)) continue;
+            all += u; sum += u * Math.clamp((h - level[j * side + i]) / crest - .5, 0, 1);
+        }
+        double hills = all > 0 ? Math.clamp((sum / all - FEWEST) / (HILLY - FEWEST), 0, 1) : 0; return 1 - hills * hills * (3 - 2 * hills);
+    }
+    /** So far round, m, and from which share of hills on it is less gentle, and not at all (est.: low land with single ridges has up to .05 of them, hills of 50 m and more all over from .25 on). */
+    private static final double ROUND = 300, FEWEST = .06, HILLY = .22;
+
+    private static float @org.jetbrains.annotations.Nullable [] roll(Wave of, double at, MatterBlocks ground, float x, float y, float z) {
+        float holds = holds(of.law, Math.hypot(x - of.x, z - of.z), of.ageAt(at), aloft(of, x, y, z)); if (holds <= 0) return null;
         if (of.ageAt(at) <= 0 || of.ageAt(at) >= of.law.arrival()[of.law.arrival().length - 1]) return null;
         double[] when = of.law.arrival(), r = of.law.r(); double age = of.ageAt(at); int i = 1; while (when[i] < age) i++; double v = (r[i] - r[i - 1]) / Math.max(when[i] - when[i - 1], 1e-6), out = r[i] - v * (when[i] - age); if (out <= r[0] || at(of.law, of.law.up(), out) <= 0) return null;
         double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) (out - DUSTY * v * at(of.law, of.law.duration(), out)), (float) (v * pace(of.rate)), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f)), 0, (float) (.25 * of.law.outer()), (float) at(of.law, of.law.top(), .25 * of.law.outer()), holds};

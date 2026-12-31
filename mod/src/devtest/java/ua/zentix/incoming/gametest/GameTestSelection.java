@@ -35,7 +35,7 @@ public final class GameTestSelection {
         List<String> order = new ArrayList<>();
         NeoForge.EVENT_BUS.addListener((ServerAboutToStartEvent e) -> select(e, only, order));
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BlastLog::onStart);
-        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, LawPace::onTickEnd);
+        ua.zentix.sandbox.TestClock.keep((java.util.concurrent.ThreadPoolExecutor) ua.zentix.base.inside.Lanes.LAWS);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartingEvent e) -> {
             if (!(e.getServer() instanceof GameTestServer)) return;
             if (!order.isEmpty()) arrange(e.getServer(), order);
