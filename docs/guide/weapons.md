@@ -92,7 +92,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   harder than their heat allows.
 - **Pieces of broken walls** fly out as real bodies: they turn, strike the ground and each other, roll and come to rest in
   a heap of blocks of their own material. The wave throws a wall it breaks by the push it gives it (its reflected impulse over
-  the wall's weight per square metre); a room's gases push a wall out until it has moved its own thickness and the
+  the wall's weight per square metre); a room's gases push a wall out until it has moved its own thickness (thin planks a quarter of a block) and the
   gases escape around it. How much of a broken wall flies as whole blocks depends on what a block of it stands for: about two
   blocks in three for brick and stone walls, one in three for concrete, one in fifteen for planks. The rest goes to bits,
   and the harder the wall is thrown, the more of it does, so a close wall is mostly dust and splinters while a

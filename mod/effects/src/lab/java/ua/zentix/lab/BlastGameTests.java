@@ -73,7 +73,8 @@ import ua.zentix.blast.run.Takeover;
 @GameTestHolder(Base.ID)
 @PrefixGameTestTemplate(false)
 public final class BlastGameTests {
-    private static boolean on, cancels;
+    static boolean on;
+    private static boolean cancels;
     /** What other mods read of a charge. */
     private record Heard(double kg, List<BlockPos> blocks) {}
 

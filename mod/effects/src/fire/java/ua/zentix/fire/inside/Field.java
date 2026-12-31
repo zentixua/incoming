@@ -31,6 +31,7 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -596,6 +597,13 @@ public final class Field implements Place, Fire.Told {
     @Override
     public boolean ready(int x, int z) {
         return beside.runs() ? beside.ready(x, z) : chunkReady(x, z) != null;
+    }
+
+    @Override
+    public int top(int x, int z) {
+        if (beside.runs()) return beside.top(x, z);
+        LevelChunk c = chunkReady(x, z);
+        return c == null ? Integer.MAX_VALUE : c.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
     }
 
     @Override
