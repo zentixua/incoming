@@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -789,24 +790,26 @@ public final class Frame {
     /**
      * What this fall left without a hold: asked once all is still, of all that stands beside what has gone, whoever was to hold it, the ground, the building beyond the look.
      * The way to the land is looked for in the world as it is now, and for what has none in the world as it was before the event ({@code was}): what had none then either
-     * hung there, and holds itself and what lies on it. Empty: everything stands. {@code rubble}: what lies loose now; {@code more}: places emptied beside those of the look, {@code x, y, z} each;
+     * hung there, and holds itself and what lies on it. Empty: everything stands. {@code rubble}: what lies loose now; {@code more}: places emptied beside those of the look, by {@link #gone};
      * walked as they lie, so nothing asked here may change them or this frame.
      */
-    public LongOpenHashSet hangs(Cells now, Cells was, Kept kept, Kept rubble, IntArrayList more, @Nullable Consumer<String> tells) {
+    public LongOpenHashSet hangs(Cells now, Cells was, Kept kept, Kept rubble, LongLinkedOpenHashSet more, @Nullable Consumer<String> tells) {
         // in place: a long fall asks this again and again, and both lists are long by then
         Beside ask = new Beside(now, was, kept, rubble, tells);
-        for (int i = 0; i < more.size(); i += 3) ask.at(more.getInt(i), more.getInt(i + 1), more.getInt(i + 2));
+        for (var i = more.iterator(); i.hasNext(); ) {
+            long p = i.nextLong();
+            ask.at(Ground.x(p), Ground.y(p), Ground.z(p));
+        }
         gone(ask);
         return ask.all;
     }
 
-    /** Adds the places this look has emptied, x, y, z of each. Leaves held nothing: what stands beside those that went has lost no hold. */
-    public void gone(IntArrayList to) {
-        gone((px, py, pz) -> {
-            to.add(px);
-            to.add(py);
-            to.add(pz);
-        });
+    /**
+     * Adds the places this look has emptied. Leaves held nothing: what stands beside those that went has lost no hold. Each place once, where it was first added: a look has in it what went before it as well,
+     * and to ask beside a place again answers nothing new.
+     */
+    public void gone(LongLinkedOpenHashSet to) {
+        gone((px, py, pz) -> to.add(Ground.key(px, py, pz)));
     }
 
     private void gone(Place to) {
