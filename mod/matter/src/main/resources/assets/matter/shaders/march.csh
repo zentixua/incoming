@@ -57,7 +57,9 @@ uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
 #include tile
 #include detail
 #include parcel
-const float MEET = .35;                    // cells to each side of where two parcels meet in which a sample may be in either
+#ifndef MEET
+#define MEET .35                           // cells to each side of where two parcels meet in which a sample may be in either
+#endif
 #if defined(VAST) && !defined(FRONT)
 #include grained
 #define FIELDS

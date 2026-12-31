@@ -59,8 +59,8 @@ void deep(inout int b, inout vec3 p) {
         b = n; p = f - vec3(o) * 16.;
     }
 }
-// The way of the gas a parcel goes: by cells twice as wide, for it is wider than an eddy of two cells.
-vec3 flowAt(int b, vec3 x) { if (br[b].par >= 0) { x = upf(b, x); b = br[b].par; } return velAt(U, b, x); }
+// The way of the gas a parcel goes: the bulk's, by cells eight times as wide. By smaller ones neighbours went ways of their own and slid over each other two to four times as much, and the gas went through them as before.
+vec3 flowAt(int b, vec3 x) { for (int i = 0; i < 3 && br[b].par >= 0; i++) { x = upf(b, x); b = br[b].par; } return velAt(U, b, x); }
 // The parcel of brick bi's node q: of those that the nodes round (b, p) lay in, where the gas came from, the nearest once each has gone on by dt. was: its speed.
 Parcel nearest(int bi, ivec3 q, int b, vec3 p, float dt, out vec3 was) {
     float u = CELL[br[bi].org.w].x, v = CELL[br[b].org.w].x, best = 1e9; Parcel own = Parcel(vec3(0), vec3(0), 0., false); was = vec3(0);
