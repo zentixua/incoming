@@ -33,4 +33,16 @@ class GreatLobesTest {
         for (float y = 0; y < 2400; y += 100) assertEquals(at(before, 0, y), at(after, 1, y), 1e-6);
         for (float y = 0; y < 1100; y += 50) assertTrue(at(MatterPicture.ease(skins(800, 2, 1300, 1)), 1, y) == 0, "in the younger cap at " + y);
     }
+
+    /** What the march takes of the drawn knobs' light the nodes give to the gas's own lobes, by one rule. It holds when the cloud's event has ended and only its place is kept (youth 0): by two rules the cap lost both lights then. */
+    @Test
+    void theTwoLightsOfACapNeverPart() throws java.io.IOException {
+        assertEquals(1, at(MatterPicture.ease(skins(4000, 0)), 0, 4000), "a cloud whose event has ended"); assertEquals(1, at(MatterPicture.ease(skins(4000, .4f)), 0, 4000), "and before");
+        String rule = "{ return EASE[k].x * clamp((y - EASE[k].y) * EASE[k].z, 0., 1.); }"; java.nio.file.Path at = java.nio.file.Path.of("matter/src/main/resources/assets/matter/shaders");
+        String march = java.nio.file.Files.readString(at.resolve("march.csh")), light = java.nio.file.Files.readString(at.resolve("light.csh")), look = java.nio.file.Files.readString(at.resolve("look.csh")), grown = java.nio.file.Files.readString(at.resolve("grown.glsl"));
+        assertTrue(march.contains("float lobed(int k, float y) " + rule) && grown.contains("float eased(int k, float y) " + rule), "by height");
+        assertTrue(march.contains("return smoothstep(10., 30., cell * (2. - smoothstep(.9, 1.1, outOf(0, p, dust)))); }") && grown.contains("* smoothstep(10., 30., cell * (2. - smoothstep(.9, 1.1, distance(p.xz, YOUNGEST.xz) / max(YOUNGEST.w, 1e-3)))); }"), "by the cells");
+        assertTrue(march.contains("slope = (1. - (1. - GRAIN) * max(lobed(0, EYE.y + d.y * s), lobed(1, EYE.y + d.y * s)))"), "the march takes it by that rule");
+        assertTrue(light.contains("float faced = grown(p, size); if (faced > 0.) sun = ") && look.contains("spreads = SPREADS * grown("), "the nodes give it by that rule, and the cells round");
+    }
 }
