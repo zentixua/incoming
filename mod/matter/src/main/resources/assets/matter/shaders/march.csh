@@ -478,7 +478,7 @@ void main() {
                 // that only the other solution has comes or goes with that one's share. That of one of the eight nodes round it, each as often as it is near:
                 // where two parcels meet a sample is in either. The nearer of two nodes' was no sharper to the eye and cost a card a block of registers
                 vec3 c0; {
-                    int m_ = as_ ? br[h].par : h; vec3 g_ = (cellsOf(m_, held - fl.xyz * age) + 1.) * .5; ivec3 q_ = clamp(ivec3(floor(g_ + fract(j * vec3(7.31, 13.77, 29.13) + float(i) * vec3(.7549, .5698, .4302)))), ivec3(0), ivec3(9));
+                    int m_ = as_ && br[h].par >= 0 ? br[h].par : h; vec3 g_ = (cellsOf(m_, held - fl.xyz * age) + 1.) * .5; ivec3 q_ = clamp(ivec3(floor(g_ + fract(j * vec3(7.31, 13.77, 29.13) + float(i) * vec3(.7549, .5698, .4302)))), ivec3(0), ivec3(9));
                     READ(3); float u_ = CELL[br[m_].org.w].x; c0 = (g_ - vec3(q_)) * 2. * CELL[br[m_].org.w]; q_ = inHalf(nodeTexel(m_, q_), high);
                     c0 -= nearOf(texelFetch(C0, q_, 0), u_); c0 += (fl.xyz - texelFetch(C2, q_, 0).xyz) * age; vec4 l_ = texelFetch(C1, q_, 0); c0.y *= 1. - l_.w; c0 += l_.xyz * (65535. / FAR_P * u_) - held;
                 }

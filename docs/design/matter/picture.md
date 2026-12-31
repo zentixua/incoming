@@ -141,7 +141,7 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
 - A ray sees one of the two all its way, the later with a share that goes from 0 to 1 over the step (`MIX`), and the past averages them; in it matter goes on from the earlier with its velocity,
   or back from the later. The front volume has no past: there each sample of a ray sees one of the two, each of its own, and an eighth is skipped only if both
   hold nothing, so one ray gives the mean of both. The ground's shadow takes the mean too.
-- The lumps are read in the solution that the ray sees, like the matter: a parcel goes on from the first with its own speed and back from the second, so both have it at one place and nothing is worked out for a frame.
+- The lumps are read in the solution that the ray sees, like the matter: a parcel goes on from the first with its own speed and back from the second, so both have it at one place, nearly where the gas speeds up, and nothing is worked out for a frame.
 - One table of bricks serves both. A brick made meanwhile takes what its parent shows of each (`halves.csh`), in its ground too, towards which matter thins, and has its own light with the next solution.
 - So the solver runs ahead (`Pairs`): a step whose works the frames share is begun three frames, .05 to .1 s, before the time shown reaches its beginning, and is done by then. None begins over a
   solution that was not shown yet: where preparing takes several frames each would else take the place of the last, and the smoke would stand still. Too late, the rest of a step comes in one frame;
