@@ -337,6 +337,8 @@ public final class Frame {
         }
 
         byte what(int x, int y, int z) {
+            // most of a building, of which no notes are taken
+            if (!earth(c.at(x, y, z))) return NONE;
             if (c.loosened(x, y, z) || !land(x, y, z) || !cut.isEmpty() && cut.contains(key(x, y, z))) return NONE;
             if (deep(x, y, z)) return LAND;
             byte is = joined(x, y, z);
