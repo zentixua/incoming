@@ -556,10 +556,10 @@ public final class MatterEngine {
     }
 
     /**
-     * {@link #swirls} of a body that has risen by so many radii. A ball of hot gas has eddies of its own after two radii whatever its size (tools/bake_fx/eddies.py); they begin as the great lobes of the burning ball begin to go, or between the two
-     * it drew itself round, and they had to break a smooth egg up again: at 15 kt from 10 to 17 s.
+     * {@link #swirls} of a body that has risen by so many radii. A ball of hot gas has eddies of its own after two radii whatever its size (tools/bake_fx/eddies.py). They come when its fire is out but for the cracks, for they mix its last embers
+     * away: begun at 1.7 radii they left a third fewer of them at 9 s of 15 kt. Till then, and a little after, the great lobes of the burning ball are there.
      */
-    static float swirl(double risen) { return (float) smooth((risen - 1.7) / .7); }
+    static float swirl(double risen) { return (float) smooth((risen - 2.35) / .5); }
 
     private static double smooth(double x) { x = Math.clamp(x, 0., 1.); return x * x * (3 - 2 * x); }
 
