@@ -1,0 +1,70 @@
+wooden house, 1.0 kg, strength 0.2: lost 69 of 854; turned 69 same, turned 69 same, turned 69 same, turned 69 same, turned 69 same, turned 69 same, turned 69 same, shuffled 69 same, shuffled 69 same, moved by 1 69 same, moved by 3 69 same, moved by 5 69 same, moved by 8 69 same, moved by 16 69 same, steps x 0.5 69 same, steps x 0.25 70 off 1, steps x 1.0 69 same
+   J: given 1.500e+07; in the air and gone to the open 1.490e+07, done on the house 1.009e+05, sum off by 2.0e-13 of what was given
+   J in the house: from pressure 1.009e+05, from weight -4047; left with what came loose 5.262e+04, still moving 35.03; the rest, 4.417e+04, went into bending, breaking and dying away
+   kg: smoke given 1.000, in the air and gone 1.000
+   N s along x: pressed 6124, weight 0.000; left with what came loose -351.5, still moving 785.9, died away -20.28; given by the ground -5710; sum off by -9.0e-14 of what passed
+   N s along y: pressed 4.575e+04, weight -2.308e+05; left with what came loose 1.389e+04, still moving -71.64, died away 1296; given by the ground 2.001e+05; sum off by -5.0e-11 of what passed
+   N s along z: pressed 4407, weight 0.000; left with what came loose 15.44, still moving -46.77, died away 5.958; given by the ground -4433; sum off by -1.6e-13 of what passed
+wooden house, 2.0 kg, strength 0.2: lost 408 of 854; turned 408 same, turned 408 same, turned 393 off 15, turned 408 same, turned 408 same, turned 393 off 15, turned 393 off 15, shuffled 408 same, shuffled 408 same, moved by 1 408 same, moved by 3 408 same, moved by 5 408 same, moved by 8 408 same, moved by 16 408 same, steps x 0.5 405 off 3, steps x 0.25 360 off 48, steps x 1.0 408 same
+   J: given 3.000e+07; in the air and gone to the open 2.929e+07, done on the house 7.109e+05, sum off by 8.9e-14 of what was given
+   J in the house: from pressure 7.109e+05, from weight 8670; left with what came loose 4.362e+05, still moving 0.2028; the rest, 2.834e+05, went into bending, breaking and dying away
+   kg: smoke given 2.000, in the air and gone 2.000
+   N s along x: pressed 1.610e+04, weight 0.000; left with what came loose -1.277e+04, still moving -55.61, died away -2051; given by the ground -3.098e+04; sum off by -2.6e-14 of what passed
+   N s along y: pressed 7.744e+04, weight -4.677e+05; left with what came loose 2.080e+04, still moving -29.03, died away -2776; given by the ground 4.082e+05; sum off by 3.6e-10 of what passed
+   N s along z: pressed 6325, weight 0.000; left with what came loose 1181, still moving -13.02, died away 1.145e+04; given by the ground 6296; sum off by 2.2e-13 of what passed
+brick house, 1.0 kg, strength 0.2: lost 6 of 854; turned 6 same, turned 6 same, turned 6 same, turned 6 same, turned 6 same, turned 6 same, turned 6 same, shuffled 6 same, shuffled 6 same, moved by 1 6 same, moved by 3 6 same, moved by 5 6 same, moved by 8 6 same, moved by 16 6 same, steps x 0.5 6 same, steps x 0.25 6 same, steps x 1.0 6 same
+   J: given 1.500e+07; in the air and gone to the open 1.500e+07, done on the house 2231, sum off by 8.4e-14 of what was given
+   J in the house: from pressure 2231, from weight -22.48; left with what came loose 41.16, still moving 26.89; the rest, 2140, went into bending, breaking and dying away
+   kg: smoke given 1.000, in the air and gone 1.000
+   N s along x: pressed 5257, weight 0.000; left with what came loose -34.12, still moving 503.2, died away -23.32; given by the ground -4811; sum off by -8.6e-14 of what passed
+   N s along y: pressed 5.643e+04, weight -2.720e+06; left with what came loose 6.264, still moving 91.10, died away 7.199; given by the ground 2.664e+06; sum off by 2.7e-11 of what passed
+   N s along z: pressed 4018, weight 0.000; left with what came loose 28.76, still moving -121.6, died away -11.22; given by the ground -4122; sum off by -2.2e-14 of what passed
+brick house, 8.0 kg, strength 0.2: lost 294 of 854; turned 363 off 81, turned 293 off 1, turned 286 off 8, turned 282 off 12, turned 287 off 9, turned 283 off 11, turned 288 off 6, shuffled 294 same, shuffled 294 same, moved by 1 294 same, moved by 3 294 same, moved by 5 294 same, moved by 8 294 same, moved by 16 294 same, steps x 0.5 288 off 6, steps x 0.25 284 off 10, steps x 1.0 294 same
+   J: given 1.154e+08; in the air and gone to the open 1.147e+08, done on the house 7.808e+05, sum off by -1.4e-14 of what was given
+   J in the house: from pressure 7.808e+05, from weight 1.477e+04; left with what came loose 3.574e+05, still moving 106.6; the rest, 4.381e+05, went into bending, breaking and dying away
+   kg: smoke given 8.000, in the air and gone 8.000
+   N s along x: pressed 3.661e+04, weight 0.000; left with what came loose -2.728e+04, still moving -2464, died away -6011; given by the ground -7.236e+04; sum off by 2.5e-14 of what passed
+   N s along y: pressed 2.630e+05, weight -3.173e+06; left with what came loose -1.181e+05, still moving -240.4, died away -4731; given by the ground 2.787e+06; sum off by 5.4e-11 of what passed
+   N s along z: pressed 8881, weight 0.000; left with what came loose 6919, still moving -530.3, died away 3849; given by the ground 1356; sum off by 1.2e-13 of what passed
+stone house, 1.0 kg, strength 0.2: lost 69 of 854; turned 69 same, turned 69 same, turned 69 same, turned 69 same, turned 69 same, turned 69 same, turned 69 same, shuffled 69 same, shuffled 69 same, moved by 1 69 same, moved by 3 69 same, moved by 5 69 same, moved by 8 69 same, moved by 16 69 same, steps x 0.5 69 same, steps x 0.25 69 same, steps x 1.0 69 same
+   J: given 1.500e+07; in the air and gone to the open 1.492e+07, done on the house 7.738e+04, sum off by -4.5e-14 of what was given
+   J in the house: from pressure 7.738e+04, from weight -3880; left with what came loose 3.992e+04, still moving 16.66; the rest, 3.357e+04, went into bending, breaking and dying away
+   kg: smoke given 1.000, in the air and gone 1.000
+   N s along x: pressed 5885, weight 0.000; left with what came loose -9.269, still moving 185.2, died away -0.01323; given by the ground -5709; sum off by -3.3e-13 of what passed
+   N s along y: pressed 4.519e+04, weight -2.119e+06; left with what came loose 1.202e+04, still moving -252.9, died away 1242; given by the ground 2.087e+06; sum off by -5.8e-11 of what passed
+   N s along z: pressed 4147, weight 0.000; left with what came loose 42.07, still moving -140.1, died away 4.459; given by the ground -4240; sum off by -1.3e-13 of what passed
+stone house, 2.0 kg, strength 0.2: lost 70 of 854; turned 70 same, turned 70 same, turned 70 same, turned 70 same, turned 70 same, turned 70 same, turned 70 same, shuffled 70 same, shuffled 70 same, moved by 1 70 same, moved by 3 70 same, moved by 5 70 same, moved by 8 70 same, moved by 16 70 same, steps x 0.5 114 off 44, steps x 0.25 112 off 42, steps x 1.0 70 same
+   J: given 2.996e+07; in the air and gone to the open 2.963e+07, done on the house 3.317e+05, sum off by 4.0e-14 of what was given
+   J in the house: from pressure 3.317e+05, from weight -5610; left with what came loose 2.523e+05, still moving 133.7; the rest, 7.368e+04, went into bending, breaking and dying away
+   kg: smoke given 2.000, in the air and gone 2.000
+   N s along x: pressed 7668, weight 0.000; left with what came loose -240.5, still moving 777.8, died away -115.0; given by the ground -7246; sum off by 5.6e-14 of what passed
+   N s along y: pressed 8.783e+04, weight -4.278e+06; left with what came loose 2.951e+04, still moving 568.5, died away 1796; given by the ground 4.222e+06; sum off by 1.6e-10 of what passed
+   N s along z: pressed 7079, weight 0.000; left with what came loose -80.46, still moving 133.7, died away -42.61; given by the ground -7069; sum off by 1.6e-13 of what passed
+cottage, on its floor, 1.0 kg, strength 0.2: lost 247 of 295; turned 247 same, turned 247 same, turned 247 same, turned 247 same, turned 247 same, turned 247 same, turned 247 same, shuffled 247 same, shuffled 247 same, moved by 1 247 same, moved by 3 247 same, moved by 5 247 same, moved by 8 247 same, moved by 16 247 same, steps x 0.5 190 off 57, steps x 0.25 246 off 1, steps x 1.0 247 same
+   J: given 1.500e+07; in the air and gone to the open 1.472e+07, done on the house 2.780e+05, sum off by 3.3e-14 of what was given
+   J in the house: from pressure 2.780e+05, from weight 220.0; left with what came loose 1.634e+05, still moving 93.73; the rest, 1.147e+05, went into bending, breaking and dying away
+   kg: smoke given 1.000, in the air and gone 1.000
+   N s along x: pressed -4378, weight 0.000; left with what came loose -8234, still moving -550.9, died away -104.3; given by the ground -4511; sum off by 2.0e-14 of what passed
+   N s along y: pressed 1.529e+04, weight -4.923e+04; left with what came loose 9774, still moving -1.766, died away -70.46; given by the ground 4.364e+04; sum off by -6.4e-12 of what passed
+   N s along z: pressed 1400, weight 0.000; left with what came loose 9004, still moving 2.281, died away -5565; given by the ground 2042; sum off by 8.2e-14 of what passed
+five storeys, second floor, 4.0 kg, strength 0.2: lost 0 of 1280; turned 0 same, turned 0 same, turned 20 off 20, turned 0 same, turned 0 same, turned 0 same, turned 0 same, shuffled 0 same, shuffled 0 same, moved by 1 0 same, moved by 3 0 same, moved by 5 0 same, moved by 8 0 same, moved by 16 0 same, steps x 0.5 31 off 31, steps x 0.25 157 off 157, steps x 1.0 0 same
+   J: given 5.999e+07; in the air and gone to the open 5.991e+07, done on the house 8.020e+04, sum off by 8.9e-14 of what was given
+   J in the house: from pressure 8.020e+04, from weight 9756; left with what came loose 0.000, still moving 163.8; the rest, 8.980e+04, went into bending, breaking and dying away
+   kg: smoke given 4.000, in the air and gone 4.000
+   N s along x: pressed 861.5, weight 0.000; left with what came loose 0.000, still moving -5.814, died away 207.9; given by the ground -659.4; sum off by -6.5e-14 of what passed
+   N s along y: pressed 4.057e+04, weight -7.355e+06; left with what came loose 0.000, still moving -1535, died away -3124; given by the ground 7.310e+06; sum off by -1.0e-10 of what passed
+   N s along z: pressed 1.009e+04, weight 0.000; left with what came loose 0.000, still moving -332.3, died away 3219; given by the ground -7204; sum off by -3.0e-14 of what passed
+tower, in its foot, 2.0 kg, strength 0.2: lost 79 of 1037; turned 79 same, turned 79 same, turned 79 same, turned 79 same, turned 79 same, turned 79 same, turned 79 same, shuffled 79 same, shuffled 79 same, moved by 1 79 same, moved by 3 79 same, moved by 5 79 same, moved by 8 79 same, moved by 16 79 same, steps x 0.5 104 off 25, steps x 0.25 104 off 25, steps x 1.0 79 same
+   J: given 3.000e+07; in the air and gone to the open 2.883e+07, done on the house 1.169e+06, sum off by -2.7e-13 of what was given
+   J in the house: from pressure 1.169e+06, from weight -2259; left with what came loose 4.983e+05, still moving 981.1; the rest, 6.677e+05, went into bending, breaking and dying away
+   kg: smoke given 2.000, in the air and gone 2.000
+   N s along x: pressed -0.002629, weight 0.000; left with what came loose -0.0001476, still moving 635.5, died away -431.4; given by the ground 204.2; sum off by -2.5e-12 of what passed
+   N s along y: pressed 6.415e+04, weight -6.952e+07; left with what came loose 4.624e+04, still moving -78.59, died away 723.3; given by the ground 6.950e+07; sum off by -1.5e-09 of what passed
+   N s along z: pressed -0.002629, weight 0.000; left with what came loose -0.0001476, still moving 3.907, died away -1757; given by the ground -1753; sum off by -1.3e-13 of what passed
+tower, in its foot, 19.0 kg, strength 0.2: lost 885 of 1037; turned 885 same, turned 885 same, turned 885 same, turned 885 same, turned 885 same, turned 885 same, turned 885 same, shuffled 885 same, shuffled 885 same, moved by 1 885 same, moved by 3 885 same, moved by 5 885 same, moved by 8 885 same, moved by 16 885 same, steps x 0.5 885 same, steps x 0.25 886 off 1, steps x 1.0 885 same
+   J: given 2.813e+08; in the air and gone to the open 2.441e+08, done on the house 3.715e+07, sum off by 7.8e-15 of what was given
+   J in the house: from pressure 3.715e+07, from weight 1.051e+06; left with what came loose 2.293e+07, still moving 666.7; the rest, 1.527e+07, went into bending, breaking and dying away
+   kg: smoke given 19.00, in the air and gone 19.00
+   N s along x: pressed -803.0, weight 0.000; left with what came loose -5110, still moving 337.4, died away 4618; given by the ground 648.5; sum off by -7.7e-14 of what passed
+   N s along y: pressed 2.527e+05, weight -2.832e+06; left with what came loose -5.527e+05, still moving 1142, died away -3.364e+05; given by the ground 1.692e+06; sum off by 1.3e-10 of what passed
+   N s along z: pressed -803.0, weight 0.000; left with what came loose -5110, still moving 350.9, died away 4356; given by the ground 400.5; sum off by -1.6e-13 of what passed

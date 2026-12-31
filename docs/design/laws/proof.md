@@ -13,6 +13,8 @@ The solid's programs need `probe/laws-trial-force` of #1669 beside them and once
 | [fall] | What falls does not hang on the solver's step | `solid/run.sh Quick .2 .5 .03 0 1 3` (from, to, by, buildings 0 to 4); `solid/results/quick.txt`: three sizes of step at 54 strengths in all: at most 3 % of the building apart at 48, 5 to 10 % at the others; the flats within 1.4 %. The way before, `Timed`, `timed.txt`: 0 to 626 for one building | `gives`, how far a joint stretches, 0.1 m of moving before faces let go, and rubbing of 0.6 are numbers I took. A piece leaning far is reckoned by small turns |
 | [house] | Front, air and solid work together, and the account closes in J, N s and kg | `solid/run.sh Table .3` once, then `house/run.sh Home .4 4 1 5 1 2 8` (strength, place, kg), `Lawful bear .4 3 2`, `House bear .4 0 2`; `house/results/one.txt` (1 kg from seven places, two steps), `home.txt`, `lawful.txt`, `house.txt`: 9 charges in six buildings, each shuffled twice and moved five ways: 63 of 63 block for block; turned and mirrored 7 ways within 2.1 % but once 13 % (a cottage); sums off by at most 1e-9 | what comes loose leaves the scene: falling pieces hit nothing. No published house to hold it against. The front is worked once, over the house as it stood. The change from blocks to cubes when the house sleeps was not run |
 | [sharp] | How much the step decides beside the cause | `house/run.sh Edge bear .4 3 .5 8 16`; `edge.txt`: 16 charges from 0.5 to 8 kg in wood, brick, stone: 4.4, 1.3, 5.9 % of the house by half the step, 5.7, 3.1, 4.9 % by 1 % of the charge; a cottage 8.3 and 7.5, a tower 10.0 and 9.8; brick at 8 to 19 kg 21.9 and 16.0 | the exam's 3 % is met in brick, and at 34 of 48 single charges in the three houses, not in the mean elsewhere |
+| [tough] | How far a joint stretches decides the sharpness | `OPT=-Dtough=10 house/run.sh Places .2 1`, `Edge bear .2 3 .5 4 16`; `places-tough10.txt`, `edge-tough10.txt`, `solid/results/table10.txt`, `quick10.txt`: twelve places, three steps: 26 of 36 within 3 % of what is lost or one block; the mean 3.3, 0.0, 1.4 % of the house, 18.8, 6.5, 12.8 % of the lost | no source for the number; more did less in the tower; at 0.25 of the strength five storeys and flats lose nothing any more: a narrow window |
+| [hole] | What touch alone cuts | `solid/run.sh Hole`; `hole.txt`, the mod's own `Opening.contact` | the law of today's code, not joined to the others here |
 | [two ways] | The front's quick rule for walls agrees with the joints | `house/run.sh TwoWays .4 3 1 2 4 8`; `twoways.txt`: 429 of 431 in three houses | at the full strength, under 4 kg, the joints keep much of what it takes |
 | [blow] | "Stands at rest" for faint blows | `house/run.sh Blow .3 60`; `blow.txt`: 10 cleared, 0 wrong, of 60 | clears nothing over some 2 kPa |
 | [same] | The same fall turned, mirrored, shuffled, moved | `solid/run.sh Same .3`, `.4`; `same.txt`: shuffled and moved 32 of 32 block for block; turned 41 of 56 the same, the tower up to 4 % of itself apart by rounding; 1 to 4 threads the same | four buildings |
@@ -36,16 +38,16 @@ The solid's programs need `probe/laws-trial-force` of #1669 beside them and once
 **Whirls, tried and dropped:** `AIR=-Dstir=.02 air/run.sh Stir 200 cave` moves the smoke by 1 to 3 points once narrow places are cut.
 
 ## 2. What only building can prove, and the number that decides
-Every row of section 10 of the foundation, and: feedback of the game (step 1); moving craft (step 6); saved air going on; the cost of logging and copying; a T8 of foreign blocks; whether players understand what they see (T14). **Not run of the exam's trials before acceptance:** T1, T4, T5, T6, T7, T9, T11 with people, T12, T15 against published tables (looked for; the sources found give the energy of the gas and its time, which [house] now follows, but no numbers a room could be held against). **T2** (one tower, one charge): order and moves the same block for block, threads of the solid too; turns within 2.1 % of the tower; half the step 1.5 % for 2 kg, 2.2 % for 19 kg in its foot. At other charges and houses the step passes 3 % in the mean [sharp]: **met for the scene as written, not as a law of every scene.** Ten orders of building are one order by the way blocks are counted; a move of 10⁷ blocks was not run. **T9** in a way: the solid was replaced three times here and nothing outside it changed. T3 for the front only (#1668). By the exam's own rule X11 the foundation is therefore **not yet accepted**: it is ready for step 0 and step 1, which are cheap and
+Every row of section 10 of the foundation, and: feedback of the game (step 1); moving craft (step 6); saved air going on; the cost of logging and copying; a T8 of foreign blocks; whether players understand what they see (T14). **Not run of the exam's trials before acceptance:** T1, T4, T5, T6, T7, T9, T11 with people, T12, T15 against published tables (looked for; the sources found give the energy of the gas and its time, which [house] now follows, but no numbers a room could be held against). **T2** (one tower, one charge) is **run and not passed.** The exam counts per cent of the *lost* blocks: order and moves are the same block for block, but the tower at 2 kg differs by up to 17 % when turned and by 11 % at half the step (0.4 of the strength); with tenfold stretch by 0 % and 32 %. Ten orders of building are one order by the way blocks are counted; a move of 10⁷ blocks was not run. **T9** only in a way: the solid was replaced three times here and nothing outside it changed, but by the same hand. T3 for the front only (#1668). By the exam's own rule X11 the foundation is therefore **not yet accepted**: it is ready for step 0 and step 1, which are cheap and
 settle most of them.
 
 ## 3. The exam
-Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` and what reads an answer). S1 was run by the second judge at 19 kg and failed; at 1 kg it comes out, and what a TNT weighs is a game number: its 3 stands on that. One number a scene, worked out by hand. Where an examiner or the first judge marked lower than I did, their mark stands, but for S37, which has been measured since: 30 threes and seven twos in the 37 that must be carried, the least the exam lets pass.
+Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` and what reads an answer). S1 was run by the second judge at 19 kg and failed; at 1 kg it comes out, and what a TNT weighs is a game number: its 3 stands on that. One number a scene, worked out by hand. Where an examiner or the first judge marked lower than I did, their mark stands, so: 29 threes and eight twos in the 37 that must be carried, **one below what the exam lets pass**.
 
 | # | Trace: cause, laws, what is stored | One number by hand | Mark |
 |---|---|---|---|
 | S1 | gift 1 kg `tnt`; Front, Flow, Press, Bear, Move; panes by peak, far room gets dust by the door; chest spills by the game's rule | wooden house of 854 blocks, seven places: 99 to 296 lost, 0 to 6 in the other half [house] | 3 at 1 kg; from 4 kg on the house is flat |
-| S2 | creeper's gift, `spares` "blocks" from `mobGriefing`; Front round the corner, Flow along the tunnel | free peak at 6 m from 5 kg: 59 kPa; round the corner less by the spreading | 3 |
+| S2 | creeper's gift, `spares` "blocks" from `mobGriefing`; Front round the corner, Flow along the tunnel | free peak at 6 m from 1 kg: some 21 kPa; round the corner less by the spreading | 3 |
 | S3 | Turn on boards with air, wet blocks (water, kg) must boil first; strength falls with warmth, Bear asks, a flying block keeps warmth and char; rain wets open faces | 1 kg of water takes 2.6 MJ, 0.17 kg of wood's heat | 3 |
 | S4 | nothing without `touched`; with it Bear from the box touched | hand sums: hut falls after 24 of 27 foot blocks (#1669) | 3 |
 | S5 | nothing of ours is there; what a machine lacks when hit is its own | 0 blocks, 0 bytes | 3 |
@@ -80,7 +82,7 @@ Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` an
 | S34 | rule `wind`, changed as it wanders; Press, Move | 60 m/s lifts with 2.2 kPa: boards of 40 kg/m² go | 3 |
 | S35 | Press by depth, Bear; the flood is the mod's | 40 m: 392 kPa at the foot | 3 |
 | S36 | rule `bears/iron`, sticks; the mod works off time by itself | 0.99^50 = 0.6 after 50 days | 3 |
-| S37 | Hear over the front's path; a jet is a gift said again each tick a little farther on | 680 m/s at 200 m: heard 0.50 s after it was overhead [boom] | 3 |
+| S37 | Hear over the front's path; a jet is a gift said again each tick a little farther on | 680 m/s at 200 m: heard 0.50 s after it was overhead [boom] | 2: the shot through a wall and a door has no trace |
 | S38 | S18 and S27 crossed | 1000 m³ lifts 1.1 t | 2 |
 | S39 | rule `weight` turned [core] | crate up at 9.8 m/s² | 3 |
 | S40 | not ours; `heat` on the wire's block is enough | 5 MJ into 7.8 t of iron: 1.4 K; into its skin 28 K | 3 |
@@ -249,3 +251,17 @@ One fatal, in what had been written last; six serious.
 
 ### The lead's three notes of the same evening
 The owner read section 5 of his text and stumbled: matter, states and laws stood in one list. They are kept apart now, in both texts, and the seams have a shelf. An announced gift is a word of the contract from the first day (`give(gift, in)`), run in the rough engine; `foresee` stays an addition, for it asks what would happen. T9, T11 and T15 are still not run as the exam wants them.
+
+### The third judge, and what was done after
+[judgement.md](judgement.md), unchanged: **does not stand.** No fourth was called: the grounds that are left (strangers, a second solid by another hand, published tables, the step under a blow) would give the same verdict, and no wording changes them.
+| Point | What was done |
+|---|---|
+| T2 called "met" | taken back |
+| The step under a blow | the cause is found, how far a joint stretches [tough]: two to three times better, not cured. What stands behind the contract if it stays so is in section 10 of the foundation |
+| The hole has no name | named as the near end of Front, a step of its own, measured alone [hole]; the owner is asked |
+| "The greater of the two" 3 m from a charge | said, not cured |
+| "Said ahead" marked P | **R** now |
+| Small cabins, halls, free stairs | among the ten buildings of step 0a, not cured |
+| Echo, braking craft, air in a falling room, sinking ground | in the list of what has no word yet |
+| Six disagreements of the texts | mended |
+| T9, T11, T15 | not run |

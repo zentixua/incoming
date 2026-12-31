@@ -1,0 +1,11 @@
+five storeys, second floor, 1.0 kg: 0 of 1280 blocks lost, 0 by the front's own rule; 0.66 s of play in 6.0 s
+five storeys, second floor, 2.0 kg: 0 of 1280 blocks lost, 0 by the front's own rule; 1.08 s of play in 7.2 s
+five storeys, second floor, 8.0 kg: 312 of 1280 blocks lost, 0 by the front's own rule; 1.27 s of play in 7.1 s
+five storeys, second floor, 19.0 kg: 321 of 1280 blocks lost, 0 by the front's own rule; 1.62 s of play in 8.2 s
+tower, in its foot, 1.0 kg: 595 of 1037 blocks lost, 0 by the front's own rule; 2.86 s of play in 9.2 s
+tower, in its foot, 2.0 kg: 79 of 1037 blocks lost, 0 by the front's own rule; 12.00 s of play in 24.7 s
+tower, in its foot, 5.0 kg: 638 of 1037 blocks lost, 0 by the front's own rule; 1.82 s of play in 7.5 s
+tower, in its foot, 19.0 kg: 885 of 1037 blocks lost, 0 by the front's own rule; 1.45 s of play in 5.7 s
+flats, a room of the ground floor, 1.0 kg: 2 of 8532 blocks lost, 2 by the front's own rule; 0.57 s of play in 16.9 s
+flats, a room of the ground floor, 19.0 kg: 700 of 8532 blocks lost, 4 by the front's own rule; 3.28 s of play in 55.6 s
+flats, a room of the ground floor, 50.0 kg: 4085 of 8532 blocks lost, 4 by the front's own rule; 3.96 s of play in 55.7 s
