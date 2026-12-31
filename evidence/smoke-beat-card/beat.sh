@@ -1,0 +1,14 @@
+. /root/env.sh; mkdir -p /root/out3 /root/st && tar xzf /root/world-street.tgz -C /root/st; export ORG_GRADLE_PROJECT_worldMods=1 JAVA_TOOL_OPTIONS=-Dmatter.passes=true
+st1(){ timeout 900 $D start st --from /root/st/incoming_sandbox --sodium --size 1280x720 > /root/start.txt 2>&1; tail -1 /root/start.txt; grep -q "from the command" /root/start.txt; }
+go(){ $D stop >/dev/null 2>&1; rm -rf mod/run/client/saves/st; st1 || { grep -A6 "went wrong" /root/start.txt; rm -rf mod/*/build/generated mod/build/generated; sleep 5; st1; } || { rm -rf mod/*/build; st1; }; $D cmd "gamemode spectator" "gamerule doDaylightCycle false" "weather clear" "time set 5000" "tp @s $1" >/dev/null; $D hud off >/dev/null; sleep 12; }
+vent(){ $D cmd 'fill 38402 66 -41 38416 76 -27 obsidian' 'fill 38404 67 -39 38414 74 -29 air' >/dev/null; sleep 2; $D cmd 'summon minecraft:tnt 38409.5 69 -33.5 {fuse:1}' 'summon minecraft:tnt 38407.5 69 -35.5 {fuse:1}' 'summon minecraft:tnt 38411.5 69 -31.5 {fuse:1}' >/dev/null; sleep 4; $D film $1 'fill 38409 75 -34 38409 76 -34 air' 24 --from now --fps 30 --rate 10 | tail -1; }
+for h in 7bc8dea6e7a195a7f677e5367416d4667d623c08 02b7a78; do
+ case $h in 02b*) git fetch -q --depth 30 origin main; h=$(git log --format=%H FETCH_HEAD | grep ^02b7a78);; *) git fetch -q --depth 1 origin $h;; esac; git checkout -q -f $h; n=${h:0:4}; git log -1 --format='%h %s'
+ export VGL_READBACK=fast; go '38409.5 82 -12 180 8'; vent vent-$n
+ $D cmd 'tp @s 38409 74 -20 180 6' >/dev/null; $D film strike-$n 'summon minecraft:tnt 38400.5 70 -70.5 {fuse:0,explosion_power:11f}' 20 --from now --fps 30 --rate 10 | tail -1
+ go '38409.5 76 -14 180 4'; $D cmd 'fill 38402 66 -48 38416 74 -36 oak_planks hollow' 'fill 38405 70 -36 38407 71 -36 air' 'fill 38411 70 -36 38413 71 -36 air' 'fill 38408 74 -44 38410 74 -42 air' 'fill 38403 67 -47 38415 67 -37 fire' >/dev/null; sleep 45; $D film fire-$n 'time set 5000' 20 --from now --fps 30 --rate 10 | tail -1
+ export VGL_READBACK=none; go '38409 74 -20 180 6'; echo "PROBE $n strike"; $D probe 'summon minecraft:tnt 38400.5 70 -70.5 {fuse:0,explosion_power:11f}' --from now --seconds 20 > /root/out3/probe-strike-$n.txt 2>&1; grep -E 'place|coords|march' mod/run/client/logs/latest.log | tail -8 | cut -c1-500
+ cp mod/run/client/fps/*.csv /root/out3/ 2>/dev/null
+ [ $n = 02b7 ] && { export VGL_READBACK=fast; go '38409 90 40 180 12'; $D film big96t-$n 'summon minecraft:tnt 38409.5 66 -160.5 {fuse:0,explosion_power:68f}' 20 --from now --fps 20 --rate 10 | tail -1; grep '\[matter\]' mod/run/client/logs/latest.log | tail -30 | cut -c1-420 > /root/out3/big96t-matter.txt; }
+ grep -E "Exception|failed to compile|RUNAWAY|off for this session" mod/run/client/logs/latest.log | grep -v "Error loading class" | cut -c1-400 | tail -4
+ cp mod/run/client/shots/*-$n* /root/out3/; done
