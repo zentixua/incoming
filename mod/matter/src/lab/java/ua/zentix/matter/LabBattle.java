@@ -29,7 +29,7 @@ final class LabBattle {
     /** What was measured over the last seconds: bricks, ms a step, cells times the setting's; and bricks by level. */
     private record Seen(double bricks, double step, double cells, double[] levels) {}
 
-    /** {@code minutes=29 pace=60 dt=1 blasts=100 wide=100 wind=5.6 frame=28 card=.095 picture=4 tell=10}; {@code clean=0}: only after the battle; {@code facts=1}: what the bricks hold at the end. False: a law failed. */
+    /** {@code minutes=29 pace=60 dt=1 blasts=100 wide=100 wind=5.6 frame=28 card=.095 picture=4 tell=10 early=4}, the last the cells of the minutes before, times the setting's; {@code clean=0}: only after the battle; {@code facts=1}: what the bricks hold at the end. False: a law failed. */
     static boolean run(File out, Map<String, String> set) throws Exception {
         Seen after = play(out, set, f(set, "minutes", 29)), clean = f(set, "clean", 1) > 0 ? play(out, set, 0) : after;
         double wider = after.cells / clean.cells; boolean good = wider <= WIDER;
@@ -43,7 +43,7 @@ final class LabBattle {
         LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); w.game = true; w.hills = (x, z) -> 0; MatterSettings m = MatterSettings.MEDIUM; MatterLab lab = new MatterLab(w, (int) f(set, "slots", m.bricks()), out); MatterEngine e = lab.engine;
         double wind = f(set, "wind", 5.6), gap = 60 / f(set, "blasts", 100), wide = f(set, "wide", 100), pace = f(set, "pace", 60), long_ = f(set, "dt", 1), frame = f(set, "frame", 28), card = f(set, "card", .095), picture = f(set, "picture", 4), tell = f(set, "tell", 10), told = 0;
         e.law.few = m.few(); e.law.windX = -(float) (wind * .7); e.law.windZ = (float) (wind * .7); e.eye(60, 6, 0); lab.upload();
-        Random r = new Random(5); List<double[]> at = new ArrayList<>(); double coarser = minutes > 0 ? MatterCost.MOST : 1, aside = 1, sum = 0, end = 60 * minutes + pace, half = end - pace / 2; int n = 0; double bricks = 0, cells = 0; double[] by = new double[MatterGrid.LEVELS]; long t0 = System.nanoTime();
+        Random r = new Random(5); List<double[]> at = new ArrayList<>(); double coarser = minutes > 0 ? f(set, "early", MatterCost.MOST) : 1, aside = 1, sum = 0, end = 60 * minutes + pace, half = end - pace / 2; int n = 0; double bricks = 0, cells = 0; double[] by = new double[MatterGrid.LEVELS]; long t0 = System.nanoTime();
         for (double weighed = 0; e.time() < end - 1e-3; ) {
             double t = e.time(); boolean early = t < 60 * minutes - 1e-3; float dt = early ? (float) Math.min(long_, 60 * minutes - t) : .1f; e.law.finest = early ? 3 : 1; e.law.angle = (float) (m.angle() * coarser); e.cells = (float) coarser; e.dear = (float) aside;
             while (at.size() * gap < t + dt) at.add(new double[]{at.size() * gap, wide * r.nextGaussian() / 2, wide * r.nextGaussian() / 2});
