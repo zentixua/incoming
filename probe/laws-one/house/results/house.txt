@@ -1,0 +1,15 @@
+cottage, on its floor, 0.3 kg: 95 of 295 blocks lost, 1 by the front's own rule; 1.08 s of play in 1.8 s
+cottage, on its floor, 0.5 kg: 158 of 295 blocks lost, 2 by the front's own rule; 0.77 s of play in 1.4 s
+cottage, on its floor, 1.0 kg: 202 of 295 blocks lost, 2 by the front's own rule; 0.90 s of play in 1.0 s
+cottage, on its floor, 2.0 kg: 262 of 295 blocks lost, 4 by the front's own rule; 0.67 s of play in 0.8 s
+cottage, on its floor, 4.0 kg: 289 of 295 blocks lost, 4 by the front's own rule; 0.55 s of play in 0.4 s
+cottage, on its floor, 8.0 kg: 295 of 295 blocks lost, 4 by the front's own rule; 0.59 s of play in 0.6 s
+five storeys, second floor, 1.0 kg: 2 of 1280 blocks lost, 0 by the front's own rule; 0.60 s of play in 3.1 s
+five storeys, second floor, 2.0 kg: 8 of 1280 blocks lost, 0 by the front's own rule; 0.95 s of play in 3.8 s
+five storeys, second floor, 4.0 kg: 1062 of 1280 blocks lost, 0 by the front's own rule; 0.70 s of play in 2.9 s
+five storeys, second floor, 8.0 kg: 1127 of 1280 blocks lost, 0 by the front's own rule; 0.70 s of play in 1.1 s
+five storeys, second floor, 19.0 kg: 1272 of 1280 blocks lost, 0 by the front's own rule; 0.59 s of play in 1.1 s
+flats, a room of the ground floor, 1.0 kg: 6 of 8532 blocks lost, 2 by the front's own rule; 0.52 s of play in 11.1 s
+flats, a room of the ground floor, 5.0 kg: 96 of 8532 blocks lost, 4 by the front's own rule; 0.65 s of play in 11.7 s
+flats, a room of the ground floor, 19.0 kg: 201 of 8532 blocks lost, 4 by the front's own rule; 0.97 s of play in 16.3 s
+flats, a room of the ground floor, 50.0 kg: 8500 of 8532 blocks lost, 4 by the front's own rule; 1.11 s of play in 11.4 s

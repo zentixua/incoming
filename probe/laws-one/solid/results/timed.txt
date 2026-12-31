@@ -1,3 +1,4 @@
+Timed.java: the way this replaced, equations solved each step, kept as the control
 five storeys, 4 posts of a corner, 1120 blocks, 0.3 of the strength:
     step 1/60 s, exact to 1e-04:   626 fell (626 as in the first), 1.32 s of play,  2993 ms, 37.9 ms a step, 72 rounds a step
     step 1/60 s, exact to 1e-05:   626 fell (626 as in the first), 1.32 s of play,  3834 ms, 48.5 ms a step, 87 rounds a step

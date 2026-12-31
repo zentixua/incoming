@@ -6,21 +6,19 @@ import java.util.stream.*;
 /** Is a fall followed in time the same fall whatever the order, the axes and the place; and an earthquake by the same law. */
 final class Same {
     static Set<List<Integer>> fell(Town t, List<int[]> at, List<int[]> take) {
-        Timed d;
-        synchronized (Same.class) { d = new Timed(t, at, 1 / 60.0, 1e-5); }
+        Quick d;
+        synchronized (Same.class) { d = new Quick(t, at, .8); }
         for (int[] x : take) d.s.take(d.s.at(x[0], x[1], x[2]));
-        d.run(1e-5, .4, 6);
+        d.run(.4, 5);
         Set<List<Integer>> out = new HashSet<>();
         for (int i : d.fell) out.add(List.of(d.s.x[i], d.s.y[i], d.s.z[i]));
         return out;
     }
 
     public static void main(String[] a) {
-        Timed.levels = true;
-        if (a.length > 0) { quake(); return; }
-        Solid.strength = .3;
-        Object[][] all = {{"five storeys, 4 posts of a corner", Trial.storeys(0), new int[]{0, 0, 0, 5, 3, 5}}, {"bridge, a pier", Buildings.bridge(), new int[]{17, 0, 0, 18, 10, 6}}, {"cottage, front half", Buildings.cottage(), new int[]{0, 0, 0, 10, 3, 3}}};
-        for (Object[] o : all) {
+        if (a[0].equals("quake")) { quake(Double.parseDouble(a[1])); return; }
+        Solid.strength = Double.parseDouble(a[0]);
+        for (Object[] o : Arrays.copyOf(Quick.all(), 4)) {
             Town t = (Town) o[1];
             int[] c = (int[]) o[2];
             List<int[]> at = Trial.blocks(t), take = Trial.blocks(t, c[0], c[1], c[2], c[3], c[4], c[5]);
@@ -52,22 +50,23 @@ final class Same {
         }
     }
 
-    /** The ground shakes along x for 8 s, twice a second; five storeys at the full strength. By the trial at rest the bare frame goes at .31 g. */
-    static void quake() {
+    /** The ground shakes along x for 4 s, twice a second. By the trial at rest the bare frame goes at .31 g. */
+    static void quake(double strength) {
+        Solid.strength = strength;
         Town t = Trial.storeys(0);
         List<int[]> at = Trial.blocks(t);
         Town hut = Buildings.cottage();
         List<int[]> low = Trial.blocks(hut);
         IntStream.range(0, 8).parallel().mapToObj(k -> {
             double g = new double[]{.1, .2, .3, .5}[k % 4];
-            Timed d;
-            synchronized (Same.class) { d = k < 4 ? new Timed(t, at, 1 / 60.0, 1e-4) : new Timed(hut, low, 1 / 60.0, 1e-4); }
+            Quick d;
+            synchronized (Same.class) { d = k < 4 ? new Quick(t, at, .8) : new Quick(hut, low, .8); }
             long from = System.nanoTime();
             double first = -1;
-            for (int n = 0; n < 240; n++) {
-                d.push = 9.81 * g * Math.sin(2 * Math.PI * 2 * n * d.dt);
-                d.step(1e-4);
-                if (first < 0 && !d.fell.isEmpty()) first = n * d.dt;
+            for (double look = 0; d.time < 4; ) {
+                if (d.time >= look) { d.s.release(d.fell); look += 1 / 60.; if (first < 0 && !d.fell.isEmpty()) first = d.time; }
+                d.push = 9.81 * g * Math.sin(2 * Math.PI * 2 * d.time);
+                d.step();
             }
             return String.format(Locale.ROOT, "%s, %.1f g twice a second for 4 s: %d of %d fell, first at %.1f s; %.0f ms", k < 4 ? "five storeys on posts" : "cottage", g, d.fell.size(), d.s.n, first, (System.nanoTime() - from) / 1e6);
         }).toList().forEach(System.out::println);

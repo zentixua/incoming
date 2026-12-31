@@ -1,0 +1,18 @@
+cubes of 8, the pipe at the floor: by height, room of the pipe | the next room
+   after 20 s:   1.1   1.1   1.1   1.1  |   0.0   0.0   0.0   0.0   (kg in all 2.000000)
+   after 90 s:   1.1   1.1   1.1   1.1  |   0.0   0.0   0.0   0.0   (kg in all 2.000000)
+cubes of 8, the pipe under the ceiling: by height, room of the pipe | the next room
+   after 20 s:   1.1   1.1   1.1   1.1  |   0.0   0.0   0.0   0.0   (kg in all 2.000000)
+   after 90 s:   1.1   1.1   1.1   1.1  |   0.0   0.0   0.0   0.0   (kg in all 2.000000)
+slices of one block, the pipe at the floor: by height, room of the pipe | the next room
+   after 20 s:   4.4   0.0   0.0   0.0  |   0.0   0.0   0.0   0.0   (kg in all 2.000000)
+   after 90 s:   3.8   0.6   0.0   0.0  |   0.0   0.1   0.0   0.0   (kg in all 2.000000)
+slices of one block, the pipe under the ceiling: by height, room of the pipe | the next room
+   after 20 s:   0.0   0.0   0.1   4.5  |   0.0   0.0   0.0   0.0   (kg in all 2.000000)
+   after 90 s:   0.0   0.0   0.1   4.5  |   0.0   0.0   0.0   0.0   (kg in all 2.000000)
+slices, and what is lighter rises, the pipe at the floor: by height, room of the pipe | the next room
+   after 20 s:   3.5   0.9   0.1   0.0  |   0.0   0.0   0.0   0.0   (kg in all 2.000000)
+   after 90 s:   1.7   1.4   0.8   0.4  |   0.0   0.2   0.0   0.0   (kg in all 2.000000)
+slices, and what is lighter rises, the pipe under the ceiling: by height, room of the pipe | the next room
+   after 20 s:   0.0   0.0   0.1   4.5  |   0.0   0.0   0.0   0.0   (kg in all 2.000000)
+   after 90 s:   0.0   0.0   0.1   4.5  |   0.0   0.0   0.0   0.0   (kg in all 2.000000)

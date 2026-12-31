@@ -36,9 +36,11 @@ A guarded house beside the charge, and who is to blame for a fall
    yes every break has the player as its author: 124 breaks
 An island in the air as found; a torch beside it; then it is cut in two
    yes nobody touched it: it stands: 190 blocks
+   yes a torch burns on it: it stands: 190 blocks
+   yes cut in two, the smaller part falls and the larger hangs: 0 of 60 and 120 of 120 still up
 Ash on a roof: weight that nobody made a blow
    yes the roof gives way under enough of it: pressed, bore 12072 Pa, bears 12000
 The account, and the same again
    yes three gifts given in three orders end alike to the last digit: 5ad03960 1.831690646 | 5ad03960 1.831690646 | 5ad03960 1.831690646
    yes kilograms given are found again: 18.000 kg given, 1.5e-10 off
-22 as asked, 0 not
+24 as asked, 0 not

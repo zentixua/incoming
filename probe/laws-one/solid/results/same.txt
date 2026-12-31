@@ -1,4 +1,10 @@
-Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
-five storeys, 4 posts of a corner: fell 626; turned 626 same, turned 626 same, turned 626 same, turned 626 same, turned 626 same, turned 626 same, turned 626 same, shuffled 626 same, shuffled 626 same, moved 626 same, moved 626 same
+strength .3
+five storeys, a corner's posts: fell 632; turned 632 same, turned 632 same, turned 632 same, turned 632 same, turned 632 same, turned 632 same, turned 632 same, shuffled 632 same, shuffled 632 same, moved 632 same, moved 632 same
+bridge, a pier: fell 350; turned 350 same, turned 350 same, turned 350 same, turned 350 same, turned 350 same, turned 350 same, turned 350 same, shuffled 350 same, shuffled 350 same, moved 350 same, moved 350 same
+tower, half its foot: fell 1007; turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, shuffled 1007 same, shuffled 1007 same, moved 1007 same, moved 1007 same
+cottage, its front half: fell 121; turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, shuffled 121 same, shuffled 121 same, moved 121 same, moved 121 same
+strength .4
+five storeys, a corner's posts: fell 274; turned 274 same, turned 274 same, turned 274 same, turned 274 same, turned 274 same, turned 274 same, turned 274 same, shuffled 274 same, shuffled 274 same, moved 274 same, moved 274 same
 bridge, a pier: fell 224; turned 224 same, turned 224 same, turned 224 same, turned 224 same, turned 224 same, turned 224 same, turned 224 same, shuffled 224 same, shuffled 224 same, moved 224 same, moved 224 same
-cottage, front half: fell 121; turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, shuffled 121 same, shuffled 121 same, moved 121 same, moved 121 same
+tower, half its foot: fell 1007; turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, shuffled 1007 same, shuffled 1007 same, moved 1007 same, moved 1007 sam
+cottage, its front half: fell 121; turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, shuffled 121 same, shuffled 121 same, moved 121 same, moved 121 same

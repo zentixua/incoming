@@ -1,0 +1,8 @@
+plain, tick after tick: 249 of 484 lands are reached, both stores burst at 9 and 16, the largest island 38 lands
+the rule as it stands: the same to the last bit as the plain run in 16 of 16 (1 to 8 threads, 1 ends); steps let off waiting 9339 a run
+CONTROL, land not yet read taken for harmless: the same to the last bit as the plain run in 10 of 16 (1 to 8 threads, 7 ends); steps let off waiting 10719 a run
+CONTROL, never let off: the same to the last bit as the plain run in 16 of 16 (1 to 8 threads, 1 ends); steps let off waiting 0 a run
+a tick of 100 ms, three workers, copies read within some 15 ticks, the great event slow, the rule as it stands: most ticks behind after the 40th: great 41, small beside a store 42, small far off 19; the same end: true
+a tick of 100 ms, three workers, copies read within some 15 ticks, the great event slow, nobody let off: most ticks behind after the 40th: great 37, small beside a store 34, small far off 33; the same end: true
+
+real	1m5.553s

@@ -1,0 +1,6 @@
+cottage, on its floor, strength 0.30, 16 charges from 0.20 to 5.00 kg: other blocks by half the step 4.8 % of the house in the mean, by 1 % more or less of the charge 7.9 %; within 3 %: 9 and 8 of 16
+   lost / other by the step / other by the charge: 4/0/0 95/0/0 130/93/91 130/0/39 159/17/81 191/8/47 183/0/2 253/14/10 274/22/37 267/17/8 277/7/7 281/13/13 281/6/7 266/27/27 295/0/6 293/2/0
+cottage, on its floor, strength 0.60, 16 charges from 0.50 to 8.00 kg: other blocks by half the step 6.1 % of the house in the mean, by 1 % more or less of the charge 10.4 %; within 3 %: 7 and 7 of 16
+   lost / other by the step / other by the charge: 4/0/0 95/13/91 38/92/1 173/8/97 173/0/105 177/6/2 191/59/39 179/12/65 225/3/2 235/31/33 267/16/0 279/14/0 270/5/12 271/17/20 282/14/15 293/0/8
+five storeys, second floor, strength 0.30, 8 charges from 1.00 to 16.00 kg: other blocks by half the step 4.5 % of the house in the mean, by 1 % more or less of the charge 3.5 %; within 3 %: 4 and 5 of 8
+   lost / other by the step / other by the charge: 2/0/0 8/0/0 166/156/160 1004/75/4 1092/87/113 1246/108/72 1255/13/13 1261/22/1

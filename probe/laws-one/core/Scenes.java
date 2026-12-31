@@ -174,6 +174,16 @@ public final class Scenes {
             int was = c.count("stone");
             run(c, 2);
             ask("nobody touched it: it stands", c.count("stone") == was && c.pieces.isEmpty(), c.count("stone") + " blocks");
+            c.give(Gift.at(p(7, 14.5, 7), 1, by("torch")).heat(500).steady());
+            run(c, 5);
+            ask("a torch burns on it: it stands", c.count("stone") == was && c.pieces.isEmpty(), c.count("stone") + " blocks");
+            // six rows of nineteen lose their neighbour
+            c.box(12, 12, 5, 12, 13, 9, null);
+            c.touched(p(12, 12, 5), p(12, 13, 9), by("saw"));
+            run(c, 6);
+            int small = 0, large = 0;
+            for (int x = 6; x < 25; x++) for (int y = 12; y < 14; y++) for (int z = 5; z < 10; z++) if ("stone".equals(c.block[c.at(x, y, z)])) { if (x < 12) small++; else large++; }
+            ask("cut in two, the smaller part falls and the larger hangs", small == 0 && large == 120, small + " of 60 and " + large + " of 120 still up");
         }
         System.out.println("Ash on a roof: weight that nobody made a blow");
         {

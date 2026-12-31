@@ -1,0 +1,3 @@
+200 kg of fuel poured in a room: lies on 267 m2, 0.001 m deep at most; 43 kg have gone out by the door, 41 of them are at the foot of the steps; kg in all 200.000000; changes by twice the time 0.000 kg, turned round 6.3e-13 kg
+8 t of sand poured in a room: lies on 13 m2, 1.458 m deep at most; 0 kg have gone out by the door, 0 of them are at the foot of the steps; kg in all 8000.000000; changes by twice the time 0.000 kg, turned round 0.0e+00 kg
+8 t of ash poured in a room: lies on 13 m2, 1.676 m deep at most; 0 kg have gone out by the door, 0 of them are at the foot of the steps; kg in all 8000.000000; changes by twice the time 0.000 kg, turned round 0.0e+00 kg

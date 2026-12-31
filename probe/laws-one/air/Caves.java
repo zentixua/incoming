@@ -40,7 +40,7 @@ public final class Caves {
             List<double[]> all = IntStream.range(0, 8).parallel().mapToObj(k -> {
                 int ox = k * 3 & 7, oy = k * 5 & 7, oz = k * 7 & 7;
                 World v = (x, y, z) -> w.solid(x - ox, y - oy, z - oz);
-                Mesh m = Mesh.of(v, ox - 4, oy - 1, oz - 4, ox + X + 4, oy + Y + 1, oz + Z + 4, Mesh.even(8), true);
+                Mesh m = Mesh.of(v, ox - 4, oy - 1, oz - 4, ox + X + 4, oy + Y + 1, oz + Z + 4, Mesh.even(Integer.getInteger("cube", 8)), true);
                 Flow f = new Flow(m);
                 f.give(cx + ox, cy + oy, cz + oz, reach, kg * Trial.HEAT, kg, kg);
                 double[] v2 = new double[3];

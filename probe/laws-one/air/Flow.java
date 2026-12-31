@@ -253,7 +253,29 @@ final class Flow {
         of[j] += d;
     }
 
+    /** Where heavier air lies on lighter, equal room of both changes places, as fast as a bubble as wide as the face, or a block, rises. {@code gas}: what each named gas weighs is in the mass already. */
+    static boolean turns;
+    private void turned(double dt) {
+        for (int l = 0; l < k; l++) {
+            int i = m.a[l], j = m.b[l];
+            if (m.axis[l] != 1 || i < 0 || j < 0) continue;
+            double low = rho(i), up = rho(j), more = (up - low) / (.5 * (up + low));
+            if (more < 1e-5) continue;
+            double w = .35 * Math.sqrt(GRAV * more * Math.min(1, Math.sqrt(m.area[l]))), room = Math.min(.25 * Math.min(m.vol[i], m.vol[j]), .5 * w * m.area[l] * dt);
+            for (double[] of : new double[][]{mass, energy, smoke}) turn(of, i, j, room);
+            for (double[] g : gases.values()) turn(g, i, j, room);
+        }
+        pressures();
+    }
+
+    private void turn(double[] of, int i, int j, double room) {
+        double d = room * (of[i] / m.vol[i] - of[j] / m.vol[j]);
+        of[i] -= d;
+        of[j] += d;
+    }
+
     void step(double dt) {
+        if (turns) turned(dt);
         if (SHARE > 0) stirred(dt);
         steps++;
         // speed: what the air behind brings along, weight, loss; with the whole step's friction, so no step is too long

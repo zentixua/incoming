@@ -4,7 +4,7 @@ import java.util.*;
 final class Sudden {
     static void one(String name, Town t, java.util.function.Predicate<int[]> cut) {
         List<int[]> at = Trial.blocks(t), take = at.stream().filter(cut).toList();
-        Timed d = new Timed(t, at, 1 / 60.0, 1e-4); Solid s = new Solid(t, at, 1);
+        Quick d = new Quick(t, at, .8); Solid s = new Solid(t, at, 1);
         System.arraycopy(d.s.q, 0, s.q, 0, s.q.length);
         for (int j = 0; j < 3; j++) System.arraycopy(d.s.proven[j], 0, s.proven[j], 0, s.faces);
         double before = s.worst();
@@ -15,11 +15,11 @@ final class Sudden {
         for (int j = 0; j < now.length; j++) if (s.here[j / 6]) s.q[j] = 2 * now[j] - d.s.q[j];
         double swing = Math.max(worst, s.worst());
         for (int[] b : take) d.s.take(d.s.at(b[0], b[1], b[2]));
-        d.run(1e-4, .4, 6);
+        d.run(.4, 4);
         System.out.printf(Locale.ROOT, "%s: %d blocks, %d taken; at rest worst %.3f, swing %.3f, cut off %d; in time fell %d %s%n", name, at.size(), take.size(), worst, swing, loose.size(), d.fell.size(), swing <= 1 && loose.size() != d.fell.size() ? "SWING WRONG" : "");
     }
     public static void main(String[] a) {
-  Timed.levels = true;
+  
   double[][] c = {{28,1.01},{28,1.02},{28,1.035},{34,1.57},{34,1.6},{34,1.65},{34,1.72},{34,1.85},{44,2.75},{44,2.85},{44,3},{44,3.3},{24,.74},{24,.76}};
   for (double[] q : c) { int l = (int) q[0]; Solid.strength = q[1]; int m = l / 2;
     Town u = new Town().box(0, 0, 0, 1, 5, 2, Stuffs.BRICK).box(l, 0, 0, l + 1, 5, 2, Stuffs.BRICK).box(m, 0, 0, m, 5, 2, Stuffs.BRICK).box(0, 6, 0, l + 1, 7, 2, Stuffs.BRICK);

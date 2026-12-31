@@ -6,7 +6,7 @@ import java.util.*;
 final class Hover {
     public static void main(String[] a) {
         Solid.hover = true;
-        Timed.levels = true;
+        
         for (double strength : new double[]{.3, 1}) {
             Solid.strength = strength;
             for (int k = 0; k < 4; k++) {
@@ -18,9 +18,9 @@ final class Hover {
                     case 2 -> at.stream().filter(b -> b[0] == 26).toList();
                     default -> at.stream().filter(b -> b[1] == 40).toList();
                 };
-                Timed d = new Timed(t, at, 1 / 60.0, 1e-4);
+                Quick d = new Quick(t, at, .8);
                 for (int[] b : take) d.s.take(d.s.at(b[0], b[1], b[2]));
-                d.run(1e-4, .4, 4);
+                d.run(.4, 4);
                 System.out.printf(Locale.ROOT, "strength %.1f, %d blocks, %s: %d taken, %d fell%n", strength, at.size(), new String[]{"a creeper in its middle", "cut in two, 8 of 24 rows on one side", "its arm of ten cut after two", "its whole lower half mined away"}[k], take.size(), d.fell.size());
             }
         }

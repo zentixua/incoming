@@ -185,6 +185,7 @@ final class Core implements Laws {
     // ---- one step ----
 
     void step() {
+        if (body == null) found();
         tick++;
         List<Running> fresh = new ArrayList<>();
         synchronized (intake) {
@@ -519,6 +520,35 @@ final class Core implements Laws {
         return a ? down > 0 : down < 0;
     }
 
+    /** What hung in the air as found, by the body it is of, 0: nothing did; asked once, before anything has happened. */
+    private int[] body;
+    private List<Integer> joined(int from, boolean[] done, boolean[] ground) {
+        List<Integer> all = new ArrayList<>(List.of(from));
+        done[from] = true;
+        for (int k = 0; k < all.size(); k++) {
+            int i = all.get(k);
+            double[] w = place("weight", x(i) + .5, y(i) + .5, z(i) + .5);
+            if (y(i) == 0) ground[0] = true;
+            for (int[] s : SIDE) { int j = at(x(i) + s[0], y(i) + s[1], z(i) + s[2]); if (j < 0) continue; if (unknown[j]) ground[0] = true; else if (block[j] != null && !done[j] && sticks(i, j, s, w)) { done[j] = true; all.add(j); } }
+        }
+        return all;
+    }
+    private void found() {
+        body = new int[block.length];
+        boolean[] done = new boolean[block.length];
+        int many = 0;
+        for (int i = 0; i < block.length; i++) if (block[i] != null && !done[i]) { boolean[] g = {false}; List<Integer> all = joined(i, done, g); if (!g[0]) { many++; for (int j : all) body[j] = many; } }
+    }
+    /** The hold of what hung in the air stays with the larger part, of equal ones with the one of the lowest place. */
+    private boolean hangs(List<Integer> part) {
+        int id = body[part.getFirst()];
+        if (id == 0) return false;
+        boolean[] done = new boolean[block.length];
+        List<Integer> best = List.of();
+        for (int i = 0; i < block.length; i++) if (body[i] == id && block[i] != null && !done[i]) { List<Integer> all = joined(i, done, new boolean[1]); if (all.size() > best.size()) best = all; }
+        return best.contains(part.getFirst());
+    }
+
     /** The crudest law of holding: down is where weight pulls here; what is joined to what stands is held. Only what was touched, and what hangs on it, is asked. */
     private void hold() {
         loose = false;
@@ -540,7 +570,7 @@ final class Core implements Laws {
                 if (y(i) == 0 && w[1] <= 0) held = true;
                 for (int[] s : SIDE) { int j = at(x(i) + s[0], y(i) + s[1], z(i) + s[2]); if (j < 0) continue; if (unknown[j]) held = true; else if (block[j] != null && !done[j] && sticks(i, j, s, w)) { done[j] = true; q.add(j); } }
             }
-            if (held) continue;
+            if (held || hangs(all)) continue;
             Piece p = new Piece();
             for (int i : all) if (!kept("broken", i, last)) free(p, i, last);
             if (!p.at.isEmpty()) { close(p); p.id = new UUID(last == null ? 0 : last.id().getLeastSignificantBits(), tick << 20 | many++); for (int k = 0; k < p.at.size(); k++) { int[] b = p.at.get(k); tell("broken", Place.of(world, null, b[0] + .5, b[1] + .5, b[2] + .5), last, Map.of("bore", p.kg * 9.81, "bears", 0.), Map.of("how", "held by nothing", "was", p.of.get(k), "piece", p.id.toString())); } }

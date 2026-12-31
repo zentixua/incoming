@@ -495,6 +495,23 @@ final class Solid {
         return many;
     }
 
+    private double[][] kept;
+    /** What a joint bears: pull, crush, shear, Pa, with its proof; its section and lever. */
+    double[] limits(int e) {
+        if (kept == null) kept = new double[faces][];
+        double[] k = kept[e];
+        if (k == null) kept[e] = k = new double[]{pull[e] * proven[0][e], crush[e] * proven[1][e], hold[e] * proven[2][e], area[e], lever[e]};
+        return k;
+    }
+    /** Its stiffness divided so along, across and in bending; lost when little is left. The nodes' own inverses are not kept up: for {@link Quick}. */
+    void soften(int e, double n, double v, double b) {
+        along[e] /= (float) n;
+        across[e] /= (float) v;
+        bend[e] /= (float) b;
+        if (Math.min(along[e], Math.min(across[e], bend[e])) < 1 / gives[e]) on[e] = false;
+        set(e);
+    }
+
     /** Every joint past its limit gives by what it is past; whether one did. For {@link Timed}, where time says what is first. */
     boolean give() {
         boolean any = false;

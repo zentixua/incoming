@@ -9,4 +9,4 @@ T=../../laws-trial-force/java/ua/zentix/destruction/law/Trial.java
 [ -n "$BUILT" ] || javac -nowarn -d build -cp "$cp" *.java $T ../../destruction-law/gallery/java/ua/zentix/destruction/law/Names.java 2>&1 | grep -v JAVA_ || true
 unset JAVA_TOOL_OPTIONS
 main=${1:-Fast}; [ $# -gt 0 ] && shift
-exec java -Xmx6g -cp "$cp:build" ua.zentix.destruction.law.$main "$@"
+exec java $OPT -Xmx6g -cp "$cp:build" ua.zentix.destruction.law.$main "$@"
