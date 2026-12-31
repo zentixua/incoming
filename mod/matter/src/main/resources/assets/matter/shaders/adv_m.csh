@@ -163,6 +163,9 @@ int edgeAt(int b, int side, ivec3 q) { return (b * 2 + side) * 256 + q[(AX + 1) 
 // Whether the rows through cell q of brick b were taken in this pass.
 bool rowAwake(int b, ivec3 q) { uvec2 m = live[b].awake; q[AX] = 0; ivec3 e = E * 4; bool r = false; for (int n = 0; n < 4; n++) r = r || bitOf(m, blockOf(q + n * e)); return r; }
 vec4 grain(vec4 x, int more, ivec3 c) { return grain(x, uvec3(br[bi].org.xyz * 16 + c + 40000) + uvec3(SEED, SEED * 7, AX + more)); }
+// What faint smoke gives over a face in a step is less than the least a half float tells apart (2^-24): rounded plainly it was nothing or twice as much, so in wide cells a small fire's dust stood still, its soot ran ahead, and what a level gave the next was lost.
+// Such a number is rounded by chance, one chance for a whole row of cells and a step: so both bricks beside a face have the same, and a cell never gives more over its two faces than it holds, for the two are rounded the same way along the row.
+vec4 fair(vec4 x, float by) { return mix(x, floor(x * 16777216. + by) / 16777216., lessThan(abs(x), vec4(6.1e-5))); }
 void falling(Cell x) {
     uint f = (x.r0.z > 0. ? 1u : 0u) | (x.r1.y > 0. ? 2u : 0u);
 #ifdef SLOW
@@ -219,8 +222,7 @@ void main() {
             ivec3 g = q; g[i1] += x; g[i2] += y; if (!rowAwake(kid, g)) continue; uvec4 e = edge[edgeAt(kid, side, g)];
             f0 += half0(e); f1 += half1(e);
         }
-        // an eighth of what faint smoke gives over the edge is less than a half float holds: rounded plainly it was nothing, and a small fire's smoke went at every edge between levels
-        float v = 1. / (r.x * r.y * r.z); f0 = grain(f0 * v, 5, c); f1 = grain(f1 * v, 8, c);
+        float v = 1. / (r.x * r.y * r.z); f0 *= v; f1 *= v;
     } else if (!(i < 16 ? get(i).m < 0. : shut(c))) {
         flux(i, d, f0, f1);
         if (falls != 0u) {                                  // coarse dust and grains take their share of the colour down
@@ -245,7 +247,7 @@ void main() {
         if (MIX[L] > 0.) mixed(i, max(abs(d), max(abs(df.x), abs(df.y))), CELL[L][AX], f0, f1);
 #endif
     }
-    uvec4 f = pack(f0, f1); F[id] = f; if (i == 0 || i == 16) edge[edgeAt(bi, i >> 4, c)] = f;
+    ivec3 line = br[bi].org.xyz * 16 + c + 40000; line[AX] = L; float by = rnd(uvec3(line) + uvec3(SEED, SEED * 7, AX + 6)); uvec4 f = pack(fair(f0, by), fair(f1, by)); F[id] = f; if (i == 0 || i == 16) edge[edgeAt(bi, i >> 4, c)] = f;
     barrier();
 #ifdef SLOW
     vec4 gone = vec4(0);

@@ -122,8 +122,8 @@ matter; what goes on at every step is the way with the air and the fall of coars
   for the meteorological optical range; Guide to Instruments and Methods of Observation, No. 8, vol. I, ch. 9) none, between them part. Matter past the 12 km to which it is drawn is not seen; 48 km while a cloud kilometres high is in the air. What a brick gives over a border where none is
   beside it, for want of slots or for being fainter than is worth one, counts here too (`strayed`); so does what a sleeping block still held (`still.csh`: under a depth of 1e-5 a cell), and what lies in ground that turned out higher than it was guessed, with no open cell near
   (`filled.csh`): after a leap of the eye that was a brick's smoke at a time, 15 000 m² in a second.
-- **Rounded fairly.** Wherever a pass makes a new number of matter it is rounded to a half float by chance (`grain`, `common.glsl`), also in a new brick, in a parent that takes a finer one back and in the mean of the fine fluxes over a level's edge. Rounded plainly the faintest became
-  nothing: a small fire lost a tenth of its smoke in a minute or two, the thinner kind more (`run.sh account`).
+- **Rounded fairly.** Wherever a pass makes a new number of matter it is rounded to a half float by chance (`grain`, `common.glsl`), also in a new brick and in a parent that takes a finer one back. So is what goes over a face where it is less than such a number tells apart (`fair`, `adv_m.csh`), with one chance for a whole row, or a cell would
+  give more over its two faces than it holds. In wide cells the air takes a hundredth of a cell's smoke in a step: rounded plainly a small fire's thin dust stood still there, its soot ran ahead, and a tenth of both was lost where one level gives to the next (`run.sh account`).
 
 The dust that shades the land after a great burst is far over that contrast, so it stays for the minutes its own law gives it; settling takes some 4 % of a layer 150 m deep in ten minutes.
 

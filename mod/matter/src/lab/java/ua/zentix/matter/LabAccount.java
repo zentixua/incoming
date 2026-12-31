@@ -37,8 +37,8 @@ final class LabAccount {
             List<Release> now = new ArrayList<>(); if (!leap) now.add(Release.of(fire, 0, 0, 0, t, t + dt)); else for (int k = 0; k < 6; k++) { Release r = Release.of(cloud, 20 * (k % 3) - 20, 0, 12 * (k / 3), t - 10 * k, t - 10 * k + dt); if (r != null && t < end) now.add(r); }
             now.removeIf(java.util.Objects::isNull); e.step(dt, now); if (!now.isEmpty()) e.gave(false); if (e.time() > stop / 3) worst = Math.max(worst, Math.max(Math.abs(e.missing(0)), Math.abs(e.missing(1))));
             if (e.time() < told + tell) continue; told = e.time();
-            System.out.printf(Locale.ROOT, "ACCOUNT %s %.0f s bricks %d %s; soot %.0f of %.0f settled %.1f dispersed %.1f strayed %.1f missing %.2f%%, dust %.0f of %.0f settled %.1f dispersed %.1f strayed %.1f missing %.2f%%, %.0f s%n", only, e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()),
-                    e.totals[0], e.gave[0], e.settled[0], e.dispersed[0], e.strayed[0], 100 * e.missing(0), e.totals[1], e.gave[1], e.settled[1], e.dispersed[1], e.strayed[1], 100 * e.missing(1), (System.nanoTime() - t0) / 1e9);
+            System.out.printf(Locale.ROOT, "ACCOUNT %s %.0f s bricks %d %s; soot %.2f of %.2f settled %.2f dispersed %.2f strayed %.2f missing %.2f%%, dust %.2f of %.2f settled %.2f dispersed %.2f strayed %.2f missing %.2f%%, %.0f s%n", only, e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()),
+                    e.totals[0], e.gave[0], e.settled[0], e.dispersed[0], e.dispersed(0) - e.dispersed[0], 100 * e.missing(0), e.totals[1], e.gave[1], e.settled[1], e.dispersed[1], e.dispersed(1) - e.dispersed[1], 100 * e.missing(1), (System.nanoTime() - t0) / 1e9);
             if (balance != null) balance.print(String.format(Locale.ROOT, "%.0f s", e.time()), 6);
         }
         double lost = f(set, "lost", .01); boolean good = worst <= lost && e.broken == 0; System.out.printf(Locale.ROOT, "account %s: %.4f of the matter is not in it at worst (%.2f at most): %s%n", only, worst, lost, good ? "holds" : "FAILS");
