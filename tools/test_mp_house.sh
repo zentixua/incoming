@@ -31,9 +31,13 @@ sky_() {
   if [ $rc = "$want" ]; then echo "ok: $what"; else echo "FAIL: $what: $rc"; fail=1; fi
 }
 there="SCENARIO mp burst 14.50 s after the flash: ball 0.0 cloud 0.6, screen none"; none="SCENARIO mp burst 14.50 s after the flash: ball 0.0 cloud 0.0, screen none"; gone="[matter] the past of a cloud is let go: 4 s of it in 30 s"
-sky_ "a cloud at every moment" 0 "$there"
-sky_ "a cloud at every moment, on a slow machine too" 0 "$there" "$gone"
-sky_ "an empty sky" 1 "$none" "$there"
-sky_ "an empty sky on a machine too slow to tell" 3 "$none" "$there" "$gone"
-sky_ "nobody came back" 1 "$gone"
+soft="GL info: llvmpipe (LLVM 20.1.2, 256 bits)"; card="GL info: NVIDIA GeForce RTX 4060/PCIe/SSE2"; done="SCENARIO mp done"
+sky_ "a cloud at every moment" 0 "$card" "$there" "$done"
+sky_ "a cloud at every moment, on a processor too" 0 "$soft" "$there" "$gone" "$done"
+sky_ "an empty sky" 1 "$soft" "$none" "$there" "$done"
+sky_ "an empty sky on a processor too slow to tell" 3 "$soft" "$none" "$there" "$gone" "$done"
+sky_ "an empty sky on a card that was too slow" 1 "$card" "$none" "$there" "$gone" "$done"
+sky_ "nobody told the client of the burst" 1 "$card" "SCENARIO mp burst 20.10 s after the flash: no burst, screen none" "$done"
+sky_ "a client that died on the way" 1 "$card" "$there"
+sky_ "nobody came back" 1 "$soft" "$gone" "$done"
 exit $fail

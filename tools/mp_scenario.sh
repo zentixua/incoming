@@ -6,7 +6,7 @@
 #   "SCENARIO mp house" lines after the fall must be the same, with the upper storeys come down and no block hanging (exit 1 if not). Without KWin (the cloud) clients
 #   run under Xvfb. tools/mp_scenario.sh judge <log of Alpha> <log of Bravo>: that verdict alone, of runs that are over (test_mp_house.sh)
 #   tools/mp_scenario.sh burst <s>: Alpha alone sets off 15 kt, leaves and comes back <s> seconds after the flash; the lines "SCENARIO mp burst" say what is in
-#   the sky from then on: the screen, the shares of ball and cloud (exit 1: a moment of the world with neither; 3: that, on a machine too slow to tell). tools/mp_scenario.sh sky <log>: that verdict alone.
+#   the sky from then on: the screen, the shares of ball and cloud (exit 1: a moment of the world with neither; 3: that, drawn on a processor too slow to tell). tools/mp_scenario.sh sky <log>: that verdict alone.
 #   tools/mp_scenario.sh → mod/run/mp-server/logs/latest.log, mod/run/mp-a|mp-b/logs/latest.log, summary at the end
 # Gradle only collects and prepares launches (rigLaunch → mod/build/rig/mp-*.sh) and goes out before the start: live Gradle
 # UDP is a blocking socket on 0.0.0.0, but in the check it does not look into the network - the server and clients go directly from the MDG files.
@@ -28,12 +28,15 @@ judge() {
   [ "$hang" = 0 ] || { echo "blocks hang in the air: ${hang:-?}" >&2; return 1; }
   echo "the same house everywhere: $(head -1 <<< "$seen")"
 }
-# The client's log of `burst`. An engine too slow for a cloud's past says so itself (without a card 7 to 25 times slower than the clock): then an empty sky is the machine's, and nothing is proven either way
+# The client's log of `burst`. Drawing on the processor the engine is 7 to 25 times slower than the clock with a cloud's past, and says so when it lets it go: then an empty sky
+# is the machine's, and nothing is proven either way. On a card the same words are a fault
 sky() {
   local seen; seen=$(grep -E "SCENARIO mp burst .* screen none" "$1" || true)
   [ -n "$seen" ] || { echo "the client did not come back to the burst" >&2; return 1; }
+  grep -q "SCENARIO mp done" "$1" || { echo "the client did not stay to the end" >&2; return 1; }
+  if grep "no burst" <<< "$seen"; then echo "the client does not know of the burst" >&2; return 1; fi
   if grep "ball 0.0 cloud 0.0" <<< "$seen"; then
-    grep -q "the past of a cloud is let go" "$1" && { echo "not judged: this machine is too slow for the smoke, run it on a card" >&2; return 3; }
+    if grep -q "GL info: \(llvmpipe\|softpipe\)" "$1" && grep -q "the past of a cloud is let go" "$1"; then echo "not judged: drawn on the processor, too slow for the smoke; run it on a card" >&2; return 3; fi
     echo "an empty sky where the burst is" >&2; return 1
   fi
   echo "ball or cloud at every moment"
