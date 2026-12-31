@@ -768,6 +768,7 @@ public final class Field implements Place, Fire.Told {
         if (fire.busy()) {
             // taken back in every tick, it may never have got a thread
             here |= beside.waits(EVERY);
+            if (!here && beside.serve()) return true;
             if (!here && !hurries) {
                 beside.start(fire);
                 return false;

@@ -257,7 +257,8 @@ final class Beside {
     void forget(int x, int y, int z) {
         long at = SectionPos.asLong(x >> 4, y >> 4, z >> 4);
         if (at == shotAt) shot = null;
-        shots.remove(at);
+        // a step that goes on needs it again: handed over before it does, or it would wait a tick for each, and where a town comes down it never got on
+        if (shots.remove(at) != null && given) asks = sections.add(at) | asks;
         changed = level.getServer().getTickCount();
     }
 
