@@ -108,6 +108,7 @@ final class Core implements Laws {
     /** Known words; of these the rough core acts on weight, wind, density and bears alone. */
     static final Set<String> QUANTITIES = Set.of("weight", "wind", "ground", "density", "bears", "air", "pull", "crush", "shear");
     void known(Object o) {
+        for (String q : ((C) (o instanceof G h ? h.by() : ((R) o).by())).spared()) if (!q.contains(":") && !Set.of("blocks", "creatures", "fire", "falls").contains(q) && !q.matches("[0-9a-f-]{36}")) throw new IllegalArgumentException("nothing to spare by that name: " + q);
         if (o instanceof G g) for (String q : g.put().keySet()) if (!FACTS.containsKey(q)) throw new IllegalArgumentException("no such substance: " + q);
         if (o instanceof R u) for (Set<String> k : List.of(u.times().keySet(), u.plus().keySet())) for (String q : k) if (!QUANTITIES.contains(q.split("/")[0]) || q.contains("/") && !FACTS.containsKey(q.substring(q.indexOf('/') + 1))) throw new IllegalArgumentException("no such quantity: " + q);
     }
@@ -293,18 +294,26 @@ final class Core implements Laws {
         if (sudden > 1e5) front(g, sudden, hit);
         double[] v = g.push();
         if (v[0] != 0 || v[1] != 0 || v[2] != 0) {
-            for (Body b : bodies) if (in(g.at(), g.radius(), b.x, b.y, b.z) && g.by().may(b.id.toString())) shove(b, v[0] * share, v[1] * share, v[2] * share, g.by());
             // what is joined bears it as a force on its face; what only stands there goes with it
             List<Integer> there = new ArrayList<>();
             if (g.put().isEmpty()) ball(g.at(), g.radius(), (i, d) -> { if (block[i] != null && y(i) > 0) there.add(i); });
+            List<Body> hitBodies = new ArrayList<>();
+            List<Piece> hitPieces = new ArrayList<>();
+            if (g.put().isEmpty()) for (Body b : bodies) if (in(g.at(), g.radius(), b.x, b.y, b.z) && g.by().may(b.id.toString())) hitBodies.add(b);
+            for (Piece q : pieces) if (in(g.at(), g.radius() + 1, q.x, q.y, q.z)) hitPieces.add(q);
+            // one total, shared by the face: 1 m2 a block, a body's own
+            double face = there.size();
+            for (Body b : hitBodies) face += b.area;
+            for (Piece q : hitPieces) face += Math.pow(q.at.size(), 2 / 3.);
+            for (Body b : hitBodies) shove(b, v[0] * share * b.area / face, v[1] * share * b.area / face, v[2] * share * b.area / face, g.by());
+            for (Piece q : hitPieces) { double k = share * Math.pow(q.at.size(), 2 / 3.) / face / q.kg; q.vx += v[0] * k; q.vy += v[1] * k; q.vz += v[2] * k; }
             for (int i : there) {
-                double f = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) / there.size(), pa = f * share / DT;
+                double f = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) / face, pa = f * share / DT;
                 r.move("push", f * share);
                 boolean stands = FACTS.get(block[i]).kind == 'l';
                 if (stands ? pa < .5 * 9.81 * of(i, "density") : pa < of(i, "bears")) continue;
                 lose(i, "pushed", pa, stands ? .5 * 9.81 * of(i, "density") : of(i, "bears"), g.by(), new double[]{0, 0, v[0], v[1], v[2], f * share});
             }
-            for (Piece q : pieces) if (in(g.at(), g.radius() + 1, q.x, q.y, q.z)) { q.vx += v[0] * share / q.kg; q.vy += v[1] * share / q.kg; q.vz += v[2] * share / q.kg; }
         }
     }
 

@@ -13,7 +13,7 @@ public final class Values {
     public record G(Place at, double radius, Cause by, Map<String, Double> put, double heat, double light, double[] push, double over) implements Gift {
         public Gift put(String s, double kg) { num(kg); Map<String, Double> m = new TreeMap<>(put); m.merge(s, kg, Double::sum); return new G(at, radius, by, m, heat, light, push, over); }
         public Gift heat(double j) { return new G(at, radius, by, put, heat + num(j), light, push, over); }
-        public Gift light(double j) { return new G(at, radius, by, put, heat, light + num(j), push, over); }
+        public Gift light(double j) { if (num(j) < 0) throw new IllegalArgumentException("light " + j); return new G(at, radius, by, put, heat, light + num(j), push, over); }
         public Gift push(double x, double y, double z) { return new G(at, radius, by, put, heat, light, new double[]{push[0] + num(x), push[1] + num(y), push[2] + num(z)}, over); }
         public Gift over(double s) { if (num(s) < 0) throw new IllegalArgumentException("seconds " + s); return new G(at, radius, by, put, heat, light, push, s); }
         public Gift steady() { return new G(at, radius, by, put, heat, light, push, Double.POSITIVE_INFINITY); }

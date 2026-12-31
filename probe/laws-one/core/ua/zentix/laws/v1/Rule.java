@@ -9,7 +9,7 @@ public interface Rule {
     Rule times(String quantity, double factor);
     /** "weight" m/s2, "ground" m/s2 of its shaking now, "wind" m/s, along the axes of the place's frame. */
     Rule plus(String quantity, double x, double y, double z);
-    /** On the matter that is there now, and goes with it; else it belongs to the place. */
+    /** On the matter that is there when the rule first comes to it, and goes with it; else it belongs to the place. */
     Rule sticks();
     Rule over(double seconds);
 }

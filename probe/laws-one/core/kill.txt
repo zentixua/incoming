@@ -1,0 +1,3 @@
+one record, a log before the chunks, played again: 2000 kills, 0 with a fault; chests lost 0, had twice 0
+CONTROL, chunks may be saved before the log: 2000 kills, 1070 with a fault; chests lost 2567, had twice 2546
+CONTROL, each chunk saves its own part: 2000 kills, 2000 with a fault; chests lost 48846, had twice 44432

@@ -8,6 +8,7 @@ The solid's programs need `probe/laws-trial-force` of #1669 beside them and once
 |---|---|---|---|
 | [time] | The end does not depend on threads, load, order of work, late guards or a stop | `core/run.sh Clock`, `Joined`, `Inputs`; `core/clock.txt`. Clock 40 of 40 runs, 20 of 20 stops; Joined 40 of 40 with islands of up to 144 of 576 lands; Inputs 24 of 24 in each of two scenes | The laws are stand-ins that mix their neighbours' numbers. No real solver, no feedback of the game; the stop was tried without islands, guards and inputs |
 | [cone] | Waiting by cause alone gives one end, though the disk answers when it likes | `core/run.sh Cone`; `cone.txt`: 24 of 24 with a store at the rim, 24 of 24 without; let off before the copies are read, 10 ends in 24 | stand-in laws; one store |
+| [kill] | One record and a log of inputs survive a cut of the power at any moment | `core/run.sh Kill`; `kill.txt`: 2000 kills, 0 faults; two controls 1070 and 2000 faults | a small made-up engine and disk; no real files, no game |
 | [fall] | A fall followed in time is settled where a fall at rest is not | `solid/run.sh Timed l`; `solid/results/timed.txt`. One corner of five storeys: 626 blocks whether exact to 1e-4 or 1e-5; #1669 had 112 to 621 by one setting. Half the step: 610 | The flats change by 6.3 % with half the step (7845, 7354). Strengths are not set: at full strength that corner stands |
 | [same] | The same fall turned, mirrored, shuffled, moved | `solid/run.sh Same`; `same.txt`: 33 of 33, block for block | three buildings, one strength |
 | [quake] | An earthquake is no new law | `solid/run.sh Same quake`; `quake.txt`: 0.1 g twice a second fells five storeys on posts after 3.6 s, by resonance; a cottage stands at 0.5 g | one frequency |
@@ -49,7 +50,7 @@ Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` an
 | S12 | unloaded land from its saved copy, debt; never made: written error | 98 % the same over the old land (#1668) | 3 |
 | S13 | motion saved for standing and flying; exchange numbers | stopped without its motion 626 becomes 494 blocks (attack 1): so it is saved | 3 |
 | S14 | every quantity has an end; names, versions | a crater's record goes when nothing differs | 3 |
-| S15 | equal shares by event and player; reaches | small event 4 ticks behind while the great one is 51 [time] | 3, inside another's reach 47 ticks |
+| S15 | equal shares by event and player; reaches | small event let off: 4 ticks behind while the great one is 51 [time]; before its copies are read up to 50 [cone] | 3 |
 | S16 | the state with its age | a track is some 30 bytes a tick | 3 |
 | S17 | train and rig lent by our outer layer as bodies; Press, Move | – (no trial) | 2 |
 | S18 | craft as land in its own axes, openings to the hangar | weight along a floor tilted 30°: 4.9 m/s² | 2: argued only |
@@ -158,4 +159,16 @@ The reader: nothing broken. The examiner: 3 fatal, the engineer: 4, all in what 
 | "Ground" and "hold" answered one question two ways | two laws | ground is only what joins the world's floor |
 | "The show" meant two things | wording | named after `time.md` |
 | Guards for land not in memory; what a journal holds; a pass mark that asked what section 4 excepts; ten buildings nobody had listed | law, marks | said there |
+
+
+### Round 6, against the sixth draft: an examiner, an engineer, a mod author
+The mod author: **nothing fatal** in the language; thirteen sentences, now beside the calls. The examiner and the engineer: 4 fatal each, the same three places.
+| Broke | At what level | Mended |
+|---|---|---|
+| **Saves, for the fifth time:** a journal of single islands lost or doubled what had passed between them; the game's clock ran back; the world played without us | law of the save. *Mended each round, so again the notion was wrong* | taken out. One record of all that runs and a log of inputs, played again: it follows from section 4 [kill] |
+| Two houses five blocks apart waited for each other for ever (the text; the programs used the right rule) | a sentence | what leaves in a step arrives at its end |
+| Light had no place in waiting by cause | law | reckoned first; land it could matter to waits for it |
+| A rule over land not in memory had two answers | contract, a sentence | the rules of the tick hold; only the touch is not owed |
+| A number of the old waiting rule stood beside the new one | evidence | both numbers, named |
+| `push` was given whole to each body in the rough core; `spares` had two meanings; the sign of `moved`; which strength `bears` is | contract, sentences; the core | said and mended |
 
