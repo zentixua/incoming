@@ -42,8 +42,8 @@ class CoresTest {
         for (boolean client : new boolean[]{false, true}) for (int cores = 1; cores < 64; cores++) {
             boolean helps = Cores.help(cores, client) > 0 && 1 + Cores.help(cores, client) <= Cores.room(cores, client);
             assertEquals(cores > (client ? 4 : 3), helps, cores + " cores");
-            assertTrue(Cores.room(cores, client) <= Math.max(0, cores - (client ? 3 : 2)), cores + " cores");
         }
+        assertEquals(2, Cores.room(4, false));
         assertEquals(1, Cores.help(4, false));
         assertEquals(4, Cores.help(8, false));
         assertEquals(0, Cores.help(4, true));

@@ -111,6 +111,38 @@ class SplitTest {
         });
     }
 
+    /** With room for a single helper the next load gets one though that of the last has not gone yet; one who never began keeps his place, for the threads are busy. */
+    @Test
+    void whoIsDoneMakesRoomForTheNext() {
+        List<Runnable> asked = new ArrayList<>();
+        Split.with(asked::add, 1, 2);
+        Split.enter();
+        try {
+            Split.Crew first = new Split.Crew(5);
+            assertTrue(new Split.Crew(5).alone);
+            Thread helper = new Thread(asked.getFirst());
+            helper.setDaemon(true);
+            helper.start();
+            assertTimeoutPreemptively(Duration.ofSeconds(20), () -> {
+                while (helper.getState() != Thread.State.WAITING) LockSupport.parkNanos(100_000);
+            });
+            first.close();
+            Split.Crew second = new Split.Crew(5);
+            assertFalse(second.alone);
+            assertTimeoutPreemptively(Duration.ofSeconds(20), () -> helper.join());
+            // gone for good, the first gives no place back twice
+            assertTrue(new Split.Crew(5).alone);
+            second.close();
+            assertTrue(new Split.Crew(5).alone);
+            asked.get(1).run();
+            assertTrue(Split.lend());
+            assertFalse(Split.lend());
+            Split.back();
+        } finally {
+            Split.leave();
+        }
+    }
+
     /** An error comes out where the work was asked for, and only when no part of it runs any more. */
     @Test
     void anErrorIsThrownWhenAllHaveEnded() {

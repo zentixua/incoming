@@ -21,7 +21,7 @@ public final class Warm {
 
     /** On a thread of its own, for a real blast must not wait for this one; not at all where no core is idle. */
     public static synchronized void up(Consumer<Throwable> fails) {
-        if (done || !Physics.ready() || Split.help() == 0) return;
+        if (done || !Physics.ready() || Split.room() == 0) return;
         done = true;
         Thread t = new Thread(() -> {
             try {
