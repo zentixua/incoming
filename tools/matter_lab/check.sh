@@ -49,6 +49,7 @@ lab even even end=1                     # an even wind stays even across every e
 lab mirror mirror                       # a town in the wind and its mirror image (.07 of the fastest air apart)
 lab hour hour minutes=0 haze=20 dt=8 finest=5   # an evening's haze leaves the air and the store in ten quiet minutes, and the account of all matter closes (1 %)
 lab calm calm                           # lumps of a great cloud at rest smooth by their law (.0002 off)
+lab within within                       # the eye in a fireball and dense dust, or right before its face: all rays tell one veil (dots 30 of 255 darker, or 6 % of the picture, when a ray's first sample counted whole before the face)
 lab sunny sunny                         # the sun in the zenith is on all of a cloud's upper half (.8 of the top's light at least)
 lab brink brink                         # no line in smoke before the edge of the drawn land (steps by .2 of 255, 1.6 where rays are not joined over it)
 lab rim rim                             # the outline of a cloud that goes faster than its gas is no stairs (17 % of it over half a pixel off a smooth line, 32 where the window counts rays plainly)
@@ -62,7 +63,7 @@ lab surge foot blinks=5 sides=.2 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.
 lab surge ground blinks=20 sides=.2 under=.47 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.4 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=1.62     # nor its foot before a player's eye (4; 162 where its lumps were told to come from under the ground)
 lab surge hills hills=50 stands=.12 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.4 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=40 w=640     # over hills a front does not jump as one piece (.05 to .1 of its crest a frame on flat ground, .25 where all of it took one height), its dust fills the low ground, and its top is even (4 m; 24 where the dust copied the land)
 lab surge rises hills=20 stands=.12 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.4 dist=1900 v=220 lasts=.94 top=5 ahead=36 up=36 stand=40 w=640 bald=20     # rises of some 15 m are no hills, far from the burst either, where the crest is low: its dust covers them (15 % of the places lie bare, 29 where they stood out; 9 % are out of sight of the scene on flat ground)
-lab fire smoke scene=house weapon=shahed view=near from=1.5 seconds=1.2               # smoke changes evenly from frame to frame
+lab fire smoke scene=house weapon=shahed view=near from=1.3 seconds=1.4 seed=11       # smoke changes evenly from frame to frame, its shadow too as the shadow's square grows (1.43 at frame 10 when its cells went twice as wide at once)
 uv run jumps.py hold=.115 "$out/smoke" || { echo "FAILED: jumps"; failed=1; }
 lab town town                             # a burning town in cells as coarse as a crowded sky has them (64 times coarser): no part of the smoke goes at once (.5 % of its patches when all lumps turned at one pace, .1 now)
 NOBUILD=1 ../gl_rubbish/run.sh lab "$out/rubbish" || { echo "FAILED: rubbish"; failed=1; }     # nothing is read that nobody wrote

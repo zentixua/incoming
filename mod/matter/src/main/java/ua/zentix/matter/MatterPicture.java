@@ -556,6 +556,18 @@ public final class MatterPicture {
         filled = e.time - .8f; return was / step;
     }
 
+    /** Level of the cells the widest square reads its matter by, and the engine time it is of. */
+    private float read; private double readAt;
+
+    /** The level of cells for a square so wide, about two texels to a cell. */
+    static int level(float half) { return Math.max((int) Math.floor(Math.log(4 * half / SHADOW) / Math.log(2) + 1.5), 0); }
+
+    /**
+     * The same for the square that grows: cells twice as wide spread the matter twice as far, and read so from one solution to the next its shadow leapt out from under every puff. So it goes over to them within a second, between two levels
+     * by the share of the next (shade.csh); never over a level behind, for fine cells over a square many times as wide are dear.
+     */
+    static float level(float was, int asked, double seconds) { return Math.clamp(was + (float) Math.clamp(asked - was, -seconds, seconds), asked - 1, asked + 1); }
+
     /** The shadow's squares, centre and half width each (0: not drawn): the near ones, then the one round all the matter. */
     private final float[] squares = new float[8 * (NEAR + 1)];
     /** Strength of each square over the next, and where the matter begins before its centre on the sun's way, m. */
@@ -584,6 +596,7 @@ public final class MatterPicture {
         double r = 0; for (int i = 0; i < 3; i++) { at[i] = (float) ((lo[i] + hi[i]) / 2); r += (hi[i] - lo[i]) * (hi[i] - lo[i]) / 4; }
         // a texel keeps its place in the world while the square grows by steps
         at[3] = held(was, (float) Math.pow(2, Math.ceil(Math.log(Math.sqrt(r)) / Math.log(2) * 4) / 4));
+        read = was <= 0 ? level(at[3]) : level(read, level(at[3]), Math.max(e.time() - readAt, 0)); readAt = e.time();
         float k = (float) Math.sqrt(1 - sun[1] * sun[1]); if (k < 1e-3f) { su[0] = 1; su[1] = su[2] = 0; } else { su[0] = sun[2] / k; su[1] = 0; su[2] = -sun[0] / k; }
         sv[0] = sun[1] * su[2] - sun[2] * su[1]; sv[1] = sun[2] * su[0] - sun[0] * su[2]; sv[2] = sun[0] * su[1] - sun[1] * su[0];
         System.arraycopy(su, 0, across, 3 * late, 3); System.arraycopy(sv, 0, upward, 3 * late, 3);
@@ -598,7 +611,7 @@ public final class MatterPicture {
             for (float[] a : new float[][]{su, sv}) { float c = a[0] * at[0] + a[1] * at[1] + a[2] * at[2], d = Math.round(c / step) * step - c; for (int i = 0; i < 3; i++) at[i] += a[i] * d; }
             ahead[s] = (float) (front - sun[0] * (double) at[0] - sun[1] * (double) at[1] - sun[2] * (double) at[2]); System.arraycopy(at, 0, squares, 4 * s, 4);
             shade.use(); pages(shade); GL20C.glUniform4fv(shade.at("AT"), at); GL20C.glUniform3fv(shade.at("SUN"), sun); GL20C.glUniform3fv(shade.at("SU"), su); GL20C.glUniform3fv(shade.at("SV"), sv);
-            shade.f("SIZE", SHADOW); shade.i("HIGH", late); shade.f("AHEAD", ahead[s]); if (roll == null || roll[6] > 0) shade.f3("EDGE", 0, 0, 0); else { shade.f3("EDGE", roll[0], roll[1], roll[2]); shade.f("TALL", roll[4]); float[] land = e.landAt(to); shade.f4("LANDS", land[0], land[1], land[2], land[3]); shade.f("BARE", land[4]); MatterGl.reads(14, e.landOf()); } shade.f("DEEP", (float) deep); shade.i("ROW", SHADOW * s); shade.i("WHOLE", e.great() && n >= NEAR - 1 ? 1 : 0);      // those two say where the matter ends (roofed, composite.csh)
+            shade.f("SIZE", SHADOW); shade.i("HIGH", late); shade.f("LEVEL", n < NEAR ? level(half) : read); shade.f("AHEAD", ahead[s]); if (roll == null || roll[6] > 0) shade.f3("EDGE", 0, 0, 0); else { shade.f3("EDGE", roll[0], roll[1], roll[2]); shade.f("TALL", roll[4]); float[] land = e.landAt(to); shade.f4("LANDS", land[0], land[1], land[2], land[3]); shade.f("BARE", land[4]); MatterGl.reads(14, e.landOf()); } shade.f("DEEP", (float) deep); shade.i("ROW", SHADOW * s); shade.i("WHOLE", e.great() && n >= NEAR - 1 ? 1 : 0);      // those two say where the matter ends (roofed, composite.csh)
             MatterGl.read(2, looks); image(0, shadowMap, GL30C.GL_RGBA16F); MatterGl.run(SHADOW / 8, SHADOW / 8, 1);
         }
         MatterGl.barrier(); MatterGl.mark("shade");
