@@ -40,7 +40,7 @@ public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Di
 
     public Detonation {
         if (!(kg > 0)) throw new IllegalArgumentException("kg: " + kg);
-        kg = Math.min(kg, Charge.MOST);
+        kg = Charge.held(kg);
         pierced = List.copyOf(pierced);
     }
 

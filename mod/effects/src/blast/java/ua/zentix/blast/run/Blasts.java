@@ -360,7 +360,7 @@ public final class Blasts {
             }
             if (!heap.blocks.isEmpty()) {
                 heap.middle();
-                beside(level, w, new Vec3(heap.x, heap.y, heap.z), w.kg + heap.blocks.size() * Charge.ofPower(Heap.POWER), heap.blocks, null, g);
+                beside(level, w, new Vec3(heap.x, heap.y, heap.z), Charge.held(w.kg + heap.blocks.size() * Charge.ofPower(Heap.POWER)), heap.blocks, null, g);
                 return;
             }
         }

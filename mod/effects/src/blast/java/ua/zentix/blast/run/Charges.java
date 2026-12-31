@@ -135,6 +135,6 @@ public final class Charges {
 
     /** Kilograms of an explosion of the game: of all the TNT its entity is. */
     static double kg(Explosion x) {
-        return Charge.ofPower(x.radius()) * of(x.getDirectSourceEntity());
+        return Charge.held(Charge.ofPower(x.radius()) * of(x.getDirectSourceEntity()));
     }
 }
