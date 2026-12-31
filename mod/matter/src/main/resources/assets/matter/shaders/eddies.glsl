@@ -24,7 +24,7 @@ vec3 fed(ivec3 c) {
     // larger ones feed smaller ones, never themselves: over two cells of half its length a wave has no slope, so its own shear is not seen. Read in finer cells each fed itself, and a cap was half as wide again within five seconds
     for (int i = 0; i < 6; i++) {
         if (br[b].par < 0) break; p = upf(b, p); b = br[b].par;
-        float wave = 2. * CELL[br[b].org.w].x, s = shear(b, p), by = min(s * s * FED, .1 * s / DT) * wave; int own = 7 * br[b].org.w;
+        float wave = 2. * CELL[br[b].org.w].x, s = shear(b, p), by = s * min(s * FED, 1. / DT) * wave; int own = 7 * br[b].org.w;
         for (int a = 0; a < 3; a++) o[a] += by * (second < 1. ? (1. - second) * chance(x0 * 2. / wave, own + a) : 0.) + by * (second > 0. ? second * chance(x1 * 2. / wave, own + a) : 0.);
     }
     return o;

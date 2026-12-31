@@ -20,7 +20,7 @@ vec3 conf(ivec3 q) {
     return FORCE.x * h.x * cross(g / (length(g) + 1e-4), wF(q).xyz);
 }
 uniform int LED;        // 1: led.csh has told what each cell is off the law of such clouds
-const float LEADS = .25;                    // what is narrower than some three cells of this share of its radius is the air's own (est.)
+const float LEADS = .5;                     // its mean is taken over cells of this share of its radius: waves shorter than the radius are the air's own. By a quarter those of half a radius were held too, and no lobe came (est.)
 const float EASES = .1;                     // and that dies by this share of the law's hold: in the time the cloud rises by half its radius, about what such an eddy needs to turn (est.)
 // How much of a place is the body of cloud i and not its stem, whose motion is the law's alone.
 float its(vec3 x, int i) { vec3 q = (x - ROLL[i].xyz) / vec3(ROLL[i].w, ROLL[i + 1].w, ROLL[i].w); return smoothstep(-1.1, -.6, q.y) * (1. - smoothstep(2., 4., dot(q, q))); }

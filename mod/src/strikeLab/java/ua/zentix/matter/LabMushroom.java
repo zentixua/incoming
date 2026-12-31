@@ -134,7 +134,7 @@ final class LabMushroom {
             if (matter.held > 0 || play.every > 0) System.out.printf(Locale.ROOT, "CLOCK %.3f s: the matter at %.3f, %.3f on, behind %.3f%n", air.now, matter.start + e.time(), dt, matter.behind);
             if (shaped < shapes.length && !shapes[shaped].isEmpty() && matter.start + e.time() >= Float.parseFloat(shapes[shaped]) - 1e-3) { String name = "shape-" + shapes[shaped++] + ".bin"; LabShape now = LabShape.of(e, matter.start + e.time(), X, Z, base); now.write(new File(out, name)); if (set.containsKey("like") && !now.like(LabShape.read(new File(set.get("like"), name)))) unlike = true; }
             // cap=: so many seconds apart the lobes of its cap, in its matter (LabCap)
-            if (set.containsKey("cap") && e.whole.length > 0 && Math.floor((t + 1e-3) / LabScenes.f(set, "cap", 1)) > Math.floor((t - dt + 1e-3) / LabScenes.f(set, "cap", 1))) LabCap.of(e, t);
+            if (set.containsKey("cap") && e.whole.length > 0 && Math.floor((t + 1e-3) / LabScenes.f(set, "cap", 1)) > Math.floor((t - dt + 1e-3) / LabScenes.f(set, "cap", 1))) { LabCap.of(e, t); LabCap.air(e, t); }
             for (String at : set.getOrDefault("states", "").split(":")) if (!at.isEmpty() && Math.abs(t - Float.parseFloat(at)) < dt / 2) LabState.save(e, "mushroom@" + ox + ":" + oz + ":" + burst, new File(out, "mushroom-" + at + ".state"));
             // run=: so many steps before a shot are drawn, per= frames each, on the past of the frames before, as the game draws; what the shot then shows standing still is what it should look like
             if (run > 0 && set.containsKey("cams") && shot < shots.length && t > Float.parseFloat(shots[shot]) - (run - .5) * dt) {
