@@ -550,15 +550,15 @@ public final class Frame {
 
     private static Frame around(Cells world, int[] sx, int[] sy, int[] sz, int seeds, int reach, boolean spans, LongOpenHashSet cut) {
         // one who keeps what he was asked for need not be written down again
-        if (world instanceof Shot) return around(world, sx, sy, sz, seeds, reach, spans, cut, Scratch.own());
+        if (world instanceof Shot) return look(world, sx, sy, sz, seeds, reach, spans, cut, Scratch.own());
         Scratch room = Scratch.own();
         Shot cells = new Shot(world, room);
-        Frame f = around(cells, sx, sy, sz, seeds, reach, spans, cut, room);
+        Frame f = look(cells, sx, sy, sz, seeds, reach, spans, cut, room);
         cells.done();
         return f;
     }
 
-    private static Frame around(Cells cells, int[] sx, int[] sy, int[] sz, int seeds, int reach, boolean spans, LongOpenHashSet cut, Scratch room) {
+    private static Frame look(Cells cells, int[] sx, int[] sy, int[] sz, int seeds, int reach, boolean spans, LongOpenHashSet cut, Scratch room) {
         int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
         for (int i = 0; i < seeds; i++) {
             x0 = Math.min(x0, sx[i]);
@@ -1729,7 +1729,7 @@ public final class Frame {
             return;
         }
         Scratch room = Scratch.own();
-        int[] q = room.ints(0, n);
+        int[] q = room.used(0, n);
         boolean[] seen = room.marks(0, n);
         for (int i : none) if (!seen[i]) {
             seen[i] = true;
@@ -2219,8 +2219,8 @@ public final class Frame {
         boolean again = false;
         for (int s = 0; s < n; s++) if (outgrows(s, much)) {
             if (q == null) {
-                q = room.ints(2, n);
-                root = room.ints(3, n);
+                q = room.used(2, n);
+                root = room.used(3, n);
                 Arrays.fill(root, 0, n, -1);
                 seen = room.ints(4, n);
                 done = room.marks(4, n);
@@ -2237,7 +2237,7 @@ public final class Frame {
         }
         if (!again) return lonely;
         boolean[] whole = done;
-        int[] old = room.ints(5, n);
+        int[] old = room.used(5, n);
         done = room.marks(5, n);
         for (int s = 0; s < n; s++) if (whole[s] && !done[s] && (lonely == null || !lonely[s]) && outgrows(s, much)) {
             int t = part(s, true, way, root, false, q, seen, ++asked);
@@ -2483,7 +2483,7 @@ public final class Frame {
         // of two ways as long as each other the one that is found from the beginning: where it breaks does not hang on what was cut before
         apart(n, ways::all, glassy::all);
         Scratch room = Scratch.own();
-        int[] way = room.ints(0, n), from = room.ints(1, n);
+        int[] way = room.used(0, n), from = room.used(1, n);
         for (int i = 0; i < n; i++) {
             way[i] = way(i);
             from[i] = from(i);

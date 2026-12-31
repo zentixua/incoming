@@ -61,9 +61,9 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - The load of a large building is worked out in portions (`Frame.step` with `work`): what is in the air does not wait. What changes the building meanwhile starts it anew, a press waits.
   `Poise`, `Reach` and the way to the ground (`Footing`) are asked again only of what a cut changed: what changes `on`, `here`, `left` or `touched` tells its blocks (`frayed`);
   a write of `on`, `stiff` or `fixed` past `cut`, `take`, `give` begins all anew (`poise`, `ways`, `footing` null, `stale`), as `inherit` does (`KeptTest`). A load lays out only what changed (`alter`).
-  One for speed alone keeps every fall to the last bit: the digest of `LookBench` (`Collapse.WORK` is none). What moves the last bit of a load is judged over seeds (`-Dseed`).
-  A load's working arrays (`Frame.fill`) follow from the bonds and go in quiet: keep nothing in them alone.
-  A newcomer is told on a tick when the laws are done (`Wreck.whole`, null until then).
+  Speed alone keeps every fall to the last bit: the digest of `LookBench` (`Collapse.WORK` is none). What moves the last bit of a load is judged over seeds (`-Dseed`).
+  Keep nothing only in a load's arrays (`Frame.fill`: they go in quiet) or in `Scratch`, a thread's room for one question, a place for each in use.
+  A newcomer is told once the laws are done (`Wreck.whole`, null until then).
 - What burns mostly carries nothing: a block `law/Bearing` calls idle (it must be so by `Frame` too) starts no look. For the rest a look 16 blocks wide (`Collapse.stands`), one for each fire, says whether all stands; kept (`nearby`) while the cells it read are as they were; then a wide one decides by how it stood before:
   one widened later took what it let go for how the building always was. Never for a blast: it misses one fall in a hundred. Blocks out of the frame wait for the next look (`weak`, `asked`). Falls of fire where nothing moves yet work one at a time, after those of events (`Falls.order`).
 - Large falls share the laws' threads (`Cores.laws`), one alone has help while a core stays free (`law/Split`, `Cores.room`; bench: `raid100`): the game's threads for our loops, Jolt's for its step. Work is cut by its size and joined in order: how many help changes only

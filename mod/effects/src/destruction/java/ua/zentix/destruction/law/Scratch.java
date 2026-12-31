@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * Room for what one question of a {@link Frame} works with and leaves behind, as large as the building: a tower that falls asks some of them in every step, and arrays of a megabyte at such a rate make the
- * collector stop the game. Every thread has its own and works at one fall at a time; it goes when memory is short. Who asks for a place names it, and two that are in use together have different ones.
+ * collector stop the game. Every thread has its own and works at one fall at a time; it goes when it lay idle and memory is short. Who asks for a place names it, and two that are in use together have different ones.
  */
 final class Scratch {
     private static final ThreadLocal<SoftReference<Scratch>> OWN = new ThreadLocal<>();
@@ -33,7 +33,7 @@ final class Scratch {
         return own;
     }
 
-    /** At least so many, all 0. */
+    /** So many that are 0; the array may be longer, and what lies past them is anything. The same goes for all below. */
     int[] ints(int place, int size) {
         int[] room = ints[place];
         if (room == null || room.length < size) return ints[place] = new int[size];
