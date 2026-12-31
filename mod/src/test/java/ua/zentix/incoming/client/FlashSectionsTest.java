@@ -14,6 +14,15 @@ class FlashSectionsTest {
         return new Burst(1, 0, 0, 1000, front, sight, false);
     }
 
+    /** Between two worlds the game draws a frame: nothing may wait for the old one's light in it. */
+    @Test
+    void aWorldThatIsLeftWaitsForNothing() {
+        FlashSections.holdForTest(burst(0, false));
+        assertFalse(FlashSections.idle());
+        FlashSections.left();
+        assertTrue(FlashSections.idle());
+    }
+
     /** Built sections wait for the server's word, and the word for the builders. */
     @Test
     void nothingIsShownUntilTheLandInSightIsThereAndBuilt() {
