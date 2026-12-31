@@ -43,6 +43,7 @@ every frame.
   at numbers. `Brick.walls` spares bricks in the open the question.
 - A source's `sight` (`source.glsl`) walks from cell face to cell face: samples along the line miss a shut door (13/16 of
   its cell is air) and walls of one block. A way too long to walk counts as shut for a source under a roof.
+- A burst has to have room for its gas at its place (`Release.room`, by `MatterBlocks.room`: the air it sees), or it waits for its walls to go; design: "Air shut in". Under a ceiling at the place's own height the look round begins at the place (`above`), or a nook a block high is taken for the open sky.
 - A source is laid out as if it stood in the open; under a roof (`Release.roof`) only what its place sees gets anything, or the jets and stems of a blast in a cave are born over the rock. A wave lifts dust only from ground with
   open air above (`wave.csh`), and of a burst under a roof only where its air comes to (`MatterBlocks.blown`): the map is of the land over the cave (`docs/design/matter/cave-wave.jpg`, before and after).
 - What lies on hard ground once (`Front.once`) a wave takes from `Swept` as its map is read, cell by cell, so what it does not lift is never counted as gone. Whoever begins an event anew gives back what its wave took (`Matter.retell`), and a wave that was over before the engine met it has taken its dust unseen (`Share.unseen`). Never keep such an account outside the engine: it would have to guess where the wave came. Check: `run.sh swept`.

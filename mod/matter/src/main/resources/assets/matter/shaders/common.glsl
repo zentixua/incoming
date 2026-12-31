@@ -90,7 +90,9 @@ float rnd(uvec3 v) {
     return float(v.x & 0xffffu) / 65536.;
 }
 // Stochastic rounding to half floats: plain rounding loses matter, or makes it. What is one already stays, so a copy is the same number. at: another number each time.
-vec4 grain(vec4 x, uvec3 at) { vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.), f = x / e, i = floor(f); return (i + vec4(greaterThan(f - i, vec4(rnd(at))))) * e; }
+// And never more than one holds: a card makes infinity of it, the next step no number, and that went from cell to cell through pressure and air until the engine began anew. (The CPU renderer stops at the most by itself.)
+const float MOST_HALF = 65504.;
+vec4 grain(vec4 x, uvec3 at) { vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.), f = x / e, i = floor(f); return clamp((i + vec4(greaterThan(f - i, vec4(rnd(at))))) * e, -MOST_HALF, MOST_HALF); }
 uniform int TICK;     // another each step: what comes to rest would be rounded the same way for ever
 // More of it comes to texel t.
 vec4 grown(vec4 was, vec4 more, ivec3 t) { return grain(was + more, uvec3(t) + uvec3(TICK, TICK * 7, 0) + floatBitsToUint(vec3(was.x + more.x + more.y, was.y + more.z + more.w, was.z + was.w))); }
