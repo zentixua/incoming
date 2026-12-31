@@ -28,12 +28,14 @@ public final class Bearing {
             if (joined < 2 || o[1] < 0 || !joins(c, x, y, z, o)) continue;
             if (!foot(c, x + o[0], y + o[1], z + o[2])) return true;
         }
-        Frame.Ground ground = new Frame.Ground(c);
-        for (int k = 0; k < 18; k++) {
+        Frame.Ground ground = new Frame.Ground(c).in(Scratch.own());
+        boolean bears = false;
+        for (int k = 0; k < 18 && !bears; k++) {
             int[] o = side(k);
-            if (joins(c, x, y, z, o) && !stands(c, ground, x + o[0], y + o[1], z + o[2], x, y, z)) return true;
+            bears = joins(c, x, y, z, o) && !stands(c, ground, x + o[0], y + o[1], z + o[2], x, y, z);
         }
-        return false;
+        ground.done();
+        return bears;
     }
 
     private static int[] side(int k) {

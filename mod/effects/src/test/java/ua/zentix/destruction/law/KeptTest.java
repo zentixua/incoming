@@ -156,6 +156,46 @@ class KeptTest {
         assertTrue(ground.walked < 4L * asked, ground.walked + " blocks gone over for " + asked);
     }
 
+    /**
+     * A block out of a cave's wall is no matter to roofs far off, each block of which hangs under its own rock: a look along them went over 120,000 blocks for it, half a second, and found that all stands. Where it ends the
+     * roof is held by what it goes on to.
+     */
+    @Test
+    void aLookIntoACaveEndsNearTheHole() {
+        Town t = Buildings.caves();
+        int looks = 0;
+        for (int x = 50; x < 110; x += 7) for (int z = 50; z < 110; z += 9) for (int y = 20; y < 50; y += 5) {
+            if (!t.at(x, y, z).solid() || t.at(x, y - 1, z).solid()) continue;
+            looks++;
+            Frame f = look(t, x, y, z);
+            assertTrue(f.n < 15_000, f.n + " blocks looked at for one at " + x + " " + y + " " + z);
+            f.remove(x, y, z);
+            for (int k = 0; k < 40 && f.step(.05); k++) {}
+            assertEquals(0, f.loose.size() + f.crushed.size(), "fell for one at " + x + " " + y + " " + z);
+        }
+        assertTrue(looks > 20, looks + " looks");
+    }
+
+    /** What notes are written into goes from one question to the next: it must come back empty. */
+    @Test
+    void notesOfOneQuestionAreNoneOfTheNext() {
+        Town caves = Buildings.caves(), paved = Buildings.paved();
+        Frame.Ground fresh = new Frame.Ground(paved);
+        Scratch room = new Scratch();
+        for (Town t : new Town[]{caves, paved}) {
+            Frame.Ground ground = new Frame.Ground(t).in(room);
+            for (int x = 60; x < 90; x++) for (int z = 60; z < 90; z++) for (int y = 0; y < 20; y++) {
+                byte is = ground.what(x, y, z);
+                boolean roof = ground.roof(x, y, z);
+                if (t != paved) continue;
+                assertEquals(fresh.what(x, y, z), is, "at " + x + " " + y + " " + z);
+                assertEquals(fresh.roof(x, y, z), roof, "at " + x + " " + y + " " + z);
+            }
+            ground.done();
+        }
+        assertTrue(!room.pages.isEmpty(), "no page came back");
+    }
+
     /** Every new look has in it what went before it: a long fall asks beside each place once, for asked again it answers nothing new, in the same order. */
     @Test
     void aPlaceAskedAgainAnswersNothingNew() {
