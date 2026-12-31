@@ -113,10 +113,29 @@ public final class FlashRehearsal {
             for (long until = System.nanoTime() + WRITE_NANOS; System.nanoTime() < until; written++) {
                 if (layer.applyFlash(level, turf(level, at, turf), d, nothingBurns) < 0) throw new IllegalStateException("the layer is not of this turf");
             }
+            if (IncomingConfig.SERVER.nukeFires.get() && fires(level, at, d) == 0) throw new IllegalStateException("nothing dry would catch");
             Incoming.LOG.debug("Rehearsal of a nuclear flash: {} chunks written in {} ms", written, (System.nanoTime() - from) / 1_000_000);
         } catch (RuntimeException x) {
             Incoming.LOG.warn("The rehearsal of a nuclear flash failed: the first one may burn the land late", x);
         }
+    }
+
+    /**
+     * What the first fire of a session asks: the fires' field of the world, what burns of the blocks, whose fire it is, where it catches. Asked of dead bushes on the turf that is not in the
+     * world; nothing is lit. In a burst it was one piece of up to 11 ms.
+     *
+     * @return places a burst would light here
+     */
+    static int fires(ServerLevel level, ChunkPos at, Detonation d) {
+        LevelChunkSection dry = turf(level);
+        for (int x = 1; x < 16; x += 3) for (int z = 1; z < 16; z += 3) dry.setBlockState(x, (GROUND & 15) + 1, z, Blocks.DEAD_BUSH.defaultBlockState(), false);
+        LevelChunk chunk = turf(level, at, dry);
+        RuinPlan layer = RuinPlanner.flash(new RuinContext(level, d).scorchGrid(level, ChunkShot.take(chunk, null, null), Blast.SERVER));
+        NukeFires.cause(level, d);
+        for (var b : List.of(Blocks.DEAD_BUSH, Blocks.SHORT_GRASS, Blocks.HAY_BLOCK, Blocks.OAK_PLANKS)) ua.zentix.fire.Fires.consumes(b.defaultBlockState());
+        int places = 0;
+        for (int i = 0; i < 100; i++) places = layer.askFires(level, chunk);
+        return places;
     }
 
     /** A section of meadow: a floor of dirt under turf and grass. */

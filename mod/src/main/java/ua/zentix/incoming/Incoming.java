@@ -144,6 +144,7 @@ public final class Incoming {
         // the libraries, loaded before us, have finished their charges and falls by now
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.work.BlockLighting::onStopping);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, StrikeWorld::areasOnStopping);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.work.BlockLighting::onWorld);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.work.BlockLighting::onLoad);
         // After the mod releases its tickets and work: finish generation started before exit (otherwise the unload loop hangs).
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.util.StopDrain::onServerStopping);
