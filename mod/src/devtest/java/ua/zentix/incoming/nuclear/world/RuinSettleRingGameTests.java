@@ -71,12 +71,13 @@ public final class RuinSettleRingGameTests {
         ChunkPos ring = new ChunkPos(center.x + 4000, center.z);
         Detonation big = new Detonation(other, new Vec3(ring.getMiddleBlockX(), 65, ring.getMiddleBlockZ()),
                 65, 1000, true, -10000, 0, 0, 20000, 42, 1f, false, 1);
-        RuinContext ctx = world.ruins(level, big, level.getGameTime());
+        // the runner holds every test till its server ends: these 250 MB would go with it, and a heap that stays near its limit closes admission itself (HeapWatch)
+        RuinContext[] ctx = {world.ruins(level, big, level.getGameTime())};
         long room = world.settleMemoryRoom(level);
         int padded = 0;
         while (world.keptRuinBytes() < room + (32L << 20)) {
             ChunkPos at = new ChunkPos(ring.x + 3 * (padded % 64), ring.z + 3 * (padded / 64));
-            ctx.applied(new LevelChunk(level, at), oldBlocks(100_000), new short[256]);
+            ctx[0].applied(new LevelChunk(level, at), oldBlocks(100_000), new short[256]);
             padded++;
         }
         long kept = world.keptRuinBytes();
@@ -86,6 +87,7 @@ public final class RuinSettleRingGameTests {
         StrikeGameTests.afterTest(h, () -> {
             settle.clear(level);
             world.forgetRuinsForTest(other);
+            ctx[0] = null;
             NuclearWorld.get(level).clear(level);
         });
         boolean[] admitted = {false};
@@ -101,13 +103,13 @@ public final class RuinSettleRingGameTests {
             for (int i = 0; i < 4; i++) live.applied(new LevelChunk(level, new ChunkPos(center.x + 3 * i, center.z + 40)), oldBlocks(100_000), new short[256]);
             int more = 0;
             while (world.keptRuinBytes() <= NuclearWorld.KEPT_CAP) {
-                ctx.applied(new LevelChunk(level, new ChunkPos(ring.x + 3 * more, ring.z - 9)), oldBlocks(100_000), new short[256]);
+                ctx[0].applied(new LevelChunk(level, new ChunkPos(ring.x + 3 * more, ring.z - 9)), oldBlocks(100_000), new short[256]);
                 more++;
             }
             WorkClock trim = WorkClock.counting(1_000);
             trim.start(30_000_000);
             world.trimKept(events, trim);
-            h.assertTrue(world.keptRuinBytes() <= NuclearWorld.KEPT_CAP && ctx.evictedKept() > 0,
+            h.assertTrue(world.keptRuinBytes() <= NuclearWorld.KEPT_CAP && ctx[0].evictedKept() > 0,
                     "kept " + (world.keptRuinBytes() >> 20) + " MB over the cap of " + (NuclearWorld.KEPT_CAP >> 20) + " MB");
             h.assertTrue(live.evictedKept() == 0, "live detonation lost " + live.evictedKept() + " chunks' old blocks first");
             h.succeed();
