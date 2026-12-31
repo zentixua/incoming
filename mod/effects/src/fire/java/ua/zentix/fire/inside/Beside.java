@@ -29,7 +29,7 @@ import ua.zentix.fire.law.Fire;
  */
 final class Beside {
     /** What a law tells of a cell, in the order it does; the server thread carries it out. */
-    enum Told {CHANGED, BURNS, GONE, FORGOTTEN}
+    enum Told {CHANGED, BURNS, GONE, FORGOTTEN, OUT}
 
     interface Hears {
         void hear(Told what, Cell c);
@@ -37,7 +37,7 @@ final class Beside {
 
     /** Sections handed over in one unit of the tick's work. */
     private static final int PORTION = 64;
-    /** A law that is not answered so long takes the place as not in memory, s: a paused game or one that is closing. */
+    /** A law that is not answered so long gives its thread back, s: the game is paused or closing. The place it asked for is as one not in memory. */
     private static final long PATIENCE = 5;
 
     /** A chunk as it was when the step began. {@code ready}: those round it are in memory too. */
@@ -62,8 +62,11 @@ final class Beside {
     /** Whoever sets it first has the job: its thread, or a tick that would not wait for one. */
     private AtomicBoolean begun = new AtomicBoolean();
     private volatile boolean halted, over;
-    /** The tick the job was given in, and the last one a copy was let go of in. */
-    private int since, changed = -1;
+    /** Nobody answered it. */
+    private boolean left;
+    /** The tick from which on this step waits for a thread, -1: it has one or had one last; and the last tick a copy was let go of in. */
+    private int since = -1, changed = -1;
+    private int steps;
     private final List<Cell> told = new ArrayList<>();
     private final ByteArrayList what = new ByteArrayList();
     /** Outside calls that need no answer: they are the law's when it is the server thread's again. */
@@ -92,7 +95,11 @@ final class Beside {
         given = false;
         chunk = null;
         shot = null;
+        since = -1;
         none();
+        // most stand only round what burns, are never read and so have no age by the law
+        steps++;
+        shots.keySet().removeIf((long at) -> (steps + (at * 0x9E3779B97F4A7C15L >>> 59)) % 60 == 0);
         LongOpenHashSet here = new LongOpenHashSet(), not = new LongOpenHashSet();
         chunks.replaceAll((at, was) -> {
             int x = ChunkPos.getX(at), z = ChunkPos.getZ(at);
@@ -114,14 +121,14 @@ final class Beside {
     /** Sets the law to work on the rest of its step. */
     void start(Fire fire) {
         AtomicBoolean mine = begun = new AtomicBoolean();
-        halted = over = false;
+        halted = over = left = false;
         runs = true;
-        since = level.getServer().getTickCount();
+        if (since < 0) since = level.getServer().getTickCount();
         job = WorkBudget.background(() -> {
             if (!mine.compareAndSet(false, true)) return null;
             try {
                 if (!given) given = look(fire);
-                while (!halted && !fire.work()) {}
+                while (!halted && !left && !fire.work()) {}
             } finally {
                 synchronized (this) {
                     over = true;
@@ -132,9 +139,9 @@ final class Beside {
         });
     }
 
-    /** No thread took it up for so many ticks: all are busy with falls. */
+    /** No thread took the step up for so many ticks, however often it was given and taken back: all are busy with falls. */
     boolean waits(int ticks) {
-        return !begun.get() && level.getServer().getTickCount() - since >= ticks;
+        return since >= 0 && !(runs && begun.get()) && level.getServer().getTickCount() - since >= ticks;
     }
 
     /** Takes the law back, at the end of the unit it is at; its thread has not begun: at once. */
@@ -149,6 +156,8 @@ final class Beside {
         if (begun.compareAndSet(false, true)) {
             job = CompletableFuture.completedFuture(null);
             over = true;
+        } else {
+            since = -1;
         }
         while (!over) {
             if (given) serve(Integer.MAX_VALUE);
@@ -173,6 +182,7 @@ final class Beside {
     /** Takes up what the law has done; false: it is still at it, and got what it waits for. */
     boolean collect(Hears to) {
         if (!over) return false;
+        since = -1;
         done(to);
         return true;
     }
@@ -216,7 +226,8 @@ final class Beside {
         for (int i = 0; i < most && !sections.isEmpty(); i++) {
             long at = sections.removeFirstLong();
             int x = SectionPos.x(at), y = SectionPos.y(at), z = SectionPos.z(at);
-            if (!shots.containsKey(at) && stand(x, z).ready)
+            // it may have left since the step began: a copy of nothing is all air
+            if (!shots.containsKey(at) && stand(x, z).ready && level.getChunkSource().getChunkNow(x, z) != null)
                 shots.put(at, BlockWindow.shot(level, new BoundingBox(x << 4, y << 4, z << 4, (x << 4) + 15, (y << 4) + 15, (z << 4) + 15)));
         }
         if (!sections.isEmpty()) return true;
@@ -234,6 +245,12 @@ final class Beside {
         for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) ready &= there(x + i, z + k, here, here);
         chunks.put(at, s = new Stands(level.getChunkSource().getChunkNow(x, z), ready));
         return s;
+    }
+
+    /** A chunk of the step under way or the last one, also when it is on its way out of memory. */
+    @Nullable LevelChunk chunk(int x, int z) {
+        Stands s = chunks.get(ChunkPos.asLong(x, z));
+        return s == null ? null : s.chunk;
     }
 
     /** A block there is another: its section is copied anew. */
@@ -345,22 +362,28 @@ final class Beside {
             }
         }
         if (!sections.isEmpty()) ask();
-        return !asks;
+        return !asks && !left;
     }
 
     private void ask() {
+        if (left) {
+            columns.clear();
+            sections.clear();
+            return;
+        }
         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(PATIENCE);
         synchronized (this) {
             asks = true;
             notifyAll();
             while (asks && (given || !halted)) {
-                long left = TimeUnit.NANOSECONDS.toMillis(until - System.nanoTime());
-                if (left <= 0) {
+                long ms = TimeUnit.NANOSECONDS.toMillis(until - System.nanoTime());
+                if (ms <= 0) {
+                    left = true;
                     none();
                     break;
                 }
                 try {
-                    wait(left);
+                    wait(ms);
                 } catch (InterruptedException e) {
                     throw new IllegalStateException("the laws are closed", e);
                 }

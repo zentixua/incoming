@@ -320,6 +320,11 @@ public final class Field implements Place, Fire.Told {
 
     @Override
     public void out(Cell c) {
+        if (beside.runs()) beside.tell(Beside.Told.OUT, c);
+        else hear(Beside.Told.OUT, c);
+    }
+
+    private void counted(Cell c) {
         for (PutOut.Tally t : answered) {
             if (c.stuff == Stuff.POOL) t.fuel++;
             else t.blocks++;
@@ -630,8 +635,14 @@ public final class Field implements Place, Fire.Told {
 
     /** What the law told goes into the chunk's list, and is kept for the end of the step. */
     private void hear(Beside.Told of, Cell c) {
+        if (of == Beside.Told.OUT) {
+            counted(c);
+            return;
+        }
         long key = BlockPos.asLong(c.x, c.y, c.z);
         LevelChunk in = chunk(c.x, c.z);
+        // it left while the law was at work: what it did there is still to be saved with it
+        if (in == null) in = beside.chunk(c.x >> 4, c.z >> 4);
         if (of == Beside.Told.FORGOTTEN) {
             said.remove(key);
             knew.remove(key);
@@ -711,10 +722,13 @@ public final class Field implements Place, Fire.Told {
         fresh();
         int slot = slot(c.getPos().x, c.getPos().z);
         if (open[slot] == c) open[slot] = null;
+        if (beside.runs() && (c.hasData(Burnt.TYPE) || beside.chunk(c.getPos().x, c.getPos().z) != null)) {
+            mine();
+            if (c.hasData(Burnt.TYPE)) c.setUnsaved(true);
+        }
         // those beside it cannot be changed now
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) anew(new ChunkPos(c.getPos().x + x, c.getPos().z + z));
         if (!c.hasData(Burnt.TYPE)) return;
-        mine();
         leaving = true;
         for (Cell x : new ArrayList<>(c.getData(Burnt.TYPE).cells.values())) {
             if (fire.at(x.x, x.y, x.z) == x) fire.take(x.x, x.y, x.z);
@@ -752,6 +766,8 @@ public final class Field implements Place, Fire.Told {
             mine();
         }
         if (fire.busy()) {
+            // taken back in every tick, it may never have got a thread
+            here |= beside.waits(EVERY);
             if (!here && !hurries) {
                 beside.start(fire);
                 return false;
