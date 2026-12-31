@@ -3,6 +3,7 @@ package ua.zentix.lab.client;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -36,6 +37,7 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import ua.zentix.base.Base;
+import ua.zentix.destruction.client.Drawn;
 import ua.zentix.lab.LabScene;
 
 /**
@@ -54,7 +56,13 @@ public final class Stage {
     private volatile boolean paced;
     /** Only heard, by the clock of life: nothing is drawn. */
     private static final boolean HEARD = Boolean.getBoolean("zentix.lab.sound");
-    private long clock;
+    /**
+     * {@code -Dzentix.lab.live}: by the clock of life and drawn, the last picture's second is the end; tells how long the sections a fall changes take to be drawn anew
+     * ({@link Drawn}), which a paced scene hides.
+     */
+    private static final boolean LIVE = Boolean.getBoolean("zentix.lab.live");
+    private final List<float[]> waits = new ArrayList<>();
+    private long clock, start;
     private int frame, told;
     private boolean opened;
     private int ticks, began = -1, taken;
@@ -119,6 +127,12 @@ public final class Stage {
             mc.getSingleplayerServer().execute(() -> scene.start(world, O));
             return;
         }
+        if (LIVE) {
+            Drawn.lab = (section, frames, waited) -> waits.add(new float[]{frames, waited * 1000});
+            start = System.nanoTime();
+            mc.getSingleplayerServer().execute(() -> scene.start(world, O));
+            return;
+        }
         clock = Util.getNanos();
         Util.timeSource = () -> clock;
         paced = true;
@@ -135,8 +149,9 @@ public final class Stage {
     }
 
     private void shown() {
-        if (!paced) return;
-        double now = frame++ / 20.;
+        if (!paced && start == 0) return;
+        double now = start != 0 ? (System.nanoTime() - start) / 1e9 : frame / 20.;
+        frame++;
         Minecraft mc = Minecraft.getInstance();
         if (taken < shots.length && now >= Double.parseDouble(shots[taken])) {
             File out = new File(String.format(Locale.ROOT, "shots/%s-%05.1f.png", System.getProperty("zentix.lab.scene"), Double.parseDouble(shots[taken++])));
@@ -148,7 +163,21 @@ public final class Stage {
             }
             System.out.println("LAB shot " + out.getAbsolutePath());
         }
-        if (taken == shots.length) end();
+        if (taken < shots.length) return;
+        if (LIVE) {
+            for (int kind : new int[]{0, Drawn.WAITS, Drawn.NOTHING}) {
+                List<float[]> of = waits.stream().filter(w -> kind == 0 ? w[0] >= 0 : w[0] == kind).toList();
+                double[] ms = of.stream().mapToDouble(w -> w[1]).sorted().toArray(), frames = of.stream().mapToDouble(w -> w[0]).sorted().toArray();
+                System.out.printf(Locale.ROOT, "LAB waits %s: %d, median %.0f ms %.0f frames, 95%% %.0f ms %.0f frames, most %.0f ms %.0f frames%n", kind == 0 ? "drawn anew" : kind == Drawn.WAITS ? "given up" : "out of sight", ms.length,
+                        at(ms, .5), at(frames, .5), at(ms, .95), at(frames, .95), at(ms, 1), at(frames, 1));
+            }
+            System.out.printf(Locale.ROOT, "LAB %.1f frames a second%n", frame / now);
+        }
+        end();
+    }
+
+    private static double at(double[] sorted, double share) {
+        return sorted.length == 0 ? 0 : sorted[(int) Math.round((sorted.length - 1) * share)];
     }
 
     private static void end() {

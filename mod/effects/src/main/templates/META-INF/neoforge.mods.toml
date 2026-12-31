@@ -28,6 +28,10 @@ config = "zentix_effects.blast.mixins.json"
 [[mixins]]
 config = "zentix_effects.iris.mixins.json"
 
+# not required: with a Sodium of another build a falling piece may be seen a moment beside the wall it left, not the game lost
+[[mixins]]
+config = "zentix_effects.sodium.mixins.json"
+
 [[dependencies.zentix_effects]]
 modId = "neoforge"
 type = "required"

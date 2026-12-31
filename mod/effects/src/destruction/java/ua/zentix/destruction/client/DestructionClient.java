@@ -34,6 +34,7 @@ public final class DestructionClient {
         var bus = NeoForge.EVENT_BUS;
         Shadows.add(SHOWN::shadows);
         bus.addListener((RenderFrameEvent.Pre e) -> SHOWN.frame());
+        bus.addListener(SHOWN::builds);
         bus.addListener((RenderLevelStageEvent e) -> {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) SHOWN.draw(e.getCamera().getPosition(), e.getFrustum());
         });
