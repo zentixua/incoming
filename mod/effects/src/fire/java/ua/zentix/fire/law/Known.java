@@ -106,6 +106,11 @@ final class Known implements Place {
     }
 
     @Override
+    public int top(int x, int z) {
+        return place.top(x, z);
+    }
+
+    @Override
     public boolean rains(int x, int y, int z) {
         return place.rains(x, y, z);
     }
