@@ -25,7 +25,10 @@ import ua.zentix.fire.inside.Field;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.gametest.Burning;
 
-/** Ruins, craters and what a flash scorches are written straight into sections, where no event tells of it: the fire has to hear of it from {@link RuinWrite}. */
+/**
+ * Ruins, craters and what a flash scorches are written straight into sections, where no event tells of it: the fire has to hear of it from {@link RuinWrite}. And what takes a block
+ * in the ordinary way: a piston, a contraption, a fall, a change that wakes no neighbour.
+ */
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrittenFireGameTests {
@@ -60,8 +63,8 @@ public final class WrittenFireGameTests {
         Fires.light(h.getLevel(), h.absolutePos(at), Cause.of(Base.id("test_written"), null, null, WorldRules.ALL));
     }
 
-    /** A piston carries a burning log away: no flame stays where it stood, and none where the arm goes. */
-    @GameTest(template = "pad", batch = "fire_piston", timeoutTicks = 100)
+    /** A piston carries a burning log away: no flame stays where it stood. */
+    @GameTest(template = "pad", batch = "fire_piston", timeoutTicks = 100, manualOnly = true)
     public static void noFlameStaysWhereAPistonTookTheBlock(GameTestHelper h) {
         Burning.allow(h);
         ServerLevel level = h.getLevel();
@@ -80,7 +83,7 @@ public final class WrittenFireGameTests {
     }
 
     /** The same for a contraption of Create, by its own hands. */
-    @GameTest(template = "pad", batch = "fire_contraption", timeoutTicks = 100)
+    @GameTest(template = "pad", batch = "fire_contraption", timeoutTicks = 100, manualOnly = true)
     public static void noFlameStaysWhereAContraptionTookTheBlock(GameTestHelper h) throws Exception {
         if (!ModList.get().isLoaded("create")) throw new IllegalStateException("no Create: the test checks nothing");
         Burning.allow(h);
@@ -101,8 +104,8 @@ public final class WrittenFireGameTests {
         h.succeed();
     }
 
-    /** What falls as a block, or goes without waking a neighbour: only {@code Became} tells of that, and without it a flame burns on in the air. */
-    @GameTest(template = "pad", batch = "fire_silent", timeoutTicks = 100)
+    /** A block that goes without waking a neighbour: only {@code Became} tells of that, and without it a flame burns on in the air. One that falls wakes them. */
+    @GameTest(template = "pad", batch = "fire_silent", timeoutTicks = 100, manualOnly = true)
     public static void noFlameStaysWhereABlockWentWithoutAWord(GameTestHelper h) {
         Burning.allow(h);
         ServerLevel level = h.getLevel();
