@@ -55,8 +55,8 @@ A product of its own in this repository, Incoming its first user: a fault has on
 
 ## Time
 - A step is 0.05 s, 0.1 s where nothing young bursts (`Event.steady`: a fire's breath), shared out over the frames (`begin`, `work`). The picture lies between the last two
-  solutions (`Pairs`, halves of the volumes in z), so nothing seen jumps when a new one comes. The detail has two pairs of phases, a long-lived one and one renewed soon where the flow
-  tears (`coords.csh` `torn`): never one pace for the whole cloud by its fastest gas, that was a jerk 4 times a second (`picture.md`).
+  solutions (`Pairs`, halves of the volumes in z), so nothing seen jumps when a new one comes. The drawn lumps belong to
+  parcels of the gas (`parcel.glsl`) and no clock ever begins one again: whatever is renewed, however smoothly, is seen as smoke worked out anew (`picture.md`; check: `run.sh fire … scene=vent`, `beat.py`).
 - An event ages by the air's clock (`BlastTime`), or by its own (`Event.clock`: a detonation's motion age M). Nuclear fires burn by the strike
   clock S but give their smoke per second of M (`Event.emitting`, `Release.of(…, real)`): released by S alone, a fast day floods the sky. A step is solved up to 0.05 s before its time, and a clock like S
   knows nothing past the present: `Matter.ahead` goes on at its last pace, or nothing is given. `Event.given` is the age
