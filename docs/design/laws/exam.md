@@ -15,15 +15,17 @@ What a scenario must show is a demand, not a claim, and has no label. Every thre
    **public calls**, and its list of known limits. The lists are frozen by a commit.
 2. For every scenario it writes a **trace**: which cause, which laws in which order, what is stored and where, who owns it, how far it reads, what it costs, what is lost. "The system
    handles it" is no trace. A trace that names a quantity, law or call missing from the frozen lists is counted as **growth**.
+   A law that only one scenario uses is no law but that scenario's name: it counts as growth too, and for each law the design names three unlike scenarios that need it.
 3. Marks for a scenario: **3** falls out of the frozen lists. **2** one new law, quantity or call, added without touching the others. **1** something frozen had to change.
    **0** the fault named under "Fails" happens.
 4. **Crossing.** The examiner draws ten random pairs out of the forty after the lists are frozen (a gas room inside a craft, a dam in an earthquake) and asks for ten more
-   traces. Nobody can prepare for these, so they weigh more than the forty.
+   traces. Nobody can prepare for these.
+   Each trace, here and above, works out one number by hand (a pressure, a load, a time), so that it can be checked. Where a verdict is split, the CARRY half is marked by itself.
 5. The answers are read by somebody who did not make the design, and then by the owner with section 2 in hand.
 6. An answer that says "it depends" has mark 1. It must take a side and say what would change it.
-7. The exam may be wrong too. A design may contest a question, once, in writing, with its reason; the owner decides, not the design.
+7. The exam may be wrong too, and section 8 says where we know it to be weak. A design may contest a question, once, in writing, with its reason; the owner decides, not the design.
 
-### Six contradictions inside the wish
+### Seven contradictions inside the wish
 
 They are in the promise itself, whatever the design. A design that does not say which side it takes will be broken by the first question about it. Our side is REASONED.
 
@@ -32,7 +34,8 @@ They are in the promise itself, whatever the design. A design that does not say 
 | One law for all matter; buildings of the game that defy it must stand | The law judges a change, never the world as it was found: what stood before stays until something touches it | a world type where players want everything judged from the start (S26): the same law, another cause |
 | No made-up limits; a tick has 50 ms | Limits are of time, never of outcome: a large event ends later, not smaller | a measured case where late is worse to play than less |
 | Same outcome for all; the server may be busy | The outcome may not depend on the machine or its load. How fine it looks may | none |
-| Matter is conserved; a claim, an unloaded chunk or another mod may refuse a change | The refused matter stays where it was, whole, and the event's account shows it. Never vanished, never doubled | none |
+| Matter is conserved; a claim, an unloaded chunk or another mod may refuse a change | A change refused beforehand leaves the matter where it was. Matter already in the air when it is refused rests at the nearest place that is allowed or known; where there is none it waits, saved, or becomes items of the cause's author. The account shows which. Never vanished, never doubled | none |
+| Every explosion by our laws; the game's machines work as before, and a TNT cannon is TNT going off in water beside TNT | The game's push on the game's own things (lit TNT, items, arrows, carts) stays the game's, and so does its rule that water saves blocks from an ordinary explosion. Both are said by whoever turns the game's explosion into a cause, named as deviations; the law has no exception | players who prefer lawful TNT to working cannons |
 | Real numbers; a game where a block is a metre of anything | Laws take real units. Game factors are few, named, the same for every cause and size, and sit at the material or the cause, never in a law | a factor needed inside a law: then the law is the wrong one |
 | Water stays Minecraft's; matter is real | Water pushes, is thrown and cools by our laws. Where it stands afterwards is the game's | a mod for which the flood is the point (S35): it must be possible to add water as moving matter later without changing a public call |
 
@@ -52,8 +55,8 @@ Fails: the house vanishes in a ball; the roof hangs in the air; furniture and a 
 
 **S2. A creeper in a mine, one block wide, a player round the corner.**
 Happens: rock holds the blast in; pressure runs along the tunnel, round the corner, weakened.
-Sees: a push and a dull blow round the corner, dust coming along the tunnel; rock hardly hurt, ladder and torches gone.
-Fails: harm by straight distance through rock; the same crater as on grass; an ore lost.
+Sees: a push and a dull blow round the corner, dust coming along the tunnel; rock hardly hurt, ladder and torches gone. With the game rule `mobGriefing` off all blocks stay and the push remains.
+Fails: harm by straight distance through rock; the same crater as on grass; an ore lost; the game's rules (`mobGriefing`, `doFireTick`, those for drops) known to one part and not to another.
 **CARRY.** Smallest test that pressure goes through air and not through a radius.
 
 **S3. A house on fire in the rain.**
@@ -65,7 +68,7 @@ Fails: rain puts out the inside through a whole roof; fire stops because its chu
 **S4. A player takes his own house down, block by block, by hand.**
 Happens: he mines the lower wall away from under two floors.
 Sees: with a weapons mod alone, exactly plain Minecraft. With a mod that wants it (S26), a creak, a crack, then the fall.
-Fails: hand mining differs by law and not by who asked for a look; one block mined starts a search through a whole city; or a player's old hanging bridge falls on login.
+Fails: hand mining has another law, where only the mod that asks for the check should differ; one block mined starts a search through a whole city; or a player's old hanging bridge falls on login.
 **CARRY** the law, **NO** to switching it on for everyone. Untouched buildings are the players' property.
 
 **S5. A cannon, a flying machine, a piston door and a sand trap, running ten metres from a blast.**
@@ -76,20 +79,20 @@ Fails: any difference in a machine that nothing touched; TNT for cannons counted
 
 **S6. A charge inside a cave with two mouths.**
 Happens: gas and smoke look for the way out.
-Sees: a jet out of the near mouth, a later and weaker one from the far; dust hanging in the hall for minutes; a player in the mouth thrown out, one in a side pocket not.
-Fails: smoke through rock; both mouths alike; the jet is an effect placed at a found "exit"; nothing if the cave is larger than a set box.
+Sees: a jet out of the near mouth, later a weaker one from the far mouth; dust hanging in the hall for minutes; a player in the mouth thrown out, one in a side pocket not.
+Fails: smoke through rock; both mouths give the same jet; the jet is an effect placed at a found "exit"; nothing if the cave is larger than a set box.
 **CARRY.** The owner named it. It shows whether pressure, matter and what is seen are one thing.
 
 **S7. Two hundred cows driven over a plank bridge.**
 Happens: living weight on a structure (about 600 kg a cow, REASONED).
-Sees: with a building mod, the bridge bends its limit and goes; without, nothing.
+Sees: with a building mod, the bridge is loaded past its limit and falls; without, nothing.
 Fails: weight counts only blocks; or every cow's step starts a look at the bridge.
 **DOOR.** Entities stay Minecraft's, but "a load of N newtons on this face" must be a call anyone can make, and must cost nothing when nobody does.
 
 **S8. A blast under a pond, and a hole into a cellar beside it.**
 Happens: water carries the blow further than air, a column rises, the bed opens.
 Sees: a column that falls back, wet ground, the cellar filling; steam where the fire was.
-Fails: water shields all blocks (as in the game); a hanging cube of water; water thrown up is both in the air and still in the pond.
+Fails: water shields all blocks from a real charge (the game's own rule for its own TNT is another matter, section 0); a hanging cube of water; water thrown up is both in the air and still in the pond.
 **CARRY** the blow and the thrown water; the level afterwards is the game's.
 
 ### Extreme
@@ -97,15 +100,15 @@ Fails: water shields all blocks (as in the game); a hanging cube of water; water
 **S9. 5000 TNT under a city block.**
 Happens: one lit, the others follow; towers lose their feet.
 Sees: a chain, a rolling burst, towers going down over seconds, the server at 20 ticks.
-Fails: a second system from some number on; the count capped; the outcome of 4999 and 5001 visibly different; players thrown off by time-out.
+Fails: a second system from some number on; the count capped; the outcome of 4999 and 5001 visibly different; players disconnected.
 **CARRY.** Trial T1.
 
 **S10. A nuclear burst over a city, kilometres across.**
 Happens: the same pressure, heat and weight as S1, at a millionth of the detail for each building.
 Sees: the wave arriving, near walls first; ruins in the shape of the buildings that stood; who comes a day later finds ruins, never an intact city turning into one.
-Fails: another code path that only shares names; a ring where the coarse way meets the fine one; ruins ready before the wave; everything within a radius flat.
-**CARRY.** A cell-by-cell answer is out of reach: about 8·10⁸ cells of 1 m in a zone of 1.6 km × 100 m need 0.5 s for one plain pass on four threads (REASONED from section 7), and
-one pass is not a solution. So the design must have one law read at several finenesses, and must show that they agree (T3).
+Fails: another code path that only shares names; a ring where the coarse way meets the fine one; ruins ready before the wave; everything within a radius flat; the law is quick and the game's own work after it (light, neighbours, chunks saved, sent and built anew) stops the server.
+**CARRY.** A cell-by-cell answer is out of reach: about 8·10⁸ cells of 1 m in a zone 1.6 km in radius and 100 m high need 0.35 to 0.5 s for one plain pass on four threads (REASONED from section 7), and
+that is a floor: one pass over plain numbers is no solution and reads no blocks. The design must show how it stays affordable; if it has several finenesses, that they agree (T3).
 
 **S11. A hundred strikes in one tick on one district.**
 Happens: craters overlap, one tower is hit from four sides.
@@ -123,7 +126,7 @@ Fails: a chunk loaded from the tick; the unknown taken for air (tower falls) or 
 Happens: half a tower is in the air, a fire is burning, gas is in a room.
 Sees: after the start the fall goes on or has ended; no hole, no copy, no wall left hanging; the fire burns on.
 Fails: matter in the air exists only in memory; saved state that a newer version cannot read; a stop that takes minutes.
-**CARRY.** T5. A pulled plug may cost the last autosave, as in the game, never half of an exchange (block gone, piece not saved).
+**CARRY.** T5. A pulled plug may cost the last autosave, as in the game, and half an exchange (block gone, piece not saved) is recognised at loading and settled.
 
 **S14. The same server two years later.**
 Happens: a thousand old craters, burnt woods, cracked walls, five versions of the mod.
@@ -131,7 +134,7 @@ Sees: ruins as they were; the start as quick as on the first day.
 Fails: state that only grows; cracks kept for walls that no longer exist; a table by block number; a law changed by an update that makes old ruins fall at login.
 **CARRY.** What is stored must have an owner, an end and a version.
 
-**S15. Twenty players, twenty places, twenty events, four cores.**
+**S15. Twenty players, twenty places, twenty events, four cores; and one player in single-player, where server and picture share the machine.**
 Happens: each has a fight of his own.
 Sees: each gets an answer in his own place at once, slower in full, none starved.
 Fails: first come, first served, so that one nuke holds the queue; threads taken from chunk loading; a worker waiting for the server thread, which waits for it.
@@ -202,9 +205,9 @@ Fails: load can come only from pressure or missing hold; each house judged as if
 **CARRY.** A push on the mass of things, moving in time. A design whose support is "is it connected to the ground" cannot answer it at all.
 
 **S26. A world type in which houses must be engineered: braces, masts, foundations.**
-Happens: the player builds a mast without guys, then with; a cantilever, then a brace under it.
+Happens: the player builds a mast without guy ropes, then with them; a cantilever, then a brace under it.
 Sees: before he builds, or while he does, where it is weak; the brace helps by what it is, not by a list of brace blocks.
-Fails: span is a number per material with no account of thickness or shape; result depends on the order of building; a check of a 200-storey tower at every block placed.
+Fails: span is a number per material with no account of thickness or shape; result depends on the order of building; a whole tower checked at every block placed.
 **CARRY** the law, **DOOR** for showing it: the load of a block and its limit must be readable, cheaply, by a mod.
 
 **S27. A gas room: a leaking pipe, a lamp switch.**
@@ -332,6 +335,7 @@ A good answer is one or two plain sentences and holds for every case. "Fails" is
 | Q30 | What can it not do? | a short list, ready | "nothing" |
 | Q31 | What would make you throw it away and begin again? | the trials that could still fail, named before they are run | "it cannot happen" |
 | Q32 | Can I explain it to a friend in a minute? | the promise and at most a handful of laws, without a word of code | a diagram |
+| Q33 | Why did *this* block fall? | the game can say it: cause, author, load against limit, for every block changed in the last minutes; the author of a mod and the owner of a server need it as much | "the solver decided" |
 
 ## 3. Ten changes of the next ten years
 
@@ -345,10 +349,10 @@ Survives means: untouched, not "easily adapted". Column 2 says why we believe th
 | C4 | Worlds tick on several threads, in regions | PROVEN on servers: Folia, "there is no main thread anymore" ([README](https://github.com/PaperMC/Folia)). GUESS for the game itself | the order of results, the ownership of state, events that cross regions | run two worlds' events on two threads at once and in turn: same blocks; no static state, no "server thread" in a call's contract |
 | C5 | Worlds grow: taller, deeper, places seen at 10 km | PROVEN that height changed once, in 1.18; the rest GUESS | no number for the height, the bottom, the sea or the size of a section in a law or a save | run the tests in a world of −512…1520 and one of 0…64 |
 | C6 | We write a better solver ourselves | REASONED: every engine in section 4 did | the meaning of a material's numbers, the public calls, saved events, the pictures players know | T9: swap in a second solver, however crude, and change nothing else |
-| C7 | Mojang makes a part itself: real falling, better fire, moving blocks | PROVEN as a pattern: the game's own light engine became so good in 1.20 that a famous replacement's author called the test against it "useless" ([Starlight](https://modrinth.com/mod/starlight)) | the other parts | switch each part off in turn: the others work, vanilla's takes its place |
+| C7 | Mojang makes a part itself: real falling, better fire, moving blocks | PROVEN as a pattern: the game's own light engine caught up: "Starlight and Vanilla are close enough on 1.20 that this test is also useless", says a famous replacement's author ([Starlight](https://modrinth.com/mod/starlight)) | the other parts | switch each part off in turn: the others work, vanilla's takes its place |
 | C8 | Blocks change what they are: new shapes, components, blocks that hold others, names | PROVEN: numbers and metadata were abolished in 1.13 ([Flattening](https://minecraft.wiki/w/Java_Edition_1.13/Flattening)) | saves of ours; data others wrote for us | save an event, rename a block and remove another, load: no crash, the matter accounted for |
-| C9 | Machines: many slow cores, ARM, servers without a card, players with weak ones | PROVEN that results differ by platform: Java's own `Math.sin` differs from `StrictMath.sin` in 3.4 % of arguments on one machine (section 7) | the outcome | the same event on x64 and ARM: same blocks. Nothing the server decides needs a card |
-| C10 | Others build on it, and we are not there one summer | REASONED | their mods, for two years without a rebuild; the right to fix it (licence, no closed part) | T10 and T11; a jar built against the first public version runs on the newest |
+| C9 | Machines: many slow cores, ARM, servers without a card, players with weak ones | REASONED: Java's plain arithmetic is the same everywhere since Java 17, but `Math.sin`, `exp` and `pow` may differ by platform; that the freedom is used is PROVEN on one machine (`Math.sin` is not `StrictMath.sin` in 3.4 % of arguments, section 7), a second platform was not tried | the outcome | the same event on x64 and ARM: same blocks. No `Math.sin`, `exp` or `pow` in a law that decides; nothing the server decides needs a card |
+| C10 | Others build on it, and we are not there one summer | REASONED | their mods, for two years without a rebuild; the right to fix it (licence, no closed part) | T10 and T11; within one Minecraft version a jar built against the first public release runs on the newest; across versions its source compiles again unless Minecraft itself broke it |
 
 ## 4. How foundations really failed
 
@@ -396,29 +400,31 @@ Survives means: untouched, not "easily adapted". Column 2 says why we believe th
 | H26 | **Rights withdrawn.** In 2014 one contributor's copyright notice took CraftBukkit and Spigot off the net: GPL code around a closed game | [Slashdot](https://games.slashdot.org/story/14/09/06/1323225/dmca-claim-over-gpl-non-compliance-shuts-off-minecraft-plug-ins), excerpt | Licence and origin of every part are settled before others build on it |
 | H27 | **Blocks in a frame that others do not know.** Mods measured distances to blocks on Sable's craft in the wrong place; a row of small repair mods followed | [Waystones: Sable](https://www.curseforge.com/minecraft/mc-mods/waystones-sable), [compatibility mod](https://modrinth.com/mod/create-aeronautics-compatability), excerpt | S18: a place without its frame does not compile |
 | H28 | **The first ship engine thrown away.** Valkyrien Skies 1 is at its end of life; version 2 is another engine | [VS1](https://github.com/ValkyrienSkies/Valkyrien-Skies), read | Q31: the trials that could force this are run now |
+| H29 | **The game's own work after ours.** One vanilla explosion of power 60 at the core of this mod's nuke stopped the server for 5 s; relighting and saving the neighbours of ruined chunks took 27.5 % of the server thread | this repository: `docs/DESIGN-nuke.md` (deviations, §3.5), `.claude/rules/work.md` with `server-chunks.md` (light), read | T1 and T12 count until light, chunks and the players' picture have caught up, not until the law has |
 
 **What they have in common** (REASONED). No failure here is a wrong formula. They are: something observable that was never promised (H1, H3, H6, H16, H17), an assumption about place, thread, clock or range that was true at first
-(H2, H4, H15, H18, H21, H24, H27), a border that others went round (H14, H19, H20, H22, H23), and size met too late (H8, H11, H25). So a review of formulas cannot find the fault that will kill this foundation. The trials below can.
+(H2, H4, H15, H18, H21, H24, H27), a border that others went round (H14, H19, H20, H22, H23), and size met too late (H8, H11, H25, H29). So a review of formulas cannot find the fault that will kill this foundation. The trials below can.
 
 ## 5. Pass marks
 
 ### Fatal: one is enough, the design goes back
-- **X1.** A mark of 0 or 1 in any scenario with CARRY, or in more than two of the ten crossings.
-- **X2.** The outcome depends on speed, threads, load, order of a list or who is watching.
+- **X1.** A mark of 0 or 1 in any scenario with CARRY; a 0 behind a DOOR; a 0 in any crossing, or a 1 in more than two of the ten.
+- **X2.** With nothing else touching the scene, the final blocks depend on speed, threads, load, order of a list or who is watching. (What a player does while an event waits for its turn may change it; which worker ends first may not.)
 - **X3.** Matter is lost or doubled without a line in the account: at a border, a refusal, a restart, a change of fineness.
 - **X4.** A law, a stored value or a public call names a weapon, an effect, a mod or a size class ("large", "nuclear").
 - **X5.** Two ways to work out one consequence, with no proof that they agree where they meet, or no rule for who decides.
 - **X6.** Only two answers about the world (matter, nothing) where a third is needed: not known.
 - **X7.** A place without its frame, dimension and time in a public call or a save.
 - **X8.** An untouched world changes, or a machine nobody touched works otherwise.
-- **X9.** A limit on the outcome.
-- **X10.** The server waits: a chunk loaded from the tick, a lock on a worker, a tick over 60 s (the game's own watchdog stops the server there, [Paper](https://docs.papermc.io/paper/reference/server-properties)).
+- **X9.** A limit on the outcome, or a delay past T1's deadline, which is the same to a player.
+- **X10.** The server waits: a chunk loaded from the tick, the server thread waiting for a worker, a tick over 60 s (the game's own watchdog stops the server there, [Paper](https://docs.papermc.io/paper/reference/server-properties)). A tick over 1 s is a flaw at once (GUESS).
 - **X11.** A trial of section 6 marked "before acceptance" was not run, or failed.
-- **X12.** A Minecraft, loader or library type in the laws or in what others compile against, except the plain value types of a block and a position at the outermost layer.
+- **X12.** A Minecraft, loader or library type in the laws or in what others compile against, except in the outermost layer, from a written list of plain values (block state, position, name of a dimension, number of an entity or a player).
 - **X13.** The known limits are not written down, and a reader finds one that the authors must have known.
+- **X14.** More than 12 laws, 16 stored quantities or 25 public calls (GUESS). Forty scenarios by forty laws is the script the owner refuses, whatever it is called.
 
 ### A flaw: accepted with a date and an owner
-A mark of 2 in a CARRY scenario, up to seven of them (GUESS: one in five; more means that the lists were not the laws). A DOOR whose call is missing but can be added. A look that is not yet good. A cost over its number by less than a third
+A mark of 2 in a CARRY scenario, up to seven of them (GUESS: one in five; more means that the lists were not the laws). A mark of 1 behind a DOOR. A law of electricity, against S40. A look that is not yet good. A cost over its number by less than a third
 where the cause is known. A guess of a material that is wrong for one block and can be cured by data. A sound, a sight or a push that is right in kind and off in amount.
 
 ### Out of scope: no mark, and pointing it out is no objection
@@ -426,7 +432,7 @@ Electricity, radiation's harm, living bodies, chemistry beyond "burns with, give
 every card; mods that replace the same thing with their own physics; anything before 1.21.1; cheating clients. A design that takes one of these in must say what it pays for it.
 
 ### Passing
-No fatal, the trials before acceptance passed, at least 30 of the 37 CARRY scenarios with mark 3 (GUESS), at least 8 of 10 crossings with 2 or 3 (GUESS), and the owner has asked his own questions and was not told "it depends".
+No fatal, the trials before acceptance passed, at least 30 of the 37 CARRY scenarios with mark 3 (GUESS), at least 8 of 10 crossings with 2 or 3 and none with 0 (GUESS), and the owner has asked his own questions and was not told "it depends".
 
 ## 6. What only a measured trial can settle
 
@@ -434,20 +440,21 @@ No argument is accepted for these, however good. "Before acceptance" means a rou
 
 | # | The question | The trial | The number that decides | Where the number comes from | When |
 |---|---|---|---|---|---|
-| T1 | Does size need a second system? | 1, 500, 5000 and 10,000 TNT by houses: section 7's bench, 4 cores, 3 runs each | at least 19 ticks a second until the last charge is gone; longest tick ≤ 200 ms; not worse than today's code on the same machine in the same hour | PROVEN reachable: today's code, 5000: 20.2 ticks a second, longest 173 ms (section 7); 10,000: 190 and 201 ms ([#1629](https://github.com/zentixua/incoming/pull/1629)) | before |
-| T2 | Is the outcome lawful? | One tower and one charge: 1, 2, 8 threads; list shuffled; 7 and 20 ticks a second; moved by 1, 16 and 10⁷ blocks; turned by 90°; built in ten orders; step halved, rounds doubled | set of lost blocks **identical** for threads, shuffle, speed, order of building and moves of whole chunks; ≤ 1 % of them different for the other moves and turns; ≤ 3 % for step and rounds | identical: H3, H10. Percentages GUESS. A sum of loads that lies exactly on a limit flips with the order of adding in 42 % of cases (PROVEN, section 7), so "it will not matter" is false | before |
-| T3 | Do coarse and fine agree? | The same burst over the same 200 m of city, worked out at each fineness the design has; then a row of charges from 1 kg to 1 kt in steps of √2 on even ground | buildings that stand or fall alike ≥ 90 %; the crater's radius follows one power of the charge between 0.28 and 0.36, with no step off the line by more than 10 % or one block, whichever is larger | cube-root scaling gives 0.33 and weight of the ground lowers it (REASONED); the rest GUESS | before |
-| T4 | Is it free when idle? | An old, dense builders' map, ten minutes, mod in and out, five runs each | 0 blocks changed; added tick time below the spread of the runs and ≤ 0.1 ms; 0 bytes sent | today's code: 1.5–1.8 ms a tick at rest with and without it, section 7 (PROVEN). 0.1 ms GUESS | before |
-| T5 | Does it survive a stop? | S9 stopped in order at ten moments and killed at ten; then loaded | 0 blocks, items or chest contents doubled; none lost beyond what the game's own last save lost; nothing hangs; an orderly stop ≤ 10 s | the zeros are demands; 10 s GUESS | before for the stored form, full later |
+| T1 | Does size need a second system? | 1, 500, 5000 and 10,000 TNT by houses: section 7's bench, 4 cores, median of 3 runs, watched until the last piece rests and light and chunks have caught up; then 5000 in single-player on a player's laptop, picture drawn | on the server: ticks ≤ 50 ms in 95 of 100 and on average in the worst 10 s; longest ≤ 250 ms; all at rest within 120 s. A rough core may take twice as much if it names the cause of the gap; the finished one is not worse than today's code | ticks PROVEN reachable: today's code with 5000: 26.5, 28.7 and 173 ms (section 7); 10,000: longest 190 and 201 ([#1629](https://github.com/zentixua/incoming/pull/1629)). 120 s and twice GUESS: today's run was not at rest after 95 s | before |
+| T2 | Is the outcome lawful? | One tower and one charge: 1, 2, 8 threads; list shuffled; 7 and 20 ticks a second; moved by 1, 16 and 10⁷ blocks; turned by 90°; built in ten orders; step halved, rounds doubled | set of lost blocks **identical** for threads, shuffle, speed, order of building and moves of whole chunks; ≤ 1 % of them different for the other moves and turns; ≤ 3 % for step and rounds | identical: H3, H10. Percentages GUESS. Loads exactly on a limit: whole kilograms never flip with the order of adding, thirds of them do in half of the cases (PROVEN, section 7). Chance is taken from the event and the place *within* it, so that a move does not change it | before |
+| T3 | Do coarse and fine agree? | The same burst over the same 200 m of city, worked out at each fineness the design has; then a row of charges from 1 kg to 1 Mt in steps of √2 on even ground, across every point where the design changes its way of working | where a third to two thirds of the buildings fall: ≥ 90 % of those that fall and ≥ 90 % of those that stand are the same ones; the crater's radius follows a smooth curve, its power of the charge between 0.25 and 0.36, with no step off the line by more than 10 % or one block, whichever is larger | cube-root scaling gives 0.33 and weight of the ground lowers it (REASONED); the rest GUESS | before |
+| T4 | Is it free when idle? | An old, dense builders' map, ten minutes, mod in and out, five runs each | 0 blocks changed; added tick time below the spread of the runs and ≤ 0.1 ms; 0 bytes sent | no measurement yet: section 7's bench has our libraries loaded in both rows. 0.1 ms GUESS | before |
+| T5 | Does it survive a stop? | S9 stopped in order at ten moments and killed at ten; then loaded | orderly stop: 0 blocks, items or chest contents lost or doubled, ≤ 10 s. Killed: no more lost or doubled than in the plain game killed the same way, since it saves chunks, entities and players apart; every exchange of ours is recognised at loading and settled one way; nothing hangs | the zeros are demands; 10 s GUESS | before for the stored form, full later |
 | T6 | Does the unknown work? | S1 and S10 with every second region not in memory, loaded afterwards | 0 chunks loaded from the tick; ≤ 5 % of lost blocks differ from the run with all in memory; no straight edge longer than 8 blocks at a chunk border | 0: H24. Others GUESS | before |
-| T7 | Can it be told to players? | S9 with 20 clients, one joining in the middle, each line held at 10 Mbit/s | nobody disconnected; what moves and what stands agree with the server within 1 s; ≤ 1 Mbit/s a client on average over the event | about what Teardown gives its moving objects (H8, PROVEN); 10 Mbit/s and 1 s GUESS | before |
+| T7 | Can it be told to players? | S9 with 20 clients, one joining in the middle, each line held at 10 Mbit/s | nobody disconnected; what moves and what stands agree with the server within 1 s; ≤ 1 Mbit/s a client more than in the same run without the event; the one who joins is measured apart | about what Teardown gives its moving objects (H8, PROVEN); 10 Mbit/s and 1 s GUESS | before |
 | T8 | Is the guess about foreign blocks good? | 200 blocks drawn at random from ten content mods; three players sort them by weight and strength without seeing ours | ≤ 5 % grossly wrong (off by more than one of five classes); 0 crashes, also from worker threads | GUESS | before release |
 | T9 | Can the solver be exchanged? | A second solver, as crude as you like, by someone else | 0 files changed outside it; old saves load; the T2 tower falls in the same direction | C6, H5 | before |
 | T10 | Can versions live together? | Two mods with an older and a newer engine; then the mod taken out during S9 | starts, one engine runs, both mods work; the world opens without us, without unknown blocks | H19 | before first release |
-| T11 | **Does a stranger get what nobody planned?** | Someone who has not seen the design gets the public calls and one page, one day each: magic dust (S24), a gas room (S27), a tornado (S34) | three working mods; **0 lines changed in the engine**; 0 uses of its insides | the owner's wish "like Redstone", as a number | before, on the rough core |
-| T12 | Does the nuke keep up with its wave? | S10 over a dense city, 15 kt, a player at 1 km | ruins behind the front p99 ≤ 1 s, at most 2 s; tick p95 ≤ 50 ms; memory of the server ≤ 8 GB | the goals agreed for today's code (`.claude/rules/nuclear-world.md`) | rough before, full later |
+| T11 | **Does a stranger get what nobody planned?** | Someone who has not seen the design gets the public calls and one page, one day each, for three ideas drawn after the lists are frozen from a list by people who know neither the design nor this exam. S24, S27 and S34 are for practice only | three working mods; **0 lines changed in the engine**; 0 uses of its insides | the owner's wish "like Redstone", as a number | before, on the rough core |
+| T12 | Does the nuke keep up with its wave? | S10 over a dense city, 15 kt and 1 Mt, a player where walls just fail | ruins behind the front p99 ≤ 1 s, at most 2 s; tick p95 ≤ 50 ms; preparation ≤ 60 s; memory of the server ≤ 8 GB; no save holds the world over 1 s; late arrivals see ruins at once | the goals agreed for today's code (`.claude/rules/nuclear-world.md`) | rough before, full later |
 | T13 | Is it smooth to look at? | S1, S9, S10 on a player's laptop card, frame by frame, before and after | no frame longer by more than 8 ms through us; the limits of `docs/design/matter-engine.md`, section 8 | goals of today's code | before release |
 | T14 | Does a player understand what he saw? | Ten people see clips of S2, S3, S6, S27, S35 without a word | 8 of 10 say what happened and why; nobody calls it a script | GUESS | before release |
+| T15 | Does pressure go where air goes? | One charge in a tunnel with a corner, in a closed room, in a room with a door, in a cave with two mouths (S2, S6), against published tunnel and vented-room tables | peak and impulse within a factor of 1.5 at every point measured; the two mouths differ in time as their distances do | GUESS; tables such as UFC 3-340-02 (named from memory) | before |
 
 **If only three can be run,** run T11, T2 and T3: laws that strangers can use, that give one answer, at every size (REASONED). Speed can be won later; none of these can.
 
@@ -459,34 +466,36 @@ authors will come. A design earns no credit for being ready for them, only for n
 Cloud machine, 4 cores of a Xeon at 2.30 GHz, 31.12.2026, `main` at 1084880, one run each: the size of things, not a comparison to the percent. PROVEN for this machine.
 
 ### A pile of TNT by houses, the plain game and today's code
-`cd mod && LAB_CITY=<n> LAB_PILE=houses LAB_GAME=<true|false> ./gradlew runPartsServer`; lines `CITY` (`mod/effects/src/lab/java/ua/zentix/lab/City.java`). The city stands on powder that hangs in the air, as in many
-maps.
+`cd mod && LAB_CITY=<n> LAB_PILE=houses LAB_GAME=<true|false> ./gradlew runPartsServer`; lines `CITY` (`mod/effects/src/lab/java/ua/zentix/lab/City.java`). The bench builds the city's
+streets of powder that hangs in the air, on purpose.
 
-| TNT | Whose explosions | Ticks a second till the last | Longest tick, ms | Last TNT after, s | Blocks gone | At rest, ms |
-|---|---|---|---|---|---|---|
-| 1 | the plain game | – | 58 | 1.0 | 309 | 1.8 |
-| 1 | today, ours | – | 56 | 0.2 | 1,022 | 1.5 |
-| 500 | the plain game | 15.2 | 254 | 2.6 | 12,072 | 1.6 |
-| 500 | today, ours | 20.0 | 85 | 0.5 | 65,140 | 1.6 |
-| 5,000 | the plain game | 2.5 | 1400 | 21.6 | 59,251 | 1.5 |
-| 5,000 | today, ours | 20.2 | 173 | 3.7 | 96,366 | 1.7 |
+| TNT | Whose explosions | Ticks a second till the last | Longest tick, ms | 95 % of ticks, ms | Worst 10 s on average, ms | Last TNT after, s | Blocks gone |
+|---|---|---|---|---|---|---|---|
+| 1 | the game | – | 58 | 15.5 | 9.7 | 1.0 | 309 |
+| 1 | today, ours | – | 56 | 13.6 | 3.6 | 0.2 | 1,022 |
+| 500 | the game | 15.2 | 254 | 38.3 | 22.6 | 2.6 | 12,072 |
+| 500 | today, ours | 20.0 | 85 | 27.1 | 16.4 | 0.5 | 65,140 |
+| 5,000 | the game | 2.5 | 1,400 | 22.2 | 122.6 | 21.6 | 59,251 |
+| 5,000 | today, ours | 20.2 | 173 | 26.5 | 28.7 | 3.7 | 96,366 |
 
+In the rows "the game" the game's own explosions run, with our libraries loaded and idle.
 With 5000 the bench stopped looking after 95 s; small falls may have gone on. With one charge ticks a second say nothing, for it is over within one.
 
 What it says for a foundation:
 - The plain game is no safe floor: with 5000 it stands almost still for twenty seconds. "As in vanilla" is an excuse for behaviour, never for speed.
-- In the plain game **one** TNT let 59,673 blocks of hanging powder fall over the whole city, by the game's own chain. What an ordinary touch sets off in a found world is the first thing players will blame on us (S4, S5, Q6).
+- With the game's own explosions **one** TNT made powder fall 59,673 times over the whole city (falls, not blocks: one block may fall twice), by the game's own chain, on streets built to do so. REASONED: what an ordinary
+  touch sets off in a world as found is the first thing players will blame on us (S4, S5, Q6).
 
 ### The price of looking at every cell, the order of adding, Java's sine
 `java Scale.java` with the program below, Java's default options.
 
 | | |
 |---|---|
-| one plain pass over 33.5 million cells, each with its six neighbours | 55.5 ms on 1 thread (1.65 ns a cell), 22.0 ms on 4 (0.65 ns) |
-| 64 loads whose exact sum is the limit, added forwards and backwards in single precision | the verdict differs in 42.3 % of 100,000 cases |
+| one plain pass over 33.5 million cells, each with its six neighbours | 55.5 ms on 1 thread (1.65 ns a cell), 14.6 and 22.0 ms on 4 in two runs (0.44 and 0.65 ns) |
+| 64 loads whose exact sum is the limit, added forwards and backwards in single precision, 100,000 times | the verdict differs in 0.0 % for whole kilograms and for quarters of them, 49.5 % for thirds, 42.3 % for any fractions |
 | `Math.sin` against `StrictMath.sin` | differ in 3.37 % of 10 million arguments |
 
-The second is the worst case on purpose: loads lie exactly on the limit. In a game of whole blocks, equal weights and equal spans that is common and not rare (REASONED).
+The loads lie exactly on the limit on purpose, which equal blocks and equal spans make common (REASONED). Whole units take the fault away as long as sums stay below 2²⁴; shares that are no power of two bring it back.
 
 ```java
 import java.util.stream.IntStream;
@@ -507,15 +516,21 @@ public class Scale {
             System.out.printf("one 6-neighbour sweep, %d cells, %d threads: %.1f ms, %.2f ns a cell%n", n, t, best, best * 1e6 / n);
         }
         java.util.Random rnd = new java.util.Random(1);
-        int flips = 0, trials = 100000;
-        for (int k = 0; k < trials; k++) {
-            float[] w = new float[64]; double sum = 0;
-            for (int i = 0; i < 64; i++) { w[i] = rnd.nextFloat() * 3000; sum += w[i]; }
-            float up = 0, down = 0, limit = (float) sum;
-            for (int i = 0; i < 64; i++) { up += w[i]; down += w[63 - i]; }
-            if ((up > limit) != (down > limit)) flips++;
+        String[] kinds = {"any fractions", "whole kilograms", "whole kilograms cut in quarters", "whole kilograms cut in thirds"};
+        for (int kind = 0; kind < 4; kind++) {
+            int flips = 0, trials = 100000;
+            for (int k = 0; k < trials; k++) {
+                float[] w = new float[64]; double sum = 0;
+                for (int i = 0; i < 64; i++) {
+                    w[i] = kind == 0 ? rnd.nextFloat() * 3000 : rnd.nextInt(3000) / (kind == 1 ? 1f : kind == 2 ? 4f : 3f);
+                    sum += w[i];
+                }
+                float up = 0, down = 0, limit = (float) sum;
+                for (int i = 0; i < 64; i++) { up += w[i]; down += w[63 - i]; }
+                if ((up > limit) != (down > limit)) flips++;
+            }
+            System.out.printf("64 loads of %s on a bond exactly at its limit, two orders: verdict differs in %.1f %%%n", kinds[kind], 100.0 * flips / trials);
         }
-        System.out.printf("64 loads on a bond exactly at its limit, summed in two orders: verdict differs in %.1f %%%n", 100.0 * flips / trials);
         int diff = 0, m = 10_000_000;
         for (int i = 0; i < m; i++) { double x = i * 1.7e-3; if (Math.sin(x) != StrictMath.sin(x)) diff++; }
         System.out.printf("Math.sin differs from StrictMath.sin in %.2f %% of %d arguments%n", 100.0 * diff / m, m);
@@ -532,4 +547,13 @@ public class Scale {
 
 ## 8. What stands open in this exam
 
-to be written after the review
+A fresh reader tried to refute this text; what the reader broke is mended above. This is left:
+
+- **Most thresholds are guesses**, and are marked so. T1 and T12 have a measured or agreed root; the others should be moved by the first rough trial, once, before a design is judged and not after.
+- **The verdicts are one reader's view of the border.** S7 (living weight), S35 (the flood) and S39 (gravity by place) are the ones most likely to be contested. The side taken on TNT cannons (section 0) is a matter of taste for the owner.
+- **The examiner is not named.** Whoever draws the crossings and the ideas of T11 must not have made a design.
+- **The marks of section 1 rest on written traces.** Only S1, S2, S6, S9, S10, S12, S13 and S16 are covered by a trial before acceptance; the other thirty-two are judged by reading.
+- **The bench is one run on one machine,** and idle cost (T4) and platforms other than x64 (C9) were not measured at all.
+- **13 entries of section 4 rest at least partly on extracts of pages,** marked "excerpt"; their quotes and versions want opening before anyone cites them elsewhere.
+- **The forty lean towards blasts, buildings and air.** Machines that live on pressure and heat all day (boilers, engines, pipes of other mods) appear only in S28 and S29.
+- **Two answers of the exam pull against each other and are left so:** a result that is lawful and one that a player can foresee (H6). T14 is the only judge between them.
