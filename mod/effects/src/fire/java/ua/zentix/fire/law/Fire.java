@@ -685,6 +685,8 @@ public final class Fire {
             living |= c.stage == Cell.Stage.BURNS;
             // one only warm is not worth waiting for
             if (c.shown == 0 && c.looks() == 0 && c.stage != Cell.Stage.BURNS) take(c.x, c.y, c.z);
+            // char at the edge of what is in memory waits for nothing
+            else if (in == 0 && c.rests()) c.active = false;
             return;
         }
         if (!c.stuff.fits(now)) {

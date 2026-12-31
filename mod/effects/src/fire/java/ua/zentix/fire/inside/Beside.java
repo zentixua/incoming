@@ -64,7 +64,7 @@ final class Beside {
     private volatile boolean halted, over;
     /** Nobody answered it. */
     private boolean left;
-    /** The tick from which on this step waits for a thread, -1: it has one or had one last; and the last tick a copy was let go of in. */
+    /** The tick from which on this step waits for a thread, -1: it has one, or was at work on one last; one taken back before it had its world has not worked yet; and the last tick a copy was let go of in. */
     private int since = -1, changed = -1;
     private int steps;
     private final List<Cell> told = new ArrayList<>();
@@ -116,6 +116,12 @@ final class Beside {
         boolean is = level.getChunkSource().getChunkNow(x, z) != null;
         (is ? here : not).add(at);
         return is;
+    }
+
+    /** The step is done: what changes from now on is copied when the next one asks. */
+    void rest() {
+        given = false;
+        none();
     }
 
     /** Sets the law to work on the rest of its step. */

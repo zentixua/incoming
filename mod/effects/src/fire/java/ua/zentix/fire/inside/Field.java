@@ -458,10 +458,12 @@ public final class Field implements Place, Fire.Told {
     public void moved(BlockPos from, @Nullable BlockPos to, int piece, Cause cause) {
         BlockPos left = from.immutable(), lies = to == null ? null : to.immutable();
         // where a town comes down hundreds move in every tick: the law does not stop for them
-        beside.after(() -> carry(left, lies, piece, cause));
+        Cell with = beside.runs() && to == null ? known(from) : null;
+        beside.after(() -> carry(left, lies, piece, cause, with));
     }
 
-    private void carry(BlockPos from, @Nullable BlockPos to, int piece, Cause cause) {
+    /** @param with what burnt there when the piece left: the law may have looked meanwhile, found the block gone and let go of it. One that burnt through has nothing to take along. */
+    private void carry(BlockPos from, @Nullable BlockPos to, int piece, Cause cause, @Nullable Cell with) {
         var carried = aloft.get(cause.event());
         if (to != null) {
             Cell c = carried == null ? null : carried.remove(from.asLong());
@@ -475,6 +477,7 @@ public final class Field implements Place, Fire.Told {
             if (carried != null) carried.remove(from.asLong());
         } else {
             Cell c = fire.take(from.getX(), from.getY(), from.getZ());
+            if (c == null && with != null && with.saved().fuel() > 0) c = with;
             if (c != null) {
                 // it leaves the law while that is still to put it out
                 if (!outs.isEmpty() || !answered.isEmpty()) {
@@ -837,6 +840,7 @@ public final class Field implements Place, Fire.Told {
 
     /** What the step did goes into the world. */
     private void finish() {
+        beside.rest();
         // a protected place that caught goes out at once and never burns again
         Int2ObjectOpenHashMap<List<BlockPos>> ask = new Int2ObjectOpenHashMap<>();
         for (Cell c : news) if (c.stage() == Cell.Stage.BURNS && c.stuff != Stuff.POOL && !said.containsKey(BlockPos.asLong(c.x, c.y, c.z))) ask.computeIfAbsent(c.by(), k -> new ArrayList<>()).add(new BlockPos(c.x, c.y, c.z));
