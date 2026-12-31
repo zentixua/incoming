@@ -1266,10 +1266,13 @@ public final class Matter {
                 // a burst begins with a whole step: begun in the middle of one, beside other smoke, its first gas came over the step's whole length, threw half as hard, and a Grad lay as a heap
                 double reached = until; if (s.sudden && s.given == 0) until = Math.max(until, step);
                 double x = s.at.x - originX, z = s.at.z - originZ; List<Release> of = new ArrayList<>();
+                // before its walls have gone there is no place for a great burst: it waits as one for which the step has none, and then gives at once what it owes
+                double room = s.sudden && !s.wide ? Release.room(blocks, x, s.at.y, z, s.source.released(0, until).gas()) : 1;
+                if (room < 1 && age < Release.OPENS) { if (s.wave != null) engine.wave(s.wave, reached, step); continue; }
                 for (Emitter e : s.source.emitters()) {
                     Release r = s.burning == null ? Release.of(e, x, s.at.y, z, s.given, until) : Release.of(e, x, s.at.y, z, ahead(s.burning, s.given, s.age(now, now)), ahead(s.burning, until, s.age(now, now)), until - s.given);
                     if (r == null) continue;
-                    if (s.aside) r = r.giving(); of.add(s.steady ? r.aged() : r.aged((float) age));
+                    if (room < 1) r = r.times(room); if (s.aside) r = r.giving(); of.add(s.steady ? r.aged() : r.aged((float) age));
                 }
                 if (s.wave != null) engine.wave(s.wave, reached, step);
                 if (!fits(in.size(), of.size(), places)) { waiting = true; continue; }

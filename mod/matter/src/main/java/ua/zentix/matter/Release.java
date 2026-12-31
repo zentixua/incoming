@@ -78,6 +78,21 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     /** Less gas waiting than this, m³, is forgotten. */
     static final double NONE = 1;
 
+    /** Times the air's own that gas may be pressed into a place (est.): under more of it no wall holds, so there it is still opening. 250 kg in a room of 75 m³ are 15. */
+    static final double PRESSED = 16;
+    /** So long after a burst its walls have gone or stay, s (est.): the server counts a strong charge beside its ticks and hands the blocks over as the front goes. */
+    static final double OPENS = 1.5;
+
+    /**
+     * How much of what a burst has made by now has room at its place, 0..1. Into a nook in the rock 100 t gave all their smoke, heat and push before a block of it was gone: a cell holds 65504 m² a cubic metre and no more, so all but a hundredth
+     * of the smoke was lost at once, and the air ran at 1700 to 10000 m/s for minutes. So nothing of it comes before there is room; what stays shut takes what it can hold.
+     *
+     * @param gas made so far, m³
+     */
+    static double room(MatterBlocks blocks, double x, double y, double z, double gas) {
+        double wants = gas / PRESSED; return wants <= NONE ? 1 : Math.min(blocks.room(x, y, z, Math.max(2 * Math.cbrt(gas), 1), wants) / wants, 1);
+    }
+
     /**
      * What a source standing at the place gives, on its side of the walls. New gas leaves only as fast as the openings let it; what cannot waits, and comes from the place once they are
      * wider, also when the source gives nothing any more.

@@ -106,6 +106,21 @@ class MatterBlocksTest {
         assertEquals(1, in.size()); assertEquals(300, in.getFirst().age()); assertTrue(in.getFirst().aside());
     }
 
+    /**
+     * A charge has room for its smoke, or it waits: 100 t in a nook gave it all to one cell, which holds a hundredth of it. What the game sets off every day has room at once, in the field, in a house, in a cave.
+     */
+    @Test
+    void aBurstNeedsRoom() {
+        double tnt = 101, great = 5e5;      // m³ of hot gas of 19.2 kg and of 96 t
+        MatterBlocks field = blocks((x, y, z) -> y < 0), nook = blocks((x, y, z) -> x != 0 || y != 0 || z != 0), cave = blocks((x, y, z) -> Math.max(Math.abs(x), Math.abs(z)) > 3 || y < 0 || y > 5), pit = blocks((x, y, z) -> y < 0 && Math.hypot(x, z) + Math.abs(y) > 28);
+        assertEquals(MatterBlocks.WAYS, nook.walls(.6, .5, .6), "its own ceiling is a wall"); assertEquals(1, nook.room(.5, .5, .5, 50, 1e9), .9);
+        for (double gas : new double[]{0, 2, tnt, 25 * tnt, great}) assertEquals(1, Release.room(field, .5, .06, .5, gas), "a field, " + gas);
+        for (MatterBlocks b : List.of(blocks(MatterBlocksTest::room), cave)) for (double gas : new double[]{tnt, 1300}) assertEquals(1, Release.room(b, .5, .06, .5, gas), "a room, " + gas);
+        assertTrue(Release.room(nook, .5, .06, .5, great) < 1e-3); assertTrue(Release.room(nook, .5, .5, .5, great) < 1e-3); assertTrue(Release.room(cave, .5, .06, .5, great) < .02);
+        assertEquals(1, Release.room(pit, .5, -20, .5, great), "the crater has opened");
+        double before = 1; for (double gas = 10; gas < 1e6; gas *= 2) { double now = Release.room(cave, .5, .06, .5, gas); assertTrue(now <= before, "more gas, less of it has room"); before = now; }
+    }
+
     /** Through a door goes what a door lets through, the rest waits, and none is lost; a fire's gas does not notice. */
     @Test
     void aDoorLetsLittleGasOut() {
