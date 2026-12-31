@@ -6,6 +6,8 @@ import java.util.*;
  */
 final class Slope {
     static final int N = 24;
+    /** A tick. It flows as fast as its own height drives it, and never past level. */
+    static final double DT = .05;
     static double[] lie(double[] floor, int at, double kg, double density, double slope, double clings, int turns) {
         double[] m = new double[N * N];
         m[at] = kg;
@@ -18,7 +20,7 @@ final class Slope {
                 int k = 0;
                 for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
                     int x = i % N + o[0], z = i / N + o[1], j = x + z * N;
-                    if (x >= 0 && z >= 0 && x < N && z < N && floor[j] < 90) { double more = floor[i] + m[i] / density - floor[j] - m[j] / density - slope; if (more > 0) all += want[k] = more * density / 5; }
+                    if (x >= 0 && z >= 0 && x < N && z < N && floor[j] < 90) { double more = floor[i] + m[i] / density - floor[j] - m[j] / density - slope; if (more > 0) all += want[k] = Math.min(more / 5, .5 * Math.sqrt(2 * 9.81 * more) * Math.min(more, m[i] / density) * DT) * density; }
                     k++;
                 }
                 double by = all > m[i] - clings ? (m[i] - clings) / all : 1;
@@ -38,10 +40,11 @@ final class Slope {
             double[] m = lie(floor, 9 + 6 * N, what[w][0], what[w][1], what[w][2], what[w][3], 4000), n = lie(floor, 9 + 6 * N, what[w][0], what[w][1], what[w][2], what[w][3], 8000);
             double sum = 0, past = 0, top = 0, low = 0; int wet = 0;
             for (int i = 0; i < N * N; i++) { sum += m[i]; if (i % N > 12) past += m[i]; if (floor[i] == 0) low += m[i]; if (m[i] > 1e-6) wet++; top = Math.max(top, m[i] / what[w][1]); }
+            int door = 1; while (door < 4000) { double[] q = lie(floor, 9 + 6 * N, what[w][0], what[w][1], what[w][2], what[w][3], door); double b = 0; for (int i = 0; i < N * N; i++) if (i % N > 12) b += q[i]; if (b > .1) break; door++; }
             double off = 0; for (int i = 0; i < N * N; i++) off = Math.max(off, Math.abs(m[i] - n[i]));
             double[] tf = new double[N * N]; for (int i = 0; i < N * N; i++) tf[i / N + i % N * N] = floor[i];
             double[] t = lie(tf, 6 + 9 * N, what[w][0], what[w][1], what[w][2], what[w][3], 4000); double turned = 0; for (int i = 0; i < N * N; i++) turned = Math.max(turned, Math.abs(t[i / N + i % N * N] - m[i]));
-            System.out.printf(Locale.ROOT, "%s poured in a room: lies on %d m2, %.3f m deep at most; %.0f kg have gone out by the door, %.0f of them are at the foot of the steps; kg in all %.6f; changes by twice the time %.3f kg, turned round %.1e kg%n", name[w], wet, top, past, low, sum, off, turned);
+            System.out.printf(Locale.ROOT, "%s poured in a room: lies on %d m2, %.3f m deep at most; %.0f kg have gone out by the door, %.0f of them are at the foot of the steps; kg in all %.6f; after 200 s, by twice the time it changes by %.3f kg, turned round %.1e kg; first out of the door after %s%n", name[w], wet, top, past, low, sum, off, turned, door < 4000 ? String.format(Locale.ROOT, "%.1f s", door * DT) : "never");
         }
     }
 }

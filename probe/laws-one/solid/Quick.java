@@ -107,11 +107,11 @@ final class Quick {
         if (gave) { last = time; gave = false; }
     }
 
-    /** Until nothing has given for so long, or so long in all. What hangs on nothing is let go sixty times a second. */
+    /** Until nothing has given for so long, or so long in all. What hangs on nothing is let go 240 times a second. */
     void run(double quiet, double most) {
         double look = 0;
         while (time < most && time - last < quiet) {
-            if (time >= look) { s.release(fell); look += 1 / 60.; }
+            if (time >= look) { s.release(fell); look += 1 / 240.; }
             step();
         }
         s.release(fell);

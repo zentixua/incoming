@@ -64,7 +64,7 @@ final class Same {
             long from = System.nanoTime();
             double first = -1;
             for (double look = 0; d.time < 4; ) {
-                if (d.time >= look) { d.s.release(d.fell); look += 1 / 60.; if (first < 0 && !d.fell.isEmpty()) first = d.time; }
+                if (d.time >= look) { d.s.release(d.fell); look += 1 / 240.; if (first < 0 && !d.fell.isEmpty()) first = d.time; }
                 d.push = 9.81 * g * Math.sin(2 * Math.PI * 2 * d.time);
                 d.step();
             }

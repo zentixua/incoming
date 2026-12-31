@@ -6,14 +6,13 @@ import java.util.function.IntBinaryOperator;
 public final class Room {
     public interface Land { boolean solid(int x, int y, int z); }
 
-    public static int CUBE = Integer.getInteger("cube", 7);
-    /** False: cubes are counted from the world's own corner, as #1672 has them. */
+    public static int CUBE = Integer.getInteger("cube", 1);
+    /** Of cubes larger than a block: counted from the charge, or from the world's own corner. Pieces of one block know neither, which is why they are used. */
     static final boolean MIDDLE = !Boolean.getBoolean("world");
     private final int[] box, o;
     private Flow f;
     public double before, came;
 
-    /** Cubes are counted from the block that woke this air, which lies in the middle of one: so where the house stands, and which way it is turned, is no part of the answer. */
     public Room(Land land, int[] middle, int... box) {
         this.box = box;
         o = MIDDLE ? new int[]{middle[0] - CUBE / 2, middle[1] - CUBE / 2, middle[2] - CUBE / 2} : new int[3];
