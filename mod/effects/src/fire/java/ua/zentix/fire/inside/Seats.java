@@ -37,8 +37,10 @@ final class Seats {
     /** After a step, only while somebody records. */
     void look(ServerLevel level, List<Cell> burning, List<Cause> causes, long now) {
         seats.values().forEach(s -> s.blocks = 0);
+        int all = 0;
         for (Cell c : burning) {
-            if (c.gone()) continue;
+            if (c.gone() || c.stage() != Cell.Stage.BURNS) continue;
+            all++;
             Cause cause = causes.get(c.by());
             Seat s = seats.get(cause.event());
             if (s == null) {
@@ -53,6 +55,6 @@ final class Seats {
         });
         if (now - counted < EVERY && now >= counted || seats.isEmpty()) return;
         counted = now;
-        Trace.write("fire.burning", null, seats.size(), burning.size(), "seats, blocks");
+        Trace.write("fire.burning", null, seats.size(), all, "seats, blocks");
     }
 }

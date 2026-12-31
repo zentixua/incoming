@@ -174,7 +174,7 @@ public final class Fire {
         return all;
     }
 
-    /** Those that burnt at the end of the last step; some may be out since. {@link #burning} looks for them among all that are warm, ten times as many in a town. */
+    /** Those that burnt at the end of the last step; some may be out since, and what one lit that was looked at after it comes with the next. {@link #burning} looks for them among all that are warm, ten times as many in a town. */
     public List<Cell> alight() {
         return alight;
     }
@@ -492,6 +492,8 @@ public final class Fire {
                 if (next < count) return false;
                 // those woken meanwhile stand behind
                 active.subList(kept, count).clear();
+                // fuel that falls is a new cell in every step
+                for (int i = kept; i < active.size(); i++) if (!active.get(i).dead && active.get(i).stage == Cell.Stage.BURNS) lit.add(active.get(i));
                 alight = lit;
                 lit = new ArrayList<>(alight.size() + 64);
                 work = Work.NONE;
