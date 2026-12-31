@@ -95,6 +95,24 @@ class DrawnTest {
         assertFalse(h.stands());
     }
 
+    /** The game calls a build off when the section changes again: it begins, and the picture stays the old one. */
+    @Test
+    void aBuildCalledOffIsNotDrawn() {
+        GameSections.Builds b = new GameSections.Builds();
+        Object old = new Object(), third = new Object(), fourth = new Object();
+        b.begins(old);
+        assertEquals(0, b.shown(old));
+        b.begins(old);
+        b.begins(old);
+        assertEquals(0, b.shown(old), "two were called off, the old wall is still there");
+        assertEquals(3, b.shown(third));
+        b.begins(third);
+        assertEquals(3, b.shown(third));
+        b.begins(third);
+        assertEquals(3, b.shown(third), "the fourth was called off");
+        assertEquals(5, b.shown(fourth));
+    }
+
     /** Blocks that go tick after tick: each waits for a build after its own going, not for the last of all. */
     @Test
     void laterChangesDoNotHoldEarlierOnes() {

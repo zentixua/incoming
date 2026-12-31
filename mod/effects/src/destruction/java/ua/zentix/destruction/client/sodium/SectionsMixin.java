@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ua.zentix.destruction.client.Drawn;
 
-/** Sodium keeps its sections to itself: which of their builds is drawn ({@link Drawn}) is only read. Without Sodium, or with one of another build, it is not applied. */
+/** Sodium keeps its sections to itself: which of their builds is drawn ({@link Drawn}) is only read. Without Sodium, or with one that lacks what it reads, it is not applied ({@code SodiumHooks}). */
 @Mixin(value = RenderSectionManager.class, remap = false)
 abstract class SectionsMixin implements Drawn.Sections {
     @Shadow @Final private Long2ReferenceMap<RenderSection> sectionByPosition;

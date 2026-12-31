@@ -56,6 +56,7 @@ dependencies {
     sceneCompileOnly "maven.modrinth:distanthorizonsapi:${dh_api_version}"
     // Sodium: which build of a section is drawn (destruction/client/sodium), if it is there
     destructionCompileOnly files(rootProject.layout.buildDirectory.file('sodium/sodium.jar')) { builtBy ':sodiumClasses' }
+    testRuntimeOnly files(rootProject.layout.buildDirectory.file('sodium/sodium.jar')) { builtBy ':sodiumClasses' }
     // a range, not an exact version: Sable carries the same companion with its own range, and FML picks one version
     // suitable for all — exactly [1.6.0] would not let in a game with Sable that brings 1.6.1
     jarJar(companion) {

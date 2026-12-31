@@ -13,14 +13,25 @@ import org.jetbrains.annotations.Nullable;
 
 /** The game's own renderer. It numbers no builds: they are counted by the event each begins with, and one is drawn when the section has another picture than it had then. */
 final class GameSections implements Drawn.Sections {
-    private static final class Asked {
-        int builds;
-        /** The picture it had when the last build began. */
+    /** The builds of one section since it is asked about. One the game calls off, because the section changed again, begins like any other and is never drawn. */
+    static final class Builds {
+        private int begun, drawn;
+        /** The picture it had when the last one began. */
         @Nullable
-        CompiledSection before;
+        private Object before;
+
+        void begins(@Nullable Object picture) {
+            drawn = shown(picture);
+            begun++;
+            before = picture;
+        }
+
+        int shown(@Nullable Object picture) {
+            return begun > 0 && picture != before ? begun : drawn;
+        }
     }
 
-    private final Long2ObjectOpenHashMap<Asked> asked = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectOpenHashMap<Builds> asked = new Long2ObjectOpenHashMap<>();
     private final LongOpenHashSet seen = new LongOpenHashSet();
     private int seenAt = -1, frame;
 
@@ -40,33 +51,32 @@ final class GameSections implements Drawn.Sections {
     void builds(AddSectionGeometryEvent e) {
         if (asked.isEmpty()) return;
         BlockPos o = e.getSectionOrigin();
-        Asked a = asked.get(SectionPos.asLong(o));
+        Builds a = asked.get(SectionPos.asLong(o));
         RenderSection s = a == null ? null : at(SectionPos.asLong(o));
         if (s == null) return;
-        a.builds++;
-        a.before = s.getCompiled();
+        a.begins(s.getCompiled());
     }
 
     @Override
     public void about(long section) {
-        asked.computeIfAbsent(section, k -> new Asked());
+        asked.computeIfAbsent(section, k -> new Builds());
     }
 
     @Override
     public int asked(long section, int looks) {
         RenderSection s = at(section);
-        Asked a = asked.get(section);
+        Builds a = asked.get(section);
         if (s == null || a == null || s.getCompiled() == CompiledSection.UNCOMPILED) return Drawn.NOTHING;
         // what is behind the eye or a hill is built when it comes into sight
         if (looks > 2 && !sees(section)) return Drawn.NOTHING;
-        return s.isDirty() ? Drawn.WAITS : a.builds;
+        return s.isDirty() ? Drawn.WAITS : a.begun;
     }
 
     @Override
     public int shown(long section) {
         RenderSection s = at(section);
-        Asked a = asked.get(section);
-        return s == null || a == null ? 0 : s.getCompiled() != a.before ? a.builds : a.builds - 1;
+        Builds a = asked.get(section);
+        return s == null || a == null ? 0 : a.shown(s.getCompiled());
     }
 
     private boolean sees(long section) {

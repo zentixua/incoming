@@ -10,6 +10,7 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -66,6 +67,8 @@ public final class FallsShown {
         final Int2ObjectOpenHashMap<ModelData> told = new Int2ObjectOpenHashMap<>();
         /** By block: with what it went, which is not seen to go before its place is seen empty. */
         Drawn.Together[] holds = new Drawn.Together[0];
+        /** Blocks that have come to rest once. */
+        final BitSet lay = new BitSet();
         /** By piece: all its blocks wait for. */
         final Int2ObjectOpenHashMap<Stands> stands = new Int2ObjectOpenHashMap<>();
         final Struck struck;
@@ -267,7 +270,7 @@ public final class FallsShown {
             if (o.holds.length < s.count) o.holds = Arrays.copyOf(o.holds, Math.max(s.count, o.holds.length * 2));
             for (int i = 0; i < gone.size(); i++) o.holds[gone.getInt(i)] = t;
         }
-        for (Shown.Lies l : s.lies) o.settling.add(new Settling(l, mesh(o, new int[]{l.block()}, new int[1], new int[1], new int[1], 0, 0, 0)));
+        for (Shown.Lies l : s.lies) o.settling.add(new Settling(seen(o, l), mesh(o, new int[]{l.block()}, new int[1], new int[1], new int[1], 0, 0, 0)));
         for (Shown.Lies l : s.lies) lies(s, l);
         IntOpenHashSet laid = new IntOpenHashSet();
         for (Shown.Lies l : s.lies) laid.add(l.block());
@@ -296,6 +299,19 @@ public final class FallsShown {
             o.solids.put(part.id, w);
             w.forEach(Scene::add);
         }
+    }
+
+    /** A block that comes to rest while its piece has not caught up yet ({@link #place}) goes to its cell from where it was drawn. */
+    private static Shown.Lies seen(One o, Shown.Lies l) {
+        int b = l.block();
+        float k = b < o.holds.length && o.holds[b] != null ? o.holds[b].share() : 1;
+        // rubble that fell on did not stand in its first place
+        if (o.lay.get(b)) k = 1;
+        o.lay.set(b);
+        if (k >= 1) return l;
+        Shown s = o.shown;
+        Vector3f from = new Vector3f(s.fromX[b] - s.x0 + .5f, s.fromY[b] - s.y0 + .5f, s.fromZ[b] - s.z0 + .5f).lerp(l.from(), k);
+        return new Shown.Lies(b, l.x(), l.y(), l.z(), from, new Quaternionf().slerp(l.turn(), k));
     }
 
     /** What a block's model knows of its place. */
