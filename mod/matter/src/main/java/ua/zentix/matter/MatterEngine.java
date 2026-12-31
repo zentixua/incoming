@@ -537,7 +537,9 @@ public final class MatterEngine {
     public float[] lobes = {};
     /** Which way the lobes of each stand, radians: no two clouds have the same. */
     public float[] turns = {};
-    /** How far the small lobes of each have come, 0 to 1: its source says it, for they come as its fire goes out ({@link Matter.Event#vast(java.util.function.DoubleFunction, java.util.function.DoubleUnaryOperator, java.util.function.DoubleUnaryOperator)}). */
+    /** How far the skin of each has slid from its crown to its waist since it was a ball ({@link #turned}): its lobes go with it. */
+    public float[] slid = {};
+    /** How far the lobes of a grown cap of each have come, 0 to 1: its source says it, for they come as its fire goes out ({@link Matter.Event#vast(java.util.function.DoubleFunction, java.util.function.DoubleUnaryOperator, java.util.function.DoubleUnaryOperator)}). */
     public float[] smalls = {};
     /** The same for how far each has drawn out the gas under it, 0 to 1 ({@link #drawn}). */
     float[] draws = {};
@@ -550,7 +552,7 @@ public final class MatterEngine {
      * a burning ball is torn into great masses, the grown cap is round again (est., by film of Fizeau at 4 and at 15 s), with {@link #smalls} over it.
      */
     public static float lobes(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age) {
-        double radii = risen(body, age); return (float) (smooth(radii / 1.2) * (1 - smooth((radii - 1.5) / 1.5)));
+        double radii = risen(body, age, ua.zentix.matter.source.Shape::radius); return (float) (smooth(radii / 1.2) * (1 - smooth((radii - 1.5) / 1.5)));
     }
 
     /** {@link #lobes} of a body whose small lobes have come so far: these take their place, whatever the yield. By the way risen alone the great ones of 1 kt and of 1 Mt stayed whole under them, and the two together stood out by half a radius. */
@@ -558,21 +560,26 @@ public final class MatterEngine {
 
     private static double smooth(double x) { x = Math.clamp(x, 0., 1.); return x * x * (3 - 2 * x); }
 
-    /** By how many of its radii a body has risen by an age, each stretch of the way over the radius it had there. */
-    private static double risen(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age) {
+    /** By how many of its {@code sizes} a body has risen by an age, each stretch of the way over the one it had there. */
+    private static double risen(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age, java.util.function.ToDoubleFunction<ua.zentix.matter.source.Shape> sizes) {
         if (body.apply(Math.max(age, 0)).radius() <= 0) return 0;
         double radii = 0; ua.zentix.matter.source.Shape from = null;
         for (int i = 0; i <= 24; i++) {
             ua.zentix.matter.source.Shape to = body.apply(Math.max(age, 0) * i * i / 576); if (to.radius() <= 0) continue;
-            if (from != null) radii += Math.max(to.y() - from.y(), 0) * 2 / (from.radius() + to.radius());
+            if (from != null) radii += Math.max(to.y() - from.y(), 0) * 2 / (sizes.applyAsDouble(from) + sizes.applyAsDouble(to));
             from = to;
         }
         return radii;
     }
 
+    /**
+     * How far the skin of a body has slid by an age, by ln tan of half the angle from its crown: a ball that rolls as Hill's vortex takes it on by one and a half for each of its half heights that it rises (lobes.glsl, {@code going}).
+     */
+    static float turned(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age) { return (float) (1.5 * risen(body, age, ua.zentix.matter.source.Shape::height)); }
+
     /** Gives a program the uniforms of lobes.glsl. */
     void lobes(MatterGl.Program p) {
-        p.f4("PARTS", of(lobes, 0), of(lobes, 1), of(lobes, 2), of(lobes, 3)); p.f4("TURNS", of(turns, 0), of(turns, 1), of(turns, 2), of(turns, 3)); p.f4("SMALLS", of(smalls, 0), of(smalls, 1), of(smalls, 2), of(smalls, 3)); org.lwjgl.opengl.GL20C.glUniform4fv(p.at("ROLL"), roll());
+        p.f4("PARTS", of(lobes, 0), of(lobes, 1), of(lobes, 2), of(lobes, 3)); p.f4("TURNS", of(turns, 0), of(turns, 1), of(turns, 2), of(turns, 3)); p.f4("TURNED", of(slid, 0), of(slid, 1), of(slid, 2), of(slid, 3)); p.f4("SMALLS", of(smalls, 0), of(smalls, 1), of(smalls, 2), of(smalls, 3)); org.lwjgl.opengl.GL20C.glUniform4fv(p.at("ROLL"), roll());
     }
 
     /**
