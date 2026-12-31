@@ -141,7 +141,8 @@ const float PASSED = .7;                    // presentation: what a node by grea
 // by night as an even orange cone under the cap with a level edge across the stem, as a lampshade.
 // Down the stem, whose middle is hot gas, it goes farther (SEEPS: of the depth on its way): in the shade of the first thick layer it ended along a level line.
 const float NEAR = .3, SPENT = 3.4, SEEPS = .15;
-const float FACES = 1.;                     // how strongly
+const float FACES = 1.;                     // how strongly the skin of a grown cloud is lit by how it is turned to the sun; FACED: how far the fire of each is out, 0 to 1: the burning ball and the stem have the light they had
+uniform vec4 FACED;
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return; ivec3 to = inHalf(nodeTexel(bi, q), HIGH), was_ = inHalf(nodeTexel(bi, q), WAS);
@@ -188,8 +189,8 @@ void main() {
         sun = min(depth(p, SUN, L, 5, TOP > 7 ? TOP + 1 : 5, 1e9), NONE - 1.);
         // A cloud kilometres high is so thick that the depth to the sun is none before its skin and all behind it: its lobes were lit whole or not at all, in patches. Its skin is lit as a solid's, by how it is turned to the sun (Lambert), as depth
         if (DARK == 1 && face > 0.) for (int k = 0; k < 4 && ROLL[2 * k].w > 0.; k++) {
-            float out_ = length((p - ROLL[2 * k].xyz) / vec3(ROLL[2 * k].w, max(ROLL[2 * k + 1].w, 1.), ROLL[2 * k].w)); if (out_ > 1.8) continue;
-            sun = min(sun - FACES * face * (1. - smoothstep(1.5, 1.8, out_)) * log(max(.5 + .5 * dot(normalize(thin), SUN), .02)), NONE - 1.);
+            vec3 q_ = (p - ROLL[2 * k].xyz) / vec3(ROLL[2 * k].w, max(ROLL[2 * k + 1].w, 1.), ROLL[2 * k].w); float out_ = length(q_); if (out_ > 1.8 || FACED[k] <= 0.) continue;
+            sun = min(sun - FACES * FACED[k] * smoothstep(-1., -.5, q_.y) * face * (1. - smoothstep(1.5, 1.8, out_)) * log(max(.5 + .5 * dot(normalize(thin), SUN), .02)), NONE - 1.);
         }
         // the sky's light is spread wide and changes slowly: three nodes of four keep what they found in the last three steps
         bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(LIT, was_, 0).x < NONE;
