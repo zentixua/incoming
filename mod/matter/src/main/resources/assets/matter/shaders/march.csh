@@ -279,6 +279,10 @@ float great(float cell, vec3 p, float dust) { return 0.; }
 const float FULLY = .5;      // FULLY: extinction, 1/m, of dust that shades wholly
 #endif
 #if defined(VAST) && !defined(FRONT)
+uniform float VEILS;       // how far the eye is over thin dust, 0..1 (Waves.over)
+#ifndef EVENLY
+#define EVENLY .4
+#endif
 uniform float SPRAY;      // over open water the front's wall is white spray (Waves.sprays): metres between two of the four numbers; 0: all of it is earth
 const float WHITED = .25;  // share of the open light that spray by the eye has at least
 uniform vec4 SPRAYS[128];  // by the way out from the burst: how far it is spray, at its edge and so many metres behind it, twice, three times as many
@@ -491,7 +495,12 @@ void main() {
 #else
                 const float vast = 0.; vec3 to = SUN * cell * .18;
 #endif
-                float nz = 0., e0 = 0.; if (!drawn) { nz = billow(x0, wa, size_, foot(mid)); e0 = broken(e, fl.w, nz, got, k); }
+                float nz = 0., e0 = 0.; if (!drawn) { nz = billow(x0, wa, size_, foot(mid)); e0 = broken(e, fl.w, nz, got, k);
+#if defined(VAST) && !defined(FRONT)
+                    // presentation: thin dust on the land seen from over it is a veil: by its lumps, right for an eye in it, it was torn into rags with bare grass between
+                    float even_ = VEILS * EVENLY * brown(a) * (1. - vast_); e0 = mix(e0, e, even_); nz *= 1. - even_;
+#endif
+                }
 #ifdef VAST
                 // presentation: far off a gap between the lumps of dust on a slope is never clear air, or it lay on a dark hill as rags with hard edges.
                 // The lumps stay: without them hills and trees stood printed in thick dust

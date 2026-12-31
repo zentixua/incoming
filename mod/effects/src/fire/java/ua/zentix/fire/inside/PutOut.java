@@ -282,9 +282,8 @@ public final class PutOut {
     /** What is asked is done before the world is saved for the last time. */
     private static void finish(MinecraftServer server) {
         for (ServerLevel l : server.getAllLevels()) {
-            if (!l.hasData(WORK)) continue;
-            while (!l.getData(WORK).asked.isEmpty()) l.getData(WORK).unit();
-            Field.of(l).finishOut();
+            while (l.hasData(WORK) && !l.getData(WORK).asked.isEmpty()) l.getData(WORK).unit();
+            if (Field.there(l) != null) Field.of(l).finishOut();
         }
     }
 }

@@ -1345,8 +1345,8 @@ public final class MatterEngine {
     /** {@link Waves#level} now. */
     double level(float x, float z) { return waves.level(time, x, z); }
     float tops(double at) { return waves.tops(at, eyeX, eyeZ); }
-    /** By how many metres the drawn bank of the front told of last counts as farther off for this eye. */
-    float away() { return waves.away(eyeX, eyeY, eyeZ); }
+    /** How far this eye is over thin dust, 0 to 1 ({@link Waves#over}). */
+    float over() { return waves.over(eyeX, eyeY, eyeZ); }
     float @org.jetbrains.annotations.Nullable [] roll(double at) { return waves.roll(at, blocks, eyeX, eyeY, eyeZ); }
     /** {@link Waves#sprays} of the front that {@link #roll} told of last. */
     float[] sprays(float out) { return waves.sprays(out); }
