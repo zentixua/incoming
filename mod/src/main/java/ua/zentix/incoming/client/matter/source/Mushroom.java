@@ -154,7 +154,7 @@ public final class Mushroom {
         if (parted) body(c, high + (c.y() + LIFTED * c.radius() - high) * open, whole + (WIDER * c.radius() - whole) * open, kelvin + SKIRT, warm, torn, of, 7); return of;
     }
 
-    /** How far the small lobes of the cap have come at an age, 0 to 1 ({@code lobes.glsl}, SMALL): from GROWS of the roll-up, its fire but a glow in the cracks, to GROWN, when the last of it is out ({@link #hot}). */
+    /** How far the fire of the cap is out at an age, 0 to 1: from GROWS of the roll-up, but a glow in the cracks, to GROWN, when the last of it is out ({@link #hot}). The gas under it begins to be drawn out then. */
     public static double grown(double age, double kt, boolean surface, double pace) { return MushroomModel.smooth(GROWS, GROWN, age * pace / MushroomModel.rollUpSeconds(kt, surface)); }
     private static final double GROWS = .69, GROWN = .8;
 
