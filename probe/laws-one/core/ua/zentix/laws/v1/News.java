@@ -7,6 +7,8 @@ package ua.zentix.laws.v1;
 public interface News {
     String what();
     Place at();
+    /** The world's tick at which it happened; the news may come later. */
+    long tick();
     /** Never null: what nobody caused has the mod "world". */
     Cause cause();
     /** NaN: this news has no such number. */

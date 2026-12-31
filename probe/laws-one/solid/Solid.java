@@ -134,7 +134,8 @@ final class Solid {
         }
         // what hangs in the air is held where it hangs: by one block near its middle for every 16
         int[] own = new int[n];
-        int[] fix = hang(m, a, b);
+        int[] fix = hover ? hovers(m, a, b) : hang(m, a, b);
+        body = hover ? bodies : null;
         a = Arrays.copyOf(a, m + fix.length);
         b = Arrays.copyOf(b, m + fix.length);
         hung = fix.length;
@@ -257,6 +258,30 @@ final class Solid {
             }
         }
         return parts.values().stream().mapToInt(p -> (int) p[5]).toArray();
+    }
+
+    /** What hangs in the air as found is held by the place itself, every block by its share. When it is cut the hold stays with the larger part. */
+    static boolean hover;
+    int[] body;
+    private int[] bodies;
+    private int[] hovers(int m, int[] a, int[] b) {
+        int[] up = new int[n];
+        for (int i = 0; i < n; i++) up[i] = i;
+        boolean[] ground = new boolean[n];
+        for (int e = 0; e < m; e++) if (b[e] >= 0) { int i = root(up, a[e]), j = root(up, b[e]); if (i != j) up[Math.max(i, j)] = Math.min(i, j); }
+        for (int e = 0; e < m; e++) if (b[e] < 0) ground[root(up, a[e])] = true;
+        bodies = new int[n];
+        for (int i = 0; i < n; i++) bodies[i] = ground[root(up, i)] ? -1 : root(up, i);
+        return java.util.stream.IntStream.range(0, n).filter(i -> bodies[i] >= 0).toArray();
+    }
+    private void parted() {
+        int[] up = new int[n], many = new int[n];
+        for (int i = 0; i < n; i++) up[i] = i;
+        for (int e = 0; e < faces; e++) if (on[e] && g.b[e] >= 0) { int i = root(up, g.a[e]), j = root(up, g.b[e]); if (i != j) up[Math.max(i, j)] = Math.min(i, j); }
+        for (int i = 0; i < n; i++) if (here[i]) many[root(up, i)]++;
+        Map<Integer, Integer> keeps = new java.util.TreeMap<>();
+        for (int i = 0; i < n; i++) if (here[i] && body[i] >= 0) keeps.merge(body[i], root(up, i), (p, q) -> many[q] > many[p] ? q : p);
+        for (int e = faces; e < inertia; e++) { int i = g.a[e]; if (on[e] && here[i] && keeps.get(body[i]) != root(up, i)) cut(e); }
     }
 
     private static int root(int[] up, int i) {
@@ -444,6 +469,7 @@ final class Solid {
 
     /** Lets go of what has no way to the ground; how many. */
     int release(List<Integer> fell) {
+        if (body != null) parted();
         boolean[] seen = new boolean[n];
         int[] s = new int[n];
         int t = 0;

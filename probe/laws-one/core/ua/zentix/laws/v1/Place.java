@@ -1,11 +1,13 @@
 package ua.zentix.laws.v1;
 
+import java.util.UUID;
+
 /** Where: a world by its name, a frame (a moving craft, or null: the world itself), a position in it. */
 public interface Place {
-    static Place of(String world, double x, double y, double z) { return Values.place(world, null, x, y, z); }
-    static Place on(String world, java.util.UUID frame, double x, double y, double z) { return Values.place(world, frame, x, y, z); }
+    /** {@code frame} null: the world itself, said on purpose. */
+    static Place of(String world, UUID frame, double x, double y, double z) { return Values.place(world, frame, x, y, z); }
     String world();
-    java.util.UUID frame();
+    UUID frame();
     double x();
     double y();
     double z();

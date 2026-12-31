@@ -78,7 +78,7 @@ final class Core implements Laws {
     }
     static final class Piece { UUID id = new UUID(0, 0); List<int[]> at = new ArrayList<>(); List<String> of = new ArrayList<>(); List<double[]> state = new ArrayList<>(); double x, y, z, vx, vy, vz, kg; Map<UUID, Map<String, Double>> times = new TreeMap<>(); Cause by; }
     static final class Body { UUID id = UUID.randomUUID(); String name; double x, y, z, vx, vy, vz, kg = 70, area = .6; }
-    record Told(String what, Place at, Cause cause, Map<String, Double> n, Map<String, String> t) implements News {
+    record Told(String what, Place at, long tick, Cause cause, Map<String, Double> n, Map<String, String> t) implements News {
         public double get(String k) { return n.getOrDefault(k, Double.NaN); }
         public String text(String k) { return t.getOrDefault(k, ""); }
     }
@@ -108,7 +108,7 @@ final class Core implements Laws {
     static final Set<String> QUANTITIES = Set.of("weight", "wind", "ground", "density", "bears");
     void known(Object o) {
         if (o instanceof G g) for (String q : g.put().keySet()) if (!FACTS.containsKey(q)) throw new IllegalArgumentException("no such substance: " + q);
-        if (o instanceof R u) for (Set<String> k : List.of(u.times().keySet(), u.plus().keySet())) for (String q : k) if (!QUANTITIES.contains(q)) throw new IllegalArgumentException("no such quantity: " + q);
+        if (o instanceof R u) for (Set<String> k : List.of(u.times().keySet(), u.plus().keySet())) for (String q : k) if (!QUANTITIES.contains(q.split("/")[0]) || q.contains("/") && !FACTS.containsKey(q.substring(q.indexOf('/') + 1))) throw new IllegalArgumentException("no such quantity: " + q);
     }
     public Deed give(Gift g) { return take(g); }
     public Deed hold(Rule r) { return take(r); }
@@ -153,12 +153,14 @@ final class Core implements Laws {
     double of(int i, String q) {
         Fact f = FACTS.get(block[i]);
         double v = q.equals("density") ? f.density : f.bears * weak(warm(i), f);
-        v *= sum(stuck.getOrDefault(i, Map.of()), q);
-        for (Running r : running) if (r.what instanceof R u && !u.stick() && u.times().containsKey(q) && in(u.at(), u.radius(), x(i) + .5, y(i) + .5, z(i) + .5)) v *= u.times().get(q);
+        v *= both(stuck.getOrDefault(i, Map.of()), q, block[i]);
+        for (Running r : running) if (r.what instanceof R u && !u.stick() && in(u.at(), u.radius(), x(i) + .5, y(i) + .5, z(i) + .5)) v *= u.times().getOrDefault(q, 1.) * u.times().getOrDefault(q + "/" + block[i], 1.);
         return v;
     }
     /** The product of what every deed says of a quantity: nothing is ever divided back. */
     static double sum(Map<UUID, Map<String, Double>> of, String q) { double v = 1; for (Map<String, Double> m : of.values()) v *= m.getOrDefault(q, 1.); return v; }
+    /** "bears" of all, times "bears/iron" of iron alone. */
+    private static double both(Map<UUID, Map<String, Double>> of, String q, String substance) { return sum(of, q) * sum(of, q + "/" + substance); }
     /** Hot matter is weak, what burns loses with what is gone, deeply cold matter is brittle: one curve for all, est. */
     static double weak(double k, Fact f) { return k > 600 ? Math.max(.1, 1 - (k - 600) / 800) : k < 220 ? .4 : 1; }
     double warm(int i) { return Flow.T0 + heat[i] / (CP * SKIN * FACTS.get(block[i]).density); }
@@ -418,17 +420,17 @@ final class Core implements Laws {
         return n < 0 ? Flow.P0 : air.p[n];
     }
 
-    boolean kept(String what, int i, Cause by) { for (Guard g : guards) if (about.get(g).contains(what) && g.keeps(new Told(what, spot(i), by, Map.of(), Map.of("was", block[i] == null ? "" : block[i])))) return true; return false; }
-    Place spot(int i) { return Place.of(world, x(i) + .5, y(i) + .5, z(i) + .5); }
-    Place place(Body b) { return Place.of(world, b.x, b.y, b.z); }
+    boolean kept(String what, int i, Cause by) { for (Guard g : guards) if (about.get(g).contains(what) && g.keeps(new Told(what, spot(i), tick, by, Map.of(), Map.of("was", block[i] == null ? "" : block[i])))) return true; return false; }
+    Place spot(int i) { return Place.of(world, null, x(i) + .5, y(i) + .5, z(i) + .5); }
+    Place place(Body b) { return Place.of(world, null, b.x, b.y, b.z); }
     static final Cause WORLD = Cause.of("world", new UUID(0, 0), null);
-    void tell(String w, Place p, Cause c, Map<String, Double> n, Map<String, String> t) { told.add(new Told(w, p, c == null ? WORLD : c, n, t)); }
+    void tell(String w, Place p, Cause c, Map<String, Double> n, Map<String, String> t) { told.add(new Told(w, p, tick, c == null ? WORLD : c, n, t)); }
 
     private void lose(int i, String how, double bore, double bears, Cause by) { lose(i, how, bore, bears, by, null); }
     private void lose(int i, String how, double bore, double bears, Cause by, double[] hit) {
         if (block[i] == null || by != null && !by.may("blocks") || kept("broken", i, by)) return;
         String was = block[i];
-        News n = new Told("broken", spot(i), by, Map.of("bore", bore, "bears", bears), Map.of("was", was, "how", how));
+        News n = new Told("broken", spot(i), tick, by, Map.of("bore", bore, "bears", bears), Map.of("was", was, "how", how));
         told.add(n);
         reasons.computeIfAbsent(i, k -> new ArrayList<>()).add(n);
         Piece p = new Piece();
@@ -516,7 +518,7 @@ final class Core implements Laws {
             if (held) continue;
             Piece p = new Piece();
             for (int i : all) if (!kept("broken", i, last)) free(p, i, last);
-            if (!p.at.isEmpty()) { close(p); p.id = new UUID(last == null ? 0 : last.id().getLeastSignificantBits(), tick << 20 | many++); for (int k = 0; k < p.at.size(); k++) { int[] b = p.at.get(k); tell("broken", Place.of(world, b[0] + .5, b[1] + .5, b[2] + .5), last, Map.of("bore", p.kg * 9.81, "bears", 0.), Map.of("how", "held by nothing", "was", p.of.get(k), "piece", p.id.toString())); } }
+            if (!p.at.isEmpty()) { close(p); p.id = new UUID(last == null ? 0 : last.id().getLeastSignificantBits(), tick << 20 | many++); for (int k = 0; k < p.at.size(); k++) { int[] b = p.at.get(k); tell("broken", Place.of(world, null, b[0] + .5, b[1] + .5, b[2] + .5), last, Map.of("bore", p.kg * 9.81, "bears", 0.), Map.of("how", "held by nothing", "was", p.of.get(k), "piece", p.id.toString())); } }
         }
         asked.clear();
         loose = false;

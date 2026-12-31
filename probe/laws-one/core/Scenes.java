@@ -6,7 +6,7 @@ public final class Scenes {
     static final String W = "overworld";
     static int good, bad;
     static void ask(String what, boolean ok, String got) { if (ok) good++; else bad++; System.out.printf("   %s %s: %s%n", ok ? "yes" : "NO ", what, got); }
-    static Place p(double x, double y, double z) { return Place.of(W, x, y, z); }
+    static Place p(double x, double y, double z) { return Place.of(W, null, x, y, z); }
     static int event;
     static Cause by(String m) { return Cause.of(m, new UUID(7, ++event), null); }
     static void run(Core c, double s) { for (int i = 0; i < Math.round(s * 20); i++) c.step(); }

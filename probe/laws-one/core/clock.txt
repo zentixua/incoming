@@ -1,3 +1,5 @@
 576 pieces of land, 60 ticks, work in random order with random stops, 1 to 8 threads, half the runs with one corner a hundred times dearer: the same to the last bit in 40 of 40
 stopped in the middle with pieces up to 9 ticks apart, saved, loaded, ended: the same in 20 of 20
 islands that form, join and part (the largest 144 pieces of 576), 200 ticks, random order and stops, 1 to 8 threads: the same to the last bit in 40 of 40; pieces were up to 10 ticks apart
+a great slow event and a small one out of its reach: 24 runs (1 to 8 threads, a slow world and a quick one, guards that answer late, the game changing blocks meanwhile) had 1 end; with a tick of 10 ms and three workers most ticks behind: great 51, small 4
+a great slow event and a small one inside its reach: 24 runs (1 to 8 threads, a slow world and a quick one, guards that answer late, the game changing blocks meanwhile) had 1 end; with a tick of 10 ms and three workers most ticks behind: great 50, small 47
