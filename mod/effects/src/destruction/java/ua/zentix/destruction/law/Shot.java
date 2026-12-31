@@ -1,6 +1,8 @@
 package ua.zentix.destruction.law;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.Arrays;
+import org.jetbrains.annotations.Nullable;
 
 /** Cells as they were when first asked for: a look asks for each some twenty times, and who answers goes through what a fall has changed every time. */
 public final class Shot implements Cells {
@@ -10,8 +12,23 @@ public final class Shot implements Cells {
     private final long[] keys = new long[8];
     private final Stuff[][] last = new Stuff[8][];
 
+    /** Whose sections these are; null: of whoever keeps this. */
+    @Nullable private final Scratch room;
+
     public Shot(Cells of) {
+        this(of, null);
+    }
+
+    /** For a while: until {@link #done} its sections are borrowed. */
+    Shot(Cells of, @Nullable Scratch room) {
         this.of = of;
+        this.room = room;
+    }
+
+    void done() {
+        room.back(sections.values());
+        sections.clear();
+        Arrays.fill(last, null);
     }
 
     @Override
@@ -21,7 +38,7 @@ public final class Shot implements Cells {
         Stuff[] section = last[slot];
         if (section == null || keys[slot] != k) {
             section = sections.get(k);
-            if (section == null) sections.put(k, section = new Stuff[4096]);
+            if (section == null) sections.put(k, section = room == null ? new Stuff[4096] : room.section());
             keys[slot] = k;
             last[slot] = section;
         }
