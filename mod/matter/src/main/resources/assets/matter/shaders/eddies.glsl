@@ -4,8 +4,8 @@
 layout(binding = 5) uniform sampler3D EDDIES;
 uniform vec4 SWIRLS, RISEN;                 // how far each cloud's have come, 0 to 1, and by how many of its radii it has risen
 const float SIDE = 32., FRAMES = 28., EVERY = .2, REACH = 1.6, MOST = 2.;      // as the tool wrote them: places across a frame, frames, radii risen from one to the next, half the box in radii, the fastest over the rise
-// presentation: so many times as strong as in that ball while the smoke is thick. Cells of a fifteenth of the radius smear smoke into the creases, and a trace of it hides all behind: by their own strength the skin went out and in by
-// half as much as the ball's, and the cap was an egg from 10 to 15 s of 15 kt. As the cloud thins the creases open by themselves: from THINS to THIN radii risen it goes, for by all of it the crown of the grown cap stood up as a tower.
+// presentation: so many times as strong as in that ball. Cells of a fifteenth of the radius smear smoke into the creases, and it is so thick (some twenty optical depths a cell) that a trace of it hides all behind: by their own
+// strength the skin went out and in by half as much as the ball's, and the cap was an egg from 10 to 15 s of 15 kt. Less of it from THINS to THIN radii risen (by eye: the crown of the grown cap stood up less so; the smoke is as thick then).
 const float DEEPER = 1.5, THINS = 3., THIN = 4.5;
 vec3 eddies(vec3 q, int i) {
     if (SWIRLS[i] <= 0. || max(max(abs(q.x), abs(q.y)), abs(q.z)) >= REACH) return vec3(0); float c = cos(TURNS[i]), s = sin(TURNS[i]);
