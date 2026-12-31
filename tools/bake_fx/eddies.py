@@ -102,8 +102,9 @@ def solve(n, frames):
             u, warm = np.roll(u, -1, axis=2), np.roll(warm, -1, axis=1)
             u[:, :, -1], warm[:, -1] = 0, 0
         if t >= BEGINS + len(out) * EVERY:
+            there = places + np.array([0, ahead / h, 0])[:, None, None, None]
             blur = 0.5 * 2 * REACH / SIDE / h      # no finer than the places it is kept at
-            out.append(np.stack([map_coordinates(gaussian_filter(q, blur), places + np.array([0, ahead / h, 0])[:, None, None, None], order=1) for q in (*u, warm)]))
+            out.append(np.stack([map_coordinates(gaussian_filter(q, blur), there, order=1) for q in (*u, warm)] + [map_coordinates(q, there, order=1) for q in u]))
             print(f"{t:.2f} radii: rises at {speed:.2f}, middle {middle:+.2f}, wide {wide:.2f}, widens {widens:.2f}, fastest {abs(u).max():.1f}", flush=True)
             if len(out) % 4 == 1:
                 pictures.append(seen(warm))
@@ -122,7 +123,10 @@ def seen(warm):
 
 
 def eddies(motion):
-    """Less the ring's own motion, the mean round the axis; none under the cloud, where its stem is, nor at the edge of the box."""
+    """
+    Less the ring's own motion, the mean round the axis; none under the cloud, where its stem is, nor at the edge of the box. What is smaller than the places they are kept at is lost there, and the large ones are
+    given its strength: by themselves they were a third too weak, and it took them twice the way to break the cloud up.
+    """
     at = (np.arange(SIDE) + 0.5) / SIDE * 2 * REACH - REACH
     x, y, z = np.meshgrid(at, at, at, indexing="ij")
     r = np.maximum(np.hypot(x, z), 1e-3)
@@ -130,10 +134,16 @@ def eddies(motion):
     count = np.maximum(np.bincount(ring), 1)
     smooth = lambda a, b, v: (lambda q: q * q * (3 - 2 * q))(np.clip((v - a) / (b - a), 0, 1))
     here = smooth(-1.1, -0.3, y) * (1 - smooth(1.25, 1.55, np.sqrt(r**2 + y**2)))
-    out = []
-    for u in motion:
+    def less(u):
         way = [(u[0] * x + u[2] * z) / r, u[1], (u[2] * x - u[0] * z) / r]
-        way = [q - (np.bincount(ring, q.ravel()) / count)[ring].reshape(q.shape) for q in way]
+        return np.stack([q - (np.bincount(ring, q.ravel()) / count)[ring].reshape(q.shape) for q in way])
+
+    ways, whole = np.stack([less(u) for u in motion[:, :3]]), np.stack([less(u) for u in motion[:, 4:]])
+    ball = np.broadcast_to((motion[:, 3] > WARM)[:, None], ways.shape)
+    lost = np.sqrt((whole[ball] ** 2).mean() / (ways[ball] ** 2).mean())
+    print(f"the large ones made {lost:.2f} times stronger")
+    out = []
+    for way in ways * lost:
         out.append(here * np.stack([(way[0] * x - way[2] * z) / r, way[1], (way[0] * z + way[2] * x) / r]))
     return np.stack(out)
 
