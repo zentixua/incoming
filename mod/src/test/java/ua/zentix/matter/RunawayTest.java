@@ -57,10 +57,11 @@ class RunawayTest {
     /** The axis of a great cloud is faster than sound by its own law, that of 25 kt ten seconds after the burst hardly (322 m/s and its lobes); a ball in its first tenths widens faster than both. */
     @Test
     void aGreatCloudIsAsFastAsItsLaw() {
-        assertEquals(322 * 1.1, MatterEngine.asks(new float[] {21, 104, -9, 321}), 27);
-        double great = MatterEngine.asks(new float[] {18, 134, -29, 1019}); assertTrue(great > 415 && great < 520, "300 kt: " + great);
-        assertTrue(MatterEngine.asks(new float[] {409, 68, 409, 272}) > 617, "25 kt in its first tenths");
-        assertEquals(0, MatterEngine.asks(new float[] {0, -3, 0, 100}), "it sinks"); assertEquals(0, MatterEngine.asks(new float[0]));
+        assertEquals(322 * 1.1, MatterEngine.asks(new float[] {21, 104, -9, 321}, new float[0]), 27);
+        double great = MatterEngine.asks(new float[] {18, 134, -29, 1019}, new float[0]); assertTrue(great > 415 && great < 520, "300 kt: " + great);
+        assertTrue(MatterEngine.asks(new float[] {409, 68, 409, 272}, new float[0]) > 617, "25 kt in its first tenths");
+        assertEquals(0, MatterEngine.asks(new float[] {0, -3, 0, 100}, new float[0]), "it sinks");
+        assertEquals(1.1 * 1.5 * 100, MatterEngine.asks(new float[] {0, 100, 0, 300}, new float[] {1}) - MatterEngine.asks(new float[] {0, 100, 0, 300}, new float[0]), 1e-3, "its eddies on top"); assertEquals(0, MatterEngine.asks(new float[0], new float[0]));
     }
 
     @Test
