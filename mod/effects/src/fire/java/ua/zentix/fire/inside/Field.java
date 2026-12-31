@@ -740,8 +740,8 @@ public final class Field implements Place, Fire.Told {
         int tick = level.getServer().getTickCount();
         if (tick != asked || !due.isEmpty()) fresh();
         asked = tick;
+        if (beside.serve()) return true;
         if (beside.runs()) {
-            if (beside.serve()) return true;
             if (beside.waits(EVERY)) {
                 // a step is due by now and no thread is to spare: this one is done here, bit by bit
                 mine();

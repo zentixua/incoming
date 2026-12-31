@@ -53,7 +53,7 @@ final class Beside {
     private @Nullable Stands chunk;
     private BlockWindow.@Nullable Shot shot;
     /** Whether the step under way has been given what it will ask for. */
-    private boolean given;
+    private volatile boolean given;
 
     // ---- the job ----
     private @Nullable CompletableFuture<Void> job;
@@ -92,6 +92,7 @@ final class Beside {
         given = false;
         chunk = null;
         shot = null;
+        none();
         LongOpenHashSet here = new LongOpenHashSet(), not = new LongOpenHashSet();
         chunks.replaceAll((at, was) -> {
             int x = ChunkPos.getX(at), z = ChunkPos.getZ(at);
@@ -119,8 +120,7 @@ final class Beside {
         job = WorkBudget.background(() -> {
             if (!mine.compareAndSet(false, true)) return null;
             try {
-                if (!given) look(fire);
-                given = true;
+                if (!given) given = look(fire);
                 while (!halted && !fire.work()) {}
             } finally {
                 synchronized (this) {
@@ -140,14 +140,18 @@ final class Beside {
     /** Takes the law back, at the end of the unit it is at; its thread has not begun: at once. */
     void stop(Hears to) {
         if (!runs) return;
-        halted = true;
+        synchronized (this) {
+            halted = true;
+            // one that has only asked for its world begins again when it is all there
+            notifyAll();
+        }
         // it never began: nothing will come of it
         if (begun.compareAndSet(false, true)) {
             job = CompletableFuture.completedFuture(null);
             over = true;
         }
         while (!over) {
-            serve(Integer.MAX_VALUE);
+            if (given) serve(Integer.MAX_VALUE);
             await();
         }
         done(to);
@@ -155,7 +159,7 @@ final class Beside {
 
     /** Until the law asks for something or has ended. */
     synchronized void await() {
-        while (runs && !over && !asks) {
+        while (runs && !over && !(asks && (given || !halted))) {
             try {
                 wait();
             } catch (InterruptedException e) {
@@ -250,10 +254,17 @@ final class Beside {
     }
 
     void clear() {
+        none();
         shot = null;
         chunk = null;
         chunks.clear();
         shots.clear();
+    }
+
+    private void none() {
+        asks = false;
+        columns.clear();
+        sections.clear();
     }
 
     // ---- the law's thread ----
@@ -315,8 +326,8 @@ final class Beside {
         if (s == null || s.ready) sections.add(at);
     }
 
-    /** Asks at once for all a step is likely to look at: a tick goes by with each question. Flames reach and glow into the sections round theirs. */
-    private void look(Fire fire) {
+    /** Asks at once for all a step is likely to look at: a tick goes by with each question. Flames reach and glow into the sections round theirs. False: it was stopped first. */
+    private boolean look(Fire fire) {
         LongOpenHashSet round = new LongOpenHashSet(), own = new LongOpenHashSet();
         for (Cell c : fire.active()) {
             int x = c.x >> 4, y = c.y >> 4, z = c.z >> 4;
@@ -334,6 +345,7 @@ final class Beside {
             }
         }
         if (!sections.isEmpty()) ask();
+        return !asks;
     }
 
     private void ask() {
@@ -341,12 +353,10 @@ final class Beside {
         synchronized (this) {
             asks = true;
             notifyAll();
-            while (asks) {
+            while (asks && (given || !halted)) {
                 long left = TimeUnit.NANOSECONDS.toMillis(until - System.nanoTime());
                 if (left <= 0) {
-                    asks = false;
-                    columns.clear();
-                    sections.clear();
+                    none();
                     break;
                 }
                 try {
