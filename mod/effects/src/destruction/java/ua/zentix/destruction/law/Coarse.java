@@ -15,23 +15,23 @@ final class Coarse {
     private static final int BOX = 2, FEW = 160;
 
     /** Of each finer node the part it belongs to, and of each finer bond the bond between parts it adds to, -1 within one part. */
-    private final int[] of, into;
+    private int[] of, into;
     private final int n, m;
-    private final int[] a, b, first;
-    private final double[] stiff, held, dg;
+    private int[] a, b, first;
+    private double[] stiff, held, dg;
     /** What is asked, a sum over each part, and the answer. */
-    final double[] r, u;
+    double[] r, u;
     /** Of an answer half found, what the other parts of the work go by: all of it, before any of them goes on. */
-    private final double[] was;
+    private double[] was;
     /** Parts of the building in one part of the work. */
     private static final int PART = 1024;
     /** The rows of the matrix without its middle, {@link #first} each: the part on the other side, and the stiffness between. */
-    private final int[] to;
-    private final double[] by;
+    private int[] to;
+    private double[] by;
     /** Where each bond stands in the rows of its two parts. */
-    private final int[] ia, ib;
+    private int[] ia, ib;
     /** Finer nodes of each part, from {@link #out} on; and finer bonds of each bond here, from {@link #from} on, made when first asked for. */
-    private final int[] out, outs;
+    private int[] out, outs;
     private int[] from, froms;
     /** Bonds and parts not as {@link #load} or {@link #alter} last had them. */
     private final IntArrayList bondsNew = new IntArrayList(), partsNew = new IntArrayList();
@@ -42,6 +42,13 @@ final class Coarse {
     /** @param x {@code y, z}: place of each node; {@code a, b}: the bonds */
     static Coarse of(int n, int[] x, int[] y, int[] z, int m, int[] a, int[] b) {
         return n <= FEW ? null : new Coarse(n, x, y, z, m, a, b, BOX);
+    }
+
+    /** {@link Frame#leave}. */
+    void leave() {
+        of = into = a = b = first = to = ia = ib = out = outs = from = froms = null;
+        stiff = held = dg = r = u = was = by = null;
+        if (next != null) next.leave();
     }
 
     private Coarse(int fine, int[] x, int[] y, int[] z, int bondsIn, int[] fa, int[] fb, int side) {

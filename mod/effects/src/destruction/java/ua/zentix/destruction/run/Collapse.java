@@ -738,6 +738,7 @@ public final class Collapse {
                 else carry(liesX[b], liesY[b], liesZ[b], stuff[b].hold().weight());
             }
             if (old != null && old.quiet()) frame.stood();
+            if (old != null) old.leave();
             for (var w : weak.long2FloatEntrySet()) if (w.getFloatValue() > 0) frame.weaken(keyX(w.getLongKey()), keyY(w.getLongKey()), keyZ(w.getLongKey()), w.getFloatValue());
             weak.clear();
             asks = false;
@@ -829,6 +830,8 @@ public final class Collapse {
         if (solids != null) solids.close();
         // asked again it would answer from memory that is no longer there, and the game stops
         solids = null;
+        if (frame != null) frame.leave();
+        frame = null;
     }
 
     // ---- pieces ----

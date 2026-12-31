@@ -17,11 +17,11 @@ final class Reach {
     private final Frame f;
     /** What is slight, glass above all, holds too, a {@link #STEP} away. */
     private final boolean glass;
-    private final double[] share;
+    private double[] share;
     /** How far it is; {@link Integer#MAX_VALUE}: nothing holds it. */
-    final int[] way;
+    int[] way;
     /** The bond a block was come to by; of a step across the corner of a slab the first one, and the second, else -1. */
-    private final int[] by, over;
+    private int[] by, over;
     // blocks in buckets by the length of the way: steps are whole numbers and none is longer than STEP
     private final int[] bucket = new int[2 * STEP];
     /** Only while blocks are in them. */
@@ -29,7 +29,7 @@ final class Reach {
     private int waiting;
     /** Blocks whose way was looked for by the last call, and those it was looked for from. */
     int asked;
-    private final boolean[] lost, seen;
+    private boolean[] lost, seen;
 
     Reach(Frame f, boolean glass, double[] share) {
         this.f = f;
@@ -41,6 +41,13 @@ final class Reach {
         lost = new boolean[f.n];
         seen = new boolean[f.n];
         Arrays.fill(bucket, -1);
+    }
+
+    /** {@link Frame#leave}. */
+    void leave() {
+        way = by = over = null;
+        share = null;
+        lost = seen = null;
     }
 
     /** All ways from the beginning. */

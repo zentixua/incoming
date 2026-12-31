@@ -104,10 +104,11 @@ public final class Frame {
     private enum By { GONE, LOAD, BLOW, REACH, BALANCE }
 
     public final int n;
-    public final int[] x, y, z;
-    public final Stuff[] stuff;
+    // what is as long as the building or its bonds is not final only for {@link #leave}
+    public int[] x, y, z;
+    public Stuff[] stuff;
     private static final byte PANE = 1, SLIGHT = 2, SOLID = 4;
-    private final byte[] traits;
+    private byte[] traits;
     /** Parts let go since the caller last cleared the list. */
     public final List<Loose> loose = new ArrayList<>();
     /** Blocks ground to dust between two others since the caller last cleared the list. */
@@ -117,27 +118,27 @@ public final class Frame {
     private byte @Nullable [] by;
     private final int x0, y0, z0, w, h, d;
     /** A bit for every cell of the box, column by column from below as the blocks are numbered, and of each word how many there are before it: the number of a block for a twentieth of the room. */
-    private final long[] cells;
-    private final int[] before;
+    private long[] cells;
+    private int[] before;
     private final int tall;
-    final boolean[] here, fixed, touched;
-    private final boolean[] torn;
+    boolean[] here, fixed, touched;
+    private boolean[] torn;
     /** What {@link #hangs} found to have lost its hold. */
-    private final boolean[] lost;
+    private boolean[] lost;
     /** Why a block is {@link #fixed}. */
-    private final byte[] why;
+    private byte[] why;
     private static final byte GROUND = 1, ENDS = 2, HUNG = 3;
     /** Parts that had no way to the ground when looked at. */
     private final List<int[]> hung = new ArrayList<>();
-    private final double[] left, push, rests;
+    private double[] left, push, rests;
     /** How badly what is above the block's level stood on its foot before the event. */
-    final double[] askew;
+    double[] askew;
     /** How far the block stood from what holds it before the event, in shares of its reach. */
-    private final float[] far;
+    private float[] far;
     /** The same with glass as a hold like others, {@link Reach#STEP} away. */
-    private final float[] glazed;
+    private float[] glazed;
     /** How far it stood out alone, in shares of its reach: 0 for the half of a span. */
-    private final float[] lone;
+    private float[] lone;
     /** How far every block was from its hold when all stood, and which that was. */
     private int[] wayWas, rootWas;
     /** Least and greatest x and z a look could go to. */
@@ -145,17 +146,17 @@ public final class Frame {
     /** Blocks held by the end of the look where its reach ends, that stood on a foot within it as well. */
     private int @Nullable [] halves;
     private final int m;
-    final int[] a, b, first, bonds;
-    private final int[] up;
-    final byte[] kind;
-    private final double[] stiff, hangs;
-    final double[] bears;
-    final boolean[] on;
-    final double[] u;
+    int[] a, b, first, bonds;
+    private int[] up;
+    byte[] kind;
+    private double[] stiff, hangs;
+    double[] bears;
+    boolean[] on;
+    double[] u;
     private boolean changed, cut;
     /** Bonds, blocks or what an event touched are not as {@link Poise} last found nothing to fall over, or as {@link #release} left them: pushes and rubble change neither. */
     private boolean swayed = true, parted = true;
-    final double[] weighs;
+    double[] weighs;
     /**
      * What stands, for one load, close together in memory: after a fall most blocks and bonds of the look are gone. {@code who}: the block's number; {@code seat}: its
      * place among those that stand; {@code v}: {@link #u} of it. The other vectors of the load are in this order too, as long as there is something to work out: half of what a look
@@ -163,7 +164,7 @@ public final class Frame {
      */
     private int live, dead;
     private int[] who;
-    private final int[] seat;
+    private int[] seat;
     private double @Nullable [] v;
     private double[] r, p, ap, dg, s, lo, piv;
     /** What each block gives to the ground under it, 0 for one that is not held. */
@@ -197,7 +198,7 @@ public final class Frame {
     private int round;
     private double waited, off, all;
     /** The blows that the load being worked out is to answer. */
-    private final double[] felt;
+    private double[] felt;
     /**
      * Blows not answered yet, those of one step together: they come at once, those of two steps do not. The load of a large building takes many steps to work out, and all that struck it
      * meanwhile, laid on it together, is several times what it ever bore. So a load answers one moment, in each square of {@link #APART} the hardest, and the others wait for the next loads.
@@ -1858,9 +1859,30 @@ public final class Frame {
         v = r = p = ap = dg = s = lo = piv = base = ky = kx = kz = carries = weight = null;
         jx = jz = ix = iz = part = null;
         again = null;
+        if (coarse != null) coarse.leave();
         coarse = null;
         edge = ea = eb = new int[0];
         ek = new double[0];
+    }
+
+    /**
+     * Nobody asks this look any more. An array of a megabyte has regions of the memory to itself, and the collector takes them back in its next short pause if nothing points there. A look that has grown old
+     * and is dropped still points there until all of the old memory was gone through: a gigabyte of dead looks filled the memory in a raid, and the game stood still for half a second.
+     */
+    public void leave() {
+        idle();
+        x = y = z = before = a = b = first = bonds = up = seat = who = wayWas = rootWas = null;
+        stuff = null;
+        cells = null;
+        traits = why = kind = by = null;
+        here = fixed = touched = torn = lost = on = null;
+        left = push = rests = askew = stiff = hangs = bears = u = weighs = felt = share = null;
+        far = glazed = lone = null;
+        if (ways != null) ways.leave();
+        if (glassy != null) glassy.leave();
+        ways = glassy = null;
+        footing = null;
+        poise = null;
     }
 
     /** What the load works with, from the bonds as they are now, every block in its place; one that is gone since the places were given weighs nothing there and holds nothing. */
