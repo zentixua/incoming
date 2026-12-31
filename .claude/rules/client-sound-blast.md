@@ -39,9 +39,8 @@ Laws of other sounds, OpenAL and filters: `client-sound.md`; the recordings: `cl
   echoes use `OwnSources.play(…, blast::factor)`. Echoes are delayed layers of their blast (`BlastEchoes.bus`); EFX reverb
   is outside the mix. The mix starts at actual sound start (`Mix.Blast.late`, `OwnSources.Anchor`). Current level follows
   the envelope (`Envelope.of`: loudest 400 ms window containing the tick; `Envelopes` max over variants, read on
-  reload), an upper estimate. The nuke has no mix. `MixTest.gradSalvoStaysUnderTheCeiling`: peaks pass full scale only
-  on the hit tick (many blasts at once); OpenAL Soft's limiter, enabled automatically on integer output,
-  catches them.
+  reload), an upper estimate. The nuke has no mix. `MixTest.gradSalvoStaysUnderTheCeiling`: the ceiling is of power, two hits
+  in phase pass it by up to 2 dB; a salvo's peak may pass full scale by under 1 dB, OpenAL Soft's limiter (on by itself with integer output) takes it.
 - Channels (`BlastVoices`, like motor `VoiceBudget`): without a ceiling the engine silently refuses (`SoundEngine.play`
   logs "Failed to create new sound handle" only in dev), losing near sounds in a raid. OpenAL Soft: 255 mono, 247 static
   (`Library.init`); our `OwnSources.MAX` use the same 256, leaving 236 (`BlastVoices.reach`, `Ear.deviceSources`

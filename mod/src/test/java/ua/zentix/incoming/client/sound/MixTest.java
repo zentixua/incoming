@@ -553,10 +553,14 @@ class MixTest {
                 over(mixed), over(raw));
         assertTrue(unmixed > Loudness.BLAST_LUFS + 2, "without mixture volley above the ceiling: " + unmixed);
         assertTrue(top <= Loudness.BLAST_LUFS + 1, "volley in the mixture - at the ceiling " + Loudness.BLAST_LUFS + " LUFS: " + top);
-        // Nor does it cut at the speakers: a loud hit stands in both ears, 3 dB lower in each than its file, and plays with the mix's lift. In the game 40 hits in 13 s
-        // came to -0.8 and 0 dBFS, two samples of 1.7 million at full scale.
-        double ear = peak(mixed) * Loudness.LIFT * Math.sqrt(0.5);
-        assertTrue(ear < 1, "peak at the speakers " + ear);
+        // Two waveforms in phase play over the sum of their powers; not without bound: 1.8 dB is the most of 60 such salvos.
+        double waves = momentaryMax(mixed, rate);
+        assertTrue(waves <= Loudness.BLAST_LUFS + 2, "the waveforms together: " + waves);
+        // At the speakers the louder ear gets a wide source 3.3 dB lower than its file from the front and 2.4 from the side (OpenAL Soft, measured), with the
+        // mix's lift: a peak may pass full scale by under a decibel for an instant, which OpenAL Soft's limiter takes. In the game 40 hits in 13 s came to
+        // -0.8 and 0 dBFS, two samples of 1.7 million at full scale.
+        double ear = peak(mixed) * Loudness.LIFT * Math.pow(10, -2.4 / 20);
+        assertTrue(ear < Math.pow(10, 1 / 20.), "peak in the louder ear " + ear);
         assertTrue(over(mixed) * 100 < over(raw), "slices " + over(mixed) + " against " + over(raw) + " without mixture");
     }
 
@@ -608,6 +612,12 @@ class MixTest {
         double[] y = x.clone();
         Envelope.kWeight(y, rate);
         for (int i = 0; i < y.length; i++) sum[i] += y[i] * y[i];
+    }
+
+    private static double momentaryMax(double[] x, int rate) {
+        double[] power = new double[x.length];
+        addPower(power, x, rate);
+        return loudest(power, rate);
     }
 
     /** Largest instantaneous loudness of a K-weighted square (window 400 ms through 100 ms), LUFS. */

@@ -375,7 +375,7 @@ class SoundAssetsTest {
      * An event in a variable or its own wrapper is not caught by this search; The client does not have a wrapper with manual volume
      *  ({@code ClientSounds.at} has been removed).
      * One exception, by name: the crumbs off a mine's ceiling in a nuclear tremble. Their spread of 14 dB is chosen for the scene (presentation): by the law a
-     * hundred times the rock is 5 dB. The middle one is within 2 dB of what the law gives 10 g; they fall within 6 blocks of the ear and stay under volume 1.
+     * hundred times the rock is 5 dB. The middle one is 2 to 4 dB under what the law gives 10 g at 2 to 8 blocks, where they fall; none passes volume 1.
      */
     @Tag("manual")
     @Test
