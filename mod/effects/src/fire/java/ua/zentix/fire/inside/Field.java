@@ -456,7 +456,12 @@ public final class Field implements Place, Fire.Told {
     }
 
     public void moved(BlockPos from, @Nullable BlockPos to, int piece, Cause cause) {
-        mine();
+        BlockPos left = from.immutable(), lies = to == null ? null : to.immutable();
+        // where a town comes down hundreds move in every tick: the law does not stop for them
+        beside.after(() -> carry(left, lies, piece, cause));
+    }
+
+    private void carry(BlockPos from, @Nullable BlockPos to, int piece, Cause cause) {
         var carried = aloft.get(cause.event());
         if (to != null) {
             Cell c = carried == null ? null : carried.remove(from.asLong());
@@ -655,7 +660,6 @@ public final class Field implements Place, Fire.Told {
         b.cells.put(key, c);
         if (of == Beside.Told.GONE) return;
         b.causes = causes;
-        b.field = this;
         looks.add(key);
         if (of == Beside.Told.BURNS) news.add(c);
     }
@@ -701,7 +705,6 @@ public final class Field implements Place, Fire.Told {
         mine();
         b.read = null;
         b.causes = causes;
-        b.field = this;
         int[] by = read.causes().stream().mapToInt(x -> x == null ? 0 : number(x)).toArray();
         chunk = c;
         chunkAt = c.getPos().toLong();
