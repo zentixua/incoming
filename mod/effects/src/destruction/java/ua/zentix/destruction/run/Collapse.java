@@ -25,6 +25,7 @@ import ua.zentix.destruction.law.Fall;
 import ua.zentix.destruction.law.Frame;
 import ua.zentix.destruction.law.Shot;
 import ua.zentix.destruction.law.Split;
+import ua.zentix.destruction.law.Store;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -690,10 +691,11 @@ public final class Collapse {
             Frame old = frame;
             // the next look does not see them any more, and the end of the fall asks beside all that went (hangs)
             if (old != null) old.gone(dropped);
-            int n = px.size(), m = old == null ? 0 : old.n;
+            int n = px.size(), m = 0;
+            for (int i = 0; old != null && i < old.n; i++) if (old.touched(i)) m++;
             int[] sx = Arrays.copyOf(px.elements(), n + m), sy = Arrays.copyOf(py.elements(), n + m), sz = Arrays.copyOf(pz.elements(), n + m);
             int c = n;
-            for (int i = 0; i < m; i++) if (old.touched(i)) {
+            for (int i = 0; old != null && i < old.n; i++) if (old.touched(i)) {
                 sx[c] = old.x[i];
                 sy[c] = old.y[i];
                 sz[c++] = old.z[i];
@@ -719,7 +721,7 @@ public final class Collapse {
                 public boolean gone(int x, int y, int z) {
                     return old != null && now.get(x, y, z) != Changed.NONE;
                 }
-            }, sx, sy, sz, c, reach, spans);
+            }, sx, sy, sz, c, reach, spans, Store.KEPT);
             if (why != null) frame.tells();
             if (old != null) {
                 frame.suffered(old);

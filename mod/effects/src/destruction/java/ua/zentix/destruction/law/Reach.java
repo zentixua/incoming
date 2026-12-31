@@ -35,16 +35,17 @@ final class Reach {
         this.f = f;
         this.glass = glass;
         this.share = share;
-        way = new int[f.n];
-        by = new int[f.n];
-        over = new int[f.n];
-        lost = new boolean[f.n];
-        seen = new boolean[f.n];
+        way = f.store.ints(f.n);
+        by = f.store.ints(f.n);
+        over = f.store.ints(f.n);
+        lost = f.store.marks(f.n);
+        seen = f.store.marks(f.n);
         Arrays.fill(bucket, -1);
     }
 
     /** {@link Frame#leave}. */
     void leave() {
+        f.store.back(way, by, over, lost, seen);
         way = by = over = null;
         share = null;
         lost = seen = null;
@@ -52,9 +53,9 @@ final class Reach {
 
     /** All ways from the beginning. */
     void all() {
-        Arrays.fill(way, Integer.MAX_VALUE);
-        Arrays.fill(by, -1);
-        Arrays.fill(over, -1);
+        Arrays.fill(way, 0, f.n, Integer.MAX_VALUE);
+        Arrays.fill(by, 0, f.n, -1);
+        Arrays.fill(over, 0, f.n, -1);
         room();
         for (int i = 0; i < f.n; i++) if (f.here[i] && f.fixed[i]) {
             way[i] = 0;

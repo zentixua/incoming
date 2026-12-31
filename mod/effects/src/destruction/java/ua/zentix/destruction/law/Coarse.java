@@ -16,7 +16,8 @@ final class Coarse {
 
     /** Of each finer node the part it belongs to, and of each finer bond the bond between parts it adds to, -1 within one part. */
     private int[] of, into;
-    private final int n, m;
+    private final int n, m, fine, bondsIn;
+    private final Store store;
     private int[] a, b, first;
     private double[] stiff, held, dg;
     /** What is asked, a sum over each part, and the answer. */
@@ -40,27 +41,31 @@ final class Coarse {
     private final double[][] low;
 
     /** @param x {@code y, z}: place of each node; {@code a, b}: the bonds */
-    static Coarse of(int n, int[] x, int[] y, int[] z, int m, int[] a, int[] b) {
-        return n <= FEW ? null : new Coarse(n, x, y, z, m, a, b, BOX);
+    static Coarse of(int n, int[] x, int[] y, int[] z, int m, int[] a, int[] b, Store store) {
+        return n <= FEW ? null : new Coarse(n, x, y, z, m, a, b, BOX, store);
     }
 
     /** {@link Frame#leave}. */
     void leave() {
+        store.back(of, into, outs, froms);
         of = into = a = b = first = to = ia = ib = out = outs = from = froms = null;
         stiff = held = dg = r = u = was = by = null;
         if (next != null) next.leave();
     }
 
-    private Coarse(int fine, int[] x, int[] y, int[] z, int bondsIn, int[] fa, int[] fb, int side) {
-        int[] root = new int[fine];
+    private Coarse(int fine, int[] x, int[] y, int[] z, int bondsIn, int[] fa, int[] fb, int side, Store store) {
+        this.store = store;
+        this.fine = fine;
+        this.bondsIn = bondsIn;
+        int[] root = store.ints(fine);
         for (int i = 0; i < fine; i++) root[i] = i;
         for (int e = 0; e < bondsIn; e++) {
             int i = fa[e], j = fb[e];
             if (x[i] >> side == x[j] >> side && y[i] >> side == y[j] >> side && z[i] >> side == z[j] >> side) root[find(root, i)] = find(root, j);
         }
-        of = new int[fine];
-        int[] number = new int[fine], px = new int[fine], py = new int[fine], pz = new int[fine];
-        Arrays.fill(number, -1);
+        of = store.ints(fine);
+        int[] number = store.ints(fine), px = store.ints(fine), py = store.ints(fine), pz = store.ints(fine);
+        Arrays.fill(number, 0, fine, -1);
         int c = 0;
         for (int i = 0; i < fine; i++) {
             int q = find(root, i);
@@ -73,8 +78,9 @@ final class Coarse {
             of[i] = number[q];
         }
         n = c;
-        into = new int[bondsIn];
-        int[] ta = new int[bondsIn], tb = new int[bondsIn];
+        store.back(root, number);
+        into = store.ints(bondsIn);
+        int[] ta = store.ints(bondsIn), tb = store.ints(bondsIn);
         Long2IntOpenHashMap known = new Long2IntOpenHashMap();
         known.defaultReturnValue(-1);
         c = 0;
@@ -96,6 +102,7 @@ final class Coarse {
         m = c;
         a = Arrays.copyOf(ta, m);
         b = Arrays.copyOf(tb, m);
+        store.back(ta, tb);
         first = new int[n + 1];
         for (int e = 0; e < m; e++) {
             first[a[e] + 1]++;
@@ -112,7 +119,7 @@ final class Coarse {
             to[ib[e] = fill[b[e]]++] = a[e];
         }
         out = new int[n + 1];
-        outs = members(of, out);
+        outs = members(of, fine, out, n);
         was = new double[n > PART ? n : 0];
         stiff = new double[m];
         held = new double[n];
@@ -120,7 +127,8 @@ final class Coarse {
         r = new double[n];
         u = new double[n];
         // boxes that do not grow together any more, houses apart, are not made fewer by looking from farther
-        next = n > FEW && n < fine * .8 ? new Coarse(n, px, py, pz, m, a, b, side + 1) : null;
+        next = n > FEW && n < fine * .8 ? new Coarse(n, px, py, pz, m, a, b, side + 1, store) : null;
+        store.back(px, py, pz);
         low = next == null && n <= 2 * FEW ? new double[n][] : null;
         for (int i = 0; low != null && i < n; i++) low[i] = new double[i + 1];
     }
@@ -141,8 +149,8 @@ final class Coarse {
         partsNew.clear();
         Arrays.fill(stiff, 0);
         Arrays.fill(held, 0);
-        for (int i = 0; i < of.length; i++) held[of[i]] += ground.applyAsDouble(i);
-        for (int e = 0; e < into.length; e++) if (into[e] >= 0) stiff[into[e]] += bond.applyAsDouble(e);
+        for (int i = 0; i < fine; i++) held[of[i]] += ground.applyAsDouble(i);
+        for (int e = 0; e < bondsIn; e++) if (into[e] >= 0) stiff[into[e]] += bond.applyAsDouble(e);
         System.arraycopy(held, 0, dg, 0, n);
         for (int e = 0; e < m; e++) {
             dg[a[e]] += stiff[e];
@@ -168,7 +176,7 @@ final class Coarse {
         if (bondsNew.isEmpty() && partsNew.isEmpty()) return;
         if (from == null) {
             from = new int[m + 1];
-            froms = members(into, from);
+            froms = members(into, bondsIn, from, m);
         }
         for (int c = 0, t = partsNew.size(); c < t; c++) {
             int i = partsNew.getInt(c);
@@ -202,12 +210,12 @@ final class Coarse {
         if (low != null) factor(least);
     }
 
-    /** Of each number in {@code of} the places that have it, one after another; {@code first}: where each begins. */
-    private static int[] members(int[] of, int[] first) {
-        for (int i : of) if (i >= 0) first[i + 1]++;
-        for (int i = 1; i < first.length; i++) first[i] += first[i - 1];
-        int[] all = new int[first[first.length - 1]], fill = first.clone();
-        for (int k = 0; k < of.length; k++) if (of[k] >= 0) all[fill[of[k]]++] = k;
+    /** Of each of the {@code count} numbers in {@code of}, which has {@code size}, the places that have it, one after another; {@code first}: where each begins. */
+    private int[] members(int[] of, int size, int[] first, int count) {
+        for (int k = 0; k < size; k++) if (of[k] >= 0) first[of[k] + 1]++;
+        for (int i = 1; i <= count; i++) first[i] += first[i - 1];
+        int[] all = store.ints(first[count]), fill = first.clone();
+        for (int k = 0; k < size; k++) if (of[k] >= 0) all[fill[of[k]]++] = k;
         return all;
     }
 
