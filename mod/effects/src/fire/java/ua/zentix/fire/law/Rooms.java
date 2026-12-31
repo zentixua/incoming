@@ -3,6 +3,7 @@ package ua.zentix.fire.law;
 import it.unimi.dsi.fastutil.booleans.BooleanArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
@@ -64,6 +65,33 @@ final class Rooms {
         }
     }
 
+    /** The rooms with smoke as one search left them; never changed, nor are the places of an air once it is read. */
+    private record Smoke(Air[] airs, Room[] rooms, Long2ObjectOpenHashMap<IntArrayList> columns) {
+        static final Smoke NONE = new Smoke(new Air[0], new Room[0], new Long2ObjectOpenHashMap<>());
+
+        static Smoke of(List<Air> smoky) {
+            if (smoky.isEmpty()) return NONE;
+            // by columns of 16: every creature that breathes asks each tick
+            Long2ObjectOpenHashMap<IntArrayList> columns = new Long2ObjectOpenHashMap<>();
+            for (int i = 0; i < smoky.size(); i++) {
+                Air a = smoky.get(i);
+                for (int x = a.x0 >> 4; x <= a.x1 >> 4; x++) for (int z = a.z0 >> 4; z <= a.z1 >> 4; z++) columns.computeIfAbsent(Place.key(x, 0, z), k -> new IntArrayList(4)).add(i);
+            }
+            return new Smoke(smoky.toArray(Air[]::new), smoky.stream().map(a -> a.room).toArray(Room[]::new), columns);
+        }
+
+        double at(int x, int y, int z, double height) {
+            IntArrayList near = columns.get(Place.key(x >> 4, 0, z >> 4));
+            for (int k = 0; near != null && k < near.size(); k++) {
+                int i = near.getInt(k);
+                Air a = airs[i];
+                if (x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1 || y < a.y0 || y > a.y1 || height < rooms[i].from || !a.places.contains(Place.key(x, y, z))) continue;
+                return rooms[i].heat;
+            }
+            return 0;
+        }
+    }
+
     /** Places of air looked at for one room: a hall beyond it counts as open, its smoke never comes down to a head. */
     private static final int MOST = 6000;
     /** A place with nothing over it for this many blocks is under the sky. */
@@ -83,6 +111,8 @@ final class Rooms {
     private final List<Air> kept = new ArrayList<>();
     /** Those with smoke in them. */
     private List<Air> smoky = List.of();
+    /** What {@link #at} answers by, made anew with each search: whoever asks may be on another thread than the law. */
+    private volatile Smoke smoke = Smoke.NONE;
     /** The number of the search under way or last done, and of the last one done. */
     private long search, done;
 
@@ -106,10 +136,9 @@ final class Rooms {
         this.pools = pools;
     }
 
-    /** Heat of the smoke at a point: its edge may cross a block, and a head that crouches is under it in the block it stood in. */
+    /** Heat of the smoke at a point, on any thread: its edge may cross a block, and a head that crouches is under it in the block it stood in. */
     double at(double x, double y, double z) {
-        Room r = gas(Place.key((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
-        return r == null || y < r.from ? 0 : r.heat;
+        return smoke.at((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z), y);
     }
 
     /** The room whose gas is in a place; null: none is. */
@@ -138,6 +167,7 @@ final class Rooms {
         kept.clear();
         seen = stay = 0;
         smoky = List.of();
+        smoke = Smoke.NONE;
     }
 
     static boolean covered(Place place, int x, int y, int z) {
@@ -233,6 +263,7 @@ final class Rooms {
         if (seen == 0) {
             done = search;
             smoky = now;
+            smoke = Smoke.of(now);
             under = new Long2LongOpenHashMap();
             bare = new LongOpenHashSet();
         }
