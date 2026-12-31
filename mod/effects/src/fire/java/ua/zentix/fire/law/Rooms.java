@@ -136,6 +136,7 @@ final class Rooms {
     void clear() {
         airs.clear();
         kept.clear();
+        seen = stay = 0;
         smoky = List.of();
     }
 
