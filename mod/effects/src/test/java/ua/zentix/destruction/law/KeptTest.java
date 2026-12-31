@@ -176,6 +176,21 @@ class KeptTest {
         assertTrue(looks > 20, looks + " looks");
     }
 
+    /** What falls through a hole in a cave's roof lands on its floor: that is looked at though the way to it along the roof is long, and though grass grows on it. */
+    @Test
+    void theFloorUnderAHoleInACaveIsLookedAt() {
+        for (Stuff on : new Stuff[]{Stuff.AIR, Stuffs.PLANT}) {
+            Town t = new Town();
+            t.ground = Stuffs.ROCK;
+            // two caves one over the other, 100 wide, a floor two thick between them
+            t.box(0, 0, 0, 99, 9, 99, Stuff.AIR).box(0, 10, 0, 99, 11, 99, Stuffs.ROCK).box(0, 12, 0, 99, 19, 99, Stuff.AIR).box(-9, 20, -9, 108, 26, 108, Stuffs.ROCK);
+            t.box(-9, 0, -9, -1, 19, 108, Stuffs.ROCK).box(100, 0, -9, 108, 19, 108, Stuffs.ROCK).box(0, 0, -9, 99, 19, -1, Stuffs.ROCK).box(0, 0, 100, 99, 19, 108, Stuffs.ROCK);
+            t.set(50, 12, 50, on);
+            Frame f = look(t, 50, 20, 50);
+            assertTrue(f.at(50, 11, 50) >= 0, "the floor under " + on.name());
+        }
+    }
+
     /** What notes are written into goes from one question to the next: it must come back empty. */
     @Test
     void notesOfOneQuestionAreNoneOfTheNext() {

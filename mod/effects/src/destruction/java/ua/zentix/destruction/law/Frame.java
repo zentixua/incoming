@@ -728,7 +728,8 @@ public final class Frame {
         for (int i = 0; i < seeds; i++) {
             int cx = sx[i] - x0, cy = sy[i] - y0 - 1, cz = sz[i] - z0;
             if (part(cells.at(sx[i], sy[i] - 1, sz[i]))) continue;
-            while (cy > 0 && !part(cells.at(sx[i], cy + y0, sz[i]))) cy--;
+            // past grass and torches on it
+            while (cy > 0 && (!part(cells.at(sx[i], cy + y0, sz[i])) || cells.at(sx[i], cy + y0, sz[i]).form() == Stuff.Form.LOOSE)) cy--;
             int id = cy + h * (cz + d * cx);
             if (cy < 0 || !cells.at(sx[i], cy + y0, sz[i]).natural() || (seen[id >> 6] >> id & 1) != 0) continue;
             seen[id >> 6] |= 1L << id;
