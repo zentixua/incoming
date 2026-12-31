@@ -21,6 +21,7 @@ vec3 conf(ivec3 q) {
 }
 uniform int LED;        // 1: led.csh has told what each cell is off the law of such clouds
 const float LEADS = .25;                    // what is narrower than some three cells of this share of its radius is the air's own (est.)
+const float EASES = .1;                     // and that dies by this share of the law's hold: in the time the cloud rises by half its radius, about what such an eddy needs to turn (est.)
 // How much of a place is the body of cloud i and not its stem, whose motion is the law's alone.
 float its(vec3 x, int i) { vec3 q = (x - ROLL[i].xyz) / vec3(ROLL[i].w, ROLL[i + 1].w, ROLL[i].w); return smoothstep(-1.1, -.6, q.y) * (1. - smoothstep(2., 4., dot(q, q))); }
 // The mean of what led.csh told round a place of this brick, over cells so wide; they are flat, so of four one over the other.
@@ -52,7 +53,7 @@ void main() {
             // The law of such a cloud is of its whole body: it leads what is as wide as that, and lets be what is smaller. Pulled to it whole, several times in the time of a turn, no eddy lived, and the cap was a smooth egg.
             // Not the air's mean against the law, but the mean of what parts them: else the law's own bends, which no mean holds, would push for ever
             float all = texelFetch(W, t, 0)[a], free = 0., wide = 0.; for (int i = 0; i < 8 && ROLL[i].w > 0.; i += 2) if (SMALLS[i / 2] > 0.) { float own = SMALLS[i / 2] * its(x, i); if (own > free) { free = own; wide = ROLL[i].w; } }
-            u[a] += free > 0. ? mix(all, broad(vec3(c) + .5 - .5 * vec3(e), a, LEADS * wide), free) : all;
+            if (free > 0.) { float bulk = broad(vec3(c) + .5 - .5 * vec3(e), a, LEADS * wide); all = mix(all, bulk + EASES * (all - bulk), free); } u[a] += all;
         }
         // what stands on two sides of a stream rubs on it (form drag, by the speed squared): between houses, in cells as wide as a street, nothing else did, and a jet of a blast went on for half a minute at
         // hundreds of m/s and blew the dust up as a lone smooth dome. One side, open ground, is no channel: the winds over it are laws of their own (hurl.csh)

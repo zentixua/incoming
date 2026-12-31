@@ -21,10 +21,11 @@ float shear(int b, vec3 p) {
 // What drives the air of this cell, m/s².
 vec3 fed(ivec3 c) {
     vec3 p = vec3(c) + .5, here = pos(bi, p), n = nodeAt(bi, p), x0 = here + textureLod(C0, n, 0.).xyz, x1 = here + textureLod(C1, n, 0.).xyz, o = vec3(0); int b = bi; float second = smoothstep(0., 1., SHOWN);
+    // larger ones feed smaller ones, never themselves: over two cells of half its length a wave has no slope, so its own shear is not seen. Read in finer cells each fed itself, and a cap was half as wide again within five seconds
     for (int i = 0; i < 6; i++) {
-        float wave = 4. * CELL[br[b].org.w].x, s = shear(b, p), by = min(s * s * FED, .1 * s / DT) * wave; int own = 7 * br[b].org.w;
-        for (int a = 0; a < 3; a++) o[a] += by * (second < 1. ? (1. - second) * chance(x0 * 2. / wave, own + a) : 0.) + by * (second > 0. ? second * chance(x1 * 2. / wave, own + a) : 0.);
         if (br[b].par < 0) break; p = upf(b, p); b = br[b].par;
+        float wave = 2. * CELL[br[b].org.w].x, s = shear(b, p), by = min(s * s * FED, .1 * s / DT) * wave; int own = 7 * br[b].org.w;
+        for (int a = 0; a < 3; a++) o[a] += by * (second < 1. ? (1. - second) * chance(x0 * 2. / wave, own + a) : 0.) + by * (second > 0. ? second * chance(x1 * 2. / wave, own + a) : 0.);
     }
     return o;
 }
