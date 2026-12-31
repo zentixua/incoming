@@ -34,7 +34,7 @@ public final class RealTicks {
 
     public static RealTicks install() {
         RealTicks t = new RealTicks();
-        // after LawPace.due, registered at the start, and before ChunkLoadPace.onTickEnd (LOWEST, registered at mod start) reads the schedule; idle after it
+        // after LawPace, registered at the start, and before ChunkLoadPace.onTickEnd (LOWEST, registered at mod start) reads the schedule; idle after it
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, t.schedule);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, t.idle);
         return t;
