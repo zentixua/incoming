@@ -5,6 +5,8 @@ import java.util.concurrent.*;
 final class Parts {
     /** Joules of the wave alone: what burns on later does not drive it. */
     static final double DETONATION = 4.6e6;
+    /** Into how many parts a tick may be cut. */
+    static final int PARTS = 10;
     /** A round jet's speed falls as B d / x (Hussein, Capp and George 1994, by their later readings 5.8 to 5.9), its front goes at half the speed of its middle. */
     static final double B = 5.86;
 
@@ -95,7 +97,7 @@ final class Parts {
                     continue;
                 }
                 while (t < Trial.AT[c] - 1e-6) {
-                    steps += f.tick(.05, 1, 4);
+                    steps += f.tick(.05, 1, PARTS);
                     t += .05;
                 }
                 pm[c] = f.over(i -> World.inside(m.cx[i]) && !World.side(m.cx[i])) / 1000;
@@ -215,7 +217,7 @@ final class Parts {
         int seen = 0;
         for (int t = 0; t < 3600; t++) {
             long t0 = System.nanoTime();
-            f.tick(.05, 1, 4);
+            f.tick(.05, 1, PARTS);
             ms += (System.nanoTime() - t0) / 1e6;
             if (t < 2800) continue;
             seen++;
@@ -272,7 +274,7 @@ final class Parts {
                 worst = sum = 0;
                 for (int t = 0; t < 40; t++) {
                     long t0 = System.nanoTime();
-                    f.tick(.05, 1, 4);
+                    f.tick(.05, 1, PARTS);
                     double ms = (System.nanoTime() - t0) / 1e6;
                     worst = Math.max(worst, ms);
                     sum += ms;
@@ -289,7 +291,7 @@ final class Parts {
         for (int k = 0; k < 20; k++) {
             Flow f = new Flow(Trial.mesh(way.equals("1") ? "fine-in" : way));
             f.give(5, 3.5, 5, 3, 200 * Trial.HEAT, 200, 200);
-            for (int t = 0; t < (way.equals("1") ? 2 : 40); t++) f.tick(.05, 1, 4);
+            for (int t = 0; t < (way.equals("1") ? 2 : 40); t++) f.tick(.05, 1, PARTS);
         }
         for (int threads : new int[]{1, 2, 4}) for (int n : new int[]{1, 10, 100}) {
             if (n == 100 && (way.equals("1") || way.equals("near"))) continue;
@@ -305,7 +307,7 @@ final class Parts {
             for (int t = 0; t < ticks; t++) {
                 long t0 = System.nanoTime();
                 List<Future<?>> done = new ArrayList<>();
-                for (Flow f : all) done.add(pool.submit(() -> f.tick(.05, 1, 4)));
+                for (Flow f : all) done.add(pool.submit(() -> f.tick(.05, 1, PARTS)));
                 for (Future<?> d : done) d.get();
                 double ms = (System.nanoTime() - t0) / 1e6;
                 if (t > 0) worst = Math.max(worst, ms);
@@ -336,7 +338,7 @@ final class Parts {
         long t0 = System.nanoTime();
         for (int k = 0; k < when.length; k++) {
             while (t * .05 < when[k] - 1e-9) {
-                f.tick(.05, 1, 4);
+                f.tick(.05, 1, PARTS);
                 t++;
             }
             double s = 0, h = 0, w = 0;
@@ -376,7 +378,7 @@ final class Parts {
         int t = 0;
         for (int k = 0; k < at.length; k++) {
             while (t * .05 < at[k] - 1e-9) {
-                f.tick(.05, 1, 4);
+                f.tick(.05, 1, PARTS);
                 t++;
             }
             p[k] = f.over(i -> m.cx[i] > 0 && m.cx[i] < 64) / 1000;
@@ -392,7 +394,7 @@ final class Parts {
     /** Caves by chance, charges of any size, blocks that go and come: nothing may run away, vanish or be made. */
     static void chance(int runs) {
         double worstMass = 0, worstEnergy = 0, fastest = 0, coldest = 1e9, hottest = 0, longest = 0;
-        int bad = 0, remade = 0;
+        int bad = 0, remade = 0, tooHot = 0;
         for (int r = 0; r < runs; r++) {
             Random c = new Random(r);
             int seed = c.nextInt(), full = 30 + c.nextInt(40);
@@ -406,7 +408,8 @@ final class Parts {
             int s = new int[]{1, 2, 4, 4, 8, 16}[c.nextInt(6)];
             double kg = Math.pow(10, c.nextDouble() * 5);
             try {
-                Mesh m = Mesh.of(w, -16, -16, -16, 16, 32, 16, Mesh.even(s), c.nextBoolean());
+                boolean sky = c.nextBoolean();
+                Mesh m = Mesh.of(w, -16, -16, -16, 16, 32, 16, Mesh.even(s), sky);
                 Flow f = new Flow(m);
                 double mass = f.total(f.mass), energy = f.total(f.energy);
                 f.give(0, 2, 0, 3, kg * Trial.HEAT, kg, kg);
@@ -424,14 +427,17 @@ final class Parts {
                                 come.add(k);
                             }
                         }
-                        double m0 = f.total(f.mass) + f.outMass, e0 = f.total(f.energy) + f.motion() + f.outEnergy;
-                        f = f.on(Mesh.of(w, -16, -16, -16, 16, 32, 16, Mesh.even(s), false));
-                        mass += f.total(f.mass) + f.outMass - m0;
-                        energy += f.total(f.energy) + f.motion() + f.outEnergy - e0;
+                        Mesh to = Mesh.of(w, -16, -16, -16, 16, 32, 16, Mesh.even(s), sky);
+                        // only air that stands where rock was may be new
+                        for (int x = -16; x < 16; x++) for (int y = -16; y < 32; y++) for (int z = -16; z < 16; z++) if (to.at(x, y, z) >= 0 && f.m.at(x, y, z) < 0) {
+                            mass += Flow.RHO0;
+                            energy += Flow.P0 / Flow.G1;
+                        }
+                        f = f.on(to);
                         remade++;
                     }
                     long t0 = System.nanoTime();
-                    f.tick(.05, 1, 4);
+                    f.tick(.05, 1, PARTS);
                     longest = Math.max(longest, (System.nanoTime() - t0) / 1e6);
                     for (double u : f.u) fastest = Math.max(fastest, Math.abs(u));
                 }
@@ -440,6 +446,11 @@ final class Parts {
                     coldest = Math.min(coldest, temp);
                     hottest = Math.max(hottest, temp);
                 }
+                double most = Flow.T0 + kg * Trial.HEAT * Flow.G1 / (Flow.R * kg);
+                for (int i = 0; i < f.n; i++) if (f.p[i] / (Flow.R * f.rho(i)) > most) {
+                    tooHot++;
+                    break;
+                }
                 worstMass = Math.max(worstMass, Math.abs(Trial.rel(f.total(f.mass) + f.outMass, mass)));
                 worstEnergy = Math.max(worstEnergy, Math.abs(Trial.rel(f.total(f.energy) + f.motion() + f.outEnergy, energy)));
             } catch (IllegalStateException e) {
@@ -447,7 +458,7 @@ final class Parts {
                 System.out.println("  run " + r + " cells " + s + " kg " + (long) kg + ": " + e.getMessage());
             }
         }
-        System.out.printf("%d caves by chance, 1 kg to 100 t, 5 s each, meshes remade %d times: failed %d; mass kept to %.1e, energy to %.1e; fastest air %.0f m/s, left at %.0f to %.0f K%n", runs, remade, bad, worstMass, worstEnergy, fastest, coldest, hottest);
+        System.out.printf("%d caves by chance, 1 kg to 100 t, 5 s each, meshes remade %d times: failed %d; mass kept to %.1e, energy to %.1e; fastest air %.0f m/s, left at %.0f to %.0f K, in %d caves some piece hotter than the charge itself%n", runs, remade, bad, worstMass, worstEnergy, fastest, coldest, hottest, tooHot);
     }
 
     static int hash(int seed, int x, int y, int z) {
@@ -483,7 +494,7 @@ final class Parts {
             Flow f = new Flow(m);
             f.give(Trial.CX, Trial.CY, Trial.CZ, 3, kg * Trial.HEAT, kg, kg);
             for (int t = 1; t * .05 <= until; t++) {
-                f.tick(.05, 1, 4);
+                f.tick(.05, 1, PARTS);
                 double air = 0, push = 0, dense = 0;
                 for (int l = 0; l < f.k; l++) {
                     int i = m.a[l], j = m.b[l];

@@ -26,8 +26,10 @@ final class Mesh {
     long buildNs;
     /** What a small hole loses: 1/.8², the middle of the .72 to 1 that fit tests of vented rooms (Oswald 2018); a sharp edge alone loses 1/.61². */
     static final double HOLE = 1.56;
-    /** Width and length of a node counted from its blocks; false: from its volume alone, as the air trial had it. */
-    static final boolean TRUE = !Boolean.getBoolean("guess");
+    /** For a comparison: cubes alone, as if no place were narrow. */
+    static boolean plain;
+    /** A way is narrow up to this width (a wider one is as wide as a cube) and short up to this length, blocks. Room of the blast library parts its spaces by the same rule, up to 3. */
+    static final int NARROW = 7, SHORT = 4;
 
     /** Which cube a block belongs to: how wide, a power of two. */
     interface Cut {
@@ -49,6 +51,36 @@ final class Mesh {
         return (x, y, z) -> fine.contains(key(Math.floorDiv(x, wide), Math.floorDiv(y, wide), Math.floorDiv(z, wide))) ? 1 : wide;
     }
 
+    /** How far back along an axis the cube of a narrow place is looked up. */
+    private static int by(int aside, int axis) {
+        return (aside & 3) == axis + 1 ? aside >> 2 : 0;
+    }
+
+    /** If the block is in a short way, a door, a window, a mouth, past both ends of which the air is at least twice as wide: along which axis it goes, how far back its low end is, and whether it is the last of it. */
+    private static void neck(World w, int x, int y, int z, int i, int[] aside, boolean[] last) {
+        for (int d = 0; d < 3; d++) for (int e = 0; e < 3; e++) {
+            if (e == d) continue;
+            int wide = wide(w, x, y, z, e);
+            if (wide > NARROW) continue;
+            int dx = d == 0 ? 1 : 0, dy = d == 1 ? 1 : 0, dz = d == 2 ? 1 : 0, lo = 0, hi = 0, l = 0, h = 0;
+            while (lo < SHORT && (l = wide(w, x - (lo + 1) * dx, y - (lo + 1) * dy, z - (lo + 1) * dz, e)) > 0 && l < 2 * wide) lo++;
+            if (l < 2 * wide) continue;
+            while (hi < SHORT && (h = wide(w, x + (hi + 1) * dx, y + (hi + 1) * dy, z + (hi + 1) * dz, e)) > 0 && h < 2 * wide) hi++;
+            if (h < 2 * wide || lo + hi + 1 > SHORT) continue;
+            aside[i] = lo + 1 << 2 | d + 1;
+            last[i] = hi == 0;
+            return;
+        }
+    }
+
+    /** How wide the air is at a block across the axis, no farther than it matters; 0: it is rock. */
+    private static int wide(World w, int x, int y, int z, int e) {
+        if (w.solid(x, y, z)) return 0;
+        int n = 1;
+        for (int s = -1; s <= 1; s += 2) for (int k = 1; k <= 2 * NARROW && n < 2 * NARROW && !w.solid(x + (e == 0 ? s * k : 0), y + (e == 1 ? s * k : 0), z + (e == 2 ? s * k : 0)); k++) n++;
+        return n;
+    }
+
     /** How wide the air is there along an axis, looked at for 4 blocks. */
     static int run(World w, int x, int y, int z, int dx, int dy, int dz) {
         int n = 1;
@@ -68,13 +100,17 @@ final class Mesh {
         Arrays.fill(node, -2);
         for (int i = 0, z = z0; z < z1; z++) for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++, i++) if (!w.solid(x, y, z)) node[i] = -3;
         Mesh m = new Mesh();
+        // a short narrow way belongs to the piece at its low end and its far face is always a link, or a door inside a cube would join what it parts
+        int[] aside = new int[node.length];
+        boolean[] last = new boolean[node.length];
+        if (!plain) for (int i = 0, z = z0; z < z1; z++) for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++, i++) if (cut.at(x, y, z) > 1 && !w.solid(x, y, z)) neck(w, x, y, z, i, aside, last);
         int[] todo = new int[4096];
         int n = 0;
         float[] vol = new float[256], cx = new float[256], cy = new float[256], cz = new float[256], side = new float[256];
         int[] step = {1, nx, nx * ny};
         for (int i = 0, z = z0; z < z1; z++) for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++, i++) {
             if (node[i] != -3) continue;
-            int s = cut.at(x, y, z), qx = Math.floorDiv(x, s), qy = Math.floorDiv(y, s), qz = Math.floorDiv(z, s);
+            int s = cut.at(x, y, z), qx = Math.floorDiv(x - by(aside[i], 0), s), qy = Math.floorDiv(y - by(aside[i], 1), s), qz = Math.floorDiv(z - by(aside[i], 2), s);
             if (n == vol.length) {
                 vol = Arrays.copyOf(vol, 2 * n);
                 cx = Arrays.copyOf(cx, 2 * n);
@@ -94,8 +130,11 @@ final class Mesh {
                 v++;
                 for (int d = 0; d < 6; d++) {
                     int e = (d & 1) * 2 - 1, ux = px + (d < 2 ? e : 0), uy = py + (d >> 1 == 1 ? e : 0), uz = pz + (d >> 1 == 2 ? e : 0);
-                    if (ux < x0 || uy < y0 || uz < z0 || ux >= x1 || uy >= y1 || uz >= z1 || Math.floorDiv(ux, s) != qx || Math.floorDiv(uy, s) != qy || Math.floorDiv(uz, s) != qz) continue;
+                    if (ux < x0 || uy < y0 || uz < z0 || ux >= x1 || uy >= y1 || uz >= z1) continue;
                     int o = c + e * step[d >> 1];
+                    int shut = e > 0 ? c : o;
+                    if (last[shut] && by(aside[shut], d >> 1) > 0) continue;
+                    if (Math.floorDiv(ux - by(aside[o], 0), s) != qx || Math.floorDiv(uy - by(aside[o], 1), s) != qy || Math.floorDiv(uz - by(aside[o], 2), s) != qz) continue;
                     if (node[o] != -3) continue;
                     node[o] = n;
                     todo[size++] = o;
@@ -221,26 +260,16 @@ final class Mesh {
         len = new float[links];
         loss = new float[links];
         hole = new boolean[links];
-        // how far a node really reaches along each axis: a way 4 wide and 8 long is a way and not a hole in a wall
-        float[][] wide = new float[3][nodes];
-        int[][] lo = new int[3][nodes], hi = new int[3][nodes];
-        for (int[] v : lo) Arrays.fill(v, Integer.MAX_VALUE);
-        for (int i = 0, z = 0; z < nz; z++) for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++, i++) if (node[i] >= 0) for (int d = 0; d < 3; d++) {
-            int c = d == 0 ? x : d == 1 ? y : z;
-            lo[d][node[i]] = Math.min(lo[d][node[i]], c);
-            hi[d][node[i]] = Math.max(hi[d][node[i]], c + 1);
-        }
-        for (int d = 0; d < 3; d++) for (int i = 0; i < nodes; i++) wide[d][i] = hi[d][i] - lo[d][i];
         for (int d = 0; d < 3; d++) {
             cross[d] = new float[nodes];
-            for (int i = 0; i < nodes; i++) cross[d][i] = side[i] <= 1 ? 1 : TRUE ? vol[i] / wide[d][i] : (float) Math.max(1, Math.pow(vol[i], 2 / 3.));
+            for (int i = 0; i < nodes; i++) cross[d][i] = side[i] <= 1 ? 1 : (float) Math.max(1, Math.pow(vol[i], 2 / 3.));
         }
         // cut by a wall a cube is narrower than its side: across an axis it is as wide as its widest link there, at the least
         for (int l = 0; l < links; l++) for (int e : new int[]{a[l], b[l]}) if (e >= 0) cross[axis[l]][e] = Math.max(cross[axis[l]][e], area[l]);
         for (int l = 0; l < links; l++) {
             int p = a[l], q = b[l];
             double s1 = p < 0 ? 0 : area[l] / cross[axis[l]][p], s2 = q < 0 ? 0 : area[l] / cross[axis[l]][q], s = Math.min(1, Math.max(s1, s2));
-            double far = TRUE ? .5 * ((p < 0 ? 1 : wide[axis[l]][p]) + (q < 0 ? 1 : wide[axis[l]][q])) : p < 0 || q < 0 ? .5 * (p < 0 ? side[q] : side[p]) + .5 : .5 * (side[p] + side[q]);
+            double far = p < 0 || q < 0 ? .5 * (p < 0 ? side[q] : side[p]) + .5 : .5 * (side[p] + side[q]);
             // air that a small hole sets going reaches about its own width to either side
             len[l] = (float) Math.min(far, Math.max(1, s < .7 ? 1 + .85 * Math.sqrt(area[l]) : far));
             // Idelchik's form: the most for a small hole in a wall and 0 where nothing narrows; what the mixing after it takes, 2(1-s), is in the flow already

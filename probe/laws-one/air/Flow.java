@@ -20,13 +20,22 @@ final class Flow {
     final double[] went;
     /** Energy of motion in the links after the last step. */
     private final double[] motion;
+    static final double EMPTIES = Double.parseDouble(System.getProperty("empties", ".15"));
+    /** Pressure above the world's times time, by node, summed over every step: what walls are to be given. */
+    final double[] push;
     static int TWICE = Integer.getInteger("twice", 2);
     private final double[] rhs, diag, coef, x, r, z, d, q, flux, now, face, take, un, give, part;
     /** Energy of the small whirls in a node, J: a sudden gift leaves this share of itself in them; they carry air both ways through every opening and die into warmth. */
     final double[] stir;
     static double SHARE = Double.parseDouble(System.getProperty("stir", "0")), SIZE = Double.parseDouble(System.getProperty("whirl", "2"));
+    /** Named gases beside the smoke, kg by node: they go with the air as smoke does; {@link #around}: kg of each in a cubic metre of the world's air; {@link #outOf}: what the sky has got of each. */
+    final java.util.TreeMap<String, double[]> gases = new java.util.TreeMap<>();
+    final java.util.TreeMap<String, Double> around = new java.util.TreeMap<>(), outOf = new java.util.TreeMap<>();
+    private double still;
     int iterations, steps, floors;
     double worst;
+    /** Blocks of air that came in where rock was, m3. */
+    double newAir;
 
     Flow(Mesh m) {
         this.m = m;
@@ -34,6 +43,7 @@ final class Flow {
         k = m.links;
         mass = new double[n];
         stir = new double[n];
+        push = new double[n];
         energy = new double[n];
         smoke = new double[n];
         p = new double[n];
@@ -71,6 +81,10 @@ final class Flow {
         f.outMass = outMass;
         f.outEnergy = outEnergy;
         f.outSmoke = outSmoke;
+        f.newAir = newAir;
+        f.outOf.putAll(outOf);
+        f.around.putAll(around);
+        for (String g : gases.keySet()) f.gases.put(g, new double[f.n]);
         for (int l = 0; l < k; l++) for (int e = 0; e < 2; e++) {
             int i = e == 0 ? m.a[l] : m.b[l];
             if (i >= 0) energy[i] += motion[l] * (m.a[l] < 0 || m.b[l] < 0 ? 1 : .5);
@@ -81,29 +95,35 @@ final class Flow {
                 if (now < 0) continue;
                 f.mass[now] += RHO0;
                 f.energy[now] += P0 / G1;
+                f.newAir += 1;
+                for (String g : gases.keySet()) f.gases.get(g)[now] += around.getOrDefault(g, 0.);
                 continue;
             }
             for (int s = 0; s < 6 && now < 0; s++) {
                 int d = (s & 1) * 2 - 1;
                 now = to.at(x + (s < 2 ? d : 0), y + (s >> 1 == 1 ? d : 0), z + (s >> 1 == 2 ? d : 0));
             }
-            double s = 1 / m.vol[was];
+            double s = 1. / m.vol[was];
             if (now < 0) {
                 f.outMass += mass[was] * s;
                 f.outEnergy += energy[was] * s;
                 f.outSmoke += smoke[was] * s;
+                f.outEnergy += stir[was] * s;
+                for (var g : gases.entrySet()) f.outOf.merge(g.getKey(), g.getValue()[was] * s, Double::sum);
                 continue;
             }
             f.mass[now] += mass[was] * s;
             f.energy[now] += energy[was] * s;
             f.smoke[now] += smoke[was] * s;
+            f.stir[now] += stir[was] * s;
+            for (var g : gases.entrySet()) f.gases.get(g.getKey())[now] += g.getValue()[was] * s;
         }
         f.pressures();
         return f;
     }
 
     long bytes() {
-        return 8L * (12 * n + 9 * k);
+        return 8L * (13 * n + 9 * k);
     }
 
     private void pressures() {
@@ -177,12 +197,27 @@ final class Flow {
         return turns / most;
     }
 
+    /** So short that no piece loses more than a share of its air by pressure alone: speeds of the step before know nothing of a charge that has just gone off. */
+    double empties(double share) {
+        double most = 1e-9;
+        for (int i = 0; i < n; i++) {
+            double o = 0, c = Math.sqrt(G * p[i] / rho(i));
+            for (int e = m.first[i]; e < m.first[i + 1]; e++) {
+                int l = m.of[e];
+                double less = p[i] - press(m.a[l] == i ? m.b[l] : m.a[l]);
+                if (less > 100) o += m.area[l] * Math.min(.46 * c, .8 * Math.sqrt(2 * less / rho(i)));
+            }
+            most = Math.max(most, o / m.vol[i]);
+        }
+        return share / most;
+    }
+
     /** Goes on by {@code dt} s in as many steps as {@code turns} asks for, at most {@code most} of them. */
     int tick(double dt, double turns, int most) {
         double left = dt;
         int s = 0;
         while (left > 1e-9) {
-            double h = s >= most - 1 ? left : Math.min(left, Math.max(dt / most, flows(turns)));
+            double h = s >= most - 1 ? left : Math.min(left, Math.max(dt / most, Math.min(flows(turns), empties(EMPTIES))));
             step(h);
             left -= h;
             s++;
@@ -201,6 +236,7 @@ final class Flow {
             swap(smoke, i, j, kg);
             swap(energy, i, j, kg);
             swap(stir, i, j, kg);
+            for (double[] g : gases.values()) swap(g, i, j, kg);
         }
         for (int i = 0; i < n; i++) if (stir[i] > 0) {
             // d(w)/dt = -w2 / 2L
@@ -324,6 +360,12 @@ final class Flow {
         carry(mass, dt, 1);
         if (soot != null) for (int i = 0; i < n; i++) smoke[i] += soot[i] * dt;
         carry(smoke, dt, 2);
+        for (var g : gases.entrySet()) {
+            still = around.getOrDefault(g.getKey(), 0.);
+            gone = 0;
+            carry(g.getValue(), dt, 3);
+            outOf.merge(g.getKey(), gone, Double::sum);
+        }
         // what motion has gained the air at its two ends has lost, and the other way round; air that cannot pay for it goes slower
         Arrays.fill(take, 0);
         for (int l = 0; l < k; l++) {
@@ -348,6 +390,7 @@ final class Flow {
         System.arraycopy(now, 0, energy, 0, n);
         for (int i = 0; i < n; i++) if (!(energy[i] > 0) || !(mass[i] > 0)) throw new IllegalStateException("no air left in node " + i + " step " + steps + " mass " + mass[i] + " energy " + energy[i]);
         pressures();
+        for (int j = 0; j < n; j++) push[j] += Math.max(0, p[j] - P0) * dt;
     }
 
     /** Splits an amount between the two ends of a link by what they have. */
@@ -364,7 +407,7 @@ final class Flow {
 
     /** Mass and smoke go with the energy: a node's air as it is with what comes in in the step, of which each link takes its share. Shares are under one in all, so it holds for any step. */
     private void carry(double[] of, double dt, int what) {
-        double still = what == 1 ? RHO0 : 0;
+        double still = what == 1 ? RHO0 : what == 3 ? this.still : 0;
         System.arraycopy(of, 0, now, 0, n);
         for (int turn = 0; turn < 60; turn++) {
             double off = 0;
@@ -391,6 +434,8 @@ final class Flow {
         for (int l = 0; l < k; l++) move(of, m.a[l], m.b[l], flux[l], what);
     }
 
+    private double gone;
+
     private void move(double[] of, int i, int j, double f, int what) {
         if (i >= 0) of[i] -= f;
         if (j >= 0) of[j] += f;
@@ -398,7 +443,8 @@ final class Flow {
         if (out == 0) return;
         if (what == 0) outEnergy += out;
         else if (what == 1) outMass += out;
-        else outSmoke += out;
+        else if (what == 2) outSmoke += out;
+        else gone += out;
     }
 
     /** Conjugate gradients with the diagonal, over pressure above the world's. */

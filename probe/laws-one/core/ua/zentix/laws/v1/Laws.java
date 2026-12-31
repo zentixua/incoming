@@ -14,7 +14,7 @@ public interface Laws {
     Deed hold(Rule rule);
 
     /** The caller has changed blocks in this box by himself, or wants them looked at: what they carried is judged again. */
-    Deed touched(Place from, Place to, Cause by);
+    void touched(Place from, Place to, Cause by);
 
     /** What is there, after the last finished step. Never waits, never loads. */
     Reading read(Place at);

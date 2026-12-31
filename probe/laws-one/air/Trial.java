@@ -39,6 +39,7 @@ public final class Trial {
             case "unloaded" -> {
                 for (String s : rest) Parts.unloaded(s);
             }
+            case "places" -> Places.run(rest[0], Integer.parseInt(rest[1]));
             case "chance" -> Parts.chance(Integer.parseInt(rest[0]));
             case "body" -> {
                 for (int i = 1; i < rest.length; i++) Parts.body(rest[i], Double.parseDouble(rest[0]));

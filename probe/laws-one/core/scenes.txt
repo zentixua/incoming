@@ -1,0 +1,40 @@
+A cave with one mouth and a side pocket, 19 kg of TNT
+   yes who stands in the mouth is thrown out, who is in the pocket much less: 8.2 and 0.4 m/s, the first now at x = 42
+   yes smoke came out by the mouth: 1.1 of 19 kg
+Methane under the roof of a stone room with a glass window; a lamp is switched, or not; or there is too little
+   yes 14 kg, spark: most pressure 15.2 kPa, panes left 0 of 8, stone gone 0
+   yes 14 kg, no spark: most pressure 3.4 kPa, panes left 8 of 8, stone gone 0
+   yes 3 kg, spark: most pressure 0.7 kPa, panes left 8 of 8, stone gone 0
+   yes 160 kg, spark: most pressure 5.1 kPa, panes left 8 of 8, stone gone 0
+The same laws, another fuel: a mist of 150 kg let go outside an open door, then lit
+      mist kg/m3: at the place 0.094, before the door 0.094, behind it 0.039; wind in the door [10.935590392861787, 0.15758347074121878, -1.3518653328108832]
+   yes it went in by the door before it was lit: 12.4 kg inside
+   yes the house is burst from within: 74 boards gone, most 16 kPa, then -5.3 kPa
+A fire in a shut stone room; the door is opened later
+      10 s: oxygen 83 %, wood 13498 kg, 575 K, 75.1 kPa
+      20 s: oxygen 74 %, wood 13495 kg, 672 K, 98.1 kPa
+      30 s: oxygen 66 %, wood 13492 kg, 745 K, 114.5 kPa
+      40 s: oxygen 56 %, wood 13488 kg, 878 K, 145.9 kPa
+      50 s: oxygen 41 %, wood 13481 kg, 1077 K, 196.9 kPa
+      60 s: oxygen 43 %, wood 13480 kg, 892 K, 156.0 kPa
+   yes shut in, it uses up its air and nearly dies; the open door wakes it: oxygen 43 %, burns 0.05 kg/s shut, 0.76 open
+Dust that makes a wall weigh a tenth, for a time; the same push on both
+   yes dusted boards fly further: 1 and 5 m
+Weight turned round in the middle of a house; nothing is told to look
+      crates in flight 0
+   yes the crate falls up and, when it ends, down: up at y = 5, after it at y = 1
+Cold first, then the blow; the same blow alone
+   yes the cold wall breaks more: 0 and 33 blocks
+Lead that burns: one line of data
+   yes it burns: 21 kg gone
+A guarded house beside the charge, and who is to blame for a fall
+   yes no block on the guarded side is lost: 125 of 125 there, 0 gone on the other side
+   yes every break has the player as its author: 125 breaks
+An island in the air as found; a torch beside it; then it is cut in two
+   yes nobody touched it: it stands: 190 blocks
+Ash on a roof: weight that nobody made a blow
+   yes the roof gives way under enough of it: pressed, bore 12072 Pa, bears 12000
+The account, and the same again
+   yes three gifts given in three orders end alike to the last digit: 5ad03960 1.831893558 | 5ad03960 1.831893558 | 5ad03960 1.831893558
+   yes kilograms given are found again: 18.000 kg given, 2.6e-10 off
+19 as asked, 0 not
