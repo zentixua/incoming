@@ -51,8 +51,6 @@ public final class Panes {
     private static final Logger LOG = LogUtils.getLogger();
     /** Blocks from a pane to open sky, along its face's way: under a balcony is still the street. */
     private static final int STREET = 8;
-    /** Chunks of one sweep looked through at a time; those that only wait for the wave are not counted, or a town a wave takes seconds to would be begun when it comes. */
-    private static final int AT_ONCE = 32;
     /** Panes written in one unit. */
     private static final int PORTION = 48;
     /** Ticks the glass found in a chunk serves other sweeps: a salvo asks for the same streets. */
@@ -74,16 +72,14 @@ public final class Panes {
     private record Went(List<Broken> list, boolean holds) {}
 
     private static final class Look {
-        /** Null once it is known what of it breaks: what waits for the wave keeps no shot of the world. */
-        @Nullable CompletableFuture<Glass> glass;
         /** Of its chunk. */
         final long key;
-        CompletableFuture<Went> broken;
+        final CompletableFuture<Went> broken;
         int written;
 
-        Look(long key, CompletableFuture<Glass> glass) {
+        Look(long key, CompletableFuture<Went> broken) {
             this.key = key;
-            this.glass = glass;
+            this.broken = broken;
         }
     }
 
@@ -145,7 +141,7 @@ public final class Panes {
     private int turn;
     private long cleared;
     /** Of those cheap ones that run, at most: a fall waits behind them. */
-    private static final int RUNNING = 16;
+    private static final int RUNNING = 48;
     private final List<CompletableFuture<?>> running = new ArrayList<>();
 
     public void sweep(ServerLevel level, Load.Field field, Cause cause) {
@@ -176,28 +172,14 @@ public final class Panes {
     }
 
     private boolean work(Sweep s) {
-        int looking = 0;
         for (int i = 0; i < s.looks.size(); i++) {
             Look l = s.looks.get(i);
-            CompletableFuture<?> waits = l.broken != null ? l.broken : l.glass;
-            if (waits.isCompletedExceptionally()) {
-                LOG.error("Glass of a chunk round {} is left: its law has failed", s.field.middle(), waits.exceptionNow());
+            if (l.broken.isCompletedExceptionally()) {
+                LOG.error("Glass of a chunk round {} is left: its law has failed", s.field.middle(), l.broken.exceptionNow());
                 s.looks.remove(i);
                 return true;
             }
-            if (l.broken == null) {
-                looking++;
-                if (!l.glass.isDone() || !free()) continue;
-                Glass g = l.glass.join();
-                l.glass = null;
-                l.broken = WorkBudget.background(() -> breaks(g, s.field, s.began, s.cause.may().breaks() && s.cause.may().falls()));
-                running.add(l.broken);
-                return true;
-            }
-            if (!l.broken.isDone()) {
-                looking++;
-                continue;
-            }
+            if (!l.broken.isDone()) continue;
             List<Broken> list = l.broken.join().list;
             if (s.broke.putIfAbsent(l.key, list) == null && l.broken.join().holds) s.holds.add(l.key);
             if (l.written >= list.size()) {
@@ -212,12 +194,15 @@ public final class Panes {
             write(s, l, list);
             return true;
         }
-        if (looking >= AT_ONCE || s.over() || !free()) return false;
+        if (s.over() || !free()) return false;
         ChunkPos c = s.next();
         CompletableFuture<Glass> glass = c == null ? null : glass(s.level, c.x, c.z);
         if (glass != null) {
-            s.looks.add(new Look(c.toLong(), glass));
-            if (!glass.isDone() && !running.contains(glass)) running.add(glass);
+            boolean falls = s.cause.may().breaks() && s.cause.may().falls();
+            // at once behind the look and not in the tick after it: far off a town of hundreds of chunks meets the wave within a second. What waits for the wave keeps no shot of the world
+            CompletableFuture<Went> broken = glass.thenCompose(g -> WorkBudget.background(() -> breaks(g, s.field, s.began, falls)));
+            s.looks.add(new Look(c.toLong(), broken));
+            running.add(broken);
         }
         return true;
     }
