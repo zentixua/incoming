@@ -459,7 +459,11 @@ public final class Fire {
             }
             case ROOMS -> {
                 // one room at a time
-                while (next < count) if (rooms.beside(this, burning.get(next++), sinceSlow)) return false;
+                while (next < count) {
+                    boolean any = rooms.beside(this, burning.get(next), sinceSlow);
+                    if (!rooms.reads()) next++;
+                    if (any) return false;
+                }
                 if (!rooms.end()) return false;
                 together = new Long2ObjectLinkedOpenHashMap<>();
                 start(Work.GATHER);

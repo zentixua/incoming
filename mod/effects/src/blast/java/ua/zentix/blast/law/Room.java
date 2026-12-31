@@ -4,12 +4,12 @@ import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleRBTreeMap;
-import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
+import ua.zentix.base.api.Indoors;
 import ua.zentix.destruction.law.Break;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Removals;
@@ -29,9 +29,9 @@ public final class Room {
     /** Heat of TNT with its afterburning in the room's air, J/kg (Cooper 1996), and air's γ - 1. */
     private static final double HEAT = 15e6, G1 = .4;
     /** Discharge through an opening, and the speed of the gases in it, m/s (est.). */
-    private static final double DISCHARGE = .6, OUT = 340;
-    /** Cells looked at, the nearest; what is further the gases leave for as for the open. */
-    private static final int LARGEST = 6000;
+    private static final double DISCHARGE = Indoors.DISCHARGE, OUT = 340;
+    /** Cells looked at, however great the charge: as many as lie within reach of the greatest wave in a hall six high, for further the world is not seen. */
+    private static final int LARGEST = 100_000;
     /** Thinner gases break nothing, kg/m³. */
     private static final double THINNEST = .002, THIN = pressure(THINNEST, 1);
     /** How high a roof is looked for, blocks. */
@@ -63,7 +63,7 @@ public final class Room {
     /** What the charge or its wave broke, and the share of the gases it lets by. */
     private final Long2DoubleOpenHashMap way = new Long2DoubleOpenHashMap();
     /** The covered air: a cell's number, and the cells by it. */
-    private final Long2IntOpenHashMap in = new Long2IntOpenHashMap();
+    private final Numbers in = new Numbers();
     private final LongArrayList air = new LongArrayList();
     /** What stands at each side of each cell: a cell's number, {@link #SOLID} or {@link #OPEN}. */
     private int[] next = new int[384];
@@ -75,6 +75,8 @@ public final class Room {
     /** Gas in each cell, kg of charge. */
     private double[] gas = new double[64];
     private Spaces spaces;
+    /** How far the covered air is followed. */
+    private Indoors indoors;
     private Cells cells;
 
     void clear() {
@@ -104,7 +106,6 @@ public final class Room {
     private void press(Cells world, double x, double y, double z, double kg, Removals hole, Long2DoubleOpenHashMap wave, Wave.Broken out) {
         clear();
         in.clear();
-        in.defaultReturnValue(-1);
         air.clear();
         gone.clear();
         walls.clear();
@@ -126,7 +127,8 @@ public final class Room {
         spread(x, sy == Charge.floor(y) ? y : sy + .05, z, kg, from, shares);
         for (int i = 0; i < shares.size(); i++) share += shares.getDouble(i);
         share = Math.min(1, share);
-        int most = (int) Math.min(LARGEST, kg * share / THINNEST);
+        indoors = Indoors.of(Math.min(LARGEST, kg * share / THINNEST));
+        int most = indoors.most;
         if (from.isEmpty() || most < 1) return;
         for (int i = 0; i < from.size(); i++) enter(from.getLong(i));
         fill(0, most);
@@ -411,6 +413,7 @@ public final class Room {
             }
             for (int i = 0; i < narrow.size(); i += 2) join(between, of[narrow.getInt(i)], of[narrow.getInt(i + 1)]);
             for (int i = 0; i < leaks.size(); i++) vent[of[leaks.getInt(i)]]++;
+            for (int i = indoors.sure; i < cells; i++) vent[of[i]] += indoors.opens;
             DoubleArrayList flying = new DoubleArrayList();
             IntArrayList off = new IntArrayList(), behind = new IntArrayList();
             for (Wall w : walls.values()) {
@@ -553,7 +556,7 @@ public final class Room {
             for (int i = 0; i < n; i++) {
                 for (double[] c : course) most[i] = Math.max(most[i], c[i]);
                 // gone into the open before the pressure has evened out over the space: a porch, a bridge; between the two (est.) it holds a part
-                top[i] = pressure(most[i], volume[i]) * Math.clamp(4 * volume[i] / (DISCHARGE * vent[i] * OUT) / evens(i) - 3, 0, 1);
+                top[i] = pressure(most[i], volume[i]) * Indoors.holds(volume[i], vent[i]);
             }
         }
 
@@ -711,7 +714,7 @@ public final class Room {
     }
 
     private void enter(long c) {
-        if (!in.containsKey(c)) {
+        if (in.get(c) < 0) {
             in.put(c, air.size());
             air.add(c);
         }
@@ -727,7 +730,11 @@ public final class Room {
                 int o = in.get(n);
                 if (o < 0) {
                     Stuff b = at(n);
-                    if (b.solid()) {
+                    if (b == Stuff.UNKNOWN && head >= Indoors.WHOLE) {
+                        // where the window ends a great cave does not
+                        o = OPEN;
+                        leaks.add(head);
+                    } else if (b.solid()) {
                         o = SOLID;
                         Wall w = walls.get(n);
                         if (w == null) walls.put(n, w = new Wall(n, b));

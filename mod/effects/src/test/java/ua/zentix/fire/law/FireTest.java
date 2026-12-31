@@ -452,15 +452,34 @@ class FireTest {
         assertEquals(Cell.Stage.BURNS, c.stage(), "dry again, it burns again");
     }
 
+    /** Smoke under the roof of a hall 10 high, in a corner far from 50 burning logs: how hot, and none at the floor. */
+    private static double smokeOf(int wide, int deep) {
+        Set<Long> logs = new HashSet<>();
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) for (int y = 0; y < 2; y++) logs.add(Place.key(wide / 2 - 2 + x, y, deep / 2 - 2 + z));
+        Fire f = new Fire((x, y, z) -> logs.contains(Place.key(x, y, z)) ? Stuff.LOG : x >= 0 && x < wide && z >= 0 && z < deep && y >= 0 && y < 10 ? Stuff.AIR : Stuff.STONE, c -> logs.remove(Place.key(c.x, c.y, c.z)), 1);
+        for (long k : logs) f.light(Place.x(k), Place.y(k), Place.z(k), 0);
+        double most = 0;
+        for (double t = 0; t < 14; t += Yard.STEP) {
+            f.step(Yard.STEP);
+            most = Math.max(most, f.smoke(1.5, 9.9, 1.5));
+            assertEquals(0, f.smoke(1.5, .5, 1.5));
+        }
+        return most;
+    }
+
+    /** A hall has smoke under its roof however large it is, the thinner the larger, and there is no size at which it goes at once. One too large to fill is the open air. */
     @Test
-    void aHallTooBigToFillHasGoodAirEverywhere() {
-        Yard y = new Yard();
-        for (int x = 0; x < 60; x++) for (int z = 0; z < 60; z++) for (int h = 0; h < 8; h++) if (h == 7 || x == 0 || z == 0 || x == 59 || z == 59) y.put(x, h, z, Stuff.STONE);
-        for (int x = 5; x < 55; x += 5) for (int z = 5; z < 55; z += 5) y.put(x, 0, z, Stuff.LOG);
-        Fire f = y.start(1);
-        for (int x = 5; x < 55; x += 5) for (int z = 5; z < 55; z += 5) f.light(x, 0, z, 0);
-        for (double t = 0; t < 20; t += Yard.STEP) f.step(Yard.STEP);
-        for (int x = 1; x < 59; x++) for (int z = 1; z < 59; z++) assertEquals(0, f.smoke(x + .5, 6.9, z + .5));
+    void aGreaterHallHasThinnerSmokeUntilThereIsNone() {
+        assertTrue(smokeOf(30, 30) > .15, "9000 m3: one who flies up there breathes it");
+        double last = 1, first = 0;
+        for (int side = 22; side <= 66; side += 2) {
+            double now = smokeOf(side, side);
+            if (first == 0) first = now;
+            else assertTrue(now <= last && last - now < .2 * first, side * side * 10 + " m3: " + now + " after " + last);
+            last = now;
+        }
+        assertEquals(0, last);
+        assertEquals(0, smokeOf(150, 150));
     }
 
     /** Poured fuel burns its time on stone, whatever rains on it, lies on slabs, falls with what held it and lights the floor it lies on. */

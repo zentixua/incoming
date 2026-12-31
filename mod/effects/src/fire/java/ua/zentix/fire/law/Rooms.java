@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Indoors;
 
 /**
  * Hot gas shut in under a roof, in two layers and not as a simulation of gas: the heat of what burns in a room against what its walls take and its
@@ -92,8 +93,8 @@ final class Rooms {
         }
     }
 
-    /** Places of air looked at for one room: a hall beyond it counts as open, its smoke never comes down to a head. */
-    private static final int MOST = 6000;
+    /** How much air is looked at for one room: a hall of as much is open air to its smoke, and one of more is not looked through. */
+    private static final Indoors INDOORS = Indoors.of(25_600);
     /** A place with nothing over it for this many blocks is under the sky. */
     static final int OVERHEAD = 12;
 
@@ -101,6 +102,8 @@ final class Rooms {
     private static final int KEPT = 10;
     /** Places let go of in one unit of work, about. */
     private static final int LEAVE = 20_000;
+    /** Places of a room looked round in one unit: a hall takes several. */
+    private static final int PART = 4000;
 
     private final Place place;
     private final Changes changes;
@@ -129,6 +132,11 @@ final class Rooms {
     private int seen, stay;
     /** The highest place asked for a roof. */
     private int high;
+    /** The room that is being read, the next of its places to look round, its leaves and grass, which let gas by and take its soot, and whether it is a hall only by another. */
+    private @Nullable Air reading;
+    private int look;
+    private LongOpenHashSet soft = new LongOpenHashSet(0);
+    private boolean byOther;
 
     Rooms(Place place, Changes changes, LongOpenHashSet pools) {
         this.place = place;
@@ -166,6 +174,7 @@ final class Rooms {
         airs.clear();
         kept.clear();
         seen = stay = 0;
+        reading = null;
         smoky = List.of();
         smoke = Smoke.NONE;
     }
@@ -233,9 +242,15 @@ final class Rooms {
         bare = new LongOpenHashSet();
     }
 
+    /** A room is read in part: {@link #beside} is asked again with the same cell. */
+    boolean reads() {
+        return reading != null;
+    }
+
     /** Looks at the rooms a burning cell stands beside; {@code dt}: seconds since the last search, for the soot. True if there was one it had not come by. */
     boolean beside(Fire fire, Cell b, double dt) {
-        boolean any = false;
+        boolean any = reading != null;
+        if (any && !read(fire, dt)) return true;
         for (int[] s : Fire.SIDES) {
             int x = b.x + s[0], y = b.y + s[1], z = b.z + s[2];
             long at = Place.key(x, y, z);
@@ -244,7 +259,10 @@ final class Rooms {
             // the order its flames and its soot are counted in goes by where it was entered
             if (a == null || a.places.getLong(0) != at || !holds(a)) {
                 if (!gas(place.at(x, y, z)) || !inside(x, y, z)) continue;
-                a = read(x, y, z);
+                any = true;
+                begin(x, y, z);
+                if (!read(fire, dt)) return true;
+                continue;
             }
             any = true;
             a.search = search;
@@ -289,21 +307,27 @@ final class Rooms {
         return n;
     }
 
-    private Air read(int x0, int y0, int z0) {
-        Air a = new Air();
+    private void begin(int x0, int y0, int z0) {
+        Air a = reading = new Air();
         a.read = changes.step();
         a.search = search;
-        boolean byOther = false;
-        blind = false;
+        look = 0;
+        byOther = blind = false;
         high = Integer.MIN_VALUE;
-        // leaves and grass let gas by and take its soot
-        LongOpenHashSet soft = new LongOpenHashSet(0);
+        soft = new LongOpenHashSet(0);
         claim(a, Place.key(x0, y0, z0), x0, y0, z0);
+    }
+
+    /** Reads a part of the room begun; true: all of it is read, and filled. */
+    private boolean read(Fire fire, double dt) {
+        Air a = reading;
         // those behind the one looked at are still to be
-        for (int i = 0; i < a.places.size() && !a.hall; i++) {
+        for (int end = look + PART; look < a.places.size() && !a.hall; look++) {
+            if (look == end) return false;
+            int i = look;
             long at = a.places.getLong(i);
             int ax = Place.x(at), ay = Place.y(at), az = Place.z(at);
-            boolean hall = i + 1 >= MOST;
+            boolean hall = i + 1 >= INDOORS.most;
             for (int[] d : Fire.SIDES) {
                 int x = ax + d[0], y = ay + d[1], z = az + d[2];
                 long key = Place.key(x, y, z);
@@ -334,7 +358,9 @@ final class Rooms {
         for (int i = 0; i < a.places.size() && !a.pools && !pools.isEmpty(); i++) a.pools = pools.contains(a.places.getLong(i));
         a.cells = new Cell[a.hall ? 0 : a.beside.size()];
         kept.add(a);
-        return a;
+        reading = null;
+        if (!a.hall) fill(fire, a, dt);
+        return true;
     }
 
     private void claim(Air a, long key, int x, int y, int z) {
@@ -345,6 +371,8 @@ final class Rooms {
 
     /** Its heat by what burns round it now, and the soot of it. */
     private void fill(Fire fire, Air a, double dt) {
+        double far = INDOORS.open(a.places.size()), holds = far > 0 ? Indoors.holds(a.places.size(), far) : 1;
+        if (holds <= 0) return;
         Flames flames = new Flames(fire);
         int next = a.pools ? 0 : a.places.size();
         for (int i = 0; i < a.cells.length; i++) {
@@ -354,9 +382,9 @@ final class Rooms {
             if (c != null) flames.add(c);
         }
         for (; next < a.places.size(); next++) pool(fire, a, next, flames);
-        double takes = .1 * a.walls + 1.5 * a.openings + 1, heat = Math.min(1.2, flames.all / takes);
+        double takes = .1 * a.walls + 1.5 * (a.openings + far) + 1, heat = holds * Math.min(1.2, flames.all / takes);
         double from = a.y1 + 1 - Math.clamp(heat * 1.5, .1, .92) * (a.y1 + 1 - a.y0);
-        a.room = new Room(from, heat, Math.min(1.2, flames.spread / takes), flames.by);
+        a.room = new Room(from, heat, holds * Math.min(1.2, flames.spread / takes), flames.by);
         now.add(a);
         double soot = dt * .02 * heat;
         for (int i = 0; i < a.cells.length; i++) {
