@@ -49,6 +49,7 @@ lab even even end=1                     # an even wind stays even across every e
 lab mirror mirror                       # a town in the wind and its mirror image (.07 of the fastest air apart)
 lab hour hour minutes=0 haze=20 dt=8 finest=5   # an evening's haze leaves the air and the store in ten quiet minutes, and the account of all matter closes (1 %)
 lab calm calm                           # lumps of a great cloud at rest smooth by their law (.0002 off)
+lab within within                       # the eye in a fireball and dense dust, or right before its face: all rays tell one veil (dots 30 of 255 darker, or 6 % of the picture, when a ray's first sample counted whole before the face)
 lab sunny sunny                         # the sun in the zenith is on all of a cloud's upper half (.8 of the top's light at least)
 lab brink brink                         # no line in smoke before the edge of the drawn land (steps by .2 of 255, 1.6 where rays are not joined over it)
 lab rim rim                             # the outline of a cloud that goes faster than its gas is no stairs (17 % of it over half a pixel off a smooth line, 32 where the window counts rays plainly)

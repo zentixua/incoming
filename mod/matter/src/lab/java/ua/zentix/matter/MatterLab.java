@@ -70,6 +70,8 @@ public final class MatterLab {
     float[] turf = {.12f, .19f, .055f};
     /** Of the air, 1/m. */
     float haze = 1e-4f;
+    /** A picture of a cloud that is not the engine's (light, transmittance) and where it stands, as the game's fireball; 0: none. */
+    int among; float[] places;
     /** Lights among the matter that no picture shows as balls. */
     List<MatterPicture.Ball> lamps = List.of();
     final List<BufferedImage> sheet = new ArrayList<>();
@@ -141,7 +143,7 @@ public final class MatterLab {
         if (flat > 0) { float[] d = new float[width * height]; java.util.Arrays.fill(d, flat); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, dist); GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, 0, width, height, GL11C.GL_RED, GL11C.GL_FLOAT, d); }
         if (was == null || relight) engine.picture.shine(light.to[0], light.to[1], light.to[2], ball == null ? lamps : List.of(ball));
         engine.picture.draw(new MatterPicture.View(ex, ey, ez, r, before, (float) (2 * Math.tan(Math.toRadians(c[6] / 2)) / (height / 2.)), light.sun, light.sky, new float[]{.62f, .5f, .37f},
-                new float[]{haze, .2f * haze, 0, 1 / 1200f}, light.horizon, null, 1, new float[3], seconds, n), new MatterPicture.Behind(dist, 0, 0, 0, new MatterPicture.Open(open, world.x0, world.floor, world.z0, 0, 0, 0, 1), 0, null, null), screen);
+                new float[]{haze, .2f * haze, 0, 1 / 1200f}, light.horizon, null, 1, new float[3], seconds, n), new MatterPicture.Behind(dist, 0, 0, 0, new MatterPicture.Open(open, world.x0, world.floor, world.z0, 0, 0, 0, 1), among, places, null), screen);
         if (flat > 0) return null;
         if (!read) return null;
         scene(1, ex, ey, ez, r);

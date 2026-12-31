@@ -266,7 +266,7 @@ engine), when the player goes to another world or leaves, and when the engine is
   16 pixels tall: under water, matter close to a surface seen at a slant divides with a blurred edge. With a shader
   pack and in camera feeds such blocks hide the matter, as every effect of the layer (`client-fx-passes.md`).
 - **A cloud that is not the engine's, with the engine's gas inside it** (the nuclear fireball). Rays go on through it and keep what they had met when they came to its face (`stops`, `met` in `march.csh`;
-  `face.glsl`), as at a flame; `beforeFace` in `composite.csh` takes the mean of the rays around. The front volume cannot divide there: a slice of it is a third of its distance deep and sixteen
+  `face.glsl`), as at a flame; `beforeFace` in `composite.csh` takes the mean of the rays around. A step of a ray ends at a flame or a face, and nothing is before one the eye stands in: a sample counts for its whole step, and one that chance put before the face told all the smoke behind it, dark dots over a flash (`run.sh within`). The front volume cannot divide there: a slice of it is a third of its distance deep and sixteen
   pixels wide, and it knows no fire, so smoke before a white ball changed its strength at the edge of the engine's fire inside, a disc within a disc. Rays that end at the face, some by chance while the
   ball gives way, are worse: the picture sparkled for a tenth of a second and far land showed through the ball. A flare in the eye is dimmed only by what stands before such a ball (`fx.fsh`, `closed`).
   The volume has 37 slices, to 15.6 km: past the last everything stands before everything, and with 32 (4 km) a burst seen from ten kilometres had its dark column over its ball.
