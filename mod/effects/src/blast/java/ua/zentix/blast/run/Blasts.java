@@ -226,7 +226,7 @@ public final class Blasts {
         // after destruction's table, which this one is made of
         bus.addListener(EventPriority.LOW, (TagsUpdatedEvent e) -> Matter.forget());
         bus.addListener(EventPriority.LOW, (DataMapsUpdatedEvent e) -> Matter.forget());
-        bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background(() -> {
+        bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background("blast", () -> {
             Blast.warm();
             return null;
         }));
@@ -516,7 +516,7 @@ public final class Blasts {
                 CompletableFuture<Blast> answer = new CompletableFuture<>();
                 Crafts crafts = Crafts.round(level, at, w.kg, d.pierced(), w.crater());
                 all.add(new Counted(w, left, seen, crafts, answer));
-                laws.add(() -> WorkBudget.background(() -> {
+                laws.add(() -> WorkBudget.background("blast", () -> {
                     Direction into = d.into();
                     Cells there = new Sections(left, within), open = holes.isEmpty() ? there : new Sections(pierced, within);
                     // the shaft a body has made in what it stands in is its way in, not a hollow: behind the face all is as it was
@@ -622,7 +622,7 @@ public final class Blasts {
         Crafts crafts = known != null ? known : Crafts.round(level, at, kg, List.of(), w.crater());
         Cells cracks = g.cracks(level, at, waiting(level) > 0);
         Shown.Seen seen = seen(left, (a, b, c) -> Matter.of(left.at(a, b, c)), at, kg);
-        CompletableFuture<Blast> laws = WorkBudget.background(() -> {
+        CompletableFuture<Blast> laws = WorkBudget.background("blast", () -> {
             Cells cells = Worn.of(new Sections(left, box), cracks);
             Blast big = new Blast();
             big.run(cells, at.x, at.y, at.z, kg, 0, grounded(cells, at) ? -1 : 0, 0, w.crater());

@@ -423,9 +423,9 @@ final class Waves {
     /** Crests, m, from which down such an eye keeps the drawn bank under it, whole at the lower (est., by how much dust a wall leaves: ten metres high about one optical depth). */
     private static final double HIGH = 15, LOW = 11, OUT = 1.1, WHOLE = 1.8;
     /** By so many metres it then counts as farther off ({@code FARTHER} in {@code rolling.glsl}): past the last of what the bank does otherwise by the eye. */
-    private static final float FARTHER = 500;
-    /** That of the front {@link #roll} told of last, for an eye there. */
-    float away(float x, float y, float z) { return shown == null ? 0 : FARTHER * (float) aloft(shown, x, y, z); }
+    static final float FARTHER = 500;
+    /** {@link #aloft}, 0 to 1, of the front whose land {@link #landAt} told of last: the one with the drawn bank, and after it has let go that whose dust still lies there. It leaps where another front takes its place or the last one is gone. */
+    float over(float x, float y, float z) { return ground == null || !ground.law.throwing() ? 0 : (float) aloft(ground, x, y, z); }
     private static double aloft(Wave of, float x, float y, float z) {
         double from = Math.hypot(x - of.x, z - of.z); if (from >= of.outer) return 0; int i = Math.clamp((int) ((x - of.x + of.outer) / of.cell), 0, of.side - 1), j = Math.clamp((int) ((z - of.z + of.outer) / of.cell), 0, of.side - 1); double crest = at(of.law, of.law.top(), from), aloft = aloft(y, of.land(i, j), crest);
         return aloft <= 0 ? 0 : aloft * gentle(of.country.floor, of.level, of.side, of.cell, (x - of.x + of.outer) / of.cell, (z - of.z + of.outer) / of.cell, crest);

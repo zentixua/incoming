@@ -133,9 +133,11 @@ public final class WorkBudget {
     /**
      * Counts on a shared thread; give it a {@link BlockWindow.Shot}, never a level. Take the answer up on the server thread
      * ({@code thenAcceptAsync(…, server)}), and check {@link BlockWindow.Shot#current} before acting on it.
+     *
+     * @param kind whose work it is: kinds go by turns, however much one of them has asked for
      */
-    public static <T> CompletableFuture<T> background(Supplier<T> task) {
-        return CompletableFuture.supplyAsync(task, Lanes.LAWS);
+    public static <T> CompletableFuture<T> background(String kind, Supplier<T> task) {
+        return CompletableFuture.supplyAsync(task, r -> Lanes.law(kind, r));
     }
 
     /**
