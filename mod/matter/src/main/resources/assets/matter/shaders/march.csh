@@ -516,7 +516,7 @@ void main() {
                 // one edge for the whole front: near the eye the cells' dust ran out before the line on which the drawn roll begins, and the bank stood broken where the one takes over from the other
                 if (CREST.x > 0.) e0 *= mix(1., smoothstep(-7., 5., ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy) - .025 * ROLL.w + 2. * nz), max(waved(a), step(distance(EYE.xz + d.xz * s, ROLL.xy), ROLL.z + .08 * ROLL.w)) * (1. - roll_.y) * (1. - TROD));
                 // presentation: where the ground comes near the layer's top there is little dust over it, and it thins out: as thick up to its end it lay on a hill's side with a cut edge
-                float thin_ = clamp((land_ + 1.2 * CREST.x - soil_) / (.9 * CREST.x), 0., 1.);
+                float thin_ = clamp((land_ + 1.2 * CREST.x - soil_) / (.9 * max(CREST.x, 1.)), 0., 1.);
                 told_.y *= 1. - roll_.y; e0 = mix(e0, min(max(fl.w, e) * 12., THICKS) * max(roll_.x, 0.) * thin_ * thin_, roll_.y); nz *= 1. - roll_.y;
                 // whose light is the bank's: the roll's, and by a chance that of the wave's own dust on it (one light, below). On the face it is read over the crest: a dense wall's own cells keep little of the sky, and it stood beside the roll as a black one
                 // Behind the crest it is so only far off: round an eye that the front has passed the murk keeps its own light, or it was slate black there
