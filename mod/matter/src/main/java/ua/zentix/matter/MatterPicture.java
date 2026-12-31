@@ -581,13 +581,13 @@ public final class MatterPicture {
 
     private void prepareLight(int n) {
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, e.live);
-        look.use(); look.i("OFS", 0); look.i("HIGH", late); look.i("GREAT", e.great() ? 1 : 0); MatterGl.read(1, e.a); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.write(0, looks, MatterGl.RGBA16F); over(n * 27); MatterGl.mark("look");
+        look.use(); look.i("OFS", 0); look.i("HIGH", late); look.i("GREAT", e.great() ? 1 : 0); grownCaps(look, skins[1]); MatterGl.read(1, e.a); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.write(0, looks, MatterGl.RGBA16F); over(n * 27); MatterGl.mark("look");
         e.air(light, 0); pages(light); GL20C.glUniform3fv(light.at("SUN"), sun);
         light.i("HIGH", late); light.i("DARK", e.great() ? 1 : 0); light.i("WAS", Double.isNaN(from) ? late : late ^ 1);
         GL20C.glUniform2f(light.at("LIFE"), pairs[0].turns.ended, (float) pairs[0].turns.second());
         MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, carried[4]);
         MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
-        MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow); MatterGl.read(11, e.m); hot(light); e.lobes(light); GL20C.glUniform4fv(light.at("DRAWN"), drawn);
+        MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow); MatterGl.read(11, e.m); hot(light); e.lobes(light); grownCaps(light, skins[1]); GL20C.glUniform4fv(light.at("DRAWN"), drawn);
         light.f("DAYLIT", day); light.i("LAMPS", lamps == null ? 0 : 1); if (lamps != null) { light.f("DAY", lamps.day); light.f3("EYE", lampsEye[0], lampsEye[1], lampsEye[2]); light.f4("OPENAT", lamps.x, lamps.y, lamps.z, 1); light.f3("OPENWRAP", lamps.wx, lamps.wy, lamps.wz); MatterGl.read(3, lamps.texture); }
     }
 
@@ -805,6 +805,9 @@ public final class MatterPicture {
         return to;
     }
 
+    /** Gives a program {@link #ease}: the march, which takes the knobs' light away there, the nodes, which light the gas's own lobes in its place, and what the cells show there. */
+    private static void grownCaps(MatterGl.Program q, float[] skin) { float[] ease = ease(skin); for (int i = 0; i < 2; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]); q.f4("YOUNGEST", skin[0], skin[1], skin[2], skin[3]); }
+
     /** What goes over to {@code to}: whole in a picture without a past, else by {@code times} its own time. */
     static float eased(float was, float to, boolean fresh, float times) { return fresh ? to : was + (to - was) * (float) (1 - Math.exp(-times)); }
 
@@ -842,7 +845,7 @@ public final class MatterPicture {
             GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); GL20C.glUniform3fv(q.at("AIRS"), round(v.round)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, places[0]); MatterGl.read(6, places[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, places[2]); MatterGl.read(11, places[3]);
             bodies(q, share, v); q.f("HARD", s.hard);
-            float[] ease = ease(at(skins[1], skins[0], 1 - share, MatterEngine.SKIN)); for (int i = 0; i < 2; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]);
+            grownCaps(q, at(skins[1], skins[0], 1 - share, MatterEngine.SKIN));
             q.f("SLOPE", KNOB * (night > 0 ? 1 : s.hard));
             if (!f) { float[] land = e.landAt(shown); q.f4("LANDS", land[0], land[1], land[2], land[3]); q.f("BARE", land[4]); float over = e.over(); s.veils = eased(s.veils, over, s.fresh || v.before == null, v.seconds); q.f("VEILS", s.veils); MatterGl.reads(14, e.landOf()); grains.tell(q); float tops = ROLLS ? e.tops(shown) : 0; float[] ceiling = tops <= 0 ? NO_CEILING : MatterEngine.ceiling(tops); q.f2("CEILING", ceiling[0], ceiling[1]); float[] sprays = roll == null ? NO_SPRAY : e.sprays(roll[2]); q.f("SPRAY", sprays[sprays.length - 1]); if (sprays[sprays.length - 1] > 0) GL20C.glUniform4fv(q.at("SPRAYS"), java.util.Arrays.copyOf(sprays, sprays.length - 1)); if (roll == null) q.f2("CREST", 0, 0); else { q.f4("ROLL", roll[0], roll[1], roll[2], roll[3]); q.f2("CREST", roll[4], roll[5]); q.f2("FIELD", roll[7], roll[8]); q.f("TROD", roll[6]); q.f("DRAWS", roll[9]); q.f("FARTHER", Waves.FARTHER * over); float[] c = Waves.scales(roll, v.eyeX, v.eyeZ); q.f2("SCALE", c[0], c[1]); q.f4("GREATER_", c[2], c[3], c[4], c[5]); q.f4("FROM_", c[6], c[7], c[8], c[9]); } }
             q.f("DETAIL", detail); if (!f && asked) {
