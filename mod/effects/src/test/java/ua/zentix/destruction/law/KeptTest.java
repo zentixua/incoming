@@ -156,6 +156,61 @@ class KeptTest {
         assertTrue(ground.walked < 4L * asked, ground.walked + " blocks gone over for " + asked);
     }
 
+    /**
+     * A block out of a cave's wall is no matter to roofs far off, each block of which hangs under its own rock: a look along them went over 120,000 blocks for it, half a second, and found that all stands. Where it ends the
+     * roof is held by what it goes on to.
+     */
+    @Test
+    void aLookIntoACaveEndsNearTheHole() {
+        Town t = Buildings.caves();
+        int looks = 0;
+        for (int x = 50; x < 110; x += 7) for (int z = 50; z < 110; z += 9) for (int y = 20; y < 50; y += 5) {
+            if (!t.at(x, y, z).solid() || t.at(x, y - 1, z).solid()) continue;
+            looks++;
+            Frame f = look(t, x, y, z);
+            assertTrue(f.n < 15_000, f.n + " blocks looked at for one at " + x + " " + y + " " + z);
+            f.remove(x, y, z);
+            for (int k = 0; k < 40 && f.step(.05); k++) {}
+            assertEquals(0, f.loose.size() + f.crushed.size(), "fell for one at " + x + " " + y + " " + z);
+        }
+        assertTrue(looks > 20, looks + " looks");
+    }
+
+    /** What falls through a hole in a cave's roof lands on its floor: that is looked at though the way to it along the roof is long, and though grass grows on it. */
+    @Test
+    void theFloorUnderAHoleInACaveIsLookedAt() {
+        for (Stuff on : new Stuff[]{Stuff.AIR, Stuffs.PLANT}) {
+            Town t = new Town();
+            t.ground = Stuffs.ROCK;
+            // two caves one over the other, 100 wide, a floor two thick between them
+            t.box(0, 0, 0, 99, 9, 99, Stuff.AIR).box(0, 10, 0, 99, 11, 99, Stuffs.ROCK).box(0, 12, 0, 99, 19, 99, Stuff.AIR).box(-9, 20, -9, 108, 26, 108, Stuffs.ROCK);
+            t.box(-9, 0, -9, -1, 19, 108, Stuffs.ROCK).box(100, 0, -9, 108, 19, 108, Stuffs.ROCK).box(0, 0, -9, 99, 19, -1, Stuffs.ROCK).box(0, 0, 100, 99, 19, 108, Stuffs.ROCK);
+            t.set(50, 12, 50, on);
+            Frame f = look(t, 50, 20, 50);
+            assertTrue(f.at(50, 11, 50) >= 0, "the floor under " + on.name());
+        }
+    }
+
+    /** What notes are written into goes from one question to the next: it must come back empty. */
+    @Test
+    void notesOfOneQuestionAreNoneOfTheNext() {
+        Town caves = Buildings.caves(), paved = Buildings.paved();
+        Frame.Ground fresh = new Frame.Ground(paved);
+        Scratch room = new Scratch();
+        for (Town t : new Town[]{caves, paved}) {
+            Frame.Ground ground = new Frame.Ground(t).in(room);
+            for (int x = 60; x < 90; x++) for (int z = 60; z < 90; z++) for (int y = 0; y < 20; y++) {
+                byte is = ground.what(x, y, z);
+                boolean roof = ground.roof(x, y, z);
+                if (t != paved) continue;
+                assertEquals(fresh.what(x, y, z), is, "at " + x + " " + y + " " + z);
+                assertEquals(fresh.roof(x, y, z), roof, "at " + x + " " + y + " " + z);
+            }
+            ground.done();
+        }
+        assertTrue(!room.pages.isEmpty(), "no page came back");
+    }
+
     /** Every new look has in it what went before it: a long fall asks beside each place once, for asked again it answers nothing new, in the same order. */
     @Test
     void aPlaceAskedAgainAnswersNothingNew() {

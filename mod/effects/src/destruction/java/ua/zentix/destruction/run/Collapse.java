@@ -733,7 +733,7 @@ public final class Collapse {
 
                 @Override
                 public boolean loosened(int x, int y, int z) {
-                    return torn.contains(key(x, y, z));
+                    return !torn.isEmpty() && torn.contains(key(x, y, z));
                 }
 
                 @Override
