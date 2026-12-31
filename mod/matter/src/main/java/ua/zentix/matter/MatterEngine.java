@@ -258,8 +258,8 @@ public final class MatterEngine {
         int x = 8 * PAD, y = 8 * PAD, z = (slots + 63) / 64 * PAD, f = MatterGl.RGBA16F; List<int[]> all = new ArrayList<>();
         for (int i = 0; i < 7; i++) all.add(new int[]{f, x, y, z});
         all.add(new int[]{MatterGl.R32F, x, y, z}); for (int i = 0; i < 2; i++) all.add(new int[]{GL11C.GL_RGBA8, x, y, z});
-        int k = MatterPicture.NODES; for (int i = 0; i < 14; i++) all.add(new int[]{f, 8 * k, 8 * k, (slots + 63) / 64 * k});
-        all.add(new int[]{f, x, y, 2 * z}); for (int i = 0; i < 7; i++) all.add(new int[]{f, 8 * k, 8 * k, 2 * ((slots + 63) / 64) * k});
+        int k = MatterPicture.NODES; for (int i = 0; i < 10; i++) all.add(new int[]{i < 4 ? f : GL11C.GL_RGBA16, 8 * k, 8 * k, (slots + 63) / 64 * k});
+        all.add(new int[]{f, x, y, 2 * z}); for (int i = 0; i < 6; i++) all.add(new int[]{i < 4 ? f : GL11C.GL_RGBA16, 8 * k, 8 * k, 2 * ((slots + 63) / 64) * k});
         MatterGl.forgetErrors(); boolean more = true;
         for (int i = 0; i < most && more; i++) more = MatterGl.stock(all.toArray(new int[0][]));
         MatterGl.check("the volumes of " + slots + " bricks"); return !more;
@@ -1078,7 +1078,7 @@ public final class MatterEngine {
             add(Costs.MATTER, () -> matter(d));
             for (int k = 1; k < 3; k++) { int pass = k; add(pass == 1 ? Costs.SECOND : Costs.THIRD, () -> transport(pass)); }
             add(Costs.GIVE, () -> give(d));
-            works.add(new Works.Work(Costs.CARRY, costs.of(Costs.CARRY), () -> { if (total > 0) { show(); picture.carry(d, dt, waves); } else picture.clear(); steps++; time += d; gusts.pass(d, law.windX, law.windZ); givers.pass(d, law.windX, law.windZ); }, false));
+            works.add(new Works.Work(Costs.CARRY, costs.of(Costs.CARRY), () -> { if (total > 0) { show(); picture.carry(d, dt, waves); } steps++; time += d; gusts.pass(d, law.windX, law.windZ); givers.pass(d, law.windX, law.windZ); }, false));
             if (i == n - 1 && picture.grains.on()) for (int l = 0; l < Grains.LEVELS; l++) { int level = l; add(Costs.GRAINS, () -> picture.grains.gather(level)); }
             add(Costs.VELOCITY, () -> velocity(next)); add(Costs.PRESSURE, this::pressure); add(Costs.AVERAGE, () -> { average(u, 1); aprons(u, LAST); measure(next); });
         }

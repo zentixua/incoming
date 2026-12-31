@@ -24,7 +24,7 @@ uniform vec4 JIT;                                               // place of the 
 uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
 // The time shown lies between two solutions, the first and the second of what follows: seconds since each was solved (the second: below 0 until its time); how far the detail's turn
 // went on since; the half of the volumes each has. MIX.x: the share of the second; MIX.y: phases of the detail that began again between them, a bit each.
-uniform vec2 AGES, MIX; uniform vec4 GOS; uniform ivec2 HALVES;
+uniform vec2 AGES, MIX; uniform ivec2 HALVES;
 uniform vec3 BOX0, BOX1;                                        // all the matter
 uniform int LIGHTS;                                             // fires, flashes and lamps among the matter
 #ifdef NIGHT
@@ -56,6 +56,8 @@ uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
 #define TILE
 #include tile
 #include detail
+#include parcel
+const float MEET = .35;                    // cells to each side of where two parcels meet in which a sample may be in either
 #if defined(VAST) && !defined(FRONT)
 #include grained
 #define FIELDS
@@ -334,7 +336,6 @@ void main() {
     // Of the solution seen; by name, for read by index they cost a card more, and asked for each time
 #define high (two ? HALVES.y : HALVES.x)
 #define age (two ? AGES.y : AGES.x)
-#define go (two ? GOS.y : GOS.x)
 #define night NEARC.w
 #define SEEN (int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8)
     int b = -1, i = 0, nn = 0;
@@ -399,7 +400,7 @@ void main() {
             float foot_ = footed(held, fract(j + float(i) * .32471)); bool by_ = foot_ < 1e8 && held.y > min(land_, soil_) - max(4., .2 * CREST.x) && ROLL.z - distance(held.xz, ROLL.xy) < 5. * RISES;      // not under the ground: where the land is beyond the view's reach nothing hid it there
             if (foot_ < 1e8 && !by_) { held.y = min(held.y, foot_); held.xz -= normalize(held.xz - ROLL.xy) * 120. * fract(j + float(i) * .7549); h = finest(0, held); READ(1); if (h < 0) { s += most - st; continue; } as_ = false; }
 #endif
-            int n_ = as_ ? br[h].par : h; vec3 lc = (nodeOf(n_, high) + cellsOf(n_, held) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
+            int n_ = as_ ? br[h].par : h; vec3 lc = (nodeOf(n_, high) + cellsOf(n_, held) * .5) * NODES; vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
             vec3 gone = abs(fl.xyz * age) / CELL[br[n_].org.w]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
             float cell = CELL[br[h].org.w].x * (as_ ? 2. : 1.); bool empty_ = fl.w * cell < 1e-5 && room > 1. && !as_;
 #ifdef FRONT
@@ -433,8 +434,13 @@ void main() {
 #if !defined FRONT && !defined VAST
             li.x += 1e-5 * size_;                               // nothing to the eye: used here, size_ lets the compiler do with 96 registers and not 112 (registers.py)
 #endif
-            // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
-            bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
+            // the parcel of lumps the sample lies in, and from its place to that in the noise (parcel.glsl): of the two a node round it knows the nearer, and close to where they meet either, by chance
+            vec4 c0; {
+                vec3 chance = fract(j * vec3(7.31, 13.77, 29.13) + float(i) * vec3(.7549, .5698, .4302)), at_ = cellsOf(n_, held); ivec3 q_ = clamp(ivec3(floor((at_ + 1.) * .5 + chance)), ivec3(0), ivec3(9)), t_ = nodeTexel(n_, q_);
+                vec3 off = (at_ - vec3(q_) * 2. + 1.) * CELL[br[n_].org.w]; float u_ = CELL[br[n_].org.w].x; c0 = texelFetch(C0, t_, 0); vec3 a_ = off - c0.xyz, b_ = off - texelFetch(Q0, t_, 0).xyz; READ(3);
+                bool other = dot(b_, b_) - dot(a_, a_) < (2. * fract(j + float(i) * .61803) - 1.) * MEET * u_ * 2. * distance(a_, b_); if (other) a_ = b_;
+                vec4 l_ = other ? texelFetch(Q1, t_, 0) : texelFetch(C1, t_, 0); a_.y *= 1. - l_.w; c0.xyz = l_.xyz * (65535. / FAR_P * u_) + a_ - (EYE + d * s);
+            }
             float heat = 0., k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
 #ifdef VAST
             float vast_ = great(size_, EYE + d * t, dust_);
@@ -471,14 +477,6 @@ void main() {
                 bool drawn = roll_.x > 0. && fract(j + float(i) * .32471) + 1e-4 <= roll_.y && vast_ <= 0.;
 #else
                 const bool drawn = false;
-#endif
-                // where the flow has drawn its lumps out the pair that is renewed soon stands in
-#ifndef NOSHORT
-#ifdef QUICK
-                c0.w = 2.;                                      // checks: that pair everywhere
-#endif
-                if (c0.w > 1. && (!drawn || s < 8.) && fract(j + float(i) * .75488) < c0.w - 1.) {
-                    vec4 c1 = textureLod(Q0, now_, 0.); READ(1); if (fract(j + float(i) * .61803) < smoothstep(0., 1., c1.w)) { c1 = textureLod(Q1, now_, 0.); READ(1); } c0.xyz = c1.xyz; }
 #endif
                 vec3 x0 = EYE + d * s + c0.xyz;
 #ifdef VAST

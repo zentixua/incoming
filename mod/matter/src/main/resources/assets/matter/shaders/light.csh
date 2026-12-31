@@ -17,9 +17,6 @@ float pale = 1.;                            // what matter takes of the sky's li
 layout(binding = 8) uniform sampler3D LIT;
 layout(binding = 9) uniform sampler3D GLOWN;
 layout(binding = 10) uniform sampler3D FLOWN;
-layout(binding = 5) uniform sampler3D C0;
-layout(binding = 6) uniform sampler3D C1;
-layout(binding = 7) uniform sampler3D Q1;
 struct Ball { vec4 p, c; };                 // place and radius; brightness, and the share of it that never leaves the smoke round it, and 128 times how far it is a core within a rolled cap, 1 to 2 how far that has gone out (MatterPicture.Ball.core)
 layout(std430, binding = 5) buffer Seen { uint seen[]; };          // densest matter of each eighth of a brick, as float bits
 layout(std430, binding = 6) readonly buffer Balls { ivec4 nBall; Ball ball[]; };
@@ -35,7 +32,6 @@ uniform int LAMPS;                                           // 1: some shine th
 uniform int DARK;                           // 1, where the march is VAST: matter darker than a dust of .7 takes more of the sky's light, in small cells; 0: as much as that dust does
 uniform vec3 EYE;
 uniform vec3 SUN;
-uniform vec2 LIFE;                  // turns of the long-lived pair's phases so far; how much of the second phase shows (Turns)
 uniform int TURN;                           // whose turn it is to look at the sky and the ground again, 0 to 3; -1: every node's
 #define LIVE 4
 #include live
@@ -243,10 +239,7 @@ void main() {
         warm += in_ * (290. + (CORE[b].x - 290.) * pow(clamp(hot / max(look.w, 1e-9) / (CORE[b].y * (1. + look.w / LOADED)), 0., 1.), mix(YOUNG, 1., CORE[b].z))); of += in_; out_ *= 1. - in_;
     }
     if (of > 0.) low = mix(warm * fiery(pos(bi, c)) / of / HOTTEST, low, out_);
-    vec3 y;
-    if (mod(LIFE.x, 2.) < .5) { y = texelFetch(C1, nodeTexel(bi, q), 0).xyz; } else { y = texelFetch(C0, nodeTexel(bi, q), 0).xyz; } READ(1);
-    vec3 lump = pos(bi, c) + y; lump.y += drawn(lump, 0, mod(LIFE.x, 2.) < .5 ? 1 : 0);
-    imageStore(LIGHT, to, vec4(sun, sky, moment(lump, h.x, widths(texelFetch(Q1, nodeTexel(bi, q), 0).w).x, LIFE), low));
+    imageStore(LIGHT, to, vec4(sun, sky, 0., low));
     imageStore(GLOW, to, vec4(glow, size));
     imageStore(FLOW, to, vec4(velAt(U, bi, c), m)); READ(3);
 #ifdef COUNT

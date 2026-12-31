@@ -29,7 +29,7 @@ final class LabState {
     private static Part[] parts(MatterEngine e) {
         int h = GL30C.GL_HALF_FLOAT, c = GL11C.GL_RGBA;
         return new Part[]{new Part(e.u, c, h, 8), new Part(e.m, c, h, 8), new Part(e.p, GL11C.GL_RED, GL11C.GL_FLOAT, 4), new Part(e.a, c, GL11C.GL_UNSIGNED_BYTE, 4), new Part(e.page, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_SHORT, 2),
-            new Part(e.picture.carried[0], c, h, 8), new Part(e.picture.carried[1], c, h, 8), new Part(e.n, c, h, 8), new Part(e.picture.carried[2], c, h, 8), new Part(e.picture.carried[3], c, h, 8), new Part(e.picture.carried[4], c, h, 8)};
+            new Part(e.picture.carried[0], c, GL11C.GL_UNSIGNED_SHORT, 8), new Part(e.picture.carried[1], c, GL11C.GL_UNSIGNED_SHORT, 8), new Part(e.n, c, h, 8), new Part(e.picture.carried[2], c, h, 8)};
     }
 
     /** Layers of the texture that belong to the levels in use: a state of the usual levels is the same whatever others there may be. */
@@ -49,7 +49,7 @@ final class LabState {
             for (Brick b : e.grid.at) { o.writeBoolean(b != null); if (b != null) for (int v : new int[]{b.level, b.x, b.y, b.z, b.born, b.idle, b.smooth}) o.writeInt(v); }
             for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = BufferUtils.createByteBuffer(e.grid.slots * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); write(o, d); }
             for (Part p : parts(e)) { int[] s = size(p.texture), of = size(e, p.texture); ByteBuffer d = BufferUtils.createByteBuffer(s[0] * s[1] * s[2] * p.bytes); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, p.format, p.type, d); write(o, d.slice(0, of[0] * of[1] * of[2] * p.bytes)); }
-            o.writeInt(e.steps); o.writeDouble(e.topSpeed); o.writeFloat(e.tight); for (double v : e.picture.turns()) o.writeDouble(v); o.writeInt(GIVERS); e.keep(o);
+            o.writeInt(e.steps); o.writeDouble(e.topSpeed); o.writeFloat(e.tight); o.writeInt(GIVERS); e.keep(o);
         }
         if (e.picture.grains.on()) grains(e.picture.grains, new File(to + ".grains"));
     }
@@ -85,8 +85,6 @@ final class LabState {
             e.gusts.begin(0, 0, 0, e.time, e.law.windX, e.law.windZ);
             // states of an older lab end here
             try { e.steps = i.readInt(); e.topSpeed = i.readDouble(); int fine = 0; while (fine < 4 && e.grid.levels.get(fine).isEmpty()) fine++; e.crossed = e.topSpeed / Math.max(MatterGrid.ACROSS[fine], 1); e.tight = i.readFloat(); } catch (java.io.EOFException none) { e.steps = 0; }
-            double[] t = new double[e.picture.turns().length]; int k = 0; try { while (k < t.length) t[k++] = i.readDouble(); } catch (java.io.EOFException none) { if (k <= 6) java.util.Arrays.fill(t, 0); }        // the detail's phases begin anew: worn lumps may show
-            e.picture.turns(t);
             // whose cells give way: without it a strike after the burst had other neighbours in the lab than in the game
             try { if (i.readInt() != GIVERS) throw new java.io.EOFException("kept otherwise"); e.kept(i); } catch (java.io.EOFException older) { Matter.LOG.warn("[matter] this state does not say where its matter came from: which cells give way is not as in the game"); }
         }

@@ -2,9 +2,9 @@
 // threshold is passed; the octaves drawn here are the known part of it, the octaves left to the cell, to the pixel or to
 // calm are the unknown part and only soften the edge. So the mean over the detail is e whatever is drawn, and nothing jumps
 // where a level or a range begins.
-layout(binding = 5) uniform sampler3D C0;       // carried coordinates of two phases; w: how broken the matter is
-layout(binding = 6) uniform sampler3D C1;
-layout(binding = 10) uniform sampler3D Q0;      // the pair that is renewed soon; w: how much of its second phase shows
+layout(binding = 5) uniform sampler3D C0;       // the two parcels nearest to a node at the time shown (place.csh): the way to each; w of the first: how broken the matter is
+layout(binding = 6) uniform sampler3D C1;       // and its place in the noise
+layout(binding = 10) uniform sampler3D Q0;
 layout(binding = 11) uniform sampler3D Q1;
 layout(binding = 7) uniform sampler3D NOISE;
 uniform float DETAIL;                           // strength
