@@ -20,6 +20,9 @@ final class Flow {
     final double[] went;
     /** Energy of motion in the links after the last step. */
     private final double[] motion;
+    static final double EMPTIES = Double.parseDouble(System.getProperty("empties", ".15"));
+    /** Pressure above the world's times time, by node, summed over every step: what walls are to be given. */
+    final double[] push;
     static int TWICE = Integer.getInteger("twice", 2);
     private final double[] rhs, diag, coef, x, r, z, d, q, flux, now, face, take, un, give, part;
     int iterations, steps, floors;
@@ -30,6 +33,7 @@ final class Flow {
         n = m.nodes;
         k = m.links;
         mass = new double[n];
+        push = new double[n];
         energy = new double[n];
         smoke = new double[n];
         p = new double[n];
@@ -83,7 +87,7 @@ final class Flow {
                 int d = (s & 1) * 2 - 1;
                 now = to.at(x + (s < 2 ? d : 0), y + (s >> 1 == 1 ? d : 0), z + (s >> 1 == 2 ? d : 0));
             }
-            double s = 1 / m.vol[was];
+            double s = 1. / m.vol[was];
             if (now < 0) {
                 f.outMass += mass[was] * s;
                 f.outEnergy += energy[was] * s;
@@ -99,7 +103,7 @@ final class Flow {
     }
 
     long bytes() {
-        return 8L * (12 * n + 9 * k);
+        return 8L * (13 * n + 9 * k);
     }
 
     private void pressures() {
@@ -172,12 +176,27 @@ final class Flow {
         return turns / most;
     }
 
+    /** So short that no piece loses more than a share of its air by pressure alone: speeds of the step before know nothing of a charge that has just gone off. */
+    double empties(double share) {
+        double most = 1e-9;
+        for (int i = 0; i < n; i++) {
+            double o = 0, c = Math.sqrt(G * p[i] / rho(i));
+            for (int e = m.first[i]; e < m.first[i + 1]; e++) {
+                int l = m.of[e];
+                double less = p[i] - press(m.a[l] == i ? m.b[l] : m.a[l]);
+                if (less > 100) o += m.area[l] * Math.min(.46 * c, .8 * Math.sqrt(2 * less / rho(i)));
+            }
+            most = Math.max(most, o / m.vol[i]);
+        }
+        return share / most;
+    }
+
     /** Goes on by {@code dt} s in as many steps as {@code turns} asks for, at most {@code most} of them. */
     int tick(double dt, double turns, int most) {
         double left = dt;
         int s = 0;
         while (left > 1e-9) {
-            double h = s >= most - 1 ? left : Math.min(left, Math.max(dt / most, flows(turns)));
+            double h = s >= most - 1 ? left : Math.min(left, Math.max(dt / most, Math.min(flows(turns), empties(EMPTIES))));
             step(h);
             left -= h;
             s++;
@@ -315,6 +334,7 @@ final class Flow {
         System.arraycopy(now, 0, energy, 0, n);
         for (int i = 0; i < n; i++) if (!(energy[i] > 0) || !(mass[i] > 0)) throw new IllegalStateException("no air left in node " + i + " step " + steps + " mass " + mass[i] + " energy " + energy[i]);
         pressures();
+        for (int j = 0; j < n; j++) push[j] += Math.max(0, p[j] - P0) * dt;
     }
 
     /** Splits an amount between the two ends of a link by what they have. */
