@@ -462,7 +462,7 @@ public final class Field implements Place, Fire.Told {
         beside.after(() -> carry(left, lies, piece, cause, with));
     }
 
-    /** @param with what burnt there when the piece left: the law may have looked meanwhile, found the block gone and let go of it. One that burnt through has nothing to take along. */
+    /** @param with what burnt there when the piece left: the law may have looked meanwhile, found the block gone and let go of it. One that burnt through and is no more has nothing to take along, one that stays as char has that. */
     private void carry(BlockPos from, @Nullable BlockPos to, int piece, Cause cause, @Nullable Cell with) {
         var carried = aloft.get(cause.event());
         if (to != null) {
@@ -477,7 +477,7 @@ public final class Field implements Place, Fire.Told {
             if (carried != null) carried.remove(from.asLong());
         } else {
             Cell c = fire.take(from.getX(), from.getY(), from.getZ());
-            if (c == null && with != null && with.saved().fuel() > 0) c = with;
+            if (c == null && with != null && (with.stage() == Cell.Stage.BURNT || with.saved().fuel() > 0)) c = with;
             if (c != null) {
                 // it leaves the law while that is still to put it out
                 if (!outs.isEmpty() || !answered.isEmpty()) {
