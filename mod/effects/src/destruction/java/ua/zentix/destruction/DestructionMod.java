@@ -30,6 +30,7 @@ import ua.zentix.destruction.game.Falls;
 import ua.zentix.destruction.game.Materials;
 import ua.zentix.destruction.game.Panes;
 import ua.zentix.destruction.law.Split;
+import ua.zentix.destruction.law.Store;
 import ua.zentix.destruction.run.Physics;
 import ua.zentix.destruction.run.Warm;
 
@@ -84,6 +85,8 @@ public final class DestructionMod {
         bus.addListener(EventPriority.LOWEST, (ServerStoppingEvent e) -> falls().finish(null));
         bus.addListener((ServerStoppedEvent e) -> {
             falls = null;
+            // the last falls ended after the last tick
+            Store.KEPT.clear();
             panes = null;
             cracks = null;
         });
