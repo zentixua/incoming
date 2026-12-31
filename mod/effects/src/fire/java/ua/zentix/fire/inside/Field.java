@@ -468,6 +468,8 @@ public final class Field implements Place, Fire.Told {
             if (c != null) {
                 fresh();
                 fire.lay(to.getX(), to.getY(), to.getZ(), c);
+                // into the chunk's list at once: it may be saved before the next step
+                changed(fire.at(to.getX(), to.getY(), to.getZ()));
             }
         } else if (piece < 0) {
             if (carried != null) carried.remove(from.asLong());
@@ -652,12 +654,16 @@ public final class Field implements Place, Fire.Told {
             said.remove(key);
             knew.remove(key);
             // one that goes with its chunk stays in the chunk's own list, to be saved with it
-            if (in != null && in.hasData(Burnt.TYPE) && !leaving && in.getData(Burnt.TYPE).cells.remove(key) != null) looks.add(key);
+            if (in != null && in.hasData(Burnt.TYPE) && !leaving && in.getData(Burnt.TYPE).cells.remove(key) != null) {
+                looks.add(key);
+                in.setUnsaved(true);
+            }
             return;
         }
         if (in == null) return;
         Burnt b = in.getData(Burnt.TYPE);
         b.cells.put(key, c);
+        in.setUnsaved(true);
         if (of == Beside.Told.GONE) return;
         b.causes = causes;
         looks.add(key);

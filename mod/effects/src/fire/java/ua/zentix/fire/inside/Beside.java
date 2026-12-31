@@ -156,7 +156,7 @@ final class Beside {
         if (begun.compareAndSet(false, true)) {
             job = CompletableFuture.completedFuture(null);
             over = true;
-        } else {
+        } else if (given) {
             since = -1;
         }
         while (!over) {
@@ -182,7 +182,7 @@ final class Beside {
     /** Takes up what the law has done; false: it is still at it, and got what it waits for. */
     boolean collect(Hears to) {
         if (!over) return false;
-        since = -1;
+        if (given) since = -1;
         done(to);
         return true;
     }
@@ -226,9 +226,14 @@ final class Beside {
         for (int i = 0; i < most && !sections.isEmpty(); i++) {
             long at = sections.removeFirstLong();
             int x = SectionPos.x(at), y = SectionPos.y(at), z = SectionPos.z(at);
-            // it may have left since the step began: a copy of nothing is all air
-            if (!shots.containsKey(at) && stand(x, z).ready && level.getChunkSource().getChunkNow(x, z) != null)
+            if (shots.containsKey(at) || !stand(x, z).ready) continue;
+            if (level.getChunkSource().getChunkNow(x, z) == null) {
+                // it left since the step began. A copy of it would be all air, and without a word the law would ask again for every block
+                chunks.put(ChunkPos.asLong(x, z), new Stands(stand(x, z).chunk, false));
+                chunk = null;
+            } else {
                 shots.put(at, BlockWindow.shot(level, new BoundingBox(x << 4, y << 4, z << 4, (x << 4) + 15, (y << 4) + 15, (z << 4) + 15)));
+            }
         }
         if (!sections.isEmpty()) return true;
         asks = false;
@@ -258,8 +263,12 @@ final class Beside {
         long at = SectionPos.asLong(x >> 4, y >> 4, z >> 4);
         if (at == shotAt) shot = null;
         // a step that goes on needs it again: handed over before it does, or it would wait a tick for each, and where a town comes down it never got on
-        if (shots.remove(at) != null && given) asks = sections.add(at) | asks;
+        drop(at);
         changed = level.getServer().getTickCount();
+    }
+
+    private void drop(long section) {
+        if (shots.remove(section) != null && given) asks = sections.add(section) | asks;
     }
 
     /** The same of a whole chunk, and whether it is in memory. */
@@ -267,7 +276,7 @@ final class Beside {
         shot = null;
         chunk = null;
         chunks.remove(ChunkPos.asLong(chunkX, chunkZ));
-        for (int y = level.getMinSection(); y < level.getMaxSection(); y++) shots.remove(SectionPos.asLong(chunkX, y, chunkZ));
+        for (int y = level.getMinSection(); y < level.getMaxSection(); y++) drop(SectionPos.asLong(chunkX, y, chunkZ));
         changed = level.getServer().getTickCount();
     }
 
