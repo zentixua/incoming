@@ -872,7 +872,7 @@ public final class Field implements Place, Fire.Told {
         due.addAll(gone.values());
         show();
         long now = level.getGameTime();
-        if (Trace.on()) seats.look(level, fire.burning(), causes, now);
+        if (Trace.on()) seats.look(level, fire.alight(), causes, now);
         else seats.forget();
         if (now - lastFar >= FAR_EVERY || now < lastFar) {
             lastFar = now;
@@ -1042,8 +1042,8 @@ public final class Field implements Place, Fire.Told {
     /** Burning blocks by cubes of 16: sums of place by flames, of flames, and their number. */
     private List<double[]> gathered() {
         Long2ObjectLinkedOpenHashMap<double[]> by = new Long2ObjectLinkedOpenHashMap<>();
-        for (Cell c : fire.burning()) {
-            double f = c.flames();
+        for (Cell c : fire.alight()) {
+            double f = c.gone() ? 0 : c.flames();
             if (f <= 0) continue;
             double[] s = by.computeIfAbsent(BlockPos.asLong(c.x >> 4, c.y >> 4, c.z >> 4), k -> new double[5]);
             s[0] += c.x * f;
