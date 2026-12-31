@@ -55,4 +55,18 @@ class GroundWaveTest {
         }
         assertFalse(land.water().begins()); assertTrue(sea.water().begins());
     }
+
+    /** Where a wall still stands over a man it leaves dust behind it: 20 kt from 4290 m had a wall of ten metres and bare grass after it. Near a burst the law of what breaks gives more, and nothing is added. */
+    @Test
+    void aWallLeavesDustBehindIt() {
+        for (double kt : new double[]{5, 20, 1000}) for (Ground g : new Ground[]{Ground.TURF, Ground.SOIL}) {
+            Front w = GroundWave.nuclear(kt, 0, true, 20_000, 100, false); double[] r = w.r();
+            for (int i = 0; i < r.length - 1; i++) if (r[i] > 500 && w.top()[i] > 8) {
+                double depth = w.fine()[g.ordinal()][i] + w.coarse()[g.ordinal()][i];
+                assertTrue(depth > 1.9, kt + " kt, " + r[i] + " m, " + g + ": a wall of " + w.top()[i] + " m left " + depth);
+            }
+        }
+        assertEquals(0, GroundWave.left(2)); assertEquals(5, GroundWave.left(60));
+        for (double h = 0; h < 60; h += .5) assertTrue(GroundWave.left(h + .5) >= GroundWave.left(h) && GroundWave.left(h + .5) - GroundWave.left(h) < .4, "no step at " + h);
+    }
 }

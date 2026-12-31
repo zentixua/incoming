@@ -132,7 +132,7 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
 - `light.csh` turns a cell's heat over its extinction, a mean over the cells round it, into a temperature, and inside such a body writes it to `LIGHT.w` in place of the ground's light. Heat by density alone showed the cells
   as steps at the edge of the matter. Dust in the gas takes its share of the heat (`LOADED`). In the rim of a body `LIGHT.w` is part temperature, part the light of the ground: only the place
   inside it shines (`shines`), or every lump that stood out through the rim wore a ring of fire. While the skin is whole a body shines through what cold air its edge has taken in (`YOUNG`).
-- `march.csh` (`VAST`) gives each sample light by its temperature on a film curve (`burns`, presentation), the knobs cooler and the creases hotter as the skin comes apart (`TORN`), and lets burning gas hide more than its
+- `march.csh` (`VAST`) gives each sample light by its temperature on a film curve (`burns`, presentation), the knobs cooler and the creases hotter as the skin comes apart (`TORN`), by lumps a fifth of the ball's radius wide and no wider than 64 m (`FINER`, `MatterPicture.cracks`), and lets burning gas hide more than its
   smoke does (`BLINDS`), or the sky stands in its thin places.
   Its bodies are those of the solution the ray sees, at the time shown (`MatterPicture.at`): the later one's taken at once, the edge of the fire leapt with every step. What is over white has the hue of the drawn ball.
   Each body comes apart by its own share: by that of the hottest one the others stayed smooth. Haze dims the fire and never shows before it, and thin mist does not dim what is many times white.
