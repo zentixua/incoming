@@ -1,8 +1,12 @@
 package ua.zentix.destruction.law;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.concurrent.locks.LockSupport;
 
 /**
@@ -21,7 +25,7 @@ public final class Split {
     /** Falls at work on their laws in this moment. */
     private static final AtomicInteger falls = new AtomicInteger();
 
-    /** Helpers asked for and not yet done, of all falls: a crew keeps its own for a whole load, and the game must have some of its threads for the world. */
+    /** Helpers asked for and not yet gone, of all falls, and threads of others lent to one ({@link #lend}): a crew keeps its own for a whole load, and the game must have some of its threads for the world. */
     private static volatile AtomicInteger busy = new AtomicInteger();
 
     private Split() {}
@@ -38,6 +42,10 @@ public final class Split {
         return help;
     }
 
+    public static int room() {
+        return room;
+    }
+
     /** A fall begins a step, or has ended it. */
     public static void enter() {
         falls.incrementAndGet();
@@ -47,35 +55,71 @@ public final class Split {
         falls.decrementAndGet();
     }
 
-    /** Asks for so many helpers, or as many as there are to spare now; 0: none. */
-    private static int ask(int wanted, Runnable work) {
-        AtomicInteger of = busy;
-        int asked = 0;
-        for (int most = Math.min(wanted, help); asked < most; asked++) {
-            if (falls.get() + of.incrementAndGet() > room) {
-                of.decrementAndGet();
-                break;
-            }
+    private static boolean take(AtomicInteger of, int places) {
+        for (int now = of.get(); falls.get() + now + places <= room; now = of.get()) if (of.compareAndSet(now, now + places)) return true;
+        return false;
+    }
+
+    /**
+     * One who was asked to help, and his place in the common room. He gives it back when he goes, or whoever asked does as soon as there is nothing left to do: one still on his way out would keep the next
+     * load from any help where there is room for one. Not for one who has not begun: the game's threads have other things to do then, and to ask again would only lengthen their queue.
+     */
+    private static final class Helper implements Runnable {
+        private final AtomicInteger of;
+        private final Runnable work;
+        private final AtomicBoolean gone = new AtomicBoolean();
+        private volatile boolean begun;
+
+        Helper(AtomicInteger of, Runnable work) {
+            this.of = of;
+            this.work = work;
+        }
+
+        @Override
+        public void run() {
+            begun = true;
             try {
-                threads.execute(() -> {
-                    try {
-                        work.run();
-                    } finally {
-                        of.decrementAndGet();
-                    }
-                });
-            } catch (RejectedExecutionException e) {
-                // the game is on its way out: alone, then
-                of.decrementAndGet();
+                work.run();
+            } finally {
+                leaves();
+            }
+        }
+
+        void leaves() {
+            if (gone.compareAndSet(false, true)) of.decrementAndGet();
+        }
+    }
+
+    /** Asks for so many helpers, or as many as there are to spare now. */
+    private static List<Helper> ask(int wanted, Runnable work) {
+        AtomicInteger of = busy;
+        int most = Math.min(wanted, help);
+        List<Helper> asked = new ArrayList<>(most);
+        while (asked.size() < most && take(of, 1)) {
+            Helper h = new Helper(of, work);
+            try {
+                threads.execute(h);
+            } catch (RejectedExecutionException | OutOfMemoryError e) {
+                // the game is on its way out, or there is no thread to be had: without him, then
+                h.leaves();
                 break;
             }
+            asked.add(h);
         }
         return asked;
     }
 
-    /** There are threads to spare: as many as {@link #help} and the falls at work now. */
-    public static boolean may() {
-        return help > 0 && falls.get() + help <= room;
+    private static void done(List<Helper> asked) {
+        for (Helper h : asked) if (h.begun) h.leaves();
+    }
+
+    /** Whether a fall may set {@link #help} threads of another pool to work now: they count as helpers until they are given {@link #back}. */
+    public static boolean lend() {
+        return help > 0 && take(busy, help);
+    }
+
+    public static void back() {
+        busy.addAndGet(-help);
     }
 
     public static int parts(int n, int size) {
@@ -87,9 +131,13 @@ public final class Split {
         int parts = parts(n, size);
         if (parts > 1 && help > 0) {
             Job job = new Job(n, size, parts, work);
-            ask(parts - 1, job);
-            job.run();
-            job.await();
+            List<Helper> asked = ask(parts - 1, job);
+            try {
+                job.run();
+                job.await();
+            } finally {
+                done(asked);
+            }
         } else for (int k = 0; k < parts; k++) work.run(k * size, Math.min(n, (k + 1) * size), k);
     }
 
@@ -99,23 +147,25 @@ public final class Split {
     }
 
     /**
-     * Helpers for many short things one after another, as the rounds of a load are: they stay awake between them, for to wake takes longer than one of those. To be closed. Without helpers it is the same, alone.
+     * Helpers for many short things one after another, as the rounds of a load are: they stay awake between them, for to wake takes longer than one of those, but no longer than that takes, or they would
+     * hold a core for nothing. To be closed. Without helpers it is the same, alone.
      */
     public static final class Crew implements Runnable, AutoCloseable {
+        /** How long a helper looks for the next thing before it sleeps, ns: about what it takes to wake one (est.). */
+        private static final long AWAKE = 50_000;
         private volatile Job now;
+        /** Helpers that sleep, each in its place. */
+        private final AtomicReferenceArray<Thread> asleep = new AtomicReferenceArray<>(help);
+        private final AtomicInteger came = new AtomicInteger();
         private volatile boolean over;
+        private final List<Helper> asked;
         /** Nobody helps: whoever works may choose what is shorter for one thread and gives the same. */
         final boolean alone;
 
         /** {@code parts}: how many the longest of the things has. */
         public Crew(int parts) {
-            boolean none = true;
-            try {
-                none = parts < 3 || ask(parts - 1, this) == 0;
-            } finally {
-                alone = none;
-                over = none;
-            }
+            asked = parts < 3 ? List.of() : ask(parts - 1, this);
+            alone = asked.isEmpty();
         }
 
         public void each(int parts, Part work) {
@@ -125,21 +175,38 @@ public final class Split {
             }
             Job job = new Job(parts, 1, parts, work);
             now = job;
+            wake();
             job.run();
             job.await();
         }
 
         @Override
         public void run() {
+            if (over) return;
+            int place = came.getAndIncrement();
             Job last = null;
-            for (int idle = 0; !over; ) {
+            long since = System.nanoTime();
+            while (!over) {
                 Job job = now;
                 if (job != null && job != last) {
                     job.run();
                     last = job;
-                    idle = 0;
-                } else if (++idle < 2000) Thread.onSpinWait();
-                else Thread.yield();
+                    since = System.nanoTime();
+                } else if (System.nanoTime() - since < AWAKE) Thread.onSpinWait();
+                else {
+                    // first told, then looked once more: whoever has something to do looks the other way round
+                    asleep.set(place, Thread.currentThread());
+                    while (!over && now == last) LockSupport.park(this);
+                    asleep.set(place, null);
+                    since = System.nanoTime();
+                }
+            }
+        }
+
+        private void wake() {
+            for (int i = 0; i < asleep.length(); i++) {
+                Thread t = asleep.get(i);
+                if (t != null) LockSupport.unpark(t);
             }
         }
 
@@ -147,6 +214,8 @@ public final class Split {
         public void close() {
             over = true;
             now = null;
+            wake();
+            done(asked);
         }
     }
 
