@@ -215,8 +215,9 @@ class FallTest {
             int waits = 0;
             for (; waits < 40 && great && !f.solving(); waits++) f.step(.05, work);
             assertEquals(great, waits >= 5, "steps till the next load: " + waits);
-            // one that has stood still for a while has rested
-            for (int k = 0; k < 4000 && !f.quiet() || k < 40; k++) f.step(.05, work);
+            // one that has come to rest does not
+            for (int k = 0; k < 4000 && !f.quiet(); k++) f.step(.05, work);
+            f.rested();
             f.remove(18, 39, 6);
             f.nsLoad = 0;
             f.step(.05, work);

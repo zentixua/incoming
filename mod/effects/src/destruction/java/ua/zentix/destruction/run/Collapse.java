@@ -454,6 +454,8 @@ public final class Collapse {
         slip();
         // one that came to lie in this tick is asked in the next
         if (!still() || hangsFresh()) return;
+        // nobody steps it from here on: the next event must not wait for a load of long ago
+        frame.rested();
         stands = moves;
         drop(hangs());
     }

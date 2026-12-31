@@ -1629,6 +1629,11 @@ public final class Frame {
         return true;
     }
 
+    /** All is still: its next load begins at once. */
+    public void rested() {
+        rest = 0;
+    }
+
     private void begin() {
         changed = false;
         double[] tip = null;
