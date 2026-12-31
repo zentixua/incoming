@@ -58,12 +58,11 @@ final class Poise {
     private final int least;
     final Part[] of;
     private final List<List<Part>> due = new ArrayList<>();
-    private final int[] root;
+    private final IntArrayList feet = new IntArrayList();
 
     Poise(Frame f) {
         this.f = f;
         of = new Part[f.n];
-        root = new int[f.n];
         int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
         for (int i = 0; i < f.n; i++) {
             low = Math.min(low, f.y[i]);
@@ -134,13 +133,14 @@ final class Poise {
         return null;
     }
 
-    private int find(int i) {
+    private static int find(int[] root, int i) {
         while (root[i] != i) i = root[i] = root[root[i]];
         return i;
     }
 
     /** The parts a part is now; itself if it is still one. */
     private List<Part> put(Part p) {
+        int[] root = Scratch.own().used(6, f.n);
         for (Part q : p.on) if (q.under == p) q.under = null;
         int c = 0;
         for (int i : p.nodes) {
@@ -164,7 +164,7 @@ final class Poise {
                 }
                 j = q.first;
             }
-            int g = find(i), h = find(j);
+            int g = find(root, i), h = find(root, j);
             if (g == h) continue;
             root[h] = g;
             parts--;
@@ -185,7 +185,7 @@ final class Poise {
         Int2IntOpenHashMap known = new Int2IntOpenHashMap();
         known.defaultReturnValue(-1);
         for (int k = 0; k < c; k++) {
-            int g = find(p.nodes[k]), n = known.get(g);
+            int g = find(root, p.nodes[k]), n = known.get(g);
             if (n < 0) known.put(g, n = known.size());
             many[number[k] = n]++;
         }
@@ -203,7 +203,7 @@ final class Poise {
             of[p.nodes[k]] = q;
         }
         for (Part q : over) {
-            q.under = all.get(known.get(find(q.first)));
+            q.under = all.get(known.get(find(root, q.first)));
             q.under.on.add(q);
             q.first = -1;
         }
@@ -215,7 +215,8 @@ final class Poise {
     private void own(Part p) {
         p.ownW = p.ownX = p.ownZ = p.stood = 0;
         p.ownHit = p.ownHeld = false;
-        IntArrayList foot = new IntArrayList();
+        IntArrayList foot = feet;
+        foot.clear();
         boolean firm = false;
         for (int i : p.nodes) {
             p.ownW += f.weighs[i];

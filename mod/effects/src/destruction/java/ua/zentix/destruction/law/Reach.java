@@ -23,7 +23,9 @@ final class Reach {
     /** The bond a block was come to by; of a step across the corner of a slab the first one, and the second, else -1. */
     private final int[] by, over;
     // blocks in buckets by the length of the way: steps are whole numbers and none is longer than STEP
-    private final int[] bucket = new int[2 * STEP], next, prev;
+    private final int[] bucket = new int[2 * STEP];
+    /** Only while blocks are in them. */
+    private int[] next, prev;
     private int waiting;
     /** Blocks whose way was looked for by the last call, and those it was looked for from. */
     int asked;
@@ -36,8 +38,6 @@ final class Reach {
         way = new int[f.n];
         by = new int[f.n];
         over = new int[f.n];
-        next = new int[f.n];
-        prev = new int[f.n];
         lost = new boolean[f.n];
         seen = new boolean[f.n];
         Arrays.fill(bucket, -1);
@@ -48,6 +48,7 @@ final class Reach {
         Arrays.fill(way, Integer.MAX_VALUE);
         Arrays.fill(by, -1);
         Arrays.fill(over, -1);
+        room();
         for (int i = 0; i < f.n; i++) if (f.here[i] && f.fixed[i]) {
             way[i] = 0;
             put(i, 0);
@@ -109,7 +110,13 @@ final class Reach {
         for (int c = 0; c < out.size(); c++) lost[out.getInt(c)] = false;
         Arrays.sort(start);
         asked = out.size() + start.length;
+        room();
         go(start.length == 0 ? 0 : (int) (start[0] >> 32), start);
+    }
+
+    private void room() {
+        next = Scratch.own().used(4, f.n);
+        prev = Scratch.own().used(5, f.n);
     }
 
     private int other(int e, int i) {
@@ -158,6 +165,7 @@ final class Reach {
                 on(i, at);
             }
         }
+        next = prev = null;
     }
 
     private void on(int i, int at) {
