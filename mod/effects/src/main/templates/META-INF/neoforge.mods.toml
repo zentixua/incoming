@@ -24,7 +24,7 @@ config = "zentix_effects.base.mixins.json"
 [[mixins]]
 config = "zentix_effects.blast.mixins.json"
 
-# not required: an Iris of another build loses shadows of falling pieces, not the game
+# applied only with an Iris that has what it needs (its plugin looks): without it falling pieces cast no shadow
 [[mixins]]
 config = "zentix_effects.iris.mixins.json"
 

@@ -46,6 +46,16 @@ class MatterShaderTest {
         }
     }
 
+    /** A parcel's place in the noise is kept round a number of cells ({@code parcel.glsl}): every tiling its cells show fits in it whole, or the lumps would leap where it goes over. */
+    @Test
+    void theNoiseIsWholeWhereAParcelsPlaceGoesRound() throws Exception {
+        Matcher m = Pattern.compile("FAR_P = (\\d+)").matcher(MatterGl.source("parcel.glsl")); assertTrue(m.find()); double round = 65536 / Double.parseDouble(m.group(1));
+        for (float cell : MatterGrid.ACROSS) for (double tile : new double[]{.25, 4, 64, 1024, 16384}) {
+            boolean shown = tile / 32 <= 6.5 * 2 * cell && (tile > .25 || cell < 4.5) && (tile < 1025 || cell > 80);      // detail.glsl: weights, small, broads
+            if (shown) assertEquals(0, round * cell % tile, 1e-9, "a tiling of " + tile + " m in cells of " + cell);
+        }
+    }
+
     /** An image unit {@code GlKeep} does not put back is another mod's lost. */
     @Test
     void imageUnitsArePutBack() throws Exception {
