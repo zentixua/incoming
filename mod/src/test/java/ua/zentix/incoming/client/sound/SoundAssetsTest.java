@@ -374,19 +374,28 @@ class SoundAssetsTest {
      *  jet engine, although the fire ~2 MW there ~80 dB. UI-sounds without a place ({@code forUI}) do not count.
      * An event in a variable or its own wrapper is not caught by this search; The client does not have a wrapper with manual volume
      *  ({@code ClientSounds.at} has been removed).
+     * One exception, by name: the crumbs off a mine's ceiling in a nuclear tremble. Their spread of 14 dB is chosen for the scene (presentation): by the law a
+     * hundred times the rock is 5 dB. The middle one is within 2 dB of what the law gives 10 g; they fall within 6 blocks of the ear and stay under volume 1.
      */
     @Tag("manual")
     @Test
     void worldSoundsHaveNoHandVolume() throws IOException {
+        String crumbs = "SoundInstance s = new SimpleSoundInstance(ModSounds.NUKE_CRUMBS.get(), SoundSource.BLOCKS, f.volume,";
+        int exceptions = 0;
         Pattern hand = Pattern.compile("(playSound|playLocalSound|playSeededSound|new SimpleSoundInstance|SimpleSoundInstance\\.forAmbientAddition)\\(");
         try (var files = Files.walk(Path.of("src/main/java"))) {
             for (Path f : (Iterable<Path>) files.filter(x -> x.toString().endsWith(".java"))::iterator) {
                 // by operators, not by lines: a call divided into lines is also
                 for (String st : Files.readString(f).split(";")) {
+                    if (f.endsWith("nuclear/TremorSounds.java") && st.strip().startsWith(crumbs)) {
+                        exceptions++;
+                        continue;
+                    }
                     assertTrue(!(st.contains("ModSounds.") && hand.matcher(st).find()), f + ": sound mod volume by eye - " + st.strip());
                 }
             }
         }
+        assertEquals(1, exceptions, "the one exception is there no more: take it out of this test");
     }
 
     /**

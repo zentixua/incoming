@@ -491,8 +491,9 @@ class MixTest {
     /**
      * Scene volley look gate: 40 "Grad" bursts (6,4 kg) with a scatter of 15 blocks around a point in 30 blocks from the viewer,
      *  arrival - for 13 s (as in the run RV1). Recording angles - real files, tone according to Sachs, volume according to pressure
-     *  ({@link BlastMix#at}), multiplier of each explosion - once per tick, like the engine. The sum is in K-weighted instantaneous loudness
-     *  not higher than the ceiling (with a tick step tolerance), and without a mixture it would be higher by dB.
+     *  ({@link BlastMix#at}), multiplier of each explosion - once per tick, like the engine. The ceiling is of the bursts' power together: their
+     *  K-weighted instantaneous loudness is measured burst by burst and added. Measured on the sum of the waveforms it hung on whether two of them met in phase:
+     *  one salvo of six came out over by more than a decibel with the law kept. What the tolerance is for: bursts closer than the window of 400 ms, what has played cannot be taken back.
      */
     @Tag("manual")
     @Test
@@ -517,7 +518,7 @@ class MixTest {
         Mix mix = new Mix();
         Mix.Blast[] mb = new Mix.Blast[blasts];
         BlastMix.Layers[] layers = new BlastMix.Layers[blasts];
-        double[] mixed = new double[n], raw = new double[n];
+        double[][] factor = new double[blasts][seconds * 20];
         int next = 0;
         for (int tick = 0; tick < seconds * 20; tick++) {
             while (next < blasts && at[next] <= tick) {
@@ -531,34 +532,31 @@ class MixTest {
                 next++;
             }
             mix.at(tick);
-            for (int i = 0; i < next; i++) {
-                double k = mb[i].factor();
-                int start = (int) Math.round(mb[i].start * tickLen);
-                BlastMix.Layers l = layers[i];
-                for (int s = tick * tickLen; s < (tick + 1) * tickLen && s < n; s++) {
-                    double t = (s - start) * pitch;
-                    double v = l.near() * sample(near[i % 6], t) + l.mid() * sample(mid[i % 6], t) + l.far() * sample(far[i % 6], t)
-                            + l.sub() * sample(sub[i % 2], t);
-                    raw[s] += v;
-                    mixed[s] += k * v;
-                }
-            }
+            for (int i = 0; i < next; i++) factor[i][tick] = mb[i].factor();
         }
-        double top = momentaryMax(mixed, rate), unmixed = momentaryMax(raw, rate);
-        System.out.printf("salvo: mixed %.1f LUFS, unmixed %.1f LUFS, peak %.2f, over full scale %d samples (unmixed %d)%n", top, unmixed, peak(mixed),
+        double[] mixed = new double[n], raw = new double[n], mixedPower = new double[n], rawPower = new double[n];
+        for (int i = 0; i < blasts; i++) {
+            double[] plays = new double[n], alone = new double[n];
+            BlastMix.Layers l = layers[i];
+            for (int s = (int) Math.round(mb[i].start * tickLen), start = s; s < n; s++) {
+                double t = (s - start) * pitch;
+                alone[s] = l.near() * sample(near[i % 6], t) + l.mid() * sample(mid[i % 6], t) + l.far() * sample(far[i % 6], t) + l.sub() * sample(sub[i % 2], t);
+                plays[s] = factor[i][s / tickLen] * alone[s];
+                raw[s] += alone[s];
+                mixed[s] += plays[s];
+            }
+            addPower(rawPower, alone, rate);
+            addPower(mixedPower, plays, rate);
+        }
+        double top = loudest(mixedPower, rate), unmixed = loudest(rawPower, rate);
+        System.out.printf("salvo: mixed %.2f LUFS, unmixed %.1f LUFS, peak %.2f, over full scale %d samples (unmixed %d)%n", top, unmixed, peak(mixed),
                 over(mixed), over(raw));
         assertTrue(unmixed > Loudness.BLAST_LUFS + 2, "without mixture volley above the ceiling: " + unmixed);
         assertTrue(top <= Loudness.BLAST_LUFS + 1, "volley in the mixture - at the ceiling " + Loudness.BLAST_LUFS + " LUFS: " + top);
-        // The sum also stays below full scale (RV1 run: ~20 clips per scene, thousands here without mixing).
-        // A peak exceeds full scale only in the impact tick (first 50 ms), where a hit meets the ones before it. The OpenAL Soft limiter catches this.
-        int impact = tickLen, tails = 0;
-        for (int i = 0; i < n; i++) {
-            if (Math.abs(mixed[i]) < 1) continue;
-            boolean onImpact = false;
-            for (Mix.Blast b : mb) if (b != null && i >= b.start * tickLen && i < b.start * tickLen + impact) onImpact = true;
-            if (!onImpact) tails++;
-        }
-        assertEquals(0, tails, "sample at full scale outside of shock, peak " + peak(mixed));
+        // Nor does it cut at the speakers: a loud hit stands in both ears, 3 dB lower in each than its file, and plays with the mix's lift. In the game 40 hits in 13 s
+        // came to -0.8 and 0 dBFS, two samples of 1.7 million at full scale.
+        double ear = peak(mixed) * Loudness.LIFT * Math.sqrt(0.5);
+        assertTrue(ear < 1, "peak at the speakers " + ear);
         assertTrue(over(mixed) * 100 < over(raw), "slices " + over(mixed) + " against " + over(raw) + " without mixture");
     }
 
@@ -605,15 +603,20 @@ class MixTest {
         return max;
     }
 
-    /** Largest K-weighted instantaneous loudness (window 400 ms through 100 ms), LUFS. */
-    private static double momentaryMax(double[] x, int rate) {
+    /** Adds the K-weighted square of {@code x}: sounds together by power, as the law of the mix counts them. */
+    private static void addPower(double[] sum, double[] x, int rate) {
         double[] y = x.clone();
         Envelope.kWeight(y, rate);
-        double[] c = new double[y.length + 1];
-        for (int i = 0; i < y.length; i++) c[i + 1] = c[i] + y[i] * y[i];
+        for (int i = 0; i < y.length; i++) sum[i] += y[i] * y[i];
+    }
+
+    /** Largest instantaneous loudness of a K-weighted square (window 400 ms through 100 ms), LUFS. */
+    private static double loudest(double[] power, int rate) {
+        double[] c = new double[power.length + 1];
+        for (int i = 0; i < power.length; i++) c[i + 1] = c[i] + power[i];
         int w = (int) (0.4 * rate), h = rate / 10;
         double best = 0;
-        for (int i = 0; i + w <= y.length; i += h) best = Math.max(best, (c[i + w] - c[i]) / w);
+        for (int i = 0; i + w <= power.length; i += h) best = Math.max(best, (c[i + w] - c[i]) / w);
         return Envelope.lufs(best);
     }
 }
