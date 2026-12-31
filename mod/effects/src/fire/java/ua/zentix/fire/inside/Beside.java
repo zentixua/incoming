@@ -130,7 +130,7 @@ final class Beside {
         halted = over = left = false;
         runs = true;
         if (since < 0) since = level.getServer().getTickCount();
-        job = WorkBudget.background(() -> {
+        job = WorkBudget.background("fire", () -> {
             if (!mine.compareAndSet(false, true)) return null;
             try {
                 if (!given) given = look(fire);
