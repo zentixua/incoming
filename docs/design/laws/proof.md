@@ -7,8 +7,8 @@ The solid's programs need `probe/laws-trial-force` of #1669 beside them and once
 | Name | Claim | How to repeat; result | What it does *not* show |
 |---|---|---|---|
 | [time] | The end does not depend on threads, load, order of work, late guards or a stop | `core/run.sh Clock`, `Joined`, `Inputs`; `core/clock.txt`. Clock 40 of 40 runs, 20 of 20 stops; Joined 40 of 40 with islands of up to 144 of 576 lands; Inputs 24 of 24 in each of two scenes | The laws are stand-ins that mix their neighbours' numbers. No real solver, no feedback of the game; the stop was tried without islands, guards and inputs |
-| [cone] | Waiting by cause alone gives one end, though the disk answers when it likes | `core/run.sh Cone`; `cone.txt`: 24 of 24 with a store at the rim, 24 of 24 without; let off before the copies are read, 10 ends in 24. `Far`; `far.txt`: with a building 200 long between, 2000 orders of work, 1 end when distance is counted over open ground only, 9 when straight through | stand-in laws; one store, one building |
-| [kill] | One record and a log of inputs survive a cut of the power at any moment | `core/run.sh Kill`, `KillGrow`; `kill.txt`: 20,000 kills between any two writes, 0 faults, and 0 of 2000 where the event comes to new land after its record; controls: 11382 and 19875 of 20,000, and 963 of 2000 where first-read land is not in the log | a small made-up engine and disk; no real files, no game |
+| [cone] | Waiting by cause alone gives one end, though the disk answers when it likes | `core/run.sh Cone`; `cone.txt`: 24 of 24 with a store at the rim, 24 of 24 without; let off before the copies are read, 10 ends in 24. `Far`; `far.txt`: with a building 200 long between, 2000 orders of work, 1 end when distance is counted over open ground only, 9 when straight through. `Slow`: 1 end when land in a slow step counts as come to the tick before its end, 2 when to its end | stand-in laws; one store, one building |
+| [kill] | One record and a log of inputs survive a cut of the power at any moment | `core/run.sh Kill`, `KillGrow`, `KillKnown`, `KillEnded`; `kill.txt`: 20,000 kills between any two writes, 0 faults, and 0 of 2000 where the event comes to new land after its record; controls: 11382 and 19875 of 20,000, and 963 of 2000 where first-read land is not in the log, 3607 of 20,000 where an older chunk of ours is dropped, 10,082 where the record forgets land the game has not saved | a small made-up engine and disk; no real files, no game; `KillGrow` cuts between ticks only |
 | [fall] | A fall followed in time is settled where a fall at rest is not | `solid/run.sh Timed l`; `solid/results/timed.txt`. One corner of five storeys: 626 blocks whether exact to 1e-4 or 1e-5; #1669 had 112 to 621 by one setting. Half the step: 610 | The flats change by 6.3 % with half the step (7845, 7354). Strengths are not set: at full strength that corner stands |
 | [same] | The same fall turned, mirrored, shuffled, moved | `solid/run.sh Same`; `same.txt`: 33 of 33, block for block | three buildings, one strength |
 | [quake] | An earthquake is no new law | `solid/run.sh Same quake`; `quake.txt`: 0.1 g twice a second fells five storeys on posts after 3.6 s, by resonance; a cottage stands at 0.5 g | one frequency |
@@ -60,7 +60,7 @@ Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` an
 | S22 | game's explosion: gift; own ray loop: found; sets air: found, unless `touched` | – | 3 |
 | S23 | newest jar runs; no static state; the thread that owns the land | – | 3 |
 | S24 | rule `density` × 0.1, sticks, ends as a touch [core] | 500 kg board weighs 490 N instead of 4.9 kN; flies 5 m for 1 | 3 |
-| S25 | rule `ground`, changed each tick; Bear with mass | 0.1 g twice a second fells five storeys after 3.6 s, cottage stands at 0.5 g [fall] | 3 |
+| S25 | rule `ground`, changed each tick; Bear with mass | 0.1 g twice a second fells five storeys after 3.6 s, cottage stands at 0.5 g [quake] | 3 |
 | S26 | `touched` by the mod, `read` "load"; ropes and forecast are foreseen additions | mast 24 high falls at 0.45 kN/m² (#1669), by hand 0.45 | 2 |
 | S27 | methane, spark, Flow, Turn [core] | 14 kg in 392 kg of air = 3.6 %: burns; 3 kg: not | 3; no layer under the roof |
 | S28 | steady gift with push; no air: no wave | thrust 1 MN = 400 kg/s at 2.5 km/s | 3 |
@@ -180,4 +180,17 @@ The mod author: **nothing fatal** in the language; thirteen sentences, now besid
 | Land first reached after the record was not in the log, so it could not be played again as it had been: 963 of 2000 kills | a sentence; the test had not tried it | land as first handed over is an input like any other [kill] |
 | Distance was counted through a sleeping building that carries a blow from end to end in one step | a sentence | over open ground only [cone] |
 | Whose tick `News.tick` is; which last-saved time counts; when a later claim holds; air that wakes when a door is opened; how much a hold bears; spared falls beside others | sentences | said |
+
+
+### Round 8, against the eighth draft: an engineer and a last reader of the whole
+**Both: nothing fatal.** The engineer: "I can start 1a on this". Five serious from him, each a sentence, three measured by his own changes to the kill program; the reader found the second of them on his own (10,041 of 20,000) and six sentences more.
+| Broke | Mended |
+|---|---|
+| An older chunk of ours was dropped as a stranger's | any time we know as ours is brought forward [kill] |
+| A new record forgot land the game had not saved yet | it stays until saved [kill] |
+| Items handed out, news told and guards' answers would come twice when played again | all of it is in the log; nobody is asked, told or harmed twice |
+| A slow step was passed before its answer was there | it counts as come to the tick before [cone] |
+| Leave from waiting was judged one event at a time | for all unfinished things together, and anew |
+| Gas given into solid matter; a gas kept in the open; who holds a craft and who parts it; the curve of bare heat; `sticks` and creatures | said |
+| `foundation.md` did not say that the exam is not passed | said at its head |
 

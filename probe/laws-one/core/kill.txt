@@ -4,3 +4,7 @@ CONTROL, each chunk saves its own part: 20000 kills, 19875 with a fault; chests 
 record holds only land worked on; land reached later read from disk: 2000 kills, 963 with a fault; chests lost 7310, had twice 2954
 same, but blocks as first reached are in the log: 2000 kills, 0 with a fault; chests lost 0, had twice 0
 CONTROL, each chunk saves its own part: 2000 kills, 2000 with a fault; chests lost 32968, had twice 30285
+one record, a log before the chunks, played again: 20000 kills, 0 with a fault; chests lost 0, had twice 0
+LITERAL last-known time else dropped: 20000 kills, 3607 with a fault; chests lost 4729, had twice 5480
+one record, a log before the chunks, played again: 20000 kills, 0 with a fault; chests lost 0, had twice 0
+LITERAL record holds only what runs: 20000 kills, 10082 with a fault; chests lost 129485, had twice 100376
