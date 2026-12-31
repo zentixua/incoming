@@ -575,9 +575,6 @@ public final class MatterEngine {
         return radii;
     }
 
-    /** How far the fire of each is out, for the light on its skin ({@code FACED} of light.csh). */
-    void faced(MatterGl.Program p) { p.f4("FACED", of(swirls, 0), of(swirls, 1), of(swirls, 2), of(swirls, 3)); }
-
     /** Gives a program the uniforms of lobes.glsl. */
     void lobes(MatterGl.Program p) {
         p.f4("PARTS", of(lobes, 0), of(lobes, 1), of(lobes, 2), of(lobes, 3)); p.f4("TURNS", of(turns, 0), of(turns, 1), of(turns, 2), of(turns, 3)); org.lwjgl.opengl.GL20C.glUniform4fv(p.at("ROLL"), roll());
