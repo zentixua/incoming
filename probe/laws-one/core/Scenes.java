@@ -130,6 +130,17 @@ public final class Scenes {
             }
             ask("the cold wall breaks more", gone[1] > gone[0], f("%d and %d blocks", gone[0], gone[1]));
         }
+        System.out.println("A bridge on one latch: pushed, or made to bear nothing");
+        for (int k = 0; k < 3; k++) {
+            Core c = new Core(W, 32, 24, 16);
+            c.box(0, 0, 0, 31, 0, 15, "rock"); c.box(4, 1, 7, 4, 10, 7, "rock"); c.box(5, 10, 7, 5, 10, 7, "glass"); c.box(6, 10, 7, 14, 10, 7, "planks");
+            String[] was = c.block.clone();
+            if (k == 0) c.give(Gift.at(p(5.5, 10.5, 7.5), .4, by("m")).push(0, 0, 400));
+            if (k == 1) c.hold(Rule.at(p(5.5, 10.5, 7.5), .4, by("m")).times("bears/glass", 0));
+            if (k == 2) c.give(Gift.at(p(5.5, 10.5, 7.5), .4, by("m")).push(0, 0, 40));
+            run(c, 3);
+            ask(new String[]{"400 N s on the latch at once: it goes, the bridge falls", "the latch bears nothing any more: the same", "40 N s: nothing"}[k], (lost(c, was, "planks") == 9) == (k < 2), lost(c, was, "planks") + " of 9 boards down");
+        }
         System.out.println("Lead that burns: one line of data");
         {
             Core.fact("magic_lead s 11300 20000 500 2e6 .3 3 char .1");

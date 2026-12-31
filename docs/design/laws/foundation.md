@@ -13,9 +13,9 @@ what a tornado's wind looks like) or the game's (where water stands, crops, reds
 
 ## 2. Principles, each with what it forbids
 1. **Amounts in, consequences out.** Nobody asks for "an explosion of power 4" or "a collapse". Explosion, fire, collapse, smoke and sound are what an amount looks like. No law knows a weapon, a mod, an effect or a size class.
-2. **A change is judged, never the world as found.** What stood before stands, however impossible, until something of ours touches it or a mod asks. What the game or a player changed without asking counts as found.
-3. **One owner for every amount.** Matter, heat and motion are handed over, never copied. What enters or leaves has a name: a deed, the game (its lava, its fire, its rain), the open sky. The sum is a test that always runs.
-4. **Later, never different.** The end follows from what came in and at which tick it came, and from nothing else: not from load, threads, distance to a player or who looks (section 4). How fine we work follows from the cause and the place.
+2. **A change is judged, never the world as found.** Every law works on the *difference* from what was there: what stood before stands, however impossible; a dam as found holds its water; boards that have lain beside lava for a year do not light because a creeper went off next door. What the game or a player changed without asking counts as found.
+3. **One owner for every amount.** Matter, heat and motion are handed over, never copied. Until a change is written the block is still the game's, with all that is in it. What enters or leaves has a name: a deed, the game (its lava, its fire, its rain), the open sky. The sum is a test that always runs.
+4. **Later, never less, and by the inputs alone.** The end follows from what came in and at which tick it came, and from nothing else: not from load, threads, distance to a player or who looks (section 4). How fine we work follows from the cause and the place.
 5. **Three answers about the world:** matter, nothing, *not known*. Not known is never quietly taken for either; what a law assumes there is written down with its error.
 6. **One question, one law.** A cheaper way to an answer is allowed only as an early exit that is never wrong, or as the same law from another side whose agreement is a test (section 7).
 7. **A refusal leaves matter where it was,** and to that deed the block is solid from then on. Matter already in flight rests at the nearest place that is allowed; where there is none it becomes items there. Never lost, never doubled.
@@ -59,41 +59,47 @@ change is written, told, and can be asked "why". When nothing changes any more, 
 | 6 what lies on it, kg by substance | | |
 | 7 motion: how far and how fast it has moved from its place, loose or not | | |
 
-Only what differs from the plain world is stored. Calm air, whole walls and untouched land cost nothing. All are SI numbers of matter or place under string names; how a solver cuts them up is never saved: openings, cells and rounds are made anew.
+Only what differs from the plain world is stored. Calm air, whole walls and untouched land cost nothing. All are SI numbers of matter or place under string names. A solver may put a record of its own beside them (speeds in single openings) that only the same version reads, for an exact going on; without it the event goes on from the sixteen.
 **The block is never taken apart.** A chest, a machine or a mod's block travels with what it holds; broken, it drops by the game's own rule, one list a deed; a machine of many blocks is asked through its own block, as the game does when it breaks. Blocks the game says cannot be broken never break.
 
 ## 4. Time: why the end does not depend on the machine
 Three draft designs and the first form of this one failed here. The rule that holds:
 1. **All that comes from outside carries the tick at which it happened:** a gift, a rule, a block the game or a player changed, a refusal, land that came into memory. Land under an event takes it when it comes to that tick. For this the outer layer logs what stood there before each change, until no event needs it.
 2. **An answer belongs to an island:** all that one solver answers at once, a building, the air of a cave, a flying piece and what it meets. Islands form, join and part by themselves. An island goes from *t* to *t* + 1 when all of it, and all awake land beside it, has come to *t*; never ahead of the world.
-3. **An event says at its start how far it can reach** (its front's field, the throw of its pieces, the volume its heat can press on; an endless one says it anew, ahead of time). **Events whose reaches do not meet never wait for each other;** those that meet go in step.
+3. **An event has a reach** no consequence of it leaves: its front's field, the throw of its pieces, the volume its heat can press on, *and the reach of whatever inside it can itself burst, burn or topple*, read from the copies at the start. An input that lands inside a reach (a tank filled there, a tower built, more of a gift that goes on) says it anew at the intake of its tick; since no island is
+   ever ahead of the world, that is in time for all. **Events whose reaches do not meet never wait for each other;** those that meet go in step.
 4. **Guards are asked when land is first reached,** about all that may break there: the front's list as it would be with nobody refusing, a building when it is first in doubt. That island is parked, the worker does other work. What may not be harmed is solid from the start, so nothing passes through it first and is taken back later. A claim made
-   after that is a change like any other, at its tick.
-5. **Copies of land not in memory are read from its save in the background,** as the nuke does today (`DiskShots`). Only land never made is *not known*.
+   after that is a change like any other, at its tick. A block that comes in doubt without having been asked about (a refused wall kept the pressure in) parks its island once more before it may give.
+5. **Copies of land not in memory are read from its save in the background,** as the nuke does today (`DiskShots`), with what it is owed already worked in, in order. Only land never made is *not known*.
+6. **What our change lets loose at once is ours:** sand, gravel and lit TNT over a hole fall and burn in the island, at the event's tick, and are written with it. The game never sees the moment between.
 
-**P** [time]: 48 runs with 1 to 8 threads, a world thread that hiccups, guards that answer late and the game changing blocks meanwhile had one end a scene; islands of up to 144 lands that form and part, 40 of 40 the same; stopped in the middle, saved and loaded, 20 of 20. A small event out of a slow one's reach was at most 4 ticks behind while the great one was 51; inside its reach 47.
+**P** [time]: 48 runs with 1 to 8 threads, a world thread that hiccups, guards that answer late and the game changing blocks meanwhile had one end a scene; islands of up to 144 lands that form and part, 40 of 40 the same; stopped in the middle, saved and loaded, 20 of 20. The laws in these runs are stand-ins that read their neighbours; that the real solvers keep it too is step 1 of section 11 (**R**). A small event out of a slow one's reach was at most 4 ticks behind while the great one was 51; inside its reach 47.
 
-**What this does not promise.** The game answers our writes by its own clock: sand over a new hole falls, water runs in, when the hole is written. If the event is late, so is that. A player who acts meanwhile is a cause of his own. Creatures live in the world's tick: a front meets them where they stand when its field is ready. So *blocks we work out* do not depend on load; the game's own answers and a running player may.
+**What this does not promise.** The game, a craft's own physics and other mods answer our writes and pushes by the world's clock: water runs in, a ship drifts, when they are told. Their answers come back to us as inputs. If an event is late, so are they, and then blocks of ours near them may end otherwise than on a quicker machine. So: *without water, craft or a player in the scene the same blocks on every machine; with them, the same as long as
+the event keeps up.* `why` names the lateness of each change. Creatures live in the world's tick: a front meets them where they stand when its field is ready.
 Everything that decides uses `StrictMath`, sums in a fixed order, and chance drawn from the cause's id and the place within the event.
 
-**Order of work.** Each event, and each player's surroundings, has an equal share of the workers; within an event the land furthest behind, then the nearest to a player. This changes only when.
-**Fineness.** Cells of the front: max(1, way / 64) blocks. Air: cut at narrow places, then by cubes of 8. Its steps: no piece loses over a seventh of its air in one. A fall: 1/60 s. Nothing here looks at load.
+**Order of work.** Each author, and each player's surroundings, has an equal share of the workers, however many events are his; within an event the land furthest behind, then the nearest to a player. This changes only when.
+**Fineness.** Cells of the front: max(1, way / 64) blocks. Air: cut at narrow places, then by cubes of 8. The cut follows from the blocks alone, so it is the same after a restart. Its steps: no piece loses over a seventh of its air in one. A fall: 1/60 s. Nothing here looks at load.
 
 ### 4.1 A tick
 1. The world's thread closes the intake: all gifts, rules and touches since the last tick are simultaneous, sorted by content.
 2. It hands over block sections newly reached, the log of changes, and answers of guards.
 3. Workers bring islands forward: front, air, heat, solid, motion in this order; what passes from one part or island to another is taken from one owner and added to the other in one act.
-4. The world's thread writes "this block, if it is still X, becomes Y, because of cause C", within its time, and tells. If it is no longer X, that change was logged and the island has it at its tick.
+4. The world's thread writes what is due, in the order of the event, within its time, and tells. **What a late event takes, it takes as it is at the write:** the log says whether that very block still stands there (not one like it put back since), and its contents are those of this moment. What a player has taken away meanwhile is his: the flying piece loses it, as a change at that tick. A piece drops or lies down only after it was taken from where it stood. So nothing is had twice and nothing new is eaten.
 
 No answer comes within a call or before the next tick. The world's thread waits for no worker. It is the thread that owns that land: on a server with regions there are many. No static state. The parts are pure Java on plain arrays without Minecraft on their class path; the build proves that.
 
 ### 4.2 Land that is not in memory
 Never loaded for a consequence. It is worked from its saved copy like any other, and what should be written becomes a **debt**: written when the chunk comes into memory, before it is sent to players, if that takes no more than 2 s (**G**); else in sight, nearest first. Creatures saved with it are struck then.
-A debt names its deed with its facts written out, and holds the old land its answer was made of: over neighbours that are already ruins a front agrees only in 78 to 98 % of blocks (**P** #1668). A deed that goes on without end leaves a span of time, not a sum. What an old payment sends back over its border is a change of today: judged and asked today. An operator can list debts and write them off as a named loss.
-Land never made is open country to the front, at the cost of too many broken blocks behind it, a quarter more at 100 t with half the land missing (**P** #1668); to the air a store as large as what is known (**P** #1672, one tunnel); to a building a hold.
+Debts are kept with the world, by chunk, for a chunk not in memory cannot be written. A debt names its deed with its facts written out, and holds the old land its answer was made of: over neighbours that are already ruins a front agrees only in 78 to 98 % of blocks (**P** #1668). A deed that goes on without end leaves a span of time, not a sum. What an old payment sends back over its border is a change of today: judged and asked today. An operator can list debts and write them off as a named loss.
+Land never made is open country to the front, at the cost of too many broken blocks behind it, a quarter more at 100 t with half the land missing (**P** #1668); to the air a store as large as what is known (**P** #1672, one tunnel); to a building a hold. It is owed like all other land: once the game has made it, the debt is worked on it, so a crater's rim does not end at the edge of the explored map.
 
 ### 4.3 Sleep, and long times
-Land with nothing under way has no tick and is waited for by nobody. What burns, rusts, melts or heals after the show goes by the world's day (`docs/design/time.md`): on return the time away is worked off in long steps, up to its end, never replayed tick by tick. Pressure and falls are always finished before a chunk may leave memory, or saved with their motion.
+Land with nothing under way has no tick and is waited for by nobody. Two kinds of happening differ here:
+- **The show:** pressure, falls, flight. It is worked at once wherever it reaches, from the saved copy if need be (4.2).
+- **What goes on after it:** burning, melting, cooling, healing. It goes by the world's day (`docs/design/time.md`) in steps whose length follows from the age of the fire, the same for eyes and none. Land that leaves memory sleeps with it; when it comes back the time away is worked off in the same steps, before the land beside it goes on, and what would have crossed the border crosses it then. That land left and came is an input
+  with its tick, like any other. What never ends (a mod's steady gift) is worked off as one sum.
 
 ### 4.4 Moving craft
 A craft is land of its own: its blocks, its air and its joints in its own axes, asked in its own frame, with the world's weight and wind turned into them. Its pose comes from its mod each tick, as an input with that tick. Beside it lies whatever land its hull is in *in the world*, not what lies beside its blocks in the far corner where they are kept: openings between hull and hangar are links of the air like any other, made anew
@@ -107,23 +113,23 @@ public interface Laws {                                  // one world's matter; 
     Deed hold(Rule rule);                                // a number is another one here while this lasts; both ends are a touch
     void touched(Place from, Place to, Cause by);        // I changed these blocks myself: judge what they carried, in my name
     Reading read(Place at);                              // the last finished step; never waits, never loads
-    List<Deed> deeds(String mod);                        // mine that still go on; after a start endless ones sleep until asked for here
+    List<Deed> deeds(String mod);                        // mine that still go on; after a start endless gifts sleep until asked for here; rules hold on
     Handle hear(String what, Consumer<News> ear);        // after it, once a block or body: "broken" "laid" "turned" "struck" "done"
     Handle guard(Guard guard, String... what);           // before it, only about these words
     List<News> why(Place at);                            // cause, what bore on it, what it could bear; kept some minutes
 }
-public interface Gift {                                  // unchangeable. Evenly into the blocks whose middles lie in the ball; all of it, once
+public interface Gift {                                  // unchangeable. Evenly into the blocks whose middles lie in the ball, or the one its middle is in; all of it, once
     static Gift at(Place middle, double radius, Cause by);
     Gift put(String substance, double kg);               // loose: gas into the air, all else falls and lies; below 0 takes what is loose, never digs
     Gift heat(double joules);                            // shared by the air and the matter there; below 0 cools
     Gift light(double joules);                           // goes by sight, stops at what it meets
-    Gift push(double x, double y, double z);             // N·s, axes of the place's frame; on what is put, else on what is loose there
+    Gift push(double x, double y, double z);             // N·s, axes of the place's frame; on what is put; if nothing is, on all there: loose flies, joined bears it
     Gift over(double seconds);                           // totals over this time; unsaid: at once
     Gift steady();                                       // for each second, until ended
 }
-public interface Rule {                                  // what holds = (the world's own + all additions) x all factors
+public interface Rule {                                  // what holds = (the world's own + all additions) x all factors; for matter and creatures there
     static Rule at(Place middle, double radius, Cause by);
-    Rule times(String quantity, double factor);          // "density", "bears", "bears/iron": of one substance only
+    Rule times(String quantity, double factor);          // "density"; "bears" or one of "pull" "crush" "shear"; "bears/iron": of one substance only
     Rule plus(String quantity, double x, double y, double z); // "weight" m/s², "ground" m/s² now, "wind" m/s
     Rule sticks();                                       // to the matter there now, and goes with it; else to the place
     Rule over(double seconds);
@@ -139,17 +145,17 @@ public interface Cause {                                 // whose doing, through
     Cause spares(String what);                           // "blocks" "creatures" "fire", a mod's word, one body's id
     UUID id(); String mod(); UUID player(); boolean may(String what);
 }
-public interface Place { static Place of(String world, UUID frame, double x, double y, double z);   // frame null: the world itself, said on purpose
+public interface Place { static Place of(String world, UUID frame, double x, double y, double z);   // frame: whatever moves and has an id, a craft or a creature; null: the world itself, said on purpose
     String world(); UUID frame(); double x(); double y(); double z(); }
 public interface Reading { boolean known(); double get(String what); double[] way(String what); String text(String what); }
 public interface News { String what(); Place at(); long tick(); Cause cause(); double get(String number); String text(String name); }
 public interface Guard { boolean keeps(News proposed); } // true: it stays. The only thing a mod implements
 public interface Handle extends AutoCloseable { void close(); }
 ```
-Twenty-five things to call; the rest reads what came back. Units: m (a block is one), s, kg, J, N·s, Pa, K. A word nobody knows, `NaN` or a radius below 0 throws in the call that brings it, never later in a tick. As an answer `NaN` says "no such number here".
+Twenty-five things to say (`change` counted once); the rest reads what came back. Units: m (a block is one), s, kg, J, N·s, Pa, K. A word nobody knows, `NaN` or a radius below 0 throws in the call that brings it, never later in a tick. As an answer `NaN` says "no such number here".
 
-**Data**, open to anyone: substances (`density`, `burns` J/kg, `air` kg of oxygen a kg, `lights` K, `speed`, `becomes`, `soot`, `melts`, `bursts`, `curve` of its burst) and for blocks what they are made of (`substance`, `kg`, `pull` `crush` `shear` Pa, `gives` how far a joint stretches before it parts, `open` share of each face, `stands`: only stands there, joined to nothing, like a crate).
-A block nobody described is guessed from hardness, sound, shape and tags. A save carries the facts of every substance it names, so a removed mod's gas goes on as it was; names that changed are data (`was`).
+**Data**, open to anyone: substances (`density`, `burns` J/kg, `air` kg of oxygen a kg, `lights` K, `speed`, `becomes`, `soot`, `melts` and `boils` with the heat they take, `soaks` kg of water, `bursts`, `curve` of its burst) and for blocks what they are made of (`substance`, `kg`, `pull` `crush` `shear` Pa, `gives` how far a joint stretches before it parts, `slides` friction, `yields` how fast it sinks under a load it does not break from, `open` share of each face, `stands`: only stands there, joined to nothing, like a crate).
+Readings: "pressure", "warmth", "wind", "weight", "bears", "load" (share of it in use), "matter", "kg/<substance>" in the air, "lies/<substance>" on the block below. A block nobody described is guessed from hardness, sound, shape and tags. A save carries the facts of every substance it names, so a removed mod's gas goes on as it was; names that changed are data (`was`).
 
 | Frozen for ever | Open, and said to be open |
 |---|---|
@@ -161,16 +167,18 @@ A block nobody described is guessed from hardness, sound, shape and tags. A save
 | the list of 3.1 as saved is read by every later version | packets, the client's picture |
 | in one version: the same world, place, cause and ticks, the same blocks | which block breaks, from version to version |
 
-**How it grows.** By a new word or a new method on an interface only we implement; both leave old jars running (**P** [grow]). No public record, enum, sealed type or loader event. Foreseen as additions: `foresee` (a forecast; also shows where a plan is weak before it is built), ties between blocks that are not neighbours (ropes), shapes other than a ball, a box to read at once, a moving body lent by a stranger's mod. A true break becomes `v2` beside `v1` in one jar over one core, one account.
+**How it grows.** By a new word or a new method on an interface only we implement; both leave old jars running (**P** [grow]). No public record, enum, sealed type or loader event. Foreseen as additions: `foresee` (a forecast; also shows where a plan is weak before it is built), ties between blocks that are not neighbours (ropes), shapes other than a ball, a pull toward a point, a box to read at once, the warmth of what is put, a moving body lent by a stranger's mod. A true break becomes `v2` beside `v1` in one jar over one core, one account.
+
+**The same each time:** chance comes from the cause's id, so a map maker who gives the same id gets the same ruin on every visit.
 
 **Bands, not outcomes.** People build on what a thing does, whatever it promises ([Hyrum's law](https://www.hyrumslaw.com/)). Some thirty public scenes with ranges ("a brick house without one wall stands") are run on every version. Leaving a band is a major version.
 
 **The game's things, said in the outer layer and nowhere else.**
 - Its explosion becomes a gift, if the Explosions mod is there. The game's own push on lit TNT, items and carts stays the game's, and so does its rule that water saves blocks from TNT. Cannons fly as before. Two TNT of one tick are simultaneous to us: a shot whose first charge opens the wall for a second *of the same tick* will differ, and we say so.
-- Its fire, lava and campfires stay its own; to us they are sources named "the game" that warm what is beside them. With the Fires mod the game's fire block becomes a gift of heat and is gone. No wood is burnt twice, for only one of the two has it.
+- Its fire, lava and campfires stay its own; to us they are sources named "the game" that warm what is beside them. With the Fires mod the game's fire block becomes a gift of heat and is gone, but where the game burns for ever (netherrack, a hearth), which stays as it is. No wood is burnt twice, for only one of the two has it.
 - Its rain and water: open faces get wet in rain; standing water weighs and presses (section 6). Where water runs is the game's.
 - Sand and gravel fall by the game when the game drops them, by us when we let them loose.
-- Harm to a creature is dealt once, by one table in the outer layer that turns peak, push, heat and blows into the game's damage, in the name of the cause. A mod that wants its own harm spares "creatures" and hears "struck".
+- Harm to a creature is dealt once, by one table in the outer layer that turns peak, push, heat and blows into the game's damage, in the name of the cause. Who stands where a piece lies down is hit by it and stands on it after. A mod that wants its own harm spares "creatures" and hears "struck".
 
 ## 6. The laws: ten
 | Law | What it says | Source, state | Needed by three unlike scenes |
@@ -190,15 +198,17 @@ State changes strength in one place only: how hot, wet, strained or burnt a piec
 
 **Front and air: who decides.** All heat of a gift is the air's and the matter's at once; the front has *no energy of its own*, it is that air's first instant, which no grid carries. A wall is given, at each moment, **the greater of the two, never the sum**. Against the full gas equations in one room, shut and with a door, 1 to 20 kg in its middle: the push after a tenth of a second is 4 % low to 20 % high, at 20 ms 14 % low to 24 % high, at 10 ms, while the front arrives,
 up to 1.7 times (**P** [seam]). The sum is up to 48 % high at 20 ms. What breaking costs is taken from the air there; in the open, where air has no state, it is a named loss.
-**Several fronts at one place.** Those that arrive within each other's push count there as one charge of their sum; the others each by itself, and the block bears the strongest. Two charges of 5 kg 4 m apart feel like one of 5, 2 m apart like something between, at one place like 10 (**P** [two], one scene). So 5000 TNT in a heap is one great charge, and in a street 5000 small ones; there is no number at which one becomes the other.
+**Several fronts at one face.** Their pressures add up by time, but never above what one charge of all that has come by then would give from the nearest place; a push is over when nothing presses any more. The two sides of a wall are two faces, so equal charges on both sides hold each other. No groups and no number at which many become one: in a heap 5000 TNT are one great charge, in a street 5000 small ones. Against the gas equations, two to nine charges of 5 kg in a heap, behind and beside each other:
+the peak is at most 3 % too high and up to 40 % too low, broadside to a row; the push from 27 % too low there to 1.8 times too high behind a row (**P** [two]).
+**Whose doing** a pressure is when several gave to it: an island keeps the shares of its causes. A cause that spares blocks adds nothing to what presses on them. A block gives only with the leave of every cause that brings over 5 % (**G**) of what bears on it; the greatest is named, ties by id, and `why` lists all.
 **The medium.** Peak and push scale with the pressure around (Sachs, as in Kinney and Graham; **R**): thin air a weaker wave, none at all no wave, only thrown gas and pieces. Water is a medium with a curve of its own, data. **A cause brings its own curve** as a fact of its substance: a nuclear charge's push lasts 1.2 to 2.6 times longer at the same peak (**P** #1668).
 The front is asked from 0.05 m/kg^(1/3) (**G**) out to where it is sound; nearer it is the hole's law (`Break.contact`).
 
-**Which air is worked.** Air that a wall parts from the open sky within one cube, and what joins it. Open air has no state: it is a border with the world's pressure and wind, to which front, jet and plume speak (**P** #1672: after half a second nothing is left to keep). Air wakes where a transfer changes it by over 200 Pa or 5 K and sleeps below half of that (**G**).
+**Which air is worked.** Air that a wall parts from the open sky within one cube, and what joins it. Open air has no state: it is a border with the world's pressure and wind, to which front, jet and plume speak (**P** #1672: after half a second nothing is left to keep). Air wakes where a transfer changes it by over 200 Pa or 5 K and sleeps below half of that; in the open it wakes too where a gas that can burn, or that a mod asked to be kept, is over a tenth of what lights (**G**, its cost not measured).
 
-**Holding up.** The answer at rest comes first: where after the loss no joint bears more than it can, nothing gives; the fall in time was never different (0 of 94 cases, **P** [sift]). Only the rest is followed in time.
-*Proof* is what stood before: of each joint that bears more than its material could, what it bore, with a margin of 1.5 (**G**; no margin saves every impossible build, **P** #1669). It is taken when we first touch a building and taken anew for whatever the game or a player changed since without asking. So digging under one's house for a year is forgiven each time, as Minecraft forgives it, and never comes due at the next small bang; a mod that calls `touched` makes digging count.
-*A hold:* what hangs in the air as found is held by the place, every block by its share. Cut, **the hold stays with the larger part** and the smaller falls: a creeper on an island takes what it breaks and nothing more, half of it mined away changes nothing, an arm cut off falls (**P** [hover]).
+**Holding up.** Where the only change is that matter is gone, the answer at rest comes first: if no joint bears more than it can, nothing gives; the fall in time was never different (0 of 434 cases, **P** [sift]). Everything else goes in time at once: shaking, gusts and blows build up. A frame that bears a steady 0.1 g at 0.43 of its strength falls when 0.1 g comes twice a second (**P** [rest]).
+*Proof* is what stood before: of each joint that bears more than its material could, what it bore, with a margin of 1.5 (**G**; no margin saves every impossible build, **P** #1669). It is taken when we first touch a building, and taken anew for what the game or a player changed since without asking; both only while the building sleeps. In a building that is awake no proof is taken: a log mined out of a falling bridge is a loss like any other. So digging under one's house for a year is forgiven each time, as Minecraft forgives it, and never comes due at the next small bang; a mod that calls `touched` makes digging count.
+*A hold:* what hangs in the air as found is held by the place, every block by its share. Cut, **the hold stays with the larger part** (of equal ones, with the one that has the lowest place) and the others fall: a creeper on an island takes what it breaks and nothing more, half of it mined away changes nothing, an arm cut off falls (**P** [hover]).
 
 ## 7. Where two ways meet, and who decides
 | Seam | Rule | State |
@@ -206,18 +216,18 @@ The front is asked from 0.05 m/kg^(1/3) (**G**) out to where it is sound; nearer
 | front and air at one wall | the greater at each moment | [seam] |
 | front in cells and in blocks | same law; a chunk worked in blocks takes its rim from the cells | 95 to 99.6 % same blocks; far off, a wider margin changes up to 16 % (#1668): not settled |
 | server's air and the client's smoke | the server says how much leaves each opening; the card says how it looks | not measured |
-| rest and time in the solid | rest may only say "stands" | [sift] |
+| rest and time in the solid | rest may only say "stands", and only of lost matter | [sift], [rest] |
 | in memory and not | the saved copy, debts | front 98 % over the old land (#1668); solid and air not measured |
 | a fall that is seen and one that nobody sees | the same law; what nobody sees is not drawn | costs too much yet: section 10 |
 
 ## 8. Limits, and what is given up first
 There is time: 10 ms of the world's thread in a tick, the cores `Cores` leaves, and memory. Given up in this order: detail of the picture; promptness of what is far; promptness of what is near. Never amounts, claims, authorship or the end. Past the memory set for events a player's own new deeds wait behind his older ones, not behind others'; log and `why` say so. A server's owner switches what each of our mods may do in each world; that arrives as `spares`.
 
-**What it cannot do.** A block is the smallest solid. Gas is known by pieces of up to 8 m: a small leak in a large hall is thinner than it should be and does not lie under the ceiling. Smoke in the open can be seen but not breathed, but by the plume's formula. A mast does not buckle by leaning. Exact machines out of blasts may change between versions. Water that has run out of a broken dam runs as Minecraft lets it. How many falls can be shown at once is bounded by the network.
+**What it cannot do.** A block is the smallest solid: it has no thinner side, does not lean and leaves no footprint; a door does not swing by our laws. Gas is known by pieces of up to 8 m: a small leak in a large hall is thinner than it should be and does not lie under the ceiling. Smoke in the open can be seen but not breathed, but by the plume's formula. A mast does not buckle by leaning. Exact machines out of blasts may change between versions. Water that has run out of a broken dam runs as Minecraft lets it. How many falls can be shown at once is bounded by the network.
 
 ## 9. Saves and network
-**Saved** with the chunk: quantities 1 to 7 where they differ, disturbed air by place, debts, its log. With the world: causes, open deeds, rules. Each record is `{type, version, data}` under string names; an older engine keeps a newer record untouched, does not run it, and logs it. An exchange over a chunk border has a number; the giver's record is final, and a taker whose half is missing gets it as a debt. State has an end: strain and proof go with their block or a player's repair of it, soot and ash with time, a deed when its last debt is paid or written off.
-No blocks or items of ours, so without the mod an ordinary world opens; lost are warmth, strain, what is in the air, what is owed, and blocks in flight at that moment, which a stop in order lays down first.
+**Saved** with the chunk: quantities 1 to 7 where they differ, disturbed air by place, debts, its log. With the world: causes, open deeds, rules. Each record is `{type, version, data}` under string names; an older engine keeps a newer record untouched, does not run it, and logs it. The game saves chunks one by one, so what passes from one to another goes into one journal kept with the world, made durable before either chunk is saved, and struck out when both are. After a cut of the power each chunk is brought by it to where the other is: nothing doubled, nothing gone but what the game itself loses (**R**; pass mark: a kill between two chunk saves). A front half way is made again from its deed over the log. State has an end: strain and proof go with their block (to mend a wall is to replace what is cracked, and `read` shows where), soot and ash with time, a deed when its last debt is paid or written off.
+No blocks or items of ours, so without the mod an ordinary world opens; lost are warmth, strain, what is in the air, what is owed, and blocks in flight at that moment. A stop saves them with their motion; who wants to take the mod out first tells it so, and it lays down what flies and writes what it owes for the land in memory.
 **Sent:** what was given, changed blocks the game's own way, tracks of pieces, amounts by opening near a player. Never cells ([Teardown](https://blog.voxagon.se/2026/03/13/teardown-multiplayer.html) tried and choked the line). Who comes later gets the state with its age. Packets are private; both sides carry the same major version.
 
 ## 10. Risks, the number that decides each, and what then
@@ -226,7 +236,7 @@ No blocks or items of ours, so without the mod an ordinary world opens; lost are
 | **A fall costs too much** | 1100 blocks: 2.5 to 3 s of one thread for 1.3 s of play; 8500: 9.5 s for 0.9 s | 1000 blocks no slower than play on one thread, 8500 on three | great buildings, by their size and for every eye alike, in steps of 1/20 s; if ten known buildings then leave their bands, falls of great buildings are late |
 | **A fall changes with its step** | half the step: 0 to 2.6 % other blocks in four buildings, 6.3 % in the flats | ≤ 3 % (exam T2) | finer steps while joints give |
 | **A sudden great burst is late** | front 12 to 24 ms a chunk, fields 0.5 to 4 s, blocks 5 to 15 s behind the front (#1668); solid 0.1 to 0.3 s a dense chunk (reckoned from [sift]) | within 64 blocks of a player ≤ 2 s behind, all in memory ≤ 120 s | what flies is prepared in flight, as today; a heap of TNT is late, from its middle outwards. A second, cheaper law is not taken |
-| Salvos | 100 × 19 kg 67 s, 20 × 1 t 214 s of threads (#1668) | 100 × 19 kg ≤ 6 s | a chunk asks the strongest first and stops where no sum of the rest could break more; near charges of one tick are one by the rule of section 6 |
+| Salvos | 100 × 19 kg 67 s, 20 × 1 t 214 s of threads (#1668) | 100 × 19 kg ≤ 6 s | a chunk asks the strongest first and stops where no sum of the rest could break more; the ceiling of section 6 gives that bound |
 | The front on the slant, in dense streets, in three dimensions | a third of the peak at 45°; a dense city breaks 56 % less at 1 t than today; no reference | ≤ 1.5 on every bearing and against a solver in three dimensions | shells by true distance; then the law is wrong, not its numbers |
 | Strengths | one corner falls at 0.3 of the strength and stands at 1 | ten known buildings all in their bands with one table | the joint's form is wrong |
 | Gas out of a cave | twelve caves: within 18 points of the charge's gas at every place | within 15 | cut finer near mouths |
@@ -242,7 +252,7 @@ Each step ends with its mark or stops; nothing later starts on a failed one. Tod
 | # | Step | Passes when |
 |---|---|---|
 | 0 | The language and the rough core as they stand, given to strangers | three people who have not read this write three mods each from ideas drawn by a fourth: 0 lines changed in the language |
-| 1 | Account, time, copies, log, one writer, debts, with the crudest laws behind them | shuffled input, 1 to 8 threads, 7 and 20 ticks a second, late guards, a stop in the middle: the same blocks; the sum closes; an idle builders' map costs ≤ 0.1 ms a tick and changes nothing |
+| 1 | Account, time, copies, log, journal, one writer, debts, with the crudest laws behind them | shuffled input, 1 to 8 threads, 7 and 20 ticks a second, late guards, a store that bursts at the rim of a reach, a stop in the middle, a kill between two chunk saves, a chest emptied and a wall mended while an event is late: the same blocks, nothing had twice; the sum closes; an idle builders' map costs ≤ 0.1 ms a tick and changes nothing |
 | 2 | Front, in place of `blast/law/Wave`, `Far`, `Panes` and the nuke's `WaveLoad` | #1668's tables again in the game, the slant mended, salvos as in section 10 |
 | 3 | Air, in place of `blast/law/Room` and `fire/law/Rooms` | the scenes of #1672 at all places; a real cave; push on players; the 6000-block limit is gone |
 | 4 | Solid in time, in place of `Frame` and the nuke's `Collapse` | hand sums, ten buildings in bands, a hundred builds of players untouched, turns and moves the same, cost as in section 10 |
@@ -256,8 +266,8 @@ Each step ends with its mark or stops; nothing later starts on a failed one. Tod
 | Today | Becomes |
 |---|---|
 | `Cause`, `WorldRules` | `Cause` with `spares`; the outer layer fills in the world's rules |
-| `BlockWindow`, `Shot`, `UNKNOWN` | stays, in the outer layer: the copies of 3.2 |
-| `BlockFacts`, the data map | the data of section 4; pull, crush and shear instead of one strength |
+| `BlockWindow`, `Shot`, `UNKNOWN`, `DiskShots` | stays, in the outer layer: the copies of 4.1 |
+| `BlockFacts`, the data map | the data of section 5; pull, crush and shear instead of one strength |
 | `BlockWriter`, `ClaimAsk`, `OwnExplosions` | stays: the one writer, and how claim mods are asked |
 | `WorkBudget`, `Cores`, `UnitQueue` | stays; the order of work comes from section 4 |
 | `Detonation`, `Heat.Pulse`, `Heat.Fall`, `Load`, `Consequences` | gifts and news; `Consequences` was the wiring by hand of what the account now joins |

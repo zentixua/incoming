@@ -14,13 +14,13 @@ public interface Laws {
     /** A number is another one in a place, or on the matter now in it, while this lasts. Its beginning and its end are both a touch. */
     Deed hold(Rule rule);
 
-    /** The caller has changed blocks in this box by himself: what they carried is judged again, in his name. */
+    /** The caller has changed blocks in this box by himself: what is in it and beside it is judged again, in his name. */
     void touched(Place from, Place to, Cause by);
 
     /** What is there, after the last finished step. Never waits, never loads. */
     Reading read(Place at);
 
-    /** This mod's deeds that still go on. After a start its endless ones sleep until it has asked for them here. */
+    /** This mod's deeds that still go on. After a start its endless gifts sleep until it has asked for them here; its rules hold on. */
     List<Deed> deeds(String mod);
 
     /** Told after it is done, once for each block or body: "broken", "laid", "turned", "struck", "done". */

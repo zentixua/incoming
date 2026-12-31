@@ -132,6 +132,8 @@ final class Core implements Laws {
                 if (w.equals("pressure")) return n < 0 ? block[i] == null ? 0 : Double.NaN : air.p[n] - Flow.P0;
                 if (w.equals("warmth")) return block[i] != null ? warm(i) : n < 0 ? Flow.T0 : warmth(n);
                 if (w.equals("weight")) return Math.sqrt(Arrays.stream(place("weight", bx + .5, by + .5, bz + .5)).map(v -> v * v).sum());
+                if (w.equals("bears")) return block[i] == null ? Double.NaN : of(i, "bears");
+                if (w.equals("lies")) return lies[i];
                 if (w.startsWith("kg/")) { String s = w.substring(3); return n < 0 ? s.equals("oxygen") ? OXYGEN : 0 : (s.equals("smoke") ? air.smoke : air.gases.getOrDefault(s, new double[air.n]))[n] / mesh.vol[n]; }
                 return Double.NaN;
             }
@@ -291,6 +293,16 @@ final class Core implements Laws {
         double[] v = g.push();
         if (v[0] != 0 || v[1] != 0 || v[2] != 0) {
             for (Body b : bodies) if (in(g.at(), g.radius(), b.x, b.y, b.z) && g.by().may(b.id.toString())) shove(b, v[0] * share, v[1] * share, v[2] * share, g.by());
+            // what is joined bears it as a force on its face; what only stands there goes with it
+            List<Integer> there = new ArrayList<>();
+            if (g.put().isEmpty()) ball(g.at(), g.radius(), (i, d) -> { if (block[i] != null && y(i) > 0) there.add(i); });
+            for (int i : there) {
+                double f = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) / there.size(), pa = f * share / DT;
+                r.move("push", f * share);
+                boolean stands = FACTS.get(block[i]).kind == 'l';
+                if (stands ? pa < .5 * 9.81 * of(i, "density") : pa < of(i, "bears")) continue;
+                lose(i, "pushed", pa, stands ? .5 * 9.81 * of(i, "density") : of(i, "bears"), g.by(), new double[]{0, 0, v[0], v[1], v[2], f * share});
+            }
             for (Piece q : pieces) if (in(g.at(), g.radius() + 1, q.x, q.y, q.z)) { q.vx += v[0] * share / q.kg; q.vy += v[1] * share / q.kg; q.vz += v[2] * share / q.kg; }
         }
     }
@@ -501,7 +513,10 @@ final class Core implements Laws {
     private void hold() {
         loose = false;
         boolean[] done = new boolean[block.length];
-        for (int from : new ArrayList<>(asked)) {
+        List<Integer> now = new ArrayList<>(asked);
+        asked.clear();
+        for (int from : now) {
+            if (block[from] != null && y(from) > 0 && of(from, "bears") < 9.81 * of(from, "density") * .05) lose(from, "bears nothing", 9.81 * of(from, "density"), of(from, "bears"), last);
             if (block[from] == null || done[from]) continue;
             ArrayDeque<Integer> q = new ArrayDeque<>(List.of(from));
             List<Integer> all = new ArrayList<>();
@@ -520,8 +535,7 @@ final class Core implements Laws {
             for (int i : all) if (!kept("broken", i, last)) free(p, i, last);
             if (!p.at.isEmpty()) { close(p); p.id = new UUID(last == null ? 0 : last.id().getLeastSignificantBits(), tick << 20 | many++); for (int k = 0; k < p.at.size(); k++) { int[] b = p.at.get(k); tell("broken", Place.of(world, null, b[0] + .5, b[1] + .5, b[2] + .5), last, Map.of("bore", p.kg * 9.81, "bears", 0.), Map.of("how", "held by nothing", "was", p.of.get(k), "piece", p.id.toString())); } }
         }
-        asked.clear();
-        loose = false;
+        loose = !asked.isEmpty();
     }
 
     private void fall() {

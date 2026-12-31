@@ -1,0 +1,4 @@
+0.00 g: at rest worst joint 0.18 of its strength; in time 0 fell, first -1.0 s
+0.05 g: at rest worst joint 0.24 of its strength; in time 0 fell, first -1.0 s
+0.10 g: at rest worst joint 0.43 of its strength; in time 1112 fell, first 3.6 s
+0.15 g: at rest worst joint 0.62 of its strength; in time 1112 fell, first 1.6 s

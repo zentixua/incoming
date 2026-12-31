@@ -9,7 +9,7 @@ public interface Gift {
     Gift heat(double joules);
     /** J that go by sight and stop at what they meet. */
     Gift light(double joules);
-    /** N·s along the axes of the place's frame, on what is put here and else on what is loose there. */
+    /** N·s along the axes of the place's frame: on what is put here; with nothing put, on all matter and bodies there. What is loose flies, what is joined bears it. */
     Gift push(double x, double y, double z);
     /** Amounts are totals over so many seconds; 0, unless said: at once. */
     Gift over(double seconds);

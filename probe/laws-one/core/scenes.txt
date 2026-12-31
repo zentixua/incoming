@@ -25,6 +25,10 @@ Weight turned round in the middle of a house; nothing is told to look
    yes the crate falls up and, when it ends, down: up at y = 5, after it at y = 1
 Cold first, then the blow; the same blow alone
    yes the cold wall breaks more: 0 and 33 blocks
+A bridge on one latch: pushed, or made to bear nothing
+   yes 400 N s on the latch at once: it goes, the bridge falls: 9 of 9 boards down
+   yes the latch bears nothing any more: the same: 9 of 9 boards down
+   yes 40 N s: nothing: 0 of 9 boards down
 Lead that burns: one line of data
    yes it burns: 46 kg gone
 A guarded house beside the charge, and who is to blame for a fall
@@ -37,4 +41,4 @@ Ash on a roof: weight that nobody made a blow
 The account, and the same again
    yes three gifts given in three orders end alike to the last digit: 5ad03960 1.831690646 | 5ad03960 1.831690646 | 5ad03960 1.831690646
    yes kilograms given are found again: 18.000 kg given, 1.5e-10 off
-19 as asked, 0 not
+22 as asked, 0 not
