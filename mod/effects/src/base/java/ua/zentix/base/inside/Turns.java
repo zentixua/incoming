@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.concurrent.PriorityBlockingQueue;
 
 /**
- * Work of several kinds on the same few threads, by turns: what one kind asks for waits for its own, and of others for one piece of each. In the order it came a pile of ten thousand TNT
+ * Work of several kinds on the same few threads, by turns: what one kind asks for (blasts, falls, fires) waits for its own, and of others for one piece of each. In the order it came a pile of ten thousand TNT
  * had hundreds of blasts before every step of the house that was falling beside it. The way is start-time fair queueing (Goyal and others 1996), a piece of work for a packet: each gets
  * the number after its kind's last, or after the one begun last if its kind had nothing waiting.
  */
