@@ -580,7 +580,7 @@ public final class MatterPicture {
 
     private void prepareLight(int n) {
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, e.live);
-        look.use(); look.i("OFS", 0); look.i("HIGH", late); look.i("GREAT", e.great() ? 1 : 0); MatterGl.read(1, e.a); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.write(0, looks, MatterGl.RGBA16F); over(n * 27); MatterGl.mark("look");
+        look.use(); look.i("OFS", 0); look.i("HIGH", late); look.i("GREAT", e.great() ? 1 : 0); eased(look, skins[1]); MatterGl.read(1, e.a); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.write(0, looks, MatterGl.RGBA16F); over(n * 27); MatterGl.mark("look");
         e.air(light, 0); pages(light); GL20C.glUniform3fv(light.at("SUN"), sun);
         light.i("HIGH", late); light.i("DARK", e.great() ? 1 : 0); light.i("WAS", Double.isNaN(from) ? late : late ^ 1);
         GL20C.glUniform2f(light.at("LIFE"), pairs[0].turns.ended, (float) pairs[0].turns.second());
@@ -804,7 +804,7 @@ public final class MatterPicture {
         return to;
     }
 
-    /** Gives a program {@link #ease}: the march, which takes the knobs' light away there, and the nodes, which light the gas's own lobes in its place. */
+    /** Gives a program {@link #ease}: the march, which takes the knobs' light away there, the nodes, which light the gas's own lobes in its place, and what the cells show there. */
     private static void eased(MatterGl.Program q, float[] skin) { float[] ease = ease(skin); for (int i = 0; i < 2; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]); }
 
     /**

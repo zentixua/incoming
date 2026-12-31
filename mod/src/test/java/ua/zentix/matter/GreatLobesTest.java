@@ -39,8 +39,8 @@ class GreatLobesTest {
     void theTwoLightsOfACapNeverPart() throws java.io.IOException {
         assertEquals(1, at(MatterPicture.ease(skins(4000, 0)), 0, 4000), "a cloud whose event has ended"); assertEquals(1, at(MatterPicture.ease(skins(4000, .4f)), 0, 4000), "and before");
         String rule = "{ return EASE[k].x * clamp((y - EASE[k].y) * EASE[k].z, 0., 1.); }"; java.nio.file.Path at = java.nio.file.Path.of("matter/src/main/resources/assets/matter/shaders");
-        String march = java.nio.file.Files.readString(at.resolve("march.csh")), light = java.nio.file.Files.readString(at.resolve("light.csh"));
-        assertTrue(march.contains("float lobed(int k, float y) " + rule), "the march"); assertTrue(light.contains("float eased(int k, float y) " + rule), "the nodes");
+        String march = java.nio.file.Files.readString(at.resolve("march.csh")), light = java.nio.file.Files.readString(at.resolve("light.csh")), look = java.nio.file.Files.readString(at.resolve("look.csh"));
+        assertTrue(march.contains("float lobed(int k, float y) " + rule), "the march"); assertTrue(light.contains("float eased(int k, float y) " + rule), "the nodes"); assertTrue(look.contains("float eased(int k, float y) " + rule) && look.contains("* max(eased(0, y), eased(1, y)); if (spreads > 0.)"), "what the cells show");
         assertTrue(march.contains("slope = (1. - (1. - GRAIN) * max(lobed(0, EYE.y + d.y * s), lobed(1, EYE.y + d.y * s)))"), "the march takes it by that rule"); assertTrue(light.contains("* max(eased(0, p.y), eased(1, p.y)); if (faced > 0.) sun = "), "the nodes give it by that rule");
     }
 }

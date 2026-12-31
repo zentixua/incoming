@@ -20,6 +20,19 @@ vec4 seen(int b, ivec3 t) {
     vec4 a = texelFetch(S, t, 0), a2 = texelFetch(S2, t, 0); float dust = a.y + a.z + a2.y; vec2 rb = clamp(a2.zw / max(dust, 1e-9), 0., .97);
     float whole = a.x + a2.x + dust; vec4 all = vec4(vec3(rb.x, .5 * (rb.x + rb.y), rb.y) * dust + vec3(.17, .16, .155) * a.x + vec3(.93) * a2.x, whole); return GREAT > 0 ? all * apart(b, t, whole) : all;
 }
+// The skin of a grown cloud goes up in steps of a cell, 64 m at 15 kt, and by the light of its own lobes (light.csh, `eased`) the side of one stood as a panel laid on the cap, with straight upright edges (14 to 20 s). So SPREADS of what such
+// a cell shows is its parent's, evenly between those: by .35 the cap swelled and its edge was rags. Here and not in the march, which it took from 128 registers to 144; the matter itself is not touched.
+const float SPREADS = .07;
+uniform vec3 EASE[2];                       // where the great lobes of the two youngest clouds are, and how far their fire is out (march.csh)
+float eased(int k, float y) { return EASE[k].x * clamp((y - EASE[k].y) * EASE[k].z, 0., 1.); }
+vec4 wider(int b, vec3 c) {
+    vec3 at = (vec3(br[br[b].par].base.xyz) + 1. + upf(b, c)) / SZ; vec4 a = textureLod(S, at, 0.), a2 = textureLod(S2, at, 0.); float dust = a.y + a.z + a2.y; vec2 rb = clamp(a2.zw / max(dust, 1e-9), 0., .97);
+    return vec4(vec3(rb.x, .5 * (rb.x + rb.y), rb.y) * dust + vec3(.17, .16, .155) * a.x + vec3(.93) * a2.x, a.x + a2.x + dust);
+}
+// The densest matter of a cell and of the six beside it.
+float beside(int b, ivec3 t) {
+    float most = 0.; for (int i = 0; i < 7; i++) { ivec3 q = t - br[b].base.xyz; if (i < 6) q[i % 3] += i < 3 ? 1 : -1; if (any(lessThan(q, ivec3(0))) || any(greaterThan(q, ivec3(17)))) continue; q += br[b].base.xyz; most = max(most, dot(texelFetch(S, q, 0).xyz, vec3(1)) + dot(texelFetch(S2, q, 0).xy, vec2(1))); } return most;
+}
 // A wide cell that is mostly ground is all ground, and a hill stood out of the dust that lies on it, bare to the cell's edge: to the eye such a cell holds what the open one above has, or those beside. The hill itself
 // hides what is too much. m: from here on no room is told.
 const float COARSE = 8.;
@@ -31,6 +44,11 @@ void main() {
         ivec3 low = br[bi].base.xyz, c = t - low; const ivec3 SIDE[5] = ivec3[5](ivec3(0, 1, 0), ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)); vec4 sum = vec4(0); float n = 0.;
         for (int i = 0; i < 5; i++) { ivec3 q = c + SIDE[i]; if (any(lessThan(q, ivec3(0))) || any(greaterThan(q, ivec3(17))) || texelFetch(A, low + q, 0).w <= 0.) continue; sum += seen(bi, low + q); n += 1.; if (i == 0) break; }
         if (n > 0.) all = sum / n;
+    }
+    if (GREAT > 0 && br[bi].par >= 0 && EASE[0].x + EASE[1].x > 0.) {
+        vec3 c = vec3(t - br[bi].base.xyz) - .5; float y = pos(bi, c).y, spreads = SPREADS * smoothstep(10., 30., 2. * CELL[br[bi].org.w].x) * max(eased(0, y), eased(1, y)); if (spreads > 0.) {
+            spreads *= smoothstep(1., 4., beside(bi, t) * CELL[br[bi].org.w].x); all = mix(all, wider(bi, c), spreads);      // where the cloud's own smoke, some depths thick, is no farther than a cell: else thick smoke's parent hung as a veil in clear air
+        }
     }
     imageStore(O, to, all);
 }
