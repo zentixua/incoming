@@ -106,25 +106,6 @@ final class RuinSettle {
 
     boolean busy() { return busy; }
 
-    String TEMPDUMP(ServerLevel level) {
-        StringBuilder b = new StringBuilder("TEMPDUMP det=" + detonation + " order=" + (order == null ? null : order.length) + " layout=" + layout + " active=" + active.size() + " ready=" + ready.size() + " unread=" + unread.size() + " reading=" + reading + " holding=" + holding + " limit=" + loadingLimit + " room=" + lastRoom);
-        var map = level.getChunkSource().chunkMap;
-        for (Entry e : entries.values()) {
-            long k = e.pos.toLong();
-            var u = map.getUpdatingChunkIfPresent(k);
-            var q = map.pendingUnloads.get(k);
-            var hold = u != null ? u : q;
-            var c = hold == null ? null : hold.getLatestChunk();
-            b.append("\n  TEMPDUMP ").append(e.pos).append(" held=").append(e.held).append(" applied=").append(e.applied).append(" final=").append(e.finalBlocks).append(" written=").append(e.written).append(" offered=").append(e.offered)
-                    .append(" fail=").append(e.failures).append(" retryIn=").append(e.retryAt - level.getGameTime()).append(" heldFor=").append(level.getGameTime() - e.heldAt).append(" read=").append(e.read)
-                    .append(" inMemory=").append(NuclearTickets.inMemory(level, k) != null).append(" updating=").append(u != null).append(" pendingUnload=").append(q != null)
-                    .append(" level=").append(hold == null ? -1 : hold.getTicketLevel()).append(" status=").append(c == null ? null : c.getPersistedStatus()).append(" unsaved=").append(c != null && c.isUnsaved())
-                    .append(" readyForSaving=").append(hold != null && hold.isReadyForSaving()).append(" sync=").append(hold == null ? null : hold.getSaveSyncFuture())
-                    .append(" scarsQueued=").append(NuclearWorld.get(level).scars().queued(k, detonation)).append(" waitsN=").append(NuclearWorld.get(level).scars().waitsNeighbours(k)).append(" tileHoldsLeft=").append(NuclearWorld.get(level).scars().tileHoldsLeft());
-        }
-        return b.toString();
-    }
-
     /** Called after player ruins, preparation and fallout; no independent time allowance. */
     void work(ServerLevel level, NuclearEvents events, WorkClock clock) {
         if (detonation == null && (level.getGameTime() < checkAt

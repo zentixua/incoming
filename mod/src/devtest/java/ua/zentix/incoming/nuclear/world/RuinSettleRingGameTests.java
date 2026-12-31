@@ -89,12 +89,10 @@ public final class RuinSettleRingGameTests {
             NuclearWorld.get(level).clear(level);
         });
         boolean[] admitted = {false};
-        int[] TEMPT = {0};
         h.onEachTick(() -> {
             clock.start(30_000_000);
             settle.work(level, events, clock);
             if (settle.held() > 0) admitted[0] = true;
-            if (++TEMPT[0] == 200 || TEMPT[0] == 560) Incoming.LOG.warn(settle.TEMPDUMP(level));
             if (!p.pending.isEmpty()) return;
             h.assertTrue(admitted[0], "never admitted");
             h.assertTrue(kept > room, "fixture kept " + (kept >> 20) + " MB, under the room of " + (room >> 20) + " MB");
