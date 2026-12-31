@@ -934,6 +934,12 @@ public final class RuinPlan {
         return at.isEmpty() ? null : at;
     }
 
+    /** Asks what {@link #standing} asks while there is room for fires; how many places would catch ({@link FlashRehearsal}). */
+    int askFires(ServerLevel level, LevelChunk chunk) {
+        standing(level, chunk, new ColumnScar.Budget(true));
+        return cells.length == 0 ? 0 : fires.length;
+    }
+
     /** A plant the plan holds burnt: nothing but its remains is written in its place. */
     private boolean burntPlant(int k) {
         BlockState to = states[(cells[k] >>> STATE_SHIFT) & STATE_MASK];

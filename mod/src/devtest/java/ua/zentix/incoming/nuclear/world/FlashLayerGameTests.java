@@ -27,6 +27,17 @@ import ua.zentix.incoming.nuclear.NuclearEvents;
 public final class FlashLayerGameTests {
     private FlashLayerGameTests() {}
 
+    /** The rehearsal at the server's start comes to what the first fire of a burst asks, and lights nothing. */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_rehearsal", skyAccess = true, manualOnly = true)
+    public static void rehearsalReachesTheFires(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ChunkPos pos = new ChunkPos(h.absolutePos(new BlockPos(32, 11, 32)));
+        Detonation d = new Detonation(0, new Vec3(pos.getMiddleBlockX() + 700, 70, pos.getMiddleBlockZ()), 69, 15, true, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, (float) IncomingConfig.GAME_WAVE_SPEED);
+        h.assertTrue(FlashRehearsal.fires(level, pos, d) > 0, "nothing would catch: the first burst asks for it all in its white");
+        for (int c = 0; c < 256; c++) h.assertTrue(!ua.zentix.fire.Fires.burns(level, pos.getBlockAt(c & 15, 69, c >> 4)), "the rehearsal has lit something");
+        h.succeed();
+    }
+
     /** A window nobody has asked for is taken piece by piece, a snapshot at least each time, and what the pieces took is what the layer is planned from. */
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_window", skyAccess = true, manualOnly = true)
     public static void windowOfSnapshotsIsTakenInPieces(GameTestHelper h) {
