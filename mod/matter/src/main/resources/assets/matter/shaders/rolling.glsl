@@ -32,7 +32,9 @@ const float SOFTLY = 2.5, LEFT_ = 1.1, OVER_ = 1.6;                    // presen
 // Whether any of it is drawn there: by the eye nobody asks the noise for nothing
 bool drawn_(vec2 x) { return true; }
 // Far from the eye it is drawn all the way in to the stem: there the cells are as wide as a crest is high and hold a slab
-float afar(vec2 x) { return smoothstep(250., 500., distance(x, EYE.xz)); }
+// So many metres farther off than it is the bank counts as (Waves.away): for an eye high over thin dust. In the dust the roll lets go round the eye, and what is left is the murk's own; where little dust lies that was a round clearing of bare land, seen from above, which went with the eye
+uniform float FARTHER;
+float afar(vec2 x) { return smoothstep(250., 500., distance(x, EYE.xz) + FARTHER); }
 // The dust rises towards the stem, that draws it in: how much of MOUND at a share of the way the front has run
 #ifndef MOUND
 #define MOUND 85.                                                     // m, by a crest of 25 m
@@ -48,13 +50,11 @@ void ends(vec3 d) {
     vec2 a = ROLL.xy - EYE.xz, e = d.xz * inversesqrt(dot(d.xz, d.xz) + 1e-6); float m = clamp((ROLL.z - abs(a.x * e.y - a.y * e.x)) / max(ENDS * ROLL.z, 1.), 0., 1.);
     sunk_ = 25. * (1. - sqrt(m * (2. - m)) * (.5 + .5 * m)) * smoothstep(200., 500., dot(a, e)) * smoothstep(0., 150., length(a) - ROLL.z);      // far off alone, and until the front is over the eye
 }
-// How far the eye looks down on the bank from over it, 0..1. In the dust the roll lets go round the eye, and what is left is the murk's own; from high over it that was a round clearing of bare land, which went with the eye
-float aloft() { return clamp((EYE.y - land_) / (2. * CREST.x) - 1., 0., 1.); }
 float drawnRoll(vec2 x, float s) {
 #ifdef CALM
     return 0.;
 #endif
-    float up_ = aloft(), a = max(afar(x), up_), u_ = s * SHARE, in_ = 1. - s * ROLL.w / ROLL.z; return max(max(smoothstep(HANDS - WIDELY, HANDS + WIDELY, distance(x, EYE.xz)), up_), 1. - smoothstep(1.05, 1.35, u_)) * (1. - smoothstep(LEFT_, OVER_, s * (1. - .97 * a))) * smoothstep(.35, .55, in_ + .3 * a) * DRAWS; }      // nor in the inner half of the way the front has run: there stand the stem and the dust it draws in, the cells'
+    float a = afar(x), u_ = s * SHARE, in_ = 1. - s * ROLL.w / ROLL.z; return max(smoothstep(HANDS - WIDELY, HANDS + WIDELY, distance(x, EYE.xz) + FARTHER), 1. - smoothstep(1.05, 1.35, u_)) * (1. - smoothstep(LEFT_, OVER_, s * (1. - .97 * a))) * smoothstep(.35, .55, in_ + .3 * a) * DRAWS; }      // nor in the inner half of the way the front has run: there stand the stem and the dust it draws in, the cells'
 // Which lump of the noise is seen at a place. A lump is named by when it left the foot of the face, not by where: on the face it rides with the front and climbs, quick at the foot, slow at the crest; there it is let go, stays where it is in the world
 // and sinks a little. So one lump is seen all its way from the foot over the crest into the mass. Named by its place, it stood while the front ran through it, and the face boiled. presentation: a pattern's way, not the air's.
 // Under the ground's height, in a valley, the same goes on downward: held at the foot the lumps stood there as upright planks.
@@ -82,7 +82,7 @@ float overSoil(float y) { return max(y - max(soil_ - land_, 0.) * SCALE.y, min(y
 // Where x is not over 0 there is no dust, and it says how far off that is at least, m: over it, or ahead of its edge. A ray may go so far at once (march.csh)
 // Round the eye it lets go 1.35 RISES behind the edge, .3 more by the lumps and what begins() takes: past that nothing is asked, or in the murk nearly every sample read all its noises for a weight of nothing
 vec3 rolled(vec3 x) {
-    if (CREST.x <= 0. || !drawn_(x.xz)) return vec3(0); vec2 a = x.xz - ROLL.xy; float r = length(a), k = SCALE.x, s = (ROLL.z - r) * FROM_.w; if (s < -.8 || s * (1. - .97 * max(afar(x.xz), aloft())) > (distance(x.xz, EYE.xz) < HANDS - WIDELY && aloft() <= 0. ? min(1.9 * k * PEAK + .05, OVER_) : OVER_)) return vec3(0); float far_ = distance(x.xz, EYE.xz), hill = mound(r / ROLL.z);      // the first tongues of the cells run ahead of the drawn face, and were specks on the ground before it
+    if (CREST.x <= 0. || !drawn_(x.xz)) return vec3(0); vec2 a = x.xz - ROLL.xy; float r = length(a), k = SCALE.x, s = (ROLL.z - r) * FROM_.w; if (s < -.8 || s * (1. - .97 * afar(x.xz)) > (distance(x.xz, EYE.xz) + FARTHER < HANDS - WIDELY ? min(1.9 * k * PEAK + .05, OVER_) : OVER_)) return vec3(0); float far_ = distance(x.xz, EYE.xz), hill = mound(r / ROLL.z);      // the first tongues of the cells run ahead of the drawn face, and were specks on the ground before it
     // over 25 m of crest the wall leans back from its foot over a third of its height: upright on the edge it had one tone with lumps as cut from paper, and with the foot as far back as the wall a strip of land lay bare
     vec3 wide_ = field(a, FIELD); READ(1); s -= (begins(wide_, CREST.x) + .25 * max(CREST.x - 25., 0.) * smoothstep(0., 8., overSoil((x.y - land_) * SCALE.y))) * FROM_.w; float u = s * SHARE; if (s <= 0.) return vec3(s * ROLL.w, s < -.06 && TROD > .5 ? 0. : s < -.3 ? -drawnRoll(x.xz, 0.) : drawnRoll(x.xz, 0.), 0);
     // the far murk's rise and the mound toward the stem are of the drawn dust alone, no cell stands so high: only far from the eye on the burst's side, or where the drawn goes over into the cells there was a step of ten metres and more, a dark band seen from a hill

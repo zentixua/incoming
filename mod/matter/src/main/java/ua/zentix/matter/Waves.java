@@ -415,12 +415,23 @@ final class Waves {
 
     static float holds(Front law, double off, double age) { return holds(law, off, age, 0); }
 
-    /** How far an eye at {@code y} is over the dust of a front, 0 to 1: from two crests over the land on, whole from four. */
-    static double aloft(double y, double land, double crest) { return Double.isNaN(y) || crest <= 0 ? 0 : Math.clamp((y - land) / (2 * crest) - 1, 0, 1); }
+    /**
+     * How far an eye at {@code y} is over the thin dust of a front, 0 to 1: from where it comes out of the dust on, {@link #OUT} crests over the land, whole from {@link #WHOLE}, and only where the {@code crest} at the eye's own place is low. Under a higher one the matter's own dust covers the land, and
+     * the drawn bank beside it was a black hollow with pale flaps.
+     */
+    static double aloft(double y, double land, double crest) { return Double.isNaN(y) || crest <= 0 ? 0 : Math.clamp(((y - land) / crest - OUT) / (WHOLE - OUT), 0, 1) * Math.clamp((HIGH - crest) / (HIGH - LOW), 0, 1); }
+    /** Crests, m, from which down such an eye keeps the drawn bank under it, whole at the lower (est., by how much dust a wall leaves: ten metres high about one optical depth). */
+    private static final double HIGH = 15, LOW = 11, OUT = 1.1, WHOLE = 1.8;
+    /** By so many metres it then counts as farther off ({@code FARTHER} in {@code rolling.glsl}): past the last of what the bank does otherwise by the eye. */
+    private static final float FARTHER = 500;
+    /** That of the front {@link #roll} told of last, for an eye there. */
+    float away(float x, float y, float z) { return shown == null ? 0 : FARTHER * (float) aloft(shown, x, y, z); }
+    private static double aloft(Wave of, float x, float y, float z) {
+        double from = Math.hypot(x - of.x, z - of.z); if (from >= of.outer) return 0; int i = Math.clamp((int) ((x - of.x + of.outer) / of.cell), 0, of.side - 1), j = Math.clamp((int) ((z - of.z + of.outer) / of.cell), 0, of.side - 1); return aloft(y, of.land(i, j), at(of.law, of.law.top(), from));
+    }
 
     private static float @org.jetbrains.annotations.Nullable [] roll(Wave of, double at, MatterBlocks ground, float x, float y, float z) {
-        double from = Math.hypot(x - of.x, z - of.z); int side = of.side, i0 = Math.clamp((int) ((x - of.x + of.outer) / of.cell), 0, side - 1), j0 = Math.clamp((int) ((z - of.z + of.outer) / of.cell), 0, side - 1);
-        float holds = holds(of.law, from, of.ageAt(at), from < of.outer ? aloft(y, of.land(i0, j0), at(of.law, of.law.top(), from)) : 0); if (holds <= 0) return null;
+        float holds = holds(of.law, Math.hypot(x - of.x, z - of.z), of.ageAt(at), aloft(of, x, y, z)); if (holds <= 0) return null;
         if (of.ageAt(at) <= 0 || of.ageAt(at) >= of.law.arrival()[of.law.arrival().length - 1]) return null;
         double[] when = of.law.arrival(), r = of.law.r(); double age = of.ageAt(at); int i = 1; while (when[i] < age) i++; double v = (r[i] - r[i - 1]) / Math.max(when[i] - when[i - 1], 1e-6), out = r[i] - v * (when[i] - age); if (out <= r[0] || at(of.law, of.law.up(), out) <= 0) return null;
         double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) (out - DUSTY * v * at(of.law, of.law.duration(), out)), (float) (v * pace(of.rate)), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f)), 0, (float) (.25 * of.law.outer()), (float) at(of.law, of.law.top(), .25 * of.law.outer()), holds};

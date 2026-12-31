@@ -64,6 +64,7 @@ class WavesTest {
         // an eye high over the dust sees it go: four times as slowly, and no later begun
         was = 1; for (double age = 7; age < 20; age += .05) { float now = Waves.holds(law, 1000, age, 1); assertTrue(now <= was && was - now < .0075, "too fast from above: " + age); assertTrue(now >= Waves.holds(law, 1000, age)); was = now; } assertEquals(0, was, 1e-3);
         assertEquals(0, Waves.aloft(81.6, 65, 19)); assertEquals(1, Waves.aloft(130, 65, 8)); assertEquals(0, Waves.aloft(Double.NaN, 65, 8));
+        assertEquals(0, Waves.aloft(500, 65, 19), "by a high crest the matter's own dust is thick enough, from any height"); assertEquals(0, Waves.aloft(73, 65, 8), "in the dust"); was = 0; for (double y = 70; y < 90; y += .25) { float now = (float) Waves.aloft(y, 65, 8); assertTrue(now >= was && now - was < .05, "leaps at " + y); was = now; }
     }
 
     /** On a map of another scale and over wet ground a front throws the air as fast; one that only lifts dust throws none. */
