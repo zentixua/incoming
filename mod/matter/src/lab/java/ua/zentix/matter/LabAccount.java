@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * The account of matter where little of it is in the air and where the eye goes away: {@code only=chimney}, a small fire in the wind for minutes, the eye still; {@code only=leap}, clouds, then the eye 8 km off and home; {@code only=risen}, the land under a cloud turns out {@code ground=80} m high, as where it was only guessed. Fails where the account misses over {@code lost=.01}
- * of the soot or of the fine dust, from a third of the time on: under a square metre in the air the account's own rounding is as much. {@code balance=1}: which pass and which brick it was.
+ * of the soot or of the fine dust, from a third of the time on: under a square metre in the air the account's own rounding is as much. The chimney fails too where its soot and dust, born together, drift apart. {@code balance=1}: which pass and which brick it was.
  */
 final class LabAccount {
     private LabAccount() {}
@@ -41,8 +41,16 @@ final class LabAccount {
                     e.totals[0], e.gave[0], e.settled[0], e.dispersed[0], e.dispersed(0) - e.dispersed[0], 100 * e.missing(0), e.totals[1], e.gave[1], e.settled[1], e.dispersed[1], e.dispersed(1) - e.dispersed[1], 100 * e.missing(1), (System.nanoTime() - t0) / 1e9);
             if (balance != null) balance.print(String.format(Locale.ROOT, "%.0f s", e.time()), 6);
         }
-        double lost = f(set, "lost", .01); boolean good = worst <= lost && e.broken == 0; System.out.printf(Locale.ROOT, "account %s: %.4f of the matter is not in it at worst (%.2f at most): %s%n", only, worst, lost, good ? "holds" : "FAILS");
+        double lost = f(set, "lost", .01), apart = only.equals("chimney") ? apart(e) : 0, most = f(set, "apart", .02); boolean good = worst <= lost && apart <= most && e.broken == 0;
+        System.out.printf(Locale.ROOT, "account %s: %.4f of the matter is not in it at worst (%.2f at most), soot and dust of one fire are %.3f of their way apart (%.2f): %s%n", only, worst, lost, apart, most, good ? "holds" : "FAILS");
         if (balance != null) balance.close(); e.close(); return good;
+    }
+
+    /** How far the middles of the soot and of the fine dust in the air are from each other, by their way from the fire: one air carries both. */
+    private static double apart(MatterEngine e) {
+        double[] x = new double[2], z = new double[2], all = new double[2];
+        for (Brick b : e.grid.at) if (b != null) { double s = MatterGrid.ACROSS[b.level] * 16; double[] m = {b.soot, b.dust}; for (int k = 0; k < 2; k++) { all[k] += m[k]; x[k] += m[k] * (b.x + .5) * s; z[k] += m[k] * (b.z + .5) * s; } }
+        for (int k = 0; k < 2; k++) { x[k] /= all[k]; z[k] /= all[k]; } return Math.hypot(x[0] - x[1], z[0] - z[1]) / Math.hypot(x[0], z[0]);
     }
 
     private static double f(Map<String, String> set, String key, double or) { return set.containsKey(key) ? Double.parseDouble(set.get(key)) : or; }

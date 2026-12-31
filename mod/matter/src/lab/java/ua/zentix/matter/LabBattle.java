@@ -34,7 +34,7 @@ final class LabBattle {
     /** {@code minutes=29 pace=60 dt=1 blasts=100 wide=100 wind=5.6 frame=28 card=.095 picture=4 tell=10 early=4}, the last the cells of the minutes before, times the setting's; {@code clean=0}: only after the battle; {@code facts=1}: what the bricks hold at the end. False: a law failed. */
     static boolean run(File out, Map<String, String> set) throws Exception {
         Seen after = play(out, set, f(set, "minutes", 29)), clean = f(set, "clean", 1) > 0 ? play(out, set, 0) : after;
-        double wider = after.cells / clean.cells; dearer = after.step / clean.step; boolean good = wider <= WIDER && dearer <= DEARER;
+        double wider = after.cells / clean.cells, dearer = after.step / clean.step; boolean good = wider <= WIDER && dearer <= DEARER;
         System.out.printf(Locale.ROOT, "battle: in clean air %.0f bricks %s, %.1f ms a step, cells x%.2f; after %.0f minutes %.0f bricks %s, %.1f ms, cells x%.2f, %.2f times wider (%.2f at most) and %.2f times dearer (%.2f): %s%n", clean.bricks, levels(clean.levels), clean.step, clean.cells, f(set, "minutes", 29), after.bricks, levels(after.levels), after.step, after.cells, wider, WIDER, dearer, DEARER, good ? "holds" : "FAILS");
         return good;
     }
