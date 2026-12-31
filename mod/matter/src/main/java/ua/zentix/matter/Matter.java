@@ -1274,7 +1274,7 @@ public final class Matter {
                 if (s.wave != null) engine.wave(s.wave, reached, step);
                 // before its walls have gone there is no place for a great burst: it waits as one for which the step has none, and then gives at once what it owes
                 double room = !s.sudden || s.wide || of.isEmpty() ? 1 : Release.room(blocks, x, s.at.y, z, s.source.released(0, until));
-                if (room < 1) { if (age < Release.OPENS) continue; of.replaceAll(r -> r.times(room)); }
+                if (room < 1) { if (age < Release.OPENS) continue; double held = Release.room(blocks, x, s.at.y, z, s.source.released(0, s.source.end())); of.replaceAll(r -> r.times(held)); }
                 if (!fits(in.size(), of.size(), places)) { waiting = true; continue; }
                 if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty() || s.pent > Release.NONE) s.pent = Release.indoors(of, blocks, covered(s, age, t) == null ? s.walls : Math.max(s.walls, MatterBlocks.INSIDE), x, s.at.y, z, s.pent, step, s.aside, s.steady ? Float.POSITIVE_INFINITY : (float) age); MatterCalls.mark("indoors"); }
                 if (!of.isEmpty() || s.wave != null) engine.gave(s.fades);

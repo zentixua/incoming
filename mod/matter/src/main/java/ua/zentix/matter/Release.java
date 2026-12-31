@@ -79,10 +79,10 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     static final double NONE = 1;
 
     /**
-     * The most that what a burst has given may come to in the mean over the air its place sees, m² of any matter or m⁴/s² of heat a cubic metre: an eighth of what a cell can say (a half float, 65504), for it does not lie evenly (est.). A strike of
-     * 250 kg with its fuel in a room of 300 m³ comes to some 300, 96 t in the open crater to 100.
+     * The most that what a burst has given may come to in the mean over the air its place sees, m² of any matter or m⁴/s² of heat a cubic metre: a part of what a cell can say (a half float, 65504): fast air takes that of six cells over a face, and it
+     * does not lie evenly (est.). A strike of 250 kg with its fuel in a room of 300 m³ comes to some 500, 96 t in the open crater to 100.
      */
-    static final double DENSE = 65504 / 8.;
+    static final double DENSE = 65504 / 32.;
     /** So long after a burst its walls have gone or stay, s (est.): the server counts a strong charge beside its ticks and hands the blocks over as the front goes. */
     static final double OPENS = 1.5;
 
