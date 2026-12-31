@@ -3,7 +3,7 @@ import java.util.stream.IntStream;
 
 /**
  * Trial for design-a.md, no part of the mod. The gas law of Gas.java ("sound") on chambers: a chamber is the connected air inside a cube of b blocks, two chambers
- * meet by the open area counted from the blocks, so a wall thinner than the cube still parts two rooms. b = 1 is Gas.java itself. Run: java Rooms.java cave|walls|house
+ * meet by the open area counted from the blocks, so a wall thinner than the cube still parts two rooms. b = 1 is Gas.java itself. Run: java Rooms.java cave|narrow|house|many
  */
 public class Rooms {
     static final double G = 1.4, P0 = 101325, R0 = 1.225, TNT = 4.184e6;
@@ -18,12 +18,12 @@ public class Rooms {
     void chambers() {
         of = new int[solid.length]; Arrays.fill(of, -1); int m = 0; ArrayDeque<Integer> go = new ArrayDeque<>();
         for (int i = 0; i < of.length; i++) if (!solid[i] && of[i] < 0) { of[i] = m; go.add(i); while (!go.isEmpty()) { int k = go.poll(); for (int s = 0; s < 6; s++) { int j = next(k, s); if (j >= 0 && !solid[j] && of[j] < 0 && together(k, j)) { of[j] = m; go.add(j); } } } m++; }
-        // a sliver goes to the neighbour it is most open to, or it would set the step of all
+        // a sliver that leads nowhere goes to its one neighbour, or it would set the step of all; one that joins two chambers is a passage and stays
         double[] w = new double[m]; for (int o : of) if (o >= 0) w[o]++;
         int[] into = new int[m]; for (int i = 0; i < m; i++) into[i] = i;
         List<Map<Integer, Integer>> near = new ArrayList<>(); for (int i = 0; i < m; i++) near.add(new TreeMap<>());
         for (int i = 0; i < of.length; i++) if (of[i] >= 0) for (int s = 0; s < 6; s++) { int j = next(i, s); if (j >= 0 && of[j] >= 0 && of[j] != of[i]) near.get(of[i]).merge(of[j], 1, Integer::sum); }
-        for (int i = 0; i < m; i++) if (w[i] < b * b * b / 4.0) { int best = -1, most = 0; for (var e : near.get(i).entrySet()) if (e.getValue() > most && root(into, e.getKey()) != i) { most = e.getValue(); best = e.getKey(); } if (best >= 0) into[i] = best; }
+        for (int i = 0; i < m; i++) if (w[i] < b * b * b / 4.0 && near.get(i).size() == 1) { int best = -1, most = 0; for (var e : near.get(i).entrySet()) if (e.getValue() > most && root(into, e.getKey()) != i) { most = e.getValue(); best = e.getKey(); } if (best >= 0) into[i] = best; }
         int[] name = new int[m]; Arrays.fill(name, -1); n = 0; for (int i = 0; i < m; i++) { int r = root(into, i); if (name[r] < 0) name[r] = n++; } for (int i = 0; i < of.length; i++) if (of[i] >= 0) of[i] = name[root(into, of[i])];
         vol = new double[n]; shut = new double[6][n]; rimArea = new double[n * 6]; List<Map<Integer, Double>> open = new ArrayList<>(); for (int i = 0; i < n; i++) open.add(new TreeMap<>());
         for (int i = 0; i < of.length; i++) if (of[i] >= 0) { int o = of[i]; vol[o]++; for (int s = 0; s < 6; s++) { int j = next(i, s); if (j < 0) rimArea[o * 6 + s]++; else if (of[j] < 0) shut[s][o]++; else if (of[j] != o) open.get(o).merge(of[j] * 6 + s, 1.0, Double::sum); } }
@@ -48,12 +48,18 @@ public class Rooms {
         while (t < end) { double dt = g.step(.05); t += dt; double w = g.u[1][o] / g.u[0][o]; wind = Math.max(wind, w); push += dt * Math.abs(w) * w * g.u[0][o] / 2;
             if (k < 5 && t >= marks[k]) b.append(String.format(Locale.ROOT, "  %.2fs %.0f/%.1f", marks[k++], m0 - g.inside(0, edge), s0 - g.inside(5, edge))); }
         System.out.printf(Locale.ROOT, "%s b=%d: %d chambers, %d steps, %.0f ms; wind in the passage to %.0f m/s, its push %.0f Pa s; kg gas/smoke out:%s%n", name, g.b, g.n, g.steps, (System.nanoTime() - t0) / 1e6, wind, push, b); }
-    static Rooms cave(int b) { int X = 56, Y = 24; Rooms g = new Rooms(X, Y, 24, b, i -> { int x = i % X, y = i / X % Y, z = i / X / Y; return x < 34 && !(x >= 4 && x < 16 && y >= 4 && y < 10 && z >= 6 && z < 18) && !(x >= 16 && y >= 4 && y < 7 && z >= 10 && z < 13); }); g.put(9, 6, 12, 1.5, 19.2 * TNT, 19.2); return g; }
+    static Rooms cave(int b, int high, int wide) { int X = 56, Y = 24; Rooms g = new Rooms(X, Y, 24, b, i -> { int x = i % X, y = i / X % Y, z = i / X / Y; return x < 34 && !(x >= 4 && x < 16 && y >= 4 && y < 10 && z >= 6 && z < 18) && !(x >= 16 && y >= 4 && y < 4 + high && z >= 10 && z < 10 + wide); }); g.put(9, 6, 12, 1.5, 19.2 * TNT, 19.2); return g; }
     /** Two rooms with a wall one block thick between them, not on a cube's edge; the only door is in the far room. */
     static Rooms house(int b, boolean door) { int X = 48, Y = 16; Rooms g = new Rooms(X, Y, 24, b, i -> { int x = i % X, y = i / X % Y, z = i / X / Y; if (y == 0) return true; if (x < 3 || x > 19 || z < 5 || z > 15 || y > 5) return false; if (x == 19 && door && y < 3 && (z == 10 || z == 9)) return false;
             if (x == 11 && z > 5 && z < 15 && y < 5) return !(y < 3 && z == 7); return x == 3 || x == 19 || z == 5 || z == 15 || y == 5; }); g.put(7, 2, 10, 1.5, 1.2 * TNT, 1.2); return g; }
+    /** Thirty caves at once on two threads, a thread a cave: how long two seconds of the game take. */
+    static void many(int b) { long t0 = System.nanoTime(); List<Rooms> all = new ArrayList<>(); for (int i = 0; i < 30; i++) all.add(cave(b, 3, 3)); long t1 = System.nanoTime();
+        try (var pool = new java.util.concurrent.ForkJoinPool(2)) { pool.submit(() -> all.parallelStream().forEach(g -> { double t = 0; while (t < 2) t += g.step(.05); })).join(); }
+        System.out.printf(Locale.ROOT, "30 caves b=%d on 2 threads: 2 s of the game in %.1f s, chambers made in %.2f s%n", b, (System.nanoTime() - t1) / 1e9, (t1 - t0) / 1e9); }
     public static void main(String[] a) { String w = a.length == 0 ? "cave" : a[0];
-        if (w.equals("cave")) for (int b : new int[] {1, 2, 3, 4, 8}) run("cave", cave(b), 34, 25, 5, 11, 2);
+        if (w.equals("cave")) for (int b : new int[] {1, 2, 3, 4, 8}) run("cave", cave(b, 3, 3), 34, 25, 5, 11, 2);
+        if (w.equals("narrow")) for (int b : new int[] {1, 2, 4, 8}) run("cave, passage 1 x 2", cave(b, 2, 1), 34, 25, 4, 10, 2);
+        if (w.equals("many")) for (int b : new int[] {4, 4, 2}) many(b);
         if (w.equals("house")) for (int b : new int[] {1, 2, 4, 8}) run("house", house(b, true), 20, 19, 1, 10, 2);
         if (w.equals("house")) for (int b : new int[] {1, 2, 4, 8}) run("house without a door", house(b, false), 20, 20, 1, 10, .5); }
 }
