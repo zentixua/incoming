@@ -1,7 +1,6 @@
 package ua.zentix.destruction.run;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -34,22 +33,29 @@ class LeavesTest {
         return f.get(o);
     }
 
-    /** Arrays of numbers of a thousand and more that the laws' objects lead to from here. */
-    private static List<String> large(Object from) throws ReflectiveOperationException {
-        List<String> found = new ArrayList<>();
+    /** All objects of the laws this one leads to, itself with them. */
+    private static Set<Object> laws(Object from) throws ReflectiveOperationException {
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         Deque<Object> open = new ArrayDeque<>(List.of(from));
         while (!open.isEmpty()) {
             Object o = open.pop();
-            if (!seen.add(o) || !o.getClass().getName().startsWith("ua.zentix.destruction.law.")) continue;
+            if (!o.getClass().getName().startsWith("ua.zentix.destruction.law.") || !seen.add(o)) continue;
             for (Field f : o.getClass().getDeclaredFields()) {
-                if (Modifier.isStatic(f.getModifiers()) || f.getType().isPrimitive()) continue;
+                if (Modifier.isStatic(f.getModifiers()) || f.getType().isPrimitive() || f.getType().isArray()) continue;
                 f.setAccessible(true);
-                Object is = f.get(o);
-                if (is == null) continue;
-                if (!is.getClass().isArray()) open.add(is);
-                else if (Array.getLength(is) >= 1000) found.add(o.getClass().getSimpleName() + "." + f.getName());
+                if (f.get(o) != null) open.add(f.get(o));
             }
+        }
+        return seen;
+    }
+
+    /** Their arrays of numbers half as long as the look or longer. */
+    private static List<String> large(Set<Object> of, int blocks) throws ReflectiveOperationException {
+        List<String> found = new ArrayList<>();
+        for (Object o : of) for (Field f : o.getClass().getDeclaredFields()) {
+            if (Modifier.isStatic(f.getModifiers()) || !f.getType().isArray() || !f.getType().getComponentType().isPrimitive()) continue;
+            f.setAccessible(true);
+            if (f.get(o) != null && Array.getLength(f.get(o)) >= blocks / 2) found.add(o.getClass().getSimpleName() + "." + f.getName());
         }
         return found;
     }
@@ -65,20 +71,21 @@ class LeavesTest {
         c.remove(24, 3, 24, 0, 0, 0, false);
         c.close();
         run(c, 30);
-        Object first = of(c, "frame"), coarse = of(first, "coarse");
-        assertTrue(large(first).size() > 30, "while it is asked: " + large(first));
-        assertNotNull(coarse);
+        Frame first = (Frame) of(c, "frame");
+        Set<Object> its = laws(first);
+        List<String> held = large(its, first.n);
+        for (String is : new String[]{"Frame.bonds", "Reach.way", "Footing.by", "Coarse.of"}) assertTrue(held.contains(is), is + " while it is asked: " + held);
         // ground torn up under it calls for another look
         c.open();
         c.loosen(24, -1, 26);
         c.close();
         run(c, 60);
-        Object second = of(c, "frame");
+        Frame second = (Frame) of(c, "frame");
         assertNotSame(first, second);
-        assertEquals(List.of(), large(first));
-        assertEquals(List.of(), large(coarse));
-        assertTrue(large(second).size() > 20, "the one that is asked now: " + large(second));
+        assertEquals(List.of(), large(its, first.n));
+        its = laws(second);
+        assertTrue(large(its, second.n).size() > 20, "the one that is asked now: " + large(its, second.n));
         c.free();
-        assertEquals(List.of(), large(second));
+        assertEquals(List.of(), large(its, second.n));
     }
 }

@@ -10,8 +10,8 @@ import java.util.Arrays;
 final class Footing {
     private final Frame f;
     /** The bond towards the ground, -1 for what is held itself or by nothing. */
-    private final int[] by;
-    private final boolean[] lost;
+    private int[] by;
+    private boolean[] lost;
     /** Blocks looked at by the last call. */
     int asked;
 
@@ -19,6 +19,12 @@ final class Footing {
         this.f = f;
         by = new int[f.n];
         lost = new boolean[f.n];
+    }
+
+    /** {@link Frame#leave}. */
+    void leave() {
+        by = null;
+        lost = null;
     }
 
     /** From the beginning. What has no way to the ground, in the order of its numbers. */

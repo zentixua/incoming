@@ -1443,9 +1443,7 @@ public final class Frame {
             if (known && !hangs) for (int i : part) if (why[i] == HUNG) fixed[i] = false;
         }
         waits(old);
-        poise = null;
-        ways = glassy = null;
-        footing = null;
+        forget();
         waited = old.waited;
         changed = cut = swayed = parted = true;
     }
@@ -1502,9 +1500,7 @@ public final class Frame {
         }
         waits(old);
         waited = old.waited;
-        poise = null;
-        ways = glassy = null;
-        footing = null;
+        forget();
         changed = cut = swayed = parted = true;
     }
 
@@ -1866,7 +1862,7 @@ public final class Frame {
     }
 
     /**
-     * Nobody asks this look any more. An array of a megabyte has regions of the memory to itself, and the collector takes them back in its next short pause if nothing points there. A look that has grown old
+     * Nobody asks this look any more. An array of numbers of a megabyte has regions of the memory to itself, and the collector takes them back in its next short pause if nothing points there. A look that has grown old
      * and is dropped still points there until all of the old memory was gone through: a gigabyte of dead looks filled the memory in a raid, and the game stood still for half a second.
      */
     public void leave() {
@@ -1878,8 +1874,14 @@ public final class Frame {
         here = fixed = touched = torn = lost = on = null;
         left = push = rests = askew = stiff = hangs = bears = u = weighs = felt = share = null;
         far = glazed = lone = null;
+        forget();
+    }
+
+    /** What is kept of ways, footing and balance is begun anew when next asked for. */
+    private void forget() {
         if (ways != null) ways.leave();
         if (glassy != null) glassy.leave();
+        if (footing != null) footing.leave();
         ways = glassy = null;
         footing = null;
         poise = null;

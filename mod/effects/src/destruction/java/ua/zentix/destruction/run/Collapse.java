@@ -1513,6 +1513,7 @@ public final class Collapse {
             drop(hangs());
         }
         // and no more questions to it
+        Frame over = frame;
         frame = null;
         List<Integer> loose = new ArrayList<>(rubble);
         loose.sort((i, j) -> Integer.compare(liesY[i], liesY[j]));
@@ -1526,6 +1527,7 @@ public final class Collapse {
             f.lay();
             for (int[] c : f.lies) comes(ends.remove(key(c[3], c[4], c[5])), c[0], c[1], c[2], c[0] - x0 + .5f, c[1] - y0 + .5f, c[2] - z0 + .5f, new Quaternionf());
         }
+        if (over != null) over.leave();
         // what lies nowhere went to bits
         for (int k : ends.values()) crumbs.add(new Crumb(k, liesX[k] - x0 + .5f, liesY[k] - y0 + .5f, liesZ[k] - z0 + .5f, 0, 0, 0));
         ends.clear();
