@@ -426,6 +426,8 @@ final class Waves {
     private static final float FARTHER = 500;
     /** That of the front {@link #roll} told of last, for an eye there. */
     float away(float x, float y, float z) { return shown == null ? 0 : FARTHER * (float) aloft(shown, x, y, z); }
+    /** The same of the front whose land {@link #landAt} told of last, for as long as its dust lies there: the drawn bank lets go long before. */
+    float over(float x, float y, float z) { return ground == null || !ground.law.throwing() ? 0 : (float) aloft(ground, x, y, z); }
     private static double aloft(Wave of, float x, float y, float z) {
         double from = Math.hypot(x - of.x, z - of.z); if (from >= of.outer) return 0; int i = Math.clamp((int) ((x - of.x + of.outer) / of.cell), 0, of.side - 1), j = Math.clamp((int) ((z - of.z + of.outer) / of.cell), 0, of.side - 1); double crest = at(of.law, of.law.top(), from), aloft = aloft(y, of.land(i, j), crest);
         return aloft <= 0 ? 0 : aloft * gentle(of.country.floor, of.level, of.side, of.cell, (x - of.x + of.outer) / of.cell, (z - of.z + of.outer) / of.cell, crest);
