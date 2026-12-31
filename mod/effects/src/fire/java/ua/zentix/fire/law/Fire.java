@@ -326,6 +326,8 @@ public final class Fire {
 
     private void drop(Cell c) {
         c.dead = true;
+        // a room may hold it for a while, and it would hold its neighbours, those theirs
+        c.near = null;
         if (c.stuff == Stuff.POOL) pools.remove(Place.key(c.x, c.y, c.z));
         // most that take a little soot over a flame are let go of in the same step
         if (c.heard) told.forgotten(c);
@@ -369,6 +371,11 @@ public final class Fire {
         work = what;
         next = kept = 0;
         count = what == Work.ROOMS || what == Work.GATHER ? burning.size() : what == Work.GLOW ? glows.size() : active.size();
+    }
+
+    /** For tests: places of air that are kept. */
+    int kept() {
+        return rooms.places();
     }
 
     /** Whether a step is under way. */
@@ -445,7 +452,7 @@ public final class Fire {
             case ROOMS -> {
                 // one room at a time
                 while (next < count) if (rooms.beside(this, burning.get(next++), sinceSlow)) return false;
-                rooms.end();
+                if (!rooms.end()) return false;
                 together = new Long2ObjectLinkedOpenHashMap<>();
                 start(Work.GATHER);
             }

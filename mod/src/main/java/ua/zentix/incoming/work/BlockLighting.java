@@ -10,12 +10,17 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import ua.zentix.incoming.grid.PowerGrid;
 import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.concurrent.CompletableFuture;
@@ -99,9 +104,30 @@ public final class BlockLighting {
         if (repair) activeRepair = batch;
     }
 
+    /**
+     * Once in a world's life, before its chunks: whether anything here can need recovery. Scars and outages are written down in the world's own data, so where an earlier version left none of it,
+     * whatever is struck from now on is struck with the light right, and no chunk is ever looked at: on a map made without the mod 948 recoveries took 8.3 s of the server thread in an hour's play.
+     */
+    public static void onWorld(LevelEvent.Load event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || level.hasData(ModAttachments.LIGHT_SOUND)) return;
+        level.setData(ModAttachments.LIGHT_SOUND, sound(DimensionType.getStorageFolder(level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT)).resolve("data")));
+    }
+
+    /** No record of a detonation or an outage in a world's data folder, under the mod's present name or its first. */
+    static boolean sound(Path data) {
+        for (String mod : new String[] {ua.zentix.incoming.Incoming.MOD_ID, ua.zentix.incoming.legacy.OldNamespace.ID}) for (String kept : new String[] {"_nuclear.dat", "_grid.dat"})
+            if (Files.exists(data.resolve(mod + kept))) return false;
+        return true;
+    }
+
+    /** Checks: the world as one that an earlier version was played in. */
+    public static void testLegacy(ServerLevel level) {
+        level.setData(ModAttachments.LIGHT_SOUND, false);
+    }
+
     /** Recover pre-fix spill once in saved scar/outage contexts; borrowed loads do not recursively admit recovery. */
     public static void onLoad(ChunkEvent.Load event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getChunk() instanceof LevelChunk chunk)) return;
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getChunk() instanceof LevelChunk chunk) || level.getExistingData(ModAttachments.LIGHT_SOUND).orElse(false)) return;
         if (ua.zentix.base.api.Craft.inPlotGrid(level, chunk.getPos())) return;
         if (chunk.hasData(ModAttachments.LIGHT_REPAIRED) && chunk.getData(ModAttachments.LIGHT_REPAIRED)) return;
         if (event.isNewChunk()) {

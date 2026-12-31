@@ -215,6 +215,16 @@ public final class FlashSections {
         return null;
     }
 
+    /** The player leaves the world ({@code IncomingClient.left}): nothing waits there any more, and {@link #light} has no light to work off in it. */
+    public static void left() {
+        reset();
+    }
+
+    /** Tests: a burst whose land waits. */
+    static void holdForTest(Burst b) {
+        bursts = List.of(b);
+    }
+
     public static void reset() {
         for (KeptSection k : KEPT) k.leave();
         KEPT.clear();

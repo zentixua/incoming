@@ -219,7 +219,8 @@ void main() {
             ivec3 g = q; g[i1] += x; g[i2] += y; if (!rowAwake(kid, g)) continue; uvec4 e = edge[edgeAt(kid, side, g)];
             f0 += half0(e); f1 += half1(e);
         }
-        float v = 1. / (r.x * r.y * r.z); f0 *= v; f1 *= v;
+        // an eighth of what faint smoke gives over the edge is less than a half float holds: rounded plainly it was nothing, and a small fire's smoke went at every edge between levels
+        float v = 1. / (r.x * r.y * r.z); f0 = grain(f0 * v, 5, c); f1 = grain(f1 * v, 8, c);
     } else if (!(i < 16 ? get(i).m < 0. : shut(c))) {
         flux(i, d, f0, f1);
         if (falls != 0u) {                                  // coarse dust and grains take their share of the colour down
