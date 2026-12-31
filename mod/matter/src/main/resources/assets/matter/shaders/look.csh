@@ -28,9 +28,10 @@ vec4 wider(int b, vec3 c) {
     vec3 at = (vec3(br[br[b].par].base.xyz) + 1. + upf(b, c)) / SZ; vec4 a = textureLod(S, at, 0.), a2 = textureLod(S2, at, 0.); float dust = a.y + a.z + a2.y; vec2 rb = clamp(a2.zw / max(dust, 1e-9), 0., .97);
     return vec4(vec3(rb.x, .5 * (rb.x + rb.y), rb.y) * dust + vec3(.17, .16, .155) * a.x + vec3(.93) * a2.x, a.x + a2.x + dust);
 }
-// The densest matter of a cell and of the six beside it, in the bricks beside this one too, or two of them would not show the same at their face.
+// The densest matter of a cell and of the six beside it, in the bricks beside this one too, or two of them would not show the same at their face. Not of those that finer bricks hold: a wide empty cell beside the cap's own took their mean for smoke
+// of its size, and stood off the cap as a puff (24 s).
 float beside(int b, ivec3 c) {
-    float most = 0.; for (int i = 0; i < 7; i++) { int n = b; ivec3 q = c; if (i < 6) q[i % 3] += i < 3 ? 1 : -1; if ((any(lessThan(q, ivec3(-1))) || any(greaterThan(q, ivec3(16)))) && !find(n, q)) continue; q = tex(n, q); most = max(most, dot(texelFetch(S, q, 0).xyz, vec3(1)) + dot(texelFetch(S2, q, 0).xy, vec2(1))); } return most;
+    float most = 0.; for (int i = 0; i < 7; i++) { int n = b; ivec3 q = c; if (i < 6) q[i % 3] += i < 3 ? 1 : -1; if (find(n, q) ? finer(n, q) : any(lessThan(q, ivec3(-1))) || any(greaterThan(q, ivec3(16)))) continue; q = tex(n, q); most = max(most, dot(texelFetch(S, q, 0).xyz, vec3(1)) + dot(texelFetch(S2, q, 0).xy, vec2(1))); } return most;
 }
 // A wide cell that is mostly ground is all ground, and a hill stood out of the dust that lies on it, bare to the cell's edge: to the eye such a cell holds what the open one above has, or those beside. The hill itself
 // hides what is too much. m: from here on no room is told.
