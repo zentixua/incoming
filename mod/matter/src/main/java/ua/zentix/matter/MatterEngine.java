@@ -537,7 +537,7 @@ public final class MatterEngine {
     public float[] lobes = {};
     /** Which way the lobes of each stand, radians: no two clouds have the same. */
     public float[] turns = {};
-    /** How far the eddies of each have come, 0 to 1 ({@code eddies.glsl}): its source says it, for they come as its fire goes out ({@link Matter.Event#vast(java.util.function.DoubleFunction, java.util.function.DoubleUnaryOperator, java.util.function.DoubleUnaryOperator)}). */
+    /** How far the eddies of each have come, 0 to 1 ({@code eddies.glsl}, {@link #swirl}). */
     public float[] swirls = {};
     /** By how many of its radii each has risen, which is the time its eddies go by. */
     public float[] risen = {};
@@ -555,8 +555,11 @@ public final class MatterEngine {
         double radii = risen(body, age); return (float) (smooth(radii / 1.2) * (1 - smooth((radii - 1.5) / 1.5)));
     }
 
-    /** {@link #lobes} of a body whose eddies have come so far: these take their place, whatever the yield. By the way risen alone the great ones of 1 kt and of 1 Mt stayed whole under them, and the two together stood out by half a radius. */
-    static float great(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age, float swirl) { return lobes(body, age) * (1 - swirl); }
+    /**
+     * {@link #swirls} of a body that has risen by so many radii. A ball of hot gas has eddies of its own after two radii whatever its size (tools/bake_fx/eddies.py); they begin as the great lobes of the burning ball begin to go, or between the two
+     * it drew itself round, and they had to break a smooth egg up again: at 15 kt from 10 to 17 s.
+     */
+    static float swirl(double risen) { return (float) smooth((risen - 1.7) / .7); }
 
     private static double smooth(double x) { x = Math.clamp(x, 0., 1.); return x * x * (3 - 2 * x); }
 
