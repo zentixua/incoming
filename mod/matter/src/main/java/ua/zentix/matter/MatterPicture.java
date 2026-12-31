@@ -79,6 +79,7 @@ public final class MatterPicture {
         private final int[] past = new int[2], pastAux = new int[2];
         private int turn;
         private boolean fresh = true;
+        private float veils;        // how far the eye is over thin dust ({@link Waves#over}), going over in some seconds: a front that takes another's place, or the last one gone, would tear its veil at once
         private float hard = 1;      // how it takes the light of a great cloud ({@link #hard}), going over from one cloud to the next in about a second
         private long went = System.nanoTime() - (long) (STAND * 1e9);      // when the matter last moved on
         /** What of the matter stands before the frame's flames ({@code OF} in march.csh). */
@@ -804,6 +805,9 @@ public final class MatterPicture {
         return to;
     }
 
+    /** What goes over to {@code to}: whole in a picture without a past, else by {@code times} its own time. */
+    static float eased(float was, float to, boolean fresh, float times) { return fresh ? to : was + (to - was) * (float) (1 - Math.exp(-times)); }
+
     /**
      * How sharply the slopes of a great cloud take the light, 1 or less with the eye near the nearest of them ({@code march.csh}). By night there is no such law, and at dusk it is gone before
      * the other program comes.
@@ -826,7 +830,7 @@ public final class MatterPicture {
         double from = Double.isNaN(this.from) ? to : this.from; float share = (float) Pairs.share(this.from, to, shown); place(from, share); tiles(v, s, share);
         boolean asked = behind.shine != null || behind.among != 0;
         float hard = hard(skins[1], v.eyeX, v.eyeZ, light(v.sunLight, v.skyLight));
-        s.hard = s.fresh ? hard : s.hard + (hard - s.hard) * (float) (1 - Math.exp(-2 * v.seconds));
+        s.hard = eased(s.hard, hard, s.fresh, 2 * v.seconds);
         float[] roll = ROLLS && !frontless ? e.roll(shown) : null;
         for (int side = 0; side < 2; side++) {
             MatterGl.Program q = marches[side == 0 && e.great() && !plain ? MARCHES + night / 2 + (asked ? 2 : 0) + (roll == null ? 4 : 0) : side == 0 && asked ? 4 + night / 2 : night + side]; boolean f = side == 1; int w = f ? s.frontW() : s.w, h = f ? s.frontH() : s.h;
@@ -840,7 +844,7 @@ public final class MatterPicture {
             bodies(q, share, v); q.f("HARD", s.hard);
             float[] ease = ease(at(skins[1], skins[0], 1 - share, MatterEngine.SKIN)); for (int i = 0; i < 2; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]);
             q.f("SLOPE", KNOB * (night > 0 ? 1 : s.hard));
-            if (!f) { float[] land = e.landAt(shown); q.f4("LANDS", land[0], land[1], land[2], land[3]); q.f("BARE", land[4]); q.f("VEILS", e.over()); MatterGl.reads(14, e.landOf()); grains.tell(q); float tops = ROLLS ? e.tops(shown) : 0; float[] ceiling = tops <= 0 ? NO_CEILING : MatterEngine.ceiling(tops); q.f2("CEILING", ceiling[0], ceiling[1]); float[] sprays = roll == null ? NO_SPRAY : e.sprays(roll[2]); q.f("SPRAY", sprays[sprays.length - 1]); if (sprays[sprays.length - 1] > 0) GL20C.glUniform4fv(q.at("SPRAYS"), java.util.Arrays.copyOf(sprays, sprays.length - 1)); if (roll == null) q.f2("CREST", 0, 0); else { q.f4("ROLL", roll[0], roll[1], roll[2], roll[3]); q.f2("CREST", roll[4], roll[5]); q.f2("FIELD", roll[7], roll[8]); q.f("TROD", roll[6]); q.f("DRAWS", roll[9]); q.f("FARTHER", e.away()); float[] c = Waves.scales(roll, v.eyeX, v.eyeZ); q.f2("SCALE", c[0], c[1]); q.f4("GREATER_", c[2], c[3], c[4], c[5]); q.f4("FROM_", c[6], c[7], c[8], c[9]); } }
+            if (!f) { float[] land = e.landAt(shown); q.f4("LANDS", land[0], land[1], land[2], land[3]); q.f("BARE", land[4]); float over = e.over(); s.veils = eased(s.veils, over, s.fresh, v.seconds); q.f("VEILS", s.veils); MatterGl.reads(14, e.landOf()); grains.tell(q); float tops = ROLLS ? e.tops(shown) : 0; float[] ceiling = tops <= 0 ? NO_CEILING : MatterEngine.ceiling(tops); q.f2("CEILING", ceiling[0], ceiling[1]); float[] sprays = roll == null ? NO_SPRAY : e.sprays(roll[2]); q.f("SPRAY", sprays[sprays.length - 1]); if (sprays[sprays.length - 1] > 0) GL20C.glUniform4fv(q.at("SPRAYS"), java.util.Arrays.copyOf(sprays, sprays.length - 1)); if (roll == null) q.f2("CREST", 0, 0); else { q.f4("ROLL", roll[0], roll[1], roll[2], roll[3]); q.f2("CREST", roll[4], roll[5]); q.f2("FIELD", roll[7], roll[8]); q.f("TROD", roll[6]); q.f("DRAWS", roll[9]); q.f("FARTHER", Waves.FARTHER * over); float[] c = Waves.scales(roll, v.eyeX, v.eyeZ); q.f2("SCALE", c[0], c[1]); q.f4("GREATER_", c[2], c[3], c[4], c[5]); q.f4("FROM_", c[6], c[7], c[8], c[9]); } }
             q.f("DETAIL", detail); if (!f && asked) {
                 GL20C.glUniform2i(q.at("GIVEN"), behind.shine == null ? 0 : 1, behind.among == 0 ? 0 : 1); if (behind.among != 0) GL20C.glUniform4fv(q.at("PLACES"), behind.places);
                 if (behind.shine != null) seen(3, behind.shine.at(), GL30C.GL_RGBA16F);

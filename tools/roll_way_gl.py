@@ -5,8 +5,8 @@
 
     uv run tools/roll_way_gl.py [checkout]          without libEGL: xvfb-run -a before it
 
-Where the drawn bank has no dust, rolled() says how far off it is, and march.csh goes GAPS of that at once. From places ahead of the face and beside its foot, by crests of 10 to 90 m and on
-flat land as on a slope of a third, rays go off toward the burst; none may step over more thick dust than a seventh of the crest, which is what a lump moves the edge by. Told by its top alone, a ray at a megaton's foot
+Where the drawn bank has no dust, rolled() says how far off it is, and march.csh goes GAPS of that at once. The eye is 2 km off. From places ahead of the face and beside its foot, by crests of 10 to 90 m and on
+flat land as on a slope of a third, rays go off toward the burst; none may step over more thick dust than a twentieth of the crest (with room for a low one: .3 m). Told by its top alone, a ray at a megaton's foot
 went forty metres through dust, half of the crest, and black bars lay before the slopes. Exit 1 on a failed check."""
 import re
 import sys
@@ -91,6 +91,6 @@ for crest, runs in ((10, 200), (25, 300), (60, 450), (90, 600)):
         a = np.frombuffer(g.glGetTexImage(g.GL_TEXTURE_2D, 0, g.GL_RGBA, g.GL_FLOAT), np.float32).reshape(-1, 4)
         free = a[(a[:, 1] <= 0) & (a[:, 3] > 0)]
         worst = free[:, 0].max()
-        check(len(free) > 2000 and worst < crest / 7, f"crest {crest} m, land rising {rise}: of {len(free)} free ways the worst goes through {worst:.1f} m of dust, "
+        check(len(free) > 2000 and worst < crest / 20 + .3, f"crest {crest} m, land rising {rise}: of {len(free)} free ways the worst goes through {worst:.1f} m of dust, "
                                                       f"{100 * np.mean(free[:, 0] > .5):.1f} % through over half a metre; mean way {free[:, 2].mean():.1f} m")
 sys.exit(bool(FAILED))
