@@ -8,14 +8,14 @@ public final class Room {
 
     public static int CUBE = Integer.getInteger("cube", 1);
     /** Of cubes larger than a block: counted from the charge, or from the world's own corner. Pieces of one block know neither, which is why they are used. */
-    static final boolean MIDDLE = !Boolean.getBoolean("world");
+    static final boolean MIDDLE = CUBE > 1 && !Boolean.getBoolean("world");
     private final int[] box, o;
     private Flow f;
     public double before, came;
 
     public Room(Land land, int[] middle, int... box) {
         this.box = box;
-        o = MIDDLE ? new int[]{middle[0] - CUBE / 2, middle[1] - CUBE / 2, middle[2] - CUBE / 2} : new int[3];
+        o = MIDDLE ? new int[]{middle[0] - CUBE / 2, middle[1] - CUBE / 2, middle[2] - CUBE / 2} : Boolean.getBoolean("world") ? new int[3] : new int[]{box[0], box[1], box[2]};
         f = new Flow(mesh(land));
         for (double e : f.energy) before += e;
     }

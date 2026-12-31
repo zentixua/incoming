@@ -77,17 +77,19 @@ final class Solid {
         who.defaultReturnValue(-1);
         double[] px = new double[n], py = new double[n], pz = new double[n];
         int[] cx = new int[n], cy = new int[n], cz = new int[n];
+        // counted from the building's own corner: where it stands is no part of the answer
+        int lowX = in.stream().mapToInt(b -> b[0]).min().orElse(0), lowZ = in.stream().mapToInt(b -> b[2]).min().orElse(0);
         for (int i = 0; i < n; i++) {
             int[] b = in.get(i);
             x[i] = b[0];
             y[i] = b[1];
             z[i] = b[2];
-            px[i] = b[0] + .5;
+            px[i] = b[0] - lowX + .5;
             py[i] = b[1] + .5;
-            pz[i] = b[2] + .5;
-            cx[i] = b[0] + 4096;
+            pz[i] = b[2] - lowZ + .5;
+            cx[i] = b[0] - lowX + 4096;
             cy[i] = b[1] + 4096;
-            cz[i] = b[2] + 4096;
+            cz[i] = b[2] - lowZ + 4096;
             stuff[i] = c.at(b[0], b[1], b[2]);
             mass[i] = stuff[i].mass();
             who.put(Town.key(b[0], b[1], b[2]), i);
@@ -502,6 +504,12 @@ final class Solid {
         double[] k = kept[e];
         if (k == null) kept[e] = k = new double[]{pull[e] * proven[0][e], crush[e] * proven[1][e], hold[e] * proven[2][e], area[e], lever[e]};
         return k;
+    }
+    /** As stiff again as it was: two faces that lie on each other. */
+    void whole(int e) {
+        on[e] = true;
+        along[e] = across[e] = bend[e] = 1;
+        set(e);
     }
     /** Its stiffness divided so along, across and in bending; lost when little is left. The nodes' own inverses are not kept up: for {@link Quick}. */
     void soften(int e, double n, double v, double b) {

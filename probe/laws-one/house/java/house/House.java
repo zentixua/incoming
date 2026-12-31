@@ -15,6 +15,7 @@ final class House {
     /** Panes alone break by the front's own rule, or every block does ("the front's quick answer"). */
     static boolean quick;
     /** How often what hangs on nothing is let go, s; how fine the air and the pressures go, beside the building. */
+    static final double BASE = Double.parseDouble(System.getProperty("base", "1"));
     static double LOOK = Double.parseDouble(System.getProperty("look", ".00416666")), AIR = Double.parseDouble(System.getProperty("air", "1"));
     static final double HEAT = 4.6e6;
     final Quick d;
@@ -198,6 +199,7 @@ final class House {
     }
 
     static Set<List<Integer>> of(Town t, List<int[]> at, int[] c, double kg, double fine, double[] say) {
+        fine *= BASE;
         House h;
         synchronized (House.class) { h = new House(t, at, c, kg, .8 * fine); }
         long z = System.nanoTime();
@@ -206,7 +208,9 @@ final class House {
         return h.lost();
     }
 
-    static Object[][] SCENES = {{"cottage, on its floor", Buildings.cottage(), new int[]{3, 1, 5}}, {"five storeys, second floor", Trial.storeys(2), new int[]{7, 6, 6}}, {"flats, a room of the ground floor", Buildings.flats(), new int[]{8, 1, 3}}};
+    static Object[][] SCENES = {{"cottage, on its floor", Buildings.cottage(), new int[]{3, 1, 5}}, {"five storeys, second floor", Trial.storeys(2), new int[]{7, 6, 6}}, {"flats, a room of the ground floor", Buildings.flats(), new int[]{8, 1, 3}},
+        {"wooden house", (Town) Home.OF[0][1], new int[]{4, 1, 5}}, {"brick house", (Town) Home.OF[1][1], new int[]{4, 1, 5}}, {"stone house", (Town) Home.OF[2][1], new int[]{4, 1, 5}},
+        {"tower, in its foot", Buildings.tower(), new int[]{3, 1, 3}}};
 
     public static void main(String[] a) {
         quick = a[0].equals("quick");

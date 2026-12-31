@@ -19,17 +19,26 @@ final class Quick {
     static int threads = Integer.getInteger("threads", 1);
     /** What presses on each block from outside, N by axis, or null. */
     double[] outer;
+    /** What stood before bears this much more than it bore. */
+    static final double MARGIN = Double.parseDouble(System.getProperty("margin", "2.4"));
+    /** Joints that have parted: the two faces still lie on each other. They press and rub, they do not pull; bending only as far as the pressing force stays within the face. Gone when they have moved from each other by so much, m. */
+    final boolean[] parted;
+    static final boolean LIES = !Boolean.getBoolean("vanish");
+    static final double OPEN = .1, SLIPS = .5;
     /** Of critical, for a sway of 5 a second; and for what rings from block to block. */
     static final double SWAY = .05, RING = .1;
     final double alpha, beta;
 
     Quick(Town t, List<int[]> at, double fine) {
-        s = new Solid(t, at, 1);
+        // one order, whoever lists them: by height, then x, then z
+        List<int[]> sorted = new ArrayList<>(at);
+        sorted.sort(Comparator.<int[]>comparingInt(b -> b[1]).thenComparingInt(b -> b[0]).thenComparingInt(b -> b[2]));
+        s = new Solid(t, sorted, 1);
         s.solve(1e-7);
-        s.prove(Trial.MARGIN);
+        s.prove(MARGIN);
         g = s.g;
         n = s.n; m = s.faces; inertia = s.inertia;
-        v = new double[6 * n]; f = new double[6 * n]; w = new double[6 * g.m]; load = s.f.clone(); mi = new double[n];
+        parted = new boolean[m]; gone = new double[m][]; v = new double[6 * n]; f = new double[6 * n]; w = new double[6 * g.m]; load = s.f.clone(); mi = new double[n];
         double most = 0;
         double[] k = new double[n], r = new double[n];
         for (int e = 0; e < inertia; e++) for (int i : new int[]{g.a[e], g.b[e]}) if (i >= 0) { k[i] += g.kn[e]; r[i] += (g.kb[e] + g.kt[e] + .5 * g.ks[e]); }
@@ -46,9 +55,34 @@ final class Quick {
             int c = 6 * e;
             if (!s.on[e]) { for (int k = 0; k < 6; k++) w[c + k] = 0; continue; }
             g.joint(e, s.q, o);
+            if (e < m && parted[e]) { g.joint(e, v, d); lie(e, o, d, c); continue; }
             if (e < m) give(e, o);
             g.joint(e, v, d);
             for (int k = 0; k < 6; k++) w[c + k] = o[k] + beta * d[k];
+        }
+    }
+
+    /** What the two faces have slid, turned and been crushed for good, as the force it would have cost: so the force goes on from what it was, and nothing slid springs back. */
+    private final double[][] gone;
+    private void lie(int e, double[] o, double[] d, int c) {
+        double x = g.nx[e], y = g.ny[e], z = g.nz[e], far = o[0] * x + o[1] * y + o[2] * z;
+        double ax = o[0] - far * x, ay = o[1] - far * y, az = o[2] - far * z;
+        if (far / g.kn[e] > OPEN || Math.sqrt(ax * ax + ay * ay + az * az) / g.ks[e] > SLIPS) { s.on[e] = false; s.soften(e, 1, 1, 1); gave = true; for (int k = 0; k < 6; k++) w[c + k] = 0; return; }
+        double[] h = s.limits(e), was = gone[e];
+        for (int k = 0; k < 6; k++) o[k] -= was[k];
+        double p = o[0] * x + o[1] * y + o[2] * z;
+        if (p >= 0) { for (int k = 0; k < 6; k++) w[c + k] = 0; return; }
+        double press = Math.min(-p, h[1] * h[3]), vx = o[0] - p * x, vy = o[1] - p * y, vz = o[2] - p * z, slip = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        double t = o[3] * x + o[4] * y + o[5] * z, bx = o[3] - t * x, by = o[4] - t * y, bz = o[5] - t * z, bent = Math.sqrt(bx * bx + by * by + bz * bz);
+        double rub = Solid.RUB * press, kv = slip > rub ? rub / slip : 1, kt = Math.abs(t) > .4 * rub ? .4 * rub / Math.abs(t) : 1, kb = bent > .5 * press ? .5 * press / bent : 1;
+        double back = Math.min(press, beta * (d[0] * x + d[1] * y + d[2] * z));
+        for (int k = 0; k < 3; k++) {
+            double q = k == 0 ? x : k == 1 ? y : z, f = -press * q + kv * (o[k] - p * q), b = kt * t * q + kb * (o[3 + k] - t * q);
+            // rubbing and crushing are for good; tipping on an edge is not
+            was[k] += o[k] - f;
+            was[3 + k] += (1 - kt) * t * q;
+            w[c + k] = f + back * q + (kv < 1 ? 0 : beta * (d[k] - (d[0] * x + d[1] * y + d[2] * z) * q));
+            w[c + 3 + k] = b;
         }
     }
 
@@ -71,7 +105,18 @@ final class Quick {
         for (int k = 0; k < 3; k++) { double q = k == 0 ? x : k == 1 ? y : z, along = p * q, across = o[k] - along, twist = t * q, bend = o[3 + k] - twist; o[k] = along / kn + across / kv; o[3 + k] = twist / kv + bend / kb; }
         s.soften(e, kn, kv, kb);
         gave = true;
-        if (!s.on[e]) Arrays.fill(o, 0);
+        if (!s.on[e]) {
+            if (LIES) {
+                // from here on they only lie on each other, with the force they have if it presses
+                s.whole(e);
+                parted[e] = true;
+                double q = o[0] * x + o[1] * y + o[2] * z;
+                double[] now = new double[6];
+                g.joint(e, s.q, now);
+                gone[e] = now;
+                if (q < 0) for (int k = 0; k < 6; k++) now[k] -= o[k]; else { double r = now[0] * x + now[1] * y + now[2] * z; for (int k = 0; k < 3; k++) now[k] = now[k] - r * (k == 0 ? x : k == 1 ? y : z); Arrays.fill(now, 3, 6, 0); Arrays.fill(o, 0); }
+            } else Arrays.fill(o, 0);
+        }
     }
 
     private void move(int from, int to) {
