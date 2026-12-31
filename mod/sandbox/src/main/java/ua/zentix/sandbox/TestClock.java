@@ -10,7 +10,6 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.lang.reflect.Field;
 import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.locks.LockSupport;
 
 /**
  * A GameTest server ticks without pauses, hundreds of ticks a second. Two things that go by the clock and not by ticks are put right for it.
@@ -52,13 +51,13 @@ public final class TestClock {
         }
     }
 
-    /** Between two ticks, as the game waits: within one it would count as the tick's own work, and what goes by that would find the server busy. */
+    /** Between two ticks and with the server's tasks going on, as the game waits: within a tick it would count as the tick's own work, and what goes by that would find the server busy. */
     private void ended(ServerTickEvent.Post e) {
-        if (e.getServer() instanceof GameTestServer server) server.tell(new TickTask(server.getTickCount(), this::waits));
+        if (!kept && e.getServer() instanceof GameTestServer server) server.tell(new TickTask(server.getTickCount(), () -> waits(server)));
     }
 
-    private void waits() {
-        while ((counts.getActiveCount() > 0 || !counts.getQueue().isEmpty()) && System.nanoTime() - tickAt < TICK) LockSupport.parkNanos(200_000);
+    private void waits(MinecraftServer server) {
+        server.managedBlock(() -> counts.getActiveCount() == 0 && counts.getQueue().isEmpty() || System.nanoTime() - tickAt >= TICK);
         tickAt = System.nanoTime();
     }
 }
