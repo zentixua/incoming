@@ -9,6 +9,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -222,6 +223,11 @@ public final class DhUpdates {
     /** Somewhere to hand chunks: DH is installed (or a check substituted a sink). */
     public static boolean enabled(ServerLevel level) {
         return active(level) != null;
+    }
+
+    /** Whether the far picture of this world is made for the player: the server has DH, or his client has Voxy. Bots have neither. */
+    public static boolean shows(ServerPlayer player) {
+        return DhChunks.available() || VoxyLods.shows(player) || player.serverLevel().getData(ModAttachments.DH_UPDATES).test;
     }
 
     /**

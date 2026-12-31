@@ -830,8 +830,11 @@ public final class RuinPlan {
         long t = System.nanoTime();
         if (!current(chunk, (RuinPlan) null)) return -1;
         boolean shotCurrent = ctx.beforeFlash(level, chunk);
+        FlashTally.lap(FlashTally.Part.CHECK);
         boolean recoloured = biomes != null && ScorchedBiomes.write(level, chunk, biomes);
+        FlashTally.lap(FlashTally.Part.BIOMES);
         Int2IntOpenHashMap standing = standing(level, chunk, budget);
+        FlashTally.lap(FlashTally.Part.PLANTS);
         // the distant terrain gets the chunk once, with its ruins: given with the light's marks too, a city's thousands of chunks were built twice within seconds
         long far = Math.max(level.getGameTime(), FlashScorch.deadline(d, chunk.getPos()) + FAR_WAITS);
         // to who holds the chunk all of it goes in one packet, unless the chunk itself is about to
@@ -842,6 +845,7 @@ public final class RuinPlan {
         } else if (recoloured) {
             DhUpdates.markUnlessMore(level, chunk.getPos(), far);
         }
+        FlashTally.lap(FlashTally.Part.BLOCKS);
         if (recoloured && !one) ScorchedBiomes.send(level, chunk);
         ctx.flashed(chunk, this, shotCurrent);
         ua.zentix.incoming.nuclear.flash.FlashSync.chars(level, chunk, d, flash(), !one);
@@ -850,9 +854,16 @@ public final class RuinPlan {
             toldWhole = standing == null && packet.cells().length == cells.length;
             for (ServerPlayer p : viewers) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, packet);
         }
+        FlashTally.lap(FlashTally.Part.MARKS);
         int lit = light(level, chunk, d, budget);
         if (standing != null) unlit(level, chunk, standing);
+        FlashTally.lap(FlashTally.Part.FIRES);
         return lit;
+    }
+
+    /** Tests: something of the chunk is another for it, a block or a colour. */
+    boolean changesForTest() {
+        return changedBlocks() > 0 || biomes != null;
     }
 
     /** All of this layer went to who holds the chunk as it was written: nothing of it waits for the world's next tick. */
@@ -921,6 +932,12 @@ public final class RuinPlan {
             for (int key = foot, k; (k = find(key)) >= 0 && burntPlant(k); key = above(key)) at.put(k, foot);
         }
         return at.isEmpty() ? null : at;
+    }
+
+    /** Asks what {@link #standing} asks while there is room for fires; how many places would catch ({@link FlashRehearsal}). */
+    int askFires(ServerLevel level, LevelChunk chunk) {
+        standing(level, chunk, new ColumnScar.Budget(true));
+        return cells.length == 0 ? 0 : fires.length;
     }
 
     /** A plant the plan holds burnt: nothing but its remains is written in its place. */
