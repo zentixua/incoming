@@ -24,7 +24,7 @@ import java.util.Random;
  * An evening of play in one run: a quarter of real houses that strikes break, fires in it, great bursts kilometres off, and leaps of the clock in which strikes go on coming. Fails where the air runs away ({@link Runaway}).
  * {@code every=} s a strike, {@code hearths=} fires, {@code nukes=second:kt:metres,...}, {@code gaps=second:length:strikes,...}, {@code end=}; {@code haze=20}: so many km of old smoke hang down the wind; {@code state=} goes on in the old smoke of {@code run.sh hour … save=}; {@code tell=} m/s from which on a step says where the air is fastest.
  * The ground: {@code side= tall=} a quarter of houses on a plain; {@code relief= city=} hills with houses by their heights alone; {@code caves=} hills of real blocks, hollow for that share. What the bricks know of it: {@code late=1 mixed=} half of them stay guessed for up to
- * so many steps after they are asked for, {@code coarser=} so many a level, {@code chunky=1} by one height a chunk, {@code over=} m too high; {@code apart= last=} when they hear of a change. {@code look=} s: the cells that leak most then, or what every level knows {@code at=x:y:z,...}. {@code most=}: fails past that speed, m/s.
+ * so many steps after they are asked for, {@code coarser=} so many a level, {@code chunky=1} by one height a chunk, {@code over=} m too high; {@code apart= last=} when they hear of a change. {@code look=} s: the cells that leak most then, or what every level knows {@code at=x:y:z,...}. {@code most=}: fails past that speed, m/s. {@code middle=1}: every strike in the middle; {@code hole=}: a crater so deep opens under each, into the caves too.
  * With {@code LAB_OPTS="-Dmatter.exact=false -Dlab.hidden=true"} and {@code frame=} s the steps are as long as a slow client's.
  */
 final class LabRaid {
@@ -33,7 +33,7 @@ final class LabRaid {
     private static final List<String> WEAPONS = List.of("shahed", "grad", "grad", "missile", "shahed", "grad", "buster");
 
     static void run(File out, Map<String, String> set) throws Exception {
-        LabScenes.words(set, "every hearths nukes gaps end state tell slots seed side tall apart last wind from watts frame states angle breaks haze relief city near kg look at late coarser moves caves over cx cz chunky windz mixed most");
+        LabScenes.words(set, "every hearths nukes gaps end state tell slots seed side tall apart last wind from watts frame states angle breaks haze relief city near kg look at late coarser moves caves over cx cz chunky windz mixed most hole middle");
         float side = LabScenes.f(set, "side", 192), end = LabScenes.f(set, "end", 20), every = LabScenes.f(set, "every", 1), tell = LabScenes.f(set, "tell", 250), frame = LabScenes.f(set, "frame", 0); boolean exact = Boolean.getBoolean("matter.exact"), breaks = LabScenes.f(set, "breaks", 1) > 0;
         LabWorld land = new LabWorld(-64, -64, 128, 128, -16, 32); land.game = true; land.hills = (x, z) -> 0; Random r = new Random((long) LabScenes.f(set, "seed", 5));
         float relief = LabScenes.f(set, "relief", 0), city = LabScenes.f(set, "city", 0); LabWorld w = land;
@@ -53,7 +53,7 @@ final class LabRaid {
         int across = (int) LabScenes.f(set, "haze", 0); for (int k = 0; k < across * across / 2; k++) {
             int i = k; Vec3 at = new Vec3(-500 - 1000 * (k / (across / 2)), 250, 1000 * (k % (across / 2) - across / 4)); double area = across * across / 2.; play.at(.1 * (k / 8), () -> m.add(MatterSource.of(Emitter.steady(Amounts.matter(3.3e6 / area, 5.7e6 / area, 0, 0), 0, .2, Shape.disc(0, 0, 0, 700, 250), Dust.GREY, .6, i)), at, 0, .1 * (i / 8), i).steady().wide());
         }
-        int[] n = {0}; double kg = LabScenes.f(set, "kg", 0); for (double t = from + .5; every > 0 && t < end; t += every) strike(play, w, t, r, side, breaks && relief <= 0, kg, n);
+        int[] n = {0}; double kg = LabScenes.f(set, "kg", 0); for (double t = from + .5; every > 0 && t < end; t += every) { if (LabScenes.f(set, "middle", 0) > 0) r = new Random(5) { @Override public double nextDouble() { return .5; } }; strike(play, w, t, r, side, breaks && relief <= 0, kg, n); int dug = (int) LabScenes.f(set, "hole", 0); if (dug > 0) great(play, w, t, (int) ((r.nextDouble() - .5) * side), dug); }
         double[][] gaps = Arrays.stream(set.getOrDefault("gaps", "").split(",")).filter(s -> !s.isEmpty()).map(s -> Arrays.stream(s.split(":")).mapToDouble(Double::parseDouble).toArray()).toArray(double[][]::new);
         for (double[] g : gaps) for (int k = 0; k < g[2]; k++) strike(play, w, g[0] + g[1] * r.nextDouble(), r, side, breaks && relief <= 0, kg, n);
         for (String s : set.getOrDefault("nukes", "").split(",")) if (!s.isEmpty()) {
@@ -129,6 +129,12 @@ final class LabRaid {
             one.give((q, where, over, k, kept) -> play.matter.add(q, where, over, t, k), at, y, new CloudModel(s.source(), SiteAir.STANDARD, false, s.high()));
             if (breaks) play.at(t + .1, () -> { hole(w, x, (int) y, z, hole); w.changed(0); });
         });
+    }
+
+    /** The crater of a great charge in the middle: shell by shell over a second and a half, as the front of a blast hands its blocks over. */
+    private static void great(LabPlay play, LabWorld w, double t, int at, int dug) {
+        int[] top = {Integer.MIN_VALUE};
+        for (int s = 1; s <= 10; s++) { int k = s; play.at(t + .05 + .15 * s, () -> { if (top[0] == Integer.MIN_VALUE) top[0] = (int) w.height(at + .5f, at + .5f); hole(w, at, top[0], at, dug * k / 10.); w.changed(0); }); }
     }
 
     private static void hole(LabWorld w, int x, int y, int z, double r) {
