@@ -2,7 +2,7 @@ package ua.zentix.fire.inside;
 
 import it.unimi.dsi.fastutil.bytes.ByteArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
@@ -71,7 +71,7 @@ final class Beside {
 
     // ---- what the law waits for ----
     private volatile boolean asks;
-    private final LongArrayList columns = new LongArrayList(), sections = new LongArrayList();
+    private final LongLinkedOpenHashSet columns = new LongLinkedOpenHashSet(), sections = new LongLinkedOpenHashSet();
 
     Beside(ServerLevel level) {
         this.level = level;
@@ -91,6 +91,7 @@ final class Beside {
     void next() {
         given = false;
         chunk = null;
+        shot = null;
         LongOpenHashSet here = new LongOpenHashSet(), not = new LongOpenHashSet();
         chunks.replaceAll((at, was) -> {
             int x = ChunkPos.getX(at), z = ChunkPos.getZ(at);
@@ -209,7 +210,7 @@ final class Beside {
         for (long at : columns) stand(ChunkPos.getX(at), ChunkPos.getZ(at));
         columns.clear();
         for (int i = 0; i < most && !sections.isEmpty(); i++) {
-            long at = sections.popLong();
+            long at = sections.removeFirstLong();
             int x = SectionPos.x(at), y = SectionPos.y(at), z = SectionPos.z(at);
             if (!shots.containsKey(at) && stand(x, z).ready)
                 shots.put(at, BlockWindow.shot(level, new BoundingBox(x << 4, y << 4, z << 4, (x << 4) + 15, (y << 4) + 15, (z << 4) + 15)));
