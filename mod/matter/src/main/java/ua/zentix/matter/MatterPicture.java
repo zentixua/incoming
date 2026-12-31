@@ -806,7 +806,7 @@ public final class MatterPicture {
     }
 
     /** Gives a program {@link #ease}: the march, which takes the knobs' light away there, the nodes, which light the gas's own lobes in its place, and what the cells show there. */
-    private static void grownCaps(MatterGl.Program q, float[] skin) { float[] ease = ease(skin); for (int i = 0; i < 2; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]); }
+    private static void grownCaps(MatterGl.Program q, float[] skin) { float[] ease = ease(skin); for (int i = 0; i < 2; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]); q.f4("YOUNGEST", skin[0], skin[1], skin[2], skin[3]); }
 
     /** What goes over to {@code to}: whole in a picture without a past, else by {@code times} its own time. */
     static float eased(float was, float to, boolean fresh, float times) { return fresh ? to : was + (to - was) * (float) (1 - Math.exp(-times)); }

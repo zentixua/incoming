@@ -29,6 +29,7 @@ layout(binding = 11) uniform sampler3D HEAT;                 // the carried matt
 #include hot
 #include lobes
 #include drawn
+#include grown
 uniform float DAYLIT;                                        // how much it is day, 0..1
 uniform float DAY;                                           // light of the open sky on a surface, theirs being 1
 uniform int LAMPS;                                           // 1: some shine there
@@ -141,8 +142,6 @@ const float PASSED = .7;                    // presentation: what a node by grea
 // by night as an even orange cone under the cap with a level edge across the stem, as a lampshade.
 // Down the stem, whose middle is hot gas, it goes farther (SEEPS: of the depth on its way): in the shade of the first thick layer it ended along a level line.
 const float NEAR = .3, SPENT = 3.4, SEEPS = .15;
-uniform vec3 EASE[2];                       // where the great lobes of the two youngest clouds are, and how far their fire is out (march.csh); before that and over the stem the smoke has the light it had
-float eased(int k, float y) { return EASE[k].x * clamp((y - EASE[k].y) * EASE[k].z, 0., 1.); }
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return; ivec3 to = inHalf(nodeTexel(bi, q), HIGH), was_ = inHalf(nodeTexel(bi, q), WAS);
@@ -188,9 +187,8 @@ void main() {
         // by great clouds every node looks as far as the coarsest: with an end a kilometre off for small cells, the shadow of a cloud on far dust stopped in squares
         sun = min(depth(p, SUN, L, 5, TOP > 7 ? TOP + 1 : 5, 1e9), NONE - 1.);
         // A cloud kilometres high is so thick that the depth to the sun is none before its skin and all behind it: its lobes were lit whole or not at all, in patches. Its skin is lit as a solid's, by how it is turned to the sun
-        // (half of Lambert's: what is turned away has the light that goes round), written as depth. There alone where the march takes the drawn knobs' light away (GRAIN), by the same rule: when one of the two went by the cloud's body and the
-        // other by its skin, the cap would have lost both as its event ended (15 kt: at 381 s)
-        if (DARK == 1 && face > 0.) { float faced = smoothstep(10., 30., 2. * size) * max(eased(0, p.y), eased(1, p.y)); if (faced > 0.) sun = min(sun - faced * face * log(max(.5 + .5 * dot(normalize(thin), SUN), .02)), NONE - 1.); }
+        // (half of Lambert's: what is turned away has the light that goes round), written as depth
+        if (DARK == 1 && face > 0.) { float faced = grown(p, size); if (faced > 0.) sun = min(sun - faced * face * log(max(.5 + .5 * dot(normalize(thin), SUN), .02)), NONE - 1.); }
         // the sky's light is spread wide and changes slowly: three nodes of four keep what they found in the last three steps
         bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(LIT, was_, 0).x < NONE;
         for (int b = 0; b < 4 && HOT[b].w > 0.; b++) keep = keep && fract(inHot(afar(b, pos(bi, c)))) <= 0.;     // at the rim of a hot body w is part its heat already, and would be mixed again
