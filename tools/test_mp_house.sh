@@ -20,6 +20,7 @@ of "28100 blocks, 3f, stand 3800 fell 2178 hang 0"; case_ "a section falls" ok 4
 of "28600 blocks, 3f, stand 6000 fell 0 hang 0"; case_ "the largest hole of a blast alone is no fall" "no section fell" 40 "${four[@]}"
 of "28600 blocks, 3f"; case_ "a log that does not say it" "no section fell" 40 "${four[@]}"
 of "28100 blocks, 3f, stand 3800 fell 2178 hang 0"; BUILT="stand 4000 fell 2000 hang 0" case_ "a house that was never whole" "not whole" 40 "${four[@]}"
+BUILT="stand 5000 fell 0 hang 0" case_ "a house without its lower storeys" "not whole" 40 "${four[@]}"
 of "28100 blocks, 3f, stand 3800 fell 2178 hang 3"; case_ "blocks left in the air" "hang" 40 "${four[@]}"
 of "28100 blocks, 3f, stand 3800 fell 2178 hang 0"; case_ "nobody left while it fell" "did not leave" 0 "${four[@]}"
 case_ "one client has another house" "same house" 40 "${four[@]:0:3}" "28099 blocks, 40, stand 3799 fell 2179 hang 0"

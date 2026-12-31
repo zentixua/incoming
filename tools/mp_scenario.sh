@@ -21,7 +21,7 @@ judge() {
   seen=$(grep -hE "SCENARIO mp house (after|entered)" "$@" | sed 's/.*: //' || true)
   fell=$(head -1 <<< "$seen" | grep -oE 'fell [0-9]+' | grep -oE '[0-9]+' || true)
   hang=$(head -1 <<< "$seen" | grep -oE 'hang [0-9]+' | grep -oE '[0-9]+' || true)
-  grep -qE "SCENARIO mp house built: .* fell 0 hang 0$" "$1" || { echo "the house was not whole before the strike" >&2; return 1; }
+  grep -qE "SCENARIO mp house built: .* stand 7047 fell 0 hang 0$" "$1" || { echo "the house was not whole before the strike" >&2; return 1; }
   [ "${fell:-0}" -ge "$FELL" ] || { echo "no section fell: ${fell:-?} blocks gone from the upper storeys" >&2; return 1; }
   grep -qE "SCENARIO mp left with [1-9]" "$2" || { echo "the second client did not leave in the middle of the fall" >&2; return 1; }
   [ "$(wc -l <<< "$seen")" = 4 ] && [ "$(sort -u <<< "$seen" | wc -l)" = 1 ] || { echo "the clients and the server do not have the same house" >&2; return 1; }
