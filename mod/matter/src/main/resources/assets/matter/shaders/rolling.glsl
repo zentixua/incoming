@@ -79,7 +79,7 @@ float footed(vec3 x, float by) {
 // Of a height y over the level, that over the ground of the sample's place where this stands higher, m by a crest of 25 m. The foot of the wall lies on the ground: told by the level it began on a slope as far back as the wall leans, and the slope before it lay bare in its shadow, black by a megaton
 float overSoil(float y) { return max(y - max(soil_ - land_, 0.) * SCALE.y, min(y, 0.)); }
 // x: how full of dust the place is, 0..1; y: how far this says it; z: the lump it is in, a normal number: what lies on the face is seen by its tone, for nothing there is lit
-// Where x is not over 0 there is no dust, and it says how far off that is at least, m: over it, or ahead of its edge. A ray may go so far at once (march.csh)
+// Where x is not over 0 there is no dust, and it says about how far off that is, m, no farther than a twentieth of the crest too much: over it, or ahead of its edge. A ray may go so far at once (march.csh)
 // Round the eye it lets go 1.35 RISES behind the edge, .3 more by the lumps and what begins() takes: past that nothing is asked, or in the murk nearly every sample read all its noises for a weight of nothing
 vec3 rolled(vec3 x) {
     if (CREST.x <= 0. || !drawn_(x.xz)) return vec3(0); vec2 a = x.xz - ROLL.xy; float r = length(a), k = SCALE.x, s = (ROLL.z - r) * FROM_.w; if (s < -.8 || s * (1. - .97 * afar(x.xz)) > (distance(x.xz, EYE.xz) + FARTHER < HANDS - WIDELY ? min(1.9 * k * PEAK + .05, OVER_) : OVER_)) return vec3(0); float far_ = distance(x.xz, EYE.xz), hill = mound(r / ROLL.z);      // the first tongues of the cells run ahead of the drawn face, and were specks on the ground before it
