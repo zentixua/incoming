@@ -68,7 +68,8 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
 
   A wall with a wider span or no support gives way farther out, a thick one closer. The wave bends round houses and over
   walls: behind a wall that holds it is much weaker close by and recovers farther on. Windows go much farther out than walls. Those that
-  face a charge on open ground break up to about 120 m from 100 kg, 320 m from a tonne and 1.7 km from 96 t, wherever the land is loaded.
+  face a charge on open ground mostly break up to about 120 m from 100 kg, 320 m from a tonne and 1.7 km from 96 t, single ones a little
+  farther, wherever the land is loaded.
 - **Where it goes off.** A warhead's impact fuze fires about half a millisecond after the fuze itself meets something
   (an estimate: the fuze of the Grad rocket is faster than its shortest delay setting of 1–5 ms; the others' are not
   published). The Grad's fuze sits in its nose tip. The others' sit in the warhead behind the nose: the nose crushes

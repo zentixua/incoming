@@ -61,6 +61,13 @@ class WavesTest {
         assertEquals(4, law.arrivalAt(1000), 1e-9); assertEquals(14, law.arrivalAt(3000), 1e-9); assertEquals(24, law.arrivalAt(9000), 1e-9);
         assertEquals(1, Waves.holds(law, 1000, 0)); assertEquals(1, Waves.holds(law, 1000, 7), "still by the eye"); assertEquals(0, Waves.holds(law, 1000, 10)); assertEquals(1, Waves.holds(law, 6000, 23.9f));
         float was = 1; for (double age = 7; age < 10; age += .05) { float now = Waves.holds(law, 1000, age); assertTrue(now <= was && was - now < .03, "no leap: " + age); was = now; }
+        // an eye high over the dust sees it go: four times as slowly, and no later begun
+        was = 1; for (double age = 7; age < 20; age += .05) { float now = Waves.holds(law, 1000, age, 1); assertTrue(now <= was && was - now < .0075, "too fast from above: " + age); assertTrue(now >= Waves.holds(law, 1000, age)); was = now; } assertEquals(0, was, 1e-3);
+        assertEquals(0, Waves.aloft(81.6, 65, 19)); assertEquals(1, Waves.aloft(130, 65, 8)); assertEquals(0, Waves.aloft(Double.NaN, 65, 8));
+        assertEquals(0, Waves.aloft(500, 65, 19), "by a high crest the matter's own dust is thick enough, from any height"); assertEquals(0, Waves.aloft(73, 65, 8), "in the dust"); was = 0; for (double y = 70; y < 90; y += .25) { float now = (float) Waves.aloft(y, 65, 8); assertTrue(now >= was && now - was < .05, "leaps at " + y); was = now; }
+        int n = 64; float[] flat = new float[n * n], floor = new float[n * n], hills = new float[n * n]; for (int k = 0; k < n * n; k++) { floor[k] = k / n == 5 ? 60 : 4; hills[k] = (float) (20 + 40 * Math.sin(k % n / 1.5) * Math.cos(k / n / 1.4)); }
+        assertEquals(1, Waves.gentle(floor, flat, n, 30, 32, 32, 11), "gentle land, a ridge far off"); assertEquals(0, Waves.gentle(hills, flat, n, 30, 32, 32, 11), "between hills the matter's own dust is drawn");
+        was = 0; for (double z = 5.5; z < 30; z += .05) { float now = (float) Waves.gentle(floor, flat, n, 30, 32, z, 11); assertTrue(z == 5.5 || Math.abs(now - was) < .05, "leaps at " + z); was = now; }
     }
 
     /** On a map of another scale and over wet ground a front throws the air as fast; one that only lifts dust throws none. */

@@ -196,6 +196,35 @@ class FallTest {
         assertTrue(f.quiet() && Math.abs(late - whole) <= whole * .1, whole + " fall, " + late + " of one ended between portions");
     }
 
+    /** After an answer that took a great building many steps its next load waits as many, or what is in the air would wait for one after another. What hangs on nothing goes at once, and a house does not wait. */
+    @Test
+    void aGreatBuildingRestsBetweenTwoAnswers() {
+        Town t = Buildings.flats().box(18, 36, 6, 18, 44, 6, Stuffs.CONCRETE);
+        Removals r = box(t, 0, 0, 0, 3, 2, 3);
+        for (boolean great : new boolean[]{true, false}) {
+            Frame f = Frame.around(t, r.x, r.y, r.z, r.size, 48);
+            for (int i = 0; i < r.size; i++) f.remove(r.x[i], r.y[i], r.z[i]);
+            long work = great ? 2L * f.n : 1000L * f.n;
+            do f.step(.05, work);
+            while (f.solving());
+            f.loose.clear();
+            f.remove(18, 40, 6);
+            f.step(.05, work);
+            assertEquals(4, f.loose.stream().mapToInt(l -> l.nodes().length).sum(), "of the mast let go at once");
+            f.loose.clear();
+            int waits = 0;
+            for (; waits < 40 && great && !f.solving(); waits++) f.step(.05, work);
+            assertEquals(great, waits >= 5, "steps till the next load: " + waits);
+            // one that has come to rest does not
+            for (int k = 0; k < 4000 && !f.quiet(); k++) f.step(.05, work);
+            f.rested();
+            f.remove(18, 39, 6);
+            f.nsLoad = 0;
+            f.step(.05, work);
+            assertTrue(f.nsLoad > 0, "a building at rest waits before its load is worked out");
+        }
+    }
+
     /** A building that something is taken from all the time gets its answer too. */
     @Tag("manual")
     @Test

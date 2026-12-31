@@ -730,7 +730,7 @@ public final class BlastGameTests {
         // seen as they fall out: the fire and the TNT that lit take them later, as in the plain game. The laws work beside the ticks, which here do not wait
         // for the clock: with another test's laws before them in the queue the chest stood for hundreds of ticks
         for (int t = 5; t < 1990; t++) test.runAfterDelay(t, () -> {
-            WorkBudget.background(() -> 0).join();     // the queue before it is through
+            WorkBudget.background("blast", () -> 0).join();     // the queue before it is through
             int n = 0;
             for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, round)) if (i.getItem().is(Items.DIAMOND)) n += i.getItem().getCount();
             diamonds[0] = Math.max(diamonds[0], n);
@@ -1199,7 +1199,7 @@ public final class BlastGameTests {
             System.out.println("LAB glass, 96 t at 700 m: " + left + " of 15 panes left, the first went after " + went[0] + " ticks");
             test.assertTrue(level.getChunkSource().getChunkNow(between.getX() >> 4, between.getZ() >> 4) == null, "the land between is in memory");
             test.assertTrue(left == 0, left + " of 15 panes stand");
-            test.assertTrue(went[0] >= 38, "the glass went " + went[0] + " ticks after the charge, before the wave came");
+            test.assertTrue(went[0] >= 38 && went[0] <= 50, "the glass went " + went[0] + " ticks after the charge, the wave comes after 41");
             test.assertTrue(level.getBlockState(h).is(Blocks.GLASS), "glass inside a house went");
         });
     }

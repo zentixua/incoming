@@ -12,7 +12,7 @@ import ua.zentix.destruction.law.Stuff;
 
 /**
  * The wave beyond the blocks it was followed through: open again behind what it went round, as strong as what came out. It ends where no pane breaks any
- * more, by the law of glass and by nothing else: 100 kg on the ground break windows for some 120 m, 96 t for 1.7 km.
+ * more, by the law of glass and by nothing else: of 100 kg on the ground the middling pane goes up to some 120 m, of 96 t to 1.7 km.
  *
  * @param near the wave itself has broken all it could up to here, m; 0 where it may break nothing: panes go by the shatter rule alone
  */

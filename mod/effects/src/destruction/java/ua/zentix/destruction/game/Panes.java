@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.PriorityQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
 import com.mojang.logging.LogUtils;
@@ -75,11 +76,17 @@ public final class Panes {
         /** Of its chunk. */
         final long key;
         final CompletableFuture<Went> broken;
+        List<Broken> list = List.of();
         int written;
 
         Look(long key, CompletableFuture<Went> broken) {
             this.key = key;
             this.broken = broken;
+        }
+
+        /** Tick of its next pane; all gone: at once, to ask what it held. */
+        long due() {
+            return written < list.size() ? list.get(written).tick : Long.MIN_VALUE;
         }
     }
 
@@ -90,7 +97,9 @@ public final class Panes {
         final BlockWriter writer;
         final long began;
         final int cx, cz;
+        /** Those whose law still counts, and those that wait for the wave, the next one first. */
         final List<Look> looks = new ArrayList<>();
+        final PriorityQueue<Look> waits = new PriorityQueue<>(Comparator.comparingLong(Look::due));
         /** What it breaks, by chunk, and the chunks whose glass holds something: a roof may stand on the glass of two, and the last to go asks for it. */
         final Long2ObjectOpenHashMap<List<Broken>> broke = new Long2ObjectOpenHashMap<>();
         final LongOpenHashSet holds = new LongOpenHashSet();
@@ -140,8 +149,8 @@ public final class Panes {
     private final Map<ServerLevel, Long2ObjectOpenHashMap<Found>> found = new IdentityHashMap<>();
     private int turn;
     private long cleared;
-    /** Of those cheap ones that run, at most: a fall waits behind them. */
-    private static final int RUNNING = 48;
+    /** Chunks whose law counts, at most: enough for the shared threads till the next tick, few enough shots of the world. */
+    private static final int RUNNING = 128;
     private final List<CompletableFuture<?>> running = new ArrayList<>();
 
     public void sweep(ServerLevel level, Load.Field field, Cause cause) {
@@ -159,10 +168,16 @@ public final class Panes {
             found.clear();
             return false;
         }
+        // a sweep over kilometres lasts for seconds: shots of the world nobody will ask for again are not kept till its end
+        long now = all.getFirst().level.getGameTime();
+        if (Math.abs(now - cleared) > FRESH) {
+            cleared = now;
+            for (var of : found.entrySet()) of.getValue().values().removeIf(f -> f.until < of.getKey().getGameTime());
+        }
         for (int i = all.size(); i > 0 && !all.isEmpty(); i--) {
             Sweep s = all.get(Math.floorMod(turn++, all.size()));
             if (work(s)) return true;
-            if (s.looks.isEmpty() && s.over()) {
+            if (s.looks.isEmpty() && s.waits.isEmpty() && s.over()) {
                 all.remove(s);
                 var known = found.get(s.level);
                 if (known != null) known.values().removeIf(f -> f.until < s.level.getGameTime());
@@ -180,18 +195,26 @@ public final class Panes {
                 return true;
             }
             if (!l.broken.isDone()) continue;
-            List<Broken> list = l.broken.join().list;
-            if (s.broke.putIfAbsent(l.key, list) == null && l.broken.join().holds) s.holds.add(l.key);
-            if (l.written >= list.size()) {
-                unheld(s, l.key, list);
-                s.looks.remove(i);
+            Went went = l.broken.join();
+            s.looks.remove(i);
+            l.list = went.list;
+            s.broke.put(l.key, l.list);
+            if (went.holds) s.holds.add(l.key);
+            if (!l.list.isEmpty()) s.waits.add(l);
+            return true;
+        }
+        Look l = s.waits.peek();
+        if (l != null && l.due() <= s.level.getGameTime()) {
+            s.waits.poll();
+            if (l.written >= l.list.size()) {
+                unheld(s, l.key, l.list);
                 return true;
             }
-            if (list.get(l.written).tick > s.level.getGameTime()) continue;
             // looked at again by the next wave: this glass is going
             var known = found.get(s.level);
             if (known != null) known.remove(l.key);
-            write(s, l, list);
+            write(s, l, l.list);
+            s.waits.add(l);
             return true;
         }
         if (s.over() || !free()) return false;
@@ -199,8 +222,8 @@ public final class Panes {
         CompletableFuture<Glass> glass = c == null ? null : glass(s.level, c.x, c.z);
         if (glass != null) {
             boolean falls = s.cause.may().breaks() && s.cause.may().falls();
-            // at once behind the look and not in the tick after it: far off a town of hundreds of chunks meets the wave within a second. What waits for the wave keeps no shot of the world
-            CompletableFuture<Went> broken = glass.thenCompose(g -> WorkBudget.background(() -> breaks(g, s.field, s.began, falls)));
+            // at once behind the look and not in the tick after it: far off a town of hundreds of chunks meets the wave within a second.
+            CompletableFuture<Went> broken = glass.thenCompose(g -> WorkBudget.background("glass", () -> breaks(g, s.field, s.began, falls)));
             s.looks.add(new Look(c.toLong(), broken));
             running.add(broken);
         }
@@ -217,11 +240,6 @@ public final class Panes {
     private @Nullable CompletableFuture<Glass> glass(ServerLevel level, int cx, int cz) {
         var known = found.computeIfAbsent(level, l -> new Long2ObjectOpenHashMap<>());
         long key = ChunkPos.asLong(cx, cz), now = level.getGameTime();
-        // a sweep over kilometres lasts for seconds: shots of the world nobody will ask for again are not kept till its end
-        if (Math.abs(now - cleared) > FRESH) {
-            cleared = now;
-            for (var of : found.entrySet()) of.getValue().values().removeIf(f -> f.until < of.getKey().getGameTime());
-        }
         Found f = known.get(key);
         if (f == null || f.until < now) known.put(key, f = new Found(now + FRESH, look(level, cx, cz)));
         return f.glass;
@@ -243,7 +261,7 @@ public final class Panes {
         BoundingBox box = new BoundingBox(x0 - STREET, (has.getFirst() << 4) - STREET, z0 - STREET, x0 + 15 + STREET, (has.getLast() << 4) + 15 + STREET, z0 + 15 + STREET);
         BlockWindow window = BlockWindow.shot(level, box);
         Cells worn = Destruction.cracked(level, box, Destruction.cells(window));
-        return WorkBudget.background(() -> {
+        return WorkBudget.background("glass", () -> {
             Cells cells = worn;
             List<Pane> out = new ArrayList<>();
             for (int s : has) for (int y = s << 4; y < (s << 4) + 16; y++) for (int z = z0; z < z0 + 16; z++) for (int x = x0; x < x0 + 16; x++) {

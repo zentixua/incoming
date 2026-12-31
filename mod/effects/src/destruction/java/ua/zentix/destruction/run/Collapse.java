@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -24,6 +25,7 @@ import ua.zentix.destruction.law.Fall;
 import ua.zentix.destruction.law.Frame;
 import ua.zentix.destruction.law.Shot;
 import ua.zentix.destruction.law.Split;
+import ua.zentix.destruction.law.Store;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -156,12 +158,19 @@ public final class Collapse {
     /** Pieces of the step not looked at yet: they are out of the list and still in the physics. */
     private int waiting;
     private int open, steps, ids;
-    /** Places of what came down for having no hold: x, y, z each. The frame need not know them. */
-    private final IntArrayList dropped = new IntArrayList();
+    /** Places emptied so far that the frame need not know: those of former looks, and what came down for having no hold. */
+    private final LongLinkedOpenHashSet dropped = new LongLinkedOpenHashSet();
     /** Blocks that left a cell so far, and how many had when it was last asked whether all that is left stands. */
     private int moves, stands;
     /** The front has passed, the look at what it did is still to come. */
     private boolean due;
+    /** Something past the frame has gone, or the world has changed there, and it is too soon to take a great building in anew ({@link #soon}): the frame goes on with what it knows. */
+    private boolean owes;
+    /**
+     * Blocks a look goes through in a second (est.). A look is worth no more time than the motion after it: great piles of charges go off for seconds on end, and with a look for each of them
+     * what is in the air would hang there till the last.
+     */
+    private static final int PACE = 150_000;
     /** The next steps leave the look for later: it takes long, and what is knocked out is to be told first. */
     public boolean wait;
     private float opened;
@@ -420,7 +429,7 @@ public final class Collapse {
 
     /** What keeps it active, for the log. */
     public String waits() {
-        StringBuilder b = new StringBuilder("due ").append(due).append(", frame ").append(frame != null && !frame.quiet()).append(", craft ").append(hulls.size()).append(", pieces ").append(pieces.size());
+        StringBuilder b = new StringBuilder("due ").append(due).append(", owes ").append(owes).append(", frame ").append(frame != null && !frame.quiet()).append(", craft ").append(hulls.size()).append(", pieces ").append(pieces.size());
         if (solids != null) b.append(", ").append(solids.holds());
         for (Piece p : pieces.subList(0, Math.min(5, pieces.size())))
             b.append("; of ").append(p.size()).append(" for ").append(time - p.born).append(" s at ").append(p.at).append(", speed ").append(p.speed).append(", spin ").append(p.spin);
@@ -430,7 +439,7 @@ public final class Collapse {
 
     /** Still something to do. */
     public boolean active() {
-        return open > 0 || due || asks || !still() || frame != null && moves != stands;
+        return open > 0 || due || owes || asks || !still() || frame != null && moves != stands;
     }
 
     private boolean still() {
@@ -445,6 +454,8 @@ public final class Collapse {
         slip();
         // one that came to lie in this tick is asked in the next
         if (!still() || hangsFresh()) return;
+        // nobody steps it from here on: the next event must not wait for a load of long ago
+        frame.rested();
         stands = moves;
         drop(hangs());
     }
@@ -466,9 +477,7 @@ public final class Collapse {
             z[n] = keyZ(k);
             s[n] = at(x[n], y[n], z[n]);
             if (frame != null) frame.remove(x[n], y[n], z[n]);
-            dropped.add(x[n]);
-            dropped.add(y[n]);
-            dropped.add(z[n]);
+            dropped.add(k);
             n++;
         }
         fallen(x, y, z, s, 0, 0);
@@ -630,9 +639,11 @@ public final class Collapse {
         long k = key(x, y, z);
         boolean known = frame != null && frame.at(x, y, z) >= 0;
         if (share <= 0) {
+            // rubble on a place whose block an event took, with the look at that still owed
+            boolean waits = owes && pending.containsKey(k);
             if (!remove(x, y, z, 0, 0, 0, true, false)) return;
             // rubble was no part of the building: what lay on it slips by itself
-            if (known || !pending.containsKey(k)) due |= open == 0;
+            if (known || waits || !pending.containsKey(k)) due |= open == 0;
             else {
                 px.removeInt(px.size() - 1);
                 py.removeInt(py.size() - 1);
@@ -665,6 +676,7 @@ public final class Collapse {
     /** Looks at the building as it stood before the blocks went, then takes them out. */
     private void look() {
         boolean asked = asked();
+        owes = false;
         if (px.isEmpty() && !asked && !(tore && frame != null)) return;
         if (!falls) {
             px.clear();
@@ -675,13 +687,20 @@ public final class Collapse {
             asks = false;
             return;
         }
-        if (why != null) why.accept(gone());
         boolean known = frame != null && !tore && !asked;
-        tore = false;
         for (int i = 0; known && i < px.size(); i++) {
             int x = px.getInt(i), y = py.getInt(i), z = pz.getInt(i);
             known = frame.at(x, y, z) >= 0 || !pending.containsKey(key(x, y, z)) && !at(x, y, z).solid();
         }
+        if (!known && soon()) {
+            // what it has of all that is gone at once: it would fall a second time
+            out();
+            for (int i = 0; tore && i < frame.n; i++) if (frame.stands(i) && at(frame.x[i], frame.y[i], frame.z[i]).form() == Stuff.Form.VOID) frame.remove(frame.x[i], frame.y[i], frame.z[i]);
+            owes = true;
+            return;
+        }
+        if (why != null) why.accept(gone());
+        tore = false;
         if (!known) {
             for (long k : weak.keySet()) {
                 px.add(keyX(k));
@@ -691,10 +710,11 @@ public final class Collapse {
             Frame old = frame;
             // the next look does not see them any more, and the end of the fall asks beside all that went (hangs)
             if (old != null) old.gone(dropped);
-            int n = px.size(), m = old == null ? 0 : old.n;
+            int n = px.size(), m = 0;
+            for (int i = 0; old != null && i < old.n; i++) if (old.touched(i)) m++;
             int[] sx = Arrays.copyOf(px.elements(), n + m), sy = Arrays.copyOf(py.elements(), n + m), sz = Arrays.copyOf(pz.elements(), n + m);
             int c = n;
-            for (int i = 0; i < m; i++) if (old.touched(i)) {
+            for (int i = 0; old != null && i < old.n; i++) if (old.touched(i)) {
                 sx[c] = old.x[i];
                 sy[c] = old.y[i];
                 sz[c++] = old.z[i];
@@ -720,7 +740,7 @@ public final class Collapse {
                 public boolean gone(int x, int y, int z) {
                     return old != null && now.get(x, y, z) != Changed.NONE;
                 }
-            }, sx, sy, sz, c, reach, spans);
+            }, sx, sy, sz, c, reach, spans, Store.KEPT);
             if (why != null) frame.tells();
             if (old != null) {
                 frame.suffered(old);
@@ -739,22 +759,33 @@ public final class Collapse {
                 else carry(liesX[b], liesY[b], liesZ[b], stuff[b].hold().weight());
             }
             if (old != null && old.quiet()) frame.stood();
+            if (old != null) old.leave();
             for (var w : weak.long2FloatEntrySet()) if (w.getFloatValue() > 0) frame.weaken(keyX(w.getLongKey()), keyY(w.getLongKey()), keyZ(w.getLongKey()), w.getFloatValue());
             weak.clear();
             asks = false;
             looked = time;
         }
-        for (int i = 0; i < px.size(); i++) {
-            int x = px.getInt(i), y = py.getInt(i), z = pz.getInt(i);
-            // a place only weakened is a place to look at, not a block gone; where one went, rubble may lie by now
-            if (pending.containsKey(key(x, y, z)) || !at(x, y, z).solid()) frame.remove(x, y, z);
-        }
+        out();
         px.clear();
         py.clear();
         pz.clear();
         // those that burnt through beyond the frame are still to be seen standing
         if (weak.isEmpty()) pending.clear();
         else pending.keySet().removeIf(k -> weak.get(k) > 0);
+    }
+
+    /** The frame loses what has gone of it. */
+    private void out() {
+        for (int i = 0; i < px.size(); i++) {
+            int x = px.getInt(i), y = py.getInt(i), z = pz.getInt(i), k = frame.at(x, y, z);
+            // a place only weakened is a place to look at, not a block gone; where one went, rubble may lie by now
+            if (k >= 0 && frame.stands(k) && (pending.containsKey(key(x, y, z)) || !at(x, y, z).solid())) frame.remove(x, y, z);
+        }
+    }
+
+    /** The building was taken in anew a moment ago, and that took longer than what has moved since. */
+    private boolean soon() {
+        return frame != null && time - looked < frame.n / (float) PACE;
     }
 
     /** What others have put into places this fall had emptied. */
@@ -830,6 +861,8 @@ public final class Collapse {
         if (solids != null) solids.close();
         // asked again it would answer from memory that is no longer there, and the game stops
         solids = null;
+        if (frame != null) frame.leave();
+        frame = null;
     }
 
     // ---- pieces ----
@@ -1103,6 +1136,7 @@ public final class Collapse {
                 looked = time;
             } else due = true;
         }
+        if (owes && open == 0 && !soon()) due = true;
         if (due && !wait) {
             due = false;
             long since = System.nanoTime();
@@ -1126,7 +1160,7 @@ public final class Collapse {
             frame.loose.clear();
         }
         if (steps % 6 == 0) slip();
-        if (steps % LOOKS == 0 && open == 0 && !due && !asks && frame != null && moves != stands && still()) settled();
+        if (steps % LOOKS == 0 && open == 0 && !due && !owes && !asks && frame != null && moves != stands && still()) settled();
         long t1 = System.nanoTime();
         nsFrame += t1 - t0;
         if (frame != null) {
@@ -1494,9 +1528,9 @@ public final class Collapse {
 
     private void end() {
         // places still to be looked at without a look to come: the last one met an error
-        if (open > 0 || due || asks || !px.isEmpty()) {
+        if (open > 0 || due || owes || asks || !px.isEmpty()) {
             open = 0;
-            due = false;
+            due = owes = false;
             looked = -100;
             look();
         }
@@ -1511,6 +1545,7 @@ public final class Collapse {
             drop(hangs());
         }
         // and no more questions to it
+        Frame over = frame;
         frame = null;
         List<Integer> loose = new ArrayList<>(rubble);
         loose.sort((i, j) -> Integer.compare(liesY[i], liesY[j]));
@@ -1524,6 +1559,7 @@ public final class Collapse {
             f.lay();
             for (int[] c : f.lies) comes(ends.remove(key(c[3], c[4], c[5])), c[0], c[1], c[2], c[0] - x0 + .5f, c[1] - y0 + .5f, c[2] - z0 + .5f, new Quaternionf());
         }
+        if (over != null) over.leave();
         // what lies nowhere went to bits
         for (int k : ends.values()) crumbs.add(new Crumb(k, liesX[k] - x0 + .5f, liesY[k] - y0 + .5f, liesZ[k] - z0 + .5f, 0, 0, 0));
         ends.clear();

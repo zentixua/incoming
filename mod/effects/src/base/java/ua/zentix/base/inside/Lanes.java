@@ -57,7 +57,13 @@ public final class Lanes {
     private static final long[] OWN = new long[100];
 
     /** The laws of blasts and falls. */
-    public static final ExecutorService LAWS = Cores.pool("Zentix effects", Cores.laws(), Cores.Order.NOW);
+    public static final ExecutorService LAWS = Cores.pool("Zentix effects", Cores.laws(), Cores.Order.NOW, Turns.line());
+    private static final Turns TURNS = new Turns();
+
+    /** Hands work of a kind to the threads of {@link #LAWS}: the only way to them. */
+    public static void law(String kind, Runnable work) {
+        LAWS.execute(TURNS.of(kind, work));
+    }
 
     /** A lane in this tick. */
     private static final class Run {
