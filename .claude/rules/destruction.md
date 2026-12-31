@@ -66,7 +66,7 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
   A newcomer is told on a tick when the laws are done (`Wreck.whole`, null until then).
 - What burns mostly carries nothing: a block `law/Bearing` calls idle (it must be so by `Frame` too) starts no look. For the rest a look 16 blocks wide (`Collapse.stands`), one for each fire, says whether all stands; kept (`nearby`) while the cells it read are as they were; then a wide one decides by how it stood before:
   one widened later took what it let go for how the building always was. Never for a blast: it misses one fall in a hundred. Blocks out of the frame wait for the next look (`weak`, `asked`). Falls of fire where nothing moves yet work one at a time, after those of events (`Falls.order`).
-- Large falls share the laws' threads (`Cores.laws`), one alone has help while a core stays free (`law/Split`, `Cores.room`; bench: `raid100`): the game's threads for our loops, Jolt's for its step. Work is cut by its size and put together in order: how many help changes only
+- Large falls share the laws' threads (`Cores.laws`), one alone has help while a core stays free (`law/Split`, `Cores.room`; bench: `raid100`): the game's threads for our loops, Jolt's for its step. Work is cut by its size and joined in order: how many help changes only
   how late a fall is (`aFallIsTheSameWithAnyNumberOfThreads`), while Jolt's buffers hold; a part changes only its own and reads no cells: `Seen` is one thread's.
 - The physics holds standing blocks only by a piece (`Solids.near`).
 - An error lays all down (`Wreck.settles`, `aFallThatMeetsAnErrorStillComesDown`).
