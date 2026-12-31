@@ -553,11 +553,11 @@ class MixTest {
                 over(mixed), over(raw));
         assertTrue(unmixed > Loudness.BLAST_LUFS + 2, "without mixture volley above the ceiling: " + unmixed);
         assertTrue(top <= Loudness.BLAST_LUFS + 1, "volley in the mixture - at the ceiling " + Loudness.BLAST_LUFS + " LUFS: " + top);
-        // Two waveforms in phase play over the sum of their powers; not without bound: 1.8 dB is the most of 60 such salvos.
+        // Two waveforms in phase play over the sum of their powers; not without bound: 1.8 dB over the ceiling is the most of 60 such salvos.
         double waves = momentaryMax(mixed, rate);
         assertTrue(waves <= Loudness.BLAST_LUFS + 2, "the waveforms together: " + waves);
         // At the speakers the louder ear gets a wide source 3.3 dB lower than its file from the front and 2.4 from the side (OpenAL Soft, measured), with the
-        // mix's lift: a peak may pass full scale by under a decibel for an instant, which OpenAL Soft's limiter takes. In the game 40 hits in 13 s came to
+        // mix's lift: a peak may pass full scale by about a decibel for an instant, which OpenAL Soft's limiter takes. In the game 40 hits in 13 s came to
         // -0.8 and 0 dBFS, two samples of 1.7 million at full scale.
         double ear = peak(mixed) * Loudness.LIFT * Math.pow(10, -2.4 / 20);
         assertTrue(ear < Math.pow(10, 1 / 20.), "peak in the louder ear " + ear);
