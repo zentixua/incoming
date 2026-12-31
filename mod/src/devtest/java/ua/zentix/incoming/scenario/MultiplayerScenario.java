@@ -6,13 +6,19 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import ua.zentix.destruction.client.DestructionClient;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.hud.ClientFlights;
 
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Multiplayer (tools/mp_scenario.sh): dedicated server and two clients. {@code mp-a} (Alpha, operator) hits the player
@@ -142,8 +148,8 @@ final class MultiplayerScenario {
         if (rejoins == 0 && ordered >= 0 && t == ordered + 100) build(mc);
         if (rejoins == 0 && ordered >= 0 && t == ordered + 200) {
             house(mc, "built");
-            // at the middle of the house, so the front stands in the way wherever the round's own miss takes it
-            cmd(mc, String.format(Locale.ROOT, "incoming salvo missile 1 0 at 26.5 %d %d", Y + 5, D / 2));
+            // always at the same place, low in the front: a missile that flew came in high as often as low, and a high hit has nothing over it to fall
+            cmd(mc, String.format(Locale.ROOT, "incomingtest hit missile 26.5 %d %d 26.5 %d %d", Y + 34, D + 40, Y, D - 3));
             // a client on a CPU draws a frame in a second: the fall lasts long enough for one to leave in the middle of it
             cmd(mc, "tick rate 8");
         }
@@ -174,34 +180,49 @@ final class MultiplayerScenario {
         if (alphaSeen >= 0 && t == alphaSeen + 2400 && falling < 0) finish(mc, "no fall was seen");
     }
 
-    private static void build(Minecraft mc) {
+    /** A part of the house: a box of one block, corners included. */
+    private interface Part { void at(int x, int y, int z, int x2, int y2, int z2, Block block); }
+
+    private static void design(Part part) {
         for (int s = 0; s < FLOORS; s++) {
             int y = Y + 4 * s;
-            for (int z : new int[]{0, D - 1}) fill(mc, 0, y, z, W - 1, y + 2, z, "bricks");
+            for (int z : new int[]{0, D - 1}) part.at(0, y, z, W - 1, y + 2, z, Blocks.BRICKS);
             for (int x = 0; x < W; x += 8) {
-                fill(mc, x, y, 0, x, y + 2, D - 1, "bricks");
-                if (x > 0 && x < W - 1) fill(mc, x, y, D / 2, x, y + 2, D / 2, "air");
+                part.at(x, y, 0, x, y + 2, D - 1, Blocks.BRICKS);
+                if (x > 0 && x < W - 1) part.at(x, y, D / 2, x, y + 2, D / 2, Blocks.AIR);
             }
-            fill(mc, 0, y + 3, 0, W - 1, y + 3, D - 1, "smooth_stone");
+            part.at(0, y + 3, 0, W - 1, y + 3, D - 1, Blocks.SMOOTH_STONE);
         }
     }
 
-    private static void fill(Minecraft mc, int x, int y, int z, int x2, int y2, int z2, String block) {
-        cmd(mc, "fill " + x + " " + y + " " + z + " " + x2 + " " + y2 + " " + z2 + " " + block);
+    private static void build(Minecraft mc) {
+        design((x, y, z, x2, y2, z2, block) -> cmd(mc, "fill " + x + " " + y + " " + z + " " + x2 + " " + y2 + " " + z2 + " " + BuiltInRegistries.BLOCK.getKey(block)));
     }
 
-    /** What this client has where the house stands and round it. */
+    /** From here on the missile's blast takes no block: it reaches three storeys. */
+    private static final int OVER = Y + 4 * 3;
+    /** Where the house stands and round it. */
+    private static final BoundingBox ROUND = new BoundingBox(-40, Y - 3, -40, W + 40, Y + 40, D + 40);
+
+    /** What this client has there. {@code when}: told in the log, with what became of the house, which {@code tools/mp_scenario.sh} judges. */
     private static int house(Minecraft mc, @org.jetbrains.annotations.Nullable String when) {
         int solid = 0;
         long hash = 0;
-        for (BlockPos p : BlockPos.betweenClosed(-40, Y - 3, -40, W + 40, Y + 40, D + 40)) {
+        for (BlockPos p : BlockPos.betweenClosed(ROUND.minX(), ROUND.minY(), ROUND.minZ(), ROUND.maxX(), ROUND.maxY(), ROUND.maxZ())) {
             var state = mc.level.getBlockState(p);
             if (state.isAir()) continue;
             solid++;
             hash = hash * 31 + p.asLong() * 17 + state.toString().hashCode();
         }
-        if (when != null) Incoming.LOG.info("SCENARIO mp house {}: {} blocks, {}", when, solid, Long.toHexString(hash));
+        if (when != null) Incoming.LOG.info("SCENARIO mp house {}: {} blocks, {}, {}", when, solid, Long.toHexString(hash), Remains.of(mc.level, ROUND, plan(), OVER));
         return solid;
+    }
+
+    private static Map<BlockPos, Block> plan() {
+        Map<BlockPos, Block> plan = new HashMap<>();
+        design((x, y, z, x2, y2, z2, block) -> BlockPos.betweenClosed(x, y, z, x2, y2, z2).forEach(p -> plan.put(p.immutable(), block)));
+        plan.values().removeIf(b -> b == Blocks.AIR);
+        return plan;
     }
 
     private void connect(Minecraft mc) {
