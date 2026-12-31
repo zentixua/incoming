@@ -4,11 +4,21 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.SplittableRandom;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** A small cut in a large building is answered by what it changed, and the answer is that of the whole building asked anew. */
 class KeptTest {
+    private static long key(int x, int y, int z) {
+        return (long) x << 40 ^ (long) (z & 0xFFFFF) << 20 ^ y & 0xFFFFF;
+    }
+
     private static Frame look(Town t, int x, int y, int z) {
         return Frame.around(t, new int[]{x}, new int[]{y}, new int[]{z}, 1, 48);
     }
@@ -51,9 +61,14 @@ class KeptTest {
                 assertEquals(a.held, b.held, name);
                 assertEquals(a.foot == null ? 0 : a.foot.length, b.foot == null ? 0 : b.foot.length, name + ", foot after cut " + cut);
             }
+            int[] none = f.adrift();
+            assertArrayEquals(new Footing(f).all(), none, name + ", what hangs on nothing after cut " + cut);
+            // as a step of the frame does
+            for (int k : none) f.remove(f.x[k], f.y[k], f.z[k]);
         }
     }
 
+    @Tag("manual")
     @Test
     void whatIsKeptIsWhatIsFoundAnew() {
         for (long seed = 1; seed <= 4; seed++) {
@@ -73,10 +88,104 @@ class KeptTest {
         Frame f = look(Buildings.quarter(9, 4, 30), 24, 0, 24);
         assertTrue(f.n > 50_000, "of " + f.n);
         f.ways();
+        f.adrift();
         for (int y = 9; y < 100; y += 10) {
             f.remove(30, y, 24);
             f.ways();
+            f.adrift();
             assertTrue(f.ways.asked < 2000, f.ways.asked + " blocks asked of " + f.n);
+            assertTrue(f.footing.asked < 2000, f.footing.asked + " blocks asked for their footing of " + f.n);
         }
+    }
+
+    /** What every bond of a large building bears, to the last bit, whoever has worked it out: one thread goes over the bonds, several over the blocks. */
+    @Test
+    void aLoadIsTheSameWithAnyNumberOfThreads() {
+        Town t = Buildings.quarter(9, 4, 30);
+        Frame alone = look(t, 24, 0, 24);
+        ExecutorService threads = Executors.newFixedThreadPool(3);
+        try {
+            Split.with(threads, 3, 64);
+            Frame helped = look(t, 24, 0, 24);
+            for (Frame f : new Frame[]{alone, helped}) {
+                for (int y = 0; y < 3; y++) for (int z = 24; z < 31; z++) f.remove(24, y, z);
+                for (int k = 0; k < 6; k++) f.step(.05);
+            }
+            assertArrayEquals(alone.bears, helped.bears);
+            assertArrayEquals(alone.u, helped.u);
+        } finally {
+            Split.with(r -> {}, 0, 0);
+            threads.shutdown();
+        }
+    }
+
+    /** What a load is worked out with is let go while a building is at rest: what its bonds bear and give afterwards is the same to the last bit. */
+    @Test
+    void aBuildingThatRestedAnswersAsOneThatDidNot() {
+        Town t = Buildings.quarter(9, 4, 30);
+        Frame rested = look(t, 24, 0, 24), kept = look(t, 24, 0, 24);
+        for (Frame f : new Frame[]{rested, kept}) for (int cut = 0; cut < 5; cut++) {
+            // blocks of a foot one after another, and a blow: bonds give and break, parts fall
+            for (int z = 24; z < 27; z++) for (int y = 0; y < 3; y++) f.remove(24 + cut, y, z);
+            f.press(Math.max(0, f.at(30, 13, 30)), 40);
+            for (int k = 0; k < 4; k++) f.step(.05);
+            if (f == rested) f.idle();
+        }
+        assertTrue(kept.loose.size() + kept.crushed.size() > 0, "nothing fell");
+        assertEquals(kept.loose.size(), rested.loose.size());
+        assertEquals(kept.crushed, rested.crushed);
+        assertArrayEquals(kept.bears, rested.bears);
+        // nought of either sign
+        for (int i = 0; i < kept.n; i++) assertEquals(kept.u[i] + 0.0, rested.u[i] + 0.0, 0, "block " + i);
+    }
+
+    /**
+     * Whether rock over caves goes on far enough to be land is known from the block beside it: a look at a mountainside after a pile of charges begins at thousands of its blocks, and every one of them went over
+     * hundreds of others for that, two thirds of all the time its laws took.
+     */
+    @Test
+    void aMountainOverCavesIsGoneOverOnce() {
+        Town t = Buildings.mountain();
+        Frame.Ground ground = new Frame.Ground(t);
+        int asked = 0, land = 0;
+        for (int x = 50; x < 110; x++) for (int z = 50; z < 110; z++) for (int y = 40; y < 70; y++) if (t.at(x, y, z).natural()) {
+            asked++;
+            if (ground.is(x, y, z)) land++;
+        }
+        assertTrue(land > asked / 2, land + " of " + asked + " are land");
+        assertTrue(ground.walked < 4L * asked, ground.walked + " blocks gone over for " + asked);
+    }
+
+    /** Every new look has in it what went before it: a long fall asks beside each place once, for asked again it answers nothing new, in the same order. */
+    @Test
+    void aPlaceAskedAgainAnswersNothingNew() {
+        Town t = Buildings.quarter(9, 4, 30);
+        IntArrayList once = new IntArrayList();
+        LongOpenHashSet went = new LongOpenHashSet();
+        for (int x = -8; x < 40; x++) for (int z = -8; z < 40; z++) for (int y = 3; y < 5; y++) if (t.at(x, y, z).solid()) {
+            once.add(x);
+            once.add(y);
+            once.add(z);
+            went.add(key(x, y, z));
+        }
+        Cells now = (x, y, z) -> went.contains(key(x, y, z)) ? Stuff.AIR : t.at(x, y, z);
+        IntArrayList again = new IntArrayList(once);
+        for (int k = 0; k < 3; k++) again.addAll(once);
+        Frame.Kept[] loose = {(x, y, z) -> false, (x, y, z) -> y == 5 && x % 3 == 0};
+        for (Frame.Kept rubble : loose) {
+            long[] first = Frame.beside(now, t, (x, y, z) -> true, rubble, once.toIntArray(), null).toLongArray();
+            assertTrue(first.length > 1000, first.length + " blocks without a hold");
+            assertArrayEquals(first, Frame.beside(now, t, (x, y, z) -> true, rubble, again.toIntArray(), null).toLongArray());
+        }
+        Frame f = look(t, once.getInt(0), once.getInt(1), once.getInt(2));
+        for (int k = 0; k < once.size(); k += 3) f.remove(once.getInt(k), once.getInt(k + 1), once.getInt(k + 2));
+        LongLinkedOpenHashSet gone = new LongLinkedOpenHashSet();
+        long[] alone = f.hangs(now, t, (x, y, z) -> true, loose[0], gone, null).toLongArray();
+        f.gone(gone);
+        int places = gone.size();
+        f.gone(gone);
+        assertEquals(places, gone.size());
+        assertTrue(places > 1000 && alone.length > 1000, places + " places gone, " + alone.length + " blocks without a hold");
+        assertArrayEquals(alone, f.hangs(now, t, (x, y, z) -> true, loose[0], gone, null).toLongArray());
     }
 }

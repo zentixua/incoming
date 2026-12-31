@@ -1,6 +1,7 @@
 package ua.zentix.destruction.law;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -74,7 +75,7 @@ public final class Fall {
     }
 
     private LongOpenHashSet hangs(Cells was) {
-        return frame.hangs(now(was), was, (x, y, z) -> true, (x, y, z) -> false, new int[0], null);
+        return frame.hangs(now(was), was, (x, y, z) -> true, (x, y, z) -> false, new LongLinkedOpenHashSet(), null);
     }
 
     /** Another look, at what {@link Frame#hangs} has found. */

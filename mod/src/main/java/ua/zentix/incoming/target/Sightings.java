@@ -21,9 +21,11 @@ import ua.zentix.incoming.util.Terrain;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -140,23 +142,32 @@ public final class Sightings {
 
     /**
      * Scan: each living non-spectator in {@code players} records for their side hostile players from same list
-     * and Sable craft currently visible ({@link #sees}, {@link #seesCraft}); remove forgotten sightings.
+     * and Sable craft currently visible ({@link #sees}, {@link #seesCraft}); remove forgotten sightings. What a side sees is one for all
+     * its members, so a player one of them has seen in this scan is not looked for by the rest: every look costs lines of sight,
+     * and in a battle of two teams each member's looks fall into the same tick.
+     *
+     * @return how many times a player was looked for
      */
-    public static void scan(ServerLevel level, List<? extends ServerPlayer> players) {
+    public static int scan(ServerLevel level, List<? extends ServerPlayer> players) {
         Sightings s = get(level);
         long now = level.getGameTime(), memory = memory();
         s.sides.values().removeIf(known -> {
             known.values().removeIf(c -> c.age(now) > memory);
             return known.isEmpty();
         });
+        int looks = 0;
+        Map<String, Set<UUID>> seen = new HashMap<>();
         for (ServerPlayer viewer : players) {
             if (viewer.isSpectator() || !viewer.isAlive() || viewer.level() != level) continue;
             String side = Sides.side(viewer);
+            Set<UUID> known = seen.computeIfAbsent(side, k -> new HashSet<>());
             for (ServerPlayer other : players) {
-                if (other == viewer || other.isSpectator() || Sides.friendly(viewer, other)) continue;
+                if (other == viewer || other.isSpectator() || known.contains(other.getUUID()) || Sides.friendly(viewer, other)) continue;
+                looks++;
                 Source by = seenBy(viewer, other);
-                if (by != null) s.put(side, new Contact(other.getUUID(), other.getGameProfile().getName(), Kind.PLAYER,
-                        other.position(), now, by));
+                if (by == null) continue;
+                known.add(other.getUUID());
+                s.put(side, new Contact(other.getUUID(), other.getGameProfile().getName(), Kind.PLAYER, other.position(), now, by));
             }
             if (Craft.mayHaveCraftNear(level, viewer.position(), Sight.viewRange(viewer))) {
                 for (SubLevelAccess craft : Craft.near(level, viewer.position(), Sight.viewRange(viewer))) {
@@ -164,6 +175,7 @@ public final class Sightings {
                 }
             }
         }
+        return looks;
     }
 
     /** Player currently sees entity via eyes or own projectile camera (in FOV, unobstructed). */

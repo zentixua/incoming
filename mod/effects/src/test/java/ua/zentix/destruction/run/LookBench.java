@@ -2,15 +2,18 @@ package ua.zentix.destruction.run;
 
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.concurrent.ForkJoinPool;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Split;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Stuffs;
 import ua.zentix.destruction.law.Town;
 
 /**
- * How long a building takes to decide whether it falls: small events in blocks of a city that hang together, one thread. {@code <jolt> [<place> [-scene[:times]…]…]}; each prints the seconds of the
- * laws, the longest call, ticks behind the clock, and a digest of all that left and lies, by which a change made for speed alone is told from one that changes a fall.
+ * How long a building takes to decide whether it falls: small events in blocks of a city that hang together, and a tower that stands alone. {@code <jolt> [<place> [-scene[:times]…]…]}; each prints the seconds of the
+ * laws, the longest call, ticks behind the clock, and a digest of all that left and lies, by which a change made for speed alone is told from one that changes a fall. {@code -Dhelp=<threads>}: that help the fall with its laws, else it works alone; {@code -Dwarm=true}: after what a server does at its
+ * start ({@link Warm}); {@code -Dseed=<n>}: another fall of the same kind; {@code -Dticks=<n>}: no longer than that, for the thick of a fall is its beginning.
  */
 final class LookBench {
     /** A town in arrays: a map of a hundred thousand cells would be most of what is measured. */
@@ -29,9 +32,10 @@ final class LookBench {
         }
     }
 
-    /** Nine houses in rows on one slab over one cellar with a tower among them, 143,000 blocks; and twelve glazed towers wall to wall, 430,000. */
+    /** Nine houses in rows on one slab over one cellar with a tower among them, 143,000 blocks; twelve glazed towers wall to wall, 430,000; one tower of forty storeys alone, 101,000; one of thirty among 24 houses of a dense town;
+     * the first with floors of boards, which burn; a mountain full of caves. */
     private enum Place {
-        QUARTER(30, 24), TOWERS(41, 46);
+        QUARTER(30, 24), TOWERS(41, 46), TOWER(18, 18), DENSE(79, 79), BOARDED(30, 24), MOUNTAIN(80, 80);
 
         /** The foot asked about: the low corner of the quarter's tower, one of a tower's four posts. */
         final int x, z;
@@ -42,7 +46,14 @@ final class LookBench {
         }
 
         Dense town() {
-            if (this == QUARTER) return Dense.of(Buildings.quarter(9, 5, 30), -8, -10, -8, 122, 124, 122);
+            if (this == DENSE) return Dense.of(Buildings.dense(30), -8, -9, -8, 164, 126, 164);
+            if (this == TOWER) return Dense.of(Buildings.core(37, 37, 40, 13, 6, 3, true), -8, -4, -8, 44, 164, 44);
+            if (this == MOUNTAIN) return Dense.of(Buildings.mountain(), 0, -8, 0, 159, 80, 159);
+            if (this != TOWERS) {
+                Dense t = Dense.of(Buildings.quarter(9, 5, 30), -8, -10, -8, 122, 124, 122);
+                if (this == BOARDED) for (int i = 0; i < t.all.length; i++) if (i % t.h + t.y0 > 0 && t.all[i] == Stuffs.CONCRETE) t.all[i] = Stuffs.BOARDS;
+                return t;
+            }
             Dense one = Dense.of(Buildings.lobby(30, Stuffs.CONCRETE), 0, 0, 0, 26, 120, 36);
             Town none = new Town();
             Stuff[] all = new Stuff[108 * 121 * 111];
@@ -52,7 +63,10 @@ final class LookBench {
     }
 
     public static void main(String[] a) {
+        int help = Integer.getInteger("help", 0);
+        Split.with(ForkJoinPool.commonPool(), help, 64);
         Physics.load(Path.of(a[0]));
+        if (Boolean.getBoolean("warm")) Warm.run();
         for (int i = 1; i < a.length; i++) {
             Place place = Place.valueOf(a[i]);
             Dense town = place.town();
@@ -70,15 +84,25 @@ final class LookBench {
     /** What the event takes in this tick; false: there is no more of it. */
     private static boolean event(Collapse c, Dense t, Place p, String scene, int tick) {
         int x = p.x, z = p.z;
-        boolean q = p == Place.QUARTER;
-        if (!scene.equals("salvo") && tick > 0) return false;
+        boolean q = p != Place.TOWERS;
+        if (scene.startsWith("fire")) return fire(c, scene.equals("fire") ? 1 : 12, tick);
+        if (scene.equals("embers")) return embers(c, t, tick);
+        if (scene.equals("pile")) return pile(c, t, tick);
+        if (scene.equals("creep")) return creep(c, t, tick);
+        if (scene.equals("burning") && tick >= 100) return embers(c, t, tick - 100);
+        if (!scene.equals("salvo") && tick > 0) return scene.equals("burning");
         switch (scene) {
             // a block or two of a wall or a floor that bear nothing much
             case "nothing" -> box(c, t, q ? 30 : 30, q ? 9 : 11, q ? 24 : 45, q ? 31 : 31, q ? 9 : 11, q ? 24 : 45);
-            case "tnt" -> ball(c, t, q ? 24 : x, 1, q ? 30 : z, 2.6);
+            // "burning": and then a fire, which finds that the building was looked at already
+            case "tnt", "burning" -> ball(c, t, q ? 24 : x, 1, q ? 30 : z, 2.6);
             case "corner" -> ball(c, t, q ? 24 : 27, 1, q ? 24 : 37, 3.4);
             case "half" -> box(c, t, q ? 24 : 27, 0, q ? 24 : 37, q ? 30 : 40, 2, q ? 37 : 73);
             case "foot" -> box(c, t, q ? 24 : 27, 0, q ? 24 : 37, q ? 37 : 53, 2, q ? 37 : 73);
+            // a heap of dynamite in the middle of the ground floor
+            case "heap" -> ball(c, t, p.x, 2, p.z, 9.5);
+            // half of a tower's ground floor, along its middle
+            case "side" -> box(c, t, p.x - 15, 0, p.z - 15, p.x + 2, 2, p.z + 15);
             // twelve small charges, one every six ticks, on floors here and there
             case "salvo" -> {
                 if (tick % 6 != 0 || tick >= 72) return tick < 72;
@@ -88,6 +112,45 @@ final class LookBench {
             default -> throw new IllegalArgumentException(scene);
         }
         return true;
+    }
+
+    /** Boards of floors burn through one after another, a tenth of their strength at a time, each on a floor of its own; nothing else is broken. */
+    private static boolean fire(Collapse c, int blocks, int tick) {
+        for (int i = 0; i < blocks; i++) {
+            int t = tick - i * 60;
+            if (t >= 0 && t <= 300 && t % 30 == 0) c.weakened(27 + i % 4, 3 + 4 * (i % 9), 28 + i % 5, t == 300 ? 0 : 1 - t / 300f);
+        }
+        return tick < 300 + blocks * 60;
+    }
+
+    /** Blocks here and there in four houses that char and stay: every one loses half its strength in half a minute, and nothing comes of it. */
+    private static boolean embers(Collapse c, Dense t, int tick) {
+        for (int i = 0; i < 40; i++) {
+            int at = tick - i * 25, x = 1 + (i * 37 + 5) % 60, z = 1 + (i * 53 + 11) % 60, y = 3 + 4 * (i * 7 % 8);
+            if (at >= 0 && at <= 300 && at % 60 == 0 && t.at(x, y, z).solid()) c.weakened(x, y, z, 1 - at / 600f);
+        }
+        return tick < 1300;
+    }
+
+    /** Fires in four houses far apart, each going on to a block beside it every two seconds. */
+    private static boolean creep(Collapse c, Dense t, int tick) {
+        for (int i = 0; i < 4; i++) for (int k = 0; k < 25; k++) {
+            int at = tick - 20 - k * 40 - i * 7, x = i % 2 * 96 + 1 + k % 5, y = 11 + 4 * i, z = i / 2 * 96 + 1 + k / 5;
+            if (at >= 0 && at <= 240 && at % 60 == 0 && t.at(x, y, z).solid()) c.weakened(x, y, z, 1 - at / 500f);
+        }
+        return tick < 1300;
+    }
+
+    /** A great pile of charges that throws itself about: a crater every other tick, farther and farther out. */
+    private static boolean pile(Collapse c, Dense t, int tick) {
+        int k = tick / 2;
+        if (tick % 2 == 0) {
+            double far = 3 * Math.sqrt(k), way = 2.4 * k;
+            int x = (int) (80 + far * Math.cos(way)), z = (int) (80 + far * Math.sin(way)), y = 79;
+            while (y > 0 && !c.at(x, y, z).solid()) y--;
+            ball(c, t, x, y, z, 3.4);
+        }
+        return k < 60;
     }
 
     private static void ball(Collapse c, Cells t, int x, int y, int z, double r) {
@@ -104,12 +167,20 @@ final class LookBench {
         c.close();
     }
 
+    /** What left, lies and went to bits since the last {@link Collapse#taken}, added to what was before. */
+    static long digest(long digest, Collapse c) {
+        for (int b : c.left) digest = digest * 31 + b * 7919L + (c.cellX(b) * 31 + c.cellY(b)) * 31 + c.cellZ(b);
+        for (Collapse.Rest r : c.rests) digest = digest * 31 + ((r.block() * 31L + r.x()) * 31 + r.y()) * 31 + r.z();
+        for (Collapse.Crumb b : c.crumbs) digest = digest * 31 + b.block();
+        return digest;
+    }
+
     private static void go(Dense town, Place place, String scene) {
-        Collapse c = new Collapse(town, place.x, 0, place.z, 48, 3000, 7);
+        Collapse c = new Collapse(town, place.x, 0, place.z, 48, 3000, Integer.getInteger("seed", 7));
         int took = 0, ticks = 0, late = 0;
         long digest = 1, all = 0, longest = 0;
         boolean more = true;
-        for (; ticks < 2400 && (more || c.active()); ticks++) {
+        for (; ticks < Integer.getInteger("ticks", 2400) && (more || c.active()); ticks++) {
             int was = c.count;
             if (more) more = event(c, town, place, scene, ticks);
             took += c.count - was;
@@ -120,9 +191,7 @@ final class LookBench {
             longest = Math.max(longest, t);
             // as Wreck counts: a tick that finds the laws still at work is late
             late += (int) (t / 50_000_000);
-            for (int b : c.left) digest = digest * 31 + b * 7919L + (c.cellX(b) * 31 + c.cellY(b)) * 31 + c.cellZ(b);
-            for (Collapse.Rest r : c.rests) digest = digest * 31 + ((r.block() * 31L + r.x()) * 31 + r.y()) * 31 + r.z();
-            for (Collapse.Crumb b : c.crumbs) digest = digest * 31 + b.block();
+            digest = digest(digest, c);
             c.taken();
         }
         System.out.printf("%-8s took %4d, %5d more went; laws %.2f s (frame %.2f in %d looks, physics %.2f, pieces %.2f), longest %.2f s, %d ticks long and %d behind; digest %x%n", scene, took, c.count - took, all / 1e9,

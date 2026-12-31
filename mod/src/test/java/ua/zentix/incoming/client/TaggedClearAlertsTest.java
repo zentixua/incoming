@@ -1,21 +1,18 @@
 package ua.zentix.incoming.client;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.server.MinecraftServer;
-import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.GameRegistries;
 import ua.zentix.incoming.client.hud.Alerts;
 import ua.zentix.incoming.net.ClientHooks;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,9 +26,7 @@ class TaggedClearAlertsTest {
     @Tag("manual")
     @Test
     void clearingAnEmptyTagLeavesTheOwnersCurrentSalvoProgress() throws Exception {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
+        GameRegistries.start();
         var constructor = Class.forName("ua.zentix.incoming.client.IncomingClient$Hooks").getDeclaredConstructor();
         constructor.setAccessible(true);
         ClientHooks hooks = (ClientHooks) constructor.newInstance();
@@ -42,6 +37,7 @@ class TaggedClearAlertsTest {
         client.player = mock(LocalPlayer.class);
         when(client.player.getUUID()).thenReturn(owner);
         MinecraftServer server = mock(MinecraftServer.class);
+        when(server.getPlayerList()).thenReturn(mock(net.minecraft.server.players.PlayerList.class));
         when(server.getAllLevels()).thenReturn(List.of());
 
         try (var minecraft = mockStatic(Minecraft.class); var packets = mockStatic(PacketDistributor.class)) {
@@ -52,7 +48,7 @@ class TaggedClearAlertsTest {
             });
             hooks.salvoStatus(new S2C.SalvoStatus(0, 1, 4));
             int remaining = progress.getInt(null);
-            assertEquals(0, ServerActions.recall(server, owner, "missing", "review").rounds());
+            assertEquals(0, StandDown.recall(server, owner, "missing", "review").rounds());
             assertEquals(remaining, progress.getInt(null), "a different salvo is still launching");
         } finally {
             Alerts.reset();

@@ -1,19 +1,15 @@
 package ua.zentix.incoming.compat;
 
 import com.mojang.serialization.Lifecycle;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.RegistrationInfo;
 import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeGenerationSettings;
 import net.minecraft.world.level.biome.BiomeSpecialEffects;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.MobSpawnSettings;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -23,12 +19,11 @@ import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.ChunkPos;
-import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Map;
+import ua.zentix.incoming.GameRegistries;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -44,12 +39,7 @@ class LodSectionsTest {
 
     @BeforeAll
     static void bootstrap() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
-        if (Block.BLOCK_STATE_REGISTRY.size() == 0) {
-            for (Block block : BuiltInRegistries.BLOCK) block.getStateDefinition().getPossibleStates().forEach(Block.BLOCK_STATE_REGISTRY::add);
-        }
+        GameRegistries.startWithStateIds();
         MappedRegistry<Biome> r = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
         for (var key : List.of(Biomes.PLAINS, Biomes.DESERT)) {
             r.register(key, new Biome.BiomeBuilder().hasPrecipitation(false).temperature(0.8f).downfall(0.4f)
@@ -87,8 +77,8 @@ class LodSectionsTest {
 
     @Test
     void ruinsOpenTheSkyToRooms() {
-        CopyLight whole = CopyLight.of(sections((x, y, z) -> house(x, y, z, true)), true);
-        CopyLight ruined = CopyLight.of(sections((x, y, z) -> house(x, y, z, false)), true);
+        CopyLight whole = new CopyLight().of(sections((x, y, z) -> house(x, y, z, true)), true);
+        CopyLight ruined = new CopyLight().of(sections((x, y, z) -> house(x, y, z, false)), true);
         assertEquals(15, whole.sky(0, 30, 0), "above the house is the sky");
         assertEquals(15, whole.sky(0, 10, 0), "the earth outside the house is the sky");
         assertEquals(0, whole.sky(8, 12, 8), "there is no sky in a closed house");
@@ -99,7 +89,7 @@ class LodSectionsTest {
     @Test
     void skyLightSpreadsSidewaysUnderAnOverhang() {
         // canopy on y 20 over all x ≥ 8: below it the light of the sky falls on 1 a block from the edge
-        CopyLight l = CopyLight.of(sections((x, y, z) -> y < 10 ? Blocks.STONE.defaultBlockState()
+        CopyLight l = new CopyLight().of(sections((x, y, z) -> y < 10 ? Blocks.STONE.defaultBlockState()
                 : y == 20 && x >= 8 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState()), true);
         assertEquals(15, l.sky(7, 15, 8));
         assertEquals(14, l.sky(8, 15, 8));
@@ -109,7 +99,7 @@ class LodSectionsTest {
 
     @Test
     void waterDimsTheSkyByOnePerBlock() {
-        CopyLight l = CopyLight.of(sections((x, y, z) -> y < 10 ? Blocks.STONE.defaultBlockState()
+        CopyLight l = new CopyLight().of(sections((x, y, z) -> y < 10 ? Blocks.STONE.defaultBlockState()
                 : y < 20 ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState()), true);
         assertEquals(15, l.sky(8, 20, 8));
         assertEquals(14, l.sky(8, 19, 8));
@@ -120,8 +110,8 @@ class LodSectionsTest {
     void anUnlitLampDoesNotLight() {
         BlockState lit = Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, true);
         BlockState unlit = Blocks.REDSTONE_LAMP.defaultBlockState();
-        CopyLight on = CopyLight.of(sections((x, y, z) -> x == 8 && y == 30 && z == 8 ? lit : Blocks.AIR.defaultBlockState()), false);
-        CopyLight off = CopyLight.of(sections((x, y, z) -> x == 8 && y == 30 && z == 8 ? unlit : Blocks.AIR.defaultBlockState()), false);
+        CopyLight on = new CopyLight().of(sections((x, y, z) -> x == 8 && y == 30 && z == 8 ? lit : Blocks.AIR.defaultBlockState()), false);
+        CopyLight off = new CopyLight().of(sections((x, y, z) -> x == 8 && y == 30 && z == 8 ? unlit : Blocks.AIR.defaultBlockState()), false);
         assertEquals(15, on.block(8, 30, 8));
         assertEquals(14, on.block(9, 30, 8));
         assertEquals(10, on.block(8, 35, 8));
@@ -136,7 +126,7 @@ class LodSectionsTest {
         for (int i = 0; i < s.length; i++) copy.getSections()[i] = s[i];
         byte[] data = LodSections.ofCopy(copy, true);
         List<LodSections.Section> back = LodSections.read(data, biomes);
-        CopyLight light = CopyLight.of(s, true);
+        CopyLight light = new CopyLight().of(s, true);
         assertEquals(4, back.size());
         for (int i = 0; i < 4; i++) {
             LodSections.Section b = back.get(i);
@@ -189,7 +179,7 @@ class LodSectionsTest {
         assertEquals(from, sent.get(0).y(), "lowest section sent");
         assertEquals(4 - from, sent.size());
         LevelChunkSection[] kept = sections(disk);
-        CopyLight before = CopyLight.of(kept, true), after = CopyLight.of(copy.getSections(), true);
+        CopyLight before = new CopyLight().of(kept, true), after = new CopyLight().of(copy.getSections(), true);
         for (int i = 0; i < 4; i++) {
             LevelChunkSection held = i < from ? kept[i] : sent.get(i - from).blocks();
             for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {

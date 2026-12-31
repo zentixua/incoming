@@ -90,7 +90,6 @@ public final class RuinPlanner {
     /** Ground marked “snowy” beneath snow ({@code snowy}): no snow above means no snow appearance. */
     private static final BlockState[] SNOWY_GROUND = {Blocks.GRASS_BLOCK.defaultBlockState(), Blocks.PODZOL.defaultBlockState(),
             Blocks.MYCELIUM.defaultBlockState()};
-    private static final Direction[] DIRECTIONS = Direction.values();
     /** Property-table reset after which own states already present (server thread). */
     private static int ownStates = -1;
 
@@ -108,13 +107,6 @@ public final class RuinPlanner {
     }
 
     private RuinPlanner() {}
-
-    /**
-     * For tests: whether a block broken at {@code pos} lands as rubble (the share its material leaves, by position). A broken block on the ground falls nowhere, so its rubble lands back on its own cell.
-     */
-    public static boolean leavesRubble(BlockPos pos, BlockState state) {
-        return hash(pos.getX(), pos.getY(), pos.getZ(), 71) < Blast.props(state).stuff().rubble();
-    }
 
     /** Position/salt hash as number in [0, 1). */
     static double hash(int x, int y, int z, int salt) {
@@ -140,151 +132,6 @@ public final class RuinPlanner {
     /** Chunk ruin plan (chunk plus radius-{@link #REACH} neighbors fully loaded, server thread). */
     public static RuinPlan plan(ServerLevel level, Detonation d, LevelChunk chunk) {
         return plan(level, NuclearWorld.get(level).ruins(level, d, level.getGameTime()), chunk);
-    }
-
-    /**
-     * For tests: fresh chunk plan (without detonation cache), on server or background threads (server
-     * thread awaits task). Matching plans through both paths: background solver reads no world.
-     */
-    public static RuinPlan planFresh(ServerLevel level, Detonation d, LevelChunk chunk, boolean background) {
-        RuinContext ctx = new RuinContext(level, d);
-        if (!background) return plan(level, ctx, chunk);
-        if (!ctx.submit(level, chunk)) throw new IllegalStateException("ruin background threads busy");
-        return await(level, ctx, chunk);
-    }
-
-    /**
-     * For tests: chunk plan from disk-read snapshots ({@link DiskShots}), background solver; chunk and
-     * neighbors serialized as world would ({@code ChunkSerializer.write}), parsed as outside-memory chunks;
-     * window uses only these (in-memory chunk snapshot, {@link RuinContext#shot}, would replace disk snapshot).
-     */
-    public static RuinPlan planFromDisk(ServerLevel level, Detonation d, LevelChunk chunk) {
-        return planFromDisk(level, d, chunk, java.util.function.UnaryOperator.identity());
-    }
-
-    /** Same with serialized data as actually stored ({@code onDisk}: e.g. upgraded 1.17-world chunk). */
-    public static RuinPlan planFromDisk(ServerLevel level, Detonation d, LevelChunk chunk, java.util.function.UnaryOperator<net.minecraft.nbt.CompoundTag> onDisk) {
-        RuinContext ctx = new RuinContext(level, d);
-        ChunkPos c = chunk.getPos();
-        for (int dx = -REACH; dx <= REACH; dx++) {
-            for (int dz = -REACH; dz <= REACH; dz++) {
-                LevelChunk n = level.getChunkSource().getChunkNow(c.x + dx, c.z + dz);
-                if (n == null) throw new IllegalStateException("neighbour " + (c.x + dx) + ", " + (c.z + dz) + " not loaded");
-                DiskShots.Read read = DiskShots.parse(level, new ChunkPos(c.x + dx, c.z + dz),
-                        onDisk.apply(net.minecraft.world.level.chunk.storage.ChunkSerializer.write(level, n)));
-                if (read.skip() != null) throw new IllegalStateException("chunk from disk not parsed: " + read.skip());
-                ctx.putDisk(level, read);
-            }
-        }
-        return fromCachedDisk(level, ctx, c);
-    }
-
-    /** Chunk plan from disk-snapshot window cached in {@code ctx} ({@link RuinContext#putDisk}), background solver. */
-    private static RuinPlan fromCachedDisk(ServerLevel level, RuinContext ctx, ChunkPos c) {
-        RuinContext.Grid g = ctx.cachedGridForTest(level, c);
-        for (int dx = -RuinContext.Grid.R; dx <= RuinContext.Grid.R; dx++) {
-            for (int dz = -RuinContext.Grid.R; dz <= RuinContext.Grid.R; dz++) {
-                if (g.at(dx, dz) == null || !g.at(dx, dz).fromDisk()) throw new IllegalStateException("window of " + c + " not from disk at " + dx + ", " + dz);
-            }
-        }
-        return finish(g, Collapse.solve(g));
-    }
-
-    /**
-     * For tests: background plan for in-memory chunk as ruin queue builds it ({@link ScarQueue}): window uses in-memory
-     * neighbor snapshots, disk for remainder ({@link RuinContext#requestWindow}); neighbor absent as whole disk chunk means solid
-     * mass in window. {@code window}: [0] disk neighbors read, [1] those absent as whole disk chunks.
-     */
-    public static RuinPlan planWithWindow(ServerLevel level, Detonation d, LevelChunk chunk, int[] window) {
-        RuinContext ctx = new RuinContext(level, d);
-        long until = System.nanoTime() + 60_000_000_000L;
-        while (ctx.requestWindow(level, chunk.getPos()) > 0) {
-            if (System.nanoTime() > until) throw new IllegalStateException("window neighbours not read from disk within a minute");
-            java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
-        }
-        window[0] = ctx.windowReads;
-        window[1] = ctx.windowAbsent;
-        if (!ctx.submit(level, chunk)) throw new IllegalStateException("ruin background threads busy");
-        return await(level, ctx, chunk);
-    }
-
-    /**
-     * For tests: flash-layer chunk plan as built by detonation ruins whose snapshots are gone (evicted,
-     * retaken): discard all detonation snapshots/fractures; retake window from pre-flash world
-     * ({@link RuinPlan#unflash}). {@code way}: 0 server thread, 1 background, 2 disk: chunk/neighbors
-     * serialized as world would, parsed ({@link DiskShots}), window only from them (same solver as
-     * background threads).
-     */
-    public static RuinPlan testPlanOverFlash(ServerLevel level, Detonation d, LevelChunk chunk, int way) {
-        RuinContext ctx = NuclearWorld.get(level).ruins(level, d, level.getGameTime());
-        ctx.dropShotsForTest();
-        if (way == 0) return plan(level, ctx, chunk);
-        if (way == 1) {
-            if (!ctx.submit(level, chunk)) throw new IllegalStateException("ruin background threads busy");
-            return await(level, ctx, chunk);
-        }
-        ChunkPos c = chunk.getPos();
-        for (int dx = -REACH; dx <= REACH; dx++) {
-            for (int dz = -REACH; dz <= REACH; dz++) {
-                LevelChunk n = level.getChunkSource().getChunkNow(c.x + dx, c.z + dz);
-                if (n == null) throw new IllegalStateException("neighbour " + (c.x + dx) + ", " + (c.z + dz) + " not loaded");
-                DiskShots.Read read = DiskShots.parse(level, n.getPos(), net.minecraft.world.level.chunk.storage.ChunkSerializer.write(level, n));
-                if (read.skip() != null) throw new IllegalStateException("chunk from disk not parsed: " + read.skip());
-                ctx.putDisk(level, read);
-            }
-        }
-        RuinPlan plan = fromCachedDisk(level, ctx, c);
-        ctx.dropShotsForTest();
-        return plan;
-    }
-
-    private static RuinPlan await(ServerLevel level, RuinContext ctx, LevelChunk chunk) {
-        long until = System.nanoTime() + 60_000_000_000L;
-        while (!ctx.done(chunk.getPos().toLong())) {
-            if (System.nanoTime() > until) throw new IllegalStateException("background plan not ready within a minute");
-            java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
-        }
-        RuinPlan plan = ctx.collect(level, chunk);
-        if (plan == null) throw new IllegalStateException("background plan failed");
-        return plan;
-    }
-
-    /**
-     * Plan-cost measurement (tests): {collapse time, completion time}, ns, for chunk whose fractures already in detonation cache
-     * ({@link #blastsReady}).
-     */
-    public static long[] timedParts(ServerLevel level, Detonation d, LevelChunk chunk) {
-        RuinContext ctx = NuclearWorld.get(level).ruins(level, d, level.getGameTime());
-        RuinContext.Grid g = ctx.grid(level, chunk.getPos(), false);
-        long t0 = System.nanoTime();
-        Collapse c = Collapse.solve(g);
-        long t1 = System.nanoTime();
-        finish(g, c);
-        return new long[]{t1 - t0, System.nanoTime() - t1};
-    }
-
-    /**
-     * Tests: ground trace without ruins ({@link #scorch}) for in-memory chunk, with same detonation shadow heightmaps as
-     * {@link #plan(ServerLevel, Detonation, LevelChunk)}.
-     */
-    public static RuinPlan testScorch(ServerLevel level, Detonation d, LevelChunk chunk) {
-        RuinContext ctx = NuclearWorld.get(level).ruins(level, d, level.getGameTime());
-        RuinContext.Grid g = ctx.grid(level, chunk.getPos(), false);
-        return scorch(ctx.scorchGrid(level, g.at(0, 0), Blast.SERVER));
-    }
-
-    /**
-     * For tests: incident ground pressure, psi, where the wave can tear off a plant: the blow on its exposed face reaches
-     * the weakest plant's strength.
-     */
-    public static double testPlantBreakPsi() {
-        double lo = 0, hi = 50, tears = ua.zentix.base.api.Material.PLANT.bend() * 0.85;
-        for (int i = 0; i < 40; i++) {
-            double mid = (lo + hi) / 2;
-            if (ua.zentix.base.api.Shock.reflected(ua.zentix.incoming.nuclear.model.BlastModel.kpa(mid) * 1000) >= tears) hi = mid;
-            else lo = mid;
-        }
-        return lo;
     }
 
     /**
@@ -926,8 +773,7 @@ public final class RuinPlanner {
                 while (y >= minY && get(lx, y, lz).isAir()) y--;
                 newTop[column] = y;
             }
-            int[] heights = heights(topChanged);
-            LongArrayList lightAt = new LongArrayList();
+            short[] heights = heights(topChanged);
             Object2IntOpenHashMap<BlockState> palette = new Object2IntOpenHashMap<>();
             List<BlockState> states = new ArrayList<>();
             BlockState[] olds = new BlockState[n];
@@ -950,7 +796,6 @@ public final class RuinPlanner {
                         || covered && relights(pw, pn);
                 // a landed container gets its block entity through the world too
                 boolean slow = pw.is(Blast.Props.SLOW) || pn.is(Blast.Props.SLOW);
-                if (light && !slow) lightAt.add(BlockPos.asLong((chunkX << 4) + lx, y, (chunkZ << 4) + lz));
                 olds[kept] = was;
                 cells[kept++] = c | idx << RuinPlan.STATE_SHIFT | (light ? RuinPlan.LIGHT : 0) | (slow ? RuinPlan.SLOW : 0);
             }
@@ -958,8 +803,8 @@ public final class RuinPlanner {
             int at = 0;
             for (var e : burning.int2IntEntrySet()) fireOut[at++] = e.getIntKey() | e.getIntValue();
             if (kept == 0 && fireOut.length == 0 && outside.isEmpty() && fluidTicks.length == 0) return RuinPlan.nothing(ctx, biomes);
-            RuinPlan plan = new RuinPlan(java.util.Arrays.copyOf(cells, kept), hashes, states.toArray(new BlockState[0]), java.util.Arrays.copyOf(olds, kept), fireOut,
-                    heights, lightAt.toLongArray(), shot.prints.clone(), shot.normalPrints(view),
+            RuinPlan plan = new RuinPlan(java.util.Arrays.copyOf(cells, kept), hashes, states.toArray(new BlockState[0]), RuinPlan.Olds.of(olds, kept), fireOut,
+                    heights, shot.prints.clone(), shot.normalPrints(view),
                     outside.isEmpty() ? null : outside, outside.isEmpty() ? null : outsideState, ctx, fluidTicks, biomes);
             if (!moves.isEmpty()) plan.moves(moves.toLongArray());
             return plan;
@@ -971,8 +816,8 @@ public final class RuinPlanner {
          * Above highest changed block column unchanged, so search starts there downward. “Before” values from snapshot (for
          * disk snapshot sky source computed here from blocks).
          */
-        private int[] heights(int[] topChanged) {
-            IntArrayList out = new IntArrayList();
+        private short[] heights(int[] topChanged) {
+            var out = new it.unimi.dsi.fastutil.shorts.ShortArrayList();
             int skyMin = minY - 1;
             for (int column = 0; column < 256; column++) {
                 int top = topChanged[column];
@@ -999,7 +844,7 @@ public final class RuinPlanner {
                 }
                 if (source != old) triple(out, column << 3 | RuinPlan.SKY, old, source);
             }
-            return out.toIntArray();
+            return out.toShortArray();
         }
 
         /** Column lower sky source from original snapshot blocks ({@code ChunkSkyLightSources.findLowestSourceY}). */
@@ -1018,10 +863,10 @@ public final class RuinPlanner {
             return was.lightBlock() != now.lightBlock() || was.is(Blast.Props.SHAPE_LIGHT) || now.is(Blast.Props.SHAPE_LIGHT);
         }
 
-        private static void triple(IntArrayList out, int key, int old, int now) {
-            out.add(key);
-            out.add(old);
-            out.add(now);
+        private static void triple(it.unimi.dsi.fastutil.shorts.ShortArrayList out, int key, int old, int now) {
+            out.add((short) key);
+            out.add((short) old);
+            out.add((short) now);
         }
 
         /** Like {@code ChunkSkyLightSources.isEdgeOccluded}: skylight blocked downward through face between blocks. */

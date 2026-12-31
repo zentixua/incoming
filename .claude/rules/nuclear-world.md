@@ -67,7 +67,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - Speed of a dense city: benches `-PgametestOnly=nuke_city_lag` (chunks in view still whole behind the front) and
   `nuke_city_cost` (ms a chunk of one thread; a faster solver keeps the digests). The log's "Ruin cost" has the plans
   by overpressure and the fractures solved.
-- `RuinWorkers` code (`Blast`, `Collapse`, `RuinPlanner.finish`) never calls world or block code; block properties
+- `RuinWorkers` code (`Blast`, `Collapse`, `RuinPlanner.finish`) never calls world or block code (parsing a chunk from the disk does, as vanilla's own background loading); block properties
   come from `Blast.Props`, filled by the server from palettes (`Blast.publish`). Guarded by
   `backgroundSolversCallNoWorld` (bytecode walk), `backgroundPlanMatchesServerPlan`, `diskPlanMatchesMemoryPlan`. A plan
   running > 600 ticks is abandoned and planned on the server thread.
@@ -88,10 +88,15 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   the strike cascade only from broken blocks (`nothingHangsAfterTheWave`, `towerWithPoolFalls`); a window rescan per
   cascade instead of `reroute` costs +40–50 %. A pier that falls (`alone`) takes along what hung on it alone (`scraps`,
   `fallenPierLeavesNoLintelsInTheAir`).
+- What counts as ground belongs to the chunk, never to the plan's window (`Collapse.surface`, `ChunkShot.ground`): two plans that disagree on it leave blocks in the air at
+  their border (`chunksAgreeOnTheGroundUnderAFloatingPad`). Thickness alone does not tell a platform from the ceiling of a hall (`houseOverAHallStands`, `groundOfEveryKindOfLand`).
 - `Collapse` serves only the nuke; conventional strikes fall by the destruction library (`destruction.md`).
 - `CraterJob` never starts at a column's top ground-tagged block (terracotta floors, roof gardens). The crater plane is
   saved once after the survey; a crater dug before it keeps per-column ground. An unfinished crater keeps digging after
   `NuclearEvents.prune` (restored from `past`).
+- The crater is worked out and written a chunk a unit, by the ruins' own writer (`RuinPlan.of`, `put`); `onRemove` and `onPlace` are called after it, or its water would
+  not flow. Its chunks are held in 3×3 squares: a ticket each cost twice the digging. Bench `-PgametestOnly=nuke_crater_cost`: a faster dig keeps the digests of blocks,
+  heights and light.
 
 ## Applying ruins (`RuinPlan`, `ColumnScar`)
 - The mod does not listen for chunk changes: if "before" blocks differ (`sameBlocks`) `RuinPlan` rescans plan columns;
@@ -103,7 +108,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - Write in place with `setBlockState` (the light thread reads sections); never `PalettedContainer.read` into live
   sections (reuses its array) or edit `copy()` (resize handler points to the old container: `RuinPlan.copyOf`). Never
   store whole sections: blackout darkens lamps in the palette (`ChunkLights.applyInPlace`) and a copy would relight them.
-- `RuinPlan.write` runs as `RuinPlan.Write` phases ≤ 600 bytecode bytes (`RuinWriteShapeTest`): one big method
+- `RuinPlan` is what a chunk becomes, `RuinWrite` puts it into the chunk, in phases ≤ 600 bytecode bytes (`RuinWriteShapeTest`): one big method
   recompiles in C2 at every new branch and steals client cores. New steps get their own phase.
 - Burial: ruins bypass `setBlock`, so vanilla sees burial only via suffocation. Snapshot living entities not inside
   blocks before replacement (`BlastBody.free`), test after (`ScarQueue.buried`), injure through `BlastFront.bury` under
@@ -116,7 +121,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - Prebuilds ruins during ICBM flight under `WorkScheduler.PREP_SHARE`; a detonation discards the background layout
   unawaited (`handOff`). Preparation loads nothing into the world (the server thread cannot plan a zone in a flight).
 - Outside memory: disk in wave order (`DiskShots`), only final-block chunks (`DiskStatus.State.blocksFinal`); missing
-  heightmaps (editor maps) are primed from blocks (`DiskShots.Read.primed`, `Read.cost`). Disk planning continues after
+  heightmaps (editor maps) are primed from blocks where the chunk is read (`DiskShots.prime`, background). Disk planning continues after
   detonation on half the pool.
 - Chunks leave memory in flight (a player walks off, an earlier strike's settlement lets go). What a cursor passed as "in memory"
   is then read from disk (`far`: the window at the cursor; `Prep.left`: what the near preparation gave up or lost, in its place of the wave's

@@ -184,7 +184,7 @@ public final class Puffs implements ThinSmoke.Source {
             lo = hi;
             hi = Math.min(2 * hi, CloudModel.LIFE_MAX);
         }
-        for (int i = 0; i < 30; i++) {
+        while (hi - lo > LIFE_EXACT) {
             double mid = 0.5 * (lo + hi);
             if (tau(th, ext, mid) >= CloudModel.SEEN) lo = mid;
             else hi = mid;
@@ -192,13 +192,11 @@ public final class Puffs implements ThinSmoke.Source {
         return lo;
     }
 
+    /** A puff's life is known this well, s: it has faded by then. */
+    private static final double LIFE_EXACT = 1e-3;
+
     private static double tau(Thermal th, double ext, double t) {
         return ext / (2 * Math.PI * th.sigmaH(t) * th.sigmaV(t));
-    }
-
-    /** No new puffs: source leaves after existing puffs fade. */
-    public void close() {
-        closed = true;
     }
 
     /** World change, rewind: smoke vanishes immediately. */
@@ -237,8 +235,8 @@ public final class Puffs implements ThinSmoke.Source {
             } else if (behind[i] < 0 && now - puffs.get(i).born >= rise) {
                 // alone; the first of a trail still coming in is the beginning of a line, not a ball
                 Puff p = puffs.get(i);
-                int o = 7 * i;
-                double soot = CloudModel.SOOT_K * at[o + 5], dust = k * at[o + 6], all = soot + dust, share = all > 0 ? soot / all : 0;
+                int o = 6 * i;
+                double soot = CloudModel.SOOT_K * at[o + 4], dust = k * at[o + 5], all = soot + dust, share = all > 0 ? soot / all : 0;
                 ThinSmoke.ball(out, at[o], at[o + 1], at[o + 2], sigma(i), all, now - p.born, mix(dr, share), mix(dg, share), mix(db, share), p.x, p.y + CHAIN_FLOW * p.born, p.z);
             }
         }
@@ -252,8 +250,8 @@ public final class Puffs implements ThinSmoke.Source {
      */
     private void end(ThinSmoke.Lines out, int i, boolean first, double k, float dr, float dg, float db, double now) {
         Puff p = puffs.get(i);
-        int o = 7 * i;
-        double soot = CloudModel.SOOT_K * at[o + 5], dust = k * at[o + 6], all = soot + dust, share = all > 0 ? soot / all : 0;
+        int o = 6 * i;
+        double soot = CloudModel.SOOT_K * at[o + 4], dust = k * at[o + 5], all = soot + dust, share = all > 0 ? soot / all : 0;
         out.end(first).at(at[o], at[o + 1], at[o + 2], sigma(i), all / Math.max(inner(i), 1e-3), now - p.born).born(p.x, p.y + CHAIN_FLOW * p.born, p.z)
                 .gives(mix(dr, share), mix(dg, share), mix(db, share));
     }
@@ -288,10 +286,10 @@ public final class Puffs implements ThinSmoke.Source {
     }
 
     /**
-     * Each live puff's place now: x, y, z, σh, σv, soot, dust ({@link #nodes}); the joined puff after it and before it in its trail
+     * Each live puff's place now: x, y, z, σ (of its two the geometric mean), soot, dust ({@link #nodes}); the joined puff after it and before it in its trail
      * (−1: none, the run ends there).
      */
-    private double[] at = new double[7 * 16];
+    private double[] at = new double[6 * 16];
     private int[] ahead = new int[16], behind = new int[16];
     /** Each trail's newest puff so far ({@link #nodes}): chain ids and puff indices, open addressing without boxing. */
     private int[] tailChain = new int[32], tailPuff = new int[32];
@@ -299,7 +297,7 @@ public final class Puffs implements ThinSmoke.Source {
     private void nodes(double now) {
         int n = puffs.size();
         if (ahead.length < n) {
-            at = new double[7 * 2 * n];
+            at = new double[6 * 2 * n];
             ahead = new int[2 * n];
             behind = new int[2 * n];
         }
@@ -313,14 +311,13 @@ public final class Puffs implements ThinSmoke.Source {
             Puff p = puffs.get(i);
             double t = Math.max(0, now - p.born), fade = trailFade(p, t);
             Thermal th = p.thermal;
-            int o = 7 * i;
-            at[o] = p.x + th.driftX(t);
-            at[o + 1] = p.y + th.height(t);
-            at[o + 2] = p.z + th.driftZ(t);
-            at[o + 3] = th.sigmaH(t);
-            at[o + 4] = th.sigmaV(t);
-            at[o + 5] = p.soot * fade;
-            at[o + 6] = p.dust * fade;
+            int o = 6 * i;
+            th.at(t, at, o);
+            at[o] += p.x;
+            at[o + 1] += p.y;
+            at[o + 2] += p.z;
+            at[o + 4] = p.soot * fade;
+            at[o + 5] = p.dust * fade;
             int h = (p.chain * 0x9E3779B9 >>> 8) & (slots - 1);
             while (tailPuff[h] >= 0 && tailChain[h] != p.chain) h = (h + 1) & (slots - 1);
             ahead[i] = tailPuff[h];
@@ -370,8 +367,8 @@ public final class Puffs implements ThinSmoke.Source {
         for (int i = 0; i < n; i++) {
             int b = behind[i];
             if (b < 0 || keep[b]) continue;
-            at[7 * i + 5] += at[7 * b + 5];
-            at[7 * i + 6] += at[7 * b + 6];
+            at[6 * i + 4] += at[6 * b + 4];
+            at[6 * i + 5] += at[6 * b + 5];
             behind[i] = behind[b];
         }
         for (int i = n - 1; i >= 0; i--) {
@@ -384,7 +381,7 @@ public final class Puffs implements ThinSmoke.Source {
     static final double PIECE_WIDTHS = 4;
 
     private double sigma(int i) {
-        return Math.sqrt(at[7 * i + 3] * at[7 * i + 4]);
+        return at[6 * i + 3];
     }
 
     /** Half the distance to each joined neighbour of node i, m. */
@@ -394,7 +391,7 @@ public final class Puffs implements ThinSmoke.Source {
     }
 
     private double gap(int i, int j) {
-        int a = 7 * i, b = 7 * j;
+        int a = 6 * i, b = 6 * j;
         double dx = at[b] - at[a], dy = at[b + 1] - at[a + 1], dz = at[b + 2] - at[a + 2];
         return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }

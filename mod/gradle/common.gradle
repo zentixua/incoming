@@ -1,0 +1,56 @@
+// What every project of the build has alike: the mod, the libraries, the sandbox and the mods over the libraries
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    // -PnoRecompile: binary Minecraft, no decompile/recompile (Vineflower needs ~4 GB): CPU-render hosts with little free
+    // memory (netcup, tools/soft_gl.sh) only run clients and need no Minecraft sources
+    if (project.hasProperty('noRecompile')) {
+        enable {
+            version = project.neo_version
+            disableRecompilation = true
+        }
+    } else {
+        version = project.neo_version
+    }
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+}
+
+// Tests are many short runs: the full compiler and a collector of several threads cost twice the processor time they give back
+tasks.withType(Test).configureEach { jvmArgs '-XX:TieredStopAtLevel=1', '-XX:+UseSerialGC' }
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:all,-processing,-serial,-classfile,-this-escape', '-Xmaxerrs', '1000']
+    if (name != 'compileTestJava') options.compilerArgs += ['-Werror']
+}
+
+// Unit tests: quick ones in every build, by the JVM's quick compiler alone, for most of a short test's time goes to the thorough one; those marked `manual`, long
+// sweeps and measurements of cost, by hand (-PallTests) and with the compiler a player's game has
+tasks.withType(Test).configureEach {
+    def all = project.hasProperty('allTests')
+    useJUnitPlatform { if (!all) excludeTags 'manual' }
+    if (!all) jvmArgs '-XX:TieredStopAtLevel=1'
+    maxParallelForks = Math.min(4, Runtime.runtime.availableProcessors())
+}
+
+// GPL: a copy of the license in each jar that goes to players
+tasks.named('jar', Jar) { from(rootProject.file('../LICENSE')) }
+
+// mods.toml of the project (src/main/templates) with the values of gradle.properties and these of its own
+ext.modMetadata = { Map own ->
+    def values = [
+        minecraft_version_range: minecraft_version_range, neo_version: neo_version, loader_version_range: loader_version_range,
+        libraries_range: libraries_range, mod_license: mod_license, mod_authors: mod_authors, mod_url: mod_url,
+    ] + own.collectEntries { k, v -> [k, v.toString()] }
+    def metadata = tasks.register('generateModMetadata', ProcessResources) {
+        inputs.properties values
+        expand values
+        from 'src/main/templates'
+        into layout.buildDirectory.dir('generated/sources/modMetadata')
+    }
+    sourceSets.main.resources.srcDir metadata
+    neoForge.ideSyncTask metadata
+}

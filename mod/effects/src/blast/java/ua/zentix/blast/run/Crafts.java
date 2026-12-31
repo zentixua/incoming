@@ -6,13 +6,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -97,7 +95,7 @@ final class Crafts {
     }
 
     /** What the laws do to each; any thread, once the charge has been counted over the world. {@code way}: the body came by it. */
-    void count(Blast world, Vec3 way, Function<BlockState, Stuff> matter) {
+    void count(Blast world, Vec3 way) {
         for (Hull h : hulls) {
             // in a hangar under the ground it is the blast in there
             double share = h.share(world), kg = world.working * share * share * share;
@@ -111,7 +109,7 @@ final class Crafts {
             }
             if (!(kg > .1)) continue;
             h.at = h.to.add(h.turned(at.subtract(h.from)));
-            Cells cells = (x, y, z) -> h.box.isInside(x, y, z) && !h.pierced.contains(new BlockPos(x, y, z)) ? matter.apply(h.window.at(x, y, z)) : Stuff.AIR;
+            Cells cells = (x, y, z) -> h.box.isInside(x, y, z) && !h.pierced.contains(new BlockPos(x, y, z)) ? Matter.of(h.window.at(x, y, z)) : Stuff.AIR;
             Direction into = touches(cells, h.at, h.turned(way));
             if (into == null) h.blast.run(cells, h.at.x, h.at.y, h.at.z, kg, 0, 0, 0, crater);
             else h.blast.run(cells, h.at.x, h.at.y, h.at.z, kg, into.getStepX(), into.getStepY(), into.getStepZ(), crater);

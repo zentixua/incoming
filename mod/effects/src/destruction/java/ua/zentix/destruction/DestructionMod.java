@@ -29,7 +29,9 @@ import ua.zentix.destruction.game.FallPackets;
 import ua.zentix.destruction.game.Falls;
 import ua.zentix.destruction.game.Materials;
 import ua.zentix.destruction.game.Panes;
+import ua.zentix.destruction.law.Split;
 import ua.zentix.destruction.run.Physics;
+import ua.zentix.destruction.run.Warm;
 
 /** Entry of the part; what others use is in {@code api}. */
 @Mod(Base.ID)
@@ -48,9 +50,12 @@ public final class DestructionMod {
         WorkBudget.lane(Base.id("glass"), 100, .2, server -> panes != null && panes.unit());
         var bus = NeoForge.EVENT_BUS;
         bus.addListener((ServerAboutToStartEvent e) -> {
+            var helpers = WorkBudget.helpers();
+            Split.with(helpers.threads(), helpers.help(), helpers.room());
             var folder = FMLPaths.GAMEDIR.get().resolve("zentix_effects");
             if (Physics.load(folder)) LOG.info("Destruction: falling pieces move by Jolt Physics, its native library is in {}", folder);
             else LOG.warn("Destruction: the physics library does not run here, falls go without motion", Physics.why());
+            Warm.up(error -> LOG.warn("Destruction: the made-up fall at the start met an error", error));
             falls = new Falls();
             panes = new Panes();
             cracks = new Cracks();
@@ -64,6 +69,7 @@ public final class DestructionMod {
             if (e instanceof BlockEvent.EntityMultiPlaceEvent m) m.getReplacedBlockSnapshots().forEach(b -> Cracks.forget(l, b.getPos()));
             else Cracks.forget(l, e.getPos());
         });
+        bus.addListener(Cracks::onLoad);
         bus.addListener((ChunkEvent.Load e) -> {
             if (falls != null && e.getLevel() instanceof ServerLevel l && e.getChunk() instanceof LevelChunk c) falls.read(l, c);
         });

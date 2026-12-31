@@ -61,6 +61,9 @@ public final class LateLightGameTests {
     private static void run(GameTestHelper h, String path) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
+        boolean sound = level.getData(ua.zentix.incoming.registry.ModAttachments.LIGHT_SOUND);
+        ua.zentix.incoming.work.BlockLighting.testLegacy(level);
+        StrikeGameTests.afterTest(h, () -> level.setData(ua.zentix.incoming.registry.ModAttachments.LIGHT_SOUND, sound));
         ChunkPos pad = new ChunkPos(h.absolutePos(BlockPos.ZERO)), center = new ChunkPos(pad.x + 300 + 128 * PATHS.indexOf(path), pad.z + 300);
         ChunkPos east = new ChunkPos(center.x + 1, center.z);
         ChunkPos anchor = center;

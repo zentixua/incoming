@@ -9,7 +9,7 @@ paths:
 
 # Chunks, tickets and server tick
 
-Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls behind it.
+Never reading unloaded chunks from tick: AGENTS.md.
 
 ## Ground (`util/Terrain`, `util/TerrainSurvey`)
 - `Terrain.estimate` returns height + source; the caller chooses `Allowed` (`CHUNK` in world, `FLIGHT` outside,
@@ -33,8 +33,8 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
 ## Tickets (`strike/AreaLoader`, `strike/ArrivalTickets`)
 - A region ticket ticks by level, not neighbour readiness: an edge beehive or trial spawner then reads a generating
   neighbour synchronously. `AreaLoader` places a load-only ticket at once and grows the region ticket over
-  ready squares only. Rejected on the rig: capping loading chunks, waiting for the whole area, level-33 rings,
-  lower priority: projectiles or a nuclear site wait in vain.
+  ready squares only. Rejected: capping loading chunks, waiting for the whole area, level-33 rings,
+  lower priority: projectiles wait in vain.
 - Tickets apply at once (`DistanceManager.runAllUpdates`), not `runDistanceManagerUpdates` (copies the chunk map per new
   holder).
 - `ArrivalTickets` load below any area centre, run only while the dimension has area requests, and drop once players'
@@ -46,23 +46,26 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
   ticket: `SYNC WAIT` in a dev server's log. The
   one-pass ticker removal (`mixin/level/BlockEntityTickerRemovalMixin`, `work.md`) keeps the same ticks. Lithium
   sleeping block entities have a dummy ticker with null `getPos()`: code iterating `Level.blockEntityTickers` checks
-  null. Outer-class reference in mixins: `this$0`. `@Shadow` only members the target declares (no
-  refMap, Mojang names).
+  null.
+- All worlds make chunks on one small pool in turn; levels order only within a world. While the server thread waits for a chunk, all others give
+  way where we hold areas (`work/GiveWay`; `tools/portal.py`).
 - Release: vanilla drains 200 unloads a tick and saves the excess above 2000 at once (hundreds of released areas:
   6.8 s/tick). `AreaLoader.release` holds ready areas with a non-ticking release ticket and releases area by area at
-  tick end under both caps (unloading and `toDrop`): one cap alone is not enough. Release tickets have no timeout.
+  tick end under both caps (unloading and `toDrop`): one cap alone is not enough. Release tickets have no timeout. An area waits there `SETTLE` ticks:
+  a read of its last ticking tick leaves vanilla's `UNKNOWN` ticket, the chunks seem to stay, and the queue, misled, gave back a whole crater for one tick
+  of half a second (`tickets_release`). It gives back freely only while few unload (`UNLOAD_FREE`): chunks leave by other ways too.
 - World exit can hang on "Saving worlds". Do not change the vanilla loop (Artem's decision): `util/StopDrain` waits, up
   to its limit, only for busy holders captured from our area footprints.
 
 ## Chunk lifetime
 - `ChunkEvent.Load` fires once per in-memory lifetime; a view-edge chunk drops below full and returns without events,
   and a returned ticket revives a pending-unload chunk without `Load`. In-memory check: `NuclearTickets.inMemory`.
-  `Unload` fires only for a full `LevelChunk`; an edge `ImposterProtoChunk` leaves silently (clean by
+  `Unload` fires for a full `LevelChunk`; an edge `ImposterProtoChunk` leaves silently (clean by
   `getVisibleChunkIfPresent == null`, as `BlackoutWorld` does). Chunk-keyed queues remove entries only on
   `ChunkEvent.Unload` (a view-edge drop below full is not an unload).
 - Unticked fresh chunks keep block entities as pending data: change world blocks via `ColumnScar.replace`, which
   materializes them first (else "Tried to load a DUMMY block entity").
-- Never kill entities while iterating `level.getAllEntities()`; snapshot with `getEntitiesOfClass`.
+- Never kill entities while iterating `getAllEntities()`: snapshot.
 - `PalettedContainer.maybeHas` is exact only for small palettes: use `util/Palettes.contains` (Lithium reports
   zero-count entries).
 
@@ -77,10 +80,9 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
   so vanilla never saves its changed light. `BlockLighting` saves changed wrapped neighbours itself, one per work unit,
   after its light fence (saving all eight cost 27.5 % of the server thread in a 500 kt settlement). Never promote the
   ring to FULL (recursively loads a dark city) or genuine ProtoChunks (they generate terrain outside the ruin plan).
-- Legacy recovery borrows a saved FULL ring-1 once (else removing a ghost peak kills valid light from an unavailable
+- Legacy recovery, only where an earlier version left strikes or outages (`onWorld`), borrows a saved FULL ring-1 once (else removing a ghost peak kills valid light from an absent
   source); repair holds no tickets, never holds on enqueue. Both source and boundary checks are needed
   (`LateLightGameTests`, `light_late_*`). Sable plot chunks skip vanilla light leases.
 
 ## Diagnostics
-- "Can't keep up … N ms behind" is cumulative lag since the previous line, not one pause. Disk chunk parsing and FULL
-  promotion run on the server thread: a dense-city teleport takes seconds without the mod too.
+- "Can't keep up … N ms behind" is lag since the last line, not one pause.

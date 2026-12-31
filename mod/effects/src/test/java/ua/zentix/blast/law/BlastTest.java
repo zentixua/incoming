@@ -286,6 +286,43 @@ class BlastTest {
         }
     }
 
+    /** A wave's memory goes to the next one, and nothing of the wave with it: whatever went off before, the answers are the same. */
+    @Test
+    void nothingIsLeftOfTheWaveBefore() {
+        Yard house = new Yard().house(-7, -7, 7, 7, 4, Stuffs.BRICK, Stuffs.BOARDS);
+        double[] kgs = {TNT, 3000, 8, 450, TNT};
+        Blast[] first = new Blast[kgs.length];
+        for (int i = 0; i < kgs.length; i++) first[i] = boom(house, .5, .5, .5, kgs[i]);
+        for (int round = 0; round < 2; round++) for (int i = 0; i < kgs.length; i++) {
+            Blast b = boom(house, .5, .5, .5, kgs[i]);
+            assertEquals(first[i].size, b.size);
+            for (int k = 0; k < b.size; k++) assertTrue(first[i].place[k] == b.place[k] && first[i].vx[k] == b.vx[k] && first[i].vy[k] == b.vy[k] && first[i].vz[k] == b.vz[k] && first[i].seconds[k] == b.seconds[k], "block " + k);
+            for (int x = -66; x <= 66; x += 3) for (int y = -2; y <= 66; y += 4) for (int z = -66; z <= 66; z += 3) {
+                assertEquals(first[i].wave.peakAt(x, y, z), b.wave.peakAt(x, y, z));
+                assertEquals(first[i].wave.impulseAt(x, y, z), b.wave.impulseAt(x, y, z));
+            }
+            b.free();
+            assertEquals(0, b.wave.impulseAt(1, 1, 1));
+        }
+        assertEquals(0, new Wave().impulseAt(1, 1, 1), "where no wave has been there is none");
+    }
+
+    /** A charge that goes off inside rock, behind boards: what is behind the rock is never looked for, where nothing is known there is no end to it. */
+    @Test
+    void chargeInRockEnds() {
+        for (int side = -1; side <= 1; side += 2) {
+            int out = side;
+            long[] asked = {0};
+            Cells c = (x, y, z) -> {
+                if (++asked[0] > 5_000_000) fail("it looks on and on: " + x + " " + y + " " + z);
+                return x * out > 1 ? Stuff.AIR : x * out == 1 ? Stuffs.BOARDS : Stuffs.ROCK;
+            };
+            Blast b = new Blast();
+            b.run(c, .5, 1.5, .5, TNT, 0, 0, 0, Blast.CRATER);
+            assertTrue(b.size > 0, "the boards stand");
+        }
+    }
+
     /** What it costs where it costs most, for a look: a warm machine, the wave and all. Ordinary TNT is counted in the tick. */
     @Tag("manual")
     @Test

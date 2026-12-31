@@ -1,5 +1,6 @@
 #include common
 #include live
+#include account
 // Blocks came to stand in air: the matter of the cells they fill goes to the nearest open one, at most DEEP away, of two as near the one its air flows to; no
 // way leads through a wall that stood before, for such cells hold nothing. WHAT 0: finds the ways; 1: the open cells take it; 2: it is gone from the
 // filled ones, and no air moves through a face that is shut now.
@@ -14,18 +15,24 @@ layout(binding = 1) uniform sampler3D A;
 layout(binding = 2) uniform sampler3D W;        // side (0..5: low and high of x, y, z) + 6 * (cells to go - 1) + 1; 0: none
 uniform int WHAT;
 const int DEEP = 4;
+shared vec2 shut_[512];
 bool filled(ivec3 t) { return texelFetch(A, t, 0).w <= 0. && (any(notEqual(imageLoad(M, t), vec4(0))) || any(notEqual(imageLoad(N, t), vec4(0)))); }
 void main() {
     if (WHAT == 2) {                        // the brick with its apron, which its record of the blocks covers
-        int g = int(gl_WorkGroupID.x), b = list[OFS + g / 27]; g %= 27; ivec3 q = ivec3(gl_LocalInvocationID) + 8 * ivec3(g % 3, g / 3 % 3, g / 9) - 1; if (any(greaterThan(q, ivec3(16)))) return;
-        ivec3 x = tex(b, q); vec4 a = texelFetch(A, x, 0); imageStore(V, x, mix(vec4(0), imageLoad(V, x), greaterThan(a, vec4(0))));
-        if (a.w <= 0.) { imageStore(M, x, vec4(0)); imageStore(N, x, vec4(0)); }
+        int g = int(gl_WorkGroupID.x), b = list[OFS + g / 27]; g %= 27; ivec3 q = ivec3(gl_LocalInvocationID) + 8 * ivec3(g % 3, g / 3 % 3, g / 9) - 1; uint id = gl_LocalInvocationIndex; shut_[id] = vec2(0);
+        if (all(lessThanEqual(q, ivec3(16)))) {
+            ivec3 x = tex(b, q); vec4 a = texelFetch(A, x, 0); imageStore(V, x, mix(vec4(0), imageLoad(V, x), greaterThan(a, vec4(0))));
+            // no open cell is near enough to have taken it: it is under the ground now, and the account hears of it. Land far off is only guessed, and a guess that rose took a whole brick's smoke with it unsaid
+            if (a.w <= 0.) { if (all(greaterThanEqual(q, ivec3(0))) && all(lessThan(q, ivec3(16))) && !finer(b, q) && texelFetch(W, x, 0).x < .5) shut_[id] = imageLoad(M, x).xy; imageStore(M, x, vec4(0)); imageStore(N, x, vec4(0)); }
+        }
+        barrier(); if (id % 16u == 0u) { vec2 s = vec2(0); for (uint i = 0u; i < 16u; i++) s += shut_[id + i]; shut_[id] = s; } barrier();
+        if (id == 0u) { vec2 s = vec2(0); for (int i = 0; i < 512; i += 16) s += shut_[i]; vec3 h = CELL[br[b].org.w]; s *= h.x * h.y * h.z; uvec3 r = uvec3(TICK * 31, gl_WorkGroupID.x, 11); tell(6, s.x, r); tell(12, s.y, r + 1u); }
         return;
     }
     if (WHAT == 3) {
         int g = int(gl_WorkGroupID.x), b = list[OFS + g / 2], up = br[b].par; ivec3 r = ivec3(RAT[br[b].org.w] + .5), k = ivec3(gl_LocalInvocationID) + ivec3(0, 8 * (g & 1), 0); k *= r; if (k.y > 15) return;
         vec4 m = vec4(0), n = vec4(0); for (int z = 0; z < r.z; z++) for (int y = 0; y < r.y; y++) for (int x = 0; x < r.x; x++) { ivec3 t = tex(b, k + ivec3(x, y, z)); m += imageLoad(M, t); n += imageLoad(N, t); }
-        ivec3 q = ivec3(floor(upf(b, vec3(k) + .5))), t = tex(up, q); float w = 1. / float(r.x * r.y * r.z); imageStore(M, t, m * w); imageStore(N, t, n * w);
+        ivec3 q = ivec3(floor(upf(b, vec3(k) + .5))), t = tex(up, q); float w = 1. / float(r.x * r.y * r.z); imageStore(M, t, unrounded(m * w, t)); imageStore(N, t, unrounded(n * w, t));
         if (any(notEqual(m, vec4(0))) || any(notEqual(n, vec4(0)))) { int o = blockOf(q); atomicOr(live[up].hold[o >> 5], 1u << (o & 31)); } return;
     }
     int bi = list[OFS + int(gl_WorkGroupID.x >> 3)]; ivec3 c = ivec3(gl_LocalInvocationID) + 8 * oct(int(gl_WorkGroupID.x & 7u)), t = tex(bi, c);

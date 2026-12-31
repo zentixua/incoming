@@ -77,31 +77,28 @@ public final class ChunkShot {
     /** Bytes occupied by palette copies and maps (detonation memory). */
     final long bytes;
 
-    /** Properties of one section's positions: by palette index or (ruins, global palette) by position. */
-    static final class Sec {
-        @Nullable
-        private final BitStorage storage;
-        @Nullable
-        private final Blast.Props[] local;
-        @Nullable
-        private final Blast.Props[] full;
-
-        Sec(@Nullable BitStorage storage, @Nullable Blast.Props[] local, @Nullable Blast.Props[] full) {
-            this.storage = storage;
-            this.local = local;
-            this.full = full;
-        }
+    /** Properties of one section's positions: by index into its own palette ({@code local}), from the snapshot's storage or, where that is not the chunk's own (ruins, global palette), from {@code own}. */
+    record Sec(@Nullable BitStorage storage, @Nullable short[] own, Blast.Props[] local) {
+        /** This thread's palette indices of the section being laid out. */
+        private static final ThreadLocal<int[]> INDICES = ThreadLocal.withInitial(() -> new int[4096]);
 
         /** Section position properties ({@code y << 8 | z << 4 | x}). */
         Blast.Props get(int i) {
-            return full != null ? full[i] : local[storage.get(i)];
+            return local[own != null ? own[i] : storage.get(i)];
         }
 
-        /** Sixteen positions along x from {@code i} into {@code out} at {@code to}. */
-        void row(int i, Blast.Props[] out, int to) {
-            if (full != null) System.arraycopy(full, i, out, to, 16);
-            else if (local.length == 1) java.util.Arrays.fill(out, to, to + 16, local[0]);
-            else for (int k = 0; k < 16; k++) out[to + k] = local[storage.get(i + k)];
+        /** {@code n} layers from layer {@code y} on into the solver's {@code out}, the first row at {@code to} ({@link RuinWindow#at}); {@code kind}: its number for a property. */
+        void layers(int y, int n, java.util.function.ToIntFunction<Blast.Props> kind, short[] out, int to) {
+            short[] kinds = new short[local.length];
+            for (int k = 0; k < kinds.length; k++) kinds[k] = (short) kind.applyAsInt(local[k]);
+            int[] indices = own != null || kinds.length == 1 ? null : INDICES.get();
+            if (indices != null) storage.unpack(indices);
+            for (int row = 0; row < n << 4; row++) {
+                int from = (y << 8) + (row << 4), at = RuinWindow.at(to, row);
+                if (kinds.length == 1) java.util.Arrays.fill(out, at, at + 16, kinds[0]);
+                else if (indices == null) for (int k = 0; k < 16; k++) out[at + k] = kinds[own[from + k]];
+                else for (int k = 0; k < 16; k++) out[at + k] = kinds[indices[from + k]];
+            }
         }
     }
 
@@ -158,6 +155,83 @@ public final class ChunkShot {
         }
         this.props = new AtomicReferenceArray<>(sections);
         this.bytes = size + 4L * (heights.length + 512 + (sky == null ? 0 : 256)) + 64L * sections + 256;
+    }
+
+    /** Whether the original block bears ({@code MOTION_BLOCKING_NO_LEAVES}). */
+    private boolean bears(int c, int y) {
+        return Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque().test(get(c & 15, y, c >> 4));
+    }
+
+    /** Original support top of column {@code c}, leaves aside; below {@link #minY} — empty. */
+    int support(int c) {
+        int s = solid[c];
+        if (!ruined) return s;
+        if (oldTops != null) s = Math.max(s, oldTops[256 + c]);
+        while (s >= minY && !bears(c, s)) s--;
+        return s;
+    }
+
+    /** Blocks without a gap, or fewer down to the bottom of the world, that are solid ground and no roof. */
+    private static final int SOLID = 16;
+
+    /** Lowest support top ({@link #support}), once asked for (any thread: all find the same); 0 — not yet, else one more than the height above {@link #minY}. */
+    private int low;
+
+    /** Lowest support top of the chunk, empty columns aside; {@link Integer#MAX_VALUE} — empty chunk. */
+    private int low() {
+        int known = low;
+        if (known == 0) {
+            int least = Integer.MAX_VALUE;
+            for (int c = 0; c < 256; c++) {
+                int s = support(c);
+                if (s >= minY) least = Math.min(least, s);
+            }
+            low = known = least == Integer.MAX_VALUE ? least : least - minY + 1;
+        }
+        return known == Integer.MAX_VALUE ? known : known + minY - 1;
+    }
+
+    /** What is under a height: columns that are {@code solid} there ({@link #SOLID}), and the lowest solid ground {@code under} the air below the others; MAX — none. */
+    private record Land(int height, int solid, int under) {}
+
+    /** Answers of {@link #land} (any thread: all find the same). The chunks around ask for the heights of their own surroundings, a few in all. */
+    private volatile Land[] lands = {};
+
+    private Land land(int height) {
+        for (Land l : lands) if (l.height == height) return l;
+        int solid = 0, under = Integer.MAX_VALUE;
+        for (int c = 0; c < 256; c++) {
+            int y = height, run = 0;
+            for (; y >= minY && run < SOLID; y--) run = bears(c, y) ? run + 1 : 0;
+            if (y + run == height) solid++;
+            else if (run > 0) under = Math.min(under, y + run);
+        }
+        Land l = new Land(height, solid, under);
+        Land[] had = lands, more = java.util.Arrays.copyOf(had, had.length + 1);
+        more[had.length] = l;
+        lands = more;
+        return l;
+    }
+
+    /**
+     * Ground of a chunk among the eight around it ({@code around}, null — absent), {@link Integer#MAX_VALUE} for empty ones: the lowest top among them, if at that
+     * height at least half of all their columns are solid ground. If not, it is a roof or a platform and no land, and the ground is what lies under the air
+     * below it (over the void there is none, and the platform is the land). By the half: caves and halls take the ground from under a part of the land, and
+     * walls and stairs stand under a part of a roof. (not physical: under a cave wider than that the land is taken for a roof)
+     */
+    static int ground(ChunkShot... around) {
+        int top = Integer.MAX_VALUE;
+        for (ChunkShot c : around) if (c != null) top = Math.min(top, c.low());
+        if (top == Integer.MAX_VALUE) return top;
+        int columns = 0, solid = 0, under = Integer.MAX_VALUE;
+        for (ChunkShot c : around) {
+            if (c == null || c.low() == Integer.MAX_VALUE) continue;
+            Land l = c.land(top);
+            columns += 256;
+            solid += l.solid;
+            under = Math.min(under, l.under);
+        }
+        return 2 * solid >= columns || under == Integer.MAX_VALUE ? top : under;
     }
 
     static int type(Heightmap.Types t) {
@@ -436,21 +510,27 @@ public final class ChunkShot {
         PalettedContainer<BlockState> c = states[i];
         if (ruined || c != null && c.data.palette() instanceof GlobalPalette) {
             // by position: old plan blocks overlaid on section, or global palette (index in the whole registry)
-            Blast.Props[] full = new Blast.Props[4096];
+            short[] own = new short[4096];
+            var palette = new it.unimi.dsi.fastutil.objects.Reference2ShortLinkedOpenHashMap<Blast.Props>();
+            palette.defaultReturnValue((short) -1);
             int y0 = minY + (i << 4);
             for (int y = 0; y < 16; y++) {
                 for (int z = 0; z < 16; z++) {
-                    for (int x = 0; x < 16; x++) full[y << 8 | z << 4 | x] = view.get(get(x, y0 + y, z));
+                    for (int x = 0; x < 16; x++) {
+                        Blast.Props at = view.get(get(x, y0 + y, z));
+                        short index = palette.putIfAbsent(at, (short) palette.size());
+                        own[y << 8 | z << 4 | x] = index < 0 ? (short) (palette.size() - 1) : index;
+                    }
                 }
             }
-            p = new Sec(null, null, full);
+            p = new Sec(null, own, palette.keySet().toArray(new Blast.Props[0]));
         } else if (c == null) {
-            p = new Sec(new ZeroBitStorage(4096), new Blast.Props[]{view.get(AIR)}, null);
+            p = new Sec(new ZeroBitStorage(4096), null, new Blast.Props[]{view.get(AIR)});
         } else {
             Palette<BlockState> palette = c.data.palette();
             Blast.Props[] local = new Blast.Props[palette.getSize()];
             for (int k = 0; k < local.length; k++) local[k] = view.get(palette.valueFor(k));
-            p = new Sec(c.data.storage(), local, null);
+            p = new Sec(c.data.storage(), null, local);
         }
         return props.compareAndSet(i, null, p) ? p : props.get(i);
     }

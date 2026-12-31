@@ -31,6 +31,11 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
   raw `game*` only where game scale is meant (`BomberEntity.releaseLine`). No weapon `switch` outside command-name
   parsing. `WeaponSpecTest`.
 - `ImpactCost` logs slow impacts and strike summaries for `tools/logscan.py`.
+- What is in flight is asked of `StrikeWorld.projectiles` (kept as they join), never looked for among a world's entities: tens of thousands of items
+  may lie there. Orders come in through `ServerActions` (`nuke now`, which has no flight, straight to `Orders`), a round leaves by `StrikeService.launch(Shot)`
+  or `launchIcbm`, strikes are stopped by `StandDown`.
+- `/incoming`: branches that repeat under many targets are built once (`IncomingCommand.Tails`) and find their order in the parsed context; the tree goes to
+  every joining player. One argument type object for many separate nodes is no way out: their hashes collide and copying the tree takes 60 ms.
 
 ## Chunks and far flights
 - `ChunkTickets`/`FlightTickets` (own `TicketType`s): projectile chunks only when ready; the target area loads early in
@@ -79,7 +84,7 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
 - `Sight` never loads: `ClipContext.Block.VISUAL` (glass transparent), unready chunk = unseen, entities only within
   vanilla send range.
 - `Sightings` (per side, non-persistent): each player marks hostile players and Sable craft in a cone through own eyes
-  and own projectile camera; sensors use `Sightings.spot`; memory `sight_memory`. Map `mapPlayers`: friendlies always,
+  and own projectile camera (one a mate has seen in the same scan is not looked for again); sensors use `Sightings.spot`; memory `sight_memory`. Map `mapPlayers`: friendlies always,
   hostiles at last seen place with age; without `sight_rules` all players.
 - Rules apply to remote, binoculars, map, projectile camera, and commands without operator permission
   (`IncomingCommand.rules`); console, command blocks, `dispatch`, bench bypass. Under rules: within `map_range`;

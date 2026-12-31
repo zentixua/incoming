@@ -1,7 +1,5 @@
 // Fronts that throw (Front.ahead, up). After source and waves.
-// presentation: how high the hollows of its wall stand, in parts of its ridges, and the lowest and highest of these, in parts of its crest. With the highest at 3.6 dust was born to 50 m, where the reference has 18 to 28;
-// hollows of a sixth of a crest and less lay under the rolls (hurl.csh), which swept them bare: one saw the sky from inside, and more dust only made it darker
-// The recipe of an effects artist's shockwave: a ring that runs out stamps its dust to its full height at once and throws the air there ONCE; one ordinary solve does the rest.
+// The recipe of an effects artist's shockwave: a ring that runs out stamps its dust and throws the air there ONCE; one ordinary solve does the rest.
 // LASTS: how long its ring is over a place, in parts of the time the wind blows there
 const float LASTS = .1;
 // By distance: how fast the air near the ground is driven ahead and up, m/s, and the crest, m. No up: it throws nothing.
@@ -34,7 +32,6 @@ const float MURK = 4.;
 float filled(float behind, float crest, vec3 w) {
     if (behind <= 0.) return 0.; float rests = bank(MURK * RISES * crest / 25., crest, more(w, MURK)); return behind >= RISES * crest / 25. ? rests : min(bank(behind, crest, more(w, 0.)), rests);
 }
-float whole_(vec4 th, float cell) { return smoothstep(.3, .6, cell / th.z); }
 // Parts of the time its wind blows in which it goes ahead unhindered, and till when it is driven
 const float CLIMBS = .58, SETTLES = 1.;
 // presentation: a lump's own tone, given at its birth, light or dark: the dust's colour goes with its mass, so the same lump is known from the foot over the crest into the murk. What a cell cannot hold drops out

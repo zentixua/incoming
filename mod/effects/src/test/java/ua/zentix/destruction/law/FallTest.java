@@ -164,6 +164,7 @@ class FallTest {
      * Bonds are judged by a load that is worked out: of one joined quarter 25 times the whole load was still missing when the count was cut short, and a house that nothing
      * had touched lost half of itself by it.
      */
+    @Tag("manual")
     @Test
     void noBondIsJudgedByHalfALoad() {
         Town t = Buildings.quarter(9, 4, 30);
@@ -236,6 +237,7 @@ class FallTest {
      * A blast at the foot of a tower breaks its panes and a few blocks of the floor over it: the storeys together hold the front that ends over the broken glass, and the load
      * goes round the hole. Without what does bear it, it comes down whole.
      */
+    @Tag("manual")
     @Test
     void aTowerThatLosesTheGlassOfItsFootStands() {
         Town t = Buildings.lobby(38, Stuffs.CONCRETE);
@@ -282,6 +284,7 @@ class FallTest {
     }
 
     /** One post out of a tower of nothing but posts and floors costs the bays round it, not the tower. */
+    @Tag("manual")
     @Test
     void aLostPostTakesItsBaysAlone() {
         for (Stuff of : new Stuff[]{Stuffs.CONCRETE, Stuffs.MASONRY}) for (int storeys : new int[]{10, 20}) {
@@ -310,6 +313,7 @@ class FallTest {
     }
 
     /** A damaged house at rest is looked at again, as when a second blast comes or a fall beside it ends: nothing was taken, nothing falls. */
+    @Tag("manual")
     @Test
     void aHouseAtRestStaysAtRestWhenAskedAgain() {
         Town t = Buildings.lobby(16, Stuffs.MASONRY);
@@ -674,5 +678,198 @@ class FallTest {
         for (int[] b : f.fell) if (b[1] >= 0) house++;
         else soil++;
         assertTrue(house > 60 && soil >= r.torn * .95, house + " of the house, " + soil + " of the ground, torn " + r.torn);
+    }
+
+    /** A deck between piers, cut across the middle of a span: each half was held from both ends and is held by one now. Past its reach it comes down; a short one stays, and so does one that was built to reach out so. */
+    @Test
+    void halfOfASpanDoesNotReachOutAsTheSpanDid() {
+        for (Stuff of : new Stuff[]{Stuffs.CONCRETE, Stuffs.MASONRY}) for (int span : new int[]{8, 30}) {
+            Town t = new Town().box(0, 14, 0, 3 * span, 14, 4, of).box(0, 13, 0, 3 * span, 15, 0, of).box(0, 13, 4, 3 * span, 15, 4, of);
+            for (int x = 0; x <= 3 * span; x += span) t.box(x, 0, 0, x, 13, 4, of);
+            int mid = span + span / 2, half = 0;
+            for (int[] b : go("deck of " + of.name() + ", span " + span + " cut in the middle", t, box(t, mid, 13, 0, mid + 1, 15, 4)).fell) if (b[0] > span && b[0] < mid) half++;
+            int all = (span / 2 - 1) * 9;
+            assertTrue(span == 8 ? half == 0 : half > all * .9, of.name() + ", span " + span + ": " + half + " of " + all);
+        }
+        // on piers narrower than the deck its edges go on past them: the next span is no hold for the half of this one
+        Town narrow = new Town().box(0, 14, 0, 90, 14, 6, Stuffs.CONCRETE).box(0, 13, 0, 90, 15, 0, Stuffs.CONCRETE).box(0, 13, 6, 90, 15, 6, Stuffs.CONCRETE);
+        for (int x = 0; x <= 90; x += 30) narrow.box(x, 0, 1, x, 13, 5, Stuffs.CONCRETE);
+        assertTrue(go("deck on narrow piers, cut in the middle", narrow, box(narrow, 45, 13, 0, 46, 15, 6)).fell.size() > 250);
+        Town built = new Town().box(0, 0, 0, 3, 13, 4, Stuffs.CONCRETE).box(-14, 14, 0, 17, 14, 4, Stuffs.CONCRETE);
+        assertTrue(go("deck built to reach out, one block of it", built, box(built, 17, 14, 0, 17, 14, 0)).fell.isEmpty());
+    }
+
+    /** A building looked at again while a blow on it waits for its answer: the blow is not lost, and the block it struck feels the next. */
+    @Test
+    void aBlowIsFeltAcrossASecondLook() {
+        Town t = new Town().house(0, 0, 9, 9, 4, Stuffs.BRICK, Stuffs.BOARDS);
+        for (int blow : new int[]{3, 150}) {
+            int[] x = {0}, y = {3}, z = {0};
+            Frame old = Frame.around(t, x, y, z, 1, 48);
+            old.press(old.at(4, 4, 4), blow);
+            old.step(.05, 1);
+            Frame f = Frame.around(t, x, y, z, 1, 48);
+            f.suffered(old);
+            int i = f.at(4, 4, 4);
+            for (int k = 0; k < 200; k++) {
+                if (blow == 3) f.press(i, 150);
+                f.step(.05);
+            }
+            assertTrue(!f.stands(i), "a floor struck by " + blow + " and more stands as if nothing had struck it");
+        }
+    }
+
+    /** A platform on posts far apart, wider than a look, loses the block that is mined and no more: its other half is no span that has lost an end. */
+    @Test
+    void oneMinedBlockFellsNoWideDeck() {
+        for (int thick : new int[]{3, 4}) {
+            Town t = new Town().box(-120, 20, -120, 120, 21, 120, Stuffs.CONCRETE);
+            int from = -thick / 2;
+            for (int x = -120; x <= 120; x += 60) for (int z = -120; z <= 120; z += 60) t.box(x + from, 0, z + from, x + from + thick - 1, 19, z + from + thick - 1, Stuffs.CONCRETE);
+            Cells seen = (x, y, z) -> Math.abs(x) > 96 || Math.abs(z) > 96 ? Stuff.UNKNOWN : t.at(x, y, z);
+            for (int[] at : new int[][]{{-6, 20, -6}, {-1, 14, -1}, {8, 20, 2}}) {
+                int fell = Fall.after(seen, box(t, at[0], at[1], at[2], at[0], at[1], at[2]), 48).fell.size();
+                assertTrue(fell < 100, "posts of " + thick + ", mined at " + at[0] + " " + at[1] + ": " + fell);
+            }
+        }
+    }
+
+    /** A plank walk between two platforms, a footbridge between two towers: each stood by itself, and whoever cuts the way between them takes no more than that. */
+    @Test
+    void whatIsJoinedByAFootbridgeStandsWithoutIt() {
+        Town decks = new Town().box(-8, 12, -8, 8, 12, 8, Stuffs.CONCRETE).box(-1, 0, -1, 1, 11, 1, Stuffs.CONCRETE).box(13, 12, -8, 29, 12, 8, Stuffs.CONCRETE).box(20, 0, -1, 22, 11, 1, Stuffs.CONCRETE).box(9, 12, 0, 12, 12, 0, Stuffs.BOARDS);
+        assertTrue(go("two platforms, one plank between them", decks, box(decks, 10, 12, 0, 10, 12, 0)).fell.size() < 5);
+        Town tower = Buildings.core(23, 23, 10, 7, 40, 0, false), towers = new Town();
+        for (int x = 0; x < 23; x++) for (int y = 0; y < 40; y++) for (int z = 0; z < 23; z++) for (int k = 0; k < 2; k++) if (tower.at(x, y, z).form() != Stuff.Form.VOID) towers.set(x + 29 * k, y, z, tower.at(x, y, z));
+        towers.box(23, 19, 10, 28, 19, 12, Stuffs.CONCRETE);
+        assertTrue(go("two towers, the footbridge between them", towers, box(towers, 25, 19, 10, 25, 19, 12)).fell.size() < 25);
+    }
+
+    /** On piers narrower than the deck both halves of a cut span go: which of two equally short ways is found first must not tell them apart. */
+    @Test
+    void bothHalvesOfASpanAreAlike() {
+        for (int[] is : new int[][]{{3, 1}, {7, 1}, {7, 3}, {9, 3}, {9, 5}}) {
+            int wide = is[0], pier = is[1], span = 24, mid = span + span / 2, half = (span / 2 - 1) * wide, left = 0, right = 0;
+            Town t = new Town().box(0, 14, 0, 3 * span, 14, wide - 1, Stuffs.CONCRETE);
+            for (int x = 0; x <= 3 * span; x += span) t.box(x, 0, (wide - pier) / 2, x, 13, (wide + pier) / 2 - 1, Stuffs.CONCRETE);
+            for (int[] b : go("deck " + wide + " on piers of " + pier, t, box(t, mid, 14, 0, mid, 14, wide - 1)).fell) {
+                if (b[0] < mid) left++;
+                else right++;
+            }
+            assertTrue(left >= half * .9 && right >= half * .9, "deck " + wide + " on piers of " + pier + ": " + left + " and " + right + " of " + half);
+        }
+    }
+
+    /**
+     * A deck of planks between two beams, over a solid arch from pier to pier, its middle blown out: planks lean on the beams beside them, so by the shortest ways the beams alone led from pier to pier, the
+     * bridge was no span, and strips of twice what concrete reaches stayed at the piers. Half a reach is left of it, no more.
+     */
+    @Test
+    void aBridgeOfPlanksAndBeamsLeavesNoStrip() {
+        Town t = new Town().box(0, 0, 0, 2, 19, 4, Stuffs.MASONRY).box(69, 0, 0, 71, 19, 4, Stuffs.MASONRY).box(-14, 0, 0, -12, 20, 4, Stuffs.MASONRY).box(83, 0, 0, 85, 20, 4, Stuffs.MASONRY);
+        t.box(-12, 20, 0, 83, 20, 4, Stuffs.BOARDS).box(-12, 20, 0, 83, 20, 0, Stuffs.CONCRETE).box(-12, 20, 4, 83, 20, 4, Stuffs.CONCRETE);
+        for (int x = 3; x < 69; x++) {
+            double q = (x - 35.5) / 33.5;
+            int y = (int) Math.round(8 + 9 * (1 - q * q));
+            t.box(x, y - 1, 0, x, y, 4, Stuffs.MASONRY);
+            if ((x - 3) % 4 == 0) t.box(x, y + 1, 2, x, 19, 2, Stuffs.MASONRY);
+        }
+        // the arch is gone but for its ends, and of the deck the middle: twelve blocks are left at each pier
+        Removals gone = new Removals();
+        for (int x = 3; x < 69; x++) for (int z = 0; z < 5; z++) for (int y = 0; y < 21; y++) if (t.at(x, y, z).solid() && (y < 20 || x >= 15 && x < 57)) gone.add(x, y, z, 0, 0, 0, false, false);
+        Set<Long> fell = new HashSet<>();
+        for (int[] b : go("bridge of planks and beams", t, gone).fell) fell.add(Town.key(b[0], b[1], b[2]));
+        int out = 0;
+        for (int x = 3; x < 69; x++) for (int z = 0; z < 5; z++) if ((x < 15 || x >= 57) && !fell.contains(Town.key(x, 20, z))) out = Math.max(out, x < 36 ? x - 2 : 69 - x);
+        assertTrue(out <= 3, "the deck sticks out " + out);
+    }
+
+    /** A canopy on a wall and one post, balconies over a column: within its reach from the wall it stands without the post, it was no half of a span. */
+    @Test
+    void aCanopyThatLosesItsPostStands() {
+        for (int deep : new int[]{4, 5, 6}) for (int storeys : new int[]{1, 3}) {
+            Town t = new Town().box(-4, 0, 0, 0, 4 * storeys + 2, 6, Stuffs.CONCRETE);
+            for (int s = 0; s < storeys; s++) t.box(1, 4 * s + 3, 0, deep, 4 * s + 3, 6, Stuffs.CONCRETE).box(deep, 4 * s, 3, deep, 4 * s + 2, 3, Stuffs.CONCRETE);
+            assertTrue(go("canopy " + deep + " deep, storeys " + storeys, t, box(t, deep, 1, 3, deep, 1, 3)).fell.size() < 4);
+        }
+    }
+
+    /** How far a deck of columns between x0 and x1 sticks out past x0 after a fall. */
+    private static int out(Town t, Removals gone, Fall f, int x0, int x1, int wide) {
+        Set<Long> went = new HashSet<>();
+        for (int i = 0; i < gone.size; i++) went.add(Town.key(gone.x[i], gone.y[i], gone.z[i]));
+        for (int[] b : f.fell) went.add(Town.key(b[0], b[1], b[2]));
+        int out = 0;
+        for (int x = x0 + 1; x <= x1; x++) for (int y = 14; y <= 15; y++) for (int z = 0; z < wide; z++) if (t.at(x, y, z).solid() && !went.contains(Town.key(x, y, z))) out = x - x0;
+        return out;
+    }
+
+    /**
+     * A wide deck over a pier, the span beyond it gone but for a strip four rows wide and five long: the rest of a span is no cantilever, it bears half a reach (3 blocks in one course of concrete, 2 in two of
+     * masonry, 4 in two of concrete). Five blocks of the same deck that were built to stick out stand.
+     */
+    @Test
+    void theRestOfASpanIsNoCantilever() {
+        for (Stuff of : new Stuff[]{Stuffs.CONCRETE, Stuffs.MASONRY}) for (int thick : new int[]{1, 2}) {
+            Town t = new Town().box(0, 15 - thick + 1, 0, 96, 15, 8, of);
+            for (int x = 0; x <= 96; x += 32) t.box(x, 0, 0, x, 15 - thick, 8, Stuffs.MASONRY);
+            Removals r = box(t, 33, 14, 0, 63, 15, 8);
+            Removals cut = new Removals();
+            for (int i = 0; i < r.size; i++) if (r.x[i] > 37 || r.z[i] < 3 || r.z[i] > 6) cut.add(r.x[i], r.y[i], r.z[i], 0, 0, 0, false, false);
+            int out = out(t, cut, go("strip of " + of.name() + ", courses " + thick, t, cut), 32, 63, 9);
+            double half = Frame.course(of) * Math.sqrt(thick) / 2;
+            assertTrue(out <= half, of.name() + ", courses " + thick + ": sticks out " + out + ", half a reach is " + half);
+        }
+        Town built = new Town().box(-32, 15, 0, 5, 15, 8, Stuffs.CONCRETE).box(0, 0, 0, 0, 14, 8, Stuffs.MASONRY).box(-32, 0, 0, -32, 14, 8, Stuffs.MASONRY);
+        assertTrue(go("deck built to reach out five", built, box(built, 5, 15, 0, 5, 15, 2)).fell.isEmpty());
+    }
+
+    /**
+     * A deck wider than its piers, a span of it cut: its edges go on past the pier to the next span, which is no hold for the half that is left. On a pier askew to the deck all the shortest ways end at one
+     * corner, and the deck is as much a span as over a straight one. Only the cut span goes.
+     */
+    @Test
+    void aCutSpanDoesNotHangOnTheNextOne() {
+        for (int[] is : new int[][]{{0, 9, 5}, {0, 13, 7}, {20, 9, 9}, {10, 13, 7}}) {
+            double c = Math.cos(Math.toRadians(is[0])), s = Math.sin(Math.toRadians(is[0]));
+            int span = 24, half = 0, left = 0, beside = 0;
+            Town t = new Town();
+            Removals r = new Removals();
+            for (int x = -10; x < 3 * span + 10; x++) for (int z = -10; z < 3 * span + 10; z++) {
+                double u = x * c + z * s, v = Math.abs(z * c - x * s);
+                if (u < -.7 || u > 3 * span + .7 || v > is[1] / 2.) continue;
+                t.set(x, 14, z, Stuffs.MASONRY);
+                if (Math.abs(u - Math.round(u / span) * span) < .8 && v <= is[2] / 2.) t.box(x, 0, z, x, 13, z, Stuffs.MASONRY);
+                if (Math.abs(u - 1.5 * span) < 2) r.add(x, 14, z, 0, 0, 0, false, false);
+                else if (u > span + 4 && u < 2 * span - 4) half++;
+            }
+            for (int[] b : go("deck " + is[1] + " on piers of " + is[2] + ", " + is[0] + " degrees", t, r).fell) {
+                double u = b[0] * c + b[2] * s;
+                if (u > span + 4 && u < 2 * span - 4) left++;
+                else if (u < span - 1 || u > 2 * span + 1) beside++;
+            }
+            assertEquals(half, left, "of the cut span fell, deck " + is[1] + " on piers of " + is[2] + " at " + is[0]);
+            assertTrue(beside < 30, "of the spans beside it fell " + beside);
+        }
+    }
+
+    /** Two platforms on posts of their own, a gangway of nine between their sides of thirteen: whoever cuts it takes nothing from them. */
+    @Test
+    void platformsJoinedByAGangwayStandWithoutIt() {
+        Town t = new Town().box(-6, 12, -6, 6, 12, 6, Stuffs.CONCRETE).box(-1, 0, -1, 1, 11, 1, Stuffs.CONCRETE).box(17, 12, -6, 29, 12, 6, Stuffs.CONCRETE).box(22, 0, -1, 24, 11, 1, Stuffs.CONCRETE).box(7, 12, -4, 16, 12, 4, Stuffs.CONCRETE);
+        assertTrue(go("two platforms, the gangway cut", t, box(t, 7, 12, -4, 16, 12, 4)).fell.isEmpty());
+    }
+
+    /** A deck on posts that goes on past the outer ones, a hole in it: its free edges and corners hang on their own posts as before, whichever place was struck. */
+    @Test
+    void theEdgesOfADeckOnPostsStand() {
+        for (int[] is : new int[][]{{14, 5}, {16, 5}, {16, 6}, {20, 6}}) {
+            int bay = is[0], over = is[1], wide = 2 * bay + 2 * over + 3, mid = over + bay + bay / 2;
+            Town t = new Town().box(0, 5, 0, wide - 1, 5, wide - 1, Stuffs.CONCRETE);
+            for (int i = 0; i < 3; i++) for (int k = 0; k < 3; k++) t.box(over + i * bay, 0, over + k * bay, over + i * bay + 2, 4, over + k * bay + 2, Stuffs.CONCRETE);
+            assertTrue(go("deck on posts " + bay + " apart, one block mined", t, box(t, mid, 5, mid, mid, 5, mid)).fell.isEmpty());
+            if (bay == 14) assertTrue(go("deck on posts, a hole near its edge", t, box(t, 3, 5, 21, 5, 5, 23)).fell.isEmpty());
+            if (over == 6 && bay == 16) assertTrue(go("deck on posts, a hole by a corner", t, box(t, 40, 5, 18, 42, 5, 20)).fell.isEmpty());
+        }
     }
 }

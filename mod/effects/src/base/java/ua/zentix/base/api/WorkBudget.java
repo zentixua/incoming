@@ -2,8 +2,10 @@ package ua.zentix.base.api;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
+import net.minecraft.Util;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -133,6 +135,19 @@ public final class WorkBudget {
      * ({@code thenAcceptAsync(…, server)}), and check {@link BlockWindow.Shot#current} before acting on it.
      */
     public static <T> CompletableFuture<T> background(Supplier<T> task) {
-        return CompletableFuture.supplyAsync(task, Lanes.THREADS);
+        return CompletableFuture.supplyAsync(task, Lanes.LAWS);
+    }
+
+    /**
+     * For work on shared threads that can itself be cut into parts.
+     *
+     * @param threads the game's own, which may be busy: whoever asks must be able to do without
+     * @param help    how many of them one piece of work may ask for
+     * @param room    how many threads all such work under way and its helpers may keep busy together, less than there are
+     */
+    public record Helpers(Executor threads, int help, int room) {}
+
+    public static Helpers helpers() {
+        return new Helpers(Util.backgroundExecutor(), Cores.help(), Cores.room());
     }
 }

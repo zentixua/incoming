@@ -97,9 +97,14 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
             if (!(unseen[i] && !own[i]) && (around.live() || stall >= GpuWatch.FLOOR_MS) && watch.sample(stall) != null) Matter.LOG.warn("[matter] {} ms of the graphics card in a frame: {}", Math.round(last), watch.state());
             // a video export is not real time: its frames keep the setting's cells
             if (!watch.watched() || !around.live() || unseen[i] || made > MADE) continue;
-            sum += all; steps += step; lengths += length[i];
-            if (own[i]) frames++; if (own[i] && weighs(frames, lengths)) { weigh(sum / frames, steps / frames, lengths / frames); frames = 0; sum = steps = lengths = 0; }
+            counts(own[i], all, step, length[i]);
         }
+    }
+
+    /** A frame of {@code length} ms was measured: the smoke took {@code all} ms of the card in it, {@code step} of them its steps and light. */
+    void counts(boolean own, double all, double step, double length) {
+        sum += all; steps += step; lengths += length;
+        if (own) frames++; if (own && weighs(frames, lengths)) { weigh(sum / frames, steps / frames, lengths / frames); frames = 0; sum = steps = lengths = 0; }
     }
 
     /** A frame in which the render thread took longer, ms, made the engine or its programs: it says nothing of what the matter costs. */

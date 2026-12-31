@@ -22,10 +22,19 @@ public final class Cell {
     boolean active;
     /** Taken out: whoever still holds it must let go. */
     boolean dead;
-    /** What its flames reach, and which entries of the reach they are; seconds until that is looked up again. */
+    /** What its flames reach, the first so many, and at the end what is over it and takes its soot; which entries of the reach they are; seconds until that is looked up again. */
     Cell[] near;
-    int[] way;
+    byte[] way;
+    int reached;
     double look;
+    /** The step that was read in; {@code lost}: it has to be read again whatever has changed. */
+    long read;
+    boolean lost;
+    /** Whoever carries the outcome has heard of it. */
+    boolean heard;
+    /** What the glow of fires and the hottest gas at its sides give it, as of the law's last look at both. */
+    double warmth, gas;
+    int turn;
     /** Under a roof on all its open sides: no wind lays its flames over. */
     boolean still;
     /** No flame stands beside its own. */
@@ -108,16 +117,6 @@ public final class Cell {
     /** 0..1: how black its face is. */
     public double charred() {
         return charred;
-    }
-
-    /** 0..1: soot of other blocks' smoke on it. */
-    public double soot() {
-        return soot;
-    }
-
-    /** 0..1: how its char glows. */
-    public double ember() {
-        return ember;
     }
 
     /** All that is seen of it, in few steps so that it is told seldom: charred 0..4, soot 0..3, ember 0..2, flames 0..3, soaked ({@link Looks}). 0: nothing. */

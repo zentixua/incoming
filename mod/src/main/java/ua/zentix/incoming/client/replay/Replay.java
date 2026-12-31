@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.storage.LevelResource;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.FlashbackReplay;
+import ua.zentix.incoming.net.S2C;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -30,6 +31,8 @@ import java.util.function.DoubleSupplier;
 public final class Replay {
     /** Client ticks without any marker before pending events become live: markers are not arriving at all. */
     private static final int NO_MARKERS = 600;
+    /** Kind of the libraries' running events ({@code Running}): a state with a beginning and an end. */
+    public static final String RUNNING = "running";
     private static final Markers MARKERS = new Markers();
     private static final List<Pending> PENDING = new ArrayList<>();
     /** Live and past event counts per type (for replay scenario). */
@@ -104,10 +107,14 @@ public final class Replay {
 
     /**
      * Replay server end-of-tick marker: prior events become live or past; first playback marker after seek calls
-     * {@code rewound} first (everything before seeking belongs to another recording position).
+     * {@code rewound} first (everything before seeking belongs to another recording position). Where the recording's world was put up
+     * anew ({@code world}, or the place went back), {@code anew} comes before the events that waited: what runs at the new place is among them. But a jump out of
+     * another whose packets were still coming ({@link S2C.ReplayTick#CUT}) drops those of them that run: their end will never be told.
      */
-    public static void marker(int place, boolean seeking, Runnable seekStarted, Runnable rewound) {
+    public static void marker(int place, boolean seeking, int world, Runnable seekStarted, Runnable anew, Runnable rewound) {
         openClock();
+        if (world == S2C.ReplayTick.CUT) PENDING.removeIf(p -> p.kind.equals(RUNNING));
+        if (MARKERS.anew(place, world)) anew.run();
         Markers.Verdict v = MARKERS.next(place, seeking);
         if (MARKERS.interrupted) seekStarted.run();
         if (v == Markers.Verdict.SETTLED) rewound.run();
@@ -180,9 +187,10 @@ public final class Replay {
         static final int STEP = 20;
         /**
          * Consecutive playback markers whose events are still past. First is last seek read or first tick after it.
-         * Second is needed because Flashback NeoForge Fixed accumulates packets from snapshot start rather than
-         * sending immediately, delivering at replay server tick end ({@code MixinReplayServer.catchUpNewViewers}) after
-         * the final read's marker: all seek-read packets arrive before the second marker.
+         * Second is needed because older versions of Flashback NeoForge Fixed accumulate packets from snapshot start rather
+         * than sending immediately, delivering at replay server tick end ({@code MixinReplayServer.catchUpNewViewers}) after
+         * the final read's marker: all seek-read packets arrive before the second marker. Newer ones (1.0.27) hand them out over
+         * many ticks, and the markers wait in the same line ({@link FlashbackReplay#onServerTick}).
          */
         static final int SETTLE = 2;
 
@@ -198,8 +206,15 @@ public final class Replay {
         /** Consecutive playback markers, up to {@code SETTLE + 1}. */
         private int streak;
         private int place;
-        private boolean interrupted;
+        private boolean interrupted, snapshot;
         long count;
+
+        /** Asked before {@link #next}. During a video's export a server without the line says {@code ANEW} from the first snapshot to the end. */
+        boolean anew(int place, int world) {
+            boolean fresh = world == S2C.ReplayTick.CUT || world == S2C.ReplayTick.ANEW && !snapshot || count > 0 && place < this.place;
+            snapshot = world == S2C.ReplayTick.ANEW;
+            return fresh;
+        }
 
         Verdict next(int place, boolean seeking) {
             int moved = place - this.place;
@@ -220,6 +235,7 @@ public final class Replay {
             streak = 0;
             place = 0;
             count = 0;
+            snapshot = false;
         }
     }
 }

@@ -29,7 +29,6 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.inside.Claims;
 import ua.zentix.base.inside.Grains;
-import ua.zentix.base.inside.Pois;
 import ua.zentix.base.inside.Shots;
 
 /**
@@ -142,6 +141,19 @@ public final class BlockWriter {
     /** Takes out of the list what may not be changed. */
     public void filter(List<BlockPos> at) {
         claims.filter(at);
+    }
+
+    /**
+     * The place was refused not to a question but in the event's own explosion: no other writer of the event would learn of it, so its chunk is closed to them all.
+     * Only for an event that has its id for itself; one that shares it with later ones would find the chunk closed until the server stops.
+     */
+    public void close(BlockPos at) {
+        claims.close(at);
+    }
+
+    /** Whether the place's chunk was {@link #close}d to the event. Asks nobody. */
+    public boolean closed(BlockPos at) {
+        return claims.closed(at);
     }
 
     /** Takes out of the list the bodies claims protect from such an event. */

@@ -183,20 +183,38 @@ final class RuinContext {
     }
 
     /**
+     * Snapshots of a chunk's window ahead of {@link #flashGrid}, for {@code nanos} at a time, at least one (server thread). Those taken stay, as for every window that waits
+     * ({@link #requestWindow}).
+     *
+     * @return all are there
+     */
+    boolean takeWindow(ServerLevel level, ChunkPos centre, long nanos) {
+        long from = System.nanoTime();
+        boolean took = false;
+        for (int dz = -Grid.R; dz <= Grid.R; dz++) for (int dx = -Grid.R; dx <= Grid.R; dx++) {
+            long key = ChunkPos.asLong(centre.x + dx, centre.z + dz);
+            ChunkShot had = shots.get(key);
+            // one from disk may be of a chunk that is in memory by now: shot() tells
+            if (had != null && had.fresh() && !had.fromDisk()) continue;
+            if (took && System.nanoTime() - from >= nanos) return false;
+            took |= shot(level, centre.x + dx, centre.z + dz) != null;
+        }
+        return true;
+    }
+
+    /**
      * Disk-read chunk (server thread): snapshot if no in-memory snapshot or chunk not fully in memory now
-     * (in-memory snapshot would not be used anyway), with heightmap for light shadow. Missing disk heightmaps
-     * computed here from blocks ({@link DiskShots.Read#primed}).
+     * (in-memory snapshot would not be used anyway), with heightmap for light shadow.
      */
     void putDisk(ServerLevel level, DiskShots.Read read) {
         long key = read.pos().toLong();
         ChunkShot now = shots.getAndMoveToLast(key);
         // shadow heights only with snapshot: retained live snapshot already captured in-memory heights
         if (now == null || now.fromDisk() || level.getChunkSource().getChunkNow(read.pos().x, read.pos().z) == null) {
-            DiskShots.Read primed = read.primed(Blast.SERVER);
             Applied a = applied.get(key);
             RuinPlan flash = flashed.get(key);
-            putShot(key, ChunkShot.fromDisk(primed, a, flash));
-            putHeights(key, primed.motion());
+            putShot(key, ChunkShot.fromDisk(read, a, flash));
+            putHeights(key, read.motion());
         }
     }
 
@@ -208,8 +226,7 @@ final class RuinContext {
     }
 
     /**
-     * Maximum disk snapshots taken by server thread per {@link #requestWindow}: 5×5 window; no-disk-heightmap
-     * chunk counts as several ({@link DiskShots.Read#cost}).
+     * Maximum disk snapshots taken by server thread per {@link #requestWindow}: 5×5 window.
      */
     private static final int PUTS_PER_WINDOW = (2 * RuinPlanner.REACH + 1) * (2 * RuinPlanner.REACH + 1);
     /** Window neighbors being read from disk ({@link #requestWindow}), plus read results not yet taken by server thread. */
@@ -243,20 +260,8 @@ final class RuinContext {
         // preparation may have given the chunk up (it left memory in flight): a neighbor's plan would drop this window's snapshots
         planAgain(pos.toLong());
         // read results limited to window per call: server thread builds disk snapshot; while paused, background
-        // reads continue, accumulating unlimited results, rest taken by subsequent windows. Only this thread takes them:
-        // peeked chunk same as later polled chunk
-        int put = 0;
-        for (DiskShots.Read r; (r = reads.peek()) != null && (put == 0 || put + r.cost() <= PUTS_PER_WINDOW); put += r.cost()) {
-            reads.poll();
-            long key = r.pos().toLong();
-            reading.remove(key);
-            windowReads++;
-            if (r.skip() != null) {
-                if (absent.add(key)) windowAbsent++;
-            } else {
-                putDisk(level, r);
-            }
-        }
+        // reads continue, accumulating unlimited results, rest taken by subsequent windows
+        for (int put = 0; put < PUTS_PER_WINDOW; put++) if (!takeRead(level)) break;
         int missing = 0;
         DiskShots.Format format = null;
         for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) {
@@ -271,6 +276,28 @@ final class RuinContext {
             }
         }
         return missing;
+    }
+
+    /** The next chunk read for a window becomes a snapshot; false: none has come. */
+    private boolean takeRead(ServerLevel level) {
+        DiskShots.Read r = reads.poll();
+        if (r == null) return false;
+        long key = r.pos().toLong();
+        reading.remove(key);
+        windowReads++;
+        if (r.skip() != null) {
+            if (absent.add(key)) windowAbsent++;
+        } else {
+            putDisk(level, r);
+        }
+        return true;
+    }
+
+    /** What {@link #requestWindow} would take of the reads that have come, for {@code nanos} at a time, at least one. false — more have come. */
+    boolean takeReads(ServerLevel level, long nanos) {
+        long from = System.nanoTime();
+        while (takeRead(level)) if (System.nanoTime() - from >= nanos) return reads.isEmpty();
+        return true;
     }
 
     /**
@@ -458,14 +485,14 @@ final class RuinContext {
 
     /**
      * What this context holds, by term (settlement report, probes): snapshots and their count, shadow heightmaps,
-     * applied plans still kept for neighbors and their count, flash-layer plans, windows waiting (assembling or for a
+     * applied plans still kept for neighbors and their count, windows waiting (assembling or for a
      * worker), background tasks, neighbor reads in flight and read results not yet taken.
      */
-    record Memory(long shots, int shotCount, long heights, long plans, int plansKept, long flashed, int windows, int tasks,
+    record Memory(long shots, int shotCount, long heights, long plans, int plansKept, int windows, int tasks,
                   int reading, int queued) {}
 
     Memory memory() {
-        return new Memory(shotBytes, shots.size(), heights.size() * 1100L, appliedBytes, kept.size(), flashedBytes,
+        return new Memory(shotBytes, shots.size(), heights.size() * 1100L, appliedBytes, kept.size(),
                 pendingWindows.size(), tasks.size(), reading.size(), reads.size());
     }
 

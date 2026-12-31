@@ -4,6 +4,7 @@ import dan200.computercraft.api.peripheral.IComputerAccess;
 import dan200.computercraft.api.peripheral.NotAttachedException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.GameRegistries;
 import ua.zentix.incoming.defense.SamBlockEntity;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -25,11 +26,7 @@ import static org.mockito.Mockito.when;
 class SamPeripheralDetachTest {
     @BeforeAll
     static void boot() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        if (net.neoforged.fml.loading.LoadingModList.get() == null) {
-            net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
-        }
-        net.minecraft.server.Bootstrap.bootStrap();
+        GameRegistries.start();
     }
 
     @Test

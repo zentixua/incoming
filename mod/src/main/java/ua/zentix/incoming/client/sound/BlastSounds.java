@@ -30,6 +30,7 @@ import ua.zentix.scene.sound.Quarters;
 import ua.zentix.scene.sound.Rumble;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.base.api.sound.Propagation;
+import ua.zentix.incoming.util.SoundWeather;
 import ua.zentix.incoming.client.fx.ClientAir;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.fx.BlastHit;
@@ -122,8 +123,14 @@ public final class BlastSounds {
     /** Client tick. */
     static void tick() {
         FIRE.clear();
-        FIRES.removeIf(fire -> !fire.tick(Minecraft.getInstance()));
-        FIRE_RAYS.tick(FIRES, ear(), SoundFilters.WORLD, FIRE);
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) FIRES.clear();
+        if (!FIRES.isEmpty()) {
+            Vec3 ear = ear();
+            Propagation.Weather weather = SoundWeather.of(level);
+            FIRES.removeIf(fire -> !fire.tick(level, ear, weather));
+            FIRE_RAYS.tick(FIRES, ear, SoundFilters.WORLD, FIRE);
+        }
         fireLoops();
         StrikeClatter.tick();
     }
@@ -269,7 +276,10 @@ public final class BlastSounds {
         return AIR_IMPEDANCE * Math.max(0, ppvMps);
     }
 
-    /** Bomb sound joins the blast mix as its own blast (each arrival is separate). */
+    /**
+     * One recording as a blast of its own in the mix, with a voice of its budget ({@link BlastVoices}). What a crater throws up falls so too: past the budget
+     * the falls of 300 Shaheds held ~150 channels and left none for the near blast.
+     */
     private static void bomb(SoundEvent event, Vec3 pos, float volume, float pitch) {
         Ear.play(event, pos, volume, pitch, SEEDS.nextLong());
     }
@@ -280,17 +290,7 @@ public final class BlastSounds {
      */
     public static void debris(Vec3 pos, double kg, double height, float pitch) {
         Sources.play(ModSounds.DEBRIS_FALL.get(), pos, Sources.EJECTA.power(Sources.fall(kg, height, EJECTA_FALL_S, Spectra.DEBRIS_FALL)), pitch,
-                BlastSounds::oneShot);
-    }
-
-    /**
-     * Blast one-shot arriving at the ear with {@code volume} (ejecta fall: volume from source law, {@link Sources})
-     * joins the blast mix as its own blast with a budgeted voice ({@link BlastVoices}): in a raid each crater's fall
-     * is a separate 2–9 s sound, and bypassing the budget, 300 Shaheds held ~150 channels with it, leaving none for
-     * the near impact.
-     */
-    private static void oneShot(SoundEvent event, Vec3 at, float volume, float pitch) {
-        Ear.play(event, at, volume, pitch, SEEDS.nextLong());
+                BlastSounds::bomb);
     }
 
     /** Ejecta fall window, s: mean fall power is mgh over this time (est.) (ejecta falls over 1–3 s). */

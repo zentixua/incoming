@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -18,11 +19,13 @@ import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import ua.zentix.base.Base;
@@ -63,6 +66,9 @@ public final class Cracks {
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
     private static final Supplier<AttachmentType<Here>> HERE = ATTACHMENTS.register("cracks", () -> AttachmentType.builder(() -> new Here()).serialize(Here.CODEC, h -> !h.all.isEmpty()).build());
 
+    /** Chunks of a world in memory with something cracked in them; a few that have no more may stand among them till they are looked at. Not saved. */
+    private static final Supplier<AttachmentType<LongOpenHashSet>> WHERE = ATTACHMENTS.register("cracked_chunks", () -> AttachmentType.builder(() -> new LongOpenHashSet()).build());
+
     private record Seen(long at, int stage, double far) {}
 
     /** What a player was told: stage in the low four bits, the tick over them. */
@@ -88,7 +94,13 @@ public final class Cracks {
         Crack old = here.all.get(at.asLong());
         if (old != null && old.of == s && old.strain >= strain) return;
         here.all.put(at.asLong(), new Crack(Math.min(1, strain), s));
+        level.getData(WHERE).add(c.getPos().toLong());
         c.setUnsaved(true);
+    }
+
+    /** A chunk comes with the cracks it was saved with. */
+    public static void onLoad(ChunkEvent.Load e) {
+        if (e.getLevel() instanceof ServerLevel level && e.getChunk() instanceof LevelChunk c && c.hasData(HERE)) level.getData(WHERE).add(c.getPos().toLong());
     }
 
     /** Somebody put a block there: it is a new one. */
@@ -132,10 +144,36 @@ public final class Cracks {
         if (server.getTickCount() % EVERY != 0) return;
         told.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
         where.keySet().retainAll(told.keySet());
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) show(p, server.getTickCount());
+        Map<ServerLevel, Long2ObjectOpenHashMap<List<Seen>>> cracked = new HashMap<>();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) show(p, server.getTickCount(), cracked.computeIfAbsent(p.serverLevel(), l -> new Long2ObjectOpenHashMap<>()));
     }
 
-    private void show(ServerPlayer p, int now) {
+    /** What is cracked in a chunk; a block that is another by now is forgotten. */
+    private static List<Seen> cracked(ServerLevel level, long chunk) {
+        LongOpenHashSet where = level.getData(WHERE);
+        if (!where.contains(chunk)) return List.of();
+        LevelChunk c = chunk(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
+        // one at the edge of a view comes back without a word: it stays noted
+        if (c == null) return List.of();
+        if (!c.hasData(HERE) || c.getData(HERE).all.isEmpty()) {
+            where.remove(chunk);
+            return List.of();
+        }
+        List<Seen> found = new ArrayList<>();
+        boolean gone = false;
+        for (var it = c.getData(HERE).all.long2ObjectEntrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            if (c.getBlockState(BlockPos.of(e.getLongKey())) != e.getValue().of) {
+                it.remove();
+                gone = true;
+            } else found.add(new Seen(e.getLongKey(), Math.min(9, (int) (e.getValue().strain * 10)), 0));
+        }
+        if (gone) c.setUnsaved(true);
+        return found.isEmpty() ? List.of() : found;
+    }
+
+    /** @param cracked of this look, by chunk: players who stand together share it, forty bots of a team went through the same 81 chunks each */
+    private void show(ServerPlayer p, int now, Long2ObjectOpenHashMap<List<Seen>> cracked) {
         ServerLevel level = p.serverLevel();
         Long2LongOpenHashMap was = told.get(p.getUUID());
         // a client keeps the cracks of a place through a change of worlds
@@ -146,19 +184,13 @@ public final class Cracks {
         BlockPos eye = p.blockPosition();
         int cx = SectionPos.blockToSectionCoord(eye.getX()), cz = SectionPos.blockToSectionCoord(eye.getZ()), r = (NEAR >> 4) + 1;
         for (int x = cx - r; x <= cx + r; x++) for (int z = cz - r; z <= cz + r; z++) {
-            LevelChunk c = chunk(level, x, z);
-            if (c == null || !c.hasData(HERE)) continue;
-            var all = c.getData(HERE).all;
-            boolean gone = false;
-            for (var it = all.long2ObjectEntrySet().iterator(); it.hasNext(); ) {
-                var e = it.next();
-                BlockPos at = BlockPos.of(e.getLongKey());
-                if (c.getBlockState(at) != e.getValue().of) {
-                    it.remove();
-                    gone = true;
-                } else if (at.closerThan(eye, NEAR)) near.add(new Seen(e.getLongKey(), Math.min(9, (int) (e.getValue().strain * 10)), at.distSqr(eye)));
+            long key = ChunkPos.asLong(x, z);
+            List<Seen> here = cracked.get(key);
+            if (here == null) cracked.put(key, here = cracked(level, key));
+            for (Seen s : here) {
+                BlockPos at = BlockPos.of(s.at);
+                if (at.closerThan(eye, NEAR)) near.add(new Seen(s.at, s.stage, at.distSqr(eye)));
             }
-            if (gone) c.setUnsaved(true);
         }
         if (near.size() > MOST) near.sort(Comparator.comparingDouble(Seen::far));
         for (int i = 0; i < Math.min(MOST, near.size()); i++) {

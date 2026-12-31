@@ -75,7 +75,8 @@ Read in 0.2.16 with Roxy 0.4.2. Pieces that take the place of its terrain follow
   (`RuinPlan.applyFlash`, `far`), not before them.
 - Send empty sections too (air erases a fallen tower). A disk copy (`LodSections.DiskCopy`, only from `FarLods.build`,
   which fingerprints disk first) starts one section below its lowest changed section plus all sky-lit ones beneath
-  (`LodSections.from`); copies equal to disk and loaded chunks go whole. Limits, unseen from above ground: a chunk Voxy
+  (`LodSections.from`); copies equal to disk go whole; a loaded chunk starts one section below the lowest that its sky or its and its four neighbours' ground opens to an eye (`LodSections.seen`). Limits, unseen from above ground: rock
+  sealed when its chunk was sent, bared later by a strike in the next chunk alone, is as Voxy had it; a chunk Voxy
   never held shows a hollow crust at a cliff; outage-darkened lamps below the cut stay dark; overlapping far zones
   before `RuinSettle` keep the first ruins below the second cut.
 - Chunks the client holds: Voxy looks at one only when it is added or unloaded, or where Sodium's section turns empty, so floors of a fallen house hung in its

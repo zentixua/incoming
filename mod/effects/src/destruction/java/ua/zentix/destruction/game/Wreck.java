@@ -161,6 +161,8 @@ public final class Wreck {
     private final Reference2DoubleOpenHashMap<Block> owed = new Reference2DoubleOpenHashMap<>();
     /** Blocks in the air by their numbers, and the cell each left ({@link Aloft}). */
     private final Int2LongOpenHashMap aloft = new Int2LongOpenHashMap();
+    /** Round the pieces as the last job left them; null: there were none, or it failed. */
+    private @Nullable AABB room;
     /** The pieces as the last job left them, for the save of a chunk that comes while the next is at work; what the job at work has made of them; and by block how it flies, null until a chunk asks. */
     private @Nullable Flying flying, made;
     private @Nullable Int2ObjectOpenHashMap<Flying.Way> ways;
@@ -182,7 +184,7 @@ public final class Wreck {
     /** Tick of its last event, weakening by fire or water too. */
     private int told;
     /** For the log and the bench: ns on the server thread and in the laws, ticks the laws were late, blocks moved. */
-    long nsServer, nsLaws, nsFrame, nsPhysics, longest, worstServer, bytes;
+    long nsServer, nsLaws, nsFrame, nsPhysics, nsPieces, nsTold, nsLook, nsLoad, longest, worstServer, bytes;
     int late, ticks, moved, most, anew;
     /** {@link #moved} when it last came to rest. */
     private int rested;
@@ -509,12 +511,18 @@ public final class Wreck {
             run.wait = !due && run.due();
             for (int i = 0; i < STEPS; i++) run.step();
             if (run.wait) early += run.left.size();
+            long since = System.nanoTime();
             looks();
             byte[] news = track.tick(STEPS * Collapse.DT);
             made = run.pieces.isEmpty() ? null : run.flying();
+            if (made != null) room = around(run);
+            nsTold += System.nanoTime() - since;
             nsLaws += t = System.nanoTime() - t;
             longest = Math.max(longest, t);
             nsFrame = run.nsFrame;
+            nsPieces = run.nsPieces;
+            nsLook = run.nsLook;
+            nsLoad = run.nsLoad;
             nsPhysics = run.nsPhysics;
             anew = run.looks;
             return news;
@@ -525,6 +533,7 @@ public final class Wreck {
     private void laws(Function<Supplier<byte[]>, CompletableFuture<byte[]>> on, Supplier<byte[]> work) {
         began = 0;
         worker = null;
+        room = null;
         job = on.apply(() -> {
             if (halted.get()) throw new IllegalStateException("the fall was let go");
             worker = Thread.currentThread();
@@ -566,10 +575,13 @@ public final class Wreck {
         if (wrong) BlockWindow.stale(level);
         wrong = false;
         shotAt = ticks;
-        Seen after = shot = new Seen(level, centre, SEEN, writer, halted);
+        Seen was = shot, after = shot = new Seen(level, centre, SEEN, writer, halted);
         LongOpenHashSet owed = new LongOpenHashSet();
         for (Change c : changes) if (c.kind != Kind.BITS) owed.add(c.at);
-        orders.addFirst(() -> run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock())));
+        orders.addFirst(() -> {
+            run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock()));
+            was.old();
+        });
     }
 
     private Seen look() {
@@ -716,6 +728,9 @@ public final class Wreck {
         List<Change> in = new ArrayList<>();
         IntOpenHashSet blocks = new IntOpenHashSet();
         LongOpenHashSet cells = new LongOpenHashSet();
+        // changes follow each other: the chunks round a block are asked for once and not for each of its neighbours
+        long asked = ChunkPos.INVALID_CHUNK_POS;
+        boolean ready = false;
         for (int i = 0; i < 64 && !changes.isEmpty(); i++) {
             Change c = changes.peek();
             // what became of the block or the cell a moment ago is known only when the portion is written
@@ -729,7 +744,10 @@ public final class Wreck {
             }
             BlockPos p = BlockPos.of(c.at);
             // the ticket holds the chunks of a running fall; one that is gone all the same keeps what it had
-            boolean ready = writer.ready(p);
+            if (ChunkPos.asLong(p) != asked) {
+                asked = ChunkPos.asLong(p);
+                ready = writer.ready(p);
+            }
             BlockState there = ready ? level.getBlockState(p) : AIR;
             if (c.kind == Kind.LEAVES) {
                 // somebody changed the place since: it is theirs now
@@ -907,6 +925,10 @@ public final class Wreck {
 
     /** Where the pieces are now. */
     private AABB room() {
+        return room != null ? room : (room = around(run));
+    }
+
+    private static AABB around(Collapse run) {
         float x0 = 1e9f, y0 = 1e9f, z0 = 1e9f, x1 = -1e9f, y1 = -1e9f, z1 = -1e9f;
         for (Piece p : run.pieces) {
             x0 = Math.min(x0, p.at.x - p.radius);

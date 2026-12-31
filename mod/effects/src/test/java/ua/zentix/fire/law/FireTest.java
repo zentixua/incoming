@@ -291,9 +291,21 @@ class FireTest {
         assertTrue(wood(.9) < .02);
     }
 
-    /** Share of a wood that is gone, lit by a heap of boards. */
+    /** What the flames reach grows by the climate of its place, as what was lit does. */
+    @Test
+    void theClimateOfThePlaceCounts() {
+        Yard wet = new Yard();
+        wet.damp = .9;
+        assertTrue(wood(wet, 0) < .02);
+    }
+
     private static double wood(double damp) {
-        Yard y = new Yard().wood(40);
+        return wood(new Yard(), damp);
+    }
+
+    /** Share of a wood that is gone, lit by a heap of boards. */
+    private static double wood(Yard y, double damp) {
+        y.wood(40);
         int all = y.fuel();
         y.start(7);
         y.fire.damp = damp;
@@ -320,6 +332,51 @@ class FireTest {
         }
         assertTrue(high);
         assertTrue(crouched, "one who crouches breathes where one who stands does not");
+    }
+
+    /** A room is kept while nothing round it changes: a hole in its roof lets the smoke out at the next look, and one nobody told of within a minute. */
+    @Test
+    void aHoleInTheRoofLetsTheSmokeOut() {
+        for (boolean told : new boolean[]{true, false}) {
+            Yard y = new Yard();
+            for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) for (int h = 0; h < 5; h++) if (x % 4 == 0 || z % 4 == 0 || h == 4) y.put(x, h, z, Stuff.STONE);
+            y.put(1, 0, 1, Stuff.LOG).put(1, 1, 1, Stuff.LOG);
+            y.start(7);
+            for (int h = 0; h < 2; h++) y.fire.light(1, h, 1, 0);
+            for (double t = 0; t < 10; t += Yard.STEP) y.fire.step(Yard.STEP);
+            assertTrue(y.fire.smoke(2.5, 3.5, 2.5) > 0);
+            for (int x = 1; x < 4; x++) {
+                for (int z = 1; z < 4; z++) {
+                    if (told) y.put(x, 4, z, Stuff.AIR);
+                    else y.blocks.remove(Place.key(x, 4, z));
+                }
+            }
+            double out = 0;
+            while (y.fire.smoke(2.5, 3.5, 2.5) > 0 && out < 100) {
+                y.fire.step(Yard.STEP);
+                out += Yard.STEP;
+            }
+            assertTrue(out < (told ? 4 : 75), out + " s");
+        }
+    }
+
+    /** Blocks round large rooms change all the time, so each search reads all of them anew: those read before are let go of as fast. */
+    @Test
+    void roomsReadAnewDoNotPileUp() {
+        Yard y = new Yard();
+        for (int r = 0; r < 8; r++) for (int x = 0; x < 32; x++) for (int z = 0; z < 32; z++) for (int h = 0; h < 6; h++)
+            if (x == 0 || x == 31 || z == 0 || z == 31 || h == 0 || h == 5) y.put(r * 40 + x, h, z, Stuff.STONE);
+        Fire f = y.start(1);
+        for (int r = 0; r < 8; r++) {
+            y.put(r * 40 + 5, 1, 5, Stuff.LOG);
+            f.light(r * 40 + 5, 1, 5, 0);
+        }
+        for (int i = 0; i < 120; i++) {
+            for (int r = 0; r < 8; r++) y.put(r * 40, 2, 9, i % 2 == 0 ? Stuff.BOARDS : Stuff.STONE);
+            f.step(.5);
+        }
+        int all = 8 * (30 * 30 * 4 - 1);
+        assertTrue(f.kept() >= all && f.kept() < 1.5 * all, f.kept() + " places kept of " + all);
     }
 
     @Test

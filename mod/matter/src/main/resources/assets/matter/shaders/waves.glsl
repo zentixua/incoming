@@ -2,7 +2,9 @@
 layout(binding = 5) uniform sampler2DArray GROUND;  // by wave: surface height + 4096 by how far under it the lowest of the cell lies, fine and coarse dust of a square metre, top of its layer + 1000 by the ground's kind
 layout(binding = 6) uniform sampler2DArray COURSE;  // by distance: arrival, seconds it lasts, buoyancy a square metre of heated ground gives (m3/s2) and the seconds it takes; second row: thrown.glsl
 layout(binding = 7) uniform sampler2DArray LARGE;   // the same for wide waves, layers from 16 on
-uniform vec4 WAT[16], WAGE[16]; uniform int WAVES;  // centre xz, reach, layer | age at the step's ends
+layout(binding = 13) uniform sampler2DArray LAND;   // by wave: the level its dust rests on and the ground itself (Country.java); PLAIN: of wide waves
+layout(binding = 14) uniform sampler2DArray PLAIN;
+uniform vec4 WAT[16], WAGE[16]; uniform int WAVES;  // centre xz, reach, layer | age at the step's ends, height of the ground at the burst
 vec4 course(int k, float r, int row) {
     float n = r / WAT[k].z * 64. - .5; int i = int(max(floor(n), 0.)), l = int(WAT[k].w);
     return mix(texelFetch(COURSE, ivec3(i, row, l), 0), texelFetch(COURSE, ivec3(min(i + 1, 63), row, l), 0), clamp(n - float(i), 0., 1.));
@@ -11,8 +13,6 @@ vec4 course(int k, float r) { return course(k, r, 0); }
 // Height, fine, coarse, top between the map's places; the kind is the nearest one's. LOW: the lowest ground hereabouts where it lies far down, else that height. A cell of a great wave's map is forty metres wide: at the foot of a
 // tower its height is not the ground's, and the dust was born at roof height round it, the square before it bare.
 float LOW;
-// Height, m, over the surface at y; under it, over the lowest ground.
-float over(float y, float surface) { return y >= surface ? y - surface : y - LOW; }
 // How much of lo to hi lies in the layer so high on the surface, or in that on the lowest ground.
 float within(float lo, float hi, float surface, float high) {
     return max(min(hi, surface + high) - max(lo, surface), 0.) + max(min(hi, min(LOW + high, surface)) - max(lo, LOW), 0.);
@@ -28,22 +28,14 @@ vec4 ground(int k, vec2 q, out int kind) {
     }
     LOW = min(LOW, s.x); return s;
 }
-// presentation: in cells as wide as the crest of a front that throws is high its ridges and hollows are lost, and the dust ended in a line as straight as the horizon: there it lies in heaps, the highest
-// this many crests high (MatterEngine.HEAPED). No higher: the top of a heap of five, born in one wide cell, hung in the sky by itself once the cells beside it were finer
-const float HEAPED = 1.3;
-// presentation: and in narrower cells its ridges stand up to so many (MatterEngine.TALL)
-const float TALL = 2.2;
-// How much of that holds in cells so wide, 0 to 1. th: thrown()
-float wide(vec4 th, float cell) { return th.y > 0. ? smoothstep(.8, 1.7, cell / th.z) : 0.; }
-// The highest it can stand in them, in crests
-float tallest(vec4 th, float cell) { return th.y > 0. ? mix(TALL, HEAPED, wide(th, cell)) : 1.; }
-// The width of the cells that hold the ground at p, for one in brick b that has it over or under itself: how high the dust stands is asked of a whole column by these alone. The cells of a column may be of two levels, and each by its own
-// width had another height: over dust 86 m high in cells of 32 m the ones of 64 m, that begin at 191 m, had the top of a heap of 246 m, a puff in clean air. Where no brick has it: the cell's own
-float footing(int b, vec3 p) {
-    int n = b; vec3 c = p / CELL[br[b].org.w] - vec3(br[b].org.xyz) * 16.; if (!locate(n, c)) return CELL[br[b].org.w].x;
-    for (int l = br[n].org.w; l > 0; l--) {
-        ivec3 o = ivec3(floor(p / CELL[l] - vec3(br[n].org.xyz) * 16.)) >> 3; if (RAT[l - 1].y < 1.5) o.y = 0; o = clamp(o, 0, 1);
-        int f = br[n].child[o.x + 2 * o.y + 4 * o.z]; if (f < 0) break; n = f;
-    }
-    return CELL[br[n].org.w].x;
-}
+// Under the dust of wave k, q from its burst, the same the drawn bank has (land.glsl), m: the level it rests on; the ground itself
+vec2 lands(int k, vec2 q) { vec2 uv = q / WAT[k].z * .5 + .5; return (WAT[k].w < 16. ? textureLod(LAND, vec3(uv, WAT[k].w), 0.) : textureLod(PLAIN, vec3(uv, WAT[k].w - 16.), 0.)).xy + WAGE[k].z; }
+float land(int k, vec2 q) { return lands(k, q).x; }
+// presentation: a summit that stands out of the dust gives a little of its own all the same: THINLY of it, up to VEIL of the law's height over its ground
+const float VEIL = .25, THINLY = .2;
+// How high over a ground the dust reaches that stands so high over the level: a low place is filled up to the level and the law's height over it
+float tall(float law, float level, float surface) { return law <= 0. ? 0. : max(level + law - surface, VEIL * law); }
+// Shares of its dust a place gives by its ground: all in the low land, THINLY where it stands so high that only the veil is over it
+float gives(float law, float level, float surface) { return mix(THINLY, 1., clamp((level + law - surface) / max(law, .5), 0., 1.)); }
+// How high the dust of a front that throws may stand, in crests, in cells of any width: the bank with its highest heap and the lumps on it (bank.glsl; MatterEngine.STANDS). So high there have to be bricks
+const float STANDS = 1.7;

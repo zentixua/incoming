@@ -13,10 +13,13 @@ final class Yard {
     Fire fire;
     int gone;
     IntPredicate spread = by -> true;
+    /** The climate of the place, for what grows; NaN: it has none of its own. */
+    double damp = Double.NaN;
 
     Yard put(int x, int y, int z, Stuff s) {
         if (s == Stuff.AIR) blocks.remove(Place.key(x, y, z));
         else blocks.put(Place.key(x, y, z), s);
+        if (fire != null) fire.changed(x, y, z);
         return this;
     }
 
@@ -25,7 +28,17 @@ final class Yard {
     }
 
     Fire start(long seed) {
-        fire = new Fire(this::get, new Fire.Told() {
+        fire = new Fire(new Place() {
+            @Override
+            public Stuff at(int x, int y, int z) {
+                return get(x, y, z);
+            }
+
+            @Override
+            public double damp(int x, int y, int z, double common) {
+                return Double.isNaN(damp) ? common : damp;
+            }
+        }, new Fire.Told() {
             @Override
             public void gone(Cell c) {
                 gone++;

@@ -1,7 +1,6 @@
 package ua.zentix.incoming.strike;
 
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;
@@ -11,7 +10,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -19,8 +17,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
+import ua.zentix.incoming.GameRegistries;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -41,9 +39,7 @@ class AreaLoaderReleaseTest {
 
     @BeforeAll
     static void bootstrap() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
+        GameRegistries.start();
     }
 
     @BeforeEach
@@ -55,6 +51,9 @@ class AreaLoaderReleaseTest {
         var field = ServerChunkCache.class.getDeclaredField("chunkMap");
         field.setAccessible(true);
         field.set(chunks, map);
+        var unloads = ChunkMap.class.getDeclaredField("pendingUnloads");
+        unloads.setAccessible(true);
+        unloads.set(map, new Long2ObjectLinkedOpenHashMap<>());
         when(level.getServer()).thenReturn(server);
         when(level.getChunkSource()).thenReturn(chunks);
         when(map.getDistanceManager()).thenReturn(mock(DistanceManager.class));

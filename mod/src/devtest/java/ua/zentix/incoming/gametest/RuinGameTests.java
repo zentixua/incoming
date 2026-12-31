@@ -152,7 +152,7 @@ public final class RuinGameTests {
         chunks.addRegionTicket(HOLD, e, 0, e);
         h.onEachTick(() -> {
             if (loaded.isEmpty()) return;
-            long[] held = NuclearWorld.get(level).scarHolds();
+            long[] held = NuclearWorld.get(level).scars().heldChunks();
             most[0] = Math.max(most[0], held.length);
             for (long k : held) {
                 if (spread[0] == null && !loaded.contains(k)) spread[0] = new ChunkPos(k) + " (hold " + held.length + ")";
@@ -584,7 +584,7 @@ public final class RuinGameTests {
         IncomingConfig.SERVER.nukeEffectsScale.set(0.05);
         NuclearWorld w = NuclearWorld.get(level);
         NuclearWorld.useClock(level.getServer(), WorkClock.counting(1_000_000L));
-        w.usePreparationClockForTest(WorkClock.counting(1_000_000L));
+        w.prep().useClockForTest(WorkClock.counting(1_000_000L));
         var pace = ua.zentix.incoming.work.OpenLoadPace.install(level.getServer());
         NuclearEvents events = NuclearEvents.get(level);
         long now = level.getGameTime();
@@ -593,7 +593,7 @@ public final class RuinGameTests {
         StrikeGameTests.afterTest(h, () -> {
             IncomingConfig.SERVER.nukeEffectsScale.set(scale);
             NuclearWorld.useClock(level.getServer(), new WorkClock());
-            w.usePreparationClockForTest(null);
+            w.prep().useClockForTest(null);
             ua.zentix.incoming.work.OpenLoadPace.restore(level.getServer(), pace);
             NuclearStrikes.resetForTest(level);
         });
@@ -610,11 +610,11 @@ public final class RuinGameTests {
                     scarred = chunk != null && house != null && chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= d.id()
                             && house.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= d.id();
                 }
-                if (!scarred || NuclearGameTests.left(h, w, d) > 0 || w.prepTiles() > 0) {
+                if (!scarred || NuclearGameTests.left(h, w, d) > 0 || w.prep().heldTiles() > 0) {
                     if (level.getGameTime() < d.gameTime() + 2400) return;
-                    failure = "the ruins near the wall did not stand behind 2400 tick after the explosion: left " + NuclearGameTests.left(h, w, d) + ", squares " + w.prepTiles()
+                    failure = "the ruins near the wall did not stand behind 2400 tick after the explosion: left " + NuclearGameTests.left(h, w, d) + ", squares " + w.prep().heldTiles()
                             + ", wall and house chunks scarred " + scarred;
-                } else if (w.ruinStats()[0] == 0) {
+                } else if (w.scars().ruinStats()[0] == 0) {
                     failure = "not a single chunk fell into place according to a ready-made plan";
                 } else {
                     for (int v = 0; v <= 6 && failure == null; v++) {

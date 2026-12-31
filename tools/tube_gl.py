@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["pyopengl", "numpy", "pillow"]
+# dependencies = ["pyopengl", "numpy", "glfw", "scipy", "pillow"]
 # ///
 """The law of thin smoke's tubes as shipped (shaders/include/tube.glsl) on Mesa llvmpipe, no game, display or card:
 
@@ -10,23 +10,22 @@ Against the same smoke summed point by point along each ray: its depth from the 
 wall in it; a trail whole against the same trail cut into pieces; how much matter the clumps hold on the mean; how wide and
 opaque a trail comes out against the law's Gaussian (TrailModel). Exit 1 on a failed check."""
 import math
+import re
 import sys
-from pathlib import Path
 
 import numpy as np
+from scipy.special import ndtr as PHI
 
-HERE = Path(__file__).resolve()
-exec(compile(HERE.with_name("see_through_gl.py").read_text().split("\ncontext()\n", 1)[0], "see_through_gl.py", "exec"))
+from llvmpipe import CORE, FAILED, INCLUDE, check, compiled, compileProgram, compileShader, context, filters, g
+
 context()
 N = 96
-PHI = np.vectorize(lambda x: 0.5 * (1 + math.erf(x / math.sqrt(2))))
 HEAD = "#version 150\n" + (INCLUDE / "tube.glsl").read_text()
 VERT = "#version 150\nin vec2 p;out vec2 uv;void main(){uv=p;gl_Position=vec4(p,0.,1.);}"
 
 
 def run(body, uniforms="", textures=None, **values):
-    program = compileProgram(compileShader(VERT, g.GL_VERTEX_SHADER),
-                             compileShader(HEAD + uniforms + "\nin vec2 uv;out vec4 o;void main(){" + body + "}", g.GL_FRAGMENT_SHADER), validate=False)
+    program = compiled(VERT, HEAD + uniforms + "\nin vec2 uv;out vec4 o;void main(){" + body + "}")
     target, fbo, vao, vbo = g.glGenTextures(1), g.glGenFramebuffers(1), g.glGenVertexArrays(1), g.glGenBuffers(1)
     g.glActiveTexture(g.GL_TEXTURE0 + 5)
     g.glBindTexture(g.GL_TEXTURE_2D, target)
@@ -136,8 +135,7 @@ def baked():
 texture = g.glGenTextures(1)
 g.glActiveTexture(g.GL_TEXTURE0)
 g.glBindTexture(g.GL_TEXTURE_3D, texture)
-for key in (g.GL_TEXTURE_MIN_FILTER, g.GL_TEXTURE_MAG_FILTER):
-    g.glTexParameteri(g.GL_TEXTURE_3D, key, g.GL_LINEAR)
+filters(g.GL_TEXTURE_3D, g.GL_LINEAR)
 g.glTexParameteri(g.GL_TEXTURE_3D, g.GL_TEXTURE_MAX_LEVEL, 0)
 g.glTexImage3D(g.GL_TEXTURE_3D, 0, g.GL_RGBA8, 64, 64, 64, 0, g.GL_RGBA, g.GL_UNSIGNED_BYTE, baked())
 FIELD = ("ivec2 g=ivec2(gl_FragCoord.xy);uint h=uint(g.x)*0x8da6b343u^uint(g.y)*0xd8163841u;vec3 at;"
@@ -163,9 +161,9 @@ class Smoke:
 
     def __init__(self, w, h):
         shader = (CORE / "fx.fsh").read_text()
-        body = (CORE.parent / "include/fx_balls.glsl").read_text() + shader[shader.index("flat in vec4 tubeA;"):shader.index("// Emission of fragment c (screen values)")].replace("flat in", "uniform")
+        body = (CORE.parent / "include/fx_balls.glsl").read_text() + shader[shader.index("flat in vec4 tubeA;"):shader.index("void main()")].replace("flat in", "uniform")
         main = ("in vec2 uv;out vec4 o;uniform vec2 T;"
-                "void main(){float at;o=tubeSmoke(normalize(vec3(uv*T,1.)),1e7,FxPixel,at);}")
+                "void main(){float at;o=tubeSmoke(normalize(vec3(uv*T,1.)),1e7,FxPixel,false,at);}")
         self.w, self.h = w, h
         self.program = compileProgram(compileShader(VERT, g.GL_VERTEX_SHADER), compileShader(HEAD + body + main, g.GL_FRAGMENT_SHADER), validate=False)
         g.glUseProgram(self.program)
@@ -218,8 +216,33 @@ if sys.argv[1:2] == ["picture"]:
     Image.fromarray((np.clip(sheet, 0, 1) * 255 + .5).astype(np.uint8)).save(sys.argv[2])
     raise SystemExit
 
+# a wide trail beside a nuclear ball that lights it a hundred times over white: one side lit, the other in its shade, lumps on both. By a light held under white after its shade it was one even orange patch
+smoke = Smoke(320, 180)
+smoke.set(TubeSunC=(.05, .04, .03), TubeSkyC=(.03, .035, .05), TubeOpen=(.06, .06, .08))
+for name, column in (("FxBalls", (1500, 0, 2000, 218)), ("FxBallLight", (170, 80, 23, 1))):
+    whole = np.zeros((4, 4), np.float32)
+    whole[0] = column
+    g.glUniformMatrix4fv(g.glGetUniformLocation(smoke.program, name), 1, False, whole)
+y = np.linspace(-700, 700, 12)
+seen = smoke.draw([(0, v, 900) for v in y], [60] * 12, [4] * 12, [60] * 12, 50, (0, .1, 1))
+bright = (seen[..., :3] @ (.2126, .7152, .0722) / np.maximum(seen[..., 3], 1e-3)).mean(0)
+lit, shaded = bright[168:184].mean(), bright[136:152].mean()      # as far from its middle on both sides, where it hides what is behind it
+check(shaded < .88 * lit, f"a wide trail beside a nuclear ball: its shaded side {shaded:.2f} on the screen, the lit one {lit:.2f}")
+# and in the light the matter engine gives its smoke at that place (light.csh, beyond): the two are one column
+smoke.set(TubeSunC=(0, 0, 0), TubeSkyC=(0, 0, 0), TubeOpen=(0, 0, 0))
+bare = smoke.draw([(0, v, 900) for v in y], [60] * 12, [4] * 12, [60] * 12, 50, (0, .1, 1))
+engine = (CORE.parents[6] / "matter/src/main/resources/assets/matter/shaders/light.csh")
+hold = float(re.search(r"BALLLIT = ([.\d]+)", engine.read_text())[1])
+falls = np.array((170, 80, 23)) * 218 ** 2 / (1500 ** 2 + 1100 ** 2)
+within = float(re.search(r"WITHIN = ([.\d]+)", engine.with_name("march.csh").read_text())[1])
+want = falls * (max(falls) * .93 / hold) ** -.6 * within * .93 / (1.25 - .25 * .93)
+got = (bare[60:120, 174:184, :3] / bare[60:120, 174:184, 3:]).max((0, 1)) ** 2.2
+check(all(abs(got / want - 1) < .3), f"its brightest is {np.round(got, 2)}, the engine's smoke there {np.round(want, 2)}")
+
 # a trail is as wide and as opaque on the mean as the law's Gaussian: clumps hide smoke behind smoke, and that is made up for (tubeEvened)
 smoke = Smoke(1440, 300)
+g.glEnable(g.GL_SCISSOR_TEST)      # only the middle third is measured: away from the ends of the trail
+g.glScissor(480, 0, 480, 300)
 for depth in (.1, .2, .5, 1, 2, 5, 15):
     seen = np.zeros(300)
     for turn in range(24):

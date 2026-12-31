@@ -241,8 +241,11 @@ class S2CGoldenTest {
                         new S2C.Flights(List.of(
                         new S2C.Flight(A, 2, 1, 340, P, Q, false, S2C.Flight.TARGET_NAMED, "ZentixUA", false),
                         new S2C.Flight(B, 6, 3, 0, Q, P, true, S2C.Flight.TARGET_AIRCRAFT, "", true)), List.of(1234, S2C.Flights.NO_ENTITY))),
+                // 1 - without the server's tick; 2 - with it, and whether these are all of them
                 golden(S2C.FarFlights.TYPE, S2C.FarFlights.CODEC, new S2C.FarFlights(List.of(
-                        new S2C.FarFlight(A, 4, true, true, false, P, new Vec3(0.5, -1.25, 12), 90.5f, -30f, 15.25f, 2, 77, Q)))),
+                        new S2C.FarFlight(A, 4, true, true, false, P, new Vec3(0.5, -1.25, 12), 90.5f, -30f, 15.25f, 2, 77, Q)), S2C.FarFlights.NO_TICK, false),
+                        new S2C.FarFlights(List.of(
+                        new S2C.FarFlight(A, 4, true, true, false, P, new Vec3(0.5, -1.25, 12), 90.5f, -30f, 15.25f, 2, 77, Q)), 123456, true)),
                 golden(S2C.MapPlayers.TYPE, S2C.MapPlayers.CODEC, new S2C.MapPlayers(List.of(
                         new S2C.MapPlayer(A, "Player01", -100.5, 2000.25, Sightings.Kind.PLAYER, true, 0),
                         new S2C.MapPlayer(B, "", 7, -8, Sightings.Kind.AIRCRAFT, false, 12)), true)),
@@ -251,7 +254,7 @@ class S2CGoldenTest {
                                 Optional.of(new C2S.AimHint(C2S.AimHint.POINT, P, 0, Vec3.ZERO)), Optional.empty(),
                                 ua.zentix.incoming.strike.Waypoints.NONE, Optional.empty()), P, 20000, 1)),
                 golden(S2C.OpenRemote.TYPE, S2C.OpenRemote.CODEC, new S2C.OpenRemote()),
-                golden(S2C.ReplayTick.TYPE, S2C.ReplayTick.CODEC, new S2C.ReplayTick(123_456, true)),
+                golden(S2C.ReplayTick.TYPE, S2C.ReplayTick.CODEC, new S2C.ReplayTick(123_456, true, S2C.ReplayTick.SAME), new S2C.ReplayTick(123_456, true, S2C.ReplayTick.CUT)),
                 golden(S2C.Intercept.TYPE, S2C.Intercept.CODEC, new S2C.Intercept(P, true, Optional.of(B), 99)),
                 golden(S2C.RadarScope.TYPE, S2C.RadarScope.CODEC, new S2C.RadarScope(Q, 2000, 1200, 2, 6, List.of(
                         new S2C.Blip(-150.5f, 300.25f, 45f, 1, S2C.Blip.HOSTILE | S2C.Blip.ENGAGED)))),

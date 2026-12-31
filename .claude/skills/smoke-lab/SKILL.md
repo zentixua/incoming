@@ -46,5 +46,5 @@ There the lines come each second; in any game one a second while an event is you
   since included, so judge by the first strike's first seconds) means lost, unless `settled` or `dispersed` has it. Else `sight`, percent of the view covered by all the solver holds / by what stands
   before the world / by the picture: the second far under the first is a wrong depth, the third under the second is not drawn, and `missing` counts such rays.
 - `born` (and `raised`) = `matter` + `settled` + `dispersed`, soot/fine dust; `missing`: what that leaves out, a fault from 1 % on. `dispersed` is what could no longer be seen, and what went over a border no brick was beside.
-- `refused`: no slot was left; `read`: how old the allocator's reading is; `RUNAWAY`: matter was made, or the air stays faster than a source drives it.
+- `refused`: no slot was left; `read`: how old the allocator's reading is; `RUNAWAY`: matter was made, or the air stays faster than a source drives it; `SPOILT`: the card's memory was not as the engine left it (its words and whether the smoke was lost stand there), a fault of the driver or of another mod.
 - Do not add `-Dincoming.nukeDiag=true` to look for a fault of timing: it reads whole textures back each second and so waits for the card.

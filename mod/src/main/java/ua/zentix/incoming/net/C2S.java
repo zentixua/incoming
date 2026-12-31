@@ -152,7 +152,7 @@ public final class C2S {
         }
     }
 
-    /** Remote cancel: stop player's own strikes ({@code ServerActions.recall}). */
+    /** Remote cancel: stop player's own strikes ({@code StandDown.recall}). */
     public record Clear() implements CustomPacketPayload {
         public static final Type<Clear> TYPE = new Type<>(Incoming.id("clear"));
         public static final StreamCodec<ByteBuf, Clear> CODEC = StreamCodec.unit(new Clear());
@@ -221,18 +221,7 @@ public final class C2S {
          */
         public static final int PER_TICK = 12;
         public static final Type<VoxyStale> TYPE = new Type<>(Incoming.id("voxy_stale"));
-        public static final StreamCodec<ByteBuf, VoxyStale> CODEC = StreamCodec.of(
-                (buf, v) -> {
-                    ByteBufCodecs.VAR_INT.encode(buf, v.chunks.length);
-                    for (long c : v.chunks) buf.writeLong(c);
-                },
-                buf -> {
-                    int n = ByteBufCodecs.VAR_INT.decode(buf);
-                    if (n < 0 || n > MAX) throw new io.netty.handler.codec.DecoderException("voxy_stale: " + n + " chunks");
-                    long[] c = new long[n];
-                    for (int i = 0; i < n; i++) c[i] = buf.readLong();
-                    return new VoxyStale(c);
-                });
+        public static final StreamCodec<ByteBuf, VoxyStale> CODEC = StreamCodecs.chunks(MAX).map(VoxyStale::new, VoxyStale::chunks);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

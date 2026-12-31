@@ -29,7 +29,7 @@ final class Waves {
     /** A piece of a wave's map: its place in it, and when the front first touches it and leaves its last corner. */
     /** Ways out from a burst by which its front's way over water is known, and those the picture is told of. */
     private static final int WAYS = 128; static final int SHOWN = 128;
-    private record Piece(int i, int j, double from, double until) {}
+    record Piece(int i, int j, double from, double until, boolean near) {}
 
     static final class Wave {
         final Front law; final float x, z, outer, cell, uneven;
@@ -39,9 +39,15 @@ final class Waves {
         double from = Double.NaN;
         /** What it has taken of the dust that lies on its ground once; null: it asks nobody, as one that is only to come. */
         Swept.Share share;
-        final long seed; final int layer, side, piece; final float[] map; final List<Piece> pieces = new ArrayList<>();
+        final long seed; final int layer, side, piece; final float[] map;
+        /** The ground its dust takes, and by cell the level it rests on there, m. */
+        final Country country; final float[] level;
+        /** By piece: 0, not read; 1, read; 2, its level is whole; -1: the front never comes there. */
+        final byte[] done; final List<Piece> pieces = new ArrayList<>();
         /** Pieces read so far: they are in the front's order. */
         int read;
+        /** Height of the ground at the burst, m: that of what is not read yet. */
+        private float bare;
         /** What a piece's cells have whatever the ground is, by its place among the pieces: another thread works it out ahead. */
         final java.util.concurrent.atomic.AtomicReferenceArray<float[]> ahead; volatile boolean over;
 
@@ -61,11 +67,14 @@ final class Waves {
         Wave(Front law, float x, float z, double since, double age, float uneven, long seed, int layer, int side) {
             this.law = law; this.x = x; this.z = z; this.since = since; this.age = age; this.uneven = uneven; this.seed = seed; this.layer = layer; this.side = side;
             piece = side == LARGE ? 8 : 16;       // a large map's cells are asked at many points
-            outer = (float) law.outer(); cell = 2 * outer / side; map = new float[side * side * 4];
+            outer = (float) law.outer(); cell = 2 * outer / side; map = new float[side * side * 4]; level = new float[side * side]; country = new Country(side, cell, at(law, law.top(), outer / 4)); done = new byte[side / piece * (side / piece)]; java.util.Arrays.fill(done, (byte) -1); double early = 1.42 * (country.reach() + piece);
             for (int j = 0; j < side; j += piece) for (int i = 0; i < side; i += piece) {
                 double x0 = i * cell - outer, z0 = j * cell - outer, w = piece * cell;
                 double near = Math.hypot(Math.max(Math.max(x0, -x0 - w), 0), Math.max(Math.max(z0, -z0 - w), 0)) - cell, far = Math.hypot(Math.max(Math.abs(x0), Math.abs(x0 + w)), Math.max(Math.abs(z0), Math.abs(z0 + w)));
-                if (near < outer) pieces.add(new Piece(i, j, at(law, law.arrival(), near), at(law, law.arrival(), far) + at(law, law.duration(), far)));
+                double comes = at(law, law.arrival(), near);
+                // its level needs the ground far ahead of the front. Close round the burst that would be a thousand places at once: there it is read as fast as may be, and a level mended while the ball still hides it
+                double begins = at(law, law.arrival(), 0), full = at(law, law.arrival(), near - early * cell), soon = begins + .4 * (comes - begins); boolean close = near < 1.5 * early * cell; comes = Math.min(comes, Math.max(full, soon));
+                if (near < outer) { done[j / piece * (side / piece) + i / piece] = 0; pieces.add(new Piece(i, j, comes, at(law, law.arrival(), far) + at(law, law.duration(), far), close)); }
             }
             pieces.sort(java.util.Comparator.comparingDouble(Piece::from));
             ahead = new java.util.concurrent.atomic.AtomicReferenceArray<>(pieces.size()); java.util.concurrent.ForkJoinPool.commonPool().execute(this::shapes);
@@ -97,6 +106,13 @@ final class Waves {
         }
         private static float mix(float a, float b, float f) { return a + (b - a) * f; }
 
+        /** So many pieces on each side a piece's level waits for. */
+        int waits() { return (country.reach() + piece - 1) / piece; }
+        boolean whole(int i, int j) { int n = side / piece, far = waits(); for (int b = Math.max(j - far, 0); b <= Math.min(j + far, n - 1); b++) for (int a = Math.max(i - far, 0); a <= Math.min(i + far, n - 1); a++) if (done[b * n + a] == 0) return false; return true; }
+
+        /** The level its dust rests on in a cell of its map, m, as the card has it ({@code land} in {@code waves.glsl}); before its piece is read, the ground at the burst. */
+        float land(int i, int j) { return level[j * side + i]; }
+
         /** Age at which the front meets the next piece not read yet. */
         double next() { return read < pieces.size() ? pieces.get(read).from : Double.POSITIVE_INFINITY; }
 
@@ -111,14 +127,14 @@ final class Waves {
 
     private final List<Wave> waves = new ArrayList<>(), coming = new ArrayList<>();
     private final boolean[] taken = new boolean[MOST + FEW];
-    private final int map, large, course;
+    private final int map, large, course, land, lands;
     private final float[] place = new float[4 * MOST], age = new float[4 * MOST], kinds = new float[4 * KINDS];
 
     private final MatterStream stream;
 
     Waves(MatterStream stream) {
         this.stream = stream;
-        map = texture(SIDE, SIDE, MOST); large = texture(LARGE, LARGE, FEW); course = texture(NODES, 2, MOST + FEW);
+        map = texture(SIDE, SIDE, MOST); large = texture(LARGE, LARGE, FEW); course = texture(NODES, 2, MOST + FEW); land = heights(SIDE, MOST); lands = heights(LARGE, FEW);
     }
 
     private static int texture(int w, int h, int d) {
@@ -127,7 +143,14 @@ final class Waves {
         return t;
     }
 
-    void close() { for (Wave w : waves) w.over = true; for (Wave w : coming) w.over = true; MatterGl.free(map, large, course); }
+    /** The ground of the banks ({@link Country}), that the card itself mixes between its places: halves are fine for that, a height is told from the burst's. */
+    private static int heights(int side, int d) {
+        int target = GL30C.GL_TEXTURE_2D_ARRAY, t = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_RG16F, (long) side * side * d); GL11C.glBindTexture(target, t); GL42C.glTexStorage3D(target, 1, GL30C.GL_RG16F, side, side, d);
+        GL11C.glTexParameteri(target, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_LINEAR); GL11C.glTexParameteri(target, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_LINEAR);
+        GL11C.glTexParameteri(target, GL11C.GL_TEXTURE_WRAP_S, org.lwjgl.opengl.GL12C.GL_CLAMP_TO_EDGE); GL11C.glTexParameteri(target, GL11C.GL_TEXTURE_WRAP_T, org.lwjgl.opengl.GL12C.GL_CLAMP_TO_EDGE); return t;
+    }
+
+    void close() { for (Wave w : waves) w.over = true; for (Wave w : coming) w.over = true; MatterGl.free(map, large, course, land, lands); }
 
     /** A wave of a burst over ({@code x}, {@code z}), {@code age} s old at engine time {@code now}. The newest wins where too many run at once. */
     Wave add(Front law, float x, float z, double now, double age, float uneven, long seed) { return add(law, x, z, now, age, uneven, seed, Double.NaN); }
@@ -214,21 +237,43 @@ final class Waves {
         for (int i = 0; i < 4; i++) w.cross(ground, Math.hypot((p.i + (i & 1) * side) * w.cell - w.outer, (p.j + (i >> 1) * side) * w.cell - w.outer));
         for (int j = 0; j < side; j++) for (int i = 0; i < side; i++) {
             float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * side + i) * 4; double r = Math.hypot(dx, dz);
-            if (r >= w.outer) m[k] = ground.height(w.x + dx, w.z + dz);
+            int c = (p.j + j) * w.side + p.i + i; if (r >= w.outer) m[k] = w.country.floor[c] = ground.height(w.x + dx, w.z + dz);
             else {
-                Patch g = patch(ground, w.law, w.x, w.from, w.z, w.share, w.x + dx, w.z + dz, w.cell, r, w.open(dx, dz)); m[k] = g.height + UNDER * Math.round(g.height - g.low); float u = s[k / 2];
+                Patch g = patch(ground, w.law, w.x, w.from, w.z, w.share, w.x + dx, w.z + dz, w.cell, r, w.open(dx, dz)); w.country.floor[c] = g.floor; m[k] = g.height + UNDER * Math.round(g.height - g.low); float u = s[k / 2];
                 m[k + 1] = g.fine * u; m[k + 2] = g.coarse * u; m[k + 3] = Math.min(s[k / 2 + 1], 999) + 1000 * kind(g.kind);
             }
             System.arraycopy(m, k, w.map, ((p.j + j) * w.side + p.i + i) * 4, 4);
         }
-        upload(w.side == LARGE ? large : map, p.i, p.j, side, side, w.side == LARGE ? w.layer - MOST : w.layer, m);
+        upload(w.side == LARGE ? large : map, p.i, p.j, side, side, w.side == LARGE ? w.layer - MOST : w.layer, m); settle(w, p);
     }
+
+    /** The ground under the banks, of a piece read, when all is that its level goes by: before the front comes. Close round the burst that may be too late, and it has one by what is read by then. */
+    private void settle(Wave w, Piece p) {
+        w.done[p.j / w.piece * (w.side / w.piece) + p.i / w.piece] = 1; if (p.near) lay(w, p.i, p.j); int n = w.side / w.piece, far = w.waits(), pi = p.i / w.piece, pj = p.j / w.piece;
+        for (int j = Math.max(pj - far, 0); j <= Math.min(pj + far, n - 1); j++) for (int i = Math.max(pi - far, 0); i <= Math.min(pi + far, n - 1); i++) if (w.done[j * n + i] == 1 && w.whole(i, j)) { w.done[j * n + i] = 2; lay(w, i * w.piece, j * w.piece); }
+    }
+    private void lay(Wave w, int x, int z) {
+        int n = w.piece; float[] of = w.country.of(x, z, n, w.bare), h = new float[4 * n * n]; for (int k = 0; k < n * n; k++) { h[4 * k] = of[2 * k] - w.bare; h[4 * k + 1] = of[2 * k + 1] - w.bare; w.level[(z + k / n) * w.side + x + k % n] = of[2 * k]; }
+        upload(w.side == LARGE ? lands : land, x, z, n, n, w.side == LARGE ? w.layer - MOST : w.layer, h);
+    }
+
+    /** Whose ground the picture is told of: the front {@link #roll} told of last, and when it draws none, long after it, the one whose dust stands highest by the eye ({@link #tops}). */
+    private @org.jetbrains.annotations.Nullable Wave ground;
+    /** Where that lies ({@code land.glsl}): the burst, across, m; 1 / its map's width, 1/m; its layer in {@link #landOf}; the height it is told from, m. */
+    float[] landAt(double at, float x, float z) {
+        ground = shown; if (ground == null) { double most = 0; for (Wave w : waves) if (w.law.throwing()) { double t = tops(w.law, w.ageAt(at), Math.hypot(x - w.x, z - w.z)); if (t > most) { most = t; ground = w; } } }
+        return ground == null ? new float[5] : new float[]{ground.x, ground.z, 1 / (2 * ground.outer), ground.side == LARGE ? ground.layer - MOST : ground.layer, ground.bare};
+    }
+    int landOf() { return ground == null || ground.side == LARGE ? lands : land; }
 
     /**
      * A wave's map before its first piece: bare ground as high as under the burst. Pieces come as the front does, but a cell astride the front asks for the ground at its far corners too ({@code swept}, wake.csh), and found there
      * what an earlier wave had left in the layer, or what the card's memory held before the engine was made.
      */
     private void blank(Wave w, float height) {
+        w.bare = height; java.util.Arrays.fill(w.level, height); int ground = w.side == LARGE ? lands : land, at = w.side == LARGE ? w.layer - MOST : w.layer;
+        if (org.lwjgl.opengl.GL.getCapabilities().glClearTexSubImage != 0) ARBClearTexture.glClearTexSubImage(ground, 0, 0, 0, at, w.side, w.side, 1, GL11C.GL_RGBA, GL11C.GL_FLOAT, new float[4]);
+        else for (int j = 0; j < w.side; j += w.piece) upload(ground, 0, j, w.side, w.piece, at, new float[w.side * w.piece * 4]);
         int t = w.side == LARGE ? large : map, layer = w.side == LARGE ? w.layer - MOST : w.layer;
         if (org.lwjgl.opengl.GL.getCapabilities().glClearTexSubImage != 0) { ARBClearTexture.glClearTexSubImage(t, 0, 0, 0, layer, w.side, w.side, 1, GL11C.GL_RGBA, GL11C.GL_FLOAT, new float[]{height, 0, 0, 0}); return; }
         float[] row = new float[w.side * w.piece * 4]; for (int i = 0; i < row.length; i += 4) row[i] = height;
@@ -245,8 +290,8 @@ final class Waves {
     /** What stands higher over half of its cell than a house does not raise the cell's height, m; ground less far under it has no layer of its own. */
     private static final float HOUSE = 12;
 
-    /** The ground of one cell of a wave's map: its mean height without its towers, its lowest where that is far down, the dust a square metre of it gives, and the dust of the kind that gives most of it. */
-    record Patch(float height, float low, float fine, float coarse, Dust kind) {}
+    /** The ground of one cell of a wave's map: its mean height without its towers, its lowest where that is far down, the height half of it lies under (of a street's cell the street, on a slope the middle), the dust a square metre of it gives, and the dust of the kind that gives most of it. */
+    record Patch(float height, float low, float floor, float fine, float coarse, Dust kind) {}
 
     /** A cell is wider than a house: asked at one point, a lone house would give the dust of its cell's whole width, or none. Far off one point must do. */
     static Patch patch(MatterBlocks ground, Front law, float x, float z, float cell, double r) { return patch(ground, law, 0, Double.NaN, 0, null, x, z, cell, r, 0); }
@@ -272,7 +317,7 @@ final class Waves {
             else if (share != null && once > 0 && a.fine() > 0) { double finds = share.take(ground, kinds[k], x, (float) height, z, cell, a.fine(), once) / a.fine(); if (finds < 1) { f *= finds; c *= finds; } }
             fine += f; coarse += c; if (f + c > most) { most = f + c; kind = kinds[k]; }
         }
-        return new Patch((float) height, height - heights[0] > HOUSE ? heights[0] : (float) height, (float) fine, (float) coarse, open > .5 && law.water() != null && (kind == law.water().kind() || !known) ? law.water().spray() : law.dust(kind));
+        return new Patch((float) height, height - heights[0] > HOUSE ? heights[0] : (float) height, heights[(n * n - 1) / 2], (float) fine, (float) coarse, open > .5 && law.water() != null && (kind == law.water().kind() || !known) ? law.water().spray() : law.dust(kind));
     }
 
     private static double at(Front law, double[] v, double at) {
@@ -314,7 +359,7 @@ final class Waves {
 
     boolean running() { return !waves.isEmpty(); }
 
-    /** A front that throws comes later in places, by at most this part of the time its wind blows ({@code thrown.glsl}, {@code late}). */
+    /** The dust of a front that throws comes after its wind and is filled up to its height by at most this part of the time the wind blows ({@code thrown.glsl}, {@code comes}, {@code filled}; est., with room). */
     private static final double LATE = .8;
     /** How long the wind behind it carries and whirls the air, in parts of that time ({@code hurl.csh}). */
     private static final double BLOWS = 3.2;
@@ -350,13 +395,31 @@ final class Waves {
     /** Seconds of its own clock between a front of that age and its passing a place {@code off} m from its middle, coming or gone by. By its arrival, not by its speed of now: a front just born runs many times as fast. */
     static double away(Front law, double off, double age) { return Math.abs(law.passes(Math.min(off, law.outer())) - age); }
 
-    private static float @org.jetbrains.annotations.Nullable [] roll(Wave of, double at, MatterBlocks ground, float x, float z) {
-        if (of.ageAt(at) <= 0 || of.ageAt(at) >= of.law.arrival()[of.law.arrival().length - 1]) return null;
-        double[] when = of.law.arrival(), r = of.law.r(); double age = of.ageAt(at); int i = 1; while (when[i] < age) i++; double v = (r[i] - r[i - 1]) / Math.max(when[i] - when[i - 1], 1e-6), out = r[i] - v * (when[i] - age); if (out <= r[0] || at(of.law, of.law.up(), out) <= 0) return null;
-        double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) (out - DUSTY * v * at(of.law, of.law.duration(), out)), (float) (v * pace(of.rate)), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f)), 0, (float) (.25 * of.law.outer()), (float) at(of.law, of.law.top(), .25 * of.law.outer())};
+    /** Crest of 15 kt a quarter of the way out, m: the lumps of a burst up to that are of one size ({@code rolling.glsl}). */
+    private static final double USUAL = 19;
+
+    /** What the law of the bank asks the same for a whole picture ({@code SCALE}, {@code GREATER_}, {@code FROM_} in {@code rolling.glsl}): of a front {@link #roll} told of, for an eye at {@code x}, {@code z}. */
+    static float[] scales(float[] roll, float x, float z) {
+        double k = roll[4] / 25., root = Math.sqrt(roll[8]), g = Math.max(roll[8] / USUAL, 1), dx = x - roll[0], dz = z - roll[1], far = Math.hypot(dx, dz), by = Math.max(far, 1);
+        return new float[]{(float) k, (float) (1 / k), (float) root, (float) g, (float) (1 / (root * Math.pow(g, .25))), (float) (root * Math.sqrt(g)), (float) (dx / by), (float) (dz / by), (float) far, 1 / roll[3]};
     }
 
-    /** Whether the ring of a front that throws is within {@code reach} m of a place between two engine times: it is there from the front's coming on for a part of its wind ({@code LATEST}, {@code LASTS}). */
+    /**
+     * How far the law still draws the bank for an eye {@code off} m from the burst, 0 to 1. While the front comes and goes by it does. Then the eye stands in dust the matter holds by the same law, and of the drawn bank it saw nothing more
+     * than a ruled pale strip along the horizon, at twice the price of the picture. By the time its wind blows there: the dust of a greater burst takes longer to come to rest.
+     */
+    static float holds(Front law, double off, double age) {
+        if (off >= law.outer()) return 1; double by = law.passes(off), rest = 1 + by - law.arrivalAt(off), x = Math.clamp((age - by - rest) / (1.5 * rest), 0, 1); return (float) (1 - x * x * (3 - 2 * x));
+    }
+
+    private static float @org.jetbrains.annotations.Nullable [] roll(Wave of, double at, MatterBlocks ground, float x, float z) {
+        float holds = holds(of.law, Math.hypot(x - of.x, z - of.z), of.ageAt(at)); if (holds <= 0) return null;
+        if (of.ageAt(at) <= 0 || of.ageAt(at) >= of.law.arrival()[of.law.arrival().length - 1]) return null;
+        double[] when = of.law.arrival(), r = of.law.r(); double age = of.ageAt(at); int i = 1; while (when[i] < age) i++; double v = (r[i] - r[i - 1]) / Math.max(when[i] - when[i - 1], 1e-6), out = r[i] - v * (when[i] - age); if (out <= r[0] || at(of.law, of.law.up(), out) <= 0) return null;
+        double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) (out - DUSTY * v * at(of.law, of.law.duration(), out)), (float) (v * pace(of.rate)), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f)), 0, (float) (.25 * of.law.outer()), (float) at(of.law, of.law.top(), .25 * of.law.outer()), holds};
+    }
+
+    /** Whether the ring of a front that throws is within {@code reach} m of a place between two engine times: it is there from the front's coming on for a part of its wind ({@code thrown.glsl}, {@code comes}). */
     boolean over(double from, double to, float x, float z, double reach) {
         for (Wave w : waves) if (w.law.throwing() && over(w.law, w.ageAt(from), w.ageAt(to), Math.hypot(x - w.x, z - w.z), reach)) return true; return false;
     }
@@ -367,6 +430,17 @@ final class Waves {
 
     /** Whether any front told of throws the air, now or later. */
     boolean throwing() { for (Wave w : waves) if (w.law.throwing()) return true; return false; }
+
+    /** The level the dust of the front that comes to a place first, or came last, rests on there, m; NaN: none throws, or its level is not final there yet. */
+    double level(double at, float x, float z) {
+        double soonest = 0, level = Double.NaN;
+        for (Wave w : waves) {
+            int i = (int) Math.floor((x - w.x + w.outer) / w.cell), j = (int) Math.floor((z - w.z + w.outer) / w.cell);
+            if (!w.law.throwing() || i < 0 || j < 0 || i >= w.side || j >= w.side || w.done[j / w.piece * (w.side / w.piece) + i / w.piece] != 2) continue;
+            double off = away(w.law, Math.hypot(x - w.x, z - w.z), w.ageAt(at)); if (Double.isNaN(level) || off < soonest) { soonest = off; level = w.land(i, j); }
+        }
+        return level;
+    }
 
     /** How high the dust of the fronts round a place ends, m over the ground, at engine time {@code at} ({@link #tops}); 0: none has come near. */
     float tops(double at, float x, float z) {
@@ -433,8 +507,8 @@ final class Waves {
                 if (a > w.ageAt(until) || a + (thrown ? 1 + LATE : 1) * at(w.law, w.law.duration(), r) < w.ageAt(from)) continue;
                 // one patch may ask for many bricks, and each of them for the blocks where it is
                 if (one && enough.getAsBoolean()) { roomed = n - 1; celled = c; return false; }
-                one = true; float under = (float) Math.floor(w.map[k] / UNDER + .5f), y = w.map[k] - UNDER * under, top = w.map[k + 3] % 1000, depth = w.map[k + 1] + w.map[k + 2];
-                e.roomAt(w.x + dx, y, w.z + dz, w.cell, top, depth, thrown); if (under > .5f * top) e.roomAt(w.x + dx, y - under, w.z + dz, w.cell, top, depth, thrown);
+                one = true; float under = (float) Math.floor(w.map[k] / UNDER + .5f), y = w.map[k] - UNDER * under, top = w.map[k + 3] % 1000, depth = w.map[k + 1] + w.map[k + 2], over = thrown ? Math.max(w.land(i, j) - y, 0) : 0;
+                e.roomAt(w.x + dx, y, w.z + dz, w.cell, top, depth, thrown, over); if (under > .5f * top) e.roomAt(w.x + dx, y - under, w.z + dz, w.cell, top, depth, thrown, over + (thrown ? under : 0));
                 if (e.cramped()) { roomed = celled = 0; return true; }
             }
         }
@@ -448,10 +522,10 @@ final class Waves {
         MatterGl.read(9, noise); int n = 0;
         for (Wave w : waves) {
             place[4 * n] = w.x; place[4 * n + 1] = w.z; place[4 * n + 2] = w.outer; place[4 * n + 3] = w.layer;
-            age[4 * n] = (float) (w.ageAt(from)); age[4 * n + 1] = (float) (w.ageAt(until)); n++;
+            age[4 * n] = (float) (w.ageAt(from)); age[4 * n + 1] = (float) (w.ageAt(until)); age[4 * n + 2] = w.bare; n++;
         }
         GL20C.glUniform4fv(q.at("KIND"), kinds);
         GL20C.glUniform4fv(q.at("WAT"), place); GL20C.glUniform4fv(q.at("WAGE"), age); q.i("WAVES", n);
-        int unit = 5; for (int t : new int[]{map, course, large}) { GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + unit++); GL11C.glBindTexture(GL30C.GL_TEXTURE_2D_ARRAY, t); }
+        int unit = 5; for (int t : new int[]{map, course, large}) MatterGl.reads(unit++, t); MatterGl.reads(13, land); MatterGl.reads(14, lands);
     }
 }

@@ -39,6 +39,9 @@ public final class MatterLab {
             Light l = new Light(norm(x, y, z), sun, sky, horizon, exposure); ALL.put(name, l); return l;
         }
 
+        /** The same to an eye dazzled by a ball: so much of all its light. */
+        Light dimmed(float by) { return new Light(to, times(sun, by), times(sky, by), times(horizon, by), exposure); }
+        private static float[] times(float[] of, float by) { return new float[]{of[0] * by, of[1] * by, of[2] * by}; }
         static Light of(String name) { return Objects.requireNonNull(ALL.get(name.toLowerCase(Locale.ROOT)), "no light " + name); }
 
         static final Light DAY = make("day", .45f, .72f, -.53f, new float[]{3.4f, 3.1f, 2.6f}, new float[]{.42f, .52f, .68f}, new float[]{.57f, .62f, .71f}, 1.15f),
@@ -149,12 +152,23 @@ public final class MatterLab {
         return i;
     }
 
+    private int hills; private float highest; /** The hills are not drawn, so nothing hides what stands on them. */ boolean bare;
+    /** The land beyond the box as the picture shows it. */
+    private void hilly() {
+        if (world.hills == null || bare) { GL20C.glUniform4f(at("HILLY"), 0, 0, 0, 0); return; } int n = 2048; float half = 6000, x = world.x0 + world.nx / 2f, z = world.z0 + world.nz / 2f;
+        if (hills == 0) {
+            var h = BufferUtils.createFloatBuffer(n * n); highest = -1e9f; for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { float v = world.hills.applyAsInt(Math.round(x - half + (i + .5f) * 2 * half / n), Math.round(z - half + (j + .5f) * 2 * half / n)); h.put(v); highest = Math.max(highest, v); } h.flip();
+            hills = picture(GL30C.GL_R32F, n, n); GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, 0, n, n, GL11C.GL_RED, GL11C.GL_FLOAT, h);
+        }
+        GL13C.glActiveTexture(GL13C.GL_TEXTURE3); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, hills); GL20C.glUniform4f(at("HILLY"), x, z, half, highest + 1);
+    }
+
     private void scene(int pass, float ex, float ey, float ez, float[] rays) {
         GL20C.glUseProgram(program); GL20C.glUniform1i(at("PASS"), pass); GL20C.glUniform2f(at("ENDS"), ends, blind ? 1 : 0); GL20C.glUniform3f(at("EYE"), ex, ey, ez); GL20C.glUniform3fv(at("SUN"), light.to); GL20C.glUniform3fv(at("TURF"), turf); GL20C.glUniform3fv(at("SUNC"), light.sun); GL20C.glUniform3fv(at("SKYC"), light.sky); GL20C.glUniform3fv(at("HOR"), light.horizon); GL20C.glUniform1f(at("EXPO"), light.exposure);
         if (ball != null) { GL20C.glUniform4f(at("BALL"), ball.x(), ball.y(), ball.z(), ball.radius()); GL20C.glUniform3f(at("BALLC"), ball.r(), ball.g(), ball.b()); } else GL20C.glUniform4f(at("BALL"), 0, 0, 0, 0);
-        GL20C.glUniform3f(at("LO"), world.x0, world.floor, world.z0); GL20C.glUniformMatrix4fv(at("RAYS"), false, rays); GL20C.glUniform4f(at("PIX"), width, height, 0, 0);
+        GL20C.glUniform1f(at("GROUND"), world.plain); GL20C.glUniform4fv(at("LAKE"), world.lake); GL20C.glUniform3f(at("LO"), world.x0, world.floor, world.z0); GL20C.glUniformMatrix4fv(at("RAYS"), false, rays); GL20C.glUniform4f(at("PIX"), width, height, 0, 0);
         GL20C.glUniform1i(at("BOXES"), boxes.length / 16); if (boxes.length > 0) GL20C.glUniform4fv(at("BOX"), boxes);
-        MatterGl.read(0, blocks); GL13C.glActiveTexture(GL13C.GL_TEXTURE1); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, screen.picture); GL13C.glActiveTexture(GL13C.GL_TEXTURE2); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, screen.shadow);
+        hilly(); MatterGl.read(0, blocks); GL13C.glActiveTexture(GL13C.GL_TEXTURE1); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, screen.picture); GL13C.glActiveTexture(GL13C.GL_TEXTURE2); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, screen.shadow);
         GL42C.glBindImageTexture(0, colour, 0, false, 0, GL15C.GL_READ_WRITE, GL30C.GL_RGBA16F); GL42C.glBindImageTexture(1, dist, 0, false, 0, GL15C.GL_READ_WRITE, GL30C.GL_R32F); GL42C.glBindImageTexture(2, image, 0, false, 0, GL15C.GL_WRITE_ONLY, GL11C.GL_RGBA8);
         GL43C.glDispatchCompute((width + 7) / 8, (height + 7) / 8, 1); GL42C.glMemoryBarrier(GL42C.GL_ALL_BARRIER_BITS);
     }
@@ -194,6 +208,8 @@ public final class MatterLab {
             case "bodies" -> LabBodies.run(out, settings(args));
             case "rooms" -> LabRooms.run(out, settings(args));
             case "hour" -> { if (!LabHour.run(out, settings(args))) System.exit(1); }
+            case "battle" -> { if (!LabBattle.run(out, settings(args))) System.exit(1); }
+            case "account" -> { if (!LabAccount.run(out, settings(args))) System.exit(1); }
             case "puff" -> LabPuff.run(out, settings(args));
             default -> throw new IllegalArgumentException("the engine's own lab has the scenes examples, bodies and rooms");
         }

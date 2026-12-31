@@ -45,6 +45,9 @@ public final class MatterPass {
         public void close() { its.close(); }
     }
 
+    /** {@link ua.zentix.matter.Matter#level}. */
+    public static double level(double x, double z) { return MatterGame.MATTER.level(x, z); }
+
     /** The engine cannot run here. */
     public static boolean failed() { return MatterGame.MATTER.failed(); }
 
@@ -53,9 +56,6 @@ public final class MatterPass {
         Surroundings.Failure why = OurSurroundings.off != null ? OurSurroundings.off : Card.here().able() ? null : Surroundings.Failure.NO_GL;
         return why == null ? null : OurSurroundings.said(why);
     }
-
-    /** {@link Matter#describe} (the bench reads it once a second). */
-    public static String describe() { return MatterGame.MATTER.describe(); }
 
     /** {@link Matter#drawn}. */
     public static void drawn() { MatterGame.MATTER.drawn(); }

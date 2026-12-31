@@ -29,6 +29,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockWriter;
+import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Craft;
 import ua.zentix.fire.Fires;
 import ua.zentix.incoming.warhead.StrikeWiring;
@@ -71,6 +72,9 @@ public class DebrisEntity extends Entity {
     /** Owner of the strike that threw it (saved): a hit names them as attacker while online ({@link StrikeOwner}). */
     @Nullable
     private UUID owner;
+    /** The strike that threw it: land that refused the strike takes nothing from it either. Unsaved, as is debris in flight. */
+    @Nullable
+    private Cause thrownBy;
     private final IntSet hit = new IntOpenHashSet();
     /** Sleep of a wreck at rest on the ground (server and client, unsaved): no gravity or move while its support stands. */
     private final Rest rest = new Rest();
@@ -154,6 +158,12 @@ public class DebrisEntity extends Entity {
     public DebrisEntity under(StrikeRules rules, @Nullable UUID owner) {
         this.rules = rules;
         this.owner = owner;
+        return this;
+    }
+
+    /** Thrown by the strike of this event. */
+    public DebrisEntity of(@Nullable Cause strike) {
+        thrownBy = strike;
         return this;
     }
 
@@ -319,14 +329,18 @@ public class DebrisEntity extends Entity {
         boolean replaceable = here.canBeReplaced(new DirectionalPlaceContext(level, pos, Direction.DOWN, ItemStack.EMPTY, Direction.UP));
         boolean supported = state.canSurvive(level, pos) && !FallingBlock.isFree(level.getBlockState(pos.below()));
         if (!replaceable || !supported) return;
-        // claim protection where it lands, attributed to the debris itself (it outlives its strike)
-        if (!Claims.allows(level, new ClaimQuery(level, this,
-                ModDamageTypes.source(level, ModDamageTypes.DEBRIS, this, null), position()), pos)) return;
+        if (!may(level, pos)) return;
         if (state.hasProperty(BlockStateProperties.WATERLOGGED) && level.getFluidState(pos).getType() == Fluids.WATER) {
             state = state.setValue(BlockStateProperties.WATERLOGGED, true);
         }
         BlockState lies = state;
         BlockWriter.logged(level, pos, () -> StrikeWiring.cause(rules, owner, getType()), () -> level.setBlock(pos, lies, 3));
+    }
+
+    /** Claim protection where it lands, attributed to the debris itself (it outlives its strike). */
+    private boolean may(ServerLevel level, BlockPos pos) {
+        return (thrownBy == null || !BlockWriter.of(level, thrownBy).closed(pos))
+                && Claims.allows(level, new ClaimQuery(level, this, ModDamageTypes.source(level, ModDamageTypes.DEBRIS, this, null), position()), pos);
     }
 
     /**
@@ -338,7 +352,7 @@ public class DebrisEntity extends Entity {
         for (Direction d : DIRECTIONS) {
             BlockPos n = pos.relative(d);
             if (!level.getBlockState(n).isFlammable(level, n, d.getOpposite())) continue;
-            if (!Claims.allows(level, new ClaimQuery(level, this, ModDamageTypes.source(level, ModDamageTypes.DEBRIS, this, null), position()), n)) continue;
+            if (!may(level, n)) continue;
             Fires.light(level, n, StrikeWiring.cause(rules, owner, getType()));
             return;
         }

@@ -5,7 +5,7 @@ uniform mat4 PallBalls;
 uniform mat4 PallBallLight;
 // ceiling of each one's light, 0: none
 uniform vec4 BallHeld;
-// the dust of each one's wave (UnderDust): how far its edge is from ground zero, length behind it where the wind still lifts, optical depth from above, top; height of the ground at the eye from it
+// the dust of each one's wave (UnderDust): how far its edge is from ground zero, length behind it where the wind still lifts, optical depth from above, top; height of the ground at the eye from it, or of the level the dust rests on there (NukePall)
 uniform mat4 BallDust;
 uniform float BallGround;
 // how the lit frame is brought to the screen, of the day (NukeLight.day): x, by the film curve of a shader pack that drew it (packLit); y, its bright end drawn together (ballShown). 0 by night and with the flash switched off

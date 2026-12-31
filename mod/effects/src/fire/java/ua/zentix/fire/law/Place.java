@@ -8,6 +8,11 @@ public interface Place {
     /** Null: not known now (its chunk is not ready). The fire waits at such a place and goes on when it is. */
     @Nullable Stuff at(int x, int y, int z);
 
+    /** Whether {@link #at} answers here now: a whole column does or does not. */
+    default boolean ready(int x, int z) {
+        return at(x, 0, z) != null;
+    }
+
     /** Whether rain that falls would reach the open air here: not in a desert. */
     default boolean rains(int x, int y, int z) {
         return true;
@@ -21,5 +26,17 @@ public interface Place {
     /** One number for a place, as {@code BlockPos.asLong}. */
     static long key(int x, int y, int z) {
         return (x & 0x3FFFFFFL) << 38 | (z & 0x3FFFFFFL) << 12 | y & 0xFFFL;
+    }
+
+    static int x(long key) {
+        return (int) (key >> 38);
+    }
+
+    static int y(long key) {
+        return (int) (key << 52 >> 52);
+    }
+
+    static int z(long key) {
+        return (int) (key << 26 >> 38);
     }
 }

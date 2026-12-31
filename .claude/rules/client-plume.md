@@ -59,13 +59,13 @@ Flame, thrust, hot nozzle, spent boosters and the trail; how its smoke is drawn:
 - The trail goes along nozzle path points (`FarFlightView`, law `fx/plume/TrailModel`), not puffs; everything
   age-independent is computed at the point's birth (a frame walks thousands). One world wind (`base/api/Wind`, client
   `fx/ClientAir`); place correction `base/api/LocalWind` per 4-block cell, base from the source itself
-  (`ClientAir.site(x, y, z)`): blast clouds and fire trails take it, projectile debris does not.
+  (`ClientAir.site(x, y, z, air)`): blast clouds and fire trails take it, projectile debris does not.
 - The ground's share of a launch (`fx/smoke/LaunchJet`, Papanicolaou–List, a ramp, only while the booster burns) is the engine's
   matter (`MatterGame.jet`: smoke, heat, push, the dust of the pad); the trail keeps the rest, with the pad's dust in what hangs of the jet that strikes it (`LaunchJet.columnDust`): clean, the column's foot stood in the shade as a grey-blue veil in a brown cloud. The jet column to the ground
   (`LaunchJet.column`) is laid after the jet leaves the ground (else empty below ~38 m), rises linearly by heat (not physical; else
   folds).
 - Break-up is the law's (`TrailModel.torn`, intact while τ₀ ≥ `INTACT`; beside the engine's part also `FarFlightView.handed`). A ball behind a trail over 16-48 m wide lights its far side only
-  (`balls`, `fx_balls.glsl`): an ICBM's column shone pink all over before its own strike.
+  (`tubeBalls`, `fx.fsh`): an ICBM's column shone pink all over before its own strike.
 - Shahed-136 and cruise-missile trails only while the booster burns (`FarLookTest`). Matter nearer the nozzle than the
   torch is still flame (`TrailModel.emerged`, by path flown). Matter per metre is the real flow over the real path
   (`Trail.inverseSpeed`, `FarFlightViewTest.gradTrailCoversTheRealBurnPath`); the Grad's burnout section is laid at game

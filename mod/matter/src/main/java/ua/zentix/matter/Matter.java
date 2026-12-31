@@ -101,6 +101,8 @@ public final class Matter {
         private final MatterSource source; private final Vec3 at; private final double ground; private double born; private final long seed; private final @Nullable ClientLevel level = level();
         /** Age now, s, where the event has a clock of its own; NaN when it has forgotten it. */
         private @Nullable DoubleSupplier clock;
+        /** What its clock said last, s, and the air's then; NaN: not asked yet. */
+        private double told = Double.NaN, toldAt;
         private @Nullable DoubleUnaryOperator burning;
         private @Nullable DoubleFunction<Front> left;
         private Glow[] glow = {};
@@ -549,6 +551,9 @@ public final class Matter {
     /** What a tick gives to that, ns. */
     private static final long LOOKS = 2_000_000;
 
+    /** Height a great front's dust rests on at a place of the world, that of the low ground round it: hills higher than its layer stand out of it; NaN: no front has come near. */
+    public double level(double x, double z) { return engine == null ? Double.NaN : engine.level((float) (x - originX), (float) (z - originZ)); }
+
     static int origin(double eye) { return (int) Math.floor(eye / 1024) * 1024; }
 
     /** The player wanted no matter at the last client tick. */
@@ -592,7 +597,9 @@ public final class Matter {
     private void leave(@Nullable ClientLevel to) { free("another world"); swept.forget(); world = to; barred = false; }
 
     /** Time of the matter as the frame shows it, s: the air's clock, which stands still with the world. */
-    double shownAt() { return start + engine.picture.at(); }
+    double shownAt() { return start - stood + engine.picture.at(); }
+    /** So long in all the engine's time stood still while the air's went on ({@link #apart}), s: to the picture nothing happened then. */
+    private double stood;
 
     /** Checks: matter is there and every step of it is taken, however slow: the sandbox moves the game by frames. */
     public boolean exact() { return EXACT && any(); }
@@ -979,7 +986,7 @@ public final class Matter {
     private double spell; private boolean working;
 
     /** The longest step, s, and the cells of its own the fastest air may cross in one: to two of them the transport is as exact as in short ones ({@code docs/design/matter-engine.md}, section 1). */
-    private static final double LONGEST_STEP = .4, CROSSES = 2;
+    static final double LONGEST_STEP = .4; private static final double CROSSES = 2;
 
     /** The longest where the frames share its works, s: a new solution comes no later than they show it by themselves. */
     static final double SHARED = .25;
@@ -1031,6 +1038,8 @@ public final class Matter {
 
     /** Length of the last step looked at, s. */
     private float taken = STEP;
+    /** Checks: every ordinary step is so long, s, whatever is in the air; 0: as this class says. */
+    float held;
 
     /** The air's time at which the step under way was begun; the moment of this frame, engine time. */
     private double begunAt, moment;
@@ -1091,15 +1100,41 @@ public final class Matter {
     /** It went on unseen since the last frame: that one's length tells nothing of how fast the game draws. */
     private boolean away;
 
+    /** So often, each time within half a minute of the last, the smoke begins anew for a card that lost its memory. */
+    static final int OFTEN = 3; private int losses; private long lostAt;
+
+    /** The engine is never set farther ahead of the clock than this, s: a burst's clock that had gone on a frame before the air's would else hold it there for as long. */
+    private static final double LEADS = 1;
+
+    /**
+     * How much more of the air's time has gone by since the last frame, s, than of the youngest great burst's, which has a clock of its own. By so much the engine's time stands still: it is the burst's. A client that stood still is told at once how long, but the burst comes up to that
+     * little by little. The engine crossed those seconds with a burst that had not begun yet by its own clock, nothing held its hot gas to its law, and it shot up as a column out of the ball ({@code run.sh clocks}).
+     */
+    private double apart(double now) {
+        double least = Double.POSITIVE_INFINITY, by = 0;
+        for (Event s : events) {
+            double own = s.clock == null ? Double.NaN : s.clock.getAsDouble(); if (s.vast && !Double.isNaN(s.given) && !Double.isNaN(own) && !Double.isNaN(s.told) && own < least) { least = own; by = now - s.toldAt - (own - s.told); }
+            s.told = own; s.toldAt = now;
+        }
+        return by;
+    }
+
     /** Brings the matter to this frame's moment, or, not {@code seen}, to a tick's of a client that draws none. */
     void advance(ClientLevel level, Vec3 eye, float partial, boolean seen) {
         if (world != level) {      // another dimension: its matter stays there
             leave(level);
             if (events.isEmpty()) return;
         }
+        // the card lost its memory: what still burns gives its smoke again from the next frame on, what is over is gone. The pictures of the frames before are spoilt as well
+        if (engine != null && engine.lost) {
+            long at = System.nanoTime(); losses = at - lostAt < 30_000_000_000L ? losses + 1 : 1; lostAt = at; LOG.warn("{}", engine.spoilt);
+            if (losses > OFTEN) { MatterEngine.unmarked = true; LOG.warn("[matter] spoilt {} times in a row: this is no accident, what the card gives back is not judged any more", losses); }
+            pass.release(); again(); return;
+        }
+        if (engine != null && engine.spoilt != null) { LOG.warn("{}", engine.spoilt); engine.spoilt = null; }
         // a leap across the world: the origin stays while matter is there, and so far from it a float has steps of centimetres
         if (engine != null && !idle && far(eye.x - originX, eye.z - originZ)) { drop(s -> far(s.at.x - eye.x, s.at.z - eye.z)); again(); }
-        double now = around.now(partial); swept.at(now); meet(now, seen);
+        double now = around.now(partial), apart = apart(now); if (engine != null && !idle) { double by = Math.min(apart, Math.max(now + LEADS - start - engine.end(), 0)); start += by; stood += by; lastNow += Math.max(by, 0); } swept.at(now); meet(now, seen);
         // a joiner's events come over many ticks: one that should have given its matter before the unseen past has got to begins that past again
         if (past && engine != null && events.stream().anyMatch(s -> Double.isNaN(s.given) && missed(s.source, s.burning != null, s.age(start + engine.end(), now)))) {
             LOG.info("[matter] the past of a cloud begins again at {} s of it: an older event has come", Math.round((engine.end() - pastFrom) * 10) / 10.); afresh();
@@ -1193,6 +1228,7 @@ public final class Matter {
             if (whole && step == STEP && Pairs.begins(now, t + STEP, 0)) step = 2 * STEP;
             // more than that as one too: a step costs the same however long it is, and smoke that is late hangs in the air for longer than it should. A burst's first moments only where they are late already
             if (!EXACT && step == 2 * STEP && events.stream().noneMatch(s -> s.sudden && s.age(t, now) < EARLY) && !past && (single ? !eases && behind > LAG : !early || behind > LAG)) step = (float) longer(Math.min(now + (seen ? STEP : AWAY + STEP) - t, single ? SHARED : LONGEST_STEP), engine.carries());
+            if (held > 0) step = held;
             // ordinary steps that take longer than they bring never make up for what they owe, whatever takes the time: the card, or the thread that prepares them
             if (!past && !EXACT && !crosses && !unbegun && Pairs.begins(now, t, lead)) {
                 if (k == 0) lagging = after && behind > LAG && step < spell ? lagging + 1 : 0; slips |= lagging > 1; double all = seen ? covers(slowly ? Math.min(start + moment, now) : now, t, spell) : now + AWAY + STEP - t;

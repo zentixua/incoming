@@ -122,23 +122,6 @@ final class TrailRaid implements AutoCloseable {
         return n;
     }
 
-    /** The frame's quads' bytes and its tubes' numbers (64-bit FNV). */
-    long fingerprint() throws Exception {
-        Field stage = FxQuads.class.getDeclaredField("stage");
-        stage.setAccessible(true);
-        long data = stage.getLong(quads), h = 0xcbf29ce484222325L;
-        for (long k = 0, n = (long) quads.size() * 4 * FxQuads.VERTEX; k < n; k++) {
-            h ^= MemoryUtil.memGetByte(data + k) & 0xff;
-            h *= 0x100000001b3L;
-        }
-        // a tube's vertices hold only its number: what it is lies beside them
-        Field numbers = FxQuads.class.getDeclaredField("tubes");
-        numbers.setAccessible(true);
-        float[] tubes = (float[]) numbers.get(quads);
-        for (int k = 0, n = quads.tubes() * 20; k < n; k++) h = (h ^ Float.floatToRawIntBits(tubes[k])) * 0x100000001b3L;
-        return h ^ quads.size();
-    }
-
     @Override
     public void close() throws ReflectiveOperationException {
         Field stage = FxQuads.class.getDeclaredField("stage");

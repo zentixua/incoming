@@ -29,7 +29,7 @@
 //   three uniform glowing axial segments (core, flame, tail to Draper point): direct light is exact segment integral
 //   above a face (heatSegment); scattered/reflected light as a sphere at each part's center.
 // - Shadows: blocks occlude direct light — world point to source ray through the block window around the eye
-//   (fx_heat_shadow, HeatPass.blocked; window — Solids): occluder known exactly, on-screen or not. No shadows beyond window.
+//   (fx_heat_shadow, HeatLaws.blocked; window — Solids): occluder known exactly, on-screen or not. No shadows beyond window.
 
 // frame copy (linear sampling) and world distance behind pixel
 uniform sampler2D Sampler0;
@@ -183,7 +183,7 @@ float hazeSeen(float eddy, float speed) {
 }
 
 // Ray inside column: f(t) = a·t² − 2b·t + c < 0 over [t0, t1], one interval (frustum is convex) — entry (hazeIn),
-// exit (hazeOut); empty if exit no farther than entry (HeatPass.coneSpan)
+// exit (hazeOut); empty if exit no farther than entry (HeatLaws.coneSpan)
 float hazeInUp(float a, float b, float disc, float t0) {
     if (disc <= 0.0) return 1e30;
     return max(t0, (b - sqrt(disc)) / a);
@@ -340,7 +340,7 @@ vec2 heatShift(vec3 dir, float dist) {
     float res = min(HAZE_ACUITY, HeatFrame.y);
     float wa = 1.0 - abs(2.0 * HeatClock.x - 1.0);
     float wb = 1.0 - wa;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < int(HeatCount.z); i++) {
         vec4 h = HeatHot[i];
         if (h.w <= 0.0) continue;
         vec4 s = HeatShape[i];
@@ -430,7 +430,7 @@ float frontJump(vec4 dn, float low, float sine) {
 vec3 frontShift(vec3 dir, float dist, out vec3 chemical) {
     vec3 bend = vec3(0.0);
     chemical = vec3(0.0);
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < int(HeatCount.w); i++) {
         vec4 f = HeatFront[i];
         if (f.w <= 0.0) continue;
         float along = dot(f.xyz, dir);

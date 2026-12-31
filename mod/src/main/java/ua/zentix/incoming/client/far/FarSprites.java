@@ -33,7 +33,7 @@ import java.util.Arrays;
  * air is in the opacity ({@link Sight}: L = L₀·t + sky·(1 − t)).
  * <p>
  * Textures ({@code tools/gen_particles.py}, on the layer's sheet): disc {@code far/disc} — solid, soft edge; halo
- * {@code far/glow} — Gaussian, without core; trails — its middle row; fireball — frames {@code fx/particle/fireball},
+ * {@code far/glow} — Gaussian, without core; trails — its middle row; fireball — frames {@code textures/fireball},
  * fire — baked frames. How much of the square the texture covers is how much light it carries — the
  * factors
  * {@link #DISC}, {@link #GLOW}, {@link #FIREBALL} convert the radius of a disc of the same luminous flux
@@ -112,7 +112,7 @@ public final class FarSprites {
     private final float[] tile = new float[FarModels.OUT];
     private FxQuads out;
     private SourceProbes probes;
-    private double far, pixel;
+    private double far;
     /** Where the camera looks (for the depth of the halo at the eye). */
     private float fx, fy, fz;
     /** How many discs, lights and models are recorded in this frame. */
@@ -123,16 +123,11 @@ public final class FarSprites {
         this.out = out;
         this.probes = probes;
         far = view.far();
-        pixel = view.pixel();
         fx = view.forward().x();
         fy = view.forward().y();
         fz = view.forward().z();
         Arrays.fill(counts, 0);
         models.begin();
-    }
-
-    public boolean isEmpty() {
-        return counts[0] + counts[1] + counts[2] == 0;
     }
 
     /** How much of each (discs, lights, models) is in the frame — in out, without allocating memory. */
@@ -323,24 +318,13 @@ public final class FarSprites {
     }
 
     /**
-     * Glare and veil of a bright body ({@link #light}) without the body itself: the body is drawn by the volume (a nuke
-     * fireball —
-     * in the nuclear light pass, {@code fx_nuke_ball}); the light at the eye is here, with the body's visibility probe ({@link
-     * SourceProbes}: world,
-     * pall and dust wall, mushrooms in front of it).
+     * Glare and veil of a bright body ({@link #light}) whose body is drawn by the volume (a nuclear fireball, {@code fx_nuke_ball}), with its visibility
+     * probe ({@link SourceProbes}: world, pall and dust wall, mushrooms in front of it).
      *
      * @param seen  brightness of the body against the white screen (with eye adaptation and air)
      * @param shown the body on screen (share of white): glare and veil are not brighter
+     * @param veil  share of the veil, 0..1: the nuclear ball by day leaves it to the pall composite's eye veil, one model of one phenomenon (DESIGN fireball-light §4.3)
      * @param out   numbers of {@link Sight#light} (5)
-     */
-    public void eyeLight(double dx, double dy, double dz, double radius, double seen, double pixel, float r, float g, float b, double shown,
-                         double[] out) {
-        eyeLight(dx, dy, dz, radius, seen, pixel, r, g, b, shown, 1, out);
-    }
-
-    /**
-     * {@link #eyeLight} with its veil part at share {@code veil} (0..1): the nuclear ball by day leaves its veil to the pall
-     * composite's eye veil, one model of one phenomenon (DESIGN fireball-light §4.3).
      */
     public void eyeLight(double dx, double dy, double dz, double radius, double seen, double pixel, float r, float g, float b, double shown,
                          double veil, double[] out) {

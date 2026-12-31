@@ -130,7 +130,7 @@ class SurveyCostProbeTest {
             PallField pall = new PallField(d);
             BurstWater w = new BurstWater();
             w.set(0, 0);
-            w.settle(NukeWater.Source.TILES);
+            w.settle();
             all.add(new Live(d, pall, new PallGround(d, pall), new FireStorm(d, pall), w));
         }
         for (Live l : all) {

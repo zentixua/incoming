@@ -125,7 +125,7 @@ class PallGlslTest {
      */
     @Test
     void glowFormulaIsThePicture() throws IOException {
-        GlslFunction f = GlslFunction.parse(read("core/fx.fsh"), "glowAlpha");
+        GlslFunction f = GlslFunction.parse(read("include/fx_pixel.glsl"), "glowAlpha");
         BufferedImage img;
         try (InputStream in = PallGlslTest.class.getResourceAsStream("/assets/incoming/textures/far/glow.png")) {
             assertNotNull(in, "far/glow.png");

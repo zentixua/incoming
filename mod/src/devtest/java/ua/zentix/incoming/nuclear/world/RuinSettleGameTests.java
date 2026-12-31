@@ -261,7 +261,7 @@ public final class RuinSettleGameTests {
         h.assertValueEqual(NuclearEvents.readBackForTest(level).fires(d.id()), 7, "fires counted for a live detonation after a restart");
         scars.clear(level);
         h.assertValueEqual(scars.budget(level, d).fires, 7, "fires a new queue goes on from");
-        ua.zentix.incoming.strike.ServerActions.clearAll(level.getServer(), true, "check: fire count over a clear");
+        ua.zentix.incoming.strike.StandDown.clearAll(level.getServer(), true, "check: fire count over a clear");
         h.assertTrue(events.cleared(d.id()) != null, "the clear forgot the detonation");
         h.assertValueEqual(scars.budget(level, d).fires, 7, "fires counted after the clear");
         scars.retainBudgets(events);
@@ -325,11 +325,11 @@ public final class RuinSettleGameTests {
             NuclearStrikes.resetForTest(level);
         });
         events.add(d, level);
-        ua.zentix.incoming.strike.ServerActions.clearAll(level.getServer(), true, "check: operator clear mid-wave");
+        ua.zentix.incoming.strike.StandDown.clearAll(level.getServer(), true, "check: operator clear mid-wave");
         h.assertTrue(events.detonations().isEmpty() && events.past().isEmpty(), "the clear did not end the detonation's aftermath");
         h.assertTrue(events.cleared(d.id()) != null && events.cleared(d.id()).until() == now, "the clear forgot the ruins its wave had reached");
         h.assertTrue(listed(level, d.id()) != null && listed(level, d.id()).cleared(), "status does not list the cleared ruins: " + listed(level, d.id()));
-        h.assertTrue(ua.zentix.incoming.strike.ServerActions.clearedMessage(level.getServer(), 1, true).getSiblings().stream()
+        h.assertTrue(ua.zentix.incoming.strike.StandDown.clearedMessage(level.getServer(), 1, true).getSiblings().stream()
                         .anyMatch(c -> c.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t && t.getKey().equals("incoming.cleared.ruins")),
                 "the clear's message does not say ruins keep settling");
 
@@ -488,7 +488,9 @@ public final class RuinSettleGameTests {
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
             ChunkPos pos = new ChunkPos(center.x + x, center.z + z);
             CompoundTag tag = ChunkSerializer.write(level, fixture(level, pos, 64));
-            tag.remove("Heightmaps"); // old editor maps: only four snapshots are primed per requestWindow call
+            tag.remove("Heightmaps"); // a map from an editor: they are primed where the chunk is read
+            // two rows are here before the rest is asked for: a window in part
+            if (z < 0) ctx.putDisk(level, DiskShots.parse(level, pos, tag));
             ua.zentix.incoming.util.RegionFiles.write(level, pos, tag);
         }
         boolean[] partial = {false};
@@ -785,7 +787,8 @@ public final class RuinSettleGameTests {
         settle.work(level, events, clock);
         gate.countDown();
         h.assertTrue(settle.awaitLayoutForTest(60_000), "the layout hangs");
-        h.assertTrue(write.isCompletedExceptionally(), "the write did not fail");
+        // the pass hears of the write before the write's own future does: a moment may lie between
+        h.assertTrue(write.handle((done, e) -> e != null).completeOnTimeout(false, 10, java.util.concurrent.TimeUnit.SECONDS).join(), "the write did not fail");
         h.assertTrue(layouts[0] == 1, "the failed write stopped the layout");
         clock.start(3_000_000);
         settle.work(level, events, clock);
@@ -929,6 +932,8 @@ public final class RuinSettleGameTests {
         int[] thrown = {0};
         java.util.function.Consumer<net.neoforged.neoforge.event.level.ExplosionEvent.Detonate> broken = e -> {
             if (e.getLevel() != level || !(e.getExplosion() instanceof ua.zentix.incoming.api.ClaimQuery)) return;
+            // no other's question, as of a house an earlier test left falling: it would stop the server
+            if (e.getAffectedBlocks().stream().noneMatch(b -> new ChunkPos(b).equals(target))) return;
             thrown[0]++;
             throw new IllegalStateException("test: the ruins cannot be made");
         };
