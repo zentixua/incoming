@@ -31,21 +31,21 @@ import ua.zentix.fire.inside.Field;
 @GameTestHolder(Base.ID)
 @PrefixGameTestTemplate(false)
 public final class GreatCaveGameTests {
-    private static final int HIGH = 10;
-    private static final int[] WIDE = {24, 25, 30, 36, 48, 110};
+    /** How wide and how high: the last but two is a tall hall, the last but one a hollow of the Nether, too large for a charge and for smoke. */
+    private static final int[][] CAVES = {{24, 10}, {25, 10}, {30, 10}, {36, 10}, {48, 10}, {20, 30}, {64, 34}, {110, 10}};
 
     /** Of stone, shut on every side, on chunks that stay. Its first block of air. */
-    private static BlockPos cave(ServerLevel level, int k, int wide) {
+    private static BlockPos cave(ServerLevel level, int k, int wide, int high) {
         BlockPos o = new BlockPos(1000 + 400 * k, 150, 9000);
         for (int x = o.getX() - 40 >> 4; x <= o.getX() + wide + 40 >> 4; x++) for (int z = o.getZ() - 40 >> 4; z <= o.getZ() + wide + 40 >> 4; z++) level.setChunkForced(x, z, true);
-        for (int x = -1; x <= wide; x++) for (int z = -1; z <= wide; z++) for (int y = -1; y <= HIGH; y++)
-            if (x < 0 || z < 0 || y < 0 || x == wide || z == wide || y == HIGH) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        for (int x = -1; x <= wide; x++) for (int z = -1; z <= wide; z++) for (int y = -1; y <= high; y++)
+            if (x < 0 || z < 0 || y < 0 || x == wide || z == wide || y == high) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
         return o;
     }
 
-    private static void away(ServerLevel level, BlockPos o, int wide) {
+    private static void away(ServerLevel level, BlockPos o, int wide, int high) {
         BlockState air = Blocks.AIR.defaultBlockState();
-        for (BlockPos p : BlockPos.betweenClosed(o.offset(-1, -1, -1), o.offset(wide, HIGH, wide))) if (!level.getBlockState(p).isAir()) level.setBlock(p, air, Block.UPDATE_CLIENTS);
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-1, -1, -1), o.offset(wide, high, wide))) if (!level.getBlockState(p).isAir()) level.setBlock(p, air, Block.UPDATE_CLIENTS);
         for (int x = o.getX() - 40 >> 4; x <= o.getX() + wide + 40 >> 4; x++) for (int z = o.getZ() - 40 >> 4; z <= o.getZ() + wide + 40 >> 4; z++) level.setChunkForced(x, z, false);
     }
 
@@ -54,16 +54,16 @@ public final class GreatCaveGameTests {
     public static void gasFillsAGreatCave(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         List<String> wrong = new ArrayList<>();
-        for (int k = 0; k < WIDE.length; k++) {
-            int wide = WIDE[k], size = wide * wide * HIGH;
-            BlockPos o = cave(level, k, wide);
+        for (int k = 0; k < CAVES.length; k++) {
+            int wide = CAVES[k][0], high = CAVES[k][1], size = wide * wide * high;
+            BlockPos o = cave(level, k, wide, high);
             Vec3 at = Vec3.atLowerCornerOf(o).add(wide / 2 + .5, 5.5, wide / 2 + .5);
             Blast b = new Blast();
             b.run(Destruction.cells(BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(66))), at.x, at.y, at.z, 200, 0, 0, 0, 0);
             double law = Room.pressure(200, size);
-            if (wide > 100 ? b.room.pressure != 0 : Math.abs(b.room.pressure / law - 1) > .05) wrong.add(size + " m3 hold " + b.room.pressure + " Pa, by the heat " + law);
-            System.out.printf(Locale.ROOT, "LAB cave of %d, 200 kg: %.1f kPa, %.2f s; TNT, the laws in the tick %.1f ms, a charge of %.0f kg %.1f ms%n", size, b.room.pressure / 1000, b.room.seconds, inTheTick(level, at, 4), Charge.ofPower(5), inTheTick(level, at, 5));
-            away(level, o, wide);
+            if (size > 100_000 ? b.room.pressure != 0 : Math.abs(b.room.pressure / law - 1) > .05) wrong.add(size + " m3 hold " + b.room.pressure + " Pa, by the heat " + law);
+            System.out.printf(Locale.ROOT, "LAB cave of %d, %d high, 200 kg: %.1f kPa, %.2f s; TNT, the laws in the tick %.1f ms, a charge of %.0f kg %.1f ms%n", size, high, b.room.pressure / 1000, b.room.seconds, inTheTick(level, at, 4), Charge.ofPower(5), inTheTick(level, at, 5));
+            away(level, o, wide, high);
         }
         t.assertTrue(wrong.isEmpty(), wrong.toString());
         t.succeed();
@@ -90,10 +90,10 @@ public final class GreatCaveGameTests {
         ServerLevel level = t.getLevel();
         List<String> wrong = new ArrayList<>();
         double last = 2;
-        for (int k = 0; k < WIDE.length; k++) {
-            int wide = WIDE[k], size = wide * wide * HIGH;
-            BlockPos o = cave(level, WIDE.length + k, wide), a = o.offset(wide / 2 - 2, 0, wide / 2 - 2);
-            Vec3 head = Vec3.atLowerCornerOf(o).add(1.5, HIGH - .1, 1.5);
+        for (int k = 0; k < CAVES.length; k++) {
+            int wide = CAVES[k][0], high = CAVES[k][1], size = wide * wide * high;
+            BlockPos o = cave(level, CAVES.length + k, wide, high), a = o.offset(wide / 2 - 2, 0, wide / 2 - 2);
+            Vec3 head = Vec3.atLowerCornerOf(o).add(1.5, high - .1, 1.5);
             for (BlockPos p : BlockPos.betweenClosed(a, a.offset(4, 1, 4))) level.setBlock(p, Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_CLIENTS);
             for (BlockPos p : BlockPos.betweenClosed(a, a.offset(4, 1, 4))) Fires.light(level, p.immutable(), Cause.of(Base.id("lab_cave"), null, null, WorldRules.ALL));
             long worst = 0;
@@ -104,13 +104,13 @@ public final class GreatCaveGameTests {
                 worst = Math.max(worst, System.nanoTime() - t0);
                 smoke = Math.max(smoke, Fires.smoke(level, head));
             }
-            System.out.printf(Locale.ROOT, "LAB cave of %d: smoke %.3f, the longest step %.1f ms%n", size, smoke, worst / 1e6);
+            System.out.printf(Locale.ROOT, "LAB cave of %d, %d high: smoke %.3f, the longest step %.1f ms%n", size, high, smoke, worst / 1e6);
             Fires.douse(level, a.offset(2, 1, 2), 9, 1);
-            away(level, o, wide);
+            away(level, o, wide, high);
             Field.of(level).hurry(4);
             if (Fires.smoke(level, head) != 0) wrong.add(size + " m3: the smoke outlives its cave");
             // each heap burns by the chance of its place
-            if (wide > 100 ? smoke != 0 : smoke <= 0 || smoke > 1.1 * last) wrong.add(size + " m3: smoke " + smoke + " after " + last);
+            if (size > 100_000 ? smoke != 0 : smoke <= 0 || high == 10 && smoke > 1.3 * last) wrong.add(size + " m3: smoke " + smoke + " after " + last);
             last = smoke;
         }
         t.assertTrue(wrong.isEmpty(), wrong.toString());

@@ -452,16 +452,20 @@ class FireTest {
         assertEquals(Cell.Stage.BURNS, c.stage(), "dry again, it burns again");
     }
 
-    /** Smoke under the roof of a hall 10 high, in a corner far from 50 burning logs: how hot, and none at the floor. */
+    /** Smoke under the roof of a hall, in a corner far from 50 burning logs: how hot, and none at the floor. */
     private static double smokeOf(int wide, int deep) {
+        return smokeOf(wide, deep, 10);
+    }
+
+    private static double smokeOf(int wide, int deep, int high) {
         Set<Long> logs = new HashSet<>();
         for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) for (int y = 0; y < 2; y++) logs.add(Place.key(wide / 2 - 2 + x, y, deep / 2 - 2 + z));
-        Fire f = new Fire((x, y, z) -> logs.contains(Place.key(x, y, z)) ? Stuff.LOG : x >= 0 && x < wide && z >= 0 && z < deep && y >= 0 && y < 10 ? Stuff.AIR : Stuff.STONE, c -> logs.remove(Place.key(c.x, c.y, c.z)), 1);
+        Fire f = new Fire((x, y, z) -> logs.contains(Place.key(x, y, z)) ? Stuff.LOG : x >= 0 && x < wide && z >= 0 && z < deep && y >= 0 && y < high ? Stuff.AIR : Stuff.STONE, c -> logs.remove(Place.key(c.x, c.y, c.z)), 1);
         for (long k : logs) f.light(Place.x(k), Place.y(k), Place.z(k), 0);
         double most = 0;
         for (double t = 0; t < 14; t += Yard.STEP) {
             f.step(Yard.STEP);
-            most = Math.max(most, f.smoke(1.5, 9.9, 1.5));
+            most = Math.max(most, f.smoke(1.5, high - .1, 1.5));
             assertEquals(0, f.smoke(1.5, .5, 1.5));
         }
         return most;
@@ -480,6 +484,20 @@ class FireTest {
         }
         assertEquals(0, last);
         assertEquals(0, smokeOf(150, 150));
+    }
+
+    /** The same of its height. */
+    @Test
+    void aHigherHallHasThinnerSmokeUntilThereIsNone() {
+        double last = 1, first = 0;
+        for (int high = 10; high <= 66; high += 2) {
+            double now = smokeOf(14, 14, high);
+            if (first == 0) first = now;
+            else assertTrue(now <= last && last - now < .2 * first, high + " high: " + now + " after " + last);
+            if (high <= 40) assertTrue(now > .1, high + " high: " + now);
+            last = now;
+        }
+        assertEquals(0, last);
     }
 
     /** Poured fuel burns its time on stone, whatever rains on it, lies on slabs, falls with what held it and lights the floor it lies on. */

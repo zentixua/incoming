@@ -77,4 +77,53 @@ class GreatCaveTest {
         Cells room = (x, y, z) -> x > 5 ? Stuff.UNKNOWN : Math.abs(x) > 5 || Math.abs(z) > 5 || y < 0 || y > 4 ? Stuffs.FIRM : Stuff.AIR;
         assertTrue(gas(room, 0, 0, 20).pressure > 100e3);
     }
+
+    /** A roof has no height either at which the gases under it go at once: in a hall up to 40 high they are the heat over the volume, in one of 64 and more there are none. */
+    @Test
+    void noStepAtAnyHeight() {
+        for (int wide : new int[]{10, 20}) {
+            double last = 0;
+            for (int high = 20; high <= 70; high++) {
+                int h = high;
+                double now = gas((x, y, z) -> x >= 0 && x < wide && z >= 0 && z < wide && y >= 0 && y < h ? Stuff.AIR : Stuffs.FIRM, wide, wide, 200).pressure, law = Room.pressure(200, wide * wide * high);
+                if (high <= 40) assertEquals(law, now, .001 * law, high + " high");
+                else assertTrue(now <= last && last - now < .4 * law, high + " high: " + now + " after " + last);
+                if (high >= 64) assertEquals(0, now);
+                last = now;
+            }
+        }
+    }
+
+    /** The gases push a piece out of its wall, not on for as long as they would stay behind it: all the pieces together never fly with more than the charge had. */
+    @Test
+    void wallsFlyWithTheHeatThereWas() {
+        for (Stuff of : new Stuff[]{Stuffs.BRICK, Stuffs.CONCRETE, Stuffs.ROCK, Stuffs.BOARDS}) for (int[] hall : new int[][]{{5, 3}, {9, 4}, {24, 10}, {40, 10}}) for (double kg : new double[]{19.2, 50, 200}) {
+            int wide = hall[0], high = hall[1];
+            Cells c = (x, y, z) -> y < 0 ? Stuffs.SOIL : x < 0 || z < 0 || x > wide + 1 || z > wide + 1 || y > high ? Stuff.AIR : y == high || x == 0 || z == 0 || x == wide + 1 || z == wide + 1 ? of : Stuff.AIR;
+            double[] went = new double[3];
+            Room r = new Room();
+            r.run(c, wide / 2 + 1.5, 1.5, wide / 2 + 1.5, kg, new Removals(), new Long2DoubleOpenHashMap(), (x, y, z, t, vx, vy, vz) -> {
+                double v = vx * vx + vy * vy + vz * vz;
+                went[0] += c.at(x, y, z).mass() * v / 2;
+                went[1]++;
+                went[2] = Math.max(went[2], Math.sqrt(v));
+            });
+            assertTrue(went[0] < .4 * 15e6 * kg, of.name() + " " + wide + " wide, " + kg + " kg: " + went[1] + " blocks with " + went[0] + " J");
+            if (of == Stuffs.ROCK && wide == 40 && kg == 200) assertTrue(went[1] > 2000 && went[2] < 15, went[1] + " blocks, up to " + went[2] + " m/s");
+        }
+    }
+
+    /** What a great blast has counted is not kept until the last of a salvo is done; what it has found is. */
+    @Test
+    void aGreatRoomLeavesNoMemory() {
+        Blast b = new Blast();
+        b.run(cave(60, 60), 30.5, 1.5, 30.5, 200, 0, 0, 0, 0);
+        double pressure = b.room.pressure;
+        assertTrue(b.room.held() > 36_000 && pressure > 0);
+        b.free();
+        assertTrue(b.room.held() < 1000, b.room.held() + " cells are kept");
+        assertEquals(pressure, b.room.pressure);
+        b.run(cave(60, 60), 30.5, 1.5, 30.5, 200, 0, 0, 0, 0);
+        assertEquals(pressure, b.room.pressure);
+    }
 }

@@ -2,7 +2,6 @@ package ua.zentix.fire.law;
 
 import it.unimi.dsi.fastutil.booleans.BooleanArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -11,6 +10,7 @@ import java.util.List;
 import java.util.function.IntConsumer;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Indoors;
+import ua.zentix.base.api.Roofs;
 
 /**
  * Hot gas shut in under a roof, in two layers and not as a simulation of gas: the heat of what burns in a room against what its walls take and its
@@ -35,6 +35,8 @@ final class Rooms {
         final BooleanArrayList wall = new BooleanArrayList();
         Cell[] cells = {};
         int walls, openings;
+        /** What it is open by for the height of its roof ({@link Indoors#tall}). */
+        double tall;
         /** The highest that was looked for a roof. */
         int roofs;
         /** Its corners. */
@@ -95,7 +97,7 @@ final class Rooms {
 
     /** How much air is looked at for one room: a hall of as much is open air to its smoke, and one of more is not looked through. */
     private static final Indoors INDOORS = Indoors.of(25_600);
-    /** A place with nothing over it for this many blocks is under the sky. */
+    /** A flame or a block with nothing over it for this many blocks is rained on and gives its heat to the sky; a room's roof may be higher. */
     static final int OVERHEAD = 12;
 
     /** Searches a room is kept for after the last fire in it. */
@@ -121,9 +123,7 @@ final class Rooms {
 
     // ---- the search under way ----
     private List<Air> now = List.of();
-    /** By column the last run of places found to have a roof: from the low half on, below the high one. */
-    private Long2LongOpenHashMap under = new Long2LongOpenHashMap();
-    private LongOpenHashSet bare = new LongOpenHashSet();
+    private final Roofs roofs;
     /** Something that was asked for was not in memory. */
     private boolean blind;
     /** What burns: of a thousand cells round a room a few do. */
@@ -142,6 +142,17 @@ final class Rooms {
         this.place = place;
         this.changes = changes;
         this.pools = pools;
+        roofs = new Roofs(new Roofs.Sky() {
+            @Override
+            public int at(int x, int y, int z) {
+                return keepsOff(place.at(x, y, z));
+            }
+
+            @Override
+            public int top(int x, int z) {
+                return place.top(x, z);
+            }
+        });
     }
 
     /** Heat of the smoke at a point, on any thread: its edge may cross a block, and a head that crouches is under it in the block it stood in. */
@@ -180,50 +191,36 @@ final class Rooms {
     }
 
     static boolean covered(Place place, int x, int y, int z) {
-        return over(place, x, y, z) > 0;
-    }
-
-    /** How far up the first thing is that keeps the sky off; 0: none is; less: not known. */
-    private static int over(Place place, int x, int y, int z) {
         for (int k = 1; k <= OVERHEAD; k++) {
-            Stuff s = place.at(x, y + k, z);
-            if (s == null) return -1;
-            if (s != Stuff.AIR && s != Stuff.LEAVES && s != Stuff.GRASS) return k;
+            int is = keepsOff(place.at(x, y + k, z));
+            if (is != 0) return is > 0;
         }
-        return 0;
+        return false;
     }
 
-    /** Has a roof, and does not stand at its edge: air under the eaves is out of doors. */
-    private boolean inside(int x, int y, int z) {
-        if (!roofed(x, y, z)) return false;
+    private static int keepsOff(@Nullable Stuff s) {
+        return s == null ? -1 : s != Stuff.AIR && s != Stuff.LEAVES && s != Stuff.GRASS ? 1 : 0;
+    }
+
+    /** Has a roof, and does not stand at its edge: air under the eaves is out of doors. How far up the roof is; 0: it is out of doors. */
+    private int inside(int x, int y, int z) {
+        int up = roof(x, y, z);
+        if (up <= 0) return 0;
         for (int s = 2; s < 6; s++) {
             int a = x + Fire.SIDES[s][0], b = z + Fire.SIDES[s][2];
             Stuff there = place.at(a, y, b);
             blind |= there == null;
-            if (there == null || !there.shuts && !roofed(a, y, b)) return false;
+            if (there == null || !there.shuts && roof(a, y, b) <= 0) return 0;
         }
-        return true;
+        return up;
     }
 
     /** Asked many times over in one search. */
-    private boolean roofed(int x, int y, int z) {
-        long column = Place.key(x, 0, z), run = under.get(column);
-        // all of a column between a floor and the roof found over it
-        if (y >= (int) run && y < (int) (run >> 32)) {
-            high = Math.max(high, (int) (run >> 32));
-            return true;
-        }
-        long key = Place.key(x, y, z);
-        if (bare.contains(key)) {
-            high = Math.max(high, y + OVERHEAD);
-            return false;
-        }
-        int over = over(place, x, y, z);
-        high = Math.max(high, y + (over > 0 ? over : OVERHEAD));
-        if (over < 0) blind = true;
-        else if (over == 0) bare.add(key);
-        else under.put(column, (long) (y + over) << 32 | y & 0xFFFFFFFFL);
-        return over > 0;
+    private int roof(int x, int y, int z) {
+        int up = roofs.over(x, y, z);
+        high = Math.max(high, y + (up > 0 ? up : Indoors.HIGH));
+        blind |= up < 0;
+        return up;
     }
 
     // ---- finds the rooms anew: begin, every burning cell, end ----
@@ -238,8 +235,7 @@ final class Rooms {
             if (a != null) a.pools = true;
         }
         now = new ArrayList<>();
-        under = new Long2LongOpenHashMap();
-        bare = new LongOpenHashSet();
+        roofs.clear();
     }
 
     /** A room is read in part: {@link #beside} is asked again with the same cell. */
@@ -258,7 +254,7 @@ final class Rooms {
             if (a != null && a.search == search) continue;
             // the order its flames and its soot are counted in goes by where it was entered
             if (a == null || a.places.getLong(0) != at || !holds(a)) {
-                if (!gas(place.at(x, y, z)) || !inside(x, y, z)) continue;
+                if (!gas(place.at(x, y, z)) || inside(x, y, z) <= 0) continue;
                 any = true;
                 begin(x, y, z);
                 if (!read(fire, dt)) return true;
@@ -282,8 +278,7 @@ final class Rooms {
             done = search;
             smoky = now;
             smoke = Smoke.of(now);
-            under = new Long2LongOpenHashMap();
-            bare = new LongOpenHashSet();
+            roofs.clear();
         }
         for (int left = LEAVE; seen < kept.size(); seen++) {
             Air a = kept.get(seen);
@@ -343,11 +338,15 @@ final class Rooms {
                 boolean wall = s != null && (s.shuts || s == Stuff.THIN);
                 if (wall) {
                     a.walls++;
-                } else if (s == null || !inside(x, y, z)) {
-                    a.openings++;
                 } else {
-                    claim(a, key, x, y, z);
-                    if (s == Stuff.LEAVES || s == Stuff.GRASS) soft.add(key);
+                    int up = s == null ? 0 : inside(x, y, z);
+                    if (up <= 0) {
+                        a.openings++;
+                    } else {
+                        claim(a, key, x, y, z);
+                        a.tall += Indoors.tall(up);
+                        if (s == Stuff.LEAVES || s == Stuff.GRASS) soft.add(key);
+                    }
                 }
                 if (s == null || s != Stuff.AIR && s != Stuff.HOLDS && s != Stuff.WATER) a.touches(key, i, wall);
             }
@@ -371,7 +370,8 @@ final class Rooms {
 
     /** Its heat by what burns round it now, and the soot of it. */
     private void fill(Fire fire, Air a, double dt) {
-        double far = INDOORS.open(a.places.size()), holds = far > 0 ? Indoors.holds(a.places.size(), far) : 1;
+        int size = a.places.size();
+        double far = INDOORS.open(size) + a.tall * Indoors.empty(size) / size, holds = far > 0 ? Indoors.holds(size, far) : 1;
         if (holds <= 0) return;
         Flames flames = new Flames(fire);
         int next = a.pools ? 0 : a.places.size();

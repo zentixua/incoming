@@ -29,4 +29,48 @@ class IndoorsTest {
         assertEquals(1500, in.most);
         assertEquals(0, in.open(5000));
     }
+
+    /** A hall as high as is seen is open by its height alone, a lower one the less the lower, whatever its floor. */
+    @Test
+    void aHighRoofPassesIntoTheSky() {
+        double last = 1;
+        for (int high = 1; high <= Indoors.HIGH; high++) {
+            double all = 0;
+            for (int over = 1; over <= high; over++) all += Indoors.tall(over);
+            double now = Indoors.holds(high, Indoors.empty(high) * all / high + 1e-9);
+            if (high <= Indoors.LOW) assertEquals(1, now);
+            assertTrue(now <= last && last - now < .4, "from " + last + " to " + now + " at " + high);
+            last = now;
+        }
+        assertEquals(0, last);
+    }
+
+    /** What it has seen of a column does not change what it says of the next place there, in whatever order they are asked. */
+    @Test
+    void roofsAreFoundInAnyOrder() {
+        java.util.SplittableRandom dice = new java.util.SplittableRandom(3);
+        for (int k = 0; k < 400; k++) {
+            boolean[] roof = new boolean[400];
+            for (int i = dice.nextInt(1, 6); i > 0; i--) roof[dice.nextInt(400)] = true;
+            int top = 399;
+            while (!roof[top]) top--;
+            int highest = k % 2 == 0 ? top - 200 : Integer.MAX_VALUE;
+            Roofs roofs = new Roofs(new Roofs.Sky() {
+                @Override
+                public int at(int x, int y, int z) {
+                    return y + 200 < 400 && roof[y + 200] ? 1 : 0;
+                }
+
+                @Override
+                public int top(int x, int z) {
+                    return highest;
+                }
+            });
+            for (int i = 0; i < 300; i++) {
+                int y = dice.nextInt(-200, 200), over = 0;
+                for (int up = 1; up <= Indoors.HIGH && over == 0; up++) if (y + up < 200 && roof[y + up + 200]) over = up;
+                assertEquals(over, roofs.over(-3, y, 7), "at " + y);
+            }
+        }
+    }
 }

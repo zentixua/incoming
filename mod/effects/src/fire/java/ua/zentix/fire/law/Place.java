@@ -13,6 +13,11 @@ public interface Place {
         return at(x, 0, z) != null;
     }
 
+    /** Nothing stands over this height here, as far as is known without looking. */
+    default int top(int x, int z) {
+        return Integer.MAX_VALUE;
+    }
+
     /** Whether rain that falls would reach the open air here: not in a desert. */
     default boolean rains(int x, int y, int z) {
         return true;

@@ -30,6 +30,12 @@ final class Numbers {
         last = 1;
     }
 
+    void free() {
+        clear();
+        spare.clear();
+        cubes = new Long2ObjectOpenHashMap<>();
+    }
+
     int get(long place) {
         long cube = place & ~INSIDE;
         if (cube != last) {
