@@ -90,6 +90,15 @@ class MatterGridTest {
         held.add(fine); assertTrue(g.going(held).contains(fine.parent), "once the fine one goes too");
     }
 
+    /** In a battle half of all bricks held nothing, most of them coarser ones beside others that held nothing: the air next to matter needs its brick, not that brick a step of cells of its own. */
+    @Test
+    void anEmptyBrickHoldsNoCoarserOnesBeside() {
+        MatterGrid m = grid(0), g = grid(0); Brick asked = m.margin(0, 1, 4, 1); assertEquals(MatterGrid.SHALLOW, m.births, "its parents alone"); assertNotNull(asked.parent);
+        Brick fine = g.make(0, 1, 4, 1), beside = g.get(1, 1, 2, 0); assertTrue(g.births > MatterGrid.SHALLOW); assertNotNull(beside, "matter's own brick has its step of cells"); g.settle();
+        assertFalse(g.loose(beside), "not read yet"); beside.empty = true; assertFalse(g.loose(beside), "not read yet"); fine.empty = true; assertTrue(g.loose(beside)); fine.idle = -3; assertFalse(g.loose(beside), "a source gives into it"); fine.idle = 0;
+        fine.empty = false; assertFalse(g.loose(beside), "matter is in it"); fine.empty = true; beside.empty = false; assertFalse(g.loose(beside), "matter beside it"); beside.empty = true; g.great = true; assertFalse(g.loose(beside), "round a cloud kilometres high");
+    }
+
     /** An hour's smoke drifts off in the widest cells there are, beside clouds that leave but the coarse levels' own slots. The wider levels find room there while it is a sixteenth of the store, and then the store never fills with it; asked for by a
      * great burst when it was full, they had none, and the burst had no cap. */
     @Test

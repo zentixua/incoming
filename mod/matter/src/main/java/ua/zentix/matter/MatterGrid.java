@@ -120,7 +120,15 @@ final class MatterGrid {
     int readyAside() { int n = 0; for (Brick b : spare) if (b.aside && at[b.slot] == b && loose(b)) n++; return n; }
 
     /** The brick at the place, made with all its parents if missing; null where blocks fill it or no slot is left. */
-    Brick make(int level, int x, int y, int z) {
+    Brick make(int level, int x, int y, int z) { return make(level, x, y, z, true); }
+
+    /**
+     * The same for matter that is only about to come from beside: without the coarser neighbours of {@link #beside}. In an empty brick there is no matter whose mean could show in the air beside it; once there is, it asks for them itself, by the coarser level's
+     * own {@link Brick#sides}, before it is within a coarse cell of them. Round a cloud kilometres high they are made with it.
+     */
+    Brick margin(int level, int x, int y, int z) { return make(level, x, y, z, great); }
+
+    private Brick make(int level, int x, int y, int z, boolean stepped) {
         Brick b = get(level, x, y, z);
         if (b != null) return b;
         if (solid(level, x, y, z)) return null;
@@ -134,7 +142,7 @@ final class MatterGrid {
                 // one with matter is seen as its parent first, short as the slots are: dropped before, a piece of the cloud changed its face at once
                 if ((s.idle > 0 || s.grain == Brick.PARENT) && loose(s) && !over(s, level, x, y, z)) { drop(s); gave = true; } else spare.add(s);
             }
-            b = make_(level, x, y, z);
+            b = make_(level, x, y, z, stepped);
             if (b != null || refused == before || !gave || tries == deep) return b;
             refused = before;
         }
@@ -160,16 +168,19 @@ final class MatterGrid {
         return true;
     }
 
-    private Brick make_(int level, int x, int y, int z) {
+    private Brick make_(int level, int x, int y, int z) { return make_(level, x, y, z, true); }
+
+    /** {@code stepped}: with what {@link #beside} asks for. */
+    private Brick make_(int level, int x, int y, int z, boolean stepped) {
         Brick b = get(level, x, y, z);
         if (b != null) return b;
         if (solid(level, x, y, z)) return null;
         Brick parent = null;
         if (level + 1 < deep) {
-            parent = make_(level + 1, x >> 1, ratioUp(level) == 2 ? y >> 1 : y, z >> 1);
+            parent = make_(level + 1, x >> 1, ratioUp(level) == 2 ? y >> 1 : y, z >> 1, stepped);
             if (parent == null) return null;
         }
-        if (parent != null && !beside(level, x, y, z, parent)) return null;
+        if (parent != null && stepped && !beside(level, x, y, z, parent)) return null;
         // the last slots are the coarse levels': matter that finds no brick at all would be lost. Of those the very last are the wider levels' that are not there yet: with none a full store cannot begin to hand over to them
         if (freeCount <= (level < 4 ? coarse() : deep == SHALLOW ? LEVELS - SHALLOW + 1 : 0)) { refused++; return null; }
         b = new Brick(free[--freeCount], level, x, y, z, ++births);
@@ -273,14 +284,14 @@ final class MatterGrid {
         return all;
     }
 
-    /** Whether nothing finer lies in it or right beside it. */
+    /** Whether nothing finer lies in it or right beside it. A finer one beside does not count where neither holds matter: there is nothing the step between their cells could blur, and by such pairs every empty brick held a coarser one on each level above it. */
     boolean loose(Brick b) { return loose(b, java.util.Set.of()); }
 
     /** The same once those of {@code gone} are away. */
     private boolean loose(Brick b, java.util.Set<Brick> gone) {
         if (b.known && b.parent != null && !b.parent.known) return false;       // it could give what it holds to nobody yet: old smoke that went in the step its first parents were made in was lost
         if (b.kids > 0) { if (gone.isEmpty()) return false; for (Brick k : b.child) if (k != null && !gone.contains(k)) return false; }
-        for (int i : FACES) { Brick n = b.near[i]; if (n != null && n.kids > 0) for (Brick k : n.child) if (k != null && !gone.contains(k) && touches(k, b)) return false; }
+        for (int i : FACES) { Brick n = b.near[i]; if (n != null && n.kids > 0) for (Brick k : n.child) if (k != null && !gone.contains(k) && (great || !b.bare() || !k.bare()) && touches(k, b)) return false; }
         return true;
     }
 

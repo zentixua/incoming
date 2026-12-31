@@ -29,6 +29,8 @@ final class Brick {
     boolean claimed;
     /** It held no matter at the last reading. Never so before the first. */
     boolean empty;
+    /** Nothing was in it at the last reading, and nothing gives into it. */
+    boolean bare() { return empty && idle >= 0; }
     /** The card has its record and its cells ({@link MatterGrid#settle}). */
     boolean known;
     /** Soot and fine dust in its own cells at the last reading, m². */
