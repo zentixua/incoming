@@ -2,11 +2,13 @@
 #include vel
 #include page
 #include node
-// Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, nothing,
+// Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, how strong the drawn lumps are (broken matter has them, calm haze none),
 // light of the sunlit ground. GLOW: light of fires, flashes and lamps; w: size of the cells here, m, going over from
 // one level's to the next's. FLOW: velocity,
 // and the densest matter around.
 #include rim
+#include drawn
+layout(binding = 5) uniform sampler3D C2;                          // w: how broken the matter is (coords.csh)
 layout(rgba16f, binding = 0) uniform writeonly image3D LIGHT;
 layout(rgba16f, binding = 1) uniform writeonly image3D GLOW;
 layout(rgba16f, binding = 2) uniform writeonly image3D FLOW;
@@ -137,6 +139,17 @@ const float PASSED = .7;                    // presentation: what a node by grea
 // Down the stem, whose middle is hot gas, it goes farther (SEEPS: of the depth on its way): in the shade of the first thick layer it ended along a level line.
 const float NEAR = .3, SPENT = 3.4, SEEPS = .15;
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
+// presentation: what lies thin round a stem has mixed with the air and has no edges left: by whole lumps it was torn, and the sky stood in its gaps; on film of Fizeau it is a soft even veil. How strong the lumps may be there, by the optical depth of what is densest beside it: 1 as they are, below it weaker. Only under a cloud that draws its gas out (DRAWN) and by its stem:
+// the cap's edge and the wave's dust keep theirs, and in small cells (`size`, m) so does the smoke of a fire or a hit there. Asked in the march it took 96 registers to 112.
+const float VEILED = .3, THICK0 = .5, THICK1 = 2.;
+float most(vec3 was, float dense, float size) {
+    float own = 0.;
+    for (int n = 0; n < 4; n++) {
+        vec4 a = DRAWN[2 * n], b = DRAWN[2 * n + 1]; if (b.z <= 0.) continue;
+        own = max(own, smoothstep(0., .2, b.z) * (1. - smoothstep(.5, .65, length(was.xz - a.xy) / b.y)) * (1. - smoothstep(1., 3., (was.y - b.x - a.z) / a.w)));
+    }
+    return mix(1., mix(VEILED, 1., smoothstep(THICK0, THICK1, dense * size)), own * smoothstep(4., 12., size));
+}
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return; ivec3 to = inHalf(nodeTexel(bi, q), HIGH), was_ = inHalf(nodeTexel(bi, q), WAS);
     if (live[bi].near == 0u) { imageStore(LIGHT, to, vec4(NONE, 0, .5, 0)); imageStore(GLOW, to, vec4(0)); imageStore(FLOW, to, vec4(0)); return; }
@@ -238,7 +251,7 @@ void main() {
         warm += in_ * (290. + (CORE[b].x - 290.) * pow(clamp(hot / max(look.w, 1e-9) / (CORE[b].y * (1. + look.w / LOADED)), 0., 1.), mix(YOUNG, 1., CORE[b].z))); of += in_; out_ *= 1. - in_;
     }
     if (of > 0.) low = mix(warm * fiery(pos(bi, c)) / of / HOTTEST, low, out_);
-    imageStore(LIGHT, to, vec4(sun, sky, 0., low));
+    imageStore(LIGHT, to, vec4(sun, sky, min(texelFetch(C2, nodeTexel(bi, q), 0).w, most(pos(bi, c), m, size)), low));
     imageStore(GLOW, to, vec4(glow, size));
     imageStore(FLOW, to, vec4(velAt(U, bi, c), m)); READ(3);
 #ifdef COUNT

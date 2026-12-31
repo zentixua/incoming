@@ -35,11 +35,12 @@ light and transmittance in front of a point (layer quads, probes, glass).
   has its piece of the noise for all its life and goes as one body the bulk's way (the flow three levels coarser), so no shear draws a lump into hair and there is nothing to begin again for. Where the gas shears parcels slide past each
   other; one squeezed to nothing is gone; where the gas widens, or fresh gas comes in, a new one stands in the gap and goes on with the piece of its nearest neighbour, so it is not seen to come. Air that nobody was in has one piece for all.
 - On the engine's own nodes: a node keeps the parcel it lies in (`coords.csh`), found among those that the nodes round the place its gas came from had. Two volumes of whole numbers on one lattice for all nodes of a level, so every copy
-  of a parcel is the same to the last bit; copies that were rounded each its own way would drift apart. Once a frame each node gets the two nearest at the time shown (`place.csh`), a sample of the march is in the nearer and, .35 of a cell
-  to each side of where they meet (`MEET`), in either by chance.
+  of a parcel is the same to the last bit; copies that were rounded each its own way would drift apart. A sample of the march finds its parcel as it finds
+  its matter: in the one of the two solutions that its ray sees, where what is here was or will be, by the node of the eight round it that chance picks, each as often as it is near. So nothing is worked out for a frame, and a parcel that only
+  one of the solutions has comes or goes with that one's share. Looked for among all nodes round, frame by frame, the two nearest cost an RTX card 7 ms and were no sharper.
 - Why not patterns that take turns (Max and Becker 1995; Neyret 2003): two pieces of the noise, the one fading in while the other fades out, are two different clouds. Each lump was exchanged for another within .2 s every 1.5 s, and in a stream as
   narrow as a lump much of it at once (a quarter of it in .15 s, at worst four fifths). However smooth or seldom, that is seen as smoke worked out anew. One pattern for good is drawn out into strands.
-- Measured where the gas is steady, a slow stream out of a hole two blocks wide (`run.sh fire scene=vent heat=.1`, `beat.py`): the cover of the whole stream swayed by 11.7 % with the turns, by 3.2 % with parcels, by 2.8 % with one pattern for good.
+- Measured where the gas is steady, a slow stream out of a hole two blocks wide (`run.sh fire scene=vent heat=.1`, `beat.py`): the cover of the whole stream swayed by 11.7 % with the turns, by 2.4 % with parcels, by 2.8 % with one pattern for good.
   `jumps.py` did not see it: it looks for frames that differ from their neighbours, and a lump that is exchanged in five frames is in none of them. `run.sh fire … flows=` follows the lumps by numbers.
 - All levels carry one pattern: a coarse node goes on from what the finest brick at its place carries (`coords.csh` `deep`). Each level for itself drifted apart, and
   a brick that gave way to coarser cells changed its pattern, metres wide, within one frame.
@@ -140,9 +141,7 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
 - A ray sees one of the two all its way, the later with a share that goes from 0 to 1 over the step (`MIX`), and the past averages them; in it matter goes on from the earlier with its velocity,
   or back from the later. The front volume has no past: there each sample of a ray sees one of the two, each of its own, and an eighth is skipped only if both
   hold nothing, so one ray gives the mean of both. The ground's shadow takes the mean too.
-- The place in the noise goes from the one solution's to the other's. Mixed as two pictures the lumps blur, 20 times a second. It is worked out once a frame at the nodes for the time shown (`place.csh`),
-  whichever of the two a ray sees; read by the march from the other solution too, after its own, it took a third of the march on an RTX 4060 (2.0 of 6.5 ms).
-  A parcel goes evenly from where it was at the one to where it is at the other.
+- The lumps are read in the solution that the ray sees, like the matter: a parcel goes on from the first with its own speed and back from the second, so both have it at one place and nothing is worked out for a frame.
 - One table of bricks serves both. A brick made meanwhile takes what its parent shows of each (`halves.csh`), in its ground too, towards which matter thins, and has its own light with the next solution.
 - So the solver runs ahead (`Pairs`): a step whose works the frames share is begun three frames, .05 to .1 s, before the time shown reaches its beginning, and is done by then. None begins over a
   solution that was not shown yet: where preparing takes several frames each would else take the place of the last, and the smoke would stand still. Too late, the rest of a step comes in one frame;
@@ -237,16 +236,16 @@ measures it on a GPU.
 `MatterGl` counts every texture and buffer it makes; the count is `held` in the log line `[matter] t=…`, and `run.sh bench` prints it
 without a view (`memory on the card`): measured at 320, 448 and 640 bricks.
 
-| Effects quality | Bricks | Cells | By the brick, 0.62 MB | Fixed | Together |
+| Effects quality | Bricks | Cells | By the brick, 0.59 MB | Fixed | Together |
 |---|---|---|---|---|---|
-| LOW | 320 | 1.3 M | 198 MB | 59 MB | 257 MB |
-| MEDIUM | 448 | 1.8 M | 278 MB | 59 MB | 337 MB |
-| HIGH | 640 | 2.6 M | 396 MB | 59 MB | 455 MB |
+| LOW | 320 | 1.3 M | 188 MB | 59 MB | 247 MB |
+| MEDIUM | 448 | 1.8 M | 263 MB | 59 MB | 322 MB |
+| HIGH | 640 | 2.6 M | 375 MB | 59 MB | 434 MB |
 
 Moving solids add 23 KB a brick (7, 10, 15 MB), made with the engine. Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 20 bytes a pixel and 48 a half-resolution pixel: 12 MB at
 854 x 480, 59 MB at 1920 x 1080, 117 MB at 2560 x 1600. A brick: 365 KB are 18³ cells (one of its neighbours all round) of 64 bytes
 (two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces), 91 KB
-a solution what light meets in each cell (`look.csh`), 171 KB the picture's nodes, most of them of two solutions, 8 KB what passes between levels.
+a solution what light meets in each cell (`look.csh`), 139 KB the picture's nodes, most of them of two solutions, 8 KB what passes between levels.
 
 The setting's count is the most. Before an engine is made the driver is asked how much of the card is free (NVIDIA and AMD tell), and it takes as many bricks as fit beside 300 MB
 kept for the game, 256 at least (`MatterMemory`; graphics without 2 GB of their own that say so count as not telling): a card that runs out moves textures to and fro and holds frames, larger cells do not. The log says `bricks of`.

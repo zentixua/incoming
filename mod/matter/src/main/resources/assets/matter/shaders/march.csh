@@ -57,7 +57,6 @@ uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
 #include tile
 #include detail
 #include parcel
-const float MEET = .35;                    // cells to each side of where two parcels meet in which a sample may be in either
 #if defined(VAST) && !defined(FRONT)
 #include grained
 #define FIELDS
@@ -438,14 +437,7 @@ void main() {
 #if !defined FRONT && !defined VAST
             li.x += 1e-5 * size_;                               // nothing to the eye: used here, size_ lets the compiler do with 96 registers and not 112 (registers.py)
 #endif
-            // the parcel of lumps the sample lies in, and from its place to that in the noise (parcel.glsl): of the two a node round it knows the nearer, and close to where they meet either, by chance
-            vec4 c0; {
-                vec3 chance = fract(j * vec3(7.31, 13.77, 29.13) + float(i) * vec3(.7549, .5698, .4302)), at_ = cellsOf(n_, held); ivec3 q_ = clamp(ivec3(floor((at_ + 1.) * .5 + chance)), ivec3(0), ivec3(9)), t_ = nodeTexel(n_, q_);
-                vec3 off = (at_ - vec3(q_) * 2. + 1.) * CELL[br[n_].org.w]; float u_ = CELL[br[n_].org.w].x; c0 = texelFetch(C0, t_, 0); vec4 q1_ = texelFetch(Q0, t_, 0); vec3 a_ = off - c0.xyz, b_ = off - q1_.xyz; READ(3);
-                bool other = dot(b_, b_) - dot(a_, a_) + q1_.w * u_ * u_ < (2. * fract(j + float(i) * .61803) - 1.) * MEET * u_ * 2. * distance(a_, b_); if (other) a_ = b_;
-                vec4 l_ = other ? texelFetch(Q1, t_, 0) : texelFetch(C1, t_, 0); a_.y *= 1. - l_.w; c0.xyz = l_.xyz * (65535. / FAR_P * u_) + a_ - held;
-            }
-            float heat = 0., k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
+            float heat = 0., k = DETAIL * min(li.z, 1.), g = WIDE * min(k, 1.), fold = 1.;
 #ifdef VAST
             float vast_ = great(size_, EYE + d * t, dust_);
 #ifndef FRONT
@@ -482,7 +474,15 @@ void main() {
 #else
                 const bool drawn = false;
 #endif
-                vec3 x0 = EYE + d * s + c0.xyz;
+                // the parcel of lumps the sample lies in, and from its place to that in the noise (parcel.glsl). In the solution that the ray sees, as the matter, where what is here was or will be: so there is nothing to work out for a frame, and one
+                // that only the other solution has comes or goes with that one's share. That of one of the eight nodes round it, each as often as it is near:
+                // where two parcels meet a sample is in either. The nearer of two nodes' was no sharper to the eye and cost a card a block of registers
+                vec3 c0; {
+                    int m_ = as_ ? br[h].par : h; vec3 g_ = (cellsOf(m_, held - fl.xyz * age) + 1.) * .5; ivec3 q_ = clamp(ivec3(floor(g_ + fract(j * vec3(7.31, 13.77, 29.13) + float(i) * vec3(.7549, .5698, .4302)))), ivec3(0), ivec3(9));
+                    READ(3); float u_ = CELL[br[m_].org.w].x; c0 = (g_ - vec3(q_)) * 2. * CELL[br[m_].org.w]; q_ = inHalf(nodeTexel(m_, q_), high);
+                    c0 -= nearOf(texelFetch(C0, q_, 0), u_); c0 += (fl.xyz - texelFetch(C2, q_, 0).xyz) * age; vec4 l_ = texelFetch(C1, q_, 0); c0.y *= 1. - l_.w; c0 += l_.xyz * (65535. / FAR_P * u_) - held;
+                }
+                vec3 x0 = EYE + d * s + c0;
 #ifdef VAST
                 float ripe = mix(.5, 1., smoothstep(YOUNG, GROWN, size_));     // presentation: a young cap's knobs are low, its skin still whole; by the light of grown ones it was a hide of two colours
                 float vast = vast_;      // by the nodes' size: by the cell's own a level would end as a line
@@ -615,7 +615,7 @@ void main() {
 #ifdef VAST
                 // read anew and here, not taken from billow(): kept from there it takes 96 registers to 110
                 if (s < ALONE && vast_ < 1.) {
-                    vec3 x = EYE + d * s + c0.xyz; READ(2);
+                    vec3 x = EYE + d * s + c0; READ(2);
                     float n = dot(NEARBY * clamp(s / vec4(16, 8, 4, 2) - .6, 0., 1.), textureLod(NOISE, x * (1. / 64.) + 8.768, 0.) - .64) + dot(.312 * NEARBY * clamp(s / vec4(1, .5, .25, .125) - .6, 0., 1.), textureLod(NOISE, x * .25 + .548, 0.) - .64);
                     // the wave's dust alone, or a fire's light on smoke by the eye would go by these lumps too; and nothing is left of it where the detail ends (k), or calm dust would have an edge there
                     fold = mix(fold, exp(min(k * n + BACK * min(5. * k, 1.), BRIGHTEST)), (1. - smoothstep(1., ALONE, s)) * (1. - vast_) * brown(a));

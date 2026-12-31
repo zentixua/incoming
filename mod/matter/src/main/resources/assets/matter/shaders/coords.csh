@@ -106,7 +106,7 @@ void main() {
         own.p = vec3(mid * 3 - all_) * 2. * h + floor(off * FAR_P) * h.x / FAR_P; own.l = mod(pos(bi, c), 1024. * h.x) + own.p; own.long_ = 0.; own.is = true; own = recut(own, h.x);
     } else if (dot(own.p, own.p) > ROOM * ROOM * h.x * h.x && (all_ & 1) == ivec3(0)) own = goesOn(own, h.x);
     if (BIRTH == 1) { imageStore(O0, to, toNear(own, h.x)); imageStore(O1, to, toFar(own, h.x)); imageStore(O2, to, vec4(go, r2.w)); return; }
-    { float e = 2. * h.y, long_ = clamp((drawn(here + own.p - vec3(0, e, 0), 0) - drawn(here + own.p + vec3(0, e, 0), 0)) / (2. * e), 0., .9); own.long_ += (long_ - own.long_) * (1. - exp(-DT / DRAWS_IN)); }
+    { float e = 2. * h.y, long_ = clamp((drawn(here + own.p - vec3(0, e, 0)) - drawn(here + own.p + vec3(0, e, 0))) / (2. * e), 0., .9); own.long_ += (long_ - own.long_) * (1. - exp(-DT / DRAWS_IN)); }
     float still = there ? brokenAt(b, p) : 0.;
     vec3 w = vec3(d[1].z - d[2].y, d[2].x - d[0].z, d[0].y - d[1].x);
     // the wind's own shear breaks nothing; an eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov), so a cloud in

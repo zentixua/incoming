@@ -7,7 +7,7 @@ Steady gas covers as much from second to second. Lumps that are exchanged make i
 
 uv run tools/matter_lab/beat.py [hold=6] [fps=20] DIR...   frames f000.png on
 sways: how far the whole cover goes from its slow course, a share of itself; places: the same for each square of 16 pixels, and what of it changes in .15 s.
-hold=   fails when the cover sways by more than that, %. 11.7 with two patterns that took turns every 1.5 s, 3.2 with lumps that belong to the gas, 2.8 with a pattern that is never begun again and is drawn out into strands.
+hold=   fails when the cover sways by more than that, %. 11.7 with two patterns that took turns every 1.5 s, 2.4 with lumps that belong to the gas, 2.8 with a pattern that is never begun again and is drawn out into strands.
 """
 import glob
 import sys

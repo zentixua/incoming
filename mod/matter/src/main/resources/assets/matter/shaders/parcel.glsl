@@ -4,7 +4,8 @@
 // Two volumes of whole numbers, on one lattice for all nodes of a level, so that every copy of a parcel is the same to the last bit: W0 the way from the node to its middle, W1 its middle's place in the noise.
 struct Parcel { vec3 p, l; float long_; bool is; };      // m; long_: how far its lumps are drawn along the height (drawn.glsl): the share of the height taken out
 const float NEAR_P = 2048., FAR_P = 64.;                 // steps in a cell of the one and of the other: 16 cells to each side, and 1024 cells round, a whole number of the noise's tiles that such cells show
-Parcel parcelOf(vec4 w0, vec4 w1, float u) { return Parcel((floor(w0.xyz * 65535. + .5) - 32768.) * u / NEAR_P, floor(w1.xyz * 65535. + .5) * u / FAR_P, w1.w, w0.w > .5); }
+vec3 nearOf(vec4 w0, float u) { return (floor(w0.xyz * 65535. + .5) - 32768.) * u / NEAR_P; }
+Parcel parcelOf(vec4 w0, vec4 w1, float u) { return Parcel(nearOf(w0, u), floor(w1.xyz * 65535. + .5) * u / FAR_P, w1.w, w0.w > .5); }
 vec4 toNear(Parcel a, float u) { return vec4((floor(a.p * NEAR_P / u + .5) + 32768.1) / 65535., a.is ? 1. : 0.); }
 vec4 toFar(Parcel a, float u) { return vec4((mod(floor(a.l * FAR_P / u + .5), 65536.) + .1) / 65535., a.long_); }
 // From node m of brick b to node n of brick a, m, by whole numbers: places far from the origin have not the figures for it.
