@@ -18,6 +18,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.gametest.StrikeGameTests;
+import ua.zentix.incoming.gametest.scenario.InstantChunks;
 import ua.zentix.incoming.guidance.BombDrop;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.FarFlights;
@@ -71,6 +72,8 @@ public final class ReleaseGameTests {
         ChunkPos middle = new ChunkPos(BlockPos.containing(start.add(0, 0, 60)));
         level.getChunkSource().addRegionTicket(HOLD, middle, 10, middle);
         StrikeGameTests.afterTest(h, () -> level.getChunkSource().removeRegionTicket(HOLD, middle, 10, middle));
+        // 441 chunks in the background took up to 314 of the 600 ticks alone, and more than all of them in a whole run
+        InstantChunks.settle(level);
         // unwatched, a B-2 off-world after its drop is removed
         FakePlayer watcher = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "watcher"));
         watcher.setPos(start);
