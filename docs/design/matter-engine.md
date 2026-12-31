@@ -127,6 +127,10 @@ The dust that shades the land after a great burst is far over that contrast, so 
 **The lasting check**, `run.sh hour`: play, ten quiet minutes, a late blast before the eye. It fails if over .6 of the matter is still in the air, if the store is still so short that cells are over 2 times wider than the setting's, if the account misses 1 %, or if the late blast has cells over 1.25 times wider than in clean
 air. How many bricks are held says little: the store gives what is free to finer cells of what is left. The short form is an evening's haze given at once (`minutes=0 haze=20`). CI, which has no display, goes through the hour with the laws alone (`HourTest`).
 
+**A battle without a pause** (`run.sh battle`: 100 blasts of 8 to 19 kg a minute, the eye 60 m off, an RTX 3050 laptop's time by its bricks): what makes a new blast coarse there is the card's time for the smoke of the last minute, not the old smoke's place in the store. In the first minute, in clean air, the
+cells are 3.94 times the setting's, after 29 minutes 4.00; the step takes 27.3 and 28.6 ms with 287 and 301 of 448 bricks. A game's log says the same: four times from the fifth second on, with 264 bricks. The old smoke is handed on to wider cells as it goes away, as plume-in-grid models hand a plume to the grid once it is as wide as a
+cell of it (Karamchandani et al. 2002, J. Geophys. Res. 107, 4403), so half an hour of it costs some seventy bricks, a fourth of the step. What would make the cells finer is a cheaper step.
+
 **What levels know of each other's speed.** The laws at every edge between them, on all sides alike; two scenes hold them, an even wind and a town seen in a mirror (`run.sh even`, `run.sh mirror`). A fault here shows far off and late: a
 runaway in a storm, a mushroom that leans. So a new place where one level reads another is tried on those two first.
 - **A brick carries all its faces**, also those past its high sides (east, up, south) where its level ends (`ENDS`, `cells.glsl`): advected, driven, pushed and projected as the low ones are; the coarser level then has the mean of them. Left to

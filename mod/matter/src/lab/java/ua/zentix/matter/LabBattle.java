@@ -15,7 +15,7 @@ import java.util.Random;
 
 /**
  * A battle that never pauses: small blasts round one place, 100 a minute, the wind on, the eye 60 m off. What the smoke of the minutes before costs the new one: the same last minutes are played twice at the game's pace, after {@code minutes} of battle and in clean air, on one card,
- * whose time is reckoned by the bricks as it was measured in a game ({@code card=.095} ms a brick a step, an RTX 3050 laptop) and answered by the game's own law ({@link MatterCost#next}). The minutes before go in long steps, for at the game's pace half an hour takes most of a day here.
+ * whose time is reckoned by the bricks as it was measured in a game ({@code card=.095} ms a brick a step, an RTX 3050 laptop) and answered by the game's own law ({@link MatterCost#next}). The minutes before go in long steps, for at the game's pace half an hour takes most of a day here; the whole takes an hour and a half.
  */
 final class LabBattle {
     private LabBattle() {}
@@ -52,9 +52,14 @@ final class LabBattle {
             if (!early && e.time() > weighed + .85) { double a = frame / 100 * card * e.bricksInUse(); double[] to = MatterCost.next(coarser, aside, e.asides(), e.spare(), a + picture, a, frame, m.budget()); coarser = to[0]; aside = to[1]; weighed = e.time(); }
             if (e.time() > half) { n++; bricks += e.bricksInUse(); cells += coarser * Math.max(e.tight(), 1); sum += card * e.bricksInUse(); int[] l = e.bricksByLevel(); for (int i = 0; i < l.length; i++) by[i] += l[i]; }
             if (e.time() < told + (early ? 6 * tell : tell)) continue; told = e.time();
-            System.out.printf(Locale.ROOT, "BATTLE %.1f min bricks %d %s cells x%.2f tight %.2f aside %s; soot %.0f of %.0f missing %.2f%%, dust %.0f of %.0f missing %.2f%%, %.0f s%n", e.time() / 60, e.bricksInUse(), Arrays.toString(e.bricksByLevel()), coarser, e.tight(), e.giving(), e.totals[0], e.gave[0], 100 * e.missing(0), e.totals[1], e.gave[1], 100 * e.missing(1), (System.nanoTime() - t0) / 1e9);
+            System.out.printf(Locale.ROOT, "BATTLE %.1f min bricks %d %s cells x%.2f tight %.2f aside %s, %.2f of the matter past 3 km; soot %.0f of %.0f missing %.2f%%, dust %.0f of %.0f missing %.2f%%, %.0f s%n", e.time() / 60, e.bricksInUse(), Arrays.toString(e.bricksByLevel()), coarser, e.tight(), e.giving(), past(e, 3000), e.totals[0], e.gave[0], 100 * e.missing(0), e.totals[1], e.gave[1], 100 * e.missing(1), (System.nanoTime() - t0) / 1e9);
         }
         if (set.containsKey("facts")) facts(e); for (int i = 0; i < by.length; i++) by[i] /= n; e.close(); return new Seen(bricks / n, sum / n, cells / n, by);
+    }
+
+    /** Share of the soot and fine dust in bricks whose middle is farther than {@code m} from the eye. */
+    private static double past(MatterEngine e, double m) {
+        double all = 0, far = 0; for (Brick b : e.grid.at) if (b != null) { double s = MatterGrid.ACROSS[b.level] * 16, held = b.soot + b.dust; all += held; if (Math.hypot((b.x + .5) * s - eye(e, 0), (b.z + .5) * s - eye(e, 2)) > m) far += held; } return far / Math.max(all, 1e-9);
     }
 
     /** By level: bricks, those wholly covered by finer ones, those without matter; soot and dust in their own cells; by the distance from the eye of their near side. */
