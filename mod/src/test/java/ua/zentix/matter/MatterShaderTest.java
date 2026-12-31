@@ -20,8 +20,8 @@ class MatterShaderTest {
     @Test
     void noNumberIsMoreThanACellHolds() throws Exception {
         String s = MatterGl.source("common.glsl"); assertTrue(s.contains("const float MOST_HALF = 65504.;"), "the most of a half float");
-        assertTrue(Pattern.compile("vec4 grain\\(vec4 x, uvec3 at\\) \\{.*clamp\\(r, -MOST_HALF, MOST_HALF\\), greaterThan\\(abs\\(r\\), vec4\\(MOST_HALF\\)\\)\\); }").matcher(s).find(), "what is rounded to half floats is bounded too");
-        assertTrue(Pattern.compile("uvec4 pack\\(vec4 a, vec4 b\\) \\{ a = clamp\\(a, -MOST_HALF, MOST_HALF\\); b = clamp\\(b, -MOST_HALF, MOST_HALF\\);").matcher(MatterGl.source("adv_m.csh")).find(), "and what goes over a face");
+        assertTrue(s.contains("vec4 most(vec4 r) { return mix(r, clamp(r, -MOST_HALF, MOST_HALF), greaterThan(abs(r), vec4(MOST_HALF))); }"), "bounded, and what is no number stays one");
+        assertTrue(Pattern.compile("vec4 grain\\(vec4 x, uvec3 at\\) \\{.*return most\\(").matcher(s).find(), "what is rounded to half floats"); assertTrue(MatterGl.source("adv_m.csh").contains("uvec4 pack(vec4 a, vec4 b) { a = most(a); b = most(b);"), "what goes over a face");
     }
 
     /**

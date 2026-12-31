@@ -112,7 +112,7 @@ class MatterBlocksTest {
     @Test
     void aBurstNeedsRoom() {
         // by a cube root of the charge: smoke, dust, heat; with fuel the heat of 23 times its weight in TNT
-        java.util.function.DoubleFunction<Amounts> tnt = kg -> Amounts.matter(55 * kg, 83 * kg, 6 * kg, 0).plus(new Amounts(0, 0, 0, 0, 24 * kg, 36 * kg, 5 * kg, 0, 0, 0, 0)); Amounts shahed = tnt.apply(50).plus(Amounts.heat(22.5 * 3e7)), cruise = tnt.apply(250).plus(Amounts.heat(150 * 3e7)), great = tnt.apply(96_000);
+        java.util.function.DoubleFunction<Amounts> tnt = kg -> Amounts.matter(55 * kg, 83 * kg, 6 * kg, 0).plus(new Amounts(0, 0, 0, 0, 24 * kg, 36 * kg, 5 * kg, 0, 0, 0, 0)); Amounts shahed = tnt.apply(50).plus(Amounts.heat(22.5 * 3e7)), cruise = tnt.apply(250).plus(Amounts.heat(300 * 3e7)), great = tnt.apply(96_000);
         MatterBlocks field = blocks((x, y, z) -> y < 0), nook = blocks((x, y, z) -> x != 0 || y != 0 || z != 0), cave = blocks((x, y, z) -> Math.max(Math.abs(x), Math.abs(z)) > 3 || y < 0 || y > 5), pit = blocks((x, y, z) -> y < 0 && Math.hypot(x, z) + Math.abs(y) > 28);
         assertEquals(MatterBlocks.WAYS, nook.walls(.6, .5, .6), "its own ceiling is a wall"); assertEquals(1, nook.room(.5, .5, .5, 50, 1e9), .9);
         for (Amounts a : List.of(Amounts.NONE, tnt.apply(19.2), shahed, cruise, tnt.apply(2423), great)) assertEquals(1, Release.room(field, .5, .06, .5, a), "a field, " + a);

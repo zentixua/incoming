@@ -72,7 +72,7 @@ bool apart(ivec3 q) {
 // Whether nothing passes the low face of q along AX.
 bool shut(ivec3 q) { return openAt(q) <= 0. || q[AX] == 0 && apart(q - E) || q[AX] == 16 && apart(q); }
 // Fast air takes what six cells hold over a face: more than a half float says, and infinity less infinity is no number. Both cells beside the face read the same, so what does not go stays.
-uvec4 pack(vec4 a, vec4 b) { a = clamp(a, -MOST_HALF, MOST_HALF); b = clamp(b, -MOST_HALF, MOST_HALF); return uvec4(packHalf2x16(a.xy), packHalf2x16(a.zw), packHalf2x16(b.xy), packHalf2x16(b.zw)); }
+uvec4 pack(vec4 a, vec4 b) { a = most(a); b = most(b); return uvec4(packHalf2x16(a.xy), packHalf2x16(a.zw), packHalf2x16(b.xy), packHalf2x16(b.zw)); }
 vec4 half0(uvec4 v) { return vec4(unpackHalf2x16(v.x), unpackHalf2x16(v.y)); }
 vec4 half1(uvec4 v) { return vec4(unpackHalf2x16(v.z), unpackHalf2x16(v.w)); }
 struct Cell { vec4 r0, r1; float m; };      // matter by the cell's air
