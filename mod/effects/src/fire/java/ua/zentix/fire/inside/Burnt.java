@@ -65,6 +65,8 @@ public final class Burnt {
 
         @Override
         public @Nullable CompoundTag write(Burnt b, HolderLookup.Provider provider) {
+            // the law may be at work on them (Beside): each number is then of before or after its step, and what else the step did is told of soon and saved again. One that leaves for good is
+            // taken back first (Field.unloaded, finishOut). Waiting for it here would stop a large fire at every chunk that is saved
             DynamicOps<Tag> ops = provider.createSerializationContext(NbtOps.INSTANCE);
             List<Cell.Saved> cells = b.read != null ? b.read.cells : b.cells.values().stream()
                     // fuel put out where the chunk could not be changed just then
