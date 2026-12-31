@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * The arrays of looks that are over, for those to come. A look at a large building is tens of megabytes that live for seconds: too long for the memory of young things, where they would cost nothing, and in
  * that of old ones they lie dead until the collector has gone through all of it. A fall makes dozens of looks, a raid hundreds, and they filled the memory faster than that. Each is given back once, by
- * {@link Frame#leave}, and taken as good as new: all 0. It may be longer than asked for: how many are in use is for the owner to know.
+ * whoever had it and points at it no more ({@link Frame#leave}), and taken as good as new: all 0. It may be longer than asked for: how many are in use is for the owner to know.
  */
 public final class Store {
     /** Of all falls. */
@@ -69,8 +69,11 @@ public final class Store {
     }
 
     /** The shortest that will do, and no more than a quarter longer. */
-    private synchronized Object take(Class<?> of, int size, long bytes) {
-        if (bytes < SMALL) return null;
+    private Object take(Class<?> of, int size, long bytes) {
+        return bytes < SMALL || most == 0 ? null : find(of, size);
+    }
+
+    private synchronized Object find(Class<?> of, int size) {
         int best = -1, least = size + size / 4 + 1;
         for (int i = free.size() - 1; i >= 0; i--) {
             Object o = free.get(i);
@@ -83,7 +86,7 @@ public final class Store {
         }
         if (best < 0) return null;
         Object is = free.remove(best);
-        this.bytes -= weight(is);
+        bytes -= weight(is);
         return is;
     }
 

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 class StoreTest {
@@ -51,6 +52,21 @@ class StoreTest {
         assertArrayEquals(fresh.here, Arrays.copyOf(used.here, fresh.n));
         assertArrayEquals(fresh.on, Arrays.copyOf(used.on, fresh.on.length));
         assertEquals(fresh.loose.size(), used.loose.size());
+    }
+
+    /** Falls on different threads give to one store and take from it, look after look. */
+    @Test
+    void looksAtOnceDoNotMeet() {
+        Store s = new Store(1 << 30);
+        Town t = Buildings.quarter(4, 3, 24);
+        Frame fresh = look(t, Store.NONE);
+        long wrong = IntStream.range(0, 24).parallel().filter(k -> {
+            Frame f = look(t, s);
+            boolean same = Arrays.equals(fresh.bears, 0, fresh.bears.length, f.bears, 0, fresh.bears.length) && Arrays.equals(fresh.u, 0, fresh.n, f.u, 0, fresh.n);
+            f.leave();
+            return !same;
+        }).count();
+        assertEquals(0, wrong);
     }
 
     private static Frame look(Town t, Store s) {

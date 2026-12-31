@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Frame;
 
-/** A look nobody asks any more points at none of its large arrays: dead and old it would keep a gigabyte of them from the collector in a great raid ({@link Frame#leave}). */
+/** A look nobody asks any more points at none of its large arrays: another has them by then, or the collector should ({@link Frame#leave}). */
 class LeavesTest {
     @BeforeAll
     static void physics() {

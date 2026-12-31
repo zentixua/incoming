@@ -1852,10 +1852,12 @@ public final class Frame {
         stale = false;
         dead = live = 0;
         for (int i = 0; i < n; i++) if (here[i]) live++;
-        // a fall loses some blocks in every step: what was large enough for them is for those that are left, until it is twice as much
+        // a fall loses some blocks in every step: what was large enough for them is for those that are left, until it is about twice as much
         if (who == null || who.length > 2 * live) {
-            store.back(who);
             giveBack();
+            int[] last = who;
+            who = null;
+            store.back(last);
             who = store.ints(live);
         }
         int c = 0;
@@ -1886,8 +1888,8 @@ public final class Frame {
     }
 
     /**
-     * Nobody asks this look any more. An array of numbers of a megabyte has regions of the memory to itself, and the collector takes them back in its next short pause if nothing points there. A look that has grown old
-     * and is dropped still points there until all of the old memory was gone through: a gigabyte of dead looks filled the memory in a raid, and the game stood still for half a second.
+     * Nobody asks this look any more, once and for all: the next one takes its arrays ({@link Store}), and those that find no place there are taken by the collector in its next short pause. A look that has
+     * grown old and is only dropped points at them until all of the old memory was gone through: a gigabyte of dead looks filled the memory in a raid, and the game stood still for half a second.
      */
     public void leave() {
         idle();
@@ -2224,7 +2226,10 @@ public final class Frame {
     }
 
     void shares() {
-        store.back(share);
+        // first let go, then given back: the memory may be full, and what is in two hands is lost to both
+        double[] last = share;
+        share = null;
+        store.back(last);
         share = store.doubles(n);
         for (int i = 0; i < n; ) i = share(i, null);
     }
