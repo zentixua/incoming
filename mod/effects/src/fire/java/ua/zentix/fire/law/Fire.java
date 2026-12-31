@@ -132,6 +132,8 @@ public final class Fire {
     /** Of the last step done; {@code living}: of the one under way. */
     private boolean lives, living;
     private final List<Cell> burning = new ArrayList<>();
+    /** What burns at the end of the last step, and of the one under way so far. */
+    private List<Cell> alight = List.of(), lit = new ArrayList<>();
     private final double[] lean = new double[REACH.length];
     private Long2ObjectLinkedOpenHashMap<Glow> together = new Long2ObjectLinkedOpenHashMap<>();
     private final List<Glow> glows = new ArrayList<>();
@@ -170,6 +172,11 @@ public final class Fire {
         List<Cell> all = new ArrayList<>();
         for (Cell c : active) if (!c.dead && c.stage == Cell.Stage.BURNS) all.add(c);
         return all;
+    }
+
+    /** Those that burnt at the end of the last step; some may be out since, and what one lit that was looked at after it comes with the next. {@link #burning} looks for them among all that are warm, ten times as many in a town. */
+    public List<Cell> alight() {
+        return alight;
     }
 
     /** Those a step looks at, in no step or as one begins; some may be gone. */
@@ -402,6 +409,7 @@ public final class Fire {
 
     /** Nothing burns or smokes: nothing that was read is needed any more. */
     public void rest() {
+        alight = List.of();
         known.clear();
         rooms.clear();
         changes.clear();
@@ -479,10 +487,15 @@ public final class Fire {
                     Cell c = active.get(next);
                     if (!c.dead) change(c);
                     if (!c.dead && c.active) active.set(kept++, c);
+                    if (!c.dead && c.stage == Cell.Stage.BURNS) lit.add(c);
                 }
                 if (next < count) return false;
                 // those woken meanwhile stand behind
                 active.subList(kept, count).clear();
+                // fuel that falls is a new cell in every step
+                for (int i = kept; i < active.size(); i++) if (!active.get(i).dead && active.get(i).stage == Cell.Stage.BURNS) lit.add(active.get(i));
+                alight = lit;
+                lit = new ArrayList<>(alight.size() + 64);
                 work = Work.NONE;
                 lives = living;
                 return true;
