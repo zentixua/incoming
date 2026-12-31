@@ -5,7 +5,7 @@
   tools/soak.py table <dir>          the table of a run again
 
 One hour is `rounds` rounds of dense play (about seven minutes each, some 250 rounds of munition), a measurement after each, one 15 kt burst in every
-third, the first among them, then a restart of the server. More rounds than three: hours without a restart. Players are whole clients that draw nothing (devtest SoakPlayer) under Xvfb, 2.7 GB each; the server answers /soak (devtest SoakProbe), which also counts the bytes sent and holds a checkerboard of claims.
+third, the first among them, then a restart of the server. More rounds than three: hours without a restart. Players are whole clients that draw nothing (devtest SoakPlayer) under Xvfb, about 3.2 GB each; the server answers /soak (devtest SoakProbe), which also counts the bytes sent and holds a checkerboard of claims.
 Everything lands in mod/run/soak: soak.jsonl, histograms <n>.histo (jcmd GC.class_histogram: compare two for who grew), server.log of each hour.
 Who holds what grew: tools/heap.sh grew, on two of --dumps (the numbers `n` of soak.jsonl). --keep: the world of the last run goes on, its rows too
 (`--keep --hours 1 --rounds 0`: only a restart and what is held after it).
@@ -139,7 +139,7 @@ class Soak:
         subprocess.check_call([sys.executable, str(ROOT / "tools/rig_config.py"), str(SERVER)])
         gradle = ["./gradlew", "--no-daemon", "--console=plain", "-q", "rigLaunch"]
         subprocess.check_call(gradle + ["-PrigRun=runServer", f"-PserverDir={SERVER.relative_to(MOD)}", "-PrigOut=soak-server"] + self.beside, cwd=MOD)
-        env = dict(os.environ, INCOMING_SCENARIO=self.scenario, INCOMING_MP_PORT=str(self.port), INCOMING_CLIENT_HEAP="1200m", INCOMING_MATTER_BRICKS="64", INCOMING_SIZE="320x240")
+        env = dict(os.environ, INCOMING_SCENARIO=self.scenario, INCOMING_MP_PORT=str(self.port), INCOMING_CLIENT_HEAP=getattr(self.args, "client_heap", "1200m"), INCOMING_MATTER_BRICKS="64", INCOMING_SIZE="320x240")
         for name in self.names:
             subprocess.check_call(gradle + ["-PrigRun=runClientScenario", f"-PscenarioDir={(RUN / name).relative_to(MOD)}", f"-PscenarioUser={name}", f"-PrigOut=soak-{name}"], cwd=MOD, env=env)
 
@@ -326,6 +326,21 @@ class Soak:
 
     # --- measuring
 
+    def client_heaps(self):
+        """What each client holds after a full collection, MB. A client that is gone ends the run: hours of play without players prove nothing."""
+        out = []
+        for name, p in zip(self.names, self.clients):
+            java = subprocess.run(["pgrep", "-s", str(p.pid), "java"], capture_output=True, text=True).stdout.split()
+            if not java:
+                raise RuntimeError(f"the client of {name} is gone: {RUN / (name + '.out')}")
+            for _ in range(2):
+                subprocess.run(["jcmd", java[0], "GC.run"], capture_output=True)
+                time.sleep(2)
+            info = subprocess.run(["jcmd", java[0], "GC.heap_info"], capture_output=True, text=True).stdout
+            used = re.search(r"used (\d+)K", info)
+            out.append(int(used[1]) // 1024 if used else None)  # the client did not answer in time
+        return out
+
     def settle(self):
         c = self.rcon
         c("incoming clear")
@@ -347,11 +362,26 @@ class Soak:
 
     def measure(self, hour, name, first):
         """`first` is /soak taken at the end of play, before settling: the ticks of play."""
+        self.wait_players(60)
+        clients = self.client_heaps()
+        # a world the player left, asked for again: it stays in the client's memory (devtest OldWorldMixin)
+        old = [(RUN / n / "logs/latest.log").read_text(errors="replace").count("OLD WORLD") for n in self.names]
+        if any(old):
+            say(f"FAULT: worlds that were left stay in the clients' memory: {old}, who asks is in their logs")
         self.n += 1
         for _ in range(2):
             self.jcmd("GC.run")
             time.sleep(2)
-        histo = self.jcmd("GC.class_histogram", "-all=false")
+        # Java skips the collection before the count while native code holds an array, and the dead are counted with the living: up to 1 GB more
+        skipped = lambda: (RUN / "server.out").read_text(errors="replace").count("pre-dump GC was skipped")  # noqa: E731
+        for _ in range(8):
+            before = skipped()
+            histo = self.jcmd("GC.class_histogram", "-all=false")
+            time.sleep(1)
+            if skipped() == before:
+                break
+        else:
+            say("the heap of the next row counts the dead too: Java skipped every collection")
         (RUN / f"{self.n:02d}.histo").write_text(histo)
         total = re.search(r"^Total\s+(\d+)\s+(\d+)", histo, re.M)
         status = pathlib.Path(f"/proc/{self.pid()}/status").read_text()
@@ -364,12 +394,12 @@ class Soak:
                "ours_kb": ours // 1024, "rss_mb": int(re.search(r"VmRSS:\s+(\d+)", status)[1]) // 1024, "threads": int(re.search(r"Threads:\s+(\d+)", status)[1]),
                "chunks": now["chunks"], "holders": now["holders"], "tickets": now["tickets"], "ticketTypes": now["ticketTypes"], "entities": now["entities"], "types": now["types"], "came": now["came"], "held": now["held"],
                "play": {k: first[k] for k in ("ticks", "avg", "p95", "p99", "worst", "over50", "sent", "playerTicks")} if first else None, "rest": {k: now[k] for k in ("ticks", "avg", "p95", "worst")},
-               "data": data, "data_kb": round(sum(data.values()) / 1024, 1), "world_mb": round(size(world.rglob("*.mca")) / 2**20, 1),
+               "clients_mb": clients, "old_worlds": old, "data": data, "data_kb": round(sum(data.values()) / 1024, 1), "world_mb": round(size(world.rglob("*.mca")) / 2**20, 1),
                "sent_kbs": first and round(int(first["sent"]) / 1024 / max(1, int(first["playerTicks"]) / 20), 1)}
         with open(RUN / "soak.jsonl", "a") as f:
             f.write(json.dumps(row) + "\n")
         say(json.dumps(row))
-        if self.n in self.args.dumps:
+        if self.n in self.args.dumps or row["heap_mb"] and row["heap_mb"] > getattr(self.args, "dump_over", 1e9):
             # the server stands still for it, before the next play is measured
             subprocess.check_call([str(ROOT / "tools/heap.sh"), "dump", str(self.pid()), str(RUN / f"{self.n:02d}.hprof")])
 
@@ -402,13 +432,13 @@ class Soak:
 
 
 def table(d):
-    print("| hour | after | rounds fired | heap, MB | mod's own objects, KB | threads | chunks | tickets | entities | tick avg / 95 % / worst, ms | saved data, KB | world, MB | sent per player, KB/s |")
-    print("|" + "---|" * 13)
+    print("| hour | after | rounds fired | heap, MB | mod's own objects, KB | threads | chunks | tickets | entities | tick avg / 95 % / worst, ms | saved data, KB | world, MB | sent per player, KB/s | clients' heaps, MB | left worlds kept |")
+    print("|" + "---|" * 15)
     for line in open(pathlib.Path(d) / "soak.jsonl"):
         r = json.loads(line)
         p = r["play"] or r["rest"]
         print(f"| {r['hour']} | {r['at']} | {r['fired']} | {r['heap_mb']} | {r['ours_kb']} | {r['threads']} | {r['chunks']} | {r['tickets']} | {r['entities']} | {p['avg']} / {p['p95']} / {p['worst']} "
-              f"| {r['data_kb']} | {r['world_mb']} | {r['sent_kbs'] or ''} |")
+              f"| {r['data_kb']} | {r['world_mb']} | {r['sent_kbs'] or ''} | {' '.join(map(str, r.get('clients_mb', [])))} | {' '.join(map(str, r.get('old_worlds', [])))} |")
 
 
 def main():
@@ -419,8 +449,10 @@ def main():
     a.add_argument("--rounds", type=int, default=3)
     a.add_argument("--players", type=int, default=2, choices=[2, 3, 4])
     a.add_argument("--heap", default="4g")
+    a.add_argument("--client-heap", default="2200m", help="1200m is full within an hour of play")
     a.add_argument("--seed", type=int, default=1)
     a.add_argument("--dumps", type=lambda t: [int(n) for n in t.split(",")], default=[], help="heap dumps at these measurements, by their number")
+    a.add_argument("--dump-over", type=float, default=1e9, help="a heap dump at every measurement of a larger heap than this, MB")
     a.add_argument("--no-nuke", action="store_true")
     a.add_argument("--keep", action="store_true")
     args = a.parse_args()

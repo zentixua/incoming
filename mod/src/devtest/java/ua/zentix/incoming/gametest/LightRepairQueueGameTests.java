@@ -42,6 +42,7 @@ public final class LightRepairQueueGameTests {
         ServerLevel level = h.getLevel().getServer().getLevel(net.minecraft.world.level.Level.END);
         h.assertTrue(level != null, "End dimension missing");
         BlockLighting.finish(level);
+        BlockLighting.testLegacy(level);
         var lighting = BlockLighting.get(level);
         var source = level.getChunkSource();
         ChunkPos pad = new ChunkPos(h.absolutePos(BlockPos.ZERO));
@@ -149,6 +150,37 @@ public final class LightRepairQueueGameTests {
 
     private static BlockPos ghost(ChunkPos p) { return new BlockPos(p.getMinBlockX() + 8, 100, p.getMinBlockZ() + 8); }
 
+    /** A chunk scarred in a world where no earlier version left a strike or an outage has nothing to recover, though it bears no mark of its own. */
+    @GameTest(template = "range", batch = "light_repair_sound", timeoutTicks = 1600, skyAccess = true, manualOnly = true)
+    public static void soundWorldRecoversNothing(GameTestHelper h) {
+        StrikeGameTests.gameSpeed(h);
+        ServerLevel level = h.getLevel();
+        ChunkPos pad = new ChunkPos(h.absolutePos(BlockPos.ZERO)), pos = new ChunkPos(pad.x + 9000, pad.z + 8192);
+        var source = level.getChunkSource();
+        var lighting = BlockLighting.get(level);
+        h.assertTrue(level.getExistingData(ModAttachments.LIGHT_SOUND).isPresent(), "nobody asked what the world had seen when it began");
+        boolean was = level.getData(ModAttachments.LIGHT_SOUND);
+        level.setData(ModAttachments.LIGHT_SOUND, true);
+        LevelChunk scarred = new LevelChunk(level, pos);
+        scarred.setData(ModAttachments.CHUNK_SCAR, 1);
+        scarred.setLightCorrect(true);
+        var written = RegionFiles.write(level, pos, ChunkSerializer.write(level, scarred));
+        long admitted = lighting.measurements().admitted();
+        StrikeGameTests.afterTest(h, () -> {
+            source.removeRegionTicket(VIEW, pos, 0, pos);
+            level.setData(ModAttachments.LIGHT_SOUND, was);
+        });
+        h.startSequence().thenWaitUntil(() -> h.assertTrue(written.isDone(), "fixture pending"))
+                .thenExecute(() -> source.addRegionTicket(VIEW, pos, 0, pos))
+                .thenWaitUntil(() -> h.assertTrue(source.getChunkNow(pos.x, pos.z) != null, "scarred chunk loading"))
+                .thenExecute(() -> {
+                    h.assertTrue(source.getChunkNow(pos.x, pos.z).getData(ModAttachments.CHUNK_SCAR) == 1, "the scar is not there");
+                    h.assertTrue(!lighting.repairPending(pos), "recovery asked for in a sound world");
+                }).thenIdle(5)
+                .thenExecute(() -> h.assertTrue(lighting.measurements().admitted() == admitted, "recovery begun in a sound world"))
+                .thenSucceed();
+    }
+
     @GameTest(template = "range", batch = "light_repair_new", timeoutTicks = 1600, skyAccess = true, manualOnly = true)
     public static void newChunkEditsDoNotBecomeLegacyRepairs(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
@@ -157,8 +189,13 @@ public final class LightRepairQueueGameTests {
         ChunkPos pos = new ChunkPos(pad.x + 8192, pad.z + 8192);
         var source = level.getChunkSource();
         var lighting = BlockLighting.get(level);
+        boolean was = level.getData(ModAttachments.LIGHT_SOUND);
+        BlockLighting.testLegacy(level);
         long[] admitted = {0};
-        StrikeGameTests.afterTest(h, () -> source.removeRegionTicket(VIEW, pos, 0, pos));
+        StrikeGameTests.afterTest(h, () -> {
+            source.removeRegionTicket(VIEW, pos, 0, pos);
+            level.setData(ModAttachments.LIGHT_SOUND, was);
+        });
         source.addRegionTicket(VIEW, pos, 0, pos);
         h.startSequence().thenWaitUntil(() -> h.assertTrue(source.getChunkNow(pos.x, pos.z) != null, "fresh chunk loading"))
                 .thenExecute(() -> {
@@ -197,6 +234,7 @@ public final class LightRepairQueueGameTests {
         ServerLevel level = h.getLevel().getServer().getLevel(net.minecraft.world.level.Level.END);
         h.assertTrue(level != null, "End dimension missing");
         BlockLighting.finish(level);
+        BlockLighting.testLegacy(level);
         var lighting = BlockLighting.get(level);
         var source = level.getChunkSource();
         ChunkPos pad = new ChunkPos(h.absolutePos(BlockPos.ZERO));
@@ -271,6 +309,7 @@ public final class LightRepairQueueGameTests {
         ServerLevel level = h.getLevel().getServer().getLevel(net.minecraft.world.level.Level.END);
         h.assertTrue(level != null, "End dimension missing");
         BlockLighting.finish(level);
+        BlockLighting.testLegacy(level);
         var lighting = BlockLighting.get(level);
         var source = level.getChunkSource();
         var light = source.getLightEngine();

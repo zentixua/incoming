@@ -156,6 +156,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(ScreenProjection::capture);
         NeoForge.EVENT_BUS.addListener(NukeRenderer::render);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> FlashSections.light());
+        NeoForge.EVENT_BUS.addListener(IncomingClient::left);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> WaveFalls.frame(e.getPartialTick().getGameTimeDeltaPartialTick(true)));
         NeoForge.EVENT_BUS.addListener(WaveFalls::draw);
         ua.zentix.scene.Shadows.add((buffers, pose, view, eye) -> WaveFalls.shadows(pose.pose(), eye));
@@ -255,6 +256,16 @@ public final class IncomingClient {
         else if (entity instanceof DebrisEntity d) Exhaust.debris(d);
         else if (entity instanceof SpentBoosterEntity b) Exhaust.spent(b);
         else if (entity instanceof InterceptorEntity i) Exhaust.interceptor(i);
+    }
+
+    /**
+     * The player leaves the world. The game draws one frame more between letting a world go and taking the next ({@code Minecraft.setLevel}), and what worked on the
+     * old one in it was a sign of life: Flywheel, which had let the world go too, took it back for good, some 35 MB a time.
+     */
+    private static void left(net.neoforged.neoforge.event.level.LevelEvent.Unload e) {
+        if (e.getLevel() != Minecraft.getInstance().level) return;
+        FlashSections.left();
+        WaveFalls.clear();
     }
 
     private static void preTick(ClientTickEvent.Pre e) {
