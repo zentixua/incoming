@@ -57,7 +57,7 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 
 ## Threads and order of a tick
 - `Wreck.order` starts the laws on a background thread after the tick, `collect` takes the result in the next one, or as they end if a tick has found them at work (`goesOn`: else 55 ms of laws are half speed); in between nobody else touches `Collapse`, `Track` or `look`. Calls from the server thread go through `orders`.
-- `ServerTickEvent.Post`: `Falls.tick` (HIGH) tells the players, then the budget's lane writes blocks in portions, then the base tells who began to watch. The client takes the blocks out when told: a piece and its hole appear in one frame.
+- `ServerTickEvent.Post`: `Falls.tick` (HIGH) tells the players, then the budget's lane writes blocks in portions, then the base tells who began to watch. The client takes the blocks out when told. What is drawn: `falls-drawn.md`.
 - The load of a large building is worked out in portions (`Frame.step` with `work`): what is in the air does not wait. What changes the building meanwhile starts it anew, a press waits.
   Nor is a great one taken in anew for every late charge (`Collapse.PACE`, `owes`): the frame loses at once what it had of what went, the rest waits; and its load rests as long as it took (`Frame.rest`).
   `Poise`, `Reach` and the way to the ground (`Footing`) are asked again only of what a cut changed: what changes `on`, `here`, `left` or `touched` tells its blocks (`frayed`);
