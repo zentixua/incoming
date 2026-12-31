@@ -61,7 +61,7 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - The load of a large building is worked out in portions (`Frame.step` with `work`): what is in the air does not wait. What changes the building meanwhile starts it anew, a press waits.
   `Poise`, `Reach` and the way to the ground (`Footing`) are asked again only of what a cut changed: what changes `on`, `here`, `left` or `touched` tells its blocks (`frayed`);
   a write of `on`, `stiff` or `fixed` past `cut`, `take`, `give` begins all anew (`poise`, `ways`, `footing` null, `stale`), as `inherit` does (`KeptTest`). A load lays out only what changed (`alter`).
-  Speed alone keeps every fall to the last bit: the digest of `LookBench` (`Collapse.WORK` is none). What moves the last bit of a load is judged over seeds (`-Dseed`).
+  Speed alone keeps every fall to the last bit: the digest of `LookBench` (`Collapse.WORK` is none). What moves it is judged over seeds (`-Dseed`).
   Keep nothing only in a load's arrays (`Frame.fill`: they go in quiet) or in `Scratch`, a thread's room for one question, a place for each in use.
   A newcomer is told once the laws are done (`Wreck.whole`, null until then).
 - What burns mostly carries nothing: a block `law/Bearing` calls idle (it must be so by `Frame` too) starts no look. For the rest a look 16 blocks wide (`Collapse.stands`), one for each fire, says whether all stands; kept (`nearby`) while the cells it read are as they were; then a wide one decides by how it stood before:

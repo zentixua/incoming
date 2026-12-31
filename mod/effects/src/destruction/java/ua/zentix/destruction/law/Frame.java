@@ -794,7 +794,7 @@ public final class Frame {
      * walked as they lie, so nothing asked here may change them or this frame.
      */
     public LongOpenHashSet hangs(Cells now, Cells was, Kept kept, Kept rubble, LongLinkedOpenHashSet more, @Nullable Consumer<String> tells) {
-        // in place: a long fall asks this again and again, and both lists are long by then
+        // in place: a long fall asks this again and again, of a hundred thousand places by then
         Beside ask = new Beside(now, was, kept, rubble, tells);
         for (var i = more.iterator(); i.hasNext(); ) {
             long p = i.nextLong();

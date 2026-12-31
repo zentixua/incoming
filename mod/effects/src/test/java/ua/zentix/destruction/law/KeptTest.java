@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.SplittableRandom;
 import java.util.concurrent.ExecutorService;
@@ -170,8 +171,21 @@ class KeptTest {
         Cells now = (x, y, z) -> went.contains(key(x, y, z)) ? Stuff.AIR : t.at(x, y, z);
         IntArrayList again = new IntArrayList(once);
         for (int k = 0; k < 3; k++) again.addAll(once);
-        long[] first = Frame.beside(now, t, (x, y, z) -> true, (x, y, z) -> false, once.toIntArray(), null).toLongArray();
-        assertTrue(first.length > 1000, first.length + " blocks without a hold");
-        assertArrayEquals(first, Frame.beside(now, t, (x, y, z) -> true, (x, y, z) -> false, again.toIntArray(), null).toLongArray());
+        Frame.Kept[] loose = {(x, y, z) -> false, (x, y, z) -> y == 5 && x % 3 == 0};
+        for (Frame.Kept rubble : loose) {
+            long[] first = Frame.beside(now, t, (x, y, z) -> true, rubble, once.toIntArray(), null).toLongArray();
+            assertTrue(first.length > 1000, first.length + " blocks without a hold");
+            assertArrayEquals(first, Frame.beside(now, t, (x, y, z) -> true, rubble, again.toIntArray(), null).toLongArray());
+        }
+        Frame f = look(t, once.getInt(0), once.getInt(1), once.getInt(2));
+        for (int k = 0; k < once.size(); k += 3) f.remove(once.getInt(k), once.getInt(k + 1), once.getInt(k + 2));
+        LongLinkedOpenHashSet gone = new LongLinkedOpenHashSet();
+        long[] alone = f.hangs(now, t, (x, y, z) -> true, loose[0], gone, null).toLongArray();
+        f.gone(gone);
+        int places = gone.size();
+        f.gone(gone);
+        assertEquals(places, gone.size());
+        assertTrue(places > 1000 && alone.length > 1000, places + " places gone, " + alone.length + " blocks without a hold");
+        assertArrayEquals(alone, f.hangs(now, t, (x, y, z) -> true, loose[0], gone, null).toLongArray());
     }
 }
