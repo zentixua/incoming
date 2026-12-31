@@ -6,4 +6,4 @@ what stood though no law allows it; at rest: blocks that fall if only the materi
   house in the air                       640 blocks | A: mined 0 of 30, 0 | B: 0 / 0, 0 of 1240 joints; mined 1 of 30, 636 | C: 0 / 0, 0 of 1240 joints; mined 0 of 30, 0 |
   tower 9x9x120 on a post               3944 blocks | A: mined 0 of 30, 0 | B: 3937 / 0, 355 of 7879 joints; mined 0 of 30, 0 | C: 3940 / 0, 70 of 7879 joints; mined 0 of 30, 0 |
   arm 30 out of a tower                  805 blocks | A: mined 0 of 30, 0 | B: 30 / 0, 29 of 2045 joints; mined 0 of 30, 0 | C: 27 / 0, 6 of 2045 joints; mined 0 of 30, 0 |
-(wild: 36 s)
+(wild: 24 s)

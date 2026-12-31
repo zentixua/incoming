@@ -1,0 +1,2 @@
+joints 198858, past their strength 1153, whose proof is raised at margin 1.5: 1651
+(2 s)

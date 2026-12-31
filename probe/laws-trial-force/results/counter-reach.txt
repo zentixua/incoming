@@ -1,0 +1,7 @@
+brick mass 450.0 brick 450.0 | A longest arm 3 | B own weight 6 | B with a brick on each 4
+boards mass 30.0 brick 450.0 | A longest arm 4 | B own weight 18 | B with a brick on each 4
+concrete mass 480.0 brick 450.0 | A longest arm 6 | B own weight 9 | B with a brick on each 6
+log mass 150.0 brick 450.0 | A longest arm 6 | B own weight 13 | B with a brick on each 6
+bridge plain B with a brick's weight on each deck block, survives: 17
+bridge ribs B with a brick's weight on each deck block, survives: 23
+(4 s)

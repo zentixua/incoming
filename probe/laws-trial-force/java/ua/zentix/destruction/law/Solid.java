@@ -242,7 +242,9 @@ final class Solid {
                 p[3]++;
             } else {
                 double d = Math.pow(x[i] - p[0] / p[3], 2) + Math.pow(y[i] - p[1] / p[3], 2) + Math.pow(z[i] - p[2] / p[3], 2);
-                if (d < p[4]) {
+                // of two as near the lower, then the one with less x, then z: never the one that came first
+                int o = (int) p[5];
+                if (d < p[4] || d == p[4] && (y[i] != y[o] ? y[i] < y[o] : x[i] != x[o] ? x[i] < x[o] : z[i] < z[o])) {
                     p[4] = d;
                     p[5] = i;
                 }
