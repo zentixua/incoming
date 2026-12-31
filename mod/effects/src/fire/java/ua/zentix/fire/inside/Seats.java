@@ -38,6 +38,7 @@ final class Seats {
     void look(ServerLevel level, List<Cell> burning, List<Cause> causes, long now) {
         seats.values().forEach(s -> s.blocks = 0);
         for (Cell c : burning) {
+            if (c.gone()) continue;
             Cause cause = causes.get(c.by());
             Seat s = seats.get(cause.event());
             if (s == null) {
