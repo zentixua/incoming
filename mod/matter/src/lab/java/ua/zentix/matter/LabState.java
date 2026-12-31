@@ -23,6 +23,10 @@ final class LabState {
     private LabState() {}
     private static final int GIVERS = 0x47495646;
 
+    /** What the volumes in it are: a file of another kind would be read as rubbish. */
+    private static final String KIND = "parcels:";
+    private static String scene(DataInputStream i) throws IOException { String s = i.readUTF(); if (!s.startsWith(KIND)) throw new IOException("a state of an older engine: make it anew"); return s.substring(KIND.length()); }
+
     record Head(String scene, int slots) {}
     private record Part(int texture, int format, int type, int bytes) {}
 
@@ -44,7 +48,7 @@ final class LabState {
     static void save(MatterEngine e, String scene, File to) throws IOException {
         GL11C.glPixelStorei(GL11C.GL_PACK_ALIGNMENT, 1);
         try (DataOutputStream o = new DataOutputStream(new GZIPOutputStream(new FileOutputStream(to), 1 << 16) {{ def.setLevel(Deflater.BEST_SPEED); }})) {
-            o.writeUTF(scene); o.writeInt(e.grid.deep > MatterGrid.SHALLOW ? -e.grid.slots : e.grid.slots); o.writeFloat(e.time); o.writeInt(e.total);
+            o.writeUTF(KIND + scene); o.writeInt(e.grid.deep > MatterGrid.SHALLOW ? -e.grid.slots : e.grid.slots); o.writeFloat(e.time); o.writeInt(e.total);
             for (int k = 0; k < 3 * e.grid.deep; k++) o.writeInt(e.low[k]);
             for (Brick b : e.grid.at) { o.writeBoolean(b != null); if (b != null) for (int v : new int[]{b.level, b.x, b.y, b.z, b.born, b.idle, b.smooth}) o.writeInt(v); }
             for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = BufferUtils.createByteBuffer(e.grid.slots * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); write(o, d); }
@@ -63,13 +67,13 @@ final class LabState {
     private static ByteBuffer read(DataInputStream i, int n) throws IOException { byte[] b = new byte[n]; i.readFully(b); ByteBuffer d = BufferUtils.createByteBuffer(n); d.put(0, b); return d; }
 
     static Head head(File from) throws IOException {
-        try (DataInputStream i = new DataInputStream(new GZIPInputStream(new FileInputStream(from), 1 << 16))) { return new Head(i.readUTF(), Math.abs(i.readInt())); }
+        try (DataInputStream i = new DataInputStream(new GZIPInputStream(new FileInputStream(from), 1 << 16))) { return new Head(scene(i), Math.abs(i.readInt())); }
     }
 
     static void load(MatterEngine e, File from) throws IOException {
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
         try (DataInputStream i = new DataInputStream(new GZIPInputStream(new FileInputStream(from), 1 << 16))) {
-            i.readUTF(); int slots = i.readInt(), deep = slots < 0 ? MatterGrid.LEVELS : MatterGrid.SHALLOW; int had = Math.abs(slots); if (had > e.grid.slots) throw new IOException("made with more slots");      // more slots only make the volumes deeper
+            scene(i); int slots = i.readInt(), deep = slots < 0 ? MatterGrid.LEVELS : MatterGrid.SHALLOW; int had = Math.abs(slots); if (had > e.grid.slots) throw new IOException("made with more slots");      // more slots only make the volumes deeper
             e.time = i.readFloat(); i.readInt();
             for (int k = 0; k < 3 * deep; k++) e.low[k] = i.readInt();
             java.util.List<Brick> all = new java.util.ArrayList<>();

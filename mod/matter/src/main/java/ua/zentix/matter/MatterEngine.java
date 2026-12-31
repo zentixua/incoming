@@ -576,7 +576,7 @@ public final class MatterEngine {
     }
 
     /**
-     * {@code DRAWN} of drawn.glsl, 32 numbers from {@code at} on: how each of the clouds has drawn out the gas under it by now, for a phase that begins. Only some time after its fire is out ({@link #draws}): before, the stem is one column on film.
+     * {@code DRAWN} of drawn.glsl, 32 numbers from {@code at} on: how each of the clouds has drawn out the gas under it by now. Only some time after its fire is out ({@link #draws}): before, the stem is one column on film.
      */
     void drawn(float[] to, int at) {
         java.util.Arrays.fill(to, at, at + 8 * MOVED, 0);

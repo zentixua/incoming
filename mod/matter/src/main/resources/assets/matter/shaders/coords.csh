@@ -61,21 +61,25 @@ void deep(inout int b, inout vec3 p) {
 }
 // The way of the gas a parcel goes: the bulk's, by cells eight times as wide. By smaller ones neighbours went ways of their own and slid over each other two to four times as much, and the gas went through them as before.
 vec3 flowAt(int b, vec3 x) { for (int i = 0; i < 3 && br[b].par >= 0; i++) { x = upf(b, x); b = br[b].par; } return velAt(U, b, x); }
+// A new parcel at the node with the piece of a.
+Parcel goesOn(Parcel a, float u) { vec3 on = floor(-a.p * FAR_P / u + .5) * u / FAR_P; a.p += on; a.l += on * vec3(1., 1. - a.long_, 1.); return recut(a, u); }
 // The parcel of brick bi's node q: of those that the nodes round (b, p) lay in, where the gas came from, the nearest once each has gone on by dt. was: its speed.
 Parcel nearest(int bi, ivec3 q, int b, vec3 p, float dt, out vec3 was) {
-    float u = CELL[br[bi].org.w].x, v = CELL[br[b].org.w].x, best = 1e9; Parcel own = Parcel(vec3(0), vec3(0), 0., false); was = vec3(0);
+    float u = CELL[br[bi].org.w].x, v = CELL[br[b].org.w].x, best = 1e9; Parcel own = Parcel(vec3(0), vec3(0), 0., false); was = vec3(0); const float REACH = 15.9;
     ivec3 low = ivec3(clamp(floor((p + 1.) * .5), 0., 8.)); vec3 met[8]; int n = 0;
     for (int k = 0; k < 8; k++) {
         ivec3 m = low + oct(k), t = nodeTexel(b, m); Parcel a = parcelOf(texelFetch(C0, t, 0), texelFetch(C1, t, 0), v); if (!a.is) continue;
         vec3 at = between(bi, q, b, m) + a.p; bool known = false; for (int i = 0; i < n; i++) if (all(lessThan(abs(met[i] - at), vec3(v / NEAR_P)))) known = true;
-        if (known) continue; met[n++] = at; vec3 go = vec3(0);
+        if (known) continue; met[n++] = at; vec3 go = texelFetch(C2, t, 0).xyz;       // of a brick made between the parts of a step: how it went so far
         if (dt > 0.) {
             go = flowAt(b, vec3(m) * 2. - 1. + a.p / CELL[br[b].org.w]); float before = SINCE - dt; vec3 way = go * dt * NEAR_P / v;      // rounded by chance, the same for every copy: slow gas would not move it
             uvec3 id = uvec3(floor(a.l * FAR_P / v + .5)) + uvec3(TICK, 7 * TICK, 0); at += floor(way + vec3(rnd(id), rnd(id.yzx + 31u), rnd(id.zxy + 57u))) * v / NEAR_P;
             if (before > 1e-5) go = (texelFetch(C2, t, 0).xyz * before + go * dt) / SINCE;
         }
-        a.p = at; a = recut(a, u); float far = dot(a.p, a.p); if (far < best && all(lessThan(abs(a.p), vec3(15.9 * u)))) { best = far; own = a; was = go; }
+        a.p = at; a = recut(a, u); float far = dot(a.p, a.p); if (far < best) { best = far; own = a; was = go; }
     }
+    // farther than the lattice tells, as where the cells beside are much wider: a new one here goes on with its piece
+    if (own.is && any(greaterThan(abs(own.p), vec3(REACH * u)))) own = goesOn(own, u);
     return own;
 }
 // On their way to half floats, not left to the driver: one that cuts the rest off (llvmpipe) took a cloud's lumps in wide cells away in a minute and a half and held them back, for a step
@@ -100,9 +104,7 @@ void main() {
     if (!own.is) {      // air nobody was in: a lattice of parcels that all go on with the world's own piece
         ivec3 mid = ivec3(floor((vec3(all_) + 1.5) / 3.)); vec3 off = vec3(rnd(uvec3(mid)), rnd(uvec3(mid.yzx) + 31u), rnd(uvec3(mid.zxy) + 57u)) * 2. - 1.;
         own.p = vec3(mid * 3 - all_) * 2. * h + floor(off * FAR_P) * h.x / FAR_P; own.l = mod(pos(bi, c), 1024. * h.x) + own.p; own.long_ = 0.; own.is = true; own = recut(own, h.x);
-    } else if (dot(own.p, own.p) > ROOM * ROOM * h.x * h.x && (all_ & 1) == ivec3(0)) {
-        vec3 on = floor(-own.p * FAR_P / h.x + .5) * h.x / FAR_P; own.p += on; own.l += on * vec3(1., 1. - own.long_, 1.); own = recut(own, h.x);
-    }
+    } else if (dot(own.p, own.p) > ROOM * ROOM * h.x * h.x && (all_ & 1) == ivec3(0)) own = goesOn(own, h.x);
     if (BIRTH == 1) { imageStore(O0, to, toNear(own, h.x)); imageStore(O1, to, toFar(own, h.x)); imageStore(O2, to, vec4(go, r2.w)); return; }
     { float e = 2. * h.y, long_ = clamp((drawn(here + own.p - vec3(0, e, 0), 0) - drawn(here + own.p + vec3(0, e, 0), 0)) / (2. * e), 0., .9); own.long_ += (long_ - own.long_) * (1. - exp(-DT / DRAWS_IN)); }
     float still = there ? brokenAt(b, p) : 0.;

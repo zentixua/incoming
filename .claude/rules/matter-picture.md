@@ -1,6 +1,6 @@
 ---
 paths:
-  - "mod/matter/src/main/java/ua/zentix/matter/{Matter,MatterPicture,MatterDraw,MatterLay,MatterView,MatterSight,Turns}.java"
+  - "mod/matter/src/main/java/ua/zentix/matter/{Matter,MatterPicture,MatterDraw,MatterLay,MatterView,MatterSight}.java"
   - "mod/matter/src/main/resources/assets/matter/shaders/**"
   - "mod/src/main/java/ua/zentix/incoming/client/matter/MatterPass.java"
   - "mod/src/main/java/ua/zentix/incoming/client/matter/source/**"
@@ -19,7 +19,7 @@ The engine: `matter.md`. Design: `docs/design/matter/picture.md`. Trials of a lo
   loop as it is takes 4.7 (96 now). Look at the count first: `tools/matter_lab/registers.py march` (AMD's compiler; NVIDIA's driver tells none; `march:NOFOLD` with switches) names it and what is live at
   the fullest place. Compilers move what does not change in a loop out of it and keep it: a value from uniforms alone comes ready as one, a packing they can see through is undone, and what holds for a brick is read once and kept, unless its index seems to change (`NIL`).
 - Strokes, hair or combs in the detail: the place in the noise is no even copy of the place in the gas. A parcel has its piece as one body (`parcel.glsl`), but for the share of the height that a great cloud draws out (`long_`, drawn.glsl), so look there or at
-  borders where two parcels meet. Copies of a parcel must be the same to the last bit: move them only by whole steps of the lattice and by numbers all copies share. `StrikeLab view … detail=0` tells the detail from the matter.
+  borders where two parcels meet. Copies of a parcel on one level must be the same to the last bit: move them only by whole steps of the lattice and by numbers all copies share. `StrikeLab view … detail=0` tells the detail from the matter.
 - Matter is lit by `Daylight` (sun and sky parted by the air), never by the frame's sky colour; dust albedos come from `Dust.red`/`blue`, never from
   `fx.smoke.Matter.r`/`b`, which are screen colours. Either mistake turns clouds violet.
 - Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `Matter.seen`, `MatterPass.bindFront`).

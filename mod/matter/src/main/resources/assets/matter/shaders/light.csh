@@ -2,8 +2,8 @@
 #include vel
 #include page
 #include node
-// Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, how far the turn
-// to the detail's second phase is (0 to 1, and beyond), light of the sunlit ground. GLOW: light of fires, flashes and lamps; w: size of the cells here, m, going over from
+// Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, nothing,
+// light of the sunlit ground. GLOW: light of fires, flashes and lamps; w: size of the cells here, m, going over from
 // one level's to the next's. FLOW: velocity,
 // and the densest matter around.
 #include rim
@@ -25,7 +25,6 @@ uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, 
 layout(binding = 11) uniform sampler3D HEAT;                 // the carried matter, w: buoyancy, m/s2
 #include hot
 #include lobes
-#include drawn
 uniform float DAYLIT;                                        // how much it is day, 0..1
 uniform float DAY;                                           // light of the open sky on a surface, theirs being 1
 uniform int LAMPS;                                           // 1: some shine there

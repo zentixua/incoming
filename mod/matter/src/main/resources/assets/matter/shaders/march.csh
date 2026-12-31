@@ -22,8 +22,8 @@ uniform vec4 PIX;                                               // size, angle o
 uniform vec4 JIT;                                               // place of the ray in its pixel, seconds since the last frame
 #include rays
 uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
-// The time shown lies between two solutions, the first and the second of what follows: seconds since each was solved (the second: below 0 until its time); how far the detail's turn
-// went on since; the half of the volumes each has. MIX.x: the share of the second; MIX.y: phases of the detail that began again between them, a bit each.
+// The time shown lies between two solutions, the first and the second of what follows: seconds since each was solved (the second: below 0 until its time);
+// the half of the volumes each has. MIX.x: the share of the second.
 uniform vec2 AGES, MIX; uniform ivec2 HALVES;
 uniform vec3 BOX0, BOX1;                                        // all the matter
 uniform int LIGHTS;                                             // fires, flashes and lamps among the matter
@@ -441,7 +441,7 @@ void main() {
                 vec3 chance = fract(j * vec3(7.31, 13.77, 29.13) + float(i) * vec3(.7549, .5698, .4302)), at_ = cellsOf(n_, held); ivec3 q_ = clamp(ivec3(floor((at_ + 1.) * .5 + chance)), ivec3(0), ivec3(9)), t_ = nodeTexel(n_, q_);
                 vec3 off = (at_ - vec3(q_) * 2. + 1.) * CELL[br[n_].org.w]; float u_ = CELL[br[n_].org.w].x; c0 = texelFetch(C0, t_, 0); vec3 a_ = off - c0.xyz, b_ = off - texelFetch(Q0, t_, 0).xyz; READ(3);
                 bool other = dot(b_, b_) - dot(a_, a_) < (2. * fract(j + float(i) * .61803) - 1.) * MEET * u_ * 2. * distance(a_, b_); if (other) a_ = b_;
-                vec4 l_ = other ? texelFetch(Q1, t_, 0) : texelFetch(C1, t_, 0); a_.y *= 1. - l_.w; c0.xyz = l_.xyz * (65535. / FAR_P * u_) + a_ - (EYE + d * s);
+                vec4 l_ = other ? texelFetch(Q1, t_, 0) : texelFetch(C1, t_, 0); a_.y *= 1. - l_.w; c0.xyz = l_.xyz * (65535. / FAR_P * u_) + a_ - held;
             }
             float heat = 0., k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
 #ifdef VAST
