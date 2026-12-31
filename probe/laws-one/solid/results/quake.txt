@@ -1,18 +1,18 @@
 strength 1
-five storeys on posts, 0.1 g twice a second for 4 s: 0 of 1120 fell, first at -1.0 s; 6127 ms
-five storeys on posts, 0.2 g twice a second for 4 s: 1120 of 1120 fell, first at 0.8 s; 1943 ms
-five storeys on posts, 0.3 g twice a second for 4 s: 1120 of 1120 fell, first at 0.5 s; 1362 ms
-five storeys on posts, 0.5 g twice a second for 4 s: 1120 of 1120 fell, first at 0.2 s; 1118 ms
-cottage, 0.1 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 2015 ms
-cottage, 0.2 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 2338 ms
-cottage, 0.3 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 1994 ms
-cottage, 0.5 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 3051 ms
+five storeys on posts, 0.1 g twice a second for 4 s: 0 of 1120 fell, first at -1.0 s; 6325 ms
+five storeys on posts, 0.2 g twice a second for 4 s: 1120 of 1120 fell, first at 0.8 s; 1885 ms
+five storeys on posts, 0.3 g twice a second for 4 s: 1120 of 1120 fell, first at 0.5 s; 1169 ms
+five storeys on posts, 0.5 g twice a second for 4 s: 1120 of 1120 fell, first at 0.2 s; 1020 ms
+cottage, 0.1 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 2168 ms
+cottage, 0.2 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 2699 ms
+cottage, 0.3 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 2425 ms
+cottage, 0.5 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 2425 ms
 strength .3
-five storeys on posts, 0.1 g twice a second for 4 s: 0 of 1120 fell, first at -1.0 s; 7779 ms
-five storeys on posts, 0.2 g twice a second for 4 s: 1120 of 1120 fell, first at 0.3 s; 1808 ms
-five storeys on posts, 0.3 g twice a second for 4 s: 1120 of 1120 fell, first at 0.2 s; 793 ms
-five storeys on posts, 0.5 g twice a second for 4 s: 1120 of 1120 fell, first at 0.1 s; 1068 ms
-cottage, 0.1 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 2099 ms
-cottage, 0.2 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 2300 ms
-cottage, 0.3 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 2651 ms
-cottage, 0.5 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 2589 ms
+five storeys on posts, 0.1 g twice a second for 4 s: 0 of 1120 fell, first at -1.0 s; 6935 ms
+five storeys on posts, 0.2 g twice a second for 4 s: 1120 of 1120 fell, first at 0.3 s; 2065 ms
+five storeys on posts, 0.3 g twice a second for 4 s: 1120 of 1120 fell, first at 0.2 s; 639 ms
+five storeys on posts, 0.5 g twice a second for 4 s: 1120 of 1120 fell, first at 0.1 s; 1069 ms
+cottage, 0.1 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 3031 ms
+cottage, 0.2 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 3707 ms
+cottage, 0.3 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 2210 ms
+cottage, 0.5 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 2938 ms

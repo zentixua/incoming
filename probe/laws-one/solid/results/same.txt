@@ -6,5 +6,5 @@ cottage, its front half: fell 121; turned 121 same, turned 121 same, turned 121 
 strength .4
 five storeys, a corner's posts: fell 274; turned 274 same, turned 274 same, turned 274 same, turned 274 same, turned 274 same, turned 274 same, turned 274 same, shuffled 274 same, shuffled 274 same, moved 274 same, moved 274 same
 bridge, a pier: fell 224; turned 224 same, turned 224 same, turned 224 same, turned 224 same, turned 224 same, turned 224 same, turned 224 same, shuffled 224 same, shuffled 224 same, moved 224 same, moved 224 same
-tower, half its foot: fell 1007; turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, shuffled 1007 same, shuffled 1007 same, moved 1007 same, moved 1007 sam
+tower, half its foot: fell 1007; turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, turned 1007 same, shuffled 1007 same, shuffled 1007 same, moved 1007 same, moved 1007 same
 cottage, its front half: fell 121; turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, shuffled 121 same, shuffled 121 same, moved 121 same, moved 121 same

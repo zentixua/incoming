@@ -1,9 +1,9 @@
-cottage, on its floor, 0.5 kg, strength 0.3: the quick rule takes 16, the joints 158 of 295; of the quick rule's 15 the joints take too
-cottage, on its floor, 1.0 kg, strength 0.3: the quick rule takes 59, the joints 202 of 295; of the quick rule's 59 the joints take too
-cottage, on its floor, 2.0 kg, strength 0.3: the quick rule takes 87, the joints 262 of 295; of the quick rule's 87 the joints take too
-cottage, on its floor, 4.0 kg, strength 0.3: the quick rule takes 129, the joints 289 of 295; of the quick rule's 129 the joints take too
+cottage, on its floor, 0.5 kg, strength 0.3: the quick rule takes 16, the joints 177 of 295; of the quick rule's 15 the joints take too
+cottage, on its floor, 1.0 kg, strength 0.3: the quick rule takes 59, the joints 234 of 295; of the quick rule's 59 the joints take too
+cottage, on its floor, 2.0 kg, strength 0.3: the quick rule takes 87, the joints 282 of 295; of the quick rule's 87 the joints take too
+cottage, on its floor, 4.0 kg, strength 0.3: the quick rule takes 129, the joints 295 of 295; of the quick rule's 129 the joints take too
 cottage, on its floor, 0.5 kg, strength 1.0: the quick rule takes 16, the joints 3 of 295; of the quick rule's 2 the joints take too
 cottage, on its floor, 1.0 kg, strength 1.0: the quick rule takes 59, the joints 4 of 295; of the quick rule's 2 the joints take too
-cottage, on its floor, 2.0 kg, strength 1.0: the quick rule takes 87, the joints 71 of 295; of the quick rule's 9 the joints take too
-cottage, on its floor, 4.0 kg, strength 1.0: the quick rule takes 129, the joints 238 of 295; of the quick rule's 129 the joints take too
-cottage, on its floor, 8.0 kg, strength 1.0: the quick rule takes 173, the joints 282 of 295; of the quick rule's 173 the joints take too
+cottage, on its floor, 2.0 kg, strength 1.0: the quick rule takes 87, the joints 132 of 295; of the quick rule's 53 the joints take too
+cottage, on its floor, 4.0 kg, strength 1.0: the quick rule takes 129, the joints 237 of 295; of the quick rule's 129 the joints take too
+cottage, on its floor, 8.0 kg, strength 1.0: the quick rule takes 173, the joints 295 of 295; of the quick rule's 173 the joints take too
