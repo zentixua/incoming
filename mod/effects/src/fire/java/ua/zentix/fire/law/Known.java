@@ -41,8 +41,10 @@ final class Known implements Place {
     void age(long step) {
         last = null;
         cubes.long2ObjectEntrySet().removeIf(e -> {
-            if (Changes.due(step, e.getLongKey())) return forget(e.getValue());
-            return false;
+            long key = e.getLongKey();
+            if (!Changes.due(step, key)) return false;
+            place.anew(Place.x(key) << 4, Place.y(key) << 4, Place.z(key) << 4);
+            return forget(e.getValue());
         });
     }
 

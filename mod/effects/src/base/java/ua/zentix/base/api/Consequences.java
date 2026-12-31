@@ -27,7 +27,7 @@ public interface Consequences {
         return Wiring.ALL.getOrDefault(cause.origin(), NONE);
     }
 
-    /** Whether fire passes from block to block; else only what was lit burns. Asked while it burns. */
+    /** Whether fire passes from block to block; else only what was lit burns. Asked while it burns, also on a thread of the laws: look at no world. */
     default boolean spreads(Cause cause) {
         return true;
     }
