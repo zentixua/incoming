@@ -1849,7 +1849,8 @@ public final class Frame {
 
     /** All of it, close together. */
     private void lay() {
-        stale = false;
+        // until it is done: the memory may be full
+        stale = true;
         dead = live = 0;
         for (int i = 0; i < n; i++) if (here[i]) live++;
         // a fall loses some blocks in every step: what was large enough for them is for those that are left, until it is about twice as much
@@ -1868,6 +1869,7 @@ public final class Frame {
         // what is gone lacks nothing
         for (int i = 0; i < n; i++) if (!here[i]) seat[i] = live;
         fill();
+        stale = false;
     }
 
     /** The room of the loads. */
