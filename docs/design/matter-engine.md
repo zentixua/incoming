@@ -122,13 +122,23 @@ matter; what goes on at every step is the way with the air and the fall of coars
   for the meteorological optical range; Guide to Instruments and Methods of Observation, No. 8, vol. I, ch. 9) none, between them part. Matter past the 12 km to which it is drawn is not seen; 48 km while a cloud kilometres high is in the air. What a brick gives over a border where none is
   beside it, for want of slots or for being fainter than is worth one, counts here too (`strayed`); so does what a sleeping block still held (`still.csh`: under a depth of 1e-5 a cell), and what lies in ground that turned out higher than it was guessed, with no open cell near
   (`filled.csh`): after a leap of the eye that was a brick's smoke at a time, 15 000 m² in a second.
-- **Rounded fairly.** Wherever a pass makes a new number of matter it is rounded to a half float by chance (`grain`, `common.glsl`), also in a new brick, in a parent that takes a finer one back and in the mean of the fine fluxes over a level's edge. Rounded plainly the faintest became
-  nothing: a small fire lost a tenth of its smoke in a minute or two, the thinner kind more (`run.sh account`).
+- **Rounded fairly.** Wherever a pass makes a new number of matter it is rounded to a half float by chance (`grain`, `common.glsl`), also in a new brick and in a parent that takes a finer one back. So is what goes over a face where it is less than such a number tells apart (`fair`, `adv_m.csh`), with one chance for a whole row, or a cell would
+  give more over its two faces than it holds. In wide cells the air takes a hundredth of a cell's smoke in a step: rounded plainly a small fire's thin dust stood still there, its soot ran ahead, and a tenth of both was lost where one level gives to the next (`run.sh account`).
 
 The dust that shades the land after a great burst is far over that contrast, so it stays for the minutes its own law gives it; settling takes some 4 % of a layer 150 m deep in ten minutes.
 
 **The lasting check**, `run.sh hour`: play, ten quiet minutes, a late blast before the eye. It fails if over .6 of the matter is still in the air, if the store is still so short that cells are over 2 times wider than the setting's, if the account misses 1 %, or if the late blast has cells over 1.25 times wider than in clean
 air. How many bricks are held says little: the store gives what is free to finer cells of what is left. The short form is an evening's haze given at once (`minutes=0 haze=20`). CI, which has no display, goes through the hour with the laws alone (`HourTest`).
+
+**A battle without a pause** (`run.sh battle`: 100 blasts of 8 to 19 kg a minute, the eye 60 m off, the last minute after 29 others beside the same minute in clean air; the card's time reckoned by its bricks):
+
+| Card | In clean air: bricks, ms a step, cells times the setting's | After 29 minutes |
+|---|---|---|
+| RTX 3050 laptop, .095 ms a brick | 287, 27.3, 3.94 | 301, 28.6, 4.00 (the most there is) |
+| twice as fast | 353, 17.7, 3.10 | 414, 20.7, 2.79 |
+
+So the smoke of the minutes before does not make a new blast coarse: that is the battle's own last minute, on the slow card by its time, on the quick one by the bricks. A game's log says the same: four times from the fifth second on, with 264 of 448 bricks. The old smoke goes to wider cells as it drifts off
+(six tenths of all matter hangs past 3 km), as plume-in-grid models hand a plume to the grid once it is as wide as a cell of it, and gives way to what is fresh near the eye; it costs a step 5 to 17 % more. Finer cells in a battle would need a cheaper step.
 
 **What levels know of each other's speed.** The laws at every edge between them, on all sides alike; two scenes hold them, an even wind and a town seen in a mirror (`run.sh even`, `run.sh mirror`). A fault here shows far off and late: a
 runaway in a storm, a mushroom that leans. So a new place where one level reads another is tried on those two first.
