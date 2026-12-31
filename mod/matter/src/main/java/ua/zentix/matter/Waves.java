@@ -427,8 +427,24 @@ final class Waves {
     /** That of the front {@link #roll} told of last, for an eye there. */
     float away(float x, float y, float z) { return shown == null ? 0 : FARTHER * (float) aloft(shown, x, y, z); }
     private static double aloft(Wave of, float x, float y, float z) {
-        double from = Math.hypot(x - of.x, z - of.z); if (from >= of.outer) return 0; int i = Math.clamp((int) ((x - of.x + of.outer) / of.cell), 0, of.side - 1), j = Math.clamp((int) ((z - of.z + of.outer) / of.cell), 0, of.side - 1); return aloft(y, of.land(i, j), at(of.law, of.law.top(), from));
+        double from = Math.hypot(x - of.x, z - of.z); if (from >= of.outer) return 0; int i = Math.clamp((int) ((x - of.x + of.outer) / of.cell), 0, of.side - 1), j = Math.clamp((int) ((z - of.z + of.outer) / of.cell), 0, of.side - 1); double crest = at(of.law, of.law.top(), from), aloft = aloft(y, of.land(i, j), crest);
+        return aloft <= 0 ? 0 : aloft * gentle(of.country.floor, of.level, of.side, of.cell, (x - of.x + of.outer) / of.cell, (z - of.z + of.outer) / of.cell, crest);
     }
+
+    /**
+     * How far the land about a place of the map, in cells, is gentle to a layer {@code crest} m high, 0 to 1: by the share of it, the nearer the more, that stands out of that layer. Between hills the matter's own dust lies soft against the slopes; there the drawn bank
+     * under a raised eye was a pale lake with a cut edge.
+     */
+    static double gentle(float[] floor, float[] level, int side, float cell, double x, double z, double crest) {
+        double sum = 0, all = 0, far = ROUND / cell;
+        for (int j = Math.max((int) (z - far), 0); j <= Math.min((int) (z + far), side - 1); j++) for (int i = Math.max((int) (x - far), 0); i <= Math.min((int) (x + far), side - 1); i++) {
+            double u = 1 - (Math.pow(i + .5 - x, 2) + Math.pow(j + .5 - z, 2)) / (far * far); float h = floor[j * side + i]; if (u <= 0 || Float.isNaN(h)) continue;
+            all += u; sum += u * Math.clamp((h - level[j * side + i]) / crest - .5, 0, 1);
+        }
+        double hills = all > 0 ? Math.clamp((sum / all - FEWEST) / (HILLY - FEWEST), 0, 1) : 0; return 1 - hills * hills * (3 - 2 * hills);
+    }
+    /** So far round, m, and from which share of hills on it is less gentle, and not at all (est.: low land with single ridges has up to .05 of them, hills of 50 m and more all over from .25 on). */
+    private static final double ROUND = 300, FEWEST = .06, HILLY = .22;
 
     private static float @org.jetbrains.annotations.Nullable [] roll(Wave of, double at, MatterBlocks ground, float x, float y, float z) {
         float holds = holds(of.law, Math.hypot(x - of.x, z - of.z), of.ageAt(at), aloft(of, x, y, z)); if (holds <= 0) return null;
