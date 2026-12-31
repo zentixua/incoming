@@ -72,17 +72,24 @@ public final class WorkGameTests {
 
     private WorkGameTests() {}
 
-    /** The test server's own schedule ({@link LawPace}): never more than two ticks ahead of the clock however fast the ticks go, and one long tick does not leave it behind. */
+    /** The test server's own schedule ({@link LawPace}): put ahead of the clock or behind it, it is right again at the next tick, though ticks as long as the game's never catch up by themselves. */
     @GameTest(template = "pad", batch = "test_clock", timeoutTicks = 100, manualOnly = true)
     public static void theTestServersScheduleKeepsToTheClock(GameTestHelper h) {
         MinecraftServer server = h.getLevel().getServer();
         int[] tick = {0};
         h.onEachTick(() -> {
             long ahead = server.getNextTickTime() - System.nanoTime();
-            h.assertTrue(ahead <= 100 * MS, "the schedule is " + ahead / MS + " ms ahead");
-            if (++tick[0] == 20) LockSupport.parkNanos(400 * MS);
-            // a stall of the machine is no fault: some tick after the long one is in time
-            if (tick[0] > 22 && ahead > 0) h.succeed();
+            if (++tick[0] == 1) {
+                LawPace.due(server, 10_000 * MS);
+            } else if (tick[0] == 2) {
+                h.assertTrue(ahead <= 100 * MS, "the schedule is " + ahead / MS + " ms ahead");
+                LawPace.due(server, -1_000 * MS);
+            } else if (ahead > 0) {
+                h.succeed();
+            } else {
+                // only a stall of the machine comes here: some tick after it is in time
+                LockSupport.parkNanos(50 * MS);
+            }
         });
     }
 

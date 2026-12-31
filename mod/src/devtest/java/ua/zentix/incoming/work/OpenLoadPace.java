@@ -5,8 +5,8 @@ import ua.zentix.incoming.registry.ModAttachments;
 
 /**
  * {@link ChunkLoadPace} that admits every load, for a GameTest that loads what tickets ask for at once
- * ({@code InstantChunks.settle}): the real pace measures the gap against the server's tick schedule, which a GameTest
- * server, ticking without pauses, runs ahead of or behind depending on the machine, and counts a decode as outstanding
+ * ({@code InstantChunks.settle}): the real pace allows what fits into the rest of a tick, however many ticks a
+ * GameTest server makes in that time, and counts a decode as outstanding
  * until it lands, between ticks or inside the test's tick; how many zone-square tickets a tick takes would follow the
  * runner, not the game. Here the gap is an hour on every tick, so no count of outstanding decodes reaches it.
  */
