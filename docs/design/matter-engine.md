@@ -120,7 +120,10 @@ matter; what goes on at every step is the way with the air and the fall of coars
 - **Dispersed.** What is no longer seen goes into the world's own haze, a third of it in 24 s at most (`PASSES`, est., not physical: too slow for an eye coming nearer to see it go). Seen or not is asked of the whole way of a ray, never of a cell, for a thin sheet shows along its
   length: 1024 rays for each twentieth of a second, all of .4 s at once, go from the eye all round, shared with the eyes of other views, through the finest cells (`sheer.csh`), with the world's air before what is far, and each brick has the plainest of the last seconds. Under a contrast of .02 (Koschmieder 1924) all of it goes, over .05 (the WMO's
   for the meteorological optical range; Guide to Instruments and Methods of Observation, No. 8, vol. I, ch. 9) none, between them part. Matter past the 12 km to which it is drawn is not seen; 48 km while a cloud kilometres high is in the air. What a brick gives over a border where none is
-  beside it, for want of slots or for being fainter than is worth one, counts here too (`strayed`).
+  beside it, for want of slots or for being fainter than is worth one, counts here too (`strayed`); so does what a sleeping block still held (`still.csh`: under a depth of 1e-5 a cell), and what lies in ground that turned out higher than it was guessed, with no open cell near
+  (`filled.csh`): after a leap of the eye that was a brick's smoke at a time, 15 000 m² in a second.
+- **Rounded fairly.** Wherever a pass makes a new number of matter it is rounded to a half float by chance (`grain`, `common.glsl`), also in a new brick, in a parent that takes a finer one back and in the mean of the fine fluxes over a level's edge. Rounded plainly the faintest became
+  nothing: a small fire lost a tenth of its smoke in a minute or two, the thinner kind more (`run.sh account`).
 
 The dust that shades the land after a great burst is far over that contrast, so it stays for the minutes its own law gives it; settling takes some 4 % of a layer 150 m deep in ten minutes.
 
