@@ -198,6 +198,11 @@ public final class Frame {
     /** For the log: spent on loads in the steps so far, ns. */
     public long nsLoad;
     private int round;
+    /**
+     * Steps until the next load is begun: as many as the last one took of {@code work}, none for a house. A great building in a hail of rubble changes in every step, and with its load worked out
+     * without a pause what is in the air would fall at half its speed.
+     */
+    private int rest;
     private double waited, off, all;
     /** The blows that the load being worked out is to answer. */
     private double[] felt;
@@ -1592,10 +1597,17 @@ public final class Frame {
         long since = System.nanoTime();
         if (!solving) {
             if (!changed) {
+                if (rest > 0) rest--;
                 if (v != null && ++still > STILL) idle();
                 return false;
             }
             still = 0;
+            if (rest > 0) {
+                rest--;
+                // what hangs on nothing does not wait for an answer
+                release(null);
+                return true;
+            }
             begin();
             since = System.nanoTime();
             load();
@@ -1612,8 +1624,14 @@ public final class Frame {
         double took = Math.min(waited, .1);
         waited = 0;
         anew = false;
+        rest = (int) Math.min(PAST / 2, (long) n * round / work);
         give(took);
         return true;
+    }
+
+    /** All is still: its next load begins at once. */
+    public void rested() {
+        rest = 0;
     }
 
     private void begin() {
