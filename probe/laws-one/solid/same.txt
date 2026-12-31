@@ -1,0 +1,4 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+five storeys, 4 posts of a corner: fell 626; turned 626 same, turned 626 same, turned 626 same, turned 626 same, turned 626 same, turned 626 same, turned 626 same, shuffled 626 same, shuffled 626 same, moved 626 same, moved 626 same
+bridge, a pier: fell 224; turned 224 same, turned 224 same, turned 224 same, turned 224 same, turned 224 same, turned 224 same, turned 224 same, shuffled 224 same, shuffled 224 same, moved 224 same, moved 224 same
+cottage, front half: fell 121; turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, shuffled 121 same, shuffled 121 same, moved 121 same, moved 121 same
