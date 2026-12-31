@@ -272,6 +272,7 @@ public final class Frame {
         /** What the caller knows to have lost its hold, {@link #hangs}: no ground, whatever it is made of. */
         private final LongOpenHashSet cut;
         private final int deep, large;
+        private boolean weighs = true;
         /** Of every cell asked for: whether it is {@link #land}, two bits, what {@link #joined} and {@link #own} have found of it, three and two, whether it is {@link #roof} and {@link #thin}, two each; 0: not asked. */
         private final Notes notes = new Notes();
         private static final int LANDS = 3, KNOWN = 2, KNOWNS = 7 << KNOWN, WIDE = 5, WIDES = 3 << WIDE, ROOFS = 7, THINS = 9;
@@ -298,6 +299,12 @@ public final class Frame {
         Ground in(Scratch room) {
             notes.from(room.pages);
             flat.from(room.pages);
+            return this;
+        }
+
+        /** For who asks nothing but {@link #lies}: whether a mass that is no land floats is then not gone into, the longest way of all. */
+        Ground landAlone() {
+            weighs = false;
             return this;
         }
 
@@ -426,7 +433,7 @@ public final class Frame {
                 vast = known == VAST + 1 || q.size() > large;
                 if (ground || vast) break;
             }
-            byte is = ground ? LAND : vast ? VAST : floats(q) ? FLOATS : NONE;
+            byte is = ground ? LAND : vast ? VAST : weighs && floats(q) ? FLOATS : NONE;
             for (int k = 0; k < q.size(); k++) {
                 int cx = x(q.getLong(k)), cy = y(q.getLong(k)), cz = z(q.getLong(k)), i = Notes.cell(cx, cy, cz);
                 Notes.Page p = notes.page(cx, cy, cz);
@@ -688,8 +695,7 @@ public final class Frame {
         int far = spans ? 2 * reach : reach, about = Math.min(ROOF, NEAR + (x1 - x0 + z1 - z0) / 2);
         // the notes for roofs are kept apart: what is ground hangs on the order it is asked in
         int nearX = far - about, nearZ = far - about, farX = x1 - x0 + far + about, farZ = z1 - z0 + far + about;
-        Ground rock = new Ground(cells, cut).in(room);
-        rock.ways = 0;
+        Ground rock = new Ground(cells, cut).in(room).landAlone();
         x0 -= far;
         z0 -= far;
         x1 += far;
@@ -1018,7 +1024,7 @@ public final class Frame {
             Scratch room = Scratch.own();
             this.now = new Shot(now, room);
             this.was = new Shot(was, room);
-            land = new Ground(this.now, NOTHING, BOTTOM, WIDE).in(room);
+            land = new Ground(this.now, NOTHING, BOTTOM, WIDE).in(room).landAlone();
             old = new Ground(this.was, NOTHING, BOTTOM, WIDE).in(room);
             hold = new Hold(this.now, land::lies, NOWHERE, rubble::at);
             held = new Hold(this.was, (px, py, pz) -> old.what(px, py, pz) == Ground.LAND, NOWHERE, NOWHERE);

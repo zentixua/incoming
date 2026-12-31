@@ -28,7 +28,7 @@ public final class Bearing {
             if (joined < 2 || o[1] < 0 || !joins(c, x, y, z, o)) continue;
             if (!foot(c, x + o[0], y + o[1], z + o[2])) return true;
         }
-        Frame.Ground ground = new Frame.Ground(c).in(Scratch.own());
+        Frame.Ground ground = new Frame.Ground(c).in(Scratch.own()).landAlone();
         boolean bears = false;
         for (int k = 0; k < 18 && !bears; k++) {
             int[] o = side(k);
