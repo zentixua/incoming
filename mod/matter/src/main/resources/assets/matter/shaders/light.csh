@@ -140,7 +140,7 @@ const float PASSED = .7;                    // presentation: what a node by grea
 // Down the stem, whose middle is hot gas, it goes farther (SEEPS: of the depth on its way): in the shade of the first thick layer it ended along a level line.
 const float NEAR = .3, SPENT = 3.4, SEEPS = .15;
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
-// presentation: what lies thin round a stem has mixed with the air and has no edges left: by whole lumps it was torn, and the sky stood in its gaps; on film of Fizeau it is a soft even veil. How strong the lumps may be there, by the optical depth of what is densest beside it: 1 as they are, below it weaker. Only under a cloud that draws its gas out (DRAWN) and by its stem:
+// presentation: what lies thin round a stem has mixed with the air and has no edges left: by whole lumps it was torn, and the sky stood in its gaps; on film of Fizeau it is a soft even veil. How strong the lumps may be there, by the optical depth of what is densest beside it: from 1 on as they are, below it weaker. Only under a cloud that draws its gas out (DRAWN) and by its stem:
 // the cap's edge and the wave's dust keep theirs, and in small cells (`size`, m) so does the smoke of a fire or a hit there. Asked in the march it took 96 registers to 112.
 const float VEILED = .3, THICK0 = .5, THICK1 = 2.;
 float most(vec3 was, float dense, float size) {
@@ -149,7 +149,7 @@ float most(vec3 was, float dense, float size) {
         vec4 a = DRAWN[2 * n], b = DRAWN[2 * n + 1]; if (b.z <= 0.) continue;
         own = max(own, smoothstep(0., .2, b.z) * (1. - smoothstep(.5, .65, length(was.xz - a.xy) / b.y)) * (1. - smoothstep(1., 3., (was.y - b.x - a.z) / a.w)));
     }
-    return mix(1., mix(VEILED, 1., smoothstep(THICK0, THICK1, dense * size)), own * smoothstep(4., 12., size));
+    return mix(2., mix(VEILED, 2., smoothstep(THICK0, THICK1, dense * size)), own * smoothstep(4., 12., size));
 }
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return; ivec3 to = inHalf(nodeTexel(bi, q), HIGH), was_ = inHalf(nodeTexel(bi, q), WAS);
