@@ -730,7 +730,7 @@ public final class BlastGameTests {
         // seen as they fall out: the fire and the TNT that lit take them later, as in the plain game. The laws work beside the ticks, which here do not wait
         // for the clock: with another test's laws before them in the queue the chest stood for hundreds of ticks
         for (int t = 5; t < 1990; t++) test.runAfterDelay(t, () -> {
-            WorkBudget.background(() -> 0).join();     // the queue before it is through
+            WorkBudget.background("blast", () -> 0).join();     // the queue before it is through
             int n = 0;
             for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, round)) if (i.getItem().is(Items.DIAMOND)) n += i.getItem().getCount();
             diamonds[0] = Math.max(diamonds[0], n);

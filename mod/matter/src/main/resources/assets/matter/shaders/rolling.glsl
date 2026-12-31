@@ -32,7 +32,7 @@ const float SOFTLY = 2.5, LEFT_ = 1.1, OVER_ = 1.6;                    // presen
 // Whether any of it is drawn there: by the eye nobody asks the noise for nothing
 bool drawn_(vec2 x) { return true; }
 // Far from the eye it is drawn all the way in to the stem: there the cells are as wide as a crest is high and hold a slab
-// So many metres farther off than it is the bank counts as (Waves.away): for an eye high over thin dust. In the dust the roll lets go round the eye, and what is left is the murk's own; where little dust lies that was a round clearing of bare land, seen from above, which went with the eye
+// So many metres farther off than it is the bank counts as (Waves.FARTHER): for an eye high over thin dust. In the dust the roll lets go round the eye, and what is left is the murk's own; where little dust lies that was a round clearing of bare land, seen from above, which went with the eye
 uniform float FARTHER;
 float afar(vec2 x) { return smoothstep(250., 500., distance(x, EYE.xz) + FARTHER); }
 // The dust rises towards the stem, that draws it in: how much of MOUND at a share of the way the front has run
@@ -79,7 +79,7 @@ float footed(vec3 x, float by) {
 // Of a height y over the level, that over the ground of the sample's place where this stands higher, m by a crest of 25 m. The foot of the wall lies on the ground: told by the level it began on a slope as far back as the wall leans, and the slope before it lay bare in its shadow, black by a megaton
 float overSoil(float y) { return max(y - max(soil_ - land_, 0.) * SCALE.y, min(y, 0.)); }
 // x: how full of dust the place is, 0..1; y: how far this says it; z: the lump it is in, a normal number: what lies on the face is seen by its tone, for nothing there is lit
-// Where x is not over 0 there is no dust, and it says how far off that is at least, m: over it, or ahead of its edge. A ray may go so far at once (march.csh)
+// Where x is not over 0 there is no dust, and it says about how far off that is, m, no farther than a twentieth of the crest too much: over it, or ahead of its edge. A ray may go so far at once (march.csh)
 // Round the eye it lets go 1.35 RISES behind the edge, .3 more by the lumps and what begins() takes: past that nothing is asked, or in the murk nearly every sample read all its noises for a weight of nothing
 vec3 rolled(vec3 x) {
     if (CREST.x <= 0. || !drawn_(x.xz)) return vec3(0); vec2 a = x.xz - ROLL.xy; float r = length(a), k = SCALE.x, s = (ROLL.z - r) * FROM_.w; if (s < -.8 || s * (1. - .97 * afar(x.xz)) > (distance(x.xz, EYE.xz) + FARTHER < HANDS - WIDELY ? min(1.9 * k * PEAK + .05, OVER_) : OVER_)) return vec3(0); float far_ = distance(x.xz, EYE.xz), hill = mound(r / ROLL.z);      // the first tongues of the cells run ahead of the drawn face, and were specks on the ground before it
@@ -103,7 +103,10 @@ vec3 rolled(vec3 x) {
     }
     // the edge goes by the lumps, by up to a ninth of a crest and more where a hollow is: by the place along the front alone the face was a wall of slabs, each with a straight upright side, and its foot ran in even arcs
     // of a lump that stands out only so much, or it rose over the bricks the front has and was cut off flat; its tone is told by two thirds of it, or every knob had a pale rim, like cotton wool
-    float over = shaped(u - (1. / RISES) * SCALE.y * .11 * min(CREST.x, 25. + 8. * overSoil(y)) * clamp(1. - mix(.1, .7, smoothstep(0., 7., y)) * n, 0., 2.) * (1. - stays), high - 25.) + smoothstep(1., 5., u) * (mix(3.8, 1.2, afar(x.xz)) * wide_.z + 2.1 * wide_.x) + (n > 0. ? n / (1. + .35 * n) : mix(.35, 1., stays) * n) * (1.7 - .6 * stays) - y; return vec3(over > 0. ? min(over / (SOFTLY * (1. + stays + 1.5 * afar(x.xz))), 1.) : over * k, drawnRoll(x.xz, s - .3 * k * PEAK * clamp(n, -1., 1.)) * over_, .65 * told_n);
+    // How far off the dust is, where there is none: up to its top, or on to the face, whichever is nearer. The face is all but upright: by its top alone a ray at its foot was told to go thirty metres by a megaton, and went through all the dust that lies before a slope.
+    // The face where a lump stands out the most (u, not in_): the ray's own lump is not the one it comes to
+    float in_ = u - (1. / RISES) * SCALE.y * .11 * min(CREST.x, 25. + 8. * overSoil(y)) * clamp(1. - mix(.1, .7, smoothstep(0., 7., y)) * n, 0., 2.) * (1. - stays);
+    float over = shaped(in_, high - 25.) + smoothstep(1., 5., u) * (mix(3.8, 1.2, afar(x.xz)) * wide_.z + 2.1 * wide_.x) + (n > 0. ? n / (1. + .35 * n) : mix(.35, 1., stays) * n) * (1.7 - .6 * stays) - y; return vec3(over > 0. ? min(over / (SOFTLY * (1. + stays + 1.5 * afar(x.xz))), 1.) : k * max(over, in_ < 1. && y < high ? min(u - pow(max(y, 0.) / high, STEEP), 0.) * RISES - 1. : over), drawnRoll(x.xz, s - .3 * k * PEAK * clamp(n, -1., 1.)) * over_, .65 * told_n);
 }
 // How full of dust a place toward the light is, 0..1, for the shade of a lump: rolled() with the wide shapes (wide_, high; far_, m) and the lump (n) of the shaded place itself, so that it asks no noise and names no lump. In full, four times for each sample seen, the shade was more than half of all the law's reckoning
 float stands(vec3 x, vec3 wide_, float n, float high, float far_) {
