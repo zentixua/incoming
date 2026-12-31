@@ -600,11 +600,11 @@ public final class MatterEngine {
 
     /**
      * What {@code roll} of force.csh asks of the air of such clouds at most, m/s, by their {@link #rolls}: on the axis two and a half times the rise, over it what is drawn in from behind, and the widening of a ball still young. The rise of 300 kt
-     * is 134 m/s ten seconds after the burst, its axis so 415: faster than sound, and no fault. Its eddies go as fast again as it rises, few faster; a tenth more for its lobes and the rounding (est.).
+     * is 134 m/s ten seconds after the burst, its axis so 415: faster than sound, and no fault. Its eddies go half as fast again as it rises, few faster; a tenth more for its lobes and the rounding (est.).
      */
     static double asks(float[] rolls, float[] swirls) {
         double most = 0;
-        for (int i = 0; i < Math.min(rolls.length / 4, MOVED); i++) { double rise = rolls[4 * i + 1]; if (rise > 0) most = Math.max(most, rise * (2.5 + of(swirls, i) + Math.min(4.8, Math.max(320 / rise - 2.5, .6))) + Math.max(Math.max(rolls[4 * i], rolls[4 * i + 2]), 0)); }
+        for (int i = 0; i < Math.min(rolls.length / 4, MOVED); i++) { double rise = rolls[4 * i + 1]; if (rise > 0) most = Math.max(most, rise * (2.5 + 1.5 * of(swirls, i) + Math.min(4.8, Math.max(320 / rise - 2.5, .6))) + Math.max(Math.max(rolls[4 * i], rolls[4 * i + 2]), 0)); }
         return 1.1 * most;
     }
 
