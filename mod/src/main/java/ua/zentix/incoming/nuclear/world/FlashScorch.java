@@ -290,14 +290,14 @@ public final class FlashScorch {
     /** What {@link #collect} and {@link #reach} compute, for nothing ({@link FlashRehearsal}). */
     static void rehearse(ServerLevel level, Detonation d) {
         FlashScorch flash = new FlashScorch(d);
-        flash.gather(level);
-        // a crowd that looks: the loop over it is compiled before the first burst, not in its white
+        // a crowd that looks: the loops over it are compiled before the first burst, not in its white
         ChunkDelivery.Look one = new ChunkDelivery.Look(net.minecraft.server.level.ChunkTrackingView.of(level.getChunkAt(level.getSharedSpawnPos()).getPos(), 12), 0, 0, 0, 0, false);
         for (int i = 0; i < 20; i++) {
-            flash.ranked = 0;
+            flash.gather(level);
+            flash.ranked = flash.seenCount = flash.sightCount = 0;
             flash.rank(java.util.Collections.nCopies(40, one), flash.in.size());
+            flash.arrange();
         }
-        flash.arrange();
         // its queue of plans: classes of the library of collections
         flash.building.put(0, new Build(java.util.concurrent.CompletableFuture.completedFuture(RuinPlan.EMPTY)));
         for (var e : flash.building.int2ObjectEntrySet()) if (!e.getValue().task.isDone()) throw new IllegalStateException();
