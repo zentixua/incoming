@@ -30,24 +30,32 @@ float most(vec3 was, int k, float dense, float size) {
     }
     return mix(1., mix(VEILED, 1., smoothstep(THICK0, THICK1, dense * size)), own * smoothstep(4., 12., size));
 }
+const int MANY = 16;                        // different parcels round a node: some 4 to 10
 void main() {
     int g = int(gl_WorkGroupID.x), bi = list[OFS + g / 8]; if (live[bi].near == 0u) return;
     ivec3 q = ivec3(gl_LocalInvocationID) + 5 * oct(g % 8), to = nodeTexel(bi, q); vec3 h = CELL[br[bi].org.w], here = pos(bi, vec3(q) * 2. - 1.);
-    // the later solution's parcels, back to the time shown by their own way since the earlier: where they were there to the last bit
+    // no matter here or beside: no sample asks. Most nodes of a brick
+    if (max(texelFetch(FLOW, inHalf(to, 0), 0).w, texelFetch(FLOW, inHalf(to, 1), 0).w) <= 0.) { imageStore(O0, to, vec4(0)); return; }
+    // Parcels of both solutions at the time shown, looked for round where what is here now stood at the one and will at the other. One that both have goes evenly from place to place. One that only the earlier has shrinks to nothing on
+    // the way, one that only the later has grows out of nothing: so much is added to the square of its distance, cells. Told by the later alone, a squeezed parcel was gone at once with each solution (run.sh seam)
+    const float GONE = 64.; vec3 ps[MANY]; vec4 ls[MANY]; float ws[MANY]; int n = 0;
+    for (int s = 0; s < 2; s++) {
+        ivec3 on = ivec3(clamp(floor(-texelFetch(C2, inHalf(to, HALVES[s]), 0).xyz * AGES[s] / (2. * h) + .5), -7., 7.));
+        for (int k = 0; k < 27; k++) {
+            // the nodes of the bricks beside too, or at a brick's face one side would not know of the other's
+            ivec3 o = ivec3(k % 3, (k / 3) % 3, k / 9) - 1 + on, m = q + o, side = ivec3(greaterThan(m, ivec3(8))) - ivec3(lessThan(m, ivec3(1))); int b = br[bi].nb[nbi(side)];
+            if (b < 0) { b = bi; if (any(lessThan(m, ivec3(0))) || any(greaterThan(m, ivec3(9)))) continue; } else m -= 8 * side;
+            // copies of one have one place in the noise, and most nodes round have the same few: that is asked first
+            ivec3 t = inHalf(nodeTexel(b, m), HALVES[s]); vec4 l = texelFetch(C1, t, 0); int i = 0; for (; i < n; i++) if (all(lessThan(abs(l.xyz - ls[i].xyz), vec3(4e-6)))) break;
+            bool met = i < n; if (met && (s == 0 || ws[i] <= 0.) || !met && n == MANY) continue;
+            vec4 w0 = texelFetch(C0, t, 0); if (w0.w < .5) continue;
+            ps[i] = vec3(o) * 2. * h + parcelOf(w0, l, h.x).p + texelFetch(C2, t, 0).xyz * AGES[s]; ls[i] = l; ws[i] = met ? 0. : s == 0 ? max(MIX.x, 1e-6) : 1. - MIX.x; if (!met) n += 1;
+        }
+    }
     float n0 = 1e9, n1 = 1e9; vec3 p0 = vec3(0), p1 = vec3(0); vec4 l0 = vec4(0), l1 = vec4(0);
-    // what covers the node now stands as far on in the later solution as it goes until then: looked for round there, or fast gas had another parcel at the end of each solution than at the beginning of the next
-    ivec3 on = ivec3(clamp(floor(-texelFetch(C2, inHalf(to, HALVES.y), 0).xyz * AGES.y / (2. * h) + .5), -7., 7.));
-    for (int k = 0; k < 27; k++) {
-        // the nodes of the bricks beside too, or at a brick's face one side would not know of the other's
-        ivec3 o = ivec3(k % 3, (k / 3) % 3, k / 9) - 1 + on, m = q + o, side = ivec3(greaterThan(m, ivec3(8))) - ivec3(lessThan(m, ivec3(1))); int b = br[bi].nb[nbi(side)];
-        if (b < 0) { b = bi; if (any(lessThan(m, ivec3(0))) || any(greaterThan(m, ivec3(9)))) continue; } else m -= 8 * side;
-        ivec3 t = inHalf(nodeTexel(b, m), HALVES.y); vec4 w0 = texelFetch(C0, t, 0); if (w0.w < .5) continue;
-        vec4 l = texelFetch(C1, t, 0); vec3 p = vec3(o) * 2. * h + parcelOf(w0, l, h.x).p + texelFetch(C2, t, 0).xyz * AGES.y; float far = dot(p, p);
-        // copies of one have one place in the noise; beside cells of another size they may stand a little apart: the nearer
-        bool first = n0 < 1e8 && all(lessThan(abs(l.xyz - l0.xyz), vec3(4e-6)));
-        if (first) { if (far < n0) { n0 = far; p0 = p; } }
-        else if (far < n0) { n1 = n0; p1 = p0; l1 = l0; n0 = far; p0 = p; l0 = l; }
-        else if (far < n1) { n1 = far; p1 = p; l1 = l; }
+    for (int i = 0; i < n; i++) {
+        float far = dot(ps[i], ps[i]) + ws[i] * GONE * h.x * h.x;
+        if (far < n0) { n1 = n0; p1 = p0; l1 = l0; n0 = far; p0 = ps[i]; l0 = ls[i]; } else if (far < n1) { n1 = far; p1 = ps[i]; l1 = ls[i]; }
     }
     if (n1 > 1e8) { p1 = p0; l1 = l0; }
     float still[2]; for (int k = 0; k < 2; k++) { ivec3 t = inHalf(to, HALVES[k]); still[k] = min(texelFetch(C2, t, 0).w, most(here, k, texelFetch(FLOW, t, 0).w, texelFetch(GLOW, t, 0).w)); }
