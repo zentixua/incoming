@@ -6,7 +6,7 @@ import ua.zentix.base.api.Shock;
 /**
  * What a processor carries of real air: the numbers of design-c.md. No Minecraft. From the root of the repository:
  *   javac -d /tmp/trial mod/effects/src/base/java/ua/zentix/base/api/Shock.java docs/design/laws/design-c/Trial.java
- *   java -Xmx6g -cp /tmp/trial Trial          (about 20 s; the part "fine" half a minute more)
+ *   java -Xmx6g -cp /tmp/trial Trial          (about 20 s; the part "fine" a minute more)
  * Compressible Euler equations, finite volumes, MUSCL-Hancock with HLLC (Toro, "Riemann Solvers and Numerical Methods for Fluid Dynamics"),
  * one ideal gas of 1.4, one passive tracer (the charge's gas), sweeps by axis, blocks as mirrors. No gravity, no heat lost to walls.
  */
@@ -168,55 +168,224 @@ public final class Trial {
         System.out.println();
     }
 
-    /** A room of 13 x 6 x 13 in rock, a tunnel of 3 x 3 x 12, the open air before it. */
-    static Trial cave(boolean parallel) {
-        Trial t = new Trial(33, 20, 56, 1);
+    /** A room of 13 x 6 x 13 m in rock, a tunnel of 3 x 3 x 12, the open air before it; {@code f} cells a metre. */
+    static Trial cave(boolean parallel, int f) {
+        Trial t = new Trial(33 * f, 20 * f, 56 * f, 1. / f);
         t.parallel = parallel;
-        for (int z = 0; z < 32; z++) for (int y = 0; y < 20; y++) for (int x = 0; x < 33; x++) {
-            boolean room = z >= 7 && z < 20 && y >= 4 && y < 10 && x >= 10 && x < 23, way = z >= 20 && y >= 4 && y < 7 && x >= 15 && x < 18;
-            t.wall[t.at(x, y, z)] = !room && !way;
-        }
-        for (int z = 32; z < 56; z++) for (int y = 0; y < 4; y++) for (int x = 0; x < 33; x++) t.wall[t.at(x, y, z)] = true;
-        t.charge(16, 6, 13, .5, 19.2);
+        for (int z = 0; z < t.nz; z++) for (int y = 0; y < t.ny; y++) for (int x = 0; x < t.nx; x++) t.wall[t.at(x, y, z)] = rock(x / f, y / f, z / f);
+        t.charge(16 * f + f / 2, 6 * f + f / 2, 13 * f + f / 2, .5, 19.2);
         return t;
     }
 
-    double inside(int k) { double s = 0; for (int z = 0; z < 32; z++) for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) { int i = at(x, y, z); if (!wall[i]) s += u[k][i]; } return s; }
+    static boolean rock(int x, int y, int z) {
+        if (x < 0 || y < 0 || z < 0 || x > 32 || y > 19 || z > 55) return true;
+        if (z >= 32) return y < 4;
+        return !(z >= 7 && z < 20 && y >= 4 && y < 10 && x >= 10 && x < 23 || z >= 20 && y >= 4 && y < 7 && x >= 15 && x < 18);
+    }
 
-    static void caves() {
-        Trial t = cave(true);
-        double all = t.inside(5);
-        int air = 0, in = 0;
-        for (int i = 0; i < t.wall.length; i++) if (!t.wall[i]) { air++; if (i < t.at(0, 0, 32)) in++; }
-        System.out.printf("cave: %d cells of air, %d of them inside%n", air, in);
-        // The same by two bodies of air and one hole: the cheap law.
-        double V = in, A = 9, C = .7, rho = R0 + 19.2 / V, p = P0 + (G - 1) * 19.2 * TNT / V, gas = 1;
-        double[] marks = {.05, .1, .25, .5, 1, 2};
-        double z = 0;
+    static final double[] MARKS = {.05, .1, .25, .5, 1, 2};
+
+    /** The cave by the solver: means over the cave and over the mouth's section. */
+    static void caves(int f, double until) {
+        Trial t = cave(true, f);
+        int end = t.at(0, 0, 32 * f);
+        double all = 0;
+        for (int i = 0; i < end; i++) if (!t.wall[i]) all += t.u[5][i];
+        System.out.printf(Locale.ROOT, "cave by the solver, cells of %.1f m: over the air's pressure kPa / charge's gas out %% / wind in the mouth m/s%n", t.h);
         long from = System.nanoTime();
-        for (double mark : marks) {
-            double fast = 0;
-            while (t.time < mark) { t.step(mark - t.time + 1e-9); fast = t.u[3][t.at(16, 5, 31)] / t.u[0][t.at(16, 5, 31)]; }
-            for (; z < mark; z += 1e-4) {
-                double x = Math.max(P0 / p, .528);
-                if (p <= P0) break;
-                double q = C * A * p * Math.sqrt(2 * G / (G - 1) * rho / p * (Math.pow(x, 2 / G) - Math.pow(x, (G + 1) / G)));
-                gas -= gas * q * 1e-4 / (rho * V);
-                p -= G * p / rho * q * 1e-4 / V;
-                rho -= q * 1e-4 / V;
-            }
-            double q = 0;
-            for (int c = 0; c < t.at(0, 0, 32); c++) if (!t.wall[c]) q += t.p(c);
-            System.out.printf(Locale.ROOT, "  %.2f s: over the air's pressure %.0f kPa (two bodies: %.0f), of the charge's gas out %.0f %% (%.0f %%), in the mouth %.0f m/s, %.0f ms spent%n",
-                    mark, (q / in - P0) / 1000, Math.max(0, p - P0) / 1000, 100 * (1 - t.inside(5) / all), 100 * (1 - gas), fast, ms(from));
+        for (double mark : MARKS) {
+            if (mark > until) break;
+            while (t.time < mark) t.step(mark - t.time + 1e-9);
+            double q = 0, left = 0, in = 0, wind = 0;
+            for (int i = 0; i < end; i++) if (!t.wall[i]) { q += t.p(i) - P0; left += t.u[5][i]; in++; }
+            for (int y = 4 * f; y < 7 * f; y++) for (int x = 15 * f; x < 18 * f; x++) { int i = t.at(x, y, 32 * f - 1); wind += t.u[3][i] / t.u[0][i] / (9 * f * f); }
+            System.out.printf(Locale.ROOT, "  %.2f s: %.0f / %.0f / %.0f   (%.0f ms spent)%n", mark, q / in / 1000, 100 * (1 - left / all), wind, ms(from));
         }
+    }
+
+    interface Rock { boolean at(int x, int y, int z); }
+
+    /**
+     * Air as a net: a body is what hangs together inside a cube of {@code b} blocks, an opening the faces between two. The air in an opening has weight, loses
+     * the pressure of its speed only where its way widens or narrows, and carries what the body it leaves holds. Pressure and flow are solved together, so a
+     * step may be longer than sound needs. A body of under an eighth of a cube joins the neighbour it opens to most widely, if {@code joins}.
+     */
+    static final class Net {
+        final int nx, ny, nz;
+        final int[] of;
+        int count, ways;
+        double[] V, M, E, Q, P;
+        double[][] mid = new double[3][], from = new double[3][], to = new double[3][];
+        int[] a, z;
+        double[] area, length, loss, flow, H, c;
+        boolean[] open;
+        int turns;
+
+        Net(int nx, int ny, int nz, int b, int ox, int oy, int oz, boolean joins, Rock rock) {
+            this.nx = nx; this.ny = ny; this.nz = nz;
+            int n = nx * ny * nz;
+            of = new int[n];
+            int[] queue = new int[b * b * b];
+            for (int i = 0, k = 0; k < nz; k++) for (int j = 0; j < ny; j++) for (int l = 0; l < nx; l++, i++) of[i] = rock.at(l, j, k) ? -2 : -1;
+            for (int s = 0; s < n; s++) if (of[s] == -1) {
+                int head = 0, tail = 0;
+                queue[tail++] = s; of[s] = count;
+                while (head < tail) {
+                    int i = queue[head++], x = i % nx, y = i / nx % ny, w = i / nx / ny;
+                    for (int k = 0; k < 6; k++) {
+                        int X = x + (k == 0 ? 1 : k == 1 ? -1 : 0), Y = y + (k == 2 ? 1 : k == 3 ? -1 : 0), W = w + (k == 4 ? 1 : k == 5 ? -1 : 0);
+                        if (X < 0 || Y < 0 || W < 0 || X >= nx || Y >= ny || W >= nz) continue;
+                        if ((X + ox) / b != (x + ox) / b || (Y + oy) / b != (y + oy) / b || (W + oz) / b != (w + oz) / b) continue;
+                        int j = X + nx * (Y + ny * W);
+                        if (of[j] == -1) { of[j] = count; queue[tail++] = j; }
+                    }
+                }
+                count++;
+            }
+            Map<Long, double[]> faces = faces();
+            if (joins) {
+                int[] size = new int[count], best = new int[count], into = new int[count];
+                double[] most = new double[count];
+                for (int i : of) if (i >= 0) size[i]++;
+                for (int i = 0; i < count; i++) into[i] = i;
+                for (Map.Entry<Long, double[]> e : faces.entrySet()) {
+                    int p = (int) (e.getKey() / (1L << 30) / 3), q = (int) (e.getKey() % (1L << 30));
+                    double w = e.getValue()[0];
+                    if (w > most[p]) { most[p] = w; best[p] = q; }
+                    if (w > most[q]) { most[q] = w; best[q] = p; }
+                }
+                for (int i = 0; i < count; i++) if (size[i] < b * b * b / 8 && most[i] > 0 && size[best[i]] >= b * b * b / 8) into[i] = best[i];
+                int[] name = new int[count];
+                Arrays.fill(name, -1);
+                int fresh = 0;
+                for (int i = 0; i < n; i++) if (of[i] >= 0) { int j = into[of[i]]; if (name[j] < 0) name[j] = fresh++; of[i] = name[j]; }
+                count = fresh;
+                faces = faces();
+            }
+            V = new double[count]; M = new double[count]; E = new double[count]; Q = new double[count]; P = new double[count]; open = new boolean[count];
+            for (int k = 0; k < 3; k++) { mid[k] = new double[count]; from[k] = new double[count]; to[k] = new double[count]; Arrays.fill(from[k], 1e9); }
+            for (int i = 0; i < n; i++) if (of[i] >= 0) {
+                int o = of[i];
+                V[o]++;
+                for (int k = 0; k < 3; k++) { int x = k == 0 ? i % nx : k == 1 ? i / nx % ny : i / nx / ny; mid[k][o] += x; from[k][o] = Math.min(from[k][o], x); to[k][o] = Math.max(to[k][o], x + 1); }
+            }
+            for (int i = 0; i < count; i++) { for (int k = 0; k < 3; k++) mid[k][i] /= V[i]; M[i] = R0 * V[i]; P[i] = P0; E[i] = P0 / (G - 1) * V[i]; }
+            ways = faces.size();
+            a = new int[ways]; z = new int[ways]; area = new double[ways]; length = new double[ways]; loss = new double[ways]; flow = new double[ways]; H = new double[ways]; c = new double[ways];
+            int w = 0;
+            for (Map.Entry<Long, double[]> e : faces.entrySet()) {
+                int k = (int) (e.getKey() / (1L << 30) % 3), p = a[w] = (int) (e.getKey() / (1L << 30) / 3), q = z[w] = (int) (e.getKey() % (1L << 30));
+                double A = area[w] = e.getValue()[0];
+                length[w] = Math.max(1, Math.abs(mid[k][p] - mid[k][q]));
+                double narrow = Math.max(0, 1 - A * (to[k][p] - from[k][p]) / V[p]), wide = Math.max(0, 1 - A * (to[k][q] - from[k][q]) / V[q]);
+                loss[w++] = .5 * (.5 * narrow + wide * wide + .5 * wide + narrow * narrow);      // the mean of both ways through
+            }
+        }
+
+        /** Faces between bodies, by pair and axis. */
+        Map<Long, double[]> faces() {
+            Map<Long, double[]> all = new LinkedHashMap<>();
+            for (int i = 0; i < of.length; i++) if (of[i] >= 0) for (int k = 0; k < 3; k++) {
+                int at = k == 0 ? i % nx : k == 1 ? i / nx % ny : i / nx / ny, m = k == 0 ? nx : k == 1 ? ny : nz, j = i + (k == 0 ? 1 : k == 1 ? nx : nx * ny);
+                if (at == m - 1 || of[j] < 0 || of[j] == of[i]) continue;
+                all.computeIfAbsent((of[i] * 3L + k) * (1L << 30) + of[j], x -> new double[1])[0]++;
+            }
+            return all;
+        }
+
+        void step(double dt) {
+            double[] r = new double[count], d = new double[count], q = new double[count], x = P.clone();
+            for (int w = 0; w < ways; w++) {
+                int p = a[w], o = z[w], up = flow[w] != 0 ? flow[w] > 0 ? p : o : P[p] >= P[o] ? p : o;
+                double rho = M[up] / V[up], slow = 1 / (1 + dt * loss[w] * Math.abs(flow[w]) / (2 * rho * area[w] * length[w]));
+                H[w] = (E[up] + P[up] * V[up]) / M[up];
+                flow[w] *= slow;
+                double g = dt * area[w] / length[w] * slow;
+                c[w] = g * dt * H[w];
+                double push = dt * H[w] * flow[w] + c[w] * (P[p] - P[o]);
+                r[p] -= push; r[o] += push;
+                H[w] = g;
+            }
+            double rr = 0;
+            for (int i = 0; i < count; i++) { if (open[i]) r[i] = 0; d[i] = r[i]; rr += r[i] * r[i]; }
+            double first = rr;
+            for (turns = 0; turns < 300 && rr > 1e-8 * first && rr > 0; turns++) {
+                for (int i = 0; i < count; i++) q[i] = V[i] / (G - 1) * d[i];
+                for (int w = 0; w < ways; w++) { double f = c[w] * (d[a[w]] - d[z[w]]); q[a[w]] += f; q[z[w]] -= f; }
+                double dq = 0, next = 0;
+                for (int i = 0; i < count; i++) { if (open[i]) q[i] = 0; dq += d[i] * q[i]; }
+                double s = rr / dq;
+                for (int i = 0; i < count; i++) { x[i] += s * d[i]; r[i] -= s * q[i]; next += r[i] * r[i]; }
+                for (int i = 0; i < count; i++) d[i] = r[i] + next / rr * d[i];
+                rr = next;
+            }
+            double[] out = q;
+            Arrays.fill(out, 0);
+            for (int w = 0; w < ways; w++) { flow[w] += H[w] * (x[a[w]] - x[z[w]]); out[flow[w] > 0 ? a[w] : z[w]] += Math.abs(flow[w]) * dt; }
+            double[] m = new double[count], e = new double[count], g = new double[count];
+            for (int w = 0; w < ways; w++) {
+                int up = flow[w] > 0 ? a[w] : z[w], down = flow[w] > 0 ? z[w] : a[w];
+                double part = Math.abs(flow[w]) * dt / Math.max(M[up], out[up] / .9);       // a body never gives more than nine tenths
+                double fm = part * M[up], fg = part * Q[up], fe = part * (E[up] + P[up] * V[up]);
+                m[up] -= fm; m[down] += fm; g[up] -= fg; g[down] += fg; e[up] -= fe; e[down] += fe;
+            }
+            for (int i = 0; i < count; i++) {
+                if (open[i]) continue;
+                M[i] += m[i]; Q[i] += g[i]; E[i] = Math.max(.02 * P0 / (G - 1) * V[i], E[i] + e[i]);
+                P[i] = (G - 1) * E[i] / V[i];
+            }
+        }
+    }
+
+    static void caveNet(int b, double dt, int ox, int oy, int oz, boolean joins) {
+        Net t = new Net(33, 20, 56, b, ox, oy, oz, joins, Trial::rock);
+        int mouth = 33 * 20 * 32;
+        boolean[] in = new boolean[t.count];
+        double vol = 0;
+        for (int i = 0; i < t.of.length; i++) if (t.of[i] >= 0) {
+            int x = i % 33, y = i / 33 % 20, z = i / 33 / 20;
+            if (z >= 32 && (x == 0 || x == 32 || y == 19 || z == 55)) t.open[t.of[i]] = true;
+        }
+        for (int i = 0; i < t.count; i++) if (t.mid[2][i] < 31.5) { in[i] = true; vol += t.V[i]; }
+        int home = t.of[16 + 33 * (6 + 20 * 13)];
+        t.M[home] += 19.2; t.Q[home] += 19.2; t.E[home] += 19.2 * TNT; t.P[home] = (G - 1) * t.E[home] / t.V[home];
+        StringBuilder line = new StringBuilder(String.format(Locale.ROOT, "  cubes %d, step %.0f ms, shifted %d %d %d%s, %d bodies:", b, dt * 1000, ox, oy, oz, joins ? "" : ", slivers left", t.count));
+        double time = 0;
+        for (double mark : MARKS) {
+            while (time < mark - 1e-6) { t.step(dt); time += dt; }
+            double over = 0, left = 0, wind = 0;
+            for (int i = 0; i < t.count; i++) if (in[i]) { over += (t.P[i] - P0) * t.V[i] / vol; left += t.Q[i]; }
+            for (int w = 0; w < t.ways; w++) if (in[t.a[w]] != in[t.z[w]]) { int up = t.flow[w] > 0 ? t.a[w] : t.z[w]; wind += (in[t.a[w]] ? 1 : -1) * t.flow[w] * t.V[up] / t.M[up] / 9; }
+            line.append(String.format(Locale.ROOT, "  %.0f/%.0f/%.0f", over / 1000, 100 * (1 - left / 19.2), wind));
+        }
+        System.out.println(line);
+    }
+
+    /** The same net over a town: towers of 24 storeys with rooms, doors, windows and stairs, 64 charges among them. */
+    static void town() {
+        int n = 320, up = 104;
+        Rock rock = (x, y, z) -> {
+            int p = x % 24, q = z % 24, s = y % 4;
+            if (y == 0) return true;
+            if (p > 16 || q > 16 || y > 97) return false;
+            if (s == 0) return !(p > 1 && p < 4 && q > 1 && q < 4);
+            boolean wall = p == 0 || q == 0 || p == 16 || q == 16 || p == 8 || q == 8;
+            return wall && !(s < 3 && (p % 8 == 4 || q % 8 == 4));
+        };
+        long from = System.nanoTime();
+        Net t = new Net(n, up, n, 8, 0, 0, 0, true, rock);
+        double made = ms(from);
+        for (int i = 0; i < 64; i++) { int c = t.of[36 + 24 * (i % 8) + n * (2 + 8 * (i % 5) + up * (36 + 24 * (i / 8)))]; if (c >= 0) { t.M[c] += 19.2; t.E[c] += 19.2 * TNT; t.P[c] = (G - 1) * t.E[c] / t.V[c]; } }
+        double most = 0, sum = 0;
+        for (int i = 0; i < 100; i++) { from = System.nanoTime(); t.step(.01); double c = ms(from); if (i >= 50) { sum += c; most = Math.max(most, c); } }
+        System.out.printf(Locale.ROOT, "town 320 x 104 x 320: %d bodies, %d openings, made in %.0f ms; a step %.1f ms, at most %.1f, %d turns, 1 thread%n", t.count, t.ways, made, sum / 50, most, t.turns);
     }
 
     static void threads() {
         int[] sums = new int[2];
         double[] took = new double[2], mass = new double[2];
         for (int k = 0; k < 2; k++) {
-            Trial t = cave(k == 1);
+            Trial t = cave(k == 1, 1);
             for (int i = 0; i < 60; i++) t.step(1);
             t.updates = 0;
             long from = System.nanoTime();
@@ -264,123 +433,21 @@ public final class Trial {
         }
     }
 
-    /**
-     * The same cave as a net: a body of air is what hangs together inside a cube of {@code b} blocks, an opening is the faces between two of them.
-     * Air in an opening has weight (length between the bodies), loses the pressure of its own speed at a sharp edge, and carries what the body it leaves holds.
-     */
-    static void caveNet(int b) {
-        Trial t = cave(false);
-        int n = t.wall.length, count = 0, nx = t.nx, ny = t.ny, nz = t.nz;
-        int[] of = new int[n], queue = new int[n];
-        Arrays.fill(of, -1);
-        double[] V = new double[n], M = new double[n], E = new double[n], Q = new double[n], P = new double[n];
-        double[][] mid = new double[3][n];
-        for (int s = 0; s < n; s++) if (!t.wall[s] && of[s] < 0) {
-            int head = 0, tail = 0;
-            queue[tail++] = s; of[s] = count;
-            while (head < tail) {
-                int i = queue[head++], x = i % nx, y = i / nx % ny, z = i / nx / ny;
-                V[count]++; M[count] += t.u[0][i]; E[count] += t.u[4][i]; Q[count] += t.u[5][i];
-                mid[0][count] += x; mid[1][count] += y; mid[2][count] += z;
-                for (int k = 0; k < 6; k++) {
-                    int X = x + (k == 0 ? 1 : k == 1 ? -1 : 0), Y = y + (k == 2 ? 1 : k == 3 ? -1 : 0), Z = z + (k == 4 ? 1 : k == 5 ? -1 : 0);
-                    if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz || X / b != x / b || Y / b != y / b || Z / b != z / b) continue;
-                    int j = t.at(X, Y, Z);
-                    if (!t.wall[j] && of[j] < 0) { of[j] = count; queue[tail++] = j; }
-                }
-            }
-            for (double[] m : mid) m[count] /= V[count];
-            count++;
-        }
-        Map<Long, double[]> ways = new LinkedHashMap<>();     // area, length, flow kg/s
-        for (int i = 0; i < n; i++) if (of[i] >= 0) for (int k = 0; k < 3; k++) {
-            int c = k == 0 ? i % nx : k == 1 ? i / nx % ny : i / nx / ny, m = k == 0 ? nx : k == 1 ? ny : nz, j = i + (k == 0 ? 1 : k == 1 ? nx : nx * ny);
-            if (c == m - 1 || of[j] < 0 || of[j] == of[i]) continue;
-            int p = of[i], q = of[j];
-            ways.computeIfAbsent(p * 100000L + q, w -> new double[] {0, Math.sqrt(Math.pow(mid[0][p] - mid[0][q], 2) + Math.pow(mid[1][p] - mid[1][q], 2) + Math.pow(mid[2][p] - mid[2][q], 2)), 0})[0]++;
-        }
-        boolean[] open = new boolean[count], in = new boolean[count];
-        double all = 0, vol = 0;
-        for (int i = 0; i < n; i++) if (of[i] >= 0) {
-            int x = i % nx, y = i / nx % ny, z = i / nx / ny;
-            if (z >= 32 && (x == 0 || x == nx - 1 || y == ny - 1 || z == nz - 1)) open[of[i]] = true;
-            if (z < 32) in[of[i]] = true;
-        }
-        for (int i = 0; i < count; i++) { if (in[i]) { all += Q[i]; vol += V[i]; } P[i] = (G - 1) * E[i] / V[i]; }
-        int mouthA = of[t.at(16, 5, 31)];
-        double dt = 5e-4, time = 0;
-        System.out.printf("cave as a net, cubes of %d: %d bodies of air, %d openings%n", b, count, ways.size());
-        for (double mark : new double[] {.05, .1, .25, .5, 1, 2}) {
-            double wind = 0;
-            while (time < mark) {
-                wind = 0;
-                for (Map.Entry<Long, double[]> e : ways.entrySet()) {
-                    int p = (int) (e.getKey() / 100000), q = (int) (e.getKey() % 100000);
-                    double[] w = e.getValue();
-                    int up = w[2] >= 0 ? p : q;
-                    double rho = M[up] / V[up], loss = Math.abs(w[2]) / (2 * rho * w[0] * w[1]);
-                    w[2] = (w[2] + dt * w[0] / w[1] * (P[p] - P[q])) / (1 + dt * loss);
-                    up = w[2] >= 0 ? p : q;
-                    double go = Math.min(Math.abs(w[2]) * dt / M[up], .2) * Math.signum(w[2]);
-                    if (p == mouthA && !in[q] || q == mouthA && !in[p]) wind += w[2] / (M[up] / V[up] * 9);
-                    double m = go * M[up], g = go * Q[up], h = go * (E[up] + P[up] * V[up]);
-                    M[p] -= m; M[q] += m; Q[p] -= g; Q[q] += g; E[p] -= h; E[q] += h;
-                }
-                for (int i = 0; i < count; i++) {
-                    if (open[i]) { M[i] = R0 * V[i]; E[i] = P0 / (G - 1) * V[i]; }
-                    P[i] = (G - 1) * E[i] / V[i];
-                }
-                time += dt;
-            }
-            double over = 0, left = 0;
-            for (int i = 0; i < count; i++) if (in[i]) { over += (P[i] - P0) * V[i] / vol; left += Q[i]; }
-            System.out.printf(Locale.ROOT, "  %.2f s: over the air's pressure %.0f kPa, of the charge's gas out %.0f %%, in the mouth %.0f m/s%n", mark, over / 1000, 100 * (1 - left / all), wind);
-        }
-    }
-
-    /** One step of pressure over a net of air bodies joined by openings (conjugate gradients, 1e-4), as a server would do each tick. */
-    static void net() {
-        int nx = 40, ny = 13, nz = 40, n = nx * ny * nz;
-        int[] by = {1, nx, nx * ny};
-        float[][] open = new float[3][n];
-        Random dice = new Random(1);
-        for (int i = 0; i < n; i++) {
-            int x = i % nx, y = i / nx % ny, z = i / nx / ny;
-            for (int k = 0; k < 3; k++) if ((k == 0 ? x < nx - 1 : k == 1 ? y < ny - 1 : z < nz - 1) && dice.nextInt(3) > 0) open[k][i] = .1f + 2 * dice.nextFloat();
-        }
-        for (int round = 0; round < 8; round++) {
-            double[] b = new double[n], x = new double[n], r, d, q = new double[n];
-            for (int i = 0; i < 40; i++) b[(i * 7919) % n] = 1e4;
-            r = b.clone(); d = b.clone();
-            double rr = 0, first;
-            for (double v : r) rr += v * v;
-            first = rr;
-            int turns = 0;
-            long from = System.nanoTime();
-            while (rr > first * 1e-8 && turns < 500) {
-                for (int i = 0; i < n; i++) q[i] = .05 * d[i];
-                for (int k = 0; k < 3; k++) for (int i = 0, s = by[k]; i + s < n; i++) { double f = open[k][i] * (d[i] - d[i + s]); q[i] += f; q[i + s] -= f; }
-                double dq = 0, next = 0;
-                for (int i = 0; i < n; i++) dq += d[i] * q[i];
-                double a = rr / dq;
-                for (int i = 0; i < n; i++) { x[i] += a * d[i]; r[i] -= a * q[i]; next += r[i] * r[i]; }
-                for (int i = 0; i < n; i++) d[i] = r[i] + next / rr * d[i];
-                rr = next; turns++;
-            }
-            if (round == 7) System.out.printf(Locale.ROOT, "net: %d bodies of air, %d turns, %.1f ms a step, 1 thread%n", n, turns, ms(from));
-        }
-    }
-
-    /** Parts by name: free, cave, threads, small (flood and net), and fine (cells of .25 m, half a minute). None: all but fine. */
+    /** Parts by name: free, cave, threads, small (nets, town, flood), and fine (smaller cells, a minute). None: all but fine. */
     public static void main(String[] args) {
         Set<String> parts = new HashSet<>(args.length == 0 ? List.of("free", "cave", "threads", "small") : List.of(args));
         if (parts.contains("free")) {
             free(1, 19.2, 14, .5); free(1, 19.2, 14, .5); free(.5, 19.2, 14, .5);
-            free(17.1, 19.2 * 5000, 14 * 17.1, .5 * 17.1); free(100, 19.2e6, 1400, 50);
         }
-        if (parts.contains("fine")) free(.25, 19.2, 14, .5);
-        if (parts.contains("cave")) caves();
+        if (parts.contains("fine")) { free(.25, 19.2, 14, .5); caves(2, .5); }
+        if (parts.contains("cave")) caves(1, 2);
         if (parts.contains("threads")) threads();
-        if (parts.contains("small")) { caveNet(8); caveNet(4); flood(); net(); }
+        if (parts.contains("small")) {
+            System.out.println("cave as a net, the same three numbers at .05, .1, .25, .5, 1, 2 s");
+            for (double dt : new double[] {.001, .01, .025, .05}) caveNet(8, dt, 0, 0, 0, true);
+            caveNet(4, .01, 0, 0, 0, true);
+            for (int[] o : new int[][] {{4, 0, 4}, {2, 0, 6}, {5, 3, 3}, {1, 6, 7}, {7, 2, 1}}) { caveNet(8, .01, o[0], o[1], o[2], true); caveNet(8, .01, o[0], o[1], o[2], false); }
+            town(); flood();
+        }
     }
 }

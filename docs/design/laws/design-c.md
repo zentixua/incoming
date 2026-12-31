@@ -1,182 +1,206 @@
 # The engine's foundation, design C
 
-Independent proposal; nothing here is decided or built. **[P]** proven: measured here (`Trial`, run by the header of [design-c/Trial.java](design-c/Trial.java)) or in a linked source. **[R]** reasoned. **[G]** guess.
+Independent proposal; nothing here is decided or built. **[P]** proven: measured here by [design-c/Trial.java](design-c/Trial.java) (its header says how to run it) or in a linked source. **[R]** reasoned. **[G]** guess.
 
-**In short.** A mod gives *amounts* (kilograms, joules, newton-seconds) at a place, with a cause. One engine keeps one account of them and works out the rest at three speeds: a *front* inside a tick, a *net of air bodies* and moving pieces every tick, what stays on the ground at the world's pace. Blocks stay Minecraft's. Six verbs and the meaning of the units are frozen; every solver behind them can be thrown away.
+**In short.** A mod gives *amounts* (kilograms, joules, newton-seconds) at a place, with a cause. One engine keeps one account of them and works out the rest at three speeds: a *front* once per charge, a *net of air bodies* and moving pieces every tick, what stays on the ground at the world's pace. Blocks stay Minecraft's. Six verbs and the meaning of the units are frozen; every solver behind them can be thrown away.
 
 ## 0. What the machine carries
-4 threads of a 2.1 GHz Xeon, Java 21, plain code; a home processor may be a few times quicker [G].
+One cloud machine, 4 threads at 2.1 GHz, Java 21, plain code.
 
-| Asked | Answer [P: Trial] | So |
+| Asked | Answer [P] | So |
 |---|---|---|
-| Real gas dynamics on blocks of 1 m, one TNT (19 kg) | impulse 0.8 to 1.2 of the measured law, **peak only a quarter**; 0.13 to 0.4 s on 4 threads | walls may live on it, ears, glass and bodies not |
-| The same, cells of 0.25 m | peak still about half, 27 s | finer cells are no way out |
-| The same, as fast as air lives | 4 to 7 thousand cells a thread | not even one large hall |
-| 1 TNT, 5000 TNT, 19 kt on as many cells | same time, same shares | cost may follow resolution, not size |
-| Four threads or one | same result to the last bit, 2.7 to 3.2 times quicker | threads need not cost repeatability |
-| A cave with a tunnel: 13,800 cells solved, against a net of 59 air bodies | pressure over 2 s within 5 kPa (28 against 27 at first); gas out 16 % against 24 %; wind in the mouth about half | a net carries pressure and venting; **its jets are too weak** (decision 1) |
-| Net of 20,800 bodies (a town of 320 × 104 × 320 m) | 7 to 21 ms a step, one thread | a town each tick beside the server |
-| Way to the ground for 1.7 million blocks | 50 to 110 ms, one thread | support can be asked in the background |
+| Real gas dynamics on cells of 1 m, one TNT (19 kg), open air | impulse 0.8 to 1.2 of the measured law, **peak a quarter**; 0.15 to 0.4 s | ears, glass and bodies cannot live on it |
+| The same, cells of 0.25 m | peak about half; 28 s | finer cells are no way out |
+| The same, as fast as air lives | 4 to 7 thousand cells a thread | not one large hall |
+| Four threads or one | the same to the last bit, 2.5 to 3.3 times quicker | threads need not cost repeatability |
+| A town of 320 × 104 × 320 m as a net: 27,000 air bodies, 74,000 openings | 8.5 ms a step, 38 at worst, one thread | a town each tick, beside the server |
+| Which of 1.7 million blocks hang together with the ground | 50 to 110 ms, one thread | can be asked in the background |
 
-The server thread has 50 ms for everything; ours is copying sections, asking claims, writing blocks and telling. All else runs beside it.
+**A charge in a cave with a tunnel** [P], the net at six positions of its cubes, against the solver at 0.5 m:
+
+| After | Pressure, kPa: solver / net | Wind in the mouth, m/s | Charge's gas out, % |
+|---|---|---|---|
+| 0.05 s | 26 / 24 to 27 | 68 / 53 to 109 | 0 / 0 to 1 |
+| 0.1 s | 20 / 15 to 21 | 95 / 117 to 184 | 0 / 0 to 6 |
+| 0.25 s | 0 / −12 to −2 | 91 / 105 to 119 | 7 / 5 to 37 |
+| 0.5 s | −5 / −11 to 0 | −37 / −47 to −110 | 15 / 9 to 38 |
+
+The net stays calm at a whole tick a step. It has the pressure; its wind is up to twice too strong, and **how much gas leaves depends on where the cubes happen to lie**. That is not good enough yet: decision 1.
+
+A charge of any size on equally many cells costs the same (blast scales by the cube root), so cost can follow resolution, not power [R].
+
+The server thread only copies sections, asks claims, writes blocks and tells. All else runs beside it.
 
 ## 1. Notions
 | Noun | Without it |
 |---|---|
-| **Substance**: an id with facts (density, heat given, strength, what it becomes) | each weapon and block needs its own code |
-| **Gift**: kg of substances, J, N·s, in a ball, over a time | TNT, a fire and a wind charge need three doors |
-| **Cause**: who, which mod, what the world allows | claims, death messages and "only ours" cannot be answered |
+| **Substance**: an id with facts | each weapon and block needs its own code |
+| **Gift**: kg, J, N·s in a ball, over a time | TNT, a fire and a wind charge need three doors |
+| **Cause**: who, which mod, what the world allows | claims, death messages, "only ours" have no answer |
 | **Body**: blocks or a foreign craft in motion | nothing falls, a craft is not hit |
 | **Air**: what differs from calm air | rooms do not fill, caves do not vent |
 
-Pressure, fire, collapse and sound are no nouns: they are consequences. A flash is heat that travels as light.
+Pressure, fire, collapse and sound are consequences, not nouns. Verbs: **give, read, foresee, hear, guard, lend**.
 
-Verbs: **give, read, foresee, hear, guard, lend**.
-
-**The rule for a new idea.** Ask in order; the first "no" sends it away:
-1. Can it be said in kg, J, N·s, a substance and a place, without a name or a wish? No: a mod's (aiming, recipes, radiation sickness, "this wall is magic").
-2. Would it be the same whoever caused it? No: a mod's.
-3. Does Minecraft leave it undone? No: Minecraft's (flowing water, crops, mobs' wits, redstone).
+**The rule for a new idea.** The first "no" sends it away:
+1. Can it be said in kg, J, N·s, a substance and a place, without a name or a wish? No: a mod's (aiming, recipes, radiation sickness).
+2. Is it the same whoever caused it? No: a mod's.
+3. Does Minecraft leave it undone? No: Minecraft's (flowing water, crops, mobs' wits).
 4. Can a player see, hear, feel or use the difference? No: nobody's.
 
-A mod may register its own substance (contaminated dust): the engine carries and settles it without knowing what it does.
+A mod may add a substance of its own (contaminated dust): the engine carries and settles it without knowing what it does.
 
 ## 2. The outer contract
 ```java
 package ua.zentix.laws.v1;
-/** One per level. Every call on the thread that ticks this level, unless @AnyThread. Metres, kg, J, N·s, Pa, K, s. */
+/** One per level. All calls, ours to you too, on the thread that ticks this level, unless @AnyThread. Metres, kg, J, N·s, Pa, K, s. */
 public interface Laws {
     static Laws of(ServerLevel level) { return Core.of(level); }
-    Deed give(Gift gift);                               // begins this tick; all gifts of a tick are simultaneous
+    Deed give(Gift gift);                               // all gifts of a tick are simultaneous
     @AnyThread Reading read(Vec3 at);                   // the air as of the last finished step
-    @AnyThread CompletableFuture<Forecast> foresee(Gift gift);   // changes nothing; prepares a later give
+    CompletableFuture<Forecast> foresee(Gift gift);     // changes nothing, prepares a later give; never wait for it here
     <T extends News> Handle hear(Class<T> what, String mod, Consumer<? super T> ear);   // after the change
-    Handle guard(String mod, Guard guard);              // before the change: may refuse, never edit
+    Handle guard(String mod, Guard guard);              // before the change
     Handle lend(Body body);                             // a foreign moving thing, until closed
 }
 public interface Gift {                                 // immutable; each call returns a new one
     static Gift at(Vec3 centre, double radius, Cause cause) { return Core.gift(centre, radius, cause); }
     Gift matter(String substance, double kg);           // "zentix:tnt": its heat is a fact of the substance
-    Gift heat(double joules);
+    Gift heat(double joules);                           // below zero: takes heat away
     Gift light(double joules);                          // heat that goes by line of sight
     Gift push(Vec3 newtonSeconds);
+    Gift on(BlockPos block, Direction face, double depth);   // lies on this face, or so deep behind it
+    Gift along(Vec3 way, double share);                 // this share of it leaves that way, the rest evenly
+    Gift from(Entity carrier);                          // comes out of it and spares it
     Gift over(double seconds);                          // default 0: at once
 }
 public interface Cause {
     static Cause of(String mod, @Nullable Entity who) { return Core.cause(mod, who); }
-    UUID id();
     Cause sparing(String kind);                         // "blocks", "creatures", "fire": what the world forbids
+    UUID id(); String mod(); @Nullable UUID player(); @Nullable String entityType(); boolean spares(String kind);
 }
-public interface Deed { UUID id(); boolean running(); void stop(); }    // stop: gives no more; what was given lives on
+public interface Deed { UUID id(); boolean running(); void move(Vec3 centre); void stop(); }   // what was given lives on
 public interface Reading { boolean known(); double overpressure(); double kelvin(); Vec3 wind(); double density(String substance); }
 public interface Forecast { long[] broken(); double overpressure(Vec3 at); double impulse(Vec3 at); }
-public interface Guard { boolean refuses(BlockPos at, Cause cause); }
+public interface Guard {                                // what: "break", "burn", "lay"; removes from the list what it refuses
+    void filter(String what, List<BlockPos> places, Cause cause);
+    default boolean spares(Entity creature, Cause cause) { return false; }
+}
 public interface News { Cause cause(); Vec3 at(); }
-public interface Broken extends News { BlockState was(); }
+public interface Broken extends News { BlockState was(); List<ItemStack> contents(); }
 public interface Laid extends News { BlockState now(); }
 public interface Burnt extends News { BlockState was(); }
 public interface Struck extends News { Entity who(); double overpressure(); double impulse(); double joules(); }
 public interface Handle extends AutoCloseable { @Override void close(); }
-public interface Body {                                 // the only type others implement besides Guard
-    double mass(); Vec3 centre(); Vec3 velocity(); List<AABB> boxes(); void push(Vec3 at, Vec3 newtonSeconds);
+public interface Body {                                 // blocks in its own frame; copied, never read from another thread
+    double mass(); Vec3 centre(); Vec3 velocity(); Quaterniondc turn(); Vec3 spin(); BlockGetter blocks(); AABB bounds();
+    void push(Vec3 at, Vec3 newtonSeconds); void remove(List<BlockPos> broken);
 }
 ```
-**Order in tick T.** Before the level ticks: finished results are asked of guards and claims, written, told as `News`. Then the game and mods tick and give. After it: T's gifts are closed as one, sections copied, work sent off. No answer comes before T+1; it may come later on a slow machine. Order of calls within a tick means nothing.
+**Order in tick T.** Before the level ticks: finished results are asked, written, told as `News`. Then game and mods tick. After it: T's gifts (those given in an ear included) close as one, sections are copied, work is sent off. No answer comes before T+1; later on a slow machine. Order of calls means nothing.
 
-**Failures.** A malformed gift (NaN, unknown substance) throws at once. The world's refusals never throw: the block stays, the rest goes on. Air in unloaded land answers `known() == false`.
+**A world that changed meanwhile.** A block is written only if it is still what the copy showed; else it is left and read anew. Copies show what is already taken as gone, so a later charge never hits it twice. Creatures are struck where they stand when the front is delivered.
 
-**Saved.** In the chunk: strain, char, heat, soot by block, shut-in air, flying blocks with their way. In the level: open deeds, fronts not yet met by every chunk, causes. Substances and blocks by string id; each section with its own number; an unknown key is kept as it was read. No blocks or entities of ours: remove the mod and an ordinary world remains.
+**Where a gift is.** Its ball fills the air it covers. With its centre in a solid, or by `on`, it is shut in there and must break its way out. Mass is never negative.
 
-**Sent.** Deeds with seed and time, tracks of bodies, a summary of air near the player; blocks go the game's own way. Never cells of air. [Teardown](https://blog.voxagon.se/2026/03/13/teardown-multiplayer.html) tried sending voxels and choked the line [P]. It replays commands instead, which needs the same world on both sides; Minecraft already sends blocks, so we need no lockstep [R]. Client and server carry the same jar.
+**Facts** are data: `zentix_laws/substance/*.json` and a data map on blocks. Keys, frozen in meaning: `density` kg/m³, `thickness` m of real material in a block, `strength` Pa, `blast_heat` and `burn_heat` J/kg, `ignites` K, `soot` share, `becomes` id. A block without facts is guessed from its hardness and sound.
+
+**Things.** A broken block drops by its own loot rule; ore and contents are never lost.
+
+**Failures.** A malformed gift (NaN, unknown substance) throws at once. The world's refusals never throw. Air in unloaded land answers `known() == false`.
+
+**Saved.** In the chunk: strain, char, heat, soot by block, shut-in air, flying blocks. In the level: open deeds, causes, fronts some chunk has not met. Ids are strings; each section has its own number; an unknown key is kept as read. No blocks or entities of ours: without the mod an ordinary world remains.
+
+**Sent.** Deeds with seed and time, tracks of bodies, a summary of air near the player; never cells. [Teardown](https://blog.voxagon.se/2026/03/13/teardown-multiplayer.html) tried sending voxels and choked the line [P]. Blocks go the game's own way. Client and server carry the same jar.
 
 | Frozen for ever | Free to change |
 |---|---|
-| Names and meaning of `v1`, units, additivity of gifts | all solvers, cell sizes, threads |
-| Thread and order rules, "not before T+1" | how much later than T+1 |
-| String ids, meaning of existing fact keys | values of facts; new keys, unknown ones ignored |
+| Names and meaning of `v1`, units, gifts add up | all solvers, cell sizes, threads |
+| Thread and order rules, "not before T+1" | how much later |
+| String ids, meaning of fact keys | values; new keys (unknown ones are ignored) |
 | Old saves are read; removal leaves vanilla blocks | the form of saves and packets |
-| Refusal wins, whoever asks last | **outcomes: which block falls is never promised** |
-| | the client's picture API: marked experimental |
+| One refusal keeps the block | **which block falls: never promised** |
+| | the client's picture API: experimental |
 
-**Growing.** The engine implements all but `Guard` and `Body`; those two gain only default methods. No enum and no record in the API: Java warns that a new constant can break a compiled `switch`, and a new component a compiled record ([JLS 13.4.26–27](https://docs.oracle.com/javase/specs/jls/se21/html/jls-13.html)) [P]. New needs become a new method, `News` type or substance. A true break becomes package `v2` beside `v1`, both over one core ([import compatibility rule](https://research.swtch.com/vgo-import)); `v1` stays. Two checks hold it: a binary comparison in CI, and a small foreign mod, compiled once against 1.0 and never again, run on every release. "For ever" is per Minecraft version: the game renames its own types, `ResourceLocation` became `Identifier` in [21.11](https://neoforged.net/news/21.11release/) [P]; hence strings for ids. Until 1.0, nothing is frozen and no outsider is invited.
+**Growing.** Others implement only `Guard` and `Body`; those gain only default methods. No enum and no record: a new constant can break a compiled `switch`, a new component a compiled record ([JLS 13.4.26–27](https://docs.oracle.com/javase/specs/jls/se21/html/jls-13.html)) [P]. New needs become a method, a `News` type or a substance. A true break becomes package `v2` beside `v1` over one core ([import rule](https://research.swtch.com/vgo-import)). Two checks hold it: a binary comparison in CI, and a small foreign mod compiled once against 1.0 and run on every release. "For ever" is per Minecraft version: the game renames its own types ([`ResourceLocation` to `Identifier`](https://neoforged.net/news/21.11release/)) [P]. Until 1.0 nothing is frozen and no outsider is invited.
 
 ## 3. Inside
 ```text
  mods: Incoming | Explosions | Fires | others          Minecraft: blocks, creatures, water
         | give                 ^ news                     | copies          ^ writes (level thread only)
         v                      |                          v                 |
-   +--------------------------- LEDGER: kg, J, N·s, by place and cause -------------+
-   |  FRONT          AIR              SOLID             MOTION          BURNING      |  background,
-   |  one pass       net of bodies    strength,         rigid pieces    fuel, char,  |  pure Java,
-   |  per deed       each tick        support           (Jolt)          water        |  no Minecraft
+   +-------------------------- LEDGER: kg, J, N·s, by place and cause --------------+
+   |  FRONT          AIR              SOLID             MOTION          BURNING     |  background,
+   |  one pass       net of bodies    strength,         rigid pieces    fuel, char, |  pure Java,
+   |  per charge     each tick        support           (Jolt)          water       |  no Minecraft
    +--------------------------------------------------------------------------------+
         | deeds, tracks, air summary
         v
    client: fine flow on the card, light, sound        (never decides anything)
 ```
-**One owner each.** Solids at rest: the block itself. Strain and char: Solid. Gas, smoke, heat in air: Air. Anything flying: Motion. Fuel left: Burning. A part never reads another's inside. It posts transfers: *from, to, kg, J, N·s, cause*. Each part reads the state of the last step and writes the next, so threads cannot change the result; and a sum over the ledger catches a part that makes matter.
+**One owner each.** Solids at rest: the block. Strain: Solid. Gas, smoke, heat in air: Air. What flies: Motion. Fuel and char: Burning. A part never reads another's inside; it posts transfers (*from, to, kg, J, N·s, cause*), reads the last step's state and writes the next. So threads cannot change the result, and the ledger's sum catches a part that makes matter.
 
-**Why a ledger and not calls.** Today calls only go down, from explosions to destruction ([modules.md](../modules.md)). Real chains are loops: fire weakens a wall, it falls, pushes air, and that feeds the fire [R]. Air is also counted by several laws today: the blast's `Wave` and `Room`, the fire's `Rooms`, and the client's flow [P: `mod/effects/src/blast/.../law`, `fire/.../law`, `mod/matter`]. So a blast cannot blow smoke out of a burning room unless somebody writes that pair.
+**Why a ledger and not calls.** Today calls only go down, from explosions to destruction ([modules.md](../modules.md)) [P]. Real chains are loops: fire weakens a wall, it falls, pushes air, that feeds the fire [R]. Air is also counted by several laws: the blast's `Wave` and `Room`, the fire's `Rooms`, the client's flow [P]. So a blast clears a burning room of smoke only if somebody writes that pair.
 
-**Air bodies.** Air that hangs together inside a cube of 8 blocks is one body; the faces between two are an opening. A changed block remakes one cube: no search for "rooms", no limit on a hall. In the open, cubes join to 16, 32, 64 m where air is even. A body also holds the height of its smoke layer and its oxygen. Only disturbed air exists; calm air costs nothing.
+**Air bodies.** Air that hangs together inside a cube of 8 blocks is one body; the faces between two are an opening. A changed block remakes one cube: no search for "rooms", no largest hall. In the open, cubes join to 16, 32, 64 m where air is even. A body also holds momentum, the height of its smoke and its oxygen. Calm air costs nothing.
 
-**Many causes, one air.** Gifts add up, so cost follows the disturbed volume and not the number of charges. The price is authorship: each air body and load keeps the shares of its causes. A change is asked in the name of every cause with a share over 5 % [G]; one refusal keeps the block; the largest share is named in a death.
+**Many causes, one air.** Cost follows the disturbed volume, not the number of charges. The price is authorship: bodies and loads keep shares by cause. Shares are first summed by player or mod; the largest is always asked, and all over 5 % [G]. A cause that spares blocks adds no load to them; it does not shield them.
 
-**Claims.** Asked at the write, as only then the answer is true. A refused block becomes a wall for that deed and is not asked again. Known error: what passed it in that one step stays passed.
+**Claims.** The front's list is asked before anything is written; with refusals the front runs once more with those blocks as walls, so nothing behind a claimed wall is hit through it. The write asks again. Claim mods that do not know us are asked by the game's explosion event, as today.
 
-**Unloaded land.** Never loaded for a consequence. Air meets it as open sky over estimated ground; what flows there is booked "beyond". A great deed is saved as the *deed*, not its results: a chunk that loads later meets the fronts it has missed before anyone sees it. This makes the nuke's ruins an ordinary case.
+**Unloaded land** is never loaded for a consequence. Air meets it as open sky over estimated ground. A great deed is saved as the *deed*: a chunk that loads later meets the fronts it missed before anyone sees it. The nuke's ruins become an ordinary case.
 
-**Threads.** Disturbed islands are jobs; islands that touch become one. Only the thread that ticks a level writes it; we say this and not "the server thread", because [Folia](https://github.com/PaperMC/Folia) has no main thread and its authors expect practically no plugin to survive that [P].
+**Threads.** Disturbed islands are jobs; islands that touch become one. Only the thread that ticks a level writes it. We say this and not "the server thread": [Folia](https://github.com/PaperMC/Folia) has no main thread, and expects basically no plugin to survive that [P].
 
-**When the machine is weak,** given up in this order: detail of the picture; promptness (results come later, nearest to players first); size of air bodies far from players and openings. Never: amounts, claims, authorship, what is saved. A slow machine thus gives a *late* result, not another one, save for far air. Memory is the only cap: past it, deeds wait in a queue and the log says so.
+**A weak machine** gives up, in order: detail of the picture; promptness (nearest to players first); size of air bodies far from players and openings. Never amounts, claims, authorship or what is saved. A late result differs only by what changed in the world meanwhile, and by far air. Memory is the only cap: past it deeds wait, and the log says so.
 
 ## 4. Laws
 | Law | How others do it | Ours, and why no deeper |
 |---|---|---|
-| **Shock** | Measured curves (Kinney and Graham, already in `Shock`); CFD with cells far under a metre | One pass outward over blocks from the measured curve: spreading, walls, openings, what breaks lets it on. Section 0 shows blocks cannot carry a peak [P]. |
-| **Gas in rooms** | Safety codes treat gas pressure apart from the shock and let it out as through a nozzle ([Oswald](https://ndia.dtic.mil/wp-content/uploads/2018/intexpsafety/OswaldPaper.pdf)) [P]; [CONTAM](https://nvlpubs.nist.gov/nistpubs/TechnicalNotes/NIST.TN.1887r1.pdf) joins well-mixed zones by orifices [P] | The net of section 3, with the weight of moving air. The front hands over its energy less what it spent, once. |
-| **Support** | [7 Days to Die](https://7daystodie.fandom.com/wiki/Max_Load): load against mass, block by block. Teardown lets a building hang [by one voxel](https://www.pcgamer.com/teardown-review/) [P] | Way to the ground, load on bonds, reach of a span: today's `Frame`, the most proven part we have. True elasticity needs joints and steel that blocks do not show [R]. |
-| **Motion** | Rigid-body engines | Jolt, as now; [deterministic](https://jrouwe.github.io/JoltPhysics/) under stated conditions [P]. |
-| **Fire** | [CFAST](https://pages.nist.gov/cfast/): two layers a room [P]; [FDS](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.1018e6.pdf): slow hot flow on a grid | Fuel and warmth by block; heat, smoke and used oxygen go to Air. A shut room then smothers its fire, an opened door wakes it, and nobody wrote either [R]. |
-| **Smoke** | Films and FDS solve the flow | Server: how much and how low, by the net. Client: today's flow on the card, fed by deeds and by the wind the net gives in openings. |
-| **Creatures** | Wind and pulse on a body | Push from wind and impulse; harm by one rule for all, given as the game's damage so armour and other mods answer. |
-| **Sound** | Pressure over distance | From the front's peak and length at the ear; muffled by what it passed. |
+| **Shock** | Measured curves (Kinney and Graham, in our `Shock`); gas dynamics on far finer cells | One pass outward over blocks from the measured curve; what breaks lets it on. Blocks cannot carry a peak (section 0). Not run in `Trial`: today's `Wave` is the precedent. |
+| **Gas in rooms** | Safety codes count gas apart from shock and let it out as [through a nozzle](https://ndia.dtic.mil/wp-content/uploads/2018/intexpsafety/OswaldPaper.pdf) [P]; [CONTAM](https://nvlpubs.nist.gov/nistpubs/TechnicalNotes/NIST.TN.1887r1.pdf) joins well-mixed zones by orifices [P] | The net. The front hands over its energy less what it spent, once. |
+| **Support** | [7 Days to Die](https://7daystodie.fandom.com/wiki/Max_Load): load against mass. Teardown lets a building hang [by one voxel](https://www.pcgamer.com/teardown-review/) [P] | Way to the ground, load on bonds, reach of a span: today's `Frame`. Elasticity needs joints and steel that blocks do not show [R]. |
+| **Motion** | Rigid-body engines | Jolt, as now; [deterministic](https://jrouwe.github.io/JoltPhysics/) on conditions [P]. |
+| **Fire** | [CFAST](https://pages.nist.gov/cfast/): two zones a room [P]; [FDS](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.1018e6.pdf): slow hot flow on a grid | Fuel and warmth by block; heat, smoke and used oxygen go to Air. A shut room smothers its fire, an opened door wakes it, and nobody wrote either [R]. |
+| **Smoke** | Films and FDS solve the flow | Server: how much and how low. Client: today's flow on the card, fed by deeds and by the net's wind in openings. |
+| **Creatures** | Wind and pulse on a body | Push by wind and impulse; one rule of harm, given as the game's damage, so armour and mods answer. |
+| **Sound** | Pressure over distance | The front's peak and length at the ear, muffled by what it passed. |
 
-"By one system" means one ledger and one set of laws. It does not mean one cell size: a nuclear front in blocks would be billions of cells. Far away the same front law is asked once a chunk, not once a block.
+"One system" means one ledger and one set of laws, not one cell size: far away the same front is asked once a chunk, not once a block.
 
 ## 5. How others broke their dependents
 | What happened | What prevents it here |
 |---|---|
-| NeoForge 20.3 split capabilities, which mixed data with behaviour, [after years of use](https://neoforged.net/news/20.3capability-rework) [P] | `give` (deeds), `read` (data) and `hear` (events) are apart from the first day |
-| Factorio 2.0 replaced its fluids: flow depended on [length and build order](https://factorio.com/blog/post/fff-416), and players had built on it [P] | order never matters; gifts add; tests shuffle them |
-| PhysX 3.4 [deprecated particles, then cloth](https://docs.nvidia.com/gameworks/content/gameworkslibrary/physx/guide/Manual/MigrationTo34.html) for other libraries [P] | no solver is named in the API; Jolt never leaks out |
-| [Hyrum's law](https://www.hyrumslaw.com/): with enough users every behaviour is depended on [P] | see below |
+| NeoForge 20.3 replaced capabilities, which mixed data with behaviour, [after years of use](https://neoforged.net/news/20.3capability-rework) [P] | doing, reading and hearing are apart from the first day |
+| Factorio 2.0 replaced fluids whose flow depended on [length and build order](https://factorio.com/blog/post/fff-416) [P] | order never matters. **Place still does in the net**: trial 1 must end that |
+| PhysX 3.4 [deprecated particles](https://docs.nvidia.com/gameworks/content/gameworkslibrary/physx/guide/Manual/MigrationTo34.html) for another library [P] | no solver is named in the API |
+| [Hyrum's law](https://www.hyrumslaw.com/): with enough users, every behaviour is depended on | below |
 
-The last one is the real danger, because "like Redstone" invites machines built on exact outcomes. We promise *tendencies* instead: a set of public scenes with bands ("a shut room bursts at the window first", "a cave blows out of its mouth"). They are the behavioural contract; numbers may move only inside them. Outcomes also vary slightly by seed from 1.0 on, so nobody can lean on one exact block [R].
+The last is the real danger, because "like Redstone" invites machines built on exact outcomes. We promise *tendencies*: public scenes with bands ("a shut room bursts at the window first"), passed at every offset and turn. Numbers may move only inside them. Outcomes also vary slightly by seed from 1.0 on, so nobody can lean on one exact block [R].
 
 ## 6. Decisions most likely to be regretted
-1. **A front plus a net, not one fine solver.** *Against:* energy can be counted twice at the seam, and jets are weak: about half the wind in a cave's mouth, a sixth to a third less gas out [P: one cave]. *Trial:* give each body momentum; run ten rooms, caves and stairwells in `Trial` against the solver. Pass: pressure within 20 %, mouth wind and gas out within 30 %, energy exact. If it fails, use the fine solver for the first half second round the charge; the contract does not notice.
-2. **Outcomes are not promised.** *Against:* players love exact machines, and a TNT door that fails once in twenty is a bug to them. *Trial:* three machines (door, smoke valve, blast cannon), twenty seeds, two sets of numbers. All must work every time by tendency alone.
-3. **Only amounts, no "power 4, spare blocks".** *Against:* mods think in wishes, and some explosions are magic. *Trial:* write twelve foreign explosions as gifts, on paper. More than two that cannot be said: add a verb before 1.0.
-4. **One air for all causes.** *Against:* authorship becomes a share, and a neighbour's small fire could shield or blame somebody. *Trial:* two owners, two charges, one claim edge, with the claim mods already in our tests.
-5. **Never an answer in the same tick.** *Against:* the game's explosion is instant and cannons time by it; today a small charge is counted within its tick for that reason. *Trial:* our cannon tests with block loss one tick late. The game's own push of TNT and items stays untouched either way. If they fail, small gifts may resolve at the end of their tick, which "not before T+1" must then say **before** the freeze.
-
-6. **A block is the smallest solid.** *Against:* a board and a metre of stone fill the same cube, so thickness lives in facts, and no half-broken wall exists. *Trial:* today's façade tests against photographs of real damage, with strain shown as cracks. Finer pieces would cost our "vanilla blocks remain", so I would not trade it.
+1. **A front plus a net, not one fine solver.** *Against:* section 0: gas out is off by up to five times by mere position, and energy can be counted twice at the seam. The solver is no rescue: half a second of one cave took it 21 s. *Trial:* give bodies momentum, or cut them at narrow places; ten rooms, caves and stairwells, each at 20 offsets and turns, against the solver at 0.5 m. Pass: pressure within 5 kPa, wind within half, gas out within 10 points, energy exact. *If it fails:* the server keeps pressure and venting, and gas is only a picture; the contract stays.
+2. **Outcomes are not promised.** *Against:* a TNT door that fails once in twenty is a bug to its builder. *Trial:* door, smoke valve, blast cannon; 60 seeds each, two sets of numbers; no failure (which shows under 5 %).
+3. **Only amounts, no "power 4, spare blocks".** *Against:* mods think in wishes, and some explosions are magic. *Trial:* on paper, all of Incoming's weapons and twelve foreign explosions as gifts. More than two that cannot be said: a new verb before 1.0.
+4. **One air for all causes.** *Against:* authorship becomes a share. *Trial:* a claim edge with two owners, with 30 equal owners, and with a harmless fire beside a charge, under the claim mods our tests already run.
+5. **Never an answer in the same tick.** *Against:* the game's explosion is instant, cannons time by it, and today a small charge is counted within its tick. *Trial:* our cannon tests with block loss 1, 3 and 10 ticks late; the game's own push of TNT and items stays. If they fail, small gifts resolve at the end of their tick, and the rule is changed **before** the freeze.
+6. **A block is the smallest solid.** *Against:* a board and a metre of stone fill the same cube, and no half-broken wall exists. *Trial:* today's façade tests against photographs of real damage. Finer pieces would cost "vanilla blocks remain"; I would not trade it.
 
 ## 7. Is one engine right?
 **Yes, as one core inside our mods; no, as a platform for others now.**
 
-- *Against separate mods:* the wanted scenes are exactly the loops between them. With separate engines each pair needs glue, and pairs grow as the square [R].
-- *Against using what exists:* rigid bodies exist (Jolt, which we use; [Velthoric](https://modrinth.com/mod/velthoric) wraps it) and craft exist (Sable, lent through `Body`). For rooms with gas there is [ZAS³](https://github.com/west3436/zas-cubed/wiki), zones with pressure and oxygen on our game version. I found nothing joining gas, support and fire in a short search. Its licence, speed and code were not examined: **read it before writing Air**.
-- *The best case against one engine:* one fault breaks three mods, and a general engine is easily built for users who never come. Hence the smallest contract, three real users first, and parts that can each be switched off, leaving vanilla behaviour.
+- *Against separate mods:* the wanted scenes are the loops between them; each pair needs glue, and pairs grow as the square [R].
+- *Against what exists:* rigid bodies exist (Jolt; [Velthoric](https://modrinth.com/mod/velthoric) wraps it), craft exist (Sable, lent as `Body`). [ZAS³](https://github.com/west3436/zas-cubed/wiki) has rooms with pressure and oxygen on our game version. A short search found nothing joining gas, support and fire. Its licence, speed and code are unexamined: **read it before writing Air**.
+- *Best case against one engine:* one fault breaks three mods, and general engines get built for users who never come. Hence a small contract, three real users first, and parts that switch off to vanilla behaviour.
 
-**What would change my mind:** trial 1 failing both ways, or trial 3 finding many causes that amounts cannot say.
+**What would change my mind:** trial 3 finding many causes that amounts cannot say. Trial 1 failing would shrink the engine, not split it.
 
-**Order of proof, before any production code:** trials 3 and 5 (cheap, and they touch the frozen part), then 1, 4, 2, 6. Then the core with one scene nobody planned: a charge in a burning cellar under a claimed house.
+**Order of proof, before production code:** trials 3 and 5 (cheap, and they touch what is frozen), then 1, 4, 2, 6; then the core with one unplanned scene: a charge in a burning cellar under a claimed house.
 
 ## Still open
-- The rule for adding several fronts at one wall, and for joining touching charges.
-- The 5 % share, the 8 m cube and the order in which far air coarsens are guesses.
-- `Trial` has no gravity, no afterburning and no heat lost to walls; its cave is one shape. Hot smoke rising out of a cave is untested.
+- The net's dependence on position; joining small bodies to neighbours was tried and does not cure it [P].
+- How several fronts add at one wall, and when touching charges are one.
+- The front on blocks, the hand-over to the net and the loops through the ledger were never run.
+- `Trial` has no gravity, afterburning or heat lost to walls: hot smoke rising out of a cave is untested.
 - Whether a chunk can meet missed fronts fast enough when a player flies into old ruins.
-- All costs come from one cloud machine; none from a server with players, and none from a card.
+- The 5 % share and the 8 m cube are guesses. All costs are from one cloud machine, none from a server with players or from a card.
