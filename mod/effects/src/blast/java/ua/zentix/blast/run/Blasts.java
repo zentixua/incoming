@@ -1,6 +1,7 @@
 package ua.zentix.blast.run;
 
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayDeque;
@@ -137,6 +138,38 @@ public final class Blasts {
         final List<Emptying> emptying = new ArrayList<>();
         final Long2LongOpenHashMap until = new Long2LongOpenHashMap();
         final Shown shown = new Shown();
+        /** What blasts counted one after another read alike, until one of them or a new tick changes it: {@link #until}'s places, and the cracks far round a place. */
+        private @Nullable LongOpenHashSet taken;
+        private @Nullable Cells worn;
+        private Vec3 round = Vec3.ZERO;
+
+        /** Lit TNT that has gone off in this tick. */
+        private long tick;
+        private int lit;
+
+        void take(long p, long until) {
+            this.until.put(p, until);
+            changed();
+        }
+
+        void changed() {
+            taken = null;
+            worn = null;
+        }
+
+        /** Not to be written to: laws read it on other threads. */
+        LongOpenHashSet taken() {
+            if (taken == null) taken = new LongOpenHashSet(until.keySet());
+            return taken;
+        }
+
+        /** Cracks round a place, as far as a wave goes. One look serves the charges beside each other, if others wait. */
+        Cells cracks(ServerLevel level, Vec3 at, boolean others) {
+            if (worn != null && Math.max(Math.abs(at.x - round.x), Math.max(Math.abs(at.y - round.y), Math.abs(at.z - round.z))) <= Wave.FURTHEST) return worn;
+            if (!others) return Blasts.cracks(level, at, Wave.FURTHEST + 2);
+            round = at;
+            return worn = Blasts.cracks(level, at, 2 * Wave.FURTHEST + 2);
+        }
 
         List<Emptying> emptied() {
             if (emptying.isEmpty()) return List.of();
@@ -152,11 +185,15 @@ public final class Blasts {
 
         /** Forgets what the world shows as gone: what comes to lie there next is a block again. */
         void sweep(ServerLevel level) {
+            changed();
+            if (until.isEmpty()) return;
             BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+            // tens of thousands of places in a few chunks
+            Long2ObjectOpenHashMap<LevelChunk> chunks = new Long2ObjectOpenHashMap<>();
             for (var i = until.long2LongEntrySet().fastIterator(); i.hasNext(); ) {
                 var e = i.next();
                 p.set(e.getLongKey());
-                LevelChunk chunk = level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4);
+                LevelChunk chunk = chunks.computeIfAbsent(ChunkPos.asLong(p), c -> level.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)));
                 if (chunk == null || e.getLongValue() < level.getGameTime() || chunk.getBlockState(p).isAir()) i.remove();
             }
         }
@@ -197,6 +234,14 @@ public final class Blasts {
 
     void add(ServerLevel level, Waiting w) {
         queue(level).add(() -> run(level, w));
+    }
+
+    /** One more lit TNT goes off. How many have in this tick, with it. */
+    int lit(ServerLevel level) {
+        Going g = going.computeIfAbsent(level, k -> new Going());
+        if (g.tick != level.getGameTime()) g.lit = 0;
+        g.tick = level.getGameTime();
+        return ++g.lit;
     }
 
     /** A charge of this tick: those of one tick are all counted over the world as it stands at its end, and only then break it. */
@@ -442,7 +487,7 @@ public final class Blasts {
         Salvo(ServerLevel level, Going g, List<Waiting> asked) {
             this.level = level;
             this.g = g;
-            LongOpenHashSet gone = new LongOpenHashSet(g.until.keySet());
+            LongOpenHashSet gone = g.taken();
             Cells worn = null;
             Vec3 round = Vec3.ZERO;
             for (Waiting w : asked) {
@@ -521,7 +566,7 @@ public final class Blasts {
                 List<BlockPos> blocks = reaches(level, w, w.at, w.kg, c.seen, blast, g);
                 blast.free();
                 if (c.crafts != null) c.crafts.go(level, w);
-                for (BlockPos p : blocks) g.until.put(p.asLong(), level.getGameTime() + Going.TICKS);
+                for (BlockPos p : blocks) g.take(p.asLong(), level.getGameTime() + Going.TICKS);
                 breaks.add(() -> {
                     Front front = w.breaks ? goes(level, w, blocks, c.left, blast, g) : null;
                     w.order.then.accept(Detonation.Answer.WENT_OFF);
@@ -571,11 +616,11 @@ public final class Blasts {
      */
     private void beside(ServerLevel level, Waiting w, Vec3 at, double kg, @Nullable LongArrayList heap, @Nullable Crafts known, Going g) {
         // no other blast of these ticks may count this TNT again
-        if (heap != null) for (long l : heap) g.until.put(l, level.getGameTime() + Going.TICKS);
+        if (heap != null) for (long l : heap) g.take(l, level.getGameTime() + Going.TICKS);
         BoundingBox box = new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2);
-        BlockWindow left = BlockWindow.without(BlockWindow.shot(level, box), new LongOpenHashSet(g.until.keySet()));
+        BlockWindow left = BlockWindow.without(BlockWindow.shot(level, box), g.taken());
         Crafts crafts = known != null ? known : Crafts.round(level, at, kg, List.of(), w.crater());
-        Cells cracks = cracks(level, at, Wave.FURTHEST + 2);
+        Cells cracks = g.cracks(level, at, waiting(level) > 0);
         Shown.Seen seen = seen(left, (a, b, c) -> Matter.of(left.at(a, b, c)), at, kg);
         CompletableFuture<Blast> laws = WorkBudget.background(() -> {
             Cells cells = Worn.of(new Sections(left, box), cracks);
@@ -597,6 +642,7 @@ public final class Blasts {
                         BlockWriter.changing(level, () -> BlockWriter.logged(level, p, () -> w.cause, () -> level.setBlock(p, Blocks.AIR.defaultBlockState(), flags)));
                     }
                     g.until.remove(l);
+                    g.changed();
                 }
                 if (blast == null) return;
                 done(level, w, at, kg, seen, left, blast, g);
@@ -623,7 +669,8 @@ public final class Blasts {
     private Front goes(ServerLevel level, Waiting w, List<BlockPos> list, BlockWindow window, Blast blast, Going g) {
         list.addAll(w.weak);
         Front front = new Front(level, w.x(), w.cause, window, blast, w.items(), list, places -> allowed(level, w, places), w.lights);
-        front.each(p -> g.until.put(p, level.getGameTime() + Going.TICKS));
+        g.changed();
+        front.each(p -> g.take(p, level.getGameTime() + Going.TICKS));
         if (front.tick()) g.fronts.add(front);
         return front;
     }

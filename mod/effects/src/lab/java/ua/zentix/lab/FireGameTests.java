@@ -22,6 +22,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -297,6 +298,26 @@ public final class FireGameTests {
     }
 
     // the fires of a world have one clock: tests that hurry it run apart from the others
+
+    /** Rooms are kept until a block round them becomes another, also by a change that wakes no neighbour. */
+    @GameTest(template = "pad", batch = "fires_hurried")
+    public static void aHoleInTheRoofLetsTheSmokeOut(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) for (int y = 1; y < 6; y++)
+            t.setBlock(x, y, z, x == 0 || z == 0 || x == 4 || z == 4 || y == 1 || y == 5 ? Blocks.STONE : Blocks.AIR);
+        for (int y = 2; y < 4; y++) {
+            t.setBlock(1, y, 1, Blocks.OAK_LOG);
+            Fires.light(level, t.absolutePos(new BlockPos(1, y, 1)), cause(true));
+        }
+        Vec3 head = t.absoluteVec(new Vec3(2.5, 4.9, 2.5));
+        Field.of(level).hurry(10);
+        t.assertTrue(Fires.smoke(level, head) > 0, "the room fills");
+        for (int x = 1; x < 4; x++) for (int z = 1; z < 4; z++) level.setBlock(t.absolutePos(new BlockPos(x, 5, z)), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        Field.of(level).hurry(4);
+        t.assertTrue(Fires.smoke(level, head) == 0, "the smoke is out");
+        for (int y = 2; y < 4; y++) Fires.douse(level, t.absolutePos(new BlockPos(1, y, 1)), 1, 1);
+        t.succeed();
+    }
 
     @GameTest(template = "pad", batch = "fires_hurried")
     public static void aNewBlockInABurntPlaceIsNew(GameTestHelper t) {

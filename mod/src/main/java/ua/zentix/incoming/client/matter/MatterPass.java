@@ -45,6 +45,9 @@ public final class MatterPass {
         public void close() { its.close(); }
     }
 
+    /** {@link ua.zentix.matter.Matter#level}. */
+    public static double level(double x, double z) { return MatterGame.MATTER.level(x, z); }
+
     /** The engine cannot run here. */
     public static boolean failed() { return MatterGame.MATTER.failed(); }
 
