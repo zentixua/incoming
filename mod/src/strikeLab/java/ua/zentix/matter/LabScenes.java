@@ -10,6 +10,9 @@ import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
 
 import net.minecraft.world.phys.Vec3;
+import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL30C;
+import org.lwjgl.opengl.GL44C;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -307,6 +310,29 @@ final class LabScenes {
             for (double side = -.6; side < .7; side += .3) { double is = (light(i, side * r, .2 * r, .12 * r, metre) - under) / (top - under); System.out.printf(Locale.ROOT, "sunny from %d, %+.1f aside: %.3f%n", turn, side, is); worst = Math.min(worst, is); }
         }
         boolean good = worst > f(set, "off", .7f); System.out.printf(Locale.ROOT, "%s: at least %.3f of the light of the top%n", good ? "sunny" : "FAILED sunny", worst); if (!good) System.exit(1);
+    }
+
+    /**
+     * The eye in dense dust and in a white cloud that is not the engine's (a fireball), then so many metres before its face: what of the dust stands before the face is one even veil, and no lone ray may tell another. Fails where a pixel
+     * is over {@code off} of 255 from the middle one of its frame, or four times that where the face is some steps of a ray away and each tells another share of the way to it.
+     */
+    static void within(File out, Map<String, String> set) throws Exception {
+        LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 64); w.hills = (x, z) -> 0; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, (int) f(set, "slots", 300), out); MatterEngine e = lab.engine;
+        e.vast = f(set, "vast", 1) > 0; e.law.finest = (int) f(set, "finest", 5); for (double[] a : e.gusts.a) Arrays.fill(a, 0); e.eye(0, 2000, 0); lab.width = 640; lab.height = 360; lab.light = MatterLab.Light.of("noon"); float r = 100; boolean bad = false;
+        for (int k = 0; k < 4; k++) e.step(.05f, k > 0 ? List.of() : List.of(new Release(0, 2000, 0, Shape.ball(0, 0, 0, 800), new Amounts(0, f(set, "dust", 1e8f), 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
+        lab.among = MatterLab.picture(GL30C.GL_RGBA16F, 1, 1); GL44C.glClearTexImage(lab.among, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, new float[]{1, 1, 1, 0});
+        for (float before : new float[]{0, .1f, 1, 5}) {
+            // PLACES in face.glsl: the ball's middle straight ahead of the eye, or round it
+            lab.places = new float[32]; lab.places[1] = before == 0 ? 0 : -r - before; lab.places[2] = lab.places[3] = r; lab.places[4] = -r;
+            float[] c = {0, 2000, 0, 0, 2000, -100, 20}; lab.screen().forget(); int worst = 0, dots = 0, middle = 0;
+            for (int k = 0; k < 16; k++) {
+                lab.frame(c, k == 0 ? null : c, k, 1 / 60f, true); float[] light = new float[lab.width * lab.height]; GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, lab.screen().others); GL11C.glGetTexImage(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_GREEN, GL11C.GL_FLOAT, light);
+                BufferedImage i = new BufferedImage(lab.width, lab.height, BufferedImage.TYPE_INT_RGB); int[] v = new int[light.length]; for (int j = 0; j < v.length; j++) { v[j] = Math.round(255 * Math.clamp(light[j], 0, 1)); i.setRGB(j % lab.width, lab.height - 1 - j / lab.width, v[j] * 0x10101); }
+                int[] by = v.clone(); Arrays.sort(by); middle = by[by.length / 2]; for (int o : v) { worst = Math.max(worst, Math.abs(o - middle)); if (Math.abs(o - middle) > 8) dots++; } if (k == 15) ImageIO.write(i, "png", new File(out, "within" + before + ".png"));
+            }
+            boolean fails = worst > f(set, "off", 8) * (before > 2 ? 4 : 1); bad |= fails; System.out.printf(Locale.ROOT, "%s, the face %.1f m off: middle %d, at most %d from it, %.3f %% of the pixels over 8%n", fails ? "FAILED within" : "within", before, middle, worst, 100. * dots / 16 / lab.width / lab.height);
+        }
+        if (bad) System.exit(1);
     }
 
     /**
