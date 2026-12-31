@@ -57,6 +57,8 @@ public class Gas {
         double[][] rest;
         double[] out = new double[4];
         double time;
+        /** Volume that left each cell since the last look, m³. */
+        double[] swell;
         long steps, cellSteps;
 
         Net(boolean[] o, int s) {
@@ -105,6 +107,7 @@ public class Gas {
             }
             u = new double[6][n + 4]; d = new double[6][n + 4];
             open = new double[n + 4];
+            swell = new double[n + 4];
             rest = new double[3][n + 4];
             for (int i = 0; i < n + 4; i++) { u[0][i] = R0; u[4][i] = P0 / (G - 1); }
             for (int i = 0; i < e; i++) {
@@ -178,7 +181,7 @@ public class Gas {
             double dt = most;
             for (int i = 0; i < n; i++) {
                 double r = u[0][i], v = Math.sqrt(u[1][i] * u[1][i] + u[2][i] * u[2][i] + u[3][i] * u[3][i]) / r;
-                dt = Math.min(dt, .8 * vol[i] / (open[i] * .5 + 1e-9) / (v + Math.sqrt(G * p(i) / r)) / 3);
+                dt = Math.min(dt, .7 * vol[i] / (open[i] * .5 + 1e-9) / (v + Math.sqrt(G * p(i) / r)));
             }
             for (double[] q : d) Arrays.fill(q, 0);
             for (int k = 0; k < e; k++) {
@@ -192,6 +195,7 @@ public class Gas {
                     if (q == 4) { fi += pi * vi; fj += pj * vj; }
                     double g = s * (h * fi - l * fj + h * l * (u[q][j] - u[q][i])) / w;
                     d[q][i] -= g; d[q][j] += g;
+                    if (q == 0) { double v = g / (g > 0 ? ri : rj); swell[i] += v; swell[j] -= v; }
                     if (q == 5) { if (i > n) out[i - n] -= g; if (j > n) out[j - n] += g; }
                 }
             }
@@ -206,9 +210,97 @@ public class Gas {
         }
     }
 
+    /**
+     * The flow block by block, from what the wide cells know: each cell's swelling is shared by its blocks, and the air goes the way of least resistance to
+     * the openings (a potential, by conjugate gradients). Bits cross open faces only.
+     */
+    static class Flow {
+        final int[] block, id = new int[N * N * H];
+        final int[][] side;
+        final double[] phi;
+        final float[][] bit;
+        final int[] out = new int[4];
+        long nanos;
+        int rounds;
+
+        Flow(boolean[] o, float[][] from) {
+            block = java.util.stream.IntStream.range(0, o.length).filter(i -> o[i]).toArray();
+            Arrays.fill(id, -1);
+            for (int i = 0; i < block.length; i++) id[block[i]] = i;
+            side = new int[6][block.length];
+            for (int i = 0; i < block.length; i++) {
+                int c = block[i], x = c % N, z = c / N % N, y = c / N / N;
+                side[0][i] = x == 0 ? -2 : id[c - 1]; side[1][i] = x == N - 1 ? -2 : id[c + 1];
+                side[2][i] = y == 0 ? -1 : id[c - N * N]; side[3][i] = y == H - 1 ? -2 : id[c + N * N];
+                side[4][i] = z == 0 ? -1 : id[c - N]; side[5][i] = z == N - 1 ? -1 : id[c + N];
+            }
+            phi = new double[block.length];
+            bit = Arrays.stream(from).map(float[]::clone).toArray(float[][]::new);
+        }
+
+        void times(double[] p, double[] r) {
+            for (int i = 0; i < p.length; i++) {
+                double s = 0;
+                for (int k = 0; k < 6; k++) { int j = side[k][i]; if (j >= 0) s += p[i] - p[j]; else if (j == -2) s += 2 * p[i]; }
+                r[i] = s;
+            }
+        }
+
+        void go(Net g, double dt) {
+            long t0 = System.nanoTime();
+            int n = block.length;
+            double[] r = new double[n], q = new double[n], d = new double[n];
+            times(phi, q);
+            double rr = 0, bb = 0;
+            for (int i = 0; i < n; i++) {
+                int c = g.of[block[i]];
+                double b = g.swell[c] / g.vol[c] / dt;
+                r[i] = d[i] = b - q[i]; rr += r[i] * r[i]; bb += b * b;
+            }
+            for (int k = 0; k < 400 && rr > 1e-4 * bb; k++, rounds++) {
+                times(d, q);
+                double dq = 0, was = rr;
+                for (int i = 0; i < n; i++) dq += d[i] * q[i];
+                double a = rr / dq;
+                rr = 0;
+                for (int i = 0; i < n; i++) { phi[i] += a * d[i]; r[i] -= a * q[i]; rr += r[i] * r[i]; }
+                for (int i = 0; i < n; i++) d[i] = r[i] + rr / was * d[i];
+            }
+            Arrays.fill(g.swell, 0);
+            for (int b = 0; b < bit.length; b++) {
+                double left = dt;
+                float[] p = bit[b];
+                while (p != null && left > 0) {
+                    int c = id[at((int) p[0], (int) p[1], (int) p[2])];
+                    double[] v = new double[3];
+                    double top = 1e-9;
+                    for (int k = 0; k < 3; k++) {
+                        double f = p[k] - (int) p[k];
+                        v[k] = -(1 - f) * out(2 * k, c) + f * out(2 * k + 1, c);
+                        top = Math.max(top, Math.abs(v[k]));
+                    }
+                    double t = Math.min(left, .3 / top);
+                    left -= t;
+                    for (int k = 0; k < 3 && p != null; k++) {
+                        float was = p[k];
+                        p[k] += (float) (v[k] * t);
+                        if (p[k] < 0 || p[k] >= (k == 1 ? H : N)) { out[k == 1 ? 3 : p[k] < 0 ? 1 : 2]++; bit[b] = p = null; }
+                        else if (id[at((int) p[0], (int) p[1], (int) p[2])] < 0) p[k] = was;
+                    }
+                }
+            }
+            nanos += System.nanoTime() - t0;
+        }
+
+        double out(int k, int c) {
+            int j = side[k][c];
+            return j >= 0 ? phi[c] - phi[j] : j == -2 ? 2 * phi[c] : 0;
+        }
+    }
+
     public static void main(String[] x) {
         double seconds = 1.5;
-        System.out.println("A burst in a hall with three tunnels: gas out of the openings in 1.5 s, by the cells themselves (mixed) and by bits that go with the flow");
+        System.out.println("A burst in a hall with three tunnels: gas out of the openings in 1.5 s: by the cells themselves (mixed), by bits with each cell's one speed, and by bits with the flow rebuilt on blocks");
         new Net(cave(1), 8); // warm
         int seeds = x.length > 0 ? Integer.parseInt(x[0]) : 4;
         java.util.stream.IntStream.range(0, 2 * seeds).parallel().mapToObj(c -> one(c / 2 + 1, c % 2 == 0 ? 50 : 500, seconds)).forEachOrdered(System.out::print);
@@ -239,6 +331,9 @@ public class Gas {
             double build = (System.nanoTime() - t0) / 1e6;
             g.burst(4.184e6 * kg, kg, 2.5);
             g.bits(o, 2000, 2.5);
+            Flow f = new Flow(o, g.bit);
+            double look = 0, top = 0;
+            int wall = g.of[at(48, 20, 54)];
             int hall = g.of[at(48, 25, 48)];
             double imp = 0, run = 0;
             StringBuilder way = new StringBuilder();
@@ -248,6 +343,8 @@ public class Gas {
                 double dt = g.step(.01);
                 run += (System.nanoTime() - t0) / 1e6;
                 g.carry(o, dt);
+                top = Math.max(top, g.p(wall) - P0);
+                if (g.time - look >= .02) { f.go(g, g.time - look); look = g.time; }
                 imp += dt * Math.max(0, g.p(hall) - P0);
                 if (g.time >= next && next < 1) {
                     way.append(String.format(Locale.ROOT, " %4.0f", (g.p(hall) - P0) / 1000));
@@ -257,8 +354,8 @@ public class Gas {
             double in = 0;
             for (int i = 0; i < g.n; i++) in += g.u[5][i] * g.vol[i];
             double all = g.out[1] + g.out[2] + g.out[3], b = 100. / g.bit.length;
-            say.append(String.format(Locale.ROOT, "cave %d %3.0f MJ S=%d cells %5d | mixed out %4.1f%% | bits out %4.1f%% (%4.1f %4.1f %4.1f) | account %7.0e | hall kPa at .25 .5 .75 s:%s, impulse %3.0f kPa*s | build %4.1f ms, run %5.0f ms, %.0f ns a cell-step%n",
-                    seed, 4.184 * kg, s, g.n, 100 * all / kg, b * (g.bitOut[1] + g.bitOut[2] + g.bitOut[3]), b * g.bitOut[1], b * g.bitOut[2], b * g.bitOut[3], (in + all - kg) / kg, way, imp / 1000, build, run, run * 1e6 / g.cellSteps));
+            say.append(String.format(Locale.ROOT, "cave %d %3.0f MJ S=%d cells %5d | mixed out %4.1f%% | bits by the cell's speed %4.1f%% | bits by flow on blocks %4.1f%% (%4.1f %4.1f %4.1f), %4.0f ms | wall peak %4.0f kPa | account %7.0e | hall kPa at .25 .5 .75 s:%s, impulse %3.0f kPa*s | build %4.1f ms, run %5.0f ms, %.0f ns a cell-step%n",
+                    seed, 4.184 * kg, s, g.n, 100 * all / kg, b * (g.bitOut[1] + g.bitOut[2] + g.bitOut[3]), b * (f.out[1] + f.out[2] + f.out[3]), b * f.out[1], b * f.out[2], b * f.out[3], f.nanos / 1e6, top / 1000, (in + all - kg) / kg, way, imp / 1000, build, run, run * 1e6 / g.cellSteps));
         }
         return say.toString();
     }
