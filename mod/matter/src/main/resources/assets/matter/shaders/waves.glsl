@@ -31,11 +31,13 @@ vec4 ground(int k, vec2 q, out int kind) {
 // Under the dust of wave k, q from its burst, the same the drawn bank has (land.glsl), m: the level it rests on; the ground itself
 vec2 lands(int k, vec2 q) { vec2 uv = q / WAT[k].z * .5 + .5; return (WAT[k].w < 16. ? textureLod(LAND, vec3(uv, WAT[k].w), 0.) : textureLod(PLAIN, vec3(uv, WAT[k].w - 16.), 0.)).xy + WAGE[k].z; }
 float land(int k, vec2 q) { return lands(k, q).x; }
-// presentation: a summit that stands out of the dust gives a little of its own all the same: THINLY of it, up to VEIL of the law's height over its ground
-const float VEIL = .25, THINLY = .2;
-// How high over a ground the dust reaches that stands so high over the level: a low place is filled up to the level and the law's height over it
-float tall(float law, float level, float surface) { return law <= 0. ? 0. : max(level + law - surface, VEIL * law); }
-// Shares of its dust a place gives by its ground: all in the low land, THINLY where it stands so high that only the veil is over it
-float gives(float law, float level, float surface) { return mix(THINLY, 1., clamp((level + law - surface) / max(law, .5), 0., 1.)); }
+// How far the dust lies over a place, 1, or its ground stands out of it, 0. lies: lands() there. By that ground, smoothed as the level is: by each fold of its own a gentle rise the level is carried over had bare spots
+float under(float crest, vec2 lies) { return clamp((lies.x + crest - lies.y) / min(.45 * crest, 6.), 0., 1.); }
+// presentation: a summit that stands out of the dust gives a little of its own all the same: THINLY of it, up to VEIL of the law's height over its ground. A fold in ground that lies under it keeps DEEPER of that height
+const float VEIL = .25, THINLY = .2, DEEPER = .5;
+// How high over a ground the dust reaches that stands so high over the level: a low place is filled up to the level and the law's height over it. under: as above
+float tall(float law, float level, float surface, float under) { return law <= 0. ? 0. : max(level + law - surface, mix(VEIL, DEEPER, under) * law); }
+// Share of its dust a place gives
+float gives(float under) { return mix(THINLY, 1., under); }
 // How high the dust of a front that throws may stand, in crests, in cells of any width: the bank with its highest heap and the lumps on it (bank.glsl; MatterEngine.STANDS). So high there have to be bricks
 const float STANDS = 1.7;
