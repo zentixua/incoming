@@ -6,33 +6,41 @@ The solid's programs need `probe/laws-trial-force` of #1669 beside them and once
 ## 1. What is proven
 | Name | Claim | How to repeat; result | What it does *not* show |
 |---|---|---|---|
-| [time] | The end does not depend on threads, load, order of work, late guards or a stop | `core/run.sh Clock`, `Joined`, `Inputs`; `core/clock.txt`. Clock 40 of 40 runs, 20 of 20 stops; Joined 40 of 40 with islands of up to 144 of 576 lands; Inputs 24 of 24 in each of two scenes | The laws are stand-ins that mix their neighbours' numbers. No real solver, no feedback of the game; the stop was tried without islands, guards and inputs |
+| [all] | The rule of waiting as it stands, with everything at once | `core/run.sh All 4`; `core/all.txt`: islands to 38 lands, a building over eight, late guards and disk, the game changing blocks, two stores, 1 to 8 threads: 16 of 16 the same as the plain run; control 10 of 16 | the laws are stand-ins that mix their neighbours' numbers; no moving pieces, no stop |
+| [time] | The parts apart: threads, islands, a stop | `core/run.sh Clock`, `Joined`; `core/clock.txt`. 40 of 40 runs, 20 of 20 stops; 40 of 40 with islands of up to 144 of 576 lands. `Inputs` (48 runs) used an older rule and is not counted any more | as above |
 | [cone] | Waiting by cause alone gives one end, though the disk answers when it likes | `core/run.sh Cone`; `cone.txt`: 24 of 24 with a store at the rim, 24 of 24 without; let off before the copies are read, 10 ends in 24. `Far`; `far.txt`: with a building 200 long between, 2000 orders of work, 1 end when distance is counted over open ground only, 9 when straight through. `Slow`: 1 end when land in a slow step counts as come to the tick before its end, 2 when to its end | stand-in laws; one store, one building |
-| [kill] | One record and a log of inputs survive a cut of the power at any moment | `core/run.sh Kill`, `KillGrow`, `KillKnown`, `KillEnded`; `kill.txt`: 20,000 kills between any two writes, 0 faults, and 0 of 2000 where the event comes to new land after its record; controls: 11382 and 19875 of 20,000, and 963 of 2000 where first-read land is not in the log, 3607 of 20,000 where an older chunk of ours is dropped, 10,082 where the record forgets land the game has not saved | a small made-up engine and disk; no real files, no game; `KillGrow` cuts between ticks only |
-| [fall] | A fall followed in time is settled where a fall at rest is not | `solid/run.sh Timed l`; `solid/results/timed.txt`. One corner of five storeys: 626 blocks whether exact to 1e-4 or 1e-5; #1669 had 112 to 621 by one setting. Half the step: 610 | The flats change by 6.3 % with half the step (7845, 7354). Strengths are not set: at full strength that corner stands |
-| [same] | The same fall turned, mirrored, shuffled, moved | `solid/run.sh Same`; `same.txt`: 33 of 33, block for block | three buildings, one strength |
-| [quake] | An earthquake is no new law | `solid/run.sh Same quake`; `quake.txt`: 0.1 g twice a second fells five storeys on posts after 3.6 s, by resonance; a cottage stands at 0.5 g | one frequency |
-| [sift] | After a loss, "stands at rest and at the far end of its swing" was never wrong | `solid/run.sh Sift`, `Sift2` (480 cases of the second examiner), `Sudden` (decks of the third); `sift.txt`, `sift2.txt`, `sudden.txt`: 0 wrong of 74 + 245; of 24 decks and arms made to break it 14 fell, all with a swing over 1 (`sift2.txt` prints the greater of rest and swing under "at rest"). At rest alone it *was* wrong: a deck at 0.86 of its strength fell. 14 to 22 ms a building of about 1000 blocks, a fall in time 0.24 to 0.48 s, once 5.7 s | four buildings, one kind of deck |
-| [table] | One strength for eight known cases | `solid/run.sh Table`, `Tough`; `table.txt`, `tough.txt`: seven of eight at 0.3; the flats all or nothing | what "expected" is was set by me |
-| [rest] | For loads that change in time it *is* wrong | `solid/run.sh Rest`; `rest.txt`: 0.43 of the strength at rest, 1112 of 1120 fall | |
+| [kill] | One record and a log of inputs survive a cut of the power at any moment | `core/run.sh Kill`, `KillGrow`, `KillKnown`, `KillEnded`; `kill.txt`: 20,000 kills between any two writes, 0 faults, and 0 of 2000 where the event comes to new land after its record; controls: 11382 and 19875 of 20,000, and 963 of 2000 where first-read land is not in the log, 3607 of 20,000 where an older chunk of ours is dropped, 10,082 where the record forgets land the game has not saved | a small made-up engine and disk; no real files, no game; land is rebuilt from the record, a chunk changed by strangers was not tried; `KillGrow` cuts between ticks only |
+| [fall] | What falls does not hang on the solver's step | `solid/run.sh Quick .2 .5 .03 0 1 3` (from, to, by, buildings 0 to 4); `solid/results/quick.txt`: three sizes of step, five storeys at 22 strengths, bridge and cottage at 14, tower at 6: at most 3 % of the building apart, and the strength at which they begin to fall is the same. The way before, `Timed`, `timed.txt`: 0 to 626 for one building | the flats, 8532 blocks: 1 to 25 % apart, as much as 1 % of strength does. `gives`, how far a joint stretches, is a number I took |
+| [house] | Front, air and solid work together, and the account closes in J, N s and kg | `solid/run.sh Table .3` once, then `house/run.sh House bear .3 0 1 2 4`, `Lawful bear .3 0 1 2`; `house/results/house.txt`, `lawful.txt`: 11 charges in two houses, each turned and mirrored 7 ways, shuffled twice, moved five ways: 154 of 154 block for block; sums off by at most 1e-9. Control, cubes counted from the corner of the world: 1 to 110 blocks of 295 off | what comes loose leaves the scene: falling pieces hit nothing. No published house to hold it against. The charge has all 4.6 MJ/kg at once and no afterburning. The front is worked once, over the house as it stood |
+| [sharp] | Half a step changes no more than 1 % of the cause | `house/run.sh Edge bear .3 0 .2 5 16`; `edge.txt`: 40 charges in two houses: 4.8, 6.1, 4.5 % of the house by the step, 7.9, 10.4, 3.5 % by the charge; within 3 %: 20 and 20 of 40 | the exam's 3 % for half the step is **not met** |
+| [two ways] | The front's quick rule for walls agrees with the joints | `house/run.sh TwoWays .3 0 .5 1 2 4`; `twoways.txt`: 290 of 291 | only at 0.3 of the strength: at the full one, under 4 kg, the joints keep most of what it takes |
+| [blow] | "Stands at rest" for faint blows | `house/run.sh Blow .3 90`; `blow.txt`: 14 cleared, 0 wrong, of 90 | clears nothing over some 2 kPa |
+| [same] | The same fall turned, mirrored, shuffled, moved | `solid/run.sh Same .3`, `.4`; `same.txt`: 88 of 88, block for block; 1 to 4 threads the same | four buildings |
+| [quake] | An earthquake is no new law | `solid/run.sh Same quake .3`, `1`; `quake.txt`: 0.2 g twice a second fells five storeys on posts, after 0.3 s at 0.3 of the strength and 0.8 s at the full; 0.1 g does not; a cottage stands at 0.5 g | one frequency; the first judge asked three more |
+| [sift] | After a loss, "stands at rest and at the far end of its swing" was never wrong | `solid/run.sh Sift`, `Sift2`, `Sudden`; `sift.txt`, `sift2.txt`, `sudden.txt`: 0 wrong of 74 + 245; of 24 decks and arms made to break it 19 fell, all with a swing over 1. At rest alone it *was* wrong. 20 ms a building of about 1000 blocks, a fall in time 0.8 to 1 s, once 4.7 s | four buildings, one kind of deck |
+| [table] | One strength for eight known cases | `solid/run.sh Table .2 .3 .5`, `Tough`; `table.txt`, `tough.txt`: seven of eight at 0.3; the flats lose 4000 to 8300 blocks between 0.2 and 0.5 of the strength | what "expected" is was set by me |
+| [rest] | For loads that change in time an answer at rest is wrong | `solid/run.sh Rest`; `rest.txt`: 0.62 of the strength at rest, 1120 of 1120 fall | |
 | [hover] | The hold that stays with the larger part | `solid/run.sh Hover`; `hover.txt`: a creeper takes 46 blocks and nothing falls; half of the island mined away, nothing falls; cut in two, 202 fall; an arm of ten cut, its 7 fall | |
+| [layer] | Light gas gathers under the ceiling | `air/run.sh Layer`; `layer.txt`: 4.5 % in the top metre for 1.1 % in the mean | no reference; from a pipe at the floor it is still 1.7 % below and 0.4 % above after 90 s, slower than a real plume |
+| [slope] | Fuel spreads and runs out by the door, sand and ash lie in a heap, by one rule | `core/run.sh Slope`; `slope.txt`: 200 kg on 267 m², sums to 1e-6 kg, the same turned | the number for the film is a guess |
+| [boom] | A fast jet's crack is the sum of what arrives, no law of its own | `air/run.sh Boom`; `boom.txt`: at 450 and 680 m/s nothing is heard before 0.38 and 0.50 s, then the loudest; by hand 0.38 and 0.50 | in the open, a straight way |
 | [cave] | Gas out of a cave, wherever the cubes lie | `air/run.sh Stir 200 cave` (20 kg; `long`), `stir.txt`, `judge.txt`: 20 places in two caves; `air/run.sh Caves 1 11`, `caves.txt`: ten caves by chance, eight places. Off by at most 18 points of the charge's gas; pressure in the first two caves from half a second on within some 10 kPa, in the winding one 26 | The reference is a solver at 1 m, itself no truth. **In small ragged caves the hall has 0.15 to 0.9 of its pressure after 0.1 s, and after 0.3 s is still far off in some (41 to 110 kPa for 194)** |
 | [seam] | At one wall the greater of front and gas, not the sum | `air/run.sh Seam`; `seam.txt` | one room, the charge in its middle; a published rule for it was looked for and not found |
 | [two] | How fronts add up | `air/run.sh Two`; `two.txt` | seven layouts of 5 kg, 8 and 14 m off, a grid that loses part of the peak, so ratios only; the row of twenty from the third examiner's run |
-| [core] | Scenes nobody wrote come out of the laws, through the language alone; the account closes; order of gifts means nothing | `core/run.sh Scenes`; `scenes.txt`: 22 of 22 | The core is crude: holding is "hangs together", pieces fall straight. I set the size of the causes; at the first run 9 of 19 failed, by faults of the core and by causes too small to do anything |
+| [core] | Scenes nobody wrote come out of the laws, through the language alone; the account closes; order of gifts means nothing | `core/run.sh Scenes`; `scenes.txt`: 24 of 24 | The core is crude: holding is "hangs together", pieces fall straight. I set the size of the causes; at the first run 9 of 19 failed, by faults of the core and by causes too small to do anything |
 | [grow] | New methods on interfaces only we implement leave old jars running; records, enums, sealed types and listeners do not | `sh grow.sh`; `grow.txt` (from #1666) | |
 | #1672 | One common air in cubes of 8 cut at narrow places; jet and open ground as laws on its border | its own `run.sh` | its list "What is not proven yet" |
 | #1668 | One front for every size, fields once and chunks on demand | its report | price, slant, dense streets, salvos |
 | #1669 | The solid needs the direction of force | its `run.sh` | cost, strengths, builds of players |
 
-**Whirls, tried and dropped:** `AIR=-Dstir=.02 air/run.sh Stir 200 cave` moves the smoke by 1 to 3 points once narrow places are cut. **A kept exact factor, tried and dropped:** `solid/run.sh Fast`: the same 493 blocks in 5.1 s instead of 10.9.
+**Whirls, tried and dropped:** `AIR=-Dstir=.02 air/run.sh Stir 200 cave` moves the smoke by 1 to 3 points once narrow places are cut.
 
 ## 2. What only building can prove, and the number that decides
-Every row of section 10 of the foundation, and: feedback of the game (step 1); moving craft (step 6); saved air going on; the cost of logging and copying; a T8 of foreign blocks; whether players understand what they see (T14). **Not run of the exam's trials before acceptance:** T1, T4, T5, T6, T7, T9, T11 with people, T12, T15 against published tables. T2 passes for four of five buildings, T3 for the front only (#1668). By the exam's own rule X11 the foundation is therefore **not yet accepted**: it is ready for step 0 and step 1, which are cheap and
+Every row of section 10 of the foundation, and: feedback of the game (step 1); moving craft (step 6); saved air going on; the cost of logging and copying; a T8 of foreign blocks; whether players understand what they see (T14). **Not run of the exam's trials before acceptance:** T1, T4, T5, T6, T7, T9, T11 with people, T12, T15 against published tables. **T2** (one tower, one charge) is met for threads of the solid, order, moves and turns, [house] and [same]; for half the step it is met without a blow in four buildings of five and **not met with one** [sharp]; ten orders of building and a move of 10⁷ blocks were not tried. T3 for the front only (#1668). By the exam's own rule X11 the foundation is therefore **not yet accepted**: it is ready for step 0 and step 1, which are cheap and
 settle most of them.
 
 ## 3. The exam
-Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` and what reads an answer). One number a scene, worked out by hand. Where the last examiner marked lower than I did, his mark stands.
+Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` and what reads an answer). One number a scene, worked out by hand. Where an examiner or the first judge marked lower than I did, their mark stands, but for S27 and S37, which have been measured since: 31 threes and six twos in the 37 that must be carried.
 
 | # | Trace: cause, laws, what is stored | One number by hand | Mark |
 |---|---|---|---|
@@ -48,9 +56,9 @@ Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` an
 | S10 | the same gift with the substance's own curve; coarse fields once, chunks after; debts | pressure walls fail at (35 kPa) from 15 kt on the ground: about 1.1 km | 2: slant, dense streets and the seam of cells unsettled; cost and lateness open |
 | S11 | all of a tick over one picture; the strongest front a block, near ones summed; one Bear a building | 100 strikes, one answer for the tower | 3; cost open |
 | S12 | unloaded land from its saved copy, debt; never made: written error | 98 % the same over the old land (#1668) | 3 |
-| S13 | motion saved for standing and flying; exchange numbers | stopped without its motion 626 becomes 494 blocks (attack 1): so it is saved | 3 |
+| S13 | motion saved for standing and flying; one record and a log | stopped without its motion 626 became 494 blocks (attack 1): so it is saved | 3 |
 | S14 | every quantity has an end; names, versions | a crater's record goes when nothing differs | 3 |
-| S15 | equal shares by event and player; reaches | small event let off: 4 ticks behind while the great one is 51 [time]; before its copies are read up to 50 [cone] | 3 |
+| S15 | equal shares by event and player; waiting by cause | the small one 19 ticks behind instead of 33 [all]; before copies are read up to 50 [cone] | 3 |
 | S16 | the state with its age | a track is some 30 bytes a tick | 3 |
 | S17 | train and rig lent by our outer layer as bodies; Press, Move | – (no trial) | 2 |
 | S18 | craft as land in its own axes, openings to the hangar | weight along a floor tilted 30°: 4.9 m/s² | 2: argued only |
@@ -60,9 +68,9 @@ Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` an
 | S22 | game's explosion: gift; own ray loop: found; sets air: found, unless `touched` | – | 3 |
 | S23 | newest jar runs; no static state; the thread that owns the land | – | 3 |
 | S24 | rule `density` × 0.1, sticks, ends as a touch [core] | 500 kg board weighs 490 N instead of 4.9 kN; flies 5 m for 1 | 3 |
-| S25 | rule `ground`, changed each tick; Bear with mass | 0.1 g twice a second fells five storeys after 3.6 s, cottage stands at 0.5 g [quake] | 3 |
+| S25 | rule `ground`, changed each tick; Bear with mass | 0.2 g twice a second fells five storeys on posts, 0.1 g does not; cottage stands at 0.5 g [quake] | 3 |
 | S26 | `touched` by the mod, `read` "load"; ropes and forecast are foreseen additions | mast 24 high falls at 0.45 kN/m² (#1669), by hand 0.45 | 2 |
-| S27 | methane, spark, Flow, Turn [core] | 14 kg in 392 kg of air = 3.6 %: burns; 3 kg: not | 3; no layer under the roof |
+| S27 | methane, spark, Flow, Turn [core] | 14 kg in 392 kg of air = 3.6 %: burns; 3 kg: not | 3: layer under the ceiling [layer] |
 | S28 | steady gift with push; no air: no wave | thrust 1 MN = 400 kg/s at 2.5 km/s | 3 |
 | S29 | Press with water by depth on one side | 200 m: 1.96 MPa on a face of 1 m²: 200 t | 3 |
 | S30 | solid, molten and ash put loose; lies as kg by substance; endless deed; Press | roof bears 12 kPa: 1.2 t of ash a m² [core] | 3 |
@@ -72,7 +80,7 @@ Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` an
 | S34 | rule `wind`, changed as it wanders; Press, Move | 60 m/s lifts with 2.2 kPa: boards of 40 kg/m² go | 3 |
 | S35 | Press by depth, Bear; the flood is the mod's | 40 m: 392 kPa at the foot | 3 |
 | S36 | rule `bears/iron`, sticks; the mod works off time by itself | 0.99^50 = 0.6 after 50 days | 3 |
-| S37 | Hear over the front's path | 340 m: 1 s late | 2: a jet's cone is no ball |
+| S37 | Hear over the front's path; a jet is a gift said again each tick a little farther on | 680 m/s at 200 m: heard 0.50 s after it was overhead [boom] | 3 |
 | S38 | S18 and S27 crossed | 1000 m³ lifts 1.1 t | 2 |
 | S39 | rule `weight` turned [core] | crate up at 9.8 m/s² | 3 |
 | S40 | not ours; `heat` on the wire's block is enough | 5 MJ into 7.8 t of iron: 1.4 K; into its skin 28 K | 3 |
@@ -194,3 +202,19 @@ The mod author: **nothing fatal** in the language; thirteen sentences, now besid
 | Gas given into solid matter; a gas kept in the open; who holds a craft and who parts it; the curve of bare heat; `sticks` and creatures | said |
 | `foundation.md` did not say that the exam is not passed | said at its head |
 
+
+### The first judge, and what was mended after
+[judgement-1.md](judgement-1.md), unchanged: **does not stand.** Its points, in its order:
+| Point | What was done |
+|---|---|
+| The fall depends on the step | the solver was at fault, not the law: explicit small steps, strength lost by stretch [fall]. A mark in section 10 and in "what would make us begin again" |
+| Front, air and solid had never met | they have [house]. It found four faults no single trial had: cubes counted from the world's corner; the front's trade between two rays took one's weight only; the rule for narrow places leaned to the low side and took x before z; chance drawn from the world's place. All four are mended at the root and turns, mirrors and moves are now exact |
+| Trials before acceptance missing (X11) | not cured: said at the head of the foundation and in section 2 here |
+| Rest or time after a blow | in time. The cost of a great burst is reckoned again and is much worse: section 10 |
+| The rule of waiting never ran with everything | it has [all] |
+| Top speeds | the front keeps its own arrival; gas and pieces 400 m/s, what a piece loses is named |
+| Missing sentences | loose matter by its slope [slope]; kilograms that become a block; air whose room is filled |
+| S27 | slices [layer] |
+| Joules and newton-seconds | added up [house] |
+| Eight disagreements of the texts, the torch | mended; the torch burns and the island is cut in `Scenes` |
+| A player's pocket in the log | taken as an addition for step 1b |
