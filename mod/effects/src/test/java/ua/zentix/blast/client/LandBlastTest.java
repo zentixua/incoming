@@ -5,9 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import ua.zentix.base.api.Shock;
 import ua.zentix.blast.law.Blast;
+import ua.zentix.blast.law.Charge;
 import ua.zentix.blast.run.Shown;
 import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.Front;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.scene.Scene;
@@ -70,6 +73,28 @@ class LandBlastTest {
         assertEquals(.343, BlastClient.place(seen(50, 0), Soil.ROCK, false).volume() / BlastClient.place(seen(50, 0), Soil.EARTH, false).volume(), 1e-6);
     }
 
+    /**
+     * The ring of dust along the ground runs no faster than the air behind the wave can drive it, whatever the charge, and pushes the air less than the burst itself does. At half a
+     * second for every charge that of 5000 TNT in one block ran at 340 m/s, and all the smoke lay down and went with it.
+     */
+    @Test
+    void theRingOfAGreatChargeIsNoFasterThanItsWind() {
+        double before = 0;
+        for (double kg : new double[]{.3, 19.2, 300, 700, 2400, 8100, 37_500, 96_000, 1e5}) {
+            LandBlast.Place at = crater(kg, 0);
+            java.util.List<Emitter> ring = new java.util.ArrayList<>(), gas = new java.util.ArrayList<>();
+            LandBlast.skirt(ring, Soil.EARTH, at.volume() * 1600, at.hole(), kg, 0, Double.POSITIVE_INFINITY, 3);
+            LandBlast.products(gas, Shot.bare(kg, Shot.TNT), Soil.EARTH, 0, 3);
+            Emitter.Key last = ring.getFirst().keys().getLast();
+            double pace = (last.shape().radius() - at.hole()) / last.age(), wind = Shock.wind(Shock.peak(last.shape().radius(), Shock.GROUND * kg));
+            assertTrue(pace <= .5 * wind + 1e-6, kg + " kg: " + pace + " m/s in a wind of " + wind);
+            assertTrue(pace >= before - 1e-6, "a greater charge is not slower: " + kg + " kg");
+            assertTrue(ring.getFirst().total().outward() < .3 * gas.getFirst().total().outward(), kg + " kg: the ring drives the smoke");
+            if (kg <= 500) assertEquals(.5, last.age(), 1e-9, "as measured on small charges");
+            before = pace;
+        }
+    }
+
     /** All a charge gives to the air is given while its fire and stem rise: nothing goes on smoking. */
     @Test
     void aChargeStopsGiving() {
@@ -81,6 +106,13 @@ class LandBlastTest {
 
     private static LandBlast.Place crater(double kg, double high) {
         return BlastClient.place(seen(kg, high), Soil.EARTH, false);
+    }
+
+    /** Two that go off as one are shown by no more than the laws count for one. */
+    @Test
+    void chargesShownTogetherStayWithinTheLaws() {
+        assertEquals(Charge.MOST, seen(96_000, 0).with(seen(96_000, 0), .5).kg());
+        assertEquals(38.4f, seen(19.2, 0).with(seen(19.2, 0), .5).kg(), 1e-4);
     }
 
     private static Shown.Seen seen(double kg, double high) {
