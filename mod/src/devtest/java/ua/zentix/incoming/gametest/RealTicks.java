@@ -5,6 +5,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import ua.zentix.sandbox.TestClock;
 
 import java.lang.reflect.Field;
 import java.util.function.Consumer;
@@ -13,7 +14,7 @@ import java.util.function.Consumer;
  * A dedicated server's tick loop inside a GameTest server, for benches of work that lives between ticks (disk chunk
  * decodes) and paces itself by the tick schedule ({@code work.ChunkLoadPace}). A GameTest server ticks without pauses
  * ({@code GameTestServer.waitUntilNextTick} only runs queued tasks), so its schedule ({@code nextTickTimeNanos})
- * would run ahead of the clock and is set back to one tick from now ({@code sandbox.TestClock}). Here it is kept at
+ * would run ahead of the clock and is set to one tick from now in each ({@code sandbox.TestClock}). Here it is kept at
  * 20 ticks a second, as {@code MinecraftServer.runServer} keeps it (a tick over 2 s late restarts it from now), and the time to the next
  * scheduled start is spent the vanilla way: running the server's tasks (chunk decodes, light, saves) while waiting, and
  * after the scheduled start only while tasks remain, up to 50 ms past the tick's end
@@ -34,6 +35,7 @@ public final class RealTicks {
 
     public static RealTicks install() {
         RealTicks t = new RealTicks();
+        TestClock.kept = true;
         // before ChunkLoadPace.onTickEnd (LOWEST, registered at mod start) reads the schedule; idle after it
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, t.schedule);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, t.idle);
@@ -43,6 +45,7 @@ public final class RealTicks {
     public void remove() {
         if (removed) return;
         removed = true;
+        TestClock.kept = false;
         NeoForge.EVENT_BUS.unregister(schedule);
         NeoForge.EVENT_BUS.unregister(idle);
     }
