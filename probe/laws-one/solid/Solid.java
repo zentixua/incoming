@@ -25,7 +25,7 @@ final class Solid {
 
     static double strength = 1;
     /** How a joint past its limit goes: times what its material gives before it is lost; only those within this share of the worst give at once. */
-    static double tough = 1, worstFirst = .9;
+    static double tough = Double.parseDouble(System.getProperty("tough", "1")), worstFirst = .9;
     /** Above 0: every block's own inertia is a spring of 4 m / dt2 to where it stands, a step of so many seconds (Newmark). */
     static double step;
     /** Exact answers from a factor kept over many losses (Direct); the worst joint gives first only among those so many blocks round it, 0: in the whole building. */
