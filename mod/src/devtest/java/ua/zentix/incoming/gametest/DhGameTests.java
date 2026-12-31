@@ -702,7 +702,7 @@ public final class DhGameTests {
 
     /**
      * Heavy-zone LOD with the front ({@code FrontLods}): a strike with flight toward a place not in memory (zone chunks
-     * and their ruin windows are on disk). A copy of each zone chunk with a plan is built during flight and sent to DH at tick
+     * and their ruin windows are on disk). A copy of each zone chunk with a plan, but for those in memory at the detonation, is built during flight and sent to DH at tick
      * {@code max(detonation, front arrival at DH section center − LEAD)} when the send budget and window have room;
      * one DH section (4×4 chunks) in one tick, once:
      * a {@code FarLods} request on wave arrival (and light from a quarter blacked out by detonation) does not repeat it.
@@ -769,7 +769,7 @@ public final class DhGameTests {
         long[] since = {0};
         Detonation[] det = {null};
         it.unimi.dsi.fastutil.longs.LongOpenHashSet world = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-        // the strike loads the ground it falls on. Such a chunk is the world's to show, and one that leaves memory soon after gets a copy by the ordinary way, some time behind the front
+        // the strike holds the ground round its target in memory: those chunks are the world's to show, and one that leaves soon after its ruins stand gets a copy by the ordinary way, behind the front
         it.unimi.dsi.fastutil.longs.LongOpenHashSet struck = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
         // counting copies - while the preparation is alive (the zone behind the wave has ended - it no longer exists)
         long[][] stats = {null};
