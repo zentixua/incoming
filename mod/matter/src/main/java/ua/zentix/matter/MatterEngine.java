@@ -36,6 +36,8 @@ public final class MatterEngine {
         /** How much of its own law's motion a round cloud takes on in the time it rises by its radius ({@link MatterEngine#rolls}); 0: none (est.). At 2.5 the hot ring outran the middle: a flat top with a dent; at 7 the smoke of its edge slid down
          * under it and filled its neck. */
         public float rolls = 20;
+        /** What share of a flow's shear drives eddies of each size its cells can hold ({@code eddies.glsl}); 0: none (est.). */
+        public float fed = .05f;
         public float confinement = 0, dustWeight = .03f, fall = .95272726f, stable = 1.5e-4f;
         /** Heat radiated by hot matter, by its buoyancy, 1/s per m/s²: none, the sources give what is left after radiation. */
         public float cooling;
@@ -66,7 +68,7 @@ public final class MatterEngine {
     final MatterGrid grid;
     final MatterBlocks blocks;
     final int ax, ay, az;
-    private final MatterGl.Program wake, still, wave, hurl, push, advU, advM, srcM, curl, force, weigh, restrict, apron, pInit, parted, smooth, project, birth, filled, ends, stats, sheer, slowM, stray;
+    private final MatterGl.Program wake, still, wave, hurl, push, advU, advM, srcM, curl, led, force, weigh, restrict, apron, pInit, parted, smooth, project, birth, filled, ends, stats, sheer, slowM, stray;
     /** Draws the moving bodies over the openness; brings what is left in them out. */
     final MatterGl.Program solid, out;
     private final MatterGl.Program[] all;
@@ -230,10 +232,10 @@ public final class MatterEngine {
         this.blocks = blocks; MatterGl.forgetErrors();
         ax = 8; ay = 8; az = (slots + 63) / 64;
         grid = new MatterGrid(ax * ay * az, blocks); shown = new boolean[grid.slots];
-        wake = MatterGl.program("wake"); still = MatterGl.program("still"); wave = MatterGl.program("wave"); push = MatterGl.program("push"); hurl = MatterGl.program("hurl"); advU = MatterGl.program("adv_u"); advM = MatterGl.program("adv_m"); srcM = MatterGl.program("src_m"); weigh = MatterGl.program("weigh"); curl = MatterGl.program("curl");
+        wake = MatterGl.program("wake"); still = MatterGl.program("still"); wave = MatterGl.program("wave"); push = MatterGl.program("push"); hurl = MatterGl.program("hurl"); advU = MatterGl.program("adv_u"); advM = MatterGl.program("adv_m"); srcM = MatterGl.program("src_m"); weigh = MatterGl.program("weigh"); curl = MatterGl.program("curl"); led = MatterGl.program("led");
         force = MatterGl.program("force"); restrict = MatterGl.program("restrict"); apron = MatterGl.program("apron"); pInit = MatterGl.program("p_init");
         parted = MatterGl.program("parted"); smooth = MatterGl.program("smooth"); project = MatterGl.program("project"); birth = MatterGl.program("birth"); filled = MatterGl.program("filled"); ends = MatterGl.program("ends"); stats = MatterGl.program("stats"); sheer = MatterGl.program("sheer"); slowM = MatterGl.program("adv_m", SLOW); stray = MatterGl.program("stray");
-        all = new MatterGl.Program[]{wake, still, wave, hurl, push, advU, advM, srcM, weigh, curl, force, restrict, apron, pInit, parted, smooth, project, birth, filled, ends, stats, sheer, slowM, stray};
+        all = new MatterGl.Program[]{wake, still, wave, hurl, push, advU, advM, srcM, weigh, curl, led, force, restrict, apron, pInit, parted, smooth, project, birth, filled, ends, stats, sheer, slowM, stray};
         solid = MatterGl.program("solid"); out = MatterGl.program("out"); for (String o : AMONG) among.put(MatterGl.program(o), MatterGl.program(o, SOLID)); among.put(slowM, MatterGl.program("adv_m", SOLID, SLOW));
         int x = ax * PAD, y = ay * PAD, z = az * PAD;
         u = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); u1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); phi = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
@@ -265,9 +267,9 @@ public final class MatterEngine {
         MatterGl.check("the volumes of " + slots + " bricks"); return !more;
     }
 
-    private static final String[] PROGRAMS = {"wake", "still", "grains", "gather", "wave", "hurl", "push", "adv_u", "adv_m", "src_m", "weigh", "curl", "force", "restrict", "apron", "p_init", "parted", "smooth", "project", "birth", "filled", "ends", "stats", "sheer", "stray", "solid", "out"};
+    private static final String[] PROGRAMS = {"wake", "still", "grains", "gather", "wave", "hurl", "push", "adv_u", "adv_m", "src_m", "weigh", "curl", "led", "force", "restrict", "apron", "p_init", "parted", "smooth", "project", "birth", "filled", "ends", "stats", "sheer", "stray", "solid", "out"};
     /** Of these, what the bodies change; and the word that turns it on. */
-    private static final String[] AMONG = {"adv_m", "adv_u", "force", "restrict", "apron", "parted", "project", "stats"};
+    private static final String[] AMONG = {"adv_m", "adv_u", "led", "force", "restrict", "apron", "parted", "project", "stats"};
     private static final String SOLID = "SOLID_1";
     /** Matter's way with the laws that have turns ({@link Shifts}). */
     private static final String SLOW = "SLOW_1";
@@ -1378,7 +1380,10 @@ public final class MatterEngine {
         aprons(phi, 1);
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
-        force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); lobes(force);
+        boolean leads = false; for (float s : smalls) leads |= s > 0;
+        if (leads) aprons(u1, 1);
+        if (leads) { MatterGl.Program led = now(this.led); led.use(); led.f("MIXES", law.stirred); led.f("ROLLS", law.rolls); lobes(led); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); ends(led, total * 2); over(led, 8); average(phi, 1); aprons(phi, 1); }
+        force.use(); force.i("LED", leads ? 1 : 0); force.f("FED", law.fed); force.f("SHOWN", (float) Math.clamp(picture.second(), 0, 1)); MatterGl.read(8, picture.carried[0]); MatterGl.read(9, picture.carried[1]); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); lobes(force);
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); ends(force, total * 2); over(force, 8); if (mixed != law.stirred) { mixed = law.stirred; MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); }
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); push.use(); ends(push, touch.groups()); touched(push); }
         if (waves.throwing(time)) { hurl.use(); waves.use(hurl, time, time + next); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.read(0, u1); MatterGl.read(1, a); MatterGl.read(2, m); ends(hurl, total * 2); over(hurl, 8); }

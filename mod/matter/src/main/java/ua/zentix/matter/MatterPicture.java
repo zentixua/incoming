@@ -408,6 +408,9 @@ public final class MatterPicture {
         for (int k = 0; k < carried.length; k++) { int t = carried[k]; carried[k] = next[k]; next[k] = t; }
     }
 
+    /** How much of the second of the two long phases that {@link #carried} holds shows. */
+    double second() { return pairs[0].turns.second(); }
+
     private void bind(int[] into) {
         MatterGl.read(2, carried[0]); MatterGl.read(8, carried[1]); MatterGl.read(9, carried[2]); MatterGl.read(10, carried[3]); MatterGl.read(11, carried[4]);
         for (int k = 0; k < into.length; k++) MatterGl.write(k, into[k], MatterGl.RGBA16F);
