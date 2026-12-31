@@ -38,7 +38,7 @@ light and transmittance in front of a point (layer quads, probes, glass).
   of a parcel is the same to the last bit; copies that were rounded each its own way would drift apart. Once a frame each node gets the two nearest at the time shown (`place.csh`), a sample of the march is in the nearer and, .35 of a cell
   to each side of where they meet (`MEET`), in either by chance.
 - Why not patterns that take turns (Max and Becker 1995; Neyret 2003): two pieces of the noise, the one fading in while the other fades out, are two different clouds. Each lump was exchanged for another within .2 s every 1.5 s, and in a stream as
-  narrow as a lump all of it at once (a third of it in .15 s, at worst four fifths). However smooth or seldom, that is seen as smoke worked out anew. One pattern for good is drawn out into strands.
+  narrow as a lump much of it at once (a quarter of it in .15 s, at worst four fifths). However smooth or seldom, that is seen as smoke worked out anew. One pattern for good is drawn out into strands.
 - Measured where the gas is steady, a slow stream out of a hole two blocks wide (`run.sh fire scene=vent heat=.1`, `beat.py`): the cover of the whole stream swayed by 11.7 % with the turns, by 3.2 % with parcels, by 2.8 % with one pattern for good.
   `jumps.py` did not see it: it looks for frames that differ from their neighbours, and a lump that is exchanged in five frames is in none of them. `run.sh fire … flows=` follows the lumps by numbers.
 - All levels carry one pattern: a coarse node goes on from what the finest brick at its place carries (`coords.csh` `deep`). Each level for itself drifted apart, and
