@@ -163,7 +163,7 @@ public final class Panes {
             if (l.broken == null) {
                 if (!l.glass.isDone() || !free()) continue;
                 Glass g = l.glass.join();
-                l.broken = WorkBudget.background(() -> breaks(g, s.field, s.began, s.cause.may().breaks() && s.cause.may().falls()));
+                l.broken = WorkBudget.background("glass", () -> breaks(g, s.field, s.began, s.cause.may().breaks() && s.cause.may().falls()));
                 running.add(l.broken);
                 return true;
             }
@@ -223,7 +223,7 @@ public final class Panes {
         BoundingBox box = new BoundingBox(x0 - STREET, (has.getFirst() << 4) - STREET, z0 - STREET, x0 + 15 + STREET, (has.getLast() << 4) + 15 + STREET, z0 + 15 + STREET);
         BlockWindow window = BlockWindow.shot(level, box);
         Cells worn = Destruction.cracked(level, box, Destruction.cells(window));
-        return WorkBudget.background(() -> {
+        return WorkBudget.background("glass", () -> {
             Cells cells = worn;
             List<Pane> out = new ArrayList<>();
             for (int s : has) for (int y = s << 4; y < (s << 4) + 16; y++) for (int z = z0; z < z0 + 16; z++) for (int x = x0; x < x0 + 16; x++) {
