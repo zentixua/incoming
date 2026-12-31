@@ -1597,6 +1597,7 @@ public final class Frame {
         long since = System.nanoTime();
         if (!solving) {
             if (!changed) {
+                if (rest > 0) rest--;
                 if (v != null && ++still > STILL) idle();
                 return false;
             }
@@ -1605,7 +1606,7 @@ public final class Frame {
                 rest--;
                 // what hangs on nothing does not wait for an answer
                 release(null);
-                return !loose.isEmpty();
+                return true;
             }
             begin();
             since = System.nanoTime();

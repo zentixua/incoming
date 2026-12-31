@@ -429,7 +429,7 @@ public final class Collapse {
 
     /** What keeps it active, for the log. */
     public String waits() {
-        StringBuilder b = new StringBuilder("due ").append(due).append(", frame ").append(frame != null && !frame.quiet()).append(", craft ").append(hulls.size()).append(", pieces ").append(pieces.size());
+        StringBuilder b = new StringBuilder("due ").append(due).append(", owes ").append(owes).append(", frame ").append(frame != null && !frame.quiet()).append(", craft ").append(hulls.size()).append(", pieces ").append(pieces.size());
         if (solids != null) b.append(", ").append(solids.holds());
         for (Piece p : pieces.subList(0, Math.min(5, pieces.size())))
             b.append("; of ").append(p.size()).append(" for ").append(time - p.born).append(" s at ").append(p.at).append(", speed ").append(p.speed).append(", spin ").append(p.spin);
@@ -637,9 +637,11 @@ public final class Collapse {
         long k = key(x, y, z);
         boolean known = frame != null && frame.at(x, y, z) >= 0;
         if (share <= 0) {
+            // rubble on a place whose block an event took, with the look at that still owed
+            boolean waits = owes && pending.containsKey(k);
             if (!remove(x, y, z, 0, 0, 0, true, false)) return;
             // rubble was no part of the building: what lay on it slips by itself
-            if (known || !pending.containsKey(k)) due |= open == 0;
+            if (known || waits || !pending.containsKey(k)) due |= open == 0;
             else {
                 px.removeInt(px.size() - 1);
                 py.removeInt(py.size() - 1);

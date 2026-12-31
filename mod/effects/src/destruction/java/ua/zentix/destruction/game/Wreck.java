@@ -146,6 +146,8 @@ public final class Wreck {
     private CompletableFuture<byte[]> job;
     /** A tick found the job at work: once it ends the next one begins without waiting for a tick. */
     private boolean goesOn;
+    /** Somebody came up while the laws were at work: they stop for a tick, for the players are told between a tick's laws and the next ones. */
+    private boolean newcomer;
     /** When the job got its thread, 0: it waits for one; and that thread. */
     private volatile long began;
     private volatile @Nullable Thread worker;
@@ -224,7 +226,10 @@ public final class Wreck {
 
     /** Everything in the air as the players who follow the fall have it; null while the laws are at work on it: the tick does not wait for them. */
     private FallPackets.@Nullable Whole whole() {
-        if (job != null && !job.isDone()) return null;
+        if (job != null && !job.isDone()) {
+            newcomer = true;
+            return null;
+        }
         if (settles) return new FallPackets.Whole(centre, NOTHING);
         if (job != null && !ahead) {
             byte[] news = result();
@@ -374,7 +379,7 @@ public final class Wreck {
             }
             return true;
         }
-        goesOn = false;
+        goesOn = newcomer = false;
         if (job != null) {
             byte[] news = result();
             job = null;
@@ -414,7 +419,7 @@ public final class Wreck {
      */
     void goesOn(CompletableFuture<byte[]> ended) {
         // an error is the next tick's, and one where nothing moves yet waits for its turn
-        if (job != ended || settles || !moves() || ended.isCompletedExceptionally()) return;
+        if (job != ended || settles || newcomer || !moves() || ended.isCompletedExceptionally()) return;
         long t = System.nanoTime();
         byte[] news = result();
         job = null;
