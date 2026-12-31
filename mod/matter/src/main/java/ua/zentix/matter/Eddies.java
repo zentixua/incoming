@@ -42,10 +42,11 @@ final class Eddies {
     }
 
     /** Gives the card one piece more, or all of it at once and waited for with {@code whole}; true: all is there. */
-    boolean give(boolean whole) {
+    boolean give(MatterStream stream, boolean whole) {
         if (given == FRAMES) return true; CompletableFuture<ByteBuffer> r = read(); if (!whole && !r.isDone()) return false;
-        ByteBuffer from = r.join(); int n = whole ? FRAMES - given : Math.min(PIECE, FRAMES - given), frame = 4 * SIDE * SIDE * SIDE; GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, volume); GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 4);
-        GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, SIDE * given, SIDE, SIDE, SIDE * n, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, from.slice(given * frame, n * frame)); return (given += n) == FRAMES;
+        int n = whole ? FRAMES - given : Math.min(PIECE, FRAMES - given), frame = 4 * SIDE * SIDE * SIDE; stream.room(n * frame).put(0, r.join(), given * frame, n * frame);
+        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, volume); GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 4); stream.image(GL12C.GL_TEXTURE_3D, 0, 0, 0, SIDE * given, SIDE, SIDE, SIDE * n, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE);
+        return (given += n) == FRAMES;
     }
 
     int volume() { return volume; }

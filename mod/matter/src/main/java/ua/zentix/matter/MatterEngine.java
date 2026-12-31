@@ -249,7 +249,7 @@ public final class MatterEngine {
         live = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 32L, GL15C.GL_DYNAMIC_COPY); touch = new Touch(grid.slots); costs.open();
         found = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * STAT * 4L + ACCOUNT, GL15C.GL_DYNAMIC_COPY); answer = BufferUtils.createByteBuffer(grid.slots * STAT * 4 + ACCOUNT);
         lifted = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, ACCOUNT, GL15C.GL_DYNAMIC_COPY); kept = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * KEPT, GL15C.GL_DYNAMIC_COPY); clean(); mark();
-        constants();
+        constants(); eddies = new Eddies();
         picture = new MatterPicture(this); waves.noise = picture.noise(); MatterGl.unstock(); MatterGl.check("the matter of " + grid.slots + " bricks");
     }
 
@@ -593,7 +593,7 @@ public final class MatterEngine {
     /** presentation: this share of the height: its lumps are two and a half times as long as wide; at .75 longer than on film. */
     private static final float DRAWN = .62f;
 
-    private final Eddies eddies = new Eddies();
+    private final Eddies eddies;
 
     /** Fastest air, m/s, that the law of the clouds which rise as one ring has asked for of late: as fast as that it is no fault ({@link Runaway}). */
     private double lawful;
@@ -1385,7 +1385,7 @@ public final class MatterEngine {
         aprons(phi, 1);
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
-        force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); lobes(force); int there = eddies.give(wait) ? 1 : 0; force.f4("SWIRLS", there * of(swirls, 0), there * of(swirls, 1), there * of(swirls, 2), there * of(swirls, 3)); force.f4("RISEN", of(risen, 0), of(risen, 1), of(risen, 2), of(risen, 3)); MatterGl.read(5, eddies.volume());
+        force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); lobes(force); int there = eddies.give(stream, wait) ? 1 : 0; force.f4("SWIRLS", there * of(swirls, 0), there * of(swirls, 1), there * of(swirls, 2), there * of(swirls, 3)); force.f4("RISEN", of(risen, 0), of(risen, 1), of(risen, 2), of(risen, 3)); MatterGl.read(5, eddies.volume());
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); ends(force, total * 2); over(force, 8); if (mixed != law.stirred) { mixed = law.stirred; MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); }
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); push.use(); ends(push, touch.groups()); touched(push); }
         if (waves.throwing(time)) { hurl.use(); waves.use(hurl, time, time + next); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.read(0, u1); MatterGl.read(1, a); MatterGl.read(2, m); ends(hurl, total * 2); over(hurl, 8); }

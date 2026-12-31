@@ -3,6 +3,10 @@ package ua.zentix.matter;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /** The eddies kept for a rising cloud: large ones, unlike each other, that go on from frame to frame, the last into the first. */
@@ -34,8 +38,18 @@ class EddiesTest {
     }
 
     @Test
-    void oneFrameGoesOnFromAnotherAndTheLastIntoTheFirst() { for (int f = 0; f < F; f++) assertTrue(alike(f, 0, 1) > .35, "frame " + f + " to the next: " + alike(f, 0, 1)); }
+    void oneFrameGoesOnFromAnotherAndTheLastIntoTheFirst() { for (int f = 0; f < F; f++) assertTrue(alike(f, 0, 1) > .8, "frame " + f + " to the next: " + alike(f, 0, 1)); }
 
     @Test
     void theStemUnderItHasNone() { for (int f = 0; f < F; f++) for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) for (int w = 0; w < 3; w++) for (int y = 0; y < 5; y++) assertEquals(0, at(f, x, y, z, w), .01); }
+
+    /** The shader, the loader and the tool that wrote the file name the same numbers. */
+    @Test
+    void whoReadsThemKnowsHowTheyAreWritten() throws java.io.IOException {
+        String shader = Files.readString(Path.of("matter/src/main/resources/assets/matter/shaders/eddies.glsl")), tool = Files.readString(Path.of("../tools/bake_fx/eddies.py"));
+        Matcher of = Pattern.compile("SIDE, FRAMES, EVERY, REACH, MOST = ([\\d.]+), ([\\d.]+), ([\\d.]+), ([\\d.]+), ([\\d.]+)").matcher(tool); assertTrue(of.find()); String[] names = {"SIDE", "FRAMES", "EVERY", "REACH", "MOST"};
+        for (int i = 0; i < names.length; i++) { Matcher m = Pattern.compile("\\b" + names[i] + " = ([\\d.]+)").matcher(shader); assertTrue(m.find(), names[i]); assertEquals(Double.parseDouble(of.group(i + 1)), Double.parseDouble(m.group(1)), 1e-9, names[i]); }
+        assertEquals(Double.parseDouble(of.group(1)), Eddies.SIDE); assertEquals(Double.parseDouble(of.group(2)), Eddies.FRAMES);
+        assertEquals((byte) 128, Eddies.texels(new byte[3]).get(0), "still air"); assertEquals((byte) 255, Eddies.texels(new byte[] {127, 0, 0}).get(0)); assertEquals((byte) 1, Eddies.texels(new byte[] {0, -127, 0}).get(1));
+    }
 }
