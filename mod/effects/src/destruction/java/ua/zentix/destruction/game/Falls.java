@@ -30,6 +30,7 @@ import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.law.Bearing;
 import ua.zentix.destruction.law.Stuff;
+import ua.zentix.destruction.law.Store;
 import ua.zentix.destruction.run.Collapse;
 import ua.zentix.destruction.run.Flying;
 import ua.zentix.destruction.run.Physics;
@@ -270,7 +271,10 @@ public final class Falls {
         }
         // after the loop: the laws that have ended may be handed more
         if (!left.isEmpty()) resume();
-        if (all.isEmpty()) return;
+        if (all.isEmpty()) {
+            Store.KEPT.clear();
+            return;
+        }
         // between two ticks: players who came up have been told how things stand by then
         server.tell(new TickTask(server.getTickCount(), this::order));
     }

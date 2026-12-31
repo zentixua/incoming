@@ -57,13 +57,13 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 
 ## Threads and order of a tick
 - `Wreck.order` starts the laws on a background thread after the tick, `collect` takes the result in the next one; in between nobody else touches `Collapse`, `Track` or `look`. Calls from the server thread go through `orders`.
-- `ServerTickEvent.Post`: `Falls.tick` (HIGH) tells the players, then the budget's lane writes blocks in portions, then the base tells who began to watch. The client takes the blocks out itself when it is told, so a piece and its hole appear in one frame.
+- `ServerTickEvent.Post`: `Falls.tick` (HIGH) tells the players, then the budget's lane writes blocks in portions, then the base tells who began to watch. The client takes the blocks out when told: a piece and its hole appear in one frame.
 - The load of a large building is worked out in portions (`Frame.step` with `work`): what is in the air does not wait. What changes the building meanwhile starts it anew, a press waits.
   `Poise`, `Reach` and the way to the ground (`Footing`) are asked again only of what a cut changed: what changes `on`, `here`, `left` or `touched` tells its blocks (`frayed`);
-  a write of `on`, `stiff` or `fixed` past `cut`, `take`, `give` begins all anew (`poise`, `ways`, `footing` null, `stale`), as `inherit` does (`KeptTest`). A load lays out only what changed (`alter`).
+  a write of `on`, `stiff` or `fixed` past `cut`, `take`, `give` begins all anew (`poise`, `ways`, `footing` null, `stale`), as `inherit` does (`KeptTest`).
   Speed alone keeps every fall to the last bit: the digest of `LookBench` (`Collapse.WORK` is none). What moves it is judged over seeds (`-Dseed`).
-  Keep nothing only in a load's arrays (`Frame.fill`: they go in quiet) or in `Scratch`, a thread's room for one question, a place for each in use.
-  A newcomer is told once the laws are done (`Wreck.whole`, null until then).
+  Keep nothing only in a load's arrays (`Frame.fill`: they go in quiet) or in `Scratch`, a thread's room for one question. A look takes the arrays of the last one (`Store`, `Frame.leave`): count by `n`, never by `.length`.
+  A newcomer is told once the laws are done (`Wreck.whole`).
 - What burns mostly carries nothing: a block `law/Bearing` calls idle (it must be so by `Frame` too) starts no look. For the rest a look 16 blocks wide (`Collapse.stands`), one for each fire, says whether all stands; kept (`nearby`) while the cells it read are as they were; then a wide one decides by how it stood before:
   one widened later took what it let go for how the building always was. Never for a blast: it misses one fall in a hundred. Blocks out of the frame wait for the next look (`weak`, `asked`). Falls of fire where nothing moves yet work one at a time, after those of events (`Falls.order`).
 - Large falls share the laws' threads (`Cores.laws`), one alone has help while a core stays free (`law/Split`, `Cores.room`; bench: `raid100`): the game's threads for our loops, Jolt's for its step. Work is cut by its size and joined in order: how many help changes only

@@ -25,6 +25,7 @@ import ua.zentix.destruction.law.Fall;
 import ua.zentix.destruction.law.Frame;
 import ua.zentix.destruction.law.Shot;
 import ua.zentix.destruction.law.Split;
+import ua.zentix.destruction.law.Store;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -690,10 +691,11 @@ public final class Collapse {
             Frame old = frame;
             // the next look does not see them any more, and the end of the fall asks beside all that went (hangs)
             if (old != null) old.gone(dropped);
-            int n = px.size(), m = old == null ? 0 : old.n;
+            int n = px.size(), m = 0;
+            for (int i = 0; old != null && i < old.n; i++) if (old.touched(i)) m++;
             int[] sx = Arrays.copyOf(px.elements(), n + m), sy = Arrays.copyOf(py.elements(), n + m), sz = Arrays.copyOf(pz.elements(), n + m);
             int c = n;
-            for (int i = 0; i < m; i++) if (old.touched(i)) {
+            for (int i = 0; old != null && i < old.n; i++) if (old.touched(i)) {
                 sx[c] = old.x[i];
                 sy[c] = old.y[i];
                 sz[c++] = old.z[i];
@@ -719,7 +721,7 @@ public final class Collapse {
                 public boolean gone(int x, int y, int z) {
                     return old != null && now.get(x, y, z) != Changed.NONE;
                 }
-            }, sx, sy, sz, c, reach, spans);
+            }, sx, sy, sz, c, reach, spans, Store.KEPT);
             if (why != null) frame.tells();
             if (old != null) {
                 frame.suffered(old);
@@ -738,6 +740,7 @@ public final class Collapse {
                 else carry(liesX[b], liesY[b], liesZ[b], stuff[b].hold().weight());
             }
             if (old != null && old.quiet()) frame.stood();
+            if (old != null) old.leave();
             for (var w : weak.long2FloatEntrySet()) if (w.getFloatValue() > 0) frame.weaken(keyX(w.getLongKey()), keyY(w.getLongKey()), keyZ(w.getLongKey()), w.getFloatValue());
             weak.clear();
             asks = false;
@@ -829,6 +832,8 @@ public final class Collapse {
         if (solids != null) solids.close();
         // asked again it would answer from memory that is no longer there, and the game stops
         solids = null;
+        if (frame != null) frame.leave();
+        frame = null;
     }
 
     // ---- pieces ----
@@ -1510,6 +1515,7 @@ public final class Collapse {
             drop(hangs());
         }
         // and no more questions to it
+        Frame over = frame;
         frame = null;
         List<Integer> loose = new ArrayList<>(rubble);
         loose.sort((i, j) -> Integer.compare(liesY[i], liesY[j]));
@@ -1523,6 +1529,7 @@ public final class Collapse {
             f.lay();
             for (int[] c : f.lies) comes(ends.remove(key(c[3], c[4], c[5])), c[0], c[1], c[2], c[0] - x0 + .5f, c[1] - y0 + .5f, c[2] - z0 + .5f, new Quaternionf());
         }
+        if (over != null) over.leave();
         // what lies nowhere went to bits
         for (int k : ends.values()) crumbs.add(new Crumb(k, liesX[k] - x0 + .5f, liesY[k] - y0 + .5f, liesZ[k] - z0 + .5f, 0, 0, 0));
         ends.clear();
