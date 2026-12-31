@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -156,8 +157,8 @@ public final class Collapse {
     /** Pieces of the step not looked at yet: they are out of the list and still in the physics. */
     private int waiting;
     private int open, steps, ids;
-    /** Places of what came down for having no hold: x, y, z each. The frame need not know them. */
-    private final IntArrayList dropped = new IntArrayList();
+    /** Places emptied so far that the frame need not know: those of former looks, and what came down for having no hold. */
+    private final LongLinkedOpenHashSet dropped = new LongLinkedOpenHashSet();
     /** Blocks that left a cell so far, and how many had when it was last asked whether all that is left stands. */
     private int moves, stands;
     /** The front has passed, the look at what it did is still to come. */
@@ -466,9 +467,7 @@ public final class Collapse {
             z[n] = keyZ(k);
             s[n] = at(x[n], y[n], z[n]);
             if (frame != null) frame.remove(x[n], y[n], z[n]);
-            dropped.add(x[n]);
-            dropped.add(y[n]);
-            dropped.add(z[n]);
+            dropped.add(k);
             n++;
         }
         fallen(x, y, z, s, 0, 0);
