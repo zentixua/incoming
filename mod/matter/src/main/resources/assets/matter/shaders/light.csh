@@ -2,11 +2,13 @@
 #include vel
 #include page
 #include node
-// Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, how far the turn
-// to the detail's second phase is (0 to 1, and beyond), light of the sunlit ground. GLOW: light of fires, flashes and lamps; w: size of the cells here, m, going over from
+// Light that reaches the nodes. LIGHT: depth of matter and blocks toward the sun, openness to the sky, how strong the drawn lumps are (broken matter has them, calm haze none),
+// light of the sunlit ground. GLOW: light of fires, flashes and lamps; w: size of the cells here, m, going over from
 // one level's to the next's. FLOW: velocity,
 // and the densest matter around.
 #include rim
+#include drawn
+layout(binding = 5) uniform sampler3D C2;                          // w: how broken the matter is (coords.csh)
 layout(rgba16f, binding = 0) uniform writeonly image3D LIGHT;
 layout(rgba16f, binding = 1) uniform writeonly image3D GLOW;
 layout(rgba16f, binding = 2) uniform writeonly image3D FLOW;
@@ -17,9 +19,6 @@ float pale = 1.;                            // what matter takes of the sky's li
 layout(binding = 8) uniform sampler3D LIT;
 layout(binding = 9) uniform sampler3D GLOWN;
 layout(binding = 10) uniform sampler3D FLOWN;
-layout(binding = 5) uniform sampler3D C0;
-layout(binding = 6) uniform sampler3D C1;
-layout(binding = 7) uniform sampler3D Q1;
 struct Ball { vec4 p, c; };                 // place and radius; brightness, and the share of it that never leaves the smoke round it, and 128 times how far it is a core within a rolled cap, 1 to 2 how far that has gone out (MatterPicture.Ball.core)
 layout(std430, binding = 5) buffer Seen { uint seen[]; };          // densest matter of each eighth of a brick, as float bits
 layout(std430, binding = 6) readonly buffer Balls { ivec4 nBall; Ball ball[]; };
@@ -28,7 +27,6 @@ uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, 
 layout(binding = 11) uniform sampler3D HEAT;                 // the carried matter, w: buoyancy, m/s2
 #include hot
 #include lobes
-#include drawn
 #include grown
 uniform float DAYLIT;                                        // how much it is day, 0..1
 uniform float DAY;                                           // light of the open sky on a surface, theirs being 1
@@ -36,7 +34,6 @@ uniform int LAMPS;                                           // 1: some shine th
 uniform int DARK;                           // 1, where the march is VAST: matter darker than a dust of .7 takes more of the sky's light, in small cells; 0: as much as that dust does
 uniform vec3 EYE;
 uniform vec3 SUN;
-uniform vec2 LIFE;                  // turns of the long-lived pair's phases so far; how much of the second phase shows (Turns)
 uniform int TURN;                           // whose turn it is to look at the sky and the ground again, 0 to 3; -1: every node's
 #define LIVE 4
 #include live
@@ -143,6 +140,17 @@ const float PASSED = .7;                    // presentation: what a node by grea
 // Down the stem, whose middle is hot gas, it goes farther (SEEPS: of the depth on its way): in the shade of the first thick layer it ended along a level line.
 const float NEAR = .3, SPENT = 3.4, SEEPS = .15;
 const float FIRELIT = .25;                  // presentation: fire light above it is held back (1: .35, 10: .63), share of white
+// presentation: what lies thin round a stem has mixed with the air and has no edges left: by whole lumps it was torn, and the sky stood in its gaps; on film of Fizeau it is a soft even veil. How strong the lumps may be there, by the optical depth of what is densest beside it: from 1 on as they are, below it weaker. Only under a cloud that draws its gas out (DRAWN) and by its stem:
+// the cap's edge and the wave's dust keep theirs, and in small cells (`size`, m) so does the smoke of a fire or a hit there. Asked in the march it took 96 registers to 112.
+const float VEILED = .3, THICK0 = .5, THICK1 = 2.;
+float most(vec3 was, float dense, float size) {
+    float own = 0.;
+    for (int n = 0; n < 4; n++) {
+        vec4 a = DRAWN[2 * n], b = DRAWN[2 * n + 1]; if (b.z <= 0.) continue;
+        own = max(own, smoothstep(0., .2, b.z) * (1. - smoothstep(.5, .65, length(was.xz - a.xy) / b.y)) * (1. - smoothstep(1., 3., (was.y - b.x - a.z) / a.w)));
+    }
+    return mix(2., mix(VEILED, 2., smoothstep(THICK0, THICK1, dense * size)), own * smoothstep(4., 12., size));
+}
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return; ivec3 to = inHalf(nodeTexel(bi, q), HIGH), was_ = inHalf(nodeTexel(bi, q), WAS);
     if (live[bi].near == 0u) { imageStore(LIGHT, to, vec4(NONE, 0, .5, 0)); imageStore(GLOW, to, vec4(0)); imageStore(FLOW, to, vec4(0)); return; }
@@ -247,10 +255,7 @@ void main() {
         warm += in_ * (290. + (CORE[b].x - 290.) * pow(clamp(hot / max(look.w, 1e-9) / (CORE[b].y * (1. + look.w / LOADED)), 0., 1.), mix(YOUNG, 1., CORE[b].z))); of += in_; out_ *= 1. - in_;
     }
     if (of > 0.) low = mix(warm * fiery(pos(bi, c)) / of / HOTTEST, low, out_);
-    vec3 y;
-    if (mod(LIFE.x, 2.) < .5) { y = texelFetch(C1, nodeTexel(bi, q), 0).xyz; } else { y = texelFetch(C0, nodeTexel(bi, q), 0).xyz; } READ(1);
-    vec3 lump = pos(bi, c) + y; lump.y += drawn(lump, 0, mod(LIFE.x, 2.) < .5 ? 1 : 0);
-    imageStore(LIGHT, to, vec4(sun, sky, moment(lump, h.x, widths(texelFetch(Q1, nodeTexel(bi, q), 0).w).x, LIFE), low));
+    imageStore(LIGHT, to, vec4(sun, sky, min(texelFetch(C2, nodeTexel(bi, q), 0).w, most(pos(bi, c), m, size)), low));
     imageStore(GLOW, to, vec4(glow, size));
     imageStore(FLOW, to, vec4(velAt(U, bi, c), m)); READ(3);
 #ifdef COUNT

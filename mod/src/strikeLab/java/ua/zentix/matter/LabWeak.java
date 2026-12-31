@@ -15,7 +15,7 @@ final class LabWeak {
     private LabWeak() {}
 
     /** The passes of a picture, each frame's; all else but the light's comes once a step. */
-    private static final List<String> PICTURE = List.of("place", "tiles", "march", "front", "wide", "resolve", "composite"), LIGHT = List.of("look", "light", "rim", "raise", "shade");
+    private static final List<String> PICTURE = List.of("tiles", "march", "front", "wide", "resolve", "composite"), LIGHT = List.of("look", "light", "rim", "raise", "shade");
 
     static void run(File out, Map<String, String> set) throws Exception {
         LabScenes.words(set, "many over radius kg fuel weapon ground at widths views cells slots frames wind rays steps");

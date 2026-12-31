@@ -67,4 +67,7 @@ uv run jumps.py hold=.115 "$out/smoke" || { echo "FAILED: jumps"; failed=1; }
 lab town town                             # a burning town in cells as coarse as a crowded sky has them (64 times coarser): no part of the smoke goes at once (.5 % of its patches when all lumps turned at one pace, .1 now)
 NOBUILD=1 ../gl_rubbish/run.sh lab "$out/rubbish" || { echo "FAILED: rubbish"; failed=1; }     # nothing is read that nobody wrote
 uv run jumps.py patch=.25 "$out/town" || { echo "FAILED: jumps of the town"; failed=1; }
+lab fire vent scene=vent heat=.1 from=8 seconds=6 fps=20 width=480     # a slow stream out of a hole in the ground, the owner's own: its lumps flow on and none is exchanged
+uv run beat.py hold=6 "$out/vent" || { echo "FAILED: beat"; failed=1; }
+lab fire flows scene=vent heat=.1 from=8 seconds=3 flows=.35          # the same by numbers: how much of the matter has another piece of the noise a second
 exit $failed
