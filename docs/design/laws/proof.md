@@ -6,11 +6,12 @@ The solid's programs need `probe/laws-trial-force` of #1669 beside them and once
 ## 1. What is proven
 | Name | Claim | How to repeat; result | What it does *not* show |
 |---|---|---|---|
-| [time] | The end does not depend on threads, load, order of work, late guards or a stop | `core/run.sh Clock`, `Joined`, `Inputs`; `core/clock.txt`. Clock 40 of 40 runs, 20 of 20 stops; Joined 40 of 40 with islands of up to 144 of 576 lands; Inputs 24 of 24 in each of two scenes | The laws are stand-ins that mix their neighbours' numbers. No real solver, no feedback of the game, no reach that grows; the stop was tried without islands, guards and inputs |
+| [time] | The end does not depend on threads, load, order of work, late guards or a stop | `core/run.sh Clock`, `Joined`, `Inputs`; `core/clock.txt`. Clock 40 of 40 runs, 20 of 20 stops; Joined 40 of 40 with islands of up to 144 of 576 lands; Inputs 24 of 24 in each of two scenes | The laws are stand-ins that mix their neighbours' numbers. No real solver, no feedback of the game; the stop was tried without islands, guards and inputs |
+| [cone] | Waiting by cause alone gives one end, though the disk answers when it likes | `core/run.sh Cone`; `cone.txt`: 24 of 24 with a store at the rim, 24 of 24 without; let off before the copies are read, 10 ends in 24 | stand-in laws; one store |
 | [fall] | A fall followed in time is settled where a fall at rest is not | `solid/run.sh Timed l`; `solid/results/timed.txt`. One corner of five storeys: 626 blocks whether exact to 1e-4 or 1e-5; #1669 had 112 to 621 by one setting. Half the step: 610 | The flats change by 6.3 % with half the step (7845, 7354). Strengths are not set: at full strength that corner stands |
 | [same] | The same fall turned, mirrored, shuffled, moved | `solid/run.sh Same`; `same.txt`: 33 of 33, block for block | three buildings, one strength |
 | [quake] | An earthquake is no new law | `solid/run.sh Same quake`; `quake.txt`: 0.1 g twice a second fells five storeys on posts after 3.6 s, by resonance; a cottage stands at 0.5 g | one frequency |
-| [sift] | After a loss, "stands at rest and at the far end of its swing" was never wrong | `solid/run.sh Sift`, `Sift2` (480 cases of the second examiner), `Sudden` (decks of the third); `sift.txt`, `sift2.txt`, `sudden.txt`: 0 wrong of 74 + 245; of 21 decks and arms made to break it 14 fell, all with a swing over 1 (`sift2.txt` prints the greater of rest and swing under "at rest"). At rest alone it *was* wrong: a deck at 0.86 of its strength fell. 14 to 22 ms a building of about 1000 blocks, a fall in time 0.24 to 0.48 s, once 5.7 s | four buildings, one kind of deck |
+| [sift] | After a loss, "stands at rest and at the far end of its swing" was never wrong | `solid/run.sh Sift`, `Sift2` (480 cases of the second examiner), `Sudden` (decks of the third); `sift.txt`, `sift2.txt`, `sudden.txt`: 0 wrong of 74 + 245; of 24 decks and arms made to break it 14 fell, all with a swing over 1 (`sift2.txt` prints the greater of rest and swing under "at rest"). At rest alone it *was* wrong: a deck at 0.86 of its strength fell. 14 to 22 ms a building of about 1000 blocks, a fall in time 0.24 to 0.48 s, once 5.7 s | four buildings, one kind of deck |
 | [table] | One strength for eight known cases | `solid/run.sh Table`, `Tough`; `table.txt`, `tough.txt`: seven of eight at 0.3; the flats all or nothing | what "expected" is was set by me |
 | [rest] | For loads that change in time it *is* wrong | `solid/run.sh Rest`; `rest.txt`: 0.43 of the strength at rest, 1112 of 1120 fall | |
 | [hover] | The hold that stays with the larger part | `solid/run.sh Hover`; `hover.txt`: a creeper takes 46 blocks and nothing falls; half of the island mined away, nothing falls; cut in two, 202 fall; an arm of ten cut, its 7 fall | |
@@ -26,7 +27,7 @@ The solid's programs need `probe/laws-trial-force` of #1669 beside them and once
 **Whirls, tried and dropped:** `AIR=-Dstir=.02 air/run.sh Stir 200 cave` moves the smoke by 1 to 3 points once narrow places are cut. **A kept exact factor, tried and dropped:** `solid/run.sh Fast`: the same 493 blocks in 5.1 s instead of 10.9.
 
 ## 2. What only building can prove, and the number that decides
-Every row of section 10 of the foundation, and: feedback of the game and growing reaches (step 1); moving craft (step 6); saved air going on; the cost of logging and copying; a T8 of foreign blocks; whether players understand what they see (T14). **Not run of the exam's trials before acceptance:** T1, T4, T5, T6, T7, T9, T11 with people, T12, T15 against published tables. T2 passes for four of five buildings, T3 for the front only (#1668). By the exam's own rule X11 the foundation is therefore **not yet accepted**: it is ready for step 0 and step 1, which are cheap and
+Every row of section 10 of the foundation, and: feedback of the game (step 1); moving craft (step 6); saved air going on; the cost of logging and copying; a T8 of foreign blocks; whether players understand what they see (T14). **Not run of the exam's trials before acceptance:** T1, T4, T5, T6, T7, T9, T11 with people, T12, T15 against published tables. T2 passes for four of five buildings, T3 for the front only (#1668). By the exam's own rule X11 the foundation is therefore **not yet accepted**: it is ready for step 0 and step 1, which are cheap and
 settle most of them.
 
 ## 3. The exam
@@ -144,4 +145,17 @@ The mod author: nothing fatal, no signature. The layman: one broken answer, a se
 | A year without the engine, or a region put back, and old debts would break what players have built since | law of the save | one stamp for the world and its chunks |
 | `change` on a gift with a length and on a rule that sticks; gifts on what is away; `pressure` over what; `lies` where; `put` of what bursts | contract, sentences | said beside each |
 | No edge to a building in rock; charges with different curves; shares in a fall; small warmth that never wakes the air | law, sentences | said in section 6 |
+
+
+### Round 5, against the fifth draft: an examiner, the engineer who has to build it, the owner's reader
+The reader: nothing broken. The examiner: 3 fatal, the engineer: 4, all in what the rounds before had written last.
+| Broke | At what level | Mended |
+|---|---|---|
+| **The reach, for the third time:** it cannot be known when it is needed, a disk decides | law of time. *Mended three times, so the notion was wrong, not its wording* | taken out. Waiting by cause alone, let off only by what has been read [cone] |
+| A full memory and a gift into the running event waited for each other | law | what can meet a running event joins it |
+| Lit TNT let loose by us could not burst at the event's tick | contract | what bursts is data on the block |
+| The stamp dropped the very debts it guards | law of the save | the stamp is taken out: a debt names the chunk's own last-saved time |
+| "Ground" and "hold" answered one question two ways | two laws | ground is only what joins the world's floor |
+| "The show" meant two things | wording | named after `time.md` |
+| Guards for land not in memory; what a journal holds; a pass mark that asked what section 4 excepts; ten buildings nobody had listed | law, marks | said there |
 
