@@ -49,14 +49,16 @@ public final class Kill {
         for (int c = 0; c < CHUNKS; c++) with.add(new TreeMap<>());
         int end = 50 + r.nextInt(150), sure = 0;             // sure: the tick to which the durable log speaks
         int[] savedAt = new int[CHUNKS];
-        for (int t = 0; t < end; t++) {
+        int cut = 1 + r.nextInt(400), w = 0; boolean dead = false;
+ for (int t = 0; t < end && !dead; t++) {
             // a player moves a chest by hand: an input with its tick
             if (r.nextInt(3) == 0) { int c = r.nextInt(CHUNKS), s = r.nextInt(SLOTS), d = r.nextInt(CHUNKS), q = r.nextInt(SLOTS);
                 if (world[c][s] != 0 && world[d][q] == 0 && (c != d || s != q)) { log.add(new int[]{t, c, s, d, q}); world[d][q] = world[c][s]; world[c][s] = 0; } }
             e.step(world, new ArrayList<>());
-            for (int k = 0; k < 3; k++) if (r.nextInt(4) == 0) { int c = r.nextInt(CHUNKS); if (way == 0) { durable = new ArrayList<>(log); sure = t + 1; } disk[c] = world[c].clone(); savedAt[c] = t + 1;
-                Map<Integer, int[]> m = new TreeMap<>(); if (way == 2) for (var a : e.aloft.entrySet()) if (a.getValue()[0] == c) m.put(a.getKey(), a.getValue().clone()); with.set(c, m); }
-            if (r.nextInt(40) == 0) { record = e.copy(); recordBlocks = copy(world); log.clear(); durable = new ArrayList<>(); sure = t + 1; }
+            for (int k = 0; k < 3; k++) if (r.nextInt(4) == 0) { int c = r.nextInt(CHUNKS); if (way == 0) { durable = new ArrayList<>(log); sure = t + 1; if (++w == cut) { dead = true; break; } } disk[c] = world[c].clone(); savedAt[c] = t + 1;
+                Map<Integer, int[]> m = new TreeMap<>(); if (way == 2) for (var a : e.aloft.entrySet()) if (a.getValue()[0] == c) m.put(a.getKey(), a.getValue().clone()); with.set(c, m); if (++w == cut) { dead = true; break; } }
+ if (dead) break;
+            if (r.nextInt(40) == 0) { record = e.copy(); recordBlocks = copy(world); if (++w == cut) { dead = true; break; } log.clear(); durable = new ArrayList<>(); sure = t + 1; }
             if (r.nextInt(10) == 0) { durable = new ArrayList<>(log); sure = t + 1; }
         }
         // the power goes. Started again:
@@ -82,7 +84,7 @@ public final class Kill {
     }
     public static void main(String[] a) {
         String[] name = {"one record, a log before the chunks, played again", "CONTROL, chunks may be saved before the log", "CONTROL, each chunk saves its own part"};
-        for (int way = 0; way < 3; way++) { int lost = 0, twice = 0, bad = 0; for (int k = 0; k < 2000; k++) { int[] o = once(k, way); lost += o[0]; twice += o[1]; if (o[0] + o[1] > 0) bad++; }
-            System.out.printf("%s: 2000 kills, %d with a fault; chests lost %d, had twice %d%n", name[way], bad, lost, twice); }
+        for (int way = 0; way < 3; way++) { int lost = 0, twice = 0, bad = 0; for (int k = 0; k < 20000; k++) { int[] o = once(k, way); lost += o[0]; twice += o[1]; if (o[0] + o[1] > 0) bad++; }
+            System.out.printf("%s: 20000 kills, %d with a fault; chests lost %d, had twice %d%n", name[way], bad, lost, twice); }
     }
 }

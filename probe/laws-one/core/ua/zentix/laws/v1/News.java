@@ -7,7 +7,7 @@ package ua.zentix.laws.v1;
 public interface News {
     String what();
     Place at();
-    /** The world's tick at which it happened; the news may come later. */
+    /** The tick at which it happened, by the engine's own count, one for the save and not the game's time. The news may come later: {@code get("late")} says by how many ticks. */
     long tick();
     /** Never null: what nobody caused has the mod "world", what the game did (its lava, its fire, its sand) the mod "minecraft". */
     Cause cause();

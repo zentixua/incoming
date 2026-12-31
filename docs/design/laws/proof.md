@@ -7,8 +7,8 @@ The solid's programs need `probe/laws-trial-force` of #1669 beside them and once
 | Name | Claim | How to repeat; result | What it does *not* show |
 |---|---|---|---|
 | [time] | The end does not depend on threads, load, order of work, late guards or a stop | `core/run.sh Clock`, `Joined`, `Inputs`; `core/clock.txt`. Clock 40 of 40 runs, 20 of 20 stops; Joined 40 of 40 with islands of up to 144 of 576 lands; Inputs 24 of 24 in each of two scenes | The laws are stand-ins that mix their neighbours' numbers. No real solver, no feedback of the game; the stop was tried without islands, guards and inputs |
-| [cone] | Waiting by cause alone gives one end, though the disk answers when it likes | `core/run.sh Cone`; `cone.txt`: 24 of 24 with a store at the rim, 24 of 24 without; let off before the copies are read, 10 ends in 24 | stand-in laws; one store |
-| [kill] | One record and a log of inputs survive a cut of the power at any moment | `core/run.sh Kill`; `kill.txt`: 2000 kills, 0 faults; two controls 1070 and 2000 faults | a small made-up engine and disk; no real files, no game |
+| [cone] | Waiting by cause alone gives one end, though the disk answers when it likes | `core/run.sh Cone`; `cone.txt`: 24 of 24 with a store at the rim, 24 of 24 without; let off before the copies are read, 10 ends in 24. `Far`; `far.txt`: with a building 200 long between, 2000 orders of work, 1 end when distance is counted over open ground only, 9 when straight through | stand-in laws; one store, one building |
+| [kill] | One record and a log of inputs survive a cut of the power at any moment | `core/run.sh Kill`, `KillGrow`; `kill.txt`: 20,000 kills between any two writes, 0 faults, and 0 of 2000 where the event comes to new land after its record; controls: 11382 and 19875 of 20,000, and 963 of 2000 where first-read land is not in the log | a small made-up engine and disk; no real files, no game |
 | [fall] | A fall followed in time is settled where a fall at rest is not | `solid/run.sh Timed l`; `solid/results/timed.txt`. One corner of five storeys: 626 blocks whether exact to 1e-4 or 1e-5; #1669 had 112 to 621 by one setting. Half the step: 610 | The flats change by 6.3 % with half the step (7845, 7354). Strengths are not set: at full strength that corner stands |
 | [same] | The same fall turned, mirrored, shuffled, moved | `solid/run.sh Same`; `same.txt`: 33 of 33, block for block | three buildings, one strength |
 | [quake] | An earthquake is no new law | `solid/run.sh Same quake`; `quake.txt`: 0.1 g twice a second fells five storeys on posts after 3.6 s, by resonance; a cottage stands at 0.5 g | one frequency |
@@ -171,4 +171,13 @@ The mod author: **nothing fatal** in the language; thirteen sentences, now besid
 | A rule over land not in memory had two answers | contract, a sentence | the rules of the tick hold; only the touch is not owed |
 | A number of the old waiting rule stood beside the new one | evidence | both numbers, named |
 | `push` was given whole to each body in the rough core; `spares` had two meanings; the sign of `moved`; which strength `bears` is | contract, sentences; the core | said and mended |
+
+
+### Round 7, against the seventh draft: an engineer, an examiner, the owner's reader and a stranger's author in one
+**The examiner: nothing fatal**, ten new scenes with four threes, six twos, no one and no nought. **The reader and author: nothing broken, nothing fatal.** The engineer: 2, both a consequence of a rule that stood there already and was not drawn.
+| Broke | At what level | Mended |
+|---|---|---|
+| Land first reached after the record was not in the log, so it could not be played again as it had been: 963 of 2000 kills | a sentence; the test had not tried it | land as first handed over is an input like any other [kill] |
+| Distance was counted through a sleeping building that carries a blow from end to end in one step | a sentence | over open ground only [cone] |
+| Whose tick `News.tick` is; which last-saved time counts; when a later claim holds; air that wakes when a door is opened; how much a hold bears; spared falls beside others | sentences | said |
 
