@@ -22,9 +22,9 @@ uniform vec4 PIX;                                               // size, angle o
 uniform vec4 JIT;                                               // place of the ray in its pixel, seconds since the last frame
 #include rays
 uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
-// The time shown lies between two solutions, the first and the second of what follows: seconds since each was solved (the second: below 0 until its time); how far the detail's turn
-// went on since; the half of the volumes each has. MIX.x: the share of the second; MIX.y: phases of the detail that began again between them, a bit each.
-uniform vec2 AGES, MIX; uniform vec4 GOS; uniform ivec2 HALVES;
+// The time shown lies between two solutions, the first and the second of what follows: seconds since each was solved (the second: below 0 until its time);
+// the half of the volumes each has. MIX.x: the share of the second.
+uniform vec2 AGES, MIX; uniform ivec2 HALVES;
 uniform vec3 BOX0, BOX1;                                        // all the matter
 uniform int LIGHTS;                                             // fires, flashes and lamps among the matter
 #ifdef NIGHT
@@ -56,6 +56,7 @@ uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
 #define TILE
 #include tile
 #include detail
+#include parcel
 #if defined(VAST) && !defined(FRONT)
 #include grained
 #define FIELDS
@@ -341,7 +342,6 @@ void main() {
     // Of the solution seen; by name, for read by index they cost a card more, and asked for each time
 #define high (two ? HALVES.y : HALVES.x)
 #define age (two ? AGES.y : AGES.x)
-#define go (two ? GOS.y : GOS.x)
 #define night NEARC.w
 #define SEEN (int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8)
     int b = -1, i = 0, nn = 0;
@@ -406,7 +406,7 @@ void main() {
             float foot_ = footed(held, fract(j + float(i) * .32471)); bool by_ = foot_ < 1e8 && held.y > min(land_, soil_) - max(4., .2 * CREST.x) && ROLL.z - distance(held.xz, ROLL.xy) < 5. * RISES;      // not under the ground: where the land is beyond the view's reach nothing hid it there
             if (foot_ < 1e8 && !by_) { held.y = min(held.y, foot_); held.xz -= normalize(held.xz - ROLL.xy) * 120. * fract(j + float(i) * .7549); h = finest(0, held); READ(1); if (h < 0) { s += most - st; continue; } as_ = false; }
 #endif
-            int n_ = as_ ? br[h].par : h; vec3 lc = (nodeOf(n_, high) + cellsOf(n_, held) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
+            int n_ = as_ ? br[h].par : h; vec3 lc = (nodeOf(n_, high) + cellsOf(n_, held) * .5) * NODES; vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
             vec3 gone = abs(fl.xyz * age) / CELL[br[n_].org.w]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
             float cell = CELL[br[h].org.w].x * (as_ ? 2. : 1.); bool empty_ = fl.w * cell < 1e-5 && room > 1. && !as_;
 #ifdef FRONT
@@ -420,7 +420,7 @@ void main() {
             bool apart, far_; vec4 a; {
                 vec3 x = held - fl.xyz * age, c = cellsOf(h, x);
                 if (age != 0.) {                                // between two solutions the matter goes with its velocity: on from the first, back from the second
-                    if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); }
+                    if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); as_ = false; }
                     if (as_) lc -= fl.xyz * age / CELL[br[n_].org.w] * .5 * NODES; else lc = (nodeOf(h, high) + c * .5) * NODES;
                 }
                 // what the parent's cells will hold there once this brick is gone: the middle of one of the eight around, each as often as it weighs there, and from the brick itself, for till then
@@ -441,9 +441,7 @@ void main() {
 #if !defined FRONT && !defined VAST
             li.x += 1e-5 * size_;                               // nothing to the eye: used here, size_ lets the compiler do with 96 registers and not 112 (registers.py)
 #endif
-            // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
-            bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
-            float heat = 0., k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
+            float heat = 0., k = DETAIL * min(li.z, 1.), g = WIDE * min(k, 1.), fold = 1.;
 #ifdef VAST
             float vast_ = great(size_, EYE + d * t, dust_);
 #ifndef FRONT
@@ -480,15 +478,16 @@ void main() {
 #else
                 const bool drawn = false;
 #endif
-                // where the flow has drawn its lumps out the pair that is renewed soon stands in
-#ifndef NOSHORT
-#ifdef QUICK
-                c0.w = 2.;                                      // checks: that pair everywhere
-#endif
-                if (c0.w > 1. && (!drawn || s < 8.) && fract(j + float(i) * .75488) < c0.w - 1.) {
-                    vec4 c1 = textureLod(Q0, now_, 0.); READ(1); if (fract(j + float(i) * .61803) < smoothstep(0., 1., c1.w)) { c1 = textureLod(Q1, now_, 0.); READ(1); } c0.xyz = c1.xyz; }
-#endif
-                vec3 x0 = EYE + d * s + c0.xyz;
+                // the parcel of lumps the sample lies in, and from its place to that in the noise (parcel.glsl). In the solution that the ray sees, as the matter, where what is here was or will be: so there is nothing to work out for a frame, and one
+                // that only the other solution has comes or goes with that one's share. Of the nearest node's parcel
+                // and that of one of the eight round it, by chance, the one whose middle is nearer: so two parcels meet in the plane between them. By the nearest node alone they were cut along the nodes, straight edges in a burning
+                // ball; by one of the eight alone a sample near two was their mean, and lumps in wide cells lost a sixth of their contrast
+                vec3 c0; {
+                    vec3 u_ = CELL[br[as_ && br[h].par >= 0 ? br[h].par : h].org.w]; vec3 t_ = lc / NODES; ivec3 q_ = ivec3(floor(t_)); c0 = (fract(t_) * 2. - 1.) * u_ - nearOf(texelFetch(C0, q_, 0), u_.x); READ(4);
+                    { t_ += fract(j * vec3(7.31, 13.77, 29.13) + float(i) * vec3(.7549, .5698, .4302)) - .5; ivec3 r_ = ivec3(floor(t_)); vec3 b_ = (lc / NODES - vec3(r_)) * 2. * u_ - u_ - nearOf(texelFetch(C0, r_, 0), u_.x); if (dot(b_, b_) < dot(c0, c0)) { c0 = b_; q_ = r_; } }
+                    c0 += (fl.xyz - texelFetch(C2, q_, 0).xyz) * age; vec4 l_ = texelFetch(C1, q_, 0); c0.y *= 1. - l_.w; c0 += l_.xyz * (65535. / FAR_P * u_.x) - held;
+                }
+                vec3 x0 = EYE + d * s + c0;
 #ifdef VAST
                 float ripe = mix(.5, 1., smoothstep(YOUNG, GROWN, size_));     // presentation: a young cap's knobs are low, its skin still whole; by the light of grown ones it was a hide of two colours
                 float vast = vast_;      // by the nodes' size: by the cell's own a level would end as a line
@@ -622,7 +621,7 @@ void main() {
 #ifdef VAST
                 // read anew and here, not taken from billow(): kept from there it takes 96 registers to 110
                 if (s < ALONE && vast_ < 1.) {
-                    vec3 x = EYE + d * s + c0.xyz; READ(2);
+                    vec3 x = EYE + d * s + c0; READ(2);
                     float n = dot(NEARBY * clamp(s / vec4(16, 8, 4, 2) - .6, 0., 1.), textureLod(NOISE, x * (1. / 64.) + 8.768, 0.) - .64) + dot(.312 * NEARBY * clamp(s / vec4(1, .5, .25, .125) - .6, 0., 1.), textureLod(NOISE, x * .25 + .548, 0.) - .64);
                     // the wave's dust alone, or a fire's light on smoke by the eye would go by these lumps too; and nothing is left of it where the detail ends (k), or calm dust would have an edge there
                     fold = mix(fold, exp(min(k * n + BACK * min(5. * k, 1.), BRIGHTEST)), (1. - smoothstep(1., ALONE, s)) * (1. - vast_) * brown(a));

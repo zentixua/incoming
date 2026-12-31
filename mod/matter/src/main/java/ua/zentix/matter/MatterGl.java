@@ -35,7 +35,7 @@ final class MatterGl {
     static int texel(int format) {
         return switch (format) {
             case GL30C.GL_RGBA32F -> 16;
-            case GL30C.GL_RGBA16F -> 8;
+            case GL30C.GL_RGBA16F, GL11C.GL_RGBA16 -> 8;
             case GL30C.GL_R16UI, GL30C.GL_R16F -> 2;
             case GL30C.GL_R8 -> 1;
             case GL30C.GL_RG8 -> 2;

@@ -5,33 +5,22 @@
 #include waves
 #include rim
 #include drawn
-// What the gas carries for the picture's sake. Where the gas of a point was when its phase of
-// the detail began, less the point itself (m; Max and Becker 1995), two phases renewed in turn, and how far the gas has left its bulk of late, its w: how broken the
-// matter is (0..1), made by shear and where matter is given, spent in calm. The phases' own w: the same, and over 1 how far the flow has drawn this phase's lumps out (0..1 more).
-// A second pair, renewed soon, stands in there (node.glsl); its first's w: how much of its second phase shows, for the lump here; its second's: the widths of both pairs' lumps.
-layout(rgba16f, binding = 0) uniform image3D O0;    // the two phases, and the way of late
-layout(rgba16f, binding = 1) uniform image3D O1;
-layout(rgba16f, binding = 2) uniform image3D O2;
-layout(rgba16f, binding = 3) uniform image3D O3;    // the pair that is renewed soon
-layout(rgba16f, binding = 4) uniform image3D O4;
+#include parcel
+// What the gas carries for the picture's sake: the parcel of drawn lumps each node lies in (parcel.glsl), how fast that goes, and how broken the matter is (0..1), made by shear and where matter is given, spent in calm.
+layout(rgba16, binding = 0) uniform image3D O0;
+layout(rgba16, binding = 1) uniform image3D O1;
+layout(rgba16f, binding = 2) uniform image3D O2;    // m/s since the last solution was shown; w: how broken
 layout(binding = 2) uniform sampler3D C0;
 layout(binding = 8) uniform sampler3D C1;     // 5 to 7 are the waves' maps, of another kind: one unit takes one kind
 layout(binding = 9) uniform sampler3D C2;
-layout(binding = 10) uniform sampler3D Q0;
-layout(binding = 11) uniform sampler3D Q1;
 layout(binding = 3) uniform sampler3D S;
 layout(binding = 4) uniform sampler3D S2;
 layout(std430, binding = 6) readonly buffer Touch { int touch[]; };
 uniform int BYBRICK;                        // where the bricks' own lists stand in it: first, how many
 uniform int BIRTH;                          // a new brick takes the parent's
-const float TEAR = 3.;                      // 1/s, the fastest shear a lump follows whole
-const vec2 TORN = vec2(1.15, 1.6);           // presentation: squares of the axes over a ball's, where lumps begin to look drawn out and where none is shown: 1.5 and 2 to 1
-uniform float LEAD;                         // s, half the life of a phase of the first pair (MatterPicture.LONG)
-uniform int GREAT;                          // a great burst is about
-const float LATE = .25;                     // s in which a lump comes back to the way of its bulk
-uniform ivec2 AGAIN;                        // of each pair the phase that begins again with this step, 1 or 2; 0: none
-uniform vec2 PIECE;                         // of the noise, on which it does
-uniform vec2 LIFEQ;                         // of the pair renewed soon: turns so far, how much of the second phase shows (Turns)
+uniform float SINCE;                        // s from the last solution shown to the end of this part of a step
+const float ROOM = 5.5;                     // cells from every parcel at which a gap takes a new one
+const float DRAWS_IN = 2.;                  // s in which a parcel's lumps take the length the gas under a cloud is drawn to
 uniform float CALM;                         // seconds in which broken matter smooths
 // Matter is given in turmoil: how broken what this step gives at x is.
 float given(int b, vec3 x, vec3 h) {
@@ -70,70 +59,61 @@ void deep(inout int b, inout vec3 p) {
         b = n; p = f - vec3(o) * 16.;
     }
 }
-// How far a phase has drawn its lumps out, 0..1: r at four corners of a cube of two cells h, ones that share no edge, give its slope. From a place to its carried coordinate a
-// ball becomes an egg; twice as long as wide reads as strokes, as wide everywhere is a lump that grew with its cloud.
-float torn(vec3 a, vec3 b, vec3 c, vec3 d, vec3 h) {
-    mat3 j = mat3((a + b - c - d) / (4. * h.x), (a - b + c - d) / (4. * h.y), (a - b - c + d) / (4. * h.z)); j[0].x += 1.; j[1].y += 1.; j[2].z += 1.;
-    float v = determinant(j); return max(smoothstep(TORN.x, TORN.y, (dot(j[0], j[0]) + dot(j[1], j[1]) + dot(j[2], j[2])) / (3. * pow(max(v, .02), .6667))), 1. - smoothstep(.15, .4, v));
+// The way of the gas a parcel goes: the bulk's, by cells eight times as wide. By smaller ones neighbours went ways of their own and slid over each other two to four times as much, and the gas went through them as before.
+vec3 flowAt(int b, vec3 x) { for (int i = 0; i < 3 && br[b].par >= 0; i++) { x = upf(b, x); b = br[b].par; } return velAt(U, b, x); }
+// A new parcel at the node with the piece of a.
+Parcel goesOn(Parcel a, float u) { vec3 on = floor(-a.p * FAR_P / u + .5) * u / FAR_P; a.p += on; a.l += on * vec3(1., 1. - a.long_, 1.); return recut(a, u); }
+// The parcel of brick bi's node q: of those that the nodes round (b, p) lay in, where the gas came from, the nearest once each has gone on by dt. was: its speed.
+Parcel nearest(int bi, ivec3 q, int b, vec3 p, float dt, out vec3 was) {
+    float u = CELL[br[bi].org.w].x, v = CELL[br[b].org.w].x, best = 1e9; Parcel own = Parcel(vec3(0), vec3(0), 0., false); was = vec3(0); const float REACH = 15.9;
+    ivec3 low = ivec3(clamp(floor((p + 1.) * .5), 0., 8.)); vec3 met[8]; int n = 0;
+    for (int k = 0; k < 8; k++) {
+        ivec3 m = low + oct(k), t = nodeTexel(b, m); Parcel a = parcelOf(texelFetch(C0, t, 0), texelFetch(C1, t, 0), v); if (!a.is) continue;
+        vec3 at = between(bi, q, b, m) + a.p; bool known = false; for (int i = 0; i < n; i++) if (all(lessThan(abs(met[i] - at), vec3(v / NEAR_P)))) known = true;
+        if (known) continue; met[n++] = at; vec3 go = texelFetch(C2, t, 0).xyz;       // of a brick made between the parts of a step: how it went so far
+        if (dt > 0.) {
+            go = flowAt(b, vec3(m) * 2. - 1. + a.p / CELL[br[b].org.w]); float before = SINCE - dt; vec3 way = go * dt * NEAR_P / v;      // rounded by chance, the same for every copy: slow gas would not move it
+            uvec3 id = uvec3(floor(a.l * FAR_P / v + .5)) + uvec3(TICK, 7 * TICK, 0); at += floor(way + vec3(rnd(id), rnd(id.yzx + 31u), rnd(id.zxy + 57u))) * v / NEAR_P;
+            if (before > 1e-5) go = (texelFetch(C2, t, 0).xyz * before + go * dt) / SINCE;
+        }
+        a.p = at; a = recut(a, u); float far = dot(a.p, a.p); if (far < best) { best = far; own = a; was = go; }
+    }
+    // farther than the lattice tells, as where the cells beside are much wider: a new one here goes on with its piece
+    if (own.is && any(greaterThan(abs(own.p), vec3(REACH * u)))) own = goesOn(own, u);
+    return own;
 }
-// Whole numbers: of the nearest node.
-float widthAt(int b, vec3 p) { return texelFetch(Q1, nodeTexel(b, clamp(ivec3(floor((p + 1.) * .5 + .5)), ivec3(0), ivec3(9))), 0).w; }
 // On their way to half floats, not left to the driver: one that cuts the rest off (llvmpipe) took a cloud's lumps in wide cells away in a minute and a half and held them back, for a step
 // changes w there by less than a half float tells apart. w is rounded by chance, right in the mean; places to the nearest: by chance, lumps would tremble.
-vec4 kept(vec4 x, ivec3 t) { vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.); return vec4(floor(x.xyz / e.xyz + .5) * e.xyz, unrounded(x, t).w); }
+vec4 kept(vec4 x, ivec3 t) { x = most(x); vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.); return vec4(floor(x.xyz / e.xyz + .5) * e.xyz, unrounded(x, t).w); }
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q, at; if (!ringed(q)) return;
-    vec3 c = vec3(q) * 2. - 1., p = c, v, h = CELL[br[bi].org.w], here = pos(bi, c); vec4 r0 = vec4(0), r1 = vec4(0), r2 = vec4(0), q0 = vec4(0), q1 = vec4(0); int b = bi; ivec3 to = nodeTexel(bi, q);
+    vec3 c = vec3(q) * 2. - 1., p = c, h = CELL[br[bi].org.w], here = pos(bi, c), go = vec3(0); int b = bi; ivec3 to = nodeTexel(bi, q); Parcel own; vec4 r2 = vec4(0);
+    if (BIRTH == 0 && RIM == 1 && beside(bi, q, at) >= 0) { imageStore(O0, to, imageLoad(O0, at)); imageStore(O1, to, imageLoad(O1, at)); imageStore(O2, to, imageLoad(O2, at)); return; }
+    mat3 d = mat3(0); bool there = false;
     if (BIRTH == 1) {
-        b = br[bi].par; if (b >= 0) { p = upf(bi, p); if (locate(b, p)) { float had = widthAt(b, p); p = nodeAt(b, p); r0 = textureLod(C0, p, 0.); r1 = textureLod(C1, p, 0.); r2 = textureLod(C2, p, 0.); q0 = textureLod(Q0, p, 0.); q1 = textureLod(Q1, p, 0.); q1.w = had; } }
-        if (br[bi].grain == 0) { float own = widthOf(h.x); q1.w = own * 17.; }        // made in clear air: nothing of a parent's to keep
-        imageStore(O0, to, r0); imageStore(O1, to, r1); imageStore(O2, to, r2); imageStore(O3, to, q0); imageStore(O4, to, q1); return;
+        b = br[bi].par; p = upf(bi, p); own.is = false;
+        if (b >= 0 && locate(b, p)) { r2.w = textureLod(C2, nodeAt(b, p), 0.).w; own = nearest(bi, q, b, p, 0., go); }
+    } else {
+        for (int i = 0; i < 3; i++) { vec3 e = vec3(0); e[i] = 1.; d[i] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[i]); }
+        vec3 v = velAt(U, bi, p) * DT; v = velAt(U, bi, p - .5 * v / h) * DT; p -= clamp(v / h, -14., 14.); there = locate(b, p); if (there) deep(b, p);
+        int bg = bi; vec3 pg = c - clamp(flowAt(bi, c) * DT / h, -14., 14.); if (locate(bg, pg)) deep(bg, pg); else { bg = bi; pg = c; }
+        own = nearest(bi, q, bg, pg, DT, go);
     }
-    if (RIM == 1 && beside(bi, q, at) >= 0) { imageStore(O0, to, imageLoad(O0, at)); imageStore(O1, to, imageLoad(O1, at)); imageStore(O2, to, imageLoad(O2, at)); imageStore(O3, to, imageLoad(O3, at)); imageStore(O4, to, imageLoad(O4, at)); return; }
-    // the bulk's way, eight cells wide: jets and rings are not in it
-    int a = bi; vec3 x = c; for (int i = 0; i < 3 && br[a].par >= 0; i++) { x = upf(a, x); a = br[a].par; }
-    vec3 bulk = velAt(U, a, x) * DT;
-    // presentation: air that flows back to the fire is drawn out towards it, and in a phase's life the dust's lumps with it, into combed fur. So a phase begins as far drawn together as half a life will draw it out: old
-    // and new ones are off by half as much, and in the middle of its life a lump is round
-    vec3 lead = vec3(0);
-    if (GREAT > 0 && AGAIN.x > 0) for (int k = 0; k < WAVES; k++) {
-        vec2 q = here.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z || WAGE[k].y < course(k, r).x) continue;
-        int n; ground(k, q, n); lead.xz = bulk.xz / DT * LEAD * (1. - smoothstep(200., 500., here.y - LOW)); break;
-    }
-    // the phases
-    mat3 d; for (int i = 0; i < 3; i++) { vec3 e = vec3(0); e[i] = 1.; d[i] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[i]); }
-    b = bi; p = c; v = velAt(U, bi, p) * DT; v = velAt(U, bi, p - .5 * v / h) * DT; p -= clamp(v / h, -14., 14.);
-    // presentation: a lump goes with the gas as far as it lives through it, and with the large motion for the rest: fast shear drew it out into strokes
-    float fast = sqrt(dot(d[0], d[0]) + dot(d[1], d[1]) + dot(d[2], d[2])); vec3 go = mix(bulk, v, min(1., TEAR / max(fast, 1e-3))), pg = c - clamp(go / h, -14., 14.); int bg = bi; vec2 out_ = vec2(0), wide_ = vec2(widthOf(h.x));
-    if (locate(bg, pg)) {
-        deep(bg, pg); vec2 had = widths(widthAt(bg, pg)); if (AGAIN.x == 0) wide_.x = had.x; if (AGAIN.y == 0) wide_.y = had.y;
-        // presentation: from four places a cell away, their mean: neighbours even out, so a lump goes where its gas goes and is not drawn out into a stroke
-        vec3 s0[4], s1[4];
-        for (int i = 0; i < 4; i++) {
-            vec3 t = nodeAt(bg, pg + vec3(i < 2 ? 1. : -1., (i & 1) == 0 ? 1. : -1., i == 0 || i == 3 ? 1. : -1.)); s0[i] = textureLod(C0, t, 0.).xyz; s1[i] = textureLod(C1, t, 0.).xyz;
-            r0.xyz += .25 * s0[i]; r1.xyz += .25 * s1[i]; r2 += .25 * textureLod(C2, t, 0.); q0 += .25 * textureLod(Q0, t, 0.); q1 += .25 * textureLod(Q1, t, 0.);
-        }
-        vec3 wide = CELL[br[bg].org.w]; out_ = vec2(torn(s0[0], s0[1], s0[2], s0[3], wide), torn(s1[0], s1[1], s1[2], s1[3], wide));
-    }
-    bool there = locate(b, p); if (there) deep(b, p); v = go;
-    // presentation: a lump goes with its gas and all the while comes back to the bulk's way, so an eddy moves it and never pulls it into hair, and nothing has to begin again for that
-    vec3 back = r2.xyz * (1. - exp(-DT / LATE)); r2.xyz -= back + v - bulk;
-    r0.xyz = AGAIN.x == 1 ? lifeSeed(PIECE.x) + r2.xyz + lead : r0.xyz - v - back;
-    r1.xyz = AGAIN.x == 2 ? lifeSeed(PIECE.x) + r2.xyz + lead : r1.xyz - v - back;
-    q0.xyz = AGAIN.y == 1 ? lifeSeed(PIECE.y) + r2.xyz : q0.xyz - v - back;
-    q1.xyz = AGAIN.y == 2 ? lifeSeed(PIECE.y) + r2.xyz : q1.xyz - v - back;
-    if (AGAIN.x > 0) out_[AGAIN.x - 1] = 0.;
-    vec3 lump = here + (mod(LIFEQ.x, 2.) < .5 ? q1.xyz : q0.xyz); lump.y += drawn(lump, 0, mod(LIFEQ.x, 2.) < .5 ? 3 : 2);
-    q0.w = moment(lump, h.x, wide_.y, LIFEQ); q1.w = wide_.x + 16. * wide_.y;
+    // a gap: every other node may fill it, or all of them would
+    ivec3 all_ = br[bi].org.xyz * 8 + q;
+    if (!own.is) {      // air nobody was in: a lattice of parcels that all go on with the world's own piece
+        ivec3 mid = ivec3(floor((vec3(all_) + 1.5) / 3.)); vec3 off = vec3(rnd(uvec3(mid)), rnd(uvec3(mid.yzx) + 31u), rnd(uvec3(mid.zxy) + 57u)) * 2. - 1.;
+        own.p = vec3(mid * 3 - all_) * 2. * h + floor(off * FAR_P) * h.x / FAR_P; own.l = mod(pos(bi, c), 1024. * h.x) + own.p; own.long_ = 0.; own.is = true; own = recut(own, h.x);
+    } else if (dot(own.p, own.p) > ROOM * ROOM * h.x * h.x && (all_ & 1) == ivec3(0)) own = goesOn(own, h.x);
+    if (BIRTH == 1) { imageStore(O0, to, toNear(own, h.x)); imageStore(O1, to, toFar(own, h.x)); imageStore(O2, to, vec4(go, r2.w)); return; }
+    { float e = 2. * h.y, long_ = clamp((drawn(here + own.p - vec3(0, e, 0)) - drawn(here + own.p + vec3(0, e, 0))) / (2. * e), 0., .9); own.long_ += (long_ - own.long_) * (1. - exp(-DT / DRAWS_IN)); }
     float still = there ? brokenAt(b, p) : 0.;
     vec3 w = vec3(d[1].z - d[2].y, d[2].x - d[0].z, d[0].y - d[1].x);
     // the wind's own shear breaks nothing; an eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov), so a cloud in
     // large cells is as broken as one in small, a column kilometres high too
-    vec3 lean = (mean(here + vec3(0, h.y, 0), h) - mean(here - vec3(0, h.y, 0), h)) / (2. * h.y); vec3 own = vec3(lean.z, 0., -lean.x);
-    w -= own * clamp(dot(w, own) / max(dot(own, own), 1e-9), 0., 1.);        // no more of it than there is: in a room there is none
+    vec3 lean = (mean(here + vec3(0, h.y, 0), h) - mean(here - vec3(0, h.y, 0), h)) / (2. * h.y); vec3 turns = vec3(lean.z, 0., -lean.x);
+    w -= turns * clamp(dot(w, turns) / max(dot(turns, turns), 1e-9), 0., 1.);        // no more of it than there is: in a room there is none
     float slow = pow(max(h.x, 1.), .667);
     float made = max(smoothstep(.08, .8, length(w) * slow), given(bi, here, h)), left = exp(-DT / (CALM * slow));
-    // two things in one number: how broken it is, and past 1 how far the phase is drawn out. Smooth old haze shows no lumps to be drawn out
-    r2.w = still = max(still * left, made); out_ *= smoothstep(.6, 1., still); vec2 w2 = max(vec2(still), min(4. * out_, 1.)) + max(out_ - .25, 0.) / .75; r0.w = w2.x; r1.w = w2.y;
-    imageStore(O0, to, kept(r0, to)); imageStore(O1, to, kept(r1, to)); imageStore(O2, to, kept(r2, to)); imageStore(O3, to, kept(q0, to)); imageStore(O4, to, kept(q1, to));
+    imageStore(O0, to, toNear(own, h.x)); imageStore(O1, to, toFar(own, h.x)); imageStore(O2, to, kept(vec4(go, max(still * left, made)), to));
 }

@@ -166,7 +166,7 @@ public final class MatterPicture {
     public record Open(int texture, float x, float y, float z, float wx, float wy, float wz, float day) {}
 
     private final MatterEngine e;
-    private final MatterGl.Program coords, look, light, wide, resolve, composite, shade, halves, halfNodes, place, raise, tiles;
+    private final MatterGl.Program coords, look, light, wide, resolve, composite, shade, halves, halfNodes, raise, tiles;
     /** The march over the frame and the one for what is drawn among the matter: by day, then the same with the colours of a night; the first of both again for a frame with flames in it. */
     private final MatterGl.Program[] marches = new MatterGl.Program[MARCHES + 8];
     /*
@@ -184,24 +184,22 @@ public final class MatterPicture {
     /** The tile the detail is read from; the bank of a front has its heaps from it too ({@code bank.glsl}). */
     int noise() { return noise; }
     private static final float[] NO_CEILING = {1e8f, 2e8f};
-    /** The phases of both pairs as the solutions left them. */
-    private final int[] spots = new int[4];
-    /** The same as they are at the time shown, one half ({@code place.csh}), and whether that is still so. */
-    private final int[] places = new int[4]; private boolean placed;
+    /** The parcels of drawn lumps as the solutions left them, two halves: what {@link #carried} holds. */
+    private final int[] spots = new int[3];
     /** The half that has the later solution. */
     private int late;
     /** Engine time of the earlier and the later; NaN: there is none. */
     private double from = Double.NaN, to = Double.NaN;
     /** The time shown. */
     private double shown;
-    /** The phases that began again on the way to the later one, a bit each, and since. */
-    private int again, begun;
-    /** How drawn out each of the four phases began, 32 numbers each ({@link MatterEngine#drawn}): now, and of the earlier solution and the later. */
-    private final float[] drawn = new float[128], drawns = new float[256];
-    /** Carried by the gas: two phases of the detail's coordinates, how far the gas has left its bulk of late, and the two phases of the pair that is renewed soon. */
-    final int[] carried = new int[5];
+    /** How drawn out the gas under the clouds is, 32 numbers ({@link MatterEngine#drawn}): now. */
+    private final float[] drawn = new float[32];
+    /** Carried by the gas ({@code parcel.glsl}): the way from a node to the middle of the parcel of lumps it lies in, that parcel's place in the noise, its speed and how broken the matter is. */
+    final int[] carried = new int[3];
     /** The same after the step. */
-    private final int[] next = new int[5];
+    private final int[] next = new int[3];
+    /** Their kinds. */
+    static int kind(int k) { return k < 2 ? GL11C.GL_RGBA16 : MatterGl.RGBA16F; }
     private final float[] sun = {0, 1, 0}, su = new float[3], sv = new float[3], at = new float[4], across = new float[6], upward = new float[6];
     /** All the matter of both solutions, and of each. */
     private final float[] box0 = new float[3], box1 = new float[3]; private final float[][] low = {{1e9f, 1e9f, 1e9f}, {1e9f, 1e9f, 1e9f}}, high = {{-1e9f, -1e9f, -1e9f}, {-1e9f, -1e9f, -1e9f}};
@@ -211,7 +209,7 @@ public final class MatterPicture {
     /** Extra {@code #define} lines, for the lab's counters. */
     static String[] defines = {};
 
-    private static final int PROGRAMS = 28;
+    private static final int PROGRAMS = 27;
     /** Marches of matter in small cells; after them those of clouds kilometres high ({@code VAST}) behind the front half: by day, by night, among flames, both; and the same four for a picture no front runs in ({@code CALM}). */
     private static final int MARCHES = 6;
     /** The rehearsal's: marches of the small cells although there are the wide ones ({@link MatterWarm}). */
@@ -236,7 +234,7 @@ public final class MatterPicture {
             case 12 -> MatterGl.program("halves");
             case 13 -> MatterGl.program("halves", "NODES");
             case 14 -> MatterGl.program("wide");
-            case 15 -> MatterGl.program("place");
+            case 15 -> MatterGl.program("march", with(with(with(with(defines, "VAST"), "CALM"), "NIGHT"), "FLAMES"));
             case 16 -> MatterGl.program("march", with(defines, "FLAMES"));
             case 17 -> MatterGl.program("march", with(with(defines, "NIGHT"), "FLAMES"));
             case 18 -> MatterGl.program("raise");
@@ -247,7 +245,6 @@ public final class MatterPicture {
             case 24 -> MatterGl.program("march", with(with(defines, "VAST"), "CALM"));
             case 25 -> MatterGl.program("march", with(with(with(defines, "VAST"), "CALM"), "NIGHT"));
             case 26 -> MatterGl.program("march", with(with(with(defines, "VAST"), "CALM"), "FLAMES"));
-            case 27 -> MatterGl.program("march", with(with(with(with(defines, "VAST"), "CALM"), "NIGHT"), "FLAMES"));
             default -> MatterGl.program("tiles");
         };
     }
@@ -266,15 +263,14 @@ public final class MatterPicture {
 
     MatterPicture(MatterEngine engine) {
         e = engine;
-        coords = program(0); light = program(1); marches[0] = program(2); marches[1] = program(3); marches[2] = program(10); marches[3] = program(11); marches[4] = program(16); marches[5] = program(17); for (int i = 0; i < 8; i++) marches[MARCHES + i] = program(20 + i);
-        resolve = program(4); composite = program(5); shade = program(6); look = program(7); halves = program(12); halfNodes = program(13); wide = program(14); place = program(15); raise = program(18); tiles = program(19);
+        coords = program(0); light = program(1); marches[0] = program(2); marches[1] = program(3); marches[2] = program(10); marches[3] = program(11); marches[4] = program(16); marches[5] = program(17); for (int i = 0; i < 8; i++) marches[MARCHES + i] = program(i < 7 ? 20 + i : 15);
+        resolve = program(4); composite = program(5); shade = program(6); look = program(7); halves = program(12); halfNodes = program(13); wide = program(14); raise = program(18); tiles = program(19);
         constants();
         int x = e.ax * NODES, y = e.ay * NODES, z = e.az * NODES;
-        for (int i = 0; i < carried.length; i++) { carried[i] = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); next[i] = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); }
+        for (int i = 0; i < carried.length; i++) { carried[i] = MatterGl.volume(kind(i), x, y, z, true); next[i] = MatterGl.volume(kind(i), x, y, z, true); spots[i] = MatterGl.volume(kind(i), x, y, 2 * z, true); }
         looks = MatterGl.volume(MatterGl.RGBA16F, e.ax * MatterEngine.PAD, e.ay * MatterEngine.PAD, 2 * e.az * MatterEngine.PAD, true);
         lit = MatterGl.volume(MatterGl.RGBA16F, x, y, 2 * z, true);
         glow = MatterGl.volume(MatterGl.RGBA16F, x, y, 2 * z, true); flow = MatterGl.volume(MatterGl.RGBA16F, x, y, 2 * z, true);
-        for (int i = 0; i < spots.length; i++) { spots[i] = MatterGl.volume(MatterGl.RGBA16F, x, y, 2 * z, true); places[i] = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); }
         noise = MatterGl.volume(GL11C.GL_RGBA8, NOISE, NOISE, NOISE, true);
         for (int w : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, w, GL11C.GL_REPEAT);
         MatterGl.Program make = program(9); make.use(); MatterGl.write(0, noise, GL11C.GL_RGBA8);
@@ -285,7 +281,7 @@ public final class MatterPicture {
         shadowMap = flat(GL30C.GL_RGBA16F, 2 * SHADOW, 2 * SHADOW * (NEAR + 1));
     }
 
-    void constants() { if (grains != null) grains.constants(); for (MatterGl.Program q : marches) e.pictured(q); for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, shade, resolve, composite, halves, halfNodes, place, raise, tiles}) e.pictured(q); }
+    void constants() { if (grains != null) grains.constants(); for (MatterGl.Program q : marches) e.pictured(q); for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, shade, resolve, composite, halves, halfNodes, raise, tiles}) e.pictured(q); }
 
     /** Bytes of one solution's part of {@link #seen}. */
     private long half() { return e.ax * e.ay * e.az * 32L; }
@@ -311,7 +307,7 @@ public final class MatterPicture {
 
     void close() {
         grains.close();
-        MatterGl.free(carried); MatterGl.free(next); MatterGl.free(spots); MatterGl.free(places); MatterGl.free(lit, glow, flow, noise, shadowMap, looks); MatterGl.freeBuffers(seen, balls, counts);
+        MatterGl.free(carried); MatterGl.free(next); MatterGl.free(spots); MatterGl.free(lit, glow, flow, noise, shadowMap, looks); MatterGl.freeBuffers(seen, balls, counts);
     }
 
     static int flat(int format, int w, int h) {
@@ -324,12 +320,9 @@ public final class MatterPicture {
     /** Whose nodes look at the sky again at the next light: 0 to 3; below 0 or above 3: all, none holds anything yet or the sun moved on. */
     private int turn = -1;
 
-    /** There is no matter. */
-    void clear() { for (Pair p : pairs) p.turns.clear(); }
-
     /** The matter is another one: no node keeps its light. */
     void anew() {
-        turn = -1; clear(); from = to = Double.NaN; begun = 0; placed = false; java.util.Arrays.fill(drawn, 0); java.util.Arrays.fill(drawns, 0);
+        turn = -1; from = to = Double.NaN; java.util.Arrays.fill(drawn, 0);
         // nor do the shadow, the fires and the bounds of what was there before show in the first pair
         java.util.Arrays.fill(squares, 0); java.util.Arrays.fill(lights, 0);
         for (int i = 0; i < 2; i++) { java.util.Arrays.fill(hots[i], 0); java.util.Arrays.fill(skins[i], 0); }
@@ -339,79 +332,18 @@ public final class MatterPicture {
     /** Nothing is there at {@code time}: that is the solution the first one follows. */
     void rest(double time) { anew(); to = shown = time; }
 
-    /** Two phases of the detail that take turns. */
-    private static final class Pair {
-        final Turns turns = new Turns();
-        /** Of each half's solution: how fast the turn goes on from it, a second. */
-        final double[] pace = new double[2];
-        /** The same back from the later one. */
-        double back;
-    }
-
-    /** The one that is seen wherever the flow has left its lumps whole, and the one that stands in where it has not ({@code coords.csh}). */
-    private final Pair[] pairs = {new Pair(), new Pair()};
-    /** Where both clocks are and how drawn out their phases began, to go on from there with {@link #turns(double[])}: a picture that begins them anew shows a phase as worn as it was with all its weight. */
-    double[] turns() {
-        double[] all = new double[6 + drawn.length]; for (int i = 0; i < 2; i++) { Turns t = pairs[i].turns; all[3 * i] = t.ended; all[3 * i + 1] = t.gone; all[3 * i + 2] = t.rate; }
-        for (int i = 0; i < drawn.length; i++) all[6 + i] = drawn[i]; return all;
-    }
-    void turns(double[] was) { for (int i = 0; i < 2; i++) { Turns t = pairs[i].turns; t.ended = (int) was[3 * i]; t.gone = was[3 * i + 1]; t.rate = was[3 * i + 2]; } for (int i = 0; i < drawn.length; i++) drawn[i] = (float) was[6 + i]; }
-    /** Seconds a phase of the first lives: as long as a cloud keeps its face (presentation). */
-    static final double LONG = 3.2;
-    /** {@code node.glsl}. */
-    private static final double SPREAD = .85;
-
-    /**
-     * Seconds a phase of the second pair lives when the fastest matter goes at {@code speed} m/s ({@link MatterEngine#race}) in a cloud whose matter is {@code size} m high in the mean: what
-     * pulls lumps into hair is how fast the flow deforms them, speed over size. A jet of 30 m/s in a street does it within .4 s, a near burst of 16 m/s and 9 m
-     * too; a cloud that only rises keeps its face (presentation).
-     */
-    static double life(double speed, double size) {
-        double violent = Math.max(speed / 25, size > 0 ? speed / Math.max(size, 5) / 1.4 : 0);       // mist alone has no such height
-        return Math.clamp(.4 / (violent * violent), .4, LONG);
-    }
-
-    /** Cells seen from the eye under this angle, rad, have lumps small enough to turn by themselves: twice the MEDIUM setting's. */
-    static final double SMALL = .022;
-
-    /**
-     * So many times longer both pairs live where cells are seen under {@code angle}. A lump turns within a seventh of a turn, and it is six cells wide: where bricks had run short and cells were tens of metres wide the whole
-     * view was one lump, and a cloud lost a part of itself within .2 s, every second and a half. An eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov, as in {@code coords.csh}), so the flow leaves the lumps of such cells whole for as long. The pair that stands in has as wide lumps, and would bring the beat back.
-     */
-    static double calmer(double angle) { return Math.max(Math.pow(angle / SMALL, 2 / 3.), 1); }
-
-    /**
-     * The angle, rad, under which the cells that hold matter are seen in the mean, each brick by its share of the view. No more than {@code asked}, for beside the eye the finest cells are wide too; often less where bricks are short: far matter has the widest cells there are, and
-     * a great cloud keeps finer ones for its stem and cap ({@link MatterEngine#thin}), whose lumps would be drawn out by a longer life.
-     */
-    static double seen(Brick[] bricks, double asked, float eyeX, float eyeY, float eyeZ) {
-        double sum = 0, all = 0; if (asked <= SMALL) return asked;
-        for (Brick b : bricks) {
-            if (b == null || b.empty || b.kids > 0) continue; double cell = MatterGrid.ACROSS[b.level], s = 16 * cell, t = 16 * MatterGrid.UP[b.level], x = (b.x + .5) * s - eyeX, y = (b.y + .5) * t - eyeY, z = (b.z + .5) * s - eyeZ;
-            double far = Math.max(Math.sqrt(x * x + y * y + z * z), s / 2), part = s * t / (far * far), dx = Math.max(Math.abs(x) - s / 2, 0), dy = Math.max(Math.abs(y) - t / 2, 0), dz = Math.max(Math.abs(z) - s / 2, 0);
-            sum += part * Math.min(cell / Math.max(Math.sqrt(dx * dx + dy * dy + dz * dz), 1e-3), asked); all += part;      // from its nearest place, as its level was asked for
-        }
-        return all > 0 ? sum / all : asked;
-    }
-
     /** Moves what the gas carries for the picture; called by the engine at the end of a part {@code dt} of a step of {@code whole} seconds. */
     void carry(float dt, float whole, Waves waves) {
-        e.air(coords, dt); coords.i("BIRTH", 0); coords.i("GREAT", e.great() ? 1 : 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); 
-        int[] first = new int[2], piece = new int[2];
-        // presentation: while a great round cloud rises, its face and its dust's keep the pace they were made for
-        double calmer = e.rolls.length > 0 ? 1 : calmer(seen(e.grid.at, (double) e.law.angle * e.tight(), e.eyeX, e.eyeY, e.eyeZ)); coords.f("LEAD", (float) (.5 * LONG * calmer));
-        for (int i = 0; i < 2; i++) {
-            Turns t = pairs[i].turns; int was = t.ended, phase = (was + 1) % 2; piece[i] = (was + 1) / 2 + (was % 2 == 0 ? 7 : 0) + 3 * i;
-            if (t.step(dt, whole, calmer * (i == 0 ? LONG : life(e.race, e.height)))) { first[i] = 1 + phase; begun |= 1 << 2 * i + phase; e.drawn(drawn, 32 * (2 * i + phase)); }
-        }
-        GL20C.glUniform4fv(coords.at("DRAWN"), drawn); GL20C.glUniform2i(coords.at("AGAIN"), first[0], first[1]); coords.f2("PIECE", piece[0], piece[1]); coords.f2("LIFEQ", pairs[1].turns.ended, (float) pairs[1].turns.second()); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
+        e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); 
+        e.drawn(drawn, 0); coords.f("SINCE", (float) Math.max(Double.isNaN(to) ? dt : e.time + dt - to, dt));
+        GL20C.glUniform4fv(coords.at("DRAWN"), drawn); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
         bind(next); nodes(coords, e.total); grains.step(dt, waves);
         for (int k = 0; k < carried.length; k++) { int t = carried[k]; carried[k] = next[k]; next[k] = t; }
     }
 
     private void bind(int[] into) {
-        MatterGl.read(2, carried[0]); MatterGl.read(8, carried[1]); MatterGl.read(9, carried[2]); MatterGl.read(10, carried[3]); MatterGl.read(11, carried[4]);
-        for (int k = 0; k < into.length; k++) MatterGl.write(k, into[k], MatterGl.RGBA16F);
+        MatterGl.read(2, carried[0]); MatterGl.read(8, carried[1]); MatterGl.read(9, carried[2]);
+        for (int k = 0; k < into.length; k++) MatterGl.write(k, into[k], kind(k));
     }
 
     /** Every node of {@code n} bricks: those inside each, then the ring around, taken from the bricks beside ({@code rim.glsl}). */
@@ -449,16 +381,14 @@ public final class MatterPicture {
 
     /** @param lamps light on the blocks near the eye where lamps shine there: they light the matter too; {@code eyeX, eyeY, eyeZ}: the eye */
     void shine(float sunX, float sunY, float sunZ, List<Ball> lights, @Nullable Open lamps, float eyeX, float eyeY, float eyeZ) {
-        placed = false; this.lamps = lamps; lampsEye[0] = eyeX; lampsEye[1] = eyeY; lampsEye[2] = eyeZ;
+        this.lamps = lamps; lampsEye[0] = eyeX; lampsEye[1] = eyeY; lampsEye[2] = eyeZ;
         // the later solution becomes the earlier; the light of the one there is comes into its own half again
         boolean another = e.time != to;
-        if (Double.isNaN(to)) { turn = -1; to = e.time; shown = to; } else if (e.time != to) { late ^= 1; from = to; to = e.time; again = begun; begun = 0; System.arraycopy(drawns, 128, drawns, 0, 128); System.arraycopy(hots[1], 0, hots[0], 0, e.hot.length); System.arraycopy(skins[1], 0, skins[0], 0, e.skin.length); }
-        System.arraycopy(drawn, 0, drawns, 128, 128); if (Double.isNaN(from)) System.arraycopy(drawn, 0, drawns, 0, 128);
+        if (Double.isNaN(to)) { turn = -1; to = e.time; shown = to; } else if (e.time != to) { late ^= 1; from = to; to = e.time; System.arraycopy(hots[1], 0, hots[0], 0, e.hot.length); System.arraycopy(skins[1], 0, skins[0], 0, e.skin.length); }
         System.arraycopy(e.hot, 0, hots[1], 0, e.hot.length); System.arraycopy(e.skin, 0, skins[1], 0, e.skin.length); if (Double.isNaN(from)) { hots[0] = hots[1].clone(); skins[0] = skins[1].clone(); }
         if (another) grains.show(late);
         turn = sun[0] * sunX + sun[1] * sunY + sun[2] * sunZ < .99999f || turn < 0 ? 4 : turn + 1 & 3;
         sun[0] = sunX; sun[1] = sunY; sun[2] = sunZ;
-        for (int i = 0; i < 2; i++) { Pair p = pairs[i]; p.pace[late] = p.turns.since(1); p.back = (again >> 2 * i & 3) == 0 && !Double.isNaN(from) ? p.pace[late ^ 1] : p.pace[late]; }
         if (e.total == 0) { turn = -1; this.lights[late] = 0; made.clear(); for (int i = 0; i <= NEAR; i++) squares[4 * (late * (NEAR + 1) + i) + 3] = 0; low[late] = new float[]{1e9f, 1e9f, 1e9f}; high[late] = new float[]{-1e9f, -1e9f, -1e9f}; return; }
         MatterGl.mark(null); e.costs.begin(Costs.LIGHT);
         fires = List.copyOf(lights); int n = Math.min(lights.size(), 64); this.lights[late] = n + (lamps == null ? 0 : 1); ByteBuffer b = e.stream.room(16 + n * 32); b.putInt(n).putInt(0).putInt(0).putInt(0);
@@ -476,7 +406,7 @@ public final class MatterPicture {
         raise(late); MatterGl.mark("raise");
         int x = e.ax * NODES, y = e.ay * NODES, z = e.az * NODES;
         GL42C.glMemoryBarrier(GL42C.GL_TEXTURE_UPDATE_BARRIER_BIT);       // both were written as images
-        for (int i = 0; i < 4; i++) GL43C.glCopyImageSubData(carried[i < 2 ? i : i + 1], GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, spots[i], GL12C.GL_TEXTURE_3D, 0, 0, 0, late * z, x, y, z);
+        for (int i = 0; i < 3; i++) GL43C.glCopyImageSubData(carried[i], GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, spots[i], GL12C.GL_TEXTURE_3D, 0, 0, 0, late * z, x, y, z);
         shadow(); e.costs.end();
     }
 
@@ -584,19 +514,17 @@ public final class MatterPicture {
         look.use(); look.i("OFS", 0); look.i("HIGH", late); look.i("GREAT", e.great() ? 1 : 0); grownCaps(look, skins[1]); MatterGl.read(1, e.a); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.write(0, looks, MatterGl.RGBA16F); over(n * 27); MatterGl.mark("look");
         e.air(light, 0); pages(light); GL20C.glUniform3fv(light.at("SUN"), sun);
         light.i("HIGH", late); light.i("DARK", e.great() ? 1 : 0); light.i("WAS", Double.isNaN(from) ? late : late ^ 1);
-        GL20C.glUniform2f(light.at("LIFE"), pairs[0].turns.ended, (float) pairs[0].turns.second());
-        MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, carried[4]);
+        MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks);
         MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
-        MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow); MatterGl.read(11, e.m); hot(light); e.lobes(light); grownCaps(light, skins[1]); GL20C.glUniform4fv(light.at("DRAWN"), drawn);
+        MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow); MatterGl.read(11, e.m); MatterGl.read(5, carried[2]); GL20C.glUniform4fv(light.at("DRAWN"), drawn); hot(light); e.lobes(light); grownCaps(light, skins[1]);
         light.f("DAYLIT", day); light.i("LAMPS", lamps == null ? 0 : 1); if (lamps != null) { light.f("DAY", lamps.day); light.f3("EYE", lampsEye[0], lampsEye[1], lampsEye[2]); light.f4("OPENAT", lamps.x, lamps.y, lamps.z, 1); light.f3("OPENWRAP", lamps.wx, lamps.wy, lamps.wz); MatterGl.read(3, lamps.texture); }
     }
 
     /** The first {@code n} bricks of the bound list are new: in both halves they show what their parents show, until the next light. */
     void halves(int n) {
-        placed = false;
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 5, seen);
         halves.use(); halves.i("OFS", 0); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.write(0, looks, MatterGl.RGBA16F); over(27 * n);
-        halfNodes.use(); halfNodes.i("OFS", 0); int[] all = {lit, glow, flow, spots[0], spots[1], spots[2], spots[3]}; for (int i = 0; i < all.length; i++) { MatterGl.read(2 + i, all[i]); MatterGl.write(i, all[i], MatterGl.RGBA16F); } over(8 * n);
+        halfNodes.use(); halfNodes.i("OFS", 0); int[] all = {lit, glow, flow, spots[0], spots[1], spots[2]}; for (int i = 0; i < all.length; i++) { MatterGl.read(2 + i, all[i]); MatterGl.write(i, all[i], i < 3 ? MatterGl.RGBA16F : kind(i - 3)); } over(8 * n);
     }
 
     /** Bricks are new: a coarser one may have come over finer ones that hold matter in either half. */
@@ -681,10 +609,10 @@ public final class MatterPicture {
     private static void tex(int unit, int texture) { GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + unit); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, texture); }
 
     /** Shows the matter {@code seconds} after the later solution, below 0: before it, on the way from the one before. */
-    public void since(float seconds) { shown = to + seconds; placed = false; }
+    public void since(float seconds) { shown = to + seconds; }
 
     /** Shows the matter of a moment of the engine's clock: later than the later solution, that one goes on with its velocity. */
-    void at(double time) { double t = Double.isNaN(to) ? time : Math.max(time, Double.isNaN(from) ? to : from); placed &= t == shown; shown = t; }
+    void at(double time) { double t = Double.isNaN(to) ? time : Math.max(time, Double.isNaN(from) ? to : from); shown = t; }
 
     /** Whether a solution was shown since {@link #rest}. */
     boolean lit() { return !Double.isNaN(from); }
@@ -764,18 +692,8 @@ public final class MatterPicture {
 
     /** Tells {@code q} what lies between the two solutions at the time shown ({@code march.csh}). */
     private void between(MatterGl.Program q, double from, float share) {
-        q.f2("AGES", (float) (shown - from), (float) (shown - to)); float[] go = new float[4];
-        for (int i = 0; i < 2; i++) { Pair p = pairs[i]; go[2 * i] = (float) (p.pace[late ^ 1] * (shown - from) / (1 - SPREAD)); go[2 * i + 1] = (float) ((shown < to ? p.back : p.pace[late]) * (shown - to) / (1 - SPREAD)); }
-        GL20C.glUniform4fv(q.at("GOS"), go); q.f2("MIX", share, again); GL20C.glUniform2i(q.at("HALVES"), late ^ 1, late);
-    }
-
-    /** The places in the noise at the time shown, for every view of it. */
-    private void place(double from, float share) {
-        if (placed || e.total == 0) return; placed = true;
-        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, e.live); place.use(); place.i("OFS", 0); between(place, from, share); GL20C.glUniform4fv(place.at("DRAWN"), drawns);
-        MatterGl.read(5, spots[0]); MatterGl.read(6, spots[1]); MatterGl.read(9, flow); MatterGl.read(10, spots[2]); MatterGl.read(11, spots[3]); MatterGl.read(8, glow);
-        for (int i = 0; i < 4; i++) MatterGl.write(i, places[i], MatterGl.RGBA16F);
-        over(8 * e.total); MatterGl.mark("place");
+        q.f2("AGES", (float) (shown - from), (float) (shown - to));
+        q.f2("MIX", share, 0); GL20C.glUniform2i(q.at("HALVES"), late ^ 1, late);
     }
 
     /** Finds the tiles of the view that may show matter: {@code tiles.csh}. */
@@ -830,7 +748,7 @@ public final class MatterPicture {
         int distance = behind.distance; int[] part = null; MatterGl.mark(null);
         buffers();
         int night = night(v.sunLight, v.skyLight) ? 2 : 0; day = 1 - near(v)[3];
-        double from = Double.isNaN(this.from) ? to : this.from; float share = (float) Pairs.share(this.from, to, shown); place(from, share); tiles(v, s, share);
+        double from = Double.isNaN(this.from) ? to : this.from; float share = (float) Pairs.share(this.from, to, shown); tiles(v, s, share);
         boolean asked = behind.shine != null || behind.among != 0;
         float hard = hard(skins[1], v.eyeX, v.eyeZ, light(v.sunLight, v.skyLight));
         s.hard = eased(s.hard, hard, s.fresh, 2 * v.seconds);
@@ -843,7 +761,7 @@ public final class MatterPicture {
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); GL20C.glUniform3fv(q.at("AIRS"), round(v.round)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
-            tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, places[0]); MatterGl.read(6, places[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, places[2]); MatterGl.read(11, places[3]);
+            tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, spots[0]); MatterGl.read(6, spots[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, spots[2]);
             bodies(q, share, v); q.f("HARD", s.hard);
             grownCaps(q, at(skins[1], skins[0], 1 - share, MatterEngine.SKIN));
             q.f("SLOPE", KNOB * (night > 0 ? 1 : s.hard));
