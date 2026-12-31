@@ -9,7 +9,7 @@ lab() { ./run.sh "$1" "$out/$2" "${@:3}" || { echo "FAILED: $*"; failed=1; }; }
 
 lab rooms far only=far guess=0          # the eye goes away and comes back: soot and dust stay within 1 % of what was given
 lab rooms falls only=ground,falls       # houses fall through their dust, none is made or lost; wind in the lowest cells of a new brick
-lab account chimney only=chimney minutes=1 finest=2 angle=.03 slots=90 rate=.02   # the thin smoke of a small fire stays in the account (8 % of its dust gone in a minute where faint smoke was rounded to nothing)
+lab account chimney only=chimney minutes=1 finest=2 angle=.03 slots=90 rate=.02   # the thin smoke of a small fire stays in the account (8 % of its dust gone in a minute where faint smoke was rounded to nothing), and its soot and dust drift alike (.005 of their way apart, .037 where what goes over a face was rounded plainly)
 lab account leap only=leap minutes=.2 after=16 finest=2 slots=160                 # the eye goes 8 km off over known ground and comes back (.001; .002 before faint smoke was rounded fairly: a guard, what a leap lost in a game is the scene risen)
 lab account risen only=risen minutes=.1 after=1 finest=2 slots=160                # land that was only guessed turns out higher than the smoke over it: that smoke is told of (all of it gone unsaid without)
 lab walls cave size=40 rock=4 end=1 limit=0 keeps=.97                                    # a blast in a shut cave: nothing of it, its wave's dust included, is over the rock (64 % without its law)
