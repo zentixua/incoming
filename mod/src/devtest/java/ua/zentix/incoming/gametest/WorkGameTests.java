@@ -55,7 +55,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 
 /**
@@ -71,27 +70,6 @@ public final class WorkGameTests {
     private static final BlockPos CENTER = new BlockPos(32, 11, 32);
 
     private WorkGameTests() {}
-
-    /** The test server's own schedule ({@link LawPace}): put ahead of the clock or behind it, it is right again at the next tick, though ticks as long as the game's never catch up by themselves. */
-    @GameTest(template = "pad", batch = "test_clock", timeoutTicks = 100, manualOnly = true)
-    public static void theTestServersScheduleKeepsToTheClock(GameTestHelper h) {
-        MinecraftServer server = h.getLevel().getServer();
-        int[] tick = {0};
-        h.onEachTick(() -> {
-            long ahead = server.getNextTickTime() - System.nanoTime();
-            if (++tick[0] == 1) {
-                LawPace.due(server, 10_000 * MS);
-            } else if (tick[0] == 2) {
-                h.assertTrue(ahead <= 100 * MS, "the schedule is " + ahead / MS + " ms ahead");
-                LawPace.due(server, -1_000 * MS);
-            } else if (ahead > 0) {
-                h.succeed();
-            } else {
-                // only a stall of the machine comes here: some tick after it is in time
-                LockSupport.parkNanos(50 * MS);
-            }
-        });
-    }
 
     /**
      * District: 7×7 stone-brick houses, height 9, glass and glowstone inside, on a 14-block grid around the platform

@@ -35,7 +35,6 @@ public final class GameTestSelection {
         List<String> order = new ArrayList<>();
         NeoForge.EVENT_BUS.addListener((ServerAboutToStartEvent e) -> select(e, only, order));
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BlastLog::onStart);
-        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> LawPace.due(e));
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, LawPace::onTickEnd);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartingEvent e) -> {
             if (!(e.getServer() instanceof GameTestServer)) return;

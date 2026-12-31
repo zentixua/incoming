@@ -67,8 +67,8 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 - Platform chunks load synchronously, neighbours in background: anything needed by a deadline stays in chunks whose
   neighbours are on the platform (x, z 16–47 of a 64×64 platform).
 - A bench of work done between ticks (disk chunk decodes, `ChunkLoadPace`) installs `gametest/RealTicks`: the
-  dedicated server's 20-tick schedule and its task running while waiting; without it the next tick is
-  always due a whole tick from now (`LawPace`) and load pacing measures nothing (`RuinSettleScaleGameTests`).
+  dedicated server's 20-tick schedule and its task running while waiting; without it the GameTest server's schedule
+  runs minutes ahead and load pacing measures nothing (`RuinSettleScaleGameTests`).
 - Never measure wall time on CI (shared runners stall): use counting clocks `WorkClock.counting` (1 unit = 1 ms) for
   queue budgets and wherever the result depends on how work splits across ticks.
 - Chunk generation begins with a read from disk that ends on the server's thread: ask the chunk's state (`getPersistedStatus`), never count ticks.
