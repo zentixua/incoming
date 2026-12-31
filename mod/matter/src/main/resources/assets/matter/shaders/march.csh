@@ -420,7 +420,7 @@ void main() {
             bool apart, far_; vec4 a; {
                 vec3 x = held - fl.xyz * age, c = cellsOf(h, x);
                 if (age != 0.) {                                // between two solutions the matter goes with its velocity: on from the first, back from the second
-                    if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); }
+                    if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); as_ = false; }
                     if (as_) lc -= fl.xyz * age / CELL[br[n_].org.w] * .5 * NODES; else lc = (nodeOf(h, high) + c * .5) * NODES;
                 }
                 // what the parent's cells will hold there once this brick is gone: the middle of one of the eight around, each as often as it weighs there, and from the brick itself, for till then
