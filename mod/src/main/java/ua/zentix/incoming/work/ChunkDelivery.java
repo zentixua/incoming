@@ -114,7 +114,7 @@ public final class ChunkDelivery {
     /** Chunks whose centre is nearer than this to a viewer, blocks, never wait for a look: one walks into them. */
     static final double NEAR = 48;
     /** Cosine of the angle from the look beyond which a chunk is out of sight: 75 degrees, a wide field of view (110) and a chunk's own width. */
-    private static final double ASIDE = 0.26;
+    public static final double ASIDE = 0.26;
     /** A look steeper than this, degrees, sees ground on all sides. */
     private static final float STEEP = 35;
     /** Whole chunks per viewer and tick in force ({@link #PER_TICK}, late ones twice that; GameTests set less). */
@@ -505,6 +505,22 @@ public final class ChunkDelivery {
         return Math.max(1, perTick / 4);
     }
 
+    /** A player's look, asked for once where it is held against thousands of chunks. */
+    public record Look(net.minecraft.server.level.ChunkTrackingView view, double x, double z, float yaw, float pitch, boolean elsewhere) {
+        public static Look of(ServerPlayer p) {
+            return new Look(p.getChunkTrackingView(), p.getX(), p.getZ(), p.getYHeadRot(), p.getXRot(), looksElsewhere(p));
+        }
+
+        public boolean holds(ChunkPos pos) {
+            return view.contains(pos);
+        }
+
+        /** The same as {@link ChunkDelivery#inSight}. */
+        public boolean inSight(ChunkPos pos) {
+            return holds(pos) && (elsewhere || !unseen(pos.getMiddleBlockX() - x, pos.getMiddleBlockZ() - z, yaw, pitch));
+        }
+    }
+
     /** Whether one of the players who hold the chunk looks towards it or stands near it. */
     public static boolean inSight(List<ServerPlayer> players, ChunkPos pos) {
         for (ServerPlayer p : players) if (p.getChunkTrackingView().contains(pos) && !unseen(List.of(p), pos)) return true;
@@ -514,10 +530,19 @@ public final class ChunkDelivery {
     /** Whether none of the viewers looks towards the chunk or stands near it. */
     private static boolean unseen(List<ServerPlayer> viewers, ChunkPos pos) {
         for (ServerPlayer p : viewers) {
-            // who watches through another's eyes or a weapon's camera looks elsewhere, and a rider's look may be the craft's own
-            if (p.getCamera() != p || p.isPassenger() || CameraLink.current(p).isPresent() || !unseen(pos.getMiddleBlockX() - p.getX(), pos.getMiddleBlockZ() - p.getZ(), p.getYHeadRot(), p.getXRot())) return false;
+            if (looksElsewhere(p) || !unseen(pos.getMiddleBlockX() - p.getX(), pos.getMiddleBlockZ() - p.getZ(), p.getYHeadRot(), p.getXRot())) return false;
         }
         return true;
+    }
+
+    /** Who watches through another's eyes or a weapon's camera looks elsewhere, and a rider's look may be the craft's own. */
+    private static boolean looksElsewhere(ServerPlayer p) {
+        return p.getCamera() != p || p.isPassenger() || CameraLink.current(p).isPresent();
+    }
+
+    /** Whether the way a player's head is turned does not tell what he sees: he looks elsewhere, or steeply up or down. */
+    public static boolean looksRound(ServerPlayer p) {
+        return Math.abs(p.getXRot()) > STEEP || looksElsewhere(p);
     }
 
     /** Whether a chunk centred (dx, dz) from a viewer who looks along {@code yaw} and {@code pitch}, degrees, is out of sight. */

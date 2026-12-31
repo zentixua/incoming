@@ -71,7 +71,7 @@ final class Rooms {
 
     /** Searches a room is kept for after the last fire in it. */
     private static final int KEPT = 10;
-    /** Places let go of at the end of one search, about: a town that has burnt down leaves its rooms bit by bit. */
+    /** Places let go of in one unit of work, about. */
     private static final int LEAVE = 20_000;
 
     private final Place place;
@@ -95,6 +95,8 @@ final class Rooms {
     private boolean blind;
     /** What burns: of a thousand cells round a room a few do. */
     private final Marks burns = new Marks(1 << 16);
+    /** How many of {@link #kept} its end has looked through, and how many of them stay. */
+    private int seen, stay;
     /** The highest place asked for a roof. */
     private int high;
 
@@ -134,6 +136,7 @@ final class Rooms {
     void clear() {
         airs.clear();
         kept.clear();
+        seen = stay = 0;
         smoky = List.of();
     }
 
@@ -225,18 +228,34 @@ final class Rooms {
         return !a.lost && changes.holds(a.read, a.places.getLong(0), a.x0 - 2, a.y0 - 1, a.z0 - 2, a.x1 + 2, Math.max(a.roofs, a.y1 + 1), a.z1 + 2);
     }
 
-    void end() {
-        done = search;
-        smoky = now;
-        under = new Long2LongOpenHashMap();
-        bare = new LongOpenHashSet();
-        int[] left = {LEAVE};
-        kept.removeIf(a -> {
-            if (left[0] <= 0 || a.search == done || !a.lost && a.search > done - KEPT) return false;
-            left[0] -= a.places.size();
+    /** Lets go, a part at a time, of all that is not worth keeping; true: done. In a town on fire more is read anew in one search than one part takes: whatever was left over would pile up. */
+    boolean end() {
+        if (seen == 0) {
+            done = search;
+            smoky = now;
+            under = new Long2LongOpenHashMap();
+            bare = new LongOpenHashSet();
+        }
+        for (int left = LEAVE; seen < kept.size(); seen++) {
+            Air a = kept.get(seen);
+            if (a.search == done || !a.lost && a.search > done - KEPT) {
+                kept.set(stay++, a);
+                continue;
+            }
+            if (left <= 0) return false;
+            left -= a.places.size();
             for (int i = 0; i < a.places.size(); i++) airs.remove(a.places.getLong(i), a);
-            return true;
-        });
+        }
+        kept.subList(stay, seen).clear();
+        seen = stay = 0;
+        return true;
+    }
+
+    /** Places of all rooms that are kept. */
+    int places() {
+        int n = 0;
+        for (Air a : kept) n += a.places.size();
+        return n;
     }
 
     private Air read(int x0, int y0, int z0) {

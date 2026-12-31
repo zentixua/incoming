@@ -183,6 +183,26 @@ final class RuinContext {
     }
 
     /**
+     * Snapshots of a chunk's window ahead of {@link #flashGrid}, for {@code nanos} at a time, at least one (server thread). Those taken stay, as for every window that waits
+     * ({@link #requestWindow}).
+     *
+     * @return all are there
+     */
+    boolean takeWindow(ServerLevel level, ChunkPos centre, long nanos) {
+        long from = System.nanoTime();
+        boolean took = false;
+        for (int dz = -Grid.R; dz <= Grid.R; dz++) for (int dx = -Grid.R; dx <= Grid.R; dx++) {
+            long key = ChunkPos.asLong(centre.x + dx, centre.z + dz);
+            ChunkShot had = shots.get(key);
+            // one from disk may be of a chunk that is in memory by now: shot() tells
+            if (had != null && had.fresh() && !had.fromDisk()) continue;
+            if (took && System.nanoTime() - from >= nanos) return false;
+            took |= shot(level, centre.x + dx, centre.z + dz) != null;
+        }
+        return true;
+    }
+
+    /**
      * Disk-read chunk (server thread): snapshot if no in-memory snapshot or chunk not fully in memory now
      * (in-memory snapshot would not be used anyway), with heightmap for light shadow.
      */
@@ -241,18 +261,7 @@ final class RuinContext {
         planAgain(pos.toLong());
         // read results limited to window per call: server thread builds disk snapshot; while paused, background
         // reads continue, accumulating unlimited results, rest taken by subsequent windows
-        for (int put = 0; put < PUTS_PER_WINDOW; put++) {
-            DiskShots.Read r = reads.poll();
-            if (r == null) break;
-            long key = r.pos().toLong();
-            reading.remove(key);
-            windowReads++;
-            if (r.skip() != null) {
-                if (absent.add(key)) windowAbsent++;
-            } else {
-                putDisk(level, r);
-            }
-        }
+        for (int put = 0; put < PUTS_PER_WINDOW; put++) if (!takeRead(level)) break;
         int missing = 0;
         DiskShots.Format format = null;
         for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) {
@@ -267,6 +276,28 @@ final class RuinContext {
             }
         }
         return missing;
+    }
+
+    /** The next chunk read for a window becomes a snapshot; false: none has come. */
+    private boolean takeRead(ServerLevel level) {
+        DiskShots.Read r = reads.poll();
+        if (r == null) return false;
+        long key = r.pos().toLong();
+        reading.remove(key);
+        windowReads++;
+        if (r.skip() != null) {
+            if (absent.add(key)) windowAbsent++;
+        } else {
+            putDisk(level, r);
+        }
+        return true;
+    }
+
+    /** What {@link #requestWindow} would take of the reads that have come, for {@code nanos} at a time, at least one. false — more have come. */
+    boolean takeReads(ServerLevel level, long nanos) {
+        long from = System.nanoTime();
+        while (takeRead(level)) if (System.nanoTime() - from >= nanos) return reads.isEmpty();
+        return true;
     }
 
     /**

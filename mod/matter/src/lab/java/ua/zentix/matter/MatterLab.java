@@ -208,6 +208,8 @@ public final class MatterLab {
             case "bodies" -> LabBodies.run(out, settings(args));
             case "rooms" -> LabRooms.run(out, settings(args));
             case "hour" -> { if (!LabHour.run(out, settings(args))) System.exit(1); }
+            case "battle" -> { if (!LabBattle.run(out, settings(args))) System.exit(1); }
+            case "account" -> { if (!LabAccount.run(out, settings(args))) System.exit(1); }
             case "puff" -> LabPuff.run(out, settings(args));
             default -> throw new IllegalArgumentException("the engine's own lab has the scenes examples, bodies and rooms");
         }

@@ -84,6 +84,10 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<ua.zentix.incoming.work.BlockLighting>> BLOCK_LIGHTING = REGISTER.register("block_lighting",
             () -> AttachmentType.builder(ua.zentix.incoming.work.BlockLighting::new).build());
 
+    /** World: no strike and no outage of a version that spoilt light ever was here ({@link ua.zentix.incoming.work.BlockLighting#onWorld}). */
+    public static final Supplier<AttachmentType<Boolean>> LIGHT_SOUND = REGISTER.register("light_sound",
+            () -> AttachmentType.builder(() -> false).serialize(Codec.BOOL).build());
+
     /** World: chunks waiting to reach their viewers whole after their light; never saved. */
     public static final Supplier<AttachmentType<ua.zentix.incoming.work.ChunkDelivery>> CHUNK_DELIVERY = REGISTER.register("chunk_delivery",
             () -> AttachmentType.builder(ua.zentix.incoming.work.ChunkDelivery::new).build());
