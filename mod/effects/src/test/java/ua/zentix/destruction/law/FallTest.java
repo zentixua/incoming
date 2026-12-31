@@ -218,8 +218,9 @@ class FallTest {
             // one that has stood still for a while has rested
             for (int k = 0; k < 4000 && !f.quiet() || k < 40; k++) f.step(.05, work);
             f.remove(18, 39, 6);
-            f.step(.05, 8L * f.n);
-            assertTrue(!f.quiet() && f.solving() || !great, "a building at rest waits before it answers");
+            f.nsLoad = 0;
+            f.step(.05, work);
+            assertTrue(f.nsLoad > 0, "a building at rest waits before its load is worked out");
         }
     }
 
