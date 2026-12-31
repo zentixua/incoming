@@ -6,9 +6,8 @@ import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
@@ -56,12 +55,14 @@ final class Beside {
     private volatile boolean given;
 
     // ---- the job ----
-    private @Nullable CompletableFuture<Void> job;
-    /** The law is a job's. Set before there is one: its thread may be at work before the server thread has it in hand. */
+    /** The law is given to a thread, or to be taken by one. */
     private boolean runs;
-    /** Whoever sets it first has the job: its thread, or a tick that would not wait for one. */
-    private AtomicBoolean begun = new AtomicBoolean();
+    /** The law while it waits to be taken: whoever takes it out has it, a thread or the tick. */
+    private final AtomicReference<Fire> offer = new AtomicReference<>();
+    /** A place in the queue of the threads is held. It outlives a law taken back: in a raid that happens in every tick, and at the end of the queue again each time it never got a thread. */
+    private volatile boolean queued;
     private volatile boolean halted, over;
+    private @Nullable Throwable failed;
     /** Nobody answered it. */
     private boolean left;
     /** The tick from which on this step waits for a thread, -1: it has one, or was at work on one last; one taken back before it had its world has not worked yet; and the last tick a copy was let go of in. */
@@ -124,30 +125,40 @@ final class Beside {
         none();
     }
 
-    /** Sets the law to work on the rest of its step. */
+    /** Offers the law to a thread, for the rest of its step. */
     void start(Fire fire) {
-        AtomicBoolean mine = begun = new AtomicBoolean();
         halted = over = left = false;
         runs = true;
         if (since < 0) since = level.getServer().getTickCount();
-        job = WorkBudget.background(() -> {
-            if (!mine.compareAndSet(false, true)) return null;
-            try {
-                if (!given) given = look(fire);
-                while (!halted && !left && !fire.work()) {}
-            } finally {
-                synchronized (this) {
-                    over = true;
-                    notifyAll();
-                }
-            }
+        offer.set(fire);
+        if (queued) return;
+        queued = true;
+        WorkBudget.background(() -> {
+            // first the place, then the offer: one made in between is seen here or queues anew
+            queued = false;
+            Fire law = offer.getAndSet(null);
+            if (law != null) work(law);
             return null;
         });
     }
 
+    private void work(Fire fire) {
+        try {
+            if (!given) given = look(fire);
+            while (!halted && !left && !fire.work()) {}
+        } catch (Throwable e) {
+            failed = e;
+        } finally {
+            synchronized (this) {
+                over = true;
+                notifyAll();
+            }
+        }
+    }
+
     /** No thread took the step up for so many ticks, however often it was given and taken back: all are busy with falls. */
     boolean waits(int ticks) {
-        return since >= 0 && !(runs && begun.get()) && level.getServer().getTickCount() - since >= ticks;
+        return since >= 0 && !(runs && offer.get() == null) && level.getServer().getTickCount() - since >= ticks;
     }
 
     /** Takes the law back, at the end of the unit it is at; its thread has not begun: at once. */
@@ -159,8 +170,7 @@ final class Beside {
             notifyAll();
         }
         // it never began: nothing will come of it
-        if (begun.compareAndSet(false, true)) {
-            job = CompletableFuture.completedFuture(null);
+        if (offer.getAndSet(null) != null) {
             over = true;
         } else if (given) {
             since = -1;
@@ -194,11 +204,9 @@ final class Beside {
     }
 
     private void done(Hears to) {
-        CompletableFuture<Void> was = job;
-        job = null;
         runs = false;
         // what failed in the law fails the tick, as if it had been done there
-        if (was != null) was.join();
+        if (failed != null) throw new IllegalStateException("the law of fire failed", failed);
         for (int i = 0; i < told.size(); i++) to.hear(Told.values()[what.getByte(i)], told.get(i));
         told.clear();
         what.clear();
