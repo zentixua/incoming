@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -39,9 +41,11 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.Cores;
 import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.OwnExplosions;
+import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.fire.Fires;
@@ -317,6 +321,62 @@ public final class FireGameTests {
         t.assertTrue(Fires.smoke(level, head) == 0, "the smoke is out");
         for (int y = 2; y < 4; y++) Fires.douse(level, t.absolutePos(new BlockPos(1, y, 1)), 1, 1);
         t.succeed();
+    }
+
+    /** On a thread of the laws, where it works, or in the tick, where no thread is free. */
+    @GameTest(template = "pad", batch = "fires_hurried")
+    public static void aHouseBurnsTheSameBesideTheTickAndInIt(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos o = t.absolutePos(new BlockPos(0, 1, 0));
+        List<List<String>> ways = new ArrayList<>();
+        // a hurry ends with a step begun: so both begin with one
+        Field.of(level).hurry(6);
+        for (boolean aside : new boolean[]{false, true}) {
+            for (BlockPos p : BlockPos.betweenClosed(o, o.offset(4, 5, 4))) {
+                boolean wall = p.getX() == o.getX() || p.getZ() == o.getZ() || p.getX() == o.getX() + 4 || p.getZ() == o.getZ() + 4 || p.getY() == o.getY() + 4;
+                level.setBlockAndUpdate(p, (p.getY() == o.getY() + 5 || !wall ? Blocks.AIR : p.getY() == o.getY() + 2 ? Blocks.GLASS : Blocks.OAK_PLANKS).defaultBlockState());
+            }
+            Fires.light(level, o.offset(0, 1, 2), cause(true));
+            List<String> seen = new ArrayList<>();
+            // looks at rooms and glow come every sixth step: both begin at the same one
+            for (int i = 0; i < 50; i++) {
+                Field.of(level).hurry(6, aside);
+                StringBuilder all = new StringBuilder();
+                for (BlockPos p : BlockPos.betweenClosed(o, o.offset(4, 5, 4))) all.append(level.getBlockState(p).isAir() ? ' ' : Fires.burns(level, p) ? '*' : '#');
+                seen.add(all.toString());
+            }
+            ways.add(seen);
+            for (BlockPos p : BlockPos.betweenClosed(o, o.offset(4, 5, 4))) level.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
+            Field.of(level).hurry(6, aside);
+        }
+        t.assertTrue(ways.get(0).stream().distinct().count() > 10, "it burns");
+        for (int i = 0; i < ways.get(0).size(); i++) t.assertTrue(ways.get(0).get(i).equals(ways.get(1).get(i)), "after " + 6 * (i + 1) + " s it is another beside the tick");
+        t.succeed();
+    }
+
+    /** Every thread of the laws is busy and the law is asked for in every tick: the fire goes on in the tick. */
+    @GameTest(template = "pad", batch = "fires_alone", timeoutTicks = 400)
+    public static void aFireBurnsWithNoThreadToSpare(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        CountDownLatch busy = new CountDownLatch(1);
+        for (int i = 0; i < Cores.laws(); i++) WorkBudget.background(() -> {
+            try {
+                return busy.await(60, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                return false;
+            }
+        });
+        BlockPos at = t.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(at.below(), Blocks.GRASS_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(at, Blocks.SHORT_GRASS.defaultBlockState());
+        Fires.light(level, at, cause(true));
+        t.assertTrue(Fires.burns(level, at), "it burns");
+        t.onEachTick(() -> Field.of(level).held());
+        t.runAtTickTime(300, () -> {
+            busy.countDown();
+            t.assertTrue(level.getBlockState(at).isAir(), "the grass has burnt away");
+            t.succeed();
+        });
     }
 
     @GameTest(template = "pad", batch = "fires_hurried")
