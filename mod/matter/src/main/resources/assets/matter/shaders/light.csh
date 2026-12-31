@@ -27,6 +27,7 @@ uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, 
 layout(binding = 11) uniform sampler3D HEAT;                 // the carried matter, w: buoyancy, m/s2
 #include hot
 #include lobes
+#include grown
 uniform float DAYLIT;                                        // how much it is day, 0..1
 uniform float DAY;                                           // light of the open sky on a surface, theirs being 1
 uniform int LAMPS;                                           // 1: some shine there
@@ -193,6 +194,9 @@ void main() {
     else if (lit && (held < 0 || live[held].near == 0u)) {
         // by great clouds every node looks as far as the coarsest: with an end a kilometre off for small cells, the shadow of a cloud on far dust stopped in squares
         sun = min(depth(p, SUN, L, 5, TOP > 7 ? TOP + 1 : 5, 1e9), NONE - 1.);
+        // A cloud kilometres high is so thick that the depth to the sun is none before its skin and all behind it: its lobes were lit whole or not at all, in patches. Its skin is lit as a solid's, by how it is turned to the sun
+        // (half of Lambert's: what is turned away has the light that goes round), written as depth
+        if (DARK == 1 && face > 0.) { float faced = grown(p, size); if (faced > 0.) sun = min(sun - faced * face * log(max(.5 + .5 * dot(normalize(thin), SUN), .02)), NONE - 1.); }
         // the sky's light is spread wide and changes slowly: three nodes of four keep what they found in the last three steps
         bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(LIT, was_, 0).x < NONE;
         for (int b = 0; b < 4 && HOT[b].w > 0.; b++) keep = keep && fract(inHot(afar(b, pos(bi, c)))) <= 0.;     // at the rim of a hot body w is part its heat already, and would be mixed again

@@ -109,6 +109,9 @@ const float HELD = 8.;
 // comes, towards the sky in the shade, a slope over NEAR_ of a cell and not from knob to knob: a place a knob away is another knob, and light and shade fell in patches, as on cotton wool.
 // Only the bottom of a crease is dark, from DEEP down. Slope and crease go by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and their light and shade were a fur on every knob. In turn: how fast a slope takes light, how much of the sun's and of the sky's it takes, sunlight and skylight that a crease loses.
 const float ROUND = 1., TURNED = .9, NEAR_ = .3, DEEP = .4, CREASE = 5., DIM = 1.5;
+// A slope has no size, so by it a small knob takes as much light and shade as a great one, and the face was one even field of them, the "brain", whatever the gas did under it. The gas's own lobes are lit by the nodes (light.csh, `faced`), and
+// there a GRAIN is left of the knobs' light (est., by the sizes of light and shade on film of Plumbbob): on a cap whose fire is out (EASE). The burning ball and the stem keep all of it.
+const float GRAIN = .12;
 // FULL: a cell through which so much optical depth lies is full, however much denser its neighbours are. By their share alone gas that nobody sees through was cut away beside a dense stem, and the stem to half its width.
 // So it is with a wave's dust: its billows are as wide as it is thick, and they cut it through to the ground.
 const float FULL = 3.;
@@ -561,7 +564,8 @@ void main() {
 #endif
                 { float n1 = billow(x0 + to, wa, size_, foot(mid)); more = (broken(e, fl.w, n1, got, k) - e) * min(deep_ * 1.6, HELD / fl.w);
 #ifdef VAST
-                  slope = SLOPE * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5); slope *= vast / (1. + abs(slope)); more *= 1. - vast;
+                  slope = (1. - (1. - GRAIN) * max(lobed(0, EYE.y + d.y * s), lobed(1, EYE.y + d.y * s))) * SLOPE * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5);
+                  slope *= vast / (1. + abs(slope)); more *= 1. - vast;
 #endif
                   more *= FOLD / (FOLD + abs(more)); }
                 float pit = max(-nz

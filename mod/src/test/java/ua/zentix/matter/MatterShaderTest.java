@@ -16,6 +16,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MatterShaderTest {
     private static final Pattern SAMPLER = Pattern.compile("(?:layout\\(binding = (\\d+)\\)\\s*)?uniform\\s+(u?sampler\\w+)\\s+(\\w+)");
 
+    /** Over what a half float holds a card writes infinity, the next step no number, and that spreads from cell to cell: smoke of 100 t in a nook in the rock was gone and the air ran for minutes. */
+    @Test
+    void noNumberIsMoreThanACellHolds() throws Exception {
+        String s = MatterGl.source("common.glsl"); assertTrue(s.contains("const float MOST_HALF = 65504.;"), "the most of a half float");
+        assertTrue(s.contains("vec4 most(vec4 r) { return mix(r, clamp(r, -MOST_HALF, MOST_HALF), greaterThan(abs(r), vec4(MOST_HALF))); }"), "bounded, and what is no number stays one");
+        assertTrue(Pattern.compile("vec4 grain\\(vec4 x, uvec3 at\\) \\{.*return most\\(").matcher(s).find(), "what is rounded to half floats"); assertTrue(MatterGl.source("adv_m.csh").contains("uvec4 pack(vec4 a, vec4 b) { a = most(a); b = most(b);"), "what goes over a face");
+    }
+
     /**
      * Two kinds of samplers on one texture unit are an error of OpenGL (4.3 core, 7.10) that NVIDIA lets pass; Mesa gives both the same texture.
      * {@code GlKeep} puts back its {@code UNITS}.

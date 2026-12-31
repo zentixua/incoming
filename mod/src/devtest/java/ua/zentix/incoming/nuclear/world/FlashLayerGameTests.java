@@ -21,6 +21,9 @@ import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** The flash layer of a strike seen coming is planned with its ruins, in flight ({@link RuinContext#submit}): at the burst only the write is left. */
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -32,8 +35,15 @@ public final class FlashLayerGameTests {
     public static void rehearsalReachesTheFires(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos pos = new ChunkPos(h.absolutePos(new BlockPos(32, 11, 32)));
-        Detonation d = new Detonation(0, new Vec3(pos.getMiddleBlockX() + 700, 70, pos.getMiddleBlockZ()), 69, 15, true, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, (float) IncomingConfig.GAME_WAVE_SPEED);
-        h.assertTrue(FlashRehearsal.fires(level, pos, d) > 0, "nothing would catch: the first burst asks for it all in its white");
+        int low = FlashRehearsal.fires(level, pos);
+        h.assertTrue(low > 0, "nothing would catch: the first burst asks for it all in its white");
+        // a spawn on a mountain, or in a house: the turf that is not in the world lay in the shade of what is
+        List<BlockPos> roof = new ArrayList<>();
+        for (int c = 0; c < 256; c++) roof.add(pos.getBlockAt(c & 15, 150, c >> 4));
+        for (BlockPos p : roof) level.setBlock(p, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        int high = FlashRehearsal.fires(level, pos);
+        for (BlockPos p : roof) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        h.assertTrue(high == low, high + " places would catch under a high spawn, " + low + " at a low one");
         for (int c = 0; c < 256; c++) h.assertTrue(!ua.zentix.fire.Fires.burns(level, pos.getBlockAt(c & 15, 69, c >> 4)), "the rehearsal has lit something");
         h.succeed();
     }

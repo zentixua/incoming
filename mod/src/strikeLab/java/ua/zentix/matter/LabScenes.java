@@ -654,7 +654,7 @@ final class LabScenes {
      * it stands where that one stood, on flat land.
      */
     static void run(String scene, File out, Map<String, String> set) throws Exception {
-        words(set, "slots few angle wind windz winddir windspeed end from dist shots states cost bench log breaks x z base eyes sweeps load cooling clean inside stable conf");
+        words(set, "slots few angle wind windz winddir windspeed end from dist shots states cost bench log breaks x z base eyes sweeps load cooling clean inside stable conf pace");
         boolean house = scene.equals("house") || scene.equals("shut"), game = set.containsKey("eyes"); if (!game && (set.containsKey("x") || set.containsKey("z") || set.containsKey("base"))) throw new IllegalArgumentException("x=, z= and base= are places of a game's world: they need its eyes=; in the lab's own at=x:z"); String weapon = set.get("weapon"); String[] from = set.getOrDefault("from", house ? "near" : "mid").split(","); float[] at = LabStrikes.at(set);
         float[] c = weapon != null && !set.containsKey("from") ? strikeCamera(weapon, 0, f(set, "dist", 0)) : camera(scene, from[0], f(set, "dist", 0)); Vec3 eye = new Vec3(at[0] + c[0], c[1], at[1] + c[2]); int ox = 0, oz = 0, base = 0;
         if (game) {
@@ -705,6 +705,7 @@ final class LabScenes {
             if (!bench && strikes.many == 1 && n % 10 == 0) {
                 double[] h = e.held(); System.out.printf(Locale.ROOT, "t=%.2f given soot %.0f fine %.0f, raised by the wave %.0f; held soot %.0f fine %.0f coarse %.0f heat %.0f mist %.0f grains %.0f%n", now, e.given, e.dust, e.raised, h[0], h[1], h[2], h[3], h[4], h[5]);
             }
+            if (set.containsKey("pace") && Math.floor(now / f(set, "pace", 1) + 1e-3) > Math.floor((now - dt) / f(set, "pace", 1) + 1e-3)) System.out.println(LabPace.of(e, now, at[0], base, at[1]));
             if (n % 10 == 0 && MatterGl.watch != null) System.out.println(LabBench.line("ms a step:", MatterGl.watch.sum(), 10));
             if (n % (int) f(set, "log", 10) == 0) lab.log(String.format("tight=%.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             for (String s : states) if (Math.abs(now - Double.parseDouble(s)) < dt / 2) LabState.save(e, land, new File(out, String.format("%s-%s.state", scene, s)));

@@ -84,7 +84,7 @@ Parcel nearest(int bi, ivec3 q, int b, vec3 p, float dt, out vec3 was) {
 }
 // On their way to half floats, not left to the driver: one that cuts the rest off (llvmpipe) took a cloud's lumps in wide cells away in a minute and a half and held them back, for a step
 // changes w there by less than a half float tells apart. w is rounded by chance, right in the mean; places to the nearest: by chance, lumps would tremble.
-vec4 kept(vec4 x, ivec3 t) { vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.); return vec4(floor(x.xyz / e.xyz + .5) * e.xyz, unrounded(x, t).w); }
+vec4 kept(vec4 x, ivec3 t) { x = most(x); vec4 e = exp2(floor(log2(max(abs(x), vec4(6.2e-5)))) - 10.); return vec4(floor(x.xyz / e.xyz + .5) * e.xyz, unrounded(x, t).w); }
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q, at; if (!ringed(q)) return;
     vec3 c = vec3(q) * 2. - 1., p = c, h = CELL[br[bi].org.w], here = pos(bi, c), go = vec3(0); int b = bi; ivec3 to = nodeTexel(bi, q); Parcel own; vec4 r2 = vec4(0);

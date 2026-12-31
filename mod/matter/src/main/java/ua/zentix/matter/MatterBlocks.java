@@ -64,6 +64,8 @@ public interface MatterBlocks {
     /** Height from which a burst at the place looks round: it may lie in the floor. */
     default double above(double x, double y, double z) {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z); double from = y + .5;
+        // a nook one block high: its own ceiling is over the place, and from inside the rock no way is seen to end
+        if (full(bx, (int) Math.floor(from), bz) && !full(bx, (int) Math.floor(y), bz)) return y;
         while (from < y + DEEP && full(bx, (int) Math.floor(from), bz)) from++;
         return from;
     }
@@ -96,6 +98,25 @@ public interface MatterBlocks {
 
     /** Offsets beside a way at which it is looked along again, m, and the width each stands for. */
     double[] BESIDE = {0, 1, -1, 2, -2, 4, -4, 8, -8}, WIDE = {1, 1, 1, 1.5, 1.5, 3, 3, 4, 4};
+
+    /** Ways looked along for {@link #room}. */
+    int LOOKS = 96;
+    /** Golden angle, so that the ways lie evenly. */
+    double TURN = Math.PI * (3 - Math.sqrt(5));
+
+    /**
+     * How much air sees the place within {@code reach} m, m³, for that is what takes all that is given there ({@code source.glsl}): counted no further than {@code enough}. The field's is half a ball, a nook's in the rock its
+     * few blocks however large the cave behind its corner.
+     */
+    default double room(double x, double y, double z, double reach, double enough) {
+        double from = above(x, y, z), sum = 0;
+        for (int i = 0; i < LOOKS && sum < enough; i++) {
+            // the ways up first: in the open they are soon enough
+            double up = 1 - 2 * (i + .5) / LOOKS, flat = Math.sqrt(1 - up * up), d = Math.min(way(x, from, z, x + reach * flat * Math.cos(i * TURN), from + reach * up, z + reach * flat * Math.sin(i * TURN)), reach);
+            sum += 4 * Math.PI / LOOKS * d * d * d / 3;
+        }
+        return sum;
+    }
 
     /**
      * How wide the way out is from the place, m²: over the {@link #WAYS} together, the cross-section of the air that goes {@link #HALL} m on in each. A door is 2, the sky over a
