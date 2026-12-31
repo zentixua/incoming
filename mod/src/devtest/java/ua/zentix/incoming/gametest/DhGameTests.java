@@ -769,6 +769,8 @@ public final class DhGameTests {
         long[] since = {0};
         Detonation[] det = {null};
         it.unimi.dsi.fastutil.longs.LongOpenHashSet world = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        // the strike loads the ground it falls on. Such a chunk is the world's to show, and one that leaves memory soon after gets a copy by the ordinary way, some time behind the front
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet struck = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
         // counting copies - while the preparation is alive (the zone behind the wave has ended - it no longer exists)
         long[][] stats = {null};
         h.onEachTick(() -> {
@@ -796,6 +798,7 @@ public final class DhGameTests {
                                 + IncomingConfig.SERVER.nukeEffectsScale.get());
                         h.assertTrue(prepared[0] && s != null && s[0] > 0 && s[12] == 0 && s[13] == 0, "copies are not ready to be detonated: "
                                 + (s == null ? "no preparation" : "collected " + s[0] + ", read " + s[12] + ", waiting to be read " + s[13]));
+                        for (ChunkPos c : area) if (level.getChunkSource().getChunkNow(c.x, c.z) != null) struck.add(c.toLong());
                         if (exhaustedBudget) {
                             ChunkPos last = lastSection(det[0], area);
                             for (int k = 0; k < 16; k++) level.getChunk(last.x + k % 4, last.z + k / 4);
@@ -823,6 +826,7 @@ public final class DhGameTests {
                         h.assertTrue(stats[0][5] > 0, "no chunk came into the world before its copy went: the check is of nothing");
                         copies.keySet().removeAll(world);
                     }
+                    copies.keySet().removeAll(struck);
                     check(h, det[0], copies, stats[0], exhaustedBudget);
                     h.succeed();
                     stage[0] = 3;
