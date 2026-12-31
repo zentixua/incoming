@@ -68,7 +68,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   neighbours are on the platform (x, z 16–47 of a 64×64 platform).
 - A bench of work done between ticks (disk chunk decodes, `ChunkLoadPace`) installs `gametest/RealTicks`: the
   dedicated server's 20-tick schedule and its task running while waiting; without it the next tick is
-  always due a whole tick from now (`TestClock`) and load pacing measures nothing (`RuinSettleScaleGameTests`).
+  always due a whole tick from now (`LawPace`) and load pacing measures nothing (`RuinSettleScaleGameTests`).
 - Never measure wall time on CI (shared runners stall): use counting clocks `WorkClock.counting` (1 unit = 1 ms) for
   queue budgets and wherever the result depends on how work splits across ticks.
 - Chunk generation begins with a read from disk that ends on the server's thread: ask the chunk's state (`getPersistedStatus`), never count ticks.
@@ -78,7 +78,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   `nuke_prep_border`'s plan readiness otherwise follows the runner.
 - A big charge and a fall are counted on background threads in wall time while an idle GameTest server runs 100 ticks in about a millisecond: wait for
   the end of the work, never a number of ticks (`StrikeWorld.idle()`, which waits for the falls too; for a bare charge `gametest/Charge.done`).
-- While a charge or a fall is counted (`Lanes.LAWS`) a tick of Incoming's GameTests lasts up to the game's 50 ms (`TestClock`, the libraries' tests too), so a limit in ticks is the game's time there. Work on
+- While a charge or a fall is counted (`Lanes.LAWS`) a tick of Incoming's GameTests lasts up to the game's 50 ms (`LawPace`), so a limit in ticks is the game's time there. Work on
   other threads (ruins, chunk loads) still needs `gameSpeed` or `BackgroundSettle`.
 - The world's wind goes by game time, and a batch runs at any: a flight's speed, place or time is asked against the solution for its own air, or the air is pinned (`seed`).
 - What a strike itself lit is asked with `Burning.onlyWhatWasLit` and gathered from the first tick: by the end of the strike its fire has passed on by its own law.
