@@ -16,6 +16,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockWindow;
@@ -328,6 +329,12 @@ final class Beside {
             shotAt = at;
         }
         return s.at(x, y, z);
+    }
+
+    /** Nothing stands over it there; a height that is just becoming another is told of like any change. */
+    int top(int x, int z) {
+        LevelChunk c = stands(x >> 4, z >> 4).chunk;
+        return c == null ? Integer.MAX_VALUE : c.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
     }
 
     BiomeManager climate() {

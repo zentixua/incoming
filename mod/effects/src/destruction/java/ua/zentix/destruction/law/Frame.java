@@ -2,7 +2,6 @@ package ua.zentix.destruction.law;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -81,6 +80,12 @@ public final class Frame {
     private static final double CLEAR = .75;
     /** How far a crown is followed from its wood, blocks: past its own rim, to see where the next tree begins. */
     private static final int CROWN = 6;
+    /**
+     * How far a cave's roof is followed, blocks: every block of it hangs under its own rock, so what is taken from one is no matter to those far off, and the roofs of a mountain's caves go on for miles. So far
+     * because a tree over a cave is found along it, whose crown may touch what fell. That counts from {@link #NEAR} blocks round what went, and as many more as that is wide, no more than this again: its rubble falls
+     * there and knocks more off, however the roof winds (est., by what falls in 180 holes with a look that goes on and with this one).
+     */
+    private static final int ROOF = 12, NEAR = 4;
     /**
      * Glass, doors, carpets ({@link #slight}) bear what nothing else does: a roof on glass walls stands on them, a floor between piers does not, so a house that loses its
      * windows is the house it was, a tower on a glazed ground floor too. Stiffness of their bonds against their material's; as a hold for what reaches out they count for as far as a step can be, {@link Reach#STEP}, and where there is no other or most of it goes ({@link #BARED}).
@@ -267,9 +272,12 @@ public final class Frame {
         /** What the caller knows to have lost its hold, {@link #hangs}: no ground, whatever it is made of. */
         private final LongOpenHashSet cut;
         private final int deep, large;
-        private final Long2ByteOpenHashMap known = new Long2ByteOpenHashMap(), wide = new Long2ByteOpenHashMap();
-        /** The run of a column asked for last: top and bottom of what is natural there, and whether it goes down to the land. */
-        private final Long2ObjectOpenHashMap<int[]> runs = new Long2ObjectOpenHashMap<>();
+        private boolean weighs = true;
+        /** Of every cell asked for: whether it is {@link #land}, two bits, what {@link #joined} and {@link #own} have found of it, three and two, whether it is {@link #roof} and {@link #thin}, two each; 0: not asked. */
+        private final Notes notes = new Notes();
+        private static final int LANDS = 3, KNOWN = 2, KNOWNS = 7 << KNOWN, WIDE = 5, WIDES = 3 << WIDE, ROOFS = 7, THINS = 9;
+        /** Columns, at height 0: those {@link #own} has come by, and their {@link #run}. */
+        private final Notes flat = new Notes();
 
         Ground(Cells cells) {
             this(cells, NOTHING);
@@ -285,8 +293,37 @@ public final class Frame {
             this.large = large;
             c = cells;
             this.cut = cut;
-            known.defaultReturnValue((byte) -1);
-            wide.defaultReturnValue((byte) -1);
+        }
+
+        /** The same for as long as one look takes: its notes are written into {@code room}, until {@link #done}. */
+        Ground in(Scratch room) {
+            notes.from(room.pages);
+            flat.from(room.pages);
+            return this;
+        }
+
+        /** For who asks nothing but {@link #lies}: whether a mass that is no land floats is then not gone into, the longest way of all. */
+        Ground landAlone() {
+            weighs = false;
+            return this;
+        }
+
+        void done() {
+            notes.done();
+            flat.done();
+        }
+
+        private boolean land(int x, int y, int z) {
+            return land(notes.page(x, y, z), Notes.cell(x, y, z), x, y, z);
+        }
+
+        private boolean land(Notes.Page p, int i, int x, int y, int z) {
+            int is = p.is[i] & LANDS;
+            if (is == 0) {
+                is = Frame.land(c, x, y, z) ? 1 : 2;
+                p.is[i] |= (short) is;
+            }
+            return is == 1;
         }
 
         boolean is(int x, int y, int z) {
@@ -300,7 +337,9 @@ public final class Frame {
         }
 
         byte what(int x, int y, int z) {
-            if (c.loosened(x, y, z) || !land(c, x, y, z) || !cut.isEmpty() && cut.contains(key(x, y, z))) return NONE;
+            // most of a building, of which no notes are taken
+            if (!earth(c.at(x, y, z))) return NONE;
+            if (c.loosened(x, y, z) || !land(x, y, z) || !cut.isEmpty() && cut.contains(key(x, y, z))) return NONE;
             if (deep(x, y, z)) return LAND;
             byte is = joined(x, y, z);
             return is == LAND && !own(x, y, z) ? NONE : is;
@@ -308,39 +347,70 @@ public final class Frame {
 
         /** Whether the land goes on from here, sideways or up, over so many blocks, or stands among nothing built. What is narrower is held by the land beside it as a part of it, and may lose it. */
         private boolean own(int x, int y, int z) {
-            byte was = wide.get(key(x, y, z));
-            if (was >= 0) return was != 0;
-            LongOpenHashSet seen = new LongOpenHashSet();
+            int was = (notes.page(x, y, z).is[Notes.cell(x, y, z)] & WIDES) >> WIDE;
+            if (was > 0) return was != 1;
             LongArrayList q = new LongArrayList();
+            int from = notes.next++, over = flat.next++;
             q.add(key(x, y, z));
-            seen.add(key(x, y, z));
+            notes.page(x, y, z).way[Notes.cell(x, y, z)] = from;
             // by its columns: a wall is not the broader for its height
-            LongOpenHashSet columns = new LongOpenHashSet();
-            columns.add(key(x, 0, z));
+            int columns = 1;
+            flat.page(x, 0, z).way[Notes.cell(x, 0, z)] = over;
             int built = 0;
             boolean broad = false;
             for (int k = 0; k < q.size() && !broad && q.size() < LARGE; k++) {
                 int cx = x(q.getLong(k)), cy = y(q.getLong(k)), cz = z(q.getLong(k));
                 // its lowest layers are natural and no land by themselves
-                if (cy == y && !deep(cx, cy, cz) && built(cx, runs.get(key(cx, 0, cz))[1] - 1, cz)) built++;
+                if (cy == y && !deep(cx, cy, cz) && built(cx, run(cx, cz)[1] - 1, cz)) built++;
                 for (int[] o : SIDE) {
                     int nx = cx + o[0], ny = cy + o[1], nz = cz + o[2];
                     if (o[1] == 0 && cy == y && built(nx, ny, nz)) built++;
                     if (ny < y) continue;
-                    long n = key(nx, ny, nz);
+                    Notes.Page p = notes.page(nx, ny, nz);
+                    int i = Notes.cell(nx, ny, nz);
                     // all that goes on from there does from here
-                    broad |= wide.get(n) == AMPLE;
-                    if (!broad && land(c, nx, ny, nz) && seen.add(n)) {
-                        q.add(n);
-                        broad = columns.add(key(nx, 0, nz)) && columns.size() >= BROAD;
-                    }
+                    broad |= (p.is[i] & WIDES) >> WIDE == AMPLE + 1;
+                    if (broad || p.way[i] == from || !land(p, i, nx, ny, nz)) continue;
+                    p.way[i] = from;
+                    q.add(key(nx, ny, nz));
+                    Notes.Page f = flat.page(nx, 0, nz);
+                    int j = Notes.cell(nx, 0, nz);
+                    if (f.way[j] == over) continue;
+                    f.way[j] = over;
+                    broad = ++columns >= BROAD;
                 }
             }
             walked += q.size();
-            byte is = broad ? AMPLE : (byte) (built * TOUCHED >= columns.size() ? 0 : 1);
+            byte is = broad ? AMPLE : (byte) (built * TOUCHED >= columns ? 0 : 1);
             // those higher up may have less round them
-            for (int k = 0; k < q.size(); k++) if (y(q.getLong(k)) == y) wide.put(q.getLong(k), is);
+            for (int k = 0; k < q.size(); k++) if (y(q.getLong(k)) == y) {
+                int cx = x(q.getLong(k)), cz = z(q.getLong(k)), i = Notes.cell(cx, y, cz);
+                Notes.Page p = notes.page(cx, y, cz);
+                p.is[i] = (short) (p.is[i] & ~WIDES | is + 1 << WIDE);
+            }
             return is != 0;
+        }
+
+        /** Of the few lowest layers under a land's hollow side, which are no land by themselves: what hangs there under its own rock, with nothing under it. */
+        boolean roof(int x, int y, int z) {
+            if (!c.at(x, y, z).natural()) return false;
+            Notes.Page p = notes.page(x, y, z);
+            int i = Notes.cell(x, y, z), is = p.is[i] >> ROOFS & 3;
+            if (is == 0) {
+                // which takes notes of this cell too
+                is = hollow(x, y, z) ? 1 : 2;
+                p.is[i] |= (short) (is << ROOFS);
+            }
+            return is == 1;
+        }
+
+        private boolean hollow(int x, int y, int z) {
+            if (c.loosened(x, y, z)) return false;
+            int up = 1, down = 1;
+            while (c.at(x, y - down, z).natural()) if (++down > THICK) return false;
+            if (c.at(x, y - down, z).form() != Stuff.Form.VOID) return false;
+            while (!lies(x, y + up, z)) if (++up > THICK || !c.at(x, y + up - 1, z).natural()) return false;
+            return true;
         }
 
         private boolean built(int x, int y, int z) {
@@ -349,39 +419,52 @@ public final class Frame {
         }
 
         private byte joined(int x, int y, int z) {
-            byte was = known.get(key(x, y, z));
-            if (was >= 0) return was;
+            int was = (notes.page(x, y, z).is[Notes.cell(x, y, z)] & KNOWNS) >> KNOWN;
+            if (was > 0) return (byte) (was - 1);
             // from here through land, sides and up and down, until it is deep somewhere
-            LongOpenHashSet seen = new LongOpenHashSet();
             LongArrayList q = new LongArrayList();
+            int from = notes.next++;
             q.add(key(x, y, z));
-            seen.add(key(x, y, z));
+            notes.page(x, y, z).way[Notes.cell(x, y, z)] = from;
             boolean ground = false, vast = false;
             for (int k = 0; k < q.size() && !ground && !vast; k++) for (int[] o : SIDE) {
                 int nx = x(q.getLong(k)) + o[0], ny = y(q.getLong(k)) + o[1], nz = z(q.getLong(k)) + o[2];
-                long n = key(nx, ny, nz);
-                if (seen.contains(n) || !land(c, nx, ny, nz)) continue;
-                seen.add(n);
-                q.add(n);
-                ground = known.get(n) == LAND || deep(nx, ny, nz);
-                vast = known.get(n) == VAST || q.size() > large;
+                Notes.Page p = notes.page(nx, ny, nz);
+                int i = Notes.cell(nx, ny, nz);
+                if (p.way[i] == from || !land(p, i, nx, ny, nz)) continue;
+                p.way[i] = from;
+                q.add(key(nx, ny, nz));
+                int known = (p.is[i] & KNOWNS) >> KNOWN;
+                ground = known == LAND + 1 || deep(nx, ny, nz);
+                vast = known == VAST + 1 || q.size() > large;
                 if (ground || vast) break;
             }
-            byte is = ground ? LAND : vast ? VAST : floats(q) ? FLOATS : NONE;
-            for (int k = 0; k < q.size(); k++) known.put(q.getLong(k), is);
+            byte is = ground ? LAND : vast ? VAST : weighs && floats(q) ? FLOATS : NONE;
+            for (int k = 0; k < q.size(); k++) {
+                int cx = x(q.getLong(k)), cy = y(q.getLong(k)), cz = z(q.getLong(k)), i = Notes.cell(cx, cy, cz);
+                Notes.Page p = notes.page(cx, cy, cz);
+                p.is[i] = (short) (p.is[i] & ~KNOWNS | is + 1 << KNOWN);
+            }
             return is;
         }
 
         /** Natural material, or what never breaks, all the way down. */
         private boolean deep(int x, int y, int z) {
-            long column = key(x, 0, z);
-            int[] run = runs.get(column);
+            Notes.Page column = flat.page(x, 0, z);
+            int at = Notes.cell(x, 0, z);
+            if (column.run == null) column.run = new int[256][];
+            int[] run = column.run[at];
             if (run != null && y <= run[0] && y >= run[1]) return run[2] != 0;
             int low = y;
             while (y - low < deep && c.at(x, low, z) != Stuff.UNKNOWN && earth(c.at(x, low - 1, z))) low--;
             boolean land = y - low >= deep || c.at(x, low, z) == Stuff.UNKNOWN;
-            runs.put(column, new int[]{y, low, land ? 1 : 0});
+            column.run[at] = new int[]{y, low, land ? 1 : 0};
             return land;
+        }
+
+        /** The run of a column asked for last: top and bottom of what is natural there, and whether it goes down to the land. */
+        private int[] run(int x, int z) {
+            return flat.page(x, 0, z).run[Notes.cell(x, 0, z)];
         }
 
         /**
@@ -415,64 +498,99 @@ public final class Frame {
          * mass from the land by blocks that only hold it from beside: the thin bridge or ledge of an island carries next to nothing, however much of its own underside hangs together with it.
          */
         private double carried(LongArrayList mass) {
-            LongOpenHashSet own = new LongOpenHashSet(mass), met = new LongOpenHashSet();
-            LongArrayList q = new LongArrayList(), land = new LongArrayList();
-            for (long m : mass) for (int[] o : SIDE) {
-                long n = beside(m, o);
-                if (o[1] <= 0 && thin(n, own) && met.add(n)) q.add(n);
+            int own = notes.next++, met = notes.next;
+            for (long m : mass) notes.page(x(m), y(m), z(m)).way[Notes.cell(x(m), y(m), z(m))] = own;
+            LongArrayList q = new LongArrayList();
+            // of the way, by their places on it
+            IntArrayList land = new IntArrayList();
+            for (long m : mass) for (int[] o : SIDE) if (o[1] <= 0) meets(m, o, own, met, q);
+            // of those that touch the mass, the first ones: whether it stands on them
+            boolean[] under = new boolean[q.size()], beside = under.clone();
+            for (long m : mass) for (int[] o : SIDE) if (o[1] <= 0) {
+                int i = met(m, o, met);
+                if (i >= 0) (o[1] < 0 ? under : beside)[i] = true;
             }
             for (int k = 0; k < q.size() && ways > 0; k++, ways--) {
                 long p = q.getLong(k);
-                Stuff under = c.at(x(p), y(p) - 1, z(p));
-                if (deep(x(p), y(p), z(p)) || under.form() == Stuff.Form.PLATE && !under.natural()) {
-                    land.add(p);
+                if (deep(x(p), y(p), z(p)) || built(x(p), y(p) - 1, z(p))) {
+                    land.add(k);
                     continue;
                 }
-                for (int[] o : SIDE) {
-                    long n = beside(p, o);
-                    if (thin(n, own) && met.add(n)) q.add(n);
-                }
+                for (int[] o : SIDE) meets(p, o, own, met, q);
             }
-            Long2IntOpenHashMap far = new Long2IntOpenHashMap();
-            far.defaultReturnValue(Integer.MAX_VALUE);
-            for (long p : land) far.put(p, 0);
-            // from the land back to the mass: first all that stands on what is so far, then one step on
-            LongArrayList now = land, all = new LongArrayList();
-            for (int d = 0; !now.isEmpty(); d++) {
-                LongArrayList next = new LongArrayList();
+            notes.next = met + q.size();
+            int[] far = new int[q.size()];
+            Arrays.fill(far, Integer.MAX_VALUE);
+            for (int p : land) far[p] = 0;
+            // from the land back to the mass and no farther: first all that stands on what is so far, then one step on
+            IntArrayList now = land, all = new IntArrayList();
+            int from = Integer.MAX_VALUE;
+            for (int d = 0; !now.isEmpty() && d <= from; d++) {
+                IntArrayList next = new IntArrayList();
                 for (int i = 0; i < now.size(); i++) {
-                    long p = now.getLong(i), up = key(x(p), y(p) + 1, z(p));
-                    if (far.get(p) < d) continue;
-                    if (met.contains(up) && far.get(up) > d) {
-                        far.put(up, d);
+                    int p = now.getInt(i);
+                    if (far[p] < d) continue;
+                    int up = met(q.getLong(p), UP, met);
+                    if (up >= 0 && far[up] > d) {
+                        far[up] = d;
                         now.add(up);
                     }
                 }
-                for (long p : now) if (far.get(p) == d) {
+                for (int p : now) if (far[p] == d) {
                     all.add(p);
+                    if (p < under.length) from = Math.min(from, under[p] ? d : beside[p] ? d + 1 : from);
                     for (int[] o : SIDE) {
-                        long n = beside(p, o);
-                        if (o[1] <= 0 && met.contains(n) && far.get(n) > d + 1) {
-                            far.put(n, d + 1);
-                            next.add(n);
+                        int i = o[1] <= 0 ? met(q.getLong(p), o, met) : -1;
+                        if (i >= 0 && far[i] > d + 1) {
+                            far[i] = d + 1;
+                            next.add(i);
                         }
                     }
                 }
                 now = next;
             }
-            int from = Integer.MAX_VALUE;
-            for (long m : mass) for (int[] o : SIDE) {
-                int at = o[1] > 0 ? Integer.MAX_VALUE : far.get(beside(m, o));
-                if (at != Integer.MAX_VALUE) from = Math.min(from, o[1] < 0 ? at : at + 1);
-            }
             if (from == Integer.MAX_VALUE) return 0;
             if (from == 0) return Double.POSITIVE_INFINITY;
             double[] holds = new double[from + 1];
-            for (long p : all) if (far.get(p) <= from) for (int[] o : SIDE) if (far.get(beside(p, o)) == far.get(p) - 1) holds[far.get(p)] += bears(p, o);
-            for (long m : mass) for (int[] o : SIDE) if (o[1] == 0 && far.get(beside(m, o)) == from - 1) holds[from] += bears(m, o);
+            for (int i : all) {
+                int at = far[i];
+                long p = q.getLong(i);
+                if (at <= from) for (int[] o : SIDE) if (far(p, o, met, far) == at - 1) holds[at] += bears(p, o);
+            }
+            for (long m : mass) for (int[] o : SIDE) if (o[1] == 0 && far(m, o, met, far) == from - 1) holds[from] += bears(m, o);
             double least = Double.POSITIVE_INFINITY;
             for (int d = 1; d <= from; d++) least = Math.min(least, holds[d]);
             return least;
+        }
+
+        /** The way goes on to the block beside this one, if that is natural, no part of the mass and new to it. */
+        private void meets(long p, int[] o, int own, int met, LongArrayList q) {
+            int nx = x(p) + o[0], ny = y(p) + o[1], nz = z(p) + o[2], i = Notes.cell(nx, ny, nz);
+            Notes.Page page = notes.page(nx, ny, nz);
+            if (page.way[i] >= own || !thin(page, i, nx, ny, nz)) return;
+            page.way[i] = met + q.size();
+            q.add(key(nx, ny, nz));
+        }
+
+        /** Natural and held by what it touches. */
+        private boolean thin(Notes.Page p, int i, int x, int y, int z) {
+            int is = p.is[i] >> THINS & 3;
+            if (is == 0) {
+                is = c.at(x, y, z).natural() && !c.loosened(x, y, z) && (cut.isEmpty() || !cut.contains(key(x, y, z))) ? 1 : 2;
+                p.is[i] |= (short) (is << THINS);
+            }
+            return is == 1;
+        }
+
+        /** Where on the way the block beside this one was met, below 0 for nowhere. */
+        private int met(long p, int[] o, int met) {
+            int nx = x(p) + o[0], ny = y(p) + o[1], nz = z(p) + o[2];
+            return notes.page(nx, ny, nz).way[Notes.cell(nx, ny, nz)] - met;
+        }
+
+        private int far(long p, int[] o, int met, int[] far) {
+            int i = met(p, o, met);
+            return i < 0 ? Integer.MAX_VALUE : far[i];
         }
 
         /** What a block gives to the one beside or over it that holds it. */
@@ -480,10 +598,6 @@ public final class Frame {
             long n = beside(p, to);
             Stuff.Hold a = c.at(x(p), y(p), z(p)).hold(), b = c.at(x(n), y(n), z(n)).hold();
             return to[1] > 0 ? Math.min(a.pull(), b.pull()) : Math.min(a.shear(), b.shear());
-        }
-
-        private boolean thin(long p, LongOpenHashSet mass) {
-            return !mass.contains(p) && !cut.contains(p) && c.at(x(p), y(p), z(p)).natural() && !c.loosened(x(p), y(p), z(p));
         }
 
         private static long beside(long p, int[] o) {
@@ -582,9 +696,12 @@ public final class Frame {
             y1 = Math.max(y1, sy[i]);
             z1 = Math.max(z1, sz[i]);
         }
-        Ground ground = new Ground(cells, cut);
+        Ground ground = new Ground(cells, cut).in(room);
         if (seeds == 0) return new Frame(cells, ground, 0, new int[0], new int[0], new int[0], 0, 0, 0, 1, 1, 1, NOTHING, store);
-        int far = spans ? 2 * reach : reach;
+        int far = spans ? 2 * reach : reach, about = Math.min(ROOF, NEAR + (x1 - x0 + z1 - z0) / 2);
+        // the notes for roofs are kept apart: what is ground hangs on the order it is asked in
+        int nearX = far - about, nearZ = far - about, farX = x1 - x0 + far + about, farZ = z1 - z0 + far + about;
+        Ground rock = new Ground(cells, cut).in(room).landAlone();
         x0 -= far;
         z0 -= far;
         x1 += far;
@@ -593,8 +710,8 @@ public final class Frame {
         y1 += OVER;
         int w = x1 - x0 + 1, h = y1 - y0 + 1, d = z1 - z0 + 1;
         long[] seen = room.bits((w * h * d >> 6) + 1);
-        Way way = new Way(room, 0), next = new Way(room, 3);
-        IntArrayList all = room.list(6);
+        Way way = new Way(room, 0), next = new Way(room, 4);
+        IntArrayList all = room.list(8), left = new IntArrayList();
         int standing = 0;
         LongOpenHashSet ends = new LongOpenHashSet();
         for (int i = 0; i < seeds; i++) for (int k = -1; k < 6; k++) {
@@ -604,12 +721,25 @@ public final class Frame {
             if ((seen[id >> 6] >> id & 1) != 0 || !part(cells.at(cx + x0, cy + y0, cz + z0))) continue;
             seen[id >> 6] |= 1L << id;
             all.add(id);
-            way.add(id, 0, false);
+            way.add(id, 0, false, 0);
             if (!cells.gone(cx + x0, cy + y0, cz + z0)) standing++;
+        }
+        // the floor of a cave under the hole: its rubble lands there, and along the roofs it may be a long way
+        for (int i = 0; i < seeds; i++) {
+            int cx = sx[i] - x0, cy = sy[i] - y0 - 1, cz = sz[i] - z0;
+            if (part(cells.at(sx[i], sy[i] - 1, sz[i]))) continue;
+            // past grass and torches on it
+            while (cy > 0 && (!part(cells.at(sx[i], cy + y0, sz[i])) || cells.at(sx[i], cy + y0, sz[i]).form() == Stuff.Form.LOOSE)) cy--;
+            int id = cy + h * (cz + d * cx);
+            if (cy < 0 || !cells.at(sx[i], cy + y0, sz[i]).natural() || (seen[id >> 6] >> id & 1) != 0) continue;
+            seen[id >> 6] |= 1L << id;
+            all.add(id);
+            way.add(id, 0, false, 0);
+            if (!cells.gone(sx[i], cy + y0, sz[i])) standing++;
         }
         while (!way.at.isEmpty() && standing < MOST && all.size() < WHOLE) {
             while (!way.at.isEmpty() && standing < MOST && all.size() < WHOLE) {
-                int id = way.at.popInt(), leafy = way.leafy.popInt(), cy = id % h, cz = id / h % d, cx = id / h / d;
+                int id = way.at.popInt(), leafy = way.leafy.popInt(), under = way.under.popInt(), cy = id % h, cz = id / h % d, cx = id / h / d;
                 boolean paved = way.paved.popInt() != 0;
                 // the ground is not looked into: it holds
                 if (ground.is(cx + x0, cy + y0, cz + z0)) continue;
@@ -619,7 +749,7 @@ public final class Frame {
                 for (int k = 0; over && k < 6; k++) if (SIDE[k][1] == 0 && cells.at(cx + SIDE[k][0] + x0, cy + y0, cz + SIDE[k][2] + z0) == Stuff.UNKNOWN) ends.add(Ground.key(cx + x0, cy + y0, cz + z0));
                 boolean crown = cells.at(cx + x0, cy + y0, cz + z0).form() == Stuff.Form.CROWN;
                 if (crown && leafy >= CROWN) continue;
-                boolean rests = ground.is(cx + x0, cy + y0 - 1, cz + z0);
+                boolean rests = ground.is(cx + x0, cy + y0 - 1, cz + z0), roof = (cx < nearX || cz < nearZ || cx > farX || cz > farZ) && rock.roof(cx + x0, cy + y0, cz + z0);
                 for (int k = 0; k < 18; k++) {
                     int[] o = k < 6 ? SIDE[k] : EDGE[k - 6];
                     int nx = cx + o[0], ny = cy + o[1], nz = cz + o[2];
@@ -630,15 +760,27 @@ public final class Frame {
                     // a street lies on its ground, block by block: along it no house leans on another
                     boolean along = rests && o[1] == 0 && ground.is(nx + x0, ny + y0 - 1, nz + z0);
                     if (along && paved) continue;
+                    // and what hangs under its own rock hangs there block by block: a cave's roof goes on for miles
+                    boolean hangs = roof && rock.roof(nx + x0, ny + y0, nz + z0);
+                    if (hangs && under >= ROOF) {
+                        left.add(id);
+                        left.add(j);
+                        continue;
+                    }
                     seen[j >> 6] |= 1L << j;
                     all.add(j);
                     if (!cells.gone(nx + x0, ny + y0, nz + z0)) standing++;
-                    (o[0] == 0 && o[2] == 0 ? way : next).add(j, crown ? leafy + 1 : 0, along);
+                    (o[0] == 0 && o[2] == 0 ? way : next).add(j, crown ? leafy + 1 : 0, along, hangs ? under + 1 : cells.at(nx + x0, ny + y0, nz + z0).natural() ? under : 0);
                 }
             }
             Way empty = way;
             way = next;
             next = empty;
+        }
+        // what the roof goes on to holds it there, over an edge too
+        for (int i = 0; i < left.size(); i += 2) {
+            int id = left.getInt(i), j = left.getInt(i + 1);
+            if ((seen[j >> 6] >> j & 1) == 0) ends.add(Ground.key(id / h / d + x0, id % h + y0, id / h % d + z0));
         }
         int t = all.size();
         LongArrayList at = room.places();
@@ -655,6 +797,8 @@ public final class Frame {
         });
         Frame f = of(cells, ground, at, ends, store);
         f.rim = new int[]{x0, z0, x1, z1};
+        ground.done();
+        rock.done();
         return f;
     }
 
@@ -669,18 +813,20 @@ public final class Frame {
 
     /** Blocks on a look's way, with the steps through a crown since the last wood, and whether the last step went along the ground. */
     private static final class Way {
-        final IntArrayList at, leafy, paved;
+        final IntArrayList at, leafy, paved, under;
 
         Way(Scratch room, int place) {
             at = room.list(place);
             leafy = room.list(place + 1);
             paved = room.list(place + 2);
+            under = room.list(place + 3);
         }
 
-        void add(int id, int steps, boolean along) {
+        void add(int id, int steps, boolean along, int hangs) {
             at.add(id);
             leafy.add(steps);
             paved.add(along ? 1 : 0);
+            under.add(hangs);
         }
     }
 
@@ -814,7 +960,7 @@ public final class Frame {
             ask.at(Ground.x(p), Ground.y(p), Ground.z(p));
         }
         gone(ask);
-        return ask.all;
+        return ask.done();
     }
 
     /**
@@ -844,7 +990,7 @@ public final class Frame {
         }
         if (halves.length == 0) return to;
         boolean[] own = footed(false);
-        Ground land = new Ground(now, NOTHING);
+        Ground land = new Ground(now, NOTHING).in(Scratch.own());
         for (int i : halves) if (here[i] && !own[i]) for (int[] o : SIDE) {
             int px = x[i] + o[0], py = y[i] + o[1], pz = z[i] + o[2];
             if (o[1] != 0 || px >= rim[0] && pz >= rim[1] && px <= rim[2] && pz <= rim[3] || !holds(now.at(px, py, pz)) || stands(now, land, px, py, pz)) continue;
@@ -852,6 +998,7 @@ public final class Frame {
             to.add(py);
             to.add(pz);
         }
+        land.done();
         return to;
     }
 
@@ -878,25 +1025,38 @@ public final class Frame {
     public static LongOpenHashSet beside(Cells now, Cells was, Kept kept, Kept rubble, int[] at, @Nullable Consumer<String> tells) {
         Beside ask = new Beside(now, was, kept, rubble, tells);
         for (int i = 0; i < at.length; i += 3) ask.at(at[i], at[i + 1], at[i + 2]);
-        return ask.all;
+        return ask.done();
     }
 
     /** Takes emptied places one by one, in an order that is part of the answer, and gathers in {@link #all} what has no hold beside them. */
     private static final class Beside implements Place {
         final LongOpenHashSet all = new LongOpenHashSet();
         private final LongOpenHashSet left = new LongOpenHashSet();
-        private final Ground old;
+        /** Each cell is asked for many times, and a running fall answers slower than notes of it. */
+        private final Shot now, was;
+        private final Ground land, old;
         private final Hold hold, held;
         private final Kept kept;
         @Nullable private final Consumer<String> tells;
 
         Beside(Cells now, Cells was, Kept kept, Kept rubble, @Nullable Consumer<String> tells) {
-            Ground land = new Ground(now, NOTHING, BOTTOM, WIDE);
-            old = new Ground(was, NOTHING, BOTTOM, WIDE);
-            hold = new Hold(now, land::lies, NOWHERE, rubble::at);
-            held = new Hold(was, (px, py, pz) -> old.what(px, py, pz) == Ground.LAND, NOWHERE, NOWHERE);
+            Scratch room = Scratch.own();
+            this.now = new Shot(now, room);
+            this.was = new Shot(was, room);
+            land = new Ground(this.now, NOTHING, BOTTOM, WIDE).in(room).landAlone();
+            old = new Ground(this.was, NOTHING, BOTTOM, WIDE).in(room);
+            hold = new Hold(this.now, land::lies, NOWHERE, rubble::at);
+            held = new Hold(this.was, (px, py, pz) -> old.what(px, py, pz) == Ground.LAND, NOWHERE, NOWHERE);
             this.kept = kept;
             this.tells = tells;
+        }
+
+        LongOpenHashSet done() {
+            land.done();
+            old.done();
+            now.done();
+            was.done();
+            return all;
         }
 
         @Override
@@ -964,6 +1124,7 @@ public final class Frame {
     }
 
     static final int[][] SIDE = {{1, 0, 0}, {0, 0, 1}, {0, 1, 0}, {-1, 0, 0}, {0, 0, -1}, {0, -1, 0}};
+    private static final int[] UP = SIDE[2];
     /** Blocks that touch along an edge alone hold each other too: roofs in the game are such stairs. */
     static final int[][] EDGE = {{0, 1, 1}, {0, 1, -1}, {1, 1, 0}, {-1, 1, 0}, {1, 0, 1}, {1, 0, -1}, {0, -1, -1}, {0, -1, 1}, {-1, -1, 0}, {1, -1, 0}, {-1, 0, -1}, {-1, 0, 1}};
 
