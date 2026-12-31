@@ -537,7 +537,7 @@ public final class MatterEngine {
     public float[] lobes = {};
     /** Which way the lobes of each stand, radians: no two clouds have the same. */
     public float[] turns = {};
-    /** How far the eddies of each have come, 0 to 1 ({@code eddies.glsl}, {@link #swirl}). */
+    /** How far the eddies of each have come, 0 to 1 ({@code eddies.glsl}): as its fire goes out ({@link #great}). */
     public float[] swirls = {};
     /** By how many of its radii each has risen, which is the time its eddies go by. */
     public float[] risen = {};
@@ -556,10 +556,10 @@ public final class MatterEngine {
     }
 
     /**
-     * {@link #swirls} of a body that has risen by so many radii. A ball of hot gas has eddies of its own after two radii whatever its size (tools/bake_fx/eddies.py). They come when its fire is out but for the cracks, for they mix its last embers
-     * away: begun at 1.7 radii they left a third fewer of them at 9 s of 15 kt. Till then, and a little after, the great lobes of the burning ball are there.
+     * {@link #lobes} of a body whose fire is out so far: its {@link #swirls} take their place, by the fire's clock whatever the yield and the height, for they mix the last embers away: begun by the way risen, before the fire was out, they left a third
+     * fewer of them at 9 s of 15 kt.
      */
-    static float swirl(double risen) { return (float) smooth((risen - 2.35) / .5); }
+    static float great(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age, float out) { return lobes(body, age) * (1 - out); }
 
     private static double smooth(double x) { x = Math.clamp(x, 0., 1.); return x * x * (3 - 2 * x); }
 
