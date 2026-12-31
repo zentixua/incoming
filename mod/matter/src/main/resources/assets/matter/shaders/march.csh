@@ -439,8 +439,8 @@ void main() {
             // the parcel of lumps the sample lies in, and from its place to that in the noise (parcel.glsl): of the two a node round it knows the nearer, and close to where they meet either, by chance
             vec4 c0; {
                 vec3 chance = fract(j * vec3(7.31, 13.77, 29.13) + float(i) * vec3(.7549, .5698, .4302)), at_ = cellsOf(n_, held); ivec3 q_ = clamp(ivec3(floor((at_ + 1.) * .5 + chance)), ivec3(0), ivec3(9)), t_ = nodeTexel(n_, q_);
-                vec3 off = (at_ - vec3(q_) * 2. + 1.) * CELL[br[n_].org.w]; float u_ = CELL[br[n_].org.w].x; c0 = texelFetch(C0, t_, 0); vec3 a_ = off - c0.xyz, b_ = off - texelFetch(Q0, t_, 0).xyz; READ(3);
-                bool other = dot(b_, b_) - dot(a_, a_) < (2. * fract(j + float(i) * .61803) - 1.) * MEET * u_ * 2. * distance(a_, b_); if (other) a_ = b_;
+                vec3 off = (at_ - vec3(q_) * 2. + 1.) * CELL[br[n_].org.w]; float u_ = CELL[br[n_].org.w].x; c0 = texelFetch(C0, t_, 0); vec4 q1_ = texelFetch(Q0, t_, 0); vec3 a_ = off - c0.xyz, b_ = off - q1_.xyz; READ(3);
+                bool other = dot(b_, b_) - dot(a_, a_) + q1_.w * u_ * u_ < (2. * fract(j + float(i) * .61803) - 1.) * MEET * u_ * 2. * distance(a_, b_); if (other) a_ = b_;
                 vec4 l_ = other ? texelFetch(Q1, t_, 0) : texelFetch(C1, t_, 0); a_.y *= 1. - l_.w; c0.xyz = l_.xyz * (65535. / FAR_P * u_) + a_ - held;
             }
             float heat = 0., k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
