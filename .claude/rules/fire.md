@@ -20,7 +20,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   is free. What a flame reaches is kept as cells and looked over every 3 s. Never add a scan of the world to every step.
 - What was read is kept until a block becomes another: blocks (`Known`), what a flame reaches, and rooms with all that stands round them (`Rooms.Air`), for of a town's rooms five of six are the same at the
   next search. So whoever changes blocks must tell the law (`Fire.changed`, by cubes of four in `Changes`): in a world `Became` does it for every `setBlock`, `Fires.wrote` (and `gust`) for sections written past the world,
-  `Field.refuse` for the claims; a test's `Yard` does it in `put`. What nobody tells of is read again by age, within about 80 s. Whoever calls from outside is answered by the `Place` itself.
+  `Field.refuse` for the claims; a test's `Yard` does it in `put`. What was read of rooms before a change is let go of at the end of every search, all of it: in a town on fire hundreds of thousands of places are read anew each time. What nobody tells of is read again by age, within about 80 s. Whoever calls from outside is answered by the `Place` itself.
 - The fires' lane has a quarter of the budget, 7.5 ms a tick: a large fire takes all of it whatever a step costs, and a cheaper step only keeps better time. So compare ms for a step and seconds between
   steps, not ms a tick.
 - One lit block must light the next before it is burnt out: a flame with none beside it uses its fuel slowly (`ALONE`). Stronger heat sideways cures it too, but doubles the

@@ -42,16 +42,19 @@ public final class Cores {
     }
 
     static int help(int cores, boolean client) {
-        return cores < 3 ? 0 : Math.clamp(client ? cores / 2 - 1 : cores / 2, 0, 7);
+        return Math.clamp(Math.min(client ? cores / 2 - 1 : cores / 2, room(cores, client) - 1), 0, 7);
     }
 
-    /** Falls at work and their helpers are no more than this together: many falls share out the cores by themselves. Less than the game has workers, so some are always left for the world. */
+    /**
+     * Falls at work and all who help them are no more than this together: many falls share out the cores by themselves. One core is left beside the server thread's for the game's workers, the collector and
+     * the disk: with that one taken too the server thread, on four cores, stood ready without a core for two ms more of every tick.
+     */
     public static int room() {
         return room(Runtime.getRuntime().availableProcessors(), FMLEnvironment.dist == Dist.CLIENT);
     }
 
     static int room(int cores, boolean client) {
-        return cores - (client ? 2 : 1);
+        return Math.max(0, cores - (client ? 3 : 2));
     }
 
     /**
@@ -59,7 +62,7 @@ public final class Cores {
      * draws. Never fewer than the laws have, or a fall on a small machine would be late.
      */
     static int most(int cores, boolean client) {
-        return Math.max(laws(cores), cores - (client ? 3 : 2));
+        return Math.max(laws(cores), room(cores, client));
     }
 
     /** A pool of so many threads, in the order the work comes. */

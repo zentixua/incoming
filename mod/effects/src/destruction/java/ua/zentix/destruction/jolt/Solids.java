@@ -387,7 +387,12 @@ public final class Solids implements Motion {
         }
         most = Math.max(most, sections.size());
         // for a few bodies the helpers would wake later than the work is done
-        physics.update(dt, 1, scratch, physics.getNumBodies() - sections.size() > MANY && Split.may() ? shared() : alone);
+        boolean lent = physics.getNumBodies() - sections.size() > MANY && Split.lend();
+        try {
+            physics.update(dt, 1, scratch, lent ? shared() : alone);
+        } finally {
+            if (lent) Split.back();
+        }
         tick++;
     }
 

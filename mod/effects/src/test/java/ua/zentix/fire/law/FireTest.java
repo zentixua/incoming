@@ -360,6 +360,25 @@ class FireTest {
         }
     }
 
+    /** Blocks round large rooms change all the time, so each search reads all of them anew: those read before are let go of as fast. */
+    @Test
+    void roomsReadAnewDoNotPileUp() {
+        Yard y = new Yard();
+        for (int r = 0; r < 8; r++) for (int x = 0; x < 32; x++) for (int z = 0; z < 32; z++) for (int h = 0; h < 6; h++)
+            if (x == 0 || x == 31 || z == 0 || z == 31 || h == 0 || h == 5) y.put(r * 40 + x, h, z, Stuff.STONE);
+        Fire f = y.start(1);
+        for (int r = 0; r < 8; r++) {
+            y.put(r * 40 + 5, 1, 5, Stuff.LOG);
+            f.light(r * 40 + 5, 1, 5, 0);
+        }
+        for (int i = 0; i < 120; i++) {
+            for (int r = 0; r < 8; r++) y.put(r * 40, 2, 9, i % 2 == 0 ? Stuff.BOARDS : Stuff.STONE);
+            f.step(.5);
+        }
+        int all = 8 * (30 * 30 * 4 - 1);
+        assertTrue(f.kept() >= all && f.kept() < 1.5 * all, f.kept() + " places kept of " + all);
+    }
+
     @Test
     void fireGoesAlongWithAPiece() {
         Yard y = new Yard().put(0, 5, 0, Stuff.LOG).put(9, 0, 0, Stuff.BOARDS);

@@ -57,5 +57,5 @@ void main() {
         vec3 p = vec3(c) + .5; p[a] -= .5; u[a] = wind(pos(bi, p), CELL[br[bi].org.w])[a]; b = br[bi].par;
         if (b >= 0) { p = upf(bi, p); if (locate(b, p)) u[a] = over(U, A, b, p, a, CELL[br[bi].org.w]); }
     }
-    imageStore(M, tex(bi, c), m); imageStore(M2, tex(bi, c), m2); imageStore(V, tex(bi, c), unrounded(u, tex(bi, c))); imageStore(P, tex(bi, c), vec4(0));
+    imageStore(M, tex(bi, c), unrounded(m, tex(bi, c))); imageStore(M2, tex(bi, c), unrounded(m2, tex(bi, c))); imageStore(V, tex(bi, c), unrounded(u, tex(bi, c))); imageStore(P, tex(bi, c), vec4(0));
 }
