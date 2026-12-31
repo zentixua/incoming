@@ -106,6 +106,23 @@ class MatterBlocksTest {
         assertEquals(1, in.size()); assertEquals(300, in.getFirst().age()); assertTrue(in.getFirst().aside());
     }
 
+    /**
+     * A charge has room for its smoke, or it waits: 100 t in a nook gave it all to one cell, which holds a hundredth of it. What the game sets off every day has room at once, in the field, in a house, in a cave.
+     */
+    @Test
+    void aBurstNeedsRoom() {
+        // by a cube root of the charge: smoke, dust, heat; with fuel the heat of 23 times its weight in TNT
+        java.util.function.DoubleFunction<Amounts> tnt = kg -> Amounts.matter(55 * kg, 83 * kg, 6 * kg, 0).plus(new Amounts(0, 0, 0, 0, 24 * kg, 36 * kg, 5 * kg, 0, 0, 0, 0)); Amounts shahed = tnt.apply(50).plus(Amounts.heat(22.5 * 3e7)), cruise = tnt.apply(250).plus(Amounts.heat(300 * 3e7)), great = tnt.apply(96_000);
+        MatterBlocks field = blocks((x, y, z) -> y < 0), nook = blocks((x, y, z) -> x != 0 || y != 0 || z != 0), cave = blocks((x, y, z) -> Math.max(Math.abs(x), Math.abs(z)) > 3 || y < 0 || y > 5), pit = blocks((x, y, z) -> y < 0 && Math.hypot(x, z) + Math.abs(y) > 28);
+        assertEquals(MatterBlocks.WAYS, nook.walls(.6, .5, .6), "its own ceiling is a wall"); assertEquals(1, nook.room(.5, .5, .5, 50, 1e9), .9);
+        for (Amounts a : List.of(Amounts.NONE, tnt.apply(19.2), shahed, cruise, tnt.apply(2423), great)) assertEquals(1, Release.room(field, .5, .06, .5, a), "a field, " + a);
+        for (MatterBlocks b : List.of(blocks(MatterBlocksTest::room), cave)) for (Amounts a : List.of(tnt.apply(19.2), shahed, cruise)) assertEquals(1, Release.room(b, .5, .06, .5, a), "a room, " + a);
+        assertEquals(1, Release.room(nook, .5, .06, .5, tnt.apply(19.2)), "one TNT in obsidian");
+        assertTrue(Release.room(nook, .5, .06, .5, great) < 2e-3); assertTrue(Release.room(nook, .5, .5, .5, great) < 2e-3); assertTrue(Release.room(cave, .5, .06, .5, great) < .4);
+        assertEquals(1, Release.room(pit, .5, -20, .5, great), "the crater has opened");
+        double before = 1; for (double kg = 1; kg < 1e6; kg *= 2) { double now = Release.room(cave, .5, .06, .5, tnt.apply(kg)); assertTrue(now <= before, "of more less has room"); before = now; }
+    }
+
     /** Through a door goes what a door lets through, the rest waits, and none is lost; a fire's gas does not notice. */
     @Test
     void aDoorLetsLittleGasOut() {

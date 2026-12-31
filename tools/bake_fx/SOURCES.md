@@ -59,3 +59,8 @@ a separate Python (`VDB_PYTHON`, with OpenVDB's `openvdb` or a distribution's `p
 the atlas keeps its emitted light rather than that light over its opacity, with one exposure for all frames (its 90th
 brightness where flame is seen at 0.60 white, presentation). Rendered on the CPU: 32 frames at 256² and 64 samples took
 9 minutes on four cores.
+
+# Eddies of a rising cloud: source and reproduction
+
+`mod/matter/src/main/resources/assets/matter/eddies.bin` is made by our own solver, from nothing else: `uv run tools/bake_fx/eddies.py <out folder>` (three minutes on four cores), then copy the file. What it solves and how it is
+written: the script's header; what reads it: `eddies.glsl`. `eddies.png` beside it shows the ball itself, to look at before the file is taken.
