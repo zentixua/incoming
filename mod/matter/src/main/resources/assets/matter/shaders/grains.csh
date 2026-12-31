@@ -74,7 +74,7 @@ bool go(uint i, bool wakes) {
             vec3 w_ = field(k, a); float speed = ran(k, r), when = comes(way, speed, w_, th.z); if (WAGE[k].x >= when || WAGE[k].y < when) continue;
             int kind; vec4 l = ground(k, a, kind); if (l.y + l.z <= 0.) continue;
             // where the bank reaches down into a valley they lie as thick, each for so much more of it
-            float law_ = max(filled(1e6, th.z, w_), .5), under_, level_; { vec2 lies_ = lands(k, a); level_ = lies_.x; under_ = under(th.z, lies_); } float all_ = tall(law_, level_, l.x, under_), thick = gives(under_) * max(all_ / law_, VEIL);
+            float law_ = max(filled(1e6, th.z, w_), .5); vec2 lies_ = lands(k, a), under_ = under(th.z, lies_); float level_ = lies_.x, all_ = tall(law_, level_, l.x, under_), thick = gives(law_, level_, l.x, under_) * max(all_ / law_, VEIL);
             // its lump is that of the place it will have on the crest: by its height of now all of them would lie flat at the foot
             vec2 z = lying(a, k); p = vec3(at.x, l.x + up * all_, at.y); weight = clamp(64. * thick * clump(p, z, up, th.z, WINDOW.w) * shreds(p, z, up, th.z, WINDOW.w), 1., 255.);
             p.y = l.x + up * tall(filled((WAGE[k].y - when) * speed, th.z, w_), level_, l.x, under_);
