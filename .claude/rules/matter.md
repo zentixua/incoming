@@ -78,7 +78,7 @@ A product of its own in this repository, Incoming its first user: a fault has on
   cells of 2 m ends 18 % higher; the rest on coarse cells. These frames do not count for the size of the cells (`MatterCost`). One young strike makes the
   whole step fine. Fine steps go on only while they run `PACE` times faster than the clock (`keepsUp`), and its frames take as many steps as `Load` lets them (at 250 ms `GpuWatch` coarsens the matter): a card that cannot catch up gets the coarse past,
   and one that is `hopeless` even so lets it go and gives only what is left of the events. The live height depends on the eye's distance (300 m against 90: 6 % at 15 s); the first matter waits up to `PATIENCE` for the chunks.
-- Every random choice comes from the event's seed: clients agree.
+- Every random choice comes from the event's seed: clients agree without messages.
 
 ## Ground
 - Heights come from `Land.top`, ours `DustTop.top`. The server never sends clients `MOTION_BLOCKING_NO_LEAVES`: reading it answers the world's bottom,
