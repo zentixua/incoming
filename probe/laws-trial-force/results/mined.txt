@@ -1,0 +1,14 @@
+the walls of a house mined out block by block, lowest course first, all round but the last corner; how many of the course were gone when the first block fell, and how many fell at the end
+  wooden hut           A: 27 in the course; every look proves anew: at 14, 159 fell; proven once, as built: at 12, 57 fell;
+  wooden hut           B: 27 in the course; every look proves anew: at 25, 148 fell; proven once, as built: at 24, 146 fell;
+  wooden hut           C: 27 in the course; every look proves anew: at 25, 148 fell; proven once, as built: at 24, 149 fell;
+  brick house 8x8      A: 28 in the course; every look proves anew: at 14, 176 fell; proven once, as built: at 12, 78 fell;
+  brick house 8x8      B: 28 in the course; every look proves anew: at 23, 176 fell; proven once, as built: at 20, 184 fell;
+  brick house 8x8      C: 28 in the course; every look proves anew: at 23, 181 fell; proven once, as built: at 20, 184 fell;
+  cottage              A: 35 in the course; every look proves anew: at 18, 260 fell; proven once, as built: at 9, 61 fell;
+  cottage              B: 35 in the course; every look proves anew: at 31, 260 fell; proven once, as built: at 31, 264 fell;
+  cottage              C: 35 in the course; every look proves anew: at 31, 264 fell; proven once, as built: at 31, 264 fell;
+  stone tower 7x7x38   A: 24 in the course; every look proves anew: at 11, 1013 fell; proven once, as built: at 8, 409 fell;
+  stone tower 7x7x38   B: 24 in the course; every look proves anew: at 15, 974 fell; proven once, as built: at 12, 1025 fell;
+  stone tower 7x7x38   C: 24 in the course; every look proves anew: at 18, 1019 fell; proven once, as built: at 12, 1025 fell;
+(mined: 5 s)

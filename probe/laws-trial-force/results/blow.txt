@@ -1,0 +1,12 @@
+log mast 12 high, 1 kN on every block along x; at rest the worst joint bears 0.556 of its strength; its own time by hand 218 ms
+  lasts   2 ms: 0.046 of the strength, 0.08 times the same force at rest; one mass on a spring by hand 0.06
+  lasts  10 ms: 0.205 of the strength, 0.37 times the same force at rest; one mass on a spring by hand 0.29
+  lasts  30 ms: 0.454 of the strength, 0.82 times the same force at rest; one mass on a spring by hand 0.84
+  lasts  60 ms: 0.819 of the strength, 1.47 times the same force at rest; one mass on a spring by hand 1.52
+  lasts 120 ms: 1.075 of the strength, 1.93 times the same force at rest; one mass on a spring by hand 2.00
+  lasts 500 ms: 1.097 of the strength, 1.97 times the same force at rest; one mass on a spring by hand 2.00
+  the same 20 N s on every block within  2 ms (10.0 kN): 0.668 of the strength
+  the same 20 N s on every block within 10 ms (2.0 kN): 0.410 of the strength
+  the same 20 N s on every block within 30 ms (0.7 kN): 0.286 of the strength
+bridge of 11 loses its middle pier: worst joint 0.048 with it, 0.203 without it at rest, 0.430 when it goes at once: 2.12 times
+(blow: 1 s)

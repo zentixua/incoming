@@ -1,0 +1,5 @@
+  tower, half of its foot, 0.30 of the strength: joints that give 1e-03: 998 1e-04: 998 1e-05: 998 1e-06: 998; joints that snap 1e-03: 998 1e-04: 998 1e-05: 998 1e-06: 998
+  bridge, a pier, 0.30 of the strength: joints that give 1e-03: 210 1e-04: 210 1e-05: 210 1e-06: 210; joints that snap 1e-03: 217 1e-04: 217 1e-05: 217 1e-06: 217
+  the same, 0.15 of the strength: joints that give 1e-03: 803 1e-04: 624 1e-05: 624 1e-06: 624; joints that snap 1e-03: 908 1e-04: 908 1e-05: 908 1e-06: 908
+  five storeys, 4 posts of a corner, 0.30 of the strength: joints that give 1e-03: 503 1e-04: 493 1e-05: 493 1e-06: 493; joints that snap 1e-03: 636 1e-04: 636 1e-05: 636 1e-06: 636
+(exact: 55 s)

@@ -1,0 +1,7 @@
+ 11056 blocks, one gone,  6 blocks round it asked (at most 856): 6.9 ms, worst 27.6; any joint anywhere off by at most 0.0121 of its strength; its border took at most 0.13 of what was out of balance
+ 11056 blocks, one gone, 10 blocks round it asked (at most 2331): 20.1 ms, worst 23.9; any joint anywhere off by at most 0.0107 of its strength; its border took at most 0.05 of what was out of balance
+ 11056 blocks, one gone, 16 blocks round it asked (at most 5435): 46.6 ms, worst 67.8; any joint anywhere off by at most 0.0005 of its strength; its border took at most 0.01 of what was out of balance
+110560 blocks, one gone,  6 blocks round it asked (at most 807): 7.2 ms, worst 9.8; any joint anywhere off by at most 0.0477 of its strength; its border took at most 0.09 of what was out of balance
+110560 blocks, one gone, 10 blocks round it asked (at most 2703): 28.8 ms, worst 41.9; any joint anywhere off by at most 0.0159 of its strength; its border took at most 0.04 of what was out of balance
+110560 blocks, one gone, 16 blocks round it asked (at most 8957): 90.6 ms, worst 160.8; any joint anywhere off by at most 0.0063 of its strength; its border took at most 0.02 of what was out of balance
+(near: 41 s)

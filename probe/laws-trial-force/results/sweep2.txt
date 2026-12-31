@@ -1,0 +1,8 @@
+one event, the strength of everything changed: how many fall. A at its own strength; B at shares of ours
+  bridge, a pier                         937 stand after it | A: 232
+      B, joints give 2.5 to 10 times before they go, all at once: x0.15: 787; x0.30: 682; x0.50: 255; x0.70: 231; x1.00: 231;
+      B, joints give not at all before they go, all at once: x0.15: 867; x0.30: 469; x0.50: 469; x0.70: 448; x1.00: 231;
+      B, joints give 2.5 to 10 times before they go, the worst first: x0.15: 203; x0.30: 210; x0.50: 224; x0.70: 231; x1.00: 231;
+      B, joints give 1 to 2.5 times before they go, the worst first: x0.15: 203; x0.30: 217; x0.50: 224; x0.70: 231; x1.00: 231;
+      B, joints give not at all before they go, the worst first: x0.15: 336; x0.30: 217; x0.50: 224; x0.70: 231; x1.00: 231;
+(sweep: 8 s)
