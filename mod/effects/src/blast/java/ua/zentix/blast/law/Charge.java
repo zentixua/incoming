@@ -12,7 +12,8 @@ public final class Charge {
     public static final double PER_POWER = .3;
     /**
      * Stronger ones count as this, kg, for blocks, bodies, gas, sound and light alike: the laws look no further than a street. A power of 69 has it, or 5200 TNT that
-     * go off as one. Whoever adds charges together asks {@link #held}, so no part of a blast is of another charge than the rest.
+     * go off as one. Whoever adds charges together asks {@link #held}, so no part of a blast is of another charge than the rest. Only the push on
+     * lit TNT, items and carts is the game's, by its power.
      */
     public static final double MOST = 1e5;
     /** Part of the charge a solid surface beside it turns back: over ground 1.8 charges in all (TM 5-1300 has 1.7-1.8 on soil). */
