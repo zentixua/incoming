@@ -74,6 +74,7 @@ public final class TrialTown implements OneFront.Land {
 
     @Override
     public int high() {
-        return (int) (2 * hills) + 26;
+        // of the world, never of what is built: what stands somewhere else must not change what happens here
+        return 255;
     }
 }

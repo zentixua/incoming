@@ -59,6 +59,8 @@ public final class TrialBench {
             }
             case "house" -> house();
             case "gap" -> gap();
+            case "up" -> up();
+            case "bearing" -> bearing();
             case "steady" -> steady();
             case "jarrett" -> jarrett();
             case "seam" -> seam();
@@ -164,8 +166,8 @@ public final class TrialBench {
     /** The same charges at the same places by today's law of the ordinary explosion: the wave alone, no hole, no gas. */
     private static void small(boolean warm) {
         TrialTown town = new TrialTown(0, 1);
-        for (double kg : warm ? new double[]{19, 500} : new double[]{1, 19, 150, 500, 2000, 10000, 100000}) {
-            int n = warm ? 2 : kg > 1000 ? 4 : 8;
+        for (double kg : warm ? new double[]{19, 500} : new double[]{19, 500, 2000, 100000}) {
+            int n = warm ? 1 : 4;
             long broke = 0, ours = 0, both = 0;
             int[] lost = new int[3];
             double old = 0, now = 0, wide = 0;
@@ -284,6 +286,38 @@ public final class TrialBench {
                 if (c != ua.zentix.destruction.law.Stuff.AIR) of[c == GLASS ? 0 : c == wall && x == 0 ? 1 : c == wall ? 2 : 3]++;
             }
             say("HOUSE %-8s %4.0f kPa of %d/%d/%d/%d (panes/front/other walls/floors) %s", wall.name(), kpa, of[0], of[1], of[2], of[3], b);
+        }
+    }
+
+    /** Charges over the town: blocks within 48 m of the place below. */
+    private static void up() {
+        TrialTown town = new TrialTown(0, 1);
+        for (double t : new double[]{1, 100, 1e4}) {
+            StringBuilder b = new StringBuilder();
+            for (int h : new int[]{1, 30, 60, 90, 120, 200, 400}) {
+                double kg = 1000 * t;
+                b.append(' ').append(h).append(": ").append(all(town, 2, h, 11, kg, OneFront.reach(kg, false), 48).size());
+            }
+            say("UP %.0f t in free air, metres up: blocks%s", t, b);
+        }
+    }
+
+    /** The same boarded house 10 m behind the same rigid screen, an arc round the charge, on every bearing. */
+    private static void bearing() {
+        for (double t : new double[]{1, 10, 100}) for (int r : new int[]{30, 90}) {
+            StringBuilder b = new StringBuilder();
+            for (int g = 0; g <= 90; g += 15) {
+                double way = Math.toRadians(g);
+                Alone h = new Alone(12, p -> {
+                    double d = Math.hypot(p[0], p[2]), e = Math.atan2(p[2], p[0]) - way;
+                    return d >= r && d < r + 2 && p[1] < 12 && Math.abs(e) * r <= 10 ? FIRM : null;
+                });
+                OneFront f = new OneFront(h, 0, 0, 0, Shock.GROUND * 1000 * t, r + 40);
+                f.field((x, y, z, d) -> {});
+                int x = (int) Math.round((r + 10) * Math.cos(way)), z = (int) Math.round((r + 10) * Math.sin(way));
+                b.append(String.format(Locale.ROOT, " %d: %.2f/%.2f", g, f.share(x, 0, z, false), f.share(x, 0, z, true)));
+            }
+            say("BEARING %.0f t, a screen 20 wide and 12 high at %d m, 8 m behind it, degrees: peak/impulse%s", t, r, b);
         }
     }
 
@@ -432,13 +466,16 @@ public final class TrialBench {
         };
         for (double t : new double[]{1, 100, 1e4, 1e6}) {
             double kg = Shock.GROUND * 1000 * t;
-            int reach = OneFront.reach(kg, false), way = Math.min(reach * 2 / 3, 6000);
+            int reach = OneFront.reach(kg, false), way = Math.max(OneFront.N + 8, Math.min(reach / 3, 5000));
             OneFront a = new OneFront(town, 2, 0, 11, kg, reach), b = new OneFront(part, 2, 0, 11, kg, reach), c = new OneFront(town, 2, 0, 11, kg, reach);
             a.field((x, y, z, d) -> {});
             b.field((x, y, z, d) -> {});
             c.field((x, y, z, d) -> {});
-            long full = 0, half = 0, same = 0, late = 0, sameLate = 0, n = 0, order = 0;
-            for (int cx = way >> 4; n < 200 && cx < reach >> 4; cx++) if (Math.floorMod(cx, 8) < 4) for (int cz = -6; cz <= 6; cz++) if (a.far(cx, cz)) {
+            long full = 0, half = 0, same = 0, late = 0, sameLate = 0, n = 0, ruins = 0, sameRuins = 0;
+            // the neighbours of a late chunk as the wave has left them
+            var gone = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+            for (int cx = (way >> 4) - 2; cx < (way >> 4) + 24; cx++) for (int cz = -8; cz <= 8; cz++) if (a.far(cx, cz)) a.chunk(cx, cz, (p, q, r, d) -> gone.add(key(p, q, r)));
+            for (int cx = way >> 4; cx < Math.min((way >> 4) + 20, (reach >> 4) + 1); cx++) if (Math.floorMod(cx, 8) < 4) for (int cz = -6; cz <= 6; cz++) if (a.far(cx, cz)) {
                 n++;
                 int x = cx, z = cz;
                 var f = set(to -> a.chunk(x, z, (p, q, r, d) -> to.accept(key(p, q, r))));
@@ -450,9 +487,32 @@ public final class TrialBench {
                 var g = set(to -> b.with(town).chunk(x, z, (p, q, r, d) -> to.accept(key(p, q, r))));
                 late += g.size();
                 for (long l : f) if (g.contains(l)) sameLate++;
-                if (!f.equals(set(to -> a.chunk(x, z, (p, q, r, d) -> to.accept(key(p, q, r)))))) order++;
+                OneFront.Land ruined = new OneFront.Land() {
+                    @Override
+                    public ua.zentix.destruction.law.Stuff at(int p, int q, int r) {
+                        return (p >> 4 != x || r >> 4 != z) && gone.contains(key(p, q, r)) ? ua.zentix.destruction.law.Stuff.AIR : town.at(p, q, r);
+                    }
+
+                    @Override
+                    public int top(int p, int r) {
+                        return town.top(p, r);
+                    }
+
+                    @Override
+                    public int low() {
+                        return town.low();
+                    }
+
+                    @Override
+                    public int high() {
+                        return town.high();
+                    }
+                };
+                var e = set(to -> b.with(ruined).chunk(x, z, (p, q, r, d) -> to.accept(key(p, q, r))));
+                ruins += e.size();
+                for (long l : f) if (e.contains(l)) sameRuins++;
             }
-            say("HALF %9.0f t, %d chunks from %d m on: all in memory %d blocks; every other four chunks missing %d, the same %d; the missing ones come later, the fields stay %d, the same %d; a second answer that differs: %d chunks", t, n, way, full, half, same, late, sameLate, order);
+            say("HALF %9.0f t, %d chunks from %d m on: all in memory %d blocks; every other four chunks missing %d, the same %d; the missing ones come later, the fields stay %d, the same %d; worked late among neighbours the wave has already broken %d, the same %d", t, n, way, full, half, same, late, sameLate, ruins, sameRuins);
         }
     }
 
@@ -461,7 +521,7 @@ public final class TrialBench {
     private static void many() {
         // charges that overlap as a salvo's do
         TrialTown town = new TrialTown(0, 1);
-        for (int pass = 0; pass < 2; pass++) for (double kg : new double[]{19, 500, 1e5}) {
+        for (int pass = 0; pass < 2; pass++) for (double kg : new double[]{19, 500}) {
             double w = kg * Shock.GROUND;
             int reach = OneFront.reach(w, false);
             var chunks = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<List<OneFront>>();

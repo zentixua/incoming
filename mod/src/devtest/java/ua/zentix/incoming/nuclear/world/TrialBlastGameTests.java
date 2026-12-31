@@ -42,8 +42,35 @@ import ua.zentix.incoming.trial.OneFront;
 public final class TrialBlastGameTests {
     private TrialBlastGameTests() {}
 
-    /** Share of a nuclear yield that is in its wave as in the wave of so much TNT (Kinney-Graham against Brode, 0.34 to 100 psi: 0.41 to 0.70). */
+    /** Share of a nuclear yield that is in its wave as in the wave of so much TNT (Kinney-Graham against Brode, 0.34 to 100 psi: 0.41 to 0.70): what the nuke's planner is given for TNT. */
     private static final double NUCLEAR = .55;
+
+    /** What the causes bring: TNT on the ground, or a nuclear burst there with its own pressure and its own longer push. The front does not know which. */
+    private static OneFront.Wave tnt(double tonnes) {
+        return OneFront.Wave.tnt(Shock.GROUND * 1000 * tonnes);
+    }
+
+    private static OneFront.Wave nuclear(double tonnes) {
+        double kt = tonnes / 1000;
+        return new OneFront.Wave() {
+            @Override
+            public double peak(double r) {
+                return 6895 * ua.zentix.incoming.nuclear.model.HobBlast.psi(r, 0, kt);
+            }
+
+            @Override
+            public double impulse(double r) {
+                return peak(r) * ua.zentix.incoming.nuclear.model.BlastModel.positivePhaseSeconds(r, kt) / 2;
+            }
+        };
+    }
+
+    /** When the front of a wave comes to every metre, s. */
+    private static float[] arrival(OneFront.Wave w, int metres) {
+        float[] at = new float[metres + 1];
+        for (int m = 1; m <= metres; m++) at[m] = (float) (at[m - 1] + 1 / Shock.front(w.peak(m - .5)));
+        return at;
+    }
 
     /** The city as its snapshots have it: any thread. */
     private static final class Shots implements OneFront.Land {
@@ -51,12 +78,13 @@ public final class TrialBlastGameTests {
         private final ConcurrentHashMap<Long, Stuff[]> sections = new ConcurrentHashMap<>();
         private final ThreadLocal<Object[]> last = ThreadLocal.withInitial(() -> new Object[]{Long.MIN_VALUE, null});
         private Blast.PropsView view;
-        private int low = 60, high = 0;
+        private int low = 60;
+        /** Of the world, not of what is built in it: a mast far off must change nothing here. */
+        private int high = 319;
 
         void take(LevelChunk c) {
             ChunkShot s = ChunkShot.take(c, null, null);
             shots.put(c.getPos().toLong(), s);
-            for (int t : s.surface) high = Math.max(high, t);
         }
 
         @Override
@@ -144,8 +172,10 @@ public final class TrialBlastGameTests {
         for (int pass = 0; pass < 2; pass++) for (double[] b : bursts) {
             int away = (int) b[0];
             Vec3 at = new Vec3(mx + away + .5, 65.5, mz + .5);
-            // TNT for the small, the nuclear share for the large: both by the pressure they give
-            double kg = Shock.GROUND * 1000 * b[1] * (b[1] >= 1e4 ? NUCLEAR : 1), kt = b[1] >= 1e4 ? b[1] / 1000 : b[1] / 1000 / NUCLEAR;
+            // the list says whose it is: TNT in the city, nuclear bursts afar
+            boolean nuclear = away > 0;
+            OneFront.Wave wave0 = nuclear ? nuclear(b[1]) : tnt(b[1]);
+            double kt = nuclear ? b[1] / 1000 : b[1] / 1000 / NUCLEAR;
             Detonation d = burst(900 + away, at, kt, level.getGameTime());
             RuinContext ctx = new RuinContext(level, d);
             LongOpenHashSet nuke = new LongOpenHashSet(), one = new LongOpenHashSet(), wave = new LongOpenHashSet();
@@ -163,7 +193,7 @@ public final class TrialBlastGameTests {
                 tc += System.nanoTime() - s;
             }
             long s = System.nanoTime();
-            OneFront front = new OneFront(land, mx + away, 65, mz, kg, OneFront.reach(kg, true));
+            OneFront front = new OneFront(land, mx + away, 65, mz, wave0, OneFront.reach(wave0, true));
             OneFront.Out out = (x, y, z, m) -> {
                 if (Math.abs((x >> 4) - mid.x) <= r && Math.abs((z >> 4) - mid.z) <= r) one.add(BlockPos.asLong(x, y, z));
             };
@@ -180,7 +210,7 @@ public final class TrialBlastGameTests {
             if (away == 0) {
                 ua.zentix.blast.law.Wave w = new ua.zentix.blast.law.Wave();
                 s = System.nanoTime();
-                w.run(land, mx + .5, 65.5, mz + .5, kg, null, (x, y, z, t, vx, vy, vz) -> wave.add(BlockPos.asLong(x, y, z)));
+                w.run(land, mx + .5, 65.5, mz + .5, Shock.GROUND * 1000 * b[1], null, (x, y, z, t, vx, vy, vz) -> wave.add(BlockPos.asLong(x, y, z)));
                 tw = (System.nanoTime() - s) / 1e6;
                 w.free();
             }
@@ -225,8 +255,8 @@ public final class TrialBlastGameTests {
         ServerLevel level = h.getLevel();
         int r = 12;
         ChunkPos mid = city(level, r + 1, 5, 95_000);
-        // {tonnes, blocks from the middle, half of the chunks unknown, charges}
-        double[][] runs = {{1e4, 700, 0, 1}, {1e4, 700, 1, 1}, {1e6, 3000, 0, 1}, {100, 0, 0, 1}, {1, 0, 0, 1}, {.02, 0, 0, 1}, {.02, 0, 0, 100}, {1, 0, 0, 20}};
+        // {tonnes, blocks from the middle, half of the chunks unknown, charges, nuclear}
+        double[][] runs = {{1e4, 700, 0, 1, 1}, {1e4, 700, 1, 1, 1}, {1e6, 3000, 0, 1, 1}, {100, 0, 0, 1, 0}, {1, 0, 0, 1, 0}, {.02, 0, 0, 1, 0}, {.02, 0, 0, 100, 0}, {1, 0, 0, 20, 0}};
         RealTicks ticks = RealTicks.install();
         StrikeGameTests.afterTest(h, ticks::remove);
         int threads = Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
@@ -288,8 +318,8 @@ public final class TrialBlastGameTests {
             began = level.getGameTime();
             Shots land = new Shots();
             int charges = (int) of[3], x0 = mid.getMiddleBlockX() + (int) of[1], z0 = mid.getMiddleBlockZ();
-            double kg = Shock.GROUND * 1000 * of[0] * (of[0] >= 1e4 ? NUCLEAR : 1);
-            int reach = OneFront.reach(kg, true);
+            OneFront.Wave wave = of[4] > 0 ? nuclear(of[0]) : tnt(of[0]);
+            int reach = OneFront.reach(wave, true);
             List<LevelChunk> near = new ArrayList<>();
             for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
                 LevelChunk c = level.getChunk(mid.x + x, mid.z + z);
@@ -301,7 +331,7 @@ public final class TrialBlastGameTests {
             for (LevelChunk c : near) land.take(c);
             land.view = Blast.publish();
             snapshot = (System.nanoTime() - t) / 1e6;
-            float[] arrival = Shock.arrival(reach + 400, kg);
+            float[] arrival = arrival(wave, reach + 400);
             for (LevelChunk c : near) {
                 double d = Double.MAX_VALUE;
                 for (int i = 0; i < charges; i++) d = Math.min(d, Math.hypot(c.getPos().getMiddleBlockX() - x0 - place(i, charges, true), c.getPos().getMiddleBlockZ() - z0 - place(i, charges, false)));
@@ -316,7 +346,7 @@ public final class TrialBlastGameTests {
             for (int i = 0; i < charges; i++) {
                 int n = i;
                 pool.execute(() -> guard(() -> {
-                    fronts[n] = new OneFront(land, x0 + place(n, charges, true), 65, z0 + place(n, charges, false), kg, reach);
+                    fronts[n] = new OneFront(land, x0 + place(n, charges, true), 65, z0 + place(n, charges, false), wave, reach);
                     fronts[n].field(out);
                     if (left.decrementAndGet() > 0) return;
                     fields = (System.nanoTime() - t1) / 1e6;
