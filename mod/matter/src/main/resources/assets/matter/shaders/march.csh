@@ -108,9 +108,9 @@ const float HELD = 8.;
 // comes, towards the sky in the shade, a slope over NEAR_ of a cell and not from knob to knob: a place a knob away is another knob, and light and shade fell in patches, as on cotton wool.
 // Only the bottom of a crease is dark, from DEEP down. Slope and crease go by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and their light and shade were a fur on every knob. In turn: how fast a slope takes light, how much of the sun's and of the sky's it takes, sunlight and skylight that a crease loses.
 const float ROUND = 1., TURNED = .9, NEAR_ = .3, DEEP = .4, CREASE = 5., DIM = 1.5;
-// The great lobes of the cloud are in its gas, and by the slope of the drawn knobs alone nothing lit them: that light is as strong on a small knob as on a great one (a slope has no size), so the face was one even field of them, the "brain",
-// whatever the gas did under it. So the light goes by the slope of the gas first, by the cells twice as wide, over BODY_ of a cell towards the light, as strong as LOBE, and by the knobs' only a GRAIN of what it was.
-const float LOBE = 1.6, GRAIN = .12, BODY_ = 1.2;
+// A slope has no size, so by it a small knob takes as much light and shade as a great one, and the face was one even field of them, the "brain", whatever the gas did under it. The gas's own lobes are lit by the nodes (light.csh, FACES): of the
+// knobs' light a GRAIN is left on them (est., by the sizes of light and shade on film of Plumbbob).
+const float GRAIN = .12;
 // FULL: a cell through which so much optical depth lies is full, however much denser its neighbours are. By their share alone gas that nobody sees through was cut away beside a dense stem, and the stem to half its width.
 // So it is with a wave's dust: its billows are as wide as it is thick, and they cut it through to the ground.
 const float FULL = 3.;
@@ -558,9 +558,6 @@ void main() {
                 { float n1 = billow(x0 + to, wa, size_, foot(mid)); more = (broken(e, fl.w, n1, got, k) - e) * min(deep_ * 1.6, HELD / fl.w);
 #ifdef VAST
                   slope = GRAIN * SLOPE * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5);
-#ifndef FRONT
-                  if (vast > 0. && br[h].par >= 0) { int up_ = br[h].par; vec3 c_ = cellsOf(up_, held - fl.xyz * age), g_ = c_ + to * (BODY_ / NEAR_) / CELL[br[up_].org.w]; float e1 = cellAt(up_, clamp(g_, -.5, 16.5), high, far_).w, e2 = cellAt(up_, c_, high, far_).w; READ(2); slope += LOBE * (e1 - e2) / (e1 + e2 + 1e-6); }
-#endif
                   slope *= vast / (1. + abs(slope)); more *= 1. - vast;
 #endif
                   more *= FOLD / (FOLD + abs(more)); }
