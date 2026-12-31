@@ -249,7 +249,7 @@ public final class MatterEngine {
         live = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 32L, GL15C.GL_DYNAMIC_COPY); touch = new Touch(grid.slots); costs.open();
         found = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * STAT * 4L + ACCOUNT, GL15C.GL_DYNAMIC_COPY); answer = BufferUtils.createByteBuffer(grid.slots * STAT * 4 + ACCOUNT);
         lifted = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, ACCOUNT, GL15C.GL_DYNAMIC_COPY); kept = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * KEPT, GL15C.GL_DYNAMIC_COPY); clean(); mark();
-        constants();
+        constants(); eddies = Eddies.volume();
         picture = new MatterPicture(this); waves.noise = picture.noise(); MatterGl.unstock(); MatterGl.check("the matter of " + grid.slots + " bricks");
     }
 
@@ -361,7 +361,7 @@ public final class MatterEngine {
     /** Frees everything on the GPU, and lets go of the blocks it asked for: another engine may go on with the same provider. */
     public void close() {
         grid.release();
-        MatterGl.free(u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare, edges, live, found, lifted, kept); touch.close(); waves.close(); bodies.close(); picture.close(); costs.close();
+        MatterGl.free(eddies, u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare, edges, live, found, lifted, kept); touch.close(); waves.close(); bodies.close(); picture.close(); costs.close();
         for (Reading r : readings) r.answer.free();
         stream.close();
     }
@@ -537,8 +537,10 @@ public final class MatterEngine {
     public float[] lobes = {};
     /** Which way the lobes of each stand, radians: no two clouds have the same. */
     public float[] turns = {};
-    /** How far the small lobes of each have come, 0 to 1: its source says it, for they come as its fire goes out ({@link Matter.Event#vast(java.util.function.DoubleFunction, java.util.function.DoubleUnaryOperator, java.util.function.DoubleUnaryOperator)}). */
-    public float[] smalls = {};
+    /** How far the eddies of each have come, 0 to 1 ({@code eddies.glsl}): its source says it, for they come as its fire goes out ({@link Matter.Event#vast(java.util.function.DoubleFunction, java.util.function.DoubleUnaryOperator, java.util.function.DoubleUnaryOperator)}). */
+    public float[] swirls = {};
+    /** By how many of its radii each has risen, which is the time its eddies go by. */
+    public float[] risen = {};
     /** The same for how far each has drawn out the gas under it, 0 to 1 ({@link #drawn}). */
     float[] draws = {};
     /** The ground each stands over, m. */
@@ -547,19 +549,19 @@ public final class MatterEngine {
     /**
      * {@link #lobes} of a body that is {@code body} at an age: from its first rise on, whole once it has risen by its radius and a fifth, each stretch
      * of the way over the radius it had there: a great cloud widens as fast as it rises, and by its last radius alone it never came apart. From one and a half radii to three they go:
-     * a burning ball is torn into great masses, the grown cap is round again (est., by film of Fizeau at 4 and at 15 s), with {@link #smalls} over it.
+     * a burning ball is torn into great masses, the grown cap is broken by its {@link #swirls} (est., by film of Fizeau at 4 and at 15 s).
      */
     public static float lobes(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age) {
         double radii = risen(body, age); return (float) (smooth(radii / 1.2) * (1 - smooth((radii - 1.5) / 1.5)));
     }
 
-    /** {@link #lobes} of a body whose small lobes have come so far: these take their place, whatever the yield. By the way risen alone the great ones of 1 kt and of 1 Mt stayed whole under them, and the two together stood out by half a radius. */
-    static float great(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age, float small) { return lobes(body, age) * (1 - small); }
+    /** {@link #lobes} of a body whose eddies have come so far: these take their place, whatever the yield. By the way risen alone the great ones of 1 kt and of 1 Mt stayed whole under them, and the two together stood out by half a radius. */
+    static float great(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age, float swirl) { return lobes(body, age) * (1 - swirl); }
 
     private static double smooth(double x) { x = Math.clamp(x, 0., 1.); return x * x * (3 - 2 * x); }
 
     /** By how many of its radii a body has risen by an age, each stretch of the way over the radius it had there. */
-    private static double risen(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age) {
+    static double risen(java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> body, double age) {
         if (body.apply(Math.max(age, 0)).radius() <= 0) return 0;
         double radii = 0; ua.zentix.matter.source.Shape from = null;
         for (int i = 0; i <= 24; i++) {
@@ -572,7 +574,7 @@ public final class MatterEngine {
 
     /** Gives a program the uniforms of lobes.glsl. */
     void lobes(MatterGl.Program p) {
-        p.f4("PARTS", of(lobes, 0), of(lobes, 1), of(lobes, 2), of(lobes, 3)); p.f4("TURNS", of(turns, 0), of(turns, 1), of(turns, 2), of(turns, 3)); p.f4("SMALLS", of(smalls, 0), of(smalls, 1), of(smalls, 2), of(smalls, 3)); org.lwjgl.opengl.GL20C.glUniform4fv(p.at("ROLL"), roll());
+        p.f4("PARTS", of(lobes, 0), of(lobes, 1), of(lobes, 2), of(lobes, 3)); p.f4("TURNS", of(turns, 0), of(turns, 1), of(turns, 2), of(turns, 3)); org.lwjgl.opengl.GL20C.glUniform4fv(p.at("ROLL"), roll());
     }
 
     /**
@@ -588,16 +590,18 @@ public final class MatterEngine {
     /** presentation: this share of the height: its lumps are two and a half times as long as wide; at .75 longer than on film. */
     private static final float DRAWN = .62f;
 
+    private final int eddies;
+
     /** Fastest air, m/s, that the law of the clouds which rise as one ring has asked for of late: as fast as that it is no fault ({@link Runaway}). */
     private double lawful;
 
     /**
      * What {@code roll} of force.csh asks of the air of such clouds at most, m/s, by their {@link #rolls}: on the axis two and a half times the rise, over it what is drawn in from behind, and the widening of a ball still young. The rise of 300 kt
-     * is 134 m/s ten seconds after the burst, its axis so 415: faster than sound, and no fault. A tenth more for its lobes and the rounding (est.).
+     * is 134 m/s ten seconds after the burst, its axis so 415: faster than sound, and no fault. Its eddies go as fast again as it rises, few faster; a tenth more for its lobes and the rounding (est.).
      */
-    static double asks(float[] rolls) {
+    static double asks(float[] rolls, float[] swirls) {
         double most = 0;
-        for (int i = 0; i < Math.min(rolls.length / 4, MOVED); i++) { double rise = rolls[4 * i + 1]; if (rise > 0) most = Math.max(most, rise * (2.5 + Math.min(4.8, Math.max(320 / rise - 2.5, .6))) + Math.max(Math.max(rolls[4 * i], rolls[4 * i + 2]), 0)); }
+        for (int i = 0; i < Math.min(rolls.length / 4, MOVED); i++) { double rise = rolls[4 * i + 1]; if (rise > 0) most = Math.max(most, rise * (2.5 + of(swirls, i) + Math.min(4.8, Math.max(320 / rise - 2.5, .6))) + Math.max(Math.max(rolls[4 * i], rolls[4 * i + 2]), 0)); }
         return 1.1 * most;
     }
 
@@ -1064,7 +1068,7 @@ public final class MatterEngine {
         for (Release r : now) givers.add(r); waves.tell(givers, end, blocks); gaze();
         picture.grains.comes(waves);
         double left = Math.exp(-dt / THROWN); thrown *= left; heavy *= left; for (Release r : now) { double g = r.amounts().grains(); thrown += g; heavy += g * r.dust().heavy(); }
-        lawful = Math.max(asks(rolls), lawful * Math.exp(-dt));       // what it set going goes on for a second or so (est.)
+        lawful = Math.max(asks(rolls, swirls), lawful * Math.exp(-dt));       // what it set going goes on for a second or so (est.)
         double[] of = new double[now.size()];
         double own = 0; for (int i = 0; i < of.length; i++) { own = Math.max(own, of[i] = parts(now.get(i), dt)); if (of[i] > 1) { driven = end + CALMS; if (MatterGrid.ACROSS[levelFor(now.get(i))] <= SMALL) thrownSmall = end; } }
         own = Math.max(own, bodies.parts(grid, time, dt)); hard = Math.max(hard, own); parts = (shared ? own : hard) / dt;
@@ -1378,7 +1382,7 @@ public final class MatterEngine {
         aprons(phi, 1);
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
-        force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); lobes(force);
+        force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); lobes(force); force.f4("SWIRLS", of(swirls, 0), of(swirls, 1), of(swirls, 2), of(swirls, 3)); force.f4("RISEN", of(risen, 0), of(risen, 1), of(risen, 2), of(risen, 3)); MatterGl.read(5, eddies);
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); ends(force, total * 2); over(force, 8); if (mixed != law.stirred) { mixed = law.stirred; MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); }
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); push.use(); ends(push, touch.groups()); touched(push); }
         if (waves.throwing(time)) { hurl.use(); waves.use(hurl, time, time + next); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.read(0, u1); MatterGl.read(1, a); MatterGl.read(2, m); ends(hurl, total * 2); over(hurl, 8); }
