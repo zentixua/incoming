@@ -359,7 +359,7 @@ public final class FireGameTests {
     public static void aFireBurnsWithNoThreadToSpare(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         CountDownLatch busy = new CountDownLatch(1);
-        for (int i = 0; i < Cores.laws(); i++) WorkBudget.background(() -> {
+        for (int i = 0; i < Cores.laws(); i++) WorkBudget.background("fire", () -> {
             try {
                 return busy.await(60, TimeUnit.SECONDS);
             } catch (InterruptedException e) {

@@ -2,6 +2,7 @@ package ua.zentix.lab;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.regex.Pattern;
 import net.minecraft.gametest.framework.GameTestServer;
 import net.minecraft.gametest.framework.TestFunction;
@@ -10,6 +11,8 @@ import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import ua.zentix.base.Base;
+import ua.zentix.base.inside.Lanes;
+import ua.zentix.sandbox.TestClock;
 
 /**
  * Which tests {@code gradlew runPartsTest} takes: {@code -PpartsOnly=<regex>} those whose name matches (none: all), {@code -PpartsRepeat=N} each of them N times in
@@ -21,6 +24,7 @@ public final class Repeats {
 
     public Repeats() {
         NeoForge.EVENT_BUS.addListener(Repeats::select);
+        TestClock.keep((ThreadPoolExecutor) Lanes.LAWS);
     }
 
     private static void select(ServerAboutToStartEvent e) {
