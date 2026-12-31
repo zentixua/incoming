@@ -251,8 +251,8 @@ The last layer under a slab that lands on a floor (1.4 % of the hall's smoke) ha
 - **Tiles.** The box round all the matter is most of the frame even when the cloud is a twentieth of it. So the bricks that hold something are laid on tiles of 16 pixels first
   (`tiles.csh`), and rays of the other tiles end at once; the rays mark the tiles where they met enough to be seen (over .001 of cover), and joining with the past, the wide window and
   the lookup at full size run only there and beside.
-- **Detail below the cell:** noise carried by the flow (texture coordinates moved with the gas, phases renewed in
-  turn, sooner where the flow tears: Max and Becker 1995; Neyret 2003), its strength by the flow's own shear, so calm haze stays smooth. It only
+- **Detail below the cell:** noise that belongs to parcels of the gas and is never begun again (after Lagrangian texture advection,
+  Yu, Neyret et al. 2010; `docs/design/matter/picture.md`), its strength by the flow's own shear, so calm haze stays smooth. It only
   redistributes matter inside a cell.
 - **Light:** the sun's optical depth and the sky's openness are swept on a grid of two cells when the matter moves, not
   per pixel; multiple scattering by octaves (Wrenninge 2013); fireballs, fires and flashes as lights inside the matter. Colour

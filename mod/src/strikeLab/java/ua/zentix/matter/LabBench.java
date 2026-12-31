@@ -37,7 +37,7 @@ final class LabBench {
     /**
      * The march and the front volume with each set of switches of {@code march=now,BOUND,BOUND+HID_.1}, on one state that stands still, in turn and
      * twice over (a card's clock moves), and how far each picture is from the first one's. The time shown is the middle between two solutions; {@code alone=1}: one
-     * alone, {@code since=} s after it. SAME: every ray sees the same solution; NOSHORT: no pair of phases that is renewed soon; NOFOLD: no shade of the detail on the way to the sun;
+     * alone, {@code since=} s after it. SAME: every ray sees the same solution; NOFOLD: no shade of the detail on the way to the sun;
      * PLAIN: no detail.
      */
     private static void marches(MatterLab lab, String scene, String name, Map<String, String> set) throws Exception {
