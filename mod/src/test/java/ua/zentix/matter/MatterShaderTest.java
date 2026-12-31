@@ -16,6 +16,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MatterShaderTest {
     private static final Pattern SAMPLER = Pattern.compile("(?:layout\\(binding = (\\d+)\\)\\s*)?uniform\\s+(u?sampler\\w+)\\s+(\\w+)");
 
+    /** Over what a half float holds a card writes infinity, the next step no number, and that spreads from cell to cell: smoke of 100 t in a nook in the rock was gone and the air ran for minutes. */
+    @Test
+    void noNumberIsMoreThanACellHolds() throws Exception {
+        String s = MatterGl.source("common.glsl"); assertTrue(s.contains("const float MOST_HALF = 65504.;"), "the most of a half float");
+        assertTrue(Pattern.compile("vec4 grain\\(vec4 x, uvec3 at\\) \\{.*clamp\\(r, -MOST_HALF, MOST_HALF\\), greaterThan\\(abs\\(r\\), vec4\\(MOST_HALF\\)\\)\\); }").matcher(s).find(), "what is rounded to half floats is bounded too");
+    }
+
     /**
      * Two kinds of samplers on one texture unit are an error of OpenGL (4.3 core, 7.10) that NVIDIA lets pass; Mesa gives both the same texture.
      * {@code GlKeep} puts back its {@code UNITS}.
@@ -39,13 +46,6 @@ class MatterShaderTest {
     }
 
     /** An image unit {@code GlKeep} does not put back is another mod's lost. */
-    /** Over what a half float holds a card writes infinity, the next step no number, and that spreads from cell to cell: smoke of 100 t in a nook in the rock was gone and the air ran for minutes. */
-    @Test
-    void noNumberIsMoreThanACellHolds() throws Exception {
-        String s = MatterGl.source("common.glsl"); assertTrue(s.contains("const float MOST_HALF = 65504.;"), "the most of a half float");
-        assertTrue(Pattern.compile("vec4 grain\\(vec4 x, uvec3 at\\) \\{.*return clamp\\(.*, -MOST_HALF, MOST_HALF\\); }").matcher(s).find(), "what is rounded to half floats is bounded too");
-    }
-
     @Test
     void imageUnitsArePutBack() throws Exception {
         for (File f : Objects.requireNonNull(new File(Objects.requireNonNull(MatterGl.class.getResource("/assets/matter/shaders")).toURI()).listFiles((d, n) -> n.endsWith("sh")))) {

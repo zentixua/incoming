@@ -78,19 +78,21 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     /** Less gas waiting than this, m³, is forgotten. */
     static final double NONE = 1;
 
-    /** Times the air's own that gas may be pressed into a place (est.): under more of it no wall holds, so there it is still opening. 250 kg in a room of 75 m³ are 15. */
-    static final double PRESSED = 16;
+    /**
+     * The most that what a burst has given may come to in the mean over the air its place sees, m² of any matter or m⁴/s² of heat a cubic metre: an eighth of what a cell can say (a half float, 65504), for it does not lie evenly (est.). A strike of
+     * 250 kg with its fuel in a room of 300 m³ comes to some 300, 96 t in the open crater to 100.
+     */
+    static final double DENSE = 65504 / 8.;
     /** So long after a burst its walls have gone or stay, s (est.): the server counts a strong charge beside its ticks and hands the blocks over as the front goes. */
     static final double OPENS = 1.5;
 
     /**
-     * How much of what a burst has made by now has room at its place, 0..1. Into a nook in the rock 100 t gave all their smoke, heat and push before a block of it was gone: a cell holds 65504 m² a cubic metre and no more, so all but a hundredth
-     * of the smoke was lost at once, and the air ran at 1700 to 10000 m/s for minutes. So nothing of it comes before there is room; what stays shut takes what it can hold.
-     *
-     * @param gas made so far, m³
+     * How much of what a burst has given by now has room at its place, 0..1. Into a nook in the rock 100 t gave all their smoke and heat before a block of it was gone: more than its cells can say, on a card infinity and then no number, which went on
+     * from cell to cell. All the smoke there was gone and the air ran at 1700 to 10000 m/s for minutes. So nothing of it comes before there is room; what stays shut takes what it can hold, and the rest is lost in the rock.
      */
-    static double room(MatterBlocks blocks, double x, double y, double z, double gas) {
-        double wants = gas / PRESSED; return wants <= NONE ? 1 : Math.min(blocks.room(x, y, z, Math.max(2 * Math.cbrt(gas), 1), wants) / wants, 1);
+    static double room(MatterBlocks blocks, double x, double y, double z, Amounts given) {
+        double wants = Math.max(Math.max(Math.max(given.soot(), given.fine()), Math.max(given.coarse(), given.mist())), Math.max(given.grains(), Math.abs(given.heat()))) / DENSE;
+        return wants <= NONE ? 1 : Math.min(blocks.room(x, y, z, Math.max(3 * Math.cbrt(wants), 1), wants) / wants, 1);
     }
 
     /**
