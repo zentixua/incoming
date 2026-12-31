@@ -10,22 +10,29 @@ import java.util.Arrays;
 final class Footing {
     private final Frame f;
     /** The bond towards the ground, -1 for what is held itself or by nothing. */
-    private final int[] by;
-    private final boolean[] lost;
+    private int[] by;
+    private boolean[] lost;
     /** Blocks looked at by the last call. */
     int asked;
 
     Footing(Frame f) {
         this.f = f;
-        by = new int[f.n];
-        lost = new boolean[f.n];
+        by = f.store.ints(f.n);
+        lost = f.store.marks(f.n);
+    }
+
+    /** {@link Frame#leave}. */
+    void leave() {
+        f.store.back(by, lost);
+        by = null;
+        lost = null;
     }
 
     /** From the beginning. What has no way to the ground, in the order of its numbers. */
     int[] all() {
-        Arrays.fill(by, -1);
-        Arrays.fill(lost, true);
-        IntArrayList q = new IntArrayList(f.n);
+        Arrays.fill(by, 0, f.n, -1);
+        Arrays.fill(lost, 0, f.n, true);
+        IntArrayList q = Scratch.own().list(0);
         for (int i = 0; i < f.n; i++) if (f.here[i] && f.fixed[i]) {
             lost[i] = false;
             q.add(i);

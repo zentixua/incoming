@@ -17,11 +17,11 @@ final class Reach {
     private final Frame f;
     /** What is slight, glass above all, holds too, a {@link #STEP} away. */
     private final boolean glass;
-    private final double[] share;
+    private double[] share;
     /** How far it is; {@link Integer#MAX_VALUE}: nothing holds it. */
-    final int[] way;
+    int[] way;
     /** The bond a block was come to by; of a step across the corner of a slab the first one, and the second, else -1. */
-    private final int[] by, over;
+    private int[] by, over;
     // blocks in buckets by the length of the way: steps are whole numbers and none is longer than STEP
     private final int[] bucket = new int[2 * STEP];
     /** Only while blocks are in them. */
@@ -29,25 +29,33 @@ final class Reach {
     private int waiting;
     /** Blocks whose way was looked for by the last call, and those it was looked for from. */
     int asked;
-    private final boolean[] lost, seen;
+    private boolean[] lost, seen;
 
     Reach(Frame f, boolean glass, double[] share) {
         this.f = f;
         this.glass = glass;
         this.share = share;
-        way = new int[f.n];
-        by = new int[f.n];
-        over = new int[f.n];
-        lost = new boolean[f.n];
-        seen = new boolean[f.n];
+        way = f.store.ints(f.n);
+        by = f.store.ints(f.n);
+        over = f.store.ints(f.n);
+        lost = f.store.marks(f.n);
+        seen = f.store.marks(f.n);
         Arrays.fill(bucket, -1);
+    }
+
+    /** {@link Frame#leave}. */
+    void leave() {
+        f.store.back(way, by, over, lost, seen);
+        way = by = over = null;
+        share = null;
+        lost = seen = null;
     }
 
     /** All ways from the beginning. */
     void all() {
-        Arrays.fill(way, Integer.MAX_VALUE);
-        Arrays.fill(by, -1);
-        Arrays.fill(over, -1);
+        Arrays.fill(way, 0, f.n, Integer.MAX_VALUE);
+        Arrays.fill(by, 0, f.n, -1);
+        Arrays.fill(over, 0, f.n, -1);
         room();
         for (int i = 0; i < f.n; i++) if (f.here[i] && f.fixed[i]) {
             way[i] = 0;

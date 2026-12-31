@@ -3,13 +3,47 @@
 # KWin (tools/nested_kwin.sh). Alpha (operator) hits the player Bravo and at the point and in the middle of the approach he leaves and enters
 # again; Bravo leaves while the shells are flying towards him and returns (scenario - src/devtest/.../MultiplayerScenario).
 #   tools/mp_scenario.sh house: a cruise missile brings down a section of a block of flats, Bravo leaves in mid-fall and returns; at the end all
-#   "SCENARIO mp house" lines after the fall must carry one number (exit 1 if not). Without KWin (the cloud) clients run under Xvfb.
+#   "SCENARIO mp house" lines after the fall must be the same, with the upper storeys come down and no block hanging (exit 1 if not). Without KWin (the cloud) clients
+#   run under Xvfb. tools/mp_scenario.sh judge <log of Alpha> <log of Bravo>: that verdict alone, of runs that are over (test_mp_house.sh)
 #   tools/mp_scenario.sh burst <s>: Alpha alone sets off 15 kt, leaves and comes back <s> seconds after the flash; the lines "SCENARIO mp burst" say what is in
-#   the sky from then on: the screen, the shares of ball and cloud (exit 1: a moment of the world with neither).
+#   the sky from then on: the screen, the shares of ball and cloud (exit 1: a moment of the world with neither; 3: that, drawn on a processor too slow to tell). tools/mp_scenario.sh sky <log>: that verdict alone.
 #   tools/mp_scenario.sh → mod/run/mp-server/logs/latest.log, mod/run/mp-a|mp-b/logs/latest.log, summary at the end
 # Gradle only collects and prepares launches (rigLaunch → mod/build/rig/mp-*.sh) and goes out before the start: live Gradle
 # UDP is a blocking socket on 0.0.0.0, but in the check it does not look into the network - the server and clients go directly from the MDG files.
 set -euo pipefail
+
+# Two clients' logs of `house`. A section fell if this many blocks are gone from the storeys over the third, where the blast itself takes none (of 4698; 8 falls: 2176 to
+# 3747; with `world.collapse` off: 0 in 8). Blocks fewer in all say nothing: the blast alone takes some 400 to 600, and rubble is there either way
+FELL=400
+judge() {
+  local seen fell hang
+  # four times the same: both after the fall, both entered anew
+  seen=$(grep -hE "SCENARIO mp house (after|entered)" "$@" | sed 's/.*: //' || true)
+  fell=$(head -1 <<< "$seen" | grep -oE 'fell [0-9]+' | grep -oE '[0-9]+' || true)
+  hang=$(head -1 <<< "$seen" | grep -oE 'hang [0-9]+' | grep -oE '[0-9]+' || true)
+  grep -qE "SCENARIO mp house built: .* stand 7047 fell 0 hang 0$" "$1" || { echo "the house was not whole before the strike" >&2; return 1; }
+  [ "${fell:-0}" -ge "$FELL" ] || { echo "no section fell: ${fell:-?} blocks gone from the upper storeys" >&2; return 1; }
+  grep -qE "SCENARIO mp left with [1-9]" "$2" || { echo "the second client did not leave in the middle of the fall" >&2; return 1; }
+  [ "$(wc -l <<< "$seen")" = 4 ] && [ "$(sort -u <<< "$seen" | wc -l)" = 1 ] || { echo "the clients and the server do not have the same house" >&2; return 1; }
+  [ "$hang" = 0 ] || { echo "blocks hang in the air: ${hang:-?}" >&2; return 1; }
+  echo "the same house everywhere: $(head -1 <<< "$seen")"
+}
+# The client's log of `burst`. Drawing on the processor the engine is 7 to 25 times slower than the clock with a cloud's past, and says so when it lets it go: then an empty sky
+# is the machine's, and nothing is proven either way. On a card the same words are a fault
+sky() {
+  local seen; seen=$(grep -E "SCENARIO mp burst .* screen none" "$1" || true)
+  [ -n "$seen" ] || { echo "the client did not come back to the burst" >&2; return 1; }
+  grep -q "SCENARIO mp done" "$1" || { echo "the client did not stay to the end" >&2; return 1; }
+  if grep "no burst" <<< "$seen"; then echo "the client does not know of the burst" >&2; return 1; fi
+  if grep "ball 0.0 cloud 0.0" <<< "$seen"; then
+    if grep -q "GL info: \(llvmpipe\|softpipe\)" "$1" && grep -q "the past of a cloud is let go" "$1"; then echo "not judged: drawn on the processor, too slow for the smoke; run it on a card" >&2; return 3; fi
+    echo "an empty sky where the burst is" >&2; return 1
+  fi
+  echo "ball or cloud at every moment"
+}
+[ "${1:-}" != sky ] || { [ $# = 2 ] || { echo "sky <log>" >&2; exit 2; }; sky "$2"; exit; }
+[ "${1:-}" != judge ] || { [ $# = 3 ] || { echo "judge <log of Alpha> <log of Bravo>" >&2; exit 2; }; judge "$2" "$3"; exit; }
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MOD="$ROOT/mod"
 RUN="$MOD/run"
@@ -18,7 +52,7 @@ PORT="${INCOMING_MP_PORT:-$(python3 "$ROOT/tools/free_port.py")}"
 export INCOMING_MP_PORT=$PORT
 export JAVA_HOME="${JAVA_HOME:-$(python3 "$ROOT/tools/paths.py" JAVA)}"
 
-case "${1:-}" in "") A=mp-a B=mp-b ;; house) A=mp-house-a B=mp-house-b ;; burst) A=mp-burst-a B=; export INCOMING_MP_BURST=${2:?seconds after the flash} ;; *) echo "usage: $0 [house | burst <s>]" >&2; exit 2 ;; esac
+case "${1:-}" in "") A=mp-a B=mp-b ;; house) A=mp-house-a B=mp-house-b ;; burst) A=mp-burst-a B=; export INCOMING_MP_BURST=${2:?seconds after the flash} ;; *) echo "usage: $0 [house | burst <s> | judge <log> <log> | sky <log>]" >&2; exit 2 ;; esac
 
 SERVER="$RUN/mp-server"
 rm -rf "$SERVER/world" "$SERVER/logs"
@@ -121,19 +155,5 @@ for c in "$A" $B; do
   grep -E "SCENARIO mp|ERROR\] \[ua\.zentix|at ua\.zentix|Exception" "$RUN/$c/logs/latest.log" | cut -c1-200 || true
 done
 [ "$A" = mp-a ] && exit 0
-if [ -z "$B" ]; then
-  seen=$(grep -E "SCENARIO mp burst .* screen none" "$RUN/$A/logs/latest.log" || true)
-  [ -n "$seen" ] || { echo "the client did not come back to the burst" >&2; exit 1; }
-  if echo "$seen" | grep "ball 0.0 cloud 0.0"; then echo "an empty sky where the burst is" >&2; exit 1; fi
-  echo "ball or cloud at every moment"; exit 0
-fi
-# built once, then four times the same: both after the fall, both entered anew
-logs=("$RUN/$A/logs/latest.log" "$RUN/$B/logs/latest.log")
-seen=$(grep -hE "SCENARIO mp house (after|entered)" "${logs[@]}" | sed 's/.*: //' || true)
-built=$(grep -hoE "mp house built: [0-9]+" "${logs[@]}" | grep -oE '[0-9]+$' || true)
-left=$(echo "$seen" | head -1 | grep -oE '^[0-9]+' || true)
-# the hole of the missile alone is no fall: a section of the house has to be gone, and one client has to have left while it came down
-[ $((${built:-0} - ${left:-0})) -ge 400 ] || { echo "no section fell: ${built:-?} blocks before, ${left:-?} after" >&2; exit 1; }
-grep -qE "SCENARIO mp left with [1-9]" "${logs[1]}" || { echo "the second client did not leave in the middle of the fall" >&2; exit 1; }
-[ "$(echo "$seen" | wc -l)" = 4 ] && [ "$(echo "$seen" | sort -u | wc -l)" = 1 ] || { echo "the clients and the server do not have the same house" >&2; exit 1; }
-echo "the same house everywhere"
+[ -n "$B" ] || { sky "$RUN/$A/logs/latest.log"; exit; }
+judge "$RUN/$A/logs/latest.log" "$RUN/$B/logs/latest.log"
