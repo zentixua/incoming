@@ -396,7 +396,11 @@ public final class Frame {
             if (!c.at(x, y, z).natural()) return false;
             Notes.Page p = notes.page(x, y, z);
             int i = Notes.cell(x, y, z), is = p.is[i] >> ROOFS & 3;
-            if (is == 0) p.is[i] |= (short) ((is = hollow(x, y, z) ? 1 : 2) << ROOFS);
+            if (is == 0) {
+                // which takes notes of this cell too
+                is = hollow(x, y, z) ? 1 : 2;
+                p.is[i] |= (short) (is << ROOFS);
+            }
             return is == 1;
         }
 
@@ -719,6 +723,18 @@ public final class Frame {
             all.add(id);
             way.add(id, 0, false, 0);
             if (!cells.gone(cx + x0, cy + y0, cz + z0)) standing++;
+        }
+        // the floor of a cave under the hole: its rubble lands there, and along the roofs it may be a long way
+        for (int i = 0; i < seeds; i++) {
+            int cx = sx[i] - x0, cy = sy[i] - y0 - 1, cz = sz[i] - z0;
+            if (part(cells.at(sx[i], sy[i] - 1, sz[i]))) continue;
+            while (cy > 0 && !part(cells.at(sx[i], cy + y0, sz[i]))) cy--;
+            int id = cy + h * (cz + d * cx);
+            if (cy < 0 || !cells.at(sx[i], cy + y0, sz[i]).natural() || (seen[id >> 6] >> id & 1) != 0) continue;
+            seen[id >> 6] |= 1L << id;
+            all.add(id);
+            way.add(id, 0, false, 0);
+            if (!cells.gone(sx[i], cy + y0, sz[i])) standing++;
         }
         while (!way.at.isEmpty() && standing < MOST && all.size() < WHOLE) {
             while (!way.at.isEmpty() && standing < MOST && all.size() < WHOLE) {
