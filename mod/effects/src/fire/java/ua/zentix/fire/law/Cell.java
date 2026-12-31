@@ -94,6 +94,11 @@ public final class Cell {
         return c;
     }
 
+    /** Taken out of the fire: burnt through, or another block stands there. */
+    public boolean gone() {
+        return dead;
+    }
+
     public int by() {
         return by;
     }
