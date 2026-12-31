@@ -432,7 +432,8 @@ void main() {
             // The law is asked once a sample and here, before light, noise and grains are read: over the drawn bank there is nothing, whatever dust the cells hold there, and by the wave's coming that was every fourth sample of a ray.
             // Another's smoke is no matter of the law and goes on (`other_`)
             vec3 roll_ = vec3(0); if (CREST.x > 0. && T >= .1) {
-                roll_ = rolled(EYE + d * s); if (roll_.x <= 0. && a.b <= .8 * a.r && a.r <= .32 * a.w && fract(j + float(i) * .32471) + 1e-4 <= (roll_.y < 0. ? -roll_.y * brown(a) : roll_.y)) {
+                // as the bank goes a sample that by its chance cannot be the roll's does not ask: what it was told weighed nothing
+                if (fract(j + float(i) * .32471) + 1e-4 <= DRAWS || DRAWS >= 1.) roll_ = rolled(EYE + d * s); if (roll_.x <= 0. && a.b <= .8 * a.r && a.r <= .32 * a.w && fract(j + float(i) * .32471) + 1e-4 <= (roll_.y < 0. ? -roll_.y * brown(a) : roll_.y)) {
                     float few_ = max(max(.4, .003 * s), -GAPS * roll_.x); TICK(bare); if (st > 1.7 * few_) { TICK(backs); s -= st; st = few_; s = max(s, first - (1. - j) * st); } else st = min(st * 1.6, few_); continue; }
             }
 #endif
