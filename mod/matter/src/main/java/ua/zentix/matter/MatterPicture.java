@@ -543,8 +543,29 @@ public final class MatterPicture {
         float x = heated[0], z = heated[2], all = (float) Math.sqrt(x * x + .25 + z * z); key = new float[]{x / all, .5f / all, z / all};
     }
 
+    /**
+     * Radius, m, from which on a round cloud's fire has the cracks of a great one: its knobs, 64 m wide ({@code detail.glsl}, KNOBS0), are a fifth of that. In a smaller one they stay a fifth of its own radius, down to half of 64 m (CRACKS).
+     * Still smaller ones have finer cells, whose lumps are finer anyway.
+     */
+    private static final float GREAT_BALL = 320;
+    /** Gas colder than this shows no light, K. */
+    private static final float DARK = 610;
+
+    /**
+     * Shares of the knobs and of those half as wide in the cracks of the fire, for {@code FINER} in {@code march.csh}: by the clouds {@code whole} that hold a hot body, each as much as it shines and is wide, so that nothing leaps as one of them goes out. Together as strong as
+     * the knobs alone: two sorts of lumps that lie independently add up to less.
+     */
+    static float[] cracks(float[] whole, float[] hot) {
+        double sum = 0, all = 0;
+        for (int i = 0; i < whole.length; i += 5) for (int k = 0; k < hot.length && hot[k + 3] > 0; k += 7) {
+            float dx = whole[i] - hot[k], dy = whole[i + 1] - hot[k + 1], dz = whole[i + 2] - hot[k + 2], r = whole[i + 3]; if (dx * dx + dy * dy + dz * dz >= r * r) continue;
+            double shines = Math.max(hot[k + 4] - DARK, 1e-3) * r * r; all += shines; sum += shines * Math.clamp(Math.log(GREAT_BALL / r) / Math.log(2), 0, 1);
+        }
+        float finer = all > 0 ? (float) (sum / all) : 0, strong = 1 + .38f * finer * (1 - finer); return new float[]{(1 - finer) * strong, finer * strong};
+    }
+
     private void bodies(MatterGl.Program q, float share, View v) {
-        float[][] both = {at(hots[0], hots[1], share, 7), at(hots[1], hots[0], 1 - share, 7)}; float[] to = heated(v.eyeX, v.eyeY, v.eyeZ, both); q.f4("HEATED", to[0], to[1], to[2], to[3]); q.f("HEATS", to[4]); key(to, sun);
+        float[][] both = {at(hots[0], hots[1], share, 7), at(hots[1], hots[0], 1 - share, 7)}; float[] to = heated(v.eyeX, v.eyeY, v.eyeZ, both); q.f4("HEATED", to[0], to[1], to[2], to[3]); q.f("HEATS", to[4]); float[] c = cracks(e.whole, e.hot); q.f2("FINER", c[0], c[1]); key(to, sun);
         for (int h = 0; h < 2; h++) {
             float[] b = both[h];
             for (int i = 0; i < 4; i++) { int k = 7 * i, n = 4 * h + i; q.f4("HOT[" + n + "]", b[k], b[k + 1], b[k + 2], b[k + 3]); q.f4("CORE[" + n + "]", b[k + 4], b[k + 5], b[k + 6], 0); }
