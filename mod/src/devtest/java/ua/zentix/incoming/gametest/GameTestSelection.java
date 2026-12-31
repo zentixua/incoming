@@ -7,10 +7,13 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import ua.zentix.base.inside.Lanes;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.sandbox.TestClock;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.regex.Pattern;
 
 /**
@@ -35,7 +38,7 @@ public final class GameTestSelection {
         List<String> order = new ArrayList<>();
         NeoForge.EVENT_BUS.addListener((ServerAboutToStartEvent e) -> select(e, only, order));
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BlastLog::onStart);
-        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, LawPace::onTickEnd);
+        TestClock.keep((ThreadPoolExecutor) Lanes.LAWS);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartingEvent e) -> {
             if (!(e.getServer() instanceof GameTestServer)) return;
             if (!order.isEmpty()) arrange(e.getServer(), order);
