@@ -105,7 +105,8 @@ final class Core implements Laws {
 
     private static String order(Object o) { return o instanceof G g ? g.by().mod() + g : o.toString(); }
     int many;
-    static final Set<String> QUANTITIES = Set.of("weight", "wind", "ground", "density", "bears");
+    /** Known words; of these the rough core acts on weight, wind, density and bears alone. */
+    static final Set<String> QUANTITIES = Set.of("weight", "wind", "ground", "density", "bears", "air", "pull", "crush", "shear");
     void known(Object o) {
         if (o instanceof G g) for (String q : g.put().keySet()) if (!FACTS.containsKey(q)) throw new IllegalArgumentException("no such substance: " + q);
         if (o instanceof R u) for (Set<String> k : List.of(u.times().keySet(), u.plus().keySet())) for (String q : k) if (!QUANTITIES.contains(q.split("/")[0]) || q.contains("/") && !FACTS.containsKey(q.substring(q.indexOf('/') + 1))) throw new IllegalArgumentException("no such quantity: " + q);

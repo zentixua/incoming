@@ -5,7 +5,7 @@ package ua.zentix.laws.v1;
  */
 public interface Rule {
     static Rule at(Place middle, double radius, Cause by) { return Values.rule(middle, radius, by); }
-    /** "density", "bears" or one of "pull", "crush", "shear"; "bears/iron": of one substance only; "weight", "air". */
+    /** "density", "bears" or one of "pull", "crush", "shear"; "bears/iron": of one substance only; "weight"; "air": how dense the open air is, its pressure and oxygen with it. */
     Rule times(String quantity, double factor);
     /** "weight" m/s2, "ground" m/s2 of its shaking now, "wind" m/s, along the axes of the place's frame. */
     Rule plus(String quantity, double x, double y, double z);
