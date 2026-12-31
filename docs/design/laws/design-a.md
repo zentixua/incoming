@@ -1,6 +1,6 @@
 # The engine's foundation: independent design A
 
-**P** proven: measured here, or a source opened. **R** reasoned; unmarked design sentences are R. **G** guess. Trials: `trial-a/`, plain Java beside the mod: `java Gas.java <part>`, `java Rooms.java <part>`; 4 cores, 2.8 GHz.
+**P** proven: measured here, or a source opened. **R** reasoned; unmarked design sentences are R. **G** guess. A link without **P** was seen only as a search excerpt. Trials: `trial-a/`, plain Java beside the mod: `java Gas.java <part>`, `java Rooms.java <part>`; 4 cores, 2.8 GHz.
 
 **In one line:** freeze a small language of kilograms, joules and newton-seconds; freeze no algorithm and no outcome.
 
