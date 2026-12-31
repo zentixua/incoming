@@ -478,10 +478,12 @@ void main() {
                 const bool drawn = false;
 #endif
                 // the parcel of lumps the sample lies in, and from its place to that in the noise (parcel.glsl). In the solution that the ray sees, as the matter, where what is here was or will be: so there is nothing to work out for a frame, and one
-                // that only the other solution has comes or goes with that one's share. That of the nearest node:
-                // chosen by chance among the eight round it, lumps lost a sixth of their contrast in the wide cells of a great cloud, for near two parcels it was their mean. The nearer of two nodes' costs a card a block of registers
+                // that only the other solution has comes or goes with that one's share. Of the nearest node's parcel
+                // and that of one of the eight round it, by chance, the one whose middle is nearer: so two parcels meet in the plane between them. By the nearest node alone they were cut along the nodes, straight edges in a burning
+                // ball; by one of the eight alone a sample near two was their mean, and lumps in wide cells lost a sixth of their contrast
                 vec3 c0; {
-                    vec3 u_ = CELL[br[as_ && br[h].par >= 0 ? br[h].par : h].org.w]; c0 = lc / NODES; ivec3 q_ = ivec3(floor(c0)); c0 = (fract(c0) * 2. - 1.) * u_ - nearOf(texelFetch(C0, q_, 0), u_.x); READ(3);
+                    vec3 u_ = CELL[br[as_ && br[h].par >= 0 ? br[h].par : h].org.w]; vec3 t_ = lc / NODES; ivec3 q_ = ivec3(floor(t_)); c0 = (fract(t_) * 2. - 1.) * u_ - nearOf(texelFetch(C0, q_, 0), u_.x); READ(4);
+                    { t_ += fract(j * vec3(7.31, 13.77, 29.13) + float(i) * vec3(.7549, .5698, .4302)) - .5; ivec3 r_ = ivec3(floor(t_)); vec3 b_ = (lc / NODES - vec3(r_)) * 2. * u_ - u_ - nearOf(texelFetch(C0, r_, 0), u_.x); if (dot(b_, b_) < dot(c0, c0)) { c0 = b_; q_ = r_; } }
                     c0 += (fl.xyz - texelFetch(C2, q_, 0).xyz) * age; vec4 l_ = texelFetch(C1, q_, 0); c0.y *= 1. - l_.w; c0 += l_.xyz * (65535. / FAR_P * u_.x) - held;
                 }
                 vec3 x0 = EYE + d * s + c0;
