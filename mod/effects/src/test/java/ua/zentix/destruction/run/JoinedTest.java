@@ -276,4 +276,31 @@ class JoinedTest {
             assertEquals(0, fell, "blocks of the house, with " + n + " panes gone");
         }
     }
+
+    /**
+     * Charges that go off one after another beside a great building ask for a look at it in every tick. It is taken in anew no more often than it is worth ({@code Collapse.PACE}), or what is in the air would
+     * hang there till the last of them; what they took falls all the same, and nothing twice.
+     */
+    @Test
+    void aGreatBuildingIsNotTakenInAnewForEveryLateCharge() {
+        Town t = Buildings.quarter(5, 4, 12).box(120, 0, 40, 120, 9, 40, Stuffs.CONCRETE).box(119, 10, 39, 121, 10, 41, Stuffs.CONCRETE);
+        Collapse c = new Collapse(t, 30, 0, 30, 48, 3000, 1);
+        c.open();
+        for (int x = 24; x <= 31; x++) for (int y = 0; y <= 2; y++) for (int z = 24; z <= 37; z++) c.remove(x, y, z, 0, 1, 0, false);
+        c.close();
+        steps(c, .05f);
+        for (int tick = 0; tick < 40; tick++) {
+            c.open();
+            if (tick == 1) for (int y = 0; y <= 3; y++) c.remove(120, y, 40, 0, 1, 0, false);
+            c.loosen(tick, -1, 60);
+            c.close();
+            steps(c, .05f);
+        }
+        assertTrue(c.looks <= 10, "looks at the building in two seconds: " + c.looks);
+        for (int k = 0; k < 60 && c.active(); k++) steps(c, .05f);
+        assertTrue(!c.at(120, 10, 40).solid(), "what stood on the post that went between two looks hangs");
+        Set<Long> went = new HashSet<>();
+        for (int b = 0; b < c.count; b++) assertTrue(went.add(c.fromX[b] * 1_000_000L + c.fromY[b] * 1000L + c.fromZ[b]), "a block fell twice: " + c.fromX[b] + " " + c.fromY[b] + " " + c.fromZ[b]);
+        c.free();
+    }
 }

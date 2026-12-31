@@ -27,6 +27,8 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -142,6 +144,8 @@ public final class Wreck {
     private final List<Change> crumbs = new ArrayList<>();
     private List<Runnable> orders = new ArrayList<>();
     private CompletableFuture<byte[]> job;
+    /** A tick found the job at work: once it ends the next one begins without waiting for a tick. */
+    private boolean goesOn;
     /** When the job got its thread, 0: it waits for one; and that thread. */
     private volatile long began;
     private volatile @Nullable Thread worker;
@@ -184,7 +188,7 @@ public final class Wreck {
     /** Tick of its last event, weakening by fire or water too. */
     private int told;
     /** For the log and the bench: ns on the server thread and in the laws, ticks the laws were late, blocks moved. */
-    long nsServer, nsLaws, nsFrame, nsPhysics, nsPieces, nsTold, nsLook, nsLoad, longest, worstServer, bytes;
+    long nsServer, nsLaws, nsFrame, nsPhysics, nsPieces, nsTold, nsLook, nsLoad, nsQueued, longest, worstServer, bytes;
     int late, ticks, moved, most, anew;
     /** {@link #moved} when it last came to rest. */
     private int rested;
@@ -358,12 +362,19 @@ public final class Wreck {
         ticks++;
         if (job != null && !job.isDone()) {
             late++;
+            if (!goesOn && run != null && !settles) {
+                goesOn = true;
+                CompletableFuture<byte[]> ends = job;
+                MinecraftServer server = level.getServer();
+                ends.whenComplete((news, x) -> server.tell(new TickTask(server.getTickCount(), () -> falls.goesOn(this, ends))));
+            }
             if (!slow && ran() > falls.patience / 3) {
                 slow = true;
                 DestructionMod.LOG.warn("Destruction: one step of fall {} at {} has taken {} s so far, its laws are at {}", id, centre.toShortString(), ran() / 1_000_000_000, where());
             }
             return true;
         }
+        goesOn = false;
         if (job != null) {
             byte[] news = result();
             job = null;
@@ -395,6 +406,22 @@ public final class Wreck {
         idle = busy ? 0 : idle + 1;
         count(t);
         return idle <= LINGERS;
+    }
+
+    /**
+     * The laws have ended between two ticks, after one that waited for them: they go on at once. Waiting for the next tick a fall whose laws need 55 ms for a tick would go at half its speed; and
+     * as only a tick that was missed is made up for, once, it never goes faster than the game.
+     */
+    void goesOn(CompletableFuture<byte[]> ended) {
+        // an error is the next tick's, and one where nothing moves yet waits for its turn
+        if (job != ended || settles || !moves() || ended.isCompletedExceptionally()) return;
+        long t = System.nanoTime();
+        byte[] news = result();
+        job = null;
+        goesOn = false;
+        take(news);
+        count(t);
+        order();
     }
 
     /**
@@ -477,7 +504,7 @@ public final class Wreck {
             Removals r = still;
             still = new Removals();
             Seen at = look();
-            laws(WorkBudget::background, () -> {
+            laws(() -> {
                 look(at, r);
                 return NOTHING;
             });
@@ -486,7 +513,7 @@ public final class Wreck {
         refresh();
         if (settles) {
             laid = true;
-            laws(WorkBudget::background, layDown());
+            laws(layDown());
             return;
         }
         List<Hull> hulls = List.of();
@@ -501,7 +528,7 @@ public final class Wreck {
         int waited = Math.max(0, waits - 1);
         waits = 0;
         ahead = false;
-        laws(WorkBudget::background, () -> {
+        laws(() -> {
             long t = System.nanoTime();
             boolean due = run.due();
             run.passes(waited * STEPS * Collapse.DT);
@@ -529,15 +556,21 @@ public final class Wreck {
         });
     }
 
+    private void laws(Supplier<byte[]> work) {
+        laws(w -> WorkBudget.background("fall", w), work);
+    }
+
     /** Sets the laws to work on a thread of {@code on}. */
     private void laws(Function<Supplier<byte[]>, CompletableFuture<byte[]>> on, Supplier<byte[]> work) {
         began = 0;
         worker = null;
         room = null;
+        long asked = System.nanoTime();
         job = on.apply(() -> {
             if (halted.get()) throw new IllegalStateException("the fall was let go");
             worker = Thread.currentThread();
             began = System.nanoTime();
+            nsQueued += began - asked;
             return work.get();
         });
     }

@@ -19,7 +19,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   traces: batch `nuke_scorch`.
 - A flake's rate: `-PgametestOnly=… -PgametestRepeat=N` runs each selected batch N times in one server (copies are
   batches `<batch>#k` on fresh platforms); grep `failed at` in the log.
-  The parts' tests (`mod/effects/src/lab`): `runPartsTest -PwithSable -PpartsOnly=<regex of test names> -PpartsRepeat=N`.
+  The parts' tests (`mod/effects/src/lab`): `runPartsTest -PwithSable -PpartsOnly=<regex of test names> -PpartsRepeat=N`; their clock waits for the laws too (`lab/LawPace`).
 - The order of a failure: `-PgametestOnly='first>second@20'` runs batches in the order written (`@N`: N times over; `-PgametestRepeat` repeats the
   chain). Without `>` or `@` the order is that of the batch names' hashes.
 - A red test among others that passes alone usually means order, neighbours or a cold JVM: name the shared state by number, never skip the test.
