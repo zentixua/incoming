@@ -112,9 +112,10 @@ final class Core implements Laws {
         if (o instanceof G g) for (String q : g.put().keySet()) if (!FACTS.containsKey(q)) throw new IllegalArgumentException("no such substance: " + q);
         if (o instanceof R u) for (Set<String> k : List.of(u.times().keySet(), u.plus().keySet())) for (String q : k) if (!QUANTITIES.contains(q.split("/")[0]) || q.contains("/") && !FACTS.containsKey(q.substring(q.indexOf('/') + 1))) throw new IllegalArgumentException("no such quantity: " + q);
     }
-    public Deed give(Gift g) { return take(g); }
-    public Deed hold(Rule r) { return take(r); }
-    private Deed take(Object o) { known(o); synchronized (intake) { Running r = new Running(this, o); given.add(new Object[]{r}); return r; } }
+    public Deed give(Gift g, double in) { if (!(in >= 0)) throw new IllegalArgumentException("nothing can be given " + in + " s from now"); return take(g, Math.round(in / DT)); }
+    Deed give(Gift g) { return give(g, 0); }
+    public Deed hold(Rule r) { return take(r, 0); }
+    private Deed take(Object o, long in) { known(o); synchronized (intake) { Running r = new Running(this, o); given.add(new Object[]{r, tick + Math.max(1, in)}); return r; } }
     public List<Deed> deeds(String mod) { synchronized (intake) { List<Deed> l = new ArrayList<>(); for (Running r : running) if (r.cause().mod().equals(mod)) l.add(r); for (Object[] o : given) if (((Running) o[0]).cause().mod().equals(mod)) l.add((Running) o[0]); return l; } }
     public void touched(Place a, Place b, Cause by) { synchronized (intake) { intake.add(() -> { changed = loose = true; for (int x = (int) Math.floor(a.x()); x <= b.x(); x++) for (int y = (int) Math.floor(a.y()); y <= b.y(); y++) for (int z = (int) Math.floor(a.z()); z <= b.z(); z++) touch(x, y, z); last = by; }); } }
     private final Set<Integer> asked = new TreeSet<>();
@@ -189,9 +190,12 @@ final class Core implements Laws {
         tick++;
         List<Running> fresh = new ArrayList<>();
         synchronized (intake) {
-            for (Object[] o : given) fresh.add((Running) o[0]);
             for (Runnable r : intake) r.run();
-            given.clear(); intake.clear();
+            intake.clear();
+            // what was announced for later waits; what was called off has never been
+            given.removeIf(o -> ((Running) o[0]).ended);
+            for (Object[] o : given) if ((Long) o[1] <= tick) fresh.add((Running) o[0]);
+            given.removeIf(o -> (Long) o[1] <= tick);
         }
         fresh.sort(Comparator.comparing(r -> order(r.what)));
         for (Running r : fresh) { running.add(r); if (r.what instanceof R u) rule(r, u, true); }

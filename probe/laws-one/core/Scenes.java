@@ -193,6 +193,24 @@ public final class Scenes {
             int gone = 0; for (int x = 9; x < 17; x++) for (int z = 9; z < 17; z++) if (c.block[c.at(x, 6, z)] == null) gone++;
             ask("the roof gives way under enough of it", gone > 0 && c.why(p(12.5, 6.5, 12.5)).size() > 0, c.why(p(12.5, 6.5, 12.5)).size() > 0 ? c.why(p(12.5, 6.5, 12.5)).getFirst().text("how") + f(", bore %.0f Pa, bears %.0f", c.why(p(12.5, 6.5, 12.5)).getFirst().get("bore"), c.why(p(12.5, 6.5, 12.5)).getFirst().get("bears")) : gone + " gone");
         }
+        System.out.println("A charge announced two seconds ahead, moved, while a wall is changed; one that is called off; and one said at the last moment");
+        {
+            String[] end = new String[3];
+            for (int k = 0; k < 3; k++) {
+                Core c = room("planks", true);
+                run(c, 1);
+                Cause who = new Values.C(new UUID(7, 7), "shell", null, Set.of());
+                Gift there = Gift.at(p(12.5, 2, 12.5), 1, who).put("tnt", 6);
+                Deed d = k == 0 ? c.give(Gift.at(p(20.5, 2, 12.5), 1, who).put("tnt", 6), 2) : k == 2 ? c.give(there, 2) : null;
+                for (int t = 0; t < 39; t++) { if (t == 10 && k == 0) d.change(there); if (t == 20) c.box(10, 2, 8, 11, 3, 8, null); if (t == 30 && k == 2) d.end(); c.step(); }
+                if (k == 1) c.give(there, 0);
+                String before = c.picture();
+                run(c, 6);
+                end[k] = c.picture() + (k == 2 ? before.equals(c.picture()) ? " nothing" : " something" : "");
+            }
+            ask("announced and moved, it ends as if said at the last moment", end[0].equals(end[1]), end[0] + " | " + end[1]);
+            ask("called off, nothing has happened", end[2].endsWith("nothing"), end[2]);
+        }
         System.out.println("The account, and the same again");
         {
             String[] pic = new String[3];

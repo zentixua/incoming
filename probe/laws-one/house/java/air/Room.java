@@ -31,6 +31,15 @@ public final class Room {
         came += (f.newAir - was) * Flow.P0 / Flow.G1;
     }
 
+    /** Heat of what is still burning, where its gas is. What has gone out into the open burns there. */
+    public double burn(double joules) {
+        double all = f.outSmoke, in = 0;
+        for (double v : f.smoke) all += v;
+        if (all <= 0) return 0;
+        for (int i = 0; i < f.n; i++) { double j = joules * f.smoke[i] / all; f.energy[i] += j; f.p[i] += Flow.G1 * j / f.m.vol[i]; in += j; }
+        return in;
+    }
+
     public int at(int x, int y, int z) { return f.m.at(x - o[0], y - o[1], z - o[2]); }
     /** Above the open air's, Pa. */
     public double over(int node) { return node < 0 ? 0 : f.p[node] - Flow.P0; }

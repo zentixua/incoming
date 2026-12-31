@@ -8,8 +8,12 @@ import java.util.function.Consumer;
  * Units: m (a block is one), s (of the world's ticks, 20 to one, never of its day), kg, J, N·s, Pa, K. A place in another world throws, and so does a word nobody knows in what is given, held, spared, heard or guarded; a mod's own word or substance has its name before it, {@code mod:word}. Any thread may call; what is heard and guarded comes on the thread that owns the place. Ears and guards live until the world closes.
  */
 public interface Laws {
-    /** Amounts put into the world. They add up; the order of calls means nothing. Land not in memory is owed what is given to it. */
-    Deed give(Gift gift);
+    /**
+     * Amounts put into the world, so many seconds from now; 0: at once, in the next tick. They add up; the order of calls means nothing. Land not in memory is owed what is given to it.
+     * Said ahead, it is worked ahead where nothing stops that, and what happens is the same as if it had been said at the last moment. Until its tick it may be moved or made another by {@link Deed#change} and called off by {@link Deed#end}: then
+     * nothing has happened, nobody was asked, struck or told. Its moment is moved by ending it and saying it again with the same cause; what has been worked for the same place and amounts is not lost.
+     */
+    Deed give(Gift gift, double in);
 
     /** A number is another one in a place, or on the matter now in it, while this lasts. Its beginning, its end and a change of it are a touch. It holds for land not in memory too, but there the touch is not owed: it is judged once, when the land comes back, as the rule is then. */
     Deed hold(Rule rule);

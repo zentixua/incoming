@@ -40,7 +40,10 @@ An island in the air as found; a torch beside it; then it is cut in two
    yes cut in two, the smaller part falls and the larger hangs: 0 of 60 and 120 of 120 still up
 Ash on a roof: weight that nobody made a blow
    yes the roof gives way under enough of it: pressed, bore 12072 Pa, bears 12000
+A charge announced two seconds ahead, moved, while a wall is changed; one that is called off; and one said at the last moment
+   yes announced and moved, it ends as if said at the last moment: 26386d1b | 26386d1b
+   yes called off, nothing has happened: 5e8ff492 nothing
 The account, and the same again
    yes three gifts given in three orders end alike to the last digit: 5ad03960 1.831690646 | 5ad03960 1.831690646 | 5ad03960 1.831690646
    yes kilograms given are found again: 18.000 kg given, 1.5e-10 off
-24 as asked, 0 not
+26 as asked, 0 not

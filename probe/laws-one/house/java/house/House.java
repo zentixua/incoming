@@ -16,8 +16,11 @@ final class House {
     static boolean quick;
     /** How often what hangs on nothing is let go, s; how fine the air and the pressures go, beside the building. */
     static final double BASE = Double.parseDouble(System.getProperty("base", "1"));
-    static double LOOK = Double.parseDouble(System.getProperty("look", ".00416666")), AIR = Double.parseDouble(System.getProperty("air", "1"));
+    static double LOOK = Double.parseDouble(System.getProperty("look", ".00416666")), AIR = Double.parseDouble(System.getProperty("air", "4"));
     static final double HEAT = 4.6e6;
+    /** What its gas gives when it burns with the air of the room, J/kg, spread over 4.5 crossings of the room by the wave (Oswald 2018, after Hager 2006); under 1.6 kg/m3 there is air enough for all. */
+    static final double AFTER = Double.parseDouble(System.getProperty("after", "10.4e6"));
+    double burns;
     final Quick d;
     final Room air;
     final OneFront front;
@@ -62,7 +65,9 @@ final class House {
         };
         front = new OneFront(land, 0, 0, 0, wave, 60);
         Map<Integer, Double> gone = new HashMap<>();
+        long begun = System.nanoTime();
         front.field((x, y, z, r) -> { Integer i = who.get(Town.key(x + c[0], y + c[1], z + c[2])); if (i != null) gone.merge(i, arrives(r), Math::min); });
+        nsFront = System.nanoTime() - begun;
         gone.forEach((i, s) -> due.computeIfAbsent(s, k -> new ArrayList<>()).add(i));
         byFront = gone.size();
         node = new int[6 * n];
@@ -80,9 +85,14 @@ final class House {
             peak[6 * i + k] = Math.rint(f);
             lasts[6 * i + k] = Math.rint(im / p * 1e6) / 1e6;
             comes[6 * i + k] = Math.rint(arrives(r) * 1e6) / 1e6;
+            last = Math.max(last, comes[6 * i + k]);
         }
         air.give(c[0] + .5, c[1] + .5, c[2] + .5, .6, kg * HEAT, kg);
         given = kg * HEAT;
+        // how far the charge's own room goes, by what stands in the way
+        int wide = 1;
+        for (int k = 0; k < 6; k += 2) { int l = 1; for (int q = k; q < k + 2; q++) for (int m = 1; m < 24 && !t.at(c[0] + m * D[q][0], c[1] + m * D[q][1], c[2] + m * D[q][2]).solid() && c[1] + m * D[q][1] >= 0; m++) l++; wide = Math.max(wide, l); }
+        burns = AFTER > 0 ? 4.5 * wide / 450 : 0;
         faces();
         d.outer = new double[3 * n];
     }
@@ -122,21 +132,32 @@ final class House {
                 for (int k = many; k < d.fell.size(); k++) { int i = d.fell.get(k); System.arraycopy(v, 6 * i, d.v, 6 * i, 6); leaves(i); change = true; }
                 look += LOOK;
             }
-            if (change) { air.anew(this::solid); faces(); }
+            long z0 = System.nanoTime();
+            if (change && !calm) { air.anew(this::solid); faces(); }
+            nsMesh += System.nanoTime() - z0;
             Arrays.fill(d.outer, 0);
             boolean any = false;
-            for (int i = 0; i < n; i++) if (d.s.here[i]) for (int k = 0; k < 6; k++) {
+            double top = 0;
+            z0 = System.nanoTime();
+            if (!calm) for (int i = 0; i < n; i++) if (d.s.here[i]) for (int k = 0; k < 6; k++) {
                 int o = 6 * i + k;
                 if (node[o] == -2) continue;
                 double p = press(o, t);
                 if (p == 0) continue;
                 any = true;
+                top = Math.max(top, Math.abs(p));
                 for (int a = 0; a < 3; a++) d.outer[3 * i + a] -= p * D[k][a];
             }
+            // when what presses is less than a strong wind, and no front is still to come, the air's part in the breaking is over: from here on it goes in cubes
+            if (!calm && CALM > 0 && t > last && t > burns && top < CALM) { calm = true; calmAt = t; }
+            nsFace += System.nanoTime() - z0;
+            z0 = System.nanoTime();
             for (int i = 0; i < n; i++) for (int a = 0; a < 3; a++) was[3 * i + a] = d.s.q[6 * i + a];
             // whole steps of the building; what is over is taken along in the next round
             while (d.time < t + h) { if (account) sums(); d.step(); if (account) held(); }
-            if (any) for (int i = 0; i < n; i++) if (d.s.here[i]) for (int k = 0; k < 6; k++) {
+            nsSolid += System.nanoTime() - z0;
+            z0 = System.nanoTime();
+            if (any && !calm) for (int i = 0; i < n; i++) if (d.s.here[i]) for (int k = 0; k < 6; k++) {
                 int o = 6 * i + k;
                 if (node[o] == -2) continue;
                 double p = press(o, t);
@@ -146,14 +167,19 @@ final class House {
                 work += w;
                 air.pays(node[o], w);
             }
-            air.on(h);
+            if (!calm && burns > 0 && t < burns) given += air.burn(kg * AFTER * Math.min(h, burns - t) / burns);
+            if (!calm) air.on(h);
+            nsAir += System.nanoTime() - z0;
             t += h;
         }
         d.s.release(d.fell);
         end = t;
     }
 
-    double end;
+    double end, last, calmAt;
+    boolean calm;
+    long nsFront, nsMesh, nsFace, nsSolid, nsAir;
+    static final double CALM = Double.parseDouble(System.getProperty("calm", "300"));
 
     private double press(int o, double t) {
         double g = air.over(node[o]);
@@ -204,6 +230,7 @@ final class House {
         synchronized (House.class) { h = new House(t, at, c, kg, .8 * fine); }
         long z = System.nanoTime();
         h.run(12, fine);
+        if (Boolean.getBoolean("cost")) System.out.printf(Locale.ROOT, "   %.1f kg: front %.2f s, shaping the air %.2f, its pressure on faces %.2f, air %.2f, solid %.2f; calm at %.3f of %.2f s; pieces of air %d, blocks %d%n", kg, h.nsFront / 1e9, h.nsMesh / 1e9, h.nsFace / 1e9, h.nsAir / 1e9, h.nsSolid / 1e9, h.calmAt, h.end, h.air.pieces(), at.size());
         if (say != null) { say[0] = h.byFront; say[1] = h.end; say[2] = (System.nanoTime() - z) / 1e9; say[3] = h.d.s.unsettled ? 1 : 0; }
         return h.lost();
     }
