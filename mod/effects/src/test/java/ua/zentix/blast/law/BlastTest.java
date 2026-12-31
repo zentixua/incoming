@@ -605,6 +605,8 @@ class BlastTest {
         assertEquals(0, Charge.vents(64, 40));
         assertEquals(Charge.MOST, Charge.ofPower(1e6));
         assertEquals(Charge.MOST, Charge.ofPower(Double.POSITIVE_INFINITY));
+        assertEquals(96_000, Charge.held(5000 * Charge.ofPower(4)), 1e-6);
+        assertEquals(Charge.MOST, Charge.held(50_000 * Charge.ofPower(4)));
     }
 
     /** Gone into a floor a metre thick a charge opens as wide a hole as on it; less of the floor bends, for it is pushed from both sides. Only what is cut through counts, not the crater. */

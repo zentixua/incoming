@@ -22,9 +22,11 @@ final class Scratch {
     private long[] bits = new long[0];
     private byte[] kinds = new byte[0];
     /** Empty for whoever takes them, who leaves them as they are. */
-    private final IntArrayList[] lists = {new IntArrayList(), new IntArrayList(), new IntArrayList(), new IntArrayList(), new IntArrayList(), new IntArrayList(), new IntArrayList()};
+    private final IntArrayList[] lists = {new IntArrayList(), new IntArrayList(), new IntArrayList(), new IntArrayList(), new IntArrayList(), new IntArrayList(), new IntArrayList(), new IntArrayList(), new IntArrayList()};
     private final LongArrayList places = new LongArrayList();
     private final List<Stuff[]> sections = new ArrayList<>();
+    /** For {@link Notes}, all empty. */
+    final List<Notes.Page> pages = new ArrayList<>();
 
     static Scratch own() {
         SoftReference<Scratch> last = OWN.get();

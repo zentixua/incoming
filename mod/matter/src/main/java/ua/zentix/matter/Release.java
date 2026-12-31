@@ -79,6 +79,24 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     static final double NONE = 1;
 
     /**
+     * The most that what a burst has given may come to in the mean over the air its place sees, m² of any matter or m⁴/s² of heat a cubic metre: a part of what a cell can say (a half float, 65504): fast air takes that of six cells over a face, and it
+     * does not lie evenly (est.). A charge of 250 kg with 400 kg of fuel
+     * comes to 3400 in a room of 75 m³, 96 t in the open crater to 100.
+     */
+    static final double DENSE = 65504 / 16.;
+    /** So long after a burst its walls have gone or stay, s (est.): the server counts a strong charge beside its ticks and hands the blocks over as the front goes. */
+    static final double OPENS = 1.5;
+
+    /**
+     * How much of what a burst has given by now has room at its place, 0..1. Into a nook in the rock 100 t gave all their smoke and heat before a block of it was gone: more than its cells can say, on a card infinity and then no number, which went on
+     * from cell to cell. All the smoke there was gone and the air ran at 1700 to 10000 m/s for minutes. So nothing of it comes before there is room; what stays shut takes what it can hold, and the rest is lost in the rock.
+     */
+    static double room(MatterBlocks blocks, double x, double y, double z, Amounts given) {
+        double wants = Math.max(Math.max(Math.max(given.soot(), given.fine()), Math.max(given.coarse(), given.mist())), Math.max(given.grains(), Math.abs(given.heat()))) / DENSE;
+        return wants <= NONE ? 1 : Math.min(blocks.room(x, y, z, Math.max(3 * Math.cbrt(wants), 1), wants) / wants, 1);
+    }
+
+    /**
      * What a source standing at the place gives, on its side of the walls. New gas leaves only as fast as the openings let it; what cannot waits, and comes from the place once they are
      * wider, also when the source gives nothing any more.
      *

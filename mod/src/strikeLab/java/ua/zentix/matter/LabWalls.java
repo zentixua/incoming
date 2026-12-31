@@ -18,7 +18,7 @@ import java.util.Map;
 /**
  * What of an explosion's smoke and dust gets out of a cave, a house or a tunnel, kg by the engine's own sums: with all shut nothing may, with an opening what goes through it.
  * {@code place=cave|house|tunnel|stairs}, {@code rock=} blocks over or round it, {@code size=} of the room, {@code hole=} its opening (0: shut), {@code tnt=} blocks of it, {@code coarse=} how many times wider
- * the cells are than the setting's, as in crowded air, {@code eye=} m off, {@code shift=} where it stands among the bricks, {@code deep=} how far the ground stands off whole coarse cells, {@code end=}, {@code fire=} W of a fire in place of the blast, {@code crowd=} old clouds in the air before it; {@code limit=} share of all matter that may be outside, {@code keeps=} of its soot that must be inside.
+ * the cells are than the setting's, as in crowded air, {@code eye=} m off, {@code shift=} where it stands among the bricks, {@code deep=} how far the ground stands off whole coarse cells, {@code end=}, {@code fire=} W of a fire in place of the blast, {@code crowd=} old clouds in the air before it; {@code limit=} share of all matter that may be outside, {@code keeps=} of its soot that must be inside; {@code most=} m/s and {@code miss=} share of the soot that no reading knows of: fails past them, and always where a cell holds no number.
  */
 final class LabWalls {
     private LabWalls() {}
@@ -69,11 +69,11 @@ final class LabWalls {
         if (set.containsKey("back")) play.at(Double.parseDouble(set.get("back")), () -> play.eye = new Vec3(shift, g + 3, shift - eye));
         if (set.containsKey("opens")) { String[] p = set.get("opens").split(":"); int n = Integer.parseInt(p[1]); play.at(Double.parseDouble(p[0]), () -> { w.box(x0 + (size - n) / 2, floor + high, z0 + (size - n) / 2, x0 + (size + n) / 2, floor + high + rock, z0 + (size + n) / 2, 0); w.changed(2); lab.upload(); }); }
         w.late = i(set, "late", 0);
-        play.begin(0, 0, 0); double worst = 0, all = 0, soot = 0; float next = 0; String[] shots = set.getOrDefault("shots", "").isEmpty() ? new String[0] : set.get("shots").split(","); int shot = 0;
+        play.begin(0, 0, 0); double worst = 0, all = 0, soot = 0; float next = 0; long broken = 0; double fast = 0; String[] shots = set.getOrDefault("shots", "").isEmpty() ? new String[0] : set.get("shots").split(","); int shot = 0;
         System.out.printf(Locale.ROOT, "walls %s rock=%d size=%d hole=%d tnt=%d coarse=%.0f eye=%.0f deep=%d: %d of %d ways end at a wall%n", place, rock, size, hole, tnt, coarse, eye, g, walls, MatterBlocks.WAYS);
         int sky = place.equals("house") ? Integer.MIN_VALUE : g; int[] in = {x0 - rock, z0 - rock, x0 + size + rock, z0 + size + rock, g + high + rock};
         while (play.time() < first + end - 1e-3) {
-            if (play.step() == 0) break; float t = (float) (play.time() - first);
+            if (play.step() == 0) break; float t = (float) (play.time() - first); broken = Math.max(broken, e.broken); fast = Math.max(fast, e.topSpeed);
             boolean log = WHERE || t >= next - 1e-3; if (log) {
                 next = t < 0 ? 0 : t + (t < 1 ? .1f : .5f); double[] s = held(e, w, sky, in); soot = s[3]; all = Math.max(all, s[0] + s[1] + s[3] + s[4]); worst = Math.max(worst, s[0] + s[1]);
                 System.out.printf(Locale.ROOT, "  t=%.2f outside soot %.3g dust %.3g, in the rock %.3g, inside soot %.3g dust %.3g; given soot %.4g dust %.4g raised %.4g; outside cells to level %.0f, inside %.0f; bricks %s tight %.2f%n", t, s[0], s[1], s[2], s[3], s[4], e.given, e.dust, e.raised, s[5], s[6], java.util.Arrays.toString(e.bricksByLevel()), e.tight());
@@ -83,6 +83,8 @@ final class LabWalls {
         double[] last = held(e, w, sky, in); worst = Math.max(worst, last[0] + last[1]); soot = last[3];
         if (shots.length > 0) lab.save(String.format("walls-%s-%d-%d-%d-%d-%.0f", place, rock, size, hole, tnt, coarse), 2);
         System.out.printf(Locale.ROOT, "RESULT %s rock=%d size=%d hole=%d tnt=%d coarse=%.0f eye=%.0f deep=%d outside at most %.4g of %.4g (%.2f %%); inside %.1f %% of its soot; bricks %d%n", place, rock, size, hole, tnt, coarse, eye, g, worst, all, 100 * worst / Math.max(all, 1e-9), 100 * soot / Math.max(e.given - 3000. * crowd, 1e-9), e.bricksInUse());
+        System.out.printf(Locale.ROOT, "the fastest air %.0f m/s, at most %d cells without a number, %.2f %% of the soot is not in the account%n", fast, broken, 100 * e.missing(0));
+        if (broken > 0 || fast > LabScenes.f(set, "most", Float.POSITIVE_INFINITY) || Math.abs(e.missing(0)) > LabScenes.f(set, "miss", Float.POSITIVE_INFINITY)) { System.out.println("walls: FAILS, the air runs away or matter is lost"); System.exit(1); }
         // what waits for bricks is inside too
         double kept = (soot + e.waiting(true)) / Math.max(e.given - 3000. * crowd, 1e-9), keeps = LabScenes.f(set, "keeps", -1); if (e.waiting(true) > 0) System.out.printf(Locale.ROOT, "waiting for bricks: soot %.4g%n", e.waiting(true));
         if (kept < keeps || keeps > 0 && kept > 1.05) { System.out.printf(Locale.ROOT, "walls: FAILS, %.3f of the soot is inside%n", kept); System.exit(1); }

@@ -27,6 +27,7 @@ How close, on the CPU, matter of the same cells: a Shahed and a missile at .4 s 
 
 - **A strike seen in a game:** its log says `[matter] in the lab: tools/matter_lab/run.sh strike <out> weapon=… seed=… eyes=…`. Run that line, with `end= shots= states=`; of a raid the log tells the first ones only.
 - **A strike by hand:** `weapon=` or a bare charge of `kg= fuel=`, `ground=` (`earth=` and `land=` where the strike's own ground is not what lies round it), `high= way= raid= under= soaked=`; `wind= windz=` (low air, m/s). `slots=` and `few=` are settings of the player's, `angle= conf= load=` and such trials: the log says that they are not the game's. `dt=` and other words of the game are errors.
+  `pace=.25` says every so many seconds how far, how high and how fast its smoke and dust are (`LabPace`): a line to hold beside another charge.
 - **A burst seen in a game:** its log says `[matter] in the lab: tools/matter_lab/run.sh mushroom <out> kt=… seed=… eyes=…`. Run that line; the eye counts, for the cells go by the distance from it.
 - **A burst by hand:** `kt= hob= size= x= z= base= wind= windz=` (low air, m/s) `seed= wave= earth= fires=`; the eye by `dist= azimuth= stand=` as in the sandbox's `cam`, or `eyes=x:y:z`. A word it does not know, or one that is the game's to say (`dt=`, `vast=`, `finest=`, `turn=` and such), is an error.
   `slots=` is a setting of the player's; `angle= rolls= stable=` are trials, and the log says that they are not the game's.

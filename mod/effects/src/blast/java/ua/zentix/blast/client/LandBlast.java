@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import ua.zentix.base.api.Shock;
 import ua.zentix.blast.law.Fireball;
 import ua.zentix.blast.law.FuelBall;
 import ua.zentix.blast.run.Shown;
@@ -45,8 +46,13 @@ public final class LandBlast {
     /** Of what is thrown: how steep, degrees, and how much that varies; a stream widens by this a metre of its way, sheds dust this long at most, s, and is of lumps or, of hard ground, of pieces this big, m (est.). */
     public static final double STEEP = 45;
     private static final double VARIES = 10, SPREAD = .07, SHEDS = 2, LUMP = .05, PIECE = .01;
-    /** The ring of coarse dust gets to 4·∛W m in so many seconds (Ebersole and others 1980). */
+    /** The ring of coarse dust gets to 4·∛W m in so many seconds (Ebersole and others 1980, for charges of tens of kilograms). */
     private static final double SKIRT_S = .5, SKIRT_R = 4;
+    /**
+     * It runs no faster than the air that drives it: half of the wind right behind the wave where it ends (est.), the same 65 m/s for every charge, for a blast twice as
+     * large is the same blast in twice the time. From some 700 kg on this is the longer time; at half a second for 100 t the ring ran at 340 m/s and took all smoke along.
+     */
+    private static final double SKIRT_V = .5 * Shock.wind(Shock.peak(SKIRT_R, Shock.GROUND));
     /**
      * Share of the heat and soot that stays in the crater and its soil and goes up after the ball, share of the slowest soil's small dust that goes with it, seconds it
      * takes for the fourth root of its buoyancy, and the radius of its foot in those of the gas (est., held to footage: the stem of a large burst stays
@@ -201,11 +207,11 @@ public final class LandBlast {
      */
     public static void skirt(List<Emitter> out, Soil g, double broken, double hole, double kg, double floor, double open, long seed) {
         // walls nearer than its own crater go with it
-        double w = Math.cbrt(kg), free = SKIRT_R * w, reach = open > hole ? Math.min(free, open) : free, dust = broken * (g.loose() ? SKIRT : g.fines() * SKIRT / ALL), width = .25 * reach;
+        double w = Math.cbrt(kg), free = SKIRT_R * w, reach = open > hole ? Math.min(free, open) : free, dust = broken * (g.loose() ? SKIRT : g.fines() * SKIRT / ALL), width = .25 * reach, s = Math.max(SKIRT_S, (reach - hole) / SKIRT_V);
         if (!(dust > 0) || !(reach > hole)) return;
-        Amounts a = (g.loose() ? g.air(0, dust * LARGE) : g.air(dust * FINE, dust * COARSE)).plus(Amounts.outward(dust * (reach - hole) / SKIRT_S / Amounts.RHO));
+        Amounts a = (g.loose() ? g.air(0, dust * LARGE) : g.air(dust * FINE, dust * COARSE)).plus(Amounts.outward(dust * (reach - hole) / s / Amounts.RHO));
         // even over the disc it runs across
-        out.add(Emitter.of(a, 0, SKIRT_S, 6, course(f -> {
+        out.add(Emitter.of(a, 0, s, 6, course(f -> {
             double at = hole + (reach - hole) * f;
             return (at * at - hole * hole) / (reach * reach - hole * hole);
         }, f -> {
