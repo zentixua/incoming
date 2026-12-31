@@ -1,6 +1,6 @@
 package ua.zentix.laws.v1;
 
-/** Implemented by mods. True for each place that stays as it is; {@code what}: "break", "lay", "turn", "strike". New questions will come as new words. */
+/** Implemented by mods; the only thing they implement. True: it stays as it is. The proposal is told as news are: what, where, whose, "was" and "now", "body". */
 public interface Guard {
-    boolean keeps(String what, Place at, Cause by);
+    boolean keeps(News proposed);
 }

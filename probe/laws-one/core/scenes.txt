@@ -11,13 +11,13 @@ The same laws, another fuel: a mist of 150 kg let go outside an open door, then 
    yes it went in by the door before it was lit: 12.4 kg inside
    yes the house is burst from within: 74 boards gone, most 16 kPa, then -5.3 kPa
 A fire in a shut stone room; the door is opened later
-      10 s: oxygen 83 %, wood 13498 kg, 575 K, 75.1 kPa
-      20 s: oxygen 74 %, wood 13495 kg, 672 K, 98.1 kPa
-      30 s: oxygen 66 %, wood 13492 kg, 745 K, 114.5 kPa
-      40 s: oxygen 56 %, wood 13488 kg, 878 K, 145.9 kPa
-      50 s: oxygen 41 %, wood 13481 kg, 1077 K, 196.9 kPa
-      60 s: oxygen 43 %, wood 13480 kg, 892 K, 156.0 kPa
-   yes shut in, it uses up its air and nearly dies; the open door wakes it: oxygen 43 %, burns 0.05 kg/s shut, 0.76 open
+      10 s: oxygen 87 %, wood 13498 kg, 480 K, 51.6 kPa
+      20 s: oxygen 77 %, wood 13495 kg, 599 K, 81.2 kPa
+      30 s: oxygen 68 %, wood 13492 kg, 689 K, 102.5 kPa
+      40 s: oxygen 59 %, wood 13489 kg, 790 K, 126.2 kPa
+      50 s: oxygen 41 %, wood 13480 kg, 1070 K, 196.7 kPa
+      60 s: oxygen 43 %, wood 13480 kg, 887 K, 155.7 kPa
+   yes shut in, it uses up its air and nearly dies; the open door wakes it: oxygen 43 %, burns 0.05 kg/s shut, 0.75 open
 Dust that makes a wall weigh a tenth, for a time; the same push on both
    yes dusted boards fly further: 1 and 5 m
 Weight turned round in the middle of a house; nothing is told to look
@@ -26,15 +26,15 @@ Weight turned round in the middle of a house; nothing is told to look
 Cold first, then the blow; the same blow alone
    yes the cold wall breaks more: 0 and 33 blocks
 Lead that burns: one line of data
-   yes it burns: 21 kg gone
+   yes it burns: 46 kg gone
 A guarded house beside the charge, and who is to blame for a fall
    yes no block on the guarded side is lost: 125 of 125 there, 0 gone on the other side
-   yes every break has the player as its author: 125 breaks
+   yes every break has the player as its author: 124 breaks
 An island in the air as found; a torch beside it; then it is cut in two
    yes nobody touched it: it stands: 190 blocks
 Ash on a roof: weight that nobody made a blow
    yes the roof gives way under enough of it: pressed, bore 12072 Pa, bears 12000
 The account, and the same again
-   yes three gifts given in three orders end alike to the last digit: 5ad03960 1.831893558 | 5ad03960 1.831893558 | 5ad03960 1.831893558
-   yes kilograms given are found again: 18.000 kg given, 2.6e-10 off
+   yes three gifts given in three orders end alike to the last digit: 5ad03960 1.831690646 | 5ad03960 1.831690646 | 5ad03960 1.831690646
+   yes kilograms given are found again: 18.000 kg given, 1.5e-10 off
 19 as asked, 0 not

@@ -1,0 +1,6 @@
+one of 10                          at 8 m  32.8 kPa  151 Pa s   at 14 m  11.7 kPa   87 Pa s
+two of 5, the other 2 m behind     at 8 m  21.5 kPa  123 Pa s   at 14 m   9.0 kPa   74 Pa s
+two of 5, the other 4 m behind     at 8 m  18.3 kPa  102 Pa s   at 14 m   6.9 kPa   60 Pa s
+two of 5, the other 8 m behind     at 8 m  18.7 kPa   95 Pa s   at 14 m   7.0 kPa   55 Pa s
+one of 5                           at 8 m  18.9 kPa   96 Pa s   at 14 m   7.0 kPa   53 Pa s
+by the curve: 10 kg at 8 m 162 Pa s, 5 kg at 8 m 104 and at 16 m 53, lasts 4.3 ms; sound goes 8 m in 23 ms

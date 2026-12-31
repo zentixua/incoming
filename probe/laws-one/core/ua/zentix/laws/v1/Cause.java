@@ -1,13 +1,15 @@
 package ua.zentix.laws.v1;
 
-/** Whose doing it is, through any chain of consequences. Unchangeable. */
+import java.util.UUID;
+
+/** Whose doing it is, through any chain of consequences and after any restart. Unchangeable. */
 public interface Cause {
-    static Cause of(String mod) { return Values.cause(mod); }
-    Cause by(java.util.UUID player);
-    /** What it may not do: "blocks", "creatures", "fire", or any kind a mod names. */
-    Cause spares(String kind);
-    java.util.UUID id();
+    /** The same id is the same event: chance is drawn from it, claims are asked once in its name. {@code player}: or null. */
+    static Cause of(String mod, UUID id, UUID player) { return Values.cause(mod, id, player); }
+    /** What it does not do: "blocks", "creatures", "fire", a word of another mod, or the id of one body. */
+    Cause spares(String what);
+    UUID id();
     String mod();
-    java.util.UUID player();
-    boolean may(String kind);
+    UUID player();
+    boolean may(String what);
 }

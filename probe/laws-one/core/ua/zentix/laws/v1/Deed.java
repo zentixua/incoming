@@ -1,10 +1,17 @@
 package ua.zentix.laws.v1;
 
-/** Something given that goes on. Found again by its cause's id after a restart. */
+import java.util.UUID;
+
+/** Something given that goes on, or is over. Saved with the world; found again by {@link Laws#deeds}. */
 public interface Deed {
-    java.util.UUID id();
-    /** From now on so: a flame that moves, a wind that turns. */
-    void change(Object giftOrRule);
+    /** Its own, never shared. */
+    UUID id();
+    Cause cause();
+    /** What has really been moved so far: kg of a substance by its name, "heat" J, "work" J that a rule did. A gift that takes may get less than it asked. */
+    double moved(String what);
+    /** From the next tick on so: a flame that moves, a wind that turns. Time already gone by stays; of two in one tick the later call holds. A gift cannot become a rule. */
+    void change(Gift gift);
+    void change(Rule rule);
     /** No more is given; what was given lives on. */
     void end();
 }

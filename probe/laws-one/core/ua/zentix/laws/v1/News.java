@@ -1,10 +1,16 @@
 package ua.zentix.laws.v1;
 
-/** One change: what, where, whose, with its numbers ("push" N·s, "pressure" Pa, "bore", "bears") and names ("was", "now", "body"). */
+/**
+ * One change of one block or body: what, where, whose, with its numbers ("push" N·s, "pressure" Pa, "bore", "bears") and names ("was", "now": names of the game's blocks; "body"; "piece": the same for
+ * all that broke off or came down together).
+ */
 public interface News {
     String what();
     Place at();
+    /** Never null: what nobody caused has the mod "world". */
     Cause cause();
+    /** NaN: this news has no such number. */
     double get(String number);
+    /** "": no such name. */
     String text(String name);
 }

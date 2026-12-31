@@ -1,6 +1,7 @@
 import java.util.*;
 import ua.zentix.laws.v1.*;
 import ua.zentix.laws.v1.Values.*;
+import ua.zentix.laws.v1.Handle;
 
 /**
  * A rough core behind the outer contract, to see whether scenes nobody wrote come out of the laws' meeting. NOT the engine: every part is as crude as it can be (holding up is only "hangs together with
@@ -40,7 +41,7 @@ final class Core implements Laws {
     final int nx, ny, nz;
     final String[] block;                 // null: air
     final double[] heat, left, lies;      // J over the world's warmth; share of the fuel left; kg that settled on top
-    final Map<Integer, Map<String, Double>> stuck = new TreeMap<>();   // factors that stick to a block
+    final Map<Integer, Map<UUID, Map<String, Double>>> stuck = new TreeMap<>();   // factors that stick to a block
     final boolean[] unknown;              // land not in memory
     Mesh mesh;
     Flow air;
@@ -64,12 +65,18 @@ final class Core implements Laws {
     static final class Running implements Deed {
         final UUID id; Object what; boolean ended; double age; final Core core; double done;
         final Set<Object> on = new HashSet<>();
-        Running(Core c, UUID id, Object w) { core = c; this.id = id; what = w; }
+        final Map<String, Double> moved = new TreeMap<>();
+        Running(Core c, Object w) { core = c; what = w; UUID u = cause().id(); id = new UUID(u.getMostSignificantBits() ^ (long) w.toString().hashCode() << 20, u.getLeastSignificantBits() + c.tick * 31 + c.many++); }
+        public Cause cause() { return what instanceof G g ? g.by() : ((R) what).by(); }
+        public double moved(String w) { return moved.getOrDefault(w, 0.); }
+        void move(String w, double v) { moved.merge(w, v, Double::sum); }
+        public void change(Gift g) { put(g, G.class); }
+        public void change(Rule r) { put(r, R.class); }
+        private void put(Object o, Class<?> as) { if (!as.isInstance(what)) throw new IllegalArgumentException("a gift cannot become a rule, nor the other way round"); core.known(o); synchronized (core.intake) { core.intake.add(() -> { if (o instanceof R u) core.rule(this, (R) what, false); what = o; if (o instanceof R u) core.rule(this, u, true); }); } }
         public UUID id() { return id; }
-        public void change(Object o) { synchronized (core.intake) { core.intake.add(() -> { what = o; core.loose = true; }); } }
         public void end() { synchronized (core.intake) { core.intake.add(() -> ended = true); } }
     }
-    static final class Piece { List<int[]> at = new ArrayList<>(); List<String> of = new ArrayList<>(); List<double[]> state = new ArrayList<>(); double x, y, z, vx, vy, vz, kg; Map<String, Double> times = new TreeMap<>(); Cause by; }
+    static final class Piece { UUID id = new UUID(0, 0); List<int[]> at = new ArrayList<>(); List<String> of = new ArrayList<>(); List<double[]> state = new ArrayList<>(); double x, y, z, vx, vy, vz, kg; Map<UUID, Map<String, Double>> times = new TreeMap<>(); Cause by; }
     static final class Body { UUID id = UUID.randomUUID(); String name; double x, y, z, vx, vy, vz, kg = 70, area = .6; }
     record Told(String what, Place at, Cause cause, Map<String, Double> n, Map<String, String> t) implements News {
         public double get(String k) { return n.getOrDefault(k, Double.NaN); }
@@ -97,14 +104,23 @@ final class Core implements Laws {
     // ---- the contract ----
 
     private static String order(Object o) { return o instanceof G g ? g.by().mod() + g : o.toString(); }
-    public Deed give(Gift g) { Running r = new Running(this, ((G) g).by().id(), g); synchronized (intake) { given.add(new Object[]{r}); } return r; }
-    public Deed hold(Rule r) { Running q = new Running(this, ((R) r).by().id(), r); synchronized (intake) { given.add(new Object[]{q}); } return q; }
+    int many;
+    static final Set<String> QUANTITIES = Set.of("weight", "wind", "ground", "density", "bears");
+    void known(Object o) {
+        if (o instanceof G g) for (String q : g.put().keySet()) if (!FACTS.containsKey(q)) throw new IllegalArgumentException("no such substance: " + q);
+        if (o instanceof R u) for (Set<String> k : List.of(u.times().keySet(), u.plus().keySet())) for (String q : k) if (!QUANTITIES.contains(q)) throw new IllegalArgumentException("no such quantity: " + q);
+    }
+    public Deed give(Gift g) { return take(g); }
+    public Deed hold(Rule r) { return take(r); }
+    private Deed take(Object o) { known(o); synchronized (intake) { Running r = new Running(this, o); given.add(new Object[]{r}); return r; } }
+    public List<Deed> deeds(String mod) { synchronized (intake) { List<Deed> l = new ArrayList<>(); for (Running r : running) if (r.cause().mod().equals(mod)) l.add(r); for (Object[] o : given) if (((Running) o[0]).cause().mod().equals(mod)) l.add((Running) o[0]); return l; } }
     public void touched(Place a, Place b, Cause by) { synchronized (intake) { intake.add(() -> { changed = loose = true; for (int x = (int) Math.floor(a.x()); x <= b.x(); x++) for (int y = (int) Math.floor(a.y()); y <= b.y(); y++) for (int z = (int) Math.floor(a.z()); z <= b.z(); z++) touch(x, y, z); last = by; }); } }
     private final Set<Integer> asked = new TreeSet<>();
     private void touch(int x, int y, int z) { for (int[] s : SIDE) { int i = at(x + s[0], y + s[1], z + s[2]); if (i >= 0 && block[i] != null) asked.add(i); } }
-    public AutoCloseable hear(String w, java.util.function.Consumer<News> e) { ears.computeIfAbsent(w, k -> new ArrayList<>()).add(e); return () -> ears.get(w).remove(e); }
-    public AutoCloseable guard(Guard g) { guards.add(g); return () -> guards.remove(g); }
-    public Iterable<News> why(Place p) { return reasons.getOrDefault(at((int) Math.floor(p.x()), (int) Math.floor(p.y()), (int) Math.floor(p.z())), List.of()); }
+    public Handle hear(String w, java.util.function.Consumer<News> e) { ears.computeIfAbsent(w, k -> new ArrayList<>()).add(e); return () -> ears.get(w).remove(e); }
+    private final Map<Guard, Set<String>> about = new IdentityHashMap<>();
+    public Handle guard(Guard g, String... w) { guards.add(g); about.put(g, Set.of(w)); return () -> guards.remove(g); }
+    public List<News> why(Place p) { return reasons.getOrDefault(at((int) Math.floor(p.x()), (int) Math.floor(p.y()), (int) Math.floor(p.z())), List.of()); }
     public Reading read(Place p) {
         int bx = (int) Math.floor(p.x()), by = (int) Math.floor(p.y()), bz = (int) Math.floor(p.z()), i = at(bx, by, bz);
         boolean known = i >= 0 && !unknown[i];
@@ -137,10 +153,12 @@ final class Core implements Laws {
     double of(int i, String q) {
         Fact f = FACTS.get(block[i]);
         double v = q.equals("density") ? f.density : f.bears * weak(warm(i), f);
-        v *= stuck.getOrDefault(i, Map.of()).getOrDefault(q, 1.);
+        v *= sum(stuck.getOrDefault(i, Map.of()), q);
         for (Running r : running) if (r.what instanceof R u && !u.stick() && u.times().containsKey(q) && in(u.at(), u.radius(), x(i) + .5, y(i) + .5, z(i) + .5)) v *= u.times().get(q);
         return v;
     }
+    /** The product of what every deed says of a quantity: nothing is ever divided back. */
+    static double sum(Map<UUID, Map<String, Double>> of, String q) { double v = 1; for (Map<String, Double> m : of.values()) v *= m.getOrDefault(q, 1.); return v; }
     /** Hot matter is weak, what burns loses with what is gone, deeply cold matter is brittle: one curve for all, est. */
     static double weak(double k, Fact f) { return k > 600 ? Math.max(.1, 1 - (k - 600) / 800) : k < 220 ? .4 : 1; }
     double warm(int i) { return Flow.T0 + heat[i] / (CP * SKIN * FACTS.get(block[i]).density); }
@@ -183,7 +201,7 @@ final class Core implements Laws {
         solids();
         fall();
         for (Body b : bodies) push(b);
-        for (Running r : running) { r.age += DT; if (r.what instanceof R u && (r.ended || r.age >= u.over())) { r.ended = true; rule(r, u, false); } else if (r.what instanceof G g && r.age >= g.over() - 1e-9 && !Double.isInfinite(g.over())) r.ended = true; }
+        for (Running r : running) { r.age += DT; if (r.what instanceof R u && (r.ended || r.age >= u.over())) { r.ended = true; rule(r, u, false); } else if (r.what instanceof G g && r.age >= g.over() - 1e-9) r.ended = true; }
         for (Running r : running) if (r.ended) tell("done", r.what instanceof G g ? g.at() : ((R) r.what).at(), r.what instanceof G g ? g.by() : ((R) r.what).by(), Map.of(), Map.of());
         running.removeIf(r -> r.ended);
         List<News> now = new ArrayList<>(told);
@@ -197,9 +215,9 @@ final class Core implements Laws {
         if (from) ball(u.at(), u.radius(), (i, d) -> { if (block[i] != null) r.on.add(i); });
         for (Object o : r.on) {
             int i = o instanceof Integer k ? k : -1;
-            if (i >= 0) { Map<String, Double> m = stuck.computeIfAbsent(i, k -> new TreeMap<>()); u.times().forEach((q, f) -> m.merge(q, from ? f : 1 / f, (a, b) -> a * b)); asked.add(i); }
+            if (i >= 0) { if (from) stuck.computeIfAbsent(i, k -> new TreeMap<>()).put(r.id, u.times()); asked.add(i); }
         }
-        if (!from) for (Piece p : pieces) if (p.times.keySet().containsAll(u.times().keySet())) u.times().forEach((q, f) -> p.times.merge(q, 1 / f, (a, b) -> a * b));
+        if (!from) { for (Map<UUID, Map<String, Double>> m : stuck.values()) m.remove(r.id); for (Piece p : pieces) p.times.remove(r.id); for (int i = 0; i < block.length; i++) if (stuck.containsKey(i)) asked.add(i); }
     }
 
     interface Each { void at(int i, double off); }
@@ -237,11 +255,16 @@ final class Core implements Laws {
         ball(g.at(), g.radius(), (i, d) -> { int n = mesh.at(x(i), y(i), z(i)); if (n >= 0) into.merge(n, 1., Double::sum); });
         if (into.isEmpty()) { int n = node(g.at(), g.radius()); if (n >= 0) into.put(n, 1.); }
         double all = into.values().stream().mapToDouble(v -> v).sum(), joules = g.heat() * share, sudden = g.over() < .02 ? Math.max(0, joules) : 0;
+        List<Integer> matter = new ArrayList<>();
+        if (joules != 0) ball(g.at(), g.radius() + .5, (i, d) -> { if (block[i] != null) matter.add(i); });
+        double solidly = matter.isEmpty() ? 0 : into.isEmpty() ? joules : .5 * joules;
+        joules -= solidly;
+        for (int i : matter) { double e = solidly / matter.size(), was = heat[i]; heat[i] = Math.max(-200 * CP * SKIN * FACTS.get(block[i]).density, was + e); inJ += heat[i] - was; r.move("heat", heat[i] - was); }
         for (var p : g.put().entrySet()) {
             Fact f = FACTS.get(p.getKey());
             if (f == null) throw new IllegalArgumentException("no such substance: " + p.getKey());
             double kg = p.getValue() * share;
-            if (f.kind == 's' || f.kind == 'd' || f.kind == 'l') { lay(g, p.getKey(), kg); continue; }
+            if (f.kind == 's' || f.kind == 'd' || f.kind == 'l') { if (kg > 0) { lay(g, p.getKey(), kg); r.move(p.getKey(), kg); } else ball(g.at(), g.radius(), (i, d) -> { double t = Math.min(lies[i], -kg); lies[i] -= t; inKg -= t; r.move(p.getKey(), -t); }); continue; }
             if (f.kind == 'b') { joules += kg * f.burns; if (g.over() < .02) sudden += kg * f.burns; }
             String gas = f.kind == 'b' ? f.becomes : p.getKey();
             for (var n : into.entrySet()) {
@@ -249,27 +272,23 @@ final class Core implements Laws {
                 int i = n.getKey();
                 double[] of = gas.equals("smoke") ? air.smoke : air.gases.computeIfAbsent(gas, k -> new double[air.n]);
                 if (part < 0) part = -Math.min(-part, .9 * of[i]);
-                of[i] += part; air.mass[i] += part; inKg += part;
+                of[i] += part; air.mass[i] += part; inKg += part; r.move(p.getKey(), part);
                 // it comes as warm as the air there
                 if (f.kind != 'b') { double e = part * Flow.R * Flow.T0 / Flow.G1; air.energy[i] += e; inJ += e; }
             }
         }
-        double cooled = 0;
-        for (var n : into.entrySet()) { double e = joules * n.getValue() / all; if (e < 0) e = -Math.min(-e, .5 * air.energy[n.getKey()]); air.energy[n.getKey()] += e; inJ += e; cooled += e; }
+        for (var n : into.entrySet()) { double e = joules * n.getValue() / all; if (e < 0) e = -Math.min(-e, .5 * air.energy[n.getKey()]); air.energy[n.getKey()] += e; inJ += e; r.move("heat", e); }
         for (int i = 0; i < air.n; i++) air.p[i] = Flow.G1 * air.energy[i] / mesh.vol[i];
         // heat meets matter that lies in the ball, and gas that can burn there: is it warm enough by itself in so small a place?
         if (joules != 0) {
             double j = joules, v = Math.max(1e-6, 4.19 * Math.pow(g.radius(), 3)), hot = Flow.T0 + j / (v * Flow.RHO0 * CP);
             for (int n : into.keySet()) if (hot > lights(n)) alight[n] = Math.max(alight[n], 1e-3);
-            List<Integer> in = new ArrayList<>();
-            ball(g.at(), g.radius() + .5, (i, d) -> { if (block[i] != null) in.add(i); });
-            for (int i : in) { double e = j * .5 / in.size(); heat[i] = Math.max(-200 * CP * SKIN * FACTS.get(block[i]).density, heat[i] + e); inJ += e; }
         }
         if (g.light() != 0) light(g, share);
         if (sudden > 1e5) front(g, sudden, hit);
         double[] v = g.push();
         if (v[0] != 0 || v[1] != 0 || v[2] != 0) {
-            for (Body b : bodies) if (in(g.at(), g.radius(), b.x, b.y, b.z) && !b.id.equals(g.from())) shove(b, v[0] * share, v[1] * share, v[2] * share, g.by());
+            for (Body b : bodies) if (in(g.at(), g.radius(), b.x, b.y, b.z) && g.by().may(b.id.toString())) shove(b, v[0] * share, v[1] * share, v[2] * share, g.by());
             for (Piece q : pieces) if (in(g.at(), g.radius() + 1, q.x, q.y, q.z)) { q.vx += v[0] * share / q.kg; q.vy += v[1] * share / q.kg; q.vz += v[2] * share / q.kg; }
         }
     }
@@ -289,7 +308,7 @@ final class Core implements Laws {
         for (int i : top) {
             lies[i] += kg / top.size(); inKg += kg / top.size();
             int up = at(x(i), y(i) + 1, z(i));
-            if (lies[i] >= f.density && f.kind == 's' && up >= 0 && block[up] == null && !kept("lay", up, g.by())) { lies[i] -= f.density; block[up] = of; left[up] = 1; heat[up] = 0; changed = true; loose = true; tell("laid", spot(up), g.by(), Map.of(), Map.of("now", of)); }
+            if (lies[i] >= f.density && f.kind == 's' && up >= 0 && block[up] == null && !kept("laid", up, g.by())) { lies[i] -= f.density; block[up] = of; left[up] = 1; heat[up] = 0; changed = true; loose = true; tell("laid", spot(up), g.by(), Map.of(), Map.of("now", of)); }
         }
     }
 
@@ -326,7 +345,7 @@ final class Core implements Laws {
                 if (block[j] != null) {
                     if (straight > 1) continue;
                     double up = 2 * p * (7 * Flow.P0 + 4 * p) / (7 * Flow.P0 + p), last = 2 * Parts.impulse(c[0], w[i]) / p, bears = of(j, "bears"), need = bears * Math.max(1, .02 / last);
-                    if (up < need || g.by() != null && !g.by().may("blocks") || kept("break", j, g.by())) continue;
+                    if (up < need || g.by() != null && !g.by().may("blocks") || kept("broken", j, g.by())) continue;
                     double[] h = hit.get(j);
                     if (h == null || h[0] < up) hit.put(j, new double[]{up, need, dx, dy, dz, Parts.impulse(c[0], w[i]) * up / p});
                     through *= .5;
@@ -336,7 +355,7 @@ final class Core implements Laws {
         }
         for (Body b : bodies) {
             int i = at((int) Math.floor(b.x), (int) Math.floor(b.y), (int) Math.floor(b.z));
-            if (i < 0 || best[i] > 1e8 || b.id.equals(g.from())) continue;
+            if (i < 0 || best[i] > 1e8 || !g.by().may(b.id.toString())) continue;
             double p = Parts.peak(best[i], w[i]), n = Parts.impulse(best[i], w[i]) * b.area, ax = b.x - g.at().x(), ay = b.y - g.at().y(), az = b.z - g.at().z(), l = Math.max(.1, Math.sqrt(ax * ax + ay * ay + az * az));
             shove(b, n * ax / l, n * ay / l, n * az / l, g.by());
             if (p > 1000) tell("struck", place(b), g.by(), Map.of("pressure", p, "push", n), Map.of("body", b.name));
@@ -399,14 +418,15 @@ final class Core implements Laws {
         return n < 0 ? Flow.P0 : air.p[n];
     }
 
-    boolean kept(String what, int i, Cause by) { for (Guard g : guards) if (g.keeps(what, spot(i), by)) return true; return false; }
+    boolean kept(String what, int i, Cause by) { for (Guard g : guards) if (about.get(g).contains(what) && g.keeps(new Told(what, spot(i), by, Map.of(), Map.of("was", block[i] == null ? "" : block[i])))) return true; return false; }
     Place spot(int i) { return Place.of(world, x(i) + .5, y(i) + .5, z(i) + .5); }
     Place place(Body b) { return Place.of(world, b.x, b.y, b.z); }
-    void tell(String w, Place p, Cause c, Map<String, Double> n, Map<String, String> t) { told.add(new Told(w, p, c, n, t)); }
+    static final Cause WORLD = Cause.of("world", new UUID(0, 0), null);
+    void tell(String w, Place p, Cause c, Map<String, Double> n, Map<String, String> t) { told.add(new Told(w, p, c == null ? WORLD : c, n, t)); }
 
     private void lose(int i, String how, double bore, double bears, Cause by) { lose(i, how, bore, bears, by, null); }
     private void lose(int i, String how, double bore, double bears, Cause by, double[] hit) {
-        if (block[i] == null || by != null && !by.may("blocks") || kept("break", i, by)) return;
+        if (block[i] == null || by != null && !by.may("blocks") || kept("broken", i, by)) return;
         String was = block[i];
         News n = new Told("broken", spot(i), by, Map.of("bore", bore, "bears", bears), Map.of("was", was, "how", how));
         told.add(n);
@@ -425,7 +445,7 @@ final class Core implements Laws {
         p.by = by;
         p.at.add(new int[]{x(i), y(i), z(i)}); p.of.add(block[i]); p.state.add(new double[]{heat[i], left[i], lies[i]});
         p.kg += of(i, "density") * left[i] + lies[i];
-        stuck.getOrDefault(i, Map.of()).forEach((q, f) -> p.times.put(q, f));
+        p.times.putAll(stuck.getOrDefault(i, Map.of()));
         stuck.remove(i);
         block[i] = null; heat[i] = 0; left[i] = 1; lies[i] = 0;
         touch(x(i), y(i), z(i));
@@ -458,7 +478,7 @@ final class Core implements Laws {
                 }
             }
             // what is left on it burns away; its own strength goes with it
-            if (f.burns > 0 && left[i] < .35 && f.becomes != null && !f.becomes.equals("-")) { String was = block[i]; if (!kept("turn", i, last)) { double t = warm(i); left[i] = left[i] * f.density / FACTS.get(f.becomes).density; block[i] = f.becomes; heat[i] = heat[i] * FACTS.get(f.becomes).density / f.density; tell("turned", spot(i), last, Map.of(), Map.of("was", was, "now", f.becomes)); asked.add(i); loose = true; } }
+            if (f.burns > 0 && left[i] < .35 && f.becomes != null && !f.becomes.equals("-")) { String was = block[i]; if (!kept("turned", i, last)) { double t = warm(i); left[i] = left[i] * f.density / FACTS.get(f.becomes).density; block[i] = f.becomes; heat[i] = heat[i] * FACTS.get(f.becomes).density / f.density; tell("turned", spot(i), last, Map.of(), Map.of("was", was, "now", f.becomes)); asked.add(i); loose = true; } }
         }
         hot = false;
         for (int n = 0; n < air.n; n++) if (Math.abs(warmth(n) - Flow.T0) > 40) { hot = true; break; }
@@ -495,8 +515,8 @@ final class Core implements Laws {
             }
             if (held) continue;
             Piece p = new Piece();
-            for (int i : all) if (!kept("break", i, last)) free(p, i, last);
-            if (!p.at.isEmpty()) { close(p); tell("broken", Place.of(world, p.x, p.y, p.z), last, Map.of("bore", p.kg * 9.81, "bears", 0., "blocks", (double) p.at.size()), Map.of("how", "held by nothing")); }
+            for (int i : all) if (!kept("broken", i, last)) free(p, i, last);
+            if (!p.at.isEmpty()) { close(p); p.id = new UUID(last == null ? 0 : last.id().getLeastSignificantBits(), tick << 20 | many++); for (int k = 0; k < p.at.size(); k++) { int[] b = p.at.get(k); tell("broken", Place.of(world, b[0] + .5, b[1] + .5, b[2] + .5), last, Map.of("bore", p.kg * 9.81, "bears", 0.), Map.of("how", "held by nothing", "was", p.of.get(k), "piece", p.id.toString())); } }
         }
         asked.clear();
         loose = false;
@@ -505,7 +525,7 @@ final class Core implements Laws {
     private void fall() {
         for (Piece p : new ArrayList<>(pieces)) {
             double[] w = place("weight", p.x, p.y, p.z), v = wind(p.x, p.y, p.z);
-            double area = Math.pow(p.at.size(), 2 / 3.), kg = p.kg * p.times.getOrDefault("density", 1.) / p.times.getOrDefault("was", 1.);
+            double area = Math.pow(p.at.size(), 2 / 3.), kg = p.kg;
             double rx = v[0] - p.vx, ry = v[1] - p.vy, rz = v[2] - p.vz, r = Math.sqrt(rx * rx + ry * ry + rz * rz), c = Math.min(.9 / DT, .6 * Flow.RHO0 * area * r / p.kg);
             p.vx += (w[0] + c * rx) * DT; p.vy += (w[1] + c * ry) * DT; p.vz += (w[2] + c * rz) * DT;
             int n = (int) Math.ceil(Math.max(Math.abs(p.vx), Math.max(Math.abs(p.vy), Math.abs(p.vz))) * DT / .4) + 1;
@@ -532,18 +552,19 @@ final class Core implements Laws {
         List<Integer> under = new ArrayList<>();
         for (int[] b : p.at) { int i = at((int) Math.round(b[0] + p.x - m[0]), (int) Math.round(b[1] + p.y + my - m[1]), (int) Math.round(b[2] + p.z - m[2])); if (i >= 0 && block[i] != null) under.add(i); }
         boolean broke = false;
-        for (int i : under) { double need = of(i, "bears") * .2; if (e / under.size() > need && y(i) > 0 && !kept("break", i, p.by)) { String was = block[i]; tell("broken", spot(i), p.by, Map.of("bore", e / under.size(), "bears", need), Map.of("was", was, "how", "struck from above")); Piece q = new Piece(); free(q, i, p.by); close(q); q.vy = p.vy * .5; spentJ += need; broke = true; } }
+        for (int i : under) { double need = of(i, "bears") * .2; if (e / under.size() > need && y(i) > 0 && !kept("broken", i, p.by)) { String was = block[i]; tell("broken", spot(i), p.by, Map.of("bore", e / under.size(), "bears", need), Map.of("was", was, "how", "struck from above")); Piece q = new Piece(); free(q, i, p.by); close(q); q.vy = p.vy * .5; spentJ += need; broke = true; } }
         if (broke) { p.vy *= .6; return; }
         for (int k = 0; k < p.at.size(); k++) {
             int[] b = p.at.get(k);
             int x = (int) Math.round(b[0] + p.x - m[0]), y = Math.max(0, (int) Math.round(b[1] + p.y - m[1])), z = (int) Math.round(b[2] + p.z - m[2]), i = at(x, y, z);
-            while (i >= 0 && (block[i] != null || kept("lay", i, p.by))) i = at(x, ++y, z);
+            while (i >= 0 && (block[i] != null || kept("laid", i, p.by))) i = at(x, ++y, z);
             if (i < 0) { outKg += p.kg / p.at.size(); continue; }
+            if (!p.times.isEmpty()) stuck.put(i, new TreeMap<>(p.times));
             block[i] = p.of.get(k); heat[i] = p.state.get(k)[0]; left[i] = p.state.get(k)[1]; lies[i] = p.state.get(k)[2];
             asked.add(i);
+            tell("laid", spot(i), p.by, Map.of("speed", -p.vy), Map.of("now", p.of.get(k), "piece", p.id.toString()));
         }
         changed = true; loose = true;
-        tell("laid", Place.of(world, p.x, p.y, p.z), p.by, Map.of("blocks", (double) p.at.size(), "speed", -p.vy), Map.of("now", p.of.getFirst()));
         pieces.remove(p);
     }
 

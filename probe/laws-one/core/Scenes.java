@@ -7,7 +7,8 @@ public final class Scenes {
     static int good, bad;
     static void ask(String what, boolean ok, String got) { if (ok) good++; else bad++; System.out.printf("   %s %s: %s%n", ok ? "yes" : "NO ", what, got); }
     static Place p(double x, double y, double z) { return Place.of(W, x, y, z); }
-    static Cause by(String m) { return Cause.of(m); }
+    static int event;
+    static Cause by(String m) { return Cause.of(m, new UUID(7, ++event), null); }
     static void run(Core c, double s) { for (int i = 0; i < Math.round(s * 20); i++) c.step(); }
     static String f(String s, Object... a) { return String.format(Locale.ROOT, s, a); }
     static Core.Body body(Core c, String n, double x, double y, double z) { Core.Body b = new Core.Body(); b.name = n; b.x = x; b.y = y; b.z = z; c.bodies.add(b); return b; }
@@ -134,7 +135,7 @@ public final class Scenes {
             Core.fact("magic_lead s 11300 20000 500 2e6 .3 3 char .1");
             Core c = room("stone", true);
             c.box(12, 1, 12, 13, 1, 13, "magic_lead");
-            c.give(Gift.at(p(13, 2, 13), 1.2, by("m")).heat(3e10).over(2));
+            c.give(Gift.at(p(13, 2, 13), 1.2, by("m")).heat(2e9).over(5));
             double k0 = left(c);
             run(c, 30);
             ask("it burns", left(c) < k0 - 20, f("%.0f kg gone", k0 - left(c)));
@@ -144,12 +145,12 @@ public final class Scenes {
             Core c = new Core(W, 32, 24, 32);
             c.box(0, 0, 0, 31, 0, 31, "rock");
             c.box(8, 1, 8, 12, 5, 12, "planks"); c.box(18, 1, 8, 22, 5, 12, "planks");
-            c.guard((w, at, who) -> at.x() < 15);
+            c.guard(n -> n.at().x() < 15, "broken", "laid");
             int was = left(c, 0, 15);
             UUID me = UUID.randomUUID();
             List<News> all = new ArrayList<>();
             c.hear("broken", all::add);
-            c.give(Gift.at(p(15.5, 2, 10.5), 1, by("tnt").by(me)).put("tnt", 40));
+            c.give(Gift.at(p(15.5, 2, 10.5), 1, Cause.of("tnt", new UUID(7, 7), me)).put("tnt", 40));
             run(c, 6);
             ask("no block on the guarded side is lost", left(c, 0, 15) >= was, f("%d of %d there, %d gone on the other side", left(c, 0, 15), was, 125 - left(c, 16, 32)));
             ask("every break has the player as its author", !all.isEmpty() && all.stream().allMatch(n -> me.equals(n.cause().player())), all.size() + " breaks");
@@ -169,7 +170,7 @@ public final class Scenes {
             c.give(Gift.at(p(12.5, 20, 12.5), 4, by("volcano")).put("ash", 90000).over(10));
             run(c, 14);
             int gone = 0; for (int x = 9; x < 17; x++) for (int z = 9; z < 17; z++) if (c.block[c.at(x, 6, z)] == null) gone++;
-            ask("the roof gives way under enough of it", gone > 0 && c.why(p(12.5, 6.5, 12.5)).iterator().hasNext(), c.why(p(12.5, 6.5, 12.5)).iterator().hasNext() ? c.why(p(12.5, 6.5, 12.5)).iterator().next().text("how") + f(", bore %.0f Pa, bears %.0f", c.why(p(12.5, 6.5, 12.5)).iterator().next().get("bore"), c.why(p(12.5, 6.5, 12.5)).iterator().next().get("bears")) : gone + " gone");
+            ask("the roof gives way under enough of it", gone > 0 && c.why(p(12.5, 6.5, 12.5)).size() > 0, c.why(p(12.5, 6.5, 12.5)).size() > 0 ? c.why(p(12.5, 6.5, 12.5)).getFirst().text("how") + f(", bore %.0f Pa, bears %.0f", c.why(p(12.5, 6.5, 12.5)).getFirst().get("bore"), c.why(p(12.5, 6.5, 12.5)).getFirst().get("bears")) : gone + " gone");
         }
         System.out.println("The account, and the same again");
         {

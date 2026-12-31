@@ -1,11 +1,14 @@
 package ua.zentix.laws.v1;
 
-/** "Here this number is another": weight, wind, the ground's shaking, the density or strength of matter. Many rules over one place: factors multiply, additions add, so their order means nothing. */
+/**
+ * "Here this number is another": what holds in a ball is (the world's own + all additions) x all factors, of every rule there. So their order means nothing. Endless unless said.
+ */
 public interface Rule {
     static Rule at(Place middle, double radius, Cause by) { return Values.rule(middle, radius, by); }
     Rule times(String quantity, double factor);
+    /** Along the axes of the place's frame. */
     Rule plus(String quantity, double x, double y, double z);
-    /** Stays on the matter that is there now and goes with it. */
+    /** On the matter that is there now, and goes with it; else it belongs to the place. */
     Rule sticks();
     Rule over(double seconds);
 }
