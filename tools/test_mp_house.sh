@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The verdict of `mp_scenario.sh house` on logs whose answer is known, no game: bash tools/test_mp_house.sh
+# The verdicts of `mp_scenario.sh` (`house`, `burst`) on logs whose answer is known, no game: bash tools/test_mp_house.sh
 set -uo pipefail
 cd "$(dirname "$0")"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -24,4 +24,16 @@ BUILT="stand 5000 fell 0 hang 0" case_ "a house without its lower storeys" "not 
 of "28100 blocks, 3f, stand 3800 fell 2178 hang 3"; case_ "blocks left in the air" "hang" 40 "${four[@]}"
 of "28100 blocks, 3f, stand 3800 fell 2178 hang 0"; case_ "nobody left while it fell" "did not leave" 0 "${four[@]}"
 case_ "one client has another house" "same house" 40 "${four[@]:0:3}" "28099 blocks, 40, stand 3799 fell 2179 hang 0"
+# sky_ <what> <exit code> <lines of the log …>
+sky_() {
+  local what=$1 want=$2 rc; shift 2; printf 'x: %s\n' "$@" > "$tmp/sky"
+  bash mp_scenario.sh sky "$tmp/sky" > /dev/null 2>&1; rc=$?
+  if [ $rc = "$want" ]; then echo "ok: $what"; else echo "FAIL: $what: $rc"; fail=1; fi
+}
+there="SCENARIO mp burst 14.50 s after the flash: ball 0.0 cloud 0.6, screen none"; none="SCENARIO mp burst 14.50 s after the flash: ball 0.0 cloud 0.0, screen none"; gone="[matter] the past of a cloud is let go: 4 s of it in 30 s"
+sky_ "a cloud at every moment" 0 "$there"
+sky_ "a cloud at every moment, on a slow machine too" 0 "$there" "$gone"
+sky_ "an empty sky" 1 "$none" "$there"
+sky_ "an empty sky on a machine too slow to tell" 3 "$none" "$there" "$gone"
+sky_ "nobody came back" 1 "$gone"
 exit $fail

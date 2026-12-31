@@ -6,7 +6,7 @@
 #   "SCENARIO mp house" lines after the fall must be the same, with the upper storeys come down and no block hanging (exit 1 if not). Without KWin (the cloud) clients
 #   run under Xvfb. tools/mp_scenario.sh judge <log of Alpha> <log of Bravo>: that verdict alone, of runs that are over (test_mp_house.sh)
 #   tools/mp_scenario.sh burst <s>: Alpha alone sets off 15 kt, leaves and comes back <s> seconds after the flash; the lines "SCENARIO mp burst" say what is in
-#   the sky from then on: the screen, the shares of ball and cloud (exit 1: a moment of the world with neither).
+#   the sky from then on: the screen, the shares of ball and cloud (exit 1: a moment of the world with neither; 3: that, on a machine too slow to tell). tools/mp_scenario.sh sky <log>: that verdict alone.
 #   tools/mp_scenario.sh → mod/run/mp-server/logs/latest.log, mod/run/mp-a|mp-b/logs/latest.log, summary at the end
 # Gradle only collects and prepares launches (rigLaunch → mod/build/rig/mp-*.sh) and goes out before the start: live Gradle
 # UDP is a blocking socket on 0.0.0.0, but in the check it does not look into the network - the server and clients go directly from the MDG files.
@@ -28,6 +28,17 @@ judge() {
   [ "$hang" = 0 ] || { echo "blocks hang in the air: ${hang:-?}" >&2; return 1; }
   echo "the same house everywhere: $(head -1 <<< "$seen")"
 }
+# The client's log of `burst`. An engine too slow for a cloud's past says so itself (without a card 7 to 25 times slower than the clock): then an empty sky is the machine's, and nothing is proven either way
+sky() {
+  local seen; seen=$(grep -E "SCENARIO mp burst .* screen none" "$1" || true)
+  [ -n "$seen" ] || { echo "the client did not come back to the burst" >&2; return 1; }
+  if grep "ball 0.0 cloud 0.0" <<< "$seen"; then
+    grep -q "the past of a cloud is let go" "$1" && { echo "not judged: this machine is too slow for the smoke, run it on a card" >&2; return 3; }
+    echo "an empty sky where the burst is" >&2; return 1
+  fi
+  echo "ball or cloud at every moment"
+}
+[ "${1:-}" != sky ] || { [ $# = 2 ] || { echo "sky <log>" >&2; exit 2; }; sky "$2"; exit; }
 [ "${1:-}" != judge ] || { [ $# = 3 ] || { echo "judge <log of Alpha> <log of Bravo>" >&2; exit 2; }; judge "$2" "$3"; exit; }
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -38,7 +49,7 @@ PORT="${INCOMING_MP_PORT:-$(python3 "$ROOT/tools/free_port.py")}"
 export INCOMING_MP_PORT=$PORT
 export JAVA_HOME="${JAVA_HOME:-$(python3 "$ROOT/tools/paths.py" JAVA)}"
 
-case "${1:-}" in "") A=mp-a B=mp-b ;; house) A=mp-house-a B=mp-house-b ;; burst) A=mp-burst-a B=; export INCOMING_MP_BURST=${2:?seconds after the flash} ;; *) echo "usage: $0 [house | burst <s> | judge <log> <log>]" >&2; exit 2 ;; esac
+case "${1:-}" in "") A=mp-a B=mp-b ;; house) A=mp-house-a B=mp-house-b ;; burst) A=mp-burst-a B=; export INCOMING_MP_BURST=${2:?seconds after the flash} ;; *) echo "usage: $0 [house | burst <s> | judge <log> <log> | sky <log>]" >&2; exit 2 ;; esac
 
 SERVER="$RUN/mp-server"
 rm -rf "$SERVER/world" "$SERVER/logs"
@@ -141,10 +152,5 @@ for c in "$A" $B; do
   grep -E "SCENARIO mp|ERROR\] \[ua\.zentix|at ua\.zentix|Exception" "$RUN/$c/logs/latest.log" | cut -c1-200 || true
 done
 [ "$A" = mp-a ] && exit 0
-if [ -z "$B" ]; then
-  seen=$(grep -E "SCENARIO mp burst .* screen none" "$RUN/$A/logs/latest.log" || true)
-  [ -n "$seen" ] || { echo "the client did not come back to the burst" >&2; exit 1; }
-  if echo "$seen" | grep "ball 0.0 cloud 0.0"; then echo "an empty sky where the burst is" >&2; exit 1; fi
-  echo "ball or cloud at every moment"; exit 0
-fi
+[ -n "$B" ] || { sky "$RUN/$A/logs/latest.log"; exit; }
 judge "$RUN/$A/logs/latest.log" "$RUN/$B/logs/latest.log"
