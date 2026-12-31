@@ -2,6 +2,7 @@
 #include cells
 #include vel
 #include body
+#include node
 // Buoyancy, weight of dust, vorticity confinement, pull of the world wind, the mixing of its lowest air and the change of its eddies; the sources' push follows (push.csh).
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(binding = 2) uniform sampler3D S;
@@ -10,6 +11,7 @@ layout(binding = 4) uniform sampler3D S2;
 uniform float LOAD;     // weight of thrown grains over the air's, by their extinction, m
 uniform float MIXES;    // STIRRED from now on
 #include roll
+#include eddies
 uniform vec4 FORCE;     // confinement, weight of dust, seconds to the world wind in clean air and in matter
 vec3 h = vec3(0);
 vec4 wF(ivec3 q) { int b = bi; ivec3 n = q; if (find(b, n)) return texelFetch(W, tex(b, n), 0); return texelFetch(W, tex(bi, clamp(q, -1, 16)), 0); }
@@ -30,6 +32,7 @@ const float RUBS = .05;                     // a street's own drag: its walls wi
 void main() {
     cell(); if (none() || covered()) return; h = CELL[br[bi].org.w]; ivec3 t = tex(bi, c); vec4 u = texelFetch(U, t, 0), a4 = whole(bi, t, texelFetch(A, t, 0)); vec3 f = vec3(0); if (FORCE.x > 0.) f = conf(c);
     vec4 s = texelFetch(S, t, 0), s2 = texelFetch(S2, t, 0); u.w = 0.; float m = clamp((s.x + s.y + s.z + s2.x + s2.y) * h.x * 40., 0., 1.);
+    float body = 0.; if (LED == 1 && FED > 0.) { vec3 x = pos(bi, vec3(c) + .5); for (int i = 0; i < 8 && ROLL[i].w > 0.; i += 2) body = max(body, SMALLS[i / 2] * its(x, i)); } vec3 drives = body > 0. ? body * fed(c) : vec3(0);
     for (int a = 0; a < 3; a++) {
         if (only >= 0 && a != only) continue;
         if (a4[a] <= 0.) { u[a] = 0.; continue; }
@@ -43,6 +46,7 @@ void main() {
         vec3 turn, air = mean(x, h, MIXES), w = air + gust(x, h.x, turn);
         // the air that is mixed has the new wind now, not as slowly as air returns to it
         u[a] += air[a] - mean(x, h)[a] + turn[a] * DT + (w[a] - u[a]) * min(DT / mix(FORCE.z, FORCE.w, m), 1.);
+        u[a] += DT * drives[a];
         if (LED == 0) u[a] += led(x, a, u[a], air[a]);
         else {
             // The law of such a cloud is of its whole body: it leads what is as wide as that, and lets be what is smaller. Pulled to it whole, several times in the time of a turn, no eddy lived, and the cap was a smooth egg.

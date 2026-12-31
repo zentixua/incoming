@@ -36,6 +36,8 @@ public final class MatterEngine {
         /** How much of its own law's motion a round cloud takes on in the time it rises by its radius ({@link MatterEngine#rolls}); 0: none (est.). At 2.5 the hot ring outran the middle: a flat top with a dent; at 7 the smoke of its edge slid down
          * under it and filled its neck. */
         public float rolls = 20;
+        /** What share of a flow's shear drives eddies of each size its cells can hold ({@code eddies.glsl}); 0: none (est.). */
+        public float fed = .05f;
         public float confinement = 0, dustWeight = .03f, fall = .95272726f, stable = 1.5e-4f;
         /** Heat radiated by hot matter, by its buoyancy, 1/s per m/s²: none, the sources give what is left after radiation. */
         public float cooling;
@@ -1379,8 +1381,9 @@ public final class MatterEngine {
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
         boolean leads = false; for (float s : smalls) leads |= s > 0;
+        if (leads) aprons(u1, 1);
         if (leads) { MatterGl.Program led = now(this.led); led.use(); led.f("MIXES", law.stirred); led.f("ROLLS", law.rolls); lobes(led); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); ends(led, total * 2); over(led, 8); average(phi, 1); aprons(phi, 1); }
-        force.use(); force.i("LED", leads ? 1 : 0); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); lobes(force);
+        force.use(); force.i("LED", leads ? 1 : 0); force.f("FED", law.fed); force.f("SHOWN", (float) Math.clamp(picture.second(), 0, 1)); MatterGl.read(8, picture.carried[0]); MatterGl.read(9, picture.carried[1]); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); lobes(force);
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); ends(force, total * 2); over(force, 8); if (mixed != law.stirred) { mixed = law.stirred; MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); }
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); push.use(); ends(push, touch.groups()); touched(push); }
         if (waves.throwing(time)) { hurl.use(); waves.use(hurl, time, time + next); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.read(0, u1); MatterGl.read(1, a); MatterGl.read(2, m); ends(hurl, total * 2); over(hurl, 8); }

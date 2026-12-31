@@ -23,7 +23,7 @@ float lobe(vec3 n, float turn, int all, float crown, float uneven) {     // crow
 }
 // How far cloud i stands out there, in LOBED of its radius, and how hard it is pushed out.
 vec2 stands(vec3 n, int i) {
-    vec2 o = vec2(PARTS[i] > 0. ? PARTS[i] * lobe(n, TURNS[i], LOBES, .85, UNEVEN) : 0.); if (SMALLS[i] > 0.) o += vec2(1., SMALL_BULGES) * SMALLS[i] * SMALLED / LOBED * lobe(n, TURNS[i] + 1., SMALL, .7, SMALL_UNEVEN); return o;
+    vec2 o = vec2(PARTS[i] > 0. ? PARTS[i] * lobe(n, TURNS[i], LOBES, .85, UNEVEN) : 0.); return o;
 }
 // presentation: BURNS: a lobe burns, and the crease between two is dark, by this share of their heat, and by SOME more or less of it one lobe than another; WANDERS: how far their borders stray, or they were cut by a ruler.
 // By the heat that the engine mixes alone fire lay as even small spots over the whole ball; on film of Fizeau at 4 to 6 s four to six great fields of it, all unlike, deep dark between them.
