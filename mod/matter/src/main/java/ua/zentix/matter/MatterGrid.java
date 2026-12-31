@@ -123,14 +123,14 @@ final class MatterGrid {
     Brick make(int level, int x, int y, int z) { return make(level, x, y, z, true); }
 
     /**
-     * The same for matter that is only about to come from beside: without the coarser neighbours of {@link #beside}. In an empty brick there is no matter whose mean could show in the air beside it; once there is, it asks for them itself, by the coarser level's
-     * own {@link Brick#sides}, before it is within a coarse cell of them. Round a cloud kilometres high they are made with it.
+     * The same for matter that is only about to come from beside: without the coarser neighbours of {@link #beside}. In an empty brick there is no matter whose mean could show in the air beside it; once there is, it gets them ({@link #step}).
+     * Round a cloud kilometres high they are made with it.
      */
     Brick margin(int level, int x, int y, int z) { return make(level, x, y, z, great); }
 
     private Brick make(int level, int x, int y, int z, boolean stepped) {
         Brick b = get(level, x, y, z);
-        if (b != null) return b;
+        if (b != null) { if (stepped) for (Brick p = b; p != null; p = p.parent) step(p); return b; }
         if (solid(level, x, y, z)) return null;
         // room for the brick, its parent and three beside that, before any is made: what is being made hangs on nothing yet. A place far from all
         // others needs such four on every level, each try leaves the coarser ones standing
@@ -168,6 +168,9 @@ final class MatterGrid {
         return true;
     }
 
+    /** The coarser neighbours of a brick that matter came into, if it was made without them. False: one has no place yet. */
+    boolean step(Brick b) { return b.stepped || (b.stepped = b.parent == null || beside(b.level, b.x, b.y, b.z, b.parent)); }
+
     private Brick make_(int level, int x, int y, int z) { return make_(level, x, y, z, true); }
 
     /** {@code stepped}: with what {@link #beside} asks for. */
@@ -184,7 +187,7 @@ final class MatterGrid {
         // the last slots are the coarse levels': matter that finds no brick at all would be lost. Of those the very last are the wider levels' that are not there yet: with none a full store cannot begin to hand over to them
         if (freeCount <= (level < 4 ? coarse() : deep == SHALLOW ? LEVELS - SHALLOW + 1 : 0)) { refused++; return null; }
         b = new Brick(free[--freeCount], level, x, y, z, ++births);
-        at[b.slot] = b;
+        at[b.slot] = b; b.stepped = stepped;
         if (parent != null) under(b, parent);
         byPlace.get(level).put(key(x, y, z), b); levels.get(level).add(b); full.get(level).remove(key(x, y, z));
         for (int i = 0; i < 27; i++) {

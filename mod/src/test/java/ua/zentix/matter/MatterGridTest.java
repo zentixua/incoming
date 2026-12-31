@@ -94,6 +94,7 @@ class MatterGridTest {
     @Test
     void anEmptyBrickHoldsNoCoarserOnesBeside() {
         MatterGrid m = grid(0), g = grid(0); Brick asked = m.margin(0, 1, 4, 1); assertEquals(MatterGrid.SHALLOW, m.births, "its parents alone"); assertNotNull(asked.parent);
+        assertNull(m.get(1, 1, 2, 0)); assertTrue(m.step(asked)); assertNotNull(m.get(1, 1, 2, 0), "matter came into it"); MatterGrid s = grid(0); s.margin(0, 1, 4, 1); s.make(0, 1, 4, 1); assertNotNull(s.get(1, 1, 2, 0), "a source gives into it");
         Brick fine = g.make(0, 1, 4, 1), beside = g.get(1, 1, 2, 0); assertTrue(g.births > MatterGrid.SHALLOW); assertNotNull(beside, "matter's own brick has its step of cells"); g.settle();
         assertFalse(g.loose(beside), "not read yet"); beside.empty = true; assertFalse(g.loose(beside), "not read yet"); fine.empty = true; assertTrue(g.loose(beside)); fine.idle = -3; assertFalse(g.loose(beside), "a source gives into it"); fine.idle = 0;
         fine.empty = false; assertFalse(g.loose(beside), "matter is in it"); fine.empty = true; beside.empty = false; assertFalse(g.loose(beside), "matter beside it"); beside.empty = true; g.great = true; assertFalse(g.loose(beside), "round a cloud kilometres high");

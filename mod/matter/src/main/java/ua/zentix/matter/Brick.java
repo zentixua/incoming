@@ -31,6 +31,8 @@ final class Brick {
     boolean empty;
     /** Nothing was in it at the last reading, and nothing gives into it. */
     boolean bare() { return empty && idle >= 0; }
+    /** It has its step of coarser cells beside it ({@link MatterGrid#step}); those may go again while it is bare. */
+    boolean stepped;
     /** The card has its record and its cells ({@link MatterGrid#settle}). */
     boolean known;
     /** Soot and fine dust in its own cells at the last reading, m². */

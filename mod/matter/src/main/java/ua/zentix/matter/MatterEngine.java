@@ -1796,6 +1796,7 @@ public final class MatterEngine {
         int patience = grid.freeSlots() < grid.slots / 5 ? 4 : 20;      // readings without detail of its own after which a brick goes
         for (Brick b : now) {
             if (grid.at[b.slot] != b) continue;       // gave way to one before it
+            if (b.bare()) b.stepped = false; else if (!b.stepped) { int before = grid.births, had = grid.refused; boolean all = grid.step(b); aside(before); if (!all) denied(had, b.level, b.x, b.y, b.z); }
             if (b.sides != 0)
                 for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) {
                     int e = (k & 1) * 2 - 1, n = k >> 1;
