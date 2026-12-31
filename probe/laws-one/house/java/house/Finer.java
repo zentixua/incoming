@@ -16,7 +16,7 @@ final class Finer {
         IntStream.range(0, 16).boxed().sorted(Comparator.comparing(k -> -k % 4 - k / 4)).parallel().forEach(k -> {
             House h;
             synchronized (House.class) { h = new House(t, Trial.blocks(t), (int[]) o[2], kg, .8 * f[k / 4]); }
-            h.run(4, f[k % 4]);
+            h.run(12, f[k % 4]);
             r[k / 4][k % 4] = h.d.fell.size();
         });
         System.out.println(o[0] + ", " + kg + " kg, strength " + Solid.strength + "; across: steps of air and pressure x 1 .5 .25 .125, down: the building's");

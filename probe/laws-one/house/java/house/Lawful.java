@@ -52,7 +52,7 @@ final class Lawful {
         double air0 = h.air.before, m0 = h.air.mass();
         double[] p0 = h.motion();
         // of the ground: what the joints to it gave, from the blocks' side
-        h.run(4, 1);
+        h.run(12, 1);
         double[] p = h.motion();
         double air = h.air.energy() - air0 - h.air.came;
         System.out.printf(Locale.ROOT, "   J: given %.4g; in the air and gone to the open %.4g, done on the house %.4g, sum off by %.1e of what was given%n", h.given, air, h.work, (air + h.work - h.given) / h.given);

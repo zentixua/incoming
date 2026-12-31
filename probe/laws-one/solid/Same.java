@@ -9,7 +9,7 @@ final class Same {
         Quick d;
         synchronized (Same.class) { d = new Quick(t, at, .8); }
         for (int[] x : take) d.s.take(d.s.at(x[0], x[1], x[2]));
-        d.run(.4, 5);
+        d.run(.4, 20);
         Set<List<Integer>> out = new HashSet<>();
         for (int i : d.fell) out.add(List.of(d.s.x[i], d.s.y[i], d.s.z[i]));
         return out;

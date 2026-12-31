@@ -24,7 +24,7 @@ final class Blow {
             synchronized (House.class) { h = new House(t, at, c, kg, .8); }
             long z = System.nanoTime();
             Solid s;
-            synchronized (House.class) { s = new Solid(t, at, 1); }
+            synchronized (House.class) { s = new Solid(t, Quick.sorted(at), 1); }
             System.arraycopy(h.d.s.q, 0, s.q, 0, s.q.length);
             for (int j = 0; j < 3; j++) System.arraycopy(h.d.s.proven[j], 0, s.proven[j], 0, s.faces);
             double most = 0;
@@ -36,7 +36,7 @@ final class Blow {
             double quick = (System.nanoTime() - z) / 1e6;
             int first = h.byFront;
             z = System.nanoTime();
-            h.run(4, 1);
+            h.run(12, 1);
             return new double[]{worst, h.d.fell.size(), first, quick, (System.nanoTime() - z) / 1e6, most};
         }).filter(Objects::nonNull).toList();
         long clear = r.stream().filter(v -> v[0] <= 1 && v[2] == 0).count(), wrong = r.stream().filter(v -> v[0] <= 1 && v[2] == 0 && v[1] > 0).count(), stood = r.stream().filter(v -> v[1] == 0).count();

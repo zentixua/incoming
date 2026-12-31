@@ -24,19 +24,19 @@ final class Quick {
     /** Joints that have parted: the two faces still lie on each other. They press and rub, they do not pull; bending only as far as the pressing force stays within the face. Gone when they have moved from each other by so much, m. */
     final boolean[] parted;
     static final boolean LIES = !Boolean.getBoolean("vanish");
-    static final double OPEN = .1, SLIPS = .5;
+    static final double OPEN = Double.parseDouble(System.getProperty("open", ".1")), SLIPS = Double.parseDouble(System.getProperty("slips", ".1"));
     /** Of critical, for a sway of 5 a second; and for what rings from block to block. */
     static final double SWAY = .05, RING = .1;
     final double alpha, beta;
 
     Quick(Town t, List<int[]> at, double fine) {
         // one order, whoever lists them: by height, then x, then z
-        List<int[]> sorted = new ArrayList<>(at);
-        sorted.sort(Comparator.<int[]>comparingInt(b -> b[1]).thenComparingInt(b -> b[0]).thenComparingInt(b -> b[2]));
-        s = new Solid(t, sorted, 1);
+        s = new Solid(t, sorted(at), 1);
         s.solve(1e-7);
         s.prove(MARGIN);
         g = s.g;
+        // the answer at rest comes from rounds whose last digits hang on the order
+        for (int i = 0; i < s.q.length; i++) s.q[i] = Math.rint(s.q[i] * 1e9) / 1e9;
         n = s.n; m = s.faces; inertia = s.inertia;
         parted = new boolean[m]; gone = new double[m][]; v = new double[6 * n]; f = new double[6 * n]; w = new double[6 * g.m]; load = s.f.clone(); mi = new double[n];
         double most = 0;
@@ -47,6 +47,19 @@ final class Quick {
         alpha = 2 * SWAY * 2 * Math.PI * 5;
         beta = 2 * RING / omega;
         dt = fine * 2 / omega * (Math.sqrt(1 + RING * RING) - RING);
+    }
+
+    static List<int[]> sorted(List<int[]> at) {
+        List<int[]> l = new ArrayList<>(at);
+        l.sort(Comparator.<int[]>comparingInt(b -> b[1]).thenComparingInt(b -> b[0]).thenComparingInt(b -> b[2]));
+        return l;
+    }
+
+    /** Of three, the same whichever is called x. */
+    static double length(double x, double y, double z) {
+        x *= x; y *= y; z *= z;
+        double a = Math.max(x, Math.max(y, z)), c = Math.min(x, Math.min(y, z)), b = x == a ? (y == c ? z : y) : y == a ? (x == c ? z : x) : x == c ? y : x;
+        return Math.sqrt(a + b + c);
     }
 
     private void joints(int from, int to) {
@@ -67,13 +80,13 @@ final class Quick {
     private void lie(int e, double[] o, double[] d, int c) {
         double x = g.nx[e], y = g.ny[e], z = g.nz[e], far = o[0] * x + o[1] * y + o[2] * z;
         double ax = o[0] - far * x, ay = o[1] - far * y, az = o[2] - far * z;
-        if (far / g.kn[e] > OPEN || Math.sqrt(ax * ax + ay * ay + az * az) / g.ks[e] > SLIPS) { s.on[e] = false; s.soften(e, 1, 1, 1); gave = true; for (int k = 0; k < 6; k++) w[c + k] = 0; return; }
+        if (far / g.kn[e] > OPEN || length(ax, ay, az) / g.ks[e] > SLIPS) { s.on[e] = false; s.soften(e, 1, 1, 1); gave = true; for (int k = 0; k < 6; k++) w[c + k] = 0; return; }
         double[] h = s.limits(e), was = gone[e];
         for (int k = 0; k < 6; k++) o[k] -= was[k];
         double p = o[0] * x + o[1] * y + o[2] * z;
         if (p >= 0) { for (int k = 0; k < 6; k++) w[c + k] = 0; return; }
-        double press = Math.min(-p, h[1] * h[3]), vx = o[0] - p * x, vy = o[1] - p * y, vz = o[2] - p * z, slip = Math.sqrt(vx * vx + vy * vy + vz * vz);
-        double t = o[3] * x + o[4] * y + o[5] * z, bx = o[3] - t * x, by = o[4] - t * y, bz = o[5] - t * z, bent = Math.sqrt(bx * bx + by * by + bz * bz);
+        double press = Math.min(-p, h[1] * h[3]), vx = o[0] - p * x, vy = o[1] - p * y, vz = o[2] - p * z, slip = length(vx, vy, vz);
+        double t = o[3] * x + o[4] * y + o[5] * z, bx = o[3] - t * x, by = o[4] - t * y, bz = o[5] - t * z, bent = length(bx, by, bz);
         double rub = Solid.RUB * press, kv = slip > rub ? rub / slip : 1, kt = Math.abs(t) > .4 * rub ? .4 * rub / Math.abs(t) : 1, kb = bent > .5 * press ? .5 * press / bent : 1;
         double back = Math.min(press, beta * (d[0] * x + d[1] * y + d[2] * z));
         for (int k = 0; k < 3; k++) {
@@ -93,9 +106,9 @@ final class Quick {
         double x = g.nx[e], y = g.ny[e], z = g.nz[e], p = o[0] * x + o[1] * y + o[2] * z, t = o[3] * x + o[4] * y + o[5] * z;
         double vx = o[0] - p * x, vy = o[1] - p * y, vz = o[2] - p * z, bx = o[3] - t * x, by = o[4] - t * y, bz = o[5] - t * z;
         boolean straight = Math.abs(x) + Math.abs(y) + Math.abs(z) < 1.01;
-        double bent = straight ? Math.abs(bx) + Math.abs(by) + Math.abs(bz) : Math.sqrt(bx * bx + by * by + bz * bz);
+        double bent = straight ? Math.abs(bx) + Math.abs(by) + Math.abs(bz) : length(bx, by, bz);
         double area = h[3], lever = h[4], b = lever == 0 ? 0 : bent / lever, a = p / area, pressed = Math.max(0, -a);
-        double pull = (b + a) / h[0], crush = (b - a) / h[1], shear = lever == 0 ? 0 : (Math.sqrt(vx * vx + vy * vy + vz * vz) / area + Math.abs(t) / lever * .8) / (h[2] + Solid.RUB * pressed), edge = b / (h[0] + pressed);
+        double pull = (b + a) / h[0], crush = (b - a) / h[1], shear = lever == 0 ? 0 : (length(vx, vy, vz) / area + Math.abs(t) / lever * .8) / (h[2] + Solid.RUB * pressed), edge = b / (h[0] + pressed);
         if (pull <= 1 && crush <= 1 && shear <= 1) return;
         double kn = 1, kv = 1, kb = 1;
         if (pull > 1) { if (p > 0) kn = pull; kb = Math.max(1, p > 0 ? pull : edge); }
@@ -125,13 +138,16 @@ final class Quick {
             if (!s.here[i]) continue;
             double x = load[6 * i] + push / mi[i], y = load[6 * i + 1], z = load[6 * i + 2], tx = 0, ty = 0, tz = 0;
             if (outer != null) { x += outer[3 * i]; y += outer[3 * i + 1]; z += outer[3 * i + 2]; }
+            // the block is where it has turned to: weight over a leaning wall tips it
+            double ox = s.q[6 * i + 3], oy = s.q[6 * i + 4], oz = s.q[6 * i + 5];
             for (int c = g.first[i]; c < g.first[i + 1]; c++) {
                 int e = g.adj[c], o = 6 * e, q = o;
                 double k = 1;
                 if (g.a[e] != i) { k = -1; q += 3; }
-                double rx = g.arm[q], ry = g.arm[q + 1], rz = g.arm[q + 2], a = w[o], b = w[o + 1], d = w[o + 2];
+                double ax = g.arm[q], ay = g.arm[q + 1], az = g.arm[q + 2], a = w[o], b = w[o + 1], d = w[o + 2];
+                double rx = ax + (oy * az - oz * ay), ry = ay + (oz * ax - ox * az), rz = az + (ox * ay - oy * ax);
                 x += k * a; y += k * b; z += k * d;
-                tx += k * (w[o + 3] + ry * d - rz * b); ty += k * (w[o + 4] + rz * a - rx * d); tz += k * (w[o + 5] + rx * b - ry * a);
+                tx += k * (w[o + 3] + (ry * d - rz * b)); ty += k * (w[o + 4] + (rz * a - rx * d)); tz += k * (w[o + 5] + (rx * b - ry * a));
             }
             double h = dt * mi[i];
             int j = 6 * i;
@@ -184,7 +200,7 @@ final class Quick {
             synchronized (Quick.class) { Solid.strength = q[1]; d = new Quick(t, at, q[2]); }
             for (int[] x : take) d.s.take(d.s.at(x[0], x[1], x[2]));
             long z = System.nanoTime();
-            d.run(.5, 5);
+            d.run(.5, Double.parseDouble(System.getProperty("most", "20")));
             out[k] = String.format(Locale.ROOT, "%5d%s (%.2f ms, %.1f s in %.1f s)", d.fell.size(), d.s.unsettled ? "+" : " ", d.dt * 1e3, d.time, (System.nanoTime() - z) / 1e9);
         });
         if (threads > 1) for (int k = 0; k < out.length; k++) System.out.println(all()[(int) work.get(k)[0]][0] + ", " + threads + " threads: " + out[k]);

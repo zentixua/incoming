@@ -17,7 +17,7 @@ final class Table {
             Quick d;
             synchronized (Table.class) { Solid.strength = s[k % s.length]; d = new Quick(t, at, .8); }
             for (int[] x : take) if (d.s.at(x[0], x[1], x[2]) >= 0) d.s.take(d.s.at(x[0], x[1], x[2]));
-            d.run(.3, 2);
+            d.run(.4, 12);
             cell[k] = String.format("%5d", d.fell.size()) + (d.s.unsettled ? "+" : " ");
         });
         System.out.println("fallen, at " + Arrays.toString(s) + " of the strength");

@@ -1,6 +1,16 @@
-cottage, on its floor, strength 0.30, 32 charges from 0.20 to 5.00 kg: other blocks by half the step 4.3 % of the house in the mean, by 1 % more or less of the charge 4.9 %; within 3 %: 20 and 20 of 32
-   lost / other by the step / other by the charge: 4/0/0 4/0/0 4/91/0 95/0/0 95/44/83 91/0/0 121/67/56 168/0/0 182/16/44 138/39/93 218/51/49 234/10/8 245/10/10 243/2/12 237/15/7 282/9/10 295/12/14 288/0/7 294/0/8 294/1/1 288/4/4 274/3/9 279/2/4 274/3/3 283/5/4 295/11/11 290/5/5 295/3/11 294/1/1 295/0/0 295/0/5 295/0/0
-cottage, on its floor, strength 0.60, 32 charges from 0.50 to 8.00 kg: other blocks by half the step 6.0 % of the house in the mean, by 1 % more or less of the charge 4.0 %; within 3 %: 18 and 18 of 32
-   lost / other by the step / other by the charge: 4/0/0 4/0/0 95/0/0 95/0/0 152/39/10 135/32/40 174/119/62 178/59/0 181/2/0 166/46/40 134/0/5 224/7/3 226/4/4 241/10/2 237/10/11 229/4/5 235/0/12 247/47/45 238/57/43 274/21/14 283/33/1 295/0/0 295/0/0 293/0/2 282/0/10 295/18/0 277/18/18 277/16/18 295/7/12 292/3/10 295/8/6 290/5/5
-five storeys, second floor, strength 0.30, 16 charges from 1.00 to 16.00 kg: other blocks by half the step 2.0 % of the house in the mean, by 1 % more or less of the charge 2.9 %; within 3 %: 11 and 11 of 16
-   lost / other by the step / other by the charge: 2/0/0 4/0/0 8/0/0 9/0/0 84/50/0 50/60/0 271/44/110 1022/37/135 1059/22/61 1122/39/58 1161/18/23 1189/106/99 1271/13/38 1241/1/13 1240/10/30 1276/8/19
+brick house, strength 0.30, 10 charges from 1.00 to 19.00 kg: other blocks by half the step 2.9 % of the house in the mean, by 1 % more or less of the charge 3.3 %; within 3 %: 6 and 6 of 10
+   lost / other by the step / other by the charge: 7/0/0 7/3/4 15/0/0 16/0/0 115/21/18 128/43/49 204/49/12 393/90/87 398/2/33 672/38/80
+wooden house, strength 0.30, 10 charges from 1.00 to 19.00 kg: other blocks by half the step 2.6 % of the house in the mean, by 1 % more or less of the charge 7.6 %; within 3 %: 6 and 6 of 10
+   lost / other by the step / other by the charge: 166/1/0 353/8/89 330/78/84 361/49/24 408/3/8 790/12/408 832/36/31 850/26/5 850/0/0 846/8/4
+stone house, strength 0.30, 10 charges from 1.00 to 19.00 kg: other blocks by half the step 3.8 % of the house in the mean, by 1 % more or less of the charge 3.9 %; within 3 %: 6 and 5 of 10
+   lost / other by the step / other by the charge: 72/0/1 259/2/9 157/107/108 265/2/2 267/2/5 277/73/66 438/80/44 554/31/56 601/5/14 629/23/29
+cottage, on its floor, strength 0.30, 12 charges from 0.30 to 5.00 kg: other blocks by half the step 9.8 % of the house in the mean, by 1 % more or less of the charge 9.0 %; within 3 %: 4 and 5 of 12
+   lost / other by the step / other by the charge: 54/87/40 138/83/65 137/42/2 163/4/67 171/14/15 172/21/5 263/24/55 240/2/2 280/40/40 261/14/14 263/7/7 280/8/8
+tower, in its foot, strength 0.30, 6 charges from 1.00 to 50.00 kg: other blocks by half the step 9.3 % of the house in the mean, by 1 % more or less of the charge 5.3 %; within 3 %: 3 and 3 of 6
+   lost / other by the step / other by the charge: 429/329/121 133/32/29 197/16/18 885/173/125 885/20/2 917/11/32
+wooden house, strength 0.40, 8 charges from 0.50 to 8.00 kg: other blocks by half the step 1.7 % of the house in the mean, by 1 % more or less of the charge 3.7 %; within 3 %: 6 and 4 of 8
+   lost / other by the step / other by the charge: 6/0/0 69/0/0 136/9/12 183/48/107 406/3/3 416/38/35 748/1/57 809/18/36
+brick house, strength 0.40, 8 charges from 0.50 to 8.00 kg: other blocks by half the step 2.1 % of the house in the mean, by 1 % more or less of the charge 0.9 %; within 3 %: 6 and 7 of 8
+   lost / other by the step / other by the charge: 6/0/0 7/0/0 7/0/0 6/0/1 15/2/1 18/2/4 227/44/48 298/97/9
+stone house, strength 0.40, 8 charges from 0.50 to 8.00 kg: other blocks by half the step 1.0 % of the house in the mean, by 1 % more or less of the charge 0.9 %; within 3 %: 7 and 7 of 8
+   lost / other by the step / other by the charge: 7/0/0 69/0/0 69/1/0 31/0/0 260/0/2 268/7/6 277/11/12 342/48/44

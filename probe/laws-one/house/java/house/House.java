@@ -203,7 +203,7 @@ final class House {
         House h;
         synchronized (House.class) { h = new House(t, at, c, kg, .8 * fine); }
         long z = System.nanoTime();
-        h.run(4, fine);
+        h.run(12, fine);
         if (say != null) { say[0] = h.byFront; say[1] = h.end; say[2] = (System.nanoTime() - z) / 1e9; say[3] = h.d.s.unsettled ? 1 : 0; }
         return h.lost();
     }

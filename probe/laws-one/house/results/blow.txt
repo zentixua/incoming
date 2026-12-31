@@ -1,1 +1,1 @@
-strength 0.3, 90 blows from outside: 72 buildings lost nothing; the answer at rest clears 14, of these wrong 0; most pressure on one it cleared 2050 Pa; 21 ms against 7398 ms in time
+strength 0.3, 60 blows from outside: 55 buildings lost nothing; the answer at rest clears 10, of these wrong 0; most pressure on one it cleared 2050 Pa; 24 ms against 8039 ms in time

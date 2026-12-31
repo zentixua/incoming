@@ -18,7 +18,7 @@ final class Tough {
             Quick d;
             synchronized (Tough.class) { Solid.strength = w[k % w.length][0]; Solid.tough = w[k % w.length][1]; d = new Quick(t, at, .8); }
             for (int[] x : take) d.s.take(d.s.at(x[0], x[1], x[2]));
-            d.run(.3, 4);
+            d.run(.3, 12);
             int far = 0; for (int i : d.fell) far = Math.max(far, d.s.x[i]);
             r[k] = String.format(Locale.ROOT, "  strength %.1f, gives x%.1f: %5d fell of %d, as far as x = %d", w[k % w.length][0], w[k % w.length][1], d.fell.size(), at.size(), far);
         });

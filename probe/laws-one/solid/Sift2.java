@@ -23,7 +23,7 @@ final class Sift2 {
                 List<int[]> take = at.stream().filter(b -> Math.pow(b[0] - c[0], 2) + Math.pow(b[1] - c[1], 2) + Math.pow(b[2] - c[2], 2) < r1 * r1).toList();
                 Quick d;
                 Solid s;
-                synchronized (Sift2.class) { d = new Quick(t, at, .8); s = new Solid(t, at, 1); }
+                synchronized (Sift2.class) { d = new Quick(t, at, .8); s = new Solid(t, Quick.sorted(at), 1); }
                 System.arraycopy(d.s.q, 0, s.q, 0, s.q.length);
                 for (int j = 0; j < 3; j++) System.arraycopy(d.s.proven[j], 0, s.proven[j], 0, s.faces);
                 long g = System.nanoTime();
@@ -38,7 +38,7 @@ final class Sift2 {
                 double quick = (System.nanoTime() - g) / 1e6;
                 for (int[] b : take) d.s.take(d.s.at(b[0], b[1], b[2]));
                 g = System.nanoTime();
-                d.run(.4, 4);
+                d.run(.4, 12);
                 return new double[]{worst, loose.size(), d.fell.size(), quick, (System.nanoTime() - g) / 1e6, at.size()};
             }).toList();
             for (double limit : new double[]{.5,.7,.8,.9,1}) {

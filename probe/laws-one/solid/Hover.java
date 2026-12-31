@@ -20,7 +20,7 @@ final class Hover {
                 };
                 Quick d = new Quick(t, at, .8);
                 for (int[] b : take) d.s.take(d.s.at(b[0], b[1], b[2]));
-                d.run(.4, 4);
+                d.run(.4, 12);
                 System.out.printf(Locale.ROOT, "strength %.1f, %d blocks, %s: %d taken, %d fell%n", strength, at.size(), new String[]{"a creeper in its middle", "cut in two, 8 of 24 rows on one side", "its arm of ten cut after two", "its whole lower half mined away"}[k], take.size(), d.fell.size());
             }
         }

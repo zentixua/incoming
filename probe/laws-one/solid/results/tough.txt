@@ -1,14 +1,14 @@
 flats lose 12 m of the ground floor
-  strength 0.3, gives x1.0:  5445 fell of 8532, as far as x = 36
-  strength 0.3, gives x0.4:  3499 fell of 8532, as far as x = 29
-  strength 0.3, gives x0.1:  3505 fell of 8532, as far as x = 17
-  strength 0.6, gives x0.4:  8332 fell of 8532, as far as x = 36
-  strength 0.6, gives x0.1:  3811 fell of 8532, as far as x = 36
-  strength 1.0, gives x0.1:  8331 fell of 8532, as far as x = 36
+  strength 0.3, gives x1.0:  2411 fell of 8532, as far as x = 14
+  strength 0.3, gives x0.4:  2622 fell of 8532, as far as x = 15
+  strength 0.3, gives x0.1:  3065 fell of 8532, as far as x = 17
+  strength 0.6, gives x0.4:  1498 fell of 8532, as far as x = 14
+  strength 0.6, gives x0.1:  2890 fell of 8532, as far as x = 23
+  strength 1.0, gives x0.1:   681 fell of 8532, as far as x = 16
 five storeys lose a corner's posts
-  strength 0.3, gives x1.0:   632 fell of 1120, as far as x = 9
-  strength 0.3, gives x0.4:   732 fell of 1120, as far as x = 15
-  strength 0.3, gives x0.1:  1026 fell of 1120, as far as x = 15
-  strength 0.6, gives x0.4:   720 fell of 1120, as far as x = 15
-  strength 0.6, gives x0.1:   923 fell of 1120, as far as x = 15
-  strength 1.0, gives x0.1:   803 fell of 1120, as far as x = 15
+  strength 0.3, gives x1.0:   612 fell of 1120, as far as x = 10
+  strength 0.3, gives x0.4:   608 fell of 1120, as far as x = 10
+  strength 0.3, gives x0.1:   802 fell of 1120, as far as x = 15
+  strength 0.6, gives x0.4:   369 fell of 1120, as far as x = 9
+  strength 0.6, gives x0.1:   633 fell of 1120, as far as x = 15
+  strength 1.0, gives x0.1:   607 fell of 1120, as far as x = 10
