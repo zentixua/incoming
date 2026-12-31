@@ -3,6 +3,7 @@ package ua.zentix.fire.law;
 import it.unimi.dsi.fastutil.booleans.BooleanArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
@@ -65,15 +66,24 @@ final class Rooms {
     }
 
     /** The rooms with smoke as one search left them; never changed, nor are the places of an air once it is read. */
-    private record Smoke(Air[] airs, Room[] rooms) {
-        static final Smoke NONE = new Smoke(new Air[0], new Room[0]);
+    private record Smoke(Air[] airs, Room[] rooms, Long2ObjectOpenHashMap<IntArrayList> columns) {
+        static final Smoke NONE = new Smoke(new Air[0], new Room[0], new Long2ObjectOpenHashMap<>());
 
         static Smoke of(List<Air> smoky) {
-            return smoky.isEmpty() ? NONE : new Smoke(smoky.toArray(Air[]::new), smoky.stream().map(a -> a.room).toArray(Room[]::new));
+            if (smoky.isEmpty()) return NONE;
+            // by columns of 16: every creature that breathes asks each tick
+            Long2ObjectOpenHashMap<IntArrayList> columns = new Long2ObjectOpenHashMap<>();
+            for (int i = 0; i < smoky.size(); i++) {
+                Air a = smoky.get(i);
+                for (int x = a.x0 >> 4; x <= a.x1 >> 4; x++) for (int z = a.z0 >> 4; z <= a.z1 >> 4; z++) columns.computeIfAbsent(Place.key(x, 0, z), k -> new IntArrayList(4)).add(i);
+            }
+            return new Smoke(smoky.toArray(Air[]::new), smoky.stream().map(a -> a.room).toArray(Room[]::new), columns);
         }
 
         double at(int x, int y, int z, double height) {
-            for (int i = 0; i < airs.length; i++) {
+            IntArrayList near = columns.get(Place.key(x >> 4, 0, z >> 4));
+            for (int k = 0; near != null && k < near.size(); k++) {
+                int i = near.getInt(k);
                 Air a = airs[i];
                 if (x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1 || y < a.y0 || y > a.y1 || height < rooms[i].from || !a.places.contains(Place.key(x, y, z))) continue;
                 return rooms[i].heat;

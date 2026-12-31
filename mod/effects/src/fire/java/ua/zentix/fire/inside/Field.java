@@ -742,8 +742,8 @@ public final class Field implements Place, Fire.Told {
         asked = tick;
         if (beside.runs()) {
             if (beside.serve()) return true;
-            if (beside.waits()) {
-                // every thread is busy, or there is none to spare: this step is done here, bit by bit
+            if (beside.waits(EVERY)) {
+                // a step is due by now and no thread is to spare: this one is done here, bit by bit
                 mine();
                 here = true;
             } else if (!beside.collect(this::hear)) {

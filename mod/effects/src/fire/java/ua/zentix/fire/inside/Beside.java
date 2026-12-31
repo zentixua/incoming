@@ -132,9 +132,9 @@ final class Beside {
         });
     }
 
-    /** No thread took it up since the last tick. */
-    boolean waits() {
-        return !begun.get() && since != level.getServer().getTickCount();
+    /** No thread took it up for so many ticks: all are busy with falls. */
+    boolean waits(int ticks) {
+        return !begun.get() && level.getServer().getTickCount() - since >= ticks;
     }
 
     /** Takes the law back, at the end of the unit it is at; its thread has not begun: at once. */

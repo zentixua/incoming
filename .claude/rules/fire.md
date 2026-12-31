@@ -27,7 +27,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   - What it tells (`changed`, `gone`, `forgotten`) is written down and heard by the tick, in that order. A block that is another by then is no matter: `through` and `finish` ask the world again before they write.
   - Whoever needs the law at once (heat, a piece that leaves, a chunk with fire that comes, goes or is saved, `/clearfire`, the stop of the server) calls `mine` first: the step stands still at the end of its unit and goes on from there afterwards, so a unit stays short. What
     needs no answer is put off till then (`Beside.after`). Never call `mine` for what is asked every tick: `burns` and `smoke` answer beside it.
-  - A step no thread has begun by the next tick is done in the tick, in units of the lane, as is `finishOut`. Both ways give the same fire (`aHouseBurnsTheSameBesideTheTickAndInIt`).
+  - A step no thread takes up for ten ticks (the falls keep them all busy, or the machine is small) is done in the tick, in units of the lane, as is `finishOut`. Both ways give the same fire (`aHouseBurnsTheSameBesideTheTickAndInIt`).
   So ms a tick is reading and writing alone; what a step costs is seen in how many ticks lie between two.
 - One lit block must light the next before it is burnt out: a flame with none beside it uses its fuel slowly (`ALONE`). Stronger heat sideways cures it too, but doubles the
   first minute, which has to stay small.
