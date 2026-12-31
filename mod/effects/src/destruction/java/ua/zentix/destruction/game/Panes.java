@@ -1,7 +1,6 @@
 package ua.zentix.destruction.game;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -52,15 +51,14 @@ public final class Panes {
     private static final Logger LOG = LogUtils.getLogger();
     /** Blocks from a pane to open sky, along its face's way: under a balcony is still the street. */
     private static final int STREET = 8;
-    /** Chunks of one sweep looked through at a time. */
+    /** Chunks of one sweep looked through at a time; those that only wait for the wave are not counted, or a town a wave takes seconds to would be begun when it comes. */
     private static final int AT_ONCE = 32;
     /** Panes written in one unit. */
     private static final int PORTION = 48;
     /** Ticks the glass found in a chunk serves other sweeps: a salvo asks for the same streets. */
     private static final int FRESH = 40;
-    /** Chunks round the middle by distance, up to the farthest a sweep goes. */
-    private static final int FAR = 16;
-    private static final int[][] ROUND = round();
+    /** Places without a chunk in memory passed over in one unit: a strong charge reaches over kilometres, of which little is there. */
+    private static final int PASSED = 256;
 
     /** @param sky by {@link Direction#ordinal}: the street is on this side */
     private record Pane(int x, int y, int z, int sky) {}
@@ -76,7 +74,8 @@ public final class Panes {
     private record Went(List<Broken> list, boolean holds) {}
 
     private static final class Look {
-        final CompletableFuture<Glass> glass;
+        /** Null once it is known what of it breaks: what waits for the wave keeps no shot of the world. */
+        @Nullable CompletableFuture<Glass> glass;
         /** Of its chunk. */
         final long key;
         CompletableFuture<Went> broken;
@@ -99,7 +98,8 @@ public final class Panes {
         /** What it breaks, by chunk, and the chunks whose glass holds something: a roof may stand on the glass of two, and the last to go asks for it. */
         final Long2ObjectOpenHashMap<List<Broken>> broke = new Long2ObjectOpenHashMap<>();
         final LongOpenHashSet holds = new LongOpenHashSet();
-        int next;
+        /** The square of chunks round the middle that is looked through, and how far along it. */
+        int ring, along;
 
         Sweep(ServerLevel level, Load.Field field, Cause cause) {
             this.level = level;
@@ -111,11 +111,39 @@ public final class Panes {
             cx = m.getX() >> 4;
             cz = m.getZ() >> 4;
         }
+
+        boolean over() {
+            return ring * 16 > field.reach() + 24;
+        }
+
+        /** The next chunk within reach that is in memory, from the middle outwards; null: none among the next places. */
+        @Nullable ChunkPos next() {
+            for (int k = 0; k < PASSED && !over(); k++) {
+                int side = Math.max(1, 2 * ring), a = along % side - ring, x = switch (along / side) {
+                    case 0 -> a;
+                    case 1 -> ring;
+                    case 2 -> -a;
+                    default -> -ring;
+                }, z = switch (along / side) {
+                    case 0 -> -ring;
+                    case 1 -> a;
+                    case 2 -> ring;
+                    default -> -a;
+                };
+                if (++along >= Math.max(1, 8 * ring)) {
+                    ring++;
+                    along = 0;
+                }
+                if (16 * Math.sqrt(x * x + z * z) <= field.reach() + 24 && level.getChunkSource().getChunkNow(cx + x, cz + z) != null) return new ChunkPos(cx + x, cz + z);
+            }
+            return null;
+        }
     }
 
     private final List<Sweep> all = new ArrayList<>();
     private final Map<ServerLevel, Long2ObjectOpenHashMap<Found>> found = new IdentityHashMap<>();
     private int turn;
+    private long cleared;
     /** Of those cheap ones that run, at most: a fall waits behind them. */
     private static final int RUNNING = 16;
     private final List<CompletableFuture<?>> running = new ArrayList<>();
@@ -138,7 +166,7 @@ public final class Panes {
         for (int i = all.size(); i > 0 && !all.isEmpty(); i--) {
             Sweep s = all.get(Math.floorMod(turn++, all.size()));
             if (work(s)) return true;
-            if (s.looks.isEmpty() && over(s)) {
+            if (s.looks.isEmpty() && s.over()) {
                 all.remove(s);
                 var known = found.get(s.level);
                 if (known != null) known.values().removeIf(f -> f.until < s.level.getGameTime());
@@ -147,11 +175,8 @@ public final class Panes {
         return false;
     }
 
-    private static boolean over(Sweep s) {
-        return s.next >= ROUND.length || ROUND[s.next][2] > s.field.reach() + 24;
-    }
-
     private boolean work(Sweep s) {
+        int looking = 0;
         for (int i = 0; i < s.looks.size(); i++) {
             Look l = s.looks.get(i);
             CompletableFuture<?> waits = l.broken != null ? l.broken : l.glass;
@@ -161,13 +186,18 @@ public final class Panes {
                 return true;
             }
             if (l.broken == null) {
+                looking++;
                 if (!l.glass.isDone() || !free()) continue;
                 Glass g = l.glass.join();
+                l.glass = null;
                 l.broken = WorkBudget.background(() -> breaks(g, s.field, s.began, s.cause.may().breaks() && s.cause.may().falls()));
                 running.add(l.broken);
                 return true;
             }
-            if (!l.broken.isDone()) continue;
+            if (!l.broken.isDone()) {
+                looking++;
+                continue;
+            }
             List<Broken> list = l.broken.join().list;
             if (s.broke.putIfAbsent(l.key, list) == null && l.broken.join().holds) s.holds.add(l.key);
             if (l.written >= list.size()) {
@@ -182,11 +212,11 @@ public final class Panes {
             write(s, l, list);
             return true;
         }
-        if (s.looks.size() >= AT_ONCE || over(s) || !free()) return false;
-        int[] c = ROUND[s.next++];
-        CompletableFuture<Glass> glass = glass(s.level, s.cx + c[0], s.cz + c[1]);
+        if (looking >= AT_ONCE || s.over() || !free()) return false;
+        ChunkPos c = s.next();
+        CompletableFuture<Glass> glass = c == null ? null : glass(s.level, c.x, c.z);
         if (glass != null) {
-            s.looks.add(new Look(ChunkPos.asLong(s.cx + c[0], s.cz + c[1]), glass));
+            s.looks.add(new Look(c.toLong(), glass));
             if (!glass.isDone() && !running.contains(glass)) running.add(glass);
         }
         return true;
@@ -202,6 +232,11 @@ public final class Panes {
     private @Nullable CompletableFuture<Glass> glass(ServerLevel level, int cx, int cz) {
         var known = found.computeIfAbsent(level, l -> new Long2ObjectOpenHashMap<>());
         long key = ChunkPos.asLong(cx, cz), now = level.getGameTime();
+        // a sweep over kilometres lasts for seconds: shots of the world nobody will ask for again are not kept till its end
+        if (Math.abs(now - cleared) > FRESH) {
+            cleared = now;
+            for (var of : found.entrySet()) of.getValue().values().removeIf(f -> f.until < of.getKey().getGameTime());
+        }
         Found f = known.get(key);
         if (f == null || f.until < now) known.put(key, f = new Found(now + FRESH, look(level, cx, cz)));
         return f.glass;
@@ -403,13 +438,5 @@ public final class Panes {
         var shards = new BlockParticleOption(ParticleTypes.BLOCK, of);
         for (ServerPlayer p : level.players()) if (p.distanceToSqr(x, y, z) < 96 * 96) level.sendParticles(p, shards, true, x, y, z, Math.min(120, 8 * n), sx + .3, sy + .3, sz + .3, .1);
         level.playSound(null, x, y, z, of.getSoundType(level, at.getFirst(), null).getBreakSound(), SoundSource.BLOCKS, Math.min(4, 1 + n / 8f), .9f + .2f * level.random.nextFloat());
-    }
-
-    private static int[][] round() {
-        List<int[]> all = new ArrayList<>();
-        for (int x = -FAR; x <= FAR; x++) for (int z = -FAR; z <= FAR; z++) all.add(new int[]{x, z, (int) (16 * Math.sqrt(x * x + z * z))});
-        int[][] out = all.toArray(int[][]::new);
-        Arrays.sort(out, Comparator.comparingInt(c -> c[2]));
-        return out;
     }
 }
