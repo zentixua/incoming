@@ -153,6 +153,7 @@ final class MatterWarm {
         if (!bare) { blocks.frame(level, x, z, Vec3.atCenterOf(p)); blocks.roofed();       // the longer way of reading
             land(ex, ez); if (!waited) wide(ex, ez); MatterCalls.mark("land"); }
         engine.eye(ex, ey, ez); engine.law.ground = ey; engine.law.confinement = .1f;      // its program is there for a host that wants it
+        engine.whole = new float[]{ex, ey + 2, ez, 2, .5f}; engine.rolls = new float[]{0, 1, 0, 2}; engine.smalls = new float[]{1};        // and a cloud that rises as one ring has some of its own
         // a step takes some frames, as in the game
         if (engine.busy()) { if (!bare) blocks.read(); prepare(); if (turn > 1 && !all()) draw(ex, ey, ez); return; }
         if (light) { light = false; if (!bare) around.sky(new Matter.Frame(level, Vec3.atCenterOf(p), 0, new Matrix4f(), 32, 18, false, 1, distance, 0, 0, null, null, new float[3])); MatterCalls.mark("sky"); return; }
