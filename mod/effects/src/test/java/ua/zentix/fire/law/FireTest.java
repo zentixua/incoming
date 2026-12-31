@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -530,6 +532,27 @@ class FireTest {
             end[i] = Math.round(out / 60) + " min, " + Math.round(y.fuel() / 40.) * 40 + " blocks";
         }
         assertEquals(end[0], end[1]);
+    }
+
+    /** Who asks where it burns goes by what the step noted: all that burns is in it, at the latest a step later, and nothing that falls burning is lost sight of. */
+    @Test
+    void whatBurnsIsNotedByTheStep() {
+        Yard y = new Yard().house(0, 0);
+        Fire f = y.start(1);
+        y.spark();
+        List<Cell> late = List.of();
+        for (int i = 0; i < 400; i++) {
+            f.step(.5);
+            Set<Cell> noted = new HashSet<>(f.alight());
+            for (Cell c : late) assertTrue(noted.contains(c) || c.gone() || c.stage() != Cell.Stage.BURNS, "burns for a step and is not noted");
+            late = f.burning().stream().filter(c -> !noted.contains(c)).toList();
+        }
+        Fire fuel = new Yard().start(1);
+        fuel.pour(0, 30, 0, 600, 0);
+        for (int i = 0; i < 20; i++) {
+            fuel.step(.5);
+            assertEquals(fuel.burning(), fuel.alight());
+        }
     }
 
     @Test
