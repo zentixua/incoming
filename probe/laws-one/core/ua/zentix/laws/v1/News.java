@@ -1,7 +1,7 @@
 package ua.zentix.laws.v1;
 
 /**
- * One change of one block or body: what, where, whose, with its numbers ("push" N·s, "pressure" Pa, "bore", "bears") and names ("was", "now": names of the game's blocks; "body"; "piece": the same for
+ * One change of one block or body: what, where, whose, with its numbers ("push" N·s, "pressure" Pa, "bore", "bears") and names ("was", "now": the game's blocks with their state; "body"; "piece": the same for
  * all that broke off or came down together).
  */
 public interface News {

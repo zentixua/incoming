@@ -3,7 +3,7 @@ package ua.zentix.laws.v1;
 /** Amounts, put evenly into the blocks whose middles lie in a ball, or the one its middle is in. All of it lands there, once. Unchangeable: every call returns another. */
 public interface Gift {
     static Gift at(Place middle, double radius, Cause by) { return Values.gift(middle, radius, by); }
-    /** kg of a substance, loose: gas into the air, all else falls and lies. Below 0 takes what is loose there, at most what there is; blocks are never dug by it. */
+    /** kg of a substance, loose: gas into the air, all else falls and lies. Below 0 takes what is loose there, at most what there is, and counts as nothing put; blocks are never dug by it. */
     Gift put(String substance, double kg);
     /** J, into the air and the matter there; below 0 cools. */
     Gift heat(double joules);
@@ -11,8 +11,8 @@ public interface Gift {
     Gift light(double joules);
     /** N·s along the axes of the place's frame: on what is put here; with nothing put, on all matter and bodies there. What is loose flies, what is joined bears it. */
     Gift push(double x, double y, double z);
-    /** Amounts are totals over so many seconds; 0, unless said: at once. */
+    /** Amounts are totals over so many seconds; 0, unless said: at once. Of over and steady the last said holds. */
     Gift over(double seconds);
-    /** Amounts are for each second, until it is ended. */
+    /** Amounts are for each second, until it is ended. Land that was away is given them for all that time. */
     Gift steady();
 }

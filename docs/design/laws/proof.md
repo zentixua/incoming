@@ -10,12 +10,13 @@ The solid's programs need `probe/laws-trial-force` of #1669 beside them and once
 | [fall] | A fall followed in time is settled where a fall at rest is not | `solid/run.sh Timed l`; `solid/results/timed.txt`. One corner of five storeys: 626 blocks whether exact to 1e-4 or 1e-5; #1669 had 112 to 621 by one setting. Half the step: 610 | The flats change by 6.3 % with half the step (7845, 7354). Strengths are not set: at full strength that corner stands |
 | [same] | The same fall turned, mirrored, shuffled, moved | `solid/run.sh Same`; `same.txt`: 33 of 33, block for block | three buildings, one strength |
 | [quake] | An earthquake is no new law | `solid/run.sh Same quake`; `quake.txt`: 0.1 g twice a second fells five storeys on posts after 3.6 s, by resonance; a cottage stands at 0.5 g | one frequency |
-| [sift] | After a loss, "stands at rest" is never wrong | `solid/run.sh Sift`, `Sift2` (the examiner's 480 cases); 0 wrong of 94 and of 340; 15 to 22 ms a building of about 1000 blocks, a fall in time 0.3 to 0.45 s | four buildings |
+| [sift] | After a loss, "stands at rest and at the far end of its swing" was never wrong | `solid/run.sh Sift`, `Sift2` (480 cases of the second examiner), `Sudden` (decks of the third); `sift.txt`, `sift2.txt`, `sudden.txt`: 0 wrong of 74 + 245; all 11 decks and arms that fell have a swing over 1. At rest alone it *was* wrong: a deck at 0.86 of its strength fell. 14 to 22 ms a building of about 1000 blocks, a fall in time 0.24 to 0.48 s, once 5.7 s | four buildings, one kind of deck |
+| [table] | One strength for eight known cases | `solid/run.sh Table`, `Tough`; `table.txt`, `tough.txt`: seven of eight at 0.3; the flats all or nothing | what "expected" is was set by me |
 | [rest] | For loads that change in time it *is* wrong | `solid/run.sh Rest`; `rest.txt`: 0.43 of the strength at rest, 1112 of 1120 fall | |
 | [hover] | The hold that stays with the larger part | `solid/run.sh Hover`; `hover.txt`: a creeper takes 46 blocks and nothing falls; half of the island mined away, nothing falls; cut in two, 202 fall; an arm of ten cut, its 7 fall | |
 | [cave] | Gas out of a cave, wherever the cubes lie | `air/run.sh Stir 200 cave` (20 kg; `long`), `stir.txt`, `judge.txt`: 20 places in two caves; `air/run.sh Caves 1 11`, `caves.txt`: ten caves by chance, eight places. Off by at most 18 points of the charge's gas; pressure from half a second on within some 10 kPa, in the winding cave 26 | The reference is a solver at 1 m, itself no truth. **In the first tenth of a second small ragged caves have 0.15 to 0.9 of its pressure** |
 | [seam] | At one wall the greater of front and gas, not the sum | `air/run.sh Seam`; `seam.txt` | one room, the charge in its middle; a published rule for it was looked for and not found |
-| [two] | How fronts add up | `air/run.sh Two`; `two.txt` | seven layouts of 5 kg, 8 and 14 m off, a grid that loses part of the peak, so ratios only |
+| [two] | How fronts add up | `air/run.sh Two`; `two.txt` | seven layouts of 5 kg, 8 and 14 m off, a grid that loses part of the peak, so ratios only; the row of twenty from the third examiner's run |
 | [core] | Scenes nobody wrote come out of the laws, through the language alone; the account closes; order of gifts means nothing | `core/run.sh Scenes`; `scenes.txt`: 22 of 22 | The core is crude: holding is "hangs together", pieces fall straight. I set the size of the causes; at the first run 9 of 19 failed, by faults of the core and by causes too small to do anything |
 | [grow] | New methods on interfaces only we implement leave old jars running; records, enums, sealed types and listeners do not | `sh grow.sh`; `grow.txt` (from #1666) | |
 | #1672 | One common air in cubes of 8 cut at narrow places; jet and open ground as laws on its border | its own `run.sh` | its list "What is not proven yet" |
@@ -29,7 +30,7 @@ Every row of section 10 of the foundation, and: feedback of the game and growing
 settle most of them.
 
 ## 3. The exam
-Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` and what reads an answer). One number a scene, worked out by hand. The marks of the first column are mine and are followed by the last examiner's in section 5.
+Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` and what reads an answer). One number a scene, worked out by hand. Where the last examiner marked lower than I did, his mark stands.
 
 | # | Trace: cause, laws, what is stored | One number by hand | Mark |
 |---|---|---|---|
@@ -41,8 +42,8 @@ Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` an
 | S6 | Front, Flow, Jet; run in [core] and [cave] | player in the mouth 8 m/s, in the pocket 0.4 | 3 |
 | S7 | `push` steady on the bridge from a mod, Bear; nobody asks: no cost | 200 cows · 600 kg · 9.81 = 1.2 MN | 3 |
 | S8 | Front with water's curve (data); water thrown is matter in flight, taken from the game's pond by the outer layer and given back to it | 1 m³ in the air = 1000 kg the pond lacks | 2: named, not worked out |
-| S9 | one heap: charges of one tick within each other's push are one; later ones their own events | 5000 · 19 kg = 95 t; push at 100 m lasts some 40 ms | 3; cost open |
-| S10 | the same gift with the substance's own curve; coarse fields once, chunks after; debts | pressure walls fail at (35 kPa) from 15 kt on the ground: about 1.1 km | 3; cost and lateness open |
+| S9 | one heap: pressures add up to one charge of the sum; later ones their own events | 5000 · 19 kg = 95 t; push at 100 m lasts some 40 ms | 3; cost open |
+| S10 | the same gift with the substance's own curve; coarse fields once, chunks after; debts | pressure walls fail at (35 kPa) from 15 kt on the ground: about 1.1 km | 2: slant, dense streets and the seam of cells unsettled; cost and lateness open |
 | S11 | all of a tick over one picture; the strongest front a block, near ones summed; one Bear a building | 100 strikes, one answer for the tower | 3; cost open |
 | S12 | unloaded land from its saved copy, debt; never made: written error | 98 % the same over the old land (#1668) | 3 |
 | S13 | motion saved for standing and flying; exchange numbers | stopped without its motion 626 becomes 494 blocks (attack 1): so it is saved | 3 |
@@ -69,7 +70,7 @@ Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` an
 | S34 | rule `wind`, changed as it wanders; Press, Move | 60 m/s lifts with 2.2 kPa: boards of 40 kg/m² go | 3 |
 | S35 | Press by depth, Bear; the flood is the mod's | 40 m: 392 kPa at the foot | 3 |
 | S36 | rule `bears/iron`, sticks; the mod works off time by itself | 0.99^50 = 0.6 after 50 days | 3 |
-| S37 | Hear over the front's path | 340 m: 1 s late | 3 |
+| S37 | Hear over the front's path | 340 m: 1 s late | 2: a jet's cone is no ball |
 | S38 | S18 and S27 crossed | 1000 m³ lifts 1.1 t | 2 |
 | S39 | rule `weight` turned [core] | crate up at 9.8 m/s² | 3 |
 | S40 | not ours; `heat` on the wire's block is enough | 5 MJ into 7.8 t of iron: 1.4 K; into its skin 28 K | 3 |
@@ -118,3 +119,18 @@ As the exam takes them, but for one addition: where matter in flight is refused 
 | **Six mods from six ideas drawn by chance out of 24 of a third party** (a draughty house, avalanches, a pocket moon, geysers, dominoes, mud), written from one page: one line of the language had to change | contract | `push` reaches what is joined, too |
 
 What the six mods could not say and what was not added, because it is an addition and no change: a pull toward a point, the warmth of what is put, a hinge. What stays outside on purpose: a pose or a thin side of a block, footprints.
+
+### Round 3, against the third draft
+| Broke | At what level | Mended |
+|---|---|---|
+| "Stands at rest" was wrong for long slack decks that lose a post | number, a claim too wide | the far end of the swing asked too [sift] |
+| The sum of fronts ran away behind a row: 5.7 times one charge's push where the equations give 1.3; a ceiling was measured but not written | law | waves with their suction, both ceilings written [two] |
+| 5000 causes of 0.02 % each: nobody was asked | law | shares by mod and player, from the greatest down to 95 % |
+| An endless deed was a span in one place and a sum in another; debts lay with the chunk in one and with the world in another | contradictions | same steps; with the world |
+| A rule over a whole world was owed to land never loaded, every tick of it | contract (a sentence) | a rule is never owed |
+| Reaches that hold all that can burn tied a whole forest together | law of time | a reach is a time for each land |
+| Order of `change`; a place in another world; misspelt words; frames that are gone; listing woke gifts; going back a version; the game's own upgrades; `touched` too late | contract (sentences) | said beside each call |
+| The margin of 1.5 was already refuted by #1669 | number | 2.4 |
+| The owner's text promised seconds where minutes are possible, hid that the exam is not passed, that a dense city breaks less, and that removing the mod loses what is owed | the Russian text | said there |
+
+No finding of this round asked for a new notion, law or call. The examiner gave no 0 and no 1; 28 threes and twelve twos before the mends (25 of the 37 that the engine must carry); with the shares, the sums and the reaches mended, 30, the least the exam lets pass. His twos that stay: S8, S10, S17, S18, S26, S37, S38. His ten crossings (seed 20261231): three threes, seven twos.

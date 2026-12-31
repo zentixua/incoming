@@ -1,0 +1,24 @@
+strength 1.010 brick deck, span 28: 270 blocks, 18 taken; at rest worst 0.990, swing 2.326, cut off 0; in time fell 180 
+strength 1.020 brick deck, span 28: 270 blocks, 18 taken; at rest worst 0.980, swing 2.303, cut off 0; in time fell 0 
+strength 1.035 brick deck, span 28: 270 blocks, 18 taken; at rest worst 0.966, swing 2.269, cut off 0; in time fell 0 
+strength 1.570 brick deck, span 34: 306 blocks, 18 taken; at rest worst 0.995, swing 2.157, cut off 0; in time fell 216 
+strength 1.600 brick deck, span 34: 306 blocks, 18 taken; at rest worst 0.976, swing 2.117, cut off 0; in time fell 204 
+strength 1.650 brick deck, span 34: 306 blocks, 18 taken; at rest worst 0.946, swing 2.053, cut off 0; in time fell 192 
+strength 1.720 brick deck, span 34: 306 blocks, 18 taken; at rest worst 0.908, swing 1.969, cut off 0; in time fell 0 
+strength 1.850 brick deck, span 34: 306 blocks, 18 taken; at rest worst 0.844, swing 1.831, cut off 0; in time fell 0 
+strength 2.750 brick deck, span 44: 366 blocks, 18 taken; at rest worst 1.032, swing 2.003, cut off 0; in time fell 276 
+strength 2.850 brick deck, span 44: 366 blocks, 18 taken; at rest worst 0.996, swing 1.932, cut off 0; in time fell 252 
+strength 3.000 brick deck, span 44: 366 blocks, 18 taken; at rest worst 0.946, swing 1.836, cut off 0; in time fell 252 
+strength 3.300 brick deck, span 44: 366 blocks, 18 taken; at rest worst 0.860, swing 1.669, cut off 0; in time fell 252 
+strength 0.740 brick deck, span 24: 246 blocks, 18 taken; at rest worst 0.984, swing 2.372, cut off 0; in time fell 0 
+strength 0.760 brick deck, span 24: 246 blocks, 18 taken; at rest worst 0.958, swing 2.309, cut off 0; in time fell 0 
+full strength, log deck, span 34: 198 blocks, 18 taken; at rest worst 0.898, swing 1.637, cut off 0; in time fell 0 
+full strength, log deck, span 35: 201 blocks, 18 taken; at rest worst 0.958, swing 1.759, cut off 0; in time fell 0 
+full strength, log deck, span 36: 204 blocks, 18 taken; at rest worst 1.019, swing 1.854, cut off 0; in time fell 0 
+full strength, brick arm of 8, its prop lost: 156 blocks, 18 taken; at rest worst 0.869, swing 1.715, cut off 0; in time fell 0 
+full strength, brick arm of 9, its prop lost: 162 blocks, 18 taken; at rest worst 1.097, swing 2.148, cut off 0; in time fell 54 
+full strength, brick arm of 10, its prop lost: 168 blocks, 18 taken; at rest worst 1.352, swing 2.628, cut off 0; in time fell 60 
+full strength, brick arm of 11, its prop lost: 174 blocks, 18 taken; at rest worst 1.633, swing 3.156, cut off 0; in time fell 66 
+full strength, brick arm of 12, its prop lost: 180 blocks, 18 taken; at rest worst 1.940, swing 3.731, cut off 0; in time fell 72 
+full strength, brick arm of 13, its prop lost: 186 blocks, 18 taken; at rest worst 2.274, swing 4.354, cut off 0; in time fell 78 
+full strength, brick arm of 14, its prop lost: 192 blocks, 18 taken; at rest worst 2.634, swing 5.025, cut off 0; in time fell 84 

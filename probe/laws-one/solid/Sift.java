@@ -32,16 +32,22 @@ final class Sift {
                 s.release(loose);
                 s.solve(1e-4);
                 double worst = s.worst();
+                // the far end of the swing: as far past the new rest as that is from the old
+                double[] now = s.q.clone();
+                for (int j = 0; j < now.length; j++) if (s.here[j / 6]) s.q[j] = 2 * now[j] - d.s.q[j];
+                double swing = Math.max(worst, s.worst());
                 double quick = (System.nanoTime() - g) / 1e6;
                 for (int[] b : take) d.s.take(d.s.at(b[0], b[1], b[2]));
                 g = System.nanoTime();
                 d.run(1e-4, .4, 6);
-                return new double[]{worst, loose.size(), d.fell.size(), quick, (System.nanoTime() - g) / 1e6, at.size()};
+                return new double[]{worst, loose.size(), d.fell.size(), quick, (System.nanoTime() - g) / 1e6, at.size(), swing};
             }).toList();
             for (double limit : new double[]{.5, .7, 1}) {
                 long still = r.stream().filter(v -> v[0] <= limit).count(), wrong = r.stream().filter(v -> v[0] <= limit && v[2] != v[1]).count();
                 System.out.printf(Locale.ROOT, "strength %.1f, 48 hurt buildings: at rest no joint over %.1f of its strength in %d; of these the fall in time differs in %d%n", strength, limit, still, wrong);
             }
+            long far = r.stream().filter(v -> v[6] <= 1).count(), wrong = r.stream().filter(v -> v[6] <= 1 && v[2] != v[1]).count();
+            System.out.printf(Locale.ROOT, "   no joint over its strength at rest nor at the far end of the swing in %d; of these the fall in time differs in %d%n", far, wrong);
             System.out.printf(Locale.ROOT, "   answer at rest %.1f ms mean, %.1f worst; fall in time %.0f ms mean, %.0f worst; fell further than what was cut off: %d%n", r.stream().mapToDouble(v -> v[3]).average().getAsDouble(), r.stream().mapToDouble(v -> v[3]).max().getAsDouble(),
                 r.stream().mapToDouble(v -> v[4]).average().getAsDouble(), r.stream().mapToDouble(v -> v[4]).max().getAsDouble(), r.stream().filter(v -> v[2] != v[1]).count());
         }

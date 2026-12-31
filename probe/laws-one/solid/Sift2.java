@@ -32,6 +32,9 @@ final class Sift2 {
                 s.release(loose);
                 s.solve(1e-4);
                 double worst = s.worst();
+                double[] now = s.q.clone();
+                for (int j = 0; j < now.length; j++) if (s.here[j / 6]) s.q[j] = 2 * now[j] - d.s.q[j];
+                worst = Math.max(worst, s.worst());
                 double quick = (System.nanoTime() - g) / 1e6;
                 for (int[] b : take) d.s.take(d.s.at(b[0], b[1], b[2]));
                 g = System.nanoTime();

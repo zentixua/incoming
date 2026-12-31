@@ -1,0 +1,9 @@
+fallen, at [0.2, 0.3, 0.4, 0.5, 0.7] of the strength
+  five storeys lose a corner's posts     of  1120:   616    626      0      0      0 
+  bridge loses a pier                    of  1047:   210    224    224    231    231 
+  tower loses half its foot              of  1037:   940    987    989    989    989 
+  cottage loses its front half           of   295:   121    121      0      0      0 
+  cottage loses one block of its foot    of   295:     0      0      0      0      0 
+  five storeys lose one post's foot      of  1120:     0      0      0      0      0 
+  flats lose 12 m of the ground floor    of  8532:  8076   7845   7886   7888      0 
+  flats lose one block                   of  8532:     0      0      0      0      0 

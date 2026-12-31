@@ -5,22 +5,22 @@ import java.util.function.Consumer;
 
 /**
  * One world's matter. A mod says what it puts there, or what is different there; the engine works out the rest, later than the call: never in it, and not before the next tick.
- * Units: m (a block is one), s, kg, J, N·s, Pa, K. Any thread may call; what is heard and guarded comes on the thread that owns the place. Ears and guards live until the world closes.
+ * Units: m (a block is one), s, kg, J, N·s, Pa, K. A place in another world throws, and so does a word nobody knows; a mod's own word or substance has its name before it, {@code mod:word}. Any thread may call; what is heard and guarded comes on the thread that owns the place. Ears and guards live until the world closes.
  */
 public interface Laws {
-    /** Amounts put into the world. They add up; the order of calls means nothing. Throws at once at a word nobody knows. */
+    /** Amounts put into the world. They add up; the order of calls means nothing. Land not in memory is owed what is given to it. */
     Deed give(Gift gift);
 
-    /** A number is another one in a place, or on the matter now in it, while this lasts. Its beginning and its end are both a touch. */
+    /** A number is another one in a place, or on the matter now in it, while this lasts. Its beginning, its end and a change of it are a touch. A rule is never owed: land not in memory comes under it when it comes back, as the rule is then. */
     Deed hold(Rule rule);
 
-    /** The caller has changed blocks in this box by himself: what is in it and beside it is judged again, in his name. */
+    /** The caller has changed blocks in this box by himself: what is in it and beside it is judged again, in his name. To be said in the tick of the change: later it counts as found. */
     void touched(Place from, Place to, Cause by);
 
     /** What is there, after the last finished step. Never waits, never loads. */
     Reading read(Place at);
 
-    /** This mod's deeds that still go on. After a start its endless gifts sleep until it has asked for them here; its rules hold on. */
+    /** This mod's deeds that still go on. After a start its endless gifts sleep until they are said again by {@link Deed#change}; its rules hold on. Listed too, asleep: what this version cannot run. */
     List<Deed> deeds(String mod);
 
     /** Told after it is done, once for each block or body: "broken", "laid", "turned", "struck", "done". */
