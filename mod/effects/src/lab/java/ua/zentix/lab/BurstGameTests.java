@@ -7,7 +7,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
 
-/** The trial's law in a real world takes what it takes by itself (the lead's own build of 1c5d0fa), and nothing else goes. */
+/** The trial's law in a real world takes what it takes by itself (probe/laws-lead/results/once.txt at bd4f1b9), and nothing else goes. */
 @GameTestHolder(Base.ID)
 @PrefixGameTestTemplate(false)
 public final class BurstGameTests {
