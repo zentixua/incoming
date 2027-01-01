@@ -63,9 +63,8 @@ public final class Joined {
             comes[o] = whole(arrives(wave, r), 1e6);
             last = Math.max(last, comes[o] + lasts[o]);
         }
-        // shut in: something over it, or walls on most sides within a few blocks
-        boolean roof = false;
-        for (int y = c[1] + 1; y <= hi[1]; y++) roof |= t.at(c[0], y, c[2]).solid();
+        // where a charge stands within a building its air is worked, and the building's own openings say what stays in; outside them the open has no state
+        boolean roof = c[0] >= lo[0] && c[0] <= hi[0] && c[2] >= lo[1] && c[2] <= hi[2] && c[1] <= hi[1];
         Room air = roof ? new Room(this::solid, c, lo[0] - 3, -1, lo[1] - 3, hi[0] + 4, hi[1] + 4, hi[2] + 4) : null;
         double burns = 0;
         if (air != null) {

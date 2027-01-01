@@ -7,7 +7,7 @@ import java.util.Arrays;
  * is left, again and again, until nothing more goes.
  * <ol>
  * <li><b>Reach.</b> How far is a block from what goes straight down to the ground? Up and down is free, sideways costs by material and by the height of the run it is in (today's {@link Frame}). Too far, and
- * clearly farther than it stood: it falls. What was held from two opposite sides and is now held from one has half the reach.</li>
+ * clearly farther than it stood: it falls. What was held from two opposite sides and is now held from one gets its load at once: a reach over the root of two.</li>
  * <li><b>Rubble.</b> What falls lands on what stands under it in its column. A floor breaks if the blow is more than its plate takes ({@link Break}, by its spans as it was built).</li>
  * <li><b>Foot.</b> At every height, what hangs together above it stands on its foot as a beam's end: its weight holds it down, its material holds it together. If its weight lies too far out, or a push from
  * the side tips it or folds its posts, all above goes.</li>
@@ -20,6 +20,8 @@ final class Stand {
     private static final double REACH = 3.45, BORNE = 1;
     /** One whole reach, and the least more than it stood that counts, a half. */
     static final int WHOLE = 1000, MORE = 500;
+    /** What loses one of two holds gets its load at once, which counts twice (the alternate path's factor, GSA 2003); bending grows with the length squared: a reach over the root of two. */
+    private static final int SUDDEN = 707;
     private static final double WORSE = 1.15;
     /** A foot fails only under so many times what it bore as found (Frame.STANDING). */
     private static final double MARGIN = 2.4;
@@ -100,6 +102,8 @@ final class Stand {
             pull[i] = (int) Math.round(s.bend() / 1000 * (s.turn() > 0 ? 1 : .1));
             // est.: brick 5 MPa, the others by the support law's own table
             crush[i] = (int) Math.round(5000 * s.hold().crush() / 30);
+            // what never breaks has no bending strength in the table: it holds together all the same
+            if (pull[i] == 0) pull[i] = Math.max(1, crush[i] / 10);
             based[i] = grid[cell[i] - dy] < 0 && cells.at(x[i], y[i] - 1, z[i]).solid();
             // what hangs from rock; soil over a cellar lies on it and holds nothing (est.)
             Stuff over = cells.at(x[i], y[i] + 1, z[i]);
@@ -114,7 +118,9 @@ final class Stand {
             if (j < 0 || loose[j] || crown[i] != crown[j]) continue;
             // blocks that share a neighbour hold by it, and do not begin to hold each other when it goes
             if (EX[k] != 0 && body(cell[i] + EX[k]) || EY[k] != 0 && body(cell[i] + EY[k] * dy) || EZ[k] != 0 && body(cell[i] + EZ[k] * dz)) continue;
+            // known from both of its ends, whoever is asked first
             edges[i] |= (short) (1 << k);
+            edges[j] |= (short) (1 << BACK[6 + k] - 6);
         }
         costs();
         int[] q = new int[n];
@@ -298,11 +304,13 @@ final class Stand {
         head[l & ROUND - 1] = entries++;
     }
 
-    /** Of each thing that hung in the air as found the largest part left, or the largest if they are as large as each other, hangs on. */
+    /** Of each thing that hung in the air as found every part hangs on that still has a tenth of it, for nobody knows what held it, and in any case the largest one. So no single block decides between two halves. */
+    private int[] whole;
     private boolean[] afloat() {
         boolean[] is = new boolean[n];
         if (floats == 0) return is;
         int[] most = new int[floats + 1], part = new int[n], size = new int[n + 1], q = new int[n];
+        if (whole == null) { whole = new int[floats + 1]; for (int i = 0; i < n; i++) if (anchor[i]) whole[hung[i]]++; }
         int parts = 0;
         for (int s = 0; s < n; s++) if (here[s] && hung[s] > 0 && anchor[s] && part[s] == 0) {
             int t = 1;
@@ -318,7 +326,7 @@ final class Stand {
             size[parts] = t;
             most[hung[s]] = Math.max(most[hung[s]], t);
         }
-        for (int i = 0; i < n; i++) is[i] = part[i] > 0 && size[part[i]] == most[hung[i]];
+        for (int i = 0; i < n; i++) is[i] = part[i] > 0 && (size[part[i]] == most[hung[i]] || 10 * size[part[i]] >= whole[hung[i]]);
         return is;
     }
 
@@ -339,7 +347,7 @@ final class Stand {
         int[] go = new int[n];
         for (int i = 0; i < n; i++) if (here[i]) {
             int way = now[4][i], was = stood[4][i];
-            double may = spanned[i] && !spans(now, i) ? WHOLE / 2. : Math.max(WHOLE, was * WORSE + MORE);
+            double may = spanned[i] && !spans(now, i) ? SUDDEN : Math.max(WHOLE, was * WORSE + MORE);
             if (way >= FAR || way > may) go[c++] = i;
         }
         return take(go, c);
@@ -495,7 +503,7 @@ final class Stand {
     /** What stands is seen to stand: where its weight, {@link #MARGIN} times over, finds no way, the faces out of that part bear what it takes. */
     private void prove() {
         if (floats > 0) floating = afloat();
-        for (int round = 0; round < 200; round++) {
+        for (int round = 0; ; round++) {
             boolean[] in = stuck(MARGIN);
             if (in == null) return;
             // by part, for two that are stuck apart have nothing to do with each other
@@ -523,7 +531,8 @@ final class Stand {
                 double more = Math.min(1e6, Math.max(1.02, 1.001 * load / Math.max(1, bears)));
                 for (int k = 0; k < t; k++) {
                     int i = q[k];
-                    boolean rim = based[i] || held[i];
+                    // a long thin thing would need a round for each of its joints: after sixty the whole part is raised
+                    boolean rim = round > 60 || based[i] || held[i];
                     for (int o = 0; o < 18; o++) { int j = there(cell[i] + over(o)); if (j >= 0 && !in[j] && (o < 6 || (edges[i] >> o - 6 & 1) != 0 || (edges[j] >> BACK[o] - 6 & 1) != 0)) { rim = true; now[j] = Math.max(now[j], spare[j] * more); } }
                     if (rim) now[i] = Math.max(now[i], spare[i] * more);
                 }
@@ -644,7 +653,8 @@ final class Stand {
                 azz[r] += t * pz * pz;
                 axz[r] += t * px * pz;
                 own[r] += t * t * t;
-                af[r] += t * pull[i];
+                // what only stands on the ground is not pulled back by it
+                if (!based[i]) af[r] += t * pull[i];
                 ac[r] += t * crush[i];
                 lx[r] = Math.min(lx[r], (int) px); hx[r] = Math.max(hx[r], (int) px);
                 lz[r] = Math.min(lz[r], (int) pz); hz[r] = Math.max(hz[r], (int) pz);
