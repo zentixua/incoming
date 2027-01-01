@@ -49,6 +49,9 @@ public final class FlightController {
 
     private float yaw;
     private float pitch;
+    /** The pitch {@link #cosPitch} was last asked for, and its cosine: a turn flown ahead asks three times a tick at one pitch. */
+    private float cosOf = Float.NaN;
+    private double cos;
     /** Bank, degrees, > 0 rolled toward increasing yaw ({@link #bank()}). */
     private float bank;
     /** Roll of the last tick, degrees: what an airframe with inertia in roll goes on from ({@link WeaponSpec.Envelope#rollToward}). */
@@ -379,7 +382,7 @@ public final class FlightController {
      * Positive in cruise for a bank-to-turn airframe ({@link WeaponSpec.Envelope#push}).
      */
     private double lift() {
-        return G * Math.cos(Math.toRadians(pitch)) - normal;
+        return G * cosPitch() - normal;
     }
 
     /**
@@ -400,8 +403,16 @@ public final class FlightController {
         return Math.sqrt(Math.max(0, e.accel() * e.accel() - normal * normal));
     }
 
+    private double cosPitch() {
+        if (pitch != cosOf) {
+            cosOf = pitch;
+            cos = Math.cos(Math.toRadians(pitch));
+        }
+        return cos;
+    }
+
     private double horizontalSpeed(double speed) {
-        return Math.max(speed * Math.cos(Math.toRadians(pitch)), WeaponSpec.MIN_SPEED);
+        return Math.max(speed * cosPitch(), WeaponSpec.MIN_SPEED);
     }
 
     /**
