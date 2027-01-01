@@ -64,6 +64,8 @@ final class Runs {
                 for (Future<?> x : f) if (x.isDone()) x.get();
                 g.tick();
                 next += tick * 1000;
+                // with nothing held back by chance the world's thread answers in its free time too, as the game's own does with what it is asked between two ticks
+                while (g.ways.guards() + g.ways.disk() < 0 && next - System.nanoTime() > 1_000_000) { g.serve(); TimeUnit.MICROSECONDS.sleep(500); }
                 long wait = next - System.nanoTime();
                 if (wait > 0) TimeUnit.NANOSECONDS.sleep(wait); else next = System.nanoTime();
             }

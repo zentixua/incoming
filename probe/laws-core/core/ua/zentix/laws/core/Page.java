@@ -61,6 +61,9 @@ public final class Page {
         return k == 0 ? this : new Page(before(moment), added(laws, k), Arrays.copyOfRange(when, k, when.length), Arrays.copyOfRange(where, k, when.length), Arrays.copyOfRange(what, k, when.length));
     }
 
+    /** Whether anything has changed here since its first moment. */
+    boolean told() { return when.length > 0; }
+
     /** Blocks of open ground that whatever crosses this chunk has to cross: none if anything stands at its edge, for that may go on beside it. Asked of all that ever stood there. */
     synchronized int open(Laws laws) {
         if (open >= 0) return open;

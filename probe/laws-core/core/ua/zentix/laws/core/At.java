@@ -10,9 +10,11 @@ public final class At {
     public static int y(long at) { return (int) (at << 52 >> 52); }
 
     public static long chunk(long at) { return chunk(x(at) >> 4, z(at) >> 4); }
-    public static long chunk(int cx, int cz) { return (long) cx << 32 | cz & 0xFFFFFFFFL; }
-    public static int cx(long chunk) { return (int) (chunk >> 32); }
-    public static int cz(long chunk) { return (int) chunk; }
+    /** Stirred, and back: Java's hash of the plain number puts a square of chunks into one bin. */
+    public static long chunk(int cx, int cz) { long v = ((long) cx << 32 | cz & 0xFFFFFFFFL) * 0x9E3779B97F4A7C15L; return v ^ v >>> 29; }
+    private static long plain(long chunk) { return (chunk ^ chunk >>> 29 ^ chunk >>> 58) * 0xF1DE83E19937733DL; }
+    public static int cx(long chunk) { return (int) (plain(chunk) >> 32); }
+    public static int cz(long chunk) { return (int) plain(chunk); }
 
     /** Its number within its chunk, from y = 0 up. */
     static int in(long at) { return x(at) & 15 | (z(at) & 15) << 4 | y(at) << 8; }

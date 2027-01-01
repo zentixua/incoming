@@ -17,6 +17,8 @@ public final class Engine {
     private final Map<Long, Page> pages = new java.util.concurrent.ConcurrentHashMap<>();
     /** What is on its way, by tick and then by chunk; the same mail lies in each chunk it comes to. */
     private final TreeMap<Long, Map<Long, List<Mail>>> mail = new TreeMap<>();
+    /** Land with changes that are still remembered one by one. */
+    private final Set<Long> told = new HashSet<>();
     private final Map<Long, List<Kept>> kept = new HashMap<>();
     private final Map<Long, Map<Long, Boolean>> answers = new HashMap<>();
     /** When a chunk came into memory or left it, by the tick. */
@@ -61,14 +63,16 @@ public final class Engine {
             case Line.Wrote l -> { Write w = due.wrote(l, now); if (w != null) wrote(w, l.how(), now); }
             case Line.Saving s -> {}
         }
-        stale = true;
+        // that a tick is over lets work begin, but what can still come where hangs on what is undone alone
+        stale |= !(line instanceof Line.Tick);
+        none = false;
         notifyAll();
         heldWorld += System.nanoTime() - z;
     }
 
     private void post(long tick, Mail m) { for (long c : m.chunks()) { List<Mail> l = mail.computeIfAbsent(tick, t -> new HashMap<>()).computeIfAbsent(c, k -> new ArrayList<>()); l.add(m); } }
 
-    private void change(long tick, long at, short to) { pages.computeIfPresent(At.chunk(at), (c, p) -> p.with(Page.game(tick), At.in(at), to)); }
+    private void change(long tick, long at, short to) { told.add(At.chunk(at)); pages.computeIfPresent(At.chunk(at), (c, p) -> p.with(Page.game(tick), At.in(at), to)); }
 
     private void land(Line.Land l) {
         wanted.remove(l.chunk());
@@ -80,12 +84,17 @@ public final class Engine {
         Page p = new Page(b);
         for (Change c : here) p = p.with(Page.game(c.tick), At.in(c.at), c.now);
         pages.put(l.chunk(), p);
+        told.add(l.chunk());
     }
 
     /** What could not be written is a change of the game's from now on. */
     private void wrote(Write w, Write.How how, long tick) {
         switch (w.what()) {
-            case TAKE, CLEAR -> { if (how == Write.How.KEPT) change(tick, w.at(), w.code()); }
+            case TAKE, CLEAR -> {
+                if (how == Write.How.KEPT) change(tick, w.at(), w.code());
+                // it has burst or burnt, and the game still has it: that cannot be taken back, so it is named
+                if (w.what() == Write.What.CLEAR && how != Write.How.DONE) books.move(w.deed(), Holder.SKY, Holder.GAME, Holder.KG, w.mg());
+            }
             case LAY -> {
                 if (how == Write.How.EMPTY || how == Write.How.KEPT) change(tick, w.at(), (short) 0);
                 if (how == Write.How.GONE || how == Write.How.KEPT) books.move(w.deed(), Holder.GAME, Holder.ITEMS, Holder.KG, w.mg());
@@ -118,10 +127,11 @@ public final class Engine {
         long z = System.nanoTime();
         if (latest) look();
         Job j = find();
-        if (j == null && stale) { look(); j = find(); }
+        if (j == null && stale && !mail.isEmpty() && mail.firstKey() <= world && worth()) { look(); j = find(); }
         held += System.nanoTime() - z;
         if (j == null) return null;
         j.busy = true;
+        busy++;
         // twice the same mail is there twice, but one that lies in several chunks is there once
         Set<Mail> in = Collections.newSetFromMap(new IdentityHashMap<>());
         for (long c : j.own) in.addAll(mail.get(j.tick).getOrDefault(c, List.of()));
@@ -132,6 +142,15 @@ public final class Engine {
 
     /** The oldest work that may be done: what the workers of the trial take by chance is taken by chance among all of it. */
     private Job find() {
+        if (none) return null;
+        Job j = find0();
+        none = j == null;
+        return j;
+    }
+    /** There was nothing to do, and nothing has come since that could change it. What a step sends on is none such: it comes to land that no look has settled yet. */
+    private boolean none;
+
+    private Job find0() {
         List<Job> may = chance == null ? null : new ArrayList<>();
         for (var t : mail.headMap(world, true).entrySet()) for (long c : t.getValue().keySet()) {
             if (!wait.settled(c, t.getKey())) continue;
@@ -159,7 +178,7 @@ public final class Engine {
     /** Two steps that come to the same chunk in the same tick are one. */
     private boolean join(Job j, Collection<Long> land) {
         Map<Long, Job> here = jobs.get(j.tick);
-        for (long c : land) if (here.containsKey(c) && here.get(c).busy) return false;
+        for (long c : land) if (here.containsKey(c) && here.get(c).busy) { joins++; return false; }
         for (long c : land) if (here.containsKey(c)) j.own.addAll(here.get(c).own); else j.own.add(c);
         for (long c : j.own) here.put(c, j);
         j.lacks = null;
@@ -169,9 +188,12 @@ public final class Engine {
     private synchronized void lacks(Step s, Missing m) {
         Job j = job(s);
         j.busy = false;
+        busy--;
         j.lacks = m;
+        none = false;
         vain++;
-        for (long c : m.land) if (!pages.containsKey(c)) wanted.add(c);
+        // with what lies round it, for whoever needs this needs that next, and what is read shortens the wait
+        for (long c : m.land) if (!pages.containsKey(c)) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) { long n = At.chunk(At.cx(c) + x, At.cz(c) + z); if (!pages.containsKey(n)) wanted.add(n); }
         asked.addAll(m.asks);
         notifyAll();
     }
@@ -179,12 +201,13 @@ public final class Engine {
 
     private synchronized void done(Step s) {
         long z = System.nanoTime();
+        busy--;
         Map<Long, List<Mail>> t = mail.get(s.tick);
         t.keySet().removeAll(s.own);
         if (t.isEmpty()) mail.remove(s.tick);
         jobs.get(s.tick).keySet().removeAll(s.own);
         if (jobs.get(s.tick).isEmpty()) jobs.remove(s.tick);
-        for (var e : s.sets.entrySet()) pages.compute(At.chunk(e.getKey()), (c, p) -> p.with(Page.ours(s.tick), At.in(e.getKey()), e.getValue()));
+        for (var e : s.sets.entrySet()) { told.add(At.chunk(e.getKey())); pages.compute(At.chunk(e.getKey()), (c, p) -> p.with(Page.ours(s.tick), At.in(e.getKey()), e.getValue())); }
         for (Kept k : s.dropped) for (long c : k.chunks()) kept.computeIfPresent(c, (x, l) -> { List<Kept> n = new ArrayList<>(l); n.remove(k); return n.isEmpty() ? null : n; });
         for (Kept k : s.put) for (long c : k.chunks()) kept.merge(c, List.of(k), (a, b) -> { List<Kept> n = new ArrayList<>(a); n.addAll(b); return n; });
         for (Step.Sent m : s.sent) post(m.tick(), m.mail());
@@ -192,12 +215,21 @@ public final class Engine {
         for (Write w : s.writes) { Due.Early e = due.add(w); if (e != null) wrote(w, e.how(), e.tick()); }
         steps++;
         stale = true;
+        none &= joins == 0;
         notifyAll();
         held += System.nanoTime() - z;
     }
 
+    /** An old look is only too careful, so a new one is taken when nobody works, or when looking has cost less than a tenth of the time since. That says when it is done, never what comes out. */
+    private boolean worth() { return busy == 0 || System.nanoTime() - looked > 10 * cost; }
+    private int busy, joins;
+    private long looked, cost;
+
     private void look() {
+        long z = System.nanoTime();
         looks++;
+        none = false;
+        joins = 0;
         stale = false;
         if (moved) wait.land(pages.keySet());
         moved = false;
@@ -207,6 +239,8 @@ public final class Engine {
         for (var k : kept.entrySet()) for (Kept v : k.getValue()) if (v.chunks().length > 1) bound.add(k.getKey());
         for (var t : mail.values()) for (List<Mail> v : t.values()) for (Mail m : v) if (m.chunks().length > 1) for (long c : m.chunks()) bound.add(c);
         wait.look(l, pages, bound);
+        looked = System.nanoTime();
+        cost = looked - z;
     }
 
     /** The oldest tick that anything undone, or not written, still speaks of. */
@@ -216,7 +250,7 @@ public final class Engine {
         long f = floor();
         while (!recent.isEmpty() && recent.peek().tick < f) recent.poll();
         for (TreeMap<Long, Boolean> m : present.values()) { Long k = m.floorKey(f); if (k != null) m.headMap(k, false).clear(); }
-        pages.replaceAll((c, p) -> p.since(Page.game(Math.min(f, due.oldest(c))), laws));
+        told.removeIf(c -> { Page p = pages.computeIfPresent(c, (k, q) -> q.since(Page.game(Math.min(f, due.oldest(k))), laws)); return p == null || !p.told(); });
         if (!idle()) return;
         // with nothing under way the land is the game's alone again; what the laws keep stays, and the deed's answers with it
         for (Page p : pages.values()) past += p.added(laws);
@@ -284,7 +318,7 @@ public final class Engine {
     synchronized void read(DataInput i) throws IOException {
         world = i.readLong();
         past = i.readLong();
-        for (int n = i.readInt(); n > 0; n--) pages.put(i.readLong(), Page.read(i));
+        for (int n = i.readInt(); n > 0; n--) { long c = i.readLong(); pages.put(c, Page.read(i)); told.add(c); }
         for (int n = i.readInt(); n > 0; n--) post(i.readLong(), laws.mail(i));
         for (int n = i.readInt(); n > 0; n--) { Kept k = laws.kept(i); for (long c : k.chunks()) kept.computeIfAbsent(c, x -> new ArrayList<>()).add(k); }
         for (int n = i.readInt(); n > 0; n--) { Map<Long, Boolean> m = new HashMap<>(); answers.put(i.readLong(), m); for (int k = i.readInt(); k > 0; k--) m.put(i.readLong(), i.readBoolean()); }

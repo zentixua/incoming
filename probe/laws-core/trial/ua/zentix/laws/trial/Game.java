@@ -8,7 +8,7 @@ import java.util.*;
 
 /** The made-up game: blocks by chunk, items, a player who changes blocks, claims, chunks in memory and on the disk, a clock. All of it on one thread. */
 final class Game implements Writer.Game {
-    /** How the world behaves: ticks a guard or the disk may take, how often it saves, in what order it tells what happens in one tick; whether all land in memory is handed over with the first event. */
+    /** How the world behaves: ticks a guard or the disk may take, how often it saves, in what order it tells what happens in one tick; whether all land in memory is handed over with the first event. Below nought: both answer between ticks too. */
     record Ways(long seed, int guards, int disk, double saves, double records, int writes, boolean first) {
         static final Ways PLAIN = new Ways(0, 0, 0, 0, 0, 1 << 30, false);
     }
@@ -68,14 +68,24 @@ final class Game implements Writer.Game {
 
     private static int in(long at) { return At.x(at) & 15 | (At.z(at) & 15) << 4 | At.y(at) << 8; }
     private static String file(long c) { return "chunk " + c; }
+    /** Runs of the same, so that saving costs the trial nothing. */
     private static byte[] bytes(Chunk c) {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
-        try (DataOutputStream o = new DataOutputStream(new java.util.zip.DeflaterOutputStream(b))) { o.writeLong(c.saved); for (long v : c.of) o.writeLong(v); o.writeInt(c.items.size()); for (long v : c.items) o.writeLong(v); } catch (IOException e) { throw new UncheckedIOException(e); }
+        try (DataOutputStream o = new DataOutputStream(b)) {
+            o.writeLong(c.saved);
+            for (int k = 0, n; k < c.of.length; k = n) { for (n = k; n < c.of.length && c.of[n] == c.of[k]; ) n++; o.writeShort(n - k); o.writeLong(c.of[k]); }
+            o.writeInt(c.items.size());
+            for (long v : c.items) o.writeLong(v);
+        } catch (IOException e) { throw new UncheckedIOException(e); }
         return b.toByteArray();
     }
     private static Chunk chunk(byte[] b) {
         Chunk c = new Chunk();
-        try (DataInputStream i = new DataInputStream(new java.util.zip.InflaterInputStream(new ByteArrayInputStream(b)))) { c.saved = i.readLong(); for (int k = 0; k < c.of.length; k++) c.of[k] = i.readLong(); for (int n = i.readInt(); n > 0; n--) c.items.add(i.readLong()); } catch (IOException e) { throw new UncheckedIOException(e); }
+        try (DataInputStream i = new DataInputStream(new ByteArrayInputStream(b))) {
+            c.saved = i.readLong();
+            for (int k = 0; k < c.of.length; ) { int n = i.readShort(); long v = i.readLong(); Arrays.fill(c.of, k, k += n, v); }
+            for (int n = i.readInt(); n > 0; n--) c.items.add(i.readLong());
+        } catch (IOException e) { throw new UncheckedIOException(e); }
         return c;
     }
 
@@ -109,18 +119,20 @@ final class Game implements Writer.Game {
         hear(new Line.Tick());
     }
 
-    void write() { for (Line.Wrote w : Writer.write(journal, this, ways.writes)) note(w); }
+    long writes;
+    void write() { long z = System.nanoTime(); try { write0(); } finally { writes += System.nanoTime() - z; } }
+    private void write0() { for (Line.Wrote w : Writer.write(journal, this, ways.writes)) note(w); }
 
     /** What steps wait for, each after its own while. */
     boolean serve() {
         boolean any = false;
         long now = engine.world();
-        for (long c : engine.wanted()) if (ready.computeIfAbsent(c, k -> now + chance.nextInt(ways.disk + 1)) <= now) {
+        for (long c : engine.wanted()) if (ready.computeIfAbsent(c, k -> now + chance.nextInt(Math.max(1, ways.disk + 1))) <= now) {
             ready.remove(c);
             any = true;
             land(c);
         }
-        for (var a : engine.asked()) if (ready.computeIfAbsent(a, k -> now + chance.nextInt(ways.guards + 1)) <= now) { ready.remove(a); any = true; hear(new Line.Answer(a.deed(), a.at(), loaded(At.chunk(a.at())) && scene.keeps(a.at()))); }
+        for (var a : engine.asked()) if (ready.computeIfAbsent(a, k -> now + chance.nextInt(Math.max(1, ways.guards + 1))) <= now) { ready.remove(a); any = true; hear(new Line.Answer(a.deed(), a.at(), loaded(At.chunk(a.at())) && scene.keeps(a.at()))); }
         return any;
     }
 
@@ -175,10 +187,40 @@ final class Game implements Writer.Game {
         Collections.sort(items);
         return String.join("\n", l) + "\nitems " + items;
     }
+    // ---- a player's hands ----
+
+    int hands;
+    private final List<Long> pockets = new ArrayList<>();
+    private long placed;
+    /** Takes some block that stands in the game now, or sets one where there is none. */
+    void player(Random r) {
+        List<Long> at = scene.blocks.keySet().stream().sorted().toList();
+        for (int k = r.nextInt(4); k > 0; k--) {
+            long p = at.get(r.nextInt(at.size()));
+            Chunk c = chunks.get(At.chunk(p));
+            if (!c.here || scene.keeps(p)) continue;
+            long was = c.of[in(p)], now = was == 0 ? ua.zentix.laws.here.Matter.BRICK : 0;
+            hear(new Line.Set(p, (short) was, now, c.saved));
+            c.of[in(p)] = now;
+            hands++;
+            if (was == 0) placed += laws.mg((short) now); else pockets.add(was);
+        }
+    }
+    /** All blocks, items and pockets less what was placed, mg. */
+    long mass() {
+        long m = -placed;
+        for (Chunk c : chunks.values()) { for (long v : c.of) m += laws.mg((short) v); for (long v : c.items) m += laws.mg((short) v); }
+        for (long v : pockets) m += laws.mg((short) v);
+        return m;
+    }
+    /** Blocks that stood in a claim and do not. */
+    int missing() { int n = 0; for (var e : scene.blocks.entrySet()) if (e.getValue() != 0 && scene.keeps(e.getKey()) && chunks.get(At.chunk(e.getKey())).of[in(e.getKey())] != e.getValue()) n++; return n; }
+
     /** Chests that are lost or there twice. */
     int[] chests() {
         int[] n = new int[scene.chests + 1];
         for (Chunk c : chunks.values()) { for (long v : c.of) if (v >> 16 > 0) n[(int) (v >> 16)]++; for (long v : c.items) if (v >> 16 > 0) n[(int) (v >> 16)]++; }
+        for (long v : pockets) if (v >> 16 > 0) n[(int) (v >> 16)]++;
         int lost = 0, twice = 0;
         for (int k = 1; k < n.length; k++) { if (n[k] == 0) lost++; if (n[k] > 1) twice++; }
         return new int[]{lost, twice};

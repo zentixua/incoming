@@ -123,6 +123,17 @@ final class Scene {
         if (all) s.changes();
         return s;
     }
+    /** So many huts in a square, a charge of a kilogram at each, all in one tick. */
+    static Scene many(int n) {
+        Scene s = new Scene(n + " events");
+        int side = (int) Math.ceil(Math.sqrt(n));
+        s.land(-64, -64, side * 24 + 64, side * 24 + 64);
+        for (int k = 0; k < n; k++) { int x = k % side * 24, z = k / side * 24; s.house(x, z, 7, 6, 1, BOARDS, BOARDS); s.burst(3, 0, x + 3, 0, z - 2, 1); }
+        s.until = 60;
+        s.back = 1;
+        return s;
+    }
+
     static final String[] CASES = {"walk", "walk late", "rim", "fire", "thrown", "claim", "away"};
     /** Below nought by their number, the cases, and -8 the street; from nought a town. */
     static Scene of(int k, int dx, int dz) { return k >= 0 ? town(k, dx, dz) : made(k == -8 ? "street" : CASES[-k - 1], dx, dz); }

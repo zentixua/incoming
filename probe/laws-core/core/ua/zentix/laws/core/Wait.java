@@ -22,73 +22,78 @@ public final class Wait {
     private volatile Map<Long, Long> soonest = Map.of();
     private volatile long others = Long.MIN_VALUE;
 
+    // the land that was read, by number; the last number is all the land nobody has read, one place, for nobody knows how it hangs together
+    private final Map<Long, Integer> number = new HashMap<>();
+    private int[][] beside = {{}};
+    private int away;
+
     Wait(Laws laws, Rule rule) { this.laws = laws; this.rule = rule; }
 
     /** Whether all that could come to this chunk by that tick has come. */
     boolean settled(long chunk, long tick) { return rule == Rule.NONE || soonest.getOrDefault(chunk, others) > tick; }
 
-    private record Way(long chunk, double cost) {}
-    /** All the land nobody has read is one place, for nobody knows how it hangs together. */
-    private static final long AWAY = Long.MIN_VALUE;
+    /** Which land is beside which: for as long as no land is read anew or let go. */
+    void land(Collection<Long> pages) {
+        number.clear();
+        for (long c : pages) number.put(c, number.size());
+        away = number.size();
+        beside = new int[away + 1][];
+        List<Integer> rim = new ArrayList<>();
+        number.forEach((c, i) -> {
+            int[] l = new int[9];
+            int n = 0;
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) { Integer o = number.get(At.chunk(At.cx(c) + x, At.cz(c) + z)); if (o != null && !o.equals(i)) l[n++] = o; }
+            if (n < 8 && rule != Rule.UNREAD_IS_HARMLESS) { l[n++] = away; rim.add(i); }
+            beside[i] = Arrays.copyOf(l, n);
+        });
+        beside[away] = rim.stream().mapToInt(i -> i).toArray();
+    }
+
+    private record Way(int place, double cost) {}
 
     /** @param bound chunks held together by something that is answered as one */
-    void look(Collection<Undone> undone, Map<Long, Page> pages, Set<Long> bound) {
+    void look(List<Undone> undone, Map<Long, Page> pages, Set<Long> bound) {
         if (rule == Rule.NONE) return;
         if (rule == Rule.SLOW_IS_DONE) undone.removeIf(u -> u.range == 0);
+        double[] open = new double[away + 1], stores = new double[away + 1];
+        stores[away] = 1e18;
+        number.forEach((c, i) -> { Page p = pages.get(c); stores[i] = p.stores(laws); open[i] = rule == Rule.STRAIGHT ? 16 : bound.contains(c) ? 0 : p.open(laws); });
+
         // how far each place is reached at all: the most that is left of a range when it comes there
-        Map<Long, Double> left = new HashMap<>();
+        double[] left = new double[away + 1];
+        Arrays.fill(left, -1);
         PriorityQueue<Way> q = new PriorityQueue<>(Comparator.comparingDouble(w -> -w.cost));
-        for (Undone u : undone) more(left, q, place(u.chunk, pages), rule == Rule.NO_LEAVE ? 1e18 : u.range);
+        for (Undone u : undone) { int p = number.getOrDefault(u.chunk, away); double r = rule == Rule.NO_LEAVE ? 1e18 : u.range; if (r > left[p]) q.add(new Way(p, left[p] = r)); }
         while (!q.isEmpty()) {
             Way w = q.poll();
-            if (w.cost < left.get(w.chunk)) continue;
-            double go = w.chunk == AWAY ? 1e18 : Math.max(w.cost, pages.get(w.chunk).stores(laws));
-            if (go > w.cost) { more(left, q, w.chunk, go); continue; }
-            each(w.chunk, n -> more(left, q, n, go - open(w.chunk, pages, bound)));
+            if (w.cost < left[w.place]) continue;
+            double go = left[w.place] = Math.max(w.cost, stores[w.place]), then = go - open[w.place];
+            for (int n : beside[w.place]) if (then >= 0 && then > left[n]) q.add(new Way(n, left[n] = then));
         }
-        // and when: the tick after it is done, and from there on by the ground it has to cross; the first tick's way is in that tick already
-        Map<Long, Come> when = new HashMap<>();
+
+        // and when: the tick after it is done, and from there on by the ground it has to cross; the first tick's way is in that tick already. Of two that come, the sooner and the more ground still free: too careful by a tick at most where they meet
+        double[] at = new double[away + 1], free = new double[away + 1];
+        Arrays.fill(at, Double.MAX_VALUE);
         PriorityQueue<Way> r = new PriorityQueue<>(Comparator.comparingDouble(Way::cost));
-        for (Undone u : undone) less(when, r, place(u.chunk, pages), (u.tick + 1) * SPEED, SPEED + u.head);
+        for (Undone u : undone) come(r, at, free, number.getOrDefault(u.chunk, away), (u.tick + 1) * SPEED, SPEED + u.head);
         while (!r.isEmpty()) {
             Way w = r.poll();
-            Come c = when.get(w.chunk);
-            if (w.cost > c.at) continue;
-            double open = open(w.chunk, pages, bound), pays = Math.min(open, c.free);
-            each(w.chunk, n -> { if (left.containsKey(n)) less(when, r, n, c.at + open - pays, c.free - pays); });
+            int p = w.place;
+            if (w.cost > at[p]) continue;
+            double pays = Math.min(open[p], free[p]);
+            for (int n : beside[p]) if (left[n] >= 0) come(r, at, free, n, at[p] + open[p] - pays, free[p] - pays);
         }
         Map<Long, Long> s = new HashMap<>();
-        for (long c : pages.keySet()) s.put(c, Long.MAX_VALUE);
-        when.forEach((c, v) -> s.put(c, (long) Math.floor(v.at / SPEED)));
-        others = s.getOrDefault(AWAY, Long.MAX_VALUE);
+        number.forEach((c, i) -> s.put(c, tick(at[i])));
+        others = tick(at[away]);
         soonest = s;
     }
+    private static long tick(double at) { return at == Double.MAX_VALUE ? Long.MAX_VALUE : (long) Math.floor(at / SPEED); }
 
-    /** When something can come, and how much ground it has still free. Of two that come, the sooner and the greater: too careful by at most a tick where they meet. */
-    private record Come(double at, double free) {}
-
-    private long place(long chunk, Map<Long, Page> pages) { return pages.containsKey(chunk) ? chunk : AWAY; }
-    private double open(long chunk, Map<Long, Page> pages, Set<Long> bound) { return chunk == AWAY || rule != Rule.STRAIGHT && bound.contains(chunk) ? 0 : rule == Rule.STRAIGHT ? 16 : pages.get(chunk).open(laws); }
-
-    private void each(long chunk, java.util.function.LongConsumer to) { for (long n : beside.get(chunk)) to.accept(n); }
-
-    /** Which land is beside which, for as long as no land is read anew or let go. */
-    private final Map<Long, long[]> beside = new HashMap<>();
-    void land(Collection<Long> pages) {
-        beside.clear();
-        List<Long> rim = new ArrayList<>();
-        for (long c : pages) {
-            List<Long> l = new ArrayList<>();
-            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) { long n = At.chunk(At.cx(c) + x, At.cz(c) + z); if (n != c && pages.contains(n)) l.add(n); }
-            if (l.size() < 8 && rule != Rule.UNREAD_IS_HARMLESS) { l.add(AWAY); rim.add(c); }
-            beside.put(c, l.stream().mapToLong(v -> v).toArray());
-        }
-        beside.put(AWAY, rim.stream().mapToLong(v -> v).toArray());
-    }
-
-    private static void more(Map<Long, Double> of, PriorityQueue<Way> q, long c, double v) { if (v >= 0 && v > of.getOrDefault(c, -1.)) { of.put(c, v); q.add(new Way(c, v)); } }
-    private static void less(Map<Long, Come> of, PriorityQueue<Way> q, long c, double at, double free) {
-        Come was = of.get(c), now = was == null ? new Come(at, free) : new Come(Math.min(at, was.at), Math.max(free, was.free));
-        if (!now.equals(was)) { of.put(c, now); q.add(new Way(c, now.at)); }
+    private static void come(PriorityQueue<Way> q, double[] at, double[] free, int n, double when, double ground) {
+        if (when >= at[n] && ground <= free[n]) return;
+        at[n] = Math.min(at[n], when);
+        free[n] = Math.max(free[n], ground);
+        q.add(new Way(n, at[n]));
     }
 }
