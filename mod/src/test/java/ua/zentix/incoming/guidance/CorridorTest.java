@@ -133,7 +133,7 @@ class CorridorTest {
             double steep = r.nextDouble(60), wave = r.nextDouble(20, 200);
             int spikes = r.nextInt(3) == 0 ? 97 : Integer.MAX_VALUE;
             IntBinaryOperator ground = (x, z) -> 64 + (int) (steep * (Math.sin(x / wave) + Math.cos(z / wave))) + (Math.floorMod(x * 31 + z * 57, spikes) == 1 ? 40 : 0);
-            double[] track = new double[2 * (1 + r.nextInt(run % 2 == 0 ? 6 : 20))];
+            double[] track = new double[2 * (2 + r.nextInt(run % 2 == 0 ? 6 : 20))];
             // every second one of short segments, as a turn is
             double reach = run % 2 == 0 ? 120 : 10;
             for (int i = 0; i < track.length; i++) track[i] = (i < 2 ? 0 : track[i - 2]) + r.nextDouble(-reach, reach);
@@ -143,6 +143,13 @@ class CorridorTest {
             double[] want = Corridor.both(track, HALF_WIDTH, climb, plain);
             assertEquals(new Corridor.Need(want[1], want[4]), Corridor.need(track, HALF_WIDTH, climb, topped), java.util.Arrays.toString(track));
             assertTrue(some[0] <= all[0]);
+            // columns of the same lanes cell by cell; on block centres too, where lines meet corners exactly
+            if (run % 3 == 0) for (int i = 0; i < track.length; i++) {
+                track[i] = Math.floor(track[i]) + 0.5;
+                if (i > 2 && i % 2 == 1 && track[i] == track[i - 2] && track[i - 1] == track[i - 3]) track[i]++;
+            }
+            double slow = everyColumn(track, climb, ground);
+            assertEquals(slow, Corridor.highest(track, HALF_WIDTH, climb, topped(ground, some)), 1e-9, java.util.Arrays.toString(track));
             List<Long> looked = new ArrayList<>(), asked = new ArrayList<>();
             Corridor.need(track, HALF_WIDTH, climb, new Relief.Survey((cx, cz) -> {
                 looked.add(key(cx, cz));
@@ -150,7 +157,8 @@ class CorridorTest {
             }));
             Corridor.need(track, HALF_WIDTH, climb, topped(ground, some, asked));
             assertEquals(looked, asked, "the survey is asked for the same chunks, in the same order");
-            org.junit.jupiter.api.Assertions.assertArrayEquals(want, Corridor.both(track, HALF_WIDTH, climb, topped), java.util.Arrays.toString(track));
+            // of two columns that ask the same, either may be named where lines meet corners exactly
+            if (run % 3 != 0) org.junit.jupiter.api.Assertions.assertArrayEquals(want, Corridor.both(track, HALF_WIDTH, climb, topped), java.util.Arrays.toString(track));
         }
     }
 
@@ -166,6 +174,22 @@ class CorridorTest {
         assertTrue(all[0] > 1500, "the corridor has " + all[0]);
         assertTrue(flat[0] <= 20, "level ground: " + flat[0]);
         assertTrue(hills[0] < all[0] / 3, "hills: " + hills[0] + " of " + all[0]);
+    }
+
+    private static double everyColumn(double[] t, Corridor.Climb climb, IntBinaryOperator ground) {
+        double[] need = {Double.NEGATIVE_INFINITY, 0};
+        for (int i = 0; i + 3 < t.length; i += 2) {
+            double x = t[i], z = t[i + 1], len = Math.hypot(t[i + 2] - x, t[i + 3] - z), ux = (t[i + 2] - x) / len, uz = (t[i + 3] - z) / len, flown = need[1];
+            for (int k = 0; k <= 4; k++) {
+                double off = -HALF_WIDTH + HALF_WIDTH * k / 2;
+                ua.zentix.incoming.util.GridWalk.walk(x - uz * off, z + ux * off, t[i + 2] - uz * off, t[i + 3] + ux * off, 1, (cx, cz) -> {
+                    need[0] = Math.max(need[0], ground.applyAsInt(cx, cz) - climb.gain(Math.max(0, flown + (cx + 0.5 - x) * ux + (cz + 0.5 - z) * uz)));
+                    return true;
+                });
+            }
+            need[1] += len;
+        }
+        return need[0];
     }
 
     private static Relief counted(IntBinaryOperator ground, int[] looks) {

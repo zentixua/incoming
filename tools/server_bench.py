@@ -322,7 +322,8 @@ def load(d):
             if "waits" not in r["windows"][0]:
                 sys.exit(f"{f} is of an older bench: table --reread")
             found.setdefault(r["scene"], []).append(r)
-    return {s: sorted(rs, key=lambda r: r["windows"][0]["avg"])[(len(rs) - 1) // 2] for s, rs in found.items()}
+    # a swarm's first window has one drone: it is judged by the last
+    return {s: sorted(rs, key=lambda r: r["windows"][-1 if s.startswith("swarm") else 0]["avg"])[(len(rs) - 1) // 2] for s, rs in found.items()}
 
 
 def matrix(label, a, least=.3):

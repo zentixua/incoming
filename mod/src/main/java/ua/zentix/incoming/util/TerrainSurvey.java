@@ -34,6 +34,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.LongPredicate;
 
 /**
  * World terrain survey without chunk loading — {@link Terrain.Source#DISK} and {@link Terrain.Source#GENERATOR}
@@ -71,9 +72,9 @@ public final class TerrainSurvey {
     /** Generator chunks computed at once: one shared Minecraft thread, leaving others for worldgen; next starts immediately on completion. */
     static final int GENERATOR_WORKERS = 1;
     /**
-     * Most that is held of each kind of map, in heights of two bytes, {@link Heights#weight}: 32 MB, some 60,000 chunks read from the disk or 240,000 made by the
-     * generator (unloads occur without flights too; memory must be bounded from the start). Room for what a raid asks for, or nothing stays: 2550 drones from all
-     * sides need 130,000 chunks at a time, and with room for 8192 each chunk was forgotten before its next use and made again, 6000 in a tick.
+     * Most that is held of each kind of map, in heights of two bytes, {@link Heights#weight}: 32 MB, some 50,000 chunks read from the disk or 180,000 made by the
+     * generator (unloads occur without flights too; memory must be bounded from the start). It has to hold what a raid asks for, or each chunk is forgotten before
+     * its next use and made again: 2550 drones from all sides need 130,000 at a time.
      */
     static final int MAX_HELD = 1 << 24;
     /** Ticks of unknown chunk after generator error; queries do not extend retry inhibition. */
@@ -106,6 +107,8 @@ public final class TerrainSurvey {
         private static final int PAGE = 5;
 
         private static final class Page {
+            /** As {@link Heights#weight}: a reference has four bytes. */
+            static final int WEIGHT = 2 << 2 * PAGE;
             final Heights[] at = new Heights[1 << 2 * PAGE];
             int filled;
         }
@@ -155,7 +158,10 @@ public final class TerrainSurvey {
             maps.putAndMoveToLast(chunk, h);
             int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);
             Page page = page(x, z);
-            if (page == null) pages.put(lastKey, page = last = new Page());
+            if (page == null) {
+                pages.put(lastKey, page = last = new Page());
+                held += Page.WEIGHT;
+            }
             page.at[in(x, z)] = h;
             page.filled++;
             held += h.weight();
@@ -171,11 +177,13 @@ public final class TerrainSurvey {
             page.at[in(x, z)] = null;
             if (--page.filled > 0) return;
             pages.remove(lastKey);
+            held -= Page.WEIGHT;
             last = null;
         }
 
+        /** Few at a time, every tick: a raid leaves a hundred thousand. */
         void forgetUnused(long since) {
-            while (!maps.isEmpty() && maps.get(maps.firstLongKey()).used < since) remove(maps.firstLongKey());
+            for (int i = 0; i < 128 && !maps.isEmpty() && maps.get(maps.firstLongKey()).used < since; i++) remove(maps.firstLongKey());
         }
     }
 
@@ -506,11 +514,14 @@ public final class TerrainSurvey {
         answers.add(new Answer(o, new Heights(y, source, 0), retry));
     }
 
-    /** Answers become visible together at tick end; old requests cannot replace a departing chunk's map. */
-    void publish(long now) {
+    /**
+     * Answers become visible together at tick end; old requests cannot replace a departing chunk's map, nor does one stay for a chunk in memory
+     * ({@code loaded}): that reads its own heights, and {@link #held} is asked before them.
+     */
+    void publish(long now, LongPredicate loaded) {
         for (Answer a; (a = answers.poll()) != null; ) {
             Order o = a.order;
-            if (!drop(o)) continue;
+            if (!drop(o) || loaded.test(o.chunk)) continue;
             a.heights.used = now;
             if (a.retry) a.heights.retryAt = now + RETRY_TICKS;
             remember(o.type, o.chunk, a.heights);
@@ -585,12 +596,12 @@ public final class TerrainSurvey {
         s.reads.removeIf(CompletableFuture::isDone);
         s.generating.removeIf(CompletableFuture::isDone);
         long now = level.getGameTime();
-        s.publish(now);
+        s.publish(now, c -> Terrain.inMemory(level, c) != null);
         if (now % RENEW_TICKS == 0) s.expire(now);
         s.submit(level, MAX_READS);
         s.pump(level);
+        for (Known k : s.known.values()) k.forgetUnused(now - FORGET_TICKS);
         if (now % 1200 == 0) {
-            for (Known k : s.known.values()) k.forgetUnused(now - FORGET_TICKS);
             if (s.points.size() > MAX_POINTS) s.points.clear();
         }
     }
@@ -694,7 +705,7 @@ public final class TerrainSurvey {
             s.generating.removeAll(wait);
             Order job = s.toGenerate.poll();
             if (job == null && s.reads.isEmpty() && s.generating.isEmpty() && s.toRead.isEmpty() && s.workers.get() == 0) {
-                s.publish(level.getGameTime());
+                s.publish(level.getGameTime(), c -> Terrain.inMemory(level, c) != null);
                 return;
             }
             if (job != null && job.live) {

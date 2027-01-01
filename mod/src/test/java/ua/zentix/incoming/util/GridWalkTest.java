@@ -9,7 +9,7 @@ import java.util.SplittableRandom;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class GridWalkTest {
-    /** By squares the walk is the same: every cell in its order, and with squares left out only theirs are missing. */
+    /** By squares the walk is the same: every cell in its order, and with squares left out only theirs are missing (lines through exact corners aside). */
     @Test
     void squaresHoldTheSameCells() {
         SplittableRandom r = new SplittableRandom(5);

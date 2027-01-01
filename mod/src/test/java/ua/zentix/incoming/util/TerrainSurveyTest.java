@@ -150,7 +150,7 @@ class TerrainSurveyTest {
         survey.remember(TYPE, 12, new TerrainSurvey.Heights(fresh, Terrain.Source.DISK, 100));
         survey.finish(motion, new int[256], Terrain.Source.GENERATOR, false);
         survey.finish(surface, new int[256], Terrain.Source.DISK, false);
-        survey.publish(101);
+        survey.publish(101, c -> false);
         TerrainSurvey.Heights held = survey.cached(TYPE, 12, 101);
         for (int i = 0; i < 256; i++) assertEquals(fresh[i], held.applyAsInt(i & 15, i >> 4));
         assertEquals(java.util.Arrays.stream(fresh).max().orElseThrow(), held.top());
@@ -164,7 +164,7 @@ class TerrainSurveyTest {
         TerrainSurvey.Order job = survey.order(TYPE, 5, true, 0);
         survey.finish(job, null, Terrain.Source.UNKNOWN, true);
         assertNull(survey.cached(TYPE, 5, 100), "the answer is not visible in the middle of the tick");
-        survey.publish(100);
+        survey.publish(100, c -> false);
         assertEquals(0, survey.pendingCount());
         for (int tick = 100; tick < 100 + TerrainSurvey.RETRY_TICKS; tick++) {
             TerrainSurvey.Heights h = survey.cached(TYPE, 5, tick);
@@ -177,30 +177,56 @@ class TerrainSurveyTest {
         assertNotNull(survey.order(TYPE, 5, true, 0));
     }
 
-    /** Chunks read from the disk that fit. */
-    private static final int FULL = TerrainSurvey.MAX_HELD / heights().weight();
-
     private static TerrainSurvey.Heights heights() {
         return new TerrainSurvey.Heights(hill(), Terrain.Source.DISK, 100);
+    }
+
+    /** Number of a chunk in a square of ground. */
+    private static long chunk(int i) {
+        return ChunkPos.asLong(i % 400, i / 400);
+    }
+
+    /** Fills it with chunks read from the disk until the one used longest ago, the first, makes room; how many it was given. */
+    private static int fill(TerrainSurvey survey) {
+        for (int i = 0; ; i++) {
+            survey.remember(TYPE, chunk(i), heights());
+            if (survey.cached(TYPE, chunk(0), 100) == null) return i + 1;
+        }
     }
 
     @Test
     void unloadCacheIsBoundedWithoutWaitingForPeriodicCleanup() {
         TerrainSurvey survey = new TerrainSurvey();
-        for (int i = 0; i <= FULL; i++) survey.remember(TYPE, i, heights());
-        assertNull(survey.cached(TYPE, 0, 100));
-        assertNotNull(survey.cached(TYPE, 1, 100));
-        assertNotNull(survey.cached(TYPE, FULL, 100));
+        int given = fill(survey);
+        assertTrue((long) given * heights().weight() <= TerrainSurvey.MAX_HELD + heights().weight(), "held " + given);
+        assertTrue(given > 45_000, "room for " + given);
+        assertNotNull(survey.cached(TYPE, chunk(given / 2), 100));
+        assertNotNull(survey.cached(TYPE, chunk(given - 1), 100));
     }
 
     @Test
     void frequentlyReadHeightsSurviveUnrelatedChunkUnloads() {
         TerrainSurvey survey = new TerrainSurvey();
-        for (int i = 0; i < FULL; i++) survey.remember(TYPE, i, heights());
-        assertNotNull(survey.cached(TYPE, 0, 100 + TerrainSurvey.RENEW_TICKS));
-        survey.remember(TYPE, FULL, heights());
-        assertNotNull(survey.cached(TYPE, 0, 100 + TerrainSurvey.RENEW_TICKS), "active flight does not lose already known terrain due to someone else's unloading");
-        assertNull(survey.cached(TYPE, 1, 100 + TerrainSurvey.RENEW_TICKS), "a map that has not been read for a long time is forced out");
+        int full = fill(survey);
+        int later = 100 + TerrainSurvey.RENEW_TICKS;
+        // the oldest now; what comes takes the place of those after it
+        int oldest = 0;
+        while (survey.cached(TYPE, chunk(oldest), 100) == null) oldest++;
+        assertNotNull(survey.cached(TYPE, chunk(oldest), later));
+        for (int i = full; i < full + 20; i++) survey.remember(TYPE, chunk(i), heights());
+        assertNotNull(survey.cached(TYPE, chunk(oldest), later), "active flight does not lose already known terrain due to someone else's unloading");
+        assertNull(survey.cached(TYPE, chunk(oldest + 1), later), "a map that has not been read for a long time is forced out");
+    }
+
+    /** An answer that comes for a chunk in memory is not kept: it would be read in place of the chunk's own heights, which change. */
+    @Test
+    void answerForALoadedChunkIsDropped() {
+        TerrainSurvey survey = new TerrainSurvey();
+        for (int c = 1; c <= 2; c++) survey.finish(survey.order(TYPE, c, true, 0), hill(), Terrain.Source.DISK, false);
+        survey.publish(100, c -> c == 1);
+        assertNull(survey.held(TYPE, 1, 0, 101));
+        assertNotNull(survey.held(TYPE, 2, 0, 101));
+        assertEquals(0, survey.pendingCount());
     }
 
     /** A raid from all sides goes on over the ground it has asked for: every chunk is made once, not again each time it is flown over. */
@@ -208,8 +234,8 @@ class TerrainSurveyTest {
     void groundOfAGreatRaidStaysKnown() {
         TerrainSurvey survey = new TerrainSurvey();
         int chunks = 130_000;
-        for (int i = 0; i < chunks; i++) survey.remember(TYPE, i, new TerrainSurvey.Heights(new int[]{64, 65, 66, 67}, Terrain.Source.GENERATOR, 100));
-        for (int i = 0; i < chunks; i++) assertNotNull(survey.held(TYPE, ChunkPos.getX(i), ChunkPos.getZ(i), 101), "forgotten: " + i);
+        for (int i = 0; i < chunks; i++) survey.remember(TYPE, chunk(i), new TerrainSurvey.Heights(new int[]{64, 65, 66, 67}, Terrain.Source.GENERATOR, 100));
+        for (int i = 0; i < chunks; i++) assertNotNull(survey.held(TYPE, i % 400, i / 400, 101), "forgotten: " + i);
     }
 
     /** An order lives while flights ask for it: repeats inside the lease keep it, silence drops it at the next sweep. */

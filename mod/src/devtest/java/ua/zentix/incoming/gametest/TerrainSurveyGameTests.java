@@ -5,7 +5,10 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ChunkLevel;
 import net.minecraft.server.level.FullChunkStatus;
+import net.minecraft.server.level.ChunkHolder;
+import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -29,10 +32,12 @@ import ua.zentix.incoming.target.Target;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.util.TerrainSurvey;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 import java.util.UUID;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
@@ -58,7 +63,8 @@ public final class TerrainSurveyGameTests {
         // aside in X: straight along Z stand the platforms of this run's other tests, saved on disk
         GENERATOR(6400, 0),
         NO_WAIT(-6400, -6400),
-        HILL(-6400, 6400);
+        HILL(-6400, 6400),
+        REVIVED(6400, -6400);
 
         private final int dx, dz;
 
@@ -227,6 +233,43 @@ public final class TerrainSurveyGameTests {
         level.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
         assertReliefBand(h, p.getX(), p.getZ());
         h.succeed();
+    }
+
+    /**
+     * A chunk on its way out of memory comes back by a ticket applied within the tick, without {@code ChunkEvent.Load}: asked for at that moment, it is known to be in
+     * memory, so no map from the disk or the generator stays in place of its own heights, and a wall built on it is seen.
+     */
+    @GameTest(template = "range", timeoutTicks = 400, batch = "survey_revived", skyAccess = true, manualOnly = true)
+    public static void revivedChunkIsReadItself(GameTestHelper h) throws ReflectiveOperationException {
+        ServerLevel level = h.getLevel();
+        ServerChunkCache chunks = level.getChunkSource();
+        ChunkPos c = new ChunkPos(Site.REVIVED.at(h));
+        int x = c.getMiddleBlockX(), z = c.getMiddleBlockZ();
+        level.getChunk(c.x, c.z);
+        // its last save is not over: it stays in the queue of those leaving
+        CompletableFuture<?> saving = new CompletableFuture<>();
+        Field save = ChunkHolder.class.getDeclaredField("saveSync");
+        save.setAccessible(true);
+        save.set(chunks.chunkMap.getUpdatingChunkIfPresent(c.toLong()), saving);
+        TerrainSurvey survey = TerrainSurvey.get(level);
+        int[] stage = {0};
+        h.onEachTick(() -> {
+            if (stage[0] > 0 || !chunks.chunkMap.pendingUnloads.containsKey(c.toLong()) || chunks.chunkMap.getVisibleChunkIfPresent(c.toLong()) != null) return;
+            stage[0] = 1;
+            chunks.addRegionTicket(TicketType.PORTAL, c, 1, c.getWorldPosition());
+            chunks.chunkMap.getDistanceManager().runAllUpdates(chunks.chunkMap);
+            h.assertTrue(!chunks.chunkMap.pendingUnloads.containsKey(c.toLong()) && chunks.chunkMap.getVisibleChunkIfPresent(c.toLong()) == null, "chunk is not between the two maps");
+            Terrain.Surface seen = survey.at(level, Heightmap.Types.MOTION_BLOCKING, x, z);
+            saving.complete(null);
+            h.assertTrue(seen != null && survey.pendingCount() == 0, "a chunk in memory was ordered from the disk");
+            h.runAfterDelay(40, () -> {
+                int top = Terrain.height(level, Heightmap.Types.MOTION_BLOCKING, x, z) + 30;
+                level.setBlockAndUpdate(new BlockPos(x, top - 1, z), Blocks.STONE.defaultBlockState());
+                h.assertTrue(Terrain.relief(level, Terrain.Allowed.VIRTUAL_RELIEF).at(x, z) == top, "the wall is not seen");
+                stage[0] = 2;
+            });
+        });
+        h.succeedWhen(() -> h.assertTrue(stage[0] == 2, "stage " + stage[0]));
     }
 
     private static void assertReliefBand(GameTestHelper h, int x, int z) {

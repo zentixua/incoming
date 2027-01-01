@@ -44,7 +44,8 @@ public final class Terrain {
      * will supply it). Vanilla immediately removes ticketless holders from the visible chunk map, but unloads the
      * chunk later when savable ({@code ChunkMap.processUnloads} → {@code pendingUnloads} →
      * {@code scheduleUnload}); a ticket returning meanwhile restores the holder from {@code pendingUnloads} with the same
-     * chunk and no new {@code ChunkEvent.Load}. Thus “absent from visible map” does not mean “unloaded”.
+     * chunk and no new {@code ChunkEvent.Load}. Thus “absent from visible map” does not mean “unloaded”. Restored by a ticket applied within the tick
+     * ({@code AreaLoader.apply}) it is in neither of the two until the visible map is copied anew, only in the one being updated.
      * Reading such a chunk's own data (heightmap) is safe — causes no loading. AT: {@code ChunkMap.pendingUnloads},
      * read-only.
      */
@@ -52,6 +53,7 @@ public final class Terrain {
     public static LevelChunk inMemory(ServerLevel level, long pos) {
         ChunkMap chunkMap = level.getChunkSource().chunkMap;
         ChunkHolder holder = chunkMap.getVisibleChunkIfPresent(pos);
+        if (holder == null) holder = chunkMap.getUpdatingChunkIfPresent(pos);
         if (holder == null) holder = chunkMap.pendingUnloads.get(pos);
         return holder != null && holder.getChunkIfPresentUnchecked(ChunkStatus.FULL) instanceof LevelChunk chunk ? chunk : null;
     }

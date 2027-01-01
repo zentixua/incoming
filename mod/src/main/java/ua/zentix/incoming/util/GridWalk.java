@@ -71,7 +71,8 @@ public final class GridWalk {
     /**
      * The block columns of {@link #walk} by squares of 2^{@code bits} blocks: those of a square that is not wanted are passed in one step, whatever
      * their number (the coarse level of a maximum mipmap over a height field: Tevs, Ihrke and Seidel, I3D 2008). The crossings of block borders are
-     * counted from the border itself, not summed up, so a step over a square ends where the steps through it would.
+     * counted from the border itself, not summed up, so a step over a square ends where the steps through it would; a corner hit exactly may be rounded to
+     * the other side than {@link #walk} does.
      */
     public static void walkSquares(double fromX, double fromZ, double toX, double toZ, int bits, Squares visitor) {
         double dx = toX - fromX, dz = toZ - fromZ;
