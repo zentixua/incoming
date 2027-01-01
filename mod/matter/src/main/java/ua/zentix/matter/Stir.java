@@ -18,7 +18,7 @@ final class Stir {
     private static final double LASTS = Double.parseDouble(System.getProperty("matter.small.lasts", "1"));
     private static final float HAD = Float.parseFloat(System.getProperty("matter.small.had", "0")), STRAYS = Float.parseFloat(System.getProperty("matter.strays", "1.1"));
     /** How fast the eddies of the matter turn in the mean, 1/s: {@link #LASTS} turns (radians) is how long a pattern goes with the gas. Read back whole once a second: a trial's way, it waits for the card. */
-    private double turns = .5, asked;
+    private double turns, asked = -2;
     private static final int SIDE = 64, CELLS = 8;
     private final MatterEngine e; private final MatterGl.Program ride = MatterGl.program("ride"), stir = MatterGl.program("stir"), astray = MatterGl.program("astray");
     private final int[] way, next; private final int psi, churn; final int moved; private final double[] part = {0, .5}; private final float[][] laid = {{.1f, .2f, .3f}, {.6f, .5f, .9f}}; private final Random luck = new Random(3);
@@ -78,7 +78,7 @@ final class Stir {
 
     /** The motion that carries this step's matter: {@link #moved}. */
     int step(float dt) {
-        if (e.time > asked + 1) { asked = e.time; double w = pace(); if (w > 0) turns = Math.clamp(w, .02, 2); }
+        if (e.time > asked + 1) { double w = pace(); if (w > 0) { turns = Math.clamp(w, .02, 2); asked = e.time; } }
         float[] anew = new float[2]; for (int k = 0; k < 2; k++) { part[k] += dt * turns / LASTS; if (part[k] >= 1) { part[k] %= 1; anew[k] = 1; if (HAD > 0) System.out.printf(java.util.Locale.ROOT, "LAID %d at %.2f s, %.0f m, turn %.3f%n", k, e.time, cells, turns); wide[k] = (float) (WIDE * Math.pow(2, Math.rint(Math.log(cells) / Math.log(2)))); for (int i = 0; i < 3; i++) laid[k][i] = luck.nextFloat(); } }
         e.air(ride, dt); ride.i("BIRTH", 0); ride.f2("NEW", anew[0], anew[1]); ride.f("STRONG", STRONG); bind(next); e.over(ride, 1); for (int i = 0; i < 2; i++) { int t = way[i]; way[i] = next[i]; next[i] = t; }
         e.air(stir, dt); bind(new int[]{psi, moved}); pattern(stir);
@@ -91,17 +91,18 @@ final class Stir {
     }
 
     /** What the march needs of the solution just lit ({@code astray.csh}). */
-    void stray(int strays, int high) { astray.use(); MatterGl.read(2, way[0]); MatterGl.read(3, way[1]); astray.i("HIGH", high); astray.f("HAD", HAD); MatterGl.write(0, strays, MatterGl.RGBA16F); e.over(astray, 1); }
+    void stray(int strays, int high) { astray.use(); GL20C.glUniform4fv(astray.at("LAIDS"), new float[]{laid[0][0], laid[0][1], laid[0][2], 1 / (5 * wide[0]), laid[1][0], laid[1][1], laid[1][2], 1 / (5 * wide[1])}); astray.f2("SHARES", STRAYS * wide[0] * (float) Math.sin(Math.PI * part[0]), STRAYS * wide[1] * (float) Math.sin(Math.PI * part[1])); MatterGl.read(2, way[0]); MatterGl.read(3, way[1]); astray.i("HIGH", high); astray.f("HAD", HAD); MatterGl.write(0, strays, MatterGl.RGBA16F); e.over(astray, 1); }
 
     /** The same for the march's program: each pattern's waves are {@link #WIDE} of the matter's cells, as they were when it was laid. */
-    void seen(MatterGl.Program q) { GL20C.glUniform4fv(q.at("LAIDS"), new float[]{laid[0][0], laid[0][1], laid[0][2], 1 / (5 * wide[0]), laid[1][0], laid[1][1], laid[1][2], 1 / (5 * wide[1])}); q.f2("PARTS_", STRAYS * wide[0] * (float) Math.sin(Math.PI * part[0]), STRAYS * wide[1] * (float) Math.sin(Math.PI * part[1])); }
+    void seen(MatterGl.Program q) { q.f2("TILED", 1 / (5 * wide[0]), 1 / (5 * wide[1])); }
     private static final float WIDE = Float.parseFloat(System.getProperty("matter.small.wide", "4")); private final float[] wide = {256, 256}; private double cells = 64;
 
     private double pace() {
         FloatBuffer d = LabRead.volume(way[0]), m = LabRead.volume(e.m); int p = MatterEngine.PAD, k = MatterPicture.NODES, w = e.ax * p, h = e.ay * p; double sum = 0, all = 0, size = 0;
         for (Brick b : e.grid.at) if (b != null && MatterGrid.ACROSS[b.level] >= 16) for (int z = 1; z < 9; z++) for (int y = 1; y < 9; y++) for (int x = 1; x < 9; x++) {
             int sx = b.slot % e.ax, sy = b.slot / e.ax % e.ay, sz = b.slot / (e.ax * e.ay); float v = d.get(4 * (((sz * k + z) * e.ay * k + sy * k + y) * e.ax * k + sx * k + x) + 3), load = 0; int i = 4 * (((sz * p + 2 * z - 1) * h + sy * p + 2 * y - 1) * w + sx * p + 2 * x - 1); for (int c = 0; c < 3; c++) load += m.get(i + c);
-            float a = MatterGrid.ACROSS[b.level]; if (load * a < 1) continue; double r = (double) a * a * MatterGrid.UP[b.level]; sum += r * 6.2832 * v / (8 * a); all += r; size += r * Math.log(a); }
+            float a = MatterGrid.ACROSS[b.level]; if (load * a < 1) continue; double r = 1;       // a node, not a cubic metre: thin dust in the widest cells would say it for the cloud
+            sum += r * 6.2832 * v / (8 * a); all += r; size += r * Math.log(a); }
         if (all > 0) cells = Math.exp(size / all); return all > 0 ? sum / all : 0;
     }
 

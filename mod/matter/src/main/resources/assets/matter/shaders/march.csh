@@ -114,7 +114,7 @@ const float ROUND = 1., TURNED = .9, NEAR_ = .3, DEEP = .4, CREASE = 5., DIM = 1
 #if defined(VAST) && !defined(FRONT)
 layout(binding = 11) uniform sampler3D STRAY;                   // astray.csh
 layout(binding = 15) uniform sampler3D CHURN;                   // the pattern (Stir.churned)
-uniform vec4 LAIDS[2]; uniform vec2 PARTS_;   // where in the tile each pattern is laid, and one over the tile, m; how far each takes the smoke, m
+uniform vec2 TILED;                      // one over the tile of each pattern, 1/m
 #define STRAYED true
 #else
 #define STRAYED false
@@ -226,7 +226,7 @@ uniform float HARD; float hard() { return HARD; }
 #if defined(VAST) && !defined(FRONT)
 // The eddies too small for the cells as the eye sees them: the cells' matter is read where they have taken it from, in billows of four cells and down, so a skin does not go up in the steps of its cells. The same eddies move the matter itself by what the cells can hold of them (stir.csh).
 vec3 astray(vec3 x, vec3 lc) {
-    vec3 by = vec3(0); for (int k = 0; k < 2; k++) { vec4 w = textureLod(STRAY, vec3(lc.xy, .5 * (lc.z + float(k))), 0.); by += PARTS_[k] * w.w * textureLod(CHURN, (x - w.xyz) * LAIDS[k].w + LAIDS[k].xyz, 0.).xyz; } READ(4); return x + by;
+    vec3 by = vec3(0); for (int k = 0; k < 2; k++) { vec4 w = textureLod(STRAY, vec3(lc.xy, .5 * (lc.z + float(k))), 0.); by += w.w * textureLod(CHURN, x * TILED[k] - w.xyz, 0.).xyz; } READ(4); return x + by;
 }
 #endif
 // How far the lumps in cells so wide are those of a cloud kilometres high: in a young one from cells half as large on. It begins in cells of 16 m, and drawn as small smoke until they grew it changed its whole skin
