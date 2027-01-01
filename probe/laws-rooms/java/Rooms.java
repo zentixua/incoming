@@ -114,13 +114,14 @@ public final class Rooms {
         while (!over && now < until) {
             double h = step(now, fine), top = 0;
             int gone = 0;
+            float[] free = bare == null ? null : bare.at(step);
             for (int q = 0; q < looks; ) {
                 int i = list[q] / 6, sides = 0;
                 double flies = 0, hard = 0;
                 boolean gave = gives[i];
                 for (int o; q < looks && (o = list[q]) / 6 == i; q++) {
                     int k = o - 6 * i;
-                    double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : Math.rint(air.over(node[o]) - bare.over(step, open[o])), p = g;
+                    double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : Math.rint(air.over(node[o]) - (open[o] < 0 ? 0 : free[open[o]])), p = g;
                     if (u >= 0 && u < 1) { p = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (p - g) * h; }
                     else if (u >= 1 && u < 12) p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
                     top = Math.max(top, Math.abs(p));
@@ -185,6 +186,7 @@ public final class Rooms {
         static void forget() { synchronized (KEPT) { KEPT.clear(); } }
         private final int wide, high;
         private final List<float[]> at = new ArrayList<>();
+        private final float[] rest;
         static Bare of(double kg, int y, double fine) {
             String k = kg + " " + y + " " + fine;
             FutureTask<Bare> mine = new FutureTask<>(() -> new Bare(kg, y, fine, false)), b;
@@ -197,6 +199,7 @@ public final class Rooms {
         Bare(double kg, int y, double fine, boolean full) {
             double cube = Math.cbrt(kg);
             wide = (int) Math.ceil(5 * cube) + 1; high = y + wide;
+            rest = new float[(wide + 1) * (wide + 2) / 2 * (high + 1)];
             OneFront.Wave w = OneFront.Wave.tnt(kg);
             double till = arrives(w, wide) + Math.E * w.impulse(wide) / w.peak(wide), burns = 4.5 * 12 / 450, now = 0;
             int from = full ? -wide : -3;
@@ -219,7 +222,8 @@ public final class Rooms {
         }
         String apart(Bare o) { float m = 0; for (int i = 0; i < at.size(); i++) for (int j = 0; j < at.get(i).length; j++) m = Math.max(m, Math.abs(at.get(i)[j] - o.at.get(i)[j])); return at.size() + " and " + o.at.size() + " steps, " + m + " Pa apart"; }
         int at(int x, int y, int z) { int a = Math.max(Math.abs(x), Math.abs(z)), c = Math.min(Math.abs(x), Math.abs(z)); return y < 0 || y > high || a > wide ? -1 : y * (wide + 1) * (wide + 2) / 2 + a * (a + 1) / 2 + c; }
-        double over(int step, int node) { return node < 0 || step >= at.size() ? 0 : at.get(step)[node]; }
+        /** Pressure at that step by place; none once it has rested. */
+        float[] at(int step) { return step < at.size() ? at.get(step) : rest; }
     }
 
     private void goes(int i, Air air, double speed, int sides, int[] node, int b) {

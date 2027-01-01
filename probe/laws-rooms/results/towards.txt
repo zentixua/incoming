@@ -1,0 +1,18 @@
+wood 1.0 kg, older: 124 140 165
+wood 1.0 kg, new: 135 135 134 135
+wood 2.0 kg, older: 241 245 248
+wood 2.0 kg, new: 241 245 243 244
+wood 19.0 kg, older: 563 568 565
+wood 19.0 kg, new: 562 565 563 564
+brick 1.0 kg, older: 14 15 18
+brick 1.0 kg, new: 14 14 14 14
+brick 2.0 kg, older: 33 33 33
+brick 2.0 kg, new: 33 33 33 33
+brick 19.0 kg, older: 204 202 203
+brick 19.0 kg, new: 200 201 201 204
+masonry 1.0 kg, older: 86 124 128
+masonry 1.0 kg, new: 114 105 115 105
+masonry 2.0 kg, older: 250 255 268
+masonry 2.0 kg, new: 256 242 256 247
+masonry 19.0 kg, older: 386 389 390
+masonry 19.0 kg, new: 375 383 388 390

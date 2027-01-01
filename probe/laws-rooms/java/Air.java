@@ -19,6 +19,8 @@ public final class Air {
     /** So many blocks are worked in one go: few enough to stay in a processor's nearest memory, many enough that the ends of a loop do not count. */
     private final int run;
     private static final int RUN = Integer.getInteger("run", 1024);
+    /** The layers with air of ours in them: the ground under the box and the sky over it are never worked. */
+    private int first, last;
     /** What a way is in the arrays. */
     private final int[] by;
     /** Energy over the open air's, J; mass and smoke, kg; whether it is air of ours; the speed of sound. */
@@ -34,7 +36,7 @@ public final class Air {
     boolean carries = true;
     /** How long the air takes to answer a squeeze, s: what wears a room's swing away, a number of the law and not of the step. */
     public double tau;
-    private float last;
+    private float before;
 
     public Air(Gas.Land l, int x0, int y0, int z0, int x1, int y1, int z1) {
         this.x0 = x0 - 1; this.y0 = y0 - 1; this.z0 = z0 - 1;
@@ -47,6 +49,7 @@ public final class Air {
         e = f(); mass = f(); smoke = f(); air = f(); snd = f(); inner = f(); ways = f(); sum = f(); now = f(); press = f(); motion = f(); dm = f(); ds = f(); a = f(); b = f(); c = f(); d = f(); f = f(); g = f();
         worst = new float[run]; least = new float[run];
         Arrays.fill(mass, RHO0);
+        first = last = 2 * n;
         Arrays.fill(snd, (float) Math.sqrt(G * P0 / RHO0));
         for (int k = 0; k < 3; k++) { open[k] = f(); u[k] = f(); un[k] = f(); mid[k] = f(); part[k] = f(); flux[k] = f(); massflux[k] = f(); smokeflux[k] = f(); }
         anew(l);
@@ -66,7 +69,9 @@ public final class Air {
         for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) for (int z = 0; z < nz; z++) for (int k = 0; k < 3; k++) joins(k, x, y, z);
         for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++) for (int z = 1; z < nz - 1; z++) leads(x, y, z);
     }
-    private void leads(int x, int y, int z) { int i = i(x, y, z); float o = 0; for (int k = 0; k < 3; k++) o = Math.max(o, Math.max(open[k][i], open[k][i - by[k]])); ways[i] = air[i] * o; }
+    private void leads(int x, int y, int z) { int i = i(x, y, z); float o = 0; for (int k = 0; k < 3; k++) o = Math.max(o, Math.max(open[k][i], open[k][i - by[k]])); ways[i] = air[i] * o; if (air[i] > 0) holds(y); }
+    /** The layer and the one under it, whose upper faces are its floor. */
+    private void holds(int y) { if (first == last) { first = y * n; last = (y + 2) * n; } first = Math.min(first, y * n); last = Math.max(last, (y + 2) * n); }
     /** The one block has gone. */
     void opens(int x, int y, int z) {
         x -= x0; y -= y0; z -= z0;
@@ -93,7 +98,7 @@ public final class Air {
     /** What its gas burns with the room's air, J, where the gas is; what has left the box burns outside it. */
     double burn(double joules) {
         if (gave <= 0) return 0;
-        burns(0, all, (float) (joules / gave), smoke, e);
+        burns(first, last, (float) (joules / gave), smoke, e);
         return joules * (1 - outSmoke / gave);
     }
     public double over(int i) { return i < 0 ? 0 : G1 * e[i]; }
@@ -115,8 +120,8 @@ public final class Air {
 
     private double longest() {
         Arrays.fill(worst, 0);
-        for (int lo = n, hi; lo < all - n; lo = hi) {
-            hi = Math.min(all - n, lo + run);
+        for (int lo = first, hi; lo < last; lo = hi) {
+            hi = Math.min(last, lo + run);
             sound(lo, hi, e, mass, snd);
             for (int k = 0; k < 3; k++) { copy(u[k], -by[k], a, lo); middle(lo, hi, u[k], a, air, mid[k]); }
             quick(lo, hi, snd, mid[X], mid[Y], mid[Z], ways, a);
@@ -130,10 +135,10 @@ public final class Air {
     /** False, and nothing has changed, if a block would give more than it has. */
     private boolean step(float dt) {
         // what presses is the pressure and, for tau, the way it has been going
-        float ahead = last > 0 ? (float) (tau / last) : 0;
-        going(0, all, e, sum, air, ahead, press);
-        for (int lo = n, hi; lo < all - n; lo = hi) {
-            hi = Math.min(all - n, lo + run);
+        float ahead = before > 0 ? (float) (tau / before) : 0;
+        going(first, last, e, sum, air, ahead, press);
+        for (int lo = first, hi; lo < last; lo = hi) {
+            hi = Math.min(last, lo + run);
             for (int k = 0; k < 3; k++) {
                 copy(press, by[k], a, lo); copy(mass, by[k], b, lo); copy(mid[k], by[k], c, lo); copy(snd, by[k], d, lo);
                 wind(lo, hi, u[k], mid[k], c, g);
@@ -146,16 +151,16 @@ public final class Air {
         }
         if (from != null) for (int k = 0; k < 3; k++) lets(k, dt);
         Arrays.fill(worst, 0);
-        for (int lo = n, hi; lo < all - n; lo = hi) {
-            hi = Math.min(all - n, lo + run);
+        for (int lo = first, hi; lo < last; lo = hi) {
+            hi = Math.min(last, lo + run);
             for (int k = 0; k < 3; k++) { copy(e, by[k], a, lo); goes(lo, hi, dt * G, un[k], e, a, E0, flux[k]); }
             leaves(lo, hi, flux, now);
             tooMuch(lo, hi, now, e, air, d);
             most(hi - lo, lo, d, worst);
         }
         if (fold(worst) > 0) return false;
-        for (int lo = n, hi; lo < all - n; lo = hi) {
-            hi = Math.min(all - n, lo + run);
+        for (int lo = first, hi; lo < last; lo = hi) {
+            hi = Math.min(last, lo + run);
             for (int k = 0; k < 3; k++) {
                 copy(mass, by[k], a, lo); goes(lo, hi, dt, un[k], mass, a, 0, massflux[k]);
                 if (carries) { copy(smoke, by[k], a, lo); goes(lo, hi, dt, un[k], smoke, a, 0, smokeflux[k]); }
@@ -164,12 +169,12 @@ public final class Air {
             if (carries) leaves(lo, hi, smokeflux, ds);
         }
         for (int k = 0; k < 3; k++) out(k, dt);
-        gives(n, all - n, now, air, e);
-        keeps(n, all - n, dm, air, RHO0, 1e-4f, mass);
-        if (carries) keeps(n, all - n, ds, air, 0, 0, smoke);
+        gives(first, last, now, air, e);
+        keeps(first, last, dm, air, RHO0, 1e-4f, mass);
+        if (carries) keeps(first, last, ds, air, 0, 0, smoke);
         // what motion has gained its air has lost: a face's is of both its blocks, half and half, and at the rim all of the inner one's
-        for (int lo = n, hi; lo < all - n; lo = hi) {
-            hi = Math.min(all - n, lo + run);
+        for (int lo = first, hi; lo < last; lo = hi) {
+            hi = Math.min(last, lo + run);
             for (int k = 0; k < 3; k++) { copy(mass, by[k], a, lo); moves(lo, hi, mass, a, un[k], part[k], flux[k]); }
             for (int k : LEVEL) {
                 copy(flux[k], -by[k], a, lo);
@@ -179,7 +184,7 @@ public final class Air {
         }
         for (int k = 0; k < 3; k++) { float[] t = u[k]; u[k] = un[k]; un[k] = t; }
         float[] t = sum; sum = now; now = t;
-        last = dt;
+        before = dt;
         if (half >= 0) mirror();
         return true;
     }
@@ -196,7 +201,8 @@ public final class Air {
     private void side(float[] v, int k, int face, int sign) {
         for (int y = 1; y < ny - 1; y++) for (int j = 1; j <= 3; j++) {
             int to = half - j, of = half + j - face;
-            if (k == X) for (int z = 0; z < nz; z++) v[i(to, y, z)] = sign * v[i(of, y, z)];
+            if (k == X && sign > 0) System.arraycopy(v, i(of, y, 0), v, i(to, y, 0), nz);
+            else if (k == X) for (int z = 0; z < nz; z++) v[i(to, y, z)] = -v[i(of, y, z)];
             else for (int x = 0; x < nx; x++) v[i(x, y, to)] = sign * v[i(x, y, of)];
         }
     }
@@ -257,7 +263,7 @@ public final class Air {
     private static void adds(int l, float[] w, float[] f, float[] to) { for (int j = 0; j < l; j++) to[j] += w[j] * f[j]; }
 
     // ---- plain loops, one index
-    private void copy(float[] of, int by, float[] to, int lo) { System.arraycopy(of, lo + by, to, lo, Math.min(run, all - n - lo)); }
+    private void copy(float[] of, int by, float[] to, int lo) { System.arraycopy(of, lo + by, to, lo, Math.min(run, last - lo)); }
     private static void sound(int lo, int hi, float[] e, float[] mass, float[] to) { for (int i = lo; i < hi; i++) to[i] = (float) Math.sqrt(G * G1 * (e[i] + E0) / mass[i]); }
     private static void middle(int lo, int hi, float[] u, float[] v, float[] air, float[] to) { for (int i = lo; i < hi; i++) to[i] = .5f * (u[i] + v[i]) * air[i]; }
     private static void quick(int lo, int hi, float[] snd, float[] x, float[] y, float[] z, float[] air, float[] to) { for (int i = lo; i < hi; i++) to[i] = air[i] * (1.7320508f * snd[i] + (Math.abs(x[i]) + Math.abs(z[i])) + Math.abs(y[i])); }
