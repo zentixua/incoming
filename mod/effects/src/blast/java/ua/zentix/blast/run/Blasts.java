@@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -206,6 +207,12 @@ public final class Blasts {
     /** Blasts run and their time, ns, since the start: for tests. */
     public int runs;
     public long spent, longest, law;
+
+    /**
+     * For the trial of another law of bursts (lab/Burst), empty in every game: by the charge itself, what is done to the answer of the laws before anybody hears of it. On
+     * the thread of the laws.
+     */
+    public final Map<Detonation, Consumer<Blast>> instead = Collections.synchronizedMap(new IdentityHashMap<>());
 
     /** Longest wait for the laws when the server stops, ns. */
     private static final long LAST = 20_000_000_000L;
@@ -435,7 +442,7 @@ public final class Blasts {
             g.shown.add(w.cause, there, s, true);
             heat(level, there, s, w.cause);
         }
-        Far far = Far.of(at, blast, w.breaks);
+        Far far = blast.told ? null : Far.of(at, blast, w.breaks);
         if (far != null) Destruction.sweep(level, far, w.cause);
         if (w.order != null && w.order.what.fuel() > 0)
             Consequences.of(w.cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, w.order.what.fuel(), at, STREWN * Math.cbrt(w.order.what.fuel())), w.cause);
@@ -533,6 +540,8 @@ public final class Blasts {
                         for (long l : holes) big.pierced(BlockPos.getX(l), BlockPos.getY(l), BlockPos.getZ(l), way.x * PIERCED, way.y * PIERCED, way.z * PIERCED);
                         big.sort();
                     }
+                    Consumer<Blast> other = instead.remove(d);
+                    if (other != null) other.accept(big);
                     if (crafts != null) crafts.count(big, way);
                     return big;
                 }));

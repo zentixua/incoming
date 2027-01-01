@@ -1,0 +1,63 @@
+package ua.zentix.lab.client;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+import ua.zentix.lab.Burst;
+import ua.zentix.sandbox.Command;
+import ua.zentix.sandbox.Sandbox;
+import ua.zentix.sandbox.SandboxPart;
+
+/**
+ * {@code burst <inside|wall|post> <1|4|19> <today|law|ahead> [brick] [changed] [cam]}: the trial of the new law of bursts ({@link Burst}). Time: from the lit fuse, which burns four
+ * seconds. {@code cam}: from the sandbox's camera, else always from the same place.
+ */
+@SandboxPart.Here
+public final class BurstPart implements SandboxPart {
+    private static final int STEP = 320;
+    private static final Vec3 EYE = new Vec3(-8, 9, -21), TO = new Vec3(8, 4, 3);
+
+    @Override
+    public String name() {
+        return "burst";
+    }
+
+    @Override
+    public Set<String> effects() {
+        return Set.of("burst");
+    }
+
+    @Override
+    public void check(Command c) {
+        c.need(3, 6);
+        c.oneOf(0, "inside", "wall", "post");
+        double kg = c.number(1);
+        if (!(kg > 0) || kg > 100) throw new IllegalArgumentException("burst: kilograms, up to 100");
+        c.oneOf(2, "today", "law", "ahead");
+        for (int i = 3; i < c.args().size(); i++) c.oneOf(i, "brick", "changed", "cam");
+    }
+
+    @Override
+    public void run(Command c, Sandbox box) {
+        List<String> more = c.args().subList(3, c.args().size());
+        Burst.Take take = new Burst.Take(Burst.Place.valueOf(c.args().get(0).toUpperCase(Locale.ROOT)), c.number(1), Burst.Way.valueOf(c.args().get(2).toUpperCase(Locale.ROOT)),
+                more.contains("brick"), more.contains("changed"));
+        box.sameAir();
+        box.freshSite(STEP);
+        BlockPos at = BlockPos.containing(box.site());
+        if (more.contains("cam")) box.placeCamera();
+        else {
+            Vec3 o = Vec3.atLowerCornerOf(at), eye = EYE.add(o), to = TO.add(o);
+            box.server(String.format(Locale.ROOT, "tp %s %.2f %.2f %.2f facing %.2f %.2f %.2f", Minecraft.getInstance().player.getGameProfile().getName(), eye.x, eye.y - 1.62, eye.z, to.x, to.y, to.z));
+        }
+        CompletableFuture<Void> ready = new CompletableFuture<>();
+        box.onSite(() -> box.onServer(server -> {
+            Burst.build(server.overworld(), at, take);
+            Burst.ready(server.overworld(), at, take).whenComplete((v, x) -> ready.complete(null));
+        }), 40, () -> ready.isDone() && Minecraft.getInstance().levelRenderer.hasRenderedAllSections(), () -> box.effect(server -> Burst.light(server.overworld(), at, take)));
+    }
+}

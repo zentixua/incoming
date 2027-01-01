@@ -41,6 +41,8 @@ final class Front {
     private final int count;
     /** Ground over a hollow, torn off when the last block has gone: it sinks. */
     private final List<BlockPos> torn = new ArrayList<>();
+    /** Ticks after which what is still to come goes at once. */
+    private final int last;
     private int next, ticks, after;
 
     /**
@@ -55,6 +57,7 @@ final class Front {
         this.level = level;
         this.cause = cause;
         this.lights = lights;
+        last = blast.told ? 100 : 15;
         Set<BlockPos> left = new HashSet<>(allowed);
         int n = 0, max = Math.min(blast.size, left.size());
         place = new long[max];
@@ -121,7 +124,7 @@ final class Front {
         if (next < count) {
             float now = ++ticks * .05f;
             // the event closes itself after a second: whatever is late goes with the last portion
-            for (; next < count && (seconds[next] <= now || ticks >= 15); next++)
+            for (; next < count && (seconds[next] <= now || ticks >= last); next++)
                 event.remove(BlockPos.of(place[next]), new Vec3(vx[next], vy[next], vz[next]), crushed[next]);
             if (next == count) close();
             return next < count || !lights.isEmpty();

@@ -1,0 +1,62 @@
+package ua.zentix.lab;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.base.Base;
+
+/** The trial's law in a real world takes what it takes by itself (probe/laws-lead/results/once.txt at 5e77e72b1), and nothing else goes. */
+@GameTestHolder(Base.ID)
+@PrefixGameTestTemplate(false)
+public final class BurstGameTests {
+    private static final double[] KG = {1, 4, 19};
+
+    @GameTest(template = "pad", batch = "burst_wood", timeoutTicks = 4000)
+    public static void burstInTheWoodenHouse(GameTestHelper test) {
+        counts(test, false, 854, 124, 335, 563);
+    }
+
+    @GameTest(template = "pad", batch = "burst_brick", timeoutTicks = 4000)
+    public static void burstInTheBrickHouse(GameTestHelper test) {
+        counts(test, true, 854, 14, 75, 204);
+    }
+
+    /** One that is said ahead goes off as the fuse ends; a house that is changed meanwhile costs the whole wait again. */
+    @GameTest(template = "pad", batch = "burst_ahead", timeoutTicks = 4000)
+    public static void burstSaidAhead(GameTestHelper test) {
+        Burst[] b = new Burst[2];
+        for (int i = 0; i < 2; i++) b[i] = begin(test, i, new Burst.Take(Burst.Place.INSIDE, 4, Burst.Way.AHEAD, false, i == 1));
+        test.succeedWhen(() -> {
+            test.assertTrue(b[0].over() && b[1].over(), "still at work");
+            test.assertTrue(b[0].burst == 4 && b[0].lost() == 335, "said ahead: at " + b[0].burst + " s, " + b[0].lost());
+            test.assertTrue(b[1].burst > 4.1 && b[1].lost() == b[1].answer().gone().size() + 1, "changed: at " + b[1].burst + " s, " + b[1].lost());
+        });
+    }
+
+    private static Burst begin(GameTestHelper test, int i, Burst.Take take) {
+        // land of its own, far from every other test's
+        BlockPos at = new BlockPos(-60_000 + 320 * (i + 4 * take.way().ordinal() + 16 * (take.brick() ? 1 : 0)), 0, 60_000);
+        var level = test.getLevel();
+        int cx = at.getX() >> 4, cz = at.getZ() >> 4;
+        Own.hold(test, cx - 7, cz - 7, cx + 9, cz + 9);
+        for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) level.getChunk(cx + x, cz + z);
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-24, -3, -24), at.offset(40, -1, 34))) level.setBlock(p, net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2);
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-24, 0, -24), at.offset(40, 31, 34))) if (!level.getBlockState(p).isAir()) level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        Burst.build(level, at, take);
+        return Burst.light(level, at, take);
+    }
+
+    private static void counts(GameTestHelper test, boolean brick, int all, int... lost) {
+        Burst[] b = new Burst[KG.length];
+        for (int i = 0; i < KG.length; i++) b[i] = begin(test, i, new Burst.Take(Burst.Place.INSIDE, KG[i], Burst.Way.LAW, brick, false));
+        test.succeedWhen(() -> {
+            for (int i = 0; i < KG.length; i++) {
+                test.assertTrue(b[i].over(), "still at work");
+                int asked = b[i].answer().land().blocks.size(), said = b[i].answer().gone().size();
+                test.assertTrue(asked == all && said == lost[i] && b[i].lost() == lost[i], KG[i] + " kg: asked of " + asked + ", the law takes " + said + ", gone " + b[i].lost() + ", to be " + lost[i]);
+            }
+        });
+    }
+}
