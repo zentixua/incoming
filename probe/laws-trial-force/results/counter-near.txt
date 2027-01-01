@@ -1,0 +1,22 @@
+storeys, a corner post block       n 1120 r  6 (76 blocks): off by 0.3414 (true there 0.390), worst near 0.181 true 0.390, border 0.92
+storeys, a corner post block       n 1120 r 10 (331 blocks): off by 0.3159 (true there 0.390), worst near 0.181 true 0.390, border 0.83
+storeys, a corner post block       n 1120 r 16 (707 blocks): off by 0.2328 (true there 0.390), worst near 0.181 true 0.390, border 0.67
+storeys, an inner post block       n 1120 r  6 (194 blocks): off by 0.1294 (true there 0.211), worst near 0.181 true 0.226, border 0.76
+storeys, an inner post block       n 1120 r 10 (471 blocks): off by 0.0740 (true there 0.091), worst near 0.181 true 0.226, border 0.53
+storeys, an inner post block       n 1120 r 16 (707 blocks): off by 0.0476 (true there 0.077), worst near 0.193 true 0.226, border 0.30
+storeys, edge post 3rd floor       n 1120 r  6 (233 blocks): off by 0.1658 (true there 0.209), worst near 0.181 true 0.268, border 0.86
+storeys, edge post 3rd floor       n 1120 r 10 (907 blocks): off by 0.1831 (true there 0.020), worst near 0.203 true 0.268, border 0.69
+storeys, edge post 3rd floor       n 1120 r 16 (1119 blocks): off by 0.0000 (true there 0.128), worst near 0.268 true 0.268, border 0.00
+plain span 21 pier-less deck end block n 205 r  6 (69 blocks): off by 0.0029 (true there 0.069), worst near 0.216 true 0.218, border 0.02
+plain span 21 pier-less deck end block n 205 r 10 (119 blocks): off by 0.0017 (true there 0.113), worst near 0.218 true 0.218, border 0.01
+plain span 21 pier-less deck end block n 205 r 16 (149 blocks): off by 0.0016 (true there 0.113), worst near 0.218 true 0.218, border 0.01
+flats, foot block                  n 8532 r  6 (186 blocks): off by 0.0234 (true there 0.326), worst near 0.303 true 0.326, border 0.17
+flats, foot block                  n 8532 r 10 (583 blocks): off by 0.0117 (true there 0.326), worst near 0.315 true 0.326, border 0.07
+flats, foot block                  n 8532 r 16 (1790 blocks): off by 0.0070 (true there 0.326), worst near 0.319 true 0.326, border 0.03
+cottage foot                       n 295 r  6 (78 blocks): off by 0.0057 (true there 0.019), worst near 0.025 true 0.027, border 0.05
+cottage foot                       n 295 r 10 (285 blocks): off by 0.0022 (true there 0.025), worst near 0.027 true 0.027, border 0.03
+cottage foot                       n 295 r 16 (294 blocks): off by 0.0000 (true there 0.010), worst near 0.027 true 0.027, border 0.00
+mast 24 on a ledge: arm 20         n 815 r  6 (313 blocks): off by 16.8162 (true there 19.742), worst near 3.123 true 19.742, border 0.24
+mast 24 on a ledge: arm 20         n 815 r 10 (421 blocks): off by 15.5389 (true there 19.742), worst near 4.203 true 19.742, border 0.29
+mast 24 on a ledge: arm 20         n 815 r 16 (583 blocks): off by 14.1009 (true there 19.742), worst near 5.641 true 19.742, border 0.30
+(4 s)
