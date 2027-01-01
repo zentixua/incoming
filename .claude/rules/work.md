@@ -30,8 +30,8 @@ paths:
   must work with `hasTime=false` (`toDrop` holders or > 2000 unload callbacks). `tickTimesNanos` is written before Post:
   subtracting both windows understates the reserve.
 - Threads: a new pool is made by `Cores.pool`: together they leave the game its cores.
-- Vanilla's autosave fills ticks: it leaves strikes at work their part of the tick (`AutosavePaceMixin`); where there were strikes it saves one chunk a tick even when the server is late, or the five-minute save writes all a raid changed in one tick. Lanes are not
-  cut at the tick's end: that doubled the ruins' lag (city, 99 % in 30 ticks for 15) and no tick got shorter.
+- Vanilla's autosave fills ticks: it leaves strikes at work their part of the tick (`AutosavePaceMixin`); after strikes one chunk a tick is saved even by a late server, or the five-minute save writes them all at once. Lanes are not
+  cut at the tick's end: that doubled the ruins' lag and no tick got shorter.
 - Shutdown (`finish`) drains all runnable work and never cuts started work (jobs are not saved, half-applied edits would
   be: `work_stop_front`). World time stops: `Job.drain` does now what waits for a later tick, else it loops forever (`blast_front_stop`).
 - `ChunkLoadPace`: every background disk-chunk loader of ours goes through it. Vanilla decodes disk chunks on the server
@@ -47,7 +47,6 @@ paths:
   trickle after them. A slow line holds up all the game's packets, vanilla's keep-alive (15 s) too: `net/ChunkLine` counts what the client has not
   acknowledged, a player whose line is full gets the chunk later and alone (`sendOwed`), and far chunks wait for that. What is owed outlives the player's absence (`settleAway`):
   who comes back elsewhere, from another world or by a new login, gets it into the far picture, as far as that reaches. Measured by `tools/line.py`.
-  Tests: `ChunkDeliveryGameTests`.
 - `BlockLighting` shares the impact clock, alternating first service after a full world rotation (a last-served queue
   starves holding chunk leases; tick parity locks with even world counts: `light_late_busy`). Recovery checks go to
   vanilla's single, unbudgeted light queue in slices ≤ `LIGHT_SLICE` within one chunk, the next after the last is
@@ -56,8 +55,7 @@ paths:
   tickets; one repair holds its source ring at a time.
 - `mixin/level/BlockEntityTickerRemovalMixin` drops replaced tickers in one pass (vanilla removes each from an
   `ArrayList`, MC-117075; chests in ruins: 200–300 ms ticks): `removedTickersLeaveInOnePass`.
-- Log line `Mod work over 30 s`: `tools/logscan.py`.
-  `StallWatch` logs stalls > 2 s with common frames.
+- Log line `Mod work over 30 s`: `tools/logscan.py`; `StallWatch`: stalls > 2 s.
 - Client stall sampling: `jstack -l`/`dumpAllThreads(true, true)` stop at a safepoint for 115–250 ms each; sample with
   `Thread.getStackTrace` and subtract `-Xlog:safepoint`. Map Mojang line numbers with `javap -l -c`
   on Prism's NeoForge client jar.
