@@ -53,7 +53,8 @@ paths:
   waiting costs nothing. `Autopilot`, `DroneAutopilot`, `MissileAutopilot` hold no Minecraft types.
 - Terrain: `Autopilot.reliefAhead` (3-wide `Corridor` over the predicted turn path); `ReliefSensor` samples every
   `SENSE_STEP` and holds the answer between (a per-tick ramp toward each new answer shakes the nose at 5 Hz); out of
-  world the relief reads `util/TerrainSurvey` (pending = world bottom).
+  world the relief reads `util/TerrainSurvey` (pending = world bottom). It is the dearest part of a swarm: a chunk whose highest column
+  (`Relief.top`) cannot change the answer is passed unread, yet always asked for, since asking orders it (`CorridorTest`).
 - `ClimbOut` (Lancet before the orbit): if a straight climb cannot clear a column by 1 block it circles at the turn
   limit (orbit side unless only the other side is clear, `Corridor.both`; never judged by the part of the circle it
   leaves first); under a roof it neither circles nor climbs. `ClimbOutTest`, `loiter_rail.point.hill.11`.

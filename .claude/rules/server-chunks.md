@@ -16,10 +16,10 @@ Never reading unloaded chunks from tick: AGENTS.md.
   `ORDER`, `RELIEF` for a flight path, `VIRTUAL_RELIEF` beyond ready chunks). `Terrain.height` is `CHUNK` only, for
   callers that already know readiness. A corridor is one synchronous `Terrain.relief` survey; never keep views or
   heights between measurements, even within a tick.
-- `TerrainSurvey` (disk heightmaps, then generator): answers publish only at world-tick end, else neighbouring corridor
-  columns see different data and flight depends on disk speed. Orders live while asked: requesters re-ask within
-  `RENEW_TICKS`; unasked orders expire after `LEASE_TICKS` (else a raid's queue
-  generates long after the last impact). Within the queue caps admission drops nothing.
+- `TerrainSurvey` (disk heightmaps, then generator): answers publish only at world-tick end, else a corridor's columns see
+  different data and flight depends on disk speed. Requesters re-ask within `RENEW_TICKS`; unasked orders
+  expire after `LEASE_TICKS`. It holds none of a chunk `inMemory`, so `relief` asks it first;
+  `MAX_HELD` has room for a whole raid, or a chunk is made again at every use.
 - Keep the heightmap sent to disk on `ChunkEvent.Unload` (else the chunk is unknown for a tick or two);
   cancel a chunk's orders on load/unload; keep only full or primed maps (a partial chunk's `getHeight` primes and writes
   an empty map). Pre-1.18 or wrong-length maps are unknown terrain; `below_zero_retrogen` alone is fine. A failure is

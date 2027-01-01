@@ -7,7 +7,7 @@
   tools/server_bench.py cost <file.jfr>             the same of any recording of a server, one from a real game too
 
 A scene has a server of its own (the mod with -PworldMods, Create and Sable beside it), three stand-in players on real lines over the loopback (devtest BenchProbe) and no client that
-would eat its cores. `during` is the scene, `after` the --after seconds that follow it. Ticks are exact (zentix.Tick), the parts of a tick are samples, one every 5 ms: a part of
+would eat its cores. `during` is the scene, `after` the --after seconds that follow it (a swarm: a window for each number of drones). Ticks are exact (zentix.Tick), the parts of a tick are samples, one every 5 ms: a part of
 which few samples are told is a guess. Compare only runs taken in turn (before, after, before, after): the same build differed by 10 to 25 % between
 two hours of one machine; `mobs of the game: spawning`, which no change of ours touches, shows it. Everything lands in mod/run/bench/<label>/<scene>: result.json, the recordings, server.log. About 5 GB of memory, no card.
 """
@@ -45,7 +45,12 @@ SCENES = {
     "fire": (600, "every second house within 160 blocks lit"),
     "nuke15": (120, "15 kt on the ground 150 blocks outside the city"),
     "nuke1000": (180, "1 Mt on the ground 150 blocks outside the city"),
+    "swarm": (30, "1, 150, 600 and 2550 drones on their way at once, a window of its own for each number, over flat land"),
+    "swarm-hills": (30, "the same over the game's own hills"),
 }
+# how many are in the air, one number after another, and the seconds of their flight: the first still fly when the last are measured
+SWARM = (1, 150, 600, 2550)
+SWARM_FLIES = 300
 
 
 class Patient(soak.Rcon):
@@ -69,11 +74,18 @@ class Bench(line.Line):
         soak.Soak.__init__(self, argparse.Namespace(seed=1, players=2, keep=False, heap=args.heap))
         self.rcon = Patient(self.rport)
         self.names, self.scene, self.bench, self.marks = [], scene, args, []
+        self.hills = scene.endswith("-hills")
 
     def do(self, command):
         """A command of BenchProbe: a scene that is not there is not measured."""
         if "done" not in (said := self.rcon("bench " + command)):
             raise RuntimeError(f"{command}: {said}")
+
+    def prepare(self):
+        super().prepare()
+        if self.hills:
+            p = soak.SERVER / "server.properties"
+            p.write_text("\n".join(row for row in p.read_text().splitlines() if not row.startswith(("level-type", "generator-settings"))) + "\n")
 
     def jfr(self, what, *more):
         out = self.jcmd(f"JFR.{what}", "name=bench", *more)
@@ -83,12 +95,13 @@ class Bench(line.Line):
     def go(self):
         self.prepare()
         # one key; the game adds the rest
-        (soak.SERVER / "config/incoming-server.toml").write_text("[nuclear]\n\tmax_yield = 1000\n")
+        (soak.SERVER / "config/incoming-server.toml").write_text((f"[launch]\n\tmax_salvo = 100\n\tlaunch_near_player = false\n\tdrone_flight_time = {SWARM_FLIES}\n" if self.scene.startswith("swarm") else "") + "[nuclear]\n\tmax_yield = 1000\n")
         self.start_server(1)
         self.rcon("gamerule doWeatherCycle false")
         self.rcon("weather clear")
         self.rcon("time set 6000")
-        self.rcon(f"line city {AT} 0 {CITY}")
+        if not self.hills:
+            self.rcon(f"line city {AT} 0 {CITY}")
         for name, (x, z) in PLAYERS.items():
             self.rcon(f"soak load {AT + x} {z}")
         time.sleep(15)
@@ -106,9 +119,15 @@ class Bench(line.Line):
         self.jfr("start", "settings=profile", "jdk.ExecutionSample#period=5ms", "jdk.NativeMethodSample#period=5ms", "jdk.ThreadPark#threshold=1ms", "jdk.JavaMonitorEnter#threshold=1ms", "jdk.JavaMonitorWait#threshold=1ms", "maxsize=2g", f"filename={self.out / 'bench.jfr'}")
         time.sleep(5)
         lasts, _ = SCENES[self.scene]
-        self.span("during", lasts, self.begin)
-        if self.scene != "idle":
-            self.span("after", self.bench.after, lambda: None)
+        if self.scene.startswith("swarm"):
+            self.rcon("incoming clear")  # the first ones have as long a flight
+            for before, count in zip((0, *SWARM), SWARM):
+                self.swarm(count - before, count)
+                self.span(str(count), lasts, lambda: None)
+        else:
+            self.span("during", lasts, self.begin)
+            if self.scene != "idle":
+                self.span("after", self.bench.after, lambda: None)
         self.jfr("stop")
         for name in PLAYERS:
             shutil.move(soak.SERVER / f"line-{name}.jsonl", self.out)
@@ -154,6 +173,18 @@ class Bench(line.Line):
                         self.do(f"sam {AT + x} {z}")
         if self.scene.startswith("tnt"):
             self.do(f"tower {AT} 0")
+
+    def swarm(self, more, count):
+        """Ordered by fives, for the rounds of one order leave one after another: all are in the air before they are measured."""
+        for n in range(0, more, 5):
+            said = self.rcon(f"incoming salvo drone {min(5, more - n)} 150 at {AT} 0")
+            if "rounds admitted" not in said:
+                raise RuntimeError(said)
+        time.sleep(12)
+        said = self.rcon("incoming status").splitlines()[0]
+        flying = int(re.search(r"in flight (\d+)", said)[1])
+        if "queued" in said or flying != count:
+            raise RuntimeError(f"{count} drones are to be in the air: {said}")
 
     def begin(self):
         s = self.scene
@@ -291,7 +322,8 @@ def load(d):
             if "waits" not in r["windows"][0]:
                 sys.exit(f"{f} is of an older bench: table --reread")
             found.setdefault(r["scene"], []).append(r)
-    return {s: sorted(rs, key=lambda r: r["windows"][0]["avg"])[(len(rs) - 1) // 2] for s, rs in found.items()}
+    # a swarm's first window has one drone: it is judged by the last
+    return {s: sorted(rs, key=lambda r: r["windows"][-1 if s.startswith("swarm") else 0]["avg"])[(len(rs) - 1) // 2] for s, rs in found.items()}
 
 
 def matrix(label, a, least=.3):
@@ -302,12 +334,12 @@ def matrix(label, a, least=.3):
         for i, w in enumerate(a[s]["windows"]):
             for k in ("systems", "waits", "between"):
                 for p in w[k]:
-                    cell = cost_.setdefault(p["system"], {}).setdefault(s, [0, 0])
+                    cell = cost_.setdefault(p["system"], {}).setdefault(s, [0] * len(a[s]["windows"]))
                     cell[i] += p["cost"]
-    print(f"\n| {label}: ms a tick, during / after, between ticks too | " + " | ".join(scenes) + " |\n|---|" + "---|" * len(scenes))
+    print(f"\n| {label}: ms a tick, window by window (during / after), between ticks too | " + " | ".join(scenes) + " |\n|---|" + "---|" * len(scenes))
     for name, of in sorted(cost_.items(), key=lambda c: -max(map(max, c[1].values()))):
         if max(map(max, of.values())) >= least:
-            print(f"| {name} | " + " | ".join(" / ".join(f"{v:.1f}" for v in of.get(s, [0, 0])[:len(a[s]["windows"])]) for s in scenes) + " |")
+            print(f"| {name} | " + " | ".join(" / ".join(f"{v:.1f}" for v in of.get(s, [0] * len(a[s]["windows"]))) for s in scenes) + " |")
 
 
 def table(dirs, details):
@@ -322,7 +354,8 @@ def table(dirs, details):
     print("\n| scene | " + " | ".join(f"tick mean / 95 % / worst, ms | over 50 ms | MB/s | longest collection, ms | background cores | dearest systems, ms a tick" for _ in all_) + " |")
     print("|---|" + "---|" * 6 * len(all_))
     for s in SCENES:
-        for i, when in enumerate(("during", "after")):
+        for i in range(max((len(a[s]["windows"]) for a in all_ if s in a), default=0)):
+            when = next(a[s]["windows"][i]["name"] for a in all_ if s in a and i < len(a[s]["windows"]))
             cells = []
             for a in all_:
                 w = a[s]["windows"][i] if s in a and i < len(a[s]["windows"]) else None
