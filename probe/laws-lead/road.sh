@@ -7,4 +7,4 @@ unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS
 out=${TMPDIR:-/tmp}/laws-lead-$(echo "$2$1" | cksum | cut -d' ' -f1)
 if [ -z "$BUILT" ]; then rm -rf $out; mkdir -p $out; javac -nowarn -d $out -cp "$1:$base:$other" $L/twenty/*.java $L/laws/Through.java; fi
 road=$1; door=$2; shift 2
-exec java $OPT -Ddoor=$door -Xmx6g -cp "$out:$road:$base:$other" ua.zentix.destruction.law.Mark Through ${SEED:-a2de302} "$@"
+exec java $OPT -Ddoor=$door -Xmx6g -cp "$out:$road:$base:$other" ua.zentix.destruction.law.${MAIN:-Mark Through ${SEED:-a2de302}} "$@"
