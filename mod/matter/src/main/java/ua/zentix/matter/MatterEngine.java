@@ -218,6 +218,8 @@ public final class MatterEngine {
     private static final double THROWN = 10;
     /** So long after a violent source its air may still be fast, s. */
     private static final double CALMS = .15;
+    /** And so long after that the widest bricks may not have heard of the blocks it took, s: they are read every twentieth frame, at 20 frames a second and more in time (est.). One that is found so then stays so until it has. */
+    private static final double HEARS = 1;
     final Runaway runaway = new Runaway(); String fault;
     /** Of the last reading: where the air was fastest, where it took or gave most and where cells hold no number, for {@link #where}. */
     private Brick swiftest, leakiest, unnumbered;
@@ -1210,6 +1212,7 @@ public final class MatterEngine {
         MatterCalls.mark("settle");
         if (bodies.on()) MatterStream.after();       // the openness was drawn into: its new bricks are written after that
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) { open(b); changed.add(b); } else grid.opened(l, x, y, z); }, this::enough); MatterCalls.mark("reread");
+        for (int l = 1; l < grid.deep; l++) for (Brick b : grid.levels.get(l)) { boolean late = (b.unheard || time < driven + HEARS) && !blocks.heard(l, b.x, b.y, b.z); if (late != b.unheard) { b.unheard = late; flags(b); } }
         if (total == 0) { changed.clear(); return; }
         agree(); watch("bricks", m, n); fill(); watch("filled", m, n); now = placed(now); frame(dt); upload(shut.isEmpty() && rooms.isEmpty() && beyond.isEmpty() ? now : closed(now, shut, this::waits), dt); MatterCalls.mark("sources");
         lately.addLast(now); if (lately.size() > 16) lately.removeFirst();
