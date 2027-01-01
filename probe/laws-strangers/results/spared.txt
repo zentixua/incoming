@@ -1,0 +1,4 @@
+A steady push on a body: by a cause that spares that body, and by one that does not
+   yes spared, it stays: 0.0 m in 2 s
+   yes else it goes: 7.4 m in 2 s
+2 as asked, 0 not

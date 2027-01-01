@@ -1,0 +1,44 @@
+import java.util.*;
+import ua.zentix.laws.v1.*;
+
+/** The words that were missing, tried once each on the rough core: does the one word do what the strangers' detours could not? */
+public final class More {
+    public static void main(String[] a) {
+        Facts.add();
+        Runs.head("warm: Dmitri's room with 7 kg of gas and his torch of 200 W, said to be 1300 K warm");
+        for (double k : new double[]{Double.NaN, 700, 1300}) {
+            Rough c = new Rough(Runs.W, 24, 16, 24);
+            c.box(0, 0, 0, 23, 0, 23, "stone"); Runs.hollow(c, 7, 0, 7, 14, 4, 14, "stone"); c.box(7, 1, 8, 7, 3, 13, "planks");
+            for (int q = 0; q < 4; q++) c.give(Gift.at(Runs.p(9.5 + q % 2 * 3, 2.5, 9.5 + q / 2 * 3), 1.45, Cause.of("x", Runs.id(1), null)).put("methane", 7 / 4.));
+            int[] gone = Runs.broken(c, "planks");
+            Gift torch = Gift.at(Runs.p(10.5, 2.5, 10.5), .3, Cause.of("x", Runs.id(2), null)).heat(200).steady();
+            c.give(Double.isNaN(k) ? torch : torch.warm(k), 0);
+            Runs.run(c, 6);
+            boolean lit = k > 860;
+            Runs.ask(Double.isNaN(k) ? "unsaid: nothing" : lit ? "a flame: it catches" : "a hot iron under what methane lights at: nothing", gone[0] > 0 == lit, gone[0] + " of 18 planks broken");
+        }
+        Runs.head("round: a tornado as one rule in one ball, over the hut and the cow");
+        Rough c = Runs.storm(true);
+        int leaves = c.count("leaves");
+        UUID eye = Runs.id(900);
+        Rough.Body b = new Rough.Body(); b.id = eye; b.x = 6; b.y = 6; b.z = 35.5; c.eyes.add(b);
+        c.hold(Rule.at(Place.of(Runs.W, eye, 0, 16, 0), 18, Cause.of("x", Runs.id(3), null)).round("wind", 70, 30, -20));
+        for (int i = 0; i < 20 * 10; i++) { b.x += .3; c.step(); }
+        int after = c.count("leaves"), beside = Runs.count(c, "planks", 32, 6, 4, 38, 9, 10);
+        Runs.ask("leaves gone, the hut 28 m beside whole", after < .2 * leaves && beside == 121, Runs.f("%d of %d leaves, %d of 121 planks beside", after, leaves, beside));
+        double[] w = c.place("wind", b.x + 10, 20, 35.5), v = c.place("wind", b.x - 10, 20, 35.5);
+        Runs.ask("it turns: opposite winds on opposite sides", w[2] * v[2] < 0 && Math.abs(Math.hypot(w[0], w[2]) - Math.hypot(70, 20)) < 1, Runs.f("%.0f %.0f and %.0f %.0f m/s", w[0], w[2], v[0], v[2]));
+        Rough e = Runs.storm(false); List<Rough.Body> one = new ArrayList<>(); anna.TwisterMod m = Runs.eyes(e, one, 35.5);
+        for (int i = 0; i < 20 * 105; i++) { m.tick(); if (i > 20 * 88) e.step(); }
+        double low = 1e9, high = 0; for (int i = 0; i < 720; i++) { double t = i * Math.PI / 360; double[] q = e.place("wind", one.getFirst().x + 9 * Math.cos(t), 6 + 16, 35.5 + 9 * Math.sin(t)); double s = Math.hypot(q[0], q[2]); low = Math.min(low, s); high = Math.max(high, s); }
+        System.out.printf(Locale.ROOT, "      Anna's 48 balls instead, on the ring where she wants some 60 m/s, 16 m up: %.0f to %.0f m/s%n", low, high);
+        Runs.head("gift, rule, place: after a start a mod finds which of its deeds is which, and wakes it");
+        Rough d = Runs.land(8, 8, 8, "rock");
+        d.give(Gift.at(Runs.p(4, 2, 4), 1, Cause.of("m", Runs.id(4), null)).heat(10).steady(), 0); d.hold(Rule.at(Runs.p(4, 2, 5), 1, Cause.of("m", Runs.id(5), null)).times("bears", .5));
+        d.step();
+        int gifts = 0, rules = 0; for (Deed q : d.deeds("m")) { if (q.gift() != null) { gifts++; q.change(q.gift()); } if (q.rule() != null && q.rule().place().z() == 5) rules++; }
+        Runs.ask("one of each, told apart", gifts == 1 && rules == 1, gifts + " gift, " + rules + " rule");
+        Runs.ask("knows", d.knows("methane") && !d.knows("methan"), "methane yes, methan no");
+        System.out.println(Runs.good + " as asked, " + Runs.bad + " not");
+    }
+}

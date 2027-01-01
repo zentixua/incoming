@@ -1,0 +1,6 @@
+Firedamp, Anna: a shut room 6x3x6 of stone with one wall of planks, a torch in the middle
+   yes 7 kg: at least half of 18 planks broken, stone stands: 18 of 18 planks told broken, stone lost 0
+   yes 2 kg: fewer than 5 planks broken: 0 of 18 planks told broken, stone lost 0
+Firedamp, Dmitri: the same room, 7 kg; his torch is 200 W, steady, as he read "a flame that moves"
+   NO  the gas catches: after 30 s 0.067 kg/m3 at the torch, 288 K, 18 of 18 planks stand
+2 as asked, 1 not

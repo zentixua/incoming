@@ -1,0 +1,4 @@
+Warehouse Twelve, Dmitri: two tonnes of bags in a shed beside a fire; and 30 t in a hall of stone (his 150 t do not fit in this grid)
+   yes two tonnes: no blast in 10 minutes: blast after -0 s, brown smoke from 90 s, hall blocks left 357, hottest bag 1458 K
+   yes 30 t: brown smoke at least 180 s before the blast, the hall is gone: blast after 266 s, brown smoke from 22 s, hall blocks left 25, hottest bag NaN K
+2 as asked, 0 not

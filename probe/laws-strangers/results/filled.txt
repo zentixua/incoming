@@ -1,0 +1,4 @@
+Blocks set into a shut room of stone with one pane, and told by touched: 1 into 3, 1 into 27
+   NO  3 m3: the pane stands: 51 kPa, the pane is gone
+   yes 27 m3: the pane stands: 4 kPa, the pane stands
+1 as asked, 1 not

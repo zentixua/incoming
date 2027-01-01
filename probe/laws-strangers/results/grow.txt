@@ -1,0 +1,14 @@
+lines of the language changed: 0, methods added: 9
+scenes the same, old classes on the new language: 16
+warm: Dmitri's room with 7 kg of gas and his torch of 200 W, said to be 1300 K warm
+   yes unsaid: nothing: 0 of 18 planks broken
+   yes a hot iron under what methane lights at: nothing: 0 of 18 planks broken
+   yes a flame: it catches: 18 of 18 planks broken
+round: a tornado as one rule in one ball, over the hut and the cow
+   yes leaves gone, the hut 28 m beside whole: 0 of 49 leaves, 121 of 121 planks beside
+   yes it turns: opposite winds on opposite sides: -20 70 and 20 -70 m/s
+      Anna's 48 balls instead, on the ring where she wants some 60 m/s, 16 m up: 0 to 64 m/s
+gift, rule, place: after a start a mod finds which of its deeds is which, and wakes it
+   yes one of each, told apart: 1 gift, 1 rule
+   yes knows: methane yes, methan no
+7 as asked, 0 not

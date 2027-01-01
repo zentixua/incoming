@@ -1,0 +1,6 @@
+Falling Star, Clara: the iron at 1200 K set on a floor of planks, and the same at 300 K
+   NO  a plank under it burns within 10 s: 336 K at most, the iron 4416 K
+   yes none burns in a minute: 292 K at most
+Falling Star, Felix: 1000 kg of iron at 3000 m/s on 2 m of dirt over rock: a bowl 6 to 14 m across, 1.5 to 5 m deep
+   NO  the bowl: 39 m across, 2 deep, from 1 pieces that came down after 0 break-ups
+1 as asked, 2 not

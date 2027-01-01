@@ -1,0 +1,4 @@
+Heavy Rail, Anna: an engine of 80 t at 15 m/s meets a wall of planks on the line, and a cow
+   yes the planks on the line break and the train goes on: at 13 m/s into it, now at x = 90 with 14 m/s
+   yes the cow is thrown more than 3 m: 10 m, at 13 m/s
+2 as asked, 0 not
