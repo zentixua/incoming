@@ -615,7 +615,8 @@ public class Bear {
 
     /** A step, and two hundred times a second a look at what hangs on nothing and whether all is over: no joint has spent anything, and what no whole joint ties to the ground lies still. What only sways is over. */
     public void turn() {
-        if (steps % look == 0) {
+        // while anything gives, what has come loose goes at once: a board thrown by a blast is half a block away in the time of ten steps, and the gas behind it out
+        if (steps % look == 0 || gain > 0 && steps % 2 == 0) {
             release();
             if (DROPS) falls();
             if (loose() | gain > 1e-5) last = time;

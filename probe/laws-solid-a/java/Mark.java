@@ -5,7 +5,7 @@ import java.util.stream.*;
 
 /**
  * Mark T2 as laws-lead fixed it (docs/design/laws/mark-t2.md there): sweeps of a cause, how far the step moves the limits (e), roughness (T), steps back (B), greatest gap (P), and the old mark beside them.
- * {@code blast <draw> [scene...]} with front and air, {@code puff} with the stand-in, {@code still <draw>} without a blow. The draw names places and shift.
+ * {@code blast <draw> [scene...]} with front and air, all steps refined together, {@code solid} the same with the air's step left as it is, {@code puff} with the stand-in, {@code still <draw>} without a blow. The draw names places and shift.
  */
 final class Mark {
     static Town flats4() { Town f = Buildings.flats(), t = new Town(); for (int[] b : Look.blocks(f)) if (b[1] < 16) t.set(b[0], b[1], b[2], f.at(b[0], b[1], b[2])); return t; }
@@ -68,7 +68,7 @@ final class Mark {
                 if (!pick.isEmpty() && !pick.contains(at)) continue;
                 double[] q = IntStream.range(0, 20).mapToDouble(i -> Math.pow(19, (i + u) / 20)).toArray();
                 int[] c = place[p];
-                got.add(sheet(at + " " + NAMES[b] + ", charge at " + c[0] + " " + c[1] + " " + c[2], l.size(), q, Math.log(19) / 20, a[0].equals("puff") ? (kg, fine) -> new Puff(t, l, c, kg, Bear.STEP * fine).run(120).d.lost() : (kg, fine) -> new Charge(t, l, c, kg, Bear.STEP * fine).run(120, fine).d.lost(), false, 0, 0));
+                got.add(sheet(at + " " + NAMES[b] + ", charge at " + c[0] + " " + c[1] + " " + c[2], l.size(), q, Math.log(19) / 20, a[0].equals("puff") ? (kg, fine) -> new Puff(t, l, c, kg, Bear.STEP * fine).run(120).d.lost() : a[0].equals("solid") ? (kg, fine) -> new Charge(t, l, c, kg, Bear.STEP * fine).run(120, 1).d.lost() : (kg, fine) -> new Charge(t, l, c, kg, Bear.STEP * fine).run(120, fine).d.lost(), false, 0, 0));
             }
         } else for (int b = 0; b < 4; b++) {
             Random by = new Random(draw + 10 + b);

@@ -1,0 +1,10 @@
+cabin, wood   of  173 lost   55; of the lost: half step  0.7 %, +1 % charge  1.4, +10 %  0.7, turned 0 | 0/0/0/0 0/0/0/0 151/0/0/0 151/0/0/0 0/0/0/0 0/0/0/0 0/0/0/0 137/3/6/3
+cabin, brick  of  173 lost   60; of the lost: half step  0.4 %, +1 % charge  0.0, +10 %  0.0, turned 0 | 0/0/0/0 2/0/0/0 157/0/0/0 0/0/0/0 161/2/0/0 0/0/0/0 0/0/0/0 157/0/0/0
+cabin, stone  of  173 lost   60; of the lost: half step  4.6 %, +1 % charge  1.2, +10 %  9.6, turned 0 | 159/9/0/6 118/13/6/40 0/0/0/0 0/0/0/0 0/0/0/0 153/0/0/0 0/0/0/0 51/0/0/0
+hall, wood    of  496 lost  285; of the lost: half step  0.4 %, +1 % charge  1.9, +10 %  3.8, turned 0 | 486/0/0/0 0/0/0/0 396/2/24/55 443/6/19/32 0/0/0/0 476/0/0/0 481/0/0/0 0/0/0/0
+home, wood    of  854 lost  335; of the lost: half step  0.8 %, +1 % charge  0.4, +10 % 13.0, turned 0 | 0/0/0/0 24/0/0/0 657/0/0/3 777/0/0/0 777/0/0/0 420/21/11/201 0/0/0/0 24/0/0/145
+home, brick   of  854 lost   61; of the lost: half step  0.8 %, +1 % charge  0.8, +10 % 12.7, turned 0 | 2/0/0/1 0/0/0/0 22/0/0/0 22/0/0/0 416/4/4/58 5/0/0/3 0/0/0/0 22/0/0/0
+home, stone   of  854 lost  261; of the lost: half step  3.6 %, +1 % charge  1.6, +10 %  6.2, turned 0 | 0/0/0/0 209/0/0/0 630/66/12/41 209/0/0/0 211/4/0/39 202/1/1/11 0/0/0/0 623/4/20/39
+barn          of  659 lost  122; of the lost: half step  1.8 %, +1 % charge  4.8, +10 %  8.4, turned 0 | 0/0/0/0 0/0/0/0 0/0/0/0 3/0/0/0 386/17/43/70 2/0/0/0 0/0/0/0 587/1/4/12
+row, brick    of 1072 lost   70; of the lost: half step  2.9 %, +1 % charge  0.9, +10 %  6.6, turned 0 | 0/0/0/0 292/12/5/22 78/4/0/15 46/0/0/0 0/0/0/0 0/0/0/0 139/0/0/0 4/0/0/0
+ALL 72 charges: lost 145 in the mean (25 %); of the lost: half step 1.61 %, +1 % charge 1.48 %, +10 % 7.60 %; over 3 % and a block at half the step: 7; turned and shuffled: 0 blocks off

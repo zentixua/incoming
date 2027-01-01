@@ -1,0 +1,12 @@
+~arm 30 out of a tower                 805 blocks: untouched 0 fall; one block mined beside its hold, 12 times: most that falls 30, today's law 30
+~bridge one wide, 80 long               98 blocks: untouched 0 fall; one block mined beside its hold, 0 times: most that falls 0, today's law 0
+~flats                                8532 blocks: untouched 0 fall; one block mined beside its hold, 12 times: most that falls 0, today's law 0
+~free stair 3 wide, 16 high             96 blocks: untouched 0 fall; one block mined beside its hold, 12 times: most that falls 0, today's law 17
+~house in the air                      640 blocks: untouched 0 fall; one block mined beside its hold, 12 times: most that falls 0, today's law 0
+~lobby of 8 storeys                  11736 blocks: untouched 0 fall; one block mined beside its hold, 12 times: most that falls 0, today's law 0
+~plaza 21x21 of stone                  449 blocks: untouched 0 fall; one block mined beside its hold, 12 times: most that falls 440, today's law 440
+~plaza 41x41 on one post              1691 blocks: untouched 0 fall; one block mined beside its hold, 12 times: most that falls 1680, today's law 1680
+~pyramid on its point                 3654 blocks: untouched 0 fall; one block mined beside its hold, 12 times: most that falls 3652, today's law 3652
+~roof of boards 41x41 on 4 corners    1705 blocks: untouched 0 fall; one block mined beside its hold, 12 times: most that falls 1694, today's law 1692
+~tower 9x9x120 on a post              3735 blocks: untouched 0 fall; one block mined beside its hold, 12 times: most that falls 3728, today's law 3937
+11 buildings, 33141 blocks: untouched 0 fall. One block mined 120 times: nothing falls 92.5 % (today's law 83.3), over 8 blocks 7.50 % (15.83), over half 8 (9); 1019.2 ms a look with the rest before it (today's 17.2), four at once

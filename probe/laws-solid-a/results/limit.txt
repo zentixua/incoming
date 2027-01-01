@@ -1,0 +1,10 @@
+flats of four storeys, 12 m of their foot gone, strength   limit 1.5232 / 1.5232 / 1.5232: half the step moves it +0.00 %, a quarter +0.00 %; just past it 1045 / 1046 / 1046 of 3792 fall
+five storeys, a corner's posts gone, strength              limit 0.5784 / 0.5784 / 0.5784: half the step moves it +0.00 %, a quarter +0.00 %; just past it 204 / 204 / 204 of 1120 fall
+bridge, a pier gone, strength                              limit 5.5113 / 5.5113 / 5.5113: half the step moves it +0.00 %, a quarter +0.00 %; just past it 231 / 231 / 231 of 1047 fall
+wooden house, its front half's foot gone, strength         limit 0.1614 / 0.1614 / 0.1614: half the step moves it +0.00 %, a quarter +0.00 %; just past it 381 / 381 / 381 of 854 fall
+brick house, the same, strength                            limit 1.3277 / 1.3264 / 1.3250: half the step moves it -0.10 %, a quarter -0.10 %; just past it 645 / 645 / 645 of 854 fall
+hall, half its foot gone, strength                         limit 1.2137 / 1.2151 / 1.2151: half the step moves it +0.11 %, a quarter +0.00 %; just past it 120 / 120 / 120 of 496 fall
+wooden house, shaken, g                                    limit 2.9781 / 2.9800 / 2.9860: half the step moves it +0.07 %, a quarter +0.20 %; just past it 746 / 745 / 745 of 854 fall
+cabin of brick, shaken, g                                  limit 1.6003 / 1.5825 / 1.5825: half the step moves it -1.12 %, a quarter +0.00 %; just past it 18 / 34 / 34 of 173 fall
+five storeys, shaken, g                                    limit 2.1530 / 2.1495 / 2.1495: half the step moves it -0.17 %, a quarter +0.00 %; just past it 1088 / 1084 / 1088 of 1120 fall
+chimney, shaken, g                                         limit 1.6776 / 1.6792 / 1.6759: half the step moves it +0.10 %, a quarter -0.20 %; just past it 80 / 80 / 80 of 192 fall

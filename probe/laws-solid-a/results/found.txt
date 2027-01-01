@@ -1,0 +1,5 @@
+ancient_city-structures-tall_ruin_3 [11, 0, 5]: 207 of 286 (today's law 217)
+end_city-second_floor_2 [9, 3, 6]: 227 of 245 (today's law 227)
+woodland_mansion-1x2_b3 [5, 1, 7]: 12 of 170 (today's law 0)
+woodland_mansion-carpet_south_2 [7, 0, 2]: 12 of 58 (today's law 49)
+332 buildings, 85141 blocks: untouched 0 fall. One block mined 1328 times: nothing falls 98.3 % (today's law 98.2), over 8 blocks 0.30 % (0.68), over half 2 (4); 51.8 ms a look with the rest before it (today's 1.8), four at once
