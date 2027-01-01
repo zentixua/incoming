@@ -1,5 +1,5 @@
 #!/bin/sh
-# Every number of docs/design/laws/fast.md, one after the other (some 50 minutes, nothing else running): results/.
+# Every number of docs/design/laws/fast.md, one after the other (over an hour, nothing else running): results/.
 cd "$(dirname "$0")"; mkdir -p results
 b() { o=$1; shift; echo "[$o]"; OPT="$o" ./run.sh Burst "$@"; }
 s() { o=$1; shift; echo "[$o]"; OPT="$o" ./run.sh Salvo "$@"; }
