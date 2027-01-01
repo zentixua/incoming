@@ -1,0 +1,51 @@
+== main
+SHAPE 10.01 s: top 1200 m, cap 1000, stem 347, room 0.380 km3
+SHAPE 15.01 s: top 1568 m, cap 1376, stem 384, room 0.746 km3
+SHAPE 25.02 s: top 2224 m, cap 1664, stem 315, room 1.546 km3
+SHAPE 40.02 s: top 3104 m, cap 2112, stem 280, room 3.042 km3
+SHAPE 60.02 s: top 4096 m, cap 3008, stem 254, room 7.118 km3
+SHAPE 90.02 s: top 5248 m, cap 3648, stem 162, room 14.785 km3
+SHAPE 150.02 s: top 6848 m, cap 4608, stem 83, room 34.491 km3
+== b
+SHAPE 10.01 s: top 1200 m, cap 1016, stem 347, room 0.381 km3
+SHAPE 15.01 s: top 1568 m, cap 1376, stem 384, room 0.748 km3
+SHAPE 25.02 s: top 2240 m, cap 1664, stem 336, room 1.580 km3
+SHAPE 40.02 s: top 3136 m, cap 2112, stem 388, room 3.119 km3
+SHAPE 60.02 s: top 4096 m, cap 2752, stem 710, room 6.496 km3
+SHAPE 90.02 s: top 5248 m, cap 3392, stem 891, room 13.166 km3
+== c
+SHAPE 10.01 s: top 1200 m, cap 1016, stem 351, room 0.380 km3
+SHAPE 15.01 s: top 1568 m, cap 1376, stem 418, room 0.752 km3
+SHAPE 25.02 s: top 2240 m, cap 1664, stem 413, room 1.578 km3
+SHAPE 40.02 s: top 3120 m, cap 2112, stem 469, room 3.058 km3
+SHAPE 60.02 s: top 4096 m, cap 2752, stem 761, room 6.372 km3
+SHAPE 90.02 s: top 5248 m, cap 3328, stem 974, room 12.865 km3
+== d
+SHAPE 10.01 s: top 1200 m, cap 1016, stem 347, room 0.381 km3
+SHAPE 15.01 s: top 1568 m, cap 1376, stem 384, room 0.748 km3
+SHAPE 25.02 s: top 2240 m, cap 1664, stem 336, room 1.580 km3
+SHAPE 40.02 s: top 3136 m, cap 2112, stem 388, room 3.119 km3
+SHAPE 60.02 s: top 4096 m, cap 2752, stem 776, room 6.573 km3
+SHAPE 90.02 s: top 5248 m, cap 3392, stem 991, room 13.348 km3
+== e
+SHAPE 10.01 s: top 1200 m, cap 1016, stem 351, room 0.380 km3
+SHAPE 15.01 s: top 1568 m, cap 1376, stem 448, room 0.767 km3
+SHAPE 25.02 s: top 2240 m, cap 1664, stem 476, room 1.617 km3
+SHAPE 40.02 s: top 3136 m, cap 2112, stem 613, room 3.194 km3
+SHAPE 60.02 s: top 4096 m, cap 2752, stem 780, room 6.407 km3
+SHAPE 90.02 s: top 5248 m, cap 3392, stem 991, room 12.926 km3
+SHAPE 150.02 s: top 6848 m, cap 4352, stem 1223, room 28.972 km3
+== e-near
+SHAPE 10.01 s: top 1184 m, cap 1104, stem 357, room 0.445 km3
+SHAPE 15.01 s: top 1584 m, cap 1440, stem 448, room 0.898 km3
+SHAPE 25.02 s: top 2240 m, cap 1760, stem 492, room 1.818 km3
+SHAPE 40.02 s: top 3136 m, cap 2144, stem 637, room 3.451 km3
+SHAPE 60.02 s: top 4096 m, cap 2752, stem 800, room 6.573 km3
+SHAPE 90.02 s: top 5312 m, cap 3520, stem 1019, room 13.727 km3
+== e-air
+SHAPE 10.01 s: top 1392 m, cap 864, stem 250, room 0.265 km3
+SHAPE 15.01 s: top 1792 m, cap 1168, stem 287, room 0.501 km3
+SHAPE 25.02 s: top 2496 m, cap 1440, stem 373, room 1.161 km3
+SHAPE 40.02 s: top 3360 m, cap 1936, stem 508, room 2.688 km3
+SHAPE 60.07 s: top 4352 m, cap 2624, stem 653, room 5.832 km3
+SHAPE 90.07 s: top 5504 m, cap 3328, stem 847, room 12.402 km3
