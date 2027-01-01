@@ -249,7 +249,7 @@ public final class MatterEngine {
         live = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 32L, GL15C.GL_DYNAMIC_COPY); touch = new Touch(grid.slots); costs.open();
         found = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * STAT * 4L + ACCOUNT, GL15C.GL_DYNAMIC_COPY); answer = BufferUtils.createByteBuffer(grid.slots * STAT * 4 + ACCOUNT);
         lifted = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, ACCOUNT, GL15C.GL_DYNAMIC_COPY); kept = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * KEPT, GL15C.GL_DYNAMIC_COPY); clean(); mark();
-        constants(); eddies = new Eddies(); stir = Stir.STRONG > 0 ? new Stir(this) : null;
+        constants(); eddies = new Eddies();
         picture = new MatterPicture(this); waves.noise = picture.noise(); MatterGl.unstock(); MatterGl.check("the matter of " + grid.slots + " bricks");
     }
 
@@ -595,7 +595,7 @@ public final class MatterEngine {
 
     private final Eddies eddies;
     /** The eddies too small for the cells; null: none. */
-    final @org.jetbrains.annotations.Nullable Stir stir; private int moves;
+    @org.jetbrains.annotations.Nullable Stir stir; private int moves;
 
     /** Fastest air, m/s, that the law of the clouds which rise as one ring has asked for of late: as fast as that it is no fault ({@link Runaway}). */
     private double lawful;
@@ -1276,7 +1276,7 @@ public final class MatterEngine {
     private void matter(float dt) {
         MatterCalls.mark(null); shifts.pass(dt); boolean drawn = bodies.before(time, dt); MatterCalls.mark("bodies");
         if (drawn) { frame(dt); buffers(); MatterGl.read(1, a); aprons(u, LAST); }          // both sides of a brick's edge must know the same speed
-        rouse(dt); watch("still", m, n); moves = stir == null ? u : stir.step(dt); if (stir != null) GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, lifted); transport(0);
+        rouse(dt); watch("still", m, n); if (stir == null && began && Stir.STRONG > 0) { stir = new Stir(this); buffers(); } moves = stir == null ? u : stir.step(dt); if (stir != null) GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, lifted); transport(0);
     }
 
     /** Bricks whose blocks changed since the last step. */

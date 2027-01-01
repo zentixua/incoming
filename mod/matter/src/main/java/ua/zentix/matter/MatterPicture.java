@@ -337,6 +337,7 @@ public final class MatterPicture {
         e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); 
         e.drawn(drawn, 0); coords.f("SINCE", (float) Math.max(Double.isNaN(to) ? dt : e.time + dt - to, dt));
         GL20C.glUniform4fv(coords.at("DRAWN"), drawn); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
+        coords.i("STIRS", e.stir == null ? 0 : 1); MatterGl.read(10, e.stir == null ? e.u : e.stir.moved);
         bind(next); nodes(coords, e.total); grains.step(dt, waves);
         for (int k = 0; k < carried.length; k++) { int t = carried[k]; carried[k] = next[k]; next[k] = t; }
     }

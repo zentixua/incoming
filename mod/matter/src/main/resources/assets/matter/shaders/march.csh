@@ -486,7 +486,7 @@ void main() {
 #ifndef FRONT
             // The skin of the cells' own matter is lit by how it is turned to the light: where more lies a cell farther on towards it than here it looks away. The light's nodes, two cells apart, lose what is three to eight cells wide, and a cap whose lobes stood out as on film had a fifth of
             // film's light and shade on them. Written as depth, as the nodes write it (`faced`, light.csh): kept as a slope it takes the march from 128 registers to 144
-            { float own_ = max(lobed(0, EYE.y + d.y * s), lobed(1, EYE.y + d.y * s)) * vast_; if (own_ > 0.) { vec3 c_ = cellsOf(h, held - fl.xyz * age); float on_ = textureLod(S, halfAt((vec3(br[h].base.xyz) + 1. + clamp(c_ + normalize(mix(vec3(0, 1, 0), SUN, exp(-.3 * li.x))) * LEANS, vec3(-.5), vec3(16.5))) / SZ, high), 0.).w; READ(1);
+            { float own_ = vast_; if (own_ > 0.) { vec3 c_ = cellsOf(h, held - fl.xyz * age); float on_ = textureLod(S, halfAt((vec3(br[h].base.xyz) + 1. + clamp(c_ + normalize(mix(vec3(0, 1, 0), SUN, exp(-.3 * li.x))) * LEANS, vec3(-.5), vec3(16.5))) / SZ, high), 0.).w; READ(1);
               on_ = SIDED * (on_ - a.w) / max(fl.w, 1e-6); on_ *= own_ / (1. + abs(on_)); li.x -= SUNK * log(1. - on_); li.y *= 1. - TURNED * on_; } }
 #endif
 #endif
