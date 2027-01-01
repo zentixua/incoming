@@ -1,0 +1,862 @@
+{
+ "units": "metres above ground, seconds after the flash",
+ "how": "widths where the smoke hides half of what is behind it, mean of two side views; stem_width between .30 and .45 of the top, stem_low between .15 and .30; null: nothing that dense there; one start each; tops written in eight.png are of the faint edge (5 %), so a little higher; air: site at 940 m, 6.5 K/km to 11 km over the sea, even above; dry; wind 2 m/s at the ground to 5 at 5 km",
+ "cases": {
+  "1kt_ground": {
+   "kt": 1,
+   "burst_height": 0,
+   "seed": 1,
+   "marks": [
+    {
+     "t": 5.0,
+     "top": 203,
+     "cap_width": 249,
+     "cap_height": 109,
+     "stem_width": 122,
+     "stem_low": 128
+    },
+    {
+     "t": 5.8,
+     "top": 221,
+     "cap_width": 268,
+     "cap_height": 118,
+     "stem_width": 101,
+     "stem_low": 100
+    },
+    {
+     "t": 10.0,
+     "top": 332,
+     "cap_width": 341,
+     "cap_height": 176,
+     "stem_width": 61,
+     "stem_low": 67
+    },
+    {
+     "t": 12.8,
+     "top": 401,
+     "cap_width": 371,
+     "cap_height": 211,
+     "stem_width": 61,
+     "stem_low": 67
+    },
+    {
+     "t": 20.0,
+     "top": 568,
+     "cap_width": 448,
+     "cap_height": 276,
+     "stem_width": 69,
+     "stem_low": 65
+    },
+    {
+     "t": 34.9,
+     "top": 872,
+     "cap_width": 557,
+     "cap_height": 353,
+     "stem_width": 74,
+     "stem_low": 68
+    },
+    {
+     "t": 40.0,
+     "top": 972,
+     "cap_width": 602,
+     "cap_height": 397,
+     "stem_width": 74,
+     "stem_low": 74
+    },
+    {
+     "t": 60.0,
+     "top": 1292,
+     "cap_width": 705,
+     "cap_height": 522,
+     "stem_width": 92,
+     "stem_low": 89
+    },
+    {
+     "t": 87.3,
+     "top": 1616,
+     "cap_width": 790,
+     "cap_height": 528,
+     "stem_width": 98,
+     "stem_low": 102
+    },
+    {
+     "t": 120.0,
+     "top": 1996,
+     "cap_width": 896,
+     "cap_height": 640,
+     "stem_width": 138,
+     "stem_low": 64
+    },
+    {
+     "t": 174.5,
+     "top": 2391,
+     "cap_width": 962,
+     "cap_height": 729,
+     "stem_width": 170,
+     "stem_low": 6
+    },
+    {
+     "t": 240.0,
+     "top": 2528,
+     "cap_width": 869,
+     "cap_height": 614,
+     "stem_width": 182,
+     "stem_low": null
+    }
+   ]
+  },
+  "15kt_ground": {
+   "kt": 15,
+   "burst_height": 0,
+   "seed": 1,
+   "marks": [
+    {
+     "t": 5.0,
+     "top": 370,
+     "cap_width": 490,
+     "cap_height": 365,
+     "stem_width": 350,
+     "stem_low": 380
+    },
+    {
+     "t": 10.0,
+     "top": 590,
+     "cap_width": 665,
+     "cap_height": 325,
+     "stem_width": 185,
+     "stem_low": 180
+    },
+    {
+     "t": 20.0,
+     "top": 1050,
+     "cap_width": 900,
+     "cap_height": 550,
+     "stem_width": 130,
+     "stem_low": 135
+    },
+    {
+     "t": 22.0,
+     "top": 1140,
+     "cap_width": 925,
+     "cap_height": 590,
+     "stem_width": 135,
+     "stem_low": 155
+    },
+    {
+     "t": 40.0,
+     "top": 1880,
+     "cap_width": 1130,
+     "cap_height": 830,
+     "stem_width": 170,
+     "stem_low": 150
+    },
+    {
+     "t": 60.0,
+     "top": 2656,
+     "cap_width": 1288,
+     "cap_height": 1092,
+     "stem_width": 209,
+     "stem_low": 162
+    },
+    {
+     "t": 120.0,
+     "top": 4150,
+     "cap_width": 2070,
+     "cap_height": 1284,
+     "stem_width": 308,
+     "stem_low": 212
+    },
+    {
+     "t": 150.0,
+     "top": 4577,
+     "cap_width": 2170,
+     "cap_height": 1345,
+     "stem_width": 283,
+     "stem_low": 212
+    },
+    {
+     "t": 240.0,
+     "top": 5661,
+     "cap_width": 2387,
+     "cap_height": 1557,
+     "stem_width": 713,
+     "stem_low": 277
+    },
+    {
+     "t": 300.0,
+     "top": 6068,
+     "cap_width": 2336,
+     "cap_height": 1929,
+     "stem_width": 1003,
+     "stem_low": 455
+    },
+    {
+     "t": 360.0,
+     "top": 6158,
+     "cap_width": 2376,
+     "cap_height": 2134,
+     "stem_width": 1245,
+     "stem_low": 687
+    }
+   ]
+  },
+  "100kt_ground": {
+   "kt": 100,
+   "burst_height": 0,
+   "seed": 1,
+   "marks": [
+    {
+     "t": 5.0,
+     "top": 621,
+     "cap_width": 856,
+     "cap_height": 612,
+     "stem_width": 800,
+     "stem_low": 838
+    },
+    {
+     "t": 10.0,
+     "top": 903,
+     "cap_width": 1082,
+     "cap_height": 508,
+     "stem_width": 461,
+     "stem_low": 565
+    },
+    {
+     "t": 14.6,
+     "top": 1223,
+     "cap_width": 1261,
+     "cap_height": 696,
+     "stem_width": 292,
+     "stem_low": 311
+    },
+    {
+     "t": 20.0,
+     "top": 1600,
+     "cap_width": 1430,
+     "cap_height": 885,
+     "stem_width": 245,
+     "stem_low": 273
+    },
+    {
+     "t": 32.2,
+     "top": 2428,
+     "cap_width": 1684,
+     "cap_height": 1252,
+     "stem_width": 235,
+     "stem_low": 278
+    },
+    {
+     "t": 40.0,
+     "top": 2917,
+     "cap_width": 1826,
+     "cap_height": 1430,
+     "stem_width": 235,
+     "stem_low": 282
+    },
+    {
+     "t": 60.0,
+     "top": 4074,
+     "cap_width": 2315,
+     "cap_height": 1677,
+     "stem_width": 360,
+     "stem_low": 298
+    },
+    {
+     "t": 87.7,
+     "top": 5525,
+     "cap_width": 2847,
+     "cap_height": 2019,
+     "stem_width": 491,
+     "stem_low": 309
+    },
+    {
+     "t": 120.0,
+     "top": 6760,
+     "cap_width": 3500,
+     "cap_height": 2248,
+     "stem_width": 643,
+     "stem_low": 360
+    },
+    {
+     "t": 219.2,
+     "top": 8677,
+     "cap_width": 4949,
+     "cap_height": 2375,
+     "stem_width": 910,
+     "stem_low": 444
+    },
+    {
+     "t": 240.0,
+     "top": 8976,
+     "cap_width": 5005,
+     "cap_height": 2571,
+     "stem_width": 1033,
+     "stem_low": 482
+    },
+    {
+     "t": 360.0,
+     "top": 9214,
+     "cap_width": 6375,
+     "cap_height": 2863,
+     "stem_width": 1949,
+     "stem_low": 1179
+    },
+    {
+     "t": 438.4,
+     "top": 8716,
+     "cap_width": 7136,
+     "cap_height": 2345,
+     "stem_width": 2383,
+     "stem_low": 1784
+    }
+   ]
+  },
+  "1000kt_ground": {
+   "kt": 1000,
+   "burst_height": 0,
+   "seed": 1,
+   "marks": [
+    {
+     "t": 5.0,
+     "top": 1298,
+     "cap_width": 1825,
+     "cap_height": 1277,
+     "stem_width": 1916,
+     "stem_low": 2027
+    },
+    {
+     "t": 10.0,
+     "top": 1622,
+     "cap_width": 1967,
+     "cap_height": 1602,
+     "stem_width": 1713,
+     "stem_low": 1642
+    },
+    {
+     "t": 20.0,
+     "top": 2636,
+     "cap_width": 2636,
+     "cap_height": 1521,
+     "stem_width": 689,
+     "stem_low": 689
+    },
+    {
+     "t": 23.2,
+     "top": 2919,
+     "cap_width": 2798,
+     "cap_height": 1683,
+     "stem_width": 568,
+     "stem_low": 588
+    },
+    {
+     "t": 40.0,
+     "top": 4704,
+     "cap_width": 3649,
+     "cap_height": 2514,
+     "stem_width": 507,
+     "stem_low": 628
+    },
+    {
+     "t": 51.0,
+     "top": 5839,
+     "cap_width": 3913,
+     "cap_height": 2960,
+     "stem_width": 527,
+     "stem_low": 628
+    },
+    {
+     "t": 60.0,
+     "top": 6711,
+     "cap_width": 4541,
+     "cap_height": 3122,
+     "stem_width": 547,
+     "stem_low": 588
+    },
+    {
+     "t": 120.0,
+     "top": 12030,
+     "cap_width": 6987,
+     "cap_height": 5043,
+     "stem_width": 911,
+     "stem_low": 729
+    },
+    {
+     "t": 139.0,
+     "top": 13276,
+     "cap_width": 7952,
+     "cap_height": 5189,
+     "stem_width": 1011,
+     "stem_low": 809
+    },
+    {
+     "t": 240.0,
+     "top": 14646,
+     "cap_width": 12975,
+     "cap_height": 5283,
+     "stem_width": 1379,
+     "stem_low": 932
+    },
+    {
+     "t": 300.0,
+     "top": 13735,
+     "cap_width": 15826,
+     "cap_height": 4657,
+     "stem_width": 2305,
+     "stem_low": 1046
+    },
+    {
+     "t": 347.4,
+     "top": 13554,
+     "cap_width": 17313,
+     "cap_height": 4553,
+     "stem_width": 3839,
+     "stem_low": 1271
+    },
+    {
+     "t": 600.0,
+     "top": 13373,
+     "cap_width": 22386,
+     "cap_height": 3998,
+     "stem_width": 6323,
+     "stem_low": 3816
+    },
+    {
+     "t": 694.9,
+     "top": 13320,
+     "cap_width": 23867,
+     "cap_height": 3927,
+     "stem_width": 6467,
+     "stem_low": 3388
+    }
+   ]
+  },
+  "1kt_air": {
+   "kt": 1,
+   "burst_height": 240,
+   "seed": 1,
+   "marks": [
+    {
+     "t": 5.0,
+     "top": 458,
+     "cap_width": 253,
+     "cap_height": 144,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 5.8,
+     "top": 487,
+     "cap_width": 268,
+     "cap_height": 160,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 10.0,
+     "top": 624,
+     "cap_width": 318,
+     "cap_height": 223,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 12.8,
+     "top": 659,
+     "cap_width": 322,
+     "cap_height": 195,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 20.0,
+     "top": 875,
+     "cap_width": 367,
+     "cap_height": 221,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 34.9,
+     "top": 1259,
+     "cap_width": 442,
+     "cap_height": 245,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 40.0,
+     "top": 1358,
+     "cap_width": 482,
+     "cap_height": 236,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 60.0,
+     "top": 1795,
+     "cap_width": 538,
+     "cap_height": 295,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 87.3,
+     "top": 2157,
+     "cap_width": 496,
+     "cap_height": 233,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 120.0,
+     "top": 2490,
+     "cap_width": 127,
+     "cap_height": 134,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 174.5,
+     "top": null,
+     "cap_width": null,
+     "cap_height": null,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 240.0,
+     "top": null,
+     "cap_width": null,
+     "cap_height": null,
+     "stem_width": null,
+     "stem_low": null
+    }
+   ]
+  },
+  "15kt_air": {
+   "kt": 15,
+   "burst_height": 592,
+   "seed": 1,
+   "marks": [
+    {
+     "t": 5.0,
+     "top": 980,
+     "cap_width": 530,
+     "cap_height": 340,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 10.0,
+     "top": 1250,
+     "cap_width": 705,
+     "cap_height": 430,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 20.0,
+     "top": 1815,
+     "cap_width": 820,
+     "cap_height": 675,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 22.0,
+     "top": 1925,
+     "cap_width": 875,
+     "cap_height": 685,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 40.0,
+     "top": 2774,
+     "cap_width": 1031,
+     "cap_height": 868,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 60.0,
+     "top": 3680,
+     "cap_width": 1249,
+     "cap_height": 1014,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 120.0,
+     "top": 5429,
+     "cap_width": 1696,
+     "cap_height": 1083,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 150.0,
+     "top": 5999,
+     "cap_width": 1840,
+     "cap_height": 1024,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 240.0,
+     "top": 6999,
+     "cap_width": 2037,
+     "cap_height": 830,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 300.0,
+     "top": 7137,
+     "cap_width": 1416,
+     "cap_height": 806,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 360.0,
+     "top": 6940,
+     "cap_width": 806,
+     "cap_height": 668,
+     "stem_width": null,
+     "stem_low": null
+    }
+   ]
+  },
+  "100kt_air": {
+   "kt": 100,
+   "burst_height": 1114,
+   "seed": 1,
+   "marks": [
+    {
+     "t": 5.0,
+     "top": 1732,
+     "cap_width": 866,
+     "cap_height": 753,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 10.0,
+     "top": 2127,
+     "cap_width": 1195,
+     "cap_height": 706,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 14.6,
+     "top": 2466,
+     "cap_width": 1374,
+     "cap_height": 885,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 20.0,
+     "top": 2898,
+     "cap_width": 1459,
+     "cap_height": 1082,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 32.2,
+     "top": 3953,
+     "cap_width": 1722,
+     "cap_height": 1437,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 40.0,
+     "top": 4509,
+     "cap_width": 1852,
+     "cap_height": 1563,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 60.0,
+     "top": 5910,
+     "cap_width": 2236,
+     "cap_height": 1907,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 87.7,
+     "top": 7867,
+     "cap_width": 2508,
+     "cap_height": 2690,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 120.0,
+     "top": 9516,
+     "cap_width": 2977,
+     "cap_height": 2977,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 219.2,
+     "top": 12210,
+     "cap_width": 4367,
+     "cap_height": 3029,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 240.0,
+     "top": 12226,
+     "cap_width": 4673,
+     "cap_height": 2880,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 360.0,
+     "top": 11073,
+     "cap_width": 6049,
+     "cap_height": 2016,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 438.4,
+     "top": 10881,
+     "cap_width": 6369,
+     "cap_height": 2016,
+     "stem_width": null,
+     "stem_low": null
+    }
+   ]
+  },
+  "1000kt_air": {
+   "kt": 1000,
+   "burst_height": 2400,
+   "seed": 1,
+   "marks": [
+    {
+     "t": 5.0,
+     "top": 3649,
+     "cap_width": 1946,
+     "cap_height": 1804,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 10.0,
+     "top": 4136,
+     "cap_width": 2291,
+     "cap_height": 1561,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 20.0,
+     "top": 5373,
+     "cap_width": 3021,
+     "cap_height": 2027,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 23.2,
+     "top": 5798,
+     "cap_width": 3163,
+     "cap_height": 2250,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 40.0,
+     "top": 8467,
+     "cap_width": 3910,
+     "cap_height": 3607,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 51.0,
+     "top": 10209,
+     "cap_width": 4323,
+     "cap_height": 4506,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 60.0,
+     "top": 11435,
+     "cap_width": 4710,
+     "cap_height": 4977,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 120.0,
+     "top": 16617,
+     "cap_width": 7214,
+     "cap_height": 6441,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 139.0,
+     "top": 17446,
+     "cap_width": 8677,
+     "cap_height": 6310,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 240.0,
+     "top": 17432,
+     "cap_width": 15597,
+     "cap_height": 4893,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 300.0,
+     "top": 16607,
+     "cap_width": 18096,
+     "cap_height": 4690,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 347.4,
+     "top": 16220,
+     "cap_width": 19563,
+     "cap_height": 4396,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 600.0,
+     "top": 16327,
+     "cap_width": 24206,
+     "cap_height": 4543,
+     "stem_width": null,
+     "stem_low": null
+    },
+    {
+     "t": 694.9,
+     "top": 16232,
+     "cap_width": 25052,
+     "cap_height": 4447,
+     "stem_width": null,
+     "stem_low": null
+    }
+   ]
+  }
+ }
+}
