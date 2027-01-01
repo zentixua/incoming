@@ -2,6 +2,9 @@ package ua.zentix.lab;
 
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
+import java.lang.management.ThreadMXBean;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -37,11 +40,13 @@ import ua.zentix.fire.inside.Field;
  * through asks whether something does, among caves. {@code LAB_KEPT=<folder>}: nothing is lit, the land round each mine and where it would be is written there, for {@code MineBench}, which plays the same fires without a
  * server, and the world is saved; {@code LAB_WORLD=<folder>}: such a world is taken, for to make it takes minutes.
  * <p>
+ * {@code LAB_AFTER=<seconds>}: no longer than that, 300 if not told.
+ * <p>
  * {@code LAB_BLAZE=<storeys>}: a tower with floors, partitions and posts of wood between brick fronts, 37 blocks wide, its third storey lit all over: of 20 storeys some 60,000 blocks, which come down bit by bit for minutes.
  */
 @Mod(Base.ID)
 public final class Ablaze {
-    private static final int MINES = Integer.getInteger("lab.mine", 0), STOREYS = Integer.getInteger("lab.blaze", 0), WIDE = 37, ROUND = 5, FIRES = 5, APART = 24, EACH = 20, LONGEST = 12_000;
+    private static final int MINES = Integer.getInteger("lab.mine", 0), STOREYS = Integer.getInteger("lab.blaze", 0), WIDE = 37, ROUND = 5, FIRES = 5, APART = 24, EACH = 20, LONGEST = 20 * Integer.getInteger("lab.after", 300);
     private static final String KEPT = System.getProperty("lab.kept", "");
 
     private final List<BlockPos> lit = new ArrayList<>();
@@ -116,6 +121,18 @@ public final class Ablaze {
         }
     }
 
+    /** Processor time of the threads the laws of falls and fires work on, s. */
+    private static double beside() {
+        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+        long ns = 0;
+        for (long id : threads.getAllThreadIds()) {
+            ThreadInfo i = threads.getThreadInfo(id);
+            // a fall's loops borrow the game's own threads for a moment
+            if (i != null && i.getThreadName().startsWith("Zentix effects")) ns += Math.max(0, threads.getThreadCpuTime(id));
+        }
+        return ns / 1e9;
+    }
+
     private void after(ServerLevel l) {
         double ms = (System.nanoTime() - began) / 1e6;
         tick++;
@@ -140,7 +157,12 @@ public final class Ablaze {
         quiet = still ? quiet + 1 : 0;
         if (since <= EACH * lit.size() || quiet < 60 && since < LONGEST) return;
         DestructionMod.falls().finish(l);
-        System.out.printf("ABLAZE over after %d ticks: tick %.2f ms on average, worst %.0f, %d over 50; %d still burn%n", since, sum / since, worst, over, Field.of(l).burning());
+        if (STOREYS > 0) {
+            int stands = 0;
+            for (BlockPos p : BlockPos.betweenClosed(lit.getFirst().offset(-3, -11, -3), lit.getFirst().offset(WIDE - 4, 4 * STOREYS - 12, WIDE - 4))) if (!l.getBlockState(p).isAir()) stands++;
+            System.out.println("ABLAZE " + stands + " blocks are left where the tower stood");
+        }
+        System.out.printf("ABLAZE over after %d ticks: tick %.2f ms on average, worst %.0f, %d over 50; the threads beside it worked %.1f s; %d still burn%n", since, sum / since, worst, over, beside(), Field.of(l).burning());
         System.out.flush();
         Runtime.getRuntime().halt(0);
     }

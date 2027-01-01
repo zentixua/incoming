@@ -315,18 +315,19 @@ class CollapseTest {
             for (int k = 0; k < 6; k++) c.step();
             assertEquals(1, c.count, "blocks gone at " + x);
             assertEquals(0, c.looks, "wide looks at " + x);
-            assertTrue(c.widest() < 700, c.widest() + " blocks looked at for one board at " + x);
+            assertTrue(c.nears > 0 && c.widest() < 700, c.widest() + " blocks looked at for one board at " + x);
             c.free();
             burnt++;
         }
         assertTrue(burnt > 7, burnt + " places for a prop");
     }
 
-    /** Where a block burns in a house the bonds beside it yield and hand their load on: a house of which nothing comes down for it is not looked at as a whole. */
+    /** Where a block burns in a house the bonds beside it yield and hand their load on: a house that is seen whole, and of which nothing comes down for it, is not looked at once more. */
     @Test
     void bondsThatOnlyYieldAskForNoWideLook() {
-        Town t = Buildings.flats();
-        for (int[] b : new int[][]{{14, 3, 0, 15, 5, 0}, {8, 5, 0, 10, 6, 1}, {15, 8, 11, 18, 8, 13}}) {
+        Town t = new Town().house(0, 0, 15, 15, 4, Stuffs.BRICK, Stuffs.CONCRETE).box(7, 0, 1, 7, 3, 13, Stuffs.BRICK).box(0, 5, 0, 14, 8, 0, Stuffs.BRICK).box(0, 5, 14, 14, 8, 14, Stuffs.BRICK);
+        t.box(0, 5, 1, 0, 8, 13, Stuffs.BRICK).box(14, 5, 1, 14, 8, 13, Stuffs.BRICK).box(0, 9, 0, 14, 9, 14, Stuffs.CONCRETE);
+        for (int[] b : new int[][]{{14, 8, 5, 14, 8, 8}, {7, 2, 4, 7, 3, 6}, {5, 8, 11, 7, 8, 14}, {0, 8, 7, 0, 8, 10}}) {
             Collapse c = new Collapse(t, b[0], b[1], b[2], 48, 3000, 1);
             int burnt = 0;
             for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) if (c.at(x, y, z).solid()) {
@@ -338,6 +339,32 @@ class CollapseTest {
             assertEquals(0, c.looks, "wide looks");
             c.free();
         }
+    }
+
+    /** The end of a near look bears more than what goes on there: a deep wall on posts far apart loses the one in its middle, a tower some at its foot, and what comes down is what a wide look brings down. */
+    @Test
+    void theEndOfANearLookHoldsNothingUp() {
+        for (Stuff s : new Stuff[]{Stuffs.LOG, Stuffs.CONCRETE}) for (int far : new int[]{14, 18, 24, 30}) {
+            Town t = new Town().box(0, 5, 0, 2 * far, 12, 0, s);
+            for (int k = 0; k < 3; k++) t.box(k * far, 0, 0, k * far, 4, 0, s);
+            same(t, new int[]{far, 0, 0, far, 4, 0}, s.name() + " on posts " + far + " apart");
+        }
+        Town tower = Buildings.core(37, 37, 20, 13, 6, 3, true);
+        for (int[] b : new int[][]{{0, 0, 0, 0, 2, 0}, {0, 0, 0, 13, 2, 0}, {13, 0, 13, 13, 2, 13}, {13, 0, 0, 18, 2, 18}}) same(tower, b, "a tower without " + Arrays.toString(b));
+    }
+
+    private static void same(Town t, int[] b, String what) {
+        int[] went = new int[2];
+        for (int wide = 0; wide < 2; wide++) {
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.asksNear = wide == 0;
+            for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) if (c.at(x, y, z).solid()) c.weakened(x, y, z, 0);
+            for (int k = 0; k < 240; k++) c.step();
+            went[wide] = c.count;
+            c.free();
+        }
+        System.out.println(what + ": " + went[0] + " asked near, " + went[1] + " widely");
+        assertEquals(went[1], went[0], what);
     }
 
     /** A look that is kept knows of a fence that went from under a roof meanwhile, though nobody told the fall. */
@@ -384,14 +411,15 @@ class CollapseTest {
         for (boolean again : new boolean[]{false, true}) {
             Town[] t = new Town[2];
             for (int i = 0; i < 2; i++) {
-                t[i] = new Town().box(0, 6, 0, 20, 13, 2, Stuffs.LOG).box(0, 0, 0, 0, 5, 2, Stuffs.LOG);
+                t[i] = new Town().box(0, 6, 0, 20, 13, 2, Stuffs.LOG).box(0, 0, 0, 0, 5, 2, Stuffs.LOG).box(6, 0, 0, 6, 5, 2, Stuffs.LOG);
                 if (i == 0) t[i].box(20, 0, 0, 20, 5, 2, Stuffs.LOG);
             }
             Collapse c = new Collapse(t[0], 0, 0, 0, 48, 3000, 1);
             for (int y = 0; y < 6; y++) for (int z = 0; z < 3; z++) c.weakened(0, y, z, 0);
             c.weakened(0, 6, 1, .74f);
             run("one pier burns", c);
-            assertEquals(18, c.count, "the rest stands on the other");
+            assertEquals(18, c.count, "the rest stands on the others");
+            assertEquals(0, c.looks, "wide looks");
             c.refresh(t[1], (x, y, z, b) -> b == -1);
             if (again) c.again();
             else c.weakened(0, 6, 1, .73f);

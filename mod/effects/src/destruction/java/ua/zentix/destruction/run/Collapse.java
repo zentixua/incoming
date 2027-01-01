@@ -1023,7 +1023,8 @@ public final class Collapse {
 
     /**
      * Whether all stands though fire or water took from it, by a look at what is close by: most of what burns in a town brings nothing down, and a look at a whole city block takes a second.
-     * This one only answers that nothing gives. Where a single bond does the building is looked at as far as ever, as it stood before; what was taken is kept for that, or for the next question.
+     * This one only answers that nothing comes down. Where something does, or may past its end ({@link Frame#gave}, {@link Frame#leans}), the building is looked at as far as ever, as it stood before; what was taken is kept for
+     * that, or for the next question.
      */
     private boolean stands() {
         List<Near> kept = new ArrayList<>(nearby);
@@ -1103,7 +1104,7 @@ public final class Collapse {
         for (long k : fire) look.frame.weaken(keyX(k), keyY(k), keyZ(k), weak.get(k));
         look.told.addAll(fire);
         while (!look.frame.gave() && look.frame.step(LOOKS * DT)) {}
-        if (look.frame.gave()) return false;
+        if (look.frame.gave() || look.frame.leans()) return false;
         look.frame.idle();
         return nearby.add(look);
     }

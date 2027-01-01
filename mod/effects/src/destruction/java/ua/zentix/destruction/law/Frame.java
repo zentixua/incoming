@@ -150,6 +150,8 @@ public final class Frame {
     private int[] wayWas, rootWas;
     /** Least and greatest x and z a look could go to. */
     private int[] rim = new int[4];
+    /** Something is held by the end of the look where its reach ends; null: not asked yet. */
+    private @Nullable Boolean goesOn;
     /** Blocks held by the end of the look where its reach ends, that stood on a foot within it as well. */
     private int @Nullable [] halves;
     private final int m;
@@ -1727,9 +1729,37 @@ public final class Frame {
         return !changed && !solving;
     }
 
-    /** Whether a block was let go or crushed since the lists of them were last emptied. A bond that yielded is no such thing: most only hand their load on. */
+    /**
+     * Whether anything gave for what was taken: a block let go or crushed; of a building that goes on past the look a bond that yielded or broke too. Most of those only hand their load on and nothing comes of
+     * it, but there it may go to the end of the look, which bears what the rest of the building would not.
+     */
     public boolean gave() {
-        return !loose.isEmpty() || !crushed.isEmpty();
+        if (!loose.isEmpty() || !crushed.isEmpty()) return true;
+        if (goesOn == null) {
+            goesOn = false;
+            for (int i = 0; i < n && !goesOn; i++) goesOn = atEnd(i);
+        }
+        for (int e = 0; goesOn && e < m; e++) if (on[e] ? stiff[e] != whole(e) : here[a[e]] && here[b[e]]) return true;
+        return false;
+    }
+
+    /** Held by nothing but the end of the look where its reach ends. */
+    private boolean atEnd(int i) {
+        return fixed[i] && why[i] == ENDS && (x[i] == rim[0] || z[i] == rim[1] || x[i] == rim[2] || z[i] == rim[3]);
+    }
+
+    /** All is at rest, and something that lost its hold is now held from the end of the look alone: how far the real hold is, a pier far beyond it, this look cannot tell. */
+    public boolean leans() {
+        if (!Boolean.TRUE.equals(goesOn)) return false;
+        ways();
+        int[] root = Scratch.own().used(0, n);
+        Arrays.fill(root, 0, n, -1);
+        for (int i = 0; i < n; i++) {
+            if (!here[i] || way(i) == Integer.MAX_VALUE || way(i) <= (far[i] + FARTHER) * WAY) continue;
+            root(i, root);
+            if (atEnd(root[i])) return true;
+        }
+        return false;
     }
 
     /** Something happened to the block or beside it. */

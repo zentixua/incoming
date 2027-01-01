@@ -16,7 +16,7 @@ import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Town;
 
 /**
- * Fires in the timber of old mines, in land a server has written down ({@code lab/Mine}, {@code LAB_KEPT}): {@code <jolt> <file>…}. One line a fire: blocks burnt and gone, looks, ms of the laws, and a digest of what fell. {@code -Dtimes=<n>}: all of them so often.
+ * Fires in the timber of old mines, in land a server has written down ({@code lab/Ablaze}, {@code LAB_KEPT}): {@code <jolt> <file>…}. One line a fire: blocks burnt and gone, looks, ms of the laws, and a digest of what fell. {@code -Dtimes=<n>}: all of them so often.
  */
 final class MineBench {
     /** Ticks from one block that burns through to the next, and how many burn from one place. */
