@@ -10,7 +10,7 @@ public final class Near {
     record Room(String name, int w, int h, int d, double r, double kg, boolean door) {}
     static final Room[] ALL = {
         new Room("the third judge's: 12 x 6 x 12", 12, 6, 12, 3, 1, false), new Room("12 x 6 x 12", 12, 6, 12, 1.5, 1, false), new Room("12 x 6 x 12", 12, 6, 12, 6, 1, false), new Room("12 x 6 x 12", 12, 6, 12, 3, 5, false), new Room("12 x 6 x 12", 12, 6, 12, 3, 19, false),
-        new Room("small room 6 x 4 x 6", 6, 4, 6, 3, 1, false), new Room("small room, door", 6, 4, 6, 3, 1, true), new Room("small room, door", 6, 4, 6, 2, 5, true), new Room("long room 20 x 5 x 8", 20, 5, 8, 4, 1, false), new Room("long room, far wall 16 m", 20, 5, 8, 16, 1, false), new Room("hall 20 x 8 x 16, door", 20, 8, 16, 3, 5, true), new Room("hall 20 x 8 x 16, door", 20, 8, 16, 4, 19, true)};
+        new Room("small room 6 x 4 x 6", 6, 4, 6, 3, 1, false), new Room("small room, door", 6, 4, 6, 3, 1, true), new Room("small room, door", 6, 4, 6, 2, 5, true), new Room("long room 20 x 5 x 8", 20, 5, 8, 4, 1, false), new Room("long room, far wall 16 m", 20, 5, 8, 16, 1, false), new Room("hall 20 x 8 x 16, door", 20, 8, 16, 3, 5, true), new Room("hall 20 x 8 x 16, door", 20, 8, 16, 4, 19, true), new Room("a free wall in the open", -1, 0, 0, 2, 1, false), new Room("a free wall in the open", -1, 0, 0, 3, 5, false)};
 
     static double[] equations(World w, double dx, int[] box, double[] c, Room o, double until) {
         Euler e = new Euler(w, dx, box[0], box[1], box[2], box[3], box[4], box[5]);
@@ -49,6 +49,12 @@ public final class Near {
         Mesh m = Mesh.of(w, -1, -1, -1, o.w + 1, o.h + 1, o.d + 1, Mesh.even(cube), o.door);
         Flow air = new Flow(m);
         air.give(c[0], c[1], c[2], .6, o.kg * Parts.DETONATION, o.kg, o.kg);
+        // the same charge on the same grid with nothing round it but the ground: what of the front the grid carries by itself
+        Mesh bare = Mesh.of((x, y, z) -> y < 0, -1, -1, -1, o.w + 1, o.h + 1, o.d + 1, Mesh.even(cube), true);
+        Flow free = new Flow(bare);
+        free.give(c[0], c[1], c[2], .6, o.kg * Parts.DETONATION, o.kg, o.kg);
+        int there = bare.at(0, (int) Math.floor(c[1]), (int) Math.floor(c[2]));
+        double owed2 = 0;
         int node = m.at(0, (int) Math.floor(c[1]), (int) Math.floor(c[2]));
         double[][] rows = new double[5][UNTIL.length];
         double[] sum = new double[5];
@@ -56,6 +62,9 @@ public final class Near {
         int k = 0;
         while (k < UNTIL.length) {
             air.tick(dt, 1, 10);
+            free.tick(dt, 1, 10);
+            // the front's while it lasts; what the open gas still presses when the front has gone by is not the front's any more
+            double w0 = (free.p[there] - Flow.P0) * Math.min(1, Math.exp(1 - (t - f[2]) / (Math.E * f[1] / f[0])));
             double g = air.p[node] - Flow.P0, s = t < f[2] ? 0 : f[0] * Math.exp(-(t - f[2]) * f[0] / f[1]), n = wave(f, t);
             double top = Math.max(s, g), l = Math.E * f[1] / f[0], x = (t - f[2]) / l, adv = g;
             // the front is an advance: while it presses the wall has the greater; what that was over the gas is taken back by the suction that follows, in the same shape
@@ -64,7 +73,10 @@ public final class Near {
             sum[1] += top * dt;
             sum[2] += (g + n) * dt;
             sum[3] += adv * dt;
-sum[4] += 0;
+w0 = w0 * g <= 0 ? 0 : Math.signum(g) * Math.min(Math.abs(w0), Math.abs(g));
+            double more = g - w0, got = more, l2 = Math.E * f[1] / f[0], x2 = (t - f[2]) / l2;
+            if (x2 >= 0 && x2 < 1) { got = Math.max(n, more); owed2 += (got - more) * dt; } else if (x2 >= 1) got = Math.max(-.9 * Flow.P0, more - owed0(owed2, x2, l2));
+            sum[4] += got * dt;
             t += dt;
             if (t >= UNTIL[k] - 1e-9) { for (int j = 0; j < 5; j++) rows[j][k] = sum[j]; k++; }
         }
@@ -82,8 +94,11 @@ sum[4] += 0;
         System.out.println("push on 2 x 2 m of the wall until .005 .01 .02 .05 .1 s, Pa s; equations at " + dx + " m");
         for (int q : which) {
             Room o = ALL[q];
-            double[] c = {o.r, o.h / 2., o.d / 2.};
-            World w = (x, y, z) -> !(World.in(x, 0, o.w - 1) && World.in(y, 0, o.h - 1) && World.in(z, 0, o.d - 1)) && !(o.door && x >= o.w && World.in(y, 0, 1) && World.in(z, o.d / 2 - 1, o.d / 2)) && !(o.door && x > o.w + 1);
+            boolean wall = o.w < 0;
+            if (wall) o = new Room(o.name, 12, 8, 16, o.r, o.kg, true);
+            double[] c = {o.r, wall ? 1.5 : o.h / 2., o.d / 2.};
+            Room room0 = o;
+            World w = wall ? (x, y, z) -> x < 0 && y < 5 && z > 2 && z < 13 || y < 0 : (x, y, z) -> !(World.in(x, 0, room0.w - 1) && World.in(y, 0, room0.h - 1) && World.in(z, 0, room0.d - 1)) && !(room0.door && x >= room0.w && World.in(y, 0, 1) && World.in(z, room0.d / 2 - 1, room0.d / 2)) && !(room0.door && x > room0.w + 1);
             double[] room = equations(w, dx, new int[]{-1, -1, -1, o.door ? o.w + 8 : o.w + 1, o.h + 1, o.d + 1}, c, o, 1);
             // one wall in the open, as long as nothing from the box's rim can come back
             int far = (int) Math.ceil(o.r) + 6;
@@ -96,7 +111,7 @@ sum[4] += 0;
             for (int cube : new int[]{1, 8}) {
                 double[][] l = laws(w, o, c, cube);
                 String g = cube == 1 ? " (air in blocks)" : " (air in cubes)";
-                System.out.print(row("gas alone" + g, l[0]) + row("greater of the two" + g, l[1]) + row("gas + front with its suction" + g, l[2]) + row("an advance, given back" + g, l[3]));
+                System.out.print(row("gas alone" + g, l[0]) + row("greater of the two" + g, l[1]) + row("gas + front with its suction" + g, l[2]) + row("an advance, given back" + g, l[3]) + row("an advance on what the walls add" + g, l[4]));
             }
         }
     }

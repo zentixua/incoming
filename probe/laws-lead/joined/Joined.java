@@ -63,21 +63,27 @@ public final class Joined {
             comes[o] = whole(arrives(wave, r), 1e6);
             last = Math.max(last, comes[o] + lasts[o]);
         }
-        // where a charge stands within a building its air is worked, and the building's own openings say what stays in; outside them the open has no state
-        boolean roof = c[0] >= lo[0] && c[0] <= hi[0] && c[2] >= lo[1] && c[2] <= hi[2] && c[1] <= hi[1];
-        Room air = roof ? new Room(this::solid, c, lo[0] - 3, -1, lo[1] - 3, hi[0] + 4, hi[1] + 4, hi[2] + 4) : null;
+        // the front's curve has in it what the gas does in the open; the air gives only what the walls add to that: the same charge is worked twice on one grid, among the walls and on bare ground, and the second is taken off. So no rule
+        // says what is "inside", and where nothing shuts the gas in the difference is nothing by itself. Past NEAR it is not worked, for what a wall adds there is next to nothing (Yard)
+        double far = Math.sqrt(sq(c[0], lo[0], hi[0]) + sq(c[2], lo[1], hi[2]) + sq(c[1], 0, hi[1])), cube = Math.cbrt(kg);
+        boolean roof = far <= NEAR * cube;
+        int[] box = {Math.min(lo[0] - 3, c[0] - 4), -1, Math.min(lo[1] - 3, c[2] - 4), Math.max(hi[0] + 4, c[0] + 5), Math.max(hi[1] + 4, c[1] + 5), Math.max(hi[2] + 4, c[2] + 5)};
+        Room air = roof ? new Room(this::solid, c, box) : null, bare = roof ? new Room((x, y, z) -> y < 0, c, box) : null;
         double burns = 0;
         if (air != null) {
             before = air.before; kgBefore = air.mass();
             air.give(c[0] + .5, c[1] + .5, c[2] + .5, .6, kg * HEAT, kg);
+            bare.give(c[0] + .5, c[1] + .5, c[2] + .5, .6, kg * HEAT, kg);
             given = kg * HEAT;
             int wide = 1;
             for (int k = 0; k < 6; k += 2) { int l = 1; for (int q = k; q < k + 2; q++) for (int m = 1; m < 24 && !t.at(c[0] + m * D[q][0], c[1] + m * D[q][1], c[2] + m * D[q][2]).solid() && c[1] + m * D[q][1] >= 0; m++) l++; wide = Math.max(wide, l); }
             burns = 4.5 * Math.min(wide, 12) / 450;
         }
-        int[] node = new int[6 * n];
+        int[] node = new int[6 * n], open = new int[6 * n];
+        if (air != null) for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) open[6 * i + k] = s.y[i] + D[k][1] < 0 ? -1 : bare.at(s.x[i] + D[k][0], s.y[i] + D[k][1], s.z[i] + D[k][2]);
         faces(node, air);
         double now = 0;
+        boolean still = false;
         boolean[] given0 = new boolean[n];
         double[] v = new double[n], x0 = new double[n];
         while (now < 4) {
@@ -86,7 +92,7 @@ public final class Joined {
             for (int i = 0; i < n; i++) if (!broken[i]) { double flies = 0, hard = 0; int sides = 0; for (int k = 0; k < 6; k++) {
                 int o = 6 * i + k;
                 if (node[o] == -2) continue;
-                double g = air == null ? 0 : whole(air.over(node[o]), 1), p = g, u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o];
+                double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : adds(air.over(node[o]), bare.over(open[o]), u), p = g;
                 if (u >= 0 && u < 1) { p = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (p - g) * h; }
                 else if (u >= 1 && u < 12) p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
                 top = Math.max(top, Math.abs(p));
@@ -111,6 +117,9 @@ public final class Joined {
             if (air != null) {
                 if (now < burns) given += air.burn(kg * AFTER * Math.min(h, burns - now) / burns);
                 air.on(h);
+                // on bare ground it is soon over
+                if (now < last + .05) { if (now < burns) bare.burn(kg * AFTER * Math.min(h, burns - now) / burns); bare.on(h); }
+                else if (!still) { still = true; Arrays.fill(open, -1); }
             }
             now += h;
             if (now > last && now > burns && top < CALM) break;
@@ -135,6 +144,11 @@ public final class Joined {
         if (sides == 0) { air.pays(-1, j); paid += j; }
         for (int k = 0; k < 6; k++) if ((sides >> k & 1) != 0) { double q = Math.min(j, air.can(node[6 * b + k])); air.pays(node[6 * b + k], q); paid += q; }
     }
+    /** In units of a charge's own size, m / kg^(1/3): farther off than this from a building the air is not worked. */
+    static final double NEAR = Double.parseDouble(System.getProperty("near", "4"));
+    private static double sq(int v, int lo, int hi) { double d = Math.max(0, Math.max(lo - v, v - hi)); return d * d; }
+    /** What the walls add: of what the gas would press here on bare ground the front's own curve tells while it lasts. */
+    private static double adds(double g, double free, double u) { double w = free * (u < 1 ? 1 : Math.exp(1 - u)); return whole(w * g <= 0 ? g : g - Math.signum(g) * Math.min(Math.abs(w), Math.abs(g)), 1); }
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }
     private boolean solid(int x, int y, int z) { if (y < 0) return true; int i = s.at(x, y, z); return i >= 0 && !broken[i] && s.stuff[i].solid(); }
     private void faces(int[] node, Room air) { for (int i = 0; i < s.n; i++) for (int k = 0; k < 6; k++) { int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2]; node[6 * i + k] = broken[i] || solid(x, y, z) ? -2 : air == null ? -1 : air.at(x, y, z); } }
