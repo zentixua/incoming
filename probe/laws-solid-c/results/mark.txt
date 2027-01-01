@@ -24,7 +24,7 @@ blast flats at 10 1 1        K    97 not live  T 0.00  step back   0 of    1  gr
 blast flats at 15 17 2       K   136 not live  T 0.00  step back   0 of    1  greatest gap 0.14  old mark, +-1 % of charge: 11 % of the lost
 blast flats at 20 1 -3       K    40 not live  T 0.00  step back   0 of    1  greatest gap 0.00  old mark, +-1 % of charge: 13 % of the lost
 strength flats               K     0 not live  T 0.00  step back   0 of    1  greatest gap 0.00  old mark, +-1 % of charge: 0 % of the lost
-shaking flats                K  8532  T 0.00  step back   0 of    1  greatest gap 1.00  old mark, +-1 % of charge: 0 % of the lost
+shaking flats                K  8532  T 0.00  step back   0 of    1  greatest gap 0.98  old mark, +-1 % of charge: 0 % of the lost
 mined on flats               K  8493  T 0.00  step back   0 of    1  greatest gap 0.99  old mark, +-1 % of charge: 0 % of the lost
 blast: live 9, T 0.41 in the mean
 strength: live 1, T 0.00 in the mean

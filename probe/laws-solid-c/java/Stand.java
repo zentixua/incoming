@@ -94,7 +94,8 @@ final class Stand {
             crown[i] = s.form() == Stuff.Form.CROWN;
             slight[i] = s.form() != Stuff.Form.PLATE && s.form() != Stuff.Form.FIRM;
             kg[i] = (int) Math.max(1, Math.round(s.mass()));
-            cm[i] = (int) Math.max(1, Math.round(s.thickness() * 100));
+            // a fence or a torch is as much wood as it weighs (600 kg/m³), not a metre of it
+            cm[i] = (int) Math.max(1, Math.round(loose[i] ? s.mass() / 6 : s.thickness() * 100));
             // what bends before it is lost is pulled as well as pressed; brick and stone hold together by what lies on them (est.: a tenth)
             pull[i] = (int) Math.round(s.bend() / 1000 * (s.turn() > 0 ? 1 : .1));
             // est.: brick 5 MPa, the others by the support law's own table
@@ -414,7 +415,8 @@ final class Stand {
             int i = order[q];
             if (!here[i]) continue;
             int b = there(cell[i] - dy);
-            goesDown[i] = based[i] || held[i] || floating[i] || b >= 0 && goesDown[b] && (!slight[b] || slight[i] || !plate(grid[cell[i] - dy]));
+            // on a torch or a pane nothing stands that is not one itself: it is a joint like others, by what it bears
+            goesDown[i] = based[i] || held[i] || floating[i] || b >= 0 && goesDown[b] && (!slight[b] || slight[i]);
         }
         boolean[] seen = new boolean[n];
         int[] q = new int[n], go = new int[n];
@@ -738,23 +740,32 @@ final class Stand {
         if (run[grid[c]] > 3) return false;
         int c0 = c;
         while (solidAt(c0 - o)) c0 -= o;
-        for (int a = c0; solidAt(a); a += o) if (slant(a, o) || slant(a, -o)) return true;
+        for (int a = c0; solidAt(a); a += o) if (slant(a, o, run) || slant(a, -o, run)) return true;
         return false;
     }
 
-    /** Three blocks or more one over another aslant, with no more than one straight up between, joined at both ends. */
-    private boolean slant(int c, int o) {
-        int[] up = follow(c, o + dy, dy), down = follow(c, -o - dy, -dy);
-        return up[1] + down[1] >= 2 && (solidAt(up[0] + o) || solidAt(up[0] - o) || solidAt(up[0] + dy)) && joined(down[0], o);
+    /** Three blocks or more one over another aslant, with no more than one straight up between, joined at both ends to a post, a floor or the ground. */
+    private boolean slant(int c, int o, int[] run) {
+        int[] up = follow(c, o, dy), down = follow(c, -o, -dy);
+        return up[1] + down[1] >= 2 && joined(up[0], o, dy, run) && joined(down[0], o, -dy, run);
     }
 
-    private boolean joined(int c, int o) { return solidAt(c + o) || solidAt(c - o) || solidAt(c - dy) || based[grid[c]] || held[grid[c]]; }
+    private boolean joined(int c, int o, int on, int[] run) {
+        return based[grid[c]] || held[grid[c]] || firm(c + o, run) || firm(c - o, run) || firm(c + on, run);
+    }
+
+    /** No block of the slant itself: of a floor, or of a post that goes on up or down. */
+    private boolean firm(int c, int[] run) {
+        return solidAt(c) && (run[grid[c]] > 3 || based[grid[c]] || solidAt(c + dy) && solidAt(c - dy));
+    }
 
     /** The end of the slant that way, and how many steps aslant it has. */
-    private int[] follow(int c, int aslant, int straight) {
+    private int[] follow(int c, int side, int straight) {
+        int aslant = side + straight;
         int k = 0;
         for (boolean may = true; ; ) {
-            if (solidAt(c + aslant)) {
+            // in a full pier every way aslant has blocks on both its sides: that is no slant
+            if (solidAt(c + aslant) && !(solidAt(c + side) && solidAt(c + straight))) {
                 c += aslant;
                 k++;
                 may = true;
