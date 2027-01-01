@@ -7,7 +7,6 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.LevelChunk;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
-import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.util.Terrain;
 
 import java.io.IOException;
@@ -20,13 +19,12 @@ import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * How high each chunk of a city stands or will, once the ruins planned for it are written, and when the wave of the burst nearest to it gets there: what the far pictures of tools/line.py are
- * compared with.
+ * How high each chunk of a city stands in the world or on the disk, and when the wave of the burst nearest to it gets there: what the far pictures of tools/line.py are compared with.
  */
 public final class CityTops {
     private CityTops() {}
 
-    /** Rows {@code x z top due}; {@code due}: ticks after the burst, -1 without one; a chunk whose ruins are not known yet is left out. The file is there once it is whole. */
+    /** Rows {@code x z top due}; {@code due}: ticks after the burst, -1 without one. The file is there once it is whole. */
     public static void write(ServerLevel level, ChunkPos at, int radius, Path to) {
         Detonation burst = null;
         for (List<Detonation> all : List.of(NuclearEvents.get(level).past(), NuclearEvents.get(level).detonations())) for (Detonation d : all)
@@ -36,16 +34,7 @@ public final class CityTops {
             ChunkPos pos = new ChunkPos(x, z);
             long due = burst == null ? -1 : ScarQueue.due(burst, pos) - burst.gameTime();
             LevelChunk live = Terrain.inMemory(level, pos.toLong());
-            RuinPlan plan = null;
-            if (burst != null && (live == null || live.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) < burst.id()) && !NuclearWorld.get(level).scars().ruined(burst.id(), pos.toLong())) {
-                plan = NuclearWorld.get(level).prep().arrivedPlan(level, NuclearEvents.get(level), pos.toLong(), level.getGameTime());
-                if (plan == null) continue;
-                live = null;
-            }
-            RuinPlan ruins = plan;
-            DiskShots.Format f = DiskShots.Format.of(level);
-            CompletableFuture<? extends ChunkAccess> chunk = live != null ? CompletableFuture.completedFuture(live)
-                    : DiskShots.readSections(f, pos).thenApply(s -> FarLods.build(f, s, ruins, false, false).copy());
+            CompletableFuture<? extends ChunkAccess> chunk = live != null ? CompletableFuture.completedFuture(live) : FarLods.savedCopy(level, pos.toLong());
             rows.add(chunk.thenApply(c -> c == null ? "" : String.format(Locale.ROOT, "%d %d %d %d%n", pos.x, pos.z, top(c), due)));
         }
         CompletableFuture.allOf(rows.toArray(CompletableFuture[]::new)).thenRun(() -> {

@@ -32,13 +32,14 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -64,6 +65,11 @@ final class LinePlayer {
             throw new IllegalStateException(e);
         }
         new SoakPlayer();
+        Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "Line picture");
+            t.setDaemon(true);
+            return t;
+        }).scheduleWithFixedDelay(LinePlayer::write, 1000, 100, TimeUnit.MILLISECONDS);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn e) -> e.getConnection().channel().pipeline().addBefore("packet_handler", "line_pong", new ChannelInboundHandlerAdapter() {
             @Override
             public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
@@ -96,7 +102,7 @@ final class LinePlayer {
             break;
         }
         if (y + 4 >= 0 && y + 4 < tops.length) tops[y + 4] = top;
-        CHANGED.add(ChunkPos.asLong(x, z));
+        CHANGED.put(ChunkPos.asLong(x, z), System.currentTimeMillis());
         return true;
     }
 
@@ -118,20 +124,21 @@ final class LinePlayer {
         FIRST.putIfAbsent(chunk.getPos().toLong(), top(PICTURE.get(chunk.getPos().toLong())));
     }
 
-    /** Chunks told of since the last tick, and what becomes of them as {@code picture.txt}: a row {@code time x z top} whenever the top of a chunk is another, {@code time x z ahead} for a far chunk sent
-     * before its wave. A chunk comes section by section, so it is looked at once a tick. */
-    private static final Set<Long> CHANGED = ConcurrentHashMap.newKeySet();
+    /** Chunks told of and when, and what becomes of them as {@code picture.txt}: a row {@code time x z top} whenever the top of a chunk is another, {@code time x z ahead} for a far chunk sent
+     * before its wave. A chunk comes section by section, so it is looked at once it
+     * has rested. On a thread of its own: where cores are few the game's stands still for a minute while the line goes on. */
+    private static final Map<Long, Long> CHANGED = new ConcurrentHashMap<>();
     private static final Queue<String> ROWS = new ConcurrentLinkedQueue<>();
     private static final Map<Long, Integer> TOLD = new HashMap<>();
 
     private static void write() {
-        for (Iterator<Long> all = CHANGED.iterator(); all.hasNext(); ) {
-            long c = all.next();
-            all.remove();
+        long now = System.currentTimeMillis();
+        CHANGED.forEach((c, at) -> {
+            if (now - at < 50 || !CHANGED.remove(c, at)) return;
             int top = top(PICTURE.get(c));
             Integer was = TOLD.put(c, top);
-            if (was == null || was != top) ROWS.add(System.currentTimeMillis() + " " + ChunkPos.getX(c) + " " + ChunkPos.getZ(c) + " " + top);
-        }
+            if (was == null || was != top) ROWS.add(at + " " + ChunkPos.getX(c) + " " + ChunkPos.getZ(c) + " " + top);
+        });
         if (ROWS.isEmpty()) return;
         List<String> rows = new ArrayList<>();
         for (String r; (r = ROWS.poll()) != null; ) rows.add(r);
@@ -146,7 +153,6 @@ final class LinePlayer {
 
     /** Of the houses the client has seen (13 blocks and more over the ground), how many stand in the far picture as they were, of those within 1200 blocks of the burst (tools/line.py bursts at multiples of 16384). */
     private void told(ClientTickEvent.Post e) {
-        write();
         if (++ticks % 100 != 0 || Minecraft.getInstance().level == null) return;
         int seen = 0, whole = 0;
         for (var c : FIRST.entrySet()) {

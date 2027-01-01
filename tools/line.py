@@ -9,8 +9,8 @@
 
 A take is the yield in kilotons, or `raid` (Alpha's drones, missiles and rockets on the same city, 106 rounds in 25 s, no nuclear burst), and the players, as many in each take: near (--near blocks from the burst, in the city), far (--far blocks), or near and
 seconds after the burst: jump@6 (2 km away), back@6-40 (the same, and home again), die@6 (stands up 2 km away), out@6-26 (leaves the server, and comes back to the same place); after a colon the rate of their line in Mbit/s (none: as fast as the loopback).
---far-picture: when each house of the city became its ruins in each player's far picture, against the wave; the same city
-falls the same way each time, so a build that does not know its ruins by the end of the take is judged by another's: --ruins <its folder>.
+--far-picture: how many of the city's houses had fallen in each player's far picture, and how long after the wave.
+Counted over all its houses: those whose ruins the server knows by then are the ones it was quick with.
 The rate is held on the server's own packets by the kernel (tc htb, a buffer of 256 KB before the line as a home router has): needs root, or the user and network
 namespace of rigs.md. Clients are whole ones that draw nothing and stand in for Voxy (devtest LinePlayer), 2 GB each. The server's side: devtest LineProbe.
 Everything lands in mod/run/line/<label>. `wait` is how long a ping sent now takes there and back: a game packet waits as long behind what is already sent.
@@ -31,7 +31,6 @@ import soak  # noqa: E402
 
 RAID = (("drone", 30, 60), ("missile", 10, 50), ("rocket", 30, 60), ("loiter", 6, 40), ("rocket", 30, 80))
 LINE = soak.MOD / "run" / "line"
-RUINS = None
 GROUND = json.dumps({"biome": "minecraft:plains", "layers": [{"block": "minecraft:bedrock", "height": 1}, {"block": "minecraft:stone", "height": 120},
                                                                {"block": "minecraft:dirt", "height": 3}, {"block": "minecraft:grass_block", "height": 1}]})
 
@@ -191,41 +190,33 @@ def table(d, take):
 
 
 def far_picture(d, take, marks):
-    """By player: of the houses that fall, when the far picture had them fallen, against the wave. A player who never saw the city is taken for one who knows it from before."""
+    """By player: of all houses of the city, how many had lost 3 blocks of height in the far picture by a time. A player who never saw the city is taken for one who knows it from before."""
     n = take.stem.split("-")[1]
-    known = d if RUINS is None else RUINS
-    if not (known / f"ruins-{n}.txt").exists():
+    if not (d / f"ruins-{n}.txt").exists():
         return
-    read = lambda f: {(x, z): (top, due) for x, z, top, due in (map(int, r.split()) for r in open(f))}  # noqa: E731
-    houses, ruins = read(d / f"houses-{n}.txt"), read(known / f"ruins-{n}.txt")
-    fall = {c: ruins[c] for c in ruins if c in houses and houses[c][0] - ruins[c][0] >= 3}
-    print(f"\n{len(fall)} chunks of the city lose 3 blocks of height or more, of {len(ruins)} whose ruins are known")
-    print("| player | never fell in the far picture | stood up again | after the wave, s: 50 % / 95 % / most | sent ahead of the wave | of these before it |")
-    print("|" + "---|" * 6)
+    read = lambda f: {(x, z): (top, due) for x, z, top, due in (map(int, r.split()) for r in open(d / f))}  # noqa: E731
+    wave = {c: due / 20 for c, (_, due) in read(f"ruins-{n}.txt").items()}
+    houses = {c: top for c, (top, _) in read(f"houses-{n}.txt").items() if top >= 73 and c in wave}
+    print(f"\n{len(houses)} houses in the city")
+    print("| player | fallen in the far picture after 15 s | 30 s | 60 s | at the end | stood up again | after the wave, s: 50 % / 95 % | sent ahead of the wave |")
+    print("|" + "---|" * 8)
     for name, (where, mbit) in zip(marks["names"], marks["who"]):
-        seen, ahead = {}, {}
+        fell, again, ahead = {}, 0, 0
         for row in open(d / f"picture-{name}.txt"):
             t, x, z, top = row.split()
-            c = int(x), int(z)
-            if c not in fall:
+            c, at = (int(x), int(z)), (int(t) - marks["burst"]) / 1000
+            if c not in houses or not 0 < at < (marks["end"] - marks["burst"]) / 1000:
                 continue
-            at = (int(t) - marks["burst"]) / 1000
             if top == "ahead":
-                ahead.setdefault(c, at)
-            else:
-                seen.setdefault(c, []).append((at, int(top)))
-        late, never, again = [], 0, 0
-        for c, (top, due) in fall.items():
-            down = [(at, abs(h - top) <= 1) for at, h in seen.get(c, [])]
-            if not down or not down[-1][1]:
-                never += 1
-                continue
-            again += sum(a[1] and not b[1] for a, b in zip(down, down[1:]))
-            last = max((i + 1 for i, (_, ok) in enumerate(down) if not ok), default=0)
-            late.append(down[last][0] - due / 20)
-        late.sort()
-        of = lambda q: f"{late[min(len(late) - 1, int(len(late) * q))]:.1f}" if late else "-"  # noqa: E731
-        print(f"| {where} {str(mbit) + ' Mbit/s' if mbit else 'fast'} | {never} | {again} | {of(.5)} / {of(.95)} / {of(1)} | {len(ahead)} | {sum(at < fall[c][1] / 20 for c, at in ahead.items())} |")
+                ahead += at < wave[c]
+            elif houses[c] - int(top) >= 3:
+                fell.setdefault(c, at)
+            elif c in fell:
+                again += 1
+        by = lambda s: sum(at <= s for at in fell.values())  # noqa: E731
+        late = sorted(at - wave[c] for c, at in fell.items())
+        of = lambda q: f"{late[int(len(late) * q)]:.1f}" if late else "-"  # noqa: E731
+        print(f"| {where} {str(mbit) + ' Mbit/s' if mbit else 'fast'} | {by(15)} | {by(30)} | {by(60)} | {len(fell)} | {again} | {of(.5)} / {of(.95)} | {ahead} |")
 
 
 def take(text):
@@ -255,9 +246,7 @@ if __name__ == "__main__":
     ap.add_argument("--heap", default="4g")
     ap.add_argument("--label", default="run")
     ap.add_argument("--table", type=pathlib.Path)
-    ap.add_argument("--ruins", type=pathlib.Path)
     a = ap.parse_args()
-    RUINS = a.ruins and a.ruins.resolve()
     if a.table:
         for t in sorted(a.table.glob("take-*.json")):
             table(a.table, t)
