@@ -1,0 +1,385 @@
+package ua.zentix.destruction.law;
+
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import java.util.*;
+
+/**
+ * Forces and moments through the joints of blocks, followed in time. A block is rigid and has its own mass; each face two blocks share is four small springs at its corners. Every spring holds its strength while it is
+ * drawn out and loses it along the way ({@link #TAIL}), so breaking costs work and nothing snaps; pressed it bears until it crushes; it rubs by what presses it. Strength, and how far a joint opens, are the
+ * material's own numbers ({@code bend}, {@code thickness}, {@code turn}), no table of this law.
+ * <p>
+ * The same blocks for every order, turn, mirror and shift, bit by bit: what the joints give a block is added in whole numbers, and inside a joint only sums are used that do not know left from right.
+ */
+public class Bear {
+    static final double G = 9.81, RUB = .6;
+    /** Stiffness of a joint over the mass of its lighter block, 1/s2. It sets the step: a wave from block to block is followed. Real walls are stiffer by hundreds; what bears does not hang on it once joints give. */
+    static double STIFF = num("stiff", 1e5);
+    /** The step, s: whole steps in a tick. */
+    static double STEP = num("step", .001);
+    /** Share of the way a joint opens before its strength begins to go. */
+    static double TAIL = num("tail", .5);
+    /** What a joint bears beside its material: this many times what it bore when it was found standing. */
+    static double PROOF = num("proof", 2.4);
+    /** What dies away: of all motion, 1/s; of what rings between two blocks, s. */
+    static double CALM = num("calm", 4), RING = num("ring", 2e-4);
+    /** All strengths and all ways, for looking at how much hangs on them. */
+    static double STRONG = num("strong", 1), WAY = num("way", 1);
+    /** Crush over pull (est.: a brick wall of 0.25 m, 0.9 MN a metre). */
+    static final double CRUSH = 25;
+    static final double QUANT = 1 << 20;
+
+    static double num(String k, double d) { return Double.parseDouble(System.getProperty(k, "" + d)); }
+
+    public final double dt;
+    public final int n, m;
+    public final int[] x, y, z;
+    public final Stuff[] stuff;
+    public final double[] mass, q, v;
+    /** Outer force on each block, N, by axis. */
+    public final double[] outer;
+    public final boolean[] here;
+    /** Ground, or a shake of it: how fast it moves, added as weight by whoever shakes. */
+    public double shakeX, shakeZ;
+    final long[] sum;
+    final int[] a, b, kind;
+    final boolean[] on;
+    final int[] first, adj;
+    /** By joint: stiffness of one corner along and across, strength of one corner in pull, cohesion, crush; way. */
+    final double[] kn, ks, way;
+    /** By corner: strengths with what was proven; what it was drawn out to, crushed to, slid (3), how much of it is spent. */
+    final double[] pull, hold, crush, set, pressed, slid, spent;
+    final int[] body;
+    /** Largest part of what hung in the air: its blocks are held by the place. */
+    final boolean[] held;
+    public final List<Integer> fell = new ArrayList<>();
+    public double time, last;
+    public long steps;
+    boolean dirty = true;
+    int walks;
+
+    // ---- shapes of a joint: normal, and its four corners from the middle of the face ----
+    static final double R2 = Math.sqrt(.5);
+    static final int[][] WAYS = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, 1, 0}, {1, -1, 0}, {0, 1, 1}, {0, 1, -1}, {1, 0, 1}, {1, 0, -1}};
+    static final double[][] N = new double[9][3], AT = new double[9][12];
+    static {
+        for (int k = 0; k < 9; k++) {
+            int[] w = WAYS[k];
+            double s = k < 3 ? 1 : R2;
+            for (int i = 0; i < 3; i++) N[k][i] = w[i] * s;
+            double[] t = new double[3], u = new double[3];
+            if (k < 3) { t[(k + 1) % 3] = .5; u[(k + 2) % 3] = .5; }
+            else {
+                // along the edge half a block each way, across it a quarter
+                int along = w[0] == 0 ? 0 : w[1] == 0 ? 1 : 2;
+                t[along] = .5;
+                int p = along == 0 ? 1 : 0, r = along == 2 ? 1 : 2;
+                u[p] = .25 * s * w[p]; u[r] = -.25 * s * w[r];
+            }
+            for (int c = 0; c < 4; c++) for (int i = 0; i < 3; i++) AT[k][3 * c + i] = (c == 0 || c == 2 ? t[i] : -t[i]) + (c == 0 || c == 3 ? u[i] : -u[i]);
+        }
+        // corners 0 and 1 lie across from each other, and 2 and 3: (0 + 1) + (2 + 3) is the same sum whichever side is called first
+    }
+
+    static boolean part(Stuff s) { return s != null && s.form() != Stuff.Form.VOID && s.form() != Stuff.Form.CROWN && !(s.form() == Stuff.Form.LOOSE && s.hold().weight() == 0); }
+
+    /** N that one whole face bears in pull: two times the moment the element of this block bears, for the moment works on a lever of a block. */
+    static double strength(Stuff s) {
+        if (s.form() == Stuff.Form.FIRM) return 1e9;
+        if (s.form() == Stuff.Form.LOOSE) return 2000;
+        return 2 * s.bend() * s.thickness() * s.thickness() / 6;
+    }
+    /** m that a corner opens until it is lost: the turn of the element at its hold, over a block; brittle ones lean on their own thickness over a span of four. */
+    static double opens(Stuff s) { return Math.max(s.turn(), s.form() == Stuff.Form.PANE ? .03 : Math.min(.3, s.thickness()) / 4); }
+
+    public Bear(Cells c, List<int[]> at) { this(c, at, STEP); }
+    public Bear(Cells c, List<int[]> at, double dt) {
+        this.dt = dt;
+        List<int[]> in = new ArrayList<>();
+        for (int[] p : at) if (part(c.at(p[0], p[1], p[2]))) in.add(p);
+        in.sort(Comparator.<int[]>comparingInt(p -> p[1]).thenComparingInt(p -> p[0]).thenComparingInt(p -> p[2]));
+        n = in.size();
+        x = new int[n]; y = new int[n]; z = new int[n]; stuff = new Stuff[n]; mass = new double[n]; here = new boolean[n]; held = new boolean[n];
+        Arrays.fill(here, true);
+        q = new double[6 * n]; v = new double[6 * n]; outer = new double[3 * n]; sum = new long[6 * n];
+        Long2IntOpenHashMap who = new Long2IntOpenHashMap(n);
+        who.defaultReturnValue(-1);
+        for (int i = 0; i < n; i++) {
+            int[] p = in.get(i);
+            x[i] = p[0]; y[i] = p[1]; z[i] = p[2]; stuff[i] = c.at(p[0], p[1], p[2]); mass[i] = Math.max(5, stuff[i].mass());
+            who.put(Town.key(p[0], p[1], p[2]), i);
+        }
+        int[] ja = new int[9 * n], jb = new int[9 * n], jk = new int[9 * n];
+        int e = 0;
+        for (int i = 0; i < n; i++) {
+            if (y[i] == 0) { ja[e] = -1; jb[e] = i; jk[e++] = 1; }
+            for (int k = 0; k < 9; k++) {
+                int[] w = WAYS[k];
+                int j = who.get(Town.key(x[i] + w[0], y[i] + w[1], z[i] + w[2]));
+                if (j < 0) continue;
+                if (k > 2) {
+                    boolean faced = false;
+                    for (int q = 0; q < 3; q++) if (w[q] != 0 && who.get(Town.key(x[i] + (q == 0 ? w[0] : 0), y[i] + (q == 1 ? w[1] : 0), z[i] + (q == 2 ? w[2] : 0))) >= 0) faced = true;
+                    if (faced) continue;
+                }
+                ja[e] = i; jb[e] = j; jk[e++] = k;
+            }
+        }
+        m = e;
+        a = Arrays.copyOf(ja, m); b = Arrays.copyOf(jb, m); kind = Arrays.copyOf(jk, m);
+        on = new boolean[m];
+        Arrays.fill(on, true);
+        kn = new double[m]; ks = new double[m]; way = new double[m];
+        pull = new double[4 * m]; hold = new double[4 * m]; crush = new double[4 * m]; set = new double[4 * m]; pressed = new double[4 * m]; slid = new double[12 * m]; spent = new double[4 * m];
+        first = new int[n + 1];
+        for (int k = 0; k < m; k++) { if (a[k] >= 0) first[a[k] + 1]++; first[b[k] + 1]++; }
+        for (int i = 0; i < n; i++) first[i + 1] += first[i];
+        adj = new int[first[n]];
+        int[] f = first.clone();
+        for (int k = 0; k < m; k++) { if (a[k] >= 0) adj[f[a[k]]++] = k; adj[f[b[k]]++] = k; }
+        for (int k = 0; k < m; k++) {
+            Stuff t = stuff[b[k]], s = a[k] < 0 ? t : stuff[a[k]];
+            double part = kind[k] < 3 ? 1 : .5, kg = Math.min(mass[b[k]], a[k] < 0 ? 1e9 : mass[a[k]]);
+            kn[k] = STIFF * kg * part / 4; ks[k] = .4 * kn[k];
+            double p = Math.min(strength(s), strength(t)) * STRONG * part / 4;
+            way[k] = Math.min(opens(s), opens(t)) * WAY;
+            for (int c4 = 4 * k; c4 < 4 * k + 4; c4++) { pull[c4] = p; hold[c4] = p; crush[c4] = CRUSH * p; }
+        }
+        // what has no way to the ground as found is held by its place
+        body = new int[n];
+        int[] up = parts();
+        boolean[] stands = new boolean[n];
+        for (int k = 0; k < m; k++) if (a[k] < 0) stands[root(up, b[k])] = true;
+        for (int i = 0; i < n; i++) { int r = root(up, i); body[i] = stands[r] ? -1 : r; held[i] = !stands[r]; }
+        rest();
+    }
+
+    // ---- at rest, as found ----
+
+    /** How all sags under its weight, everything whole: conjugate gradients, added in whole numbers so that no order shows. Then what each corner bears is proven. */
+    private void rest() {
+        double[] f = new double[6 * n], r, s, p, ap = new double[6 * n], d = new double[6 * n];
+        for (int i = 0; i < n; i++) f[6 * i + 1] = -mass[i] * G;
+        long[] dl = new long[2 * n];
+        for (int k = 0; k < m; k++) for (int i : new int[]{a[k], b[k]}) if (i >= 0) {
+            dl[2 * i] += (long) (4 * (kn[k] + 2 * ks[k]) / 3 * QUANT);
+            dl[2 * i + 1] += (long) ((kn[k] + 2 * ks[k]) * QUANT);
+        }
+        for (int i = 0; i < n; i++) { if (held[i]) dl[2 * i] += (long) (4 * STIFF * mass[i] * QUANT); for (int k = 0; k < 6; k++) d[6 * i + k] = QUANT / Math.max(1, dl[2 * i + (k < 3 ? 0 : 1)]); }
+        r = f.clone(); s = new double[6 * n]; p = new double[6 * n];
+        double rz = 0, begun = 0;
+        for (walks = 0; walks < 6000; walks++) {
+            for (int i = 0; i < 6 * n; i++) s[i] = d[i] * r[i];
+            double now = dot(r, s);
+            if (walks == 0) begun = now;
+            if (!(now > begun * 1e-12)) break;
+            double be = walks == 0 ? 0 : now / rz;
+            rz = now;
+            for (int i = 0; i < 6 * n; i++) p[i] = s[i] + be * p[i];
+            stiff(p, ap);
+            double al = rz / dot(p, ap);
+            for (int i = 0; i < 6 * n; i++) { q[i] += al * p[i]; r[i] -= al * ap[i]; }
+        }
+        double[] w = new double[16];
+        for (int k = 0; k < m; k++) {
+            open(k, q, w);
+            for (int c = 0; c < 4; c++) {
+                double t = kn[k] * w[4 * c], sh = ks[k] * Math.sqrt(w[4 * c + 1] * w[4 * c + 1] + w[4 * c + 3] * w[4 * c + 3] + w[4 * c + 2] * w[4 * c + 2]);
+                if (t > 0) pull[4 * k + c] += PROOF * t; else crush[4 * k + c] -= PROOF * t;
+                hold[4 * k + c] += PROOF * sh;
+            }
+        }
+    }
+
+    static double dot(double[] p, double[] r) {
+        double top = 0;
+        for (int i = 0; i < p.length; i++) top = Math.max(top, Math.abs(p[i] * r[i]));
+        if (top == 0) return 0;
+        double s = Math.scalb(1.0, 40 - Math.getExponent(top));
+        long l = 0;
+        for (int i = 0; i < p.length; i++) l += (long) (p[i] * r[i] * s);
+        return l / s;
+    }
+
+    private void stiff(double[] p, double[] to) {
+        double top = 0;
+        for (double d : p) top = Math.max(top, Math.abs(d));
+        double s = top == 0 ? 1 : Math.scalb(1.0, 24 - Math.getExponent(top));
+        Arrays.fill(sum, 0);
+        double[] w = new double[16], f = new double[12];
+        for (int k = 0; k < m; k++) {
+            open(k, p, w);
+            double[] nn = N[kind[k]];
+            for (int c = 0; c < 4; c++) for (int i = 0; i < 3; i++) f[3 * c + i] = kn[k] * w[4 * c] * nn[i] + ks[k] * w[4 * c + 1 + i];
+            give(k, f, null, s);
+        }
+        for (int i = 0; i < 6 * n; i++) to[i] = -sum[i] / s;
+        for (int i = 0; i < n; i++) if (held[i]) for (int k = 0; k < 3; k++) to[6 * i + k] += 4 * STIFF * mass[i] * p[6 * i + k];
+    }
+
+    /** How the four corners of a joint stand apart: along its normal, then the rest as a vector. */
+    private void open(int k, double[] q, double[] w) {
+        double[] nn = N[kind[k]], at = AT[kind[k]];
+        double nx = nn[0], ny = nn[1], nz = nn[2], l = kind[k] < 3 ? .5 : R2, hx = nx * l, hy = ny * l, hz = nz * l;
+        int j = 6 * b[k], i = 6 * a[k];
+        double bx = q[j + 3], by = q[j + 4], bz = q[j + 5];
+        double dx = q[j] - (by * hz - bz * hy), dy = q[j + 1] - (bz * hx - bx * hz), dz = q[j + 2] - (bx * hy - by * hx), ox = bx, oy = by, oz = bz;
+        if (i >= 0) {
+            double ax = q[i + 3], ay = q[i + 4], az = q[i + 5];
+            dx -= q[i] + (ay * hz - az * hy); dy -= q[i + 1] + (az * hx - ax * hz); dz -= q[i + 2] + (ax * hy - ay * hx);
+            ox -= ax; oy -= ay; oz -= az;
+        }
+        for (int c = 0; c < 4; c++) {
+            double rx = at[3 * c], ry = at[3 * c + 1], rz = at[3 * c + 2];
+            double ex = dx + (oy * rz - oz * ry), ey = dy + (oz * rx - ox * rz), ez = dz + (ox * ry - oy * rx);
+            double o = (ex * nx + ez * nz) + ey * ny;
+            w[4 * c] = o; w[4 * c + 1] = ex - o * nx; w[4 * c + 2] = ey - o * ny; w[4 * c + 3] = ez - o * nz;
+        }
+    }
+
+    /** Hands the forces at four corners to the two blocks. {@code q}: where the blocks have turned to, so that weight over a leaning wall tips it. */
+    private void give(int k, double[] f, double[] q, double s) {
+        double[] nn = N[kind[k]], at = AT[kind[k]];
+        double l = kind[k] < 3 ? .5 : R2, hx = nn[0] * l, hy = nn[1] * l, hz = nn[2] * l;
+        double fx = f[0] + f[3] + (f[6] + f[9]), fy = f[1] + f[4] + (f[7] + f[10]), fz = f[2] + f[5] + (f[8] + f[11]);
+        double tx = t(at, f, 0, 1, 2), ty = t(at, f, 1, 2, 0), tz = t(at, f, 2, 0, 1);
+        int i = 6 * a[k], j = 6 * b[k];
+        if (i >= 0) put(i, 1, hx, hy, hz, fx, fy, fz, tx, ty, tz, q, s);
+        put(j, -1, -hx, -hy, -hz, fx, fy, fz, tx, ty, tz, q, s);
+    }
+
+    private static double t(double[] at, double[] f, int o, int p, int r) {
+        return (at[p] * f[r] - at[r] * f[p]) + (at[3 + p] * f[3 + r] - at[3 + r] * f[3 + p]) + ((at[6 + p] * f[6 + r] - at[6 + r] * f[6 + p]) + (at[9 + p] * f[9 + r] - at[9 + r] * f[9 + p]));
+    }
+
+    private void put(int i, double sg, double hx, double hy, double hz, double fx, double fy, double fz, double tx, double ty, double tz, double[] q, double s) {
+        double rx = hx, ry = hy, rz = hz;
+        if (q != null) {
+            double ox = q[i + 3], oy = q[i + 4], oz = q[i + 5];
+            rx += oy * hz - oz * hy; ry += oz * hx - ox * hz; rz += ox * hy - oy * hx;
+        }
+        double g = sg * s;
+        sum[i] += (long) (fx * g); sum[i + 1] += (long) (fy * g); sum[i + 2] += (long) (fz * g);
+        sum[i + 3] += (long) ((tx + (ry * fz - rz * fy)) * g); sum[i + 4] += (long) ((ty + (rz * fx - rx * fz)) * g); sum[i + 5] += (long) ((tz + (rx * fy - ry * fx)) * g);
+    }
+
+    // ---- in time ----
+
+    private final double[] w = new double[16], wv = new double[16], f = new double[12];
+
+    public void step() {
+        Arrays.fill(sum, 0);
+        for (int k = 0; k < m; k++) if (on[k]) joint(k);
+        double keep = 1 - CALM * dt, unit = 1 / QUANT;
+        for (int i = 0; i < n; i++) {
+            if (!here[i]) continue;
+            int j = 6 * i;
+            double h = dt / mass[i], t = 6 * h * unit;
+            double fx = sum[j] * unit + outer[3 * i] + shakeX * mass[i], fy = sum[j + 1] * unit + outer[3 * i + 1] - mass[i] * G, fz = sum[j + 2] * unit + outer[3 * i + 2] + shakeZ * mass[i];
+            if (held[i]) { double kk = 4 * STIFF * mass[i]; fx -= kk * q[j]; fy -= kk * q[j + 1]; fz -= kk * q[j + 2]; }
+            v[j] = v[j] * keep + h * fx; v[j + 1] = v[j + 1] * keep + h * fy; v[j + 2] = v[j + 2] * keep + h * fz;
+            v[j + 3] = v[j + 3] * keep + t * sum[j + 3]; v[j + 4] = v[j + 4] * keep + t * sum[j + 4]; v[j + 5] = v[j + 5] * keep + t * sum[j + 5];
+            for (int c = j; c < j + 6; c++) q[c] += dt * v[c];
+        }
+        steps++;
+        time = steps * dt;
+    }
+
+    /** From here the faces are off each other for good: slid by half a block, or turned so far that they no longer face. */
+    static final double OFF = .5, TURNED = .35, GAP = .02;
+
+    private void joint(int k) {
+        open(k, q, w);
+        open(k, v, wv);
+        double[] nn = N[kind[k]];
+        double sn = kn[k], ss = ks[k], lost = way[k];
+        boolean any = false;
+        for (int c = 0; c < 4; c++) {
+            int i = 4 * k + c, j = 12 * k + 3 * c, o = 4 * c;
+            double at = w[o] + RING * wv[o], d = spent[i], left = d <= TAIL ? 1 : d >= 1 ? 0 : (1 - d) / (1 - TAIL), t;
+            if (at < 0) {
+                t = sn * (at - pressed[i]);
+                if (t > 0) t = 0;
+                else if (t < -crush[i]) { t = -crush[i]; double to = at + crush[i] / sn; d += (pressed[i] - to) / .25; pressed[i] = to; }
+            } else {
+                t = sn * (at - set[i]);
+                double most = pull[i] * left;
+                if (t < 0 || d >= 1) t = 0;
+                else if (t > most) { t = most; double to = at - most / sn; d += (to - set[i]) / lost; set[i] = to; }
+            }
+            double px = w[o + 1] + RING * wv[o + 1] - slid[j], py = w[o + 2] + RING * wv[o + 2] - slid[j + 1], pz = w[o + 3] + RING * wv[o + 3] - slid[j + 2];
+            double far = Math.sqrt((px * px + pz * pz) + py * py), most = hold[i] * left + (t < 0 ? -RUB * t : 0), g = ss;
+            if (ss * far > most) {
+                g = most / far;
+                double go = 1 - g / ss;
+                slid[j] += go * px; slid[j + 1] += go * py; slid[j + 2] += go * pz;
+                d += go * far / lost;
+            }
+            if (d > spent[i]) spent[i] = Math.min(1, d);
+            if (d < 1 || w[o] < GAP) any = true;
+            f[3 * c] = t * nn[0] + g * px; f[3 * c + 1] = t * nn[1] + g * py; f[3 * c + 2] = t * nn[2] + g * pz;
+        }
+        int j = 6 * b[k], i = 6 * a[k];
+        double ox = q[j + 3], oy = q[j + 4], oz = q[j + 5], sx = slid[12 * k], sy = slid[12 * k + 1], sz = slid[12 * k + 2];
+        if (i >= 0) { ox -= q[i + 3]; oy -= q[i + 4]; oz -= q[i + 5]; }
+        if (!any || (ox * ox + oz * oz) + oy * oy > TURNED * TURNED || (sx * sx + sz * sz) + sy * sy > OFF * OFF) { on[k] = false; dirty = true; return; }
+        give(k, f, q, QUANT);
+    }
+
+    // ---- what hangs on nothing ----
+
+    private int[] parts() {
+        int[] up = new int[n];
+        for (int i = 0; i < n; i++) up[i] = i;
+        for (int k = 0; k < m; k++) if (on[k] && a[k] >= 0) { int i = root(up, a[k]), j = root(up, b[k]); if (i != j) up[Math.max(i, j)] = Math.min(i, j); }
+        return up;
+    }
+    private static int root(int[] up, int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
+
+    public void take(int i) {
+        here[i] = false;
+        for (int c = first[i]; c < first[i + 1]; c++) on[adj[c]] = false;
+        dirty = true;
+        last = time;
+    }
+
+    public int at(int px, int py, int pz) { for (int i = 0; i < n; i++) if (x[i] == px && y[i] == py && z[i] == pz) return i; return -1; }
+
+    /** What has no way to the ground is let go. A hold in the air stays with the larger part. */
+    public void release() {
+        if (!dirty) return;
+        dirty = false;
+        int[] up = parts(), many = new int[n], low = new int[n];
+        boolean[] stands = new boolean[n];
+        Arrays.fill(low, Integer.MAX_VALUE);
+        for (int i = 0; i < n; i++) if (here[i]) { int r = root(up, i); many[r]++; low[r] = Math.min(low[r], y[i]); }
+        for (int k = 0; k < m; k++) if (on[k] && a[k] < 0) stands[root(up, b[k])] = true;
+        Map<Integer, Integer> keeps = new TreeMap<>();
+        for (int i = 0; i < n; i++) if (here[i] && body[i] >= 0) keeps.merge(body[i], root(up, i), (p, r) -> many[r] > many[p] || many[r] == many[p] && low[r] < low[p] ? r : p);
+        for (int i = 0; i < n; i++) if (here[i]) {
+            int r = root(up, i);
+            held[i] = body[i] >= 0 && keeps.get(body[i]) == r;
+            if (!stands[r] && !held[i]) { fell.add(i); take(i); }
+        }
+        dirty = false;
+    }
+
+    /** Until nothing has given for {@code quiet} s, or so long in all. */
+    public void run(double quiet, double most) {
+        while (time < most && time - last < quiet) turn();
+        release();
+    }
+
+    /** A step, and two hundred times a second a look at what hangs on nothing and whether anything still moves. */
+    public void turn() {
+        long look = Math.max(1, Math.round(.005 / dt));
+        if (steps % look == 0) {
+            release();
+            for (int i = 0; i < n; i++) if (here[i] && (Math.abs(v[6 * i]) > STILL || Math.abs(v[6 * i + 1]) > STILL || Math.abs(v[6 * i + 2]) > STILL)) { last = time; break; }
+        }
+        step();
+    }
+    /** m/s: what moves slower for half a second has come to rest. */
+    static final double STILL = .002;
+
+    public Set<Long> lost() { Set<Long> s = new HashSet<>(); for (int i : fell) s.add(Town.key(x[i], y[i], z[i])); return s; }
+}
