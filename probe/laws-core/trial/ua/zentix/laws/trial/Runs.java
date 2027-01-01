@@ -53,6 +53,14 @@ final class Runs {
         }
     }
 
+    /** One thread that keeps up with the world but for a few ticks now and then. */
+    static void keeping(Game g, Random r) {
+        while (!g.over()) {
+            g.tick();
+            if (r.nextInt(5) > 2) while (g.engine.work()) { }
+        }
+    }
+
     /** Workers of their own beside the world's thread, whose tick takes so many microseconds. */
     static void threads(Game g, int threads, long tick) throws Exception {
         boolean[] over = {false};

@@ -2,7 +2,7 @@ package ua.zentix.laws.trial;
 import ua.zentix.laws.core.*;
 import ua.zentix.laws.here.*;
 import java.util.*;
-/** A look at the plain runs, and one mixed run of each. Args: first and last town; -1 to -7 the cases, -8 the street. */
+/** A look at the plain runs, and one mixed run of each. Args: first and last town; -1 to -8 the cases, -9 the street. */
 final class First {
     public static void main(String[] a) {
         for (int k = Integer.parseInt(a[0]); k <= Integer.parseInt(a[1]); k++) {

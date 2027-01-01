@@ -3,8 +3,8 @@ package ua.zentix.laws.core;
 import java.util.*;
 
 /**
- * When land may go on. For each chunk: the earliest tick at which anything that is not done yet could still come to it. What is below that is settled for ever, for this tick only ever moves on; so an old look is only too careful, and a new one is
- * taken when there is nothing else to do.
+ * When land may go on. For each chunk: the earliest tick at which anything that is not done yet could still come to it. What is below that is settled for ever, for this tick only ever moves on, but for what the world says later ({@link #told}); so an
+ * old look is only too careful, and a new one is taken when there is nothing else to do.
  * <p>Nothing goes faster than {@link #SPEED} over open ground. Through a chunk with something at its edge, and through land nobody has read, it may go at once. And nothing comes farther than what set it off can send it, unless it meets a store or
  * land nobody has read on its way.
  */
@@ -12,7 +12,7 @@ public final class Wait {
     /** Blocks a tick, 400 m/s. */
     static final double SPEED = 20;
     /** For the controls of the trial: what happens without a part of the rule. */
-    public enum Rule { ALL, NONE, STRAIGHT, UNREAD_IS_HARMLESS, SLOW_IS_DONE, NO_LEAVE }
+    public enum Rule { ALL, NONE, STRAIGHT, UNREAD_IS_HARMLESS, SLOW_IS_DONE, OLD_LOOK_HOLDS, NO_LEAVE }
 
     /** What is not done: where, when at the earliest, how far what it sets off can go, how far ahead of SPEED. */
     record Undone(long chunk, long tick, double range, double head) {}
@@ -29,8 +29,12 @@ public final class Wait {
 
     Wait(Laws laws, Rule rule) { this.laws = laws; this.rule = rule; }
 
+    /** The tick of the first thing that was given, or changed by the game, since the last look: that look cannot have known what comes of it. */
+    private volatile long news = Long.MAX_VALUE;
+    void told(long tick) { if (rule != Rule.OLD_LOOK_HOLDS) news = Math.min(news, tick); }
+
     /** Whether all that could come to this chunk by that tick has come. */
-    boolean settled(long chunk, long tick) { return rule == Rule.NONE || soonest.getOrDefault(chunk, others) > tick; }
+    boolean settled(long chunk, long tick) { return rule == Rule.NONE || tick <= news && soonest.getOrDefault(chunk, others) > tick; }
 
     /** Which land is beside which: for as long as no land is read anew or let go. */
     void land(Collection<Long> pages) {
@@ -87,6 +91,7 @@ public final class Wait {
         number.forEach((c, i) -> s.put(c, tick(at[i])));
         others = tick(at[away]);
         soonest = s;
+        news = Long.MAX_VALUE;
     }
     private static long tick(double at) { return at == Double.MAX_VALUE ? Long.MAX_VALUE : (long) Math.floor(at / SPEED); }
 

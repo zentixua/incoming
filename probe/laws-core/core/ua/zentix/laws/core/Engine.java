@@ -52,8 +52,8 @@ public final class Engine {
     public synchronized void hear(Line line) {
         long z = System.nanoTime(), now = world + 1;
         switch (line) {
-            case Line.Give(long in, Mail m) -> post(now + in, m);
-            case Line.Set(long at, short was, long to, long saved) -> { recent.add(new Change(now, at, was, (short) to)); change(now, at, (short) to); }
+            case Line.Give(long in, Mail m) -> { post(now + in, m); wait.told(now + in); }
+            case Line.Set(long at, short was, long to, long saved) -> { recent.add(new Change(now, at, was, (short) to)); change(now, at, (short) to); wait.told(now); }
             case Line.Present(long c, boolean is) -> present.computeIfAbsent(c, k -> new TreeMap<>()).put(now, is);
             case Line.Land l -> land(l);
             case Line.Answer(long d, long at, boolean k) -> { answers.computeIfAbsent(d, x -> new HashMap<>()).put(at, k); asked.remove(new Ask(d, at)); }

@@ -30,6 +30,13 @@ final class Trials {
         return g;
     }
 
+    /** One thread that keeps up with the world but for a few ticks now and then; guards and disk answer at once. */
+    private static Game keeping(Scene s, long seed, Wait.Rule rule) {
+        Game g = new Game(s, new Game.Ways(seed, 0, 0, .05, .03, 1 << 30, false), new Here(), engine(rule, 4 * seed), new Drive());
+        Runs.keeping(g, new Random(seed));
+        return g;
+    }
+
     public static void main(String[] a) throws Exception {
         int from = Integer.parseInt(a[1]), to = Integer.parseInt(a[2]), many = a.length > 3 && !a[0].equals("control") ? Integer.parseInt(a[3]) : 0;
         if (a[0].equals("control")) { for (int t = from; t < to; t++) control(Scene.of(t, 0, 0), a[3]); return; }
@@ -38,6 +45,7 @@ final class Trials {
             Runs.End want = Runs.end(Runs.settle(s));
             switch (a[0]) {
                 case "order" -> { for (int k = 0; k < many; k++) say(s.name + " seed " + k, mixed(s, k, Wait.Rule.ALL, 40, 30, k % 2 == 0), want); }
+                case "keeping" -> { for (int k = 0; k < many; k++) say(s.name + " seed " + k, keeping(s, k, Wait.Rule.ALL), want); }
                 case "moved" -> { for (int[] d : new int[][]{{5, 11}, {-1000003, 777}}) { Scene m = Scene.of(t, d[0], d[1]); Runs.settle(m); say(s.name + " moved " + d[0], mixed(m, t & 3, Wait.Rule.ALL, 9, 9, false), want); } }
                 case "threads" -> { for (int n : new int[]{1, 2, 4, 8}) { Engine e = engine(Wait.Rule.ALL, n); Game g = new Game(s, new Game.Ways(n, 10, 10, .05, .03, 200, false), new Here(), e, new Drive()); Runs.threads(g, n, n % 3 * 500); say(s.name + " threads " + n, g, want); } }
                 default -> throw new IllegalArgumentException(a[0]);
@@ -50,10 +58,11 @@ final class Trials {
     private static void control(Scene s, String rules) {
         Runs.End want = Runs.end(Runs.settle(s));
         for (String w : rules.split(",")) {
-            int n = 0;
+            boolean keeps = w.equals("OLD_LOOK_HOLDS");
+            int n = 0, runs = keeps ? 60 : 8;
             String first = "";
-            for (int k = 0; k < 8; k++) { String d; try { d = Runs.end(mixed(s, k, Wait.Rule.valueOf(w), 20, 20, k % 2 == 0)).against(want); } catch (RuntimeException e) { d = e.toString(); } if (d != null && n++ == 0) first = d.lines().findFirst().orElse(""); }
-            System.out.printf("CONTROL %s, %s: noticed in %d of 8 runs %s%n", w, s.name, n, first);
+            for (int k = 0; k < runs; k++) { String d; try { d = Runs.end(keeps ? keeping(s, k, Wait.Rule.valueOf(w)) : mixed(s, k, Wait.Rule.valueOf(w), 20, 20, k % 2 == 0)).against(want); } catch (RuntimeException e) { d = e.toString(); } if (d != null && n++ == 0) first = d.lines().findFirst().orElse(""); }
+            System.out.printf("CONTROL %s, %s: noticed in %d of %d runs %s%n", w, s.name, n, runs, first);
         }
     }
 }
