@@ -1,1 +1,1 @@
-242 buildings and events, each laid in 23 other ways and shuffled: 5566 runs, 0 differ; 921564 blocks lost in all
+242 buildings and events, each laid in 23 other ways and shuffled: 5566 runs, 0 differ; 924347 blocks lost in all

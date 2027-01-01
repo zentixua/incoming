@@ -1,16 +1,16 @@
-[64, 0, 64, 74, 2, 74] Frame: 120488 blocks looked at, falls 2554, 743 ms (604 to look), 3 steps
-[32, 0, 32, 44, 2, 32] Frame: 120135 blocks looked at, falls 0, 431 ms (389 to look), 2 steps
-[56, -5, 56, 66, -1, 66] Frame: 120192 blocks looked at, falls 405, 1037 ms (385 to look), 21 steps
-[64, 0, 64, 94, 2, 84] Frame: 120099 blocks looked at, falls 24602, 513 ms (391 to look), 4 steps
-[64, 0, 64, 74, 2, 74] look 1000:  554494 blocks, lost   1181, off the whole by 0; 3272 ms (1431 as found), 338 MB in all, 2 times round
-[64, 0, 64, 74, 2, 74] look   32:  111090 blocks, lost   1181, off the whole by 0; 365 ms (164 as found), 70 MB in all, 2 times round
-[64, 0, 64, 74, 2, 74] look   16:   39112 blocks, lost   1181, off the whole by 0; 109 ms (50 as found), 23 MB in all, 2 times round
-[32, 0, 32, 44, 2, 32] look 1000:  554494 blocks, lost     39, off the whole by 0; 2321 ms (1317 as found), 307 MB in all, 1 times round
-[32, 0, 32, 44, 2, 32] look   32:   93714 blocks, lost     39, off the whole by 0; 224 ms (131 as found), 49 MB in all, 1 times round
-[32, 0, 32, 44, 2, 32] look   16:   24771 blocks, lost     39, off the whole by 0; 52 ms (31 as found), 13 MB in all, 1 times round
-[56, -5, 56, 66, -1, 66] look 1000:  554494 blocks, lost    342, off the whole by 0; 3168 ms (1327 as found), 338 MB in all, 2 times round
-[56, -5, 56, 66, -1, 66] look   32:  108997 blocks, lost    342, off the whole by 0; 360 ms (161 as found), 69 MB in all, 2 times round
-[56, -5, 56, 66, -1, 66] look   16:   34234 blocks, lost    342, off the whole by 0; 97 ms (43 as found), 21 MB in all, 2 times round
-[64, 0, 64, 94, 2, 84] look 1000:  554494 blocks, lost  13135, off the whole by 0; 3167 ms (1316 as found), 338 MB in all, 2 times round
-[64, 0, 64, 94, 2, 84] look   32:  163034 blocks, lost  13135, off the whole by 0; 573 ms (254 as found), 97 MB in all, 2 times round
-[64, 0, 64, 94, 2, 84] look   16:   70945 blocks, lost  13135, off the whole by 0; 211 ms (105 as found), 43 MB in all, 2 times round
+[64, 0, 64, 74, 2, 74] Frame: 120488 blocks looked at, falls 2554, 1378 ms (974 to look), 3 steps
+[32, 0, 32, 44, 2, 32] Frame: 120135 blocks looked at, falls 0, 747 ms (698 to look), 2 steps
+[56, -5, 56, 66, -1, 66] Frame: 120192 blocks looked at, falls 405, 1111 ms (427 to look), 21 steps
+[64, 0, 64, 94, 2, 84] Frame: 120099 blocks looked at, falls 24602, 505 ms (385 to look), 4 steps
+[64, 0, 64, 74, 2, 74] look 1000:  554494 blocks, lost   1181, off the whole by 0; 3686 ms (1571 as found), 351 MB in all, 2 times round
+[64, 0, 64, 74, 2, 74] look   32:  111090 blocks, lost   1181, off the whole by 0; 423 ms (186 as found), 72 MB in all, 2 times round
+[64, 0, 64, 74, 2, 74] look   16:   39112 blocks, lost   1181, off the whole by 0; 119 ms (54 as found), 24 MB in all, 2 times round
+[32, 0, 32, 44, 2, 32] look 1000:  554494 blocks, lost     39, off the whole by 0; 2493 ms (1363 as found), 319 MB in all, 1 times round
+[32, 0, 32, 44, 2, 32] look   32:   93714 blocks, lost     39, off the whole by 0; 241 ms (137 as found), 52 MB in all, 1 times round
+[32, 0, 32, 44, 2, 32] look   16:   24771 blocks, lost     39, off the whole by 0; 58 ms (35 as found), 13 MB in all, 1 times round
+[56, -5, 56, 66, -1, 66] look 1000:  554494 blocks, lost    341, off the whole by 0; 3562 ms (1473 as found), 351 MB in all, 2 times round
+[56, -5, 56, 66, -1, 66] look   32:  108997 blocks, lost    341, off the whole by 0; 464 ms (238 as found), 71 MB in all, 2 times round
+[56, -5, 56, 66, -1, 66] look   16:   34234 blocks, lost    341, off the whole by 0; 102 ms (46 as found), 21 MB in all, 2 times round
+[64, 0, 64, 94, 2, 84] look 1000:  554494 blocks, lost  13135, off the whole by 0; 3382 ms (1414 as found), 351 MB in all, 2 times round
+[64, 0, 64, 94, 2, 84] look   32:  163034 blocks, lost  13135, off the whole by 0; 631 ms (278 as found), 101 MB in all, 2 times round
+[64, 0, 64, 94, 2, 84] look   16:   70945 blocks, lost  13135, off the whole by 0; 236 ms (119 as found), 44 MB in all, 2 times round

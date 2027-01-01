@@ -100,6 +100,9 @@ final class Stand {
             // est.: brick 5 MPa, the others by the support law's own table
             crush[i] = (int) Math.round(5000 * s.hold().crush() / 30);
             based[i] = grid[cell[i] - dy] < 0 && cells.at(x[i], y[i] - 1, z[i]).solid();
+            // what hangs from rock; soil over a cellar lies on it and holds nothing (est.)
+            Stuff over = cells.at(x[i], y[i] + 1, z[i]);
+            held[i] = grid[cell[i] + dy] < 0 && over.solid() && over.hold().pull() >= 2;
             for (int k = 0; k < 4; k++) {
                 int o = side(k);
                 if (grid[cell[i] + o] < 0 && cells.at(x[i] + SX[k], y[i], z[i] + SZ[k]).solid()) held[i] = true;
@@ -109,7 +112,7 @@ final class Stand {
             int j = grid[cell[i] + edge(k)];
             if (j < 0 || loose[j] || crown[i] != crown[j]) continue;
             // blocks that share a neighbour hold by it, and do not begin to hold each other when it goes
-            if (EX[k] != 0 && grid[cell[i] + EX[k]] >= 0 || EY[k] != 0 && grid[cell[i] + EY[k] * dy] >= 0 || EZ[k] != 0 && grid[cell[i] + EZ[k] * dz] >= 0) continue;
+            if (EX[k] != 0 && body(cell[i] + EX[k]) || EY[k] != 0 && body(cell[i] + EY[k] * dy) || EZ[k] != 0 && body(cell[i] + EZ[k] * dz)) continue;
             edges[i] |= (short) (1 << k);
         }
         costs();
@@ -121,6 +124,8 @@ final class Stand {
         for (int i = 0; i < n; i++) spanned[i] = spans(stood, i);
         leant = new float[n];
         pressed = new float[n];
+        hangs = new float[n];
+        hang(true);
         foot(true, null, null, 0, false);
     }
 
@@ -155,6 +160,8 @@ final class Stand {
             cost[i] = (int) Math.round(WHOLE * Math.sqrt((o.weight() + BORNE) / Math.max(.01, o.pull())) / (REACH * Math.sqrt((b - a) / dy + 1)));
         }
     }
+
+    private boolean body(int c) { return grid[c] >= 0 && !loose[grid[c]]; }
 
     private boolean plate(int i) { return i >= 0 && !slight[i]; }
 
@@ -218,7 +225,7 @@ final class Stand {
         Arrays.fill(head, -1);
         entries = 0;
         if (floats > 0 && all || floating == null) floating = afloat();
-        for (int i = 0; i < n; i++) if (here[i] && !loose[i] && (based[i] || held[i] || floating[i])) put(way, i, 0);
+        for (int i = 0; i < n; i++) if (here[i] && (based[i] || held[i] || floating[i])) put(way, i, 0);
         int no = all ? 0 : SX[from], nz = all ? 0 : SZ[from];
         int empty = 0;
         for (int at = 0; empty < ROUND; at++) {
@@ -234,16 +241,16 @@ final class Stand {
                 if (len[e] != way[label]) continue;
                 int c = cell[i];
                 // a pane or a crown passes on, dearly, what nothing else holds
-                int toll = slight[i] && !crown[i] ? WHOLE : 0;
+                int toll = slight[i] && !crown[i] ? WHOLE : 0, same = loose[i] ? 0 : toll;
                 for (int s = -1; s <= 1; s += 2) {
                     int j = there(c + s * dy);
-                    if (j >= 0) step(way, i, j, across, len[e] + toll + (loose[j] ? 300 : 0));
+                    if (j >= 0) step(way, i, j, across, len[e] + (loose[j] ? same + 300 : toll));
                 }
                 for (int k = 0; k < 4; k++) {
                     int on = SX[k] * no + SZ[k] * nz;
                     if (!all && (on < 0 || on == 0 && across > 0)) continue;
                     int j = there(c + side(k));
-                    if (j >= 0) step(way, i, j, all || on > 0 ? 0 : n, len[e] + toll + cost[j]);
+                    if (j >= 0) step(way, i, j, all || on > 0 ? 0 : n, len[e] + (loose[j] ? same : toll) + cost[j]);
                 }
                 if (slight[i]) continue;
                 for (int k = 0; k < 4; k++) {
@@ -271,8 +278,8 @@ final class Stand {
     }
 
     private void step(int[] way, int i, int j, int across, int l) {
-        // leaves hold no wall, and what only hangs on holds nothing
-        if (loose[i] || crown[i] && !crown[j]) return;
+        // leaves hold no wall, but a lamp; a fence holds another, and dearly what nothing else does
+        if (crown[i] && !crown[j] && !loose[j]) return;
         if (l < way[j + across]) put(way, j + across, l);
     }
 
@@ -352,6 +359,15 @@ final class Stand {
 
     // ---- rubble ----
 
+    /** The building as built without what was under a floor and is gone: the wall is no part of the floor's thickness any more. */
+    private final Cells hollow = new Cells() {
+        @Override
+        public Stuff at(int px, int py, int pz) {
+            int i = Stand.this.at(px, py, pz);
+            return i >= 0 && !here[i] ? Stuff.AIR : cells.at(px, py, pz);
+        }
+    };
+
     /** Floors what fell has broken. How many. */
     private int rubble() {
         int c = 0;
@@ -365,8 +381,8 @@ final class Stand {
                     if (top < 0 && fell[i]) top = l;
                     continue;
                 }
-                // only a floor with room under it, by how it was built, is broken from above; what stands on something bears it
-                if (top >= 0 && !based[i] && !held[i] && grid[base + (l - 1) * dy] < 0) {
+                // only a floor with room under it is broken from above; what stands on something bears it
+                if (top >= 0 && !based[i] && !held[i] && there(base + (l - 1) * dy) < 0) {
                     double push = 0, mass = 0;
                     for (int k = l + 1; k <= top; k++) {
                         int j = grid[base + k * dy];
@@ -375,12 +391,68 @@ final class Stand {
                         mass += kg[j];
                     }
                     push *= Math.sqrt(kg[i] / (kg[i] + mass));
-                    if (push > 0 && Break.breaks(Break.press(cells, x[i], y[i], z[i], 1e9, push, 3))) go[c++] = i;
+                    if (push > 0 && Break.breaks(Break.press(grid[base + (l - 1) * dy] < 0 ? cells : hollow, x[i], y[i], z[i], 1e9, push, 3))) go[c++] = i;
                 }
                 top = -1;
             }
         }
         return take(go, c);
+    }
+
+    // ---- hang ----
+
+    /** How much of what its joints bear each block's part hung with, as found. */
+    private final float[] hangs;
+
+    /**
+     * What goes down nowhere by itself hangs on its joints to what does, or to the rock: on faces at its sides by what they bear shorn, a tenth of what the weaker one bears pressed (est.), on faces over it by
+     * what it bears pulled. Heavier than all of them together: it falls.
+     */
+    private int hang(boolean note) {
+        boolean[] goesDown = new boolean[n];
+        for (int q = 0; q < n; q++) {
+            int i = order[q];
+            if (!here[i]) continue;
+            int b = there(cell[i] - dy);
+            goesDown[i] = based[i] || held[i] || floating[i] || b >= 0 && goesDown[b] && (!slight[b] || slight[i] || !plate(grid[cell[i] - dy]));
+        }
+        boolean[] seen = new boolean[n];
+        int[] q = new int[n], go = new int[n];
+        int c = 0;
+        for (int s = 0; s < n; s++) if (here[s] && !goesDown[s] && !seen[s]) {
+            int t = 1;
+            long load = 0;
+            double bears = 0;
+            float was = 0;
+            long sum = 0;
+            q[0] = s;
+            seen[s] = true;
+            for (int k = 0; k < t; k++) {
+                int i = q[k];
+                load += kg[i];
+                was = Math.max(was, hangs[i]);
+                for (int o = 0; o < 18; o++) {
+                    int j = o < 4 ? there(cell[i] + side(o)) : o < 6 ? there(cell[i] + (o == 4 ? dy : -dy)) : (edges[i] >> o - 6 & 1) != 0 ? there(cell[i] + edge(o - 6)) : -1;
+                    if (j < 0) continue;
+                    if (!goesDown[j]) {
+                        if (!seen[j]) {
+                            seen[j] = true;
+                            q[t++] = j;
+                        }
+                        continue;
+                    }
+                    // whole newtons, in any order
+                    long face = Math.min((long) cm[i] * crush[i], (long) cm[j] * crush[j]);
+                    sum += o == 4 ? 10 * Math.min((long) cm[i] * pull[i], (long) cm[j] * pull[j]) : o == 5 ? 10 * face : face;
+                }
+            }
+            bears = Math.max(1, sum);
+            double by = load * G / bears;
+            if (note) for (int k = 0; k < t; k++) hangs[q[k]] = (float) by;
+            else if (by > Math.max(1, MARGIN * was)) for (int k = 0; k < t; k++) go[c++] = q[k];
+        }
+        for (int k = 0; k < c; k++) fall(go[k]);
+        return c;
     }
 
     // ---- foot ----
@@ -626,7 +698,7 @@ final class Stand {
      */
     private double bears(int i, int o, int[][] runs, double each, boolean alongX) {
         int l = 0;
-        double t = 0, bend = 0, crushes = 0, brace = 0;
+        double t = 0, bend = 0, crushes = 0;
         int high = 1;
         for (int c = cell[i]; solidAt(c) && stands(grid[c]); c += o) {
             int j = grid[c];
@@ -639,19 +711,17 @@ final class Stand {
         double thick = t / l / 100, pulls = bend / t * 1000, presses = crushes / t * 1000, deep = l == 1 ? thick : l;
         double moment = pulls * (l == 1 ? thick * thick / 6 : thick * l * l / 6.) + each * l * deep / 2;
         // where a slant meets its post the block of it there hangs on the post: all that is joined in this row counts
-        int c0 = cell[i];
-        while (solidAt(c0 - o)) c0 -= o;
-        for (int c = c0; solidAt(c); c += o) brace = Math.max(brace, Math.max(slant(c, o, high), slant(c, -o, high)));
-        return Math.max(Math.min(2 * moment / high, .1 * presses * thick * l), brace * .7 * thick * presses);
+        boolean slants = braced(cell[i], o, runs[0]);
+        return Math.max(Math.min(2 * moment / high, .1 * presses * thick * l), slants ? .7 * thick * presses : 0);
     }
 
-    /** Blocks up and down from here until the run is joined to something much longer: a floor, the ground. */
+    /** Blocks up and down from here until the run is joined to something much longer, a floor or the ground, or is held by a slant. */
     private int clear(int c, int o, int l, int[] run) {
         int k = 1;
         // a post where a floor lies on it is held there
         if (run[grid[c]] > 2 * l) return k;
-        for (int a = c + dy; solidAt(a) && run[grid[a]] <= 2 * l; a += dy) k++;
-        for (int a = c - dy; solidAt(a) && run[grid[a]] <= 2 * l; a -= dy) k++;
+        for (int a = c + dy; solidAt(a) && run[grid[a]] <= 2 * l && !braced(a, o, run); a += dy) k++;
+        for (int a = c - dy; solidAt(a) && run[grid[a]] <= 2 * l && !braced(a, o, run); a -= dy) k++;
         if (k > 1) return k;
         // a slant, whichever way it goes: as high as it runs
         for (int d = 0; d < 4; d++) {
@@ -663,12 +733,36 @@ final class Stand {
         return k;
     }
 
-    /** 1 if a slant goes through here from floor to floor. */
-    private int slant(int c, int o, int high) {
-        int k = 1;
-        for (int a = c + o + dy; solidAt(a); a += o + dy) k++;
-        for (int a = c - o - dy; solidAt(a); a -= o + dy) k++;
-        return high >= 3 && k >= high ? 1 : 0;
+    /** Whether a slant goes through this row: of what is joined in it one or two at most, or it is a wall. */
+    private boolean braced(int c, int o, int[] run) {
+        if (run[grid[c]] > 3) return false;
+        int c0 = c;
+        while (solidAt(c0 - o)) c0 -= o;
+        for (int a = c0; solidAt(a); a += o) if (slant(a, o) || slant(a, -o)) return true;
+        return false;
+    }
+
+    /** Three blocks or more one over another aslant, with no more than one straight up between, joined at both ends. */
+    private boolean slant(int c, int o) {
+        int[] up = follow(c, o + dy, dy), down = follow(c, -o - dy, -dy);
+        return up[1] + down[1] >= 2 && (solidAt(up[0] + o) || solidAt(up[0] - o) || solidAt(up[0] + dy)) && joined(down[0], o);
+    }
+
+    private boolean joined(int c, int o) { return solidAt(c + o) || solidAt(c - o) || solidAt(c - dy) || based[grid[c]] || held[grid[c]]; }
+
+    /** The end of the slant that way, and how many steps aslant it has. */
+    private int[] follow(int c, int aslant, int straight) {
+        int k = 0;
+        for (boolean may = true; ; ) {
+            if (solidAt(c + aslant)) {
+                c += aslant;
+                k++;
+                may = true;
+            } else if (may && solidAt(c + straight) && solidAt(c + straight + aslant)) {
+                c += straight;
+                may = false;
+            } else return new int[]{c, k};
+        }
     }
 
     // ---- what happens ----
@@ -697,7 +791,7 @@ final class Stand {
                 // both, or a floor that rubble broke would not land on the next one
                 again = sag() > 0 | rubble() > 0;
             } while (again);
-            if (!foot || tip(null, 0, (Push) null) == 0) return;
+            if (!foot || hang(false) == 0 && tip(null, 0, (Push) null) == 0) return;
         }
     }
 
@@ -738,6 +832,7 @@ final class Stand {
     /** The ground shakes along x ({@code way} 0) or z (4), there and back: every block is pushed by this share of its weight, either way. What the building's own swing adds is the caller's to count. */
     void shake(double g, int way) {
         // the usual wind is as hard on a building from either side, or the better of the two is taken from neither
+        way &= ~1;
         float[] there = usual(way), back = usual(way + 1);
         for (int i = 0; i < n; i++) there[i] = Math.min(there[i], back[i]);
         while (true) {
