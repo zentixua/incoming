@@ -69,6 +69,10 @@ def hot_air(path):
     return g, T
 
 
+HEAT = 0.85
+LAPSE, MIXED = 0.0065, 0.0   # K/m, and up to what height the lowest air is as good as mixed (9 K/km)
+
+
 def still_air(nz, h, neutral):
     """Pressure at faces, density and pressure in cells: the site at 940 m, standard lapse to 11 km over the sea, then even."""
     p_ground, t_ground = 90500.0, 288.0
@@ -76,7 +80,7 @@ def still_air(nz, h, neutral):
     if neutral:
         t = t_ground * np.ones_like(z) - z * G / (3.5 * RGAS)
     else:
-        t = t_ground - 0.0065 * np.minimum(z, 10060.0)
+        t = t_ground - LAPSE * np.minimum(z, 10060.0) - (0.009 - LAPSE) * np.minimum(z, MIXED)
     lnp = np.concatenate([[0], -np.cumsum(G / RGAS * 0.5 * (1 / t[1:] + 1 / t[:-1]) * h / 8)])
     p = p_ground * np.exp(lnp)
     pf = p[::8]
@@ -95,6 +99,7 @@ class Box:
     T: wp.array2d(dtype=float)
     drag: float
     walls: int
+    round: int   # 1: the slice round the axis, x is the distance from it, one cell deep in y
 
 
 @wp.func
@@ -286,18 +291,83 @@ def fluxes(b: Box, w: wp.array4d(dtype=float), axis: int, f: wp.array4d(dtype=fl
         f[6, i, j, k] = fm * wp.clamp(du[1], wp.min(du[2], du[3]), wp.max(du[2], du[3]))
 
 
+@wp.func
+def away(b: Box, i: int, n: int):
+    """Metres from the axis of the burst along x or y."""
+    if b.round == 1:
+        return wp.where(n == 1, 0.0, (float(i) + 0.5) * b.h)
+    return (float(i) + 0.5 - 0.5 * float(n)) * b.h
+
+
+@wp.func
+def size(b: Box, i: int):
+    """Volume of a cell: a cube, or the ring that the slice's cell stands for."""
+    if b.round == 1:
+        return 6.2831853 * (float(i) + 0.5) * b.h * b.h * b.h
+    return b.h * b.h * b.h
+
+
 @wp.kernel
 def gather(b: Box, f: wp.array4d(dtype=float), axis: int, a: float, dt: float, s: wp.array4d(dtype=float)):
     m, i, j, k = wp.tid()
     o = s[m, i, j, k]
     if axis == 0:
-        d = f[m, i + 1, j, k] - f[m, i, j, k]
+        if b.round == 1:
+            d = (float(i + 1) * f[m, i + 1, j, k] - float(i) * f[m, i, j, k]) / (float(i) + 0.5)
+        else:
+            d = f[m, i + 1, j, k] - f[m, i, j, k]
         o = a * o
     elif axis == 1:
         d = f[m, i, j + 1, k] - f[m, i, j, k]
     else:
         d = f[m, i, j, k + 1] - f[m, i, j, k]
     s[m, i, j, k] = o - dt / b.h * d
+
+
+@wp.func
+def slope(b: Box, w: wp.array4d(dtype=float), m: int, c: wp.vec3i, axis: int):
+    return 0.5 * (at(b, w, m, c, axis, 1) - at(b, w, m, c, axis, -1)) / b.h
+
+
+@wp.kernel
+def eddies(b: Box, w: wp.array4d(dtype=float), length: float, most: float, nu: wp.array3d(dtype=float)):
+    """The slice has no lumps of its own, so their mixing is a law: nu = l^2 |S| (Smagorinsky 1963), l a share of the cloud's radius."""
+    i, j, k = wp.tid()
+    c = wp.vec3i(i, j, k)
+    ur = slope(b, w, 1, c, 0)
+    uz = slope(b, w, 1, c, 2)
+    wr = slope(b, w, 3, c, 0)
+    wz = slope(b, w, 3, c, 2)
+    h = w[1, i, j, k] / ((float(i) + 0.5) * b.h)
+    # no longer than the way to the ground lets it (von Karman .4)
+    l = wp.min(length, 0.4 * (float(k) + 0.5) * b.h)
+    nu[i, j, k] = wp.min(most, l * l * wp.sqrt(2.0 * (ur * ur + wz * wz + h * h) + (uz + wr) * (uz + wr)))
+
+
+@wp.kernel
+def mixing(b: Box, w: wp.array4d(dtype=float), nu: wp.array3d(dtype=float), axis: int, f: wp.array4d(dtype=float)):
+    i, j, k = wp.tid()
+    n = i
+    if axis == 2:
+        n = k
+    if n == 0 or n >= b.n[axis]:
+        return
+    a = wp.vec3i(i, j, k)
+    a[axis] = n - 1
+    ra = w[0, a[0], a[1], a[2]] + b.rho0[a[2]]
+    rc = w[0, i, j, k] + b.rho0[k]
+    q = 0.25 * (ra + rc) * (nu[a[0], a[1], a[2]] + nu[i, j, k]) / b.h
+    for m in range(1, 4):
+        f[m, i, j, k] = f[m, i, j, k] - q * (w[m, i, j, k] - w[m, a[0], a[1], a[2]])
+    for m in range(5, 7):
+        f[m, i, j, k] = f[m, i, j, k] - q * (w[m, i, j, k] - w[m, a[0], a[1], a[2]])
+    ha = (w[4, a[0], a[1], a[2]] + b.p0[a[2]]) / ra * (1.0 + 1.0 / w[7, a[0], a[1], a[2]])
+    hc = (w[4, i, j, k] + b.p0[k]) / rc * (1.0 + 1.0 / w[7, i, j, k])
+    # heat goes down the slope of what an air keeps as it rises (enthalpy and height together), less that of the air at rest
+    d = hc - ha
+    if axis == 2:
+        d -= 3.5 * (b.p0[k] / b.rho0[k] - b.p0[a[2]] / b.rho0[a[2]])
+    f[4, i, j, k] = f[4, i, j, k] - q * d
 
 
 @wp.kernel
@@ -307,6 +377,8 @@ def sources(b: Box, w: wp.array4d(dtype=float), dt: float, s: wp.array4d(dtype=f
     dust = w[6, i, j, k] * rho
     s[3, i, j, k] = s[3, i, j, k] - dt * 9.81 * (w[0, i, j, k] + dust)
     s[4, i, j, k] = s[4, i, j, k] - dt * 9.81 * (rho + dust) * w[3, i, j, k]
+    if b.round == 1:
+        s[1, i, j, k] = s[1, i, j, k] + dt * w[4, i, j, k] / ((float(i) + 0.5) * b.h)
     if k == 0 and b.drag > 0.0:
         u = w[1, i, j, 0]
         v = w[2, i, j, 0]
@@ -332,7 +404,9 @@ def rim(b: Box, dt: float, q: wp.array4d(dtype=float)):
     """Waves die in the outer cells instead of coming back (the top and the sides)."""
     m, i, j, k = wp.tid()
     n = b.n
-    d = wp.min(wp.min(wp.min(i, n[0] - 1 - i), wp.min(j, n[1] - 1 - j)), n[2] - 1 - k)
+    d = wp.min(n[0] - 1 - i, n[2] - 1 - k)
+    if b.round == 0:
+        d = wp.min(d, wp.min(i, wp.min(j, n[1] - 1 - j)))
     if d < 12 and m < 5:
         x = 1.0 - float(d) / 12.0
         q[m, i, j, k] = q[m, i, j, k] * (1.0 - wp.min(1.0, x * x * dt * 340.0 / (12.0 * b.h)))
@@ -358,7 +432,7 @@ def glows(b: Box, q: wp.array4d(dtype=float), w: wp.array4d(dtype=float), out: w
     i, j, k = wp.tid()
     g = glow(b, q, w, i, j, k)
     if g > 0.0:
-        wp.atomic_add(out, 0, wp.float64(g * b.h * b.h * b.h))
+        wp.atomic_add(out, 0, wp.float64(g * size(b, i)))
 
 
 @wp.kernel
@@ -378,8 +452,8 @@ def warm_ground(b: Box, height: float, light: float, kept: float, kept_before: f
     """The flash on the ground: what the soil cannot carry down in that time goes into the air over it (the hot layer of Glasstone and Dolan 3.79).
     light and before: J of the whole pulse sent by now and a step ago; kept: J/m2 a soil at its melting heat has drunk by then."""
     i, j = wp.tid()
-    x = (float(i) + 0.5 - 0.5 * float(b.n[0])) * b.h
-    y = (float(j) + 0.5 - 0.5 * float(b.n[1])) * b.h
+    x = away(b, i, b.n[0])
+    y = away(b, j, b.n[1])
     d = wp.sqrt(x * x + y * y + height * height)
     c = 0.7 * height / (4.0 * 3.14159265 * d * d * d)
     e = wp.max(0.0, light * c - kept) - wp.max(0.0, before * c - kept_before)
@@ -411,8 +485,20 @@ def halve(a: wp.array4d(dtype=float), at_: wp.vec3i, o: wp.array4d(dtype=float))
     o[m, i, j, k] = r
 
 
+@wp.kernel
+def halve_round(a: wp.array4d(dtype=float), o: wp.array4d(dtype=float)):
+    m, i, j, k = wp.tid()
+    r = 0.0
+    x = 2 * i
+    z = 2 * k
+    if x + 1 < a.shape[1] and z + 1 < a.shape[3]:
+        p = (float(x) + 0.5) / (4.0 * float(i) + 2.0)
+        r = 0.5 * (p * (a[m, x, 0, z] + a[m, x, 0, z + 1]) + (1.0 - p) * (a[m, x + 1, 0, z] + a[m, x + 1, 0, z + 1]))
+    o[m, i, j, k] = r
+
+
 class Air:
-    def __init__(self, n, h, tables, neutral=False, ground=True, walls=False):
+    def __init__(self, n, h, tables, neutral=False, ground=True, walls=False, round=False):
         self.n, self.h = n, h
         b = Box()
         b.n, b.h = wp.vec3i(*n), h
@@ -421,13 +507,17 @@ class Air:
         b.g, b.T = (wp.array(t, dtype=float) for t in tables)
         # the log law in the lowest cell, rough by 1 cm (a dry lake bed with desert about it, est.)
         b.drag = (0.4 / math.log(0.5 * h / 0.01)) ** 2 if ground else 0.0
-        b.walls = int(walls)
+        b.walls = int(walls or round)
+        b.round = int(round)
+        self.axes = (0, 2) if round else (0, 1, 2)
         self.b = b
         self.q = wp.zeros((NV, *n), dtype=float)
         self.s = wp.zeros((NV, *n), dtype=float)
         self.w = wp.zeros((NW, *n), dtype=float)
         self.f = wp.zeros((NV, n[0] + 1, n[1] + 1, n[2] + 1), dtype=float)
         self.top = wp.zeros(1, dtype=float)
+        self.nu = wp.zeros(n, dtype=float)
+        self.mix, self.count, self.radius = 0.0, 0, 0.0
 
     def prims(self):
         wp.launch(primitives, self.n, [self.b, self.q, self.w])
@@ -442,13 +532,22 @@ class Air:
         return cfl * self.h / v
 
     def advance(self, dt, sponge=True):
+        if self.b.round and self.mix:
+            if self.count % 20 == 0:
+                g = self.w.numpy()[5, :, 0]
+                vol = 2 * math.pi * (np.arange(self.n[0]) + 0.5) * self.h ** 3
+                self.radius = (((g > 0.05 * g.max()) * vol[:, None]).sum() * 0.75 / math.pi) ** (1 / 3)
+            self.count += 1
+            wp.launch(eddies, self.n, [self.b, self.w, self.mix * self.radius, 0.1 * self.h ** 2 / dt, self.nu])
         for n, (a, c) in enumerate(((0.0, 1 / 3), (-5 / 9, 15 / 16), (-153 / 128, 8 / 15))):
             if n:
                 self.prims()
-            for axis in range(3):
+            for axis in self.axes:
                 d = list(self.n)
                 d[axis] += 1
                 wp.launch(fluxes, d, [self.b, self.w, axis, self.f])
+                if self.b.round and self.mix:
+                    wp.launch(mixing, d, [self.b, self.w, self.nu, axis, self.f])
                 wp.launch(gather, (NV, *self.n), [self.b, self.f, axis, a, dt, self.s])
             wp.launch(sources, self.n, [self.b, self.w, dt, self.s])
             wp.launch(step, (NV, *self.n), [self.s, c, self.q])
@@ -467,6 +566,21 @@ class Air:
         return joules - part * have
 
     def sides(self):
+        if self.b.round:
+            # the slice turned round its axis and looked through from the side
+            q = np.maximum(self.q.numpy()[5:7, :, 0], 0)
+            n = self.n[0]
+            x = np.arange(n) + 0.5
+            out = []
+            for f in q:
+                o = np.zeros((n, self.n[2]), np.float32)
+                for i in range(n):
+                    rr = np.minimum(np.sqrt(x[i] ** 2 + x ** 2), n + 1)
+                    lo = np.clip((rr - 0.5).astype(int), 0, n - 2)
+                    p = np.clip(rr - 0.5 - lo, 0, 1)[:, None]
+                    o[i] = (2 * self.h * (f[lo] * (1 - p) + f[lo + 1] * p) * (rr < n - 0.5)[:, None]).sum(0)
+                out.append(np.concatenate([o[::-1], o]))
+            return out * 2
         out = []
         for axis in (1, 0):
             a, d = (wp.zeros((self.n[1 - axis], self.n[2]), dtype=float) for _ in range(2))
@@ -476,7 +590,7 @@ class Air:
 
 
 # ---------------------------------------------------------------- the burst
-def ball(air, kt, hob, seed, rough, tables):
+def ball(air, kt, hob, seed, rough, tables, ready=False):
     """The flash as it is once the light no longer outruns the shock: a still ball of air at 20 000 K, as dense as the air about it."""
     from scipy.ndimage import gaussian_filter
     n, h = air.n, air.h
@@ -487,8 +601,28 @@ def ball(air, kt, hob, seed, rough, tables):
     col = (1 - j % 1) * tables[1][:, int(j)] + j % 1 * tables[1][:, int(j) + 1]
     e = 10 ** np.interp(19900, col, le)
     # a tenth of a fission yield is the later radioactivity, a twentieth the first radiation that leaves (Glasstone and Dolan 1.22)
-    heat = 0.85 * kt * KT
+    heat = HEAT * kt * KT
     r = (heat / (rho * (e - 2.07e5)) * 3 / (4 * math.pi)) ** (1 / 3)
+    if air.b.round:
+        x, z = np.meshgrid((np.arange(n[0]) + 0.5) * h, (np.arange(n[2]) + 0.5) * h, indexing="ij")
+        part = np.clip((r - np.hypot(x, z - hob)) / h + 0.5, 0, 1)
+        if ready:
+            # the state ORNL starts from (Moresco 2022): a still ball of 120 Y^(1/3) m, a tenth as dense as the air, at the air's pressure
+            r = 120 * kt ** (1 / 3)
+            part = np.clip((r - np.hypot(x, z - hob)) / (3 * h) + 0.5, 0, 1)
+            q = np.zeros((NV, *n), np.float32)
+            q[0, :, 0] = -0.9 * part * air.rho0
+            g = np.interp(np.log10(air.p0[0] / 0.4 / (0.1 * rho)), le, tables[0][:, int((math.log10(0.1 * rho) - R_LO) * 4)])
+            q[4, :, 0] = part * (air.p0 / g - air.p0 / 0.4)
+            q[5, :, 0] = part * rho * 0.1
+            air.q = wp.array(q, dtype=float)
+            return r
+        part *= heat / (rho * (e - 2.07e5) * (part * 2 * math.pi * x).sum() * h ** 2)
+        q = np.zeros((NV, *n), np.float32)
+        q[4, :, 0] = part * rho * (e - 2.07e5)
+        q[5, :, 0] = np.minimum(part, 1) * rho
+        air.q = wp.array(q, dtype=float)
+        return r
     m = min(n[0] // 2, int(1.6 * r / h) + 3)
     c = n[0] // 2
     x = (np.arange(-m, m) + 0.5) * h
@@ -529,8 +663,11 @@ def burst(a):
     even = lambda v: int(round(v * f / 16)) * 16
     boxes = [(0.0, (even(128), even(128), even(112)), h), (2.5, (even(176), even(176), even(176)), 2 * h),
              (30.0, (even(192), even(192), even(240)), 4 * h)]
-    air = Air(boxes[0][1], h, tables)
-    r = ball(air, a.kt, a.hob, a.seed, a.rough, tables)
+    if a.round:
+        boxes = [(t, (n[0] // 2, 1, n[2]), c) for t, n, c in boxes]
+    air = Air(boxes[0][1], h, tables, round=a.round)
+    air.mix = a.mix
+    r = ball(air, a.kt, a.hob, a.seed, a.rough, tables, a.ready)
     print(f"ball {r:.0f} m, {r / h:.1f} cells; boxes {[(b[1], b[2]) for b in boxes]}", flush=True)
     json.dump(vars(a) | {"ball": r}, open(f"{a.out}/run.json", "w"))
     t, n, stage, owed, began = 0.0, 0, 0, 0.0, time.time()
@@ -539,16 +676,22 @@ def burst(a):
     while shots:
         if stage < 2 and t >= boxes[stage + 1][0]:
             stage += 1
-            big = Air(boxes[stage][1], boxes[stage][2], tables)
+            big = Air(boxes[stage][1], boxes[stage][2], tables, round=a.round)
             o = [(big.n[i] - air.n[i] // 2) // 2 for i in (0, 1)]
-            wp.launch(halve, (NV, *big.n), [air.q, wp.vec3i(o[0], o[1], 0), big.q])
+            if a.round:
+                wp.launch(halve_round, (NV, *big.n), [air.q, big.q])
+            else:
+                wp.launch(halve, (NV, *big.n), [air.q, wp.vec3i(o[0], o[1], 0), big.q])
+            big.mix = air.mix
             air = big
             print(f"{t:.1f} s: cell {air.h:g} m", flush=True)
         dt = air.dt()
         if t >= shots[0] - 1e-4:
             s = air.sides()
             np.savez_compressed(f"{a.out}/side-{shots[0]:05.1f}.npz", *[x.astype(np.float32) for x in s], h=air.h, t=t)
-            if a.film:
+            if a.round:
+                np.savez_compressed(f"{a.out}/slice-{shots[0]:05.1f}.npz", q=air.q.numpy()[5:7, :, 0].astype(np.float32), h=air.h)
+            if a.film and not a.round:
                 # the clip's frame: 4.8 by 7.2 km, one scale all along
                 from PIL import Image
                 from look import draw
@@ -565,7 +708,7 @@ def burst(a):
             shots.pop(0)
             continue
         dt = min(dt, shots[0] - t + 1e-5)
-        if t < 12:
+        if t < 12 and not a.ready:
             owed += a.light * a.kt * KT * (thermal_pulse(t + dt, a.kt) - thermal_pulse(t, a.kt))
             owed = air.radiate(owed)
             if a.layer:
@@ -615,16 +758,18 @@ def check(a):
     if a.test == "thermal":
         # a light ball in even air: Turner 1973 ch. 6, Scorer 1957: r = alpha z, alpha about .25; w = C sqrt(g' r), C about 1.2
         h = a.cell
-        air = Air((144, 144, 240), h, tables, neutral=True, ground=False)
+        air = Air((72, 1, 240) if a.round else (144, 144, 240), h, tables, neutral=True, ground=False, round=a.round)
+        air.mix = a.mix
         n = air.n
-        x = (np.arange(n[0]) + 0.5 - n[0] / 2) * h
+        x = (np.arange(n[0]) + 0.5 - (0 if a.round else n[0] / 2)) * h
         z = (np.arange(n[2]) + 0.5) * h
-        X, Y, Z = np.meshgrid(x, x, z, indexing="ij")
+        X, Y, Z = np.meshgrid(x, np.zeros(1) if a.round else x, z, indexing="ij")
+        V = 2 * math.pi * X / h if a.round else 1.0
         R = 12 * h
         rng = np.random.default_rng(a.seed)
         from scipy.ndimage import gaussian_filter
         u = gaussian_filter(rng.standard_normal(n), 2)
-        u /= u.std()
+        u *= 0 if a.round else 1 / u.std()
         part = np.clip((R * (1 + 0.1 * u) - np.sqrt(X * X + Y * Y + (Z - 2 * R) ** 2)) / h + 0.5, 0, 1)
         q = np.zeros((NV, *n), np.float32)
         light = 0.2
@@ -636,12 +781,13 @@ def check(a):
             d = air.dt()
             if t >= due:
                 w = air.w.numpy()
-                m = np.maximum(w[5], 0) * (w[0] + air.rho0)
+                m = np.maximum(w[5], 0) * (w[0] + air.rho0) * V
                 zc = (m * Z).sum() / m.sum()
                 rr = np.sqrt((m * (X * X + Y * Y)).sum() / m.sum())
-                wide = (m.sum(1) > 0.02 * m.sum(1).max()).sum(0).max() * h / 2
+                seen = air.sides()[0]
+                wide = (seen > 0.02 * seen.max()).sum(0).max() * h / 2
                 top = z[np.nonzero(m.max((0, 1)) > 0.01 * m.max())[0].max()]
-                b = (-w[0] * G).sum() / air.rho0[0] * h ** 3
+                b = (-w[0] * G * V).sum() / air.rho0[0] * h ** 3
                 out.append((t, zc, rr, wide, top, b))
                 print("t %.0f centre %.0f r_rms %.0f half-width %.0f top %.0f buoyancy %.3g" % out[-1], flush=True)
                 due += 20 * math.sqrt(h / 10)
@@ -668,11 +814,19 @@ if __name__ == "__main__":
     p.add_argument("--light", type=float, default=0.35)
     p.add_argument("--rough", type=float, default=0.03)
     p.add_argument("--layer", type=int, default=1, help="0: the flash does not heat the air over the ground")
+    p.add_argument("--round", action="store_true", help="the slice round the axis: a quick search for causes")
+    p.add_argument("--mix", type=float, default=0.0, help="--round: the eddies' length as a share of the cloud's radius")
+    p.add_argument("--ready", action="store_true", help="--round: ORNL's ready ball instead of the flash")
+    p.add_argument("--lapse", type=float, default=0.0065)
+    p.add_argument("--mixed", type=float, default=0.0, help="m of well mixed air over the ground")
+    p.add_argument("--heat", type=float, default=0.85, help="share of the yield in the ball at the start")
+    p.add_argument("--device", default="cuda:0", help="cpu also works, slowly")
     p.add_argument("--film", type=int, default=1, help="a picture every half second")
     p.add_argument("--volumes", type=float, default=0, help="keep the whole air every so many seconds")
     p.add_argument("--test", choices=["sod", "still", "thermal"])
     a = p.parse_args()
+    LAPSE, MIXED, HEAT = a.lapse, a.mixed, a.heat
     wp.config.quiet = True
     wp.init()
-    with wp.ScopedDevice("cuda:0"):
+    with wp.ScopedDevice(a.device):
         check(a) if a.test else burst(a)
