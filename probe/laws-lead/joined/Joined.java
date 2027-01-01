@@ -78,28 +78,36 @@ public final class Joined {
         int[] node = new int[6 * n];
         faces(node, air);
         double now = 0;
+        boolean[] given0 = new boolean[n];
+        double[] v = new double[n], x0 = new double[n];
         while (now < 4) {
             double h = fine * (now < .03 ? 5e-5 : now < .3 ? 2.5e-4 : 1e-3), top = 0;
             boolean change = false;
-            while (!due.isEmpty() && due.firstKey() <= now) for (int i : due.pollFirstEntry().getValue()) if (!broken[i]) { goes(i, air); byFront++; change = true; }
-            for (int i = 0; i < n; i++) if (!broken[i]) { double flies = 0, hard = -1; int sides = 0; for (int k = 0; k < 6; k++) {
+            while (!due.isEmpty() && due.firstKey() <= now) for (int i : due.pollFirstEntry().getValue()) if (!given0[i]) { given0[i] = true; byFront++; }
+            for (int i = 0; i < n; i++) if (!broken[i]) { double flies = 0, hard = 0; int sides = 0; for (int k = 0; k < 6; k++) {
                 int o = 6 * i + k;
                 if (node[o] == -2) continue;
                 double g = air == null ? 0 : whole(air.over(node[o]), 1), p = g, u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o];
                 if (u >= 0 && u < 1) { p = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (p - g) * h; }
                 else if (u >= 1 && u < 12) p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
                 top = Math.max(top, Math.abs(p));
+                if (given0[i]) { if (p > hard) { hard = p; sides = 1 << k; } else if (p == hard && p > 0) sides |= 1 << k; continue; }
                 if (p <= 0) continue;
                 had[o] += p * h;
                 most[o] = Math.max(most[o], p);
                 // far from its limit it is asked again when it has had a tenth more; near it at every step, for the moment it goes lets the air out
                 if (most[o] < 300 || had[o] < asked[o]) continue;
                 long a = Break.press(t, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1);
-                if (Break.breaks(a)) { flies = Math.max(flies, Break.speed(a)); sides |= 1 << k; hard = Math.max(hard, p); continue; }
+                if (Break.breaks(a)) { flies = Math.max(flies, Break.speed(a)); sides |= 1 << k; continue; }
                 asked[o] = Break.strain(a) < .4 ? 1.1 * had[o] : 0;
             }
-            // all its sides have been asked: those that press it out share what its flight costs, whichever is called first
-            if (sides != 0) { goes(i, air, flies, sides, node, i); change = true; } }
+            // what has given is pressed on and flies; the gap round it is as large as its face when it has gone a quarter of a metre, and only then the gas is out and the block away: who gives first does not spare its neighbours at once
+            if (given0[i]) {
+                v[i] += hard / s.stuff[i].mass() * h;
+                x0[i] += v[i] * h;
+                if (x0[i] >= .25) { goes(i, air, v[i], sides, node, i); change = true; }
+            } else if (sides != 0) { given0[i] = true; v[i] = flies; }
+            }
             if (change && air != null) { air.anew(this::solid); faces(node, air); }
             if (air != null) {
                 if (now < burns) given += air.burn(kg * AFTER * Math.min(h, burns - now) / burns);
@@ -109,6 +117,7 @@ public final class Joined {
             if (now > last && now > burns && top < CALM) break;
         }
         end = now;
+        for (int i = 0; i < n; i++) broken[i] |= given0[i];
         if (air != null) { after = air.energy(); before += air.came; kgAfter = air.mass(); kgBefore += air.came * .4 / 101325 * 101325 / (287 * 288.15); }
         for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) if (had[6 * i + k] > 0 && k / 2 != 1) {
             double m = most[6 * i + k], im = had[6 * i + k];
@@ -119,11 +128,11 @@ public final class Joined {
         }
     }
 
-    private void goes(int i, Room air) { broken[i] = true; }
     private void goes(int i, Room air, double speed, int sides, int[] node, int b) {
         broken[i] = true;
         if (air == null || speed <= 0) return;
         double j = .5 * s.stuff[i].mass() * speed * speed;
+        if (sides == 0) air.pays(-1, j);
         for (int k = 0; k < 6; k++) if ((sides >> k & 1) != 0) air.pays(node[6 * b + k], j / Integer.bitCount(sides));
         paid += j;
     }

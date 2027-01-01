@@ -277,18 +277,18 @@ public final class OneFront {
         /** To the nearest; what lies halfway but for the last digits of a sum goes the same way in whatever order it was summed, so for a house turned as well. */
         private static long near(double v) { return Math.round(Math.rint(v * 1e3) / 1e3); }
 
-        /** What is asked of it from now on, in three bytes a cell: shares and the open part, in 255ths. */
-        private byte [] kept, keptLate, keptOpen;
+        /** What is asked of it from now on, in six bytes a cell: shares and the open part, in 65535ths (in 255ths a house turned got other numbers in some cells). */
+        private short[] kept, keptLate, keptOpen;
 
         void pack() {
             int n = peak.length;
-            kept = new byte[n];
-            keptLate = new byte[n];
-            keptOpen = new byte[n];
+            kept = new short[n];
+            keptLate = new short[n];
+            keptOpen = new short[n];
             for (int i = 0; i < n; i++) if (done[i] != 0 && open[i] > 0) {
-                kept[i] = (byte) near(255 * Math.min(1, root(peak[i] / open[i], false)));
-                keptLate[i] = (byte) near(255 * Math.min(1, root(late[i] / open[i], true)));
-                keptOpen[i] = (byte) Math.max(1, near(255 * open[i]));
+                kept[i] = (short) near(65535 * Math.min(1, root(peak[i] / open[i], false)));
+                keptLate[i] = (short) near(65535 * Math.min(1, root(late[i] / open[i], true)));
+                keptOpen[i] = (short) Math.max(1, near(65535 * open[i]));
             }
             peak = late = open = null;
             Arrays.fill(faces, null);
@@ -327,8 +327,8 @@ public final class OneFront {
                 }
                 int i = index(x, y, z);
                 if (f == null) {
-                    double part = (keptOpen[i] & 255) / 255.0;
-                    sum += g * part * raise(((impulse ? keptLate[i] : kept[i]) & 255) / 255.0, impulse);
+                    double part = (keptOpen[i] & 65535) / 65535.0;
+                    sum += g * part * raise(((impulse ? keptLate[i] : kept[i]) & 65535) / 65535.0, impulse);
                     of += g * part;
                     continue;
                 }
