@@ -23,7 +23,14 @@ class GreatLobesTest {
         float[] ease = MatterPicture.ease(skins(1200, 1));
         for (float y = 0; y < 700; y += 50) assertEquals(0, at(ease, 0, y), "in the stem at " + y);
         for (float y = 901; y < 1700; y += 50) assertEquals(1, at(ease, 0, y), "in the cap at " + y);
-        assertArrayEquals(new float[6], MatterPicture.ease(new float[3 * MatterEngine.SKIN]), "no cloud");
+        assertArrayEquals(new float[9], MatterPicture.ease(new float[3 * MatterEngine.SKIN]), "no cloud");
+    }
+
+    /** A stem is lit by its own form as far as its cloud is pale, down to the dust that its wave left on the ground. */
+    @Test
+    void aPaleStemIsLitByItsOwnFormOverTheDust() {
+        float[] skins = skins(1200, 1); assertEquals(0, at(MatterPicture.ease(skins), 2, 600), "still burnt"); skins[9] = .5f; float[] ease = MatterPicture.ease(skins);
+        for (float y = 130; y < 1700; y += 50) assertEquals(.5, at(ease, 2, y), 1e-6, "at " + y); for (float y = 0; y <= 60; y += 10) assertEquals(0, at(ease, 2, y), 1e-4, "in the dust at " + y);
     }
 
     /** A second burst sorts before the first: the first cap keeps its lobes in that frame, and the second's fire its knobs for as long as it shows. */
@@ -42,7 +49,7 @@ class GreatLobesTest {
         String march = java.nio.file.Files.readString(at.resolve("march.csh")), light = java.nio.file.Files.readString(at.resolve("light.csh")), look = java.nio.file.Files.readString(at.resolve("look.csh")), grown = java.nio.file.Files.readString(at.resolve("grown.glsl"));
         assertTrue(march.contains("float lobed(int k, float y) " + rule) && grown.contains("float eased(int k, float y) " + rule), "by height");
         assertTrue(march.contains("return smoothstep(10., 30., cell * (2. - smoothstep(.9, 1.1, outOf(0, p, dust)))); }") && grown.contains("* smoothstep(10., 30., cell * (2. - smoothstep(.9, 1.1, distance(p.xz, YOUNGEST.xz) / max(YOUNGEST.w, 1e-3)))); }"), "by the cells");
-        assertTrue(march.contains("slope = (1. - (1. - GRAIN) * max(lobed(0, EYE.y + d.y * s), lobed(1, EYE.y + d.y * s)))"), "the march takes it by that rule");
+        assertTrue(march.contains("slope = (1. - (1. - GRAIN) * max(max(lobed(0, EYE.y + d.y * s), lobed(1, EYE.y + d.y * s)), lobed(2, EYE.y + d.y * s)))"), "the march takes it by that rule"); assertTrue(grown.contains("max(max(eased(0, p.y), eased(1, p.y)), eased(2, p.y))"), "the stem's too");
         assertTrue(light.contains("float faced = grown(p, size); if (faced > 0.) sun = ") && look.contains("spreads = SPREADS * grown("), "the nodes give it by that rule, and the cells round");
     }
 }

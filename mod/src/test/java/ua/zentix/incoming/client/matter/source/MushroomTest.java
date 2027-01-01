@@ -133,6 +133,9 @@ class MushroomTest {
             assertEquals(cap.apply(t).radius(), skin[3], .4 * skin[3], "no wider than the cap, or the smoke beside it is burnt too"); assertTrue(skin[7] <= was, "younger at " + t); was = skin[7];
             if (t <= 14) assertTrue(was > .9, was + " at " + t); if (t >= 30) assertTrue(skin[4] > .6, skin[4] + " at " + t); if (t >= 58) assertTrue(was < .65, was + " at " + t);
         }
+        // the stem keeps its knobs' light to 20 s of 15 kt, for they are the crust of it, and has its own form's by 36; at any yield by the same share of the roll-up
+        for (double kt : new double[]{1, 15, 300}) { double roll = ua.zentix.incoming.nuclear.model.MushroomModel.rollUpSeconds(kt, true); var law = (java.util.function.DoubleUnaryOperator) at -> Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(at * roll, kt, 0, true), kt, true, cap.apply(at * roll), false)[8];
+            assertEquals(0, law.applyAsDouble(1.3), 1e-6); assertTrue(law.applyAsDouble(1.55) < .15); assertEquals(1, law.applyAsDouble(2.8), 1e-6); }
         assertEquals(1, Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(5, 15, 0, true), 15, true, cap.apply(5), true)[4], 0, "water stays white");
         // a cloud long dispersed, asked for by a joiner
         for (double kt : new double[]{.1, 15, 1000}) assertEquals(0, Mushroom.skin(ua.zentix.incoming.nuclear.model.MushroomModel.shape(1e6, kt, 0, true), kt, true, cap.apply(1e6), false)[7]);
