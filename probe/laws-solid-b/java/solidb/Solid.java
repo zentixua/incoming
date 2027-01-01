@@ -38,8 +38,9 @@ final class Solid {
     final double[] k, up, down, ra, rb;
     /** Block takes part; a block held from outside. */
     final boolean[] here, held;
-    /** How far a loss is asked about: till no joint at the border is loaded more by over this share of what it has to spare. 0: always the whole building. */
-    double felt = .25;
+    /** How far a loss is asked about: till no joint at the border is loaded more by over this share of what it has to spare. 0: always the whole building, and that is the law: the referee's beam on leaves
+     * (Referee.java) is said to stand by 0.25 and falls. */
+    double felt = 0;
     /** Places as found, and the part now worked; null: all. */
     private double[] was;
     /** The last so many are not blocks but rigid parts of the building; how far each joint's faces were moved by what is not worked. */
@@ -103,10 +104,10 @@ final class Solid {
         for (int j = 0; j < m; j++) if (a[j] >= 0 && (ghost[a[j]] || ghost[b[j]])) {
             if (ghost[a[j]] && ghost[b[j]]) {
                 // never stronger than rubble on a standing block, or more rubble could hold up what less did not
-                for (int c = 0; c < 6; c++) { int o = 6 * j + c; double most = bits * Math.max(w[a[j]], w[b[j]]); up[o] = Math.min(up[o], most); down[o] = Math.min(down[o], most); }
+                for (int c = 0; c < 6; c++) { int o = 6 * j + c; double most = bits * Math.min(w[a[j]], w[b[j]]); up[o] = Math.min(up[o], most); down[o] = Math.min(down[o], most); }
                 continue;
             }
-            // rubble hangs on what stands and weighs on it; it bears nothing: of the forces between them only the one that presses what stands down is left, and what turns the rubble's own weight over the face
+            // rubble hangs on what stands and weighs on it; it holds next to nothing ({@link #bits}): of the forces between them only the one that presses what stands down is left, and what turns the rubble's own weight over the face
             boolean low = ghost[a[j]];
             double own = w[low ? a[j] : b[j]];
             for (int c = 0; c < 6; c++) {
@@ -116,11 +117,18 @@ final class Solid {
                 up[o] = Math.min(up[o], c == 1 && !low ? 0 : most);
                 down[o] = Math.min(down[o], c == 1 && low ? 0 : most);
             }
-        } else if (a[j] < 0 && ghost[b[j]]) for (int c = 0; c < 6; c++) down[6 * j + c] = Math.min(down[6 * j + c], bits * w[b[j]]);
+        } else if (a[j] < 0 && ghost[b[j]]) for (int c = 0; c < 6; c++) {
+            int o = 6 * j + c;
+            up[o] = Math.min(up[o], bits * w[b[j]]);
+            down[o] = Math.min(down[o], bits * w[b[j]]);
+        }
         List<Integer> gone = letGo();
         System.arraycopy(up0, 0, up, 0, up.length);
         System.arraycopy(down0, 0, down, 0, down.length);
         for (int i = 0; i < n; i++) { if (ghost[i]) here[i] = false; if (!here[i]) spent[i] = true; ghost[i] = false; }
+        // the rubble is gone now, as weight, as counterweight and as prop: what is left must carry itself without it
+        if (weighs) { int r = rounds; gone.addAll(letGo()); rounds += r; }
+        for (int i = 0; i < n; i++) if (!here[i]) spent[i] = true;
         gone.removeIf(i -> !stood[i]);
         return gone;
     }

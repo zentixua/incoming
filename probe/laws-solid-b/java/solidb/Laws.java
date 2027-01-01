@@ -179,7 +179,7 @@ final class Laws {
                 for (int w = 0; w < 4; w++) {
                     final boolean whole = w % 2 == 1;
                     q[w] = e.getValue().get().found();
-                    if (whole) q[w].s.felt = 0;
+                    q[w].s.felt = whole ? 0 : .25;
                     int g = w < 2 ? h : 2 * h;
                     q[w].take(x - g / 2, y, z - g / 2, x - g / 2 + g - 1, y + g - 1, z - g / 2 + g - 1).fall();
                 }

@@ -197,7 +197,7 @@ final class Site {
         return this;
     }
 
-    /** What stands after; the hold of a thing that hung in the air stays with its larger part. */
+    /** What stands after; the hold of a thing that hung in the air stays with its larger part, of equal ones with each. */
     Site fall() {
         long t = System.nanoTime();
         hold();
@@ -207,7 +207,8 @@ final class Site {
             TreeSet<Integer> both = new TreeSet<>();
             for (int way = -1; way < 2; way += 2) { System.arraycopy(was, 0, s.here, 0, s.n); java.util.Arrays.fill(s.spent, false); shake(way * quake, 0); both.addAll(s.settle()); }
             System.arraycopy(was, 0, s.here, 0, s.n);
-            for (int i : both) s.here[i] = false;
+            for (int i = 0; i < s.n; i++) s.spent[i] = !was[i];
+            for (int i : both) { s.here[i] = false; s.spent[i] = true; }
             fell.addAll(both);
             java.util.Arrays.fill(s.push, 0);
         }
@@ -230,12 +231,10 @@ final class Site {
             if (s.on(j)) p[Solid.root(p, s.a[j])] = Solid.root(p, s.b[j]);
         }
         int[] size = new int[n];
-        long[] low = new long[n];
-        java.util.Arrays.fill(low, Long.MAX_VALUE);
-        for (int i = 0; i < n; i++) if (s.here[i]) { int r = Solid.root(p, i); size[r]++; low[r] = Math.min(low[r], key(s.x[i], s.y[i], s.z[i])); }
+        for (int i = 0; i < n; i++) if (s.here[i]) { int r = Solid.root(p, i); size[r]++; }
         Map<Integer, Integer> best = new HashMap<>();
-        for (int i = 0; i < n; i++) if (s.here[i] && s.held[i] && Solid.root(p, i) == i) best.merge(Solid.root(was, i), i, (q, r) -> size[q] > size[r] || size[q] == size[r] && low[q] < low[r] ? q : r);
-        for (int i = 0; i < n; i++) if (s.held[i] && s.here[i] && best.get(Solid.root(was, i)) != Solid.root(p, i)) s.held[i] = false;
+        for (int i = 0; i < n; i++) if (s.here[i] && s.held[i] && Solid.root(p, i) == i) best.merge(Solid.root(was, i), size[i], Math::max);
+        for (int i = 0; i < n; i++) if (s.held[i] && s.here[i] && best.getOrDefault(Solid.root(was, i), 0) > size[Solid.root(p, i)]) s.held[i] = false;
     }
 
     // ---- a charge: a stand-in for front and gas, both of them the foundation's
