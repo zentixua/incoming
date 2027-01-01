@@ -2,6 +2,7 @@
 paths:
   - "mod/src/main/java/ua/zentix/incoming/client/WaveFalls.java"
   - "mod/src/main/java/ua/zentix/incoming/client/VoxyHold.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/FirstFalls.java"
   - "mod/src/main/java/ua/zentix/incoming/mixin/voxy/**"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/FarAhead.java"
   - "mod/effects/src/destruction/java/ua/zentix/destruction/client/sweep/**"
@@ -41,13 +42,15 @@ paths:
   is rubble in its own place changes under its piece, or the ground would have a hole. The server's ruins come a tick before the front: they go into the client's chunk but are not drawn
   (`Twin.awaited`, `owed`).
 - **Voxy has two pictures too** (`VoxyHold.second`): in flight first all chunks without what is new (`WaveFalls.first`), then, once Voxy has rested, the same chunks whole into the second picture of their
-  square, shown section by section where the front has passed (`pass`). What was not given by the burst, and a far chunk of a sudden one, is given whole after the front.
-  Known gap: where a block is less than a pixel, or Voxy does not know the land, a far chunk has one picture, and its square shows it when the first house in it breaks, up to 3 s early.
+  square, shown section by section where the front has passed (`pass`). What was not given whole by the burst is given so after the front.
+  Known gap: where a block is less than a pixel, or Voxy does not know the land, a far chunk has one picture, seen when the first house of its section breaks.
 - **Hidden pieces are not drawn** (`Hides`): `hide.csh` makes squares of the farthest depth from the last frame, `piece.csh` drops what lies behind them or in thick smoke. Only while the depth
   of exactly the last frame is known (`SceneDepth.made`).
 - **Past the world's far plane** pieces are drawn with Voxy's projection into its depth (`LodTarget`), before the entities. Check far away with ground behind the pieces, not sky or houses still standing.
 - **Voxy meshes the ruins in flight** (`VoxyHold`): given at the burst, a city's 11 000 chunks took all cores for twenty seconds. It gets the blocks early, the finished
-  meshes of a held square (512 blocks) wait, and go to the card when the first house in it is about to break. A chunk still standing in the world keeps out of the far picture
+  meshes of a held square (512 blocks) wait, and go to the card section by section, when the first house in a section is about to break (`FirstFalls`; as large as the coarsest Voxy may
+  draw there, `VoxyCells.coarsest`: a house gone before its pieces stand is the worst). From then on pieces stand for its houses, like Voxy's but not the same. A chunk that comes
+  after the burst takes the same way while it can (`kept`). A chunk still standing in the world keeps out of the far picture
   once its ruins were sent (`NuclearWorld.shownRuined`), or its scorched copy puts the house up again. A strike called off: `FarAhead.undo` sends the land as it stands.
   Known gap: Voxy saves the blocks at once, so a world left in the last seconds of a flight shows far ruins there until the strike lands.
 - **Whose wave.** Every `RuinAhead` tells its burst (`Of`): only the owner is sure to get a `NukeWarning`. A burst without a flight has a number of its own (`sudden`). The server notes far
