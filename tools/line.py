@@ -193,9 +193,9 @@ def table(d, take):
 def far_picture(d, take, marks):
     """By player: of the houses that fall, when the far picture had them fallen, against the wave. A player who never saw the city is taken for one who knows it from before."""
     n = take.stem.split("-")[1]
-    if not (d / f"ruins-{n}.txt").exists():
-        return
     known = d if RUINS is None else RUINS
+    if not (known / f"ruins-{n}.txt").exists():
+        return
     read = lambda f: {(x, z): (top, due) for x, z, top, due in (map(int, r.split()) for r in open(f))}  # noqa: E731
     houses, ruins = read(d / f"houses-{n}.txt"), read(known / f"ruins-{n}.txt")
     fall = {c: ruins[c] for c in ruins if c in houses and houses[c][0] - ruins[c][0] >= 3}

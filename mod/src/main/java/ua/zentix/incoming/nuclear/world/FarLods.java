@@ -80,9 +80,10 @@ public final class FarLods {
     /**
      * Chunk queue reason: behind nuke wave, await ruin plan ({@link #RUINS}); district light changed, send LOD
      * even unchanged from disk since DH may retain darkened district ({@link #LIGHTS}); ground trace without
-     * ruins, ring beyond heavy zone ({@link #SCORCH}, {@link #scorch}). Multiple simultaneous reasons possible.
+     * ruins, ring beyond heavy zone ({@link #SCORCH}, {@link #scorch}); a player who was not there when it was struck
+     * ({@link #TOLD}, {@link #tell}). Multiple simultaneous reasons possible.
      */
-    private static final byte RUINS = 1, LIGHTS = 2, SCORCH = 4;
+    private static final byte RUINS = 1, LIGHTS = 2, SCORCH = 4, TOLD = 8;
     /**
      * Server-thread trace snapshots per tick, tens of microseconds each.
      */
@@ -281,6 +282,27 @@ public final class FarLods {
         else return;
         f.refreshFor.computeIfAbsent(chunk, c -> new java.util.HashSet<>()).add(player);
         f.queue(level, chunk, kind);
+    }
+
+    /**
+     * Struck chunk for one player whose far picture has never heard of it ({@link FarTold}): with the ruins planned for it, or as saved where they are written already. Where neither is so yet
+     * its ruins go to all who are there once they are written.
+     */
+    static void tell(ServerLevel level, long chunk, java.util.UUID player) {
+        if (inWorld(level, chunk)) {
+            refresh(level, chunk, player);
+            return;
+        }
+        FarLods f = get(level);
+        // asked for on its own account: it goes to everyone
+        if (!f.queued.containsKey(chunk) && !f.reading.contains(chunk)) f.refreshFor.computeIfAbsent(chunk, c -> new java.util.HashSet<>()).add(player);
+        else if (f.refreshFor.containsKey(chunk)) f.refreshFor.get(chunk).add(player);
+        f.queue(level, chunk, TOLD);
+    }
+
+    /** No ruins wait to be read for this player's far picture. */
+    boolean owesNothing(java.util.UUID player) {
+        return ruinQueue.isEmpty() && reading.size() == lesserReading.size() && refreshFor.values().stream().noneMatch(s -> s.contains(player));
     }
 
     /** Chunk inside heavy zone with trace: without plan copy is intact city with trace, not ruins. */
@@ -693,8 +715,9 @@ public final class FarLods {
         DiskShots.Format f = format;
         // Voxy-only request: send copy only if different from disk
         boolean lights = (kind & LIGHTS) != 0 && !refreshFor.containsKey(r.chunk);
+        boolean told = (kind & TOLD) != 0;
         // unplanned chunk may carry ground trace (district light included): snapshot, trace plan, copy
-        Ring near = plan == null ? ringOf(r.chunk, now) : null;
+        Ring near = plan == null && !told ? ringOf(r.chunk, now) : null;
         // a chunk claim protection denied to the ring's detonation keeps its copy without trace (NuclearClaims)
         Ring ring = near != null && NuclearClaims.get(level).denied(near.d.id(), r.chunk) ? null : near;
         long revision = generation;
@@ -704,7 +727,7 @@ public final class FarLods {
             DiskShots.readScorch(f, pos, reads).thenAccept(s -> shots.add(new Read(r.chunk, ring, s, lights, revision)));
             return true;
         }
-        DiskShots.readSections(f, pos, reads).thenApply(s -> build(f, s, plan, lights, false)).exceptionally(e -> new Built(r.chunk, null, false, false, "error: " + e))
+        DiskShots.readSections(f, pos, reads).thenApply(s -> plan == null && told ? settled(f, s) : build(f, s, plan, lights, false)).exceptionally(e -> new Built(r.chunk, null, false, false, "error: " + e))
                 .thenAccept(b -> built.add(new Completion(b, revision)));
         return true;
     }
@@ -742,12 +765,40 @@ public final class FarLods {
         return new Built(chunk, copy, plan != null && plan.changedBlocks() + biomes > 0, lights, null, scorch);
     }
 
+    /** Copy of a chunk whose ruins are on the disk already, from its surface up: what differs there from the far picture of one who was away nobody knows. */
+    private static Built settled(DiskShots.Format f, DiskShots.Sections s) {
+        long chunk = s.pos().toLong();
+        if (s.skip() != null) return new Built(chunk, null, false, false, s.skip());
+        if (s.scar() == 0) return new Built(chunk, null, false, false, "not ruined yet");
+        LevelChunkSection[] sections = s.sections();
+        long[] disk = ua.zentix.incoming.compat.LodSections.prints(sections);
+        for (int i = Math.max(0, lowestSurface(sections)); i < disk.length; i++) disk[i] = ~disk[i];
+        ProtoChunk copy = new ua.zentix.incoming.compat.LodSections.DiskCopy(s.pos(), sections, disk, LevelHeightAccessor.create(f.minY(), f.height()), f.biomes(), 0);
+        copy.setPersistedStatus(ChunkStatus.FULL);
+        return new Built(chunk, copy, true, false, null);
+    }
+
+    /** The lowest section that has the top block of some column. */
+    static int lowestSurface(LevelChunkSection[] sections) {
+        int lowest = sections.length - 1;
+        for (int c = 0; c < 256; c++) {
+            int i = sections.length - 1;
+            column:
+            for (; i >= 0; i--) {
+                if (sections[i].hasOnlyAir()) continue;
+                for (int y = 15; y >= 0; y--) if (!sections[i].getBlockState(c & 15, y, c >> 4).isAir()) break column;
+            }
+            lowest = Math.min(lowest, i);
+        }
+        return lowest;
+    }
+
     /** Server thread: lamps by current grid; send to DH if changed from disk (or district light changed). */
     private void harvest(ServerLevel level, Built b, long revision) {
         reading.remove(b.chunk);
         lesserReading.remove(b.chunk);
         byte asked = again.remove(b.chunk);
-        for (byte kind : new byte[]{RUINS, SCORCH, LIGHTS}) if ((asked & kind) != 0) queue(level, b.chunk, kind);
+        for (byte kind : new byte[]{RUINS, SCORCH, LIGHTS, TOLD}) if ((asked & kind) != 0) queue(level, b.chunk, kind);
         if (revision != generation) return;
         if (b.copy == null) {
             if ("stale plan".equals(b.skip)) stale++;

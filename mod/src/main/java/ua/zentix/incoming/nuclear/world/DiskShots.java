@@ -29,6 +29,7 @@ import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.level.chunk.storage.ChunkStorage;
 import net.neoforged.neoforge.attachment.AttachmentHolder;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import net.neoforged.neoforge.attachment.AttachmentHolder;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.util.DiskStatus;
@@ -236,9 +237,13 @@ final class DiskShots {
     /**
      * Whole chunk: block/biome sections parsed like vanilla ({@code ChunkSerializer.read}) without world:
      * no POI, light or heightmaps. For ruined chunk copies in Distant Horizons LODs ({@link FarLods}). I/O-thread
-     * read, {@link RuinWorkers} parsing; {@code skip} explains invalid chunk.
+     * read, {@link RuinWorkers} parsing; {@code skip} explains invalid chunk; {@code scar}: last detonation whose ruins are in it.
      */
-    record Sections(ChunkPos pos, LevelChunkSection[] sections, @Nullable String skip) {}
+    record Sections(ChunkPos pos, LevelChunkSection[] sections, @Nullable String skip, int scar) {
+        Sections(ChunkPos pos, LevelChunkSection[] sections, @Nullable String skip) {
+            this(pos, sections, skip, 0);
+        }
+    }
 
     static CompletableFuture<Sections> readSections(Format f, ChunkPos pos) {
         return readSections(f, pos, ua.zentix.incoming.util.RegionFiles.read(f.storage, f.regions, pos));
@@ -290,7 +295,7 @@ final class DiskShots {
         }
         // sections absent from data absent in world: air with default biome, like vanilla
         for (int i = 0; i < sections.length; i++) if (sections[i] == null) sections[i] = new LevelChunkSection(f.biomes);
-        return new Sections(pos, sections, null);
+        return new Sections(pos, sections, null, tag.getCompound(AttachmentHolder.ATTACHMENTS_NBT_KEY).getInt("incoming:chunk_scar"));
     }
 
     /**

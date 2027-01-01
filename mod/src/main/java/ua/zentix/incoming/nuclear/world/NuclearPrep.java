@@ -550,6 +550,7 @@ public final class NuclearPrep {
                         // last finished count (a fresh full pass would cost one long tick)
                         if (p.lastTally != null) report(p, p.lastTally, d != null && p.loadedAtDetonation != null && p.ruins != null);
                         scars.dropPrepared(p.detonation, zone(p));
+                        if (zoneDone && p.farSubmitted() && !p.capped && !p.heapStop) planned.add(p.detonation);
                         p.draining = true;
                     }
                     continue;
@@ -836,8 +837,8 @@ public final class NuclearPrep {
             if (reads) read(level, p, must);
             return Step.READING;
         }
-        // after detonation reserve half pool for ruin queue: player chunks before distant rings
-        if (!RuinWorkers.admit(RuinWorkers.Priority.FAR) || p.detonation >= 0 && RuinWorkers.inFlight() >= RuinWorkers.capacity() / 2) {
+        // after detonation half the pool is kept for the ruin queue while ruins a player sees wait: their chunks before distant rings
+        if (!RuinWorkers.admit(RuinWorkers.Priority.FAR) || p.detonation >= 0 && NuclearWorld.get(level).scars().seenWaiting() && RuinWorkers.inFlight() >= RuinWorkers.capacity() / 2) {
             p.await(c);
             return Step.BUSY;
         }
@@ -974,6 +975,15 @@ public final class NuclearPrep {
         }
         return null;
     }
+
+    /** Every chunk of this burst's zone had its turn; the memory ran out for none. */
+    boolean zonePlanned(int detonation) {
+        for (Prep p : preps) if (p.detonation == detonation) return !p.draining && !p.heapStop && !p.capped && p.layout == null && p.farSubmitted() && p.farRunning.isEmpty();
+        return planned.contains(detonation);
+    }
+
+    /** Bursts whose whole zone was planned and written. */
+    private final it.unimi.dsi.fastutil.ints.IntOpenHashSet planned = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
 
     /** A plan of the burst that has reached this chunk is still to come. */
     boolean expects(long chunk) {
