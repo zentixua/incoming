@@ -1,0 +1,28 @@
+# Twenty-four questions, the same for all, asked after their mods were written
+
+The key is in brackets; the strangers get the questions without it. "Cannot tell" is an allowed answer and is counted apart.
+
+1. `Gift.at(p, 3, c).heat(5e6)` with nothing else said, given now. What does a player standing ten blocks away notice? [a blast: at once]
+2. `Gift.at(p, 2, c).put("sand", -500)` where there is a hill of sand blocks. What happens to the blocks? [nothing; only loose matter is taken]
+3. `Gift.at(p, 3, c).push(0, 0, 900)` with 9 wall blocks in the ball and nobody there. How much does one block get? [a share, 100 N·s]
+4. `Gift.at(p, 1, c).put("iron", 5).push(0, 0, 900)` with a player in the ball. What does the player get of the push? [nothing of it directly; only if the iron hits]
+5. `Gift.at(p, 1, c).heat(1000).steady()`, ended after 10 s. Joules in all? [10 000]
+6. `Gift.at(p, 1, c).heat(1000).over(10)`. Joules in all? [1000]
+7. The gift of 6 is changed after 5 s to `heat(1000).over(10)` and left alone. Joules in all? [1500]
+8. In one place hold: `plus("weight", 0, 9.81, 0)`, `times("weight", 0.5)`, `times("weight", 0.5)`. World weight 9.81 down. What is the weight there? [0]
+9. Two mods each hold `plus("wind", 10, 0, 0)` at one place. Wind? [20, added to what is there]
+10. The server restarts. What is going on afterwards of (a) a steady gift, (b) an endless rule, if the mod does nothing? [a sleeps, b holds]
+11. Your guard returns true for "broken". What happens to the block? [it stays]
+12. `read(p).get("pressure")` in the open air at rest? [0, it is over the open air's]
+13. `read(p).get("presure")` and `hear("brokn", e)`: what does each do? [NaN; throws]
+14. You read the place of your gift in the line after `give`. Do you see it? [no, not before the next tick]
+15. A rule with `sticks()`, radius 3. A player places a new block in the ball a minute later. Does it hold for that block? [no]
+16. How do you make a player light for ten seconds wherever he goes? [rule at his frame, 0 0 0; not `sticks`]
+17. Your cause `spares("creatures")` and you give a blast beside a cow. What happens to the cow? [no harm; it is pushed]
+18. Your mod sets 20 blocks itself. What do you call, and when? [`touched`, in the same tick, after]
+19. `Gift.at(p, 4, c).put("mymod:ash", 50)` in the open. Where is the ash after a minute? [on the ground; it falls and lies]
+20. A gift is given to land that is not loaded. What becomes of it? [owed, done when the land is there]
+21. Two bombs of yours go off a second apart. One cause or two: what hangs on it? [same id is the same event; chance and authorship; two ids]
+22. `Rule.at(p, 5, c).plus("wind", 0, 0, 30)` with the place in the frame of a ship that has turned by 90°. Which way does it blow? [along the ship's axis]
+23. Your steady flame moves with a torch bearer. How do you move it, and is anything given twice? [`change` with the new place or a place in his frame; no]
+24. You hear "broken" for a block. Could you have stopped it there? [no: after it is done; a guard]
