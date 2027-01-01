@@ -4,7 +4,6 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import net.minecraft.Util;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -40,7 +39,19 @@ final class Relit {
     /** All of them are out of the world. */
     Relit(ClientLevel level, List<Changed> chunks) {
         this.level = level;
-        found = CompletableFuture.supplyAsync(() -> find(level, chunks), Util.backgroundExecutor());
+        found = CompletableFuture.supplyAsync(() -> find(level, chunks), Util.backgroundExecutor()).exceptionally(e -> {
+            DestructionMod.LOG.warn("Destruction: the engine is told of every block that fell", e);
+            return every(chunks);
+        });
+    }
+
+    private static LongArrayList[] every(List<Changed> chunks) {
+        LongArrayList places = new LongArrayList(), work = new LongArrayList();
+        for (Changed c : chunks) for (LongArrayList l : List.of(c.under, c.open, c.always)) for (long p : l) {
+            places.add(p);
+            work.add(PLACE);
+        }
+        return new LongArrayList[]{places, work};
     }
 
     /** Places the engine is told of, and the work each is. */
@@ -75,13 +86,7 @@ final class Relit {
     boolean step() {
         if (done) return true;
         if (!found.isDone()) return false;
-        LongArrayList[] all;
-        try {
-            all = found.join();
-        } catch (CompletionException e) {
-            DestructionMod.LOG.warn("Destruction: light where blocks fell is not worked out", e);
-            return done = true;
-        }
+        LongArrayList[] all = found.join();
         var engine = level.getChunkSource().getLightEngine();
         for (int work = 0; next < all[0].size() && work < FRAME; next++) {
             engine.checkBlock(BlockPos.of(all[0].getLong(next)));
@@ -98,7 +103,7 @@ final class Relit {
 
     /** All that is left, at once. */
     void finish() {
-        found.exceptionally(e -> null).join();
+        found.join();
         while (!done) step();
     }
 }
