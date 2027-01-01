@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.*;
  * "doubt" the same, and where nothing has given for a while the building may wait: it seldom loses anything more, and if it does it is only later.
  */
 final class Burst {
-    static final double TICK = .05, DOUBT = Double.parseDouble(System.getProperty("doubt", "6")), MOST = Double.parseDouble(System.getProperty("most", "2")), AFAR = Double.parseDouble(System.getProperty("afar", "6"));
+    static final double TICK = .05, DOUBT = Double.parseDouble(System.getProperty("doubt", "6")), MOST = Double.parseDouble(System.getProperty("most", "2")), AFAR = Double.parseDouble(System.getProperty("afar", "20"));
     final Ward w;
     final double kg, px, pz;
     final int workers;
@@ -56,6 +56,8 @@ final class Burst {
         start = System.nanoTime();
         float[] arrives = Plot.arrivals(wave, reach + 64);
         Sweep f = new Sweep(w, 0, 1, 0, 1.8 * kg, reach);
+        Map<Long, Float> panes = new HashMap<>();
+        List<Plot.Charge> heap = List.of(new Plot.Charge(0, 0, 1, 0, f, wave, arrives, panes));
         List<Job> jobs = new ArrayList<>();
         for (Ward.House h : w.houses) jobs.add(new Job(h, Plot.at(arrives, Math.max(0, Math.hypot(h.x() + h.wide() / 2., h.z() + h.deep() / 2.) - 10))));
         PriorityBlockingQueue<Job> queue = new PriorityBlockingQueue<>();
@@ -65,7 +67,7 @@ final class Burst {
         try (Crew crew = new Crew(workers)) {
             f.threads = crew;
             // what the houses near the player need comes before all else; the rest of the field after them, if there is any
-            for (int k = 0; k < f.levels(); k++) f.level(k, (x, y, z, r) -> {});
+            for (int k = 0; k < f.levels(); k++) f.level(k, (x, y, z, r) -> panes.merge(Town.key(x, y, z), r, Math::min));
             f.sealed();
         }
         f.threads = null;
@@ -80,7 +82,7 @@ final class Burst {
                 if (j.p == null) {
                     long z = System.nanoTime();
                     if (known.equals("once")) Rest.know(j.h);
-                    j.p = new Plot(w, j.h, null, f, wave, arrives, 0, 1, 0, true);
+                    j.p = new Plot(j.h, heap, true);
                     plots.put(j.h.id(), j.p);
                     opening.addAndGet(System.nanoTime() - z);
                 } else {

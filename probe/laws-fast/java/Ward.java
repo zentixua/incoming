@@ -7,7 +7,7 @@ import java.util.stream.*;
 
 /** A town on flat ground: houses of some kinds, turned and not, on a grid; a place without houses in the middle. What everything here is measured on. */
 final class Ward implements Sweep.Land {
-    record House(int id, int kind, Town town, int x, int z, int wide, int deep, List<int[]> at) {}
+    record House(int id, int kind, Town town, int x, int z, int wide, int deep, int high, List<int[]> at) {}
 
     static final int HIGH = 64;
     final int half, side;
@@ -35,7 +35,7 @@ final class Ward implements Sweep.Land {
         for (int x = -half + 2; x + 18 < half; x += pitch) for (int z = -half + 2; z + 18 < half; z += pitch) {
             int k = r.nextInt(kinds.length);
             if (Math.max(Math.abs(x + size[k][0] / 2), Math.abs(z + size[k][1] / 2)) < clear + 9) continue;
-            houses.add(new House(houses.size(), k, kinds[k], x, z, size[k][0], size[k][1], ats.get(k)));
+            houses.add(new House(houses.size(), k, kinds[k], x, z, size[k][0], size[k][1], ats.get(k).stream().mapToInt(b -> b[1]).max().orElse(0) + 1, ats.get(k)));
             for (int[] b : ats.get(k)) set(x + b[0], b[1], z + b[2], kinds[k].at(b[0], b[1], b[2]));
         }
     }

@@ -83,6 +83,21 @@ public final class Sweep {
     public interface Threads { void run(int n, java.util.function.IntConsumer part); }
     public Threads threads;
 
+    /** By the share of the wave that is left, in 64ths: how far it still breaks a pane. Null: worked to the rim. */
+    public int[] faint;
+    /** The shell the front ended in. */
+    public int ended = Integer.MAX_VALUE;
+
+    /** {@link #faint} of a wave. */
+    public static int[] faint(Wave w) {
+        int[] r = new int[65];
+        for (int k = 1; k <= 64; k++) {
+            double q = k / 64.;
+            r[k] = reach(new Wave() { public double peak(double x) { return q * w.peak(x); } public double impulse(double x) { return q * w.impulse(x); } }, true);
+        }
+        return r;
+    }
+
     final Land land;
     final int ox, oy, oz;
     final Wave wave;
@@ -525,7 +540,7 @@ public final class Sweep {
             // a wave still there when the reflected blow has cleared asks what is behind a wall: once more over the standing blocks, first
             if (out != null && lasts(to)) {
                 peakOnly = true;
-                for (int m = from; m <= to; m++) shell(m, null, null, false);
+                for (int m = from; m <= to; m++) { shell(m, null, null, false); if (of.faint != null && core == null && faint(m)) break; }
                 peakOnly = false;
                 // that answer stays as it is beside the second; what was given from outside is given again
                 behind = peak;
@@ -539,7 +554,7 @@ public final class Sweep {
                     }
                 }, null);
             }
-            for (int m = from; m <= to; m++) shell(m, out, core, true);
+            for (int m = from; m <= to; m++) { shell(m, out, core, true); if (of.faint != null && s == 1 && core == null && faint(m)) { of.ended = m; break; } }
         }
 
         /** Whether at the rim the push outlasts the clearing of a face one block wide: below that nothing depends on what is behind. */
@@ -569,6 +584,13 @@ public final class Sweep {
 
         /** Parts a face is cut into for the threads, by its lines. */
         private static final int PARTS = 3;
+
+        /** Whether nothing of this shell could break a pane any more, wherever it goes: then the front ends here. */
+        private boolean faint(int m) {
+            float most = 0;
+            for (Face f : faces) if (f.there) for (int q = 0, e = f.nb * f.nc; q < e; q++) if (f.a[q] > 0) most = Math.max(most, Math.max(f.v[q], peakOnly ? 0 : f.w[q]));
+            return m >= of.faint[(int) Math.min(64, Math.ceil(64 * Math.sqrt(most)))];
+        }
 
         private void shell(int m, Out out, int [] core, boolean breaks) {
             boolean even = true;

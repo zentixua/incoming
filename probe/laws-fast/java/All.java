@@ -16,11 +16,12 @@ final class All {
         Sweep.Wave wave = Sweep.Wave.tnt(1.8 * kg);
         int reach = Math.min((int) (half * 1.42), Sweep.reach(1.8 * kg, true));
         Sweep f = new Sweep(w, 0, 1, 0, 1.8 * kg, reach);
-        f.field((x, y, z, s) -> {});
+        Map<Long, Float> panes = new HashMap<>();
+        f.field((x, y, z, s) -> panes.merge(Town.key(x, y, z), s, Math::min));
         float[] arrives = Plot.arrivals(wave, reach + 64);
         List<Ward.House> l = w.houses.stream().filter(h -> h.id() % every == 0).toList();
         long z0 = System.nanoTime();
-        List<Plot> r = l.parallelStream().map(h -> { Plot p; synchronized (All.class) { p = new Plot(w, h, null, f, wave, arrives, 0, 1, 0, swift); } p.run(); return p; }).toList();
+        List<Plot> r = l.parallelStream().map(h -> { Plot p; synchronized (All.class) { p = new Plot(h, List.of(new Plot.Charge(0, 0, 1, 0, f, wave, arrives, panes)), swift); } p.run(); return p; }).toList();
         System.out.printf(Locale.ROOT, "%.0f kg, %d houses, %s, wall %.1f s%n", kg, l.size(), a[2], (System.nanoTime() - z0) / 1e9);
         double[] ring = {0, 32, 64, 96, 128, 192, 400};
         for (int k = 0; k + 1 < ring.length; k++) {
