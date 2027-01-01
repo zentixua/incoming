@@ -252,10 +252,11 @@ final class Site {
 
     Site blow(double cx, double cy, double cz, double kg) {
         long t0 = System.nanoTime();
-        double[] gas = gas((int) Math.floor(cx), (int) Math.floor(cy), (int) Math.floor(cz), kg);
         boolean[] asked = new boolean[s.n], was = s.held.clone();
         for (int round = 0; round < 40; round++) {
             java.util.Arrays.fill(s.push, 0);
+            // the gas goes on into what has been opened, thinner, and out by what is open to the sky
+            double[] gas = gas((int) Math.floor(cx), (int) Math.floor(cy), (int) Math.floor(cz), kg);
             boolean any = false;
             boolean[] now = new boolean[s.n];
             List<Integer> weak = new ArrayList<>();
@@ -304,19 +305,24 @@ final class Site {
     /** Share of a blow that comes from the charge to a place; a way along the very edge of blocks is shut if one of them stands. */
     private double sight(double cx, double cy, double cz, double fx, double fy, double fz) {
         double r = Math.sqrt(fx * fx + fy * fy + fz * fz);
-        java.util.Set<Integer> rubble = new java.util.HashSet<>();
+        int walls = 0;
+        boolean in = false;
         int steps = (int) Math.ceil(r / (.05 * fine));
         for (int q = 0; q < steps; q++) {
             double t = (q + .5) / steps, x = cx + fx * t, y = cy + fy * t, z = cz + fz * t, e = 1e-6;
             if (y < 0) return 0;
+            boolean rubble = false;
             for (int ax = (int) Math.floor(x - e); ax <= (int) Math.floor(x + e); ax++) for (int ay = (int) Math.floor(y - e); ay <= (int) Math.floor(y + e); ay++) for (int az = (int) Math.floor(z - e); az <= (int) Math.floor(z + e); az++) {
                 Integer o = at.get(key(ax, ay, az));
                 if (o == null) continue;
                 if (s.here[o]) return 0;
-                if (blown.contains(o)) rubble.add(o);
+                rubble |= blown.contains(o);
             }
+            // one wall, however slanted the way through it
+            if (rubble && !in) walls++;
+            in = rubble;
         }
-        return Math.pow(RUBBLE, rubble.size());
+        return Math.pow(RUBBLE, walls);
     }
 
     private java.util.Set<Long> room = new java.util.HashSet<>();
@@ -342,7 +348,6 @@ final class Site {
             }
         }
         double v = room.size(), p = .4 * 15e6 * kg / v, area = Math.max(out, .2);
-        if (area > .15 * Math.pow(v, 2 / 3.) * 6) return new double[]{0, 0};
         return new double[]{p, p / 2 * Math.min(.3, 2 * v / (area * 340))};
     }
 
