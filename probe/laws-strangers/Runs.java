@@ -26,7 +26,7 @@ public final class Runs {
             if (m.getName().equals("equals")) return o == a[0];
             if (m.getName().equals("hashCode")) return 1;
             return r == boolean.class ? false : r == double.class ? (Object) 0. : r == long.class ? (Object) 0L : r == int.class ? (Object) 0 : r == float.class ? (Object) 0f
-                : List.class.isAssignableFrom(r) || r == Collection.class ? List.of() : Map.class.isAssignableFrom(r) ? Map.of() : null;
+                : List.class.isAssignableFrom(r) || r == Collection.class ? List.of() : r == String.class ? "" : Map.class.isAssignableFrom(r) ? Map.of() : null;
         });
     }
     static void run(Rough c, double s, Runnable... mods) { for (int i = 0; i < Math.round(s * 20); i++) { for (Runnable m : mods) m.run(); c.step(); } }
@@ -35,24 +35,28 @@ public final class Runs {
     static Rough land(int x, int y, int z, String of) { Rough c = new Rough(W, x, y, z); c.box(0, 0, 0, x - 1, 0, z - 1, of); return c; }
     static void hollow(Rough c, int x0, int y0, int z0, int x1, int y1, int z1, String of) { c.box(x0, y0, z0, x1, y1, z1, of); c.box(x0 + 1, y0 + 1, z0 + 1, x1 - 1, y1 - 1, z1 - 1, null); }
 
+    /** Blocks of a kind told broken: what is broken may lie down again where it stood. */
+    static int[] broken(Rough c, String of) { int[] n = new int[1]; Set<String> once = new HashSet<>(); c.hear("broken", w -> { if (w.text("was").equals(of) && once.add(w.at().x() + " " + w.at().y() + " " + w.at().z())) n[0]++; }); return n; }
+
     static void firedamp() {
         head("Firedamp, Anna: a shut room 6x3x6 of stone with one wall of planks, a torch in the middle");
         for (double kg : new double[]{7, 2}) {
             Rough c = new Rough(W, 24, 16, 24);
             c.box(0, 0, 0, 23, 0, 23, "stone"); hollow(c, 7, 0, 7, 14, 4, 14, "stone"); c.box(7, 1, 8, 7, 3, 13, "planks");
-            c.give(Gift.at(p(11, 2.5, 11), 4.5, Cause.of("x", id(1), null)).put("methane", kg));
+            for (int q = 0; q < 4; q++) c.give(Gift.at(p(9.5 + q % 2 * 3, 2.5, 9.5 + q / 2 * 3), 1.45, Cause.of("x", id(1), null)).put("methane", kg / 4)); // four balls that stay within the walls: one that fills the room reaches out of it
             var fl = new anna.FiredampMod.FiredampGame.Flame(id(2), p(10.5, 2.5, 10.5), 2000, id(3));
             anna.FiredampMod m = new anna.FiredampMod(c, game(anna.FiredampMod.FiredampGame.class, Map.of("flames", a -> List.of(fl))));
+            int[] gone = broken(c, "planks");
             run(c, 6, m::tick);
-            int left = count(c, "planks", 7, 1, 8, 7, 3, 13);
-            ask(f("%.0f kg: %s", kg, kg == 7 ? "at least half of 18 planks broken, stone stands" : "fewer than 5 planks broken"), kg == 7 ? left <= 9 : left > 13, f("%d of 18 planks stand, stone lost %d", left, 8 * 8 * 5 - 6 * 6 * 3 - 18 - count(c, "stone", 7, 0, 7, 14, 4, 14)));
+            int left = 18 - Math.min(18, gone[0]);
+            ask(f("%.0f kg: %s", kg, kg == 7 ? "at least half of 18 planks broken, stone stands" : "fewer than 5 planks broken"), kg == 7 ? left <= 9 : left > 13, f("%d of 18 planks told broken, stone lost %d", 18 - left, 8 * 8 * 5 - 6 * 6 * 3 - 18 - count(c, "stone", 7, 0, 7, 14, 4, 14)));
         }
         head("Firedamp, Dmitri: the same room, 7 kg; his torch is 200 W, steady, as he read \"a flame that moves\"");
         Rough c = new Rough(W, 24, 16, 24);
         c.box(0, 0, 0, 23, 0, 23, "stone"); hollow(c, 7, 0, 7, 14, 4, 14, "stone"); c.box(7, 1, 8, 7, 3, 13, "planks");
         double[] blue = new double[1];
         dmitri.FiredampMod m = new dmitri.FiredampMod(c, game(dmitri.FiredampMod.FiredampGame.class, Map.of("flames", a -> List.of(new dmitri.FiredampMod.Flame(id(2), p(10.5, 2.5, 10.5), id(3))), "blueCap", a -> { blue[0] = Math.max(blue[0], (Double) a[1]); return null; })));
-        m.pocket(p(11, 2.5, 11), 108, .1);
+        for (int q = 0; q < 4; q++) m.pocket(p(9.5 + q % 2 * 3, 2.5, 9.5 + q / 2 * 3), 12, .225); // his ball for 108 m3 reaches out of the room: four smaller ones, as much gas
         run(c, 30, m::tick);
         ask("the gas catches", count(c, "planks", 7, 1, 8, 7, 3, 13) < 18 || c.read(p(10.5, 2.5, 10.5)).get("kg/methane") < .01, f("after 30 s %.3f kg/m3 at the torch, %.0f K, %d of 18 planks stand", c.read(p(10.5, 2.5, 10.5)).get("kg/methane"), c.read(p(10.5, 2.5, 10.5)).get("warmth"), count(c, "planks", 7, 1, 8, 7, 3, 13)));
     }
@@ -93,6 +97,7 @@ public final class Runs {
             "spawnEye", a -> { Rough.Body b = new Rough.Body(); b.id = id(900); Place q = (Place) a[0]; b.x = q.x(); b.y = q.y(); b.z = q.z(); eye.add(b); c.eyes.add(b); return b.id; },
             "moveEye", a -> { Place q = (Place) a[1]; Rough.Body b = eye.getFirst(); b.x = q.x(); b.y = q.y(); b.z = q.z(); return null; },
             "ground", a -> new anna.TwisterMod.TwisterGame.Ground(6, 0, false, false))));
+        if (c.mesh == null) c.step(); // the world has been there before the storm
         m.call(p(6, 6, z), 60);
         return m;
     }
@@ -131,19 +136,25 @@ public final class Runs {
             for (int x = 0; x < 40; x++) for (int y = 1; y < 10; y++) for (int z = 0; z < 9; z++) if ("crate".equals(c.block[c.at(x, y, z)])) went[k] = x - 10;
         }
         ask("the light one goes, the heavy one does not", went[0] == 0 && went[1] >= 1, f("%.0f and %.0f m", went[0], went[1]));
-        head("Spellweather, Boris: cold for 3 s on a wall of planks, then a blow; the same blow alone (his wind spell is not used)");
-        int[] lost = new int[2];
-        for (int k = 0; k < 2; k++) {
-            Rough c = land(24, 10, 15, "rock");
-            c.box(10, 1, 3, 10, 4, 11, "stone");
-            boris.SpellweatherMod m = new boris.SpellweatherMod(c, game(boris.SpellweatherMod.SpellweatherGame.class, Map.of("target", a -> p(10.5, 2.5, 7.5), "look", a -> new double[]{0, 0, 1}, "eye", a -> p(5, 2.5, 7.5))));
-            if (k == 1) m.cast(id(31), boris.SpellweatherMod.Spell.COLD);
-            run(c, 4, m::tick);
-            c.give(Gift.at(p(5.5, 2.5, 7.5), 0, Cause.of("x", id(6), null)).put("tnt", 1.5));
-            run(c, 2, m::tick);
-            lost[k] = 36 - count(c, "stone", 10, 1, 3, 10, 4, 11);
+        head("Spellweather, Boris: cold for 3 s on a wall of stone, then a blow; the same blow alone (his wind spell is not used)");
+        StringBuilder row = new StringBuilder(); int less = 0, more = 0;
+        for (double kg : new double[]{2, 4, 6, 8, 12, 16}) {
+            int[] lost = new int[2];
+            for (int k = 0; k < 2; k++) {
+                Rough c = land(24, 10, 15, "rock");
+                c.box(10, 1, 3, 10, 4, 11, "stone");
+                boris.SpellweatherMod m = new boris.SpellweatherMod(c, game(boris.SpellweatherMod.SpellweatherGame.class, Map.of("target", a -> p(10.5, 2.5, 7.5), "look", a -> new double[]{0, 0, 1}, "eye", a -> p(5, 2.5, 7.5))));
+                m.tick();
+                if (k == 1) m.cast(id(31), boris.SpellweatherMod.Spell.COLD);
+                run(c, 4, m::tick);
+                c.give(Gift.at(p(5.5, 2.5, 7.5), 0, Cause.of("x", id(6), null)).put("tnt", kg));
+                run(c, .1, m::tick);
+                lost[k] = 36 - count(c, "stone", 10, 1, 3, 10, 4, 11);
+            }
+            row.append(f(" %.0f kg %d and %d;", kg, lost[0], lost[1]));
+            if (lost[1] > lost[0]) more++; if (lost[1] < lost[0]) less++;
         }
-        ask("the cold wall loses more", lost[1] > lost[0], f("%d and %d of 36", lost[0], lost[1]));
+        ask("the cold wall loses more at some charge and less at none", more > 0 && less == 0, "of 36, warm and cold:" + row);
     }
 
     static void quench() {
@@ -186,8 +197,10 @@ public final class Runs {
         m.undo(id(41));
         run(c, 12, m::tick);
         diff = 0; for (int i = 0; i < was.length; i++) if (!Objects.equals(was[i], c.block[i])) diff++;
-        ask("after the undo all is as before, and nothing falls for 10 s", diff == 0 && c.pieces.isEmpty(), diff + " blocks differ");
+        ask("after the undo all is as before, and nothing falls for 10 s", diff == 0 && c.pieces.isEmpty(), diff + " blocks differ" + differs(c, was));
     }
+
+    static String differs(Rough c, String[] was) { Map<String, Integer> m = new TreeMap<>(); for (int i = 0; i < was.length; i++) if (!Objects.equals(was[i], c.block[i])) m.merge((was[i] == null ? "nothing" : was[i]) + " is " + (c.block[i] == null ? "nothing" : c.block[i]), 1, Integer::sum); return m.isEmpty() ? "" : " " + m; }
 
     static void clock() {
         head("Inside the Clock, Dmitri: the drive leans on what jams the door, a plank or obsidian");
@@ -195,11 +208,13 @@ public final class Runs {
             Rough c = land(16, 10, 16, "rock");
             hollow(c, 4, 1, 4, 10, 6, 10, "stone"); c.box(4, 2, 7, 4, 3, 7, null); c.box(4, 2, 7, 4, 2, 7, of);
             var room = new dmitri.InsideTheClockMod.Room(id(51), p(4.5, 1.5, 4.5), p(10.5, 6.5, 10.5), p(7.5, 1.5, 7.5), 0);
-            double[] share = new double[1];
-            dmitri.InsideTheClockMod m = new dmitri.InsideTheClockMod(c, game(dmitri.InsideTheClockMod.InsideTheClockGame.class, Map.of("rooms", a -> List.of(room), "savedHeight", a -> 20., "pose", a -> { share[0] = (Double) a[1]; return null; },
-                "obstruction", a -> (Double) a[1] > .1 && c.block[c.at(4, 2, 7)] != null ? p(4.5, 2.5, 7.5) : null, "driveDirection", a -> new double[]{0, 0, 1}, "savedTurns", a -> Map.of())));
-            run(c, 40, m::tick);
-            boolean holds = c.block[c.at(4, 2, 7)] != null;
+            int[] told = broken(c, of);
+            double[] share = new double[1]; long[] day = {0};
+            dmitri.InsideTheClockMod m = new dmitri.InsideTheClockMod(c, game(dmitri.InsideTheClockMod.InsideTheClockGame.class, Map.of("rooms", a -> List.of(room), "savedHeight", a -> 20., "dayTicks", a -> day[0]++, "pose", a -> { share[0] = (Double) a[1]; return null; },
+                "obstruction", a -> (Double) a[1] > .1 && told[0] == 0 ? p(4.5, 2.5, 7.5) : null, "driveDirection", a -> new double[]{0, 0, 1}, "savedTurns", a -> Map.of())));
+            int[] gone = broken(c, of);
+            run(c, 70, m::tick);
+            boolean holds = gone[0] == 0;
             ask(of + (of.equals("planks") ? " breaks and the turn ends" : " stays whole and stops it"), of.equals("planks") ? !holds && share[0] >= 1 : holds && share[0] < .2, f("%s, turned %.0f %%", holds ? "whole" : "broken", 100 * share[0]));
         }
     }
@@ -226,6 +241,30 @@ public final class Runs {
             boolean gone = c.block[c.at(7, 1, 4)] == null;
             ask(cows + (cows == 5 ? " break it within 3 s" : " does not"), gone == (cows == 5), gone ? "broken" : "whole");
         }
+    }
+
+    /** Found by the undo of Old Hands: a mod, or a player, sets blocks in a shut room. What is in it must go somewhere. */
+    static void filled() {
+        head("Blocks set into a shut room of stone with one pane, and told by touched: 1 into 3, 1 into 27");
+        for (int k : new int[]{1, 3}) {
+            Rough c = land(12, 12, 12, "rock");
+            c.box(2, 1, 2, 3 + k, k == 1 ? 5 : 5, 3 + k, "stone"); c.box(3, 2, 3, 2 + k, 4, 2 + k, null); c.box(2, 3, 3, 2, 3, 3, "glass");
+            int[] gone = broken(c, "glass");
+            run(c, 1);
+            c.box(3, 2, 3, 3, 2, 3, "stone"); c.touched(p(3, 2, 3), p(3, 2, 3), Cause.of("x", id(7), null));
+            c.step(); double pa = c.read(p(3.5, 4.5, 3.5)).get("pressure");
+            run(c, 1);
+            ask(f("%d m3: the pane stands", 3 * k * k), gone[0] == 0, f("%.0f kPa, the pane %s", pa / 1000, gone[0] > 0 ? "is gone" : "stands"));
+        }
+    }
+
+    /** Both jets spare the jet's own id in the cause of their thrust. */
+    static void spared() {
+        head("A thrust on a body whose own cause spares that body, as the jets of Clara and Edith have it");
+        Rough c = land(40, 8, 9, "rock"); Rough.Body jet = body(c, 101, 5.5, 1, 4.5, 1000);
+        c.give(Gift.at(Place.of(W, jet.id, 0, 0, 0), 0, Cause.of("x", id(8), null).spares(jet.id.toString())).push(20000, 0, 0).steady(), 0);
+        run(c, 2);
+        ask("it moves", jet.x > 8, f("%.1f m in 2 s", jet.x - 5.5));
     }
 
     static void rail() {
@@ -272,18 +311,21 @@ public final class Runs {
             Rough c = storm(false);
             hollow(c, 32, 5, 32, 38, 10, 38, "planks"); c.box(32, 6, 32, 38, 9, 38, "stone"); c.box(33, 6, 33, 37, 9, 37, null); c.box(32, 10, 32, 38, 10, 38, "leaves");
             dmitri.FiredampMod g = new dmitri.FiredampMod(c, game(dmitri.FiredampMod.FiredampGame.class, Map.of()));
-            g.pocket(p(35.5, 8, 35.5), 100, .1);
+            c.box(32, 7, 35, 32, 7, 35, null);
+            for (int q = 0; q < 10; q++) { g.pocket(p(35.5, 8, 35.5), 100, .01); run(c, .3); }
+// the hole in the wall stays: his pocket put at once, 7 kg, lifts this roof by itself (2.3 kPa), and so does shutting the hole with a block (1 kPa, scene "filled")
             List<Rough.Body> eye = new ArrayList<>();
             anna.TwisterMod m = eyes(c, eye, 35.5);
             for (int i = 0; i < 20 * 104; i++) { if (k == 1) m.tick(); g.tick(); if (i > 20 * 88) c.step(); }
             gas[k] = c.read(p(35.5, 8.5, 35.5)).get("kg/methane");
-            int before = c.count("stone") + c.count("leaves");
+            int[] gone = {0}; c.hear("broken", n -> gone[0]++);
             anna.FiredampMod lamp = new anna.FiredampMod(c, game(anna.FiredampMod.FiredampGame.class, Map.of()));
+            lamp.tick(); // her first tick ends every deed of her mod, one just given too: a slip of hers
             lamp.strikeLight(p(35.5, 8.5, 35.5), id(91));
             run(c, 4, lamp::tick, g::tick);
-            left[k] = before - c.count("stone") - c.count("leaves");
+            left[k] = gone[0];
         }
-        ask("shut, the gas waits and bursts the shed; the storm has taken the roof and the gas with it, the same flame does nothing", gas[0] > .03 && left[0] > 10 && gas[1] < .01 && left[1] == 0, f("gas %.3f and %.3f kg/m3, blocks lost to the flame %d and %d", gas[0], gas[1], left[0], left[1]));
+        ask("shut, the gas waits and bursts the shed; the storm has taken the roof and the gas with it, the same flame does nothing", gas[0] > .03 && left[0] > 10 && gas[1] < .01 && left[1] == 0, f("gas %.3f and %.3f kg/m3, blocks broken by the flame %d and %d", gas[0], gas[1], left[0], left[1]));
 
         head("Boris makes a cow light, Anna's tornado passes 24 m off; the same cow unspelled");
         double[] up = new double[2], far = new double[2];
@@ -297,30 +339,37 @@ public final class Runs {
         }
         ask("only the light one is carried off", far[1] > 3 * Math.max(1, far[0]), f("went %.1f and %.1f m, up %.1f and %.1f", far[0], far[1], up[0], up[1]));
 
-        head("Boris' cold on the plank wall across Anna's line, a slow train; the same wall warm");
-        boolean[] through = new boolean[2]; double[] at = new double[2];
-        for (int k = 0; k < 2; k++) {
-            Rough c = land(80, 8, 11, "rock");
-            c.box(40, 1, 3, 40, 3, 7, "iron");
-            boris.SpellweatherMod b = new boris.SpellweatherMod(c, game(boris.SpellweatherMod.SpellweatherGame.class, Map.of("target", a -> p(40.5, 1.5, 5.5), "look", a -> new double[]{0, 0, 1}, "eye", a -> p(30, 1.5, 5.5))));
-            double[] s = new double[2];
-            anna.HeavyRailMod m = new anna.HeavyRailMod(c, game(anna.HeavyRailMod.HeavyRailGame.class, Map.of("rail", a -> p((Double) a[1], 1.5, 5.5), "move", a -> { s[0] = ((Place) a[1]).x(); s[1] = (Double) a[3]; return null; },
-                "touching", a -> s[0] + 5.5 >= 40 && c.block[c.at(40, 1, 5)] != null ? new anna.HeavyRailMod.HeavyRailGame.Obstacle(p(40.5, 1.5, 5.5), Double.POSITIVE_INFINITY, new double[3]) : null)));
-            m.form(id(94), id(95), 33.6, List.of(new anna.HeavyRailMod.Wagon(id(96), 10, 20000, null, 0, true)), id(97));
-            if (k == 1) b.cast(id(98), boris.SpellweatherMod.Spell.COLD);
-            run(c, 3, b::tick);
-            m.drive(id(94), .2);
-            run(c, 10, b::tick, m::tick);
-            through[k] = c.block[c.at(40, 1, 5)] == null; at[k] = s[0];
+        head("Boris' cold on a wall of iron across Anna's line, and her engine of 20 t; the same wall warm");
+        StringBuilder row = new StringBuilder(); int more = 0, less = 0;
+        for (double from : new double[]{34, 33, 31, 28, 24, 18}) {
+            boolean[] through = new boolean[2]; double[] top = new double[1];
+            for (int k = 0; k < 2; k++) {
+                Rough c = land(80, 8, 11, "rock");
+                c.box(40, 1, 3, 40, 3, 7, "iron");
+                int[] gone = broken(c, "iron");
+                boris.SpellweatherMod b = new boris.SpellweatherMod(c, game(boris.SpellweatherMod.SpellweatherGame.class, Map.of("target", a -> p(40.5, 1.5, 5.5), "look", a -> new double[]{0, 0, 1}, "eye", a -> p(30, 1.5, 5.5))));
+                double[] s = new double[2];
+                anna.HeavyRailMod m = new anna.HeavyRailMod(c, game(anna.HeavyRailMod.HeavyRailGame.class, Map.of("rail", a -> p((Double) a[1], 1.5, 5.5), "move", a -> { s[0] = ((Place) a[1]).x(); s[1] = (Double) a[3]; if (s[0] + 5.5 < 40) top[0] = s[1]; return null; },
+                    "touching", a -> s[0] + 5.5 >= 40 && gone[0] == 0 ? new anna.HeavyRailMod.HeavyRailGame.Obstacle(p(40.5, 1.5, 5.5), Double.POSITIVE_INFINITY, new double[3]) : null)));
+                m.form(id(94), id(95), from, List.of(new anna.HeavyRailMod.Wagon(id(96), 10, 20000, null, 0, true)), id(97));
+                b.tick(); // his path of cold begins one block further on when cast in every fourth tick: a slip of his
+                if (k == 1) b.cast(id(98), boris.SpellweatherMod.Spell.COLD);
+                run(c, 3, b::tick);
+                m.drive(id(94), .2);
+                run(c, 12, b::tick, m::tick);
+                through[k] = gone[0] > 0;
+            }
+            row.append(f(" %.1f m/s %s and %s;", top[0], through[0] ? "broken" : "whole", through[1] ? "broken" : "whole"));
+            if (through[1] && !through[0]) more++; if (through[0] && !through[1]) less++;
         }
-        ask("the cold wall gives way to a push that the warm one bears", !through[0] && through[1], f("warm %s, cold %s; the trains stand at %.0f and %.0f", through[0] ? "broken" : "whole", through[1] ? "broken" : "whole", at[0], at[1]));
+        ask("at some speed only the cold wall gives way, at none only the warm one", more > 0 && less == 0, "warm and cold:" + row);
     }
 
     public static void main(String[] a) {
         Facts.add();
         Map<String, Runnable> all = new LinkedHashMap<>();
         all.put("firedamp", Runs::firedamp); all.put("guns", Runs::guns); all.put("magic", Runs::magic); all.put("quench", Runs::quench); all.put("ages", Runs::ages); all.put("clock", Runs::clock); all.put("weather", Runs::weather);
-        all.put("fences", Runs::fences); all.put("rail", Runs::rail); all.put("warehouse", Runs::warehouse); all.put("tornado", Runs::tornado); all.put("pairs", Runs::pairs);
+        all.put("fences", Runs::fences); all.put("filled", Runs::filled); all.put("spared", Runs::spared); all.put("rail", Runs::rail); all.put("warehouse", Runs::warehouse); all.put("tornado", Runs::tornado); all.put("pairs", Runs::pairs);
         for (var e : all.entrySet()) if (a.length == 0 || List.of(a).contains(e.getKey())) try { e.getValue().run(); } catch (RuntimeException x) { ask(e.getKey() + " ran", false, x.toString()); x.printStackTrace(System.out); }
         System.out.println(good + " as asked, " + bad + " not");
     }

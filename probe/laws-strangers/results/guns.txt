@@ -1,0 +1,4 @@
+Ironsights, Felix: one rifle shot (9.5 g, 820 m/s) at a cow behind a door of planks, leaves and glass; behind two blocks of stone
+   NO  door, leaves, pane: the cow is hurt: cow not hit; left of what stood in the line: 1 planks, 0 leaves, 1 glass, 0 stone
+   yes two blocks of stone: the cow is not hurt and the line not open: cow not hit; left of what stood in the line: 0 planks, 0 leaves, 0 glass, 2 stone
+1 as asked, 1 not

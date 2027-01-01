@@ -1,0 +1,5 @@
+Old Hands, Clara: a hall of stone 9x5x9 under the sky, three beams and a floor of planks on them, aged to 300 years; a corner that is cared for; one undo
+   yes a beam has come down, over 90 % of the stone stands: 3 of 21 beam blocks up, 128 of 128 stone
+   yes in the corner that is cared for nothing differs: 0 blocks
+   NO  after the undo all is as before, and nothing falls for 10 s: 56 blocks differ {nothing is planks=28, planks is nothing=28}
+2 as asked, 1 not

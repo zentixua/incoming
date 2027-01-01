@@ -1,0 +1,3 @@
+Proper Weather, Dmitri: a storm of rain over a hut of planks with a flat roof
+   yes nothing on the floor inside, water on the roof and the open ground: 0.0 kg inside, 25.3 on the roof, 0.73 kg/m2 in the open after a minute
+1 as asked, 0 not

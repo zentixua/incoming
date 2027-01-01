@@ -1,0 +1,4 @@
+Good Soil, Clara: five cows push (2.5 kN) on one oak fence between two others; one cow
+   yes 5 break it within 3 s: broken
+   yes 1 does not: whole
+2 as asked, 0 not

@@ -5,7 +5,7 @@ final class Facts {
             lead s 11300 200000 - 0 0 0 - 0
             wood s 600 12000 570 15e6 1.1 .3 char .1
             dirt s 1500 8000 - 0 0 0 - 0
-            obsidian s 2600 3000000 - 0 0 0 - 0
+            obsidian s 2600 100000000 - 0 0 0 - 0
             leaves s 60 800 520 15e6 1.1 .3 ash .1
             wool s 130 3000 570 15e6 1.1 .3 ash .1
             snow d 200 - - 0 0 0 - 0

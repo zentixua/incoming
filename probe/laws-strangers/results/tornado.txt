@@ -1,0 +1,8 @@
+Twister, Anna: its eye goes 36 m through a hut of planks; a second hut 28 m beside the way, a hut of stone in the way, a cellar under it (her oak fence and the widths of her houses left out)
+   yes over 80 % of the leaves: 0 of 49 left
+   NO  at least a quarter of the planks: 121 of 121 left
+   yes over 90 % of the stone stands: 121 of 121
+   yes the hut beside the way loses no more than 2: 0 lost
+   yes who sits in the cellar moves less than 0.5 m: 0.00 m
+   NO  a cow in the way is lifted, one 31 m beside is not moved: the one up to y = 6, the other moved 0.0 m
+4 as asked, 2 not

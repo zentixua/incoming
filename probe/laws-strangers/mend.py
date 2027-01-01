@@ -87,6 +87,8 @@ sub("    interface Each {", """    /** Where its frame is now. */
     double heavy(Body b) { double k = 1; for (Running r : running) if (r.what instanceof R u && u.times().containsKey("density") && u.by().may("creatures") && u.by().may(b.id.toString()) && in(u.at(), Math.max(.9, u.radius()), b.x, b.y, b.z)) k *= u.times().get("density"); return b.kg * k; }
 
     interface Each {""")
+# a ball may be larger than the grid
+sub("for (int x = (int) Math.floor(p.x() - r); x <= p.x() + r; x++) for (int y = (int) Math.floor(p.y() - r); y <= p.y() + r; y++) for (int z = (int) Math.floor(p.z() - r); z <= p.z() + r; z++) {\n            int i = at(x, y, z);\n            boolean mid", "for (int x = Math.max(0, (int) Math.floor(p.x() - r)); x <= Math.min(nx - 1, p.x() + r); x++) for (int y = Math.max(0, (int) Math.floor(p.y() - r)); y <= Math.min(ny - 1, p.y() + r); y++) for (int z = Math.max(0, (int) Math.floor(p.z() - r)); z <= Math.min(nz - 1, p.z() + r); z++) {\n            int i = at(x, y, z);\n            boolean mid")
 # 2
 sub("if (f.kind == 's' || f.kind == 'd' || f.kind == 'l') { if (kg > 0) {", "double[] to = g.push();\n            if ((f.kind == 's' || f.kind == 'd' || f.kind == 'l') && kg > 0 && (to[0] != 0 || to[1] != 0 || to[2] != 0)) { double whole = g.put().values().stream().mapToDouble(q -> Math.max(0, q)).sum() * share; Shot s = new Shot(); s.id = new UUID(g.by().id().getLeastSignificantBits(), tick << 20 | many++); s.of = p.getKey(); s.kg = kg; s.x = g.at().x(); s.y = g.at().y(); s.z = g.at().z(); s.vx = to[0] * share / whole; s.vy = to[1] * share / whole; s.vz = to[2] * share / whole; s.by = g.by(); shots.add(s); r.move(p.getKey(), kg); continue; }\n            if (f.kind == 's' || f.kind == 'd' || f.kind == 'l') { if (kg > 0) {")
 sub("        fall();\n", "        gusts();\n        fall();\n        flights();\n")
@@ -97,6 +99,8 @@ sub("double f = .5 * Flow.RHO0 * 1.1 * b.area * l * DT;\n        if (l > 3) shov
         if (l > 3) shove(b, f * ux, f * uy, f * uz, last);""")
 # the rough core has one strength where the language has three: the weakest of them decides
 sub("double of(int i, String q) {", "double of(int i, String q) { return q.equals(\"bears\") ? one(i, q) * Math.min(part(i, \"pull\"), Math.min(part(i, \"crush\"), part(i, \"shear\"))) : one(i, q); }\n    private double part(int i, String q) { double v = both(stuck.getOrDefault(i, Map.of()), q, block[i]); for (Running r : running) if (r.what instanceof R u && !u.stick() && u.times().containsKey(q) && in(u.at(), u.radius(), x(i) + .5, y(i) + .5, z(i) + .5)) v *= u.times().get(q); return v; }\n    private double one(int i, String q) {")
+# who stands in the one block that a small ball names is in it
+sub("for (Body b : bodies) if (in(g.at(), g.radius(), b.x, b.y, b.z) && g.by()", "for (Body b : bodies) if ((in(g.at(), g.radius(), b.x, b.y, b.z) || Math.floor(g.at().x()) == Math.floor(b.x) && Math.floor(g.at().z()) == Math.floor(b.z) && g.at().y() >= b.y - .1 && g.at().y() <= b.y + 1.8) && g.by()")
 # 4
 sub('if (w.equals("lies")) return lies[i];', 'if (w.equals("lies")) return lies[i];\n                if (w.startsWith("lies/")) return lies[i] <= 0 ? 0 : Math.min(lies[i], lain.getOrDefault(i, Map.of()).getOrDefault(w.substring(5), 0.));')
 sub("public Reading read(Place p) {", """public Reading read(Place said) {
