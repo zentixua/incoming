@@ -6,6 +6,8 @@
 # Out, in mod/run/sandbox/fx/out, with sound: burst-<place>-<kg>-<today|law|ahead>.mp4, and the three beside each other with the sound of the first: burst-<place>-<kg>.mp4.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# sandbox.sh finds its tree by $0
+[ "$0" = "$PWD/tools/burst_films.sh" ] || exec "$PWD/tools/burst_films.sh" "$@"
 place=${1:?place} kg=${2:?kilograms}; shift 2
 fps=60 seconds=20 more=
 while [ $# -gt 0 ]; do
@@ -16,8 +18,9 @@ while [ $# -gt 0 ]; do
     *) echo "unknown: $1" >&2; exit 2 ;;
   esac
 done
-source tools/sandbox.sh
+source "$PWD/tools/sandbox.sh"
 set +u
+running || { echo "the sandbox is not running: tools/sandbox.sh start gpu --exact --size 1920x1080" >&2; exit 1; }
 out=$FX/out name=burst-$place-$kg${more// /-}
 fx() { ask_game "$FX" "$1" "${FX_LIMIT:-7200}" "fx "; }
 # the second of the take's burst after the lit fuse, from the log
@@ -27,10 +30,11 @@ for way in today law ahead; do
   for c in clear 'time day' 'overlay off' "film $take $fps 0 $seconds" "burst $place $kg $way$more"; do fx "$c"; done
   seen=$(burst)
   # a film goes slower than the clock, so its sound is a take of its own, of the same burst at the world's pace (as tools/sandbox.sh clip has it)
+  lines=$(wc -l < "$RUN/logs/latest.log")
   for c in clear "shots $take-sound none@0 $seconds" "burst $place $kg $way$more heard"; do fx "$c"; done
   heard=$(burst)
   # ticks are the server's only here: while a film is taken it waits for the frames
-  grep 'BURST .*have left their places' "$RUN/logs/latest.log" | tail -n 1 | sed 's/.*BURST/in real time:/' || true
+  tail -n +"$((lines + 1))" "$RUN/logs/latest.log" | grep 'BURST .*have left their places' | sed 's/.*BURST/in real time:/' || echo "in real time: not all had come to rest before the take was over"
   cut_wav "$out/$take-sound/capture.json" "$out/$take/sound.wav"
   # by the bang itself: the answer may have come a tick later by the clock, and a weak machine's world goes a little slower than it; much slower, and all that is heard after it is wrong too
   late=$(python3 - "$out/$take/sound.wav" "$seen" "$heard" <<'PY'

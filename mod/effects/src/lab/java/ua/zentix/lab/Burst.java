@@ -226,10 +226,12 @@ public final class Burst {
         long wall = System.nanoTime(), own = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
         Land land = new Land(shot, corner, place.at);
         List<Blown.Gone> gone = Blown.burst(land, land.blocks, place.at.getX(), place.at.getY(), place.at.getZ(), kg);
+        // the wait is the price of the new law alone
+        double seconds = (ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - own) / 1e9, clock = (System.nanoTime() - wall) / 1e9;
         Blast today = new Blast();
         Vec3 at = Vec3.atCenterOf(place.at);
         today.run(land, at.x, at.y, at.z, kg, 0, 0, 0, Blast.CRATER);
-        return new Answer(land, gone, today, (ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - own) / 1e9, (System.nanoTime() - wall) / 1e9);
+        return new Answer(land, gone, today, seconds, clock);
     }
 
     private String key() {
@@ -390,7 +392,7 @@ public final class Burst {
         if (left.size() != was || !gone || Destruction.falls(level, corner, 64)) last = ticks;
         if (ticks - last < 100) return true;
         over = true;
-        Dice.SAME.remove(event);
+        if (event != null) Dice.SAME.remove(event);
         Base.LOG.info("BURST {}: {} of {} blocks have left their places: {}; the burst {} s after the fuse was lit, first block out of the world {} ticks after the fire, all at rest at {} s; the longest server tick {} ms, a copy of the land {} ms{}", take, left.size(), house.size(), fates(), burst, went - fired, last / 20.,
                 longest / 1e6, copy / 1e6, answer == null || answer.isCompletedExceptionally() ? "" : String.format(Locale.ROOT, "; the law %.2f s of its thread, %.2f s by the clock", answer.join().seconds, answer.join().wall));
         return false;

@@ -19,6 +19,10 @@ final class Stand {
     /** As in {@link Frame}: its numbers, not ours. */
     private static final double REACH = 3.45, BORNE = 1;
     /** One whole reach, and the least more than it stood that counts, a half. */
+    /** What breaks before it bends holds together by what lies on it, pulled by a tenth of its strength (est.): one number for reach, joints and foot. */
+    private static final double BRITTLE = .1;
+    /** A wall of planks is nailed and has not grown together: on edge it bears a tenth of what one sheet of that wood would (est.). A floor of them lies over its beams in one piece. */
+    private static final double NAILS = .1;
     static final int WHOLE = 1000, MORE = 500;
     /** What loses one of two holds gets its load at once, which counts twice (the alternate path's factor, GSA 2003); bending grows with the length squared: a reach over the root of two. */
     private static final int SUDDEN = 707;
@@ -48,7 +52,8 @@ final class Stand {
     private final boolean[] based, held, slight, loose, crown;
     /** kg, cm of material, kPa it bears pulled and pressed. */
     private final int[] kg, cm, pull, crush;
-    private final int[] cost;
+    private int[] cost;
+    private final double[] load;
     private final short[] edges;
     /** Which floating thing a block is of, 0 for none; whether it holds that up. */
     private final int[] hung;
@@ -83,7 +88,7 @@ final class Stand {
         here = new boolean[n];
         fell = new boolean[n];
         based = new boolean[n]; held = new boolean[n]; slight = new boolean[n]; loose = new boolean[n]; crown = new boolean[n]; anchor = new boolean[n];
-        kg = new int[n]; cm = new int[n]; pull = new int[n]; crush = new int[n]; cost = new int[n]; hung = new int[n];
+        kg = new int[n]; cm = new int[n]; pull = new int[n]; crush = new int[n]; load = new double[n]; hung = new int[n];
         edges = new short[n];
         for (int i = 0; i < n; i++) {
             cell[i] = x[i] - x0 + w * (z[i] - z0) + dy * (y[i] - y0);
@@ -99,7 +104,7 @@ final class Stand {
             // a fence or a torch is as much wood as it weighs (600 kg/m³), not a metre of it
             cm[i] = (int) Math.max(1, Math.round(loose[i] ? s.mass() / 6 : s.thickness() * 100));
             // what bends before it is lost is pulled as well as pressed; brick and stone hold together by what lies on them (est.: a tenth)
-            pull[i] = (int) Math.round(s.bend() / 1000 * (s.turn() > 0 ? 1 : .1));
+            pull[i] = (int) Math.round(s.bend() / 1000 * (s.turn() > 0 ? 1 : BRITTLE));
             // est.: brick 5 MPa, the others by the support law's own table
             crush[i] = (int) Math.round(5000 * s.hold().crush() / 30);
             // what never breaks has no bending strength in the table: it holds together all the same
@@ -154,18 +159,30 @@ final class Stand {
         return i >= 0 && here[i] ? i : -1;
     }
 
-    /** What a step sideways into each block takes of the reach: by material and the height of the run it was built in. */
+    /**
+     * What a step sideways into a block takes of the reach: what stands on that block over all its height loads it, and what bears that is the height to which both stand side by side, for only there does a cut between them hold. So a
+     * wall that runs on over a gap is a deep beam, and one that only stands on a floor is a load on it. In an even wall both are its height, and it is {@link Frame}'s rule.
+     */
     private void costs() {
-        for (int i = 0; i < n; i++) {
-            if (slight[i]) {
-                cost[i] = 300;
-                continue;
-            }
-            int a = cell[i], b = a;
+        cost = new int[18 * n];
+        for (int i = 0; i < n; i++) if (!slight[i]) {
+            double q = 0;
+            int a = cell[i];
             while (plate(grid[a - dy])) a -= dy;
-            while (plate(grid[b + dy])) b += dy;
-            Stuff.Hold o = stuff[i].hold();
-            cost[i] = (int) Math.round(WHOLE * Math.sqrt((o.weight() + BORNE) / Math.max(.01, o.pull())) / (REACH * Math.sqrt((b - a) / dy + 1)));
+            for (; plate(grid[a]); a += dy) q += stuff[grid[a]].hold().weight() + BORNE;
+            load[i] = q;
+        }
+        for (int i = 0; i < n; i++) for (int o = 0; o < 18; o++) {
+            if (o == 4 || o == 5) continue;
+            int j = grid[cell[i] + over(o)];
+            if (j < 0) continue;
+            if (slight[j]) { cost[18 * i + o] = 300; continue; }
+            int deep = 1, by = over(o);
+            if (!slight[i]) {
+                for (int a = cell[i] + dy; plate(grid[a]) && plate(grid[a + by]); a += dy) deep++;
+                for (int a = cell[i] - dy; plate(grid[a]) && plate(grid[a + by]); a -= dy) deep++;
+            }
+            cost[18 * i + o] = (int) Math.min(50 * WHOLE, Math.round(WHOLE * Math.sqrt(load[j] / Math.max(.01, stuff[j].hold().pull() * (stuff[j].natural() ? 1 : stuff[j].turn() == 0 ? BRITTLE : deep > 1 && stuff[j].thickness() < .1 && stuff[j].cut() == Cut.POOR ? NAILS : 1))) / (REACH * deep)));
         }
     }
 
@@ -233,7 +250,7 @@ final class Stand {
         Arrays.fill(head, -1);
         entries = 0;
         if (floats > 0 && all || floating == null) floating = afloat();
-        for (int i = 0; i < n; i++) if (here[i] && (based[i] || held[i] || floating[i])) put(way, i, 0);
+        for (int i = 0; i < n; i++) if (here[i] && (based[i] || held[i] || floating[i])) put(way, all ? i : n + i, 0);
         int no = all ? 0 : SX[from], nz = all ? 0 : SZ[from];
         int empty = 0;
         for (int at = 0; empty < ROUND; at++) {
@@ -258,7 +275,7 @@ final class Stand {
                     int on = SX[k] * no + SZ[k] * nz;
                     if (!all && (on < 0 || on == 0 && across > 0)) continue;
                     int j = there(c + side(k));
-                    if (j >= 0) step(way, i, j, all || on > 0 ? 0 : n, len[e] + (loose[j] ? same : toll) + cost[j]);
+                    if (j >= 0) step(way, i, j, all || on > 0 ? 0 : n, len[e] + (loose[j] ? same : toll) + cost[18 * i + k]);
                 }
                 if (slight[i]) continue;
                 for (int k = 0; k < 4; k++) {
@@ -267,14 +284,14 @@ final class Stand {
                     int j = there(c + ex + ez * dz);
                     if (j < 0 || slight[j]) continue;
                     int p = there(c + ex), q = there(c + ez * dz);
-                    if (p >= 0 && !slight[p] || q >= 0 && !slight[q] || (edges[i] >> k & 1) != 0) step(way, i, j, across, len[e] + (int) Math.round(cost[j] * 1.4142));
+                    if (p >= 0 && !slight[p] || q >= 0 && !slight[q] || (edges[i] >> k & 1) != 0) step(way, i, j, across, len[e] + (int) Math.round(cost[18 * i + 6 + k] * 1.4142));
                 }
                 for (int k = 4; k < 12 && edges[i] != 0; k++) {
                     if ((edges[i] >> k & 1) == 0) continue;
                     int on = EX[k] * no + EZ[k] * nz;
                     if (!all && (on < 0 || on == 0 && across > 0)) continue;
                     int j = there(c + edge(k));
-                    if (j >= 0) step(way, i, j, all || on > 0 ? 0 : n, len[e] + cost[j]);
+                    if (j >= 0) step(way, i, j, all || on > 0 ? 0 : n, len[e] + cost[18 * i + 6 + k]);
                 }
             }
         }
@@ -587,7 +604,7 @@ final class Stand {
         double[] rack = push == null ? null : new double[n];
         // what its foot does not bear, and from which height
         int c = 0;
-        int[] bad = new int[16], floor = new int[16];
+        int[] bad = new int[16], floor = new int[16], rim = new int[16], edge = new int[16];
         int[][] runs = push == null ? null : runs(push.alongX);
         for (int l = h - 2; l > 0; l--) {
             int from = first[l], to = first[l + 1];
@@ -679,6 +696,7 @@ final class Stand {
                 if (!here[i] || find(i) != i || firm[i] || many[i] == 0) continue;
                 double load = m[i] * G, area = a[i] / 100., raw = load / (ac[i] * 10.), strong = ac[i] * 10. * Math.max(1, MARGIN * (note ? raw : wasP[i]));
                 double tight = load / strong, lean = 0, side = 0;
+                double leansX = 0, leansZ = 0;
                 double grain = a[i] / 100. / many[i];
                 for (int k = 0; k < 4; k++) {
                     // along x, z and the two slants: twice the sums there, whole numbers
@@ -692,6 +710,7 @@ final class Stand {
                     double wide = Math.max(low, high), glue = af[i] / (double) a[i] * 1000 * inert / wide, down = load * Math.max(0, 1 - tight);
                     double by = load * off, can = down * (by > 0 ? high : low) + glue;
                     lean = Math.max(lean, Math.abs(by) / can);
+                    if (k == 0) leansX = by; else if (k == 1) leansZ = by;
                     if (push == null || (k == 0) != push.alongX || k > 1) continue;
                     double force = f[i] * scale, arm = f[i] == 0 ? 0 : fy[i] / 2. / f[i] - l, both = by + force * arm, may = down * (both > 0 ? high : low) + glue;
                     if (b == null) {
@@ -715,27 +734,58 @@ final class Stand {
                     if (!(lean > Math.max(1, MARGIN * was[i]) || tight > 1 || side > Math.max(1, MARGIN * wasU[i]))) continue;
                     bad = mark(bad, ++c, i);
                     floor = mark(floor, c, l);
+                    // only what leans by its own weight may be righted by what sticks out breaking off
+                    boolean x = Math.abs(leansX) >= Math.abs(leansZ), own1 = tight <= 1 && side <= Math.max(1, MARGIN * wasU[i]);
+                    rim = mark(rim, c, !own1 ? 0 : x ? leansX > 0 ? 1 : -1 : leansZ > 0 ? 2 : -2);
+                    edge = mark(edge, c, x ? leansX > 0 ? hx[i] : lx[i] : leansZ > 0 ? hz[i] : lz[i]);
                 }
             }
         }
         if (c == 0) return 0;
         // all from there up that hangs together with it; the lowest first, for they have the higher ones in them
-        boolean[] goes = new boolean[n];
-        int[] q = new int[n];
+        // what an arm has just left is asked anew and not taken for a higher cut of the same
+        boolean[] goes = new boolean[n], eased = new boolean[n];
+        int[] q = new int[n], all = new int[n], seen = new int[n];
         int t = 0;
-        for (int f0 = c - 1, k = 0; f0 >= 0; f0--) {
-            if (goes[bad[f0]]) continue;
-            goes[bad[f0]] = true;
-            q[t++] = bad[f0];
-            for (; k < t; k++) for (int o = 0; o < 18; o++) {
-                int j = o < 4 ? there(cell[q[k]] + side(o)) : o < 6 ? there(cell[q[k]] + (o == 4 ? dy : -dy)) : (edges[q[k]] >> o - 6 & 1) != 0 ? there(cell[q[k]] + edge(o - 6)) : -1;
-                if (j < 0 || goes[j] || y[j] - y0 < floor[f0]) continue;
-                goes[j] = true;
-                q[t++] = j;
+        for (int f0 = c - 1; f0 >= 0; f0--) {
+            if (goes[bad[f0]] || eased[bad[f0]]) continue;
+            int many1 = 1;
+            all[0] = bad[f0];
+            seen[bad[f0]] = f0 + 1;
+            for (int k = 0; k < many1; k++) for (int o = 0; o < 18; o++) {
+                int j = o < 4 ? there(cell[all[k]] + side(o)) : o < 6 ? there(cell[all[k]] + (o == 4 ? dy : -dy)) : (edges[all[k]] >> o - 6 & 1) != 0 ? there(cell[all[k]] + edge(o - 6)) : -1;
+                if (j < 0 || seen[j] == f0 + 1 || goes[j] || y[j] - y0 < floor[f0]) continue;
+                seen[j] = f0 + 1;
+                all[many1++] = j;
             }
+            boolean arm = breaks(all, many1, rim[f0], edge[f0]);
+            for (int k = 0; k < many1; k++) if (!arm || beyond(all[k], rim[f0], edge[f0])) { goes[all[k]] = true; q[t++] = all[k]; } else eased[all[k]] = true;
         }
         pick = q;
         return t;
+    }
+
+    private boolean beyond(int i, int rim, int edge) { int a = Math.abs(rim) == 1 ? x[i] - x0 : z[i] - z0; return rim > 0 ? a > edge : a < edge; }
+
+    /** Whether what sticks out beyond the foot bends more at its root than the joints there bear: then it breaks off there, and what it leaned on is asked anew without it. By the foot's own numbers, turned on its side. */
+    private boolean breaks(int[] part, int many, int rim, int edge) {
+        if (rim == 0) return false;
+        long moment = 0;
+        double bears = 0;
+        int on = (Math.abs(rim) == 1 ? 1 : dz) * (rim > 0 ? 1 : -1);
+        for (int k = 0; k < many; k++) {
+            int i = part[k];
+            int a = Math.abs(rim) == 1 ? x[i] - x0 : z[i] - z0;
+            if (beyond(i, rim, edge)) moment += (long) kg[i] * (2 * Math.abs(a - edge) - 1);
+            else if (a == edge && !slight[i] && solidAt(cell[i] + on) && !(solidAt(cell[i] - dy) && solidAt(cell[i] - dy + on))) {
+                int deep = 0;
+                double thick = 0, pulls = 1e9;
+                for (int b = cell[i]; solidAt(b) && solidAt(b + on); b += dy) { deep++; int u = grid[b], v = grid[b + on]; thick += Math.min(cm[u], cm[v]) / 100.; pulls = Math.min(pulls, Math.min(pull[u], pull[v]) * 1000.); }
+                // a floor one block high is as thick as its stuff; a wall that stands on edge is as deep as it is high
+                bears += Math.rint(deep == 1 ? pulls * thick * thick / 6 : pulls * thick / deep * deep * deep / 6);
+            }
+        }
+        return moment > 0 && moment * G / 2 > bears;
     }
 
     /** What {@link #foot} has found to go. */
@@ -903,6 +953,17 @@ final class Stand {
 
     private float[] usualOut;
 
+    /** Nothing as found counts as proven: each thing bears what its stuff and shape bear, from the first look on. For a world whose mod wants building judged; {@link #settle} then says what cannot stand at all. */
+    void judge() {
+        judged = true;
+        for (int[] k : stood) Arrays.fill(k, 0);
+        Arrays.fill(spanned, false);
+        Arrays.fill(leant, 0);
+        Arrays.fill(pressed, 0);
+        Arrays.fill(spare, 1);
+    }
+    private boolean judged;
+
     /** A wind of {@code pa} along {@code way} (0 +x, 1 -x, 4 +z, 5 -z) for as long as it likes. */
     void wind(double pa, int way) {
         float[] usual = usual(way);
@@ -912,6 +973,7 @@ final class Stand {
     }
 
     private float[] usual(int way) {
+        if (judged) return new float[n];
         boolean[] now = here;
         here = new boolean[n];
         Arrays.fill(here, true);

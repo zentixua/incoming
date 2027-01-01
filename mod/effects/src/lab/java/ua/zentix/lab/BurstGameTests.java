@@ -7,7 +7,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
 
-/** The trial's law in a real world takes what it takes by itself (probe/laws-lead/results/once.txt at 5e77e72b1), and nothing else goes. */
+/** The trial's law in a real world takes what it takes by itself (the lead's own build of 1c5d0fa), and nothing else goes. */
 @GameTestHolder(Base.ID)
 @PrefixGameTestTemplate(false)
 public final class BurstGameTests {
@@ -15,12 +15,12 @@ public final class BurstGameTests {
 
     @GameTest(template = "pad", batch = "burst_wood", timeoutTicks = 4000)
     public static void burstInTheWoodenHouse(GameTestHelper test) {
-        counts(test, false, 854, 124, 335, 563);
+        counts(test, false, 854, 142, 513, 854);
     }
 
     @GameTest(template = "pad", batch = "burst_brick", timeoutTicks = 4000)
     public static void burstInTheBrickHouse(GameTestHelper test) {
-        counts(test, true, 854, 14, 75, 204);
+        counts(test, true, 854, 12, 73, 201);
     }
 
     /** One that is said ahead goes off as the fuse ends, and throws the same pieces as one that is waited for; a house that is changed meanwhile costs the whole wait again. */
@@ -30,7 +30,7 @@ public final class BurstGameTests {
         for (int i = 0; i < 3; i++) b[i] = begin(test, 8 + i, new Burst.Take(Burst.Place.INSIDE, 4, i == 2 ? Burst.Way.LAW : Burst.Way.AHEAD, false, i == 1, false));
         test.succeedWhen(() -> {
             test.assertTrue(b[0].over() && b[1].over() && b[2].over(), "still at work");
-            test.assertTrue(b[0].burst == 4 && b[0].lost() == 335, "said ahead: at " + b[0].burst + " s, " + b[0].lost());
+            test.assertTrue(b[0].burst == 4 && b[0].lost() == 513, "said ahead: at " + b[0].burst + " s, " + b[0].lost());
             test.assertTrue(b[2].fates().flew() == b[0].fates().flew(), "waited for: " + b[2].fates() + ", said ahead: " + b[0].fates());
             test.assertTrue(b[1].burst > 4.1 && b[1].lost() == b[1].answer().gone().size() + 1, "changed: at " + b[1].burst + " s, " + b[1].lost());
         });
