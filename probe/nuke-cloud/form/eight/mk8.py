@@ -1,0 +1,99 @@
+# Functions changed against joined3: new Law, given; state, outside (wind height), air (pull, blunt profile, head), stir (size per eddy), ride, settle (last lines: waking blocks), find, view (one colour), front/Ft/fpath/fsettle (foot), Cloud.__init__/give/source/step, main.
+# """Makes j.py from joined3/j.py: the large form by yield and burst height. All of it runs in 15 kt measures: lengths / L, times / T, speeds / (L/T)."""
+# import sys
+s = open('../joined3/j.py').read()
+def r(a, b, n=1):
+    global s
+    assert s.count(a) == n, (s.count(a), a[:80]); s = s.replace(a, b)
+# --- 1 grid
+r("STEM = .15\n", "STEM = .15; SUCK, GUST = [float(os.environ.get(k, v)) for k, v in dict(SUCK=.25, GUST=2.5).items()]\n")
+r("NX = NZ * 7 // 8 // 16 * 16", "NX = NZ * 10 // 9 // 16 * 16")
+# --- 2 the law
+i = s.index("def given(t):"); j = s.index("def core_k(t):")
+s = s[:i] + open('law_part.py').read() + "\n" + s[j:]
+r("    wind: int; w0: float; w5: float;", "    wind: int; w0: float; w5: float; zw: float; V: float; flat: float; pull: float; free: float; head: float; zf: float; clean: wp.vec3; pale: float;")
+i = s.index("    s.grow = float("); j = s.index("    s.shed = o.shed")
+s = s[:i] + '''    s.grow = float(max(0., (given(t + .05)[5] - p[5]) / .05) / p[5]); s.h = float(p[5] / NZ); s.dt = dt
+    r = sm(.25 * ROLL, ROLL, t); s.roll = r
+    up = max(s.U, 0.); s.V = math.hypot(up, 1.2 * max(s.da, 0.)); s.flat = min(1., 1.4 * s.b / s.a)     # what stirs: the rise, and when that ends the spreading
+    s.om = o.ring * 1.5 * s.V / s.b * s.flat ** 2 * (.3 + .7 * sm(.9, 1.9, t)) * (RING + (1 - RING) * r); s.gro = 1.; s.lob = sm(*LOB, t); s.drops = sm(*DROPS, t); s.cooling = COOL * (1. if WAIT == 0 else sm(.5, WAIT, t))               # the ring's turning sets in as the ball rolls up
+    s.W = max(up, 2. + 4. * sm(60, 120, t)) * (1.3 - .15 * sm(22, 60, t)) * (1 + SUCK * LAW.lift * (1 - sm(30, 80, t)))      # under a free ball the jet is narrow and quick, it overtakes the cap
+    s.free = LAW.lift; s.head = 0.; s.zf = 0.
+    s.late = sm(30, 80, t)          # the draught has weakened, the eddies it left have not: the stem loosens
+    s.pull = 1 - LAW.lift * (1 - sm(.1 * ROLL, .9 * ROLL, t))          # the ground feels the draught of a high ball only when it has rolled up
+    dirt = np.array([.66, .55, .45]); s.clean = wp.vec3(*[float(v) for v in np.array([.95, .93, .90]) * (1 - LAW.soil) + dirt * LAW.soil]); s.pale = .5 * LAW.soil * sm(40, 130, t)
+''' + s[j:]
+r("s.w0, s.w5 = o.wind", "s.w0, s.w5 = [w / LAW.L ** .5 for w in o.wind]; s.zw = 5000. / LAW.L")
+r("wp.clamp(p[2] / 5000.0, 0.0, 1.0)", "wp.clamp(p[2] / s.zw, 0.0, 1.0)")
+r("np.clip(z / 5000, 0, 1)", "np.clip(z / s.zw, 0, 1)")
+# --- 3 the draught of a high ball
+r("        W = s.W - s.wake * s.U if q == 0 else s.wake * s.U\n", "        W = (s.W - s.wake * s.U if q == 0 else s.wake * s.U) * s.pull\n")
+r("        f = (1.0 - wp.exp(-k)) / wp.max(k, 1.0e-4)\n", "        e0 = wp.exp(-k); f = (1.0 - e0) / wp.max(k, 1.0e-4)\n        if q == 0 and s.free > 0.0:                          # a blunt head, not a needle\n            e0 = wp.lerp(e0, 1.0 / (1.0 + k * k), s.free); f = wp.lerp(f, wp.atan(k) / wp.max(k, 1.0e-4), s.free)\n")
+r("W * g0 * wp.exp(-k))\n    return u", """W * g0 * e0)
+    if s.head > 0.0:                                         # the dust's own head, rolling over as it climbs: stream function r^2 exp(-R^2)
+        l = 1.8 * s.rs; q2 = (p[0] * p[0] + p[1] * p[1]) / (l * l); dz = (p[2] - s.zf) / l; E = s.head * wp.exp(-q2 - dz * dz)
+        u += wp.vec3(p[0] * dz / l * E, p[1] * dz / l * E, (1.0 - q2) * E)
+    return u""")
+r("        Dz = np.zeros(NZ); Dt = np.zeros(NZ)\n", """        Dz = np.zeros(NZ); Dt = np.zeros(NZ)
+        if s.free > 0:                                       # where the head of the free stem stands
+            base = s.zc - .9 * s.b; c.zf = getattr(c, 'zf', 60.); c.zf = min(base, c.zf + dt * s.W * s.pull * max(.15, sm(0, 300, c.zf))); s.zf = c.zf - .5 * s.rs
+            s.head = .8 * s.free * s.W * s.pull * sm(60, 250, c.zf) * sm(0, 1.2 * s.b, base - c.zf)
+""")
+# --- 3b weather: layers of air, each with its own small wind, another for every start
+r("            cap = (z > s.zc - s.b) & (z < s.top); above = z > s.zc - s.b\n            s.wm = float(w[cap].mean()); w = np.where(above, s.wm, w)\n", """            cap = (z > s.zc - s.b) & (z < s.top); above = z > s.zc - s.b; zr = z * LAW.L
+            lay = GUST / LAW.L ** .5 * sum(k_ * math.exp(-(6 * s.rs * LAW.L / l_) ** 2) * np.sin(6.283 * (zr / l_ + f_)) for k_, l_, f_ in zip((1., .8, .6), (9000., 4300., 2000.), c.air)) * np.clip(zr / 500., 0, 1); lay = np.where(above, lay[cap].mean(), lay)
+            s.wm = float(w[cap].mean()); w = np.where(above, s.wm, w)
+""")
+r("new = new + dt / n * (w - np.where", "new = new + dt / n * (w + lay - np.where")
+r("        c.cap = dict(x=f32(x, wp.vec3)", "        c.air = np.random.default_rng(seed + 800).random(3)\n        c.cap = dict(x=f32(x, wp.vec3)", 1)
+# --- 4 eddies: the largest as deep as the cap, size kept from birth to death
+r("zs: float; clock: float;", "zs: float; clock: float; l: L8;")
+r("    ca = e.cap * s.U * s.gro", "    ca = e.cap * s.V * s.gro")
+r("        l = e.big * wp.pow(0.5, float(m))\n        if l < 4.0:                                          # smaller the grid does not hold\n            break\n        g = ca + st * wp.pow(e.big / wide, 0.3333) * (1.0 - wp.smoothstep(wide, 1.6 * wide, l))\n        g *= wp.pow(l / e.big, SLOPE)\n        for t in range(2):\n            q = 2 * m + t\n",
+  "        for t in range(2):\n            q = 2 * m + t; l = e.l[q]\n            if l < 4.0: continue                             # smaller the grid does not hold\n            g = ca + st * wp.pow(e.big / wide, 0.3333) * (1.0 - wp.smoothstep(wide, 1.6 * wide, l))\n            g *= wp.pow(l / e.big, SLOPE)\n")
+r("        big = NZ / 6 * o.big; born = np.zeros(10)\n", "        big = o.big * 1.05 * max(s.b, 333.) / s.h; born = np.zeros(10)\n        if not hasattr(c, 'el'): c.el = np.array([big * .5 ** (q // 2) for q in range(10)])\n")
+r("            l = big * .5 ** (q // 2); c.ph[q] += dt * o.cap * s.U", "            l = c.el[q]; c.ph[q] += dt * o.cap * s.V")
+r("born[q] = 1; c.off[q] = c.r.random(3)", "born[q] = 1; c.off[q] = c.r.random(3); c.el[q] = big * .5 ** (q // 2)")
+r("e.big = big;", "e.big = big; e.l = L8(*c.el);")
+r("st = e.stem * (1.0 + 0.7 * s.late)", "st = e.stem * (1.0 + 0.7 * s.late + 0.9 * s.free)")
+# --- 5 parcels: as deep as the cap, more of them when it goes flat
+r("rad: wp.array(dtype=float)):\n    \"\"\"the hot parcels", "rad: wp.array(dtype=float), many: float):\n    \"\"\"the hot parcels")
+r("    c = x[i]\n    r2 = c[0] * c[0] + c[1] * c[1]\n    u = s.om", "    c = x[i]; here = s.flat * wp.clamp(many - float(i), 0.0, 1.0); thin = wp.min(1.0, 1.33 * s.b / s.a)\n    r2 = c[0] * c[0] + c[1] * c[1]\n    u = s.om")
+r("d = c - x[m]; l = wp.length(d); need = APART * (LOOSE + (1.0 - LOOSE) * s.roll) * (rel[i] + rel[m])", "d = c - x[m]; l = wp.length(wp.vec3(d[0], d[1], d[2] * thin)); need = APART * (LOOSE + (1.0 - LOOSE) * s.roll) * (rel[i] * here + rel[m] * s.flat * wp.clamp(many - float(m), 0.0, 1.0))")
+r("    R = wp.length(c); lim = 1.0 - rel[i] * deep[i]\n    if R > lim: c -= c / R * (R - lim) * (1.0 - wp.exp(-s.dt * 5.0 * s.om))\n",
+  "    lz = 1.0 - rel[i] * deep[i]; lx = 1.0 - rel[i] * s.flat * deep[i]; R = wp.length(wp.vec3(c[0] / lx, c[1] / lx, c[2] / lz))\n    if R > 1.0: c -= c * (1.0 - 1.0 / R) * (1.0 - wp.exp(-s.dt * 5.0 * s.om))\n    R = wp.length(c)\n")
+r("    rad[i] = rel[i] * s.a\n", "    rad[i] = rel[i] * s.a * here\n")
+r("        c.cap = dict(x=f32(x, wp.vec3)", '''        # more places for a flat cap: they wait with no size
+        r2 = np.random.default_rng(seed + 700); M_ = 9 * N; x2 = r2.normal(size=(M_, 3)); x2 *= (.9 * r2.random(M_) ** (1 / 3) / np.linalg.norm(x2, axis=1))[:, None]; x2[:, 2] *= .6
+        c.N0 = N; x = np.r_[x, x2]; c.rel = np.r_[c.rel, r2.uniform(o.r0, o.r1, M_)]; N += M_
+        c.air = np.random.default_rng(seed + 800).random(3)
+        c.cap = dict(x=f32(x, wp.vec3)''')
+r("        edges = [0, len(rel) * 6 // 10, len(rel) * 9 // 10, len(rel)]\n        for a, b in zip(edges[:-1], edges[1:]):\n            K = int(2 * reach * rel[b - 1] / s.h) + 2",
+  "        N = c.N0; edges = [0, N * 6 // 10, N * 9 // 10, N] + [N + (e_ + 1) * N for e_ in range(9)]\n        for a, b in zip(edges[:-1], edges[1:]):\n            if a >= c.many: break\n            K = int(2 * reach * rel[a:b].max() / s.h) + 2")
+r("C = c.cap; wp.launch(ride, C['x'].shape, [s, e, C['x'], C['rel'], C['deep'], C['rot'], C['q'], C['at'], C['rad']])", "C = c.cap; c.many = min(10. * c.N0, c.N0 * s.flat ** -1.6); wp.launch(ride, C['x'].shape, [s, e, C['x'], C['rel'], C['deep'], C['rot'], C['q'], C['at'], C['rad'], c.many])")
+r("c.give(s, c.cap, s.a, 5000., c.P, c.Q)", "c.give(s, c.cap, s.a * s.flat, 5000., c.P, c.Q)")
+# --- 6 dust from the ground: none to take before the draught is there; the wave comes later and weaker from a height
+r("return 300 * float(np.interp(g, x * x * (3 - 2 * x), x))", "return 300 * float(np.interp(g, x * x * (3 - 2 * x), x)) * s.pull")
+i = s.index("def front(t):"); j = s.index("@wp.struct\nclass Ft:")
+s = s[:i] + '''def front(t):
+    """how far the dust has run, how quick, how deep it is: chosen numbers; from a height the wave comes later and starts at the point below"""
+    q = max(0., t - 1 - LAW.late); near = 380 * (1 - LAW.lift) + 120 * LAW.lift; far = 1020
+    return near + (far - near) * (1 - math.exp(-q / 8)), (far - near) / 8 * math.exp(-q / 8) * (t > 1 + LAW.late or LAW.lift == 0), FDEEP * (.55 + .45 * (1 - math.exp(-t / 12))) * (1 - .55 * LAW.lift)
+
+''' + s[j:]
+r("o1: wp.vec3; loss: float", "o1: wp.vec3; loss: float; bare: float; draw: float")
+r("u += FDRAW * air(", "u += FDRAW * f.draw * air(")
+r("0.7 + 3.0 * wp.smoothstep(0.55, 1.05, r / R)", "0.7 + 1.2 * wp.smoothstep(0.55, 1.05, r / R)")
+r("wp.smoothstep(0.28, 0.5, w)\n", "wp.smoothstep(0.28 + f.bare, 0.5 + f.bare, w)\n")
+r("f.loss = float(np.interp(c.t, [8, 30], [0, 1 / 26]))", "f.loss = float(np.interp(c.t, [8, 30], [0, 1 / 90])) * (1 + LAW.lift); f.bare = .12 * LAW.lift; f.draw = 1 - .7 * sm(18, 45, c.t)")
+# --- 6b blocks: a neighbour is woken only when smoke is three cells from it
+r("        top[on[b][0], on[b][1], on[b][2]] = 1.0\n", "        for m in range(8):\n            top[wp.clamp(i - 3 + 6 * (m & 1), 0, NX - 1) / 8, wp.clamp(j - 3 + 6 * ((m >> 1) & 1), 0, NX - 1) / 8, wp.clamp(k - 3 + 6 * (m >> 2), 0, NZ - 1) / 8] = 1.0\n")
+i = s.index("    for a in range(-1, 2):\n        for b in range(-1, 2):\n            for c in range(-1, 2):\n                if i + a >= 0"); j = s.index("    if k <= zs:\n"); s = s[:i] + "    y = t[i, j, k]\n" + s[j:]
+# --- 6c the foot breaks into heaps and banks, it does not sink as a plate
+r("q - f.dt * f.loss * (0.5 - 0.5 * tile(nz, p / 330.0 + wp.vec3(0.3, 0.1, 0.0)))", "q - f.dt * f.loss * (0.5 + 1.0 * wp.smoothstep(18.0, 40.0, f.t)) * (1.0 - 1.1 * tile(nz, p / 520.0 + wp.vec3(0.3, 0.1, 0.0)) * (1.0 - 0.5 * p[2] / f.H))")
+r("9.0 * wp.exp(-f.t / 25.0) + 1.0", "9.0 * wp.exp(-f.t / 25.0) + 3.0")
+# --- 7 colour: soil in the cap
+r("wp.vec3(0.95, 0.93, 0.90), s.drops) * (1.0 - m)", "wp.lerp(s.clean, wp.vec3(0.95, 0.93, 0.90), s.pale * wp.smoothstep(-0.6, 0.9, (Z - s.zc) / s.b)), s.drops) * (1.0 - m)")
+# --- 8 run
+i = s.index('if __name__ == "__main__":'); s = s[:i] + open('main_part.py').read()
+open('j.py', 'w').write(s)
