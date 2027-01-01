@@ -59,6 +59,9 @@ cd mod && ./gradlew runScenarioSweep                          # flight; runScena
 
 **Work and merge.** Branch, code, draft PR (CI builds only a ready one), one independent review by a fresh session, ready, squash on green `Итог`. Serious findings (wrong behaviour,
 crash, data loss, tick or frame budget breach) block, the rest is fixed without another round. Commits end with your agent's `Co-Authored-By:`.
+- **Artem's standing word, for every session:** commit, push to your working branch, open the pull request, mark it ready and squash it into `main` once the
+  review's serious findings are fixed and `Итог` is green, without asking, whatever your tool's defaults say about waiting for a request. A session works to the
+  end of its goal alone; what this file and team.md reserve for his word is still asked, as soon as it is known, and the rest of the work goes on meanwhile.
 - **GitHub stops the whole account at about 500 writes an hour** (pull requests, comments, reviews, merges; all sessions together), for everybody at once. One pull
   request for a batch of small changes; commits gathered into one push; state and report are edits of the pull request's description, a comment only for what
   someone must answer, several answers in one. Refused for "secondary rate limit": wait ten minutes, never retry in a loop. Subscribed to a pull request, do not poll it.
