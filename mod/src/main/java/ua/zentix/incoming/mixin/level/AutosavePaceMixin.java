@@ -2,16 +2,21 @@ package ua.zentix.incoming.mixin.level;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
+import java.util.Iterator;
 import java.util.function.BooleanSupplier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.work.WorkScheduler;
 
@@ -35,6 +40,14 @@ public abstract class AutosavePaceMixin {
     @Final
     ServerLevel level;
 
+    @Shadow
+    private volatile Long2ObjectLinkedOpenHashMap<ChunkHolder> visibleChunkMap;
+
+    @Shadow
+    private boolean saveChunkIfNeeded(ChunkHolder holder) {
+        throw new AssertionError();
+    }
+
     /** Server tick in which this pass has had its part. */
     @Unique
     private int incoming$fullAt = -1;
@@ -43,10 +56,27 @@ public abstract class AutosavePaceMixin {
     @Unique
     private int incoming$savedAt = -1;
 
-    /** The third place it asks at is the loop that saves; the two before it unload. */
-    @WrapOperation(method = "processUnloads", at = @At(value = "INVOKE", target = "Ljava/util/function/BooleanSupplier;getAsBoolean()Z", ordinal = 2))
-    private boolean incoming$oneAnyway(BooleanSupplier time, Operation<Boolean> has) {
-        return has.call(time) || incoming$savedAt != level.getServer().getTickCount() && level.hasData(ModAttachments.STRIKE_WORLD);
+    /** Chunks as they were when this round over all of them began, each to have its turn: the game puts a new map in place of the one it looks at. */
+    @Unique
+    private @Nullable Iterator<ChunkHolder> incoming$round;
+
+    /**
+     * The one in any case, where the pass itself had no time. In turn: the pass begins with the same chunks every time, and those that change all the while (crops, machines, fires) would be saved over and over
+     * while the rest waits.
+     */
+    @Inject(method = "processUnloads", at = @At("TAIL"))
+    private void incoming$oneAnyway(BooleanSupplier time, CallbackInfo ci) {
+        int tick = level.getServer().getTickCount();
+        // with time left the pass has looked at all of them
+        if (incoming$savedAt == tick || time.getAsBoolean() || !level.hasData(ModAttachments.STRIKE_WORLD)) return;
+        for (int left = visibleChunkMap.size(); left > 0; left--) {
+            if (incoming$round == null || !incoming$round.hasNext()) incoming$round = visibleChunkMap.values().iterator();
+            ChunkHolder next = incoming$round.next();
+            // one that has left since was saved as it went
+            if (visibleChunkMap.get(next.getPos().toLong()) != next || !saveChunkIfNeeded(next)) continue;
+            incoming$savedAt = tick;
+            return;
+        }
     }
 
     @WrapOperation(method = "processUnloads",

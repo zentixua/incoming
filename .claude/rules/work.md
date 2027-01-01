@@ -30,7 +30,7 @@ paths:
   must work with `hasTime=false` (`toDrop` holders or > 2000 unload callbacks). `tickTimesNanos` is written before Post:
   subtracting both windows understates the reserve.
 - Threads: a new pool is made by `Cores.pool`: together they leave the game its cores.
-- Vanilla's autosave fills ticks: it leaves strikes at work their part of the tick (`AutosavePaceMixin`); after strikes a late server saves one chunk a tick too, or the five-minute save writes all at once. Lanes are not
+- Vanilla's autosave fills ticks: it leaves strikes at work their part of the tick (`AutosavePaceMixin`); after strikes a late server saves a chunk a tick too, each in turn, or the five-minute save writes all. Lanes are not
   cut at the tick's end: that doubled the ruins' lag and no tick got shorter.
 - Shutdown (`finish`) drains all runnable work and never cuts started work (jobs are not saved, half-applied edits would
   be: `work_stop_front`). World time stops: `Job.drain` does now what waits for a later tick, else it loops forever (`blast_front_stop`).

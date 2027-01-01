@@ -20,7 +20,9 @@ import ua.zentix.incoming.work.WorkScheduler;
 
 import java.util.function.Consumer;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -237,6 +239,23 @@ public final class ImpactScheduleGameTests {
             }
             long saved = chunks.stream().filter(c -> !c.isUnsaved()).count();
             h.assertTrue(saved == 1, "saved in one tick without time: " + saved);
+        });
+        // those saved already change again at once and may be saved again: still each of the others has its turn
+        Set<net.minecraft.world.level.chunk.LevelChunk> had = new HashSet<>();
+        for (int t = 7; t < 19; t++) h.runAfterDelay(t, () -> {
+            try {
+                ((it.unimi.dsi.fastutil.longs.Long2LongMap) cooldowns.get(map)).clear();
+                quiet.run();
+                chunks.forEach(c -> c.setUnsaved(true));
+                pass.invoke(map, (java.util.function.BooleanSupplier) () -> false);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+            for (var c : chunks) if (!c.isUnsaved()) had.add(c);
+            quiet.run();
+        });
+        h.runAfterDelay(19, () -> {
+            h.assertTrue(had.size() == 8, "had their turn in twelve ticks: " + had.size());
             h.succeed();
         });
     }
