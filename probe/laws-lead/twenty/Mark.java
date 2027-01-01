@@ -75,7 +75,7 @@ final class Mark {
         int n = x[0].length, S = sc.size();
         double[] fine = steps ? new double[]{1, .5, .25} : new double[]{1};
         List<Supplier<Set<Long>>> jobs = new ArrayList<>();
-        BiFunction<Integer, double[], Set<Long>> one = (s, q) -> kind == 0 ? run(sc.get(s), null, sc.get(s).charge, q[0], 0, q[1]) : kind == 1 ? run(sc.get(s), new int[]{1, 0, 0, (int) q[0], 2, 0}, null, 0, 0, q[1]) : run(sc.get(s), null, null, 0, q[0], q[1]);
+        BiFunction<Integer, double[], Set<Long>> one = (s, q) -> kind == 0 ? run(sc.get(s), null, sc.get(s).charge, q[0], 0, q[1]) : kind == 1 ? run(sc.get(s), new int[]{1, 0, 0, (int) q[0], 2, sc.get(s).row[1] - 1}, null, 0, 0, q[1]) : run(sc.get(s), null, null, 0, q[0], q[1]);
         for (int s = 0; s < S; s++) for (double h : fine) for (int i = 0; i < n; i++) { int a = s, b = i; jobs.add(() -> one.apply(a, new double[]{x[a][b], h})); }
         if (rough) for (int s = 0; s < S; s++) for (double k : new double[]{1.01, .99}) for (int i = 0; i < n; i++) { int a = s, b = i; jobs.add(() -> one.apply(a, new double[]{x[a][b] * k, 1})); }
         long z = System.nanoTime();
@@ -117,7 +117,7 @@ final class Mark {
         for (double[] v : x) { double u = r.nextDouble(); for (int i = 0; i < N; i++) v[i] = Math.pow(19, (i + u) / N); }
         if (every || part.contains("blast")) sweep("Blast, 1 to 19 kg", sc, x, Math.log(19) / N, 0, part.contains("fine") || every, every || part.contains("rough"), true);
         List<Scene> four = List.of(sc.get(0), sc.get(4), sc.get(8), sc.get(12));
-        if (every || part.contains("mined")) { double[][] y = new double[4][12]; for (int s = 0; s < 4; s++) for (int i = 0; i < 12; i++) y[s][i] = 1 + Math.round(i * (four.get(s).row[0] - 2) / 11.); sweep("Mined, the front wall of the ground floor from its left corner", four, y, 1 / 12., 1, true, false, false); }
+        if (every || part.contains("mined")) { double[][] y = new double[4][12]; for (int s = 0; s < 4; s++) for (int i = 0; i < 12; i++) y[s][i] = 1 + Math.round(i * (four.get(s).row[0] - 2) / 11.); sweep("Mined, all walls of the ground floor from its left end wall on", four, y, 1 / 12., 1, true, false, false); }
         if (every || part.contains("shake")) { double[][] y = new double[4][12]; for (double[] v : y) { double u = r.nextDouble(); for (int i = 0; i < 12; i++) v[i] = .1 * Math.pow(6, (i + u) / 12); } try { sweep("Shaken, 0.1 to 0.6 g", four, y, Math.log(6) / 12, 2, true, true, false); } catch (UnsupportedOperationException e) { System.out.println("\nShaken: cannot be said"); } }
         if (every || part.contains("turns") || part.contains("same")) {
             // at the charge beside the largest jump
