@@ -22,8 +22,29 @@ final class Rooms {
      * @param heat   1 is a flame's
      * @param lights the part of the heat that may light what is up there: that of fires which spread
      * @param by     whose flames those are
+     * @param cools  how far the gas goes until walls have left a third of its heat, m
+     * @param fires  where it burns, by cubes of four; null: no place of the room is far from any other
      */
-    record Room(double from, double heat, double lights, int by) {}
+    record Room(double from, double heat, double lights, int by, double cools, long @Nullable [] fires) {
+        /** The part of its heat that the gas still has at a place: a shaft is hot over its fire, and its top many floors up is not yet. */
+        double reaches(int x, int y, int z) {
+            if (fires == null) return 1;
+            double near = Double.MAX_VALUE;
+            for (long f : fires) {
+                double dx = x - (Place.x(f) * 4 + 1.5), dy = y - (Place.y(f) * 4 + 1.5), dz = z - (Place.z(f) * 4 + 1.5);
+                near = Math.min(near, dx * dx + dy * dy + dz * dz);
+            }
+            return near <= MIXED * MIXED ? 1 : Math.exp((MIXED - Math.sqrt(near)) / cools);
+        }
+    }
+
+    /** So far round its flames the gas of a room is one, m (est.): a room of a house is no larger. */
+    private static final double MIXED = 12;
+    /**
+     * What gas passing at some 3 m/s carries against what a wall takes of it, both by degree: .4 kg/m³ at 600 °C, 1.1 kJ/(kg K), and 25 W/(m² K) of a wall in a fire
+     * (EN 1991-1-2). Times its volume by its walls it is how far the gas goes until it has lost two thirds of its heat.
+     */
+    private static final double CARRIES = 50;
 
     /** The air of one room and what stands round it: kept as long as no block there becomes another, for most of a town stands as it stood three seconds ago. */
     private static final class Air {
@@ -373,7 +394,7 @@ final class Rooms {
         int size = a.places.size();
         double far = INDOORS.open(size) + a.tall * Indoors.empty(size) / size, holds = far > 0 ? Indoors.holds(size, far) : 1;
         if (holds <= 0) return;
-        Flames flames = new Flames(fire);
+        Flames flames = new Flames(fire, Math.hypot(Math.hypot(a.x1 - a.x0, a.z1 - a.z0), a.y1 - a.y0) > MIXED);
         int next = a.pools ? 0 : a.places.size();
         for (int i = 0; i < a.cells.length; i++) {
             for (; next <= a.of.getInt(i); next++) pool(fire, a, next, flames);
@@ -384,7 +405,7 @@ final class Rooms {
         for (; next < a.places.size(); next++) pool(fire, a, next, flames);
         double takes = .1 * a.walls + 1.5 * (a.openings + far) + 1, heat = holds * Math.min(1.2, flames.all / takes);
         double from = a.y1 + 1 - Math.clamp(heat * 1.5, .1, .92) * (a.y1 + 1 - a.y0);
-        a.room = new Room(from, heat, holds * Math.min(1.2, flames.spread / takes), flames.by);
+        a.room = new Room(from, heat, holds * Math.min(1.2, flames.spread / takes), flames.by, CARRIES * size / Math.max(1, a.walls), flames.places());
         now.add(a);
         double soot = dt * .02 * heat;
         for (int i = 0; i < a.cells.length; i++) {
@@ -405,14 +426,22 @@ final class Rooms {
         final Fire fire;
         double all, spread, most;
         int by;
+        /** Where they are, by cubes of four; null: it does not matter. */
+        final @Nullable LongOpenHashSet at;
 
-        Flames(Fire fire) {
+        Flames(Fire fire, boolean far) {
             this.fire = fire;
+            at = far ? new LongOpenHashSet() : null;
+        }
+
+        long @Nullable [] places() {
+            return at == null || at.isEmpty() ? null : at.toLongArray();
         }
 
         void add(Cell c) {
             double f = c.flames();
             all += f;
+            if (f > 0 && at != null) at.add(Place.key(c.x >> 2, c.y >> 2, c.z >> 2));
             if (f <= 0 || !fire.spreads(c.by)) return;
             spread += f;
             if (f <= most) return;
