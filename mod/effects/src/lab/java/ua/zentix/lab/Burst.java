@@ -266,7 +266,7 @@ public final class Burst {
     /** Lights the TNT beside or in a house that stands. Server thread. */
     public static Burst light(ServerLevel level, BlockPos corner, Take take) {
         if (!on) {
-            NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ServerTickEvent.Pre e) -> RUNNING.forEach(b -> b.began = System.nanoTime()));
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerTickEvent.Pre e) -> RUNNING.forEach(b -> b.began = System.nanoTime()));
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerTickEvent.Post e) -> RUNNING.removeIf(b -> !b.tick()));
         }
         on = true;

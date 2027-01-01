@@ -35,17 +35,48 @@ public final class BurstGameTests {
         });
     }
 
+    /** What all nine pairs cost and take, one after another: today's way, then the law, each on a house of its own. In the log. */
+    @GameTest(template = "pad", batch = "burst_numbers", timeoutTicks = 40000)
+    public static void burstNumbers(GameTestHelper test) {
+        var s = test.startSequence();
+        int i = 0;
+        for (Burst.Place place : Burst.Place.values()) for (double kg : KG) for (Burst.Way way : new Burst.Way[]{Burst.Way.TODAY, Burst.Way.LAW}) {
+            Burst.Take take = new Burst.Take(place, kg, way, false, false);
+            int at = 40 + i++;
+            Burst[] b = new Burst[1];
+            java.util.concurrent.CompletableFuture<?>[] ready = new java.util.concurrent.CompletableFuture<?>[1];
+            s = s.thenExecute(() -> {
+                BlockPos o = land(test, at);
+                Burst.build(test.getLevel(), o, take);
+                ready[0] = Burst.ready(test.getLevel(), o, take).thenRun(() -> {});
+                b[0] = null;
+            }).thenWaitUntil(() -> test.assertTrue(ready[0].isDone(), "the law is at work")).thenIdle(20).thenExecute(() -> b[0] = Burst.light(test.getLevel(), land(test, at), take))
+                    .thenWaitUntil(() -> test.assertTrue(b[0].over(), "still at work")).thenExecute(() -> {
+                        if (way == Burst.Way.LAW) test.assertTrue(b[0].lost() == b[0].answer().gone().stream().filter(g -> g.z() >= 0).count() || place == Burst.Place.POST, take + ": " + b[0].lost());
+                    });
+        }
+        s.thenSucceed();
+    }
+
     private static Burst begin(GameTestHelper test, int i, Burst.Take take) {
-        // land of its own, far from every other test's
-        BlockPos at = new BlockPos(-60_000 + 320 * (i + 4 * take.way().ordinal() + 16 * (take.brick() ? 1 : 0)), 0, 60_000);
+        BlockPos at = land(test, i + 4 * take.way().ordinal() + 16 * (take.brick() ? 1 : 0));
+        Burst.build(test.getLevel(), at, take);
+        return Burst.light(test.getLevel(), at, take);
+    }
+
+    private static final java.util.Set<Integer> MADE = new java.util.HashSet<>();
+
+    /** Flat land of its own, far from every other test's. */
+    private static BlockPos land(GameTestHelper test, int number) {
+        BlockPos at = new BlockPos(-60_000 + 320 * number, 0, 60_000);
+        if (!MADE.add(number)) return at;
         var level = test.getLevel();
         int cx = at.getX() >> 4, cz = at.getZ() >> 4;
         Own.hold(test, cx - 7, cz - 7, cx + 9, cz + 9);
         for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) level.getChunk(cx + x, cz + z);
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-24, -3, -24), at.offset(40, -1, 34))) level.setBlock(p, net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2);
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-24, 0, -24), at.offset(40, 31, 34))) if (!level.getBlockState(p).isAir()) level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
-        Burst.build(level, at, take);
-        return Burst.light(level, at, take);
+        return at;
     }
 
     private static void counts(GameTestHelper test, boolean brick, int all, int... lost) {

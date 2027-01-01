@@ -19,7 +19,7 @@ import ua.zentix.sandbox.SandboxPart;
 @SandboxPart.Here
 public final class BurstPart implements SandboxPart {
     private static final int STEP = 320;
-    private static final Vec3 EYE = new Vec3(-8, 9, -21), TO = new Vec3(8, 4, 3);
+    private static final Vec3 EYE = new Vec3(-4, 8, -15), TO = new Vec3(8, 4, 3);
 
     @Override
     public String name() {
