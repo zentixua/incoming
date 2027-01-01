@@ -130,7 +130,7 @@ public final class Collapse {
     private final List<Hull> hulls = new ArrayList<>();
     private final SplittableRandom rnd;
     private final int reach, most;
-    /** So far sideways it is first asked whether anything gives for what fire or water took, blocks: more than twice what the stiffest floor reaches. */
+    /** So far sideways it is first asked whether anything gives for what fire or water took, blocks: more than twice what the stiffest floor reaches. A deep wall reaches farther ({@link Frame#leans}). */
     private static final int NEAR = 16;
     /** For tests. */
     boolean asksNear = true, keepsNear = true;

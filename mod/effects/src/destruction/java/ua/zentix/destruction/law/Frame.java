@@ -150,7 +150,7 @@ public final class Frame {
     private int[] wayWas, rootWas;
     /** Least and greatest x and z a look could go to. */
     private int[] rim = new int[4];
-    /** Something is held by the end of the look where its reach ends; null: not asked yet. */
+    /** The building goes on past the look; null: not asked yet. */
     private @Nullable Boolean goesOn;
     /** Blocks held by the end of the look where its reach ends, that stood on a foot within it as well. */
     private int @Nullable [] halves;
@@ -1736,7 +1736,8 @@ public final class Frame {
     public boolean gave() {
         if (!loose.isEmpty() || !crushed.isEmpty()) return true;
         if (goesOn == null) {
-            goesOn = false;
+            // one that was cut short ends inside its reach
+            goesOn = n >= MOST;
             for (int i = 0; i < n && !goesOn; i++) goesOn = atEnd(i);
         }
         for (int e = 0; goesOn && e < m; e++) if (on[e] ? stiff[e] != whole(e) : here[a[e]] && here[b[e]]) return true;
@@ -1748,14 +1749,14 @@ public final class Frame {
         return fixed[i] && why[i] == ENDS && (x[i] == rim[0] || z[i] == rim[1] || x[i] == rim[2] || z[i] == rim[3]);
     }
 
-    /** All is at rest, and something that lost its hold is now held from the end of the look alone: how far the real hold is, a pier far beyond it, this look cannot tell. */
+    /** All is at rest, and something that lost its hold is now held from the end of the look alone: how far the real hold is, a pier far beyond it, this look cannot tell. Half of what breaks it off is enough to ask: the real way is longer. */
     public boolean leans() {
         if (!Boolean.TRUE.equals(goesOn)) return false;
         ways();
         int[] root = Scratch.own().used(0, n);
         Arrays.fill(root, 0, n, -1);
         for (int i = 0; i < n; i++) {
-            if (!here[i] || way(i) == Integer.MAX_VALUE || way(i) <= (far[i] + FARTHER) * WAY) continue;
+            if (!here[i] || way(i) == Integer.MAX_VALUE || way(i) <= (far[i] + FARTHER / 2) * WAY) continue;
             root(i, root);
             if (atEnd(root[i])) return true;
         }

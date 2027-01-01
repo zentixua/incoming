@@ -349,6 +349,8 @@ class CollapseTest {
             for (int k = 0; k < 3; k++) t.box(k * far, 0, 0, k * far, 4, 0, s);
             same(t, new int[]{far, 0, 0, far, 4, 0}, s.name() + " on posts " + far + " apart");
         }
+        // the near hold bears most of it, and what hangs from the end is hardly further than it was
+        same(new Town().box(0, 5, 0, 39, 11, 0, Stuffs.LOG).box(0, 0, 0, 0, 4, 0, Stuffs.LOG).box(9, 0, 0, 9, 4, 0, Stuffs.LOG).box(39, 0, 0, 39, 4, 0, Stuffs.LOG), new int[]{9, 0, 0, 9, 4, 0}, "posts 9 and 30 apart");
         Town tower = Buildings.core(37, 37, 20, 13, 6, 3, true);
         for (int[] b : new int[][]{{0, 0, 0, 0, 2, 0}, {0, 0, 0, 13, 2, 0}, {13, 0, 13, 13, 2, 13}, {13, 0, 0, 18, 2, 18}}) same(tower, b, "a tower without " + Arrays.toString(b));
     }
@@ -363,7 +365,6 @@ class CollapseTest {
             went[wide] = c.count;
             c.free();
         }
-        System.out.println(what + ": " + went[0] + " asked near, " + went[1] + " widely");
         assertEquals(went[1], went[0], what);
     }
 
