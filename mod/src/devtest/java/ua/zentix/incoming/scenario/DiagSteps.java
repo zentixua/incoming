@@ -62,8 +62,8 @@ final class DiagSteps {
                     });
                 }
             }
-            // far smoke in the colour of the shader pack's own air (1) or of the game's fog (0)
-            case "packair" -> ua.zentix.scene.light.PackAir.on = v.equals("1");
+            // far smoke in the colour of the shader pack's own air (1), as thick as that air too (2), or of the game's fog (0)
+            case "packair" -> { ua.zentix.scene.light.PackAir.on = !v.equals("0"); ua.zentix.scene.light.PackAir.thick = v.equals("2"); }
             // every projectile as drawn, a line for each tick (1), until 0
             case "flown" -> FlownTrace.set(v.equals("1"));
             // the server's packets come unevenly, by up to so many ticks (0: as they are)

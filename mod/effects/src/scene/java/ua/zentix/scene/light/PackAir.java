@@ -24,6 +24,9 @@ public final class PackAir {
     /** The switch. */
     public static boolean on = !"false".equals(System.getProperty("zentix.pack_air"));
 
+    /** Trial: how thick the air is, too, is read from the pack's picture, and thin smoke, the nuclear ball and its rings stand in that air as the matter does ({@code diag packair=2}, {@code -Dzentix.pack_air=thick}); else it stays ours. */
+    public static boolean thick = "thick".equals(System.getProperty("zentix.pack_air"));
+
     private static final int W = 96, H = 54, SLOTS = Readback.SLOTS;
     private static final long APART = 60_000_000;
     private static final FarAir AIR = new FarAir();
@@ -38,6 +41,8 @@ public final class PackAir {
     private static WeakReference<Object> pack = new WeakReference<>(null);
     /** Of each frame that is asked for: the open sky's light. */
     private static final double[] LIGHTS = new double[SLOTS];
+    /** And the eye's height over the sea. */
+    private static final double[] UPS = new double[SLOTS];
     private static final boolean TELL = Boolean.getBoolean("matter.exact");
 
     private static boolean active() { return on && ShaderPack.on(); }
@@ -52,7 +57,7 @@ public final class PackAir {
     public static void look(ClientLevel level, int scene, Matrix4f camera, int width, int height, float partial, boolean hidden) {
         if (!active()) { if (known) forget(); return; }
         Object with = ShaderPack.which(); if (level != world.get() || with != pack.get()) { forget(); world = new WeakReference<>(level); known = true; pack = new WeakReference<>(with); }
-        READ.arrived((i, b) -> tell(b, RAYS[i], LIGHTS[i], level.getTimeOfDay(partial) * Mth.TWO_PI));
+        READ.arrived((i, b) -> tell(b, RAYS[i], LIGHTS[i], level.getTimeOfDay(partial) * Mth.TWO_PI, UPS[i]));
         long now = System.nanoTime(); int slot = READ.slot(); if (scene <= 0 || hidden || now - looked < APART || slot < 0) return;
         looked = now;
         int drawn = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), was = GL11C.glGetInteger(GL30C.GL_READ_FRAMEBUFFER_BINDING);
@@ -67,7 +72,7 @@ public final class PackAir {
             GL11C.glReadPixels(0, 0, W, H, GL11C.GL_RED, GL11C.GL_FLOAT, 4L * W * H);
             GL30C.glFramebufferTexture2D(GL30C.GL_READ_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, colour, 0); GL11C.glReadPixels(0, 0, W, H, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, 0);
         });
-        new Matrix4f(camera).invert(RAYS[slot]); LIGHTS[slot] = open(level, partial);
+        new Matrix4f(camera).invert(RAYS[slot]); LIGHTS[slot] = open(level, partial); UPS[slot] = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y - ua.zentix.base.api.Sea.of(level);
         if (cut) GL11C.glEnable(GL11C.GL_SCISSOR_TEST);
         GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, was); GlStateManager._glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, drawn);
     }
@@ -91,12 +96,12 @@ public final class PackAir {
     private static final float[] LINEAR = new float[256];
     static { for (int i = 0; i < 256; i++) LINEAR[i] = (float) Math.pow(i / 255., 2.2); }
 
-    private static void tell(ByteBuffer b, Matrix4f rays, double light, float sun) {
+    private static void tell(ByteBuffer b, Matrix4f rays, double light, float sun, double up) {
         long now = System.nanoTime(); double seconds = read == 0 ? 0 : (now - read) / 1e9; read = now;
-        Vector3f d = new Vector3f(); AIR.begin(-Mth.sin(sun), Mth.cos(sun), 0);
+        Vector3f d = new Vector3f(), ahead = rays.transformProject(new Vector3f(0, 0, 1)).normalize(); AIR.begin(-Mth.sin(sun), Mth.cos(sun), 0, up);
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
-            int at = 4 * (y * W + x); if (!(b.getFloat(4 * W * H + at) > 1e6)) continue;
-            rays.transformProject(d.set((x + .5f) / W * 2 - 1, (y + .5f) / H * 2 - 1, 1)).normalize();
+            int at = 4 * (y * W + x); float off = b.getFloat(4 * W * H + at); rays.transformProject(d.set((x + .5f) / W * 2 - 1, (y + .5f) / H * 2 - 1, 1)).normalize();
+            if (!(off > 1e6)) { if (thick && off > 0) AIR.land(d.x, d.y, d.z, off / Math.max(d.dot(ahead), .05), LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255], light); continue; }
             AIR.add(d.x, d.y, d.z, LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255]);
         }
         AIR.end(light, seconds);
@@ -106,12 +111,34 @@ public final class PackAir {
     /**
      * The colour a view's matter fades to: under a pack the pack's. {@code haze}, linear, becomes the mean light of the far air.
      *
+     * @param air of ours: haze, clean, weather, 1/m, and 1/height of haze; takes what the pack's air is thicker by
      * @return what that light is more or less by the way, null: even, and nothing was changed
      */
-    static float @Nullable [] into(ClientLevel level, float partial, float[] haze, boolean hidden) {
+    static float @Nullable [] into(ClientLevel level, float partial, float[] haze, boolean hidden, float[] air) {
         if (!active() || hidden) return null;
-        double light = open(level, partial); long now = System.nanoTime(); AIR.go(haze, light, (now - went) / 1e9); went = now;
+        double light = open(level, partial); long now = System.nanoTime(); AIR.go(haze, light, (now - went) / 1e9, air[0] + air[1] + air[2]); went = now; thicken(air);
         return AIR.light(light, haze);
+    }
+
+    /**
+     * The far air for what is no matter of the engine and far off: the pack's for the game's fog colour {@code own}, as shown. Of the last frame with matter.
+     *
+     * @param x which way it is seen, east and south; both 0: the mean of all ways
+     */
+    public static float[] far(ClientLevel level, float partial, float[] own, double x, double z) {
+        if (!thick || !active() || !AIR.begun()) return own;
+        float[] out = new float[3], by = AIR.light(open(level, partial), out); int w = Math.round(ua.zentix.matter.MatterPicture.way((float) x, (float) z)) % FarAir.WAYS;
+        for (int k = 0; k < 3; k++) out[k] = (float) Math.pow(Math.max(out[k] + (x == 0 && z == 0 ? 0 : by[3 * w + k]), 0), 1 / 2.2);
+        return out;
+    }
+
+    /**
+     * One height is told for haze: the pack's low air takes it, and as far as it does our own haze, which reaches a kilometre up, counts as even, by what of it lies before a cloud some {@code 1.3} km up (est.).
+     */
+    public static void thicken(float[] air) {
+        if (!thick || !active()) return;
+        double more = AIR.more(), own = air[0]; if (more <= 1e-7) return; double k = more / (more + own);
+        air[0] = (float) (more + own * (1 - k)); air[2] += (float) (.6 * own * k); air[3] = (float) (air[3] * (1 - k) + k * AIR.high());
     }
 
     /** Light of the open sky, linear, by the hour and the weather alone: a flash of lightning or a potion lights the game's map and not the pack's horizon. */

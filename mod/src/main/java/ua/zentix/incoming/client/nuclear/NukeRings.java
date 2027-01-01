@@ -65,9 +65,9 @@ public final class NukeRings {
         // the sun at a low angle is brighter up there than at the eye: at the height of the highest ring, for all of them
         SKY.sunAt(SKY.eyeUp + top, BEAM);
         f.put(RingPass.SUN, SKY.sx, SKY.sy, 0, 0); f.put(RingPass.SUN_LIGHT, BEAM[0], BEAM[1], BEAM[2], 0); f.put(RingPass.SKY_LIGHT, SKY.sky[0], SKY.sky[1], SKY.sky[2], 0);
-        float[] fog = FxLayer.fogColor();
+        ua.zentix.incoming.nuclear.Detonation first = ClientNuclear.detonations().getFirst().d; float[] own = FxLayer.fogColor(), fog = ua.zentix.scene.light.PackAir.far(level, partial, own, first.burst().x - eye.x, first.burst().z - eye.z), up = fog == own ? SKY.shown : fog;
         float day = (float) PallLight.display(NukeLight.daylight());
-        f.put(RingPass.AIR_SKY, SKY.shown[0] * day, SKY.shown[1] * day, SKY.shown[2] * day, 0);
+        f.put(RingPass.AIR_SKY, up[0] * day, up[1] * day, up[2] * day, 0);
         f.put(RingPass.AIR_FOG, fog[0] * day, fog[1] * day, fog[2] * day, net.minecraft.client.Minecraft.getInstance().gameRenderer.getRenderDistance());
         f.put(RingPass.EXPOSURE, SKY.exposure, NukeLight.bodyExposure(), 0, 0);
         f.nanos = System.nanoTime() - began;

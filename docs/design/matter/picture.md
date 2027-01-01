@@ -286,6 +286,10 @@ engine), when the player goes to another world or leaves, and when the engine is
   shadow goes with it. What reads the picture by depth counts on past such land too (`matterPast`, `matter_front.glsl`). Only the matter does so: light on the ground, glare and flames go by the land's depth. Not under a shader pack or with an LOD mod, whose fog nobody tells. Flat land that ends nearer than the smoke's foot leaves the strip between them
   in the fog's colour: that is land not drawn, and nothing of ours is painted there.
   A strike on that edge and two towers before one, before and after: ![hidden land](hidden-land.jpg) Lab: `brink`.
+- **Trial: the thickness of a pack's air too** (`diag packair=2`, `-Dzentix.pack_air=thick`; off). Under Photon at noon land 3 km off keeps a twentieth of its contrast and smoke beside it .85 to .9: the packs' air is some ten times thicker than ours near
+  the ground, and low. `FarAir` reads it from the land in the same small picture: by distance and height, how much of its dark the land still has in each colour (the darkest part of it, after the dark channel of He, Sun and Tang 2009; its mean brightness goes with the
+  clouds' shadows), and fits an air that thins to a third in 12 to 600 m, whichever the plain and the hills agree in. It is added to ours at the eye, goes over in 3 s and is kept while the eye looks elsewhere; where no land is seen over some hundreds of metres ours stays. Only
+  numbers of the air change, no shader. Thin smoke, the nuclear ball and its rings take the same air, colour and thickness.
 - **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
   sharpens. The past is dropped where the eye was put elsewhere (over 8 m in a frame and faster than 1000 m/s): a camera on a projectile keeps it.
   Where the sixteen pixels round the place it is taken from see the scene at one distance it is read by a curve (Catmull-Rom, `resolve.csh`): read evenly it is blurred anew by every frame, and slow far matter in motion lost a quarter of
