@@ -9,7 +9,8 @@
 
 A take is the yield in kilotons, or `raid` (Alpha's drones, missiles and rockets on the same city, 106 rounds in 25 s, no nuclear burst), and the players, as many in each take: near (--near blocks from the burst, in the city), far (--far blocks), or near and
 seconds after the burst: jump@6 (2 km away), back@6-40 (the same, and home again), die@6 (stands up 2 km away), out@6-26 (leaves the server, and comes back to the same place); after a colon the rate of their line in Mbit/s (none: as fast as the loopback).
---far-picture: when each house of the city became its ruins in each player's far picture, against the wave, once all ruins are in the saved world (minutes more).
+--far-picture: when each house of the city became its ruins in each player's far picture, against the wave; the same city
+falls the same way each time, so a build that does not know its ruins by the end of the take is judged by another's: --ruins <its folder>.
 The rate is held on the server's own packets by the kernel (tc htb, a buffer of 256 KB before the line as a home router has): needs root, or the user and network
 namespace of rigs.md. Clients are whole ones that draw nothing and stand in for Voxy (devtest LinePlayer), 2 GB each. The server's side: devtest LineProbe.
 Everything lands in mod/run/line/<label>. `wait` is how long a ping sent now takes there and back: a game packet waits as long behind what is already sent.
@@ -30,6 +31,7 @@ import soak  # noqa: E402
 
 RAID = (("drone", 30, 60), ("missile", 10, 50), ("rocket", 30, 60), ("loiter", 6, 40), ("rocket", 30, 80))
 LINE = soak.MOD / "run" / "line"
+RUINS = None
 GROUND = json.dumps({"biome": "minecraft:plains", "layers": [{"block": "minecraft:bedrock", "height": 1}, {"block": "minecraft:stone", "height": 120},
                                                                {"block": "minecraft:dirt", "height": 3}, {"block": "minecraft:grass_block", "height": 1}]})
 
@@ -134,11 +136,6 @@ class Line(soak.Soak):
             shutil.copy(soak.SERVER / f"line-{name}.jsonl", soak.RUN)
         (soak.RUN / f"take-{n + 1}.json").write_text(json.dumps(marks))
         if self.line.far_picture and kt != "raid":
-            t = time.time()
-            # the far picture goes on meanwhile: what comes late is seen too
-            while "settled=true" not in self.rcon("line settled") and time.time() - t < 1200:
-                time.sleep(2)
-            soak.say(f"all ruins written {time.time() - burst:.0f} s after the burst")
             self.tops(x, z, f"ruins-{n + 1}.txt")
             for name in self.names:
                 shutil.copy(soak.RUN / name / "picture.txt", soak.RUN / f"picture-{name}.txt")
@@ -198,10 +195,11 @@ def far_picture(d, take, marks):
     n = take.stem.split("-")[1]
     if not (d / f"ruins-{n}.txt").exists():
         return
-    read = lambda f: {(x, z): (top, due) for x, z, top, due in (map(int, r.split()) for r in open(d / f))}  # noqa: E731
-    houses, ruins = read(f"houses-{n}.txt"), read(f"ruins-{n}.txt")
+    known = d if RUINS is None else RUINS
+    read = lambda f: {(x, z): (top, due) for x, z, top, due in (map(int, r.split()) for r in open(f))}  # noqa: E731
+    houses, ruins = read(d / f"houses-{n}.txt"), read(known / f"ruins-{n}.txt")
     fall = {c: ruins[c] for c in ruins if c in houses and houses[c][0] - ruins[c][0] >= 3}
-    print(f"\n{len(fall)} chunks of the city lose 3 blocks of height or more")
+    print(f"\n{len(fall)} chunks of the city lose 3 blocks of height or more, of {len(ruins)} whose ruins are known")
     print("| player | never fell in the far picture | stood up again | after the wave, s: 50 % / 95 % / most | sent ahead of the wave | of these before it |")
     print("|" + "---|" * 6)
     for name, (where, mbit) in zip(marks["names"], marks["who"]):
@@ -257,7 +255,9 @@ if __name__ == "__main__":
     ap.add_argument("--heap", default="4g")
     ap.add_argument("--label", default="run")
     ap.add_argument("--table", type=pathlib.Path)
+    ap.add_argument("--ruins", type=pathlib.Path)
     a = ap.parse_args()
+    RUINS = a.ruins and a.ruins.resolve()
     if a.table:
         for t in sorted(a.table.glob("take-*.json")):
             table(a.table, t)

@@ -52,7 +52,7 @@ import java.util.concurrent.TimeUnit;
  * The server side of tools/line.py, off without {@code -Dincoming.line=true}: what goes to each player, a row a second in {@code line-<name>.jsonl} of
  * the server's folder: bytes on the wire (framed, compressed) by packet, the largest one, what waits in the connection, and how long a game packet sent now waits behind the rest
  * (a ping four times a second, answered on the client's network thread by {@code LinePlayer}). {@code /line city <x> <z> <chunks>} writes a dense city into the
- * region files, where nobody has been; {@code /line tops <x> <z> <chunks> <file>} tells how high it stands now ({@link CityTops}), {@code /line settled} whether all ruins are written.
+ * region files, where nobody has been; {@code /line tops <x> <z> <chunks> <file>} tells how high it stands ({@link CityTops}).
  */
 @Mod(Incoming.MOD_ID)
 public final class LineProbe {
@@ -78,11 +78,7 @@ public final class LineProbe {
                 })))).then(Commands.literal("tops").then(Commands.argument("at", ColumnPosArgument.columnPos()).then(Commands.argument("chunks", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 256)).then(Commands.argument("file", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(ctx -> {
                     CityTops.write(ctx.getSource().getLevel(), ColumnPosArgument.getColumnPos(ctx, "at").toChunkPos(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "chunks"), Path.of(com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "file")));
                     return 1;
-                }))))).then(Commands.literal("settled").executes(ctx -> {
-                    boolean settled = CityTops.settled(ctx.getSource().getLevel());
-                    ctx.getSource().sendSuccess(() -> Component.literal("settled=" + settled), false);
-                    return 1;
-                }))));
+                })))))));
     }
 
     /** One player's connection. Everything here is its event loop's. */
