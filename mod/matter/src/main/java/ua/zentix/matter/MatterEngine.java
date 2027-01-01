@@ -218,7 +218,7 @@ public final class MatterEngine {
     private static final double THROWN = 10;
     /** So long after a violent source its air may still be fast, s. */
     private static final double CALMS = .15;
-    /** And so long after that the widest bricks may not have heard of the blocks it took, s: they are read every twentieth frame (est.). */
+    /** And so long after that the widest bricks may not have heard of the blocks it took, s: they are read every twentieth frame, at 20 frames a second and more in time (est.). */
     private static final double HEARS = 1;
     final Runaway runaway = new Runaway(); String fault;
     /** Of the last reading: where the air was fastest, where it took or gave most and where cells hold no number, for {@link #where}. */
