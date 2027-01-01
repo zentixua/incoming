@@ -3,7 +3,7 @@
 Two fresh readers get the comments as they stand, two the ones of `words.py`. Nobody else's answer, no code. "Cannot tell" counts as not known.
 
 1. A torch: `heat(200).steady()`, radius 0.3, in air with 5 % methane. Does the gas catch? [no]
-2. A jet's thrust is given at a place in the jet's own frame, by a cause that `spares` the jet's id. Does the jet move? [yes]
+2. A jet's thrust is given at a place in the jet's own frame, by a cause that `spares` the jet's id. Does the jet move? [yes; withdrawn afterwards, see readers.md]
 3. A rule `plus("wind", 30, 0, 0)` covers a house and its shut cellar. Is a player in the cellar blown about? [no]
 4. `plus("ground", 0, 2, 0)` held unchanged for 3 s. What does the ground do? [shakes, 2 m/s2 at the strongest, to and fro]
 5. `times("air", 0)` in a ball round a space ship with a shut cabin. Has the cabin air? [yes]

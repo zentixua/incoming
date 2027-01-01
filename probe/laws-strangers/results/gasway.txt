@@ -1,0 +1,6 @@
+Firedamp, Anna: 7 kg in a shut room of stone 6x3x6, a shaft of 1x1, 20 m up to the open; the shaft shut by a stone; a second room behind a shut door, and an open one
+   NO  by the shaft it is gone after 10 min: 0.069 kg/m3 at most, 6.5 kg left
+   yes shut, more than 6 kg are still there: 6.7 kg in the room
+   yes behind a shut door under 0.1 kg after 5 min: 0.00 kg
+   yes behind an open one over 1.5 kg: 1.78 kg
+3 as asked, 1 not

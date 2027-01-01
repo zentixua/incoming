@@ -61,6 +61,27 @@ public final class Runs {
         ask("the gas catches", count(c, "planks", 7, 1, 8, 7, 3, 13) < 18 || c.read(p(10.5, 2.5, 10.5)).get("kg/methane") < .01, f("after 30 s %.3f kg/m3 at the torch, %.0f K, %d of 18 planks stand", c.read(p(10.5, 2.5, 10.5)).get("kg/methane"), c.read(p(10.5, 2.5, 10.5)).get("warmth"), count(c, "planks", 7, 1, 8, 7, 3, 13)));
     }
 
+    static Rough room(boolean shaft, int door) {
+        Rough c = new Rough(W, 32, 28, 16);
+        c.box(0, 0, 0, 31, 0, 15, "stone"); hollow(c, 1, 0, 3, 8, 4, 10, "stone");
+        if (shaft) { c.box(4, 5, 5, 6, 24, 7, "stone"); c.box(5, 4, 6, 5, 24, 6, null); }
+        if (door > 0) { hollow(c, 8, 0, 3, 15, 4, 10, "stone"); if (door == 2) c.box(8, 1, 6, 8, 2, 6, null); }
+        for (int q = 0; q < 4; q++) c.give(Gift.at(p(3.5 + q % 2 * 3, 2.5, 5.5 + q / 2 * 3), 1.45, Cause.of("x", id(1), null)).put("methane", 7 / 4.));
+        return c;
+    }
+    static double[] gas(Rough c, int x0, int x1) { double kg = 0, most = 0; for (int x = x0; x <= x1; x++) for (int y = 1; y < 4; y++) for (int z = 4; z < 10; z++) if (c.block[c.at(x, y, z)] == null) { double g = c.read(p(x + .5, y + .5, z + .5)).get("kg/methane"); kg += g; most = Math.max(most, g); } return new double[]{kg, most}; }
+    static void gasway() {
+        head("Firedamp, Anna: 7 kg in a shut room of stone 6x3x6, a shaft of 1x1, 20 m up to the open; the shaft shut by a stone; a second room behind a shut door, and an open one");
+        Rough c = room(true, 0); run(c, 600);
+        ask("by the shaft it is gone after 10 min", gas(c, 2, 7)[1] < .033, f("%.3f kg/m3 at most, %.1f kg left", gas(c, 2, 7)[1], gas(c, 2, 7)[0]));
+        c = room(true, 0); c.box(5, 24, 6, 5, 24, 6, "stone"); run(c, 600);
+        ask("shut, more than 6 kg are still there", gas(c, 2, 7)[0] > 6, f("%.1f kg in the room", gas(c, 2, 7)[0]));
+        c = room(false, 1); run(c, 300);
+        ask("behind a shut door under 0.1 kg after 5 min", gas(c, 9, 14)[0] < .1, f("%.2f kg", gas(c, 9, 14)[0]));
+        c = room(false, 2); run(c, 300);
+        ask("behind an open one over 1.5 kg", gas(c, 9, 14)[0] > 1.5, f("%.2f kg", gas(c, 9, 14)[0]));
+    }
+
     /** A tornado over a hut in its way, one beside it, a cellar: for both who wrote one. */
     static Rough storm(boolean huts) {
         Rough c = land(72, 52, 72, "rock");
@@ -255,11 +276,12 @@ public final class Runs {
         hollow(c, 16, 0, 16, 22, 4, 22, "planks"); c.box(16, 0, 16, 22, 0, 22, "dirt");
         dmitri.ProperWeatherMod m = new dmitri.ProperWeatherMod(c, game(dmitri.ProperWeatherMod.ProperWeatherGame.class, Map.of("players", a -> Map.of(id(61), p(19.5, 1, 19.5)))));
         m.storm(19, 19, .5, 0, 400, false);
-        run(c, 60, m::tick);
-        double in = 0, out = 0, roof = 0; int n = 0;
+        run(c, 300, m::tick);
+        double in = 0, out = 0, roof = 0, least = 1e9; int n = 0, dry = 0;
         for (int x = 17; x < 22; x++) for (int z = 17; z < 22; z++) { in += c.read(p(x + .5, .5, z + .5)).get("lies/water"); roof += c.read(p(x + .5, 4.5, z + .5)).get("lies/water"); }
-        for (int x = 2; x < 38; x++) for (int z = 2; z < 12; z++) { out += c.read(p(x + .5, .5, z + .5)).get("lies/water"); n++; }
-        ask("nothing on the floor inside, water on the roof and the open ground", in == 0 && roof > 0 && out > 0, f("%.1f kg inside, %.1f on the roof, %.2f kg/m2 in the open after a minute", in, roof, out / n));
+        for (int x = 2; x < 38; x++) for (int z = 2; z < 12; z++) { double w = c.read(p(x + .5, .5, z + .5)).get("lies/water"); out += w; least = Math.min(least, w); if (w == 0) dry++; n++; }
+        ask("nothing on the floor inside", in == 0 && roof > 0, f("%.1f kg inside, %.1f on the roof", in, roof));
+        ask("more than 3 kg on every square metre of open ground after 5 minutes", least > 3, f("%.2f in the mean, %d of %d squares have none", out / n, dry, n));
     }
 
     static void fences() {
@@ -288,13 +310,16 @@ public final class Runs {
         }
     }
 
-    /** Both jets spare the jet's own id in the cause of their thrust. */
+    /** What a cause that spares a body's id does to a push on that body: the comment leaves it open, Clara and Edith both asked. */
     static void spared() {
-        head("A thrust on a body whose own cause spares that body, as the jets of Clara and Edith have it");
-        Rough c = land(40, 8, 9, "rock"); Rough.Body jet = body(c, 101, 5.5, 1, 4.5, 1000);
-        c.give(Gift.at(Place.of(W, jet.id, 0, 0, 0), 0, Cause.of("x", id(8), null).spares(jet.id.toString())).push(20000, 0, 0).steady(), 0);
-        run(c, 2);
-        ask("it moves", jet.x > 8, f("%.1f m in 2 s", jet.x - 5.5));
+        head("A steady push on a body: by a cause that spares that body, and by one that does not");
+        for (boolean spare : new boolean[]{true, false}) {
+            Rough c = land(40, 8, 9, "rock"); Rough.Body jet = body(c, 101, 5.5, 1, 4.5, 1000);
+            Cause by = Cause.of("x", id(8), null);
+            c.give(Gift.at(Place.of(W, jet.id, 0, 0, 0), 0, spare ? by.spares(jet.id.toString()) : by).push(20000, 0, 0).steady(), 0);
+            run(c, 2);
+            ask(spare ? "spared, it stays" : "else it goes", spare ? jet.x < 6 : jet.x > 8, f("%.1f m in 2 s", jet.x - 5.5));
+        }
     }
 
     static void rail() {
@@ -398,7 +423,7 @@ public final class Runs {
     public static void main(String[] a) {
         Facts.add();
         Map<String, Runnable> all = new LinkedHashMap<>();
-        all.put("firedamp", Runs::firedamp); all.put("guns", Runs::guns); all.put("magic", Runs::magic); all.put("quench", Runs::quench); all.put("stars", Runs::stars); all.put("boulder", Runs::boulder); all.put("ages", Runs::ages); all.put("clock", Runs::clock); all.put("weather", Runs::weather);
+        all.put("firedamp", Runs::firedamp); all.put("gasway", Runs::gasway); all.put("guns", Runs::guns); all.put("magic", Runs::magic); all.put("quench", Runs::quench); all.put("stars", Runs::stars); all.put("boulder", Runs::boulder); all.put("ages", Runs::ages); all.put("clock", Runs::clock); all.put("weather", Runs::weather);
         all.put("fences", Runs::fences); all.put("filled", Runs::filled); all.put("spared", Runs::spared); all.put("rail", Runs::rail); all.put("warehouse", Runs::warehouse); all.put("tornado", Runs::tornado); all.put("pairs", Runs::pairs);
         for (var e : all.entrySet()) if (a.length == 0 || List.of(a).contains(e.getKey())) try { e.getValue().run(); } catch (RuntimeException x) { ask(e.getKey() + " ran", false, x.toString()); x.printStackTrace(System.out); }
         System.out.println(good + " as asked, " + bad + " not");

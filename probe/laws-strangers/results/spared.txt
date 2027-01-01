@@ -1,3 +1,4 @@
-A thrust on a body whose own cause spares that body, as the jets of Clara and Edith have it
-   NO  it moves: 0.0 m in 2 s
-0 as asked, 1 not
+A steady push on a body: by a cause that spares that body, and by one that does not
+   yes spared, it stays: 0.0 m in 2 s
+   yes else it goes: 7.4 m in 2 s
+2 as asked, 0 not

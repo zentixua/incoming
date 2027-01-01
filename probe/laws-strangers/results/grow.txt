@@ -1,5 +1,5 @@
 lines of the language changed: 0, methods added: 9
-scenes the same, old classes on the new language: 15
+scenes the same, old classes on the new language: 16
 warm: Dmitri's room with 7 kg of gas and his torch of 200 W, said to be 1300 K warm
    yes unsaid: nothing: 0 of 18 planks broken
    yes a hot iron under what methane lights at: nothing: 0 of 18 planks broken
