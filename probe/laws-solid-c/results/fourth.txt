@@ -1,0 +1,43 @@
+ 1 ok cabin, wood, 1 kg inside: 173 blocks, lost 129;  all 74.6 % (50.0 to 100); 0.5 ms
+ 2 ok cabin, brick, 1 kg inside: 173 blocks, lost 92;  all 53.2 % (20.0 to 100); 0.5 ms
+ 3 ok hall, stone 15 x 15, 1 kg inside: 447 blocks, lost 171;  all 38.3 % (10.0 to 85); 1.1 ms
+ 4 ok two storeys, wood, 1 kg left room: 854 blocks, lost 193;  left 39.3 % (25.0 to 95)  right 3.2 % (0.0 to 25); 3.0 ms
+ 5 ok two storeys, brick, 1 kg left room: 854 blocks, lost 19;  left 4.5 % (2.0 to 90)  right 0.0 % (0.0 to 15); 2.6 ms
+ 6 ok two storeys, stone, 1 kg left room: 854 blocks, lost 79;  left 18.4 % (5.0 to 90)  right 2.7 % (0.0 to 20); 2.5 ms
+ 7 NO two storeys, wood, 19 kg left room: 854 blocks, lost 512;  all 60.0 % (60.0 to 100) NO; 1.8 ms
+ 8 NO two storeys, brick, 19 kg left room: 854 blocks, lost 340;  all 39.8 % (40.0 to 100) NO; 2.1 ms
+ 9 NO two storeys, wood, 1 kg 3 m outside: 854 blocks, lost 2;  all 0.2 % (0.5 to 20) NO; 2.5 ms
+10 ok five storeys on posts, one inner post taken: 1980 blocks, lost 3;  all 0.0 % (0.0 to 2); 3.5 ms
+11 ok five storeys on posts, three edge posts taken: 1980 blocks, lost 91;  over them 82.5 % (50.0 to 100)  far side 0.0 % (0.0 to 10); 5.6 ms
+12 ok five storeys on posts, all ground posts but two taken: 1980 blocks, lost 1974;  all 99.7 % (90.0 to 100); 3.1 ms
+13 ok five storeys on posts, 19 kg under it: 1980 blocks, lost 192;  all 9.7 % (3.0 to 80); 4.3 ms
+14 ok stone tower 38 high, one side of its foot cut three high: 1037 blocks, lost 15;  all 0.0 % (0.0 to 5); 2.1 ms
+15 ok stone tower, five sevenths of its foot cut: 1037 blocks, lost 1010;  all 97.3 % (85.0 to 100); 2.8 ms
+16 ok stone tower, 1 kg at its foot outside: 1037 blocks, lost 0;  all 0.0 % (0.0 to 5); 3.1 ms
+17 ok bridge, one pier taken: 1047 blocks, lost 303;  both spans 100.0 % (70.0 to 100)  others 0.0 % (0.0 to 2); 2.5 ms
+18 ok bridge, deck cut in the middle of a span: 1047 blocks, lost 74;  that span 100.0 % (50.0 to 100)  others 0.0 % (0.0 to 2); 2.8 ms
+19 ok mast of one log 20 high, storm of 45 m/s: 20 blocks, lost 16;  all 80.0 % (50.0 to 100); 0.2 ms
+20 ok mast of one log 20 high, wind of 15 m/s: 20 blocks, lost 0;  all 0.0 % (0.0 to 0); 0.1 ms
+21 ok mast of four by four, storm of 45 m/s: 320 blocks, lost 0;  all 0.0 % (0.0 to 0); 0.8 ms
+22 ok barn, one corner post taken: 674 blocks, lost 5;  all 0.0 % (0.0 to 6); 1.5 ms
+23 ok barn, 1 kg in its middle: 674 blocks, lost 453;  all 67.2 % (5.0 to 90); 3.4 ms
+24 ok stair 16 high, one edge block near the foot taken: 96 blocks, lost 1;  all 0.0 % (0.0 to 3); 0.3 ms
+25 ok stair 16 high, a whole step near the foot taken: 96 blocks, lost 84;  above 100.0 % (95.0 to 100); 0.4 ms
+26 ok plate on a post, one edge block taken: 87 blocks, lost 1;  all 0.0 % (0.0 to 2); 0.3 ms
+27 ok plate on a post, the post taken: 87 blocks, lost 85;  plate 100.0 % (100.0 to 100); 0.3 ms
+28 ok cottage, one wall block taken: 295 blocks, lost 1;  all 0.0 % (0.0 to 1); 0.8 ms
+29 ok small stone house, 1 kg inside: 140 blocks, lost 47;  all 33.6 % (30.0 to 100); 0.6 ms
+30 ok flat-roofed house, 1 kg at its outer corner: 225 blocks, lost 0;  all 0.0 % (0.0 to 15); 0.8 ms
+31 ok nine storeys of flats, a ground front of 12 m taken: 8532 blocks, lost 36;  all 0.0 % (0.0 to 15); 16.4 ms
+32 ok nine storeys of flats, 19 kg in a corner flat: 8532 blocks, lost 142;  near end 7.9 % (5.0 to 100)  far end 0.0 % (0.0 to 10); 23.3 ms
+33 ok twelve storeys of panels, outer walls of a corner flat on the ninth taken: 4512 blocks, lost 33;  other corners 0.0 % (0.0 to 5)  all 0.0 % (0.0 to 35); 8.7 ms
+34 ok island in the air, a hole dug in it: 652 blocks, lost 48;  all 0.0 % (0.0 to 3); 1.7 ms
+35 NO wall alone, 3 kPa for a tenth of a second across it: 65 blocks, lost 0;  all 0.0 % (50.0 to 100) NO; 0.4 ms
+36 ok the same wall with ribs, the same push: 105 blocks, lost 0;  all 0.0 % (0.0 to 5); 0.5 ms
+37 ok wall alone, 3 kPa along it: 65 blocks, lost 0;  all 0.0 % (0.0 to 0); 0.3 ms
+38 NO shed on four posts, a shake of 0.6 g: 73 blocks, lost 0;  all 0.0 % (90.0 to 100) NO; 0.3 ms
+39 ok the same shed braced, the same shake: 93 blocks, lost 0;  all 0.0 % (0.0 to 0); 0.3 ms
+40 ok five storeys on posts, a shake of 0.4 g: 1980 blocks, lost 1920;  all 97.0 % (70.0 to 100); 5.4 ms
+41 ok two storeys, wood, a shake of 0.4 g: 854 blocks, lost 0;  all 0.0 % (0.0 to 5); 2.1 ms
+42 ok two storeys, wood, wind of 30 m/s: 854 blocks, lost 0;  all 0.0 % (0.0 to 0); 2.2 ms
+held 45 of 50

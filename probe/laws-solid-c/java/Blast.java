@@ -79,8 +79,9 @@ final class Blast {
                 int i = b.at(nx + x0, ny + y0, nz + z0);
                 if (i < 0) continue;
                 double tx = vx + DX[k] * .5, ty = vy + DY[k] * .5, tz = vz + DZ[k] * .5, straight = Math.sqrt(tx * tx + ty * ty + tz * tz), way = dist[at] / 1000. + .5;
-                // straight on as far as the steps of a grid can tell; else it has come round a corner and goes along the face
-                boolean sees = way <= straight * 1.09 + .01;
+                // as near as by steps through empty air: nothing stands between; else it has come round a corner and goes along the face
+                int la = Math.abs(x - ox), lb = Math.abs(y - oy), lc = Math.abs(z - oz), long3 = Math.min(la, Math.min(lb, lc)), long1 = Math.max(la, Math.max(lb, lc)), long2 = la + lb + lc - long1 - long3;
+                boolean sees = dist[at] == 1732 * long3 + 1414 * (long2 - long3) + 1000 * (long1 - long2);
                 double r = sees ? straight : way, p = Shock.peak(r, kg) * share[at], im = Shock.impulse(r, kg) * share[at];
                 double cos = sees ? Math.max(0, tx * DX[k] + ty * DY[k] + tz * DZ[k]) / straight : 0, on = Break.onFace(p, cos);
                 long a = Break.press(c, nx + x0, ny + y0, nz + z0, on, im * on / p, k);

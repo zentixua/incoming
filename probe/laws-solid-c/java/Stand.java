@@ -28,6 +28,8 @@ final class Stand {
     /** Wind on the near side and its pull on the far one together (est.). */
     private static final double BOTH = 1.3;
     private static final double G = 9.81;
+    /** Two feet overloaded as much as each other to this share are alike: a building and its mirror. */
+    private static final double ALIKE = 1e-9;
     private static final int FAR = Integer.MAX_VALUE / 4;
 
     final int n;
@@ -205,16 +207,19 @@ final class Stand {
     private boolean[] floating;
 
     /**
-     * How far each block is from what goes down to the ground. {@code from} 4: any way; 0 to 3: ways that never go back against that side, which tells whether something holds it from there.
+     * How far each block is from what goes down to the ground. {@code from} 4: any way; 0 to 3: by steps that go on to that side, straight or aslant, and one across it for each that goes straight on, so that only what
+     * lies in that quarter counts.
      */
     private int[] ways(int from) {
-        int[] way = new int[n];
+        boolean all = from == 4;
+        // for the quarters twice: for who may still step across, and for who has
+        int[] way = new int[all ? n : 2 * n];
         Arrays.fill(way, FAR);
         Arrays.fill(head, -1);
         entries = 0;
-        if (floats > 0 && from == 4 || floating == null) floating = afloat();
+        if (floats > 0 && all || floating == null) floating = afloat();
         for (int i = 0; i < n; i++) if (here[i] && !loose[i] && (based[i] || held[i] || floating[i])) put(way, i, 0);
-        int no = from == 4 ? 0 : SX[from], nz = from == 4 ? 0 : SZ[from];
+        int no = all ? 0 : SX[from], nz = all ? 0 : SZ[from];
         int empty = 0;
         for (int at = 0; empty < ROUND; at++) {
             int b = at & ROUND - 1;
@@ -224,44 +229,51 @@ final class Stand {
             }
             empty = 0;
             while (head[b] >= 0) {
-                int e = head[b], i = who[e];
+                int e = head[b], label = who[e], i = label >= n ? label - n : label, across = label - i;
                 head[b] = link[e];
-                if (len[e] != way[i]) continue;
+                if (len[e] != way[label]) continue;
                 int c = cell[i];
                 // a pane or a crown passes on, dearly, what nothing else holds
                 int toll = slight[i] && !crown[i] ? WHOLE : 0;
                 for (int s = -1; s <= 1; s += 2) {
                     int j = there(c + s * dy);
-                    if (j >= 0) step(way, i, j, toll + (loose[j] ? 300 : 0));
+                    if (j >= 0) step(way, i, j, across, len[e] + toll + (loose[j] ? 300 : 0));
                 }
                 for (int k = 0; k < 4; k++) {
-                    if (SX[k] * no + SZ[k] * nz < 0) continue;
+                    int on = SX[k] * no + SZ[k] * nz;
+                    if (!all && (on < 0 || on == 0 && across > 0)) continue;
                     int j = there(c + side(k));
-                    if (j >= 0) step(way, i, j, toll + cost[j]);
+                    if (j >= 0) step(way, i, j, all || on > 0 ? 0 : n, len[e] + toll + cost[j]);
                 }
                 if (slight[i]) continue;
                 for (int k = 0; k < 4; k++) {
                     int ex = EX[k], ez = EZ[k];
-                    if (ex * no + ez * nz < 0) continue;
+                    if (!all && ex * no + ez * nz < 0) continue;
                     int j = there(c + ex + ez * dz);
                     if (j < 0 || slight[j]) continue;
                     int p = there(c + ex), q = there(c + ez * dz);
-                    if (p >= 0 && !slight[p] || q >= 0 && !slight[q] || (edges[i] >> k & 1) != 0) step(way, i, j, (int) Math.round(cost[j] * 1.4142));
+                    if (p >= 0 && !slight[p] || q >= 0 && !slight[q] || (edges[i] >> k & 1) != 0) step(way, i, j, across, len[e] + (int) Math.round(cost[j] * 1.4142));
                 }
                 for (int k = 4; k < 12 && edges[i] != 0; k++) {
-                    if ((edges[i] >> k & 1) == 0 || EX[k] * no + EZ[k] * nz < 0) continue;
+                    if ((edges[i] >> k & 1) == 0) continue;
+                    int on = EX[k] * no + EZ[k] * nz;
+                    if (!all && (on < 0 || on == 0 && across > 0)) continue;
                     int j = there(c + edge(k));
-                    if (j >= 0) step(way, i, j, cost[j]);
+                    if (j >= 0) step(way, i, j, all || on > 0 ? 0 : n, len[e] + cost[j]);
                 }
             }
+        }
+        if (!all) {
+            for (int i = 0; i < n; i++) way[i] = Math.min(way[i], way[i + n]);
+            way = Arrays.copyOf(way, n);
         }
         return way;
     }
 
-    private void step(int[] way, int i, int j, int by) {
+    private void step(int[] way, int i, int j, int across, int l) {
         // leaves hold no wall, and what only hangs on holds nothing
         if (loose[i] || crown[i] && !crown[j]) return;
-        if (way[i] + by < way[j]) put(way, j, way[i] + by);
+        if (l < way[j + across]) put(way, j + across, l);
     }
 
     private void put(int[] way, int i, int l) {
@@ -301,12 +313,13 @@ final class Stand {
         return is;
     }
 
-    private boolean holds(int[][] ways, int k, int i) {
-        return ways[k][i] <= Math.max(2 * WHOLE, stood[k][i] >= FAR ? 0 : stood[k][i] * WORSE + MORE);
-    }
-
+    /**
+     * Held from two opposite sides, near enough: a beam on two holds bears in its middle what one that sticks out half as far bears at its hold (qL²/8 = q(L/2)²/2), so the two ways together may be two reaches, or
+     * what they were and a little.
+     */
     private boolean spans(int[][] ways, int i) {
-        return holds(ways, 0, i) && holds(ways, 1, i) || holds(ways, 2, i) && holds(ways, 3, i);
+        long was = Math.min((long) stood[0][i] + stood[1][i], (long) stood[2][i] + stood[3][i]), now = Math.min((long) ways[0][i] + ways[1][i], (long) ways[2][i] + ways[3][i]);
+        return now < FAR && now <= Math.max(2 * WHOLE, was < FAR ? was * WORSE + MORE : 0);
     }
 
     /** Takes what reaches too far. How many. */
@@ -385,7 +398,7 @@ final class Stand {
     }
 
     /**
-     * Goes down through the heights and asks of all that hangs together from there up whether its foot bears it. {@code note}: writes down how it stands, as found. Else takes the highest that fails.
+     * Goes down through the heights and asks of all that hangs together from there up whether its foot bears it. {@code note}: writes down how it stands, as found. Else takes what stands on the one that is overloaded most.
      *
      * @param usual how each foot bears the usual wind, for one that stood in it by more than its material says
      */
@@ -397,6 +410,9 @@ final class Stand {
         int[] many = new int[n], lx = new int[n], hx = new int[n], lz = new int[n], hz = new int[n], ls = new int[n], hs = new int[n], ld = new int[n], hd = new int[n], solid = new int[n];
         float[] was = new float[n], wasP = new float[n], wasU = new float[n];
         double[] rack = push == null ? null : new double[n];
+        double worst = 1;
+        int c = 0, at = 0;
+        int[] bad = new int[16];
         int[][] runs = push == null ? null : runs(push.alongX);
         for (int l = h - 2; l > 0; l--) {
             int from = first[l], to = first[l + 1];
@@ -482,8 +498,6 @@ final class Stand {
                 // added up in whole newtons, in any order
                 rack[r] += Math.rint(bears(i, o, runs, (double) m[r] * G / a[r] * cm[i], push.alongX));
             }
-            int c = 0;
-            int[] bad = new int[to - from];
             for (int q = from; q < to; q++) {
                 int i = order[q];
                 if (!here[i] || find(i) != i || firm[i] || many[i] == 0) continue;
@@ -508,10 +522,10 @@ final class Stand {
                         side = Math.max(Math.abs(both) / may, Math.abs(force) / rack[i]);
                         continue;
                     }
-                    // a blow is over before the building has moved far: how far it does, against how far it may
+                    // a blow is over before the building has moved far: how far it does, against half the way to its foot's edge: what its weight holds it back with is less the farther it leans, and none there
                     double bears = Math.min(rack[i], arm > 0 ? Math.max(0, (down * (force > 0 ? high : low) + glue - (by * force > 0 ? Math.abs(by) : 0)) / arm) : rack[i]);
                     double pulse = Math.abs(b[i] * scale), moved = pulse * pulse * Break.pulse(Math.abs(force) / Math.max(1, bears)) / (2 * m[i] * Math.max(1, bears));
-                    side = moved / Math.max(grain / 2, wide / 2);
+                    side = moved / ((force > 0 ? high : low) / 2);
                 }
                 if (note) {
                     for (int e = from; e < to; e++) if (here[order[e]] && find(order[e]) == i) {
@@ -520,22 +534,60 @@ final class Stand {
                     }
                 } else if (noteUsual) {
                     for (int e = from; e < to; e++) if (here[order[e]] && find(order[e]) == i) usualOut[order[e]] = (float) side;
-                } else if (lean > Math.max(1, MARGIN * was[i]) || tight > Math.max(1, MARGIN * wasP[i]) || side > Math.max(1, MARGIN * wasU[i])) bad[c++] = i;
+                } else {
+                    // how many times more than it can: it breaks where that is most, of two alike at the lower
+                    double by = Math.max(Math.max(lean / Math.max(1, MARGIN * was[i]), tight / Math.max(1, MARGIN * wasP[i])), side / Math.max(1, MARGIN * wasU[i]));
+                    if (!(by > 1) || by < worst * (1 - ALIKE)) continue;
+                    if (by > worst * (1 + ALIKE) || at != l) c = 0;
+                    worst = Math.max(by, worst);
+                    at = l;
+                    bad = mark(bad, ++c, i);
+                }
             }
-            if (c == 0) continue;
-            int gone = 0;
-            boolean[] goes = new boolean[n];
-            for (int k = 0; k < c; k++) goes[bad[k]] = true;
-            for (int q = from; q < n; q++) {
-                int i = order[q];
-                if (!here[i] || !goes[find(i)]) continue;
-                gone++;
-                bad = mark(bad, gone, i);
-            }
-            for (int k = 0; k < gone; k++) fall(bad[k]);
-            return gone;
         }
-        return 0;
+        over = c == 0 ? 0 : worst;
+        if (c == 0) return picked = 0;
+        // all from there up that hangs together with them
+        boolean[] goes = new boolean[n];
+        int[] q = new int[n];
+        int t = 0;
+        for (int k = 0; k < c; k++) {
+            goes[bad[k]] = true;
+            q[t++] = bad[k];
+        }
+        for (int k = 0; k < t; k++) for (int o = 0; o < 18; o++) {
+            int j = o < 4 ? there(cell[q[k]] + side(o)) : o < 6 ? there(cell[q[k]] + (o == 4 ? dy : -dy)) : (edges[q[k]] >> o - 6 & 1) != 0 ? there(cell[q[k]] + edge(o - 6)) : -1;
+            if (j < 0 || goes[j] || y[j] - y0 < at) continue;
+            goes[j] = true;
+            q[t++] = j;
+        }
+        pick = q;
+        return picked = t;
+    }
+
+    /** What {@link #foot} has found to go, and how overloaded its foot is. */
+    private double over;
+    private int[] pick;
+    private int picked;
+
+    /** Takes what stands on the foot that is overloaded most by any of these, those as much as each other together. How many. */
+    private int tip(float[] usual, double scale, Push... by) {
+        double most = 0;
+        int[][] picks = new int[by.length][];
+        int[] many = new int[by.length];
+        double[] overs = new double[by.length];
+        for (int k = 0; k < by.length; k++) {
+            many[k] = foot(false, by[k], usual, scale, false);
+            picks[k] = pick;
+            overs[k] = over;
+            most = Math.max(most, over);
+        }
+        int c = 0;
+        for (int k = 0; k < by.length; k++) if (overs[k] > 0 && overs[k] >= most * (1 - ALIKE)) for (int q = 0; q < many[k]; q++) if (here[picks[k][q]]) {
+            fall(picks[k][q]);
+            c++;
+        }
+        return c;
     }
 
     private static int[] mark(int[] to, int size, int i) {
@@ -628,7 +680,7 @@ final class Stand {
                 c = sag();
                 if (c > 0) c += rubble();
             } while (c > 0);
-            if (foot(false, null, null, 0, false) == 0) return;
+            if (tip(null, 0, (Push) null) == 0) return;
             rubble();
         }
     }
@@ -638,7 +690,7 @@ final class Stand {
     /** A wind of {@code pa} along {@code way} (0 +x, 1 -x, 4 +z, 5 -z) for as long as it likes. */
     void wind(double pa, int way) {
         float[] usual = usual(way);
-        while (foot(false, sail(way), usual, BOTH * pa, false) > 0) {
+        while (tip(usual, BOTH * pa, sail(way)) > 0) {
             rubble();
             settle();
         }
@@ -674,7 +726,7 @@ final class Stand {
         while (true) {
             Push p = new Push(n, way < 2, false);
             for (int i = 0; i < n; i++) p.force[i] = (way & 1) == 0 ? kg[i] : -kg[i];
-            if (foot(false, p, usual, g * G, false) == 0) return;
+            if (tip(usual, g * G, p) == 0) return;
             rubble();
             settle();
         }
@@ -682,7 +734,7 @@ final class Stand {
 
     /** A short push on what has borne it as a plate: N and N·s on each block, along x and along z. */
     void blow(Push px, Push pz) {
-        for (Push p : new Push[]{px, pz}) while (foot(false, p, null, 1, false) > 0) {
+        while (tip(null, 1, px, pz) > 0) {
             rubble();
             settle();
         }
