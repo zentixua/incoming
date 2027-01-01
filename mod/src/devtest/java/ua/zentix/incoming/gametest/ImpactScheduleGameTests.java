@@ -206,4 +206,40 @@ public final class ImpactScheduleGameTests {
             h.assertTrue(changed.getAsInt() == 0, "still not saved: " + changed.getAsInt());
         });
     }
+
+    /** A server that is late has no time for vanilla's saving of changed chunks: one a tick is saved all the same, or a raid's would wait for the five-minute save, all in one tick. */
+    @GameTest(template = "pad", timeoutTicks = 100, batch = "work_impact_autosave_late", manualOnly = true)
+    public static void aLateServerSavesOneChunkATick(GameTestHelper h) throws ReflectiveOperationException {
+        ServerLevel level = h.getLevel();
+        StrikeWorld.get(level);
+        var map = level.getChunkSource().chunkMap;
+        var pass = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("processUnloads", java.util.function.BooleanSupplier.class);
+        var cooldowns = net.minecraft.server.level.ChunkMap.class.getDeclaredField("chunkSaveCooldowns");
+        pass.setAccessible(true);
+        cooldowns.setAccessible(true);
+        List<net.minecraft.world.level.chunk.LevelChunk> chunks = new ArrayList<>();
+        for (var holder : map.getChunks()) if (chunks.size() < 8 && holder.getTickingChunk() != null) chunks.add(holder.getTickingChunk());
+        h.assertTrue(chunks.size() == 8, "chunks in memory: " + chunks.size());
+        Runnable quiet = () -> {
+            for (var holder : map.getChunks()) if (holder.getTickingChunk() != null) holder.getTickingChunk().setUnsaved(false);
+        };
+        // the tick's own pass has time here and would be the one that saves: it finds nothing
+        h.runAfterDelay(5, quiet);
+        h.runAfterDelay(6, () -> {
+            quiet.run();
+            try {
+                ((it.unimi.dsi.fastutil.longs.Long2LongMap) cooldowns.get(map)).clear();
+                chunks.forEach(c -> c.setUnsaved(true));
+                java.util.function.BooleanSupplier none = () -> false;
+                for (int i = 0; i < 3; i++) pass.invoke(map, none);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+            long saved = chunks.stream().filter(c -> !c.isUnsaved()).count();
+            h.assertTrue(saved == 1, "saved in one tick without time: " + saved);
+            h.succeed();
+        });
+    }
+        });
+    }
 }
