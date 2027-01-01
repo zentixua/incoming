@@ -93,14 +93,15 @@ public final class Engine {
         switch (w.what()) {
             case TAKE, CLEAR -> {
                 if (how == Write.How.KEPT) change(tick, w.at(), w.code());
+                if (how != Write.How.DONE) books.move(w.deed(), Holder.WHOLE, Holder.GAME, Holder.KG, laws.mg(w.code()) - w.mg());
                 // it has burst or burnt, and the game still has it: that cannot be taken back, so it is named
                 if (w.what() == Write.What.CLEAR && how != Write.How.DONE) books.move(w.deed(), Holder.SKY, Holder.GAME, Holder.KG, w.mg());
             }
             case LAY -> {
                 if (how == Write.How.EMPTY || how == Write.How.KEPT) change(tick, w.at(), (short) 0);
-                if (how == Write.How.GONE || how == Write.How.KEPT) books.move(w.deed(), Holder.GAME, Holder.ITEMS, Holder.KG, w.mg());
+                if (how == Write.How.GONE || how == Write.How.KEPT) books.move(w.deed(), Holder.GAME, Holder.ITEMS, Holder.KG, laws.mg(w.code()));
             }
-            case DROP -> { if (how == Write.How.EMPTY) books.move(w.deed(), Holder.ITEMS, Holder.GAME, Holder.KG, w.mg()); }
+            case DROP -> { if (how == Write.How.EMPTY) books.move(w.deed(), Holder.ITEMS, Holder.GAME, Holder.KG, laws.mg(w.code())); }
         }
     }
 
@@ -197,18 +198,23 @@ public final class Engine {
 
     private void tidy() {
         long f = floor();
+        if (world % 20 == 0) forget(f);
         while (!recent.isEmpty() && recent.peek().tick < f) recent.poll();
         for (TreeMap<Long, Boolean> m : present.values()) { Long k = m.floorKey(f); if (k != null) m.headMap(k, false).clear(); }
         told.removeIf(c -> { Page p = pages.computeIfPresent(c, (k, q) -> q.since(Page.game(Math.min(f, due.oldest(k))), laws)); return p == null || !p.told(); });
     }
 
+    /** What no step can ask for any more. */
+    private void forget(long tick) { kept.replaceAll((c, l) -> l.stream().allMatch(k -> k.until() >= tick) ? l : l.stream().filter(k -> k.until() >= tick).toList()); kept.values().removeIf(List::isEmpty); }
+
     /** Whether there is land to be let go. */
-    synchronized boolean holds() { return idle() && !pages.isEmpty(); }
+    synchronized boolean holds() { return idle() && (!pages.isEmpty() || kept.values().stream().anyMatch(l -> l.stream().anyMatch(k -> k.until() < world))); }
 
     /** What the laws keep of it stays, and the deed's answers with it. */
     private void letGo() {
         // only when the log is played again is there anything left to do here
         while (!idle()) if (!work()) throw new IllegalStateException("the log does not come to where it once was");
+        forget(world);
         for (Page p : pages.values()) past += p.added(laws);
         pages.clear();
         moved = true;
@@ -237,6 +243,8 @@ public final class Engine {
         return s.toString();
     }
 
+    /** Chunks that something is still to be written to. */
+    public synchronized Set<Long> owed() { return due.chunks(); }
     public synchronized long world() { return world; }
     public synchronized long behind() { return world - floor() + 1; }
     public synchronized boolean idle() { return mail.isEmpty() && due.isEmpty(); }

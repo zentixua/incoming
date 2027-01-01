@@ -13,7 +13,7 @@ final class Attack {
     static void say(String what, Runs.End e, String err, Runs.End want) {
         runs++;
         String d = err != null ? err : e.against(want);
-        if (d == null && !e.whole()) d = "NOT WHOLE off " + e.off() + " lost " + e.lost() + " twice " + e.twice();
+        if (d == null && !e.whole()) d = "NOT WHOLE off " + e.off() + " lost " + e.lost() + " twice " + e.twice() + " " + e.count();
         else if (d != null && e != null && !e.whole()) d += " [off " + e.off() + " lost " + e.lost() + " twice " + e.twice() + "]";
         if (d == null) return;
         bad++;
@@ -23,7 +23,7 @@ final class Attack {
     static void sum(String w) { System.out.println(w + ": bad " + bad + " of " + runs + " " + kinds); }
     static String err(Throwable t) { StackTraceElement[] s = t.getStackTrace(); return t + (s.length > 0 ? " @" + s[0] + (s.length > 1 ? " < " + s[1] : "") + (s.length > 2 ? " < " + s[2] : "") : ""); }
 
-    static Engine engine(long seed) { Engine e = new Engine(new Here()); e.chance = new Random(seed); e.latest = seed % 2 == 1; return e; }
+    static Engine engine(long seed) { Engine e = new Engine(new Here(), Wait.Rule.valueOf(System.getProperty("rule", "ALL"))); e.chance = new Random(seed); e.latest = seed % 2 == 1; return e; }
 
     static Scene scene(String kind, int k, int dx, int dz) {
         if (kind.equals("town")) return Scene.of(k, dx, dz);
@@ -39,6 +39,7 @@ final class Attack {
         if (kind.equals("top")) return top(k, dx, dz);
         if (kind.equals("creep")) return creep(k, dx, dz);
         if (kind.equals("leap")) return leap(k, dx, dz);
+        if (kind.equals("far")) return far(k, dx, dz);
         if (kind.equals("quiet")) return quiet(k, dx, dz);
         if (kind.equals("slow")) return slow(k, dx, dz);
         throw new IllegalArgumentException(kind);
@@ -153,6 +154,18 @@ final class Attack {
         s.until = 290; s.back = 1; return s;
     }
 
+    /** As leap, but the store stands in the middle of its chunk: whoever does not know of it thinks that the piece can do nothing in the next one. */
+    static Scene far(int k, int dx, int dz) {
+        Random r = new Random(k);
+        Scene s = new Scene("far " + k); s.dx = dx; s.dz = dz; s.land(-96, -96, 127, 111);
+        s.box(14, 0, 7, 14, 12, 7, Matter.STONE); s.set(14, 13, 7, Matter.BOARDS);
+        s.box(17, 0, 5, 21, 0, 9, Matter.STORE);
+        s.house(33, 3, 8, 8, 1, Matter.BOARDS, Matter.BOARDS);
+        for (int q = 0; q < 6; q++) s.light(1 + r.nextInt(60), 33, r.nextInt(3), 3 + q);
+        s.burst(60 + r.nextInt(140), 0, 13 - r.nextInt(3), 13, 7, .1 + .6 * r.nextDouble());
+        s.until = 290; s.back = 1; return s;
+    }
+
     /** Bigger: more houses, long walls over chunk borders, many stores, bigger charges, several at one tick, high ones; twice: a second wave within and after 200 ticks. */
     static Scene violent(long seed, int dx, int dz, boolean twice) {
         Random r = new Random(seed * 77 + 5);
@@ -194,7 +207,7 @@ final class Attack {
         for (Scene.Give g : s.gives) {
             long at, d = g.mail().deed(); double kg = 0;
             try { java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); g.mail().write(new java.io.DataOutputStream(o)); java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(o.toByteArray()); b.get(); b.getLong(); at = b.getLong(); if (b.remaining() >= 8) kg = b.getDouble(); } catch (java.io.IOException x) { throw new java.io.UncheckedIOException(x); }
-            m.gives.add(new Scene.Give(g.tick(), g.in(), kg > 0 ? Here.burst(d, by(at, dx, dz), kg) : Here.light(d, by(at, dx, dz))));
+            m.gives.add(new Scene.Give(g.tick(), g.in(), kg > 0 ? Here.burst(d, by(at, dx, dz), kg) : Here.light(d, by(at, dx, dz)), g.kg()));
         }
         return m;
     }
@@ -226,7 +239,7 @@ final class Attack {
                     Random r = new Random(t * 1000L + k);
                     Game g;
                     switch (what) {
-                        case "order" -> { g = new Game(s, new Game.Ways(k, 20, 20, .05, .03, r.nextBoolean() ? 1 << 30 : 20, k % 2 == 0), new Here(), engine(k), new Drive()); Runs.mixed(g, r, 1 + r.nextInt(r.nextBoolean() ? 3 : 60)); }
+                        case "order" -> { g = new Game(s, new Game.Ways(k, 20, 20, .05, .03, r.nextBoolean() ? 1 << 30 : 20, k % 4 < 2), new Here(), engine(k), new Drive()); Runs.mixed(g, r, 1 + r.nextInt(r.nextBoolean() ? 3 : 60)); }
                         case "threads" -> { g = new Game(s, new Game.Ways(k, 5, 5, .05, .03, 200, k % 2 == 0), new Here(), new Engine(new Here()), new Drive()); Runs.threads(g, 2 + k % 4, k % 3 * 400); }
                         case "kill1", "kill2", "kill3", "killt" -> { int n = what.equals("kill3") ? 3 : what.equals("kill2") ? 2 : 1; int[] c = new int[n]; for (int q = 0; q < n; q++) c[q] = 1 + r.nextInt(many > 0 && a.length > 5 ? Integer.parseInt(a[5]) : 120); name += " cuts " + Arrays.toString(c); g = cut(s, k, c, .03, a.length > 6 ? Double.parseDouble(a[6]) : .02, what.equals("killt")); }
                         case "moved" -> { int[] q = {new int[]{-40, -40}[0], -33, -7, 3, 8, -16, -32, 16}; int[][] w = {{5, 11}, {-40, -40}, {-7, 0}, {0, -33}, {-16, -16}, {16, 32}, {3, 8}, {-1000003, 777}}; Scene m = shift(s, w[k % 8][0], w[k % 8][1]); name += " by " + m.dx + "," + m.dz; g = Runs.plain(m); }

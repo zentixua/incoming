@@ -71,6 +71,7 @@ final class Mails {
     }
     /** A block that burns: worked up to {@code since}, {@code burnt} mg of it gone; its step ends at {@code bell}. */
     record Fire(long deed, long at, long since, int age, long burnt, long bell) implements Kept {
+        public long until() { return Long.MAX_VALUE; }
         public long[] chunks() { return in(at); }
         public void write(DataOutput o) throws IOException { o.writeByte(1); o.writeLong(deed); o.writeLong(at); o.writeLong(since); o.writeInt(age); o.writeLong(burnt); o.writeLong(bell); }
     }

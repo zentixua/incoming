@@ -41,6 +41,7 @@ final class Due {
 
     Has has(Write.Piece p) { return hand.containsKey(p) ? Has.HAND : lost.containsKey(p) ? Has.LOST : Has.WAITS; }
     boolean lost(Write.Piece p, long tick) { return lost.getOrDefault(p, Long.MAX_VALUE) <= tick; }
+    Set<Long> chunks() { return Set.copyOf(by.keySet()); }
     boolean isEmpty() { return keys.isEmpty(); }
     void forget() { lost.clear(); }
     long oldest(long chunk) { TreeSet<Write> l = by.get(chunk); return l == null ? Long.MAX_VALUE : l.first().tick(); }

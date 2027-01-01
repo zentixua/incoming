@@ -11,7 +11,7 @@ final class Runs {
     private Runs() {}
 
     /** All that has to be the same. */
-    record End(String land, TreeMap<String, String> history, String books, long off, int lost, int twice) {
+    record End(String land, TreeMap<String, String> history, String books, long off, int lost, int twice, String count) {
         /** What is different, by the smallest thing that is; null: nothing. */
         String against(End o) {
             if (!history.equals(o.history)) for (String k : both(history, o.history)) if (!Objects.equals(history.get(k), o.history.get(k))) return "first at tick " + k + ": " + history.get(k) + ", plain " + o.history.get(k);
@@ -19,9 +19,9 @@ final class Runs {
             return books.equals(o.books) ? null : "other sums: " + books + " | " + o.books;
         }
         private static List<String> both(Map<String, String> a, Map<String, String> b) { Set<String> s = new HashSet<>(a.keySet()); s.addAll(b.keySet()); List<String> l = new ArrayList<>(s); l.sort(Comparator.<String>comparingInt(k -> Integer.parseInt(k.substring(0, k.indexOf(' ')))).thenComparing(k -> k)); return l; }
-        boolean whole() { return off == 0 && lost == 0 && twice == 0; }
+        boolean whole() { return count == null && off == 0 && lost == 0 && twice == 0; }
     }
-    static End end(Game g) { g.audit(); int[] c = g.chests(); return new End(g.end(), g.history, g.engine.books.toString(), g.off, c[0], c[1]); }
+    static End end(Game g) { g.audit(); int[] c = g.chests(); return new End(g.end(), g.history, g.engine.books.toString(), g.off, c[0], c[1], g.count()); }
 
     /** One thread, tick after tick, nobody waits for anything: what every other way is held against. */
     static Game plain(Scene s) {

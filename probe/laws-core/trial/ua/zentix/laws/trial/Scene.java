@@ -9,14 +9,14 @@ import static ua.zentix.laws.here.Matter.*;
 
 /** A made-up place and what happens there by the tick. Flat ground at y = 0, nothing stored of it. */
 final class Scene {
-    static final int HIGH = 24;
+    static final int HIGH = Here.HIGH;
     final String name;
     /** What stands where: a block, and above its sixteen bits the number of a chest. */
     final Map<Long, Long> blocks = new HashMap<>();
     final Set<Long> chunks = new TreeSet<>(), away = new TreeSet<>();
     final Set<Long> kept = new HashSet<>();
     /** What is given, in so many ticks ahead; what the game changes. */
-    record Give(long tick, long in, Laws.Mail mail) {}
+    record Give(long tick, long in, Laws.Mail mail, double kg) {}
     record Change(long tick, long at, short to) {}
     final List<Give> gives = new ArrayList<>();
     final List<Change> changes = new ArrayList<>();
@@ -39,8 +39,8 @@ final class Scene {
         }
         box(x + w / 2, 0, z, x + w / 2, 1, z, AIR);
     }
-    void burst(long tick, long in, int x, int y, int z, double kg) { gives.add(new Give(tick, in, Here.burst(1000 + gives.size(), At.of(x + dx, y, z + dz), kg))); }
-    void light(long tick, int x, int y, int z) { gives.add(new Give(tick, 0, Here.light(1000 + gives.size(), At.of(x + dx, y, z + dz)))); }
+    void burst(long tick, long in, int x, int y, int z, double kg) { gives.add(new Give(tick, in, Here.burst(1000 + gives.size(), At.of(x + dx, y, z + dz), kg), kg)); }
+    void light(long tick, int x, int y, int z) { gives.add(new Give(tick, 0, Here.light(1000 + gives.size(), At.of(x + dx, y, z + dz)), 0)); }
     void change(long tick, int x, int y, int z, short c) { changes.add(new Change(tick, At.of(x + dx, y, z + dz), c)); }
     void keep(int x0, int z0, int x1, int z1) { for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) kept.add(At.of(x + dx, 0, z + dz)); }
     boolean keeps(long at) { return kept.contains(At.of(At.x(at), 0, At.z(at))); }

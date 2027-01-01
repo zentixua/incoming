@@ -29,13 +29,14 @@ public final class Page {
     synchronized short[] before(long moment) {
         if (when.length == 0 || when[0] >= moment) return base;
         if (seenAt == moment) return seen;
-        short[] b = base.clone();
+        short[] b = room();
         for (int k = 0; k < when.length && when[k] < moment; k++) b[where[k]] = what[k];
         seenAt = moment;
         return seen = b;
     }
 
-    short[] last() { return before(Long.MAX_VALUE); }
+    /** Land the game never made has no blocks of its own, and may get some. */
+    private short[] room() { int n = base.length; for (int w : where) n = Math.max(n, w + 256 & ~255); return Arrays.copyOf(base, n); }
 
     /** Whether the game changed that block after that moment. */
     boolean changed(int in, long after) {
@@ -86,7 +87,7 @@ public final class Page {
     /** Milligrams that our changes alone have added. */
     long added(Laws laws) { return added(laws, when.length); }
     private long added(Laws laws, int first) {
-        short[] b = base.clone();
+        short[] b = room();
         long sum = past;
         for (int k = 0; k < first; k++) { if ((when[k] & 1) != 0) sum += laws.mg(what[k]) - laws.mg(b[where[k]]); b[where[k]] = what[k]; }
         return sum;

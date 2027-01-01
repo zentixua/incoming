@@ -79,17 +79,18 @@ final class Pieces {
         // the nearest place over it that is free and allowed
         for (int up = 0; up < 3; up++) {
             long at = At.of(At.x(l.place()), At.y(l.place()) + up, At.z(l.place()));
-            if (s.at(at) != Matter.AIR || laid.contains(at) || !s.kept(List.of(f.deed()), List.of(at)).isEmpty()) continue;
+            if (At.y(at) >= Here.HIGH || s.at(at) != Matter.AIR || laid.contains(at) || !s.kept(List.of(f.deed()), List.of(at)).isEmpty()) continue;
             laid.add(at);
-            // what has burnt of it stays away: as a block it is whole again, and what it lacks comes from the game
+            // what has burnt of it stays away: as a block it is whole again, and what it lacks comes from a name of its own
             s.lay(f.deed(), at, f.piece(), f.code(), f.mg());
             s.move(f.deed(), Holder.PIECES, Holder.BLOCKS, Holder.KG, f.mg());
-            s.move(f.deed(), Holder.GAME, Holder.BLOCKS, Holder.KG, Matter.mg(f.code()) - f.mg());
+            s.move(f.deed(), Holder.WHOLE, Holder.BLOCKS, Holder.KG, Matter.mg(f.code()) - f.mg());
             s.send(1, new Rest(f.deed(), at));
             return;
         }
         s.item(f.deed(), l.place(), f.piece(), f.code(), f.mg());
         s.move(f.deed(), Holder.PIECES, Holder.ITEMS, Holder.KG, f.mg());
+        s.move(f.deed(), Holder.WHOLE, Holder.ITEMS, Holder.KG, Matter.mg(f.code()) - f.mg());
     }
 
     void rests(Rest r, Set<Long> gone, Fires fires) {

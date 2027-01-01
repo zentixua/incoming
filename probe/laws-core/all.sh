@@ -30,6 +30,10 @@ control-fire Trials control -4 -3 NONE,SLOW_IS_DONE
 control-after Trials control -8 -7 OLD_LOOK_HOLDS
 hands Hands 0 12 4
 attack-leap Attack order leap 0 30 6
+attack-far Attack order far 0 20 4
+attack-edge Attack order edge 0 6 4
+attack-top-high Attack order top 2000 2020 2
+attack-moved-towns Attack moved town 0 8 8
 attack-two Attack kill1 two 0 4 60
 attack-quiet Attack order quiet 0 20 10
 attack-slow Attack order slow 0 20 6
@@ -51,5 +55,6 @@ attack-kill-twice Attack kill2 twice 0 6 20
 L
 xargs -P "${1:-3}" -L 1 sh -c 'n=$0; ./run.sh "$@" > results/$n.txt 2>&1' < build/jobs
 for s in 300 700 1000; do ./run.sh Leave $s 100; done > results/leave.txt 2>&1
+for r in NO_STORES NOT_AS_ONE NO_HEAD; do echo "without $r:"; for k in "leap 0 6 4" "far 4 8 4" "rest 0 8 4" "twice 0 4 3" "slam 0 15 4" "violent 0 6 3"; do OPT=-Drule=$r ./run.sh Attack order $k; done; done > results/control-not-noticed.txt 2>&1
 { ./run.sh Clock -9 60 0; ./run.sh Clock -9 60 -1; } > results/clock.txt 2>&1
 { ./run.sh Load 1 3; ./run.sh Load 100 3; HEAP=11g ./run.sh Load 5000 3; } > results/load.txt 2>&1

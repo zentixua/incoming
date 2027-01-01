@@ -12,7 +12,7 @@ public final class Wait {
     /** Blocks a tick, 400 m/s. */
     static final double SPEED = 20;
     /** For the controls of the trial: what happens without a part of the rule. */
-    public enum Rule { ALL, NONE, STRAIGHT, UNREAD_IS_HARMLESS, SLOW_IS_DONE, OLD_LOOK_HOLDS, NO_LEAVE }
+    public enum Rule { ALL, NONE, STRAIGHT, UNREAD_IS_HARMLESS, SLOW_IS_DONE, OLD_LOOK_HOLDS, NO_STORES, NOT_AS_ONE, NO_HEAD, NO_LEAVE }
 
     /** What is not done: where, when at the earliest, how far what it sets off can go, how far ahead of SPEED. */
     record Undone(long chunk, long tick, double range, double head) {}
@@ -61,7 +61,7 @@ public final class Wait {
         if (rule == Rule.SLOW_IS_DONE) undone.removeIf(u -> u.range == 0);
         double[] open = new double[away + 1], stores = new double[away + 1];
         stores[away] = 1e18;
-        number.forEach((c, i) -> { Page p = pages.get(c); stores[i] = p.stores(laws); open[i] = rule == Rule.STRAIGHT ? 16 : bound.contains(c) ? 0 : p.open(laws); });
+        number.forEach((c, i) -> { Page p = pages.get(c); stores[i] = rule == Rule.NO_STORES ? 0 : p.stores(laws); open[i] = rule == Rule.STRAIGHT ? 16 : rule != Rule.NOT_AS_ONE && bound.contains(c) ? 0 : p.open(laws); });
 
         // how far each place is reached at all: the most that is left of a range when it comes there
         double[] left = new double[away + 1];
@@ -80,7 +80,7 @@ public final class Wait {
         double[] at = new double[away + 1], free = new double[away + 1];
         Arrays.fill(at, Double.MAX_VALUE);
         PriorityQueue<Way> r = new PriorityQueue<>(Comparator.comparingDouble(Way::cost));
-        for (Undone u : undone) { int p = number.getOrDefault(u.chunk, away); come(r, at, free, p, (u.tick + 1) * SPEED, SPEED + u.head); for (int n : beside[p]) if (left[n] >= 0) come(r, at, free, n, (u.tick + 1) * SPEED, SPEED + u.head); }
+        for (Undone u : undone) { int p = number.getOrDefault(u.chunk, away); come(r, at, free, p, (u.tick + 1) * SPEED, SPEED + (rule == Rule.NO_HEAD ? 0 : u.head)); for (int n : beside[p]) if (left[n] >= 0) come(r, at, free, n, (u.tick + 1) * SPEED, SPEED + (rule == Rule.NO_HEAD ? 0 : u.head)); }
         while (!r.isEmpty()) {
             Way w = r.poll();
             int p = w.place;

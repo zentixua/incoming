@@ -33,5 +33,8 @@ public interface Laws {
     interface Mail { long[] chunks(); long deed(); void write(DataOutput o) throws IOException; }
 
     /** Something the laws keep about a place from one step to the next: a building that is awake, a fire. Never changes. */
-    interface Kept { long[] chunks(); long deed(); void write(DataOutput o) throws IOException; }
+    interface Kept {
+        /** The last tick at which a step may still ask for it. */
+        long until();
+        long[] chunks(); long deed(); void write(DataOutput o) throws IOException; }
 }

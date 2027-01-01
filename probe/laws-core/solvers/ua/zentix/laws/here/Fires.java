@@ -27,7 +27,7 @@ final class Fires {
     /** Worked up to this tick; what stands there is no wood any more if the game changed it. */
     private Fire to(Fire f) {
         short c = s.at(f.at());
-        if (!Matter.burns(c)) { s.move(f.deed(), Holder.GAME, Holder.BLOCKS, Holder.KG, f.burnt()); return null; }
+        if (!Matter.burns(c)) { s.move(f.deed(), Holder.WHOLE, Holder.BLOCKS, Holder.KG, f.burnt()); return null; }
         long mg = Math.min(Matter.mg(c) * (s.tick - f.since()) / WHOLE, Matter.mg(c) - f.burnt());
         s.move(f.deed(), Holder.BLOCKS, Holder.SKY, Holder.KG, mg);
         s.move(f.deed(), Holder.FUEL, Holder.SKY, Holder.J, Math.round(mg / 1e6 * Matter.BURNS * 100));

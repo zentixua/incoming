@@ -41,7 +41,7 @@ final class Cuts {
                 } catch (IllegalStateException x) { d = x.getMessage(); broke++; }
                 runs++;
                 if (e != null) { lost += e.lost(); twice += e.twice(); if (e.off() != 0) off++; }
-                if (d == null && e.whole()) good++; else if (first.isEmpty()) first = s.name + ", " + (a[0].equals("stop") ? "stop " + k : "before write " + cut + " of " + all + ", seed " + k) + ": " + String.valueOf(d).lines().findFirst().orElse("");
+                if (d == null && e.whole()) good++; else if (first.isEmpty()) first = s.name + ", " + (a[0].equals("stop") ? "stop " + k : "before write " + cut + " of " + all + ", seed " + k) + ": " + (d == null && e != null ? e.count() + "" : String.valueOf(d)).lines().findFirst().orElse("");
             }
         }
         System.out.printf("%s, %s to %s: the same end in %d of %d; chests lost %d, twice %d; the sum open in %d; stopped by a contradiction %d%s%n", a[0], Scene.of(from, 0, 0).name, Scene.of(to - 1, 0, 0).name, good, runs, lost, twice, off, broke, first.isEmpty() ? "" : "; the first: " + first);

@@ -15,7 +15,7 @@ final class Trials {
         String d = e.against(want);
         runs++; audits += g.audits; off += e.off();
         if (d == null) same++; else System.out.println("   NOT THE SAME " + what + ": " + d.lines().findFirst().orElse(""));
-        if (e.whole()) whole++; else System.out.println("   NOT WHOLE " + what + ": off " + e.off() + ", chests lost " + e.lost() + ", twice " + e.twice());
+        if (e.whole()) whole++; else System.out.println("   NOT WHOLE " + what + ": off " + e.off() + ", chests lost " + e.lost() + ", twice " + e.twice() + ", " + e.count());
     }
     private static void sum(String line) {
         System.out.printf("%s: the same in %d of %d; the sum closes and no chest is lost or twice in %d; %d looks at the books, all of them together off by %d%n", line, same, runs, whole, audits, off);

@@ -11,6 +11,8 @@ import java.util.*;
 public final class Here implements Laws {
     /** Blocks a tick, squared: 9.81 m/s². */
     static final double G = 9.81 / 400;
+    /** Blocks of the made-up world from its ground up; nothing is laid over its top. */
+    public static final int HIGH = 24;
     /** No piece flies quicker than this, 60 m/s, as {@code Break} has it. */
     static final double FASTEST = 3;
 

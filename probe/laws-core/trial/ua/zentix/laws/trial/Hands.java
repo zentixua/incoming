@@ -16,7 +16,6 @@ final class Hands {
             Scene s = Scene.town(t, 0, 0, true);
             Random r = new Random(t * 100L + k);
             s.changes.clear();
-            s.gives.removeIf(g -> Here.what(g.mail()).equals("Light"));
             // claims where land is away
             for (long c : s.away) if (r.nextBoolean()) s.keep(At.cx(c) << 4, At.cz(c) << 4, (At.cx(c) << 4) + 7, (At.cz(c) << 4) + 15);
             Engine e = new Engine(new Here());
@@ -34,9 +33,9 @@ final class Hands {
             } catch (IllegalStateException x) { d = x.toString(); }
             runs++;
             Runs.End end = Runs.end(g);
-            long off = g.mass() - before + e.books.has(Holder.SKY, Holder.KG) + e.books.has(Holder.GIVEN, Holder.KG);
+            long off = g.mass() - before + e.books.has(Holder.SKY, Holder.KG) + e.books.has(Holder.GIVEN, Holder.KG) + e.books.has(Holder.WHOLE, Holder.KG);
             int missing = g.missing();
-            if (d == null && off == 0 && end.whole() && missing == 0) whole++; else System.out.println("   " + s.name + " run " + k + ": " + d + ", mg off " + off + ", books off " + end.off() + ", chests lost " + end.lost() + ", twice " + end.twice() + ", of claims missing " + missing);
+            if (d == null && off == 0 && end.whole() && missing == 0) whole++; else System.out.println("   " + s.name + " run " + k + ": " + d + ", mg off " + off + ", " + end.count() + ", books off " + end.off() + ", chests lost " + end.lost() + ", twice " + end.twice() + ", of claims missing " + missing);
             hands += g.hands;
             for (String v : g.history.values()) if (v.startsWith("GONE")) gone++; else if (v.startsWith("KEPT")) kept++;
         }

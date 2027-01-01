@@ -39,8 +39,10 @@ final class Game implements Writer.Game {
         for (long c : scene.chunks) { Chunk k = new Chunk(); chunks.put(c, k); k.here = !scene.away.contains(c); }
         scene.blocks.forEach((at, v) -> chunks.get(At.chunk(at)).of[in(at)] = v);
         for (var e : chunks.entrySet()) drive.replace(file(e.getKey()), bytes(e.getValue()));
+        start = mass();
         begin(engine);
     }
+    private final long start;
 
     private void begin(Engine e) {
         engine = e;
@@ -97,7 +99,7 @@ final class Game implements Writer.Game {
     private List<Runnable> script(long t) {
         List<Runnable> l = new ArrayList<>();
         for (Scene.Give g : scene.gives) if (g.tick() == t) l.add(() -> hear(new Line.Give(g.in(), g.mail())));
-        for (Scene.Change c : scene.changes) if (c.tick() == t) l.add(() -> { Chunk k = chunks.get(At.chunk(c.at())); hear(new Line.Set(c.at(), (short) k.of[in(c.at())], c.to(), k.saved)); k.of[in(c.at())] = c.to(); });
+        for (Scene.Change c : scene.changes) if (c.tick() == t) l.add(() -> { Chunk k = chunks.get(At.chunk(c.at())); hear(new Line.Set(c.at(), (short) k.of[in(c.at())], c.to(), k.saved)); set.put(c, laws.mg(c.to()) - laws.mg((short) k.of[in(c.at())])); k.of[in(c.at())] = c.to(); });
         if (t == 1) for (var c : chunks.entrySet()) if (!scene.away.contains(c.getKey())) l.add(() -> hear(new Line.Present(c.getKey(), true)));
         if (t == scene.back) for (long c : scene.away) if (chunks.containsKey(c)) l.add(() -> { hear(new Line.Present(c, true)); chunks.get(c).here = true; });
         Collections.shuffle(l, new Random(ways.seed * 31 + t));
@@ -115,6 +117,8 @@ final class Game implements Writer.Game {
         skip = 0;
         if (t == scene.gives.stream().mapToLong(Scene.Give::tick).min().orElse(0) && ways.first) for (var c : chunks.entrySet()) if (c.getValue().here) land(c.getKey());
         serve();
+        // in the end the game makes what land it never had, where something is owed to it
+        if (t >= scene.back) for (long c : engine.owed()) if (!loaded(c)) { if (!chunks.containsKey(c)) { Chunk k = new Chunk(); drive.replace(file(c), bytes(k)); chunks.put(c, k); } hear(new Line.Present(c, true)); chunks.get(c).here = true; }
         write();
         for (var c : chunks.entrySet()) if (c.getValue().here && journal.unsaved.concerns(c.getKey()) && chance.nextDouble() < ways.saves) save(c.getKey());
         if (chance.nextDouble() < ways.records) { audit(); journal.record(); }
@@ -170,7 +174,7 @@ final class Game implements Writer.Game {
 
     // ---- the writer's side ----
 
-    @Override public boolean loaded(long c) { Chunk k = chunks.get(c); if (k == null) throw new IllegalStateException("something left the map"); return k.here; }
+    @Override public boolean loaded(long c) { Chunk k = chunks.get(c); return k != null && k.here; }
     @Override public boolean keeps(long deed, long at) { return scene.keeps(at); }
     @Override public long at(long at) { Chunk k = chunks.get(At.chunk(at)); return k == null ? 0 : k.of[in(at)]; }
     @Override public void set(long at, long v) { chunks.get(At.chunk(at)).of[in(at)] = v; }
@@ -215,6 +219,23 @@ final class Game implements Writer.Game {
         for (Chunk c : chunks.values()) { for (long v : c.of) m += laws.mg((short) v); for (long v : c.items) m += laws.mg((short) v); }
         for (long v : pockets) m += laws.mg((short) v);
         return m;
+    }
+    private final Map<Scene.Change, Long> set = new HashMap<>();
+    /** The books against what is counted without them: the game's blocks and items, what the scene gave, the stores that are gone. Null: they agree. */
+    String count() {
+        Books b = engine.books;
+        long items = 0, given = 0, stores = 0;
+        for (Chunk c : chunks.values()) for (long v : c.items) items += laws.mg((short) v);
+        for (Scene.Give g : scene.gives) given += Math.round(g.kg() * 1e6);
+        for (var e : history.entrySet()) if (e.getKey().endsWith("CLEAR") && (short) Long.parseLong(e.getValue().substring(e.getValue().indexOf(' ') + 1)) == ua.zentix.laws.here.Matter.STORE) stores++;
+        long sky = b.has(Holder.SKY, Holder.KG), gone = start - mass() + set.values().stream().mapToLong(v -> v).sum();
+        if (b.has(Holder.ITEMS, Holder.KG) != items) return "items: " + items + " there, in the books " + b.has(Holder.ITEMS, Holder.KG);
+        if (b.has(Holder.GIVEN, Holder.KG) != -given) return "given " + given + ", in the books " + b.has(Holder.GIVEN, Holder.KG);
+        if (Math.abs(b.has(Holder.GIVEN, Holder.J) + given * 460) > 460L * scene.gives.size()) return "J given " + given * 460 + ", in the books " + b.has(Holder.GIVEN, Holder.J);
+        if (gone != sky + b.has(Holder.GIVEN, Holder.KG) + b.has(Holder.WHOLE, Holder.KG)) return "mg gone from the game " + gone + ", in the books " + (sky - given + b.has(Holder.WHOLE, Holder.KG));
+        // what burnt is what went up and was neither given nor a store; 15 MJ a kilogram, a store 5 kg at 4.6
+        if (hands == 0) { long up = sky - given - stores * laws.mg(ua.zentix.laws.here.Matter.STORE); if (Math.abs(-b.has(Holder.FUEL, Holder.J) - up * 1500 - stores * 2_300_000_000L) > 5000) return "J of fuel " + (up * 1500 + stores * 2_300_000_000L) + ", in the books " + -b.has(Holder.FUEL, Holder.J); }
+        return null;
     }
     /** Blocks that stood in a claim and do not. */
     int missing() { int n = 0; for (var e : scene.blocks.entrySet()) if (e.getValue() != 0 && scene.keeps(e.getKey()) && chunks.get(At.chunk(e.getKey())).of[in(e.getKey())] != e.getValue()) n++; return n; }

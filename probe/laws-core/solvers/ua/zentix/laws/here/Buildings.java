@@ -143,6 +143,8 @@ final class Buildings {
         if (c == Matter.STORE || h.taken.containsKey(at)) {
             s.clear(deed, at, mg);
             s.move(deed, Holder.BLOCKS, Holder.SKY, Holder.KG, mg);
+            // the last of it burns too
+            if (c != Matter.STORE) s.move(deed, Holder.FUEL, Holder.SKY, Holder.J, Math.round(mg / 1e6 * Matter.BURNS * 100));
             if (c == Matter.STORE) s.send(1, new Burst(deed, at, Matter.STORE_KG, false));
             return;
         }
