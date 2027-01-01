@@ -7,7 +7,7 @@ paths:
 
 # Destruction (`mod/effects/src/destruction`)
 
-All that happens to blocks: what breaks, what loses its support, the fall as real rigid pieces, the pile. Borders and calls: `docs/design/modules.md`.
+Borders and calls: `docs/design/modules.md`.
 
 ## Parts
 - `api/Destruction`: what others call. `cells(window)` for the laws; `open(level, at, cause)` → `remove`…, `close`; `weakened`, `falls`, `finish`; `sweep` for a wave far away, where only glass gives way.
@@ -46,7 +46,7 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - Items: a block ground to bits leaves one by the share its event gives (`Destruction.open(…, items)`): an ordinary explosion's own rule (all, or 1/radius with decay), strikes and ordered charges a quarter (`Wreck.DROPS`); of joined events the largest. Ore always does.
   Past `Wreck.PLENTY` blocks of a kind in one fall the next leaves its things ever more rarely (a quarry blown up in one go included): a house is given back whole, a tower does not bury the server, which pays for every item on the ground in every tick of its five loaded minutes.
   All of it goes on heaps (`game/Leavings`), one that grows of a kind for a square of 32 blocks and for all falls there. One that lies still (`game/Heap`) skips the game's turn until its place changes, twenty ticks at most: it is told by what bears it and what is in its cell, what else must wake it goes into `Heap.rests` (`aHeapAtRestIsStillAnItem`). What blocks drop by themselves while a fall writes (carpets, torches, `Falls.gather`) goes there too, by the same share; a block with an inside,
-  what was in it, and a thing with components of its own always whole. Not gathered: what drops later, by a tick of its own or as powder that comes down badly. A new way to drop things goes through `Leavings.lay`, never by an `ItemEntity` a block.
+  what was in it, and a thing with components of its own always whole. Not gathered: what drops later, by a tick of its own or as powder that comes down badly. New drops go through `Leavings.lay`.
 - Far glass is written plainly, without a fall. What it alone held (a greenhouse's roof, a floor on glass, a chain between two lamps; its neighbours' glass counted in) then comes down by `Collapse.unheld`: only what has no way to the land. Never give it to the law of support: that judges the whole house (`barsFallWithFarGlassAndTheHouseStands`). `Panes` looks at loaded chunks only, from the middle outwards, and breaks what open air touches within 8 blocks, when the wave comes. A refused write is no error: a claim keeps its windows. Shards and sound are of a house front, not of a pane.
 - What a blast throws: the air holds light pieces back (`Piece.drag`, the same sum in `Flight` on both sides), the harder a block is thrown the rarer it leaves
   a heap (`Collapse.TORN`), that heap leaves no faster than `WHOLE` (the rest of the blow went into breaking it; bits keep their speed), and one that hits something at such a speed along the ground goes to bits; else single blocks roll on for ever
@@ -67,11 +67,10 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
   with exact loads (`KNOWN` 1e-9: it is a share of the whole look).
   Keep nothing only in a load's arrays (`Frame.fill`: they go in quiet) or in `Scratch`, a thread's room for one question. A look takes the arrays of the last one (`Store`, `Frame.leave`): count by `n`, never by `.length`.
   Newcomers are told between two jobs (`Wreck.whole`).
-- What burns mostly carries nothing: a block `law/Bearing` calls idle (it must be so by `Frame` too) starts no look. For the rest a look 16 blocks wide (`Collapse.stands`), one for each fire, says whether all stands. It does not go along what hangs under its own rock (`Frame.near`: nine tenths of a look in a mine), and a bond that yields is no fall, but where the building goes on past it a yielded bond, or a part that now hangs on its end alone (`Frame.leans`), calls for the wide one: the end bears more than what goes on there. Kept (`nearby`) while the cells it read are as they were; then a wide one decides by how it stood before:
-  one widened later took what it let go for how the building always was. Never for a blast: it misses one fall in a hundred. Blocks out of the frame wait for the next look (`weak`, `asked`). Falls of fire where nothing moves yet work one at a time, after those of events (`Falls.order`).
+- What burns mostly carries nothing: a block `law/Bearing` calls idle (it must be so by `Frame` too) starts no look. For the rest a look 16 blocks wide (`Collapse.stands`), one for each fire, says whether all stands; it leaves out what hangs under its own rock (`Frame.near`), and where the building goes on past it a yielded bond or a part that hangs on its end alone (`Frame.leans`) calls for the wide one. Kept (`nearby`) while the cells it read are as they were; then a wide one decides by how it stood before.
+  Never for a blast: it misses one fall in a hundred. Blocks out of the frame wait for the next look (`weak`, `asked`). Falls of fire where nothing moves yet work one at a time, after those of events (`Falls.order`).
 - Large falls share the laws' threads (`Cores.laws`), blasts and falls by turns (`base/inside/Turns`), one alone has help while a core stays free (`law/Split`, `Cores.room`; bench: `raid100`): the game's threads for our loops, Jolt's for its step. Work is cut by its size and joined in order: how many help changes only
   how late a fall is (`aFallIsTheSameWithAnyNumberOfThreads`), while Jolt's buffers hold; a part changes only its own and reads no cells: `Seen` is one thread's.
-- The physics holds standing blocks only by a piece (`Solids.near`).
 - An error lays all down (`Wreck.settles`).
 - What the front knocks out is told before the long look (`Collapse.wait`), or it would hang in the blast.
 - For later events the world is looked at anew (`refresh`): a cell the fall has changed keeps its answer only while the change waits to be written (`owed`) or the world shows the same.
@@ -99,6 +98,6 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
   `LAB_HEAVY=corner|tower|five|city|cottage ./gradlew runPartsServer -PwithSable -PwithLithium` (lab/Heavy: lived-in houses blown up beside two walking players; ticks, items, memory),
   `tools/lab_film.sh <scene>` (a clip of a `LabScene`).
 - A city: `LAB_CITY=<blocks of TNT>` (`lab/City`; `LAB_CELLAR=true`: one slab and cellar under all; `LAB_HEAPS`): dynamite under a tower among houses, streets and roofs of hanging powder.
-- Furniture burning in a town: `LAB_BURNT=<pieces>` (`lab/BurntTown`). A tower of wood on fire, `LAB_BLAZE=<storeys>`, old mines on fire in caves, `LAB_MINE=<mines>` (`lab/Ablaze`); the same mines without a server, with a digest: `MineBench`.
+- Furniture burning in a town: `LAB_BURNT=<pieces>` (`lab/BurntTown`). Wooden tower, `LAB_BLAZE=<storeys>`, mines in caves, `LAB_MINE=<mines>` (`lab/Ablaze`; without a server `MineBench`).
 - Why did it fall: `-Dzentix.falls.why=true` on the server (`LAB_WHY=1` in the runs) logs what the events took and every part let go, and by what: `gone` (what held it was taken), `load`, `blow` (something lay or fell on it), `reach` (too far from a hold), `balance`.
 - What people really build: structure files (`.nbt`, never committed: they are their authors') in `LAB_BUILDS=<folder>`: `runPartsTest` strikes each with one charge of 50 kg and nine more and fails on what hangs; `LAB_BUILD=<name> tools/lab_film.sh build` films one.
