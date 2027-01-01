@@ -1,18 +1,21 @@
-20 buildings every 24 m (0 % flats of 2383 blocks), 1.0 kg in each, known 0 s before, 3 workers: ready at the burst 0 (0 %), the last building 1.6 s after it; rate 12.3 buildings a second
-    within 64 m of the player (18 buildings): 2219 blocks lost, late by 0.38 s in the middle, 0.42 nine in ten, 0.44 the last; over 2 s 0.0 %
-    all: 2629 blocks lost, late by 0.39 s in the middle, 1.10 nine in ten, 1.60 the last; over 2 s 0.0 %
-100 buildings every 24 m (0 % flats of 2383 blocks), 1.0 kg in each, known 0 s before, 3 workers: ready at the burst 0 (0 %), the last building 7.9 s after it; rate 12.6 buildings a second
-    within 64 m of the player (24 buildings): 3467 blocks lost, late by 0.53 s in the middle, 0.59 nine in ten, 0.60 the last; over 2 s 0.0 %
-    all: 13175 blocks lost, late by 3.78 s in the middle, 7.08 nine in ten, 7.89 the last; over 2 s 69.6 %
-100 buildings every 24 m (0 % flats of 2383 blocks), 4.0 kg in each, known 0 s before, 3 workers: ready at the burst 0 (0 %), the last building 6.4 s after it; rate 15.6 buildings a second
-    within 64 m of the player (24 buildings): 6149 blocks lost, late by 0.58 s in the middle, 0.71 nine in ten, 0.74 the last; over 2 s 0.0 %
-    all: 23207 blocks lost, late by 2.94 s in the middle, 5.68 nine in ten, 6.37 the last; over 2 s 62.7 %
-100 buildings every 24 m (0 % flats of 2383 blocks), 19.0 kg in each, known 0 s before, 3 workers: ready at the burst 0 (0 %), the last building 6.3 s after it; rate 15.8 buildings a second
-    within 64 m of the player (24 buildings): 10183 blocks lost, late by 0.83 s in the middle, 0.96 nine in ten, 1.04 the last; over 2 s 0.0 %
-    all: 39885 blocks lost, late by 3.28 s in the middle, 5.85 nine in ten, 6.33 the last; over 2 s 67.7 %
-100 buildings every 24 m (0 % flats of 2383 blocks), 1 to 19 kg in each, known 0 s before, 3 workers: ready at the burst 0 (0 %), the last building 8.3 s after it; rate 12.0 buildings a second
-    within 64 m of the player (24 buildings): 5406 blocks lost, late by 1.03 s in the middle, 1.20 nine in ten, 1.25 the last; over 2 s 0.0 %
-    all: 24193 blocks lost, late by 4.25 s in the middle, 7.41 nine in ten, 8.32 the last; over 2 s 77.3 %
-100 buildings every 24 m (0 % flats of 2383 blocks), 1.0 kg in each, known 10 s before, 3 workers: ready at the burst 100 (100 %), the last building 0.0 s after it; rate 14.3 buildings a second
-    within 64 m of the player (24 buildings): 3467 blocks lost, late by 0.00 s in the middle, 0.00 nine in ten, 0.00 the last; over 2 s 0.0 %
-    all: 13175 blocks lost, late by 0.00 s in the middle, 0.00 nine in ten, 0.00 the last; over 2 s 0.0 %
+20 buildings every 24 m (0 % flats of 2383 blocks), 1.0 kg in each, known 0 s before, 3 workers: ready at the burst 0 (0 %), the last building 1.6 s after it; rate 12.8 buildings a second
+    within 64 m of the player (18 buildings): 1528 blocks lost, late by 0.33 s in the middle, 1.00 nine in ten, 1.21 the last; over 2 s 0.0 %
+    all: 1694 blocks lost, late by 0.33 s in the middle, 1.21 nine in ten, 1.54 the last; over 2 s 0.0 %
+100 buildings every 24 m (0 % flats of 2383 blocks), 1.0 kg in each, known 0 s before, 3 workers: ready at the burst 0 (0 %), the last building 7.5 s after it; rate 13.3 buildings a second
+    within 64 m of the player (24 buildings): 2282 blocks lost, late by 0.51 s in the middle, 1.51 nine in ten, 1.62 the last; over 2 s 0.0 %
+    all: 9006 blocks lost, late by 3.38 s in the middle, 6.93 nine in ten, 7.51 the last; over 2 s 72.7 %
+100 buildings every 24 m (0 % flats of 2383 blocks), 4.0 kg in each, known 0 s before, 3 workers: ready at the burst 0 (0 %), the last building 7.5 s after it; rate 13.4 buildings a second
+    within 64 m of the player (24 buildings): 6731 blocks lost, late by 0.59 s in the middle, 1.37 nine in ten, 1.48 the last; over 2 s 0.0 %
+    all: 25208 blocks lost, late by 3.34 s in the middle, 6.77 nine in ten, 7.44 the last; over 2 s 67.6 %
+100 buildings every 24 m (0 % flats of 2383 blocks), 19.0 kg in each, known 0 s before, 3 workers: ready at the burst 0 (0 %), the last building 7.8 s after it; rate 12.8 buildings a second
+    within 64 m of the player (24 buildings): 12904 blocks lost, late by 0.85 s in the middle, 1.60 nine in ten, 1.83 the last; over 2 s 0.0 %
+    all: 49167 blocks lost, late by 3.42 s in the middle, 7.16 nine in ten, 7.82 the last; over 2 s 73.3 %
+100 buildings every 24 m (0 % flats of 2383 blocks), 1 to 19 kg in each, known 0 s before, 3 workers: ready at the burst 0 (0 %), the last building 9.2 s after it; rate 10.9 buildings a second
+    within 64 m of the player (24 buildings): 5606 blocks lost, late by 1.02 s in the middle, 1.76 nine in ten, 2.24 the last; over 2 s 2.6 %
+    all: 25233 blocks lost, late by 4.61 s in the middle, 8.18 nine in ten, 9.14 the last; over 2 s 78.4 %
+100 buildings every 24 m (0 % flats of 2383 blocks), 1.0 kg in each, known 0 s before, 3 workers: ready at the burst 0 (0 %), the last building 7.8 s after it; rate 12.8 buildings a second
+    within 400 m of the player (100 buildings): 9006 blocks lost, late by 2.25 s in the middle, 5.92 nine in ten, 7.19 the last; over 2 s 78.7 %
+    all: 9006 blocks lost, late by 2.25 s in the middle, 5.92 nine in ten, 7.19 the last; over 2 s 78.7 %
+100 buildings every 24 m (0 % flats of 2383 blocks), 4.0 kg in each, known 0 s before, 3 workers: ready at the burst 0 (0 %), the last building 7.4 s after it; rate 13.5 buildings a second
+    within 400 m of the player (100 buildings): 25208 blocks lost, late by 2.67 s in the middle, 6.04 nine in ten, 7.33 the last; over 2 s 68.4 %
+    all: 25208 blocks lost, late by 2.67 s in the middle, 6.04 nine in ten, 7.33 the last; over 2 s 68.4 %

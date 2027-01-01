@@ -1,4 +1,4 @@
-a pit beside a hut, charge 2 under the ground, 19 kg: new form 1 lost, older 1; 0.08 s of play in 310 steps, 388 ms; heat missing 0.0e+00
-shut in obsidian, a room of 1 blocks each way, 19 kg: new form 6 lost, older 8; 4.00 s of play in 4229 steps, 674 ms; heat missing -1.8e-14
-shut in obsidian, a room of 2 blocks each way, 19 kg: new form 6 lost, older 8; 4.00 s of play in 25983 steps, 2155 ms; heat missing -5.9e-06
-shut in obsidian, a room of 3 blocks each way, 19 kg: new form 6 lost, older 8; 4.00 s of play in 19679 steps, 1879 ms; heat missing 1.8e-06
+a pit beside a hut, charge 2 under the ground, 19 kg: new form 1 lost, older 1; 0.08 s of play in 310 steps, 358 ms; heat missing 0.0e+00
+shut in obsidian, a room of 1 blocks each way, 19 kg: new form 6 lost, older 6; 4.00 s of play in 4229 steps, 662 ms; heat missing -5.6e-07
+shut in obsidian, a room of 2 blocks each way, 19 kg: new form 6 lost, older 6; 4.00 s of play in 25930 steps, 2203 ms; heat missing 2.3e-06
+shut in obsidian, a room of 3 blocks each way, 19 kg: new form 6 lost, older 6; 4.00 s of play in 19639 steps, 1691 ms; heat missing 8.5e-07
