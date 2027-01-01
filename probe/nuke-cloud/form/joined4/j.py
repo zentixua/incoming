@@ -1,0 +1,780 @@
+"""Joined: the known flow (ring, rise, draught, wind) and eddies of five sizes carry the smoke; no lumps in the cap or the stem. Made by mk.py from d3.py."""
+import math, os, sys, time, argparse
+import numpy as np, warp as wp
+sys.path.insert(0, "/root/solve")
+import look, form, measure
+from form import tile, tilev, lumps, eddies
+from PIL import Image
+wp.set_module_options({"enable_backward": False})
+NZ = int(os.environ.get("RES", 384)) // 24 * 24; NX = NZ * 7 // 8 // 16 * 16; B = 8; TIGHT = float(os.environ.get("TIGHT", 1.1)); APART = float(os.environ.get("APART", .8)); FDEEP, FDRAW, GAMMA, TONE, RING, BORN, COOL, REACH, HOT, OPA, WAIT, VAR, RIDE, LOOSE, SKIN, CLEAR, SOFT, SLOPE, CRISP, FURROW, KG, FRESH, LIFE, DEAD, FLOOR, SWELL, SZ0, COLD, ALL, BELL, DIM, WARM, LC, WET, CUT = [float(os.environ.get(k, v)) for k, v in dict(FDEEP=55, FDRAW=.75, GAMMA=.5, TONE=.8, RING=1.25, BORN=4., COOL=.8, REACH=5., HOT=0., OPA=.8, WAIT=0., VAR=1.6, RIDE=1., LOOSE=.5, SKIN=.5, CLEAR=.15, SOFT=.6, SLOPE=.3333, CRISP=3., FURROW=1., KG=1.4, FRESH=4., LIFE=6., DEAD=.06, FLOOR=900.0, SWELL=.9, SZ0=.25, COLD=2.2, ALL=0.25, BELL=1.0, DIM=0.45, WARM=1.2, LC=1150.0, WET=9.0, CUT=.45).items()]
+LOB = [float(v) for v in os.environ.get('LOB', '1.3,4').split(',')]; DROPS = [float(v) for v in os.environ.get('DROPS', '7,13').split(',')]; OPEN = [float(v) for v in os.environ.get('OPEN', '.3,.7').split(',')]; OP0, OP1 = OPEN
+STEM = .15
+HX = (NX - 1) / 2
+ROLL = 2.5 * math.sqrt(70 * 15 ** .4 / 9.81)             # s, the ball's roll-up (the mod's law)
+sm = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(min(1, max(0, (x - a) / (b - a))))
+
+def given(t):
+    """top, half width, half height, stem radius: film marks, measured clouds, the mod's rise; at 2 s the law's ball, 207 m"""
+    top = form.rise(t)
+    w = math.exp(np.interp(math.log(max(t, 1e-3)), np.r_[math.log(2), form.T_], np.r_[math.log(414), form.W_]))
+    a = w / 2
+    b = a * float(np.interp(t, [4, 14, 22], [1, .72, .80]))
+    rs = (107. if t <= 14 else max(104., .09 * w) if t > 22 else float(np.interp(t, [14, 22], [107, 104])))
+    return np.array([top, a, b, top - 1.2 * b, rs, max(top * 1.14, FLOOR)])
+
+def core_k(t):
+    f = lambda q: 288 + 7412 * (q / .16) ** -.35
+    return f(t) if t < ROLL else 288 + (f(ROLL) - 288) * (t / ROLL) ** -.27
+
+def uneven(seed, n=150, M=96):
+    from scipy.spatial import cKDTree
+    p = np.random.default_rng(seed).random((n, 3))
+    q = np.stack(np.meshgrid(*[(np.arange(M) + .5) / M] * 3, indexing="ij"), -1).reshape(-1, 3)
+    d, _ = cKDTree(p, boxsize=1.0).query(q)
+    return np.clip(1 - (d / (.9 * n ** (-1 / 3))) ** 2, 0, 1).reshape(M, M, M).astype(np.float32)
+
+@wp.struct
+class S:
+    bell: float; zbell: float; cold: float; age: float; tone: float; gone: float; edge0: float
+    gro: float; lob: float; drops: float; cooling: float
+    a: float; b: float; zc: float; rs: float; top: float
+    da: float; db: float; U: float; grow: float; h: float; dt: float; om: float; W: float; late: float; mix: float; roll: float
+    shed: float; wake: float
+    wind: int; w0: float; w5: float; vort: wp.vec3; vmax: float; rc: float; hv: float; wm: float; drift: float
+
+def state(t, dt, o):
+    p, q = given(t), given(t + .25); d = (q - p) / .25
+    s = S()
+    s.top, s.a, s.b, s.zc, s.rs = [float(v) for v in p[:5]]
+    s.da, s.db, s.U = float(d[1]), float(d[2]), float(d[3])
+    s.grow = float(max(0., (given(t + .05)[5] - p[5]) / .05) / p[5]); s.h = float(p[5] / NZ); s.dt = dt
+    r = sm(.25 * ROLL, ROLL, t); s.roll = r
+    s.om = o.ring * 1.5 * s.U / s.b * (.3 + .7 * sm(.9, 1.9, t)) * (RING + (1 - RING) * r); s.gro = 1.; s.lob = sm(*LOB, t); s.drops = sm(*DROPS, t); s.cooling = COOL * (1. if WAIT == 0 else sm(.5, WAIT, t))               # the ring's turning sets in as the ball rolls up
+    s.W = s.U * (1.3 - .15 * sm(22, 60, t))
+    s.late = sm(30, 80, t)          # the draught has weakened, the eddies it left have not: the stem loosens
+    s.shed = o.shed * (1 - r); s.wake = .5
+    s.wind = 1 if o.wind else 0; s.w0, s.w5 = o.wind
+    s.vort = wp.vec3(*[float(v) for v in o.path(t)]) if o.tornado else wp.vec3(0., 0., 0.)
+    s.vmax = o.vmax if o.tornado else 0.; s.rc = 60.; s.hv = 1300.
+    s.wm = 0.; s.drift = 0.; s.bell = BELL * sm(.9, 1.3, t) * (1 - sm(3., 6., t)); s.zbell = s.zc - 1.25 * s.b; s.cold = COLD * sm(.7, 1.8, t); s.age = max(0., t - 2.); s.gone = sm(9., 24., t) ** 1.5; s.edge0 = 6. * (1 - sm(3., 6., t)); s.tone = TONE * (math.expm1(23587 / core_k(t)) / math.expm1(23587 / 2400)) ** (.35 if t > 3 else .35 + .2 * (3 - t) / 2)
+    return s
+
+@wp.func
+def outside(p: wp.vec3, s: S):
+    """the air of the world at a place, m/s: wind by height, a tornado (Rankine, with its inflow and draught)"""
+    v = wp.vec3(0.0, 0.0, 0.0)
+    if s.wind == 1:
+        v = wp.vec3(s.w0 + (s.w5 - s.w0) * wp.clamp(p[2] / 5000.0, 0.0, 1.0), 0.0, 0.0)
+    if s.vmax > 0.0:
+        x = p[0] - s.vort[0]; y = p[1] - s.vort[1]
+        r = wp.sqrt(x * x + y * y) + 1.0
+        f = wp.min(r / s.rc, s.rc / r) * (1.0 - wp.smoothstep(0.7 * s.hv, s.hv, p[2]))
+        low = 1.0 - wp.smoothstep(0.1 * s.hv, 0.4 * s.hv, p[2])
+        v += s.vmax * f * wp.vec3(-y / r - 0.4 * low * x / r, x / r - 0.4 * low * y / r, 0.0)
+        v += wp.vec3(0.0, 0.0, 0.4 * s.vmax * wp.exp(-r * r / (2.0 * s.rc * s.rc)) * (1.0 - wp.smoothstep(0.7 * s.hv, s.hv, p[2])))
+    return v
+
+@wp.func
+def air(p: wp.vec3, s: S):
+    """the known flow of the cloud itself"""
+    x = p[0] / s.a; y = p[1] / s.a; z = (p[2] - s.zc) / s.b
+    r2 = x * x + y * y; R2 = r2 + z * z
+    u = wp.vec3(0.0, 0.0, 0.0)
+    if R2 < 1.0:
+        u = wp.vec3(s.om * z * x * s.a, s.om * z * y * s.a, s.U + s.om * s.b * (1.0 - 2.0 * r2 - z * z)) + wp.vec3(s.da * x, s.da * y, s.db * z)
+    else:
+        R = wp.sqrt(R2)
+        q = 0.5 * s.U / (R2 * R)
+        u = wp.vec3(3.0 * q * z * x / R2, 3.0 * q * z * y / R2, q * (3.0 * z * z / R2 - 1.0)) + wp.vec3(s.da * x, s.da * y, s.db * z) / (R2 * R)
+    c = s.zc - 0.5 * s.b
+    e = 20.0
+    g0 = wp.smoothstep(0.0, 300.0, p[2]) * (1.0 - wp.smoothstep(c - 0.4 * s.b, c + 0.4 * s.b, p[2]))
+    g1 = wp.smoothstep(0.0, 300.0, p[2] + e) * (1.0 - wp.smoothstep(c - 0.4 * s.b, c + 0.4 * s.b, p[2] + e))
+    dg = (g1 - g0) / e
+    # the stem's draught, and round it the wide wake that a risen body drags behind itself
+    for q in range(2):
+        rr = s.rs * 1.5 if q == 0 else 0.55 * s.a
+        W = s.W - s.wake * s.U if q == 0 else s.wake * s.U
+        k = (p[0] * p[0] + p[1] * p[1]) / (rr * rr)
+        f = (1.0 - wp.exp(-k)) / wp.max(k, 1.0e-4)
+        u += wp.vec3(-0.5 * p[0] * W * dg * f, -0.5 * p[1] * W * dg * f, W * g0 * wp.exp(-k))
+    return u
+
+@wp.func
+def capr(p: wp.vec3, s: S):
+    z = (p[2] - s.zc) / s.b
+    return wp.sqrt((p[0] * p[0] + p[1] * p[1]) / (s.a * s.a) + z * z)
+
+@wp.kernel
+def heave(s: S, t: float, x: wp.array(dtype=wp.vec3), size: wp.array(dtype=float), D: wp.array(dtype=float), at: wp.array(dtype=wp.vec3), rad: wp.array(dtype=float)):
+    """dust that the wave lifted: grows as turbulent mounds do, with the root of time, and goes with the air along the ground"""
+    i = wp.tid()
+    c = x[i]
+    r = wp.sqrt(c[0] * c[0] + c[1] * c[1])
+    age = t - r / 380.0
+    if age > 0.0:
+        u = 0.15 * air(wp.vec3(c[0], c[1], 0.5 * size[i]), s) + outside(wp.vec3(c[0] + D[0], c[1], 20.0), s) - wp.vec3(s.drift, 0.0, 0.0)
+        c += s.dt * wp.vec3(u[0], u[1], 0.0)
+        x[i] = c
+    g = size[i] * wp.sqrt(wp.clamp(age / 12.0, 0.0, 4.0))
+    fade = wp.exp(-wp.max(0.0, t - 40.0) / 200.0)
+    far = wp.pow(wp.max(1.0, t / 22.0), 0.2)
+    at[i] = wp.vec3(c[0] * far, c[1] * far, 0.35 * g)
+    rad[i] = g * fade if age > 0.0 else 0.0
+
+@wp.kernel
+def put(s: S, left: wp.array(dtype=float), side: int, give: wp.array(dtype=float), fresh: wp.array(dtype=float), first: int, K: int, x: wp.array(dtype=wp.vec3), rad: wp.array(dtype=float), lng: wp.array(dtype=float), rot: wp.array(dtype=wp.quat), heat: wp.array(dtype=float),
+        n: wp.array3d(dtype=float), own: float, o: wp.array3d(dtype=float), oq: wp.array3d(dtype=float)):
+    q0, a, b, c = wp.tid()
+    q = first + q0
+    r = rad[q]
+    if r < 0.5 * s.h:
+        return
+    if left.shape[0] > 1 and (left[q] > 0.0) != (side == 1):
+        return
+    at = x[q]
+    i = int(wp.floor(at[0] / s.h + HX)) + a - K / 2
+    j = int(wp.floor(at[1] / s.h + HX)) + b - K / 2
+    k = int(wp.floor(at[2] / s.h - 0.5)) + c - K / 2
+    if i < 0 or j < 0 or k < 0 or i >= o.shape[0] or j >= o.shape[1] or k >= o.shape[2]:
+        return
+    e = (wp.vec3((float(i) - HX) * s.h, (float(j) - HX) * s.h, (float(k) + 0.5) * s.h) - at) / r
+    if wp.length(e) > 1.35 * wp.max(1.0, lng[q]):
+        return
+    l = wp.quat_rotate_inv(rot[q], e)
+    l = wp.vec3(l[0], l[1], l[2] / lng[q])
+    d = wp.length(l)
+    if d > 1.35:
+        return
+    t = l * 0.24 + wp.vec3(0.137, 0.291, 0.533) * (float(q) + own)
+    w = 0.6 * tile(n, t) + 0.4 * tile(n, t * 2.3)
+    m = wp.clamp((1.0 + 0.6 * (w - 0.5) - d) * r / (1.5 * s.h), 0.0, 1.0)
+    if side == 1:
+        m *= give[q]
+    if own == 5000.0:
+        m = wp.clamp((TIGHT + 0.5 * (w - 0.5) - d) / SOFT, 0.0, 1.0)     # soft: the heart feeds, the rind belongs to the eddies
+    elif own == 9000.0:
+        m = 0.30 * wp.clamp((1.0 + 0.8 * (w - 0.5) - d) * 3.0, 0.0, 1.0)     # the wave's dust: thin, without an edge
+    elif side == 0 and fresh.shape[0] > 1:
+        m *= wp.smoothstep(0.15, 0.6, fresh[q])
+    if m > 0.0:
+        wp.atomic_max(o, i, j, k, m)
+        if oq.shape[0] > 1:
+            wp.atomic_max(oq, i, j, k, m * heat[q])
+
+# ---------- carried smoke, only in the blocks of 8 cells where there is some ----------
+L8 = wp.types.vector(length=10, dtype=wp.float32)
+@wp.struct
+class Ed:
+    tile: wp.array3d(dtype=wp.vec3); x: wp.array4d(dtype=wp.vec3); off: wp.array(dtype=wp.vec3); w: L8; big: float; cap: float; stem: float; crisp: float; edge: float; feed: float; cool: float; zs: float; clock: float; lumps: float; out: float
+
+@wp.func
+def main_air(c: wp.vec3, s: S, D: wp.array(dtype=float), Dz: wp.array(dtype=float), Dt: wp.array(dtype=float), e: wp.vec3):
+    """all the air at a grid place with the eddies' e m/s, cells a second in the box that grows and leans with the cloud"""
+    p = wp.vec3((c[0] - HX) * s.h, (c[1] - HX) * s.h, (c[2] + 0.5) * s.h)
+    v = air(p, s) + e
+    k = wp.clamp(int(c[2]), 0, D.shape[0] - 1)
+    v += outside(p + wp.vec3(D[k], 0.0, 0.0), s)
+    v -= wp.vec3(Dt[k] + v[2] * Dz[k], 0.0, 0.0)
+    return wp.vec3(v[0] / s.h - (c[0] - HX) * s.grow, v[1] / s.h - (c[1] - HX) * s.grow, v[2] / s.h - (c[2] + 0.5) * s.grow)
+
+@wp.func
+def at4(x: wp.array4d(dtype=wp.vec3), q: int, c: wp.vec3):
+    """eddies' drift, kept on every eighth cell"""
+    a = wp.clamp((c[0] - 3.5) / 8.0, 0.0, float(x.shape[1]) - 1.001); b = wp.clamp((c[1] - 3.5) / 8.0, 0.0, float(x.shape[2]) - 1.001); d = wp.clamp((c[2] - 3.5) / 8.0, 0.0, float(x.shape[3]) - 1.001)
+    i = int(a); j = int(b); k = int(d); a -= float(i); b -= float(j); d -= float(k)
+    return ((x[q, i, j, k] * (1.0 - d) + x[q, i, j, k + 1] * d) * (1.0 - b) + (x[q, i, j + 1, k] * (1.0 - d) + x[q, i, j + 1, k + 1] * d) * b) * (1.0 - a) + (
+        (x[q, i + 1, j, k] * (1.0 - d) + x[q, i + 1, j, k + 1] * d) * (1.0 - b) + (x[q, i + 1, j + 1, k] * (1.0 - d) + x[q, i + 1, j + 1, k + 1] * d) * b) * a
+
+@wp.kernel
+def ridex(s: S, D: wp.array(dtype=float), Dz: wp.array(dtype=float), Dt: wp.array(dtype=float), x: wp.array4d(dtype=wp.vec3), born: L8, o: wp.array4d(dtype=wp.vec3)):
+    """where each eddy pattern came from: it rides the known flow from its birth on"""
+    q, i, j, k = wp.tid()
+    if born[q] > 0.0:
+        o[q, i, j, k] = wp.vec3(0.0, 0.0, 0.0)
+        return
+    c = wp.vec3(float(i), float(j), float(k)) * 8.0 + wp.vec3(3.5, 3.5, 3.5)
+    v = main_air(c, s, D, Dz, Dt, wp.vec3(0.0, 0.0, 0.0)) * s.dt
+    o[q, i, j, k] = at4(x, q, c - v) - v
+
+@wp.func
+def stir(c: wp.vec3, s: S, e: Ed):
+    """eddies of five sizes, each half of the one before, as quick as Kolmogorov's l^(1/3); the largest belongs to what makes it: the cap's ring, the stem's draught"""
+    p = wp.vec3((c[0] - HX) * s.h, (c[1] - HX) * s.h, (c[2] + 0.5) * s.h)
+    R = capr(p, s); z = (p[2] - s.zc) / s.b
+    r2 = (p[0] * p[0] + p[1] * p[1]) / (s.rs * s.rs)
+    # the wake under the cap is as restless as the cap
+    wake = 1.0 - wp.smoothstep(-0.6, 0.2, z)
+    ca = e.cap * s.U * s.gro * wp.lerp(wp.smoothstep(0.45, 0.9, R), 1.0, s.gro) * (1.0 - wp.smoothstep(0.9 + 0.3 * wake, e.edge + 0.3 * wake, R))
+    st = e.stem * (1.0 + 0.7 * s.late) * s.W * wp.exp(-r2 / 9.0) * (1.0 - wp.smoothstep(-1.1, -0.7, z)) * wp.smoothstep(0.0, 200.0, p[2])
+    u = wp.vec3(0.0, 0.0, 0.0)
+    if ca + st < 0.2:
+        return u
+    wide = 2.5 * s.rs / s.h                                  # the stem has no eddies wider than itself
+    for m in range(5):
+        l = e.big * wp.pow(0.5, float(m))
+        if l < 4.0:                                          # smaller the grid does not hold
+            break
+        g = ca + st * wp.pow(e.big / wide, 0.3333) * (1.0 - wp.smoothstep(wide, 1.6 * wide, l))
+        g *= wp.pow(l / e.big, SLOPE)
+        for t in range(2):
+            q = 2 * m + t
+            u += tilev(e.tile, (c + at4(e.x, q, c)) * (7.5 / (64.0 * l)) + e.off[q]) * (g * e.w[q])
+    return u
+
+@wp.kernel
+def ride(s: S, e: Ed, x: wp.array(dtype=wp.vec3), rel: wp.array(dtype=float), deep: wp.array(dtype=float), rot: wp.array(dtype=wp.quat), q: wp.array(dtype=float), at: wp.array(dtype=wp.vec3), rad: wp.array(dtype=float)):
+    """the hot parcels: they go round with the ring and are pushed by its eddies"""
+    i = wp.tid(); q0 = q[i]
+    c = x[i]
+    r2 = c[0] * c[0] + c[1] * c[1]
+    u = s.om * wp.vec3(c[2] * c[0], c[2] * c[1], 1.0 - 2.0 * r2 - c[2] * c[2])
+    R0 = wp.max(wp.length(c), 1.0e-3); r0 = wp.sqrt(r2)
+    face = RIDE * (1.0 - s.roll) * wp.smoothstep(0.7, 1.0, R0 + rel[i]) * wp.smoothstep(0.15, 0.4, R0) * (1.0 - wp.smoothstep(0.0, 0.5, -c[2] / R0) * (1.0 - wp.smoothstep(0.35, 0.7, r0 / R0)))
+    if r0 > 1.0e-3: u = wp.lerp(u, s.om * r0 * wp.vec3(c[0] / r0 * c[2] / R0, c[1] / r0 * c[2] / R0, -r0 / R0), face)
+    w = stir(wp.vec3(c[0] * s.a / s.h + HX, c[1] * s.a / s.h + HX, (s.zc + c[2] * s.b) / s.h - 0.5), s, e)
+    # two parcels do not fill one place: each makes room at the ring's own rate
+    for m in range(x.shape[0]):
+        if m != i:
+            d = c - x[m]; l = wp.length(d); need = APART * (LOOSE + (1.0 - LOOSE) * s.roll) * (rel[i] + rel[m])
+            if l < need and l > 1.0e-3: u += d / l * (need - l) * s.om
+    c = c + s.dt * (u + 0.6 * wp.vec3(w[0] / s.a, w[1] / s.a, w[2] / s.b))
+    R = wp.length(c); lim = 1.0 - rel[i] * deep[i]
+    if R > lim: c -= c / R * (R - lim) * (1.0 - wp.exp(-s.dt * 5.0 * s.om))
+    x[i] = c
+    r = wp.sqrt(r2)
+    if r > 1.0e-3: rot[i] = wp.normalize(wp.mul(wp.quat_from_axis_angle(wp.vec3(-c[1] / r, c[0] / r, 0.0), 2.5 * s.om * r * s.dt), rot[i]))
+    edge = wp.smoothstep(0.6, 0.95, R + 0.4 * rel[i])
+    q[i] = q[i] + (1.0 - wp.exp(-s.dt * s.om * 2.0 * (1.0 - edge))) * (1.0 - q[i])
+    q[i] = q[i] * wp.exp(-s.dt * s.om * e.cool * (1.0 + 0.6 * c[2]) * edge * (0.25 + s.roll))
+    if VAR > 0.0: q[i] = q0
+    at[i] = wp.vec3(c[0] * s.a, c[1] * s.a, s.zc + c[2] * s.b)
+    rad[i] = rel[i] * s.a
+
+L6 = wp.types.vector(length=6, dtype=wp.float32)
+@wp.struct
+class Sk:
+    nz: wp.array3d(dtype=float); x: wp.array4d(dtype=wp.vec3); off: wp.array(dtype=wp.vec3); w: L6; h0: L6; l: L6; amp: float
+
+@wp.func
+def at3(f: wp.array3d(dtype=wp.vec4), i: int, j: int, k: int):
+    return f[wp.clamp(i, 0, NX - 1), wp.clamp(j, 0, NX - 1), wp.clamp(k, 0, NZ - 1)]
+
+@wp.kernel
+def paths(on: wp.array(dtype=wp.vec3i), s: S, D: wp.array(dtype=float), Dz: wp.array(dtype=float), Dt: wp.array(dtype=float), e: Ed, sk: Sk, m: wp.array3d(dtype=wp.vec4), cell: wp.array3d(dtype=float), o: wp.array3d(dtype=wp.vec3)):
+    b, a = wp.tid(); i = on[b][0] * B + a / 64; j = on[b][1] * B + (a / 8) % 8; k = on[b][2] * B + a % 8
+    c = wp.vec3(float(i), float(j), float(k))
+    u = stir(c, s, e); cr = float(1.0)
+    if sk.amp > 0.0:
+        gx = at3(m, i - 3, j, k)[0] - at3(m, i + 3, j, k)[0]; gy = at3(m, i, j - 3, k)[0] - at3(m, i, j + 3, k)[0]; gz = at3(m, i, j, k - 3)[0] - at3(m, i, j, k + 3)[0]
+        n = wp.vec3(gx, gy, gz); q = wp.length(n)
+        if q > 0.05:
+            f = float(0.0); cr = 1.0
+            for a1 in range(3):
+                b1 = float(0.0)
+                for t in range(2):
+                    y = 2 * a1 + t; x = (c + at4(sk.x, y, c)) * (sk.h0[y] * 0.188 / sk.l[y]) + sk.off[y]
+                    b1 += sk.w[y] * sk.w[y] * tile(sk.nz, x)
+                lm = sk.l[2 * a1]
+                f += wp.sqrt(9.81 * lm) * (b1 - MEAN); cr = wp.min(cr, b1 + 0.12 * float(a1))
+            u += n / q * wp.smoothstep(0.05, 0.5, q) * sk.amp * f
+    cell[i, j, k] = cr
+    o[i, j, k] = s.dt * main_air(c, s, D, Dz, Dt, u)
+
+@wp.func
+def tap4(f: wp.array3d(dtype=wp.vec4), c: wp.vec3):
+    c = wp.vec3(c[0], c[1], wp.max(c[2], 0.0))
+    a = int(wp.floor(c[0])); b = int(wp.floor(c[1])); d = int(wp.floor(c[2]))
+    if a < 0 or b < 0 or a + 1 >= f.shape[0] or b + 1 >= f.shape[1] or d + 1 >= f.shape[2]:
+        return wp.vec4(0.0, 0.0, 0.0, 0.0)
+    x = c[0] - float(a); y = c[1] - float(b); z = c[2] - float(d)
+    return ((f[a, b, d] * (1.0 - z) + f[a, b, d + 1] * z) * (1.0 - y) + (f[a, b + 1, d] * (1.0 - z) + f[a, b + 1, d + 1] * z) * y) * (1.0 - x) + (
+        (f[a + 1, b, d] * (1.0 - z) + f[a + 1, b, d + 1] * z) * (1.0 - y) + (f[a + 1, b + 1, d] * (1.0 - z) + f[a + 1, b + 1, d + 1] * z) * y) * x
+
+@wp.kernel
+def carry(on: wp.array(dtype=wp.vec3i), v: wp.array3d(dtype=wp.vec3), src: wp.array3d(dtype=wp.vec4), sign: float, dst: wp.array3d(dtype=wp.vec4)):
+    b, a = wp.tid(); i = on[b][0] * B + a / 64; j = on[b][1] * B + (a / 8) % 8; k = on[b][2] * B + a % 8
+    c = wp.vec3(float(i), float(j), float(k))
+    dst[i, j, k] = tap4(src, c - sign * form.sampv(v, c - 0.5 * sign * v[i, j, k]))
+
+@wp.kernel
+def settle(on: wp.array(dtype=wp.vec3i), s: S, e: Ed, P: wp.array3d(dtype=float), Q: wp.array3d(dtype=float), cell: wp.array3d(dtype=float), nz: wp.array3d(dtype=float), v: wp.array3d(dtype=wp.vec3), src: wp.array3d(dtype=wp.vec4), fwd: wp.array3d(dtype=wp.vec4), back: wp.array3d(dtype=wp.vec4), dst: wp.array3d(dtype=wp.vec4), top: wp.array3d(dtype=float)):
+    """MacCormack held by what stood about the place it came from; then the sources and losses. Channels: gas, heat x gas, -, dust"""
+    b, a = wp.tid(); i = on[b][0] * B + a / 64; j = on[b][1] * B + (a / 8) % 8; k = on[b][2] * B + a % 8
+    c = wp.vec3(float(i), float(j), float(k)); f = fwd[i, j, k]; q = f
+    o = c - form.sampv(v, c - 0.5 * v[i, j, k]); o = wp.vec3(o[0], o[1], wp.max(o[2], 0.0))
+    x = int(wp.floor(o[0])); y = int(wp.floor(o[1])); z = int(wp.floor(o[2]))
+    if x >= 0 and y >= 0 and x + 1 < src.shape[0] and y + 1 < src.shape[1] and z + 1 < src.shape[2]:
+        lo = src[x, y, z]; hi = lo
+        for m in range(1, 8):
+            t = src[x + (m & 1), y + ((m >> 1) & 1), z + (m >> 2)]; lo = wp.min(lo, t); hi = wp.max(hi, t)
+        q = wp.min(wp.max(f + 0.5 * (src[i, j, k] - back[i, j, k]), lo), hi)
+        # thin smoke is mixed by what is smaller than a cell: there the soft first step stands, so it fades and does not crumble
+        w = wp.smoothstep(0.0, 0.12, f[0]); q0 = f[0] + w * (q[0] - f[0]); ra = f[1] / wp.max(f[0], 1.0e-4); ra = wp.lerp(ra, wp.clamp(q[1] / wp.max(q[0], 0.05), 0.0, 1.0), wp.smoothstep(0.2, 0.6, f[0])); q = wp.vec4(q0, ra * q0, f[2] / wp.max(f[0], 1.0e-4) * q0, f[3] + wp.smoothstep(0.1, 0.6, f[3]) * (q[3] - f[3]))
+    p = wp.vec3((c[0] - HX) * s.h, (c[1] - HX) * s.h, (c[2] + 0.5) * s.h)
+    R = capr(p, s); zn = (p[2] - s.zc) / s.b
+    g = q[0]; ht = q[1]; du = q[3]; wet = wp.clamp(q[2] / wp.max(q[0], 1.0e-3), 0.0, 1.0)
+    low0 = (1.0 - wp.smoothstep(-1.0, -0.8, zn)) * (1.0 - 0.25 * s.gone)
+    # the ring's heart is fed by what the cloud has not mixed yet
+    if e.lumps > 0.0:
+        w = (1.0 - wp.exp(-s.dt * e.lumps * s.om)) * wp.smoothstep(0.6, 1.0, P[i, j, k])
+        own = ht / wp.max(g, 1.0e-3); g += w * (1.0 - g); ht = wp.lerp(own, Q[i, j, k] / wp.max(P[i, j, k], 0.01), w * HOT) * g
+        g0 = wp.exp(-s.dt * e.lumps * s.om * (0.1 + 0.9 * s.lob) * FURROW * (1.0 - wp.smoothstep(0.0, 0.4, P[i, j, k])) * wp.smoothstep(0.5, 0.8, R) * (1.0 - low0)); g *= g0; ht *= g0
+    else:
+        w = (1.0 - wp.exp(-s.dt * e.feed * s.om)) * (1.0 - wp.smoothstep(0.45, 0.7, R))
+        g += w * (1.0 - g); ht += w * (1.0 - ht)
+    low = 1.0 - wp.smoothstep(-0.7, -0.4, zn)
+    g0 = wp.exp(-s.dt * s.om * e.out * wp.smoothstep(1.1, 1.5, R) * wp.lerp(1.0, s.gone, low)); g *= g0; ht *= g0
+    push = float(0.0)
+    if s.bell > 0.0:
+        rr = wp.sqrt(p[0] * p[0] + p[1] * p[1]) / s.a; zz = (p[2] - s.zbell) / (0.6 * s.b); rag = 0.5 * (tile(nz, p / (2.2 * s.a) + wp.vec3(0.3, 0.1, 0.7)) - 0.4) + 0.35 * (tile(nz, p / (0.9 * s.a) + wp.vec3(0.6, 0.2, 0.1)) - 0.4)
+        w = (1.0 - wp.exp(-s.dt * 4.0 * s.bell)) * wp.clamp((0.95 + rag - wp.sqrt(rr * rr / 0.75 + zz * zz)) * 6.0, 0.0, 1.0); push = s.bell * wp.smoothstep(0.35, 0.6, rr) * wp.clamp((1.45 - wp.sqrt(rr * rr / 0.75 + zz * zz)) * 3.0, 0.0, 1.0); du *= wp.exp(-s.dt * 6.0 * push)
+        g += w * (1.0 - g); ht += w * (wp.max(ht, 0.85 * g) - ht)
+    du *= wp.exp(-s.dt * s.W / (6.0 * s.rs) * wp.smoothstep(1.2, 3.0, wp.sqrt(p[0] * p[0] + p[1] * p[1]) / s.rs))
+    # fresh air cools it from the top and the outside; drops dry up where little is left of them
+    ht *= wp.exp(-s.dt * s.om * e.cool * wp.smoothstep(0.5, 0.95, R) * (1.0 + 0.6 * zn) * s.roll)
+    ht *= wp.exp(-s.dt * s.om * 2.0 * s.roll * s.roll * wp.smoothstep(1.0, 1.2, R))
+    if ht > 0.01:
+        bare = (6.0 - at3(src, i - 4, j, k)[0] - at3(src, i + 4, j, k)[0] - at3(src, i, j - 4, k)[0] - at3(src, i, j + 4, k)[0] - at3(src, i, j, k - 4)[0] - at3(src, i, j, k + 4)[0]) / 6.0
+        own = Q[i, j, k] / wp.max(P[i, j, k], 0.01); lump = wp.smoothstep(0.1, 0.5, P[i, j, k]); bell = (1.0 - wp.smoothstep(-1.1, -0.9, zn)) * (1.0 - wp.smoothstep(3.0, 7.0, s.age))
+        have = wp.lerp(wp.exp(-s.age / 5.0), wp.exp(-s.age / (LIFE * wp.exp(VAR * (own - 0.5)))), lump); lump = wp.max(lump, bell)
+        cut = wp.lerp(1.0, CUT, wp.smoothstep(0.1, 0.8, have))
+        fold = 1.0 - wp.smoothstep(cut - 0.2, cut + 0.08, cell[i, j, k])
+        big = (1.0 - wp.smoothstep(0.1, 0.6, P[i, j, k])) * wp.smoothstep(0.6, 0.8, R) * (1.0 - wp.smoothstep(1.0, 1.1, R))
+        open = wp.smoothstep(0.02, 0.3, bare); q1 = ht / wp.max(g, 1.0e-3)
+        q1 *= wp.exp(-s.dt * s.cold * (DEAD + fold + big) * open)
+        q1 += (1.0 - wp.exp(-s.dt * FRESH * lump * (1.0 - fold) * (1.0 - big) * (1.0 - 0.7 * s.roll))) * (wp.max(q1, 0.45 + 0.55 * have if have > 0.15 else 0.0) - q1)
+        ht = q1 * g
+    # water condenses where the cold gas has climbed above its level, a patch here and a patch there
+    lev = LC + 450.0 * (0.5 - tile(nz, p / 1400.0)) + 250.0 * (0.5 - tile(nz, p / 500.0))
+    wet = 1.0 - (1.0 - wet) * wp.exp(-s.dt / WET * wp.smoothstep(0.0, 250.0, p[2] - lev) * (1.0 - wp.smoothstep(0.1, 0.35, ht / wp.max(g, 1.0e-3))))
+    # a cloud of drops ends sharply: what is thinner than half dries, what is thicker is full; only in the cap
+    g1 = g + s.dt * (s.om * CRISP * s.roll + s.edge0) * 4.0 * g * (1.0 - g) * (g - 0.4 - 0.04 * s.edge0) * (1.0 - wp.smoothstep(1.2, 1.5, R)); g1 = wp.clamp(g1, 0.0, 1.0); ht *= g1 / wp.max(g, 1.0e-4); g = g1
+    dry = wp.exp(-s.dt * e.crisp * (1.0 - wp.smoothstep(0.0, 0.2, g)))
+    g *= dry; ht *= dry
+    # dust: the air that the draught takes from near the ground is full of it; in the cap it is mixed away
+    du *= wp.exp(-s.dt * (e.crisp * (1.0 - wp.smoothstep(0.0, 0.2, du)) + s.om * (1.5 * (1.0 - wp.smoothstep(0.65, 0.95, R)) + 3.0 * (1.0 - s.roll) * (1.0 - wp.smoothstep(0.9, 1.05, R)))))
+    u = p / (5.0 * s.rs) + wp.vec3(0.0, 0.0, -e.clock)
+    deep = e.zs * 2.2 * (0.6 * tile(nz, u) + 0.4 * tile(nz, u * 2.3)) * (1.0 - wp.smoothstep(1.5, 3.0, wp.sqrt(p[0] * p[0] + p[1] * p[1]) / s.rs))
+    du = wp.max(du, (1.0 - push) * wp.smoothstep(0.0, s.h, deep) * wp.clamp((deep - p[2]) / (2.0 * s.h) + 0.5, 0.0, 1.0))
+    if g < 0.003: g = 0.0
+    if du < 0.003: du = 0.0
+    dst[i, j, k] = wp.vec4(g, wp.min(ht, g), wet * g, du)
+    if g + du > 0.0:
+        top[on[b][0], on[b][1], on[b][2]] = 1.0
+
+@wp.kernel
+def wipe(on: wp.array(dtype=wp.vec3i), f: wp.array3d(dtype=wp.vec4)):
+    b, a = wp.tid()
+    f[on[b][0] * B + a / 64, on[b][1] * B + (a / 8) % 8, on[b][2] * B + a % 8] = wp.vec4(0.0, 0.0, 0.0, 0.0)
+
+@wp.kernel
+def find(t: wp.array3d(dtype=float), src: wp.array(dtype=wp.vec3i), zs: int, rs: float, n: wp.array(dtype=int)):
+    """blocks with smoke and their neighbours"""
+    i, j, k = wp.tid()
+    y = float(0.0)
+    for a in range(-1, 2):
+        for b in range(-1, 2):
+            for c in range(-1, 2):
+                if i + a >= 0 and j + b >= 0 and k + c >= 0 and i + a < t.shape[0] and j + b < t.shape[1] and k + c < t.shape[2]:
+                    y = wp.max(y, t[i + a, j + b, k + c])
+    if k <= zs:
+        x = float(i) * 8.0 + 3.5 - HX; z = float(j) * 8.0 + 3.5 - HX
+        if x * x + z * z < rs * rs: y = 1.0
+    if y > 0.0:
+        src[wp.atomic_add(n, 0, 1)] = wp.vec3i(i, j, k)
+
+@wp.kernel
+def first(s: S, nz: wp.array3d(dtype=float), dst: wp.array3d(dtype=wp.vec4), t: wp.array3d(dtype=float)):
+    i, j, k = wp.tid()
+    p = wp.vec3((float(i) - HX) * s.h, (float(j) - HX) * s.h, (float(k) + 0.5) * s.h)
+    u = p / (1.4 * s.a)
+    R = capr(p, s) * (1.0 + 0.12 * (0.6 * tile(nz, u) + 0.4 * tile(nz, u * 2.3) - 0.4))
+    g = wp.clamp((1.0 - R) * s.a / (2.0 * s.h), 0.0, 1.0)
+    dst[i, j, k] = wp.vec4(g, g, 0.0, 0.0)
+    if g > 0.0: t[i / 8, j / 8, k / 8] = 1.0
+
+@wp.kernel
+def fields(s: S, m: wp.array3d(dtype=wp.vec4), E: wp.array3d(dtype=float), kg: float, kd: float, og: wp.array3d(dtype=float), od: wp.array3d(dtype=float), v: wp.array3d(dtype=float), th: wp.array3d(dtype=float), T0: float, wt: wp.array3d(dtype=float)):
+    i, j, k = wp.tid()
+    q = m[i, j, k]; d = q[3]; wt[i, j, k] = wp.clamp(q[2] / wp.max(q[0], 0.02), 0.0, 1.0)
+    og[i, j, k] = kg * q[0] * wp.lerp(1.0, 0.7, wp.smoothstep(1300.0, 2000.0, 288.0 + (T0 - 288.0) * q[1] / wp.max(q[0], 0.02)))
+    od[i, j, k] = kd * d * (1.0 - 0.7 * q[0])
+    v[i, j, k] = s.h * (og[i, j, k] + 113.0 * od[i, j, k])
+    th[i, j, k] = wp.min(1.0, q[1] / wp.max(q[0], 0.02)) * wp.lerp(1.0, wp.smoothstep(0.0, 0.6, q[0]), s.roll)
+
+@wp.func
+def glow(T: float):
+    """a black body's light over that of a white wall at noon (sun 5800 K, 46 000 times a white wall), at 610, 550, 465 nm"""
+    T1 = wp.max(T, 300.0)
+    a = 46000.0 * (wp.exp(23587.0 / 5800.0) - 1.0) / (wp.exp(23587.0 / T1) - 1.0)
+    b = 46000.0 * (wp.exp(26160.0 / 5800.0) - 1.0) / (wp.exp(26160.0 / T1) - 1.0)
+    c = 46000.0 * (wp.exp(30942.0 / 5800.0) - 1.0) / (wp.exp(30942.0 / T1) - 1.0)
+    return wp.vec3(a, b, c)
+
+@wp.func
+def tone(g: wp.vec3, kt: float):
+    Y = wp.max(g[0], wp.max(g[1], g[2]))
+    if Y < 1.0e-5: return wp.vec3(0.0, 0.0, 0.0)
+    k = kt * wp.pow(Y, GAMMA - 1.0)
+    return wp.vec3(1.0 - wp.exp(-k * g[0]), 1.0 - wp.exp(-k * g[1]), 1.0 - wp.exp(-k * g[2]))
+
+@wp.kernel
+def lamps(m: wp.array3d(dtype=wp.vec4), T0: float, kt: float, o: wp.array3d(dtype=float)):
+    # the fire that shows: glowing gas that lies open, by blocks of four
+    i, j, k = wp.tid(); y = float(0.0)
+    for a in range(8):
+        x = 4 * i + 1 + 2 * (a & 1); z = 4 * j + 1 + 2 * ((a >> 1) & 1); q = 4 * k + 1 + 2 * (a >> 2)
+        f = at3(m, x, z, q)
+        if f[1] > 0.02:
+            open = 1.0 - (at3(m, x - 6, z, q)[0] + at3(m, x + 6, z, q)[0] + at3(m, x, z - 6, q)[0] + at3(m, x, z + 6, q)[0] + at3(m, x, z, q - 6)[0] + at3(m, x, z, q + 6)[0]) / 6.0
+            y += tone(glow(288.0 + (T0 - 288.0) * f[1] / f[0]), kt)[0] * f[0] * open
+    o[i, j, k] = y / 8.0
+
+@wp.kernel
+def spread(f: wp.array3d(dtype=float), n: int, o: wp.array3d(dtype=float)):
+    i, j, k = wp.tid(); y = float(0.0)
+    for a in range(-1, 2):
+        for b in range(-1, 2):
+            for c in range(-1, 2):
+                y += f[wp.clamp(i + a * n, 0, f.shape[0] - 1), wp.clamp(j + b * n, 0, f.shape[1] - 1), wp.clamp(k + c * n, 0, f.shape[2] - 1)]
+    o[i, j, k] = y / 27.0
+
+@wp.kernel
+def view(wt: wp.array3d(dtype=float), fl: wp.array3d(dtype=float), s: S, v: wp.array3d(dtype=float), dust: wp.array3d(dtype=float), th: wp.array3d(dtype=float), sun: wp.array3d(dtype=float), sky: wp.array3d(dtype=float), lit: wp.array3d(dtype=float), L: wp.vec3, T0: float, h: float, px: float, left: float, under: int,
+         D: wp.array(dtype=float), F: wp.array3d(dtype=float), Fs: wp.array3d(dtype=float), Fk: wp.array3d(dtype=float), kf: float, img: wp.array2d(dtype=wp.vec3), hot: wp.array2d(dtype=wp.vec3)):
+    """look.py's picture, with the gas's own glow, the cloud leaned by D, and the ground dust"""
+    r, c = wp.tid()
+    hi = img.shape[0]; X = left + (float(c) + 0.5) * px
+    if r >= hi - under:
+        d2 = (X - D[0]) * (X - D[0]) + s.zc * s.zc
+        img[r, c] = wp.cw_mul(wp.vec3(0.42, 0.39, 0.33), wp.vec3(1.0, 1.0, 1.0) + L * (2.2 * s.a * s.a * s.zc / (d2 * wp.sqrt(d2))))
+        return
+    Z = (float(hi - under - r) - 0.5) * px
+    z = Z / h - 0.5
+    k0 = wp.clamp(int(z), 0, D.shape[0] - 2)
+    f = wp.clamp(z - float(k0), 0.0, 1.0)
+    x = (X - D[k0] * (1.0 - f) - D[k0 + 1] * f) / h + 0.5 * float(v.shape[0]) - 0.5
+    T = float(1.0)
+    col = wp.vec3(0.0, 0.0, 0.0); em = wp.vec3(0.0, 0.0, 0.0)
+    low = Z < FTOP
+    n = 2 * v.shape[1]
+    if low: n = wp.max(n, int(2.0 * FW / h))
+    for y in range(n):
+        Y = (float(y) - 0.5 * float(n)) * 0.5 * h
+        if low:
+            w = wp.vec3(X / FH + FC, Y / FH + FC, wp.max(Z / FH - 0.5, 0.0))
+            e = 0.5 * h * kf * look.tap(F, w)
+            if e > 1.0e-5:
+                a = 1.0 - wp.exp(-e)
+                l = wp.vec3(1.0, 0.95, 0.85) * (0.85 * wp.exp(-look.tap(Fs, w)) + 0.25 * wp.exp(-0.12 * look.tap(Fs, w))) + wp.vec3(0.40, 0.47, 0.66) * (0.35 + 0.65 * wp.exp(-0.25 * look.tap(Fk, w)))
+                qq = wp.vec3(X - D[0], Y, Z - s.zc)
+                l = 0.72 * l + L * (s.a * s.a / wp.max(wp.dot(qq, qq), s.a * s.a) * (0.3 + 0.7 * wp.exp(-look.tap(Fk, w))))
+                col += T * a * wp.cw_mul(l, wp.vec3(0.74, 0.66, 0.57))
+                T *= 1.0 - a
+        p = wp.vec3(x, Y / h + HX, wp.max(z, 0.0))
+        e = 0.5 * look.tap(v, p)
+        if e > 1.0e-5:
+            a = 1.0 - wp.exp(-e)
+            m = wp.clamp(0.5 * h * 113.0 * look.tap(dust, p) / e, 0.0, 1.0)
+            body = wp.lerp(wp.vec3(0.20, 0.165, 0.15), wp.vec3(0.95, 0.93, 0.90), look.tap(wt, p)) * (1.0 - m) + wp.vec3(0.74, 0.66, 0.57) * m
+            so = look.tap(sun, p); k = look.tap(sky, p)
+            l = wp.vec3(1.0, 0.95, 0.85) * (0.85 * wp.exp(-so) + 0.25 * wp.exp(-0.12 * so)) + wp.vec3(0.40, 0.47, 0.66) * (0.35 + 0.65 * wp.exp(-0.25 * k))
+            b = look.tap(th, p)
+            g = tone(glow(288.0 + (T0 - 288.0) * b) * (1.0 - m * (1.0 - b)), s.tone)         # dust in hot gas is as hot as the gas
+            full = wp.max(g[0], 0.0)
+            col += T * a * (wp.cw_mul(0.72 * l + wp.vec3(1.0, 0.55, 0.22) * (WARM * 12.0 * look.tap(fl, wp.vec3((p[0] - 1.5) / 4.0, (p[1] - 1.5) / 4.0, (p[2] - 1.5) / 4.0))) + L * ( look.tap(lit, p) + m * (1.0 - s.roll) * (1.0 - wp.smoothstep(0.9, 1.2, capr(wp.vec3((p[0] - HX) * h, (p[1] - HX) * h, Z), s)))), body) * (1.0 - full) * (1.0 - 0.9 * (1.0 - m) * wp.smoothstep(1200.0, 2000.0, 288.0 + (T0 - 288.0) * b)))   # hot gas holds no drops: it glows, daylight does not whiten it
+            if full > 0.01: em += a * wp.cw_mul(glow(288.0 + (T0 - 288.0) * b) * (1.0 - m * (1.0 - b)), wp.vec3(T, wp.pow(T, 1.23), wp.pow(T, 1.72)))
+            T *= 1.0 - a
+        if T < 0.004:
+            break
+    q = wp.clamp(float(hi - r) / float(hi), 0.0, 1.0)
+    em = tone(em, s.tone)
+    img[r, c] = em + col + T * (wp.vec3(0.80, 0.86, 0.88) * (1.0 - q) + wp.vec3(0.50, 0.66, 0.84) * q)
+    hot[r, c] = em
+
+@wp.kernel
+def both(a: wp.array3d(dtype=float), o: wp.array3d(dtype=float)):
+    # the sky lights from above and from the horizon: one depth that gives the mean of both
+    i, j, k = wp.tid()
+    o[i, j, k] = -4.0 * wp.log(wp.max(1.0e-6, 0.6 * wp.exp(-0.25 * o[i, j, k]) + 0.4 * wp.exp(-0.25 * a[i, j, k])))
+
+@wp.kernel
+def skin(s: S, v: wp.array3d(dtype=float), th: wp.array3d(dtype=float), T0: float, o: wp.array(dtype=wp.vec4)):
+    i, j, k = wp.tid()
+    p = wp.vec3((float(i) - HX) * s.h, (float(j) - HX) * s.h, (float(k) + 0.5) * s.h)
+    # where a look from below and outside goes half deep into the gas
+    R = capr(p, s)
+    if R > 0.85 and R < 1.0 and p[2] < s.zc + 0.3 * s.b and v[i, j, k] > 0.2:
+        g = glow(288.0 + (T0 - 288.0) * th[i, j, k])
+        wp.atomic_add(o, 0, wp.vec4(g[0], g[1], g[2], 1.0))
+
+@wp.kernel
+def firelit(s: S, v: wp.array3d(dtype=float), o: wp.array3d(dtype=float)):
+    i, j, k = wp.tid()
+    o[i, j, k] = 0.0
+    if v[i, j, k] < 1.0e-4:
+        return
+    p = wp.vec3((float(i) - HX) * s.h, (float(j) - HX) * s.h, (float(k) + 0.5) * s.h)
+    near = wp.smoothstep(1.0, 1.35, capr(p, s))     # the cap itself is the lamp, it is not lit by itself
+    if near <= 0.0:
+        return
+    c = wp.vec3(0.0, 0.0, s.zc) - p
+    d = wp.length(c)
+    n = c / d
+    t = float(0.0)
+    q = p
+    for m in range(24):
+        q = q + n * s.h * 1.5
+        if capr(q, s) < 1.0:
+            break
+        t += 1.5 * look.tap(v, wp.vec3(q[0] / s.h + HX, q[1] / s.h + HX, q[2] / s.h - 0.5))
+    o[i, j, k] = near * s.a * s.a / (d * d) * (0.75 * wp.exp(-t) + 0.25 * wp.exp(-0.12 * t))
+
+# ---------- dust that the wave lifts: carried in a low wide box of its own, metres from the burst ----------
+FX = 256; FZ = 28; FH = 12.0; FC = (FX - 1) / 2; FTOP = FZ * FH; FW = FX * FH; FZ1 = FZ - 1.01; FR = FC * FH
+
+def front(t):
+    """how far the dust has run, how quick, how deep it is: chosen numbers"""
+    return 380 + 640 * (1 - math.exp(-(t - 1) / 8)), 640 / 8 * math.exp(-(t - 1) / 8), FDEEP * (.55 + .45 * (1 - math.exp(-t / 12)))
+
+@wp.struct
+class Ft:
+    rf: float; uf: float; H: float; t: float; dt: float; wind: float; ph0: float; ph1: float; o0: wp.vec3; o1: wp.vec3; loss: float
+
+@wp.func
+def rim(x: float, y: float, r: float, f: Ft, nz: wp.array3d(dtype=float)):
+    return f.rf * (0.80 + 0.45 * tile(nz, wp.vec3(0.31 * x / r + 0.4, 0.31 * y / r + 0.4, 0.37)))
+
+@wp.kernel
+def fpath(s: S, f: Ft, nz: wp.array3d(dtype=float), tl: wp.array3d(dtype=wp.vec3), D: wp.array(dtype=float), o: wp.array3d(dtype=wp.vec3)):
+    i, j, k = wp.tid()
+    p = wp.vec3((float(i) - FC) * FH, (float(j) - FC) * FH, (float(k) + 0.5) * FH)
+    r = wp.max(wp.sqrt(p[0] * p[0] + p[1] * p[1]), 1.0); er = wp.vec3(p[0] / r, p[1] / r, 0.0)
+    R = rim(p[0], p[1], r, f, nz); x = r / R
+    ur = f.uf * (x if x < 1.0 else wp.exp(-6.0 * (x - 1.0))) * wp.exp(-p[2] * p[2] / (2.2 * f.H * f.H))
+    # the head rolls over its own front like a wheel: a ring of swirl without sources
+    Rv = 0.75 * f.H; rc = R - Rv; zc = 0.6 * f.H
+    E = wp.exp(-((r - rc) * (r - rc) + (p[2] - zc) * (p[2] - zc)) / (Rv * Rv)); A = (0.9 * f.uf + 5.0 * wp.exp(-f.t / 40.0)) * Rv / 0.858
+    ur += A * 2.0 * (p[2] - zc) / (Rv * Rv) * E
+    uz = A * E * (1.0 / r - 2.0 * (r - rc) / (Rv * Rv)) + 9.0 * (tile(nz, wp.vec3(p[0], p[1], 0.0) / (260.0 * f.rf / 700.0) + wp.vec3(0.5, 0.2, 0.02 * f.t)) - 0.42) * wp.exp(-f.t / 30.0)
+    u = er * ur + wp.vec3(f.wind, 0.0, uz)
+    u += FDRAW * air(wp.vec3(p[0] - D[0], p[1], p[2]), s)
+    # eddies of three sizes, stretched as the dust spreads
+    amp = 0.25 * f.uf + 9.0 * wp.exp(-f.t / 25.0) + 1.0
+    q = p * (700.0 / f.rf)
+    for m in range(3):
+        l = 260.0 * wp.pow(0.5, float(m)); g = amp * wp.pow(0.5, float(m) / 3.0); c = 7.5 / (64.0 * l)
+        u += tilev(tl, q * c + f.o0) * (g * f.ph0) + tilev(tl, q * c + f.o1) * (g * f.ph1)
+    o[i, j, k] = wp.vec3(u[0], u[1], u[2] * wp.smoothstep(0.0, 30.0, p[2])) * (f.dt / FH)
+
+@wp.kernel
+def fcarry(v: wp.array3d(dtype=wp.vec3), src: wp.array3d(dtype=float), sign: float, dst: wp.array3d(dtype=float)):
+    i, j, k = wp.tid()
+    c = wp.vec3(float(i), float(j), float(k)); a = c - sign * form.sampv(v, c - 0.5 * sign * v[i, j, k])
+    dst[i, j, k] = look.tap(src, wp.vec3(a[0], a[1], wp.clamp(a[2], 0.0, FZ1)))
+
+@wp.kernel
+def fsettle(s: S, f: Ft, nz: wp.array3d(dtype=float), v: wp.array3d(dtype=wp.vec3), src: wp.array3d(dtype=float), fwd: wp.array3d(dtype=float), back: wp.array3d(dtype=float), dst: wp.array3d(dtype=float)):
+    i, j, k = wp.tid()
+    c = wp.vec3(float(i), float(j), float(k)); a = c - v[i, j, k]; q = fwd[i, j, k]
+    x = wp.clamp(int(wp.floor(a[0])), 0, FX - 2); y = wp.clamp(int(wp.floor(a[1])), 0, FX - 2); z = wp.clamp(int(wp.floor(a[2])), 0, FZ - 2)
+    lo = src[x, y, z]; hi = lo
+    for m in range(1, 8):
+        e = src[x + (m & 1), y + ((m >> 1) & 1), z + (m >> 2)]; lo = wp.min(lo, e); hi = wp.max(hi, e)
+    q = wp.lerp(q, wp.clamp(q + 0.5 * (src[i, j, k] - back[i, j, k]), lo, hi), wp.smoothstep(0.05, 0.4, q))
+    p = wp.vec3((float(i) - FC) * FH, (float(j) - FC) * FH, (float(k) + 0.5) * FH)
+    r = wp.max(wp.sqrt(p[0] * p[0] + p[1] * p[1]), 1.0); R = rim(p[0], p[1], r, f, nz)
+    # the wind of the wave takes dust from the ground as long as it is strong, in patches
+    w = 0.45 * tile(nz, wp.vec3(p[0], p[1], 0.0) / 420.0 + wp.vec3(0.0, 0.0, 0.05 * f.t)) + 0.55 * tile(nz, wp.vec3(p[0], p[1], 0.0) / 190.0 + wp.vec3(0.0, 0.0, 0.1 * f.t))
+    lift = wp.smoothstep(12.0, 30.0, f.uf) * (1.0 - wp.smoothstep(0.92 * R, 1.02 * R, r)) * wp.smoothstep(0.28, 0.5, w)
+    # only where the front runs: behind it the dust is left to the flow
+    lift *= wp.smoothstep(0.5, 0.75, r / R) if f.t > 1.6 else 1.0
+    deep = (1.5 * wp.smoothstep(0.25, 0.8, w) + 0.1) * f.H * wp.sqrt(wp.clamp((1.0 - r / R) / 0.45, 0.0, 1.0)) * (0.35 + 0.65 * wp.smoothstep(0.35, 0.8, r / R))
+    q = wp.max(q, lift * wp.clamp((deep - p[2]) / (1.5 * FH) + 0.5, 0.0, 1.0))
+    # it settles and mixes: thin places open first, so the sheet breaks into banks
+    q = wp.max(0.0, q - f.dt * f.loss * (0.5 - 0.5 * tile(nz, p / 330.0 + wp.vec3(0.3, 0.1, 0.0))))
+    q *= wp.exp(-f.dt * (f.loss * (0.7 + 3.0 * wp.smoothstep(0.55, 1.05, r / R)) + 2.0 * wp.smoothstep(0.7, 0.95, p[2] / FTOP) + 2.0 * wp.smoothstep(0.88, 0.98, r / FR)))
+    dst[i, j, k] = q if q > 0.002 else 0.0
+
+@wp.kernel
+def fshade(F: wp.array3d(dtype=float), kf: float, v: wp.array3d(dtype=float), D: wp.array(dtype=float), h: float, d: wp.vec3, n: int, o: wp.array3d(dtype=float)):
+    """shade on the ground dust: its own and that of the cloud above"""
+    i, j, k = wp.tid()
+    c = wp.vec3(float(i), float(j), float(k)); t = float(0.0)
+    for m in range(1, n):
+        c += d; z = (c[2] + 0.5) * FH; g = wp.clamp(int(z / h), 0, D.shape[0] - 1)
+        t += kf * FH * look.tap(F, c) + FH / h * look.tap(v, wp.vec3(((c[0] - FC) * FH - D[g]) / h + HX, (c[1] - FC) * FH / h + HX, z / h - 0.5))
+    o[i, j, k] = t
+
+@wp.kernel
+def trace(s: S, e: Ed, x: wp.array(dtype=wp.vec3), o: wp.array(dtype=wp.vec3)):
+    i = wp.tid(); c = x[i]; r2 = c[0] * c[0] + c[1] * c[1]
+    u = s.om * wp.vec3(c[2] * c[0], c[2] * c[1], 1.0 - 2.0 * r2 - c[2] * c[2])
+    w = stir(wp.vec3(c[0] * s.a / s.h + HX, c[1] * s.a / s.h + HX, (s.zc + c[2] * s.b) / s.h - 0.5), s, e); w = wp.vec3(w[0] / s.a, w[1] / s.a, w[2] / s.b)
+    o[i] = wp.vec3(wp.length(u), wp.length(w), 0.0); c = c + s.dt * (u + w); R = wp.length(c)
+    if R > 0.97: c = c * (0.97 / R)
+    x[i] = c
+
+def waves(seed, n=64):
+    """swirls of 5 to 10 tile cells: one octave"""
+    r = np.random.default_rng(seed); k = np.fft.fftfreq(n) * n; K = np.stack(np.meshgrid(k, k, k, indexing="ij")); m = np.sqrt((K ** 2).sum(0)); band = (m > n / 10.5) & (m < n / 5.25)
+    a = np.stack([np.fft.fftn(r.standard_normal((n, n, n))) for _ in range(3)]) * band; w = np.cross(K, a, axis=0) * 1j; v = np.real(np.fft.ifftn(w, axes=(1, 2, 3)))
+    return np.moveaxis(v / np.sqrt((v ** 2).sum(0).mean()), 0, -1).astype(np.float32)
+
+class Cloud:
+    def __init__(c, seed, o, t0=1.0):
+        c.o, c.t, c.n = o, t0, 0
+        r = np.random.default_rng(seed); c.r = np.random.default_rng(seed + 100)
+        f32 = lambda v, ty=float: wp.array(np.asarray(v, np.float32), dtype=ty)
+        nz_ = uneven(seed); globals()['MEAN'] = float(nz_.mean()); c.noise = f32(nz_); c.tile = f32(waves(5), wp.vec3)
+        z = lambda ty: wp.zeros((NX, NX, NZ), dtype=ty)
+        c.m, c.m1, c.f, c.k = [z(wp.vec4) for _ in range(4)]; c.v = z(wp.vec3); c.E = wp.zeros((1, 1, 1), dtype=float)
+        c.sx = [wp.zeros((6, NX // 8, NX // 8, NZ // 8), dtype=wp.vec3) for _ in range(2)]; c.cell = z(float); c.wt = z(float); c.sp = np.array([0., .5] * 3); c.so = np.random.default_rng(seed + 90).random((6, 3)); c.sh = np.full(6, float(given(1.)[5] / NZ)); c.sl = np.array([v for m in range(3) for v in (SZ0 * 207 * .58 ** m,) * 2]); c.fld = [wp.zeros((NX // 4, NX // 4, NZ // 4), dtype=float) for _ in range(2)]
+        c.T = wp.zeros((NX // 8, NX // 8, NZ // 8), dtype=float); c.cnt = wp.zeros(1, dtype=int); nb = NX * NX * NZ // 512
+        c.on = [wp.zeros(nb, dtype=wp.vec3i) for _ in range(2)]; c.lm = c.lm1 = None; c.cells = []
+        c.X = [wp.zeros((10, NX // 8, NX // 8, NZ // 8), dtype=wp.vec3) for _ in range(2)]; c.off = c.r.random((10, 3)); c.ph = np.array([0., .5] * 5)
+        c.og, c.od, c.tau, c.th = [z(float) for _ in range(4)]
+        c.no1 = wp.zeros(1, dtype=float); c.none = wp.zeros((1, 1, 1), dtype=float); c.D = np.zeros(NZ)
+        quat = lambda n: (lambda q: q / np.linalg.norm(q, axis=1)[:, None])(r.normal(size=(n, 4)))
+        N = int(o.n); c.rel = np.sort(r.uniform(o.r0, o.r1, N))
+        x = r.normal(size=(N, 3)); x *= ((1 - c.rel) * r.random(N) ** (1 / 3) / np.linalg.norm(x, axis=1))[:, None]
+        c.cap = dict(x=f32(x, wp.vec3), rel=f32(c.rel), rot=f32(quat(N), wp.quat), q=f32(np.random.default_rng(o.seed + 50).permutation((np.arange(N) + .5) / N) if VAR else np.ones(N)), at=wp.zeros(N, dtype=wp.vec3), rad=wp.zeros(N, dtype=float), deep=f32(r.uniform(.85, 1.25, N)), lng=f32(np.ones(N)))
+        c.P, c.Q = [z(float) if o.lumps else c.none for _ in range(2)]
+        c.F = [wp.zeros((FX, FX, FZ), dtype=float) for _ in range(4)]; c.Fv = wp.zeros((FX, FX, FZ), dtype=wp.vec3); c.fo = c.r.random((2, 3)); c.fp = np.array([0., .5])
+        c.r2 = np.random.default_rng(seed + 91); c.s = state(c.t, 1 / 12, o); wp.launch(first, c.m.shape, [c.s, c.noise, c.m, c.T])
+    def ground(c, s, D):
+        o = c.o; f = Ft(); f.rf, f.uf, f.H = front(c.t); f.t = c.t; f.dt = s.dt; f.wind = .5 * s.w0 if o.wind else 0.; f.loss = float(np.interp(c.t, [8, 30], [0, 1 / 26]))
+        c.fp += s.dt / (4 + c.t / 6)
+        for q in (0, 1):
+            if c.fp[q] >= 1: c.fp[q] %= 1; c.fo[q] = c.r.random(3)
+        f.ph0, f.ph1 = [float(abs(math.sin(math.pi * v))) for v in c.fp]; f.o0, f.o1 = [wp.vec3(*[float(x) for x in v]) for v in c.fo]
+        a, b, x, y = c.F; n = a.shape
+        wp.launch(fpath, n, [s, f, c.noise, c.tile, D, c.Fv]); wp.launch(fcarry, n, [c.Fv, a, 1., x]); wp.launch(fcarry, n, [c.Fv, x, -1., y]); wp.launch(fsettle, n, [s, f, c.noise, c.Fv, a, x, y, b])
+        c.F = [b, a, x, y]
+    def give(c, s, L, hi, own, o, oq, side=0):
+        """lumps by size, each size in a box of its own"""
+        rel = L["rel"].numpy() if "np" not in L else L["np"]; L["np"] = rel
+        reach = 1.35 * hi
+        edges = [0, len(rel) * 6 // 10, len(rel) * 9 // 10, len(rel)]
+        for a, b in zip(edges[:-1], edges[1:]):
+            K = int(2 * reach * rel[b - 1] / s.h) + 2
+            wp.launch(put, (b - a, K, K, K), [s, L.get("left", c.no1), side, L.get("give", c.no1), L.get("fresh", c.no1), a, K, L["at"], L["rad"], L["lng"], L["rot"], L["q"], c.noise, own, o, oq])
+    def source(c, s):
+        o_ = c.o
+        """how deep the layer is that the draught takes up whole: its flow is that through the stem's own circle higher up"""
+        k = lambda R, rr: 1 - math.exp(-(R / rr) ** 2)
+        A = [((s.W - s.wake * s.U), 1.5 * s.rs), (s.wake * s.U, .55 * s.a)]
+        g = sum(W * rr ** 2 * k(o_.thin * s.rs, rr) for W, rr in A) / sum(W * rr ** 2 * k(3 * s.rs, rr) for W, rr in A)
+        x = np.linspace(0, 1, 400); return 300 * float(np.interp(g, x * x * (3 - 2 * x), x))
+    def step(c, dt):
+        o = c.o; s = state(c.t, dt, o); c.n += 1; c.turn = getattr(c, 'turn', 0.) + s.om * dt; s.gro = 1 - math.exp(-(c.turn / BORN) ** 3)
+        Dz = np.zeros(NZ); Dt = np.zeros(NZ)
+        if o.wind:                                       # the axis: where the wind has taken what now stands at a height
+            z = (np.arange(NZ) + .5) * s.h; w = s.w0 + (s.w5 - s.w0) * np.clip(z / 5000, 0, 1)
+            cap = (z > s.zc - s.b) & (z < s.top); above = z > s.zc - s.b
+            s.wm = float(w[cap].mean()); w = np.where(above, s.wm, w)
+            W = np.where(above, s.U, s.W * np.clip(.25 + .75 * z / 300, 0, 1))
+            rel = (W - z * s.grow) / s.h
+            new = c.D; n = max(1, math.ceil(float(np.abs(rel).max()) * dt / .8))       # less than a cell a step, or the axis blows up
+            for _ in range(n): new = new + dt / n * (w - np.where(rel > 0, rel * np.diff(new, prepend=0.), rel * np.diff(new, append=new[-1])))
+            Dz = np.gradient(c.D) / s.h; Dt = np.where(above, s.wm - s.U * Dz, w - W * Dz)
+            c.D = new; s.drift = float(Dt[0])
+        D, Dz, Dt = [wp.array(v.astype(np.float32), dtype=float) for v in (c.D, Dz, Dt)]
+        big = NZ / 6 * o.big; born = np.zeros(10)
+        for q in range(10):                                  # an eddy lives while it turns once: its size over its speed
+            l = big * .5 ** (q // 2); c.ph[q] += dt * o.cap * s.U / s.h * (l / big) ** (1 / 3) / l * o.life
+            if c.ph[q] >= 1: c.ph[q] %= 1; born[q] = 1; c.off[q] = c.r.random(3)
+        wp.launch(ridex, c.X[0].shape, [s, D, Dz, Dt, c.X[0], L8(*born), c.X[1]]); c.X.reverse()
+        sb = np.zeros(10)
+        for q in range(6):                                # a billow lives as long as it takes to rise by its own size
+            l = c.sl[q]; c.sp[q] += dt * SWELL * math.sqrt(9.81 * l) / l * .8
+            if c.sp[q] >= 1: c.sp[q] %= 1; sb[q] = 1; c.so[q] = c.r2.random(3); c.sl[q] = SZ0 * s.a * .58 ** (q // 2); c.sh[q] = s.h
+        wp.launch(ridex, c.sx[0].shape, [s, D, Dz, Dt, c.sx[0], L8(*sb), c.sx[1]]); c.sx.reverse()
+        sk = Sk(); sk.nz = c.noise; sk.x = c.sx[0]; sk.off = wp.array(c.so.astype(np.float32), dtype=wp.vec3); sk.w = L6(*np.abs(np.sin(np.pi * c.sp))); sk.h0 = L6(*c.sh); sk.l = L6(*c.sl); sk.amp = SWELL * (1 - s.roll)
+        e = Ed(); e.tile = c.tile; e.x = c.X[0]; e.off = wp.array(c.off.astype(np.float32), dtype=wp.vec3); e.w = L8(*np.abs(np.sin(np.pi * c.ph))); e.big = big; e.cap = o.cap; e.stem = o.stem
+        e.crisp = o.crisp; e.edge = o.edge; e.lumps = o.lumps; e.out = o.fade; e.feed = o.feed; e.cool = o.cool; e.zs = c.source(s); c.up = getattr(c, 'up', 0.) + s.W * dt / (5 * s.rs); e.clock = c.up % 1000
+        c.cnt.zero_(); wp.launch(find, c.T.shape, [c.T, c.on[1], int(1.6 * e.zs / s.h / 8), 3 * s.rs / s.h + 8, c.cnt]); n = int(c.cnt.numpy()[0]); on = c.on[1]; c.cells.append(n * 512)
+        # the buffer to write in holds the step before the last: its blocks are emptied first
+        if c.lm1 is not None: wp.launch(wipe, (c.lm1.shape[0], 512), [c.lm1, c.m1])
+        full = (n, 512); c.T.zero_()
+        C = c.cap; wp.launch(ride, C['x'].shape, [s, e, C['x'], C['rel'], C['deep'], C['rot'], C['q'], C['at'], C['rad']])
+        if c.t < 13:
+            if not hasattr(c, 'tr'):
+                q = np.random.default_rng(1); f = q.random(600) * 6.283; z = q.uniform(.75, .95, 600); n_ = np.sqrt(1 - z * z); c.tr = wp.array((np.stack([n_ * np.cos(f), n_ * np.sin(f), z], 1) * .9).astype(np.float32), dtype=wp.vec3); c.tv = wp.zeros(600, dtype=wp.vec3)
+            wp.launch(trace, 600, [s, e, c.tr, c.tv])
+            if int(c.t + dt) > int(c.t):
+                x = c.tr.numpy(); v = c.tv.numpy(); print(f"path {c.t + dt:4.1f} s: ring {v[:, 0].mean() * s.a:4.0f} m/s, eddies {v[:, 1].mean() * s.a:4.0f} m/s; height in the cap {x[:, 2].mean():+.2f} +-{x[:, 2].std():.2f}, out {np.hypot(x[:, 0], x[:, 1]).mean():.2f}; turned {math.degrees(c.turn):.0f} deg", flush=True)
+        wp.launch(paths, full, [on, s, D, Dz, Dt, e, sk, c.m, c.cell, c.v]); wp.launch(carry, full, [on, c.v, c.m, 1., c.f]); wp.launch(carry, full, [on, c.v, c.f, -1., c.k])
+        if o.lumps: c.P.zero_(); c.Q.zero_(); c.give(s, c.cap, s.a, 5000., c.P, c.Q)
+        wp.launch(settle, full, [on, s, e, c.P, c.Q, c.cell, c.noise, c.v, c.m, c.f, c.k, c.m1, c.T])
+        # blocks left behind are emptied in the scratch arrays too, or old smoke would be read at the edge
+        wp.launch(wipe, full, [on, c.f]); wp.launch(wipe, full, [on, c.k])
+        c.ground(s, D)
+        if c.lm is None: c.m.zero_()
+        c.lm, c.lm1 = wp.clone(on[:n]), c.lm; c.m, c.m1 = c.m1, c.m
+        c.t += dt; c.s = s
+    def picture(c, left, wide, tall, size, under=0):
+        s = state(c.t, .1, c.o)
+        kg = min(KG * .075 * 519 / s.a, .8 / s.h); kg = min(kg, (OPA + (.8 - OPA) * s.roll) / s.h); kd = 40 / (2 * s.rs) / 113
+        wp.launch(fields, c.m.shape, [s, c.m, c.E, kg, kd, c.og, c.od, c.tau, c.th, core_k(c.t), c.wt])
+        wp.launch(lamps, c.fld[0].shape, [c.m, core_k(c.t), s.tone, c.fld[0]])
+        for st_ in (1, 1, 2, 2): wp.launch(spread, c.fld[0].shape, [c.fld[0], st_, c.fld[1]]); c.fld.reverse()
+        sun, sky = wp.zeros_like(c.tau), wp.zeros_like(c.tau)
+        d = np.array([.72, -.35, .60]); d /= np.linalg.norm(d)
+        wp.launch(look.shade, sun.shape, [c.tau, wp.vec3(*d), 110, sun]); wp.launch(look.shade, sky.shape, [c.tau, wp.vec3(0., 0., 1.), 40, sky])
+        side = wp.zeros_like(c.tau); b = np.array([-.55, -.75, .10]); b /= np.linalg.norm(b); wp.launch(look.shade, side.shape, [c.tau, wp.vec3(*b), 40, side]); wp.launch(both, sky.shape, [side, sky])
+        acc = wp.zeros(1, dtype=wp.vec4); wp.launch(skin, c.tau.shape, [s, c.tau, c.th, core_k(c.t), acc]); q = acc.numpy()[0]; L = q[:3] / max(1., q[3]); Y = max(1e-6, float(L.max())); L = 1.8 * (1 - np.exp(-.3 * Y ** (GAMMA - 1) * L))
+        lit = wp.zeros_like(c.tau); wp.launch(firelit, c.tau.shape, [s, c.tau, lit])
+        px = wide / size; img = wp.zeros((int(round(tall / px)) // 2 * 2, size), dtype=wp.vec3)
+        DD = wp.array(c.D.astype(np.float32), dtype=float); kf = .05; F = c.F[0]; Fs, Fk = wp.zeros_like(F), wp.zeros_like(F)
+        wp.launch(fshade, F.shape, [F, kf, c.tau, DD, s.h, wp.vec3(*d), 60, Fs]); wp.launch(fshade, F.shape, [F, kf, c.tau, DD, s.h, wp.vec3(0., 0., 1.), 20, Fk])
+        hot = wp.zeros_like(img)
+        wp.launch(view, img.shape, [c.wt, c.fld[0], s, c.tau, c.od, c.th, sun, sky, lit, wp.vec3(*[float(v) for v in L]), core_k(c.t), s.h, px, left, under, DD, F, Fs, Fk, kf, img, hot])
+        im = img.numpy(); em = hot.numpy(); c.seen = min(1., float((em[..., 0] > .5).sum()) * px * px / (math.pi * s.a * s.b) * 1.3); im = (im - em) * (1 - DIM * c.seen) + em
+        if em.max() > .02:                               # light scattered in the lens and the air: three widths, in metres of the ball
+            from scipy.ndimage import gaussian_filter
+            b = sum(w * np.stack([gaussian_filter(em[..., q], s.a * k / px) for q in range(3)], -1) for w, k in ((.14, .06), (.14, .22), (.16, .7)))
+            im = 1 - (1 - np.clip(im, 0, 1)) * (1 - np.clip(b, 0, 1))
+        return (np.clip(im, 0, 1) ** (1 / 1.25) * 255).astype(np.uint8)
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("out"); a.add_argument("--seed", type=int, default=1); a.add_argument("--end", type=float, default=150); a.add_argument("--clip", default=""); a.add_argument("--frame", default="-1050,2100,2900")
+    a.add_argument("--wind", type=lambda v: [float(q) for q in v.split(",")], default=[2., 5.]); a.add_argument("--tornado", type=int, default=0); a.add_argument("--vmax", type=float, default=90); a.add_argument("--shed", type=float, default=.45); a.add_argument("--marks", default="3,6,10,14,22,60,150")
+    a.add_argument("--sps", type=float, default=12); a.add_argument("--show", default=""); a.add_argument("--close", default=""); a.add_argument("--size", type=int, default=520); [a.add_argument("--" + k, type=float, default=v) for k, v in dict(cap=.35, stem=.13, big=1., life=1., crisp=0., thin=.55, edge=1.4, lumps=4., fade=1.5, ring=1., n=14, r0=.3, r1=.5, feed=2., cool=.35).items()]
+    o = a.parse_args()
+    o.path = lambda t: (-450 + 30 * (t - 14), -20., 0.)
+    c = Cloud(o.seed, o); c.step(1e-3); c.t = 1.; c.n = 0; marks = [float(v) for v in o.marks.split(",") if v]; pics, cost = [], []
+    pipe = None; na = nb = 0
+    if o.show:
+        import os; os.makedirs(o.show, exist_ok=True)
+    if o.clip:
+        import subprocess, imageio_ffmpeg
+        c0, c1 = [float(v) for v in o.clip.split(",")]; L, Wd, Ta = [float(v) for v in o.frame.split(",")]
+    fr = 0
+    SPARSE = int(os.environ.get('SPARSE', 1)); WIDE = float(os.environ.get('WIDE', 1))
+    while c.t < o.end + .03:
+        if marks and c.t >= marks[0] - 1e-3:
+            t = marks.pop(0); w = WIDE * max(1900., 1.08 * form.rise(t) * .88); x = float(np.interp(.5 * form.rise(t), (np.arange(NZ) + .5) * given(t)[5] / NZ, c.D))
+            wd = w * (1.9 if o.wind[1] > 15 else 1); im = c.picture(x - wd / 2, wd, w * 1.15, int(420 * wd / w)); pics.append(im)
+            G, Q = c.og.numpy(), c.od.numpy(); h = given(t)[5] / NZ
+            # leaned clouds are not measured
+            m = [measure.outline(G.sum(x) * h, Q.sum(x) * h, h) for x in (0, 1)]
+            if None not in m: print(f"seed {o.seed} {t:5.0f} s " + " ".join(f"{k} {np.mean([q[k] for q in m]):.0f}" for k in ("top", "cap", "stem", "tall")) + f" | stem/cap {np.mean([q['stem']/q['cap'] for q in m]):.3f} top/cap {np.mean([q['top']/q['cap'] for q in m]):.2f} tall/cap {np.mean([q['tall']/q['cap'] for q in m]):.2f}", flush=True)
+        if o.clip and c0 - 1e-3 <= c.t <= c1:
+            im = c.picture(L, Wd, Ta, o.size)
+            if pipe is None: pipe = subprocess.Popen([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{im.shape[1]}x{im.shape[0]}", "-r", str(o.sps), "-i", "-", "-pix_fmt", "yuv420p", "-crf", "17", o.out + ".mp4"], stdin=subprocess.PIPE)
+            pipe.stdin.write(im.tobytes()); fr += 1
+        if o.show:
+            if c.t < 29.99 and na % SPARSE: na += 1
+            elif c.t < 29.99 and na < 348: (Image.fromarray(c.picture(-1680., 3360., 5040., 480, 20)) if c.t > 17 else Image.fromarray(c.picture(-1680., 3360., 5040., 960, 40)).resize((480, 720), Image.BOX)).save(f"{o.show}/a-{na:04d}.png", compress_level=1); na += 1
+            elif c.t > 29.99 and (c.n - 348) % 5 == 0 and nb < 240 and SPARSE == 1: Image.fromarray(c.picture(-2880., 5760., 8640., 480, 20)).save(f"{o.show}/b-{nb:04d}.png", compress_level=1); nb += 1
+        if o.close and c.t < 14.3:
+            import os; os.makedirs(o.close, exist_ok=True); W_ = max(620., form.rise(c.t) * 1.12); Image.fromarray(c.picture(-W_ / 2, W_, W_, 560, 8)).save(f"{o.close}/c-{round((c.t - 1) * 12):04d}.jpg", quality=92)
+        dt = 1 / o.sps if c.t < 29.99 or (o.clip and c.t < c1) else .1
+        wp.synchronize(); q = time.perf_counter(); c.step(dt); wp.synchronize(); cost.append(time.perf_counter() - q)
+    if pipe: pipe.stdin.close(); pipe.wait()
+    print(f"ms a step {1000*np.median(cost[30:]):.1f} p95 {1000*np.percentile(cost[30:],95):.1f}; live cells {np.median(c.cells)/1e6:.2f} M, most {max(c.cells)/1e6:.2f} of {NX*NX*NZ/1e6:.1f}; frames {fr}; MB on the card {(wp.get_device().total_memory-wp.get_device().free_memory)/1e6:.0f}")
+    if pics:
+        H = min(p.shape[0] for p in pics); Image.fromarray(np.concatenate([p[-H:] for p in pics], 1)).save(o.out + "-sheet.png")
