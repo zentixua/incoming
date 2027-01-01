@@ -1,19 +1,19 @@
 
-Blast, 1 to 19 kg: 1600 runs in 3927 s
-  wooden house, ground floor [7, 0, 7]           live step   1.6 % and   0.7 %, T  0.7, back 3, gap 0.12, old mark 2 % | 111 119 116 140 182 198 204 213 222 239 273 301 315 319 331 345 353 371 377 396
-  wooden house, at an inner wall [11, 0, 2]      live step   1.0 % and   0.8 %, T  0.9, back 2, gap 0.11, old mark 2 % | 111 109 124 137 156 160 179 185 205 218 249 256 263 273 303 308 319 336 344 352
-  wooden house, upper floor [11, 4, 3]           live step   6.8 % and   0.0 %, T  0.6, back 0, gap 0.45, old mark 3 % | 147 149 151 152 154 155 163 174 202 236 255 261 274 295 297 304 317 335 342 510
-  wooden house, outside [7, 0, -2]               dead step   NaN % and   NaN %, T  NaN, back 1, gap 0.00, old mark 5 % | 3 4 3 3 6 5 8 8 8 9 9 9 9 10 10 10 10 12 14 15
-  brick house, ground floor [2, 0, 6]            live step   5.6 % and   4.4 %, T  6.1, back 12, gap 0.14, old mark 5 % | 17 19 18 22 28 31 37 42 50 55 66 88 100 119 121 117 143 168 156 185
-  brick house, at an inner wall [2, 0, 7]        live step   1.0 % and   1.2 %, T  0.8, back 0, gap 0.08, old mark 4 % | 16 16 16 20 23 24 31 34 45 55 69 82 92 96 100 108 117 122 139 159
-  brick house, upper floor [5, 4, 6]             live step   1.7 % and   0.3 %, T  0.6, back 0, gap 0.10, old mark 4 % | 13 15 16 17 24 31 33 65 89 120 141 163 171 187 214 238 238 267 305 313
-  brick house, outside [5, 0, -4]                dead step   NaN % and   NaN %, T  NaN, back 0, gap 0.00, old mark 0 % | 3 3 3 3 3 3 3 4 4 6 6 6 6 6 7 8 9 9 10 11
-  stone tower, ground floor [2, 0, 1]            live step  10.6 % and  11.2 %, T  5.9, back 85, gap 0.39, old mark 6 % | 79 94 100 139 150 177 216 261 310 251 257 375 290 290 323 319 325 323 335 329
-  stone tower, at an inner wall [5, 0, 1]        live step   5.2 % and   5.6 %, T  5.8, back 53, gap 0.26, old mark 4 % | 74 92 102 106 145 167 185 201 213 235 241 315 288 319 323 351 372 388 335 376
-  stone tower, upper floor [3, 7, 5]             live step   2.0 % and   1.5 %, T  1.3, back 0, gap 0.26, old mark 3 % | 76 82 88 111 132 145 157 179 185 234 321 324 337 339 361 366 388 390 394 404
-  stone tower, outside [2, 0, -4]                dead step   NaN % and   NaN %, T  NaN, back 0, gap 0.00, old mark 0 % | 0 0 0 1 1 1 1 1 1 1 1 2 2 2 2 3 5 5 5 6
-  flats, ground floor [16, 0, 6]                 live step   1.4 % and   1.4 %, T  1.0, back 0, gap 0.22, old mark 3 % | 13 16 20 29 46 93 100 108 110 111 114 123 135 142 157 204 291 294 344 389
-  flats, at an inner wall [17, 0, 8]             live step   1.0 % and   0.3 %, T  0.3, back 0, gap 0.15, old mark 2 % | 12 15 20 27 39 60 98 102 107 111 114 124 140 161 170 198 244 268 294 309
-  flats, upper floor [1, 8, 2]                   live step   2.8 % and   0.6 %, T  1.1, back 0, gap 0.21, old mark 4 % | 13 14 15 19 26 33 43 63 97 103 116 124 132 136 139 154 164 192 267 307
-  flats, outside [16, 0, -2]                     dead step   NaN % and   NaN %, T  NaN, back 0, gap 0.00, old mark 3 % | 2 2 2 2 3 3 5 6 6 8 8 9 12 14 15 17 24 26 26 27
-  LIVE 12 of 16; STEP half 3.4 % (3), quarter 2.3 % (2), by building: brick house 2.8, flats 1.7, stone tower 5.9, wooden house 3.1 (6); ROUGHNESS 2.1 (3); steps back over a tenth in 2, over a quarter in 0; median gap 0.21
+Blast, 1 to 19 kg: 1600 runs in 8363 s
+  wooden house, ground floor [5, 0, 3]           live step   1.9 % and   1.2 %, T  1.1, back 0, gap 0.11, old mark 2 % | 128 136 160 198 203 212 226 243 270 308 314 325 329 341 354 370 383 386 392 412
+  wooden house, at an inner wall [10, 0, 7]      live step   3.3 % and   2.7 %, T  0.9, back 3, gap 0.12, old mark 3 % | 112 113 128 125 156 164 179 195 212 226 230 243 261 277 303 315 327 337 351 360
+  wooden house, upper floor [4, 4, 2]            live step   0.0 % and   1.1 %, T  0.9, back 0, gap 0.08, old mark 1 % | 147 157 162 170 179 193 216 233 250 277 288 305 317 321 325 338 344 368 386 397
+  wooden house, outside [7, 0, -4]               dead step   NaN % and   NaN %, T  NaN, back 0, gap 0.00, old mark 1 % | 2 2 2 3 3 3 3 5 5 6 7 8 8 8 11 13 16 17 19 21
+  brick house, ground floor [8, 0, 2]            live step   0.4 % and   0.2 %, T  1.0, back 0, gap 0.15, old mark 3 % | 15 19 19 20 27 35 41 66 85 99 118 136 145 149 167 175 182 192 207 250
+  brick house, at an inner wall [1, 0, 7]        live step   1.9 % and   0.3 %, T  1.2, back 1, gap 0.11, old mark 3 % | 16 18 21 24 25 27 31 37 50 67 84 92 97 97 100 105 109 130 129 143
+  brick house, upper floor [1, 4, 2]             live step   0.8 % and   0.0 %, T  0.9, back 0, gap 0.14, old mark 2 % | 16 16 18 21 26 28 31 34 48 78 97 110 117 122 123 133 137 153 160 172
+  brick house, outside [10, 0, -3]               dead step   NaN % and   NaN %, T  NaN, back 0, gap 0.00, old mark 0 % | 1 1 1 1 1 1 2 3 5 5 5 7 7 8 9 10 10 10 11 11
+  stone tower, ground floor [4, 0, 1]            live step   9.0 % and   3.8 %, T  4.7, back 68, gap 0.31, old mark 5 % | 76 92 106 115 147 154 183 222 297 308 253 288 383 315 315 321 323 323 344 323
+  stone tower, at an inner wall [1, 0, 5]        live step   1.0 % and   3.5 %, T  1.8, back 17, gap 0.25, old mark 2 % | 74 94 102 108 141 157 183 209 217 231 253 323 319 317 319 323 356 368 355 351
+  stone tower, upper floor [2, 7, 3]             live step   4.3 % and   1.3 %, T  4.5, back 8, gap 0.26, old mark 3 % | 87 91 95 113 137 147 167 173 209 255 354 360 366 387 379 379 395 395 411 411
+  stone tower, outside [4, 0, -4]                dead step   NaN % and   NaN %, T  NaN, back 0, gap 0.00, old mark 0 % | 0 0 0 1 1 1 1 1 1 1 1 1 2 2 2 3 5 5 5 6
+  flats, ground floor [20, 0, 2]                 live step   1.9 % and   2.6 %, T  1.1, back 0, gap 0.20, old mark 3 % | 16 17 18 25 33 46 59 83 99 108 110 113 117 127 136 145 158 172 178 228
+  flats, at an inner wall [5, 0, 3]              live step   0.2 % and   0.5 %, T  0.2, back 0, gap 0.10, old mark 3 % | 18 20 21 26 34 46 71 97 106 109 111 115 132 144 180 204 224 247 257 277
+  flats, upper floor [2, 12, 8]                  dead step   NaN % and   NaN %, T  NaN, back 1, gap 0.11, old mark 2 % | 5 5 5 7 8 11 12 12 12 12 12 12 15 18 22 27 26 30 35 40
+  flats, outside [15, 0, -4]                     dead step   NaN % and   NaN %, T  NaN, back 0, gap 0.00, old mark 0 % | 2 2 2 2 3 3 3 5 6 6 7 9 9 9 12 14 16 17 22 25
+  LIVE 11 of 16; STEP half 2.3 % (3), quarter 1.6 % (2), by building: brick house 1.0, flats 1.1, stone tower 4.8, wooden house 1.7 (6); ROUGHNESS 1.7 (3); steps back over a tenth in 1, over a quarter in 0; median gap 0.14
