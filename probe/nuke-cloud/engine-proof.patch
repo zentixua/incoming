@@ -1,0 +1,283 @@
+diff --git a/mod/matter/src/main/java/ua/zentix/matter/Matter.java b/mod/matter/src/main/java/ua/zentix/matter/Matter.java
+index b551dd24..18fb0b3a 100644
+--- a/mod/matter/src/main/java/ua/zentix/matter/Matter.java
++++ b/mod/matter/src/main/java/ua/zentix/matter/Matter.java
+@@ -685,13 +685,13 @@ public final class Matter {
+ 
+     /** The round bodies in the air ({@link MatterEngine#whole}, {@link MatterEngine#rolls}), the first of each event before the others: the engine moves only so many; and the ground under them in the step of {@code step} s. */
+     private void whole(double t, double now, float step) {
+-        List<Event> in = events.stream().filter(s -> !s.round.isEmpty() && s.age(t, now) + STEP > 0).toList(); int most = in.stream().mapToInt(s -> s.round.size()).max().orElse(0), n = 0; float[] all = new float[5 * most * in.size()], rolls = new float[4 * most * in.size()], parts = new float[most * in.size()], turns = new float[most * in.size()], swirls = new float[most * in.size()], risen = new float[most * in.size()], draws = new float[most * in.size()]; double[] over = new double[most * in.size()];
++        List<Event> in = events.stream().filter(s -> !s.round.isEmpty() && s.age(t, now) + STEP > 0).toList(); int most = in.stream().mapToInt(s -> s.round.size()).max().orElse(0), n = 0; float[] all = new float[5 * most * in.size()], rolls = new float[4 * most * in.size()], parts = new float[most * in.size()], turns = new float[most * in.size()], swirls = new float[most * in.size()], risen = new float[most * in.size()], draws = new float[most * in.size()], ages = new float[most * in.size()]; double[] over = new double[most * in.size()];
+         for (int k = 0; k < most; k++) for (Event s : in) {
+             if (k >= s.round.size()) continue;
+             Round r = s.round.get(k); double age = s.age(t, now); if (!round(s, r, age, all, 5 * n)) continue;
+-            over[n] = s.ground; float grown = (float) r.grown.applyAsDouble(age); draws[n] = (float) (DRAWN_AT_ONCE * grown + (1 - DRAWN_AT_ONCE) * r.grown.applyAsDouble(age / DRAWS)); parts[n] = MatterEngine.great(r.body, age, grown); risen[n] = (float) MatterEngine.risen(r.body, age); swirls[n] = grown; turns[n] = (Double.hashCode(s.at.x * 31 + s.at.z + k) & 0xffff) * 1e-4f; MatterEngine.rolls(r.body, age, rolls, 4 * n++);
++            over[n] = s.ground; ages[n] = (float) age; float grown = (float) r.grown.applyAsDouble(age); draws[n] = (float) (DRAWN_AT_ONCE * grown + (1 - DRAWN_AT_ONCE) * r.grown.applyAsDouble(age / DRAWS)); parts[n] = MatterEngine.great(r.body, age, grown); risen[n] = (float) MatterEngine.risen(r.body, age); swirls[n] = grown; turns[n] = (Double.hashCode(s.at.x * 31 + s.at.z + k) & 0xffff) * 1e-4f; MatterEngine.rolls(r.body, age, rolls, 4 * n++);
+         }
+-        engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n); engine.lobes = Arrays.copyOf(parts, n); engine.turns = Arrays.copyOf(turns, n); engine.swirls = Arrays.copyOf(swirls, n); engine.risen = Arrays.copyOf(risen, n); engine.draws = Arrays.copyOf(draws, n); engine.grounds = new float[n]; for (int i = 0; i < n; i++) engine.grounds[i] = (float) over[i];
++        engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n); engine.lobes = Arrays.copyOf(parts, n); engine.turns = Arrays.copyOf(turns, n); engine.swirls = Arrays.copyOf(swirls, n); engine.risen = Arrays.copyOf(risen, n); engine.ages = Arrays.copyOf(ages, n); engine.draws = Arrays.copyOf(draws, n); engine.grounds = new float[n]; for (int i = 0; i < n; i++) engine.grounds[i] = (float) over[i];
+         // else the wind's ground is the last one's that gives, whoever waits; what gives way changes nothing under other smoke
+         double last = engine.law.ground; boolean alone = engine.alone(); for (Event s : events) if (!Double.isNaN(s.ground) && (alone || !s.aside) && s.age(t, now) + step > 0 && !(s.age(t, now) + step <= s.given)) last = s.ground;
+         engine.law.ground = (float) ground(engine.rolls, over, last);
+diff --git a/mod/matter/src/main/java/ua/zentix/matter/MatterEngine.java b/mod/matter/src/main/java/ua/zentix/matter/MatterEngine.java
+index 44c96bd5..566b963f 100644
+--- a/mod/matter/src/main/java/ua/zentix/matter/MatterEngine.java
++++ b/mod/matter/src/main/java/ua/zentix/matter/MatterEngine.java
+@@ -23,7 +23,7 @@ import java.util.Set;
+ public final class MatterEngine {
+     /** Atlas width of a brick with its apron. */
+     static final int PAD = 18;
+-    static final int PAGE_X = 64, PAGE_Y = 32, PAGE_Z = 64, STAT = 20;
++    static final int PAGE_X = 64, PAGE_Y = 64, PAGE_Z = 64, STAT = 20;
+     /** Sources a step takes. */
+     static final int MOST = 1024;
+ 
+@@ -541,6 +541,21 @@ public final class MatterEngine {
+     public float[] swirls = {};
+     /** By how many of its radii each has risen, which is the time its eddies go by. */
+     public float[] risen = {};
++    /** TRIAL: age of each, s, for the flow given by law (given.glsl), on with -Dmatter.given=true. */
++    public float[] ages = {};
++    static final boolean GIVEN = Boolean.getBoolean("matter.given");
++    private static final float FIRM = Float.parseFloat(System.getProperty("matter.firm", "12")), CAPE = Float.parseFloat(System.getProperty("matter.cape", ".35")), STEME = Float.parseFloat(System.getProperty("matter.steme", ".13"));
++    private int swirl;
++    /** One octave of swirls, 6 to 10 waves a tile, without sources, periodic; rms 1. */
++    private static int swirl() {
++        int n = 64, waves = 48; java.util.Random r = new java.util.Random(5); double[][] w = new double[waves][7];
++        for (int i = 0; i < waves; ) { int a = r.nextInt(21) - 10, b = r.nextInt(21) - 10, c = r.nextInt(21) - 10; double k = Math.sqrt(a * a + b * b + c * c); if (k < 6 || k > 10) continue; double x = r.nextGaussian(), y = r.nextGaussian(), z = r.nextGaussian(), vx = b * z - c * y, vy = c * x - a * z, vz = a * y - b * x, l = Math.sqrt(vx * vx + vy * vy + vz * vz) * Math.sqrt(waves / 2.); w[i++] = new double[]{a, b, c, vx / l, vy / l, vz / l, r.nextDouble() * 2 * Math.PI}; }
++        double[] sin = new double[n * 16]; java.nio.FloatBuffer f = BufferUtils.createFloatBuffer(4 * n * n * n);
++        for (int z = 0; z < n; z++) for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { double u = 0, v = 0, q = 0; for (double[] e : w) { double s = Math.cos(2 * Math.PI / n * (e[0] * x + e[1] * y + e[2] * z) + e[6]); u += e[3] * s; v += e[4] * s; q += e[5] * s; } f.put((float) u).put((float) v).put((float) q).put(0); }
++        f.flip(); int t = GL11C.glGenTextures(), d3 = org.lwjgl.opengl.GL12C.GL_TEXTURE_3D; GL11C.glBindTexture(d3, t); GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 4); GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER, 0);
++        org.lwjgl.opengl.GL12C.glTexImage3D(d3, 0, GL30C.GL_RGBA16F, n, n, n, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, f); GL11C.glTexParameteri(d3, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_LINEAR); GL11C.glTexParameteri(d3, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_LINEAR);
++        for (int p : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, org.lwjgl.opengl.GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(d3, p, GL11C.GL_REPEAT); return t;
++    }
+     /** The same for how far each has drawn out the gas under it, 0 to 1 ({@link #drawn}). */
+     float[] draws = {};
+     /** The ground each stands over, m. */
+@@ -1314,7 +1329,7 @@ public final class MatterEngine {
+      */
+     private void transport(int k) {
+         int[] axes = steps % 2 == 0 ? new int[]{0, 2, 1} : new int[]{2, 0, 1}, done = new int[3]; for (int i = 0; i < k; i++) done[axes[i]] = 1;
+-        float since = shifts.of(axes[k]); MatterGl.Program advM = now(since > 0 ? slowM : this.advM); advM.use(); advM.f4("LAW", law.fall, law.stable, law.cooling, law.drop);
++        float since = shifts.of(axes[k]); MatterGl.Program advM = now(since > 0 ? slowM : this.advM); advM.use(); advM.f4("LAW", law.fall, law.stable, law.cooling, law.drop); if (GIVEN) { float[] b = java.util.Arrays.copyOf(roll(), 8); GL20C.glUniform4fv(advM.at("CLOUD_"), b); advM.f4("SHEDS", Float.parseFloat(System.getProperty("matter.sheds", "0")), Float.parseFloat(System.getProperty("matter.crisp", "0")), of(risen, 0), 1e8f); }
+         if (since > 0) {
+             advM.f("LONG", since); advM.f4("FINES", (float) Leaving.FALL, (float) Leaving.FINEST, (float) Leaving.DENSE, (float) Leaving.POWER); advM.f3("LAID", (float) Leaving.DUST_LAID, (float) Leaving.SOOT_LAID, (float) Leaving.PASSES);
+             float[] mix = new float[MatterGrid.LEVELS]; double spread = Gusts.spread(law.windX, law.windZ); for (int l = 0; l < mix.length; l++) mix[l] = (float) gusts.mixes(MatterGrid.ACROSS[l], spread); GL20C.glUniform1fv(advM.at("MIX"), mix);
+@@ -1388,6 +1403,7 @@ public final class MatterEngine {
+         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
+         if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
+         force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); lobes(force); int there = eddies.give(stream, wait) ? 1 : 0; force.f4("SWIRLS", there * of(swirls, 0), there * of(swirls, 1), there * of(swirls, 2), there * of(swirls, 3)); force.f4("RISEN", of(risen, 0), of(risen, 1), of(risen, 2), of(risen, 3)); MatterGl.read(5, eddies.volume());
++        force.f("GIVEN", GIVEN ? FIRM : 0); if (GIVEN) { force.f4("AGES", of(ages, 0), of(ages, 1), of(ages, 2), of(ages, 3)); force.f4("STIRS", CAPE, STEME, 0, 0); if (swirl == 0) swirl = swirl(); MatterGl.read(6, swirl); }
+         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); ends(force, total * 2); over(force, 8); if (mixed != law.stirred) { mixed = law.stirred; MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); }
+         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); push.use(); ends(push, touch.groups()); touched(push); }
+         if (waves.throwing(time)) { hurl.use(); waves.use(hurl, time, time + next); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.read(0, u1); MatterGl.read(1, a); MatterGl.read(2, m); ends(hurl, total * 2); over(hurl, 8); }
+@@ -1493,11 +1509,11 @@ public final class MatterEngine {
+         send(lists, list, total);
+         int seen = 0, old = pagesUsed; int[] was = pagesAt, now = new int[grid.slots]; short[] slot = new short[grid.slots];
+         for (int l = 0; l < grid.deep; l++) {
+-            low[3 * l] = floor(eyeX / (MatterGrid.ACROSS[l] * 16)) - PAGE_X / 2; low[3 * l + 1] = floor(eyeY / (MatterGrid.UP[l] * 16)) - PAGE_Y / 2; low[3 * l + 2] = floor(eyeZ / (MatterGrid.ACROSS[l] * 16)) - PAGE_Z / 2;
++            low[3 * l] = floor(eyeX / (MatterGrid.ACROSS[l] * 16)) - PAGE_X / 2; low[3 * l + 1] = floor(eyeY / (MatterGrid.UP[l] * 16)) - PAGE_Y / 8; low[3 * l + 2] = floor(eyeZ / (MatterGrid.ACROSS[l] * 16)) - PAGE_Z / 2;
+             for (Brick k : grid.levels.get(l)) {
+                 int x = k.x - low[3 * l], y = k.y - low[3 * l + 1], z = k.z - low[3 * l + 2];
+                 if (x < 0 || y < 0 || z < 0 || x >= PAGE_X || y >= PAGE_Y || z >= PAGE_Z) continue;
+-                now[seen] = k.x & 63 | (k.y & 31) << 6 | ((k.z & 63) + 64 * l) << 11; slot[seen++] = (short) (k.slot + 1);
++                now[seen] = k.x & 63 | (k.y & 63) << 6 | ((k.z & 63) + 64 * l) << 12; slot[seen++] = (short) (k.slot + 1);
+             }
+         }
+         // only what changed: pages no brick holds any more, then new holders
+@@ -1623,7 +1639,7 @@ public final class MatterEngine {
+         for (Brick b : all) {
+             int l = b.level, x = b.x - low[3 * l], y = b.y - low[3 * l + 1], z = b.z - low[3 * l + 2];
+             if (x < 0 || y < 0 || z < 0 || x >= PAGE_X || y >= PAGE_Y || z >= PAGE_Z) continue;
+-            int at = b.x & 63 | (b.y & 31) << 6 | ((b.z & 63) + 64 * l) << 11; pagesAt[pagesUsed++] = at; pageOld[at] = (short) (b.slot + 1);
++            int at = b.x & 63 | (b.y & 63) << 6 | ((b.z & 63) + 64 * l) << 12; pagesAt[pagesUsed++] = at; pageOld[at] = (short) (b.slot + 1);
+         }
+     }
+ 
+@@ -1636,7 +1652,7 @@ public final class MatterEngine {
+         if (n == 0) return;
+         ByteBuffer b = stream.room(2 * n); for (int i = 0; i < n; i++) b.putShort(pageOld[at[i]]);
+         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, page);
+-        for (int i = 0; i < n; i++) stream.image(GL12C.GL_TEXTURE_3D, 2 * i, at[i] & 63, at[i] >> 6 & 31, at[i] >> 11, 1, 1, 1, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_SHORT);
++        for (int i = 0; i < n; i++) stream.image(GL12C.GL_TEXTURE_3D, 2 * i, at[i] & 63, at[i] >> 6 & 63, at[i] >> 12, 1, 1, 1, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_SHORT);
+     }
+ 
+     private void send(int buffer, int[] data, int n) { if (n == 0) return; stream.room(4 * n).asIntBuffer().put(data, 0, n); stream.to(buffer, 0, 0, 4 * n); }
+diff --git a/mod/matter/src/main/resources/assets/matter/shaders/adv_m.csh b/mod/matter/src/main/resources/assets/matter/shaders/adv_m.csh
+index 49ca173a..e26aa32b 100644
+--- a/mod/matter/src/main/resources/assets/matter/shaders/adv_m.csh
++++ b/mod/matter/src/main/resources/assets/matter/shaders/adv_m.csh
+@@ -174,6 +174,14 @@ void falling(Cell x) {
+ #endif
+     if (f != 0u) atomicOr(falls, f);
+ }
++// TRIAL (joined3/j.py settle): what the cloud's flow left outside dries, and within it the edge between thick and thin stays sharp. NOT conserving: the engine's account does not know of it.
++uniform vec4 CLOUD_[2]; uniform vec4 SHEDS;   // the first cloud only, as ROLL; strength of the drying and of the sharpening, radii risen, its matter
++float shed(vec3 x, float g) {
++    if (CLOUD_[0].w <= 0. || CLOUD_[1].y <= 0.) return 1.; float a = 1.18 * CLOUD_[0].w, b = 1.18 * CLOUD_[1].w; vec3 q = (x - CLOUD_[0].xyz) / vec3(a, b, a); float R = length(q), r = length(q.xz), om = 1.5 * CLOUD_[1].y / b, rolled = smoothstep(.25, 2.2, SHEDS.z);
++    float off = smoothstep(1.02, 1.35, R) * smoothstep(.3, .5, r) * smoothstep(.25, .45, x.y / max(CLOUD_[0].y, 1.)), w = exp(-DT * om * SHEDS.x * off);
++    float ref = SHEDS.w / (a * a * b), n = g / ref; if (n > .002 && n < 1.) w *= clamp(n + DT * om * SHEDS.y * rolled * 4. * n * (1. - n) * (n - .4) * (1. - smoothstep(1.2, 1.5, R)), 0., 1.) / n;
++    return w;
++}
+ void main() {
+     int id = int(gl_LocalInvocationIndex), i = id % 17, tile = int(gl_WorkGroupID.x) & 15; row = id / 17; bi = list[OFS + (int(gl_WorkGroupID.x) >> 4)];
+     int i1 = (AX + 1) % 3, i2 = (AX + 2) % 3, L = br[bi].org.w; E = ivec3(0); E[AX] = 1; k = DT / CELL[L];
+@@ -268,6 +276,7 @@ void main() {
+             if (DONE.x + DONE.y + DONE.z == 2) {
+                 q1.w -= DT * LAW.y * .5 * (texelFetch(U, base + c, 0).y + texelFetch(U, base + c + ivec3(0, 1, 0), 0).y);
+                 q1.w *= exp(-DT * LAW.z * abs(q1.w));
++                if (SHEDS.x > 0.) { float w = shed(pos(bi, vec3(c) + .5), q1.y); q1.xyz *= w; q2 *= w; }
+ #ifdef SLOW
+                 if (AX == 1 && br[bi].thin > 0) { float left = exp(-LONG / LAID.z * float(br[bi].thin) / STEPS); gone.zw = q1.xy * (1. - left); q1.xyz *= left; q2 *= left; }
+ #endif
+diff --git a/mod/matter/src/main/resources/assets/matter/shaders/force.csh b/mod/matter/src/main/resources/assets/matter/shaders/force.csh
+index 7b5be43f..7740c98a 100644
+--- a/mod/matter/src/main/resources/assets/matter/shaders/force.csh
++++ b/mod/matter/src/main/resources/assets/matter/shaders/force.csh
+@@ -39,10 +39,12 @@ vec4 roll(vec3 x, int i) {
+     // and as a ball sinks flat, its lower side comes up faster than its middle: without it what was there stayed behind as a tail
+     v = v * to.y + q * to.xzx * (r < 1. ? 1. : 1. / (r * sqrt(r))); return vec4(v, min(ROLLS * DT * to.y / at.w, 1.) * max(1. - smoothstep(2., 4., r), stem));
+ }
++#include given
+ const float RUBS = .05;                     // a street's own drag: its walls with what stands out of them (est.)
+ void main() {
+     cell(); if (none() || covered()) return; h = CELL[br[bi].org.w]; ivec3 t = tex(bi, c); vec4 u = texelFetch(U, t, 0), a4 = whole(bi, t, texelFetch(A, t, 0)); vec3 f = vec3(0); if (FORCE.x > 0.) f = conf(c);
+     vec4 s = texelFetch(S, t, 0), s2 = texelFetch(S2, t, 0); u.w = 0.; float m = clamp((s.x + s.y + s.z + s2.x + s2.y) * h.x * 40., 0., 1.);
++    vec3 eddy[4]; if (GIVEN > 0.) for (int i = 0; i < 8; i += 2) { eddy[i / 2] = vec3(0); if (ROLL[i].w > 0. && ROLL[i + 1].y > 0.) { vec3 x = pos(bi, vec3(c) + .5); eddy[i / 2] = stir(vec3(x.x - ROLL[i].x, x.y - WIND.y, x.z - ROLL[i].z), law(i), i / 2, h.x); } }
+     for (int a = 0; a < 3; a++) {
+         if (only >= 0 && a != only) continue;
+         if (a4[a] <= 0.) { u[a] = 0.; continue; }
+@@ -58,7 +60,7 @@ void main() {
+         u[a] += air[a] - mean(x, h)[a] + turn[a] * DT + (w[a] - u[a]) * min(DT / mix(FORCE.z, FORCE.w, m), 1.);
+         // inside one of them the air is that one's alone: a smaller cloud that follows under a large one held its middle back, and the top sank in
+         for (int i = 0; i < 8 && ROLL[i].w > 0.; i += 2) {
+-            vec4 to = roll(x, i); if (to.w <= 0.) continue;
++            vec4 to = GIVEN > 0. ? ROLL[i + 1].y > 0. ? given(x, i, eddy[i / 2]) : vec4(0) : roll(x, i); if (to.w <= 0.) continue;
+             for (int j = 0; j < 8 && ROLL[j].w > 0.; j += 2) if (j != i && ROLL[j + 1].y > 0.) { vec3 q = (x - ROLL[j].xyz) / vec3(ROLL[j].w, ROLL[j + 1].w, ROLL[j].w), o = (x - ROLL[i].xyz) / vec3(ROLL[i].w, ROLL[i + 1].w, ROLL[i].w); if (dot(o, o) > dot(q, q)) to.w *= smoothstep(1., 2., dot(q, q)); }
+             u[a] += (air[a] + to[a] - u[a]) * to.w;
+         }
+diff --git a/mod/matter/src/main/resources/assets/matter/shaders/page.glsl b/mod/matter/src/main/resources/assets/matter/shaders/page.glsl
+index 3af84675..84f298d6 100644
+--- a/mod/matter/src/main/resources/assets/matter/shaders/page.glsl
++++ b/mod/matter/src/main/resources/assets/matter/shaders/page.glsl
+@@ -4,8 +4,8 @@ uniform ivec3 PLO[LEVELS];                       // first brick of the window of
+ int brickAt(int L, vec3 p) {
+     ivec3 b = ivec3(floor(p / (CELL[L] * 16.)));
+     ivec3 r = b - PLO[L];
+-    if (any(lessThan(r, ivec3(0))) || any(greaterThanEqual(r, ivec3(64, 32, 64)))) return -1;
+-    return int(texelFetch(PAGE, ivec3(b.x & 63, b.y & 31, (b.z & 63) + 64 * L), 0).r) - 1;
++    if (any(lessThan(r, ivec3(0))) || any(greaterThanEqual(r, ivec3(64, 64, 64)))) return -1;
++    return int(texelFetch(PAGE, ivec3(b.x & 63, b.y & 63, (b.z & 63) + 64 * L), 0).r) - 1;
+ }
+ int finest(int L, vec3 p) { for (; L <= TOP; L++) { int b = brickAt(L, p); if (b >= 0) return b; } return -1; }
+ vec3 atlas(int b, vec3 p) { return (vec3(br[b].base.xyz) + 1. + p / CELL[br[b].org.w] - vec3(br[b].org.xyz) * 16.) / SZ; }
+diff --git a/mod/src/main/java/ua/zentix/incoming/client/matter/source/Mushroom.java b/mod/src/main/java/ua/zentix/incoming/client/matter/source/Mushroom.java
+index e5323e80..d55f0ee5 100644
+--- a/mod/src/main/java/ua/zentix/incoming/client/matter/source/Mushroom.java
++++ b/mod/src/main/java/ua/zentix/incoming/client/matter/source/Mushroom.java
+@@ -54,9 +54,9 @@ public final class Mushroom {
+      */
+     public static MatterSource of(double kt, double hob, boolean surface, double scale, double pace, double windX, double windZ, Ground earth) {
+         Rise r = new Rise(kt, Math.max(0, hob), surface, scale, pace, windX, windZ); List<Emitter> all = new ArrayList<>();
+-        double soil = MushroomModel.soil(kt, hob, surface) * touches(kt, hob, surface); if (soil > 1e-3 && earth != Ground.WATER) all.add(soil(r, soil, earth)); if (nearGround(r) > 0 && earth != Ground.WATER) all.addAll(stem(r, earth));
++        double soil = MushroomModel.soil(kt, hob, surface) * touches(kt, hob, surface); if (soil > 1e-3 && earth != Ground.WATER) all.add(soil(r, soil, earth)); if (nearGround(r) > 0 && earth != Ground.WATER) all.addAll(Boolean.getBoolean("incoming.trialDust") ? lifted(r, earth) : stem(r, earth));
+         if (earth == Ground.WATER) all.addAll(water(r));
+-        if (earth.nuclear() != null) all.addAll(bank(r, earth)); all.add(gas(r)); all.add(touches(kt, hob, surface) > 0 ? foot(r) : round(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.addAll(drops(r, earth == Ground.WATER));
++        if (earth.nuclear() != null) all.addAll(bank(r, earth)); all.add(gas(r)); if (!Boolean.getBoolean("incoming.trialNoFoot")) all.add(touches(kt, hob, surface) > 0 ? foot(r) : round(r)); all.addAll(lift(r)); all.addAll(thin(r)); all.addAll(drops(r, earth == Ground.WATER));
+         return MatterSource.of(all);
+     }
+ 
+@@ -66,7 +66,7 @@ public final class Mushroom {
+      * first second stood on under the coarser ones above, and a dark line went across the fire where they met.
+      */
+     public static DoubleUnaryOperator cell(double kt, double hob, boolean surface, double scale) {
+-        double ball = MushroomModel.shape(1, kt, hob, surface).capR() * scale; return radius -> Math.max(ball, radius) * (.1 + .1 * Math.clamp((radius / ball - 1.25) / .5, 0., 1.));
++        double ball = MushroomModel.shape(1, kt, hob, surface).capR() * scale; double fine = Double.parseDouble(System.getProperty("incoming.trialCell", "1")); return radius -> fine * Math.max(ball, radius) * (.1 + (fine < 1 ? 0 : .1) * Math.clamp((radius / ball - 1.25) / .5, 0., 1.));
+     }
+ 
+     /** Where the cap is at an age, a ball: blocks from the burst's place, seconds of the engine. */
+@@ -375,7 +375,7 @@ public final class Mushroom {
+         double ball = MushroomModel.shape(1, kt, hob, surface).capR(), wide = Math.max(.1, slim(nearGround(hob, ball))) * Math.max(ball * scale, cap.radius()), low = cap.y() - cap.height(); float x = (float) cap.x(), z = (float) cap.z();
+         DoubleUnaryOperator cell = cell(kt, hob, surface, scale); float widest = (float) (.95 * cell.applyAsDouble(cap.radius())); double by = ROOM * cap.radius();
+         double slender = Math.clamp((1 / 3. - wide / (ball * scale)) / (1 / 3. - SLENDER), 0, 1);     // little by little, for it widens with the cap: at once, its cells jumped
+-        return new float[]{.3f * x, .3f * z, -1, (float) low, (float) ((3 - .8 * slender) * wide), (float) Math.min(.3 * wide, .1 * ball * scale),
++        return new float[]{.3f * x, .3f * z, -1, (float) low, (float) ((3 - .8 * slender) * wide), (float) (Double.parseDouble(System.getProperty("incoming.trialCell", "1")) * Math.min(.3 * wide, .1 * ball * scale)),
+                 x, z, (float) (low - by), (float) (cap.y() + cap.height() + by), (float) (cap.radius() + by), widest};
+     }
+ 
+@@ -432,6 +432,12 @@ public final class Mushroom {
+      * comes up to the cloud and follows it. The higher the burst, the less dust and the thinner. A ball on the ground has it too, beside the {@link #soil} it took in at once:
+      * by that alone its stem was a thread under a wide cap.
+      */
++    private static List<Emitter> lifted(Rise r, Ground earth) {
++        double[] out = {0, .4, .7, .95, 1.2}, share = {.25, .3, .25, .2}; double wide = r.law(2).capR() * r.scale, kg = 29e3 * r.kt * r.scale * r.scale; List<Emitter> all = new ArrayList<>();
++        for (int i = 0; i < share.length; i++) { Shape s = Shape.ring(0, out[i] * wide, out[i + 1] * wide, (.4 - .07 * i) * wide); all.add(Emitter.steady(earth.dust(share[i] * kg * Grains.MIX_FINE, share[i] * kg * Grains.MIX_COARSE), .5 / r.pace, 2 / r.pace, s, earth.dust, .6, 900 + i)); }
++        return all;
++    }
++
+     private static List<Emitter> stem(Rise r, Ground earth) {
+         double rf = r.law(1).capR(), near = nearGround(r), kg = STEM * near * near * SOIL * r.kt * r.scale * r.scale, until = FEEDS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
+         double lift = near * HOT * 4 / 3. * Math.PI * rf * rf * rf * Math.pow(r.scale, 4) * r.pace * r.pace; DoubleFunction<Shape> cap = r.cap(); double from = r.hob * r.scale;
+diff --git a/mod/src/strikeLab/java/ua/zentix/matter/LabMushroom.java b/mod/src/strikeLab/java/ua/zentix/matter/LabMushroom.java
+index 5a3b3034..b1a1af4c 100644
+--- a/mod/src/strikeLab/java/ua/zentix/matter/LabMushroom.java
++++ b/mod/src/strikeLab/java/ua/zentix/matter/LabMushroom.java
+@@ -151,7 +151,8 @@ final class LabMushroom {
+             lab.frames = 4; float law = (float) CloudModel.top(t / size, hob, kt, surface) * size;
+             if (struckAt != null) System.out.println(LabOutline.of(e, struckAt[0], base, struckAt[1]));
+             if (struckAt != null) lab.shoot((float) (eye.x - ox), (float) eye.y, (float) (eye.z - oz), struckAt[0], base + 14, struckAt[1], 50);
+-            else if (set.containsKey("cams")) { String[] c = set.get("cams").split(",")[shot - 1].split("/"); float[] at = aim(c, X, Z, far * east, far * south); lab.shoot(X + far * east, up, Z + far * south, at[0], base + Float.parseFloat(c[0]), at[1], Float.parseFloat(c[1]));
++            else if (set.containsKey("cams")) { String[] c = set.get("cams").split(",")[shot - 1].split("/"); float[] at = aim(c, X, Z, far * east, far * south); if (set.containsKey("count")) e.picture.counted(); lab.shoot(X + far * east, up, Z + far * south, at[0], base + Float.parseFloat(c[0]), at[1], Float.parseFloat(c[1]));
++                if (set.containsKey("count")) { int[] q = e.picture.counted(); System.out.printf(Locale.ROOT, "COUNT %s: rays %d, reads a ray %.1f, samples %.1f; nodes %d, reads a node %.1f; all reads %.1f M; raw %s%n", set.get("cams"), q[2], q[3] / Math.max(1., q[2]), q[6] / Math.max(1., q[2]), q[0], q[1] / Math.max(1., q[0]), q[3] / 1e6, java.util.Arrays.toString(q)); }
+                 // plain=1: each shot again without the drawn detail, to see what of the form is in the matter
+                 if (LabScenes.f(set, "plain", 0) > 0) { e.picture.detail = 0; lab.screen().forget(); lab.shoot(X + far * east, up, Z + far * south, at[0], base + Float.parseFloat(c[0]), at[1], Float.parseFloat(c[1])); e.picture.detail = 1; lab.screen().forget(); } }
+             else if (set.containsKey("eye")) lab.shoot(X, up, Z - far, X, base + LabScenes.f(set, "eye", 130), Z, LabScenes.f(set, "crop", 50));
+diff --git a/mod/matter/src/main/resources/assets/matter/shaders/given.glsl b/mod/matter/src/main/resources/assets/matter/shaders/given.glsl
+new file mode 100644
+index 00000000..c2443367
+--- /dev/null
++++ b/mod/matter/src/main/resources/assets/matter/shaders/given.glsl
+@@ -0,0 +1,43 @@
++// TRIAL (probe/nuke-cloud/form/joined3/j.py, air and stir): the large flow of a cloud by a short law, and eddies of five sizes that ride it. All in the cloud's own measure, so it holds for every yield:
++// lengths over its radius a (at.w) and half height b (to.w), speeds over its rise U (to.y), time in radii risen (RISEN).
++layout(binding = 6) uniform sampler3D SWIRL; uniform float GIVEN; uniform vec4 AGES, STIRS;
++// the flow's body is wider than the gas in it: what stands over its edge is left behind for good
++const float ROOMY = 1.18, TURNS_ = 1.1, WAKE = .5, WIDEST = .9;
++struct Law { float a, b, U, da, db, y, om, W, rs, roll, late; };
++Law law(int i) {
++    vec4 at = ROLL[i], to = ROLL[i + 1]; Law s; s.a = ROOMY * at.w; s.b = ROOMY * to.w; s.U = max(to.y, .01); s.da = ROOMY * to.x; s.db = ROOMY * to.z; s.y = at.y - WIND.y; float t = AGES[i / 2], n = RISEN[i / 2];
++    s.roll = smoothstep(.25, 2.2, n); s.om = 1.5 * s.U / s.b * mix(1.25, 1., s.roll) * smoothstep(0., .5, n); s.late = smoothstep(30., 80., t); s.W = s.U * (1.3 - .15 * smoothstep(22., 60., t)); s.rs = max(.18 * s.a, .5 * min(s.a, 215.)); return s;
++}
++// p: from the cloud's axis, height over the ground
++vec3 air(vec3 p, Law s) {
++    vec3 q = vec3(p.x / s.a, (p.y - s.y) / s.b, p.z / s.a), u; float r2 = dot(q.xz, q.xz), R2 = r2 + q.y * q.y; vec3 wide = vec3(s.da * q.x, s.db * q.y, s.da * q.z);
++    if (R2 < 1.) u = vec3(s.om * q.y * q.x * s.a, s.U + s.om * s.b * (1. - 2. * r2 - q.y * q.y), s.om * q.y * q.z * s.a) + wide;
++    else { float R = sqrt(R2), k = .5 * s.U / (R2 * R); u = k * (3. * q.y * q / R2 - vec3(0, 1, 0)) + wide / (R2 * R); }
++    float c = s.y - .5 * s.b, hi = .4 * s.b, deep = min(300., .5 * s.y), g0 = smoothstep(0., deep, p.y) * (1. - smoothstep(c - hi, c + hi, p.y)), g1 = smoothstep(0., deep, p.y + 20.) * (1. - smoothstep(c - hi, c + hi, p.y + 20.)), dg = (g1 - g0) / 20.;
++    for (int k = 0; k < 2; k++) { float rr = k == 0 ? 1.5 * s.rs : .55 * s.a, W = k == 0 ? s.W - WAKE * s.U : WAKE * s.U, e = dot(p.xz, p.xz) / (rr * rr), f = (1. - exp(-e)) / max(e, 1e-4); u += vec3(-.5 * p.x * W * dg * f, W * g0 * exp(-e), -.5 * p.z * W * dg * f); }
++    return u;
++}
++vec3 hash3(float n) { return fract(sin(vec3(n, n + 17.3, n + 41.9)) * vec3(43758.5453, 22578.1459, 19642.3490)); }
++// e: the cell's size, m. The eddies at a place, m/s: each rides the known flow from its birth on, so its place in the pattern is where that air was then, in the measure of the cloud (the flow stands still there).
++vec3 stir(vec3 p, Law s, int i, float e) {
++    vec3 q = vec3(p.x / s.a, (p.y - s.y) / s.b, p.z / s.a); float R = length(q), r2 = dot(p.xz, p.xz) / (s.rs * s.rs), wake = 1. - smoothstep(-.6, .2, q.y);
++    float born = smoothstep(.2, 1., RISEN[i]), cap = STIRS.x * s.U * born * mix(smoothstep(.45, .9, R), 1., born) * (1. - smoothstep(.8, 1.1, R)), stem = STIRS.y * (1. + .7 * s.late) * s.W * exp(-r2 / 9.) * (1. - smoothstep(-1.1, -.7, q.y)) * smoothstep(0., 200., p.y);
++    if (cap + stem < .2) return vec3(0);
++    const int N = 10; float all = WIDEST / STIRS.x, step_ = all / float(N); vec3 way[N + 1]; way[0] = q;
++    for (int k = 0; k < N; k++) { vec3 x = way[k] * vec3(s.a, s.b, s.a) + vec3(0, s.y, 0), v = (air(x, s) - vec3(0, s.U, 0) - vec3(s.da, s.db, s.da) * way[k]) / vec3(s.a, s.b, s.a) * (s.a / s.U); way[k + 1] = way[k] - step_ * clamp(v, -4., 4.); }
++    vec3 u = vec3(0); float wide = 2.5 * s.rs;
++    for (int m = 0; m < 6; m++) {
++        float l = WIDEST * s.a * exp2(-float(m)); if (l < 4. * e) break; float g = (cap + stem * pow(WIDEST * s.a / wide, .3333) * (1. - smoothstep(wide, 1.6 * wide, l))) * exp2(-float(m) / 3.), rate = exp2(float(m) * .6667) / all;
++        for (int k = 0; k < 2; k++) {
++            float ph = RISEN[i] * rate + .5 * float(k), f = fract(ph), j = f / rate / step_; int j0 = min(int(j), N - 1); vec3 x = mix(way[j0], way[j0 + 1], j - float(j0));
++            u += textureLod(SWIRL, x * vec3(1, s.b / s.a, 1) * (7.5 / (64. * l / s.a)) + hash3(floor(ph) * 7.1 + float(2 * m + k) * 13.7 + TURNS[i] * 3.), 0.).xyz * g * sin(3.14159 * f);
++        }
++    }
++    return u;
++}
++// How firmly the air at a place is held to it, and that air less the world's wind.
++vec4 given(vec3 x, int i, vec3 eddy) {
++    Law s = law(i); vec3 p = vec3(x.x - ROLL[i].x, x.y - WIND.y, x.z - ROLL[i].z); float low = clamp(p.y / max(s.y, 1.), 0., 1.); vec2 ax = ROLL[i].xz * (low - 1.); p.xz -= ax * 0.;
++    float r = length(p.xz) / s.a, held = (1. - smoothstep(1.8, 2.6, r)) * (1. - smoothstep(s.y + 2. * s.b, s.y + 3. * s.b, p.y)) * smoothstep(0., .02, RISEN[i / 2]); if (held <= 0.) return vec4(0);
++    return vec4(air(p, s) + eddy, (1. - exp(-GIVEN * DT)) * held);
++}
