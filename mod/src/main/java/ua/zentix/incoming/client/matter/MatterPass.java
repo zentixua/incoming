@@ -69,11 +69,12 @@ public final class MatterPass {
      * @param exposure the eye's adaptation, for fires ({@link FarView#exposure()}); the sun and the sky come adapted
      * @param far   colour of the world's fog: what distance fades to
      * @param fog   that fog's reach where it is thick ({@code FxFrame.Fog#thick})
+     * @param edge  the same where it only closes the edge of the drawn land ({@link ua.zentix.scene.view.SceneDepth#edge})
      */
-    public static void draw(ClientLevel level, int scene, int glass, int pall, Matrix4f viewProjection, Vec3 eye, float partial, double exposure, float[] far, float[] fog) {
+    public static void draw(ClientLevel level, int scene, int glass, int pall, Matrix4f viewProjection, Vec3 eye, float partial, double exposure, float[] far, float[] fog, float[] edge) {
         var target = Minecraft.getInstance().getMainRenderTarget(); MatterPass.far = far; MatterPass.exposure = exposure;
         if (pall != 0) NukeBall.places(eye, partial, PLACES);
-        MatterGame.MATTER.draw(view, new Matter.Frame(level, eye, partial, viewProjection, FxViews.width(target.width), FxViews.height(target.height), !FxViews.secondary(), exposure, scene, glass, pall, PLACES, OwnLight.take(), fog));
+        MatterGame.MATTER.draw(view, new Matter.Frame(level, eye, partial, viewProjection, FxViews.width(target.width), FxViews.height(target.height), !FxViews.secondary(), exposure, scene, glass, pall, PLACES, OwnLight.take(), fog, edge));
     }
 
     /** The matter in front of a depth to the layer's quads ({@code matter_front.glsl}); call before the program draws. */

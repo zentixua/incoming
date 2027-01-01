@@ -346,6 +346,13 @@ public final class MatterEngine {
     /** What every program of the engine knows about the grid. */
     private void constants(MatterGl.Program q) { constants(q, grid.deep); }
 
+    private float[] edge = new float[3];
+    /** From so far into its band, where it hides two hundredths of the land, rays go on. */
+    private static final float PASSES = .083f;
+
+    /** The fog that closes the edge of the drawn land in the view to be drawn: start and end, m, 1 for an upright drum; end 0: none. */
+    void edge(float[] fog) { if (!java.util.Arrays.equals(edge, fog)) { edge = fog.clone(); picture.constants(); } }
+
     /** The same for a program of the picture. */
     void pictured(MatterGl.Program q) { constants(q, drawn); }
 
@@ -355,7 +362,7 @@ public final class MatterEngine {
             cell[3 * l] = cell[3 * l + 2] = MatterGrid.ACROSS[l]; cell[3 * l + 1] = MatterGrid.UP[l];
             ratio[3 * l] = ratio[3 * l + 2] = 2; ratio[3 * l + 1] = MatterGrid.ratioUp(l);
         }
-        q.use(); GL20C.glUniform3fv(q.at("CELL"), cell); GL20C.glUniform3fv(q.at("RAT"), ratio); q.i("TOP", deep - 1); q.f("REACH", reach()); q.f3("SZ", ax * PAD, ay * PAD, az * PAD);
+        q.use(); GL20C.glUniform3fv(q.at("CELL"), cell); GL20C.glUniform3fv(q.at("RAT"), ratio); q.i("TOP", deep - 1); q.f("REACH", reach()); q.f4("CLOSES", edge[1] > 0 ? edge[0] : 1e30f, edge[1] > 0 ? edge[1] : 2e30f, edge[2], edge[1] > 0 ? edge[0] + PASSES * (edge[1] - edge[0]) : 1e30f); q.f3("SZ", ax * PAD, ay * PAD, az * PAD);
     }
 
     /** Frees everything on the GPU, and lets go of the blocks it asked for: another engine may go on with the same provider. */

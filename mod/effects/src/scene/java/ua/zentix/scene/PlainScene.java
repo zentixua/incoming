@@ -161,7 +161,7 @@ final class PlainScene implements Surroundings, Scene.Host {
         SceneDepth.bindLayer();
         try {
             matter.draw(view, new Matter.Frame(mc.level, eye.at(), partial, eye.camera(),
-                    width, height, own, Sight.exposure(WorldLight.ambient(mc.level, partial), 0), distance, SceneDepth.see() ? SceneDepth.glass() : 0, 0, new float[32], OwnLight.take(), thick));
+                    width, height, own, Sight.exposure(WorldLight.ambient(mc.level, partial), 0), distance, SceneDepth.see() ? SceneDepth.glass() : 0, 0, new float[32], OwnLight.take(), thick, SceneDepth.edge(fog.start, fog.end, fog.drum, world)));
         } finally {
             SceneDepth.unbindLayer();
             // the pass leaves depth writes off, and the game clears the depth for the hand next

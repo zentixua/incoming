@@ -132,7 +132,7 @@ public final class MatterLab {
     /** The world's distances are drawn from another place within their pixel each frame, this many pixels wide, as under a shader pack that smooths its edges over time ({@code -Dlab.sway=1}). */
     private static final float SWAY = Float.parseFloat(System.getProperty("lab.sway", "0"));
 
-    /** The land ends so many m off along the view, as the terrain a game draws, and past nine tenths of that has the sky's colour; 0: nowhere. {@link #blind}: the same land, but the matter is told of no world at all. */
+    /** The land ends so many m off, as the terrain a game draws, and over the last tenth of that goes over to the sky's colour in its fog, of which the matter is told; 0: nowhere. {@link #blind}: the same land, but the matter is told of no world at all. */
     float ends; boolean blind;
 
     /** One frame of a camera (eye, target, field of view) after the camera {@code was}; the picture only if asked for. */
@@ -142,6 +142,7 @@ public final class MatterLab {
         scene(0, ex, ey, ez, SWAY == 0 ? r : new Matrix4f().translation(SWAY * (Math.floorMod(n * 5, 8) / 4f - .875f) / width, SWAY * (Math.floorMod(n * 3, 8) / 4f - .875f) / height, 0).mul(clip(c)).invert().get(new float[16]));
         if (flat > 0) { float[] d = new float[width * height]; java.util.Arrays.fill(d, flat); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, dist); GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, 0, width, height, GL11C.GL_RED, GL11C.GL_FLOAT, d); }
         if (was == null || relight) engine.picture.shine(light.to[0], light.to[1], light.to[2], ball == null ? lamps : List.of(ball));
+        engine.edge(new float[]{.9f * ends, blind ? 0 : ends, 1});
         engine.picture.draw(new MatterPicture.View(ex, ey, ez, r, before, (float) (2 * Math.tan(Math.toRadians(c[6] / 2)) / (height / 2.)), light.sun, light.sky, new float[]{.62f, .5f, .37f},
                 new float[]{haze, .2f * haze, 0, 1 / 1200f}, light.horizon, null, 1, new float[3], seconds, n), new MatterPicture.Behind(dist, 0, 0, 0, new MatterPicture.Open(open, world.x0, world.floor, world.z0, 0, 0, 0, 1), among, places, null), screen);
         if (flat > 0) return null;
