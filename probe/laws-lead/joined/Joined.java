@@ -131,10 +131,10 @@ public final class Joined {
     private void goes(int i, Room air, double speed, int sides, int[] node, int b) {
         broken[i] = true;
         if (air == null || speed <= 0) return;
-        double j = .5 * s.stuff[i].mass() * speed * speed;
-        if (sides == 0) air.pays(-1, j);
-        for (int k = 0; k < 6; k++) if ((sides >> k & 1) != 0) air.pays(node[6 * b + k], j / Integer.bitCount(sides));
-        paid += j;
+        // no more than the air there has: what it cannot pay the piece does not get, and flies the slower
+        double j = .5 * s.stuff[i].mass() * speed * speed / Math.max(1, Integer.bitCount(sides));
+        if (sides == 0) { air.pays(-1, j); paid += j; }
+        for (int k = 0; k < 6; k++) if ((sides >> k & 1) != 0) { double q = Math.min(j, air.can(node[6 * b + k])); air.pays(node[6 * b + k], q); paid += q; }
     }
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }
     private boolean solid(int x, int y, int z) { if (y < 0) return true; int i = s.at(x, y, z); return i >= 0 && !broken[i] && s.stuff[i].solid(); }

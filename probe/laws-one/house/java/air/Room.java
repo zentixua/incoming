@@ -45,6 +45,8 @@ public final class Room {
     public double over(int node) { return node < 0 ? 0 : f.p[node] - Flow.P0; }
     /** Work done by a piece of air on what it presses, taken from it. */
     public void pays(int node, double joules) { if (node < 0) f.outEnergy -= joules; else f.energy[node] -= joules; }
+    /** What a piece of air can give: half of what it has; the open air, as much as is asked. */
+    public double can(int node) { return node < 0 ? Double.MAX_VALUE : .5 * f.energy[node]; }
     public void on(double dt) { f.tick(dt, 1, 10); }
     /** Energy of the air here, of its motion, and what the open air has got, J. */
     public double energy() { double e = f.outEnergy; for (double v : f.energy) e += v; return e + f.motion(); }
