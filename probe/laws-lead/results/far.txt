@@ -1,0 +1,8 @@
+wooden house, 2.0 kg, 2 to 16 off: [7, 7, 6, 6, 6, 6, 6, 5]
+wooden house, 2.0 kg, 2 to 16 off, a fence post beside: [7, 7, 6, 6, 6, 6, 6, 5]
+brick house, 2.0 kg, 2 to 16 off: [7, 7, 6, 6, 6, 6, 6, 5]
+brick house, 2.0 kg, 2 to 16 off, a fence post beside: [7, 7, 6, 6, 6, 6, 6, 5]
+wooden house, 5.0 kg, 2 to 16 off: [16, 12, 10, 8, 6, 6, 6, 6]
+wooden house, 5.0 kg, 2 to 16 off, a fence post beside: [16, 12, 10, 8, 6, 6, 6, 6]
+brick house, 5.0 kg, 2 to 16 off: [14, 11, 10, 8, 6, 6, 6, 6]
+brick house, 5.0 kg, 2 to 16 off, a fence post beside: [14, 11, 10, 8, 6, 6, 6, 6]
