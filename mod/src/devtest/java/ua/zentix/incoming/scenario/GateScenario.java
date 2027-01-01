@@ -31,12 +31,14 @@ final class GateScenario {
 
     GateScenario(boolean alpha) {
         this.alpha = alpha;
-        if (alpha) alpha();
+        if ("build".equals(System.getenv("INCOMING_GATE"))) built();
+        else if (alpha) alpha();
         else {
             if (System.getenv("INCOMING_GATE") == null) at(45, this::leave);
             for (int t = 80; t <= 170; t += 30) shot(t);
             at(180, this::finish);
         }
+        steps.sort(java.util.Comparator.comparingDouble(Step::at));
         NeoForge.EVENT_BUS.addListener(this::tick);
     }
 
@@ -74,6 +76,75 @@ final class GateScenario {
         at(138, this::leave);
         for (int t : new int[]{152, 160, 172}) shot(t);
         at(176, this::finish);
+    }
+
+    private static final String[] KINDS = {"stone", "granite", "diorite", "andesite", "oak_planks", "birch_planks", "glowstone", "sea_lantern", "sand", "gravel", "gold_block", "iron_block", "white_wool", "red_wool", "blue_wool",
+            "green_wool", "bookshelf", "obsidian", "ice", "netherrack", "clay", "pumpkin", "melon", "hay_block", "nether_bricks", "quartz_block", "prismarine", "purpur_block", "terracotta", "packed_ice"};
+
+    private void tower() {
+        for (int s = 0; s < 9; s++) {
+            int y = -60 + 4 * s;
+            for (int z : new int[]{0, 12}) fill(0, y, z, 32, y + 2, z, "bricks");
+            for (int x = 0; x < 33; x += 8) fill(x, y, 0, x, y + 2, 12, "bricks");
+            fill(0, y + 3, 0, 32, y + 3, 12, "smooth_stone");
+        }
+    }
+    private void blow() { for (int x = 1; x < 32; x += 8) fill(x, -60, 5, x + 6, -59, 7, "tnt"); send("summon tnt 4 -58 6 {fuse:10}"); }
+
+    /** A tower falls, blocks of 30 kinds come into its place while it goes, both players build there, leave, come back; then it falls again beside 15 kt. */
+    private void built() {
+        int cx = alpha ? 8 : 24;
+        if (alpha) {
+            cmd(0, "gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gamerule randomTickSpeed 0", "time set noon", "gamemode spectator @a", "tp @a 16 -44 62 180 8");
+            at(3, this::tower);
+            at(10, this::blow);
+            for (int i = 0; i < KINDS.length; i++) { int k = i; at(11 + .5 * i, () -> send("setblock " + (1 + k) + " " + (-58 + k) + " 3 " + KINDS[k])); }
+            at(40, () -> { fill(6, -41, 4, 10, -41, 8, "glass"); fill(22, -41, 4, 26, -41, 8, "glass"); });
+            cmd(42, "gamemode creative @a", "tp Alpha 8.5 -40 6.5 180 20", "tp Bravo 24.5 -40 6.5 180 20");
+        }
+        for (int t : new int[]{12, 14, 17, 23, 32}) shot(t);
+        for (int i = 0; i < 24; i++) {
+            int c = i < 12 ? i : i + 1, x = cx - 2 + c % 5, z = 4 + c / 5; String kind = KINDS[alpha ? i : KINDS.length - 1 - i];
+            at(50 + .6 * i, () -> place(new net.minecraft.core.BlockPos(x, -41, z), kind));
+        }
+        shot(66);
+        at(68, () -> state("built"));
+        if (alpha) cmd(69, "gamemode spectator @a", "tp @a 16 -44 62 180 8");
+        shot(74);
+        at(76, () -> state("seen from afar"));
+        at(alpha ? 78 : 82, this::leave);
+        shot(110);
+        at(112, () -> state("entered anew"));
+        if (alpha) { at(118, this::tower); at(126, this::blow); cmd(127, "incoming nuke now at 16 -60 -600 15 ground"); }
+        for (int t : new int[]{128, 130, 133, 138, 145, 155}) shot(t);
+        at(160, () -> state("after 15 kt, early"));
+        at(175, () -> state("after 15 kt"));
+        at(alpha ? 178 : 180, this::leave);
+        at(215, () -> state("entered anew after 15 kt"));
+        shot(216);
+        at(alpha ? 220 : 218, this::finish);
+    }
+
+    private void place(net.minecraft.core.BlockPos on, String kind) {
+        Minecraft mc = Minecraft.getInstance(); var inv = mc.player.getInventory();
+        var stack = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(kind)));
+        inv.setItem(inv.selected, stack);
+        mc.gameMode.handleCreativeModeItemAdd(stack, 36 + inv.selected);
+        var how = mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(on).add(0, .5, 0), net.minecraft.core.Direction.UP, on, false));
+        if (!how.consumesAction()) Incoming.LOG.info("SCENARIO gate not placed {} on {}: {}", kind, on, how);
+    }
+
+    /** What this client has in the place of the tower: blocks, kinds, light, and places under the open sky that are dark. */
+    private void state(String when) {
+        var level = Minecraft.getInstance().level; int n = 0, dark = 0; long hash = 0, light = 0; var at = new StringBuilder(); var kinds = new java.util.HashSet<net.minecraft.world.level.block.Block>();
+        for (var p : net.minecraft.core.BlockPos.betweenClosed(-30, -62, -25, 62, -15, 37)) {
+            var b = level.getBlockState(p);
+            int sky = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, p), lamp = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p);
+            if (!b.isAir()) { n++; kinds.add(b.getBlock()); hash = hash * 31 + p.asLong() * 17 + b.toString().hashCode(); }
+            light = light * 31 + sky * 16 + lamp;
+            if (b.isAir() && sky < 15 && p.getY() >= level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ()) && dark++ < 30) at.append(' ').append(p.toShortString().replace(" ", "")).append('=').append(sky);
+        }
+        Incoming.LOG.info("SCENARIO gate state {}: {} blocks {} kinds {} light {} dark under the sky {}{}", when, n, kinds.size(), Long.toHexString(hash), Long.toHexString(light), dark, at);
     }
 
     private void at(double t, Runnable r) { steps.add(new Step(t, r)); }
