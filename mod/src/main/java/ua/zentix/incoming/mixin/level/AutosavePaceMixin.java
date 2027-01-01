@@ -17,7 +17,7 @@ import ua.zentix.incoming.work.WorkScheduler;
 
 /**
  * While our strikes and waves have work to do, vanilla saves changed chunks only until the part of the tick that is theirs begins
- * ({@code performance.work_ms_per_tick} before its end). One chunk a tick it saves in any case where there have been strikes, on a server that runs behind too.
+ * ({@code performance.work_ms_per_tick} before its end). One chunk a tick it saves in any case in a world that has seen an order of ours since it was loaded, on a server that runs behind too.
  * <p>
  * Why it is ours: vanilla saves changed chunks, up to twenty a tick, with all the time left in it, and the entities of the world, the listeners after it
  * and our own queues come behind. A nuclear wave changes hundreds a second in view, each takes milliseconds to write down, so every tick of the first
@@ -43,7 +43,7 @@ public abstract class AutosavePaceMixin {
     @Unique
     private int incoming$savedAt = -1;
 
-    /** The third time it asks is before every chunk it looks at to save. */
+    /** The third place it asks at is the loop that saves; the two before it unload. */
     @WrapOperation(method = "processUnloads", at = @At(value = "INVOKE", target = "Ljava/util/function/BooleanSupplier;getAsBoolean()Z", ordinal = 2))
     private boolean incoming$oneAnyway(BooleanSupplier time, Operation<Boolean> has) {
         return has.call(time) || incoming$savedAt != level.getServer().getTickCount() && level.hasData(ModAttachments.STRIKE_WORLD);

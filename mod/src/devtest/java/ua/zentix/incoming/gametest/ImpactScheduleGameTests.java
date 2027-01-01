@@ -221,7 +221,7 @@ public final class ImpactScheduleGameTests {
         for (var holder : map.getChunks()) if (chunks.size() < 8 && holder.getTickingChunk() != null) chunks.add(holder.getTickingChunk());
         h.assertTrue(chunks.size() == 8, "chunks in memory: " + chunks.size());
         Runnable quiet = () -> {
-            for (var holder : map.getChunks()) if (holder.getTickingChunk() != null) holder.getTickingChunk().setUnsaved(false);
+            for (var holder : map.getChunks()) if (holder.getLatestChunk() != null) holder.getLatestChunk().setUnsaved(false);
         };
         // the tick's own pass has time here and would be the one that saves: it finds nothing
         h.runAfterDelay(5, quiet);
