@@ -33,7 +33,7 @@ final class Yard {
         for (int k = 0; k < 2; k++) for (int y = 0; y < yard.length; y++) System.out.printf("%-6s house of 510, charge 2 outside, %-22s 1, 5, 19 kg: %s%n", k == 0 ? "wooden" : "brick", yard[y], Arrays.toString(Arrays.copyOfRange(got, 15 * k + 3 * y, 15 * k + 3 * y + 3)));
         int[] far = IntStream.rangeClosed(1, 12).parallel().map(d -> { Town t = house(0); return lost(t, new int[]{5, 0, -d}, 5, Trial.blocks(t).stream().map(p -> Town.key(p[0], p[1], p[2])).collect(Collectors.toSet())); }).toArray();
         System.out.println("wooden house, 5 kg, 1 to 12 blocks from its wall: " + Arrays.toString(far));
-        int[] in = IntStream.rangeClosed(-3, 3).parallel().map(d -> { Town t = house(0).box(4, 0, -3, 8, 0, -1, Stuff.AIR); t.box(3, 3, -3, 8, 3, -1, Stuffs.BOARDS).box(3, 0, -3, 3, 2, -3, Stuffs.LOG).box(8, 0, -3, 8, 2, -3, Stuffs.LOG); return lost(t, new int[]{5, 0, -3 + d}, 5, Trial.blocks(house(0)).stream().map(p -> Town.key(p[0], p[1], p[2])).collect(Collectors.toSet())); }).toArray();
-        System.out.println("the same with a porch of 3, charge from 3 before its edge to 3 past it: " + Arrays.toString(in));
+        int[] in = IntStream.rangeClosed(-3, 2).parallel().map(d -> { Town t = house(0).box(4, 0, -3, 8, 0, -1, Stuff.AIR); t.box(3, 3, -3, 8, 3, -1, Stuffs.BOARDS).box(3, 0, -3, 3, 2, -3, Stuffs.LOG).box(8, 0, -3, 8, 2, -3, Stuffs.LOG); return lost(t, new int[]{5, 0, -3 + d}, 5, Trial.blocks(house(0)).stream().map(p -> Town.key(p[0], p[1], p[2])).collect(Collectors.toSet())); }).toArray();
+        System.out.println("the same with a porch of 3, charge from 3 before its edge to 2 past it: " + Arrays.toString(in));
     }
 }

@@ -19,9 +19,12 @@ public final class Joined {
     final Stand s;
     final boolean[] broken;
     final Stand.Push px, pz;
+    /** What the front brings to each face: peak, how long, when. With the blocks it is all an answer hangs on. */
+    final double[] peak, lasts, comes;
     /** Sums beside it: J given, J paid for what flies, J the air has over what it had. */
     double given, paid, after, end;
     int byFront;
+    long steps, rounds, rounds2;
 
     Joined(Town t, Stand s, int[] charge, double kg, double fine) {
         this.t = t; this.s = s; c = charge; this.kg = kg;
@@ -48,7 +51,8 @@ public final class Joined {
         OneFront front = new OneFront(land, 0, 0, 0, wave, 60);
 // what the front takes on its way says only how much of it goes on; whether a wall is lost is asked once, here, by all the push it has had
         front.field((x, y, z, r) -> { if (s.at(x + c[0], y + c[1], z + c[2]) >= 0) byFront++; });
-        double[] peak = new double[6 * n], lasts = new double[6 * n], comes = new double[6 * n], had = new double[6 * n], most = new double[6 * n], owed = new double[6 * n], asked = new double[6 * n];
+        peak = new double[6 * n]; lasts = new double[6 * n]; comes = new double[6 * n];
+        double[] had = new double[6 * n], most = new double[6 * n], owed = new double[6 * n], asked = new double[6 * n];
         double last = 0;
         for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) {
             int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2];
@@ -62,6 +66,7 @@ public final class Joined {
             comes[o] = whole(arrives(wave, r), 1e6);
             last = Math.max(last, comes[o] + lasts[o]);
         }
+        if (fine == 0) return;
         // the front's curve has in it what the gas does in the open; the air gives only what the walls add to that: the same charge is worked twice on one grid, among the walls and on bare ground, and the second is taken off. So no rule
         // says what is "inside", and where nothing shuts the gas in the difference is nothing by itself. Past NEAR it is not worked, for what a wall adds there is next to nothing (Yard)
         double far = Math.sqrt(sq(c[0], lo[0], hi[0]) + sq(c[2], lo[1], hi[2]) + sq(c[1], 0, hi[1])), cube = Math.cbrt(kg);
@@ -72,6 +77,7 @@ public final class Joined {
         Bare bare = roof ? Bare.of(kg, c[1], fine) : null;
         double burns = 0;
         if (air != null) {
+            air.fine = fine;
             if (RIM) air.from(c[0] + .5, c[1] + .5, c[2] + .5);
             air.give(air.at(c[0], c[1], c[2]), kg * HEAT, kg);
             given = kg * HEAT;
@@ -123,6 +129,7 @@ public final class Joined {
             if (now > last && now > burns && top < CALM) break;
         }
         end = now;
+        if (air != null) { steps = air.steps; rounds = air.rounds; rounds2 = air.rounds2; }
         for (int i = 0; i < n; i++) broken[i] |= given0[i];
         if (air != null) { after = air.energy(); }
         for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) if (had[6 * i + k] > 0 && k / 2 != 1) {
@@ -135,8 +142,8 @@ public final class Joined {
     }
 
     /** A share of the time gone by since the charge went off: what presses changes the slower the later it is. */
-    static double step(double now, double fine) { return fine * Math.clamp(now * SHARE, 2.5e-5, 1e-3); }
-    static final double SHARE = Double.parseDouble(System.getProperty("share", ".005"));
+    static double step(double now, double fine) { return fine * Math.clamp(now * SHARE, FIRST, LAST); }
+    static double SHARE = Double.parseDouble(System.getProperty("share", ".01")), FIRST = Double.parseDouble(System.getProperty("first", "1e-4")), LAST = Double.parseDouble(System.getProperty("last", "2e-3"));
 
     /** The gas of a charge on bare ground, on the grid and in the steps of the building's: worked once for a weight and a height and kept, an eighth of it, for the rest is the same turned. */
     static final class Bare {
@@ -150,6 +157,7 @@ public final class Joined {
             OneFront.Wave w = OneFront.Wave.tnt(kg);
             double till = arrives(w, wide) + Math.E * w.impulse(wide) / w.peak(wide), burns = 4.5 * 12 / 450, now = 0;
             Gas r = new Gas((a, b, c) -> b < 0, -wide, -1, -wide, wide + 1, high + 1, wide + 1);
+            r.fine = fine;
             if (RIM) r.from(.5, y + .5, .5);
             r.give(r.at(0, y, 0), kg * HEAT, kg);
             double most = 1e9;
@@ -207,7 +215,7 @@ public final class Joined {
             double one = (System.nanoTime() - z) / 1e9;
             int by = 0; for (boolean q : j.broken) if (q) by++;
             s.blow(j.broken, j.px, j.pz);
-            System.out.printf(Locale.ROOT, "%-8s %4.0f kg: the front passes %d walls, lost to push %d, lost %d of %d, in the other half %d; %.2f s of play in %.2f s; heat given %.3f MJ, of it thrown %.3f; what is missing %.1e of it%n", h[0], kg, j.byFront, by, s.lost(), s.n, java.util.stream.IntStream.range(0, s.n).filter(i -> !s.here[i] && s.x[i] > 8).count(), j.end, one, j.given / 1e6, j.paid / 1e6, (j.given - j.paid - j.after) / j.given);
+            System.out.printf(Locale.ROOT, "%-8s %4.0f kg: the front passes %d walls, lost to push %d, lost %d of %d, in the other half %d; %.2f s of play in %.2f s; heat given %.3f MJ, of it thrown %.3f; what is missing %.1e of it; %d steps, %d rounds and %d%n", h[0], kg, j.byFront, by, s.lost(), s.n, java.util.stream.IntStream.range(0, s.n).filter(i -> !s.here[i] && s.x[i] > 8).count(), j.end, one, j.given / 1e6, j.paid / 1e6, (j.given - j.paid - j.after) / j.given, j.steps, j.rounds, j.rounds2);
         }
     }
 }

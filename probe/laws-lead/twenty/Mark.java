@@ -118,7 +118,7 @@ final class Mark {
         if (every || part.contains("blast")) sweep("Blast, 1 to 19 kg", sc, x, Math.log(19) / N, 0, part.contains("fine") || every, every || part.contains("rough"), true);
         List<Scene> four = List.of(sc.get(0), sc.get(4), sc.get(8), sc.get(12));
         if (every || part.contains("mined")) { double[][] y = new double[4][12]; for (int s = 0; s < 4; s++) for (int i = 0; i < 12; i++) y[s][i] = 1 + Math.round(i * (four.get(s).row[0] - 2) / 11.); sweep("Mined, all walls of the ground floor from its left end wall on", four, y, 1 / 12., 1, true, false, false); }
-        if (every || part.contains("shake")) { double[][] y = new double[4][12]; for (double[] v : y) { double u = r.nextDouble(); for (int i = 0; i < 12; i++) v[i] = .1 * Math.pow(6, (i + u) / 12); } try { sweep("Shaken, 0.1 to 0.6 g", four, y, Math.log(6) / 12, 2, true, true, false); } catch (UnsupportedOperationException e) { System.out.println("\nShaken: cannot be said"); } }
+        if (every || part.contains("shake")) { double[][] y = new double[4][12]; for (double[] v : y) { double u = r.nextDouble(); for (int i = 0; i < 12; i++) v[i] = .1 * Math.pow(30, (i + u) / 12); } try { sweep("Shaken, 0.1 to 3 g", four, y, Math.log(30) / 12, 2, true, true, false); } catch (UnsupportedOperationException e) { System.out.println("\nShaken: cannot be said"); } }
         if (every || part.contains("turns") || part.contains("same")) {
             // at the charge beside the largest jump
             List<Supplier<String>> jobs = new ArrayList<>();

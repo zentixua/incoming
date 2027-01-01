@@ -13,8 +13,8 @@ final class Ahead {
     record Change(double when, int[] at, Stuff to) {}
     static final int[][] PLACE = {{-12, 4}, {4, 5}, {-13, -12}, {5, -13}, {16, 3}, {-25, 2}};
     static final int[] CHARGE = {0, 0, 0};
-    /** Seconds of a worker for a block of a house: 2 to 4.5 s for some 850 (proof.md, [house]). */
-    static final double PRICE = 4e-3;
+    /** Seconds of a worker for a block of a house: 1.1 to 3.2 s for some 850 (results/joined-houses.txt). */
+    static final double PRICE = 2.5e-3;
 
     static Town street() {
         Town t = new Town();
@@ -31,21 +31,20 @@ final class Ahead {
 
     static String name(Town t, int h, double kg) {
         List<int[]> at = house(t, h);
-        House b;
-        synchronized (House.class) { b = new House(t, at, CHARGE, kg, .8); }
+        int[][] c = Run.columns(at);
+        Joined b = new Joined(t, new Stand(t, c[0], c[1], c[2]), CHARGE, kg, 0);
         StringBuilder s = new StringBuilder(h + "");
         for (int[] p : Quick.sorted(at)) s.append(p[0]).append(',').append(p[1]).append(',').append(p[2]).append(t.at(p[0], p[1], p[2]).name());
         // the order of blocks inside an answer is its own, so the numbers by block and face can be laid side by side
-        s.append(Arrays.toString(b.peak)).append(Arrays.toString(b.lasts)).append(Arrays.toString(b.comes)).append(b.due).append(b.burns);
+        s.append(Arrays.toString(b.peak)).append(Arrays.toString(b.lasts)).append(Arrays.toString(b.comes));
         try { return new java.math.BigInteger(1, java.security.MessageDigest.getInstance("SHA-256").digest(s.toString().getBytes())).toString(36); } catch (java.security.GeneralSecurityException e) { throw new IllegalStateException(e); }
     }
-    static Set<Long> work(Town t, int h, double kg) { return House.of(t, house(t, h), CHARGE, kg, 1, null).stream().map(p -> Town.key(p.get(0), p.get(1), p.get(2))).collect(Collectors.toSet()); }
+    static Set<Long> work(Town t, int h, double kg) { return Joined.lost(t, house(t, h), null, CHARGE, kg, 0, 1).stream().map(p -> Town.key(p[0], p[1], p[2])).collect(Collectors.toSet()); }
 
     static Town land(Town first, List<Change> c, double until) { Town t = first(); for (Change q : c) if (q.when <= until) t.set(q.at[0], q.at[1], q.at[2], q.to); return t; }
     static Town first() { return street(); }
 
     public static void main(String[] a) {
-        Solid.strength = .4;
         int many = Integer.parseInt(a[0]);
         double kg = Double.parseDouble(a[1]), T = 200;
         double[] warn = {0, 1, 4, 10, 30, 60};

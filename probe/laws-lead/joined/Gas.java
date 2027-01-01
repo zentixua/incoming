@@ -20,6 +20,10 @@ public final class Gas {
     final float[][] e, mass, smoke, air;
     /** By way and layer, of the face to the next block: whether it is open, the speed in it, its energy of motion. */
     final float[][][] open = new float[3][][], u = new float[3][][], motion = new float[3][][];
+    /** How much of a step's pressure and speed is that of its end. At 1 a step damps every swing of a room's air, and a tall tower's loss crept up by a tenth as the steps were halved; at a half nothing is damped, not even what a step makes up
+     * itself. After Crank and Nicolson 1947, with the usual lean to the end. */
+    static float LATE = Float.parseFloat(System.getProperty("late", ".55"));
+    private final float[][][] old = new float[3][][], go = new float[3][][];
     private final float[][][] un = new float[3][][], coef = new float[3][][], face = new float[3][][], cf = new float[3][][], cd = new float[3][][], flux = new float[3][][], up = new float[3][][], down = new float[3][][];
     private final float[][] inner, x, r, d, q, diag, inv, rhs, now, in, out, snd;
     private final float[] s0, s1, t0, t1, t2, t3, t4, one, none;
@@ -35,7 +39,7 @@ public final class Gas {
         n = nx * nz;
         e = f(); mass = f(); smoke = f(); air = f(); inner = f(); x = f(); r = f(); d = f(); q = f(); diag = f(); inv = f(); rhs = f(); now = f(); in = f(); out = f(); snd = f();
         for (float[] m : mass) Arrays.fill(m, RHO0);
-        for (int k = 0; k < 3; k++) { open[k] = f(); u[k] = f(); motion[k] = f(); un[k] = f(); coef[k] = f(); face[k] = f(); cf[k] = f(); cd[k] = f(); flux[k] = f(); up[k] = f(); down[k] = f(); }
+        for (int k = 0; k < 3; k++) { old[k] = f(); go[k] = f(); open[k] = f(); u[k] = f(); motion[k] = f(); un[k] = f(); coef[k] = f(); face[k] = f(); cf[k] = f(); cd[k] = f(); flux[k] = f(); up[k] = f(); down[k] = f(); }
         s0 = new float[n]; s1 = new float[n]; t0 = new float[n]; t1 = new float[n]; t2 = new float[n]; t3 = new float[n]; t4 = new float[n]; one = new float[n]; none = new float[n];
         Arrays.fill(one, 1);
         shape(l);
@@ -133,9 +137,10 @@ public final class Gas {
     private static float most(int n, float[] a) { float m = 0; for (int i = 0; i < n; i++) m = Math.max(m, a[i]); return m; }
 
     /** Goes on by dt in as many steps as its speed and its pressure ask for, at most ten. */
+    double fine = 1;
     public void on(double dt) {
         double left = dt;
-        int s = 0, many = 10;
+        int s = 0, many = (int) Math.ceil(10 / fine);
         while (left > 1e-9) {
             double h = s >= many - 1 ? left : Math.min(left, Math.max(dt / many, longest()));
             step((float) h);
@@ -161,7 +166,7 @@ public final class Gas {
             fast = Math.max(fast, most(n, o));
             hard = Math.max(hard, most(n, j));
         }
-        return Math.min(1 / Math.max(1e-9, fast), EMPTIES / Math.max(1e-9, hard));
+        return fine * Math.min(1 / Math.max(1e-9, fast), EMPTIES / Math.max(1e-9, hard));
     }
 
     private void step(float dt) {
@@ -184,6 +189,7 @@ public final class Gas {
             un[k][y][i] = (un[k][y][i] + (sky[m[j]] ? -1 : 1) * c * z * moved[k][j]) * f;
             coef[k][y][i] = c * f;
         } }
+        for (int k = 0; k < 3; k++) for (int y = 0; y < ny; y++) { System.arraycopy(u[k][y], 0, old[k][y], 0, n); less(n, (1 - LATE) * G1, coef[k][y], next(e, k, y, t0), e[y], un[k][y]); }
         for (int y = 0; y < ny; y++) sound(n, e[y], mass[y], snd[y]);
         for (int again = 0; again < 2; again++) {
             // the pressure air leaves with is that at the end of the step too: asked twice
@@ -194,7 +200,7 @@ public final class Gas {
             }
             for (int y = 0; y < ny; y++) { System.arraycopy(e[y], 0, rhs[y], 0, n); Arrays.fill(diag[y], 1 / G1); }
             for (int k = 0; k < 3; k++) {
-                for (int y = 0; y < ny; y++) { mul(n, face[k][y], un[k][y], now[y]); mul(n, coef[k][y], face[k][y], cf[k][y]); }
+                for (int y = 0; y < ny; y++) { blend(n, LATE, un[k][y], old[k][y], now[y]); mul(n, face[k][y], now[y], now[y]); mul(n, coef[k][y], face[k][y], cf[k][y]); scale(n, LATE * LATE, 0, cf[k][y]); }
                 for (int y = 0; y < ny; y++) {
                     float[] c = before(cf[k], k, y, t0);
                     System.arraycopy(c, 0, cd[k][y], 0, n);
@@ -204,7 +210,7 @@ public final class Gas {
             }
             solve(again > 0);
             for (int k = 0; k < 3; k++) for (int y = 0; y < ny; y++) {
-                speeds(n, un[k][y], coef[k][y], next(x, k, y, t0), x[y], u[k][y]);
+                speeds(n, LATE, un[k][y], coef[k][y], next(x, k, y, t0), x[y], u[k][y]);
                 clamp(n, snd[y], next(snd, k, y, t1), u[k][y]);
             }
         }
@@ -212,7 +218,7 @@ public final class Gas {
             float z = 1 / (1 / (RHO0 * SOUND) + dt / (RHO0 * away[k][j])), out = (sky[m[j]] ? -1 : 1) * u[k][m[j] / n][m[j] % n];
             moved[k][j] += dt * z * (out / cos[k][j] - moved[k][j]) / (RHO0 * away[k][j]);
         } }
-        for (int k = 0; k < 3; k++) for (int y = 0; y < ny; y++) mul(n, face[k][y], u[k][y], flux[k][y]);
+        for (int k = 0; k < 3; k++) for (int y = 0; y < ny; y++) { blend(n, LATE, u[k][y], old[k][y], go[k][y]); mul(n, face[k][y], go[k][y], flux[k][y]); }
         // a block gives at most what it has and what comes in
         for (int turn = 0; turn < 4; turn++) {
             passes();
@@ -229,7 +235,7 @@ public final class Gas {
         for (int k = 0; k < 3; k++) for (int c : rim(k)) outEnergy += sky[c] ? -flux[k][c / n][c % n] : flux[k][c / n][c % n];
         // of what a block has and gets, the share that goes by each face: of energy with the work it does, so of the air itself 1/g of that
         for (int y = 0; y < ny; y++) share(n, e[y], in[y], q[y]);
-        for (int k = 0; k < 3; k++) for (int y = 0; y < ny; y++) { source(n, u[k][y], q[y], next(q, k, y, t0), t1); mul(n, t1, flux[k][y], cf[k][y]); }
+        for (int k = 0; k < 3; k++) for (int y = 0; y < ny; y++) { source(n, go[k][y], q[y], next(q, k, y, t0), t1); mul(n, t1, flux[k][y], cf[k][y]); }
         for (int k = 0; k < 3; k++) for (int y = 0; y < ny; y++) { rest(n, before(flux[k], k, y, t1), flux[k][y], air[y], t2); add(n, t2, e[y]); }
         carry(mass, true, dt);
         carry(smoke, false, dt);
@@ -250,9 +256,9 @@ public final class Gas {
 
     private void give(int y, int i, float by) {
         for (int k = 0; k < 3; k++) {
-            if (flux[k][y][i] > 0) { flux[k][y][i] *= by; u[k][y][i] *= by; }
+            if (flux[k][y][i] > 0) { flux[k][y][i] *= by; u[k][y][i] *= by; go[k][y][i] *= by; }
             int b = k == Y ? y - 1 : y, j = k == X ? i - nz : k == Z ? i - 1 : i;
-            if (flux[k][b][j] < 0) { flux[k][b][j] *= by; u[k][b][j] *= by; }
+            if (flux[k][b][j] < 0) { flux[k][b][j] *= by; u[k][b][j] *= by; go[k][b][j] *= by; }
         }
     }
 
@@ -270,7 +276,7 @@ public final class Gas {
         // by the faces of the rim: so much of the open air as the speed brings
         for (int k = 0; k < 3; k++) for (int c : rim(k)) {
             int y = c / n, i = c % n, a = k == Y ? y + 1 : y, j = k == X ? i + nz : k == Z ? i + 1 : i;
-            float v = u[k][y][i];
+            float v = go[k][y][i];
             boolean low = sky[c];
             if (low != v >= 0) continue;
             cf[k][y][i] = 0;
@@ -375,7 +381,9 @@ public final class Gas {
     private static void sub2(int n, float[] a, float[] b, float[] to) { for (int i = 0; i < n; i++) to[i] = a[i] - b[i]; }
     private static void pays(int n, float[] air, float[] of, float[] e) { for (int i = 0; i < n; i++) e[i] = Math.max(-.95f * E0, e[i] - air[i] * of[i]) + DUST - DUST; }
     private static void clean(int n, float[] air, float rest, float least, float[] a) { for (int i = 0; i < n; i++) a[i] = air[i] * Math.max(a[i], least) + (1 - air[i]) * rest + DUST - DUST; }
-    private static void speeds(int n, float[] w, float[] c, float[] there, float[] x, float[] v) { for (int i = 0; i < n; i++) v[i] = w[i] - c[i] * (there[i] - x[i]) + DUST - DUST; }
+    private static void less(int n, float by, float[] c, float[] there, float[] here, float[] v) { for (int i = 0; i < n; i++) v[i] -= by * c[i] * (there[i] - here[i]); }
+    private static void blend(int n, float by, float[] a, float[] b, float[] to) { for (int i = 0; i < n; i++) to[i] = by * a[i] + (1 - by) * b[i]; }
+    private static void speeds(int n, float by, float[] w, float[] c, float[] there, float[] x, float[] v) { for (int i = 0; i < n; i++) v[i] = w[i] - by * c[i] * (there[i] - x[i]) + DUST - DUST; }
     private static void clamp(int n, float[] here, float[] there, float[] v) { for (int i = 0; i < n; i++) v[i] = Math.max(Math.min(v[i], here[i]), -there[i]); }
     private static void sound(int n, float[] e, float[] mass, float[] to) { for (int i = 0; i < n; i++) to[i] = (float) Math.sqrt(G * G1 * (e[i] + E0) / mass[i]); }
     private static void leaves(int n, float[] u, float[] v, float[] to) { for (int i = 0; i < n; i++) to[i] += Math.max(u[i], 0) + Math.max(-v[i], 0); }

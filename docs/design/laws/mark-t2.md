@@ -64,8 +64,12 @@ together; what cannot be refined is named, and that is a flaw. A material's numb
 **Scenes.** Four buildings by somebody other than the solver's author: a wooden and a brick house of two storeys, a stone tower, concrete flats of at least four storeys and 2000 blocks; at least one without any
 symmetry. The table of strengths is frozen before.
 - *Blast, 16:* each building with four places of the charge: middle of the ground floor, at an inner wall, an upper floor, outside 2 to 4 m from a wall. The exact block is drawn.
-- *No blast, 8:* each building (a) with a third of its ground-floor wall mined away in a row, strength of everything × 0.5 to 2; (b) whole, shaken sideways for 10 s by one recorded earthquake, peak 0.1 to 0.6 g.
+- *No blast, 8:* each building (a) with a third of its ground-floor wall mined away in a row, strength of everything × 0.5 to 2; (b) whole, shaken sideways for 10 s by one recorded earthquake, peak 0.1 to 0.6 g (now 0.1 to 3 g, see the note).
 - *Mined on, 4:* each building, the same row of wall mined in 12 nested lengths, strength × 1.
+
+**Note, 1 January 2027, written before the draw it is used in** (the fourth judge asked for it so). A shake of 0.1 to 0.6 g does not reach the limit of three of the four buildings, so those rows could not say anything about the step, and F7 failed for that and not for the
+solver. The sweep now goes from 0.1 to 3 g, δ = ln 30 / 12, so that every limit lies inside it. This makes nothing easier: rows that were "dead" are now judged by F3 to F5. That houses stand too strong a shake is a fault of the strengths, told in the foundation, and no business of this mark.
+No other line, number or scene is changed.
 
 **Sweeps.** Blast: 20 charges q_i = 19^((i + u) / 20) kg, i = 0 … 19, gaps of 16 %. No blast: 12 values in equal ratios, shifted by u in the same way. u in [0, 1) and the places are drawn for each scene **after the solver is frozen**, from a
 number nobody chose (the hash of the frozen commit). δ is the gap in the logarithm of the cause: ln 19 / 20, ln 4 / 12, ln 6 / 12.
