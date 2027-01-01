@@ -1,0 +1,17 @@
+mast of logs  3 high in the wind: 10170 Pa; by hand, strength and its weight on the edge: 9259 to 9750
+mast of logs  6 high in the wind: 2687 Pa; by hand, strength and its weight on the edge: 2315 to 2560
+mast of logs 12 high in the wind: 740 Pa; by hand, strength and its weight on the edge: 579 to 701
+mast of logs 24 high in the wind: 211 Pa; by hand, strength and its weight on the edge: 145 to 206
+mast of logs 48 high in the wind: 31 Pa; by hand, strength and its weight on the edge: 36 to 67
+free wall 17 x 6, across: 2826 Pa on every open face
+along: NaN Pa on every open face
+with ribs behind, from the front: 10301 Pa on every open face
+from behind: 6241 Pa on every open face
+along: 27004 Pa on every open face
+five storeys pushed by their own mass, bare: 0.46 g
+five storeys pushed by their own mass, stairs of blocks as braces: 0.55 g
+five storeys pushed by their own mass, walls in one bay: 0.68 g
+arm of brick that lives through the loss of its prop: 3 blocks; by hand at rest 2.8, if the load counts twice 2.0
+arm of concrete that lives through the loss of its prop: 5 blocks; by hand at rest 4.9, if the load counts twice 3.4
+arm of boards that lives through the loss of its prop: 10 blocks; by hand at rest 8.5, if the load counts twice 6.0
+arm of log that lives through the loss of its prop: 9 blocks; by hand at rest 7.5, if the load counts twice 5.3

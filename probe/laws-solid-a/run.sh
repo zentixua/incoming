@@ -11,7 +11,7 @@ if [ -z "$BUILT" ]; then
   for f in Flow Mesh World; do { echo "package air;"; cat ../laws-one/air/$f.java; } > build/src/air/$f.java; done
   cp ../laws-one/house/java/air/*.java build/src/air/
   sed "s/return .85 + .3 \* hash(x, y, z);/return 1;/" ../../mod/effects/src/destruction/java/ua/zentix/destruction/law/Break.java > build/src/Break.java
-  javac -nowarn -d build -cp "$cp" build/src/Break.java build/src/air/*.java ../laws-one/house/java/front/*.java ../../mod/effects/src/base/java/ua/zentix/base/api/Shock.java java/*.java
+  javac -nowarn -d build -cp "$cp" build/src/Break.java build/src/air/*.java ../laws-one/house/java/front/*.java ../../mod/effects/src/base/java/ua/zentix/base/api/Shock.java java/*.java ../destruction-law/gallery/java/ua/zentix/destruction/law/Names.java
 fi
 main=$1; shift
 exec java $OPT -Xmx4g -cp "build:$cp" ua.zentix.destruction.law.$main "$@"
