@@ -4,6 +4,8 @@
    concrete 23, 26, 31, 39
    boards 15, 17, 21, 26
    log 24, 27, 32, 40
+-- the longest that stands of a wall 4 high: all brick; its lowest row concrete; its highest row concrete; of one row of concrete alone
+   19, 31, 31, 23
 -- a brick wall on the middle of a floor, what was under it taken: lost, by its height 1, 4, 10, 30
    boards over 3: 0 of 45; 21 of 54; 39 of 72; 99 of 132
    boards over 5: 0 of 51; 27 of 60; 39 of 78; 99 of 138

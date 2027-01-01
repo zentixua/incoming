@@ -2,11 +2,11 @@
 
 **Пять строк для Артёма**
 
-1. Мы взяли настоящие случаи, где известно, что устояло и что упало, перенесли их в блоки и проверили закон: сошлось 32 из 49, во второй, более честной серии 9 из 15.
-2. Землетрясения, короткие балки, упавшие трубы, мосты и газ в одной комнате выходят похоже на жизнь.
-3. Плохо вот что: пол держит на себе стену любой высоты, поэтому дом, у которого выбили весь низ, кроме углов, остаётся висеть.
-4. Ещё плохо, что длинный каменный настил без средней опоры падает вместе с крайними стенами, а ветер либо не трогает дом, либо уносит его целиком.
-5. Четыре числа в таблице можно поправить сразу, и станет 36 из 49, но висящий дом числами не лечится: нужно, чтобы закон учитывал, сколько на полу стоит.
+1. Мы взяли 23 настоящих случая, где известно, что устояло и что упало, перенесли их в блоки и проверили закон: сначала сошлось 32 ответа из 49, после починки закона 36.
+2. Починка помогла: кирпичная стена без опоры теперь падает, а каменный настил без средней опоры больше не тянет за собой крайние стены.
+3. Землетрясения, упавшие трубы, мосты, арки и газ в одной комнате выходят похоже на жизнь.
+4. Ещё плохо: кирпичный дом с бетонными полами, у которого выбили весь низ, кроме четырёх углов, так и висит, а ветер либо не трогает деревянный дом, либо уносит его целиком.
+5. Если поправить ещё два числа в таблице, станет 39 из 49, остальное числами не лечится или спрошено нами нечестно.
 
 Everything here is a building of blocks in the game. The cases are code: `probe/laws-cases/java/Real.java`. Plans and bands were committed before the law was run on any of them, and are not changed afterwards; a band that turns out foolish stays out, with the reason beside it. Whoever tunes the table does not write here.
 
@@ -59,7 +59,7 @@ A fresh examiner attacked the first and found plans and events that were unfair.
 | 17 | the table gives no length, and mine, 0.1 s, decided the row | also 0.05 and 0.2 s |
 | 23' | masts that by hand fall in 5 m/s, and bands from a full metre's width | posts that stand by themselves; hand sums 3.2, 5.2, 7.7 times, a third less to a half more |
 
-## 3. What the law says
+## 3. What the law said at first
 
 Run on `f87e491da`; on `bbc113a` every line is the same, for the law did not change between them. The joined law answers 7c, 7d, 15 and 6'; the solid alone the rest, with `Break` asked first where air presses. Output: `probe/laws-cases/results/`.
 
@@ -91,7 +91,7 @@ Every miss, and its kind. *Law*: no number reaches it, or only one that drops an
 | 21a, 21b' | falls at 40, and 5 high stands at 30 m/s | *plan* the first; the second is the promise that what stood has stood 20 m/s: by hand it falls |
 | 23a to 23c | no thicker, no stronger | *plan*: the same promise lifts thin masts; posts that can stand by themselves scale as they should, 2.7, 4.4, 6.6 times |
 
-## 4. The judge's four, tried
+## 4. The judge's four, tried on the first law
 
 | The fourth judge | |
 |---|---|
@@ -100,11 +100,33 @@ Every miss, and its kind. *Law*: no number reaches it, or only one that drops an
 | All or nothing | **so** for the deck: 9 long 2 of 100 fall, 11 long 105 of 110. The tree house no longer: its trunk stays, 32 % of the hut goes |
 | Too strong in a shake | **in part**: half goes at 0.59 g in brick with board floors, 0.42 in stone, which fits; brick with concrete floors holds to 1.0 to 1.07 |
 
-**Numbers that help together** and cost nothing in any case, charges included: boards' bending × 0.8, brick's crushing × 0.25, brick's reach × 0.5, stone's reach × 0.6. They were found on these very cases, so they are a hint to `laws-lead` and no proof. With stone's reach shorter 14b goes over to all or nothing, which no number cures. The quarter for brick's crushing is a crutch (**R**): 1.25 MPa for a wall is a poor one.
+**Numbers that help together** and cost nothing in any case, charges included: boards' bending × 0.8, brick's crushing × 0.25, brick's reach × 0.5, stone's reach × 0.6. They were found on these very cases, so they are a hint to `laws-lead` and no proof. With stone's reach shorter 14b goes over to all or nothing, which no number cures. They are of the first law: on the mended one see section 5. The quarter for brick's crushing is a crutch (**R**): 1.25 MPa for a wall is a poor one.
 
 **What one rule would do** (**R**, not tried): ask bending across an upright cut by all that the part beyond it carries. It bears on 3, 4a, 4b and 14b at once.
 
-## 5. What speaks against this page
+## 5. After the mend: `1c5d0fa`
+
+`laws-lead` made a floor carry what stands on it, a cut bear by its depth, and an arm break before its foot. The whole run again:
+
+| | `f87e491da` | `1c5d0fa` | there with stone's reach × 1.25 and boards' bending × 0.8 |
+|---|---|---|---|
+| First sitting | 32 of 49 | **36 of 49** | 39 of 49 |
+| Second | 9 of 15 | **10 of 15** | 10 of 15 |
+| The twenty | 27 of 28 | **28 of 28** | 28 of 28 |
+
+**Came in:** 3, 4b, 12a, 13a, 14b, 5h and the glasshouse of the twenty. The deck's end walls stay at every length tried, 5 to 15.
+**Went out:** 5c, a stone beam over 4 (the slabs of Postbridge lie so): stone's reach × 1.25 brings it back with nothing lost. Brick deep as 8 now spans 7 where a hand sum gives some 21 at 0.9 N/mm², 12 at 0.3: it has gone from too strong to rather weak (**R**). Hotel San Diego loses 84 blocks where it lost 30, 2.2 % of 3 allowed and of none in life.
+
+| Still out | Got | Kind |
+|---|---|---|
+| 4a four corner columns | 4 of 385 | **law**: the whole depth of a cut counts at the strength of the one block that is stepped on. A brick wall 4 high spans 5; with one row of concrete in it, lowest *or highest*, 32. So a slab makes a house of brick one of concrete. Brick's crushing at a quarter would hide it |
+| 19b, 19b' wind | 0 % along, 100 % across | **law**, as before: no roof or wall is asked |
+| 7b, 17c | 1.2 %, 0 % | **number**: boards' bending × 0.8 |
+| 6, 6' Heysham | that house 70 % (in) and 36 %, neighbours 2 and 4 % | open: my pressure is a **G**; weight that is thrown sideways is not there |
+| 17d, 17c at 0.05 s | 36 %, 0 % | open: the wave's length |
+| 1, 8b, 21a, 21b', 23a to 23c | as before | *plan*, or the promise that what stood stands |
+
+## 6. What speaks against this page
 
 - A band is my reading of a story. 16 cannot be too much (the source has one pane in ten, the law breaks all in front), 17b cannot be too little, and 2 lets pass that the law drops five blocks of floor on each of six storeys where the real house sank 6.4 mm.
 - Three rows hang on a **G** of mine: how long the wave lasts, how hard Heysham's gas pressed, how much of Davenport's wall was gone.

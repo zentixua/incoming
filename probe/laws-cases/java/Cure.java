@@ -71,7 +71,7 @@ final class Cure {
         System.out.println("out today: " + out + "; rows with a charge or heat are not asked here: run.sh Cure <stuff> <bend, crush or reach> <times> asks all");
         List<String> names = new ArrayList<>();
         for (String s : new String[]{"brick", "masonry", "concrete", "boards", "log", "all"}) for (String w : new String[]{"bend", "crush", "reach"}) names.add(s + " " + w);
-        for (String f : new String[]{"REACH", "MARGIN", "USUAL", "BOTH", "SHEAR", "BRITTLE"}) names.add(f);
+        for (String f : new String[]{"REACH", "MARGIN", "USUAL", "BOTH", "SHEAR", "BRITTLE", "NAILS"}) names.add(f);
         Map<String, List<String>> cures = new TreeMap<>();
         for (String n : names) for (double by : BY) {
             String[] w = n.split(" ");

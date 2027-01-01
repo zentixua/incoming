@@ -13,8 +13,20 @@ fi
 if [ -z "$BUILT" ]; then rm -rf $out/classes; mkdir -p $out/classes; javac -nowarn -proc:none -d $out/classes -cp "$cp" $R/probe/laws-lead/twenty/*.java $R/probe/laws-lead/joined/*.java $H/java/*.java; fi
 if [ -n "$KNOBS" ]; then
   # the solid's own numbers as variables
-  mkdir -p $out/knobs; sed -E 's/private static final double (REACH = 3.45), BORNE = 1;/static double \1; private static final double BORNE = 1;/; s/(private )?static final double (MARGIN|USUAL|BOTH) =/static double \2 =/; s/100 \* face/1000 * SHEAR * face/; s/\.1 \* presses/SHEAR * presses/; s/\? 1 : \.1\)/? 1 : BRITTLE)/; s/^(    final int n;)/    static double SHEAR = .1, BRITTLE = .1;\n\1/' $S/java/Stand.java > $out/knobs/Stand.java
-  [ $(grep -cE 'static double (REACH|MARGIN|USUAL|BOTH|SHEAR)' $out/knobs/Stand.java) = 5 ] && [ $(grep -c 'SHEAR \*' $out/knobs/Stand.java) = 3 ] || { echo "the solid has other numbers now: look at run.sh"; exit 1; }
+  mkdir -p $out/knobs; python3 - $S/java/Stand.java $out/knobs/Stand.java <<'P'
+import re, sys
+s = open(sys.argv[1]).read()
+def sub(a, b, n):
+    global s
+    s, k = re.subn(a, b, s)
+    if k != n: sys.exit("the solid has other numbers now, look at run.sh: " + a)
+sub(r'private static final double REACH = 3.45, BORNE = 1;', 'static double REACH = 3.45, SHEAR = .1; private static final double BORNE = 1;', 1)
+sub(r'(?:private )?static final double (MARGIN|USUAL|BOTH|BRITTLE|NAILS) =', r'static double \1 =', 5 if 'BRITTLE' in s else 3)
+if 'NAILS' not in s: sub(r'\? 1 : \.1\)', '? 1 : BRITTLE)', 1); sub(r'(?m)^    final int n;', '    static double BRITTLE = .1, NAILS = .1;\n    final int n;', 1)
+sub(r'100 \* face', '1000 * SHEAR * face', 2)
+sub(r'\.1 \* presses', 'SHEAR * presses', 1)
+open(sys.argv[2], 'w').write(s)
+P
   javac -nowarn -proc:none -d $out/classes -cp "$cp" $out/knobs/Stand.java
 fi
 main=$1; shift

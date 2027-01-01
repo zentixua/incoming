@@ -31,6 +31,8 @@ final class Small {
     public static void main(String[] a) {
         System.out.println("-- the longest beam that stands, by how deep it is: 1, 2, 4, 8 high");
         for (Stuff s : List.of(K, S, C, B, L)) System.out.println("   " + s.name() + " " + IntStream.of(1, 2, 4, 8).mapToObj(d -> String.valueOf(longest(s, d))).collect(Collectors.joining(", ")));
+        System.out.println("-- the longest that stands of a wall 4 high: all brick; its lowest row concrete; its highest row concrete; of one row of concrete alone");
+        System.out.println("   " + IntStream.range(0, 4).mapToObj(m -> { int k = 2; for (; k < 70; k++) { Town t = new Town().box(0, 0, 0, k + 1, 2, 0, K); if (m < 3) t.box(0, 3, 0, k + 1, 6, 0, K); if (m == 1 || m == 3) t.box(0, 3, 0, k + 1, 3, 0, C); if (m == 2) t.box(0, 6, 0, k + 1, 6, 0, C); if (Exam.lost(t, Real.blocks(t), new Real.Take(Real.box(1, 0, 0, k, 2, 0))).size() > k / 2) break; } return String.valueOf(k - 1); }).collect(Collectors.joining(", ")));
         System.out.println("-- a brick wall on the middle of a floor, what was under it taken: lost, by its height 1, 4, 10, 30");
         for (Stuff s : List.of(B, L, C)) for (int span : new int[]{3, 5, 7}) { int m = (span + 1) / 2; System.out.println("   " + s.name() + " over " + span + ": " + IntStream.of(1, 4, 10, 30).mapToObj(h -> lose(loaded(s, span, h), new Real.Take(Real.box(m, 0, 0, m, 2, 2)))).collect(Collectors.joining("; "))); }
         System.out.println("-- a stone deck on two end walls, 5 high and 5 wide, loses its middle post: all, deck, end walls; by its length");
