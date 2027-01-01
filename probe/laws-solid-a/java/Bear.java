@@ -11,24 +11,23 @@ import java.util.*;
  * The same blocks for every order, turn, mirror and shift, bit by bit: what the joints give a block is added in whole numbers, and inside a joint only sums are used that do not know left from right.
  */
 public class Bear {
-    static final double G = 9.81, RUB = .6;
+    static final double G = 9.81;
+    static double RUB = .6;
     /** Stiffness of a joint over the mass of its lighter block, 1/s2. It sets the step: a wave from block to block is followed. Real walls are stiffer by hundreds; what bears does not hang on it once joints give. */
     static double STIFF = num("stiff", 4e5);
     /** The step, s: whole steps in a tick. */
     static double STEP = num("step", .0005);
     /** Share of the way a joint opens before its strength begins to go. */
     static double TAIL = num("tail", .5);
-    /** What a joint bears beside its material: this many times what it bore when it was found standing. */
+    /** What a joint bears at least, whatever its material: this many times what it bore when it was found standing. */
     static double PROOF = num("proof", 2.4);
     /** What dies away: of all motion, 1/s; of what rings between two blocks, s. */
     static double CALM = num("calm", 4), RING = num("ring", 1e-4);
     /** All strengths and all ways, for looking at how much hangs on them. */
     static double STRONG = num("strong", 1), WAY = num("way", 1);
     /** Crush over pull (est.: a brick wall of 0.25 m, 0.9 MN a metre). */
-    static final double CRUSH = 25;
+    static double CRUSH = 25;
     static final double QUANT = 1 << 20;
-    /** Not physical: our joints sag a hundred times more than real ones, so this much of a lean, rad, is sag and gives the weight no lever. What has cracked and leans further tips over by its weight. */
-    static double SAG = num("sag", .02);
 
     static double num(String k, double d) { return Double.parseDouble(System.getProperty(k, "" + d)); }
 
@@ -95,23 +94,27 @@ public class Bear {
 
     public Bear(Cells c, List<int[]> at) { this(c, at, STEP); }
     public Bear(Cells c, List<int[]> at, double dt) { this(c, at, dt, STRONG); }
+    private final int x0, z0;
+    /** Counted from the building's own corner: how far out in the world it stands is no matter. */
+    private long key(int x, int y, int z) { return Town.key(x - x0, y, z - z0); }
     public Bear(Cells c, List<int[]> at, double dt, double strong) {
         this.dt = dt;
-        look = 10;
+        look = LOOK;
         List<int[]> in = new ArrayList<>();
         for (int[] p : at) if (part(c.at(p[0], p[1], p[2]))) in.add(p);
         in.sort(Comparator.<int[]>comparingInt(p -> p[1]).thenComparingInt(p -> p[0]).thenComparingInt(p -> p[2]));
         n = in.size();
         x = new int[n]; y = new int[n]; z = new int[n]; stuff = new Stuff[n]; mass = new double[n]; here = new boolean[n]; held = new boolean[n];
         Arrays.fill(here, true);
-        q = new double[6 * n]; v = new double[6 * n]; outer = new double[3 * n]; sum = new long[6 * n];
+        q = new double[6 * n]; v = new double[6 * n]; outer = new double[3 * n]; sum = new long[6 * n]; ghost = new long[6 * n];
+        x0 = in.stream().mapToInt(p -> p[0]).min().orElse(0); z0 = in.stream().mapToInt(p -> p[2]).min().orElse(0);
         who = new Long2IntOpenHashMap(n);
         blow = new long[n]; lies = new long[n]; extra = new double[n];
         who.defaultReturnValue(-1);
         for (int i = 0; i < n; i++) {
             int[] p = in.get(i);
             x[i] = p[0]; y[i] = p[1]; z[i] = p[2]; stuff[i] = c.at(p[0], p[1], p[2]); mass[i] = Math.max(5, stuff[i].mass());
-            who.put(Town.key(p[0], p[1], p[2]), i);
+            who.put(key(p[0], p[1], p[2]), i);
         }
         int[] ja = new int[9 * n], jb = new int[9 * n], jk = new int[9 * n];
         int e = 0;
@@ -119,11 +122,11 @@ public class Bear {
             if (y[i] == 0) { ja[e] = -1; jb[e] = i; jk[e++] = 1; }
             for (int k = 0; k < 9; k++) {
                 int[] w = WAYS[k];
-                int j = who.get(Town.key(x[i] + w[0], y[i] + w[1], z[i] + w[2]));
+                int j = who.get(key(x[i] + w[0], y[i] + w[1], z[i] + w[2]));
                 if (j < 0) continue;
                 if (k > 2) {
                     boolean faced = false;
-                    for (int q = 0; q < 3; q++) if (w[q] != 0 && who.get(Town.key(x[i] + (q == 0 ? w[0] : 0), y[i] + (q == 1 ? w[1] : 0), z[i] + (q == 2 ? w[2] : 0))) >= 0) faced = true;
+                    for (int q = 0; q < 3; q++) if (w[q] != 0 && who.get(key(x[i] + (q == 0 ? w[0] : 0), y[i] + (q == 1 ? w[1] : 0), z[i] + (q == 2 ? w[2] : 0))) >= 0) faced = true;
                     if (faced) continue;
                 }
                 ja[e] = i; jb[e] = j; jk[e++] = k;
@@ -149,7 +152,7 @@ public class Bear {
             way[k] = Math.min(opens(s), opens(t)) * WAY;
             for (int c4 = 4 * k; c4 < 4 * k + 4; c4++) { pull[c4] = p; hold[c4] = p; crush[c4] = CRUSH * p; }
         }
-        qv = new double[6 * n]; lean = new double[3 * n]; tied = new boolean[n]; awake = new boolean[n]; Arrays.fill(awake, NUDGE == 0); work = new int[m]; left = new boolean[n + 1]; Arrays.fill(tied, true); found = new double[6 * n]; whole = new boolean[m]; leastPull = new double[m]; leastHold = new double[m]; leastCrush = new double[m];
+        qv = new double[6 * n]; lean = new double[3 * n]; tied = new boolean[n]; left = new boolean[n + 1]; Arrays.fill(tied, true); found = new double[6 * n]; whole = new boolean[m]; leastPull = new double[m]; leastHold = new double[m]; leastCrush = new double[m];
         // what has no way to the ground as found is held by its place
         body = new int[n];
         int[] up = parts();
@@ -202,9 +205,9 @@ public class Bear {
                 continue;
             }
             for (int c = 4 * k; c < 4 * k + 4; c++) {
-                pull[c] += PROOF * part * (i < 0 ? shown[j] : Math.min(shown[i], shown[j]));
-                crush[c] += PROOF * part * (i < 0 ? shown[j + 1] : Math.min(shown[i + 1], shown[j + 1]));
-                hold[c] += PROOF * part * (i < 0 ? shown[j + 2] : Math.min(shown[i + 2], shown[j + 2]));
+                pull[c] = Math.max(pull[c], PROOF * part * (i < 0 ? shown[j] : Math.min(shown[i], shown[j])));
+                crush[c] = Math.max(crush[c], PROOF * part * (i < 0 ? shown[j + 1] : Math.min(shown[i + 1], shown[j + 1])));
+                hold[c] = Math.max(hold[c], PROOF * part * (i < 0 ? shown[j + 2] : Math.min(shown[i + 2], shown[j + 2])));
             }
             int c = 4 * k;
             whole[k] = true;
@@ -243,7 +246,7 @@ public class Bear {
     }
 
     /** How the four corners of a joint stand apart: along its normal, then the rest as a vector. */
-    private void open(int k, double[] q, double[] w) {
+    void open(int k, double[] q, double[] w) {
         double[] nn = N[kind[k]], at = AT[kind[k]];
         double nx = nn[0], ny = nn[1], nz = nn[2], l = kind[k] < 3 ? .5 : R2, hx = nx * l, hy = ny * l, hz = nz * l;
         int j = 6 * b[k], i = 6 * a[k];
@@ -293,7 +296,7 @@ public class Bear {
     private final double[] w = new double[16], f = new double[12];
     private final double[] qv, lean;
     /** How its own weight had bent it when it was found: what its joints bore then is in here, the shape it was found in is its straight one ({@link #q} is 0 there). */
-    private final double[] found;
+    final double[] found;
     /** Joints on a face that have spent nothing, and the least their corners bear: most of a building, and for them six stiffnesses say the same as four corners. */
     final boolean[] whole;
     private final double[] leastPull, leastHold, leastCrush;
@@ -332,17 +335,11 @@ public class Bear {
 
     /** One step, in as many equal parts as the quickest joint asks: what is thrown by a blast is followed finer than what sags. */
     public void step() {
+        if (!fades.isEmpty()) fade();
         double top = 0, pushed = 0, far = FAR * (dt / .001);
-        boolean woke = false, shaken = shakeX != 0 || shakeZ != 0;
-        for (int i = 0; i < n; i++) if (here[i]) {
-            double push = Math.max(Math.abs(outer[3 * i]), Math.max(Math.abs(outer[3 * i + 1]), Math.abs(outer[3 * i + 2])));
-            if (!awake[i]) { if (!shaken && push == 0 && (lies[i] | blow[i]) == 0) continue; awake[i] = true; woke = true; }
-            pushed = Math.max(pushed, push * dt / mass[i]);
-        }
-        if (woke || stirred) works();
-        stirred = false;
-        for (int w = 0; w < works; w++) {
-            int k = work[w], j = 6 * b[k], i = 6 * a[k];
+        for (int i = 0; i < n; i++) if (here[i]) pushed = Math.max(pushed, Math.max(Math.abs(outer[3 * i]), Math.max(Math.abs(outer[3 * i + 1]), Math.abs(outer[3 * i + 2]))) * dt / mass[i]);
+        for (int k = 0; k < m; k++) {
+            int j = 6 * b[k], i = 6 * a[k];
             if (!on[k]) continue;
             if (i < 0) top = Math.max(top, Math.max(Math.abs(v[j]), Math.max(Math.abs(v[j + 1]), Math.abs(v[j + 2]))));
             else top = Math.max(top, Math.max(Math.abs(v[j] - v[i]), Math.max(Math.abs(v[j + 1] - v[i + 1]), Math.abs(v[j + 2] - v[i + 2]))));
@@ -350,60 +347,27 @@ public class Bear {
         int s = 1;
         while (s < PARTS && (top + pushed) * dt > far * s) s *= 2;
         if (DROPS) for (int i = 0; i < n; i++) if (here[i] && (lies[i] | blow[i]) != 0) { double give = blow[i] * Math.min(1, dt / SOFT); blow[i] -= (long) give; extra[i] = lies[i] / QUANT * G + give / QUANT / dt; }
-        // one part in ten is asked of every joint: whoever sleeps and is out of balance wakes
-        if (steps % look == 0) { part(dt / s, true); doze(); for (int k = 1; k < s; k++) part(dt / s, false); }
-        else for (int k = 0; k < s; k++) part(dt / s, false);
+        for (int k = 0; k < s; k++) part(dt / s);
         parted += s;
         steps++;
         time = steps * dt;
-    }
-
-    /** What is at rest is not worked: a block out of balance by less than this share of its weight and slower than {@link #SLOW}, m/s, sleeps. So little, for over a tall tower it adds up to a tilt of its weight by as much. What is pushed is awake. 0: nothing ever sleeps. */
-    static double NUDGE = num("nudge", .002), SLOW = num("slow", .001);
-    private final boolean[] awake;
-    private final int[] work;
-    private int works;
-    private boolean stirred;
-    public long done;
-
-    private void works() {
-        works = 0;
-        for (int k = 0; k < m; k++) if (on[k] && (awake[b[k]] || a[k] >= 0 && awake[a[k]])) work[works++] = k;
-    }
-
-    private void doze() {
-        if (NUDGE == 0) return;
-        double unit = 1 / QUANT;
-        for (int i = 0; i < n; i++) if (here[i]) {
-            int j = 6 * i;
-            double most = NUDGE * G * mass[i], f = Math.max(Math.abs(sum[j] * unit + outer[3 * i] - (held[i] ? 4 * STIFF * mass[i] * (found[j] + q[j]) : 0)), Math.max(Math.abs(sum[j + 1] * unit + outer[3 * i + 1] - extra[i] - mass[i] * G - (held[i] ? 4 * STIFF * mass[i] * (found[j + 1] + q[j + 1]) : 0)), Math.abs(sum[j + 2] * unit + outer[3 * i + 2] - (held[i] ? 4 * STIFF * mass[i] * (found[j + 2] + q[j + 2]) : 0))));
-            double t = 2 * Math.max(Math.abs(sum[j + 3]), Math.max(Math.abs(sum[j + 4]), Math.abs(sum[j + 5]))) * unit;
-            double go = 0;
-            for (int c = j; c < j + 6; c++) go = Math.max(go, Math.abs(v[c]));
-            boolean wakes = NUDGE == 0 || shakeX != 0 || shakeZ != 0 || outer[3 * i] != 0 || outer[3 * i + 1] != 0 || outer[3 * i + 2] != 0 || Math.max(f, t) > most || awake[i] && (go > SLOW || !tied[i]);
-            if (!wakes && awake[i]) Arrays.fill(v, j, j + 6, 0);
-            awake[i] = wakes;
-        }
-        works();
     }
 
     private void ask(int k) { if (kind[k] > 2) joint(k); else if (!whole[k] || !easy(k)) face(k); }
 
     private static double eased(double v, double by) { return v + (v * by > 0 ? 1 - FREE : 1 + FREE) * by; }
 
-    private void part(double dt, boolean all) {
-        Arrays.fill(sum, 0);
+    private void part(double dt) {
+        System.arraycopy(ghost, 0, sum, 0, 6 * n);
         for (int i = 0; i < 6 * n; i++) qv[i] = found[i] + q[i] + RING * v[i];
         for (int i = 0; i < n; i++) {
-            double ox = q[6 * i + 3], oy = q[6 * i + 4], oz = q[6 * i + 5], l = (ox * ox + oz * oz) + oy * oy, c = l <= SAG * SAG ? 0 : 1 - SAG / Math.sqrt(l);
+            double c = tied[i] ? 0 : 1, ox = q[6 * i + 3], oy = q[6 * i + 4], oz = q[6 * i + 5];
             lean[3 * i] = c * ox; lean[3 * i + 1] = c * oy; lean[3 * i + 2] = c * oz;
         }
-        if (all) for (int k = 0; k < m; k++) { if (on[k]) ask(k); }
-        else for (int w = 0; w < works; w++) { int k = work[w]; if (on[k]) ask(k); }
-        done += all ? m : works;
+        for (int k = 0; k < m; k++) if (on[k]) ask(k);
         double kept = 1 - CALM * dt, unit = 1 / QUANT;
         for (int i = 0; i < n; i++) {
-            if (!here[i] || !awake[i]) continue;
+            if (!here[i]) continue;
             int j = 6 * i;
             double h = dt / mass[i], t = 6 * h * unit, keep = kept;
             double fx = sum[j] * unit + outer[3 * i] + shakeX * mass[i], fy = sum[j + 1] * unit + outer[3 * i + 1] - mass[i] * G - extra[i], fz = sum[j + 2] * unit + outer[3 * i + 2] + shakeZ * mass[i];
@@ -527,7 +491,7 @@ public class Bear {
     /** What has come loose falls on what stands below it and lies there: its blow and then its weight. A plain stand-in for the part of the engine that moves pieces (each block by itself, no turning); false: it vanishes. */
     static boolean DROPS = !Boolean.getBoolean("vanish");
     /** s over which a heap of rubble gives its blow (est.). */
-    static final double SOFT = .02;
+    static double SOFT = .02;
     private static final class Piece { int x, z; double ax, y, az, vx, vy, vz, kg; }
     private final List<Piece> air = new ArrayList<>();
     private final Long2IntOpenHashMap who;
@@ -551,13 +515,13 @@ public class Bear {
             Piece p = it.next();
             p.vy -= G * h;
             int cx = p.x + (int) Math.rint(p.ax + p.vx * h), cz = p.z + (int) Math.rint(p.az + p.vz * h), row = (int) Math.ceil(p.y);
-            int wall = who.get(Town.key(cx, row, cz));
+            int wall = who.get(key(cx, row, cz));
             if (wall >= 0 && here[wall] && (cx != p.x + (int) Math.rint(p.ax) || cz != p.z + (int) Math.rint(p.az))) { p.vx = p.vz = 0; cx = p.x + (int) Math.rint(p.ax); cz = p.z + (int) Math.rint(p.az); }
             p.ax += p.vx * h; p.az += p.vz * h;
             double to = p.y + p.vy * h;
             boolean down = false;
             for (int r = row - 1; r >= (int) Math.floor(to) && r >= 0; r--) {
-                int i = who.get(Town.key(cx, r, cz));
+                int i = who.get(key(cx, r, cz));
                 if (i < 0 || !here[i]) continue;
                 blow[i] += (long) (p.kg * -p.vy * QUANT);
                 lies[i] += (long) (p.kg * QUANT);
@@ -583,13 +547,44 @@ public class Bear {
 
     public void take(int i) {
         here[i] = false;
-        for (int c = first[i]; c < first[i + 1]; c++) { int k = adj[c]; on[k] = false; if (a[k] >= 0) awake[a[k]] = true; awake[b[k]] = true; }
-        stirred = true;
+        for (int c = first[i]; c < first[i + 1]; c++) { int k = adj[c]; on[k] = false; }
         dirty = true;
         last = time;
     }
 
-    int at2(int x, int y, int z) { return who.get(Town.key(x, y, z)); }
+    /** s over which a block that is mined lets go of its neighbours (est.; a pick takes longer). What a blast takes is gone at once. */
+    static double PICK = num("pick", .25);
+    private record Fade(double from, int[] at, long[] push) {}
+    private final List<Fade> fades = new ArrayList<>();
+    private final long[] ghost;
+
+    /** Taken by hand, all of them together: what they gave their neighbours dies away over {@link #PICK}. */
+    public void mine(Collection<Integer> l) {
+        Set<Integer> gone = new HashSet<>(l);
+        for (int i = 0; i < 6 * n; i++) qv[i] = found[i] + q[i] + RING * v[i];
+        Arrays.fill(sum, 0);
+        Set<Integer> beside = new TreeSet<>();
+        for (int i : l) for (int c = first[i]; c < first[i + 1]; c++) { int k = adj[c], j = a[k] == i ? b[k] : a[k]; if (on[k] && j >= 0 && !gone.contains(j)) { ask(k); beside.add(j); } }
+        int[] at = beside.stream().mapToInt(i -> i).toArray();
+        long[] push = new long[6 * at.length];
+        for (int i = 0; i < at.length; i++) System.arraycopy(sum, 6 * at[i], push, 6 * i, 6);
+        fades.add(new Fade(time, at, push));
+        for (int i : l) take(i);
+    }
+    /** A box mined away; how many blocks. */
+    public int mine(int[] o) { List<Integer> l = new ArrayList<>(); for (int i = 0; i < n; i++) if (here[i] && Door.in(this, i, o)) l.add(i); mine(l); return l.size(); }
+    private void fade() {
+        Arrays.fill(ghost, 0);
+        for (Iterator<Fade> it = fades.iterator(); it.hasNext(); ) {
+            Fade f = it.next();
+            double left = 1 - (time - f.from) / PICK;
+            if (left <= 0) { it.remove(); continue; }
+            last = time;
+            for (int i = 0; i < f.at.length; i++) for (int c = 0; c < 6; c++) ghost[6 * f.at[i] + c] += (long) (f.push[6 * i + c] * left);
+        }
+    }
+
+    int at2(int x, int y, int z) { return who.get(key(x, y, z)); }
     public int at(int px, int py, int pz) { for (int i = 0; i < n; i++) if (x[i] == px && y[i] == py && z[i] == pz) return i; return -1; }
 
     /** What has no way to the ground is let go. A hold in the air stays with the larger part. */
@@ -601,11 +596,12 @@ public class Bear {
         Arrays.fill(low, Integer.MAX_VALUE);
         for (int i = 0; i < n; i++) if (here[i]) { int r = root(up, i); many[r]++; low[r] = Math.min(low[r], y[i]); }
         for (int k = 0; k < m; k++) if (on[k] && a[k] < 0) stands[root(up, b[k])] = true;
-        Map<Integer, Integer> keeps = new TreeMap<>();
-        for (int i = 0; i < n; i++) if (here[i] && body[i] >= 0) keeps.merge(body[i], root(up, i), (p, r) -> many[r] > many[p] || many[r] == many[p] && low[r] < low[p] ? r : p);
+        // the largest part keeps the hold, of equal ones the one that reaches lowest; where that is equal too, all of them: no choice by number
+        long[] best = new long[n];
+        for (int i = 0; i < n; i++) if (here[i] && body[i] >= 0) { int r = root(up, i); best[body[i]] = Math.max(best[body[i]], (long) many[r] << 32 | 0x7FFFFFFF - low[r]); }
         for (int i = 0; i < n; i++) if (here[i]) {
             int r = root(up, i);
-            held[i] = body[i] >= 0 && keeps.get(body[i]) == r;
+            held[i] = body[i] >= 0 && best[body[i]] == ((long) many[r] << 32 | 0x7FFFFFFF - low[r]);
             if (!stands[r] && !held[i]) { fell.add(i); drop(i); take(i); }
         }
         dirty = false;
@@ -628,6 +624,7 @@ public class Bear {
         step();
     }
     private final long look;
+    static int LOOK = Integer.getInteger("look", 10);
     private double gain;
     /** m/s: what moves slower has come to rest. */
     static final double STILL = .005;

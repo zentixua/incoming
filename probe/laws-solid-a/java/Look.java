@@ -22,7 +22,7 @@ final class Look {
                 long z = System.nanoTime();
                 Bear b = new Bear(t, at);
                 long z1 = System.nanoTime();
-                for (int i = 0; i < b.n; i++) if (b.x[i] >= c[0] && b.x[i] <= c[3] && b.y[i] >= c[1] && b.y[i] <= c[4] && b.z[i] >= c[2] && b.z[i] <= c[5]) b.take(i);
+                b.mine(c);
                 b.run(.5, 15);
                 s.append(String.format(Locale.ROOT, " | %5d (%.1f s; rest %d its %d ms, run %d ms)", b.fell.size(), b.time, b.walks, (z1 - z) / 1000000, (System.nanoTime() - z1) / 1000000));
             }

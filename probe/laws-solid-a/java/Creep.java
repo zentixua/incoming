@@ -1,0 +1,4 @@
+package ua.zentix.destruction.law;
+import java.util.*;
+/** Examiner: mast of 48 logs, wind to so many Pa in 60 s, then held: does it creep? Top's lean and the most spent, each 40 s. */
+final class Creep { public static void main(String[] a) { Town t = new Town().box(0,0,0,0,47,0,Stuffs.LOG); for (String w : a) { double pa = Double.parseDouble(w); Bear b = new Bear(t, Look.blocks(t)); StringBuilder s = new StringBuilder(w + " Pa:"); for (int k = 0; k < 9 && b.fell.isEmpty(); k++) { double till = (k + 1) * 40; while (b.time < till && b.fell.isEmpty()) { Sides.wind(1, 0).at(b, pa * Math.min(1, b.time / 60)); b.turn(); } double sp = 0, v = 0; for (double x : b.spent) sp = Math.max(sp, x); for (double x : b.v) v = Math.max(v, Math.abs(x)); s.append(String.format(Locale.ROOT, " %.0f s top %.3f m spent %.3f v %.1e;", b.time, b.q[6 * 47], sp, v)); } System.out.println(s + (b.fell.isEmpty() ? " stands" : " FELL at " + b.time)); } } }

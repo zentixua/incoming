@@ -84,7 +84,7 @@ final class Mark {
                 boolean wide = a[0].equals("wide");
                 double ratio = wide ? 12 : w == 0 ? 4 : 6, low = wide ? (w == 0 ? .04 : .4) : w == 0 ? .5 : .1;
                 double[] q = IntStream.range(0, 12).mapToDouble(i -> low * Math.pow(ratio, (i + u) / 12)).toArray();
-                got.add(sheet(at + " " + NAMES[b] + (w == 0 ? ", a third of its foot gone, strength" : ", shaken"), l.size(), q, Math.log(ratio) / 12, w == 0 ? (st, fine) -> { Bear d = new Bear(t, l, Bear.STEP * fine, st); for (int i = 0; i < d.n; i++) if (Door.in(d, i, box)) d.take(i); d.run(.5, 120); return d.lost(); }
+                got.add(sheet(at + " " + NAMES[b] + (w == 0 ? ", a third of its foot gone, strength" : ", shaken"), l.size(), q, Math.log(ratio) / 12, w == 0 ? (st, fine) -> { Bear d = new Bear(t, l, Bear.STEP * fine, st); d.mine(box); d.run(.5, 120); return d.lost(); }
                     : (g, fine) -> { Bear d = new Bear(t, l, Bear.STEP * fine); Quake.shake(d, g); return d.lost(); }, w == 0, 0, 0));
             }
         }

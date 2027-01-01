@@ -38,7 +38,7 @@ final class Twenty {
 
     static Bear cut(Cut c, double step) {
         Bear b = new Bear(c.t, Look.blocks(c.t), step);
-        for (int i = 0; i < b.n; i++) { int[] o = c.box; if (b.x[i] >= o[0] && b.x[i] <= o[3] && b.y[i] >= o[1] && b.y[i] <= o[4] && b.z[i] >= o[2] && b.z[i] <= o[5]) b.take(i); }
+        b.mine(c.box);
         b.run(.5, 15);
         return b;
     }

@@ -24,7 +24,7 @@ public final class Door {
         } else if (charge != null) { c = new Charge(t, at, charge, kg, Bear.STEP * fine); b = c.d; }
         else {
             b = new Bear(t, at, Bear.STEP * fine);
-            if (take != null) for (int i = 0; i < b.n; i++) if (in(b, i, take)) { b.take(i); mined.add(i); }
+            if (take != null) { for (int i = 0; i < b.n; i++) if (in(b, i, take)) mined.add(i); b.mine(take); }
         }
         if (c != null) c.run(60, fine);
         else {

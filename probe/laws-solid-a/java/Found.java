@@ -63,7 +63,7 @@ final class Found {
                 int[] b = wild ? low.get(i % low.size()) : low.get((int) (Break.hash(i, 7, 3) * low.size()));
                 long z = System.nanoTime();
                 Bear m = new Bear(o.t, o.at);
-                m.take(m.at(b[0], b[1], b[2]));
+                m.mine(List.of(m.at(b[0], b[1], b[2])));
                 m.run(.5, 30);
                 long z1 = System.nanoTime();
                 Removals q = new Removals();
