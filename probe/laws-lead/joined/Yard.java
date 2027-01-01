@@ -3,7 +3,7 @@ import java.util.*;
 import java.util.stream.*;
 /** A charge outside a house: with a bare yard, a lamp post, a fence or a wall behind it; and walked away from the wall a block at a time. What the blast does not need must not decide. */
 final class Yard {
-    static int lost(Town t, int[] c, double kg, Set<Long> of) { return (int) Joined.lost(t, Trial.blocks(t, -40, 0, -40, 60, 60, 60), null, c, kg, 0, 1).stream().filter(p -> of.contains(Town.key(p[0], p[1], p[2]))).count(); }
+    static int lost(Town t, int[] c, double kg, Set<Long> of) { return (int) Joined.lost(t, Trial.blocks(t, -40, 0, -40, 60, 60, 60), null, c, kg, 0, 1).stream().filter(p -> of == null || of.contains(Town.key(p[0], p[1], p[2]))).count(); }
     static Town house(int k) { return k == 0 ? Twenty.village(Stuffs.BOARDS, Stuffs.BOARDS) : Twenty.village(Stuffs.BRICK, Stuffs.CONCRETE); }
     public static void main(String[] a) {
         if (a.length > 0) {
