@@ -50,9 +50,11 @@ vec3 mean(vec3 p, vec3 h) { return mean(p, h, STIRRED); }
 // The world's wind at p for cells of h metres.
 vec3 wind(vec3 p, vec3 h) { vec3 change; return mean(p, h) + gust(p, h.x, change); }
 // Some air of the brick has a shut face over it (Brick.under): it may have no way out.
-// Flags of a brick (Brick.flags): 1 walls, 2 a body, 4 air under a shut face. Whoever asks for one leaves the others out.
+// Flags of a brick (Brick.flags): 1 walls, 2 a body, 4 air under a shut face, 8 the brick over it has not heard of blocks that changed here, 16 nor had it as the pressure was solved last. Whoever asks for one leaves the others out.
 bool walled(int b) { return (br[b].base.w & 3) != 0; }
 bool roofed(int b) { return (br[b].base.w & 4) != 0; }
+bool unheard(int b) { return (br[b].base.w & 8) != 0; }
+bool alone(int b) { return (br[b].base.w & 16) != 0; }
 ivec3 oct(int o) { return ivec3(o & 1, (o >> 1) & 1, o >> 2); }
 int nbi(ivec3 o) { return o.x + 1 + 3 * (o.y + 1) + 9 * (o.z + 1); }
 ivec3 tex(int b, ivec3 c) { return br[b].base.xyz + 1 + c; }

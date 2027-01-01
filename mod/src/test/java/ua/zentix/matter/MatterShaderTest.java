@@ -24,6 +24,15 @@ class MatterShaderTest {
         assertTrue(Pattern.compile("vec4 grain\\(vec4 x, uvec3 at\\) \\{.*return most\\(").matcher(s).find(), "what is rounded to half floats"); assertTrue(MatterGl.source("adv_m.csh").contains("uvec4 pack(vec4 a, vec4 b) { a = most(a); b = most(b);"), "what goes over a face");
     }
 
+    /** What the lab shows in minutes ({@code check.sh}: {@code blown}) and no compiler says: a charge in rock that opens made a quarter of its soot out of nothing, in air of 50 km/s. */
+    @Test
+    void aPocketThatOpensPushesNoFasterThanItsForces() throws Exception {
+        String p = MatterGl.source("p_init.csh"); assertTrue(p.contains("o = clamp(own ? o : o - v, -most, most);"), "what a level keeps of its pressure is bounded");
+        assertTrue(p.contains("bool own = unheard(bi);") && p.contains("own || alone(bi) ? o : v + o"), "a parent that has not heard of changed blocks gives no first guess");
+        assertTrue(MatterGl.source("push.csh").contains("u.w = min(u.w, MAKES / DT);"), "gas in the few cells that are open"); assertTrue(MatterGl.source("parted.csh").contains("!unheard(bi)"), "nor does the air give way to its pressure");
+        String m = MatterGl.source("adv_m.csh"); assertTrue(m.contains("if (beside) bounded(i, d, f0, f1);") && m.contains("f0.xyz = s * min(s * f0.xyz, h0.xyz); f1 = s * min(s * f1, h1);"), "finer cells give what they gave");
+    }
+
     /**
      * Two kinds of samplers on one texture unit are an error of OpenGL (4.3 core, 7.10) that NVIDIA lets pass; Mesa gives both the same texture.
      * {@code GlKeep} puts back its {@code UNITS}.

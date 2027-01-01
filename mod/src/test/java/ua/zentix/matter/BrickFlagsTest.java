@@ -53,6 +53,18 @@ class BrickFlagsTest {
         assertTrue(b.leaves(20)); p.kids = 0; assertEquals(1, p.turned(false), "then it may turn itself");
     }
 
+    /** A brick that was told of changed blocks goes by its own pressure until the one over it is told too, and knows a solution later that it did: taken twice, or not at all, what the parent pushes with would be a kick. */
+    @Test
+    void aBrickGoesAloneOnlyWhileItsParentHasNotHeardWhatItWasTold() {
+        Brick b = new Brick(0, 1, 0, 0, 0, 1), p = b.parent = new Brick(1, 2, 0, 0, 0, 0); p.told = 1; b.told = 2; int plain = b.flags();
+        assertFalse(b.hears(true), "nothing changed"); assertEquals(plain, b.flags());
+        p.told = 3; assertFalse(b.hears(false), "blocks changed elsewhere in the parent: what this brick was told is older"); assertEquals(plain, b.flags());
+        b.told = 4; assertTrue(b.hears(false)); assertEquals(plain | 8, b.flags(), "it knows more than its parent");
+        assertTrue(b.hears(false)); assertEquals(plain | 24, b.flags(), "and did as the pressure was solved last"); assertFalse(b.hears(false), "the card is told once");
+        p.told = 5; assertTrue(b.hears(true)); assertEquals(plain | 16, b.flags(), "its own pressure is still the whole of it");
+        assertTrue(b.hears(true)); assertEquals(plain, b.flags()); assertFalse(b.hears(true));
+    }
+
     /** A test of the whole word made the picture ask for walls in every brick under a roof. */
     @Test
     void noShaderTakesTheWholeWordOfFlags() throws Exception {

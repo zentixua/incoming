@@ -1210,6 +1210,7 @@ public final class MatterEngine {
         MatterCalls.mark("settle");
         if (bodies.on()) MatterStream.after();       // the openness was drawn into: its new bricks are written after that
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) { open(b); changed.add(b); } else grid.opened(l, x, y, z); }, this::enough); MatterCalls.mark("reread");
+        for (int l = 1; l < grid.deep; l++) for (Brick p : grid.levels.get(l)) { if (p.kids == 0) continue; boolean heard = blocks.heard(l, p.x, p.y, p.z); for (Brick b : p.child) if (b != null && b.hears(heard)) flags(b); }
         if (total == 0) { changed.clear(); return; }
         agree(); watch("bricks", m, n); fill(); watch("filled", m, n); now = placed(now); frame(dt); upload(shut.isEmpty() && rooms.isEmpty() && beyond.isEmpty() ? now : closed(now, shut, this::waits), dt); MatterCalls.mark("sources");
         lately.addLast(now); if (lately.size() > 16) lately.removeFirst();
@@ -1277,6 +1278,8 @@ public final class MatterEngine {
         rouse(dt); watch("still", m, n); transport(0);
     }
 
+    /** How many bricks were told of their blocks anew. */
+    private int tells;
     /** Bricks whose blocks changed since the last step. */
     private final List<Brick> changed = new ArrayList<>();
 
@@ -1547,6 +1550,7 @@ public final class MatterEngine {
 
     /** Reads what the blocks of a brick let through. */
     void open(Brick b) {
+        b.told = ++tells;
         boolean first = !b.opened; b.opened = true;
         open.clear(); boolean known = blocks.fill(b.level, b.x, b.y, b.z, open); open.clear(); MatterCalls.mark(known ? "known" : "estimate");
         boolean walls = walls(open), under = under(open); MatterGrid.read(b, known, open); b.clear = clear(b, open); b.shut = shut(b, open); if (b.level < MatterGrid.SHALLOW / 2) b.air(open); open.clear(); MatterCalls.mark("scan");       // no room has wider cells

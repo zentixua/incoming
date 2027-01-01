@@ -32,6 +32,6 @@ void main() {
 #endif
     a = whole(bi, t, a); a1 = vec3(whole(bi, t + X, vec4(a1.x)).x, whole(bi, t + Y, vec4(a1.y)).y, whole(bi, t + Z, vec4(a1.z)).z);
     // it gives way to what the pressure is over that of the air round it, the level above: near a great burst that is thousands everywhere, and by its own height every eave drew in air for nothing
-    float gives = kind > 2. ? (kind - 2.) * above(bi, c) : 0.;
+    float gives = kind > 2. && !unheard(bi) ? (kind - 2.) * above(bi, c) : 0.;
     imageStore(R, t, vec4(dot((a1 * u1 - a.xyz * u.xyz) / h, vec3(1)) - u.w * a.w - gives, kind, 0, 0));
 }
