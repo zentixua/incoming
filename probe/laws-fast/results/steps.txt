@@ -1,9 +1,0 @@
-5000 kg, 64 houses
-step Quick lost 3827, 147.0 s of threads
-step 0    lost 3805, 22.7 s of threads; against 99: 9.0 % of the lost, 6 houses by over 3 %, at most 83 blocks
-step -.5  lost 3742, 25.3 s of threads; against 99: 10.4 % of the lost, 9 houses by over 3 %, at most 109 blocks; against 0: 10.1 % of the lost, 9 houses by over 3 %, at most 92 blocks
-step -.25 lost 3808, 54.5 s of threads; against 99: 10.9 % of the lost, 8 houses by over 3 %, at most 88 blocks; against 0: 9.9 % of the lost, 7 houses by over 3 %, at most 92 blocks; against -.5: 9.5 % of the lost, 8 houses by over 3 %, at most 109 blocks
-95000 kg, 32 houses
-step Quick lost 14475, 110.3 s of threads
-step 0    lost 14260, 21.8 s of threads; against 99: 5.6 % of the lost, 11 houses by over 3 %, at most 150 blocks
-step -.5  lost 14627, 30.2 s of threads; against 99: 5.9 % of the lost, 15 houses by over 3 %, at most 210 blocks; against 0: 6.8 % of the lost, 12 houses by over 3 %, at most 239 blocks

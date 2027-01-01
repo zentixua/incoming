@@ -1,4 +1,0 @@
-as it is 1778 ms, 1 threads 1908 ms, 2 threads 625 ms, 3 threads 427 ms, 4 threads 390 ms; shares that differ 0; what breaks is the same in the same order
-as it is 1280 ms, 1 threads 931 ms, 2 threads 593 ms, 3 threads 390 ms, 4 threads 600 ms; shares that differ 0; what breaks is the same in the same order
-as it is 1231 ms, 1 threads 959 ms, 2 threads 553 ms, 3 threads 405 ms, 4 threads 363 ms; shares that differ 0; what breaks is the same in the same order
-as it is 1200 ms, 1 threads 894 ms, 2 threads 558 ms, 3 threads 400 ms, 4 threads 360 ms; shares that differ 0; what breaks is the same in the same order

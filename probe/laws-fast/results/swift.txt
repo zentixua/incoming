@@ -1,4 +1,0 @@
-five storeys, a corner's posts   strength 0.40: lost 372 and 372, the same, numbers that differ 0; 11002 steps, 0.94 s of play: 2.22 s and 1.63 s, 1.4 times; 201.3 and 147.8 us a step; 1120 blocks, 875 cells worked, single joints a step 30.0
-bridge, a pier                   strength 0.40: lost 217 and 217, the same, numbers that differ 0; 13344 steps, 1.33 s of play: 2.85 s and 1.51 s, 1.9 times; 213.8 and 113.1 us a step; 1047 blocks, 805 cells worked, single joints a step 14.2
-tower, half its foot             strength 0.40: lost 746 and 746, the same, numbers that differ 0; 37347 steps, 3.00 s of play: 7.11 s and 5.92 s, 1.2 times; 190.3 and 158.4 us a step; 1037 blocks, 763 cells worked, single joints a step 278.9
-cottage, its front half          strength 0.40: lost 121 and 121, the same, numbers that differ 0; 12930 steps, 1.09 s of play: 0.62 s and 0.76 s, 0.8 times; 47.6 and 59.0 us a step; 295 blocks, 193 cells worked, single joints a step 106.9

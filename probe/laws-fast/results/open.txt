@@ -1,1 +1,0 @@
-42 houses: springs and grids 4.1 ms, rest state 22.3 (31 rounds), proof 0.1, all of Quick 26.4, flat arrays 0.3, the front's box 8.4
