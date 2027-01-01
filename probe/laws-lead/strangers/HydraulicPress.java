@@ -24,17 +24,20 @@ public final class HydraulicPress {
         return c;
     }
 
-    /** What the idea asks: only the pump is worked; the laws carry the pressure and lift the platen against the piece. */
-    static void pure(boolean free) {
-        Core c = frame("crate", true);
-        List<String> news = new ArrayList<>();
-        for (String w : List.of("broken", "laid")) c.hear(w, e -> news.add(w + " " + e.text("was") + e.text("now") + " y=" + (int) e.at().y()));
-        if (free) c.hold(Rule.at(p(10.5, 3.5, 10.5), 1.5, by()).times("pull", 0).times("shear", 0).sticks());   // a lid that slides: no bond
-        c.give(Gift.at(p(6.5, 2.5, 10.5), 0, by()).put("oxygen", 2).over(4));
+    /** What the idea asks: only the pump is worked; the laws carry the pressure and drive the platen against the piece. bears: what is left of the platen's hold on its frame, 1 as built. */
+    static void pure(String piece, boolean slides, double bears) {
+        Core c = frame(piece, true);
+        Map<String, Integer> news = new TreeMap<>();
+        for (String w : List.of("broken", "laid")) c.hear(w, e -> news.merge(w + " " + e.text("was") + e.text("now"), 1, Integer::sum));
+        for (int x = 9; x < 12; x++) for (int z = 9; z < 12; z++) {             // nine rules: a ball over all nine would hold for the piece too
+            Rule r = Rule.at(p(x + .5, 3.5, z + .5), 0, by()).sticks();
+            if (slides) c.hold(r.times("pull", 0).times("shear", 0)); else if (bears < 1) c.hold(r.times("bears", bears));
+        }
+        c.give(Gift.at(p(6.5, 2.5, 10.5), 0, by()).put("oxygen", 20).over(4));
         double most = 0;
         for (int i = 0; i < 160; i++) { c.step(); most = Math.max(most, c.read(p(10.5, 2.5, 10.5)).get("pressure")); }
-        say("  pump only, platen %s: wide cylinder %.0f kPa at most = %.0f kN on nine blocks; piece '%s', platen '%s'; news %s",
-            free ? "without bond" : "as built", most / 1000, most * 9 / 1000, c.read(p(10.5, 4.5, 10.5)).text("matter"), c.read(p(10.5, 3.5, 10.5)).text("matter"), news.size() > 6 ? news.subList(0, 6) + "... " + news.size() : news);
+        say("  pump only, %s, platen %s: %.0f kPa = %.0f kN up (the platen weighs 690); piece now '%s', its \"load\" %.2f; news %s", piece,
+            slides ? "without pull and shear" : bears < 1 ? "with bears x " + bears : "as built", most / 1000, most * 9 / 1000, c.read(p(10.5, 4.5, 10.5)).text("matter"), c.read(p(10.5, 4.5, 10.5)).get("load"), news);
     }
 
     /** What a mod can do today: read the pressure the laws carried, multiply by the platen itself, and push the piece with it. */
@@ -56,7 +59,7 @@ public final class HydraulicPress {
 
     public static void main(String[] a) {
         say("HYDRAULIC PRESS");
-        pure(false); pure(true);
+        pure("crate", false, 1); pure("crate", true, 1); pure("glass", true, 1); pure("glass", false, .05);
         mod("crate", .002, true); mod("crate", 1, true); mod("crate", 1, false); mod("iron", 1, true); mod("stone", 1, true); mod("iron", 20, true);
     }
 }

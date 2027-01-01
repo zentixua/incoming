@@ -27,7 +27,7 @@ public interface Laws {
     /** This mod's deeds that still go on. After a start its endless gifts sleep until they are said again by {@link Deed#change}; its rules hold on. Listed too, asleep: what this version cannot run. */
     List<Deed> deeds(String mod);
 
-    /** Told after it is done, once for each block or body, and "done" once for each deed, when nothing more is given: "broken", "laid", "turned", "struck", "done". */
+    /** Told after it is done, once for each block or body, and "done" once for each deed, when nothing more is given: "broken", "laid", "turned", "struck", "done". "struck" tells of a body or block that a front, a flying piece or a fall has met with more than it takes to hurt or crack it: what struck, its peak in Pa or its push in N·s. A piece that flies has an id, in "broken" and "laid" alike, and is a frame like a craft: {@link #read} there tells its speed. */
     Handle hear(String what, Consumer<News> ear);
 
     /** Asked before it is done, only about the words named here. */
