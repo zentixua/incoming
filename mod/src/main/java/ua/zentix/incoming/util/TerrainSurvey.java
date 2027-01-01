@@ -74,7 +74,7 @@ public final class TerrainSurvey {
     /**
      * Most that is held of each kind of map, in heights of two bytes, {@link Heights#weight}: 32 MB, some 50,000 chunks read from the disk or 180,000 made by the
      * generator (unloads occur without flights too; memory must be bounded from the start). It has to hold what a raid asks for, or each chunk is forgotten before
-     * its next use and made again: 2550 drones from all sides need 130,000 at a time.
+     * its next use and made again: 2550 drones from all sides need 130,000 at a time, which fit where nobody has been; over land read from the disk fewer do.
      */
     static final int MAX_HELD = 1 << 24;
     /** Ticks of unknown chunk after generator error; queries do not extend retry inhibition. */

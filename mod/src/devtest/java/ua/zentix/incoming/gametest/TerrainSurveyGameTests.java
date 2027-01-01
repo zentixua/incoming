@@ -9,7 +9,6 @@ import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -254,13 +253,16 @@ public final class TerrainSurveyGameTests {
         TerrainSurvey survey = TerrainSurvey.get(level);
         int[] stage = {0};
         h.onEachTick(() -> {
+            // whatever comes of the test, the chunk is let go, or the server would wait for it at its end
+            if (h.getTick() > 300) saving.complete(null);
             if (stage[0] > 0 || !chunks.chunkMap.pendingUnloads.containsKey(c.toLong()) || chunks.chunkMap.getVisibleChunkIfPresent(c.toLong()) != null) return;
             stage[0] = 1;
             chunks.addRegionTicket(TicketType.PORTAL, c, 1, c.getWorldPosition());
             chunks.chunkMap.getDistanceManager().runAllUpdates(chunks.chunkMap);
-            h.assertTrue(!chunks.chunkMap.pendingUnloads.containsKey(c.toLong()) && chunks.chunkMap.getVisibleChunkIfPresent(c.toLong()) == null, "chunk is not between the two maps");
+            boolean between = !chunks.chunkMap.pendingUnloads.containsKey(c.toLong()) && chunks.chunkMap.getVisibleChunkIfPresent(c.toLong()) == null;
             Terrain.Surface seen = survey.at(level, Heightmap.Types.MOTION_BLOCKING, x, z);
             saving.complete(null);
+            h.assertTrue(between, "chunk is not between the two maps");
             h.assertTrue(seen != null && survey.pendingCount() == 0, "a chunk in memory was ordered from the disk");
             h.runAfterDelay(40, () -> {
                 int top = Terrain.height(level, Heightmap.Types.MOTION_BLOCKING, x, z) + 30;
