@@ -11,7 +11,7 @@ import java.util.*;
  */
 public final class Engine {
     final Laws laws;
-    private final Wait wait;
+    final Wait wait;
     /** The last tick that is over in the world: no step goes past it. */
     private long world;
     private final Map<Long, Page> pages = new java.util.concurrent.ConcurrentHashMap<>();
@@ -31,9 +31,7 @@ public final class Engine {
     private long past;
 
     private record Change(long tick, long at, short was, short now) {}
-    /** A step that waits for something, or is being worked. */
-    private static final class Job { final long tick; final Set<Long> own = new TreeSet<>(); boolean busy; Missing lacks; Job(long tick, long chunk) { this.tick = tick; own.add(chunk); } }
-    private final Map<Long, Map<Long, Job>> jobs = new HashMap<>();
+    private final Jobs jobs = new Jobs(this);
     private final Set<Long> wanted = new LinkedHashSet<>();
     private final Set<Ask> asked = new LinkedHashSet<>();
 
@@ -65,7 +63,7 @@ public final class Engine {
         }
         // that a tick is over lets work begin, but what can still come where hangs on what is undone alone
         stale |= !(line instanceof Line.Tick);
-        none = false;
+        jobs.again();
         notifyAll();
         heldWorld += System.nanoTime() - z;
     }
@@ -107,6 +105,9 @@ public final class Engine {
 
     /** Null: not handed over, or something may still come to it before that tick. */
     Page page(long chunk, long tick) { return wait.settled(chunk, tick) ? pages.get(chunk) : null; }
+    /** What came to a chunk in a tick. */
+    List<Mail> mail(long chunk, long tick) { return mail.getOrDefault(tick, Map.of()).getOrDefault(chunk, List.of()); }
+    NavigableMap<Long, Map<Long, List<Mail>>> open() { return mail.headMap(world, true); }
     synchronized Boolean answer(long deed, long at) { Map<Long, Boolean> m = answers.get(deed); return m == null ? null : m.get(at); }
     public synchronized boolean present(long chunk, long tick) { TreeMap<Long, Boolean> m = present.get(chunk); var e = m == null ? null : m.floorEntry(tick); return e != null && e.getValue(); }
     synchronized boolean lost(Write.Piece p, long tick) { return due.lost(p, tick); }
@@ -126,87 +127,35 @@ public final class Engine {
     private synchronized Step next() {
         long z = System.nanoTime();
         if (latest) look();
-        Job j = find();
-        if (j == null && stale && !mail.isEmpty() && mail.firstKey() <= world && worth()) { look(); j = find(); }
+        Jobs.Job j = jobs.find();
+        if (j == null && stale && !mail.isEmpty() && mail.firstKey() <= world && worth()) { look(); j = jobs.find(); }
         held += System.nanoTime() - z;
         if (j == null) return null;
         j.busy = true;
-        busy++;
+        jobs.busy++;
         // twice the same mail is there twice, but one that lies in several chunks is there once
         Set<Mail> in = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (long c : j.own) in.addAll(mail.get(j.tick).getOrDefault(c, List.of()));
+        for (long c : j.own) in.addAll(mail(c, j.tick));
         List<Mail> l = new ArrayList<>(in);
         if (l.size() > 1) { Map<Mail, byte[]> says = new IdentityHashMap<>(); for (Mail m : l) says.put(m, Bytes.of(m::write)); l.sort((a, b) -> Arrays.compareUnsigned(says.get(a), says.get(b))); }
         return new Step(this, j.tick, Set.copyOf(j.own), l);
     }
 
-    /** The oldest work that may be done: what the workers of the trial take by chance is taken by chance among all of it. */
-    private Job find() {
-        if (none) return null;
-        Job j = find0();
-        none = j == null;
-        return j;
-    }
-    /** There was nothing to do, and nothing has come since that could change it. What a step sends on is none such: it comes to land that no look has settled yet. */
-    private boolean none;
-
-    private Job find0() {
-        List<Job> may = chance == null ? null : new ArrayList<>();
-        for (var t : mail.headMap(world, true).entrySet()) for (long c : t.getValue().keySet()) {
-            if (!wait.settled(c, t.getKey())) continue;
-            Job j = jobs.computeIfAbsent(t.getKey(), k -> new HashMap<>()).computeIfAbsent(c, k -> new Job(t.getKey(), c));
-            if (j.busy || !ready(j)) continue;
-            if (may == null) return j;
-            may.add(j);
-        }
-        if (may == null) return null;
-        // one may have gone into another meanwhile
-        may.removeIf(j -> jobs.get(j.tick).get(j.own.iterator().next()) != j);
-        if (latest && !may.isEmpty()) { long t = may.stream().mapToLong(j -> j.tick).max().orElseThrow(); may.removeIf(j -> j.tick < t); }
-        return may.isEmpty() ? null : may.get(chance.nextInt(may.size()));
-    }
-
-    private boolean ready(Job j) {
-        for (long c : j.own) if (!wait.settled(c, j.tick)) return false;
-        Missing m = j.lacks;
-        if (m == null) return true;
-        if (!m.asks.isEmpty()) { for (Ask a : m.asks) if (answer(a.deed(), a.at()) == null) return false; return true; }
-        for (long c : m.land) if (page(c, j.tick) == null) return false;
-        return !m.own || join(j, m.land);
-    }
-
-    /** Two steps that come to the same chunk in the same tick are one. */
-    private boolean join(Job j, Collection<Long> land) {
-        Map<Long, Job> here = jobs.get(j.tick);
-        for (long c : land) if (here.containsKey(c) && here.get(c).busy) { joins++; return false; }
-        for (long c : land) if (here.containsKey(c)) j.own.addAll(here.get(c).own); else j.own.add(c);
-        for (long c : j.own) here.put(c, j);
-        j.lacks = null;
-        return ready(j);
-    }
-
     private synchronized void lacks(Step s, Missing m) {
-        Job j = job(s);
-        j.busy = false;
-        busy--;
-        j.lacks = m;
-        none = false;
+        jobs.lacks(s, m);
         vain++;
         // with what lies round it, for whoever needs this needs that next, and what is read shortens the wait
         for (long c : m.land) if (!pages.containsKey(c)) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) { long n = At.chunk(At.cx(c) + x, At.cz(c) + z); if (!pages.containsKey(n)) wanted.add(n); }
         asked.addAll(m.asks);
         notifyAll();
     }
-    private Job job(Step s) { return jobs.get(s.tick).get(s.own.iterator().next()); }
 
     private synchronized void done(Step s) {
         long z = System.nanoTime();
-        busy--;
         Map<Long, List<Mail>> t = mail.get(s.tick);
         t.keySet().removeAll(s.own);
         if (t.isEmpty()) mail.remove(s.tick);
-        jobs.get(s.tick).keySet().removeAll(s.own);
-        if (jobs.get(s.tick).isEmpty()) jobs.remove(s.tick);
+        jobs.done(s);
         for (var e : s.sets.entrySet()) { told.add(At.chunk(e.getKey())); pages.compute(At.chunk(e.getKey()), (c, p) -> p.with(Page.ours(s.tick), At.in(e.getKey()), e.getValue())); }
         for (Kept k : s.dropped) for (long c : k.chunks()) kept.computeIfPresent(c, (x, l) -> { List<Kept> n = new ArrayList<>(l); n.remove(k); return n.isEmpty() ? null : n; });
         for (Kept k : s.put) for (long c : k.chunks()) kept.merge(c, List.of(k), (a, b) -> { List<Kept> n = new ArrayList<>(a); n.addAll(b); return n; });
@@ -215,21 +164,18 @@ public final class Engine {
         for (Write w : s.writes) { Due.Early e = due.add(w); if (e != null) wrote(w, e.how(), e.tick()); }
         steps++;
         stale = true;
-        none &= joins == 0;
         notifyAll();
         held += System.nanoTime() - z;
     }
 
     /** An old look is only too careful, so a new one is taken when nobody works, or when looking has cost less than a tenth of the time since. That says when it is done, never what comes out. */
-    private boolean worth() { return busy == 0 || System.nanoTime() - looked > 10 * cost; }
-    private int busy, joins;
+    private boolean worth() { return jobs.busy == 0 || System.nanoTime() - looked > 10 * cost; }
     private long looked, cost;
 
     private void look() {
         long z = System.nanoTime();
         looks++;
-        none = false;
-        joins = 0;
+        jobs.again();
         stale = false;
         if (moved) wait.land(pages.keySet());
         moved = false;

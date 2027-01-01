@@ -26,8 +26,8 @@ public final class Here implements Laws {
             case Burst b -> Bursts.goesOff(s, b);
             case Blow b -> hits.blow(b);
             case Fly f -> Pieces.flies(s, f);
-            case Lies l -> { s.own(toSet(l.chunks())); lies.add(l); }
-            case Rest r -> { s.own(toSet(r.chunks())); rests.add(r); }
+            case Lies l -> lies.add(l);
+            case Rest r -> rests.add(r);
             case Light l -> fires.light(l);
             case Bell b -> fires.bell(b, hits);
             default -> throw new IllegalStateException(m.toString());

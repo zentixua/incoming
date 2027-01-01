@@ -1,0 +1,87 @@
+package ua.zentix.laws.core;
+
+import ua.zentix.laws.core.Laws.*;
+
+import java.util.*;
+
+/** The steps that are being worked, or wait for something. Each has its chunks for itself in its tick, and a chunk has one step a tick. Under the engine's lock. */
+final class Jobs {
+    static final class Job { final long tick; final Set<Long> own = new TreeSet<>(); boolean busy; Missing lacks; private Job(long tick, long chunk) { this.tick = tick; own.add(chunk); } }
+
+    private final Engine of;
+    private final Map<Long, Map<Long, Job>> by = new HashMap<>();
+    /** There was nothing to do, and nothing has come since that could change it. What a step sends on is none such: it comes to land that no look has settled yet. */
+    private boolean none;
+    private int waits;
+    int busy;
+
+    Jobs(Engine of) { this.of = of; }
+
+    /** Something has come. */
+    void again() { none = false; waits = 0; }
+
+    /** The oldest work that may be done; in the trial any of it, by chance. */
+    Job find() {
+        if (none) return null;
+        List<Job> may = of.chance == null ? null : new ArrayList<>();
+        for (var t : of.open().entrySet()) for (long c : t.getValue().keySet()) {
+            if (!of.wait.settled(c, t.getKey())) continue;
+            Job j = by.computeIfAbsent(t.getKey(), k -> new HashMap<>()).computeIfAbsent(c, k -> new Job(t.getKey(), c));
+            if (j.busy || !ready(j)) continue;
+            if (may == null) return j;
+            may.add(j);
+        }
+        // one may have gone into another meanwhile
+        if (may != null) may.removeIf(j -> by.get(j.tick).get(j.own.iterator().next()) != j);
+        none = may == null || may.isEmpty();
+        if (none) return null;
+        if (of.latest) { long t = may.stream().mapToLong(j -> j.tick).max().orElseThrow(); may.removeIf(j -> j.tick < t); }
+        return may.get(of.chance.nextInt(may.size()));
+    }
+
+    private boolean ready(Job j) {
+        Missing m = j.lacks;
+        if (m != null) {
+            for (Ask a : m.asks) if (of.answer(a.deed(), a.at()) == null) return false;
+            for (long c : m.land) if (of.page(c, j.tick) == null) return false;
+            if (m.own && !join(j, m.land)) return false;
+        }
+        // what comes to several chunks at once is answered once: all of them belong to the step
+        for (Set<Long> more; !(more = beside(j)).isEmpty(); ) if (!join(j, more)) return false;
+        for (long c : j.own) if (!of.wait.settled(c, j.tick)) return false;
+        return true;
+    }
+
+    private Set<Long> beside(Job j) {
+        Set<Long> s = new TreeSet<>();
+        for (long c : j.own) for (Mail m : of.mail(c, j.tick)) for (long d : m.chunks()) if (!j.own.contains(d)) s.add(d);
+        return s;
+    }
+
+    /** Two steps that come to the same chunk in the same tick are one. */
+    private boolean join(Job j, Collection<Long> land) {
+        Map<Long, Job> here = by.get(j.tick);
+        for (long c : land) if (here.containsKey(c) && here.get(c).busy) { waits++; return false; }
+        for (long c : land) if (here.containsKey(c)) j.own.addAll(here.get(c).own); else j.own.add(c);
+        for (long c : j.own) here.put(c, j);
+        return true;
+    }
+
+    private Job of(Step s) { return by.get(s.tick).get(s.own.iterator().next()); }
+
+    void lacks(Step s, Missing m) {
+        Job j = of(s);
+        j.busy = false;
+        j.lacks = m;
+        busy--;
+        none = false;
+    }
+
+    void done(Step s) {
+        Map<Long, Job> t = by.get(s.tick);
+        t.keySet().removeAll(s.own);
+        if (t.isEmpty()) by.remove(s.tick);
+        busy--;
+        none &= waits == 0;
+    }
+}
