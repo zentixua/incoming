@@ -5,8 +5,8 @@ Server: python3 tools/clean_install.py mod/build/libs/incoming-<version>.jar
 Server + client: the same command with --client, in the cloud (software rendering only).
 With the mods of the world's explosions and fires: --beside <jar> <jar>, then two clients, and what the two mods change
 is done before them. The last of them carries the libraries one version newer than Incoming's: the loader must take
-those for all. --sodium, with --client: the client has the Sodium the mod is made for beside it, and all our hooks into
-it must be on. --world-of <released jar>: the world is first made and struck with that Incoming alone.
+those for all. --sodium, with --client: the client has the Sodium the mod is made for beside it, and none of our hooks into
+it may be refused. --world-of <released jar>: the world is first made and struck with that Incoming alone.
 All files and logs are retained under mod/run/clean-install-*. No launcher instance is read.
 """
 import argparse
@@ -283,7 +283,7 @@ def smoke(jar, client=False, beside=(), world_of=None, sodium=False):
             print("Clean production client: joined the clean server " + ("with Sodium" if sodium else "without optional mods"), flush=True)
             if sodium:
                 hooks_are_on(work / "SmokeTest" / "logs/latest.log" if not beside else work / "One" / "logs/latest.log")
-                print("Hooks into Sodium: all on", flush=True)
+                print("Hooks into Sodium: none refused", flush=True)
             if beside:
                 two_mods(server, clients)
                 print("The world's explosions and fires: PASS before two clients", flush=True)
