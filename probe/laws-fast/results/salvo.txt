@@ -1,0 +1,12 @@
+[]
+100 x 1 kg, doubt 3 threads: 109 houses touched; within 64 m of the player 388 blocks: late by 0.71 s in the middle, 0.83 for nine in ten, 0.94 for 99 in 100, 1.63 at most (written at ticks: 0.74, 0.85, 1.64); farther off 5637: 6.9, 13.9, 16.1; near ones at rest 2.5 s, all 17.3; threads: fronts 0.2 s, opening 0.4, air 29.6, solid 21.6; ruin 41f7d14ba6251261
+[]
+100 x 5 kg, doubt 3 threads: 173 houses touched; within 64 m of the player 2279 blocks: late by 1.49 s in the middle, 2.09 for nine in ten, 2.14 for 99 in 100, 2.82 at most (written at ticks: 1.53, 2.13, 2.87); farther off 20542: 12.9, 21.4, 24.1; near ones at rest 4.4 s, all 26.7; threads: fronts 0.8 s, opening 0.6, air 36.1, solid 41.9; ruin 8d15fd858cb57741
+[]
+100 x 19 kg, doubt 3 threads: 247 houses touched; within 64 m of the player 3204 blocks: late by 2.62 s in the middle, 3.99 for nine in ten, 4.14 for 99 in 100, 4.96 at most (written at ticks: 2.67, 4.01, 5.00); farther off 28311: 19.7, 31.8, 35.7; near ones at rest 6.7 s, all 37.1; threads: fronts 8.4 s, opening 1.1, air 47.2, solid 54.0; ruin 6cbc7d4cc3455a4f
+[-Dsalvo=3]
+100 x 5 kg, doubt 3 threads: 160 houses touched; within 64 m of the player 2064 blocks: late by 1.36 s in the middle, 1.81 for nine in ten, 1.91 for 99 in 100, 2.05 at most (written at ticks: 1.37, 1.85, 2.09); farther off 22393: 13.5, 23.7, 26.0; near ones at rest 3.7 s, all 27.0; threads: fronts 0.8 s, opening 0.6, air 40.2, solid 39.1; ruin e3d35c0f93aa8066
+[-Dhalf=80]
+100 x 1 kg, doubt 3 threads: 33 houses touched; within 64 m of the player 2628 blocks: late by 4.25 s in the middle, 5.62 for nine in ten, 6.32 for 99 in 100, 7.36 at most (written at ticks: 4.26, 5.66, 7.37); farther off 2725: 9.8, 11.2, 11.5; near ones at rest 9.7 s, all 12.2; threads: fronts 0.3 s, opening 0.3, air 24.5, solid 11.1; ruin 863aaee0895be74e
+[-Dhalf=80]
+100 x 5 kg, doubt 3 threads: 35 houses touched; within 64 m of the player 9522 blocks: late by 6.49 s in the middle, 8.54 for nine in ten, 9.01 for 99 in 100, 9.76 at most (written at ticks: 6.51, 8.55, 9.78); farther off 5012: 12.0, 14.4, 14.8; near ones at rest 11.9 s, all 15.3; threads: fronts 1.0 s, opening 0.4, air 28.5, solid 15.3; ruin 7b5e2b3042dcc3cb
