@@ -144,6 +144,7 @@ public class Bear {
             way[k] = Math.min(opens(s), opens(t)) * WAY;
             for (int c4 = 4 * k; c4 < 4 * k + 4; c4++) { pull[c4] = p; hold[c4] = p; crush[c4] = CRUSH * p; }
         }
+        qv = new double[6 * n]; found = new double[6 * n]; whole = new boolean[m]; leastPull = new double[m]; leastHold = new double[m]; leastCrush = new double[m];
         // what has no way to the ground as found is held by its place
         body = new int[n];
         int[] up = parts();
@@ -187,7 +188,14 @@ public class Bear {
                 if (t > 0) pull[4 * k + c] += PROOF * t; else crush[4 * k + c] -= PROOF * t;
                 hold[4 * k + c] += PROOF * sh;
             }
+            int c = 4 * k;
+            whole[k] = true;
+            leastPull[k] = Math.min(Math.min(pull[c], pull[c + 1]), Math.min(pull[c + 2], pull[c + 3]));
+            leastHold[k] = Math.min(Math.min(hold[c], hold[c + 1]), Math.min(hold[c + 2], hold[c + 3]));
+            leastCrush[k] = Math.min(Math.min(crush[c], crush[c + 1]), Math.min(crush[c + 2], crush[c + 3]));
         }
+        System.arraycopy(q, 0, found, 0, 6 * n);
+        Arrays.fill(q, 0);
     }
 
     static double dot(double[] p, double[] r) {
@@ -264,38 +272,86 @@ public class Bear {
 
     // ---- in time ----
 
-    private final double[] w = new double[16], wv = new double[16], f = new double[12];
+    private final double[] w = new double[16], f = new double[12];
+    private final double[] qv;
+    /** How its own weight had bent it when it was found: what its joints bore then is in here, the shape it was found in is its straight one ({@link #q} is 0 there). */
+    private final double[] found;
+    /** Joints on a face that have spent nothing, and the least their corners bear: most of a building, and for them six stiffnesses say the same as four corners. */
+    private final boolean[] whole;
+    private final double[] leastPull, leastHold, leastCrush;
 
+    private boolean easy(int k) {
+        int j = 6 * b[k], i = 6 * a[k], ax = kind[k];
+        double[] q = qv;
+        double bx = q[j + 3], by = q[j + 4], bz = q[j + 5], dx = q[j], dy = q[j + 1], dz = q[j + 2], ox = bx, oy = by, oz = bz, mx = bx, my = by, mz = bz;
+        if (i >= 0) {
+            double cx = q[i + 3], cy = q[i + 4], cz = q[i + 5];
+            dx -= q[i]; dy -= q[i + 1]; dz -= q[i + 2]; ox -= cx; oy -= cy; oz -= cz; mx += cx; my += cy; mz += cz;
+        }
+        double sn = kn[k], ss = ks[k], fx, fy, fz, tx, ty, tz, o, sh, bend, twist;
+        if (ax == 0) { dy -= .5 * mz; dz += .5 * my; o = dx; sh = Math.sqrt(dz * dz + dy * dy); bend = .5 * (Math.abs(oz) + Math.abs(oy)); twist = Math.abs(ox); fx = 4 * sn * dx; fy = 4 * ss * dy; fz = 4 * ss * dz; tx = 2 * ss * ox; ty = sn * oy; tz = sn * oz; }
+        else if (ax == 1) { dx += .5 * mz; dz -= .5 * mx; o = dy; sh = Math.sqrt(dx * dx + dz * dz); bend = .5 * (Math.abs(ox) + Math.abs(oz)); twist = Math.abs(oy); fx = 4 * ss * dx; fy = 4 * sn * dy; fz = 4 * ss * dz; tx = sn * ox; ty = 2 * ss * oy; tz = sn * oz; }
+        else { dy += .5 * mx; dx -= .5 * my; o = dz; sh = Math.sqrt(dx * dx + dy * dy); bend = .5 * (Math.abs(ox) + Math.abs(oy)); twist = Math.abs(oz); fx = 4 * ss * dx; fy = 4 * ss * dy; fz = 4 * sn * dz; tx = sn * ox; ty = sn * oy; tz = 2 * ss * oz; }
+        if (sn * (o + bend) > leastPull[k] || sn * (bend - o) > leastCrush[k] || ss * (sh + .7072 * twist) > leastHold[k]) return false;
+        double[] u = this.q;
+        if (i >= 0) near(i, 1, ax, fx, fy, fz, tx, ty, tz, u);
+        near(j, -1, ax, fx, fy, fz, tx, ty, tz, u);
+        return true;
+    }
+
+    /** The same as {@link #put} on a face: the lever is half a block along one axis, turned with the block. */
+    private void near(int i, double sg, int ax, double fx, double fy, double fz, double tx, double ty, double tz, double[] q) {
+        double h = .5 * sg, ox = q[i + 3] * h, oy = q[i + 4] * h, oz = q[i + 5] * h, rx, ry, rz, g = sg * QUANT;
+        if (ax == 0) { rx = h; ry = oz; rz = -oy; } else if (ax == 1) { rx = -oz; ry = h; rz = ox; } else { rx = oy; ry = -ox; rz = h; }
+        sum[i] += (long) (fx * g); sum[i + 1] += (long) (fy * g); sum[i + 2] += (long) (fz * g);
+        sum[i + 3] += (long) ((tx + (ry * fz - rz * fy)) * g); sum[i + 4] += (long) ((ty + (rz * fx - rx * fz)) * g); sum[i + 5] += (long) ((tz + (rx * fy - ry * fx)) * g);
+    }
+
+    /** m: no block goes further in one part of a step, or a joint would open by a large share of its way at once. Goes with the step, so that half a step halves all. */
+    static double FAR = num("far", .002);
+    static final int PARTS = Integer.getInteger("parts", 16);
+    public long parted;
+
+    /** One step, in as many equal parts as the quickest block asks: what is thrown by a blast is followed finer than what sags. */
     public void step() {
+        double top = 0, far = FAR * (dt / .001);
+        for (int i = 0; i < n; i++) if (here[i]) for (int c = 0; c < 3; c++) top = Math.max(top, Math.abs(v[6 * i + c]) + Math.abs(outer[3 * i + c]) * dt / mass[i]);
+        int s = 1;
+        while (s < PARTS && top * dt > far * s) s *= 2;
+        for (int k = 0; k < s; k++) part(dt / s);
+        parted += s;
+        steps++;
+        time = steps * dt;
+    }
+
+    private void part(double dt) {
         Arrays.fill(sum, 0);
-        for (int k = 0; k < m; k++) if (on[k]) joint(k);
+        for (int i = 0; i < 6 * n; i++) qv[i] = found[i] + q[i] + RING * v[i];
+        for (int k = 0; k < m; k++) if (on[k]) { if (kind[k] > 2 || !whole[k] || !easy(k)) joint(k); }
         double keep = 1 - CALM * dt, unit = 1 / QUANT;
         for (int i = 0; i < n; i++) {
             if (!here[i]) continue;
             int j = 6 * i;
             double h = dt / mass[i], t = 6 * h * unit;
             double fx = sum[j] * unit + outer[3 * i] + shakeX * mass[i], fy = sum[j + 1] * unit + outer[3 * i + 1] - mass[i] * G, fz = sum[j + 2] * unit + outer[3 * i + 2] + shakeZ * mass[i];
-            if (held[i]) { double kk = 4 * STIFF * mass[i]; fx -= kk * q[j]; fy -= kk * q[j + 1]; fz -= kk * q[j + 2]; }
+            if (held[i]) { double kk = 4 * STIFF * mass[i]; fx -= kk * (found[j] + q[j]); fy -= kk * (found[j + 1] + q[j + 1]); fz -= kk * (found[j + 2] + q[j + 2]); }
             v[j] = v[j] * keep + h * fx; v[j + 1] = v[j + 1] * keep + h * fy; v[j + 2] = v[j + 2] * keep + h * fz;
             v[j + 3] = v[j + 3] * keep + t * sum[j + 3]; v[j + 4] = v[j + 4] * keep + t * sum[j + 4]; v[j + 5] = v[j + 5] * keep + t * sum[j + 5];
             for (int c = j; c < j + 6; c++) q[c] += dt * v[c];
         }
-        steps++;
-        time = steps * dt;
     }
 
     /** From here the faces are off each other for good: slid by half a block, or turned so far that they no longer face. */
     static final double OFF = .5, TURNED = .35, GAP = .02;
 
     private void joint(int k) {
-        open(k, q, w);
-        open(k, v, wv);
+        open(k, qv, w);
         double[] nn = N[kind[k]];
         double sn = kn[k], ss = ks[k], lost = way[k];
         boolean any = false;
         for (int c = 0; c < 4; c++) {
             int i = 4 * k + c, j = 12 * k + 3 * c, o = 4 * c;
-            double at = w[o] + RING * wv[o], d = spent[i], left = d <= TAIL ? 1 : d >= 1 ? 0 : (1 - d) / (1 - TAIL), t;
+            double at = w[o], d = spent[i], left = d <= TAIL ? 1 : d >= 1 ? 0 : (1 - d) / (1 - TAIL), t;
             if (at < 0) {
                 t = sn * (at - pressed[i]);
                 if (t > 0) t = 0;
@@ -306,7 +362,7 @@ public class Bear {
                 if (t < 0 || d >= 1) t = 0;
                 else if (t > most) { t = most; double to = at - most / sn; d += (to - set[i]) / lost; set[i] = to; }
             }
-            double px = w[o + 1] + RING * wv[o + 1] - slid[j], py = w[o + 2] + RING * wv[o + 2] - slid[j + 1], pz = w[o + 3] + RING * wv[o + 3] - slid[j + 2];
+            double px = w[o + 1] - slid[j], py = w[o + 2] - slid[j + 1], pz = w[o + 3] - slid[j + 2];
             double far = Math.sqrt((px * px + pz * pz) + py * py), most = hold[i] * left + (t < 0 ? -RUB * t : 0), g = ss;
             if (ss * far > most) {
                 g = most / far;
@@ -314,7 +370,7 @@ public class Bear {
                 slid[j] += go * px; slid[j + 1] += go * py; slid[j + 2] += go * pz;
                 d += go * far / lost;
             }
-            if (d > spent[i]) spent[i] = Math.min(1, d);
+            if (d > spent[i]) { spent[i] = Math.min(1, d); whole[k] = false; }
             if (d < 1 || w[o] < GAP) any = true;
             f[3 * c] = t * nn[0] + g * px; f[3 * c + 1] = t * nn[1] + g * py; f[3 * c + 2] = t * nn[2] + g * pz;
         }

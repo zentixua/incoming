@@ -7,6 +7,7 @@ import java.util.stream.*;
 final class Judge {
     static final int[][] AT = {{4, 1, 5}, {12, 1, 5}, {4, 6, 5}, {12, 6, 5}, {2, 1, 2}, {14, 1, 8}, {7, 1, 5}, {1, 1, 9}, {14, 1, 2}, {6, 7, 8}, {10, 2, 4}, {-1, 1, 5}};
 
+    static final int QUARTER = Integer.getInteger("finer", 2);
     static int off(Set<Long> x, Set<Long> y) { int s = 0; for (long l : x) if (y.contains(l)) s++; return x.size() + y.size() - 2 * s; }
     static int px(long k) { return (int) (k >> 40) - 4096; }
 
@@ -17,11 +18,11 @@ final class Judge {
             List<int[]> at = Look.blocks(t);
             long z = System.nanoTime();
             double[] ms = new double[2];
-            List<Set<Long>> r = IntStream.range(0, 3 * AT.length).parallel().mapToObj(k -> { Charge c = new Charge(t, at, AT[k / 3], kg, Bear.STEP / (1 << k % 3)); c.run(12, 1); if (k % 3 == 0) synchronized (ms) { ms[0] += c.nsSolid / 1e6 / AT.length; ms[1] += c.nsAll / 1e6 / AT.length; } return c.d.lost(); }).toList();
+            List<Set<Long>> r = IntStream.range(0, QUARTER * AT.length).parallel().mapToObj(k -> { Charge c = new Charge(t, at, AT[k / QUARTER], kg, Bear.STEP / (1 << k % QUARTER)); c.run(12, 1); if (k % QUARTER == 0) synchronized (ms) { ms[0] += c.nsSolid / 1e6 / AT.length; ms[1] += c.nsAll / 1e6 / AT.length; } return c.d.lost(); }).toList();
             double lost = 0, half = 0, quarter = 0; int far = 0;
             StringBuilder s = new StringBuilder();
             for (int k = 0; k < AT.length; k++) {
-                Set<Long> x = r.get(3 * k), y = r.get(3 * k + 1), q = r.get(3 * k + 2);
+                Set<Long> x = r.get(QUARTER * k), y = r.get(QUARTER * k + 1), q = r.get(QUARTER * k + QUARTER - 1);
                 boolean left = AT[k][0] < 8;
                 int f = (int) x.stream().filter(b -> left ? px(b) > 8 : px(b) < 8).count();
                 lost += x.size(); half += off(x, y); quarter += off(y, q); far = Math.max(far, f);
