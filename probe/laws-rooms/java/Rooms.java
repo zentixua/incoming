@@ -175,7 +175,7 @@ public final class Rooms {
     /** A share of the time gone by since the charge went off: what presses changes the slower the later it is. */
     static double step(double now, double fine) { return fine * Math.clamp(now * SHARE, FIRST, LAST); }
     static final boolean WHOLE = Boolean.getBoolean("whole");
-    static double SWING = Double.parseDouble(System.getProperty("swing", ".1"));
+    static double SWING = Double.parseDouble(System.getProperty("swing", ".05"));
     static double SHARE = Double.parseDouble(System.getProperty("share", ".01")), FIRST = Double.parseDouble(System.getProperty("first", "1e-4")), LAST = Double.parseDouble(System.getProperty("last", "2e-3"));
 
     /** The gas of a charge on bare ground, on the grid and in the steps of the building's: worked once for a weight and a height and kept, an eighth of it, for the rest is the same turned. */
