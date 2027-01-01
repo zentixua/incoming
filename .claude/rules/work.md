@@ -30,7 +30,7 @@ paths:
   must work with `hasTime=false` (`toDrop` holders or > 2000 unload callbacks). `tickTimesNanos` is written before Post:
   subtracting both windows understates the reserve.
 - Threads: a new pool is made by `Cores.pool`: together they leave the game its cores.
-- Vanilla's autosave fills ticks: it leaves strikes at work their part of the tick (`AutosavePaceMixin`); after strikes one chunk a tick is saved even by a late server, or the five-minute save writes them all at once. Lanes are not
+- Vanilla's autosave fills ticks: it leaves strikes at work their part of the tick (`AutosavePaceMixin`); after strikes a late server saves one chunk a tick too, or the five-minute save writes all at once. Lanes are not
   cut at the tick's end: that doubled the ruins' lag and no tick got shorter.
 - Shutdown (`finish`) drains all runnable work and never cuts started work (jobs are not saved, half-applied edits would
   be: `work_stop_front`). World time stops: `Job.drain` does now what waits for a later tick, else it loops forever (`blast_front_stop`).
@@ -46,7 +46,7 @@ paths:
   client chunk budget; `LATE_PER_TICK` after `READY_LIMIT`; `FLASH_PER_TICK` for a flash layer); far chunks nobody looks at
   trickle after them. A slow line holds up all the game's packets, vanilla's keep-alive (15 s) too: `net/ChunkLine` counts what the client has not
   acknowledged, a player whose line is full gets the chunk later and alone (`sendOwed`), and far chunks wait for that. What is owed outlives the player's absence (`settleAway`):
-  who comes back elsewhere, from another world or by a new login, gets it into the far picture, as far as that reaches. Measured by `tools/line.py`.
+  who comes back elsewhere, from another world or by a new login, gets it into the far picture, as far as that reaches. `tools/line.py`.
 - `BlockLighting` shares the impact clock, alternating first service after a full world rotation (a last-served queue
   starves holding chunk leases; tick parity locks with even world counts: `light_late_busy`). Recovery checks go to
   vanilla's single, unbudgeted light queue in slices ≤ `LIGHT_SLICE` within one chunk, the next after the last is
