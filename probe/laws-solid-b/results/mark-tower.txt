@@ -1,0 +1,13 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+strength 0.5, drawn from f8edbf8fdc5600bbea46cd5a000e8e090a3bffd5
+K: what the sweep moves; e: by half the step, by a quarter against half, % of the cause; T: 1 % of the cause; B: greatest step back of it; P: greatest gap; old: half the step, % of the lost blocks, mean and worst
+blast     tower, outside 9 0 6                       dead K     2  e  0.00  0.00  T  0.00  B    0 of    0  P 0.00  old   0.0   0.0  stuck 0    27 s | 0 0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 2 2 
+shake     tower, shaken                              live K  1037  e  0.00  0.00  T  0.00  B    0 of    0  P 1.00  old   0.0   0.0  stuck 0   176 s | 0 0 1037 1037 1037 1037 1037 1037 1037 1037 1037 1037 
+mined     tower, mined on                            live K   965  e  0.03  0.00  T  0.00  B    0 of    0  P 0.99  old   0.1   0.5  stuck 0    68 s | 0 0 0 0 0 958 959 965 965 965 965 965 
+strength  tower, a third of its foot, strength       live K   988  e  0.97  0.00  T  0.06  B    4 of  965  P 0.98  old   0.7   2.3  stuck 0   243 s | 0 0 0 0 0 965 961 965 965 983 983 988 
+blast     tower, inner wall 1 1 2                    live K  1003  e  0.00  0.00  T  0.00  B    0 of    0  P 0.92  old   0.0   0.0  stuck 0   424 s | 42 58 66 82 1001 1025 1025 1037 1037 1037 1037 1037 1037 1037 1037 1037 1037 1037 1037 1037 
+blast     tower, middle below 3 0 4                  live K   987  e  0.33  0.00  T  0.24  B    0 of    0  P 0.94  old   0.5   8.0  stuck 0   445 s | 50 58 74 1001 1013 1025 1037 1037 1037 1037 1037 1037 1037 1037 1037 1037 1037 1037 1037 1037 
+blast     tower, upstairs 4 15 4                     live K   747  e  0.00  0.00  T  0.00  B    0 of    0  P 0.73  old   0.0   0.0  stuck 0   384 s | 74 82 84 640 664 664 676 685 689 693 693 705 705 705 705 705 705 721 765 821 
+blast, 3 live: e(1, 1/2) 0.11 %, e(1/2, 1/4) 0.00 %, T 0.08
+strength, 1 live: e(1, 1/2) 0.97 %, e(1/2, 1/4) 0.00 %, T 0.06
+shake, 1 live: e(1, 1/2) 0.00 %, e(1/2, 1/4) 0.00 %, T 0.00

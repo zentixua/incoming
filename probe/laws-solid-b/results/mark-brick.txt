@@ -1,0 +1,12 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+strength 0.5, drawn from f8edbf8fdc5600bbea46cd5a000e8e090a3bffd5
+K: what the sweep moves; e: by half the step, by a quarter against half, % of the cause; T: 1 % of the cause; B: greatest step back of it; P: greatest gap; old: half the step, % of the lost blocks, mean and worst
+shake     brick, shaken                              live K   856  e  0.00  0.00  T  0.00  B    0 of    0  P 1.00  old   0.0   0.0  stuck 0    79 s | 0 0 0 0 0 0 0 0 0 856 856 856 
+mined     brick, mined on                            live K   687  e  0.00  4.66  T  0.00  B    0 of    0  P 1.00  old   0.0   0.1  stuck 0    59 s | 0 0 0 0 0 0 0 0 0 0 0 687 
+blast     brick, outside 20 1 5                      dead K     0  e  0.00  0.00  T  0.00  B    0 of    0  P 0.00  old   0.0   0.0  stuck 0    10 s | 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 
+strength  brick, a third of its foot, strength       dead K     0  e  0.00  0.00  T  0.00  B    0 of    0  P 0.00  old   0.0   0.0  stuck 0    68 s | 0 0 0 0 0 0 0 0 0 0 0 0 
+blast     brick, middle below 10 1 3                 live K   801  e 10.02  0.11  T  5.21  B    0 of    0  P 0.70  old   3.6  67.0  stuck 0   461 s | 35 35 35 43 43 72 92 113 157 157 165 173 177 177 204 238 254 815 822 836 
+blast     brick, inner wall 1 1 3                    live K   791  e  0.00  0.00  T  0.05  B    0 of    0  P 0.71  old   0.4   4.9  stuck 0   532 s | 35 35 35 43 43 68 82 112 155 155 163 171 175 175 192 230 244 807 817 826 
+blast     brick, upstairs 9 6 9                      live K   309  e  1.14  0.00  T  1.00  B    0 of    0  P 0.10  old   0.5  10.2  stuck 0   109 s | 35 35 38 60 69 93 128 152 178 188 192 208 212 212 236 260 282 297 321 344 
+blast, 3 live: e(1, 1/2) 3.72 %, e(1/2, 1/4) 0.04 %, T 2.09
+shake, 1 live: e(1, 1/2) 0.00 %, e(1/2, 1/4) 0.00 %, T 0.00

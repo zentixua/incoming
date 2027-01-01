@@ -15,13 +15,13 @@
 Everything is in-game: blocks, buildings of blocks, charges of the game. Labels: **P** proven (repeat by the program named, or a source), **R** reasoned, **G** guess. Programs and their output: `probe/laws-solid-b`, `README.md` there.
 
 ## 1. Verdict
-**The road holds in part.** One convex question gives one answer, free of order, turning and the solver's settings; direction counts; what stood stands; what is cut off falls. **Two demands are not met:**
+**The road holds in part.** One convex question gives one answer, free of order, turning and the solver's settings; direction counts; what stood stands; what is cut off falls. **Two demands are not met** (and the mark T2 is passed in its lines on the step, not in all):
 - *Monotone by construction.* What is proven to grow with the cause is the load that cannot be borne, not the number of blocks. A referee's dome loses 279 blocks at one charge and 147 at a charge 16 % greater. Making each charge include the ruins of all smaller ones cures it and costs a run for each rung.
 - *Time.* A house takes up to half a second and not a few ticks; nine storeys take half a minute.
 
 I would keep it as the yardstick against which a fast law is judged, and not put it into the game as it is.
 
-*The mark T2 in section 5 is still running.*
+*The flats of the mark T2 are still running.*
 
 ## 2. How others decide it
 | Who | What decides | Taken from it |
@@ -100,9 +100,21 @@ In all 24 rows the count never falls: deepest drop 0.0 %. Blocks a smaller charg
 
 **By a hair** [Laws hair]: 72 blows, 1 % more charge: 0 to 3.5 % of the lost blocks by building, at most 20 at once. Charge moved by 5 cm: 0 to 0.7 %, but for the cottage, 12 and 6 %, at most 65 of 295.
 
-**The mark T2** of `claude/laws-lead`, its places and charges drawn from the hash of commit `8c6bc0b` or the one after it (each file names its own), at strength 0.5. As "what buys only accuracy" counts here every number of the last row of section 3 and the spacing of the sight rays, all halved and quartered together [Mark].
+**The mark T2** of `claude/laws-lead`, its places and charges drawn from the hash `f8edbf8` (the law's code is that of `8c6bc0b`), at strength 0.5. As "what buys only accuracy" counts here every number of the last row of section 3 and the spacing of the sight rays, all halved and quartered together [Mark].
 
-@MARK@
+| Line | Wood, brick, tower | Passes |
+|---|---|---|
+| F1, F2 identical; turns | 504 of 504 [Laws same]; one thread a building, so more workers change nothing. Other processors and orders of building not run | in part |
+| F3 half the step, blast | 1.4 % of the cause in the mean of 9 live scenes (line 3); a quarter against half 0.01 (line 2). By building: wood 0.45, brick 3.7, tower 0.1 (line 6) | yes |
+| F3 without blast | 0.2 % and 0.0 of 4 live scenes | yes |
+| F4 converges | yes in every mean | yes |
+| F5 roughness T | 1.0 in the mean (line 3; 1 is a law that is only sharp) | yes |
+| F6 steps back | 4 and 7 blocks at most in these; **but the referee's dome goes back by 47 %**, over the 25 % that none may pass | **no**, counting the dome |
+| F7 enough happens | 9 of 12 blast scenes live; without blast 4 of 6 live, where wood and brick lose nothing to what the mark asks | **no** |
+
+One scene stands out: brick, charge in the middle below, e = 10.0 %, T = 5.2. Near the charge where the whole house goes, half the step moved the count by 67 % at one charge; a quarter against half moved 0.1 %. By the **old mark**, per cent of the lost blocks at one charge: mean 0.0 to 3.6 %, worst 67 %.
+
+Flats: @FLATS@
 
 ## 6. What does not hold, and what I doubt
 1. **More can do less** (above). The proof covers the load that is not borne. Taking a loaded arm's end off a T brings down 80 blocks, taking more of the arm none: the post is relieved. That is true of real buildings too, and it breaks "pushing harder never saves a block". The cure tried [Referee ladder]: a charge also takes what every smaller one on a fixed ladder takes. Then no count ever falls, by construction. It costs a run a rung: 0.2 to 22 s for 25 rungs.
