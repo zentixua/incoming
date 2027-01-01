@@ -25,7 +25,8 @@ public final class Air {
     private final float[] e, mass, smoke, air, snd;
     private final float[][] open = new float[3][], u = new float[3][], un = new float[3][], mid = new float[3][], part = new float[3][], flux = new float[3][], massflux = new float[3][], smokeflux = new float[3][];
     private float[] sum, now;
-    private final float[] inner, press, motion, dm, ds, a, b, c, d, f, g, worst, least;
+    /** Whether air of ours has a way out of its block at all: what is shut in one block goes nowhere, however hot, and asks for no short step. */
+    private final float[] ways, inner, press, motion, dm, ds, a, b, c, d, f, g, worst, least;
     private double outEnergy, outSmoke, gave;
     long steps, again;
     double fine = 1;
@@ -43,7 +44,7 @@ public final class Air {
         all = n * (ny + 2);
         run = Math.min(all, RUN);
         by = new int[]{nz, n, 1};
-        e = f(); mass = f(); smoke = f(); air = f(); snd = f(); inner = f(); sum = f(); now = f(); press = f(); motion = f(); dm = f(); ds = f(); a = f(); b = f(); c = f(); d = f(); f = f(); g = f();
+        e = f(); mass = f(); smoke = f(); air = f(); snd = f(); inner = f(); ways = f(); sum = f(); now = f(); press = f(); motion = f(); dm = f(); ds = f(); a = f(); b = f(); c = f(); d = f(); f = f(); g = f();
         worst = new float[run]; least = new float[run];
         Arrays.fill(mass, RHO0);
         Arrays.fill(snd, (float) Math.sqrt(G * P0 / RHO0));
@@ -63,13 +64,16 @@ public final class Air {
     void anew(Gas.Land l) {
         for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++) for (int z = 1; z < nz - 1; z++) air[i(x, y, z)] = l.solid(x + x0, y + y0, z + z0) ? 0 : 1;
         for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) for (int z = 0; z < nz; z++) for (int k = 0; k < 3; k++) joins(k, x, y, z);
+        for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++) for (int z = 1; z < nz - 1; z++) leads(x, y, z);
     }
+    private void leads(int x, int y, int z) { int i = i(x, y, z); float o = 0; for (int k = 0; k < 3; k++) o = Math.max(o, Math.max(open[k][i], open[k][i - by[k]])); ways[i] = air[i] * o; }
     /** The one block has gone. */
     void opens(int x, int y, int z) {
         x -= x0; y -= y0; z -= z0;
         if (sky(x, y, z)) return;
         air[i(x, y, z)] = 1;
         for (int k = 0; k < 3; k++) { joins(k, x, y, z); joins(k, x - (k == X ? 1 : 0), y - (k == Y ? 1 : 0), z - (k == Z ? 1 : 0)); }
+        for (int q = 0; q < 7; q++) { int a = x + (q == 1 ? 1 : q == 2 ? -1 : 0), b = y + (q == 3 ? 1 : q == 4 ? -1 : 0), c = z + (q == 5 ? 1 : q == 6 ? -1 : 0); if (!sky(a, b, c)) leads(a, b, c); }
     }
     private void joins(int k, int x, int y, int z) {
         int i = i(x, y, z);
@@ -88,6 +92,7 @@ public final class Air {
     public void give(int i, double joules, double kg) { if (i < 0) { outEnergy += joules; return; } e[i] += (float) joules; mass[i] += (float) kg; smoke[i] += (float) kg; gave += kg; }
     /** What its gas burns with the room's air, J, where the gas is; what has left the box burns outside it. */
     double burn(double joules) {
+        if (gave <= 0) return 0;
         burns(0, all, (float) (joules / gave), smoke, e);
         return joules * (1 - outSmoke / gave);
     }
@@ -114,7 +119,7 @@ public final class Air {
             hi = Math.min(all - n, lo + run);
             sound(lo, hi, e, mass, snd);
             for (int k = 0; k < 3; k++) { copy(u[k], -by[k], a, lo); middle(lo, hi, u[k], a, air, mid[k]); }
-            quick(lo, hi, snd, mid[X], mid[Y], mid[Z], air, a);
+            quick(lo, hi, snd, mid[X], mid[Y], mid[Z], ways, a);
             most(hi - lo, lo, a, worst);
         }
         // with what wears a swing away the longest step is shorter: dt (dt + 2 tau) <= 1 / (rate of the quickest swing)^2

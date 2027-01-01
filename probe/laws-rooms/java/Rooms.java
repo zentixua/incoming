@@ -191,7 +191,8 @@ public final class Rooms {
             synchronized (KEPT) { b = KEPT.get(k); if (b == null) KEPT.put(k, mine); }
             // who asks first works it, the others wait for it: twenty houses with one weight of charge need it once
             if (b == null) { mine.run(); b = mine; }
-            try { return b.get(); } catch (InterruptedException | ExecutionException e) { throw new IllegalStateException(e); }
+            try { return b.get(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
+            catch (ExecutionException e) { synchronized (KEPT) { KEPT.remove(k); } throw new IllegalStateException(e.getCause()); }
         }
         Bare(double kg, int y, double fine, boolean full) {
             double cube = Math.cbrt(kg);
@@ -291,6 +292,7 @@ public final class Rooms {
     /** The same to be worked a little at a time, among others: {@link #on} until it is over, then {@link #answer}. One thread at a time. */
     static Rooms begin(Cells world, List<int[]> blocks, int x, int y, int z, double kg) { return new Rooms(world, stand(world, blocks), new int[]{x, y, z}, kg, 1, false); }
     List<Gone> answer() {
+        if (!over) throw new IllegalStateException("asked at " + now + " s, before it was over");
         s.blow(broken, px, pz);
         air = null; bare = null;
         List<Gone> l = new ArrayList<>();
