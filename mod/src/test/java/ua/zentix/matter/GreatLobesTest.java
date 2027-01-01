@@ -51,6 +51,6 @@ class GreatLobesTest {
         assertTrue(march.contains("return smoothstep(10., 30., cell * (2. - smoothstep(.9, 1.1, outOf(0, p, dust)))); }") && grown.contains("* smoothstep(10., 30., cell * (2. - smoothstep(.9, 1.1, distance(p.xz, YOUNGEST.xz) / max(YOUNGEST.w, 1e-3)))); }"), "by the cells");
         assertTrue(march.contains("slope = (1. - (1. - GRAIN) * max(max(lobed(0, EYE.y + d.y * s), lobed(1, EYE.y + d.y * s)), lobed(2, EYE.y + d.y * s)))"), "the march takes it by that rule"); assertTrue(grown.contains("max(max(eased(0, p.y), eased(1, p.y)), eased(2, p.y))"), "the stem's too");
         assertTrue(light.contains("float faced = grown(p, size); if (faced > 0.) sun = ") && look.contains("spreads = SPREADS * grown("), "the nodes give it by that rule, and the cells round");
-        assertTrue(light.contains("own_ = faced * face;") && light.contains("if (own_ > 0.) sun = min(sun, -log(max(own_ * ROUNDABOUT * max(SUN.y * SUN.y * SUN.y, 0.)"), "the light from round about only there, and none by a sun on the horizon");
+        assertTrue(light.contains("own_ = faced * face * under(0, p.y) * under(1, p.y);") && light.contains("if (own_ > 0.) sun = min(sun, -log(max(own_ * ROUNDABOUT * max(SUN.y * SUN.y * SUN.y, 0.)"), "the light from round about only under a cap, and none by a sun on the horizon");
     }
 }

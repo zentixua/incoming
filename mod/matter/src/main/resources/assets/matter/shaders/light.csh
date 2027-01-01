@@ -93,7 +93,7 @@ int finer(int b, inout vec3 c) {
     int L = br[b].org.w; if (L == 0) return -1;
     c *= RAT[L - 1]; ivec3 o = ivec3(floor(c / 16.)); c -= vec3(o) * 16.; return br[b].child[o.x + 2 * o.y + 4 * o.z];
 }
-// By a high sun the sides of a cloud stand in their own cloud's shade, and its stem under the cap in all of it: what lights them is the sunlit land, dust and air round about, which has the sun's colour. So much of the sun it is on a face as open as an upright wall's (ROUNDABOUT, by the cube of the sun's
+// By a high sun a stem stands wholly in the shade of its cap, whose own skin the sun still reaches: what lights it is the sunlit land, dust and air round about, which has the sun's colour. So much of the sun it is on a face as open as an upright wall's (ROUNDABOUT, by the cube of the sun's
 // height: a lower one lights the land less, throws the cloud's shade over more of it, and shapes the cloud from its side itself); a place less open has less of it by a power (FOLDED), and so has one that hangs over (TILTED: of how far it is turned up or down). presentation: FOLDED, or a stem at noon was one flat dark column, for the light that is the same everywhere outweighs the sky's.
 const float ROUNDABOUT = .9, WALL = .5, FOLDED = 4., TILTED = .95;
 const float NONE = 20.;                     // depth toward the sun where nobody asked for it
@@ -199,7 +199,7 @@ void main() {
         sun = min(depth(p, SUN, L, 5, TOP > 7 ? TOP + 1 : 5, 1e9), NONE - 1.);
         // A cloud kilometres high is so thick that the depth to the sun is none before its skin and all behind it: its lobes were lit whole or not at all, in patches. Its skin is lit as a solid's, by how it is turned to the sun
         // (half of Lambert's: what is turned away has the light that goes round), written as depth
-        float own_ = 0.; if (DARK == 1 && face > 0.) { float faced = grown(p, size); if (faced > 0.) sun = min(sun - faced * face * log(max(.5 + .5 * dot(normalize(thin), SUN), .02)), NONE - 1.); own_ = faced * face; }
+        float own_ = 0.; if (DARK == 1 && face > 0.) { float faced = grown(p, size); if (faced > 0.) sun = min(sun - faced * face * log(max(.5 + .5 * dot(normalize(thin), SUN), .02)), NONE - 1.); own_ = faced * face * under(0, p.y) * under(1, p.y); }
         // the sky's light is spread wide and changes slowly: three nodes of four keep what they found in the last three steps
         bool keep = TURN >= 0 && (q.x + 2 * q.y + 3 * q.z + TURN & 3) != 0 && texelFetch(LIT, was_, 0).x < NONE;
         for (int b = 0; b < 4 && HOT[b].w > 0.; b++) keep = keep && fract(inHot(afar(b, pos(bi, c)))) <= 0.;     // at the rim of a hot body w is part its heat already, and would be mixed again
