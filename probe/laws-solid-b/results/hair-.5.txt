@@ -1,0 +1,16 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+at 0.50 of the strength
+charge up by 1 % and its place by 5 cm: blocks that change, of the lost
+cabin                lost in six charges   578; by 1 % of charge    0 (0.0 %), by 5 cm    0 (0.0 %); most at once 0 of a house of 145
+hall                 lost in six charges  1556; by 1 % of charge   12 (0.8 %), by 5 cm    0 (0.0 %); most at once 12 of a house of 455
+hall, a corner       lost in six charges  1564; by 1 % of charge   10 (0.6 %), by 5 cm    0 (0.0 %); most at once 9 of a house of 455
+village              lost in six charges   682; by 1 % of charge    3 (0.4 %), by 5 cm    0 (0.0 %); most at once 3 of a house of 177
+cottage              lost in six charges  1169; by 1 % of charge    0 (0.0 %), by 5 cm   66 (5.6 %); most at once 26 of a house of 295
+wood                 lost in six charges  2138; by 1 % of charge   12 (0.6 %), by 5 cm    0 (0.0 %); most at once 6 of a house of 856
+wood, upstairs       lost in six charges  2096; by 1 % of charge   15 (0.7 %), by 5 cm    8 (0.4 %); most at once 11 of a house of 856
+brick                lost in six charges  1472; by 1 % of charge    0 (0.0 %), by 5 cm    0 (0.0 %); most at once 0 of a house of 856
+brick, by a wall     lost in six charges  1497; by 1 % of charge    0 (0.0 %), by 5 cm    0 (0.0 %); most at once 0 of a house of 856
+stone                lost in six charges   920; by 1 % of charge    2 (0.2 %), by 5 cm    0 (0.0 %); most at once 2 of a house of 856
+stone, by a wall     lost in six charges   931; by 1 % of charge    3 (0.3 %), by 5 cm    0 (0.0 %); most at once 2 of a house of 856
+tower                lost in six charges  5215; by 1 % of charge    4 (0.1 %), by 5 cm    0 (0.0 %); most at once 4 of a house of 1037
+0 solves did not arrive; 145 s

@@ -1,0 +1,16 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+at 1.00 of the strength
+the numbers of the law that are not strengths
+  joints half as stiff                          35 of 36 the same; apart   20 of 5143 lost (0.4 %); worst 20 of 159: tower 5 kg
+  joints twice as stiff                         33 of 36 the same; apart    7 of 5143 lost (0.1 %); worst 4 of 372: wood, upstairs 12 kg
+  ten times stiffer past the limit              17 of 36 the same; apart  270 of 5143 lost (5.2 %); worst 68 of 420: wood 12 kg
+  ten times softer past the limit               33 of 36 the same; apart   33 of 5143 lost (0.6 %); worst 20 of 159: tower 5 kg
+  net twice as wide                             32 of 36 the same; apart   18 of 5143 lost (0.3 %); worst 8 of 420: wood 12 kg
+  net half as wide                              36 of 36 the same; apart    0 of 5143 lost (0.0 %); worst 0 of 28: cabin 1 kg
+  loose at 5 % and not at 1                     30 of 36 the same; apart   21 of 5143 lost (0.4 %); worst 8 of 94: stone, by a wall 5 kg
+  loose at 0.2 %                                35 of 36 the same; apart   20 of 5143 lost (0.4 %); worst 20 of 159: tower 5 kg
+  rubble bears twice as much                    36 of 36 the same; apart    0 of 5143 lost (0.0 %); worst 0 of 28: cabin 1 kg
+  rubble weighs nothing                         36 of 36 the same; apart    0 of 5143 lost (0.0 %); worst 0 of 28: cabin 1 kg
+  joints broken at twice the way                36 of 36 the same; apart    0 of 5143 lost (0.0 %); worst 0 of 28: cabin 1 kg
+  joints broken at half the way                 36 of 36 the same; apart    0 of 5143 lost (0.0 %); worst 0 of 28: cabin 1 kg
+0 solves did not arrive; 86 s

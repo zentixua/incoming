@@ -21,7 +21,7 @@ Everything is in-game: blocks, buildings of blocks, charges of the game. Labels:
 
 I would keep it as the yardstick against which a fast law is judged, and not put it into the game as it is.
 
-*The gaps marked with @ below wait for the last run of the trials, commit `8c6bc0b`.*
+*The mark T2 in section 5 is still running.*
 
 ## 2. How others decide it
 | Who | What decides | Taken from it |
@@ -48,7 +48,7 @@ Nothing moves, nothing has a history. As mathematics: the place `u` of all block
 
 The second rule was learnt from a picture: with least loss for both, a tower without half its foot saved itself by dropping one outer skin of blocks, cut through whole joints.
 
-**Found state.** Before the first loss the building is solved once. A joint that bore more than its material could is of better stuff: all its limits grow until it has 2.4 times what it bore, whichever way it is loaded next. What hangs in the air as found is held by the place, and the hold stays with the larger part.
+**Found state.** Before the first loss the building is solved once. Each joint is made to bear 2.4 times what it bore as found, if that is more than its material's, and then whichever way it is loaded next. What hangs in the air as found is held by the place, and the hold stays with the larger part.
 
 ### Numbers
 | Number | Value | From |
@@ -60,16 +60,16 @@ The second rule was learnt from a picture: with least loss for both, a tower wit
 | over an edge (no third block joins the two) | half the pull, a quarter of the bending | **G** |
 | margin of what stood | 2.4 | the foundation's; at 1.5 one edge block brings down 13 blocks of a free stair (**P**) |
 | strength of everything | × 0.5 | the factor two for sudden loss in practice. **I had seen the results at 1 and at 0.5 before proposing it**; both are given throughout |
-| numbers of the search, kept sharp | pull reached at 10⁻⁴ of the way to the net; slope 10⁻⁶ past the limit; net 0.1 wide; loose from 1 %; broken at 0.003 | section 5: halved or doubled they move at most 0.6 % |
+| numbers of the search, kept sharp | pull reached at 10⁻⁴ of the way to the net; slope 10⁻⁶ past the limit; net 0.1 wide; loose from 1 %; broken at 0.003 | section 5: halved or doubled they move at most 0.9 % of what is lost |
 
 ## 4. What is proven on paper
 **The same blocks for everybody.** The function is convex; with its small slope past the limit it is strictly so wherever a block hangs on something. One least place exists, and it does not depend on numbering, turning, mirroring or shifting (**P**, one line of convexity). Only rounding is left.
 
-**Taking away more never mends.** Let `U` be what the joints cannot bear, the greatest over all `u` of loads' work less joints' work. Take blocks `D` away. Keep the old best `u` for the rest: the rest loses the load's work of `D` and only *gains* by the joints that went. So `U(rest) + load of D ≥ U(before)`. In words: what is not borne, with what was taken, never shrinks (**P**; checked on @VALUE@ random losses, `Laws value`). The same holds for weaker joints, and by convexity for a push that grows in one direction from a building at rest, but for the hair by which the push first lifts the building's own sag.
+**Taking away more never mends.** Let `U` be what the joints cannot bear, the greatest over all `u` of loads' work less joints' work. Take blocks `D` away. Keep the old best `u` for the rest: the rest loses the load's work of `D` and only *gains* by the joints that went. So `U(rest) + load of D ≥ U(before)`. In words: what is not borne, with what was taken, never shrinks (**P**; checked on some 660 losses in 8 buildings at two strengths, `Laws value`). The same holds for weaker joints, and by convexity for a push that grows in one direction from a building at rest, but for the hair by which the push first lifts the building's own sag.
 
 **What this does not prove:** that each single *block* lost to a smaller cause is lost to a greater one. No law can have that if joints are shared and fallen parts weigh no more: two arms on one weak post, take one arm off and the other stands (**P**, by example). So the *amount* is proven and the *blocks* are measured (section 5). A road that promises it block by block must either let posts be shared for nothing or let what fell go on weighing.
 
-**"Stands" comes with its proof.** The forces found are in balance and within the limits, so by the first theorem of limit analysis the building stands. It can be checked in one pass over the joints without trusting the solver.
+**"Stands" comes with its proof.** The forces found are in balance and, to about 1 %, within the limits, so by the first theorem of limit analysis the building stands. It can be checked in one pass over the joints without trusting the solver.
 
 ## 5. What was run
 All of it: `./trials.sh`, output in `probe/laws-solid-b/results`. In brackets the program.
@@ -80,49 +80,85 @@ All of it: `./trials.sh`, output in `probe/laws-solid-b/results`. In brackets th
 
 **Thirty-eight expectations**, written down and committed before the solver existed [Scenes, EXPECTED.md; what stands where: Where].
 
-@SCENES@
+**30 of 38 at full strength, 36 at half.** Not met at either: a stone house loses 8 panes to 1 kg (0.9 %, expected 1 % or more); a cottage whose front half of the ground floor is taken keeps its whole roof, where I expected 5 % and `Frame` drops 122 blocks. Not met at full strength only: 1 kg in a cabin (19 %, expected 20), a hall, a brick house and a village house (panes and little else); five storeys keep the corner whose four posts are gone; a free wall stands in 2 kPa, for `bend` counts an arch between floors which a free wall has not.
 
-**The same building in another guise** [Laws same]: 36 blows, each shuffled, moved by 10⁶, turned three ways, mirrored, mirrored and turned: @SAME@
+At half strength a tower without half its foot falls whole, a bridge without a pier loses 20.9 %, a plate without its post falls, and the free stair, the impossible arm, the impossible roof and the island lose nothing with an edge block. Of what had to stand elsewhere (far half, far spans, opposite corner, back wall) all did, at both strengths.
 
-**The search** [Laws solver]: exact to 10⁻³, 10⁻⁵ or 10⁻⁷ kN, and three ways to begin: @SOLVER@ No solve failed to arrive in any trial. This was not so at first: an earlier search stalled in 2 of 36 blows, and then the order of the blocks showed. The cure was in the search and the count of such solves is now printed by every trial.
+**The same building in another guise** [Laws same]: 36 blows, each shuffled, moved by 10⁶, turned three ways, mirrored, mirrored and turned: all 504 runs at the two strengths the same block for block. The referee's 600 losses, each turned or mirrored: the same.
 
-**Numbers that are neither strength nor search** [Laws numbers]: @NUMBERS@
+**The search** [Laws solver]: exact to 10⁻³, 10⁻⁵ or 10⁻⁷ kN, and three ways to begin: 72 of 72 blows the same at each, 0 blocks of 14,842. No solve failed to arrive in any trial. This was not so at first: an earlier search stalled in 2 of 36 blows, and then the order of the blocks showed. The cure was in the search and the count of such solves is now printed by every trial.
+
+**Numbers that are neither strength nor search** [Laws numbers]: halved or doubled: joints' stiffness 0.1 to 0.7 % of the lost blocks, the net 0 to 0.4, the way at which a joint is broken 0 to 0.5. Loose from 5 % or 0.2 % and not from 1: 0.2 to 0.9. Ten times softer past the limit: 0.2 to 0.6; ten times *stiffer* there: 5.2 and 14.0, because then it is strength of its own.
 
 **More charge, more ruin** [Laws charge]: 12 places in 8 buildings, 20 charges each from 0.5 to 16 kg, at both strengths.
 
-@CHARGE@
+In all 24 rows the count never falls: deepest drop 0.0 %. Blocks a smaller charge took and a greater left: 12 and 33 in all. Half strength: wood 74 blocks of 856 at 0.5 kg, 114 at 1, 306 at 5, 633 at 16; brick 8, 35, 163, 828; the tower 74 at 1.5 and 1001 at 1.8.
 
-**Ever larger cuts at the foot** [Laws cuts]: nine buildings, from one side and at random, ten sizes each, at 1, 0.5 and 0.25 of the strength: @CUTS@
+**But on the referee's buildings it does fall** [Referee blows]: a dome of brick, half strength, 279 blocks and then 147 (47 %); a hall with metal posts 12 and 15 %. The other eight: 0. The law is at work there and not a fault of the program: less is left to weigh, so more stands.
 
-**By a hair** [Laws hair]: @HAIR@
+**Ever larger cuts at the foot** [Laws cuts]: nine buildings, from one side and at random, ten sizes each, at 1, 0.5 and 0.25 of the strength: 540 cuts; deepest drop 4.6 %. At full strength a house falls whole only when some seven tenths of its foot are gone: our houses are stiff boxes, and when they go they go at once.
 
-**The mark T2** of `claude/laws-lead`, its places and charges drawn from the hash of commit `a4fbc71`, at strength 0.5. As "what buys only accuracy" counts here every number of the last row of section 3 and the spacing of the sight rays, all halved and quartered together [Mark].
+**By a hair** [Laws hair]: 72 blows, 1 % more charge: 0 to 3.5 % of the lost blocks by building, at most 20 at once. Charge moved by 5 cm: 0 to 0.7 %, but for the cottage, 12 and 6 %, at most 65 of 295.
+
+**The mark T2** of `claude/laws-lead`, its places and charges drawn from the hash of commit `8c6bc0b` or the one after it (each file names its own), at strength 0.5. As "what buys only accuracy" counts here every number of the last row of section 3 and the spacing of the sight rays, all halved and quartered together [Mark].
 
 @MARK@
 
 ## 6. What does not hold, and what I doubt
-@DOUBTS@
+1. **More can do less** (above). The proof covers the load that is not borne. Taking a loaded arm's end off a T brings down 80 blocks, taking more of the arm none: the post is relieved. That is true of real buildings too, and it breaks "pushing harder never saves a block". The cure tried [Referee ladder]: a charge also takes what every smaller one on a fixed ladder takes. Then no count ever falls, by construction. It costs a run a rung: 0.2 to 22 s for 25 rungs.
+2. **Rubble.** So that the load of what was blown off cannot save a building in that instant, it goes on weighing until the event is settled, on joints of six times its own weight; then all is settled again without it. It mended a tower that lost 705 blocks at one charge and 265 at the next. It changes none of the other 72 blows, so it is one rule for one kind of case. That it weakens every joint the more is taken is true but for those few kN (**R**).
+3. **Least loss under a blow, whole parts under weight**: two rules where one would be better.
+4. **Large charges are as good as my stand-in for the air.** It gives a wall the *greater* of front and gas, not the lead's advance of the gas; it has no time in it. Each block is pressed once.
+5. **The pull, shear and edge numbers are guesses** of the right size. Weight pressing on a joint gives it no extra hold against shear or bending, so low floors of tall buildings are too weak against a push.
+6. **A joint is one point.** Blocks cannot crack along a slant; plates are up to 30 % too strong.
+7. **"Within the limits" is true to about 1 %**, and a building may sag up to one unit before the net. Very tall ones (some 300 blocks) come near that by their own shortening (**R**).
+8. **No swinging, no second blow of what fell.**
+9. **Two processors.** All runs were on one. Java's arithmetic is the same everywhere, but `Math.pow` and `cbrt` in the charge are not promised to be: `StrictMath` there before any use.
+10. **My own buildings.** Three of the four in the mark are of my drawing; the referee's ten found in a quarter of an hour what mine had not.
 
 ## 7. Time and memory
 One thread, code warm, strength 1; `Frame` through `Fall.after`, from the mod's own sources [versus.sh].
 
-@VERSUS@
+| Case | Blocks | Falls here | ms | `Frame`: falls | ms |
+|---|---|---|---|---|---|
+| house of brick, 6 of its wall | 856 | 0 | 410 | 0 | 7 |
+| five storeys, one post's foot | 1520 | 0 | 226 | 0 | 7 |
+| five storeys, four posts of a corner | 1520 | 0 | 826 | 664 | 12 |
+| tower, three blocks of its foot | 1037 | 0 | 595 | 0 | 4 |
+| tower, half its foot | 1037 | 965 | 1531 | 965 | 6 |
+| bridge, an inner pier | 1047 | 210 | 556 | 232 | 6 |
+| free stair, an edge block | 96 | 0 | 8 | 8 | 2 |
+| cottage, its front half | 295 | 0 | 54 | 122 | 3 |
+| flats, 12 m of the front | 8532 | 0 | 35,521 | 0 | 27 |
+| flats, a corner | 8532 | 0 | 40,010 | 0 | 43 |
 
-@TIME@
+The two agree on the tower, the bridge, the posts, the plate, the tree and the island to within a few blocks.
 
-## 8. What it would mean for the foundation
+**Not met.** Small buildings take under a tick or two; a house of 850 blocks 5 to 12 ticks when it stands; the longest falls of houses took 10 to 36 s and of the five storeys on posts 54 s (four runs at once). The first look at a building, which can be done ahead, costs 3 to 50 ms, 2.5 s for the flats, 1 s for impossible ones. Memory of a solve: 26 MB for a house, 732 MB for the flats. So a city block by block is minutes to hours: **`Frame` is faster by 30 to 1300 times.**
+
+Where it goes: each step takes the stiffness apart anew, 0.2 thousand million sums for a tower and 12 for the flats, and a fall needs 40 to several hundred steps.
+
+A quick check round the loss alone was 3 to 6 times faster for houses and agreed in 1152 of 1152 random losses. The referee then built a metal beam on posts of leaves where it says "stands" and 176 of 179 blocks fall, so it is off. Random trials do not prove such a shortcut.
+
+## 8. The referee
+A fresh agent was asked to refute all this, with buildings of its own. It found two fatal faults, three serious ones and overstated claims: hovering blocks, the quick check, a ruin that changed when turned, more falling when asked again, and more doing less. The first four are mended; on its ten buildings 600 losses and 500 blows now give 0 blocks that hover, 0 that fall when asked again and 0 that differ when turned. The fifth is the law's. Its buildings and cases are `Referee.java`.
+
+## 9. What it would mean for the foundation
 - It can stand where the foundation has the solid in time, behind the same contract: cause in, blocks out. What falls goes to the mod's rigid bodies, as today.
 - Front and gas have to be joined to it. They need answers *while* they pass: which walls are gone. Here that is asked in rounds (what is seen and pressed now, then what has been opened).
 - A falling part that lands on a floor is a blow like any other (**R**, not run).
 - An earthquake is a steady push both ways at its peak: no build-up by swinging. The foundation's solid in time has that, this has not.
 - Price: with it a burst among houses is late by more than with `Frame`. I would try it behind `Frame`: `Frame`'s quick "nothing happens" cannot replace it, since it knows no direction.
 
-## 9. Changes made after seeing results, in order
+## 10. Changes made after seeing results, in order
 1. A joint's section: thin or broad by its neighbours. Before, a mast fell in a light wind.
 2. Gas with the foundation's 15 MJ/kg; panes by `Break`'s own rule; gas goes on into opened rooms; one broken wall dims a blow once. All four are in the stand-in for the air, not in the law.
 3. Under weight all that is parted falls (the tower's skin).
 4. Margin 1.5 to 2.4, and for all directions of a joint (the free stair).
-5. The search (stalled solves).
+5. The search (stalled solves), three times.
 6. Strength 0.5 proposed beside 1.
+
+7. Rubble goes on weighing (a tower that lost less to more).
+8. After the referee: settled again without rubble (blocks had hovered), a sign for rubble on the ground (a turned building differed), the quick check off, equal halves of an island both stay.
 
 No expectation was changed.

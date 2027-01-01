@@ -1,0 +1,22 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+at 1.00 of the strength
+at 1.00 of the strength: gone with what was taken, in % of the building, as the cut grows by tenths of the foot; blocks a smaller cut brought down and a greater left standing, in how many steps; deepest drop
+cabin                  from a side    6  11  17  22  28  34  39  45 100 100      0 in 0, 0.0 %; longest ms: stands 39, falls 45; stuck 0
+cabin                  at random      6  11  17  22  30  37  96  97  99 100      0 in 0, 0.0 %; longest ms: stands 27, falls 92; stuck 0
+hall                   from a side    4   7  11  15  19  23  26 100 100 100      0 in 0, 0.0 %; longest ms: stands 4235, falls 6011; stuck 0
+hall                   at random      4   8  11  15  20  92  95  97  99 100      0 in 0, 0.0 %; longest ms: stands 48, falls 2152; stuck 0
+village                from a side    4   8  12  16  20  24  28 100 100 100      0 in 0, 0.0 %; longest ms: stands 126, falls 448; stuck 0
+village                at random      4   8  12  16  22  27  95  98  99 100      0 in 0, 0.0 %; longest ms: stands 101, falls 126; stuck 0
+cottage                from a side    3   7  11  14  18  21  25 100 100 100      0 in 0, 0.0 %; longest ms: stands 111, falls 249; stuck 0
+cottage                at random      3   7  11  15  19  22  97  98  98 100      0 in 0, 0.0 %; longest ms: stands 96, falls 478; stuck 0
+wood                   from a side    2   4   6   8  10  13  15  99 100 100      0 in 0, 0.0 %; longest ms: stands 1055, falls 14636; stuck 0
+wood                   at random      2   4   6   8  11  13  15  17 100 100      0 in 0, 0.0 %; longest ms: stands 653, falls 18398; stuck 0
+brick                  from a side    2   4   6   8  10  93  94  96 100 100      0 in 0, 0.0 %; longest ms: stands 2016, falls 13404; stuck 0
+brick                  at random      2   4   6   8  11  96  97  98 100 100      6 in 3, 0.0 %; longest ms: stands 890, falls 14507; stuck 0
+stone                  from a side    2   4   6  44  62  97  94  96 100 100     31 in 1, 2.4 %; longest ms: stands 894, falls 3384; stuck 0
+stone                  at random      2   4   6   8  11  96  98  98 100 100      3 in 3, 0.0 %; longest ms: stands 1097, falls 14835; stuck 0
+tower                  from a side    1   1   2   3  99  98  98 100 100 100     16 in 2, 1.0 %; longest ms: stands 2271, falls 2757; stuck 0
+tower                  at random      1   1   2  99  99  99  99 100 100 100      1 in 1, 0.1 %; longest ms: stands 1068, falls 3439; stuck 0
+five storeys on posts  from a side    0   1   1 100 100 100 100 100 100 100      0 in 0, 0.0 %; longest ms: stands 17958, falls 2488; stuck 0
+five storeys on posts  at random      0   1   1 100 100 100 100 100 100 100      2 in 1, 0.1 %; longest ms: stands 469, falls 2904; stuck 0
+0 solves did not arrive; 88 s

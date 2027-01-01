@@ -1,0 +1,12 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+at 1.00 of the strength
+arches       0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0  all 26 rungs 519 ms
+dome         0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   1   5  23  all 26 rungs 2680 ms
+overhang    84  96  96  96  96  96  96  96  96  96  96  96  96  96  96  96  96  96 104 188 256 256 256 256 256  all 26 rungs 18411 ms
+spiral       0   0   0   0   0   0   0   0   0   3   3   3   3   3   3   4   4   4   5   5   5   5   5   5   5  all 26 rungs 182 ms
+pagoda       0   0   0   0   0  11  19  19  23  70  86  86  86  86  86  86  86  86 138 138 157 238 273 278 281  all 26 rungs 11808 ms
+ell          2   2   2   2   2   2   2   2   2   2   2   2  14  20  28  34 113 135 143 155 177 179 179 197 221  all 26 rungs 12878 ms
+twins        0   0   0   0   0   0   0   0   0 106 122 144 162 164 166 166 166 166 166 166 166 179 179 180 180  all 26 rungs 9280 ms
+lamps        0   8   8   8   8   8   8   8   8   8   9   9   9   9   9   9   9   9   9   9  24  66  85 131 177  all 26 rungs 6811 ms
+metalhall    0   0   0   0   0   0  13  39  39  39  65  65  71 140 145 148 166 176 179 194 209 217 225 225 225  all 26 rungs 6336 ms
+tee          0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0  all 26 rungs 169 ms

@@ -1,0 +1,40 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+at 1.00 of the strength
+apart when: shuffled, shuffled and moved 10^6, turned by 1, 2, 3 quarters, mirrored, mirrored and turned
+cabin                   1 kg  lost   28; apart:   0   0   0   0   0   0   0
+cabin                   5 kg  lost   85; apart:   0   0   0   0   0   0   0
+cabin                  12 kg  lost  105; apart:   0   0   0   0   0   0   0
+hall                    1 kg  lost    2; apart:   0   0   0   0   0   0   0
+hall                    5 kg  lost  190; apart:   0   0   0   0   0   0   0
+hall                   12 kg  lost  353; apart:   0   0   0   0   0   0   0
+hall, a corner          1 kg  lost    2; apart:   0   0   0   0   0   0   0
+hall, a corner          5 kg  lost  190; apart:   0   0   0   0   0   0   0
+hall, a corner         12 kg  lost  353; apart:   0   0   0   0   0   0   0
+village                 1 kg  lost    5; apart:   0   0   0   0   0   0   0
+village                 5 kg  lost   90; apart:   0   0   0   0   0   0   0
+village                12 kg  lost  126; apart:   0   0   0   0   0   0   0
+cottage                 1 kg  lost    4; apart:   0   0   0   0   0   0   0
+cottage                 5 kg  lost  168; apart:   0   0   0   0   0   0   0
+cottage                12 kg  lost  255; apart:   0   0   0   0   0   0   0
+wood                    1 kg  lost   74; apart:   0   0   0   0   0   0   0
+wood                    5 kg  lost  274; apart:   0   0   0   0   0   0   0
+wood                   12 kg  lost  420; apart:   0   0   0   0   0   0   0
+wood, upstairs          1 kg  lost  105; apart:   0   0   0   0   0   0   0
+wood, upstairs          5 kg  lost  269; apart:   0   0   0   0   0   0   0
+wood, upstairs         12 kg  lost  372; apart:   0   0   0   0   0   0   0
+brick                   1 kg  lost    8; apart:   0   0   0   0   0   0   0
+brick                   5 kg  lost  114; apart:   0   0   0   0   0   0   0
+brick                  12 kg  lost  202; apart:   0   0   0   0   0   0   0
+brick, by a wall        1 kg  lost    8; apart:   0   0   0   0   0   0   0
+brick, by a wall        5 kg  lost  113; apart:   0   0   0   0   0   0   0
+brick, by a wall       12 kg  lost  202; apart:   0   0   0   0   0   0   0
+stone                   1 kg  lost    8; apart:   0   0   0   0   0   0   0
+stone                   5 kg  lost   91; apart:   0   0   0   0   0   0   0
+stone                  12 kg  lost  209; apart:   0   0   0   0   0   0   0
+stone, by a wall        1 kg  lost    8; apart:   0   0   0   0   0   0   0
+stone, by a wall        5 kg  lost   94; apart:   0   0   0   0   0   0   0
+stone, by a wall       12 kg  lost  211; apart:   0   0   0   0   0   0   0
+tower                   1 kg  lost   13; apart:   0   0   0   0   0   0   0
+tower                   5 kg  lost  159; apart:   0   0   0   0   0   0   0
+tower                  12 kg  lost  233; apart:   0   0   0   0   0   0   0
+0 solves did not arrive; 56 s

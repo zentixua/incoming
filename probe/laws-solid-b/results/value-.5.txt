@@ -1,0 +1,11 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+at 0.50 of the strength
+cabin        39 steps; the least growth of what is not borne 0.0000 kN m, the greatest 8.8
+hall         43 steps; the least growth of what is not borne 0.0000 kN m, the greatest 19.7
+village      43 steps; the least growth of what is not borne -0.0000 kN m, the greatest 21.6
+cottage      46 steps; the least growth of what is not borne -0.0000 kN m, the greatest 13.4
+wood         40 steps; the least growth of what is not borne -0.0000 kN m, the greatest 29.0
+brick        40 steps; the least growth of what is not borne -0.0000 kN m, the greatest 880.9
+stone        40 steps; the least growth of what is not borne -0.0000 kN m, the greatest 942.1
+tower        40 steps; the least growth of what is not borne -0.0000 kN m, the greatest 1606.1
+0 solves did not arrive; 15 s
