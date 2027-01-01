@@ -110,7 +110,7 @@ public final class FarLods {
     }
 
     /** Read trace chunk: snapshot on server thread ({@link #shoot}), plan/copy in background. */
-    private record Read(long chunk, Ring ring, DiskShots.Scorch scorch, boolean lights, long generation) {}
+    private record Read(long chunk, Ring ring, DiskShots.Scorch scorch, boolean lights, boolean told, long generation) {}
 
     /**
      * Distant ground trace ({@link #scorch}): chunks out to {@link RuinPlanner#scorchReach} on wave arrival, nearest
@@ -631,6 +631,13 @@ public final class FarLods {
                 continue;
             }
             tried++;
+            if (r.told && r.scorch.sections().scar() > 0) {
+                // its ruins are written, soot and all: soot laid over them anew changes nothing, and the copy would not go
+                DiskShots.Format f = format;
+                java.util.concurrent.CompletableFuture.supplyAsync(() -> settled(f, r.scorch.sections(), r.lights), RuinWorkers.executor(RuinWorkers.Priority.FAR))
+                        .exceptionally(e -> new Built(r.chunk, null, false, r.lights, "error: " + e)).thenAccept(b -> built.add(new Completion(b, r.generation)));
+                continue;
+            }
             try {
                 // LOD-copy trace, not ruins: flash-layer chunk already traced
                 made.add(ChunkShot.fromDisk(r.scorch.read(), null, null));
@@ -730,7 +737,7 @@ public final class FarLods {
         if (ring != null) {
             // one read again for a single player (refresh) is still owed to the others
             if (!ring.done() && !refreshFor.containsKey(r.chunk)) ring.given.add(r.chunk);
-            DiskShots.readScorch(f, pos, reads).thenAccept(s -> shots.add(new Read(r.chunk, ring, s, lights, revision)));
+            DiskShots.readScorch(f, pos, reads).thenAccept(s -> shots.add(new Read(r.chunk, ring, s, lights, told, revision)));
             return true;
         }
         DiskShots.readSections(f, pos, reads).thenApply(s -> plan == null && told && (only || s.scar() > 0) ? settled(f, s, lights) : build(f, s, plan, lights, false)).exceptionally(e -> new Built(r.chunk, null, false, false, "error: " + e))
