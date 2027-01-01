@@ -4,7 +4,7 @@
 #   tools/client_bench.sh [--only idle,salvo,…] [--rounds 1] [--out <dir>] [--sodium | --photon | --vanilla] [--size 1920x1080] [--quality OFF|LOW|MEDIUM|HIGH] [--weak] [--no-card-passes] [--undrawn]
 #   tools/client_bench.sh table <dir> [<dir> …]       the tables again; several folders: side by side, as before and after
 #
-# Scenes: idle; map (the strike map open); salvo (30 cruise missiles at the town); raid (3 minutes of all kinds); tower (one falls); fire (a burning street); near, two, far (15 kt at 1.2 km, two such 900 m apart at once, not in the round unless named; one at 6 km);
+# Scenes: idle; map (the strike map open); salvo (30 cruise missiles at the town); raid (3 minutes of all kinds); tower (one falls); fire (a burning street); near, two, far (15 kt at 1.2 km, two such 900 m apart, both sites loaded first so that they go off together, not in the round unless named; one at 6 km);
 # city (1 Mt beside the town, 4.5 km); first (near again, in a game started anew). Each begins in the untouched world; one burst that is not counted goes before all. One round: about 40 minutes without a card, by the length of the scenes some 20 with one.
 # Of each: frames; the render thread's and the tick's processor time by system, garbage and who makes it, all threads (async-profiler); the frame cut into pieces, each with its time on the card and
 # on the processor, its calls of the driver and the bytes given to the card (devtest DevBench, tools/gl_count); the smoke's passes on the card (-Dmatter.passes); collections; memory of the card.
@@ -104,7 +104,7 @@ scene() {
     fire) echo "now 75 45 incoming salvo drone 24 45 at 0 65 -80 from 0 -900;; @20 incoming salvo rocket 40 45 at 0 65 -80 from 0 -2500" ;;
     near|first) echo "flash 0 15 incoming nuke now at 0.5 65 -1200.5 15" ;;
     far) echo "flash 0 25 incoming nuke now at 0.5 65 -6000.5 15" ;;
-    two) echo "flash 0 15 incoming nuke now at 0.5 65 -1200.5 15;; @0.05 incoming nuke now at 900.5 65 -1200.5 15" ;;
+    two) echo "flash 0 15 incoming nuke now at -449.5 65 -1115.5 15;; incoming nuke now at 450.5 65 -1115.5 15" ;;
     city) echo "flash 0 25 incoming nuke now at 0.5 65 -4500.5 1000" ;;
     *) echo "no scene $1" >&2; exit 2 ;;
   esac
@@ -127,7 +127,7 @@ take() {
   $D shot "bench-$name" --settle 0 > /dev/null && mv "$RUN/shots/bench-$name.png" "$out/$name.png" || true
   # the log tells the time of this machine's clock, the table may be made on another
   date "+zone %z" > "$out/$name.passes"
-  tail -c +$((at + 1)) "$RUN/logs/latest.log" | grep -a 'PASSES\|bricks of\|Can.t keep up\|failed\|ERROR' >> "$out/$name.passes" || true
+  tail -c +$((at + 1)) "$RUN/logs/latest.log" | grep -a 'PASSES\|Nuclear detonation\|bricks of\|Can.t keep up\|failed\|ERROR' >> "$out/$name.passes" || true
   "$(dirname "$(cat "$RUN/dev/java")")/java" tools/BenchProfile.java "$out/$name.jfr" "$(awk -F'\t' '$1 == "from_ms" { print $2 }' "$out/$name.tsv")" "$(awk -F'\t' '$1 == "to_ms" { print $2 }' "$out/$name.tsv")" 1 2> /dev/null > "$out/$name.prof"
 }
 rehearsed
@@ -135,6 +135,7 @@ $D bench "warm flash 0 6 incoming nuke now at 0.5 65 -1500.5 15" > /dev/null || 
 for r in $(seq "$rounds"); do for s in ${only//,/ }; do
   # the first burst of a session, before Java has compiled its code: what a player meets
   if [ "$s" = first ]; then $D stop > /dev/null; begin > /dev/null; rehearsed; else $D again > /dev/null; fi
+  [ "$s" != two ] || { say 'forceload add -450 -1116'; say 'forceload add 450 -1116'; }
   sleep 5
   take "$s" "$r" || echo "scene $s failed" | tee -a "$out/about"
 done; done
