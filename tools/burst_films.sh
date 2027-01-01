@@ -21,5 +21,5 @@ out=mod/run/sandbox/fx/out name=burst-$place-$kg${more// /-}
 for way in today law ahead; do tools/sandbox.sh fx clear 'time day' 'overlay off' "film $name-$way $fps 0 $seconds" "burst $place $kg $way$more"; done
 # today | the new law | the new law said ahead
 ffmpeg -y -nostdin -loglevel error -i "$out/$name-today/clip.mp4" -i "$out/$name-law/clip.mp4" -i "$out/$name-ahead/clip.mp4" \
-  -filter_complex "[0:v][1:v][2:v]hstack=3[v]" -map "[v]" -c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p -movflags +faststart "$out/$name.mp4"
+  -filter_complex "[0:v][1:v][2:v]hstack=3,scale=3840:-2[v]" -map "[v]" -c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p -movflags +faststart "$out/$name.mp4"
 echo "beside each other: $out/$name.mp4"

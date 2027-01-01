@@ -142,7 +142,7 @@ public final class Burst {
     private CompletableFuture<Answer> answer;
     private CompletableFuture<Land> now;
     private BlockWindow.Shot looked;
-    private int ticks, asked, last;
+    private int ticks, asked, last, fired, went;
     private boolean gone, over;
     /** ns on the server's thread: of a copy of the land, the longest; of a tick, its beginning and the longest. */
     private long copy, began, longest;
@@ -347,10 +347,11 @@ public final class Burst {
         else if (!tnt.isRemoved()) tnt.setFuse(HELD);
         int was = left.size();
         for (var h : house.entrySet()) if (level.getBlockState(h.getKey()) != h.getValue()) left.add(h.getKey());
+        if (was == 0 && !left.isEmpty() && gone) went = ticks;
         if (left.size() != was || !gone || Destruction.falls(level, corner, 64)) last = ticks;
         if (ticks - last < 100) return true;
         over = true;
-        Base.LOG.info("BURST {}: {} of {} blocks have left their places; the burst {} s after the fuse was lit, all at rest at {} s; the longest server tick {} ms, a copy of the land {} ms{}", take, left.size(), house.size(), burst, last / 20.,
+        Base.LOG.info("BURST {}: {} of {} blocks have left their places; the burst {} s after the fuse was lit, first block out of the world {} ticks after the fire, all at rest at {} s; the longest server tick {} ms, a copy of the land {} ms{}", take, left.size(), house.size(), burst, went - fired, last / 20.,
                 longest / 1e6, copy / 1e6, answer == null || answer.isCompletedExceptionally() ? "" : String.format(Locale.ROOT, "; the law %.2f s of its thread, %.2f s by the clock", answer.join().seconds, answer.join().wall));
         return false;
     }
@@ -393,6 +394,7 @@ public final class Burst {
         if (a != null) Blasts.ALL.instead.put(d, b -> instead(b, a));
         // seen until the fire is there
         d.go(level, x -> {
+            fired = ticks;
             Blasts.ALL.instead.remove(d);
             away();
         });
