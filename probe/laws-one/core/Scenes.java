@@ -183,7 +183,13 @@ public final class Scenes {
             run(c, 6);
             int small = 0, large = 0;
             for (int x = 6; x < 25; x++) for (int y = 12; y < 14; y++) for (int z = 5; z < 10; z++) if ("stone".equals(c.block[c.at(x, y, z)])) { if (x < 12) small++; else large++; }
-            ask("cut in two, the smaller part falls and the larger hangs", small == 0 && large == 120, small + " of 60 and " + large + " of 120 still up");
+            ask("cut in two, both halves hang", small == 60 && large == 120, small + " of 60 and " + large + " of 120 still up");
+            c.box(7, 12, 5, 7, 13, 9, null);
+            c.touched(p(7, 12, 5), p(7, 13, 9), by("saw"));
+            run(c, 6);
+            int end = 0, rest = 0;
+            for (int x = 6; x < 25; x++) for (int y = 12; y < 14; y++) for (int z = 5; z < 10; z++) if ("stone".equals(c.block[c.at(x, y, z)])) { if (x < 7) end++; else rest++; }
+            ask("a small end cut off it falls, no more", end == 0 && rest == 160, end + " of 10 and " + rest + " of 160 still up");
         }
         System.out.println("Ash on a roof: weight that nobody made a blow");
         {

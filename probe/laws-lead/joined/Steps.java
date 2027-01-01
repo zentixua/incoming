@@ -8,7 +8,7 @@ final class Steps {
         List<Mark.Scene> sc = Mark.scenes(0xabc1).stream().filter(s -> !s.name().contains("outside") && (s.name().startsWith("wooden") || s.name().startsWith("stone"))).toList();
         for (String c : a) {
             double[] v = Arrays.stream(c.split(",")).mapToDouble(Double::parseDouble).toArray();
-            Joined.FIRST = v[0]; Joined.SHARE = v[1]; Joined.LAST = v[2];
+            Blown.FIRST = v[0]; Blown.SHARE = v[1]; Blown.LAST = v[2];
             long z = System.nanoTime();
             int[][] n = new int[sc.size()][6];
             double f = 1 + 1e-9 * c.hashCode() / 4e9;

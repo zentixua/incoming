@@ -541,12 +541,14 @@ final class Core implements Laws {
         body = new int[block.length];
         boolean[] done = new boolean[block.length];
         int many = 0;
-        for (int i = 0; i < block.length; i++) if (block[i] != null && !done[i]) { boolean[] g = {false}; List<Integer> all = joined(i, done, g); if (!g[0]) { many++; for (int j : all) body[j] = many; } }
+        for (int i = 0; i < block.length; i++) if (block[i] != null && !done[i]) { boolean[] g = {false}; List<Integer> all = joined(i, done, g); if (!g[0]) { many++; for (int j : all) body[j] = many; was.put(many, all.size()); } }
     }
-    /** The hold of what hung in the air stays with the larger part, of equal ones with the one of the lowest place. */
+    /** What hung in the air keeps its hold in every part that has a tenth of it yet, and in any case in the largest (the foundation, section 6). */
+    private final Map<Integer, Integer> was = new HashMap<>();
     private boolean hangs(List<Integer> part) {
         int id = body[part.getFirst()];
         if (id == 0) return false;
+        if (10 * part.size() >= was.get(id)) return true;
         boolean[] done = new boolean[block.length];
         List<Integer> best = List.of();
         for (int i = 0; i < block.length; i++) if (body[i] == id && block[i] != null && !done[i]) { List<Integer> all = joined(i, done, new boolean[1]); if (all.size() > best.size()) best = all; }

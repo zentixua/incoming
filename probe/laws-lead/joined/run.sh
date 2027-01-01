@@ -6,4 +6,5 @@ cp="$D:$H:$(cat $R/probe/destruction-law/build/classpath):$R/probe/laws-one/soli
 [ -n "$BUILT" ] || { rm -rf $out; mkdir -p $out; javac -nowarn -d $out -cp "$cp" $L/twenty/*.java $L/joined/*.java; }
 [ "$1" != yard ] || exec java $OPT -cp "$out:$cp" ua.zentix.destruction.law.Yard $2
 [ $# -gt 0 ] || exec java -cp "$out:$cp" ua.zentix.destruction.law.Joined
+# One call for the game: Blown.burst(world, blocks, x, y, z, kg); Once.java shows it
 exec $L/road.sh "$out:$D:$H" ua.zentix.destruction.law.Joined "$@"

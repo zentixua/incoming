@@ -7,7 +7,7 @@ Methane under the roof of a stone room with a glass window; a lamp is switched, 
    yes 3 kg, spark: most pressure 0.7 kPa, panes left 8 of 8, stone gone 0
    yes 160 kg, spark: most pressure 5.1 kPa, panes left 8 of 8, stone gone 0
 The same laws, another fuel: a mist of 150 kg let go outside an open door, then lit
-      mist kg/m3: at the place 0.094, before the door 0.094, behind it 0.039; wind in the door [10.935590392861787, 0.15758347074121878, -1.3518653328108832]
+      mist kg/m3: at the place 0.094, before the door 0.094, behind it 0.039; wind in the door [10.935591063209895, 0.15758457081847954, -1.3518701732210912]
    yes it went in by the door before it was lit: 12.4 kg inside
    yes the house is burst from within: 74 boards gone, most 16 kPa, then -5.3 kPa
 A fire in a shut stone room; the door is opened later
@@ -37,13 +37,14 @@ A guarded house beside the charge, and who is to blame for a fall
 An island in the air as found; a torch beside it; then it is cut in two
    yes nobody touched it: it stands: 190 blocks
    yes a torch burns on it: it stands: 190 blocks
-   yes cut in two, the smaller part falls and the larger hangs: 0 of 60 and 120 of 120 still up
+   yes cut in two, both halves hang: 60 of 60 and 120 of 120 still up
+   yes a small end cut off it falls, no more: 0 of 10 and 160 of 160 still up
 Ash on a roof: weight that nobody made a blow
    yes the roof gives way under enough of it: pressed, bore 12072 Pa, bears 12000
 A charge announced two seconds ahead, moved, while a wall is changed; one that is called off; and one said at the last moment
    yes announced and moved, it ends as if said at the last moment: 26386d1b | 26386d1b
    yes called off, nothing has happened: 5e8ff492 nothing
 The account, and the same again
-   yes three gifts given in three orders end alike to the last digit: 5ad03960 1.831690646 | 5ad03960 1.831690646 | 5ad03960 1.831690646
+   yes three gifts given in three orders end alike to the last digit: 5ad03960 1.831688419 | 5ad03960 1.831688419 | 5ad03960 1.831688419
    yes kilograms given are found again: 18.000 kg given, 1.5e-10 off
-26 as asked, 0 not
+27 as asked, 0 not
