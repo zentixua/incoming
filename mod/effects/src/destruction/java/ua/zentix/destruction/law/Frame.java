@@ -150,6 +150,8 @@ public final class Frame {
     private int[] wayWas, rootWas;
     /** Least and greatest x and z a look could go to. */
     private int[] rim = new int[4];
+    /** The building goes on past the look; null: not asked yet. */
+    private @Nullable Boolean goesOn;
     /** Blocks held by the end of the look where its reach ends, that stood on a foot within it as well. */
     private int @Nullable [] halves;
     private final int m;
@@ -676,17 +678,29 @@ public final class Frame {
         return around(cells, sx, sy, sz, seeds, reach, false, cut, Store.NONE);
     }
 
+    /**
+     * The same for who asks whether anything gives at all for what burnt there, before something has: what hangs under its own rock holds then, and is not gone along. Timber of a mine touches the roofs of
+     * its caves all over, and they were nine tenths of such a look.
+     */
+    public static Frame near(Cells cells, int[] sx, int[] sy, int[] sz, int seeds, int reach) {
+        return around(cells, sx, sy, sz, seeds, reach, false, true, NOTHING, Store.NONE);
+    }
+
     private static Frame around(Cells world, int[] sx, int[] sy, int[] sz, int seeds, int reach, boolean spans, LongOpenHashSet cut, Store store) {
+        return around(world, sx, sy, sz, seeds, reach, spans, false, cut, store);
+    }
+
+    private static Frame around(Cells world, int[] sx, int[] sy, int[] sz, int seeds, int reach, boolean spans, boolean roofed, LongOpenHashSet cut, Store store) {
         // one who keeps what he was asked for need not be written down again
-        if (world instanceof Shot) return look(world, sx, sy, sz, seeds, reach, spans, cut, store, Scratch.own());
+        if (world instanceof Shot) return look(world, sx, sy, sz, seeds, reach, spans, roofed, cut, store, Scratch.own());
         Scratch room = Scratch.own();
         Shot cells = new Shot(world, room);
-        Frame f = look(cells, sx, sy, sz, seeds, reach, spans, cut, store, room);
+        Frame f = look(cells, sx, sy, sz, seeds, reach, spans, roofed, cut, store, room);
         cells.done();
         return f;
     }
 
-    private static Frame look(Cells cells, int[] sx, int[] sy, int[] sz, int seeds, int reach, boolean spans, LongOpenHashSet cut, Store store, Scratch room) {
+    private static Frame look(Cells cells, int[] sx, int[] sy, int[] sz, int seeds, int reach, boolean spans, boolean roofed, LongOpenHashSet cut, Store store, Scratch room) {
         int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
         for (int i = 0; i < seeds; i++) {
             x0 = Math.min(x0, sx[i]);
@@ -749,7 +763,7 @@ public final class Frame {
                 for (int k = 0; over && k < 6; k++) if (SIDE[k][1] == 0 && cells.at(cx + SIDE[k][0] + x0, cy + y0, cz + SIDE[k][2] + z0) == Stuff.UNKNOWN) ends.add(Ground.key(cx + x0, cy + y0, cz + z0));
                 boolean crown = cells.at(cx + x0, cy + y0, cz + z0).form() == Stuff.Form.CROWN;
                 if (crown && leafy >= CROWN) continue;
-                boolean rests = ground.is(cx + x0, cy + y0 - 1, cz + z0), roof = (cx < nearX || cz < nearZ || cx > farX || cz > farZ) && rock.roof(cx + x0, cy + y0, cz + z0);
+                boolean rests = ground.is(cx + x0, cy + y0 - 1, cz + z0), roof = (roofed || cx < nearX || cz < nearZ || cx > farX || cz > farZ) && rock.roof(cx + x0, cy + y0, cz + z0);
                 for (int k = 0; k < 18; k++) {
                     int[] o = k < 6 ? SIDE[k] : EDGE[k - 6];
                     int nx = cx + o[0], ny = cy + o[1], nz = cz + o[2];
@@ -762,7 +776,7 @@ public final class Frame {
                     if (along && paved) continue;
                     // and what hangs under its own rock hangs there block by block: a cave's roof goes on for miles
                     boolean hangs = roof && rock.roof(nx + x0, ny + y0, nz + z0);
-                    if (hangs && under >= ROOF) {
+                    if (hangs && (roofed || under >= ROOF)) {
                         left.add(id);
                         left.add(j);
                         continue;
@@ -1715,10 +1729,37 @@ public final class Frame {
         return !changed && !solving;
     }
 
-    /** Whether anything gave for what was taken: a bond that yielded or broke, a block let go or crushed. */
+    /**
+     * Whether anything gave for what was taken: a block let go or crushed; of a building that goes on past the look a bond that yielded or broke too. Most of those only hand their load on and nothing comes of
+     * it, but there it may go to the end of the look, which bears what the rest of the building would not.
+     */
     public boolean gave() {
         if (!loose.isEmpty() || !crushed.isEmpty()) return true;
-        for (int e = 0; e < m; e++) if (on[e] ? stiff[e] != whole(e) : here[a[e]] && here[b[e]]) return true;
+        if (goesOn == null) {
+            // one that was cut short ends inside its reach
+            goesOn = n >= MOST;
+            for (int i = 0; i < n && !goesOn; i++) goesOn = atEnd(i);
+        }
+        for (int e = 0; goesOn && e < m; e++) if (on[e] ? stiff[e] != whole(e) : here[a[e]] && here[b[e]]) return true;
+        return false;
+    }
+
+    /** Held by nothing but the end of the look where its reach ends. */
+    private boolean atEnd(int i) {
+        return fixed[i] && why[i] == ENDS && (x[i] == rim[0] || z[i] == rim[1] || x[i] == rim[2] || z[i] == rim[3]);
+    }
+
+    /** All is at rest, and something that lost its hold is now held from the end of the look alone: how far the real hold is, a pier far beyond it, this look cannot tell. Half of what breaks it off is enough to ask: the real way is longer. */
+    public boolean leans() {
+        if (!Boolean.TRUE.equals(goesOn)) return false;
+        ways();
+        int[] root = Scratch.own().used(0, n);
+        Arrays.fill(root, 0, n, -1);
+        for (int i = 0; i < n; i++) {
+            if (!here[i] || way(i) == Integer.MAX_VALUE || way(i) <= (far[i] + FARTHER / 2) * WAY) continue;
+            root(i, root);
+            if (atEnd(root[i])) return true;
+        }
         return false;
     }
 
