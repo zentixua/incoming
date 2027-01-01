@@ -6,6 +6,18 @@ final class Yard {
     static int lost(Town t, int[] c, double kg, Set<Long> of) { return (int) Joined.lost(t, Trial.blocks(t, -40, 0, -40, 60, 60, 60), null, c, kg, 0, 1).stream().filter(p -> of.contains(Town.key(p[0], p[1], p[2]))).count(); }
     static Town house(int k) { return k == 0 ? Twenty.village(Stuffs.BOARDS, Stuffs.BOARDS) : Twenty.village(Stuffs.BRICK, Stuffs.CONCRETE); }
     public static void main(String[] a) {
+        if (a.length > 0) {
+            // the charge at which the house goes: a thing in the yard is worth as much charge as it moves this by
+            String[] of = {"bare yard", "a lamp post 4 behind", "a lamp post 9 behind", "a fence post 2 behind", "a fence post beside", "a garden wall 3 behind"};
+            double[] at = IntStream.range(0, 6).parallel().mapToDouble(y -> {
+                double lo = 2, hi = 8;
+                while (hi / lo > 1.002) { double kg = Math.sqrt(lo * hi); Town t = house(0); Set<Long> own = Trial.blocks(t).stream().map(p -> Town.key(p[0], p[1], p[2])).collect(Collectors.toSet());
+                    if (y == 1) t.box(5, 0, -6, 5, 3, -6, Stuffs.LOG); if (y == 2) t.box(5, 0, -11, 5, 3, -11, Stuffs.LOG); if (y == 3) t.set(5, 0, -4, Stuffs.FENCE); if (y == 4) t.set(8, 0, -2, Stuffs.FENCE); if (y == 5) t.box(0, 0, -5, 12, 1, -5, Stuffs.BRICK);
+                    if (lost(t, new int[]{5, 0, -2}, kg, own) > 300) hi = kg; else lo = kg; }
+                return Math.sqrt(lo * hi); }).toArray();
+            for (int y = 0; y < 6; y++) System.out.printf(Locale.ROOT, "wooden house goes at, charge 2 outside, %-22s %.3f kg, %+.1f %% of the bare yard's%n", of[y], at[y], 100 * (at[y] / at[0] - 1));
+            return;
+        }
         String[] yard = {"bare yard", "a lamp post 4 behind", "a fence post 2 behind", "a shed 6 behind", "a garden wall 3 behind"};
         List<int[]> jobs = new ArrayList<>();
         for (int k = 0; k < 2; k++) for (int y = 0; y < yard.length; y++) for (int kg : new int[]{1, 5, 19}) jobs.add(new int[]{k, y, kg});

@@ -1,0 +1,12 @@
+bare ground
+grid of 45, edge held at nothing :   984.3 kPa  1015   780    72.9 kPa   263    74   101.6 kPa   301    94    48.2 kPa   229    48    33.8 kPa   165    16
+grid of  7, edge lets the wave go:   984.3 kPa  1022   777    72.9 kPa   271    71   101.6 kPa   308    92    48.2 kPa   236    45    33.8 kPa   172    13
+grid of  5, edge lets the wave go:   984.3 kPa  1023   769    72.9 kPa   273    64   101.6 kPa   309    84    48.2 kPa   237    38    35.9 kPa   182    10
+grid of  7, edge held at nothing :   984.3 kPa  1585   819    72.9 kPa   772   100   101.6 kPa   838   125    48.2 kPa   722    71    33.8 kPa   514    21
+grid of 12, edge held at nothing :   984.3 kPa  1342   857    72.9 kPa   582   149   101.6 kPa   624   170    48.2 kPa   543   121    33.8 kPa   448    83
+a house's wall 9 wide, 5 high, 2 off
+grid of 45, edge held at nothing :  1057.8 kPa  1369  1059   123.6 kPa   474   186   175.0 kPa   539   232    68.5 kPa   367   100    38.8 kPa   227    28
+grid of  7, edge lets the wave go:  1057.8 kPa  1368  1056   123.6 kPa   474   183   175.0 kPa   538   228    68.5 kPa   366    97    38.8 kPa   232    25
+grid of  5, edge lets the wave go:  1057.8 kPa  1374  1042   123.6 kPa   484   168   175.0 kPa   545   215    68.5 kPa   375    84    41.2 kPa   232    15
+grid of  7, edge held at nothing :  1057.8 kPa  2037  1136   123.6 kPa  1070   243   175.0 kPa  1159   296    68.5 kPa   922   147    38.8 kPa   660    53
+grid of 12, edge held at nothing :  1057.8 kPa  1682  1141   123.6 kPa   778   265   175.0 kPa   848   312    68.5 kPa   665   177    38.8 kPa   496    96

@@ -74,3 +74,48 @@ push on 2 x 2 m of the wall until .005 .01 .02 .05 .1 s, Pa s; equations at 0.25
    gas + front with its suction (air in cubes)        514     144     117     335     315
    an advance, given back (air in cubes)              514     122      85     303     283
    an advance on what the walls add (air in cubes)     514     147     122     339     320
+11 hall 20 x 8 x 16, door, wall 4.0 m off, 19 kg, door: front 1703 kPa, 1142 Pa s, after 2.9 ms
+   equations in the room                              686     594     775    1229    1763
+   one wall in the open: equations                    686     594     335     335     335
+   one wall in the open: the curve with suction      1136     680     439     439     439
+   REFERENCE: room, its front by the curve           1136     680     879    1332    1867
+   gas alone (air in blocks)                          508     713     854    1211    1485
+   greater of the two (air in blocks)                1256    1464    1631    2187    2676
+   gas + front with its suction (air in blocks)      1681    1430    1327    1682    1956
+   an advance, given back (air in blocks)            1354     995     924    1279    1553
+   an advance on what the walls add (air in blocks)    1209     787     697    1052    1325
+   gas alone (air in cubes)                             4      30     188     908     988
+   greater of the two (air in cubes)                 1132    1201    1359    2078    2249
+   gas + front with its suction (air in cubes)       1177     748     661    1378    1458
+   an advance, given back (air in cubes)             1174     719     512    1228    1307
+   an advance on what the walls add (air in cubes)    1173     717     620    1337    1417
+12 a free wall in the open, wall 2.0 m off, 1 kg, door: front 699 kPa, 290 Pa s, after 1.9 ms
+   equations in the room                              181     102      24      11      12
+   one wall in the open: equations                    169      46      23      23      23
+   one wall in the open: the curve with suction       139       6       2       2       2
+   REFERENCE: room, its front by the curve            151      63       4     -10      -9
+   gas alone (air in blocks)                          195     161      66      26      99
+   greater of the two (air in blocks)                 382     382     382     388     485
+   gas + front with its suction (air in blocks)       336     168      68      28     101
+   an advance, given back (air in blocks)             296     164      66      26      99
+   an advance on what the walls add (air in blocks)     185      28     -71    -111     -39
+   gas alone (air in cubes)                             0       1       6      14      -9
+   greater of the two (air in cubes)                  291     292     297     310     333
+   gas + front with its suction (air in cubes)        142       7       9      16      -7
+   an advance, given back (air in cubes)              141       6       7      14      -9
+   an advance on what the walls add (air in cubes)     141       7       8      15      -8
+13 a free wall in the open, wall 3.0 m off, 5 kg, door: front 1047 kPa, 596 Pa s, after 2.5 ms
+   equations in the room                              449     417     155      90      96
+   one wall in the open: equations                    377     251     103     103     103
+   one wall in the open: the curve with suction       531     158      96      96      96
+   REFERENCE: room, its front by the curve            603     325     148      83      89
+   gas alone (air in blocks)                          399     495     296      88     249
+   greater of the two (air in blocks)                 757     880     880     880    1175
+   gas + front with its suction (air in blocks)       912     633     372     164     325
+   an advance, given back (air in blocks)             760     538     297      88     249
+   an advance on what the walls add (air in blocks)     576     260       7    -201     -40
+   gas alone (air in cubes)                             1       6      34      62     -21
+   greater of the two (air in cubes)                  569     580     608     666     780
+   gas + front with its suction (air in cubes)        514     144     109     137      54
+   an advance, given back (air in cubes)              514     122      77     105      22
+   an advance on what the walls add (air in cubes)     514     147     114     142      59

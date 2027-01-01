@@ -1,6 +1,5 @@
 package ua.zentix.destruction.law;
 
-import air.Room;
 import front.OneFront;
 import ua.zentix.base.api.Shock;
 
@@ -20,8 +19,8 @@ public final class Joined {
     final Stand s;
     final boolean[] broken;
     final Stand.Push px, pz;
-    /** Sums beside it: J given, J paid for what flies, J and kg the air had and has. */
-    double given, paid, before, after, kgBefore, kgAfter, end;
+    /** Sums beside it: J given, J paid for what flies, J the air has over what it had. */
+    double given, paid, after, end;
     int byFront;
 
     Joined(Town t, Stand s, int[] charge, double kg, double fine) {
@@ -67,32 +66,33 @@ public final class Joined {
         // says what is "inside", and where nothing shuts the gas in the difference is nothing by itself. Past NEAR it is not worked, for what a wall adds there is next to nothing (Yard)
         double far = Math.sqrt(sq(c[0], lo[0], hi[0]) + sq(c[2], lo[1], hi[2]) + sq(c[1], 0, hi[1])), cube = Math.cbrt(kg);
         boolean roof = far <= NEAR * cube;
-        int[] box = {Math.min(lo[0] - 3, c[0] - 4), -1, Math.min(lo[1] - 3, c[2] - 4), Math.max(hi[0] + 4, c[0] + 5), Math.max(hi[1] + 4, c[1] + 5), Math.max(hi[2] + 4, c[2] + 5)};
-        Room air = roof ? new Room(this::solid, c, box) : null, bare = roof ? new Room((x, y, z) -> y < 0, c, box) : null;
+        int edge = 4 + (int) Math.ceil(EDGE * cube);
+        int[] box = {Math.min(lo[0] - 3, c[0] - edge), -1, Math.min(lo[1] - 3, c[2] - edge), Math.max(hi[0] + 4, c[0] + edge + 1), Math.max(hi[1] + 4, c[1] + edge + 1), Math.max(hi[2] + 4, c[2] + edge + 1)};
+        Gas air = roof ? new Gas(this::solid, box[0], box[1], box[2], box[3], box[4], box[5]) : null;
+        Bare bare = roof ? Bare.of(kg, c[1], fine) : null;
         double burns = 0;
         if (air != null) {
-            before = air.before; kgBefore = air.mass();
-            air.give(c[0] + .5, c[1] + .5, c[2] + .5, .6, kg * HEAT, kg);
-            bare.give(c[0] + .5, c[1] + .5, c[2] + .5, .6, kg * HEAT, kg);
+            if (RIM) air.from(c[0] + .5, c[1] + .5, c[2] + .5);
+            air.give(air.at(c[0], c[1], c[2]), kg * HEAT, kg);
             given = kg * HEAT;
             int wide = 1;
             for (int k = 0; k < 6; k += 2) { int l = 1; for (int q = k; q < k + 2; q++) for (int m = 1; m < 24 && !t.at(c[0] + m * D[q][0], c[1] + m * D[q][1], c[2] + m * D[q][2]).solid() && c[1] + m * D[q][1] >= 0; m++) l++; wide = Math.max(wide, l); }
             burns = 4.5 * Math.min(wide, 12) / 450;
         }
         int[] node = new int[6 * n], open = new int[6 * n];
-        if (air != null) for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) open[6 * i + k] = s.y[i] + D[k][1] < 0 ? -1 : bare.at(s.x[i] + D[k][0], s.y[i] + D[k][1], s.z[i] + D[k][2]);
+        if (air != null) for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) open[6 * i + k] = bare.at(s.x[i] + D[k][0] - c[0], s.y[i] + D[k][1], s.z[i] + D[k][2] - c[2]);
         faces(node, air);
         double now = 0;
-        boolean still = false;
+        int step = 0;
         boolean[] given0 = new boolean[n];
         double[] v = new double[n], x0 = new double[n];
         while (now < 4) {
-            double h = fine * (now < .03 ? 2.5e-5 : now < .3 ? 1.25e-4 : 5e-4), top = 0;
+            double h = step(now, fine), top = 0;
             boolean change = false;
             for (int i = 0; i < n; i++) if (!broken[i]) { double flies = 0, hard = 0; int sides = 0; for (int k = 0; k < 6; k++) {
                 int o = 6 * i + k;
                 if (node[o] == -2) continue;
-                double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : adds(air.over(node[o]), bare.over(open[o]), u), p = g;
+                double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : adds(air.over(node[o]), bare.over(step, open[o]), u), p = g;
                 if (u >= 0 && u < 1) { p = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (p - g) * h; }
                 else if (u >= 1 && u < 12) p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
                 top = Math.max(top, Math.abs(p));
@@ -117,16 +117,14 @@ public final class Joined {
             if (air != null) {
                 if (now < burns) given += air.burn(kg * AFTER * Math.min(h, burns - now) / burns);
                 air.on(h);
-                // on bare ground it is soon over
-                if (now < last + .05) { if (now < burns) bare.burn(kg * AFTER * Math.min(h, burns - now) / burns); bare.on(h); }
-                else if (!still) { still = true; Arrays.fill(open, -1); }
             }
             now += h;
+            step++;
             if (now > last && now > burns && top < CALM) break;
         }
         end = now;
         for (int i = 0; i < n; i++) broken[i] |= given0[i];
-        if (air != null) { after = air.energy(); before += air.came; kgAfter = air.mass(); kgBefore += air.came * .4 / 101325 * 101325 / (287 * 288.15); }
+        if (air != null) { after = air.energy(); }
         for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) if (had[6 * i + k] > 0 && k / 2 != 1) {
             double m = most[6 * i + k], im = had[6 * i + k];
             if (broken[i]) { double b = Blast.bore(t, s.x[i], s.y[i], s.z[i], m, im, k ^ 1); m *= b; im *= b; }
@@ -136,7 +134,39 @@ public final class Joined {
         }
     }
 
-    private void goes(int i, Room air, double speed, int sides, int[] node, int b) {
+    /** A share of the time gone by since the charge went off: what presses changes the slower the later it is. */
+    static double step(double now, double fine) { return fine * Math.clamp(now * SHARE, 2.5e-5, 1e-3); }
+    static final double SHARE = Double.parseDouble(System.getProperty("share", ".005"));
+
+    /** The gas of a charge on bare ground, on the grid and in the steps of the building's: worked once for a weight and a height and kept, an eighth of it, for the rest is the same turned. */
+    static final class Bare {
+        private static final Map<String, Bare> KEPT = new java.util.concurrent.ConcurrentHashMap<>();
+        private final int wide, high;
+        private final List<float[]> at = new ArrayList<>();
+        static Bare of(double kg, int y, double fine) { return KEPT.computeIfAbsent(kg + " " + y + " " + fine, k -> new Bare(kg, y, fine)); }
+        private Bare(double kg, int y, double fine) {
+            double cube = Math.cbrt(kg);
+            wide = (int) Math.ceil(5 * cube) + 1; high = y + wide;
+            OneFront.Wave w = OneFront.Wave.tnt(kg);
+            double till = arrives(w, wide) + Math.E * w.impulse(wide) / w.peak(wide), burns = 4.5 * 12 / 450, now = 0;
+            Gas r = new Gas((a, b, c) -> b < 0, -wide, -1, -wide, wide + 1, high + 1, wide + 1);
+            if (RIM) r.from(.5, y + .5, .5);
+            r.give(r.at(0, y, 0), kg * HEAT, kg);
+            while (now < till) {
+                float[] f = new float[(wide + 1) * (wide + 1) * (high + 1)];
+                for (int b = 0; b <= high; b++) for (int a = 0; a <= wide; a++) for (int c = 0; c <= a; c++) f[(b * (wide + 1) + a) * (wide + 1) + c] = (float) r.over(r.at(a, b, c));
+                at.add(f);
+                double h = step(now, fine);
+                if (now < burns) r.burn(kg * AFTER * Math.min(h, burns - now) / burns);
+                r.on(h);
+                now += h;
+            }
+        }
+        int at(int x, int y, int z) { x = Math.abs(x); z = Math.abs(z); return y < 0 || y > high || Math.max(x, z) > wide ? -1 : (y * (wide + 1) + Math.max(x, z)) * (wide + 1) + Math.min(x, z); }
+        double over(int step, int node) { return node < 0 || step >= at.size() ? 0 : at.get(step)[node]; }
+    }
+
+    private void goes(int i, Gas air, double speed, int sides, int[] node, int b) {
         broken[i] = true;
         if (air == null || speed <= 0) return;
         // no more than the air there has: what it cannot pay the piece does not get, and flies the slower
@@ -145,13 +175,15 @@ public final class Joined {
         for (int k = 0; k < 6; k++) if ((sides >> k & 1) != 0) { double q = Math.min(j, air.can(node[6 * b + k])); air.pays(node[6 * b + k], q); paid += q; }
     }
     /** In units of a charge's own size, m / kg^(1/3): farther off than this from a building the air is not worked. */
-    static final double NEAR = Double.parseDouble(System.getProperty("near", "4"));
+    static final boolean RIM = !Boolean.getBoolean("still");
+    static final double EDGE = Double.parseDouble(System.getProperty("edge", "0")), NEAR = Double.parseDouble(System.getProperty("near", "4"));
     private static double sq(int v, int lo, int hi) { double d = Math.max(0, Math.max(lo - v, v - hi)); return d * d; }
     /** What the walls add: of what the gas would press here on bare ground the front's own curve tells while it lasts. */
     private static double adds(double g, double free, double u) { double w = free * (u < 1 ? 1 : Math.exp(1 - u)); return whole(w * g <= 0 ? g : g - Math.signum(g) * Math.min(Math.abs(w), Math.abs(g)), 1); }
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }
-    private boolean solid(int x, int y, int z) { if (y < 0) return true; int i = s.at(x, y, z); return i >= 0 && !broken[i] && s.stuff[i].solid(); }
-    private void faces(int[] node, Room air) { for (int i = 0; i < s.n; i++) for (int k = 0; k < 6; k++) { int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2]; node[6 * i + k] = broken[i] || solid(x, y, z) ? -2 : air == null ? -1 : air.at(x, y, z); } }
+    /** To the air: what covers less than half of its face, a fence or a rail, shuts nothing in. */
+    private boolean solid(int x, int y, int z) { if (y < 0) return true; int i = s.at(x, y, z); return i >= 0 && !broken[i] && s.stuff[i].solid() && s.stuff[i].cover() >= .5; }
+    private void faces(int[] node, Gas air) { for (int i = 0; i < s.n; i++) for (int k = 0; k < 6; k++) { int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2]; node[6 * i + k] = broken[i] || solid(x, y, z) ? -2 : air == null ? -1 : air.at(x, y, z); } }
     private static double arrives(OneFront.Wave w, double r) { double s = 0; for (double x = .05; x < r; x += .1) s += .1 / Shock.front(w.peak(x)); return s; }
 
     public static Collection<int[]> lost(Town t, List<int[]> at, int[] take, int[] charge, double kg, double g, double fine) {
@@ -175,7 +207,7 @@ public final class Joined {
             double one = (System.nanoTime() - z) / 1e9;
             int by = 0; for (boolean q : j.broken) if (q) by++;
             s.blow(j.broken, j.px, j.pz);
-            System.out.printf(Locale.ROOT, "%-8s %4.0f kg: the front passes %d walls, lost to push %d, lost %d of %d, in the other half %d; %.2f s of play in %.2f s; heat given %.3f MJ, of it thrown %.3f; what is missing %.1e of it, of the air's weight %.1e%n", h[0], kg, j.byFront, by, s.lost(), s.n, java.util.stream.IntStream.range(0, s.n).filter(i -> !s.here[i] && s.x[i] > 8).count(), j.end, one, j.given / 1e6, j.paid / 1e6, (j.before + j.given - j.paid - j.after) / j.given, (j.kgBefore + kg - j.kgAfter) / j.kgBefore);
+            System.out.printf(Locale.ROOT, "%-8s %4.0f kg: the front passes %d walls, lost to push %d, lost %d of %d, in the other half %d; %.2f s of play in %.2f s; heat given %.3f MJ, of it thrown %.3f; what is missing %.1e of it%n", h[0], kg, j.byFront, by, s.lost(), s.n, java.util.stream.IntStream.range(0, s.n).filter(i -> !s.here[i] && s.x[i] > 8).count(), j.end, one, j.given / 1e6, j.paid / 1e6, (j.given - j.paid - j.after) / j.given);
         }
     }
 }

@@ -4,6 +4,6 @@ set -e
 L=$(cd "$(dirname "$0")/.." && pwd); R=$(cd "$L/../.." && pwd); D=${SOLID:-$R/probe/laws-solid-c/build/classes}; out=${TMPDIR:-/tmp}/laws-lead-joined; unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS; H=${HOUSE:-$R/probe/laws-one/house/build}
 cp="$D:$H:$(cat $R/probe/destruction-law/build/classpath):$R/probe/laws-one/solid/build"
 [ -n "$BUILT" ] || { rm -rf $out; mkdir -p $out; javac -nowarn -d $out -cp "$cp" $L/twenty/*.java $L/joined/*.java; }
-[ "$1" != yard ] || exec java $OPT -cp "$out:$cp" ua.zentix.destruction.law.Yard
+[ "$1" != yard ] || exec java $OPT -cp "$out:$cp" ua.zentix.destruction.law.Yard $2
 [ $# -gt 0 ] || exec java -cp "$out:$cp" ua.zentix.destruction.law.Joined
 exec $L/road.sh "$out:$D:$H" ua.zentix.destruction.law.Joined "$@"
