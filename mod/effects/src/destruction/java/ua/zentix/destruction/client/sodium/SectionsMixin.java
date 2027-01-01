@@ -37,6 +37,17 @@ abstract class SectionsMixin implements Drawn.Sections {
         return ChunkUpdateTypes.isRebuild(s.getPendingUpdate()) ? Drawn.WAITS : s.getLastSubmittedFrame();
     }
 
+    @Inject(method = "scheduleRebuild", at = @At("HEAD"), cancellable = true)
+    private void zentix$held(int x, int y, int z, boolean important, CallbackInfo ci) {
+        if (Drawn.held(x, y, z)) ci.cancel();
+    }
+
+    @Override
+    public int begun(long section) {
+        RenderSection s = sectionByPosition.get(section);
+        return s == null ? Integer.MAX_VALUE : s.getLastSubmittedFrame();
+    }
+
     @Override
     public int shown(long section) {
         RenderSection s = sectionByPosition.get(section);

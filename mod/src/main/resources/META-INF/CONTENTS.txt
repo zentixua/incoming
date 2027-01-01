@@ -29,7 +29,8 @@ What the mod does outside the game's own data
 Reflection
   Other mods       optional ones without an open interface for what is needed, only when they are installed. It reads the state of
                    Voxy, Flashback, Iris, Sound Physics Remastered and LambDynamicLights, hands Voxy the changed
-                   chunks for its far terrain, and tells Sound Physics to leave the mod's own sounds alone. Into a
+                   chunks for its far terrain, tells Sound Physics to leave the mod's own sounds alone, and tells
+                   Create Aeronautics which blocks of a balloon's envelope have fallen. Into a
                    recording of Flashback it writes what that terrain was; in the replay Voxy is given it back from a
                    temporary file in the replay's own folder: the player's own database is just read. Private fields of
                    theirs: two of Voxy, one of Flashback, one of Sound Physics Remastered. Private methods: two of Voxy,

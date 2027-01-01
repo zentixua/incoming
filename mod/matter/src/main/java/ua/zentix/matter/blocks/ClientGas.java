@@ -205,4 +205,12 @@ public final class ClientGas {
         int[] of = tops.get(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
         if (of != null) of[(pos.getZ() & 15) << 4 | pos.getX() & 15] = UNREAD;
     }
+
+    /** The same for many blocks of one section, set past the level: {@code columns} of it, z then x, a bit each. */
+    public static void sectionChanged(ClientLevel in, int x, int y, int z, long[] columns) {
+        if (bricks == null || in != level) return;
+        bricks.blockChanged(x << 4, y << 4, z << 4);
+        int[] of = tops.get(ChunkPos.asLong(x, z));
+        if (of != null) for (int i = 0; i < 256; i++) if ((columns[i >> 6] >>> i & 1) != 0) of[i] = UNREAD;
+    }
 }

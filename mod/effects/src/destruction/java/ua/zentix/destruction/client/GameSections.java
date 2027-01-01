@@ -73,6 +73,21 @@ final class GameSections implements Drawn.Sections {
     }
 
     @Override
+    public boolean waits(long section) {
+        RenderSection s = at(section);
+        // never drawn yet: nothing old is there to stay
+        if (s == null || !s.isDirty() || s.getCompiled() == CompiledSection.UNCOMPILED) return false;
+        s.setNotDirty();
+        return true;
+    }
+
+    @Override
+    public int begun(long section) {
+        Builds a = asked.get(section);
+        return a == null ? 0 : a.begun;
+    }
+
+    @Override
     public int shown(long section) {
         RenderSection s = at(section);
         Builds a = asked.get(section);
