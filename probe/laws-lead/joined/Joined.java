@@ -81,7 +81,7 @@ public final class Joined {
         boolean[] given0 = new boolean[n];
         double[] v = new double[n], x0 = new double[n];
         while (now < 4) {
-            double h = fine * (now < .03 ? 5e-5 : now < .3 ? 2.5e-4 : 1e-3), top = 0;
+            double h = fine * (now < .03 ? 2.5e-5 : now < .3 ? 1.25e-4 : 5e-4), top = 0;
             boolean change = false;
             for (int i = 0; i < n; i++) if (!broken[i]) { double flies = 0, hard = 0; int sides = 0; for (int k = 0; k < 6; k++) {
                 int o = 6 * i + k;
