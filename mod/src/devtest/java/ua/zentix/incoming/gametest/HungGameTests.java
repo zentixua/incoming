@@ -59,7 +59,7 @@ public final class HungGameTests {
 
     private HungGameTests() {}
 
-    /** A drone beside the house: its wall is blown in, and what stood on it falls. */
+    /** A missile beside the house. Most of what hangs there the wave knocks down itself; {@link Hung} has the rest. */
     @GameTest(template = "range", timeoutTicks = 20000, batch = "hung_blast", skyAccess = true, manualOnly = true)
     public static void withAWallBlownIn(GameTestHelper h) {
         house(h, Blocks.BRICKS);
