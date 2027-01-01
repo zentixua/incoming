@@ -24,7 +24,7 @@ public final class PackAir {
     /** The switch. */
     public static boolean on = !"false".equals(System.getProperty("zentix.pack_air"));
 
-    /** Trial: how thick the air is, too, is read from the pack's picture, and thin smoke, the nuclear ball and its rings stand in that air as the matter does ({@code diag packair=2}, {@code -Dzentix.pack_air=thick}); else it stays ours. */
+    /** Trial: how thick the air is, too, is read from the pack's picture, and whatever else asks stands in that air as the matter does ({@code diag packair=2}, {@code -Dzentix.pack_air=thick}); else it stays ours. */
     public static boolean thick = "thick".equals(System.getProperty("zentix.pack_air"));
 
     private static final int W = 96, H = 54, SLOTS = Readback.SLOTS;
