@@ -1,4 +1,3 @@
-Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
 at 1.00 of the strength
 apart when: shuffled, shuffled and moved 10^6, turned by 1, 2, 3 quarters, mirrored, mirrored and turned
 cabin                   1 kg  lost   28; apart:   0   0   0   0   0   0   0

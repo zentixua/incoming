@@ -1,4 +1,3 @@
-Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
 at 1.00 of the strength
 arches     30 losses, 1 with a fall, each then made larger; hover 0; more if asked again 0; turned apart 0; clearly less by the larger 0, blocks it spared 0 in 0; stuck 0
 dome       30 losses, 0 with a fall, each then made larger; hover 0; more if asked again 0; turned apart 0; clearly less by the larger 0, blocks it spared 0 in 0; stuck 0

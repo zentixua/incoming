@@ -1,4 +1,3 @@
-Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
 at 0.25 of the strength
 building; of 16 random losses, each then doubled in size: verdicts apart from the whole solve; blocks worked against all; lost by the smaller and the greater; blocks the smaller took and the greater left
 cabin                   0 of 32 apart,   0 blocks; worked  91 %,    14 ms for    13; lost     0 and     0; 0 blocks in 0 cases; less by over a tenth: 0

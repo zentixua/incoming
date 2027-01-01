@@ -1,4 +1,3 @@
-Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
 strength 0.5, drawn from f8edbf8fdc5600bbea46cd5a000e8e090a3bffd5
 K: what the sweep moves; e: by half the step, by a quarter against half, % of the cause; T: 1 % of the cause; B: greatest step back of it; P: greatest gap; old: half the step, % of the lost blocks, mean and worst
 blast     wood, outside 20 0 -4                      dead K     8  e  0.00  0.00  T  0.00  B    0 of    0  P 0.00  old   0.0   0.0  stuck 0    16 s | 0 0 0 0 0 0 0 0 0 0 0 0 0 2 2 2 5 6 8 8 

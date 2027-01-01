@@ -21,8 +21,6 @@ Everything is in-game: blocks, buildings of blocks, charges of the game. Labels:
 
 I would keep it as the yardstick against which a fast law is judged, and not put it into the game as it is.
 
-*The flats of the mark T2 are still running.*
-
 ## 2. How others decide it
 | Who | What decides | Taken from it |
 |---|---|---|
@@ -114,7 +112,7 @@ In all 24 rows the count never falls: deepest drop 0.0 %. Blocks a smaller charg
 
 One scene stands out: brick, charge in the middle below, e = 10.0 %, T = 5.2. Near the charge where the whole house goes, half the step moved the count by 67 % at one charge; a quarter against half moved 0.1 %. By the **old mark**, per cent of the lost blocks at one charge: mean 0.0 to 3.6 %, worst 67 %.
 
-Flats: @FLATS@
+The flats (five storeys, 2400 blocks, no symmetry) were stopped after 98 minutes on four cores without an end. By the mark's own rule a part left out is a part failed.
 
 ## 6. What does not hold, and what I doubt
 1. **More can do less** (above). The proof covers the load that is not borne. Taking a loaded arm's end off a T brings down 80 blocks, taking more of the arm none: the post is relieved. That is true of real buildings too, and it breaks "pushing harder never saves a block". The cure tried [Referee ladder]: a charge also takes what every smaller one on a fixed ladder takes. Then no count ever falls, by construction. It costs a run a rung: 0.2 to 22 s for 25 rungs.

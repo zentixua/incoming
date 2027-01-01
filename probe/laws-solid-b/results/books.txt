@@ -1,4 +1,3 @@
-Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
 brick wall held at foot and head, 3 blocks free, kPa       law   35.95  by hand   31.48
 the same, 6 free                                           law    7.96  by hand    7.87
 brick plate 5 x 5 held all round                           law   39.51  by hand   30.35

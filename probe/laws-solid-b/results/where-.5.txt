@@ -1,4 +1,3 @@
-Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
 at 0.5 of the strength
 02 cabin without its front: back wall                        0.0 %  at most   0 %  yes
 04 hall, 1 kg: a corner, 3 x 3                               0.0 %  at most   0 %  yes

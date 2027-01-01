@@ -1,4 +1,3 @@
-Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
 at 1.00 of the strength
 hall, its layer y = 2 taken                                    falls  283 of  397, hovers 0, more if asked again 0
 cabin, its layer y = 1                                         falls   91 of  118, hovers 0, more if asked again 0

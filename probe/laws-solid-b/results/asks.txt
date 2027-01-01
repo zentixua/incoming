@@ -1,4 +1,3 @@
-Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
 boards 1.0 kg:  1 m 52.2  2 m 10.4  3 m 3.3  5 m 0.9  8 m 0.3   bears over 4 m held both ways 21.3
 boards 5.0 kg:  1 m 270.2  2 m 112.5  3 m 42.4  5 m 10.1  8 m 3.1   bears over 4 m held both ways 21.3
 boards 19.0 kg:  1 m 875.2  2 m 511.9  3 m 279.5  5 m 79.7  8 m 21.2   bears over 4 m held both ways 21.3

@@ -1,4 +1,3 @@
-Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
 at 0.50 of the strength
 arches       0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0  all 26 rungs 519 ms
 dome         0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   1   5  18  20 279 279 287  all 26 rungs 4641 ms

@@ -1,4 +1,3 @@
-Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
 at 0.25 of the strength
 at 0.25 of the strength: gone with what was taken, in % of the building, as the cut grows by tenths of the foot; blocks a smaller cut brought down and a greater left standing, in how many steps; deepest drop
 cabin                  from a side    6  11  17  22  28  34  39 100 100 100      0 in 0, 0.0 %; longest ms: stands 40, falls 46; stuck 0
