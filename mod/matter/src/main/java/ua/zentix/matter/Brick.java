@@ -42,7 +42,7 @@ final class Brick {
     boolean walls;
     /** Some air has a shut face over it, as in every room and under rubble: it may have no way out. Bare ground has none. */
     boolean under;
-    /** Blocks in it changed and it was not told yet ({@link MatterBlocks#heard}): its pressure is that of the ground of before, and finer bricks begin from the one over it. */
+    /** Soon after a violent source: blocks in it changed and it was not told yet ({@link MatterBlocks#heard}): its pressure is that of the ground of before, and finer cells begin from the level over it. */
     boolean unheard;
     /** A moving body is drawn into it ({@link Bodies}). */
     boolean body;

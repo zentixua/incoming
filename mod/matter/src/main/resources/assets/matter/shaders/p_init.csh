@@ -1,5 +1,5 @@
 #include common
-// First guess of the pressure: the parent level's new pressure plus this level's own detail of the last step (DETAIL 1);
+// First guess of the pressure: the new pressure of the level above (above.glsl) plus this level's own detail of the last step (DETAIL 1);
 // DETAIL 0 stores that detail after a step.
 layout(local_size_x = 6, local_size_y = 6, local_size_z = 6) in;    // 27 groups: the brick with its apron
 layout(r32f, binding = 0) uniform image3D O;

@@ -18,7 +18,7 @@ import java.util.Map;
 /**
  * What of an explosion's smoke and dust gets out of a cave, a house or a tunnel, kg by the engine's own sums: with all shut nothing may, with an opening what goes through it.
  * {@code place=cave|house|tunnel|stairs}, {@code rock=} blocks over or round it, {@code size=} of the room, {@code hole=} its opening (0: shut), {@code tnt=} blocks of it, {@code coarse=} how many times wider
- * the cells are than the setting's, as in crowded air, {@code eye=} m off, {@code shift=} where it stands among the bricks, {@code deep=} how far the ground stands off whole coarse cells, {@code end=}, {@code fire=} W of a fire in place of the blast, {@code crowd=} old clouds in the air before it; {@code limit=} share of all matter that may be outside, {@code keeps=} of its soot that must be inside; {@code opens=s:blocks} a hole in its roof and {@code blown=s:m} the blast's own round it at that second, {@code last=} steps later each coarser level hears of it; {@code tell=1} the account and the air of every step, {@code balance=n} what each pass and the n worst bricks made; {@code most=} m/s and {@code miss=} share of the soot that no reading knows of: fails past them, and always where a cell holds no number.
+ * the cells are than the setting's, as in crowded air, {@code eye=} m off, {@code shift=} where it stands among the bricks, {@code deep=} how far the ground stands off whole coarse cells, {@code end=}, {@code fire=} W of a fire in place of the blast, {@code crowd=} old clouds in the air before it; {@code limit=} share of all matter that may be outside, {@code keeps=} of its soot that must be inside; {@code opens=s:blocks} a hole in its roof and {@code blown=s:m} the blast's own round it at that second, {@code last=} steps later each coarser level hears of it, every other brick of one as much later again; {@code tell=1} the account and the air of every step, {@code balance=n} what each pass and the n worst bricks made; {@code most=} m/s and {@code miss=} share of the soot that no reading knows of: fails past them, and always where a cell holds no number.
  */
 final class LabWalls {
     private LabWalls() {}
@@ -73,7 +73,7 @@ final class LabWalls {
             for (int a = -n; a <= n; a++) for (int c = -n; c <= n; c++) { int up = (int) Math.sqrt(Math.max(n * n - a * a - c * c, -1)); if (a * a + c * c <= n * n) w.box((int) at.x + a, Math.max((int) at.y - up, -60), (int) at.z + c, (int) at.x + a + 1, Math.min((int) at.y + up + 1, 32), (int) at.z + c + 1, 0); }
             w.changed(2); lab.upload(); }); }
         boolean tell = i(set, "tell", 0) > 0; Balance balance = set.containsKey("balance") ? new Balance(e) : null;
-        w.late = i(set, "late", 0); int after = i(set, "last", 0); if (after > 0) w.hears = b -> after * b.get(0);
+        w.late = i(set, "late", 0); int after = i(set, "last", 0); if (after > 0) w.hears = b -> after * (b.get(0) + (b.get(1) + b.get(2) + b.get(3) & 1));
         play.begin(0, 0, 0); double worst = 0, all = 0, soot = 0; float next = 0; long broken = 0; double fast = 0; String[] shots = set.getOrDefault("shots", "").isEmpty() ? new String[0] : set.get("shots").split(","); int shot = 0;
         System.out.printf(Locale.ROOT, "walls %s rock=%d size=%d hole=%d tnt=%d coarse=%.0f eye=%.0f deep=%d: %d of %d ways end at a wall%n", place, rock, size, hole, tnt, coarse, eye, g, walls, MatterBlocks.WAYS);
         int sky = place.equals("house") ? Integer.MIN_VALUE : g; int[] in = {x0 - rock, z0 - rock, x0 + size + rock, z0 + size + rock, g + high + rock};

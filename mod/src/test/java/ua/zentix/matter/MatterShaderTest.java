@@ -28,7 +28,7 @@ class MatterShaderTest {
     @Test
     void aPocketThatOpensPushesNoFasterThanItsForces() throws Exception {
         String p = MatterGl.source("p_init.csh"); assertTrue(p.contains("o = clamp(o - v, -most, most);"), "what a level keeps of its pressure is bounded");
-        assertTrue(MatterGl.source("above.glsl").contains("while (unheard(b));"), "a level that has not heard of changed blocks gives no first guess");
+        assertTrue(MatterGl.source("above.glsl").contains("if (!unheard(b)) v = level_(b, p, none);"), "a level that has not heard of changed blocks gives no first guess");
         assertTrue(MatterGl.source("push.csh").contains("u.w = min(u.w, MAKES / DT);"), "gas in the few cells that are open");
         String m = MatterGl.source("adv_m.csh"); assertTrue(m.contains("if (beside) bounded(i, d, f0, f1);") && m.contains("f0.xyz = s * min(s * f0.xyz, h0.xyz); f1 = s * min(s * f1, h1);"), "finer cells give what they gave");
     }
