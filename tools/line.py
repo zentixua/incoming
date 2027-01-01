@@ -5,8 +5,11 @@
   tools/line.py raid/near,far
   tools/line.py --table <dir>                      the tables of a run again
 
-A take is the yield in kilotons, or `raid` (Alpha's drones, missiles and rockets on the same city, 106 rounds in 25 s, no nuclear burst), and the players, as many in each take: near (--near blocks from the burst, in the city), far (--far blocks) or jump (near, and six seconds after the
-burst 2 km away; the client's log says what its far picture keeps whole), after a colon the rate of their line in Mbit/s (none: as fast as the loopback).
+  tools/line.py 15/jump@2,die@6,out@6-26 --far-picture
+
+A take is the yield in kilotons, or `raid` (Alpha's drones, missiles and rockets on the same city, 106 rounds in 25 s, no nuclear burst), and the players, as many in each take: near (--near blocks from the burst, in the city), far (--far blocks), or near and
+seconds after the burst: jump@6 (2 km away), back@6-40 (the same, and home again), die@6 (stands up 2 km away), out@6-26 (leaves the server, and comes back to the same place); after a colon the rate of their line in Mbit/s (none: as fast as the loopback).
+--far-picture: when each house of the city became its ruins in each player's far picture, against the wave, once all ruins are in the saved world (minutes more).
 The rate is held on the server's own packets by the kernel (tc htb, a buffer of 256 KB before the line as a home router has): needs root, or the user and network
 namespace of rigs.md. Clients are whole ones that draw nothing and stand in for Voxy (devtest LinePlayer), 2 GB each. The server's side: devtest LineProbe.
 Everything lands in mod/run/line/<label>. `wait` is how long a ping sent now takes there and back: a game packet waits as long behind what is already sent.
@@ -91,6 +94,8 @@ class Line(soak.Soak):
             self.move(name, x - off, z + 24 * i, y=140)
             self.rcon(f"execute as {name} at @s run tp @s ~ ~ ~ -90 10")
         time.sleep(self.line.settle)
+        if self.line.far_picture:
+            self.tops(x, z, f"houses-{n + 1}.txt")
         self.shape(who)
         time.sleep(5)
         launched = time.time()
@@ -104,11 +109,23 @@ class Line(soak.Soak):
             burst = self.burst(x, z, kt, launched)
             self.rcon("soak")
         marks = {"launch": int(launched * 1000), "burst": int(burst * 1000), "who": who, "names": self.names, "kt": kt, "flight": self.line.flight}
-        away = [n for n, (where, _) in zip(self.names, who) if where == "jump"]
-        while time.time() * 1000 < marks["burst"] + 6000:
-            time.sleep(.1)
-        for name in away:
-            self.rcon(f"tp {name} {x} 140 {z + 2000}")
+        todo = []
+        for name, (where, _) in zip(self.names, who):
+            what, _, when = where.partition("@")
+            first, _, second = when.partition("-")
+            there, home = f"tp {name} {x} 140 {z + 2000}", f"tp {name} {x - self.line.near} 140 {z}"
+            if what in ("jump", "back"):
+                todo.append((float(first), lambda c=there: self.rcon(c)))
+            if what == "back":
+                todo.append((float(second), lambda c=home: self.rcon(c)))
+            if what == "die":
+                self.rcon(f"spawnpoint {name} {x} 140 {z + 2000}")
+                todo.append((float(first), lambda c=f"kill {name}": self.rcon(c)))
+            if what == "out":
+                todo += [(float(first), lambda n=name: self.tell(n, "out")), (float(second), lambda n=name: self.tell(n, "in"))]
+        for when, do in sorted(todo, key=lambda t: t[0]):
+            time.sleep(max(0, marks["burst"] / 1000 + when - time.time()))
+            do()
         while time.time() * 1000 < marks["burst"] + self.line.seconds * 1000:
             time.sleep(1)
         marks |= {"end": int(time.time() * 1000), "ticks": self.rcon("soak"), "online": self.rcon("list")}
@@ -116,10 +133,26 @@ class Line(soak.Soak):
         for name in self.names:
             shutil.copy(soak.SERVER / f"line-{name}.jsonl", soak.RUN)
         (soak.RUN / f"take-{n + 1}.json").write_text(json.dumps(marks))
+        if self.line.far_picture and kt != "raid":
+            t = time.time()
+            # the far picture goes on meanwhile: what comes late is seen too
+            while "settled=true" not in self.rcon("line settled") and time.time() - t < 1200:
+                time.sleep(2)
+            soak.say(f"all ruins written {time.time() - burst:.0f} s after the burst")
+            self.tops(x, z, f"ruins-{n + 1}.txt")
+            for name in self.names:
+                shutil.copy(soak.RUN / name / "picture.txt", soak.RUN / f"picture-{name}.txt")
         self.rcon("incoming clear")
         table(soak.RUN, soak.RUN / f"take-{n + 1}.json")
         # one that was thrown out comes back by itself
         self.wait_players(120)
+
+    def tops(self, x, z, name):
+        """How high the city stands in the saved world now."""
+        self.rcon(f"line tops {x} {z} {self.line.city} {name}")
+        while not (soak.SERVER / name).exists():
+            time.sleep(.5)
+        shutil.copy(soak.SERVER / name, soak.RUN)
 
     def burst(self, x, z, kt, launched):
         """Orders a burst and gives the time it went off: the server's own line tells, in flight ruins are planned and sent ahead."""
@@ -157,12 +190,52 @@ def table(d, take):
         print(f"  {name}: " + ", ".join(f"{k} {n} = {b / 2**20:.1f} MB" for k, (n, b) in top), file=sys.stderr)
 
 
+    far_picture(d, take, marks)
+
+
+def far_picture(d, take, marks):
+    """By player: of the houses that fall, when the far picture had them fallen, against the wave. A player who never saw the city is taken for one who knows it from before."""
+    n = take.stem.split("-")[1]
+    if not (d / f"ruins-{n}.txt").exists():
+        return
+    read = lambda f: {(x, z): (top, due) for x, z, top, due in (map(int, r.split()) for r in open(d / f))}  # noqa: E731
+    houses, ruins = read(f"houses-{n}.txt"), read(f"ruins-{n}.txt")
+    fall = {c: ruins[c] for c in ruins if c in houses and houses[c][0] - ruins[c][0] >= 3}
+    print(f"\n{len(fall)} chunks of the city lose 3 blocks of height or more")
+    print("| player | never fell in the far picture | stood up again | after the wave, s: 50 % / 95 % / most | sent ahead of the wave | of these before it |")
+    print("|" + "---|" * 6)
+    for name, (where, mbit) in zip(marks["names"], marks["who"]):
+        seen, ahead = {}, {}
+        for row in open(d / f"picture-{name}.txt"):
+            t, x, z, top = row.split()
+            c = int(x), int(z)
+            if c not in fall:
+                continue
+            at = (int(t) - marks["burst"]) / 1000
+            if top == "ahead":
+                ahead.setdefault(c, at)
+            else:
+                seen.setdefault(c, []).append((at, int(top)))
+        late, never, again = [], 0, 0
+        for c, (top, due) in fall.items():
+            down = [(at, abs(h - top) <= 1) for at, h in seen.get(c, [])]
+            if not down or not down[-1][1]:
+                never += 1
+                continue
+            again += sum(a[1] and not b[1] for a, b in zip(down, down[1:]))
+            last = max((i + 1 for i, (_, ok) in enumerate(down) if not ok), default=0)
+            late.append(down[last][0] - due / 20)
+        late.sort()
+        of = lambda q: f"{late[min(len(late) - 1, int(len(late) * q))]:.1f}" if late else "-"  # noqa: E731
+        print(f"| {where} {str(mbit) + ' Mbit/s' if mbit else 'fast'} | {never} | {again} | {of(.5)} / {of(.95)} / {of(1)} | {len(ahead)} | {sum(at < fall[c][1] / 20 for c, at in ahead.items())} |")
+
+
 def take(text):
     kt, _, players = text.partition("/")
     out = []
     for p in players.split(","):
         where, _, mbit = p.partition(":")
-        if where not in ("near", "far", "jump"):
+        if not re.fullmatch(r"near|far|(jump|die)@[\d.]+|(back|out)@[\d.]+-[\d.]+", where):
             raise argparse.ArgumentTypeError(p)
         out.append((where, float(mbit) if mbit else 0))
     return kt if kt == "raid" else int(kt), out
@@ -172,6 +245,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("takes", nargs="*", type=take, default=[take("15/near,far,near:10"), take("15/near:2,far:2,near:10")])
     ap.add_argument("--flight", action="store_true", help="a missile's flight before the burst (the numbers begin at the launch); else the burst comes at once")
+    ap.add_argument("--far-picture", action="store_true", help="when the far pictures show the ruins")
     ap.add_argument("--diag", action="store_true", help="the windows of the far and the whole chunks, line by line, in the server's log (LODDIAG)")
     ap.add_argument("--lss", action="store_true", help="LOD Server Support on both sides: the clients' logs then compare the targeting map with the far picture")
     ap.add_argument("--plain", action="store_true", help="the last player has no Voxy: with --lss its log says how many houses of the city still stand on its targeting map")

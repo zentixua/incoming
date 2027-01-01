@@ -2,6 +2,7 @@ package ua.zentix.incoming.scenario;
 
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.ClientboundPingPacket;
 import net.minecraft.network.protocol.common.ServerboundPongPacket;
 import net.minecraft.client.Minecraft;
@@ -20,12 +21,24 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.VoxyIngest;
 import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.net.C2S;
+import ua.zentix.incoming.net.S2C;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -54,6 +67,7 @@ final class LinePlayer {
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn e) -> e.getConnection().channel().pipeline().addBefore("packet_handler", "line_pong", new ChannelInboundHandlerAdapter() {
             @Override
             public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
+                if (msg instanceof ClientboundCustomPayloadPacket c && c.payload() instanceof S2C.RuinAhead r && r.far()) ROWS.add(System.currentTimeMillis() + " " + r.x() + " " + r.z() + " ahead");
                 if (msg instanceof ClientboundPingPacket p) ctx.channel().writeAndFlush(new ServerboundPongPacket(p.getId()));
                 else super.channelRead(ctx, msg);
             }
@@ -82,6 +96,7 @@ final class LinePlayer {
             break;
         }
         if (y + 4 >= 0 && y + 4 < tops.length) tops[y + 4] = top;
+        CHANGED.add(ChunkPos.asLong(x, z));
         return true;
     }
 
@@ -103,10 +118,35 @@ final class LinePlayer {
         FIRST.putIfAbsent(chunk.getPos().toLong(), top(PICTURE.get(chunk.getPos().toLong())));
     }
 
+    /** Chunks told of since the last tick, and what becomes of them as {@code picture.txt}: a row {@code time x z top} whenever the top of a chunk is another, {@code time x z ahead} for a far chunk sent
+     * before its wave. A chunk comes section by section, so it is looked at once a tick. */
+    private static final Set<Long> CHANGED = ConcurrentHashMap.newKeySet();
+    private static final Queue<String> ROWS = new ConcurrentLinkedQueue<>();
+    private static final Map<Long, Integer> TOLD = new HashMap<>();
+
+    private static void write() {
+        for (Iterator<Long> all = CHANGED.iterator(); all.hasNext(); ) {
+            long c = all.next();
+            all.remove();
+            int top = top(PICTURE.get(c));
+            Integer was = TOLD.put(c, top);
+            if (was == null || was != top) ROWS.add(System.currentTimeMillis() + " " + ChunkPos.getX(c) + " " + ChunkPos.getZ(c) + " " + top);
+        }
+        if (ROWS.isEmpty()) return;
+        List<String> rows = new ArrayList<>();
+        for (String r; (r = ROWS.poll()) != null; ) rows.add(r);
+        try {
+            Files.write(Path.of("picture.txt"), rows, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     private int ticks;
 
     /** Of the houses the client has seen (13 blocks and more over the ground), how many stand in the far picture as they were, of those within 1200 blocks of the burst (tools/line.py bursts at multiples of 16384). */
     private void told(ClientTickEvent.Post e) {
+        write();
         if (++ticks % 100 != 0 || Minecraft.getInstance().level == null) return;
         int seen = 0, whole = 0;
         for (var c : FIRST.entrySet()) {

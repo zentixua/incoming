@@ -320,6 +320,13 @@ final class RuinContext {
         return !doneAt.containsKey(chunk) && !stood.contains(chunk) && planned.remove(chunk);
     }
 
+    /** The chunk has left memory and its plan went with it: it may have another. */
+    void planLost(long chunk) {
+        if (stood.contains(chunk)) return;
+        doneAt.remove(chunk);
+        planned.remove(chunk);
+    }
+
     /** Some plan still to come reads this chunk's snapshot; no one would ever drop the snapshot of any other. */
     boolean wanted(long chunk) {
         int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);

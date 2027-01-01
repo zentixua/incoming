@@ -28,17 +28,19 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.LongPredicate;
 
 /**
  * What {@link AheadChunks} is for the chunks a player holds, for those they do not and a far renderer shows (Voxy): the blocks on the disk, or of
- * the world where it holds the chunk for others or for the strike itself, with the ruins planned for them, sent while the missile flies. How far is decided by what can be seen, not by blocks: what falls the most to
+ * the world where it holds the chunk for others or for the strike itself, with the ruins planned for them, sent while the missile flies, and after the burst those its wave has still to reach:
+ * all of them where nobody saw it coming. How far is decided by what can be seen, not by blocks: what falls the most to
  * the eye goes first, what no eye would notice not at all. Server thread, the copies are made in the background.
  */
 final class FarAhead {
     /** Height lost over distance below which nobody sees it: two pixels on a large screen with a little zoom. The client, which knows its screen, cuts less. */
     private static final double SEEN = 1 / 1200.;
-    /** Chunks read at once; chosen at a look, the rest wait for a better place among what is planned by then; ticks between looks. */
-    private static final int READS = 12, CHOSEN = 256, REFRESH = 20;
+    /** Chunks read at once; chosen at a look, the rest wait for a better place among what is planned by then. */
+    private static final int READS = 12, CHOSEN = 256;
     /** Of chunks the world holds, copied a tick, while the tick has room: that part is the server thread's own. */
     private static final int COPIES = 4;
     /** A chunk that loses less height than this looks the same from afar. */
@@ -63,13 +65,14 @@ final class FarAhead {
         this.rest = rest;
     }
 
-    /** {@code order}: the chunks of the zone as they are planned, from {@code from} on without a plan yet. */
-    void tick(ServerLevel level, Detonation d, long when, Long2ObjectMap<RuinPlan> plans, long[] order, int from, long now, WorkClock clock) {
+    /** {@code when}: the tick of the burst, foreseen or past; {@code order}: the chunks of the zone as they are planned, from {@code from} on without a plan yet. */
+    void tick(ServerLevel level, Detonation d, long when, boolean burst, Long2ObjectMap<RuinPlan> plans, long[] order, int from, long now, WorkClock clock) {
         List<ServerPlayer> eyes = level.players().stream().filter(p -> AheadChunks.builds(p) != null && VoxyLods.shows(p)).toList();
         if (eyes.isEmpty()) return;
         if (now >= next && todo.isEmpty()) {
-            next = now + REFRESH;
-            choose(level, plans, eyes, order, from);
+            // the wave does not wait; a look goes through all plans, so a large zone is looked at less often
+            next = now + (burst ? Math.min(AheadChunks.REFRESH, AheadChunks.REFRESH_BURST + plans.size() / 4096) : AheadChunks.REFRESH);
+            choose(plans, eyes, order, from, chunk -> !burst || ScarQueue.due(d, new ChunkPos(chunk)) - now > AheadChunks.LATE);
         }
         if (todo.isEmpty()) return;
         if (format == null) format = DiskShots.Format.of(level);
@@ -82,7 +85,8 @@ final class FarAhead {
         while (!todo.isEmpty() && reading.get() < READS && eyes.stream().anyMatch(FarAhead::free) && (copies == 0 || copies < COPIES && clock.canStart())) {
             long key = todo.popLong();
             RuinPlan plan = plans.get(key);
-            if (plan == null || had(key, eyes)) continue;
+            long due = burst ? ScarQueue.due(d, new ChunkPos(key)) : -1;
+            if (plan == null || had(key, eyes) || burst && due - now <= AheadChunks.LATE) continue;
             // the others have it already
             boolean again = asked.contains(key) && !rest.left.contains(key);
             ChunkPos at = new ChunkPos(key);
@@ -100,7 +104,7 @@ final class FarAhead {
             });
             made.thenAccept(blocks -> {
                 if (blocks == null) return;
-                var packet = new S2C.RuinAhead(of, -1, true, dimension, at.x, at.z, blocks, S2C.RuinAhead.Coming.NONE);
+                var packet = new S2C.RuinAhead(of, burst ? (int) (due - now) : -1, true, dimension, at.x, at.z, blocks, S2C.RuinAhead.Coming.NONE);
                 level.getServer().execute(() -> {
                     for (ServerPlayer p : level.players())
                         if (missed.gets(p.getUUID(), key, again, AheadChunks.builds(p) != null && VoxyLods.shows(p) && !holds(p, key) && plan.lowered() >= SEEN * away(p, key), free(p))) {
@@ -173,7 +177,7 @@ final class FarAhead {
     }
 
     /** The planned chunks that fall the most to an eye, the first of them at the end. */
-    private void choose(ServerLevel level, Long2ObjectMap<RuinPlan> plans, List<ServerPlayer> eyes, long[] order, int from) {
+    private void choose(Long2ObjectMap<RuinPlan> plans, List<ServerPlayer> eyes, long[] order, int from, LongPredicate ahead) {
         record Seen(long chunk, double angle) {}
         List<Seen> found = new ArrayList<>();
         int[][] still = new int[eyes.size()][Distances.CLASSES];
@@ -181,7 +185,7 @@ final class FarAhead {
         int planned = askedPlans;
         for (Long2ObjectMap.Entry<RuinPlan> e : plans.long2ObjectEntrySet()) {
             long key = e.getLongKey();
-            if (had(key, eyes)) continue;
+            if (had(key, eyes) || !ahead.test(key)) continue;
             int lowered = e.getValue().lowered();
             high += lowered + 1;
             planned++;

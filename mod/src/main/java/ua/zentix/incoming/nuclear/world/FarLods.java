@@ -669,7 +669,7 @@ public final class FarLods {
                 partial++;
                 return false;
             }
-            if (state != WHOLE && state != FINAL || now - r.since < PLAN_WAIT) {
+            if (state != WHOLE && state != FINAL || now - r.since < PLAN_WAIT || nuclear.prep().expects(r.chunk)) {
                 ruinQueue.add(r);
                 return false;
             }

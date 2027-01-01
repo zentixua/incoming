@@ -71,11 +71,14 @@ public final class NuclearWorld {
     private static final class Ahead {
         final Detonation d;
         final AheadChunks chunks;
+        /** Its preparation; null: nobody has a far picture. */
+        final NuclearPrep.@Nullable Handoff prep;
         /** The wave leaves the last ruins, tick. */
         final long last;
 
-        Ahead(Detonation d, AheadChunks chunks) {
+        Ahead(Detonation d, AheadChunks chunks, NuclearPrep.@Nullable Handoff prep) {
             this.d = d;
+            this.prep = prep;
             this.chunks = chunks;
             this.last = d.gameTime() + (long) d.arrivalTicks(d.ruinRadius());
         }
@@ -405,10 +408,10 @@ public final class NuclearWorld {
         scorches.add(new FlashScorch(d));
         blast.onDetonation(d, owner);
         t[3] = System.nanoTime();
-        NuclearPrep.Handoff ready = prep.handOff(level, d, level.getGameTime());
+        NuclearPrep.Handoff foreseen = prep.handOff(level, d, level.getGameTime()), ready = foreseen != null ? foreseen : prep.sudden(level, d, level.getGameTime());
         t[4] = System.nanoTime();
         try {
-            onDetonation(level, d, ready);
+            onDetonation(level, d, ready, foreseen != null);
         } finally {
             t[5] = System.nanoTime();
             if (NukeDiag.ON) Incoming.LOG.info("DIAG detonation #{} tick: pulse {} ms, shadows {} ms, scorch and front {} ms, hand-off {} ms, rest {} ms",
@@ -416,7 +419,7 @@ public final class NuclearWorld {
         }
     }
 
-    private void onDetonation(ServerLevel level, Detonation d, NuclearPrep.@Nullable Handoff ready) {
+    private void onDetonation(ServerLevel level, Detonation d, NuclearPrep.@Nullable Handoff ready, boolean foreseen) {
         long t0 = System.nanoTime();
         if (ready != null) {
             // prebuilt and on-site ruins identical: preparation fractures/applied ruins pass to detonation
@@ -426,7 +429,7 @@ public final class NuclearWorld {
         }
         else scars.scanLoaded(d);
         // a burst nobody saw coming takes the same way, in the time its wave leaves
-        ahead.add(new Ahead(d, ready != null ? ready.ahead() : new AheadChunks(ua.zentix.incoming.net.S2C.RuinAhead.sudden(d.id()))));
+        ahead.add(new Ahead(d, ready != null ? ready.ahead() : new AheadChunks(ua.zentix.incoming.net.S2C.RuinAhead.sudden(d.id())), ready));
         if (NukeDiag.ON) Incoming.LOG.info("DIAG detonation #{}: scan loaded {} ms", d.id(), (System.nanoTime() - t0) / 100_000 / 10.0);
         // distant ground trace into DH LODs: beyond heavy zone (its LODs use ready-plan ruins), or all if unprepared
         FarLods.scorch(level, d, ready != null);
@@ -465,7 +468,7 @@ public final class NuclearWorld {
         scars.drop(level, chunk.getPos());
         // unloaded chunk's background plans: snapshots differ from chunk that will reload
         for (RuinContext ctx : ruins.values()) ctx.forget(chunk.getPos().toLong());
-        prep.forget(chunk.getPos().toLong());
+        prep.forget(chunk.getPos().toLong(), scars);
     }
 
     /** Chunk sent to player (detonation summary: sent before ruins). */
@@ -743,6 +746,7 @@ public final class NuclearWorld {
         for (Ahead a : ahead) {
             RuinContext ctx = ruins.get(a.d.id());
             if (ctx != null) a.chunks.tick(level, a.d, now, true, c -> scars.planned(ctx, a.d, c), now, clock);
+            if (a.prep != null) a.prep.far().tick(level, a.d, now, true, a.prep.plans(), a.prep.order().get(), a.prep.from().getAsInt(), now, clock);
         }
     }
 

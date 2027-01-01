@@ -132,4 +132,77 @@ class VoxyHoldTest {
         assertEquals("later", voxy.shown.getLast());
         assertFalse(VoxyHold.hides(1, 0, VoxyHold.picture(1, 0)));
     }
+
+    /** The front crosses a square for a second and more: a section waits for the first house of its own, not for that of the square, and the whole ruins behind it for the front. */
+    @Test
+    void sectionsGoAtTheirOwnTime() {
+        mesh(0, 0, 0, "near bare");
+        mesh(0, 15, 0, "far bare");
+        mesh(4, 0, 0, "coarse bare");
+        VoxyHold.second(SQUARE);
+        mesh(0, 0, 0, "near whole");
+        mesh(0, 15, 0, "far whole");
+        FirstFalls falls = new FirstFalls();
+        falls.add(1, 0, 1);
+        falls.add(31, 1, 2);
+        double[] now = {1};
+        VoxyHold.Passed breaks = (x, z, chunks) -> falls.first(Integer.numberOfTrailingZeros(chunks) - 1, x, z) <= now[0];
+
+        VoxyHold.blow(SQUARE, breaks, null, Runnable::run);
+        assertEquals(List.of("coarse bare", "near bare"), voxy.shown.stream().sorted().toList());
+        assertTrue(VoxyHold.holds(SQUARE), "the rest still waits");
+        assertFalse(VoxyHold.hides(0, 0, 1));
+        assertTrue(VoxyHold.hides(30, 0, 1));
+
+        voxy.shown.clear();
+        assertFalse(VoxyHold.pass(SQUARE, (x, z, chunks) -> x + chunks <= 2, null, Runnable::run));
+        assertEquals(List.of("near whole"), voxy.shown, "a part the front has passed does not wait for the others");
+
+        voxy.shown.clear();
+        now[0] = 2;
+        VoxyHold.blow(SQUARE, breaks, null, Runnable::run);
+        VoxyHold.blow(SQUARE, null, Runnable::run);
+        assertEquals(List.of("far bare"), voxy.shown);
+        assertFalse(VoxyHold.holds(SQUARE));
+        assertTrue(VoxyHold.pass(SQUARE, (x, z, chunks) -> true, null, Runnable::run));
+        assertEquals(List.of("far bare", "far whole"), voxy.shown);
+    }
+
+    /** With one picture, a mesh that is ready only after its section has changed is not kept back. */
+    @Test
+    void aMeshAfterItsSectionGoesAtOnce() {
+        VoxyHold.blow(SQUARE, (x, z, chunks) -> x == 0, null, Runnable::run);
+        mesh(0, 0, 0, "here");
+        mesh(0, 15, 0, "there");
+        assertEquals(List.of("here"), voxy.shown);
+        assertFalse(VoxyHold.pass(SQUARE, (x, z, chunks) -> false, null, Runnable::run), "a part of it still waits");
+        VoxyHold.blow(SQUARE, null, Runnable::run);
+        assertEquals(List.of("here", "there"), voxy.shown);
+    }
+
+    /** Another strike over a square half changed: nothing that was ready is lost. */
+    @Test
+    void anotherStrikeOverASquareHalfChanged() {
+        mesh(0, 0, 0, "near");
+        mesh(0, 15, 0, "far");
+        VoxyHold.blow(SQUARE, (x, z, chunks) -> x == 0, null, Runnable::run);
+        VoxyHold.hold(SQUARE);
+        assertEquals(List.of("near", "far"), voxy.shown);
+        mesh(0, 15, 0, "next");
+        assertEquals(List.of("near", "far"), voxy.shown, "the second strike keeps its own back");
+        VoxyHold.blow(SQUARE, null, Runnable::run);
+        assertEquals(List.of("near", "far", "next"), voxy.shown);
+    }
+
+    @Test
+    void firstFallsByLevel() {
+        FirstFalls falls = new FirstFalls();
+        falls.add(-31, -1, 3);
+        falls.add(-29, -1, 2);
+        assertEquals(3, falls.first(0, -32, -2));
+        assertEquals(Double.POSITIVE_INFINITY, falls.first(0, -32, -32));
+        assertEquals(2, falls.first(1, -32, -4));
+        assertEquals(2, falls.first(4, -32, -32));
+        assertEquals(3, falls.last());
+    }
 }
