@@ -31,8 +31,7 @@ final class Ahead {
 
     static String name(Town t, int h, double kg) {
         List<int[]> at = house(t, h);
-        int[][] c = Run.columns(at);
-        Blown b = new Blown(t, new Stand(t, c[0], c[1], c[2]), CHARGE, kg, 0);
+        Blown b = new Blown(t, Blown.stand(t, at), CHARGE, kg, 0);
         StringBuilder s = new StringBuilder(h + "");
         for (int[] p : Quick.sorted(at)) s.append(p[0]).append(',').append(p[1]).append(',').append(p[2]).append(t.at(p[0], p[1], p[2]).name());
         // the order of blocks inside an answer is its own, so the numbers by block and face can be laid side by side

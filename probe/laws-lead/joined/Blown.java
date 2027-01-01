@@ -199,6 +199,15 @@ public final class Blown {
     private void faces(int[] node, Gas air) { for (int i = 0; i < s.n; i++) for (int k = 0; k < 6; k++) { int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2]; node[6 * i + k] = broken[i] || solid(x, y, z) ? -2 : air == null ? -1 : air.at(x, y, z); } }
     private static double arrives(OneFront.Wave w, double r) { double s = 0; for (double x = .05; x < r; x += .1) s += .1 / Shock.front(w.peak(x)); return s; }
 
+    /** The building in one order, by height, then x, then z, whoever listed it: blocks that go in one step pay from one cell of air after each other, and in numbers of 32 bits that order shows. */
+    static Stand stand(Cells world, Collection<int[]> blocks) {
+        List<int[]> l = new ArrayList<>(blocks);
+        l.sort(Comparator.<int[]>comparingInt(p -> p[1]).thenComparingInt(p -> p[0]).thenComparingInt(p -> p[2]));
+        int[][] at = new int[3][l.size()];
+        for (int i = 0; i < l.size(); i++) for (int k = 0; k < 3; k++) at[k][i] = l.get(i)[k];
+        return new Stand(world, at[0], at[1], at[2]);
+    }
+
     /** One block that is gone: where, when (s after the burst), and whether the push took it or it lost its hold. */
     public record Gone(int x, int y, int z, double when, boolean fell) {}
 
@@ -207,9 +216,7 @@ public final class Blown {
      * {@code world} answers for any place, and is asked from this thread alone. The same call gives the same blocks, whoever asks and in whatever order they are listed.
      */
     public static List<Gone> burst(Cells world, List<int[]> blocks, int x, int y, int z, double kg) {
-        int[][] at = new int[3][blocks.size()];
-        for (int i = 0; i < blocks.size(); i++) for (int k = 0; k < 3; k++) at[k][i] = blocks.get(i)[k];
-        Stand s = new Stand(world, at[0], at[1], at[2]);
+        Stand s = stand(world, blocks);
         Blown b = new Blown(world, s, new int[]{x, y, z}, kg, 1);
         s.blow(b.broken, b.px, b.pz);
         List<Gone> l = new ArrayList<>();

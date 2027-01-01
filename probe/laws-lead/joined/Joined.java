@@ -6,8 +6,7 @@ import java.util.*;
 public final class Joined {
     public static Collection<int[]> lost(Town t, List<int[]> at, int[] take, int[] charge, double kg, double g, double fine) {
         if (charge == null || take != null) return Door.lost(t, at, take, charge, kg, g, fine);
-        int[][] b = Run.columns(at);
-        Stand s = new Stand(t, b[0], b[1], b[2]);
+        Stand s = Blown.stand(t, at);
         Blown j = new Blown(t, s, charge, kg, fine);
         s.blow(j.broken, j.px, j.pz);
         List<int[]> l = new ArrayList<>();
@@ -18,8 +17,7 @@ public final class Joined {
     public static void main(String[] a) {
         for (Object[] h : Home.OF) for (double kg : new double[]{1, 4, 19}) {
             Town t = (Town) h[1];
-            int[][] b = Run.columns(Trial.blocks(t));
-            Stand s = new Stand(t, b[0], b[1], b[2]);
+            Stand s = Blown.stand(t, Trial.blocks(t));
             long z = System.nanoTime();
             Blown j = new Blown(t, s, new int[]{4, 1, 5}, kg, 1);
             double one = (System.nanoTime() - z) / 1e9;
