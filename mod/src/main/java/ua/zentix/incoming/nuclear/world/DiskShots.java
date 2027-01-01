@@ -40,7 +40,7 @@ import java.util.concurrent.CompletableFuture;
  * Chunks outside memory read directly from region files without world loading (ruin preparation phase 2,
  * {@link NuclearPrep}): reads on chunk I/O thread ({@code ChunkStorage.read}, same as world loading:
  * unsaved changes supplied from its write queue), data upgrades and parsing on background ruin
- * threads ({@link RuinWorkers#executor}), like vanilla (upgrades/parses chunks in background). Server
+ * threads ({@link RuinWorkers#parser}), like vanilla (upgrades/parses chunks in background). Server
  * thread only runs {@link ChunkShot#fromDisk}: palette states into property table.
  * <p>
  * A block or biome of a mod no longer installed is read as the game reads it (air, plains), the rest of its chunk stays.
@@ -92,7 +92,7 @@ final class DiskShots {
     static CompletableFuture<Read> read(Format f, ChunkPos pos, RuinWorkers.Priority priority) {
         long diag = NukeDiag.readStart();
         return ua.zentix.incoming.util.RegionFiles.read(f.storage, f.regions, pos).whenComplete((t, e) -> NukeDiag.readDone(diag)).thenApplyAsync(tag -> tag.map(t -> parse(f, pos, t)).orElseGet(() -> Read.skipped(pos, "not on disk")),
-                RuinWorkers.executor(priority)).exceptionally(e -> Read.skipped(pos, "read error: " + e));
+                RuinWorkers.parser(priority)).exceptionally(e -> Read.skipped(pos, "read error: " + e));
     }
 
     /** Parse chunk data (any thread). */
@@ -255,7 +255,7 @@ final class DiskShots {
 
     private static CompletableFuture<Sections> readSections(Format f, ChunkPos pos, CompletableFuture<Optional<CompoundTag>> read) {
         return read.thenApplyAsync(tag -> tag.map(t -> parseSections(f, pos, t)).orElseGet(() -> new Sections(pos, new LevelChunkSection[0], "not on disk")),
-                RuinWorkers.executor(RuinWorkers.Priority.FAR)).exceptionally(e -> new Sections(pos, new LevelChunkSection[0], "read error: " + e));
+                RuinWorkers.parser(RuinWorkers.Priority.FAR)).exceptionally(e -> new Sections(pos, new LevelChunkSection[0], "read error: " + e));
     }
 
     static Sections parseSections(Format f, ChunkPos pos, CompoundTag raw) {
@@ -306,7 +306,7 @@ final class DiskShots {
 
     static CompletableFuture<Scorch> readScorch(Format f, ChunkPos pos, FarReads line) {
         return line.read(() -> ua.zentix.incoming.util.RegionFiles.read(f.storage, f.regions, pos)).thenApplyAsync(tag -> tag.map(t -> parseScorch(f, pos, t)).orElseGet(() -> skippedScorch(pos, "not on disk")),
-                RuinWorkers.executor(RuinWorkers.Priority.FAR)).exceptionally(e -> skippedScorch(pos, "read error: " + e));
+                RuinWorkers.parser(RuinWorkers.Priority.FAR)).exceptionally(e -> skippedScorch(pos, "read error: " + e));
     }
 
     static Scorch parseScorch(Format f, ChunkPos pos, CompoundTag raw) {

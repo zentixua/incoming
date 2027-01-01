@@ -425,6 +425,21 @@ public final class NuclearPrep {
     /** Strikes whose preparation failed: do not restart (otherwise error logged every tick). */
     private final java.util.Set<Integer> failed = new java.util.HashSet<>();
     private WorkClock clock = WorkClock.decaying(0.5);
+    /**
+     * Once the burst is there the plans from disk have this much of a tick even where the lane's other work has left nothing, as ruins in view have theirs: a busy server would make none at all in the seconds
+     * that count, and the far picture waits for them.
+     */
+    private static final long LEAST_NANOS = 1_000_000;
+    private final WorkClock least = WorkClock.decaying(0.5);
+
+    private boolean may(Prep p, WorkClock shared) {
+        return clock.canStart() && (shared.canStart() || p.detonation >= 0 && !shared.isCounting() && least.canStart());
+    }
+
+    private void spent(long nanos) {
+        clock.record(nanos);
+        least.record(nanos);
+    }
 
     /** Total prebuilt ruins across strikes (tests, status). */
     public int plannedChunks() {
@@ -723,6 +738,7 @@ public final class NuclearPrep {
      * take ready plans. No world loads; memory under {@link #PLANS_CAP} including plans.
      */
     private void far(ServerLevel level, Prep p, WorkClock shared) {
+        if (p.detonation >= 0) least.start(LEAST_NANOS);
         if (p.heapStop || !IncomingConfig.SERVER.nukeBlockDamage.get()) return;
         if (p.format == null) {
             p.format = DiskShots.Format.of(level);
@@ -730,7 +746,7 @@ public final class NuclearPrep {
             for (long k : p.edge) if (!p.considered.contains(k)) p.ruins.markNoPlan(k);
         }
         // disk results: snapshots into ruins (states into property table), one work unit per chunk
-        for (DiskShots.Read r; clock.canStart() && shared.canStart() && (r = p.reads.poll()) != null; ) {
+        for (DiskShots.Read r; may(p, shared) && (r = p.reads.poll()) != null; ) {
             long c = r.pos().toLong();
             p.reading.remove(c);
             boolean outdated = p.outdated.remove(c);
@@ -746,11 +762,11 @@ public final class NuclearPrep {
                 p.unread(c, "snapshot failed");
                 Incoming.LOG.error("Pre-built ruins: snapshot of chunk {} from disk failed", r.pos(), e);
             } finally {
-                clock.record(shared.end(c0));
+                spent(shared.end(c0));
             }
         }
         // ready plans
-        for (int i = 0; i < p.farRunning.size() && clock.canStart() && shared.canStart(); ) {
+        for (int i = 0; i < p.farRunning.size() && may(p, shared); ) {
             long c = p.farRunning.getLong(i);
             if (p.ruins.running(c) && !p.ruins.done(c)) {
                 i++;
@@ -776,13 +792,13 @@ public final class NuclearPrep {
                 Incoming.LOG.error("Pre-built ruins: plan for chunk {} from disk failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
                 if (!p.settled(c)) p.unplanned(c);
             } finally {
-                clock.record(shared.end(c0));
+                spent(shared.end(c0));
             }
         }
         if (p.capped) return;
         // window read-ahead in wave order; what the plans' cursor has passed needs no reading
         p.nextRead = Math.max(p.nextRead, p.nextFar);
-        for (int looks = clock.canStart() && shared.canStart() ? LOOKS : READS; looks > 0 && p.nextRead < p.turns.length && p.reading.size() < READS && memory(level) + READ_BYTES <= PLANS_CAP; looks--) {
+        for (int looks = may(p, shared) ? LOOKS : READS; looks > 0 && p.nextRead < p.turns.length && p.reading.size() < READS && memory(level) + READ_BYTES <= PLANS_CAP; looks--) {
             // a window that will be skipped is not read: nobody would take its snapshots
             long c = p.turns[p.nextRead];
             if (!p.settled(c) && window(level, p, c) && !read(level, p, false)) break;
@@ -791,7 +807,7 @@ public final class NuclearPrep {
         // plans in wave order: a ready window goes to background threads, a pending one stops the cursor. Chunks given up
         // by the near preparation go when the wave's order comes to them; the order does not wait for their reads
         int waiting = 0;
-        for (var it = p.left.iterator(); it.hasNext() && waiting < LEFT_WINDOWS && !p.capped && clock.canStart() && shared.canStart(); ) {
+        for (var it = p.left.iterator(); it.hasNext() && waiting < LEFT_WINDOWS && !p.capped && may(p, shared); ) {
             long c = it.nextLong();
             // by the eye it has no place of its own: where a player has just been it goes first
             if (p.turns == p.order && p.nextFar < p.order.length && p.distance(c) > p.distance(p.order[p.nextFar])) break;
@@ -804,7 +820,7 @@ public final class NuclearPrep {
             it.remove();
             p.passed(c);
         }
-        while (p.nextFar < p.turns.length && !p.capped && clock.canStart() && shared.canStart()) {
+        while (p.nextFar < p.turns.length && !p.capped && may(p, shared)) {
             long c = p.turns[p.nextFar];
             // the read-ahead has passed this window, but a snapshot is gone: the chunk was in memory then and has left it since, or
             // the property table was reset. Nothing else would read it, and the cursor would wait for good, its read-ahead
@@ -864,7 +880,7 @@ public final class NuclearPrep {
             Incoming.LOG.error("Pre-built ruins: snapshots of chunk {} from disk failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
             p.unplanned(c);
         } finally {
-            clock.record(shared.end(c0));
+            spent(shared.end(c0));
         }
         return Step.PASSED;
     }

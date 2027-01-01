@@ -91,9 +91,9 @@ public final class RuinWorkers {
     private static final AtomicLong SEQUENCE = new AtomicLong();
     /**
      * Pool tasks per priority (running/queued). Separate per pool lifetime until {@link #shutdown}:
-     * task missing shutdown counts toward its own pool lifetime, not next world.
+     * task missing shutdown counts toward its own pool lifetime, not next world. The last place: chunks being parsed for far work ({@link #parser}).
      */
-    private static volatile AtomicIntegerArray IN_FLIGHT = new AtomicIntegerArray(Priority.values().length);
+    private static volatile AtomicIntegerArray IN_FLIGHT = new AtomicIntegerArray(Priority.values().length + 1);
     @Nullable
     private static ThreadPoolExecutor pool;
     /** Configured (or core-derived) thread count and currently active count (tick adaptation). */
@@ -214,7 +214,7 @@ public final class RuinWorkers {
      */
     public static boolean awaitForTest(Priority priority, long millis) {
         long until = System.nanoTime() + millis * 1_000_000L;
-        while (inFlight(Priority.FLASH) + (priority == Priority.FLASH ? 0 : inFlight(priority)) > 0) {
+        while (inFlight(Priority.FLASH) + (priority == Priority.FLASH ? 0 : inFlight(priority)) + (priority == Priority.FAR ? IN_FLIGHT.get(Priority.values().length) : 0) > 0) {
             if (System.nanoTime() > until) return false;
             java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
         }
@@ -255,6 +255,17 @@ public final class RuinWorkers {
         AtomicIntegerArray counts = IN_FLIGHT;
         // Capture accounting with the executor, not when a late I/O callback submits in the next world.
         return r -> execute(p, new Task<>(java.util.concurrent.Executors.callable(r, null), priority, counts, p));
+    }
+
+    /**
+     * The same for parsing what far work reads. In the same queue, but not counted among the tasks it admits ({@link #admit}): how many are read is bounded where they are asked for, and a plan is made
+     * from twenty-five of them, so the plans' own read-ahead filled the few places and none was let in.
+     */
+    static Executor parser(Priority priority) {
+        if (priority != Priority.FAR) return executor(priority);
+        ThreadPoolExecutor p = pool();
+        AtomicIntegerArray counts = IN_FLIGHT;
+        return r -> execute(p, new Task<>(java.util.concurrent.Executors.callable(r, null), priority, Priority.values().length, counts, p));
     }
 
     private static void execute(ThreadPoolExecutor p, Task<?> t) {
@@ -316,7 +327,7 @@ public final class RuinWorkers {
      */
     static final class Task<T> extends FutureTask<T> implements Comparable<Task<?>> {
         private volatile Callable<T> callable;
-        private final int priority;
+        private final int priority, place;
         private final long sequence;
         private final AtomicIntegerArray counts;
         @Nullable private final ThreadPoolExecutor owner;
@@ -328,13 +339,19 @@ public final class RuinWorkers {
         }
 
         Task(Callable<T> task, Priority priority, AtomicIntegerArray counts, @Nullable ThreadPoolExecutor owner) {
+            this(task, priority, priority.ordinal(), counts, owner);
+        }
+
+        /** {@code place}: where it is counted. */
+        Task(Callable<T> task, Priority priority, int place, AtomicIntegerArray counts, @Nullable ThreadPoolExecutor owner) {
             super(task);
+            this.place = place;
             this.callable = task;
             this.priority = priority.ordinal();
             this.sequence = SEQUENCE.getAndIncrement();
             this.counts = counts;
             this.owner = owner;
-            counts.incrementAndGet(this.priority);
+            counts.incrementAndGet(place);
         }
 
         @Override
@@ -358,7 +375,7 @@ public final class RuinWorkers {
         }
 
         private void uncount() {
-            if (counted.compareAndSet(true, false)) counts.decrementAndGet(priority);
+            if (counted.compareAndSet(true, false)) counts.decrementAndGet(place);
         }
 
         @Override
@@ -378,7 +395,7 @@ public final class RuinWorkers {
         int tick = server.getTickCount();
         if (tick >= lastAdapt && tick - lastAdapt < ADAPT_EVERY) return;
         lastAdapt = tick;
-        if (inFlight() == 0 && active == size) return;
+        if (inFlight() + IN_FLIGHT.get(Priority.values().length) == 0 && active == size) return;
         long[] times = server.getTickTimesNanos();
         long sum = 0;
         int n = Math.min(ADAPT_EVERY, times.length);
@@ -529,7 +546,7 @@ public final class RuinWorkers {
             t.cancel(false);
             t.uncount();
         }
-        IN_FLIGHT = new AtomicIntegerArray(Priority.values().length);
+        IN_FLIGHT = new AtomicIntegerArray(Priority.values().length + 1);
         int dropped = queued.size();
         boolean done;
         try {
