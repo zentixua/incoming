@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <time.h>
 
 static void stamp(void) { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); struct tm m; gmtime_r(&t.tv_sec, &m); printf("%02d:%02d:%02d.%03ld ", m.tm_hour, m.tm_min, m.tm_sec, t.tv_nsec / 1000000); }
@@ -24,6 +25,7 @@ int main(int argc, char **argv) {
 #ifdef GLFW_PLATFORM
     if (getenv("CYCLE_X11")) glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
 #endif
+    prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY, 0, 0, 0);      // or the watch may not take the stacks
     if (!glfwInit()) { fprintf(stderr, "no display\n"); return 2; }
     GLFWmonitor *m = glfwGetPrimaryMonitor(); const GLFWvidmode *v = glfwGetVideoMode(m);
     w = windowed ? glfwCreateWindow(854, 480, "swap cycle", 0, 0) : glfwCreateWindow(v->width, v->height, "swap cycle", m, 0); if (!w) { fprintf(stderr, "no window\n"); return 2; }
