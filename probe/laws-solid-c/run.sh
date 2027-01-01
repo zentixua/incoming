@@ -13,4 +13,4 @@ if [ -z "$BUILT" ]; then
     ../../mod/effects/src/test/java/ua/zentix/destruction/law/Town.java ../../mod/effects/src/test/java/ua/zentix/destruction/law/Stuffs.java ../../mod/effects/src/test/java/ua/zentix/destruction/law/Buildings.java java/*.java
 fi
 main=$1; shift
-exec java -Xmx6g -cp "build/classes:$JARS/*" ua.zentix.destruction.law.$main "$@"
+exec java -Xmx${HEAP:-3g} $OPT -cp "build/classes:$JARS/*" ua.zentix.destruction.law.$main "$@"

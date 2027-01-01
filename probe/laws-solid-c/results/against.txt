@@ -1,0 +1,29 @@
+1 cabin, wood, 1 kg inside                              173 blocks,  129 taken | this: falls     0,    1.4 ms (1.1 to look),   0 MB, 1 times round | Frame: falls     0,     4.7 ms,    0 MB, 1 steps
+2 cabin, brick, 1 kg inside                             173 blocks,   92 taken | this: falls     0,    1.0 ms (0.7 to look),   0 MB, 1 times round | Frame: falls    61,     4.3 ms,    0 MB, 4 steps
+3 hall, stone 15 x 15, 1 kg inside                      447 blocks,  171 taken | this: falls     0,    1.9 ms (1.3 to look),   0 MB, 1 times round | Frame: falls     0,     7.9 ms,    0 MB, 1 steps
+4 two storeys, wood, 1 kg left room                     854 blocks,  191 taken | this: falls     2,    2.9 ms (1.4 to look),   0 MB, 2 times round | Frame: falls   141,    15.5 ms,    0 MB, 12 steps
+5 two storeys, brick, 1 kg left room                    854 blocks,   19 taken | this: falls     0,    2.5 ms (1.4 to look),   0 MB, 1 times round | Frame: falls     0,     4.8 ms,    0 MB, 1 steps
+6 two storeys, stone, 1 kg left room                    854 blocks,   90 taken | this: falls     0,    2.3 ms (1.3 to look),   0 MB, 1 times round | Frame: falls     0,     6.6 ms,    0 MB, 1 steps
+7 two storeys, wood, 19 kg left room                    854 blocks,  572 taken | this: falls   234,    1.6 ms (1.2 to look),   0 MB, 2 times round | Frame: falls   272,     8.0 ms,    1 MB, 2 steps
+8 two storeys, brick, 19 kg left room                   854 blocks,  356 taken | this: falls   498,    2.1 ms (1.3 to look),   0 MB, 3 times round | Frame: falls   490,     7.1 ms,    1 MB, 2 steps
+9 two storeys, wood, 1 kg 3 m outside                   854 blocks,    2 taken | this: falls     0,    2.4 ms (1.4 to look),   0 MB, 1 times round | Frame: falls     0,     4.3 ms,    0 MB, 1 steps
+10 five storeys on posts, one inner post taken         1980 blocks,    3 taken | this: falls     0,    4.2 ms (2.4 to look),   1 MB, 1 times round | Frame: falls     0,     7.6 ms,    1 MB, 1 steps
+11 five storeys on posts, three edge posts taken       1980 blocks,    9 taken | this: falls    82,    6.3 ms (2.3 to look),   1 MB, 3 times round | Frame: falls     0,     8.4 ms,    1 MB, 6 steps
+12 five storeys on posts, all ground posts but two taken   1980 blocks,   54 taken | this: falls  1926,    3.6 ms (2.1 to look),   1 MB, 3 times round | Frame: falls  1920,    10.0 ms,    1 MB, 2 steps
+13 five storeys on posts, 19 kg under it               1980 blocks,  192 taken | this: falls     0,    3.8 ms (2.3 to look),   1 MB, 1 times round | Frame: falls     0,    11.1 ms,    1 MB, 1 steps
+14 stone tower 38 high, one side of its foot cut three high   1037 blocks,   15 taken | this: falls     0,    2.4 ms (1.4 to look),   0 MB, 1 times round | Frame: falls     0,     4.4 ms,    0 MB, 3 steps
+15 stone tower, five sevenths of its foot cut          1037 blocks,   45 taken | this: falls   992,    3.0 ms (1.4 to look),   0 MB, 3 times round | Frame: falls   965,     5.1 ms,    0 MB, 2 steps
+17 bridge, one pier taken                              1047 blocks,  110 taken | this: falls   193,    2.7 ms (1.3 to look),   0 MB, 2 times round | Frame: falls   232,     6.9 ms,    0 MB, 2 steps
+18 bridge, deck cut in the middle of a span            1047 blocks,   14 taken | this: falls    60,    2.9 ms (1.3 to look),   0 MB, 2 times round | Frame: falls   102,     6.7 ms,    0 MB, 2 steps
+22 barn, one corner post taken                          674 blocks,    5 taken | this: falls     0,    2.6 ms (1.5 to look),   0 MB, 1 times round | Frame: falls     0,     4.8 ms,    0 MB, 1 steps
+23 barn, 1 kg in its middle                             674 blocks,  372 taken | this: falls    17,    2.5 ms (1.5 to look),   0 MB, 2 times round | Frame: falls    29,     8.3 ms,    1 MB, 2 steps
+24 stair 16 high, one edge block near the foot taken     96 blocks,    1 taken | this: falls     0,    0.5 ms (0.2 to look),   0 MB, 1 times round | Frame: falls    12,     2.7 ms,    0 MB, 26 steps
+25 stair 16 high, a whole step near the foot taken       96 blocks,    6 taken | this: falls    78,    0.5 ms (0.2 to look),   0 MB, 2 times round | Frame: falls    78,     0.8 ms,    0 MB, 2 steps
+26 plate on a post, one edge block taken                 87 blocks,    1 taken | this: falls     0,    0.4 ms (0.2 to look),   0 MB, 1 times round | Frame: falls     0,     0.5 ms,    0 MB, 1 steps
+27 plate on a post, the post taken                       87 blocks,    1 taken | this: falls    84,    0.4 ms (0.2 to look),   0 MB, 2 times round | Frame: falls    84,     0.6 ms,    0 MB, 2 steps
+28 cottage, one wall block taken                        295 blocks,    1 taken | this: falls     0,    1.7 ms (0.9 to look),   0 MB, 1 times round | Frame: falls     0,     2.1 ms,    0 MB, 1 steps
+29 small stone house, 1 kg inside                       140 blocks,   49 taken | this: falls     0,    0.9 ms (0.5 to look),   0 MB, 1 times round | Frame: falls     0,     1.4 ms,    0 MB, 1 steps
+31 nine storeys of flats, a ground front of 12 m taken   8532 blocks,   36 taken | this: falls     0,   15.7 ms (9.0 to look),   4 MB, 1 times round | Frame: falls     0,    29.5 ms,    4 MB, 4 steps
+32 nine storeys of flats, 19 kg in a corner flat       8532 blocks,  157 taken | this: falls   104,   19.0 ms (8.1 to look),   5 MB, 2 times round | Frame: falls  2078,    82.8 ms,    5 MB, 14 steps
+33 twelve storeys of panels, outer walls of a corner flat on the ninth taken   4512 blocks,   33 taken | this: falls     0,    7.3 ms (4.1 to look),   2 MB, 1 times round | Frame: falls     0,    15.2 ms,    2 MB, 2 steps
+34 island in the air, a hole dug in it                  652 blocks,   48 taken | this: falls     0,    2.7 ms (1.5 to look),   0 MB, 1 times round | Frame: falls     0,     3.3 ms,    0 MB, 1 steps

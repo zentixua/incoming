@@ -28,6 +28,8 @@ final class Stand {
     /** Wind on the near side and its pull on the far one together (est.). */
     private static final double BOTH = 1.3;
     private static final double G = 9.81;
+    /** Prints what each foot bears of a push from the side. */
+    private static final boolean LIMITS = Boolean.getBoolean("limits");
     private static final int FAR = Integer.MAX_VALUE / 4;
 
     final int n;
@@ -331,7 +333,15 @@ final class Stand {
             double may = spanned[i] && !spans(now, i) ? WHOLE / 2. : Math.max(WHOLE, was * WORSE + MORE);
             if (way >= FAR || way > may) go[c++] = i;
         }
-        for (int k = 0; k < c; k++) fall(go[k]);
+        return take(go, c);
+    }
+
+    /** For the trial of {@link Order}: takes only some of what must go, by chance. */
+    java.util.Random chance;
+
+    private int take(int[] go, int c) {
+        int sure = chance == null ? 0 : chance.nextInt(Math.max(1, c));
+        for (int k = 0; k < c; k++) if (chance == null || k == sure || chance.nextInt(4) == 0) fall(go[k]);
         return c;
     }
 
@@ -370,8 +380,7 @@ final class Stand {
                 top = -1;
             }
         }
-        for (int k = 0; k < c; k++) fall(go[k]);
-        return c;
+        return take(go, c);
     }
 
     // ---- foot ----
@@ -518,6 +527,7 @@ final class Stand {
                     double force = f[i] * scale, arm = f[i] == 0 ? 0 : fy[i] / 2. / f[i] - l, both = by + force * arm, may = down * (both > 0 ? high : low) + glue;
                     if (b == null) {
                         side = Math.max(Math.abs(both) / may, Math.abs(force) / rack[i]);
+                        if (LIMITS && !note && !noteUsual) System.out.printf(java.util.Locale.ROOT, "  height %d: tips %.2f, folds %.2f, as found in the usual wind %.3f, feet %d, %.0f kN of %.0f%n", l + y0, Math.abs(both) / may, Math.abs(force) / rack[i], wasU[i], many[i], force / 1e3, rack[i] / 1e3);
                         continue;
                     }
                     // a blow is over before the building has moved far: how far it does, against half the way to its foot's edge: what its weight holds it back with is less the farther it leans, and none there
@@ -624,19 +634,32 @@ final class Stand {
             t += cm[j];
             bend += (double) cm[j] * pull[j];
             crushes += (double) cm[j] * crush[j];
-            high = Math.max(high, clear(c, o, runs[0]));
         }
+        for (int c = cell[i], k = 0; k < l; k++, c += o) high = Math.max(high, clear(c, o, l, runs[0]));
         double thick = t / l / 100, pulls = bend / t * 1000, presses = crushes / t * 1000, deep = l == 1 ? thick : l;
         double moment = pulls * (l == 1 ? thick * thick / 6 : thick * l * l / 6.) + each * l * deep / 2;
-        for (int c = cell[i]; solidAt(c) && stands(grid[c]); c += o) brace = Math.max(brace, Math.max(slant(c, o, high), slant(c, -o, high)));
+        // where a slant meets its post the block of it there hangs on the post: all that is joined in this row counts
+        int c0 = cell[i];
+        while (solidAt(c0 - o)) c0 -= o;
+        for (int c = c0; solidAt(c); c += o) brace = Math.max(brace, Math.max(slant(c, o, high), slant(c, -o, high)));
         return Math.max(Math.min(2 * moment / high, .1 * presses * thick * l), brace * .7 * thick * presses);
     }
 
     /** Blocks up and down from here until the run is joined to something much longer: a floor, the ground. */
-    private int clear(int c, int o, int[] run) {
-        int l = run[grid[c]], k = 1;
+    private int clear(int c, int o, int l, int[] run) {
+        int k = 1;
+        // a post where a floor lies on it is held there
+        if (run[grid[c]] > 2 * l) return k;
         for (int a = c + dy; solidAt(a) && run[grid[a]] <= 2 * l; a += dy) k++;
         for (int a = c - dy; solidAt(a) && run[grid[a]] <= 2 * l; a -= dy) k++;
+        if (k > 1) return k;
+        // a slant, whichever way it goes: as high as it runs
+        for (int d = 0; d < 4; d++) {
+            int o1 = side(d) + dy, high = 1;
+            for (int a = c + o1; solidAt(a) && run[grid[a]] <= 2 * l; a += o1) high++;
+            for (int a = c - o1; solidAt(a) && run[grid[a]] <= 2 * l; a -= o1) high++;
+            k = Math.max(k, high);
+        }
         return k;
     }
 
@@ -663,16 +686,18 @@ final class Stand {
     int rounds;
 
     /** Until nothing more goes. */
-    void settle() {
+    void settle() { settle(true); }
+
+    /** Without the foot: for who asks whether the other two have one end. */
+    void settle(boolean foot) {
         while (true) {
-            int c;
+            boolean again;
             do {
                 rounds++;
-                c = sag();
-                if (c > 0) c += rubble();
-            } while (c > 0);
-            if (tip(null, 0, (Push) null) == 0) return;
-            rubble();
+                // both, or a floor that rubble broke would not land on the next one
+                again = sag() > 0 | rubble() > 0;
+            } while (again);
+            if (!foot || tip(null, 0, (Push) null) == 0) return;
         }
     }
 
@@ -682,7 +707,6 @@ final class Stand {
     void wind(double pa, int way) {
         float[] usual = usual(way);
         while (tip(usual, BOTH * pa, sail(way)) > 0) {
-            rubble();
             settle();
         }
     }
@@ -720,7 +744,6 @@ final class Stand {
             Push p = new Push(n, way < 2, false), q = new Push(n, way < 2, false);
             for (int i = 0; i < n; i++) q.force[i] = -(p.force[i] = kg[i]);
             if (tip(there, g * G, p, q) == 0) return;
-            rubble();
             settle();
         }
     }
@@ -730,9 +753,8 @@ final class Stand {
      * passed on what it bore until it did.
      */
     void blow(boolean[] broken, Push... by) {
-        int c = tip(null, 1, by);
+        tip(null, 1, by);
         for (int i = 0; i < n; i++) if (broken[i]) here[i] = fell[i] = false;
-        if (c > 0) rubble();
         settle();
     }
 
