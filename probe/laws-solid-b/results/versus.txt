@@ -1,0 +1,23 @@
+building                                  blocks | fell here  found ms  fall ms | Frame fell     ms | in both
+01 cabin, a corner post's foot               145 |         0         4       12 |          0      4 |       0
+02 cabin, its front                          145 |         0         3       10 |          0      3 |       0
+08 house of brick, 6 of its wall             856 |         0        41      410 |          0      7 |       0
+09 five storeys, one post's foot            1520 |         0        41      226 |          0      7 |       0
+10 five storeys, four posts of a corner     1520 |         0        41      826 |        664     12 |       0
+11 five storeys, every post                 1520 |      1504        41      184 |       1504      9 |    1504
+12 tower, three blocks of its foot          1037 |         0        50      595 |          0      4 |       0
+13 tower, half its foot                     1037 |       965        49     1531 |        965      6 |     965
+14 bridge, an inner pier                    1047 |       210       824      556 |        232      6 |     210
+15b mast, its foot                            24 |        23         0        1 |         23      1 |      23
+18 stair, an edge block                       96 |         0        14        8 |          8      2 |       0
+19a plate, an edge block                      53 |         0         0        1 |          0      0 |       0
+19b plate, its post                           53 |        52         0        2 |         52      1 |      52
+20a village house, a wall block              177 |         0         3       16 |          0      1 |       0
+21 cottage, its front half                   295 |         0         5       54 |        122      3 |       0
+22 flats, 12 m of the front                 8532 |         0      2494    35521 |          0     27 |       0
+23 flats, a corner                          8532 |         0      2431    40010 |          0     43 |       0
+24a impossible arm, an edge block            141 |         0        39       21 |          1      2 |       0
+24b impossible roof, an edge block          1009 |         0      1310      160 |          0      5 |       0
+24c island, an edge block                    334 |         0         0        0 |          0      2 |       0
+25 island, its arm cut                       334 |         9         0        4 |          9      2 |       9
+26 tree, its trunk                            72 |        71         1        5 |         71      1 |      71

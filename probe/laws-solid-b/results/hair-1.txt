@@ -1,0 +1,15 @@
+at 1.00 of the strength
+charge up by 1 % and its place by 5 cm: blocks that change, of the lost
+cabin                lost in six charges   493; by 1 % of charge    0 (0.0 %), by 5 cm    0 (0.0 %); most at once 0 of a house of 145
+hall                 lost in six charges  1119; by 1 % of charge    2 (0.2 %), by 5 cm    0 (0.0 %); most at once 2 of a house of 455
+hall, a corner       lost in six charges  1139; by 1 % of charge   11 (1.0 %), by 5 cm    0 (0.0 %); most at once 9 of a house of 455
+village              lost in six charges   490; by 1 % of charge   11 (2.2 %), by 5 cm    0 (0.0 %); most at once 8 of a house of 177
+cottage              lost in six charges   957; by 1 % of charge    0 (0.0 %), by 5 cm  114 (11.9 %); most at once 65 of a house of 295
+wood                 lost in six charges  1486; by 1 % of charge    4 (0.3 %), by 5 cm    0 (0.0 %); most at once 4 of a house of 856
+wood, upstairs       lost in six charges  1564; by 1 % of charge    0 (0.0 %), by 5 cm    4 (0.3 %); most at once 2 of a house of 856
+brick                lost in six charges   674; by 1 % of charge    0 (0.0 %), by 5 cm    0 (0.0 %); most at once 0 of a house of 856
+brick, by a wall     lost in six charges   670; by 1 % of charge    0 (0.0 %), by 5 cm    0 (0.0 %); most at once 0 of a house of 856
+stone                lost in six charges   700; by 1 % of charge    4 (0.6 %), by 5 cm    0 (0.0 %); most at once 4 of a house of 856
+stone, by a wall     lost in six charges   701; by 1 % of charge    4 (0.6 %), by 5 cm    0 (0.0 %); most at once 4 of a house of 856
+tower                lost in six charges   807; by 1 % of charge   28 (3.5 %), by 5 cm    0 (0.0 %); most at once 20 of a house of 1037
+0 solves did not arrive; 45 s

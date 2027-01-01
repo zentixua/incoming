@@ -1,0 +1,10 @@
+strength 0.5, drawn from f8edbf8fdc5600bbea46cd5a000e8e090a3bffd5
+K: what the sweep moves; e: by half the step, by a quarter against half, % of the cause; T: 1 % of the cause; B: greatest step back of it; P: greatest gap; old: half the step, % of the lost blocks, mean and worst
+blast     wood, outside 20 0 -4                      dead K     8  e  0.00  0.00  T  0.00  B    0 of    0  P 0.00  old   0.0   0.0  stuck 0    16 s | 0 0 0 0 0 0 0 0 0 0 0 0 0 2 2 2 5 6 8 8 
+shake     wood, shaken                               dead K     0  e  0.00  0.00  T  0.00  B    0 of    0  P 0.00  old   0.0   0.0  stuck 0    17 s | 0 0 0 0 0 0 0 0 0 0 0 0 
+mined     wood, mined on                             dead K     0  e  0.00  0.00  T  0.00  B    0 of    0  P 0.00  old   0.0   0.0  stuck 0    16 s | 0 0 0 0 0 0 0 0 0 0 0 0 
+strength  wood, a third of its foot, strength        dead K     0  e  0.00  0.00  T  0.00  B    0 of    0  P 0.00  old   0.0   0.0  stuck 0    28 s | 0 0 0 0 0 0 0 0 0 0 0 0 
+blast     wood, inner wall 7 1 8                     live K   540  e  0.11  0.00  T  0.12  B    0 of    0  P 0.15  old   0.1   1.7  stuck 0   103 s | 113 134 195 195 213 235 291 299 299 338 348 364 459 476 491 553 567 599 649 653 
+blast     wood, middle below 4 1 4                   live K   527  e  0.56  0.00  T  1.83  B    7 of  324  P 0.12  old   0.2   2.7  stuck 0   103 s | 112 127 167 196 207 221 267 289 289 324 317 328 398 441 451 489 540 585 603 639 
+blast     wood, upstairs 2 5 5                       live K   524  e  0.67  0.00  T  0.25  B    0 of    0  P 0.17  old   0.5   1.3  stuck 0   104 s | 121 125 216 216 225 253 262 267 299 318 328 347 358 382 458 489 521 589 621 645 
+blast, 3 live: e(1, 1/2) 0.45 %, e(1/2, 1/4) 0.00 %, T 0.73
