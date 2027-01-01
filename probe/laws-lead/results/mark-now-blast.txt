@@ -1,1 +1,20 @@
 Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+
+Blast, 1 to 19 kg: 640 runs in 2730 s
+  wooden house, ground floor [3, 0, 5]           live step   3.2 % and   4.1 %, T 16.4, back 0, gap 0.63, old mark 3 % | 115 234 485 487 496 510 510 510
+  wooden house, at an inner wall [11, 0, 4]      live step   5.0 % and  37.7 %, T 22.5, back 15, gap 0.95, old mark 2 % | 214 221 501 503 488 503 503 507
+  wooden house, upper floor [9, 4, 2]            live step  19.8 % and  20.5 %, T  7.8, back 0, gap 0.68, old mark 5 % | 317 317 348 364 502 502 507 508
+  wooden house, outside [2, 0, -4]               live step   0.4 % and   0.7 %, T  0.9, back 13, gap 0.94, old mark 2 % | 2 2 7 17 19 29 509 496
+  brick house, ground floor [9, 0, 6]            live step   4.1 % and   3.2 %, T  1.8, back 2, gap 0.84, old mark 5 % | 20 73 486 493 507 510 508 510
+  brick house, at an inner wall [4, 0, 7]        live step   7.9 % and   3.4 %, T  9.9, back 2, gap 0.70, old mark 7 % | 16 74 423 482 493 508 509 507
+  brick house, upper floor [8, 4, 6]             live step  18.9 % and  21.2 %, T 13.6, back 0, gap 0.31, old mark 7 % | 177 226 266 294 334 359 364 439
+  brick house, outside [7, 0, -3]                dead step   NaN % and   NaN %, T  NaN, back 0, gap 0.27, old mark 8 % | 3 3 5 6 6 11 16 25
+  stone tower, ground floor [2, 0, 2]            live step  32.1 % and  16.3 %, T 19.4, back 846, gap 0.96, old mark 17 % | 961 115 158 169 762 898 889 885
+  stone tower, at an inner wall [5, 0, 2]        live step  20.2 % and  27.7 %, T 25.2, back 387, gap 0.47, old mark 14 % | 501 114 154 518 784 899 906 886
+  stone tower, upper floor [2, 7, 1]             live step  53.3 % and  47.1 %, T 24.3, back 64, gap 0.71, old mark 88 % | 107 107 729 672 957 893 916 925
+  stone tower, outside [3, 0, -3]                dead step   NaN % and   NaN %, T  NaN, back 0, gap 0.00, old mark 7 % | 1 1 1 2 2 3 6 12
+  flats, ground floor [16, 0, 7]                 live step   5.5 % and   8.8 %, T 30.0, back 34, gap 0.79, old mark 31 % | 9 43 56 129 184 1601 1747 1713
+  flats, at an inner wall [16, 0, 9]             live step  11.6 % and   4.4 %, T 18.3, back 0, gap 0.71, old mark 20 % | 9 24 54 89 94 212 1555 1883
+  flats, upper floor [19, 8, 3]                  live step  19.8 % and  19.1 %, T 11.8, back 0, gap 0.29, old mark 18 % | 69 262 553 658 689 851 988 1104
+  flats, outside [5, 0, -4]                      dead step   NaN % and   NaN %, T  NaN, back 0, gap 0.20, old mark 1 % | 3 4 7 7 9 16 29 37
+  LIVE 13 of 16; STEP half 15.5 % (3), quarter 16.5 % (2), by building: brick house 10.3, flats 12.3, stone tower 35.2, wooden house 7.1 (6); ROUGHNESS 15.5 (3); steps back over a tenth in 2, over a quarter in 2; median gap 0.71
