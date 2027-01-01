@@ -100,3 +100,58 @@ Lesser: strikes and wind inside the given air; hand-over at the end of the law's
 5. Drying, sharpening and feeding with their line in the account; then dust at the foot, the stem's lean by wind.
 6. Heat's cooling law, colour of the glow.
 7. 1 Mt, ground bursts, hills, a town, a strike beside the cloud, a joiner; `check.sh`, `same.sh`; MEDIUM and a weak card.
+
+## 9. The great cloud with a step of its own
+**Verdict: yes.** The step of `ways/form/final/j.py` runs as plain GLSL 4.3 compute, looks the same, takes **3.0 ms on an RTX 4060 Ti (worst 4.1 at 15 kt, 4.9 at 1 Mt)**, some **.6 ms a frame** at 60 FPS and 12 steps a second, and holds **261 MB**. The step is no longer the question. What is left unproven is the other half: the engine lighting and drawing this smoke, which will cost more than the step.
+
+### The proof
+Code: `own/own.py` (storage, passes, drive), `own/glsl.py` (turns the bodies of j.py's kernels into GLSL, so the formulas are j.py's own and a later j.py can be run through again), `own/run.py` (either step, same picture code), `own/glsl/*.csh` (the 17 programs as made). Context asked for: 4.3 core; no extensions. Only images, buffers, atomics, `glDispatchComputeIndirect`, as `mod/matter` uses, but for the 16-bit whole-number formats (core in 4.3).
+- **Storage:** blocks of 8 cells in one atlas, a table old and a table new; the list is made anew on the card each step, nothing is read back for it. Room for 8192 blocks = 4.2 M cells. Warp's version: some 2900 MB, dense. The box of j.py stays, only as a table.
+- **Smoke as 16-bit whole numbers, not halves:** halves are cut off at each store, and the smoke lost .1 to .5 % in ten seconds. Now the sums agree within .01 % at 10 s.
+- **Equal?** `engine-own-step.jpg`, 15 kt on the ground, same start, j.py's picture code. At 4 and 10 s one does not tell them apart (.2 of 255 between pictures; correlation of the gas .9998). From some 12 s the hot parcels, which push each other, go other ways: at 22 s the caps differ by 17 of 255, as much as Warp differs from **itself** when the parcels' start is nudged 2 % (16.7); at 60 s 14.3 against 13.8. Same kind of cloud, another throw. Grain at 22 s is 3 to 8 % lower than that Warp run, 2 to 5 % than the nudged one; at 60 s equal. Motion was not watched on film.
+
+| RTX 4060 Ti, driver 595.84, RES 264 | live cells | step, median / worst | steps a second | a frame at 60 FPS |
+|---|---|---|---|---|
+| 15 kt ground, 1-4 s | 3.0 M | 2.5 / 3.2 ms | 12 | .50 ms |
+| 4-10 s | 3.3 M | 3.0 / 3.2 | 12 | .61 |
+| 10-22 s | 3.1 M | 3.0 / 3.2 | 12 | .60 |
+| 22-30 s | 2.8 M | 2.8 / 3.0 | 12 | .56 |
+| 30-60 s | 2.3 M | 2.4 / 4.1 | 5.9 | .24 |
+| 1 Mt ground, 4-10 s (its dearest) | 3.6 M | 3.2 / 3.4 | 12 | .64 |
+| 1 Mt, 10-22 s (its worst step) | 3.2 M | 3.1 / 4.9 | 12 | .62 |
+| 1 Mt, 60-150 s | 2.8 M | 2.9 / 3.0 | 2.0 | .09 |
+
+- Passes at 10-22 s: speed and eddies .92, carry there and back .70, settling .60, feeding .18, dust on the ground .31, the rest .1. The dearest single one is 1.1 ms, so spreading a step over frames needs no cutting of passes (not tried; reckoned from the timers).
+- Ages above are j.py's 15 kt seconds; at 1 Mt real time runs 2.3 times slower, so there are fewer steps a real second than in the table.
+- Warp on the same card: 6 to 8.4 ms a step by the clock, its own parts on the processor included.
+- RTX 3060, an earlier build without the half-fine eddies: 4.1 to 6.6 ms, worst 7.4 (1 Mt 8.0). High burst (592 m) and 1 kt fit too, at less.
+- Against the engine's own way (sections 1 and 4): 22 to 29 ms for as many cells.
+- **Not run:** inside Minecraft, on AMD or Intel, on a weak card, two clouds at once.
+
+### Where the engine would take it in (paper)
+1. **Step:** a class beside `M/MatterEngine.java`, called from `M/Matter.java` where the engine's steps are; its law and numbers from `I/source/Mushroom.java` and `I/Detonated.java bodies()`, which then name no emitters for the cloud.
+2. **Into bricks that are only drawn.** The picture finds matter by level, `S/page.glsl brickAt`, cells by `CELL[level]`, places by `org`. A great cloud becomes one more level with its own cell (3.2 m at 1 s, 7.7 at 22 s, 15.6 at 60 s), its own zero and the lean by height (j.py's `D[]`). Two blocks a side make a brick of 16 with its apron. They need what the picture reads, not the solver's state.
+3. **Light and shadow:** a second form of `S/look.csh` writes extinction and colour from gas, water, dust; then `S/light.csh`, `S/rim.glsl`, `S/shade.csh` and the shadow on land go over them as over any brick.
+4. **Glow:** its heat is carried in each cell, so `S/light.csh` takes it from there (`GLOW`), in place of the four bodies of `S/hot.glsl`.
+5. **March:** `S/march.csh` in its program for great clouds. Between two solutions it shows the moment from both by the flow (`docs/design/matter/picture.md`, "Between two solutions"), so the step must hand over its speed too; at 12 a second that is further apart than now. To be proven first.
+6. **Mixing with other smoke:** the march walks the finest level at a place. Where cloud and ordinary bricks lie over each other, both must be added. This is the one real change in the walk; careful with registers (`.claude/rules/matter-picture.md`).
+7. **Flashes, fires, rings behind smoke** ask `matter_front.glsl`, made by the march: nothing to do.
+
+**What it will cost (reckoned, the weak point):** 3 M cells are at least 750 bricks of 16, with half-empty ones perhaps 1100. Light took 6 to 8 ms a solution at 500. So 9 to 18 ms, at 12 a second **2 to 3.5 ms a frame**, and the march some 3. Together with the step about 6 to 7 ms at 60 FPS. Light at every second step, or on nodes four cells apart for what lies deep, is the place to save.
+
+### What walls, hills and wind would lack
+- **Hills and walls:** the step knows flat ground at one height. The cap does not mind. The foot, stem and the dust on the ground (`fpath`) would run through a hill or a tower; the depth of the scene hides what is behind, but dust would not pile up or go round. Mend: the engine keeps the ground dust and the wave (`Front`, `bank`), which know walls, and the own step has only cap and stem; or a map of heights in its settling.
+- **Wind:** by height and with gusts it is there, one direction only; the mod's turning wind needs two numbers a height in place of one. A change of wind during the cloud goes in by the same table.
+- **Other strikes:** their smoke inside the cloud would not be carried by it, nor the cloud stirred by them, unless the law is also given to the engine's air there (`S/force.csh`, as now with `roll()`).
+- **Fallout, drops, dust that settles:** counted from the engine's matter today (`S/account.glsl`); from the cloud they would come by law.
+
+### "One task, one solution"
+**Against:** it is a second carrier of smoke: two storages, two kinds of steps, a border between them at the foot, each fault in light or walk to be looked for twice, and no walls in one of the two.
+**For:** the task is not the same. The engine finds out how air moves between walls; here the motion is known and only billows are carried. Forcing one to do the other cost both ways: 22 to 29 ms against 3, 640 bricks too few, and in the engine `roll`, `lobes`, baked eddies, `thin` and coarse cells exist for this one cloud.
+**My view:** it holds to the rule if it **replaces**: the great cloud leaves the solver wholly (those parts go out in the same change, no switch back), light and picture stay one, and the new part is a general "smoke carried by a given flow", without weapon words. With the old cloud kept beside it, it breaks the rule. It is a change of the engine's foundation, so a design document and review come first (AGENTS.md, "The standard way first").
+
+### Next, in this order
+1. In the lab: one frozen state of this cloud as picture-only bricks, lit and marched by the engine. Look and price of light decide all; some hours, no solver work.
+2. Then the motion between solutions at 12 steps a second, on film.
+3. Then the step in Java beside the engine, the foot handed to the engine's wave, the old cloud out.
+
