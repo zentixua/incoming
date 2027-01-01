@@ -23,22 +23,23 @@ final class Rooms {
      * @param lights the part of the heat that may light what is up there: that of fires which spread
      * @param by     whose flames those are
      * @param cools  how far the gas goes until walls have left a third of its heat, m
-     * @param fires  where it burns, by cubes of four; null: no place of the room is far from any other
+     * @param fires  where it burns, by cubes of four, fires that may not spread too; null: no place of the room is far from any other
      */
     record Room(double from, double heat, double lights, int by, double cools, long @Nullable [] fires) {
-        /** The part of its heat that the gas still has at a place: a shaft is hot over its fire, and its top many floors up is not yet. */
+        /** The part of its heat that the gas still has at a place to light what stands there: a shaft is hot over its fire, and its top many floors up is not yet. It is smoke there all the same. */
         double reaches(int x, int y, int z) {
             if (fires == null) return 1;
             double near = Double.MAX_VALUE;
             for (long f : fires) {
                 double dx = x - (Place.x(f) * 4 + 1.5), dy = y - (Place.y(f) * 4 + 1.5), dz = z - (Place.z(f) * 4 + 1.5);
                 near = Math.min(near, dx * dx + dy * dy + dz * dz);
+                if (near <= MIXED * MIXED) return 1;
             }
-            return near <= MIXED * MIXED ? 1 : Math.exp((MIXED - Math.sqrt(near)) / cools);
+            return Math.exp((MIXED - Math.sqrt(near)) / cools);
         }
     }
 
-    /** So far round its flames the gas of a room is one, m (est.): a room of a house is no larger. */
+    /** So far round its flames the gas of a room is one, m (est.): most of a house is no further from what burns in it. */
     private static final double MIXED = 12;
     /**
      * What gas passing at some 3 m/s carries against what a wall takes of it, both by degree: .4 kg/m³ at 600 °C, 1.1 kJ/(kg K), and 25 W/(m² K) of a wall in a fire
