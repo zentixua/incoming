@@ -1,10 +1,12 @@
 package ua.zentix.incoming.entity;
 
 import com.mojang.authlib.GameProfile;
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
@@ -15,15 +17,18 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.gametest.StrikeGameTests;
 import ua.zentix.incoming.gametest.scenario.InstantChunks;
 import ua.zentix.incoming.guidance.BombDrop;
+import ua.zentix.incoming.net.ClientHooks;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.FarFlights;
 import ua.zentix.incoming.strike.VirtualFlights;
 
+import java.lang.reflect.Proxy;
 import java.util.Comparator;
 import java.util.UUID;
 
@@ -135,6 +140,30 @@ public final class ReleaseGameTests {
         near(h, "the carrier's place", at, r.from());
         near(h, "the carrier's step", new Vec3(0, 0, 3.5), r.velocity());
         b.discard();
+        h.succeed();
+    }
+
+    /** An interceptor that comes back into view goes on from where the far view drew it, three ticks behind the place the server tells ({@code ComeInFlightTest}: how it goes on). */
+    @GameTest(template = "range", timeoutTicks = 20, batch = "release", skyAccess = true, manualOnly = true)
+    public static void interceptorComesIntoViewWhereItWasDrawn(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Vec3 at = Vec3.atCenterOf(h.absolutePos(new BlockPos(32, 30, 32))), step = new Vec3(0, 2, 9);
+        InterceptorEntity sent = ModEntities.INTERCEPTOR.get().create(level), comes = ModEntities.INTERCEPTOR.get().create(level);
+        sent.setDeltaMovement(step);
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess(), ConnectionType.NEOFORGE);
+        sent.writeSpawnData(buf);
+        comes.setPos(at);
+        ClientHooks was = ClientHooks.get();
+        // asked and answered in this call: nobody else sees them
+        ClientHooks.set((ClientHooks) Proxy.newProxyInstance(ClientHooks.class.getClassLoader(), new Class<?>[]{ClientHooks.class}, (proxy, method, args) ->
+                method.getName().equals("drawnFlight") ? ArrivalQueue.Way.straight((Vec3) args[1], 0, 0, (Vec3) args[4], at.subtract(step.scale(3))) : null));
+        try {
+            comes.readSpawnData(buf);
+        } finally {
+            ClientHooks.set(was);
+            buf.release();
+        }
+        near(h, "where it was drawn", at.subtract(step.scale(3)), comes.position());
         h.succeed();
     }
 

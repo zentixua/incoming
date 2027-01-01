@@ -182,6 +182,9 @@ public interface MatterBlocks {
     /** What {@link #fill} last gave for the brick is what its blocks are now: no change of them waits to be read. */
     default boolean current(int level, int bx, int by, int bz) { return true; }
 
+    /** Whether {@link #reread} has named the brick since blocks in it changed last. One not read yet is a guess and has missed nothing. */
+    default boolean heard(int level, int bx, int by, int bz) { return true; }
+
     /** The engine keeps the brick no longer. */
     default void release(int level, int bx, int by, int bz) {}
 
