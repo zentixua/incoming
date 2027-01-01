@@ -3,13 +3,11 @@ package ua.zentix.incoming.mixin.level;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
-import java.util.Iterator;
 import java.util.function.BooleanSupplier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
-import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -56,9 +54,11 @@ public abstract class AutosavePaceMixin {
     @Unique
     private int incoming$savedAt = -1;
 
-    /** Chunks as they were when this round over all of them began, each to have its turn: the game puts a new map in place of the one it looks at. */
+    /** Places of the chunks there were when this round over all of them began, each to have its turn, and how many have had it. Places alone: a round may rest for an hour, and the chunks would stay in memory. */
     @Unique
-    private @Nullable Iterator<ChunkHolder> incoming$round;
+    private long[] incoming$round = {};
+    @Unique
+    private int incoming$turn;
 
     /**
      * The one in any case, where the pass itself had no time. In turn: the pass begins with the same chunks every time, and those that change all the while (crops, machines, fires) would be saved over and over
@@ -70,10 +70,13 @@ public abstract class AutosavePaceMixin {
         // with time left the pass has looked at all of them
         if (incoming$savedAt == tick || time.getAsBoolean() || !level.hasData(ModAttachments.STRIKE_WORLD)) return;
         for (int left = visibleChunkMap.size(); left > 0; left--) {
-            if (incoming$round == null || !incoming$round.hasNext()) incoming$round = visibleChunkMap.values().iterator();
-            ChunkHolder next = incoming$round.next();
-            // one that has left since was saved as it went
-            if (visibleChunkMap.get(next.getPos().toLong()) != next || !saveChunkIfNeeded(next)) continue;
+            if (incoming$turn == incoming$round.length) {
+                incoming$round = visibleChunkMap.keySet().toLongArray();
+                incoming$turn = 0;
+            }
+            // one that has left since is saved as it goes
+            ChunkHolder next = visibleChunkMap.get(incoming$round[incoming$turn++]);
+            if (next == null || !saveChunkIfNeeded(next)) continue;
             incoming$savedAt = tick;
             return;
         }
