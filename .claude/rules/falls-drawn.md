@@ -1,8 +1,7 @@
 ---
 paths:
-  - "mod/effects/src/destruction/java/ua/zentix/destruction/client/{Before,Drawn,GameSections,FallsShown,Vacated,Making,PieceMesh}.java"
+  - "mod/effects/src/destruction/java/ua/zentix/destruction/client/{Before,Drawn,GameSections,FallsShown,Vacated,Making,PieceMesh,Relit}.java"
   - "mod/effects/src/destruction/java/ua/zentix/destruction/client/mixin/**"
-  - "mod/effects/src/scene/java/ua/zentix/scene/light/LightAside.java"
   - "mod/effects/src/destruction/java/ua/zentix/destruction/client/sodium/**"
 ---
 
@@ -19,7 +18,9 @@ paths:
 One tick can take 167,000 blocks out of the world. Nothing of that is the render thread's but putting it in:
 - `Vacated`: the chunks are made without the blocks from a copy, on the thread that reads the packet (`FallsShown.receive`); `fit` asks whether the copy still holds, else the chunk is made again at once. Never `level.setBlock` in a loop: each
   block marks sections 54 times. Who hears of changed blocks from the game's renderer hears of these by `Vacated.listen`.
-- `LightAside`: the client's own light engine works on another thread; whoever wants it meanwhile waits in its queue, readers get the old light.
+- `Relit`: the game's own light engine, on the render thread, is told of few places and not of every block: a column the sky reaches deeper into, a lamp, a slab the sky shone on, a place where light and darkness met. Some in each frame.
+  `VacatedTest` holds it to the light the engine gives when it looks at every block.
+- A section put in must own its palette (`Vacated.own`): the game's `PalettedContainer.copy` leaves it tied to the old one, and the 17th kind of block set there throws the player out of the world (scene `built`).
 - `Making`: faces, boxes for smoke and first light of the pieces. A piece that breaks is drawn with its parent's faces (`PieceMesh.broken`) until its own are made.
 - Till all is ready (`FallsShown.ready`, a second at most) the old picture stays: its sections are not built, whoever asks (`Drawn.held`), and the pieces come to be drawn over it by and by. A few blocks go all in one frame.
 - To see what is left in a frame: `LAB_LIVE=last tools/parts_shots.sh great 1,6` (`LAB_STOREYS`): the longest frames, and at the end whether the player's world is the server's.

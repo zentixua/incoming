@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
@@ -42,7 +43,6 @@ import ua.zentix.destruction.game.FallPackets;
 import ua.zentix.destruction.game.Materials;
 import ua.zentix.destruction.run.Shown;
 import ua.zentix.scene.Scene;
-import ua.zentix.scene.light.LightAside;
 import ua.zentix.scene.light.WorldLight;
 import ua.zentix.scene.view.ShaderPack;
 
@@ -242,9 +242,9 @@ public final class FallsShown {
         ClientLevel level = Minecraft.getInstance().level;
         BlockPos o = origins.get(f.id());
         // a block takes four bytes at least
-        if (level != null && o != null && f.told().length > 4 * LightAside.FEW) try {
+        if (level != null && o != null && f.told().length > 4 * Relit.FEW) try {
             Shown.Ahead a = Shown.Ahead.of(f.told(), o.getX(), o.getY(), o.getZ());
-            if (a != null && a.state.length > LightAside.FEW) read = new Read(a, new Vacated(level, a.x, a.y, a.z, a.state));
+            if (a != null && a.state.length > Relit.FEW) read = new Read(a, new Vacated(level, a.x, a.y, a.z, a.state));
         } catch (RuntimeException e) {
             // the render thread gave a palette another entry while it was copied, or the packet is broken: then it is found there
             DestructionMod.LOG.debug("Destruction: a tick of a fall is not made ahead", e);
@@ -295,9 +295,10 @@ public final class FallsShown {
         }
         s.holes.clear();
         Vacated out = new Vacated(level, x, y, z, state);
+        out.fit();
         out.go();
         out.open();
-        LightAside.changed(level, out.lit, FallsShown::mark);
+        new Relit(level, out.lit).finish();
         mark(out.marks);
     }
 
@@ -395,8 +396,9 @@ public final class FallsShown {
                 state[i] = s.state[b];
             }
             Vacated out = new Vacated(level, x, y, z, state);
+            out.fit();
             // before the first of them goes: a model may ask for its neighbours
-            Before before = new Before(level, 0, numbers, x, y, z, state, n > LightAside.FEW ? out : null);
+            Before before = new Before(level, 0, numbers, x, y, z, state, n > Relit.FEW ? out : null);
             for (int b : numbers) o.before[b] = before;
             out.go();
             if (out.went > 0) {
@@ -410,15 +412,15 @@ public final class FallsShown {
 
     private void going(Going g, int n) {
         gone += g.out.went;
-        LightAside.changed(g.level, g.out.lit, more -> {
-            g.more = more;
-            g.lit = true;
-            // it was not waited for any longer
-            if (g.together.begun() && g.level == Minecraft.getInstance().level) mark(more);
-        });
         // a few are ready in this very frame
-        if (g.lit && n <= LightAside.FEW) go(g);
-        else going.add(g);
+        if (n <= Relit.FEW) {
+            BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+            for (Relit.Changed c : g.out.lit) for (LongArrayList l : List.of(c.under(), c.open(), c.always())) for (long p : l) g.level.getChunkSource().getLightEngine().checkBlock(at.set(p));
+            go(g);
+            return;
+        }
+        g.light = new Relit(g.level, g.out.lit);
+        going.add(g);
     }
 
     /** Blocks that are gone from the world while the screen still shows their wall. */
@@ -428,16 +430,14 @@ public final class FallsShown {
         final Vacated out;
         final Drawn.Together together;
         final Before before;
-        boolean lit;
+        @Nullable
+        Relit light;
         @Nullable
         CompletableFuture<Void> lights;
         /** Whose light that is. */
         final Map<PieceMesh, int[]> shone = new IdentityHashMap<>();
         /** Blocks of it drawn {@link #early}. */
         int early, unseen;
-        /** Sections whose light is another besides. */
-        LongSet more = LongSet.of();
-
         Going(ClientLevel level, One of, Vacated out, Drawn.Together together, Before before) {
             this.level = level;
             this.of = of;
@@ -458,7 +458,7 @@ public final class FallsShown {
     private boolean ready(Going g) {
         if (exact || !all.containsValue(g.of) || g.together.waited() > READY) return true;
         early(g);
-        if (!g.lit || !g.before.done.isDone()) return false;
+        if (!g.light.step() || !g.before.done.isDone()) return false;
         int left = 0;
         for (Shown.Part p : g.of.shown.parts.values()) {
             Stands w = stands(g.of, p);
@@ -512,10 +512,11 @@ public final class FallsShown {
 
     /** From now on the sections are built without them, and smoke comes in. */
     private void go(Going g) {
+        // it was not waited for any longer
+        if (g.light != null) g.light.finish();
         LongSet owed = drawn.released(g.together);
         if (g.level != Minecraft.getInstance().level) return;
         mark(g.out.marks);
-        mark(g.more);
         mark(owed);
         g.out.open();
         int now = Minecraft.getInstance().levelRenderer.getTicks();
@@ -611,7 +612,6 @@ public final class FallsShown {
         float dt = Math.min(.1f, (now - last) / 1e9f);
         last = now;
         var mc = Minecraft.getInstance();
-        if (exact && !going.isEmpty()) LightAside.finish();
         for (int i = 0; i < going.size(); ) if (ready(going.get(i))) go(going.remove(i));
         else i++;
         if (all.isEmpty()) drawn.clear();

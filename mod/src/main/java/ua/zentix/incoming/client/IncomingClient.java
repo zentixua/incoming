@@ -98,7 +98,7 @@ public final class IncomingClient {
 
     public IncomingClient(IEventBus modBus, ModContainer container) {
         container.registerExtensionPoint(IConfigScreenFactory.class, SettingsScreen::new);
-        Vacated.listen(RuinsAhead::blockChanged);
+        Vacated.listen(level -> (at, was, now) -> RuinsAhead.blockChanged(at));
         modBus.addListener(IncomingClient::renderers);
         modBus.addListener(WeaponModels::register);
         modBus.addListener(WeaponModels::baked);

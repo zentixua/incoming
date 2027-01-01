@@ -1,6 +1,8 @@
 package ua.zentix.destruction.client;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -13,6 +15,7 @@ import net.minecraft.util.profiling.InactiveProfiler;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -21,17 +24,21 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.LightChunk;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.lighting.ChunkSkyLightSources;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.ticks.LevelChunkTicks;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.GameRegistries;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
@@ -52,6 +59,8 @@ class VacatedTest {
         /** Where the game would have looked for other light. */
         LongOpenHashSet lit;
         int statuses, blocks;
+        /** Some of its chunks cannot be read from the side. */
+        boolean torn;
         Source source;
         LevelLightEngine light;
         RegistryAccess all;
@@ -60,8 +69,13 @@ class VacatedTest {
             super(null, null, null, null, 0, 0, null, null, false, 0);
         }
 
-        @SuppressWarnings("unchecked")
         static World make() throws ReflectiveOperationException {
+            return make(false);
+        }
+
+        /** {@code lit}: with the game's own light engine; else what is asked of it is written down. */
+        @SuppressWarnings("unchecked")
+        static World make(boolean lit) throws ReflectiveOperationException {
             World w = made(World.class);
             var client = Level.class.getDeclaredField("isClientSide");
             client.setAccessible(true);
@@ -70,7 +84,7 @@ class VacatedTest {
             w.lit = new LongOpenHashSet();
             w.source = made(Source.class);
             w.source.of = w;
-            w.light = new LevelLightEngine(w.source, false, false) {
+            w.light = lit ? new LevelLightEngine(w.source, true, true) : new LevelLightEngine(w.source, false, false) {
                 @Override
                 public void checkBlock(BlockPos p) {
                     w.lit.add(p.asLong());
@@ -86,7 +100,13 @@ class VacatedTest {
             for (int i = 0; i < w.chunks.length; i++) {
                 LevelChunkSection[] sections = new LevelChunkSection[HIGH / 16];
                 for (int k = 0; k < sections.length; k++) sections[k] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES), null);
-                w.chunks[i] = new LevelChunk(w, new ChunkPos(i % WIDE, i / WIDE), UpgradeData.EMPTY, new LevelChunkTicks<>(), new LevelChunkTicks<>(), 0, sections, null, null);
+                w.chunks[i] = new LevelChunk(w, new ChunkPos(i % WIDE, i / WIDE), UpgradeData.EMPTY, new LevelChunkTicks<>(), new LevelChunkTicks<>(), 0, sections, null, null) {
+                    @Override
+                    public ChunkSkyLightSources getSkyLightSources() {
+                        if (w.torn && getPos().x == 1) throw new ArrayIndexOutOfBoundsException("torn");
+                        return super.getSkyLightSources();
+                    }
+                };
             }
             return w;
         }
@@ -119,6 +139,14 @@ class VacatedTest {
             public ClientLevel getLevel() {
                 return of;
             }
+
+            @Override
+            public LightChunk getChunkForLighting(int x, int z) {
+                return of.chunk(x, z);
+            }
+
+            @Override
+            public void onLightUpdate(LightLayer layer, SectionPos at) {}
         }
 
         LevelChunk chunk(int x, int z) {
@@ -138,7 +166,7 @@ class VacatedTest {
         @Override
         public boolean setBlock(BlockPos p, BlockState s, int flags, int deep) {
             blocks++;
-            return false;
+            return chunk(p.getX() >> 4, p.getZ() >> 4).setBlockState(p, s, false) != null;
         }
 
         @Override
@@ -180,10 +208,14 @@ class VacatedTest {
     }
 
     private static void build(World w, int top) {
-        Random random = new Random(7);
+        build(w, top, true, 7);
+    }
+
+    private static void build(World w, int top, boolean lamps, int seed) {
+        Random random = new Random(seed);
         for (BlockPos p : BlockPos.betweenClosed(4, -8, 4, WIDE * 16 - 5, top, WIDE * 16 - 5)) {
             BlockState s = house(p.getX(), p.getY(), p.getZ(), random);
-            if (!s.isAir()) w.set(p.immutable(), s);
+            if (!s.isAir() && (lamps || !s.is(Blocks.GLOWSTONE))) w.set(p.immutable(), s);
         }
         w.lit.clear();
         w.statuses = w.blocks = 0;
@@ -218,6 +250,15 @@ class VacatedTest {
         }
     }
 
+    private static List<BlockState> looks(int n) {
+        List<BlockState> out = new ArrayList<>();
+        for (int i = 1; out.size() < n; i++) {
+            BlockState s = Block.stateById(i);
+            if (!s.isAir() && s.getFluidState().isEmpty() && !s.hasBlockEntity()) out.add(s);
+        }
+        return out;
+    }
+
     private static Vacated leaves(World w, int[][] what) {
         return new Vacated(w, what[0], what[1], what[2], what[3]);
     }
@@ -236,7 +277,13 @@ class VacatedTest {
             same(ours, its);
             assertEquals(what[0].length, out.went);
             assertTrue(out.all());
-            assertEquals(its.lit, new LongOpenHashSet(out.lit), "places with other light");
+            LongOpenHashSet lit = new LongOpenHashSet();
+            for (Relit.Changed c : out.lit) for (var l : List.of(c.under(), c.open(), c.always())) lit.addAll(l);
+            assertEquals(its.lit, lit, "places with other light");
+            // and it goes on: many a new look is set where it stood
+            List<BlockState> looks = looks(300);
+            for (int n = 0; n < 300; n++) for (World w : new World[]{ours, its}) w.set(new BlockPos(17 + n % 14, 17 + n / 14 % 14, 17 + n / 196), looks.get(n));
+            same(ours, its);
         }
     }
 
@@ -256,6 +303,126 @@ class VacatedTest {
         assertTrue(w.lit.isEmpty(), "light is for who asked");
         assertTrue(out.marks.size() <= 5 * 5 * 12, out.marks.size() + " sections to draw");
         assertTrue(out.touched.size() <= out.marks.size());
+    }
+
+    /** A section of a single look, and one whose list of looks is full and has no air in it: no section beside the one put in changes. */
+    @Test
+    void aSolidSectionAndAFullOne() throws ReflectiveOperationException {
+        for (int looks : new int[]{1, 16, 256}) {
+            World ours = World.make(), its = World.make();
+            List<BlockState> many = looks(600), of = many.subList(0, looks);
+            for (World w : new World[]{ours, its}) {
+                var all = new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, of.getFirst(), PalettedContainer.Strategy.SECTION_STATES);
+                for (int c = 0; c < 4096; c++) all.getAndSetUnchecked(c & 15, c >> 8, c >> 4 & 15, of.get(c % looks));
+                w.chunk(1, 1).getSections()[4] = new LevelChunkSection(all, null);
+            }
+            LevelChunkSection stood = ours.chunk(1, 1).getSection(4);
+            int[][] what = new int[4][300];
+            for (int i = 0; i < 300; i++) {
+                BlockPos p = new BlockPos(16 + i % 16, i / 128, 16 + i / 16 % 8);
+                what[0][i] = p.getX();
+                what[1][i] = p.getY();
+                what[2][i] = p.getZ();
+                what[3][i] = Block.getId(ours.getBlockState(p));
+                its.set(p, Blocks.AIR.defaultBlockState());
+            }
+            Vacated out = leaves(ours, what);
+            assertEquals(0, out.fit());
+            for (int c = 0; c < 4096; c++) assertEquals(of.get(c % looks), stood.getBlockState(c & 15, c >> 8, c >> 4 & 15), "the one that stands is only read");
+            out.go();
+            assertTrue(out.all());
+            for (int i = 0; i < 300; i++) for (World w : new World[]{ours, its}) w.set(new BlockPos(16 + i % 16, 8 + i / 256, 16 + i / 16 % 16), many.get(300 + i));
+            same(ours, its);
+        }
+    }
+
+    /** Light is the same wherever the engine is told of a few places, some in each frame, as where it has looked at every block. */
+    @Test
+    void lightIsAsIfTheEngineHadLookedAtEveryBlock() throws ReflectiveOperationException {
+        light(true, 3, 7);
+    }
+
+    @Tag("manual")
+    @Test
+    void lightIsSoInAnyHouse() throws ReflectiveOperationException {
+        for (boolean lamps : new boolean[]{true, false}) for (int stays : new int[]{0, 1, 3, 20, 40, 60, 90}) for (int seed = 1; seed < 3; seed++) light(lamps, stays, seed);
+    }
+
+    private static void light(boolean lamps, int stays, int seed) throws ReflectiveOperationException {
+        World ours = World.make(true), its = World.make(true);
+        for (World w : new World[]{ours, its}) {
+            build(w, 60, lamps, seed);
+            for (LevelChunk c : w.chunks) {
+                for (int i = 0; i < c.getSectionsCount(); i++) w.light.updateSectionStatus(SectionPos.of(c.getPos(), c.getSectionYFromSectionIndex(i)), c.getSection(i).hasOnlyAir());
+                w.light.setLightEnabled(c.getPos(), true);
+            }
+            for (LevelChunk c : w.chunks) w.light.propagateLightSources(c.getPos());
+            w.light.runLightUpdates();
+        }
+        int[][] what = falls(ours, 60, stays);
+        for (int i = 0; i < what[0].length; i++) {
+            BlockPos p = new BlockPos(what[0][i], what[1][i], what[2][i]);
+            its.set(p, its.getBlockState(p).getFluidState().createLegacyBlock());
+        }
+        its.light.runLightUpdates();
+        Vacated out = leaves(ours, what);
+        out.fit();
+        out.go();
+        Relit light = new Relit(ours, out.lit);
+        int frames = 0;
+        while (!light.step()) {
+            ours.light.runLightUpdates();
+            frames++;
+        }
+        assertTrue(frames > 1);
+        // in a house full of lamps light and darkness meet at every wall
+        assertTrue(light.told() < what[0].length / (lamps || stays > 10 ? 1 : stays > 0 ? 2 : 5), light.told() + " places told of " + what[0].length + " blocks, " + stays + " % stay");
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (LightLayer l : LightLayer.values()) for (int x = 0; x < WIDE * 16; x++) for (int z = 0; z < WIDE * 16; z++) for (int y = -10; y < 80; y++) {
+            int a = ours.getBrightness(l, p.set(x, y, z)), b = its.getBrightness(l, p);
+            if (a != b) throw new AssertionError(l + " at " + p.toShortString() + " is " + a + ", not " + b + ", " + ours.getBlockState(p) + ", " + stays + " % stay");
+        }
+    }
+
+    /** A chunk that cannot be made, on whichever thread, goes the game's own way, and the others as ever: no half of one is put in. */
+    @Test
+    void aChunkThatCannotBeMadeGoesTheGamesWay() throws ReflectiveOperationException {
+        World ours = World.make(), its = World.make();
+        build(ours, 60);
+        build(its, 60);
+        int[][] what = falls(ours, 60, 3);
+        ours.torn = true;
+        Vacated out = leaves(ours, what);
+        assertEquals(WIDE, out.fit());
+        out.go();
+        ours.torn = false;
+        for (int i = 0; i < what[0].length; i++) {
+            BlockPos p = new BlockPos(what[0][i], what[1][i], what[2][i]);
+            its.set(p, its.getBlockState(p).getFluidState().createLegacyBlock());
+        }
+        same(ours, its);
+        assertTrue(out.all());
+        assertTrue(ours.blocks > 1000 && ours.blocks < what[0].length, ours.blocks + " the game's way");
+        // and the same when the trouble is over by the time of the frame
+        ours = World.make();
+        build(ours, 60);
+        ours.torn = true;
+        out = leaves(ours, what);
+        ours.torn = false;
+        assertEquals(WIDE, out.fit());
+        out.go();
+        same(ours, its);
+        assertEquals(0, ours.blocks);
+    }
+
+    @Test
+    void whatAHelperMeetsIsToldToWhoAsked() {
+        for (int bad = 0; bad < 8; bad++) {
+            int at = bad;
+            assertThrows(IllegalStateException.class, () -> Making.now(8, 100_000, i -> {
+                if (i == at) throw new IllegalStateException("here");
+            }));
+        }
     }
 
     /** The server's word came between the copy and the frame: another block there stays, and what is round it is right. */

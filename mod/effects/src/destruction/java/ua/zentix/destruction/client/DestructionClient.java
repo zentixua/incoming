@@ -8,6 +8,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Running;
+import ua.zentix.destruction.client.compat.Balloons;
 import ua.zentix.destruction.client.sweep.Sweep;
 import ua.zentix.destruction.game.FallPackets;
 import ua.zentix.scene.Shadows;
@@ -19,6 +20,7 @@ public final class DestructionClient {
 
     public DestructionClient(IEventBus mod) {
         mod.addListener(Sweep::shaders);
+        Balloons.register();
         FallPackets.client = SHOWN::receive;
         Running.watch(FallPackets.FALL, new Running.Watcher<>() {
             @Override

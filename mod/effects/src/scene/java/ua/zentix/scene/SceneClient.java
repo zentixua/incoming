@@ -26,7 +26,6 @@ import net.neoforged.neoforge.event.level.ChunkEvent;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.CleanAir;
 import ua.zentix.scene.light.PackAir;
-import ua.zentix.scene.light.LightAside;
 import ua.zentix.scene.sound.Ear;
 import ua.zentix.scene.sound.Envelopes;
 import ua.zentix.scene.sound.OwnSources;
@@ -72,7 +71,6 @@ public final class SceneClient {
             SoundFilters.loops();
             SoundTrace.tick();
         });
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, (RenderFrameEvent.Pre e) -> LightAside.frame());
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
             if (e.getLevel() instanceof ClientLevel level) Glow.unload(level, e.getChunk().getPos().x, e.getChunk().getPos().z);
         });

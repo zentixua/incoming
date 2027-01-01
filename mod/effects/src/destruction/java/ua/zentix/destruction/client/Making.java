@@ -5,6 +5,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
@@ -138,10 +139,13 @@ final class Making {
     static void now(int n, int blocks, java.util.function.IntConsumer make) {
         AtomicInteger next = new AtomicInteger();
         CountDownLatch left = new CountDownLatch(n);
+        AtomicReference<Throwable> failed = new AtomicReference<>();
         Runnable work = () -> {
             for (int i; (i = next.getAndIncrement()) < n; ) {
                 try {
                     make.accept(i);
+                } catch (Throwable e) {
+                    failed.compareAndSet(null, e);
                 } finally {
                     left.countDown();
                 }
@@ -153,6 +157,13 @@ final class Making {
             left.await();
         } catch (InterruptedException e) {
             throw new IllegalStateException(e);
+        }
+        // whoever asked has to know that not all is there, whichever thread met it
+        switch (failed.get()) {
+            case null -> {}
+            case RuntimeException e -> throw e;
+            case Error e -> throw e;
+            case Throwable e -> throw new IllegalStateException(e);
         }
     }
 }

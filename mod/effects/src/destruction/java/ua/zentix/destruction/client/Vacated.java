@@ -7,7 +7,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.Function;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -25,6 +25,7 @@ import net.minecraft.world.level.lighting.ChunkSkyLightSources;
 import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.level.material.FluidState;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.destruction.DestructionMod;
 import ua.zentix.matter.blocks.ClientGas;
 
 /**
@@ -33,10 +34,16 @@ import ua.zentix.matter.blocks.ClientGas;
  * game's own way. The copy is taken while that thread may be writing: a chunk that is not as it was copied is made again there, so a torn copy costs time and never a wrong block.
  */
 public final class Vacated {
-    private static final List<Consumer<BlockPos>> HEARD = new ArrayList<>();
+    /** Is told of a block that went; the place is good for the call only. */
+    @FunctionalInterface
+    public interface Each {
+        void went(BlockPos at, BlockState was, BlockState now);
+    }
 
-    /** For who hears of changed blocks from the game's renderer: these go past it. Once, at setup; the place is good for the call only. */
-    public static void listen(Consumer<BlockPos> to) {
+    private static final List<Function<ClientLevel, @Nullable Each>> HEARD = new ArrayList<>();
+
+    /** For who hears of changed blocks from the game's renderer or from its chunks: these go past them. Asked when blocks have gone, null: of no interest now. Once, at setup. */
+    public static void listen(Function<ClientLevel, @Nullable Each> to) {
         HEARD.add(to);
     }
 
@@ -55,8 +62,8 @@ public final class Vacated {
     final LongOpenHashSet marks = new LongOpenHashSet();
     /** Sections that look another way without these blocks: their own, and one beside them that shows a face there now. */
     final LongOpenHashSet touched = new LongOpenHashSet();
-    /** Places whose light may be another now. */
-    final LongArrayList lit = new LongArrayList();
+    /** By chunk, where light may be another now. */
+    final List<Relit.Changed> lit = new ArrayList<>();
     int went;
 
     /** Any thread. Of each block its cell and its look: it goes if it is there. */
@@ -88,7 +95,7 @@ public final class Vacated {
             of.last = i;
         }
         // for a few blocks no other thread is worth the wait for it
-        Making.now(chunks.size(), n / 10, i -> chunks.get(i).make());
+        Making.now(chunks.size(), n / 10, i -> chunks.get(i).tried());
     }
 
     /** The code of it all, run on land that stays as it is: for so long, ns, or the first fall would meet it slow. Any thread. */
@@ -115,17 +122,30 @@ public final class Vacated {
         LevelChunkSection[] own;
         /** Of each section the places of blocks that went, y, z, x; null: none. */
         IntArrayList[] cells;
-        LongArrayList light, held;
+        LongArrayList light, always, held, open;
         /** Of its 256 columns, z, x: in which something went; then, by turns, heights as copied and as they are to be, the sky's reach last. */
         long[] columns;
         int[][] was, now;
         /** The highest place in each where water stays behind, which counts as a leaf in it did not. */
         int[] wet;
+        /** It could not be made: its blocks go the game's own way. */
+        boolean failed;
         /** Of each section which of its 27 parts, corners, edges, sides and middle, something went out of; and its sides, two an axis, behind which a face shows. */
         int[] parts, shows;
 
         Made(LevelChunk chunk) {
             this.chunk = chunk;
+        }
+
+        void tried() {
+            try {
+                make();
+                failed = false;
+            } catch (RuntimeException e) {
+                // on another thread: the render thread gave a palette another entry while it was copied, and there it is made again
+                DestructionMod.LOG.debug("Destruction: chunk {} is not made without what fell", chunk.getPos(), e);
+                failed = true;
+            }
         }
 
         /** From a copy of the chunk as it is now. */
@@ -140,6 +160,7 @@ public final class Vacated {
             parts = new int[n];
             shows = new int[n];
             light = new LongArrayList();
+            always = new LongArrayList();
             held = new LongArrayList();
             columns = new long[4];
             Arrays.fill(wet = new int[256], Integer.MIN_VALUE);
@@ -154,6 +175,13 @@ public final class Vacated {
             now = new int[was.length][];
             for (int i = 0; i < was.length; i++) now[i] = was[i].clone();
             columns();
+            open = new LongArrayList();
+            int sky = HEIGHTS.length;
+            light.removeIf(p -> {
+                int i = (BlockPos.getZ(p) & 15) << 4 | BlockPos.getX(p) & 15, y = BlockPos.getY(p);
+                // a slab the sky shone on already: its column has nothing new to tell, and its sides are open now
+                return y >= was[sky][i] ? always.add(p) : y >= now[sky][i] && open.add(p);
+            });
         }
 
         private void take() {
@@ -171,12 +199,13 @@ public final class Vacated {
                 if (is != last) air = (last = is).getFluidState().createLegacyBlock();
                 if (air == is) continue;
                 if (left[i] == null) {
-                    left[i] = stood[i].copy();
+                    left[i] = own(stood[i]);
                     cells[i] = new IntArrayList();
                 }
                 left[i].getAndSetUnchecked(lx, ly, lz, air);
                 p.set(x[b], y[b], z[b]);
-                if (LightEngine.hasDifferentLightProperties(chunk, p, is, air)) light.add(p.asLong());
+                if (is.getLightEmission(chunk, p) != air.getLightEmission(chunk, p)) always.add(p.asLong());
+                else if (LightEngine.hasDifferentLightProperties(chunk, p, is, air)) light.add(p.asLong());
                 if (is.hasBlockEntity()) held.add(p.asLong());
                 cells[i].add(ly << 8 | lz << 4 | lx);
                 columns[lz >> 2] |= 1L << (lz << 4 | lx);
@@ -259,7 +288,7 @@ public final class Vacated {
 
         /** Whether the chunk is still as it was copied, heights and all. */
         boolean stands() {
-            if (level.getChunkSource().getChunk(chunk.getPos().x, chunk.getPos().z, false) != chunk) return false;
+            if (failed || level.getChunkSource().getChunk(chunk.getPos().x, chunk.getPos().z, false) != chunk) return false;
             LevelChunkSection[] live = chunk.getSections();
             for (int i = 0; i < live.length; i++) if (stood[i] == null ? !live[i].hasOnlyAir() : !same(stood[i], live[i].getStates())) return false;
             for (int i = 0; i < was.length; i++) if (!Arrays.equals(was[i], heights(i))) return false;
@@ -267,6 +296,10 @@ public final class Vacated {
         }
 
         void put() {
+            if (failed) {
+                one();
+                return;
+            }
             LevelChunkSection[] live = chunk.getSections();
             var engine = level.getChunkSource().getLightEngine();
             for (int i = 0; i < live.length; i++) {
@@ -285,7 +318,14 @@ public final class Vacated {
                 touched.add(SectionPos.asLong(sx, sy, sz));
                 for (int k = 0; k < 6; k++) if ((shows[i] >> k & 1) != 0) touched.add(SectionPos.asLong(sx + way(k, 0), sy + way(k, 1), sz + way(k, 2)));
             }
-            lit.addAll(light);
+            LongArrayList lowest = new LongArrayList(), deeper = new LongArrayList();
+            int reach = HEIGHTS.length;
+            for (int i = 0; i < 256; i++) if (now[reach][i] != was[reach][i]) {
+                int y = Math.max(now[reach][i], level.getMinBuildHeight());
+                lowest.add(BlockPos.asLong(chunk.getPos().getBlockX(i & 15), y, chunk.getPos().getBlockZ(i >> 4)));
+                deeper.add(was[reach][i] - y);
+            }
+            lit.add(new Relit.Changed(light, open, always, lowest, deeper));
             for (int i = 0; i < held.size(); i++) chunk.removeBlockEntity(BlockPos.of(held.getLong(i)));
             int sky = HEIGHTS.length;
             for (int k = 0; k < sky; k++) {
@@ -293,6 +333,28 @@ public final class Vacated {
                 for (int i = 0; i < 256; i++) if (now[k][i] != was[k][i]) h.setHeight(i & 15, i >> 4, now[k][i]);
             }
             for (int i = 0; i < 256; i++) if (now[sky][i] != was[sky][i]) chunk.getSkyLightSources().set(i, Math.max(now[sky][i], level.getMinBuildHeight() - 1));
+        }
+
+        void tell(Each to, BlockPos.MutableBlockPos at) {
+            for (int i = 0; i < cells.length; i++) if (cells[i] != null) {
+                int y0 = chunk.getSectionYFromSectionIndex(i) << 4;
+                for (int k = 0; k < cells[i].size(); k++) {
+                    int c = cells[i].getInt(k), lx = c & 15, ly = c >> 8, lz = c >> 4 & 15;
+                    to.went(at.set(chunk.getPos().getBlockX(lx), y0 + ly, chunk.getPos().getBlockZ(lz)), stood[i].get(lx, ly, lz), chunk.getSection(i).getBlockState(lx, ly, lz));
+                }
+            }
+        }
+
+        /** Block by block, as the game sets them. */
+        private void one() {
+            for (int b = last; b >= 0; b = before[b]) {
+                BlockPos p = new BlockPos(x[b], y[b], z[b]);
+                BlockState is = chunk.getBlockState(p);
+                gone[b] = !is.isAir() && is.getBlock() == Block.stateById(state[b]).getBlock() && level.setBlock(p, is.getFluidState().createLegacyBlock(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                if (!gone[b]) continue;
+                went++;
+                touched.add(SectionPos.asLong(p));
+            }
         }
 
         private void marks(int sx, int sy, int sz, int parts) {
@@ -331,6 +393,18 @@ public final class Vacated {
         }
     }
 
+    /**
+     * The same blocks in a container that lives by itself. The game's {@code copy} keeps the palette of the one it was made from: when a 17th look comes that one grows, or a section of a single look changes
+     * there and not here.
+     */
+    private static PalettedContainer<BlockState> own(PalettedContainer<BlockState> of) {
+        var data = of.data;
+        List<BlockState> looks = new ArrayList<>();
+        // the palette of all looks is one for everybody
+        if (data.storage().getBits() <= 8) for (int i = 0; i < data.palette().getSize(); i++) looks.add(data.palette().valueFor(i));
+        return new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, PalettedContainer.Strategy.SECTION_STATES, data.configuration(), data.storage().copy(), looks);
+    }
+
     /** Equal bits under equal palettes. */
     static boolean same(PalettedContainer<BlockState> was, PalettedContainer<BlockState> now) {
         var a = was.data.palette();
@@ -352,14 +426,14 @@ public final class Vacated {
     int fit() {
         List<Made> again = new ArrayList<>();
         for (Made m : chunks) if (!m.stands()) again.add(m);
-        for (Made m : again) m.make();
+        for (Made m : again) m.tried();
         return again.size();
     }
 
     /** The block that stood in this cell before; null: this knows nothing of its chunk. */
     @Nullable
     BlockState stood(int px, int py, int pz) {
-        for (Made m : chunks) if (m.chunk.getPos().x == px >> 4 && m.chunk.getPos().z == pz >> 4) {
+        for (Made m : chunks) if (!m.failed && m.chunk.getPos().x == px >> 4 && m.chunk.getPos().z == pz >> 4) {
             if (level.isOutsideBuildHeight(py)) return Blocks.VOID_AIR.defaultBlockState();
             var s = m.stood[m.chunk.getSectionIndex(py)];
             return s == null ? Blocks.AIR.defaultBlockState() : s.get(px & 15, py & 15, pz & 15);
@@ -376,9 +450,9 @@ public final class Vacated {
         for (Made m : chunks) m.put();
         if (HEARD.isEmpty()) return;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-        for (int i = 0; i < gone.length; i++) if (gone[i]) {
-            at.set(x[i], y[i], z[i]);
-            for (Consumer<BlockPos> h : HEARD) h.accept(at);
+        for (var h : HEARD) {
+            Each each = h.apply(level);
+            if (each != null) for (Made m : chunks) if (!m.failed) m.tell(each, at);
         }
     }
 
@@ -397,6 +471,6 @@ public final class Vacated {
 
     /** Smoke may come in where they stood. */
     void open() {
-        for (Made m : chunks) for (int i = 0; i < m.cells.length; i++) if (m.cells[i] != null) ClientGas.sectionChanged(level, m.chunk.getPos().x, m.chunk.getSectionYFromSectionIndex(i), m.chunk.getPos().z, m.columns);
+        for (Made m : chunks) if (!m.failed) for (int i = 0; i < m.cells.length; i++) if (m.cells[i] != null) ClientGas.sectionChanged(level, m.chunk.getPos().x, m.chunk.getSectionYFromSectionIndex(i), m.chunk.getPos().z, m.columns);
     }
 }

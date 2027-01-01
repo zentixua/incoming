@@ -2,7 +2,11 @@ package ua.zentix.lab;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.destruction.api.Destruction;
 
@@ -68,6 +72,38 @@ record KnockedOut(int floors, BlockPos from, BlockPos to, Vec3 blow, Vec3 eye, V
         @Override
         public Vec3 target() {
             return new Vec3(24, 70, 24);
+        }
+    };
+    /** The flats fall, and ten seconds later somebody builds where they stood with more kinds of block than a section had before. */
+    static final LabScene BUILT = new LabScene() {
+        private static final int LOOKS = 60;
+
+        @Override
+        public void build(ServerLevel level, BlockPos at) {
+            CUT.build(level, at);
+        }
+
+        @Override
+        public void start(ServerLevel level, BlockPos at) {
+            CUT.start(level, at);
+            int from = level.getServer().getTickCount();
+            NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
+                if (e.getServer().getTickCount() != from + 200) return;
+                for (int i = 1, n = 0; n < LOOKS; i++) {
+                    BlockState s = Block.stateById(i);
+                    if (s.isSolidRender(level, at)) level.setBlock(at.offset(1 + n % 10, 24, 1 + n++ / 10), s, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                }
+            });
+        }
+
+        @Override
+        public Vec3 eye() {
+            return CUT.eye();
+        }
+
+        @Override
+        public Vec3 target() {
+            return CUT.target();
         }
     };
     static final KnockedOut COTTAGE = new KnockedOut(0, BlockPos.ZERO, new BlockPos(8, 2, 4), new Vec3(4, 1, -2), new Vec3(-7, 6, -13), new Vec3(4, 3, 3), 8);
