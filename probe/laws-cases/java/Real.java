@@ -207,9 +207,39 @@ final class Real {
                 new Ratio("23c", "thickness", "stone pillar 12 high, 3 thick against 1: shake", post(S, 1, 12), post(S, 3, 12), false, 2, 4.5));
     }
 
+    /**
+     * The second sitting: plans and events that a fresh examiner found unfair in the first, put right; the first stays as it was. Marked before it was run, but for 6' and 12a', whose numbers the examiner had already told.
+     * Why each: docs/design/laws/laws-cases.md.
+     */
+    static List<Case> again() {
+        List<Case> l = new ArrayList<>();
+        Town timbered = Twenty.village(K, B), cottage = Buildings.cottage(), apart = new Town();
+        for (int[] p : blocks(arches())) apart.set(p[0], p[1], p[2] < 4 ? p[2] : p[2] + 1, S);
+        // 60 kPa x 252 m³ / (0.4 x 15 MJ/kg): the air finds its own way next door
+        l.add(new Case("6'", "gas", "Heysham: heat for 60 kPa let go in the middle house", terrace(), new Gift(2.5, 17, 1, 4), part("that house", .6, 1, box(14, 0, 0, 21, 7, 8)), part("its neighbours", .1, .9, box(7, 0, 0, 13, 7, 8), box(22, 0, 0, 28, 7, 8)), part("the end houses", 0, .1, box(0, 0, 0, 6, 7, 8), box(29, 0, 0, 35, 7, 8))));
+        l.add(new Case("12a'", "arches", "Tadcaster: the two bodies a block apart", apart, new Take(box(30, 0, 0, 31, 7, 3)), part("its two arches", .3, 1, box(22, 0, 0, 39, 8, 3)), part("the other body", 0, .02, box(0, 0, 5, 71, 8, 8)), part("the other arches", 0, .02, box(0, 0, 0, 19, 8, 3), box(42, 0, 0, 71, 8, 3))));
+        Town ring = ring().box(-2, 0, 0, -1, 5, 2, S).box(19, 0, 0, 20, 5, 2, S);
+        l.add(new Case("13a'", "arches", "the ring on blocks 5 thick, which hold half of it by weight", ring, new Take(box(8, 10, 0, 10, 13, 2)), part("the ring", .5, 1, box(3, 6, 0, 15, 13, 2)), part("what it stood on", 0, .05, box(-2, 0, 0, 2, 5, 2), box(16, 0, 0, 20, 5, 2))));
+        l.add(new Case("5h", "spans", "a beam one high of brick over 13", strip(K, 13), under(13), part("the beam", .6, 1, beam(13))));
+        l.add(new Case("19b'", "wind", "wooden cottage, 54.5 m/s, the other way", cottage, new Wind(54.5, 4), all(.02, .6)));
+        l.add(new Case("21a'", "thickness", "garden wall a brick thick, 1 high, 30 m/s", wall(1, 1), new Wind(30, 4), all(0, 0)));
+        l.add(new Case("21b'", "thickness", "garden wall a brick thick, 5 high, 30 m/s", wall(1, 5), new Wind(30, 4), all(.5, 1)));
+        l.add(new Case("21c'", "thickness", "garden wall twice as thick, 3 high, 30 m/s", wall(2, 3), new Wind(30, 4), all(0, 0)));
+        for (double t : new double[]{.05, .2}) for (Object[] o : new Object[][]{{"c", 15000., 32000., .03, .7}, {"d", 70000., 180000., .6, 1.}})
+            l.add(new Case("17" + o[0] + " " + t + " s", "pressure", "the same wave for " + t + " s", timbered, wave((double) o[1], (double) o[2], t, 13, 8, 9), walls("all but panes", (double) o[3], (double) o[4])));
+        return l;
+    }
+
+    /** Posts that stand by themselves; bands: what weight and lever give by hand (3.2, 5.2 and 7.7 times), a third less to a half more. */
+    static List<Ratio> ratiosAgain() {
+        return List.of(new Ratio("23a'", "thickness", "brick post 2 high, 2 thick against 1: wind", post(K, 1, 2), post(K, 2, 2), true, 2.1, 4.8),
+                new Ratio("23b'", "thickness", "brick post 2 high, 3 thick against 1: wind", post(K, 1, 2), post(K, 3, 2), true, 3.5, 7.8),
+                new Ratio("23c'", "thickness", "stone pillar 3 high, 3 thick against 1: shake", post(S, 1, 3), post(S, 3, 3), false, 5.1, 11.5));
+    }
+
     /** Plans to look at, no law asked: sizes, a front view, and that no band is empty. */
     public static void main(String[] a) {
-        for (Case c : cases()) {
+        for (Case c : java.util.stream.Stream.concat(cases().stream(), again().stream()).toList()) {
             List<int[]> at = blocks(c.town);
             System.out.println(c.id + " " + c.name + ": " + at.size() + " blocks");
             for (Band b : c.bands) { long of = at.stream().filter(p -> b.where.test(p) && b.what.test(c.town.at(p[0], p[1], p[2])) && !(c.event instanceof Take t && Arrays.stream(t.boxes).anyMatch(q -> in(q, p)))).count(); System.out.printf(Locale.ROOT, "    %s: %d blocks, %.2f to %.2f%n", b.of, of, b.low, b.high); if (of == 0) throw new IllegalStateException("an empty band"); }

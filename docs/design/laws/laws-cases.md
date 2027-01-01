@@ -27,7 +27,7 @@ Marks: **S** the number stands in the source, read by me; **Q** quoted from the 
 | 13 | An arch without its crown falls and its abutments stay | **R**, from 12 | a bare ring over 11, two thick; three blocks of its crown taken | | ring 50 to 100 %, abutments 0 to 5 % |
 | 14 | Webbers Falls, 2002: a pier struck, 580 ft of 1988 fell, the rest stood. Skagit, 2013: one span of four | 580 ft **S** [Wikipedia](https://en.wikipedia.org/wiki/I-40_bridge_disaster), 1988 ft **Q** [NTSB's page and press](https://www.ntsb.gov/investigations/Pages/HWY02MH019.aspx); **S** [Skagit](https://en.wikipedia.org/wiki/I-5_Skagit_River_Bridge_collapse) | a, six spans of 10 lose a pier; b, the judge's stone deck on two end walls loses its post | | a: two spans 30 to 100 %, the rest and all piers 0 to 2 %; b: deck 30 to 100 %, end walls 0 to 10 % |
 | 15 | Under Tunguska's burst trees lost their crowns and stood, 8 km across | **S** [Wikipedia](https://en.wikipedia.org/wiki/Tunguska_event); a hut in a tree is **R** | hut on a trunk of 2 × 2, 0.5 kg on its floor | | trunk 0 to 10 %, hut 10 to 95 % |
-| 16 | Chelyabinsk, 2013: 3.2 kPa; some 10 % of panes broke, 44 % of blocks of flats had broken ones | 3.2 ± 0.6 **S** [Brown 2013](https://www.uni-muenster.de/imperia/md/content/planetology/lectures/ss14/143326/brown-nature12741-chelyabinsk.pdf); 10 % **Q** Boslough, 44 % **Q** Popova 2013, by [Helsinki's copy](https://psr.it.helsinki.fi/acm2014/pdf-material/Day-1/Session-2/Room-2/POPOVA-D84A.pdf) | nine storeys of flats; 1 s, twice as much on the front | panes of many sizes: ours are all 1 m and 8 mm | front's panes 2 to 100 %, all else 0 to 0.2 % |
+| 16 | Chelyabinsk, 2013: 3.2 kPa; some 10 % of panes broke, 44 % of blocks of flats had broken ones | 3.2 ± 0.6 **S** [Brown 2013](https://www.uni-muenster.de/imperia/md/content/planetology/lectures/ss14/143326/brown-nature12741-chelyabinsk.pdf); 10 % **Q** [Boslough](https://www.osti.gov/servlets/purl/1115078), 44 % **Q** [Popova 2013](https://www.csu.ru/upload/constructor/4fc/jp2v6gnllogz4rzhac8bh4m8ky71979o.pdf) | nine storeys of flats; 1 s, twice as much on the front | panes of many sizes: ours are all 1 m and 8 mm | front's panes 2 to 100 %, all else 0 to 0.2 % |
 | 17 | Houses in a wave: 1 kPa panes, 7 partly broken and not to be lived in, 15 roofs and walls fall in part, 70 nothing unreinforced is left | **S** [IChemE 124, table 1](https://www.icheme.org/media/11988/xi-paper-17.pdf) | brick house, board floors; front reflected, sides and roof not, 0.1 s (**R**) | how far off and how long | all but panes: 0; 0 to 40 % and half the front's panes; 3 to 70 %; 60 to 100 % |
 | 18 | Snow: most house roofs bear 20 lb/ft² (0.96 kPa). Bad Reichenhall, 2006, and other halls of that winter: roofs fell under some 155 kg/m² | **S** [PNNL](https://basc.pnnl.gov/resource-guides/managing-snow-loads-roofs-and-decks); **S** [Strasser 2008](https://nhess.copernicus.org/articles/8/1/2008/nhess-8-1-2008.pdf) | a hut's roof of 5; a hall of 23 on logs | a real hall has beams two metres high | 0; roof 30 to 100 %, walls 0 to 30 % |
 | 19 | Wind on a wooden house, gust of 3 s: first marks at 65 mph, much of the roof gone and most walls up at 122, all walls down at 170 | **S** [EF scale, FR12](https://www.depts.ttu.edu/nwi/pubs/fscale/efscale.pdf) | the cottage at 29, 54.5, 76 m/s | | 0 to 1 %; 2 to 60 %; 40 to 100 % |
@@ -37,3 +37,18 @@ Marks: **S** the number stands in the source, read by me; **Q** quoted from the 
 | 23 | Thick against thin: bending strength goes with the cube of the width, wind with the width, so the wind it stands grows as the width | **R** (any handbook of beams; for poles the cube of the girth is [the trade's rule](https://www.rd.usda.gov/files/UEP_Bulletin_1724E-150.pdf) **Q**); a block topples at width / height of g **R** | masts of log 20 high, pillars of stone 12 high | | 2 thick 1.5 to 2.8 times, 3 thick 2 to 4.5; pillar 2 to 4.5 |
 
 **Against my own choice.** Cases 4, 5, 13, 15 and 23 are reasoning on sourced strengths and not events. Events are 18. The worst known of a kind is over-told: nobody writes a paper on the house that stood. 2, 8a, 10, 12b, 18a, 20a are there against that.
+
+## 2. The second sitting
+
+A fresh examiner attacked the first and found plans and events that were unfair. The first stands as it was; these are put right and were committed before they were run, but for 6' and 12a', whose numbers the examiner had already told me.
+
+| # | What was unfair | Now |
+|---|---|---|
+| 6' | the gas stayed in its box when the wall next door had gone | the same pressure's heat by the joined law, which finds its way; bands as before |
+| 12a' | the two bodies were one block of stone, so the fallen arches hung on the other body | an empty block between them; other body 0 to 2 % |
+| 13a' | half the ring has just weight enough to tip its abutment by hand | abutments 5 thick |
+| 5h | spans asked at 3 and 15, where brick breaks at 5 to 12 | 13: 60 to 100 % |
+| 19b' | wind from one side only | the other |
+| 21' | 40 m/s was a guess; the source's tallest wall tips at some 32 without mortar | 30 m/s |
+| 17 | the table gives no length, and mine, 0.1 s, decided the row | also 0.05 and 0.2 s |
+| 23' | masts that by hand fall in 5 m/s, and bands from a full metre's width | posts that stand by themselves; hand sums 3.2, 5.2, 7.7 times, a third less to a half more |

@@ -4,7 +4,7 @@ import java.util.*;
 import java.util.function.UnaryOperator;
 import java.util.stream.*;
 
-/** Today's law on {@link Real}: in and out of band. {@code v <id>} draws what is lost. */
+/** Today's law on {@link Real}: in and out of band. {@code again}: the second sitting. {@code v <id>} draws what is lost. */
 final class Exam {
     record Result(boolean ok, String line, Set<Long> gone) {}
 
@@ -49,6 +49,10 @@ final class Exam {
             for (int k = 0; k < 6; k++) for (int b = 0; b < a.boxes().length; b++) {
                 if (!Real.in(a.boxes()[b], new int[]{s.x[i] + D[k][0], s.y[i] + D[k][1], s.z[i] + D[k][2]})) continue;
                 p[k] = a.pa()[b];
+            }
+            // what presses on both sides holds itself
+            for (int k = 0; k < 6; k += 2) { double both = Math.min(p[k], p[k + 1]); p[k] -= both; p[k + 1] -= both; }
+            for (int k = 0; k < 6; k++) if (p[k] > 0) {
                 double im = p[k] * a.seconds() / 2;
                 share[k] = 1;
                 if (Break.breaks(Break.press(t, s.x[i], s.y[i], s.z[i], p[k], im, k ^ 1))) { broken[i] = true; share[k] = Blast.bore(t, s.x[i], s.y[i], s.z[i], p[k], im, k ^ 1); }
@@ -94,10 +98,10 @@ final class Exam {
         return new Result(ok, String.format(Locale.ROOT, "%s %-4s %s | %.3g and %.3g %s, %.2f times (%.1f to %.1f)%s", ok ? "ok  " : "OUT ", r.id(), r.name(), a, b, r.wind() ? "m/s" : "g", q, r.low(), r.high(), ok ? "" : " <-"), Set.of());
     }
 
-    static Map<String, Result> all(UnaryOperator<Stuff> as) {
+    static Map<String, Result> all(UnaryOperator<Stuff> as) { return all(as, Real.cases(), Real.ratios()); }
+
+    static Map<String, Result> all(UnaryOperator<Stuff> as, List<Real.Case> l, List<Real.Ratio> q) {
         Map<String, Result> m = new LinkedHashMap<>();
-        List<Real.Case> l = Real.cases();
-        List<Real.Ratio> q = Real.ratios();
         List<Result> a = l.parallelStream().map(c -> judge(c, as)).toList(), b = q.parallelStream().map(c -> judge(c, as)).toList();
         for (int i = 0; i < l.size(); i++) m.put(l.get(i).id(), a.get(i));
         for (int i = 0; i < q.size(); i++) m.put(q.get(i).id(), b.get(i));
@@ -105,10 +109,15 @@ final class Exam {
     }
 
     public static void main(String[] a) {
-        if (a.length > 1) { for (Real.Case c : Real.cases()) if (c.id().equals(a[1])) { Result r = judge(c, null); System.out.println(r.line); Real.view(c.town(), Real.blocks(c.town()), r.gone); } return; }
+        if (a.length == 1) { report(Real.again(), Real.ratiosAgain()); return; }
+        if (a.length > 1) { for (Real.Case c : Stream.concat(Real.cases().stream(), Real.again().stream()).toList()) if (c.id().equals(a[1])) { Result r = judge(c, null); System.out.println(r.line); Real.view(c.town(), Real.blocks(c.town()), r.gone); } return; }
+        report(Real.cases(), Real.ratios());
+    }
+
+    private static void report(List<Real.Case> l, List<Real.Ratio> q) {
         // untouched, nothing falls: else a building is no fair question
-        for (Real.Case c : Real.cases()) { List<int[]> at = Real.blocks(c.town()); int n = lost(c.town(), at, new Real.Take()).size(); if (n > 0) System.out.println("UNTOUCHED " + c.id() + " loses " + n); }
-        Map<String, Result> m = all(null);
+        for (Real.Case c : l) { List<int[]> at = Real.blocks(c.town()); int n = lost(c.town(), at, new Real.Take()).size(); if (n > 0) System.out.println("UNTOUCHED " + c.id() + " loses " + n); }
+        Map<String, Result> m = all(null, l, q);
         m.values().forEach(r -> System.out.println(r.line));
         System.out.println(m.values().stream().filter(Result::ok).count() + " of " + m.size() + " in their bands");
     }
