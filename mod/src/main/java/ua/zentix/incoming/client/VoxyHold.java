@@ -20,7 +20,7 @@ import java.util.concurrent.Executor;
  * its own threads; of a held square of land the finished meshes wait here ({@code mixin/voxy/AsyncNodeManagerMixin}) and what it showed before stays on the screen. Let go, thousands of
  * them cost the moment of the burst an upload only: a city of 11 000 chunks takes every core for some twenty seconds to mesh.
  * <p>
- * A square may hold two pictures ({@link #second}): without what is new in the ruins, for the blow, and whole, for the time the front has passed ({@link #pass}). Both go section by section.
+ * A square may hold two pictures ({@link #second}): without what is new in the ruins, for the blow, and whole, for the time the front has passed ({@link #pass}).
  */
 public final class VoxyHold {
     /** Squares of 2^this chunks: one section of Voxy's coarsest level, so that no section lies in two. */
@@ -76,10 +76,8 @@ public final class VoxyHold {
     private static final class Square {
         Picture first = new Picture();
         @Nullable Picture whole;
-        /** All of the first is on the screen. */
+        /** The first is on the screen. */
         boolean shown;
-        /** Or as much of it as this says. */
-        @Nullable Passed blown;
         /** Chunks whose first picture came when the second was begun ({@link #late}). */
         final LongOpenHashSet late = new LongOpenHashSet();
         /** How far the front was when the second was last looked through. */
@@ -89,16 +87,6 @@ public final class VoxyHold {
 
         Picture newest() {
             return whole != null ? whole : first;
-        }
-
-        /** The first picture of this land is on the screen. */
-        boolean out(int chunkX, int chunkZ, int chunks) {
-            return shown || blown != null && blown.test(chunkX, chunkZ, chunks);
-        }
-
-        /** The same of a chunk, by Voxy's smallest section. */
-        boolean out(int chunkX, int chunkZ) {
-            return out(chunkX & ~1, chunkZ & ~1, 2);
         }
     }
 
@@ -146,16 +134,13 @@ public final class VoxyHold {
         if (manager == null) return;
         Square had = HELD.get(square);
         if (had == null) HELD.put(square, new Square());
-        else if (had.shown || had.blown != null) {
-            // half a square that has changed: the rest goes too, for a moment without what stood there
-            if (!had.shown) show(had.first, null, null, Runnable::run);
+        else if (had.shown) {
             // the wave of another strike is still over it: what that one leaves is shown with the first picture of this
             had.first = had.newest();
             had.whole = null;
             had.front = null;
             had.joined++;
             had.shown = false;
-            had.blown = null;
             had.late.clear();
         }
         any = true;
@@ -164,7 +149,7 @@ public final class VoxyHold {
     /** What comes for this square from now on belongs to its second picture. */
     static synchronized void second(long square) {
         Square s = HELD.get(square);
-        if (s != null && s.whole == null && !s.shown && s.blown == null) s.whole = new Picture();
+        if (s != null && s.whole == null && !s.shown) s.whole = new Picture();
     }
 
     /**
@@ -195,7 +180,7 @@ public final class VoxyHold {
         if (s == null || calls == null) return false;
         try {
             Passed here = (x, z, n) -> n == 2 && chunkX >= x && chunkX < x + n && chunkZ >= z && chunkZ < z + n;
-            if (!s.out(chunkX, chunkZ)) for (long at : s.first.meshes.keySet()) if (calls.passed(at, here)) return true;
+            if (!s.shown) for (long at : s.first.meshes.keySet()) if (calls.passed(at, here)) return true;
             if (s.whole != null && !s.late.isEmpty()) for (long at : s.whole.meshes.keySet()) if (calls.passed(at, here) && late(calls, s, at)) return true;
             return false;
         } catch (Throwable t) {
@@ -222,15 +207,15 @@ public final class VoxyHold {
     /** Nothing kept back for this square is seen yet. */
     public static synchronized boolean hidesAll(long square) {
         Square s = HELD.get(square);
-        return s != null && !s.shown && s.blown == null;
+        return s != null && !s.shown;
     }
 
     /** Whether what was given for a chunk as this {@link #picture} is still kept back. */
     public static synchronized boolean hides(int chunkX, int chunkZ, int picture) {
         Square s = HELD.get(square(chunkX, chunkZ));
         if (s == null) return false;
-        if ((picture & 1) != 0 || picture <= 2 * s.joined || s.whole == null || late(s, chunkX, chunkZ)) return !s.out(chunkX, chunkZ);
-        return !s.out(chunkX, chunkZ) || s.front == null || !s.front.test(chunkX, chunkZ, 1);
+        if ((picture & 1) != 0 || picture <= 2 * s.joined || s.whole == null || late(s, chunkX, chunkZ)) return !s.shown;
+        return !s.shown || s.front == null || !s.front.test(chunkX, chunkZ, 1);
     }
 
     /** A mesh is ready; whether it stays here. Any thread. */
@@ -243,8 +228,10 @@ public final class VoxyHold {
                 Square s = HELD.get(calls.square(at));
                 if (s == null) return false;
                 boolean late = late(calls, s, at);
-                if (late) free(s.whole.meshes.remove(at));
-                if ((late || s.whole == null) && calls.passed(at, s::out)) return false;
+                if (late) {
+                    free(s.whole.meshes.remove(at));
+                    if (s.shown) return false;
+                }
                 free((late ? s.first : s.newest()).meshes.put(at, mesh));
                 bytes += (long) calls.bytes.invokeExact(mesh);
                 return true;
@@ -264,7 +251,7 @@ public final class VoxyHold {
                 Square s = HELD.get(calls.square(at));
                 if (s == null) return false;
                 boolean late = late(calls, s, at);
-                if ((late || s.whole == null) && calls.passed(at, s::out)) return false;
+                if (late && s.shown) return false;
                 (late ? s.first : s.newest()).children.add(at);
                 return true;
             } catch (Throwable t) {
@@ -273,18 +260,7 @@ public final class VoxyHold {
         }
     }
 
-    /**
-     * Of the first picture, what {@code by} says is shown: the sections in which the first house is about to break. Each goes at its own time, as the front crosses a square for a second and more,
-     * and where the far picture has changed our own pieces stand for its houses.
-     */
-    static synchronized void blow(long square, Passed by, @Nullable Object engine, Executor reader) {
-        Square s = HELD.get(square);
-        if (s == null || s.shown) return;
-        s.blown = by;
-        show(s.first, by, engine, reader);
-    }
-
-    /** All of the first picture is shown; the second, where there is one, stays. {@code engine}: Voxy's world; {@code reader}: may read it from the disk. */
+    /** The first picture of the square is shown; the second, where there is one, stays. {@code engine}: Voxy's world; {@code reader}: may read it from the disk. */
     static synchronized void blow(long square, @Nullable Object engine, Executor reader) {
         Square s = HELD.get(square);
         if (s == null) return;
@@ -298,16 +274,13 @@ public final class VoxyHold {
     /** Of the second picture, what the front has passed is shown, small sections before large ones. True: nothing is left of it. */
     static synchronized boolean pass(long square, Passed by, @Nullable Object engine, Executor reader) {
         Square s = HELD.get(square);
-        if (s == null) return true;
-        if (s.whole == null) return s.shown;
-        if (!s.shown && s.blown == null) return false;
+        if (s == null || s.whole == null) return true;
+        if (!s.shown) return false;
         s.front = by;
         if (by.test(ChunkPos.getX(square) << SQUARE, ChunkPos.getZ(square) << SQUARE, 1 << SQUARE)) {
             release(square, engine, reader);
             return true;
         }
-        // where nothing broke the first picture was not shown yet
-        show(s.first, by, engine, reader);
         show(s.whole, by, engine, reader);
         return false;
     }
