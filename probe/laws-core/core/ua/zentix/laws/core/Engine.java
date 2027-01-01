@@ -41,6 +41,8 @@ public final class Engine {
     private boolean stale = true, moved = true;
     /** For the trial: the order of work by chance, within what the rule allows. */
     public Random chance;
+    /** For the trial, the worst order there is: of all that may be done always the latest. */
+    public boolean latest;
 
     public Engine(Laws laws) { this(laws, Wait.Rule.ALL); }
     public Engine(Laws laws, Wait.Rule rule) { this.laws = laws; wait = new Wait(laws, rule); }
@@ -114,6 +116,7 @@ public final class Engine {
 
     private synchronized Step next() {
         long z = System.nanoTime();
+        if (latest) look();
         Job j = find();
         if (j == null && stale) { look(); j = find(); }
         held += System.nanoTime() - z;
@@ -140,6 +143,7 @@ public final class Engine {
         if (may == null) return null;
         // one may have gone into another meanwhile
         may.removeIf(j -> jobs.get(j.tick).get(j.own.iterator().next()) != j);
+        if (latest && !may.isEmpty()) { long t = may.stream().mapToLong(j -> j.tick).max().orElseThrow(); may.removeIf(j -> j.tick < t); }
         return may.isEmpty() ? null : may.get(chance.nextInt(may.size()));
     }
 

@@ -2,11 +2,11 @@ package ua.zentix.laws.trial;
 import ua.zentix.laws.core.*;
 import ua.zentix.laws.here.*;
 import java.util.*;
-/** A look at the plain runs, and one mixed run of each. Args: first and last town; -1 is the street. */
+/** A look at the plain runs, and one mixed run of each. Args: first and last town; -1 to -7 the cases, -8 the street. */
 final class First {
     public static void main(String[] a) {
         for (int k = Integer.parseInt(a[0]); k <= Integer.parseInt(a[1]); k++) {
-            Scene s = k < 0 ? Scene.street(0, 0) : Scene.town(k, 0, 0);
+            Scene s = Scene.of(k, 0, 0);
             long z = System.nanoTime();
             Game p = Runs.settle(s);
             Runs.End e = Runs.end(p);

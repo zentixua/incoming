@@ -46,6 +46,7 @@ final class Runs {
 
     /** One thread that does now this and now that by a seed, so that it can be run again. */
     static void mixed(Game g, Random r, int most) {
+        for (int k = new int[]{0, 30, 90, 320}[r.nextInt(4)]; k > 0; k--) g.tick();
         while (!g.over()) {
             g.tick();
             for (int k = r.nextInt(most + 1); k > 0 && g.engine.work(); k--) { }
@@ -53,7 +54,7 @@ final class Runs {
     }
 
     /** Workers of their own beside the world's thread, whose tick takes so many microseconds. */
-    static void threads(Game g, int threads, long tick, Laws slow) throws Exception {
+    static void threads(Game g, int threads, long tick) throws Exception {
         boolean[] over = {false};
         try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
             List<Future<?>> f = new ArrayList<>();

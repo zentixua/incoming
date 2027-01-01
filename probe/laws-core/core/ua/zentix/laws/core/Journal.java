@@ -65,7 +65,11 @@ public final class Journal {
     }
     private static int sum(byte[] b, int from, int n) { CRC32 c = new CRC32(); c.update(b, from, n); return (int) c.getValue(); }
 
+    /** CONTROL: land as it was first read is not written down. */
+    public boolean bare;
+
     public void hear(Line l) {
+        if (bare && l instanceof Line.Land) { engine.hear(l); return; }
         byte[] b = Bytes.of(o -> l.write(laws, o)), f = Bytes.of(o -> { o.writeLong(line + 1); o.write(b); });
         line++;
         disk.add(Bytes.of(o -> { o.writeInt(b.length); o.writeInt(sum(f, 0, f.length)); o.write(f); }));
@@ -79,7 +83,7 @@ public final class Journal {
 
     /** All that runs, whole. */
     public void record() {
-        unsaved.tidy();
+        if (engine.idle()) unsaved.tidy();
         byte[] b = Bytes.packed(Bytes.of(o -> { o.writeInt(VERSION); o.writeLong(line); unsaved.write(o); engine.write(o); }));
         recorded = b.length;
         disk.replace("record", b);

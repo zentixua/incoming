@@ -15,4 +15,4 @@ if [ -z "$BUILT" ]; then
   javac -Xlint:all,-serial -d build/trial -cp "build/core:build/laws:$J" $(find trial -name '*.java')
 fi
 main=$1; shift
-exec java -Xmx${HEAP:-6g} $OPT -cp "build/trial:build/laws:build/core:$J" ua.zentix.laws.trial.$main "$@"
+exec java -XX:+UseSerialGC -Xmx${HEAP:-6g} $OPT -cp "build/trial:build/laws:build/core:$J" ua.zentix.laws.trial.$main "$@"

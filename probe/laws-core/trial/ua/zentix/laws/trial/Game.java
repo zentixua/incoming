@@ -8,7 +8,7 @@ import java.util.*;
 
 /** The made-up game: blocks by chunk, items, a player who changes blocks, claims, chunks in memory and on the disk, a clock. All of it on one thread. */
 final class Game implements Writer.Game {
-    /** How the world behaves: ticks a guard or the disk may take, how often it saves, in what order it tells what happens in one tick; whether all land in memory is handed over before anything happens. */
+    /** How the world behaves: ticks a guard or the disk may take, how often it saves, in what order it tells what happens in one tick; whether all land in memory is handed over with the first event. */
     record Ways(long seed, int guards, int disk, double saves, double records, int writes, boolean first) {
         static final Ways PLAIN = new Ways(0, 0, 0, 0, 0, 1 << 30, false);
     }
@@ -43,6 +43,7 @@ final class Game implements Writer.Game {
     private void begin(Engine e) {
         engine = e;
         journal = new Journal(drive, laws, e);
+        journal.bare = forgets;
         chance = new Random(ways.seed + 7919 * e.world());
         skip = journal.open;
     }
@@ -95,10 +96,11 @@ final class Game implements Writer.Game {
 
     void tick() {
         long t = engine.world() + 1;
+        if (t > 20_000) throw new IllegalStateException("it never ends");
         List<Runnable> s = script(t);
         for (Runnable r : s.subList(Math.min(skip, s.size()), s.size())) r.run();
         skip = 0;
-        if (t == 1 && ways.first) for (var c : chunks.entrySet()) if (c.getValue().here) land(c.getKey());
+        if (t == scene.gives.stream().mapToLong(Scene.Give::tick).min().orElse(0) && ways.first) for (var c : chunks.entrySet()) if (c.getValue().here) land(c.getKey());
         serve();
         write();
         for (var c : chunks.entrySet()) if (c.getValue().here && journal.unsaved.concerns(c.getKey()) && chance.nextDouble() < ways.saves) save(c.getKey());

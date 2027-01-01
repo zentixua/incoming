@@ -35,7 +35,7 @@ public final class Unsaved {
     /** The game has that save on the disk: what was before it is not needed any more. */
     public void saved(long chunk, long time) { List<Span> l = of.get(chunk); if (l != null) while (l.size() > 1 && l.getFirst().time != time) l.removeFirst(); }
 
-    /** Lets go of what is saved and has not been touched since. */
+    /** With nothing under way: lets go of what is saved and has not been touched since. */
     void tidy() { of.values().removeIf(l -> l.size() == 1 && l.getFirst().whole == null && l.getFirst().ops.isEmpty()); }
 
     public boolean concerns(long chunk) { return of.containsKey(chunk); }

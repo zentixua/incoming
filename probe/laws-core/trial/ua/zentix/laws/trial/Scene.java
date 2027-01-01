@@ -49,52 +49,83 @@ final class Scene {
     void land(int x0, int z0, int x1, int z1) { for (int cx = x0 + dx >> 4; cx <= x1 + dx >> 4; cx++) for (int cz = z0 + dz >> 4; cz <= z1 + dz >> 4; cz++) chunks.add(At.chunk(cx, cz)); }
     void away(int x0, int z0, int x1, int z1) { for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) away.add(At.chunk(At.of(x + dx, 0, z + dz))); }
 
-    /**
-     * Made by hand, each of the cases of the mark in it once. A slow event at the near end of a walk 200 long that one post bears, a quick one at its far end; a store beside a charge, in land that the disk gives late, and a quick event behind it;
-     * a house on fire and a charge in the middle of a slow step; a charge behind a wall, whose pieces come to another event's stores; claims; land that stays away till the end.
-     */
-    static Scene street(int dx, int dz) {
-        Scene s = new Scene("street");
+    /** A walk 200 long that one post bears, with a store on its far end that goes off when the walk falls: a slow event at the near end, a quick one just past the far one; between that and the store a pane that either would break. {@code late}: the disk gives the middle of it late. */
+    private void walk(int z, boolean late) {
+        box(8, 0, z, 8, 5, z, BOARDS);
+        box(8, 6, z, 207, 6, z, BOARDS);
+        set(207, 7, z, STORE);
+        box(212, 0, z - 3, 212, 3, z + 3, GLASS);
+        burst(10, 0, 8, 0, z - 2, 4);
+        burst(15, 0, 217, 0, z, 1);
+        if (late) away(48, z, 159, z);
+    }
+
+    /** A store beside a charge, in land that the disk gives late, and a quick event behind it. */
+    private void rim() {
+        set(-24, 0, -100, STORE);
+        away(-32, -110, -17, -90);
+        house(-34, -104, 8, 8, 1, BOARDS, BOARDS);
+        burst(12, 0, -18, 0, -100, 6);
+        burst(14, 0, -36, 0, -100, 1);
+    }
+
+    /** A house on fire, a charge in the middle of a slow step, and one just after a block has burnt through. */
+    private void fire() {
+        house(60, 50, 9, 8, 2, BOARDS, BOARDS);
+        light(5, 60, 0, 53);
+        light(6, 64, 3, 52);
+        burst(57, 0, 58, 1, 53, 2);
+        burst(242, 0, 58, 0, 53, 3);
+    }
+
+    /** A wall whose pieces fly into the stores of another event, out of reach of the front. */
+    private void thrown() {
+        box(100, 0, 60, 108, 3, 60, BOARDS);
+        for (int x = 100; x <= 108; x++) set(x, 0, 76, STORE);
+        house(98, 79, 9, 8, 1, BRICK, BOARDS);
+        burst(20, 0, 104, 1, 58, 3);
+        burst(75, 0, 102, 0, 90, 2);
+    }
+
+    /** A claim over half a house, a charge in it. */
+    private void claim() {
+        house(150, -84, 10, 9, 2, BOARDS, BOARDS);
+        keep(150, -84, 154, -76);
+        burst(11, 20, 155, 0, -80, 3);
+    }
+
+    /** A house that stays away from memory to the end, a charge beside it. */
+    private void away() {
+        house(33, -76, 9, 9, 1, BOARDS, BOARDS);
+        away(32, -80, 47, -65);
+        burst(25, 0, 30, 0, -72, 6);
+    }
+
+    private void changes() {
+        for (int k = 0; k < 12; k++) change(3 + 4 * k, 120 + 3 * k, 0, 20 + k, k % 2 == 0 ? BRICK : BOARDS);
+        change(9, 9, 0, 9, STONE);
+        change(14, 205, 0, 12, BRICK);
+    }
+
+    /** One case of the mark alone, or "street": all of them in one place at once. */
+    static Scene made(String name, int dx, int dz) {
+        Scene s = new Scene(name);
         s.dx = dx; s.dz = dz;
-        s.land(-124, -194, 323, 153);
-        // the walk
-        s.box(8, 0, 8, 8, 5, 8, BOARDS);
-        s.box(8, 6, 8, 207, 6, 8, BOARDS);
-        s.house(209, 4, 8, 9, 1, BOARDS, BOARDS);
-        s.burst(10, 0, 8, 0, 6, 4);
-        s.burst(15, 0, 206, 4, 10, 2);
-        s.away(96, 8, 96, 8);
-        // the store at the rim
-        s.set(-24, 0, -100, STORE);
-        s.away(-32, -110, -17, -90);
-        s.house(-46, -104, 8, 8, 2, BRICK, BOARDS);
-        s.burst(12, 0, -14, 0, -100, 6);
-        s.burst(17, 0, -43, 0, -93, 1);
-        // fire, and a charge in the middle of its step
-        s.house(60, 50, 9, 8, 2, BOARDS, BOARDS);
-        s.light(5, 60, 0, 53);
-        s.light(6, 64, 3, 52);
-        s.burst(57, 0, 58, 1, 53, 2);
-        s.burst(242, 0, 58, 5, 54, 3);
-        // a wall whose pieces fly into the stores of another event
-        s.box(100, 0, 60, 108, 3, 60, BOARDS);
-        for (int x = 96; x <= 112; x += 1) s.box(x, 0, 76, x, 1, 76, STORE);
-        s.house(98, 79, 9, 8, 1, BRICK, BOARDS);
-        s.burst(20, 0, 104, 1, 58, 3);
-        s.burst(75, 0, 102, 0, 90, 2);
-        // a claim over half a house, a charge in it
-        s.house(150, -60, 10, 9, 2, BOARDS, BOARDS);
-        s.keep(150, -60, 154, -52);
-        s.burst(11, 20, 155, 0, -56, 3);
-        // land away to the end, a charge beside it
-        s.house(33, -60, 9, 9, 1, BRICK, BOARDS);
-        s.away(32, -64, 47, -49);
-        s.burst(25, 0, 30, 0, -56, 5);
-        for (int k = 0; k < 12; k++) s.change(3 + 4 * k, 120 + 3 * k, 0, 20 + k, k % 2 == 0 ? BRICK : BOARDS);
-        s.change(9, 9, 0, 9, STONE);
-        s.change(14, 205, 0, 12, BRICK);
+        boolean all = name.equals("street");
+        if (all) s.land(-124, -194, 323, 153); else if (name.startsWith("walk")) s.land(-64, -64, 300, 80); else if (name.equals("rim")) s.land(-124, -180, 60, -20); else if (name.equals("fire")) s.land(0, -14, 130, 120); else if (name.equals("thrown")) s.land(30, -4, 180, 153); else if (name.equals("claim")) s.land(86, -148, 223, -12); else s.land(-34, -140, 111, -1);
+        if (all || name.equals("walk")) s.walk(8, false);
+        if (all || name.equals("walk late")) s.walk(all ? -36 : 8, true);
+        if (all || name.equals("rim")) s.rim();
+        if (all || name.equals("fire")) { s.fire(); s.until = 245; }
+        if (all || name.equals("thrown")) s.thrown();
+        if (all || name.equals("claim")) s.claim();
+        if (all || name.equals("away")) s.away();
+        if (all) s.changes();
         return s;
     }
+    static final String[] CASES = {"walk", "walk late", "rim", "fire", "thrown", "claim", "away"};
+    /** Below nought by their number, the cases, and -8 the street; from nought a town. */
+    static Scene of(int k, int dx, int dz) { return k >= 0 ? town(k, dx, dz) : made(k == -8 ? "street" : CASES[-k - 1], dx, dz); }
 
     /** A town drawn by chance: houses, stores, charges, fires, claims, land away. */
     static Scene town(long seed, int dx, int dz) {
