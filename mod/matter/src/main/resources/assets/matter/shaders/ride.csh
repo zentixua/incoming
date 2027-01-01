@@ -22,11 +22,15 @@ float band(int b, vec3 c) {
 // The patterns go the bulk's way, by cells WIDER levels up, as the drawn lumps' parcels do (coords.csh): by the cells' own shear a billow was drawn out into folds of cloth within its life.
 uniform int WIDER;
 vec3 bulk(int b, vec3 x) { for (int i = 0; i < WIDER && br[b].par >= 0; i++) { x = upf(b, x); b = br[b].par; } return velAt(U, b, x); }
+// To the finest brick at the place: all levels carry one pattern, or a brick that gives way to coarser cells changes it under the eye (coords.csh).
+void deep(inout int b, inout vec3 p) {
+    for (int k = 0; k < 8 && br[b].kids > 0; k++) { vec3 f = p * RAT[br[b].org.w - 1]; ivec3 o = clamp(ivec3(floor(f / 16.)), ivec3(0), ivec3(1)); int n = br[b].child[o.x + 2 * o.y + 4 * o.z]; if (n < 0) return; b = n; p = f - vec3(o) * 16.; }
+}
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q = ivec3(gl_LocalInvocationID), to = nodeTexel(bi, q); vec3 c = vec3(q) * 2. - 1., p = c, h = CELL[br[bi].org.w]; int b = bi;
     if (BIRTH == 1) { b = br[bi].par; p = upf(bi, p); vec4 a0 = vec4(0), a1 = vec4(0); if (b >= 0 && locate(b, p)) { a0 = textureLod(D0, nodeAt(b, p), 0.); a1 = textureLod(D1, nodeAt(b, p), 0.); } imageStore(O0, to, a0); imageStore(O1, to, a1); return; }
     vec3 v = bulk(bi, c), w = bulk(bi, c - clamp(.5 * DT * v / h, -7., 7.)) * DT; p -= clamp(w / h, -14., 14.);
-    vec4 a0 = vec4(0), a1 = vec4(0); if (locate(b, p)) { a0 = textureLod(D0, nodeAt(b, p), 0.); a1 = textureLod(D1, nodeAt(b, p), 0.); }
+    vec4 a0 = vec4(0), a1 = vec4(0); if (locate(b, p)) { deep(b, p); a0 = textureLod(D0, nodeAt(b, p), 0.); a1 = textureLod(D1, nodeAt(b, p), 0.); }
     float now = STRONG * band(bi, c); a0.w = now; a1.w += DT * now / (REF * h.x) * 6.2832;
     a0.xyz = NEW.x > 0. ? vec3(0) : a0.xyz + w; a1.xyz = NEW.y > 0. ? vec3(0) : a1.xyz + w;
     imageStore(O0, to, a0); imageStore(O1, to, a1);

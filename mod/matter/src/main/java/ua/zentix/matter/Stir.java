@@ -96,7 +96,7 @@ final class Stir {
     /** The motion that carries this step's matter: the gas's own, or with {@link #MOVES} theirs in it. */
     int step(float dt) {
         if (e.time > asked + 1) { double w = pace(); if (w > 0) { turns = Math.clamp(w, .02, 2); asked = e.time; } }
-        float[] anew = new float[2]; for (int k = 0; k < 2; k++) { part[k] += dt * turns / LASTS; if (part[k] >= 1) { part[k] %= 1; anew[k] = 1; if (HAD > 0) System.out.printf(java.util.Locale.ROOT, "LAID %d at %.2f s, %.0f m, turn %.3f%n", k, e.time, cells, turns); wide[k] = (float) (WIDE * Math.pow(2, Math.rint(Math.log(cells) / Math.log(2)))); for (int i = 0; i < 3; i++) laid[k][i] = luck.nextFloat(); } }
+        float[] anew = new float[2]; for (int k = 0; k < 2; k++) { part[k] += dt * turns / LASTS; if (part[k] >= 1) { part[k] %= 1; anew[k] = 1; wide[k] = (float) (WIDE * Math.pow(2, Math.rint(Math.log(cells) / Math.log(2)))); for (int i = 0; i < 3; i++) laid[k][i] = luck.nextFloat(); Matter.LOG.info("[matter] eddies laid anew: pattern {} at {} s, waves of {} m, cells of {} m, turning {} 1/s", k, e.time, wide[k], cells, turns); } }
         e.air(ride, dt); ride.i("BIRTH", 0); ride.f2("NEW", anew[0], anew[1]); ride.f("STRONG", STRONG); ride.i("WIDER", WIDER); bind(next); e.over(ride, 1); for (int i = 0; i < 2; i++) { int t = way[i]; way[i] = next[i]; next[i] = t; }
         if (MOVES <= 0) return e.u;
         e.air(stir, dt); bind(new int[]{psi, own}); pattern(stir);
