@@ -17,7 +17,7 @@ import java.util.Map;
 
 /**
  * What of an explosion's smoke and dust gets out of a cave, a house or a tunnel, kg by the engine's own sums: with all shut nothing may, with an opening what goes through it.
- * {@code place=cave|house|tunnel|stairs}, {@code rock=} blocks over or round it, {@code size=} of the room, {@code hole=} its opening (0: shut), {@code tnt=} blocks of it, {@code coarse=} how many times wider
+ * {@code place=cave|house|tunnel|stairs|caves} (the last in a hollow hill: {@code hollow=} share of it, {@code seed=}), {@code rock=} blocks over or round it, {@code size=} of the room, {@code hole=} its opening (0: shut), {@code tnt=} blocks of it, {@code coarse=} how many times wider
  * the cells are than the setting's, as in crowded air, {@code eye=} m off, {@code shift=} where it stands among the bricks, {@code deep=} how far the ground stands off whole coarse cells, {@code end=}, {@code fire=} W of a fire in place of the blast, {@code crowd=} old clouds in the air before it; {@code limit=} share of all matter that may be outside, {@code keeps=} of its soot that must be inside; {@code opens=s:blocks} a hole in its roof and {@code blown=s:m} the blast's own round it at that second, {@code last=} steps later each coarser level hears of it, every other brick of one as much later again; {@code tell=1} the account and the air of every step, {@code balance=n} what each pass and the n worst bricks made; {@code most=} m/s and {@code miss=} share of the soot that no reading knows of: fails past them, and always where a cell holds no number.
  */
 final class LabWalls {
@@ -43,6 +43,9 @@ final class LabWalls {
             if (hole > 0 && place.equals("tunnel")) { w.box(x0 + size, floor, hz, x0 + size + 24, floor + hole, hz + hole, 0); w.box(x0 + size + 24 - hole, floor, hz, x0 + size + 24, g, hz + hole, 0); }
             if (hole > 0 && place.equals("stairs")) for (int s = 0; floor + s < g; s++) w.box(x0 + size + s, floor + s, hz, x0 + size + s + 1, floor + s + hole + 1, hz + hole, 0);
         }
+        if (place.equals("caves")) { double many = LabScenes.f(set, "hollow", .35f); long seed = i(set, "seed", 1); for (int y = -62; y < g - 6; y++) for (int z = -half; z < half; z++) for (int x = -half; x < half; x++) {
+            double v = 0; for (int o = 0; o < 6; o++) { double a = 2.4 * o + seed, f = .09 + .035 * o; v += Math.sin(f * (x * Math.cos(a) + z * Math.sin(a)) + 1.3 * o + seed) * Math.cos(1.7 * f * y + 2.1 * o + .05 * x * Math.sin(a)); }
+            if (v / 3 > 1 - 2 * many) w.box(x, y, z, x + 1, y + 1, z + 1, 0); } }
         w.box(x0, floor, z0, x0 + size, floor + high, z0 + size, 0); if (hole > 0 && place.equals("cave")) w.box(hx, g - rock, hz, hx + hole, g, hz + hole, 0);
         MatterLab lab = new MatterLab(w, i(set, "slots", MatterSettings.MEDIUM.bricks()), out); MatterEngine e = lab.engine; LabPlay play = new LabPlay(lab, new Vec3(shift, g + 3, shift - eye)); play.air.windX = 2; play.air.windZ = 1; MatterSettings m = play.air.settings;
         play.air.settings = new MatterSettings(m.bricks(), coarse > 1 ? 1 : m.few(), m.angle() * coarse, m.budget());
