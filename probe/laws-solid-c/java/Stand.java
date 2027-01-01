@@ -125,8 +125,9 @@ final class Stand {
         for (int i = 0; i < n; i++) spanned[i] = spans(stood, i);
         leant = new float[n];
         pressed = new float[n];
-        hangs = new float[n];
-        hang(true);
+        spare = new double[n];
+        Arrays.fill(spare, 1);
+        prove();
         foot(true, null, null, 0, false);
     }
 
@@ -400,60 +401,144 @@ final class Stand {
         return take(go, c);
     }
 
-    // ---- hang ----
+    // ---- joints ----
 
-    /** How much of what its joints bear each block's part hung with, as found. */
-    private final float[] hangs;
+    /** How many times its material a block's faces have been seen to bear, and {@link #MARGIN} times over. */
+    private final double[] spare;
+    private static final int[] BACK = new int[18];
+    static {
+        for (int o = 0; o < 6; o++) BACK[o] = o ^ 1;
+        for (int k = 0; k < 12; k++) for (int q = 0; q < 12; q++) if (EX[q] == -EX[k] && EY[q] == -EY[k] && EZ[q] == -EZ[k]) BACK[6 + k] = 6 + q;
+    }
+    private int over(int o) { return o < 4 ? side(o) : o == 4 ? dy : o == 5 ? -dy : edge(o - 6); }
 
     /**
-     * What goes down nowhere by itself hangs on its joints to what does, or to the rock: on faces at its sides by what they bear shorn, a tenth of what the weaker one bears pressed (est.), on faces over it by
-     * what it bears pulled. Heavier than all of them together: it falls.
+     * Every block's weight goes to the ground, to the rock or to what holds a floating thing, from face to face, through none more than it bears: pressed from above, pulled from below by what hangs, shorn at the sides and along
+     * edges by a tenth of what the weaker one bears pressed (est.). Whether that can be done for all is a flow in a net (Ford and Fulkerson 1956): where it cannot, there is one smallest part that bears least against its weight,
+     * the same whoever looks and in whatever order, and that part falls. A strong hold far off helps only as much as the way to it bears. Whole numbers throughout (a hundredth of a newton).
+     *
+     * @return the blocks whose weight does not get down, and those that share their fate; null: none
      */
-    private int hang(boolean note) {
-        boolean[] goesDown = new boolean[n];
-        for (int q = 0; q < n; q++) {
+    private boolean[] stuck(double times) {
+        long[] cap = new long[18 * n], out = new long[n], more = new long[n];
+        int[] to = new int[18 * n];
+        Arrays.fill(to, -1);
+        for (int i = 0; i < n; i++) if (here[i]) {
+            more[i] = Math.round(kg[i] * 981L * times);
+            long own = (long) cm[i] * crush[i];
+            out[i] = floating != null && floating[i] ? Long.MAX_VALUE / 4 : Math.round(((based[i] ? 1000 * own : 0) + (held[i] ? 100 * own : 0)) * spare[i]);
+            for (int o = 0; o < 18; o++) {
+                int j = there(cell[i] + over(o));
+                if (j < 0 || o > 5 && (edges[i] >> o - 6 & 1) == 0 && (edges[j] >> BACK[o] - 6 & 1) == 0) continue;
+                // on a torch or a pane nothing stands that is not one itself: it is a joint like others, by what it bears
+                long face = Math.min(own, (long) cm[j] * crush[j]), pulls = Math.min((long) cm[i] * pull[i], (long) cm[j] * pull[j]);
+                to[18 * i + o] = j;
+                cap[18 * i + o] = Math.round((o == 5 ? 1000 * face : o == 4 ? 1000 * pulls : 100 * face) * Math.min(spare[i], spare[j]));
+            }
+        }
+        // straight down first: that is where nearly all of it goes
+        for (int q = n - 1; q >= 0; q--) {
             int i = order[q];
             if (!here[i]) continue;
-            int b = there(cell[i] - dy);
-            // on a torch or a pane nothing stands that is not one itself: it is a joint like others, by what it bears
-            goesDown[i] = based[i] || held[i] || floating[i] || b >= 0 && goesDown[b] && (!slight[b] || slight[i]);
+            long g = Math.min(more[i], out[i]);
+            out[i] -= g;
+            more[i] -= g;
+            int j = to[18 * i + 5];
+            if (j < 0) continue;
+            g = Math.min(more[i], cap[18 * i + 5]);
+            cap[18 * i + 5] -= g;
+            cap[18 * j + 4] += g;
+            more[i] -= g;
+            more[j] += g;
         }
-        boolean[] seen = new boolean[n];
-        int[] q = new int[n], go = new int[n];
-        int c = 0;
-        for (int s = 0; s < n; s++) if (here[s] && !goesDown[s] && !seen[s]) {
-            int t = 1;
-            long load = 0;
-            double bears = 0;
-            float was = 0;
-            long sum = 0;
-            q[0] = s;
-            seen[s] = true;
+        // the rest by the shortest ways there are left (Dinic 1970)
+        int[] far = new int[n], q = new int[n], at = new int[n], path = new int[n + 1];
+        while (true) {
+            Arrays.fill(far, -1);
+            int t = 0;
+            for (int i = 0; i < n; i++) if (here[i] && out[i] > 0) { far[i] = 0; q[t++] = i; }
+            boolean any = false;
             for (int k = 0; k < t; k++) {
                 int i = q[k];
-                load += kg[i];
-                was = Math.max(was, hangs[i]);
-                for (int o = 0; o < 18; o++) {
-                    int j = o < 4 ? there(cell[i] + side(o)) : o < 6 ? there(cell[i] + (o == 4 ? dy : -dy)) : (edges[i] >> o - 6 & 1) != 0 ? there(cell[i] + edge(o - 6)) : -1;
-                    if (j < 0) continue;
-                    if (!goesDown[j]) {
-                        if (!seen[j]) {
-                            seen[j] = true;
-                            q[t++] = j;
-                        }
-                        continue;
+                any |= more[i] > 0;
+                for (int o = 0; o < 18; o++) { int j = to[18 * i + o]; if (j >= 0 && far[j] < 0 && cap[18 * j + BACK[o]] > 0) { far[j] = far[i] + 1; q[t++] = j; } }
+            }
+            if (!any) break;
+            Arrays.fill(at, 0);
+            for (int s = 0; s < n; s++) while (here[s] && more[s] > 0 && far[s] >= 0) {
+                int deep = 0, i = s;
+                while (far[i] > 0 || out[i] == 0) {
+                    boolean on = false;
+                    for (; at[i] < 18 && !on; ) { int o = at[i], j = to[18 * i + o]; if (j >= 0 && far[j] == far[i] - 1 && far[i] > 0 && cap[18 * i + o] > 0) { path[deep++] = 18 * i + o; i = j; on = true; } else at[i]++; }
+                    if (on) continue;
+                    far[i] = -1;
+                    if (deep == 0) break;
+                    i = path[--deep] / 18;
+                    at[i]++;
+                }
+                if (far[s] < 0) break;
+                long g = Math.min(more[s], out[i]);
+                for (int k = 0; k < deep; k++) g = Math.min(g, cap[path[k]]);
+                more[s] -= g;
+                out[i] -= g;
+                for (int k = 0; k < deep; k++) { int e = path[k]; cap[e] -= g; cap[18 * to[e] + BACK[e % 18]] += g; }
+            }
+        }
+        boolean[] in = new boolean[n];
+        int t = 0;
+        for (int i = 0; i < n; i++) if (here[i] && more[i] > 0) { in[i] = true; q[t++] = i; }
+        if (t == 0) return null;
+        for (int k = 0; k < t; k++) for (int o = 0; o < 18; o++) { int j = to[18 * q[k] + o]; if (j >= 0 && !in[j] && cap[18 * q[k] + o] > 0) { in[j] = true; q[t++] = j; } }
+        return in;
+    }
+
+    /** What stands is seen to stand: where its weight, {@link #MARGIN} times over, finds no way, the faces out of that part bear what it takes. */
+    private void prove() {
+        if (floats > 0) floating = afloat();
+        for (int round = 0; round < 200; round++) {
+            boolean[] in = stuck(MARGIN);
+            if (in == null) return;
+            // by part, for two that are stuck apart have nothing to do with each other
+            boolean[] seen = new boolean[n];
+            double[] now = spare.clone();
+            int[] q = new int[n];
+            for (int s = 0; s < n; s++) if (in[s] && !seen[s]) {
+                int t = 1;
+                double load = 0, bears = 0;
+                q[0] = s;
+                seen[s] = true;
+                for (int k = 0; k < t; k++) {
+                    int i = q[k];
+                    load += kg[i] * 981. * MARGIN;
+                    long own = (long) cm[i] * crush[i];
+                    bears += Math.rint(((based[i] ? 1000 * own : 0) + (held[i] ? 100 * own : 0)) * spare[i]);
+                    for (int o = 0; o < 18; o++) {
+                        int j = there(cell[i] + over(o));
+                        if (j < 0 || o > 5 && (edges[i] >> o - 6 & 1) == 0 && (edges[j] >> BACK[o] - 6 & 1) == 0) continue;
+                        if (in[j]) { if (!seen[j]) { seen[j] = true; q[t++] = j; } continue; }
+                        long face = Math.min(own, (long) cm[j] * crush[j]), pulls = Math.min((long) cm[i] * pull[i], (long) cm[j] * pull[j]);
+                        bears += Math.rint((o == 5 ? 1000 * face : o == 4 ? 1000 * pulls : 100 * face) * Math.min(spare[i], spare[j]));
                     }
-                    // whole newtons, in any order
-                    long face = Math.min((long) cm[i] * crush[i], (long) cm[j] * crush[j]);
-                    sum += o == 4 ? 10 * Math.min((long) cm[i] * pull[i], (long) cm[j] * pull[j]) : o == 5 ? 10 * face : face;
+                }
+                double more = Math.min(1e6, Math.max(1.02, 1.001 * load / Math.max(1, bears)));
+                for (int k = 0; k < t; k++) {
+                    int i = q[k];
+                    boolean rim = based[i] || held[i];
+                    for (int o = 0; o < 18; o++) { int j = there(cell[i] + over(o)); if (j >= 0 && !in[j] && (o < 6 || (edges[i] >> o - 6 & 1) != 0 || (edges[j] >> BACK[o] - 6 & 1) != 0)) { rim = true; now[j] = Math.max(now[j], spare[j] * more); } }
+                    if (rim) now[i] = Math.max(now[i], spare[i] * more);
                 }
             }
-            bears = Math.max(1, sum);
-            double by = load * G / bears;
-            if (note) for (int k = 0; k < t; k++) hangs[q[k]] = (float) by;
-            else if (by > Math.max(1, MARGIN * was)) for (int k = 0; k < t; k++) go[c++] = q[k];
+            System.arraycopy(now, 0, spare, 0, n);
         }
-        for (int k = 0; k < c; k++) fall(go[k]);
+    }
+
+    /** Takes what its joints do not bring down. How many. */
+    private int joints() {
+        if (floats > 0) floating = afloat();
+        boolean[] in = stuck(1);
+        if (in == null) return 0;
+        int c = 0;
+        for (int i = 0; i < n; i++) if (in[i]) { fall(i); c++; }
         return c;
     }
 
@@ -582,7 +667,7 @@ final class Stand {
             for (int q = from; q < to; q++) {
                 int i = order[q];
                 if (!here[i] || find(i) != i || firm[i] || many[i] == 0) continue;
-                double load = m[i] * G, area = a[i] / 100., strong = ac[i] * 10.;
+                double load = m[i] * G, area = a[i] / 100., raw = load / (ac[i] * 10.), strong = ac[i] * 10. * Math.max(1, MARGIN * (note ? raw : wasP[i]));
                 double tight = load / strong, lean = 0, side = 0;
                 double grain = a[i] / 100. / many[i];
                 for (int k = 0; k < 4; k++) {
@@ -612,12 +697,12 @@ final class Stand {
                 if (note) {
                     for (int e = from; e < to; e++) if (here[order[e]] && find(order[e]) == i) {
                         leant[order[e]] = (float) lean;
-                        pressed[order[e]] = (float) tight;
+                        pressed[order[e]] = (float) raw;
                     }
                 } else if (noteUsual) {
                     for (int e = from; e < to; e++) if (here[order[e]] && find(order[e]) == i) usualOut[order[e]] = (float) side;
                 } else {
-                    if (!(lean > Math.max(1, MARGIN * was[i]) || tight > Math.max(1, MARGIN * wasP[i]) || side > Math.max(1, MARGIN * wasU[i]))) continue;
+                    if (!(lean > Math.max(1, MARGIN * was[i]) || tight > 1 || side > Math.max(1, MARGIN * wasU[i]))) continue;
                     bad = mark(bad, ++c, i);
                     floor = mark(floor, c, l);
                 }
@@ -802,7 +887,7 @@ final class Stand {
                 // both, or a floor that rubble broke would not land on the next one
                 again = sag() > 0 | rubble() > 0;
             } while (again);
-            if (!foot || hang(false) == 0 && tip(null, 0, (Push) null) == 0) return;
+            if (!foot || joints() == 0 && tip(null, 0, (Push) null) == 0) return;
         }
     }
 

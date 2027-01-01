@@ -1,0 +1,158 @@
+package ua.zentix.destruction.law;
+
+import air.Room;
+import front.OneFront;
+import ua.zentix.base.api.Shock;
+
+import java.util.*;
+
+/**
+ * Front, air and solid together, as the foundation has them: the front (#1668) brings every face its first blow, the air (#1672) has all the heat and presses from then on, the front being an advance that its suction takes back; each
+ * wall is asked by {@link Break} with the push it has had so far, goes when it has had too much, lets the air through and takes its motion from it; and what is then left is asked by {@link Stand}. Air is worked only where a roof or
+ * walls shut the charge in.
+ */
+public final class Joined {
+    private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    static final double HEAT = 4.6e6, AFTER = 10.4e6, CALM = 300, LOW = -.9 * 101325;
+    final Town t;
+    final int[] c;
+    final double kg;
+    final Stand s;
+    final boolean[] broken;
+    final Stand.Push px, pz;
+    /** Sums beside it: J given, J paid for what flies, J and kg the air had and has. */
+    double given, paid, before, after, kgBefore, kgAfter, end;
+    int byFront;
+
+    Joined(Town t, Stand s, int[] charge, double kg, double fine) {
+        this.t = t; this.s = s; c = charge; this.kg = kg;
+        int n = s.n;
+        broken = new boolean[n];
+        px = new Stand.Push(n, true, true);
+        pz = new Stand.Push(n, false, true);
+        int[] lo = {999, 999}, hi = {-999, 0, -999};
+        int[] tops = new int[1 << 16];
+        Arrays.fill(tops, -1);
+        for (int i = 0; i < n; i++) {
+            lo[0] = Math.min(lo[0], s.x[i]); lo[1] = Math.min(lo[1], s.z[i]);
+            hi[0] = Math.max(hi[0], s.x[i]); hi[1] = Math.max(hi[1], s.y[i]); hi[2] = Math.max(hi[2], s.z[i]);
+            int k = s.x[i] + 128 << 8 | s.z[i] + 128;
+            tops[k] = Math.max(tops[k], s.y[i]);
+        }
+        OneFront.Wave wave = OneFront.Wave.tnt(kg);
+        OneFront.Land land = new OneFront.Land() {
+            public Stuff at(int x, int y, int z) { return t.at(x + c[0], y + c[1], z + c[2]); }
+            public int top(int x, int z) { x += c[0]; z += c[2]; return -c[1] + (Math.abs(x) < 128 && Math.abs(z) < 128 ? tops[x + 128 << 8 | z + 128] : -1); }
+            public int low() { return -4 - c[1]; }
+            public int high() { return hi[1] + 1 - c[1]; }
+        };
+        OneFront front = new OneFront(land, 0, 0, 0, wave, 60);
+        TreeMap<Double, TreeSet<Integer>> due = new TreeMap<>();
+        front.field((x, y, z, r) -> { int i = s.at(x + c[0], y + c[1], z + c[2]); if (i >= 0) due.computeIfAbsent(whole(arrives(wave, r), 1e6), q -> new TreeSet<>()).add(i); });
+        double[] peak = new double[6 * n], lasts = new double[6 * n], comes = new double[6 * n], had = new double[6 * n], most = new double[6 * n], owed = new double[6 * n], asked = new double[6 * n];
+        double last = 0;
+        for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) {
+            int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2];
+            if (t.at(x, y, z).solid() || y < 0) continue;
+            double dx = x - c[0], dy = y - c[1], dz = z - c[2], r = Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), p = wave.peak(r) * front.share(x - c[0], y - c[1], z - c[2], false), im = wave.impulse(r) * front.share(x - c[0], y - c[1], z - c[2], true);
+            if (p < 100) continue;
+            double cos = Math.max(0, -(dx * D[k][0] + dy * D[k][1] + dz * D[k][2]) / r);
+            int o = 6 * i + k;
+            peak[o] = Math.rint(Break.onFace(p, cos));
+            lasts[o] = Math.E * whole(im / p, 1e6);
+            comes[o] = whole(arrives(wave, r), 1e6);
+            last = Math.max(last, comes[o] + lasts[o]);
+        }
+        // shut in: something over it, or walls on most sides within a few blocks
+        boolean roof = false;
+        for (int y = c[1] + 1; y <= hi[1]; y++) roof |= t.at(c[0], y, c[2]).solid();
+        Room air = roof ? new Room(this::solid, c, lo[0] - 3, -1, lo[1] - 3, hi[0] + 4, hi[1] + 4, hi[2] + 4) : null;
+        double burns = 0;
+        if (air != null) {
+            before = air.before; kgBefore = air.mass();
+            air.give(c[0] + .5, c[1] + .5, c[2] + .5, .6, kg * HEAT, kg);
+            given = kg * HEAT;
+            int wide = 1;
+            for (int k = 0; k < 6; k += 2) { int l = 1; for (int q = k; q < k + 2; q++) for (int m = 1; m < 24 && !t.at(c[0] + m * D[q][0], c[1] + m * D[q][1], c[2] + m * D[q][2]).solid() && c[1] + m * D[q][1] >= 0; m++) l++; wide = Math.max(wide, l); }
+            burns = 4.5 * Math.min(wide, 12) / 450;
+        }
+        int[] node = new int[6 * n];
+        faces(node, air);
+        double now = 0;
+        while (now < 4) {
+            double h = fine * (now < .03 ? 2e-4 : now < .3 ? 1e-3 : 4e-3), top = 0;
+            boolean change = false;
+            while (!due.isEmpty() && due.firstKey() <= now) for (int i : due.pollFirstEntry().getValue()) if (!broken[i]) { goes(i, air); byFront++; change = true; }
+            for (int i = 0; i < n; i++) if (!broken[i]) for (int k = 0; k < 6; k++) {
+                int o = 6 * i + k;
+                if (node[o] == -2) continue;
+                double g = air == null ? 0 : whole(air.over(node[o]), 1), p = g, u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o];
+                if (u >= 0 && u < 1) { p = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (p - g) * h; }
+                else if (u >= 1 && u < 12) p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
+                top = Math.max(top, Math.abs(p));
+                if (p <= 0) continue;
+                had[o] += p * h;
+                most[o] = Math.max(most[o], p);
+                // asked again when it has had a thirtieth more
+                if (had[o] < asked[o] * 1.03 || most[o] < 300) continue;
+                asked[o] = had[o];
+                long a = Break.press(t, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1);
+                if (Break.breaks(a)) { goes(i, air, Break.speed(a), node[o]); change = true; break; }
+            }
+            if (change && air != null) { air.anew(this::solid); faces(node, air); }
+            if (air != null) {
+                if (now < burns) given += air.burn(kg * AFTER * Math.min(h, burns - now) / burns);
+                air.on(h);
+            }
+            now += h;
+            if (now > last && now > burns && top < CALM) break;
+        }
+        end = now;
+        if (air != null) { after = air.energy(); before += air.came; kgAfter = air.mass(); kgBefore += air.came * .4 / 101325 * 101325 / (287 * 288.15); }
+        for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) if (had[6 * i + k] > 0 && k / 2 != 1) {
+            double m = most[6 * i + k], im = had[6 * i + k];
+            if (broken[i]) { double b = Blast.bore(t, s.x[i], s.y[i], s.z[i], m, im, k ^ 1); m *= b; im *= b; }
+            Stand.Push to = k < 2 ? px : pz;
+            to.force[i] += (k & 1) == 0 ? -Math.round(m) : Math.round(m);
+            to.blow[i] += (k & 1) == 0 ? -Math.round(im) : Math.round(im);
+        }
+    }
+
+    private void goes(int i, Room air) { goes(i, air, 0, -1); }
+    private void goes(int i, Room air, double speed, int from) {
+        broken[i] = true;
+        if (air == null || speed <= 0) return;
+        double j = .5 * s.stuff[i].mass() * speed * speed;
+        air.pays(from, j);
+        paid += j;
+    }
+    private static double whole(double v, double of) { return Math.rint(v * of) / of; }
+    private boolean solid(int x, int y, int z) { if (y < 0) return true; int i = s.at(x, y, z); return i >= 0 && !broken[i] && s.stuff[i].solid(); }
+    private void faces(int[] node, Room air) { for (int i = 0; i < s.n; i++) for (int k = 0; k < 6; k++) { int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2]; node[6 * i + k] = broken[i] || solid(x, y, z) ? -2 : air == null ? -1 : air.at(x, y, z); } }
+    private static double arrives(OneFront.Wave w, double r) { double s = 0; for (double x = .05; x < r; x += .1) s += .1 / Shock.front(w.peak(x)); return s; }
+
+    public static Collection<int[]> lost(Town t, List<int[]> at, int[] take, int[] charge, double kg, double g, double fine) {
+        if (charge == null || take != null) return Door.lost(t, at, take, charge, kg, g, fine);
+        int[][] b = Run.columns(at);
+        Stand s = new Stand(t, b[0], b[1], b[2]);
+        Joined j = new Joined(t, s, charge, kg, fine);
+        s.blow(j.broken, j.px, j.pz);
+        List<int[]> l = new ArrayList<>();
+        for (int i = 0; i < s.n; i++) if (!s.here[i]) l.add(new int[]{s.x[i], s.y[i], s.z[i]});
+        return l;
+    }
+
+    public static void main(String[] a) {
+        for (Object[] h : Home.OF) for (double kg : new double[]{1, 4, 19}) {
+            Town t = (Town) h[1];
+            int[][] b = Run.columns(Trial.blocks(t));
+            Stand s = new Stand(t, b[0], b[1], b[2]);
+            long z = System.nanoTime();
+            Joined j = new Joined(t, s, new int[]{4, 1, 5}, kg, 1);
+            double one = (System.nanoTime() - z) / 1e9;
+            int by = 0; for (boolean q : j.broken) if (q) by++;
+            s.blow(j.broken, j.px, j.pz);
+            System.out.printf(Locale.ROOT, "%-8s %4.0f kg: front breaks %d, front and gas %d, lost %d of %d, in the other half %d; %.2f s of play in %.2f s; heat given %.3f MJ, of it thrown %.3f; what is missing %.1e of it, of the air's weight %.1e%n", h[0], kg, j.byFront, by, s.lost(), s.n, java.util.stream.IntStream.range(0, s.n).filter(i -> !s.here[i] && s.x[i] > 8).count(), j.end, one, j.given / 1e6, j.paid / 1e6, (j.before + j.given - j.paid - j.after) / j.given, (j.kgBefore + kg - j.kgAfter) / j.kgBefore);
+        }
+    }
+}
