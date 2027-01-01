@@ -79,7 +79,7 @@ public final class Joined {
         faces(node, air);
         double now = 0;
         while (now < 4) {
-            double h = fine * (now < .03 ? 2e-4 : now < .3 ? 1e-3 : 4e-3), top = 0;
+            double h = fine * (now < .03 ? 1e-4 : now < .3 ? 5e-4 : 2e-3), top = 0;
             boolean change = false;
             while (!due.isEmpty() && due.firstKey() <= now) for (int i : due.pollFirstEntry().getValue()) if (!broken[i]) { goes(i, air); byFront++; change = true; }
             for (int i = 0; i < n; i++) if (!broken[i]) for (int k = 0; k < 6; k++) {
@@ -92,11 +92,11 @@ public final class Joined {
                 if (p <= 0) continue;
                 had[o] += p * h;
                 most[o] = Math.max(most[o], p);
-                // asked again when it has had a thirtieth more
-                if (had[o] < asked[o] * 1.03 || most[o] < 300) continue;
-                asked[o] = had[o];
+                // far from its limit it is asked again when it has had a tenth more; near it at every step, for the moment it goes lets the air out
+                if (most[o] < 300 || had[o] < asked[o]) continue;
                 long a = Break.press(t, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1);
                 if (Break.breaks(a)) { goes(i, air, Break.speed(a), node[o]); change = true; break; }
+                asked[o] = Break.strain(a) < .4 ? 1.1 * had[o] : 0;
             }
             if (change && air != null) { air.anew(this::solid); faces(node, air); }
             if (air != null) {
