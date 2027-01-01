@@ -55,6 +55,7 @@ final class Jobs {
     private Set<Long> beside(Job j) {
         Set<Long> s = new TreeSet<>();
         for (long c : j.own) for (Mail m : of.mail(c, j.tick)) for (long d : m.chunks()) if (!j.own.contains(d)) s.add(d);
+        if (of.together) for (long c : of.open().getOrDefault(j.tick, Map.of()).keySet()) if (!j.own.contains(c) && of.wait.settled(c, j.tick)) s.add(c);
         return s;
     }
 

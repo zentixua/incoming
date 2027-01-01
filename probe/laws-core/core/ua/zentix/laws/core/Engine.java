@@ -43,6 +43,8 @@ public final class Engine {
     public Random chance;
     /** For the trial, the worst order there is: of all that may be done always the latest. */
     public boolean latest;
+    /** For the trial: all that is settled of a tick is one step, for what else a step holds must not matter to anybody. */
+    public boolean together;
 
     public Engine(Laws laws) { this(laws, Wait.Rule.ALL); }
     public Engine(Laws laws, Wait.Rule rule) { this.laws = laws; wait = new Wait(laws, rule); }

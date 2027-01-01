@@ -23,7 +23,7 @@ public final class Journal {
     public final Engine engine;
     public final Unsaved unsaved = new Unsaved();
     private long line;
-    /** Lines heard since the last tick was over, when the log has been played again. */
+    /** Lines heard since the last tick was over: what the world has said of the tick it was in when it stopped, and need not say again. */
     public int open;
     /** Bytes written to the log, and the last record's. */
     public long logged, recorded;
@@ -36,6 +36,7 @@ public final class Journal {
         if (r != null) Bytes.from(Bytes.unpacked(r), i -> {
             if (i.readInt() != VERSION) throw new IOException("a record of a later version: it stays as it is, and nothing of it runs");
             line = i.readLong();
+            open = i.readInt();
             unsaved.read(i);
             engine.read(i);
             return null;
@@ -57,9 +58,7 @@ public final class Journal {
                 if (number <= line) continue;
                 line = number;
                 Line l = Bytes.from(b, d -> Line.read(laws, d));
-                open = l instanceof Line.Tick ? 0 : open + 1;
-                unsaved.hear(l);
-                engine.hear(l);
+                take(l);
             } catch (IOException e) { throw new UncheckedIOException(e); }
         }
     }
@@ -74,6 +73,11 @@ public final class Journal {
         line++;
         disk.add(Bytes.of(o -> { o.writeInt(b.length); o.writeInt(sum(f, 0, f.length)); o.write(f); }));
         logged += f.length + 8;
+        take(l);
+    }
+
+    private void take(Line l) {
+        open = l instanceof Line.Tick ? 0 : open + 1;
         unsaved.hear(l);
         engine.hear(l);
     }
@@ -84,7 +88,7 @@ public final class Journal {
     /** All that runs, whole. */
     public void record() {
         if (engine.idle()) unsaved.tidy();
-        byte[] b = Bytes.packed(Bytes.of(o -> { o.writeInt(VERSION); o.writeLong(line); unsaved.write(o); engine.write(o); }));
+        byte[] b = Bytes.packed(Bytes.of(o -> { o.writeInt(VERSION); o.writeLong(line); o.writeInt(open); unsaved.write(o); engine.write(o); }));
         recorded = b.length;
         disk.replace("record", b);
         disk.replace("log", new byte[0]);

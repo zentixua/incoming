@@ -91,6 +91,8 @@ final class Buildings {
             if (!firm.addAll(s.kept(by.keySet(), goes))) break;
         }
         own = new HashSet<>(now);
+        // of this building alone: what else is in the step is chance
+        throwsAt = now.stream().flatMap(a -> h.on.getOrDefault(a, List.of()).stream()).mapToDouble(Hits.Hit::throwsAt).max().orElse(0);
         boolean[] after = before.clone();
         for (int k = 0; k < of.length; k++) { int i = of[k]; boolean t = takes(at[i], before[i], h); if (w.goes()[k] == 0 && !t) continue; after[i] = true; goes(deed, at[i], t, w, k, h); }
         pushed(h, now);
@@ -139,7 +141,7 @@ final class Buildings {
         }
         Write.Piece p = s.take(deed, at, mg);
         s.move(deed, Holder.BLOCKS, Holder.PIECES, Holder.KG, mg);
-        double vx = w.vx()[k] / 20, vy = w.vy()[k] / 20, vz = w.vz()[k] / 20, v = Math.sqrt(vx * vx + vy * vy + vz * vz), most = Math.min(Here.FASTEST, h.throwsAt), by = v > most ? most / v : 1;
+        double vx = w.vx()[k] / 20, vy = w.vy()[k] / 20, vz = w.vz()[k] / 20, v = Math.sqrt(vx * vx + vy * vy + vz * vz), most = Math.min(Here.FASTEST, throwsAt), by = v > most ? most / v : 1;
         Fly f = new Fly(deed, p, c, mg, .5, .5, .5, vx * by, vy * by, vz * by, v > 0 || !over(at));
         Pieces.gets(s, f, 0, 0, 0, Holder.SKY, Holder.GROUND);
         s.send(1, f);
@@ -148,6 +150,7 @@ final class Buildings {
     /** Whether its own building is under it: what it breaks there the solid has said already. */
     private boolean over(long at) { for (int y = At.y(at) - 1; y >= 0; y--) if (s.at(At.x(at), y, At.z(at)) != Matter.AIR) return own.contains(At.of(At.x(at), y, At.z(at))); return false; }
     private Set<Long> own = Set.of();
+    private double throwsAt;
 
     /** What the front pushed on faces has gone into the ground, and from there into the pieces that flew. */
     private void pushed(Hits h, List<Long> now) {

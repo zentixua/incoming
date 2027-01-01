@@ -8,11 +8,19 @@ import java.util.*;
 /**
  * Stops and kills. An orderly stop saves every chunk and the record and goes on in a new engine. A kill takes the power before any one write of the disk: what the game and the engine had in memory is gone, and of what was added to the log and not made sure any
  * first part may be there. Then both begin again from the disk and go on to the end, which has to be the one of the run nobody stopped.
- * Args: stop | kill | each | lax | bare, scenes from, to, how many a scene (each: one run of a scene is cut before every one of its writes, parts of parts).
+ * Args: stop | kill | each | lax | bare, scenes from, to, how many a scene (each: one run of a scene is cut before every one of its writes; then: parts, which part). one, scene, write, seed: all that is different in that run.
  */
 final class Cuts {
     public static void main(String[] a) {
         int from = Integer.parseInt(a[1]), to = Integer.parseInt(a[2]), many = Integer.parseInt(a[3]), part = a.length > 4 ? Integer.parseInt(a[4]) : 0;
+        if (a[0].equals("one")) {
+            Scene s = Scene.of(from, 0, 0);
+            Runs.End want = Runs.end(Runs.settle(s)), e = Runs.end(run(s, 5, to, many, "each"));
+            Set<String> k = new TreeSet<>(Comparator.<String>comparingInt(q -> Integer.parseInt(q.substring(0, q.indexOf(' ')))).thenComparing(q -> q));
+            k.addAll(want.history().keySet()); k.addAll(e.history().keySet());
+            for (String q : k) if (!Objects.equals(want.history().get(q), e.history().get(q))) System.out.println(q + ": " + e.history().get(q) + ", plain " + want.history().get(q));
+            return;
+        }
         int runs = 0, good = 0, lost = 0, twice = 0, broke = 0, off = 0;
         long redone = 0;
         String first = "";
