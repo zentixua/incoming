@@ -1,0 +1,68 @@
+
+## WES shot 46, side tunnel (two ways out), tunnel 1 block wide: 16.4 kg TNT, charge 1.41 blocks before the mouth
+
+### Peak, kPa
+| Point | Published | Mod | Mod / published | Core | Core / published |
+|---|---:|---:|---:|---:|---:|
+| 1, before the corner, 0.76 m | 850.0 | 348.6 | 0.41 ✗ | 440.9 | 0.52 ✗ |
+| 2, before the corner, 0.76 m | 850.0 | 348.6 | 0.41 ✗ | 440.9 | 0.52 ✗ |
+| 3, before the corner, 1.07 m | 730.0 | 202.7 | 0.28 ✗ | 361.6 | 0.50 ✗ |
+| 4, before the corner, 1.07 m | 510.0 | 202.7 | 0.40 ✗ | 361.6 | 0.71 |
+| 5, straight on, 2.29 m | 310.0 | 136.9 | 0.44 ✗ | 151.2 | 0.49 ✗ |
+| 6, straight on, 2.29 m | 440.0 | 136.9 | 0.31 ✗ | 151.2 | 0.34 ✗ |
+| 8, straight on, 2.59 m | 330.0 | 136.9 | 0.41 ✗ | 136.6 | 0.41 ✗ |
+| 9, round the corner, 0.61 m | 290.0 | 25.89 | 0.09 ✗ | 123.2 | 0.42 ✗ |
+| 10, round the corner, 0.61 m | 230.0 | 25.89 | 0.11 ✗ | 123.2 | 0.54 ✗ |
+| 11, round the corner, 0.91 m | 240.0 | 25.89 | 0.11 ✗ | 110.3 | 0.46 ✗ |
+| 12, round the corner, 0.91 m | 210.0 | 25.89 | 0.12 ✗ | 110.3 | 0.53 ✗ |
+| 13, round the corner, 1.68 m | 150.0 | 25.89 | 0.17 ✗ | 86.86 | 0.58 ✗ |
+| 14, round the corner, 1.68 m | 150.0 | 25.89 | 0.17 ✗ | 86.86 | 0.58 ✗ |
+
+Within 1.5: mod 0 of 13 (0.09 to 0.44 times), core 1 of 13 (0.34 to 0.71 times).
+
+### Impulse of the first pulse, kPa ms, at the scale of the test
+| Point | Published | Mod | Mod / published | Core | Core / published |
+|---|---:|---:|---:|---:|---:|
+| 1, before the corner, 0.76 m | 280.0 | 961.7 | 3.43 ✗ | 473.0 | 1.69 ✗ |
+| 2, before the corner, 0.76 m | 310.0 | 961.7 | 3.10 ✗ | 473.0 | 1.53 ✗ |
+| 3, before the corner, 1.07 m | 340.0 | 961.7 | 2.83 ✗ | 446.1 | 1.31 |
+| 4, before the corner, 1.07 m | 270.0 | 961.7 | 3.56 ✗ | 446.1 | 1.65 ✗ |
+| 5, straight on, 2.29 m | 320.0 | 961.7 | 3.01 ✗ | 280.2 | 0.88 |
+| 6, straight on, 2.29 m | 350.0 | 961.7 | 2.75 ✗ | 280.2 | 0.80 |
+| 8, straight on, 2.59 m | 310.0 | 961.7 | 3.10 ✗ | 274.0 | 0.88 |
+| 9, round the corner, 0.61 m | 170.0 | 542.2 | 3.19 ✗ | 223.6 | 1.32 |
+| 10, round the corner, 0.61 m | 150.0 | 542.2 | 3.61 ✗ | 223.6 | 1.49 |
+| 11, round the corner, 0.91 m | 160.0 | 542.2 | 3.39 ✗ | 219.3 | 1.37 |
+| 12, round the corner, 0.91 m | 160.0 | 542.2 | 3.39 ✗ | 219.3 | 1.37 |
+| 13, round the corner, 1.68 m | 170.0 | 542.2 | 3.19 ✗ | 210.1 | 1.24 |
+| 14, round the corner, 1.68 m | 170.0 | 542.2 | 3.19 ✗ | 210.1 | 1.24 |
+
+Within 1.5: mod 0 of 13 (2.75 to 3.61 times), core 10 of 13 (0.80 to 1.69 times).
+
+### Arrival, ms, at the scale of the test
+| Point | Published | Mod | Mod / published | Core | Core / published |
+|---|---:|---:|---:|---:|---:|
+| 1, before the corner, 0.76 m | 0.7200 | 0.8989 | 1.25 | 0.5286 | 0.73 |
+| 2, before the corner, 0.76 m | 0.7200 | 0.8989 | 1.25 | 0.5286 | 0.73 |
+| 3, before the corner, 1.07 m | 1.020 | 1.395 | 1.37 | 0.8715 | 0.85 |
+| 4, before the corner, 1.07 m | 1.000 | 1.395 | 1.40 | 0.8715 | 0.87 |
+| 5, straight on, 2.29 m | 2.500 | 3.771 | 1.51 ✗ | 2.572 | 1.03 |
+| 6, straight on, 2.29 m | 2.500 | 3.771 | 1.51 ✗ | 2.572 | 1.03 |
+| 8, straight on, 2.59 m | 3.000 | 4.514 | 1.50 ✗ | 3.100 | 1.03 |
+| 9, round the corner, 0.61 m | 2.550 | 2.585 | 1.01 | 2.557 | 1.00 |
+| 10, round the corner, 0.61 m | 2.520 | 2.585 | 1.03 | 2.557 | 1.01 |
+| 11, round the corner, 0.91 m | 3.180 | 2.828 | 0.89 | 2.829 | 0.89 |
+| 12, round the corner, 0.91 m | 3.070 | 2.828 | 0.92 | 2.829 | 0.92 |
+| 13, round the corner, 1.68 m | 4.620 | 3.786 | 0.82 | 4.886 | 1.06 |
+| 14, round the corner, 1.68 m | 4.620 | 3.786 | 0.82 | 4.886 | 1.06 |
+
+Within 1.5: mod 10 of 13 (0.82 to 1.51 times), core 13 of 13 (0.73 to 1.06 times).
+
+Parts, kPa and kPa ms (mod: wave peak, wave impulse, gas peak, gas impulse; core: front peak, front impulse, air peak):
+  gauge 1: mod 348.6 71.8 136.9 961.7; core 348.6 71.8 440.9
+  gauge 3: mod 202.7 62.3 136.9 961.7; core 202.7 62.3 361.6
+  gauge 5: mod 57.1 39.1 136.9 961.7; core 47.0 27.6 151.2
+  gauge 7: mod 45.4 35.2 136.9 961.7; core 37.4 24.8 136.6
+  gauge 9: mod 17.5 9.5 25.9 542.2; core 29.8 18.7 123.2
+  gauge 11: mod 4.7 2.7 25.9 542.2; core 16.2 13.1 110.3
+  gauge 13: mod 0.2 0.2 25.9 542.2; core 3.3 5.7 86.9
