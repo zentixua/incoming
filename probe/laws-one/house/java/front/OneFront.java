@@ -484,7 +484,10 @@ public final class OneFront {
                 round(m, false, (float) (SPREAD_PEAK * len / s));
                 if (!peakOnly) round(m, true, (float) (SPREAD_IMPULSE * len / s));
             }
+            // all four sides as the wave came to them, then what of them breaks, then that it is gone: a corner lies before the next side's first block, and which side is called first must not show
+            for (int k = 0; k < 4; k++) if (faces[k].there) lay(faces[k]);
             for (int k = 0; k < 4; k++) if (faces[k].there) finish(faces[k], m, out, core, breaks);
+            settle();
             for (int sign = -1; sign <= 1; sign += 2) {
                 if (sign * m < y0 || sign * m > y1) continue;
                 Face f = faces[4];
@@ -496,7 +499,9 @@ public final class OneFront {
                     spread(f, f.v, (float) (SPREAD_PEAK * len / s));
                     if (!peakOnly) spread(f, f.w, (float) (SPREAD_IMPULSE * len / s));
                 }
+                lay(f);
                 finish(f, m, out, core, breaks);
+                settle();
             }
         }
 
@@ -709,6 +714,38 @@ public final class OneFront {
             f.even = even;
         }
 
+        private void lay(Face f) {
+            for (int q = 0; q < f.nb * f.nc; q++) {
+                int o = f.at[q];
+                if (done[o] == 1) continue;
+                done[o] = 2;
+                open[o] = f.a[q];
+                peak[o] = f.v[q] * f.a[q];
+                late[o] = f.w[q] * f.a[q];
+            }
+        }
+
+        private int[] which = new int[64];
+        private float[] gets = new float[128];
+        private int many;
+        private void later(int o, float p, float l) {
+            if (many == which.length) {
+                which = Arrays.copyOf(which, 2 * many);
+                gets = Arrays.copyOf(gets, 4 * many);
+            }
+            which[many] = o;
+            gets[2 * many] = p;
+            gets[2 * many++ + 1] = l;
+        }
+        private void settle() {
+            for (int k = 0; k < many; k++) {
+                open[which[k]] = 1;
+                peak[which[k]] = gets[2 * k];
+                late[which[k]] = gets[2 * k + 1];
+            }
+            many = 0;
+        }
+
         private void finish(Face f, int m, Out out, int [] core, boolean breaks) {
             int axis = f.axis, sign = f.sign, b = f.b, b0 = f.b0, b1 = f.b1, c = f.c, c0 = f.c0, c1 = f.c1, nb = f.nb, sa = stride(axis);
             float[] v = f.v, w = f.w, a = f.a;
@@ -716,8 +753,6 @@ public final class OneFront {
             for (int j = c0, q = 0; j <= c1; j++) for (int i = b0; i <= b1; i++, q++) {
                 int o = at[q];
                 if (done[o] == 1) continue;
-                done[o] = 2;
-                open[o] = a[q];
                 float p = v[q], l = w[q];
                 if (a[q] >= 1) {
                     if (what != null && what[o] != Stuff.AIR) {
@@ -726,20 +761,13 @@ public final class OneFront {
                         double cover = what[o].cover();
                         if (breaks && p > DARK) {
                             long ans = strike(o, x, y, z, root(p, false), root(l, true), 0, out, core);
-                            peak[o] = p * raise(Break.peakShare(ans), false);
-                            late[o] = l * raise(Break.impulseShare(ans), true);
+                            later(o, p * raise(Break.peakShare(ans), false), l * raise(Break.impulseShare(ans), true));
                         } else {
-                            peak[o] = p * raise(1 - cover, false);
-                            late[o] = l * raise(1 - cover, true);
+                            later(o, p * raise(1 - cover, false), l * raise(1 - cover, true));
                         }
-                    } else {
-                        peak[o] = p;
-                        late[o] = l;
                     }
                     continue;
                 }
-                peak[o] = p * a[q];
-                late[o] = l * a[q];
                 if (!breaks) continue;
                 int x = axis == 0 ? sign * m : c == 0 ? j : i, y = axis == 1 ? sign * m : i, z = axis == 2 ? sign * m : axis == 0 ? j : i;
                 if (what != null) {
@@ -774,9 +802,7 @@ public final class OneFront {
                     if (p <= DARK) continue;
                     long ans = strike(o, x, y, z, root(p, false), root(l, true), bestSide, out, core);
                     if (Break.breaks(ans)) {
-                        open[o] = 1;
-                        peak[o] = p * raise(Break.peakShare(ans), false);
-                        late[o] = l * raise(Break.impulseShare(ans), true);
+                        later(o, p * raise(Break.peakShare(ans), false), l * raise(Break.impulseShare(ans), true));
                     }
                 } else if (p > DARK && solid(x, y, z, axis)) {
                     // what blocks a large cell gives way or not as one block of it does
@@ -784,9 +810,7 @@ public final class OneFront {
                     of.asked++;
                     long ans = Break.ask(of.land, sx_, sy_, sz_, of.wave.peak(d) * root(p, false), of.wave.impulse(d) * root(l, true), x * s / d, y * s / d, z * s / d);
                     if (Break.breaks(ans)) {
-                        peak[o] += p * (1 - a[q]) * raise(Break.peakShare(ans), false);
-                        late[o] += l * (1 - a[q]) * raise(Break.impulseShare(ans), true);
-                        open[o] = 1;
+                        later(o, peak[o] + p * (1 - a[q]) * raise(Break.peakShare(ans), false), late[o] + l * (1 - a[q]) * raise(Break.impulseShare(ans), true));
                     }
                 }
             }
@@ -804,8 +828,13 @@ public final class OneFront {
         private void spread(Face f, float[] u, float k) {
             int nb = f.nb, nc = f.nc;
             float[] a = f.a;
+            // one way and then the other, and the other way about: the mean of both, or a house turned by a quarter is lit otherwise
+            float[] w = Arrays.copyOf(u, nb * nc);
             for (int j = 0; j < nc; j++) line(a, u, j * nb, 1, nb, k);
             for (int i = 0; i < nb; i++) line(a, u, i, nb, nc, k);
+            for (int i = 0; i < nb; i++) line(a, w, i, nb, nc, k);
+            for (int j = 0; j < nc; j++) line(a, w, j * nb, 1, nb, k);
+            for (int q = 0; q < nb * nc; q++) u[q] = .5f * (u[q] + w[q]);
         }
 
         /** Thomas' way through one line. */

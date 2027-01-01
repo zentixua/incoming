@@ -47,8 +47,8 @@ public final class Joined {
             public int high() { return hi[1] + 1 - c[1]; }
         };
         OneFront front = new OneFront(land, 0, 0, 0, wave, 60);
-        TreeMap<Double, TreeSet<Integer>> due = new TreeMap<>();
-        front.field((x, y, z, r) -> { int i = s.at(x + c[0], y + c[1], z + c[2]); if (i >= 0) due.computeIfAbsent(whole(arrives(wave, r), 1e6), q -> new TreeSet<>()).add(i); });
+// what the front takes on its way says only how much of it goes on; whether a wall is lost is asked once, here, by all the push it has had
+        front.field((x, y, z, r) -> { if (s.at(x + c[0], y + c[1], z + c[2]) >= 0) byFront++; });
         double[] peak = new double[6 * n], lasts = new double[6 * n], comes = new double[6 * n], had = new double[6 * n], most = new double[6 * n], owed = new double[6 * n], asked = new double[6 * n];
         double last = 0;
         for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) {
@@ -83,7 +83,6 @@ public final class Joined {
         while (now < 4) {
             double h = fine * (now < .03 ? 5e-5 : now < .3 ? 2.5e-4 : 1e-3), top = 0;
             boolean change = false;
-            while (!due.isEmpty() && due.firstKey() <= now) for (int i : due.pollFirstEntry().getValue()) if (!given0[i]) { given0[i] = true; byFront++; }
             for (int i = 0; i < n; i++) if (!broken[i]) { double flies = 0, hard = 0; int sides = 0; for (int k = 0; k < 6; k++) {
                 int o = 6 * i + k;
                 if (node[o] == -2) continue;
@@ -162,7 +161,7 @@ public final class Joined {
             double one = (System.nanoTime() - z) / 1e9;
             int by = 0; for (boolean q : j.broken) if (q) by++;
             s.blow(j.broken, j.px, j.pz);
-            System.out.printf(Locale.ROOT, "%-8s %4.0f kg: front breaks %d, front and gas %d, lost %d of %d, in the other half %d; %.2f s of play in %.2f s; heat given %.3f MJ, of it thrown %.3f; what is missing %.1e of it, of the air's weight %.1e%n", h[0], kg, j.byFront, by, s.lost(), s.n, java.util.stream.IntStream.range(0, s.n).filter(i -> !s.here[i] && s.x[i] > 8).count(), j.end, one, j.given / 1e6, j.paid / 1e6, (j.before + j.given - j.paid - j.after) / j.given, (j.kgBefore + kg - j.kgAfter) / j.kgBefore);
+            System.out.printf(Locale.ROOT, "%-8s %4.0f kg: the front passes %d walls, lost to push %d, lost %d of %d, in the other half %d; %.2f s of play in %.2f s; heat given %.3f MJ, of it thrown %.3f; what is missing %.1e of it, of the air's weight %.1e%n", h[0], kg, j.byFront, by, s.lost(), s.n, java.util.stream.IntStream.range(0, s.n).filter(i -> !s.here[i] && s.x[i] > 8).count(), j.end, one, j.given / 1e6, j.paid / 1e6, (j.before + j.given - j.paid - j.after) / j.given, (j.kgBefore + kg - j.kgAfter) / j.kgBefore);
         }
     }
 }
