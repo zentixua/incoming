@@ -42,17 +42,21 @@ public final class Journal {
             return null;
         });
         byte[] log = disk.read("log");
-        if (log != null) again(log);
+        if (log == null) return;
+        int whole = again(log);
+        // what a cut left half written goes, or nothing after it would ever be read
+        if (whole < log.length) disk.replace("log", Arrays.copyOf(log, whole));
     }
 
     /** Hears again every whole line that is later than the record; what a cut left half written at the end is no line. */
-    private void again(byte[] log) {
-        for (int at = 0; at + 16 <= log.length; ) {
+    private int again(byte[] log) {
+        int at = 0;
+        while (at + 16 <= log.length) {
             DataInputStream i = new DataInputStream(new ByteArrayInputStream(log, at, log.length - at));
             try {
                 int n = i.readInt(), sum = i.readInt();
                 long number = i.readLong();
-                if (n < 0 || at + 16 + n > log.length || sum(log, at + 8, n + 8) != sum) return;
+                if (n < 0 || at + 16 + n > log.length || sum(log, at + 8, n + 8) != sum) return at;
                 byte[] b = Arrays.copyOfRange(log, at + 16, at + 16 + n);
                 at += 16 + n;
                 if (number <= line) continue;
@@ -61,6 +65,7 @@ public final class Journal {
                 take(l);
             } catch (IOException e) { throw new UncheckedIOException(e); }
         }
+        return at;
     }
     private static int sum(byte[] b, int from, int n) { CRC32 c = new CRC32(); c.update(b, from, n); return (int) c.getValue(); }
 
@@ -76,8 +81,14 @@ public final class Journal {
         take(l);
     }
 
+    /** The tick is over. With nothing under way the land is let go, and that is heard like all else: who plays the log again has to come to that point before he goes on. */
+    public void tick() {
+        hear(new Line.Tick());
+        if (engine.holds()) hear(new Line.LetGo());
+    }
+
     private void take(Line l) {
-        open = l instanceof Line.Tick ? 0 : open + 1;
+        open = l instanceof Line.Tick || l instanceof Line.LetGo ? 0 : open + 1;
         unsaved.hear(l);
         engine.hear(l);
     }

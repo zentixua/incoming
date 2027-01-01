@@ -47,6 +47,13 @@ final class Buildings {
         return gone;
     }
 
+    /** These blocks' buildings belong to the step. */
+    static void own(Step s, Set<Long> blocks) {
+        Buildings b = new Buildings(s, null);
+        Set<Long> done = new HashSet<>();
+        for (long a : blocks) if (!done.contains(a) && s.at(a) != Matter.AIR) done.addAll(b.building(a));
+    }
+
     private final List<Awake> awake = new ArrayList<>();
 
     /** What hangs together with this block now, and with whatever was one building with it when that was last found. */

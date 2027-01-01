@@ -67,19 +67,20 @@ public final class Wait {
         double[] left = new double[away + 1];
         Arrays.fill(left, -1);
         PriorityQueue<Way> q = new PriorityQueue<>(Comparator.comparingDouble(w -> -w.cost));
-        for (Undone u : undone) { int p = number.getOrDefault(u.chunk, away); double r = rule == Rule.NO_LEAVE ? 1e18 : u.range; if (r > left[p]) q.add(new Way(p, left[p] = r)); }
+        // what sets out from a chunk may set out from its very edge: the next one is as near to it as its own
+        for (Undone u : undone) { int p = number.getOrDefault(u.chunk, away); double r = rule == Rule.NO_LEAVE ? 1e18 : u.range; reach(q, left, p, r); for (int n : beside[p]) reach(q, left, n, r); }
         while (!q.isEmpty()) {
             Way w = q.poll();
             if (w.cost < left[w.place]) continue;
-            double go = left[w.place] = Math.max(w.cost, stores[w.place]), then = go - open[w.place];
-            for (int n : beside[w.place]) if (then >= 0 && then > left[n]) q.add(new Way(n, left[n] = then));
+            double then = Math.max(w.cost - open[w.place], stores[w.place] > 0 ? stores[w.place] : -1);
+            for (int n : beside[w.place]) reach(q, left, n, then);
         }
 
         // and when: the tick after it is done, and from there on by the ground it has to cross; the first tick's way is in that tick already. Of two that come, the sooner and the more ground still free: too careful by a tick at most where they meet
         double[] at = new double[away + 1], free = new double[away + 1];
         Arrays.fill(at, Double.MAX_VALUE);
         PriorityQueue<Way> r = new PriorityQueue<>(Comparator.comparingDouble(Way::cost));
-        for (Undone u : undone) come(r, at, free, number.getOrDefault(u.chunk, away), (u.tick + 1) * SPEED, SPEED + u.head);
+        for (Undone u : undone) { int p = number.getOrDefault(u.chunk, away); come(r, at, free, p, (u.tick + 1) * SPEED, SPEED + u.head); for (int n : beside[p]) if (left[n] >= 0) come(r, at, free, n, (u.tick + 1) * SPEED, SPEED + u.head); }
         while (!r.isEmpty()) {
             Way w = r.poll();
             int p = w.place;
@@ -93,6 +94,7 @@ public final class Wait {
         soonest = s;
         news = Long.MAX_VALUE;
     }
+    private static void reach(PriorityQueue<Way> q, double[] left, int n, double range) { if (range >= 0 && range > left[n]) q.add(new Way(n, left[n] = range)); }
     private static long tick(double at) { return at == Double.MAX_VALUE ? Long.MAX_VALUE : (long) Math.floor(at / SPEED); }
 
     private static void come(PriorityQueue<Way> q, double[] at, double[] free, int n, double when, double ground) {

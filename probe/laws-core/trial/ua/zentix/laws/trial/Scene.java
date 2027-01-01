@@ -146,10 +146,12 @@ final class Scene {
 
     static final String[] CASES = {"walk", "walk late", "rim", "fire", "thrown", "claim", "away", "after"};
     /** Below nought by their number, the cases, and -9 the street; from nought a town. */
-    static Scene of(int k, int dx, int dz) { return k >= 0 ? town(k, dx, dz) : made(k == -9 ? "street" : CASES[-k - 1], dx, dz); }
+    static Scene of(int k, int dx, int dz) { return of(k, dx, dz, true); }
+    /** @param away whether some land is away from memory: which, goes by chunks, so a town that is moved has none */
+    static Scene of(int k, int dx, int dz, boolean away) { return k >= 0 ? town(k, dx, dz, away) : made(k == -9 ? "street" : CASES[-k - 1], dx, dz); }
 
     /** A town drawn by chance: houses, stores, charges, fires, claims, land away. */
-    static Scene town(long seed, int dx, int dz) {
+    static Scene town(long seed, int dx, int dz, boolean away) {
         Random r = new Random(seed);
         Scene s = new Scene("town " + seed);
         s.dx = dx; s.dz = dz;
@@ -172,7 +174,7 @@ final class Scene {
         }
         for (int k = 0; k < 3; k++) { int[] h = at.get(r.nextInt(at.size())); s.light(1 + r.nextInt(40), h[0], r.nextInt(3), h[1] + r.nextInt(h[3])); }
         for (int k = 0; k < 2; k++) { int x = r.nextInt(wide), z = r.nextInt(wide); s.keep(x, z, x + 7, z + 7); }
-        for (int k = 0; k < 4; k++) { int x = r.nextInt(wide), z = r.nextInt(wide); s.away(x, z, x, z); }
+        for (int k = 0; k < 4; k++) { int x = r.nextInt(wide), z = r.nextInt(wide); if (away) s.away(x, z, x, z); }
         // where a claim lies in land away the answer comes late by design: not in this comparison
         s.kept.removeIf(k -> s.away.contains(At.chunk(k)));
         for (int k = 0; k < 25; k++) s.change(1 + r.nextInt(80), r.nextInt(wide), r.nextInt(5), r.nextInt(wide), of[r.nextInt(of.length)]);

@@ -18,11 +18,14 @@ public record Write(long tick, long at, What what, Piece piece, long deed, short
         @Override public int compareTo(Piece p) { return tick != p.tick ? Long.compare(tick, p.tick) : Long.compare(at, p.at); }
     }
 
-    /** What tells it from every other. */
-    public record Key(long tick, long at, What what) {}
-    public Key key() { return new Key(tick, at, what); }
+    /** What tells it from every other: many pieces can be dropped at one place in one tick. */
+    public record Key(long tick, long at, What what, Piece piece) {
+        void write(DataOutput o) throws IOException { o.writeLong(tick); o.writeLong(at); o.writeByte(what.ordinal()); piece.write(o); }
+        static Key read(DataInput i) throws IOException { return new Key(i.readLong(), i.readLong(), What.values()[i.readByte()], Piece.read(i)); }
+    }
+    public Key key() { return new Key(tick, at, what, piece); }
 
-    @Override public int compareTo(Write w) { return tick != w.tick ? Long.compare(tick, w.tick) : at != w.at ? Long.compare(at, w.at) : what.compareTo(w.what); }
+    @Override public int compareTo(Write w) { return tick != w.tick ? Long.compare(tick, w.tick) : at != w.at ? Long.compare(at, w.at) : what != w.what ? what.compareTo(w.what) : piece.compareTo(w.piece); }
 
     void write(DataOutput o) throws IOException { o.writeLong(tick); o.writeLong(at); o.writeByte(what.ordinal()); piece.write(o); o.writeLong(deed); o.writeShort(code); o.writeLong(mg); }
     static Write read(DataInput i) throws IOException { return new Write(i.readLong(), i.readLong(), What.values()[i.readByte()], Piece.read(i), i.readLong(), i.readShort(), i.readLong()); }

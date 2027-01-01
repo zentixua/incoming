@@ -41,13 +41,13 @@ final class Trials {
         int from = Integer.parseInt(a[1]), to = Integer.parseInt(a[2]), many = a.length > 3 && !a[0].equals("control") ? Integer.parseInt(a[3]) : 0;
         if (a[0].equals("control")) { for (int t = from; t < to; t++) control(Scene.of(t, 0, 0), a[3]); return; }
         for (int t = from; t < to; t++) {
-            Scene s = Scene.of(t, 0, 0);
+            Scene s = Scene.of(t, 0, 0, !a[0].equals("moved"));
             Runs.End want = Runs.end(Runs.settle(s));
             switch (a[0]) {
                 case "order" -> { for (int k = 0; k < many; k++) say(s.name + " seed " + k, mixed(s, k, Wait.Rule.ALL, 40, 30, k % 2 == 0), want); }
                 case "together" -> { for (int k = 0; k < many; k++) { Engine e = engine(Wait.Rule.ALL, k); e.together = true; Game g = new Game(s, new Game.Ways(k, 10, 10, .05, .03, 200, false), new Here(), e, new Drive()); Runs.mixed(g, new Random(k), 30); say(s.name + " seed " + k, g, want); } }
                 case "keeping" -> { for (int k = 0; k < many; k++) say(s.name + " seed " + k, keeping(s, k, Wait.Rule.ALL), want); }
-                case "moved" -> { for (int[] d : new int[][]{{5, 11}, {-1000003, 777}}) { Scene m = Scene.of(t, d[0], d[1]); Runs.settle(m); say(s.name + " moved " + d[0], mixed(m, t & 3, Wait.Rule.ALL, 9, 9, false), want); } }
+                case "moved" -> { for (int[] d : new int[][]{{5, 11}, {-40, -40}, {-1000003, 777}}) { Scene m = Scene.of(t, d[0], d[1], false); Runs.settle(m); say(s.name + " moved " + d[0], mixed(m, t & 3, Wait.Rule.ALL, 9, 9, false), want); } }
                 case "threads" -> { for (int n : new int[]{1, 2, 4, 8}) { Engine e = engine(Wait.Rule.ALL, n); Game g = new Game(s, new Game.Ways(n, 10, 10, .05, .03, 200, false), new Here(), e, new Drive()); Runs.threads(g, n, n % 3 * 500); say(s.name + " threads " + n, g, want); } }
                 default -> throw new IllegalArgumentException(a[0]);
             }

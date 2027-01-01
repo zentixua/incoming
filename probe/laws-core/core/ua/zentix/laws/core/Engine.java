@@ -60,6 +60,7 @@ public final class Engine {
             case Line.Land l -> land(l);
             case Line.Answer(long d, long at, boolean k) -> { answers.computeIfAbsent(d, x -> new HashMap<>()).put(at, k); asked.remove(new Ask(d, at)); }
             case Line.Tick t -> { world = now; tidy(); }
+            case Line.LetGo g -> letGo();
             case Line.Wrote l -> { Write w = due.wrote(l, now); if (w != null) wrote(w, l.how(), now); }
             case Line.Saving s -> {}
         }
@@ -199,8 +200,15 @@ public final class Engine {
         while (!recent.isEmpty() && recent.peek().tick < f) recent.poll();
         for (TreeMap<Long, Boolean> m : present.values()) { Long k = m.floorKey(f); if (k != null) m.headMap(k, false).clear(); }
         told.removeIf(c -> { Page p = pages.computeIfPresent(c, (k, q) -> q.since(Page.game(Math.min(f, due.oldest(k))), laws)); return p == null || !p.told(); });
-        if (!idle()) return;
-        // with nothing under way the land is the game's alone again; what the laws keep stays, and the deed's answers with it
+    }
+
+    /** Whether there is land to be let go. */
+    synchronized boolean holds() { return idle() && !pages.isEmpty(); }
+
+    /** What the laws keep of it stays, and the deed's answers with it. */
+    private void letGo() {
+        // only when the log is played again is there anything left to do here
+        while (!idle()) if (!work()) throw new IllegalStateException("the log does not come to where it once was");
         for (Page p : pages.values()) past += p.added(laws);
         pages.clear();
         moved = true;

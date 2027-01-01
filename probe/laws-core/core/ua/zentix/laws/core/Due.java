@@ -31,9 +31,9 @@ final class Due {
     Write wrote(Line.Wrote l, long now) {
         Write.Key k = l.key();
         Write w = keys.remove(k);
-        if (k.what() != Write.What.TAKE) hand.remove(l.piece());
-        else if (l.how() == Write.How.DONE) hand.put(l.piece(), l.value());
-        else lost.put(l.piece(), now);
+        if (k.what() != Write.What.TAKE) hand.remove(k.piece());
+        else if (l.how() == Write.How.DONE) hand.put(k.piece(), l.value());
+        else lost.put(k.piece(), now);
         if (w == null) { before.put(k, new Early(l.how(), now)); return null; }
         by.computeIfPresent(At.chunk(w.at()), (c, t) -> { t.remove(w); return t.isEmpty() ? null : t; });
         return w;
@@ -54,13 +54,13 @@ final class Due {
         o.writeInt(lost.size());
         for (var e : lost.entrySet()) { e.getKey().write(o); o.writeLong(e.getValue()); }
         o.writeInt(before.size());
-        for (var e : before.entrySet()) { Write.Key k = e.getKey(); o.writeLong(k.tick()); o.writeLong(k.at()); o.writeByte(k.what().ordinal()); o.writeByte(e.getValue().how.ordinal()); o.writeLong(e.getValue().tick); }
+        for (var e : before.entrySet()) { e.getKey().write(o); o.writeByte(e.getValue().how.ordinal()); o.writeLong(e.getValue().tick); }
     }
 
     void read(DataInput i) throws IOException {
         for (int n = i.readInt(); n > 0; n--) add(Write.read(i));
         for (int n = i.readInt(); n > 0; n--) hand.put(Write.Piece.read(i), i.readLong());
         for (int n = i.readInt(); n > 0; n--) lost.put(Write.Piece.read(i), i.readLong());
-        for (int n = i.readInt(); n > 0; n--) before.put(new Write.Key(i.readLong(), i.readLong(), Write.What.values()[i.readByte()]), new Early(Write.How.values()[i.readByte()], i.readLong()));
+        for (int n = i.readInt(); n > 0; n--) before.put(Write.Key.read(i), new Early(Write.How.values()[i.readByte()], i.readLong()));
     }
 }

@@ -31,7 +31,7 @@ public final class Writer {
             long value = lays ? e.has(w) == Due.Has.HAND ? e.hand(w.piece()) : 0 : g.at(w.at());
             Write.How how = lays && e.has(w) == Due.Has.LOST ? Write.How.EMPTY : w.what() == Write.What.DROP ? Write.How.DONE : e.gameChanged(w) ? Write.How.GONE : g.keeps(w.deed(), w.at()) ? Write.How.KEPT : Write.How.DONE;
             if (how == Write.How.DONE && !lays && (short) value != w.code() || how == Write.How.DONE && w.what() == Write.What.LAY && g.at(w.at()) != 0) throw new IllegalStateException("not what stood there: " + w + ", " + value);
-            Line.Wrote l = new Line.Wrote(w.key(), w.piece(), how, value);
+            Line.Wrote l = new Line.Wrote(w.key(), how, value);
             j.hear(l);
             done.add(l);
             if (how == Write.How.DONE && w.what() != Write.What.DROP) g.set(w.at(), lays ? value : 0);

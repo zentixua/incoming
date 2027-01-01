@@ -13,7 +13,7 @@ final class Hands {
     public static void main(String[] a) {
         int runs = 0, whole = 0, hands = 0, gone = 0, kept = 0;
         for (int t = Integer.parseInt(a[0]); t < Integer.parseInt(a[1]); t++) for (int k = 0; k < Integer.parseInt(a[2]); k++) {
-            Scene s = Scene.town(t, 0, 0);
+            Scene s = Scene.town(t, 0, 0, true);
             Random r = new Random(t * 100L + k);
             s.changes.clear();
             s.gives.removeIf(g -> Here.what(g.mail()).equals("Light"));

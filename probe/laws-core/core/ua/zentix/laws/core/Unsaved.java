@@ -20,7 +20,7 @@ public final class Unsaved {
         switch (line) {
             case Line.Land(long c, long saved, byte[] whole, short[] blocks) -> { if (whole != null) of.put(c, new ArrayList<>(List.of(new Span(saved, whole, new ArrayList<>())))); }
             case Line.Set(long at, short was, long now, long saved) -> op(saved, new Op(at, now, false));
-            case Line.Wrote(Write.Key k, Write.Piece p, Write.How how, long v) -> {
+            case Line.Wrote(Write.Key k, Write.How how, long v) -> {
                 boolean lays = k.what() == Write.What.LAY || k.what() == Write.What.DROP;
                 if (how == Write.How.DONE) op(0, new Op(k.at(), lays ? v : 0, k.what() == Write.What.DROP));
                 else if (how != Write.How.EMPTY && lays) op(0, new Op(k.at(), v, true));

@@ -18,6 +18,10 @@ public final class Here implements Laws {
     public static Mail light(long deed, long at) { return new Light(deed, at); }
 
     @Override public void step(Step s) {
+        // whoever does anything to a block has the whole building it is in for himself, or another step of this tick could answer for the same block
+        Set<Long> touched = new TreeSet<>(Buildings.ORDER);
+        for (Mail m : s.mail) switch (m) { case Rest r -> touched.add(r.at()); case Light l -> touched.add(l.at()); case Bell b -> touched.add(b.at()); default -> { } }
+        Buildings.own(s, touched);
         Fires fires = new Fires(s);
         Hits hits = new Hits();
         List<Rest> rests = new ArrayList<>();
@@ -32,6 +36,8 @@ public final class Here implements Laws {
             case Bell b -> fires.bell(b, hits);
             default -> throw new IllegalStateException(m.toString());
         }
+        // who comes first to one place: by the piece, never by where in the world it is
+        lies.sort(Comparator.<Lies>comparingLong(l -> l.f().piece().tick()).thenComparing(l -> l.f().piece().at(), Buildings.ORDER));
         Pieces down = new Pieces(s, hits);
         for (Lies l : lies) down.meets(l);
         Set<Long> gone = new Buildings(s, fires).ask(hits);

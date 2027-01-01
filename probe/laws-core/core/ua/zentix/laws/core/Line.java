@@ -17,8 +17,10 @@ public sealed interface Line {
     record Answer(long deed, long at, boolean keeps) implements Line {}
     /** The tick is over: all that comes from now on is of the next. */
     record Tick() implements Line {}
+    /** Nothing was under way or unwritten, and the land was let go: it is the game's alone again, and comes anew when it is needed. */
+    record LetGo() implements Line {}
     /** A write of ours was done, or could not be. {@code value}: what was taken or laid, with its contents. */
-    record Wrote(Write.Key key, Write.Piece piece, Write.How how, long value) implements Line {}
+    record Wrote(Write.Key key, Write.How how, long value) implements Line {}
     /** The game is about to save this chunk under this time. */
     record Saving(long chunk, long time) implements Line {}
 
@@ -30,7 +32,8 @@ public sealed interface Line {
             case Land(long c, long saved, byte[] w, short[] b) -> { o.writeByte(3); o.writeLong(c); o.writeLong(saved); o.writeInt(w == null ? -1 : w.length); if (w != null) { o.write(w); Bytes.blocks(o, b); } }
             case Answer(long d, long at, boolean k) -> { o.writeByte(4); o.writeLong(d); o.writeLong(at); o.writeBoolean(k); }
             case Tick() -> o.writeByte(5);
-            case Wrote(Write.Key k, Write.Piece p, Write.How how, long v) -> { o.writeByte(6); o.writeLong(k.tick()); o.writeLong(k.at()); o.writeByte(k.what().ordinal()); p.write(o); o.writeByte(how.ordinal()); o.writeLong(v); }
+            case LetGo() -> o.writeByte(8);
+            case Wrote(Write.Key k, Write.How how, long v) -> { o.writeByte(6); k.write(o); o.writeByte(how.ordinal()); o.writeLong(v); }
             case Saving(long c, long t) -> { o.writeByte(7); o.writeLong(c); o.writeLong(t); }
         }
     }
@@ -43,8 +46,9 @@ public sealed interface Line {
             case 3 -> { long c = i.readLong(), t = i.readLong(); int n = i.readInt(); if (n < 0) yield new Land(c, t, null, null); byte[] w = new byte[n]; i.readFully(w); yield new Land(c, t, w, Bytes.blocks(i)); }
             case 4 -> new Answer(i.readLong(), i.readLong(), i.readBoolean());
             case 5 -> new Tick();
-            case 6 -> new Wrote(new Write.Key(i.readLong(), i.readLong(), Write.What.values()[i.readByte()]), Write.Piece.read(i), Write.How.values()[i.readByte()], i.readLong());
+            case 6 -> new Wrote(Write.Key.read(i), Write.How.values()[i.readByte()], i.readLong());
             case 7 -> new Saving(i.readLong(), i.readLong());
+            case 8 -> new LetGo();
             default -> throw new IOException("a line of a later version");
         };
     }

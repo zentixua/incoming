@@ -102,7 +102,7 @@ final class Game implements Writer.Game {
         return l;
     }
     private void hear(Line l) { journal.hear(l); }
-    private void note(Line.Wrote w) { long at = w.key().at(); String k = w.key().tick() + " " + (At.x(at) - scene.dx) + " " + At.y(at) + " " + (At.z(at) - scene.dz) + " " + w.key().what(), v = w.how() + " " + w.value(), was = history.put(k, v); if (was != null && !was.equals(v)) throw new IllegalStateException(k + " was " + was + " and is " + v); }
+    private void note(Line.Wrote w) { long at = w.key().at(); String k = w.key().tick() + " " + (At.x(at) - scene.dx) + " " + At.y(at) + " " + (At.z(at) - scene.dz) + " " + w.key().what() + (w.key().what() == Write.What.DROP ? " " + w.key().piece().tick() + " " + (At.x(w.key().piece().at()) - scene.dx) + " " + At.y(w.key().piece().at()) + " " + (At.z(w.key().piece().at()) - scene.dz) : ""), v = w.how() + " " + w.value(), was = history.put(k, v); if (was != null && !was.equals(v)) throw new IllegalStateException(k + " was " + was + " and is " + v); }
 
     void tick() {
         long t = engine.world() + 1;
@@ -116,7 +116,7 @@ final class Game implements Writer.Game {
         for (var c : chunks.entrySet()) if (c.getValue().here && journal.unsaved.concerns(c.getKey()) && chance.nextDouble() < ways.saves) save(c.getKey());
         if (chance.nextDouble() < ways.records) { audit(); journal.record(); }
         else if (chance.nextDouble() < ways.records) drive.flush();
-        hear(new Line.Tick());
+        journal.tick();
     }
 
     long writes;
@@ -159,7 +159,7 @@ final class Game implements Writer.Game {
     /** What happened, in short: how much came loose, was laid, lies as items; stores that went off; what burnt. */
     String lived() {
         int[] n = new int[6];
-        history.forEach((k, v) -> { boolean store = (short) Long.parseLong(v.substring(v.indexOf(' ') + 1)) == ua.zentix.laws.here.Matter.STORE; n[k.endsWith("TAKE") ? 0 : k.endsWith("LAY") ? 1 : k.endsWith("DROP") ? 2 : store ? 3 : 4]++; if (!v.startsWith("DONE")) n[5]++; });
+        history.forEach((k, v) -> { boolean store = (short) Long.parseLong(v.substring(v.indexOf(' ') + 1)) == ua.zentix.laws.here.Matter.STORE; n[k.endsWith("TAKE") ? 0 : k.endsWith("LAY") ? 1 : k.contains("DROP") ? 2 : store ? 3 : 4]++; if (!v.startsWith("DONE")) n[5]++; });
         return n[0] + " came loose, " + n[1] + " laid, " + n[2] + " items, " + n[3] + " stores went off, " + n[4] + " burnt, " + n[5] + " not as meant";
     }
     void audit() { audits++; for (long v : engine.audit()) off += Math.abs(v); }
