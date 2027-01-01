@@ -1,0 +1,4 @@
+[]
+100 x 1 kg, doubt 4 threads: 109 houses touched; within 64 m of the player 388 blocks: late by 0.69 s in the middle, 0.76 for nine in ten, 0.85 for 99 in 100, 1.28 at most (written at ticks: 0.69, 0.77, 1.29); farther off 5637: 6.2, 11.6, 13.3; near ones at rest 2.2 s, all 14.3; threads: fronts 0.2 s, opening 0.5, air 32.2, solid 23.9; ruin 41f7d14ba6251261
+[-Dwhole=true -Dreach=60]
+100 x 1 kg, doubt 4 threads: 255 houses touched; within 64 m of the player 366 blocks: late by 2.69 s in the middle, 2.76 for nine in ten, 2.86 for 99 in 100, 3.64 at most (written at ticks: 2.69, 2.78, 3.68); farther off 5629: 15.2, 23.9, 26.3; near ones at rest 5.3 s, all 27.6; threads: fronts 26.9 s, opening 2.9, air 30.9, solid 49.2; ruin d1a061215fb93044
