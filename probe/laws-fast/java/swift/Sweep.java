@@ -79,6 +79,10 @@ public final class Sweep {
         void gone(int x, int y, int z, float seconds);
     }
 
+    /** Runs parts 0 to n - 1 on several threads and comes back when all are done; null: one thread. */
+    public interface Threads { void run(int n, java.util.function.IntConsumer part); }
+    public Threads threads;
+
     final Land land;
     final int ox, oy, oz;
     final Wave wave;
@@ -132,14 +136,25 @@ public final class Sweep {
 
     /** The large cells to the rim, on the caller's thread; the smallest are blocks and give theirs out at once. */
     public void field(Out out) {
-        for (int k = 0; k < levels.length; k++) {
+        for (int k = 0; k < levels.length; k++) level(k, out);
+        sealed();
+    }
+
+    /** The finest level that reaches so far, by the farthest axis. */
+    public int levelOf(int far) { int k = 0; while (k < levels.length - 1 && far > N << k) k++; return k; }
+    public int levels() { return levels.length; }
+
+    /** One level after the other; what lies within it may be looked at once it is done and packed. */
+    public void level(int k, Out out) {
+        {
             int s = 1 << k, m = Math.min(N, (reach + s - 1) / s);
             int y0 = Math.max(land.low() - 1, k == 0 ? oy - m : Integer.MIN_VALUE), y1 = land.high() + 1;
             int low = Math.max(-m, Math.floorDiv(y0 - oy, s)), top = Math.min(m, Math.ceilDiv(y1 - oy, s));
             // the charge is so high that no land is in this box: all of it is open
-            if (top < low) continue;
+            if (top < low) return;
             Field f = new Field(this, s, -m, low, -m, m, top, m);
             f.sky = f.y1 < m;
+            f.roofs();
             if (k > 0) f.inherit(levels[k - 1], N / 2);
             long z = System.nanoTime();
             f.run(k == 0 ? 1 : N / 2 + 1, m, k == 0 ? out : null, null);
@@ -147,8 +162,9 @@ public final class Sweep {
             levels[k] = f;
             if (k > 0 && levels[k - 1] != null) levels[k - 1].pack();
         }
-        if (levels[levels.length - 1] != null) levels[levels.length - 1].pack();
     }
+
+    public void sealed() { for (Field f : levels) if (f != null && f.peak != null) f.pack(); }
 
     /** Bytes the fields hold. */
     public long bytes() {
@@ -262,7 +278,7 @@ public final class Sweep {
         /** In a box of blocks: what stands there. */
         Stuff[] what;
         /** What the standing blocks let round them, of the peak: is there a wave behind a wall? */
-        private float [] behind;
+        private float [] behind, shown;
         private int [] tops;
         private boolean peakOnly;
         boolean sky;
@@ -271,9 +287,39 @@ public final class Sweep {
         /** Below this a cell is dark. */
         private static final float DARK = 4e-6f;
 
-        // one plane at work
-        private float[] up = new float[0], diag = new float[0];
-        private final double[] fill = new double[3];
+        /** What one thread needs for itself. */
+        private static final class Work {
+            float[] up = new float[8], diag = new float[8], ringU = new float[8], ringA = new float[8];
+            double fill;
+            int sx, sy, sz;
+            long worked, asked;
+            int[] gone = new int[0];
+            float[] far = new float[0];
+            int many;
+            float[] less = new float[0], more = new float[0];
+            final float[][] taps = new float[12][0], sums = new float[3][0];
+            void line(int n) { if (less.length >= n) return; less = new float[n]; more = new float[n]; for (int k = 0; k < 12; k++) taps[k] = new float[n]; for (int k = 0; k < 3; k++) sums[k] = new float[n]; }
+            void room(int n) { if (up.length < n) { up = new float[n]; diag = new float[n]; } if (ringU.length < n + 1) { ringU = new float[n + 1]; ringA = new float[n + 1]; } }
+        }
+
+        private final Work own = new Work();
+        private Work[] works;
+
+        /** What does not read each other goes to all threads at once; what breaks is told afterwards, in the one order. */
+        private void all(int many, java.util.function.BiConsumer<Work, Integer> part, Out out) {
+            if (of.threads == null || many == 1) { for (int k = 0; k < many; k++) part.accept(own, k); tell(own, out); return; }
+            if (works == null || works.length < many) { works = new Work[many]; for (int k = 0; k < many; k++) works[k] = new Work(); }
+            of.threads.run(many, k -> part.accept(works[k], k));
+            for (int k = 0; k < many; k++) tell(works[k], out);
+        }
+
+        private void tell(Work w, Out out) {
+            worked += w.worked;
+            of.asked += w.asked;
+            w.worked = w.asked = 0;
+            for (int k = 0; k < w.many; k++) out.gone(w.gone[3 * k], w.gone[3 * k + 1], w.gone[3 * k + 2], w.far[k]);
+            w.many = 0;
+        }
 
         Field(Sweep of, int s, int x0, int y0, int z0, int x1, int y1, int z1) {
             this.of = of;
@@ -309,20 +355,26 @@ public final class Sweep {
             kept = new byte[n];
             keptLate = new byte[n];
             keptOpen = new byte[n];
-            for (int i = 0; i < n; i++) if (done[i] != 0 && open[i] > 0) {
-                kept[i] = (byte) Math.round(255 * Math.min(1, root(peak[i] / open[i], false)));
-                keptLate[i] = (byte) Math.round(255 * Math.min(1, root(late[i] / open[i], true)));
-                keptOpen[i] = (byte) Math.max(1, Math.round(255 * open[i]));
-            }
+            int parts = of.threads == null ? 1 : 2 * PARTS;
+            all(parts, (w, p) -> {
+                for (int i = (int) ((long) n * p / parts), e = (int) ((long) n * (p + 1) / parts); i < e; i++) if (done[i] != 0 && open[i] > 0) {
+                    if (peak[i] == 1 && late[i] == 1 && open[i] == 1) { kept[i] = keptLate[i] = keptOpen[i] = -1; continue; }
+                    kept[i] = (byte) Math.round(255 * Math.min(1, root(peak[i] / open[i], false)));
+                    keptLate[i] = (byte) Math.round(255 * Math.min(1, root(late[i] / open[i], true)));
+                    keptOpen[i] = (byte) Math.max(1, Math.round(255 * open[i]));
+                }
+            }, null);
             peak = late = open = null;
             Arrays.fill(faces, null);
             side = null;
             column = null;
-            trade = ringU = ringA = up = diag = null;
-            behind = null;
+            trade = null;
+            works = null;
+            behind = shown = null;
             done = null;
             what = null;
             tops = null;
+            roofs = null;
         }
 
         int index(int x, int y, int z) {
@@ -370,8 +422,8 @@ public final class Sweep {
                 for (int y = Math.max(y0, -shell); y <= Math.min(y1, shell); y += side || y == shell ? 1 : Math.max(1, shell - Math.max(y, -shell))) {
                     if (!side && Math.abs(y) != shell) continue;
                     int i = index(x, y, z);
-                    solid(x, y, z, Math.abs(x) == shell ? 0 : Math.abs(z) == shell ? 2 : 1);
-                    open[i] = (float) (1 - fill[0]);
+                    solid(own, x, y, z, Math.abs(x) == shell ? 0 : Math.abs(z) == shell ? 2 : 1);
+                    open[i] = (float) (1 - own.fill);
                     peak[i] = raise(in == null ? 1 : in.mean(x * s, y * s, z * s, false), false) * open[i];
                     late[i] = raise(in == null ? 1 : in.mean(x * s, y * s, z * s, true), true) * open[i];
                     done[i] = 1;
@@ -405,14 +457,34 @@ public final class Sweep {
             return c;
         }
 
-        /** Into {@link #fill}: share of a large cell's face that is blocked along an axis, by at most four looks a side; and a block of what blocks it that could break. */
-        private boolean solid(int x, int y, int z, int axis) {
-            fill[0] = 0;
+        /** In large cells: the highest block under each, so that nobody looks for blocks in the open sky. */
+        private int[] roofs;
+        private void roofs() {
+            if (s == 1) return;
+            int nx = x1 - x0 + 1, nz = z1 - z0 + 1;
+            roofs = new int[nx * nz];
+            for (int x = x0, k = 0; x <= x1; x++) for (int z = z0; z <= z1; z++, k++) {
+                int t = Integer.MIN_VALUE, px = of.ox + x * s - s / 2, pz = of.oz + z * s - s / 2;
+                for (int i = 0; i < s; i++) for (int j = 0; j < s; j++) t = Math.max(t, of.land.top(px + i, pz + j));
+                roofs[k] = t;
+            }
+        }
+
+        /** Whether all of a cell lies over what stands there. */
+        private boolean over(int x, int y, int z) {
+            int k = (x - x0) * (z1 - z0 + 1) + z - z0;
+            return s == 1 ? y > tops[k] : of.oy + y * s - s / 2 > Math.max(roofs[k], of.land.low() - 1);
+        }
+
+        /** Into the thread's own work: share of a large cell's face that is blocked along an axis, by at most four looks a side; and a block of what blocks it that could break. */
+        private boolean solid(Work k_, int x, int y, int z, int axis) {
+            k_.fill = 0;
             if (what != null) {
                 Stuff c = stuff(index(x, y, z), x, y, z);
-                fill[0] = c.solid() ? 1 : 0;
+                k_.fill = c.solid() ? 1 : 0;
                 return false;
             }
+            if (roofs != null && over(x, y, z)) return false;
             // four lines a side, each looked along block by block: a wall one block thick is not missed
             int n = Math.min(4, s), step = s / n, x0 = of.ox + x * s - s / 2, y0 = of.oy + y * s - s / 2, z0 = of.oz + z * s - s / 2, half = step / 2, shut = 0;
             boolean soft = false;
@@ -427,17 +499,15 @@ public final class Sweep {
                 shut++;
                 if (!c.natural() && !soft) {
                     soft = true;
-                    sx_ = px;
-                    sy_ = py;
-                    sz_ = pz;
+                    k_.sx = px;
+                    k_.sy = py;
+                    k_.sz = pz;
                 }
                 break;
             }
-            fill[0] = shut / (double) (n * n);
+            k_.fill = shut / (double) (n * n);
             return soft;
         }
-
-        private int sx_, sy_, sz_;
 
         /** @param core blocks beyond the fields are given out only in these columns; null: all */
         void run(int from, int to, Out out, int [] core) {
@@ -454,17 +524,20 @@ public final class Sweep {
             }
             // a wave still there when the reflected blow has cleared asks what is behind a wall: once more over the standing blocks, first
             if (out != null && lasts(to)) {
-                byte[] was = done.clone();
-                float[] p = peak.clone(), l = late.clone(), o = open.clone();
                 peakOnly = true;
                 for (int m = from; m <= to; m++) shell(m, null, null, false);
                 peakOnly = false;
-                behind = new float[peak.length];
-                for (int i = 0; i < behind.length; i++) behind[i] = open[i] > 0 ? root(peak[i] / open[i], false) : 0;
-                System.arraycopy(was, 0, done, 0, was.length);
-                System.arraycopy(p, 0, peak, 0, p.length);
-                System.arraycopy(l, 0, late, 0, l.length);
-                System.arraycopy(o, 0, open, 0, o.length);
+                // that answer stays as it is beside the second; what was given from outside is given again
+                behind = peak;
+                shown = open;
+                peak = new float[behind.length];
+                open = new float[behind.length];
+                int parts = of.threads == null ? 1 : 2 * PARTS, n = done.length;
+                all(parts, (w, p) -> {
+                    for (int i = (int) ((long) n * p / parts), e = (int) ((long) n * (p + 1) / parts); i < e; i++) {
+                        if (done[i] == 1) { peak[i] = behind[i]; open[i] = shown[i]; } else done[i] = 0;
+                    }
+                }, null);
             }
             for (int m = from; m <= to; m++) shell(m, out, core, true);
         }
@@ -480,21 +553,48 @@ public final class Sweep {
             float[] v = new float[0], w = new float[0], a = new float[0];
             int[] at = new int[0];
             int axis, sign, b, b0, b1, c, c0, c1, nb, nc;
+            /** By line: the place from which on it is open sky up to {@link #skyTo}, all worked at once. */
+            int[] skyFrom = new int[0], skyTo = new int[0];
             boolean even, there;
+            final boolean[] evens = new boolean[PARTS];
+            final float[] firsts = new float[PARTS];
+            void joined(int parts) {
+                even = true;
+                float first = Float.NaN;
+                for (int p = 0; p < parts; p++) { even &= evens[p]; if (firsts[p] != firsts[p]) continue; if (first != first) first = firsts[p]; else if (firsts[p] != first) even = false; }
+            }
         }
 
-        private final Face[] faces = {new Face(), new Face(), new Face(), new Face(), new Face()};
+        private final Face[] faces = {new Face(), new Face(), new Face(), new Face(), new Face(), new Face()};
+
+        /** Parts a face is cut into for the threads, by its lines. */
+        private static final int PARTS = 3;
 
         private void shell(int m, Out out, int [] core, boolean breaks) {
             boolean even = true;
             float first = Float.NaN;
-            for (int k = 0; k < 4; k++) {
-                // round the charge: +x, +z, -x, -z
-                int axis = k % 2 == 0 ? 0 : 2, sign = k < 2 ? 1 : -1;
+            int there = 0;
+            int[] list = new int[6];
+            for (int k = 0; k < 6; k++) {
+                // round the charge: +x, +z, -x, -z; then below and above
                 Face f = faces[k];
-                f.there = sign * m >= low(axis) && sign * m <= high(axis);
-                if (!f.there) continue;
-                gather(f, axis, sign, m, 1, y0, y1, m, 2 - axis, low(2 - axis), high(2 - axis), axis == 0 ? m : m - 1);
+                if (k < 4) {
+                    int axis = k % 2 == 0 ? 0 : 2, sign = k < 2 ? 1 : -1;
+                    f.there = sign * m >= low(axis) && sign * m <= high(axis);
+                    if (f.there) lay(f, axis, sign, m, 1, y0, y1, m, 2 - axis, low(2 - axis), high(2 - axis), axis == 0 ? m : m - 1);
+                } else {
+                    int sign = k == 4 ? -1 : 1;
+                    f.there = sign * m >= y0 && sign * m <= y1;
+                    if (f.there) lay(f, 1, sign, m, 2, z0, z1, m - 1, 0, x0, x1, m - 1);
+                }
+                if (f.there) list[there++] = k;
+            }
+            if (there == 0) return;
+            int parts = of.threads == null ? 1 : PARTS;
+            all(there * parts, (w, k) -> { Face f = faces[list[k / parts]]; int p = k % parts; gather(w, f, m, p, f.nc * p / parts, f.nc * (p + 1) / parts); }, out);
+            for (int k = 0; k < 6; k++) if (faces[k].there) faces[k].joined(parts);
+            for (int k = 0; k < 4; k++) {
+                Face f = faces[k];
                 if (!f.there) continue;
                 even &= f.even;
                 for (int q = 0; q < f.nb * f.nc; q++) if (f.a[q] > 0) {
@@ -503,31 +603,22 @@ public final class Sweep {
                     break;
                 }
             }
+            double r = m * s, len = 2 * of.wave.impulse(r) / of.wave.peak(r) * Shock.SOUND;
             if (!even) {
-                double r = m * s, len = 2 * of.wave.impulse(r) / of.wave.peak(r) * Shock.SOUND;
                 round(m, false, (float) (SPREAD_PEAK * len / s));
                 if (!peakOnly) round(m, true, (float) (SPREAD_IMPULSE * len / s));
             }
-            for (int k = 0; k < 4; k++) if (faces[k].there) finish(faces[k], m, out, core, breaks);
-            for (int sign = -1; sign <= 1; sign += 2) {
-                if (sign * m < y0 || sign * m > y1) continue;
-                Face f = faces[4];
-                f.there = true;
-                gather(f, 1, sign, m, 2, z0, z1, m - 1, 0, x0, x1, m - 1);
-                if (!f.there) continue;
-                if (!f.even) {
-                    double r = m * s, len = 2 * of.wave.impulse(r) / of.wave.peak(r) * Shock.SOUND;
-                    spread(f, f.v, (float) (SPREAD_PEAK * len / s));
-                    if (!peakOnly) spread(f, f.w, (float) (SPREAD_IMPULSE * len / s));
-                }
-                finish(f, m, out, core, breaks);
+            for (int k = 4; k < 6; k++) if (faces[k].there && !faces[k].even) {
+                spread(faces[k], faces[k].v, (float) (SPREAD_PEAK * len / s));
+                if (!peakOnly) spread(faces[k], faces[k].w, (float) (SPREAD_IMPULSE * len / s));
             }
+            all(there * parts, (w, k) -> { Face f = faces[list[k / parts]]; int p = k % parts; finish(w, f, m, out, core, breaks, f.nc * p / parts, f.nc * (p + 1) / parts); }, out);
         }
 
         // the ring of a shell, all round: which side and column each place is, how well it trades with the next
         private byte[] side = new byte[0];
         private int[] column = new int[0];
-        private float[] trade = new float[0], ringU = new float[0], ringA = new float[0];
+        private float[] trade = new float[0];
 
         /** Across the way: round the charge from side to side, then up and down. On the slant a step is a shorter way aside and the shell a longer way on. */
         private void round(int m, boolean impulse, float k) {
@@ -542,13 +633,8 @@ public final class Sweep {
                 side = new byte[most];
                 column = new int[most];
                 trade = new float[most];
-                ringU = new float[most + 1];
-                ringA = new float[most + 1];
             }
-            if (up.length < Math.max(most, y1 - y0 + 1)) {
-                up = new float[Math.max(most, y1 - y0 + 1)];
-                diag = new float[up.length];
-            }
+            int room = Math.max(most, y1 - y0 + 1);
             // the places there are, with one that is shut wherever the ring is broken
             int n = 0, from = 0;
             for (int f = 0; f < 4; f++) {
@@ -571,7 +657,24 @@ public final class Sweep {
             if (from == n) from = 0;
             int rows = 0;
             for (int f = 0; f < 4; f++) if (faces[f].there) rows = faces[f].nb;
-            for (int y = 0; y < rows; y++) {
+            int parts = of.threads == null ? 1 : 2 * PARTS, many = n, begin = from, high = rows;
+            boolean closed = whole;
+            all(parts, (w, p) -> { w.room(room); rings(w, m, impulse, many, begin, closed, high * p / parts, high * (p + 1) / parts); }, null);
+            all(4 * parts, (w, q) -> {
+                Face f = faces[q / parts];
+                if (!f.there) return;
+                w.room(room);
+                int p = q % parts;
+                for (int j = f.nc * p / parts; j < f.nc * (p + 1) / parts; j++) {
+                    int c = f.c0 + j;
+                    line(w, f.a, impulse ? f.w : f.v, j * f.nb, 1, f.nb, (float) (k * Math.sqrt(1 + (double) c * c / ((double) m * m))));
+                }
+            }, null);
+        }
+
+        private void rings(Work work, int m, boolean impulse, int n, int from, boolean whole, int row0, int row1) {
+            float[] ringU = work.ringU, ringA = work.ringA;
+            for (int y = row0; y < row1; y++) {
                 int start = from;
                 if (whole) {
                     // begin behind something shut, if there is anything on this ring
@@ -596,7 +699,7 @@ public final class Sweep {
                 }
                 if (hi - lo <= 1e-4f) continue;
                 boolean shut = ringA[n - 1] <= 0 || side[start == 0 ? n - 1 : start - 1] < 0 || ringA[0] <= 0;
-                if (shut) solve(n, start);
+                if (shut) solve(work, n, start);
                 else {
                     // an open ring: its ends trade too (Sherman and Morrison)
                     float ends = .5f * (trade[start == 0 ? n - 1 : start - 1] + trade[start]) * Math.min(ringA[0], ringA[n - 1]);
@@ -605,10 +708,10 @@ public final class Sweep {
                     // the unit pull between the ends; solve() multiplies by the open part
                     ringU[0] = 1 / ringA[0];
                     ringU[n - 1] = -1 / ringA[n - 1];
-                    solve(n, start);
+                    solve(work, n, start);
                     float[] g = Arrays.copyOf(ringU, n);
                     System.arraycopy(u, 0, ringU, 0, n);
-                    solve(n, start);
+                    solve(work, n, start);
                     float pull = ends * (ringU[0] - ringU[n - 1]) / (1 + ends * (g[0] - g[n - 1]));
                     for (int j = 0; j < n; j++) ringU[j] -= pull * g[j];
                 }
@@ -616,10 +719,6 @@ public final class Sweep {
                     Face f = faces[side[q]];
                     (impulse ? f.w : f.v)[column[q] + y] = Math.max(0, ringU[j]);
                 }
-            }
-            for (int f = 0; f < 4; f++) if (faces[f].there) for (int j = 0; j < faces[f].nc; j++) {
-                int c = faces[f].c0 + j;
-                line(faces[f].a, impulse ? faces[f].w : faces[f].v, j * faces[f].nb, 1, faces[f].nb, (float) (k * Math.sqrt(1 + (double) c * c / ((double) m * m))));
             }
         }
 
@@ -630,7 +729,8 @@ public final class Sweep {
         }
 
         /** One row of the ring, from {@code start} on. */
-        private void solve(int n, int start) {
+        private void solve(Work work, int n, int start) {
+            float[] ringU = work.ringU, ringA = work.ringA, up = work.up, diag = work.diag;
             float before = 0;
             int q = start;
             for (int j = 0; j < n; j++, q = q + 1 == n ? 0 : q + 1) {
@@ -656,7 +756,7 @@ public final class Sweep {
             return axis == 0 ? sx : axis == 1 ? sy : sz;
         }
 
-        private void gather(Face f, int axis, int sign, int m, int b, int b0, int b1, int bm, int c, int c0, int c1, int cm) {
+        private void lay(Face f, int axis, int sign, int m, int b, int b0, int b1, int bm, int c, int c0, int c1, int cm) {
             b0 = Math.max(b0, -bm);
             b1 = Math.min(b1, bm);
             c0 = Math.max(c0, -cm);
@@ -672,6 +772,7 @@ public final class Sweep {
                 f.a = new float[nb * nc];
                 f.at = new int[nb * nc];
             }
+            if (f.skyFrom.length < nc) { f.skyFrom = new int[nc]; f.skyTo = new int[nc]; }
             f.axis = axis;
             f.sign = sign;
             f.b = b;
@@ -682,18 +783,52 @@ public final class Sweep {
             f.c1 = c1;
             f.nb = nb;
             f.nc = nc;
+        }
+
+        private void gather(Work work, Face f, int m, int part, int from, int to) {
+            int axis = f.axis, sign = f.sign, b = f.b, b0 = f.b0, b1 = f.b1, c = f.c, c0 = f.c0, nb = f.nb;
             float[] v = f.v, w = f.w, a = f.a;
             int[] at = f.at;
-            if (up.length < Math.max(nb, nc)) {
-                up = new float[Math.max(nb, nc)];
-                diag = new float[Math.max(nb, nc)];
-            }
             int sa = stride(axis), sb = stride(b), sc = stride(c), base = (axis == 0 ? sign * m - x0 : axis == 1 ? sign * m - y0 : sign * m - z0) * sa - low(b) * sb - low(c) * sc;
             double t = (m - 1) / (double) m;
             boolean even = true;
             float first = Float.NaN;
             int known = 0;
-            for (int j = c0, q = 0; j <= c1; j++) for (int i = b0; i <= b1; i++, q++) {
+            // upright lines lie in a row: where the line under it is the one before, all of it is summed at once
+            int low = Math.max(b0 + 1, 1), n = b1 - low + 1;
+            boolean rows = sb == 1 && n > 8;
+            if (rows) {
+                work.line(n);
+                for (int i = low; i <= b1; i++) { double qb = i * t; int ib = (int) Math.floor(qb); rows &= ib == i - 1; work.more[i - low] = (float) (qb - ib); work.less[i - low] = 1 - work.more[i - low]; }
+            }
+            for (int j = c0 + from, q = from * nb; j < c0 + to; j++) {
+                f.skyFrom[j - c0] = f.skyTo[j - c0] = Integer.MAX_VALUE;
+                int fast = Integer.MAX_VALUE, end = b1;
+                if (rows) {
+                    int o = base + low * sb + j * sc;
+                    if (done[o + n - 1] == 1) end--;
+                    if (done[o] != 1 && done[o + n - 2] != 1) { fast = low; sums(work, o, n, sign * sa, sc, j * t, c, j); }
+                }
+                int x = axis == 0 ? sign * m : j, z = axis == 2 ? sign * m : j, sky = Integer.MAX_VALUE;
+                if (fast != Integer.MAX_VALUE) {
+                    sky = low;
+                    while (sky <= end && !over(x, sky, z)) sky++;
+                    if (sky > end) sky = Integer.MAX_VALUE;
+                }
+                for (int i = b0; i <= b1; i++, q++) {
+                if (i == sky) {
+                    int len = end - sky + 1, r = sky - low;
+                    Arrays.fill(a, q, q + len, 1);
+                    float[] p = work.sums[0], l = work.sums[1], face = work.sums[2];
+                    for (int k = 0; k < len; k++) { float over = Math.max(1, face[r + k]); v[q + k] = p[r + k] / over; w[q + k] = l[r + k] / over; }
+                    for (int k = 0; k < len && even; k++) { if (first != first) first = v[q + k]; else if (Math.abs(v[q + k] - first) > 1e-4f) even = false; }
+                    if (what != null) Arrays.fill(what, base + sky + j * sc, base + sky + j * sc + len, Stuff.AIR);
+                    f.skyFrom[j - c0] = sky;
+                    f.skyTo[j - c0] = end;
+                    i += len - 1;
+                    q += len - 1;
+                    continue;
+                }
                 int o = at[q] = base + i * sb + j * sc;
                 if (done[o] == 1) {
                     a[q] = open[o];
@@ -715,9 +850,9 @@ public final class Sweep {
                         l += g * late[e];
                         face += g * open[e];
                     }
-                    int x = axis == 0 ? sign * m : c == 0 ? j : i, y = axis == 1 ? sign * m : i, z = axis == 2 ? sign * m : axis == 0 ? j : i;
-                    solid(x, y, z, axis);
-                    a[q] = (float) (1 - fill[0]);
+                    if (axis == 1) { x = j; z = i; }
+                    solid(work, x, axis == 1 ? sign * m : i, z, axis);
+                    a[q] = (float) (1 - work.fill);
                     // what was open and is so still is lit as before; what opens behind something is lit by what came past it
                     float over = Math.max(Math.max(a[q], face), 1e-6f);
                     v[q] = p / over;
@@ -728,16 +863,48 @@ public final class Sweep {
                     if (first != first) first = v[q];
                     else if (Math.abs(v[q] - first) > 1e-4f) even = false;
                 }
+                }
             }
-            worked += nb * nc - known;
-            f.even = even;
+            work.worked += nb * (to - from) - known;
+            f.evens[part] = even;
+            f.firsts[part] = first;
         }
 
-        private void finish(Face f, int m, Out out, int [] core, boolean breaks) {
+        /** What comes to an upright line from the two lines before it, each block from the block under it and the one beside: the same sums as one by one. */
+        private void sums(Work work, int o, int n, int back, int sc, double qc, int c, int j) {
+            int ic = (int) Math.floor(qc);
+            float fc = (float) (qc - ic), lo = 1 - fc;
+            int u = o - back - 1 + (ic - j) * sc;
+            boolean here = ic >= low(c) && ic <= high(c) && lo > 0, next = ic + 1 >= low(c) && ic + 1 <= high(c) && fc > 0;
+            float[] less = work.less, more = work.more;
+            for (int k = 0; k < 3; k++) {
+                float[] of = k == 0 ? peak : k == 1 ? late : open, a = work.taps[4 * k], b = work.taps[4 * k + 1], d = work.taps[4 * k + 2], e = work.taps[4 * k + 3];
+                if (here) { System.arraycopy(of, u, a, 0, n); System.arraycopy(of, u + 1, b, 0, n); } else { Arrays.fill(a, 0, n, 0); Arrays.fill(b, 0, n, 0); }
+                if (next) { System.arraycopy(of, u + sc, d, 0, n); System.arraycopy(of, u + sc + 1, e, 0, n); } else { Arrays.fill(d, 0, n, 0); Arrays.fill(e, 0, n, 0); }
+                weigh(n, lo, fc, less, more, a, b, d, e, work.sums[k]);
+            }
+        }
+
+        private static void weigh(int n, float lo, float fc, float[] less, float[] more, float[] a, float[] b, float[] d, float[] e, float[] to) {
+            for (int i = 0; i < n; i++) to[i] = less[i] * lo * a[i] + more[i] * lo * b[i] + less[i] * fc * d[i] + more[i] * fc * e[i];
+        }
+
+        private void finish(Work work, Face f, int m, Out out, int [] core, boolean breaks, int from, int to) {
             int axis = f.axis, sign = f.sign, b = f.b, b0 = f.b0, b1 = f.b1, c = f.c, c0 = f.c0, c1 = f.c1, nb = f.nb, sa = stride(axis);
             float[] v = f.v, w = f.w, a = f.a;
             int[] at = f.at;
-            for (int j = c0, q = 0; j <= c1; j++) for (int i = b0; i <= b1; i++, q++) {
+            int base = (axis == 0 ? sign * m - x0 : axis == 1 ? sign * m - y0 : sign * m - z0) * sa - low(b) * stride(b) - low(c) * stride(c);
+            for (int j = c0 + from, q = from * nb; j < c0 + to; j++) for (int i = b0; i <= b1; i++, q++) {
+                if (i == f.skyFrom[j - c0]) {
+                    int len = f.skyTo[j - c0] - i + 1, o = base + i + j * stride(c);
+                    Arrays.fill(done, o, o + len, (byte) 2);
+                    System.arraycopy(a, q, open, o, len);
+                    System.arraycopy(v, q, peak, o, len);
+                    System.arraycopy(w, q, late, o, len);
+                    i += len - 1;
+                    q += len - 1;
+                    continue;
+                }
                 int o = at[q];
                 if (done[o] == 1) continue;
                 done[o] = 2;
@@ -749,7 +916,7 @@ public final class Sweep {
                         int x = axis == 0 ? sign * m : c == 0 ? j : i, y = axis == 1 ? sign * m : i, z = axis == 2 ? sign * m : axis == 0 ? j : i;
                         double cover = what[o].cover();
                         if (breaks && p > DARK) {
-                            long ans = strike(o, x, y, z, root(p, false), root(l, true), 0, out, core);
+                            long ans = strike(work, o, x, y, z, root(p, false), root(l, true), 0, out, core);
                             peak[o] = p * raise(Break.peakShare(ans), false);
                             late[o] = l * raise(Break.impulseShare(ans), true);
                         } else {
@@ -796,17 +963,17 @@ public final class Sweep {
                         bestSide = c * 2;
                     }
                     if (p <= DARK) continue;
-                    long ans = strike(o, x, y, z, root(p, false), root(l, true), bestSide, out, core);
+                    long ans = strike(work, o, x, y, z, root(p, false), root(l, true), bestSide, out, core);
                     if (Break.breaks(ans)) {
                         open[o] = 1;
                         peak[o] = p * raise(Break.peakShare(ans), false);
                         late[o] = l * raise(Break.impulseShare(ans), true);
                     }
-                } else if (p > DARK && solid(x, y, z, axis)) {
+                } else if (p > DARK && solid(work, x, y, z, axis)) {
                     // what blocks a large cell gives way or not as one block of it does
                     double d = Math.sqrt((double) x * x + (double) y * y + (double) z * z) * s;
-                    of.asked++;
-                    long ans = Break.ask(of.land, sx_, sy_, sz_, of.wave.peak(d) * root(p, false), of.wave.impulse(d) * root(l, true), x * s / d, y * s / d, z * s / d);
+                    work.asked++;
+                    long ans = Break.ask(of.land, work.sx, work.sy, work.sz, of.wave.peak(d) * root(p, false), of.wave.impulse(d) * root(l, true), x * s / d, y * s / d, z * s / d);
                     if (Break.breaks(ans)) {
                         peak[o] += p * (1 - a[q]) * raise(Break.peakShare(ans), false);
                         late[o] += l * (1 - a[q]) * raise(Break.impulseShare(ans), true);
@@ -826,14 +993,15 @@ public final class Sweep {
 
         /** Across the way, along both sides of the plane: an implicit step, so a long wave may heal a shade at once; walls let nothing by. */
         private void spread(Face f, float[] u, float k) {
-            int nb = f.nb, nc = f.nc;
+            int nb = f.nb, nc = f.nc, parts = of.threads == null ? 1 : 2 * PARTS;
             float[] a = f.a;
-            for (int j = 0; j < nc; j++) line(a, u, j * nb, 1, nb, k);
-            for (int i = 0; i < nb; i++) line(a, u, i, nb, nc, k);
+            all(parts, (w, p) -> { w.room(Math.max(nb, nc)); for (int j = nc * p / parts; j < nc * (p + 1) / parts; j++) line(w, a, u, j * nb, 1, nb, k); }, null);
+            all(parts, (w, p) -> { w.room(Math.max(nb, nc)); for (int i = nb * p / parts; i < nb * (p + 1) / parts; i++) line(w, a, u, i, nb, nc, k); }, null);
         }
 
         /** Thomas' way through one line. */
-        private void line(float[] a, float[] u, int from, int step, int n, float k) {
+        private void line(Work work, float[] a, float[] u, int from, int step, int n, float k) {
+            float[] up = work.up, diag = work.diag;
             int start = 0;
             while (start < n) {
                 while (start < n && a[from + start * step] <= 0) start++;
@@ -864,14 +1032,14 @@ public final class Sweep {
         }
 
         /** What the wave does to one block: the blow until it clears, then the push of what is before it less what is behind. */
-        private long strike(int o, int x, int y, int z, float p, float l, int side, Out out, int [] core) {
+        private long strike(Work work, int o, int x, int y, int z, float p, float l, int side, Out out, int [] core) {
             double d = Math.max(.5, Math.sqrt((double) x * x + (double) y * y + (double) z * z)), near = Math.max(.5, d - .5);
             double pa = of.wave.peak(near) * p, im = of.wave.impulse(near) * l, wx = x / d, wy = y / d, wz = z / d, phase = 2 * im / pa;
             Cells cells = of.land;
             int bx = of.ox + x, by = of.oy + y, bz = of.oz + z;
             long ans;
             double size = 1;
-            worked++;
+            work.worked++;
             if (behind == null) ans = Break.ask(cells, bx, by, bz, pa, im, wx, wy, wz);
             else {
                 size = rise(bx, by, bz);
@@ -886,7 +1054,11 @@ public final class Sweep {
                     if (Break.breaks(held)) ans = held;
                 }
             }
-            if (Break.breaks(ans) && out != null && mine(x, y, z, core)) out.gone(bx, by, bz, (float) d);
+            if (Break.breaks(ans) && out != null && mine(x, y, z, core)) {
+                if (work.many == work.far.length) { work.far = Arrays.copyOf(work.far, 2 * work.many + 16); work.gone = Arrays.copyOf(work.gone, 3 * work.far.length); }
+                work.gone[3 * work.many] = bx; work.gone[3 * work.many + 1] = by; work.gone[3 * work.many + 2] = bz;
+                work.far[work.many++] = (float) d;
+            }
             return ans;
         }
 
@@ -902,7 +1074,7 @@ public final class Sweep {
                 int px = x + dx * k, py = y + dy * k, pz = z + dz * k;
                 if (!in(px, py, pz)) return 0;
                 int i = index(px, py, pz);
-                if (!stuff(i, px, py, pz).solid()) return behind[i];
+                if (!stuff(i, px, py, pz).solid()) return shown[i] > 0 ? root(behind[i] / shown[i], false) : 0;
             }
             return 0;
         }

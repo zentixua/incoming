@@ -37,11 +37,14 @@ final class Light {
     boolean gave, apart = true, pressed;
     int left;
 
-    Light(Quick d) {
+    Light(Quick d) { this(d, d.dt); }
+
+    /** With a step of its own; what rings is damped as before. */
+    Light(Quick d, double dt) {
         s = d.s;
         Grid g = s.g;
         n = d.n;
-        dt = d.dt;
+        this.dt = dt;
         step = (float) dt;
         keep = (float) (1 - d.alpha * dt);
         ring = (float) (d.beta / dt);

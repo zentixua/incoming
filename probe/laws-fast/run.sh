@@ -6,6 +6,11 @@ unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS
 [ -d ../laws-one/solid/build/ua ] || ../laws-one/solid/run.sh Table .4 > /dev/null
 [ -d ../laws-one/house/build/ua ] || (cd ../laws-one/house && ./run.sh Home .4 4 1 5 1 > /dev/null)
 cp=../laws-one/house/build:$(cat ../destruction-law/build/classpath):../laws-one/solid/build
-if [ -z "$BUILT" ]; then mkdir -p build; javac -nowarn -d build -cp "$cp" java/*.java java/swift/*.java; fi
+if [ -z "$BUILT" ]; then
+  mkdir -p build/src
+  # laws-one's own solid, which can be handed a rest state found before (q and proof) instead of finding it; nothing else is changed
+  python3 rest.py ../laws-one/solid build/src
+  javac -nowarn -d build -cp "$cp" build/src/*.java java/*.java java/swift/*.java
+fi
 main=$1; shift
 exec java $OPT -Xmx8g -cp "build:$cp" ua.zentix.destruction.law.$main "$@"

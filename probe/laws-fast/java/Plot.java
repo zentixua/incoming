@@ -10,6 +10,8 @@ import java.util.*;
  * put into a building the charge is not in, and its rooms' air sleeps; and the clock is the building's own, from the moment the front meets it.
  */
 final class Plot {
+    /** The step in steps of Quick; 0: what the building itself allows, {@link Rest}; below 0: so much of that. */
+    static double LONG = Double.parseDouble(System.getProperty("long", "0"));
     final Ward.House house;
     final Quick slow;
     final Light fast;
@@ -42,11 +44,11 @@ final class Plot {
 
     Plot(Ward w, Ward.House h, Solid proven, Sweep f, Sweep.Wave wave, float[] arrives, double ox, double oy, double oz, boolean quick) {
         house = h;
-        Quick q = Rest.of(h.town(), h.at());
+        Quick q = Rest.of(h);
         s = q.s;
         n = s.n;
         slow = quick ? null : q;
-        fast = quick ? new Light(q) : null;
+        fast = quick ? new Light(q, LONG == 0 ? Rest.step(h, q) : LONG < 0 ? -LONG * Rest.step(h, q) : LONG * q.dt) : null;
         int[] fc = new int[6 * n], sd = new int[6 * n];
         double[] pk = new double[6 * n], ls = new double[6 * n], cm = new double[6 * n];
         int m = 0;
@@ -126,4 +128,6 @@ final class Plot {
     }
 
     void run() { while (!done) step(); }
+
+    double distance(double x, double z) { double a = Math.max(0, Math.max(house.x() - x, x - house.x() - house.wide())), b = Math.max(0, Math.max(house.z() - z, z - house.z() - house.deep())); return Math.hypot(a, b); }
 }
