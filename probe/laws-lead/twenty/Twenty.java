@@ -18,7 +18,7 @@ final class Twenty {
     record Band(String what, int[] box, double low, double high) {}
     record Case(int building, String name, Town town, Cause cause, Band... bands) {}
 
-    interface Law { Collection<int[]> lost(Town t, List<int[]> at, Cause c); }
+    interface Law { Collection<int[]> lost(Town t, List<int[]> at, int[] take, int[] charge, double kg, double g, double fine); }
 
     static final int[] ALL = {-50, 0, -50, 90, 200, 90};
     static final Stuff B = Stuffs.BOARDS, L = Stuffs.LOG, K = Stuffs.BRICK, S = Stuffs.MASONRY, C = Stuffs.CONCRETE, G = Stuffs.GLASS, O = Stuff.AIR;
@@ -156,7 +156,7 @@ final class Twenty {
             List<int[]> at = blocks(c.town);
             long z = System.nanoTime();
             Collection<int[]> lost;
-            try { lost = law.lost(c.town, at, c.cause); } catch (UnsupportedOperationException e) { out[i] = String.format(Locale.ROOT, "OUT  %2d %-52s cannot be said", c.building, c.name); return; }
+            try { lost = law.lost(c.town, at, c.cause.take, c.cause.at, c.cause.kg, c.cause.g, 1); } catch (UnsupportedOperationException e) { out[i] = String.format(Locale.ROOT, "OUT  %2d %-52s cannot be said", c.building, c.name); return; }
             StringBuilder s = new StringBuilder();
             ok[i] = true;
             for (Band b : c.bands) {

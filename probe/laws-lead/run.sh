@@ -5,6 +5,6 @@ cd "$(dirname "$0")"
 R=$(cd ../.. && pwd)
 cp="$R/probe/laws-one/house/build:$(cat $R/probe/destruction-law/build/classpath):$R/probe/laws-one/solid/build"
 unset JAVA_TOOL_OPTIONS
-if [ -z "$BUILT" ]; then rm -rf build; mkdir -p build; javac -nowarn -d build -cp "$cp" $(find twenty laws seam -name '*.java' 2>/dev/null) 2>&1 | grep -v JAVA_ || true; fi
+if [ -z "$BUILT" ]; then rm -rf build; mkdir -p build; javac -nowarn -d build -cp "$cp" $(find twenty laws -name '*.java' 2>/dev/null) 2>&1 | grep -v JAVA_ || true; fi
 main=$1; shift
 exec java $OPT -Xmx6g -cp "build:$cp" $main "$@"

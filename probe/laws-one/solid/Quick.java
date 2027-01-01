@@ -168,10 +168,16 @@ final class Quick {
         if (gave) { last = time; gave = false; }
     }
 
+    /** Nothing moves any more: without this what tips slowly, and cracks nothing on its way, was taken for standing. */
+    boolean still() {
+        for (int i = 0; i < n; i++) if (s.here[i] && Math.abs(v[6 * i]) + Math.abs(v[6 * i + 1]) + Math.abs(v[6 * i + 2]) > .05) return false;
+        return true;
+    }
+
     /** Until nothing has given for so long, or so long in all. What hangs on nothing is let go 240 times a second. */
     void run(double quiet, double most) {
         double look = 0;
-        while (time < most && time - last < quiet) {
+        while (time < most && (time - last < quiet || !still())) {
             if (time >= look) { s.release(fell); look += 1 / 240.; }
             step();
         }

@@ -121,7 +121,7 @@ final class House {
         double t = 0, look = 0;
         double[] was = new double[3 * n];
         while (t < most) {
-            if (t > .5 && t - d.last > .5) break;
+            if (t > .5 && t - d.last > .5 && d.still()) break;
             double h = fine * AIR * (t < .03 ? 5e-5 : t < .3 ? 2.5e-4 : 1e-3);
             boolean change = false;
             while (!due.isEmpty() && due.firstKey() <= t) for (int i : due.pollFirstEntry().getValue()) if (d.s.here[i]) { leaves(i); d.s.take(i); d.fell.add(i); change = true; }
