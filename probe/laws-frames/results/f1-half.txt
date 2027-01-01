@@ -1,0 +1,5 @@
+charge in the hull, 0 deg, .5 off: one grid of 0.50 m: 18976 cells, 1170 steps, 11536 rounds (kept), 0.1 s
+TWO GRIDS: pieces 2469, openings 6785, of them between the lands 8; 729 steps, 6091 rounds; J missing 6.4e-14 of what was given, made up 4.2e-15; kg missing -1.0e-14; work on the hull's way 0 J, 3.2 s
+  within a tenth: 94 of 100; worst: gas 46.4 % at 300 ms; out 18.1 % at 100 ms; in 7.6 % at 300 ms; skin 13.5 % at 300 ms; wall 3.9 % at 100 ms; whole 18.8 % at 5 ms; 
+one grid of 1.00 m: 2372 cells, 744 steps, 6177 rounds (kept), 0.0 s
+  within a tenth: 65 of 100; worst: gas 75.0 % at 300 ms; out 18.8 % at 100 ms; in 41.0 % at 300 ms; skin 26.0 % at 100 ms; wall 5.8 % at 20 ms; whole 27.1 % at 300 ms; 

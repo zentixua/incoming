@@ -1,0 +1,2 @@
+hole of 1 m?: by the sum 92.1 ms (all of it), 115.2 (0.8), 153.6 (0.6); turned by 0: two grids 79.3, one of 1.0 m 79.3, one of 0.5 m 82.1 ms; turned by 30: two grids 79.2, one of 1.0 m 79.3, one of 0.5 m 82.1 ms;
+hole of 4 m?: by the sum 23.0 ms (all of it), 28.8 (0.8), 38.4 (0.6); turned by 0: two grids 27.5, one of 1.0 m 27.5, one of 0.5 m 27.3 ms; turned by 30: two grids 27.8, one of 1.0 m 27.5, one of 0.5 m 27.3 ms;

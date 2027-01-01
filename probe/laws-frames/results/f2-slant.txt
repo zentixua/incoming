@@ -1,0 +1,11 @@
+charge in the hull, turned about a slant, 30 deg, 0 off: one grid of 0.25 m: 151815 cells, 2637 steps, 26888 rounds (kept), 0.1 s
+one grid of 0.25 m: 151797 cells, 2387 steps, 25635 rounds (kept), 0.0 s
+  within a tenth: 83 of 100; worst: gas 61.4 % at 100 ms; out 16.5 % at 100 ms; in 13.6 % at 300 ms; skin 11.8 % at 20 ms; wall 8.2 % at 100 ms; whole 100.2 % at 300 ms; 
+TWO GRIDS: pieces 2422, openings 6591, of them between the lands 4; 749 steps, 6177 rounds; J missing 1.6e-14 of what was given, made up 5.7e-15; kg missing -9.1e-15; work on the hull's way 0 J, 2.5 s
+  within a tenth: 82 of 100; worst: gas 124.5 % at 100 ms; out 27.5 % at 100 ms; in 20.6 % at 300 ms; skin 25.0 % at 20 ms; wall 11.9 % at 300 ms; whole 67.9 % at 100 ms; 
+one grid of 1.00 m: 2375 cells, 713 steps, 6122 rounds (kept), 0.0 s
+  within a tenth: 69 of 100; worst: gas 87.5 % at 300 ms; out 9.8 % at 100 ms; in 25.5 % at 300 ms; skin 44.7 % at 20 ms; wall 11.9 % at 300 ms; whole 200.8 % at 300 ms; 
+one grid of 1.00 m: 2377 cells, 752 steps, 6208 rounds (kept), 0.0 s
+  within a tenth: 77 of 100; worst: gas 113.0 % at 100 ms; out 26.6 % at 100 ms; in 17.0 % at 300 ms; skin 20.8 % at 20 ms; wall 18.0 % at 300 ms; whole 81.6 % at 300 ms; 
+TWO GRIDS: blocks of 0.50 m: pieces 19144, openings 54671, of them between the lands 23; 1292 steps, 18.2 s
+  within a tenth: 84 of 100; worst: gas 110.3 % at 100 ms; out 9.3 % at 100 ms; in 19.3 % at 300 ms; skin 8.8 % at 20 ms; wall 9.3 % at 300 ms; whole 98.2 % at 300 ms; 

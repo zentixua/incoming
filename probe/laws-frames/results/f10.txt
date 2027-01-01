@@ -1,0 +1,4 @@
+498 blocks, 1 looks a side: 439 blocks of the world cut, 199 openings of the world narrowed, 4 between the two, 2311 looks: 0.077 ms in the mean, 0.027 at best
+498 blocks, 2 looks a side: 652 blocks of the world cut, 1023 openings of the world narrowed, 13 between the two, 15760 looks: 0.108 ms in the mean, 0.051 at best
+498 blocks, 3 looks a side: 729 blocks of the world cut, 1380 openings of the world narrowed, 20 between the two, 46449 looks: 0.191 ms in the mean, 0.107 at best
+498 blocks, 4 looks a side: 773 blocks of the world cut, 1572 openings of the world narrowed, 28 between the two, 100528 looks: 0.318 ms in the mean, 0.192 at best

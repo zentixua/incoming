@@ -1,0 +1,3 @@
+.5 kg on the deck: 239 blocks in 1 parts and 5 lost (0 joints more let go); 234 blocks, 52716 kg, pushed to -0.00 -0.00 -0.00 m/s; the parts' pushes against the whole's: 0e+00; turned (blocks/parts that differ): 0/0 0/0 0/0 2/1 0/0 0/0 0/0
+1 kg on the deck: 239 blocks in 1 parts and 5 lost (0 joints more let go); 234 blocks, 52716 kg, pushed to -0.01 -0.01 -0.00 m/s; the parts' pushes against the whole's: 0e+00; turned (blocks/parts that differ): 0/0 0/0 0/0 2/1 0/0 2/1 3/1
+4 kg on the deck: 239 blocks in 2 parts and 13 lost (0 joints more let go); 112 blocks, 26208 kg, pushed to -0.14 0.00 0.00 m/s; 114 blocks, 26268 kg, pushed to 0.06 -0.01 -0.00 m/s; the parts' pushes against the whole's: 2e-14; turned (blocks/parts that differ): 0/0 0/0 0/0 2/1 0/0 0/0 0/0

@@ -1,0 +1,4 @@
+400 pieces of 50 to 5000 kg at 5 to 80 m/s, hull turned anyhow: 400 hit, 256 of them break 430 blocks; the hull flying at the piece, or both going on together, loses other blocks in 0; kg m/s missing at most 3.2e-16
+100 kg at 5, 10, 20, 40, 80 m/s breaks 0 (hull then 0.00 m/s) 2 (hull then 0.00 m/s) 2 (hull then 0.00 m/s) 2 (hull then 0.00 m/s) 2 (hull then 0.00 m/s)
+600 kg at 5, 10, 20, 40, 80 m/s breaks 2 (hull then 0.00 m/s) 2 (hull then 0.00 m/s) 2 (hull then 0.00 m/s) 2 (hull then 0.00 m/s) 2 (hull then 0.00 m/s)
+3000 kg at 5, 10, 20, 40, 80 m/s breaks 2 (hull then 0.00 m/s) 2 (hull then 0.00 m/s) 2 (hull then 0.00 m/s) 2 (hull then 0.00 m/s) 2 (hull then 0.00 m/s)

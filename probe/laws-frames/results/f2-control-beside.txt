@@ -1,0 +1,5 @@
+charge beside the hull, 0 deg, 0 off: one grid of 0.25 m: 151808 cells, 2005 steps, 28491 rounds (kept), 0.1 s
+one grid of 1.00 m: 2372 cells, 781 steps, 6319 rounds (kept), 0.0 s
+  within a tenth: 79 of 100; worst: gas 36.0 % at 300 ms; out 0.1 % at 300 ms; in 57.2 % at 300 ms; skin 17.6 % at 300 ms; wall 12.8 % at 20 ms; whole 106.9 % at 100 ms; 
+one grid of 0.50 m: 18976 cells, 1160 steps, 12311 rounds (kept), 0.0 s
+  within a tenth: 95 of 100; worst: gas 28.6 % at 300 ms; out 0.0 % at 300 ms; in 12.9 % at 300 ms; skin 4.5 % at 300 ms; wall 5.1 % at 300 ms; whole 62.4 % at 100 ms; 
