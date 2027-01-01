@@ -1,5 +1,5 @@
-charge in the hull, 0 deg, 0 off: one grid of 0.25 m: 151808 cells, 2372 steps, 25502 rounds (kept), 0.1 s
+charge in the hull, 0 deg, 0 off: one grid of 0.25 m: 151808 cells, 2372 steps, 25502 rounds (kept), 0.0 s
 one grid of 1.00 m: 2372 cells, 744 steps, 6177 rounds (kept), 0.0 s
-  within a tenth: 87 of 100; worst: gas 144.2 % at 300 ms; out 51.1 % at 100 ms; in 10.6 % at 5 ms; skin 32.3 % at 20 ms; wall 7.8 % at 300 ms; whole 29.2 % at 5 ms; 
+  within a tenth: 51 of 64; worst: gas 144.2 % at 300 ms; in 10.6 % at 5 ms; whole 29.2 % at 5 ms; skin 32.3 % at 20 ms; out 51.1 % at 100 ms; wall 7.8 % at 300 ms; 
 one grid of 0.50 m: 18976 cells, 1162 steps, 11559 rounds (kept), 0.0 s
-  within a tenth: 95 of 100; worst: gas 63.9 % at 300 ms; out 27.3 % at 100 ms; in 4.9 % at 300 ms; skin 6.1 % at 20 ms; wall 2.0 % at 20 ms; whole 15.2 % at 300 ms; 
+  within a tenth: 59 of 64; worst: gas 63.9 % at 300 ms; in 4.9 % at 300 ms; whole 15.2 % at 300 ms; skin 6.1 % at 20 ms; out 27.3 % at 100 ms; wall 1.9 % at 300 ms; 

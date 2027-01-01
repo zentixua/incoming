@@ -23,8 +23,8 @@ final class Burst {
     Stand stand;
 
     /** @param ground the axes in which the ground lies flat, and its height under the charge in whole blocks */
-    Burst(Space s, double[] charge, double kg, double P0, double RHO0, boolean front0) { this(s, charge, kg, P0, RHO0, front0, Pose.still(), (int) Math.max(0, Math.floor(charge[1] + 1e-6))); }
-    Burst(Space s, double[] charge, double kg, double P0, double RHO0, boolean front0, Pose ground, int high) {
+    Burst(Space s, double[] charge, double kg, double P0, double RHO0, boolean front0) { this(s, charge, kg, P0, RHO0, front0, Stance.still(), (int) Math.max(0, Math.floor(charge[1] + 1e-6))); }
+    Burst(Space s, double[] charge, double kg, double P0, double RHO0, boolean front0, Stance ground, int high) {
         this.s = s;
         double[] o = new double[3], w = new double[3];
         // front in the axes of the land whose block is nearest: a charge on a deck works in the craft's, one on the hangar's floor in the world's; and from the middle of the block of that land it is in
@@ -90,7 +90,7 @@ final class Burst {
         double[] v = new double[n], gone = new double[n];
         int step = 0;
         while (now < 4) {
-            if (moves && now >= tick - 1e-9) { if (tick > 0) air.after(); air.make(.05); tick += .05; for (int e = 0; e < 6 * n; e++) press(e, who, part, buf, bs); }
+            if (moves && now >= tick - 1e-9) { if (tick > 0) air.after(); air.make(.05); tick += .05; for (int e = 0; e < 6 * n; e++) press(e, who, part, buf, bs); if (tick > .06) for (int e = 0; e < 6 * n; e++) { Land a = s.of[land[e / 6]]; int c = cell[e / 6], d = e % 6; a.pose.later(now).world(a.x(c) + .5 + Grids.D[d][0], a.y(c) + .5 + Grids.D[d][1], a.z(c) + .5 + Grids.D[d][2], w); flat[e] = ground.in(w[0] - begins[0], w[1] - begins[1], w[2] - begins[2]); } }
             double h = Blown.step(now, 1), top = 0;
             if (moves) h = Math.min(h, tick - now);
             boolean change = false;

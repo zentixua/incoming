@@ -19,10 +19,10 @@ final class Gas2 {
 
     /** @param at where the hull's middle is; {@code own}: the charge is at this place of the hull, else of the world */
     static Scene scene(String name, double[] at, double tilt, double[] axis, boolean own, double[] charge, double kg) {
-        Pose p = new Pose(new double[]{4.5, 2.5, 2.5}, at).turn(tilt, axis[0], axis[1], axis[2]);
+        Stance p = new Stance(new double[]{4.5, 2.5, 2.5}, at).turn(tilt, axis[0], axis[1], axis[2]);
         double[] c = charge.clone();
         if (own) p.world(charge[0], charge[1], charge[2], c);
-        return new Scene(name, new Land("hangar", hangar(), HANGAR, Pose.still(), false), new Land("hull", hull(), HULL, p, true), c, kg);
+        return new Scene(name, new Land("hangar", hangar(), HANGAR, Stance.still(), false), new Land("hull", hull(), HULL, p, true), c, kg);
     }
 
     /** What is read: names, and by moment. */
@@ -82,7 +82,7 @@ final class Gas2 {
         Land[] l = new Land[2];
         for (int i = 0; i < 2; i++) {
             Land a = i == 0 ? s.world : s.craft;
-            Pose p = new Pose(Arrays.stream(a.pose.middle).map(v -> v * q).toArray(), Arrays.stream(a.pose.at).map(v -> v * q).toArray());
+            Stance p = new Stance(Arrays.stream(a.pose.middle).map(v -> v * q).toArray(), Arrays.stream(a.pose.at).map(v -> v * q).toArray());
             System.arraycopy(a.pose.r, 0, p.r, 0, 9);
             l[i] = new Land(a.name, (x, y, z) -> a.cells.at(Math.floorDiv(x, q), Math.floorDiv(y, q), Math.floorDiv(z, q)), new int[]{a.x0 * q, a.y0 * q, a.z0 * q, (a.x0 + a.nx) * q - 1, (a.y0 + a.ny) * q - 1, (a.z0 + a.nz) * q - 1}, p, a.craft);
         }
@@ -176,7 +176,7 @@ final class Gas2 {
         if (!java.nio.file.Files.exists(p)) {
             boolean hull = cell.startsWith("hull:");
             double h = Double.parseDouble(hull ? cell.substring(5) : cell);
-            double[][] r = one(s, h, 1, hull ? s.craft.pose : Pose.still());
+            double[][] r = one(s, h, 1, hull ? s.craft.pose : Stance.still());
             java.nio.file.Files.createDirectories(p.getParent());
             StringBuilder b = new StringBuilder(note + "\n");
             for (double[] l : r) b.append(Arrays.toString(l).replaceAll("[\\[\\],]", "")).append("\n");
@@ -188,7 +188,7 @@ final class Gas2 {
         return l.stream().skip(1).map(q -> Arrays.stream(q.split(" ")).mapToDouble(Double::parseDouble).toArray()).toArray(double[][]::new);
     }
 
-    static double[][] one(Scene s, double h, double fine, Pose axes) {
+    static double[][] one(Scene s, double h, double fine, Stance axes) {
         Fine f = new Fine(s.space(), h, 101325, 101325 / (287 * 288.15), s.charge, axes);
         f.air.fine = fine;
         f.give(s.space(), s.charge, s.kg * HEAT, s.kg);
@@ -219,7 +219,7 @@ final class Gas2 {
         for (int g = 0; g < 18; g++) { near[g] = new int[m.faces[g].length]; for (int i = 0; i < near[g].length; i++) near[g][i] = before(f, s, m.faces[g][i], g < 12 ? s.craft.pose : s.world.pose, h); }
         return near;
     }
-    private static int before(Fine f, Scene s, double[] q, Pose p, double h) {
+    private static int before(Fine f, Scene s, double[] q, Stance p, double h) {
         int d = (int) q[3];
         double[] v = p.out(Grids.D[d][0], Grids.D[d][1], Grids.D[d][2]);
         for (double a = .01; a < .9 * Math.max(h, .5); a += h / 4) { int c = f.cell(q[0] + a * v[0], q[1] + a * v[1], q[2] + a * v[2]); if (c >= 0 && f.piece[c] >= 0) return f.piece[c]; }
@@ -238,7 +238,8 @@ final class Gas2 {
             if (all) b.append(String.format(Locale.ROOT, "  after %.0f ms%n", READ[r] * 1e3));
             for (int i = 0; i < KIND.length; i++) {
                 double t = top.get(KIND[i]);
-                if (t < 1e-4) continue;
+                // next to nothing in both says nothing
+                if (t < 1e-4 || Math.max(Math.abs(is[r][i]), Math.abs(ref[r][i])) < .01 * t) continue;
                 double e = Math.abs(is[r][i] - ref[r][i]) / Math.max(Math.abs(ref[r][i]), .1 * t);
                 // within the noise of what matters at all
                 many++;

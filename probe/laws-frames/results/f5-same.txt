@@ -1,2 +1,2 @@
-1 kg in the empty hangar: Blown 70 by push, 70 in all, 1.8 s; here 70 and 70, 3.9 s
-4 kg in the empty hangar: Blown 188 by push, 188 in all, 1.3 s; here 186 and 186, 2.3 s
+1 kg in the empty hangar: Blown 70 by push, 70 in all, 4.6 s; here 70 and 70, 6.6 s
+4 kg in the empty hangar: Blown 188 by push, 188 in all, 1.8 s; here 186 and 186, 4.4 s

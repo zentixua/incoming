@@ -12,10 +12,10 @@ final class Fine {
     final int[] who;
 
     /** The grid's own axes: the world's, or those of the hull, and then it is the hangar that is drawn in steps. */
-    final Pose axes;
+    final Stance axes;
 
-    Fine(Space s, double h, double p0, double rho0, double[] source) { this(s, h, p0, rho0, source, Pose.still()); }
-    Fine(Space s, double h, double p0, double rho0, double[] source, Pose axes) {
+    Fine(Space s, double h, double p0, double rho0, double[] source) { this(s, h, p0, rho0, source, Stance.still()); }
+    Fine(Space s, double h, double p0, double rho0, double[] source, Stance axes) {
         Land w = s.of[s.of.length - 1];
         this.h = h;
         this.axes = axes;

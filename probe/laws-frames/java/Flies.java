@@ -7,7 +7,7 @@ final class Flies {
     record End(Set<Long> broken, double[] sum, double[] hull, int hits) {}
 
     static End run(double kg, double[] piece, double[] hull, double tilt, double[] from) {
-        Pose p = new Pose(new double[]{4.5, 2.5, 2.5}, new double[]{0, 0, 0}).turn(tilt, .3, .5, 1).moves(hull[0], hull[1], hull[2]);
+        Stance p = new Stance(new double[]{4.5, 2.5, 2.5}, new double[]{0, 0, 0}).turn(tilt, .3, .5, 1).moves(hull[0], hull[1], hull[2]);
         Land a = new Land("hull", Gas2.hull(), Gas2.HULL, p, true);
         double m = 0;
         for (int c = 0; c < a.holds.length; c++) if (a.wall(c)) m += a.cells.at(a.x(c), a.y(c), a.z(c)).mass();

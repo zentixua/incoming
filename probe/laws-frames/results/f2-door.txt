@@ -1,3 +1,3 @@
 door against the wall, 30 deg, 0 off: one grid of 0.25 m: 151804 cells, 2586 steps, 27774 rounds (kept), 0.1 s
-TWO GRIDS: pieces 2408, openings 6584, of them between the lands 0; 790 steps, 6754 rounds; J missing -7.6e-15 of what was given, made up 4.4e-16; kg missing 0.0e+00; work on the hull's way 0 J, 2.7 s
-  within a tenth: 66 of 68; worst: gas 1.1 % at 5 ms; in 2.5 % at 100 ms; wall 3.8 % at 20 ms; whole 15.7 % at 100 ms; 
+TWO GRIDS: pieces 2408, openings 6584, of them between the lands 0; 790 steps, 6754 rounds; J missing 3.7e-16 of what was given, made up 3.3e-16; kg missing 0.0e+00; work on the hull's way 0 J, 3.5 s
+  within a tenth: 28 of 29; worst: gas 1.1 % at 5 ms; whole 15.7 % at 100 ms; in 2.5 % at 100 ms; wall 3.8 % at 20 ms; 

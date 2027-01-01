@@ -1,18 +1,18 @@
 package ua.zentix.destruction.law;
 
 /** Where a craft is: own axes to the world's, as its mod says it each tick, with its speed and spin. */
-final class Pose {
+final class Stance {
     /** Columns: the craft's axes in the world. */
     final double[] r = new double[9];
     /** The own point that lies at {@link #at} in the world. */
     final double[] middle, at, speed = new double[3], spin = new double[3];
 
-    Pose(double[] middle, double[] at) { this.middle = middle; this.at = at; r[0] = r[4] = r[8] = 1; }
+    Stance(double[] middle, double[] at) { this.middle = middle; this.at = at; r[0] = r[4] = r[8] = 1; }
 
-    static Pose still() { return new Pose(new double[3], new double[3]); }
+    static Stance still() { return new Stance(new double[3], new double[3]); }
 
     /** Turned by so many degrees about an axis of the world, after what it was turned by before. Whole quarters are exact. */
-    Pose turn(double degrees, double ax, double ay, double az) {
+    Stance turn(double degrees, double ax, double ay, double az) {
         double c = degrees % 90 == 0 ? new double[]{1, 0, -1, 0}[Math.floorMod((int) (degrees / 90), 4)] : StrictMath.cos(Math.toRadians(degrees)), s = degrees % 90 == 0 ? new double[]{0, 1, 0, -1}[Math.floorMod((int) (degrees / 90), 4)] : StrictMath.sin(Math.toRadians(degrees)), l = Math.sqrt(ax * ax + ay * ay + az * az);
         ax /= l; ay /= l; az /= l;
         double[] q = {c + ax * ax * (1 - c), ax * ay * (1 - c) - az * s, ax * az * (1 - c) + ay * s, ay * ax * (1 - c) + az * s, c + ay * ay * (1 - c), ay * az * (1 - c) - ax * s, az * ax * (1 - c) - ay * s, az * ay * (1 - c) + ax * s, c + az * az * (1 - c)};
@@ -22,11 +22,11 @@ final class Pose {
         return this;
     }
 
-    Pose moves(double x, double y, double z) { speed[0] = x; speed[1] = y; speed[2] = z; return this; }
+    Stance moves(double x, double y, double z) { speed[0] = x; speed[1] = y; speed[2] = z; return this; }
 
     /** So many seconds later, if nothing else is said. */
-    Pose later(double t) {
-        Pose p = new Pose(middle, new double[]{at[0] + t * speed[0], at[1] + t * speed[1], at[2] + t * speed[2]});
+    Stance later(double t) {
+        Stance p = new Stance(middle, new double[]{at[0] + t * speed[0], at[1] + t * speed[1], at[2] + t * speed[2]});
         System.arraycopy(r, 0, p.r, 0, 9);
         System.arraycopy(speed, 0, p.speed, 0, 3);
         System.arraycopy(spin, 0, p.spin, 0, 3);

@@ -10,12 +10,12 @@ final class Land {
     final boolean[] holds;
     final boolean[] gone;
     final boolean craft;
-    Pose pose;
+    Stance pose;
     /** For the solid: what is a building here; null: nothing of it can be lost. */
     Stand stand;
     static final int SIDES = Integer.getInteger("sides", 2);
 
-    Land(String name, Cells cells, int[] box, Pose pose, boolean craft) {
+    Land(String name, Cells cells, int[] box, Stance pose, boolean craft) {
         this.name = name; this.cells = cells; this.pose = pose; this.craft = craft;
         x0 = box[0]; y0 = box[1]; z0 = box[2]; nx = box[3] - x0 + 1; ny = box[4] - y0 + 1; nz = box[5] - z0 + 1;
         gone = new boolean[nx * ny * nz];

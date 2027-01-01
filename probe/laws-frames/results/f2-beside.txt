@@ -1,11 +1,11 @@
 charge beside the hull, 30 deg, 0 off: one grid of 0.25 m: 151872 cells, 2101 steps, 28860 rounds (kept), 0.1 s
 one grid of 0.25 m: 151664 cells, 2174 steps, 28725 rounds (kept), 0.0 s
-  within a tenth: 93 of 100; worst: gas 34.1 % at 300 ms; out 0.0 % at 300 ms; in 11.5 % at 300 ms; skin 3.9 % at 300 ms; wall 4.6 % at 20 ms; whole 40.2 % at 300 ms; 
-TWO GRIDS: pieces 2402, openings 6541, of them between the lands 4; 792 steps, 6377 rounds; J missing -3.8e-14 of what was given, made up 4.0e-15; kg missing -4.4e-15; work on the hull's way 0 J, 3.6 s
-  within a tenth: 82 of 100; worst: gas 36.1 % at 300 ms; out 0.1 % at 300 ms; in 42.0 % at 300 ms; skin 10.1 % at 300 ms; wall 13.0 % at 20 ms; whole 86.0 % at 100 ms; 
+  within a tenth: 59 of 66; worst: gas 34.1 % at 300 ms; out 0.0 % at 20 ms; wall 4.6 % at 20 ms; skin 3.9 % at 300 ms; whole 40.2 % at 300 ms; in 11.5 % at 300 ms; 
+TWO GRIDS: pieces 2402, openings 6541, of them between the lands 4; 790 steps, 6369 rounds; J missing -2.1e-14 of what was given, made up 3.4e-15; kg missing -1.6e-16; work on the hull's way 0 J, 4.7 s
+  within a tenth: 45 of 68; worst: gas 36.6 % at 300 ms; out 0.0 % at 300 ms; wall 13.6 % at 300 ms; whole 84.4 % at 100 ms; skin 12.8 % at 300 ms; in 42.3 % at 300 ms; 
 one grid of 1.00 m: 2365 cells, 788 steps, 6354 rounds (kept), 0.0 s
-  within a tenth: 69 of 100; worst: gas 73.4 % at 300 ms; out 0.1 % at 300 ms; in 64.9 % at 300 ms; skin 41.0 % at 300 ms; wall 13.4 % at 300 ms; whole 405.7 % at 300 ms; 
+  within a tenth: 37 of 68; worst: gas 73.4 % at 300 ms; out 0.0 % at 300 ms; wall 13.4 % at 300 ms; whole 405.7 % at 300 ms; skin 41.0 % at 300 ms; in 64.9 % at 300 ms; 
 one grid of 1.00 m: 2372 cells, 780 steps, 6319 rounds (kept), 0.0 s
-  within a tenth: 74 of 100; worst: gas 23.9 % at 300 ms; out 0.1 % at 300 ms; in 44.6 % at 300 ms; skin 46.1 % at 300 ms; wall 14.3 % at 300 ms; whole 462.6 % at 300 ms; 
-TWO GRIDS: blocks of 0.50 m: pieces 19076, openings 54514, of them between the lands 16; 1194 steps, 16.4 s
-  within a tenth: 91 of 100; worst: gas 13.1 % at 300 ms; out 0.0 % at 300 ms; in 17.2 % at 300 ms; skin 13.8 % at 20 ms; wall 6.0 % at 300 ms; whole 44.8 % at 300 ms; 
+  within a tenth: 40 of 66; worst: gas 23.9 % at 300 ms; out 0.0 % at 300 ms; wall 14.3 % at 300 ms; skin 46.1 % at 300 ms; whole 462.6 % at 300 ms; in 44.6 % at 300 ms; 
+TWO GRIDS: blocks of 0.50 m: pieces 19076, openings 54514, of them between the lands 16; 1185 steps, 20.7 s
+  within a tenth: 56 of 66; worst: gas 12.3 % at 300 ms; out 0.0 % at 300 ms; wall 7.6 % at 300 ms; skin 14.5 % at 20 ms; whole 45.6 % at 100 ms; in 17.7 % at 300 ms; 

@@ -8,7 +8,7 @@ import java.util.*;
  */
 final class Meets {
     final Space s;
-    final Pose axes;
+    final Stance axes;
     final OneFront.Wave wave;
     final OneFront front;
     final double[] charge;
@@ -19,10 +19,10 @@ final class Meets {
     int passed;
 
     /** @param q cells a block, for a judge that is finer; then nothing breaks */
-    Meets(Space s, Pose axes, double[] charge, double kg, int q, double reach) {
+    Meets(Space s, Stance axes, double[] charge, double kg, int q, double reach) {
         this.s = s; this.charge = charge; this.q = q;
         // the axes, with the charge in the middle of a cell
-        this.axes = new Pose(new double[]{0, 0, 0}, charge.clone());
+        this.axes = new Stance(new double[]{0, 0, 0}, charge.clone());
         System.arraycopy(axes.r, 0, this.axes.r, 0, 9);
         wave = OneFront.Wave.tnt(kg * q * q * q);
         double[] lo = {1e9, 1e9, 1e9}, hi = {-1e9, -1e9, -1e9};

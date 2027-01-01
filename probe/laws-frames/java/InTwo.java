@@ -14,9 +14,9 @@ final class InTwo {
         return t;
     }
     record End(Set<Long> lost, List<Set<Long>> parts, double[][] push, double[] kg, int torn, double[] whole) {}
-    static End run(double kg, Pose p) {
+    static End run(double kg, Stance p) {
         Town sky = new Town(); sky.ground = Stuff.AIR;
-        Land a = new Land("twin", twin(), BOX, p, true), s = new Land("sky", sky, new int[]{-13, -13, -13, 12, 12, 12}, Pose.still(), false);
+        Land a = new Land("twin", twin(), BOX, p, true), s = new Land("sky", sky, new int[]{-13, -13, -13, 12, 12, 12}, Stance.still(), false);
         double[] c = new double[3];
         p.world(7.5, 1.5, 2.5, c);
         Burst b = new Burst(new Space(a, s), c, kg, 101325, 101325 / (287 * 288.15), true, p, 1);
@@ -49,7 +49,7 @@ final class InTwo {
         double[][] by = {{0, 0, 1, 0}, {90, 0, 1, 0}, {180, 0, 1, 0}, {270, 0, 1, 0}, {30, 0, 0, 1}, {33, 0, 1, 0}, {60, .3, .5, 1}, {141, 1, -.4, .2}};
         for (String k : a) {
             double kg = Double.parseDouble(k);
-            List<End> e = Arrays.stream(by).parallel().map(w -> run(kg, new Pose(new double[]{8.5, 2.5, 2.5}, new double[]{.5, .5, .5}).turn(w[0], w[1], w[2], w[3]))).toList();
+            List<End> e = Arrays.stream(by).parallel().map(w -> run(kg, new Stance(new double[]{8.5, 2.5, 2.5}, new double[]{.5, .5, .5}).turn(w[0], w[1], w[2], w[3]))).toList();
             End f = e.get(0);
             int blocks = f.lost.size() + f.parts.stream().mapToInt(Set::size).sum();
             StringBuilder s = new StringBuilder();

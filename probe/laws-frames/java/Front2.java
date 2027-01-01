@@ -8,15 +8,15 @@ final class Front2 {
         double[][] charges = {{-4, 2.5, 2.5}, {4.5, 9, 2.5}, {12, 8, 9}};
         for (int c = 0; c < charges.length; c++) for (double tilt : new double[]{15, 30, 45}) for (double[] axis : new double[][]{{0, 0, 1}, {.3, .5, 1}}) {
             Town t = Gas2.hull();
-            Pose p = new Pose(new double[]{4.5, 2.5, 2.5}, new double[]{0, 0, 0}).turn(tilt, axis[0], axis[1], axis[2]);
+            Stance p = new Stance(new double[]{4.5, 2.5, 2.5}, new double[]{0, 0, 0}).turn(tilt, axis[0], axis[1], axis[2]);
             Town air = new Town(); air.ground = Stuff.AIR;
-            Land hull = new Land("hull", t, Gas2.HULL, p, true), sky = new Land("sky", air, new int[]{-16, -16, -16, 15, 15, 15}, Pose.still(), false);
+            Land hull = new Land("hull", t, Gas2.HULL, p, true), sky = new Land("sky", air, new int[]{-16, -16, -16, 15, 15, 15}, Stance.still(), false);
             double[] w = new double[3];
             // in the middle of a block of the hull's grid, as in the world's
             p.world(charges[c][0] + .5, charges[c][1], charges[c][2], w);
             Space s = new Space(hull, sky);
             Stuff[] keep = null;
-            Meets own = new Meets(s, p, w, 1, 4, 16), other = new Meets(s, Pose.still(), w, 1, 4, 16), ownRough = new Meets(s, p, w, 1, 1, 16), rough = new Meets(s, Pose.still(), w, 1, 1, 16);
+            Meets own = new Meets(s, p, w, 1, 4, 16), other = new Meets(s, Stance.still(), w, 1, 4, 16), ownRough = new Meets(s, p, w, 1, 1, 16), rough = new Meets(s, Stance.still(), w, 1, 1, 16);
             double[][][] sum = new double[4][7][3];
             double[] x = new double[3];
             Meets[] of = {own, other, ownRough, rough};

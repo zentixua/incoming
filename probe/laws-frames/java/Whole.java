@@ -36,15 +36,20 @@ final class Whole {
         for (int x = 0; x < 9; x++) for (int y = 0; y < 5; y++) for (int z = 0; z < 5; z++) { Stuff s = Gas2.hull().at(x, y, z); u.set(x, y, mirror ? 4 - z : z, s); }
         int[] box = {-3, -1, -5, 17, 10, 15};
         double[] m = {7.5, 3.9, 5.5};
-        Pose p = new Pose(new double[]{4.5, 2.5, 2.5}, m).turn(tilt, 0, 0, 1).turn(90 * k, 0, 1, 0);
+        Stance p = new Stance(new double[]{4.5, 2.5, 2.5}, m).turn(tilt, 0, 0, 1).turn(90 * k, 0, 1, 0);
         // the middle of the hangar stays where it is
         double[] c = charge.clone();
         if (own) { if (mirror) c[2] = 5 - c[2]; double[] w = new double[3]; p.world(c[0], c[1], c[2], w); c = w; }
         else { double a = c[0] - 7.5, b = c[2] - 5.5; if (mirror) b = -b; for (int i = 0; i < k; i++) { double q = a; a = b; b = -q; } c[0] = a + 7.5; c[2] = b + 5.5; }
-        Land world = new Land("hangar", h, box, Pose.still(), false), hull = new Land("hull", u, Gas2.HULL, p, true);
+        Land world = new Land("hangar", h, box, Stance.still(), false), hull = new Land("hull", u, Gas2.HULL, p, true);
         Burst b = new Burst(new Space(world, hull), c, kg, 101325, 101325 / (287 * 288.15), true);
         b.settle(world);
-        Hull q = new Hull(hull, Map.of());
+        // carried by its roof, all along
+        Map<Integer, Double> lift = new HashMap<>();
+        double weighs = 0;
+        for (int i = 0; i < hull.holds.length; i++) weighs += u.at(hull.x(i), hull.y(i), hull.z(i)).mass();
+        for (int i = 0; i < 45; i++) lift.put(hull.cell(i % 9, 4, i / 9), weighs / 45);
+        Hull q = new Hull(hull, lift);
         q.after(hull.gone);
         Set<Long> a = new TreeSet<>(), d = new TreeSet<>(), e = new TreeSet<>();
         for (int i = 0; i < b.stand.n; i++) if (!b.stand.here[i]) { int x = b.stand.x[i] - 7, z = b.stand.z[i] - 5; for (int j = 0; j < (4 - k) % 4; j++) { int s = x; x = z; z = -s; } if (mirror) z = -z; a.add(Town.key(x + 7, b.stand.y[i], z + 5)); }
@@ -67,7 +72,7 @@ final class Whole {
                 s.blow(j.broken, j.px, j.pz);
                 double one = (System.nanoTime() - z) / 1e9;
                 z = System.nanoTime();
-                Land w = new Land("hangar", t, new int[]{-3, -1, -3, 18, 11, 14}, Pose.still(), false);
+                Land w = new Land("hangar", t, new int[]{-3, -1, -3, 18, 11, 14}, Stance.still(), false);
                 Burst b = new Burst(new Space(w), new double[]{7.5, 2.5, 5.5}, kg, 101325, 101325 / (287 * 288.15), true);
                 b.settle(w);
                 System.out.printf(Locale.ROOT, "%.0f kg in the empty hangar: Blown %d by push, %d in all, %.1f s; here %d and %d, %.1f s%n", kg, by, s.lost(), one, b.taken(w).size(), b.stand.lost(), (System.nanoTime() - z) / 1e9);
@@ -78,16 +83,17 @@ final class Whole {
             // hangar and hull both craft, in empty air, turned together as one likes: what the push takes
             boolean own = a[1].equals("in");
             double kg = Double.parseDouble(a[2]);
-            double[][] by = {{0, 0, 0, 1}, {90, 1, 0, 0}, {17, 0, 1, 0}, {30, 0, 0, 1}, {45, 0, 1, 0}, {77, .3, .5, 1}, {140, -1, .4, .2}, {221, .5, 1, -.7}, {0, 0, 0, 1}};
+            double[][] turns = {{0, 0, 0, 1}, {90, 1, 0, 0}, {17, 0, 1, 0}, {30, 0, 0, 1}, {45, 0, 1, 0}, {77, .3, .5, 1}, {140, -1, .4, .2}, {221, .5, 1, -.7}, {0, 0, 0, 1}};
+            double[][] by = a.length < 4 ? turns : new double[][]{{Double.parseDouble(a[3]), .3, .5, 1}, {Double.parseDouble(a[3]), .3, .5, 1}};
             // the last: as the first, with a charge 3 % greater
             List<Set<Long>> g = Arrays.stream(by).parallel().map(w -> {
                 double kg0 = w == by[by.length - 1] ? 1.03 * kg : kg;
                 double[] m = {20.3, 31.7, -11.9}, x = new double[3];
-                Pose ph = new Pose(new double[]{7.5, 4, 5.5}, m).turn(w[0], w[1], w[2], w[3]);
+                Stance ph = new Stance(new double[]{7.5, 4, 5.5}, m).turn(w[0], w[1], w[2], w[3]);
                 ph.world(7.5, 3.9, 5.5, x);
-                Pose pu = new Pose(new double[]{4.5, 2.5, 2.5}, x.clone()).turn(30, 0, 0, 1).turn(w[0], w[1], w[2], w[3]);
+                Stance pu = new Stance(new double[]{4.5, 2.5, 2.5}, x.clone()).turn(30, 0, 0, 1).turn(w[0], w[1], w[2], w[3]);
                 Town sky = new Town(); sky.ground = O;
-                Land h = new Land("hangar", hangar(true), new int[]{0, -1, 0, 14, 7, 10}, ph, true), u = new Land("hull", Gas2.hull(), Gas2.HULL, pu, true), s = new Land("sky", sky, new int[]{(int) m[0] - 14, (int) m[1] - 14, (int) m[2] - 14, (int) m[0] + 14, (int) m[1] + 14, (int) m[2] + 14}, Pose.still(), false);
+                Land h = new Land("hangar", hangar(true), new int[]{0, -1, 0, 14, 7, 10}, ph, true), u = new Land("hull", Gas2.hull(), Gas2.HULL, pu, true), s = new Land("sky", sky, new int[]{(int) m[0] - 14, (int) m[1] - 14, (int) m[2] - 14, (int) m[0] + 14, (int) m[1] + 14, (int) m[2] + 14}, Stance.still(), false);
                 if (own) pu.world(5.5, 2.5, 2.5, x); else ph.world(3.5, 1.5, 8.5, x);
                 Burst b = new Burst(new Space(h, u, s), x, kg0, 101325, 101325 / (287 * 288.15), true, ph, own ? 3 : 1);
                 Set<Long> t = new TreeSet<>(b.taken(h));
@@ -104,7 +110,7 @@ final class Whole {
         boolean own = a[1].equals("in");
         double[] c = own ? new double[]{5.5, 2.5, 2.5} : new double[]{3.5, 1.5, 8.5};
         int all = Integer.getInteger("turns", 8);
-        List<End> e = (Burst.TRACE ? IntStream.range(0, all) : IntStream.range(0, all).parallel()).mapToObj(i -> run(tilt, own, c, kg, i % 4, i > 3, true)).toList();
+        List<End> e = (Burst.TRACE ? IntStream.range(0, all) : IntStream.range(0, all).parallel()).mapToObj(i -> run(tilt, own, c, kg, i % 4, i > 3 || Boolean.getBoolean("mirror") && i == 1, true)).toList();
         StringBuilder s = new StringBuilder();
         for (int i = 1; i < all; i++) s.append(String.format(" %d+%d+%d", off(e.get(0).hangar, e.get(i).hangar), off(e.get(0).hull, e.get(i).hull), off(e.get(0).parts, e.get(i).parts)));
         End f = e.get(0);

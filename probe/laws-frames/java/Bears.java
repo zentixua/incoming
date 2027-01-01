@@ -4,7 +4,7 @@ import java.util.*;
 
 /** {@link Hull} by hand sums, and laid over: a craft on its side is the craft built on its side. */
 final class Bears {
-    static Land craft(Town t, int[] box, double tilt) { t.ground = Stuff.AIR; return new Land("c", t, box, new Pose(new double[3], new double[3]).turn(tilt, 0, 0, 1), true); }
+    static Land craft(Town t, int[] box, double tilt) { t.ground = Stuff.AIR; return new Land("c", t, box, new Stance(new double[3], new double[3]).turn(tilt, 0, 0, 1), true); }
     public static void main(String[] a) {
         // n blocks of metal beside a carried mast, piled the way the weight goes, on one joint: shorn level, pulled when they hang under it; the joint was three wide until two thirds of it are shot away
         for (double tilt : new double[]{0, -30, -60, -90}) {

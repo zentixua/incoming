@@ -36,9 +36,9 @@ final class Thin {
             double v = 63;
             StringBuilder s = new StringBuilder(String.format(Locale.ROOT, "hole of %d m²: by the sum %.1f ms (all of it), %.1f (0.8), %.1f (0.6);", wide * wide, 1e3 * sum(v, wide * wide, 1), 1e3 * sum(v, wide * wide, .8), 1e3 * sum(v, wide * wide, .6)));
             for (double tilt : new double[]{0, 30}) {
-                Pose p = new Pose(new double[]{4.5, 2.5, 2.5}, new double[]{.5, .5, .5}).turn(tilt, .3, .5, 1);
+                Stance p = new Stance(new double[]{4.5, 2.5, 2.5}, new double[]{.5, .5, .5}).turn(tilt, .3, .5, 1);
                 Town sky = new Town(); sky.ground = Stuff.AIR;
-                Land hull = new Land("hull", t, Gas2.HULL, p, true), air = new Land("sky", sky, new int[]{-9, -8, -8, 9, 8, 8}, Pose.still(), false);
+                Land hull = new Land("hull", t, Gas2.HULL, p, true), air = new Land("sky", sky, new int[]{-9, -8, -8, 9, 8, 8}, Stance.still(), false);
                 Space sp = new Space(hull, air);
                 Grids g = new Grids(sp, P, R, new double[]{.5, .5, .5});
                 int b = sp.base[Arrays.asList(sp.of).indexOf(hull)];
@@ -47,7 +47,7 @@ final class Thin {
                 for (int i : in) { g.air.energy[i] = P1 / .4; g.air.mass[i] = R1; }
                 s.append(String.format(Locale.ROOT, " turned by %.0f: two grids %.1f", tilt, 1e3 * half(g.air, () -> in.stream().mapToDouble(i -> g.air.over(i)).average().orElse(0), 1)));
                 for (double h : new double[]{1, .5}) {
-                    Fine f = new Fine(sp, h, P, R, new double[]{.5, .5, .5}, tilt == 0 ? Pose.still() : p);
+                    Fine f = new Fine(sp, h, P, R, new double[]{.5, .5, .5}, tilt == 0 ? Stance.still() : p);
                     List<Integer> w = new ArrayList<>();
                     for (int c = 0; c < f.piece.length; c++) if (f.piece[c] >= 0 && f.who[c] >= b && f.who[c] < b + hull.holds.length && hull.x(f.who[c] - b) > 0) w.add(f.piece[c]);
                     for (int i : w) { f.air.energy[i] = P1 / .4 * h * h * h; f.air.mass[i] = R1 * h * h * h; }

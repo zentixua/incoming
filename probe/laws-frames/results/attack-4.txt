@@ -1,0 +1,6 @@
+round shut hull joined by edges: leaks in 0 of 100
+two shut hulls side by side, touching: leaks in 0 of 100
+one size, overlapping, order 0: sizes 125 125 openings between 9 shut one's inside joined to the open one's false
+one size, overlapping, order 1: sizes 125 125 openings between 0 shut one's inside joined to the open one's false
+in: readings under a hundredth of their kind's greatest: 36 of 100
+beside: readings under a hundredth of their kind's greatest: 32 of 100

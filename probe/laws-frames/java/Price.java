@@ -48,7 +48,7 @@ final class Price {
     private int free(float x, float y, float z, int from, int to) { int in = 0; for (int i = from; i < to; i++) if (!wide[((int) (x + lx[i]) * ny + (int) (y + ly[i])) * nz + (int) (z + lz[i])]) in++; return in; }
 
     double[] share = new double[0];
-    void tick(Pose p) {
+    void tick(Stance p) {
         blocks = faces = openings = looks = 0;
         double[] lo = {1e9, 1e9, 1e9}, hi = {-1e9, -1e9, -1e9};
         for (int i = 0; i < 8; i++) { p.world(a.x0 + (i & 1) * a.nx, a.y0 + (i >> 1 & 1) * a.ny, a.z0 + (i >> 2) * a.nz, w); for (int k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], w[k]); hi[k] = Math.max(hi[k], w[k]); } }
@@ -89,7 +89,7 @@ final class Price {
     static Town ship() { Town t = new Town(); t.ground = Stuff.AIR; return t.box(0, 0, 0, 12, 7, 7, Stuffs.BOARDS).box(1, 1, 1, 11, 6, 6, Stuff.AIR).box(1, 4, 1, 11, 4, 6, Stuffs.BOARDS).box(0, 1, 3, 0, 2, 3, Stuff.AIR).box(12, 5, 3, 12, 6, 3, Stuff.AIR); }
 
     public static void main(String[] args) {
-        Land a = new Land("ship", ship(), new int[]{0, 0, 0, 12, 7, 7}, Pose.still(), true);
+        Land a = new Land("ship", ship(), new int[]{0, 0, 0, 12, 7, 7}, Stance.still(), true);
         int solid = 0;
         for (int c = 0; c < a.holds.length; c++) if (a.wall(c)) solid++;
         for (String l : args) {
@@ -97,7 +97,7 @@ final class Price {
             long best = Long.MAX_VALUE, all = 0;
             int n = 0;
             for (int i = 0; i < 3000; i++) {
-                Pose at = new Pose(new double[]{6.5, 4, 4}, new double[]{i * .37, 3 + i * .11, -i * .23}).turn(i * 7.3, .2, 1, .4);
+                Stance at = new Stance(new double[]{6.5, 4, 4}, new double[]{i * .37, 3 + i * .11, -i * .23}).turn(i * 7.3, .2, 1, .4);
                 long t = System.nanoTime();
                 p.tick(at);
                 t = System.nanoTime() - t;

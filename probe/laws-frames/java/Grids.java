@@ -41,23 +41,18 @@ final class Grids {
         for (int i = 0; i < air.n; i++) { air.mass[i] = rho0 * air.room[i]; air.energy[i] = air.E0 * air.room[i]; }
     }
 
-    /** A hull's way through still air presses on nothing here, for its drag is its mod's: what it covers anew in front it gives to what it leaves behind. Else its way presses the air and is pressed by it. */
-    static final boolean PASS = !Boolean.getBoolean("presses");
-    private double[] was;
-    private boolean[] wall;
-
     private void shares(Space p, double[] to) {
         int q = LOOKS;
         for (int l = 0; l < p.of.length; l++) {
             Land a = p.of[l];
             for (int c = 0; c < a.holds.length; c++) {
                 double f = a.holds[c] && !a.wall(c) ? 1 : 0;
-                if (f > 0 && l > 0) {
+                if (f > 0) {
                     int x = a.x(c), y = a.y(c), z = a.z(c);
                     p.at[l].world(x + .5, y + .5, z + .5, w);
                     if (p.near(l, w[0], w[1], w[2], o)) {
                         int in = 0;
-                        for (int i = 0; i < q * q * q; i++) { p.at[l].world(x + (i % q + .5) / q, y + (i / q % q + .5) / q, z + (i / q / q + .5) / q, w); if (p.whose(w[0], w[1], w[2], l, o) < 0) in++; }
+                        for (int i = 0; i < q * q * q; i++) { p.at[l].world(x + (i % q + .5) / q, y + (i / q % q + .5) / q, z + (i / q / q + .5) / q, w); if (p.mine(w[0], w[1], w[2], l, o)) in++; }
                         looks += q * q * q;
                         f = in / (double) (q * q * q);
                     }
@@ -67,7 +62,7 @@ final class Grids {
         }
     }
 
-    private void link(int i, int j, double area, long id, Pose pi, Pose pj, double wx, double wy, double wz, double di, double dj) {
+    private void link(int i, int j, double area, long id, Stance pi, Stance pj, double wx, double wy, double wz, double di, double dj) {
         if (count == tA.length) { int m = 2 * count; tA = Arrays.copyOf(tA, m); tL = Arrays.copyOf(tL, m); tI = Arrays.copyOf(tI, m); tJ = Arrays.copyOf(tJ, m); tN = Arrays.copyOf(tN, m); for (int c = 0; c < 9; c++) tW[c] = Arrays.copyOf(tW[c], m); }
         tI[count] = i; tJ[count] = j; tA[count] = area; tL[count] = 1; tN[count] = id;
         double[] p = pi.in(wx, wy, wz), q = pj.in(wx, wy, wz);
@@ -82,14 +77,13 @@ final class Grids {
         long from = System.nanoTime();
         looks = 0;
         // at the place where things are now, which may be before the end of what it was made for
-        if (!PASS || piece == null) shares(s, free);
-        if (piece != null) { was = free.clone(); apart(); }
+        shares(s, free);
+        if (piece != null) apart();
         then = dt > 0 ? s.as(0).as(0) : s;
         for (int l = 0; dt > 0 && l < s.of.length; l++) then.at[l] = s.at[l].later(dt);
         mid = dt > 0 ? s.as(0) : s;
         for (int l = 0; dt > 0 && l < s.of.length; l++) mid.at[l] = s.at[l].later(dt / 2);
-        if (PASS) shares(mid, free);
-        if (dt > 0 && !PASS) shares(then, freeThen); else System.arraycopy(free, 0, freeThen, 0, free.length);
+        if (dt > 0) shares(then, freeThen); else System.arraycopy(free, 0, freeThen, 0, free.length);
         int n = s.cells;
         // whole pieces first, then what is left of a block goes to the neighbour it has most of a face with
         int[] to = new int[n];
@@ -113,11 +107,27 @@ final class Grids {
                     int b = e - s.base[l];
                     mid.at[l].world(a.x(b) + .5, a.y(b) + .5, a.z(b) + .5, w);
                     double r = Math.rint(1e6 * ((w[0] - source[0]) * (w[0] - source[0]) + (w[1] - source[1]) * (w[1] - source[1]) + (w[2] - source[2]) * (w[2] - source[2])));
+                    // and of two as near, by the smallest land's middle: alike then only where the scene itself is
+                    double[] h = mid.at[0].at;
+                    r += 1e-9 * Math.rint(1e3 * ((w[0] - h[0]) * (w[0] - h[0]) + (w[1] - h[1]) * (w[1] - h[1]) + (w[2] - h[2]) * (w[2] - h[2])));
                     if (f > most + 1e-9 || r < near) { most = f; near = r; best = e; }
                 }
                 if (best < 0) left.add(c); else { got.add(c); got.add(to[best]); }
             }
-            if (got.isEmpty()) { for (int c : left) if (Math.max(free[c], freeThen[c]) > .02) to[c] = p++; break; }
+            if (got.isEmpty()) {
+                // shut in on all sides: with the nearest piece round it, corners too; a pocket of its own would be squeezed to nothing and press like a charge
+                for (int c : left) {
+                    int l = s.land(c), b = c - s.base[l], best = -1;
+                    Land a = s.of[l];
+                    double near = 9;
+                    for (int i = 0; i < 27; i++) {
+                        int x = i % 3 - 1, y = i / 3 % 3 - 1, z = i / 9 - 1, e = a.cell(a.x(b) + x, a.y(b) + y, a.z(b) + z), r = x * x + y * y + z * z;
+                        if (e >= 0 && a.holds[e] && to[s.base[l] + e] >= 0 && Math.min(free[s.base[l] + e], freeThen[s.base[l] + e]) >= LEAST && r < near) { near = r; best = to[s.base[l] + e]; }
+                    }
+                    to[c] = best;
+                }
+                break;
+            }
             for (int i = 0; i < got.size(); i += 2) to[got.get(i)] = got.get(i + 1);
             rest = left;
         }
@@ -130,7 +140,7 @@ final class Grids {
         between = 0;
         for (int l = 0; l < s.of.length; l++) {
             Land a = s.of[l];
-            Pose at = mid.at[l];
+            Stance at = mid.at[l];
             for (int c = 0; c < a.holds.length; c++) {
                 int g = s.base[l] + c;
                 if (to[g] < 0) continue;
@@ -170,7 +180,8 @@ final class Grids {
             if (t >= 0 && t < s.base[l]) continue;
             int piece = t < 0 ? -1 : to[t];
             if (t >= 0 && piece < 0) continue;
-            if (l > 0) { look(a, c, d, (i % q + .5) / q, (i / q + .5) / q, -1e-3, mid.at[l]); if (mid.whose(w[0], w[1], w[2], l, o) >= 0) continue; }
+            look(a, c, d, (i % q + .5) / q, (i / q + .5) / q, -1e-3, mid.at[l]);
+            if (!mid.mine(w[0], w[1], w[2], l, o)) continue;
             int k = 0;
             while (k < many && who[k] != piece) k++;
             if (k == many) { who[many] = piece; times[many++] = 0; }
@@ -206,10 +217,47 @@ final class Grids {
     }
     private int[] stale;
 
-    private void look(Land a, int c, int d, double u, double v, double out, Pose at) {
+    private void look(Land a, int c, int d, double u, double v, double out, Stance at) {
         int k = d / 2;
         double f = (d & 1) == 0 ? 1 + out : -out;
         at.world(a.x(c) + (k == 0 ? f : u), a.y(c) + (k == 1 ? f : k == 0 ? u : v), a.z(c) + (k == 2 ? f : v), w);
+    }
+
+    /** Whether an opening is one between two lands. */
+    boolean crosses(int l) { int c = (int) (name[l] >>> 32) / 7, d = (int) (name[l] >>> 32) % 7, k = s.land(c); return s.of[k].craft && beside(k, c, d) < 0; }
+
+    /** The same air among other lands, for a craft has come apart or two have become one: what a block holds goes to whoever owns its places now, by looks. Its motion becomes warmth there. */
+    Grids over(Space next) {
+        Grids g = new Grids(next, air.P0, air.RHO0, source);
+        Air to = g.air;
+        double kg = to.total(to.mass), j = to.total(to.energy);
+        double[] m = new double[to.n], e = new double[to.n], k = new double[to.n], all = new double[air.n], warm = air.energy.clone();
+        for (int l = 0; l < air.k; l++) { int t = air.a[l] >= 0 ? air.a[l] : air.b[l]; warm[t] += air.motion[l]; }
+        for (int c = 0; c < s.cells; c++) if (piece[c] >= 0) all[piece[c]] += free[c];
+        int q = LOOKS;
+        for (int l = 0; l < s.of.length; l++) for (int c = 0; c < s.of[l].holds.length; c++) {
+            int p = piece[s.base[l] + c];
+            if (p < 0 || free[s.base[l] + c] <= 0) continue;
+            Land a = s.of[l];
+            int[] who = new int[q * q * q];
+            int in = 0;
+            for (int i = 0; i < who.length; i++) {
+                s.at[l].world(a.x(c) + (i % q + .5) / q, a.y(c) + (i / q % q + .5) / q, a.z(c) + (i / q / q + .5) / q, w);
+                who[i] = -1;
+                if (!s.mine(w[0], w[1], w[2], l, o)) continue;
+                int t = next.whose(w[0], w[1], w[2], o);
+                who[i] = t < 0 ? -1 : g.piece[t];
+                if (who[i] >= 0) in++;
+            }
+            double f = free[s.base[l] + c] / all[p];
+            if (in == 0) { to.outMass += f * air.mass[p]; to.outEnergy += f * warm[p]; to.outSmoke += f * air.smoke[p]; continue; }
+            for (int t : who) if (t >= 0) { m[t] += f / in * air.mass[p]; e[t] += f / in * warm[p]; k[t] += f / in * air.smoke[p]; }
+        }
+        // where no look fell it is the open air
+        for (int i = 0; i < to.n; i++) if (m[i] <= 0) { m[i] = air.RHO0 * to.room[i]; e[i] = air.E0 * to.room[i]; to.newMass += m[i]; to.newEnergy += e[i]; }
+        to.mass = m; to.energy = e; to.smoke = k;
+        to.outMass += air.outMass; to.outEnergy += air.outEnergy; to.outSmoke += air.outSmoke; to.newMass += air.newMass; to.newEnergy += air.newEnergy; to.work = air.work;
+        return g;
     }
 
     private int beside(int l, int g, int d) {
@@ -220,13 +268,18 @@ final class Grids {
 
     /** Share of a face of the land's own that no other land covers. */
     private double open(int l, int g, int d) {
-        if (l == 0) return 1;
         Land a = s.of[l];
         int c = g - s.base[l], q = LOOKS, in = 0;
         look(a, c, d, .5, .5, 0, mid.at[l]);
         if (!mid.near(l, w[0], w[1], w[2], o)) return 1;
-        for (int i = 0; i < q * q; i++) { look(a, c, d, (i % q + .5) / q, (i / q + .5) / q, 0, mid.at[l]); if (mid.whose(w[0], w[1], w[2], l, o) < 0) in++; }
-        looks += q * q;
+        for (int i = 0; i < q * q; i++) {
+            // on both sides of the face, for one that lies just on another land's edge is in it or not by a rounding
+            look(a, c, d, (i % q + .5) / q, (i / q + .5) / q, 1e-3, mid.at[l]);
+            if (!mid.mine(w[0], w[1], w[2], l, o)) continue;
+            look(a, c, d, (i % q + .5) / q, (i / q + .5) / q, -1e-3, mid.at[l]);
+            if (mid.mine(w[0], w[1], w[2], l, o)) in++;
+        }
+        looks += 2 * q * q;
         return in / (double) (q * q);
     }
 
@@ -235,7 +288,7 @@ final class Grids {
         Land a = s.of[l];
         int e = a.cell(a.x(c) + D[d][0], a.y(c) + D[d][1], a.z(c) + D[d][2]);
         look(a, c, d, .5, .5, 0, mid.at[l]);
-        if (e >= 0 && a.holds[e] && (l == 0 || !mid.near(l, w[0], w[1], w[2], o))) { int p = piece[s.base[l] + e]; if (p < 0) return 0; who[0] = p; share[0] = 1; return 1; }
+        if (e >= 0 && a.holds[e] && (!mid.near(l, w[0], w[1], w[2], o))) { int p = piece[s.base[l] + e]; if (p < 0) return 0; who[0] = p; share[0] = 1; return 1; }
         int many = 0;
         for (int i = 0; i < q * q; i++) {
             int t = before(a, c, d, (i % q + .5) / q, (i / q + .5) / q, piece);
@@ -267,17 +320,6 @@ final class Grids {
         double[] m = new double[p], e = new double[p], k = new double[p], mc = new double[p], ec = new double[p], kc = new double[p], ra = new double[p], rb = new double[p];
         boolean first = cm == null;
         double lostM = 0, lostE = 0, lostS = 0;
-        if (PASS && !first) {
-            double less = 0, more = 0, pm = 0, pe = 0, ps = 0;
-            for (int c = 0; c < s.cells; c++) if (!wall[c]) { double d = free[c] - was[c]; if (d > 0) more += d; else if (d < 0 && was[c] > 0) { less -= d; double f = -d / was[c]; pm += f * cm[c]; pe += f * ce[c]; ps += f * cs[c]; cm[c] *= 1 - f; ce[c] *= 1 - f; cs[c] *= 1 - f; } }
-            // as dense as it was; the little by which looks miscount a hull's room is the open air's
-            double by = less > 0 ? 1 / less : 0;
-            for (int c = 0; c < s.cells; c++) if (!wall[c] && free[c] > was[c]) { double d = free[c] - was[c], f = more > 0 ? d / more : 0; cm[c] += f * pm; ce[c] += f * pe; cs[c] += f * ps; }
-            double d = more - less;
-            if (d != 0 && more > 0) for (int c = 0; c < s.cells; c++) if (!wall[c] && free[c] > was[c]) { double f = (free[c] - was[c]) / more * d; cm[c] += f * air.RHO0; ce[c] += f * air.E0; air.newMass += f * air.RHO0; air.newEnergy += f * air.E0; }
-        }
-        wall = new boolean[s.cells];
-        for (int c = 0; c < s.cells; c++) wall[c] = s.wall(c);
         for (int c = 0; c < s.cells; c++) {
             int t = piece[c];
             if (t >= 0) { add(roomNow, ra, t, free[c]); add(roomThen, rb, t, freeThen[c]); }
@@ -306,7 +348,7 @@ final class Grids {
             double[] f = was.get(face);
             // what a hull has shut until now went with the hull: there the air begins as fast as it
             double new_ = wide.get(face) - (f == null ? 0 : f[0]);
-            if (!PASS && !first && new_ > 1e-9 && tI[l] >= 0 && tJ[l] >= 0) {
+            if (!first && new_ > 1e-9 && tI[l] >= 0 && tJ[l] >= 0) {
                 int c = face / 7, k0 = s.land(c);
                 look(s.of[k0], c - s.base[k0], face % 7, .5, .5, 0, mid.at[k0]);
                 double x = w[0], y = w[1], z = w[2], sp = 0;
@@ -326,7 +368,7 @@ final class Grids {
             int c = (int) (tN[l] >>> 32) / 7, d = (int) (tN[l] >>> 32) % 7, k0 = s.land(c);
             look(s.of[k0], c - s.base[k0], d, .5, .5, 0, mid.at[k0]);
             double x = w[0] - source[0], y = w[1] - source[1], z = w[2] - source[2], r = Math.max(1, Math.sqrt(x * x + y * y + z * z));
-            Pose pa = mid.at[k0];
+            Stance pa = mid.at[k0];
             double[] nn = pa.out(D[d][0], D[d][1], D[d][2]);
             // to a billionth: whence it is seen is no part of it
             aw[l] = Math.rint(1e9 * r) / 1e9; co[l] = Math.rint(1e9 * Math.max(.2, Math.abs(x * nn[0] + y * nn[1] + z * nn[2]) / r)) / 1e9;

@@ -1,1 +1,1 @@
-20 m/s along -x, 0 deg, 1 kg, against 1.00 m: worst gas 16.3 %, gone out 3.5 %, push 11.0 %; 29460 openings, 2 between; made anew in 54.42 ms; J missing 5e-13 of what was given, kg 2e-13; work on the hull's way 0 J
+20 m/s along -x, 0 deg, 1 kg, against 1.00 m: worst gas 8.9 %, gone out 2.5 %, push 7.0 %; 29290 openings, 2 between; made anew in 61.93 ms; J missing 2e-13 of what was given, kg 0e+00; work on the hull's way -77470 J

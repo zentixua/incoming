@@ -13,9 +13,9 @@ final class Moves {
         double[] go = new double[3];
         go[way] = sign * v;
         Town air = new Town(); air.ground = Stuff.AIR;
-        Pose p = new Pose(new double[]{4.5, 2.5, 2.5}, new double[]{.5, .5, .5}).turn(tilt, 0, 0, 1);
+        Stance p = new Stance(new double[]{4.5, 2.5, 2.5}, new double[]{.5, .5, .5}).turn(tilt, 0, 0, 1);
         // one grid: the sky box goes with the hull
-        Land hull = new Land("hull", Gas2.hull(), Gas2.HULL, p, true), box = new Land("sky", air, new int[]{-12, -8, -8, 12, 8, 8}, Pose.still(), false);
+        Land hull = new Land("hull", Gas2.hull(), Gas2.HULL, p, true), box = new Land("sky", air, new int[]{-12, -8, -8, 12, 8, 8}, Stance.still(), false);
         double[] c = new double[3];
         p.world(5.5, 2.5, 2.5, c);
         Gas2.Scene one = new Gas2.Scene("one", box, hull, c, kg);
@@ -26,8 +26,8 @@ final class Moves {
         boolean drag = kg > 0 && v > 0;
         if (drag) { Fine g = new Fine(one.space(), cell, 101325, 101325 / (287 * 288.15), c); g.wind(one.space(), hull, go[0], go[1], go[2]); double[][] calm = one(one, g, 0, cell); for (int r = 0; r < READ.length; r++) for (int i = 2; i < 5; i++) ref[r][i] -= calm[r][i]; }
         // two: the sky stands, the hull goes; half of its way on either side of the middle
-        Pose q = new Pose(new double[]{4.5, 2.5, 2.5}, new double[]{.5 - go[0] * .15, .5 - go[1] * .15, .5 - go[2] * .15}).turn(tilt, 0, 0, 1).moves(go[0], go[1], go[2]);
-        Land mov = new Land("hull", Gas2.hull(), Gas2.HULL, q, true), sky = new Land("sky", air, new int[]{-12 - (way == 0 ? 4 : 0), -8 - (way == 1 ? 4 : 0), -8 - (way == 2 ? 4 : 0), 12 + (way == 0 ? 4 : 0), 8 + (way == 1 ? 4 : 0), 8 + (way == 2 ? 4 : 0)}, Pose.still(), false);
+        Stance q = new Stance(new double[]{4.5, 2.5, 2.5}, new double[]{.5 - go[0] * .15, .5 - go[1] * .15, .5 - go[2] * .15}).turn(tilt, 0, 0, 1).moves(go[0], go[1], go[2]);
+        Land mov = new Land("hull", Gas2.hull(), Gas2.HULL, q, true), sky = new Land("sky", air, new int[]{-12 - (way == 0 ? 4 : 0), -8 - (way == 1 ? 4 : 0), -8 - (way == 2 ? 4 : 0), 12 + (way == 0 ? 4 : 0), 8 + (way == 1 ? 4 : 0), 8 + (way == 2 ? 4 : 0)}, Stance.still(), false);
         q.world(5.5, 2.5, 2.5, c);
         boolean grids = a.length < 6;
         double[][] two;
@@ -41,7 +41,7 @@ final class Moves {
             if (drag) { double[][] calm = one(one, d, 0, 1); for (int r = 0; r < READ.length; r++) for (int i = 2; i < 5; i++) two[r][i] -= calm[r][i]; }
             Gas2.note = "ONE grid of 1 m";
         }
-        if (grids && drag && !Grids.PASS) { String n = Gas2.note; double[][] calm = two(new Gas2.Scene("two", sky, mov, c, 0), 0); for (int r = 0; r < READ.length; r++) for (int i = 2; i < 5; i++) two[r][i] -= calm[r][i]; Gas2.note = n; }
+        if (grids && drag) { String n = Gas2.note; double[][] calm = two(new Gas2.Scene("two", sky, mov, c, 0), 0); for (int r = 0; r < READ.length; r++) for (int i = 2; i < 5; i++) two[r][i] -= calm[r][i]; Gas2.note = n; }
         String[] name = {"gas in the hull, Pa", "gone out, kg", "push x", "push y", "push z"};
         double[] worst = new double[3];
         StringBuilder b = new StringBuilder();

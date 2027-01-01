@@ -1,0 +1,30 @@
+piston v=0 joined? false
+  t=0.25 behind: 0 Pa over, smoke 0.00 kg; before: 303975 Pa over
+  t=0.50 behind: 0 Pa over, smoke 0.00 kg; before: 303975 Pa over
+  t=0.75 behind: 0 Pa over, smoke 0.00 kg; before: 303975 Pa over
+  t=1.00 behind: 0 Pa over, smoke 0.00 kg; before: 303975 Pa over
+   piston: kg missing (booked) 0.000e+00 of 615.1, J missing 0.000e+00; named lost 0.00 J, newMass 0.00 outMass 0.00
+piston v=2 joined? false
+  t=0.25 behind: -10805 Pa over, smoke 0.00 kg; before: 327071 Pa over
+  t=0.50 behind: -19646 Pa over, smoke 0.00 kg; before: 352475 Pa over
+  t=0.75 behind: -27167 Pa over, smoke 0.00 kg; before: 379973 Pa over
+  t=1.00 behind: -33563 Pa over, smoke 0.00 kg; before: 410666 Pa over
+   piston: kg missing (booked) 1.137e-13 of 615.1, J missing 1.192e-07; named lost 0.00 J, newMass 0.00 outMass 0.00
+piston v=5 joined? false
+  t=0.25 behind: -23571 Pa over, smoke 0.00 kg; before: 365627 Pa over
+  t=0.50 behind: -39086 Pa over, smoke 0.00 kg; before: 445306 Pa over
+  t=0.75 behind: -49955 Pa over, smoke 0.00 kg; before: 551502 Pa over
+  t=1.00 behind: -57933 Pa over, smoke 0.00 kg; before: 698732 Pa over
+   piston: kg missing (booked) 0.000e+00 of 615.1, J missing -5.960e-08; named lost 0.00 J, newMass 0.00 outMass 0.00
+two shut rooms, crate in the right one rests: after 1 s left 303978 Pa over, right 0 Pa over
+   rooms: kg missing (booked) 0.000e+00 of 1502.1, J missing 0.000e+00; named lost 0.00 J, newMass 0.00 outMass 0.00
+two shut rooms, crate in the right one moves: after 1 s left 303978 Pa over, right 3 Pa over
+   rooms: kg missing (booked) 2.274e-13 of 1502.1, J missing 1.192e-07; named lost 0.00 J, newMass 0.00 outMass 0.00
+enters out of rock, air 1 times thinner: room 5207 Pa over, least mass of a piece 0.921 (tick -1)
+   enters: kg missing (booked) 0.000e+00 of 1254.6, J missing 0.000e+00; named lost 0.00 J, newMass 0.00 outMass 0.00
+enters by an opening from past the box, air 1 times thinner: room -341 Pa over, least mass of a piece 0.918 (tick -1)
+   enters: kg missing (booked) 0.000e+00 of 1287.7, J missing 0.000e+00; named lost 0.00 J, newMass 0.00 outMass 46.9
+enters out of rock, air 6 times thinner: room 5207 Pa over, least mass of a piece 0.154 (tick -1)
+   enters: kg missing (booked) 0.000e+00 of 209.1, J missing -2.980e-08; named lost 0.00 J, newMass 0.00 outMass 0.00
+enters by an opening from past the box, air 6 times thinner: room -322 Pa over, least mass of a piece 0.153 (tick -1)
+   enters: kg missing (booked) -2.842e-14 of 214.6, J missing 8.941e-08; named lost 0.00 J, newMass 0.00 outMass 7.80
