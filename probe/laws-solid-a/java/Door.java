@@ -2,7 +2,7 @@ package ua.zentix.destruction.law;
 
 import java.util.*;
 
-/** The one door of the comparison: what is lost of a building. Safe from several threads. Build: {@code BUILT= ./run.sh Door}; classes in build/, class path as in run.sh. */
+/** The one door of the comparison: what is lost of a building. Safe from several threads while nobody changes the static numbers (Knobs does). Each call is a new building with a new proof: mine nested lengths as one box, never one call after another on the ruin. Build: {@code BUILT= ./run.sh Door}; classes in build/, class path as in run.sh. */
 public final class Door {
     /**
      * @param take x0 y0 z0 x1 y1 z1 mined away, or null

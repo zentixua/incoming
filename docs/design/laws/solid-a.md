@@ -1,24 +1,24 @@
 1. Нашёлся закон, по которому дом держится, ломается и падает; он проверен на тридцати с лишним постройках и на 332 домах самой игры.
-2. Главная болезнь прошлого расчёта для домов вылечена: мелкая настройка больше не решает, сколько упадёт. Было 20–50 % потерянных блоков, стало 0–3 %.
+2. Главная болезнь прошлого расчёта для домов вылечена: мелкая настройка больше не решает, сколько упадёт. Было 20–50 % потерянных блоков, стало 0–3 % в деревянных и кирпичных домах и до 5 % в каменных.
 3. Причина была в том, что связь между блоками рвалась мгновенно. Теперь она тянется и тратит силу, как настоящая.
-4. Одна и та же постройка, повёрнутая, отражённая или сдвинутая, ломается одинаково до последнего блока.
+4. Одна и та же постройка, повёрнутая, отражённая или сдвинутая, ломается одинаково при одинаковом толчке. Расчёт воздуха из прежней работы ещё даёт разницу в один–три блока.
 5. Ничего не падает само: деревни, парящие дома и площади на одном столбе стоят, пока их не тронут. Крайний блок лестницу не роняет.
 6. Одна динамитная шашка в 1 кг выбивает в доме окна, иногда кусок комнаты; 4 кг валят деревянный двухэтажный дом, но не кирпичный; 19 кг валят почти всё. Дома вышли крепче, чем я ожидал.
-7. Не вышло с высокой каменной башней: около её предела итог всё ещё прыгает, и больший заряд иногда ломает меньше. Это честный провал.
+7. Не вышло с камнем под взрывом: у высокой башни итог около предела прыгает, у каменного дома тоже, но слабее, и больший заряд иногда ломает меньше. Это честный провал.
 8. Дома из одной большой комнаты часто держатся до предела, а потом рушатся почти целиком.
 9. Расчёт дома идёт в несколько раз быстрее самого падения, но большой дом в девять этажей отстаёт, а город за секунду он не посчитает: там нужен сегодняшний быстрый закон.
 10. Совет: брать этот закон для домов рядом с игроком, а для далёкого и для города оставить нынешний.
 
 # The solid by road A: forces and moments in time, with joints that spend energy
 
-**Verdict.** The road holds for houses and for everything without a blow, and **fails the mark T2 as a whole because of one kind of building: a tall stone tower under a charge.**
-- Without a blow (walls mined away, the ground shaken; ten buildings) half the step moves the limit by 0 to 0.3 %. PROVEN [Limit].
-- Under a charge, wooden and brick houses and flats: half the step moves the limits by 1.5 % of charge in the mean (line: 3), a quarter by 1.2 % (2), roughness 1.9 (2). The stone tower: 14 %, 9 % and 11. All together 4.4 %, 3.0 % and 3.9: **not passed.** PROVEN [Mark solid].
+**Verdict.** The road holds for houses and for everything without a blow, and **fails the mark T2 under a charge because of stone: badly for a tall tower, by half for a house.**
+- Without a blow (walls mined away, the ground shaken; ten cases, eight buildings) half the step moves the limit by 0 to 0.3 %. PROVEN [Limit].
+- Under a charge, wooden and brick houses and flats: half the step moves the limits by 1.5 % of charge in the mean (line: 3), a quarter by 1.2 % (2), roughness 1.9 (2). The stone tower: 14 %, 9 % and 11. All together 4.4 %, 3.0 % and 3.9: **not passed.** A stone house, asked by the second examiner: 5.7 %, 2.6 % and 4. PROVEN [Mark solid, Ref3 stone].
 - By the old mark, at the third judge's kind of trial (the two-storey house, twelve places, 1 kg): half the step moves 2.5, 0.0 and 0.5 % of the *lost* blocks in wood, brick and stone; the judge had 32, 19 and 48 %. PROVEN [Judge].
-- Turned, mirrored, shuffled and moved copies are the same to the last bit, 126 of 126.
+- Turned, mirrored, shuffled and moved copies under a given load are the same to the last bit, 126 of 126; with the air of laws-one a turned stone house differs by 1 to 3 blocks.
 - It costs 16 to 700 times what `Frame` costs. Near a house it is quicker than the fall it follows; for a city in seconds it is no answer.
 
-Marks: **PROVEN** (a program named in brackets, or a source), **REASONED**, **GUESS**; EXCERPT: a search result quoted the source, it was not opened. Everything is in-game blocks. Programs: `probe/laws-solid-a`, `./run.sh <program>`; what they printed: its `results/`. The law was frozen at commit `cf5f7556f` before the charges and places of mark T2 were drawn from that commit's own hash.
+Marks: **PROVEN** (a program named in brackets, or a source), **REASONED**, **GUESS**; EXCERPT: a search result quoted the source, it was not opened. Everything is in-game blocks. Programs: `probe/laws-solid-a`, `./run.sh <program>`; what they printed: its `results/`. The law was frozen at commit `cf5f7556f` before the charges and places of mark T2 were drawn from that commit's own hash. Since then two things changed, after a second examiner: a hold in the air can give, and the charge's harness works far from the origin and passes over pulses of no length. What stands on the ground gives the same blocks as before (thirty cuts compared, three limits). Two fresh examiners tried to refute it; what they broke is mended or stands in section 5, their programs are kept (`Ref*`, `One*`, `Mine`, `Knobs`, `Stub` and others).
 
 ## 1. How others decide it
 
@@ -45,13 +45,13 @@ A block is rigid, with its mass and its turn. Each face two blocks share is **fo
 
 Bending, tipping over an edge, rubbing and the cracked wall that still stands are these four corners and no rules of their own. Blocks that touch along an edge alone have half a joint.
 
-**Strength and way are the mod's own material table, nothing new and nothing tuned:** a face bears the moment `bend * thickness^2 / 6` of `Material`; its way is `turn`, or for brittle ones a quarter of the thickness (the movement `Break` allows, over a span of four). One set for everything below.
+**Strength and way are the mod's own material table, nothing new and nothing tuned:** a face bears the moment `bend * thickness^2 / 6` of `Material`; its way is the greater of `turn` and a quarter of the thickness (the movement `Break` allows, over a span of four; panes 0.03 m). Pull and cohesion are the same strength; crushing uses it up as well. Set by hand: loose things like fences bear 2000 N, what never breaks 10^9. Leaves and things without weight are left out. One set for everything below. In the charge's harness panes go by the front's own rule and not by joints.
 
 **What stood is proven by block.** A building as found carries its weight in the shape it has: that is its straight shape. What one face of a block has been seen to bear, the block's stuff bears at every face, 2.4 times over; a joint is as good as the weaker of its two blocks, and never worse than its material. So when the edge block of a free stair goes, the sides of its neighbours, which had borne nothing, are as good as the faces that carried the whole flight. The proof is taken **once, and kept with the building**: asked anew after every mined block it forgives everything (a tower whose foot is mined block by block then never falls, [Onebyone]).
 
-**What hung in the air** is held by its place, block by block; cut, the hold stays with the larger part, of equal ones with the lower; where that is equal too, with both.
+**What hung in the air** is held by its place, block by block, each hold good for 2.4 times what it bore (at least its weight), so a blast can tear a floating house off; cut, the hold stays with the larger part, of equal ones with the lower; where that is equal too, with both.
 
-**What is mined** lets go of its neighbours over a quarter of a second; what a blast takes is gone at once.
+**What is mined** lets go of its neighbours over a quarter of a second; what a blast takes is gone at once. (A cut joined with a charge in one call of `Door` is taken at once too.)
 
 **Damping.** What hardly opened joints tie to the ground loses its sway into it, 4 a second. What has cracked free keeps its motion but for three tenths of what is out of balance, as in the block codes. So a wall stops shaking and a tower tips at its own pace. Only what has cracked free is tipped over by its own lean: our springs are softer than real walls by a hundred and more, and a tall post would otherwise buckle by a number of the solver.
 
@@ -102,7 +102,7 @@ So **the energy a joint spends is the cure**, five times in step and three times
 
 ## 4. What it does
 
-**1. The same everywhere.** PROVEN: 126 of 126 copies (seven turns and mirrors, each shuffled and moved) lose the same blocks and every block moves the same to the last bit, nine buildings under charges [Same]. Where a building stands enters only as the difference to its own corner, so a move by ten million blocks is the same arithmetic (REASONED; the test's own map of blocks ends at some four thousand). The air of laws-one is not exact when turned; its faults are not this law's.
+**1. The same everywhere.** PROVEN: 126 of 126 copies (seven turns and mirrors, each shuffled and moved) lose the same blocks and every block moves the same to the last bit, nine buildings under charges of the stand-in load [Same]. Under the real front and air shuffled copies are the same; turned ones of a stone house are 1 to 3 blocks off in 9 of 24 runs, all others tried are exact [Ref 30 36]. Where a building stands enters only as the difference to its own corner, so a move by ten million blocks is the same arithmetic (REASONED; the test's own map of blocks ends at some four thousand). So it is the air that is not exact when turned (REASONED).
 
 **2. Sharpness.**
 
@@ -126,7 +126,9 @@ The lead's mark T2 (`docs/design/laws/mark-t2.md` on `claude/laws-lead`), places
 | **Mean of the 13 live** | **4.4** (line 3) | **3.0** (2) | **3.9** (2; fatal 3) | | median 0.64 (0.6) | |
 | Mean without the tower | 1.5 | 1.2 | 1.9 | | | |
 
-Three charges outside (brick, tower, flats) take under 40 blocks and are not live. Lines passed: turns and moves; enough live blast scenes (13 of 12). **Lines failed: step and roughness over all, the tower over 6 %, going back (three rows by more than a quarter), proportion by a little.** Not run as written: eight workers and two tick rates (the law uses one worker and no clock), a second machine.
+**A stone house** was missing among the mark's buildings; the second examiner swept it with ten charges [Ref3 stone]: at 4 1 5 e 4.6 and 2.1 %, T 5.0, back by 16 %; at 9 1 3 e 6.8 and 3.0 %, T 3.0, back by 19 %. Over the line, and it settles with the step. Counted in with the buildings other than the tower: 2.2 %, 1.4 %, 2.2.
+
+Three charges outside (brick, tower, flats) take under 40 blocks and are not live. Lines passed: turns and moves; enough live blast scenes (13 of 12). **Lines failed: step and roughness over all, the tower, the wooden house upstairs and the stone house over 6 %, going back (three rows by more than a quarter), proportion by a little.** Not run as written: eight workers and two tick rates (the law uses one worker and no clock), a second machine.
 
 All steps refined together, air too, were run for three scenes only [Mark blast]: brick 0.3 and 0.6 %; the wooden house 1.2 and then **7.7 %**, more than this solid alone gives (1.0), so there the air of laws-one has not settled.
 
@@ -147,23 +149,23 @@ Without a blow, the mark's own ranges find most buildings standing (2 of 8 live,
 
 With less strength a building does not always lose more: the tower without a third of its foot loses 953 blocks at most strengths and 355 at half of it, where it breaks in the middle.
 
-**Why the tower fails** (REASONED from what is left of it, [Left]): a charge in its foot strips the walls between the corners course by course, and the shaft above, twenty courses, comes to stand on four corner posts one block thick. Cracked through, it rocks there for 10 to 20 s, and whether a rocking block falls hangs on the smallest things in nature too (the literature in the lead's mark says so). Counting lean for tied posts as well, with two thresholds, changed nothing.
+**Why the tower fails** (REASONED from what is left of it, [Left]): a charge in its foot strips the walls between the corners course by course, and the shaft above, twenty courses, comes to stand on four corner posts one block thick. Cracked through, it rocks there for 10 to 20 s, and (the programs name times of 11 to 21 s of play) whether a rocking block falls hangs on the smallest things in nature too (the literature in the lead's mark says so). Counting lean for tied posts as well, with two thresholds, changed nothing.
 
 **3. Side counts** [Sides], a push that grows slowly until something goes:
 
 | | Found | By hand |
 |---|---|---|
 | mast of logs 3, 6, 12, 24 high in the wind, Pa | 10160, 2680, 740, 220 | 9750, 2560, 700, 206: over by 4 to 7 % |
-| the same, 48 high | none fell up to 72 | 67 |
-| wall 17 x 6 across; with ribs, from the front; from behind; along | 2800; 10230; 6220; 26800 Pa | the free wall along stood past 150 000 |
+| the same, 48 high | stood to the end of the row, 72 | 67 |
+| wall 17 x 6 across; with ribs, from the front; from behind; along | 2800; 10230; 6220; 26800 Pa | the free wall along stood to the end of the row, 150 000 |
 | five storeys pushed by their own mass: bare, stairs as braces, a walled bay | 0.45, 0.52, 0.64 g | |
 | arm that lives through the loss of its prop: brick, concrete, boards, logs | 2, 4, 8, 7 blocks | at rest 2.8, 4.9, 8.5, 7.5; load counted twice 2.0, 3.4, 6.0, 5.3 |
 
-Of what was written down before, two points miss: a brace of stairs was to raise the shake by 1.5 and raises it by 1.15; twice the mast was to bear a quarter and bears 0.26 to 0.30, for its weight holds it down.
+Of what was written down before, one point misses: a brace of stairs was to raise the shake by 1.5 and raises it by 1.16. Twice the mast was to bear a quarter within a fifth, and bears 0.26 to 0.30.
 
-**4. What stood stands** [Found]: 332 of the game's own buildings, 85 141 blocks: untouched, none loses a block. One low block mined, 1328 times: over 8 blocks fall in 0.30 % (today's law 0.68 %), over half the building twice (today's 4 times). Eleven builds no law allows (a plaza 41 wide on one post, a pyramid on its point, a tower of 120 on one post, a house in the air, a free stair) stand untouched; mined beside their hold they fall only where the block mined *was* the hold. The free stair of 96 blocks, of which one edge block took 89 before, loses none. Arms of 6 to 30 blocks mined off somewhere: 56 stubs of 56 stay [Stub].
+**4. What stood stands** [Found]: 332 of the game's own buildings, 85 141 blocks: untouched, none loses a block. One low block mined, 1328 times: over 8 blocks fall in 0.30 % (today's law 0.68 %), over half the building twice (today's 4 times). Eleven builds no law allows (a plaza 41 wide on one post, a pyramid on its point, a tower of 120 on one post, a house in the air, a free stair) stand untouched; of 120 blocks mined where they bear most, nine bring down more than eight; the worst take the whole build, as today's law does (the block on top of the one post, a corner of a roof on four posts). Single blocks are not named in the output, and the bridge was not mined. The free stair of 96 blocks, of which one edge block took 89 before (the third judge), loses none. Arms of 6 to 30 blocks mined off somewhere: 56 stubs of 56 stay [Stub].
 
-**5. Twenty buildings** (`expected.md`, written and committed before the run). Thirty cuts: all thirty as expected, the same blocks at half the step. Nineteen of them are "nothing falls", so they show that it does not fell too much; what falls, falls as today: the tower without half its foot 989 (today 989), the bridge without a pier 210 (232), the nine-storey flats without 12 m of their foot 2416 (3012). Forty-five charges:
+**5. Twenty buildings** (`expected.md`, written and committed before the run). Thirty cuts: all thirty as expected, the same blocks at half the step. Twenty-two of them are "nothing falls", and the tank's band could not fail, so they show that it does not fell too much; what falls is near to what falls today: the tower without half its foot 989 (today 989), the bridge without a pier 210 (232), the nine-storey flats without 12 m of their foot 2416 (3012). Forty-eight charges:
 
 | Lost, per cent | 1 kg | 4 kg | 19 kg |
 |---|---|---|---|
@@ -186,9 +188,9 @@ Of what was written down before, two points miss: a brace of stairs was to raise
 
 Forty of 48 as expected; in brackets what was expected where it was not. Seven of the eight misses are buildings that bear more than I wrote down. My sums took a shut room; these have open doors, and one vessel of 500 m3 takes the gas (REASONED). The strength was not touched to mend them. 1 kg in the two-storey house from twelve places: wood 4 to 364 blocks of 854, at most 8 in the far half; brick 4 to 6, 0; stone 4 to 86, 6 [Judge].
 
-**Houses go at one blow more often than I like:** the brick house takes 67 blocks at 16 % less charge than the one that takes 738. All its rooms are one vessel by their open doors, its walls are alike, so they give together. Where rooms are unlike (upstairs, flats) it goes in steps of a third.
+**Houses go at one blow more often than I like:** the brick house loses 67 blocks at one charge and 738 at the next, 16 % more. All its rooms are one vessel by their open doors, its walls are alike, so they give together. Where rooms are unlike (upstairs, flats) it goes in steps of a third.
 
-**An L-shaped stone house of the examiner goes back:** 554 blocks at 8 kg, 198 at 9.5, 1333 at 19 (an earlier state of this law, real air); a warehouse of his stands to 13 kg and is gone at 16.
+**An L-shaped stone house of the examiner goes back:** 550 blocks at 8 kg, 205 at 9.5, 1340 at 19; a warehouse of his loses nothing to 13 kg and 88 % at 16 [Rows air].
 
 **6. Time and memory** (one thread of a cloud server at 2.1 GHz; a player's machine is some two times quicker, GUESS).
 
@@ -202,16 +204,17 @@ Forty of 48 as expected; in brackets what was expected where it was not. Seven o
 | flats, 12 m of their foot | 8532 | 0.85 s | 20.5 s | 7.6 s | 10 MB | 29 ms |
 | houses of 854, 1 and 4 kg, the solid alone | 854 | 31 ms | 0.1 to 3.2 s | 0.7 to 11 s | | |
 
-A house runs three to ten times quicker than it falls, so what goes can be shown as it goes; the last word comes after 2 to 60 ticks of work, **not "within a few ticks" once much is cracked.** The flats lag behind their own fall by 2.7. The front and air of laws-one cost 1 to 2.7 s a house beside it. Each building is its own work, so a city cuts over workers, but at 0.1 to 3 s a house a hundred houses take a minute or two on three workers.
+The solid of a house alone runs three to ten times quicker than it falls (with the air of laws-one about as quick at 1 kg), so what goes can be shown as it goes; the last word comes after 2 to 60 ticks of work, **not "within a few ticks" once much is cracked.** The flats lag behind their own fall by 2.7. The front and air of laws-one cost 1 to 2.7 s a house beside it. Each building is its own work, so a city cuts over workers, but at 0.1 to 3 s a house a hundred houses take a minute or two on three workers.
 
 ## 5. What it does not do
 
-- **Tall slender stone under a charge** near its limit: the answer is the version's, not the law's.
+- **Stone under a charge** near its limit, a tall tower above all: the answer is the version's, not the law's. Single runs: the tower at 4 kg loses 112 blocks, and at half the step 212 others; the stone house at 19 kg 709, 87 off.
 - **More charge, less ruin** is rare in houses and not excluded; nothing in the law forbids it.
 - **Player builds** were not at hand; only the game's and our own.
 - The hole by touch is not in it; a mast and a bridge's deck therefore stay whole beside 19 kg.
 - What falls comes down block by block and does not turn; whoever moves pieces has to take that over, and then the answers under falling parts change.
-- A building that loses proof to a log or a save has to keep it: one number for each block that bears more than its material.
+- Proof has to be kept with the building and saved: one number for each block that bears more than its material. **`Door` cannot keep it,** each call is a new building: mined block by block through it a tower never falls (in one `Bear` it does, 1013 blocks).
+- Two floating houses joined by a thin link: mining the link at one house's wall drops the other house, for the hold stays with the larger part. A question of taste, as in the foundation.
 - A charge while the ground shakes, water, heat, craft: not tried. Two charges: not tried.
 - Blocks that are tied are not taken away however far they sag: a pole of 60 with an arm cut off is drawn standing though the sum has it metres off.
 

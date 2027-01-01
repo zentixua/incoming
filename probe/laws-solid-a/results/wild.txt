@@ -9,4 +9,4 @@
 ~pyramid on its point                 3654 blocks: untouched 0 fall; one block mined beside its hold, 12 times: most that falls 3652, today's law 3652
 ~roof of boards 41x41 on 4 corners    1705 blocks: untouched 0 fall; one block mined beside its hold, 12 times: most that falls 1694, today's law 1692
 ~tower 9x9x120 on a post              3735 blocks: untouched 0 fall; one block mined beside its hold, 12 times: most that falls 3728, today's law 3937
-11 buildings, 33141 blocks: untouched 0 fall. One block mined 120 times: nothing falls 92.5 % (today's law 83.3), over 8 blocks 7.50 % (15.83), over half 8 (9); 1012.1 ms a look with the rest before it (today's 16.8), four at once
+11 buildings, 33141 blocks: untouched 0 fall. One block mined 120 times: nothing falls 92.5 % (today's law 83.3), over 8 blocks 7.50 % (15.83), over half 8 (9); 1018.7 ms a look with the rest before it (today's 17.6), four at once

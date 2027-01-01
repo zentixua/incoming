@@ -37,20 +37,18 @@ final class Charge {
             for (int i = 0; i < n; i++) if (Door.in(d, i, take)) { d.take(i); d.fell.add(i); } else t.set(d.x[i], d.y[i], d.z[i], d.stuff[i]);
         }
         Town now = t;
-        int[] lo = {999, 0, 999}, hi = {-999, 0, -999};
-        int[] tops = new int[1 << 16];
-        Arrays.fill(tops, -1);
+        int[] lo = {1 << 29, 0, 1 << 29}, hi = {-1 << 29, 0, -1 << 29};
+        Map<Long, Integer> tops = new HashMap<>();
         for (int i = 0; i < n; i++) {
             who.put(Town.key(d.x[i], d.y[i], d.z[i]), i);
             lo[0] = Math.min(lo[0], d.x[i]); lo[2] = Math.min(lo[2], d.z[i]); hi[0] = Math.max(hi[0], d.x[i]); hi[1] = Math.max(hi[1], d.y[i]); hi[2] = Math.max(hi[2], d.z[i]);
-            int k = d.x[i] + 128 << 8 | d.z[i] + 128;
-            tops[k] = Math.max(tops[k], d.y[i]);
+            tops.merge(Town.key(d.x[i], 0, d.z[i]), d.y[i], Math::max);
         }
         air = new Room(this::solid, c, Math.min(lo[0], c[0]) - 3, -1, Math.min(lo[2], c[2]) - 3, Math.max(hi[0], c[0]) + 4, Math.max(hi[1], c[1]) + 4, Math.max(hi[2], c[2]) + 4);
         wave = OneFront.Wave.tnt(kg);
         OneFront.Land land = new OneFront.Land() {
             public Stuff at(int x, int y, int z) { Stuff s = now.at(x + c[0], y + c[1], z + c[2]); return s.form() == Stuff.Form.PANE && s.thickness() < .02 || !s.solid() ? s : Stuffs.FIRM; }
-            public int top(int x, int z) { x += c[0]; z += c[2]; return -c[1] + (Math.abs(x) < 128 && Math.abs(z) < 128 ? tops[x + 128 << 8 | z + 128] : -1); }
+            public int top(int x, int z) { x += c[0]; z += c[2]; return -c[1] + tops.getOrDefault(Town.key(x, 0, z), -1); }
             public int low() { return -4 - c[1]; }
             public int high() { return hi[1] + 1 - c[1]; }
         };

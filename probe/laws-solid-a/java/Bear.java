@@ -152,7 +152,7 @@ public class Bear {
             way[k] = Math.min(opens(s), opens(t)) * WAY;
             for (int c4 = 4 * k; c4 < 4 * k + 4; c4++) { pull[c4] = p; hold[c4] = p; crush[c4] = CRUSH * p; }
         }
-        qv = new double[6 * n]; lean = new double[3 * n]; tied = new boolean[n]; left = new boolean[n + 1]; Arrays.fill(tied, true); found = new double[6 * n]; whole = new boolean[m]; leastPull = new double[m]; leastHold = new double[m]; leastCrush = new double[m];
+        qv = new double[6 * n]; lean = new double[3 * n]; tied = new boolean[n]; left = new boolean[n + 1]; torn = new boolean[n]; Arrays.fill(tied, true); found = new double[6 * n]; bore = new double[n]; whole = new boolean[m]; leastPull = new double[m]; leastHold = new double[m]; leastCrush = new double[m];
         // what has no way to the ground as found is held by its place
         body = new int[n];
         int[] up = parts();
@@ -217,6 +217,7 @@ public class Bear {
         }
         System.arraycopy(q, 0, found, 0, 6 * n);
         Arrays.fill(q, 0);
+        for (int i = 0; i < n; i++) if (held[i]) bore[i] = 4 * STIFF * mass[i] * Math.sqrt((found[6 * i] * found[6 * i] + found[6 * i + 2] * found[6 * i + 2]) + found[6 * i + 1] * found[6 * i + 1]);
     }
 
     static double dot(double[] p, double[] r) {
@@ -297,6 +298,8 @@ public class Bear {
     private final double[] qv, lean;
     /** How its own weight had bent it when it was found: what its joints bore then is in here, the shape it was found in is its straight one ({@link #q} is 0 there). */
     final double[] found;
+    /** What the hold of a block in the air bore when it was found, N. */
+    private final double[] bore;
     /** Joints on a face that have spent nothing, and the least their corners bear: most of a building, and for them six stiffnesses say the same as four corners. */
     final boolean[] whole;
     private final double[] leastPull, leastHold, leastCrush;
@@ -371,7 +374,10 @@ public class Bear {
             int j = 6 * i;
             double h = dt / mass[i], t = 6 * h * unit, keep = kept;
             double fx = sum[j] * unit + outer[3 * i] + shakeX * mass[i], fy = sum[j + 1] * unit + outer[3 * i + 1] - mass[i] * G - extra[i], fz = sum[j + 2] * unit + outer[3 * i + 2] + shakeZ * mass[i];
-            if (held[i]) { double kk = 4 * STIFF * mass[i]; fx -= kk * (found[j] + q[j]); fy -= kk * (found[j + 1] + q[j + 1]); fz -= kk * (found[j + 2] + q[j + 2]); }
+            if (held[i]) {
+                double kk = 4 * STIFF * mass[i], ax = kk * (found[j] + q[j]), ay = kk * (found[j + 1] + q[j + 1]), az = kk * (found[j + 2] + q[j + 2]), most = Math.max(PROOF * mass[i] * G, PROOF * bore[i]);
+                if ((ax * ax + az * az) + ay * ay > most * most) { torn[i] = true; held[i] = false; dirty = true; } else { fx -= ax; fy -= ay; fz -= az; }
+            }
             if (tied[i]) {
                 v[j] = v[j] * keep + h * fx; v[j + 1] = v[j + 1] * keep + h * fy; v[j + 2] = v[j + 2] * keep + h * fz;
                 v[j + 3] = v[j + 3] * keep + t * sum[j + 3]; v[j + 4] = v[j + 4] * keep + t * sum[j + 4]; v[j + 5] = v[j + 5] * keep + t * sum[j + 5];
@@ -601,9 +607,10 @@ public class Bear {
         for (int i = 0; i < n; i++) if (here[i] && body[i] >= 0) { int r = root(up, i); best[body[i]] = Math.max(best[body[i]], (long) many[r] << 32 | 0x7FFFFFFF - low[r]); }
         for (int i = 0; i < n; i++) if (here[i]) {
             int r = root(up, i);
-            held[i] = body[i] >= 0 && best[body[i]] == ((long) many[r] << 32 | 0x7FFFFFFF - low[r]);
-            if (!stands[r] && !held[i]) { fell.add(i); drop(i); take(i); }
+            held[i] = !torn[i] && body[i] >= 0 && best[body[i]] == ((long) many[r] << 32 | 0x7FFFFFFF - low[r]);
+            if (held[i]) stands[r] = true;
         }
+        for (int i = 0; i < n; i++) if (here[i] && !stands[root(up, i)]) { fell.add(i); drop(i); take(i); }
         dirty = false;
     }
 
@@ -638,6 +645,8 @@ public class Bear {
     static double FREE = num("free", .3);
 
     private final boolean[] left;
+    /** Its hold in the air has given: it was pushed from its place with more than {@link #PROOF} times its weight. */
+    private final boolean[] torn;
     private boolean loose() {
         int[] up = new int[n + 1];
         for (int i = 0; i <= n; i++) up[i] = i;
