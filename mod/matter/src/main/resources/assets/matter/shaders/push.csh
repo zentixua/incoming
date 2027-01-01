@@ -6,6 +6,8 @@
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(std430, binding = 3) readonly buffer Sums { uint sum[]; };
 uniform int ENDS;       // cells.glsl: the faces past the brick's high sides where its level ends
+// A cell makes at most so many times its own air anew in a part of a step. A burst's first parts come to two; where the blocks had gone and the cells did not know it yet, all its gas came into the few that were open: 55, and 1900 m/s.
+const float MAKES = 4.;
 void main() {
     cell(); uint at = gl_LocalInvocationIndex; int only = -1;
     if (ENDS == 1) {
@@ -19,5 +21,6 @@ void main() {
         float g = GRAIN / float(n); any_ = true; if (q.gas > 0.) u.w += q.gas * form(q, bi, c, mid, d) * g / DT;       // gas that needs room: air flows out of the cell at this rate, 1/s
         for (int a = 0; a < 3; a++) if (a4[a] > 0. && (only < 0 || a == only)) { vec3 x = vec3(c) + .5; x[a] -= .5; ivec3 in_ = c; if (only >= 0) in_[only] = 15; float w = form(q, bi, in_, pos(bi, x), d); if (w > 0.) u[a] += w * g * (q.push[a] + q.push.w * d[a]); }
     }
+    u.w = min(u.w, MAKES / DT);
     if (any_) { if (only >= 0) u.w = 0.; u += imageLoad(O, t); u.xyz = clamp(u.xyz, -400., 400.); imageStore(O, t, unrounded(u, t)); }
 }
