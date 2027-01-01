@@ -37,7 +37,8 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   street: the eye inside a B-2 ×12 salvo's dust.
 - `nuke <kt> [air|ground]`: `/incoming nuke now` at the scene's point (stand back with `--cam`); `… also <dx> <dz> <delay s>` (up to 15 groups) adds
   detonations of that yield (dx, dz) m from the first, delay s after it on the client's world-tick clock (crossing
-  waves, a nuke into old haze). `nuke <kt> … near [m] [dry|gallery|yard]`: below. `nuke <kt> camera open|sealed|window|torch`:
+  waves, a nuke into old haze). The land is drawn for 12 chunks only: from farther off and over some 3 m up, sky shows under the foot of the dust wave until
+  the front comes onto drawn land, which is no fault of the dust. Judge the foot with `renderDistance:24` in `run/sandbox/options.txt` and the eye within 1000 m, or in the lab (`mushroom … dist= stand=`, land without an end). `nuke <kt> … near [m] [dry|gallery|yard]`: below. `nuke <kt> camera open|sealed|window|torch`:
   below.
 - `moment life|cinema|soft`: the scene of a nuclear flash under this preset, its weights of every frame as `fx/out/moment.csv` until `moment off`: the wave foretold
   beside the wave met, each weight a take can be checked against, how far the own arm is up and how loud the ring and the blow sound; beside it `moment-sounds.txt`, every sound that holds a channel in that frame, and `moment-jolt.csv`, the camera's
