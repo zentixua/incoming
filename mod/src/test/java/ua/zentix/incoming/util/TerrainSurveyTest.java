@@ -139,6 +139,21 @@ class TerrainSurveyTest {
         assertNotNull(survey.order(TYPE, -1, true, 0), "cancellation frees up space");
     }
 
+    /** A preorder repeated needs no look into the game's tables: known, waiting (its lease goes on) or not taken while the queue is full. */
+    @Test
+    void repeatedPreorderIsSettledByTheSurveyItself() {
+        TerrainSurvey survey = new TerrainSurvey();
+        assertFalse(survey.settled(TYPE, 3, 4, 0));
+        TerrainSurvey.Order waiting = survey.order(TYPE, ChunkPos.asLong(3, 4), false, 0);
+        assertTrue(survey.settled(TYPE, 3, 4, 40));
+        assertEquals(40, waiting.asked);
+        survey.remember(TYPE, ChunkPos.asLong(5, 4), heights());
+        assertTrue(survey.settled(TYPE, 5, 4, 40));
+        assertFalse(survey.settled(TYPE, 6, 4, 40));
+        for (int i = 1; i < TerrainSurvey.MAX_QUEUED / 2; i++) survey.order(TYPE, ChunkPos.asLong(i, -9), false, 0);
+        assertTrue(survey.settled(TYPE, 6, 4, 40));
+    }
+
     @Test
     void unloadInvalidatesEveryTypeAndLateAnswerCannotReplaceItsMap() {
         TerrainSurvey survey = new TerrainSurvey();

@@ -392,12 +392,22 @@ public final class TerrainSurvey {
      */
     public void ahead(ServerLevel level, Heightmap.Types type, Vec3 from, Vec3 to) {
         if (level.dimensionType().hasCeiling()) return;
-        Known have = known.get(type);
+        long now = level.getGameTime();
         corridor(from, to, (cx, cz) -> {
             long c = ChunkPos.asLong(cx, cz);
-            // the survey's own answers first: a swarm asks for the same chunks over and over, and the game's tables take longer
-            if (have.get(cx, cz) == null && !Terrain.ready(level, cx, cz) && Terrain.inMemory(level, c) == null) request(level, type, c, false);
+            // the game's own tables last: a swarm asks for the same chunks over and over
+            if (!settled(type, cx, cz, now) && !Terrain.ready(level, cx, cz) && Terrain.inMemory(level, c) == null) order(type, c, false, now);
         });
+        submit(level, MAX_READS);
+    }
+
+    /** A preorder of this chunk has nothing to do: its map is held, it is ordered already (the order is renewed), or no preorder is taken now. */
+    boolean settled(Heightmap.Types type, int cx, int cz, long now) {
+        if (known.get(type).get(cx, cz) != null) return true;
+        Order waiting = pending.get(type).get(ChunkPos.asLong(cx, cz));
+        if (waiting == null) return pendingCount() >= MAX_QUEUED / 2;
+        waiting.asked = now;
+        return true;
     }
 
     /** A chunk of the {@link #corridor}. */
