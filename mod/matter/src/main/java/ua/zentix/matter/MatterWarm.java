@@ -155,7 +155,7 @@ final class MatterWarm {
         engine.eye(ex, ey, ez); engine.law.ground = ey; engine.law.confinement = .1f;      // its program is there for a host that wants it
         // a step takes some frames, as in the game
         if (engine.busy()) { if (!bare) blocks.read(); prepare(); if (turn > 1 && !all()) draw(ex, ey, ez); return; }
-        if (light) { light = false; if (!bare) around.sky(new Matter.Frame(level, Vec3.atCenterOf(p), 0, new Matrix4f(), 32, 18, false, 1, distance, 0, 0, null, null, new float[3])); MatterCalls.mark("sky"); return; }
+        if (light) { light = false; if (!bare) around.sky(new Matter.Frame(level, Vec3.atCenterOf(p), 0, new Matrix4f(), 32, 18, false, 1, distance, 0, 0, null, null, new float[3], new float[3])); MatterCalls.mark("sky"); return; }
         if (turn > 0) draw(ex, ey, ez);
         light = true; if (turn % STEPS == 0) engine.wave(new Front(new double[]{1, 60}, new double[]{0, 2}, new double[]{1, 1}, new double[]{2, 2}, List.of(Dust.EARTH), new double[][]{{.3, .3}}, new double[][]{{.1, .1}}, new double[][]{{0, 0}}, new double[2], 1).thrown(new double[]{5, 5}, new double[]{9, 9}), ex, ez, 0, 1);
         Amounts a = Amounts.matter(5, 10, 2, 0).plus(Amounts.heat(2e5)).plus(Amounts.push(0, 40, 0));

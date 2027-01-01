@@ -10,7 +10,7 @@ uniform int PASS; layout(binding = 2) uniform sampler2D K;
 layout(binding = 3) uniform sampler2D HILLS; uniform vec4 HILLY;      // the hills: middle, half the side, m (0: none), the highest
 float hill(vec2 x) { return textureLod(HILLS, (x - HILLY.xy) / (2. * HILLY.z) + .5, 0.).x; }
 uniform vec3 TURF, EYE, SUN, SUNC, SKYC, HOR, LO; uniform float EXPO; uniform vec4 BOX[60]; uniform int BOXES; uniform vec4 BALL; uniform vec3 BALLC; uniform mat4 RAYS; uniform vec4 PIX;
-uniform vec2 ENDS;      // how far off the land ends, m along the view (0: nowhere), past nine tenths of that the sky's colour as in the game's fog; 1: no distance of the world is told
+uniform vec2 ENDS;      // how far off the land ends, m (0: nowhere), over the last tenth of that it goes over to the sky's colour as in the game's fog; 1: no distance of the world is told
 // The game's own display (EXPO 0; shown.glsl). Linear light of matter with this share of the frame lost, in the frame's display values.
 vec3 shownLight(vec3 light, float lost) {
     vec3 c = light / max(lost, 1e-4); c += .15 * max(dot(c, vec3(.2126, .7152, .0722)) - 1., 0.); c = pow(max(c, 0.), vec3(.4545455)); float k = max(max(c.r, c.g), c.b);
@@ -59,6 +59,6 @@ void main() {
         vec3 sp = floor(p + n * .5) + .5; float sh = 1.; vec3 x = p + n * .02; vec3 iv = 1. / SUN; ivec3 c = ivec3(floor(x)); vec3 tm = (vec3(c) + max(sign(SUN), 0.) - x) * iv, dl = abs(iv); for (int i = 0; i < 60; i++) { if (full(c)) { sh = 0.; break; } int k = tm.x < tm.y ? (tm.x < tm.z ? 0 : 2) : (tm.y < tm.z ? 1 : 2); tm[k] += dl[k]; c[k] += int(sign(SUN[k])); }
         vec3 none; if (boxed(x, SUN, 60., none) < 60.) sh = 0.;
         o = al * (SUNC * max(dot(n, SUN), 0.) * sh + SKYC * (.6 + .4 * n.y)); if (BALL.w > 0.) { vec3 bl = BALL.xyz - p; float bd = max(dot(bl, bl), BALL.w * BALL.w); o += al * BALLC * max(dot(n, bl) / sqrt(bd), 0.) * BALL.w * BALL.w / bd; } o = mix(HOR, o, exp(-e / 4000.)); }
-    vec4 ax = RAYS * vec4(0, 0, 1, 1); if (ENDS.x > 0.) { float far_ = e * dot(d.xz, normalize(ax.xz)); if (far_ > .9 * ENDS.x) o = HOR; if (far_ > ENDS.x || ENDS.y > 0.) e = 20000.; }
+    vec4 ax = RAYS * vec4(0, 0, 1, 1); if (ENDS.x > 0.) { float far_ = e * length(d.xz); o = mix(o, HOR, smoothstep(.9 * ENDS.x, ENDS.x, far_)); if (far_ > ENDS.x || ENDS.y > 0.) e = 20000.; }
     imageStore(C, q, vec4(o, 1)); imageStore(D, q, vec4(e * dot(d, normalize(ax.xyz / ax.w))));
 }

@@ -13,7 +13,7 @@ class MatterOffTest {
         MatterDraw pass = new MatterDraw(null); var failed = MatterDraw.class.getDeclaredField("failed"); failed.setAccessible(true); failed.setBoolean(pass, true);
         for (int frame = 0; frame < 100; frame++) for (boolean own : new boolean[]{true, false}) {
             MatterView view = own ? pass.own : new MatterView(); view.drawn = true;
-            pass.prepare(); pass.unseen(null, null); pass.rests(); pass.draw(view, new Matter.Frame(null, null, 0, new Matrix4f(), 2561, 1601, own, 1, 7, 0, 0, new float[32], null, new float[3]));
+            pass.prepare(); pass.unseen(null, null); pass.rests(); pass.draw(view, new Matter.Frame(null, null, 0, new Matrix4f(), 2561, 1601, own, 1, 7, 0, 0, new float[32], null, new float[3], new float[3]));
             assertFalse(view.drawn, "what others ask for the smoke in front of them finds none");
         }
         assertTrue(pass.failed()); assertFalse(pass.ready()); assertFalse(pass.holds()); assertTrue(MatterGl.held() == 0 && !MatterGl.stocked());

@@ -29,13 +29,13 @@ FRAGMENT = """#version 150
 uniform sampler3D MatterFront;
 uniform sampler2D MatterSeen;
 uniform sampler2D MatterOthers;
-uniform vec4 Probe[11];
+uniform vec4 Probe[12];
 out vec4 fragColor;
 void main() {
-    // column i: screen place Probe[i].xy, distance Probe[i].z, world's distance Probe[i].w (0: without the picture)
+    // column i: screen place Probe[i].xy, distance Probe[i].z, world's distance Probe[i].w (0: without the picture; below 0: land that far off which the fog of its edge hides)
     vec4 p = Probe[int(gl_FragCoord.x)];
     fragColor = matterFront(MatterFront, p.xy, p.z);
-    if (p.w > 0.0) fragColor = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, vec4(0.0), p.xy, p.z, p.w);
+    if (p.w != 0.0) fragColor = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, vec4(0.0), p.xy, p.z, abs(p.w), p.w < 0.0 ? 1.0 : 0.0);
 }
 """
 
@@ -78,7 +78,8 @@ def main():
              ("past the last slice behind the cloud", 0.25, 20000, 1 - cover(200)), ("at the eye", 0.25, 0, 1.0)]
     cases = [(*c, 0) for c in cases] + [("picture, behind the cloud", 0.25, 200, whole, 300), ("picture, before the cloud", 0.25, 30, 1.0, 300),
              ("picture, in the cloud's middle", 0.25, 90, 1 - cover(90), 300), ("picture, behind its hole", 0.05, 200, 1.0, 300),
-             ("picture, no matter", 0.75, 200, 1.0, 300)]
+             ("picture, no matter", 0.75, 200, 1.0, 300),
+             ("picture, before land the fog hides, the cloud beyond it", 0.25, 30, 1.0, -50)]
     target(len(cases), 1, [(g.GL_RGBA32F, g.GL_RGBA)])
     g.glUseProgram(program)
     g.glActiveTexture(g.GL_TEXTURE0)

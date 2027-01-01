@@ -7,5 +7,7 @@
         { "name": "Sampler2" },
         { "name": "Sampler3" }
     ],
-    "uniforms": []
+    "uniforms": [
+        { "name": "MatterEdge", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] }
+    ]
 }
