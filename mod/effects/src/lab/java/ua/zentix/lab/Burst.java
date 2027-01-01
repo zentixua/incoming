@@ -388,7 +388,7 @@ public final class Burst {
         else if (!tnt.isRemoved()) tnt.setFuse(HELD);
         int was = left.size();
         for (var h : house.entrySet()) if (level.getBlockState(h.getKey()) != h.getValue()) left.add(h.getKey());
-        if (was == 0 && !left.isEmpty() && gone) went = ticks;
+        if (went == 0 && gone && !left.isEmpty()) went = ticks;
         if (left.size() != was || !gone || Destruction.falls(level, corner, 64)) last = ticks;
         if (ticks - last < 100) return true;
         over = true;
