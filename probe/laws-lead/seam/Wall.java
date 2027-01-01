@@ -1,8 +1,10 @@
 import java.util.*;
 import ua.zentix.destruction.law.Gas;
 
-/** The cases of {@link Near} by the law as it is now: the quick air, its edge that lets the wave go, the front as an advance on what the walls add. Against the same references (results/near-walls-a.txt, -b.txt: full equations at 0.25 m). */
+/** The cases of {@link Near} by the law as it is now: the quick air, its edge that lets the wave go, the front, and the gas among the walls less the gas on bare ground. Against the same references (results/near-walls-a.txt, -b.txt: full equations at 0.25 m). */
 public final class Wall {
+    /** 1: the plain difference; 2: it fades when the front has gone by; 0: that, and never past nothing. */
+    static final int WAY = Integer.getInteger("way", 1);
     public static void main(String[] a) throws Exception {
         List<double[]> ref = new ArrayList<>();
         for (String f : a) for (String l : java.nio.file.Files.readAllLines(java.nio.file.Path.of(f))) if (l.contains("REFERENCE")) ref.add(Arrays.stream(l.substring(50).trim().split("\\s+")).mapToDouble(Double::parseDouble).toArray());
@@ -26,8 +28,8 @@ public final class Wall {
                 while (t < Near.UNTIL[k] - 1e-9) {
                     double dt = Math.min(Math.clamp(t * .005, 2.5e-5, 1e-3), Near.UNTIL[k] - t), x = (t + dt / 2 - f[2]) / l, g = 0, b = 0;
                     for (int y = -1; y < 1; y++) for (int z = -1; z < 1; z++) { int yy = (int) Math.floor(c[1] + y + .5), zz = (int) Math.floor(c[2] + z + .5); g += air.over(air.at(0, yy, zz)) / 4; b += free.over(free.at(0, yy, zz)) / 4; }
-                    b *= x < 1 ? 1 : Math.exp(1 - x);
-                    g = b * g <= 0 ? g : g - Math.signum(g) * Math.min(Math.abs(b), Math.abs(g));
+                    if (WAY != 1) b *= x < 1 ? 1 : Math.exp(1 - x);
+                    g = WAY > 0 ? g - b : b * g <= 0 ? g : g - Math.signum(g) * Math.min(Math.abs(b), Math.abs(g));
                     double p = g;
                     if (x >= 0 && x < 1) { p = Math.max(g, f[0] * (1 - x) * Math.exp(-x)); owed += (p - g) * dt; }
                     else if (x >= 1 && x < 12) p = Math.max(-.9 * Flow.P0, g - owed * Math.E * (x - 1) * Math.exp(-x) / l);

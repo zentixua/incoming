@@ -92,7 +92,7 @@ public final class Joined {
             for (int i = 0; i < n; i++) if (!broken[i]) { double flies = 0, hard = 0; int sides = 0; for (int k = 0; k < 6; k++) {
                 int o = 6 * i + k;
                 if (node[o] == -2) continue;
-                double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : adds(air.over(node[o]), bare.over(step, open[o]), u), p = g;
+                double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : whole(air.over(node[o]) - bare.over(step, open[o]), 1), p = g;
                 if (u >= 0 && u < 1) { p = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (p - g) * h; }
                 else if (u >= 1 && u < 12) p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
                 top = Math.max(top, Math.abs(p));
@@ -152,9 +152,11 @@ public final class Joined {
             Gas r = new Gas((a, b, c) -> b < 0, -wide, -1, -wide, wide + 1, high + 1, wide + 1);
             if (RIM) r.from(.5, y + .5, .5);
             r.give(r.at(0, y, 0), kg * HEAT, kg);
-            while (now < till) {
+            double most = 1e9;
+            while (now < till || most > CALM && now < 1) {
+                most = 0;
                 float[] f = new float[(wide + 1) * (wide + 1) * (high + 1)];
-                for (int b = 0; b <= high; b++) for (int a = 0; a <= wide; a++) for (int c = 0; c <= a; c++) f[(b * (wide + 1) + a) * (wide + 1) + c] = (float) r.over(r.at(a, b, c));
+                for (int b = 0; b <= high; b++) for (int a = 0; a <= wide; a++) for (int c = 0; c <= a; c++) { float q = (float) r.over(r.at(a, b, c)); f[(b * (wide + 1) + a) * (wide + 1) + c] = q; most = Math.max(most, Math.abs(q)); }
                 at.add(f);
                 double h = step(now, fine);
                 if (now < burns) r.burn(kg * AFTER * Math.min(h, burns - now) / burns);
@@ -178,8 +180,6 @@ public final class Joined {
     static final boolean RIM = !Boolean.getBoolean("still");
     static final double EDGE = Double.parseDouble(System.getProperty("edge", "0")), NEAR = Double.parseDouble(System.getProperty("near", "4"));
     private static double sq(int v, int lo, int hi) { double d = Math.max(0, Math.max(lo - v, v - hi)); return d * d; }
-    /** What the walls add: of what the gas would press here on bare ground the front's own curve tells while it lasts. */
-    private static double adds(double g, double free, double u) { double w = free * (u < 1 ? 1 : Math.exp(1 - u)); return whole(w * g <= 0 ? g : g - Math.signum(g) * Math.min(Math.abs(w), Math.abs(g)), 1); }
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }
     /** To the air: what covers less than half of its face, a fence or a rail, shuts nothing in. */
     private boolean solid(int x, int y, int z) { if (y < 0) return true; int i = s.at(x, y, z); return i >= 0 && !broken[i] && s.stuff[i].solid() && s.stuff[i].cover() >= .5; }
