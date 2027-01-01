@@ -258,7 +258,8 @@ public final class FarLods {
     public static void refresh(ServerLevel level, long chunk, java.util.UUID player) {
         if (!DhUpdates.enabled(level)) return;
         if (inWorld(level, chunk)) {
-            LevelChunk loaded = level.getChunkSource().getChunkNow(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
+            // also one of the rings round a view, which the world holds below full loading
+            LevelChunk loaded = ua.zentix.incoming.util.Terrain.inMemory(level, chunk);
             if (loaded != null) ua.zentix.incoming.compat.VoxyLods.sendTo(level, loaded, player);
             return;
         }
@@ -298,6 +299,11 @@ public final class FarLods {
         if (!f.queued.containsKey(chunk) && !f.reading.contains(chunk)) f.refreshFor.computeIfAbsent(chunk, c -> new java.util.HashSet<>()).add(player);
         else if (f.refreshFor.containsKey(chunk)) f.refreshFor.get(chunk).add(player);
         f.queue(level, chunk, TOLD);
+    }
+
+    /** Chunks waiting to be read for single players. */
+    int toldWaiting() {
+        return refreshFor.size();
     }
 
     /** No ruins wait to be read for this player's far picture. */
@@ -715,9 +721,9 @@ public final class FarLods {
         DiskShots.Format f = format;
         // Voxy-only request: send copy only if different from disk
         boolean lights = (kind & LIGHTS) != 0 && !refreshFor.containsKey(r.chunk);
-        boolean told = (kind & TOLD) != 0;
+        boolean told = (kind & TOLD) != 0, only = kind == TOLD;
         // unplanned chunk may carry ground trace (district light included): snapshot, trace plan, copy
-        Ring near = plan == null && !told ? ringOf(r.chunk, now) : null;
+        Ring near = plan == null && (!told || (kind & SCORCH) != 0) ? ringOf(r.chunk, now) : null;
         // a chunk claim protection denied to the ring's detonation keeps its copy without trace (NuclearClaims)
         Ring ring = near != null && NuclearClaims.get(level).denied(near.d.id(), r.chunk) ? null : near;
         long revision = generation;
@@ -727,7 +733,7 @@ public final class FarLods {
             DiskShots.readScorch(f, pos, reads).thenAccept(s -> shots.add(new Read(r.chunk, ring, s, lights, revision)));
             return true;
         }
-        DiskShots.readSections(f, pos, reads).thenApply(s -> plan == null && told ? settled(f, s) : build(f, s, plan, lights, false)).exceptionally(e -> new Built(r.chunk, null, false, false, "error: " + e))
+        DiskShots.readSections(f, pos, reads).thenApply(s -> plan == null && told && (only || s.scar() > 0) ? settled(f, s, lights) : build(f, s, plan, lights, false)).exceptionally(e -> new Built(r.chunk, null, false, false, "error: " + e))
                 .thenAccept(b -> built.add(new Completion(b, revision)));
         return true;
     }
@@ -766,16 +772,16 @@ public final class FarLods {
     }
 
     /** Copy of a chunk whose ruins are on the disk already, from its surface up: what differs there from the far picture of one who was away nobody knows. */
-    private static Built settled(DiskShots.Format f, DiskShots.Sections s) {
+    private static Built settled(DiskShots.Format f, DiskShots.Sections s, boolean lights) {
         long chunk = s.pos().toLong();
-        if (s.skip() != null) return new Built(chunk, null, false, false, s.skip());
-        if (s.scar() == 0) return new Built(chunk, null, false, false, "not ruined yet");
+        if (s.skip() != null) return new Built(chunk, null, false, lights, s.skip());
+        if (s.scar() == 0) return new Built(chunk, null, false, lights, "not ruined yet");
         LevelChunkSection[] sections = s.sections();
         long[] disk = ua.zentix.incoming.compat.LodSections.prints(sections);
         for (int i = Math.max(0, lowestSurface(sections)); i < disk.length; i++) disk[i] = ~disk[i];
         ProtoChunk copy = new ua.zentix.incoming.compat.LodSections.DiskCopy(s.pos(), sections, disk, LevelHeightAccessor.create(f.minY(), f.height()), f.biomes(), 0);
         copy.setPersistedStatus(ChunkStatus.FULL);
-        return new Built(chunk, copy, true, false, null);
+        return new Built(chunk, copy, true, lights, null);
     }
 
     /** The lowest section that has the top block of some column. */

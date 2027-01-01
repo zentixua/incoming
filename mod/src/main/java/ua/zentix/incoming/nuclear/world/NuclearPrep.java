@@ -465,7 +465,7 @@ public final class NuclearPrep {
         for (Prep p : preps) {
             bytes += p.plans.bytes() + p.lods.retainedBytes();
             if (p.ruins != null && p.detonation < 0) bytes += p.ruins.retainedBytes();
-            bytes += (long) (p.order.length + p.edge.length + p.toScan.size()) * Long.BYTES;
+            bytes += (long) (p.order.length + (p.turns == p.order ? 0 : p.turns.length) + p.edge.length + p.toScan.size()) * Long.BYTES;
         }
         return bytes;
     }
@@ -548,7 +548,9 @@ public final class NuclearPrep {
                     long q4 = System.nanoTime();
                     if (NukeDiag.ON && q4 - q0 > 20_000_000L) Incoming.LOG.info("DIAG prep #{} tick {}: behind the wave {} ms, far {} ms, far LODs {} ms, front LODs {} ms",
                             p.detonation, now - p.handedOff, (q1 - q0) / 100_000 / 10.0, (q2 - q1) / 100_000 / 10.0, (q3 - q2) / 100_000 / 10.0, (q4 - q3) / 100_000 / 10.0);
-                    boolean zoneDone = p.nextTile >= p.tiles.size() && p.held.isEmpty();
+                    // a zone whose squares are all passed over may have its first plan still to come
+                    boolean planning = d != null && !p.heapStop && !p.capped && !(p.farSubmitted() && p.farRunning.isEmpty());
+                    boolean zoneDone = p.nextTile >= p.tiles.size() && p.held.isEmpty() && !planning;
                     if (zoneDone && !scars.hasPrepared(p.detonation) || now - p.handedOff > ZONE_HOLD) {
                         // last finished count (a fresh full pass would cost one long tick)
                         if (p.lastTally != null) report(p, p.lastTally, d != null && p.loadedAtDetonation != null && p.ruins != null);
@@ -706,7 +708,9 @@ public final class NuclearPrep {
     /** Add ready plan to prebuilt ruins; halt further building beyond capacity. */
     private static void keep(ServerLevel level, Prep p, long c, RuinPlan plan) {
         p.plans.put(c, plan);
-        if (p.plans.bytes() + RuinWorkers.bufferBytes(level.getHeight()) > PLANS_CAP && !p.capped) {
+        // bursts without a flight may be many at once, over one place too: they share the room
+        long bytes = NuclearWorld.get(level).prep().preps.stream().mapToLong(o -> o.plans.bytes()).sum();
+        if (bytes + RuinWorkers.bufferBytes(level.getHeight()) > PLANS_CAP && !p.capped) {
             p.capped = true;
             p.awaitNothing();
             Incoming.LOG.warn("Ruins for strike #{}: finished plans take {} MB — no more ruins are pre-built (plans {}, heavy zone chunks {})",
@@ -963,21 +967,23 @@ public final class NuclearPrep {
         return false;
     }
 
-    /** Ready ruin plan for chunk reached by its detonation's wave; null if none. */
+    /** Ready ruin plan for chunk reached by its detonation's wave, of several bursts' the one that brings it down the most: a lighter one would put its houses up again. Null if none. */
     @Nullable
     RuinPlan arrivedPlan(ServerLevel level, NuclearEvents events, long chunk, long now) {
+        RuinPlan most = null;
         for (Prep p : preps) {
             if (p.detonation < 0 || p.draining) continue;
             RuinPlan plan = p.plans.get(chunk);
-            if (plan == null) continue;
+            if (plan == null || most != null && most != RuinPlan.EMPTY && most.lowered() >= plan.lowered()) continue;
             for (Detonation d : events.detonations()) {
                 // a chunk claim protection denied to the detonation gets no ruins in its copy either (NuclearClaims)
                 if (d.id() == p.detonation && ScarQueue.due(d, new ChunkPos(chunk)) <= now) {
-                    return NuclearClaims.get(level).denied(d.id(), chunk) ? RuinPlan.EMPTY : plan;
+                    if (!NuclearClaims.get(level).denied(d.id(), chunk)) most = plan;
+                    else if (most == null) most = RuinPlan.EMPTY;
                 }
             }
         }
-        return null;
+        return most;
     }
 
     /** Every chunk of this burst's zone had its turn; the memory ran out for none. */
@@ -1676,5 +1682,6 @@ public final class NuclearPrep {
             if (p.detonation >= 0 && !p.draining) scars.dropPrepared(p.detonation, zone(p));
         }
         preps.clear();
+        planned.clear();
     }
 }

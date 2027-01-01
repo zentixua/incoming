@@ -86,11 +86,6 @@ public final class NuclearWorld {
 
     private final FarTold told = new FarTold();
 
-    /** What the far pictures are to be told of this burst's zone is known: all of it is planned, or written to the world. */
-    boolean farDone(ServerLevel level, Detonation d) {
-        return prep.zonePlanned(d.id()) || settling(level).stream().noneMatch(s -> s.detonation() == d.id());
-    }
-
     /** Unfinished saved craters resumed (after world load). */
     private boolean restored;
     /** World game time of last slow-tick log. */
@@ -728,7 +723,7 @@ public final class NuclearWorld {
             prep.clear(level, scars);
         }
         sendAhead(level, now, clock);
-        told.tick(level, events, now);
+        told.tick(level, events, now, clock);
         long falloutStart = System.nanoTime();
         lastPrepNanos = falloutStart - prepStart;
         try {

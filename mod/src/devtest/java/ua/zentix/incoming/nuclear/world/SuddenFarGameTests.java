@@ -46,6 +46,92 @@ public final class SuddenFarGameTests {
         run(h, 31000, false);
     }
 
+    /** The only player with a far picture is away while the wave passes and comes back before the zone is planned: plans made after that reach them too. */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_sudden_far_back", skyAccess = true, manualOnly = true)
+    public static void whoComesBackBeforeThePlansIsTold(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ChunkPos t = PrepUnloadGameTests.site(h, 37000);
+        for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, GROUND)));
+        List<ChunkPos> looked = ChunkPos.rangeClosed(t, LOOKED).toList();
+        Came came = new Came(h, t);
+        int[] stage = {0};
+        long[] paced = {0}, since = {0};
+        h.onEachTick(() -> {
+            RuinBackgroundGameTests.gamePace(paced);
+            long now = level.getGameTime();
+            NuclearEvents events = NuclearEvents.get(level);
+            switch (stage[0]) {
+                case 0 -> {
+                    came.in();
+                    since[0] = now;
+                    stage[0] = -1;
+                }
+                case -1 -> {
+                    if (now < since[0] + 3) return;
+                    Detonation d = new Detonation(events.nextId(), new Vec3(t.getMiddleBlockX() + .5, GROUND + 1, t.getMiddleBlockZ() + .5), GROUND + 1, 1, true, now, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
+                    events.add(d, level);
+                    NuclearWorld.get(level).onDetonation(level, d, null);
+                    // no plan can be made till they are back
+                    RuinContext ctx = NuclearWorld.get(level).ruinsIfKept(d.id());
+                    h.assertTrue(ctx != null, "a burst before a far picture is not prepared");
+                    ctx.jamForTest(2 * RuinWorkers.capacity());
+                    came.out();
+                    since[0] = now;
+                    stage[0] = 1;
+                }
+                case 1 -> {
+                    if (now < since[0] + 100) return;
+                    h.assertTrue(NuclearWorld.get(level).prep().plannedChunks() == 0, "planned already: the check means nothing");
+                    came.in();
+                    stage[0] = 2;
+                }
+                case 2 -> {
+                    if (now < since[0] + 130) return;
+                    // by the settlement they would come too, in the game minutes later
+                    h.assertTrue(!FarLods.get(level).owesNothing(came.player.getUUID()), "nobody waits for the plans still to come");
+                    NuclearWorld.get(level).ruinsIfKept(events.detonations().getLast().id()).cancelTasks();
+                    stage[0] = 3;
+                }
+                default -> {
+                    long got = looked.stream().filter(c -> FarPicture.got(level.getServer(), came.player.getUUID(), c.toLong())).count();
+                    h.assertTrue(now < since[0] + 700, "ruins of " + got + " chunks of " + looked.size() + " came");
+                    if (got == looked.size()) h.succeed();
+                }
+            }
+        });
+    }
+
+    /** A player with a far picture, near the place, in the game or out of it; in the lists, as a real one. */
+    private static final class Came {
+        final ServerLevel level;
+        final ServerPlayer player;
+        private final Map<UUID, ServerPlayer> byId;
+
+        Came(GameTestHelper h, ChunkPos near) {
+            level = h.getLevel();
+            byId = ObfuscationReflectionHelper.getPrivateValue(PlayerList.class, level.getServer().getPlayerList(), "playersByUUID");
+            player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "came-later"));
+            player.setPos(near.getMiddleBlockX() + 1500, GROUND + 40, near.getMiddleBlockZ());
+            player.getStats().setValue(player, Stats.CUSTOM.get(Stats.PLAY_TIME), 100_000);
+            StrikeGameTests.afterTest(h, () -> {
+                out();
+                NuclearStrikes.resetForTest(level);
+            });
+        }
+
+        void in() {
+            byId.put(player.getUUID(), player);
+            level.players().add(player);
+            FarPicture.hasWithoutLine(player);
+        }
+
+        void out() {
+            FarPicture.forget(level.getServer(), player.getUUID());
+            byId.remove(player.getUUID());
+            level.players().remove(player);
+        }
+    }
+
     /** In memory at the burst and gone from it before the wave, as behind a player who jumped away: nobody planned these ruins. */
     @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_sudden_far_left", skyAccess = true, manualOnly = true)
     public static void ruinsOfChunksLeftBeforeTheWave(GameTestHelper h) {
@@ -63,16 +149,7 @@ public final class SuddenFarGameTests {
         NuclearEvents events = NuclearEvents.get(level);
         Detonation d = new Detonation(events.nextId(), burst, GROUND + 1, 1, true, level.getGameTime() - 2000, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
         events.add(d, level);
-        ServerPlayer[] player = {null};
-        Map<UUID, ServerPlayer> byId = ObfuscationReflectionHelper.getPrivateValue(PlayerList.class, level.getServer().getPlayerList(), "playersByUUID");
-        StrikeGameTests.afterTest(h, () -> {
-            if (player[0] != null) {
-                FarPicture.forget(level.getServer(), player[0].getUUID());
-                byId.remove(player[0].getUUID());
-                level.players().remove(player[0]);
-            }
-            NuclearStrikes.resetForTest(level);
-        });
+        Came came = new Came(h, t);
         int[] stage = {0};
         long[] paced = {0}, since = {0};
         h.onEachTick(() -> {
@@ -80,28 +157,22 @@ public final class SuddenFarGameTests {
             long now = level.getGameTime();
             if (stage[0] == 0) {
                 if (!NuclearWorld.get(level).settling(level).isEmpty()) return;
-                player[0] = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "came-later"));
-                // in the lists, as a real player
-                byId.put(player[0].getUUID(), player[0]);
-                level.players().add(player[0]);
-                player[0].setPos(burst.x + 1500, GROUND + 40, burst.z);
-                player[0].getStats().setValue(player[0], Stats.CUSTOM.get(Stats.PLAY_TIME), 100_000);
-                FarPicture.hasWithoutLine(player[0]);
+                came.in();
                 since[0] = now;
                 stage[0] = 1;
                 return;
             }
-            long got = looked.stream().filter(c -> FarPicture.got(level.getServer(), player[0].getUUID(), c.toLong())).count();
+            long got = looked.stream().filter(c -> FarPicture.got(level.getServer(), came.player.getUUID(), c.toLong())).count();
             if (stage[0] == 1) {
                 h.assertTrue(now < since[0] + 400, "ruins of " + got + " chunks of " + looked.size() + " were told to a player who came later");
-                FarPicture.sent(player[0]);
+                FarPicture.sent(came.player);
                 if (got < looked.size() || now < since[0] + 200) return;
                 // they leave the game and come back
-                FarPicture.forget(level.getServer(), player[0].getUUID());
+                came.out();
                 since[0] = now;
                 stage[0] = 2;
             } else if (stage[0] == 2 && now > since[0] + 40) {
-                FarPicture.hasWithoutLine(player[0]);
+                came.in();
                 stage[0] = 3;
             } else if (stage[0] == 3 && now > since[0] + 200) {
                 h.assertTrue(got == 0, got + " chunks were told a second time");

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -13,12 +14,14 @@ import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import net.neoforged.neoforge.attachment.IAttachmentSerializer;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.compat.VoxyLods;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.util.RegionFiles;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -69,30 +72,74 @@ public final class FarTold {
         return new Saved();
     }
 
+    /** A burst and the tick its wave was called off at, by an operator's clear: what it had reached by then is ruined all the same. */
+    private record Burst(Detonation d, long until) {}
+
+    /** What one player is still to be told: a chunk of a square at a time. */
+    private static final class Telling {
+        final Burst burst;
+        final long square;
+        final boolean saved;
+        int next;
+
+        Telling(Burst burst, long square, boolean saved) {
+            this.burst = burst;
+            this.square = square;
+            this.saved = saved;
+        }
+    }
+
+    /** A chunk in memory whose ruins are still to be written there: asked about again. */
+    private record Later(Telling of, long chunk) {}
+
     /** A player since they are here with a far picture: since when each square is within its reach, and what they were sent afterwards, by burst. */
     private static final class Here {
         final Long2LongOpenHashMap since = new Long2LongOpenHashMap();
         final Map<Integer, LongOpenHashSet> sent = new HashMap<>();
+        final ArrayDeque<Telling> todo = new ArrayDeque<>();
+        final ArrayDeque<Later> later = new ArrayDeque<>();
+        /** Nothing was on its way to them at the last look either: a copy in the making is in no queue. */
+        boolean calm;
     }
+
+    /** Chunks told a tick, to all players: at least while the tick is full, at most; of those the world holds, whose bytes are made on the server thread. */
+    private static final int LEAST = 16, MOST = 256, LOADED = 4;
+    /** So many chunks wait to be read for these players at most: the rest waits here, where it costs nothing. */
+    private static final int WAITING = 1024;
 
     private final Map<UUID, Here> here = new HashMap<>();
     private final Map<Integer, long[]> zones = new HashMap<>();
+    private int newest;
 
-    void tick(ServerLevel level, NuclearEvents events, long now) {
-        if (now % EVERY != 0) return;
+    void tick(ServerLevel level, NuclearEvents events, long now, WorkClock clock) {
+        // a new burst is looked at in its own tick: who is there was there before its wave
+        if (now % EVERY == 0 || events.lastId() != newest) look(level, events, now);
+        newest = events.lastId();
+        tell(level, clock);
+    }
+
+    private void look(ServerLevel level, NuclearEvents events, long now) {
         List<ServerPlayer> eyes = level.players().stream().filter(VoxyLods::shows).toList();
         here.keySet().removeIf(id -> eyes.stream().noneMatch(p -> p.getUUID().equals(id)));
         if (eyes.isEmpty()) return;
-        List<Detonation> all = new ArrayList<>();
-        for (List<Detonation> of : List.of(events.past(), events.detonations())) for (Detonation d : of) if (d.id() >= events.tellFrom()) all.add(d);
-        zones.keySet().removeIf(id -> all.stream().noneMatch(d -> d.id() == id));
+        List<Burst> all = new ArrayList<>();
+        for (List<Detonation> of : List.of(events.past(), events.detonations())) for (Detonation d : of) all.add(new Burst(d, Long.MAX_VALUE));
+        for (NuclearEvents.Cleared c : events.cleared()) all.add(new Burst(c.detonation(), c.until()));
+        all.removeIf(b -> b.d.id() < events.tellFrom());
+        zones.keySet().removeIf(id -> all.stream().noneMatch(b -> b.d.id() == id));
         if (all.isEmpty()) return;
         NuclearWorld world = NuclearWorld.get(level);
+        IntOpenHashSet unsettled = new IntOpenHashSet();
+        for (NuclearWorld.Settling s : world.settling(level)) unsettled.add(s.detonation());
         for (ServerPlayer p : eyes) {
             Told told = p.getData(ModAttachments.FAR_TOLD);
-            boolean first = !here.containsKey(p.getUUID()), fresh = first && p.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) < NEW;
+            boolean fresh = !here.containsKey(p.getUUID()) && p.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) < NEW;
             Here h = here.computeIfAbsent(p.getUUID(), k -> new Here());
-            for (Detonation d : all) {
+            // what is on its way to them may still be lost if they leave now
+            boolean calm = h.todo.isEmpty() && h.later.isEmpty() && VoxyLods.hasAll(p) && FarLods.get(level).owesNothing(p.getUUID()), still = calm && h.calm;
+            h.calm = calm;
+            for (Burst b : all) {
+                Detonation d = b.d;
                 long[] zone = zones.computeIfAbsent(d.id(), k -> zone(d));
                 LongOpenHashSet has = told.of(key(level, d));
                 if (has.size() >= zone.length) continue;
@@ -100,9 +147,8 @@ public final class FarTold {
                     for (long s : zone) has.add(s);
                     continue;
                 }
+                boolean done = world.prep().zonePlanned(d.id()) || !unsettled.contains(d.id());
                 LongOpenHashSet sent = h.sent.computeIfAbsent(d.id(), k -> new LongOpenHashSet());
-                // what is on its way to them may still be lost if they leave now
-                boolean still = world.farDone(level, d) && FarLods.get(level).owesNothing(p.getUUID()) && VoxyLods.hasAll(p);
                 for (long s : zone) {
                     if (has.contains(s)) continue;
                     if (!reaches(p.chunkPosition(), s)) {
@@ -112,26 +158,66 @@ public final class FarTold {
                     }
                     long since = h.since.computeIfAbsent(s, k -> now), wave = arrives(d, s, false);
                     if (wave > now) continue;
-                    if (since > wave && sent.add(s)) {
-                        send(level, d, s, p.getUUID());
-                        still = false;
+                    if (wave > b.until) {
+                        has.add(s);
+                        continue;
                     }
-                    if (still && arrives(d, s, true) < now - EVERY) has.add(s);
+                    if (since > wave + 2 && sent.add(s)) {
+                        // a square is one region file: most of a zone may never have been saved
+                        h.todo.add(new Telling(b, s, RegionFiles.present(RegionFiles.folder(level), ChunkPos.getX(s) << SQUARE, ChunkPos.getZ(s) << SQUARE)));
+                        still = h.calm = false;
+                    }
+                    if (still && done && arrives(d, s, true) < now - EVERY) has.add(s);
                 }
             }
         }
     }
 
-    private static void send(ServerLevel level, Detonation d, long square, UUID player) {
-        double radius = radius(d);
-        NuclearWorld world = NuclearWorld.get(level);
-        // a square is one region file: most of a zone may never have been saved
-        boolean saved = RegionFiles.present(RegionFiles.folder(level), ChunkPos.getX(square) << SQUARE, ChunkPos.getZ(square) << SQUARE);
-        for (int i = 0; i < SIDE * SIDE; i++) {
-            ChunkPos c = new ChunkPos((ChunkPos.getX(square) << SQUARE) + (i & SIDE - 1), (ChunkPos.getZ(square) << SQUARE) + (i >> SQUARE));
-            // the others' come to all who are here, as they are made
-            if ((saved || FarLods.inWorld(level, c.toLong())) && NuclearPrep.horizontal(c, d) <= radius && world.prep().hasRuins(d.id(), c.toLong(), world.scars())) FarLods.tell(level, c.toLong(), player);
+    /** The queues are gone through a little a tick, player by player: a zone has up to half a million chunks. */
+    private void tell(ServerLevel level, WorkClock clock) {
+        int left = MOST, loaded = LOADED;
+        FarLods lods = FarLods.get(level);
+        for (Map.Entry<UUID, Here> e : here.entrySet()) {
+            Here h = e.getValue();
+            for (int n = Math.min(LOADED, h.later.size()); n > 0 && loaded > 0; n--) {
+                Later l = h.later.poll();
+                Way way = tell(level, l.of, l.chunk, e.getKey());
+                if (way == Way.LATER) h.later.add(l);
+                else if (way == Way.LIVE) loaded--;
+            }
+            for (Telling t; left > 0 && loaded > 0 && lods.toldWaiting() < WAITING && (t = h.todo.peek()) != null; left--) {
+                if (left <= MOST - LEAST && !clock.canStart()) return;
+                int i = t.next++;
+                if (t.next == SIDE * SIDE) h.todo.poll();
+                long chunk = ChunkPos.asLong((ChunkPos.getX(t.square) << SQUARE) + (i & SIDE - 1), (ChunkPos.getZ(t.square) << SQUARE) + (i >> SQUARE));
+                Way way = tell(level, t, chunk, e.getKey());
+                if (way == Way.LATER) h.later.add(new Later(t, chunk));
+                else if (way == Way.LIVE) loaded--;
+            }
         }
+    }
+
+    private enum Way { NONE, READ, LIVE, LATER }
+
+    private static Way tell(ServerLevel level, Telling t, long chunk, UUID player) {
+        Detonation d = t.burst.d;
+        ChunkPos at = new ChunkPos(chunk);
+        boolean here = FarLods.inWorld(level, chunk);
+        if (!t.saved && !here || NuclearPrep.horizontal(at, d) > radius(d) || t.burst.until != Long.MAX_VALUE && !ScarQueue.reached(at, d, t.burst.until)) return Way.NONE;
+        NuclearWorld world = NuclearWorld.get(level);
+        if (here) {
+            // its houses still stand in the world: it goes as it is once the ruins are written
+            if (world.ruinsComing(chunk)) return Way.LATER;
+            FarLods.refresh(level, chunk, player);
+            return Way.LIVE;
+        }
+        if (world.prep().hasRuins(d.id(), chunk, world.scars())) {
+            FarLods.tell(level, chunk, player);
+            return Way.READ;
+        }
+        // asked for when the wave came, but perhaps nobody was there to ask for: it waits for its plan as if they had been
+        if (world.prep().expects(chunk)) FarLods.request(level, chunk, true);
+        return Way.NONE;
     }
 
     private static String key(ServerLevel level, Detonation d) {

@@ -18,6 +18,7 @@ import ua.zentix.incoming.compat.VoxyLods;
 import ua.zentix.incoming.net.ChunkLine;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.ArrayList;
@@ -51,6 +52,8 @@ final class FarAhead {
     private final int strike;
     private final AheadRest rest;
     private final LongOpenHashSet asked = new LongOpenHashSet();
+    /** Another burst has done more there: its ruins are in the far picture. */
+    private final LongOpenHashSet lesser = new LongOpenHashSet();
     private final Missed missed = new Missed();
     private final LongArrayList todo = new LongArrayList();
     private final AtomicInteger reading = new AtomicInteger();
@@ -87,6 +90,12 @@ final class FarAhead {
             RuinPlan plan = plans.get(key);
             long due = burst ? ScarQueue.due(d, new ChunkPos(key)) : -1;
             if (plan == null || had(key, eyes) || burst && due - now <= AheadChunks.LATE) continue;
+            // what another burst left of it is less than what this one would
+            RuinPlan before = NuclearWorld.get(level).prep().arrivedPlan(level, NuclearEvents.get(level), key, now);
+            if (before != null && before != RuinPlan.EMPTY && before.lowered() >= plan.lowered()) {
+                lesser.add(key);
+                continue;
+            }
             // the others have it already
             boolean again = asked.contains(key) && !rest.left.contains(key);
             ChunkPos at = new ChunkPos(key);
@@ -128,12 +137,14 @@ final class FarAhead {
     void undo(ServerLevel level) {
         for (long chunk : asked) DhUpdates.mark(level, new ChunkPos(chunk), level.getGameTime());
         asked.clear();
+        lesser.clear();
         missed.clear();
         todo.clear();
     }
 
     /** It went to everybody who needs it, but for those whose line is still full; one that a player held since then and left behind, where only its near ruins came, goes once more. */
     private boolean had(long chunk, List<ServerPlayer> eyes) {
+        if (lesser.contains(chunk)) return true;
         if (!asked.contains(chunk)) return false;
         if (rest.left.contains(chunk)) return false;
         for (ServerPlayer p : eyes) if (missed.waits(p.getUUID(), chunk) && free(p)) return false;
