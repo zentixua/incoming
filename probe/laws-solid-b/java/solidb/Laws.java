@@ -191,6 +191,7 @@ final class Laws {
                     msNear += q[w].msFall;
                     msAll += q[w + 1].msFall;
                 }
+                for (Site s : q) STUCK.addAndGet(s.s.stuck);
                 small += q[1].lost();
                 great += q[3].lost();
                 TreeSet<Long> left = q[1].places();
@@ -228,6 +229,7 @@ final class Laws {
                 s.fall();
                 if (s.fell.size() > 0) msFalls = Math.max(msFalls, s.msFall); else msStands = Math.max(msStands, s.msFall);
                 stuck += s.s.stuck;
+                STUCK.addAndGet(s.s.stuck);
                 gone.addAll(s.places());
                 before.removeAll(gone);
                 if (!before.isEmpty()) { back += before.size(); steps++; }
@@ -281,6 +283,8 @@ final class Laws {
                 m.put("net half as wide", s -> s.net /= 2);
                 m.put("loose at 5 % and not at 1", s -> s.shed = .05);
                 m.put("loose at 0.2 %", s -> s.shed = .002);
+                m.put("rubble bears twice as much", s -> s.bits *= 2);
+                m.put("rubble weighs nothing", s -> s.weighs = false);
                 m.put("joints broken at twice the way", s -> s.gives *= 2);
                 m.put("joints broken at half the way", s -> s.gives /= 2);
                 vary("the numbers of the law that are not strengths", m, new double[]{1, 5, 12});

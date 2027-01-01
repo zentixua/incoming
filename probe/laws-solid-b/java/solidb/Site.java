@@ -177,6 +177,7 @@ final class Site {
         java.util.Arrays.fill(s.push, 0);
         taken.clear(); blown.clear(); fell.clear();
         quake = 0;
+        java.util.Arrays.fill(s.spent, false);
         s.stuck = 0;
         return this;
     }
@@ -204,7 +205,7 @@ final class Site {
             // both ways from the same building, or the first would weigh more than the second
             boolean[] was = s.here.clone();
             TreeSet<Integer> both = new TreeSet<>();
-            for (int way = -1; way < 2; way += 2) { System.arraycopy(was, 0, s.here, 0, s.n); shake(way * quake, 0); both.addAll(s.settle()); }
+            for (int way = -1; way < 2; way += 2) { System.arraycopy(was, 0, s.here, 0, s.n); java.util.Arrays.fill(s.spent, false); shake(way * quake, 0); both.addAll(s.settle()); }
             System.arraycopy(was, 0, s.here, 0, s.n);
             for (int i : both) s.here[i] = false;
             fell.addAll(both);
@@ -290,7 +291,6 @@ final class Site {
             // a blow is over before the rest of the house has moved: what it does not touch is a firm hold
             for (int i = 0; i < s.n; i++) { s.held[i] = was[i] || !now[i]; asked[i] |= now[i]; }
             s.solve(true);
-            if (Solid.trace) { double big = 0, most = 0; int c0 = 0; for (int i = 0; i < s.n; i++) { if (now[i]) c0++; big = Math.max(big, s.left[i]); for (int c = 0; c < 3; c++) most = Math.max(most, Math.abs(s.push[3 * i + c])); } System.out.println("round " + round + " pushed " + c0 + " hardest " + most + " kN, left " + big + " weak " + weak.size() + " stuck " + s.stuck); }
             boolean lost = !weak.isEmpty();
             for (int i : weak) { s.here[i] = false; blown.add(i); }
             for (int i = 0; i < s.n; i++) if (now[i] && s.left[i] > s.shed) { s.here[i] = false; blown.add(i); lost = true; }
