@@ -534,6 +534,8 @@ public final class NuclearPrep {
             preps.add(new Prep(s.id(), s.detonateTime(), readBytes::addAndGet));
         }
         clock.start(Math.max(1_000_000L, cap));
+        // one for all of them, the oldest first as in the rest
+        least.start(LEAST_NANOS);
         for (Iterator<Prep> it = preps.iterator(); it.hasNext(); ) {
             Prep p = it.next();
             try {
@@ -746,7 +748,6 @@ public final class NuclearPrep {
      * take ready plans. No world loads; memory under {@link #PLANS_CAP} including plans.
      */
     private void far(ServerLevel level, Prep p, WorkClock shared) {
-        if (p.detonation >= 0) least.start(LEAST_NANOS);
         if (p.heapStop || !IncomingConfig.SERVER.nukeBlockDamage.get()) return;
         if (p.format == null) {
             p.format = DiskShots.Format.of(level);
@@ -806,7 +807,7 @@ public final class NuclearPrep {
         if (p.capped) return;
         // window read-ahead in wave order; what the plans' cursor has passed needs no reading
         p.nextRead = Math.max(p.nextRead, p.nextFar);
-        for (int looks = may(p, shared) ? LOOKS : READS; looks > 0 && p.nextRead < p.turns.length && p.reading.size() < READS && memory(level) + READ_BYTES <= PLANS_CAP; looks--) {
+        for (int looks = clock.canStart() && shared.canStart() ? LOOKS : READS; looks > 0 && p.nextRead < p.turns.length && p.reading.size() < READS && memory(level) + READ_BYTES <= PLANS_CAP; looks--) {
             // a window that will be skipped is not read: nobody would take its snapshots
             long c = p.turns[p.nextRead];
             if (!p.settled(c) && window(level, p, c) && !read(level, p, false)) break;
