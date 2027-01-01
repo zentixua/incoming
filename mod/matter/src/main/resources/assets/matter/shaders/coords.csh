@@ -15,6 +15,8 @@ layout(binding = 8) uniform sampler3D C1;     // 5 to 7 are the waves' maps, of 
 layout(binding = 9) uniform sampler3D C2;
 layout(binding = 3) uniform sampler3D S;
 layout(binding = 4) uniform sampler3D S2;
+layout(binding = 10) uniform sampler3D MOVED;  // the motion that carried the matter, eddies too small for the cells with it (stir.csh)
+uniform int STIRS;                          // 1: there are such
 layout(std430, binding = 6) readonly buffer Touch { int touch[]; };
 uniform int BYBRICK;                        // where the bricks' own lists stand in it: first, how many
 uniform int BIRTH;                          // a new brick takes the parent's
@@ -60,7 +62,8 @@ void deep(inout int b, inout vec3 p) {
     }
 }
 // The way of the gas a parcel goes: the bulk's, by cells eight times as wide. By smaller ones neighbours went ways of their own and slid over each other two to four times as much, and the gas went through them as before.
-vec3 flowAt(int b, vec3 x) { for (int i = 0; i < 3 && br[b].par >= 0; i++) { x = upf(b, x); b = br[b].par; } return velAt(U, b, x); }
+// And with the small eddies that carry its matter, or the smoke would slide through its lumps.
+vec3 flowAt(int b, vec3 x) { vec3 own = STIRS == 0 ? vec3(0) : velAt(MOVED, b, x) - velAt(U, b, x); for (int i = 0; i < 3 && br[b].par >= 0; i++) { x = upf(b, x); b = br[b].par; } return velAt(U, b, x) + own; }
 // A new parcel at the node with the piece of a.
 Parcel goesOn(Parcel a, float u) { vec3 on = floor(-a.p * FAR_P / u + .5) * u / FAR_P; a.p += on; a.l += on * vec3(1., 1. - a.long_, 1.); return recut(a, u); }
 // The parcel of brick bi's node q: of those that the nodes round (b, p) lay in, where the gas came from, the nearest once each has gone on by dt. was: its speed.

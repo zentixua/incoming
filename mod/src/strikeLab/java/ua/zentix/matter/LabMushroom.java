@@ -36,7 +36,7 @@ final class LabMushroom {
             "slots", "angle", "rolls", "stable", "hold", "rate", "shape", "like",                                                                                                                                      // settings; trials of a law
             "strikes", "ages", "slice", "second", "burst", "end", "film", "fps", "truth", "state", "states", "where", "since", "cost",
             "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "dim", "run", "per", "past", "count", "define",
-            "hearths", "rooms", "tally", "small", "wide", "parts", "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "afloat", "cap", "plain");                                                                                                                             // a quarter of real blocks in the land
+            "hearths", "rooms", "tally", "small", "wide", "parts", "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "afloat", "cap", "plain", "take");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
 
@@ -109,6 +109,7 @@ final class LabMushroom {
         }
         List<Emitter> all = given.cloud().source().emitters(); float up = base + LabScenes.f(set, "stand", 30);
         LabAfloat afloat = LabScenes.f(set, "afloat", 0) > 0 ? new LabAfloat(e, X, Z, base) : null;
+        float[][] took = new float[2][]; int filmed = 0; float tookAt = (float) air.now;
         for (float t = (float) air.now; t < end - 1e-3; ) {
             // the burning land gives every other second, as FireStorms does
             if (storm != null && air.now >= fed) { long seed = d.seed() + (long) (fed * 20); List<Emitter> fires = storm.give(fed, 2, seed); if (!fires.isEmpty()) matter.add(MatterSource.of(fires), of.at(), base, fed, seed).wide().vast().piece(); fed += 2; }
@@ -134,13 +135,28 @@ final class LabMushroom {
             if (matter.held > 0 || play.every > 0) System.out.printf(Locale.ROOT, "CLOCK %.3f s: the matter at %.3f, %.3f on, behind %.3f%n", air.now, matter.start + e.time(), dt, matter.behind);
             if (shaped < shapes.length && !shapes[shaped].isEmpty() && matter.start + e.time() >= Float.parseFloat(shapes[shaped]) - 1e-3) { String name = "shape-" + shapes[shaped++] + ".bin"; LabShape now = LabShape.of(e, matter.start + e.time(), X, Z, base); now.write(new File(out, name)); if (set.containsKey("like") && !now.like(LabShape.read(new File(set.get("like"), name)))) unlike = true; }
             // cap=: so many seconds apart the lobes of its cap, in its matter (LabCap)
-            if (set.containsKey("cap") && e.whole.length > 0 && Math.floor((t + 1e-3) / LabScenes.f(set, "cap", 1)) > Math.floor((t - dt + 1e-3) / LabScenes.f(set, "cap", 1))) { LabCap.of(e, t); if (e.swirls.length > 0 && e.swirls[0] > 0) LabEddies.of(e, t); }
+            if (set.containsKey("cap") && e.whole.length > 0 && Math.floor((t + 1e-3) / LabScenes.f(set, "cap", 1)) > Math.floor((t - dt + 1e-3) / LabScenes.f(set, "cap", 1))) { if (e.stir != null) System.out.println(e.stir.told()); LabCap.of(e, t); if (e.swirls.length > 0 && e.swirls[0] > 0) LabEddies.of(e, t); }
             for (String at : set.getOrDefault("states", "").split(":")) if (!at.isEmpty() && Math.abs(t - Float.parseFloat(at)) < dt / 2) LabState.save(e, "mushroom@" + ox + ":" + oz + ":" + burst, new File(out, "mushroom-" + at + ".state"));
             // run=: so many steps before a shot are drawn, per= frames each, on the past of the frames before, as the game draws; what the shot then shows standing still is what it should look like
             if (run > 0 && set.containsKey("cams") && shot < shots.length && t > Float.parseFloat(shots[shot]) - (run - .5) * dt) {
                 String[] c = set.get("cams").split(",")[shot].split("/"); float[] at = aim(c, X, Z, far * east, far * south), from = {X + far * east, up, Z + far * south, at[0], base + Float.parseFloat(c[0]), at[1], Float.parseFloat(c[1])}; boolean last = t >= Float.parseFloat(shots[shot]) - 1e-3;
                 if (drawn == 0) lab.screen().forget(); int per = (int) LabScenes.f(set, "per", 1), keep = e.picture.keep; e.picture.keep = (int) LabScenes.f(set, "past", keep); boolean film = LabScenes.f(set, "film", 0) > 0; BufferedImage seen = null;
                 if (film) play.lit(LabScenes.f(set, "shine", 1)); for (int k = 1; k <= per; k++) { lab.relight = k == 1; e.picture.since(k == 1 ? dt / per : dt * (k - per) / per); seen = lab.frame(from, drawn == 0 ? null : from, drawn, dt / per, film || last && k == per); if (film) javax.imageio.ImageIO.write(seen, "png", new File(out, String.format("f%03d.png", drawn))); drawn++; } e.picture.keep = keep; if (last) { lab.sheet.add(seen); drawn = 0; }
+            }
+            // count=1 with take=: what the march reads a pixel where the cap is half of the frame's width, a sixth, a twentieth, and with the back turned to it, from this eye; the steps' bricks beside it
+            if (set.containsKey("count") && set.containsKey("take") && e.whole.length > 0 && e.whole[3] > 0 && n % 4 == 0) {
+                float ex = X + far * east, ez = Z + far * south, dx = e.whole[0] - ex, dy = e.whole[1] - up, dz = e.whole[2] - ez, away = (float) Math.sqrt(dx * dx + dy * dy + dz * dz); double[] shares = {.5, 1 / 6., .05, -.5}; play.lit(1); StringBuilder line = new StringBuilder();
+                for (double share : shares) { float fov = (float) Math.toDegrees(2 * Math.atan(e.whole[3] / away / Math.abs(share) * 9 / 16)), k = share < 0 ? -1 : 1; float[] c = {ex, up, ez, ex + k * dx, up + k * dy, ez + k * dz, fov}; lab.screen().forget(); lab.relight = share == .5; lab.frame(c, null, 0, 0, false); e.picture.counted(); lab.relight = false; lab.frame(c, c, 1, 0, false); int[] got = e.picture.counted(); line.append(String.format(Locale.ROOT, "; %.3f of the width: %.1f a pixel, %.0f in matter (%.0f %%)", share, got[3] / (double) Math.max(got[2], 1), got[5] / (double) Math.max(got[4], 1), 100. * got[4] / Math.max(got[2], 1))); }
+                System.out.printf(Locale.ROOT, "READS %.2f s, %.0f m off, %d bricks %s%s%n", t, away, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), line);
+            }
+            // take=: an unbroken film of the cap, so many frames a second of the matter's time from the flash on, each on the past of those before: near-*.png, where the cap fills the frame, and far-*.png, where it is a sixteenth of its width. The camera goes by the cloud's law, so two engines are seen by the same one
+            if (set.containsKey("take") && e.whole.length > 0 && e.whole[3] > 0 && Math.floor((t + 1e-3) * LabScenes.f(set, "take", 10)) > Math.floor((t - dt + 1e-3) * LabScenes.f(set, "take", 10))) {
+                float ex = X + far * east, ez = Z + far * south, away = (float) Math.sqrt((e.whole[0] - ex) * (e.whole[0] - ex) + (e.whole[1] - up) * (e.whole[1] - up) + (e.whole[2] - ez) * (e.whole[2] - ez)); play.lit(LabScenes.f(set, "shine", 1));
+                for (int v = 0; v < 2; v++) {
+                    float high = e.whole[3] / away * (v == 0 ? 1.25f : 9), now[] = {ex, up, ez, e.whole[0], e.whole[1] - (v == 0 ? .15f * e.whole[3] : 0), e.whole[2], (float) Math.toDegrees(2 * Math.atan(high))}; if (v == 1) lab.turn(); lab.relight = v == 0; e.picture.since(0);
+                    BufferedImage shownNow = lab.frame(now, took[v], filmed, t - tookAt, true); if (v == 1) lab.turn(); took[v] = now; javax.imageio.ImageIO.write(shownNow, "png", new File(out, String.format(Locale.ROOT, "%s-%06.2f.png", v == 0 ? "near" : "far", t)));
+                }
+                filmed++; tookAt = t; lab.relight = false;
             }
             if (shot >= shots.length || t < Float.parseFloat(shots[shot]) - 1e-3) continue;
             // shine=: how bright the eye sees the ball; eye: by its adaptation, as in the game (LabEye)

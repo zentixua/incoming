@@ -174,7 +174,7 @@ public final class MatterPicture {
      * takes over nothing leaps. One alone, carried on with its velocity, knew only that matter moves: that it thins, grows, mixes and is lit otherwise came all at once, 20 times
      * a second. Each volume here has two halves in z, one for each (node.glsl).
      */
-    private final int lit, glow, flow, noise, seen, balls, shadowMap;
+    final int churn, strays, frayed; private final int lit, glow, flow, noise, seen, balls, shadowMap;
     /** The matter as light meets it ({@code look.csh}), in the solver's cells. */
     private final int looks;
     final Grains grains;
@@ -271,6 +271,7 @@ public final class MatterPicture {
         looks = MatterGl.volume(MatterGl.RGBA16F, e.ax * MatterEngine.PAD, e.ay * MatterEngine.PAD, 2 * e.az * MatterEngine.PAD, true);
         lit = MatterGl.volume(MatterGl.RGBA16F, x, y, 2 * z, true);
         glow = MatterGl.volume(MatterGl.RGBA16F, x, y, 2 * z, true); flow = MatterGl.volume(MatterGl.RGBA16F, x, y, 2 * z, true);
+        churn = Stir.churn(); strays = MatterGl.volume(MatterGl.RGBA16F, x, y, 4 * z, true); frayed = Stir.frayed();
         noise = MatterGl.volume(GL11C.GL_RGBA8, NOISE, NOISE, NOISE, true);
         for (int w : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, w, GL11C.GL_REPEAT);
         MatterGl.Program make = program(9); make.use(); MatterGl.write(0, noise, GL11C.GL_RGBA8);
@@ -307,7 +308,7 @@ public final class MatterPicture {
 
     void close() {
         grains.close();
-        MatterGl.free(carried); MatterGl.free(next); MatterGl.free(spots); MatterGl.free(lit, glow, flow, noise, shadowMap, looks); MatterGl.freeBuffers(seen, balls, counts);
+        MatterGl.free(carried); MatterGl.free(next); MatterGl.free(spots); MatterGl.free(lit, glow, flow, noise, churn, strays, frayed, shadowMap, looks); MatterGl.freeBuffers(seen, balls, counts);
     }
 
     static int flat(int format, int w, int h) {
@@ -337,6 +338,7 @@ public final class MatterPicture {
         e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); 
         e.drawn(drawn, 0); coords.f("SINCE", (float) Math.max(Double.isNaN(to) ? dt : e.time + dt - to, dt));
         GL20C.glUniform4fv(coords.at("DRAWN"), drawn); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
+        coords.i("STIRS", e.stir == null || e.stir.moved() == e.u ? 0 : 1); MatterGl.read(10, e.stir == null ? e.u : e.stir.moved());
         bind(next); nodes(coords, e.total); grains.step(dt, waves);
         for (int k = 0; k < carried.length; k++) { int t = carried[k]; carried[k] = next[k]; next[k] = t; }
     }
@@ -407,6 +409,7 @@ public final class MatterPicture {
         int x = e.ax * NODES, y = e.ay * NODES, z = e.az * NODES;
         GL42C.glMemoryBarrier(GL42C.GL_TEXTURE_UPDATE_BARRIER_BIT);       // both were written as images
         for (int i = 0; i < 3; i++) GL43C.glCopyImageSubData(carried[i], GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, spots[i], GL12C.GL_TEXTURE_3D, 0, 0, 0, late * z, x, y, z);
+        if (e.stir != null) { buffers(); e.stir.stray(strays, late); }
         shadow(); e.costs.end();
     }
 
@@ -514,7 +517,7 @@ public final class MatterPicture {
         look.use(); look.i("OFS", 0); look.i("HIGH", late); look.i("GREAT", e.great() ? 1 : 0); grownCaps(look, skins[1]); MatterGl.read(1, e.a); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.write(0, looks, MatterGl.RGBA16F); over(n * 27); MatterGl.mark("look");
         e.air(light, 0); pages(light); GL20C.glUniform3fv(light.at("SUN"), sun);
         light.i("HIGH", late); light.i("DARK", e.great() ? 1 : 0); light.i("WAS", Double.isNaN(from) ? late : late ^ 1);
-        MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks);
+        MatterGl.read(0, e.stir == null ? e.u : e.stir.moved()); MatterGl.read(1, e.a); MatterGl.read(2, looks);
         MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
         MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow); MatterGl.read(11, e.m); MatterGl.read(5, carried[2]); GL20C.glUniform4fv(light.at("DRAWN"), drawn); hot(light); e.lobes(light); grownCaps(light, skins[1]);
         light.f("DAYLIT", day); light.i("LAMPS", lamps == null ? 0 : 1); if (lamps != null) { light.f("DAY", lamps.day); light.f3("EYE", lampsEye[0], lampsEye[1], lampsEye[2]); light.f4("OPENAT", lamps.x, lamps.y, lamps.z, 1); light.f3("OPENWRAP", lamps.wx, lamps.wy, lamps.wz); MatterGl.read(3, lamps.texture); }
@@ -774,11 +777,12 @@ public final class MatterPicture {
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); GL20C.glUniform3fv(q.at("AIRS"), round(v.round)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
-            tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, spots[0]); MatterGl.read(6, spots[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, spots[2]);
+            tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, spots[0]); MatterGl.read(6, spots[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, spots[2]); MatterGl.read(11, strays); MatterGl.read(15, frayed);
             bodies(q, share, v); q.f("HARD", s.hard);
             grownCaps(q, at(skins[1], skins[0], 1 - share, MatterEngine.SKIN));
             q.f("SLOPE", KNOB * (night > 0 ? 1 : s.hard));
             if (!f) { float[] land = e.landAt(shown); q.f4("LANDS", land[0], land[1], land[2], land[3]); q.f("BARE", land[4]); float over = e.over(); s.veils = eased(s.veils, over, s.fresh || v.before == null, v.seconds); q.f("VEILS", s.veils); MatterGl.reads(14, e.landOf()); grains.tell(q); float tops = ROLLS ? e.tops(shown) : 0; float[] ceiling = tops <= 0 ? NO_CEILING : MatterEngine.ceiling(tops); q.f2("CEILING", ceiling[0], ceiling[1]); float[] sprays = roll == null ? NO_SPRAY : e.sprays(roll[2]); q.f("SPRAY", sprays[sprays.length - 1]); if (sprays[sprays.length - 1] > 0) GL20C.glUniform4fv(q.at("SPRAYS"), java.util.Arrays.copyOf(sprays, sprays.length - 1)); if (roll == null) q.f2("CREST", 0, 0); else { q.f4("ROLL", roll[0], roll[1], roll[2], roll[3]); q.f2("CREST", roll[4], roll[5]); q.f2("FIELD", roll[7], roll[8]); q.f("TROD", roll[6]); q.f("DRAWS", roll[9]); q.f("FARTHER", Waves.FARTHER * over); float[] c = Waves.scales(roll, v.eyeX, v.eyeZ); q.f2("SCALE", c[0], c[1]); q.f4("GREATER_", c[2], c[3], c[4], c[5]); q.f4("FROM_", c[6], c[7], c[8], c[9]); } }
+            if (e.stir != null && !f) e.stir.seen(q);
             q.f("DETAIL", detail); if (!f && asked) {
                 GL20C.glUniform2i(q.at("GIVEN"), behind.shine == null ? 0 : 1, behind.among == 0 ? 0 : 1); if (behind.among != 0) GL20C.glUniform4fv(q.at("PLACES"), behind.places);
                 if (behind.shine != null) seen(3, behind.shine.at(), GL30C.GL_RGBA16F);

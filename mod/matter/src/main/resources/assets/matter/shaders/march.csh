@@ -111,7 +111,26 @@ const float HELD = 8.;
 const float ROUND = 1., TURNED = .9, NEAR_ = .3, DEEP = .4, CREASE = 5., DIM = 1.5;
 // A slope has no size, so by it a small knob takes as much light and shade as a great one, and the face was one even field of them, the "brain", whatever the gas did under it. The gas's own lobes are lit by the nodes (light.csh, `faced`), and
 // there a GRAIN is left of the knobs' light (est., by the sizes of light and shade on film of Plumbbob): on a cap whose fire is out (EASE). The burning ball and the stem keep all of it.
-const float GRAIN = .12;
+#if defined(VAST) && !defined(FRONT)
+layout(binding = 11) uniform sampler3D STRAY;                   // astray.csh
+layout(binding = 15) uniform sampler3D CHURN;                   // the pattern (Stir.churned)
+uniform vec2 TILED;                      // one over the tile of each pattern, 1/m
+#define STRAYED true
+#else
+#define STRAYED false
+#endif
+#ifndef GRAIN
+#define GRAIN .2
+#endif
+#ifndef SIDED
+#define SIDED 2.
+#endif
+#ifndef SUNK
+#define SUNK 1.6
+#endif
+#ifndef LEANS
+#define LEANS 1.
+#endif
 // FULL: a cell through which so much optical depth lies is full, however much denser its neighbours are. By their share alone gas that nobody sees through was cut away beside a dense stem, and the stem to half its width.
 // So it is with a wave's dust: its billows are as wide as it is thick, and they cut it through to the ground.
 const float FULL = 3.;
@@ -203,6 +222,12 @@ float hard() { return 1.; }                     // by night no such patches are 
 #else
 uniform float HARD; float hard() { return HARD; }
 #endif
+#endif
+#if defined(VAST) && !defined(FRONT)
+// The eddies too small for the cells as the eye sees them: the cells' matter is read where they have taken it from, in billows of four cells and down, so a skin does not go up in the steps of its cells. The same eddies move the matter itself by what the cells can hold of them (stir.csh).
+vec3 astray(vec3 x, vec3 lc) {
+    vec3 by = vec3(0); for (int k = 0; k < 2; k++) { vec4 w = textureLod(STRAY, vec3(lc.xy, .5 * (lc.z + float(k))), 0.); by += w.w * textureLod(CHURN, x * TILED[k] - w.xyz, 0.).xyz; } READ(4); return x + by;
+}
 #endif
 // How far the lumps in cells so wide are those of a cloud kilometres high: in a young one from cells half as large on. It begins in cells of 16 m, and drawn as small smoke until they grew it changed its whole skin
 // within a second (11 kt at 9 s), and was a fur before. Beside it the dust of a wave is small smoke: by the great lumps it lay in long smooth smears.
@@ -427,8 +452,12 @@ void main() {
 #endif
             if (empty_) { TICK(clear); s += max(room * acrossOf(d, l), most) - st; continue; }
             bool apart, far_; vec4 a; {
-                vec3 x = held - fl.xyz * age, c = cellsOf(h, x);
-                if (age != 0.) {                                // between two solutions the matter goes with its velocity: on from the first, back from the second
+                vec3 x = held - fl.xyz * age;
+#if defined(VAST) && !defined(FRONT)
+                x = astray(x, lc);       // to where the eddies too small for the cells have taken it from
+#endif
+                vec3 c = cellsOf(h, x);
+                if (age != 0. || STRAYED) {                     // between two solutions the matter goes with its velocity: on from the first, back from the second
                     if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); as_ = false; }
                     if (as_) lc -= fl.xyz * age / CELL[br[n_].org.w] * .5 * NODES; else lc = (nodeOf(h, high) + c * .5) * NODES;
                 }
@@ -471,6 +500,14 @@ void main() {
             fl.w = max(fl.w, min(GATHERS / size_, 5. * e) * dusty(a) * (1. - vast_) * (1. - smoothstep(150., 350., s)));
 #endif
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
+#ifdef VAST
+#ifndef FRONT
+            // The skin of the cells' own matter is lit by how it is turned to the light: where more lies a cell farther on towards it than here it looks away. The light's nodes, two cells apart, lose what is three to eight cells wide, and a cap whose lobes stood out as on film had a fifth of
+            // film's light and shade on them. Written as depth, as the nodes write it (`faced`, light.csh): kept as a slope it takes the march from 128 registers to 144
+            { float own_ = vast_; if (own_ > 0.) { vec3 c_ = cellsOf(h, held - fl.xyz * age); float on_ = textureLod(S, halfAt((vec3(br[h].base.xyz) + 1. + clamp(c_ + normalize(mix(vec3(0, 1, 0), SUN, exp(-.3 * li.x))) * LEANS, vec3(-.5), vec3(16.5))) / SZ, high), 0.).w; READ(1);
+              on_ = SIDED * (on_ - a.w) / max(fl.w, 1e-6); on_ *= own_ / (1. + abs(on_)); li.x -= SUNK * log(1. - on_); li.y *= 1. - TURNED * on_; } }
+#endif
+#endif
             wide = min(min(most, CELL[l].x) * max(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e)))), 2.5 * most);
 #ifndef FRONT
 #ifdef PLAIN
@@ -587,7 +624,7 @@ void main() {
 #ifdef VAST
                 pit *= mix(1., ripe, vast); pit /= 1. + 4. * pit * vast; pit *= inversesqrt(sqrt(1. + 16. * brown(a) * (1. - vast) * pit * pit * pit * pit));    // and no darker however wide the hollow: a lump of 256 m missing was a black crescent on the sunny side, one of 32 m in dust a black hole
 #endif
-                li.x = max(li.x + more, li.x * .25) + mix(.9, CREASE, vast) * pit; float take = 1.;
+                li.x = max(li.x + more, min(li.x, li.x * .25)) + mix(.9, CREASE, vast) * pit; float take = 1.;
 #ifdef VAST
                 // what little light dark dust passes on does not fill its folds: its share of the sky's light there is less, as on the way through it (`pale`, light.csh)
                 { vec3 al_ = min(a.rgb / a.w, vec3(1)); take = mix(max(dot(sqrt((1.001 - al_) * (1. - .6 * al_)), vec3(1)) / 1.26, 1.), 1., vast); }
