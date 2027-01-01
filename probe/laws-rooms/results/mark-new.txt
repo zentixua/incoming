@@ -1,0 +1,38 @@
+
+Blast, 1 to 19 kg: 1600 runs in 283 s
+  wooden house, ground floor [2, 0, 1]           live step   0.5 % and   0.0 %, T  0.6, back 13, gap 0.10, old mark 1 % | 140 136 141 135 131 129 128 133 154 181 196 205 218 236 255 262 280 288 294 294
+  wooden house, at an inner wall [5, 0, 2]       live step   0.0 % and   0.3 %, T  0.0, back 0, gap 0.07, old mark 1 % | 152 159 167 172 183 184 188 193 204 209 216 231 245 265 279 289 290 303 314 325
+  wooden house, upper floor [3, 4, 1]            live step   0.6 % and   0.9 %, T  0.5, back 11, gap 0.05, old mark 2 % | 197 195 193 186 189 200 214 231 240 243 247 252 255 262 274 283 296 309 319 324
+  wooden house, outside [2, 0, -3]               live step   0.7 % and   0.0 %, T  0.0, back 2, gap 0.06, old mark 3 % | 9 10 10 11 12 12 12 19 21 19 19 23 28 37 40 48 53 56 66 72
+  brick house, ground floor [8, 0, 5]            live step   0.0 % and   0.0 %, T  0.0, back 0, gap 0.06, old mark 2 % | 15 16 20 22 25 33 38 47 55 66 79 96 98 104 109 115 122 131 139 146
+  brick house, at an inner wall [5, 0, 7]        live step   0.0 % and   0.0 %, T  0.2, back 0, gap 0.08, old mark 2 % | 11 11 12 15 20 22 25 34 41 46 54 68 76 84 95 104 118 120 129 137
+  brick house, upper floor [1, 4, 7]             live step   0.3 % and   0.0 %, T  0.0, back 0, gap 0.06, old mark 2 % | 16 17 21 24 25 31 31 37 47 56 66 73 84 96 108 125 133 143 151 158
+  brick house, outside [4, 0, -3]                dead step   NaN % and   NaN %, T  NaN, back 1, gap 0.00, old mark 2 % | 9 10 10 11 12 15 15 15 15 16 17 17 16 16 16 16 17 17 18 17
+  stone tower, ground floor [4, 0, 4]            live step   3.1 % and   0.5 %, T  0.6, back 21, gap 0.08, old mark 2 % | 88 94 98 129 137 143 147 175 197 214 218 242 268 296 314 342 372 403 382 401
+  stone tower, at an inner wall [1, 0, 2]        live step   1.7 % and   0.3 %, T  0.5, back 8, gap 0.09, old mark 2 % | 79 86 89 95 131 143 144 158 180 198 215 230 245 278 302 338 348 372 410 402
+  stone tower, upper floor [1, 7, 5]             live step   0.0 % and   0.2 %, T  0.1, back 0, gap 0.14, old mark 1 % | 109 111 117 126 129 162 170 176 190 216 232 295 311 337 363 391 417 429 451 477
+  stone tower, outside [5, 0, -2]                dead step   NaN % and   NaN %, T  NaN, back 1, gap 0.00, old mark 0 % | 1 1 3 3 3 3 4 4 4 5 5 5 4 6 6 6 7 9 9 12
+  flats, ground floor [11, 0, 6]                 live step   0.0 % and   0.0 %, T  0.1, back 3, gap 0.06, old mark 2 % | 18 20 22 31 38 55 70 80 102 118 115 122 131 142 154 159 172 181 186 196
+  flats, at an inner wall [1, 0, 9]              live step   0.0 % and   0.0 %, T  0.1, back 0, gap 0.08, old mark 2 % | 13 14 15 22 30 39 52 55 62 70 76 97 104 110 128 138 147 155 157 166
+  flats, upper floor [22, 12, 1]                 live step   0.0 % and   0.0 %, T  0.0, back 0, gap 0.11, old mark 2 % | 16 17 20 25 32 39 50 56 66 89 101 109 122 130 139 148 165 173 188 193
+  flats, outside [2, 0, -2]                      dead step   NaN % and   NaN %, T  NaN, back 3, gap 0.00, old mark 3 % | 6 9 11 13 14 15 18 22 27 31 34 37 38 37 39 40 37 39 40 40
+  LIVE 13 of 16; STEP half 0.5 % (3), quarter 0.2 % (2), by building: brick house 0.1, flats 0.0, stone tower 1.6, wooden house 0.5 (6); ROUGHNESS 0.2 (3); steps back over a tenth in 0, over a quarter in 0; median gap 0.08
+
+Turned, mirrored; shuffled, moved
+  wooden house, ground floor [2, 0, 1]           at 3.03 and 3.51 kg: turned and mirrored 0 of 21 out of the mark, at most 1 blocks; shuffled and moved 0 of 10 differ
+  wooden house, at an inner wall [5, 0, 2]       at 7.61 and 8.82 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 10 differ
+  wooden house, upper floor [3, 4, 1]            at 2.65 and 3.07 kg: turned and mirrored 0 of 21 out of the mark, at most 1 blocks; shuffled and moved 0 of 10 differ
+  wooden house, outside [2, 0, -3]               at 6.45 and 7.47 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 10 differ
+  brick house, ground floor [8, 0, 5]            at 4.95 and 5.74 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 10 differ
+  brick house, at an inner wall [5, 0, 7]        at 4.95 and 5.74 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 10 differ
+  brick house, upper floor [1, 4, 7]             at 6.34 and 7.34 kg: turned and mirrored 0 of 21 out of the mark, at most 1 blocks; shuffled and moved 0 of 10 differ
+  brick house, outside [4, 0, -3]                at 1.04 and 1.20 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 10 differ
+  stone tower, ground floor [4, 0, 4]            at 1.49 and 1.72 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 10 differ
+  stone tower, at an inner wall [1, 0, 2]        at 8.09 and 9.37 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 10 differ
+  stone tower, upper floor [1, 7, 5]             at 4.67 and 5.41 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 10 differ
+  stone tower, outside [5, 0, -2]                at 1.10 and 1.27 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 10 differ
+  flats, ground floor [11, 0, 6]                 at 2.96 and 3.43 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 10 differ
+  flats, at an inner wall [1, 0, 9]              at 5.02 and 5.82 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 10 differ
+  flats, upper floor [22, 12, 1]                 at 3.28 and 3.80 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 10 differ
+  flats, outside [2, 0, -2]                      at 1.12 and 1.30 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 10 differ
+  OUT OF THE MARK: turns 0, order and place 0

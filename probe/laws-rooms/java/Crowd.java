@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.*;
  * The order of work changes only when: before the burst building by building from the player outwards; after it those within 64 m first, a little at a time to the one whose own clock is furthest behind, then the others outwards.
  */
 final class Crowd {
-    static final double NEAR = 64, LITTLE = .02;
+    static final double NEAR = Double.parseDouble(System.getProperty("near", "64")), LITTLE = .02;
     record Kind(Town town, List<int[]> at, int[][] places) {}
     static final class One { Kind k; int[] c; double kg, far; Rooms r; boolean busy, done; boolean[] told; double ready = Double.NaN; }
 
