@@ -27,8 +27,8 @@ vec4 ringFrame(int i) {
     return texelFetch(Sampler0, ivec2(i, 0), 0);
 }
 
-// share of the engine's picture that is shown, 0: the frame has no matter
 uniform vec4 MatterEdge;    // matterPast
+// share of the engine's picture that is shown, 0: the frame has no matter
 float ringMatter() {
     return ringFrame(RINGS_MATTER).x;
 }
