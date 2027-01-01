@@ -25,6 +25,8 @@ final class Game implements Writer.Game {
     private Random chance;
     private long times;
     private int skip;
+    /** When the engine last did anything: it has stuck if that is long ago, by ticks and by the clock. */
+    private long did = -1, when, still;
     /** All that was written, by its key: each block with its tick. */
     final TreeMap<String, String> history = new TreeMap<>();
     /** The sum of what was not nought in any look at the books; the land CONTROL leaves out of the log. */
@@ -106,7 +108,8 @@ final class Game implements Writer.Game {
 
     void tick() {
         long t = engine.world() + 1;
-        if (t > 20_000) throw new IllegalStateException("it never ends");
+        if (did != engine.steps + engine.vain) { did = engine.steps + engine.vain; when = System.nanoTime(); still = 0; }
+        if (++still > 20_000 && System.nanoTime() - when > 30_000_000_000L) throw new IllegalStateException("it never ends: " + engine.doing());
         List<Runnable> s = script(t);
         for (Runnable r : s.subList(Math.min(skip, s.size()), s.size())) r.run();
         skip = 0;

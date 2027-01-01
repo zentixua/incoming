@@ -17,6 +17,12 @@ final class Jobs {
 
     Jobs(Engine of) { this.of = of; }
 
+    @Override public String toString() {
+        StringBuilder s = new StringBuilder("none " + none + ", busy " + busy + ", waits " + waits);
+        for (var t : by.entrySet()) for (Job j : new HashSet<>(t.getValue().values())) s.append("\n step ").append(j.tick).append(" of ").append(j.own.stream().map(c -> At.cx(c) + " " + At.cz(c)).toList()).append(j.busy ? " busy" : "").append(j.lacks == null ? "" : " lacks " + j.lacks.land.stream().map(c -> At.cx(c) + " " + At.cz(c) + (of.page(c, j.tick) == null ? "!" : "")).toList() + (j.lacks.own ? " as its own" : "") + j.lacks.asks);
+        return s.toString();
+    }
+
     /** Something has come. */
     void again() { none = false; waits = 0; }
 

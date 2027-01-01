@@ -18,7 +18,7 @@ final class Attack {
         if (d == null) return;
         bad++;
         kinds.merge(first(d).replaceAll("[-0-9]+", "#").replaceAll("^(.{60}).*", "$1"), 1, Integer::sum);
-        if (bad <= 12) System.out.println("  BAD " + what + ": " + first(d));
+        if (bad <= 12) System.out.println("  BAD " + what + ": " + (d.contains("never ends") ? d : first(d)));
     }
     static void sum(String w) { System.out.println(w + ": bad " + bad + " of " + runs + " " + kinds); }
     static String err(Throwable t) { StackTraceElement[] s = t.getStackTrace(); return t + (s.length > 0 ? " @" + s[0] + (s.length > 1 ? " < " + s[1] : "") + (s.length > 2 ? " < " + s[2] : "") : ""); }

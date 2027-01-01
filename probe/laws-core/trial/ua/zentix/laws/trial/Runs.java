@@ -68,7 +68,7 @@ final class Runs {
             List<Future<?>> f = new ArrayList<>();
             for (int k = 0; k < threads; k++) f.add(pool.submit(() -> { try { while (!over[0]) if (!g.engine.work()) g.engine.rest(1); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } catch (Throwable e) { e.printStackTrace(); throw e; } return null; }));
             long next = System.nanoTime();
-            while (!g.over()) {
+            try { while (!g.over()) {
                 for (Future<?> x : f) if (x.isDone()) x.get();
                 g.tick();
                 next += tick * 1000;
@@ -76,8 +76,7 @@ final class Runs {
                 while (g.ways.guards() + g.ways.disk() < 0 && next - System.nanoTime() > 1_000_000) { g.serve(); TimeUnit.MICROSECONDS.sleep(500); }
                 long wait = next - System.nanoTime();
                 if (wait > 0) TimeUnit.NANOSECONDS.sleep(wait); else next = System.nanoTime();
-            }
-            over[0] = true;
+            } } finally { over[0] = true; }
         }
     }
 }

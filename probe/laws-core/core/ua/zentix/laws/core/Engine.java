@@ -230,6 +230,13 @@ public final class Engine {
     /** Whether the game changed that block after the tick at which we took it or laid something there. */
     synchronized boolean gameChanged(Write w) { Page p = pages.get(At.chunk(w.at())); return p != null && p.changed(At.in(w.at()), Page.ours(w.tick())); }
 
+    /** What is under way, in words. */
+    public synchronized String doing() {
+        StringBuilder s = new StringBuilder("world " + world + ", due " + due.all().stream().limit(4).toList() + ", wanted " + wanted.size() + ", asked " + asked + "\n" + jobs);
+        for (var t : mail.entrySet()) for (var c : t.getValue().entrySet()) if (t.getKey() < world) s.append("\n ").append(t.getKey()).append(" at ").append(At.cx(c.getKey())).append(' ').append(At.cz(c.getKey())).append(wait.settled(c.getKey(), t.getKey()) ? " settled " : " not settled ").append(c.getValue());
+        return s.toString();
+    }
+
     public synchronized long world() { return world; }
     public synchronized long behind() { return world - floor() + 1; }
     public synchronized boolean idle() { return mail.isEmpty() && due.isEmpty(); }
