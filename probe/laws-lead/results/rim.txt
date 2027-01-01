@@ -5,8 +5,3 @@ grid of  5, edge lets the wave go:  1001.3 kPa  1051   718    73.4 kPa   274    
 grid of  7, edge held at nothing :  1001.3 kPa  1906   842    73.4 kPa  1018    79   102.6 kPa  1114   146    48.4 kPa   972    78    35.1 kPa   697    20
 grid of 12, edge held at nothing :  1001.3 kPa  1496   861    73.4 kPa   698   143   102.6 kPa   747   176    48.4 kPa   653   114    35.1 kPa   544   104
 a house's wall 9 wide, 5 high, 2 off
-grid of 45, edge held at nothing :  1091.5 kPa  1397  1013   124.3 kPa   476   136   177.5 kPa   542   190    69.0 kPa   364    48    40.1 kPa   229    15
-grid of  7, edge lets the wave go:  1091.5 kPa  1397  1009   124.3 kPa   477   132   177.5 kPa   544   186    69.0 kPa   368    43    40.1 kPa   238    11
-grid of  5, edge lets the wave go:  1091.5 kPa  1401   997   124.3 kPa   490   119   177.5 kPa   550   174    69.1 kPa   376    32    42.6 kPa   239     1
-grid of  7, edge held at nothing :  1091.5 kPa  2354  1184   124.3 kPa  1326   270   177.5 kPa  1465   339    69.0 kPa  1200   172    40.1 kPa   909   102
-grid of 12, edge held at nothing :  1091.5 kPa  1834  1158   124.3 kPa   899   273   177.5 kPa   977   329    69.0 kPa   777   179    40.1 kPa   605   120
