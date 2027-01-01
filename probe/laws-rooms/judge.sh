@@ -1,5 +1,5 @@
 #!/bin/sh
-# Everything the page rests on, one after the other, nothing else running: some three hours. SEED: of the draw.
+# Everything the page rests on, one after the other, nothing else running: some 45 minutes. SEED: of the draw.
 cd "$(dirname "$0")"; S=${SEED:-2fff10d}; export BUILT=; ./run.sh Mirror > results/mirror.txt; export BUILT=1
 ./run.sh Houses 20 3 1,4,19,0 new 3 5 > results/houses.txt; ./run.sh Houses 20 3 1,19,0 older 1 2 >> results/houses.txt
 ./run.sh Mark Through $S blast fine rough turns > results/mark-new.txt; ./run.sh Workers $S > results/workers.txt
