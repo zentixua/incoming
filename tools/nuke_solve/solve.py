@@ -374,6 +374,20 @@ def shine(b: Box, q: wp.array4d(dtype=float), w: wp.array4d(dtype=float), share:
 
 
 @wp.kernel
+def warm_ground(b: Box, height: float, light: float, kept: float, kept_before: float, before: float, q: wp.array4d(dtype=float)):
+    """The flash on the ground: what the soil cannot carry down in that time goes into the air over it (the hot layer of Glasstone and Dolan 3.79).
+    light and before: J of the whole pulse sent by now and a step ago; kept: J/m2 a soil at its melting heat has drunk by then."""
+    i, j = wp.tid()
+    x = (float(i) + 0.5 - 0.5 * float(b.n[0])) * b.h
+    y = (float(j) + 0.5 - 0.5 * float(b.n[1])) * b.h
+    d = wp.sqrt(x * x + y * y + height * height)
+    c = 0.7 * height / (4.0 * 3.14159265 * d * d * d)
+    e = wp.max(0.0, light * c - kept) - wp.max(0.0, before * c - kept_before)
+    if e > 0.0:
+        q[4, i, j, 0] = q[4, i, j, 0] + e / b.h
+
+
+@wp.kernel
 def project(b: Box, q: wp.array4d(dtype=float), axis: int, gas: wp.array2d(dtype=float), dust: wp.array2d(dtype=float)):
     i, j, k = wp.tid()
     a = i
@@ -521,7 +535,7 @@ def burst(a):
     json.dump(vars(a) | {"ball": r}, open(f"{a.out}/run.json", "w"))
     t, n, stage, owed, began = 0.0, 0, 0, 0.0, time.time()
     shots = sorted({round(0.5 * i, 2) for i in range(int(2 * a.till) + 1)})
-    fields = {12, 14, 18, 22, 30, 40, 60, 90, 120, 150}
+    fields = {12, 14, 18, 22, 30, 40, 60, 90, 120, 150, 240, 25}
     while shots:
         if stage < 2 and t >= boxes[stage + 1][0]:
             stage += 1
@@ -534,6 +548,12 @@ def burst(a):
         if t >= shots[0] - 1e-4:
             s = air.sides()
             np.savez_compressed(f"{a.out}/side-{shots[0]:05.1f}.npz", *[x.astype(np.float32) for x in s], h=air.h, t=t)
+            if a.film:
+                # the clip's frame: 4.8 by 7.2 km, one scale all along
+                from PIL import Image
+                from look import draw
+                one = [wp.array(ptr=air.q.ptr + m * 4 * int(np.prod(air.n)), shape=air.n, dtype=float, device=air.q.device) for m in (5, 6)]
+                Image.fromarray(draw(*one, air.h, 4800.0, 7200.0, 640)).save(f"{a.out}/film-{int(round(2 * shots[0])):04d}.png")
             if shots[0] in fields or (a.volumes and shots[0] % a.volumes == 0):
                 keep = air.w.numpy()
                 np.savez(f"{a.out}/air-{shots[0]:05.1f}.npz", h=air.h, t=t, rho0=air.rho0.astype(np.float32), **{
@@ -548,6 +568,11 @@ def burst(a):
         if t < 12:
             owed += a.light * a.kt * KT * (thermal_pulse(t + dt, a.kt) - thermal_pulse(t, a.kt))
             owed = air.radiate(owed)
+            if a.layer:
+                # dry soil: sqrt(k rho c) 620 J/m2/K/s^.5, held at some 2000 K while the light lasts; it takes in .7 of the light
+                sent = lambda s: a.light * a.kt * KT * thermal_pulse(s, a.kt)
+                kept = lambda s: 1.13 * 620 * 1700 * math.sqrt(s)
+                wp.launch(warm_ground, air.n[:2], [air.b, a.hob, sent(t + dt), kept(t + dt), kept(t), sent(t), air.q])
         air.advance(dt)
         t += dt
         n += 1
@@ -642,6 +667,8 @@ if __name__ == "__main__":
     p.add_argument("--till", type=float, default=150)
     p.add_argument("--light", type=float, default=0.35)
     p.add_argument("--rough", type=float, default=0.03)
+    p.add_argument("--layer", type=int, default=1, help="0: the flash does not heat the air over the ground")
+    p.add_argument("--film", type=int, default=1, help="a picture every half second")
     p.add_argument("--volumes", type=float, default=0, help="keep the whole air every so many seconds")
     p.add_argument("--test", choices=["sod", "still", "thermal"])
     a = p.parse_args()
