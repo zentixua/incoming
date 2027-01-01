@@ -46,7 +46,8 @@ final class Charges {
         long seed = a.length > 1 ? Long.parseLong(a[1]) : 11;
         double[] kg = IntStream.range(0, 32).mapToDouble(k -> Math.pow(1.1, k)).toArray();
         System.out.println("building, blocks | lost in the mean at 1, 2, 5, 10, 19 kg, % | places where more does less by over 2 %, the worst drop % | a hundredth more: mean, nine in ten under, most % | greatest jump for a tenth more %");
-        OF.entrySet().parallelStream().map(o -> {
+        String only = a.length > 2 ? a[2] : "";
+        OF.entrySet().parallelStream().filter(o -> o.getKey().matches(only.isEmpty() ? ".*" : only)).map(o -> {
             Town t = o.getValue();
             int[][] at = Run.blocks(t);
             int n = at[0].length, less = 0;

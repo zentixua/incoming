@@ -36,9 +36,7 @@ final class Run {
                 long b0 = System.nanoTime();
                 Blast b = new Blast(s, t, k.kg(), k.x(), k.y(), k.z());
                 blast = System.nanoTime() - b0;
-                for (int i = 0; i < s.n; i++) if (b.broken[i]) s.here[i] = false;
-                s.settle();
-                s.blow(b.px, b.pz);
+                s.blow(b.broken, b.px, b.pz);
             }
             case Cases.Wind k -> s.wind(k.pa(), k.way());
             case Cases.Shake k -> s.shake(k.g(), k.way());
@@ -53,16 +51,16 @@ final class Run {
     private static void push(Stand s, Cells t, Cases.Push k) {
         Stand.Push p = new Stand.Push(s.n, k.way() < 2, true);
         int[] b = k.box();
+        boolean[] broken = new boolean[s.n];
         for (int i = 0; i < s.n; i++) {
             if (s.x[i] < b[0] || s.y[i] < b[1] || s.z[i] < b[2] || s.x[i] > b[3] || s.y[i] > b[4] || s.z[i] > b[5]) continue;
             double im = k.pa() * k.seconds() / 2;
-            if (Break.breaks(Break.press(t, s.x[i], s.y[i], s.z[i], k.pa(), im, k.way()))) s.here[i] = false;
-            int w = (k.way() & 1) == 0 ? 1 : -1;
-            p.force[i] = w * Math.round(k.pa());
-            p.blow[i] = w * Math.round(im);
+            broken[i] = Break.breaks(Break.press(t, s.x[i], s.y[i], s.z[i], k.pa(), im, k.way()));
+            double passes = (broken[i] ? Blast.bore(t, s.x[i], s.y[i], s.z[i], k.pa(), im, k.way()) : 1) * ((k.way() & 1) == 0 ? 1 : -1);
+            p.force[i] = Math.round(k.pa() * passes);
+            p.blow[i] = Math.round(im * passes);
         }
-        s.settle();
-        s.blow(p, p);
+        s.blow(broken, p);
     }
 
     public static void main(String[] a) {

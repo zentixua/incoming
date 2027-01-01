@@ -47,7 +47,6 @@ final class Blast {
         share = new double[all];
         front(b, kg, cx, cy, cz);
         gas(b, kg, cx, cy, cz);
-        for (int i = 0; i < b.n; i++) if (broken[i]) px.force[i] = px.blow[i] = pz.force[i] = pz.blow[i] = 0;
     }
 
     private static final int[] DX = {1, -1, 0, 0, 0, 0}, DY = {0, 0, 1, -1, 0, 0}, DZ = {0, 0, 0, 0, 1, -1};
@@ -109,10 +108,26 @@ final class Blast {
 
     /** Writes down what presses a block, the greatest each way, and whether its plate breaks. */
     private boolean hit(Stand b, int i, int k, double p, double im, long a) {
-        if (Break.breaks(a)) broken[i] = true;
+        if (Break.breaks(a)) {
+            broken[i] = true;
+            double passes = bore(c, b.x[i], b.y[i], b.z[i], p, im, k);
+            p *= passes;
+            im *= passes;
+        }
         if (k < 2) add(px, i, k == 0 ? 1 : -1, p, im);
         if (k > 3) add(pz, i, k == 4 ? 1 : -1, p, im);
         return Break.breaks(a);
+    }
+
+    /** Share of a push that a plate would have borne: what it passes on to what holds it before it breaks, however great the push. */
+    static double bore(Cells c, int x, int y, int z, double p, double im, int way) {
+        double lo = 0, hi = 1;
+        for (int k = 0; k < 20; k++) {
+            double mid = (lo + hi) / 2;
+            if (Break.breaks(Break.press(c, x, y, z, p * mid, im * mid, way))) hi = mid;
+            else lo = mid;
+        }
+        return lo;
     }
 
     private static void add(Stand.Push to, int i, int s, double p, double im) {
