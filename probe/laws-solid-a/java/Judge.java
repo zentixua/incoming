@@ -13,6 +13,7 @@ final class Judge {
 
     public static void main(String[] a) {
         for (String w : a) for (int h = 0; h < 3; h++) {
+            if (System.getProperty("house", "012").indexOf('0' + h) < 0) continue;
             double kg = Double.parseDouble(w);
             Town t = Scenes.home(h);
             List<int[]> at = Look.blocks(t);
