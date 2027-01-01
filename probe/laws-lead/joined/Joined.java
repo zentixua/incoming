@@ -32,19 +32,19 @@ public final class Joined {
         broken = new boolean[n];
         px = new Stand.Push(n, true, true);
         pz = new Stand.Push(n, false, true);
-        int[] lo = {999, 999}, hi = {-999, 0, -999};
-        int[] tops = new int[1 << 16];
-        Arrays.fill(tops, -1);
+        int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE}, hi = {Integer.MIN_VALUE, 0, Integer.MIN_VALUE};
         for (int i = 0; i < n; i++) {
             lo[0] = Math.min(lo[0], s.x[i]); lo[1] = Math.min(lo[1], s.z[i]);
             hi[0] = Math.max(hi[0], s.x[i]); hi[1] = Math.max(hi[1], s.y[i]); hi[2] = Math.max(hi[2], s.z[i]);
-            int k = s.x[i] + 128 << 8 | s.z[i] + 128;
-            tops[k] = Math.max(tops[k], s.y[i]);
         }
+        int wide = hi[0] - lo[0] + 1, deep = hi[2] - lo[1] + 1;
+        int[] tops = new int[wide * deep];
+        Arrays.fill(tops, -1);
+        for (int i = 0; i < n; i++) { int k = (s.x[i] - lo[0]) * deep + s.z[i] - lo[1]; tops[k] = Math.max(tops[k], s.y[i]); }
         OneFront.Wave wave = OneFront.Wave.tnt(kg);
         OneFront.Land land = new OneFront.Land() {
             public Stuff at(int x, int y, int z) { return t.at(x + c[0], y + c[1], z + c[2]); }
-            public int top(int x, int z) { x += c[0]; z += c[2]; return -c[1] + (Math.abs(x) < 128 && Math.abs(z) < 128 ? tops[x + 128 << 8 | z + 128] : -1); }
+            public int top(int x, int z) { x += c[0] - lo[0]; z += c[2] - lo[1]; return -c[1] + (x >= 0 && z >= 0 && x < wide && z < deep ? tops[x * deep + z] : -1); }
             public int low() { return -4 - c[1]; }
             public int high() { return hi[1] + 1 - c[1]; }
         };
@@ -81,9 +81,9 @@ public final class Joined {
             if (RIM) air.from(c[0] + .5, c[1] + .5, c[2] + .5);
             air.give(air.at(c[0], c[1], c[2]), kg * HEAT, kg);
             given = kg * HEAT;
-            int wide = 1;
-            for (int k = 0; k < 6; k += 2) { int l = 1; for (int q = k; q < k + 2; q++) for (int m = 1; m < 24 && !t.at(c[0] + m * D[q][0], c[1] + m * D[q][1], c[2] + m * D[q][2]).solid() && c[1] + m * D[q][1] >= 0; m++) l++; wide = Math.max(wide, l); }
-            burns = 4.5 * Math.min(wide, 12) / 450;
+            int span = 1;
+            for (int k = 0; k < 6; k += 2) { int l = 1; for (int q = k; q < k + 2; q++) for (int m = 1; m < 24 && !t.at(c[0] + m * D[q][0], c[1] + m * D[q][1], c[2] + m * D[q][2]).solid() && c[1] + m * D[q][1] >= 0; m++) l++; span = Math.max(span, l); }
+            burns = 4.5 * Math.min(span, 12) / 450;
         }
         int[] node = new int[6 * n], open = new int[6 * n];
         if (air != null) for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) open[6 * i + k] = bare.at(s.x[i] + D[k][0] - c[0], s.y[i] + D[k][1], s.z[i] + D[k][2] - c[2]);

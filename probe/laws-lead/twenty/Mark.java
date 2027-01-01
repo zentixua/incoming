@@ -128,10 +128,10 @@ final class Mark {
                 int j = 0; double most = -1; for (int i = 0; i + 1 < N; i++) { double d = D(base.get(i), base.get(i + 1)); if (d > most) { most = d; j = i; } }
                 int off = 0, runs = 0, wrong = 0, diff = 0;
                 for (double kg : new double[]{v[j], v[j + 1], pick}) { Set<Long> was = run(q, null, q.charge, kg, 0, 1); for (int k = 0; k < 4; k++) for (boolean m : new boolean[]{false, true}) if (k > 0 || m) { Set<Long> now = turned(q, kg, k, m); int d = apart(was, now); runs++; off = Math.max(off, d); if (d > Math.max(2, .01 * Math.max(was.size(), now.size()))) wrong++; } }
-                int[][] to = {{0, 0, 1}, {1, 0, 0}, {16, 16, 0}, {64, 0, 1}};
+                int[][] to = {{0, 0, 1}, {1, 0, 0}, {16, 16, 0}, {64, 0, 1}, {8_000_000, 16, 1}};
                 for (double kg : new double[]{v[j], v[j + 1]}) { Set<Long> was = run(q, null, q.charge, kg, 0, 1); for (int[] m : to) if (apart(was, moved(q, kg, m[0], m[1], m[2] == 1)) > 0) diff++; }
                 synchronized (bad) { bad[0] += wrong; bad[1] += diff; }
-                return String.format(Locale.ROOT, "  %-46s at %.2f and %.2f kg: turned and mirrored %d of %d out of the mark, at most %d blocks; shuffled and moved %d of 8 differ", q.name, v[j], v[j + 1], wrong, runs, off, diff); }); }
+                return String.format(Locale.ROOT, "  %-46s at %.2f and %.2f kg: turned and mirrored %d of %d out of the mark, at most %d blocks; shuffled and moved %d of 10 differ", q.name, v[j], v[j + 1], wrong, runs, off, diff); }); }
             System.out.println("\nTurned, mirrored; shuffled, moved");
             all(jobs).forEach(System.out::println);
             System.out.println("  OUT OF THE MARK: turns " + bad[0] + ", order and place " + bad[1]);
