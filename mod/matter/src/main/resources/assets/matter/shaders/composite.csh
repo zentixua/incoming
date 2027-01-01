@@ -52,8 +52,10 @@ float daylight(ivec2 q, vec3 p, float e) {
 }
 // The part of the picture c that stands before distance g, of matter seen up to e. The front volume is coarse, so it only says how
 // the light and the depth divide: all of it before a surface is the whole picture, and a surface's edge leaves no line in the cloud.
+// Where the picture goes on behind land that the fog of its edge hides by `hides`, it holds so much of what stands beyond.
+float hides = 0.;
 vec4 before(vec2 uv, float g, float e, vec4 c) {
-    vec4 a = matterBefore(uv, g), w = matterBefore(uv, e);
+    vec4 a = matterBefore(uv, g), w = matterBefore(uv, e); if (hides > 0.) w = mix(w, matterBefore(uv, REACH), hides);
     vec3 light = clamp((a.rgb + 1e-5) / (w.rgb + 1e-5), 0., 1.);
     return vec4(c.rgb * light, keptBefore(a.a, w.a, c.a));
 }
@@ -160,9 +162,9 @@ void main() {
         }
     }
     if (matter) c /= s;
-    // from here on e is the distance of what stands there, upto how far the matter in c goes: on beyond the land that the fog of its edge hides, which covers it by what is seen of it
+    // from here on e is the distance of what stands there. The matter in c goes on beyond land that the fog of its edge hides, and that covers it by what is seen of it
     float upto = e; e = min(solid(far, d), REACH);
-    if (e < upto && c.a < .999) { vec4 a = before(uv, e, upto, c); c = a + faded(e, d) * (c - a); }
+    if (e < upto && c.a < .999) { vec4 a = before(uv, e, upto, c); hides = faded(e, d); c = a + hides * (c - a); }
     vec4 flame[2] = vec4[2](vec4(0), vec4(0)), flameAt = vec4(0); if (SHINES == 1) { flame[0] = texelFetch(FLAME, q, 0); flame[1] = imageLoad(FLAME2, q); flameAt = texelFetch(FLAMEAT, q, 0); }
     float kept = 1., haze = 0.; vec3 fine = vec3(0);
     if (e < 11000.) {
@@ -189,7 +191,7 @@ void main() {
         if (gl_LocalInvocationIndex == 0u) asked = 0u; barrier(); if (asks) atomicOr(asked, 1u); barrier(); if (asked != 0u) gather(first);
         if (there) {
             veil = x.a; haze *= x.a;
-            vec4 a = c; if (asks) a = beforeFace(uv, first, stands, upto, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
+            vec4 a = c; if (asks) a = beforeFace(uv, first, stands, e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
             // Matter that shines white is seen through such a cloud wherever its face is, and no darker than it is alone: the front volume knows no fire, and divided by it a burning ball stood
             // grey while the cloud before it gave way. A cloud that still lets nothing through hides it: white patches with the edge of this test stood on a whole ball. Over white is what is white hot (march.csh: HOTTER) and thin dust against the sun
             float blaze = smoothstep(0., .4, x.a) * smoothstep(1., 1.3, c.r / max(1. - c.a, 1e-3)) * (1. - c.a); vec3 whole = own;
@@ -198,14 +200,14 @@ void main() {
     }
     if (c.a < .999) for (int k = 1; k >= 0; k--) if (flame[k].a > .004) {       // the further first. What is behind a flame shows through it, and only what is before it hides it
         float g = min(k == 0 ? flameAt.x : flameAt.z, e); bool veiled = stands < g; haze *= 1. - flame[k].a;
-        vec4 a = beforeFlame(q, uv, g, k, upto, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
+        vec4 a = beforeFlame(q, uv, g, k, e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
         own = a.rgb + (1. - flame[k].a) * (own - a.rgb); clouds *= veiled ? 1. : 1. - flame[k].a; others = (veiled ? 1. : 1. - flame[k].a) * others + (veiled ? veil : 1.) * flame[k].rgb * (a.a - c.a); parted = true;
     }
     if (MODE.x == 1) {                                          // the matter behind a pane is seen through it, its own light only by what stands before it
-        float g = solid(texelFetch(GLASSD, q, 0).y, d); vec4 x = texelFetch(GLASS, q, 0);
+        float g = solid(texelFetch(GLASSD, q, 0).y, d); vec4 x = mix(texelFetch(GLASS, q, 0), vec4(0, 0, 0, 1), faded(g, d));      // water that this fog hides is the sky, and the frame has it
         if (g < e * .999 && x.a > 0.) {
             haze *= x.a;
-            vec4 a = before(uv, g, upto, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
+            vec4 a = before(uv, g, e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
             own = a.rgb + x.a * (own - a.rgb); clouds *= x.a; others = x.a * others + x.rgb * (a.a - c.a); parted = true;
             others += x.rgb * c.a * (1. - pow(kept, .4545454) * (1. - haze));      // the shadow lies on the ground behind, not on the pane
         }

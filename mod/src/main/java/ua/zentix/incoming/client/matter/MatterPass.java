@@ -31,6 +31,8 @@ public final class MatterPass {
     private static final float[] PLACES = new float[8 * NukeBall.BALLS];
     /** Colour of the world's fog in the frame, as shown: what distance fades to. */
     static float[] far = new float[4];
+    /** The fog that closes the edge of the land drawn in the view at hand: start, end (0: none), 1 for a cylinder. */
+    private static float[] edge = new float[3];
     /** The eye's adaptation the frame's fires are shown at. */
     static double exposure = 1;
     /** The view being drawn. */
@@ -72,7 +74,7 @@ public final class MatterPass {
      * @param edge  the same where it only closes the edge of the drawn land ({@link ua.zentix.scene.view.SceneDepth#edge})
      */
     public static void draw(ClientLevel level, int scene, int glass, int pall, Matrix4f viewProjection, Vec3 eye, float partial, double exposure, float[] far, float[] fog, float[] edge) {
-        var target = Minecraft.getInstance().getMainRenderTarget(); MatterPass.far = far; MatterPass.exposure = exposure;
+        var target = Minecraft.getInstance().getMainRenderTarget(); MatterPass.far = far; MatterPass.edge = edge; MatterPass.exposure = exposure;
         if (pall != 0) NukeBall.places(eye, partial, PLACES);
         MatterGame.MATTER.draw(view, new Matter.Frame(level, eye, partial, viewProjection, FxViews.width(target.width), FxViews.height(target.height), !FxViews.secondary(), exposure, scene, glass, pall, PLACES, OwnLight.take(), fog, edge));
     }
@@ -84,7 +86,7 @@ public final class MatterPass {
     public static float bindFront(ShaderInstance s, int front, int picture) {
         Matter.Seen seen = MatterGame.MATTER.seen(view);
         float shown = seen != null ? seen.shown() : 0f;
-        s.safeGetUniform("MatterFrontOn").set(shown);
+        s.safeGetUniform("MatterFrontOn").set(shown); s.safeGetUniform("MatterEdge").set(edge[0], edge[1], edge[2], 0);
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + FRONT_UNIT);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, seen != null ? seen.front() : front);

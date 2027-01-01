@@ -27,8 +27,17 @@ float keptBefore(float v, float w, float p) {
 // Where clouds (clouds: their light, and how much of them stands before len), panes or flames stand among the matter, the picture's light is with theirs in others, in display
 // values (alpha: how much of the clouds' light): it is taken from there. By the volume's own light a missile's trail behind dust was painted in
 // another colour than the dust round it, and stood in it as a pale column cut off where the clouds ended.
-vec4 matterFrontSeen(sampler3D front, sampler2D picture, sampler2D others, vec4 clouds, vec2 uv, float len, float world) {
+// The fog that closes the edge of the drawn land (SceneDepth.edge): start, end (0: none), 1 for a cylinder. The picture goes on behind land it hides, by the share it hides (the engine's reach.glsl and composite.csh): counted
+// up to the land alone, all of the smoke beyond would stand before whatever is on this side of it.
+uniform vec4 MatterEdge;
+float matterPast(vec3 way, float world) {
+    vec3 at = way * world;
+    return MatterEdge.y > 0.0 ? smoothstep(MatterEdge.x, MatterEdge.y, MatterEdge.z > 0.5 ? max(length(at.xz), abs(at.y)) : length(at)) : 0.0;
+}
+// past: that share, of what stands at world.
+vec4 matterFrontSeen(sampler3D front, sampler2D picture, sampler2D others, vec4 clouds, vec2 uv, float len, float world, float past) {
     vec4 v = matterAt(front, uv, len), w = matterAt(front, uv, max(world, len));
+    if (past > 0.0) w = mix(w, matterAt(front, uv, 15600.0), past);
     // one pixel of both: which of the two holds the light changes from one to the next at a cloud's edge, and a mean of each summed to more than either
     ivec2 at = ivec2(uv * vec2(textureSize(picture, 0)));
     vec4 p = texelFetch(picture, at, 0), o = texelFetch(others, at, 0);
