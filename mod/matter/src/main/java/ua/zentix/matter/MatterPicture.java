@@ -725,19 +725,23 @@ public final class MatterPicture {
 
     /**
      * Of the youngest cloud and of the next, for the great lobes of their caps ({@code march.csh}, EASE): how far its fire is out, the height at which they begin and one over the height in which they do. They are whole at the
-     * cap's underside, and the stem below keeps its knobs. The older one's begin no lower than the younger cap's top, whose fire may still show: so a second burst takes nothing from the first cap at once.
+     * cap's underside, and the stem below keeps its knobs. Last the same of the stems' own light, in place of that of their knobs alone ({@link MatterEngine#skin}): from the wave's dust up, which is no stem. The older one's begin no lower than the younger cap's top, whose fire may still show: so a second burst takes nothing from the first cap at once.
      */
     static float[] ease(float[] skin) {
-        float[] to = new float[6]; float top = Float.NEGATIVE_INFINITY;
+        float[] to = new float[9]; float top = Float.NEGATIVE_INFINITY;
         for (int i = 0; i < 2 && skin[MatterEngine.SKIN * i + 3] > 0; i++) {
             int k = MatterEngine.SKIN * i; float cap = Math.max(skin[k + 8] - skin[k + 1], 1), deep = .28f * cap;
             to[3 * i] = Math.clamp(2 - skin[k + 7], 0, 1); to[3 * i + 1] = Math.max(skin[k + 8] - deep, top); to[3 * i + 2] = 1 / deep; top = skin[k + 1] + 3.1f * cap;
         }
+        if (skin[3] > 0) { float high = Math.max(skin[8] - skin[1], 1) / (.68f - MatterEngine.FOOT), foot = skin[1] - MatterEngine.FOOT * high; to[6] = skin[9]; to[7] = foot + DUSTY * high; to[8] = 1 / (DUSTY * high); }
         return to;
     }
 
+    /** From this share of the height of a cloud's middle on, and wholly from twice that, its smoke is the stem's and not the dust of its wave (est., by the lab: 15 kt from 24 to 74 s). */
+    private static final float DUSTY = .05f;
+
     /** Gives a program {@link #ease}: the march, which takes the knobs' light away there, the nodes, which light the gas's own lobes in its place, and what the cells show there. */
-    private static void grownCaps(MatterGl.Program q, float[] skin) { float[] ease = ease(skin); for (int i = 0; i < 2; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]); q.f4("YOUNGEST", skin[0], skin[1], skin[2], skin[3]); }
+    private static void grownCaps(MatterGl.Program q, float[] skin) { float[] ease = ease(skin); for (int i = 0; i < 3; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]); q.f4("YOUNGEST", skin[0], skin[1], skin[2], skin[3]); }
 
     /** What goes over to {@code to}: whole in a picture without a past, else by {@code times} its own time. */
     static float eased(float was, float to, boolean fresh, float times) { return fresh ? to : was + (to - was) * (float) (1 - Math.exp(-times)); }

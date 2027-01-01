@@ -180,11 +180,11 @@ public final class Mushroom {
 
     /**
      * The skin of the cloud while it is young, for {@link ua.zentix.matter.Matter.Event#skin}: cap and stem, whole until it has rolled up, then slowly gone; {@code s} null: the cloud has dispersed.
-     * Over water nothing is burnt: its column and its drops are white.
+     * Over water nothing is burnt: its column and its drops are white. Last how pale it is: so far its stem is lit by its own form and not by its knobs ({@code march.csh}, EASE).
      */
     public static float[] skin(@org.jetbrains.annotations.Nullable MushroomModel.Shape s, double kt, boolean surface, Shape cap, boolean water) {
-        if (s == null) return new float[8];
-        double rolled = s.t() / MushroomModel.rollUpSeconds(kt, surface), ash = MushroomModel.smooth(ASHES, ASHEN, rolled), pale = MushroomModel.smooth(TURNS, PALE, rolled); float[] skin = {(float) cap.x(), (float) cap.y(), (float) cap.z(), (float) (BURNS * cap.radius()), 1, 1, 1, (float) (2 - MushroomModel.smooth(EASES, EASED, rolled) - MushroomModel.smooth(CLEARS, CLEAR_AT, s.t() / CloudModel.stabilizationSeconds(kt)))};
+        if (s == null) return new float[9];
+        double rolled = s.t() / MushroomModel.rollUpSeconds(kt, surface), ash = MushroomModel.smooth(ASHES, ASHEN, rolled), pale = MushroomModel.smooth(TURNS, PALE, rolled); float[] skin = {(float) cap.x(), (float) cap.y(), (float) cap.z(), (float) (BURNS * cap.radius()), 1, 1, 1, (float) (2 - MushroomModel.smooth(EASES, EASED, rolled) - MushroomModel.smooth(CLEARS, CLEAR_AT, s.t() / CloudModel.stabilizationSeconds(kt))), (float) pale};
         if (!water) for (int c = 0; c < 3; c++) skin[4 + c] = (float) (BURNT[c] + (ASH[c] - BURNT[c]) * ash + (SLATE[c] - ASH[c]) * pale);
         return skin;
     }
@@ -421,9 +421,10 @@ public final class Mushroom {
      * The stem is no pipe but some strands of dust that stand close: how many beside the middle one, how thick each and how far out it stands at the top and at the foot, where they part, of the stem's radius
      * (est., by film of Fizeau, 6 to 20 s: a dark core with paler strands beside it, wider at the ground, its edge never straight). SWAYS: a strand is now nearer and now farther out by this share, so that it rises uneven;
      * They stand close, or between them and the soil the ball took up with it one sees the sky, and most of their dust comes at once (as the root of the time), or for ten seconds the stem is but that soil's thin trunk.
-     * THICKENS: till then the stem widens with the cap, of its roll-up: .7 of the cap across at 14 s on that film, .4 at 28.
+     * THICKENS: till then the foot of the stem widens with the cap, of its roll-up: .7 of the cap across at 14 s on that film, .4 at 28. What is above goes on widening, for a column that rises takes in air all its way up
+     * (Morton, Taylor and Turner 1956), so a grown stem opens upwards, its strands out to OPENS_OUT of its radius under the cap (est.): given as wide at the ground as under the cap, it was a cone standing on its base, since what is older is higher and was given narrower.
      */
-    private static final int STRANDS = 6; private static final double SWAYS = .5;
+    private static final int STRANDS = 6; private static final double SWAYS = .5, THICKENS = 1.4, OPENS_OUT = .62;
     private static final double HEART = .52, STRAND = .36, CLOSE = .42, PARTED = .52;
 
     /**
@@ -435,7 +436,7 @@ public final class Mushroom {
         double rf = r.law(1).capR(), near = nearGround(r), kg = STEM * near * near * SOIL * r.kt * r.scale * r.scale, until = FEEDS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
         double lift = near * HOT * 4 / 3. * Math.PI * rf * rf * rf * Math.pow(r.scale, 4) * r.pace * r.pace; DoubleFunction<Shape> cap = r.cap(); double from = r.hob * r.scale;
         Amounts all = earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE).plus(new Amounts(0, 0, 0, 0, 0, lift, 0, 0, 0, 0, 0)); List<Emitter> strands = new ArrayList<>(); java.util.Random random = new java.util.Random(31); int n = 16;
-        double roll = MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace, from2 = WIDENS * roll, end = Math.max(until * 1.01, CloudModel.stabilizationSeconds(r.kt) / r.pace); int m = 60; double[] given = new double[m + 1]; Shape first = cap.apply(until);
+        double roll = MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace, from2 = WIDENS * roll, end = Math.max(until * 1.01, CloudModel.stabilizationSeconds(r.kt) / r.pace); int m = 60; double[] given = new double[m + 1]; double grown = cap.apply(THICKENS * roll).radius(); Shape first = cap.apply(until);
         for (int i = 1; i <= m; i++) { Shape a = cap.apply(from2 + (end - from2) * (i - 1) / m), b = cap.apply(from2 + (end - from2) * i / m); given[i] = given[i - 1] + (Math.max(0, b.radius() * b.y() - a.radius() * a.y()) + CARRIED * .5 * (a.radius() + b.radius()) * Math.max(0, b.y() - a.y())) / (first.radius() * first.y()) + 1e-9; }
         Amounts later = earth.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE).times(given[m]);
         double whole = HEART * HEART + STRANDS * STRAND * STRAND;
@@ -446,8 +447,8 @@ public final class Mushroom {
             for (int i = 0; i <= n + 1 + m; i++) {
                 boolean young = i <= n; double t = young ? until * i / n : from2 + (end - from2) * (i - n - 1) / m;
                 Shape c = cap.apply(t); double wide = slim(near) * (1 + GROWS_OUT * MushroomModel.smooth(1, 2.5, t / roll)) * c.radius() * (1 + (STOUT - 1) * touches(r.kt, r.hob, r.surface) * (1 - MushroomModel.smooth(.7, 1.5, t / roll))), top = late * Math.clamp(CLIMBS * (c.y() - from), wide, Math.max(wide, c.y() - .5 * c.height())), lean = top / Math.max(c.y(), 1);
-                double narrow = 1 - WAIST * (1 - near), sway = narrow * out * (1 + SWAYS * Math.sin(1.7 * i + 2.4 * j)), x = sway * wide * Math.cos(turn), z = sway * wide * Math.sin(turn), foot = PARTED, in = CLOSE - PARTED;
-                (young ? keys : after).add(new Emitter.Key(t, young ? Math.sqrt((double) i / n) : given[i - n - 1] / given[m], Shape.column(foot * x, 0, foot * z, lean * c.x() + in * x, top, lean * c.z() + in * z, narrow * thick * wide)));
+                double narrow = 1 - WAIST * (1 - near), sway = narrow * out * (1 + SWAYS * Math.sin(1.7 * i + 2.4 * j)), x = sway * wide * Math.cos(turn), z = sway * wide * Math.sin(turn), still = Math.min(1, grown / c.radius()), foot = PARTED * still, in = CLOSE + (OPENS_OUT - CLOSE) * (1 - still) - foot;
+                (young ? keys : after).add(new Emitter.Key(t, young ? Math.sqrt((double) i / n) : given[i - n - 1] / given[m], Shape.column(foot * x, 0, foot * z, lean * c.x() + in * x, top, lean * c.z() + in * z, narrow * thick * wide * .5 * (1 + still))));
             }
             strands.add(new Emitter(all.times((core ? HEART * HEART : STRAND * STRAND) / whole), keys, earth.dust, .2, 6 + 70 * j));
             strands.add(new Emitter(later.times((core ? HEART * HEART : STRAND * STRAND) / whole), after, earth.dust, .2, 7 + 70 * j));
