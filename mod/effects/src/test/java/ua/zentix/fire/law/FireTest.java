@@ -336,6 +336,55 @@ class FireTest {
         assertTrue(crouched, "one who crouches breathes where one who stands does not");
     }
 
+    /** Gas loses its heat to the walls on its way: a long passage boarded along one side catches from its fire on and not all in one step. */
+    @Test
+    void gasLightsNothingFarFromItsFire() {
+        Yard y = new Yard();
+        int far = 80;
+        for (int x = -1; x <= far; x++) {
+            for (int h = 0; h <= 6; h++) {
+                for (int z = -1; z <= 5; z++) {
+                    boolean wall = x < 0 || x == far || h == 0 || h == 6 || z < 0 || z > 4;
+                    if (wall || h == 1 || z == 0) y.put(x, h, z, wall ? Stuff.STONE : Stuff.BOARDS);
+                }
+            }
+        }
+        y.start(7);
+        for (int x = 3; x < 16; x += 4) for (int z = 0; z < 2; z++) y.fire.light(x, 1, z, 0);
+        double[] first = new double[far];
+        for (double t = 0; t < 200; t += Yard.STEP) {
+            y.fire.step(Yard.STEP);
+            for (Cell c : y.fire.alight()) if (first[c.x] == 0) first[c.x] = t;
+        }
+        for (int x = 27; x + 16 < far; x += 16) {
+            assertTrue(first[x] > 0 && first[x + 16] > first[x] + 2, (x + 16) + " m along: after " + first[x + 16] + " s, 16 m nearer after " + first[x] + " s");
+        }
+        assertTrue(first[75] > first[27] + 20, "the far end after " + first[75] + " s, near the fire after " + first[27] + " s");
+    }
+
+    /** The same upwards: a boarded stair well of nine floors between stone walls burns from floor to floor. */
+    @Test
+    void aStairWellDoesNotCatchOnAllFloorsAtOnce() {
+        Yard y = new Yard();
+        int high = 36;
+        for (int h = 0; h <= high; h++) {
+            for (int x = -1; x <= 5; x++) {
+                for (int z = -1; z <= 5; z++) {
+                    boolean wall = h == high || x < 0 || x > 4 || z < 0 || z > 4, landing = h % 4 == 0 && z < 3, flight = (x == 0 || x == 4) && z == 3 + h % 2;
+                    if (wall || landing || flight || z == 0) y.put(x, h, z, wall ? Stuff.STONE : landing || z == 0 ? Stuff.BOARDS : Stuff.THIN);
+                }
+            }
+        }
+        y.start(7);
+        for (int x = 0; x < 5; x++) for (int h = 0; h < 8; h += 4) y.fire.light(x, h, 1, 0);
+        double[] first = new double[9];
+        for (double t = 0; t < 300; t += Yard.STEP) {
+            y.fire.step(Yard.STEP);
+            for (Cell c : y.fire.alight()) if (first[c.y / 4] == 0) first[c.y / 4] = t;
+        }
+        assertTrue(first[3] > 0 && first[8] > first[3] + 8, "floors catch after " + java.util.Arrays.toString(first) + " s");
+    }
+
     /** A room is kept while nothing round it changes: a hole in its roof lets the smoke out at the next look, and one nobody told of within a minute. */
     @Test
     void aHoleInTheRoofLetsTheSmokeOut() {
