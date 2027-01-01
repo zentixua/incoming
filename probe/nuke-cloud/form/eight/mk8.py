@@ -83,17 +83,75 @@ s = s[:i] + '''def front(t):
 ''' + s[j:]
 r("o1: wp.vec3; loss: float", "o1: wp.vec3; loss: float; bare: float; draw: float")
 r("u += FDRAW * air(", "u += FDRAW * f.draw * air(")
-r("0.7 + 3.0 * wp.smoothstep(0.55, 1.05, r / R)", "0.7 + 1.2 * wp.smoothstep(0.55, 1.05, r / R)")
+r("0.7 + 3.0 * wp.smoothstep(0.55, 1.05, r / R)", "0.35 + 0.9 * wp.smoothstep(0.55, 1.05, r / R)")
 r("wp.smoothstep(0.28, 0.5, w)\n", "wp.smoothstep(0.28 + f.bare, 0.5 + f.bare, w)\n")
 r("f.loss = float(np.interp(c.t, [8, 30], [0, 1 / 26]))", "f.loss = float(np.interp(c.t, [8, 30], [0, 1 / 90])) * (1 + LAW.lift); f.bare = .12 * LAW.lift; f.draw = 1 - .7 * sm(18, 45, c.t)")
 # --- 6b blocks: a neighbour is woken only when smoke is three cells from it
 r("        top[on[b][0], on[b][1], on[b][2]] = 1.0\n", "        for m in range(8):\n            top[wp.clamp(i - 3 + 6 * (m & 1), 0, NX - 1) / 8, wp.clamp(j - 3 + 6 * ((m >> 1) & 1), 0, NX - 1) / 8, wp.clamp(k - 3 + 6 * (m >> 2), 0, NZ - 1) / 8] = 1.0\n")
 i = s.index("    for a in range(-1, 2):\n        for b in range(-1, 2):\n            for c in range(-1, 2):\n                if i + a >= 0"); j = s.index("    if k <= zs:\n"); s = s[:i] + "    y = t[i, j, k]\n" + s[j:]
 # --- 6c the foot breaks into heaps and banks, it does not sink as a plate
-r("q - f.dt * f.loss * (0.5 - 0.5 * tile(nz, p / 330.0 + wp.vec3(0.3, 0.1, 0.0)))", "q - f.dt * f.loss * (0.5 + 1.0 * wp.smoothstep(18.0, 40.0, f.t)) * (1.0 - 1.1 * tile(nz, p / 520.0 + wp.vec3(0.3, 0.1, 0.0)) * (1.0 - 0.5 * p[2] / f.H))")
+r("q - f.dt * f.loss * (0.5 - 0.5 * tile(nz, p / 330.0 + wp.vec3(0.3, 0.1, 0.0)))", "q - f.dt * f.loss * (0.5 + 1.0 * wp.smoothstep(18.0, 40.0, f.t)) * 2.5 * (1.0 - wp.smoothstep(0.25, 0.5, 0.6 * tile(nz, p / 620.0 + wp.vec3(0.3, 0.1, 0.0)) + 0.4 * tile(nz, p / 270.0 + wp.vec3(0.7, 0.4, 0.0)) - 0.12 * p[2] / f.H))")
 r("9.0 * wp.exp(-f.t / 25.0) + 1.0", "9.0 * wp.exp(-f.t / 25.0) + 3.0")
 # --- 7 colour: soil in the cap
 r("wp.vec3(0.95, 0.93, 0.90), s.drops) * (1.0 - m)", "wp.lerp(s.clean, wp.vec3(0.95, 0.93, 0.90), s.pale * wp.smoothstep(-0.6, 0.9, (Z - s.zc) / s.b)), s.drops) * (1.0 - m)")
 # --- 8 run
 i = s.index('if __name__ == "__main__":'); s = s[:i] + open('main_part.py').read()
+open('j.py', 'w').write(s)
+# ---------- round A ----------
+s = open('j.py').read()
+# the crown by numbers: height of the smoke on the axis over that half way out, in half heights; a smooth cap has .13
+r("            G, Q = c.og.numpy(), c.od.numpy(); h = p[5] / NZ;", """            G, Q = c.og.numpy(), c.od.numpy(); h = p[5] / NZ
+            zz = (G * h > .15); hm = np.where(zz.any(2), NZ - np.argmax(zz[:, :, ::-1], 2), 0) * h; xy = (np.arange(NX) - HX) * h; rr_ = np.hypot(*np.meshgrid(xy, xy, indexing='ij')) / p[1]
+            x_ = c.cap['x'].numpy()[:c.N0]; print(f"crown {t:g}: {(np.median(hm[rr_ < .15]) - np.median(hm[(rr_ > .45) & (rr_ < .55)])) / p[2]:+.2f} top over law {(hm.max() - p[0]) / p[2]:+.2f}; parcels at the pole {int(((np.hypot(x_[:, 0], x_[:, 1]) < .25) & (x_[:, 2] > .3)).sum())}", flush=True)
+            h = p[5] / NZ;""")
+r("    w = stir(wp.vec3(c[0] * s.a / s.h + HX, c[1] * s.a / s.h + HX, (s.zc + c[2] * s.b) / s.h - 0.5), s, e)\n    # two", """    w = stir(wp.vec3(c[0] * s.a / s.h + HX, c[1] * s.a / s.h + HX, (s.zc + c[2] * s.b) / s.h - 0.5), s, e)
+    if POLE > 0.0:                                           # the stagnation point on top holds nothing for long: what comes up the axis tips over to its own side
+        f0 = float(i) * 2.39996; u += s.om * POLE * wp.smoothstep(0.1, 0.5, c[2]) * (1.0 - wp.smoothstep(0.25, 0.6, r0)) * wp.vec3(wp.cos(f0), wp.sin(f0), -0.3)
+    # two""")
+r("SUCK, GUST = [", "SUCK, GUST, POLE, DIRTY, BULGE, EDGE = [").__class__ if False else None
+s = s.replace("SUCK, GUST = [", "SUCK, GUST, POLE, DIRTY, BULGE, EDGE = [").replace("dict(SUCK=.25, GUST=2.5)", "dict(SUCK=.25, GUST=2.5, POLE=2., DIRTY=1., BULGE=1., EDGE=.12)")
+
+# A1 soil is carried, not painted: the stem brings it up the middle, some parcels are full of it, others clean
+r("head: float; zf: float;", "head: float; zf: float; dirty: float; w1: wp.vec4; w2: wp.vec4;")
+r("    s.free = LAW.lift;", "    s.dirty = DIRTY * LAW.soil; s.w1 = wp.vec4(0., 0., 0., 0.); s.w2 = wp.vec4(0., 0., 0., 0.); s.free = LAW.lift;")
+r("dirt = np.array([.66, .55, .45])", "dirt = np.array([.90, .84, .77])")
+r("s.om * (1.5 * (1.0 - wp.smoothstep(0.65, 0.95, R)) + 3.0", "s.om * (1.5 * (1.0 - wp.smoothstep(0.65, 0.95, R)) * (1.0 - (0.97 - 0.12 * wp.smoothstep(-0.5, 0.8, zn) * s.late) * s.dirty) + 3.0")
+r("    u = p / (5.0 * s.rs) + wp.vec3(0.0, 0.0, -e.clock)\n", """    if s.dirty > 0.0 and e.lumps > 0.0:
+        own = wp.smoothstep(0.35, 0.8, Q[i, j, k] / wp.max(P[i, j, k], 0.01)) * (0.55 + 0.45 * (1.0 - wp.smoothstep(-0.5, 0.7, zn)))      # low ones carry more
+        w = (1.0 - wp.exp(-s.dt * 1.5 * s.om * (1.0 - 0.7 * s.late))) * wp.smoothstep(0.5, 1.0, P[i, j, k]) * wp.smoothstep(0.5, 1.0, s.roll)
+        du += w * (s.dirty * own * g - du)
+        # round the cap only what rides in its vapour stays; the stem goes on beneath
+        du *= wp.exp(-s.dt * 6.0 * s.om * s.roll * (1.0 - wp.smoothstep(0.35, 0.85, g)) * wp.smoothstep(-1.25, -0.95, zn) * (1.0 - wp.exp(-(p[0] * p[0] + p[1] * p[1]) / (3.0 * s.rs * s.rs))))
+    u = p / (5.0 * s.rs) + wp.vec3(0.0, 0.0, -e.clock)
+""")
+r("    od[i, j, k] = kd * d * (1.0 - 0.7 * q[0])\n", "    od[i, j, k] = kd * d * (1.0 - 0.7 * q[0] * (1.0 - 0.8 * s.dirty))\n")
+# soil in the cap is darker than the thin dust outside, and light does not wander far in it
+r("+ wp.vec3(0.74, 0.66, 0.57) * m\n", "+ wp.lerp(wp.vec3(0.74, 0.66, 0.57), wp.vec3(0.75, 0.635, 0.52), s.dirty * look.tap(soilg, p)) * m\n")
+r("dust: wp.array3d(dtype=float), th: wp.array3d(dtype=float), sun: wp.array3d(dtype=float), sky: wp.array3d(dtype=float), lit:", "dust: wp.array3d(dtype=float), th: wp.array3d(dtype=float), soilg: wp.array3d(dtype=float), sun: wp.array3d(dtype=float), sky: wp.array3d(dtype=float), lit:")
+r("[s, c.tau, c.od, c.th, sun, sky, lit,", "[s, c.tau, c.od, c.th, c.inc, sun, sky, lit,")
+r("v: wp.array3d(dtype=float), th: wp.array3d(dtype=float)):\n    i, j, k = wp.tid()\n    q = m[i, j, k]; d = q[3]\n", "v: wp.array3d(dtype=float), th: wp.array3d(dtype=float), inc: wp.array3d(dtype=float)):\n    i, j, k = wp.tid()\n    q = m[i, j, k]; d = q[3]; inc[i, j, k] = wp.min(1.0, q[0])\n")
+r("c.og, c.od, c.tau, c.th])", "c.og, c.od, c.tau, c.th, c.inc])")
+r("c.og, c.od, c.tau, c.th = [z(float) for _ in range(4)]", "c.og, c.od, c.tau, c.th, c.inc = [z(float) for _ in range(5)]")
+r("(0.85 * wp.exp(-so) + 0.25 * wp.exp(-0.12 * so)) + wp.vec3(0.40, 0.47, 0.66) * (0.35 + 0.65 * wp.exp(-0.25 * k))\n            b = ", "(0.85 * wp.exp(-so) + 0.25 * (1.0 - 0.5 * m * s.dirty) * wp.exp(-0.12 * so)) + wp.vec3(0.40, 0.47, 0.66) * (0.35 - 0.10 * s.dirty * s.drops + 0.65 * wp.exp(-0.25 * k))\n            b = ")
+# A3 the stem is thick here and thin there: the draught widens and narrows along its way, and what follows the streamlines with it
+r("@wp.func\ndef air(p: wp.vec3, s: S):", """@wp.func
+def girth(z: float, s: S):
+    """ + '"""the stem\'s thickness along its way: two waves that climb, a collar in two starts of three, a waist under the cap"""' + """
+    q = (z - s.w1[3]) / s.rs; b = 1.0 + s.w1[0] * wp.sin(q / 2.6 + s.w1[1]) + s.w1[0] * wp.sin(q / 1.13 + s.w1[2]) * wp.sin(q / 4.1 + 2.0 * s.w1[1])
+    c = (z - s.w2[0]) / (0.9 * s.rs); w = (z - s.w2[2]) / (0.45 * s.b)
+    return wp.max(0.5, b + s.w2[1] * wp.exp(-c * c) - s.w2[3] * wp.exp(-w * w))
+
+@wp.func
+def air(p: wp.vec3, s: S):""")
+r("        rr = s.rs * 1.5 if q == 0 else 0.55 * s.a\n", "        gi = girth(p[2], s) if q == 0 else 1.0; rr = s.rs * 1.5 * gi if q == 0 else 0.55 * s.a\n")
+r("        u += wp.vec3(-0.5 * p[0] * W * dg * f,", "        if q == 0:                                           # along the streamlines r / girth stays\n            lean = (girth(p[2] + e, s) - gi) / (e * gi) * W * g0 * e0; u += wp.vec3(p[0] * lean, p[1] * lean, 0.0)\n        u += wp.vec3(-0.5 * p[0] * W * dg * f,")
+r("        Dz = np.zeros(NZ); Dt = np.zeros(NZ)\n", """        Dz = np.zeros(NZ); Dt = np.zeros(NZ)
+        rg = np.random.default_rng(o.seed + 900).random(5); on_ = BULGE * sm(.9 * ROLL, 2.5 * ROLL, c.t); c.zg = getattr(c, 'zg', 0.) + .55 * s.W * dt       # the waves climb slower than the dust
+        s.w1 = wp.vec4(.13 * on_, 6.283 * rg[0], 6.283 * rg[1], c.zg); low_ = s.zc - 1.05 * s.b
+        s.w2 = wp.vec4(low_ * (.72 + .2 * rg[3]), (.75 if rg[2] < .67 else 0.) * on_, low_ + .1 * s.b, .3 * on_)
+""")
+# A4 foot in heaps; a flat cap keeps its edge
+r("deep = (1.5 * wp.smoothstep(0.25, 0.8, w) + 0.1) * f.H", "deep = (2.5 * wp.smoothstep(0.42, 0.75, w) + 0.12) * f.H")
+r("[0, 1 / 90])) * (1 + LAW.lift)", "[0, 1 / 160])) * (1 + 1.8 * LAW.lift)")
+r("g1 = g + s.dt * s.om * CRISP * s.roll * 4.0", "g1 = g + s.dt * (s.om * CRISP + EDGE * (1.0 - s.flat)) * s.roll * 4.0")
 open('j.py', 'w').write(s)
