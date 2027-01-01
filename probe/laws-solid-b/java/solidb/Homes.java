@@ -65,6 +65,14 @@ final class Homes {
         return t;
     }
 
+    /** A heavy roof on two rows of thin concrete posts; braces: a diagonal of logs in the end bays of both. */
+    static Site frame(boolean braces) {
+        Site t = new Site().box(0, 6, 0, 15, 6, 5, CONCRETE);
+        for (int x = 0; x <= 15; x += 5) for (int z : new int[]{0, 5}) t.box(x, 0, z, x, 5, z, LOG);
+        if (braces) for (int z : new int[]{0, 5}) for (int k = 1; k < 5; k++) t.set(k, k, z, LOG).set(k, k + 1, z, LOG).set(15 - k, k, z, LOG).set(15 - k, k + 1, z, LOG);
+        return t;
+    }
+
     static Site wall(boolean ribs) {
         Site t = new Site().box(0, 0, 0, 10, 3, 0, BRICK);
         if (ribs) for (int x : new int[]{0, 5, 10}) t.box(x, 0, 1, x, 3, 2, BRICK);
@@ -108,6 +116,23 @@ final class Homes {
             }
         }
         return t;
+    }
+
+    /** Flats without any symmetry: five storeys, the east end two lower and shallower, a stairwell, a wide shop below. */
+    static Site lopsided() {
+        Site t = new Site();
+        for (int f = 0; f < 5; f++) {
+            int y = f * 4, wide = f < 3 ? 27 : 19, deep = 11;
+            for (int x = 0; x <= wide; x++) for (int z = 0; z <= deep; z++) {
+                if (x > 19 && z > 8) continue;
+                int end = x > 19 ? 8 : deep;
+                boolean out = x == 0 || x == wide || z == 0 || z == end || x == 19 && z >= 8, cross = x == 6 || x == 13 && f > 0 || x == 20 || z == 6 && x % 7 != 3 && !(f == 0 && x > 6 && x < 20);
+                for (int k = 0; k < 3; k++) if (out || cross) t.set(x, y + k, z, out && k == 1 && x % 3 == 1 && x != 13 ? GLASS : BRICK);
+                if (!(x > 14 && x < 18 && z > 6 && z < 10)) t.set(x, y + 3, z, CONCRETE);
+            }
+        }
+        for (int x : new int[]{10, 15}) t.box(x, 0, 6, x, 2, 6, CONCRETE);
+        return t.box(3, 0, 0, 3, 1, 0, null).box(9, 0, 0, 11, 1, 0, GLASS);
     }
 
     static Site arm() { return new Site().box(0, 0, 0, 2, 8, 2, ROCK).box(3, 8, 0, 22, 8, 2, ROCK); }

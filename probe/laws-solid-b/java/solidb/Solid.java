@@ -38,17 +38,27 @@ final class Solid {
     final double[] k, up, down, ra, rb;
     /** Block takes part; a block held from outside. */
     final boolean[] here, held;
+    /** How far a loss is asked about: till no joint at the border is loaded more by over this share of what it has to spare. 0: always the whole building. */
+    double felt = .25;
+    /** Places as found, and the part now worked; null: all. */
+    private double[] was;
+    /** The last so many are not blocks but rigid parts of the building; how far each joint's faces were moved by what is not worked. */
+    int bodies;
+    private double @org.jetbrains.annotations.Nullable [] at;
+    /** Blocks worked in the last settle, the most at once. */
+    int worked;
     /** Push on each block, kN, and how the last solve ended. */
     final double[] push;
     double[] u, left;
     int rounds, newtons;
     double off;
     static boolean trace;
-    /** How much softer each stage of the search is than the one before; solver's. */
-    double stage = .1;
+    /** What of its secant stiffness (limit over way) a joint past its limit is given at first when the next step is worked out, 0..1; the solver's: it changes the way, not the place. */
+    double gentle = 1;
+    private double lean;
     /** Solves that did not get there. */
     int stuck;
-    static int most = 400;
+    static int most = 600;
 
     Solid(int[] x, int[] y, int[] z, double[] w, int[] a, int[] b, double[] k, double[] up, double[] down, double[] ra, double[] rb) {
         n = x.length; m = a.length;
@@ -88,7 +98,7 @@ final class Solid {
         List<Integer> gone = new ArrayList<>();
         for (rounds = 0; ; rounds++) {
             for (int i : adrift()) { here[i] = false; gone.add(i); }
-            solve(true);
+            reach();
             boolean stands = true;
             for (int i = 0; i < n; i++) stands &= !free(i) || left[i] <= shed;
             if (stands) return gone;
@@ -96,6 +106,100 @@ final class Solid {
             for (int i : parted()) { here[i] = false; gone.add(i); }
             if (gone.size() == had) for (int i = 0; i < n; i++) if (free(i) && left[i] > shed) { here[i] = false; gone.add(i); }
         }
+    }
+
+    /** Solves all, unless what is round the loss shows already that nothing falls. */
+    private void reach() {
+        boolean calm = was != null && felt > 0;
+        for (double p : push) calm &= p == 0;
+        if (calm) for (int far = 5; far <= 10; far += 5) {
+            int says = near(far);
+            if (says > 0) { left = new double[n]; return; }
+            // it gives way though all round it is rigid: so it does in the whole as well
+            if (says < 0) break;
+        }
+        worked = n;
+        solve(true);
+    }
+
+    /**
+     * Says "stands" (1), "something falls" (-1) or nothing (0), never what falls: the blocks within {@code far} of the loss are worked, every part beyond that has no way to the ground but through them is one rigid body with its whole
+     * weight, and what goes on to the ground elsewhere stays where it was. It stands if nothing gives way and no joint at the border is loaded more by over {@link #felt} of what it has to spare.
+     */
+    private int near(int far) {
+        boolean[] in = new boolean[n];
+        int count = 0, all = 0;
+        for (int q = 0; q < n; q++) if (!here[q]) for (int i = 0; i < n; i++) if (here[i] && !in[i] && Math.abs(x[q] - x[i]) <= far && Math.abs(y[q] - y[i]) <= far && Math.abs(z[q] - z[i]) <= far) { in[i] = true; count++; }
+        for (int i = 0; i < n; i++) if (here[i]) all++;
+        if (count > all * .6) return 0;
+        int[] p = new int[n + 1], to = new int[n];
+        for (int i = 0; i <= n; i++) p[i] = i;
+        for (int i = 0; i < n; i++) if (here[i] && !in[i] && held[i]) p[root(p, i)] = root(p, n);
+        for (int j = 0; j < m; j++) if (on(j) && !in[b[j]] && (a[j] < 0 || !in[a[j]])) p[root(p, a[j] < 0 ? n : a[j])] = root(p, b[j]);
+        List<Integer> own = new ArrayList<>();
+        java.util.Map<Integer, Integer> bodies = new java.util.TreeMap<>();
+        for (int i = 0; i < n; i++) if (here[i] && in[i]) { to[i] = own.size(); own.add(i); }
+        int blocks = own.size();
+        for (int i = 0; i < n; i++) if (here[i] && !in[i]) {
+            int r = root(p, i);
+            to[i] = r == root(p, n) ? -1 : bodies.computeIfAbsent(r, q -> blocks + bodies.size());
+        }
+        int c = blocks + bodies.size(), x0 = Arrays.stream(x).min().orElse(0), y0 = Arrays.stream(y).min().orElse(0), z0 = Arrays.stream(z).min().orElse(0);
+        double[] cw = new double[c], cx = new double[c], cy = new double[c], cz = new double[c];
+        for (int i = 0; i < n; i++) if (here[i] && to[i] >= 0) { int q = to[i]; cw[q] += w[i]; cx[q] += w[i] * (x[i] - x0); cy[q] += w[i] * (y[i] - y0); cz[q] += w[i] * (z[i] - z0); }
+        int[] sx = new int[c], sy = new int[c], sz = new int[c];
+        for (int q = 0; q < c; q++) { cx[q] /= cw[q]; cy[q] /= cw[q]; cz[q] /= cw[q]; if (q < blocks) { sx[q] = x[own.get(q)] - x0; sy[q] = y[own.get(q)] - y0; sz[q] = z[own.get(q)] - z0; } }
+        int[] js = java.util.stream.IntStream.range(0, m).filter(j -> on(j) && (in[b[j]] || a[j] >= 0 && in[a[j]])).toArray();
+        int k0 = js.length;
+        int[] sa = new int[k0], sb = new int[k0];
+        double[] sk = new double[6 * k0], su = new double[6 * k0], sd = new double[6 * k0], ar = new double[3 * k0], br = new double[3 * k0], at = new double[6 * k0], d = new double[6];
+        double[] only = new double[6 * n];
+        for (int i = 0; i < n; i++) if (here[i] && !in[i]) System.arraycopy(was, 6 * i, only, 6 * i, 6);
+        for (int q = 0; q < k0; q++) {
+            int j = js[q], A = a[j] < 0 ? -1 : to[a[j]], B = to[b[j]];
+            System.arraycopy(k, 6 * j, sk, 6 * q, 6); System.arraycopy(up, 6 * j, su, 6 * q, 6); System.arraycopy(down, 6 * j, sd, 6 * q, 6);
+            way(j, only, d);
+            System.arraycopy(d, 0, at, 6 * q, 6);
+            for (int e = 0; e < 3; e++) {
+                int[] l = e == 0 ? x : e == 1 ? y : z;
+                int l0 = e == 0 ? x0 : e == 1 ? y0 : z0;
+                double[] m0 = e == 0 ? cx : e == 1 ? cy : cz;
+                ar[3 * q + e] = ra[3 * j + e] + (A < 0 ? 0 : l[a[j]] - l0 - m0[A]);
+                br[3 * q + e] = rb[3 * j + e] + (B < 0 ? 0 : l[b[j]] - l0 - m0[B]);
+            }
+            sa[q] = A;
+            sb[q] = B;
+            if (B < 0) {
+                // the ground is always the first of the two: the joint is turned round
+                sa[q] = -1;
+                sb[q] = A;
+                for (int e = 0; e < 3; e++) { br[3 * q + e] = ar[3 * q + e]; ar[3 * q + e] = 0; }
+                for (int e = 0; e < 6; e++) { double h = su[6 * q + e]; su[6 * q + e] = sd[6 * q + e]; sd[6 * q + e] = h; at[6 * q + e] = -at[6 * q + e]; }
+            }
+        }
+        Solid s = new Solid(sx, sy, sz, cw, sa, sb, sk, su, sd, ar, br);
+        s.bodies = bodies.size();
+        s.at = at;
+        s.yield = yield; s.hard = hard; s.net = net; s.shed = shed; s.exact = exact; s.gentle = gentle;
+        for (int i = 0; i < blocks; i++) s.held[i] = held[own.get(i)];
+        s.solve(true);
+        newtons += s.newtons;
+        worked = Math.max(worked, blocks);
+        if (s.stuck > 0) return 0;
+        for (double l : s.left) if (l > shed) return -1;
+        double[] f0 = new double[6], f1 = new double[6];
+        for (int q = 0; q < k0; q++) {
+            int j = js[q];
+            if (a[j] < 0 || in[a[j]] == in[b[j]]) continue;
+            way(j, was, f0);
+            s.way(q, s.u, f1);
+            boolean turned = to[b[j]] < 0;
+            for (int e = 0; e < 6; e++) {
+                double kk = k[6 * j + e], g0 = f0[e] * kk, g1 = (turned ? -f1[e] : f1[e]) * kk;
+                if (g1 > 0 && g1 - Math.max(0, g0) > felt * (up[6 * j + e] - Math.max(0, g0)) || g1 < 0 && Math.min(0, g0) - g1 > felt * (down[6 * j + e] + Math.min(0, g0))) return 0;
+            }
+        }
+        return 1;
     }
 
     /** What hangs together with the ground by no joint that is whole. */
@@ -123,11 +227,13 @@ final class Solid {
         double[] s = new double[6];
         for (int j = 0; j < m; j++) if (on(j)) {
             bears(j, all ? hard : .01, s);
-            for (int c = 0; c < 6; c++) {
-                up[6 * j + c] = Math.max(up[6 * j + c], margin * s[c]);
-                down[6 * j + c] = Math.max(down[6 * j + c], -margin * s[c]);
-            }
+            // who bears more than his material could is of better stuff, and that whichever way he is loaded next
+            double most = 1;
+            for (int c = 0; c < 6; c++) most = Math.max(most, margin * Math.abs(s[c]) / (s[c] > 0 ? up[6 * j + c] : down[6 * j + c]));
+            for (int c = 0; c < 6; c++) { up[6 * j + c] *= most; down[6 * j + c] *= most; }
         }
+        if (!all) solve(true);
+        was = u.clone();
         return all;
     }
 
@@ -140,8 +246,8 @@ final class Solid {
     }
 
     /** How far the two faces of a joint moved from each other. */
-    private void way(int j, double[] u, double[] d) {
-        Arrays.fill(d, 0);
+    void way(int j, double[] u, double[] d) {
+        if (at == null) Arrays.fill(d, 0); else System.arraycopy(at, 6 * j, d, 0, 6);
         for (int e = 0; e < 2; e++) {
             int i = e == 0 ? a[j] : b[j];
             if (!free(i)) continue;
@@ -162,7 +268,7 @@ final class Solid {
             for (int c = 0; c < 6; c++) {
                 int o = 6 * j + c;
                 double t = s[c] * k[o], p = up[o], q = -down[o], kk = k[o];
-                if (t > p) { s[c] = p + hard * (t - p); kk *= hard; } else if (t < q) { s[c] = q + hard * (t - q); kk *= hard; } else s[c] = t;
+                if (t > p) { s[c] = p + hard * (t - p); kk *= Math.max(hard, lean * p / t); } else if (t < q) { s[c] = q + hard * (t - q); kk *= Math.max(hard, lean * q / t); } else s[c] = t;
                 if (kt != null) kt[o] = kk;
             }
             for (int e = 0; e < 2; e++) {
@@ -192,57 +298,74 @@ final class Solid {
         return way <= 1 ? 1 : way >= 1 + net ? 0 : 1 - (way - 1) / net;
     }
 
-    /** The least place, by Newton's steps with an exact search along each. */
+    /** The least place, by Newton's steps with an exact search along each.*/
     void solve(boolean nets) {
+        seek(nets);
+        if (off >= exact) stuck++;
+    }
+
+    private void seek(boolean nets) {
+        off = 0;
         u = new double[6 * n];
         left = new double[n];
-        int[] in = java.util.stream.IntStream.range(0, n).filter(this::free).toArray();
-        if (in.length == 0) return;
-        Factor f = new Factor(this, in);
+        int[] work = java.util.stream.IntStream.range(0, n).filter(this::free).toArray();
+        if (work.length == 0) return;
+        Factor f = new Factor(this, work);
         double[] r = new double[6 * n], kt = new double[6 * m], nt = new double[2 * n], d = new double[6 * n], v = new double[6 * n], q = new double[6 * n];
         int it = 0;
-        double law = hard;
-        // first as if joints only softened past their limits, then less and less stiff there: the last stage is the law, the ones before only lead to it
-        for (double h = nets || law < .01 ? stage : law; ; h = Math.max(law, h * stage)) {
-            hard = Math.max(h, law);
-            for (int in1 = 0; it < most; it++, in1++) {
-                rest(u, nets, r, kt, nt);
-                off = 0;
-                for (double e : r) off = Math.max(off, Math.abs(e));
-                if (off < (hard > law ? 1e-2 : exact)) break;
-                if (hard > law && in1 >= 12) break;
-                f.take(kt, nt);
-                System.arraycopy(r, 0, d, 0, r.length);
-                f.solve(d);
-                double g0 = dot(r, d), lo = 0, gl = g0, hi = -1, gh = 0, at = 1;
-                for (int s = 0; s < 60; s++) {
-                    for (int i = 0; i < v.length; i++) v[i] = u[i] + at * d[i];
-                    rest(v, nets, q, null, null);
-                    double g = dot(q, d);
-                    if (Math.abs(g) <= .05 * g0) break;
-                    if (g > 0) { lo = at; gl = g; } else { hi = at; gh = g; }
-                    // between the two by the slope, every third time by halves
-                    at = hi < 0 ? at * 2 : s % 3 == 2 ? (lo + hi) / 2 : lo + (hi - lo) * Math.min(.95, Math.max(.05, gl / (gl - gh)));
-                }
-                System.arraycopy(v, 0, u, 0, u.length);
-                if (trace) System.out.printf("%d hard %.0e off %.3g at %.3g%n", it, hard, off, at);
+        lean = gentle;
+        for (; it < most; it++) {
+            rest(u, nets, r, kt, nt);
+            off = 0;
+            for (double e : r) off = Math.max(off, Math.abs(e));
+            if (off < exact) break;
+            f.take(kt, nt);
+            System.arraycopy(r, 0, d, 0, r.length);
+            f.solve(d);
+            double g0 = dot(r, d), lo = 0, gl = g0, hi = -1, gh = 0, at = 1;
+            for (int s = 0; s < 60; s++) {
+                for (int i = 0; i < v.length; i++) v[i] = u[i] + at * d[i];
+                rest(v, nets, q, null, null);
+                double g = dot(q, d);
+                if (Math.abs(g) <= .05 * g0) break;
+                if (g > 0) { lo = at; gl = g; } else { hi = at; gh = g; }
+                // between the two by the slope, every third time by halves
+                at = hi < 0 ? at * 2 : s % 3 == 2 ? (lo + hi) / 2 : lo + (hi - lo) * Math.min(.95, Math.max(.05, gl / (gl - gh)));
             }
-            if (hard <= law || it >= most) break;
-            // nothing past its limit: the softer stages are the same
-            if (off < exact && calm(kt)) break;
+            System.arraycopy(v, 0, u, 0, u.length);
+            if (trace) System.out.printf("%d lean %.0e off %.3g at %.3g%n", it, lean, off, at);
+            // a step that had to be cut asks for more stiffness next time, one that went through for less
+            lean = at < .2 ? Math.min(1, Math.max(lean, 1e-4) * 8) : at > .6 ? (lean < 1e-5 ? 0 : lean / 8) : lean;
         }
-        hard = law;
-        if (off >= exact) stuck++;
         newtons += it;
-        for (int i : in) {
+        for (int i : work) {
             double px = push[3 * i], py = push[3 * i + 1], pz = push[3 * i + 2], p = Math.sqrt(px * px + py * py + pz * pz);
             left[i] = Math.max(1 - load(-u[6 * i + 1]), p > 0 ? 1 - load((u[6 * i] * px + u[6 * i + 1] * py + u[6 * i + 2] * pz) / p) : 0);
         }
     }
 
-    private boolean calm(double[] kt) {
-        for (int j = 0; j < m; j++) if (on(j)) for (int c = 0; c < 6; c++) if (kt[6 * j + c] < k[6 * j + c]) return false;
-        return true;
+    /** What the joints cannot bear, kN m: loads' work less joints' at the least place. Never less after more is taken, the whole load of what was taken counted ({@link #whole}). */
+    double unborne() {
+        double e = 0;
+        double[] s = new double[6];
+        for (int j = 0; j < m; j++) if (on(j)) {
+            way(j, u, s);
+            for (int c = 0; c < 6; c++) {
+                int o = 6 * j + c;
+                double v = Math.abs(s[c]), l = s[c] > 0 ? up[o] : down[o], y = l / k[o];
+                e -= v <= y ? k[o] * v * v / 2 : l * y / 2 + l * (v - y) + hard * k[o] * (v - y) * (v - y) / 2;
+            }
+        }
+        for (int i = 0; i < n; i++) if (free(i)) {
+            double v = -u[6 * i + 1];
+            e += w[i] * (v <= 1 ? v : v >= 1 + net ? 1 + net / 2 : v - (v - 1) * (v - 1) / (2 * net));
+        }
+        return e;
+    }
+
+    /** The same of a block that nothing bears. */
+    double whole(int i) {
+        return w[i] * (1 + net / 2);
     }
 
     private static double dot(double[] a, double[] b) {

@@ -60,15 +60,16 @@ final class Scenes {
     public static void main(String[] a) {
         Pattern p = Pattern.compile(a.length > 0 ? a[0] : ".");
         boolean draw = a.length > 1;
+        Site.strength = Double.parseDouble(System.getProperty("strength", "1"));
         int good = 0, all = 0;
-        System.out.println("building                                  blocks  taken blown  fell   share  expected   ok  by material  found ms  blow ms  fall ms rounds steps stuck");
+        System.out.println("building                                  blocks  taken blown  fell   share  expected   ok  by material  found ms  blow ms  fall ms rounds steps stuck worked");
         for (Scene c : ALL) if (p.matcher(c.name).find()) {
             Site s = c.run.get();
             boolean ok = s.share() >= c.least - 1e-9 && s.share() <= c.most + 1e-9;
             all++;
             if (ok) good++;
-            System.out.println(String.format(Locale.ROOT, "%-42s %6d %5d %5d %5d %6.1f%% %4.0f-%3.0f%%  %s  %-11s %8.0f %8.0f %8.0f %4d %5d %3d", c.name, s.size(), s.taken.size(), s.blown.size(), s.fell.size(), s.share(), c.least, c.most,
-                ok ? "yes" : "NO ", s.proved ? "stands" : "as found", s.msProve, s.msBlow, s.msFall, s.s.rounds, s.s.newtons, s.s.stuck));
+            System.out.println(String.format(Locale.ROOT, "%-42s %6d %5d %5d %5d %6.1f%% %4.0f-%3.0f%%  %s  %-11s %8.0f %8.0f %8.0f %4d %5d %3d %6d", c.name, s.size(), s.taken.size(), s.blown.size(), s.fell.size(), s.share(), c.least, c.most,
+                ok ? "yes" : "NO ", s.proved ? "stands" : "as found", s.msProve, s.msBlow, s.msFall, s.s.rounds, s.s.newtons, s.s.stuck, s.s.worked));
             if (draw) for (int z : new int[]{0, 3, 5}) System.out.println("z=" + z + "\n" + s.slice('z', z));
         }
         System.out.println(good + " of " + all + " as expected");

@@ -32,7 +32,14 @@ final class Laws {
         SPOTS.add(new Spot("tower", Homes::tower, 3.5, .5, 3.5));
     }
 
-    static TreeSet<Long> blow(Spot p, double kg) { return p.home.get().found().blow(p.x, p.y, p.z, kg).fall().places(); }
+    /** Solves that did not arrive, in all runs of a trial: must stay 0. */
+    static final java.util.concurrent.atomic.AtomicInteger STUCK = new java.util.concurrent.atomic.AtomicInteger();
+
+    static TreeSet<Long> blow(Spot p, double kg) {
+        Site s = p.home.get().found().blow(p.x, p.y, p.z, kg).fall();
+        STUCK.addAndGet(s.s.stuck);
+        return s.places();
+    }
 
     static int apart(TreeSet<Long> a, TreeSet<Long> b) {
         TreeSet<Long> c = new TreeSet<>(a);
@@ -88,7 +95,9 @@ final class Laws {
                 // the charge goes along with its cell
                 int cx = (int) Math.floor(p.x), cz = (int) Math.floor(p.z);
                 int[] c = Site.spot(q[0], q[1] == 1, q[2], q[3], cx, cz);
-                TreeSet<Long> got = s.found().blow(c[0] + .5, p.y, c[1] + .5, kg).fall().places(), want = new TreeSet<>();
+                TreeSet<Long> got = s.found().blow(c[0] + .5, p.y, c[1] + .5, kg).fall().places();
+                STUCK.addAndGet(s.s.stuck);
+                TreeSet<Long> want = new TreeSet<>();
                 for (long l : ref) { int[] r = Site.spot(q[0], q[1] == 1, q[2], q[3], Site.kx(l), Site.kz(l)); want.add(Site.key(r[0], Site.ky(l), r[1])); }
                 b.append(String.format("%4d", apart(got, want)));
             }
@@ -124,6 +133,113 @@ final class Laws {
         Site.tune = s -> {};
     }
 
+    /** The proof by numbers: what cannot be borne, with what was taken, as blocks go one handful after another at random. */
+    static void value() {
+        SPOTS.parallelStream().filter(p -> !p.name.contains(",")).map(p -> {
+            Site s = p.home.get().found();
+            Random r = new Random(11);
+            double gone = 0, was = s.s.unborne(), least = 1e9, most = 0;
+            int steps = 0;
+            for (int left = s.s.n; left > s.s.n / 5; steps++) {
+                for (int q = 0; q < Math.max(1, s.s.n / 25); q++) { int i = r.nextInt(s.s.n); if (s.s.here[i]) { s.s.here[i] = false; gone += s.s.whole(i); left--; } }
+                // what hangs on nothing has no joint to be worked by: all of it is not borne
+                double adrift = 0;
+                List<Integer> a = s.s.adrift();
+                for (int i : a) { s.s.here[i] = false; adrift += s.s.whole(i); }
+                s.s.solve(true);
+                double now = s.s.unborne() + gone + adrift;
+                for (int i : a) s.s.here[i] = true;
+                least = Math.min(least, now - was);
+                most = Math.max(most, now - was);
+                was = now;
+            }
+            return String.format(Locale.ROOT, "%-12s %d steps; the least growth of what is not borne %.4f kN m, the greatest %.1f", p.name, steps, least, most);
+        }).forEachOrdered(System.out::println);
+    }
+
+    /** Losses at random in every building: asked only as far as felt against the whole; and a greater loss, the smaller one in it, against the smaller. */
+    static void near() {
+        Map<String, Supplier<Site>> homes = new LinkedHashMap<>();
+        for (Spot p : SPOTS) if (!p.name.contains(",")) homes.put(p.name, p.home);
+        homes.put("five storeys on posts", Homes::posts);
+        homes.put("bridge", Homes::bridge);
+        homes.put("stair", Homes::stair);
+        homes.put("barn", () -> Homes.barn(true));
+        say("building; of 16 random losses, each then doubled in size: verdicts apart from the whole solve; blocks worked against all; lost by the smaller and the greater; blocks the smaller took and the greater left");
+        homes.entrySet().parallelStream().map(e -> {
+            int wrong = 0, blocks = 0, small = 0, great = 0, back = 0, backs = 0, lessened = 0;
+            double worked = 0, msNear = 0, msAll = 0;
+            Site base = e.getValue().get();
+            List<Long> keys = new ArrayList<>(new TreeSet<>(base.put.keySet()));
+            Random r = new Random(e.getKey().hashCode());
+            for (int k = 0; k < 16; k++) {
+                long at = keys.get(r.nextInt(keys.size()));
+                int x = Site.kx(at), y = Site.ky(at) / (1 + r.nextInt(4)), z = Site.kz(at), h = 1 + r.nextInt(3);
+                Site[] q = new Site[4];
+                for (int w = 0; w < 4; w++) {
+                    final boolean whole = w % 2 == 1;
+                    q[w] = e.getValue().get().found();
+                    if (whole) q[w].s.felt = 0;
+                    int g = w < 2 ? h : 2 * h;
+                    q[w].take(x - g / 2, y, z - g / 2, x - g / 2 + g - 1, y + g - 1, z - g / 2 + g - 1).fall();
+                }
+                for (int w = 0; w < 4; w += 2) {
+                    int d = apart(q[w].places(), q[w + 1].places());
+                    if (d > 0) wrong++;
+                    blocks += d;
+                    worked += q[w].s.worked / (double) q[w].s.n;
+                    msNear += q[w].msFall;
+                    msAll += q[w + 1].msFall;
+                }
+                small += q[1].lost();
+                great += q[3].lost();
+                TreeSet<Long> left = q[1].places();
+                left.removeAll(q[3].places());
+                for (int i : q[3].taken) left.remove(Site.key(q[3].s.x[i], q[3].s.y[i], q[3].s.z[i]));
+                back += left.size();
+                if (!left.isEmpty()) backs++;
+                if (q[3].lost() + q[3].taken.size() < .9 * (q[1].lost() + q[1].taken.size())) lessened++;
+            }
+            return String.format(Locale.ROOT, "%-22s %2d of 32 apart, %3d blocks; worked %3.0f %%, %5.0f ms for %5.0f; lost %5d and %5d; %d blocks in %d cases; less by over a tenth: %d", e.getKey(), wrong, blocks, worked / .32, msNear / 32, msAll / 32, small, great, back, backs, lessened);
+        }).forEachOrdered(System.out::println);
+    }
+
+    /** Ever more of the lowest three courses taken, from one side and at random, each time from the building as found. */
+    static void cuts(String which) {
+        Map<String, Supplier<Site>> homes = new LinkedHashMap<>();
+        for (Spot p : SPOTS) if (!p.name.contains(",")) homes.put(p.name, p.home);
+        homes.put("five storeys on posts", Homes::posts);
+        homes.keySet().removeIf(k -> !k.matches(which.equals(".") ? ".*" : which));
+        say("at %.2f of the strength: gone with what was taken, in %% of the building, as the cut grows by tenths of the foot; blocks a smaller cut brought down and a greater left standing, in how many steps; deepest drop", Site.strength);
+        homes.entrySet().parallelStream().flatMap(e -> java.util.stream.Stream.of("from a side", "at random").map(way -> {
+            Site base = e.getValue().get();
+            List<Long> foot = new ArrayList<>(new TreeSet<>(base.put.keySet()));
+            foot.removeIf(k -> Site.ky(k) > 2);
+            if (way.equals("at random")) java.util.Collections.shuffle(foot, new Random(5));
+            StringBuilder b = new StringBuilder(String.format("%-22s %-12s", e.getKey(), way));
+            TreeSet<Long> before = new TreeSet<>();
+            int back = 0, steps = 0, top = 0;
+            double drop = 0, msStands = 0, msFalls = 0;
+            int stuck = 0;
+            for (int t = 1; t <= 10; t++) {
+                Site s = e.getValue().get().found();
+                TreeSet<Long> gone = new TreeSet<>();
+                for (long k : foot.subList(0, foot.size() * t / 10)) { s.take(Site.kx(k), Site.ky(k), Site.kz(k), Site.kx(k), Site.ky(k), Site.kz(k)); gone.add(k); }
+                s.fall();
+                if (s.fell.size() > 0) msFalls = Math.max(msFalls, s.msFall); else msStands = Math.max(msStands, s.msFall);
+                stuck += s.s.stuck;
+                gone.addAll(s.places());
+                before.removeAll(gone);
+                if (!before.isEmpty()) { back += before.size(); steps++; }
+                before = gone;
+                top = Math.max(top, gone.size());
+                drop = Math.max(drop, 1 - gone.size() / (double) top);
+                b.append(String.format("%4.0f", 100. * gone.size() / s.size()));
+            }
+            return b + String.format(Locale.ROOT, "   %4d in %d, %.1f %%; longest ms: stands %.0f, falls %.0f; stuck %d", back, steps, 100 * drop, msStands, msFalls, stuck);
+        })).forEachOrdered(System.out::println);
+    }
+
     static void hair() {
         say("charge up by 1 %% and its place by 5 cm: blocks that change, of the lost");
         List<String> rows = SPOTS.parallelStream().map(p -> {
@@ -141,7 +257,9 @@ final class Laws {
 
     public static void main(String[] a) {
         long t = System.nanoTime();
-        if (a.length > 1) { part = a[1].charAt(0) - '0'; parts = a[1].charAt(2) - '0'; }
+        Site.strength = Double.parseDouble(System.getProperty("strength", "1"));
+        say("at %.2f of the strength", Site.strength);
+        if (a.length > 1 && a[1].contains("/")) { part = a[1].charAt(0) - '0'; parts = a[1].charAt(2) - '0'; }
         switch (a[0]) {
             case "charge" -> charge(.5, 19.1, 1.2);
             case "same" -> same();
@@ -149,8 +267,8 @@ final class Laws {
                 Map<String, Set> m = new LinkedHashMap<>();
                 m.put("exact to 1e-7 kN, not 1e-5", s -> s.exact = 1e-7);
                 m.put("exact to 1e-3 kN", s -> s.exact = 1e-3);
-                m.put("stages by 0.3, not 0.1", s -> s.stage = .3);
-                m.put("stages by 0.03", s -> s.stage = .03);
+                m.put("the first step as soft as it goes", s -> s.gentle = 0);
+                m.put("the first step at a thirtieth", s -> s.gentle = .03);
                 vary("the solver's own settings", m, new double[]{1, 5, 12});
             }
             case "numbers" -> {
@@ -168,8 +286,11 @@ final class Laws {
                 vary("the numbers of the law that are not strengths", m, new double[]{1, 5, 12});
             }
             case "hair" -> hair();
+            case "near" -> near();
+            case "value" -> value();
+            case "cuts" -> { part = parts = 1; cuts(a.length > 1 ? a[1] : "."); }
             default -> throw new IllegalArgumentException(a[0]);
         }
-        say("%.0f s", (System.nanoTime() - t) / 1e9);
+        say("%d solves did not arrive; %.0f s", STUCK.get(), (System.nanoTime() - t) / 1e9);
     }
 }

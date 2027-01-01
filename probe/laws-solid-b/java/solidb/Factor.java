@@ -30,7 +30,16 @@ final class Factor {
         joints = new int[first[g.n]];
         int[] at = first.clone();
         for (int j = 0; j < g.m; j++) if (g.on(j)) { if (g.a[j] >= 0) joints[at[g.a[j]]++] = j; joints[at[g.b[j]]++] = j; }
-        cut(in);
+        // a rigid part touches blocks everywhere: it is worked last
+        int b = g.n - g.bodies;
+        Front top = cut(Arrays.stream(in).filter(i -> i < b).toArray());
+        if (g.bodies > 0) {
+            Front f = new Front();
+            f.one = top;
+            f.own = Arrays.stream(in).filter(i -> i >= b).toArray();
+            for (int i : f.own) rank[i] = done++;
+            fronts.add(f);
+        }
         int[] pos = new int[g.n];
         for (Front f : fronts) {
             int last = rank[f.own[f.own.length - 1]];
@@ -90,6 +99,13 @@ final class Factor {
         for (int i : own) rank[i] = done++;
         fronts.add(f);
         return f;
+    }
+
+    /** The largest parts: own and edge blocks; and the work of one factor. */
+    String shape() {
+        double flops = 0;
+        for (Front f : fronts) for (int c = 0; c < f.s; c++) flops += (double) (f.d - c) * (f.d - c);
+        return String.format("%.2f Gflop, largest %s", flops / 1e9, fronts.stream().sorted((a, b) -> b.d - a.d).limit(5).map(f -> f.own.length + "+" + f.edge.length).toList());
     }
 
     void take(double[] kt, double[] nt) {

@@ -23,6 +23,16 @@ final class Site {
     /** Changes the numbers of a solve, for the trials of sensitivity. */
     static java.util.function.Consumer<Solid> tune = s -> {};
     static double strength = 1;
+    /** Strength of this building; below 0: {@link #strength}. */
+    double own = -1;
+    /** For every number that buys only accuracy: 1, and smaller is finer. */
+    double fine = 1;
+    /** Shaking along x, both ways, g. */
+    double quake;
+    private boolean[] heldAsFound;
+    /** Lowest corner. */
+    int[] low;
+
     /** Order of blocks: null by place, else shuffled. */
     Random shuffle;
 
@@ -124,21 +134,25 @@ final class Site {
         int[] a = new int[m], b = new int[m];
         double[] k = new double[6 * m], up = new double[6 * m], down = new double[6 * m], ra = new double[3 * m], rb = new double[3 * m];
         Solid q = new Solid(x, y, z, w, a, b, k, up, down, ra, rb);
+        // nearer to rigid joints, to no slope past the limit and to a sharp net; and the solver's own
+        q.yield *= fine; q.hard *= fine; q.net *= fine; q.shed *= fine; q.exact *= fine; q.felt *= fine; q.gentle = Math.pow(q.gentle, fine);
         tune.accept(q);
         s0 = q;
+        low = box();
+        double mine = own < 0 ? 1 : own / strength;
         for (int j = 0; j < m; j++) {
             int[] e = js.get(j);
             a[j] = e[0]; b[j] = e[1];
             Material B = mat[b[j]], A = a[j] < 0 ? B : mat[a[j]];
             boolean edge = Math.abs(e[2]) + Math.abs(e[3]) + Math.abs(e[4]) == 2;
-            double pull = Math.min(pulls(A), pulls(B)), crush = Math.min(crushes(A), crushes(B));
+            double pull = mine * Math.min(pulls(A), pulls(B)), crush = mine * Math.min(crushes(A), crushes(B));
             if (edge) pull /= 2;
             for (int c = 0; c < 3; c++) {
                 ra[3 * j + c] = e[2 + c] * .5; rb[3 * j + c] = -e[2 + c] * .5;
                 int o = 6 * j + c;
                 k[o] = pull / q.yield;
                 // a joint is a metre wide and as thick as the element; over its thin side it bends easily, over its breadth not
-                double strong = Math.min(bends(A, a[j] < 0 ? b[j] : a[j], e, c), bends(B, b[j], e, c)) / (edge ? 4 : 1);
+                double strong = mine * Math.min(bends(A, a[j] < 0 ? b[j] : a[j], e, c), bends(B, b[j], e, c)) / (edge ? 4 : 1);
                 k[o + 3] = strong / q.yield;
                 up[o + 3] = down[o + 3] = strong;
                 if (edge) up[o] = down[o] = e[2 + c] == 0 ? pull : 2 * pull;
@@ -150,9 +164,28 @@ final class Site {
         long t = System.nanoTime();
         // what hangs in the air as found is held by the place
         for (int i : s.adrift()) s.held[i] = true;
+        heldAsFound = s.held.clone();
         proved = s.prove();
         msProve = (System.nanoTime() - t) / 1e6;
         return this;
+    }
+
+    /** As found again: a proof serves many trials. */
+    Site again() {
+        java.util.Arrays.fill(s.here, true);
+        System.arraycopy(heldAsFound, 0, s.held, 0, s.n);
+        java.util.Arrays.fill(s.push, 0);
+        taken.clear(); blown.clear(); fell.clear();
+        quake = 0;
+        s.stuck = 0;
+        return this;
+    }
+
+    /** x0 y0 z0 x1 y1 z1 of all blocks. */
+    int[] box() {
+        int[] b = {1 << 30, 1 << 30, 1 << 30, -(1 << 30), -(1 << 30), -(1 << 30)};
+        for (long k : put.keySet()) { int[] p = {kx(k), ky(k), kz(k)}; for (int c = 0; c < 3; c++) { b[c] = Math.min(b[c], p[c]); b[3 + c] = Math.max(b[3 + c], p[c]); } }
+        return b;
     }
 
     Site take(int x0, int y0, int z0, int x1, int y1, int z1) {
@@ -167,6 +200,16 @@ final class Site {
     Site fall() {
         long t = System.nanoTime();
         hold();
+        if (quake > 0) {
+            // both ways from the same building, or the first would weigh more than the second
+            boolean[] was = s.here.clone();
+            TreeSet<Integer> both = new TreeSet<>();
+            for (int way = -1; way < 2; way += 2) { System.arraycopy(was, 0, s.here, 0, s.n); shake(way * quake, 0); both.addAll(s.settle()); }
+            System.arraycopy(was, 0, s.here, 0, s.n);
+            for (int i : both) s.here[i] = false;
+            fell.addAll(both);
+            java.util.Arrays.fill(s.push, 0);
+        }
         fell.addAll(s.settle());
         msFall = (System.nanoTime() - t) / 1e6;
         return this;
@@ -233,8 +276,8 @@ final class Site {
                     if (gas[0] > 0 && room.contains(key(ax, ay, az))) q = Math.max(q, needs(gas[0], gas[1], mat[i].mass(), limit));
                     // a pane, a flower, a crown bend within their own block, where no joint is: Break's rule for them
                     Material M = mat[i];
-                    boolean own = M.form() != Material.Form.PLATE && M.form() != Material.Form.FIRM;
-                    if (own && q > (M.form() == Material.Form.PANE ? 32 / 6. * M.bend() * M.thickness() * M.thickness() : M.bend()) * strength) { weak.add(i); continue; }
+                    boolean alone = M.form() != Material.Form.PLATE && M.form() != Material.Form.FIRM;
+                    if (alone && q > (M.form() == Material.Form.PANE ? 32 / 6. * M.bend() * M.thickness() * M.thickness() : M.bend()) * (own < 0 ? strength : own)) { weak.add(i); continue; }
                     if (q > 50) {
                         for (int c = 0; c < 3; c++) s.push[3 * i + c] -= D[d][c] * q / 1000;
                         now[i] = true;
@@ -262,7 +305,7 @@ final class Site {
     private double sight(double cx, double cy, double cz, double fx, double fy, double fz) {
         double r = Math.sqrt(fx * fx + fy * fy + fz * fz);
         java.util.Set<Integer> rubble = new java.util.HashSet<>();
-        int steps = (int) Math.ceil(r / .05);
+        int steps = (int) Math.ceil(r / (.05 * fine));
         for (int q = 0; q < steps; q++) {
             double t = (q + .5) / steps, x = cx + fx * t, y = cy + fy * t, z = cz + fz * t, e = 1e-6;
             if (y < 0) return 0;

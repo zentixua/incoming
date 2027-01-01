@@ -34,6 +34,13 @@ final class Books {
         say("brick plate 5 x 5 held all round", limit(q -> sheet(5, 5, true, BRICK, q)), 42.85 * M / 25);
         say("brick plate 9 x 9 held all round", limit(q -> sheet(9, 9, true, BRICK, q)), 42.85 * M / 81);
         say("free wall of brick 4 high, wind across", limit(q -> new Site().box(0, 0, 0, 10, 3, 0, BRICK).found().wind(0, 1, q * 1000)), 2 * M / 16);
+        double plain = limit(q -> Homes.barn(false).found().wind(1, 0, q * 1000)), braced = limit(q -> Homes.barn(true).found().wind(1, 0, q * 1000));
+        say("barn in a wind along its rows, kPa: braced against plain", braced, plain);
+        say("the same in g of a shake", limit(q -> Homes.barn(true).found().shake(q, 0)), limit(q -> Homes.barn(false).found().shake(q, 0)));
+        say("heavy roof on log posts, shake in g: braced against plain", limit(q -> Homes.frame(true).found().shake(q, 0)), limit(q -> Homes.frame(false).found().shake(q, 0)));
+        say("the same shaken across the braces", limit(q -> Homes.frame(true).found().shake(0, q)), limit(q -> Homes.frame(false).found().shake(0, q)));
+        say("free wall, kPa: along against across", limit(q -> Homes.wall(false).found().wind(1, 0, q * 1000)), limit(q -> Homes.wall(false).found().wind(0, 1, q * 1000)));
+        say("free wall across, kPa: ribs against none", limit(q -> Homes.wall(true).found().wind(0, 1, q * 1000)), limit(q -> Homes.wall(false).found().wind(0, 1, q * 1000)));
         for (Material m : new Material[]{BOARDS, BRICK, MASONRY, CONCRETE, ROCK}) {
             int far = 0;
             for (int n = 1; n < 20; n++) { Site t = new Site().box(0, 0, 0, 0, 3, 4, FIRM).box(1, 3, 0, n, 3, 4, m).found(); if (!t.proved) break; far = n; }

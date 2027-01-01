@@ -28,4 +28,30 @@ public final class Doors {
         for (int i : s.fell) f.add(s.s.x[i] + " " + s.s.y[i] + " " + s.s.z[i]);
         return new Done(b, t, f, s.msProve, s.msFall);
     }
+
+    /** A building from outside, block by block, with this law's numbers at half the handbook strength (solid-b.md says why). */
+    public static final class Build {
+        private final Site s = new Site();
+        private final Map<String, Material> known = new java.util.HashMap<>();
+
+        public Build(double fine) {
+            s.fine = fine;
+            s.own = .5;
+        }
+
+        public void block(int x, int y, int z, String name, String form, double density, double thickness, double bend, double turn, double cover) {
+            s.set(x, y, z, known.computeIfAbsent(name + density, n -> new Material(name, Material.Form.valueOf(form), density, thickness, bend, turn, .1, cover, Material.Breach.ROCK, false, 0, Material.Hold.NONE)));
+        }
+
+        public List<int[]> lost(int[] take, int[] charge, double kg, double g) {
+            s.found();
+            if (take != null) s.take(take[0], take[1], take[2], take[3], take[4], take[5]);
+            if (charge != null) s.blow(charge[0] + .5, charge[1] + .5, charge[2] + .5, kg);
+            s.quake = g;
+            s.fall();
+            List<int[]> l = new ArrayList<>();
+            for (long k : s.places()) l.add(new int[]{Site.kx(k), Site.ky(k), Site.kz(k)});
+            return l;
+        }
+    }
 }
