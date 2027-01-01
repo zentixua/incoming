@@ -634,8 +634,9 @@ public final class FarLods {
             if (r.told && r.scorch.sections().scar() > 0) {
                 // its ruins are written, soot and all: soot laid over them anew changes nothing, and the copy would not go
                 DiskShots.Format f = format;
-                java.util.concurrent.CompletableFuture.supplyAsync(() -> settled(f, r.scorch.sections(), r.lights), RuinWorkers.executor(RuinWorkers.Priority.FAR))
-                        .exceptionally(e -> new Built(r.chunk, null, false, r.lights, "error: " + e)).thenAccept(b -> built.add(new Completion(b, r.generation)));
+                Read ruined = r;
+                java.util.concurrent.CompletableFuture.supplyAsync(() -> settled(f, ruined.scorch.sections(), ruined.lights), RuinWorkers.executor(RuinWorkers.Priority.FAR))
+                        .exceptionally(e -> new Built(ruined.chunk, null, false, ruined.lights, "error: " + e)).thenAccept(b -> built.add(new Completion(b, ruined.generation)));
                 continue;
             }
             try {
