@@ -11,5 +11,11 @@ if [ "$1" = build ]; then
   (cd $S && ./run.sh Same > /dev/null); (cd $A/solid && ./run.sh Table .3 > /dev/null); (cd $A/house && ./run.sh Home .4 4 1 5 1 > /dev/null); exit
 fi
 if [ -z "$BUILT" ]; then rm -rf $out/classes; mkdir -p $out/classes; javac -nowarn -proc:none -d $out/classes -cp "$cp" $R/probe/laws-lead/twenty/*.java $R/probe/laws-lead/joined/*.java $H/java/*.java; fi
+if [ -n "$KNOBS" ]; then
+  # the solid's own numbers as variables
+  mkdir -p $out/knobs; sed -E 's/private static final double (REACH = 3.45), BORNE = 1;/static double \1; private static final double BORNE = 1;/; s/(private )?static final double (MARGIN|USUAL|BOTH) =/static double \2 =/; s/100 \* face/1000 * SHEAR * face/; s/\.1 \* presses/SHEAR * presses/; s/\? 1 : \.1\)/? 1 : BRITTLE)/; s/^(    final int n;)/    static double SHEAR = .1, BRITTLE = .1;\n\1/' $S/java/Stand.java > $out/knobs/Stand.java
+  [ $(grep -cE 'static double (REACH|MARGIN|USUAL|BOTH|SHEAR)' $out/knobs/Stand.java) = 5 ] && [ $(grep -c 'SHEAR \*' $out/knobs/Stand.java) = 3 ] || { echo "the solid has other numbers now: look at run.sh"; exit 1; }
+  javac -nowarn -proc:none -d $out/classes -cp "$cp" $out/knobs/Stand.java
+fi
 main=$1; shift
 exec java $OPT -Xmx6g -cp "$cp" ua.zentix.destruction.law.$main "$@"

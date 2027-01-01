@@ -1,0 +1,56 @@
+-- the longest beam that stands, by how deep it is: 1, 2, 4, 8 high
+   brick 14, 16, 19, 24
+   masonry 14, 16, 19, 24
+   concrete 23, 26, 31, 39
+   boards 15, 17, 21, 26
+   log 24, 27, 32, 40
+-- a brick wall on the middle of a floor, what was under it taken: lost, by its height 1, 4, 10, 30
+   boards over 3: 0 of 45; 21 of 54; 39 of 72; 99 of 132
+   boards over 5: 0 of 51; 27 of 60; 39 of 78; 99 of 138
+   boards over 7: 0 of 57; 33 of 66; 45 of 84; 99 of 144
+   log over 3: 0 of 45; 0 of 54; 0 of 72; 0 of 132
+   log over 5: 0 of 51; 0 of 60; 0 of 78; 0 of 138
+   log over 7: 0 of 57; 0 of 66; 0 of 84; 0 of 144
+   concrete over 3: 0 of 45; 0 of 54; 0 of 72; 0 of 132
+   concrete over 5: 0 of 51; 0 of 60; 0 of 78; 0 of 138
+   concrete over 7: 0 of 57; 0 of 66; 0 of 84; 0 of 144
+-- a stone deck on two end walls, 5 high and 5 wide, loses its middle post: all, deck, end walls; by its length
+   5: 0 of 80, 0 of 15, 0 of 25, 0 of 25
+   7: 0 of 90, 0 of 25, 0 of 25, 0 of 25
+   9: 2 of 100, 2 of 35, 0 of 25, 0 of 25
+   11: 105 of 110, 45 of 45, 25 of 25, 25 of 25
+   13: 115 of 120, 55 of 55, 25 of 25, 25 of 25
+   15: 125 of 130, 65 of 65, 25 of 25, 25 of 25
+-- a bracket of stone n long on a block of stone 3 x 3 x 3: its prop taken; all, block
+   2: 0 of 39, 0 of 27
+   3: 0 of 42, 0 of 27
+   4: 6 of 45, 0 of 27
+   5: 9 of 48, 0 of 27
+   6: 12 of 51, 0 of 27
+   7: 15 of 54, 0 of 27
+-- half the ring on its block 3 x 6 x 3, as if the crown went: all, block
+   102 of 219, 54 of 54
+-- Tadcaster's newer body alone, the same pier taken: all, its two arches
+   96 of 1192, 96 of 248
+-- two rooms of brick side by side, 60 kPa for 0.2 s in one: all, the wall between, the other room
+   13.0 kPa: 0 of 214, 0 of 15, 0 of 93
+   30.0 kPa: 25 of 214, 0 of 15, 0 of 93
+   60.0 kPa: 85 of 214, 15 of 15, 0 of 93
+   120.0 kPa: 85 of 214, 15 of 15, 0 of 93
+   240.0 kPa: 85 of 214, 15 of 15, 0 of 93
+-- a brick wall 5 long and 3 high between floors, pressed for 0.2 s: the least kPa that breaks its middle; of boards; of stone
+   brick 60.3
+   boards 30.7
+   masonry 84.4
+-- posts by thickness 1, 2, 3, 4, 6: log 20 high, m/s; stone 12 high, g
+   31.1, 31.1, 31.1, 34.7, 54.2; 0.116, 0.106, 0.187, 0.268, 0.431
+-- what wind and what shake half a house goes in: m/s, g
+   hut of boards 7 x 7: 49 m/s, 1.27 g
+   cottage: 63 m/s, 1.24 g
+   judges' wood: 75 m/s, 1.45 g
+   judges' brick, concrete floors: 212 m/s, 1.01 g
+   judges' stone: 97 m/s, 0.30 g
+   brick 13 x 9, board floors: 104 m/s, 0.59 g
+   brick 13 x 9, concrete floors: 207 m/s, 1.07 g
+   stone 6 x 5 of the table: 86 m/s, 0.42 g
+   stone 9 x 8: 88 m/s, 0.42 g
