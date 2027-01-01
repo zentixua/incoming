@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.util.Relief;
 import java.util.function.IntBinaryOperator;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.SplittableRandom;
 
@@ -121,6 +123,82 @@ class CorridorTest {
                 assertEquals(chunks.size(), views[0], "one view per unique chunk");
             }
         }
+    }
+
+    /** A chunk that knows its highest column spares looks, never changes the answer: on any ground and path, with and without the climb. */
+    @Test
+    void chunksThatCannotMatterAreNotLookedAt() {
+        SplittableRandom r = new SplittableRandom(11);
+        for (int run = 0; run < 400; run++) {
+            double steep = r.nextDouble(60), wave = r.nextDouble(20, 200);
+            int spikes = r.nextInt(3) == 0 ? 97 : Integer.MAX_VALUE;
+            IntBinaryOperator ground = (x, z) -> 64 + (int) (steep * (Math.sin(x / wave) + Math.cos(z / wave))) + (Math.floorMod(x * 31 + z * 57, spikes) == 1 ? 40 : 0);
+            double[] track = new double[2 * (1 + r.nextInt(run % 2 == 0 ? 6 : 20))];
+            // every second one of short segments, as a turn is
+            double reach = run % 2 == 0 ? 120 : 10;
+            for (int i = 0; i < track.length; i++) track[i] = (i < 2 ? 0 : track[i - 2]) + r.nextDouble(-reach, reach);
+            Corridor.Climb climb = run % 4 == 0 ? Corridor.Climb.NONE : new Corridor.Climb(r.nextDouble(40), r.nextDouble(0.5));
+            int[] all = {0}, some = {0};
+            Relief plain = counted(ground, all), topped = topped(ground, some);
+            double[] want = Corridor.both(track, HALF_WIDTH, climb, plain);
+            assertEquals(new Corridor.Need(want[1], want[4]), Corridor.need(track, HALF_WIDTH, climb, topped), java.util.Arrays.toString(track));
+            assertTrue(some[0] <= all[0]);
+            List<Long> looked = new ArrayList<>(), asked = new ArrayList<>();
+            Corridor.need(track, HALF_WIDTH, climb, new Relief.Survey((cx, cz) -> {
+                looked.add(key(cx, cz));
+                return ground::applyAsInt;
+            }));
+            Corridor.need(track, HALF_WIDTH, climb, topped(ground, some, asked));
+            assertEquals(looked, asked, "the survey is asked for the same chunks, in the same order");
+            org.junit.jupiter.api.Assertions.assertArrayEquals(want, Corridor.both(track, HALF_WIDTH, climb, topped), java.util.Arrays.toString(track));
+        }
+    }
+
+    /** What a swarm over known land pays for each measurement: over level ground one chunk of the corridor's sixteen is looked at, over hills a fraction. */
+    @Test
+    void corridorOverKnownLandReadsFewColumns() {
+        double[] track = {3.2, 8.7, 3.2 + 256 * Math.sin(1), 8.7 + 256 * Math.cos(1)};
+        Corridor.Climb climb = new Corridor.Climb(40, 0.13);
+        int[] all = {0}, flat = {0}, hills = {0};
+        Corridor.need(track, HALF_WIDTH, climb, counted((x, z) -> 64, all));
+        Corridor.need(track, HALF_WIDTH, climb, topped((x, z) -> 64, flat));
+        Corridor.need(track, HALF_WIDTH, climb, topped((x, z) -> 90 + (int) (20 * (Math.sin(x / 50.0) + Math.cos(z / 50.0))), hills));
+        assertTrue(all[0] > 1500, "the corridor has " + all[0]);
+        assertTrue(flat[0] <= 20, "level ground: " + flat[0]);
+        assertTrue(hills[0] < all[0] / 3, "hills: " + hills[0] + " of " + all[0]);
+    }
+
+    private static Relief counted(IntBinaryOperator ground, int[] looks) {
+        return (x, z) -> {
+            looks[0]++;
+            return ground.applyAsInt(x, z);
+        };
+    }
+
+    /** As the terrain survey gives it: each chunk with its highest column. */
+    private static Relief topped(IntBinaryOperator ground, int[] looks) {
+        return topped(ground, looks, new ArrayList<>());
+    }
+
+    private static Relief topped(IntBinaryOperator ground, int[] looks, List<Long> asked) {
+        return new Relief.Survey((cx, cz) -> new Relief.Chunk() {
+            {
+                asked.add(key(cx, cz));
+            }
+
+            @Override
+            public int applyAsInt(int x, int z) {
+                looks[0]++;
+                return ground.applyAsInt(x, z);
+            }
+
+            @Override
+            public int top() {
+                int top = Integer.MIN_VALUE;
+                for (int i = 0; i < 256; i++) top = Math.max(top, ground.applyAsInt((cx << 4) + (i & 15), (cz << 4) + (i >> 4)));
+                return top;
+            }
+        });
     }
 
     private static long key(int x, int z) {

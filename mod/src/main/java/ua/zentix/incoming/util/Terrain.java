@@ -16,7 +16,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.IntBinaryOperator;
 
 /**
  * Terrain height without waiting: server {@code Level.getHeight} on a loaded chunk not yet ready
@@ -271,18 +270,32 @@ public final class Terrain {
     public static Relief relief(Level level, Allowed allowed) {
         if (allowed != Allowed.RELIEF && allowed != Allowed.VIRTUAL_RELIEF)
             throw new IllegalArgumentException("Relief survey requires a relief source set");
-        return new Relief.Survey((cx, cz) ->
-                choose(new LevelColumn(level, Heightmap.Types.MOTION_BLOCKING, cx, cz), allowed).height());
+        Heightmap.Types type = Heightmap.Types.MOTION_BLOCKING;
+        // a dimension under a ceiling has no survey
+        TerrainSurvey survey = level instanceof ServerLevel server && !level.dimensionType().hasCeiling() ? TerrainSurvey.get(server) : null;
+        long now = level.getGameTime();
+        return new Relief.Survey((cx, cz) -> {
+            Relief.Chunk held = survey == null ? null : survey.held(type, cx, cz, now);
+            return held != null ? held : choose(new LevelColumn(level, type, cx, cz), allowed).height();
+        });
     }
 
     /** A selected source and its heights, resolved lazily at world column coordinates. */
-    record View(IntBinaryOperator height, Source source) {
+    record View(Relief.Chunk height, Source source) {
         Surface at(int x, int z) {
             return new Surface(height.applyAsInt(x, z), source);
         }
 
         static View constant(int height, Source source) {
-            return new View((x, z) -> height, source);
+            return new View(new Flat(height), source);
+        }
+    }
+
+    /** A chunk of one height. */
+    private record Flat(int top) implements Relief.Chunk {
+        @Override
+        public int applyAsInt(int x, int z) {
+            return top;
         }
     }
 

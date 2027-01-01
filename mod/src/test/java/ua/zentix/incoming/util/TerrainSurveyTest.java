@@ -90,18 +90,19 @@ class TerrainSurveyTest {
         int step = TerrainSurvey.GENERATOR_STEP;
         // upward slope to +x per block per block and peak at node (8, 16)
         java.util.function.IntBinaryOperator node = (x, z) -> x == 8 && z == 16 ? 200 : 60 + x;
-        int[] y = TerrainSurvey.cells(0, 0, node);
+        TerrainSurvey.Heights y = new TerrainSurvey.Heights(TerrainSurvey.cells(0, 0, node), Terrain.Source.GENERATOR, 0);
         for (int x = 0; x < 16; x++)
             for (int z = 0; z < 16; z++) {
                 int i = x / step * step, j = z / step * step;
                 int expect = Math.max(Math.max(node.applyAsInt(i, j), node.applyAsInt(i + step, j)),
                         Math.max(node.applyAsInt(i, j + step), node.applyAsInt(i + step, j + step)));
-                assertEquals(expect, y[x + z * 16], "column " + x + ", " + z);
+                assertEquals(expect, y.applyAsInt(x, z), "column " + x + ", " + z);
             }
         // cells that touch the peak see its entirety
-        assertEquals(200, y[3 + 12 * 16]);
-        assertEquals(200, y[12 + 12 * 16]);
-        assertEquals(76, y[12 + 3 * 16]);
+        assertEquals(200, y.applyAsInt(3, 12));
+        assertEquals(200, y.applyAsInt(-4, 28));
+        assertEquals(76, y.applyAsInt(12, 3));
+        assertEquals(200, y.top());
     }
 
     private static final Heightmap.Types TYPE = Heightmap.Types.MOTION_BLOCKING;
@@ -150,7 +151,9 @@ class TerrainSurveyTest {
         survey.finish(motion, new int[256], Terrain.Source.GENERATOR, false);
         survey.finish(surface, new int[256], Terrain.Source.DISK, false);
         survey.publish(101);
-        assertSame(fresh, survey.cached(TYPE, 12, 101).y);
+        TerrainSurvey.Heights held = survey.cached(TYPE, 12, 101);
+        for (int i = 0; i < 256; i++) assertEquals(fresh[i], held.applyAsInt(i & 15, i >> 4));
+        assertEquals(java.util.Arrays.stream(fresh).max().orElseThrow(), held.top());
         assertNull(survey.cached(Heightmap.Types.WORLD_SURFACE, 12, 101));
         assertEquals(0, survey.pendingCount());
     }
@@ -166,7 +169,7 @@ class TerrainSurveyTest {
         for (int tick = 100; tick < 100 + TerrainSurvey.RETRY_TICKS; tick++) {
             TerrainSurvey.Heights h = survey.cached(TYPE, 5, tick);
             assertNotNull(h);
-            assertNull(h.y);
+            assertFalse(h.known());
             assertEquals(Terrain.Source.UNKNOWN, h.source);
             h.used = tick; // at updates the last request; it does not renew retryAt
         }
@@ -174,26 +177,39 @@ class TerrainSurveyTest {
         assertNotNull(survey.order(TYPE, 5, true, 0));
     }
 
+    /** Chunks read from the disk that fit. */
+    private static final int FULL = TerrainSurvey.MAX_HELD / heights().weight();
+
+    private static TerrainSurvey.Heights heights() {
+        return new TerrainSurvey.Heights(hill(), Terrain.Source.DISK, 100);
+    }
+
     @Test
     void unloadCacheIsBoundedWithoutWaitingForPeriodicCleanup() {
         TerrainSurvey survey = new TerrainSurvey();
-        for (int i = 0; i <= TerrainSurvey.MAX_KNOWN; i++)
-            survey.remember(TYPE, i, new TerrainSurvey.Heights(hill(), Terrain.Source.DISK, 100));
+        for (int i = 0; i <= FULL; i++) survey.remember(TYPE, i, heights());
         assertNull(survey.cached(TYPE, 0, 100));
         assertNotNull(survey.cached(TYPE, 1, 100));
-        assertNotNull(survey.cached(TYPE, TerrainSurvey.MAX_KNOWN, 100));
+        assertNotNull(survey.cached(TYPE, FULL, 100));
     }
-
 
     @Test
     void frequentlyReadHeightsSurviveUnrelatedChunkUnloads() {
         TerrainSurvey survey = new TerrainSurvey();
-        for (int i = 0; i < TerrainSurvey.MAX_KNOWN; i++)
-            survey.remember(TYPE, i, new TerrainSurvey.Heights(hill(), Terrain.Source.DISK, 100));
-        assertNotNull(survey.cached(TYPE, 0, 101));
-        survey.remember(TYPE, TerrainSurvey.MAX_KNOWN, new TerrainSurvey.Heights(hill(), Terrain.Source.DISK, 101));
-        assertNotNull(survey.cached(TYPE, 0, 101), "active flight does not lose already known terrain due to someone else's unloading");
-        assertNull(survey.cached(TYPE, 1, 101), "a map that has not been read for a long time is forced out");
+        for (int i = 0; i < FULL; i++) survey.remember(TYPE, i, heights());
+        assertNotNull(survey.cached(TYPE, 0, 100 + TerrainSurvey.RENEW_TICKS));
+        survey.remember(TYPE, FULL, heights());
+        assertNotNull(survey.cached(TYPE, 0, 100 + TerrainSurvey.RENEW_TICKS), "active flight does not lose already known terrain due to someone else's unloading");
+        assertNull(survey.cached(TYPE, 1, 100 + TerrainSurvey.RENEW_TICKS), "a map that has not been read for a long time is forced out");
+    }
+
+    /** A raid from all sides goes on over the ground it has asked for: every chunk is made once, not again each time it is flown over. */
+    @Test
+    void groundOfAGreatRaidStaysKnown() {
+        TerrainSurvey survey = new TerrainSurvey();
+        int chunks = 130_000;
+        for (int i = 0; i < chunks; i++) survey.remember(TYPE, i, new TerrainSurvey.Heights(new int[]{64, 65, 66, 67}, Terrain.Source.GENERATOR, 100));
+        for (int i = 0; i < chunks; i++) assertNotNull(survey.held(TYPE, ChunkPos.getX(i), ChunkPos.getZ(i), 101), "forgotten: " + i);
     }
 
     /** An order lives while flights ask for it: repeats inside the lease keep it, silence drops it at the next sweep. */

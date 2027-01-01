@@ -1,6 +1,7 @@
 package ua.zentix.incoming.util;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.Util;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.LongArrayTag;
@@ -69,8 +70,12 @@ public final class TerrainSurvey {
     static final int MAX_QUEUED = 8192;
     /** Generator chunks computed at once: one shared Minecraft thread, leaving others for worldgen; next starts immediately on completion. */
     static final int GENERATOR_WORKERS = 1;
-    /** Maximum maps of each kind (unloads occur without flights too; memory must be bounded from the start). */
-    static final int MAX_KNOWN = 8192;
+    /**
+     * Most that is held of each kind of map, in heights of two bytes, {@link Heights#weight}: 32 MB, some 60,000 chunks read from the disk or 240,000 made by the
+     * generator (unloads occur without flights too; memory must be bounded from the start). Room for what a raid asks for, or nothing stays: 2550 drones from all
+     * sides need 130,000 chunks at a time, and with room for 8192 each chunk was forgotten before its next use and made again, 6000 in a tick.
+     */
+    static final int MAX_HELD = 1 << 24;
     /** Ticks of unknown chunk after generator error; queries do not extend retry inhibition. */
     static final int RETRY_TICKS = 200;
     /** Forget chunks not queried for this many ticks. */
@@ -93,9 +98,89 @@ public final class TerrainSurvey {
      * Known heightmaps: map kind → chunk → columns, last asked at the end. Not by {@code Long}: its hash of a chunk's number is x ^ z, the same for
      * whole diagonals, and a raid's chunks lay in a few long buckets.
      */
-    private final Map<Heightmap.Types, Long2ObjectLinkedOpenHashMap<Heights>> known = new EnumMap<>(Heightmap.Types.class);
-    /** Requested: map kind → chunk → request token (requests whose token was removed are discarded). */
-    private final Map<Heightmap.Types, Map<Long, Order>> pending = new EnumMap<>(Heightmap.Types.class);
+    private final Map<Heightmap.Types, Known> known = new EnumMap<>(Heightmap.Types.class);
+
+    /** The maps of one kind; those not used for longest go first when there are too many. */
+    private static final class Known {
+        /** Chunks of a page's side, as a power of two: those of a flight's corridor lie side by side in one or two, a look at each goes nowhere else in memory. */
+        private static final int PAGE = 5;
+
+        private static final class Page {
+            final Heights[] at = new Heights[1 << 2 * PAGE];
+            int filled;
+        }
+
+        /** By last use. */
+        private final Long2ObjectLinkedOpenHashMap<Heights> maps = new Long2ObjectLinkedOpenHashMap<>();
+        private final Long2ObjectOpenHashMap<Page> pages = new Long2ObjectOpenHashMap<>();
+        private long lastKey;
+        @Nullable
+        private Page last;
+        private int held;
+
+        @Nullable
+        private Page page(int x, int z) {
+            long key = ChunkPos.asLong(x >> PAGE, z >> PAGE);
+            if (last == null || lastKey != key) {
+                last = pages.get(key);
+                lastKey = key;
+            }
+            return last;
+        }
+
+        private static int in(int x, int z) {
+            int mask = (1 << PAGE) - 1;
+            return (z & mask) << PAGE | x & mask;
+        }
+
+        @Nullable
+        Heights get(int x, int z) {
+            Page page = page(x, z);
+            return page == null ? null : page.at[in(x, z)];
+        }
+
+        /** In use at {@code now}: it goes behind all others, once in {@link #RENEW_TICKS} however many flights ask. */
+        @Nullable
+        Heights use(long chunk, long now) {
+            Heights h = get(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
+            if (h != null && now - h.used >= RENEW_TICKS) {
+                h.used = now;
+                maps.getAndMoveToLast(chunk);
+            }
+            return h;
+        }
+
+        void put(long chunk, Heights h) {
+            remove(chunk);
+            maps.putAndMoveToLast(chunk, h);
+            int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);
+            Page page = page(x, z);
+            if (page == null) pages.put(lastKey, page = last = new Page());
+            page.at[in(x, z)] = h;
+            page.filled++;
+            held += h.weight();
+            while (held > MAX_HELD) remove(maps.firstLongKey());
+        }
+
+        void remove(long chunk) {
+            Heights old = maps.remove(chunk);
+            if (old == null) return;
+            held -= old.weight();
+            int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);
+            Page page = page(x, z);
+            page.at[in(x, z)] = null;
+            if (--page.filled > 0) return;
+            pages.remove(lastKey);
+            last = null;
+        }
+
+        void forgetUnused(long since) {
+            while (!maps.isEmpty() && maps.get(maps.firstLongKey()).used < since) remove(maps.firstLongKey());
+        }
+    }
+
+    /** Requested: map kind → chunk → request token, on the server thread; one taken out is not {@link Order#live} any more, and its answer is discarded. */
+    private final Map<Heightmap.Types, Long2ObjectOpenHashMap<Order>> pending = new EnumMap<>(Heightmap.Types.class);
     /** Disk reads in flight (for {@link #settle}). */
     private final Queue<CompletableFuture<?>> reads = new ConcurrentLinkedQueue<>();
     /** Chunks without disk heightmaps awaiting generator (I/O enqueues, background thread computes, {@link #pump}). */
@@ -116,6 +201,8 @@ public final class TerrainSurvey {
         final long chunk;
         volatile boolean urgent;
         volatile long asked;
+        /** Still wanted ({@link #pending} holds it); read by the threads of the disk and the generator. */
+        volatile boolean live = true;
 
         Order(Heightmap.Types type, long chunk, boolean urgent, long asked) {
             this.type = type;
@@ -187,8 +274,8 @@ public final class TerrainSurvey {
     /** For {@link ModAttachments#TERRAIN_SURVEY}. */
     public TerrainSurvey() {
         for (Heightmap.Types t : Heightmap.Types.values()) {
-            known.put(t, new Long2ObjectLinkedOpenHashMap<>());
-            pending.put(t, new ConcurrentHashMap<>());
+            known.put(t, new Known());
+            pending.put(t, new Long2ObjectOpenHashMap<>());
         }
     }
 
@@ -201,28 +288,58 @@ public final class TerrainSurvey {
      * has final blocks but no usable heightmap (pre-1.18 format or length mismatching world height): unknown terrain,
      * generator unsuitable — world built by another generator or changed since.
      */
-    static final class Heights {
+    static final class Heights implements Relief.Chunk {
+        /** By squares of the same height: a column each from a chunk's own map, {@link #GENERATOR_STEP} blocks wide from the generator. */
         @Nullable
-        final int[] y;
+        private final short[] y;
+        /** Of a square's side, as a power of two. */
+        private final int shift;
+        private final int top;
         final Terrain.Source source;
         long used;
-        final long retryAt;
+        private long retryAt = Long.MAX_VALUE;
 
+        /** @param y 256 columns or fewer squares, x + side · z */
         Heights(@Nullable int[] y, Terrain.Source source, long used) {
-            this(y, source, used, Long.MAX_VALUE);
-        }
-
-        Heights(@Nullable int[] y, Terrain.Source source, long used, long retryAt) {
-            this.y = y;
             this.source = source;
             this.used = used;
-            this.retryAt = retryAt;
+            int top = Integer.MIN_VALUE;
+            if (y == null) {
+                this.y = null;
+                shift = 0;
+            } else {
+                this.y = new short[y.length];
+                for (int i = 0; i < y.length; i++) {
+                    this.y[i] = (short) y[i];
+                    top = Math.max(top, y[i]);
+                }
+                shift = 4 - Integer.numberOfTrailingZeros(y.length) / 2;
+            }
+            this.top = top;
+        }
+
+        boolean known() {
+            return y != null;
+        }
+
+        /** What it holds, in heights of two bytes; the objects and the table round them are some 64 more. */
+        int weight() {
+            return 64 + (y == null ? 0 : y.length);
+        }
+
+        @Override
+        public int applyAsInt(int x, int z) {
+            return y[(x & 15) >> shift | (z & 15) >> shift << 4 - shift];
+        }
+
+        @Override
+        public int top() {
+            return top;
         }
     }
 
-
     /** Background-thread request answer: publish to known maps at world-tick end ({@link #publish}). */
-    private record Answer(Order order, @Nullable int[] y, Terrain.Source source, boolean retry) {}
+    private record Answer(Order order, Heights heights, boolean retry) {}
 
     /** Answers received since previous tick end. */
     private final Queue<Answer> answers = new ConcurrentLinkedQueue<>();
@@ -242,16 +359,23 @@ public final class TerrainSurvey {
     Terrain.View view(ServerLevel level, Heightmap.Types type, int cx, int cz) {
         long chunk = ChunkPos.asLong(cx, cz);
         if (level.dimensionType().hasCeiling()) return null;
-        asked.add(type);
+        if (!asked.contains(type)) asked.add(type);
         LevelChunk memory = Terrain.inMemory(level, chunk);
         if (memory != null) return new Terrain.View((x, z) -> memory.getHeight(type, x & 15, z & 15) + 1, Terrain.Source.DISK);
         Heights h = cached(type, chunk, level.getGameTime());
-        if (h != null) {
-            h.used = level.getGameTime();
-            return h.y == null ? null : new Terrain.View((x, z) -> h.y[(x & 15) + (z & 15) * 16], h.source);
-        }
+        if (h != null) return h.known() ? new Terrain.View(h, h.source) : null;
         request(level, type, chunk, true);
         return null;
+    }
+
+    /**
+     * What the survey holds of a chunk, or null. It holds none of a chunk in memory: the map is forgotten as the chunk comes ({@link #onChunkLoad}) and given
+     * back as it goes ({@link #onChunkUnload}), so an answer here needs no look into the game's own tables. Server thread only.
+     */
+    @Nullable
+    Relief.Chunk held(Heightmap.Types type, int cx, int cz, long now) {
+        Heights h = cached(type, ChunkPos.asLong(cx, cz), now);
+        return h != null && h.known() ? h : null;
     }
 
     /**
@@ -260,9 +384,11 @@ public final class TerrainSurvey {
      */
     public void ahead(ServerLevel level, Heightmap.Types type, Vec3 from, Vec3 to) {
         if (level.dimensionType().hasCeiling()) return;
+        Known have = known.get(type);
         corridor(from, to, (cx, cz) -> {
             long c = ChunkPos.asLong(cx, cz);
-            if (!Terrain.ready(level, cx, cz) && Terrain.inMemory(level, c) == null && !known.get(type).containsKey(c)) request(level, type, c, false);
+            // the survey's own answers first: a swarm asks for the same chunks over and over, and the game's tables take longer
+            if (have.get(cx, cz) == null && !Terrain.ready(level, cx, cz) && Terrain.inMemory(level, c) == null) request(level, type, c, false);
         });
     }
 
@@ -294,11 +420,12 @@ public final class TerrainSurvey {
      */
     @Nullable
     Order order(Heightmap.Types type, long chunk, boolean urgent, long now) {
-        Map<Long, Order> waiting = pending.get(type);
+        Long2ObjectOpenHashMap<Order> waiting = pending.get(type);
         Order existing = waiting.get(chunk);
         if (existing != null) {
-            existing.asked = now;
-            if (urgent) {
+            if (existing.asked != now) existing.asked = now;
+            // once is enough: wherever it waits next, it goes among the urgent ones by itself
+            if (urgent && !existing.urgent) {
                 toRead.promote(existing);
                 toGenerate.promote(existing);
             }
@@ -314,7 +441,7 @@ public final class TerrainSurvey {
 
     @Nullable
     Heights cached(Heightmap.Types type, long chunk, long now) {
-        Heights h = known.get(type).getAndMoveToLast(chunk);
+        Heights h = known.get(type).use(chunk, now);
         if (h != null && now >= h.retryAt) {
             forget(chunk);
             return null;
@@ -322,8 +449,12 @@ public final class TerrainSurvey {
         return h;
     }
 
-    private boolean current(Order o) {
-        return pending.get(o.type).get(o.chunk) == o;
+    /** Takes an order out, if it is still wanted (server thread). */
+    private boolean drop(Order o) {
+        if (!o.live) return false;
+        o.live = false;
+        pending.get(o.type).remove(o.chunk);
+        return true;
     }
 
     /** Submit queued requests to I/O while fewer than {@code limit} reads are in flight (server thread). */
@@ -331,7 +462,7 @@ public final class TerrainSurvey {
         while (reading.get() < limit) {
             Order o = toRead.poll();
             if (o == null) return;
-            if (current(o)) read(level, o);
+            if (o.live) read(level, o);
         }
     }
 
@@ -355,7 +486,7 @@ public final class TerrainSurvey {
                 Incoming.LOG.warn("Terrain survey: reading chunk {} failed", new ChunkPos(o.chunk), e);
             } else if (tag != null && DiskStatus.of(tag).blocksFinal()) {
                 finish(o, null, Terrain.Source.UNKNOWN, false);
-            } else if (current(o)) {
+            } else if (o.live) {
                 if (toGenerate.add(o)) pump(level);
                 else finish(o, null, Terrain.Source.UNKNOWN, true);
             }
@@ -372,22 +503,22 @@ public final class TerrainSurvey {
      * on disk speed.
      */
     void finish(Order o, @Nullable int[] y, Terrain.Source source, boolean retry) {
-        answers.add(new Answer(o, y, source, retry));
+        answers.add(new Answer(o, new Heights(y, source, 0), retry));
     }
 
     /** Answers become visible together at tick end; old requests cannot replace a departing chunk's map. */
     void publish(long now) {
         for (Answer a; (a = answers.poll()) != null; ) {
             Order o = a.order;
-            if (pending.get(o.type).remove(o.chunk, o))
-                remember(o.type, o.chunk, new Heights(a.y, a.source, now, a.retry ? now + RETRY_TICKS : Long.MAX_VALUE));
+            if (!drop(o)) continue;
+            a.heights.used = now;
+            if (a.retry) a.heights.retryAt = now + RETRY_TICKS;
+            remember(o.type, o.chunk, a.heights);
         }
     }
 
     void remember(Heightmap.Types type, long chunk, Heights h) {
-        Long2ObjectLinkedOpenHashMap<Heights> map = known.get(type);
-        map.putAndMoveToLast(chunk, h);
-        if (map.size() > MAX_KNOWN) map.removeFirst();
+        known.get(type).put(chunk, h);
     }
 
     /**
@@ -427,13 +558,13 @@ public final class TerrainSurvey {
                 workers.decrementAndGet();
                 return;
             }
-            if (!current(job)) {
+            if (!job.live) {
                 workers.decrementAndGet();
                 continue;
             }
             generating.add(CompletableFuture.supplyAsync(() -> generate(level, job.chunk), Util.backgroundExecutor()).handle((y, e) -> {
                 // Enqueue answer before freeing worker: settle cannot miss an unpublished result.
-                if (current(job)) {
+                if (job.live) {
                     if (y != null) finish(job, y, Terrain.Source.GENERATOR, false);
                     else {
                         finish(job, null, Terrain.Source.UNKNOWN, true);
@@ -459,7 +590,7 @@ public final class TerrainSurvey {
         s.submit(level, MAX_READS);
         s.pump(level);
         if (now % 1200 == 0) {
-            for (var m : s.known.values()) m.values().removeIf(h -> now - h.used > FORGET_TICKS);
+            for (Known k : s.known.values()) k.forgetUnused(now - FORGET_TICKS);
             if (s.points.size() > MAX_POINTS) s.points.clear();
         }
     }
@@ -473,29 +604,27 @@ public final class TerrainSurvey {
     void expire(long now) {
         long before = now - LEASE_TICKS;
         for (Orders q : List.of(toRead, toGenerate))
-            for (Order o : q.expire(before)) pending.get(o.type).remove(o.chunk, o);
+            for (Order o : q.expire(before)) drop(o);
     }
 
     /**
      * Generator terrain in chunk columns: {@link #GENERATOR_STEP} grid nodes at corners and side midpoints (shared with
-     * neighboring chunks via node cache); column uses largest node of its cell. Background thread.
+     * neighboring chunks via node cache); a cell has the height of its largest node. Background thread.
      */
     int[] generate(ServerLevel level, long chunk) {
         return cells(ChunkPos.getX(chunk) << 4, ChunkPos.getZ(chunk) << 4, (x, z) -> point(level, x, z));
     }
 
-    /** Chunk columns starting at {@code x0, z0}, using {@code node(x, z)}: largest of four cell nodes. */
+    /** Cells of the chunk at {@code x0, z0}, x first, using {@code node(x, z)}: largest of a cell's four nodes. */
     static int[] cells(int x0, int z0, java.util.function.IntBinaryOperator nodeAt) {
         int n = 16 / GENERATOR_STEP + 1;
         int[] node = new int[n * n];
         for (int i = 0; i < n; i++)
             for (int j = 0; j < n; j++) node[i + j * n] = nodeAt.applyAsInt(x0 + i * GENERATOR_STEP, z0 + j * GENERATOR_STEP);
-        int[] y = new int[256];
-        for (int x = 0; x < 16; x++)
-            for (int z = 0; z < 16; z++) {
-                int i = x / GENERATOR_STEP, j = z / GENERATOR_STEP;
-                y[x + z * 16] = Math.max(Math.max(node[i + j * n], node[i + 1 + j * n]), Math.max(node[i + (j + 1) * n], node[i + 1 + (j + 1) * n]));
-            }
+        int[] y = new int[(n - 1) * (n - 1)];
+        for (int i = 0; i < n - 1; i++)
+            for (int j = 0; j < n - 1; j++)
+                y[i + j * (n - 1)] = Math.max(Math.max(node[i + j * n], node[i + 1 + j * n]), Math.max(node[i + (j + 1) * n], node[i + 1 + (j + 1) * n]));
         return y;
     }
 
@@ -513,7 +642,7 @@ public final class TerrainSurvey {
     /**
      * Chunk leaves memory before save: always leaves a ready MOTION_BLOCKING map, even without prior flights.
      * Cancel all old requests regardless of chunk completeness or map presence; late answers cannot revive them.
-     * Read only already computed maps of full chunks, without modifying departing chunk. Memory capped at MAX_KNOWN.
+     * Read only already computed maps of full chunks, without modifying departing chunk. Memory capped at {@link #MAX_HELD}.
      */
     public static void onChunkUnload(ChunkEvent.Unload event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
@@ -539,9 +668,10 @@ public final class TerrainSurvey {
 
     void invalidate(long chunk) {
         forget(chunk);
-        for (Map<Long, Order> m : pending.values()) {
-            Order o = m.remove(chunk);
+        for (Long2ObjectOpenHashMap<Order> m : pending.values()) {
+            Order o = m.get(chunk);
             if (o != null) {
+                drop(o);
                 toRead.remove(o);
                 toGenerate.remove(o);
             }
@@ -567,7 +697,7 @@ public final class TerrainSurvey {
                 s.publish(level.getGameTime());
                 return;
             }
-            if (job != null && s.current(job)) {
+            if (job != null && job.live) {
                 try {
                     s.finish(job, s.generate(level, job.chunk), Terrain.Source.GENERATOR, false);
                 } catch (RuntimeException e) {
@@ -582,13 +712,13 @@ public final class TerrainSurvey {
      * in game.
      */
     public void forget(long chunk) {
-        for (var m : known.values()) m.remove(chunk);
+        for (Known k : known.values()) k.remove(chunk);
     }
 
     /** Requests in flight (GameTest). */
     public int pendingCount() {
         int n = 0;
-        for (Map<Long, Order> m : pending.values()) n += m.size();
+        for (Long2ObjectOpenHashMap<Order> m : pending.values()) n += m.size();
         return n;
     }
 }
