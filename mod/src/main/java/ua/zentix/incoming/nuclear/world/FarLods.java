@@ -723,7 +723,7 @@ public final class FarLods {
         boolean lights = (kind & LIGHTS) != 0 && !refreshFor.containsKey(r.chunk);
         boolean told = (kind & TOLD) != 0, only = kind == TOLD;
         // unplanned chunk may carry ground trace (district light included): snapshot, trace plan, copy
-        Ring near = plan == null && (!told || (kind & SCORCH) != 0) ? ringOf(r.chunk, now) : null;
+        Ring near = plan == null && !only ? ringOf(r.chunk, now) : null;
         // a chunk claim protection denied to the ring's detonation keeps its copy without trace (NuclearClaims)
         Ring ring = near != null && NuclearClaims.get(level).denied(near.d.id(), r.chunk) ? null : near;
         long revision = generation;

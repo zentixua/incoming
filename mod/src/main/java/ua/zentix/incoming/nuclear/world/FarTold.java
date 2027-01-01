@@ -23,7 +23,9 @@ import ua.zentix.incoming.util.RegionFiles;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -96,18 +98,21 @@ public final class FarTold {
     private static final class Here {
         final Long2LongOpenHashMap since = new Long2LongOpenHashMap();
         final Map<Integer, LongOpenHashSet> sent = new HashMap<>();
-        final ArrayDeque<Telling> todo = new ArrayDeque<>();
+        /** The nearest first, by where they were at the last look. */
+        final List<Telling> todo = new ArrayList<>();
         final ArrayDeque<Later> later = new ArrayDeque<>();
+        /** By burst: squares with a chunk whose ruins wait for land nobody loads. It is told when it is written, and that may be long after. */
+        final Map<Integer, LongOpenHashSet> owed = new HashMap<>();
         /** Nothing was on its way to them at the last look either: a copy in the making is in no queue. */
         boolean calm;
     }
 
-    /** Chunks told a tick, to all players: at least while the tick is full, at most; of those the world holds, whose bytes are made on the server thread. */
-    private static final int LEAST = 16, MOST = 256, LOADED = 4;
+    /** Chunks told a tick, to all players: at least while the tick is full, at most; of those the world holds, whose bytes are made on the server thread; of one player at a stretch. */
+    private static final int LEAST = 16, MOST = 256, LOADED = 4, TURN = 8;
     /** So many chunks wait to be read for these players at most: the rest waits here, where it costs nothing. */
     private static final int WAITING = 1024;
 
-    private final Map<UUID, Here> here = new HashMap<>();
+    private final LinkedHashMap<UUID, Here> here = new LinkedHashMap<>();
     private final Map<Integer, long[]> zones = new HashMap<>();
     private int newest;
 
@@ -153,7 +158,10 @@ public final class FarTold {
                     if (has.contains(s)) continue;
                     if (!reaches(p.chunkPosition(), s)) {
                         h.since.remove(s);
-                        sent.remove(s);
+                        if (sent.remove(s)) {
+                            h.todo.removeIf(t -> t.square == s && t.burst.d.id() == d.id());
+                            h.later.removeIf(l -> l.of.square == s && l.of.burst.d.id() == d.id());
+                        }
                         continue;
                     }
                     long since = h.since.computeIfAbsent(s, k -> now), wave = arrives(d, s, false);
@@ -167,39 +175,59 @@ public final class FarTold {
                         h.todo.add(new Telling(b, s, RegionFiles.present(RegionFiles.folder(level), ChunkPos.getX(s) << SQUARE, ChunkPos.getZ(s) << SQUARE)));
                         still = h.calm = false;
                     }
-                    if (still && done && arrives(d, s, true) < now - EVERY) has.add(s);
+                    LongOpenHashSet owed = h.owed.get(d.id());
+                    if (still && done && arrives(d, s, true) < now - EVERY && (owed == null || !owed.contains(s) || !unsettled.contains(d.id()))) has.add(s);
                 }
             }
+            ChunkPos at = p.chunkPosition();
+            h.todo.sort(Comparator.comparingDouble(t -> away(at, t.square)));
         }
     }
 
     /** The queues are gone through a little a tick, player by player: a zone has up to half a million chunks. */
     private void tell(ServerLevel level, WorkClock clock) {
+        if (here.isEmpty()) return;
+        // another begins each tick
+        Map.Entry<UUID, Here> first = here.pollFirstEntry();
+        here.putLast(first.getKey(), first.getValue());
         int left = MOST, loaded = LOADED;
         FarLods lods = FarLods.get(level);
         for (Map.Entry<UUID, Here> e : here.entrySet()) {
             Here h = e.getValue();
             for (int n = Math.min(LOADED, h.later.size()); n > 0 && loaded > 0; n--) {
                 Later l = h.later.poll();
-                Way way = tell(level, l.of, l.chunk, e.getKey());
+                Way way = tell(level, l.of, l.chunk, e.getKey(), h);
                 if (way == Way.LATER) h.later.add(l);
                 else if (way == Way.LIVE) loaded--;
             }
-            for (Telling t; left > 0 && loaded > 0 && lods.toldWaiting() < WAITING && (t = h.todo.peek()) != null; left--) {
-                if (left <= MOST - LEAST && !clock.canStart()) return;
-                int i = t.next++;
-                if (t.next == SIDE * SIDE) h.todo.poll();
-                long chunk = ChunkPos.asLong((ChunkPos.getX(t.square) << SQUARE) + (i & SIDE - 1), (ChunkPos.getZ(t.square) << SQUARE) + (i >> SQUARE));
-                Way way = tell(level, t, chunk, e.getKey());
-                if (way == Way.LATER) h.later.add(new Later(t, chunk));
-                else if (way == Way.LIVE) loaded--;
+        }
+        // in turn, a few chunks each: the places to wait in are everybody's
+        for (boolean any = true; any; ) {
+            any = false;
+            for (Map.Entry<UUID, Here> e : here.entrySet()) {
+                Here h = e.getValue();
+                for (int n = TURN; n > 0 && !h.todo.isEmpty(); n--, left--) {
+                    if (left <= 0 || loaded <= 0 || lods.toldWaiting() >= WAITING || left <= MOST - LEAST && !clock.canStart()) return;
+                    any = true;
+                    Telling t = h.todo.getFirst();
+                    int i = t.next++;
+                    if (t.next == SIDE * SIDE) h.todo.removeFirst();
+                    long chunk = ChunkPos.asLong((ChunkPos.getX(t.square) << SQUARE) + (i & SIDE - 1), (ChunkPos.getZ(t.square) << SQUARE) + (i >> SQUARE));
+                    Way way = tell(level, t, chunk, e.getKey(), h);
+                    if (way == Way.LATER) h.later.add(new Later(t, chunk));
+                    else if (way == Way.LIVE) loaded--;
+                }
             }
         }
     }
 
     private enum Way { NONE, READ, LIVE, LATER }
 
-    private static Way tell(ServerLevel level, Telling t, long chunk, UUID player) {
+    private static double away(ChunkPos at, long square) {
+        return Math.hypot((ChunkPos.getX(square) + .5) * SIDE - at.x, (ChunkPos.getZ(square) + .5) * SIDE - at.z);
+    }
+
+    private static Way tell(ServerLevel level, Telling t, long chunk, UUID player, Here h) {
         Detonation d = t.burst.d;
         ChunkPos at = new ChunkPos(chunk);
         boolean here = FarLods.inWorld(level, chunk);
@@ -208,6 +236,10 @@ public final class FarTold {
         if (here) {
             // its houses still stand in the world: it goes as it is once the ruins are written
             if (world.ruinsComing(chunk)) return Way.LATER;
+            if (world.scars().queued(chunk)) {
+                h.owed.computeIfAbsent(d.id(), k -> new LongOpenHashSet()).add(t.square);
+                return Way.NONE;
+            }
             FarLods.refresh(level, chunk, player);
             return Way.LIVE;
         }

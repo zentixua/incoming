@@ -708,9 +708,7 @@ public final class NuclearPrep {
     /** Add ready plan to prebuilt ruins; halt further building beyond capacity. */
     private static void keep(ServerLevel level, Prep p, long c, RuinPlan plan) {
         p.plans.put(c, plan);
-        // bursts without a flight may be many at once, over one place too: they share the room
-        long bytes = NuclearWorld.get(level).prep().preps.stream().mapToLong(o -> o.plans.bytes()).sum();
-        if (bytes + RuinWorkers.bufferBytes(level.getHeight()) > PLANS_CAP && !p.capped) {
+        if (p.plans.bytes() + RuinWorkers.bufferBytes(level.getHeight()) > PLANS_CAP && !p.capped) {
             p.capped = true;
             p.awaitNothing();
             Incoming.LOG.warn("Ruins for strike #{}: finished plans take {} MB — no more ruins are pre-built (plans {}, heavy zone chunks {})",
@@ -847,6 +845,11 @@ public final class NuclearPrep {
         }
         // after detonation half the pool is kept for the ruin queue while ruins a player sees wait: their chunks before distant rings
         if (!RuinWorkers.admit(RuinWorkers.Priority.FAR) || p.detonation >= 0 && NuclearWorld.get(level).scars().seenWaiting() && RuinWorkers.inFlight() >= RuinWorkers.capacity() / 2) {
+            p.await(c);
+            return Step.BUSY;
+        }
+        // bursts without a flight may be many at once, over one place too: they share the room, and wait till another's plans are used
+        if (preps.stream().mapToLong(o -> o.plans.bytes()).sum() + RuinWorkers.bufferBytes(level.getHeight()) > PLANS_CAP && preps.size() > 1) {
             p.await(c);
             return Step.BUSY;
         }
