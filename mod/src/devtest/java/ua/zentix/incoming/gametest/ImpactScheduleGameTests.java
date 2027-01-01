@@ -240,6 +240,4 @@ public final class ImpactScheduleGameTests {
             h.succeed();
         });
     }
-        });
-    }
 }
