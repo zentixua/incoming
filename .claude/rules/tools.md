@@ -60,6 +60,8 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
   `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
 - `gl_calls/run.sh`, `gl_calls/table.py`: a layer under LWJGL that writes down every picture made, program linked and slow GL call, the game's and other mods' too; the table tells what each size of the window made anew.
+- `swap_watch/run.sh`: who keeps a frozen window waiting in `glfwSwapBuffers` (Linux, X11 and Xwayland): `watch` beside the running game reads the X server's own answers about its pictures and takes the driver's stacks at
+  the first stall; `cycle` minimises and restores a plain window without a game, to clear the mods or not.
 - `gl_rubbish/run.sh`: a layer under LWJGL that fills every new texture and buffer with rubbish. `lab`: a strike with and without is the same to
   the byte (a minute; after a change of what the smoke engine makes, fills or reads); `game`: look at the frames. A picture right here and wrong on another driver: first this.
 - `matter_lab/`: the smoke lab (skill `smoke-lab`; README there).
