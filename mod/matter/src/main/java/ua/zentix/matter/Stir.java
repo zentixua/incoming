@@ -15,18 +15,20 @@ import org.lwjgl.opengl.GL20C;
 final class Stir {
     static final float STRONG = Float.parseFloat(System.getProperty("matter.small", "0"));
     /** So many radians the eddies turn in the mean before a pattern is laid anew: about until the gas has drawn it out by itself. */
-    private static final double LASTS = Double.parseDouble(System.getProperty("matter.small.lasts", "1"));
-    private static final float HAD = Float.parseFloat(System.getProperty("matter.small.had", "0")), STRAYS = Float.parseFloat(System.getProperty("matter.strays", "1.1"));
+    private static final double LASTS = Double.parseDouble(System.getProperty("matter.small.lasts", ".5"));
+    /** Share of their speed that the matter in the cells takes too. 0: tried, and it tore the cap's edge to rags and made its skin restless; what the eye sees is enough. */
+    private static final float MOVES = Float.parseFloat(System.getProperty("matter.small.moves", "0"));
+    private static final float HAD = Float.parseFloat(System.getProperty("matter.small.had", "0")), STRAYS = Float.parseFloat(System.getProperty("matter.strays", ".9"));
     /** How fast the eddies of the matter turn in the mean, 1/s: {@link #LASTS} turns (radians) is how long a pattern goes with the gas. Read back whole once a second: a trial's way, it waits for the card. */
     private double turns, asked = -2;
     private static final int SIDE = 64, CELLS = 8;
     private final MatterEngine e; private final MatterGl.Program ride = MatterGl.program("ride"), stir = MatterGl.program("stir"), astray = MatterGl.program("astray");
-    private final int[] way, next; private final int psi, churn; final int moved; private final double[] part = {0, .5}; private final float[][] laid = {{.1f, .2f, .3f}, {.6f, .5f, .9f}}; private final Random luck = new Random(3);
+    private final int[] way, next; private final int psi, churn, own; private final double[] part = {0, .5}; private final float[][] laid = {{.1f, .2f, .3f}, {.6f, .5f, .9f}}; private final Random luck = new Random(3);
 
     Stir(MatterEngine e) {
         this.e = e; int p = MatterEngine.PAD, k = MatterPicture.NODES, f = MatterGl.RGBA16F; way = new int[2]; next = new int[2];
         for (int i = 0; i < 2; i++) { way[i] = MatterGl.volume(f, e.ax * k, e.ay * k, e.az * k, true); next[i] = MatterGl.volume(f, e.ax * k, e.ay * k, e.az * k, true); }
-        psi = MatterGl.volume(f, e.ax * p, e.ay * p, e.az * p, true); moved = MatterGl.volume(f, e.ax * p, e.ay * p, e.az * p, true);
+        psi = MOVES > 0 ? MatterGl.volume(f, e.ax * p, e.ay * p, e.az * p, true) : 0; own = MOVES > 0 ? MatterGl.volume(f, e.ax * p, e.ay * p, e.az * p, true) : 0;
         churn = e.picture.churn;
         constants();
     }
@@ -76,13 +78,14 @@ final class Stir {
     /** {@code n} new bricks of the bound list go on with what their parents carry. */
     void born(int n) { e.air(ride, 0); ride.i("BIRTH", 1); ride.i("OFS", 0); bind(way); MatterGl.run(n, 1, 1); MatterGl.barrier(); }
 
-    /** The motion that carries this step's matter: {@link #moved}. */
+    /** The motion that carries this step's matter: the gas's own, or with {@link #MOVES} theirs in it. */
     int step(float dt) {
         if (e.time > asked + 1) { double w = pace(); if (w > 0) { turns = Math.clamp(w, .02, 2); asked = e.time; } }
         float[] anew = new float[2]; for (int k = 0; k < 2; k++) { part[k] += dt * turns / LASTS; if (part[k] >= 1) { part[k] %= 1; anew[k] = 1; if (HAD > 0) System.out.printf(java.util.Locale.ROOT, "LAID %d at %.2f s, %.0f m, turn %.3f%n", k, e.time, cells, turns); wide[k] = (float) (WIDE * Math.pow(2, Math.rint(Math.log(cells) / Math.log(2)))); for (int i = 0; i < 3; i++) laid[k][i] = luck.nextFloat(); } }
         e.air(ride, dt); ride.i("BIRTH", 0); ride.f2("NEW", anew[0], anew[1]); ride.f("STRONG", STRONG); bind(next); e.over(ride, 1); for (int i = 0; i < 2; i++) { int t = way[i]; way[i] = next[i]; next[i] = t; }
-        e.air(stir, dt); bind(new int[]{psi, moved}); pattern(stir);
-        stir.i("WHAT", 0); MatterGl.write(0, psi, MatterGl.RGBA16F); e.over(stir, 27); stir.i("WHAT", 1); MatterGl.read(5, psi); MatterGl.write(0, moved, MatterGl.RGBA16F); e.over(stir, 27); return moved;
+        if (MOVES <= 0) return e.u;
+        e.air(stir, dt); bind(new int[]{psi, own}); pattern(stir);
+        stir.f("MOVES", MOVES); stir.i("WHAT", 0); MatterGl.write(0, psi, MatterGl.RGBA16F); e.over(stir, 27); stir.i("WHAT", 1); MatterGl.read(5, psi); MatterGl.write(0, own, MatterGl.RGBA16F); e.over(stir, 27); return own;
     }
 
     private void pattern(MatterGl.Program q) {
@@ -106,6 +109,9 @@ final class Stir {
         if (all > 0) cells = Math.exp(size / all); return all > 0 ? sum / all : 0;
     }
 
+    /** The motion that carried the matter last. */
+    int moved() { return MOVES > 0 ? own : e.u; }
+
     /** What the eddies are by level, for the log: bricks, their speed in cells that hold matter, mean and most, m/s. */
     String told() {
         FloatBuffer d = LabRead.volume(way[0]), m = LabRead.volume(e.m); int p = MatterEngine.PAD, k = MatterPicture.NODES, w = e.ax * p, h = e.ay * p; StringBuilder s = new StringBuilder(String.format(java.util.Locale.ROOT, "SMALL turn %.3f 1/s", turns));
@@ -118,7 +124,7 @@ final class Stir {
         return s.toString();
     }
 
-    void close() { MatterGl.free(way); MatterGl.free(next); MatterGl.free(psi, moved); }
+    void close() { MatterGl.free(way); MatterGl.free(next); if (MOVES > 0) MatterGl.free(psi, own); }
 
     /** A volume of the card, four numbers a place. */
     static final class LabRead {

@@ -338,7 +338,7 @@ public final class MatterPicture {
         e.air(coords, dt); coords.i("BIRTH", 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); 
         e.drawn(drawn, 0); coords.f("SINCE", (float) Math.max(Double.isNaN(to) ? dt : e.time + dt - to, dt));
         GL20C.glUniform4fv(coords.at("DRAWN"), drawn); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
-        coords.i("STIRS", e.stir == null ? 0 : 1); MatterGl.read(10, e.stir == null ? e.u : e.stir.moved);
+        coords.i("STIRS", e.stir == null || e.stir.moved() == e.u ? 0 : 1); MatterGl.read(10, e.stir == null ? e.u : e.stir.moved());
         bind(next); nodes(coords, e.total); grains.step(dt, waves);
         for (int k = 0; k < carried.length; k++) { int t = carried[k]; carried[k] = next[k]; next[k] = t; }
     }
@@ -517,7 +517,7 @@ public final class MatterPicture {
         look.use(); look.i("OFS", 0); look.i("HIGH", late); look.i("GREAT", e.great() ? 1 : 0); grownCaps(look, skins[1]); MatterGl.read(1, e.a); MatterGl.read(2, e.m); MatterGl.read(3, e.n); MatterGl.write(0, looks, MatterGl.RGBA16F); over(n * 27); MatterGl.mark("look");
         e.air(light, 0); pages(light); GL20C.glUniform3fv(light.at("SUN"), sun);
         light.i("HIGH", late); light.i("DARK", e.great() ? 1 : 0); light.i("WAS", Double.isNaN(from) ? late : late ^ 1);
-        MatterGl.read(0, e.stir == null ? e.u : e.stir.moved); MatterGl.read(1, e.a); MatterGl.read(2, looks);
+        MatterGl.read(0, e.stir == null ? e.u : e.stir.moved()); MatterGl.read(1, e.a); MatterGl.read(2, looks);
         MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
         MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow); MatterGl.read(11, e.m); MatterGl.read(5, carried[2]); GL20C.glUniform4fv(light.at("DRAWN"), drawn); hot(light); e.lobes(light); grownCaps(light, skins[1]);
         light.f("DAYLIT", day); light.i("LAMPS", lamps == null ? 0 : 1); if (lamps != null) { light.f("DAY", lamps.day); light.f3("EYE", lampsEye[0], lampsEye[1], lampsEye[2]); light.f4("OPENAT", lamps.x, lamps.y, lamps.z, 1); light.f3("OPENWRAP", lamps.wx, lamps.wy, lamps.wz); MatterGl.read(3, lamps.texture); }
