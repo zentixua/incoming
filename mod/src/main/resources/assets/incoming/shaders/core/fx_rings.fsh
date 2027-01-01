@@ -28,6 +28,7 @@ vec4 ringFrame(int i) {
 }
 
 // share of the engine's picture that is shown, 0: the frame has no matter
+uniform vec4 MatterEdge;    // matterPast
 float ringMatter() {
     return ringFrame(RINGS_MATTER).x;
 }
@@ -93,7 +94,7 @@ vec4 ringLaid(vec4 seen, inout vec3 glow, vec4 nuke, int ball, vec3 dir, float t
     if (shown > 0.0) {
         // what of the engine's picture stands behind the mist: the glowing body, if it is there
         float past = texelFetch(MatterSeen, ivec2(uv * vec2(textureSize(MatterSeen, 0))), 0).a;
-        vec4 front = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, balls, uv, t, min(end, 15600.0), matterPast(dir, end));
+        vec4 front = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, balls, uv, t, min(end, 15600.0), matterPast(MatterEdge, dir, end));
         open *= mix(1.0, clamp(past / max(front.a, 1e-3), 0.0, 1.0), shown);
         // toward a glowing body mist takes away only what it throws aside and back
         tau *= 1.0 - RINGS_FORWARD_SHARE * ringBefore(ball, dir, t) * shown * clamp(1.0 - past / max(front.a, 1e-3), 0.0, 1.0);

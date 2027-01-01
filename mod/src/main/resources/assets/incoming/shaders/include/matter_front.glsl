@@ -29,10 +29,9 @@ float keptBefore(float v, float w, float p) {
 // another colour than the dust round it, and stood in it as a pale column cut off where the clouds ended.
 // The fog that closes the edge of the drawn land (SceneDepth.edge): start, end (0: none), 1 for a cylinder. The picture goes on behind land it hides, by the share it hides (the engine's reach.glsl and composite.csh): counted
 // up to the land alone, all of the smoke beyond would stand before whatever is on this side of it.
-uniform vec4 MatterEdge;
-float matterPast(vec3 way, float world) {
+float matterPast(vec4 edge, vec3 way, float world) {
     vec3 at = way * world;
-    return MatterEdge.y > 0.0 ? smoothstep(MatterEdge.x, MatterEdge.y, MatterEdge.z > 0.5 ? max(length(at.xz), abs(at.y)) : length(at)) : 0.0;
+    return edge.y > 0.0 ? smoothstep(edge.x, edge.y, edge.z > 0.5 ? max(length(at.xz), abs(at.y)) : length(at)) : 0.0;
 }
 // past: that share, of what stands at world.
 vec4 matterFrontSeen(sampler3D front, sampler2D picture, sampler2D others, vec4 clouds, vec2 uv, float len, float world, float past) {

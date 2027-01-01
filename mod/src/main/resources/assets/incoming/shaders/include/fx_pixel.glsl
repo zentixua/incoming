@@ -47,6 +47,7 @@ uniform sampler3D MatterFront;
 uniform sampler2D MatterSeen;   // the matter as the frame shows it
 uniform sampler2D MatterOthers; // and its light where other clouds stand among it
 uniform float MatterFrontOn;
+uniform vec4 MatterEdge;    // matterPast
 
 in vec2 texCoord0;
 in vec4 vertexColor;
@@ -271,7 +272,7 @@ void layerPixel(vec2 dx, vec2 dy, bool isTube, vec4 tex, vec3 placeAt, float vie
         vec4 matter = vec4(0.0);
         if (FxScene > 0.5) {
             float world = pallScene(texture(Sampler1, frag / ScreenSize).r) * eyeWay / max(viewAt, 1e-3);
-            matter = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, clouds, frag / ScreenSize, eyeWay, min(world, 15600.0), matterPast(placeAt / max(eyeWay, 1e-3), world));
+            matter = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, clouds, frag / ScreenSize, eyeWay, min(world, 15600.0), matterPast(MatterEdge, placeAt / max(eyeWay, 1e-3), world));
         } else {
             matter = matterFront(MatterFront, frag / ScreenSize, eyeWay);
         }
