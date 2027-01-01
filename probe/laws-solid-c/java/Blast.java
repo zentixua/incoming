@@ -173,11 +173,26 @@ final class Blast {
                 }
                 double volume = cells.size(), vents = out + doors.size() + panes, p = Math.min(2.25e6 * Math.pow(has[id] / volume, .72), .4 * 15e6 * has[id] / volume);
                 double lasts = Math.min(.3, volume / (.6 * 340 * Math.max(.5, vents))), im = p * lasts;
+                java.util.TreeSet<Integer> went = new java.util.TreeSet<>();
                 for (int at : cells) {
                     int x = at % w, z = at / w % d, y = at / w / d;
                     for (int s = 0; s < 6; s++) {
                         int i = b.at(x + DX[s] + x0, y + DY[s] + y0, z + DZ[s] + z0);
-                        if (i >= 0 && solid[q(x + DX[s], y + DY[s], z + DZ[s])]) hit(b, i, s, p, im, Break.press(c, x + DX[s] + x0, y + DY[s] + y0, z + DZ[s] + z0, p, im, s));
+                        if (i < 0 || !solid[q(x + DX[s], y + DY[s], z + DZ[s])]) continue;
+                        if (hit(b, i, s, p, im, Break.press(c, x + DX[s] + x0, y + DY[s] + y0, z + DZ[s] + z0, p, im, s))) went.add(q(x + DX[s], y + DY[s], z + DZ[s]));
+                    }
+                }
+                // what the plates that went have laid bare, a post in a corner, is pressed on for as long as the gas takes to leave by all that is open now
+                double then = p * Math.min(lasts, volume / (.6 * 340 * Math.max(.5, vents + went.size())));
+                // and by itself, without them
+                Cells bare = (ux, uy, uz) -> in(ux - x0, uy - y0, uz - z0) && went.contains(q(ux - x0, uy - y0, uz - z0)) ? Stuff.AIR : c.at(ux, uy, uz);
+                for (int at : went) {
+                    int x = at % w, z = at / w % d, y = at / w / d;
+                    for (int s = 0; s < 6; s++) {
+                        int nx = x + DX[s], ny = y + DY[s], nz = z + DZ[s];
+                        if (!in(nx, ny, nz) || !solid[q(nx, ny, nz)] || went.contains(q(nx, ny, nz))) continue;
+                        int i = b.at(nx + x0, ny + y0, nz + z0);
+                        if (i >= 0) hit(b, i, s, p, then, Break.press(bare, nx + x0, ny + y0, nz + z0, p, then, s));
                     }
                 }
                 for (int e : doors) {
