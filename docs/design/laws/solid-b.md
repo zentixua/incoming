@@ -3,21 +3,21 @@
 **Русский итог для Артёма, десять строк.**
 1. Есть закон, по которому ясно, что в доме стоит и что падает: стоит то, чему есть как донести свой вес до земли.
 2. Одинаковый взрыв даёт одинаковую руину, как ни поверни, ни отрази и ни перенеси дом: во всех последних проверках совпало всё.
-3. Результат не зависит от настроек расчёта: их меняли в сто раз, не сдвинулся ни один блок.
+3. Точность расчёта меняли в сто раз, и не сдвинулся ни один блок. Но у самого предела, при одном заряде в кирпичном доме, более тонкий счёт дал другую руину.
 4. Больше заряд, больше разрушений почти всегда. Но не всегда: купол потерял 279 блоков, а при чуть большем заряде 147. Это свойство самого закона.
 5. Один килограмм в деревянном доме вскрывает комнату, дальняя половина стоит; в кирпичном доме вылетают только стёкла.
 6. Один выбитый блок не роняет ни лестницу, ни «невозможную» постройку. Отрезанное падает, в воздухе ничего не висит.
 7. Направление важно: стена с рёбрами держит в 12 раз больше, крыша с подкосами вдвое.
 8. Из 38 ожиданий, записанных заранее, сбылись 30 при полной прочности и 36 при половинной.
-9. Медленно: дом считается до полусекунды, большое падение секунды, девятиэтажка полминуты. Сегодняшний расчёт быстрее в десятки и сотни раз.
+9. Медленно: «дом стоит» считается обычно до полусекунды, большое падение от секунды до минуты, девятиэтажка полминуты. Сегодняшний расчёт быстрее в десятки и сотни раз.
 10. Вывод: как мерило правды закон хорош, в игру вместо сегодняшнего его ставить рано.
 
 Everything is in-game: blocks, buildings of blocks, charges of the game. Labels: **P** proven (repeat by the program named, or a source), **R** reasoned, **G** guess. Programs and their output: `probe/laws-solid-b`, `README.md` there.
 
 ## 1. Verdict
-**The road holds in part.** One convex question gives one answer, free of order, turning and the solver's settings; direction counts; what stood stands; what is cut off falls. **Two demands are not met** (and the mark T2 is passed in its lines on the step, not in all):
+**The road holds in part.** One convex question gives one answer, free of order, turning and the solver's settings (near its limit one brick house still changed when the law's own small numbers were halved, section 5); direction counts; what stood stands; what is cut off falls. **Two demands are not met** (and the mark T2 is passed in its lines on the step, not in all):
 - *Monotone by construction.* What is proven to grow with the cause is the load that cannot be borne, not the number of blocks. A referee's dome loses 279 blocks at one charge and 147 at a charge 16 % greater. Making each charge include the ruins of all smaller ones cures it and costs a run for each rung.
-- *Time.* A house takes up to half a second and not a few ticks; nine storeys take half a minute.
+- *Time.* That a house stands takes up to half a second as a rule and not a few ticks; large falls take from one second to nearly a minute, nine storeys half a minute.
 
 I would keep it as the yardstick against which a fast law is judged, and not put it into the game as it is.
 
@@ -31,7 +31,7 @@ I would keep it as the yardstick against which a fast law is judged, and not put
 | Limit analysis, [Drucker, Prager and Greenberg 1952](https://www.ams.org/qam/1952-09-04/S0033-569X-1952-45573-2/) | a body stands if any field of forces within its limits is in balance with the loads; more material or strength never lowers what it bears ([the theorems](https://en.wikipedia.org/wiki/Plastic_limit_theorems)) | the law itself, and why it is monotone |
 | Rigid blocks with limited joints, [Portioli and others 2014, in this list](https://arxiv.org/pdf/2106.12982) | the same as cone programs, for real masonry | that it is ordinary practice |
 | Sequentially linear analysis, [Delft](https://repository.tudelft.nl/file/File_8e38d513-74aa-43db-9938-014aa7fa61cb?preview=1) | the worst joint is weakened, all is solved again, and so on | not taken: the order of events decides, which is the fault to be cured |
-| Loss of a column, [UFC 4-023-03](https://www.wbdg.org/FFC/DOD/UFC/ufc_4_023_03_2009_c4.pdf) | the building without it must carry twice its loads at rest, for the suddenness | half the strength (section 5) |
+| Loss of a column, [UFC 4-023-03](https://www.wbdg.org/FFC/DOD/UFC/ufc_4_023_03_2009_c4.pdf) | the building without it must carry twice its loads at rest, for the suddenness (GSA 2003, as an appendix there quotes it; today's value was not checked) | half the strength (section 5) |
 
 ## 3. The law
 Blocks are rigid. The joint of two blocks bears pull, push, shear, bending and twisting, each up to a limit. Under every block hangs a net which takes the block's load once it has given way by one unit.
