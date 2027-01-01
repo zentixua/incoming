@@ -14,22 +14,44 @@ import org.lwjgl.opengl.GL20C;
  */
 final class Stir {
     static final float STRONG = Float.parseFloat(System.getProperty("matter.small", "0"));
-    /** So long a pattern goes with the gas before it is laid anew, s: about until the gas has drawn it out by itself. Nobody sees it, for it is a motion and not a picture. */
-    private static final double LASTS = Double.parseDouble(System.getProperty("matter.small.lasts", "8"));
+    /** So many radians the eddies turn in the mean before a pattern is laid anew: about until the gas has drawn it out by itself. */
+    private static final double LASTS = Double.parseDouble(System.getProperty("matter.small.lasts", "1"));
+    private static final float HAD = Float.parseFloat(System.getProperty("matter.small.had", "0")), STRAYS = Float.parseFloat(System.getProperty("matter.strays", "1.1"));
+    /** How fast the eddies of the matter turn in the mean, 1/s: {@link #LASTS} turns (radians) is how long a pattern goes with the gas. Read back whole once a second: a trial's way, it waits for the card. */
+    private double turns = .5, asked;
     private static final int SIDE = 64, CELLS = 8;
-    private final MatterEngine e; private final MatterGl.Program ride = MatterGl.program("ride"), stir = MatterGl.program("stir");
+    private final MatterEngine e; private final MatterGl.Program ride = MatterGl.program("ride"), stir = MatterGl.program("stir"), astray = MatterGl.program("astray");
     private final int[] way, next; private final int psi, churn; final int moved; private final double[] part = {0, .5}; private final float[][] laid = {{.1f, .2f, .3f}, {.6f, .5f, .9f}}; private final Random luck = new Random(3);
 
     Stir(MatterEngine e) {
         this.e = e; int p = MatterEngine.PAD, k = MatterPicture.NODES, f = MatterGl.RGBA16F; way = new int[2]; next = new int[2];
         for (int i = 0; i < 2; i++) { way[i] = MatterGl.volume(f, e.ax * k, e.ay * k, e.az * k, true); next[i] = MatterGl.volume(f, e.ax * k, e.ay * k, e.az * k, true); }
         psi = MatterGl.volume(f, e.ax * p, e.ay * p, e.az * p, true); moved = MatterGl.volume(f, e.ax * p, e.ay * p, e.az * p, true);
-        churn = MatterGl.volume(f, SIDE, SIDE, SIDE, true); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, churn); for (int w : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, w, GL11C.GL_REPEAT);
-        GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, SIDE, SIDE, SIDE, GL11C.GL_RGBA, GL11C.GL_FLOAT, churned());
+        churn = e.picture.churn;
         constants();
     }
 
-    void constants() { e.pictured(ride); e.pictured(stir); }
+    void constants() { e.pictured(ride); e.pictured(stir); e.pictured(astray); }
+
+    /** The drawn pattern: {@link #churned} with waves half, a quarter and an eighth as wide, each of which takes the smoke as much less far as it is narrower. */
+    static int frayed() {
+        int n = 2 * SIDE; FloatBuffer one = churned(), to = BufferUtils.createFloatBuffer(4 * n * n * n);
+        for (int z = 0; z < n; z++) for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) for (int c = 0; c < 4; c++) { double v = 0; for (int o = 0; o < 4; o++) v += read(one, (x + .5) * .5 * (1 << o) + 17.3 * o, (y + .5) * .5 * (1 << o) + 5.1 * o, (z + .5) * .5 * (1 << o) + 41.7 * o, c) / Math.pow(1 << o, FRAYS); to.put(4 * (x + n * (y + n * z)) + c, (float) v); }
+        int t = MatterGl.volume(MatterGl.RGBA16F, n, n, n, true); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, t); for (int w : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, w, GL11C.GL_REPEAT);
+        GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, n, n, n, GL11C.GL_RGBA, GL11C.GL_FLOAT, to); return t;
+    }
+    private static final double FRAYS = Double.parseDouble(System.getProperty("matter.small.frays", "1.17"));
+    private static double read(FloatBuffer f, double x, double y, double z, int c) {
+        x -= .5; y -= .5; z -= .5; int i = (int) Math.floor(x), j = (int) Math.floor(y), k = (int) Math.floor(z); double a = x - i, b = y - j, d = z - k, v = 0;
+        for (int q = 0; q < 8; q++) v += ((q & 1) == 0 ? 1 - a : a) * ((q & 2) == 0 ? 1 - b : b) * ((q & 4) == 0 ? 1 - d : d) * f.get(4 * (Math.floorMod(i + (q & 1), SIDE) + SIDE * (Math.floorMod(j + (q >> 1 & 1), SIDE) + SIDE * Math.floorMod(k + (q >> 2), SIDE))) + c); return v;
+    }
+
+    /** {@link #churned} on the card. */
+    static int churn() {
+        int f = MatterGl.RGBA16F, churn = MatterGl.volume(f, SIDE, SIDE, SIDE, true); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, churn); for (int w : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, w, GL11C.GL_REPEAT);
+        GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, SIDE, SIDE, SIDE, GL11C.GL_RGBA, GL11C.GL_FLOAT, churned());
+        return churn;
+    }
 
     /** Gradient noise of three numbers, {@link #CELLS} cells across, whose curl by a fifth of the tile is 1 in the mean. */
     static FloatBuffer churned() {
@@ -56,16 +78,36 @@ final class Stir {
 
     /** The motion that carries this step's matter: {@link #moved}. */
     int step(float dt) {
-        float[] anew = new float[2]; for (int k = 0; k < 2; k++) { part[k] += dt / LASTS; if (part[k] >= 1) { part[k] %= 1; anew[k] = 1; for (int i = 0; i < 3; i++) laid[k][i] = luck.nextFloat(); } }
+        if (e.time > asked + 1) { asked = e.time; double w = pace(); if (w > 0) turns = Math.clamp(w, .02, 2); }
+        float[] anew = new float[2]; for (int k = 0; k < 2; k++) { part[k] += dt * turns / LASTS; if (part[k] >= 1) { part[k] %= 1; anew[k] = 1; if (HAD > 0) System.out.printf(java.util.Locale.ROOT, "LAID %d at %.2f s, %.0f m, turn %.3f%n", k, e.time, cells, turns); wide[k] = (float) (WIDE * Math.pow(2, Math.rint(Math.log(cells) / Math.log(2)))); for (int i = 0; i < 3; i++) laid[k][i] = luck.nextFloat(); } }
         e.air(ride, dt); ride.i("BIRTH", 0); ride.f2("NEW", anew[0], anew[1]); ride.f("STRONG", STRONG); bind(next); e.over(ride, 1); for (int i = 0; i < 2; i++) { int t = way[i]; way[i] = next[i]; next[i] = t; }
-        e.air(stir, dt); bind(new int[]{psi, moved}); MatterGl.read(4, churn); stir.f2("PART", (float) Math.sin(Math.PI * part[0]), (float) Math.sin(Math.PI * part[1]));
-        GL20C.glUniform3fv(stir.at("LAID_"), new float[]{laid[0][0], laid[0][1], laid[0][2], laid[1][0], laid[1][1], laid[1][2]});
+        e.air(stir, dt); bind(new int[]{psi, moved}); pattern(stir);
         stir.i("WHAT", 0); MatterGl.write(0, psi, MatterGl.RGBA16F); e.over(stir, 27); stir.i("WHAT", 1); MatterGl.read(5, psi); MatterGl.write(0, moved, MatterGl.RGBA16F); e.over(stir, 27); return moved;
+    }
+
+    private void pattern(MatterGl.Program q) {
+        MatterGl.read(4, e.picture.churn); q.f2("PART", (float) Math.sin(Math.PI * part[0]), (float) Math.sin(Math.PI * part[1]));
+        GL20C.glUniform3fv(q.at("LAID_"), new float[]{laid[0][0], laid[0][1], laid[0][2], laid[1][0], laid[1][1], laid[1][2]});
+    }
+
+    /** What the march needs of the solution just lit ({@code astray.csh}). */
+    void stray(int strays, int high) { astray.use(); MatterGl.read(2, way[0]); MatterGl.read(3, way[1]); astray.i("HIGH", high); astray.f("HAD", HAD); MatterGl.write(0, strays, MatterGl.RGBA16F); e.over(astray, 1); }
+
+    /** The same for the march's program: each pattern's waves are {@link #WIDE} of the matter's cells, as they were when it was laid. */
+    void seen(MatterGl.Program q) { GL20C.glUniform4fv(q.at("LAIDS"), new float[]{laid[0][0], laid[0][1], laid[0][2], 1 / (5 * wide[0]), laid[1][0], laid[1][1], laid[1][2], 1 / (5 * wide[1])}); q.f2("PARTS_", STRAYS * wide[0] * (float) Math.sin(Math.PI * part[0]), STRAYS * wide[1] * (float) Math.sin(Math.PI * part[1])); }
+    private static final float WIDE = Float.parseFloat(System.getProperty("matter.small.wide", "4")); private final float[] wide = {256, 256}; private double cells = 64;
+
+    private double pace() {
+        FloatBuffer d = LabRead.volume(way[0]), m = LabRead.volume(e.m); int p = MatterEngine.PAD, k = MatterPicture.NODES, w = e.ax * p, h = e.ay * p; double sum = 0, all = 0, size = 0;
+        for (Brick b : e.grid.at) if (b != null && MatterGrid.ACROSS[b.level] >= 16) for (int z = 1; z < 9; z++) for (int y = 1; y < 9; y++) for (int x = 1; x < 9; x++) {
+            int sx = b.slot % e.ax, sy = b.slot / e.ax % e.ay, sz = b.slot / (e.ax * e.ay); float v = d.get(4 * (((sz * k + z) * e.ay * k + sy * k + y) * e.ax * k + sx * k + x) + 3), load = 0; int i = 4 * (((sz * p + 2 * z - 1) * h + sy * p + 2 * y - 1) * w + sx * p + 2 * x - 1); for (int c = 0; c < 3; c++) load += m.get(i + c);
+            float a = MatterGrid.ACROSS[b.level]; if (load * a < 1) continue; double r = (double) a * a * MatterGrid.UP[b.level]; sum += r * 6.2832 * v / (8 * a); all += r; size += r * Math.log(a); }
+        if (all > 0) cells = Math.exp(size / all); return all > 0 ? sum / all : 0;
     }
 
     /** What the eddies are by level, for the log: bricks, their speed in cells that hold matter, mean and most, m/s. */
     String told() {
-        FloatBuffer d = LabRead.volume(way[0]), m = LabRead.volume(e.m); int p = MatterEngine.PAD, k = MatterPicture.NODES, w = e.ax * p, h = e.ay * p; StringBuilder s = new StringBuilder("SMALL");
+        FloatBuffer d = LabRead.volume(way[0]), m = LabRead.volume(e.m); int p = MatterEngine.PAD, k = MatterPicture.NODES, w = e.ax * p, h = e.ay * p; StringBuilder s = new StringBuilder(String.format(java.util.Locale.ROOT, "SMALL turn %.3f 1/s", turns));
         for (int l = 0; l < e.grid.deep; l++) {
             double sum = 0, all = 0, most = 0; for (Brick b : e.grid.levels.get(l)) for (int z = 1; z < 9; z++) for (int y = 1; y < 9; y++) for (int x = 1; x < 9; x++) {
                 int sx = b.slot % e.ax, sy = b.slot / e.ax % e.ay, sz = b.slot / (e.ax * e.ay); float v = d.get(4 * (((sz * k + z) * e.ay * k + sy * k + y) * e.ax * k + sx * k + x) + 3), load = 0; int i = 4 * (((sz * p + 2 * z - 1) * h + sy * p + 2 * y - 1) * w + sx * p + 2 * x - 1); for (int c = 0; c < 3; c++) load += m.get(i + c);
@@ -75,7 +117,7 @@ final class Stir {
         return s.toString();
     }
 
-    void close() { MatterGl.free(way); MatterGl.free(next); MatterGl.free(psi, moved, churn); }
+    void close() { MatterGl.free(way); MatterGl.free(next); MatterGl.free(psi, moved); }
 
     /** A volume of the card, four numbers a place. */
     static final class LabRead {

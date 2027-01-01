@@ -24,7 +24,7 @@ void main() {
     if (BIRTH == 1) { b = br[bi].par; p = upf(bi, p); vec4 a0 = vec4(0), a1 = vec4(0); if (b >= 0 && locate(b, p)) { a0 = textureLod(D0, nodeAt(b, p), 0.); a1 = textureLod(D1, nodeAt(b, p), 0.); } imageStore(O0, to, a0); imageStore(O1, to, a1); return; }
     vec3 v = velAt(U, bi, c), w = velAt(U, bi, c - clamp(.5 * DT * v / h, -7., 7.)) * DT; p -= clamp(w / h, -14., 14.);
     vec4 a0 = vec4(0), a1 = vec4(0); if (locate(b, p)) { a0 = textureLod(D0, nodeAt(b, p), 0.); a1 = textureLod(D1, nodeAt(b, p), 0.); }
-    float now = STRONG * band(bi, c); a0.w = now; a1.w += DT * now / (REF * h.x) * 6.2832 / 4.;
+    float now = STRONG * band(bi, c); a0.w = now; a1.w += DT * now / (REF * h.x) * 6.2832;
     a0.xyz = NEW.x > 0. ? vec3(0) : a0.xyz + w; a1.xyz = NEW.y > 0. ? vec3(0) : a1.xyz + w;
     imageStore(O0, to, a0); imageStore(O1, to, a1);
 }

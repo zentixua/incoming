@@ -111,6 +111,14 @@ const float HELD = 8.;
 const float ROUND = 1., TURNED = .9, NEAR_ = .3, DEEP = .4, CREASE = 5., DIM = 1.5;
 // A slope has no size, so by it a small knob takes as much light and shade as a great one, and the face was one even field of them, the "brain", whatever the gas did under it. The gas's own lobes are lit by the nodes (light.csh, `faced`), and
 // there a GRAIN is left of the knobs' light (est., by the sizes of light and shade on film of Plumbbob): on a cap whose fire is out (EASE). The burning ball and the stem keep all of it.
+#if defined(VAST) && !defined(FRONT)
+layout(binding = 11) uniform sampler3D STRAY;                   // astray.csh
+layout(binding = 15) uniform sampler3D CHURN;                   // the pattern (Stir.churned)
+uniform vec4 LAIDS[2]; uniform vec2 PARTS_;   // where in the tile each pattern is laid, and one over the tile, m; how far each takes the smoke, m
+#define STRAYED true
+#else
+#define STRAYED false
+#endif
 #ifndef GRAIN
 #define GRAIN .2
 #endif
@@ -214,6 +222,12 @@ float hard() { return 1.; }                     // by night no such patches are 
 #else
 uniform float HARD; float hard() { return HARD; }
 #endif
+#endif
+#if defined(VAST) && !defined(FRONT)
+// The eddies too small for the cells as the eye sees them: the cells' matter is read where they have taken it from, in billows of four cells and down, so a skin does not go up in the steps of its cells. The same eddies move the matter itself by what the cells can hold of them (stir.csh).
+vec3 astray(vec3 x, vec3 lc) {
+    vec3 by = vec3(0); for (int k = 0; k < 2; k++) { vec4 w = textureLod(STRAY, vec3(lc.xy, .5 * (lc.z + float(k))), 0.); by += PARTS_[k] * w.w * textureLod(CHURN, (x - w.xyz) * LAIDS[k].w + LAIDS[k].xyz, 0.).xyz; } READ(4); return x + by;
+}
 #endif
 // How far the lumps in cells so wide are those of a cloud kilometres high: in a young one from cells half as large on. It begins in cells of 16 m, and drawn as small smoke until they grew it changed its whole skin
 // within a second (11 kt at 9 s), and was a fur before. Beside it the dust of a wave is small smoke: by the great lumps it lay in long smooth smears.
@@ -438,8 +452,12 @@ void main() {
 #endif
             if (empty_) { TICK(clear); s += max(room * acrossOf(d, l), most) - st; continue; }
             bool apart, far_; vec4 a; {
-                vec3 x = held - fl.xyz * age, c = cellsOf(h, x);
-                if (age != 0.) {                                // between two solutions the matter goes with its velocity: on from the first, back from the second
+                vec3 x = held - fl.xyz * age;
+#if defined(VAST) && !defined(FRONT)
+                x = astray(x, lc);       // to where the eddies too small for the cells have taken it from
+#endif
+                vec3 c = cellsOf(h, x);
+                if (age != 0. || STRAYED) {                     // between two solutions the matter goes with its velocity: on from the first, back from the second
                     if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); as_ = false; }
                     if (as_) lc -= fl.xyz * age / CELL[br[n_].org.w] * .5 * NODES; else lc = (nodeOf(h, high) + c * .5) * NODES;
                 }
