@@ -18,7 +18,7 @@ import java.util.Map;
 /**
  * What of an explosion's smoke and dust gets out of a cave, a house or a tunnel, kg by the engine's own sums: with all shut nothing may, with an opening what goes through it.
  * {@code place=cave|house|tunnel|stairs}, {@code rock=} blocks over or round it, {@code size=} of the room, {@code hole=} its opening (0: shut), {@code tnt=} blocks of it, {@code coarse=} how many times wider
- * the cells are than the setting's, as in crowded air, {@code eye=} m off, {@code shift=} where it stands among the bricks, {@code deep=} how far the ground stands off whole coarse cells, {@code end=}, {@code fire=} W of a fire in place of the blast, {@code crowd=} old clouds in the air before it; {@code limit=} share of all matter that may be outside, {@code keeps=} of its soot that must be inside; {@code most=} m/s and {@code miss=} share of the soot that no reading knows of: fails past them, and always where a cell holds no number.
+ * the cells are than the setting's, as in crowded air, {@code eye=} m off, {@code shift=} where it stands among the bricks, {@code deep=} how far the ground stands off whole coarse cells, {@code end=}, {@code fire=} W of a fire in place of the blast, {@code crowd=} old clouds in the air before it; {@code limit=} share of all matter that may be outside, {@code keeps=} of its soot that must be inside; {@code opens=s:blocks} a hole in its roof and {@code blown=s:m} the blast's own round it at that second, {@code last=} steps later each coarser level hears of it, every other brick of one as much later again; {@code tell=1} the account and the air of every step, {@code balance=n} what each pass and the n worst bricks made; {@code most=} m/s and {@code miss=} share of the soot that no reading knows of: fails past them, and always where a cell holds no number.
  */
 final class LabWalls {
     private LabWalls() {}
@@ -68,12 +68,19 @@ final class LabWalls {
         if (set.containsKey("away")) { String[] p = set.get("away").split(":"); play.at(Double.parseDouble(p[0]), () -> play.eye = new Vec3(shift, g + 3, shift - Double.parseDouble(p[1]))); }
         if (set.containsKey("back")) play.at(Double.parseDouble(set.get("back")), () -> play.eye = new Vec3(shift, g + 3, shift - eye));
         if (set.containsKey("opens")) { String[] p = set.get("opens").split(":"); int n = Integer.parseInt(p[1]); play.at(Double.parseDouble(p[0]), () -> { w.box(x0 + (size - n) / 2, floor + high, z0 + (size - n) / 2, x0 + (size + n) / 2, floor + high + rock, z0 + (size + n) / 2, 0); w.changed(2); lab.upload(); }); }
-        w.late = i(set, "late", 0);
+        // blown=s:radius: the blast's own hole, round the charge, all at once
+        if (set.containsKey("blown")) { String[] p = set.get("blown").split(":"); int n = Integer.parseInt(p[1]); play.at(Double.parseDouble(p[0]), () -> {
+            for (int a = -n; a <= n; a++) for (int c = -n; c <= n; c++) { int up = (int) Math.sqrt(Math.max(n * n - a * a - c * c, -1)); if (a * a + c * c <= n * n) w.box((int) at.x + a, Math.max((int) at.y - up, -60), (int) at.z + c, (int) at.x + a + 1, Math.min((int) at.y + up + 1, 32), (int) at.z + c + 1, 0); }
+            w.changed(2); lab.upload(); }); }
+        boolean tell = i(set, "tell", 0) > 0; Balance balance = set.containsKey("balance") ? new Balance(e) : null;
+        w.late = i(set, "late", 0); int after = i(set, "last", 0); if (after > 0) w.hears = b -> after * (b.get(0) + (b.get(1) + b.get(2) + b.get(3) & 1));
         play.begin(0, 0, 0); double worst = 0, all = 0, soot = 0; float next = 0; long broken = 0; double fast = 0; String[] shots = set.getOrDefault("shots", "").isEmpty() ? new String[0] : set.get("shots").split(","); int shot = 0;
         System.out.printf(Locale.ROOT, "walls %s rock=%d size=%d hole=%d tnt=%d coarse=%.0f eye=%.0f deep=%d: %d of %d ways end at a wall%n", place, rock, size, hole, tnt, coarse, eye, g, walls, MatterBlocks.WAYS);
         int sky = place.equals("house") ? Integer.MIN_VALUE : g; int[] in = {x0 - rock, z0 - rock, x0 + size + rock, z0 + size + rock, g + high + rock};
         while (play.time() < first + end - 1e-3) {
             if (play.step() == 0) break; float t = (float) (play.time() - first); broken = Math.max(broken, e.broken); fast = Math.max(fast, e.topSpeed);
+            if (balance != null) balance.print(String.format(Locale.ROOT, "  t=%.2f", t), i(set, "balance", 3));
+            if (tell) System.out.printf(Locale.ROOT, "  tell t=%.3f born %.0f missing %.0f (%.2f %%) dust %.2f %%, air %.0f m/s, divergence %.1f, parts %d, tight %.2f, bricks %s%n", t, e.given, e.missing(0) * e.given, 100 * e.missing(0), 100 * e.missing(1), e.topSpeed, e.worstDivergence, e.inParts, e.tight(), java.util.Arrays.toString(e.bricksByLevel()));
             boolean log = WHERE || t >= next - 1e-3; if (log) {
                 next = t < 0 ? 0 : t + (t < 1 ? .1f : .5f); double[] s = held(e, w, sky, in); soot = s[3]; all = Math.max(all, s[0] + s[1] + s[3] + s[4]); worst = Math.max(worst, s[0] + s[1]);
                 System.out.printf(Locale.ROOT, "  t=%.2f outside soot %.3g dust %.3g, in the rock %.3g, inside soot %.3g dust %.3g; given soot %.4g dust %.4g raised %.4g; outside cells to level %.0f, inside %.0f; bricks %s tight %.2f%n", t, s[0], s[1], s[2], s[3], s[4], e.given, e.dust, e.raised, s[5], s[6], java.util.Arrays.toString(e.bricksByLevel()), e.tight());

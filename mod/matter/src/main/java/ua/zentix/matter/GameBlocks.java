@@ -311,6 +311,12 @@ final class GameBlocks implements WorldBlocks {
     }
 
     @Override
+    public boolean heard(int l, int bx, int by, int bz) {
+        if (broad(l)) return true;
+        GasBricks.Brick b = bricks.get(l, bx + shift(originX, l), by, bz + shift(originZ, l)); return b == null || b.cells() == null || !bricks.behind(b) && !read.contains(b);
+    }
+
+    @Override
     public void release(int l, int bx, int by, int bz) { if (!broad(l)) bricks.release(l, bx + shift(originX, l), by, bz + shift(originZ, l)); }
 
     /** The block there is known and lets gas through. */
