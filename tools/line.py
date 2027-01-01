@@ -51,7 +51,7 @@ class Line(soak.Soak):
         p.write_text(p.read_text() + f"\nlevel-type=minecraft\\:flat\ngenerator-settings={GROUND}\n")
         # up to 1 Mt; a new server allows 100 kt
         (soak.SERVER / "defaultconfigs").mkdir(exist_ok=True)
-        (soak.SERVER / "defaultconfigs/incoming-server.toml").write_text("[nuclear]\nmax_yield = 1000\n")
+        (soak.SERVER / "defaultconfigs/incoming-server.toml").write_text("[nuclear]\nmax_yield = 1000\n" + (f'wave_speed = {self.line.wave}\n[scale]\nscale_preset = "CUSTOM"\n' if self.line.wave else ""))
 
     def shape(self, who):
         """The rate of each slow player's line on what the server sends to that client's port."""
@@ -235,6 +235,7 @@ if __name__ == "__main__":
     ap.add_argument("takes", nargs="*", type=take, default=[take("15/near,far,near:10"), take("15/near:2,far:2,near:10")])
     ap.add_argument("--flight", action="store_true", help="a missile's flight before the burst (the numbers begin at the launch); else the burst comes at once")
     ap.add_argument("--far-picture", action="store_true", help="when the far pictures show the ruins")
+    ap.add_argument("--wave", type=float, help="the wave's speed far away (wave_speed of the settings, 0.15 to 1): a slow one leaves a small machine the time a large one needs less of")
     ap.add_argument("--diag", action="store_true", help="the windows of the far and the whole chunks, line by line, in the server's log (LODDIAG)")
     ap.add_argument("--lss", action="store_true", help="LOD Server Support on both sides: the clients' logs then compare the targeting map with the far picture")
     ap.add_argument("--plain", action="store_true", help="the last player has no Voxy: with --lss its log says how many houses of the city still stand on its targeting map")
