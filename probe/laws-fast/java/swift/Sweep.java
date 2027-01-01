@@ -634,7 +634,13 @@ public final class Sweep {
                 spread(faces[k], faces[k].v, (float) (SPREAD_PEAK * len / s));
                 if (!peakOnly) spread(faces[k], faces[k].w, (float) (SPREAD_IMPULSE * len / s));
             }
-            all(there * parts, (w, k) -> { Face f = faces[list[k / parts]]; int p = k % parts; finish(w, f, m, out, core, breaks, f.nc * p / parts, f.nc * (p + 1) / parts); }, out);
+            // side after side: at its corners one looks at a cell of the next in this very shell, and whether that is worked yet is part of the answer. Below and above nobody looks at the other
+            for (int k = 0; k < 5; k++) {
+                Face f = faces[k], g = k == 4 ? faces[5] : f;
+                if (!f.there && !g.there) continue;
+                int many = f.there && g.there && f != g ? 2 * parts : parts;
+                all(many, (w, q) -> { Face h = many > parts ? q < parts ? f : g : f.there ? f : g; int p = q % parts; finish(w, h, m, out, core, breaks, h.nc * p / parts, h.nc * (p + 1) / parts); }, out);
+            }
         }
 
         // the ring of a shell, all round: which side and column each place is, how well it trades with the next

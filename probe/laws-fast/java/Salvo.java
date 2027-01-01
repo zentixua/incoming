@@ -16,11 +16,11 @@ final class Salvo {
         Solid.strength = Double.parseDouble(System.getProperty("strength", ".4"));
         double kg = Double.parseDouble(a[0]), px = Double.parseDouble(a[2]), pz = Double.parseDouble(a[3]);
         int many = Integer.parseInt(a[1]), threads = Integer.parseInt(a[4]);
-        Ward w = new Ward(200, 24, 0, 1, 319);
+        Ward w = new Ward(Integer.getInteger("half", 200), 24, 0, 1, 319);
         for (Ward.House h : w.houses) Rest.know(h);
         run(w, kg, Math.min(many, 24), px, pz, 4, "doubt", 9);
         run(w, kg, Math.min(many, 24), px, pz, 4, "doubt", 8);
-        for (int k = 5; k < a.length; k++) System.out.println(run(w, kg, many, px, pz, threads, a[k], 7));
+        for (int k = 5; k < a.length; k++) System.out.println(run(w, kg, many, px, pz, threads, a[k], Integer.getInteger("salvo", 7)));
     }
 
     static List<int[]> places(Ward w, int many, long seed) {

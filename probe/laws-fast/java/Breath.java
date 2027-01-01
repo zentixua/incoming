@@ -62,6 +62,8 @@ final class Breath {
     /** Blocks have gone: their room is the open air's; what moved becomes heat (as Flow has it). */
     void anew(Land l) {
         for (int k = 0; k < 3; k++) for (int y = 0; y < ny; y++) { float[] b = before(motion[k], k, y, t0), m = motion[k][y]; for (int i = 0; i < n; i++) e[y][i] += .5f * air[y][i] * (m[i] + b[i]); }
+        // at the rim there is one block only to have it
+        for (int k = 0; k < 3; k++) for (int c : rim(k)) { int y = c / n, i = c % n; if (sky[c]) e[k == Y ? y + 1 : y][k == X ? i + nz : k == Z ? i + 1 : i] += .5f * motion[k][y][i]; else e[y][i] += .5f * motion[k][y][i]; }
         for (int k = 0; k < 3; k++) for (int y = 0; y < ny; y++) { Arrays.fill(motion[k][y], 0); Arrays.fill(u[k][y], 0); }
         shape(l);
     }

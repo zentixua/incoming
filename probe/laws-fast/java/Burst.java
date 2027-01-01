@@ -143,11 +143,16 @@ final class Burst {
     /** kg, player's x and z, threads, known|once|each, orders... */
     public static void main(String[] a) throws Exception {
         Solid.strength = Double.parseDouble(System.getProperty("strength", ".4"));
+        // -Dcold: as after a start, when the compiler has done nothing yet
+        long warm = System.nanoTime();
+        if (!Boolean.getBoolean("cold")) {
         Ward small = new Ward(70, 24, 14, 2, 319);
         for (int k = 0; k < 2; k++) new Burst(small, 1000, 40, 0, 4, "time", "once").run();
         // the fields of a great burst too, or the first after a start would be half a second later than any other
         { Burst b = new Burst(new Ward(110, 24, 14, 3, 319), 20000, 60, 0, Integer.parseInt(a[3]), "time", "known"); b.run(); }
-        Ward w = new Ward(Integer.getInteger("half", 200), Integer.getInteger("pitch", 24), 14, 1, 319);
+        }
+        System.out.printf(Locale.ROOT, "compiled ahead for %.1f s; ", (System.nanoTime() - warm) / 1e9);
+        Ward w = new Ward(Integer.getInteger("half", 200), Integer.getInteger("pitch", 24), 14, Integer.getInteger("seed", 1), 319);
         System.out.printf("%s kg, player at %s %s, %d houses, rest states %s%n", a[0], a[1], a[2], w.houses.size(), a[4]);
         for (int k = 5; k < a.length; k++) { Burst b = new Burst(w, Double.parseDouble(a[0]), Double.parseDouble(a[1]), Double.parseDouble(a[2]), Integer.parseInt(a[3]), a[k], a[4]); b.run(); System.out.println(b.say()); }
     }

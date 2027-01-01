@@ -63,8 +63,6 @@ final class Plot {
         s = q.s;
         n = s.n;
         slow = quick ? null : q;
-        begins0 = begins;
-        first = new TreeMap<>(due);
         one = charges.size() == 1;
         gave = new double[6 * n];
         fast = quick ? new Light(q, LONG == 0 ? Rest.step(h, q) : LONG < 0 ? -LONG * Rest.step(h, q) : LONG * q.dt) : null;
@@ -111,6 +109,8 @@ final class Plot {
         gone.forEach((i, at) -> due.computeIfAbsent(Math.max(0, at - begins), k -> new ArrayList<>()).add(i));
         until = null;
         order = null;
+        begins0 = begins;
+        first = new TreeMap<>(due);
         if (inside.isEmpty()) { node = null; was = null; }
         else {
             air = new Breath(this::solid, -3, -1, -3, h.wide() + 3, h.high() + 4, h.deep() + 3);
@@ -172,6 +172,7 @@ final class Plot {
             nsAir += System.nanoTime() - z1;
         }
         if (!calm) press();
+        else if (!eased) { eased = true; if (fast != null) for (float[] o : fast.outer) Arrays.fill(o, 0); else Arrays.fill(slow.outer, 0); }
         if (air != null && !calm) for (int i = 0; i < n; i++) if (s.here[i]) for (int a = 0; a < 3; a++) was[a][i] = moved(a, i);
         if (fast != null) { while (fast.time < t + h) fast.step(); last = fast.last; }
         else { while (slow.time < t + h) slow.step(); last = slow.last; }
@@ -221,7 +222,7 @@ final class Plot {
                 put(i, o % 6, p);
             }
         }
-        // what was pressed last stays as it is, as in laws-one: under a strong wind, and dying away
+        // under a strong wind, and dying away: from the next round on nothing presses, as in laws-one
         if (t > ends && t > burns && top < House.CALM) { calm = true; air = null; }
     }
 
@@ -236,6 +237,7 @@ final class Plot {
     private final boolean one;
     private final double[] gave;
     private int shaped;
+    private boolean eased;
 
     void run() { while (!done) step(); }
 
