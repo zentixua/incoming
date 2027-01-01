@@ -8,4 +8,9 @@ float level_(int b, vec3 p) {
     return sum / all_;
 }
 // The same at the cell c of brick bi; the coarsest level has none over it.
-float above(int bi, ivec3 c) { int b = br[bi].par; vec3 p = vec3(c) + .5; if (b < 0) return 0.; p = upf(bi, p); return locate(b, p) ? level_(b, p) : 0.; }
+// Of a level that has not heard yet that blocks changed there nothing is taken, but of the next that has: a pocket it still held shut pushed the finer air, free by then, to 4000 m/s, and two thirds of a charge's soot were made in a step.
+float above(int bi, ivec3 c) {
+    vec3 p = vec3(c) + .5; int b = bi;
+    do { p = upf(b, p); b = br[b].par; if (b < 0 || !locate(b, p)) return 0.; } while (unheard(b));
+    return level_(b, p);
+}

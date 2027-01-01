@@ -42,12 +42,8 @@ final class Brick {
     boolean walls;
     /** Some air has a shut face over it, as in every room and under rubble: it may have no way out. Bare ground has none. */
     boolean under;
-    /** When it was told of its blocks last, by the engine's count; 0: as it was made. */
-    int told;
-    /** It was told of changed blocks and the brick over it was not ({@link MatterBlocks#heard}): the pressure there is that of the ground of before. {@code alone}: and so it was as the pressure was solved last. */
-    boolean unheard, alone;
-    /** Before each solution: whether it is {@link #unheard} now. True: its flags are others. */
-    boolean hears(boolean parent) { boolean was = unheard, had = alone; alone = unheard; unheard = !parent && told > this.parent.told; return was != unheard || had != alone; }
+    /** Blocks in it changed and it was not told yet ({@link MatterBlocks#heard}): its pressure is that of the ground of before, and finer bricks begin from the one over it. */
+    boolean unheard;
     /** A moving body is drawn into it ({@link Bodies}). */
     boolean body;
     /** Height, engine metres, over which every cell and face of it and its apron is wholly open air. */
@@ -97,7 +93,7 @@ final class Brick {
      */
     int turned(boolean hurried) { return Math.clamp(grain + (smooth <= 0 || kids > 0 ? -4 : hurried || idle > 0 ? 4 : 1), 0, PARENT); }
 
-    int flags() { return (walls ? 1 : 0) | (body ? 2 : 0) | (under ? 4 : 0) | (unheard ? 8 : 0) | (alone ? 16 : 0); }
+    int flags() { return (walls ? 1 : 0) | (body ? 2 : 0) | (under ? 4 : 0) | (unheard ? 8 : 0); }
 
     void write(int[] out, int at, int bx, int by, int bz) {
         Arrays.fill(out, at, at + MatterGrid.WORDS, 0);
