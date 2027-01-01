@@ -24,7 +24,9 @@ final class Solid {
     /** Who leaves more than this share of its load to the net is loose. */
     double shed = .01;
     /** A joint bears this times what it bore as found, if that is more than its material's. */
-    double margin = 1.5;
+    double margin = 2.4;
+    /** A joint is broken once its faces moved apart by this, m or rad: far above what joints within their limits move, far below what a falling part does. */
+    double gives = 3e-3;
     /** Largest force left over anywhere, kN: the solver's, not the law's. */
     double exact = 1e-5;
 
@@ -43,7 +45,7 @@ final class Solid {
     double off;
     static boolean trace;
     /** How much softer each stage of the search is than the one before; solver's. */
-    static double STAGE = .1;
+    double stage = .1;
     /** Solves that did not get there. */
     int stuck;
     static int most = 400;
@@ -78,16 +80,38 @@ final class Solid {
         return i;
     }
 
-    /** Lets go of what does not stand, until all that is left carries itself. Returns the blocks gone, in rounds. */
+    /**
+     * Lets go of what does not stand, until all that is left carries itself. Returns the blocks gone. Whether all stands, the nets say. What falls if not, the joints
+     * say: weight does not end as a push does, so all goes that broken joints part from the ground, not just as much as would do to save the rest.
+     */
     List<Integer> settle() {
         List<Integer> gone = new ArrayList<>();
         for (rounds = 0; ; rounds++) {
             for (int i : adrift()) { here[i] = false; gone.add(i); }
             solve(true);
+            boolean stands = true;
+            for (int i = 0; i < n; i++) stands &= !free(i) || left[i] <= shed;
+            if (stands) return gone;
             int had = gone.size();
-            for (int i = 0; i < n; i++) if (free(i) && left[i] > shed) { here[i] = false; gone.add(i); }
-            if (gone.size() == had) return gone;
+            for (int i : parted()) { here[i] = false; gone.add(i); }
+            if (gone.size() == had) for (int i = 0; i < n; i++) if (free(i) && left[i] > shed) { here[i] = false; gone.add(i); }
         }
+    }
+
+    /** What hangs together with the ground by no joint that is whole. */
+    private List<Integer> parted() {
+        int[] p = new int[n + 1];
+        for (int i = 0; i <= n; i++) p[i] = i;
+        double[] s = new double[6];
+        for (int j = 0; j < m; j++) if (on(j)) {
+            way(j, u, s);
+            double most = 0;
+            for (double e : s) most = Math.max(most, Math.abs(e));
+            if (most < gives) p[root(p, a[j] < 0 || held[a[j]] ? n : a[j])] = root(p, held[b[j]] ? n : b[j]);
+        }
+        List<Integer> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) if (free(i) && root(p, i) != root(p, n)) out.add(i);
+        return out;
     }
 
     /** Learns what each joint bears as found; what bears more than its material could keeps that, with the margin. True if all stood by its material. */
@@ -179,7 +203,7 @@ final class Solid {
         int it = 0;
         double law = hard;
         // first as if joints only softened past their limits, then less and less stiff there: the last stage is the law, the ones before only lead to it
-        for (double h = nets || law < .01 ? STAGE : law; ; h = Math.max(law, h * STAGE)) {
+        for (double h = nets || law < .01 ? stage : law; ; h = Math.max(law, h * stage)) {
             hard = Math.max(h, law);
             for (int in1 = 0; it < most; it++, in1++) {
                 rest(u, nets, r, kt, nt);

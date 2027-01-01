@@ -1,3 +1,5 @@
 package solidb;
+import ua.zentix.base.api.Material;
 final class Gas { public static void main(String[] a) {
-  for (Site s : new Site[]{Homes.cabin(), Homes.house(ua.zentix.base.api.Material.BRICK, ua.zentix.base.api.Material.CONCRETE)}) { s.found(); double[] g = s.gas(4, 1, 3, 1); System.out.println("gas " + g[0] + " Pa " + g[1] + " Pa s, room " + s.roomSize()); } } }
+  Site s = Homes.cabin().found(); double[] g = s.gas(4, 0, 3, 1); System.out.println("gas " + g[0] + " " + g[1] + " room " + s.roomSize() + " needs " + Site.needs(g[0], g[1], Material.BOARDS.mass(), .2));
+  Solid.trace = true; s.blow(4.5, .5, 3.5, 1); System.out.println(s.slice('z', 0) + s.slice('z', 6)+ s.slice('x', 0)); } }

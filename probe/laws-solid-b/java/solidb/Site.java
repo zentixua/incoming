@@ -68,29 +68,26 @@ final class Site {
         return new int[]{x + dx, z + dz};
     }
 
-    static double turnsAt(Material m) { return m.bend() * m.thickness() * m.thickness() / 6000 * strength; }
+    static double turnsAt(Material m) { return m.form() == Material.Form.FIRM ? 1e6 : m.bend() * m.thickness() * m.thickness() / 6000 * strength; }
     /** Over its breadth: a section one metre deep and as wide as the element is thick. */
-    static double strongAt(Material m) { return m.bend() * m.thickness() / 6000 * strength; }
+    static double strongAt(Material m) { return m.form() == Material.Form.FIRM ? 1e6 : m.bend() * m.thickness() / 6000 * strength; }
 
-    /** Is the joint of two blocks thin against a turn about axis {@code c}? It is if the element goes on along that axis and is open on the third: a wall, a floor. */
-    private boolean thin(Material A, Material B, int i, int o, int[] e, int c) {
-        if (e[2 + c] != 0) return true;
+    /** What a block bears in a joint along {@code e} turned about axis {@code c}: it is thin there if its element goes on along that axis and is open on the third, as a wall or a floor is. */
+    private double bends(Material m, int i, int[] e, int c) {
         int t = 0;
-        while (t == c || e[2 + t] != 0) if (++t == 3) return true;
-        int q = i < 0 ? o : i;
-        return wide(q, o, c) && !wide(q, o, t);
+        while (t < 3 && (t == c || e[2 + t] != 0)) t++;
+        return e[2 + c] != 0 || t == 3 || wide(i, c) && !wide(i, t) ? turnsAt(m) : strongAt(m);
     }
 
-    /** Either block has a neighbour along the axis. */
-    private boolean wide(int i, int o, int c) {
-        for (int b : new int[]{i, o}) for (int d = -1; d < 2; d += 2) if (at.containsKey(key(s0.x[b] + (c == 0 ? d : 0), s0.y[b] + (c == 1 ? d : 0), s0.z[b] + (c == 2 ? d : 0)))) return true;
+    private boolean wide(int i, int c) {
+        for (int d = -1; d < 2; d += 2) if (at.containsKey(key(s0.x[i] + (c == 0 ? d : 0), s0.y[i] + (c == 1 ? d : 0), s0.z[i] + (c == 2 ? d : 0)))) return true;
         return false;
     }
 
     private Solid s0;
 
-    static double pulls(Material m) { return m.bend() * m.thickness() / 10000 * strength; }
-    static double crushes(Material m) { return m.bend() * m.thickness() * 3 / 1000 * strength; }
+    static double pulls(Material m) { return m.form() == Material.Form.FIRM ? 1e6 : m.bend() * m.thickness() / 10000 * strength; }
+    static double crushes(Material m) { return m.form() == Material.Form.FIRM ? 1e6 : m.bend() * m.thickness() * 3 / 1000 * strength; }
 
     /** Blocks and joints; then what each joint bears as found. */
     Site found() {
@@ -134,14 +131,14 @@ final class Site {
             a[j] = e[0]; b[j] = e[1];
             Material B = mat[b[j]], A = a[j] < 0 ? B : mat[a[j]];
             boolean edge = Math.abs(e[2]) + Math.abs(e[3]) + Math.abs(e[4]) == 2;
-            double pull = Math.min(pulls(A), pulls(B)), turn = Math.min(turnsAt(A), turnsAt(B)), crush = Math.min(crushes(A), crushes(B));
-            if (edge) { pull /= 2; turn /= 4; }
+            double pull = Math.min(pulls(A), pulls(B)), crush = Math.min(crushes(A), crushes(B));
+            if (edge) pull /= 2;
             for (int c = 0; c < 3; c++) {
                 ra[3 * j + c] = e[2 + c] * .5; rb[3 * j + c] = -e[2 + c] * .5;
                 int o = 6 * j + c;
                 k[o] = pull / q.yield;
                 // a joint is a metre wide and as thick as the element; over its thin side it bends easily, over its breadth not
-                double strong = thin(A, B, a[j], b[j], e, c) ? turn : Math.min(strongAt(A), strongAt(B)) / (edge ? 4 : 1);
+                double strong = Math.min(bends(A, a[j] < 0 ? b[j] : a[j], e, c), bends(B, b[j], e, c)) / (edge ? 4 : 1);
                 k[o + 3] = strong / q.yield;
                 up[o + 3] = down[o + 3] = strong;
                 if (edge) up[o] = down[o] = e[2 + c] == 0 ? pull : 2 * pull;
@@ -249,6 +246,7 @@ final class Site {
             // a blow is over before the rest of the house has moved: what it does not touch is a firm hold
             for (int i = 0; i < s.n; i++) { s.held[i] = was[i] || !now[i]; asked[i] |= now[i]; }
             s.solve(true);
+            if (Solid.trace) { double big = 0, most = 0; int c0 = 0; for (int i = 0; i < s.n; i++) { if (now[i]) c0++; big = Math.max(big, s.left[i]); for (int c = 0; c < 3; c++) most = Math.max(most, Math.abs(s.push[3 * i + c])); } System.out.println("round " + round + " pushed " + c0 + " hardest " + most + " kN, left " + big + " weak " + weak.size() + " stuck " + s.stuck); }
             boolean lost = !weak.isEmpty();
             for (int i : weak) { s.here[i] = false; blown.add(i); }
             for (int i = 0; i < s.n; i++) if (now[i] && s.left[i] > s.shed) { s.here[i] = false; blown.add(i); lost = true; }
@@ -260,23 +258,22 @@ final class Site {
         return this;
     }
 
+    /** Share of a blow that comes from the charge to a place; a way along the very edge of blocks is shut if one of them stands. */
     private double sight(double cx, double cy, double cz, double fx, double fy, double fz) {
-        double r = Math.sqrt(fx * fx + fy * fy + fz * fz), share = 1;
-        long last = Long.MIN_VALUE;
+        double r = Math.sqrt(fx * fx + fy * fy + fz * fz);
+        java.util.Set<Integer> rubble = new java.util.HashSet<>();
         int steps = (int) Math.ceil(r / .05);
         for (int q = 0; q < steps; q++) {
-            double t = (q + .5) / steps;
-            int x = (int) Math.floor(cx + fx * t), y = (int) Math.floor(cy + fy * t), z = (int) Math.floor(cz + fz * t);
-            long k = key(x, y, z);
-            if (k == last) continue;
-            last = k;
+            double t = (q + .5) / steps, x = cx + fx * t, y = cy + fy * t, z = cz + fz * t, e = 1e-6;
             if (y < 0) return 0;
-            Integer o = at.get(k);
-            if (o == null) continue;
-            if (s.here[o]) return 0;
-            if (blown.contains(o)) share *= RUBBLE;
+            for (int ax = (int) Math.floor(x - e); ax <= (int) Math.floor(x + e); ax++) for (int ay = (int) Math.floor(y - e); ay <= (int) Math.floor(y + e); ay++) for (int az = (int) Math.floor(z - e); az <= (int) Math.floor(z + e); az++) {
+                Integer o = at.get(key(ax, ay, az));
+                if (o == null) continue;
+                if (s.here[o]) return 0;
+                if (blown.contains(o)) rubble.add(o);
+            }
         }
-        return share;
+        return Math.pow(RUBBLE, rubble.size());
     }
 
     private java.util.Set<Long> room = new java.util.HashSet<>();

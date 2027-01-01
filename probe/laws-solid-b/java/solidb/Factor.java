@@ -69,13 +69,13 @@ final class Factor {
             double size = 1e9;
             for (int[] c : new int[][]{g.x, g.y, g.z}) {
                 int[] v = Arrays.stream(in).map(i -> c[i]).sorted().toArray();
-                for (int q = 3; q <= 7; q++) {
-                    int p = v[v.length * q / 10], on = 0, lo = 0;
-                    for (int i : v) { if (i == p) on++; if (i < p) lo++; }
-                    int hi = in.length - on - lo;
-                    if (Math.min(lo, hi) < in.length / 6) continue;
-                    double cost = on * (1 + .3 * Math.abs(lo - hi) / in.length);
-                    if (cost < size) { size = cost; best = c; plane = p; }
+                // every plane between a sixth and five sixths; where a building is thin there is least to do
+                for (int lo = 0, hi; lo < v.length; lo = hi) {
+                    for (hi = lo; hi < v.length && v[hi] == v[lo]; ) hi++;
+                    int on = hi - lo, over = v.length - hi;
+                    if (Math.min(lo, over) < v.length / 6) continue;
+                    double cost = on * (1 + .5 * Math.abs(lo - over) / v.length);
+                    if (cost < size) { size = cost; best = c; plane = v[lo]; }
                 }
             }
             if (best != null) {
