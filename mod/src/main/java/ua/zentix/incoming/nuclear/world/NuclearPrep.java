@@ -10,6 +10,7 @@ import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
@@ -215,6 +216,8 @@ public final class NuclearPrep {
         CompletableFuture<Layout> layout;
         /** Heavy-zone chunks nearest first (zone behind wave). */
         long[] order = new long[0];
+        /** The same chunks as they are planned from disk: in that order, or for a burst nobody saw coming as they are seen ({@link #turns}). */
+        long[] turns = order;
         /** In-memory chunks within ruin radius nearest first: prebuild plans. */
         final LongArrayList todo = new LongArrayList();
         int nextTodo;
@@ -281,7 +284,7 @@ public final class NuclearPrep {
         final LongOpenHashSet outdated = new LongOpenHashSet();
         /** {@link #unreadable} by reason, for “ready” line. */
         final Object2IntOpenHashMap<String> unreadWhy = new Object2IntOpenHashMap<>();
-        /** {@link #order} cursors: submitted window reads and plans. */
+        /** {@link #turns} cursors: submitted window reads and plans. */
         int nextRead, nextFar;
         /**
          * Zone chunks the near preparation gave up ({@link #toDisk}) or whose window has become whole ({@link #arrived}), nearest
@@ -400,19 +403,19 @@ public final class NuclearPrep {
         }
 
         Handoff handoff() {
-            return new Handoff(plans, ruins, ahead, far, () -> order, () -> nextFar);
+            return new Handoff(plans, ruins, ahead, far, () -> turns, () -> nextFar);
         }
 
         /** Its turn to be planned from disk is still to come, or its plan is being made. */
         boolean expects(long chunk) {
             if (draining || heapStop || capped || ruins == null || plans.containsKey(chunk)) return false;
             if (layout != null) return true;
-            return left.contains(chunk) || ruins.running(chunk) || nextFar < order.length && distance(chunk) >= distance(order[nextFar]) && distance(chunk) <= zoneRadius;
+            return !(farSubmitted() && farRunning.isEmpty()) && distance(chunk) <= zoneRadius && ruins.awaited(chunk);
         }
 
         /** No zone chunk still waits to be submitted from disk. */
         boolean farSubmitted() {
-            return nextFar >= order.length && left.isEmpty();
+            return nextFar >= turns.length && left.isEmpty();
         }
     }
 
@@ -589,7 +592,7 @@ public final class NuclearPrep {
                     (float) IncomingConfig.SERVER.effectsScale());
             Detonation g = p.geometry;
             // background layout: 15 kt zone ~33 thousand chunks/~1400 squares, costing 50–65 ms on tick
-            p.layout = CompletableFuture.supplyAsync(() -> layout(g), Util.backgroundExecutor());
+            p.layout = CompletableFuture.supplyAsync(() -> layout(g, List.of()), Util.backgroundExecutor());
             p.ruins = new RuinContext(level, p.geometry);
         }
         if (p.layout != null) {
@@ -609,7 +612,7 @@ public final class NuclearPrep {
         far(level, p, shared);
         frontLods(level, p, now);
         p.ahead.tick(level, p.geometry, s.detonateTime(), false, p.plans::get, now, clock);
-        p.far.tick(level, p.geometry, s.detonateTime(), false, p.plans, p.order, p.nextFar, now, clock);
+        p.far.tick(level, p.geometry, s.detonateTime(), false, p.plans, p.turns, p.nextFar, now, clock);
         if (!p.announced && p.nextTodo >= p.todo.size() && p.submitted.isEmpty() && p.farSubmitted() && p.farRunning.isEmpty()) {
             p.announced = true;
             // line for tests/recording: strike ruins prebuilt (later-loaded chunks still picked up)
@@ -777,9 +780,9 @@ public final class NuclearPrep {
         if (p.capped) return;
         // window read-ahead in wave order; what the plans' cursor has passed needs no reading
         p.nextRead = Math.max(p.nextRead, p.nextFar);
-        for (int looks = clock.canStart() && shared.canStart() ? LOOKS : READS; looks > 0 && p.nextRead < p.order.length && p.reading.size() < READS && memory(level) + READ_BYTES <= PLANS_CAP; looks--) {
+        for (int looks = clock.canStart() && shared.canStart() ? LOOKS : READS; looks > 0 && p.nextRead < p.turns.length && p.reading.size() < READS && memory(level) + READ_BYTES <= PLANS_CAP; looks--) {
             // a window that will be skipped is not read: nobody would take its snapshots
-            long c = p.order[p.nextRead];
+            long c = p.turns[p.nextRead];
             if (!p.settled(c) && window(level, p, c) && !read(level, p, false)) break;
             p.nextRead++;
         }
@@ -788,7 +791,8 @@ public final class NuclearPrep {
         int waiting = 0;
         for (var it = p.left.iterator(); it.hasNext() && waiting < LEFT_WINDOWS && !p.capped && clock.canStart() && shared.canStart(); ) {
             long c = it.nextLong();
-            if (p.nextFar < p.order.length && p.distance(c) > p.distance(p.order[p.nextFar])) break;
+            // by the eye it has no place of its own: where a player has just been it goes first
+            if (p.turns == p.order && p.nextFar < p.order.length && p.distance(c) > p.distance(p.order[p.nextFar])) break;
             Step step = plan(level, p, c, true, waiting == 0, shared);
             if (step == Step.BUSY) return;
             if (step == Step.READING) {
@@ -798,8 +802,8 @@ public final class NuclearPrep {
             it.remove();
             p.passed(c);
         }
-        while (p.nextFar < p.order.length && !p.capped && clock.canStart() && shared.canStart()) {
-            long c = p.order[p.nextFar];
+        while (p.nextFar < p.turns.length && !p.capped && clock.canStart() && shared.canStart()) {
+            long c = p.turns[p.nextFar];
             // the read-ahead has passed this window, but a snapshot is gone: the chunk was in memory then and has left it since, or
             // the property table was reset. Nothing else would read it, and the cursor would wait for good, its read-ahead
             // holding the memory cap; so this one window ignores the cap
@@ -982,6 +986,12 @@ public final class NuclearPrep {
         return planned.contains(detonation);
     }
 
+    /** Whether the ruins of a chunk are there to be told of: planned, or written. Without a preparation only the chunk itself knows. */
+    boolean hasRuins(int detonation, long chunk, ScarQueue scars) {
+        for (Prep p : preps) if (p.detonation == detonation && !p.draining) return p.plans.containsKey(chunk) || scars.ruined(detonation, chunk);
+        return true;
+    }
+
     /** Bursts whose whole zone was planned and written. */
     private final it.unimi.dsi.fastutil.ints.IntOpenHashSet planned = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
 
@@ -1036,11 +1046,12 @@ public final class NuclearPrep {
     }
 
     /** Heavy-zone layout: chunks and load squares by distance, and the chunks whose state on disk the squares await. */
-    private record Layout(long[] order, long[] edge, List<Tile> tiles, Long2ObjectOpenHashMap<Tile> tileAt, LongArrayList toScan) {}
+    private record Layout(long[] order, long[] turns, long[] edge, List<Tile> tiles, Long2ObjectOpenHashMap<Tile> tileAt, LongArrayList toScan) {}
 
     private static void install(Prep p, Layout l) {
         p.layout = null;
         p.order = l.order;
+        p.turns = l.turns;
         p.zoneRadius = heavyRadius(p.geometry) + 16;
         p.edge = l.edge;
         p.tiles = l.tiles;
@@ -1048,8 +1059,30 @@ public final class NuclearPrep {
         p.toScan = l.toScan;
     }
 
+    /** Side of the squares the zone is gone through by where the eyes are, as a power of two, chunks: neighbours share the windows they are planned from. */
+    private static final int TURN = 3;
+
+    /**
+     * The zone's chunks square by square, the nearest to an eye first. After a burst nobody saw coming the wave crosses the zone within seconds and a plan takes tens of milliseconds: from the
+     * burst outward every plan would come behind the wave, so what there is time for is spent where it is seen. Nobody: the order of the wave.
+     */
+    static long[] turns(long[] order, List<ChunkPos> eyes) {
+        if (eyes.isEmpty()) return order;
+        long[] keyed = new long[order.length], turns = new long[order.length];
+        for (int i = 0; i < order.length; i++) {
+            int x = ChunkPos.getX(order[i]) >> TURN, z = ChunkPos.getZ(order[i]) >> TURN;
+            double near = Double.MAX_VALUE;
+            for (ChunkPos e : eyes) near = Math.min(near, Math.hypot((x + .5) * (1 << TURN) - e.x, (z + .5) * (1 << TURN) - e.z));
+            // equal ones stay together: the square itself parts them
+            keyed[i] = (long) (near * 16) << 40 | (long) ((x * 31 + z) & 0xFFFFF) << 20 | i;
+        }
+        java.util.Arrays.sort(keyed);
+        for (int i = 0; i < keyed.length; i++) turns[i] = order[(int) (keyed[i] & 0xFFFFF)];
+        return turns;
+    }
+
     /** Zone chunks by distance, outside edge, load squares by distance; world-free background work. */
-    private static Layout layout(Detonation d) {
+    private static Layout layout(Detonation d, List<ChunkPos> eyes) {
         double radius = heavyRadius(d) + 16;
         int cx = Mth.floor(d.burst().x) >> 4, cz = Mth.floor(d.burst().z) >> 4, r = Mth.ceil(radius / 16) + 1 + EDGE;
         LongArrayList in = new LongArrayList(), edge = new LongArrayList();
@@ -1066,8 +1099,9 @@ public final class NuclearPrep {
         long[] keyed = new long[order.length];
         for (int i = 0; i < order.length; i++) keyed[i] = (long) (horizontal(new ChunkPos(order[i]), d) * 16) << 20 | i;
         java.util.Arrays.sort(keyed);
-        Layout l = new Layout(new long[order.length], edge.toLongArray(), new ArrayList<>(), new Long2ObjectOpenHashMap<>(), new LongArrayList());
-        for (int i = 0; i < order.length; i++) l.order[i] = order[(int) (keyed[i] & 0xFFFFF)];
+        long[] byWave = new long[order.length];
+        for (int i = 0; i < order.length; i++) byWave[i] = order[(int) (keyed[i] & 0xFFFFF)];
+        Layout l = new Layout(byWave, turns(byWave, eyes), edge.toLongArray(), new ArrayList<>(), new Long2ObjectOpenHashMap<>(), new LongArrayList());
         LongOpenHashSet asked = new LongOpenHashSet();
         for (long c : l.order) {
             ChunkPos centre = new ChunkPos(Math.floorDiv(ChunkPos.getX(c), TILE) * TILE + TILE_RADIUS, Math.floorDiv(ChunkPos.getZ(c), TILE) * TILE + TILE_RADIUS);
@@ -1510,7 +1544,7 @@ public final class NuclearPrep {
     }
 
     /**
-     * A burst without a flight takes the way of one that had it, from the burst on: the ruins nobody holds are planned from disk in the order of the wave, go to the far pictures ahead of it
+     * A burst without a flight takes the way of one that had it, from the burst on: the ruins nobody holds are planned from disk, the nearest to an eye first ({@link #turns}), go to the far pictures ahead of it
      * where there is time, and with it or soon after where there is none. Without this they waited for {@link RuinSettle}: a city stood whole from afar for minutes.
      * Only for somebody's far picture: the world itself settles in any case.
      */
@@ -1520,7 +1554,8 @@ public final class NuclearPrep {
         Prep p = new Prep(ua.zentix.incoming.net.S2C.RuinAhead.sudden(d.id()), now, readBytes::addAndGet);
         p.geometry = d;
         p.ruins = new RuinContext(level, d);
-        p.layout = CompletableFuture.supplyAsync(() -> layout(d), Util.backgroundExecutor());
+        List<ChunkPos> eyes = level.players().stream().filter(DhUpdates::shows).map(ServerPlayer::chunkPosition).toList();
+        p.layout = CompletableFuture.supplyAsync(() -> layout(d, eyes), Util.backgroundExecutor());
         p.detonation = d.id();
         p.handedOff = now;
         p.loadedAtDetonation = inMemory(level, d);

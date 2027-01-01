@@ -1032,6 +1032,11 @@ final class RuinContext {
         return stood.contains(k) || never(k);
     }
 
+    /** A plan of it is still to come, as far as is known. */
+    boolean awaited(long chunk) {
+        return !plannedOrNever(chunk);
+    }
+
     private boolean plannedOrNever(long k) {
         return planned.contains(k) || never(k);
     }

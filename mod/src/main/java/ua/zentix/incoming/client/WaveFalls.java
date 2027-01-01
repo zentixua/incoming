@@ -306,13 +306,16 @@ public final class WaveFalls {
         final List<Standing> waiting = new ArrayList<>();
         /** While the missile flies: far chunks Voxy was not given yet, the nearest to the burst first. */
         final PriorityQueue<Standing> next = new PriorityQueue<>(Comparator.comparingDouble(s -> s.distance));
-        /** The chunks Voxy was given while the missile flew, by the square it may keep back ({@link VoxyHold}). */
+        /** The chunks Voxy was given before their blow, by the square it may keep back ({@link VoxyHold}). */
         final Long2ObjectOpenHashMap<List<Standing>> held = new Long2ObjectOpenHashMap<>();
         /** When they break, by the same squares; from the burst on. */
         final Long2ObjectOpenHashMap<FirstFalls> falls = new Long2ObjectOpenHashMap<>();
         final ConcurrentLinkedQueue<Part> cut = new ConcurrentLinkedQueue<>();
         @Nullable Detonation d;
         int near, far, late, dyed;
+        /** Houses of the far picture that pieces stood for, and how long all of them together till they broke, s. */
+        int instead;
+        double insteadFor;
         /** Of the near ones, those Voxy draws. */
         int rim;
         /** Of those, the ones Voxy was given whose wave has not come. */
@@ -625,7 +628,7 @@ public final class WaveFalls {
         if (System.nanoTime() - report > (COUNTED ? 500_000_000L : 5_000_000_000L) && !EVENTS.isEmpty()) {
             if (COUNTED) for (Event e : EVENTS.values()) if (e.d != null && e.sweep != null) Incoming.LOG.info("Wave falls: {} s, faces drawn {}; pieces {}", seconds(e, partial), e.sweep.drawn(), e.sweep.hidden());
             report = System.nanoTime();
-            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms ({}), came standing after the blow {} chunks, single blocks kept back till the ruins {}, given ahead {}, {}; {}; {}; the ball's shadows: {}; the smoke's ground: {}; {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, RuinsAhead.BLOWN, RuinsAhead.late, RuinsAhead.lateBlocks, e.given, VoxyHold.state(), Sweep.SHARE, e.sweep, NukePass.land(), ClientGas.asked(), FlashBurn.describe());
+            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms ({}), came standing after the blow {} chunks, single blocks kept back till the ruins {}, given ahead {}, {}; pieces stood for {} houses of the far picture, {} s each; {}; {}; the ball's shadows: {}; the smoke's ground: {}; {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, RuinsAhead.BLOWN, RuinsAhead.late, RuinsAhead.lateBlocks, e.given, VoxyHold.state(), e.instead, e.instead == 0 ? 0 : Math.round(100 * e.insteadFor / e.instead) / 100., Sweep.SHARE, e.sweep, NukePass.land(), ClientGas.asked(), FlashBurn.describe());
         }
     }
 
@@ -950,7 +953,7 @@ public final class WaveFalls {
                 boolean more = false;
                 for (Standing s : square.getValue()) if (!s.out && falls.first(drawn, s.part.x, s.part.z) - SHOWN <= now) {
                     more = true;
-                    out(e, s);
+                    out(e, s, now);
                 }
                 if (more) VoxyHold.blow(key, (cx, cz, chunks) -> falls.first(Math.max(drawn, Integer.numberOfTrailingZeros(chunks) - 1), cx, cz) - SHOWN <= now, VoxyCells.engine(level), CUTTER);
                 e.passing.add(key);
@@ -960,7 +963,7 @@ public final class WaveFalls {
                 VoxyHold.blow(key, VoxyCells.engine(level), CUTTER);
                 e.passing.add(key);
             }
-            for (Standing s : square.getValue()) if (!s.out) out(e, s);
+            for (Standing s : square.getValue()) if (!s.out) out(e, s, now);
             e.falls.remove(key);
             return true;
         });
@@ -971,8 +974,12 @@ public final class WaveFalls {
     }
 
     /** The far picture no longer shows its house. */
-    private static void out(Event e, Standing s) {
+    private static void out(Event e, Standing s, double now) {
         s.out = true;
+        if (s.batch != null) {
+            e.instead++;
+            e.insteadFor += Math.max(0, s.breaks - now);
+        }
         if (s.batch != null) s.batch.shown = true;
         // its second picture was not given in time
         if ((s.two || !s.given) && s.part.near == null) {
@@ -1018,7 +1025,24 @@ public final class WaveFalls {
         boolean far = s.part.near == null && s.batch != null, early = far && left <= FAR_EARLY && idle > 0;
         if (!early && left > (s.batch == null ? 0 : far ? FAR_LEAD : NEAR_LEAD)) return false;
         if (far) idle -= 4;
-        return change(level, e, s);
+        return far && kept(level, e, s) || change(level, e, s);
+    }
+
+    /** A far chunk that came after the burst: Voxy meshes it at once and keeps it back like those given in flight, as long as its square is not all on the screen. */
+    private static boolean kept(ClientLevel level, Event e, Standing s) {
+        long square = VoxyHold.square(s.part.x, s.part.z);
+        if (!e.held.containsKey(square)) {
+            if (e.passing.contains(square) || !VoxyHold.room()) return false;
+            UNDONE.remove(square);
+            VoxyHold.hold(square);
+            e.held.put(square, new ArrayList<>());
+            e.falls.put(square, new FirstFalls());
+        }
+        e.held.get(square).add(s);
+        e.falls.get(square).add(s.part.x, s.part.z, s.breaks);
+        e.given++;
+        first(level, e, s);
+        return true;
     }
 
     private static boolean change(ClientLevel level, Event e, Standing s) {

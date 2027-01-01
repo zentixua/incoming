@@ -17,6 +17,7 @@ import ua.zentix.incoming.compat.VoxyLods;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.registry.ModAttachments;
+import ua.zentix.incoming.util.RegionFiles;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -123,9 +124,13 @@ public final class FarTold {
 
     private static void send(ServerLevel level, Detonation d, long square, UUID player) {
         double radius = radius(d);
+        NuclearWorld world = NuclearWorld.get(level);
+        // a square is one region file: most of a zone may never have been saved
+        boolean saved = RegionFiles.present(RegionFiles.folder(level), ChunkPos.getX(square) << SQUARE, ChunkPos.getZ(square) << SQUARE);
         for (int i = 0; i < SIDE * SIDE; i++) {
             ChunkPos c = new ChunkPos((ChunkPos.getX(square) << SQUARE) + (i & SIDE - 1), (ChunkPos.getZ(square) << SQUARE) + (i >> SQUARE));
-            if (NuclearPrep.horizontal(c, d) <= radius) FarLods.tell(level, c.toLong(), player);
+            // the others' come to all who are here, as they are made
+            if ((saved || FarLods.inWorld(level, c.toLong())) && NuclearPrep.horizontal(c, d) <= radius && world.prep().hasRuins(d.id(), c.toLong(), world.scars())) FarLods.tell(level, c.toLong(), player);
         }
     }
 

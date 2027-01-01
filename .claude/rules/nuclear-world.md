@@ -12,14 +12,14 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 `NuclearClaims` per detonation and chunk; a denied chunk's ruins are `RuinPlan.EMPTY` (`claims.md`).
 
 ## Acceptance (Artem, 05.11 and 04.11)
-- Destruction reaches every player in the zone with the wave. Ruins in view (any player's `ChunkTrackingView`) lag the
+- Destruction reaches every player in the zone with the wave; ruins in view (any player's `ChunkTrackingView`) lag the
   front p99 ≤ 1 s, max ≤ 2 s; tick p95 ≤ 50 ms in the wave; preparation ≤ 60 s with progress shown; heap ≤ 8 GB at
   1 Mt; no save holds the world > 1 s. Late arrivals see ruins at once, never intact. One 1 Mt detonation at a time is
   guaranteed, salvos best-effort; the far zone settles on disk, only near-player state must be exact at the wave.
 - What the wave breaks is the destruction library's law (`Break`), what a block is made of its shared facts; the nuke
   brings only the load (`nuclear/model/WaveLoad`). A wrong wall is fixed in the law, the load or the block's facts, never by a
   pressure per block here. The law may read only what every neighbour's planner sees too (`Blast.SEEN`), or chunk seams appear.
-- Measure ruin cost on dense city chunks, never natural terrain; a map's pre-generated area is not the whole map.
+- Measure ruin cost on dense city chunks, never natural terrain.
 
 ## Scheduling (`NuclearWorld`, `ScarQueue`, `WorkClock`)
 - The detonation tick only snapshots (entities, loaded-chunk coordinates); everything else runs in the nuclear lane via
@@ -32,10 +32,10 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   (`seenRuinsKeepUpWithCrater`); it walks only chunks loaded at detonation, in view first, never the disk plans
   (`seenChunkEnqueuedPastDiskPlans`). While ruins in view wait (`seenWaiting`) the zone behind the wave takes no new
   squares (their disk loads finish on the server thread between ticks).
-- A chunk needing another unit (neighbour fracture, stale plan) goes to its queue's tail, never the head.
+- A chunk needing another unit goes to its queue's tail, never the head.
 - Unseen chunks read a plan window only while the pool admits a plan and the detonation takes a task
   (`RuinContext.takesTask`, ≤ `RuinWorkers.capacity` assembling per dimension); refused ones wait in `ScarQueue.poolWait`
-  and take room earliest wave first (`releasePool`; independent retry timers break wave order). A window per waiting
+  and take room earliest wave first (`releasePool`). A window per waiting
   chunk or a jammed detonation starves every other one (`nuke_settle_windows`, `_jammed`, `detonationRunsBudgetedQueue`).
   Visible ones: `poolWaitSeen` (3000 retries: half the lane).
 - Planless visible chunks get a background plan `PLAN_AHEAD` before the wave (after urgent flash layers, before
@@ -53,7 +53,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   `getChunkTrackingView().contains` (`ScarQueue.watched`), else teleport chunks get ruins late.
 - `ChunkSendGate` + `mixin/net/PlayerChunkSenderMixin`: a wave-reached chunk without ruins is withheld ≤ 200 ticks
   (no public path; `chunkSendGateApplied`, `chunkWithheldUntilRuins`).
-- Slow nuclear ticks log a breakdown (`WorkClock.overdue`, `spent`); `INCOMING_JFR=profile` profiles the JFR ring.
+- Slow nuclear ticks log a breakdown; `INCOMING_JFR=profile` profiles the JFR ring.
 
 ## Planning (`RuinPlanner`, `RuinContext`, `RuinWorkers`)
 - Ruins are section deltas from `Blast` and `Collapse` over the original window (`RuinWindow`: old blocks at an applied
@@ -120,12 +120,13 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 ## Preparation in flight (`NuclearPrep`)
 - Prebuilds ruins during ICBM flight under `WorkScheduler.PREP_SHARE`; a detonation discards the background layout
   unawaited (`handOff`). Preparation loads nothing into the world (the server thread cannot plan a zone in a flight).
+- A burst without a flight gets the same from the burst on (`NuclearPrep.sudden`) while somebody has a far picture, else a city stands whole from afar till the settlement comes. Planned from the
+  eye on (`turns`): from the burst outward every plan came behind the wave. A chunk that leaves memory unruined is planned from disk then too (`Prep.toDisk`).
 - Outside memory: disk in wave order (`DiskShots`), only final-block chunks (`DiskStatus.State.blocksFinal`); missing
   heightmaps (editor maps) are primed from blocks where the chunk is read (`DiskShots.prime`, background). Disk planning continues after
-  detonation on half the pool.
-- Chunks leave memory in flight (a player walks off, an earlier strike's settlement lets go). What a cursor passed as "in memory"
-  is then read from disk (`far`: the window at the cursor; `Prep.left`: what the near preparation gave up or lost, in its place of the wave's
-  order); without that one chunk stopped every later disk plan and its read-ahead held the memory cap (`PrepUnloadGameTests`).
+  detonation, on half the pool while ruins a player sees wait.
+- Chunks leave memory in flight. What a cursor passed as "in memory" is then read from disk (`far`: the window at the cursor; `Prep.left`: what the near preparation gave up or lost, in its
+  place of the order); without that one chunk stopped every later disk plan (`PrepUnloadGameTests`).
 - A chunk that gets no plan ahead, a failed one too, is marked so (`Prep.unplanned`): else its window's snapshots wait for it to the end.
 - A chunk not whole on disk (`Prep.unreadable`) gets another read, and the windows skipped for it another turn, only when it is loaded or saved
   whole (`Prep.arrived`), never by time. A snapshot no plan will read is not kept; the window whose turn has come is pinned against
@@ -136,8 +137,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - `HeapWatch`: live heap = old gen after full/major GC, a freeing GC (mixed G1) or any GC over the limit; never ZGC's
   young "after GC" pool (it includes in-cycle allocation); no old-gen pools: post-GC sum. Two readings > 75 % stop
   prebuilding and the zone loads only planned chunks (`heapStopZoneLoadsOnlyPlanned`).
-- Memory accounting (`NuclearPrep.memory`, `RetainedPlans`) is not a heap bound: solver results, layout metadata, world
-  chunks and network ownership need accounting before raising yields. Cancelled preparations keep reservations until
+- Memory accounting (`NuclearPrep.memory`, `RetainedPlans`) is not a heap bound (solver results, layouts, chunks, network). Cancelled preparations keep reservations until
   completion; FarLods tags results by cancellation generation (late ones release slots, never publish).
 
 ## Zone behind the wave
@@ -146,12 +146,10 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   and wait for players or LODs) or in memory gets its own level-33 load-only non-ticking ticket
   (`zoneLoadsEveryChunkWithPlan`).
 - A square already in memory takes no slot and is held only for ready plans (else it unloads and loses them); after a
-  heap stop partly held squares take only planned chunks. A chunk
-  refused for a newer `CHUNK_SCAR` drops its plan (`refusedChunkDropsItsPreparedPlan`). A square is released when its
+  heap stop only planned chunks. A chunk refused for a newer `CHUNK_SCAR` drops its plan (`refusedChunkDropsItsPreparedPlan`). A square is released when its
   ruins are applied or the rest wait only for neighbours, each then taking its own neighbour ticket
   (`ScarQueue.holdForTile`; else slots stall).
-- Queue and preparation are memory-only (non-persistent `NuclearWorld`); after a restart chunks without `CHUNK_SCAR` get
-  ruins on load.
+- Queue and preparation are memory-only; after a restart chunks without `CHUNK_SCAR` get ruins on load.
 
 ## Settlement of the saved zone
 `RuinSettle` settles the whole ruin zone on disk after the wave, without players: `nuclear-settle.md`. Tests and the

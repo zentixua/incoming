@@ -2,6 +2,7 @@
 paths:
   - "mod/src/main/java/ua/zentix/incoming/client/WaveFalls.java"
   - "mod/src/main/java/ua/zentix/incoming/client/VoxyHold.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/FirstFalls.java"
   - "mod/src/main/java/ua/zentix/incoming/mixin/voxy/**"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/FarAhead.java"
   - "mod/effects/src/destruction/java/ua/zentix/destruction/client/sweep/**"
@@ -31,7 +32,7 @@ paths:
   every pane was; panes were gone from a house the moment its pieces stood for it. What the game reads without smaller textures (`cutout`: full glass) is read so here too (`Cut.SHARP`).
 - **Leaves keep the world's colour:** near pieces cut before the flash get the new biome colours when it has changed them (`WaveFalls.dye`), or a scorched crown was green again as it fell.
 - **A tower has weight** (`Cut.TALL`, `piece.csh` `HEAVY`): over 24 blocks of height, in full from 80, a house breaks into larger sections that shed piece after piece as they come down, with
-  no throw upward and faster than free fall (presentation). Cut and dropped like a low house it hung in the air for seconds as a swarm of blocks.
+  no throw upward and faster than free fall (presentation).
 - **Who draws a chunk at its blow gets its ruins, wherever the player has gone meanwhile.** With a neighbour missing (`rim`) and behind a player who left, that is Voxy (`edge`). A chunk that came too late becomes at the blow
   the ruins its pieces were cut for (`take`), and the server is asked. Pieces in the air are never replaced. What the flash does to a rim chunk waits for the wave (`foretold`). Check: `falls whole` before and after a strike with a jump of 300 blocks: 0 chunks.
 - **With the front, at any distance:** the law's blow comes .3 s before it (`WaveFalls.AHEAD`), as long as a wall needs to be seen moving. Under .2 s the dust covers near houses still whole;
@@ -41,14 +42,15 @@ paths:
   is rubble in its own place changes under its piece, or the ground would have a hole. The server's ruins come a tick before the front: they go into the client's chunk but are not drawn
   (`Twin.awaited`, `owed`).
 - **Voxy has two pictures too** (`VoxyHold.second`): in flight first all chunks without what is new (`WaveFalls.first`), then, once Voxy has rested, the same chunks whole into the second picture of their
-  square, shown section by section where the front has passed (`pass`). What was not given by the burst, and a far chunk of a sudden one, is given whole after the front.
-  Known gap: where a block is less than a pixel, or Voxy does not know the land, a far chunk has one picture, and its square shows it when the first house in it breaks, up to 3 s early.
+  square, shown section by section where the front has passed (`pass`). What was not given whole by the burst is given so after the front.
+  Known gap: where a block is less than a pixel, or Voxy does not know the land, a far chunk has one picture, seen when the first house of its section breaks.
 - **Hidden pieces are not drawn** (`Hides`): `hide.csh` makes squares of the farthest depth from the last frame, `piece.csh` drops what lies behind them or in thick smoke. Only while the depth
   of exactly the last frame is known (`SceneDepth.made`).
-- **Past the world's far plane** pieces are drawn with Voxy's projection into its depth (`LodTarget`), before the entities. Clamped to the far plane they were all lost: Voxy pins its whole
-  far terrain one step before it. A piece counted as drawn is not yet seen: check far away with ground behind the pieces, not sky or houses still standing.
-- **Voxy meshes the ruins in flight** (`VoxyHold`): given at the burst, a city's 11 000 chunks took all cores for twenty seconds and houses stood whole meanwhile. Now it gets the blocks early, the finished
-  meshes of a held square (512 blocks) wait, and go to the card when the first house in it is about to break. A chunk still standing in the world keeps out of the far picture
+- **Past the world's far plane** pieces are drawn with Voxy's projection into its depth (`LodTarget`), before the entities. Check far away with ground behind the pieces, not sky or houses still standing.
+- **Voxy meshes the ruins in flight** (`VoxyHold`): given at the burst, a city's 11 000 chunks took all cores for twenty seconds. It gets the blocks early, the finished
+  meshes of a held square (512 blocks) wait, and go to the card section by section, when the first house in a section is about to break (`FirstFalls`; as large as the coarsest Voxy may
+  draw there, `VoxyCells.coarsest`: a house gone before its pieces stand is the worst). From then on pieces stand for its houses, like Voxy's but not the same. A chunk that comes
+  after the burst takes the same way while it can (`kept`). A chunk still standing in the world keeps out of the far picture
   once its ruins were sent (`NuclearWorld.shownRuined`), or its scorched copy puts the house up again. A strike called off: `FarAhead.undo` sends the land as it stands.
   Known gap: Voxy saves the blocks at once, so a world left in the last seconds of a flight shows far ruins there until the strike lands.
 - **Whose wave.** Every `RuinAhead` tells its burst (`Of`): only the owner is sure to get a `NukeWarning`. A burst without a flight has a number of its own (`sudden`). The server notes far
@@ -57,7 +59,7 @@ paths:
 - **The card.** Without OpenGL 4.3 or on nouveau (`Sweep.able`) houses only change to their ruins. The room grows with what is cut; what a frame is drawn with is shared.
 - **Nothing is made at the blow.** What depends on no wave is one list (`Sweep.make`), made while the game loads (`load`): a driver may take 200 ms over a new program. `rehearse` draws nothing once with each program of the world, the game's own before
   a world is seen, a pack's in it; `warm` makes anew what a change of pack or a city took. It stays (50 MB); the list of corners (85 MB, 138 with a pack) waits for the first sign of a strike in this world (`expect`).
-  Off: `-Dzentix.sweep.ahead=false`. A long first use on llvmpipe says nothing of a card.
+  Off: `-Dzentix.sweep.ahead=false`.
 - **Shaders.** NVIDIA takes no int among the floats of `mix` and `clamp`: float literals only. llvmpipe reads one level for all lanes in a `texelFetch` whose level differs: constant levels (`farAt`).
 - **To try it:** the sandbox's words `street`, `falls`, `streetlaunch`, `fallsplay`, also with Voxy in the cloud (skill `sandbox`, `commands.md`). Off: `-Dincoming.falls.off=true`; faces drawn: `-Dincoming.falls.count=true`.
 - With a shader pack the world's render events come from its shadow map too, with the sun's matrices: `draw` leaves those out (`ShaderPack.shadows`), or the size of a pixel is the sun's and
