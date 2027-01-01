@@ -340,6 +340,10 @@ void main() {
 #ifdef FRONT
     ivec2 q = pixel(); int slice = 0;
 #endif
+#ifdef FLAMES
+    // Nothing is before what the eye stands in, a fireball by one inside its light
+    if (flame > 0. && flame <= .01) flame = met(d, flame, 1., vec3(0));
+#endif
     // Of the solution seen; by name, for read by index they cost a card more, and asked for each time
 #define high (two ? HALVES.y : HALVES.x)
 #define age (two ? AGES.y : AGES.x)
@@ -371,7 +375,12 @@ void main() {
 #endif
 #endif
         // cells of the coarse levels are flat: across, how far a ray goes in one of them
-        float cell = CELL[l].x, most = min(cell, acrossOf(d, l)) * clamp(THIN / (heldAt(b * 8 + int(dot(floor(lo / size + .5) - vec3(br[b].org.xyz * 2), vec3(1., 2., 4.)) + .5)) * cell), 1., 5.), st = most * fine, s = t + st * carry, wide = st;
+        float cell = CELL[l].x, most = min(cell, acrossOf(d, l)) * clamp(THIN / (heldAt(b * 8 + int(dot(floor(lo / size + .5) - vec3(br[b].org.xyz * 2), vec3(1., 2., 4.)) + .5)) * cell), 1., 5.), st = most * fine, s, wide;
+#ifdef FLAMES
+        // what a sample tells counts for the whole of its step: none that begins before a flame or a face reaches past it, or a ray whose chance put its first sample there had all that lies behind before it
+        if (flame > t) st = min(st, max(flame - t, .01));
+#endif
+        s = t + st * carry; wide = st;
 #ifndef FRONT
         // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
         float dust_ = 0., got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mid) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
