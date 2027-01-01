@@ -1,0 +1,6 @@
+300 blocks off and 100 ticks later, land read ahead to 130 blocks round: the small event's first answer, ticks late: let off 152, never let off 144
+300 blocks off and 100 ticks later, land read ahead to 480 blocks round: the small event's first answer, ticks late: let off 145, never let off 144
+700 blocks off and 100 ticks later, land read ahead to 130 blocks round: the small event's first answer, ticks late: let off 159, never let off 147
+700 blocks off and 100 ticks later, land read ahead to 480 blocks round: the small event's first answer, ticks late: let off 143, never let off 145
+1000 blocks off and 100 ticks later, land read ahead to 130 blocks round: the small event's first answer, ticks late: let off 160, never let off 146
+1000 blocks off and 100 ticks later, land read ahead to 480 blocks round: the small event's first answer, ticks late: let off 0, never let off 146
