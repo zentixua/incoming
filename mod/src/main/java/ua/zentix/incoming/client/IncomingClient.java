@@ -70,6 +70,7 @@ import ua.zentix.incoming.client.render.SpentBoosterRenderer;
 import ua.zentix.incoming.client.render.StrikeProjectileRenderer;
 import ua.zentix.incoming.client.render.WeaponModels;
 import ua.zentix.base.api.Running;
+import ua.zentix.destruction.client.Vacated;
 import ua.zentix.incoming.client.replay.FarLand;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.client.screen.MapScreen;
@@ -97,6 +98,7 @@ public final class IncomingClient {
 
     public IncomingClient(IEventBus modBus, ModContainer container) {
         container.registerExtensionPoint(IConfigScreenFactory.class, SettingsScreen::new);
+        Vacated.listen(RuinsAhead::blockChanged);
         modBus.addListener(IncomingClient::renderers);
         modBus.addListener(WeaponModels::register);
         modBus.addListener(WeaponModels::baked);

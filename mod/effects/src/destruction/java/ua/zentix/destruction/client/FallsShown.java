@@ -3,17 +3,17 @@ package ua.zentix.destruction.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -27,12 +27,10 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.AddSectionGeometryEvent;
-import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -44,6 +42,7 @@ import ua.zentix.destruction.game.FallPackets;
 import ua.zentix.destruction.game.Materials;
 import ua.zentix.destruction.run.Shown;
 import ua.zentix.scene.Scene;
+import ua.zentix.scene.light.LightAside;
 import ua.zentix.scene.light.WorldLight;
 import ua.zentix.scene.view.ShaderPack;
 
@@ -63,8 +62,9 @@ public final class FallsShown {
         final Int2ObjectOpenHashMap<PieceMesh> meshes = new Int2ObjectOpenHashMap<>();
         final List<Settling> settling = new ArrayList<>();
         final Int2ObjectOpenHashMap<List<InTheWay>> solids = new Int2ObjectOpenHashMap<>();
-        /** What the models of blocks that left were told of their places, by number; most: nothing. */
-        final Int2ObjectOpenHashMap<ModelData> told = new Int2ObjectOpenHashMap<>();
+        /** By block: who knows what its model was told of its place. */
+        Before[] before = new Before[0];
+        final Int2ObjectOpenHashMap<Making.Job> making = new Int2ObjectOpenHashMap<>();
         /** By block: with what it went, which is not seen to go before its place is seen empty. */
         Drawn.Together[] holds = new Drawn.Together[0];
         /** Blocks that have come to rest once. */
@@ -72,6 +72,8 @@ public final class FallsShown {
         /** By piece: all its blocks wait for. */
         final Int2ObjectOpenHashMap<Stands> stands = new Int2ObjectOpenHashMap<>();
         final Struck struck;
+        /** Some of its pieces are no wall to smoke yet. */
+        boolean owes;
         /** Seconds since the last word of the past ({@link Shown#past}). */
         float quiet;
         float credit;
@@ -80,22 +82,43 @@ public final class FallsShown {
             shown = new Shown(x, y, z);
             struck = new Struck(new BlockPos(x, y, z));
         }
+
+        Making.Looks looks() {
+            return new Making.Looks(shown.state, shown.fromX, shown.fromY, shown.fromZ, before);
+        }
     }
 
-    /** {@code of}: which of the piece's blocks tells where it stood. */
-    private record Stands(Drawn.Together[] holds, int of) {
-        static final Stands NOT = new Stands(new Drawn.Together[0], 0);
+    /** {@code of}: which of the piece's blocks tells where it stood; {@code whole}: all of them wait. */
+    private record Stands(Drawn.Together[] holds, int of, boolean whole) {
+        static final Stands NOT = new Stands(new Drawn.Together[0], 0, false);
 
         static Stands of(One o, Shown.Part p) {
             ReferenceOpenHashSet<Drawn.Together> all = new ReferenceOpenHashSet<>();
+            Drawn.Together last = null;
             int of = 0;
+            boolean whole = true;
             for (int i = 0; i < p.block.length; i++) {
                 Drawn.Together t = p.block[i] < o.holds.length ? o.holds[p.block[i]] : null;
-                if (t == null || t.share() >= 1) continue;
-                all.add(t);
+                if (t == null || t.share() >= 1) {
+                    whole = false;
+                    continue;
+                }
+                if (t != last) all.add(last = t);
                 of = i;
             }
-            return all.isEmpty() ? NOT : new Stands(all.toArray(Drawn.Together[]::new), of);
+            return all.isEmpty() ? NOT : new Stands(all.toArray(Drawn.Together[]::new), of, whole);
+        }
+
+        /** None of its sections is given to be built without it yet. */
+        boolean waits() {
+            if (!whole) return false;
+            for (Drawn.Together t : holds) if (t.begun()) return false;
+            return true;
+        }
+
+        boolean waitsFor(Drawn.Together t) {
+            for (Drawn.Together h : holds) if (h == t) return true;
+            return false;
         }
     }
 
@@ -135,14 +158,35 @@ public final class FallsShown {
         }
 
         @Override
+        public boolean waits(long section) {
+            return now().waits(section);
+        }
+
+        @Override
+        public int begun(long section) {
+            return now().begun(section);
+        }
+
+        @Override
         public int shown(long section) {
             return now().shown(section);
         }
     });
+    /** In the order they let go. */
+    private final List<Going> going = new ArrayList<>();
+    private final Making making = new Making();
+    /** Of the last frame. */
+    @Nullable
+    private Frustum view;
     private long last;
+    /** For a film and a scene that goes a tick a frame: what is made aside is waited for, or the falls would be later in it the slower the machine. */
+    public boolean exact;
     /** For the lab. */
     public int faces, pieces;
     public long drawNs;
+    /** What the ticks told since it was last cleared took on the render thread, and blocks that left the world with them. */
+    public long toldNs, toldMost;
+    public int gone;
 
     public boolean busy() {
         return !all.isEmpty();
@@ -154,6 +198,7 @@ public final class FallsShown {
         BlockPos o = e.state().origin();
         One one = new One(o.getX(), o.getY(), o.getZ());
         all.put(e.id(), one);
+        origins.put(e.id(), o);
         try {
             one.shown.read(e.state().told());
         } catch (IllegalStateException x) {
@@ -163,36 +208,67 @@ public final class FallsShown {
         // blocks that went before this player came: the server's own word is in the world already, and rubble may lie in their cells
         one.shown.left.clear();
         one.credit = TICK;
-        changes(Minecraft.getInstance().level, one);
+        changes(Minecraft.getInstance().level, one, null);
     }
 
     void ended(Running.Shown<FallPackets.Whole> e) {
+        origins.remove(e.id());
         over(all.remove(e.id()));
     }
 
     private void broken(int id, IllegalStateException e) {
         DestructionMod.LOG.warn("Destruction: a fall is not shown to its end: {}", e.getMessage());
+        origins.remove(id);
         over(all.remove(id));
     }
 
     private static void over(@Nullable One o) {
         if (o == null) return;
         o.struck.give();
+        o.making.values().forEach(Making.Job::off);
         o.solids.values().forEach(w -> w.forEach(Scene::remove));
     }
 
     /** @param news false: a recording run to another place, over a world that is there already ({@link Running#through}) */
-    void told(FallPackets.Tick f, boolean news) {
-        One o = all.get(f.id());
-        if (o != null) told(f.id(), o, f.told(), news);
+    /** What is known of a tick before the render thread has it: {@code out}: its blocks are out of a copy of the world already. */
+    private record Read(Shown.Ahead ahead, Vacated out) {}
+
+    /** Where the falls that are shown begin, for the thread that reads of them. */
+    private final ConcurrentHashMap<Integer, BlockPos> origins = new ConcurrentHashMap<>();
+
+    /** On the thread that reads the packet: all of a great tick that can be made without the render thread; the rest is for that. What the server says next waits for this, so its order stays. */
+    Runnable receive(FallPackets.Tick f) {
+        Read read = null;
+        ClientLevel level = Minecraft.getInstance().level;
+        BlockPos o = origins.get(f.id());
+        // a block takes four bytes at least
+        if (level != null && o != null && f.told().length > 4 * LightAside.FEW) try {
+            Shown.Ahead a = Shown.Ahead.of(f.told(), o.getX(), o.getY(), o.getZ());
+            if (a != null && a.state.length > LightAside.FEW) read = new Read(a, new Vacated(level, a.x, a.y, a.z, a.state));
+        } catch (RuntimeException e) {
+            // the render thread gave a palette another entry while it was copied, or the packet is broken: then it is found there
+            DestructionMod.LOG.debug("Destruction: a tick of a fall is not made ahead", e);
+        }
+        Read made = read;
+        return () -> Running.hear(news -> told(f, made, news));
     }
 
-    private void told(int id, One o, byte[] told, boolean news) {
+    private void told(FallPackets.Tick f, @Nullable Read read, boolean news) {
+        One o = all.get(f.id());
+        if (o == null) return;
+        long t = System.nanoTime();
+        told(f.id(), o, f.told(), read, news);
+        t = System.nanoTime() - t;
+        toldNs += t;
+        toldMost = Math.max(toldMost, t);
+    }
+
+    private void told(int id, One o, byte[] told, @Nullable Read read, boolean news) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return;
         go(o, o.credit);
         try {
-            o.shown.read(told);
+            o.shown.read(told, read == null ? null : read.ahead);
         } catch (IllegalStateException e) {
             broken(id, e);
             return;
@@ -203,37 +279,32 @@ public final class FallsShown {
             o.shown.past();
             o.quiet = 0;
         } else holes(level, o.shown);
-        changes(level, o);
+        changes(level, o, read);
     }
 
     /** The past is told to its end: what flies there is not in its wall as well. */
     private static void holes(ClientLevel level, Shown s) {
-        s.holes.forEach((at, b) -> leaves(level, new BlockPos(at.x, at.y, at.z), s.state[b]));
+        if (s.holes.isEmpty()) return;
+        int n = 0;
+        int[] x = new int[s.holes.size()], y = new int[x.length], z = new int[x.length], state = new int[x.length];
+        for (var e : s.holes.entrySet()) {
+            x[n] = e.getKey().x;
+            y[n] = e.getKey().y;
+            z[n] = e.getKey().z;
+            state[n++] = s.state[e.getValue()];
+        }
         s.holes.clear();
+        Vacated out = new Vacated(level, x, y, z, state);
+        out.go();
+        out.open();
+        LightAside.changed(level, out.lit, FallsShown::mark);
+        mark(out.marks);
     }
 
-    /** A block goes out of the cell it stood in, if it is there. */
-    private static boolean leaves(ClientLevel level, BlockPos p, int state) {
-        BlockState there = level.getBlockState(p);
-        return !there.isAir() && there.getBlock() == Block.stateById(state).getBlock() && level.setBlock(p, there.getFluidState().createLegacyBlock(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-    }
-
-    /** What is drawn anew when the block of this cell goes: its section, and one beside it that shows a face there now. */
-    private static void touches(ClientLevel level, BlockPos p, LongSet out) {
-        out.add(SectionPos.asLong(p));
-        int x = p.getX(), y = p.getY(), z = p.getZ();
-        beside(level, x, y, z, x & 15, 1, 0, 0, out);
-        beside(level, x, y, z, y & 15, 0, 1, 0, out);
-        beside(level, x, y, z, z & 15, 0, 0, 1, out);
-    }
-
-    /** {@code in}: how far into its section the cell lies along the axis. */
-    private static void beside(ClientLevel level, int x, int y, int z, int in, int dx, int dy, int dz, LongSet out) {
-        if (in != 0 && in != 15) return;
-        int to = in == 0 ? -1 : 1;
-        BlockPos q = new BlockPos(x + dx * to, y + dy * to, z + dz * to);
-        long s = SectionPos.asLong(q);
-        if (!out.contains(s) && !level.getBlockState(q).isAir()) out.add(s);
+    /** The sections are to be built anew. */
+    private static void mark(LongSet sections) {
+        var mc = Minecraft.getInstance();
+        if (mc.level != null) for (long s : sections) mc.levelRenderer.setSectionDirty(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s));
     }
 
     /** The block looks from now on as it lies: a half, a turned log. */
@@ -242,43 +313,24 @@ public final class FallsShown {
     }
 
     /** Blocks go and bodies come in the same breath. */
-    private void changes(ClientLevel level, One o) {
+    private void changes(ClientLevel level, One o, @Nullable Read read) {
         Shown s = o.shown;
-        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-        // before the first of them goes: a model may ask for its neighbours
-        for (int i = 0; i < s.left.size(); i++) {
-            int b = s.left.getInt(i);
-            p.set(s.liesX[b], s.liesY[b], s.liesZ[b]);
-            BlockState there = level.getBlockState(p);
-            ModelData data = there.getBlock() != Block.stateById(s.state[b]).getBlock() ? ModelData.EMPTY : data(level, p.immutable(), there);
-            if (data == ModelData.EMPTY) o.told.remove(b);
-            else o.told.put(b, data);
-        }
-        IntArrayList gone = new IntArrayList();
-        for (int i = 0; i < s.left.size(); i++) {
-            int b = s.left.getInt(i);
-            if (leaves(level, p.set(s.liesX[b], s.liesY[b], s.liesZ[b]), s.state[b])) gone.add(b);
-        }
-        s.left.clear();
-        if (!gone.isEmpty()) {
-            LongOpenHashSet touched = new LongOpenHashSet();
-            for (int i = 0; i < gone.size(); i++) {
-                int b = gone.getInt(i);
-                touches(level, p.set(s.liesX[b], s.liesY[b], s.liesZ[b]), touched);
-            }
-            Drawn.Together t = drawn.changed(touched);
-            if (o.holds.length < s.count) o.holds = Arrays.copyOf(o.holds, Math.max(s.count, o.holds.length * 2));
-            for (int i = 0; i < gone.size(); i++) o.holds[gone.getInt(i)] = t;
-        }
-        for (Shown.Lies l : s.lies) o.settling.add(new Settling(seen(o, l), mesh(o, new int[]{l.block()}, new int[1], new int[1], new int[1], 0, 0, 0)));
+        if (!s.left.isEmpty()) leave(level, o, read);
+        for (Shown.Lies l : s.lies) o.settling.add(new Settling(seen(o, l), o.looks().mesh(new int[]{l.block()}, new int[1], new int[1], new int[1], 0, 0, 0)));
         for (Shown.Lies l : s.lies) lies(s, l);
         IntOpenHashSet laid = new IntOpenHashSet();
         for (Shown.Lies l : s.lies) laid.add(l.block());
         s.lies.clear();
         bits(level, s);
         o.struck.take(s);
+        broken(o);
         o.meshes.keySet().removeIf(id -> !s.parts.containsKey(id));
         o.stands.keySet().removeIf(id -> !s.parts.containsKey(id));
+        o.making.int2ObjectEntrySet().removeIf(e -> {
+            if (s.parts.containsKey(e.getIntKey())) return false;
+            e.getValue().off();
+            return true;
+        });
         // smoke goes round a piece from the frame its blocks are gone to the frame they stand again
         o.solids.int2ObjectEntrySet().removeIf(e -> {
             if (s.parts.containsKey(e.getIntKey())) return false;
@@ -288,17 +340,231 @@ public final class FallsShown {
             e.getValue().forEach(lies ? Scene::remove : Scene::vanish);
             return true;
         });
+        solids(o);
+    }
+
+    /** Each new piece is drawn in this very frame: with the faces it had in the one it broke off, until its own are made. */
+    private static void broken(One o) {
+        Int2ObjectOpenHashMap<List<Shown.Part>> into = new Int2ObjectOpenHashMap<>();
+        for (Shown.Part p : o.shown.parts.values()) {
+            if (p.from >= 0 && !o.meshes.containsKey(p.id) && !o.shown.parts.containsKey(p.from) && o.meshes.containsKey(p.from)) into.computeIfAbsent(p.from, k -> new ArrayList<>()).add(p);
+        }
+        for (var e : into.int2ObjectEntrySet()) {
+            List<Shown.Part> parts = e.getValue();
+            PieceMesh[] rough = PieceMesh.broken(o.meshes.get(e.getIntKey()), parts);
+            for (int i = 0; i < rough.length; i++) o.meshes.put(parts.get(i).id, rough[i]);
+        }
+    }
+
+    /** What let go is out of the world at once, and is seen to go when all is ready that shows it ({@link #ready}). */
+    private void leave(ClientLevel level, One o, @Nullable Read read) {
+        Shown s = o.shown;
+        if (o.holds.length < s.count) {
+            int size = Math.max(s.count, o.holds.length * 2);
+            o.holds = Arrays.copyOf(o.holds, size);
+            // other threads read the old one
+            o.before = Arrays.copyOf(o.before, size);
+        }
+        int done = 0;
+        if (read != null) {
+            Shown.Ahead a = read.ahead;
+            done = a.state.length;
+            Vacated out = read.out.of(level) ? read.out : new Vacated(level, a.x, a.y, a.z, a.state);
+            out.fit();
+            Before before = new Before(level, a.from, null, a.x, a.y, a.z, a.state, out);
+            Arrays.fill(o.before, a.from, a.from + done, before);
+            out.go();
+            if (out.went > 0) {
+                Going g = new Going(level, o, out, drawn.later(out.touched), before);
+                if (out.all()) {
+                    Arrays.fill(o.holds, a.from, a.from + done, g.together);
+                    Stands all = new Stands(new Drawn.Together[]{g.together}, 0, true);
+                    for (Shown.Part p : a.whole()) if (s.parts.get(p.id) == p) o.stands.put(p.id, all);
+                } else for (int i = 0; i < done; i++) if (out.gone(i)) o.holds[a.from + i] = g.together;
+                going(g, done);
+            }
+        }
+        int n = s.left.size() - done;
+        if (n > 0) {
+            int[] numbers = Arrays.copyOfRange(s.left.elements(), done, done + n), x = new int[n], y = new int[n], z = new int[n], state = new int[n];
+            for (int i = 0; i < n; i++) {
+                int b = numbers[i];
+                x[i] = s.liesX[b];
+                y[i] = s.liesY[b];
+                z[i] = s.liesZ[b];
+                state[i] = s.state[b];
+            }
+            Vacated out = new Vacated(level, x, y, z, state);
+            // before the first of them goes: a model may ask for its neighbours
+            Before before = new Before(level, 0, numbers, x, y, z, state, n > LightAside.FEW ? out : null);
+            for (int b : numbers) o.before[b] = before;
+            out.go();
+            if (out.went > 0) {
+                Going g = new Going(level, o, out, drawn.later(out.touched), before);
+                for (int i = 0; i < n; i++) if (out.gone(i)) o.holds[numbers[i]] = g.together;
+                going(g, n);
+            }
+        }
+        s.left.clear();
+    }
+
+    private void going(Going g, int n) {
+        gone += g.out.went;
+        LightAside.changed(g.level, g.out.lit, more -> {
+            g.more = more;
+            g.lit = true;
+            // it was not waited for any longer
+            if (g.together.begun() && g.level == Minecraft.getInstance().level) mark(more);
+        });
+        // a few are ready in this very frame
+        if (g.lit && n <= LightAside.FEW) go(g);
+        else going.add(g);
+    }
+
+    /** Blocks that are gone from the world while the screen still shows their wall. */
+    private static final class Going {
+        final ClientLevel level;
+        final One of;
+        final Vacated out;
+        final Drawn.Together together;
+        final Before before;
+        boolean lit;
+        @Nullable
+        CompletableFuture<Void> lights;
+        /** Whose light that is. */
+        final Map<PieceMesh, int[]> shone = new IdentityHashMap<>();
+        /** Blocks of it drawn {@link #early}. */
+        int early, unseen;
+        /** Sections whose light is another besides. */
+        LongSet more = LongSet.of();
+
+        Going(ClientLevel level, One of, Vacated out, Drawn.Together together, Before before) {
+            this.level = level;
+            this.of = of;
+            this.out = out;
+            this.together = together;
+            this.before = before;
+        }
+    }
+
+    /** Blocks of pieces still unmade that are made in the frame they are wanted in. */
+    private static final int AT_ONCE = 1500;
+    /** Blocks drawn early in the first frame; in each after it twice as many as there are already. */
+    private static final int EARLY = 3000;
+    /** The longest wait for all that, s: then it is one long frame after all. */
+    private static final float READY = 1;
+
+    /** The light is there, and so are the pieces but for a few. */
+    private boolean ready(Going g) {
+        if (exact || !all.containsValue(g.of) || g.together.waited() > READY) return true;
+        early(g);
+        if (!g.lit || !g.before.done.isDone()) return false;
+        int left = 0;
+        for (Shown.Part p : g.of.shown.parts.values()) {
+            Stands w = stands(g.of, p);
+            if (!w.waits() || !w.waitsFor(g.together)) continue;
+            Making.Job j = g.of.making.get(p.id);
+            if (j == null || !j.done()) left += p.block.length;
+        }
+        if (left > AT_ONCE) return false;
+        if (g.lights == null) lights(g);
+        return g.lights.isDone() && g.unseen == 0;
+    }
+
+    /**
+     * What is drawn for the first time takes five times as long as later, and the pieces of a tower are a hundred thousand faces. They are drawn over the wall they are still, some more in each frame,
+     * before it goes.
+     */
+    private static void early(Going g) {
+        int more = Math.max(EARLY, 2 * g.early), left = 0;
+        for (Shown.Part p : g.of.shown.parts.values()) {
+            PieceMesh m = g.of.meshes.get(p.id);
+            if (m == null || m.early || !stands(g.of, p).waitsFor(g.together)) continue;
+            if (more > 0) {
+                more -= p.block.length;
+                g.early += p.block.length;
+                m.early = true;
+            } else left += p.block.length;
+        }
+        g.unseen = left;
+    }
+
+    /** The light of its pieces once their wall is gone. */
+    private void lights(Going g) {
+        List<Runnable> all = new ArrayList<>();
+        for (Shown.Part p : g.of.shown.parts.values()) {
+            PieceMesh m = g.of.meshes.get(p.id);
+            if (m == null || !stands(g.of, p).waitsFor(g.together)) continue;
+            Vector3f at = p.at(new Vector3f());
+            Quaternionf turn = p.turn(new Quaternionf());
+            int[] light = new int[p.block.length];
+            g.shone.put(m, light);
+            all.add(() -> {
+                Vector3f c = new Vector3f();
+                for (int k = 0; k < p.block.length; k++) {
+                    turn.transform(c.set(p.lx[k] - p.cx, p.ly[k] - p.cy, p.lz[k] - p.cz)).add(at);
+                    light[k] = light(g.level, g.of.shown.x0 + c.x, g.of.shown.y0 + c.y, g.of.shown.z0 + c.z);
+                }
+            });
+        }
+        g.lights = making.lights(all);
+    }
+
+    /** From now on the sections are built without them, and smoke comes in. */
+    private void go(Going g) {
+        LongSet owed = drawn.released(g.together);
+        if (g.level != Minecraft.getInstance().level) return;
+        mark(g.out.marks);
+        mark(g.more);
+        mark(owed);
+        g.out.open();
+        int now = Minecraft.getInstance().levelRenderer.getTicks();
+        if (g.lights != null && g.lights.isDone()) g.shone.forEach((m, light) -> {
+            m.light = light;
+            m.lit = now - (m.part.id & 3);
+        });
+        drawn.begins(g.together, g.out.touched);
+        solids(g.of);
+    }
+
+    /** Big pieces become walls to smoke, but for those whose wall is there yet. */
+    private void solids(One o) {
+        Shown s = o.shown;
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         Vector3f at = new Vector3f();
-        for (Shown.Part part : s.parts.values()) if (part.block.length >= InTheWay.LEAST && !o.solids.containsKey(part.id)) {
-            int others = 0;
-            for (One x : all.values()) for (var w : x.solids.values()) others += w.size();
+        int others = 0, blocks = 0;
+        for (Shown.Part p : s.parts.values()) if (!o.solids.containsKey(p.id) && !o.making.containsKey(p.id) && !stands(o, p).waits()) blocks += p.block.length;
+        Making.Looks looks = null;
+        o.owes = false;
+        for (One x : all.values()) for (var w : x.solids.values()) others += w.size();
+        for (Shown.Part part : s.parts.values()) if (part.block.length >= InTheWay.LEAST && !o.solids.containsKey(part.id) && !stands(o, part).waits()) {
+            Making.Job j = o.making.get(part.id);
+            if (j == null && blocks > AT_ONCE) {
+                if (looks == null) looks = o.looks();
+                j = job(o, part, looks, eye);
+            }
+            // smoke comes round it some frames late rather than the frame
+            if (j != null && !j.done()) {
+                o.owes = true;
+                continue;
+            }
             part.at(at);
-            List<InTheWay> w = InTheWay.of(s, part, others, eye.distanceTo(new Vec3(s.x0 + at.x, s.y0 + at.y, s.z0 + at.z)));
+            List<InTheWay> w = InTheWay.of(s, part, others, eye.distanceTo(new Vec3(s.x0 + at.x, s.y0 + at.y, s.z0 + at.z)), j != null ? j::boxes : most -> InTheWay.boxes(part, most));
             if (w.isEmpty()) continue;
             o.solids.put(part.id, w);
+            others += w.size();
             w.forEach(Scene::add);
         }
+        making.go();
+    }
+
+    private Making.Job job(One o, Shown.Part p, Making.Looks looks, Vec3 eye) {
+        Vector3f at = new Vector3f();
+        place(o, p, at, new Quaternionf());
+        double x = o.shown.x0 + at.x, y = o.shown.y0 + at.y, z = o.shown.z0 + at.z;
+        Making.Job j = making.add(p, looks, view == null || sees(view, x, y, z, p.radius + 1), eye.distanceToSqr(x, y, z) < InTheWay.FAR * InTheWay.FAR);
+        o.making.put(p.id, j);
+        return j;
     }
 
     /** A block that comes to rest while its piece has not caught up yet ({@link #place}) goes to its cell from where it was drawn. */
@@ -312,16 +578,6 @@ public final class FallsShown {
         Shown s = o.shown;
         Vector3f from = new Vector3f(s.fromX[b] - s.x0 + .5f, s.fromY[b] - s.y0 + .5f, s.fromZ[b] - s.z0 + .5f).lerp(l.from(), k);
         return new Shown.Lies(b, l.x(), l.y(), l.z(), from, new Quaternionf().slerp(l.turn(), k));
-    }
-
-    /** What a block's model knows of its place. */
-    private static ModelData data(ClientLevel level, BlockPos p, BlockState there) {
-        try {
-            return Minecraft.getInstance().getBlockRenderer().getBlockModel(there).getModelData(level, p, there, level.getModelData(p));
-        } catch (RuntimeException e) {
-            DestructionMod.LOG.warn("Destruction: {} falls without what its model knew of its place", there, e);
-            return ModelData.EMPTY;
-        }
     }
 
     /** Bits in the game's own particles; blows give dust and sound ({@link Struck}). */
@@ -355,6 +611,9 @@ public final class FallsShown {
         float dt = Math.min(.1f, (now - last) / 1e9f);
         last = now;
         var mc = Minecraft.getInstance();
+        if (exact && !going.isEmpty()) LightAside.finish();
+        for (int i = 0; i < going.size(); ) if (ready(going.get(i))) go(going.remove(i));
+        else i++;
         if (all.isEmpty()) drawn.clear();
         if (all.isEmpty() || mc.level == null || mc.isPaused()) return;
         drawn.go(dt);
@@ -362,6 +621,7 @@ public final class FallsShown {
             o.quiet += dt;
             if (o.quiet > PAUSES && !o.shown.holes.isEmpty()) holes(mc.level, o.shown);
             go(o, Math.min(dt, o.credit));
+            if (o.owes) solids(o);
             for (int i = o.settling.size() - 1; i >= 0; i--) {
                 Settling s = o.settling.get(i);
                 s.age += dt;
@@ -389,7 +649,7 @@ public final class FallsShown {
     private static float place(One o, Shown.Part p, Vector3f at, Quaternionf turn) {
         p.at(at);
         p.turn(turn);
-        Stands w = o.stands.computeIfAbsent(p.id, id -> Stands.of(o, p));
+        Stands w = stands(o, p);
         float k = 1;
         for (Drawn.Together t : w.holds) k = Math.min(k, t.share());
         if (k >= 1) return 1;
@@ -400,25 +660,6 @@ public final class FallsShown {
         at.set(stood.lerp(at, k));
         turn.set(new Quaternionf().slerp(turn, k));
         return k;
-    }
-
-    private static PieceMesh mesh(One o, int[] block, int[] lx, int[] ly, int[] lz, float cx, float cy, float cz) {
-        Shown s = o.shown;
-        BlockState[] states = new BlockState[block.length];
-        ModelData[] data = new ModelData[block.length];
-        BlockPos[] stood = new BlockPos[block.length];
-        for (int i = 0; i < block.length; i++) {
-            states[i] = Block.stateById(s.state[block[i]]);
-            data[i] = o.told.getOrDefault(block[i], ModelData.EMPTY);
-            stood[i] = new BlockPos(s.fromX[block[i]], s.fromY[block[i]], s.fromZ[block[i]]);
-        }
-        try {
-            return new PieceMesh(states, data, stood, lx, ly, lz, cx, cy, cz);
-        } catch (RuntimeException e) {
-            DestructionMod.LOG.warn("Destruction: a piece is not drawn", e);
-            java.util.Arrays.fill(states, Blocks.AIR.defaultBlockState());
-            return new PieceMesh(states, data, stood, lx, ly, lz, cx, cy, cz);
-        }
     }
 
     private static boolean sees(Frustum view, double x, double y, double z, float r) {
@@ -435,37 +676,58 @@ public final class FallsShown {
         List<Wanted> wanted = new ArrayList<>();
         Vector3f at = new Vector3f();
         Quaternionf turn = new Quaternionf();
-        int blocks = 0;
-        for (One o : all.values()) for (Shown.Part p : o.shown.parts.values()) {
-            if (o.meshes.containsKey(p.id)) continue;
-            place(o, p, at, turn);
-            if (!sees(view, o.shown.x0 + at.x, o.shown.y0 + at.y, o.shown.z0 + at.z, p.radius + 1)) continue;
-            wanted.add(new Wanted(o, p));
-            blocks += p.block.length;
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        this.view = view;
+        int blocks = 0, rough = 0;
+        for (One o : all.values()) for (PieceMesh m : o.meshes.values()) if (m.rough && !o.making.containsKey(m.part.id)) rough += m.part.block.length;
+        for (One o : all.values()) {
+            Making.Looks looks = null;
+            for (Shown.Part p : o.shown.parts.values()) {
+                PieceMesh m = o.meshes.get(p.id);
+                if (m != null && !m.rough) continue;
+                Making.Job j = o.making.get(p.id);
+                if (j != null && j.mesh() != null) {
+                    o.meshes.put(p.id, j.mesh().after(m, p));
+                    continue;
+                }
+                place(o, p, at, turn);
+                double x = o.shown.x0 + at.x, y = o.shown.y0 + at.y, z = o.shown.z0 + at.z;
+                boolean seen = sees(view, x, y, z, p.radius + 1);
+                if (j == null && (m != null ? rough > AT_ONCE : stands(o, p).waits())) {
+                    if (looks == null) looks = o.looks();
+                    j = job(o, p, looks, eye);
+                }
+                if (!seen || m != null && j != null && !j.done() || hidden(o, p)) continue;
+                wanted.add(new Wanted(o, p));
+                blocks += p.block.length;
+            }
         }
+        making.go();
         if (wanted.isEmpty()) return;
         wanted.sort((a, b) -> b.part.block.length - a.part.block.length);
         PieceMesh[] made = new PieceMesh[wanted.size()];
-        AtomicInteger next = new AtomicInteger();
-        CountDownLatch left = new CountDownLatch(made.length);
-        Runnable work = () -> {
-            for (int i; (i = next.getAndIncrement()) < made.length; ) {
-                Shown.Part p = wanted.get(i).part;
-                try {
-                    made[i] = mesh(wanted.get(i).of, p.block, p.lx, p.ly, p.lz, p.cx, p.cy, p.cz);
-                } finally {
-                    left.countDown();
-                }
-            }
-        };
-        for (int i = Math.min(3, Math.min(made.length - 1, blocks / 200)); i > 0; i--) Util.backgroundExecutor().execute(work);
-        work.run();
-        try {
-            left.await();
-        } catch (InterruptedException e) {
-            throw new IllegalStateException(e);
+        Making.now(made.length, blocks, i -> made[i] = wanted.get(i).of.looks().mesh(wanted.get(i).part));
+        for (int i = 0; i < made.length; i++) {
+            Wanted w = wanted.get(i);
+            w.of.meshes.put(w.part.id, made[i].after(w.of.meshes.get(w.part.id), w.part));
         }
-        for (int i = 0; i < made.length; i++) wanted.get(i).of.meshes.put(wanted.get(i).part.id, made[i]);
+    }
+
+    private static Stands stands(One o, Shown.Part p) {
+        return o.stands.computeIfAbsent(p.id, id -> Stands.of(o, p));
+    }
+
+    /** The wall it is still stands on the screen whole: the piece would be drawn over itself. */
+    private static boolean hidden(One o, Shown.Part p) {
+        Stands w = stands(o, p);
+        if (!w.waits()) return false;
+        PieceMesh m = o.meshes.get(p.id);
+        if (m != null && m.early) return false;
+        for (Drawn.Together t : w.holds) if (!t.bare.isEmpty()) {
+            Shown s = o.shown;
+            for (int b : p.block) if (t.bare.contains(SectionPos.asLong(s.liesX[b] >> 4, s.liesY[b] >> 4, s.liesZ[b] >> 4))) return false;
+        }
+        return true;
     }
 
     void draw(Vec3 eye, Frustum view) {
@@ -518,10 +780,11 @@ public final class FallsShown {
             for (Shown.Part p : s.parts.values()) {
                 float gone = place(o, p, at, q);
                 double x = s.x0 + at.x, y = s.y0 + at.y, z = s.z0 + at.z;
-                if (!sees(view, x, y, z, p.radius + 1)) continue;
+                if (!sees(view, x, y, z, p.radius + 1) || hidden(o, p)) continue;
                 PieceMesh m = o.meshes.get(p.id);
                 if (m.lit < 0 || now - m.lit > 3) {
-                    m.lit = now + (p.id & 1);
+                    // by turns: a tower's pieces let go in one tick
+                    m.lit = m.lit < 0 ? now - (p.id & 3) : now;
                     Vector3f c = new Vector3f();
                     for (int k = 0; k < p.block.length; k++) {
                         p.centre(k, c);
@@ -585,19 +848,20 @@ public final class FallsShown {
         VertexConsumer out = buffers.getBuffer(l.type());
         int shown = 0;
         float[] c = l.corners(), n = l.normals();
-        for (int f = 0; f < l.block().length; f++) {
+        for (int i = 0; i < l.faces(); i++) {
+            int f = l.face(i);
             float ax = n[f * 3], ay = n[f * 3 + 1], az = n[f * 3 + 2];
             float nx = t.m00 * ax + t.m10 * ay + t.m20 * az, ny = t.m01 * ax + t.m11 * ay + t.m21 * az, nz = t.m02 * ax + t.m12 * ay + t.m22 * az;
             int o = f * PieceMesh.Layer.FACE;
             // faces turned away are half of all: they are not sent
-            float mx = c[o] + c[o + 16], my = c[o + 1] + c[o + 17], mz = c[o + 2] + c[o + 18];
+            float mx = c[o] + c[o + 16] + 2 * m.ox, my = c[o + 1] + c[o + 17] + 2 * m.oy, mz = c[o + 2] + c[o + 18] + 2 * m.oz;
             float wx = (t.m00 * mx + t.m10 * my + t.m20 * mz) / 2 + x, wy = (t.m01 * mx + t.m11 * my + t.m21 * mz) / 2 + y, wz = (t.m02 * mx + t.m12 * my + t.m22 * mz) / 2 + z;
             if (l.type() == RenderType.solid() && (sun == null ? nx * wx + ny * wy + nz * wz > 0 : nx * sx + ny * sy + nz * sz < 0)) continue;
             // the game's shades of a block's sides, for any turn
             float shade = l.shade()[f] ? nx * nx * .6f + nz * nz * .8f + ny * ny * (ny > 0 ? 1 : .5f) : 1;
-            int light = l.glows()[f] ? LightTexture.FULL_BRIGHT : m.light[l.block()[f]];
+            int light = l.glows()[f] ? LightTexture.FULL_BRIGHT : m.light[m.own == null ? l.block()[f] : m.own[l.block()[f]]];
             for (int k = 0; k < 4; k++, o += PieceMesh.Layer.CORNER) {
-                float px = c[o], py = c[o + 1], pz = c[o + 2];
+                float px = c[o] + m.ox, py = c[o + 1] + m.oy, pz = c[o + 2] + m.oz;
                 float qx = t.m00 * px + t.m10 * py + t.m20 * pz + x, qy = t.m01 * px + t.m11 * py + t.m21 * pz + y, qz = t.m02 * px + t.m12 * py + t.m22 * pz + z;
                 (sun == null ? out.addVertex(qx, qy, qz) : out.addVertex(sun, qx, qy, qz))
                         .setColor(c[o + 5] * shade, c[o + 6] * shade, c[o + 7] * shade, 1).setUv(c[o + 3], c[o + 4]).setLight(light).setNormal(nx, ny, nz);

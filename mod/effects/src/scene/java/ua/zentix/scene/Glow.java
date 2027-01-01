@@ -1,8 +1,10 @@
 package ua.zentix.scene;
 
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import java.util.function.Predicate;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -24,7 +26,8 @@ public final class Glow {
     /** Share of a white wall at noon that is still seen at night, where a lamp's light ends (est.). */
     private static final double SEEN = .01;
 
-    private static final Long2IntOpenHashMap LIT = new Long2IntOpenHashMap();
+    /** By whole new maps: the engine may read it on another thread ({@code light/LightAside}). */
+    private static volatile Long2IntOpenHashMap lit = new Long2IntOpenHashMap();
     /** Lamps put out while the server's light of a chunk near them comes in. */
     private static final Long2IntOpenHashMap AWAY = new Long2IntOpenHashMap();
 
@@ -32,12 +35,13 @@ public final class Glow {
 
     /** Light of this place's lamp, 0..15. */
     public static int at(long place) {
-        return LIT.isEmpty() ? 0 : LIT.get(place);
+        Long2IntOpenHashMap now = lit;
+        return now.isEmpty() ? 0 : now.get(place);
     }
 
     /** The world is another one now, its light engine with it. */
     static void forget() {
-        LIT.clear();
+        lit = new Long2IntOpenHashMap();
         AWAY.clear();
     }
 
@@ -47,15 +51,23 @@ public final class Glow {
      * over a town that a wave rebuilds, chunks side by side come by the dozen, and each lamp went out and on again for every one round it.
      */
     public static void away(ClientLevel level, int chunkX, int chunkZ) {
-        if (LIT.isEmpty()) return;
-        boolean any = false;
-        for (long p : LIT.keySet().toLongArray()) {
-            if (!reaches(BlockPos.getX(p), BlockPos.getZ(p), LIT.get(p), chunkX, chunkZ)) continue;
-            AWAY.put(p, LIT.remove(p));
-            level.getLightEngine().checkBlock(BlockPos.of(p));
-            any = true;
-        }
-        if (any) level.getLightEngine().runLightUpdates();
+        if (lit.isEmpty()) return;
+        out(level, e -> {
+            if (!reaches(BlockPos.getX(e.getLongKey()), BlockPos.getZ(e.getLongKey()), e.getIntValue(), chunkX, chunkZ)) return false;
+            AWAY.put(e.getLongKey(), e.getIntValue());
+            return true;
+        });
+    }
+
+    /** These lamps go out, and their light with them. */
+    private static void out(ClientLevel level, Predicate<Long2IntMap.Entry> which) {
+        Long2IntOpenHashMap stay = lit.clone();
+        var gone = new LongArrayList();
+        stay.long2IntEntrySet().removeIf(e -> which.test(e) && gone.add(e.getLongKey()));
+        if (gone.isEmpty()) return;
+        lit = stay;
+        gone.forEach(p -> level.getLightEngine().checkBlock(BlockPos.of(p)));
+        level.getLightEngine().runLightUpdates();
     }
 
     /** Whether a lamp's light, one less a block along the axes, may come into a chunk. */
@@ -68,20 +80,16 @@ public final class Glow {
     public static void back(ClientLevel level) {
         if (AWAY.isEmpty()) return;
         level.getLightEngine().runLightUpdates();
-        LIT.putAll(AWAY);
+        Long2IntOpenHashMap all = lit.clone();
+        all.putAll(AWAY);
+        lit = all;
         for (long p : AWAY.keySet()) level.getLightEngine().checkBlock(BlockPos.of(p));
         AWAY.clear();
     }
 
     /** The chunk goes, and its lamps' light must not stay in the chunks beside it. */
     static void unload(ClientLevel level, int chunkX, int chunkZ) {
-        boolean any = false;
-        for (long p : LIT.keySet().toLongArray()) if (BlockPos.getX(p) >> 4 == chunkX && BlockPos.getZ(p) >> 4 == chunkZ) {
-            LIT.remove(p);
-            level.getLightEngine().checkBlock(BlockPos.of(p));
-            any = true;
-        }
-        if (any) level.getLightEngine().runLightUpdates();
+        out(level, e -> BlockPos.getX(e.getLongKey()) >> 4 == chunkX && BlockPos.getZ(e.getLongKey()) >> 4 == chunkZ);
     }
 
     /** @param clock ticks of the client, which stand with a pause only */
@@ -92,7 +100,8 @@ public final class Glow {
         var wanted = new Long2IntOpenHashMap();
         // a place stays the lamp's while it is good: light that jumps from block to block flickers
         var cells = new Long2LongOpenHashMap();
-        LIT.keySet().forEach(p -> cells.put(cell(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p)), p));
+        Long2IntOpenHashMap now = lit.clone();
+        now.keySet().forEach(p -> cells.put(cell(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p)), p));
         Scene.lasting((x, y, z, radius, r, g, b) -> {
             int light = level(radius, Math.max(r, Math.max(g, b)));
             if (light == 0) return;
@@ -104,16 +113,17 @@ public final class Glow {
             wanted.mergeInt(place, light, Math::max);
         });
         var changed = new LongArrayList();
-        for (long p : LIT.keySet()) if (!wanted.containsKey(p)) wanted.put(p, 0);
+        for (long p : now.keySet()) if (!wanted.containsKey(p)) wanted.put(p, 0);
         for (var e : wanted.long2IntEntrySet()) {
             if (changed.size() >= CHANGES) break;
             long p = e.getLongKey();
-            int now = LIT.get(p), next = toward(now, e.getIntValue());
-            if (next == now) continue;
-            if (next == 0) LIT.remove(p);
-            else LIT.put(p, next);
+            int was = now.get(p), next = toward(was, e.getIntValue());
+            if (next == was) continue;
+            if (next == 0) now.remove(p);
+            else now.put(p, next);
             changed.add(p);
         }
+        if (!changed.isEmpty()) lit = now;
         for (long p : changed) level.getLightEngine().checkBlock(BlockPos.of(p));
     }
 

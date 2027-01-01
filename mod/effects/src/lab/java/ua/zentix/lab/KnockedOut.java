@@ -44,6 +44,32 @@ record KnockedOut(int floors, BlockPos from, BlockPos to, Vec3 blow, Vec3 eye, V
         }
     };
     static final KnockedOut CUT = new KnockedOut(9, BlockPos.ZERO, new BlockPos(32, 3, 12), new Vec3(16, 0, 6), new Vec3(48, 22, 60), new Vec3(16, 12, 6), 12);
+    /** A tower of 167,000 blocks lets go whole: how long the frame is in which so much leaves the world (LAB_LIVE). {@code LAB_STOREYS}: another height. */
+    static final LabScene GREAT = new LabScene() {
+        private static final int WIDE = 49;
+
+        @Override
+        public void build(ServerLevel level, BlockPos at) {
+            House.flats(level, at, WIDE, WIDE, Integer.getInteger("zentix.lab.storeys", 44));
+        }
+
+        @Override
+        public void start(ServerLevel level, BlockPos at) {
+            Destruction.Event e = Destruction.open(level, at.offset(WIDE / 2, 0, WIDE / 2), House.cause());
+            for (BlockPos p : BlockPos.betweenClosed(at, at.offset(WIDE - 1, 2, WIDE - 1))) e.remove(p.immutable(), new Vec3(0, -1, 0), false);
+            e.close();
+        }
+
+        @Override
+        public Vec3 eye() {
+            return new Vec3(84, 70, 92);
+        }
+
+        @Override
+        public Vec3 target() {
+            return new Vec3(24, 70, 24);
+        }
+    };
     static final KnockedOut COTTAGE = new KnockedOut(0, BlockPos.ZERO, new BlockPos(8, 2, 4), new Vec3(4, 1, -2), new Vec3(-7, 6, -13), new Vec3(4, 3, 3), 8);
 
     @Override

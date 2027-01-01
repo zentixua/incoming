@@ -5,8 +5,10 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "BlockLightEngineMixin",
+    "ClientChunkCacheMixin",
     "ClientLevelMixin",
     "ClientPacketListenerMixin",
+    "LevelLightEngineMixin",
     "LevelRendererMixin",
     "SoundEngineMixin"
   ],

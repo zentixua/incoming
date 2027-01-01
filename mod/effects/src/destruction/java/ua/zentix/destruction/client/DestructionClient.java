@@ -19,7 +19,7 @@ public final class DestructionClient {
 
     public DestructionClient(IEventBus mod) {
         mod.addListener(Sweep::shaders);
-        FallPackets.client = f -> Running.hear(news -> SHOWN.told(f, news));
+        FallPackets.client = SHOWN::receive;
         Running.watch(FallPackets.FALL, new Running.Watcher<>() {
             @Override
             public void began(Running.Shown<FallPackets.Whole> event) {

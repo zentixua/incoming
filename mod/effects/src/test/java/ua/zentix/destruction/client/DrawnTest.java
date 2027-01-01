@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.core.SectionPos;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /** A piece and its hole are drawn in one frame: what falls stands until the sections it left are drawn without it. */
@@ -27,6 +29,11 @@ class DrawnTest {
         }
 
         @Override
+        public int begun(long s) {
+            return of(s)[0];
+        }
+
+        @Override
         public int shown(long s) {
             return of(s)[1];
         }
@@ -34,6 +41,11 @@ class DrawnTest {
 
     private final Slow renderer = new Slow();
     private final Drawn drawn = new Drawn(renderer);
+
+    @AfterEach
+    void over() {
+        drawn.clear();
+    }
 
     private void frame() {
         drawn.look();
@@ -143,6 +155,51 @@ class DrawnTest {
         assertTrue(t.share() > 0);
         for (int i = 0; i < 7; i++) frame();
         assertEquals(1, t.share());
+    }
+
+    /** A tower lets go: until its pieces can be drawn its sections are not built, whoever asks, or the wall would be gone before them. Who asked is not forgotten. */
+    @Test
+    void aWallThatIsNotReadyToGoStaysOnTheScreen() {
+        renderer.of(1);
+        renderer.of(2);
+        Drawn.Together t = drawn.later(LongSet.of(SectionPos.asLong(1, 2, 3), SectionPos.asLong(1, 3, 3)));
+        for (int i = 0; i < 4; i++) {
+            assertTrue(Drawn.held(1, 2, 3), "a torch beside it went out");
+            frame();
+            assertEquals(0, t.share());
+        }
+        assertFalse(Drawn.held(5, 2, 3), "another's section");
+        assertTrue(t.bare.isEmpty());
+        assertEquals(4 * FRAME, t.waited(), 1e-4f);
+        assertEquals(LongSet.of(SectionPos.asLong(1, 2, 3)), drawn.released(t), "what was asked for is built now");
+        assertFalse(Drawn.held(1, 2, 3));
+        drawn.begins(t, LongSet.of(SectionPos.asLong(1, 2, 3)));
+        assertTrue(t.begun());
+    }
+
+    /** Two falls in one section: the first that is ready does not take the wall away from under the other. */
+    @Test
+    void aSectionIsHeldByAllThatLeftIt() {
+        long s = SectionPos.asLong(1, 2, 3);
+        Drawn.Together a = drawn.later(LongSet.of(s)), b = drawn.later(LongSet.of(s));
+        assertTrue(Drawn.held(1, 2, 3));
+        assertTrue(drawn.released(a).isEmpty());
+        drawn.begins(a, LongSet.of(s));
+        assertTrue(Drawn.held(1, 2, 3));
+        assertEquals(LongSet.of(s), drawn.released(b));
+    }
+
+    /** A build that began before, or a renderer that cannot hold one back: the section is drawn without its blocks, so they are drawn by the piece. */
+    @Test
+    void aSectionDrawnAnewAllTheSameIsToldOf() {
+        renderer.of(1)[0] = 8;
+        Drawn.Together t = drawn.later(LongSet.of(1));
+        renderer.of(1)[1] = 8;
+        frame();
+        assertTrue(t.bare.isEmpty(), "that build had them still");
+        renderer.of(1)[1] = 9;
+        frame();
+        assertEquals(LongSet.of(1), t.bare);
     }
 
     @Test

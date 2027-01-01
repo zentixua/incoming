@@ -3,6 +3,7 @@ package ua.zentix.destruction.client;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.IntFunction;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import ua.zentix.destruction.run.Boxes;
@@ -14,11 +15,11 @@ final class InTheWay implements Scene.Body {
     /** Smaller pieces are no wall to a cloud, blocks. */
     static final int LEAST = 16;
     /** Boxes a body may have, and a piece with its rooms: a storey or five of flats, ten metres across, take some fifty. */
-    private static final int MOST = 8, ROOMS = 64;
+    static final int MOST = 8, ROOMS = 64;
     /** Bodies of all falls at once (the engine takes 64): past this many a new piece is one body, coarse, its rooms shut. */
     private static final int MANY = 40;
     /** Further than this smoke's own cells are too wide for a room, blocks. */
-    private static final double FAR = 96;
+    static final double FAR = 96;
 
     private final Shown event;
     private final Shown.Part part;
@@ -32,7 +33,12 @@ final class InTheWay implements Scene.Body {
 
     /** The piece in as many bodies as it takes, the largest boxes first; {@code others}: bodies there are already, {@code away}: blocks from the eye. */
     static List<InTheWay> of(Shown event, Shown.Part part, int others, double away) {
-        List<Scene.Box> all = boxes(part, others < MANY && away < FAR ? ROOMS : MOST);
+        return of(event, part, others, away, most -> boxes(part, most));
+    }
+
+    /** @param boxes of the piece, {@link #MOST} at most or {@link #ROOMS}: they may be there already */
+    static List<InTheWay> of(Shown event, Shown.Part part, int others, double away, IntFunction<List<Scene.Box>> boxes) {
+        List<Scene.Box> all = boxes.apply(others < MANY && away < FAR ? ROOMS : MOST);
         List<InTheWay> out = new ArrayList<>();
         for (int i = 0; i < all.size(); i += MOST) out.add(new InTheWay(event, part, List.copyOf(all.subList(i, Math.min(all.size(), i + MOST)))));
         return out;
@@ -59,7 +65,7 @@ final class InTheWay implements Scene.Body {
             int full = side * side / 2;
             b.open(w, h, d);
             for (int y = 0; y < h; y++) for (int z = 0; z < d; z++) for (int x = 0; x < w; x++) if (in[x + w * (z + d * y)] > full) b.put(x, y, z);
-            b.cover();
+            b.cover(side < 16 ? most : Integer.MAX_VALUE);
             // none: a thin slope is in no cell by half
             if ((b.size > most || b.size == 0) && side < 16) continue;
             all.clear();
