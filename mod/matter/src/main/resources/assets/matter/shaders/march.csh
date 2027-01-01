@@ -110,7 +110,7 @@ const float HELD = 8.;
 // Only the bottom of a crease is dark, from DEEP down. Slope and crease go by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and their light and shade were a fur on every knob. In turn: how fast a slope takes light, how much of the sun's and of the sky's it takes, sunlight and skylight that a crease loses.
 const float ROUND = 1., TURNED = .9, NEAR_ = .3, DEEP = .4, CREASE = 5., DIM = 1.5;
 // A slope has no size, so by it a small knob takes as much light and shade as a great one, and the face was one even field of them, the "brain", whatever the gas did under it. The gas's own lobes are lit by the nodes (light.csh, `faced`), and
-// there a GRAIN is left of the knobs' light (est., by the sizes of light and shade on film of Plumbbob): on a cap whose fire is out (EASE). The burning ball and the stem keep all of it.
+// there a GRAIN is left of the knobs' light (est., by the sizes of light and shade on film of Plumbbob): on a cap whose fire is out, and on its stem as its burnt skin turns pale (EASE): by all of it the late stem was a net of pale and dark scales of one size. The burning ball keeps all of it.
 const float GRAIN = .12;
 // FULL: a cell through which so much optical depth lies is full, however much denser its neighbours are. By their share alone gas that nobody sees through was cut away beside a dense stem, and the stem to half its width.
 // So it is with a wave's dust: its billows are as wide as it is thick, and they cut it through to the ground.
@@ -194,7 +194,8 @@ const vec3 HOTTEST_HUE = vec3(1., .92, .55);
 vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 5000.))); }
 // EASE: of the youngest cloud and of the next, how far the fire of its cap is out, 0 to 1; the height at which the great lobes begin (RELIEF in detail.glsl), under the cap, for the stem keeps its knobs; one over the
 // height in which they do (MatterPicture.ease). They go in `great`, over 1, and the slope's strength SLOPE comes ready: a value more in the loop, or a product worked out here, took 96 registers to 112.
-uniform float SLOPE; uniform vec3 EASE[2];
+// The third: how far the stems are lit by their own form and not by the knobs (GRAIN), and from which height on, over the wave's dust. Told by the way from the axis the march by day takes 112 registers to 128.
+uniform float SLOPE; uniform vec3 EASE[3];
 uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle across, height up to which it is but a stem (y), radius; how it tints the light it scatters, and how young it is, 2: its fire shows, under 1: its tint goes, 0: no longer
 // presentation: nearer than some hundreds of m such a lump fills a good part of the view, and by the light of far ones it was one flat brown patch between blue black holes, as on camouflage. There slopes are softer
 // to the light, and what comes through the smoke lies in the holes too: 1 far off, less by the eye (MatterPicture.hard).
@@ -575,7 +576,7 @@ void main() {
 #endif
                 { float n1 = billow(x0 + to, wa, size_, foot(mid)); more = (broken(e, fl.w, n1, got, k) - e) * min(deep_ * 1.6, HELD / fl.w);
 #ifdef VAST
-                  slope = (1. - (1. - GRAIN) * max(lobed(0, EYE.y + d.y * s), lobed(1, EYE.y + d.y * s))) * SLOPE * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5);
+                  slope = (1. - (1. - GRAIN) * max(max(lobed(0, EYE.y + d.y * s), lobed(1, EYE.y + d.y * s)), lobed(2, EYE.y + d.y * s))) * SLOPE * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5);
                   slope *= vast / (1. + abs(slope)); more *= 1. - vast;
 #endif
                   more *= FOLD / (FOLD + abs(more)); }

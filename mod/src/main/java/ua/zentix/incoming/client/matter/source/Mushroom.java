@@ -180,11 +180,11 @@ public final class Mushroom {
 
     /**
      * The skin of the cloud while it is young, for {@link ua.zentix.matter.Matter.Event#skin}: cap and stem, whole until it has rolled up, then slowly gone; {@code s} null: the cloud has dispersed.
-     * Over water nothing is burnt: its column and its drops are white.
+     * Over water nothing is burnt: its column and its drops are white. Last how pale it is: so far its stem is lit by its own form and not by its knobs ({@code march.csh}, EASE).
      */
     public static float[] skin(@org.jetbrains.annotations.Nullable MushroomModel.Shape s, double kt, boolean surface, Shape cap, boolean water) {
-        if (s == null) return new float[8];
-        double rolled = s.t() / MushroomModel.rollUpSeconds(kt, surface), ash = MushroomModel.smooth(ASHES, ASHEN, rolled), pale = MushroomModel.smooth(TURNS, PALE, rolled); float[] skin = {(float) cap.x(), (float) cap.y(), (float) cap.z(), (float) (BURNS * cap.radius()), 1, 1, 1, (float) (2 - MushroomModel.smooth(EASES, EASED, rolled) - MushroomModel.smooth(PALE, CLEARS, rolled))};
+        if (s == null) return new float[9];
+        double rolled = s.t() / MushroomModel.rollUpSeconds(kt, surface), ash = MushroomModel.smooth(ASHES, ASHEN, rolled), pale = MushroomModel.smooth(TURNS, PALE, rolled); float[] skin = {(float) cap.x(), (float) cap.y(), (float) cap.z(), (float) (BURNS * cap.radius()), 1, 1, 1, (float) (2 - MushroomModel.smooth(EASES, EASED, rolled) - MushroomModel.smooth(PALE, CLEARS, rolled)), (float) pale};
         if (!water) for (int c = 0; c < 3; c++) skin[4 + c] = (float) (BURNT[c] + (ASH[c] - BURNT[c]) * ash + (SLATE[c] - ASH[c]) * pale);
         return skin;
     }
