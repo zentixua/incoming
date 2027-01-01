@@ -151,10 +151,11 @@ public final class Blown {
 
     /** The gas of a charge on bare ground, on the grid and in the steps of the building's: worked once for a weight and a height and kept, an eighth of it, for the rest is the same turned. */
     static final class Bare {
-        private static final Map<String, Bare> KEPT = new java.util.concurrent.ConcurrentHashMap<>();
+        /** The last few asked for: some 10 MB each. */
+        private static final Map<String, Bare> KEPT = Collections.synchronizedMap(new LinkedHashMap<>(16, .75f, true) { protected boolean removeEldestEntry(Map.Entry<String, Bare> e) { return size() > 8; } });
         private final int wide, high;
         private final List<float[]> at = new ArrayList<>();
-        static Bare of(double kg, int y, double fine) { return KEPT.computeIfAbsent(kg + " " + y + " " + fine, k -> new Bare(kg, y, fine)); }
+        static Bare of(double kg, int y, double fine) { String k = kg + " " + y + " " + fine; Bare b = KEPT.get(k); if (b == null) KEPT.put(k, b = new Bare(kg, y, fine)); return b; }
         private Bare(double kg, int y, double fine) {
             double cube = Math.cbrt(kg);
             wide = (int) Math.ceil(5 * cube) + 1; high = y + wide;
@@ -167,8 +168,8 @@ public final class Blown {
             double most = 1e9;
             while (now < till || most > CALM && now < 1) {
                 most = 0;
-                float[] f = new float[(wide + 1) * (wide + 1) * (high + 1)];
-                for (int b = 0; b <= high; b++) for (int a = 0; a <= wide; a++) for (int c = 0; c <= a; c++) { float q = (float) r.over(r.at(a, b, c)); f[(b * (wide + 1) + a) * (wide + 1) + c] = q; most = Math.max(most, Math.abs(q)); }
+                float[] f = new float[(wide + 1) * (wide + 2) / 2 * (high + 1)];
+                for (int b = 0; b <= high; b++) for (int a = 0; a <= wide; a++) for (int c = 0; c <= a; c++) { float q = (float) r.over(r.at(a, b, c)); f[b * (wide + 1) * (wide + 2) / 2 + a * (a + 1) / 2 + c] = q; most = Math.max(most, Math.abs(q)); }
                 at.add(f);
                 double h = step(now, fine);
                 if (now < burns) r.burn(kg * AFTER * Math.min(h, burns - now) / burns);
@@ -176,7 +177,7 @@ public final class Blown {
                 now += h;
             }
         }
-        int at(int x, int y, int z) { x = Math.abs(x); z = Math.abs(z); return y < 0 || y > high || Math.max(x, z) > wide ? -1 : (y * (wide + 1) + Math.max(x, z)) * (wide + 1) + Math.min(x, z); }
+        int at(int x, int y, int z) { int a = Math.max(Math.abs(x), Math.abs(z)), c = Math.min(Math.abs(x), Math.abs(z)); return y < 0 || y > high || a > wide ? -1 : y * (wide + 1) * (wide + 2) / 2 + a * (a + 1) / 2 + c; }
         double over(int step, int node) { return node < 0 || step >= at.size() ? 0 : at.get(step)[node]; }
     }
 

@@ -1,5 +1,7 @@
 # The solid, road C: reach, rubble, joints and foot
 
+> **State: as its author left it on 1 January 2027, before the lead mended the law** (joints as one flow, whole numbers, a foot's edge on both ends). The law that stands is described in [foundation.md](foundation.md), section 6. Three numbers below are of the older law and no longer hold: masts 1, 2, 3 logs thick go over at 31 m/s each and not at 31, 68, 136; the braced shed bears 0.80 g and not 1.16 or 4.4; the twenty-fold table of section 4 has other misses. Weak spot 9 of the ten lines (a tower hung on a cottage by a stack of hay) is mended.
+
 **Десять строк для Артёма**
 
 1. Упадёт ли блок, решают четыре вопроса: далеко ли он от опоры, что на него свалилось, выдержат ли его соседи, если он на них висит, и держит ли низ дома вес и толчок сбоку.

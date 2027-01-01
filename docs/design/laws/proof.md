@@ -285,3 +285,16 @@ The owner read section 5 of his text and stumbled: matter, states and laws stood
 | Echo, braking craft, air in a falling room, sinking ground | in the list of what has no word yet |
 | Six disagreements of the texts | mended |
 | T9, T11, T15 | not run |
+
+### The fourth judge, and what was mended after
+[judgement-4.md](judgement-4.md), unchanged: **does not stand.** The solid held; the joining of blast and building did not.
+| Point | What was done |
+|---|---|
+| A lamp post in the yard turned 12 lost blocks into 510: gas was worked only for a charge inside the building's box | the box is gone: gas counts by what the walls add to the same charge on bare ground. Following the post found three faults of the air itself: a rim held at the open air's pressure, motion thrown away at every broken block, steps that damp [yard], [rim], [near] |
+| T2 misses F7, and its parts were sat on different states | sat whole on one frozen state; one line (how hard the shakes are) changed in writing before the draw. Numbers in section 2 |
+| T15 failed | stands as failed, said at the head of all three texts; not worked on here |
+| The cost of a charged house was misquoted | the quick air of laws-fast is joined, with longer steps: 1.1 to 1.6 s for 11 to 17. The mark for twenty houses is still missed about five times, and the texts say so |
+| 29 threes where 30 pass, unsaid | S37 carried by a run [shot]: 30; said at the foundation's head and to the owner, with the fourth judge's own 29 beside it |
+| "Said ahead" and the island scene proved laws that were given up | both run on today's [ahead], [core] |
+| Spans, masts, all or nothing | not cured, for they are numbers and shapes of the table that step 0a sets by other hands; now among the limits and in the owner's questions |
+| Disagreements of the texts, old numbers in solid-c.md, questions without an answer | mended; eight of the owner's forty questions are others now |
