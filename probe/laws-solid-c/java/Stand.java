@@ -182,8 +182,20 @@ final class Stand {
                 for (int a = cell[i] + dy; plate(grid[a]) && plate(grid[a + by]); a += dy) deep++;
                 for (int a = cell[i] - dy; plate(grid[a]) && plate(grid[a + by]); a -= dy) deep++;
             }
-            cost[18 * i + o] = (int) Math.min(50 * WHOLE, Math.round(WHOLE * Math.sqrt(load[j] / Math.max(.01, stuff[j].hold().pull() * (stuff[j].natural() ? 1 : stuff[j].turn() == 0 ? BRITTLE : deep > 1 && stuff[j].thickness() < .1 && stuff[j].cut() == Cut.POOR ? NAILS : 1))) / (REACH * deep)));
+            // the sum of what is in the cut, each row by its own stuff: one row of concrete does not make concrete of a brick wall
+            double bears = across(j, deep);
+            if (deep > 1) {
+                for (int a = cell[i] + dy; plate(grid[a]) && plate(grid[a + by]); a += dy) bears += across(grid[a + by], deep);
+                for (int a = cell[i] - dy; plate(grid[a]) && plate(grid[a + by]); a -= dy) bears += across(grid[a + by], deep);
+            }
+            cost[18 * i + o] = (int) Math.min(50 * WHOLE, Math.round(WHOLE * Math.sqrt(load[j] / Math.max(.01, bears * deep)) / REACH));
         }
+    }
+
+    /** What a block bears pulled across a cut so many rows deep. */
+    private double across(int i, int deep) {
+        Stuff s = stuff[i];
+        return s.hold().pull() * (s.natural() ? 1 : s.turn() == 0 ? BRITTLE : deep > 1 && s.thickness() < .1 && s.cut() == Cut.POOR ? NAILS : 1);
     }
 
     private boolean body(int c) { return grid[c] >= 0 && !loose[grid[c]]; }
