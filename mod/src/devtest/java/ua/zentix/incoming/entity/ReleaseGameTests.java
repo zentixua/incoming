@@ -17,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.gametest.StrikeGameTests;
@@ -149,7 +150,7 @@ public final class ReleaseGameTests {
         Vec3 at = Vec3.atCenterOf(h.absolutePos(new BlockPos(32, 30, 32))), step = new Vec3(0, 2, 9);
         InterceptorEntity sent = ModEntities.INTERCEPTOR.get().create(level), comes = ModEntities.INTERCEPTOR.get().create(level);
         sent.setDeltaMovement(step);
-        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess(), ConnectionType.NEOFORGE);
         sent.writeSpawnData(buf);
         comes.setPos(at);
         ClientHooks was = ClientHooks.get();
