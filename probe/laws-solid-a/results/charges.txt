@@ -1,0 +1,15 @@
+b1 cabin of wood           |  1.0 kg   1.2 % NOT (30-100), half step off 0 of 2 |  4.0 kg  88.4 % ok, half step off 0 of 153 | 19.0 kg 100.0 % ok, half step off 0 of 173
+b2 cabin of brick          |  1.0 kg   1.2 % ok, half step off 0 of 2 |  4.0 kg  37.6 % ok, half step off 0 of 65 | 19.0 kg  90.8 % ok, half step off 0 of 157
+b3 cabin of stone          |  1.0 kg   1.2 % ok, half step off 0 of 2 |  4.0 kg  21.4 % ok, half step off 0 of 37 | 19.0 kg  88.4 % ok, half step off 0 of 153
+b4 hall of wood            |  1.0 kg   0.8 % NOT (5-80), half step off 0 of 4 |  4.0 kg  96.8 % ok, half step off 0 of 480 | 19.0 kg 100.0 % ok, half step off 0 of 496
+b5 home of wood            |  1.0 kg   0.7 % NOT (2-40), half step off 1 of 6 |  4.0 kg 100.0 % ok, half step off 14 of 854 | 19.0 kg 100.0 % ok, half step off 0 of 854
+b6 home of brick           |  1.0 kg   0.7 % ok, half step off 0 of 6 |  4.0 kg   1.4 % NOT (5-60), half step off 0 of 12 | 19.0 kg  93.7 % ok, half step off 0 of 800
+b7 home of stone           |  1.0 kg   0.7 % ok, half step off 0 of 6 |  4.0 kg  32.1 % ok, half step off 0 of 274 | 19.0 kg  83.0 % ok, half step off 87 of 709
+b8 five storeys on posts   |  1.0 kg   0.0 % ok, half step off 0 of 0 |  4.0 kg   0.0 % ok, half step off 0 of 0 | 19.0 kg   0.0 % ok, half step off 0 of 0
+b9 tower, in its foot      |  1.0 kg   5.2 % ok, half step off 0 of 54 |  4.0 kg  10.8 % ok, half step off 212 of 112 | 19.0 kg  62.6 % ok, half step off 4 of 649
+b11 barn                   |  1.0 kg   0.0 % NOT (5-80), half step off 0 of 0 |  4.0 kg   0.0 % NOT (30-100), half step off 0 of 0 | 19.0 kg  99.7 % ok, half step off 0 of 657
+b12 row, one house         |  1.0 kg   0.4 % ok, half step off 0 of 4 |  4.0 kg   0.4 % NOT (3-40), half step off 0 of 4 | 19.0 kg  56.7 % ok, half step off 9 of 608
+b13 bunker                 |  1.0 kg   0.0 % ok, half step off 0 of 0 |  4.0 kg   0.0 % ok, half step off 0 of 0 | 19.0 kg  52.0 % NOT (0-30), half step off 0 of 234
+b14 mast, 2 m off          |  1.0 kg   0.0 % ok, half step off 0 of 0 |  4.0 kg   0.0 % ok, half step off 0 of 0 | 19.0 kg   0.0 % ok, half step off 0 of 0
+b15 bridge, its deck       |  1.0 kg   0.0 % ok, half step off 0 of 0 |  4.0 kg   0.0 % ok, half step off 0 of 0 | 19.0 kg   0.0 % ok, half step off 0 of 0
+b16 glass house            |  1.0 kg  74.0 % ok, half step off 0 of 128 |  4.0 kg  74.0 % ok, half step off 0 of 128 | 19.0 kg  82.7 % ok, half step off 0 of 143

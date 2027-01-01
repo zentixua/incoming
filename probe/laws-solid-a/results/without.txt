@@ -1,0 +1,12 @@
+== -Dnothing=1
+ALL 72 charges: lost 144 in the mean (24 %); of the lost: half step 0.69 %, +1 % charge 1.07 %, +10 % 8.58 %; over 3 % and a block at half the step: 3; turned and shuffled: 0 blocks off
+== -Dway=.02 -Dtail=.99
+ALL 72 charges: lost 225 in the mean (38 %); of the lost: half step 3.54 %, +1 % charge 3.44 %, +10 % 5.55 %; over 3 % and a block at half the step: 14; turned and shuffled: 0 blocks off
+== -Dtail=.05
+ALL 72 charges: lost 166 in the mean (28 %); of the lost: half step 1.26 %, +1 % charge 1.62 %, +10 % 5.20 %; over 3 % and a block at half the step: 2; turned and shuffled: 0 blocks off
+== -Dparts=1
+ALL 72 charges: lost 143 in the mean (24 %); of the lost: half step 1.59 %, +1 % charge 1.00 %, +10 % 9.09 %; over 3 % and a block at half the step: 3; turned and shuffled: 0 blocks off
+== -Dcalm=.2 -Dfree=.01
+ALL 72 charges: lost 167 in the mean (28 %); of the lost: half step 0.92 %, +1 % charge 0.89 %, +10 % 6.57 %; over 3 % and a block at half the step: 2; turned and shuffled: 0 blocks off
+== -Dlook=10000
+ALL 72 charges: lost 140 in the mean (24 %); of the lost: half step 1.38 %, +1 % charge 1.70 %, +10 % 8.89 %; over 3 % and a block at half the step: 4; turned and shuffled: 0 blocks off

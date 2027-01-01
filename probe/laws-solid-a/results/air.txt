@@ -1,0 +1,11 @@
+wooden box at height 0, 3.0 kg inside: 137 of 210
+wooden box at height 0, 19.0 kg inside: 206 of 210
+wooden box at height 20, 3.0 kg inside: 210 of 210
+wooden box at height 20, 19.0 kg inside: 210 of 210
+height 0 shaken 3.0 g: 0
+height 0 shaken 10.0 g: 0
+height 20 shaken 3.0 g: 210
+height 20 shaken 10.0 g: 210
+link block 9 mined: 210 of 423
+link block 10 mined: 0 of 423
+link block 11 mined: 210 of 423
