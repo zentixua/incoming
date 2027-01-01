@@ -324,8 +324,9 @@ public final class Matter {
      * @param places   where at most four of those stand, eight numbers each ({@code PLACES} in composite.csh), the rest 0
      * @param shine    flames in the frame, null: none
      * @param fog      the world's fog where it is thick (water, lava, Nether, blindness): start and end, m, 1 for an upright drum; end 0: none
+     * @param edge     the same of the fog that only closes the edge of the drawn land, which has the sky's colour there; end 0: none, or not known
      */
-    public record Frame(ClientLevel level, Vec3 eye, float partial, Matrix4f camera, int width, int height, boolean own, double exposure, int distance, int glass, int among, float[] places, @Nullable Shine shine, float[] fog) {}
+    public record Frame(ClientLevel level, Vec3 eye, float partial, Matrix4f camera, int width, int height, boolean own, double exposure, int distance, int glass, int among, float[] places, @Nullable Shine shine, float[] fog, float[] edge) {}
 
     /** The matter in front of a depth, for who draws after it ({@code matter_front.glsl}): share shown, the volume, the picture, and where
      * clouds, panes or flames stand among the matter the light the picture has there, its own with theirs. */

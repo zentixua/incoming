@@ -218,6 +218,8 @@ public final class MatterEngine {
     private static final double THROWN = 10;
     /** So long after a violent source its air may still be fast, s. */
     private static final double CALMS = .15;
+    /** And so long after that the widest bricks may not have heard of the blocks it took, s: they are read every twentieth frame, at 20 frames a second and more in time (est.). One that is found so then stays so until it has. */
+    private static final double HEARS = 1;
     final Runaway runaway = new Runaway(); String fault;
     /** Of the last reading: where the air was fastest, where it took or gave most and where cells hold no number, for {@link #where}. */
     private Brick swiftest, leakiest, unnumbered;
@@ -346,6 +348,13 @@ public final class MatterEngine {
     /** What every program of the engine knows about the grid. */
     private void constants(MatterGl.Program q) { constants(q, grid.deep); }
 
+    private float[] edge = new float[3];
+    /** From so far into its band, where it hides two hundredths of the land, rays go on. */
+    private static final float PASSES = .083f;
+
+    /** The fog that closes the edge of the drawn land in the view to be drawn: start and end, m, 1 for an upright drum; end 0: none. */
+    void edge(float[] fog) { if (!java.util.Arrays.equals(edge, fog)) { edge = fog.clone(); picture.constants(); } }
+
     /** The same for a program of the picture. */
     void pictured(MatterGl.Program q) { constants(q, drawn); }
 
@@ -355,7 +364,7 @@ public final class MatterEngine {
             cell[3 * l] = cell[3 * l + 2] = MatterGrid.ACROSS[l]; cell[3 * l + 1] = MatterGrid.UP[l];
             ratio[3 * l] = ratio[3 * l + 2] = 2; ratio[3 * l + 1] = MatterGrid.ratioUp(l);
         }
-        q.use(); GL20C.glUniform3fv(q.at("CELL"), cell); GL20C.glUniform3fv(q.at("RAT"), ratio); q.i("TOP", deep - 1); q.f("REACH", reach()); q.f3("SZ", ax * PAD, ay * PAD, az * PAD);
+        q.use(); GL20C.glUniform3fv(q.at("CELL"), cell); GL20C.glUniform3fv(q.at("RAT"), ratio); q.i("TOP", deep - 1); q.f("REACH", reach()); q.f4("CLOSES", edge[1] > 0 ? edge[0] : 1e30f, edge[1] > 0 ? edge[1] : 2e30f, edge[2], edge[1] > 0 ? edge[0] + PASSES * (edge[1] - edge[0]) : 1e30f); q.f3("SZ", ax * PAD, ay * PAD, az * PAD);
     }
 
     /** Frees everything on the GPU, and lets go of the blocks it asked for: another engine may go on with the same provider. */
@@ -1210,6 +1219,7 @@ public final class MatterEngine {
         MatterCalls.mark("settle");
         if (bodies.on()) MatterStream.after();       // the openness was drawn into: its new bricks are written after that
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) { open(b); changed.add(b); } else grid.opened(l, x, y, z); }, this::enough); MatterCalls.mark("reread");
+        for (int l = 1; l < grid.deep; l++) for (Brick b : grid.levels.get(l)) { boolean late = (b.unheard || time < driven + HEARS) && !blocks.heard(l, b.x, b.y, b.z); if (late != b.unheard) { b.unheard = late; flags(b); } }
         if (total == 0) { changed.clear(); return; }
         agree(); watch("bricks", m, n); fill(); watch("filled", m, n); now = placed(now); frame(dt); upload(shut.isEmpty() && rooms.isEmpty() && beyond.isEmpty() ? now : closed(now, shut, this::waits), dt); MatterCalls.mark("sources");
         lately.addLast(now); if (lately.size() > 16) lately.removeFirst();
