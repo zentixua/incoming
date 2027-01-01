@@ -97,6 +97,14 @@ public final class SceneDepth {
     }
 
     /**
+     * The fog that only closes the edge of the drawn land, {@code world} blocks away, and gives it the sky's colour there: start, end, 1 for a cylinder. Zeros where there is none or nobody knows: thick fog, a shader
+     * pack with one of its own, an LOD mod whose land goes on. After {@link #update}.
+     */
+    public static float[] edge(float fogStart, float fogEnd, boolean cylinder, double world) {
+        return fogEnd <= fogStart || fogStart < .5 * world || ShaderPack.on() || lod() ? new float[3] : new float[]{fogStart, fogEnd, cylinder ? 1 : 0};
+    }
+
+    /**
      * Fill this frame's distance texture from the world projection; −1 — failed (shader not loaded, framebuffer
      * lacks depth): draw the layer without soft edges then.
      *

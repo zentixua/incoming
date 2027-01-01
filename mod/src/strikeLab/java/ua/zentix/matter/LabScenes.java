@@ -340,7 +340,7 @@ final class LabScenes {
      * of no world: from row to row it may step at the edge by no more than {@code off} of 255 otherwise. From under, at and over the smoke's middle, near and far.
      */
     static void brink(File out, Map<String, String> set) throws Exception {
-        words(set, "soot dust off"); LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 64); w.hills = (x, z) -> 0; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, 300, out); MatterEngine e = lab.engine;
+        words(set, "soot dust off cut"); LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 64); w.hills = (x, z) -> 0; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, 300, out); MatterEngine e = lab.engine;
         for (double[] a : e.gusts.a) Arrays.fill(a, 0); e.eye(0, 20, 150); lab.width = 640; lab.height = 360; double worst = 0;
         for (int k = 0; k < 6; k++) e.step(.05f, k > 0 ? List.of() : List.of(new Release(0, 14, 0, Shape.ball(0, 0, 0, 22), new Amounts(f(set, "soot", 1000), f(set, "dust", 0), 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
         for (float[] v : new float[][]{{20, 150, 187}, {8, 150, 187}, {32, 150, 187}, {20, 110, 187}, {20, 150, 200}}) {
@@ -351,8 +351,22 @@ final class LabScenes {
             for (int y = row - 4; y < row + 4; y++) { double sum = 0; int half = 70; for (int x = lab.width / 2 - half; x < lab.width / 2 + half; x++) sum += Math.abs(grey(two[0], x, y + 1) - grey(two[0], x, y) - grey(two[1], x, y + 1) + grey(two[1], x, y)); step = Math.max(step, sum / 2 / half); }
             System.out.printf(Locale.ROOT, "brink from %.0f m up, %.0f m off, land to %.0f m: row %d, a step of %.2f%n", up, off, v[2], row, step); worst = Math.max(worst, step);
         }
+        // smoke that stands on the last of the land is not cut off where the fog has hidden that: no step between the rows right over the land and those of which the fog leaves a twentieth of it
+        lab = new MatterLab(w, 300, out); e = lab.engine; for (double[] a : e.gusts.a) Arrays.fill(a, 0); e.eye(0, 20, 150); lab.width = 640; lab.height = 360; lab.ends = 146;
+        for (int k = 0; k < 6; k++) e.step(.05f, k > 0 ? List.of() : List.of(new Release(0, 3, 0, Shape.ball(0, 0, 0, 22), new Amounts(f(set, "soot", 1000), f(set, "dust", 0), 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
+        double cut = 0;
+        for (float up : new float[]{12, 30}) {
+            lab.screen().forget(); float[] c = {0, up, 150, 0, 6, 0, 20}; BufferedImage p = null; for (int k = 0; k < 24; k++) p = lab.frame(c, k == 0 ? null : c, k, 0, k == 23); ImageIO.write(p, "png", new File(out, String.format("brink-foot-%.0f.png", up)));
+            double scale = lab.height / 2. / Math.tan(Math.toRadians(c[6] / 2)), slope = Math.atan2(up - 6, 150); int top = (int) Math.floor(lab.height / 2. + scale * Math.tan(Math.atan2(up, lab.ends) - slope)), low = (int) Math.floor(lab.height / 2. + scale * Math.tan(Math.atan2(up, .987 * lab.ends) - slope)); double step = 0;
+            for (int y = top - 2; y < low; y++) step = Math.max(step, Math.abs(row(p, y + 1) - row(p, y)));
+            System.out.printf(Locale.ROOT, "brink, smoke on the edge, from %.0f m up: rows %d to %d, a step of %.2f%n", up, top, low, step); cut = Math.max(cut, step);
+        }
+        if (cut > f(set, "cut", 3)) { System.out.printf(Locale.ROOT, "FAILED brink: smoke cut by %.1f of 255 where the fog has hidden the land%n", cut); System.exit(1); }
         boolean good = worst < f(set, "off", .8f); System.out.printf(Locale.ROOT, "%s: steps by at most %.2f of 255 at the land's edge%n", good ? "brink" : "FAILED brink", worst); if (!good) System.exit(1);
     }
+
+    /** Mean of a row before the middle of the view. */
+    private static double row(BufferedImage p, int y) { double sum = 0; for (int x = p.getWidth() / 2 - 40; x < p.getWidth() / 2 + 40; x++) sum += grey(p, x, y); return sum / 80; }
 
     /**
      * The outline of a smooth dense cloud that rises before the sky by {@code pace=} pixels of the half picture a frame, and by its gas only half as fast, as a young mushroom's cap: its past is always behind. The outline may be

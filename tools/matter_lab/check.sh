@@ -20,6 +20,8 @@ lab walls full place=house size=5 rock=1 end=1 coarse=64 eye=50 crowd=200 slots=
 lab walls nook rock=24 size=1 tnt=5000 eye=60 opens=.25:40 end=.6 most=800 miss=.02     # 96 t in a nook of a block, the rock opens later: no smoke is lost, the air is a burst's (340 m/s, and .1 %; 15 700, and two thirds lost, when it did not wait)
 lab walls nook-wide rock=24 size=3 tnt=5000 eye=60 opens=.25:40 end=.6 most=800 miss=.02     # and of three (cells without a number when it did not wait)
 lab walls nook-shut rock=30 size=3 tnt=5000 eye=60 end=2 most=800 miss=.02     # the rock never opens: what fits comes after 1.5 s, the rest never
+lab walls blown rock=6 size=5 tnt=5000 eye=60 blown=.1:16 last=1 end=.3 most=1000 miss=.01     # the rock round 96 t goes at once and the coarse cells hear of it last: no soot is made (26 % in a step, in air of 50 000 m/s)
+LAB_OPTS=-Dmatter.rare=true lab walls blown-rare rock=6 size=5 tnt=5000 eye=60 blown=.1:16 end=.5 most=1000 miss=.005     # the same told at once, in the long steps of a busy card (2.5 %, 103 000 m/s)
 lab swept swept                         # what lies on a street once: a blast in a shut yard leaves it there, a second one finds the rest, a joiner told newest first sees no more of it
 LAB_OPTS=-Dmatter.rare=true lab mushroom city kt=15 hob=592 dist=490 stand=50 azimuth=0 quarter=-160:336:320:20:7 hearths=40 shots=99 end=2.8 tally=1.9:2.8 small=52 wide=6 parts=14     # a burst over a burning town: few small cells, and they do not cut the step for all (23 parts a second without)
 lab unheard unheard                     # walls fall, and the coarse bricks hear of it after the fine ones: the air is as fast as with all told at once (1.5 times at most; 9 times without its law)

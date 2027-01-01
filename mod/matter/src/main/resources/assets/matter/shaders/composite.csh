@@ -34,7 +34,7 @@ uniform vec4 AT[8]; uniform float ON[8], AHEAD[8]; uniform vec3 SU[2], SV[2]; un
 #include reach
 vec3 ray(vec2 uv) { vec4 r = RAYS * vec4(uv * 2. - 1., 1., 1.); return normalize(r.xyz / r.w); }
 vec3 place(ivec2 q, out float e) {
-    q = clamp(q, ivec2(0), ivec2(PIX.xy) - 1); vec3 d = ray((vec2(q) + .5) / PIX.xy); e = reach(texelFetch(DIST, q, 0).x, d); return d * e;
+    q = clamp(q, ivec2(0), ivec2(PIX.xy) - 1); vec3 d = ray((vec2(q) + .5) / PIX.xy); e = solid(texelFetch(DIST, q, 0).x, d); return d * e;
 }
 float shine(float level) { return level / (4. - 3. * level); }
 // Which way the surface at p, e m from the eye, faces.
@@ -52,8 +52,10 @@ float daylight(ivec2 q, vec3 p, float e) {
 }
 // The part of the picture c that stands before distance g, of matter seen up to e. The front volume is coarse, so it only says how
 // the light and the depth divide: all of it before a surface is the whole picture, and a surface's edge leaves no line in the cloud.
+// Where the picture goes on behind land that the fog of its edge hides by `hides`, it holds so much of what stands beyond.
+float hides = 0.;
 vec4 before(vec2 uv, float g, float e, vec4 c) {
-    vec4 a = matterBefore(uv, g), w = matterBefore(uv, e);
+    vec4 a = matterBefore(uv, g), w = matterBefore(uv, e); if (hides > 0.) w = mix(w, matterBefore(uv, REACH), hides);
     vec3 light = clamp((a.rgb + 1e-5) / (w.rgb + 1e-5), 0., 1.);
     return vec4(c.rgb * light, keptBefore(a.a, w.a, c.a));
 }
@@ -143,7 +145,7 @@ uniform ivec4 AREA; uniform ivec2 FROM;                     // pixels that can s
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM, first = ivec2(gl_WorkGroupID.xy) * 8 + FROM; bool beyond = any(greaterThanEqual(vec2(q), PIX.xy)); q = min(q, ivec2(PIX.xy) - 1);      // a group goes on together: gather
     ivec2 n = HALVED; vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
-    vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), REACH), s = 0.; vec4 c = vec4(0, 0, 0, 1); bool matter = all(greaterThanEqual(q, AREA.xy)) && all(lessThan(q, AREA.zw)) && (tileOf(ivec2(uv * vec2(HALVED))) & NEAR) != 0u; if (matter) c = vec4(0);
+    vec3 d = ray(uv); float far = texelFetch(DIST, q, 0).x, e = min(reach(far, d), REACH), s = 0.; vec4 c = vec4(0, 0, 0, 1); bool matter = all(greaterThanEqual(q, AREA.xy)) && all(lessThan(q, AREA.zw)) && (tileOf(ivec2(uv * vec2(HALVED))) & NEAR) != 0u; if (matter) c = vec4(0);
     if (matter) {
         // Another surface behind matters only as far as the matter reaches it (`off`), and not where the matter hides both: then the half pixel counts as the one whose surface is nearest to this pixel's
         vec4 v[4]; vec2 a[4]; float off[4]; int own = 0;
@@ -160,6 +162,9 @@ void main() {
         }
     }
     if (matter) c /= s;
+    // from here on e is the distance of what stands there. The matter in c goes on beyond land that the fog of its edge hides, and that covers it by what is seen of it
+    float upto = e; e = min(solid(far, d), REACH);
+    if (e < upto && c.a < .999) { vec4 a = before(uv, e, upto, c); hides = faded(e, d); c = a + hides * (c - a); }
     vec4 flame[2] = vec4[2](vec4(0), vec4(0)), flameAt = vec4(0); if (SHINES == 1) { flame[0] = texelFetch(FLAME, q, 0); flame[1] = imageLoad(FLAME2, q); flameAt = texelFetch(FLAMEAT, q, 0); }
     float kept = 1., haze = 0.; vec3 fine = vec3(0);
     if (e < 11000.) {
@@ -171,7 +176,7 @@ void main() {
             // (est.) as bright as the dust by it; what comes from the sky by many grains takes their colour twice, or shaded haze is green beside brown dust
             fine *= .11 * SUNC * (1. - lost) + .24 * SKYC * (1. - .5 * roof) * fine / max(dot(fine, vec3(1. / 3.)), 1e-4);
             lost = (lost + roof * (1. / .62 - 1.)) * SUNSHARE;      // .62: SUNSHARE by day, none by night
-            float seen = 1.; if (FOG.y > 0.) seen = 1. - smoothstep(FOG.x, FOG.y, FOG.z > .5 ? e * max(length(d.xz), abs(d.y)) : e);      // no shadow on what the world's fog hides
+            float seen = 1. - faded(e, d); if (FOG.y > 0.) seen = 1. - smoothstep(FOG.x, FOG.y, FOG.z > .5 ? e * max(length(d.xz), abs(d.y)) : e);      // no shadow on what the world's fog hides
             lost *= seen; haze = amid * DUSTY * seen * SUNSHARE / .62;
             if (max(lost, haze) > .004) { float sky = daylight(q, d * e, e); haze *= sky; kept = 1. - lost * sky * (1. - flame[0].a) * (1. - flame[1].a); }
         }
@@ -199,7 +204,7 @@ void main() {
         own = a.rgb + (1. - flame[k].a) * (own - a.rgb); clouds *= veiled ? 1. : 1. - flame[k].a; others = (veiled ? 1. : 1. - flame[k].a) * others + (veiled ? veil : 1.) * flame[k].rgb * (a.a - c.a); parted = true;
     }
     if (MODE.x == 1) {                                          // the matter behind a pane is seen through it, its own light only by what stands before it
-        float g = reach(texelFetch(GLASSD, q, 0).y, d); vec4 x = texelFetch(GLASS, q, 0);
+        float g = solid(texelFetch(GLASSD, q, 0).y, d); vec4 x = mix(texelFetch(GLASS, q, 0), vec4(0, 0, 0, 1), faded(g, d));      // water that this fog hides is the sky, and the frame has it
         if (g < e * .999 && x.a > 0.) {
             haze *= x.a;
             vec4 a = before(uv, g, e, c); if (MODE.y == 0) a.rgb = min(shownLight(a.rgb, 1. - a.a), own);
