@@ -1,6 +1,12 @@
 # Real cases: what stood, what fell, and what the law says
 
-@@TOP@@
+**Пять строк для Артёма**
+
+1. Мы взяли настоящие случаи, где известно, что устояло и что упало, перенесли их в блоки и проверили закон: сошлось 32 из 49, во второй, более честной серии 9 из 15.
+2. Землетрясения, короткие балки, упавшие трубы, мосты и газ в одной комнате выходят похоже на жизнь.
+3. Плохо вот что: пол держит на себе стену любой высоты, поэтому дом, у которого выбили весь низ, кроме углов, остаётся висеть.
+4. Ещё плохо, что длинный каменный настил без средней опоры падает вместе с крайними стенами, а ветер либо не трогает дом, либо уносит его целиком.
+5. Четыре числа в таблице можно поправить сразу, и станет 36 из 49, но висящий дом числами не лечится: нужно, чтобы закон учитывал, сколько на полу стоит.
 
 Everything here is a building of blocks in the game. The cases are code: `probe/laws-cases/java/Real.java`. Plans and bands were committed before the law was run on any of them, and are not changed afterwards; a band that turns out foolish stays out, with the reason beside it. Whoever tunes the table does not write here.
 
@@ -52,3 +58,55 @@ A fresh examiner attacked the first and found plans and events that were unfair.
 | 21' | 40 m/s was a guess; the source's tallest wall tips at some 32 without mortar | 30 m/s |
 | 17 | the table gives no length, and mine, 0.1 s, decided the row | also 0.05 and 0.2 s |
 | 23' | masts that by hand fall in 5 m/s, and bands from a full metre's width | posts that stand by themselves; hand sums 3.2, 5.2, 7.7 times, a third less to a half more |
+
+## 3. What the law says
+
+Run on `f87e491da`; on `bbc113a` every line is the same, for the law did not change between them. The joined law answers 7c, 7d, 15 and 6'; the solid alone the rest, with `Break` asked first where air presses. Output: `probe/laws-cases/results/`.
+
+| | In band |
+|---|---|
+| The first sitting | **32 of 49** |
+| The second | **9 of 15** |
+| The twenty of [twenty.md](twenty.md), joined | **27 of 28** (out: the glasshouse, 3 % for at least 5) |
+| With four numbers changed (section 4) | 36 of 49, 10 of 15, 27 of 28 |
+
+**In:** 2, 4c, 5a to 5g, 7a, 7c, 7d, 8a, 8c, 9, 10, 11, 12b, 14a, 15, 16, 17a, 17b, 18a, 18b, 19a, 19c, 20a, 20b, 21b, 21c, 22; 12a', 13a', 21a', 21c', 17c and d at 0.2 s, 23a' to 23c'.
+
+Every miss, and its kind. *Law*: no number reaches it, or only one that drops another real case. *Number*: the table can. *Plan*: my question was unfair, or blocks cannot say it.
+
+| # | Got | Kind |
+|---|---|---|
+| 3 Davenport | wall over the gap 0 %, for 30 and more | **law**: a floor is asked how far it reaches and never what stands on it. Reach at 0.6 brings it in and drops San Diego, which stood |
+| 4a four corner columns | 0 of 385 | brick's crushing at a quarter brings it in with nothing lost; the cause is the same as 3 |
+| 4b front without its foot | 0 of 55 | **law**, the same; only reach at a quarter, which drops San Diego and all short beams |
+| 14b deck on two end walls | 2 of 35; two blocks longer, deck and both walls go | **law**: nothing is asked across an upright cut. By hand the deck breaks in its middle (2.6 MPa, the table has 1.6) |
+| 19b, 19b' cottage at 54.5 m/s | 0 % along, 100 % across | **law**: wind is asked of feet, of no roof or wall |
+| 5h brick over 13 | stands | **number**: reach of brick at a half |
+| 7b boards at 13 kPa | 1.2 % for 2 | **number**: boards' bending at 0.8 |
+| 17c, 17d the wave | 0 % and 27 % at 0.1 s; in at 0.2 s, out at 0.05 | open: my length of it decides, and the source gives none |
+| 6, 6' Heysham | that house 52 %, and 33 % as heat, for 60; neighbours in as heat | open: the pressure is a **G**. What fell on them there was weight, which the law does not throw sideways |
+| 8b the table's house at 0.629 g | 69 % for at most 50 | *plan*: it goes at 0.42 g, between the two that are known, which is right; my band was harsh |
+| 1 Ronan Point | 0 % | *plan*: loose plates and poured concrete are one block. What would fell it fells San Diego |
+| 12a, 13a | 0 %; abutments go | *plan*: put right, both in |
+| 21a, 21b' | falls at 40, and 5 high stands at 30 m/s | *plan* the first; the second is the promise that what stood has stood 20 m/s: by hand it falls |
+| 23a to 23c | no thicker, no stronger | *plan*: the same promise lifts thin masts; posts that can stand by themselves scale as they should, 2.7, 4.4, 6.6 times |
+
+## 4. The judge's four, tried
+
+| The fourth judge | |
+|---|---|
+| Gaps too easy to span | **so, and worse**: a floor of logs over 7 blocks bears a brick wall 30 high, 40 t, and loses none of 144; by hand 22 MPa where the table has 4. Concrete the same |
+| Thickness does not help a mast | **not so**: the proof hides it for what could not stand anyway |
+| All or nothing | **so** for the deck: 9 long 2 of 100 fall, 11 long 105 of 110. The tree house no longer: its trunk stays, 32 % of the hut goes |
+| Too strong in a shake | **in part**: half goes at 0.59 g in brick with board floors, 0.42 in stone, which fits; brick with concrete floors holds to 1.0 to 1.07 |
+
+**Numbers that help together** and cost nothing in any case, charges included: boards' bending × 0.8, brick's crushing × 0.25, brick's reach × 0.5, stone's reach × 0.6. They were found on these very cases, so they are a hint to `laws-lead` and no proof. With stone's reach shorter 14b goes over to all or nothing, which no number cures. The quarter for brick's crushing is a crutch (**R**): 1.25 MPa for a wall is a poor one.
+
+**What one rule would do** (**R**, not tried): ask bending across an upright cut by all that the part beyond it carries. It bears on 3, 4a, 4b and 14b at once.
+
+## 5. What speaks against this page
+
+- A band is my reading of a story. 16 cannot be too much (the source has one pane in ten, the law breaks all in front), 17b cannot be too little, and 2 lets pass that the law drops five blocks of floor on each of six storeys where the real house sank 6.4 mm.
+- Three rows hang on a **G** of mine: how long the wave lasts, how hard Heysham's gas pressed, how much of Davenport's wall was gone.
+- No plan is a player's house; nothing ran in the game. Pressure in tunnels was left out, as agreed.
+- The fresh examiner of section 2 opened some twenty of the sources and found no wrong number. He could not confirm Tours, Skagit, Davenport and the rows marked **Q**.

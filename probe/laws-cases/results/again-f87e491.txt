@@ -1,0 +1,16 @@
+OUT  6'   Heysham: heat for 60 kPa let go in the middle house | that house 105 of 322 = 32.6 % (60.0 to 100) <- | its neighbours 65 of 500 = 13.0 % (10.0 to 90) | the end houses 0 of 500 = 0.0 % (0.0 to 10)
+ok   12a' Tadcaster: the two bodies a block apart | its two arches 96 of 184 = 52.2 % (30.0 to 100) | the other body 0 of 1192 = 0.0 % (0.0 to 2) | the other arches 0 of 800 = 0.0 % (0.0 to 2)
+ok   13a' the ring on blocks 5 thick, which hold half of it by weight | the ring 78 of 78 = 100.0 % (50.0 to 100) | what it stood on 0 of 180 = 0.0 % (0.0 to 5)
+OUT  5h   a beam one high of brick over 13 | the beam 0 of 13 = 0.0 % (60.0 to 100) <-
+OUT  19b' wooden cottage, 54.5 m/s, the other way | all 295 of 295 = 100.0 % (2.0 to 60) <-
+ok   21a' garden wall a brick thick, 1 high, 30 m/s | all 0 of 13 = 0.0 % (0.0 to 0)
+OUT  21b' garden wall a brick thick, 5 high, 30 m/s | all 0 of 65 = 0.0 % (50.0 to 100) <-
+ok   21c' garden wall twice as thick, 3 high, 30 m/s | all 0 of 78 = 0.0 % (0.0 to 0)
+OUT  17c 0.05 s the same wave for 0.05 s | all but panes 0 of 490 = 0.0 % (3.0 to 70) <-
+OUT  17d 0.05 s the same wave for 0.05 s | all but panes 83 of 490 = 16.9 % (60.0 to 100) <-
+ok   17c 0.2 s the same wave for 0.2 s | all but panes 70 of 490 = 14.3 % (3.0 to 70)
+ok   17d 0.2 s the same wave for 0.2 s | all but panes 453 of 490 = 92.4 % (60.0 to 100)
+ok   23a' brick post 2 high, 2 thick against 1: wind | 31.1 and 84.0 m/s, 2.70 times (2.1 to 4.8)
+ok   23b' brick post 2 high, 3 thick against 1: wind | 31.1 and 138 m/s, 4.44 times (3.5 to 7.8)
+ok   23c' stone pillar 3 high, 3 thick against 1: shake | 0.116 and 0.763 g, 6.56 times (5.1 to 11.5)
+9 of 15 in their bands

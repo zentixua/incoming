@@ -55,7 +55,9 @@ final class Cure {
         UnaryOperator<Stuff> as = s -> s;
         for (int i = 0; i + 2 < a.length; i += 3) { UnaryOperator<Stuff> was = as, next = as(a[i], List.of("bend", "crush", "reach").indexOf(a[i + 1]), Double.parseDouble(a[i + 2])); as = s -> next.apply(was.apply(s)); }
         UnaryOperator<Stuff> all = as;
-        Map<String, Exam.Result> m = Exam.all(all);
+        Map<String, Exam.Result> m = Exam.all(all), two = Exam.all(all, Real.again(), Real.ratiosAgain());
+        two.values().stream().filter(r -> !r.ok()).forEach(r -> System.out.println(r.line()));
+        System.out.println("second sitting " + two.values().stream().filter(Exam.Result::ok).count() + " of " + two.size());
         m.values().stream().filter(r -> !r.ok()).forEach(r -> System.out.println(r.line()));
         System.out.println(String.join(" ", a) + ": " + m.values().stream().filter(Exam.Result::ok).count() + " of " + m.size() + " in their bands");
         // Joined takes its charge out of the same door
@@ -66,7 +68,7 @@ final class Cure {
         if (a.length > 0) { whole(a); return; }
         Map<String, Boolean> now = state(null, null);
         Set<String> out = now.entrySet().stream().filter(e -> !e.getValue()).map(Map.Entry::getKey).collect(Collectors.toCollection(TreeSet::new));
-        System.out.println("out today: " + out);
+        System.out.println("out today: " + out + "; rows with a charge or heat are not asked here: run.sh Cure <stuff> <bend, crush or reach> <times> asks all");
         List<String> names = new ArrayList<>();
         for (String s : new String[]{"brick", "masonry", "concrete", "boards", "log", "all"}) for (String w : new String[]{"bend", "crush", "reach"}) names.add(s + " " + w);
         for (String f : new String[]{"REACH", "MARGIN", "USUAL", "BOTH", "SHEAR", "BRITTLE"}) names.add(f);
@@ -80,7 +82,7 @@ final class Cure {
             List<String> cured = m.entrySet().stream().filter(Map.Entry::getValue).map(Map.Entry::getKey).toList();
             if (!cured.isEmpty()) {
                 List<String> lost = state(as, null).entrySet().stream().filter(e -> !e.getValue() && now.get(e.getKey())).map(Map.Entry::getKey).toList();
-                for (String c : cured) cures.computeIfAbsent(c, q -> new ArrayList<>()).add(String.format(Locale.ROOT, "%s x%.3g%s", n, by, lost.isEmpty() ? " (nothing else goes out)" : " (out: " + String.join(" ", lost) + ")"));
+                for (String c : cured) cures.computeIfAbsent(c, q -> new ArrayList<>()).add(String.format(Locale.ROOT, "%s x%.3g%s", n, by, lost.isEmpty() ? " (nothing else goes out of what is asked here)" : " (out: " + String.join(" ", lost) + ")"));
             }
             if (w.length == 1) set(n, was);
         }

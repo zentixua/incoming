@@ -11,7 +11,7 @@ ok   5d   a beam one high of masonry over 24 | the beam 24 of 24 = 100.0 % (60.0
 ok   5e   a beam one high of log over 8 | the beam 0 of 8 = 0.0 % (0.0 to 0)
 ok   5f   a beam one high of concrete over 5 | the beam 0 of 5 = 0.0 % (0.0 to 0)
 ok   5g   a beam one high of concrete over 24 | the beam 24 of 24 = 100.0 % (60.0 to 100)
-OUT  6    Heysham: a terraced house full of gas, 60 kPa | that house 231 of 322 = 71.7 % (60.0 to 100) | its neighbours 0 of 500 = 0.0 % (10.0 to 90) <- | the end houses 0 of 500 = 0.0 % (0.0 to 10)
+OUT  6    Heysham: a terraced house full of gas, 60 kPa | that house 168 of 322 = 52.2 % (60.0 to 100) <- | its neighbours 0 of 500 = 0.0 % (10.0 to 90) <- | the end houses 0 of 500 = 0.0 % (0.0 to 10)
 ok   7a   gas in one room of a brick house, 13 kPa as measured | panes of the room 6 of 6 = 100.0 % (80.0 to 100) | all but panes 0 of 490 = 0.0 % (0.0 to 10) | upper floor 0 of 256 = 0.0 % (0.0 to 5)
 OUT  7b   the same in a house of boards | all 6 of 512 = 1.2 % (2.0 to 50) <- | other half 0 of 222 = 0.0 % (0.0 to 15)
 ok   7c   brick: heat for the same pressure, let go in the room | panes of the room 6 of 6 = 100.0 % (80.0 to 100) | all but panes 0 of 490 = 0.0 % (0.0 to 10) | upper floor 0 of 256 = 0.0 % (0.0 to 5)
