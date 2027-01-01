@@ -111,7 +111,18 @@ const float HELD = 8.;
 const float ROUND = 1., TURNED = .9, NEAR_ = .3, DEEP = .4, CREASE = 5., DIM = 1.5;
 // A slope has no size, so by it a small knob takes as much light and shade as a great one, and the face was one even field of them, the "brain", whatever the gas did under it. The gas's own lobes are lit by the nodes (light.csh, `faced`), and
 // there a GRAIN is left of the knobs' light (est., by the sizes of light and shade on film of Plumbbob): on a cap whose fire is out (EASE). The burning ball and the stem keep all of it.
-const float GRAIN = .12;
+#ifndef GRAIN
+#define GRAIN .2
+#endif
+#ifndef SIDED
+#define SIDED 2.
+#endif
+#ifndef SUNK
+#define SUNK 1.6
+#endif
+#ifndef LEANS
+#define LEANS 1.
+#endif
 // FULL: a cell through which so much optical depth lies is full, however much denser its neighbours are. By their share alone gas that nobody sees through was cut away beside a dense stem, and the stem to half its width.
 // So it is with a wave's dust: its billows are as wide as it is thick, and they cut it through to the ground.
 const float FULL = 3.;
@@ -471,6 +482,14 @@ void main() {
             fl.w = max(fl.w, min(GATHERS / size_, 5. * e) * dusty(a) * (1. - vast_) * (1. - smoothstep(150., 350., s)));
 #endif
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
+#ifdef VAST
+#ifndef FRONT
+            // The skin of the cells' own matter is lit by how it is turned to the light: where more lies a cell farther on towards it than here it looks away. The light's nodes, two cells apart, lose what is three to eight cells wide, and a cap whose lobes stood out as on film had a fifth of
+            // film's light and shade on them. Written as depth, as the nodes write it (`faced`, light.csh): kept as a slope it takes the march from 128 registers to 144
+            { float own_ = max(lobed(0, EYE.y + d.y * s), lobed(1, EYE.y + d.y * s)) * vast_; if (own_ > 0.) { vec3 c_ = cellsOf(h, held - fl.xyz * age); float on_ = textureLod(S, halfAt((vec3(br[h].base.xyz) + 1. + clamp(c_ + normalize(mix(vec3(0, 1, 0), SUN, exp(-.3 * li.x))) * LEANS, vec3(-.5), vec3(16.5))) / SZ, high), 0.).w; READ(1);
+              on_ = SIDED * (on_ - a.w) / max(fl.w, 1e-6); on_ *= own_ / (1. + abs(on_)); li.x -= SUNK * log(1. - on_); li.y *= 1. - TURNED * on_; } }
+#endif
+#endif
             wide = min(min(most, CELL[l].x) * max(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e)))), 2.5 * most);
 #ifndef FRONT
 #ifdef PLAIN
@@ -587,7 +606,7 @@ void main() {
 #ifdef VAST
                 pit *= mix(1., ripe, vast); pit /= 1. + 4. * pit * vast; pit *= inversesqrt(sqrt(1. + 16. * brown(a) * (1. - vast) * pit * pit * pit * pit));    // and no darker however wide the hollow: a lump of 256 m missing was a black crescent on the sunny side, one of 32 m in dust a black hole
 #endif
-                li.x = max(li.x + more, li.x * .25) + mix(.9, CREASE, vast) * pit; float take = 1.;
+                li.x = max(li.x + more, min(li.x, li.x * .25)) + mix(.9, CREASE, vast) * pit; float take = 1.;
 #ifdef VAST
                 // what little light dark dust passes on does not fill its folds: its share of the sky's light there is less, as on the way through it (`pale`, light.csh)
                 { vec3 al_ = min(a.rgb / a.w, vec3(1)); take = mix(max(dot(sqrt((1.001 - al_) * (1. - .6 * al_)), vec3(1)) / 1.26, 1.), 1., vast); }

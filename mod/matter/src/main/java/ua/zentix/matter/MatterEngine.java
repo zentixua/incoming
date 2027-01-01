@@ -249,7 +249,7 @@ public final class MatterEngine {
         live = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 32L, GL15C.GL_DYNAMIC_COPY); touch = new Touch(grid.slots); costs.open();
         found = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * STAT * 4L + ACCOUNT, GL15C.GL_DYNAMIC_COPY); answer = BufferUtils.createByteBuffer(grid.slots * STAT * 4 + ACCOUNT);
         lifted = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, ACCOUNT, GL15C.GL_DYNAMIC_COPY); kept = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * KEPT, GL15C.GL_DYNAMIC_COPY); clean(); mark();
-        constants(); eddies = new Eddies();
+        constants(); eddies = new Eddies(); stir = Stir.STRONG > 0 ? new Stir(this) : null;
         picture = new MatterPicture(this); waves.noise = picture.noise(); MatterGl.unstock(); MatterGl.check("the matter of " + grid.slots + " bricks");
     }
 
@@ -333,7 +333,7 @@ public final class MatterEngine {
     private int drawn = MatterGrid.SHALLOW;
 
     private float reached;
-    private void drawn() { if (drawn != grid.deep || reached != reach()) { drawn = grid.deep; reached = reach(); picture.constants(); } }
+    private void drawn() { if (drawn != grid.deep || reached != reach()) { drawn = grid.deep; reached = reach(); picture.constants(); if (stir != null) stir.constants(); } }
 
     /** As far as matter is drawn, m: a cloud kilometres high is seen from farther. The wider levels alone, there for an evening's smoke, do not bring back what had gone out of sight. */
     float reach() { return began && drawn > MatterGrid.SHALLOW ? 48000 : 12000; }
@@ -360,7 +360,7 @@ public final class MatterEngine {
 
     /** Frees everything on the GPU, and lets go of the blocks it asked for: another engine may go on with the same provider. */
     public void close() {
-        grid.release();
+        grid.release(); if (stir != null) stir.close();
         MatterGl.free(eddies.volume(), u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare, edges, live, found, lifted, kept); touch.close(); waves.close(); bodies.close(); picture.close(); costs.close();
         for (Reading r : readings) r.answer.free();
         stream.close();
@@ -594,6 +594,8 @@ public final class MatterEngine {
     private static final float DRAWN = .62f;
 
     private final Eddies eddies;
+    /** The eddies too small for the cells; null: none. */
+    final @org.jetbrains.annotations.Nullable Stir stir; private int moves;
 
     /** Fastest air, m/s, that the law of the clouds which rise as one ring has asked for of late: as fast as that it is no fault ({@link Runaway}). */
     private double lawful;
@@ -1274,7 +1276,7 @@ public final class MatterEngine {
     private void matter(float dt) {
         MatterCalls.mark(null); shifts.pass(dt); boolean drawn = bodies.before(time, dt); MatterCalls.mark("bodies");
         if (drawn) { frame(dt); buffers(); MatterGl.read(1, a); aprons(u, LAST); }          // both sides of a brick's edge must know the same speed
-        rouse(dt); watch("still", m, n); transport(0);
+        rouse(dt); watch("still", m, n); moves = stir == null ? u : stir.step(dt); if (stir != null) GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, lifted); transport(0);
     }
 
     /** Bricks whose blocks changed since the last step. */
@@ -1321,7 +1323,7 @@ public final class MatterEngine {
         }
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, lifted);
         int[] matter = {m, m1, u1, m1}, more = {n, n1, phi, n1};
-        MatterGl.read(0, u); MatterGl.read(2, matter[k]); MatterGl.write(0, matter[k + 1], MatterGl.RGBA16F); MatterGl.read(3, more[k]); MatterGl.write(1, more[k + 1], MatterGl.RGBA16F);
+        MatterGl.read(0, moves); MatterGl.read(2, matter[k]); MatterGl.write(0, matter[k + 1], MatterGl.RGBA16F); MatterGl.read(3, more[k]); MatterGl.write(1, more[k + 1], MatterGl.RGBA16F);
         advM.i("AX", axes[k]); advM.i("SEED", steps * 3 + k); advM.i3("DONE", done[0], done[1], done[2]); advM.i("WIPE", k == 1 ? 1 : 0);
         // the finest level first: the coarser one takes what crosses its edge
         for (int l = 0; l < grid.deep; l++) if (count[l] > 0) { advM.i("OFS", offset[l]); MatterGl.run(count[l] * 16, 1, 1); MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); }
@@ -1525,7 +1527,7 @@ public final class MatterEngine {
             send(spare, list, n);
             birth.use(); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, u, MatterGl.RGBA16F); MatterGl.write(2, p, MatterGl.R32F); MatterGl.read(3, this.n); MatterGl.write(3, this.n, MatterGl.RGBA16F);
             birth.i("SEAM", 0); MatterGl.run(n * 27, 1, 1); MatterGl.barrier(); birth.i("SEAM", 1); MatterGl.run(n * 27, 1, 1); MatterGl.barrier(); seams(l); send(spare, list, n);
-            picture.born(n); picture.halves(n);
+            picture.born(n); if (stir != null) stir.born(n); picture.halves(n);
             stream.room(32).asIntBuffer().put(ALL); MatterStream.after(); for (int i = 0; i < n; i++) stream.to(live, list[i] * 32L, 0, 32);
         }
         picture.made(grid.fresh);
