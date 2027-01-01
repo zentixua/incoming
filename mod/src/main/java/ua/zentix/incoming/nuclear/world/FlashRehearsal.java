@@ -4,6 +4,7 @@ import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -43,7 +44,7 @@ public final class FlashRehearsal {
      * compiled it, some hundreds of chunks later.
      */
     private static final long SNAPSHOT_NANOS = 60_000_000, WRITE_NANOS = 240_000_000, POOL_NANOS = 400_000_000;
-    /** Height of the turf written, inside a section: no section becomes empty or stops being so. */
+    /** Height of the turf written ({@link #ground}), inside a section: no section becomes empty or stops being so. */
     private static final int GROUND = 68;
     /** The burst is this far away, blocks: the light burns turf there, and the wave breaks what stands. */
     private static final int AWAY = 700;
@@ -88,8 +89,7 @@ public final class FlashRehearsal {
         try {
             BlockPos mid = at.getMiddleBlockPosition(0);
             int ground = level.getChunkSource().getChunkNow(at.x, at.z).getHeight(Heightmap.Types.MOTION_BLOCKING, 8, 8);
-            Detonation d = new Detonation(0, new Vec3(mid.getX() + AWAY, ground + 2, mid.getZ()), ground + 1, 15, true, level.getGameTime(), 0, 0, 20_000, 7, 1f, false,
-                    (float) IncomingConfig.GAME_WAVE_SPEED);
+            Detonation d = burst(level, mid, ground);
             FlashScorch.rehearse(level, d);
             NuclearClaims.rehearse(level, d, at.toLong());
             RuinContext ctx = new RuinContext(level, d);
@@ -107,13 +107,13 @@ public final class FlashRehearsal {
             while (System.nanoTime() - from < SNAPSHOT_NANOS) ctx.flashGrid(level, at, true);
             int written = 0;
             ColumnScar.Budget nothingBurns = new ColumnScar.Budget(false);
-            RuinContext meadow = new RuinContext(level, d);
+            Detonation over = overTurf(level, at);
             LevelChunkSection turf = turf(level);
-            RuinPlan layer = RuinPlanner.flash(meadow.scorchGrid(level, ChunkShot.take(turf(level, at, turf), null, null), Blast.SERVER));
+            RuinPlan layer = layer(level, turf(level, at, turf), over);
             for (long until = System.nanoTime() + WRITE_NANOS; System.nanoTime() < until; written++) {
-                if (layer.applyFlash(level, turf(level, at, turf), d, nothingBurns) < 0) throw new IllegalStateException("the layer is not of this turf");
+                if (layer.applyFlash(level, turf(level, at, turf), over, nothingBurns) < 0) throw new IllegalStateException("the layer is not of this turf");
             }
-            if (IncomingConfig.SERVER.nukeFires.get() && fires(level, at, d) == 0) throw new IllegalStateException("nothing dry would catch");
+            if (IncomingConfig.SERVER.nukeFires.get() && fires(level, at) == 0) throw new IllegalStateException("nothing dry would catch");
             Incoming.LOG.debug("Rehearsal of a nuclear flash: {} chunks written in {} ms", written, (System.nanoTime() - from) / 1_000_000);
         } catch (RuntimeException x) {
             Incoming.LOG.warn("The rehearsal of a nuclear flash failed: the first one may burn the land late", x);
@@ -126,16 +126,42 @@ public final class FlashRehearsal {
      *
      * @return places a burst would light here
      */
-    static int fires(ServerLevel level, ChunkPos at, Detonation d) {
+    static int fires(ServerLevel level, ChunkPos at) {
+        Detonation d = overTurf(level, at);
         LevelChunkSection dry = turf(level);
         for (int x = 1; x < 16; x += 3) for (int z = 1; z < 16; z += 3) dry.setBlockState(x, (GROUND & 15) + 1, z, Blocks.DEAD_BUSH.defaultBlockState(), false);
         LevelChunk chunk = turf(level, at, dry);
-        RuinPlan layer = RuinPlanner.flash(new RuinContext(level, d).scorchGrid(level, ChunkShot.take(chunk, null, null), Blast.SERVER));
+        RuinPlan layer = layer(level, chunk, d);
         NukeFires.cause(level, d);
         for (var b : List.of(Blocks.DEAD_BUSH, Blocks.SHORT_GRASS, Blocks.HAY_BLOCK, Blocks.OAK_PLANKS)) ua.zentix.fire.Fires.consumes(b.defaultBlockState());
         int places = 0;
         for (int i = 0; i < 100; i++) places = layer.askFires(level, chunk);
         return places;
+    }
+
+    /** A burst on this ground, {@link #AWAY} from {@code mid}. */
+    private static Detonation burst(ServerLevel level, BlockPos mid, int ground) {
+        return new Detonation(0, new Vec3(mid.getX() + AWAY, ground + 2, mid.getZ()), ground + 1, 15, true, level.getGameTime(), 0, 0, 20_000, 7, 1f, false,
+                (float) IncomingConfig.GAME_WAVE_SPEED);
+    }
+
+    /** The burst for the turf, on the turf's own height: by the height of the world's spawn its light grazed the turf from far below, or came from over a mountain. */
+    private static Detonation overTurf(ServerLevel level, ChunkPos at) {
+        return burst(level, at.getMiddleBlockPosition(0), ground(level));
+    }
+
+    /** {@link #GROUND}, or the same place in the nearest section of a world that does not reach there. */
+    private static int ground(ServerLevel level) {
+        return (Mth.clamp(GROUND >> 4, level.getMinSection(), level.getMaxSection() - 1) << 4) + (GROUND & 15);
+    }
+
+    /** What the light leaves on a chunk that is not in the world: its own ground throws the shade, not that of the world's chunk in its place, under which the turf lay in the dark. */
+    private static RuinPlan layer(ServerLevel level, LevelChunk chunk, Detonation d) {
+        RuinContext ctx = new RuinContext(level, d);
+        int[] firstAir = new int[256];
+        for (int c = 0; c < 256; c++) firstAir[c] = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, c & 15, c >> 4) + 1;
+        ctx.putHeights(chunk.getPos().toLong(), firstAir);
+        return RuinPlanner.flash(ctx.scorchGrid(level, ChunkShot.take(chunk, null, null), Blast.SERVER));
     }
 
     /** A section of meadow: a floor of dirt under turf and grass. */
@@ -153,7 +179,7 @@ public final class FlashRehearsal {
     /** A chunk of its own with this ground in it, not in the world. */
     private static LevelChunk turf(ServerLevel level, ChunkPos at, LevelChunkSection ground) {
         LevelChunk chunk = new LevelChunk(level, at);
-        chunk.getSections()[chunk.getSectionIndex(GROUND)] = RuinPlan.copyWhole(ground, level.registryAccess().registryOrThrow(Registries.BIOME));
+        chunk.getSections()[chunk.getSectionIndex(ground(level))] = RuinPlan.copyWhole(ground, level.registryAccess().registryOrThrow(Registries.BIOME));
         Heightmap.primeHeightmaps(chunk, ChunkStatus.FULL.heightmapsAfter());
         return chunk;
     }

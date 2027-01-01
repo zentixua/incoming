@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.SplittableRandom;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -12,6 +15,10 @@ import org.junit.jupiter.api.Test;
 
 /** A small cut in a large building is answered by what it changed, and the answer is that of the whole building asked anew. */
 class KeptTest {
+    private static long key(int x, int y, int z) {
+        return (long) x << 40 ^ (long) (z & 0xFFFFF) << 20 ^ y & 0xFFFFF;
+    }
+
     private static Frame look(Town t, int x, int y, int z) {
         return Frame.around(t, new int[]{x}, new int[]{y}, new int[]{z}, 1, 48);
     }
@@ -147,5 +154,93 @@ class KeptTest {
         }
         assertTrue(land > asked / 2, land + " of " + asked + " are land");
         assertTrue(ground.walked < 4L * asked, ground.walked + " blocks gone over for " + asked);
+    }
+
+    /**
+     * A block out of a cave's wall is no matter to roofs far off, each block of which hangs under its own rock: a look along them went over 120,000 blocks for it, half a second, and found that all stands. Where it ends the
+     * roof is held by what it goes on to.
+     */
+    @Test
+    void aLookIntoACaveEndsNearTheHole() {
+        Town t = Buildings.caves();
+        int looks = 0;
+        for (int x = 50; x < 110; x += 7) for (int z = 50; z < 110; z += 9) for (int y = 20; y < 50; y += 5) {
+            if (!t.at(x, y, z).solid() || t.at(x, y - 1, z).solid()) continue;
+            looks++;
+            Frame f = look(t, x, y, z);
+            assertTrue(f.n < 15_000, f.n + " blocks looked at for one at " + x + " " + y + " " + z);
+            f.remove(x, y, z);
+            for (int k = 0; k < 40 && f.step(.05); k++) {}
+            assertEquals(0, f.loose.size() + f.crushed.size(), "fell for one at " + x + " " + y + " " + z);
+        }
+        assertTrue(looks > 20, looks + " looks");
+    }
+
+    /** What falls through a hole in a cave's roof lands on its floor: that is looked at though the way to it along the roof is long, and though grass grows on it. */
+    @Test
+    void theFloorUnderAHoleInACaveIsLookedAt() {
+        for (Stuff on : new Stuff[]{Stuff.AIR, Stuffs.PLANT}) {
+            Town t = new Town();
+            t.ground = Stuffs.ROCK;
+            // two caves one over the other, 100 wide, a floor two thick between them
+            t.box(0, 0, 0, 99, 9, 99, Stuff.AIR).box(0, 10, 0, 99, 11, 99, Stuffs.ROCK).box(0, 12, 0, 99, 19, 99, Stuff.AIR).box(-9, 20, -9, 108, 26, 108, Stuffs.ROCK);
+            t.box(-9, 0, -9, -1, 19, 108, Stuffs.ROCK).box(100, 0, -9, 108, 19, 108, Stuffs.ROCK).box(0, 0, -9, 99, 19, -1, Stuffs.ROCK).box(0, 0, 100, 99, 19, 108, Stuffs.ROCK);
+            t.set(50, 12, 50, on);
+            Frame f = look(t, 50, 20, 50);
+            assertTrue(f.at(50, 11, 50) >= 0, "the floor under " + on.name());
+        }
+    }
+
+    /** What notes are written into goes from one question to the next: it must come back empty. */
+    @Test
+    void notesOfOneQuestionAreNoneOfTheNext() {
+        Town caves = Buildings.caves(), paved = Buildings.paved();
+        Frame.Ground fresh = new Frame.Ground(paved);
+        Scratch room = new Scratch();
+        for (Town t : new Town[]{caves, paved}) {
+            Frame.Ground ground = new Frame.Ground(t).in(room);
+            for (int x = 60; x < 90; x++) for (int z = 60; z < 90; z++) for (int y = 0; y < 20; y++) {
+                byte is = ground.what(x, y, z);
+                boolean roof = ground.roof(x, y, z);
+                if (t != paved) continue;
+                assertEquals(fresh.what(x, y, z), is, "at " + x + " " + y + " " + z);
+                assertEquals(fresh.roof(x, y, z), roof, "at " + x + " " + y + " " + z);
+            }
+            ground.done();
+        }
+        assertTrue(!room.pages.isEmpty(), "no page came back");
+    }
+
+    /** Every new look has in it what went before it: a long fall asks beside each place once, for asked again it answers nothing new, in the same order. */
+    @Test
+    void aPlaceAskedAgainAnswersNothingNew() {
+        Town t = Buildings.quarter(9, 4, 30);
+        IntArrayList once = new IntArrayList();
+        LongOpenHashSet went = new LongOpenHashSet();
+        for (int x = -8; x < 40; x++) for (int z = -8; z < 40; z++) for (int y = 3; y < 5; y++) if (t.at(x, y, z).solid()) {
+            once.add(x);
+            once.add(y);
+            once.add(z);
+            went.add(key(x, y, z));
+        }
+        Cells now = (x, y, z) -> went.contains(key(x, y, z)) ? Stuff.AIR : t.at(x, y, z);
+        IntArrayList again = new IntArrayList(once);
+        for (int k = 0; k < 3; k++) again.addAll(once);
+        Frame.Kept[] loose = {(x, y, z) -> false, (x, y, z) -> y == 5 && x % 3 == 0};
+        for (Frame.Kept rubble : loose) {
+            long[] first = Frame.beside(now, t, (x, y, z) -> true, rubble, once.toIntArray(), null).toLongArray();
+            assertTrue(first.length > 1000, first.length + " blocks without a hold");
+            assertArrayEquals(first, Frame.beside(now, t, (x, y, z) -> true, rubble, again.toIntArray(), null).toLongArray());
+        }
+        Frame f = look(t, once.getInt(0), once.getInt(1), once.getInt(2));
+        for (int k = 0; k < once.size(); k += 3) f.remove(once.getInt(k), once.getInt(k + 1), once.getInt(k + 2));
+        LongLinkedOpenHashSet gone = new LongLinkedOpenHashSet();
+        long[] alone = f.hangs(now, t, (x, y, z) -> true, loose[0], gone, null).toLongArray();
+        f.gone(gone);
+        int places = gone.size();
+        f.gone(gone);
+        assertEquals(places, gone.size());
+        assertTrue(places > 1000 && alone.length > 1000, places + " places gone, " + alone.length + " blocks without a hold");
+        assertArrayEquals(alone, f.hangs(now, t, (x, y, z) -> true, loose[0], gone, null).toLongArray());
     }
 }

@@ -67,7 +67,9 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   | Concrete walls | hole at the hit | hole at the hit | hole at the hit | 3 / 6 |
 
   A wall with a wider span or no support gives way farther out, a thick one closer. The wave bends round houses and over
-  walls: behind a wall that holds it is much weaker close by and recovers farther on.
+  walls: behind a wall that holds it is much weaker close by and recovers farther on. Windows go much farther out than walls. Those that
+  face a charge on open ground mostly break up to about 120 m from 100 kg, 320 m from a tonne and 1.7 km from 96 t, single ones a little
+  farther, wherever the land is loaded.
 - **Where it goes off.** A warhead's impact fuze fires about half a millisecond after the fuze itself meets something
   (an estimate: the fuze of the Grad rocket is faster than its shortest delay setting of 1–5 ms; the others' are not
   published). The Grad's fuze sits in its nose tip. The others' sit in the warhead behind the nose: the nose crushes
@@ -90,7 +92,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   harder than their heat allows.
 - **Pieces of broken walls** fly out as real bodies: they turn, strike the ground and each other, roll and come to rest in
   a heap of blocks of their own material. The wave throws a wall it breaks by the push it gives it (its reflected impulse over
-  the wall's weight per square metre); a room's gases push a wall out until it has moved its own thickness and the
+  the wall's weight per square metre); a room's gases push a wall out until it has moved its own thickness (thin planks a quarter of a block) and the
   gases escape around it. How much of a broken wall flies as whole blocks depends on what a block of it stands for: about two
   blocks in three for brick and stone walls, one in three for concrete, one in fifteen for planks. The rest goes to bits,
   and the harder the wall is thrown, the more of it does, so a close wall is mostly dust and splinters while a

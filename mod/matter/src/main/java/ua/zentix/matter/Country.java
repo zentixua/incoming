@@ -4,7 +4,7 @@ import java.util.Arrays;
 
 /**
  * The ground of a wave's map as its dust takes it. Dense dust is heavier than air: it lies in the low ground, fills valleys, and a hill higher than the layer stands out of it. So the layer has a level of its own, that goes with the country and not with
- * its hills: the mean of the ground over some crests, and then once more of that ground alone which lies no higher than it. On a long even slope the level is the slope; of hills it is near their valleys; a lone ridge or ravine is hardly in it.
+ * its hills (small rises it covers, {@link #lifted}): the mean of the ground over some crests, and then once more of that ground alone which lies no higher than it. On a long even slope the level is the slope; of hills it is near their valleys; a lone ridge or ravine is hardly in it.
  */
 final class Country {
     /** Width of the bell the country is seen by, in crests (presentation: by the picture agreed, a layer over valleys out of which hills stand). */
@@ -14,13 +14,20 @@ final class Country {
     /** The bell ends so many of its widths out. */
     private static final double ENDS = 1.8;
 
+    /** Ground whose highest place round about, {@link #ABOUT} m to each side, stands so many metres over the level, or so many crests where that is more, is no hill yet: the layer goes over it. Higher than that by {@link #HILL} times it is one and comes out of the layer. On a small rise lie so many
+     * crests of dust, but no more than {@link #DEEP} m, at least: a high crest covers it as it is (presentation: far from a burst the crest is low, and gentle land of five to fifteen metres stood bare behind the front). */
+    private static final double RISE = 18, RISES = 1.2, HILL = 1.6, COVER = .5, DEEP = 5, ABOUT = 110;
+
+    /** The crest of the dust so far from the burst, m. */
+    private final java.util.function.DoubleUnaryOperator top;
     final int side; final float cell;
     /** Height of each cell's ground, m; NaN: not read. */
     final float[] floor;
     private final double edge, deepest; private final double[] bell;
 
-    Country(int side, float cell, double crest) {
-        this.side = side; this.cell = cell; floor = new float[side * side]; Arrays.fill(floor, Float.NaN); edge = Math.max(EDGE * crest, .5); deepest = Math.max(DEEPEST * crest, 5); double wide = Math.clamp(WIDE * crest / cell, .5, 12);
+    Country(int side, float cell, double crest) { this(side, cell, crest, r -> crest); }
+    Country(int side, float cell, double crest, java.util.function.DoubleUnaryOperator top) {
+        this.top = top; this.side = side; this.cell = cell; floor = new float[side * side]; Arrays.fill(floor, Float.NaN); edge = Math.max(EDGE * crest, .5); deepest = Math.max(DEEPEST * crest, 5); double wide = Math.clamp(WIDE * crest / cell, .5, 12);
         bell = new double[(int) Math.ceil(ENDS * wide) + 1]; for (int i = 0; i < bell.length; i++) bell[i] = Math.exp(-.5 * i * i / (wide * wide));
     }
 
@@ -33,11 +40,27 @@ final class Country {
         for (int j = 0; j < a; j++) for (int i = 0; i < a; i++) { int u = x - 2 * r + i, v = z - 2 * r + j; if (u < 0 || v < 0 || u >= side || v >= side) continue; float f = floor[v * side + u]; if (!Float.isNaN(f)) { h[j * a + i] = f - bare; has[j * a + i] = 1; } }
         double[] mean = spread(h, a), of = spread(has, a), lower = new double[b * b], counts = new double[b * b];
         for (int j = 0; j < b; j++) for (int i = 0; i < b; i++) { int k = j * b + i, c = (j + r) * a + i + r; if (has[c] == 0) continue; double m = mean[k] / of[k]; counts[k] = 1 / (1 + Math.exp(Math.clamp((h[c] - m) / edge, -30, 30))); lower[k] = counts[k] * Math.max(h[c], m - deepest); }
-        double[] sum = spread(lower, b), all = spread(counts, b); float[] out = new float[2 * n * n];
+        double[] sum = spread(lower, b), all = spread(counts, b); float[] out = new float[2 * n * n], summits = summits(x, z, n);
         for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {
             int k = j * n + i; float own = settled(floor, side, x + i, z + j);
             out[2 * k] = all[k] > 0 ? (float) (bare + sum[k] / all[k]) : bare; out[2 * k + 1] = Float.isNaN(own) ? bare : own;
+            out[2 * k] += (float) lifted(out[2 * k + 1] - out[2 * k], summits[k] - out[2 * k], top.applyAsDouble(Math.hypot(x + i + .5 - side / 2., z + j + .5 - side / 2.) * cell));
         }
+        return out;
+    }
+
+    /** How much higher than its level the layer rests, m, where the ground rises by {@code rise} over that and by {@code summit} at the highest place about, by a crest of {@code crest}: on a small rise so much that dust lies on it, by a hill nothing, its foot too, or the layer climbed it. */
+    static double lifted(double rise, double summit, double crest) {
+        double most = Math.max(RISE, RISES * crest), u = Math.clamp((summit - most) / ((HILL - 1) * most), 0, 1); return Math.max(rise - crest + Math.min(COVER * crest, DEEP), 0) * (1 - u * u * (3 - 2 * u));
+    }
+
+    /** The highest ground about each of the cells {@code x..x+n}, {@code z..z+n}, m, evened with that of the cells beside; not read: far down. */
+    private float[] summits(int x, int z, int n) {
+        int far = Math.clamp((int) Math.ceil(ABOUT / cell), 1, 6), a = n + 2, b = a + 2 * far; float[] own = new float[b * b], along = new float[a * b], high = new float[a * a], out = new float[n * n];
+        for (int j = 0; j < b; j++) for (int i = 0; i < b; i++) { float h = settled(floor, side, x - 1 - far + i, z - 1 - far + j); own[j * b + i] = Float.isNaN(h) ? -1e6f : h; }
+        for (int j = 0; j < b; j++) for (int i = 0; i < a; i++) { float m = -1e6f; for (int k = 0; k <= 2 * far; k++) m = Math.max(m, own[j * b + i + k]); along[j * a + i] = m; }
+        for (int j = 0; j < a; j++) for (int i = 0; i < a; i++) { float m = -1e6f; for (int k = 0; k <= 2 * far; k++) m = Math.max(m, along[(j + k) * a + i]); high[j * a + i] = m; }
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { float s = 0; for (int v = 0; v < 3; v++) for (int u = 0; u < 3; u++) s += high[(j + v) * a + i + u]; out[j * n + i] = s / 9; }
         return out;
     }
 

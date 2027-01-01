@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ua.zentix.incoming.client.RuinsAhead;
 
-/** Sections built ahead of a wave learn of every block changed beside them ({@link RuinsAhead#blockChanged}). */
+/** Sections built ahead of a wave learn of every block changed beside them ({@link RuinsAhead#blockChanged}); what falls out of the client's world past the renderer: {@code Vacated.listen}. */
 @Mixin(LevelRenderer.class)
 public abstract class BlockChangedMixin {
     @Inject(method = "blockChanged", at = @At("HEAD"), require = 1)

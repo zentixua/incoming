@@ -56,6 +56,15 @@ final class Changes {
         if (step - read > AGE + spread(own)) return false;
         for (int x = x0 >> 4; x <= x1 >> 4 && !chunks.isEmpty(); x++) for (int z = z0 >> 4; z <= z1 >> 4; z++) if (chunks.get(Place.key(x, 0, z)) >= read) return false;
         if (steps.isEmpty()) return true;
+        // under a high roof there are more cubes than changes
+        if (steps.size() < (long) ((x1 >> 2) - (x0 >> 2) + 1) * ((y1 >> 2) - (y0 >> 2) + 1) * ((z1 >> 2) - (z0 >> 2) + 1)) {
+            for (var s : steps.long2LongEntrySet()) {
+                long at = s.getLongKey();
+                int x = Place.x(at), y = Place.y(at), z = Place.z(at);
+                if (s.getLongValue() >= read && x >= x0 >> 2 && x <= x1 >> 2 && y >= y0 >> 2 && y <= y1 >> 2 && z >= z0 >> 2 && z <= z1 >> 2) return false;
+            }
+            return true;
+        }
         for (int x = x0 >> 2; x <= x1 >> 2; x++) {
             for (int z = z0 >> 2; z <= z1 >> 2; z++) for (int y = y0 >> 2; y <= y1 >> 2; y++) if (steps.get(Place.key(x, y, z)) >= read) return false;
         }

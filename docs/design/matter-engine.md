@@ -184,6 +184,9 @@ A blast in a house, its crater and the walls that fall after it are where a flow
   with such air (`Brick.under`) a cell that has a wall and a shut face over it takes the term of a pocket between bodies (`GIVE`, 1/16 1/m², at most 1/16 of the cell's own openings, `SHARE`; est., not physical). Air under open sky has none, on the ground beside a house or over a cave either.
   It gives way to the pressure over that of the level above there (`above.glsl`), never to the pressure's own height: 900 m from a burst of 15 kt that is 4000 everywhere, and by it every eave of a burning village
   drew in 250 1/s of air for nothing (up to 2100 m/s; `run.sh eaves`).
+- **A burst waits for its room.** Where what it has given would come to more smoke, dust or heat a cubic metre of the air its place sees than a sixteenth of what a cell can say (`DENSE`, est.), it is not given yet, for 1.5 s at most (`OPENS`, est.), and then comes at once, as what is told late does; what stays shut takes what it can hold and the rest is lost in the rock (`Release.room`). One TNT never waits, nor does a strike in a room of 75 m³ or more; several TNT as one in a nook wait until the rock has gone.
+  Given at once, 96 t in a nook of a block had more smoke in its cells than a half float says (65504 a cubic metre): on a card that is infinity, a step later no number, and it went on from cell to cell by pressure and air. All smoke there was gone and the air ran at 1700 to 10 000 m/s until the engine began anew. It began at the faces: what goes over one is a half float too, and fast air takes six cells' worth over it, so from a sixth of that density on infinity was taken from infinity.
+  So nothing that is rounded to half floats, in a cell or over a face, is more than one holds either (`grain`, `common.glsl`; `pack`, `adv_m.csh`): both cells beside a face have the same number, so none is lost by it. The CPU renderer stops at that number by itself, so there the same loses smoke and speeds up the air but makes no infinity (`run.sh walls … tnt=5000 size=1|3 opens=.25:40`).
 - **Gas keeps its amount in coarse cells.** `restrict.csh` hands up the gas made, spread over the coarse cell's air as the card holds it: a hole of a few blocks under solid ground is less air than the least a byte can say (1/255), and the mean over the fine cells'
   air gave the coarsest cell many times the gas there was, a pressure of 14 900 there and jets of 900 m/s 30 m away.
 - **Levels hear of a fallen wall at different times,** the coarse ones last. Until then a coarse cell that knew a crack where a room has opened takes no more gas than its air would hold at the fine cells' rate (`TOLD`, `restrict.csh`): the
@@ -251,8 +254,8 @@ The last layer under a slab that lands on a floor (1.4 % of the hall's smoke) ha
 - **Tiles.** The box round all the matter is most of the frame even when the cloud is a twentieth of it. So the bricks that hold something are laid on tiles of 16 pixels first
   (`tiles.csh`), and rays of the other tiles end at once; the rays mark the tiles where they met enough to be seen (over .001 of cover), and joining with the past, the wide window and
   the lookup at full size run only there and beside.
-- **Detail below the cell:** noise carried by the flow (texture coordinates moved with the gas, phases renewed in
-  turn, sooner where the flow tears: Max and Becker 1995; Neyret 2003), its strength by the flow's own shear, so calm haze stays smooth. It only
+- **Detail below the cell:** noise that belongs to parcels of the gas and is never begun again (after Lagrangian texture advection,
+  Yu, Neyret et al. 2010; `docs/design/matter/picture.md`), its strength by the flow's own shear, so calm haze stays smooth. It only
   redistributes matter inside a cell.
 - **Light:** the sun's optical depth and the sky's openness are swept on a grid of two cells when the matter moves, not
   per pixel; multiple scattering by octaves (Wrenninge 2013); fireballs, fires and flashes as lights inside the matter. Colour

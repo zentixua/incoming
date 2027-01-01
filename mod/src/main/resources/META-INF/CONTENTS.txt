@@ -16,6 +16,8 @@ Native code
 Binary data
   assets/incoming/textures/fx/nukeball.bin   3D texture of the fireball's surface, made in Blender by tools/bake_fx. Little-endian:
                    int32 width, int32 frames, a float32 for each frame, then uint16 texels. Read as numbers, never run.
+  assets/matter/eddies.bin                   motion of a rising cloud's air, solved by tools/bake_fx/eddies.py, inside the matter library.
+                   28 frames of 32 x 32 x 32 places, three signed bytes each. Read as numbers, never run.
 
 What the mod does outside the game's own data
   Network          opens no connections; its own packets go through the game's connection between server and players
@@ -27,7 +29,8 @@ What the mod does outside the game's own data
 Reflection
   Other mods       optional ones without an open interface for what is needed, only when they are installed. It reads the state of
                    Voxy, Flashback, Iris, Sound Physics Remastered and LambDynamicLights, hands Voxy the changed
-                   chunks for its far terrain, and tells Sound Physics to leave the mod's own sounds alone. Into a
+                   chunks for its far terrain, tells Sound Physics to leave the mod's own sounds alone, and tells
+                   Create Aeronautics which blocks of a balloon's envelope have fallen. Into a
                    recording of Flashback it writes what that terrain was; in the replay Voxy is given it back from a
                    temporary file in the replay's own folder: the player's own database is just read. Private fields of
                    theirs: two of Voxy, one of Flashback, one of Sound Physics Remastered. Private methods: two of Voxy,

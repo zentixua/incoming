@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -450,15 +452,52 @@ class FireTest {
         assertEquals(Cell.Stage.BURNS, c.stage(), "dry again, it burns again");
     }
 
+    /** Smoke under the roof of a hall, in a corner far from 50 burning logs: how hot, and none at the floor. */
+    private static double smokeOf(int wide, int deep) {
+        return smokeOf(wide, deep, 10);
+    }
+
+    private static double smokeOf(int wide, int deep, int high) {
+        Set<Long> logs = new HashSet<>();
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) for (int y = 0; y < 2; y++) logs.add(Place.key(wide / 2 - 2 + x, y, deep / 2 - 2 + z));
+        Fire f = new Fire((x, y, z) -> logs.contains(Place.key(x, y, z)) ? Stuff.LOG : x >= 0 && x < wide && z >= 0 && z < deep && y >= 0 && y < high ? Stuff.AIR : Stuff.STONE, c -> logs.remove(Place.key(c.x, c.y, c.z)), 1);
+        for (long k : logs) f.light(Place.x(k), Place.y(k), Place.z(k), 0);
+        double most = 0;
+        for (double t = 0; t < 14; t += Yard.STEP) {
+            f.step(Yard.STEP);
+            most = Math.max(most, f.smoke(1.5, high - .1, 1.5));
+            assertEquals(0, f.smoke(1.5, .5, 1.5));
+        }
+        return most;
+    }
+
+    /** A hall has smoke under its roof however large it is, the thinner the larger, and there is no size at which it goes at once. One too large to fill is the open air. */
     @Test
-    void aHallTooBigToFillHasGoodAirEverywhere() {
-        Yard y = new Yard();
-        for (int x = 0; x < 60; x++) for (int z = 0; z < 60; z++) for (int h = 0; h < 8; h++) if (h == 7 || x == 0 || z == 0 || x == 59 || z == 59) y.put(x, h, z, Stuff.STONE);
-        for (int x = 5; x < 55; x += 5) for (int z = 5; z < 55; z += 5) y.put(x, 0, z, Stuff.LOG);
-        Fire f = y.start(1);
-        for (int x = 5; x < 55; x += 5) for (int z = 5; z < 55; z += 5) f.light(x, 0, z, 0);
-        for (double t = 0; t < 20; t += Yard.STEP) f.step(Yard.STEP);
-        for (int x = 1; x < 59; x++) for (int z = 1; z < 59; z++) assertEquals(0, f.smoke(x + .5, 6.9, z + .5));
+    void aGreaterHallHasThinnerSmokeUntilThereIsNone() {
+        assertTrue(smokeOf(30, 30) > .15, "9000 m3: one who flies up there breathes it");
+        double last = 1, first = 0;
+        for (int side = 22; side <= 66; side += 2) {
+            double now = smokeOf(side, side);
+            if (first == 0) first = now;
+            else assertTrue(now <= last && last - now < .2 * first, side * side * 10 + " m3: " + now + " after " + last);
+            last = now;
+        }
+        assertEquals(0, last);
+        assertEquals(0, smokeOf(150, 150));
+    }
+
+    /** The same of its height. */
+    @Test
+    void aHigherHallHasThinnerSmokeUntilThereIsNone() {
+        double last = 1, first = 0;
+        for (int high = 10; high <= 66; high += 2) {
+            double now = smokeOf(14, 14, high);
+            if (first == 0) first = now;
+            else assertTrue(now <= last && last - now < .2 * first, high + " high: " + now + " after " + last);
+            if (high <= 40) assertTrue(now > .1, high + " high: " + now);
+            last = now;
+        }
+        assertEquals(0, last);
     }
 
     /** Poured fuel burns its time on stone, whatever rains on it, lies on slabs, falls with what held it and lights the floor it lies on. */
@@ -530,6 +569,27 @@ class FireTest {
             end[i] = Math.round(out / 60) + " min, " + Math.round(y.fuel() / 40.) * 40 + " blocks";
         }
         assertEquals(end[0], end[1]);
+    }
+
+    /** Who asks where it burns goes by what the step noted: all that burns is in it, at the latest a step later, and nothing that falls burning is lost sight of. */
+    @Test
+    void whatBurnsIsNotedByTheStep() {
+        Yard y = new Yard().house(0, 0);
+        Fire f = y.start(1);
+        y.spark();
+        List<Cell> late = List.of();
+        for (int i = 0; i < 400; i++) {
+            f.step(.5);
+            Set<Cell> noted = new HashSet<>(f.alight());
+            for (Cell c : late) assertTrue(noted.contains(c) || c.gone() || c.stage() != Cell.Stage.BURNS, "burns for a step and is not noted");
+            late = f.burning().stream().filter(c -> !noted.contains(c)).toList();
+        }
+        Fire fuel = new Yard().start(1);
+        fuel.pour(0, 30, 0, 600, 0);
+        for (int i = 0; i < 20; i++) {
+            fuel.step(.5);
+            assertEquals(fuel.burning(), fuel.alight());
+        }
     }
 
     @Test

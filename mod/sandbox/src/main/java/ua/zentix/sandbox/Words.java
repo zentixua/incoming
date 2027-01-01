@@ -27,6 +27,8 @@ import java.util.Set;
  *       mob must stay hidden by it (with a shader pack entities reach the depth late);</li>
  *   <li>{@code graphics fast|fancy|fabulous} — the client's graphics mode (Fabulous: translucent terrain, particles, clouds and
  *       weather in their own targets);</li>
+ *   <li>{@code target again|stencil} — the frame's own picture and depth made anew at the same size, with stencil as a mod with masks asks for it: the next
+ *       ones get the old names, as they do in a player's game;</li>
  *   <li>{@code cam <distance> [height] [azimuth°] [look] [turn°]} — where the camera is: distance from the point, height above the
  *       ground, azimuth from the point (0 — south, 90 — west, as the player's turn), height of the look point above the ground, and a
  *       yaw turn after facing the point (180 — looking away from it);</li>
@@ -69,7 +71,7 @@ import java.util.Set;
 final class Words {
     /** What the game itself plays. */
     static final Set<String> EFFECTS = Set.of("do", "fire", "vanilla");
-    static final Set<String> ALL = Set.of("do", "cam", "stance", "weather", "air", "time", "hud", "overlay", "zoom", "track", "shots", "film", "walk", "bob", "again", "clear", "reload", "wait", "house", "scenery", "turn", "trace", "pane", "mob", "graphics", "vanilla", "server", "size", "pause", "hide", "snap", "later", "fire");
+    static final Set<String> ALL = Set.of("do", "cam", "stance", "weather", "air", "time", "hud", "overlay", "zoom", "track", "shots", "film", "walk", "bob", "again", "clear", "reload", "wait", "house", "scenery", "turn", "trace", "pane", "mob", "graphics", "target", "vanilla", "server", "size", "pause", "hide", "snap", "later", "fire");
 
     /**
      * {@code scenery house <variant>}: the wall scenes (tools/matter_scenes): {@code open} an open oak double door
@@ -125,6 +127,10 @@ final class Words {
             case "graphics" -> {
                 c.need(1, 1);
                 if (!List.of("fast", "fancy", "fabulous").contains(c.args().getFirst())) throw new IllegalArgumentException("graphics fast|fancy|fabulous");
+            }
+            case "target" -> {
+                c.need(1, 1);
+                if (!List.of("again", "stencil").contains(c.args().getFirst())) throw new IllegalArgumentException("target again|stencil");
             }
             case "server" -> c.need(1, 64);
             case "size" -> {

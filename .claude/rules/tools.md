@@ -43,7 +43,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   through AMD's offline compiler (RGA 2.13 glc, gfx1032 = RX 6600 XT; vanilla stages from the 1.21.1 jar, both
   hash-checked into `mod/run/rga`) against `tools/fixtures/amd_shader_budget.json`; re-record (`--record --jobs 1`) only
   on an idle machine after a deliberate change, with the reason in the PR. Run after a shader change: `amd_shader_check.py`, `shader_samplers_gl.py` (GL 3.2's
-  16 samplers per stage: macOS has exactly 16), `tube_gl.py` (thin smoke's tubes against their law; `picture <png>`: a trail as the shader draws it, in 3 s), `heat_shimmer_gl.py`, `matter_front_gl.py`, `rings_gl.py` (mist behind a fireball takes none of its light),
+  16 samplers per stage: macOS has exactly 16), `tube_gl.py` (thin smoke's tubes against their law; `picture <png>`: a trail as the shader draws it, in 3 s), `heat_shimmer_gl.py`, `matter_front_gl.py`, `roll_way_gl.py` (after a change of `rolling.glsl` or `bank.glsl`: a ray's free way steps over no more than a twentieth of a nuclear wave's crest), `rings_gl.py` (mist behind a fireball takes none of its light),
   `ball_shadow_gl.py`, `ball_price_gl.py [<commit>]` (a nuclear ball's light on the world: how far from a commit's picture, and its texture reads a pixel against their limit), `spread_zone_gl.py` (the zone in the sight over a made-up wood), `flame_gl.py [<commit>]` (a wide fire by the flames' shaders: apart from the commit's picture, and the reads of a pixel).
 - `ball_gap.sh`: what a nuclear ball's light costs while the burst goes on, off and on in whole bursts, every frame in pieces without a gap (`FrameChain`), card and processor. No map needed.
 - `renderdoc.sh`: a frame of the running client captured and read as numbers (when: skill `deep-debug`).
@@ -83,10 +83,10 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   overlap check, read-only (`docs/sound-audition.md`).
 - Generators (never edit their output by hand): `gen_textures.py` (fixed seed; each group has its own random
   generator, a new group goes at the end so existing files do not change), `gen_particles.py`, `gen_models.py`
-  (`client-models.md`), `gen_ui.py` (sprites of the interface), `bake_fx/` (flipbooks of fire and smoke: `client-fx.md`), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway),
+  (`client-models.md`), `gen_ui.py` (sprites of the interface), `bake_fx/` (flipbooks of fire and smoke: `client-fx.md`; `eddies.py`: the eddies of a rising cloud), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway),
   `bake_flash_arm.py` (motion capture of the arm at a nuclear flash: `nuclear-client.md`). After any that wrote pictures: `squeeze_png.py` (the same pixels, a sixth smaller).
 - Rigs (`rigs.md`): `laptop_job.sh`, `power_mode.sh`, `gpu_lease.sh`, `nested_kwin.sh`, `soft_gl.sh`, `rig_procs.sh`, `free_port.py`,
-  `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks; `burst <s>`: one comes back so many seconds after a nuclear burst, and there must be its ball or its cloud at every moment; works in the cloud), `stray_clients.sh`,
+  `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks, none hanging; the verdicts: `test_mp_house.sh`; `burst <s>`: one comes back so many seconds after a nuclear burst, and there must be its ball or its cloud at every moment, which wants a card; the rest works in the cloud), `stray_clients.sh`,
   `headless_mods.py`, `x11_record.py`, `clip_check.py`. Clients (`client-scenario.md`): `dev_client.sh`, `sandbox.sh`, `rented_box.sh`,
   `client_scenario.sh`, `prod_client.py`.
 - A library's scene without Incoming: `lab_film.sh`, `parts_shots.sh` (skill `sandbox`).

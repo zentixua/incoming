@@ -10,6 +10,9 @@ import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
 
 import net.minecraft.world.phys.Vec3;
+import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL30C;
+import org.lwjgl.opengl.GL44C;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -51,6 +54,7 @@ final class LabScenes {
         }
         if (scene.equals("cell")) { w.box(-6, 0, -6, 7, 12, 7, 2); w.box(-4, 0, -4, 5, 4, 5, 0); }           // the strike goes off inside: a closed room under 8 m of stone, as the sandbox's "sealed"
         if (scene.equals("door")) { w.box(-5, 0, -5, 6, 5, 6, 2); w.box(-4, 0, -4, 5, 4, 5, 0); w.box(5, 0, 0, 6, 2, 1, 0); }      // the same in a house that still stands, its door open
+        if (scene.equals("vent")) { w.box(-4, -10, -4, 5, -5, 5, 0); w.box(0, -5, 0, 2, 0, 2, 0); }               // a charge went off under the ground and a hole two wide was dug down to it: a small thick stream comes out of it
         if (scene.equals("shut")) { w.box(10, 0, -6, 22, 7, 3, 2); w.box(11, 2, -5, 21, 6, 2, 0); }             // sealed, over the side of a brick of every level; the room is the most air of the cells of 4 m under its roof
         return w;
     }
@@ -309,6 +313,29 @@ final class LabScenes {
     }
 
     /**
+     * The eye in dense dust and in a white cloud that is not the engine's (a fireball), then so many metres before its face: what of the dust stands before the face is one even veil, and no lone ray may tell another. Fails where a pixel
+     * is over {@code off} of 255 from the middle one of its frame, or four times that where the face is some steps of a ray away and each tells another share of the way to it.
+     */
+    static void within(File out, Map<String, String> set) throws Exception {
+        LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 64); w.hills = (x, z) -> 0; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, (int) f(set, "slots", 300), out); MatterEngine e = lab.engine;
+        e.vast = f(set, "vast", 1) > 0; e.law.finest = (int) f(set, "finest", 5); for (double[] a : e.gusts.a) Arrays.fill(a, 0); e.eye(0, 2000, 0); lab.width = 640; lab.height = 360; lab.light = MatterLab.Light.of("noon"); float r = 100; boolean bad = false;
+        for (int k = 0; k < 4; k++) e.step(.05f, k > 0 ? List.of() : List.of(new Release(0, 2000, 0, Shape.ball(0, 0, 0, 800), new Amounts(0, f(set, "dust", 1e8f), 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
+        lab.among = MatterLab.picture(GL30C.GL_RGBA16F, 1, 1); GL44C.glClearTexImage(lab.among, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, new float[]{1, 1, 1, 0});
+        for (float before : new float[]{0, .1f, 1, 5}) {
+            // PLACES in face.glsl: the ball's middle straight ahead of the eye, or round it
+            lab.places = new float[32]; lab.places[1] = before == 0 ? 0 : -r - before; lab.places[2] = lab.places[3] = r; lab.places[4] = -r;
+            float[] c = {0, 2000, 0, 0, 2000, -100, 20}; lab.screen().forget(); int worst = 0, dots = 0, middle = 0;
+            for (int k = 0; k < 16; k++) {
+                lab.frame(c, k == 0 ? null : c, k, 1 / 60f, true); float[] light = new float[lab.width * lab.height]; GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, lab.screen().others); GL11C.glGetTexImage(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_GREEN, GL11C.GL_FLOAT, light);
+                BufferedImage i = new BufferedImage(lab.width, lab.height, BufferedImage.TYPE_INT_RGB); int[] v = new int[light.length]; for (int j = 0; j < v.length; j++) { v[j] = Math.round(255 * Math.clamp(light[j], 0, 1)); i.setRGB(j % lab.width, lab.height - 1 - j / lab.width, v[j] * 0x10101); }
+                int[] by = v.clone(); Arrays.sort(by); middle = by[by.length / 2]; for (int o : v) { worst = Math.max(worst, Math.abs(o - middle)); if (Math.abs(o - middle) > 8) dots++; } if (k == 15) ImageIO.write(i, "png", new File(out, "within" + before + ".png"));
+            }
+            boolean fails = worst > f(set, "off", 8) * (before > 2 ? 4 : 1); bad |= fails; System.out.printf(Locale.ROOT, "%s, the face %.1f m off: middle %d, at most %d from it, %.3f %% of the pixels over 8%n", fails ? "FAILED within" : "within", before, middle, worst, 100. * dots / 16 / lab.width / lab.height);
+        }
+        if (bad) System.exit(1);
+    }
+
+    /**
      * Smoke before the edge of the drawn land, whose ground has the sky's colour there: the world's distance leaps along a level row, and nothing of that may be seen in the smoke. The picture is held against that of the same matter told
      * of no world: from row to row it may step at the edge by no more than {@code off} of 255 otherwise. From under, at and over the smoke's middle, near and far.
      */
@@ -464,13 +491,13 @@ final class LabScenes {
     /**
      * How a great front stands on uneven ground, frame after frame of its run, by the distance each ray of the picture sees its dust at: whoever tells of that dust, the cells or what the picture draws, it is asked at each place how high the crest stands, over what
      * ground, and how far over that the foot begins. Dust is heavier than air: its top is nearly even over hill and valley, the low ground (the lowest quarter in sight) is full of it, and a hill may stand out. What all places do at once from one frame to the
-     * next is a jump of the whole wall; {@code stands}: the most of that, of a crest; {@code even}: m between the high and the low tenth of the top, in the middle of all frames.
+     * next is a jump of the whole wall; {@code stands}: the most of that, of a crest; {@code bald}: how many % of the places may lie bare, under a third of a crest of dust; {@code even}: m between the high and the low tenth of the top, in the middle of all frames.
      */
     private static void stands(MatterLab lab, Map<String, String> set, float eye, float far, float v, float from, float dt, File out) throws Exception {
         MatterEngine e = lab.engine; lab.bare = f(set, "bare", 1) > 0; float start = f(set, "start", 1000), fps = f(set, "fps", 20), tall = f(set, "hills", 0); double begin = from - (far - start) / v; while (e.time() < begin - 1e-3) e.step(dt, List.of());
         LabBench.Clock clock = new LabBench.Clock(lab, t -> List.of()); float[] c = {0, eye, 0, 0, eye - f(set, "down", 1), -100, f(set, "crop", 17)}, was = null; int frames = Math.round(f(set, "seconds", 2.1f) * fps), wide = 12, ways = 34;
         org.joml.Matrix4f rays = new org.joml.Matrix4f().perspective((float) Math.toRadians(c[6]), 16 / 9f, .1f, 40000).mul(new org.joml.Matrix4f().lookAlong(0, c[4] - eye, -100, 0, 1, 0)).invert();
-        double[] before = null; double jump = 0; int hangs = 0, sinks = 0, asked = 0; List<Double> uneven = new ArrayList<>(), deep = new ArrayList<>(); StringBuilder told = new StringBuilder();
+        double[] before = null; double jump = 0; int hangs = 0, sinks = 0, asked = 0, bare = 0; List<Double> uneven = new ArrayList<>(), deep = new ArrayList<>(); StringBuilder told = new StringBuilder();
         for (int k = 0; k < frames; k++) {
             double now = begin + k / (double) fps; clock.frame(now, 1 / fps, dt); var picture = lab.frame(c, was, k, 1 / fps, true); was = c; if (f(set, "look", 0) > 0 && k % (int) f(set, "look", 0) == 0) javax.imageio.ImageIO.write(picture, "png", new File(out, String.format("stands%03d.png", k)));
             int W = lab.width / 2, H = lab.height / 2; float[] at = new float[4 * W * H], kept = new float[4 * W * H]; org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, lab.screen().aux); org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, org.lwjgl.opengl.GL11C.GL_FLOAT, at);
@@ -481,14 +508,14 @@ final class LabScenes {
                 int way = (int) Math.floor(X / wide) + ways / 2; if (way >= 0 && way < ways && behind > -20 && behind < 70) over.get(way).add(new double[]{Y, rolling(X, Z, tall, 370)});
             }
             double[] top = new double[ways], land = new double[ways]; List<Double> moved = new ArrayList<>(), level = new ArrayList<>(), lands = new ArrayList<>(); for (int i = 0; i < ways; i++) {
-                List<double[]> o = over.get(i); top[i] = Double.NaN; if (o.size() < 12) continue; o.sort(java.util.Comparator.comparingDouble(q -> q[0])); double[] high = o.get(o.size() * 49 / 50), low = o.get(o.size() / 50); top[i] = high[0]; land[i] = high[1]; level.add(top[i]); lands.add(land[i]); asked++;
+                List<double[]> o = over.get(i); top[i] = Double.NaN; if (o.size() < 12) { bare++; continue; } o.sort(java.util.Comparator.comparingDouble(q -> q[0])); double[] high = o.get(o.size() * 49 / 50), low = o.get(o.size() / 50); top[i] = high[0]; land[i] = high[1]; level.add(top[i]); lands.add(land[i]); asked++; if (top[i] - land[i] < .3 * crest) bare++;
                 if (low[0] - low[1] > f(set, "foot", .5f) * crest) hangs++; if (before != null && !Double.isNaN(before[i])) moved.add((top[i] - before[i]) / crest); }
             level.sort(null); lands.sort(null); if (level.size() > ways / 4) { uneven.add(level.get(level.size() * 9 / 10) - level.get(level.size() / 10)); double under = lands.get(lands.size() / 4); for (int i = 0; i < ways; i++) if (!Double.isNaN(top[i]) && land[i] <= under) { deep.add((top[i] - land[i]) / crest); if (top[i] - land[i] < f(set, "low", .5f) * crest) sinks++; } }
             if (moved.size() > ways / 4) { moved.sort(null); double all = moved.get(moved.size() / 2); jump = Math.max(jump, Math.abs(all)); if (f(set, "tell", 0) > 0) told.append(String.format(Locale.ROOT, "%d edge %.0f crest %.0f: all at once %+.2f, tops %s over land %s%n", k, edge, crest, all, Arrays.toString(Arrays.stream(top).mapToLong(Math::round).toArray()), Arrays.toString(Arrays.stream(land).mapToLong(Math::round).toArray()))); }
             before = top;
         }
-        System.out.print(told); double hang = 100. * hangs / Math.max(asked, 1), sink = 100. * sinks / Math.max(deep.size(), 1), even = uneven.stream().mapToDouble(q -> q).average().orElse(99), fills = deep.stream().mapToDouble(q -> q).average().orElse(0); boolean good = asked > frames * ways / 4 && jump <= f(set, "stands", .12f) && hang <= f(set, "most", 5) && sink <= f(set, "most", 5) && even <= f(set, "even", 15);
-        System.out.printf(Locale.ROOT, "%s: over hills of %.0f m the whole wall moves by at most %.2f of its crest from frame to frame; its top is uneven by %.0f m; the low ground is %.2f of a crest deep in dust, %.0f %% of it under half; %.0f %% of all hangs in the air; %d places%n", good ? "stands" : "FAILED stands", tall, jump, even, fills, sink, hang, asked); System.exit(good ? 0 : 1);
+        System.out.print(told); double hang = 100. * hangs / Math.max(asked, 1), sink = 100. * sinks / Math.max(deep.size(), 1), even = uneven.stream().mapToDouble(q -> q).average().orElse(99), fills = deep.stream().mapToDouble(q -> q).average().orElse(0); boolean good = asked > frames * ways / 4 && jump <= f(set, "stands", .12f) && hang <= f(set, "most", 5) && sink <= f(set, "most", 5) && even <= f(set, "even", 15) && 100. * bare / (frames * ways) <= f(set, "bald", 100);
+        System.out.printf(Locale.ROOT, "%s: over hills of %.0f m the whole wall moves by at most %.2f of its crest from frame to frame; its top is uneven by %.0f m; the low ground is %.2f of a crest deep in dust, %.0f %% of it under half; %.0f %% of all hangs in the air, %.0f %% lies bare; %d places%n", good ? "stands" : "FAILED stands", tall, jump, even, fills, sink, hang, 100. * bare / (frames * ways), asked); System.exit(good ? 0 : 1);
     }
 
     /** A great burst's front as a camera 28 m high sees it come over a wood: throws of {@code ahead} and {@code up} m/s. */
@@ -653,7 +680,7 @@ final class LabScenes {
      * it stands where that one stood, on flat land.
      */
     static void run(String scene, File out, Map<String, String> set) throws Exception {
-        words(set, "slots few angle wind windz winddir windspeed end from dist shots states cost bench log breaks x z base eyes sweeps load cooling clean inside stable conf");
+        words(set, "slots few angle wind windz winddir windspeed end from dist shots states cost bench log breaks x z base eyes sweeps load cooling clean inside stable conf pace");
         boolean house = scene.equals("house") || scene.equals("shut"), game = set.containsKey("eyes"); if (!game && (set.containsKey("x") || set.containsKey("z") || set.containsKey("base"))) throw new IllegalArgumentException("x=, z= and base= are places of a game's world: they need its eyes=; in the lab's own at=x:z"); String weapon = set.get("weapon"); String[] from = set.getOrDefault("from", house ? "near" : "mid").split(","); float[] at = LabStrikes.at(set);
         float[] c = weapon != null && !set.containsKey("from") ? strikeCamera(weapon, 0, f(set, "dist", 0)) : camera(scene, from[0], f(set, "dist", 0)); Vec3 eye = new Vec3(at[0] + c[0], c[1], at[1] + c[2]); int ox = 0, oz = 0, base = 0;
         if (game) {
@@ -704,6 +731,7 @@ final class LabScenes {
             if (!bench && strikes.many == 1 && n % 10 == 0) {
                 double[] h = e.held(); System.out.printf(Locale.ROOT, "t=%.2f given soot %.0f fine %.0f, raised by the wave %.0f; held soot %.0f fine %.0f coarse %.0f heat %.0f mist %.0f grains %.0f%n", now, e.given, e.dust, e.raised, h[0], h[1], h[2], h[3], h[4], h[5]);
             }
+            if (set.containsKey("pace") && Math.floor(now / f(set, "pace", 1) + 1e-3) > Math.floor((now - dt) / f(set, "pace", 1) + 1e-3)) System.out.println(LabPace.of(e, now, at[0], base, at[1]));
             if (n % 10 == 0 && MatterGl.watch != null) System.out.println(LabBench.line("ms a step:", MatterGl.watch.sum(), 10));
             if (n % (int) f(set, "log", 10) == 0) lab.log(String.format("tight=%.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             for (String s : states) if (Math.abs(now - Double.parseDouble(s)) < dt / 2) LabState.save(e, land, new File(out, String.format("%s-%s.state", scene, s)));
@@ -746,6 +774,7 @@ final class LabScenes {
             case "inside" -> scene.equals("shut") ? new float[]{20.5f, 3.6f, 1.2f, 11, 4, -2, 80} : house ? new float[]{15, 1.6f, 3, 24, 2.5f, 8, 75} : new float[]{5, 1.6f, -9, 40, 8, 30, 75};
             case "room" -> new float[]{23.5f, 1.6f, 12.2f, 18, 1.8f, 9, 75};
             case "pit" -> new float[]{4, 4, -7, 12, -4, 1, 60};
+            case "vent" -> new float[]{6, 2, -9, 2, 3.5f, 1, 60};
             case "top" -> new float[]{30, 70, -40, 6, 0, 0, 60};
             default -> throw new IllegalArgumentException(name);
         };
@@ -815,17 +844,22 @@ final class LabScenes {
      * Its pattern may not change all at once: {@code tools/matter_lab/jumps.py} compares neighbouring frames.
      */
     static void fire(File out, Map<String, String> set) throws Exception {
-        words(set, "fire state scene slots width sparse from seconds view fps ends blind");
+        words(set, "heat fire state scene slots width sparse from seconds view fps ends blind flows coarse states");
         boolean camp = set.getOrDefault("fire", "oil").equals("campfire"), strike = set.containsKey("weapon"); LabState.Head h = set.containsKey("state") ? LabState.head(new File(set.get("state"))) : null; String scene = h != null ? h.scene() : set.getOrDefault("scene", "turf");
-        LabWorld w = h != null || strike ? world(scene) : new LabWorld(-64, -64, 128, 128, -8, 24); w.game = true; MatterLab lab = new MatterLab(w, h != null ? h.slots() : (int) f(set, "slots", MatterSettings.MEDIUM.bricks()), out); lab.ends = f(set, "ends", 0); lab.blind = f(set, "blind", 0) > 0;
+        boolean vent = scene.equals("vent"); LabWorld w = h != null || strike || vent ? world(scene) : new LabWorld(-64, -64, 128, 128, -8, 24); w.game = true; MatterLab lab = new MatterLab(w, h != null ? h.slots() : (int) f(set, "slots", MatterSettings.MEDIUM.bricks()), out); lab.ends = f(set, "ends", 0); lab.blind = f(set, "blind", 0) > 0;
         lab.width = (int) f(set, "width", 480); lab.height = lab.width * 9 / 16; MatterEngine e = lab.engine; if (h != null) LabState.load(e, new File(set.get("state"))); e.picture.sparse = (int) f(set, "sparse", e.picture.sparse);
         double from = h != null ? e.time() : f(set, "from", 3), all = from + f(set, "seconds", 6); int fps = (int) f(set, "fps", 30);
-        float[] c = strike ? camera(scene, set.getOrDefault("view", "mid"), 0) : camp ? new float[]{3, 1.7f, -13, 2, 5, 0, 65} : new float[]{0, 1.6f, -25, 1.5f, 5, 0, 40};
-        LabPlay play = new LabPlay(lab, new Vec3(c[0], c[1], c[2])); play.air.windX = camp ? 1.2f : 3; play.air.windZ = camp ? .3f : 1;
-        if (strike) { w.ground = LabStrikes.land(set).dust; new LabStrikes(set, w, scene.equals("house")).give(play, 0, 0); } else play.at(0, () -> play.matter.add(camp ? LabExamples.campfire(all + 1, 3) : LabExamples.oil(all + 1, 7), Vec3.ZERO, 0, 0, 0).steady());
+        float[] c = strike || vent ? camera(scene, set.getOrDefault("view", vent ? "vent" : "mid"), 0) : camp ? new float[]{3, 1.7f, -13, 2, 5, 0, 65} : new float[]{0, 1.6f, -25, 1.5f, 5, 0, 40};
+        LabPlay play = new LabPlay(lab, new Vec3(c[0], c[1], c[2])); if (set.containsKey("coarse")) play.air.settings = new MatterSettings(play.air.settings.bricks(), 1, play.air.settings.angle() * f(set, "coarse", 1), play.air.settings.budget()); play.air.windX = camp ? 1.2f : 3; play.air.windZ = camp ? .3f : 1;
+        if (strike) { w.ground = LabStrikes.land(set).dust; new LabStrikes(set, w, scene.equals("house")).give(play, 0, 0); } else play.at(0, () -> play.matter.add(camp ? LabExamples.campfire(all + 1, 3) : vent ? stream(f(set, "heat", 1), all + 1) : LabExamples.oil(all + 1, 7), vent ? new Vec3(1, -6, 1) : Vec3.ZERO, vent ? -10 : 0, 0, 0).steady());
         play.begin(0, 0, 0); while (play.time() < from - 1e-3) play.unseen();
+        if (set.containsKey("states")) LabState.save(e, scene, new File(out, "fire.state"));
+        if (set.containsKey("flows")) {
+            LabFlows flows = new LabFlows(e); while (play.time() < all) { play.unseen(); flows.look(); }
+            double other = flows.told(); if (other > f(set, "flows", 1)) throw new IllegalStateException("lumps are exchanged: " + other); return;
+        }
         // a pool's smoke needs some seconds to the left edge: until then nothing touches the ground and the sky there, so nothing may change
-        boolean bare = !camp && !strike && h == null; java.awt.image.BufferedImage first = null; double start = play.time(); int n = 0;
+        boolean bare = !camp && !strike && !vent && h == null; java.awt.image.BufferedImage first = null; double start = play.time(); int n = 0;
         for (; start + n / (double) fps < all; n++) {
             var i = play.frame(start + n / (double) fps, c, 1); if (play.came) System.out.println("frame " + n + " bricks " + java.util.Arrays.toString(e.bricksByLevel()));
             if (bare && first == null) first = i; else if (bare && e.time() < 3) for (int y = 0; y < lab.height; y++) for (int x = 0; x < lab.width / 16; x++) if (i.getRGB(x, y) != first.getRGB(x, y)) throw new IllegalStateException("frame " + n + ": untouched ground or sky changes at " + x + ", " + y);
@@ -833,7 +867,12 @@ final class LabScenes {
         }
         double[] is = e.held(); System.out.printf(Locale.ROOT, "soot %.0f of %.0f given; fine dust %.0f of %.0f given and %.0f raised (the reading of %.2f s)%n", is[0], e.given, is[1], e.dust, e.raised, e.read);
         double g = Math.max(is[0] + is[1], 1e-9), y = is[10] / g, x = is[11] / g; System.out.printf(Locale.ROOT, "its middle %.2f m high, %.2f m off, spread up %.2f m; heat %.0f%n", y, x, Math.sqrt(Math.max(is[14] / g - y * y, 0)), is[3]);
-        System.out.printf("%d frames; fastest gas %.1f m/s, matter %.1f, a life %.2f s%n", n, e.topSpeed, e.race, MatterPicture.life(e.race, e.height));
+        System.out.printf("%d frames; fastest gas %.1f m/s, matter %.1f%n", n, e.topSpeed, e.race);
+    }
+
+    /** The pool's soot with so much of its heat: a stream as thick, and slower. */
+    private static MatterSource stream(float heat, double seconds) {
+        var a = Amounts.matter(2.4e6 / 43e6 * .04 * LabExamples.SOOT, 0, 0, 0).plus(Amounts.heat(2.4e6 * .7 * heat)); return MatterSource.of(Emitter.steady(a.times(seconds), 0, seconds, Shape.column(0, 0, 0, 0, 2.7, 0, 1.26), Dust.GREY, .4, 7));
     }
 
     /**

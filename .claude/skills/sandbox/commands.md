@@ -37,7 +37,8 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   street: the eye inside a B-2 ×12 salvo's dust.
 - `nuke <kt> [air|ground]`: `/incoming nuke now` at the scene's point (stand back with `--cam`); `… also <dx> <dz> <delay s>` (up to 15 groups) adds
   detonations of that yield (dx, dz) m from the first, delay s after it on the client's world-tick clock (crossing
-  waves, a nuke into old haze). `nuke <kt> … near [m] [dry|gallery|yard]`: below. `nuke <kt> camera open|sealed|window|torch`:
+  waves, a nuke into old haze). The land is drawn for 12 chunks only: from farther off and over some 3 m up, sky shows under the foot of the dust wave until
+  the front comes onto drawn land, which is no fault of the dust. Judge the foot with `renderDistance:24` in `run/sandbox/options.txt` and the eye within 1000 m, or in the lab (`mushroom … dist= stand=`, land without an end). `nuke <kt> … near [m] [dry|gallery|yard]`: below. `nuke <kt> camera open|sealed|window|torch`:
   below.
 - `moment life|cinema|soft`: the scene of a nuclear flash under this preset, its weights of every frame as `fx/out/moment.csv` until `moment off`: the wave foretold
   beside the wave met, each weight a take can be checked against, how far the own arm is up and how loud the ring and the blow sound; beside it `moment-sounds.txt`, every sound that holds a channel in that frame, and `moment-jolt.csv`, the camera's
@@ -97,7 +98,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   standard 6.6 m/s at 10 m, light 2.9 m/s, tick 20842100 is calm); it stays set until changed. `real`: server strikes and launches
   take it too, and `real` strikes a fixed seed (same crater and fragments every run).
 - `server <command>`: a server command as the console gives it (`tick freeze`, `tick rate 5`, `execute in
-  minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `pause on|off`: the single-player pause (commands
+  minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `target again|stencil`: the frame's depth made anew at the same size and name, with stencil as another mod's masks turn it on (`again` right before `stencil`, or the name may change); `pause on|off`: the single-player pause (commands
   and `wait` go on in it); `hide on|off`: as a hidden window, the client ticks and draws nothing; `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
   `feed on|off` (start with `--beside vista,moonlight`): a television before `cam 45 2 0 9` with the picture of a camera 35 m east.
 - `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `rings=0|1`, `ground=`, `f3=0|1`, `packair=0|1`, `flown=1|0`, `line=<ticks>` (the server's packets come up to so many ticks late, unevenly; 0: off), `key=…`).

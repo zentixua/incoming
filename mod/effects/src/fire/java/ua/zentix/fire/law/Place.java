@@ -13,6 +13,11 @@ public interface Place {
         return at(x, 0, z) != null;
     }
 
+    /** Nothing stands over this height here, as far as is known without looking. */
+    default int top(int x, int z) {
+        return Integer.MAX_VALUE;
+    }
+
     /** Whether rain that falls would reach the open air here: not in a desert. */
     default boolean rains(int x, int y, int z) {
         return true;
@@ -22,6 +27,9 @@ public interface Place {
     default double damp(int x, int y, int z, double common) {
         return common;
     }
+
+    /** What was read of the cube of 16 round a place is let go of for its age: from now on the world is asked again. */
+    default void anew(int x, int y, int z) {}
 
     /** One number for a place, as {@code BlockPos.asLong}. */
     static long key(int x, int y, int z) {
