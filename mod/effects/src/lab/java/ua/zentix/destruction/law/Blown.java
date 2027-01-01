@@ -151,10 +151,11 @@ public final class Blown {
 
     /** The gas of a charge on bare ground, on the grid and in the steps of the building's: worked once for a weight and a height and kept, an eighth of it, for the rest is the same turned. */
     static final class Bare {
-        private static final Map<String, Bare> KEPT = new java.util.concurrent.ConcurrentHashMap<>();
+        /** The last few asked for: some 10 MB each. */
+        private static final Map<String, Bare> KEPT = Collections.synchronizedMap(new LinkedHashMap<>(16, .75f, true) { protected boolean removeEldestEntry(Map.Entry<String, Bare> e) { return size() > 8; } });
         private final int wide, high;
         private final List<float[]> at = new ArrayList<>();
-        static Bare of(double kg, int y, double fine) { return KEPT.computeIfAbsent(kg + " " + y + " " + fine, k -> new Bare(kg, y, fine)); }
+        static Bare of(double kg, int y, double fine) { String k = kg + " " + y + " " + fine; Bare b = KEPT.get(k); if (b == null) KEPT.put(k, b = new Bare(kg, y, fine)); return b; }
         private Bare(double kg, int y, double fine) {
             double cube = Math.cbrt(kg);
             wide = (int) Math.ceil(5 * cube) + 1; high = y + wide;
@@ -167,8 +168,8 @@ public final class Blown {
             double most = 1e9;
             while (now < till || most > CALM && now < 1) {
                 most = 0;
-                float[] f = new float[(wide + 1) * (wide + 1) * (high + 1)];
-                for (int b = 0; b <= high; b++) for (int a = 0; a <= wide; a++) for (int c = 0; c <= a; c++) { float q = (float) r.over(r.at(a, b, c)); f[(b * (wide + 1) + a) * (wide + 1) + c] = q; most = Math.max(most, Math.abs(q)); }
+                float[] f = new float[(wide + 1) * (wide + 2) / 2 * (high + 1)];
+                for (int b = 0; b <= high; b++) for (int a = 0; a <= wide; a++) for (int c = 0; c <= a; c++) { float q = (float) r.over(r.at(a, b, c)); f[b * (wide + 1) * (wide + 2) / 2 + a * (a + 1) / 2 + c] = q; most = Math.max(most, Math.abs(q)); }
                 at.add(f);
                 double h = step(now, fine);
                 if (now < burns) r.burn(kg * AFTER * Math.min(h, burns - now) / burns);
@@ -176,7 +177,7 @@ public final class Blown {
                 now += h;
             }
         }
-        int at(int x, int y, int z) { x = Math.abs(x); z = Math.abs(z); return y < 0 || y > high || Math.max(x, z) > wide ? -1 : (y * (wide + 1) + Math.max(x, z)) * (wide + 1) + Math.min(x, z); }
+        int at(int x, int y, int z) { int a = Math.max(Math.abs(x), Math.abs(z)), c = Math.min(Math.abs(x), Math.abs(z)); return y < 0 || y > high || a > wide ? -1 : y * (wide + 1) * (wide + 2) / 2 + a * (a + 1) / 2 + c; }
         double over(int step, int node) { return node < 0 || step >= at.size() ? 0 : at.get(step)[node]; }
     }
 
@@ -198,6 +199,15 @@ public final class Blown {
     private void faces(int[] node, Gas air) { for (int i = 0; i < s.n; i++) for (int k = 0; k < 6; k++) { int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2]; node[6 * i + k] = broken[i] || solid(x, y, z) ? -2 : air == null ? -1 : air.at(x, y, z); } }
     private static double arrives(OneFront.Wave w, double r) { double s = 0; for (double x = .05; x < r; x += .1) s += .1 / Shock.front(w.peak(x)); return s; }
 
+    /** The building in one order, by height, then x, then z, whoever listed it: blocks that go in one step pay from one cell of air after each other, and in numbers of 32 bits that order shows. */
+    static Stand stand(Cells world, Collection<int[]> blocks) {
+        List<int[]> l = new ArrayList<>(blocks);
+        l.sort(Comparator.<int[]>comparingInt(p -> p[1]).thenComparingInt(p -> p[0]).thenComparingInt(p -> p[2]));
+        int[][] at = new int[3][l.size()];
+        for (int i = 0; i < l.size(); i++) for (int k = 0; k < 3; k++) at[k][i] = l.get(i)[k];
+        return new Stand(world, at[0], at[1], at[2]);
+    }
+
     /** One block that is gone: where, when (s after the burst), and whether the push took it or it lost its hold. */
     public record Gone(int x, int y, int z, double when, boolean fell) {}
 
@@ -206,9 +216,7 @@ public final class Blown {
      * {@code world} answers for any place, and is asked from this thread alone. The same call gives the same blocks, whoever asks and in whatever order they are listed.
      */
     public static List<Gone> burst(Cells world, List<int[]> blocks, int x, int y, int z, double kg) {
-        int[][] at = new int[3][blocks.size()];
-        for (int i = 0; i < blocks.size(); i++) for (int k = 0; k < 3; k++) at[k][i] = blocks.get(i)[k];
-        Stand s = new Stand(world, at[0], at[1], at[2]);
+        Stand s = stand(world, blocks);
         Blown b = new Blown(world, s, new int[]{x, y, z}, kg, 1);
         s.blow(b.broken, b.px, b.pz);
         List<Gone> l = new ArrayList<>();

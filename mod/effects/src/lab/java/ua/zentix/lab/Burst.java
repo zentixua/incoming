@@ -9,11 +9,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
@@ -32,6 +34,8 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.Dice;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.api.Detonation;
@@ -40,9 +44,7 @@ import ua.zentix.blast.law.Room;
 import ua.zentix.blast.run.Blasts;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Blown;
-import ua.zentix.destruction.law.Break;
 import ua.zentix.destruction.law.Cells;
-import ua.zentix.destruction.law.Given;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -89,11 +91,13 @@ public final class Burst {
 
     /** Blocks looked at round the charge: to the sides, and up. */
     private static final int WIDE = 32, HIGH = 32;
+    /** Blocks of ground under the charge that the laws may ask for. */
+    private static final int GROUND = 8;
     private static final int FUSE = 80, HELD = 4;
     /** The world is asked whether it is still the same so many ticks before the answer is due. */
     private static final int LOOKS = 2;
-    /** Speed of a block that is blown out though no wave of today's came to it, m/s (est.): it lets go and drops. */
-    private static final double DROPS = 1;
+    /** The dice of every take: what differs between two is what they are taken for. */
+    private static final long NUMBER = 1;
     /** How long an answer took, s of its thread, by what was asked: a take in pictures, whose time runs slower than the clock, and the take of its sound wait alike. */
     private static final Map<String, Double> TOOK = new ConcurrentHashMap<>();
     private static final List<Burst> RUNNING = new ArrayList<>();
@@ -128,8 +132,11 @@ public final class Burst {
         }
     }
 
-    /** @param seconds of its thread; {@code wall}: by the clock */
-    public record Answer(Land land, List<Blown.Gone> gone, double seconds, double wall) {}
+    /**
+     * @param today  today's law asked over the same copy, from the house's corner: how pieces fly is its to say, and the same in every take
+     * @param seconds of its thread; {@code wall}: by the clock
+     */
+    public record Answer(Land land, List<Blown.Gone> gone, Blast today, double seconds, double wall) {}
 
     private final ServerLevel level;
     private final BlockPos corner;
@@ -143,6 +150,7 @@ public final class Burst {
     private CompletableFuture<Land> now;
     private BlockWindow.Shot looked;
     private int ticks, asked, last, fired, went;
+    private @Nullable UUID event;
     private boolean gone, over;
     /** ns on the server's thread: of a copy of the land, the longest; of a tick, its beginning and the longest. */
     private long copy, began, longest;
@@ -153,6 +161,27 @@ public final class Burst {
         this.level = level;
         this.corner = corner.immutable();
         this.take = take;
+    }
+
+    // ---- what becomes of the blocks ----
+
+    /** Of the house's blocks: how many left as a piece or with one, how many of these came to rest as blocks, how many went to bits at once, how many on the way or as they landed. */
+    public record Fates(int flew, int rest, int bits, int late) {}
+
+    private static final ResourceLocation ORIGIN = Base.id("lab_burst");
+    private final Set<BlockPos> flew = new HashSet<>(), rest = new HashSet<>(), bits = new HashSet<>();
+
+    private static void moved(BlockPos from, @Nullable BlockPos to, int piece) {
+        for (Burst b : RUNNING) if (b.house.containsKey(from)) {
+            (to != null ? b.rest : piece < 0 ? b.bits : b.flew).add(from);
+            // another may come to lie there before the tick is over, and the world never shows the place empty
+            b.left.add(from);
+        }
+    }
+
+    Fates fates() {
+        int late = (int) bits.stream().filter(flew::contains).count();
+        return new Fates(flew.size(), (int) rest.stream().filter(p -> !bits.contains(p)).count(), bits.size() - late, late);
     }
 
     // ---- the house ----
@@ -187,8 +216,9 @@ public final class Burst {
     // ---- the law ----
 
     static BlockWindow.Shot shot(ServerLevel level, BlockPos charge) {
-        // what the front asks for beyond the house: 60 blocks each way
-        return BlockWindow.shot(level, new BoundingBox(charge).inflatedBy(64));
+        // what the front asks for beyond the house: 60 blocks each way, and four of the ground. All the rock to the bottom of the world was four fifths of the copy
+        BoundingBox b = new BoundingBox(charge);
+        return BlockWindow.shot(level, new BoundingBox(b.minX() - 64, b.minY() - GROUND, b.minZ() - 64, b.maxX() + 64, b.maxY() + 64, b.maxZ() + 64));
     }
 
     /** Any thread. */
@@ -196,7 +226,10 @@ public final class Burst {
         long wall = System.nanoTime(), own = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
         Land land = new Land(shot, corner, place.at);
         List<Blown.Gone> gone = Blown.burst(land, land.blocks, place.at.getX(), place.at.getY(), place.at.getZ(), kg);
-        return new Answer(land, gone, (ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - own) / 1e9, (System.nanoTime() - wall) / 1e9);
+        Blast today = new Blast();
+        Vec3 at = Vec3.atCenterOf(place.at);
+        today.run(land, at.x, at.y, at.z, kg, 0, 0, 0, Blast.CRATER);
+        return new Answer(land, gone, today, (ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - own) / 1e9, (System.nanoTime() - wall) / 1e9);
     }
 
     private String key() {
@@ -232,48 +265,41 @@ public final class Burst {
         }
     }
 
-    /** Puts the law's answer in the place of today's. How a piece flies is today's law's to say: of the blocks it takes too as it had it, of the others by the same law for one that has given. */
+    /**
+     * Puts the law's answer in the place of today's. What becomes of a block is today's law's to say, by one rule for all: what its wave or its gases push is knocked out, as they push it; what
+     * nothing of today's pushes, and what the new law says has lost its hold, comes down whole, as what loses its hold does today.
+     */
     private void instead(Blast b, Answer a) {
-        Map<Long, float[]> fly = new HashMap<>();
-        for (int i = 0; i < b.size; i++) fly.put(b.place[i], new float[]{b.vx[i], b.vy[i], b.vz[i], b.crushed[i] ? 1 : 0, b.seconds[i]});
+        Blast w = a.today;
+        Map<Long, Integer> by = new HashMap<>();
+        for (int i = 0; i < w.size; i++) by.put(w.place[i], i);
         b.told();
         Set<Long> goes = new HashSet<>();
-        for (Blown.Gone g : a.gone) goes.add(Room.key(g.x() + corner.getX(), g.y() + corner.getY(), g.z() + corner.getZ()));
-        int known = 0, still = 0;
+        for (Blown.Gone g : a.gone) goes.add(Room.key(g.x(), g.y(), g.z()));
+        int pushed = 0, let = 0;
+        int cx = corner.getX(), cy = corner.getY(), cz = corner.getZ();
         for (Blown.Gone g : a.gone) {
-            int x = g.x() + corner.getX(), y = g.y() + corner.getY(), z = g.z() + corner.getZ();
-            float[] v = fly.get(Room.key(x, y, z));
-            if (g.fell()) {
-                b.goes(x, y, z, g.when(), 0, 0, 0, false);
+            int x = g.x() + cx, y = g.y() + cy, z = g.z() + cz;
+            Integer i = g.fell() ? null : by.get(Room.key(g.x(), g.y(), g.z()));
+            if (i != null) {
+                pushed++;
+                b.goes(x, y, z, g.when(), w.vx[i], w.vy[i], w.vz[i], w.crushed[i]);
                 continue;
             }
-            if (v != null) {
-                known++;
-                b.goes(x, y, z, g.when(), v[0], v[1], v[2], v[3] > 0);
-                continue;
-            }
-            double dx = x + .5 - b.x, dy = y + .5 - b.y, dz = z + .5 - b.z, d = Math.max(.1, Math.sqrt(dx * dx + dy * dy + dz * dz)), in = Math.max(0, d - .8) / d;
-            dx /= d;
-            dy /= d;
-            dz /= d;
-            double px = b.x + dx * d * in, py = b.y + dy * d * in, pz = b.z + dz * d * in;
-            long s = Given.ask(a.land, g.x(), g.y(), g.z(), b.wave.peakAt(px, py, pz), b.wave.impulseAt(px, py, pz), dx, dy, dz);
-            double speed = Math.max(DROPS, Break.speed(s)), sx = dx + Break.wayX(s), sy = dy + Break.wayY(s), sz = dz + Break.wayZ(s), l = Math.max(1e-3, Math.sqrt(sx * sx + sy * sy + sz * sz));
-            if (Break.speed(s) == 0) still++;
-            b.goes(x, y, z, g.when(), sx / l * speed, sy / l * speed, sz / l * speed, false);
+            let++;
+            b.drops(x, y, z, g.when());
         }
         // the pit in the ground is no part of the law and stays today's, but not under what stands
         int pit = 0;
-        for (var e : fly.entrySet()) {
-            int x = BlockPos.getX(e.getKey()), y = BlockPos.getY(e.getKey()), z = BlockPos.getZ(e.getKey());
-            if (y >= corner.getY() || a.land.at(x - corner.getX(), 0, z - corner.getZ()).form() != Stuff.Form.VOID && !goes.contains(Room.key(x, corner.getY(), z))) continue;
-            float[] v = e.getValue();
-            b.goes(x, y, z, v[4], v[0], v[1], v[2], v[3] > 0);
+        for (int i = 0; i < w.size; i++) {
+            int x = BlockPos.getX(w.place[i]), y = BlockPos.getY(w.place[i]), z = BlockPos.getZ(w.place[i]);
+            if (y >= 0 || a.land.at(x, 0, z).form() != Stuff.Form.VOID && !goes.contains(Room.key(x, 0, z))) continue;
+            b.goes(x + cx, y + cy, z + cz, w.seconds[i], w.vx[i], w.vy[i], w.vz[i], w.crushed[i]);
             pit++;
         }
         b.sort();
-        Base.LOG.info("BURST {}: the law takes {} of {} blocks, {} of them fall; today's law takes {} of these by itself; {} have no wave to fly by; {} of the ground; first {} s, last {} s", take, a.gone.size(), a.land.blocks.size(),
-                a.gone.stream().filter(Blown.Gone::fell).count(), known, still, pit, a.gone.isEmpty() ? 0 : a.gone.getFirst().when(), a.gone.isEmpty() ? 0 : a.gone.getLast().when());
+        Base.LOG.info("BURST {}: the law takes {} of {} blocks: {} knocked out as today's law has it, {} let go whole ({} of them fell); {} of the ground; first {} s, last {} s", take, a.gone.size(),
+                a.land.blocks.size(), pushed, let, a.gone.stream().filter(Blown.Gone::fell).count(), pit, a.gone.isEmpty() ? 0 : a.gone.getFirst().when(), a.gone.isEmpty() ? 0 : a.gone.getLast().when());
     }
 
     // ---- the take ----
@@ -283,6 +309,12 @@ public final class Burst {
         if (!on) {
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerTickEvent.Pre e) -> RUNNING.forEach(b -> b.began = System.nanoTime()));
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerTickEvent.Post e) -> RUNNING.removeIf(b -> !b.tick()));
+            Consequences.register(ORIGIN, new Consequences() {
+                @Override
+                public void moved(ServerLevel level, BlockPos from, @Nullable BlockPos to, int piece, Cause cause) {
+                    Burst.moved(from, to, piece);
+                }
+            });
             NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> RUNNING.clear());
         }
         on = true;
@@ -320,10 +352,17 @@ public final class Burst {
     }
 
     private BlockWindow.Shot copied() {
-        long t = System.nanoTime();
+        long t = System.nanoTime(), own = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime(), loaded = ManagementFactory.getClassLoadingMXBean().getTotalLoadedClassCount(), swept = swept();
         BlockWindow.Shot shot = shot(level, corner.offset(take.place.at));
-        copy = Math.max(copy, System.nanoTime() - t);
+        long took = System.nanoTime() - t;
+        copy = Math.max(copy, took);
+        Base.LOG.info("BURST {}: a copy of the land in {} ms, {} of them at work, {} classes loaded, the collector {} ms", take, took / 1e6, (ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - own) / 1e6,
+                ManagementFactory.getClassLoadingMXBean().getTotalLoadedClassCount() - loaded, swept() - swept);
         return shot;
+    }
+
+    private static long swept() {
+        return ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(g -> g.getCollectionTime()).sum();
     }
 
     private void asks() {
@@ -351,7 +390,8 @@ public final class Burst {
         if (left.size() != was || !gone || Destruction.falls(level, corner, 64)) last = ticks;
         if (ticks - last < 100) return true;
         over = true;
-        Base.LOG.info("BURST {}: {} of {} blocks have left their places; the burst {} s after the fuse was lit, first block out of the world {} ticks after the fire, all at rest at {} s; the longest server tick {} ms, a copy of the land {} ms{}", take, left.size(), house.size(), burst, went - fired, last / 20.,
+        Dice.SAME.remove(event);
+        Base.LOG.info("BURST {}: {} of {} blocks have left their places: {}; the burst {} s after the fuse was lit, first block out of the world {} ticks after the fire, all at rest at {} s; the longest server tick {} ms, a copy of the land {} ms{}", take, left.size(), house.size(), fates(), burst, went - fired, last / 20.,
                 longest / 1e6, copy / 1e6, answer == null || answer.isCompletedExceptionally() ? "" : String.format(Locale.ROOT, "; the law %.2f s of its thread, %.2f s by the clock", answer.join().seconds, answer.join().wall));
         return false;
     }
@@ -390,7 +430,11 @@ public final class Burst {
         gone = true;
         burst = ticks / 20.;
         WorldRules may = a == null ? WorldRules.ALL : new WorldRules(true, true, true, true, false);
-        Detonation d = Detonation.of(Vec3.atCenterOf(corner.offset(take.place.at)), take.kg, Cause.of(Base.id("lab"), null, null, may));
+        Cause cause = Cause.of(ORIGIN, null, null, may);
+        event = cause.event();
+        Dice.SAME.put(event, NUMBER);
+        Detonation d = Detonation.of(Vec3.atCenterOf(corner.offset(take.place.at)), take.kg, cause);
+        Base.LOG.info("BURST {}: goes off {} s after the fuse was lit", take, burst);
         if (a != null) Blasts.ALL.instead.put(d, b -> instead(b, a));
         // seen until the fire is there
         d.go(level, x -> {
@@ -408,6 +452,12 @@ public final class Burst {
 
     int lost() {
         return left.size();
+    }
+
+    /** Every block that has left is a piece and then a block again or bits, or bits at once. */
+    boolean allEnd() {
+        Fates f = fates();
+        return f.flew + f.bits == left.size() && f.rest + f.late == f.flew;
     }
 
     /** What has left its place is what the law has named, block by block. */

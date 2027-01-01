@@ -12,10 +12,11 @@ import ua.zentix.lab.Burst;
 import ua.zentix.sandbox.Command;
 import ua.zentix.sandbox.Sandbox;
 import ua.zentix.sandbox.SandboxPart;
+import ua.zentix.scene.Scene;
 
 /**
- * {@code burst <inside|wall|post> <1|4|19> <today|law|ahead> [brick] [changed] [first] [cam]}: the trial of the new law of bursts ({@link Burst}). Time: from the lit fuse, which burns four
- * seconds. {@code cam}: from the sandbox's camera, else always from the same place.
+ * {@code burst <inside|wall|post> <1|4|19> <today|law|ahead> [brick] [changed] [first] [heard] [cam]}: the trial of the new law of bursts ({@link Burst}). Time: from the lit fuse, which burns four
+ * seconds. {@code heard}: a take of the sound alone, whose smoke is not worked: where every step of it is waited for the world would go slower than the clock, and the sound with it. {@code cam}: from the sandbox's camera, else always from the same place.
  */
 @SandboxPart.Here
 public final class BurstPart implements SandboxPart {
@@ -34,16 +35,32 @@ public final class BurstPart implements SandboxPart {
 
     @Override
     public void check(Command c) {
-        c.need(3, 7);
+        c.need(3, 8);
         c.oneOf(0, "inside", "wall", "post");
         double kg = c.number(1);
         if (!(kg > 0) || kg > 100) throw new IllegalArgumentException("burst: kilograms, up to 100");
         c.oneOf(2, "today", "law", "ahead");
-        for (int i = 3; i < c.args().size(); i++) c.oneOf(i, "brick", "changed", "first", "cam");
+        for (int i = 3; i < c.args().size(); i++) c.oneOf(i, "brick", "changed", "first", "heard", "cam");
+    }
+
+    private boolean heard;
+
+    @Override
+    public void tick(Sandbox box) {
+        if (!heard) return;
+        // the smoke alone: Scene.clear would take the sounds on their way too
+        try {
+            var host = Scene.class.getDeclaredMethod("host");
+            host.setAccessible(true);
+            ((Scene.Host) host.invoke(null)).matter().reset();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Override
     public void clear(Sandbox box) {
+        heard = false;
         box.onServer(server -> Burst.stop());
     }
 
@@ -52,6 +69,7 @@ public final class BurstPart implements SandboxPart {
         List<String> more = c.args().subList(3, c.args().size());
         Burst.Take take = new Burst.Take(Burst.Place.valueOf(c.args().get(0).toUpperCase(Locale.ROOT)), c.number(1), Burst.Way.valueOf(c.args().get(2).toUpperCase(Locale.ROOT)),
                 more.contains("brick"), more.contains("changed"), more.contains("first"));
+        heard = more.contains("heard");
         box.sameAir();
         box.freshSite(STEP);
         BlockPos at = BlockPos.containing(box.site());

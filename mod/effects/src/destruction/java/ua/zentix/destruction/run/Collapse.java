@@ -619,6 +619,16 @@ public final class Collapse {
         return true;
     }
 
+    /** These have lost their hold by another's word: they come down as what the frame lets go does, those that hang together as one piece. {@code at}: x, y, z each. */
+    public void release(int[] at) {
+        LongOpenHashSet places = new LongOpenHashSet();
+        for (int i = 0; i < at.length; i += 3) {
+            Stuff.Form form = at(at[i], at[i + 1], at[i + 2]).form();
+            if (form != Stuff.Form.VOID && form != Stuff.Form.FIRM) places.add(key(at[i], at[i + 1], at[i + 2]));
+        }
+        drop(places);
+    }
+
     /** The ground here stays, but holds on to nothing beside it any more. */
     public void loosen(int x, int y, int z) {
         if (now.get(x, y, z) != EMPTY && torn.add(key(x, y, z))) tore = true;

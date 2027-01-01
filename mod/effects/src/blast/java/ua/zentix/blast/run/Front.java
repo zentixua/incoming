@@ -1,5 +1,8 @@
 package ua.zentix.blast.run;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
+import it.unimi.dsi.fastutil.longs.LongSets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -37,6 +40,8 @@ final class Front {
     private final long[] place;
     private final float[] seconds, vx, vy, vz;
     private final boolean[] crushed;
+    /** Places whose blocks are not pushed, only let go. */
+    private final LongSet drops;
     private final BlockState[] was;
     private final int count;
     /** Ground over a hollow, torn off when the last block has gone: it sinks. */
@@ -57,6 +62,8 @@ final class Front {
         this.level = level;
         this.cause = cause;
         this.lights = lights;
+        // the blast is used again by others
+        drops = blast.drops.isEmpty() ? LongSets.EMPTY_SET : new LongOpenHashSet(blast.drops);
         last = blast.told ? 100 : 15;
         Set<BlockPos> left = new HashSet<>(allowed);
         int n = 0, max = Math.min(blast.size, left.size());
@@ -124,8 +131,8 @@ final class Front {
         if (next < count) {
             float now = ++ticks * .05f;
             // the event closes itself after a second: whatever is late goes with the last portion (of another law's answer later too: its event lets nothing else fall)
-            for (; next < count && (seconds[next] <= now || ticks >= last); next++)
-                event.remove(BlockPos.of(place[next]), new Vec3(vx[next], vy[next], vz[next]), crushed[next]);
+            for (; next < count && (seconds[next] <= now || ticks >= last); next++) goes(next);
+            release();
             if (next == count) close();
             return next < count || !lights.isEmpty();
         }
@@ -138,8 +145,23 @@ final class Front {
     /** All that is left goes at once; no fire. */
     void finish() {
         if (next >= count) return;
-        for (; next < count; next++) event.remove(BlockPos.of(place[next]), new Vec3(vx[next], vy[next], vz[next]), crushed[next]);
+        for (; next < count; next++) goes(next);
+        release();
         close();
+    }
+
+    private final List<BlockPos> let = new ArrayList<>();
+
+    private void goes(int i) {
+        BlockPos p = BlockPos.of(place[i]);
+        if (drops.contains(place[i])) let.add(p);
+        else event.remove(p, new Vec3(vx[i], vy[i], vz[i]), crushed[i]);
+    }
+
+    /** Those of one tick together: what hangs together comes down as one. */
+    private void release() {
+        if (!let.isEmpty()) event.release(let);
+        let.clear();
     }
 
     private void close() {
