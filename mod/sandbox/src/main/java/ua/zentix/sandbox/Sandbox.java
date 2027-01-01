@@ -554,6 +554,21 @@ public final class Sandbox {
                 mc.levelRenderer.allChanged();
                 finish("ok");
             }
+            case "target" -> {
+                var target = mc.getMainRenderTarget();
+                int was = target.getDepthTextureId();
+                // a development game gives textures names by chance, a player's the lowest free ones: with the gaps below taken, the names just freed come back
+                boolean chance = net.minecraft.SharedConstants.IS_RUNNING_IN_IDE;
+                int[] taken = new int[4096];
+                org.lwjgl.opengl.GL11.glGenTextures(taken);
+                net.minecraft.SharedConstants.IS_RUNNING_IN_IDE = false;
+                if (c.args().getFirst().equals("stencil") && !target.isStencilEnabled()) target.enableStencil();
+                // twice: the picture takes the lower of the two free names, the depth the other, and only then do both stay
+                else for (int i = 0; i < 2; i++) target.resize(target.width, target.height, false);
+                net.minecraft.SharedConstants.IS_RUNNING_IN_IDE = chance;
+                org.lwjgl.opengl.GL11.glDeleteTextures(taken);
+                finish("ok depth " + was + " is now " + target.getDepthTextureId());
+            }
             case "weather" -> {
                 boolean rain = c.args().getFirst().equals("rain");
                 onServer(false, s -> s.overworld().setWeatherParameters(rain ? 0 : 6000, rain ? 6000 : 0, rain, false));
