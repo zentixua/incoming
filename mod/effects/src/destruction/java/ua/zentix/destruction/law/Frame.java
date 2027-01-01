@@ -676,17 +676,29 @@ public final class Frame {
         return around(cells, sx, sy, sz, seeds, reach, false, cut, Store.NONE);
     }
 
+    /**
+     * The same for who asks whether anything gives at all for what burnt there, before something has: what hangs under its own rock holds then, and is not gone along. Timber of a mine touches the roofs of
+     * its caves all over, and they were nine tenths of such a look.
+     */
+    public static Frame near(Cells cells, int[] sx, int[] sy, int[] sz, int seeds, int reach) {
+        return around(cells, sx, sy, sz, seeds, reach, false, true, NOTHING, Store.NONE);
+    }
+
     private static Frame around(Cells world, int[] sx, int[] sy, int[] sz, int seeds, int reach, boolean spans, LongOpenHashSet cut, Store store) {
+        return around(world, sx, sy, sz, seeds, reach, spans, false, cut, store);
+    }
+
+    private static Frame around(Cells world, int[] sx, int[] sy, int[] sz, int seeds, int reach, boolean spans, boolean roofed, LongOpenHashSet cut, Store store) {
         // one who keeps what he was asked for need not be written down again
-        if (world instanceof Shot) return look(world, sx, sy, sz, seeds, reach, spans, cut, store, Scratch.own());
+        if (world instanceof Shot) return look(world, sx, sy, sz, seeds, reach, spans, roofed, cut, store, Scratch.own());
         Scratch room = Scratch.own();
         Shot cells = new Shot(world, room);
-        Frame f = look(cells, sx, sy, sz, seeds, reach, spans, cut, store, room);
+        Frame f = look(cells, sx, sy, sz, seeds, reach, spans, roofed, cut, store, room);
         cells.done();
         return f;
     }
 
-    private static Frame look(Cells cells, int[] sx, int[] sy, int[] sz, int seeds, int reach, boolean spans, LongOpenHashSet cut, Store store, Scratch room) {
+    private static Frame look(Cells cells, int[] sx, int[] sy, int[] sz, int seeds, int reach, boolean spans, boolean roofed, LongOpenHashSet cut, Store store, Scratch room) {
         int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
         for (int i = 0; i < seeds; i++) {
             x0 = Math.min(x0, sx[i]);
@@ -749,7 +761,7 @@ public final class Frame {
                 for (int k = 0; over && k < 6; k++) if (SIDE[k][1] == 0 && cells.at(cx + SIDE[k][0] + x0, cy + y0, cz + SIDE[k][2] + z0) == Stuff.UNKNOWN) ends.add(Ground.key(cx + x0, cy + y0, cz + z0));
                 boolean crown = cells.at(cx + x0, cy + y0, cz + z0).form() == Stuff.Form.CROWN;
                 if (crown && leafy >= CROWN) continue;
-                boolean rests = ground.is(cx + x0, cy + y0 - 1, cz + z0), roof = (cx < nearX || cz < nearZ || cx > farX || cz > farZ) && rock.roof(cx + x0, cy + y0, cz + z0);
+                boolean rests = ground.is(cx + x0, cy + y0 - 1, cz + z0), roof = (roofed || cx < nearX || cz < nearZ || cx > farX || cz > farZ) && rock.roof(cx + x0, cy + y0, cz + z0);
                 for (int k = 0; k < 18; k++) {
                     int[] o = k < 6 ? SIDE[k] : EDGE[k - 6];
                     int nx = cx + o[0], ny = cy + o[1], nz = cz + o[2];
@@ -762,7 +774,7 @@ public final class Frame {
                     if (along && paved) continue;
                     // and what hangs under its own rock hangs there block by block: a cave's roof goes on for miles
                     boolean hangs = roof && rock.roof(nx + x0, ny + y0, nz + z0);
-                    if (hangs && under >= ROOF) {
+                    if (hangs && (roofed || under >= ROOF)) {
                         left.add(id);
                         left.add(j);
                         continue;
@@ -1715,11 +1727,9 @@ public final class Frame {
         return !changed && !solving;
     }
 
-    /** Whether anything gave for what was taken: a bond that yielded or broke, a block let go or crushed. */
+    /** Whether a block was let go or crushed since the lists of them were last emptied. A bond that yielded is no such thing: most only hand their load on. */
     public boolean gave() {
-        if (!loose.isEmpty() || !crushed.isEmpty()) return true;
-        for (int e = 0; e < m; e++) if (on[e] ? stiff[e] != whole(e) : here[a[e]] && here[b[e]]) return true;
-        return false;
+        return !loose.isEmpty() || !crushed.isEmpty();
     }
 
     /** Something happened to the block or beside it. */

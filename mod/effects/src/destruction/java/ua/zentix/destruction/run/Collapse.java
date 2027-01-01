@@ -1095,10 +1095,10 @@ public final class Collapse {
             Stuff s = pending.get(key(bx, by, bz));
             return s == null ? at(bx, by, bz) : s;
         });
-        return new Near(Frame.around(seen, x, y, z, n, NEAR + room), seen, c, new LongOpenHashSet());
+        return new Near(Frame.near(seen, x, y, z, n, NEAR + room), seen, c, new LongOpenHashSet());
     }
 
-    /** Whether nothing gives by this look for all that is weak by now; then it is kept. */
+    /** Whether nothing comes down by this look, once all its bonds are at rest, for all that is weak by now; then it is kept. */
     private boolean bears(Near look, LongArrayList fire) {
         for (long k : fire) look.frame.weaken(keyX(k), keyY(k), keyZ(k), weak.get(k));
         look.told.addAll(fire);

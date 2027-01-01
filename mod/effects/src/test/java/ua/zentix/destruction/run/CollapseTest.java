@@ -228,7 +228,7 @@ class CollapseTest {
     @Tag("manual")
     @Test
     void aNearLookFellsWhatAWideOneDoes() {
-        int[][] burnt = {{0, 0, 0, 2, 2, 11}, {0, 0, 0, 14, 2, 5}, {18, 0, 0, 18, 2, 0}, {6, 1, 1, 7, 2, 10}};
+        int[][] burnt = {{0, 0, 0, 2, 2, 11}, {0, 0, 0, 14, 2, 5}, {18, 0, 0, 18, 2, 0}, {6, 1, 1, 7, 2, 10}, {14, 3, 0, 15, 5, 0}, {29, 0, 9, 30, 2, 12}, {13, 7, 9, 14, 8, 10}};
         Town[] towns = {Buildings.flats(), Buildings.quarter(4, 2, 6), Buildings.lobby(6, Stuffs.CONCRETE)};
         for (Town t : towns) for (int[] b : burnt) {
             int[] went = new int[2];
@@ -295,6 +295,49 @@ class CollapseTest {
         assertEquals(0, c.looks, "wide looks");
         assertTrue(c.nears <= at.length, c.nears + " near looks");
         c.free();
+    }
+
+    /** Timber of a mine touches the roof of a cave, and that goes on for miles: what burns there is asked about without going along it. */
+    @Test
+    void aFireInAMineDoesNotGoAlongTheCaves() {
+        Town t = Buildings.caves();
+        int burnt = 0;
+        for (int x = 40; x < 120; x += 3) {
+            int y = 10;
+            while (y < 60 && !(t.at(x, y, 80).form() == Stuff.Form.VOID && t.at(x, y - 1, 80).solid() && t.at(x, y + 2, 80).form() == Stuff.Form.VOID)) y++;
+            int top = y;
+            while (top < 70 && !t.at(x, top, 80).solid()) top++;
+            // a higher prop falls over, which is another law
+            if (top - y > 6) continue;
+            t.box(x, y, 80, x, top - 2, 80, Stuffs.FENCE).set(x, top - 1, 80, Stuffs.BOARDS);
+            Collapse c = new Collapse(t, x, top - 1, 80, 48, 3000, 1);
+            c.weakened(x, top - 1, 80, 0);
+            for (int k = 0; k < 6; k++) c.step();
+            assertEquals(1, c.count, "blocks gone at " + x);
+            assertEquals(0, c.looks, "wide looks at " + x);
+            assertTrue(c.widest() < 700, c.widest() + " blocks looked at for one board at " + x);
+            c.free();
+            burnt++;
+        }
+        assertTrue(burnt > 7, burnt + " places for a prop");
+    }
+
+    /** Where a block burns in a house the bonds beside it yield and hand their load on: a house of which nothing comes down for it is not looked at as a whole. */
+    @Test
+    void bondsThatOnlyYieldAskForNoWideLook() {
+        Town t = Buildings.flats();
+        for (int[] b : new int[][]{{14, 3, 0, 15, 5, 0}, {8, 5, 0, 10, 6, 1}, {15, 8, 11, 18, 8, 13}}) {
+            Collapse c = new Collapse(t, b[0], b[1], b[2], 48, 3000, 1);
+            int burnt = 0;
+            for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) if (c.at(x, y, z).solid()) {
+                c.weakened(x, y, z, 0);
+                burnt++;
+            }
+            for (int k = 0; k < 120; k++) c.step();
+            assertEquals(burnt, c.count, "blocks gone");
+            assertEquals(0, c.looks, "wide looks");
+            c.free();
+        }
     }
 
     /** A look that is kept knows of a fence that went from under a roof meanwhile, though nobody told the fall. */
