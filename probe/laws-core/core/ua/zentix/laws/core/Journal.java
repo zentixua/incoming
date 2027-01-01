@@ -1,0 +1,88 @@
+package ua.zentix.laws.core;
+
+import java.io.*;
+import java.util.*;
+import java.util.zip.CRC32;
+
+/**
+ * One record of all that runs and one log of all that was heard since. After a cut the record is read and the log heard again; what was worked out meanwhile is worked out again, for it follows from what was heard.
+ * For the world's thread alone.
+ */
+public final class Journal {
+    /** The few things a disk does. A file is replaced whole or not at all; what was added is sure only after {@link #sure()}. */
+    public interface Disk {
+        byte[] read(String file);
+        void replace(String file, byte[] b);
+        void add(byte[] b);
+        void sure();
+    }
+
+    static final int VERSION = 1;
+    private final Disk disk;
+    private final Laws laws;
+    public final Engine engine;
+    public final Unsaved unsaved = new Unsaved();
+    private long line;
+    /** Lines heard since the last tick was over, when the log has been played again. */
+    public int open;
+    /** Bytes written to the log, and the last record's. */
+    public long logged, recorded;
+
+    public Journal(Disk disk, Laws laws, Engine engine) {
+        this.disk = disk;
+        this.laws = laws;
+        this.engine = engine;
+        byte[] r = disk.read("record");
+        if (r != null) Bytes.from(Bytes.unpacked(r), i -> {
+            if (i.readInt() != VERSION) throw new IOException("a record of a later version: it stays as it is, and nothing of it runs");
+            line = i.readLong();
+            unsaved.read(i);
+            engine.read(i);
+            return null;
+        });
+        byte[] log = disk.read("log");
+        if (log != null) again(log);
+    }
+
+    /** Hears again every whole line that is later than the record; what a cut left half written at the end is no line. */
+    private void again(byte[] log) {
+        for (int at = 0; at + 16 <= log.length; ) {
+            DataInputStream i = new DataInputStream(new ByteArrayInputStream(log, at, log.length - at));
+            try {
+                int n = i.readInt(), sum = i.readInt();
+                long number = i.readLong();
+                if (n < 0 || at + 16 + n > log.length || sum(log, at + 8, n + 8) != sum) return;
+                byte[] b = Arrays.copyOfRange(log, at + 16, at + 16 + n);
+                at += 16 + n;
+                if (number <= line) continue;
+                line = number;
+                Line l = Bytes.from(b, d -> Line.read(laws, d));
+                open = l instanceof Line.Tick ? 0 : open + 1;
+                unsaved.hear(l);
+                engine.hear(l);
+            } catch (IOException e) { throw new UncheckedIOException(e); }
+        }
+    }
+    private static int sum(byte[] b, int from, int n) { CRC32 c = new CRC32(); c.update(b, from, n); return (int) c.getValue(); }
+
+    public void hear(Line l) {
+        byte[] b = Bytes.of(o -> l.write(laws, o)), f = Bytes.of(o -> { o.writeLong(line + 1); o.write(b); });
+        line++;
+        disk.add(Bytes.of(o -> { o.writeInt(b.length); o.writeInt(sum(f, 0, f.length)); o.write(f); }));
+        logged += f.length + 8;
+        unsaved.hear(l);
+        engine.hear(l);
+    }
+
+    /** Before the game saves a chunk that concerns us: whatever is in it must be in the log already. */
+    public void saving(long chunk, long time) { hear(new Line.Saving(chunk, time)); disk.sure(); }
+
+    /** All that runs, whole. */
+    public void record() {
+        unsaved.tidy();
+        byte[] b = Bytes.packed(Bytes.of(o -> { o.writeInt(VERSION); o.writeLong(line); unsaved.write(o); engine.write(o); }));
+        recorded = b.length;
+        disk.replace("record", b);
+        disk.replace("log", new byte[0]);
+    }
+}

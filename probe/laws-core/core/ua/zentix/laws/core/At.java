@@ -1,0 +1,20 @@
+package ua.zentix.laws.core;
+
+/** A block's place in one number: x and z of 26 bits, y of 12; and the chunk it is in. The order of these numbers is nowhere part of an answer. */
+public final class At {
+    private At() {}
+
+    public static long of(int x, int y, int z) { return (long) (x & 0x3FFFFFF) << 38 | (long) (z & 0x3FFFFFF) << 12 | y & 0xFFF; }
+    public static int x(long at) { return (int) (at >> 38); }
+    public static int z(long at) { return (int) (at << 26 >> 38); }
+    public static int y(long at) { return (int) (at << 52 >> 52); }
+
+    public static long chunk(long at) { return chunk(x(at) >> 4, z(at) >> 4); }
+    public static long chunk(int cx, int cz) { return (long) cx << 32 | cz & 0xFFFFFFFFL; }
+    public static int cx(long chunk) { return (int) (chunk >> 32); }
+    public static int cz(long chunk) { return (int) chunk; }
+
+    /** Its number within its chunk, from y = 0 up. */
+    static int in(long at) { return x(at) & 15 | (z(at) & 15) << 4 | y(at) << 8; }
+    static long out(long chunk, int in) { return of((cx(chunk) << 4) + (in & 15), in >> 8, (cz(chunk) << 4) + (in >> 4 & 15)); }
+}
