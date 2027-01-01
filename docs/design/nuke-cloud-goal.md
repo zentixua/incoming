@@ -5,6 +5,10 @@ Agreed with Artem on 1 January 2027; changed only on his word. It says what a pl
 **The bar: plausible, neither a copy nor a simulator.** One looks and believes it. Every real burst is different, so ours may be its own, as long as it is
 like them. Small departures from footage and measurements do not matter if the eye does not stumble on them.
 
+**How it is compared:** with many real bursts, not with one film. What they all share is the aim; where they differ among themselves, ours is free, and a
+measurement is a bound taken from their spread, never a number to hit. The questions are whether something gives ours away among real ones, and whether it
+feels as mighty as people remember it: a cap on a stem, fire inside, huge. Motion counts as much as the picture.
+
 1. **Form.** A round, lumpy cap on a clear stem, neither a thread nor a pipe. Beside real footage it is plausible.
 2. **Growth.** A bright ball rises, cools and becomes the mushroom, smoothly, without jumps or swaps. The first seconds are no
    worse than they are in the game now.
