@@ -274,6 +274,9 @@ public final class OneFront {
             return peak != null ? peak.length * (13L + (what == null ? 0 : 4)) : 3L * kept.length;
         }
 
+        /** To the nearest; what lies halfway but for the last digits of a sum goes the same way in whatever order it was summed, so for a house turned as well. */
+        private static long near(double v) { return Math.round(Math.rint(v * 1e3) / 1e3); }
+
         /** What is asked of it from now on, in three bytes a cell: shares and the open part, in 255ths. */
         private byte [] kept, keptLate, keptOpen;
 
@@ -283,9 +286,9 @@ public final class OneFront {
             keptLate = new byte[n];
             keptOpen = new byte[n];
             for (int i = 0; i < n; i++) if (done[i] != 0 && open[i] > 0) {
-                kept[i] = (byte) Math.round(255 * Math.min(1, root(peak[i] / open[i], false)));
-                keptLate[i] = (byte) Math.round(255 * Math.min(1, root(late[i] / open[i], true)));
-                keptOpen[i] = (byte) Math.max(1, Math.round(255 * open[i]));
+                kept[i] = (byte) near(255 * Math.min(1, root(peak[i] / open[i], false)));
+                keptLate[i] = (byte) near(255 * Math.min(1, root(late[i] / open[i], true)));
+                keptOpen[i] = (byte) Math.max(1, near(255 * open[i]));
             }
             peak = late = open = null;
             Arrays.fill(faces, null);

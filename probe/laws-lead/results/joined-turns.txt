@@ -1,0 +1,19 @@
+
+Turned, mirrored; shuffled, moved
+  wooden house, ground floor [10, 0, 2]          at 7.21 and 10.41 kg: turned and mirrored 0 of 21 out of the mark, at most 1 blocks; shuffled and moved 0 of 8 differ
+  wooden house, at an inner wall [11, 0, 1]      at 7.44 and 10.74 kg: turned and mirrored 3 of 21 out of the mark, at most 4 blocks; shuffled and moved 0 of 8 differ
+  wooden house, upper floor [8, 4, 3]            at 2.32 and 3.36 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 8 differ
+  wooden house, outside [5, 0, -4]               at 1.25 and 1.80 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 8 differ
+  brick house, ground floor [9, 0, 6]            at 7.42 and 10.72 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 8 differ
+  brick house, at an inner wall [2, 0, 7]        at 10.19 and 14.73 kg: turned and mirrored 2 of 21 out of the mark, at most 5 blocks; shuffled and moved 0 of 8 differ
+  brick house, upper floor [2, 4, 7]             at 7.25 and 10.48 kg: turned and mirrored 0 of 21 out of the mark, at most 1 blocks; shuffled and moved 0 of 8 differ
+  brick house, outside [5, 0, -2]                at 1.26 and 1.81 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 8 differ
+  stone tower, ground floor [2, 0, 1]            at 11.03 and 15.93 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 8 differ
+  stone tower, at an inner wall [4, 0, 3]        at 1.39 and 2.01 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 8 differ
+  stone tower, upper floor [2, 7, 1]             at 9.55 and 13.80 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 8 differ
+  stone tower, outside [2, 0, -4]                at 1.20 and 1.73 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 8 differ
+  flats, ground floor [20, 0, 9]                 at 6.91 and 9.99 kg: turned and mirrored 0 of 21 out of the mark, at most 1 blocks; shuffled and moved 0 of 8 differ
+  flats, at an inner wall [17, 0, 6]             at 10.90 and 15.74 kg: turned and mirrored 2 of 21 out of the mark, at most 8 blocks; shuffled and moved 0 of 8 differ
+  flats, upper floor [20, 4, 8]                  at 4.90 and 7.08 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 8 differ
+  flats, outside [8, 0, -4]                      at 1.02 and 1.48 kg: turned and mirrored 0 of 21 out of the mark, at most 0 blocks; shuffled and moved 0 of 8 differ
+  OUT OF THE MARK: turns 7, order and place 0

@@ -79,10 +79,10 @@ public final class Joined {
         faces(node, air);
         double now = 0;
         while (now < 4) {
-            double h = fine * (now < .03 ? 1e-4 : now < .3 ? 5e-4 : 2e-3), top = 0;
+            double h = fine * (now < .03 ? 5e-5 : now < .3 ? 2.5e-4 : 1e-3), top = 0;
             boolean change = false;
             while (!due.isEmpty() && due.firstKey() <= now) for (int i : due.pollFirstEntry().getValue()) if (!broken[i]) { goes(i, air); byFront++; change = true; }
-            for (int i = 0; i < n; i++) if (!broken[i]) for (int k = 0; k < 6; k++) {
+            for (int i = 0; i < n; i++) if (!broken[i]) { double flies = 0, hard = -1; int sides = 0; for (int k = 0; k < 6; k++) {
                 int o = 6 * i + k;
                 if (node[o] == -2) continue;
                 double g = air == null ? 0 : whole(air.over(node[o]), 1), p = g, u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o];
@@ -95,9 +95,11 @@ public final class Joined {
                 // far from its limit it is asked again when it has had a tenth more; near it at every step, for the moment it goes lets the air out
                 if (most[o] < 300 || had[o] < asked[o]) continue;
                 long a = Break.press(t, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1);
-                if (Break.breaks(a)) { goes(i, air, Break.speed(a), node[o]); change = true; break; }
+                if (Break.breaks(a)) { flies = Math.max(flies, Break.speed(a)); sides |= 1 << k; hard = Math.max(hard, p); continue; }
                 asked[o] = Break.strain(a) < .4 ? 1.1 * had[o] : 0;
             }
+            // all its sides have been asked: those that press it out share what its flight costs, whichever is called first
+            if (sides != 0) { goes(i, air, flies, sides, node, i); change = true; } }
             if (change && air != null) { air.anew(this::solid); faces(node, air); }
             if (air != null) {
                 if (now < burns) given += air.burn(kg * AFTER * Math.min(h, burns - now) / burns);
@@ -117,12 +119,12 @@ public final class Joined {
         }
     }
 
-    private void goes(int i, Room air) { goes(i, air, 0, -1); }
-    private void goes(int i, Room air, double speed, int from) {
+    private void goes(int i, Room air) { broken[i] = true; }
+    private void goes(int i, Room air, double speed, int sides, int[] node, int b) {
         broken[i] = true;
         if (air == null || speed <= 0) return;
         double j = .5 * s.stuff[i].mass() * speed * speed;
-        air.pays(from, j);
+        for (int k = 0; k < 6; k++) if ((sides >> k & 1) != 0) air.pays(node[6 * b + k], j / Integer.bitCount(sides));
         paid += j;
     }
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }

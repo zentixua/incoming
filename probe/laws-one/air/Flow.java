@@ -255,6 +255,8 @@ final class Flow {
 
     /** Where heavier air lies on lighter, equal room of both changes places, as fast as a bubble as wide as the face, or a block, rises. {@code gas}: what each named gas weighs is in the mass already. */
     static boolean turns;
+    /** How near the pressures are found: a number that buys only accuracy. At 1e-5 the last rounds hang on the order of the pieces, and a house turned lost up to 8 other blocks. */
+    static final double SURE = Double.parseDouble(System.getProperty("sure", "1e-9"));
     private void turned(double dt) {
         for (int l = 0; l < k; l++) {
             int i = m.a[l], j = m.b[l];
@@ -274,6 +276,9 @@ final class Flow {
         of[j] += d;
     }
 
+    /** Where the air of an opening comes from; where it stands still, from where it is pressed harder, not from the piece with the lower number: that one choice, in the first step of all, turned a house's ruin by some blocks. */
+    private int from(int l) { return u[l] > 0 || u[l] == 0 && press(m.a[l]) >= press(m.b[l]) ? m.a[l] : m.b[l]; }
+
     void step(double dt) {
         if (turns) turned(dt);
         if (SHARE > 0) stirred(dt);
@@ -289,7 +294,7 @@ final class Flow {
             }
             for (int l = 0; l < k; l++) {
                 if (m.axis[l] != a) continue;
-                int i = m.a[l], j = m.b[l], up = u[l] >= 0 ? i : j;
+                int i = m.a[l], j = m.b[l], up = from(l);
                 double behind = up < 0 ? 0 : now[up] / m.cross[a][up], rho = .5 * (rho(i) + rho(j)), v = Math.abs(u[l]);
                 // the weight of the air between a node's middle and the hole, against that of the world's air
                 double head = (i < 0 ? 0 : (rho(i) - RHO0) * (m.cy[i] - m.cyl[l])) - (j < 0 ? 0 : (rho(j) - RHO0) * (m.cy[j] - m.cyl[l])), pull = GRAV * head / (rho * m.len[l]);
@@ -306,7 +311,7 @@ final class Flow {
         for (int l = 0; l < k; l++) give[l] = coef[l];
         for (int again = 0; again < TWICE; again++) {
             if (again > 0) for (int l = 0; l < k; l++) {
-                int up = u[l] >= 0 ? m.a[l] : m.b[l];
+                int up = from(l);
                 face[l] = G / G1 * (up < 0 ? P0 : Math.max(.05 * p[up], x[up] + P0));
             }
             // V p' / (g-1) + dt sum(face A u') = energy, u' = un - coef (pj' - pi')
@@ -431,7 +436,7 @@ final class Flow {
     private void carry(double[] of, double dt, int what) {
         double still = what == 1 ? RHO0 : what == 3 ? this.still : 0;
         System.arraycopy(of, 0, now, 0, n);
-        for (int turn = 0; turn < 60; turn++) {
+        for (int turn = 0; turn < 400; turn++) {
             double off = 0;
             for (int c = 0; c < n; c++) {
                 int i = turn % 2 == 0 ? c : n - 1 - c;
@@ -446,7 +451,7 @@ final class Flow {
                 off = Math.max(off, Math.abs(all - now[i]) / (all + 1e-3 * m.vol[i]));
                 now[i] = all;
             }
-            if (off < 1e-5) break;
+            if (off < SURE) break;
         }
         for (int l = 0; l < k; l++) {
             int up = u[l] >= 0 ? m.a[l] : m.b[l];
@@ -482,7 +487,7 @@ final class Flow {
             all = Math.max(all, Math.abs(z[i]));
         }
         // to a hundredth of a pascal, or a hundred-thousandth of the push
-        double enough = Math.max(1e-2, 1e-5 * all);
+        double enough = Math.max(1e3 * SURE, SURE * all);
         for (int t = 0; t < 400 && all > enough; t++) {
             times(d, q);
             double dq = 0;
