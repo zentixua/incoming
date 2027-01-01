@@ -1,0 +1,26 @@
+wooden hut                      173 blocks | A (looks at 251): made and loaded 0.7 ms; one block gone, one answer: 0.1 ms, worst 0.6; 0 MB
+wooden hut                      173 blocks | B: made 0.7 ms, loaded 1.0 ms (11 rounds); one block gone, one answer: 0.9 ms, worst 1.2 (last 11 rounds); 0 MB
+wooden hut                      173 blocks | C: made 0.3 ms, loaded 0.0 ms (1 rounds); one block gone, one answer: 0.2 ms, worst 0.9 (last 1 rounds); 0 MB
+bridge                         1047 blocks | A (looks at 745): made and loaded 1.9 ms; one block gone, one answer: 0.4 ms, worst 2.8; 0 MB
+bridge                         1047 blocks | B: made 2.2 ms, loaded 11.9 ms (33 rounds); one block gone, one answer: 12.3 ms, worst 21.2 (last 22 rounds); 1 MB
+bridge                         1047 blocks | C: made 0.9 ms, loaded 0.5 ms (27 rounds); one block gone, one answer: 1.1 ms, worst 2.1 (last 27 rounds); 1 MB
+mast 24                          24 blocks | A (looks at 29): made and loaded 0.1 ms; one block gone, one answer: 0.0 ms, worst 0.4; 0 MB
+mast 24                          24 blocks | B: made 0.4 ms, loaded 0.0 ms (1 rounds); one block gone, one answer: 0.1 ms, worst 0.1 (last 0 rounds); 0 MB
+mast 24                          24 blocks | C: made 0.0 ms, loaded 0.0 ms (1 rounds); one block gone, one answer: 0.0 ms, worst 1.2 (last 0 rounds); 0 MB
+mast 96                          96 blocks | A (looks at 101): made and loaded 0.2 ms; one block gone, one answer: 0.1 ms, worst 0.4; 0 MB
+mast 96                          96 blocks | B: made 0.6 ms, loaded 0.4 ms (9 rounds); one block gone, one answer: 0.6 ms, worst 1.9 (last 0 rounds); 0 MB
+mast 96                          96 blocks | C: made 0.5 ms, loaded 0.0 ms (1 rounds); one block gone, one answer: 0.6 ms, worst 1.0 (last 0 rounds); 0 MB
+five storeys of posts          1120 blocks | A (looks at 1180): made and loaded 2.2 ms; one block gone, one answer: 0.5 ms, worst 1.0; 1 MB
+five storeys of posts          1120 blocks | B: made 2.7 ms, loaded 13.6 ms (32 rounds); one block gone, one answer: 15.5 ms, worst 26.7 (last 35 rounds); 1 MB
+five storeys of posts          1120 blocks | C: made 1.2 ms, loaded 0.8 ms (21 rounds); one block gone, one answer: 1.4 ms, worst 1.7 (last 22 rounds); 1 MB
+cottage                         295 blocks | A (looks at 397): made and loaded 1.1 ms; one block gone, one answer: 0.2 ms, worst 1.4; 0 MB
+cottage                         295 blocks | B: made 1.7 ms, loaded 3.4 ms (24 rounds); one block gone, one answer: 2.8 ms, worst 5.4 (last 21 rounds); 1 MB
+cottage                         295 blocks | C: made 1.2 ms, loaded 0.0 ms (1 rounds); one block gone, one answer: 1.0 ms, worst 1.7 (last 1 rounds); 0 MB
+flats                          8532 blocks | A (looks at 8972): made and loaded 29.4 ms; one block gone, one answer: 5.5 ms, worst 7.1; 4 MB
+flats                          8532 blocks | B: made 20.2 ms, loaded 91.9 ms (24 rounds); one block gone, one answer: 70.5 ms, worst 108.2 (last 17 rounds); 7 MB
+flats                          8532 blocks | C: made 9.9 ms, loaded 2.4 ms (14 rounds); one block gone, one answer: 6.0 ms, worst 8.1 (last 14 rounds); 5 MB
+(speed: 27 s)
+tower of flats, 40 storeys   110560 blocks | A (looks at 111573): made and loaded 487.7 ms; one block gone, one answer: 77.0 ms, worst 77.0; 46 MB
+tower of flats, 40 storeys   110560 blocks | B: made 379.6 ms, loaded 2544.9 ms (41 rounds); one block gone, one answer: 1683.6 ms, worst 2132.8 (last 25 rounds); 110 MB
+tower of flats, 40 storeys   110560 blocks | C: made 169.3 ms, loaded 62.7 ms (25 rounds); one block gone, one answer: 183.9 ms, worst 218.0 (last 26 rounds); 81 MB
+(speed: 38 s)

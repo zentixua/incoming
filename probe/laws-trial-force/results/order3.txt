@@ -1,0 +1,7 @@
+the same event: blocks given in another order, the building turned and mirrored, moved by whole blocks; how many fall, and in how many cases the same blocks do
+  five storeys, 8 posts      A: fell 904; order: same in 3 of 3; turned: 859 1069 904 859 1069 899 899 (same in 0 of 7); moved: 904 904 899 (same in 2 of 3)
+  five storeys, 8 posts      B: fell 0; order: same in 3 of 3; turned: 0 0 0 0 0 0 0 (same in 7 of 7); moved: 0 0 0 (same in 3 of 3)
+  five storeys, 8 posts      B (0.15 of the strength): fell 1074; order: same in 3 of 3; turned: 1074 1074 1074 1074 1074 1074 1074 (same in 7 of 7); moved: 1074 1074 1074 (same in 3 of 3)
+  five storeys, 8 posts      C: fell 0; order: same in 3 of 3; turned: 0 0 0 0 0 0 0 (same in 7 of 7); moved: 0 0 0 (same in 3 of 3)
+  five storeys, 8 posts      C (0.15 of the strength): fell 1080; order: same in 3 of 3; turned: 1096 1088 1096 1096 1088 1096 1080 (same in 1 of 7); moved: 1084 1084 1088 (same in 0 of 3)
+(order: 51 s)

@@ -1,0 +1,20 @@
+one event, the strength of everything changed: how many fall. A at its own strength; B at shares of ours
+  tower, half of its foot               1007 stand after it | A: 989
+      B, joints give 2.5 to 10 times before they go, all at once: x0.15: 1007; x0.30: 1007; x0.50: 1007; x0.70: 1007; x1.00: 1007;
+      B, joints give not at all before they go, all at once: x0.15: 1007; x0.30: 1007; x0.50: 1007; x0.70: 1007; x1.00: 1007;
+      B, joints give 2.5 to 10 times before they go, the worst first: x0.15: 998; x0.30: 998; x0.50: 998; x0.70: 998; x1.00: 998;
+      B, joints give 1 to 2.5 times before they go, the worst first: x0.15: 998; x0.30: 998; x0.50: 998; x0.70: 998; x1.00: 998;
+      B, joints give not at all before they go, the worst first: x0.15: 998; x0.30: 998; x0.50: 998; x0.70: 998; x1.00: 998;
+  cottage, front half                    259 stand after it | A: 225
+      B, joints give 2.5 to 10 times before they go, all at once: x0.15: 0; x0.30: 0; x0.50: 0; x0.70: 0; x1.00: 0;
+      B, joints give not at all before they go, all at once: x0.15: 167; x0.30: 0; x0.50: 0; x0.70: 0; x1.00: 0;
+      B, joints give 2.5 to 10 times before they go, the worst first: x0.15: 0; x0.30: 0; x0.50: 0; x0.70: 0; x1.00: 0;
+      B, joints give 1 to 2.5 times before they go, the worst first: x0.15: 161; x0.30: 0; x0.50: 0; x0.70: 0; x1.00: 0;
+      B, joints give not at all before they go, the worst first: x0.15: 161; x0.30: 0; x0.50: 0; x0.70: 0; x1.00: 0;
+  five storeys, 4 posts of a corner     1104 stand after it | A: 636
+      B, joints give 2.5 to 10 times before they go, all at once: x0.15: 1062; x0.30: 700; x0.50: 0; x0.70: 0; x1.00: 0;
+      B, joints give not at all before they go, all at once: x0.15: 1095; x0.30: 1079; x0.50: 1073; x0.70: 1085; x1.00: 0;
+      B, joints give 2.5 to 10 times before they go, the worst first: x0.15: 624; x0.30: 493; x0.50: 0; x0.70: 0; x1.00: 0;
+      B, joints give 1 to 2.5 times before they go, the worst first: x0.15: 908; x0.30: 631; x0.50: 728; x0.70: 0; x1.00: 0;
+      B, joints give not at all before they go, the worst first: x0.15: 908; x0.30: 636; x0.50: 636; x0.70: 636; x1.00: 0;
+(sweep: 50 s)

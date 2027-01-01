@@ -1,0 +1,6 @@
+bridge x0.30 tough 1.00 fine 1e-04: 210 of 937 |order 210 210 210 same 3/3 |turned 210 210 210 210 210 210 210 same 7/7 |moved 210 210 210 same 3/3
+(6 s)
+cottage x0.15 tough 0.01 fine 1e-04: 161 of 259 |order 161 161 161 same 3/3 |turned 161 161 161 161 161 161 161 same 7/7 |moved 161 161 161 same 3/3
+(1 s)
+corner x0.30 tough 0.01 fine 1e-04: 636 of 1104 |order 636 636 636 same 3/3 |turned 636 636 636 636 636 636 636 same 7/7 |moved 636 636 636 same 3/3
+(48 s)

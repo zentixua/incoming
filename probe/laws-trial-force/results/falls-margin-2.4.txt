@@ -1,0 +1,8 @@
+village houses: 165 buildings, 33119 blocks, 74216 joints; 0 with parts in the air; joints past their material's strength 0 (0.00 %) in 0 buildings
+   one block mined, B: 1980 times; nothing falls 98.9 %, 1-8 fall 0.9 %, more 0.2 %, half the house and more 0; worst 33/79 village-taiga-houses-taiga_armorer_2, 9/149 village-plains-town_centers-plains_meeting_point_3, 9/149 village-plains-town_centers-plains_meeting_point_3
+mansion rooms (cut out of a house): 65 buildings, 15419 blocks, 36133 joints; 16 with parts in the air; joints past their material's strength 109 (0.30 %) in 5 buildings
+   one block mined, B: 780 times; nothing falls 96.9 %, 1-8 fall 2.1 %, more 1.0 %, half the house and more 0; worst 105/216 woodland_mansion-1x2_d5, 205/534 woodland_mansion-2x2_b5, 12/58 woodland_mansion-carpet_south_2
+others (ruins, ships, city parts): 102 buildings, 36603 blocks, 88509 joints; 0 with parts in the air; joints past their material's strength 1044 (1.18 %) in 12 buildings
+   one block mined, B: 1224 times; nothing falls 99.1 %, 1-8 fall 0.5 %, more 0.4 %, half the house and more 5; worst 244/245 end_city-second_floor_2, 314/330 end_city-third_floor_2, 227/245 end_city-second_floor_2
+ours: 5 buildings, 30318 blocks, 62889 joints; 0 with parts in the air; joints past their material's strength 12 (0.02 %) in 1 buildings
+   one block mined, B: 60 times; nothing falls 100.0 %, 1-8 fall 0.0 %, more 0.0 %, half the house and more 0; worst 

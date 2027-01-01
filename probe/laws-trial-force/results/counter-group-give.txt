@@ -1,0 +1,6 @@
+tough 1 group 0.8 corner x0.30:621 x0.50:0 | bridge pier x0.30:231 x0.50:224 x1.00:231
+tough 1 group 0.85 corner x0.30:127 x0.50:0 | bridge pier x0.30:231 x0.50:224 x1.00:231
+tough 1 group 0.9 corner x0.30:493 x0.50:0 | bridge pier x0.30:210 x0.50:224 x1.00:231
+tough 1 group 0.95 corner x0.30:313 x0.50:0 | bridge pier x0.30:210 x0.50:224 x1.00:231
+[unsettled]tough 1 group 0.99 corner x0.30:112 x0.50:0 | bridge pier x0.30:217 x0.50:224 x1.00:231
+(67 s)

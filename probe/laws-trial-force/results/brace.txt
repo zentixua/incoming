@@ -1,0 +1,7 @@
+five storeys of posts and floors, pushed along x by its own mass; share of g at the first joint that gives / at the first block that falls; top sways at 0.1 g, mm
+  bare                        1120 blocks | B: 0.21 / 0.31 g, sways 5.49 mm | C: 0.21 / 0.31 g, sways 3.50 mm | A, every block pressed: 1.25 of its weight
+  stairs of blocks            1190 blocks | B: 0.32 / 0.65 g, sways 3.07 mm | C: 0.50 / 1.09 g, sways 1.52 mm | A, every block pressed: 1.25 of its weight
+  walls in the middle bay     1280 blocks | B: 0.38 / 0.83 g, sways 2.17 mm | C: 0.63 / 1.38 g, sways 1.23 mm | A, every block pressed: 1.34 of its weight
+  straight bars (sum only)    1120 blocks | B: 0.23 / 0.51 g, sways 2.70 mm | C: 0.45 / 0.63 g, sways 1.74 mm |
+  by hand, floors that do not bend: bare sways 2.75 mm, with straight bars 1.11 mm (bars alone; posts and floors do not lengthen)
+(brace: 36 s)
