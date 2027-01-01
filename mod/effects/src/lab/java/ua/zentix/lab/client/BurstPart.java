@@ -7,13 +7,14 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.base.Base;
 import ua.zentix.lab.Burst;
 import ua.zentix.sandbox.Command;
 import ua.zentix.sandbox.Sandbox;
 import ua.zentix.sandbox.SandboxPart;
 
 /**
- * {@code burst <inside|wall|post> <1|4|19> <today|law|ahead> [brick] [changed] [cam]}: the trial of the new law of bursts ({@link Burst}). Time: from the lit fuse, which burns four
+ * {@code burst <inside|wall|post> <1|4|19> <today|law|ahead> [brick] [changed] [first] [cam]}: the trial of the new law of bursts ({@link Burst}). Time: from the lit fuse, which burns four
  * seconds. {@code cam}: from the sandbox's camera, else always from the same place.
  */
 @SandboxPart.Here
@@ -33,19 +34,24 @@ public final class BurstPart implements SandboxPart {
 
     @Override
     public void check(Command c) {
-        c.need(3, 6);
+        c.need(3, 7);
         c.oneOf(0, "inside", "wall", "post");
         double kg = c.number(1);
         if (!(kg > 0) || kg > 100) throw new IllegalArgumentException("burst: kilograms, up to 100");
         c.oneOf(2, "today", "law", "ahead");
-        for (int i = 3; i < c.args().size(); i++) c.oneOf(i, "brick", "changed", "cam");
+        for (int i = 3; i < c.args().size(); i++) c.oneOf(i, "brick", "changed", "first", "cam");
+    }
+
+    @Override
+    public void clear(Sandbox box) {
+        box.onServer(server -> Burst.stop());
     }
 
     @Override
     public void run(Command c, Sandbox box) {
         List<String> more = c.args().subList(3, c.args().size());
         Burst.Take take = new Burst.Take(Burst.Place.valueOf(c.args().get(0).toUpperCase(Locale.ROOT)), c.number(1), Burst.Way.valueOf(c.args().get(2).toUpperCase(Locale.ROOT)),
-                more.contains("brick"), more.contains("changed"));
+                more.contains("brick"), more.contains("changed"), more.contains("first"));
         box.sameAir();
         box.freshSite(STEP);
         BlockPos at = BlockPos.containing(box.site());
@@ -57,7 +63,10 @@ public final class BurstPart implements SandboxPart {
         CompletableFuture<Void> ready = new CompletableFuture<>();
         box.onSite(() -> box.onServer(server -> {
             Burst.build(server.overworld(), at, take);
-            Burst.ready(server.overworld(), at, take).whenComplete((v, x) -> ready.complete(null));
+            Burst.ready(server.overworld(), at, take).whenComplete((v, x) -> {
+                if (x != null) Base.LOG.error("BURST: the law has failed", x);
+                ready.complete(null);
+            });
         }), 40, () -> ready.isDone() && Minecraft.getInstance().levelRenderer.hasRenderedAllSections(), () -> box.effect(server -> Burst.light(server.overworld(), at, take)));
     }
 }

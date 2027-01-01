@@ -27,7 +27,7 @@ public final class BurstGameTests {
     @GameTest(template = "pad", batch = "burst_ahead", timeoutTicks = 4000)
     public static void burstSaidAhead(GameTestHelper test) {
         Burst[] b = new Burst[2];
-        for (int i = 0; i < 2; i++) b[i] = begin(test, i, new Burst.Take(Burst.Place.INSIDE, 4, Burst.Way.AHEAD, false, i == 1));
+        for (int i = 0; i < 2; i++) b[i] = begin(test, i, new Burst.Take(Burst.Place.INSIDE, 4, Burst.Way.AHEAD, false, i == 1, false));
         test.succeedWhen(() -> {
             test.assertTrue(b[0].over() && b[1].over(), "still at work");
             test.assertTrue(b[0].burst == 4 && b[0].lost() == 335, "said ahead: at " + b[0].burst + " s, " + b[0].lost());
@@ -41,7 +41,7 @@ public final class BurstGameTests {
         var s = test.startSequence();
         int i = 0;
         for (Burst.Place place : Burst.Place.values()) for (double kg : KG) for (Burst.Way way : new Burst.Way[]{Burst.Way.TODAY, Burst.Way.LAW}) {
-            Burst.Take take = new Burst.Take(place, kg, way, false, false);
+            Burst.Take take = new Burst.Take(place, kg, way, false, false, false);
             int at = 40 + i++;
             Burst[] b = new Burst[1];
             java.util.concurrent.CompletableFuture<?>[] ready = new java.util.concurrent.CompletableFuture<?>[1];
@@ -52,7 +52,7 @@ public final class BurstGameTests {
                 b[0] = null;
             }).thenWaitUntil(() -> test.assertTrue(ready[0].isDone(), "the law is at work")).thenIdle(20).thenExecute(() -> b[0] = Burst.light(test.getLevel(), land(test, at), take))
                     .thenWaitUntil(() -> test.assertTrue(b[0].over(), "still at work")).thenExecute(() -> {
-                        if (way == Burst.Way.LAW) test.assertTrue(b[0].lost() == b[0].answer().gone().stream().filter(g -> g.z() >= 0).count() || place == Burst.Place.POST, take + ": " + b[0].lost());
+                        if (way == Burst.Way.LAW) test.assertTrue(b[0].asNamed(), take + ": other blocks went than the law has named, " + b[0].lost());
                     });
         }
         s.thenSucceed();
@@ -70,6 +70,7 @@ public final class BurstGameTests {
     private static BlockPos land(GameTestHelper test, int number) {
         BlockPos at = new BlockPos(-60_000 + 320 * number, 0, 60_000);
         if (!MADE.add(number)) return at;
+        Own.after(test, () -> MADE.remove(number));
         var level = test.getLevel();
         int cx = at.getX() >> 4, cz = at.getZ() >> 4;
         Own.hold(test, cx - 7, cz - 7, cx + 9, cz + 9);
@@ -81,12 +82,12 @@ public final class BurstGameTests {
 
     private static void counts(GameTestHelper test, boolean brick, int all, int... lost) {
         Burst[] b = new Burst[KG.length];
-        for (int i = 0; i < KG.length; i++) b[i] = begin(test, i, new Burst.Take(Burst.Place.INSIDE, KG[i], Burst.Way.LAW, brick, false));
+        for (int i = 0; i < KG.length; i++) b[i] = begin(test, i, new Burst.Take(Burst.Place.INSIDE, KG[i], Burst.Way.LAW, brick, false, false));
         test.succeedWhen(() -> {
             for (int i = 0; i < KG.length; i++) {
                 test.assertTrue(b[i].over(), "still at work");
                 int asked = b[i].answer().land().blocks.size(), said = b[i].answer().gone().size();
-                test.assertTrue(asked == all && said == lost[i] && b[i].lost() == lost[i], KG[i] + " kg: asked of " + asked + ", the law takes " + said + ", gone " + b[i].lost() + ", to be " + lost[i]);
+                test.assertTrue(asked == all && said == lost[i] && b[i].lost() == lost[i] && b[i].asNamed(), KG[i] + " kg: asked of " + asked + ", the law takes " + said + ", gone " + b[i].lost() + ", to be " + lost[i]);
             }
         });
     }

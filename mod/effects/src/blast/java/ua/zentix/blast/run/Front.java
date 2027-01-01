@@ -123,7 +123,7 @@ final class Front {
     boolean tick() {
         if (next < count) {
             float now = ++ticks * .05f;
-            // the event closes itself after a second: whatever is late goes with the last portion
+            // the event closes itself after a second: whatever is late goes with the last portion (of another law's answer later too: its event lets nothing else fall)
             for (; next < count && (seconds[next] <= now || ticks >= last); next++)
                 event.remove(BlockPos.of(place[next]), new Vec3(vx[next], vy[next], vz[next]), crushed[next]);
             if (next == count) close();

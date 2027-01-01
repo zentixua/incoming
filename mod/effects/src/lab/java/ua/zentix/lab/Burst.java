@@ -26,6 +26,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
@@ -75,17 +76,20 @@ public final class Burst {
         AHEAD
     }
 
-    /** @param changed somebody takes a block out of the house two seconds after the fuse was lit: an answer given before is worth nothing */
-    public record Take(Place place, double kg, Way way, boolean brick, boolean changed) {
+    /**
+     * @param first the wait is that of the first burst of its weight in a game, when the law still has to work out the same charge on bare ground; else of any later one
+     * @param changed somebody takes a block out of the house two seconds after the fuse was lit: an answer given before is worth nothing
+     */
+    public record Take(Place place, double kg, Way way, boolean brick, boolean changed, boolean first) {
         @Override
         public String toString() {
-            return String.format(Locale.ROOT, "%s %.0f kg %s%s%s", place, kg, way, brick ? " brick" : "", changed ? " changed" : "").toLowerCase(Locale.ROOT);
+            return String.format(Locale.ROOT, "%s %.0f kg %s%s%s%s", place, kg, way, brick ? " brick" : "", changed ? " changed" : "", first ? " first" : "").toLowerCase(Locale.ROOT);
         }
     }
 
     /** Blocks looked at round the charge: to the sides, and up. */
     private static final int WIDE = 32, HIGH = 32;
-    private static final int FUSE = 80;
+    private static final int FUSE = 80, HELD = 4;
     /** The world is asked whether it is still the same so many ticks before the answer is due. */
     private static final int LOOKS = 2;
     /** Speed of a block that is blown out though no wave of today's came to it, m/s (est.): it lets go and drops. */
@@ -137,6 +141,7 @@ public final class Burst {
     private final Set<BlockPos> left = new HashSet<>();
     private CompletableFuture<Answer> answer;
     private CompletableFuture<Land> now;
+    private BlockWindow.Shot looked;
     private int ticks, asked, last;
     private boolean gone, over;
     /** ns on the server's thread: of a copy of the land, the longest; of a tick, its beginning and the longest. */
@@ -181,7 +186,7 @@ public final class Burst {
 
     // ---- the law ----
 
-    static BlockWindow shot(ServerLevel level, BlockPos charge) {
+    static BlockWindow.Shot shot(ServerLevel level, BlockPos charge) {
         // what the front asks for beyond the house: 60 blocks each way
         return BlockWindow.shot(level, new BoundingBox(charge).inflatedBy(64));
     }
@@ -195,26 +200,36 @@ public final class Burst {
     }
 
     private String key() {
-        return take.place + " " + take.kg + " " + take.brick;
+        return take.place + " " + take.kg + " " + take.brick + " " + take.first;
     }
 
     /**
-     * Asks a house that stands three times and keeps how long the last took: the first answers of a game wait for the compiler. Off the server's thread.
+     * Asks a house that stands, so that the compiler has met the law, and keeps how long an answer takes: the first of its weight, and a later one. Off the server's thread.
      */
     public static CompletableFuture<Void> ready(ServerLevel level, BlockPos corner, Take take) {
         Burst b = new Burst(level, corner, take);
         if (take.way == Way.TODAY || TOOK.containsKey(b.key())) return CompletableFuture.completedFuture(null);
         BlockWindow shot = shot(level, corner.offset(take.place.at));
         return WorkBudget.background("blast", () -> {
-            StringBuilder says = new StringBuilder();
-            for (int i = 0; i < 3; i++) {
-                Answer a = ask(shot, b.corner, take.place, take.kg);
-                says.append(String.format(Locale.ROOT, " %.2f", a.seconds));
-                TOOK.put(b.key(), a.seconds);
-            }
-            Base.LOG.info("BURST {}: the law takes, s of its thread, asked three times:{}", take, says);
+            double cold = ask(shot, b.corner, take.place, take.kg).seconds;
+            ask(shot, b.corner, take.place, take.kg);
+            forget();
+            double first = ask(shot, b.corner, take.place, take.kg).seconds, later = ask(shot, b.corner, take.place, take.kg).seconds;
+            TOOK.put(b.key(), take.first ? first : later);
+            Base.LOG.info("BURST {}: the law takes, s of its thread: before the compiler has met this case {}, the first of its weight {}, later ones {}", take, cold, first, later);
             return null;
         });
+    }
+
+    /** The law keeps the answer of bare ground for a weight and a height; the next one of them is a first again. */
+    private static void forget() {
+        try {
+            var kept = Class.forName(Blown.class.getName() + "$Bare").getDeclaredField("KEPT");
+            kept.setAccessible(true);
+            ((Map<?, ?>) kept.get(null)).clear();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Puts the law's answer in the place of today's. How a piece flies is today's law's to say: of the blocks it takes too as it had it, of the others by the same law for one that has given. */
@@ -268,6 +283,7 @@ public final class Burst {
         if (!on) {
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerTickEvent.Pre e) -> RUNNING.forEach(b -> b.began = System.nanoTime()));
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerTickEvent.Post e) -> RUNNING.removeIf(b -> !b.tick()));
+            NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> RUNNING.clear());
         }
         on = true;
         Burst b = new Burst(level, corner, take);
@@ -292,9 +308,20 @@ public final class Burst {
         return b;
     }
 
-    private BlockWindow copied() {
+    /** What runs is given up: the next take is not to hear it. Server thread. */
+    public static void stop() {
+        RUNNING.forEach(Burst::away);
+        RUNNING.clear();
+    }
+
+    private void away() {
+        tnt.discard();
+        if (table != null) table.discard();
+    }
+
+    private BlockWindow.Shot copied() {
         long t = System.nanoTime();
-        BlockWindow shot = shot(level, corner.offset(take.place.at));
+        BlockWindow.Shot shot = shot(level, corner.offset(take.place.at));
         copy = Math.max(copy, System.nanoTime() - t);
         return shot;
     }
@@ -317,33 +344,41 @@ public final class Burst {
         ticks++;
         if (take.changed && ticks == FUSE / 2) level.setBlockAndUpdate(corner.offset(2, 1, 0), Blocks.AIR.defaultBlockState());
         if (!gone) goes();
+        else if (!tnt.isRemoved()) tnt.setFuse(HELD);
         int was = left.size();
         for (var h : house.entrySet()) if (level.getBlockState(h.getKey()) != h.getValue()) left.add(h.getKey());
-        if (left.size() != was || !gone) last = ticks;
-        if (ticks - last < 100 || Destruction.falls(level, corner, 64)) return true;
+        if (left.size() != was || !gone || Destruction.falls(level, corner, 64)) last = ticks;
+        if (ticks - last < 100) return true;
         over = true;
-        Base.LOG.info("BURST {}: {} of {} blocks have left their places; the burst {} s after the fuse was lit, all at rest at {} s; the longest server tick {} ms, a copy of the land {} ms{}", take, left.size(), house.size(), burst, ticks / 20.,
-                longest / 1e6, copy / 1e6, answer == null ? "" : String.format(Locale.ROOT, "; the law %.2f s of its thread, %.2f s by the clock", answer.join().seconds, answer.join().wall));
+        Base.LOG.info("BURST {}: {} of {} blocks have left their places; the burst {} s after the fuse was lit, all at rest at {} s; the longest server tick {} ms, a copy of the land {} ms{}", take, left.size(), house.size(), burst, last / 20.,
+                longest / 1e6, copy / 1e6, answer == null || answer.isCompletedExceptionally() ? "" : String.format(Locale.ROOT, "; the law %.2f s of its thread, %.2f s by the clock", answer.join().seconds, answer.join().wall));
         return false;
     }
 
     private void goes() {
         int fuse = FUSE - ticks;
-        // it waits for the answer, swollen as at its end
-        tnt.setFuse(Math.max(2, fuse + 1));
+        // it waits for the answer, swollen as at its end; near 0 the players' own count of it would take it away before the burst
+        tnt.setFuse(Math.max(HELD, fuse + 1));
         if (take.way == Way.TODAY) {
             if (fuse <= 0) go(null);
             return;
         }
         if (fuse <= 0 && answer == null) asks();
+        if (answer != null && answer.isCompletedExceptionally()) {
+            Base.LOG.error("BURST {}: the law has failed, nothing goes off", take, answer.exceptionNow());
+            gone = true;
+            away();
+            return;
+        }
         if (answer == null || fuse > LOOKS || ticks - asked < takes() - LOOKS || !answer.isDone()) return;
         if (now == null) {
-            BlockWindow shot = copied();
+            BlockWindow.Shot shot = looked = copied();
             now = WorkBudget.background("blast", () -> new Land(shot, corner, take.place.at));
         }
         if (fuse > 0 || ticks - asked < takes() || !now.isDone()) return;
         Answer a = answer.join();
-        if (a.land.same(now.join())) go(a);
+        // and what goes still stands in this very tick
+        if (a.land.same(now.join()) && a.gone.stream().allMatch(g -> looked.current(level, g.x() + corner.getX(), g.y() + corner.getY(), g.z() + corner.getZ()))) go(a);
         else {
             Base.LOG.info("BURST {}: the house is not as it was when the law was asked: asked again", take);
             asks();
@@ -353,12 +388,14 @@ public final class Burst {
     private void go(@Nullable Answer a) {
         gone = true;
         burst = ticks / 20.;
-        tnt.discard();
-        if (table != null) table.discard();
         WorldRules may = a == null ? WorldRules.ALL : new WorldRules(true, true, true, true, false);
         Detonation d = Detonation.of(Vec3.atCenterOf(corner.offset(take.place.at)), take.kg, Cause.of(Base.id("lab"), null, null, may));
         if (a != null) Blasts.ALL.instead.put(d, b -> instead(b, a));
-        d.go(level);
+        // seen until the fire is there
+        d.go(level, x -> {
+            Blasts.ALL.instead.remove(d);
+            away();
+        });
     }
 
     // ---- for tests ----
@@ -369,6 +406,13 @@ public final class Burst {
 
     int lost() {
         return left.size();
+    }
+
+    /** What has left its place is what the law has named, block by block. */
+    boolean asNamed() {
+        Set<BlockPos> named = new HashSet<>();
+        for (Blown.Gone g : answer().gone) named.add(corner.offset(g.x(), g.y(), g.z()));
+        return left.equals(named);
     }
 
     Answer answer() {
