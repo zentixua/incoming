@@ -1,12 +1,20 @@
 package ua.zentix.incoming.nuclear.world;
 
 import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.PacketSendListener;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.level.ChunkPos;
@@ -22,6 +30,8 @@ import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.compat.FarPicture;
 import ua.zentix.incoming.gametest.RuinBackgroundGameTests;
 import ua.zentix.incoming.gametest.StrikeGameTests;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
@@ -31,6 +41,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** A burst nobody saw coming over land nobody holds: the far picture gets its ruins with the wave, as after a flight, never the houses scorched and whole. */
 @GameTestHolder(Incoming.MOD_ID)
@@ -97,6 +108,53 @@ public final class SuddenFarGameTests {
                     h.assertTrue(now < since[0] + 700, "ruins of " + got + " chunks of " + looked.size() + " came");
                     if (got == looked.size()) h.succeed();
                 }
+            }
+        });
+    }
+
+    /** The wave is ten seconds away: whoever can build ahead is sent the ruins of land they do not hold before it is there, so that its houses fall in pieces as after a flight. */
+    @GameTest(template = "range", timeoutTicks = 1500, batch = "nuke_sudden_far_ahead", skyAccess = true, manualOnly = true)
+    public static void farRuinsGoAheadOfTheWaveWithoutAFlight(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ChunkPos t = PrepUnloadGameTests.site(h, 39000);
+        for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, GROUND)));
+        List<ChunkPos> looked = ChunkPos.rangeClosed(t, LOOKED).toList();
+        Came came = new Came(h, t);
+        EmbeddedChannel line = new EmbeddedChannel();
+        Map<Long, S2C.RuinAhead> heard = new ConcurrentHashMap<>();
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        ObfuscationReflectionHelper.setPrivateValue(Connection.class, connection, line, "channel");
+        came.player.connection = new ServerGamePacketListenerImpl(level.getServer(), connection, came.player, CommonListenerCookie.createInitial(came.player.getGameProfile(), false)) {
+            @Override
+            public void send(Packet<?> packet, @Nullable PacketSendListener listener) {
+                if (packet instanceof ClientboundCustomPayloadPacket c && c.payload() instanceof S2C.RuinAhead r && r.far()) heard.putIfAbsent(ChunkPos.asLong(r.x(), r.z()), r);
+            }
+        };
+        AheadChunks.begins(line);
+        StrikeGameTests.afterTest(h, line::finishAndReleaseAll);
+        int[] stage = {0};
+        long[] paced = {0}, since = {0};
+        Detonation[] burst = {null};
+        h.onEachTick(() -> {
+            RuinBackgroundGameTests.gamePace(paced);
+            long now = level.getGameTime();
+            if (stage[0] == 0) {
+                came.in();
+                since[0] = now;
+                stage[0] = 1;
+            } else if (stage[0] == 1 && now >= since[0] + 3) {
+                NuclearEvents events = NuclearEvents.get(level);
+                burst[0] = new Detonation(events.nextId(), new Vec3(t.getMiddleBlockX() + .5, GROUND + 1, t.getMiddleBlockZ() + .5), GROUND + 1, 1, true, now + WAVE, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
+                events.add(burst[0], level);
+                NuclearWorld.get(level).onDetonation(level, burst[0], null);
+                stage[0] = 2;
+            } else if (stage[0] == 2) {
+                long got = looked.stream().filter(c -> heard.containsKey(c.toLong())).count();
+                if (got == looked.size()) {
+                    h.assertTrue(heard.values().stream().allMatch(r -> r.ticks() > 0 && r.of().strike() == S2C.RuinAhead.sudden(burst[0].id())), "told as of another strike, or late");
+                    h.succeed();
+                }
+                h.assertTrue(now < burst[0].gameTime(), "before the wave " + got + " chunks of " + looked.size() + " were sent");
             }
         });
     }

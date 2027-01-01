@@ -402,6 +402,12 @@ public final class NuclearPrep {
             awaited.clear();
         }
 
+        /** The wave has been there and the plan brings something down: the far picture has got it, or is about to. */
+        boolean reached(long chunk, long now) {
+            RuinPlan plan = detonation < 0 ? null : plans.get(chunk);
+            return plan != null && plan.lowered() > 0 && handedOff + ScarQueue.due(geometry, new ChunkPos(chunk)) - geometry.gameTime() <= now;
+        }
+
         Handoff handoff() {
             return new Handoff(plans, ruins, ahead, far, () -> turns, () -> nextFar);
         }
@@ -430,6 +436,8 @@ public final class NuclearPrep {
      * that count, and the far picture waits for them.
      */
     private static final long LEAST_NANOS = 1_000_000;
+    /** The last tick's. */
+    private long now;
     private final WorkClock least = WorkClock.decaying(0.5);
 
     private boolean may(Prep p, WorkClock shared) {
@@ -514,7 +522,7 @@ public final class NuclearPrep {
      * @param shared shared tick clock (already started)
      */
     public void tick(ServerLevel level, NuclearEvents events, ScarQueue scars, WorkClock shared) {
-        long now = level.getGameTime();
+        long now = this.now = level.getGameTime();
         long cap = WorkScheduler.prepCapNanos();
         // new strikes: preparation from the order, no earlier than MAX_LEAD
         for (NuclearEvents.ScheduledStrike s : events.scheduled()) {
@@ -948,10 +956,10 @@ public final class NuclearPrep {
         return FrontLods.NONE;
     }
 
-    /** The chunk went to players ruined ({@link FarAhead}), and the world has not applied these ruins yet. */
+    /** The chunk went to players ruined, ahead of the wave ({@link FarAhead}) or after it ({@link FarLods}), and the world has not applied these ruins yet. */
     boolean shownRuined(long chunk, ScarQueue scars) {
         for (Prep p : preps) {
-            if (p.draining || !p.far.sent(chunk)) continue;
+            if (p.draining || !p.far.sent(chunk) && !p.reached(chunk, now)) continue;
             if (p.detonation < 0 || !scars.ruined(p.detonation, chunk) && (scars.pendingPlan(p.detonation, chunk) || scars.queued(chunk))) return true;
         }
         return false;
