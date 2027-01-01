@@ -195,9 +195,10 @@ public final class Blast {
         }
     }
 
-    /** The memory of its waves goes to the next one; bodies are not asked about it after this. */
+    /** The memory of its waves goes to the next one, that of its rooms goes; bodies are not asked about it after this. */
     public void free() {
         wave.free();
+        room.free();
         if (inside != null) inside.free();
     }
 

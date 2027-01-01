@@ -2,6 +2,7 @@
   "required": false,
   "minVersion": "0.8",
   "package": "ua.zentix.scene.iris",
+  "plugin": "ua.zentix.scene.view.IrisHooks",
   "compatibilityLevel": "JAVA_21",
   "client": [
     "IrisShadowMixin"

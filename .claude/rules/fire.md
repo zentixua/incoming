@@ -38,7 +38,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 - A puff (`Fire.puff`, a wind charge) ends flames below .6 of full strength and leaves the rest and poured fuel: a fire just lit can be blown out, a wall on fire cannot.
 - Whether a fire lights others is asked once for each `by` (`Told.spreads`, `Consequences.spreads`): one that may not burns where it was lit and dies.
 - Every cell carries `by`, the caller's number for who is behind it, from block to block. `Cell.Saved` is all a save needs. A block that is no longer what the cell says drops its cell.
-- A hall over 6000 places of air counts as open: no smoke layer anywhere in it.
+- A hall has no size at which its smoke goes: past 16,000 places of air each one more is open by a part of a face, at 25,600 nothing is left and it is no longer looked through (`Indoors`, one law with a blast's gases; `aGreaterHallHasThinnerSmokeUntilThereIsNone`). Its roof is looked for 64 blocks up (`Roofs`), and past 40 its height opens it the same way (`aHigherHallHasThinnerSmokeUntilThereIsNone`): a hall higher than that is out of doors. `Place.top` ends the look at once where nothing stands above.
 - `glow` carries fire over a gap; blocks lose warmth all the time, which is what makes a distance safe. Raise `GLOW` and whole villages burn.
 - A trunk is told from a post by leaves over it (`grows`): only what grows burns by the dampness of the place.
 

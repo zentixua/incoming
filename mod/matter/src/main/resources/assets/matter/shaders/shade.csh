@@ -13,10 +13,11 @@ uniform vec4 AT; uniform vec3 SUN, SU, SV; uniform float SIZE, AHEAD, DEEP; unif
 #include walk
 #include land
 uniform float TALL;                          // the crest of that front, m
-void main() {
-    seenAt = HIGH * int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8;
-    ivec2 q = ivec2(gl_GlobalInvocationID.xy); vec2 f = ((vec2(q) + .5) / SIZE * 2. - 1.) * AT.w; vec3 o = AT.xyz + SU * f.x + SV * f.y + SUN * AHEAD, d = -SUN;
-    d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d; float t = 0., end = DEEP, tau = 0., m = 0., a = end, f0 = 0., z = 0., all = 0.; vec2 hue = vec2(0); int w = -1, L = clamp(int(floor(log2(4. * AT.w / SIZE) + 1.5)), 0, TOP);
+uniform float LEVEL;                         // of the cells the matter is read by; between two, both are, each with its share (MatterPicture.level)
+// The matter on the way of a texel by the cells of one level: what goes into the left half and into the right one
+void through(ivec2 q, int L, out vec4 left, out vec4 right) {
+    vec2 f = ((vec2(q) + .5) / SIZE * 2. - 1.) * AT.w; vec3 o = AT.xyz + SU * f.x + SV * f.y + SUN * AHEAD, d = -SUN;
+    d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d; float t = 0., end = DEEP, tau = 0., m = 0., a = end, f0 = 0., z = 0., all = 0.; vec2 hue = vec2(0); int w = -1;
     for (int n = 0; n < 160 && t < end && (tau < 12. || WHOLE == 1); n++) {
         vec3 p = o + d * (t + 1e-3), lo, size; int l; bool any_ = walk(p, L, 1e-4, w, l, lo, size); int b = w;
         float te = min(ahead((lo + step(0., d) * size - o) * inv, t), end);
@@ -31,5 +32,13 @@ void main() {
         t = te + 1e-3;
     }
     if (tau > 0.) m /= tau; float w_ = 1. - exp(-.42 * tau); if (z <= 0.) f0 = z = a;
-    imageStore(O, q + ivec2(0, ROW), vec4(a, max(2. * m - a, a + 1.), tau, z * w_)); imageStore(O, q + ivec2(int(SIZE), ROW), vec4(hue / max(all, 1e-6), f0, 1) * w_);
+    left = vec4(a, max(2. * m - a, a + 1.), tau, z * w_); right = vec4(hue / max(all, 1e-6), f0, 1) * w_;
+}
+void main() {
+    seenAt = HIGH * int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8;
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy); int L = min(int(LEVEL), TOP); float next = L < TOP ? fract(LEVEL) : 0.; vec4 left, right; through(q, L, left, right);
+    if (next > 0.) {      // where the way goes by one level only that one says where the matter lies
+        vec4 l, r; through(q, L + 1, l, r); float by = next * l.z / max(mix(left.z, l.z, next), 1e-6); left = vec4(mix(left.xy, l.xy, left.z > 0. ? by : 1.), mix(left.zw, l.zw, next)); right = mix(right, r, next);
+    }
+    imageStore(O, q + ivec2(0, ROW), left); imageStore(O, q + ivec2(int(SIZE), ROW), right);
 }

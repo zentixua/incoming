@@ -5,6 +5,7 @@
 # LAB_DAY: time of day, ticks (default 10200). Clips: tools/lab_film.sh. Without a display: Xvfb and the CPU (Mesa), slow (a second a
 # tick with much smoke) but the same scene: the game waits for its pictures. INCOMING_MATTER_BRICKS (default 192 there): finer smoke for more time.
 # LAB_SOUND=1: no pictures but what is heard, up to the last second: run/client/audio.wav, at the real pace also on a CPU.
+# LAB_LIVE=true: by the clock, not a tick a frame; prints how long the sections a fall changes take to be drawn anew (smoke off in run/client/config, or a CPU draws a frame in seconds).
 set -euo pipefail
 cd "$(dirname "$0")/../mod"
 export LAB_SCENE=$1 LAB_SHOTS=${2:-1,4}

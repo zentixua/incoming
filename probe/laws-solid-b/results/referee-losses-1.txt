@@ -1,0 +1,11 @@
+at 1.00 of the strength
+arches     30 losses, 1 with a fall, each then made larger; hover 0; more if asked again 0; turned apart 0; clearly less by the larger 0, blocks it spared 0 in 0; stuck 0
+dome       30 losses, 0 with a fall, each then made larger; hover 0; more if asked again 0; turned apart 0; clearly less by the larger 0, blocks it spared 0 in 0; stuck 0
+overhang   30 losses, 2 with a fall, each then made larger; hover 0; more if asked again 0; turned apart 0; clearly less by the larger 0, blocks it spared 0 in 0; stuck 0
+spiral     30 losses, 17 with a fall, each then made larger; hover 0; more if asked again 0; turned apart 0; clearly less by the larger 0, blocks it spared 0 in 0; stuck 0
+pagoda     30 losses, 1 with a fall, each then made larger; hover 0; more if asked again 0; turned apart 0; clearly less by the larger 0, blocks it spared 0 in 0; stuck 0
+ell        30 losses, 0 with a fall, each then made larger; hover 0; more if asked again 0; turned apart 0; clearly less by the larger 0, blocks it spared 0 in 0; stuck 0
+twins      30 losses, 1 with a fall, each then made larger; hover 0; more if asked again 0; turned apart 0; clearly less by the larger 0, blocks it spared 0 in 0; stuck 0
+lamps      30 losses, 6 with a fall, each then made larger; hover 0; more if asked again 0; turned apart 0; clearly less by the larger 0, blocks it spared 0 in 0; stuck 0
+metalhall  30 losses, 0 with a fall, each then made larger; hover 0; more if asked again 0; turned apart 0; clearly less by the larger 0, blocks it spared 0 in 0; stuck 0
+tee        30 losses, 1 with a fall, each then made larger; hover 0; more if asked again 0; turned apart 0; clearly less by the larger 0, blocks it spared 0 in 0; stuck 0

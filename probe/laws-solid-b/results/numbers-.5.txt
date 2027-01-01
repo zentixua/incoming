@@ -1,0 +1,15 @@
+at 0.50 of the strength
+the numbers of the law that are not strengths
+  joints half as stiff                          32 of 36 the same; apart   66 of 9699 lost (0.7 %); worst 30 of 799: brick 12 kg
+  joints twice as stiff                         34 of 36 the same; apart   66 of 9699 lost (0.7 %); worst 38 of 543: wood, upstairs 12 kg
+  ten times stiffer past the limit              16 of 36 the same; apart 1355 of 9699 lost (14.0 %); worst 552 of 799: brick 12 kg
+  ten times softer past the limit               33 of 36 the same; apart   20 of 9699 lost (0.2 %); worst 16 of 543: wood, upstairs 12 kg
+  net twice as wide                             30 of 36 the same; apart   36 of 9699 lost (0.4 %); worst 15 of 331: wood, upstairs 5 kg
+  net half as wide                              34 of 36 the same; apart    6 of 9699 lost (0.1 %); worst 4 of 543: wood, upstairs 12 kg
+  loose at 5 % and not at 1                     28 of 36 the same; apart   89 of 9699 lost (0.9 %); worst 40 of 543: wood, upstairs 12 kg
+  loose at 0.2 %                                34 of 36 the same; apart   18 of 9699 lost (0.2 %); worst 16 of 543: wood, upstairs 12 kg
+  rubble bears twice as much                    36 of 36 the same; apart    0 of 9699 lost (0.0 %); worst 0 of 85: cabin 1 kg
+  rubble weighs nothing                         36 of 36 the same; apart    0 of 9699 lost (0.0 %); worst 0 of 85: cabin 1 kg
+  joints broken at twice the way                36 of 36 the same; apart    0 of 9699 lost (0.0 %); worst 0 of 85: cabin 1 kg
+  joints broken at half the way                 34 of 36 the same; apart   48 of 9699 lost (0.5 %); worst 30 of 799: brick 12 kg
+0 solves did not arrive; 221 s
