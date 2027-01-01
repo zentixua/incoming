@@ -18,7 +18,8 @@ final class Stir {
     private static final double LASTS = Double.parseDouble(System.getProperty("matter.small.lasts", ".5"));
     /** Share of their speed that the matter in the cells takes too. 0: tried, and it tore the cap's edge to rags and made its skin restless; what the eye sees is enough. */
     private static final float MOVES = Float.parseFloat(System.getProperty("matter.small.moves", "0"));
-    private static final float HAD = Float.parseFloat(System.getProperty("matter.small.had", "0")), STRAYS = Float.parseFloat(System.getProperty("matter.strays", ".9"));
+    private static final int WIDER = Integer.getInteger("matter.small.wider", 2); private static final boolean ROUND = Boolean.parseBoolean(System.getProperty("matter.small.round", "false"));
+    private static final float HAD = Float.parseFloat(System.getProperty("matter.small.had", "0")), STRAYS = Float.parseFloat(System.getProperty("matter.strays", ".6"));
     /** How fast the eddies of the matter turn in the mean, 1/s: {@link #LASTS} turns (radians) is how long a pattern goes with the gas. Read back whole once a second: a trial's way, it waits for the card. */
     private double turns, asked = -2;
     private static final int SIDE = 64, CELLS = 8;
@@ -35,9 +36,23 @@ final class Stir {
 
     void constants() { e.pictured(ride); e.pictured(stir); e.pictured(astray); }
 
+    /** Round tops with creases between them in place of smooth waves: three patterns of cell noise, as the drawn lumps are (noise.csh), no stronger than {@code of}. */
+    private static FloatBuffer rounded(FloatBuffer of) {
+        int n = SIDE; FloatBuffer to = BufferUtils.createFloatBuffer(4 * n * n * n); Random r = new Random(7);
+        for (int c = 0; c < 3; c++) {
+            double[][] at = new double[CELLS * CELLS * CELLS][3]; for (double[] q : at) for (int a = 0; a < 3; a++) q[a] = r.nextDouble(); double[] v = new double[n * n * n]; double mean = 0, all = 0, own = 0;
+            for (int z = 0; z < n; z++) for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
+                double px = (x + .5) * CELLS / n, py = (y + .5) * CELLS / n, pz = (z + .5) * CELLS / n, least = 9; int ix = (int) px, iy = (int) py, iz = (int) pz;
+                for (int k = 0; k < 27; k++) { int jx = ix + k % 3 - 1, jy = iy + k / 3 % 3 - 1, jz = iz + k / 9 - 1; double[] q = at[Math.floorMod(jx, CELLS) + CELLS * (Math.floorMod(jy, CELLS) + CELLS * Math.floorMod(jz, CELLS))]; double dx = jx + q[0] - px, dy = jy + q[1] - py, dz = jz + q[2] - pz; least = Math.min(least, dx * dx + dy * dy + dz * dz); }
+                int i = x + n * (y + n * z); v[i] = -least; mean -= least; own += of.get(4 * i + c) * of.get(4 * i + c); }
+            mean /= v.length; for (double w : v) all += (w - mean) * (w - mean); double by = Math.sqrt(own / all); for (int i = 0; i < v.length; i++) to.put(4 * i + c, (float) ((v[i] - mean) * by));
+        }
+        return to;
+    }
+
     /** The drawn pattern: {@link #churned} with waves half, a quarter and an eighth as wide, each of which takes the smoke as much less far as it is narrower. */
     static int frayed() {
-        int n = 2 * SIDE; FloatBuffer one = churned(), to = BufferUtils.createFloatBuffer(4 * n * n * n);
+        int n = 2 * SIDE; FloatBuffer one = ROUND ? rounded(churned()) : churned(), to = BufferUtils.createFloatBuffer(4 * n * n * n);
         for (int z = 0; z < n; z++) for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) for (int c = 0; c < 4; c++) { double v = 0; for (int o = 0; o < 4; o++) v += read(one, (x + .5) * .5 * (1 << o) + 17.3 * o, (y + .5) * .5 * (1 << o) + 5.1 * o, (z + .5) * .5 * (1 << o) + 41.7 * o, c) / Math.pow(1 << o, FRAYS); to.put(4 * (x + n * (y + n * z)) + c, (float) v); }
         int t = MatterGl.volume(MatterGl.RGBA16F, n, n, n, true); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, t); for (int w : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, w, GL11C.GL_REPEAT);
         GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, n, n, n, GL11C.GL_RGBA, GL11C.GL_FLOAT, to); return t;
@@ -82,7 +97,7 @@ final class Stir {
     int step(float dt) {
         if (e.time > asked + 1) { double w = pace(); if (w > 0) { turns = Math.clamp(w, .02, 2); asked = e.time; } }
         float[] anew = new float[2]; for (int k = 0; k < 2; k++) { part[k] += dt * turns / LASTS; if (part[k] >= 1) { part[k] %= 1; anew[k] = 1; if (HAD > 0) System.out.printf(java.util.Locale.ROOT, "LAID %d at %.2f s, %.0f m, turn %.3f%n", k, e.time, cells, turns); wide[k] = (float) (WIDE * Math.pow(2, Math.rint(Math.log(cells) / Math.log(2)))); for (int i = 0; i < 3; i++) laid[k][i] = luck.nextFloat(); } }
-        e.air(ride, dt); ride.i("BIRTH", 0); ride.f2("NEW", anew[0], anew[1]); ride.f("STRONG", STRONG); bind(next); e.over(ride, 1); for (int i = 0; i < 2; i++) { int t = way[i]; way[i] = next[i]; next[i] = t; }
+        e.air(ride, dt); ride.i("BIRTH", 0); ride.f2("NEW", anew[0], anew[1]); ride.f("STRONG", STRONG); ride.i("WIDER", WIDER); bind(next); e.over(ride, 1); for (int i = 0; i < 2; i++) { int t = way[i]; way[i] = next[i]; next[i] = t; }
         if (MOVES <= 0) return e.u;
         e.air(stir, dt); bind(new int[]{psi, own}); pattern(stir);
         stir.f("MOVES", MOVES); stir.i("WHAT", 0); MatterGl.write(0, psi, MatterGl.RGBA16F); e.over(stir, 27); stir.i("WHAT", 1); MatterGl.read(5, psi); MatterGl.write(0, own, MatterGl.RGBA16F); e.over(stir, 27); return own;
