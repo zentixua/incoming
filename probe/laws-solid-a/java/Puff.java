@@ -69,34 +69,35 @@ final class Puff {
     private int cell(int x, int y, int z) { return ((y - lo[1]) * l + z - lo[2]) * w + x - lo[0]; }
 
     int room, open;
-    /** What lies under a roof and is joined to the charge by air under a roof; its size and its openings. */
+    private int[] go() { return new int[]{1, -1, w * l, -w * l, w, -w}; }
+    /** What lay under a roof at first and is joined to the charge by air under a roof: the gas fills it, and it stays its room when the roof has gone, with that much wider an opening. */
     private void roof() {
-        for (int i = 0; i < d.n; i++) if (!d.here[i]) { int g = cell(d.x[i], d.y[i], d.z[i]); who[g] = -1; }
         boolean[] shade = new boolean[who.length];
         for (int a = 0; a < w * l; a++) { boolean s = false; for (int y = h - 1; y >= 1; y--) { int g = y * w * l + a; if (who[g] >= 0) s = true; else shade[g] = s; } }
-        Arrays.fill(under, false);
-        room = open = 0;
         int from = cell(c[0], c[1], c[2]);
         if (!shade[from]) return;
         ArrayDeque<Integer> q = new ArrayDeque<>();
         q.add(from);
         under[from] = true;
-        int[] go = {1, -1, w * l, -w * l, w, -w};
         while (!q.isEmpty()) {
             int k = q.poll();
             room++;
-            for (int g : go) { int j = k + g; if (j < w * l || j >= who.length || who[j] >= 0) continue; if (!shade[j]) open++; else if (!under[j]) { under[j] = true; q.add(j); } }
+            for (int g : go()) { int j = k + g; if (j >= w * l && j < who.length && who[j] < 0 && shade[j] && !under[j]) { under[j] = true; q.add(j); } }
         }
+        doors();
+    }
+    private void doors() {
+        for (int i = 0; i < d.n; i++) if (!d.here[i]) who[cell(d.x[i], d.y[i], d.z[i])] = -1;
+        open = 0;
+        for (int k = w * l; k < who.length; k++) if (under[k]) for (int g : go()) { int j = k + g; if (j >= w * l && j < who.length && who[j] < 0 && !under[j]) open++; }
     }
 
     Puff run(double most) {
         double gas = room > 0 ? .4 * 15e6 * kg / room : 0, t = 0, dt = d.dt;
         int known = 0;
-        int[] side = new int[6 * d.n];
-        boolean anew = true;
         while (t < .6 && (gas > 300 || t < .05)) {
             d.release();
-            if (d.fell.size() > known || anew) { known = d.fell.size(); int was = room; roof(); if (room > 0 && was > 0 && !anew) gas *= Math.min(1, (double) was / room); if (room == 0) gas = 0; anew = false; }
+            if (d.fell.size() > known) { known = d.fell.size(); doors(); }
             double grown = Math.min(1, t / .01) * gas;
             for (int i = 0; i < d.n; i++) if (d.here[i]) for (int a = 0; a < 3; a++) {
                 double s = 0;

@@ -6,8 +6,8 @@ import ua.zentix.base.api.Shock;
 import java.util.*;
 
 /**
- * One charge in one building: front and air of laws-one as they are (its House.java), this solid in place of theirs. Each face is given the greater of front and gas, as a push summed up over the solid's step,
- * so a pulse shorter than the step gives the whole of its N s. Panes go by the front's own rule, all else by the joints.
+ * One charge in one building: front and air of laws-one as they are (its House.java), this solid in place of theirs. The front is an advance of the gas (laws-lead, seam/Near): while it
+ * presses, a face has the greater of the two, and what that was over the gas is taken back by the suction that follows. Given as a push summed up over the solid's step, so a pulse shorter than the step gives the whole of its N s. Panes go by the front's own rule, all else by the joints.
  */
 final class Charge {
     static final double HEAT = 4.6e6, AFTER = 10.4e6, CALM = 300;
@@ -18,16 +18,25 @@ final class Charge {
     final Map<Long, Integer> who = new HashMap<>();
     final TreeMap<Double, List<Integer>> due = new TreeMap<>();
     final int[] node;
-    final double[] peak, lasts, comes, push;
+    final double[] peak, lasts, comes, push, owed;
     final double kg, burns;
     final OneFront.Wave wave;
     double end, lastFront;
     long nsSolid, nsAll;
 
-    Charge(Town t, List<int[]> at, int[] c, double kg, double step) {
+    Charge(Town t, List<int[]> at, int[] c, double kg, double step) { this(t, at, c, kg, step, null); }
+    /** {@code take}: a box mined away just before. */
+    Charge(Town was, List<int[]> at, int[] c, double kg, double step, int[] take) {
         this.kg = kg;
-        d = new Bear(t, at, step);
+        d = new Bear(was, at, step);
         n = d.n;
+        Town t = was;
+        if (take != null) {
+            t = new Town();
+            t.ground = was.ground;
+            for (int i = 0; i < n; i++) if (Door.in(d, i, take)) { d.take(i); d.fell.add(i); } else t.set(d.x[i], d.y[i], d.z[i], d.stuff[i]);
+        }
+        Town now = t;
         int[] lo = {999, 0, 999}, hi = {-999, 0, -999};
         int[] tops = new int[1 << 16];
         Arrays.fill(tops, -1);
@@ -40,7 +49,7 @@ final class Charge {
         air = new Room(this::solid, c, Math.min(lo[0], c[0]) - 3, -1, Math.min(lo[2], c[2]) - 3, Math.max(hi[0], c[0]) + 4, Math.max(hi[1], c[1]) + 4, Math.max(hi[2], c[2]) + 4);
         wave = OneFront.Wave.tnt(kg);
         OneFront.Land land = new OneFront.Land() {
-            public Stuff at(int x, int y, int z) { Stuff s = t.at(x + c[0], y + c[1], z + c[2]); return s.form() == Stuff.Form.PANE && s.thickness() < .02 || !s.solid() ? s : Stuffs.FIRM; }
+            public Stuff at(int x, int y, int z) { Stuff s = now.at(x + c[0], y + c[1], z + c[2]); return s.form() == Stuff.Form.PANE && s.thickness() < .02 || !s.solid() ? s : Stuffs.FIRM; }
             public int top(int x, int z) { x += c[0]; z += c[2]; return -c[1] + (Math.abs(x) < 128 && Math.abs(z) < 128 ? tops[x + 128 << 8 | z + 128] : -1); }
             public int low() { return -4 - c[1]; }
             public int high() { return hi[1] + 1 - c[1]; }
@@ -49,7 +58,7 @@ final class Charge {
         Map<Integer, Double> gone = new TreeMap<>();
         front.field((x, y, z, r) -> { Integer i = who.get(Town.key(x + c[0], y + c[1], z + c[2])); if (i != null) gone.merge(i, arrives(r), Math::min); });
         gone.forEach((i, s) -> due.computeIfAbsent(s, k -> new ArrayList<>()).add(i));
-        node = new int[6 * n]; peak = new double[6 * n]; lasts = new double[6 * n]; comes = new double[6 * n]; push = new double[6 * n];
+        node = new int[6 * n]; peak = new double[6 * n]; lasts = new double[6 * n]; comes = new double[6 * n]; push = new double[6 * n]; owed = new double[6 * n];
         for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) {
             int x = d.x[i] + D[k][0], y = d.y[i] + D[k][1], z = d.z[i] + D[k][2];
             if (t.at(x, y, z).solid() || y < 0) continue;
@@ -73,7 +82,7 @@ final class Charge {
     private void faces() { for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) { int x = d.x[i] + D[k][0], y = d.y[i] + D[k][1], z = d.z[i] + D[k][2]; node[6 * i + k] = !d.here[i] || solid(x, y, z) ? -2 : air.at(x, y, z); } }
 
     /** {@code fine}: steps of the air; the solid has its own. */
-    void run(double most, double fine) {
+    Charge run(double most, double fine) {
         double t = 0, since = 0;
         boolean calm = false;
         long begun = System.nanoTime();
@@ -90,7 +99,13 @@ final class Charge {
                 int o = 6 * i + k;
                 if (node[o] == -2) continue;
                 double g = air.over(node[o]), p = g;
-                if (peak[o] > 0 && t + h > comes[o]) { double from = Math.max(0, t - comes[o]); p = Math.max(g, peak[o] * lasts[o] / h * (Math.exp(-from / lasts[o]) - Math.exp(-(t + h - comes[o]) / lasts[o]))); }
+                if (peak[o] > 0 && t + h > comes[o] && t < comes[o] + 12 * lasts[o]) {
+                    // p = P (1 - x) exp(-x): its pressing part has the push P l / e, its sucking part as much
+                    double l = Math.E * lasts[o], from = Math.max(0, t - comes[o]) / l, to = (t + h - comes[o]) / l, till = Math.min(to, 1);
+                    if (from < 1) { double on = (till - from) * l, mean = peak[o] * l * (till * Math.exp(-till) - from * Math.exp(-from)) / on, more = Math.max(0, mean - g) * on; owed[o] += more; p += more / h; }
+                    if (to > 1) { double since1 = Math.max(1, from); p -= owed[o] * Math.E * (since1 * Math.exp(-since1) - to * Math.exp(-to)) / h; }
+                    p = Math.max(p, -.9 * 101325);
+                }
                 push[o] += p * h;
                 top = Math.max(top, Math.abs(p));
             }
@@ -118,5 +133,6 @@ final class Charge {
         nsSolid += System.nanoTime() - z;
         end = d.time;
         nsAll = System.nanoTime() - begun;
+        return this;
     }
 }

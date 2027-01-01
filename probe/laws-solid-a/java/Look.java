@@ -16,7 +16,7 @@ final class Look {
             Town t = (Town) o[1]; int[] c = (int[]) o[2];
             List<int[]> at = blocks(t);
             StringBuilder s = new StringBuilder();
-            for (double st : new double[]{.001, .0005, .00025}) {
+            for (double st : new double[]{.0005, .00025}) {
                 if (at.size() > 5000 && st < .0005) continue;
                 Bear.STEP = st;
                 long z = System.nanoTime();
