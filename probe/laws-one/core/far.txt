@@ -1,0 +1,2 @@
+distance counted as 212 (CONTROL, straight through the building): 2000 orders of work, 9 ends; the small event at most 10 ticks ahead
+distance counted as 12 (over open ground only): 2000 orders of work, 1 ends; the small event at most 1 ticks ahead

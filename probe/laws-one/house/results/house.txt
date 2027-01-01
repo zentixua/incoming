@@ -1,0 +1,18 @@
+   2.0 kg: front 0.16 s, shaping the air 0.12, its pressure on faces 0.07, air 2.80, solid 1.33; calm at 0.488 of 0.91 s; pieces of air 4634, blocks 854
+   2.0 kg: front 0.16 s, shaping the air 0.03, its pressure on faces 0.07, air 2.98, solid 1.65; calm at 0.840 of 1.00 s; pieces of air 4240, blocks 854
+   2.0 kg: front 0.15 s, shaping the air 0.08, its pressure on faces 0.05, air 2.50, solid 1.98; calm at 0.372 of 1.10 s; pieces of air 4492, blocks 854
+wood, strength .4, charge at [4, 1, 5], of 854, far half 374: 2 kg: 405 (far half 5)
+brick, strength .4, charge at [4, 1, 5], of 854, far half 374: 2 kg: 11 (far half 0)
+masonry, strength .4, charge at [4, 1, 5], of 854, far half 374: 2 kg: 263 (far half 88)
+cottage, on its floor, 0.5 kg: 117 of 295 blocks lost, 2 by the front's own rule; 2.84 s of play in 3.1 s
+cottage, on its floor, 2.0 kg: 271 of 295 blocks lost, 4 by the front's own rule; 1.81 s of play in 2.7 s
+cottage, on its floor, 8.0 kg: 290 of 295 blocks lost, 4 by the front's own rule; 0.57 s of play in 2.4 s
+five storeys, second floor, 2.0 kg: 0 of 1280 blocks lost, 0 by the front's own rule; 0.64 s of play in 6.5 s
+five storeys, second floor, 8.0 kg: 312 of 1280 blocks lost, 0 by the front's own rule; 1.18 s of play in 7.4 s
+five storeys, second floor, 19.0 kg: 312 of 1280 blocks lost, 0 by the front's own rule; 1.51 s of play in 7.9 s
+tower, in its foot, 2.0 kg: 133 of 1037 blocks lost, 0 by the front's own rule; 2.42 s of play in 8.0 s
+tower, in its foot, 5.0 kg: 752 of 1037 blocks lost, 0 by the front's own rule; 2.92 s of play in 7.9 s
+tower, in its foot, 19.0 kg: 885 of 1037 blocks lost, 0 by the front's own rule; 1.39 s of play in 5.7 s
+flats, a room of the ground floor, 2.0 kg: 7 of 8532 blocks lost, 2 by the front's own rule; 0.58 s of play in 20.3 s
+flats, a room of the ground floor, 19.0 kg: 1235 of 8532 blocks lost, 4 by the front's own rule; 1.15 s of play in 29.8 s
+flats, a room of the ground floor, 50.0 kg: 3847 of 8532 blocks lost, 4 by the front's own rule; 2.44 s of play in 44.7 s

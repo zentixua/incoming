@@ -1,0 +1,267 @@
+# Proof of the foundation, and the log of its attacks
+
+To [foundation.md](foundation.md). **P** measured here or published; **R** argument; **G** guess. Machine: a cloud virtual machine, 4 threads of an Intel Xeon, 2.1 to 2.8 GHz, Java 21, no graphics card. **Nothing here ran in the game.** All programs are plain Java in `probe/laws-one`; what they printed lies beside them.
+The solid's programs need `probe/laws-trial-force` of #1669 beside them and once `cd mod && ./gradlew :effects:joltData`.
+
+## 1. What is proven
+| Name | Claim | How to repeat; result | What it does *not* show |
+|---|---|---|---|
+| [all] | The rule of waiting as it stands, with everything at once | `core/run.sh All 4`; `core/all.txt`: islands to 38 lands, a building over eight, late guards and disk, the game changing blocks, two stores, 1 to 8 threads: 16 of 16 the same as the plain run; control 10 of 16 | the laws are stand-ins that mix their neighbours' numbers; one speed for everything, no arrival curves, pieces or light; the game's changes are the same in every run and only their moment differs; no stop |
+| [time] | The parts apart: threads, islands, a stop | `core/run.sh Clock`, `Joined`; `core/clock.txt`. 40 of 40 runs, 20 of 20 stops; 40 of 40 with islands of up to 144 of 576 lands. `Inputs` (48 runs) used an older rule and is not counted any more | as above |
+| [cone] | Waiting by cause alone gives one end, though the disk answers when it likes | `core/run.sh Cone`; `cone.txt`: 24 of 24 with a store at the rim, 24 of 24 without; let off before the copies are read, 10 ends in 24. `Far`; `far.txt`: with a building 200 long between, 2000 orders of work, 1 end when distance is counted over open ground only, 9 when straight through. `Slow`: 1 end when land in a slow step counts as come to the tick before its end, 2 when to its end | stand-in laws; one store, one building |
+| [kill] | One record and a log of inputs survive a cut of the power at any moment | `core/run.sh Kill`, `KillGrow`, `KillKnown`, `KillEnded`; `kill.txt`: 20,000 kills between any two writes, 0 faults, and 0 of 2000 where the event comes to new land after its record; controls: 11382 and 19875 of 20,000, and 963 of 2000 where first-read land is not in the log, 3607 of 20,000 where an older chunk of ours is dropped, 10,082 where the record forgets land the game has not saved | a small made-up engine and disk; no real files, no game; land is rebuilt from the record, a chunk changed by strangers was not tried; `KillGrow` cuts between ticks only |
+| [fall] | What falls does not hang on the solver's step | `solid/run.sh Quick .2 .5 .03 0 1 3` (from, to, by, buildings 0 to 4); `solid/results/quick.txt`: three sizes of step at 54 strengths in all: at most 3 % of the building apart at 48, 5 to 10 % at the others; the flats within 1.4 %. The way before, `Timed`, `timed.txt`: 0 to 626 for one building | `gives`, how far a joint stretches, 0.1 m of moving before faces let go, and rubbing of 0.6 are numbers I took. A piece leaning far is reckoned by small turns |
+| [house] | Front, air and solid work together, and the account closes in J, N s and kg | `solid/run.sh Table .3` once, then `house/run.sh Home .4 4 1 5 1 2 8` (strength, place, kg), `Lawful bear .4 3 2`, `House bear .4 0 2`; `house/results/one.txt` (1 kg from seven places, two steps), `home.txt`, `lawful.txt`, `house.txt`: 9 charges in six buildings, each shuffled twice and moved five ways: 63 of 63 block for block; turned and mirrored 7 ways within 2.1 % but once 13 % (a cottage); sums off by at most 1e-9 | what comes loose leaves the scene: falling pieces hit nothing. No published house to hold it against. The front is worked once, over the house as it stood. The change from blocks to cubes when the house sleeps was not run |
+| [sharp] | How much the step decides beside the cause | `house/run.sh Edge bear .4 3 .5 8 16`; `edge.txt`: 16 charges from 0.5 to 8 kg in wood, brick, stone: 4.4, 1.3, 5.9 % of the house by half the step, 5.7, 3.1, 4.9 % by 1 % of the charge; a cottage 8.3 and 7.5, a tower 10.0 and 9.8; brick at 8 to 19 kg 21.9 and 16.0 | the exam's 3 % is met in brick, and at 34 of 48 single charges in the three houses, not in the mean elsewhere |
+| [tough] | How far a joint stretches decides the sharpness | `OPT=-Dtough=10 house/run.sh Places .2 1`, `Edge bear .2 3 .5 4 16`; `places-tough10.txt`, `edge-tough10.txt`, `solid/results/table10.txt`, `quick10.txt`: twelve places, three steps: 26 of 36 within 3 % of what is lost or one block; the mean 3.3, 0.0, 1.4 % of the house, 18.8, 6.5, 12.8 % of the lost | no source for the number; more did less in the tower; at 0.25 of the strength five storeys and flats lose nothing any more: a narrow window |
+| [hole] | What touch alone cuts | `solid/run.sh Hole`; `hole.txt`, the mod's own `Opening.contact` | the law of today's code, not joined to the others here |
+| [two ways] | The front's quick rule for walls agrees with the joints | `house/run.sh TwoWays .4 3 1 2 4 8`; `twoways.txt`: 429 of 431 in three houses | at the full strength, under 4 kg, the joints keep much of what it takes |
+| [blow] | "Stands at rest" for faint blows | `house/run.sh Blow .3 60`; `blow.txt`: 10 cleared, 0 wrong, of 60 | clears nothing over some 2 kPa |
+| [same] | The same fall turned, mirrored, shuffled, moved | `solid/run.sh Same .3`, `.4`; `same.txt`: shuffled and moved 32 of 32 block for block; turned 41 of 56 the same, the tower up to 4 % of itself apart by rounding; 1 to 4 threads the same | four buildings |
+| [quake] | An earthquake is no new law | `solid/run.sh Same quake .3`, `1`; `quake.txt`: at 0.3 of the strength five storeys on posts bear 0.1 g twice a second and lose 164 of 1120 blocks at 0.2 g, 328 at 0.5 g; at the full strength they first lose some at 0.5 g; a cottage stands at 0.5 g | one frequency |
+| [sift] | After a loss, "stands at rest and at the far end of its swing" was never wrong | `solid/run.sh Sift`, `Sift2`, `Sudden`; `sift.txt`, `sift2.txt`, `sudden.txt`: 0 wrong of 77 + 251; of 24 decks and arms made to break it 19 fell, all with a swing over 1. 20 ms a building of about 1000 blocks, a fall in time 1 to 1.8 s, once 24 s | four buildings, one kind of deck |
+| [table] | One strength for eight known cases | `solid/run.sh Table .3 .4 .5`, `Tough`; `table.txt`, `tough.txt`: all eight at 0.4 and 0.45; seven at 0.3 and 0.5. The control, a parted joint as nothing: the flats lose 4948, 1439, 643 at 0.3, 0.5, 0.7 | what "expected" is was set by me |
+| [rest] | What rest says of shaking | `solid/run.sh Rest`; `rest.txt` | too weak a shaking to part the two |
+| [hover] | The hold that stays with the larger part | `solid/run.sh Hover`; `hover.txt`: a creeper takes 46 blocks and nothing falls; half of the island mined away, nothing falls; cut in two, 202 fall; an arm of ten cut, its 7 fall | |
+| [layer] | Light gas gathers under the ceiling at first | `air/run.sh Layer`; `layer.txt`: after 20 s 4.5 to 30 % in the top metre for 1.1 % in the mean; after 90 s 4.5, 3.4, 2.3 and 2.2 % with pieces 8, 7, 4 and 1 wide | how long it stays is not settled, no reference: S27 stays a 2 |
+| [slope] | Fuel spreads and runs out by the door, sand and ash lie in a heap, by one rule | `core/run.sh Slope`; `slope.txt`: 200 kg reach the door after 1.6 s, lie on 175 m², sums to 1e-6 kg, the same turned | the film and how fast it runs are guesses |
+| [boom] | A fast jet's crack is the sum of what arrives, no law of its own | `air/run.sh Boom`; `boom.txt`: at 450 and 680 m/s nothing is heard before 0.38 and 0.50 s, then the loudest; by hand 0.38 and 0.50 | in the open, a straight way |
+| [cave] | Gas out of a cave, wherever the cubes lie | `air/run.sh Stir 200 cave` (20 kg; `long`), `stir.txt`, `judge.txt`: 20 places in two caves; `air/run.sh Caves 1 11`, `caves.txt`: ten caves by chance, eight places. Off by at most 18 points of the charge's gas; pressure in the first two caves from half a second on within some 10 kPa, in the winding one 26 | The reference is a solver at 1 m, itself no truth. **In small ragged caves the hall has 0.15 to 0.9 of its pressure after 0.1 s, and after 0.3 s is still far off in some (41 to 110 kPa for 194)** |
+| [seam] | At one wall the greater of front and gas, not the sum | `air/run.sh Seam`; `seam.txt` | one room, the charge in its middle; a published rule for it was looked for and not found |
+| [two] | How fronts add up | `air/run.sh Two`; `two.txt` | seven layouts of 5 kg, 8 and 14 m off, a grid that loses part of the peak, so ratios only; the row of twenty from the third examiner's run |
+| [core] | Scenes nobody wrote come out of the laws, through the language alone; the account closes; order of gifts means nothing | `core/run.sh Scenes`; `scenes.txt`: 26 of 26, among them a charge announced ahead, moved, and called off | The core is crude: holding is "hangs together", pieces fall straight. I set the size of the causes; at the first run 9 of 19 failed, by faults of the core and by causes too small to do anything |
+| [grow] | New methods on interfaces only we implement leave old jars running; records, enums, sealed types and listeners do not | `sh grow.sh`; `grow.txt` (from #1666) | |
+| #1672 | One common air in cubes of 8 cut at narrow places; jet and open ground as laws on its border | its own `run.sh` | its list "What is not proven yet" |
+| #1668 | One front for every size, fields once and chunks on demand | its report | price, slant, dense streets, salvos |
+| #1669 | The solid needs the direction of force | its `run.sh` | cost, strengths, builds of players |
+
+**Whirls, tried and dropped:** `AIR=-Dstir=.02 air/run.sh Stir 200 cave` moves the smoke by 1 to 3 points once narrow places are cut.
+
+## 2. What only building can prove, and the number that decides
+Every row of section 10 of the foundation, and: feedback of the game (step 1); moving craft (step 6); saved air going on; the cost of logging and copying; a T8 of foreign blocks; whether players understand what they see (T14). **Not run of the exam's trials before acceptance:** T1, T4, T5, T6, T7, T9, T11 with people, T12, T15 against published tables (looked for; the sources found give the energy of the gas and its time, which [house] now follows, but no numbers a room could be held against). **T2** (one tower, one charge) is **run and not passed.** The exam counts per cent of the *lost* blocks: order and moves are the same block for block, but the tower at 2 kg differs by up to 17 % when turned and by 11 % at half the step (0.4 of the strength); with tenfold stretch by 0 % and 32 %. Ten orders of building are one order by the way blocks are counted; a move of 10⁷ blocks was not run. **T9** only in a way: the solid was replaced three times here and nothing outside it changed, but by the same hand. T3 for the front only (#1668). By the exam's own rule X11 the foundation is therefore **not yet accepted**: it is ready for step 0 and step 1, which are cheap and
+settle most of them.
+
+## 3. The exam
+Quantities 16, laws 10, things to say 25 (`change` once, not counting `close` and what reads an answer). S1 was run by the second judge at 19 kg and failed; at 1 kg it comes out, and what a TNT weighs is a game number: its 3 stands on that. One number a scene, worked out by hand. Where an examiner or the first judge marked lower than I did, their mark stands, so: 29 threes and eight twos in the 37 that must be carried, **one below what the exam lets pass**.
+
+| # | Trace: cause, laws, what is stored | One number by hand | Mark |
+|---|---|---|---|
+| S1 | gift 1 kg `tnt`; Front, Flow, Press, Bear, Move; panes by peak, far room gets dust by the door; chest spills by the game's rule | wooden house of 854 blocks, seven places: 99 to 296 lost, 0 to 6 in the other half [house] | 3 at 1 kg; from 4 kg on the house is flat |
+| S2 | creeper's gift, `spares` "blocks" from `mobGriefing`; Front round the corner, Flow along the tunnel | free peak at 6 m from 1 kg: some 21 kPa; round the corner less by the spreading | 3 |
+| S3 | Turn on boards with air, wet blocks (water, kg) must boil first; strength falls with warmth, Bear asks, a flying block keeps warmth and char; rain wets open faces | 1 kg of water takes 2.6 MJ, 0.17 kg of wood's heat | 3 |
+| S4 | nothing without `touched`; with it Bear from the box touched | hand sums: hut falls after 24 of 27 foot blocks (#1669) | 3 |
+| S5 | nothing of ours is there; what a machine lacks when hit is its own | 0 blocks, 0 bytes | 3 |
+| S6 | Front, Flow, Jet; run in [core] and [cave] | player in the mouth 8 m/s, in the pocket 0.4 | 3 |
+| S7 | `push` steady on the bridge from a mod, Bear; nobody asks: no cost | 200 cows · 600 kg · 9.81 = 1.2 MN | 3 |
+| S8 | Front with water's curve (data); water thrown is matter in flight, taken from the game's pond by the outer layer and given back to it | 1 m³ in the air = 1000 kg the pond lacks | 2: named, not worked out |
+| S9 | one heap: pressures add up to one charge of the sum; later ones their own events | 5000 · 1 kg = 5 t; push at 100 m lasts some 15 ms | 3; cost open |
+| S10 | the same gift with the substance's own curve; coarse fields once, chunks after; debts | pressure walls fail at (35 kPa) from 15 kt on the ground: about 1.1 km | 2: slant, dense streets and the seam of cells unsettled; cost and lateness open |
+| S11 | all of a tick over one picture; the strongest front a block, near ones summed; one Bear a building | 100 strikes, one answer for the tower | 3; cost open |
+| S12 | unloaded land from its saved copy, debt; never made: written error | 98 % the same over the old land (#1668) | 3 |
+| S13 | motion saved for standing and flying; one record and a log | stopped without its motion 626 became 494 blocks (attack 1): so it is saved | 3 |
+| S14 | every quantity has an end; names, versions | a crater's record goes when nothing differs | 3 |
+| S15 | equal shares by event and player; waiting by cause | the small one waits less in some runs and not in others [all]; before copies are read up to 50 [cone] | 3 |
+| S16 | the state with its age | a track is some 30 bytes a tick | 3 |
+| S17 | train and rig lent by our outer layer as bodies; Press, Move | – (no trial) | 2 |
+| S18 | craft as land in its own axes, openings to the hangar | weight along a floor tilted 30°: 4.9 m/s² | 2: argued only |
+| S19 | guards asked when land is reached; cause goes with every piece; refused in flight: nearest allowed place, else items | 125 of 125 guarded blocks stand, all breaks bear the author [core] | 3 |
+| S20 | hold with the larger part; weight, air by place | island loses 46 blocks, 0 more fall [hover] | 3 |
+| S21 | guess from hardness, sound, shape, tags; −1 never breaks; machine asked through its own block | – (T8 not run) | 3 |
+| S22 | game's explosion: gift; own ray loop: found; sets air: found, unless `touched` | – | 3 |
+| S23 | newest jar runs; no static state; the thread that owns the land | – | 3 |
+| S24 | rule `density` × 0.1, sticks, ends as a touch [core] | 500 kg board weighs 490 N instead of 4.9 kN; flies 5 m for 1 | 3 |
+| S25 | rule `ground`, changed each tick; Bear with mass | 0.2 g twice a second takes 164 of 1120 blocks of five storeys on posts at 0.3 of the strength, 0.1 g none; cottage stands at 0.5 g [quake] | 3 |
+| S26 | `touched` by the mod, `read` "load"; ropes and forecast are foreseen additions | mast 24 high falls at 0.45 kN/m² (#1669), by hand 0.45 | 2 |
+| S27 | methane, spark, Flow, Turn [core] | 14 kg in 392 kg of air = 3.6 %: burns; 3 kg: not | 2: the layer under the ceiling is not settled [layer] |
+| S28 | steady gift with push; no air: no wave | thrust 1 MN = 400 kg/s at 2.5 km/s | 3 |
+| S29 | Press with water by depth on one side | 200 m: 1.96 MPa on a face of 1 m²: 200 t | 3 |
+| S30 | solid, molten and ash put loose; lies as kg by substance; endless deed; Press | roof bears 12 kPa: 1.2 t of ash a m² [core] | 3 |
+| S31 | heat below 0; Turn; cold is brittle [core] | 0 blocks warm, 33 cold | 3 |
+| S32 | S27 with another fuel and speed [core] | out 16 kPa, then 5 kPa under the world's | 3 |
+| S33 | Flow with leaks (`open`), oxygen taken by the mod's gift below 0 | 75 m³ holds 21 kg of oxygen: 25 days for one | 3 |
+| S34 | rule `wind`, changed as it wanders; Press, Move | 60 m/s lifts with 2.2 kPa: boards of 40 kg/m² go | 3 |
+| S35 | Press by depth, Bear; the flood is the mod's | 40 m: 392 kPa at the foot | 3 |
+| S36 | rule `bears/iron`, sticks; the mod works off time by itself | 0.99^50 = 0.6 after 50 days | 3 |
+| S37 | Hear over the front's path; a jet is a gift said again each tick a little farther on | 680 m/s at 200 m: heard 0.50 s after it was overhead [boom] | 2: the shot through a wall and a door has no trace |
+| S38 | S18 and S27 crossed | 1000 m³ lifts 1.1 t | 2 |
+| S39 | rule `weight` turned [core] | crate up at 9.8 m/s² | 3 |
+| S40 | not ours; `heat` on the wire's block is enough | 5 MJ into 7.8 t of iron: 1.4 K; into its skin 28 K | 3 |
+
+**A contest, once, by the exam's rule 7:** X2 asks for the same blocks on every machine "with nothing else touching the scene". Where the game itself answers our change (water that runs in, a craft that drifts), the game runs by the world's clock, and no design inside it can hold that clock still. We take the side: the same as long as the event keeps up; the lateness is told.
+
+**The ten changes.** C1, C3: the language and the laws compile without Minecraft and loader (the language does today: `core/ua`). C2: nothing the server decides needs a picture. C4: no main thread is named. C5: no height in a law. C6: solvers behind the language; tried once, the crude holding of [core] for the solid of [fall]. C7: each part is switched by `spares`. C8: names, `was`, facts in the save. C9: `StrictMath`; a second platform not tried. C10: [grow]; licence is the owner's.
+
+## 4. The seven contradictions in the wish: the sides taken
+As the exam takes them, but for one addition: where matter in flight is refused it rests at the nearest allowed place, else becomes items. Water can be added as moving matter later by `put("water", …)` without a change of a call.
+
+## 5. Log of attacks
+### Round 1, against the first draft: three fresh attackers apart from each other
+| Broke | At what level | Mended |
+|---|---|---|
+| Each chunk waited for its neighbours: a nuke held up the whole map (measured by the examiner: 542 against 534 ticks 46 chunks off) | notion of time | reaches: events that cannot meet never wait [time] |
+| Guards and the game answered at a time set by load: a wall refused was already gone | notion of time | all that comes in carries its tick; guards asked when land is reached |
+| Real solvers answer whole buildings and caves, not neighbours | law of time | islands |
+| A building that sways had no stored motion: stopped and started, 494 fell instead of 626 | notion | motion "loose or not" is one quantity |
+| A floating island fell at the first touch | law | the hold, with the larger part [hover] |
+| A year of digging came due at the next small bang | law | unasked changes count as found |
+| Two charges at one wall: no rule | law | first grouping, in round 2 the sum with a ceiling [two] |
+| No water pressure; no chest contents; no owner of harm, of the game's fire | law, contract | Press by depth; the block is never taken apart; section 5, "the game's things" |
+| A deed had no identity, could not be found, could be endless without its mod; a cause could not be made twice | contract | `id`, `deeds`, `moved`, `Cause.of(mod, event, player)` |
+| How additions and factors combine; what a radius covers; what is spread how | contract | one sentence each, beside the call |
+| Guards saw too little and would have vetoed words unknown to them | contract | `keeps(News)`, words named |
+| A vanished substance stopped every tick | contract | throws only in the call; facts travel in the save |
+| Heat landed one and a half times in the rough core | fault of the core | mended; the account is now counted from what `moved` |
+| Coarser steps "where no player looks" | contradiction | struck out |
+
+### Round 2, against the second draft: new scenes, not in the exam; ideas drawn blind
+| Broke | At what level | Mended |
+|---|---|---|
+| Sand let loose by us fell by the world's clock and came back as input | contract | what our change lets loose at once is ours; the rest is admitted |
+| A store at the rim of a reach burst beyond it | law of time | the reach holds the reaches of what is inside, said anew by inputs |
+| "Stands at rest" was wrong for shaking | law, a claim too wide | only for lost matter [rest] |
+| Saves of two chunks at different moments doubled matter | law of the save | the journal |
+| Mining in a falling bridge: judged or forgiven? | two laws | no proof is taken while awake |
+| An orderly stop laid blocks down and also saved their motion | contradiction | saved; laying down is an operator's wish |
+| A chest emptied while the event was late was had twice; a brick put back was eaten | contract | what is taken is taken as it is at the write, by the log |
+| A lava fireplace a year old lit the house after a creeper next door | law | every law works on the difference from what was found |
+| Fires burnt otherwise when nobody stayed | law | the same steps for eyes and none |
+| Pooled pressure had no author | contract | shares; leave of each over 5 % |
+| Fuel in the open had no owner | law | air wakes for it |
+| Unmade land kept a straight edge | law | it is owed too |
+| **Six mods from six ideas drawn by chance out of 24 of a third party** (a draughty house, avalanches, a pocket moon, geysers, dominoes, mud), written from one page: one line of the language had to change | contract | `push` reaches what is joined, too |
+
+What the six mods could not say and what was not added, because it is an addition and no change: a pull toward a point, the warmth of what is put, a hinge. What stays outside on purpose: a pose or a thin side of a block, footprints.
+
+### Round 3, against the third draft
+| Broke | At what level | Mended |
+|---|---|---|
+| "Stands at rest" was wrong for long slack decks that lose a post | number, a claim too wide | the far end of the swing asked too [sift] |
+| The sum of fronts ran away behind a row: 5.7 times one charge's push where the equations give 1.3; a ceiling was measured but not written | law | waves with their suction, both ceilings written [two] |
+| 5000 causes of 0.02 % each: nobody was asked | law | shares by mod and player, from the greatest down to 95 % |
+| An endless deed was a span in one place and a sum in another; debts lay with the chunk in one and with the world in another | contradictions | same steps; with the world |
+| A rule over a whole world was owed to land never loaded, every tick of it | contract (a sentence) | a rule is never owed |
+| Reaches that hold all that can burn tied a whole forest together | law of time | a reach is a time for each land |
+| Order of `change`; a place in another world; misspelt words; frames that are gone; listing woke gifts; going back a version; the game's own upgrades; `touched` too late | contract (sentences) | said beside each call |
+| The margin of 1.5 was already refuted by #1669 | number | 2.4 |
+| The owner's text promised seconds where minutes are possible, hid that the exam is not passed, that a dense city breaks less, and that removing the mod loses what is owed | the Russian text | said there |
+
+No finding of this round asked for a new notion, law or call. The examiner gave no 0 and no 1; 28 threes and twelve twos before the mends (25 of the 37 that the engine must carry); with the shares, the sums and the reaches mended, 30, the least the exam lets pass. His twos that stay: S8, S10, S17, S18, S26, S37, S38. His ten crossings (seed 20261231): three threes, seven twos.
+
+### Round 4, against the fourth draft
+The mod author: nothing fatal, no signature. The layman: one broken answer, a sentence. The examiner: one fatal finding, two sentences.
+| Broke | At what level | Mended |
+|---|---|---|
+| **Fire went by the world's day, air and gifts by the tick:** 71 of 72 parts of the heat had no place to go | law of time, sentences | one time for all exchange; "the day" is a named receiver of what a short day skips |
+| Whether a night slept through ages a fire while a friend is awake | sentence | an input, counted as `time.md` counts it |
+| A year without the engine, or a region put back, and old debts would break what players have built since | law of the save | one stamp for the world and its chunks |
+| `change` on a gift with a length and on a rule that sticks; gifts on what is away; `pressure` over what; `lies` where; `put` of what bursts | contract, sentences | said beside each |
+| No edge to a building in rock; charges with different curves; shares in a fall; small warmth that never wakes the air | law, sentences | said in section 6 |
+
+
+### Round 5, against the fifth draft: an examiner, the engineer who has to build it, the owner's reader
+The reader: nothing broken. The examiner: 3 fatal, the engineer: 4, all in what the rounds before had written last.
+| Broke | At what level | Mended |
+|---|---|---|
+| **The reach, for the third time:** it cannot be known when it is needed, a disk decides | law of time. *Mended three times, so the notion was wrong, not its wording* | taken out. Waiting by cause alone, let off only by what has been read [cone] |
+| A full memory and a gift into the running event waited for each other | law | what can meet a running event joins it |
+| Lit TNT let loose by us could not burst at the event's tick | contract | what bursts is data on the block |
+| The stamp dropped the very debts it guards | law of the save | the stamp is taken out: a debt names the chunk's own last-saved time |
+| "Ground" and "hold" answered one question two ways | two laws | ground is only what joins the world's floor |
+| "The show" meant two things | wording | named after `time.md` |
+| Guards for land not in memory; what a journal holds; a pass mark that asked what section 4 excepts; ten buildings nobody had listed | law, marks | said there |
+
+
+### Round 6, against the sixth draft: an examiner, an engineer, a mod author
+The mod author: **nothing fatal** in the language; thirteen sentences, now beside the calls. The examiner and the engineer: 4 fatal each, the same three places.
+| Broke | At what level | Mended |
+|---|---|---|
+| **Saves, for the fifth time:** a journal of single islands lost or doubled what had passed between them; the game's clock ran back; the world played without us | law of the save. *Mended each round, so again the notion was wrong* | taken out. One record of all that runs and a log of inputs, played again: it follows from section 4 [kill] |
+| Two houses five blocks apart waited for each other for ever (the text; the programs used the right rule) | a sentence | what leaves in a step arrives at its end |
+| Light had no place in waiting by cause | law | reckoned first; land it could matter to waits for it |
+| A rule over land not in memory had two answers | contract, a sentence | the rules of the tick hold; only the touch is not owed |
+| A number of the old waiting rule stood beside the new one | evidence | both numbers, named |
+| `push` was given whole to each body in the rough core; `spares` had two meanings; the sign of `moved`; which strength `bears` is | contract, sentences; the core | said and mended |
+
+
+### Round 7, against the seventh draft: an engineer, an examiner, the owner's reader and a stranger's author in one
+**The examiner: nothing fatal**, ten new scenes with four threes, six twos, no one and no nought. **The reader and author: nothing broken, nothing fatal.** The engineer: 2, both a consequence of a rule that stood there already and was not drawn.
+| Broke | At what level | Mended |
+|---|---|---|
+| Land first reached after the record was not in the log, so it could not be played again as it had been: 963 of 2000 kills | a sentence; the test had not tried it | land as first handed over is an input like any other [kill] |
+| Distance was counted through a sleeping building that carries a blow from end to end in one step | a sentence | over open ground only [cone] |
+| Whose tick `News.tick` is; which last-saved time counts; when a later claim holds; air that wakes when a door is opened; how much a hold bears; spared falls beside others | sentences | said |
+
+
+### Round 8, against the eighth draft: an engineer and a last reader of the whole
+**Both: nothing fatal.** The engineer: "I can start 1a on this". Five serious from him, each a sentence, three measured by his own changes to the kill program; the reader found the second of them on his own (10,041 of 20,000) and six sentences more.
+| Broke | Mended |
+|---|---|
+| An older chunk of ours was dropped as a stranger's | any time we know as ours is brought forward [kill] |
+| A new record forgot land the game had not saved yet | it stays until saved [kill] |
+| Items handed out, news told and guards' answers would come twice when played again | all of it is in the log; nobody is asked, told or harmed twice |
+| A slow step was passed before its answer was there | it counts as come to the tick before [cone] |
+| Leave from waiting was judged one event at a time | for all unfinished things together, and anew |
+| Gas given into solid matter; a gas kept in the open; who holds a craft and who parts it; the curve of bare heat; `sticks` and creatures | said |
+| `foundation.md` did not say that the exam is not passed | said at its head |
+
+
+### The first judge, and what was mended after
+[judgement-1.md](judgement-1.md), unchanged: **does not stand.** Its points, in its order:
+| Point | What was done |
+|---|---|
+| The fall depends on the step | the solver was at fault, not the law: explicit small steps, strength lost by stretch [fall]. A mark in section 10 and in "what would make us begin again" |
+| Front, air and solid had never met | they have [house]. It found four faults no single trial had: cubes counted from the world's corner (mended for good only in the ninth round); the front's trade between two rays took one's weight only; the rule for narrow places leaned to the low side and took x before z; chance drawn from the world's place. All four are mended at the root and turns, mirrors and moves are now exact |
+| Trials before acceptance missing (X11) | not cured: said at the head of the foundation and in section 2 here |
+| Rest or time after a blow | in time. The cost of a great burst is reckoned again and is much worse: section 10 |
+| The rule of waiting never ran with everything | it has [all] |
+| Top speeds | the front keeps its own arrival; gas and pieces 400 m/s, what a piece loses is named |
+| Missing sentences | loose matter by its slope [slope]; kilograms that become a block; air whose room is filled |
+| S27 | slices tried; not settled, an honest 2 [layer] |
+| Joules and newton-seconds | added up [house] |
+| Eight disagreements of the texts, the torch | mended; the torch burns and the island is cut in `Scenes` |
+| A player's pocket in the log | taken as an addition for step 1b |
+
+### Round 9, against what the first judge had set going: one fresh attacker
+One fatal, in what had been written last; six serious.
+| Broke | At what level | Mended |
+|---|---|---|
+| **The block the air's cubes were counted from decided the ruin:** open the door first and other blocks fall, 14 % of the house in the mean, up to 65; nor did it settle with the size of the cubes | law: a grid had a say in what breaks | no cubes at a building that is awake: its air is worked in blocks, as the building is. Dearer by three to four times, and said so |
+| Slices had no threshold | sentence | a hundredth of the density, and only in calm air |
+| The layer under the ceiling came from a cube as wide as the room | evidence | S27 is a 2 again |
+| The mark for the step was already broken when it was written | number | measured anew on 80 charges; the mark is now 2 % of the charge |
+| "Under this very rule" | sentence | with one speed for all |
+| Quick pieces lost push and energy without a name | law | a piece keeps the speed it was given, and is waited for by it |
+| Loose matter had no speed | law | it runs as its own height drives it |
+| Interval of letting go; cost at other strengths; the front passes a wall once in 46 to 300; 50 kg in the flats | numbers, sentences | said |
+
+### The second judge, and what was mended after
+[judgement-2.md](judgement-2.md), unchanged: **does not stand.**
+| Point | What was done |
+|---|---|
+| One TNT flattens every house | two faults. The law: a parted joint was nothing; now its faces lie on each other, press and rub, and weight tips what leans. The number: 19 kg is no game's TNT; 1 kg gives the exam's scene from every place tried. The law also cured the flats that fell whole or not at all, the oldest weakness here. Afterburning, left out before, is in |
+| The step with a blow | 1.3 % in brick, 4 to 6 % in wood and stone: better, not cured; no more than a hundredth of the charge does [sharp] |
+| More charge, less ruin | gone but for single places; a mark in section 10 |
+| Lateness of a great burst | houses three times cheaper, TNT lighter: about met for all, not near a player. A burst can be announced |
+| Margin of 1.5 in the runs, 2.4 in the text | all run again at 2.4 |
+| "19 ticks instead of 33" | held in two of five seeds; taken back |
+| "951 of 972" without a program | taken out; run anew in three houses |
+| S37 raised though only the jet was run | the shot through a wall was not: a 3 for the jet, and said so |
+| Floating, dust in the air, a blow as heat, what bursts in a chest, saves of today's mod | a sentence each, none tried |
+| T11, T15, T9, the rest of T2 | not run with people or published tables |
+
+### The lead's three notes of the same evening
+The owner read section 5 of his text and stumbled: matter, states and laws stood in one list. They are kept apart now, in both texts, and the seams have a shelf. An announced gift is a word of the contract from the first day (`give(gift, in)`), run in the rough engine; `foresee` stays an addition, for it asks what would happen. T9, T11 and T15 are still not run as the exam wants them.
+
+### The third judge, and what was done after
+[judgement.md](judgement.md), unchanged: **does not stand.** No fourth was called: the grounds that are left (strangers, a second solid by another hand, published tables, the step under a blow) would give the same verdict, and no wording changes them.
+| Point | What was done |
+|---|---|
+| T2 called "met" | taken back |
+| The step under a blow | the cause is found, how far a joint stretches [tough]: two to three times better, not cured. What stands behind the contract if it stays so is in section 10 of the foundation |
+| The hole has no name | named as the near end of Front, a step of its own, measured alone [hole]; the owner is asked |
+| "The greater of the two" 3 m from a charge | said, not cured |
+| "Said ahead" marked P | **R** now |
+| Small cabins, halls, free stairs | among the ten buildings of step 0a, not cured |
+| Echo, braking craft, air in a falling room, sinking ground | in the list of what has no word yet |
+| Six disagreements of the texts | mended |
+| T9, T11, T15 | not run |

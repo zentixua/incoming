@@ -1,0 +1,12 @@
+strength 0.3, 240 hurt buildings: at rest no joint over 0.5 of its strength in 62; of these the fall in time differs in 0
+strength 0.3, 240 hurt buildings: at rest no joint over 0.7 of its strength in 73; of these the fall in time differs in 0
+strength 0.3, 240 hurt buildings: at rest no joint over 0.8 of its strength in 77; of these the fall in time differs in 0
+strength 0.3, 240 hurt buildings: at rest no joint over 0.9 of its strength in 83; of these the fall in time differs in 0
+strength 0.3, 240 hurt buildings: at rest no joint over 1.0 of its strength in 97; of these the fall in time differs in 0
+   answer at rest 16.2 ms mean, 93.9 worst; fall in time 1433 ms mean, 23610 worst; fell further than what was cut off: 48
+strength 0.6, 240 hurt buildings: at rest no joint over 0.5 of its strength in 89; of these the fall in time differs in 0
+strength 0.6, 240 hurt buildings: at rest no joint over 0.7 of its strength in 122; of these the fall in time differs in 0
+strength 0.6, 240 hurt buildings: at rest no joint over 0.8 of its strength in 135; of these the fall in time differs in 0
+strength 0.6, 240 hurt buildings: at rest no joint over 0.9 of its strength in 142; of these the fall in time differs in 0
+strength 0.6, 240 hurt buildings: at rest no joint over 1.0 of its strength in 154; of these the fall in time differs in 0
+   answer at rest 14.7 ms mean, 53.3 worst; fall in time 1009 ms mean, 23204 worst; fell further than what was cut off: 30

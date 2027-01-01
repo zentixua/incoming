@@ -1,0 +1,6 @@
+    1 kg:  soil lying 0  soil a block deep 0  rock lying 0  rock a block deep 0  brick lying 0  brick a block deep 0  concrete lying 0  concrete a block deep 0 blocks
+    2 kg:  soil lying 0  soil a block deep 0  rock lying 0  rock a block deep 0  brick lying 1  brick a block deep 1  concrete lying 0  concrete a block deep 0 blocks
+    5 kg:  soil lying 0  soil a block deep 0  rock lying 0  rock a block deep 0  brick lying 1  brick a block deep 1  concrete lying 1  concrete a block deep 1 blocks
+   19 kg:  soil lying 1  soil a block deep 1  rock lying 0  rock a block deep 1  brick lying 1  brick a block deep 2  concrete lying 1  concrete a block deep 1 blocks
+  100 kg:  soil lying 2  soil a block deep 8  rock lying 1  rock a block deep 2  brick lying 2  brick a block deep 9  concrete lying 2  concrete a block deep 2 blocks
+ 1000 kg:  soil lying 29  soil a block deep 45  rock lying 10  rock a block deep 18  brick lying 36  brick a block deep 64  concrete lying 18  concrete a block deep 28 blocks

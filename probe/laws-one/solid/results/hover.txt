@@ -1,0 +1,8 @@
+strength 0.3, 730 blocks, a creeper in its middle: 46 taken, 0 fell
+strength 0.3, 730 blocks, cut in two, 8 of 24 rows on one side: 24 taken, 202 fell
+strength 0.3, 730 blocks, its arm of ten cut after two: 1 taken, 7 fell
+strength 0.3, 730 blocks, its whole lower half mined away: 288 taken, 0 fell
+strength 1.0, 730 blocks, a creeper in its middle: 46 taken, 0 fell
+strength 1.0, 730 blocks, cut in two, 8 of 24 rows on one side: 24 taken, 202 fell
+strength 1.0, 730 blocks, its arm of ten cut after two: 1 taken, 7 fell
+strength 1.0, 730 blocks, its whole lower half mined away: 288 taken, 0 fell
