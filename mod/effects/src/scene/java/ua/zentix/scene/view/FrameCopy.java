@@ -45,6 +45,36 @@ final class FrameCopy {
         return ok;
     }
 
+    /**
+     * The format this depth texture has now. Asked at every copy and never kept: a mod that turns the stencil on makes the frame's depth anew at the same size in
+     * another format, and the driver gives it the old name.
+     */
+    static int format(int depth) {
+        int bound = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GlStateManager._bindTexture(depth);
+        int its = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_INTERNAL_FORMAT);
+        GlStateManager._bindTexture(bound);
+        return its;
+    }
+
+    /**
+     * The depth of framebuffer {@code from}, whole; both bindings are changed. Emptied first: a copy the driver refuses says so only in an error nobody asks
+     * for, and leaves nothing here then, never the depth of an older frame.
+     */
+    void depth(int from) {
+        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, from);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
+        boolean cut = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST), written = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        if (cut) GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        if (!written) GL11.glDepthMask(true);
+        GL30.glClearBufferfv(GL11.GL_DEPTH, 0, NOTHING);
+        GL30.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
+        if (!written) GL11.glDepthMask(false);
+        if (cut) GL11.glEnable(GL11.GL_SCISSOR_TEST);
+    }
+
+    private static final float[] NOTHING = {1};
+
     /** The bound texture is read as it is, clamped at its edges. */
     static void nearest() {
         for (int filter : new int[]{GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_TEXTURE_MAG_FILTER}) GlStateManager._texParameter(GL11.GL_TEXTURE_2D, filter, GL11.GL_NEAREST);
