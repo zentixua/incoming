@@ -12,13 +12,13 @@ import java.util.concurrent.atomic.*;
  * "doubt" the same, and where nothing has given for a while the building may wait: it seldom loses anything more, and if it does it is only later.
  */
 final class Burst {
-    static final double TICK = .05, DOUBT = Double.parseDouble(System.getProperty("doubt", "6"));
+    static final double TICK = .05, DOUBT = Double.parseDouble(System.getProperty("doubt", "6")), MOST = Double.parseDouble(System.getProperty("most", "2")), AFAR = Double.parseDouble(System.getProperty("afar", "6"));
     final Ward w;
     final double kg, px, pz;
     final int workers;
     final String order;
-    /** The rest state of every building is known before (it does not hang on the burst), or has to be found. */
-    final boolean known;
+    /** The rest state of every building: "known" before (it does not hang on the burst), found "once" for equal ones when the burst comes, or for "each" as if no two were alike. */
+    final String known;
     final double slice = Double.parseDouble(System.getProperty("slice", ".01"));
     final Map<Integer, Plot> plots = new ConcurrentHashMap<>();
     final ConcurrentLinkedQueue<float[]> lost = new ConcurrentLinkedQueue<>();
@@ -27,7 +27,7 @@ final class Burst {
     double fields, all, nearDone;
     long start;
 
-    Burst(Ward w, double kg, double px, double pz, int workers, String order, boolean known) { this.w = w; this.kg = kg; this.px = px; this.pz = pz; this.workers = workers; this.order = order; this.known = known; }
+    Burst(Ward w, double kg, double px, double pz, int workers, String order, String known) { this.w = w; this.kg = kg; this.px = px; this.pz = pz; this.workers = workers; this.order = order; this.known = known; }
 
     double now() { return (System.nanoTime() - start) / 1e9; }
 
@@ -44,14 +44,15 @@ final class Burst {
             key = order.equals("out") ? out : order.equals("near") ? far : due(begins);
         }
         /** When the player should have seen it: two seconds after it happens near by, later the farther off. */
-        double due(double t) { return t + Math.max(0, (far - 64) / 32); }
+        double due(double t) { return t + (far < 64 ? 0 : AFAR + (far - 64) / 32); }
         public int compareTo(Job o) { int c = Double.compare(key, o.key); return c != 0 ? c : Integer.compare(h.id(), o.h.id()); }
     }
 
     void run() throws Exception {
         Sweep.Wave wave = Sweep.Wave.tnt(1.8 * kg);
         int reach = Math.min((int) (w.half * 1.42), Sweep.reach(1.8 * kg, true));
-        if (known) for (Ward.House h : w.houses) Rest.know(h);
+        Rest.forget();
+        if (known.equals("known")) for (Ward.House h : w.houses) Rest.know(h);
         start = System.nanoTime();
         float[] arrives = Plot.arrivals(wave, reach + 64);
         Sweep f = new Sweep(w, 0, 1, 0, 1.8 * kg, reach);
@@ -78,6 +79,7 @@ final class Burst {
                 if (j == null) { Thread.onSpinWait(); continue; }
                 if (j.p == null) {
                     long z = System.nanoTime();
+                    if (known.equals("once")) Rest.know(j.h);
                     j.p = new Plot(w, j.h, null, f, wave, arrives, 0, 1, 0, true);
                     plots.put(j.h.id(), j.p);
                     opening.addAndGet(System.nanoTime() - z);
@@ -90,7 +92,7 @@ final class Burst {
                     for (int i = was; i < p.many; i++) { int b = p.lost[i]; lost.add(new float[]{p.when[i], at, (float) Math.hypot(j.h.x() + p.s.x[b] - px, j.h.z() + p.s.z[b] - pz)}); }
                 }
                 if (j.p.done) { open.decrementAndGet(); falling.addAndGet(j.p.ns); if (j.far < 64 && nears.decrementAndGet() == 0) nearDone = now(); continue; }
-                if (!order.equals("out") && !order.equals("near")) j.key = j.due(j.p.begins + j.p.t) + (order.equals("doubt") ? DOUBT * Math.max(0, j.p.t - j.p.last - .02) : 0);
+                if (!order.equals("out") && !order.equals("near")) j.key = j.due(j.p.begins + j.p.t) + (order.equals("doubt") ? Math.min(MOST, DOUBT * Math.max(0, j.p.t - j.p.last - .02)) : 0);
                 queue.add(j);
             }
         })).start();
@@ -118,13 +120,15 @@ final class Burst {
             order, workers, fields, seen, near.size(), of(near, .5), of(near, .9), of(near, .99), of(near, 1), near.isEmpty() ? 0 : 100. * late / near.size(), far.size(), of(far, .5), of(far, .9), of(far, 1), nearDone, all, opening.get() / 1e9, falling.get() / 1e9, mark());
     }
 
-    /** kg, player's x and z, threads, known|unknown, orders... */
+    /** kg, player's x and z, threads, known|once|each, orders... */
     public static void main(String[] a) throws Exception {
         Solid.strength = Double.parseDouble(System.getProperty("strength", ".4"));
         Ward small = new Ward(70, 24, 14, 2, 319);
-        for (int k = 0; k < 2; k++) new Burst(small, 1000, 40, 0, 4, "time", false).run();
+        for (int k = 0; k < 2; k++) new Burst(small, 1000, 40, 0, 4, "time", "once").run();
+        // the fields of a great burst too, or the first after a start would be half a second later than any other
+        { Burst b = new Burst(new Ward(110, 24, 14, 3, 319), 20000, 60, 0, Integer.parseInt(a[3]), "time", "known"); b.run(); }
         Ward w = new Ward(Integer.getInteger("half", 200), Integer.getInteger("pitch", 24), 14, 1, 319);
         System.out.printf("%s kg, player at %s %s, %d houses, rest states %s%n", a[0], a[1], a[2], w.houses.size(), a[4]);
-        for (int k = 5; k < a.length; k++) { Burst b = new Burst(w, Double.parseDouble(a[0]), Double.parseDouble(a[1]), Double.parseDouble(a[2]), Integer.parseInt(a[3]), a[k], a[4].equals("known")); b.run(); System.out.println(b.say()); }
+        for (int k = 5; k < a.length; k++) { Burst b = new Burst(w, Double.parseDouble(a[0]), Double.parseDouble(a[1]), Double.parseDouble(a[2]), Integer.parseInt(a[3]), a[k], a[4]); b.run(); System.out.println(b.say()); }
     }
 }

@@ -9,6 +9,7 @@ final class Rest {
     static final double SAFE = .85;
     private static final Map<Integer, double[][]> KNOWN = new ConcurrentHashMap<>();
 
+    static void forget() { KNOWN.clear(); }
     static void know(Ward.House h) { KNOWN.computeIfAbsent(h.kind(), k -> find(h)); }
 
     static double[][] find(Ward.House h) {
