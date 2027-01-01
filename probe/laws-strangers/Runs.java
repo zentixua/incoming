@@ -169,6 +169,36 @@ public final class Runs {
         }
     }
 
+    static void stars() {
+        head("Falling Star, Clara: the iron at 1200 K set on a floor of planks, and the same at 300 K");
+        for (double k : new double[]{1200, 300}) {
+            Rough c = land(13, 10, 13, "rock"); c.box(4, 1, 4, 8, 1, 8, "planks");
+            clara.FallingStarMod m = new clara.FallingStarMod(c, game(clara.FallingStarMod.FallingStarGame.class, Map.of("setCore", a -> { c.box(6, 2, 6, 6, 2, 6, "iron"); return null; })));
+            try { var core = clara.FallingStarMod.class.getDeclaredMethod("core", String.class, double.class, double.class, double.class, double.class, Cause.class); core.setAccessible(true); core.invoke(m, W, 6.5, 2.5, 6.5, k, Cause.of("fallingstar", id(36), null)); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+            double most = 0; for (int i = 0; i < 20 * 60; i++) { m.tick(); c.step(); most = Math.max(most, c.warm(c.at(6, 1, 6))); if (i == 199 && k > 1000) ask("a plank under it burns within 10 s", most > 570, f("%.0f K at most, the iron %.0f K", most, c.warm(c.at(6, 2, 6)))); }
+            if (k < 1000) ask("none burns in a minute", most < 570, f("%.0f K at most", most));
+        }
+        head("Falling Star, Felix: 1000 kg of iron at 3000 m/s on 2 m of dirt over rock: a bowl 6 to 14 m across, 1.5 to 5 m deep");
+        Rough c = land(56, 40, 56, "rock"); c.box(0, 0, 0, 55, 9, 55, "rock"); c.box(0, 10, 0, 55, 11, 55, "dirt");
+        int[] fell = new int[1], booms = new int[1];
+        felix.FallingStarMod m = new felix.FallingStarMod(c, game(felix.FallingStarMod.FallingStarGame.class, Map.of("groundY", a -> 12., "sound", a -> { if ("fallingstar:impact".equals(a[1])) fell[0]++; if ("fallingstar:boom".equals(a[1])) booms[0]++; return null; })));
+        m.summon(p(28.5, 12, 28.5), 1000, 3000, 0, 90, null);
+        for (int i = 0, after = 0; i < 20 * 90 && after < 20 * 5; i++) { m.tick(); if (fell[0] > 0) { c.step(); after++; } }
+        int deep = 0, wide = 0; for (int x = 0; x < 56; x++) { boolean any = false; for (int z = 0; z < 56; z++) for (int y = 11; y > 0 && c.block[c.at(x, y, z)] == null; y--) { deep = Math.max(deep, 12 - y); any = true; } if (any) wide++; }
+        ask("the bowl", wide >= 6 && wide <= 14 && deep >= 2 && deep <= 5, f("%d m across, %d deep, from %d pieces that came down after %d break-ups", wide, deep, fell[0], booms[0]));
+    }
+    static void boulder() {
+        head("Spellweather, Edith: a shove of 150 N s by hand at a loose boulder of 8 crates, heavy and lightened");
+        for (boolean light : new boolean[]{false, true}) {
+            Rough c = land(40, 10, 9, "rock"); c.box(10, 1, 4, 11, 2, 5, "crate");
+            edith.SpellweatherMod m = edith(c, p(10.5, 1.5, 4.5), null);
+            if (light) { m.cast(id(37), edith.SpellweatherMod.Spell.LIGHTNESS, 1); run(c, .5, m::tick); }
+            m.shove(id(37)); run(c, 2, m::tick);
+            int still = count(c, "crate", 10, 1, 4, 11, 2, 5);
+            ask(light ? "light, it moves" : "heavy, it stays", light ? still < 8 : still == 8, still + " of 8 where they were");
+        }
+    }
+
     static clara.OldHandsMod old(Rough c, Map<String, Function<Object[], Object>> more) {
         Map<String, Function<Object[], Object>> g = new HashMap<>(more);
         g.put("shape", a -> { int i = c.at((Integer) a[1], (Integer) a[2], (Integer) a[3]); return i < 0 || c.block[i] == null ? clara.OldHandsMod.OldHandsGame.Shape.AIR : clara.OldHandsMod.OldHandsGame.Shape.FULL; });
@@ -368,7 +398,7 @@ public final class Runs {
     public static void main(String[] a) {
         Facts.add();
         Map<String, Runnable> all = new LinkedHashMap<>();
-        all.put("firedamp", Runs::firedamp); all.put("guns", Runs::guns); all.put("magic", Runs::magic); all.put("quench", Runs::quench); all.put("ages", Runs::ages); all.put("clock", Runs::clock); all.put("weather", Runs::weather);
+        all.put("firedamp", Runs::firedamp); all.put("guns", Runs::guns); all.put("magic", Runs::magic); all.put("quench", Runs::quench); all.put("stars", Runs::stars); all.put("boulder", Runs::boulder); all.put("ages", Runs::ages); all.put("clock", Runs::clock); all.put("weather", Runs::weather);
         all.put("fences", Runs::fences); all.put("filled", Runs::filled); all.put("spared", Runs::spared); all.put("rail", Runs::rail); all.put("warehouse", Runs::warehouse); all.put("tornado", Runs::tornado); all.put("pairs", Runs::pairs);
         for (var e : all.entrySet()) if (a.length == 0 || List.of(a).contains(e.getKey())) try { e.getValue().run(); } catch (RuntimeException x) { ask(e.getKey() + " ran", false, x.toString()); x.printStackTrace(System.out); }
         System.out.println(good + " as asked, " + bad + " not");
