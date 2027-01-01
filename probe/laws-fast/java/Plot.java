@@ -63,6 +63,8 @@ final class Plot {
         s = q.s;
         n = s.n;
         slow = quick ? null : q;
+        begins0 = begins;
+        first = new TreeMap<>(due);
         one = charges.size() == 1;
         gave = new double[6 * n];
         fast = quick ? new Light(q, LONG == 0 ? Rest.step(h, q) : LONG < 0 ? -LONG * Rest.step(h, q) : LONG * q.dt) : null;
@@ -142,6 +144,13 @@ final class Plot {
 
     static float at(float[] a, double r) { double k = Math.min(a.length - 1.001, r * 2); int i = (int) k; return (float) (a[i] + (k - i) * (a[i + 1] - a[i])); }
 
+    /** Whether another look at the same building has the same blocks under the same fronts: then its answer is the same too, for it hangs on nothing else. */
+    boolean same(Plot o) {
+        return house.kind() == o.house.kind() && begins0 == o.begins0 && Arrays.equals(face, o.face) && Arrays.equals(side, o.side) && Arrays.equals(peak, o.peak) && Arrays.equals(lasts, o.lasts) && Arrays.equals(comes, o.comes) && first.equals(o.first);
+    }
+    private double begins0;
+    private Map<Double, List<Integer>> first;
+
     private void lose(int i) { if (many == lost.length) { lost = Arrays.copyOf(lost, 2 * many); when = Arrays.copyOf(when, 2 * many); } lost[many] = i; when[many++] = (float) (begins + t); }
 
     /** One step of the pressures and as many of the building as fit in; the lengths follow from the time since the front came, and from nothing else. */
@@ -163,7 +172,7 @@ final class Plot {
             nsAir += System.nanoTime() - z1;
         }
         if (!calm) press();
-        if (air != null && !calm) for (int i = 0; i < n; i++) if (s.here[i]) for (int a = 0; a < 3; a++) was[a][i] = fast.q[a][fast.cell[i]];
+        if (air != null && !calm) for (int i = 0; i < n; i++) if (s.here[i]) for (int a = 0; a < 3; a++) was[a][i] = moved(a, i);
         if (fast != null) { while (fast.time < t + h) fast.step(); last = fast.last; }
         else { while (slow.time < t + h) slow.step(); last = slow.last; }
         if (air != null && !calm) {
@@ -175,7 +184,7 @@ final class Plot {
                 double p = gave[6 * i + k];
                 if (p == 0) continue;
                 int a = k >> 1;
-                double by = fast.q[a][fast.cell[i]] - was[a][i];
+                double by = moved(a, i) - was[a][i];
                 air.pays(o, (k & 1) == 0 ? -p * by : p * by);
             }
             if (t < burns) air.burn(burning * Math.min(h, burns - t) / burns);
@@ -215,6 +224,8 @@ final class Plot {
         // what was pressed last stays as it is, as in laws-one: under a strong wind, and dying away
         if (t > ends && t > burns && top < House.CALM) { calm = true; air = null; }
     }
+
+    private float moved(int a, int i) { return fast != null ? fast.q[a][fast.cell[i]] : (float) s.q[6 * i + a]; }
 
     private void put(int i, int k, double p) {
         int a = k >> 1;

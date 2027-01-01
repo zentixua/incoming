@@ -101,10 +101,11 @@ final class Salvo {
         List<Double> n = new ArrayList<>(), f = new ArrayList<>();
         for (float[] b : lost) (b[2] < 64 ? n : f).add(b[1] - (double) b[0]);
         Collections.sort(n); Collections.sort(f);
+        List<Double> wr = Burst.written(new ArrayList<>(lost), 64);
         long sum = 0;
         for (int id : new TreeSet<>(plots.keySet())) { Plot p = plots.get(id); for (int i = 0; i < p.many; i++) sum = sum * 1000003 + p.lost[i] * 31L + Float.floatToIntBits(p.when[i]); }
-        return String.format(Locale.ROOT, "%d x %.0f kg, %-5s %d threads: %d houses touched; within 64 m of the player %d blocks: late by %.2f s in the middle, %.2f for nine in ten, %.2f for 99 in 100, %.2f at most; farther off %d: %.1f, %.1f, %.1f; near ones at rest %.1f s, all %.1f; threads: fronts %.1f s, opening %.1f, air %.1f, solid %.1f; ruin %016x",
-            many, kg, order, threads, touched.get(), n.size(), Burst.of(n, .5), Burst.of(n, .9), Burst.of(n, .99), Burst.of(n, 1), f.size(), Burst.of(f, .5), Burst.of(f, .9), Burst.of(f, 1), done[0], done[1], fronts.get() / 1e9, opening.get() / 1e9, airs.get() / 1e9, solid.get() / 1e9, sum);
+        return String.format(Locale.ROOT, "%d x %.0f kg, %-5s %d threads: %d houses touched; within 64 m of the player %d blocks: late by %.2f s in the middle, %.2f for nine in ten, %.2f for 99 in 100, %.2f at most (written at ticks: %.2f, %.2f, %.2f); farther off %d: %.1f, %.1f, %.1f; near ones at rest %.1f s, all %.1f; threads: fronts %.1f s, opening %.1f, air %.1f, solid %.1f; ruin %016x",
+            many, kg, order, threads, touched.get(), n.size(), Burst.of(n, .5), Burst.of(n, .9), Burst.of(n, .99), Burst.of(n, 1), Burst.of(wr, .5), Burst.of(wr, .9), Burst.of(wr, 1), f.size(), Burst.of(f, .5), Burst.of(f, .9), Burst.of(f, 1), done[0], done[1], fronts.get() / 1e9, opening.get() / 1e9, airs.get() / 1e9, solid.get() / 1e9, sum);
     }
 
     private static boolean touches(Ward.House h, int[] c, int reach) {

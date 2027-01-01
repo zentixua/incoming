@@ -1,0 +1,6 @@
+wood, 1 kg at 12 places: House loses 1611, this 1503; they differ by 41.5 % of the lost, House from itself at half the step by 32.7 %; a house here: air 1.09 s, solid 0.51 s
+  House / at half the step / this:  145/136/139  211/141/138  150/298/267  296/250/152  99/148/110  123/91/167  114/106/105  37/35/40  111/116/127  211/154/159  94/89/94  20/20/5
+brick, 1 kg at 12 places: House loses 102, this 191; they differ by 102.9 % of the lost, House from itself at half the step by 27.5 %; a house here: air 0.73 s, solid 0.29 s
+  House / at half the step / this:  7/7/7  6/6/6  7/7/7  6/7/7  8/8/12  5/5/4  4/4/4  24/24/24  4/5/4  21/23/107  6/6/5  4/4/4
+masonry, 1 kg at 12 places: House loses 1619, this 1678; they differ by 44.2 % of the lost, House from itself at half the step by 25.9 %; a house here: air 0.60 s, solid 0.26 s
+  House / at half the step / this:  69/69/69  65/65/65  227/222/219  236/226/226  252/260/172  5/62/251  67/67/67  67/257/67  252/250/68  263/259/254  112/229/216  4/4/4

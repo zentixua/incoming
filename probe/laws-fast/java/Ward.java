@@ -40,6 +40,22 @@ final class Ward implements Sweep.Land {
         }
     }
 
+    /** Somebody takes a block out of a house: from now on it is a house of its own kind. */
+    House mined(int id, int k) {
+        House h = houses.get(id);
+        int[] b = h.at.get(k);
+        Town t = new Town();
+        List<int[]> at = new ArrayList<>();
+        for (int[] c : h.at) if (c != b) { t.set(c[0], c[1], c[2], h.town.at(c[0], c[1], c[2])); at.add(c); }
+        set(h.x + b[0], b[1], h.z + b[2], Stuff.AIR);
+        int c = (h.x + b[0] + half) * side + h.z + b[2] + half;
+        tops[c] = -1;
+        for (int y = 0; y < HIGH; y++) if (what[c * HIGH + y] != 0) tops[c] = y;
+        House n = new House(id, 1000 + id, t, h.x, h.z, h.wide, h.deep, h.high, at);
+        houses.set(id, n);
+        return n;
+    }
+
     private static Town[] kinds;
     /** Six houses of two storeys, in three stuffs and two ways round, and five storeys of concrete. */
     static synchronized Town[] kinds() {

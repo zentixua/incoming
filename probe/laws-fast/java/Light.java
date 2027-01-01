@@ -160,7 +160,6 @@ final class Light {
     /** By way, for the far ends and for the joints that come from below: runs of cells whose neighbours lie in a row too (from, how many, where), and cells that have none. */
     private final int[][] runsFar = new int[3][], runsNear = new int[3][], none = new int[3][];
 
-    int[] runs() { int[] r = new int[6]; for (int y = 0; y < 3; y++) { r[y] = runsFar[y].length / 3; r[3 + y] = runsNear[y].length / 3; } return r; }
 
     /** Cells without a neighbour take whatever fits the run: their stiffness is nought, or they are set to nought after. */
     private static int[] runs(int[] of, int cells) {

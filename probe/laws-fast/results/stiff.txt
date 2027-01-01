@@ -1,0 +1,7 @@
+wood     the bound allows 0.0904 ms, the building itself 0.1784: 1.97 times (191 rounds)
+brick    the bound allows 0.1199 ms, the building itself 0.2182: 1.82 times (365 rounds)
+masonry  the bound allows 0.0852 ms, the building itself 0.1719: 2.02 times (490 rounds)
+storeys  the bound allows 0.1072 ms, the building itself 0.2136: 1.99 times (121 rounds)
+cottage  the bound allows 0.1053 ms, the building itself 0.1891: 1.80 times (349 rounds)
+tower    the bound allows 0.1004 ms, the building itself 0.1879: 1.87 times (125 rounds)
+bridge   the bound allows 0.1243 ms, the building itself 0.2192: 1.76 times (250 rounds)

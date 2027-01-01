@@ -110,16 +110,34 @@ final class Burst {
 
     static double of(List<Double> l, double q) { return l.isEmpty() ? 0 : l.get(Math.min(l.size() - 1, (int) (q * l.size()))); }
 
+    /** The world's thread writes at ticks, for 10 ms of each: some 500 blocks (#1668: 1.5 s for 76,547), those near the player first, then the oldest. How late the near ones are then. */
+    static List<Double> written(List<float[]> l, double near) {
+        List<float[]> by = new ArrayList<>(l);
+        by.sort(Comparator.comparingDouble(b -> b[1]));
+        Comparator<float[]> first = Comparator.<float[]>comparingInt(b -> b[2] < near ? 0 : 1).thenComparingDouble(b -> b[0]);
+        PriorityQueue<float[]> wait = new PriorityQueue<>(first);
+        List<Double> late = new ArrayList<>();
+        int k = 0;
+        for (int tick = 1; k < by.size() || !wait.isEmpty(); tick++) {
+            double now = tick * TICK;
+            while (k < by.size() && by.get(k)[1] <= now) wait.add(by.get(k++));
+            for (int i = 0; i < 500 && !wait.isEmpty(); i++) { float[] b = wait.poll(); if (b[2] < near) late.add(now - b[0]); }
+        }
+        Collections.sort(late);
+        return late;
+    }
+
     String say() {
         List<Double> near = new ArrayList<>(), far = new ArrayList<>();
         // the world's thread writes at ticks, nearest and oldest first, so many a tick
         List<float[]> l = new ArrayList<>(lost);
         for (float[] b : l) (b[2] < 64 ? near : far).add(b[1] - (double) b[0]);
         Collections.sort(near); Collections.sort(far);
+        List<Double> written = written(l, 64);
         long late = near.stream().filter(x -> x > 2).count();
         long seen = w.houses.stream().filter(h -> plots.get(h.id()).distance(px, pz) < 64).count();
-        return String.format(Locale.ROOT, "%-5s %d threads: fields ready %.2f s; within 64 m of the player %d houses, %d blocks: late by %.2f s in the middle, %.2f for nine in ten, %.2f for 99 in 100, %.2f at most; %.0f %% are over 2 s; farther off %d blocks: %.1f, %.1f, %.1f; near ones at rest %.1f s, all %.1f s; threads: opening %.1f s, falling %.1f; ruin %016x",
-            order, workers, fields, seen, near.size(), of(near, .5), of(near, .9), of(near, .99), of(near, 1), near.isEmpty() ? 0 : 100. * late / near.size(), far.size(), of(far, .5), of(far, .9), of(far, 1), nearDone, all, opening.get() / 1e9, falling.get() / 1e9, mark());
+        return String.format(Locale.ROOT, "%-5s %d threads: fields ready %.2f s; within 64 m of the player %d houses, %d blocks: late by %.2f s in the middle, %.2f for nine in ten, %.2f for 99 in 100, %.2f at most; %.0f %% are over 2 s; written by the world's thread, 500 a tick: %.2f, %.2f, %.2f; farther off %d blocks: %.1f, %.1f, %.1f; near ones at rest %.1f s, all %.1f s; threads: opening %.1f s, falling %.1f; ruin %016x",
+            order, workers, fields, seen, near.size(), of(near, .5), of(near, .9), of(near, .99), of(near, 1), near.isEmpty() ? 0 : 100. * late / near.size(), of(written, .5), of(written, .9), of(written, 1), far.size(), of(far, .5), of(far, .9), of(far, 1), nearDone, all, opening.get() / 1e9, falling.get() / 1e9, mark());
     }
 
     /** kg, player's x and z, threads, known|once|each, orders... */
