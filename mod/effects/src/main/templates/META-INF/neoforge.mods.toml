@@ -28,6 +28,10 @@ config = "zentix_effects.blast.mixins.json"
 [[mixins]]
 config = "zentix_effects.iris.mixins.json"
 
+# not required: without it a wall that lets go whole may lose a part some frames before its pieces are seen
+[[mixins]]
+config = "zentix_effects.destruction.mixins.json"
+
 # applied only with a Sodium that has what it reads (its plugin looks): without it a falling piece may be seen a moment beside the wall it left
 [[mixins]]
 config = "zentix_effects.sodium.mixins.json"

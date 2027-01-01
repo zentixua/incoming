@@ -127,7 +127,7 @@ public final class Film {
         buffers = mc.levelRenderer.getSectionRenderDispatcher().getFreeBufferCount();
         clock = Util.getNanos();
         Util.timeSource = () -> clock;
-        filming = true;
+        filming = DestructionClient.shown().exact = true;
     }
 
     /** Whether the land round the eye has come. */
