@@ -1,0 +1,16 @@
+package ua.zentix.destruction.law;
+import java.util.*; import java.util.stream.*;
+/** far away, threads, one by one in several orders, block by block through Door. */
+final class Ref2 {
+  static Town move(Town t,List<int[]> at,int dx,int dz,List<int[]> to){Town u=new Town();for(int[] b:at){u.set(b[0]+dx,b[1],b[2]+dz,t.at(b[0],b[1],b[2]));to.add(new int[]{b[0]+dx,b[1],b[2]+dz});}return u;}
+  static int one(Town t,int[] c,int order,double f,double pause){Bear d=new Bear(t,Look.blocks(t),Bear.STEP*f);List<Integer> o=new ArrayList<>();for(int i=0;i<d.n;i++)if(Door.in(d,i,c))o.add(i);if(order==1)Collections.reverse(o);if(order>1)Collections.shuffle(o,new Random(order));for(int i:o){if(!d.here[i])continue;d.mine(List.of(i));d.run(pause,d.time+40);}d.run(.5,d.time+60);return d.fell.size();}
+  public static void main(String[] a){
+    if(a[0].equals("far"))for(int dx:new int[]{0,60,100,120,200,1000,3000})for(int w=0;w<2;w++){Town t=Scenes.home(0);List<int[]> to=new ArrayList<>();Town u=move(t,Look.blocks(t),dx,dx,to);try{System.out.println(dx+(w==0?" cut ":" 3 kg ")+Door.lost(u,to,w==0?new int[]{dx,0,dx,dx+16,3,dx+9}:null,w==1?new int[]{dx+4,1,dx+5}:null,3,0,1).size());}catch(Throwable e){System.out.println(dx+" "+e);}}
+    if(a[0].equals("one")){Object[][] all={{"tower half foot",Buildings.tower(),new int[]{0,0,0,6,1,4}},{"rooms brick front",Ref.rooms(Ref.B,Ref.C),new int[]{0,0,0,18,2,5}},{"mixed front",Ref.mixed(),new int[]{0,0,0,12,3,3}},{"home stone left",Scenes.home(2),new int[]{0,0,0,8,3,9}}};
+      IntStream.range(0,all.length).parallel().forEach(i->{Object[] o=all[i];Town t=(Town)o[1];int[] c=(int[])o[2];StringBuilder s=new StringBuilder(o[0]+" of "+Look.blocks(t).size()+": at once "+Door.lost(t,Look.blocks(t),c,null,0,0,1).size()+"; one by one");for(int k=0;k<5;k++)s.append(" "+one(t,c,k,1,.5)+"/"+one(t,c,k,.5,.5));System.out.println(s);});}
+    if(a[0].equals("thread")){List<Ref.S> l=Ref.all();int[] w={0,5,6,11,15,18,21,25};Map<Integer,Set<Long>> one=new HashMap<>();for(int i:w){Ref.S s=l.get(i);one.put(i,Ref.keys(Door.lost(s.t(),Look.blocks(s.t()),s.take(),s.at(),s.kg(),s.g(),1)));}
+      int bad=(int)IntStream.range(0,64).parallel().filter(j->{int i=w[j%8];Ref.S s=l.get(i);return !Ref.keys(Door.lost(s.t(),Look.blocks(s.t()),s.take(),s.at(),s.kg(),s.g(),1)).equals(one.get(i));}).count();System.out.println("64 parallel calls, differ from alone: "+bad);}
+    if(a[0].equals("door")){Town t=Buildings.tower();Town u=new Town();for(int[] b:Look.blocks(t))u.set(b[0],b[1],b[2],t.at(b[0],b[1],b[2]));int f=0;for(int y=0;y<2;y++)for(int x=0;x<=6;x++)for(int z=0;z<=4;z++){if(u.at(x,y,z)==Stuff.AIR)continue;var r=Door.lost(u,Look.blocks(u),new int[]{x,y,z,x,y,z},null,0,0,1);u.set(x,y,z,Stuff.AIR);for(int[] b:r)u.set(b[0],b[1],b[2],Stuff.AIR);f+=r.size();}System.out.println("tower's half foot, block by block through Door: "+f+" fall");}
+    if(a[0].equals("roof")){Stuff w=Stuffs.BOARDS;Town t=new Town().box(0,0,0,0,5,0,w).box(40,0,0,40,5,0,w).box(0,0,40,0,5,40,w).box(40,0,40,40,5,40,w).box(0,6,0,40,6,40,w);for(int[] c:new int[][]{{0,6,0},{1,6,0},{1,6,1},{0,3,0},{20,6,20}})System.out.println(Arrays.toString(c)+" mined: "+Door.lost(t,Look.blocks(t),new int[]{c[0],c[1],c[2],c[0],c[1],c[2]},null,0,0,1).size());}
+  }
+}

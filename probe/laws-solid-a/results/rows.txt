@@ -1,0 +1,2 @@
+air L stone/concrete [3, 1, 10] of 1381: 2 2 4 5 3 6 6 8 8 8 8 8 8 8 73 90 550 205 255 341 381 1340 | over 20 and 10 % back: 4 of 22; greatest leap 69 % of the house at 19.0 kg
+air warehouse [6, 1, 4] of 663: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 582 609 | over 20 and 10 % back: 0 of 22; greatest leap 88 % of the house at 16.0 kg

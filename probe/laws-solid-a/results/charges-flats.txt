@@ -1,0 +1,1 @@
+b10 flats, a room          |  1.0 kg   0.0 % ok, half step off 0 of 4 |  4.0 kg   0.0 % ok, half step off 0 of 4 | 19.0 kg   1.8 % ok, half step off 0 of 152
