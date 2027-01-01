@@ -3,11 +3,11 @@ mast of logs  6 high in the wind: 2682 Pa; by hand, strength and its weight on t
 mast of logs 12 high in the wind: 738 Pa; by hand, strength and its weight on the edge: 579 to 701
 mast of logs 24 high in the wind: 220 Pa; by hand, strength and its weight on the edge: 145 to 206
 mast of logs 48 high in the wind: NaN Pa; by hand, strength and its weight on the edge: 36 to 67
-free wall 17 x 6, across: 2806 Pa on every open face
+free wall 17 x 6, across: 2801 Pa on every open face
 along: NaN Pa on every open face
 with ribs behind, from the front: 10226 Pa on every open face
 from behind: 6216 Pa on every open face
-along: 26816 Pa on every open face
+along: 26809 Pa on every open face
 five storeys pushed by their own mass, bare: 0.45 g
 five storeys pushed by their own mass, stairs of blocks as braces: 0.52 g
 five storeys pushed by their own mass, walls in one bay: 0.64 g

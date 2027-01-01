@@ -1,30 +1,30 @@
 c1 cabin, one block                    0 of   173,   0.0 % (0 to 0) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 48 ms
-c2 cabin, its front                    0 of   173,   0.0 % (0 to 25) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 45 ms
-c3 hall, a corner                      0 of   496,   0.0 % (0 to 10) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 102 ms
-c4 home of wood, one block             0 of   854,   0.0 % (0 to 0) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 280 ms
-c5 home of wood, a room's front        0 of   854,   0.0 % (0 to 35) as expected; half the step: 0 same; before the cut 0 fell; 0.8 s, 318 ms
-c4 home of brick, one block            0 of   854,   0.0 % (0 to 0) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 273 ms
-c5 home of brick, a room's front       0 of   854,   0.0 % (0 to 35) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 241 ms
-c4 home of stone, one block            0 of   854,   0.0 % (0 to 0) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 207 ms
-c5 home of stone, a room's front       0 of   854,   0.0 % (0 to 35) as expected; half the step: 0 same; before the cut 0 fell; 0.8 s, 181 ms
-c6 five storeys, one post              0 of  1120,   0.0 % (0 to 2) as expected; half the step: 0 same; before the cut 0 fell; 0.8 s, 227 ms
-c7 five storeys, a corner's posts      0 of  1120,   0.0 % (0 to 60) as expected; half the step: 0 same; before the cut 0 fell; 2.1 s, 488 ms
-c8 tower, half its foot              989 of  1037,  95.4 % (50 to 100) as expected; half the step: 989 same; before the cut 0 fell; 5.9 s, 954 ms
-c9 tower, one block                    0 of  1037,   0.0 % (0 to 0) as expected; half the step: 0 same; before the cut 0 fell; 0.8 s, 156 ms
-c10 bridge, a pier                   210 of  1047,  20.1 % (15 to 30) as expected; half the step: 210 same; before the cut 0 fell; 2.6 s, 1093 ms
-c11 mast, its middle                  11 of    24,  45.8 % (45 to 50) as expected; half the step: 11 same; before the cut 0 fell; 2.6 s, 19 ms
-c12 barn, a post                       0 of   659,   0.0 % (0 to 10) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 203 ms
-c13 stair, an edge block               0 of    96,   0.0 % (0 to 10) as expected; half the step: 0 same; before the cut 0 fell; 3.4 s, 73 ms
-c13 stair, an edge block behind        0 of    96,   0.0 % (0 to 10) as expected; half the step: 0 same; before the cut 0 fell; 4.4 s, 142 ms
-c13 stair, in its first step           0 of    96,   0.0 % (0 to 10) as expected; half the step: 0 same; before the cut 0 fell; 3.0 s, 155 ms
-c14 stair, a step                     66 of    96,  68.8 % (65 to 80) as expected; half the step: 66 same; before the cut 0 fell; 2.3 s, 40 ms
-c15 plaza, its rim                     0 of   449,   0.0 % (0 to 2) as expected; half the step: 0 same; before the cut 0 fell; 0.8 s, 380 ms
-c16 plaza, beside the post             0 of   449,   0.0 % (0 to 10) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 251 ms
-c17 plaza, the post's foot           448 of   449,  99.8 % (90 to 100) as expected; half the step: 448 same; before the cut 0 fell; 1.9 s, 43 ms
-c18 house in the air, one block        0 of   208,   0.0 % (0 to 1) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 48 ms
-c19 house in the air, cut across      75 of   208,  36.1 % (20 to 50) as expected; half the step: 75 same; before the cut 0 fell; 2.8 s, 154 ms
-c20 arch, its keystones              100 of   310,  32.3 % (20 to 80) as expected; half the step: 100 same; before the cut 0 fell; 2.2 s, 133 ms
-c21 chimney, a side block              0 of   192,   0.0 % (0 to 5) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 44 ms
-c22 chimney, two deep                184 of   192,  95.8 % (80 to 100) as expected; half the step: 184 same; before the cut 0 fell; 5.6 s, 252 ms
-c23 tank, a leg                        0 of   240,   0.0 % (0 to 100) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 378 ms
-c24 row, a party wall                  0 of  1072,   0.0 % (0 to 25) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 194 ms
+c2 cabin, its front                    0 of   173,   0.0 % (0 to 25) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 58 ms
+c3 hall, a corner                      0 of   496,   0.0 % (0 to 10) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 90 ms
+c4 home of wood, one block             0 of   854,   0.0 % (0 to 0) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 273 ms
+c5 home of wood, a room's front        0 of   854,   0.0 % (0 to 35) as expected; half the step: 0 same; before the cut 0 fell; 0.8 s, 164 ms
+c4 home of brick, one block            0 of   854,   0.0 % (0 to 0) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 466 ms
+c5 home of brick, a room's front       0 of   854,   0.0 % (0 to 35) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 179 ms
+c4 home of stone, one block            0 of   854,   0.0 % (0 to 0) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 156 ms
+c5 home of stone, a room's front       0 of   854,   0.0 % (0 to 35) as expected; half the step: 0 same; before the cut 0 fell; 0.8 s, 177 ms
+c6 five storeys, one post              0 of  1120,   0.0 % (0 to 2) as expected; half the step: 0 same; before the cut 0 fell; 0.8 s, 202 ms
+c7 five storeys, a corner's posts      0 of  1120,   0.0 % (0 to 60) as expected; half the step: 0 same; before the cut 0 fell; 2.1 s, 591 ms
+c8 tower, half its foot              989 of  1037,  95.4 % (50 to 100) as expected; half the step: 989 same; before the cut 0 fell; 5.9 s, 853 ms
+c9 tower, one block                    0 of  1037,   0.0 % (0 to 0) as expected; half the step: 0 same; before the cut 0 fell; 0.8 s, 182 ms
+c10 bridge, a pier                   210 of  1047,  20.1 % (15 to 30) as expected; half the step: 210 same; before the cut 0 fell; 2.6 s, 937 ms
+c11 mast, its middle                  11 of    24,  45.8 % (45 to 50) as expected; half the step: 11 same; before the cut 0 fell; 2.6 s, 22 ms
+c12 barn, a post                       0 of   659,   0.0 % (0 to 10) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 133 ms
+c13 stair, an edge block               0 of    96,   0.0 % (0 to 10) as expected; half the step: 0 same; before the cut 0 fell; 3.4 s, 79 ms
+c13 stair, an edge block behind        0 of    96,   0.0 % (0 to 10) as expected; half the step: 0 same; before the cut 0 fell; 4.4 s, 334 ms
+c13 stair, in its first step           0 of    96,   0.0 % (0 to 10) as expected; half the step: 0 same; before the cut 0 fell; 3.0 s, 105 ms
+c14 stair, a step                     66 of    96,  68.8 % (65 to 80) as expected; half the step: 66 same; before the cut 0 fell; 2.3 s, 99 ms
+c15 plaza, its rim                     0 of   449,   0.0 % (0 to 2) as expected; half the step: 0 same; before the cut 0 fell; 0.8 s, 251 ms
+c16 plaza, beside the post             0 of   449,   0.0 % (0 to 10) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 237 ms
+c17 plaza, the post's foot           448 of   449,  99.8 % (90 to 100) as expected; half the step: 448 same; before the cut 0 fell; 1.9 s, 40 ms
+c18 house in the air, one block        0 of   208,   0.0 % (0 to 1) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 49 ms
+c19 house in the air, cut across      75 of   208,  36.1 % (20 to 50) as expected; half the step: 75 same; before the cut 0 fell; 2.8 s, 158 ms
+c20 arch, its keystones              100 of   310,  32.3 % (20 to 80) as expected; half the step: 100 same; before the cut 0 fell; 2.2 s, 168 ms
+c21 chimney, a side block              0 of   192,   0.0 % (0 to 5) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 45 ms
+c22 chimney, two deep                184 of   192,  95.8 % (80 to 100) as expected; half the step: 184 same; before the cut 0 fell; 5.6 s, 290 ms
+c23 tank, a leg                        0 of   240,   0.0 % (0 to 100) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 164 ms
+c24 row, a party wall                  0 of  1072,   0.0 % (0 to 25) as expected; half the step: 0 same; before the cut 0 fell; 0.7 s, 306 ms

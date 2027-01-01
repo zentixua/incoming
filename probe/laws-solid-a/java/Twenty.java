@@ -56,6 +56,7 @@ final class Twenty {
         else {
             List<Blow> l = blows();
             if (a[0].equals("small")) l = l.stream().filter(b -> !b.name.startsWith("b10")).toList();
+            if (a[0].equals("flats")) l = l.stream().filter(b -> b.name.startsWith("b10")).toList();
             List<Blow> k = l;
             List<String> out = IntStream.range(0, 2 * kgs.length * l.size()).boxed().sorted(Comparator.comparing(i -> k.get(i / 2 / kgs.length).name.startsWith("b10") ? 0 : 1)).parallel().map(i -> {
                 Blow b = k.get(i / 2 / kgs.length);

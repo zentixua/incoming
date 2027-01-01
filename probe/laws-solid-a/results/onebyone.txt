@@ -4,12 +4,12 @@ arch, keystone row            10 mined: at once 100 fall; one by one, each asked
 brick slab arm                 4 mined: at once 25 fall; one by one, each asked anew 25; one by one in the same Bear 25
 brick house 9 x 9, concrete roof with 0 layers of stone on it: 2.0 kg: 110 of 128 wall blocks lost, 191 in all; 4.0 kg: 110 of 128 wall blocks lost, 191 in all; 8.0 kg: 110 of 128 wall blocks lost, 191 in all; 
 brick house 9 x 9, concrete roof with 1 layers of stone on it: 2.0 kg: 110 of 128 wall blocks lost, 272 in all; 4.0 kg: 110 of 128 wall blocks lost, 272 in all; 8.0 kg: 118 of 128 wall blocks lost, 280 in all; 
-brick house 9 x 9, concrete roof with 2 layers of stone on it: 2.0 kg: 118 of 128 wall blocks lost, 361 in all; 4.0 kg: 110 of 128 wall blocks lost, 353 in all; 8.0 kg: 118 of 128 wall blocks lost, 361 in all; 
-brick house 9 x 9, concrete roof with 4 layers of stone on it: 2.0 kg: 110 of 128 wall blocks lost, 495 in all; 4.0 kg: 110 of 128 wall blocks lost, 515 in all; 8.0 kg: 118 of 128 wall blocks lost, 523 in all; 
-brick house 9 x 9, concrete roof with 8 layers of stone on it: 2.0 kg: 110 of 128 wall blocks lost, 839 in all; 4.0 kg: 122 of 128 wall blocks lost, 851 in all; 8.0 kg: 112 of 128 wall blocks lost, 841 in all; 
-brick house 9 x 9, concrete roof with 12 layers of stone on it: 2.0 kg: 0 of 128 wall blocks lost, 0 in all; 4.0 kg: 122 of 128 wall blocks lost, 1175 in all; 8.0 kg: 122 of 128 wall blocks lost, 1175 in all; 
+brick house 9 x 9, concrete roof with 2 layers of stone on it: 2.0 kg: 118 of 128 wall blocks lost, 361 in all; 4.0 kg: 110 of 128 wall blocks lost, 353 in all; 8.0 kg: 114 of 128 wall blocks lost, 357 in all; 
+brick house 9 x 9, concrete roof with 4 layers of stone on it: 2.0 kg: 110 of 128 wall blocks lost, 495 in all; 4.0 kg: 110 of 128 wall blocks lost, 515 in all; 8.0 kg: 114 of 128 wall blocks lost, 519 in all; 
+brick house 9 x 9, concrete roof with 8 layers of stone on it: 2.0 kg: 110 of 128 wall blocks lost, 839 in all; 4.0 kg: 120 of 128 wall blocks lost, 849 in all; 8.0 kg: 110 of 128 wall blocks lost, 839 in all; 
+brick house 9 x 9, concrete roof with 12 layers of stone on it: 2.0 kg: 0 of 128 wall blocks lost, 0 in all; 4.0 kg: 122 of 128 wall blocks lost, 1175 in all; 8.0 kg: 120 of 128 wall blocks lost, 1173 in all; 
 brick balcony 4 out with 0 rows of stone on its rim: bears 13810 N more on every block
-brick balcony 4 out with 1 rows of stone on its rim: bears 19310 N more on every block
+brick balcony 4 out with 1 rows of stone on its rim: bears 19250 N more on every block
 brick balcony 4 out with 2 rows of stone on its rim: bears 24410 N more on every block
 brick balcony 4 out with 4 rows of stone on its rim: bears 33710 N more on every block
-brick balcony 4 out with 8 rows of stone on its rim: bears 54210 N more on every block
+brick balcony 4 out with 8 rows of stone on its rim: bears 54130 N more on every block

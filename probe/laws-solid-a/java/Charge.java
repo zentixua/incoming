@@ -63,7 +63,7 @@ final class Charge {
             int x = d.x[i] + D[k][0], y = d.y[i] + D[k][1], z = d.z[i] + D[k][2];
             if (t.at(x, y, z).solid() || y < 0) continue;
             double dx = x - c[0], dy = y - c[1], dz = z - c[2], r = Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), p = wave.peak(r) * front.share(x - c[0], y - c[1], z - c[2], false), im = wave.impulse(r) * front.share(x - c[0], y - c[1], z - c[2], true);
-            if (p < 100) continue;
+            if (p < 100 || im < p * 1e-6) continue;
             double cos = Math.max(0, -(dx * D[k][0] + dy * D[k][1] + dz * D[k][2]) / r);
             peak[6 * i + k] = Math.rint(Break.onFace(p, cos));
             lasts[6 * i + k] = Math.rint(im / p * 1e6) / 1e6;
