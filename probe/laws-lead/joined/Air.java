@@ -175,7 +175,8 @@ public class Air {
         air[i(x, y, z)] = there[i(x, y, z)] = 1;
         if (rooms != null) rooms.opens(x, y, z);
         for (int k = 0; k < 3; k++) { joins(k, x, y, z); joins(k, x - (k == X ? 1 : 0), y - (k == Y ? 1 : 0), z - (k == Z ? 1 : 0)); }
-        for (int a = Math.max(0, x - 1); a <= Math.min(nx - 1, x + 1); a++) for (int b = Math.max(0, y - 1); b <= Math.min(ny - 1, y + 1); b++) for (int c = Math.max(0, z - 1); c <= Math.min(nz - 1, z + 1); c++) for (int k = 0; k < 3; k++) draws(k, a, b, c);
+// its own faces, and those it was an edge of
+        for (int k = 0; k < 3; k++) { draws(k, x, y, z); draws(k, x - (k == X ? 1 : 0), y - (k == Y ? 1 : 0), z - (k == Z ? 1 : 0)); edged(k, x, y, z); }
         for (int q = 0; q < 7; q++) { int a = x + (q == 1 ? 1 : q == 2 ? -1 : 0), b = y + (q == 3 ? 1 : q == 4 ? -1 : 0), c = z + (q == 5 ? 1 : q == 6 ? -1 : 0); if (!sky(a, b, c)) leads(a, b, c); }
     }
     private void joins(int k, int x, int y, int z) {
@@ -236,7 +237,9 @@ public class Air {
     }
     public double over(int i) { return i < 0 ? 0 : rooms != null ? rooms.over(i) : G1 * e[i]; }
     /** The same at many blocks; by {@link #over(int)}, for who shares his air answers there himself. */
-    void over(int n, int[] at, double[] to) { for (int q = 0; q < n; q++) to[q] = over(at[q]); }
+    void over(int n, int[] at, double[] to) { if (getClass() != Air.class) for (int q = 0; q < n; q++) to[q] = over(at[q]); else if (rooms != null) rooms.over(n, at, to); else presses(n, at, e, to); }
+    /** The first block is of the rim and has nothing: it stands for what is no air of ours. */
+    private static void presses(int n, int[] at, float[] e, double[] to) { for (int q = 0; q < n; q++) to[q] = G1 * e[Math.max(at[q], 0)]; }
     /** What the air has over the open air's, with its motion and what has gone out, J. */
     double energy() { double s = outEnergy; for (float[] v : gone) for (float o : v) s += o; if (rooms != null) return s + rooms.energy(); for (int i = 0; i < all; i++) s += e[i] + motion[i]; return s; }
 

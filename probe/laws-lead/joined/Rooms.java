@@ -92,7 +92,7 @@ final class Rooms {
     private int i(int x, int y, int z) { return air.i(x, y, z); }
 
     double over(int i) { int r = of[i]; return r == 0 ? 0 : G1 * e[r] * one[r]; }
-    void over(int n, int[] at, double[] to) { for (int q = 0; q < n; q++) { int i = at[q], r = i < 0 ? 0 : of[i]; to[q] = G1 * e[r] * one[r]; } }
+    void over(int n, int[] at, double[] to) { for (int q = 0; q < n; q++) { int i = at[q], r = i < 0 ? 0 : of[i]; to[q] = r == 0 ? 0 : G1 * e[r] * one[r]; } }
     double has(int i) { int r = of[i]; return r == 0 ? 0 : e[r] * one[r] + E0; }
     void pays(int i, double j) { int r = of[i]; j = grain(j, JOULE); if (r > 0) e[r] -= j; else gone -= j; }
     void gives(int i, double j, double kg) { int r = of[i]; j = grain(j, JOULE); kg = grain(kg, KILO); if (r > 0) { e[r] += j; mass[r] += kg; } else gone += j; }

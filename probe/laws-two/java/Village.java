@@ -112,7 +112,17 @@ final class Village {
         Map<Many.Charge, Integer> reach = new HashMap<>();
         Many.Common common = new Many.Common() {
             public Cells land() { return land; }
-            public OneFront front(Many.Charge q) { FutureTask<OneFront> mine = new FutureTask<>(() -> new Lie(land, q, (x, y, z) -> soil.getOrDefault(Town.key(x, y, z), -1)).front(q.kg(), reach.get(q), b0[3], b0[5])), f = fronts.putIfAbsent(q, mine); if (f == null) { mine.run(); f = mine; } try { return f.get(); } catch (Exception e) { throw new IllegalStateException(e); } }
+            public OneFront front(Many.Charge q) { FutureTask<OneFront> mine = new FutureTask<>(() -> new Lie(land, q, (x, y, z) -> soil.getOrDefault(Town.key(x, y, z), -1)).front(q.kg(), reach.get(q), b0[3], b0[5], tops())), f = fronts.putIfAbsent(q, mine); if (f == null) { mine.run(); f = mine; } try { return f.get(); } catch (Exception e) { throw new IllegalStateException(e); } }
+            private Cells of;
+            private Lie.Tops is;
+            private synchronized Lie.Tops tops() {
+                if (of == land) return is;
+                int[] b = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, b0[3]};
+                reach.forEach((q, r) -> { b[0] = Math.min(b[0], q.x() - r - 1); b[1] = Math.min(b[1], q.z() - r - 1); b[2] = Math.max(b[2], q.x() + r + 1); b[3] = Math.max(b[3], q.z() + r + 1); b[4] = Math.max(b[4], q.y() + r); });
+                of = land;
+                // charges a great way apart have little land in common
+                return is = (b[2] - b[0] + 1L) * (b[3] - b[1] + 1L) > 1 << 22 ? null : new Lie.Tops(land, b[0], b[1], b[2], b[3], b[4]);
+            }
         };
         many = IntStream.range(0, s.size()).parallel().mapToObj(i -> { Many m = new Many(read, s.get(i), events.get(i).all, events.get(i).gas, fine, Blown.NEAR, first); m.common = common; m.spans = events.get(i).spans; return m; }).toList();
         for (int i = 0; i < many.size(); i++) for (Many.Charge q : events.get(i).all) reach.merge(q, many.get(i).reach(q), Math::max);

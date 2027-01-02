@@ -28,13 +28,33 @@ final class Lie {
     private boolean near(int x, int y, int z) { return raw(t, wet, x, y, z) && wide(t, wet, x, y, z); }
     private boolean is(int x, int y, int z) { if (y < 0) return true; if (!raw(t, wet, x, y, z)) return false; int i = listed.is(x, y, z); return i >= 0 ? i == 1 : wide(t, wet, x, y, z); }
 
+    /** The highest block or water of every column under a height, looked for once for all the charges over one land. Any thread. */
+    static final class Tops {
+        private final Cells t;
+        private final int x0, z0, w, d, from;
+        private final int[] is;
+        Tops(Cells t, int x0, int z0, int x1, int z1, int from) { this.t = t; this.x0 = x0; this.z0 = z0; w = x1 - x0 + 1; d = z1 - z0 + 1; this.from = from; is = new int[w * d]; }
+        /** -1: nothing over the ground. */
+        int at(int x, int z) {
+            int k = (x - x0) * d + z - z0, v = is[k];
+            if (v != 0) return v - 2;
+            int y = from;
+            while (y > -1) { Stuff q = t.at(x, y, z); if (q.solid() || water(q)) break; y--; }
+            is[k] = y + 2;
+            return y;
+        }
+        boolean has(int x, int z, int reach, int y) { return x - reach >= x0 && z - reach >= z0 && x + reach < x0 + w && z + reach < z0 + d && y <= from; }
+    }
+    OneFront front(double kg, int reach, int roof, int lowest) { return front(kg, reach, roof, lowest, null); }
     /** roof and lowest: of all that is listed. */
-    OneFront front(double kg, int reach, int roof, int lowest) {
+    OneFront front(double kg, int reach, int roof, int lowest, Tops known) {
         int side = 2 * reach + 3;
         int[] tops = new int[side * side];
         int lo = Math.min(cy, lowest), hi = roof;
+        boolean share = known != null && !wet && known.has(cx, cz, reach + 1, Math.max(roof, cy + reach));
         for (int a = -reach - 1, k = 0; a <= reach + 1; a++) for (int b = -reach - 1; b <= reach + 1; b++, k++) {
             int y = Math.max(roof, cy + reach), least = Math.max(-1, cy - reach);
+            if (share) { int h = known.at(cx + a, cz + b); if (h <= y) y = Math.max(h, least); }
             while (y > least) { Stuff q = t.at(cx + a, y, cz + b); if (q.solid() || !wet && water(q)) break; y--; }
             tops[k] = y;
             lo = Math.min(lo, y + 1);

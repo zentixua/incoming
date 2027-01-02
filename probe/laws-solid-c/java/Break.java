@@ -141,6 +141,18 @@ public final class Break {
         private boolean empty, firm, plate;
         private double weak, mass, limit, resist, moment, stays, held, middle, drain, was;
         private Plate(Stuff s, int way) { this.s = s; this.way = way; }
+        /** Pa s: a push of less has not used up four tenths of what it can bend, whatever its peak, by the least it can resist with. */
+        double light;
+        private double light() { return empty || firm || s.form() == Form.FIRM ? Double.MAX_VALUE : .63 * Math.sqrt(2 * MOVING * mass * (plate ? Math.min(resist(this, 0), resist(this, 1)) : resist) * limit * (1 - was)); }
+        /** Pa it bears however long that presses, to a hundredth. */
+        double bears() {
+            double lo = 1, hi = 1e9;
+            // by far the most of what is asked is plainly more or less than the least it holds with
+            while (hi > 1.01 * lo) { double m = Math.sqrt(lo * hi); if (m > 1.01 * least || m > least && breaks(press(m, 1e9))) hi = m; else lo = m; }
+            return hi;
+        }
+        /** It has been bent so far since it was measured, and all round it stands as it did. */
+        void bent(double strain) { was = Math.min(.98, clamp(strain)); light = light(); }
         /** The answer of {@link Break#press}. */
         long press(double peak, double impulse) { return empty ? pack(false, 0, 1, 1, 0) : ask(this, peak, impulse, 1, true); }
 
@@ -162,6 +174,7 @@ public final class Break {
         boolean never = m.empty || m.s.form() == Form.FIRM;
         if (!never) measure(cells, x, y, z, m);
         m.least = never || m.firm ? Double.MAX_VALUE : m.plate ? resist(m, 1) : m.resist;
+        m.light = m.light();
         return m;
     }
     private static void measure(Cells cells, int x, int y, int z, Plate m) {

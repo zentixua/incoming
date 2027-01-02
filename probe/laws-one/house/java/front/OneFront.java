@@ -286,6 +286,8 @@ public final class OneFront {
             keptLate = new short[n];
             keptOpen = new short[n];
             for (int i = 0; i < n; i++) if (done[i] != 0 && open[i] > 0) {
+                // all of the open wave, as most of it is
+                if (open[i] == 1 && peak[i] == 1 && late[i] == 1) { kept[i] = keptLate[i] = keptOpen[i] = (short) 65535; continue; }
                 kept[i] = (short) near(65535 * Math.min(1, root(peak[i] / open[i], false)));
                 keptLate[i] = (short) near(65535 * Math.min(1, root(late[i] / open[i], true)));
                 keptOpen[i] = (short) Math.max(1, near(65535 * open[i]));
@@ -651,6 +653,9 @@ public final class OneFront {
             for (int j = n - 1; j >= 0; j--) if (ringA[j] > 0) ringU[j] = diag[j] = up[j] > 0 ? diag[j] + up[j] * diag[j + 1] : diag[j];
         }
 
+        private int[] floor = new int[0];
+        private float[] part = new float[0];
+
         private int stride(int axis) {
             return axis == 0 ? sx : axis == 1 ? sy : sz;
         }
@@ -691,41 +696,52 @@ public final class OneFront {
             double t = (m - 1) / (double) m;
             boolean even = true;
             float first = Float.NaN;
-            int known = 0;
-            for (int j = c0, q = 0; j <= c1; j++) for (int i = b0; i <= b1; i++, q++) {
-                int o = at[q] = base + i * sb + j * sc;
-                if (done[o] == 1) {
-                    a[q] = open[o];
-                    v[q] = a[q] > 0 ? peak[o] / a[q] : 0;
-                    w[q] = a[q] > 0 ? late[o] / a[q] : 0;
-                    known++;
-                } else {
-                    double qb = i * t, qc = j * t;
-                    int ib = (int) Math.floor(qb), ic = (int) Math.floor(qc);
-                    float fb = (float) (qb - ib), fc = (float) (qc - ic), p = 0, l = 0, face = 0;
-                    int u = o - sign * sa + (ib - i) * sb + (ic - j) * sc;
-                    for (int k = 0; k < 4; k++) {
-                        float g = ((k & 1) == 0 ? 1 - fb : fb) * ((k & 2) == 0 ? 1 - fc : fc);
-                        if (g <= 0) continue;
-                        int jb = ib + (k & 1), jc = ic + (k >> 1);
-                        if (jb < low(b) || jb > high(b) || jc < low(c) || jc > high(c)) continue;
-                        int e = u + (k & 1) * sb + (k >> 1) * sc;
-                        p += g * peak[e];
-                        l += g * late[e];
-                        face += g * open[e];
+            int known = 0, lb = low(b), hb = high(b), lc = low(c), hc = high(c);
+            // along a column the places before are the same for every column
+            if (floor.length < nb) { floor = new int[nb]; part = new float[nb]; }
+            for (int i = b0; i <= b1; i++) { double qb = i * t; int ib = (int) Math.floor(qb); floor[i - b0] = ib; part[i - b0] = (float) (qb - ib); }
+            for (int j = c0, q = 0; j <= c1; j++) {
+                double qc = j * t;
+                int ic = (int) Math.floor(qc);
+                float fc = (float) (qc - ic), ec = 1 - fc;
+                boolean c0in = ec > 0 && ic >= lc && ic <= hc, c1in = fc > 0 && ic + 1 >= lc && ic + 1 <= hc;
+                for (int i = b0; i <= b1; i++, q++) {
+                    int o = at[q] = base + i * sb + j * sc;
+                    if (done[o] == 1) {
+                        a[q] = open[o];
+                        v[q] = a[q] > 0 ? peak[o] / a[q] : 0;
+                        w[q] = a[q] > 0 ? late[o] / a[q] : 0;
+                        known++;
+                    } else {
+                        int x = axis == 0 ? sign * m : c == 0 ? j : i, y = axis == 1 ? sign * m : i, z = axis == 2 ? sign * m : axis == 0 ? j : i;
+                        if (what != null) {
+                            Stuff k = what[o];
+                            // what comes to a block that stands is asked of what lies before it
+                            if ((k == null ? stuff(o, x, y, z) : k).solid()) { a[q] = v[q] = w[q] = 0; continue; }
+                            a[q] = 1;
+                        } else { solid(x, y, z, axis); a[q] = (float) (1 - fill[0]); }
+                        int ib = floor[i - b0];
+                        float fb = part[i - b0], eb = 1 - fb, p = 0, l = 0, face = 0;
+                        int u = o - sign * sa + (ib - i) * sb + (ic - j) * sc;
+                        boolean b0in = eb > 0 && ib >= lb && ib <= hb, b1in = fb > 0 && ib + 1 >= lb && ib + 1 <= hb;
+                        if (c0in) {
+                            if (b0in) { float g = eb * ec; p += g * peak[u]; l += g * late[u]; face += g * open[u]; }
+                            if (b1in) { float g = fb * ec; int e = u + sb; p += g * peak[e]; l += g * late[e]; face += g * open[e]; }
+                        }
+                        if (c1in) {
+                            if (b0in) { float g = eb * fc; int e = u + sc; p += g * peak[e]; l += g * late[e]; face += g * open[e]; }
+                            if (b1in) { float g = fb * fc; int e = u + sb + sc; p += g * peak[e]; l += g * late[e]; face += g * open[e]; }
+                        }
+                        // what was open and is so still is lit as before; what opens behind something is lit by what came past it
+                        float over = Math.max(Math.max(a[q], face), 1e-6f);
+                        v[q] = p / over;
+                        w[q] = l / over;
+                        // a large cell that is shut keeps in v what came to it straight
                     }
-                    int x = axis == 0 ? sign * m : c == 0 ? j : i, y = axis == 1 ? sign * m : i, z = axis == 2 ? sign * m : axis == 0 ? j : i;
-                    solid(x, y, z, axis);
-                    a[q] = (float) (1 - fill[0]);
-                    // what was open and is so still is lit as before; what opens behind something is lit by what came past it
-                    float over = Math.max(Math.max(a[q], face), 1e-6f);
-                    v[q] = p / over;
-                    w[q] = l / over;
-                    // a solid cell keeps in v what came to it straight
-                }
-                if (a[q] > 0) {
-                    if (first != first) first = v[q];
-                    else if (Math.abs(v[q] - first) > 1e-4f) even = false;
+                    if (a[q] > 0) {
+                        if (first != first) first = v[q];
+                        else if (Math.abs(v[q] - first) > 1e-4f) even = false;
+                    }
                 }
             }
             worked += nb * nc - known;

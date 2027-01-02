@@ -78,7 +78,7 @@ final class Stand {
     Stand(Stand o) {
         cells = o.cells; n = o.n; x = o.x; y = o.y; z = o.z; stuff = o.stuff; x0 = o.x0; y0 = o.y0; z0 = o.z0; w = o.w; h = o.h; d = o.d; dz = o.dz; dy = o.dy; grid = o.grid; cell = o.cell;
         placed = o.placed; beside = o.beside; based = o.based; held = o.held; slight = o.slight; loose = o.loose; crown = o.crown; rests = o.rests; earth = o.earth; ground = o.ground; kg = o.kg; cm = o.cm; pull = o.pull; crush = o.crush; cost = o.cost; load = o.load;
-        edges = o.edges; paths = o.paths; joints = o.joints; hung = o.hung; anchor = o.anchor; floats = o.floats; first = o.first; order = o.order; spanned = o.spanned; leant = o.leant; pressed = o.pressed; spare = o.spare; bore = o.bore; judged = o.judged; proven = o.proven;
+        edges = o.edges; paths = o.paths; known = o.known; joints = o.joints; hung = o.hung; anchor = o.anchor; floats = o.floats; first = o.first; order = o.order; spanned = o.spanned; leant = o.leant; pressed = o.pressed; spare = o.spare; bore = o.bore; judged = o.judged; proven = o.proven;
         System.arraycopy(o.stood, 0, stood, 0, stood.length);
         here = new boolean[n]; Arrays.fill(here, true);
         fell = new boolean[n];
@@ -158,7 +158,12 @@ final class Stand {
         stood[4] = ways(4);
         // what stands and no way leads to, a roof that touches a door along one edge, is held by its place
         for (int i = 0; i < n; i++) placed[i] = stood[4][i] >= FAR;
+        boolean plain = floats == 0;
+        for (int i = 0; i < n && plain; i++) plain = !stuff[i].natural();
+        writes = plain;
+        if (plain) known = new Known[5];
         for (int k = 0; k < 5; k++) stood[k] = ways(k);
+        writes = false;
         spanned = new boolean[n];
         for (int i = 0; i < n; i++) spanned[i] = spans(stood, i);
         leant = new float[n];
@@ -197,6 +202,7 @@ final class Stand {
         }
         costs();
         paths = new Paths[5];
+        known = null;
         joints = null;
     }
     /** How each foot bore the usual wind as it was found, by way. */
@@ -345,6 +351,7 @@ final class Stand {
      * lies in that quarter counts.
      */
     private int[] ways(int from) {
+        if (known != null && known[from] != null) return again(from, here == goes && latest[from] != null ? latest[from] : known[from]);
         boolean all = from == 4;
         // for the quarters twice: for who may still step across, and for who has
         int[] way = new int[all ? n : 2 * n];
@@ -360,6 +367,8 @@ final class Stand {
         Paths p = paths[from] == null ? paths[from] = new Paths(from) : paths[from];
         int[] begin = p.begin, to = p.to, costs = p.cost, by = p.by, or = p.or;
         byte[] how = p.how;
+        // as it was found: who has its way from whom, and in what order
+        Known was = writes ? new Known(way.length) : null;
         int empty = 0;
         for (int at = 0; empty < ROUND; at++) {
             int b = at & ROUND - 1;
@@ -372,22 +381,126 @@ final class Stand {
                 int e = head[b], label = who[e], i = label >= n ? label - n : label, across = label - i, l = len[e];
                 head[b] = link[e];
                 if (l != way[label]) continue;
+                if (was != null) was.comes(label);
                 boolean inland = land != null && land[i];
                 for (int k = begin[i], end = begin[i + 1]; k < end; k++) {
                     int h = how[k], j = to[k];
                     if (!here[j] || across > 0 && (h & STRAIGHT) != 0) continue;
                     if (h > STRAIGHT && ((h & BESIDE) != 0 && !(by[k] >= 0 && here[by[k]] || or[k] >= 0 && here[or[k]]) || (h & SOIL) != 0 && inland && land[j])) continue;
                     int q = (h & 3) == 0 ? j : (h & 3) == 1 ? j + n : j + across, m = l + costs[k];
-                    if (m < way[q]) put(way, q, m);
+                    if (m < way[q]) { put(way, q, m); if (was != null) { was.by[q] = label; was.step[q] = k; } }
                 }
             }
         }
-        if (!all) {
-            for (int i = 0; i < n; i++) way[i] = Math.min(way[i], way[i + n]);
-            way = Arrays.copyOf(way, n);
-        }
-        return way;
+        if (was != null) { was.way = way.clone(); was.sorts(); known[from] = was; }
+        return nearer(way, all);
     }
+    private int[] nearer(int[] way, boolean all) {
+        if (all) return way;
+        for (int i = 0; i < n; i++) way[i] = Math.min(way[i], way[i + n]);
+        return Arrays.copyOf(way, n);
+    }
+
+    /** The ways of a building as it was found, each with the one before it. Null where land is listed or things float: there what holds can change with what goes. */
+    private static final class Known {
+        int[] by, step, order;
+        int many;
+        int[] way;
+        Known(int n) { by = new int[n]; step = new int[n]; order = new int[n]; Arrays.fill(by, -1); }
+        Known() {}
+        void comes(int q) { if (many == order.length) order = Arrays.copyOf(order, 2 * many); order[many++] = q; }
+        /** Every one once and by its way, whoever has it from another after that one. A step longer than the buckets go round is looked at too early, and who was reached by it comes again. */
+        void sorts() {
+            int[] last = new int[by.length];
+            boolean even = true;
+            for (int a = 0; a < many; a++) { even &= last[order[a]] == 0 && (a == 0 || way[order[a]] >= way[order[a - 1]]); last[order[a]] = a + 1; }
+            if (even) return;
+            long[] l = new long[many];
+            int m = 0;
+            for (int a = 0; a < many; a++) if (last[order[a]] == a + 1) l[m++] = (long) way[order[a]] << 32 | a;
+            Arrays.sort(l, 0, m);
+            int[] to = new int[by.length];
+            for (int a = 0; a < m; a++) to[a] = order[(int) l[a]];
+            order = to; many = m;
+        }
+    }
+    /** The same as last asked, while only more has gone since ({@link #goes}: of whom). */
+    private final Known[] latest = new Known[5];
+    private boolean[] goes;
+    private Known[] known;
+    private boolean writes;
+    /** The same numbers as from the beginning: what goes only makes ways longer, so whoever's own way stands as it was found has it still, and only the others are asked, from those round them. */
+    private int[] again(int from, Known was) {
+        boolean all = from == 4;
+        Paths p = paths[from];
+        int[] begin = p.begin, to = p.to, costs = p.cost, by = p.by, or = p.or;
+        byte[] how = p.how;
+        int[] way = new int[was.by.length], lost = new int[way.length];
+        int many = 0, gone = 0;
+        Arrays.fill(way, FAR);
+        for (int a = 0; a < was.many; a++) {
+            int q = was.order[a], i = q >= n ? q - n : q, b = was.by[q];
+            if (!here[i]) { gone++; continue; }
+            if (b >= 0) {
+                int k = was.step[q];
+                if (way[b] >= FAR || (how[k] & BESIDE) != 0 && !(by[k] >= 0 && here[by[k]] || or[k] >= 0 && here[or[k]])) { lost[many++] = q; continue; }
+            }
+            way[q] = was.way[q];
+        }
+        if (here != goes) { goes = here; Arrays.fill(latest, null); }
+        if (many == 0 && gone == 0) { latest[from] = was; return nearer(way, all); }
+        Known is = latest[from] = new Known();
+        is.by = was.by.clone(); is.step = was.step.clone(); is.order = new int[way.length]; is.way = way;
+        if (many == 0) {
+            for (int a = 0; a < was.many; a++) { int q = was.order[a]; if (way[q] < FAR) is.comes(q); }
+            return nearer(way.clone(), all);
+        }
+        for (int a = 0; a < many; a++) is.by[lost[a]] = -1;
+        int kept = 0;
+        boolean[] near = new boolean[way.length], lostNow = new boolean[way.length];
+        for (int a = 0; a < many; a++) lostNow[lost[a]] = true;
+        int no = all ? 0 : SX[from], nz = all ? 0 : SZ[from];
+        Arrays.fill(head, -1);
+        entries = 0;
+        int taken = 0, next = 0;
+        int[][] back = p.back();
+        for (int a = 0; a < many; a++) {
+            int q = lost[a], j = q >= n ? q - n : q;
+            for (int k = back[0][j]; k < back[0][j + 1]; k++) { int i = back[1][k]; near[i] = true; if (!all) near[i + n] = true; }
+        }
+        // those beside land have that way left, all in one window of the buckets
+        for (int a = 0; a < many; a++) { int i = lost[a]; if (i < n && beside[i] != 0) for (int k = 0; k < 4; k++) if ((beside[i] >> k & 1) != 0 && (all || SX[k] * no + SZ[k] * nz < 0)) { int l = step(i, k); if (l < way[i]) put(way, i, l); } }
+        for (int at = 0; ; at++) {
+            while (next < was.many && !seeds(was.order[next], near, lostNow, way)) next++;
+            if (taken == entries) { if (next == was.many) break; at = was.way[was.order[next]]; }
+            for (; next < was.many && was.way[was.order[next]] <= at; next++) { int q = was.order[next]; if (seeds(q, near, lostNow, way)) put(way, q, way[q]); }
+            int b = at & ROUND - 1;
+            while (head[b] >= 0) {
+                int e = head[b], label = who[e], i = label >= n ? label - n : label, across = label - i, l = len[e];
+                head[b] = link[e];
+                taken++;
+                if (l != way[label]) continue;
+                // in the order they are come to: those that kept their way, and among them the others
+                if (lostNow[label]) {
+                    for (; kept < was.many && was.way[was.order[kept]] <= l; kept++) { int q = was.order[kept]; if (way[q] < FAR && !lostNow[q]) is.comes(q); }
+                    is.comes(label);
+                }
+                for (int k = begin[i], end = begin[i + 1]; k < end; k++) {
+                    int h = how[k], j = to[k];
+                    if (!here[j] || across > 0 && (h & STRAIGHT) != 0) continue;
+                    if ((h & BESIDE) != 0 && !(by[k] >= 0 && here[by[k]] || or[k] >= 0 && here[or[k]])) continue;
+                    int q = (h & 3) == 0 ? j : (h & 3) == 1 ? j + n : j + across, m = l + costs[k];
+                    if (m < way[q]) { put(way, q, m); is.by[q] = label; is.step[q] = k; }
+                }
+            }
+        }
+        for (; kept < was.many; kept++) { int q = was.order[kept]; if (way[q] < FAR && !lostNow[q]) is.comes(q); }
+        is.sorts();
+        return nearer(way.clone(), all);
+    }
+
+    /** Who stands round a lost one and has its own way still. */
+    private static boolean seeds(int q, boolean[] near, boolean[] lost, int[] way) { return near[q] && !lost[q] && way[q] < FAR; }
 
     /** Of a step: where it leads, to who may still step across (0), to who has (1), or as it was (2); only for who may still; only beside a block that is there; not from land to land. */
     private static final int STRAIGHT = 4, BESIDE = 8, SOIL = 16;
@@ -430,6 +543,16 @@ final class Stand {
                 }
             }
             begin[n] = many;
+        }
+        private int[][] back;
+        /** Who has a step to each block. */
+        int[][] back() {
+            if (back != null) return back;
+            int[] first = new int[n + 2], of = new int[many];
+            for (int k = 0; k < many; k++) first[to[k] + 2]++;
+            for (int j = 2; j < n + 2; j++) first[j] += first[j - 1];
+            for (int i = 0; i < n; i++) for (int k = begin[i]; k < begin[i + 1]; k++) of[first[to[k] + 1]++] = i;
+            return back = new int[][]{first, of};
         }
         private void goes(int i, int j, int l, int kind, int p, int q) {
             // leaves hold no wall, but a lamp; a fence holds another, and dearly what nothing else does
@@ -729,7 +852,7 @@ final class Stand {
                     }
                 }
                 // no face of it bears anything, so no reserve makes it bear: soil under a floor with air round it. Its place holds it as it was found, as what hangs in the air
-                if (bears < 1) { for (int k = 0; k < t; k++) placed[q[k]] = true; continue; }
+                if (bears < 1) { for (int k = 0; k < t; k++) placed[q[k]] = true; known = null; continue; }
                 double more = Math.min(1e6, Math.max(1.02, 1.001 * load / Math.max(1, bears)));
                 for (int k = 0; k < t; k++) {
                     int i = q[k];
@@ -1301,6 +1424,7 @@ final class Stand {
     /** Nothing as found counts as proven: each thing bears what its stuff and shape bear, from the first look on. For a world whose mod wants building judged; {@link #settle} then says what cannot stand at all. */
     void judge() {
         Arrays.fill(placed, false);
+        known = null;
         judged = true;
         for (int[] k : stood) Arrays.fill(k, 0);
         Arrays.fill(spanned, false);
