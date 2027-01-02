@@ -293,4 +293,45 @@ class CoreTest {
         assertTrue(g.history.keySet().stream().noneMatch(k -> k.contains(" 40 ") && !k.contains("LAY")), () -> "" + g.history);
         assertTrue(Runs.end(g).whole(), () -> "" + Runs.end(g).count());
     }
+
+    /** Two huts 320 blocks apart with a charge in each, the second a tick later: the second's answer does not wait for the first's, though nobody has read the land between them. When a player builds beside the first, what it reaches is not known any more and all wait as they have to; either way the same comes out. */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void whatIsFarAwayDoesNotWait(boolean builds) throws Exception {
+        Scene s = new Scene("far");
+        for (int x : new int[]{0, 320}) { s.land(x - 128, -128, x + 128, 128); s.house(x, 0, 7, 7, 1, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS); }
+        s.burst(3, 0, 3, 0, 3, 8);
+        s.burst(4, 0, 323, 0, 3, 7);
+        if (builds) for (int x = 7; x < 20; x++) s.change(8, x, 3, 3, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        s.until = 40;
+        List<String> ends = new ArrayList<>();
+        for (boolean holds : new boolean[]{false, true}) {
+            var second = new java.util.concurrent.CountDownLatch(holds ? 1 : 0);
+            boolean[] came = {false};
+            ua.zentix.laws.seam.Solvers by = ua.zentix.destruction.law.Doors.with(new ua.zentix.laws.plain.PlainFacts());
+            ua.zentix.laws.seam.Front front = by.front();
+            double first = by.facts().substance("tnt").curve(8).peak(10);
+            // the first's front is in work for as long as the second needs for all
+            Laws l = new Watched(new ua.zentix.laws.run.Run(by.front(new ua.zentix.laws.seam.Front() {
+                @Override public int reach(Curve c) { return front.reach(c); }
+                @Override public double arrives(Curve c, double r) { return front.arrives(c, r); }
+                @Override public Field run(Land land, int x, int y, int z, Curve c) {
+                    if (c.peak(10) == first) try { came[0] = second.await(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                    return front.run(land, x, y, z, c);
+                }
+            }), 0, Scene.HIGH, new ua.zentix.laws.run.Answers(), true), q -> { }, q -> { if (!q.writes.isEmpty() && At.x(q.writes.getFirst().at()) > 300) second.countDown(); });
+            Engine e = new Engine(l);
+            e.late = true;
+            Game g = new Game(s, new Game.Ways(1, -1, -1, 0, 0, 1 << 30, false), l, e, new Drive());
+            boolean[] over = {false};
+            List<Thread> t = new ArrayList<>();
+            for (int k = 0; k < 2; k++) t.add(Thread.ofPlatform().start(() -> { try { while (!over[0]) if (!e.work()) e.rest(1); } catch (InterruptedException x) { Thread.currentThread().interrupt(); } }));
+            while (e.world() < 30 || !e.written()) { g.tick(); g.serve(); Thread.sleep(1); }
+            over[0] = true;
+            for (Thread x : t) x.join();
+            assertTrue(builds || came[0], "the second has waited for the first");
+            ends.add(g.end());
+        }
+        assertEquals(ends.get(0), ends.get(1));
+    }
 }

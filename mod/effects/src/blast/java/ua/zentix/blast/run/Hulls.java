@@ -1,6 +1,5 @@
 package ua.zentix.blast.run;
 
-import dev.ryanhcode.sable.companion.SubLevelAccess;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -12,7 +11,6 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.api.BlockWindow;
-import ua.zentix.base.api.Craft;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stream;
 import ua.zentix.destruction.law.Stuff;
@@ -40,13 +38,9 @@ final class Hulls {
     /** Server thread; the shots are read on any. */
     static Hulls near(ServerLevel level, Vec3 at, double reach) {
         Hulls h = new Hulls();
-        if (!Craft.mayHaveCraftNear(level, at, reach)) return h;
-        for (SubLevelAccess sub : Craft.near(level, at, reach)) {
-            UUID id = Craft.uniqueId(sub);
-            BoundingBox box = Craft.plotBox(sub);
-            if (id == null || box == null) continue;
-            Vec3 to = Craft.toPlot(sub, at);
-            h.all.add(new Hull(id, BlockWindow.shot(level, box), box, sub.boundingBox().toMojang(), at, to, Craft.toPlot(sub, at.add(1, 0, 0)).subtract(to), Craft.toPlot(sub, at.add(0, 1, 0)).subtract(to), Craft.toPlot(sub, at.add(0, 0, 1)).subtract(to)));
+        for (Body body : Bursts.on ? Body.near(level, at, reach) : Body.Flying.near(level, at, reach)) {
+            Vec3 to = body.own(at);
+            h.all.add(new Hull(body.id(), body.window(level), body.box(), body.bounds(), at, to, body.own(at.add(1, 0, 0)).subtract(to), body.own(at.add(0, 1, 0)).subtract(to), body.own(at.add(0, 0, 1)).subtract(to)));
         }
         return h;
     }
