@@ -18,9 +18,14 @@ import ua.zentix.base.api.Material;
  * @param natural ground may be made of it ({@link Frame.Ground})
  * @param rubble share of its blocks that stay as rubble: thickness times bulking
  * @param hold its numbers in the support law
+ * @param uneven whether its strength differs from place to place of the world, as today's way has it; the engine's laws take it {@link #even}, or a house that is moved would fall otherwise
  */
 public record Stuff(String name, Form form, double density, double thickness, double bend, double turn, double opens, double cover, Cut cut, boolean natural,
-                    double rubble, Hold hold) {
+                    double rubble, Hold hold, boolean uneven) {
+    public Stuff(String name, Form form, double density, double thickness, double bend, double turn, double opens, double cover, Cut cut, boolean natural, double rubble, Hold hold) {
+        this(name, form, density, thickness, bend, turn, opens, cover, cut, natural, rubble, hold, true);
+    }
+
     public enum Form {
         /** Nothing solid: air, water, fire. */
         VOID,
@@ -63,17 +68,22 @@ public record Stuff(String name, Form form, double density, double thickness, do
 
     /** The same thing with something inside: it does not lie in a pile, its contents and itself fall out as items. */
     public Stuff spills() {
-        return new Stuff(name, form, density, thickness, bend, turn, opens, cover, cut, false, 0, hold);
+        return new Stuff(name, form, density, thickness, bend, turn, opens, cover, cut, false, 0, hold, uneven);
+    }
+
+    /** The same with one strength wherever it stands. */
+    public Stuff even() {
+        return new Stuff(name, form, density, thickness, bend, turn, opens, cover, cut, natural, rubble, hold, false);
     }
 
     /** The same as part of the land. */
     public Stuff ground() {
-        return new Stuff(name, form, density, thickness, bend, turn, opens, cover, cut, true, rubble, hold);
+        return new Stuff(name, form, density, thickness, bend, turn, opens, cover, cut, true, rubble, hold, uneven);
     }
 
     /** The same, and not a bit breaks off it as it falls ({@code rubble} above 1): ground that sinks does not become less. */
     public Stuff kept() {
-        return new Stuff(name, form, density, thickness, bend, turn, opens, cover, cut, natural, 2, hold);
+        return new Stuff(name, form, density, thickness, bend, turn, opens, cover, cut, natural, 2, hold, uneven);
     }
 
     /** Part of a building or of the ground: it holds others and stops a wave. */

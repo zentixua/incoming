@@ -1,0 +1,20 @@
+// What all Java of the build has alike, that of mod/laws too, which has no Minecraft
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+// Tests are many short runs: the full compiler and a collector of several threads cost twice the processor time they give back
+tasks.withType(Test).configureEach { jvmArgs '-XX:TieredStopAtLevel=1', '-XX:+UseSerialGC' }
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:all,-processing,-serial,-classfile,-this-escape', '-Xmaxerrs', '1000']
+    if (name != 'compileTestJava') options.compilerArgs += ['-Werror']
+}
+
+// Unit tests: quick ones in every build, by the JVM's quick compiler alone, for most of a short test's time goes to the thorough one; those marked `manual`, long
+// sweeps and measurements of cost, by hand (-PallTests) and with the compiler a player's game has
+tasks.withType(Test).configureEach {
+    def all = project.hasProperty('allTests')
+    useJUnitPlatform { if (!all) excludeTags 'manual' }
+    if (!all) jvmArgs '-XX:TieredStopAtLevel=1'
+    maxParallelForks = Math.min(4, Runtime.runtime.availableProcessors())
+}

@@ -1,0 +1,32 @@
+package ua.zentix.laws.core;
+
+import ua.zentix.destruction.law.Stuff;
+
+import java.util.*;
+import java.util.function.LongFunction;
+
+/** What hangs together: all that is built and touches by a face or an edge. Land is not part of it, it is what it stands on. */
+public final class Hangs {
+    private Hangs() {}
+    /** By height, then x, then z, whoever listed them. */
+    public static final Comparator<Long> ORDER = Comparator.<Long>comparingInt(At::y).thenComparingInt(At::x).thenComparingInt(At::z);
+
+    public static boolean built(Stuff s) { return s.solid() && !s.natural() && s.form() != Stuff.Form.FIRM; }
+
+    public static List<Long> together(LongFunction<Stuff> land, Collection<Long> from) {
+        Set<Long> in = new HashSet<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        for (long a : from) if (built(land.apply(a)) && in.add(a)) q.add(a);
+        while (!q.isEmpty()) {
+            long a = q.poll();
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                if (dx * dx + dy * dy + dz * dz > 2) continue;
+                long b = At.of(At.x(a) + dx, At.y(a) + dy, At.z(a) + dz);
+                if (!in.contains(b) && built(land.apply(b))) { in.add(b); q.add(b); }
+            }
+        }
+        List<Long> l = new ArrayList<>(in);
+        l.sort(ORDER);
+        return l;
+    }
+}

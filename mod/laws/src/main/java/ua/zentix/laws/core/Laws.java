@@ -1,0 +1,40 @@
+package ua.zentix.laws.core;
+
+import java.io.*;
+
+/** What the account asks of the laws. They are asked by any thread, keep nothing, and answer by what the step shows them alone. */
+public interface Laws {
+    /** All that comes to some chunks in one tick, answered at once. */
+    void step(Step s);
+
+    /** Milligrams of a block. */
+    long mg(int code);
+    /** Nothing stands there. */
+    boolean bare(int code);
+    /** How far that block can do anything if it is reached, blocks; 0: it does nothing of itself. */
+    double store(int code);
+
+    /** How far, over open ground, anything can come that this may set off by itself, blocks. */
+    double range(Mail m);
+    /** By how many blocks its quickest effect can be ahead of {@link Wait#SPEED}. */
+    double head(Mail m);
+
+    /** What of the pieces' amounts is in this mail, and how many milligrams of a block that stands are not there any more: what the books are held against. */
+    long has(Mail m, int kind);
+    long lacks(Kept k);
+
+    Mail mail(DataInput i) throws IOException;
+    Kept kept(DataInput i) throws IOException;
+
+    /** A guard is asked whether it keeps this block from that deed. */
+    record Ask(long deed, long at) {}
+
+    /** Something on its way to one or more chunks, with the tick at which it comes. Never changes. Two that say the same are the same. */
+    interface Mail { long[] chunks(); long deed(); void write(DataOutput o) throws IOException; }
+
+    /** Something the laws keep about a place from one step to the next: a building that is awake, a fire. Never changes. */
+    interface Kept {
+        /** The last tick at which a step may still ask for it. */
+        long until();
+        long[] chunks(); long deed(); void write(DataOutput o) throws IOException; }
+}

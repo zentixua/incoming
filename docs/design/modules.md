@@ -11,6 +11,7 @@ planned happens and is right, with no line of code for that case. Every part has
 | Explosions | wave, gases, harm to mobs and players, fireball, flash, blast sound, heat given, dust lifted by the wave | whether a block breaks |
 | Destruction | strength, what breaks, crater, thrown and falling pieces (one model), support, blows below, rubble pile, its dust and sound | why the load came |
 | Fires | what burns, spread, soot, charring, putting out, flames, roar, its smoke | falling of what burnt through |
+| Laws (`mod/laws`, pure Java, being built on `claude/stihiya`) | account of matter, time, and the solvers of what follows, behind a small language | anything of Minecraft's: its outer layer is a part of its own |
 | Base, with a client half (scene) | block facts, air and wind, clocks, work budget, chunk readiness, one block writer (claims, light, far terrain), the cause of an event; client: the one volume engine, light, sound mix | no look or gameplay of its own |
 
 Mods: Incoming (all; only its strikes; nuke, blackout, weapons); Explosions mod (explosions + destruction); Fires mod (fires + destruction). All with volume.
@@ -38,7 +39,7 @@ Mods: Incoming (all; only its strikes; nuke, blackout, weapons); Explosions mod 
 - Neutral new ids, old public ones still read. Libraries add no blocks, items or entities (the falling-piece prototype may challenge this).
 
 ## Imports
-May import: base -> Minecraft, NeoForge; scene -> base, matter; destruction, fire -> base (client halves: scene); blast -> base, destruction (client half: scene);
+May import: laws -> the JDK alone; base -> laws, Minecraft, NeoForge; all others also laws; scene -> base, matter; destruction, fire -> base (client halves: scene); blast -> base, destruction (client half: scene);
 Incoming and world mods -> all. Nothing else; the class path of each subproject holds it. No weapon, nuke or `incoming` word in a library.
 
 ## Shared types (`ua.zentix.base.api`; the client half `ua.zentix.scene.Scene`)
@@ -57,7 +58,7 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
   vanilla `Explosion` (drop rule, the block's own reaction). `may` answers beforehand.
 - `Running`: the one way in which what goes on is told to players: an event's state to those near, late joiners included, each with its age; and `News`, what moves or changes every tick, in an event (`Event.tell`) or on a piece of land (`tell` by chunk): all of a tick, whoever's, in one packet to each player, in the order it was told. `newcomers`: what a late joiner gets in place of the news he missed (null: asked again on the next tick). Falls, explosions, burnt blocks and gas all go this way; no part has packets of its own.
 - `Vents`: gas by the openings it goes through (`Vent`: place, way, size, kilograms a second, speed, warmth, soot, dust; below 0: in), from whatever law works air out: it says every tick what goes where, players are told only when the stream is no longer what it would be by itself. `Openings` makes holes out of single faces of blocks. The client half (`scene`): a jet of smoke and dust out of each, and its roar (`JetNoise`, `scene/sound/Roar`). A charge whose gases are told of so gives only the rest where it stands (`Detonation.stays`).
-- `WorkBudget`: one per server, sized by the mod that has a setting for it; a part registers a lane: a simple worker, or one with a queue (`UnitQueue`), its own `WorkClock` and an early window before the worlds tick; `background` for laws on a shot; `helpers`: whose threads, and how many, such work may cut itself into parts for (destruction's `Split`).
+- `WorkBudget`: one per server, sized by the mod that has a setting for it; a part registers a lane: a simple worker, or one with a queue (`UnitQueue`), its own `WorkClock` and an early window before the worlds tick; `background` for laws on a shot, each kind of work under a name of its own, for the kinds go by turns; `helpers`: whose threads, and how many, such work may cut itself into parts for (destruction's `Split`).
 - `Cores`: makes pools of background threads (`pool`), a new one always here: each has its own size and queue, together no more work at once than the server's thread, the picture and the game's own work leave cores for, what a player waits
   for first. A task never waits for one of another pool.
 - `Air`, `Wind`, `Stability`, `LocalWind`, `StandardAtmosphere`: the one air of a world, the same on both sides without a packet; `Sea.of(level)`: where heights above the sea start (a client is told).
@@ -101,4 +102,4 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
    the same; blast gives its `Heat` before blocks are removed; the block gone and the piece born reach the client in one packet; the tick of the burst itself is portioned (one house took 49 ms in one tick).
 
 11. Falling and flying pieces are walls for matter too. Destruction's client gives scene its big pieces as moving solids: boxes with place, turn and speed, small pieces not at all; at most 64, big and near first. A piece becomes a solid in the frame
-   its blocks vanish, and the other way round when it settles, else a hole opens for a moment. Also serves craft and doors. The engine's side: `Matter.add(Solid, Motion)`.
+   its blocks vanish (of a great fall some frames later, rather than hold the frame), and the other way round when it settles, else a hole opens for a moment. Also serves craft and doors. The engine's side: `Matter.add(Solid, Motion)`.
