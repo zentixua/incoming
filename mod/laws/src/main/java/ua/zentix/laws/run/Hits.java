@@ -21,6 +21,9 @@ final class Hits {
     /** Gone in this tick by the hands of who says so, and by whose deed: what stood there. */
     final Map<Long, Long> absent = new TreeMap<>(ua.zentix.laws.core.Hangs.ORDER);
 
+    /** Under a rule that is new in this tick, and by whose deed. */
+    final Map<Long, Long> ruled = new TreeMap<>(ua.zentix.laws.core.Hangs.ORDER);
+
     /** By whose doing another law takes that block, or null. */
     Long takes(long at) { Dig d = dug.get(at); if (d != null) return d.deed; Long b = absent.get(at); return b != null ? b : taken.get(at); }
 

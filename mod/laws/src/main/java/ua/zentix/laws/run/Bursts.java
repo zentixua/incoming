@@ -12,8 +12,9 @@ import java.util.*;
 final class Bursts {
     private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     private final Step s;
+    private final Slides slides;
     private final Run by;
-    Bursts(Step s, Run by) { this.s = s; this.by = by; }
+    Bursts(Step s, Slides slides, Run by) { this.s = s; this.slides = slides; this.by = by; }
 
     /** One burst of this tick: what it may reach, and its front among what the guards keep. */
     private final class One {
@@ -23,6 +24,8 @@ final class Bursts {
         final Set<Long> chunks = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
         private List<List<Long>> buildings = new ArrayList<>();
         int low, high = Integer.MIN_VALUE;
+        /** Sand lies in it: what slides goes farther than the front. */
+        boolean sand;
         Front.Field front;
         One(Burst b) {
             this.b = b;
@@ -37,9 +40,9 @@ final class Bursts {
 
         /** A step begun anew finds the same. */
         void finds(Map<Long, List<Long>> known) {
-            record Found(List<List<Long>> buildings, int low, int high) {}
-            Found f = s.once(List.of("finds", b), () -> { looks(known); return new Found(buildings, low, high); });
-            buildings = f.buildings; low = f.low; high = f.high;
+            record Found(List<List<Long>> buildings, int low, int high, boolean sand) {}
+            Found f = s.once(List.of("finds", b), () -> { looks(known); return new Found(buildings, low, high, sand); });
+            buildings = f.buildings; low = f.low; high = f.high; sand = f.sand;
         }
         private void looks(Map<Long, List<Long>> known) {
             Set<Long> seen = new HashSet<>();
@@ -50,7 +53,8 @@ final class Bursts {
                 high = Math.max(high, v.high << 4);
                 for (int q = Math.max(v.low, low >> 4); q < v.high && q <= y + reach >> 4; q++) if (!v.empty(q)) for (int i = 0; i < 4096; i++) {
                     int a = i & 15, e = i >> 4 & 15, h = (q << 4) + (i >> 8);
-                    if (!by.built(v.at(a, h, e))) continue;
+                    int c0 = v.at(a, h, e);
+                    if (!by.built(c0)) { sand |= c0 != 0 && by.facts.slope(c0) > 0; continue; }
                     long at = At.of((At.cx(c) << 4) + a, h, (At.cz(c) << 4) + e);
                     if (!near(b, at, reach) || seen.contains(at)) continue;
                     List<Long> l = known.get(at);
@@ -60,6 +64,7 @@ final class Bursts {
                 }
             }
             high = Math.max(low, Math.min(high, y + reach + 1));
+            for (List<Long> l : buildings) for (long at : l) { if (sand) return; if (!chunks.contains(At.chunk(at))) sand = slides.near(at); }
         }
 
         Object key() { return List.of("front", b, Set.copyOf(firm)); }
@@ -85,6 +90,8 @@ final class Bursts {
         s.read(chunks);
         Map<Long, List<Long>> known = new HashMap<>();
         for (One o : all) o.finds(known);
+        // what it does it does to these buildings; what comes loose is flown by others, and where it lands they say
+        if (by.outside) for (One o : all) if (!o.sand) { Set<Long> f = new TreeSet<>(o.chunks); for (List<Long> u : o.buildings) f.addAll(tree(u) ? round(chunks(u)) : chunks(u)); s.foot(o.b, f); }
         fronts(all);
         for (One o : all) {
             Burst b = o.b;
@@ -144,6 +151,11 @@ final class Bursts {
         for (List<Long> l : when.values()) blow(o.b, o.front, l, o.reach, false);
     }
 
+    private static Set<Long> chunks(List<Long> blocks) { Set<Long> s = new TreeSet<>(); for (long a : blocks) s.add(At.chunk(a)); return s; }
+
+    /** With those beside them: a tree's leaves hang over them and go with it. */
+    private static Set<Long> round(Set<Long> chunks) { Set<Long> s = new TreeSet<>(); for (long c : chunks) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) s.add(At.chunk(At.cx(c) + x, At.cz(c) + z)); return s; }
+
     private static double off(Burst b, List<Long> l) {
         int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE}, hi = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE}, c = {At.x(b.at()), At.y(b.at()), At.z(b.at())};
         for (long a : l) { int[] p = {At.x(a), At.y(a), At.z(a)}; for (int k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }
@@ -178,7 +190,9 @@ final class Bursts {
             double[] v = {Math.rint(g.peak()), Math.rint(g.push() * 1000) / 1000, g.lasts(), g.after(), g.share()};
             for (int q = 0; q < Blow.OF; q++) to[Blow.OF * k + q] = (float) v[q];
         }
-        s.send(by.ticks(b, near), new Blow(b.deed(), b.at(), s.tick, b.substance(), b.kg(), gas, at, face, to));
+        Blow w = new Blow(b.deed(), b.at(), s.tick, b.substance(), b.kg(), gas, at, face, to);
+        if (by.outside && blocks.stream().noneMatch(slides::near)) s.foot(w, tree(blocks) ? round(chunks(blocks)) : chunks(blocks));
+        s.send(by.ticks(b, near), w);
     }
     private static double sq(double v) { return v * v; }
 }

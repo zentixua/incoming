@@ -31,6 +31,12 @@ class SpokenTest {
         @Override public void change(long deed, byte[] said) { kept.put(deed, said); }
         @Override public Cause cause(long deed) { return by.getOrDefault(deed, Cause.of("world", new UUID(0, deed), null)); }
         @Override public double[] where(Place p) { return body == null ? null : new double[]{body[0] + p.x(), body[1] + p.y(), body[2] + p.z()}; }
+        double[] pushed = new double[3];
+        List<Long> away = List.of();
+        @Override public Iterable<Long> land() { return g.scene.chunks.stream().filter(c -> !away.contains(c)).toList(); }
+        List<Place> stand = List.of();
+        @Override public List<Place> bodies(Place p, double r) { return stand; }
+        @Override public void push(Place p, Cause c, double x, double y, double z) { pushed[0] += x; pushed[1] += y; pushed[2] += z; }
         @Override public int at(long at) { return g.at(at).code(); }
         @Override public double get(Place p, String w) { return Double.NaN; }
         @Override public double[] way(Place p, String w) { return null; }
@@ -164,6 +170,24 @@ class SpokenTest {
         assertTrue(g.history.isEmpty());
     }
 
+    /** Who spares falls takes what his charge itself takes, and what hung on that hangs on, over a stop too. */
+    @Test
+    void whoSparesFallsLetsNothingComeDown() {
+        List<News> broken = new ArrayList<>();
+        laws.told("broken", broken::add);
+        ticks(3);
+        laws.give(Gift.at(at(4.5, .5, 4.5), 0, BY.spares("falls")).put("tnt", 5), 1);
+        ticks(5);
+        g.stop();
+        g.again(new Engine(Scene.laws()));
+        laws = g.voice = new Voice(out, g.engine, new PlainFacts(), out.kept.values());
+        laws.told("broken", broken::add);
+        over(g);
+        assertTrue(broken.size() > 20, "nothing broke");
+        assertTrue(broken.stream().allMatch(n -> n.text("why").equals("pushed")), () -> broken.stream().map(n -> n.text("why")).distinct().toList().toString());
+        for (long v : g.engine.audit()) assertEquals(0, v);
+    }
+
     /** A push of so many N·s on a wall: little is borne, much takes it. */
     @Test
     void aPushIsBorneOrTakesTheWall() {
@@ -175,6 +199,50 @@ class SpokenTest {
         ticks(60);
         assertFalse(g.history.isEmpty());
         for (long v : g.engine.audit()) assertEquals(0, v);
+    }
+
+    /** A force that lasts: a wall bears a weak one for ever, a strong one takes it; a body gets it tick by tick; after a start an endless one sleeps until it is said again. */
+    @Test
+    void aForceLasts() {
+        ticks(3);
+        List<News> done = new ArrayList<>();
+        laws.told("done", done::add);
+        Gift on = Gift.at(at(0, 1.5, 4.5), 1.5, BY);
+        Deed weak = laws.give(on.push(-500, 0, 0).steady(), 0);
+        laws.give(on.push(-1500, 0, 0).over(3), 0);
+        ticks(70);
+        assertTrue(g.history.isEmpty(), g.history::toString);
+        assertEquals(1, done.size());
+        assertEquals(64, done.getFirst().tick());
+        UUID body = new UUID(3, 4);
+        Deed wind = laws.give(Gift.at(Place.of("world", body, 0, 0, 0), 0, BY).push(30, 0, 0).steady(), 0);
+        ticks(40);
+        assertEquals(60, out.pushed[0], 1e-6);
+        g.stop();
+        g.again(new Engine(Scene.laws()));
+        laws = g.voice = new Voice(out, g.engine, new PlainFacts(), out.kept.values());
+        assertEquals(2, laws.deeds("mod").size());
+        ticks(20);
+        assertEquals(60, out.pushed[0], 1e-6, "it sleeps after a start");
+        Deed strong = laws.deeds("mod").stream().filter(d -> d.id().equals(weak.id())).findFirst().orElseThrow();
+        strong.change(on.push(-3_000_000, 0, 0).steady());
+        ticks(60);
+        assertFalse(g.history.isEmpty(), "nothing takes the wall");
+        strong.end();
+        laws.deeds("mod").forEach(Deed::end);
+        assertTrue(laws.deeds("mod").isEmpty());
+        assertNotNull(wind.id());
+        laws.give(Gift.at(Place.of("world", body, 0, 0, 0), 0, BY).push(0, 7, 0), 0);
+        ticks(2);
+        assertEquals(7, out.pushed[1], 1e-6);
+        // two stand where nothing else does: each has half
+        out.stand = List.of(Place.of("world", body, 0, 0, 0), Place.of("world", new UUID(5, 6), 0, 0, 0));
+        out.pushed = new double[3];
+        laws.give(Gift.at(at(20.5, .5, 20.5), 0, BY).push(0, 0, 8), 1);
+        ticks(19);
+        assertEquals(0, out.pushed[2]);
+        ticks(3);
+        assertEquals(8, out.pushed[2], 1e-6);
     }
 
     /** A charge that a body carries goes off where the body is by then; one whose body is gone never does. */
@@ -293,6 +361,98 @@ class SpokenTest {
         }
     }
 
+    /** What bears less than it has to comes down in the name of who said so; a little less is borne; a burst finds the weak wall weak; a rule holds on over a start, ends by its time, and its words are checked. */
+    @Test
+    void whatIsSaidToBearLessBearsLess() {
+        Rule on = Rule.at(at(4.5, 2, 4.5), 12, BY);
+        ticks(3);
+        Deed d = laws.hold(on.times("bears", .9));
+        ticks(40);
+        assertTrue(g.history.isEmpty(), g.history::toString);
+        assertEquals(List.of(d), laws.deeds("mod"));
+        g.stop();
+        g.again(new Engine(Scene.laws()));
+        laws = g.voice = new Voice(out, g.engine, new PlainFacts(), out.kept.values());
+        assertEquals(d.id(), laws.deeds("mod").getFirst().id());
+        List<News> broken = new ArrayList<>();
+        laws.told("broken", broken::add);
+        laws.deeds("mod").getFirst().change(on.times("bears/wood", .005));
+        ticks(80);
+        assertTrue(broken.size() > 20, "it stands on nothing: " + broken.size());
+        for (News n : broken.subList(0, 20)) { assertEquals(BY, n.cause()); assertEquals("weakened", n.text("why")); }
+        laws.deeds("mod").getFirst().end();
+        assertTrue(laws.deeds("mod").isEmpty());
+        for (long v : g.engine.audit()) assertEquals(0, v);
+        int[] gone = new int[2];
+        for (int k = 0; k < 2; k++) {
+            SpokenTest t = new SpokenTest();
+            List<News> done = new ArrayList<>();
+            t.laws.told("done", done::add);
+            t.ticks(3);
+            if (k == 1) t.laws.hold(on.times("bears", .5).over(3));
+            t.laws.give(Gift.at(at(4.5, .5, 4.5), 0, BY).put("tnt", .15), 1);
+            t.ticks(90);
+            assertEquals(k + 1, done.size());
+            assertTrue(t.laws.deeds("mod").isEmpty());
+            gone[k] = t.g.history.size();
+        }
+        assertTrue(gone[1] > gone[0] + 5, gone[0] + " and " + gone[1]);
+        assertThrows(IllegalArgumentException.class, () -> laws.hold(on.times("luck", 2)));
+        assertThrows(IllegalArgumentException.class, () -> laws.hold(on.times("bears/phlogiston", 2)));
+        assertThrows(UnsupportedOperationException.class, () -> laws.hold(on.plus("wind", 1, 0, 0)));
+    }
+
+    /** A rule said over land that is away is judged when that comes; of two that outweigh each other the one that is left is judged when the other ends; one that spares blocks or falls does. */
+    @Test
+    void aRuleIsJudgedWheneverWhatHoldsIsAnother() {
+        Rule on = Rule.at(at(4.5, 2, 4.5), 12, BY);
+        out.away = List.copyOf(g.scene.chunks);
+        ticks(3);
+        laws.hold(on.times("bears", .005));
+        ticks(30);
+        assertTrue(g.history.isEmpty());
+        g.scene.chunks.forEach(g.voice::came);
+        ticks(60);
+        assertTrue(g.history.size() > 20, "it stands on nothing");
+        SpokenTest t = new SpokenTest();
+        t.ticks(3);
+        Deed strong = t.laws.hold(on.times("bears", 500));
+        t.laws.hold(on.times("bears", .005));
+        t.ticks(30);
+        assertTrue(t.g.history.isEmpty(), t.g.history::toString);
+        strong.end();
+        t.ticks(60);
+        assertTrue(t.g.history.size() > 20, "it stands on nothing");
+        for (String spared : List.of("blocks", "falls")) {
+            SpokenTest u = new SpokenTest();
+            u.ticks(3);
+            u.laws.hold(Rule.at(at(4.5, 2, 4.5), 12, BY.spares(spared)).times("bears", .005));
+            u.ticks(30);
+            assertTrue(u.g.history.isEmpty(), spared);
+        }
+    }
+
+    /** What lies loose is taken away, and nothing that stands. */
+    @Test
+    void whatIsPutBelowNoughtTakesWhatLiesLoose() {
+        ticks(3);
+        laws.give(Gift.at(at(4.5, .5, 4.5), 0, BY).put("tnt", 1), 0);
+        over(g);
+        long laid = g.history.entrySet().stream().filter(e -> e.getKey().endsWith("LAY") && e.getValue().equals("DONE 1")).count();
+        assertTrue(laid > 10);
+        int n = g.history.size();
+        long from = g.engine.world();
+        List<News> told = new ArrayList<>();
+        laws.told("broken", told::add);
+        laws.guard(w -> true, "broken");
+        laws.give(Gift.at(at(4.5, .5, 4.5), 60, BY).put("wood", -1e7), 0);
+        ticks(30);
+        List<String> after = g.history.keySet().stream().filter(k -> k.endsWith("TAKE")).filter(k -> Long.parseLong(k.split(" ")[0]) > from).toList();
+        assertTrue(after.size() > 10 && after.size() <= laid && g.history.size() > n, after.size() + " of " + laid);
+        assertTrue(told.isEmpty());
+        for (long v : g.engine.audit()) assertEquals(0, v);
+    }
+
     /** The land under a house is taken: it comes down; a hole beside it takes nothing. */
     @Test
     void theLandUnderAHouseBearsIt() {
@@ -390,6 +550,7 @@ class SpokenTest {
         assertThrows(IllegalArgumentException.class, () -> laws.told("heard", n -> {}));
         assertThrows(UnsupportedOperationException.class, () -> laws.give(g.put("wood", 1), 0));
         assertThrows(UnsupportedOperationException.class, () -> laws.give(g.heat(1).over(3), 0));
+        assertThrows(UnsupportedOperationException.class, () -> laws.give(g.put("tnt", 1).push(1, 0, 0), 0));
         assertTrue(laws.deeds("mod").isEmpty());
     }
 

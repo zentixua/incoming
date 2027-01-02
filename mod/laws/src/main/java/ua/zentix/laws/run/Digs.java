@@ -27,7 +27,7 @@ final class Digs {
                 Removals r = hole(c, kg, (x, y, z) -> { long p = At.of(x + ox, y + oy, z + oz); return firm.contains(p) ? Run.FIRM : by.stands(s, p); });
                 List<Long> at = new ArrayList<>();
                 for (int k = 0; k < r.size; k++) at.add(At.of(r.x[k] + ox, r.y[k] + oy, r.z[k] + oz));
-                for (int k = 0; k < r.torn; k++) at.add(At.of(r.loosened[3 * k] + ox, r.loosened[3 * k + 1] + oy, r.loosened[3 * k + 2] + oz));
+                if (s.falls(c.deed())) for (int k = 0; k < r.torn; k++) at.add(At.of(r.loosened[3 * k] + ox, r.loosened[3 * k + 1] + oy, r.loosened[3 * k + 2] + oz));
                 // what is kept bears what is over it and shuts its side of the hole
                 if (firm.addAll(s.kept(List.of(c.deed()), at))) continue;
                 int n = at.size();

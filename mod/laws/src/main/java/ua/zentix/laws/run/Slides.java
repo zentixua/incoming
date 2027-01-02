@@ -33,11 +33,13 @@ final class Slides {
     private static int most(double slope, int k, int[] w) { return Math.max(1, (int) (slope * (k * Math.sqrt(Math.abs(w[0]) + Math.abs(w[1])) + 1) + 1e-9)); }
 
     /** That block has gone: what lies on it and beside it is looked at in the next tick, if any of it is loose. */
-    void opens(long deed, long at) {
+    void opens(long deed, long at) { if (near(at)) opened.computeIfAbsent(deed, d -> new TreeSet<>(Hangs.ORDER)).add(at); }
+    /** Something loose lies where it could come after that block. */
+    boolean near(long at) {
         int x = At.x(at), y = At.y(at), z = At.z(at);
         boolean near = y + 1 < by.top && slope(At.of(x, y + 1, z)) > 0;
         for (int k = 0; k < WAYS.length && !near; k++) for (int q = 1; q <= WIDE && !near; q++) for (int up = 0; up <= 1 && !near; up++) near = y + up < by.top && slope(At.of(x + q * WAYS[k][0], y + up, z + q * WAYS[k][1])) > 0;
-        if (near) opened.computeIfAbsent(deed, d -> new TreeSet<>(Hangs.ORDER)).add(at);
+        return near;
     }
     /** That one has come to lie there, or the one on it has gone. */
     void lies(long deed, long at, int code) { if (by.facts.slope(code) > 0) lie.computeIfAbsent(deed, d -> new TreeSet<>(Hangs.ORDER)).add(at); }
@@ -62,7 +64,7 @@ final class Slides {
     /** All that slips in this tick, by what is known of the tick before. */
     void slips(List<Slips> l, Set<Long> gone, Set<Long> laid) {
         Map<Long, Goes> go = new TreeMap<>(Hangs.ORDER);
-        for (Slips m : l) for (long at : m.at()) {
+        for (Slips m : l) if (s.falls(m.deed())) for (long at : m.at()) {
             if (!m.opened()) { Goes g = steep(at, m.deed()); if (g != null) goes(go, at, g.cleared(m.cleared())); continue; }
             int x = At.x(at), y = At.y(at), z = At.z(at);
             if (!open(x, y, z)) continue;
