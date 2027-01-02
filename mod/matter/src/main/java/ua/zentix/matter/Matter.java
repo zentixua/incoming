@@ -63,7 +63,7 @@ public final class Matter {
     /** A front is near before it has come: its dust by the eye lies in fine cells, so from the last quarter of its way on it has the short steps again. */
     private boolean calm(Event s, double age, Vec3 eye) {
         if (CALM <= 0 || cell(s.at) < CALM) return false; Front wave = s.source.wave();
-        return wave == null || s.wave == null || cell(eye.lerp(s.at, .25)) >= CALM && !(age >= wave.arrivalAt(.75 * Math.hypot(s.at.x - eye.x, s.at.z - eye.z)));
+        double near = .75 * Math.hypot(s.at.x - eye.x, s.at.z - eye.z); return wave == null || s.wave == null || wave.outer() < near || cell(eye.lerp(s.at, .25)) >= CALM && !(age >= wave.arrivalAt(near));
     }
     private float cell(Vec3 at) { return engine.cell((float) (at.x - originX), (float) at.y, (float) (at.z - originZ)); }
     /**
