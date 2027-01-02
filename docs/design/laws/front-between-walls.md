@@ -80,6 +80,16 @@ With the rule and without it, in the whole law: the twenty buildings 27 of 28 bo
 
 The front itself costs a seventh to two fifths less wherever anything stands, with the same answers to the last bit. The first form was brought to 23, 25, 38 and 100 ms in the last four rows, also to the last bit; mending the faults cost what is over that. In the first three of these the front now has to go to 64 blocks where 48 were asked for.
 
+**In a village** (`Hundred 60 100 24 4` of #1753: 100 charges, 60 houses; thread seconds for all charges coming, two to five villages):
+
+| | A charge coming | Near the player, nine blocks in ten late by |
+|---|--:|--:|
+| #1753 as it is, without the rule | 4.3 to 7.3 | 3.0 to 8.0 s |
+| this front and each column of land read once for all charges (`for-two/columns.patch`), the rule off: the same blocks at the same moments, 8 villages | **3.2 to 4.6** | not told apart from the above |
+| **with the rule** | **24 to 28** | **7.2 to 11.1** |
+
+**So as it stands the rule makes a village about twice as late.** Of 100 charges 97 ask for a larger box, and two thirds of the time goes into the rule in it, though only its inner 20 to 30 blocks were asked for. Tried without gain: a larger box only where the way is over 5 % stronger than the open front, and growing by 12 or 20 blocks instead of twice. Not tried: to stop following ways once all that was asked for is known. And the front and the land together were a fifth of the village's time, so they alone cannot bring it within 2 s.
+
 ## One front for near and far?
 `laws-hill-2` has shells by true distance (#1752) that are right under a cliff's edge and were too dear far off. Worked only in a strip between charge and house (`run.sh shells`, one house behind a wall or under a cliff, walls that do not break):
 
