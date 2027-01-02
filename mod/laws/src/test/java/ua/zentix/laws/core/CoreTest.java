@@ -5,8 +5,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 import static ua.zentix.laws.plain.PlainFacts.FENCE;
 import static ua.zentix.laws.plain.PlainFacts.GRASS;
@@ -272,6 +275,72 @@ class CoreTest {
         while (!g.over()) { g.tick(); while (e.work()) { } }
         assertEquals(List.of("3 2 0 0 BITS", "3 2 1 0 BITS", "3 3 -1 -1 BITS"), g.history.keySet().stream().filter(k -> k.endsWith("BITS")).sorted().toList(), "and the door has nothing to crush: " + g.history);
         assertTrue(Runs.end(g).whole(), () -> "" + Runs.end(g).count());
+    }
+
+    /** What is due comes in portions in the order of the event, all of it to land that is there; a debt elsewhere is not even looked at, for it may wait for days beside everything that happens meanwhile. */
+    @Test
+    void debtsElsewhereAreNobodysConcern() {
+        Due d = new Due();
+        Random r = new Random(1);
+        List<Write> here = new ArrayList<>();
+        for (int i = 0; i < 9000; i++) {
+            long at = At.of(r.nextInt(160), r.nextInt(60), r.nextInt(160));
+            Write w = new Write(r.nextInt(50), at, Write.What.TAKE, new Write.Piece(at, i), 1, 5, 1000);
+            d.add(w);
+            if (At.cx(At.chunk(at)) < 3) here.add(w);
+        }
+        Collections.sort(here);
+        Set<Long> there = new HashSet<>();
+        for (long c : d.chunks()) if (At.cx(c) < 3) there.add(c);
+        List<Write> got = new ArrayList<>();
+        for (Due.Portion l = null; !(l = d.next(there, l, 100)).of().isEmpty(); ) { assertTrue(l.of().size() <= 100); got.addAll(l.of()); }
+        assertEquals(here, got);
+        assertTrue(d.next(Set.of(At.chunk(99, 99)), null, 100).of().isEmpty());
+        // a worker hands in something older between two portions: it does not wait behind what is later at the same place
+        Due.Portion first = d.next(there, null, 5000);
+        Write old = new Write(-1, here.getFirst().at(), Write.What.TAKE, new Write.Piece(here.getFirst().at(), -1), 1, 5, 1000);
+        d.add(old);
+        assertEquals(old, d.next(there, first, 100).of().getFirst());
+    }
+
+    /** A whole world is saved while something goes on at one place in it: of all that land nothing is kept once it is over, though nobody has said yet which copy is on the disk; of what was touched all is. */
+    @Test
+    void landThatWasOnlySavedIsForgotten() {
+        Unsaved u = new Unsaved();
+        for (int c = 0; c < 50; c++) for (int t = 1; t < 4; t++) u.hear(new Line.Saving(At.chunk(c, 0), t * 100 + c, false));
+        long at = At.of(40, 9, 3);
+        u.hear(new Line.Set(at, 0, new Held(5, null), 302));
+        u.hear(new Line.Saving(At.chunk(at), 402, false));
+        u.tidy();
+        assertEquals(Set.of(At.chunk(at)), u.chunks());
+        assertEquals(1, u.forward(At.chunk(at), 102).ops().size());
+        u.saved(At.chunk(at), 402, false);
+        u.tidy();
+        assertTrue(u.chunks().isEmpty());
+    }
+
+    /** A world saved by an older version of the engine goes on with a new beginning and keeps the old files beside; one saved by a later version is left alone. */
+    @Test
+    void anOlderRecordGoesAside() {
+        Drive d = new Drive();
+        Laws laws = Scene.outside();
+        try (Journal j = new Journal(d, laws, new Engine(laws))) { j.record(); j.hear(new Line.Present(At.chunk(1, 1), true)); }
+        byte[] now = Bytes.unpacked(d.read("record"));
+        for (int by : new int[]{-1, 1}) {
+            byte[] other = now.clone();
+            java.nio.ByteBuffer.wrap(other).putInt(Journal.VERSION + by);
+            d.replace("record", Bytes.packed(other));
+            byte[] had = d.read("record"), log = d.read("log");
+            if (by > 0) { assertThrows(java.io.UncheckedIOException.class, () -> new Journal(d, laws, new Engine(laws))); assertSame(had, d.read("record")); continue; }
+            try (Journal j = new Journal(d, laws, new Engine(laws))) {
+                assertEquals(Journal.VERSION - 1, j.older);
+                assertNull(d.read("record"));
+                assertSame(had, d.read("record.of-" + j.older));
+                assertSame(log, d.read("log.of-" + j.older));
+                j.record();
+            }
+            try (Journal j = new Journal(d, laws, new Engine(laws))) { assertEquals(0, j.older); }
+        }
     }
 
     /** A fence and grass are in no building: the front itself tears them off, the grass to bits; those far away stay. */

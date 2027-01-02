@@ -6,7 +6,7 @@ import java.io.*;
 import java.util.*;
 
 /**
- * The account of all that runs. The world's thread tells it what happened ({@link #hear}), workers take steps and hand in their answers ({@link #work}), the world's thread does what is due ({@link #due()}).
+ * The account of all that runs. The world's thread tells it what happened ({@link #hear}), workers take steps and hand in their answers ({@link #work}), the world's thread does what is due ({@link #due}).
  * Its state is a handful of tables of things that never change themselves; every way in holds one lock for as long as a table is changed, and no law is worked under it.
  */
 public final class Engine implements Land {
@@ -516,7 +516,8 @@ public final class Engine implements Land {
     /** Chunks a step waits for, and blocks a guard is to be asked about. */
     public synchronized List<Long> wanted() { return List.copyOf(wanted); }
     public synchronized List<Ask> asked() { return List.copyOf(asked); }
-    synchronized List<Write> due() { return due.all(); }
+    /** What is to be written to these chunks, a portion at a time: {@link Due#next}. */
+    synchronized Due.Portion due(Collection<Long> chunks, Due.Portion before, int most) { return due.next(chunks, before, most); }
     synchronized Due.Has has(Write w) { return due.has(w.piece()); }
     synchronized Held hand(Write.Piece p) { return due.hand.get(p); }
     /** Whether the game changed that block after the tick at which we took it or laid something there. */
@@ -566,6 +567,7 @@ public final class Engine implements Land {
         Set<Long> s = due.deeds();
         for (var t : mail.values()) for (List<Mail> l : t.values()) for (Mail m : l) s.add(m.deed());
         for (List<Kept> l : kept.values()) for (Kept k : l) s.add(k.deed());
+        for (Loose l : aloft.values()) s.add(l.deed());
         s.addAll(rules.keySet());
         return s;
     }

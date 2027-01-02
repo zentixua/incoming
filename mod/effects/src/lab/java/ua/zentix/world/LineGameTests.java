@@ -6,11 +6,13 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -32,6 +34,10 @@ public final class LineGameTests {
 
     /** Five by five inside, a roof over it, a chest with seven diamonds. */
     static int house(GameTestHelper t) {
+        // what the test before has left on the next platform would be counted with this one's, and goes with that platform
+        for (ItemEntity e : t.getLevel().getEntitiesOfClass(ItemEntity.class, around(t))) e.discard();
+        for (BlockPos p : BlockPos.betweenClosed(t.absolutePos(new BlockPos(-100, -2, -100)), t.absolutePos(new BlockPos(110, 14, 110))))
+            if (t.getLevel().hasChunk(p.getX() >> 4, p.getZ() >> 4) && t.getLevel().getBlockEntity(p) instanceof Container c) c.clearContent();
         int n = 0;
         for (int x = 2; x <= 8; x++) for (int z = 2; z <= 8; z++) for (int y = 2; y <= 5; y++)
             if (x == 2 || x == 8 || z == 2 || z == 8 || y == 5) {
@@ -209,6 +215,83 @@ public final class LineGameTests {
         t.succeedWhen(() -> {
             over(t, laws);
             t.assertTrue(boards(t) == stood && diamonds(t) == had, boards(t) + " of " + stood + " boards left");
+        });
+    }
+
+    /** What was done to land that has left memory since is remembered until its save is sure, and no longer: else the engine would keep a copy of every place where anything ever happened. */
+    @GameTest(template = "pad", batch = "line_away", timeoutTicks = 4000)
+    public static void landThatWentAwayIsLetGo(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        LevelLaws laws = WorldLaws.of(level);
+        BlockPos o = t.absolutePos(new BlockPos(1500, 2, 5));
+        long at = At.chunk(o.getX() >> 4, o.getZ() >> 4);
+        Cut.house(level, o);
+        int[] step = {0};
+        t.succeedWhen(() -> {
+            if (step[0] == 0) {
+                WorldLaws.burst(level, o.offset(3, 0, 3), "tnt", KG, cause(WorldRules.ALL), 0);
+                step[0]++;
+            }
+            over(t, laws);
+            if (step[0] == 1) {
+                t.assertTrue(laws.journal.unsaved.concerns(at), "nothing is remembered of it");
+                for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced(At.cx(at) + x, At.cz(at) + z, false);
+                step[0]++;
+            }
+            t.assertTrue(level.getChunkSource().getChunkNow(At.cx(at), At.cz(at)) == null, "it is still there");
+            level.save(null, false, false);
+            List<Long> left = laws.journal.unsaved.chunks().stream().filter(c -> Math.abs(At.cx(c) - At.cx(at)) < 20 && Math.abs(At.cz(c) - At.cz(at)) < 20).toList();
+            t.assertTrue(left.isEmpty(), left.size() + " chunks that are saved and gone are still remembered");
+        });
+    }
+
+    /** Which copy of a chunk is on the disk is known for as long as it may be asked: for one that came back, one where nothing lies and the game reads no second time, and one at the edge that is read and not there yet. */
+    @GameTest(template = "pad", batch = "line_marks", timeoutTicks = 4000)
+    public static void whichCopyIsOnTheDiskIsKnown(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        LevelLaws laws = WorldLaws.of(level);
+        BlockPos o = t.absolutePos(new BlockPos(3000, 2, 5));
+        int cx = o.getX() >> 4, cz = o.getZ() >> 4;
+        Cut.house(level, o);
+        int[] step = {0, 0};
+        t.succeedWhen(() -> {
+            if (step[0] == 0) {
+                // all its land is saved while something goes on, and has our mark
+                WorldLaws.burst(level, o.offset(3, 0, 3), "tnt", KG, cause(WorldRules.ALL), 5);
+                level.save(null, true, false);
+                step[0]++;
+            }
+            over(t, laws);
+            switch (step[0]) {
+                case 1 -> {
+                    for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced(cx + x, cz + z, false);
+                    step[0]++;
+                }
+                case 2 -> {
+                    t.assertTrue(level.getChunkSource().getChunkNow(cx, cz) == null && !level.areEntitiesLoaded(ChunkPos.asLong(cx, cz)) && ++step[1] > 60, "it is still there");
+                    // its land is read for what is there, and is not there itself
+                    level.setChunkForced(cx + 3, cz, true);
+                    step[1] = 0;
+                    step[0]++;
+                }
+                case 3 -> {
+                    t.assertTrue(level.getChunkSource().getChunkNow(cx + 3, cz) != null && level.getChunkSource().getChunkNow(cx, cz) == null && ++step[1] > 40, "the edge is not there yet");
+                    level.save(null, false, false);
+                    for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced(cx + x, cz + z, true);
+                    step[0]++;
+                }
+                default -> {}
+            }
+            t.assertTrue(step[0] == 4, "not yet");
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) t.assertTrue(level.areEntitiesLoaded(ChunkPos.asLong(cx + x, cz + z)) && level.getChunkSource().getChunkNow(cx + x, cz + z) != null, "it is not back yet");
+            StringBuilder wrong = new StringBuilder();
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (boolean things : new boolean[]{false, true}) {
+                ChunkPos at = new ChunkPos(cx + x, cz + z);
+                long is = (things ? laws.storage().read(at) : level.getChunkSource().chunkMap.read(at)).join().map(Stamp::of).orElse(0L), known = laws.mark(LevelLaws.chunk(at), things);
+                // the game's own time of saving says nothing of what lies about
+                if (things ? Math.max(0, is) != Math.max(0, known) : is != known) wrong.append(x).append(' ').append(z).append(things ? " things " : " blocks ").append(is).append(" known as ").append(known).append("; ");
+            }
+            t.assertTrue(wrong.isEmpty(), "" + wrong);
         });
     }
 }
