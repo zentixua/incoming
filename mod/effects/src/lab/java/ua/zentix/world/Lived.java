@@ -127,6 +127,8 @@ public final class Lived {
     }
 
     private boolean clearing;
+    private final Map<String, Long> engineTook = new java.util.HashMap<>();
+    private long collected;
 
     private void starts(ServerStartedEvent e) {
         MinecraftServer server = e.getServer();
@@ -192,6 +194,17 @@ public final class Lived {
         long took = System.nanoTime() - began;
         boolean busy = server.levelKeys().stream().anyMatch(k -> goes(server.getLevel(k)));
         longest = Math.max(longest, took);
+        long gc = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(java.lang.management.GarbageCollectorMXBean::getCollectionTime).sum();
+        if (took > 150_000_000) {
+            StringBuilder by = new StringBuilder();
+            for (ServerLevel l : server.getAllLevels()) if (WorldLaws.of(l) != null) for (LevelLaws.Took k : LevelLaws.Took.values()) {
+                long ms = (WorldLaws.of(l).took[k.ordinal()] - engineTook.getOrDefault(l.dimension().location().getPath() + k, 0L)) / 1_000_000;
+                if (ms > 0) by.append(' ').append(l.dimension().location().getPath()).append(' ').append(k).append(' ').append(ms);
+            }
+            Base.LOG.info("LIVED long tick {} ms{}: collecting {}, the engine{}", took / 1_000_000, busy ? " while something goes on" : "", gc - collected, by.isEmpty() ? " 0" : by);
+        }
+        collected = gc;
+        for (ServerLevel l : server.getAllLevels()) if (WorldLaws.of(l) != null) for (LevelLaws.Took k : LevelLaws.Took.values()) engineTook.put(l.dimension().location().getPath() + k, WorldLaws.of(l).took[k.ordinal()]);
         if (busy) {
             longestGoing = Math.max(longestGoing, took);
             spent += took;
