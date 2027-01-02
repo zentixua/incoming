@@ -96,12 +96,11 @@ public final class PackAir {
     private static final float[] LINEAR = new float[256];
     static { for (int i = 0; i < 256; i++) LINEAR[i] = (float) Math.pow(i / 255., 2.2); }
 
-    /** By a place on the way, not at its far end: with a far plane pushed out by an LOD mod that is no number. */
     private static void tell(ByteBuffer b, Matrix4f rays, double light, float sun, double up) {
         long now = System.nanoTime(); double seconds = read == 0 ? 0 : (now - read) / 1e9; read = now;
-        Vector3f d = new Vector3f(), ahead = rays.transformProject(new Vector3f(0, 0, 0)).normalize(); AIR.begin(-Mth.sin(sun), Mth.cos(sun), 0);
+        Vector3f d = new Vector3f(), ahead = FarAir.way(rays, 0, 0, new Vector3f()); AIR.begin(-Mth.sin(sun), Mth.cos(sun), 0);
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
-            int at = 4 * (y * W + x); float off = b.getFloat(4 * W * H + at); rays.transformProject(d.set((x + .5f) / W * 2 - 1, (y + .5f) / H * 2 - 1, 0)).normalize();
+            int at = 4 * (y * W + x); float off = b.getFloat(4 * W * H + at); FarAir.way(rays, (x + .5f) / W * 2 - 1, (y + .5f) / H * 2 - 1, d);
             if (!(off > 1e6)) { if (thick && off > 0) AIR.land(d.x, d.y, d.z, off / Math.max(d.dot(ahead), .05), LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255], light); continue; }
             AIR.add(d.x, d.y, d.z, LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255]);
         }
