@@ -240,6 +240,45 @@ public final class SuddenFarGameTests {
         });
     }
 
+    /** The same, and before the chunks are read for them somebody else walks in and loads them: the ruins were written long ago, so nothing in the world tells of them any more. */
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "nuke_sudden_far_walked", skyAccess = true, manualOnly = true)
+    public static void whoComesLaterIsToldOfChunksLoadedMeanwhile(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ChunkPos t = PrepUnloadGameTests.site(h, 41000);
+        for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, GROUND)));
+        List<ChunkPos> looked = ChunkPos.rangeClosed(t, LOOKED).toList();
+        NuclearEvents events = NuclearEvents.get(level);
+        Detonation d = new Detonation(events.nextId(), new Vec3(t.getMiddleBlockX() + .5, GROUND + 1, t.getMiddleBlockZ() + .5), GROUND + 1, 1, true, level.getGameTime() - 2000, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
+        events.add(d, level);
+        Came came = new Came(h, t);
+        StrikeGameTests.afterTest(h, () -> level.getChunkSource().removeRegionTicket(HELD, t, LOOKED, t));
+        int[] stage = {0};
+        long[] paced = {0}, since = {0};
+        h.onEachTick(() -> {
+            RuinBackgroundGameTests.gamePace(paced);
+            long now = level.getGameTime();
+            if (stage[0] == 0) {
+                if (!NuclearWorld.get(level).settling(level).isEmpty()) return;
+                h.assertTrue(looked.stream().noneMatch(c -> FarLods.inWorld(level, c.toLong())), "the land is in the world still");
+                came.in();
+                stage[0] = 1;
+                return;
+            }
+            long got = looked.stream().filter(c -> FarPicture.got(level.getServer(), came.player.getUUID(), c.toLong())).count();
+            if (stage[0] == 1) {
+                if (FarLods.get(level).owesNothing(came.player.getUUID())) return;
+                h.assertTrue(got < looked.size(), "all were read before anybody could load them: the check means nothing");
+                level.getChunkSource().addRegionTicket(HELD, t, LOOKED, t);
+                looked.forEach(c -> level.getChunk(c.x, c.z));
+                since[0] = now;
+                stage[0] = 2;
+                return;
+            }
+            if (got == looked.size()) h.succeed();
+            h.assertTrue(now < since[0] + 300, "ruins of " + got + " chunks of " + looked.size() + " were told");
+        });
+    }
+
     private static void run(GameTestHelper h, int away, boolean left) {
         ServerLevel level = h.getLevel();
         ChunkPos t = PrepUnloadGameTests.site(h, away);
