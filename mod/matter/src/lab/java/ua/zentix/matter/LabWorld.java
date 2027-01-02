@@ -53,8 +53,13 @@ final class LabWorld implements WorldBlocks {
         if (inside(x, z)) return boxed(x, y, z);
         if (hills != null) return y < hills.applyAsInt(x, z);
         if (x < x0 || x >= x0 + nx || y < floor || y >= floor + ny || z < z0 || z >= z0 + nz) return y < 0;
-        return block[x - x0 + nx * (z - z0 + nz * (y - floor))] != 0;
+        int k = block[x - x0 + nx * (z - z0 + nz * (y - floor))]; return k != 0 && k != SLAB;
     }
+
+    /** A kind of block that is a slab on the floor of its place: as in the game no way ends at it. */
+    static final int SLAB = 9;
+    private boolean slab(int x, int y, int z) { return x >= x0 && x < x0 + nx && y >= floor && y < floor + ny && z >= z0 && z < z0 + nz && block[x - x0 + nx * (z - z0 + nz * (y - floor))] == SLAB; }
+    private ua.zentix.matter.blocks.LabCells cellsNow() { var c = new ua.zentix.matter.blocks.LabCells(this::full); c.slabs = this::slab; return c; }
 
     /** Light on the blocks as the game keeps it ({@code OpenAir}): sky, lamps, nothing above; a level is lost with each block of a room. */
     ByteBuffer light() {
@@ -119,7 +124,7 @@ final class LabWorld implements WorldBlocks {
 
     @Override public boolean near(float x, float z) { return !game || Math.max(Math.abs(x - eyeX), Math.abs(z - eyeZ)) < view * 16; }
 
-    private ua.zentix.matter.blocks.LabCells cells = new ua.zentix.matter.blocks.LabCells(this::full);
+    private ua.zentix.matter.blocks.LabCells cells = cellsNow();
     private final java.util.Set<java.util.List<Integer>> asked = new java.util.LinkedHashSet<>();
     /** Steps until the blocks changed last are read; below 0: they are. */
     private int waits = -1;
@@ -137,7 +142,7 @@ final class LabWorld implements WorldBlocks {
             var was = far; far = far.again(); for (var b : java.util.List.copyOf(asked)) if (meets(b.get(0), b.get(1), b.get(3)) && !java.util.Arrays.equals(was.brick(b.get(0), b.get(1), b.get(2), b.get(3)), far.brick(b.get(0), b.get(1), b.get(2), b.get(3)))) tell(to, b);
             return;
         }
-        var was = cells; cells = new ua.zentix.matter.blocks.LabCells(this::full);
+        var was = cells; cells = cellsNow();
         for (var b : java.util.List.copyOf(asked)) if (!java.util.Arrays.equals(was.brick(b.get(0), b.get(1), b.get(2), b.get(3)), cells.brick(b.get(0), b.get(1), b.get(2), b.get(3)))) tell(to, b);
     }
 

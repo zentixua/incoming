@@ -32,7 +32,7 @@ import ua.zentix.base.api.WorldRules;
 
 /**
  * The power goes in the middle of an event, in a real server (tools/laws_cut.sh): each life of the process looks at what the last one left, builds houses anew, gives a charge to each and is halted at a moment
- * drawn by chance, while the game saves now and then. A house has to end as the one nobody disturbed, its chest had once.
+ * drawn by chance, while the game saves now and then. In the end each house has all it held once, and the sums close.
  */
 @Mod(Base.ID)
 public final class Cut {
@@ -43,7 +43,6 @@ public final class Cut {
     private final Random chance = new Random();
     /** What is being looked at: nothing, the houses of the last life, those nobody disturbs. */
     private int life, waited;
-    private String plain;
     private boolean judges, began;
 
     public Cut() {
@@ -61,7 +60,6 @@ public final class Cut {
             if (Files.exists(notes)) {
                 List<String> l = Files.readAllLines(notes);
                 life = Integer.parseInt(l.getFirst());
-                plain = l.size() > 1 ? l.get(1) : null;
                 judges = true;
             }
         } catch (IOException x) {
@@ -71,7 +69,7 @@ public final class Cut {
 
     private void note() {
         try {
-            Files.write(notes, plain == null ? List.of("" + life) : List.of("" + life, plain));
+            Files.write(notes, List.of("" + life));
         } catch (IOException x) {
             throw new UncheckedIOException(x);
         }
@@ -91,11 +89,12 @@ public final class Cut {
         if (judges) {
             if (laws.goes() || waited++ < 40) return;
             for (int h = 0; h < HOUSES; h++) {
+                // where pieces come to lie hangs on their flight, which is another each time; that the engine alone ends the same is for its own trials (mod/laws/trials.sh)
                 String is = census(level, corner(life, h));
-                if (plain == null) plain = is;
-                boolean whole = is.startsWith("whole");
-                Base.LOG.info("CUT life {} house {}: {}", life, h, is.equals(plain) ? "the same" : whole ? "nothing was given" : "NOT THE SAME: " + is + "\n  undisturbed: " + plain);
+                boolean once = is.endsWith("in all 1 chests, 7 diamonds");
+                Base.LOG.info("CUT life {} house {}: {}", life, h, is.startsWith("whole") ? "nothing was given" : once ? "all there once" : "NOT ALL THERE ONCE: " + is);
             }
+            for (long off : laws.engine.audit()) if (off != 0) Base.LOG.info("CUT life {}: NOT ALL THERE ONCE, the sum is off by {}", life, off);
             judges = false;
             life++;
             if (life > LIVES) {
@@ -147,11 +146,12 @@ public final class Cut {
     private static String census(ServerLevel level, BlockPos o) {
         Map<String, Integer> lies = new TreeMap<>(), in = new TreeMap<>();
         List<String> blocks = new ArrayList<>();
-        int stands = 0;
+        int stands = 0, chests = 0;
         for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(26, 30, 26))) {
             BlockState s = level.getBlockState(p);
             if (s.isAir()) continue;
             if (level.getBlockEntity(p) instanceof Container c) for (int k = 0; k < c.getContainerSize(); k++) add(in, c.getItem(k));
+            if (s.is(Blocks.CHEST)) chests++;
             BlockPos r = p.subtract(o);
             if (s.is(Blocks.OAK_PLANKS) && r.getX() >= 0 && r.getX() <= 6 && r.getZ() >= 0 && r.getZ() <= 6 && r.getY() <= 3) stands++;
             blocks.add(r.toShortString() + " " + BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath());
@@ -160,7 +160,7 @@ public final class Cut {
             add(lies, e.getItem());
             e.getItem().getOrDefault(DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.EMPTY).nonEmptyItems().forEach(i -> add(lies, i));
         }
-        return (stands == 121 ? "whole " : "") + stands + " of 121 in place, " + blocks.size() + " blocks (" + Integer.toHexString(blocks.hashCode()) + "), in chests " + in + ", lying " + lies;
+        return (stands == 121 ? "whole " : "") + stands + " of 121 in place, " + blocks.size() + " blocks (" + Integer.toHexString(blocks.hashCode()) + "), in chests " + in + ", lying " + lies + "; in all " + (chests + lies.getOrDefault("chest", 0)) + " chests, " + (in.getOrDefault("diamond", 0) + lies.getOrDefault("diamond", 0)) + " diamonds";
     }
 
     private static void add(Map<String, Integer> to, ItemStack i) {
