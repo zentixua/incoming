@@ -47,6 +47,9 @@ public final class OneFront {
 
         int high();
 
+        /** The same land for who looks farther than it was made for. */
+        default Land wider(int reach) { return this; }
+
         /** Whether the chunk is in memory. */
         default boolean known(int cx, int cz) {
             return true;
@@ -144,10 +147,35 @@ public final class OneFront {
             if (k > 0) f.inherit(levels[k - 1], N / 2);
             f.run(k == 0 ? 1 : N / 2 + 1, m, k == 0 ? out : null, null);
             levels[k] = f;
-            if (k == 0 && WALLS) ways = Ways.of(new Ways.Box(land, wave, ox, oy, oz, f.x0, f.y0, f.z0, f.x1, f.y1, f.z1, f.tops, f.peak, f.late, f.open), out);
+            if (k == 0 && WALLS) ways = ways(f, m, out);
             if (k > 0 && levels[k - 1] != null) levels[k - 1].pack();
         }
         if (levels[levels.length - 1] != null) levels[levels.length - 1].pack();
+    }
+
+    /** What walls do with the front where it is asked for: if that hangs on what lies past the box, in a larger one, and never on how far the asker looks. */
+    private Ways ways(Field f, int m, Out out) {
+        Ways w = Ways.of(box(f, land), out, m < N);
+        for (int q = m; w != null && w.unsure; ) {
+            q = Math.min(N, 2 * q);
+            OneFront more = new OneFront(land.wider(q), ox, oy, oz, wave, q);
+            Field g = more.ground(q);
+            if (g == null) break;
+            g.run(1, q, (x, y, z, r) -> {}, null);
+            w = Ways.of(box(g, more.land), out, q < N);
+        }
+        return w;
+    }
+
+    private Ways.Box box(Field f, Land l) { return new Ways.Box(l, wave, ox, oy, oz, f.x0, f.y0, f.z0, f.x1, f.y1, f.z1, f.tops, f.peak, f.late, f.open, Math.min(N, reach)); }
+
+    /** The box of blocks to so many of them from the charge; null: no land is in it. */
+    private Field ground(int m) {
+        int low = Math.max(-m, land.low() - 1 - oy), top = Math.min(m, land.high() + 1 - oy);
+        if (top < low) return null;
+        Field f = new Field(this, 1, -m, low, -m, m, top, m);
+        f.sky = f.y1 < m;
+        return f;
     }
 
     /** Bytes the fields hold. */

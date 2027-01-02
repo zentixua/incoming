@@ -428,8 +428,10 @@ public final class Blown {
     private final class Lie {
         final int reach, floor, high;
         final int[] tops;
+        private final int roof;
         Lie(int reach, int roof) {
             this.reach = reach;
+            this.roof = roof;
             tops = new int[(2 * reach + 3) * (2 * reach + 3)];
             int lo = c[1], hi = roof;
             for (int i = 0; i < s.n; i++) if (!s.ground[i]) lo = Math.min(lo, s.y[i]);
@@ -449,6 +451,7 @@ public final class Blown {
                 public Stuff at(int x, int y, int z) { x += c[0]; y += c[1]; z += c[2]; return is(x, y, z) ? ROCK : t.at(x, y, z); }
                 public int top(int x, int z) { x += c[0]; z += c[2]; return (with == null ? Lie.this.top(x, z) : Math.max(Lie.this.top(x, z), with.top(x, z))) - c[1]; }
                 public int low() { return floor - 4 - c[1]; }
+                public OneFront.Land wider(int more) { return more <= reach ? this : new Lie(more, roof).front(); }
                 public int high() { return (with == null ? high : Math.max(high, with.high())) + 1 - c[1]; }
             };
         }

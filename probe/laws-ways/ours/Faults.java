@@ -52,6 +52,9 @@ final class Faults {
 
     static double peak(OneFront f, int x, int y, int z, int cy) { double v = y - cy; return f.wave.peak(Math.max(.5, Math.sqrt(x * x + v * v + z * z))) * f.share(x, y, z, false); }
 
+    /** Whether a front led by walls is beside a place. */
+    static boolean near(OneFront f, int x, int y, int z) { for (int a = -1; a < 2; a++) for (int b = -1; b < 2; b++) for (int c = -1; c < 2; c++) if (f.seconds(x + a, y + b, z + c) >= 0) return true; return false; }
+
     interface Trial { String at(int j, Random r); }
 
     static void each(String name, String line, int n, long seed, boolean say, Trial t) {
@@ -128,16 +131,18 @@ final class Faults {
             return worst > .05 ? s.name + " " + w : null;
         });
         if (all || which.equals("one")) {
+          for (boolean touches : new boolean[]{false, true}) {
             int[] far = new int[4];
-            each("one", "one block changes a place 9 off or more by over 1.5 times", n, seed, say, (j, r) -> {
+            each("one", touches ? "one block anywhere changes a place 9 off or more by over 1.5 times" : "the same, a block that touches no way", n, seed, say, (j, r) -> {
                 Scene s = draw(r, new int[]{0, 1, 2, 3, 1}[j % 5]);
                 double kg = Math.pow(10, r.nextDouble() * 3 - .3), worst = 0;
                 int reach = 15 + r.nextInt(20), q = 0;
                 OneFront f = run(s, kg, reach, 0);
                 String w = "";
                 for (int t = 0; t < 12; t++) {
-                    int x, y, z;
-                    do { x = r.nextInt(2 * reach) - reach; z = r.nextInt(2 * reach) - reach; y = r.nextInt(Math.min(UP - 1, s.high + 1)); } while (x * x + y * y + z * z < 9);
+                    int x, y, z, tries = 0;
+                    do { x = r.nextInt(2 * reach) - reach; z = r.nextInt(2 * reach) - reach; y = r.nextInt(Math.min(UP - 1, s.high + 1)); } while (x * x + y * y + z * z < 9 || !touches && tries++ < 200 && near(f, x, y, z));
+                    if (tries > 200) continue;
                     Scene u = new Scene(s, 0, true);
                     boolean off = s.is(x, y, z);
                     u.box(x, y, z, x, y, z, !off);
@@ -152,6 +157,7 @@ final class Faults {
                 return worst > Math.log(1.5) ? String.format("%.1f times, %s %s reach %d, %.1f kg", Math.exp(worst), s.name, w, reach, kg) : null;
             });
             System.out.printf("        the most one block of twelve did in a scene: under 1.1 times %d, to 1.5 %d, to 3 %d, more %d%n", far[0], far[1], far[2], far[3]);
+          }
         }
     }
 }

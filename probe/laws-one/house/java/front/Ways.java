@@ -30,6 +30,8 @@ public final class Ways {
     /** Weaker than this nothing is asked of it, Pa. */
     private static final double FAINT = 500;
     private static final int FREE = 127;
+    /** Walls farther from each other never shut a front within 64 blocks of its charge ({@link #FILLS}). */
+    private static final int WIDE = 91;
     /** By a width: farther than this it is shut ({@link #FILLS}); what is free never is. */
     private static final double[] FILLED = new double[FREE + 1];
     static {
@@ -51,20 +53,26 @@ public final class Ways {
     public static final class Box {
         final Cells land;
         final Open wave;
-        final int ox, oy, oz, x0, y0, z0, x1, y1, z1, sz, sx;
+        final int ox, oy, oz, x0, y0, z0, x1, y1, z1, sz, sx, asked;
         /** The highest block of each column; what goes on from a block, in the measure the front trades it in, and the part of it that is open. */
         final int[] tops;
         final float[] peak, late, open;
         // by the square of the way in blocks: the way, and the open wave there; the same few are asked for over and over
         private double[] aways, peaks, pushes, came;
 
-        public Box(Cells land, Open wave, int ox, int oy, int oz, int x0, int y0, int z0, int x1, int y1, int z1, int[] tops, float[] peak, float[] late, float[] open) {
+        public Box(Cells land, Open wave, int ox, int oy, int oz, int x0, int y0, int z0, int x1, int y1, int z1, int[] tops, float[] peak, float[] late, float[] open, int asked) {
             this.land = land; this.wave = wave;
             this.ox = ox; this.oy = oy; this.oz = oz;
             this.x0 = x0; this.y0 = y0; this.z0 = z0; this.x1 = x1; this.y1 = y1; this.z1 = z1;
             sz = y1 - y0 + 1;
             sx = sz * (z1 - z0 + 1);
-            this.tops = tops; this.peak = peak; this.late = late; this.open = open;
+            this.asked = asked; this.tops = tops; this.peak = peak; this.late = late; this.open = open;
+        }
+
+        /** Blocks of air from a place outside on along an axis, as far as anybody asks; FREE: no wall is there. */
+        int past(int x, int y, int z, int ax, int az) {
+            for (int k = 0; k < WIDE; k++, x += ax, z += az) { var c = land.at(ox + x, oy + y, oz + z); if (c.solid() && c != ua.zentix.destruction.law.Stuff.UNKNOWN) return k; }
+            return FREE;
         }
 
         int index(int x, int y, int z) { return (x - x0) * sx + (z - z0) * sz + y - y0; }
@@ -135,11 +143,13 @@ public final class Ways {
     private float[] counts;
 
     /** What the front does between walls in a box of blocks that it has run through; null where nothing is narrow. */
-    public static Ways of(Box in, Gone out) {
+    /** @param more whether a larger box can be had: then nothing is given out from one that leaves an answer open ({@link #unsure}) */
+    public static Ways of(Box in, Gone out, boolean more) {
         Ways w = new Ways(in);
         if (w.roof < w.floor || w.x1 < w.x0 || !w.measure()) return null;
         w.reach();
         w.carry();
+        if (w.unsure &= more) return w;
         w.blend();
         w.strike(out);
         w.what = w.wideX = w.wideY = w.wideZ = w.least = w.next = w.gaps = null;
@@ -197,19 +207,24 @@ public final class Ways {
         Arrays.fill(what, OUT);
         for (int x = in.x0; x <= in.x1; x++) for (int z = in.z0; z <= in.z1; z++) for (int y = 0, i = at(x, in.y0, z), f = in.index(x, in.y0, z); y < ny; y++) what[i + y] = in.open[f + y] > 0 ? AIR : STANDS;
         byte[] a = wideX = new byte[all], b = wideY = new byte[all], c = wideZ = new byte[all];
-        int rows = roof - floor + 1;
+        int rows = roof - floor + 1, y0 = floor;
         // there: how long it has been air; back: what it came to at the end of the air. What begins or ends with the box is free
         for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) for (int i = at(x, floor, z), e = i + rows, s = i; i < e; i++) if (what[i] == AIR) {
-            a[i] = x == x0 ? FREE : more(a[i - sx]);
-            c[i] = z == z0 ? FREE : more(c[i - sz]);
+            // past the box the land goes on: where it ends must not show
+            a[i] = x == x0 ? more((byte) in.past(in.x0 - 1, y0 + i - s, z, -1, 0), x0 - in.x0) : more(a[i - sx]);
+            c[i] = z == z0 ? more((byte) in.past(x, y0 + i - s, in.z0 - 1, 0, -1), z0 - in.z0) : more(c[i - sz]);
             b[i] = i == s ? FREE : more(b[i - 1]);
         }
         for (int x = x1; x >= x0; x--) for (int z = z1; z >= z0; z--) for (int i = at(x, roof, z), e = i - rows, s = i; i > e; i--) if (what[i] == AIR) {
-            byte u = x == x1 ? FREE : a[i + sx], w = z == z1 ? FREE : c[i + sz], v = i == s ? FREE : b[i + 1];
+            byte u = x == x1 ? joined(a[i], in.past(in.x1 + 1, y0 + i - e - 1, z, 1, 0) + in.x1 - x1) : a[i + sx], w = z == z1 ? joined(c[i], in.past(x, y0 + i - e - 1, in.z1 + 1, 0, 1) + in.z1 - z1) : c[i + sz], v = i == s ? FREE : b[i + 1];
             if (u != 0) a[i] = u;
             if (v != 0) b[i] = v;
             if (w != 0) c[i] = w;
         }
+        // a wall is more than one row of blocks, and with one block out of it it is still a wall: of three rows beside each other the middle one, across and up
+        a = wideX = even(even(a, 1), sz);
+        c = wideZ = even(even(c, 1), sx);
+        b = wideY = freer(even(even(b, sx), sz), even(even(b, sz), sx));
         byte[] least = this.least = new byte[all], next = this.next = new byte[all];
         for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) for (int i = at(x, floor, z), e = i + rows; i < e; i++) {
             byte u = a[i], v = b[i], w = c[i], low = (byte) Math.min(u, v), high = (byte) Math.max(u, v);
@@ -220,18 +235,17 @@ public final class Ways {
         for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) for (int y = floor, i = at(x, y, z), f = in.index(x, y, z), flat = x * x + z * z; y <= roof; y++, i++, f++) {
             if (least[i] == 0 || least[i] == FREE || in.peak[f] <= 0) continue;
             double r = in.away(flat + y * y);
-            if (shut(i, r) == 0 || in.peakAt(flat + y * y) < FAINT) continue;
+            if (FILLED[least[i]] >= r || in.peakAt(flat + y * y) < FAINT || shut(i, r, x, y, z) < HALF) continue;
             // the first narrow blocks on the way: beside one that is not, nearer the charge
             boolean first = false;
             for (int k = 0; k < 6 && !first; k++) {
                 int o = i + beside[k];
-                // one that is shut a block nearer is shut: it is at most a block nearer
-                if (what[o] == STANDS || FILLED[least[o]] < r - 1) continue;
+                if (what[o] == STANDS) continue;
                 int px = x + D[k][0], py = y + D[k][1], pz = z + D[k][2];
                 if (!in.in(px, py, pz) || in.peak[in.index(px, py, pz)] <= 0) continue;
                 double q = in.away(px * px + py * py + pz * pz);
                 // over the highest block there is nothing narrow and nothing to cross
-                first = q < r && (what[o] == OUT || shut(o, q) == 0 && crossing(o, q) == 0);
+                first = q < r && (what[o] == OUT || shut(o, q, px, py, pz) < HALF && crossing(o, q) == 0);
             }
             if (!first) continue;
             if (!any) { any = true; gone = new double[all]; Arrays.fill(gone, Double.MAX_VALUE); }
@@ -243,44 +257,118 @@ public final class Ways {
         return any;
     }
 
-    private static byte more(byte v) { return v == FREE ? FREE : (byte) (v + 1); }
+    /** Of each place and the two beside it along an axis the middle width; beside what stands there is none, and its own counts. */
+    private byte[] even(byte[] w, int step) {
+        byte[] to = w.clone();
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) for (int i = at(x, floor, z), e = i + roof - floor + 1; i < e; i++) {
+            byte v = w[i], u = w[i - step], q = w[i + step];
+            if (v == 0 || u == v || q == v) continue;
+            if (u == 0) u = what[i - step] == STANDS ? v : FREE;
+            if (q == 0) q = what[i + step] == STANDS ? v : FREE;
+            to[i] = (byte) Math.max(Math.min(u, v), Math.min(Math.max(u, v), q));
+        }
+        return to;
+    }
 
-    /** How many of the two sides of its way are shut for a front that has come so far. */
-    private int shut(int i, double s) { return (FILLED[least[i]] < s ? 1 : 0) + (FILLED[next[i]] < s ? 1 : 0); }
+    private static byte[] freer(byte[] a, byte[] b) {
+        for (int i = 0; i < a.length; i++) if (b[i] > a[i]) a[i] = b[i];
+        return a;
+    }
+
+    private static byte more(byte v) { return v >= WIDE ? FREE : (byte) (v + 1); }
+    private static byte more(byte v, int by) { return v == FREE || v + by >= WIDE ? FREE : (byte) (v + by + 1); }
+    private static byte joined(byte v, int past) { return v == FREE || v + past > WIDE ? FREE : (byte) (v + past); }
+
+    /**
+     * How many of the two sides of its way are shut for a front that has come so far and goes along (x, y, z): a wall it runs along counts whole, one it runs towards not at all, for that is the way's end and no side of it.
+     */
+    private double shut(int i, double s, double x, double y, double z) {
+        if (FILLED[least[i]] >= s) return 0;
+        double a = x * x, b = y * y, c = z * z, all = a + b + c;
+        if (all == 0) return 0;
+        return ((FILLED[wideX[i]] < s ? b + c : 0) + (FILLED[wideY[i]] < s ? a + c : 0) + (FILLED[wideZ[i]] < s ? a + b : 0)) / all;
+    }
+
+    /** The same of a front on its way by the air: it goes from where it was before. */
+    private double shut(int i) {
+        double s = gone[i];
+        if (FILLED[least[i]] >= s) return 0;
+        double x = from(i, sx), y = from(i, 1), z = from(i, sz);
+        // the first of a way: straight from the charge
+        if (x + y + z == 0) { place(i); x = px; y = py; z = pz; }
+        return shut(i, s, x, y, z);
+    }
+    private double from(int i, int step) { return Math.max(0, gone[i] - Math.min(gone[i - step], gone[i + step])); }
+    /** One side is shut from here on. */
+    private static final double HALF = .5;
 
     /**
      * A gap in the walls that is no wider than the way, a crossing, does not let the front go: it goes over it as one. @return how wide the way is that goes on
-     * on both sides of this free block, along any axis; 0: none
+     * on both sides of this free block, along any axis; 0: none. What the place is does not hang on who asks; whether its front fills the way does
      */
     private int crossing(int i, double s) {
         if (gaps == null) gaps = new byte[what.length];
-        if (gaps[i] == 0) gaps[i] = (byte) (1 + across(i, s));
-        return gaps[i] - 1;
+        if (gaps[i] == 0) gaps[i] = (byte) (1 + across(i));
+        int w = gaps[i] - 1;
+        return FILLED[w] < s ? w : 0;
     }
 
-    private int across(int i, double s) {
-        place(i);
+    private int across(int i) {
+        int best = 0;
         for (int t = 0; t < 3; t++) {
-            int c = t == 0 ? px - x0 : t == 1 ? py - floor : pz - z0, e = t == 0 ? x1 - px : t == 1 ? roof - py : z1 - pz, step = beside[2 * t];
-            int up = 0, down = 0, a = 0, b = 0;
-            for (int k = 1; k <= Math.min(e, WIDEST) && a == 0 && what[i + k * step] == AIR; k++) { a = between(i + k * step, t, s); up = k; }
-            if (a == 0) continue;
-            for (int k = 1; k <= Math.min(c, WIDEST) && b == 0 && what[i - k * step] == AIR; k++) { b = between(i - k * step, t, s); down = k; }
-            if (b > 0 && up + down - 1 <= ALIKE * Math.min(a, b)) return Math.min(a, b);
+            int a = 0, b = 0, up = 1, down = 1, step = beside[2 * t];
+            while (a == 0 && up <= WIDEST && what[i + up * step] == AIR) { a = between(i + up * step, t); if (up > ALIKE * a) a = 0; up++; }
+            // over the highest block there is sky
+            if (a == 0 && (t == 1 || what[i + up * step] != OUT)) continue;
+            while (b == 0 && down <= WIDEST && what[i - down * step] == AIR) { b = between(i - down * step, t); if (down > ALIKE * b) b = 0; down++; }
+            // of what begins past the edge nothing is known
+            if (a == 0 || b == 0) { int c = Math.max(a, b); if (c > 0 && what[a == 0 ? i + up * step : i - down * step] == OUT && (t != 1 || a > 0) && up + down - 3 <= ALIKE * c) edge(i); continue; }
+            int w = Math.min(a, b);
+            if (up + down - 3 <= ALIKE * w && (best == 0 || w < best)) best = w;
         }
-        return 0;
+        return best;
     }
+
+    /** What is asked for here hangs on what lies past the box; of no matter where nobody asks. */
+    private void edge(int i) { if (asked(i)) unsure = true; }
+    private boolean asked(int i) { place(i); return Math.max(Math.abs(px), Math.max(Math.abs(py), Math.abs(pz))) <= in.asked; }
+    /** Whether an answer where it was asked for hangs on what lies past the box: then it wants a larger one. */
+    boolean unsure;
+
     /** Sides that hold the front together: shut ones, and in a crossing the one that its gap would take away; what goes into a side way is shared out and does not spread besides. */
-    private int sides(int i, double s) { int c = shut(i, s); return c == 0 && crossing(i, s) > 0 ? 1 : c; }
+    private double sides(int i, double s) { double c = Math.min(2, shut(i)); return c < 1 && crossing(i, s) > 0 ? 1 : c; }
 
     private static final int WIDEST = 32;
 
-    /** How narrow it is here across an axis, for a front that has come so far; 0: not narrow. */
-    private int between(int i, int t, double s) {
-        // the narrowest of the other two: the narrowest of all, or the next if that is this axis's own
-        if (!(FILLED[least[i]] < s)) return 0;
-        int own = t == 0 ? wideX[i] : t == 1 ? wideY[i] : wideZ[i], v = own == least[i] ? next[i] : least[i];
-        return FILLED[v] < s ? v : 0;
+    /** How narrow it is here across an axis; 0: free. */
+    private int between(int i, int t) {
+        int a = t == 0 ? wideY[i] : wideX[i], b = t == 2 ? wideY[i] : wideZ[i], v = Math.min(a, b);
+        return v == FREE ? 0 : v;
+    }
+
+    /**
+     * How far the walls go on, not how far one can see: blocks along an axis over which the place across it stays as wide, to {@code ALIKE} times, over gaps no wider than the way as well. Looked for no farther than makes it wholly a way.
+     * Into {@link #ahead} and {@link #behind}; where the box ends first, {@link #cut}.
+     */
+    private double along(int i, int t, int w, byte[] wide) {
+        cut = false;
+        double whole = (ROOM + 1) * w;
+        ahead = go(i, beside[2 * t], w, wide, whole);
+        behind = go(i, beside[2 * t + 1], w, wide, whole);
+        return ahead + behind - 1;
+    }
+    private int ahead, behind;
+    private boolean cut;
+
+    private int go(int i, int step, int w, byte[] wide, double most) {
+        int last = 1;
+        for (int k = 1, o = i + step; last < most && k - last < ALIKE * w; k++, o += step) {
+            if (what[o] == OUT) { cut = true; break; }
+            if (what[o] != AIR) break;
+            int v = wide[o];
+            if (v <= ALIKE * w && v * ALIKE >= w) last = k + 1;
+        }
+        return last;
     }
 
     private double[] keys = new double[256];
@@ -305,6 +393,20 @@ public final class Ways {
         return v;
     }
 
+    /** How wide it is across the way a front goes through a block: into {@link #thin} and {@link #thick}. */
+    private void breadth(int i) {
+        double x = from(i, sx), y = from(i, 1), z = from(i, sz), most = Math.max(x, Math.max(y, z)) - 1e-6;
+        int a = wideX[i], b = wideY[i], c = wideZ[i], along = -1, far = -1;
+        // where it goes as much one way as another the wider of them is taken for its own
+        if (x >= most && a > far) { far = a; along = 0; }
+        if (y >= most && b > far) { far = b; along = 1; }
+        if (z >= most && c > far) { far = c; along = 2; }
+        int u = along == 0 ? b : a, v = along == 2 ? b : c;
+        thin = Math.min(u, v);
+        thick = Math.max(u, v);
+    }
+    private int thin, thick;
+
     /** How far each block is by the air, from the first narrow ones on (fast marching, Sethian 1996), as long as the way is narrow, and one block out of it. */
     private void reach() {
         // what was asked of the straight way is asked anew of the way by the air
@@ -319,19 +421,19 @@ public final class Ways {
             if (fixed[i] == FIXED) continue;
             boolean start = fixed[i] == START;
             fixed[i] = FIXED;
-            if (s > 4 * in.x1 || !start && shut(i, s) == 0 && crossing(i, s) == 0) continue;
+            if (s > 4 * in.x1 || !start && shut(i) < HALF && crossing(i, s) == 0) continue;
             for (int q = 0; q < 6; q++) {
                 int o = i + beside[q];
                 if (what[o] != AIR || fixed[o] != 0) continue;
                 boolean fresh = gone[o] == Double.MAX_VALUE;
+                double v = solve(Math.min(gone[o - sx], gone[o + sx]), Math.min(gone[o - 1], gone[o + 1]), Math.min(gone[o - sz], gone[o + sz]));
                 // what the ball still fills in the open is the open's
                 if (fresh) {
                     place(i);
                     int x = px + D[q][0], y = py + D[q][1], z = pz + D[q][2];
                     double r = in.away(x * x + y * y + z * z);
-                    if (r < s && in.peak[in.index(x, y, z)] > 0 && shut(o, r) == 0 && crossing(o, s) == 0) continue;
+                    if (r < s && in.peak[in.index(x, y, z)] > 0 && shut(o, r, x, y, z) < HALF && crossing(o, v) == 0) continue;
                 }
-                double v = solve(Math.min(gone[o - sx], gone[o + sx]), Math.min(gone[o - 1], gone[o + 1]), Math.min(gone[o - sz], gone[o + sz]));
                 if (!fresh && v >= gone[o] - 1e-9) continue;
                 gone[o] = v;
                 if (fresh) {
@@ -466,45 +568,33 @@ public final class Ways {
         pieces();
         int[] piece = this.piece, from = this.from, links = this.links;
         double[] way = this.way;
-        // of each piece: how far on it leads, blocks; how long the way is that it goes through, before it and after; how wide it is there from wall to wall, and how tall
-        double[] leads = new double[many], wall = new double[many], goesOn = new double[many];
-        float[] middle = new float[many], down = new float[many], up = new float[many];
+        boolean[] hidden = lengths();
+        // of each piece: how far on it leads, blocks, and that against its size; how tall it is
+        double[] leads = new double[many], leastOn = new double[many], goesOn = new double[many];
         int[] tall = new int[many];
-        // a piece that does not reach the walls, the first blocks behind a door, is in no way
-        boolean[] fills = new boolean[many];
+        boolean[] dark = new boolean[many];
         for (int w = 0; w < many; w++) {
-            int count = from[w + 1] - from[w], low = sz, high = -1;
-            double size = Math.sqrt(count), most = ALIKE * size, mean = 0;
-            boolean ends = false;
+            int low = sz, high = -1;
             for (int k = from[w]; k < from[w + 1]; k++) {
-                int i = cell[k], narrow = least[i];
-                place(i);
-                middle[w] += (float) (way[k] / count);
-                if (py == in.y0 || py == in.y1 || px == in.x0 || px == in.x1 || pz == in.z0 || pz == in.z1) { ends = true; leads[w] = FREE; }
-                else if (shut(i, way[k]) == 0) leads[w] = FREE;
+                int i = cell[k];
+                if (ends(i)) leads[w] = FREE;
+                if (shut(i) < HALF) leads[w] = leastOn[w] = FREE;
                 low = Math.min(low, py - in.y0);
                 high = Math.max(high, py - in.y0);
-                fills[w] |= narrow <= ALIKE * size;
-                // along the way, and into what leads aside, it is not asked how far
-                mean += Math.min(most, narrow) * Math.min(most, next[i]) / (size * size);
             }
-            down[w] = ends ? FREE : .5f;
             tall[w] = high - low + 1;
-            wall[w] = Math.max(size, Math.sqrt(mean));
         }
         for (int w = many - 1; w >= 0; w--) {
             for (int e = firstPair[w]; e < firstPair[w + 1]; e++) {
                 int o = pairs[e];
                 leads[w] = Math.max(leads[w], Math.min(FREE, 1 + leads[o]));
-                if (fills[w] && fills[o] && alike(w, o, from)) down[w] = Math.max(down[w], middle[o] - middle[w] + down[o]);
+                leastOn[w] = Math.max(leastOn[w], Math.min(FREE, 1 + leastOn[o]));
             }
-            goesOn[w] = Math.min(1, leads[w] / Math.sqrt(from[w + 1] - from[w]));
+            double size = Math.sqrt(from[w + 1] - from[w]);
+            goesOn[w] = Math.min(1, leads[w] / size);
+            dark[w] = goesOn[w] - Math.min(1, leastOn[w] / size) > 1e-3;
         }
-        for (int w = 0; w < many; w++) {
-            up[w] = Math.max(.5f, up[w]);
-            for (int e = firstPair[w]; e < firstPair[w + 1]; e++) { int o = pairs[e]; if (fills[w] && fills[o] && alike(w, o, from)) up[o] = Math.max(up[o], middle[o] - middle[w] + up[w]); }
-        }
-        float[] counts = this.counts = new float[n];
+        float[] counts = this.counts;
         // strength that has come, and summed by it: R³, width of the way, way, seconds, where it goes; and the most any piece before it had
         double[] has = new double[many], cube = new double[many], width = new double[many], far = new double[many], secs = new double[many], before = new double[many], area = new double[many];
         // where the strength in each block goes
@@ -513,16 +603,17 @@ public final class Ways {
         int[] seen = new int[n];
         for (int w = 0; w < many; w++) {
             int a0 = from[w], a1 = from[w + 1], size = a1 - a0;
-            double mean = 0, narrow = 0, path = !fills[w] ? 0 : longer((up[w] + down[w]) / wall[w]), one = 1 / (double) size, two = 2 / (double) size;
+            double mean = 0, narrow = 0;
             for (int k = a0; k < a1; k++) {
-                int i = cell[k], c = sides(i, way[k]);
+                int i = cell[k];
+                double c = sides(i, way[k]);
                 mean += way[k] / size;
-                if (c > 0) narrow += c == 1 ? one : two;
-                counts[k] = path >= 1 ? 1 : (float) Math.max(path, gap(i, way[k]));
+                narrow += c / size;
+                if (!unsure && (dark[w] || hidden[k])) edge(i);
                 if (!begins[k]) continue;
                 place(i);
                 int f = field[k];
-                begin(f, way[k], own, own == null ? 0 : Math.max(own[5], own[0] < 2 ? 0 : longer((down[w] + way[k]) / Math.sqrt(own[1] * own[2]))), w, has, cube, width, far, secs, to, 3 * k);
+                begin(f, way[k], own, own == null || !inOwn() ? 0 : own[5], w, has, cube, width, far, secs, to, 3 * k);
                 parts[k] += Math.min(1, in.peak[f] / in.open[f]);
             }
             if (has[w] <= 0) continue;
@@ -597,20 +688,58 @@ public final class Ways {
     /** How wholly a place so many widths long is a way: 0, a room, to 1. */
     private static double longer(double widths) { return Math.clamp(widths - ROOM, 0, 1); }
 
-    private static boolean alike(int a, int b, int[] from) {
-        double q = (from[b + 1] - from[b]) / (double) (from[a + 1] - from[a]);
-        return q <= ALIKE && q * ALIKE >= 1;
+    /** Whether the box ends at a block. */
+    private boolean ends(int i) { place(i); return py == in.y0 || py == in.y1 || px == in.x0 || px == in.x1 || pz == in.z0 || pz == in.z1; }
+
+    /**
+     * How wholly each block lies in a way and no room, into {@link #counts}: how long the way is that the front goes through there, before it and after, against how wide it is from wall to wall. Of all the ways through a block the longest counts, and where one
+     * widens or narrows to another thing it ends by degrees, so no single block decides. Under the open sky the width is the gap's; between a floor and a ceiling it is the mean of both. @return of which blocks it hangs on what lies past the box
+     */
+    private boolean[] lengths() {
+        float[] up = new float[n], down = new float[n], least = new float[n], wide = new float[n], face = new float[n];
+        boolean[] hidden = new boolean[n];
+        counts = new float[n];
+        for (int k = 0; k < n; k++) {
+            int i = cell[k];
+            if (shut(i) < HALF) { thin = crossing(i, way[k]); thick = FREE; } else breadth(i);
+            if (thin > 0 && thin < FREE) {
+                wide[k] = thick == FREE && sky(i) ? thin : (float) Math.sqrt(thin * (double) thick);
+                face[k] = (float) (thin * Math.min(thick, ALIKE * thin));
+            }
+        }
+        // the block just out of a way is as the widest of those it comes from
+        for (int k = 0; k < n; k++) if (wide[k] > 0) for (int e = firstLink[k]; e < firstLink[k + 1]; e++) { int m = links[e] >> 3; if (wide[m] <= 0) { wide[m] = Math.min(wide[m], -wide[k]); face[m] = Math.min(face[m], -face[k]); } }
+        for (int k = 0; k < n; k++) { wide[k] = Math.abs(wide[k]); face[k] = Math.abs(face[k]); }
+        for (int k = 0; k < n; k++) {
+            up[k] = Math.max(.5f, up[k]);
+            for (int e = firstLink[k]; e < firstLink[k + 1]; e++) { int m = links[e] >> 3; up[m] = Math.max(up[m], alike(face[k], face[m]) * (up[k] + (float) (way[m] - way[k]))); }
+        }
+        for (int k = n - 1; k >= 0; k--) {
+            // where the box ends nobody knows whether the way does
+            least[k] = .5f;
+            down[k] = ends(cell[k]) ? FREE : .5f;
+            for (int e = firstLink[k]; e < firstLink[k + 1]; e++) {
+                int m = links[e] >> 3;
+                float same = alike(face[k], face[m]), on = (float) (way[m] - way[k]);
+                down[k] = Math.max(down[k], same * (on + down[m]));
+                least[k] = Math.max(least[k], same * (on + least[m]));
+            }
+            if (wide[k] == 0) continue;
+            counts[k] = (float) longer((up[k] + down[k]) / wide[k]);
+            hidden[k] = counts[k] - longer((up[k] + least[k]) / wide[k]) > 1e-3;
+        }
+        return hidden;
     }
 
-    /** The same of a street, shut in on two sides alone under the open sky: its line against the gap. Between a floor and a ceiling alone it is a room. */
-    private double gap(int i, double s) {
-        int n = shut(i, s), a = wideX[i], c = wideZ[i];
-        if (n > 1 || wideY[i] != FREE) return 0;
-        place(i);
-        // a room that has just lost its roof is no street
-        if (in.tops[(px - in.x0) * nz + pz - in.z0] >= py) return 0;
-        return n == 0 ? crossing(i, s) > 0 ? 1 : 0 : longer(Math.max(a, c) / (double) Math.min(a, c));
+    /** How much of a way goes on where its face changes from one size to another: all of it within {@code ALIKE} times, nothing from twice that on. */
+    private static float alike(float a, float b) {
+        if (a == 0 || b == 0) return 0;
+        float q = a > b ? a / b : b / a;
+        return (float) Math.clamp(2 - q / ALIKE, 0, 1);
     }
+
+    /** Whether there is nothing over a block. */
+    private boolean sky(int i) { place(i); return wideY[i] == FREE && in.tops[(px - in.x0) * nz + pz - in.z0] < py; }
 
     /** What the open front brings to the first narrow block of a way, {@code i} of the field, where {@link #place} has just been: to its near face as in the open. */
     private void begin(int i, double s, double[] own, double whole, int w, double[] has, double[] cube, double[] width, double[] far, double[] secs, float[] to, int u) {
@@ -620,7 +749,7 @@ public final class Ways {
         if (own != null) {
             double c = own[0], as, by;
             if (c == 2) {
-                as = own[1] * own[2] * ((face < own[3] ? 1 : 0) + (face < own[4] ? 1 : 0)) / (4 * Math.PI);
+                as = own[1] * own[2] * Math.max(1, (face < own[3] ? 1 : 0) + (face < own[4] ? 1 : 0)) / (4 * Math.PI);
                 by = own[1] * own[2] * (Math.min(face, own[3]) + Math.min(face, own[4])) * 3 / (4 * Math.PI) * SHUT;
             } else {
                 as = .5 * own[1] * face;
@@ -639,23 +768,47 @@ public final class Ways {
         to[u + 2] += (float) (d * pz / r);
     }
 
-    /** The charge's own place, if it is a way: shut sides, width, height, its two arms, how wholly it is one. */
+    /** The charge's own place, if it is a way: shut sides, width, height, its two arms, how wholly it is one; and into {@link #mine} where that way is. */
     private double[] own() {
         if (!in.in(0, 0, 0) || roof < 0) return null;
         int o = at(0, 0, 0);
-        int[] w = {wideX[o], wideY[o], wideZ[o]}, by = {0, 1, 2};
-        for (int a = 0; a < 2; a++) for (int b = a + 1; b < 3; b++) if (w[by[b]] < w[by[a]]) { int t = by[a]; by[a] = by[b]; by[b] = t; }
-        double a = w[by[0]], b = w[by[1]], l = w[by[2]];
-        if (a <= 0 || a >= FREE) return null;
-        double two = b >= FREE ? 0 : longer(l / b), one = longer(b / a);
-        double[] arm = new double[2];
-        for (int k = 0; k < 2; k++) {
-            int s = beside[2 * by[2] + k], c = k == 0 ? (by[2] == 0 ? in.x1 : by[2] == 1 ? roof : in.z1) : -(by[2] == 0 ? in.x0 : by[2] == 1 ? in.y0 : in.z0), m = 1;
-            while (m <= c && what[o + m * s] == AIR) m++;
-            arm[k] = m > c ? 1e9 : m - .5;
+        byte[][] wide = {wideX, wideY, wideZ};
+        int a = 0;
+        for (int t = 1; t < 3; t++) if (wide[t][o] < wide[a][o]) a = t;
+        int w = wide[a][o];
+        if (w == 0 || w == FREE) return null;
+        // along which of the other two it goes on, and whether the third is shut as well: that is the way with the greatest length against its width
+        double best = 0;
+        double[] own = null;
+        for (int l = 0; l < 3; l++) {
+            if (l == a) continue;
+            int c = 3 - a - l, v = wide[c][o];
+            boolean two = v < FREE && v <= ALIKE * ALIKE * w;
+            // between a floor and a ceiling alone it is a room
+            if (!two && a == 1) continue;
+            double size = two ? Math.sqrt((double) w * v) : w, goes = along(o, l, w, wide[a]), x = ahead, y = behind;
+            boolean hides = cut;
+            if (two) { goes = Math.min(goes, along(o, l, v, wide[c])); x = Math.min(x, ahead); y = Math.min(y, behind); hides |= cut; }
+            double whole = longer(goes / size);
+            if (hides && whole < 1) unsure = true;
+            if (whole <= best) continue;
+            best = whole;
+            own = new double[]{two ? 2 : 1, w, two ? v : FREE, x - .5, y - .5, whole};
+            for (int t = 0; t < 3; t++) {
+                int s = beside[2 * t], up = 0, down = 0;
+                if (t == l) { up = (int) x; down = (int) y; }
+                else if (t == a || two) { while (what[o + (up + 1) * s] == AIR) up++; while (what[o - (down + 1) * s] == AIR) down++; }
+                else up = down = FREE;
+                mine[2 * t] = up;
+                mine[2 * t + 1] = -down;
+            }
         }
-        return one <= 0 ? b >= FREE ? null : new double[]{2, a, b, arm[0], arm[1], two} : new double[]{1, a, b, arm[0], arm[1], one};
+        return own;
     }
+    private final int[] mine = new int[6];
+
+    /** Whether the block {@link #place} has just been at lies in the charge's own way; what the front comes to over open ground it comes to as in the open. */
+    private boolean inOwn() { return px <= mine[0] && px >= mine[1] && py <= mine[2] && py >= mine[3] && pz <= mine[4] && pz >= mine[5]; }
 
     /** In a room the front is the open one; between a room and a way, between the two. */
     private void blend() {
@@ -689,6 +842,8 @@ public final class Ways {
                 }
                 int[] d = D[q];
                 int x = in.ox + px + d[0], y = in.oy + py + d[1], z = in.oz + pz + d[2];
+                int fx = px + d[0], fy = py + d[1], fz = pz + d[2];
+                if (fx * fx + fy * fy + fz * fz > in.asked * in.asked) continue;
                 if (!Break.breaks(Break.ask(in.land, x, y, z, p, push, d[0], d[1], d[2]))) continue;
                 what[o] = OUT;
                 out.gone(x, y, z, (float) way[k]);
