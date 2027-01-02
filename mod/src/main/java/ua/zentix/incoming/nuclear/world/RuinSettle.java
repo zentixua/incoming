@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
+import ua.zentix.world.Made;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorkClock;
 import net.minecraft.nbt.CompoundTag;
@@ -16,7 +17,6 @@ import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.strike.AreaLoader;
 import ua.zentix.incoming.strike.StrikeWorld;
-import ua.zentix.incoming.util.DiskStatus;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -535,7 +535,7 @@ final class RuinSettle {
         // ChunkStorage reads on its I/O thread and observes pending vanilla saves. No join until complete.
         return ua.zentix.incoming.util.RegionFiles.read(level, pos).thenApply(tag -> {
             CompoundTag data = tag.orElseGet(CompoundTag::new);
-            return new Header(DiskStatus.of(data).blocksFinal(), data.getCompound(AttachmentHolder.ATTACHMENTS_NBT_KEY).getInt("incoming:chunk_scar"));
+            return new Header(Made.of(data).blocksFinal(), data.getCompound(AttachmentHolder.ATTACHMENTS_NBT_KEY).getInt("incoming:chunk_scar"));
         });
     }
 

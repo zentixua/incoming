@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
+import ua.zentix.world.Made;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.SharedConstants;
@@ -44,7 +45,7 @@ import java.util.concurrent.CompletableFuture;
  * thread only runs {@link ChunkShot#fromDisk}: palette states into property table.
  * <p>
  * A block or biome of a mod no longer installed is read as the game reads it (air, plains), the rest of its chunk stays.
- * Only final-block chunks accepted ({@link DiskStatus.State#blocksFinal}, including 1.17 chunks with below-zero
+ * Only final-block chunks accepted ({@link Made#blocksFinal}, including 1.17 chunks with below-zero
  * retrogen); others skipped with reason ({@link Read#skip}), their ruins built after wave. Heightmaps
  * {@link RuinPlan#HEIGHTMAP_TYPES} absent or wrong-sized on disk (editor maps: incomplete
  * maps in Greenfield for 295855 of 295936 chunks, Newisle 23595 of 23644 whole chunks) primed from blocks as
@@ -221,7 +222,7 @@ final class DiskShots {
 
     private static Checked check(Format f, CompoundTag tag) {
         // as on disk before version upgrade: same rule as header (DiskStatus.scan)
-        if (!DiskStatus.of(tag).blocksFinal()) return new Checked(tag, "not fully generated on disk");
+        if (!Made.of(tag).blocksFinal()) return new Checked(tag, "not fully generated on disk");
         int version = ChunkStorage.getVersion(tag);
         if (version != SharedConstants.getCurrentVersion().getDataVersion().getVersion()) {
             try {
