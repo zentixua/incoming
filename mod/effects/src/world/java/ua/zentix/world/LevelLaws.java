@@ -131,7 +131,7 @@ final class LevelLaws implements Keeper {
     /** Changes told. */
     long told;
 
-    enum Took { LAND, CHANGES, CLAIMS, TICK, SAVING, RECORD }
+    enum Took { LAND, CHANGES, CLAIMS, WRITE, TICK, FLIES, SAVING, RECORD }
 
     private void took(Took what, long since) {
         took[what.ordinal()] += System.nanoTime() - since;
@@ -425,8 +425,10 @@ final class LevelLaws implements Keeper {
 
     /** What is due, for as long as there is time. */
     void write(BooleanSupplier time) {
+        long began = System.nanoTime();
         Writer.write(journal, hand, time);
         hand.wake();
+        took(Took.WRITE, began);
     }
 
     /** The tick is over. */
@@ -455,7 +457,9 @@ final class LevelLaws implements Keeper {
         journal.tick();
         kick();
         took(Took.TICK, began);
+        began = System.nanoTime();
         flies();
+        took(Took.FLIES, began);
         rests();
     }
 

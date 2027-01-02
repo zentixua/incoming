@@ -105,7 +105,8 @@ public final class Lived {
     private final Map<ServerLevel, Integer> since = new java.util.HashMap<>();
     private int total, tick, token = 1, life, ends, strikes, raids;
     private boolean cuts;
-    private long began, longest, longestGoing, spent, going;
+    private volatile long began;
+    private long longest, longestGoing, spent, going;
 
     public Lived() {
         if (TICKS == 0) return;
@@ -171,6 +172,21 @@ public final class Lived {
         r.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, server);
         ends = 1500 + chance.nextInt(12000);
         cuts = chance.nextInt(4) != 0;
+        // what a long tick is at, while it is at it
+        Thread of = Thread.currentThread(), t = new Thread(() -> {
+            long told = 0;
+            while (of.isAlive()) try {
+                Thread.sleep(50);
+                long now = began;
+                if (now == 0 || now == told || System.nanoTime() - now < 250_000_000) continue;
+                told = now;
+                Base.LOG.info("LIVED long tick is at {}", Stream.of(of.getStackTrace()).limit(40).map(f -> f.getClassName().replaceFirst(".*\\.", "") + "." + f.getMethodName()).toList());
+            } catch (InterruptedException x) {
+                return;
+            }
+        }, "lived watch");
+        t.setDaemon(true);
+        t.start();
         Base.LOG.info("LIVED life {} begins at {} of {}, engine {}, ends by a {} after {}", life, total, TICKS, WorldLaws.ON, cuts ? "cut" : "stop", ends);
     }
 
@@ -192,6 +208,7 @@ public final class Lived {
     private void tick(ServerTickEvent.Post e) {
         MinecraftServer server = e.getServer();
         long took = System.nanoTime() - began;
+        began = 0;
         boolean busy = server.levelKeys().stream().anyMatch(k -> goes(server.getLevel(k)));
         longest = Math.max(longest, took);
         long gc = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(java.lang.management.GarbageCollectorMXBean::getCollectionTime).sum();
