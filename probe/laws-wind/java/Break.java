@@ -123,8 +123,19 @@ public final class Break {
         return ask(cells, x, y, z, peak, impulse, 0, 0, 0, true, way);
     }
 
+    /** The same for what stays as strong for so many seconds and then is over, as a gust does; a burst's push falls from the first moment on. */
+    static long stays(Cells cells, int x, int y, int z, double pa, double seconds, int way) {
+        if (cells.at(x, y, z).form() == Form.VOID) return pack(false, 0, 1, 1, 0);
+        return ask(cells, x, y, z, pa, -pa * seconds, 0, 0, 0, true, way);
+    }
+    /** Movement under a push that stays, against its movement under the same momentum given at once. */
+    static double flat(double p) { return p <= 1 ? 0 : 1 - 1 / p; }
+
+    /** {@code impulse} below nought: of a push that stays. */
     private static long ask(Cells cells, int x, int y, int z, double peak, double impulse, double wx, double wy, double wz, boolean gas, int way) {
         Stuff s = cells.at(x, y, z);
+        boolean flat = impulse < 0;
+        impulse = Math.abs(impulse);
         if (s.form() == Form.FIRM || !(peak > 0) || !(impulse > 0)) return pack(false, way, 1 - s.cover(), 1 - s.cover(), 0);
         double cos = gas ? 1 : wx * DX[way] + wy * DY[way] + wz * DZ[way];
         double p = gas ? peak : onFace(peak, cos), i = impulse * p / peak;
@@ -202,7 +213,7 @@ public final class Break {
                 i = impulse + (i - impulse) * Math.min(1, drains / lasts);
             }
         }
-        double was = Math.min(.98, clamp(cells.strain(x, y, z))), moved = i * i * pulse(p / resist), needed = 2 * MOVING * mass * resist * limit * (1 - was);
+        double was = Math.min(.98, clamp(cells.strain(x, y, z))), moved = i * i * (flat ? flat(p / resist) : pulse(p / resist)), needed = 2 * MOVING * mass * resist * limit * (1 - was);
         if (moved < needed) return pack(false, way, 1 - s.cover(), 1 - s.cover(), needed > 0 ? was + (1 - was) * moved / needed : 0);
         double speed = Math.min(FASTEST, Math.sqrt(moved - needed) / mass);
         double until = Math.sqrt(2 * s.opens() * mass / p) / (2 * i / p), leak = RUBBLE_LEAK * (1 - Math.sqrt(needed / moved));

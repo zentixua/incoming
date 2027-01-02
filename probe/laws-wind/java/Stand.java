@@ -868,7 +868,8 @@ final class Stand {
                     if (b == null) {
                         if (push.swings > 0) {
                             double edge1 = turns > 0 ? high : low, tips = arm == 0 ? 1e12 : Math.max(0, (down * edge1 + glue - (by * turns > 0 ? Math.abs(by) : 0)) / Math.abs(arm));
-                            double over = swung(Math.abs(force), tips, push, m[i]) / (edge1 / 2), fold = swung(Math.abs(force), rack[i], push, m[i]) / gives[i];
+                            double still = arm == 0 ? 1e12 : (load * Math.max(0, 1 - tight) * edge1 + glue) / Math.abs(arm);
+                            double over = swung(Math.abs(force), tips, still, push, m[i]) / (edge1 / 2), fold = swung(Math.abs(force), rack[i], rack[i], push, m[i]) / gives[i];
                             // it stood in the usual wind, and bears that much always
                             side = Math.max(may <= 0 ? 1e6 : Math.abs(both) / may, Math.abs(force) / rack[i]) <= MARGIN * wasU[i] ? 0 : Math.max(over, fold);
                             continue;
@@ -927,7 +928,12 @@ final class Stand {
     private static final double DRIFT = 1 / 60.;
 
     /** How far so many swings of a push bring what bears no more than so much: none of it if it bears the push. */
-    private static double swung(double force, double bears, Push p, double kg) { double i = force * p.swing / 2; return p.swings * i * i * Break.pulse(force / Math.max(1, bears)) / (2 * kg * Math.max(1, bears)); }
+    private static double swung(double force, double bears, double after, Push p, double kg) {
+        // a gust pushes as hard until it is over; then what has begun to move is braked by what bears without it, lift and all
+        if (p.swings == 1) { double more = force - bears; return more <= 0 ? 0 : (more * p.swing * p.swing + more * p.swing * more * p.swing / Math.max(1, after)) / (2 * kg); }
+        double i = force * p.swing / 2;
+        return p.swings * i * i * Break.pulse(force / Math.max(1, bears)) / (2 * kg * Math.max(1, bears));
+    }
 
     private boolean beyond(int i, int rim, int edge) { int a = Math.abs(rim) == 1 ? x[i] - x0 : z[i] - z0; return rim > 0 ? a > edge : a < edge; }
 
@@ -1284,7 +1290,7 @@ final class Stand {
             if (k == 3) for (int c = cell[i], d = 0; d < Break.DEEP && there(c) >= 0 && stuff[grid[c]].solid(); c += dy, d++) p -= kg[grid[c]] * G;
             if (p <= 0) return false;
             if (!judged) { double was = found.net(i, k); if (was * USUAL >= net * q) return false; }
-            return Break.breaks(Break.press(hollow, x[i], y[i], z[i], p, p * seconds / 2, k ^ 1));
+            return Break.breaks(Break.stays(hollow, x[i], y[i], z[i], p, seconds, k ^ 1));
         }
     }
 
@@ -1324,7 +1330,7 @@ final class Stand {
         if (seconds >= STAYS) return in;
         Push p = new Push(0, true, false);
         p.swing = seconds; p.swings = 1;
-        return swung(lift, kgs * G + holds, p, kgs) >= DRAWN ? in : null;
+        return swung(lift, kgs * G + holds, kgs * G + holds, p, kgs) >= DRAWN ? in : null;
     }
 
     /** N for each Pa: on the first block of each row the wind meets; whole numbers. */
@@ -1370,7 +1376,7 @@ final class Stand {
         float[] there = usual(way), back = usual(way + 1);
         for (int i = 0; i < n; i++) there[i] = Math.min(there[i], back[i]);
         boolean x = way < 2;
-        double swing = .5 / beat, swings = Math.max(1, beat * seconds);
+        double swing = .5 / beat, swings = Math.max(1.01, beat * seconds);
         rise(new Grows() {
             { strength = g; }
             Push p, q;
