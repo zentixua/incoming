@@ -1,0 +1,1 @@
+hull 30 deg, 4 kg in the hull: hangar loses 155 of 476, hull 100 of 153, in 0 cut off; 0.45 s of play; other blocks when all is turned or mirrored (hangar+hull+parts): 0+0+0 0+0+0 0+0+0 0+0+0 0+0+0 0+0+0 0+0+0

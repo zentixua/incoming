@@ -1,0 +1,2 @@
+turned by 0: cabin at -14799 Pa before the hand-over, -14616 after; kg 0e+00, J 0e+00 of what was there; then, in brackets the craft that stayed one: 50 ms 10516 (2040) 100 ms -3361 (5473) 150 ms -775 (-6987) 200 ms 3882 (6456) Pa; kg at the end 0e+00, J 2e-13
+turned by 30: cabin at -14748 Pa before the hand-over, -14569 after; kg 0e+00, J -1e-13 of what was there; then, in brackets the craft that stayed one: 50 ms 9223 (1967) 100 ms -3157 (4818) 150 ms -477 (-6358) 200 ms 2716 (6080) Pa; kg at the end 2e-16, J -1e-13

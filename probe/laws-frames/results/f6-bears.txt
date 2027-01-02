@@ -1,0 +1,5 @@
+hanging over by -0 deg, one joint still bears  boards 3 blocks (by hand 3)  brick 14 blocks (by hand 14)
+hanging over by 30 deg, one joint still bears  boards 3 blocks (by hand 3)  brick 17 blocks (by hand 17)
+hanging over by 60 deg, one joint still bears  boards 6 blocks (by hand 6)  brick 16 blocks (by hand 16)
+hanging over by 90 deg, one joint still bears  boards 299 blocks (by hand 299)  brick 13 blocks (by hand 13)
+200 crafts of chance, a quarter of their blocks shot away: joints let go in 74; laid on the side against built on the side: 0 differ

@@ -1,0 +1,22 @@
+nothing lost, proof level, then banked   0:  deck: 1 parts, 0 blocks let go  ship: 1 parts, 0 blocks let go  L: 1 parts, 0 blocks let go
+nothing lost, proof level, then banked  15:  deck: 1 parts, 0 blocks let go  ship: 1 parts, 0 blocks let go  L: 1 parts, 0 blocks let go
+nothing lost, proof level, then banked  30:  deck: 1 parts, 0 blocks let go  ship: 1 parts, 0 blocks let go  L: 1 parts, 0 blocks let go
+nothing lost, proof level, then banked  60:  deck: 1 parts, 0 blocks let go  ship: 1 parts, 0 blocks let go  L: 3 parts, 10 blocks let go
+nothing lost, proof level, then banked  90:  deck: 1 parts, 0 blocks let go  ship: 1 parts, 0 blocks let go  L: 3 parts, 11 blocks let go
+nothing lost, proof level, then banked 180:  deck: 1 parts, 0 blocks let go  ship: 1 parts, 0 blocks let go  L: 1 parts, 0 blocks let go
+two metal halves of 225 blocks left on one pane of glass, lift on one half: 2 parts, 251 let go
+two metal halves of 225 blocks left on one pane of glass, no lift told: 1 parts, 0 let go
+  tilt 0: 0 let go  tilt 20: 0 let go  tilt 40: 0 let go  tilt 44: 0 let go  tilt 46: 0 let go  tilt 50: 0 let go  tilt 70: 0 let go  tilt 90: 0 let go
+shut hull spins in a shut still room: most anywhere 2651.6 Pa, 10.05 m/s; in its middle 0.0 Pa
+   quiet: kg missing (booked) 0.000e+00 of 5860.3, J missing -2.384e-07; named lost 0.00 J, newMass 0.00 outMass 0.00
+shut hull spins and goes in a shut still room: most anywhere 5531.3 Pa, 15.96 m/s; in its middle 0.0 Pa
+   quiet: kg missing (booked) 0.000e+00 of 5860.3, J missing 0.000e+00; named lost 0.00 J, newMass 0.00 outMass 0.00
+shut ship at 8 m/s with 202650 Pa over inside, a crate in it rests: after 1.5 s 202650 Pa
+   ship: kg missing (booked) 1.819e-12 of 12646.8, J missing 4.768e-07; named lost 0.00 J, newMass 0.00 outMass 0.143
+shut ship at 8 m/s with 202650 Pa over inside, a crate in it slides at 3 m/s: after 1.5 s 202655 Pa
+   ship: kg missing (booked) 1.819e-12 of 12646.8, J missing -4.768e-07; named lost 0.00 J, newMass 0.00 outMass 0.149
+hull out of a wall, on the slant, in hot air: mass under nothing in 0 of 60; first: 
+in, 30 deg, 100 ms, push on the hull: as F2 reads it 8811 -793 21 N s, as the walls feel it (pressing) 8811 -870 20
+beside, 30 deg, 100 ms, push on the hull: as F2 reads it 656 -101 -2673 N s, as the walls feel it (pressing) 653 -134 -2677
+Price: cut 758, openings 36, looks 100256; Grids: openings between 16, all 23441, looks 391649, pieces 7599
+looks 4: Price 0.274 ms; Grids.make the same hull in a box of 20^3 20.86 ms (the empty box 10.92 ms); pressing on its faces 0.94 ms

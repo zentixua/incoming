@@ -1,0 +1,11 @@
+plate 1 thick across a 4x4 tunnel: ends joined in 0 of 300; worst lets through 0.000 m2 of opening; e.g. ; plate faces that feel the wrong side or nothing over .3: 0 of 5231, mean share 0.000
+slanting plate, blocks joined by edges across a 4x4 tunnel: ends joined in 288 of 300; worst lets through 1.867 m2 of opening; e.g. turned -6.5 about 0.42 1.18 -1.14 at 10.05 2.05 2.38
+the same, hardly turned across a 4x4 tunnel: ends joined in 210 of 300; worst lets through 1.846 m2 of opening; e.g. turned 0.0 about 1.21 -1.10 -0.68 at 10.05 2.01 2.14
+plate, turned hardly across a 4x4 tunnel: ends joined in 0 of 300; worst lets through 0.000 m2 of opening; e.g. ; plate faces that feel the wrong side or nothing over .3: 0 of 5354, mean share 0.000
+shut vessel of the world at 303975 Pa over, a craft's ring beside it: after .2 s 303975 Pa
+shut vessel of the world at 303975 Pa over, a craft's ring round it: after .2 s 272965 Pa
+gate of 9 m2, 0.15 m from a wall (way round its rim 1.8 m2): half empty after 600.0 ms; one grid of .2 m NaN ms
+gate of 9 m2, 0.20 m from a wall (way round its rim 2.4 m2): half empty after 8.0 ms; one grid of .2 m 9.8 ms
+gate of 9 m2, 0.40 m from a wall (way round its rim 4.8 m2): half empty after 8.5 ms; one grid of .2 m 8.0 ms
+gate of 9 m2, 0.60 m from a wall (way round its rim 7.2 m2): half empty after 8.5 ms; one grid of .2 m 7.8 ms
+gate of 9 m2, 3.00 m from a wall (way round its rim 36.0 m2): half empty after 8.0 ms; one grid of .2 m 7.8 ms
