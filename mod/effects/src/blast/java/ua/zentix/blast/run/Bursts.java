@@ -317,7 +317,7 @@ public final class Bursts {
                 for (int i = 0; i < o.today.size; i++) m.put(o.today.place[i], i);
                 of.put(o, m);
             }
-            built = Ruin.built(cells, charges, new int[]{box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()});
+            built = Ruin.built(s, charges, new int[]{box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()});
             for (int[] b : built) places.add(BlockPos.asLong(b[0], b[1], b[2]));
         }
 

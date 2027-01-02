@@ -5,14 +5,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.destruction.game.Materials;
-import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Ruin;
 import ua.zentix.destruction.law.Stuff;
 
 /**
  * A window as the laws read it, translated by whole sections as they are touched: a strong wave asks for a million cells, and one by one through
  * windows laid over windows that took most of its time. For one thread.
  */
-final class Sections implements Cells {
+final class Sections implements Ruin.Land {
     private static final Stuff[] EMPTY = new Stuff[4096];
 
     static {
@@ -44,6 +44,12 @@ final class Sections implements Cells {
         Stuff[] s = sections[i];
         if (s == null) s = sections[i] = section(x & ~15, y & ~15, z & ~15);
         return s[(y & 15) << 8 | (z & 15) << 4 | x & 15];
+    }
+
+    /** Of a section looked into before: nothing is in it. */
+    @Override
+    public boolean empty(int x, int y, int z) {
+        return sections[(x >> 4) - (x0 >> 4) + nx * ((y >> 4) - (y0 >> 4) + ny * ((z >> 4) - (z0 >> 4)))] == EMPTY;
     }
 
     private Stuff[] section(int x, int y, int z) {

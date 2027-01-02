@@ -31,7 +31,7 @@ public final class Blown {
     // how far it has come: it may be left at any step and gone on with
     /** How much of the first blow comes to a face: so much of the open's gas came with it, and is taken off. Where none comes, in a vault beside the burst, there is nothing to take off. */
     private final double[] part;
-    private final double[] had, most, owed, asked, bore, under, pace, gap;
+    final double[] had, most, owed, asked, bore, under, pace, gap;
     private final int[] node, open, went, list;
     private final boolean[] gives;
     private final double fine;
@@ -120,6 +120,7 @@ public final class Blown {
     }
 
     /** Goes on to that moment of play. @return whether nothing presses any more: then it is over, and {@link #answer} may be asked */
+    void cut(int i) { gives[i] = true; gap[i] = .25; }
     boolean on(double until) {
         while (!over && now < until) {
             double h = step(now, fine), top = 0;

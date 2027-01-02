@@ -1,11 +1,12 @@
 package ua.zentix.destruction.law;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import ua.zentix.base.api.Material;
 
 /**
  * What charges of one moment take of all that is built round them, by the law in which front, air and solid are worked together ({@link Village}). This is the only way from the game into it: a land and its charges go in, blocks
@@ -35,6 +36,9 @@ public final class Ruin {
     private static final double MORE = 1.15, AT_ONCE = 2, G = 9.81;
     private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
+    private final Cells world;
+    private final List<Village.Event> events;
+    /** Where more than one charge has to do with an event; null: nowhere. */
     private final Village village;
     private final Set<Long> hole = new HashSet<>();
     private final int low;
@@ -57,7 +61,9 @@ public final class Ruin {
             of.add(new Many.Charge(c.x, c.y - low, c.z, c.kg, 0));
             hole.addAll(c.hole);
         }
-        village = new Village(new Lifted(world, low), lifted, of, Village.LINK, 1);
+        this.world = new Lifted(world, low);
+        events = Village.events(lifted, of, Village.LINK).stream().filter(e -> !e.all().isEmpty()).toList();
+        village = events.stream().anyMatch(e -> e.all().size() > 1) ? new Village(this.world, lifted, of, Village.LINK, 1) : null;
     }
 
     /** The land as the law counts it. */
@@ -88,37 +94,61 @@ public final class Ruin {
         return Math.min(60, OneFront.reach(kg, true));
     }
 
+    /** Land that knows whole cubes of 16 without a block in them. */
+    public interface Land extends Cells {
+        boolean empty(int x, int y, int z);
+    }
+
     /**
      * All that is built and that the charges may reach: what hangs together with a block near enough, as far as {@code box} goes (x, y, z of its lowest and highest corner). Soil and rock are land and are not among them; nor is what
      * grows or lies about by itself, a tree, grass, a torch on a rock: that is no building, and a wood would be one of a hundred thousand blocks.
      */
-    public static List<int[]> built(Cells world, List<Charge> charges, int[] box) {
+    public static List<int[]> built(Land world, List<Charge> charges, int[] box) {
         List<int[]> all = new ArrayList<>();
-        Set<Long> seen = new HashSet<>();
-        ArrayDeque<int[]> next = new ArrayDeque<>();
-        for (Charge c : charges) {
-            int r = reach(c.kg);
-            for (int x = Math.max(box[0], c.x - r); x <= Math.min(box[3], c.x + r); x++) for (int z = Math.max(box[2], c.z - r); z <= Math.min(box[5], c.z + r); z++) for (int y = Math.max(box[1], c.y - r); y <= Math.min(box[4], c.y + r); y++) {
-                long dx = x - c.x, dy = y - c.y, dz = z - c.z;
-                if (dx * dx + dy * dy + dz * dz > (long) r * r || !made(world.at(x, y, z)) || !seen.add(key(x, y, z))) continue;
+        int wide = box[3] - box[0] + 1, high = box[4] - box[1] + 1, deep = box[5] - box[2] + 1;
+        BitSet seen = new BitSet(wide * high * deep);
+        List<Ball> balls = new ArrayList<>();
+        for (Charge c : charges) balls.add(new Ball(c.x, c.y, c.z, (long) reach(c.kg) * reach(c.kg)));
+        for (int y0 = box[1]; y0 <= box[4]; y0 = (y0 | 15) + 1) for (int z0 = box[2]; z0 <= box[5]; z0 = (z0 | 15) + 1) for (int x0 = box[0]; x0 <= box[3]; x0 = (x0 | 15) + 1) {
+            if (world.empty(x0, y0, z0)) continue;
+            int x0m = x0, y0m = y0, z0m = z0;
+            int x1 = Math.min(x0 | 15, box[3]), y1 = Math.min(y0 | 15, box[4]), z1 = Math.min(z0 | 15, box[5]);
+            List<Ball> near = balls.stream().filter(b -> b.meets(x0m, y0m, z0m, x1, y1, z1)).toList();
+            if (near.isEmpty()) continue;
+            for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
+                int at = ((y - box[1]) * deep + z - box[2]) * wide + x - box[0];
+                if (seen.get(at) || !made(world.at(x, y, z))) continue;
+                boolean in = false;
+                for (int i = 0; i < near.size() && !in; i++) in = near.get(i).meets(x, y, z, x, y, z);
+                if (!in) continue;
+                // the list is its own queue
                 List<int[]> one = new ArrayList<>();
                 boolean building = false;
-                next.add(new int[]{x, y, z});
-                while (!next.isEmpty()) {
-                    int[] p = next.poll();
-                    one.add(p);
+                seen.set(at);
+                one.add(new int[]{x, y, z});
+                for (int q = 0; q < one.size(); q++) {
+                    int[] p = one.get(q);
                     Stuff s = world.at(p[0], p[1], p[2]);
                     building |= s.solid() && !s.name().equals("log");
-                    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
-                        int a = p[0] + i, b = p[1] + j, d = p[2] + k;
-                        if (a < box[0] || b < box[1] || d < box[2] || a > box[3] || b > box[4] || d > box[5] || !made(world.at(a, b, d)) || !seen.add(key(a, b, d))) continue;
-                        next.add(new int[]{a, b, d});
+                    for (int b = Math.max(box[1], p[1] - 1); b <= Math.min(box[4], p[1] + 1); b++) for (int d = Math.max(box[2], p[2] - 1); d <= Math.min(box[5], p[2] + 1); d++) for (int a = Math.max(box[0], p[0] - 1); a <= Math.min(box[3], p[0] + 1); a++) {
+                        int n = ((b - box[1]) * deep + d - box[2]) * wide + a - box[0];
+                        if (seen.get(n) || !made(world.at(a, b, d))) continue;
+                        seen.set(n);
+                        one.add(new int[]{a, b, d});
                     }
                 }
                 if (building) all.addAll(one);
             }
         }
         return all;
+    }
+
+    /** As far as a charge reaches, {@code far} squared. */
+    private record Ball(int cx, int cy, int cz, long far) {
+        boolean meets(int x0, int y0, int z0, int x1, int y1, int z1) {
+            long x = Math.max(0, Math.max(x0 - cx, cx - x1)), y = Math.max(0, Math.max(y0 - cy, cy - y1)), z = Math.max(0, Math.max(z0 - cz, cz - z1));
+            return x * x + y * y + z * z <= far;
+        }
     }
 
     private static boolean made(Stuff s) {
@@ -130,23 +160,64 @@ public final class Ruin {
         return blocks.isEmpty() || charges.isEmpty() ? null : new Ruin(world, blocks, charges);
     }
 
+    /**
+     * Asks the law about made-up houses for some seconds, off the server's thread at its start: the first burst of a world would else wait for the compiler as long as for the law. Houses of several stuffs, charges inside and
+     * outside and two at once: what the compiler has not met here it would compile again.
+     */
+    public static void warm(long until) {
+        Stuff[] stuff = {Stuff.of(Material.BOARDS, 1), Stuff.of(Material.BRICK, 1), Stuff.of(Material.CONCRETE, 1), Stuff.of(Material.GLASS, 1), Stuff.of(Material.SOIL, 1)};
+        for (int k = 0; System.nanoTime() < until; k++) {
+            Stuff wall = stuff[k % 3], floor = stuff[(k + 1) % 3], pane = stuff[3];
+            Land land = new Land() {
+                @Override
+                public Stuff at(int x, int y, int z) {
+                    if (y < 0) return stuff[4];
+                    if (x < 0 || z < 0 || x > 12 || z > 8 || y > 7) return Stuff.AIR;
+                    if (y % 4 == 3) return floor;
+                    return x != 0 && z != 0 && x != 12 && z != 8 && x != 6 ? Stuff.AIR : y % 4 == 1 && x % 3 == 2 ? pane : x == 6 && z == 4 ? Stuff.AIR : wall;
+                }
+
+                @Override
+                public boolean empty(int x, int y, int z) {
+                    return false;
+                }
+            };
+            List<Charge> c = new ArrayList<>(List.of(new Charge(3, 0, k % 2 == 0 ? 4 : -3, new double[]{1, 4, 8, 19.2}[k % 4], List.of())));
+            if (k % 3 == 2) c.add(new Charge(9, 4, 4, 4, List.of()));
+            Ruin r = of(land, built(land, c, new int[]{-30, -4, -30, 40, 30, 40}), c);
+            for (int i = 0; r != null && i < r.events(); i++) r.work(i);
+        }
+    }
+
     /** How many events share no charge: each may be worked on a thread of its own. */
     public int events() {
-        return village.many.size();
+        return events.size();
     }
 
     /** x, y, z of the lowest and highest block of an event. */
     public int[] box(int event) {
-        int[] b = village.events.get(event).box().clone();
+        int[] b = events.get(event).box().clone();
         b[1] += low;
         b[4] += low;
         return b;
     }
 
-    /** Works one event to its end. */
+    /** Works one event to its end. One charge alone is asked by the law of one charge, for that of many stands on an older air (docs/design/laws/laws-two.md) and says something else of it. */
     public Answer work(int event) {
-        Many m = village.many.get(event);
-        for (int i = 0; i < m.s.n; i++) if (!hole.isEmpty() && hole.contains(key(m.s.x[i], m.s.y[i] + low, m.s.z[i]))) m.cut(i);
+        Village.Event e = events.get(event);
+        return e.all().size() == 1 ? one(e) : many(village.many.get(event));
+    }
+
+    private Answer one(Village.Event e) {
+        Many.Charge c = e.all().getFirst();
+        Blown b = Blown.begin(world, e.blocks(), c.x(), c.y(), c.z(), c.kg());
+        for (int i = 0; i < b.s.n; i++) if (cut(b.s, i)) b.cut(i);
+        b.on(Double.MAX_VALUE);
+        return said(b.answer(), b.s, b.pace, b.t, b.had, b.most);
+    }
+
+    private Answer many(Many m) {
+        for (int i = 0; i < m.s.n; i++) if (cut(m.s, i)) m.cut(i);
         // what each face has had is forgotten when the building is asked
         double[] had = new double[m.had.length], most = new double[m.had.length];
         m.seen = h -> {
@@ -154,14 +225,21 @@ public final class Ruin {
             System.arraycopy(m.most, 0, most, 0, most.length);
         };
         m.on(Double.MAX_VALUE);
+        return said(m.answer(), m.s, m.pace, m.world, had, most);
+    }
+
+    private boolean cut(Stand s, int i) {
+        return !hole.isEmpty() && hole.contains(key(s.x[i], s.y[i] + low, s.z[i]));
+    }
+
+    private Answer said(List<Blown.Gone> of, Stand s, double[] pace, Cells world, double[] had, double[] most) {
         List<Gone> gone = new ArrayList<>();
-        for (Blown.Gone g : m.answer()) gone.add(new Gone(g.x(), g.y() + low, g.z(), g.when(), g.fell() ? 0 : m.pace[m.s.at(g.x(), g.y(), g.z())], g.fell()));
-        return new Answer(gone, bent(m, had, most));
+        for (Blown.Gone g : of) gone.add(new Gone(g.x(), g.y() + low, g.z(), g.when(), g.fell() ? 0 : pace[s.at(g.x(), g.y(), g.z())], g.fell()));
+        return new Answer(gone, bent(s, world, had, most));
     }
 
     /** How far what stands has been strained: by the load it bears now, if it is more than it bore as found, and by how far it has bent under the push and held. Read out of what the law has worked out; it changes none of it. */
-    private List<Bent> bent(Many m, double[] had, double[] most) {
-        Stand s = m.s;
+    private List<Bent> bent(Stand s, Cells world, double[] had, double[] most) {
         long[] now = s.loads(), was = s.bore;
         List<Bent> l = new ArrayList<>();
         for (int i = 0; i < s.n; i++) {
@@ -170,7 +248,7 @@ public final class Ruin {
             double share = 0, bears = of.thickness() * 1000 * 5000 * of.hold().crush() / 30;
             if (now[i] > MORE * was[i] && bears > 0) share = now[i] * G * AT_ONCE / bears;
             for (int k = 0; k < SIDES.length; k++) if (had[6 * i + k] > 0) {
-                long a = EvenBreak.press(m.world, s.x[i], s.y[i], s.z[i], most[6 * i + k], had[6 * i + k], k ^ 1);
+                long a = EvenBreak.press(world, s.x[i], s.y[i], s.z[i], most[6 * i + k], had[6 * i + k], k ^ 1);
                 if (!EvenBreak.breaks(a)) share = Math.max(share, EvenBreak.strain(a));
             }
             if (share >= CRACKS) l.add(new Bent(s.x[i], s.y[i] + low, s.z[i], Math.min(1, share)));

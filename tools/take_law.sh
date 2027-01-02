@@ -19,6 +19,7 @@ sed -i -e 's/\.parallelStream()/.stream()/g' -e 's/\.parallel()//g' "$law/Villag
 git show "$one:$law/Break.java" | sed 's/return .85 + .3 \* hash(x, y, z);/return 1;/; s/\bBreak\b/EvenBreak/g' > "$law/EvenBreak.java"
 grep -q 'return 1;' "$law/EvenBreak.java" || { echo "the place of uneven() has changed in Break" >&2; exit 1; }
 # the seams asked of the law's authors: blocks a charge has cut by touch are gone from the first instant; loads and speeds are read
-sed -i -e 's|^    boolean on(double until) {|    void cut(int i) { gives[i] = true; gap[i] = .25; }\n&|' -e 's/, asked, pace, gap, back, got;/, asked, pace, gap, back, got;/' "$law/Many.java"
+sed -i -e 's|^    boolean on(double until) {|    void cut(int i) { gives[i] = true; gap[i] = .25; }\n&|' "$law/Many.java" "$law/Blown.java"
+sed -i -e 's/private final double\[\] had, most, owed, asked/final double[] had, most, owed, asked/' "$law/Blown.java"
 sed -i -e 's/private long\[\] bore;/long[] bore;/' -e 's/private long\[\] loads()/long[] loads()/' "$law/Stand.java"
-grep -q 'void cut(int i)' "$law/Many.java" && grep -q '^    long\[\] loads()' "$law/Stand.java" && ! grep -q 'parallel' "$law/Village.java" && grep -q 'QUICK = true' "$law/Many.java" && grep -q ' final double\[\] had, most, asked' "$law/Many.java" || { echo "the law's text has changed where this script opens it" >&2; exit 1; }
+grep -q 'void cut(int i)' "$law/Many.java" && grep -q 'void cut(int i)' "$law/Blown.java" && grep -q ' final double\[\] had, most, owed' "$law/Blown.java" && grep -q '^    long\[\] loads()' "$law/Stand.java" && ! grep -q 'parallel' "$law/Village.java" && grep -q 'QUICK = true' "$law/Many.java" && grep -q ' final double\[\] had, most, asked' "$law/Many.java" || { echo "the law's text has changed where this script opens it" >&2; exit 1; }

@@ -221,6 +221,9 @@ public final class Blasts {
      */
     public final Map<Detonation, Consumer<Blast>> instead = Collections.synchronizedMap(new IdentityHashMap<>());
 
+    /** The law of bursts is met by the compiler for so long at the start, ns. */
+    private static final long WARM = 15_000_000_000L;
+
     /** Longest wait for the laws when the server stops, ns. */
     private static final long LAST = 20_000_000_000L;
 
@@ -242,6 +245,7 @@ public final class Blasts {
         bus.addListener(EventPriority.LOW, (DataMapsUpdatedEvent e) -> Matter.forget());
         bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background("blast", () -> {
             Blast.warm();
+            if (Bursts.on) Ruin.warm(System.nanoTime() + WARM);
             return null;
         }));
     }

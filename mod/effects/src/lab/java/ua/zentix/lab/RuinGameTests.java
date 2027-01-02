@@ -1,8 +1,8 @@
 package ua.zentix.lab;
 
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,12 +20,16 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.blast.run.Blasts;
 import ua.zentix.blast.run.Bursts;
 import ua.zentix.destruction.api.Destruction;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Ruin;
+import ua.zentix.destruction.law.Stuff;
 
 /**
  * Ordinary bursts by the new law in a running game: what leaves the world is what the law has named, block by block, in scenes that have nothing in common. What the law itself is worth is not asked here.
@@ -122,7 +126,7 @@ public final class RuinGameTests {
             for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(40, 31, 34))) if (!level.getBlockState(p).isAir()) m.put(p.immutable(), level.getBlockState(p));
             was.add(m);
         }
-        Set<BlockPos> left = new java.util.HashSet<>();
+        Set<BlockPos> left = new HashSet<>();
         test.runAfterDelay(10, () -> {
             for (int i = 0; i < n; i++) for (double[] c : SCENES.get(i).charges)
                 Detonation.of(Vec3.atLowerCornerOf(Burst.land(test, 100 + i)).add(c[0] + .5, c[1] + .5, c[2] + .5), c[3], Cause.of(Base.id("lab_ruin"), null, null, WorldRules.ALL)).go(level);
@@ -157,6 +161,45 @@ public final class RuinGameTests {
             said[0] = true;
             test.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
         });
+    }
+
+    /** Through the game's door the law takes what its authors' own files take: their house of two storeys, one charge in its left room (docs/design/laws/foundation.md, section 6). */
+    @GameTest(template = "pad", batch = "ruin_door", timeoutTicks = 2400)
+    public static void lawSaysTheSameThroughTheDoor(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        double[] kg = {1, 4, 8, 19};
+        int[][] lost = {{172, 508, 763, 854}, {12, 82, 320, 359}};
+        List<String> wrong = new ArrayList<>();
+        for (int h = 0; h < 2; h++) {
+            BlockPos o = Burst.land(test, 120 + h);
+            Burst.build(level, o, new Burst.Take(Burst.Place.INSIDE, 1, Burst.Way.LAW, h == 0 ? Set.of() : Set.of("brick")));
+            BlockWindow shot = Burst.shot(level, o.offset(4, 1, 5));
+            for (int round = 0; round < 3; round++) for (int k = 0; k < kg.length; k++) {
+                long t = System.nanoTime();
+                Ruin.Land land = new Ruin.Land() {
+                    private final Cells in = Destruction.cells(shot);
+
+                    @Override
+                    public Stuff at(int x, int y, int z) {
+                        return in.at(x, y, z);
+                    }
+
+                    @Override
+                    public boolean empty(int x, int y, int z) {
+                        return shot.empty(x, y, z);
+                    }
+                };
+                List<Ruin.Charge> c = List.of(new Ruin.Charge(o.getX() + 4, o.getY() + 1, o.getZ() + 5, kg[k], List.of()));
+                Ruin r = Ruin.of(land, Ruin.built(land, c, new int[]{o.getX() - 30, o.getY(), o.getZ() - 30, o.getX() + 46, o.getY() + 30, o.getZ() + 40}), c);
+                long s = System.nanoTime();
+                int n = 0;
+                for (int i = 0; i < r.events(); i++) n += r.work(i).gone().size();
+                Base.LOG.info("RUIN door, {} {} kg: {} blocks; looked at in {} ms, worked in {} ms", h == 0 ? "wood" : "brick", kg[k], n, (s - t) / 1000000, (System.nanoTime() - s) / 1000000);
+                if (n != lost[h][k]) wrong.add((h == 0 ? "wood " : "brick ") + kg[k] + " kg: " + n + " for " + lost[h][k]);
+            }
+        }
+        test.assertTrue(wrong.isEmpty(), String.join(", ", wrong));
+        test.succeed();
     }
 
     private static void switched(GameTestHelper test) {
