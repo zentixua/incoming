@@ -3,6 +3,10 @@
 plugins { id 'java-library' }
 
 repositories { mavenCentral() }
+// The laws themselves, taken as they stand from who proves them (tools/laws_take.sh): never edited here
+sourceSets.main.java.srcDir 'src/law/java'
+sourceSets.test.java.srcDir 'src/law/test'
+
 dependencies {
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'

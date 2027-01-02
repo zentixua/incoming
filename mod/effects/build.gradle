@@ -43,9 +43,10 @@ sourceSets {
         compileClasspath += all + matter.main.output + sandbox.main.output
         runtimeClasspath += sourceSets.main.output + all + matter.main.output + sandbox.main.output
     }
+    // the reference buildings are the engine's (mod/laws/src/test)
     test {
-        compileClasspath += all + matter.main.output
-        runtimeClasspath += all + matter.main.output
+        compileClasspath += all + matter.main.output + laws.test.output
+        runtimeClasspath += all + matter.main.output + laws.test.output
     }
 }
 neoForge.addModdingDependenciesTo(sourceSets.lab)

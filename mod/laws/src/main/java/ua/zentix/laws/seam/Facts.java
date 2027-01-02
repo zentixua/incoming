@@ -6,7 +6,7 @@ import java.util.Map;
 
 /** What blocks and substances are: the data of the language, filled by the outer layer from the game's. A block is a number here, its code; 0 is nothing. A code means the same block for as long as the engine runs; what is written down has its name. */
 public interface Facts {
-    /** How it bears, breaks and weighs. Never null. */
+    /** How it bears, breaks and weighs, with one strength everywhere ({@link Stuff#even}). Never null. */
     Stuff stuff(int code);
     /** kg of a whole block by substance. */
     Map<String, Double> holds(int code);

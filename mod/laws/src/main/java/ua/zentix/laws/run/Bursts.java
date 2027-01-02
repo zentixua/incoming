@@ -50,7 +50,7 @@ final class Bursts {
         while (true) {
             List<Long> takes = new ArrayList<>();
             Front.Field f = by.solvers.front().run(new Front.Land() {
-                @Override public Stuff at(int x, int y, int z) { long p = At.of(x + ox, y + oy, z + oz); return firm.contains(p) ? Stuff.UNKNOWN : by.stands(s, p); }
+                @Override public Stuff at(int x, int y, int z) { long p = At.of(x + ox, y + oy, z + oz); return firm.contains(p) ? Run.FIRM : by.stands(s, p); }
                 @Override public int top(int x, int z) { return tops.computeIfAbsent(At.of(x + ox, 0, z + oz), k -> { int y = high - 1; while (y >= low && s.at(x + ox, y, z + oz) == 0) y--; return y - oy; }); }
                 @Override public int low() { return low - oy; }
                 @Override public int high() { return high - oy; }

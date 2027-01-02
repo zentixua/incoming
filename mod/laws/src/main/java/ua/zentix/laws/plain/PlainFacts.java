@@ -16,7 +16,7 @@ public final class PlainFacts implements Facts {
     private static final List<Stuff> STUFF = List.of(Stuff.AIR, of(Material.BOARDS), of(Material.LOG), of(Material.BRICK), of(Material.MASONRY), of(Material.GLASS), of(Material.CONCRETE), of(Material.SOIL), of(Material.GOODS), of(Material.GOODS));
     /** J/kg of TNT at the burst, and of wood. */
     public static final double TNT = 4.6e6, WOOD = 15e6;
-    private static Stuff of(Material m) { return Stuff.of(m, 1); }
+    private static Stuff of(Material m) { return Stuff.of(m, 1).even(); }
 
     @Override public Stuff stuff(int code) { return STUFF.get(code); }
     @Override public Map<String, Double> holds(int code) { return code == AIR ? Map.of() : Map.of(code == BOARDS || code == LOG ? "wood" : code == STORE ? "tnt" : NAMES.get(code), stuff(code).mass()); }
@@ -34,14 +34,8 @@ public final class PlainFacts implements Facts {
         return has == null ? null : new Substance() {
             @Override public String name() { return name; }
             @Override public double get(String what) { return has.getOrDefault(what, Double.NaN); }
-            @Override public Front.Curve curve(double kg) { return has.containsKey("bursts") ? tnt(kg * has.get("bursts") / TNT) : null; }
+            @Override public Front.Curve curve(double kg) { return has.containsKey("bursts") ? ua.zentix.destruction.law.Doors.tnt(kg * has.get("bursts") / TNT) : null; }
         };
     }
 
-    public static Front.Curve tnt(double kg) {
-        return new Front.Curve() {
-            @Override public double peak(double r) { return Shock.peak(Math.max(r, .05 * Math.cbrt(kg)), kg); }
-            @Override public double push(double r) { return Shock.impulse(Math.max(r, .05 * Math.cbrt(kg)), kg); }
-        };
-    }
 }

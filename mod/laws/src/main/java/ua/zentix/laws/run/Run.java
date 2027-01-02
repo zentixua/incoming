@@ -1,5 +1,6 @@
 package ua.zentix.laws.run;
 
+import ua.zentix.base.api.Material;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.laws.core.*;
 import ua.zentix.laws.run.Mails.*;
@@ -17,6 +18,9 @@ public final class Run implements Laws {
     static final double FASTEST = 3;
     /** Blocks above the ground a piece is thought to fall at most, when it is asked how far it can come. */
     private static final double HIGH = 40;
+
+    /** What a guard keeps, and what is under the world: it holds and never breaks. Not {@link Stuff#UNKNOWN}: the front goes through that as through air. */
+    static final Stuff FIRM = Stuff.of(Material.FIRM, 1).even();
 
     final Solvers solvers;
     final Facts facts;
@@ -60,7 +64,7 @@ public final class Run implements Laws {
 
     Stuff stuff(int c) { return c == 0 ? Stuff.AIR : facts.stuff(c); }
     /** What stands there; under the world's lowest block nothing gives. */
-    Stuff stands(Step s, long at) { return At.y(at) < bottom ? Stuff.UNKNOWN : stuff(s.at(at)); }
+    Stuff stands(Step s, long at) { return At.y(at) < bottom ? FIRM : stuff(s.at(at)); }
     boolean built(int c) { return c != 0 && Hangs.built(facts.stuff(c)); }
     List<Long> together(Step s, Collection<Long> from) { return Hangs.together(a -> stuff(s.at(a)), from); }
     boolean burns(int c) { return facts.turned(c, "burnt") != c; }

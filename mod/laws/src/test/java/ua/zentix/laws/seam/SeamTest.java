@@ -1,7 +1,9 @@
 package ua.zentix.laws.seam;
 
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Doors;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.laws.plain.Plain;
 import ua.zentix.laws.plain.PlainFacts;
@@ -11,9 +13,9 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static ua.zentix.laws.plain.PlainFacts.*;
 
-/** What the seams promise. Each real solver is put to the same: in {@link #solvers} goes the one that is built. */
+/** What the seams promise, of the stand-ins and of the real ones alike: in {@link #solvers} goes the one that is built. */
 class SeamTest {
-    protected Solvers solvers() { return Plain.with(new PlainFacts()); }
+    static List<Solvers> solvers() { return List.of(Plain.with(new PlainFacts()), Doors.with(new PlainFacts())); }
 
     /** A wall of boards on the ground with a roof on it, in the numbers of its lowest corner. */
     private static Building hut(Facts f) {
@@ -34,17 +36,16 @@ class SeamTest {
         };
     }
 
-    @Test
-    void whatNobodyTouchesStands() {
-        Building b = hut(solvers().facts());
-        Solid.Answer a = solvers().solid().ask(b, new boolean[b.size()], new boolean[b.size()], List.of());
+    @ParameterizedTest @MethodSource("solvers")
+    void whatNobodyTouchesStands(Solvers s) {
+        Building b = hut(s.facts());
+        Solid.Answer a = s.solid().ask(b, new boolean[b.size()], new boolean[b.size()], List.of());
         assertTrue(Arrays.stream(a.goes()).allMatch(g -> g == Solid.Goes.STANDS));
     }
 
     /** The past never changes: what went before a moment is the same whether or not something comes after it. */
-    @Test
-    void whatComesLaterChangesNothingThatWas() {
-        Solvers s = solvers();
+    @ParameterizedTest @MethodSource("solvers")
+    void whatComesLaterChangesNothingThatWas(Solvers s) {
         Building b = hut(s.facts());
         Front.Curve c = s.facts().substance("tnt").curve(300);
         Struck.Burst one = new Struck.Burst(0, -2, 0, 2, 300 * 4.6e6, 0, 300, c, s.front().run(land(b), -2, 0, 2, c)), two = new Struck.Burst(1, 6, 0, 2, 300 * 4.6e6, 0, 300, c, s.front().run(land(b), 6, 0, 2, c));
@@ -61,9 +62,8 @@ class SeamTest {
     }
 
     /** Asked in the middle of a step, heat comes to the same as when nobody asks. */
-    @Test
-    void twoHalvesOfAStepAreTheWhole() {
-        Solvers s = solvers();
+    @ParameterizedTest @MethodSource("solvers")
+    void twoHalvesOfAStepAreTheWhole(Solvers s) {
         Heat.Place p = new Heat.Place() {
             @Override public int code(int x, int y, int z) { return y == 0 ? LOG : AIR; }
             @Override public Cells cells() { return (x, y, z) -> s.facts().stuff(code(x, y, z)); }
@@ -77,9 +77,8 @@ class SeamTest {
         assertFalse(whole.now().isEmpty());
     }
 
-    @Test
-    void whatIsLooseFallsAndLiesDown() {
-        Solvers s = solvers();
+    @ParameterizedTest @MethodSource("solvers")
+    void whatIsLooseFallsAndLiesDown(Solvers s) {
         Motion.Land land = new Motion.Land() {
             @Override public int code(int x, int y, int z) { return y < 0 ? SOIL : AIR; }
             @Override public Stuff stuff(int code) { return s.facts().stuff(code); }
