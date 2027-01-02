@@ -196,21 +196,26 @@ public final class Lived {
         // hours go by as fast as they can while nothing is under way; the laws work by the clock, so an event has the ticks it would have
         if (busy && server.tickRateManager().isSprinting()) server.tickRateManager().stopSprinting();
         if (!busy && !server.tickRateManager().isSprinting()) server.tickRateManager().requestGameToSprint(1_000_000);
-        for (int i = 0; i < players.length; i++) plays(server, i);
+        // a stop while land is half made never ends, with the game alone too: it spins on a chunk whose making waits for this very thread. Nobody goes anywhere until it is made
+        boolean stops = !cuts && tick >= ends;
+        if (!stops) for (int i = 0; i < players.length; i++) plays(server, i);
         for (Plot p : plots) if ((tick + p.id) % 10 == 0) plot(p);
         for (ServerLevel l : server.getAllLevels()) watch(l);
         // as the game does every five minutes; now and then in the middle of something
         if (tick % 1200 == 0 || busy && chance.nextInt(300) == 0) saves(server);
         if (tick % 12000 == 0) says(server);
-        if (total >= TICKS || Files.exists(Path.of("stop"))) {
-            if (!Files.exists(Path.of("stop"))) Base.LOG.info("LIVED over");
+        if (tick % 20 == 0 && ends > tick && (total >= TICKS || Files.exists(Path.of("stop")))) {
+            cuts = false;
+            ends = tick;
+        }
+        if (cuts && tick == ends) {
+            note();
+            Cut.ends(chance.nextInt(3000));
+        } else if (stops && tick % 5 == 0 && server.levelKeys().stream().allMatch(k -> server.getLevel(k).getChunkSource().getPendingTasksCount() == 0)) {
+            if (total >= TICKS) Base.LOG.info("LIVED over");
             says(server);
             note();
             server.halt(false);
-        } else if (tick == ends) {
-            note();
-            if (cuts) Cut.ends(chance.nextInt(3000));
-            else server.halt(false);
         }
     }
 

@@ -23,7 +23,6 @@ import time
 
 MOD = pathlib.Path(__file__).resolve().parent.parent / "mod"
 RUNS = MOD / "effects/run/lived"
-TAKEN = RUNS / "taken"
 PROPERTIES = """level-seed={seed}
 spawn-monsters=false
 spawn-animals=false
@@ -63,7 +62,10 @@ def take():
         time.sleep(.2)
     g.wait()
     line = found
-    shutil.rmtree(TAKEN, ignore_errors=True)
+    # whoever runs still reads the ones before
+    for old in sorted(RUNS.glob("taken-*"))[:-3]:
+        shutil.rmtree(old)
+    TAKEN = RUNS / f"taken-{int(time.time())}"
     for project in [".", "laws", "effects", "matter", "sandbox"]:
         for part in ["classes", "resources", "moddev"]:
             if (MOD / project / "build" / part).exists():
@@ -91,6 +93,7 @@ def run(a):
     prepare(at, a.seed)
     if a.world:
         shutil.copytree(a.world, at / "world", dirs_exist_ok=True)
+    TAKEN = max(RUNS.glob("taken-*"), default=None) or sys.exit("nothing is taken yet")
     ticks = int(a.hours * 72000)
     log = at / "all.log"
     line = (TAKEN / "line").read_text().split("\0")
