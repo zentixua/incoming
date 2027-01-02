@@ -1,0 +1,58 @@
+19 kg, 20 m, wall: the wave is 3 m long, a shade of its push spreads 11 m, of its peak 6
+   all aside:     59 ms,     74280 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    16 aside:     31 ms,     28704 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    10 aside:     22 ms,     12528 cells traded, out at the house by up to 1.01 times in peak, 1.03 in push
+   today's front: 20 ms, differs from the shells by up to 1.08 and 1.06 times
+19 kg, 20 m, cliff: the wave is 3 m long, a shade of its push spreads 11 m, of its peak 6
+   all aside:     44 ms,    137968 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    16 aside:     29 ms,     54658 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    10 aside:     18 ms,     24082 cells traded, out at the house by up to 1.01 times in peak, 1.01 in push
+   today's front: 73 ms, differs from the shells by up to 1.41 and 1.20 times
+19 kg, 40 m, wall: the wave is 4 m long, a shade of its push spreads 18 m, of its peak 10
+   all aside:    156 ms,    137816 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    32 aside:     71 ms,     48184 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    24 aside:     30 ms,     26808 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    16 aside:     16 ms,     17316 cells traded, out at the house by up to 1.00 times in peak, 1.01 in push
+    10 aside:     18 ms,     10840 cells traded, out at the house by up to 1.02 times in peak, 1.06 in push
+   today's front: 26 ms, differs from the shells by up to 1.10 and 1.04 times
+19 kg, 40 m, cliff: the wave is 4 m long, a shade of its push spreads 18 m, of its peak 10
+   all aside:     83 ms,    255864 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    32 aside:     48 ms,     90428 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    24 aside:     34 ms,     49982 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    16 aside:     72 ms,     32254 cells traded, out at the house by up to 1.00 times in peak, 1.01 in push
+    10 aside:     21 ms,     20194 cells traded, out at the house by up to 1.01 times in peak, 1.01 in push
+   today's front: 37 ms, differs from the shells by up to 1.46 and 1.22 times
+450 kg, 50 m, wall: the wave is 8 m long, a shade of its push spreads 29 m, of its peak 17
+   all aside:    106 ms,    169600 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    48 aside:     92 ms,    108778 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    32 aside:     60 ms,     35992 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    24 aside:     38 ms,     25940 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    16 aside:     24 ms,     17080 cells traded, out at the house by up to 1.01 times in peak, 1.03 in push
+    10 aside:     24 ms,     10748 cells traded, out at the house by up to 1.05 times in peak, 1.09 in push
+   today's front: 51 ms, differs from the shells by up to 1.06 and 1.03 times
+450 kg, 50 m, cliff: the wave is 8 m long, a shade of its push spreads 29 m, of its peak 17
+   all aside:    153 ms,    314952 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    48 aside:    168 ms,    203010 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    32 aside:     63 ms,     67034 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    24 aside:     70 ms,     48286 cells traded, out at the house by up to 1.00 times in peak, 1.01 in push
+    16 aside:     39 ms,     31790 cells traded, out at the house by up to 1.00 times in peak, 1.02 in push
+    10 aside:     29 ms,     20006 cells traded, out at the house by up to 1.01 times in peak, 1.02 in push
+   today's front: 204 ms, differs from the shells by up to 1.29 and 1.17 times
+450 kg, 90 m, wall: the wave is 11 m long, a shade of its push spreads 44 m, of its peak 25
+   all aside:    334 ms,    296144 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    64 aside:    175 ms,     74918 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    48 aside:    109 ms,     51626 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    32 aside:     88 ms,     33574 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    24 aside:     74 ms,     25070 cells traded, out at the house by up to 1.00 times in peak, 1.01 in push
+    16 aside:     83 ms,     16782 cells traded, out at the house by up to 1.01 times in peak, 1.05 in push
+    10 aside:     53 ms,     10654 cells traded, out at the house by up to 1.07 times in peak, 1.12 in push
+   today's front: 54 ms, differs from the shells by up to 1.20 and 1.11 times
+450 kg, 90 m, cliff: the wave is 11 m long, a shade of its push spreads 44 m, of its peak 25
+   all aside:    416 ms,    549912 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    64 aside:    219 ms,    139308 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    48 aside:    173 ms,     95916 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    32 aside:    142 ms,     62384 cells traded, out at the house by up to 1.00 times in peak, 1.00 in push
+    24 aside:    112 ms,     46588 cells traded, out at the house by up to 1.00 times in peak, 1.01 in push
+    16 aside:     92 ms,     31176 cells traded, out at the house by up to 1.00 times in peak, 1.02 in push
+    10 aside:    104 ms,     19788 cells traded, out at the house by up to 1.01 times in peak, 1.01 in push
+   today's front: 52 ms, differs from the shells by up to 1.49 and 1.29 times

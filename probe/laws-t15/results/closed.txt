@@ -1,0 +1,12 @@
+
+## Closed room, UFC 3-340-02 fig. 2-152
+
+### Peak pressure of the gases, kPa
+| Point | Published | Mod | Mod / published | Core | Core / published |
+|---|---:|---:|---:|---:|---:|
+| 12 x 6 x 12, 19.2 kg (TNT) | 130.3 | 133.3 | 1.02 | 133.3 | 1.02 |
+| 9 x 5 x 9, 19.2 kg (TNT) | 235.8 | 250.5 | 1.06 | 284.4 | 1.21 |
+| 5 x 4 x 5, 8.1 kg (creeper) | 363.4 | 368.4 | 1.01 | 486.0 | 1.34 |
+| 6 x 5 x 6, 19.2 kg (TNT) | 457.8 | 449.1 | 0.98 | 640.0 | 1.40 |
+
+Within 1.5: mod 4 of 4 (0.98 to 1.06 times), core 4 of 4 (1.02 to 1.40 times).

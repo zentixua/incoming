@@ -159,13 +159,13 @@ public final class Blown {
             int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2];
             if (broken[i] || s.ground[i] || t.at(x, y, z).solid() || y < 0) continue;
             double dx = x - c[0], dy = y - c[1], dz = z - c[2], r = Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), p = wave.peak(r) * front.share(x - c[0], y - c[1], z - c[2], false), im = wave.impulse(r) * front.share(x - c[0], y - c[1], z - c[2], true);
-            part[6 * i + k] = whole(Math.min(1, im / wave.impulse(r)), 1e3);
+            part[6 * i + k] = whole(Math.min(1, front.open(x - c[0], y - c[1], z - c[2], true)), 1e3);
             if (p < 100) continue;
-            double cos = cos(dx, dy, dz, k);
+            double by = front.seconds(x - c[0], y - c[1], z - c[2]), cos = by < 0 ? cos(dx, dy, dz, k) : front.onto(x - c[0], y - c[1], z - c[2], -D[k][0], -D[k][1], -D[k][2]);
             int o = 6 * i + k;
             peak[o] = Math.rint(Break.onFace(p, cos));
             lasts[o] = Math.E * whole(push(r, kg, im / wave.impulse(r), im, cos) / peak[o], 1e6);
-            comes[o] = whole(road.to(r), 1e6);
+            comes[o] = whole(by < 0 ? road.to(r) : by, 1e6);
             ends[o] = comes[o] + 12 * lasts[o];
             last = Math.max(last, comes[o] + lasts[o]);
         }
@@ -585,8 +585,10 @@ public final class Blown {
     private final class Lie {
         final int reach, floor, high;
         final int[] tops;
+        private final int roof;
         Lie(int reach, int roof) {
             this.reach = reach;
+            this.roof = roof;
             tops = new int[(2 * reach + 3) * (2 * reach + 3)];
             int lo = c[1], hi = roof;
             for (int i = 0; i < s.n; i++) if (!s.ground[i]) lo = Math.min(lo, s.y[i]);
@@ -606,6 +608,7 @@ public final class Blown {
                 public Stuff at(int x, int y, int z) { x += c[0]; y += c[1]; z += c[2]; return is(x, y, z) ? ROCK : t.at(x, y, z); }
                 public int top(int x, int z) { x += c[0]; z += c[2]; return (with == null ? Lie.this.top(x, z) : Math.max(Lie.this.top(x, z), with.top(x, z))) - c[1]; }
                 public int low() { return floor - 4 - c[1]; }
+                public OneFront.Land wider(int more) { return more <= reach ? this : new Lie(more, roof).front(); }
                 public int high() { return (with == null ? high : Math.max(high, with.high())) + 1 - c[1]; }
             };
         }
