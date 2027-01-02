@@ -122,7 +122,7 @@ final class Hand implements Writer.Game {
         BlockState was = level.getBlockState(p), to = names.state(now.code());
         this.at = p;
         try {
-            if (!writer(deed).put(p, to, tag(now.holds()))) return;
+            if (!(to.isAir() ? writer(deed).lift(p) : writer(deed).put(p, to, tag(now.holds())))) return;
         } finally {
             this.at = null;
         }
@@ -130,6 +130,7 @@ final class Hand implements Writer.Game {
         // water belongs to the place and not to the block it stood in: it stays where a block goes, and none comes with one that is laid down. That is the game's, and told as its change
         BlockState then = to.isAir() && !(was.getBlock() instanceof LiquidBlock) ? was.getFluidState().createLegacyBlock() : to.hasProperty(BlockStateProperties.WATERLOGGED) ? to.setValue(BlockStateProperties.WATERLOGGED, false) : to;
         if (then != to) level.setBlock(p, then, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        if (!to.isAir() && !BlockWriter.stands(level, p)) level.destroyBlock(p, true);
     }
 
     @Override

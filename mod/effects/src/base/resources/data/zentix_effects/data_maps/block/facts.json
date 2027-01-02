@@ -161,6 +161,21 @@
     },
     "minecraft:cracked_deepslate_tiles": {
       "material": "roof"
+    },
+    "#zentix_effects:made_of/concrete": {
+      "material": "concrete"
+    },
+    "#zentix_effects:made_of/masonry": {
+      "material": "masonry"
+    },
+    "#zentix_effects:made_of/boards": {
+      "material": "boards"
+    },
+    "#zentix_effects:made_of/fence": {
+      "material": "fence"
+    },
+    "#zentix_effects:made_of/metal": {
+      "material": "metal"
     }
   }
 }

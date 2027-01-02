@@ -172,9 +172,11 @@ def sandboxProjects = sandboxModNames.findAll { it != 'incoming' }.collect {
 }
 def scenarioDir = project.findProperty('scenarioDir') ?: (sandbox ? 'run/sandbox' : 'run/scenario')
 // -PwithFtbChunks: FTB Chunks beside the mod in the GameTests (gametest/FtbChunksGameTests) and in runServer; -PwithLss: LOD Server Support in both
-// -PgametestBeside=opac,shrapnel: names of otherMods beside the mod in the GameTests (gametest/ClaimModsGameTests)
+// -PgametestBeside=opac,shrapnel: names of otherMods beside the mod in the GameTests (gametest/ClaimModsGameTests); guests: all of guests.txt
 def claimMods = (project.hasProperty('withFtbChunks') ? ['ftbchunks', 'ftbteams', 'ftblibrary', 'architectury'] : []) +
-        ((project.findProperty('gametestBeside') ?: '') as String).split(',').findAll { it }
+        ((project.findProperty('gametestBeside') ?: '') as String).split(',').findAll { it }.collectMany {
+            it == 'guests' ? file('guests.txt').readLines().findAll { l -> l && !l.startsWith('#') } : [it]
+        }
 def runMods = { String run ->
     if (run == 'server') return withMods + claimMods + (project.hasProperty('withLss') ? ['lss'] : []) + ['spark']
     if (run in ['gametest', 'scenario-sweep', 'scenario-record'])
