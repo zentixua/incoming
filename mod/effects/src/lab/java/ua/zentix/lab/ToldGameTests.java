@@ -88,6 +88,7 @@ public final class ToldGameTests {
             new Scene("brick house, 8 kg on its wall", new Vec3(3.5, 1.5, -.1), 8, Direction.SOUTH, p -> house(p, Blocks.BRICKS, Blocks.SMOOTH_STONE, 2)),
             new Scene("wooden house, 4 kg inside", new Vec3(5.5, .5, 4.5), 4, null, p -> house(p, Blocks.OAK_PLANKS, Blocks.OAK_PLANKS, 1)),
             new Scene("brick house of one storey, 19 kg inside", new Vec3(5.5, .5, 4.5), 19, null, p -> house(p, Blocks.BRICKS, Blocks.OAK_PLANKS, 1)),
+            new Scene("flats, 19 kg in a room", new Vec3(11.5, 9.5, 3.5), 19, null, ToldGameTests::flats),
             new Scene("flats, 50 kg on the wall of the third storey", new Vec3(10.5, 9.5, -.3), 50, Direction.SOUTH, ToldGameTests::flats),
             new Scene("stone tower, 50 kg at its foot", new Vec3(5.5, .5, -1.5), 50, null, p -> house(p, Blocks.STONE_BRICKS, Blocks.OAK_PLANKS, 6)));
 
