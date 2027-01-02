@@ -187,16 +187,18 @@ final class GateScenario {
             cmd(50, "kill Bravo");
             cmd(125, "incoming nuke at 64 -60 420 15 ground");
             cmd(132, "kill Bravo");
-            cmd(232, "gamemode spectator @a", "tp @a 64 -30 64 180 20");
+            cmd(232, "gamemode spectator @a", "tp @a 64 -20 120 180 45");
         } else { at(58, this::leave); at(140, this::leave); }
         at(31, () -> { town("before"); place0("before"); });
         for (int t : new int[]{44, 52, 75, 95, 120, 160, 190, 215, 230}) at(t, () -> town("at " + t));
         for (int t : new int[]{31, 44, 47, 52, 95, 160, 215}) shot(t);
         at(245, () -> { town("both in the town"); place0("both in the town"); });
-        shot(246);
-        at(alpha ? 248 : 251, this::leave);
-        at(275, () -> { town("entered anew"); place0("entered anew"); });
-        at(alpha ? 282 : 280, this::finish);
+        // light that only came late is gone by now, a dark spot is not
+        for (int t : new int[]{255, 265, 280}) { at(t, () -> place0("in the town at " + t)); shot(t + 1); }
+        at(alpha ? 284 : 287, this::leave);
+        at(311, () -> { town("entered anew"); place0("entered anew"); });
+        shot(312);
+        at(alpha ? 318 : 316, this::finish);
     }
 
     private void place0(String when) { var mc = Minecraft.getInstance(); state(when, 0, 0, 127, 127); }

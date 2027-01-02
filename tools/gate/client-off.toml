@@ -1,0 +1,83 @@
+#Style: how strikes are shown and heard to you. CINEMA (default): a nuclear flash with the devices of film. LIFE: as a person standing there would
+#have it. SOFT: no white or blurred screen, no blocked or ringing ears, hardly a shake. Each sets the settings below that say so; change one of them, here
+#or in the game, and this becomes CUSTOM by itself. The strike, its light on the world and its damage are the same in all.
+#Allowed Values: CINEMA, LIFE, SOFT, CUSTOM
+atmosphere = "CINEMA"
+#Set by the style (atmosphere). A dull double blow at a nuclear flash.
+flash_strike = true
+#Set by the style (atmosphere). Deafness and ringing ears from a nuclear flash until the fireball is revealed.
+flash_deafness = true
+#Set by the style (atmosphere). The roar of the rising mushroom cloud, until it dies away or the blast wave strikes.
+mushroom_roar = true
+#Set by the style (atmosphere). A wide haze round a nuclear blast.
+wide_haze = true
+#Set by the style (atmosphere). An arm before the eyes at a nuclear flash, your own and that of the players you see: OFF, SHORT (a reflex), LONG (until the fireball is revealed).
+#Allowed Values: OFF, SHORT, LONG
+flash_hand = "LONG"
+#Set by the style (atmosphere). Your eyes shut at a nuclear flash: OFF, SHORT (a blink), LONG (then a slit until the fireball is revealed).
+#Allowed Values: OFF, SHORT, LONG
+flash_eyes = "LONG"
+#Set by the style (atmosphere). Camera shake strength (0: off). Aim is never disturbed: only the camera shakes.
+# Default: 1.0
+# Range: 0.0 ~ 2.0
+camera_shake = 1.0
+#Set by the style (atmosphere). Brightness of the on-screen explosion flash and of what a nuclear one leaves in the eyes, blind spots included (0: off).
+# Default: 1.0
+# Range: 0.0 ~ 1.0
+flash = 1.0
+#Set by the style (atmosphere). Strength of the blast concussion on screen (0: off): after a blast wave strong enough to stun, the picture blurs,
+#loses colour and darkens at the edges for one to three seconds. Also scaled by the vanilla Distortion Effects option.
+# Default: 1.0
+# Range: 0.0 ~ 1.0
+screen_effects = 1.0
+#Show your projectiles in flight and their time to impact.
+hud = true
+#The projectile camera turns on by itself at every launch: launch from the side, flight from on board, impact (Shift exits).
+auto_camera = false
+#Designator binocular zoom.
+# Default: 4.0
+# Range: 1.5 ~ 10.0
+zoom = 4.0
+#Detail of the mod's effects: the smoke and dust of every strike, the nuclear fireball, mushroom cloud (with the
+#water column of a burst on water), the dust of the blast wave and the smoke of its fires, all drawn
+#as volumes, and, while glow is AUTO, the glow around fire, fireballs, flashes and rocket flames. OFF / LOW / MEDIUM / HIGH.
+#LOW is lighter on a weak graphics card; HIGH is the finest and its glow is finer close to small flames. Each setting
+#lowers its own detail (below LOW too) while the volumes take more graphics card time a frame than the setting
+#allows, but not while Flashback exports a video.
+#OFF leaves no smoke or dust of strikes but thin trails, and of a nuclear blast no dust wave and no smoke of its fires
+#(and it does not muffle sounds), no glow around fire while glow is AUTO. Falling ash and fireballs stay; the nuclear fireball,
+#the mushroom cloud and its water column stay at LOW.
+#Allowed Values: OFF, LOW, MEDIUM, HIGH
+effects_quality = "OFF"
+#The glow around fire, fireballs, flashes and rocket flames. AUTO follows the effects quality (none at OFF, finer
+#close to small flames at HIGH); OFF / FAST / FULL set it apart from it.
+#Allowed Values: AUTO, OFF, FAST, FULL
+glow = "AUTO"
+#The light of a nuclear fireball casts shadows of the land, houses, trees, mobs and players. Costs a little while a nuclear missile is on its way and its fireball shines, nothing at any other time.
+ball_shadows = true
+#Set by the style (atmosphere). Hearing damage from a blast wave strong enough to hurt the ears (from about 0.75 psi): muffled hearing and
+#ringing ears that recover in real time during the strike's first minutes, then over game hours; from 5 psi torn eardrums, muffled for game weeks or until you die.
+nuke_tinnitus = true
+#Villagers, witches, illagers and piglins who see a nuclear flash throw their arms before their faces, animals start, and hidden villagers sit low.
+mob_flash_pose = true
+#Set by the style (atmosphere). Villagers and other mobs gasp at a nuclear flash and call out in fright in its first seconds, a few again when the blast wave comes.
+mob_flash_voices = true
+#Set by the style (atmosphere). How strongly the ground trembles before a nuclear blast wave comes, against life (1; 0: off): the view, dust trickling
+#from roofs and mine ceilings, hopping pebbles, the rumble you hear. The shake of the view also follows camera_shake.
+# Default: 2.2
+# Range: 0.0 ~ 3.0
+ground_tremor = 2.2
+#Strike sounds lose high tones with distance and are muffled behind hills and walls, with or without Sound Physics Remastered;
+#inside the nuclear dust pall, distant sounds are muffled too.
+sound_muffling = true
+#Terrain of the targeting map around the player is prepared in advance (from Distant Horizons) while a designator
+#is in the inventory or the map was opened in this world, so the map opens instantly.
+map_prefetch = true
+#Incoming shows and plays its own strike blasts: flash, fireball, smoke, dust, debris, the blast wave, its sound and echo,
+#the jolt and hearing loss, and the bunker bomb's impact, ground tremor, gas vent and collapse. Turning this off hides these
+#effects but does not make another mod replace them. Only
+#this player's picture and sound change: destruction and damage are the server's. Air defence hits and nuclear
+#blasts stay Incoming's.
+blast_effects = true
+#First-use hints this client has already shown or whose action the player has used; clear the list to see them again.
+shown_hints = ["camera_1", "console"]
