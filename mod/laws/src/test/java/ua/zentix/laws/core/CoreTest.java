@@ -67,11 +67,15 @@ class CoreTest {
     /** The rule of waiting taken out: a check that does not notice it proves nothing. */
     @Test
     void noticesWhenNobodyWaits() {
-        Scene s = Scene.of(-3, 0, 0);
-        Runs.End want = Runs.end(Runs.settle(s));
         int seen = 0;
-        for (int k = 0; k < 4; k++) { try { if (Runs.end(Trials.mixed(s, k, Wait.Rule.NONE, 20, 20, true)).against(want) != null) seen++; } catch (RuntimeException e) { seen++; } }
-        assertTrue(seen > 0);
+        // in which place two events come so near each other that it shows hangs on what the laws take there
+        for (int scene : new int[]{-3, -4, 0, 1, 2, 3}) {
+            Scene s = Scene.of(scene, 0, 0);
+            Runs.End want = Runs.end(Runs.settle(s));
+            for (int k = 0; k < 4 && seen == 0; k++) { try { if (Runs.end(Trials.mixed(s, k, Wait.Rule.NONE, 20, 20, true)).against(want) != null) { seen++; System.out.println("noticed in " + s.name + " " + k); } } catch (RuntimeException e) { seen++; } }
+            if (seen > 0) return;
+        }
+        fail("nobody waited, and nothing was different");
     }
 
     /** Pieces fell on land nobody had made; when the game makes it there is a hill where they lie, and nobody says so. */
