@@ -6,6 +6,15 @@ For those who write the code. The engine of consequences (working name Stihiya, 
 
 This page says what is there. What was tried, proven and judged, with every number and miss, lies outside the merged code ([section 10](#10-what-is-not-right-yet-and-where-the-proofs-are)). How a part is put in: `.claude/rules/laws.md`, in the game `laws-world.md`.
 
+## What counts, in this order
+The engine makes destruction a player finds plausible; it is no simulator of destruction. Nobody can say by eye whether a house loses 300 blocks or 340, but everybody sees a house that answers seconds after the flash, falls to a kilogram, stands through a missile, or hangs in the air. So, when two of these pull apart, the upper one wins:
+1. **In time.** The house answers with the flash, and its fall is over no later than one expects. Judged from the screen at the game's real pace, never in films made frame by frame: there the game waits for the law.
+2. **The scale is right and nothing is absurd.** Small causes do little, great ones much; more never does less; a lamp post in the yard does not decide over the house; nothing hangs.
+3. **Everything has a cause one can see,** and like causes do not give like pictures.
+4. **Exactness comes last.** Coarser and sooner is better wherever the eye cannot tell and 1 to 3 hold. How near an answer is to itself at a finer step or to a published wall is told and watched, for it finds absurdities early, but it stops nothing by itself.
+
+What does not give way to speed: one law for everybody, nothing lost or doubled, the same end on every machine.
+
 ## 1. Three levels
 | Level | Its work |
 |---|---|
@@ -32,7 +41,7 @@ Smoke is no engine of its own: it is how the scene shows matter that the laws le
 3. **One owner for every amount.** Matter and heat are handed over, never copied; what enters or leaves has a name; the sum is a test that always runs.
 4. **Later, never less, and by the inputs alone.** The end follows from what came in and at which tick, not from load, threads, distance to a player or who looks.
 5. **Three answers about the world:** matter, nothing, *not known*. Not known is never quietly taken for either.
-6. **One question, one law.** A cheaper way is an early exit that is never wrong, or it is no way.
+6. **One question, one law.** It may be as coarse as nobody sees. A cheaper way is the same law on coarser pieces or an early exit, never a second rule beside it.
 7. **A refusal leaves matter where it was,** for that deed for good. What cannot be written is a change of the game's at that tick. Matter in flight rests at the nearest place that is allowed, else it becomes items: never lost, never doubled.
 8. **The server decides, the client shows.**
 9. **The language is to be frozen; the solvers are not.** Any of them can be exchanged without a change outside it.
