@@ -15,6 +15,8 @@ final class Ruling implements Deed {
     /** The tick from which its seconds count; 0: the world has not heard of it yet. */
     volatile long since;
     volatile boolean over;
+    /** Chunks whose blocks have been asked since it holds so. */
+    final Set<Long> judged = new HashSet<>();
 
     Ruling(Voice of, UUID id, Values.R rule, long since) { this.of = of; this.id = id; number = Doing.number(id); cause = rule.by(); this.rule = rule; this.since = since; }
 

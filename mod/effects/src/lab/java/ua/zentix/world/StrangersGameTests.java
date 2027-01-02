@@ -3,15 +3,22 @@ package ua.zentix.world;
 import anna.HeavyRailMod;
 import anna.HeavyRailMod.HeavyRailGame;
 import anna.HeavyRailMod.Wagon;
+import clara.OldHandsMod;
+import clara.OldHandsMod.OldHandsGame;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.DoubleFunction;
 import java.util.function.DoublePredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -123,6 +130,95 @@ public final class StrangersGameTests {
         t.succeedWhen(() -> {
             t.assertTrue(cow.getX() > stood.x + 3, "the cow is " + (cow.getX() - stood.x) + " m on, the train at " + (line.at - stood.x));
             Base.LOG.info("STRANGER Anna's train: a cow thrown {} m at {} m/s", cow.getX() - stood.x, line.before);
+        });
+    }
+
+    /** What Clara's mod needs of the game; looks are not shown here. */
+    private record Hall(ServerLevel level) implements OldHandsGame {
+        private BlockPos at(int x, int y, int z) {
+            return new BlockPos(x, y, z);
+        }
+
+        @Override
+        public Shape shape(String world, int x, int y, int z) {
+            return level.getBlockState(at(x, y, z)).isAir() ? Shape.AIR : Shape.FULL;
+        }
+
+        @Override
+        public boolean openSky(String world, int x, int y, int z) {
+            return level.canSeeSky(at(x, y, z));
+        }
+
+        @Override
+        public void look(String world, int x, int y, int z, Look look, int stage, String substance) {}
+
+        @Override
+        public Object snapshot(String world, int x, int y, int z) {
+            return level.getBlockState(at(x, y, z));
+        }
+
+        @Override
+        public void restore(String world, int x, int y, int z, Object snapshot) {
+            level.setBlockAndUpdate(at(x, y, z), (BlockState) snapshot);
+        }
+
+        @Override
+        public void show(UUID player, String text) {}
+    }
+
+    /**
+     * Clara's tool that ages a build: a hall of stone with beams and a floor of planks on them, three hundred years on. A beam comes down and over nine tenths of the stone stands; in the corner that is cared for nothing differs; after
+     * the undo all is as before, and nothing falls for ten seconds.
+     */
+    @GameTest(template = "pad", batch = "stranger_years", timeoutTicks = 6000)
+    public static void clarasYearsBringTheBeamsDown(GameTestHelper t) {
+        // clear of the barriers, which would hold the floor
+        Map<BlockPos, BlockState> was = new HashMap<>();
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(0, 2, 0), new BlockPos(6, 6, 6))) {
+            boolean edge = p.getX() == 0 || p.getX() == 6 || p.getZ() == 0 || p.getZ() == 6;
+            Block b = edge && p.getY() < 6 ? Blocks.STONE_BRICKS : p.getY() == 4 && p.getX() % 2 == 1 ? Blocks.OAK_LOG : p.getY() == 5 ? Blocks.OAK_PLANKS : Blocks.AIR;
+            t.setBlock(p, b);
+            was.put(p.immutable(), b.defaultBlockState());
+        }
+        LevelLaws of = WorldLaws.of(t.getLevel());
+        OldHandsMod mod = new OldHandsMod(LawsOf.level(t.getLevel()), new Hall(t.getLevel()));
+        UUID player = new UUID(42, 41);
+        String world = LawsOf.name(t.getLevel());
+        BlockPos middle = t.absolutePos(new BlockPos(3, 4, 3)), a = t.absolutePos(new BlockPos(5, 2, 5)), b = t.absolutePos(new BlockPos(6, 6, 6));
+        mod.care(player, world, a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ());
+        mod.paint(player, world, middle.getX(), middle.getY(), middle.getZ(), 7);
+        mod.dial(player, 300);
+        boolean[] stop = {false}, undone = {false};
+        long[] since = {0};
+        t.onEachTick(() -> {
+            // here ticks go by faster than the laws can work: the years wait for what falls
+            if (!stop[0] && !of.goes()) mod.tick();
+            else if (undone[0]) mod.tick();
+        });
+        t.succeedWhen(() -> {
+            LineGameTests.over(t, of);
+            if (!undone[0]) {
+                t.assertTrue(t.getTick() > 1000, "the years go by");
+                int logs = 0, stone = 0, cared = 0, all = 0;
+                for (var e : was.entrySet()) {
+                    BlockState now = t.getBlockState(e.getKey());
+                    if (e.getValue().is(Blocks.OAK_LOG) && now.is(Blocks.OAK_LOG)) logs++;
+                    if (e.getValue().is(Blocks.STONE_BRICKS)) all++;
+                    if (e.getValue().is(Blocks.STONE_BRICKS) && now.is(Blocks.STONE_BRICKS)) stone++;
+                    if (e.getKey().getX() >= 5 && e.getKey().getZ() >= 5 && now.getBlock() != e.getValue().getBlock()) cared++;
+                }
+                Base.LOG.info("STRANGER Clara's years: {} of 15 blocks of the beams up, {} of {} of the stone, {} of the corner differ", logs, stone, all, cared);
+                t.assertTrue(logs < 15 && stone > .9 * all && cared == 0, logs + " logs, " + stone + " of " + all + " stone, " + cared + " differ in the corner");
+                mod.undo(player);
+                undone[0] = true;
+                since[0] = t.getTick();
+                t.fail("it is undone now");
+            }
+            t.assertTrue(t.getTick() > since[0] + 230, "ten seconds after");
+            int other = 0;
+            for (var e : was.entrySet()) if (t.getBlockState(e.getKey()).getBlock() != e.getValue().getBlock()) other++;
+            Base.LOG.info("STRANGER Clara's undo: {} blocks differ", other);
+            t.assertTrue(other == 0, other + " blocks are not as before");
         });
     }
 }

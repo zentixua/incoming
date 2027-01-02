@@ -20,7 +20,7 @@ public final class Journal implements AutoCloseable {
         void sure() throws IOException;
     }
 
-    static final int VERSION = 7;
+    static final int VERSION = 8;
     private final Disk disk;
     private final Laws laws;
     public final Engine engine;

@@ -31,8 +31,12 @@ public final class Engine implements Land {
     private volatile boolean ruled;
     @Override public List<Mail> rules(long tick) {
         if (!ruled) return List.of();
-        synchronized (this) { return rules.values().stream().map(t -> t.floorEntry(tick)).filter(Objects::nonNull).flatMap(e -> e.getValue().stream()).toList(); }
+        synchronized (this) { return said.computeIfAbsent(tick, t0 -> rules.values().stream().map(t -> t.floorEntry(tick)).filter(Objects::nonNull).flatMap(e -> e.getValue().stream()).toList()); }
     }
+    /** By tick, the same object for all who ask of it, until a rule changes. */
+    private final Map<Long, List<Mail>> said = new LinkedHashMap<>() { @Override protected boolean removeEldestEntry(Map.Entry<Long, List<Mail>> e) { return size() > 16; } };
+    /** Deeds in whose name something holds. */
+    public synchronized Set<Long> ruling() { Set<Long> s = new TreeSet<>(); rules.forEach((d, t) -> { if (t.lastEntry().getValue().isPresent()) s.add(d); }); return s; }
     /** Deeds that let nothing come down. */
     private final Set<Long> holding = new java.util.concurrent.ConcurrentSkipListSet<>();
     @Override public boolean falls(long deed) { return !holding.contains(deed); }
@@ -89,7 +93,7 @@ public final class Engine implements Land {
             case Line.Found(long c, long saved, long opened) -> found(c, now, opened);
             case Line.Rests r -> {}
             case Line.Holds(long d) -> holding.add(d);
-            case Line.Rule(long d, Mail m) -> { TreeMap<Long, Optional<Mail>> t = rules.computeIfAbsent(d, k -> new TreeMap<>()); t.put(now, Optional.ofNullable(m)); ruled = true; }
+            case Line.Rule(long d, Mail m) -> { TreeMap<Long, Optional<Mail>> t = rules.computeIfAbsent(d, k -> new TreeMap<>()); t.put(now, Optional.ofNullable(m)); ruled = true; said.clear(); }
             // the tick that is not over yet counts among what has not come: no step has gone by it
             case Line.Off(long d) -> { var l = mail.tailMap(now, true); l.values().forEach(t -> { t.values().forEach(v -> v.removeIf(m -> m.deed() == d && laws.said(m))); t.values().removeIf(List::isEmpty); }); l.values().removeIf(Map::isEmpty); }
             case Line.Wrote l -> { Write w = due.wrote(l, now); if (w != null) wrote(w, l.how(), now); }

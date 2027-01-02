@@ -275,6 +275,13 @@ final class LevelLaws implements Keeper {
         if (!goes && pays(c.getPos())) begins();
         if (goes && present.add(n)) present(n);
         if (strange.remove(n)) meets(c, n);
+        voice.came(n);
+    }
+
+    Iterable<Long> land() {
+        List<Long> all = new ArrayList<>(loaded.size());
+        for (long n : loaded) all.add(At.chunk(ChunkPos.getX(n), ChunkPos.getZ(n)));
+        return all;
     }
 
     /** With this chunk there, something owed near it can be written. */
@@ -412,7 +419,11 @@ final class LevelLaws implements Keeper {
             lately.clear();
             latelyWas.clear();
         }
-        if (!goes) return;
+        if (!goes) {
+            // only the clock goes on, for what a mod has said for a time
+            if (voice.timed()) journal.tick();
+            return;
+        }
         tell();
         long began = System.nanoTime();
         engine.eyes(level.players().stream().flatMapToInt(p -> IntStream.of(p.getBlockX(), p.getBlockZ())).toArray());
@@ -468,7 +479,7 @@ final class LevelLaws implements Keeper {
         // what is written is sure only when the disk says so
         things.saved();
         level.getChunkSource().chunkMap.worker.synchronize(true).thenRun(() -> there.forEach((n, stamp) -> journal.unsaved.saved(n, stamp, false)));
-        if (goes || !journal.unsaved.chunks().isEmpty()) journal.record();
+        if (goes || voice.timed() || !journal.unsaved.chunks().isEmpty()) journal.record();
         took(Took.RECORD, began);
     }
 

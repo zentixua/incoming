@@ -185,6 +185,31 @@ public final class LanguageGameTests {
         }));
     }
 
+    /** With nothing else under way the clock of what was said for a time goes on: a push comes when it is said to, a force ends, and so does a rule. */
+    @GameTest(template = "pad", batch = "said_timed", timeoutTicks = 400)
+    public static void whatIsSaidForATimeEnds(GameTestHelper t) {
+        LevelLaws of = WorldLaws.of(t.getLevel());
+        Laws laws = LawsOf.level(t.getLevel());
+        t.assertFalse(of.goes(), "something is under way");
+        var pig = t.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(3, 2, 3));
+        Cause by = cause();
+        List<String> done = new ArrayList<>();
+        Handle ear = laws.told("done", n -> { if (n.cause().id().equals(by.id())) done.add(t.getTick() + ""); });
+        laws.give(Gift.at(LawsOf.spot(pig), 0, by).push(0, 1000, 0), 1);
+        laws.give(Gift.at(LawsOf.spot(t.getLevel(), t.absolutePos(new BlockPos(3, 4, 3))), 0, by).push(5, 0, 0).over(2), 0);
+        laws.hold(Rule.at(LawsOf.spot(t.getLevel(), t.absolutePos(new BlockPos(3, 4, 3))), 3, by).times("bears", .5).over(3));
+        double[] up = {0};
+        t.onEachTick(() -> up[0] = Math.max(up[0], pig.getDeltaMovement().y));
+        t.runAfterDelay(15, () -> t.assertTrue(up[0] < .1, "pushed before its time"));
+        t.runAfterDelay(80, () -> {
+            t.assertTrue(up[0] > .2, "never pushed: " + up[0]);
+            t.assertTrue(done.size() == 3 && laws.deeds("stranger").stream().noneMatch(d -> d.cause().id().equals(by.id())), "done at " + done);
+            t.assertFalse(of.goes(), "the engine does not rest");
+            ear.close();
+            t.succeed();
+        });
+    }
+
     /** A charge that a body carries goes off where it is by then; said from another thread, and with a wall it has gone through. */
     @GameTest(template = "pad", batch = "said_carried", timeoutTicks = 2400)
     public static void aBodyCarriesIt(GameTestHelper t) {

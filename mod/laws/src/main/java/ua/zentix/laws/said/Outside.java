@@ -33,6 +33,8 @@ public interface Outside {
     List<Place> bodies(Place middle, double radius);
     /** That body is pushed so much, N·s, on top of how it moves. On the world's thread. */
     void push(Place body, Cause by, double x, double y, double z);
+    /** All chunks that are in memory, by the engine's number. On the world's thread. */
+    Iterable<Long> land();
     /** The code of what stands there now, or -1: that is not in memory. Any thread. */
     int at(long at);
     /** What the world itself knows of a place by a word the engine has no answer to; NaN: nothing. Any thread. */

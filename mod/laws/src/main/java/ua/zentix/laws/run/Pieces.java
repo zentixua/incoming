@@ -131,6 +131,14 @@ final class Pieces {
         s.move(deed, Holder.WHOLE, Holder.ITEMS, Holder.KG, by.mg(code) - mg);
     }
 
+    /** What lay there is taken away; what was in it is left. What lay on it looks for its hold. */
+    void swept(long deed, long at, long mg) {
+        int c = s.at(at);
+        Buildings.over(s, deed, at);
+        s.bits(deed, at, s.take(deed, at, mg), c, mg);
+        s.move(deed, Holder.BLOCKS, Holder.GROUND, Holder.KG, mg);
+    }
+
     void rests(Rest r, Set<Long> gone, Fires fires) {
         long at = r.at();
         int c = s.at(at);

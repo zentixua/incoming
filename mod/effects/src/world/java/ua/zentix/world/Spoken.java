@@ -97,6 +97,11 @@ final class Spoken implements Outside {
     }
 
     @Override
+    public Iterable<Long> land() {
+        return laws.land();
+    }
+
+    @Override
     public int at(long at) {
         LevelChunk c = chunk(At.x(at) >> 4, At.z(at) >> 4);
         return c == null ? -1 : laws.names.of(c.getBlockState(new BlockPos(At.x(at), At.y(at), At.z(at))));
