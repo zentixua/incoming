@@ -20,6 +20,7 @@ vec4 split(sampler3D t, int b, ivec3 q, vec3 d) {
     }
     return m;
 }
+uniform int ONLY;       // 1: the velocity alone (Maps.java)
 uniform int SEAM;       // 1: the low faces of the new bricks that a brick beside has as its high ones: its air goes on, as past the high side the neighbour's own face stands
 int bi = 0;
 // Air of a cell that the parent cell's matter may go into: an even byte is a room apart from it.
@@ -57,5 +58,6 @@ void main() {
         vec3 p = vec3(c) + .5; p[a] -= .5; u[a] = wind(pos(bi, p), CELL[br[bi].org.w])[a]; b = br[bi].par;
         if (b >= 0) { p = upf(bi, p); if (locate(b, p)) u[a] = over(U, A, b, p, a, CELL[br[bi].org.w]); }
     }
+    if (ONLY == 1) { imageStore(V, tex(bi, c), unrounded(u, tex(bi, c))); return; }
     imageStore(M, tex(bi, c), unrounded(m, tex(bi, c))); imageStore(M2, tex(bi, c), unrounded(m2, tex(bi, c))); imageStore(V, tex(bi, c), unrounded(u, tex(bi, c))); imageStore(P, tex(bi, c), vec4(0));
 }

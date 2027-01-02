@@ -214,6 +214,7 @@ public final class MatterLab {
             case "battle" -> { if (!LabBattle.run(out, settings(args))) System.exit(1); }
             case "account" -> { if (!LabAccount.run(out, settings(args))) System.exit(1); }
             case "puff" -> LabPuff.run(out, settings(args));
+            case "curl" -> LabCurl.run(out, settings(args));
             default -> throw new IllegalArgumentException("the engine's own lab has the scenes examples, bodies and rooms");
         }
     }

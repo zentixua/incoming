@@ -36,7 +36,7 @@ final class LabMushroom {
             "slots", "angle", "rolls", "stable", "hold", "rate", "shape", "like",                                                                                                                                      // settings; trials of a law
             "strikes", "ages", "slice", "second", "burst", "end", "film", "fps", "truth", "state", "states", "where", "since", "cost",
             "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "dim", "run", "per", "past", "count", "define",
-            "hearths", "rooms", "tally", "small", "wide", "parts", "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "afloat", "cap", "plain");                                                                                                                             // a quarter of real blocks in the land
+            "hearths", "rooms", "tally", "small", "wide", "parts", "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "afloat", "cap", "plain", "take", "curl");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
 
@@ -109,7 +109,11 @@ final class LabMushroom {
         }
         List<Emitter> all = given.cloud().source().emitters(); float up = base + LabScenes.f(set, "stand", 30);
         LabAfloat afloat = LabScenes.f(set, "afloat", 0) > 0 ? new LabAfloat(e, X, Z, base) : null;
+        float[] curl = set.containsKey("curl") ? numbers(set.get("curl")) : null;
+        float[] took = null; int filmed = 0; float tookAt = (float) air.now;
         for (float t = (float) air.now; t < end - 1e-3; ) {
+            // curl=second/radius/speed/out/up: then a curl of its own (LabCurl) is laid into the cap's air, so far out and up of its middle by its radii: how long it lives there is told by a run beside without it
+            if (curl != null && t > curl[0] - 1e-3 && e.whole.length > 0) { float rise = e.rolls[1]; System.out.printf(Locale.ROOT, "CURL laid at %.2f s: cap %.0f m wide at %.0f, half as high as %.0f, rises %.1f m/s: its law takes the air over in %.2f s%n", t, e.whole[3], e.whole[1], e.rolls[3], rise, e.whole[3] / Math.max(e.law.rolls * rise, 1e-3)); LabCurl.add(e, e.whole[0] + curl[3] * e.whole[3], e.whole[1] + curl[4] * e.rolls[3], e.whole[2], curl[1], curl[2], false); curl = null; }
             // the burning land gives every other second, as FireStorms does
             if (storm != null && air.now >= fed) { long seed = d.seed() + (long) (fed * 20); List<Emitter> fires = storm.give(fed, 2, seed); if (!fires.isEmpty()) matter.add(MatterSource.of(fires), of.at(), base, fed, seed).wide().vast().piece(); fed += 2; }
             if (!hearths.isEmpty() && air.now >= burnt) { long seed = Math.round(burnt * 20); for (Vec3 h : hearths) matter.add(ua.zentix.incoming.client.matter.source.Fires.burning(1.6e6, 1.4e-9, 1.2, .5, seed), h, Math.floor(h.y), burnt, seed).piece(); burnt += .5; }
@@ -141,6 +145,12 @@ final class LabMushroom {
                 String[] c = set.get("cams").split(",")[shot].split("/"); float[] at = aim(c, X, Z, far * east, far * south), from = {X + far * east, up, Z + far * south, at[0], base + Float.parseFloat(c[0]), at[1], Float.parseFloat(c[1])}; boolean last = t >= Float.parseFloat(shots[shot]) - 1e-3;
                 if (drawn == 0) lab.screen().forget(); int per = (int) LabScenes.f(set, "per", 1), keep = e.picture.keep; e.picture.keep = (int) LabScenes.f(set, "past", keep); boolean film = LabScenes.f(set, "film", 0) > 0; BufferedImage seen = null;
                 if (film) play.lit(LabScenes.f(set, "shine", 1)); for (int k = 1; k <= per; k++) { lab.relight = k == 1; e.picture.since(k == 1 ? dt / per : dt * (k - per) / per); seen = lab.frame(from, drawn == 0 ? null : from, drawn, dt / per, film || last && k == per); if (film) javax.imageio.ImageIO.write(seen, "png", new File(out, String.format("f%03d.png", drawn))); drawn++; } e.picture.keep = keep; if (last) { lab.sheet.add(seen); drawn = 0; }
+            }
+            // take=: an unbroken film of the cap, so many frames a second of the matter's time from the flash on, each on the past of those before (near-*.png). The camera goes by the cloud's law, so two engines are seen by the same one
+            if (set.containsKey("take") && e.whole.length > 0 && e.whole[3] > 0 && Math.floor((t + 1e-3) * LabScenes.f(set, "take", 10)) > Math.floor((t - dt + 1e-3) * LabScenes.f(set, "take", 10))) {
+                float ex = X + far * east, ez = Z + far * south, away = (float) Math.sqrt((e.whole[0] - ex) * (e.whole[0] - ex) + (e.whole[1] - up) * (e.whole[1] - up) + (e.whole[2] - ez) * (e.whole[2] - ez)); play.lit(LabScenes.f(set, "shine", 1));
+                float[] now = {ex, up, ez, e.whole[0], e.whole[1] - .15f * e.whole[3], e.whole[2], (float) Math.toDegrees(2 * Math.atan(e.whole[3] / away * 1.25f))}; lab.relight = true; e.picture.since(0);
+                javax.imageio.ImageIO.write(lab.frame(now, took, filmed++, t - tookAt, true), "png", new File(out, String.format(Locale.ROOT, "near-%06.2f.png", t))); took = now; tookAt = t; lab.relight = false;
             }
             if (shot >= shots.length || t < Float.parseFloat(shots[shot]) - 1e-3) continue;
             // shine=: how bright the eye sees the ball; eye: by its adaptation, as in the game (LabEye)
@@ -575,6 +585,7 @@ final class LabMushroom {
         return all;
     }
 
+    private static float[] numbers(String s) { String[] w = s.split("/"); float[] f = new float[w.length]; for (int i = 0; i < f.length; i++) f[i] = Float.parseFloat(w[i]); return f; }
     static java.nio.FloatBuffer volume(int t) {
         org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, t); int n = 4; for (int q : new int[]{org.lwjgl.opengl.GL11C.GL_TEXTURE_WIDTH, org.lwjgl.opengl.GL11C.GL_TEXTURE_HEIGHT, org.lwjgl.opengl.GL12C.GL_TEXTURE_DEPTH}) n *= org.lwjgl.opengl.GL11C.glGetTexLevelParameteri(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, q);
         java.nio.FloatBuffer to = org.lwjgl.BufferUtils.createFloatBuffer(n); org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL12C.GL_TEXTURE_3D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, org.lwjgl.opengl.GL11C.GL_FLOAT, to); return to;
