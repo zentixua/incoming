@@ -9,7 +9,7 @@ import jdk.jfr.consumer.*;
  * On the render thread the client's tick stands apart from the frame, and what was spent inside the driver apart from our own code: on a processor that draws, the driver's part means nothing for a card.
  * <p>
  * With the scene's own file ({@code <scene.tsv>}) and the log of the machine's stops ({@code -Xlog:safepoint:file=…:utctime}) also every one of its longest frames and ticks: {@code long <kind> <at, s of the window> <ms>
- * <processor ms> <ms all threads stood still> <which stops> <pieces>}, under each {@code stood <ms> <innermost three of ours, then the game's or Java's own>}, by samples of that thread in that very time.
+ * <processor ms> <ms all threads stood still> <which stops> <pieces>}, under each {@code stood <ms> <innermost two of ours, what runs inside them, the two outermost>}, by samples of that thread in that very time.
  * <p>
  * Lines, by tabs: {@code cpu <thread> <where> <system> <ms> <of it in the driver>}, {@code method <thread> <where> <system> <class.method> <ms>}, {@code bytes <thread> <where> <system> <share>},
  * {@code maker <thread> <system> <class.method> <what> <share>}.
@@ -141,7 +141,7 @@ class BenchProfile {
         return out;
     }
 
-    /** Innermost three of ours, and what runs inside them. */
+    /** Innermost two of ours, what runs inside them, and the two outermost: who asked for it. */
     private static String stack(RecordedStackTrace trace) {
         List<String> ours = new ArrayList<>();
         String top = null, game = null;
@@ -149,11 +149,13 @@ class BenchProfile {
             if (f.getMethod() == null || f.getMethod().getType() == null) continue;
             String type = f.getMethod().getType().getName(), name = shorter(f);
             if (top == null) top = name;
-            if (type.startsWith("ua.zentix.")) { if (ours.size() < 3 && !ours.contains(name)) ours.add(name); }
+            if (type.startsWith("ua.zentix.")) { if (!ours.contains(name) && !name.startsWith("0x") && !(type.endsWith(".IncomingClient") && !ours.isEmpty())) ours.add(name); }
             else if (ours.isEmpty() && game == null && (type.startsWith("net.minecraft.") || type.startsWith("net.caffeinemc."))) game = name;
         }
         String inside = game == null || game.equals(top) ? top : game + " > " + top;
-        return ours.isEmpty() ? "game: " + inside : String.join(" < ", ours) + (ours.get(0).equals(top) ? "" : " [" + inside + "]");
+        int n = ours.size();
+        String who = n <= 4 ? String.join(" < ", ours) : ours.get(0) + " < " + ours.get(1) + " < .. < " + ours.get(n - 2) + " < " + ours.get(n - 1);
+        return ours.isEmpty() ? "game: " + inside : who + (ours.get(0).equals(top) ? "" : " [" + inside + "]");
     }
 
     public static void main(String[] a) throws Exception {
