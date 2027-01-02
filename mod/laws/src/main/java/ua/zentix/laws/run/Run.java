@@ -40,10 +40,12 @@ public final class Run implements Laws {
     /** A charge has crushed these blocks where it touched them: they are in bits. To be given for the tick before its burst, whose front then finds the hole. Land among them goes too. */
     public static Mail bored(long deed, long[] at) { return new Bored(deed, at); }
     /** It lies there now as a block, or over it if that place is taken; on the third it is an item. */
-    public static Mail landed(Loose l, long place) { return new Landed(l, place, Mails.How.LIES); }
-    public static Mail dropped(Loose l, long place) { return new Landed(l, place, Mails.How.ITEM); }
+    public static Mail landed(Loose l, long place) { return landed(l, place, l.code()); }
+    /** The same, and it is that block now: turned, or what is left of it. */
+    public static Mail landed(Loose l, long place, int as) { return new Landed(l, place, Mails.How.LIES, as); }
+    public static Mail dropped(Loose l, long place) { return new Landed(l, place, Mails.How.ITEM, l.code()); }
     /** It broke to bits there. */
-    public static Mail shattered(Loose l, long place) { return new Landed(l, place, Mails.How.BITS); }
+    public static Mail shattered(Loose l, long place) { return new Landed(l, place, Mails.How.BITS, l.code()); }
     /** Something of that deed that is flown outside hits that face of a block: Pa and N·s, and its speed, m/s, which is the most that anything it breaks loose gets; what it does there the laws say. */
     public static Mail knock(long deed, long at, int face, double peak, double push, double speed) { return new Knock(deed, at, (byte) face, peak, push, speed / 20); }
 
@@ -89,7 +91,7 @@ public final class Run implements Laws {
         landed.sort(Comparator.comparingLong((Landed l) -> l.piece().piece().tick()).thenComparing(l -> l.piece().piece().at(), Hangs.ORDER));
         down.asks(lies, landed, rests, gone);
         for (Lies l : lies) down.lies(l, gone);
-        for (Landed l : landed) down.landed(l);
+        for (Landed l : landed) down.landed(l, gone, fires);
         for (Rest r : rests) down.rests(r, gone, fires);
         fires.keep();
     }
