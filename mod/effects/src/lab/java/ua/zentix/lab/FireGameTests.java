@@ -174,7 +174,7 @@ public final class FireGameTests {
         BlockPos here = t.absolutePos(new BlockPos(2, 2, 2)), far = here.offset(1600, 0, 0);
         net.minecraft.world.level.ChunkPos at = new net.minecraft.world.level.ChunkPos(far);
         Consumer<Boolean> hold = on -> {
-            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.setChunkForced(at.x + x, at.z + z, on);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced(at.x + x, at.z + z, on);
         };
         Runnable burns = () -> {
             level.setBlockAndUpdate(here, Blocks.AIR.defaultBlockState());
@@ -182,14 +182,27 @@ public final class FireGameTests {
             Fires.light(level, here, cause(true));
         };
         hold.accept(true);
-        t.startSequence().thenWaitUntil(() -> t.assertTrue(level.getChunkSource().getChunkNow(at.x + 1, at.z + 1) != null && level.getChunkSource().getChunkNow(at.x - 1, at.z - 1) != null
-                        && level.getChunkSource().getChunkNow(at.x, at.z) != null, "not loaded"))
+        t.startSequence().thenWaitUntil(() -> {
+                    for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) t.assertTrue(level.getChunkSource().getChunkNow(at.x + x, at.z + z) != null, "not loaded");
+                })
                 .thenExecute(() -> {
                     burns.run();
-                    level.setBlockAndUpdate(far, Blocks.OAK_LOG.defaultBlockState());
-                    Fires.light(level, far, cause(true));
-                    Field.of(level).hurry(4);
-                    t.assertTrue(Fires.burns(level, far) && Field.of(level).keeps(at), "the far fire does not burn: the check is of nothing");
+                    // a room of stone with a door and a fire of boards on its floor: most such fires leave some of it marked too faintly to be seen
+                    int unseen = 0;
+                    for (int k = 0; k < 8 && unseen == 0; k++) {
+                        for (BlockPos p : BlockPos.betweenClosed(far.offset(-4, -1, -4), far.offset(4, 5, 4))) {
+                            int x = Math.abs(p.getX() - far.getX()), y = p.getY() - far.getY(), z = Math.abs(p.getZ() - far.getZ());
+                            boolean wall = x == 4 || z == 4 || y == -1 || y == 5, door = p.getX() == far.getX() + 4 && z == 0 && y >= 0 && y < 2;
+                            level.setBlockAndUpdate(p, (wall && !door ? Blocks.STONE : x < 2 && z < 2 && y == 0 ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState());
+                        }
+                        // what the last one burnt through is out of the world first
+                        Field.of(level).hurry(1);
+                        Fires.light(level, far, cause(true));
+                        t.assertTrue(Fires.burns(level, far), "the far fire does not burn");
+                        Field.of(level).hurry(600);
+                        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) unseen += Field.of(level).unseen(new net.minecraft.world.level.ChunkPos(at.x + x, at.z + z));
+                    }
+                    t.assertTrue(unseen > 0, "nothing of the far fire is too faint to be seen: the check is of nothing");
                     hold.accept(false);
                 })
                 .thenWaitUntil(() -> t.assertTrue(level.getChunkSource().chunkMap.getVisibleChunkIfPresent(at.toLong()) == null && !level.getChunkSource().chunkMap.pendingUnloads.containsKey(at.toLong()), "it stays loaded"))

@@ -99,6 +99,11 @@ public final class Cell {
         return dead;
     }
 
+    /** {@link #looks} as whoever shows it was last told; 0: nothing of it is seen. */
+    public int shown() {
+        return shown;
+    }
+
     public int by() {
         return by;
     }
