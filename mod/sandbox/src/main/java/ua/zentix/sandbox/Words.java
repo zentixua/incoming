@@ -175,7 +175,8 @@ final class Words {
                 if (c.args().size() > 2 && c.number(2) < c.number(1)) throw new IllegalArgumentException("walk end >= its start");
             }
             case "film" -> {
-                c.need(4, 4);
+                c.need(4, 5);
+                if (c.args().size() == 5 && !c.args().getLast().equals("asis")) throw new IllegalArgumentException("film … asis: at the size the window has");
                 if (!c.args().getFirst().matches("[A-Za-z0-9_][A-Za-z0-9_.-]*")) throw new IllegalArgumentException("name — letters, digits, _ . - (not starting with a dot)");
                 if (c.number(1) < 1 || c.number(1) > 240) throw new IllegalArgumentException("film: 1–240 frames/s");
                 if (c.number(3) <= c.number(2) || c.number(3) - c.number(2) > 600) throw new IllegalArgumentException("film <name> <fps> <from s> <to s>, at most 600 s");

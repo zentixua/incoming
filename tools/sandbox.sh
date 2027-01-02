@@ -29,7 +29,7 @@
 #                                          Each shot sets its own time: --time, default day (noon).
 #                                          The nuke near the camera: shot wall 'nuke 15 near' --cam '60 15 0 5' --at -0.5,0.1,1 —
 #                                          houses from the debris scene; time starts when the front reaches them (client-runs skill)
-#   tools/sandbox.sh clip <name> '<effect>' <seconds> [--fps 30] [--cam …] [--time …]   <name>.mp4 with sound, at true speed however slow
+#   tools/sandbox.sh clip <name> '<effect>' <seconds> [--fps 30] [--cam …] [--time …]   <name>.mp4 with sound, each frame at its exact second however slow; fails and says what is missing if it is not as long as asked
 #                                          the machine is
 #   tools/sandbox.sh restart [start options] stop and start again (after a change that hot swap cannot apply)
 #   tools/sandbox.sh check                 start check: the vanilla client on a CPU display (the client in its own
@@ -335,7 +335,7 @@ stop() {
 }
 
 shot() {
-  local name=$1 effect=$2 at="0.1,0.5,1,2,4" wav=4 cam="" time=day overlay=off doswap=1 t0
+  local name=$1 effect=$2 at="0.1,0.5,1,2,4" wav=4 cam="" time=day overlay=off doswap=1 film="" t0
   shift 2
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -344,6 +344,8 @@ shot() {
       --cam) cam=$2; shift ;;
       --time) time=$2; shift ;;
       --overlay) overlay=on ;;
+      # a film of so many frames a second from 0 to --at instead of stills: of `clip`
+      --film) film=$2; shift ;;
       --no-swap) doswap=0 ;;
       *) echo "unknown parameter: $1" >&2; exit 2 ;;
     esac
@@ -383,7 +385,7 @@ shot() {
     local first=${at%%,*}; first=${first%%@*}
     [ "$at" != none ] && awk -v f="$first" 'BEGIN { exit !(f < 0) }' && from=$first
     if [ "$at" != none ]; then
-      fx "shots $name $at 0" || exit 1
+      if [ -n "$film" ]; then fx "film $name $film 0 $at asis"; else fx "shots $name $at 0"; fi || exit 1
       FX_LIMIT=$limit fx "$effect" || exit 1
       fx clear || exit 1
     fi
@@ -406,13 +408,13 @@ shot() {
     FX_LIMIT=$limit fx "$effect" || exit 1
     cut_wav "$out/capture.json" "$out/$name.wav" || { echo "no WAV" >&2; exit 1; }
   fi
-  [ "$at" = none ] || ls "$out"/*.png | sed 's/^/frame: /'
+  [ "$at" = none ] || [ -n "$film" ] || ls "$out"/*.png | sed 's/^/frame: /'
   echo "from command to last frame and audio: $(since "$t0") s"
 }
 
-# A clip with sound: `shot` with a frame every 1/fps s, joined.
+# A clip with sound: a `film` (each frame at its exact second, however slow or quick it is drawn) and the sound of a take of its own, joined.
 clip() {
-  local name=$1 effect=$2 seconds=$3 fps=30 at rest=()
+  local name=$1 effect=$2 seconds=$3 fps=30 rest=()
   shift 3
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -421,16 +423,45 @@ clip() {
       *) rest+=("$1"); shift ;;
     esac
   done
-  at=$(awk -v s="$seconds" -v f="$fps" 'BEGIN { if (s <= 0 || f <= 0 || s > 120) exit 1; n = int(s * f + .5); for (i = 0; i < n; i++) printf "%s%.4f", i ? "," : "", i / f }') \
-    || { echo "clip: 0-120 s" >&2; exit 2; }
-  shot "$name" "$effect" --at "$at" --wav "$seconds" "${rest[@]}" | grep -v '^frame: '
-  [ "${PIPESTATUS[0]}" = 0 ] || exit 1
-  local out="$FX/out/$name" sound=()
-  [ -f "$out/$name.wav" ] && sound=(-i "$out/$name.wav" -c:a aac -b:a 160k -shortest)
-  # the frames by their order: a name holds its second to a hundredth only
-  (cd "$out" && ls -v ./*.png | sed "s/.*/file '&'\nduration $(awk -v f="$fps" 'BEGIN { print 1 / f }')/" > frames.txt &&
-    ffmpeg -y -nostdin -loglevel error -f concat -safe 0 -i frames.txt "${sound[@]}" -r "$fps" -c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p -movflags +faststart "$name.mp4") || exit 1
+  # the last frame's second: a film has both its ends
+  local last; last=$(awk -v s="$seconds" -v f="$fps" 'BEGIN { if (s <= 0 || f < 1 || s > 120 || s * f < 1.5) exit 1; printf "%.4f", (int(s * f + .5) - 1) / f }') \
+    || { echo "clip: 0-120 s, at least two frames" >&2; exit 2; }
+  (shot "$name" "$effect" --film "$fps" --at "$last" --wav "$seconds" "${rest[@]}") || exit 1
+  local out="$FX/out/$name"
+  join_clip "$out/clip.mp4" "$out/$name.wav" "$fps" "$out/$name.mp4" || exit 1
+  rm "$out/clip.mp4"
   echo "clip: $out/$name.mp4"
+  clip_whole "$out" "$name" "$seconds" "$fps"
+}
+
+# the picture $1 and its sound $2 (may be missing) as $4: as long as the picture, a sound that ends sooner is followed by silence and never cuts it
+join_clip() {
+  local sound=(); [ -f "$2" ] && sound=(-i "$2" -af apad -c:a aac -b:a 160k -shortest)
+  ffmpeg -y -nostdin -loglevel error -i "$1" "${sound[@]}" -r "$3" -vf 'crop=trunc(iw/2)*2:trunc(ih/2)*2' -c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p -movflags +faststart "$4"
+}
+
+# Is the clip in $1 named $2 all of the $3 seconds asked for, at $4 frames a second? Says what is missing and fails; the file stays
+clip_whole() {
+  python3 - "$1" "$2" "$3" "$4" <<'PY'
+import json, os, subprocess, sys, wave
+out, name, asked, fps = sys.argv[1], sys.argv[2], float(sys.argv[3]), float(sys.argv[4])
+wrong = []
+got = subprocess.run(["ffprobe", "-v", "error", "-count_packets", "-select_streams", "v", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", f"{out}/{name}.mp4"], capture_output=True, text=True).stdout.strip(" ,\n")
+frames, want = int(got or 0), round(asked * fps)
+if abs(frames - want) > 1:
+    wrong.append(f"{frames} frames of {want}: {frames / fps:.1f} s of the {asked:g} s asked")
+told = json.load(open(f"{out}/capture.json"))["frames"]
+off = max((abs(f["age"] - f["t"]) for f in told), default=0)
+if off > .06:
+    wrong.append(f"a frame is {off:.2f} s off its second")
+if os.path.exists(f"{out}/{name}.wav"):
+    with wave.open(f"{out}/{name}.wav") as w:
+        heard = w.getnframes() / w.getframerate()
+    if heard < asked - .1:
+        wrong.append(f"{heard:.1f} s of sound, silence after it")
+if wrong:
+    sys.exit("clip: NOT WHOLE: " + "; ".join(wrong))
+PY
 }
 
 # Start check: the client `start` runs in vanilla mode, prepared the same way, on a CPU display

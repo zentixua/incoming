@@ -108,6 +108,28 @@ bad_names=$(sed -n 's/^shots \([^ ]*\) .*/\1/p' "$tmp/fx.log" | grep -vE '^[A-Za
 ( shot n8 'blast drone' --at none --wav 2 --no-swap ) >/dev/null 2>&1
 [ "$(grep -c '^shots' "$tmp/fx.log")" = 1 ] && grep -qx 'shots n8 none 2' "$tmp/fx.log" && ok "GPU sound-only shot: one take" || bad "GPU sound-only shot: $(tr '\n' ';' < "$tmp/fx.log")"
 
+# a clip is a film and a take of sound; the picture is as long as asked though the sound is short, and the clip says so
+: > "$tmp/fx.log"; fake=$(declare -f fx | sed '1s/^fx/fake_fx/'); eval "$fake"
+FILMED=3
+fx() {
+  fake_fx "$1"
+  if [[ $1 == "film "* ]]; then
+    local a=($1); mkdir -p "$FX/out/${a[1]}"; echo '{"name": "x", "audio": {}, "frames": [{"t": 0.0, "age": 0.0}]}' > "$FX/out/${a[1]}/capture.json"
+    ffmpeg -y -nostdin -loglevel error -f lavfi -i "testsrc=s=65x48:r=10:d=$FILMED" -c:v libx264 -crf 0 -pix_fmt yuv444p "$FX/out/${a[1]}/clip.mp4"
+  fi
+}
+( clip c1 'launch missile' 3 --fps 10 --time 12300 --no-swap ) > "$tmp/clip.log" 2>&1; rc=$?
+[ $rc = 0 ] && grep -qx 'film c1 10 0 2.9000 asis' "$tmp/fx.log" && grep -qx 'time 12300' "$tmp/fx.log" && [ "$(grep -cE '^shots _wav-c1-[A-Za-z0-9]+ none@0 3$' "$tmp/fx.log")" = 1 ] \
+  && ok "clip: a film and a take of sound" || bad "clip: rc $rc $(tr '\n' ';' < "$tmp/fx.log") $(cat "$tmp/clip.log")"
+FILMED=6
+( clip c2 'launch missile' 6 --fps 10 --no-swap ) > "$tmp/clip.log" 2>&1; rc=$?
+long=$(ffprobe -v error -select_streams v -show_entries stream=duration -of csv=p=0 "$FX/out/c2/c2.mp4" | cut -d. -f1)
+[ $rc != 0 ] && [ "$long" = 6 ] && grep -q 'NOT WHOLE: 3.0 s of sound' "$tmp/clip.log" && ok "clip: a short sound is told and does not cut the picture" || bad "clip with a short sound: rc $rc, $long s, $(cat "$tmp/clip.log")"
+FILMED=1
+( clip c3 'launch missile' 3 --fps 10 --no-swap ) > "$tmp/clip.log" 2>&1; rc=$?
+[ $rc != 0 ] && grep -q 'NOT WHOLE: 10 frames of 30: 1.0 s of the 3 s asked' "$tmp/clip.log" && ok "clip: missing frames are told" || bad "clip with missing frames: rc $rc $(cat "$tmp/clip.log")"
+eval "$(declare -f fake_fx | sed '1s/^fake_fx/fx/')"
+
 # review probe: an empty shot name never replaces fx/out, and any valid effect text keeps capture.json valid
 out=$(bash "$ROOT/tools/probes/sound-only-output.sh" "$ROOT" 2>&1) && ok "probe sound-only-output" || bad "probe sound-only-output: $out"
 

@@ -34,10 +34,19 @@ public final class WorldLight {
         float day = 0; for (int c = 0; c < 3; c++) day += (sky[c] + light[c] * Math.max(sunY, 0)) / 3;
         float[] airs = {(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT), 0};
         float[] far = linear(haze[0], haze[1], haze[2]), round = PackAir.into(level, f.partial(), far, f.fog()[1] > 0, f.eye().y, airs);
-        float[] white = round == null || !level.dimensionType().hasSkyLight() ? null : PackAir.white(level, f.partial(), white(level, f.partial(), sunY, strength));
+        float[] white = round == null ? null : packWhite(level, f.partial(), sunY, strength);
         if (eye < 1) { day *= eye; for (float[] of : new float[][]{light, sky, far, round}) dim(of, eye); }
         return new Sky(new Vector3f(sunX, sunY, 0).normalize(), light, sky, far, round,
                 airs, near(level, f.eye(), day), white);
+    }
+
+    /**
+     * {@link Sky#white} for whatever draws smoke by this light and is no matter of the engine: without it a thin trail stands in our evening beside smoke in the pack's. Thick fog before the eye (water, lava) is the caller's to ask: there is none of it then.
+     *
+     * @return null: all of its light
+     */
+    public static float @Nullable [] packWhite(ClientLevel level, float partial, float sunY, float strength) {
+        return level.dimensionType().hasSkyLight() ? PackAir.white(level, partial, white(level, partial, sunY, strength)) : null;
     }
 
     /** What white matter shows by our light of this hour and weather alone: the light of a flash or of a potion is no light of the pack's sky, and measured against that sky it would be taken away again. */

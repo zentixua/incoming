@@ -182,7 +182,7 @@ class Smoke:
         g.glEnableVertexAttribArray(at)
         g.glVertexAttribPointer(at, 2, g.GL_FLOAT, False, 0, None)
         # a clear noon as TubePass works it out
-        self.set(TubeSunC=(1.2845, 1.2364, 1.1314), TubeSkyC=(.163, .193, .2587), tubeVeil=(0, 0, 0, 1), tubeGlow=(0, 0, 0), tubeSky=1, TubeOpen=(1, 1, 1), tubeAlbedo=(.93, .93, .93))
+        self.set(TubeSunC=(1.2845, 1.2364, 1.1314), TubeSkyC=(.163, .193, .2587), tubeVeil=(0, 0, 0, 1), tubeGlow=(0, 0, 0), tubeSky=1, TubeWhite=(1, 1, 1), TubeOpen=(1, 1, 1), tubeAlbedo=(.93, .93, .93))
 
     def set(self, **values):
         for k, v in values.items():
@@ -238,6 +238,20 @@ within = float(re.search(r"WITHIN = ([.\d]+)", engine.with_name("march.csh").rea
 want = falls * (max(falls) * .93 / hold) ** -.6 * within * .93 / (1.25 - .25 * .93)
 got = (bare[60:120, 174:184, :3] / bare[60:120, 174:184, 3:]).max((0, 1)) ** 2.2
 check(all(abs(got / want - 1) < .3), f"its brightest is {np.round(got, 2)}, the engine's smoke there {np.round(want, 2)}")
+
+# under a shader pack white smoke takes the share of its daylight that the pack's picture shows, by colour, as the engine's does beside it (march.csh, WHITE); dark smoke and the light of a fire do not
+smoke = Smoke(320, 180)
+share, line = np.array((.7, .5, .35)), ([(v, 0, 60) for v in np.linspace(-60, 60, 9)], [2] * 9, [6] * 9, [5] * 9, 30, (-.9, .15, .4))
+def light(**told):
+    smoke.set(**told)
+    o = smoke.draw(*line)[80:100, 100:220]
+    return (np.maximum(o[..., :3] / o[..., 3:], 1e-6) ** 2.2).mean((0, 1))
+dusk = dict(TubeSunC=(.22, .14, .07), TubeSkyC=(.06, .07, .1), TubeOpen=(.3, .25, .2))      # under the shoulder of tubeShown, or its bend would be in the share
+for albedo, want in ((.93, share), (.3, np.ones(3))):
+    got = light(tubeAlbedo=(albedo,) * 3, TubeWhite=share, **dusk) / light(tubeAlbedo=(albedo,) * 3, TubeWhite=(1, 1, 1), **dusk)
+    check(all(abs(got - want) < .03), f"smoke that gives back {albedo} under a pack's white {share}: {np.round(got, 2)} of its light")
+lamp = light(tubeAlbedo=(.93,) * 3, TubeSunC=(0, 0, 0), TubeSkyC=(0, 0, 0), tubeGlow=(.3, .2, .1), TubeWhite=share) / light(TubeWhite=(1, 1, 1))
+check(all(abs(lamp - 1) < .01), f"and a lamp's light on it: {np.round(lamp, 2)}")
 
 # a trail is as wide and as opaque on the mean as the law's Gaussian: clumps hide smoke behind smoke, and that is made up for (tubeEvened)
 smoke = Smoke(1440, 300)

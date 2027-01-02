@@ -569,7 +569,7 @@ final class IncomingPart implements SandboxPart {
             }
             return;
         }
-        if (projectile.predict(FlightTracks.now() - 1, at) && firstSeen.distanceTo(new Vec3(at[0], at[1], at[2])) > 0.3) box.begin();
+        if (projectile.predict(FlightTracks.now(), at) && firstSeen.distanceTo(new Vec3(at[0], at[1], at[2])) > 0.3) box.begin();
     }
 
     /** Launch — from the projectile's first movement at the point; flyby — at the moment it is closest to it. */
@@ -588,9 +588,10 @@ final class IncomingPart implements SandboxPart {
             }
             if (projectile == null || !projectile.predict(FlightTracks.now() - 1, at)) return;
             firstSeen = new Vec3(at[0], at[1], at[2]);
-            Incoming.LOG.info("SANDBOX projectile seen at {}", xyz(firstSeen));
+            Incoming.LOG.info("SANDBOX projectile seen at {} tick {}", xyz(firstSeen), box.tick());
         }
-        if (!projectile.predict(FlightTracks.now() - 1, at)) return;
+        // of a launch this tick's place, which the frames go to from the last one's: second 0 is the last moment at rest
+        if (!projectile.predict(FlightTracks.now() - (launch ? 0 : 1), at)) return;
         Vec3 pos = new Vec3(at[0], at[1], at[2]);
         if (launch) {
             if (pos.distanceTo(firstSeen) > 0.3) box.begin();
