@@ -40,8 +40,8 @@ bash .github/scripts/store_body.sh docs/store/curseforge.md docs/store/curseforg
 | Mod id | `incoming` |
 | Required dependencies | None |
 
-Content disclosure belongs in the platform's field, separate from the public description. The code and page texts
-use AI assistance. Verify the current disclosure controls and saved value in the author's account before submission.
+The page texts say who the author is and how AI is used, in the words of the README ("License and credits"), approved by the author. Modrinth's own field
+"Contains AI-generated content" is set as well: for code, page text, and assets drawn by scripts. Verify the saved value in the author's account before submission.
 
 ## Optional dependencies and sides
 
@@ -161,7 +161,7 @@ created in the account, not by this workflow.
 not these settings. Project 1770261 already exists. The coordinator applies and verifies its title, summary,
 categories, GPL license, 400 px avatar, source/issues/wiki links, comments enabled, experimental disabled,
 assembled bilingual body and the gallery above. There is no public Discord invite or donation URL to add.
-Verify any platform AI disclosure field (AI-assisted code/text; media is actual gameplay), visibility and the
+Verify any platform AI disclosure field (code, page text, assets drawn by scripts; media is actual gameplay), visibility and the
 rendered Markdown/animated WebP in the account. Do not submit as part of this setup.
 
 The version upload path already declares NeoForge, Minecraft 1.21.1, Java 21, release type and the optional

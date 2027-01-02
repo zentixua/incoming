@@ -104,7 +104,9 @@ folders test and film the mod ([tools/README.md](tools/README.md)). More: [CONTR
 
 ## License and credits
 
-Made by ZentixUA. [GPL-3.0-only](LICENSE). [Sound credits](SOUND-CREDITS.md) · [Asset credits](ASSET-CREDITS.md). The arm raised at a nuclear flash moves by motion capture from [100STYLE](https://doi.org/10.5281/zenodo.8127870) (Ian Mason, Sebastian Starke, Taku Komura, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), [changed](mod/src/main/resources/assets/incoming/motion/credits.txt).
+**ZentixUA is the author and game designer of Incoming**: the idea, the physics concept, the direction of the architecture, and the choice of how everything looks and sounds. ZentixUA also playtests every major version and decides what goes into it. The mod is developed with the use of AI: code and texts are written with Claude Code and Codex under the author's direction. Screenshots and clips are taken in the game.
+
+[GPL-3.0-only](LICENSE). [Sound credits](SOUND-CREDITS.md) · [Asset credits](ASSET-CREDITS.md). The arm raised at a nuclear flash moves by motion capture from [100STYLE](https://doi.org/10.5281/zenodo.8127870) (Ian Mason, Sebastian Starke, Taku Komura, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), [changed](mod/src/main/resources/assets/incoming/motion/credits.txt).
 
 Includes [Jolt Physics](https://github.com/jrouwe/JoltPhysics) by Jorrit Rouwe with [jolt-jni](https://github.com/stephengold/jolt-jni) by Stephen Gold, [sable-companion](https://github.com/ryanhcode/sable-companion) by RyanHCode and Ocelot, and [FastNoiseLite](https://github.com/Auburn/FastNoiseLite) by Jordan Peck (all MIT); fireball and flame textures use JangaFX CC0 simulations.
 

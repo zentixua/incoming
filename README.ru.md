@@ -104,7 +104,9 @@ cd incoming/mod
 
 ## Лицензия и авторы
 
-Автор — ZentixUA. [GPL-3.0-only](LICENSE). [Авторы звуков](SOUND-CREDITS.md) · [Источники текстур](ASSET-CREDITS.md). Рука, поднятая от ядерной вспышки, движется по записи движений людей из [100STYLE](https://doi.org/10.5281/zenodo.8127870) (Ian Mason, Sebastian Starke, Taku Komura, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), [с изменениями](mod/src/main/resources/assets/incoming/motion/credits.txt).
+**ZentixUA — автор и геймдизайнер мода.** Ему принадлежат идея, концепция физики, направление архитектуры, выбор вида и звука, он же испытывает каждую крупную версию в игре и решает, что в неё войдёт. Мод разработан с использованием ИИ: код и тексты написаны с помощью Claude Code и Codex под его руководством. Скриншоты и ролики сняты в игре.
+
+[GPL-3.0-only](LICENSE). [Авторы звуков](SOUND-CREDITS.md) · [Источники текстур](ASSET-CREDITS.md). Рука, поднятая от ядерной вспышки, движется по записи движений людей из [100STYLE](https://doi.org/10.5281/zenodo.8127870) (Ian Mason, Sebastian Starke, Taku Komura, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), [с изменениями](mod/src/main/resources/assets/incoming/motion/credits.txt).
 
 В jar входят [Jolt Physics](https://github.com/jrouwe/JoltPhysics) Йоррита Рауве с [jolt-jni](https://github.com/stephengold/jolt-jni) Стивена Голда, [sable-companion](https://github.com/ryanhcode/sable-companion) от RyanHCode и Ocelot и [FastNoiseLite](https://github.com/Auburn/FastNoiseLite) Джордана Пека (все — MIT); текстуры огненных шаров и пламени сделаны из симуляций JangaFX под CC0.
 
