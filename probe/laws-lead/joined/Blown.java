@@ -84,6 +84,8 @@ public final class Blown {
             lo[0] = Math.min(lo[0], s.x[i]); lo[1] = Math.min(lo[1], s.z[i]);
             hi[0] = Math.max(hi[0], s.x[i]); hi[1] = Math.max(hi[1], s.y[i]); hi[2] = Math.max(hi[2], s.z[i]);
         }
+        // nothing but land: no building at all, and nothing to ask
+        if (lo[0] == Integer.MAX_VALUE) { lo[0] = hi[0] = c[0]; lo[1] = hi[2] = c[2]; hi[1] = Math.max(0, c[1]); }
         Near t = new Near(world, lo[0] - NEXT, -2, lo[1] - NEXT, hi[0] + NEXT, hi[1] + NEXT, hi[2] + NEXT);
         OneFront.Wave wave = OneFront.Wave.tnt(kg);
         // a charge set into a block has that block first: its gas is shut in there with it and presses until it goes; from then on the charge stands in the room the block has left
