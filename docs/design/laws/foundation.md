@@ -40,6 +40,7 @@ Smoke is no engine of its own: it is how the scene shows matter that the laws le
 Not goals: the same block breaking in every version, engineering numbers, chemistry beyond "burns with, gives, becomes", electricity, where water stands.
 
 ## 3. How a charge goes through it
+The whole way, as it is with every switch on and as tests give it; what players have of it: section 11.
 ```text
  Incoming   Explosions   Fires   (one day: others)           Minecraft: blocks, creatures, claims
      | give, hold, touched        ^ told, read, why              | copies, changes    ^ writes
@@ -95,12 +96,12 @@ It grows by a new word or a new method on an interface only we implement. A true
 | Law | What it says | In code | State |
 |---|---|---|---|
 | **Wave** | the first instant of a burst: a measured curve of peak and push by distance (Kinney and Graham), led round and through what stands there | `OneFront` behind `seam/Front` | real |
-| **Flow** | gas goes from high to low pressure through openings with its weight, and takes heat and soot along; it presses each wall by the difference of its two sides | `Air` in `Blown` and `Many`, behind `seam/Struck`; for bodies `Stream`; slow air of fires `Draft` | real for bursts and, apart from them, for fires; `seam/Air` by itself is a stand-in |
-| **Heat** | what is hot warms what is beside it; warm enough and with air it burns, gives heat and soot, and becomes something else | `fire/law/Fire` | real in the fires library; the core's `seam/Heat` is a stand-in |
-| **Strength** | a plate breaks by peak and push (`Break`); what stands is what can carry its weight to the ground | `Stand` behind `seam/Solid` | real |
-| **Motion** | what nothing holds flies, strikes what is in its way with its energy and lies down as blocks | `destruction/run` (Jolt) by `Flyer` | real outside the core; `seam/Motion` is a stand-in |
+| **Flow** | gas goes from high to low pressure through openings with its weight, and takes heat and soot along; it presses each wall by the difference of its two sides | `Air` in `Blown` and `Many`, behind `seam/Struck`; for bodies `Stream`; slow air of fires `Draft` | real for bursts and, apart from them, for fires |
+| **Heat** | what is hot warms what is beside it; warm enough and with air it burns, gives heat and soot, and becomes something else | `fire/law/Fire` | real in the fires library; the core itself burns by the plain `run/Fires` |
+| **Strength** | a plate breaks by peak and push (`Bends`; today's way and the nuke ask the older `Break`); what stands is what can carry its weight to the ground | `Stand` behind `seam/Solid` | real |
+| **Motion** | what nothing holds flies, strikes what is in its way with its energy and lies down as blocks | `destruction/run` (Jolt) by `Flyer` | real outside the core; where nobody flies its pieces they drop by the plain `run/Pieces` |
 
-They live in `mod/laws/src/law` as they are proven and are never edited there; `src/law/commit.txt` names the state in use.
+Wave, the gas of bursts and strength live in `mod/laws/src/law` as they are proven and are never edited there; `src/law/commit.txt` names the state in use. Heat, the slow air of fires and motion are ordinary code of `mod/effects`. The core does not ask `seam/Air`, `seam/Heat` and `seam/Motion` yet: a solver put there is not heard.
 
 **What stands, falls by five questions,** put again and again until nothing more goes, with no step of time and in whole numbers, so order, turn and place decide nothing:
 1. *Reach:* how far is it from what goes straight down?
@@ -138,7 +139,7 @@ Players are told changed blocks the game's own way, and events by the base's `Ru
 - **Price.** A hundred bursts in a village at once, a raid and large concrete houses come seconds late. This is what keeps the engine's bursts behind a switch.
 - **A wave in a tunnel or a street between walls** is too weak, under the edge of a cliff too.
 - **More can do less:** in a few shapes a greater charge takes fewer blocks than a smaller one.
-- **A charge over 1000 kg** goes the old way: the air among the houses round it would be hundreds of thousands of blocks (`Ruin.MOST`).
+- **A charge over 1000 kg,** over 500 for craft, goes the old way: the air among the houses round it would be hundreds of thousands of blocks (`Ruin.MOST`, `Aboard.MOST`).
 - **A charge near a wall with windows** can spare bricks that should go.
 
 | | |
@@ -155,12 +156,14 @@ The old way stays for what the new one has not passed, chosen in one place by a 
 
 | | For players now | Behind a switch |
 |---|---|---|
-| Blocks a burst takes | `blast/law/Blast` with `Wave` and `Room` | `-Dzentix.law=new` (runs: `-Plaw=new`): `Bursts`, craft `Aboard` |
+| Blocks a burst takes | `blast/law/Blast` with `Wave` and `Room` | `-Dzentix.law=new` (every run: `-Plaw=new`): `Bursts` for what is built, `Aboard` for craft; soil, rock and plants stay with `Blast` |
 | What falls | `destruction/law/Frame`, flown by Jolt | with a burst of the above, `Stand` |
-| The core, its saves and the language in a world | off | `-Dzentix.laws=true` (runs: `-Pengine`) |
+| The core, its saves and the language in a world | off | `-Dzentix.laws=true` (`runGameTestServer -Pengine`; `runPartsTest` always has it) |
 | Harm to bodies, glass far off | the engine's front and gas (`Reach`, `Gases`, `Far`) | - |
 | Fires | warmth and air (`fire/law`) | - |
 | The nuke's ruins | `RuinPlanner` and its `Collapse` | - |
 
+The two switches know nothing of each other. `zentix.law` asks the laws directly, past the core (`Ruin`). `zentix.laws` opens the core to mods that speak the language; none of ours gives it anything yet, so strikes and TNT are the same with it. #1774 joins the two.
+
 ## 12. The nuke
-No law knows that it is one: it will give amounts and bring a curve of its own as a fact of its substance. The wave's push on houses, their fall and what burns are the engine's. The flash, the cloud's look and motion, fallout, sickness and the blackout stay its own ([DESIGN-nuke.md](../../DESIGN-nuke.md)). None of it is on the engine yet.
+No law knows that it is one: it will give amounts and bring a curve of its own as a fact of its substance. The wave's push on houses, their fall and what burns are the engine's. The flash, the cloud's look and motion, fallout, sickness and the blackout stay its own ([DESIGN-nuke.md](../../DESIGN-nuke.md)). Of this only the fires it lights are the engine's today (`NukeFires`).

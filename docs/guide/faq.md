@@ -59,7 +59,7 @@ in places that are not loaded too. Burnt blocks do not come back. Smoke already 
 **The crater fire won't go out.** It is the fuel left in the crater; it burns out by itself in the time given
 above. Neither rain nor punching it out helps:
 burning fuel lights again. Pour water over it or place a block on it, and that part goes out for good. `/incoming clear`
-does not put it out. What it has set alight burns on by itself, a house whole within about ten minutes, and water puts it out
+does not put it out. What it has set alight burns on by itself, a house whole within ten minutes at most with the vanilla day, and water puts it out
 ([what a blast does](weapons.md#what-a-blast-does)).
 
 **Why do blasts break so little?** Damage follows each weapon's published charge, and a block is a metre. A Shahed

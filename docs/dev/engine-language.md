@@ -4,7 +4,7 @@ For authors of mods. The engine (working name Stihiya) makes blocks behave as ma
 works out the **consequences**, by the same laws for everybody. You never say how large a hole is or which wall falls.
 
 **State.** The language is `ua.zentix.laws.v1`, in the jar of the library `zentix_effects`. It is experimental: a name may still change until our own mods have lived on it for a release, and only then is it frozen and offered to others. In the game the engine is off
-unless it is started with `-Dzentix.laws=true` (our runs: `-Pengine`), and where it is off `LawsOf.level` answers `null`: ask for that.
+unless it is started with `-Dzentix.laws=true` (our tests: `runGameTestServer -Pengine`; `runPartsTest` always has it), and where it is off `LawsOf.level` answers `null`: ask for that.
 
 Each word is explained where it stands: `mod/laws/src/main/java/ua/zentix/laws/v1`, [`Laws`](../../mod/laws/src/main/java/ua/zentix/laws/v1/Laws.java) first. Here is how they go together.
 
@@ -12,13 +12,13 @@ Each word is explained where it stands: `mod/laws/src/main/java/ua/zentix/laws/v
 | You say | It means |
 |---|---|
 | `laws.give(gift, seconds)` | so much is put into the world, so many seconds from now: kilograms of a substance, joules of heat, a push in N·s (`over` a time or `steady` too) |
-| `laws.hold(rule)` | here a number is another one while this lasts: wood bears half, stone weighs double |
+| `laws.hold(rule)` | here a number is another one while this lasts: `times` `"density"`, `"bears"` or one of `"pull"`, `"crush"`, `"shear"`, each also of one substance (`"bears/wood"`) |
 | `laws.touched(from, to, cause)` | I changed these blocks myself in this tick: judge what hung on them, in my name |
-| `laws.told(word, ear)` | tell me after it is done: `"broken"`, `"laid"`, `"struck"`, for each block; `"done"` for each deed |
+| `laws.told(word, ear)` | tell me after it is done: `"broken"`, `"laid"`, `"struck"`, for each block; `"done"` once a deed has given all it had: what follows from it may still be falling, and one you `end` tells nothing |
 | `laws.guard(guard, words)` | ask me before: `true` keeps the block (`"broken"`) or the place free (`"laid"`) |
 | `laws.read(place)`, `laws.why(place)` | what is there; why the last changes there were made, for five minutes |
 
-`give` and `hold` return a `Deed`: change it, end it, find it again after a restart by `laws.deeds("yourmod")`. Every gift and rule carries a `Cause`: your mod, an id of the event, the player. All that follows, a roof that falls a second later too, is done in
+`give` and `hold` return a `Deed`: change it, end it, find it again after a restart by `laws.deeds("yourmod")`: rules hold on, a `steady` gift sleeps until you `change` it. Every gift and rule carries a `Cause`: your mod, an id of the event, the player. All that follows, a roof that falls a second later too, is done in
 that name, and claim mods are asked with it. `cause.spares("blocks")`, `"creatures"`, `"falls"`, `"fire"` or one body's id says what it does not do.
 
 Worlds, block positions and entities become places by `LawsOf` (`ua.zentix.world`), the only class of the two packages that names Minecraft.
@@ -106,7 +106,7 @@ Data beside your jar, `data/<yourmod>/zentix_laws/substance/<name>.json`, said a
 - Any thread may call. Nothing happens within the call, nor before the next tick.
 - The order of calls means nothing: gifts add up, rules multiply.
 - Nothing is loaded. Land that is not in memory is owed what comes to it and gets it when it is there; a reading of it says `known() == false`.
-- A word nobody knows, a place in another world or a number that is none throws in the call that brings it.
+- A word nobody knows in what is given, held, spared, told or guarded, a place in another world or a number that is none throws in the call that brings it. A reading answers `NaN`, and a wrong word in a substance's file is an error in the log.
 - One refusal, by a claim or a guard, keeps the block from that deed for good.
 - Which block breaks may differ from version to version, and so may where a flying piece lands from run to run.
 
@@ -124,6 +124,6 @@ The engine has no law for these yet. They throw `UnsupportedOperationException` 
 | `sticks`, a rule round a body | at all |
 | `touched` | on blocks of what moves |
 
-Accepted, and silent so far: `"turned"` is never told or asked. `"struck"` is told of blocks, not of creatures. Of a place `read` knows `"kg"`, `"matter"`, `"bears"`, `"peak"`, `"weight"` and `"wind"`, of a body `"speed"`; all else is `NaN`.
+Accepted, and silent so far: `"turned"` is never told or asked. `"struck"` is told of blocks, not of creatures. Of a place `read` knows `"kg"`, `"bears"`, `"peak"`, `"weight"`, `"wind"` and, by `text`, `"matter"`; of a body `"speed"` and `"wind"`. A frame is a creature or another entity: on a craft of Sable or a flying piece a gift waits for ever.
 
 A burst given here takes blocks that are built, and nothing else yet: its light, sound, harm to creatures, crater and its reach to craft still hang on our own explosions (`WorldLaws.onBurst` is where they will join).
