@@ -82,7 +82,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 - Fuel that was poured (`Heat.Fall` LIQUID) is `Stuff.POOL`: its place is air, so ask `Stuff.fits`, never compare the block with the cell's stuff. It runs down from where it lands, a step
   up at most; how long it burns follows from kg and places. Rain and splashes do not put it out, a block, slab or water in its place does.
   `Stuff.HOLDS` is what gas passes but fuel lies on (slabs, stairs, lava).
-- A fire beyond a player's chunks is told to them as a short list (`Seen.Far`), so its smoke, and only that, stands on the horizon; within their chunks they see the blocks themselves.
+- A fire beyond a player's chunks is told to them as a short list (`Seen.Far`), so its smoke, and only that, stands on the horizon, until haze closes (`Visibility.CLEAR`; the 48 nearest); within their chunks they see the blocks themselves.
 - `/clearfire` (`Fires.out`, `inside/PutOut`): the law puts out all it holds as a step begins; the game's fire blocks are looked for by chunk palettes, on what burns for ever they stay. A chunk written before the last putting
   out (`LastUpdate` of its save against `Moment.at`) loses its fires when it comes, so none is loaded for it. An event that lights in chunks written later asks `Fires.outSince` (a nuclear flash, the client's storm).
 - `doFireTick` off: nothing is lit and what burns goes out; char stays.

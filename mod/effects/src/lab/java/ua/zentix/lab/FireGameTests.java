@@ -80,7 +80,7 @@ public final class FireGameTests {
         });
     }
 
-    private static Cause cause(boolean burns) {
+    static Cause cause(boolean burns) {
         return Cause.of(ORIGIN, null, null, new WorldRules(true, true, burns, true, true));
     }
 

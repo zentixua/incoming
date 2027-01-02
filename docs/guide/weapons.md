@@ -558,7 +558,7 @@ once than the game has sound channels for, the quietest stop being separate soun
 you, just as loud.
 
 Past your render distance the mod draws projectiles, blasts and smoke itself, as far as the server's visibility range
-(8 km by default), launches included: the booster flame, the launch cloud and the smoke trail of a launch kilometres away. With **Distant Horizons** or **Voxy** the distant terrain hides them the way a real hill would: a
+(8 km by default), launches included: the booster flame, the launch cloud and the smoke trail of a launch kilometres away; the smoke of a fire is seen up to 20 km off. With **Distant Horizons** or **Voxy** the distant terrain hides them the way a real hill would: a
 blast behind a far ridge is hidden by the ridge, one in front of it is seen whole. This works with and without a shader
 pack. Without either mod there is no distant terrain to hide behind.
 
