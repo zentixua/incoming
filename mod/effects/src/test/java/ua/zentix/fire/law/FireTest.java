@@ -697,6 +697,6 @@ class FireTest {
         y.fire.begin(1);
         int parts = 1;
         while (!y.fire.work()) parts++;
-        assertTrue(parts < 5, parts + " parts of work for a cold ruin of " + y.fire.cells().size());
+        assertTrue(parts < 10, parts + " parts of work for a cold ruin of " + y.fire.cells().size());
     }
 }
