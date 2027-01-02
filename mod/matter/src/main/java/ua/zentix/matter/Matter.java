@@ -389,7 +389,7 @@ public final class Matter {
         // frames may not be drawn for long: what is over by now is not kept for them; what has a course of its own only its user can tell
         double now = around.now(0); drop(o -> o.burning == null && o.left == null && now - o.born > o.source.end() + PAST);
         if (!pass.ready() || EXACT) MatterWarm.stop(); else MatterWarm.end();
-        ClientGas.datum(e.level, ground); e.live = true; events.add(e);
+        ClientGas.datum(e.level, ground); e.live = true; events.add(e); meets(source);
         return e;
     }
 
@@ -501,7 +501,7 @@ public final class Matter {
      * The same of events whose beginning is known: {@code coming} ({@link #plan}) begin in {@code in} s. Their first half second has its bricks when they come, and what is there then is as coarse as the bricks
      * allow; whatever is in the air meanwhile, and however many are to come. Said again every tick. What nobody knew of does the same in its own steps.
      */
-    public void expect(List<Event> coming, double in) { expect(); for (Event s : coming) { s.in = in; comes.add(s); } }
+    public void expect(List<Event> coming, double in) { expect(); for (Event s : coming) { s.in = in; comes.add(s); meets(s.source); } }
 
     /** An event that is not there yet, for {@link #expect(List, double)}: as {@link #add} would make it, or, {@code kept}, {@link #keep}. */
     public Event plan(MatterSource source, Vec3 at, double ground, long seed, boolean kept) { Event e = new Event(source, at, ground, 0, seed); e.kept = kept; return e; }
@@ -522,6 +522,7 @@ public final class Matter {
         if (!MatterWarm.over() || !MatterWarm.anew()) return;
         MatterCalls.begin(); int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); GlKeep keep = new GlKeep(); keep.clear();
         try {
+            if (engine != null && idle && events.isEmpty() && room == 0) { room(); if (room != engine.grid.slots) { engine.close(); engine = null; anew(); } }
             if (engine != null && ample) { look(); return; }
             if (engine != null) { ample = engine.stock() && pass.sight(); return; }
             if (room == 0 || bricks != asked()) room();
@@ -655,10 +656,18 @@ public final class Matter {
 
     private int asked() { return Integer.getInteger("matter.bricks", around.settings().bricks()); }
 
+    /** A front that throws has been met in this session: each engine from then on leaves its grains their memory. A player who never sees one keeps those bricks. */
+    private boolean grains;
+    /** The size asked for last: what was made ahead for another one goes, but only once the card has been asked, which may tell of freed memory late. */
+    private int fitted;
+
+    /** An engine at work stays as large as it is: the next one, or this one when it rests, is fitted anew, and what was made ahead for the old size goes. */
+    private void meets(MatterSource source) { if (!grains && source.wave() != null && source.wave().throwing()) { grains = true; room = 0; } }
+
     /** What the matter holds itself is free for it. An engine made anew keeps the count: a driver may give back later what the last one freed, and would tell of too little. */
     private void room() {
         bricks = asked(); if (Minecraft.getInstance() == null) { room = bricks; return; } var window = Minecraft.getInstance().getMainRenderTarget(); long free = EXACT || Integer.getInteger("matter.bricks") != null ? -1 : MatterMemory.free(); if (free >= 0) free += MatterGl.held();
-        room = MatterMemory.fit(bricks, free, (long) window.width * window.height); LOG.info("[matter] {} bricks of {}; free on the card: {}", room, bricks, free < 0 ? "not known" : free / 1_000_000 + " MB");
+        room = MatterMemory.fit(bricks, free, (long) window.width * window.height, grains ? Grains.memory() : 0); if (fitted != room) MatterGl.unstock(); fitted = room; LOG.info("[matter] {} bricks of {}; free on the card: {}", room, bricks, free < 0 ? "not known" : free / 1_000_000 + " MB");
     }
 
     /** What the view's last frame shows of the matter; null: none. */
@@ -1189,7 +1198,7 @@ public final class Matter {
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         rested = engine == null || idle;
         if (rested) {
-            if (engine != null && bricks != asked()) { room(); engine.close(); engine = null; anew(); }
+            if (engine != null && (room == 0 || bricks != asked())) { boolean set = bricks != asked(); room(); if (set || room != engine.grid.slots) { engine.close(); engine = null; anew(); } }
             boolean moved = !placed && (originX != origin(eye.x) || originZ != origin(eye.z)); if (moved) { originX = origin(eye.x); originZ = origin(eye.z); }
             if (moved && engine != null) { engine.clear(); near = List.of(); }
             if (engine == null && !EXACT && around.live() && !begun.afresh) {
