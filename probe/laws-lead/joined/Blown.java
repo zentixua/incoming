@@ -23,7 +23,7 @@ public final class Blown {
     final double[] when;
     double lastWent;
     final Stand.Push px, pz;
-    /** What the front brings to each face: peak, how long, when. With the blocks it is all an answer hangs on. */
+    /** What the front brings to each face: peak, how long, when. */
     final double[] peak, lasts, comes;
     /** Sums beside it: J given, J paid for what flies, J the air has over what it had. */
     double given, paid, after, end;
@@ -89,7 +89,7 @@ public final class Blown {
             int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2];
             if (broken[i] || s.ground[i] || t.at(x, y, z).solid() || y < 0) continue;
             double dx = x - c[0], dy = y - c[1], dz = z - c[2], r = Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), p = wave.peak(r) * front.share(x - c[0], y - c[1], z - c[2], false), im = wave.impulse(r) * front.share(x - c[0], y - c[1], z - c[2], true);
-            part[6 * i + k] = Math.min(1, im / wave.impulse(r));
+            part[6 * i + k] = whole(Math.min(1, im / wave.impulse(r)), 1e3);
             if (p < 100) continue;
             double cos = Math.max(0, -(dx * D[k][0] + dy * D[k][1] + dz * D[k][2]) / r);
             int o = 6 * i + k;
@@ -98,13 +98,14 @@ public final class Blown {
             comes[o] = whole(arrives(wave, r), 1e6);
             last = Math.max(last, comes[o] + lasts[o]);
         }
-        if (fine == 0) { over = true; return; }
         // the front's curve has in it what the gas does in the open; the air gives only what the walls add to that: the same charge is worked twice on one grid, among the walls and on bare ground, and the second is taken off. So no rule
         // says what is "inside", and where nothing shuts the gas in the difference is nothing by itself. Past NEAR it is not worked, for so far off nothing of a house breaks, gas or no gas (Far)
         double far = Math.sqrt(sq(c[0], lo[0], hi[0]) + sq(c[2], lo[1], hi[2]) + sq(c[1], 0, hi[1])), cube = Math.cbrt(kg);
         boolean roof = far <= NEAR * cube;
         int edge = 3 + (int) Math.ceil(EDGE * cube);
         int[] box = {Math.min(lo[0], c[0] - 1) - edge, -1, Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge + 1, Math.max(hi[1], c[1] + 1) + edge + 1, Math.max(hi[2], c[2] + 1) + edge + 1};
+        this.box = roof ? box : null;
+        if (fine == 0) { over = true; return; }
         air = roof ? new Air(this::solid, box[0], box[1], box[2], box[3], box[4], box[5]) : null;
         bare = roof ? Bare.of(kg, c[1] - lift, fine) : null;
         if (air != null) {
@@ -126,6 +127,15 @@ public final class Blown {
         faces(node, air);
         looks = list(node, list);
         if (through) on(Double.MAX_VALUE);
+    }
+
+    /** The worked air; none if the charge is too far off for it. */
+    private final int[] box;
+    /** All an answer hangs on beside the listed blocks: what the front brings to each face, and what stands unlisted in the worked air. Where two are the same the answers are. */
+    String hangs() {
+        StringBuilder b = new StringBuilder().append(Arrays.toString(peak)).append(Arrays.toString(lasts)).append(Arrays.toString(comes)).append(Arrays.toString(part));
+        if (box != null) for (int y = 0; y < box[4]; y++) for (int x = box[0]; x < box[3]; x++) for (int z = box[2]; z < box[5]; z++) if (s.at(x, y, z) < 0 && t.at(x, y, z).solid()) b.append(x).append(',').append(y).append(',').append(z).append(' ');
+        return b.toString();
     }
 
     /** Goes on to that moment of play. @return whether nothing presses any more: then it is over, and {@link #answer} may be asked */
@@ -350,7 +360,7 @@ public final class Blown {
 
     /**
      * The whole law behind one call. Any thread; nothing is kept but the answer of bare ground. {@code blocks}: all that hangs together and might be reached, air left out, ground (y below the charge's floor, here y < 0) left out;
-     * {@code world} answers for any place, and is asked from this thread alone. The same call gives the same blocks, whoever asks and in whatever order they are listed.
+     * {@code world} answers for any place, and is asked from this thread alone. A charge set into a solid block has that block first if it is listed; in one that is not, its gas stays shut in. The same call gives the same blocks, whoever asks and in whatever order they are listed.
      */
     public static List<Gone> burst(Cells world, List<int[]> blocks, int x, int y, int z, double kg) {
         Blown b = begin(world, blocks, x, y, z, kg);
