@@ -35,7 +35,7 @@ final class Ahead {
         StringBuilder s = new StringBuilder(h + "");
         for (int[] p : Quick.sorted(at)) s.append(p[0]).append(',').append(p[1]).append(',').append(p[2]).append(t.at(p[0], p[1], p[2]).name());
         // the order of blocks inside an answer is its own, so the numbers by block and face can be laid side by side
-        s.append(Arrays.toString(b.peak)).append(Arrays.toString(b.lasts)).append(Arrays.toString(b.comes));
+        s.append(b.hangs());
         try { return new java.math.BigInteger(1, java.security.MessageDigest.getInstance("SHA-256").digest(s.toString().getBytes())).toString(36); } catch (java.security.GeneralSecurityException e) { throw new IllegalStateException(e); }
     }
     static Set<Long> work(Town t, int h, double kg) { return Joined.lost(t, house(t, h), null, CHARGE, kg, 0, 1).stream().map(p -> Town.key(p[0], p[1], p[2])).collect(Collectors.toSet()); }

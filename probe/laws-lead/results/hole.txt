@@ -1,1 +1,1 @@
-half of it left after 86 ms; by hand 68 with no loss, 97 with 0.7
+half of it left after 84 ms; by hand 68 with no loss, 97 with 0.7
