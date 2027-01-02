@@ -65,7 +65,9 @@ public final class Journal implements AutoCloseable {
     private boolean closed;
     private Throwable failed;
 
-    private void put(Job j) { synchronized (jobs) { jobs.add(j); put++; jobs.notifyAll(); } }
+    /** Waking the log's thread costs the world's more than the line itself: it is woken once a tick, and by whoever has to be sure. */
+    private void put(Job j) { synchronized (jobs) { jobs.add(j); put++; } }
+    private void wake() { synchronized (jobs) { jobs.notifyAll(); } }
 
     private void writes() {
         while (true) {
@@ -83,6 +85,7 @@ public final class Journal implements AutoCloseable {
     /** All that was heard before this call is on the disk when it returns. By any thread; the game's disk thread calls it right before it writes a region's file. */
     public void sure() {
         synchronized (jobs) {
+            jobs.notifyAll();
             long all = put;
             while (done < all && failed == null) try { jobs.wait(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException("interrupted before the log was written", e); }
             if (failed != null) throw new IllegalStateException("the log cannot be written", failed);
@@ -143,6 +146,7 @@ public final class Journal implements AutoCloseable {
     public void tick() {
         hear(new Line.Tick());
         if (engine.holds()) hear(new Line.LetGo());
+        wake();
     }
 
     private void take(Line l) {
@@ -166,5 +170,6 @@ public final class Journal implements AutoCloseable {
             disk.replace("record", b);
             disk.replace("log", new byte[0]);
         });
+        wake();
     }
 }

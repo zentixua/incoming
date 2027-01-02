@@ -14,18 +14,20 @@ import ua.zentix.base.api.WorldRules;
 import ua.zentix.laws.core.At;
 
 /**
- * What the engine takes of the world's thread on land of the game's own making, 25 x 25 chunks (LAB_COST=1 ./gradlew :effects:runPartsCut): at rest while two thousand blocks change in a tick, and with something under way
- * while all that land is handed over, a hundred blocks change in a tick and the game saves. Ends by itself.
+ * What the engine takes of the world's thread on land of the game's own making, 25 x 25 chunks (LAB_COST=100 ./gradlew :effects:runPartsCut; the world folder run/cost goes first): at rest while two thousand blocks change in a tick, and with something under way
+ * while all that land is handed over, so many blocks change in a tick and the game saves. Ends by itself.
  */
 @Mod(Base.ID)
 public final class Cost {
-    private static final int OUT = 12, TICKS = 200;
+    /** Blocks that change in a tick while something is under way. */
+    private static final int CHANGES = Integer.getInteger("lab.cost", 0);
+    private static final int OUT = 12, TICKS = 200, WARM = 600;
     private int tick = -1, waited;
     private long[] before;
     private long spent, longest;
 
     public Cost() {
-        if (Integer.getInteger("lab.cost", 0) > 0) NeoForge.EVENT_BUS.addListener(this::tick);
+        if (CHANGES > 0) NeoForge.EVENT_BUS.addListener(this::tick);
     }
 
     private static void chunks(IntConsumer each) {
@@ -50,7 +52,7 @@ public final class Cost {
         if (!there[0]) return;
         tick++;
         if (tick < TICKS) rests(level, laws);
-        else if (tick < 2 * TICKS) goes(level, laws);
+        else if (tick < 2 * TICKS + WARM) goes(level, laws);
         else e.getServer().halt(false);
     }
 
@@ -65,10 +67,13 @@ public final class Cost {
     }
 
     private void goes(ServerLevel level, LevelLaws laws) {
-        int t = tick - TICKS;
+        int t = tick - TICKS - WARM;
+        if (t == -WARM) WorldLaws.burst(level, new BlockPos(0, 300, 0), "tnt", 1, Cause.of(Base.id("cost"), null, null, WorldRules.ALL), 2 * TICKS + WARM);
+        if (t == -WARM / 2) chunks(i -> laws.hand(At.chunk(x(i), z(i))));
+        if (t % 100 == 50 && t < 0) level.save(null, false, false);
         if (t == 0) {
-            WorldLaws.burst(level, new BlockPos(0, 300, 0), "tnt", 1, Cause.of(Base.id("cost"), null, null, WorldRules.ALL), 2 * TICKS);
             before = laws.took.clone();
+            told = laws.told;
         }
         if (t == 20) {
             long z = System.nanoTime();
@@ -77,12 +82,13 @@ public final class Cost {
             laws.took[LevelLaws.Took.LAND.ordinal()] += all;
             Base.LOG.info("COST all 625 chunks handed over in one tick: {} ms", all / 1e6);
         }
-        for (int i = 0; i < 100; i++) {
-            int x = (i * 37 + t * 11) % 380 - 190, z = (i * 91 + t * 7) % 380 - 190;
+        for (int i = 0; i < CHANGES; i++) {
+            int x = Math.floorMod(i * 37 + t * 11, 380) - 190, z = Math.floorMod(i * 91 + t * 7, 380) - 190;
             BlockPos at = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(x, 0, z));
             level.setBlock(at, Blocks.OAK_PLANKS.defaultBlockState(), 2);
         }
         if (t == 100) level.save(null, false, false);
+        if (t < 0) return;
         long[] now = laws.took.clone();
         long one = 0;
         for (int i = 0; i < now.length; i++) one += now[i] - before[i];
@@ -91,9 +97,9 @@ public final class Cost {
         if (t == TICKS - 1) {
             StringBuilder s = new StringBuilder();
             for (LevelLaws.Took k : LevelLaws.Took.values()) s.append(' ').append(k).append(' ').append(String.format(java.util.Locale.ROOT, "%.2f", (now[k.ordinal()] - before[k.ordinal()]) / 1e6));
-            Base.LOG.info("COST under way, {} ticks: {} ms a tick, longest {}; {} changes; ms in all:{}", TICKS, one / 1e6 / TICKS, longest / 1e6, laws.told, s);
+            Base.LOG.info("COST under way, {} ticks: {} ms a tick, longest {}; {} changes; ms in all:{}", TICKS, one / 1e6 / TICKS, longest / 1e6, laws.told - told, s);
         }
     }
 
-    private long spentBefore;
+    private long spentBefore, told;
 }

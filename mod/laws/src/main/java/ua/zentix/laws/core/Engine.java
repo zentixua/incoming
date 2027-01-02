@@ -297,7 +297,8 @@ public final class Engine {
             if (k != null && !m.firstEntry().getValue()) { present.remove(c); return true; }
             return k != null;
         });
-        told.removeIf(c -> { Page p = pages.computeIfPresent(c, (k, q) -> q.since(Page.game(Math.min(f, due.oldest(k))), laws)); return p == null || !p.told(); });
+        // makes what is remembered of a chunk anew, whole: a second's changes at once
+        if (world % 20 == 0) told.removeIf(c -> { Page p = pages.computeIfPresent(c, (k, q) -> q.since(Page.game(Math.min(f, due.oldest(k))), laws)); return p == null || !p.told(); });
     }
 
     /** What no step can ask for any more. */

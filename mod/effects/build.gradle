@@ -166,7 +166,7 @@ neoForge {
         partsCut {
             server()
             sourceSet = sourceSets.lab
-            // LAB_COST=1: what the engine takes of the world's thread: lab, world/Cost
+            // LAB_COST=<changes a tick>: what the engine takes of the world's thread: lab, world/Cost
             // LAB_WITHOUT=on, off: a life with the engine or without it, by tools/laws_without.sh
             gameDirectory = project.file(System.getenv('LAB_COST') ? 'run/cost' : System.getenv('LAB_WITHOUT') ? 'run/without' : 'run/cut')
             systemProperty 'lab.cost', System.getenv('LAB_COST') ?: '0'
