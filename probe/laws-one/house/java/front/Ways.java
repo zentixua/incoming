@@ -165,7 +165,7 @@ public final class Ways {
         Ways w = new Ways(in);
         if (w.roof < w.floor || w.x1 < w.x0 || !w.measure()) return null;
         w.reach();
-        w.carry();
+        w.carry(more);
         if (w.unsure &= more) return w;
         w.blend();
         w.strike(out);
@@ -590,11 +590,14 @@ public final class Ways {
     /**
      * Along the ways in the order of their length. A piece shares its strength out among those that lie farther on and lead anywhere: a pocket gives back what comes into it.
      */
-    private void carry() {
+    private void carry(boolean more) {
         pieces();
         int[] piece = this.piece, from = this.from, links = this.links;
         double[] way = this.way;
         boolean[] hidden = lengths();
+        // too small a box: what comes of it is not wanted
+        if (more) for (int k = 0; k < n && !unsure; k++) if (hidden[k]) edge(cell[k]);
+        if (more && unsure) return;
         // of each piece: how far on it leads, blocks, and that against its size; how tall it is
         double[] leads = new double[many], leastOn = new double[many], goesOn = new double[many];
         int[] tall = new int[many];
@@ -635,7 +638,7 @@ public final class Ways {
                 double c = sides(k);
                 mean += way[k] / size;
                 narrow += c / size;
-                if (!unsure && (dark[w] || hidden[k])) edge(i);
+                if (!unsure && dark[w]) edge(i);
                 if (!begins[k]) continue;
                 place(i);
                 int f = field[k];
@@ -804,6 +807,7 @@ public final class Ways {
         int a = 0;
         for (int t = 1; t < 3; t++) if (wide[t][o] < wide[a][o]) a = t;
         int w = wide[a][o];
+        // on a crossing of streets it is the open front: by the air it sweeps four arms hold it no more than open ground until it is one and a half of their widths on
         if (w == 0 || w == FREE) return null;
         // along which of the other two it goes on, and whether the third is shut as well: that is the way with the greatest length against its width
         double best = 0;
