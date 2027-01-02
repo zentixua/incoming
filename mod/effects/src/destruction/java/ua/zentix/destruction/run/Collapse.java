@@ -1407,7 +1407,7 @@ public final class Collapse {
         return ay >= ax && ay >= az ? change.y > 0 ? 2 : 3 : ax >= az ? change.x > 0 ? 0 : 1 : change.z > 0 ? 4 : 5;
     }
 
-    /** Energy a piece lost in a step, where it meets what stands or lies; if nothing does, it met another in the air: at the low ones of its blocks. */
+    /** Energy a piece lost in a step, where it meets what stands or lies; if nothing does, it met others in the air: on the side the blow came from. */
     private void struck(Piece p, float joules, Vector3f change) {
         int s = p.size(), n = Math.min(12, 1 + s / 12), m = 0, way = way(change);
         float dx = way / 2 == 0 ? .75f - way % 2 * 1.5f : 0, dy = way / 2 == 1 ? .75f - way % 2 * 1.5f : 0, dz = way / 2 == 2 ? .75f - way % 2 * 1.5f : 0;
@@ -1415,6 +1415,12 @@ public final class Collapse {
         // five storeys that come down as one raise no dust under their roof
         int[] meets = s > 2 ? new int[s] : null;
         if (meets != null) for (int k = 0; k < s; k++) if (solid(floor(p.centre(k, c).x - dx) + x0, floor(c.y - dy) + y0, floor(c.z - dz) + z0)) meets[m++] = k;
+        if (meets != null && m == 0) {
+            float first = Float.MAX_VALUE;
+            for (int k = 0; k < s; k++) first = Math.min(first, p.centre(k, c).x * dx + c.y * dy + c.z * dz);
+            // a block deep, as its steps are .75 long
+            for (int k = 0; k < s; k++) if (p.centre(k, c).x * dx + c.y * dy + c.z * dz < first + .75f) meets[m++] = k;
+        }
         for (int i = 0; i < n; i++) {
             // the same draws either way: how a fall goes hangs on them
             int k = rnd.nextInt(s), o = rnd.nextInt(s);
