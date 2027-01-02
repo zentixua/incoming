@@ -1,5 +1,6 @@
 package ua.zentix.base.api;
 
+import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
 import com.simibubi.create.api.behaviour.interaction.ConductorBlockInteractionBehavior;
 import com.simibubi.create.api.behaviour.interaction.MovingInteractionBehaviour;
@@ -229,7 +230,7 @@ public final class Contraptions {
         static @Nullable BlockPos laid(Moving m, BlockPos own) {
             Contraption c = ((AbstractContraptionEntity) m.entity).getContraption();
             if (c == null || !c.disassembled) return null;
-            return ((CreateParts.Moved) m.entity).zentix$laid().apply(own);
+            return m.entity instanceof CreateParts.Moved to ? to.zentix$laid().apply(own) : null;
         }
 
         static Craft.Pose pose(Moving m, Vec3 point) {
@@ -305,21 +306,21 @@ public final class Contraptions {
                 }
                 leave(b, all);
                 if (b.getContraption() instanceof CarriageContraption t) drives(t);
-                Multimap<BlockPos, StructureBlockInfo> parts = ((CreateParts.Blocks) b.getContraption()).zentix$parts();
+                Multimap<BlockPos, StructureBlockInfo> parts = parts(b.getContraption());
                 for (BlockPos k : List.copyOf(parts.keySet())) if (parts.get(k).stream().anyMatch(i -> i == null || all.contains(i.pos()))) {
                     // as Create marks one that stands alone: what is left finds itself together anew when it is laid down
                     for (StructureBlockInfo i : parts.removeAll(k)) if (i != null && i.nbt() != null) i.nbt().put("LastKnownPos", NbtUtils.writeBlockPos(new BlockPos(0, Integer.MIN_VALUE + 2, 0)));
                 }
                 PacketDistributor.sendToPlayersTrackingEntity(b, new Lost(b.getId(), List.copyOf(all)));
             }
-            ((CreateParts.Goods) storage).zentix$without(all);
-            // it keeps what it can strike against by the way it goes; asked for another way it looks anew
+            if (storage instanceof CreateParts.Goods g) g.zentix$without(all);
+            // it keeps what it can run against by the way it goes; asked for another way it looks anew
             if (c instanceof TranslatingContraption t) for (Direction d : new Direction[]{Direction.UP, Direction.DOWN}) t.getOrCreateColliders(level, d);
             BlockEntity by = e instanceof CreateParts.Led l ? l.zentix$by() : null;
             boolean still = c.getBlocks().isEmpty();
             if (sails > 0 && c instanceof BearingContraption b) {
                 int left = Math.max(0, b.getSailBlocks() - sails);
-                ((CreateParts.Sails) b).zentix$sails(left);
+                if (b instanceof CreateParts.Sails has) has.zentix$sails(left);
                 // no sail, no wind: Create lays down what stops
                 if (by != null && by.getClass().getSimpleName().startsWith("Windmill")) {
                     if (left == 0) still = true;
@@ -335,6 +336,10 @@ public final class Contraptions {
                 if (!e.isRemoved() && c.getBlocks().isEmpty()) e.discard();
             }
             return out;
+        }
+
+        private static Multimap<BlockPos, StructureBlockInfo> parts(Contraption c) {
+            return c instanceof CreateParts.Blocks b ? b.zentix$parts() : ArrayListMultimap.create();
         }
 
         private static boolean empty(Carriage c) {
@@ -385,7 +390,7 @@ public final class Contraptions {
 
         /** Of a tank that is hit what stood in the part that went runs out. */
         private static void tanks(Contraption c, MountedStorageManager storage, Set<BlockPos> all) {
-            Multimap<BlockPos, StructureBlockInfo> parts = ((CreateParts.Blocks) c).zentix$parts();
+            Multimap<BlockPos, StructureBlockInfo> parts = parts(c);
             storage.getFluids().storages.forEach((p, f) -> {
                 long of = parts.get(p).size(), went = parts.get(p).stream().filter(i -> i != null && all.contains(i.pos())).count();
                 if (went > 0) for (int i = 0; i < f.getTanks(); i++) f.drain(f.getFluidInTank(i).copyWithAmount((int) (f.getFluidInTank(i).getAmount() * went / of)), IFluidHandler.FluidAction.EXECUTE);
