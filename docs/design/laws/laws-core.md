@@ -1,7 +1,5 @@
 # The core: account, time, guards, memory and saves with the real solvers
 
-**DRAFT:** the words between @@ wait for the last full run.
-
 **Для автора**
 
 1. Счёт событий собран в одну программу с настоящим фронтом взрыва и настоящим расчётом домов: в каком бы порядке, с какой скоростью и на скольких потоках её ни гонять, ломаются одни и те же блоки, и ни один сундук не пропал и не раздвоился, даже если выключать питание перед каждой записью на диск.
@@ -33,7 +31,7 @@ Each run is held against the plain one: every change with its tick, the blocks a
 |---|---|---|
 | 1, 2, 4 | shuffled input; order of work by chance or always the latest first; guards to 40 ticks late, disk to 30 | **passed**, 180 of 180 cases, 80 of 80 towns; no block of a claim missing |
 | 2 | 1, 2, 4, 8 threads | **passed**, 36 of 36 cases, 80 of 80 towns, 40 of 40 violent towns |
-| 3 | 7 and 20 ticks a second by a real clock, laws slower than the clock | **passed**, 4 of 4, up to 113 ticks late |
+| 3 | 7 and 20 ticks a second by a real clock, laws slower than the clock | **passed**, 4 of 4, up to 115 ticks late |
 | 5 | a store at the rim, its land late | **passed** (`rim`, among the cases) |
 | 6 | a sleeping walk 200 long between a slow event and a quick one | **passed** (`walk`, `walk late`); the quick one's end hangs on the slow one |
 | 7 | a slow step beside a quick one | **passed** (`fire`) |
@@ -47,11 +45,11 @@ Each run is held against the plain one: every change with its tick, the blocks a
 **Controls** (the rule taken out; a control that nobody notices proves nothing):
 | Taken out | Noticed |
 |---|---|
-| all waiting | 8 of 8 (`walk`), 6 of 8 (`fire`) |
+| all waiting | 8 of 8 (`walk`), 7 of 8 (`fire`) |
 | a building on the way costs no ground | 4 of 8, 2 of 8 |
 | land not read can do anything | 1 of 8, 3 of 8 |
-| a slow step is waited for to its end | 1 of 8 |
-| an old look does not know what was said since | @@OLD@@ of 200 |
+| a slow step is waited for to its end | 8 of 8 |
+| an old look does not know what was said since | 57 of 200 |
 | the log is sure before a chunk is saved | 80 of 96 |
 | land as it was first read is in the log | 24 of 96 |
 | the leave | never, as it should be: it only shortens the wait |
@@ -75,7 +73,7 @@ Five things, and no others. 17 files, 1282 lines, nothing but the JDK on the cla
 | 4, point 3: a front quicker than 20 blocks a tick | a *gift* is known when given, so the head start of its own curve is allowed for. A *store* that goes off is known to nobody before | "What goes off by itself comes no sooner than 20 blocks a tick": 5 t is at most 0.06 s late by it, 5 kg 0.006 s |
 | 4, point 3: what the front sees | `OneFront` answers its whole reach at once, so it sees all land as at the tick of the burst, not as at the moment it gets there. For a kilogram that is nothing; for 1 Mt, 7 s at 4 km, a wall that fell meanwhile still shades | say it, as an error with its size, or let the front go by rings of a tick (**R**) |
 | 4, point 3: a building struck by a front | asked once, whole, at the tick the front first gets to it: `Stand` cannot be given a blow in parts. The far end of 200 blocks goes half a second early | say it |
-| 4, point 4: guards | as written, and "parked once more" comes for nothing. But **asked once a tick they are what makes an event late:** in the street 1 s of work took 113 ticks, with questions answered between two ticks as well 55 | "The world's thread answers in its free time between ticks too, as the game runs other tasks there" |
+| 4, point 4: guards | as written, and "parked once more" comes for nothing. But **asked once a tick they are what makes an event late:** in the street 1 s of work took 115 ticks, with questions answered between two ticks as well 56 | "The world's thread answers in its free time between ticks too, as the game runs other tasks there" |
 | principle 7; 4, point 4; 4.1, step 4; 4.2 (taken meanwhile; claim made later; claim in land away) | **three rules become one:** a write that cannot be done is a change of the game's at that tick | that sentence |
 | 4.1, step 4: "nothing is had twice" | true for every chest (48 of 48 runs with a busy player). **Not for what bursts or burns:** a store that went off in an event that is late, and that a player took away meanwhile, has gone off *and* is in his pocket | name it: "what has burst cannot be taken back; the game keeps it, and the account says so" |
 | 4, point 3, and 4.3: "land in a slow step counts as come to the tick before that step's end" and "only there and at that tick is a slow step split" | **fall out by themselves:** a slow step is something on its way to its own end. Needed of the law is only that it can say how far it is at any tick between | "A slow law can be asked at any tick within its step" |
@@ -90,17 +88,17 @@ Five things, and no others. 17 files, 1282 lines, nothing but the JDK on the cla
 Three workers, all land handed over with the first event, each event a kilogram beside a hut. The account alone, without the laws' own time:
 | | 1 event | 100 | 5000 | Mark |
 |---|---|---|---|---|
-| threads' time, all of it | 6 ms | 43 ms | **1.3 s** (4 % of the laws' 32 s) | 1 s: **missed** |
-| memory | 2.3 MB | 2.5 MB | **125 MB** | 100 MB: **missed** |
-| world's thread in a tick, the middle one | 0.04 ms | 0.08 ms | 0.55 ms | 1 ms: met |
-| its longest tick | 4 ms | 10 ms | **331 ms** | none set; too long |
+| threads' time, all of it | 5 ms | 40 ms | **1.26 s** (4 % of the laws' 32 s) | 1 s: **missed** |
+| memory | 2.3 MB | 2.5 MB | **131 MB** | 100 MB: **missed** |
+| world's thread in a tick, the middle one | 0.04 ms | 0.11 ms | 0.54 ms | 1 ms: met |
+| its longest tick | 2 ms | 13 ms | **62 ms**, 331 in the run before | none set; too long |
 | the record | 1 kB | 60 kB | 2.1 MB | 20 MB: met |
 | the log since the start | 10 kB | 0.2 MB | 8.4 MB | 20 MB: met |
-| read and played again after a kill | 22 ms | 0.25 s | 7.2 s | 30 s: met |
+| read and played again after a kill | 48 ms | 0.23 s | 7.1 s | 30 s: met |
 
 - **Memory is the copies of land,** 12 kB a chunk of 24 blocks' height. A real chunk of 384 would be 200 kB kept like this: the copies have to be kept by sections, empty ones not at all (**R**). The record would hold the land in the game's own saved form (**G**: 5 to 10 kB a chunk).
 - **The longest tick is the handing over** of 15,000 chunks and the writing of all blocks at once; the program has no budget for a tick here. In the game both have to be spread.
-- **What makes an event late is not its work but its questions.** The street: 1 s of work, 113 ticks late when guards and disk answer once a tick, 55 when also between ticks, at 20 ticks a second.
+- **What makes an event late is not its work but its questions.** The street: 1 s of work, 115 ticks late when guards and disk answer once a tick, 56 when also between ticks, at 20 ticks a second.
 - **Half the steps are begun in vain** (477 beside 975), for a step that lacks something begins again. The dear ones are the fronts: each is worked two or three times. To ask about all a front could take before it is worked would save that.
 
 ## 6. What the attack found

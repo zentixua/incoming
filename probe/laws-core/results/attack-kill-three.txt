@@ -1,0 +1,1 @@
+kill3 town 4..8: bad 0 of 240 {}

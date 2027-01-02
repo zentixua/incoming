@@ -1,0 +1,1 @@
+threads town 0 to town 9: the same in 40 of 40; the sum closes and no chest is lost or twice in 40; 1565 looks at the books, all of them together off by 0

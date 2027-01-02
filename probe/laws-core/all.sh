@@ -1,5 +1,5 @@
 #!/bin/sh
-# ./all.sh [at once]: everything the page says, into results/. Some 45 minutes on four threads; what is timed runs alone at the end.
+# ./all.sh [at once]: everything the page says, into results/. Some hour and a half on four threads; what is timed runs alone at the end.
 cd "$(dirname "$0")"; ./run.sh First 9 8; export BUILT=1 HEAP=2g; mkdir -p results; rm -f results/*.txt
 cat > build/jobs <<'L'
 order-cases Trials order -9 0 20
