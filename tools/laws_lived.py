@@ -113,13 +113,19 @@ def run(a):
                 args[args.index(x)] = "@" + str(own)
         began, size = time.time(), log.stat().st_size if log.exists() else 0
         with open(log, "ab") as out:
-            code = subprocess.run(args, cwd=at, pass_fds=[lock.fileno()], stdout=out, stderr=subprocess.STDOUT).returncode
+            p = subprocess.Popen(args, cwd=at, pass_fds=[lock.fileno()], stdout=out, stderr=subprocess.STDOUT)
+            while (code := p.poll()) is None:
+                time.sleep(2)
+                # the game alone may never end its stop (ChunkMap.processUnloads spins on a chunk that is half made): then it is a cut
+                if time.time() - log.stat().st_mtime > 90 and b"Saving worlds" in log.read_bytes()[-3000:]:
+                    say(f"{a.name}: the game's own stop does not end, so it is cut")
+                    p.kill()
         with open(log, "rb") as f:
             f.seek(size)
             new = f.read().decode(errors="replace")
         if "LIVED over" in new or (at / "stop").exists():
             break
-        if "LIVED life" not in new or code not in (0, 137):
+        if "LIVED life" not in new or code not in (0, 137, -9):
             failed += 1
             say(f"{a.name}: a life ended with {code} after {time.time() - began:.0f} s")
             if failed > 2:

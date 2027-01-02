@@ -256,7 +256,7 @@ public final class Lived {
         if (cuts && tick == ends) {
             note();
             Cut.ends(chance.nextInt(3000));
-        } else if (stops && tick % 5 == 0 && server.levelKeys().stream().allMatch(k -> server.getLevel(k).getChunkSource().getPendingTasksCount() == 0)) {
+        } else if (stops && tick % 5 == 0 && tick > ends + 60 && whole(server)) {
             if (total >= TICKS) Base.LOG.info("LIVED over");
             says(server);
             note();
@@ -284,6 +284,12 @@ public final class Lived {
     private record Later(int tick, ServerLevel level, Detonation what) {}
 
     private final java.util.PriorityQueue<Later> later = new java.util.PriorityQueue<>(java.util.Comparator.comparingInt(Later::tick));
+
+    /** All land round the players is made and read. */
+    private boolean whole(MinecraftServer server) {
+        for (ServerPlayer p : players) if (p != null && !ChunkPos.rangeClosed(p.chunkPosition(), 10).allMatch(c -> p.serverLevel().getChunkSource().getChunkNow(c.x, c.z) != null)) return false;
+        return server.levelKeys().stream().allMatch(k -> server.getLevel(k).getChunkSource().getPendingTasksCount() == 0);
+    }
 
     private void saves(MinecraftServer server) {
         // by halves as the game does it, or all there is as a command asks
