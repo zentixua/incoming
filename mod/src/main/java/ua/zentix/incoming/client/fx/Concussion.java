@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import ua.zentix.base.api.sound.Exposure;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.nuclear.model.BodySway;
 import ua.zentix.incoming.nuclear.model.ConcussionDose;
@@ -46,6 +47,10 @@ import java.util.List;
  * full ({@link Wide}), the same picture by a seventh of the reads. Like vanilla overlays (pumpkin, portal), hidden with F1.
  */
 public final class Concussion {
+    static {
+        LeftWorld.session(Concussion::reset);
+    }
+
     private static final Logger LOG = LogUtils.getLogger();
     /** Post-processing pass. */
     private static final net.minecraft.resources.ResourceLocation CHAIN = Incoming.id("shaders/post/concussion.json");

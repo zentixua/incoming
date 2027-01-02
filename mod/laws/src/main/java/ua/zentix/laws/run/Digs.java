@@ -21,7 +21,7 @@ final class Digs {
 
     void digs(List<Lain> l, Hits h) {
         for (Lain c : l) {
-            double kg = by.tnt(c.substance(), c.kg());
+            double kg = Run.tnt(by.facts, c.substance(), c.kg());
             Set<Long> firm = new HashSet<>();
             int ox = At.x(c.at()), oy = At.y(c.at()), oz = At.z(c.at());
             while (true) {
@@ -54,7 +54,7 @@ final class Digs {
         int[] w = D[c.way()];
         Under.Hollow h = Under.into(land, r, .5 + .49 * w[0], .5 + .49 * w[1], .5 + .49 * w[2], kg, w[0], w[1], w[2], c.deep());
         Burst in = h == null ? null : new Burst(c.deed(), At.of(At.x(c.at()) + h.x(), At.y(c.at()) + h.y(), At.z(c.at()) + h.z()), c.substance(), c.kg() * h.kg() / kg, false);
-        double left = c.kg() - by.vents(c.substance(), c.kg(), c.deep()), j = left * by.facts.substance(c.substance()).get("bursts") * 100;
+        double left = c.kg() - Run.vents(by.facts, c.substance(), c.kg(), c.deep()), j = left * by.facts.substance(c.substance()).get("bursts") * 100;
         long goes = in == null ? 0 : Math.round(by.joules(in) * 100);
         // what it has turned into seeps out
         s.move(c.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(left * 1e6));

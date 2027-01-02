@@ -7,6 +7,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Trace;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.client.matter.source.Breach;
 import ua.zentix.incoming.client.matter.source.Ground;
@@ -40,6 +41,10 @@ import java.util.function.DoubleSupplier;
  * wave, sound, rain) and flying ICBMs. Server sends one packet per event; client handles the rest.
  */
 public final class ClientNuclear {
+    static {
+        LeftWorld.session(ClientNuclear::reset);
+    }
+
     /**
      * Client detonation. Live (neither world entry nor Flashback replay seeking) includes flash, sound
      * and shake. Visual time is the {@link AgeClock}: continuous in frame time, steered to the server's own age for the

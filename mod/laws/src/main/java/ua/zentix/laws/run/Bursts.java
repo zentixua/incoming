@@ -21,7 +21,7 @@ final class Bursts {
         final Burst b;
         final Front.Curve curve;
         final int reach;
-        final Set<Long> chunks = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
+        final Set<Long> chunks = new TreeSet<>(), reads = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
         private List<List<Long>> buildings = new ArrayList<>();
         int low, high = Integer.MIN_VALUE;
         /** Sand lies in it: what slides goes farther than the front. */
@@ -31,8 +31,11 @@ final class Bursts {
             this.b = b;
             curve = by.curve(b);
             reach = by.reach(b) + 1;
-            int x = At.x(b.at()), z = At.z(b.at()), far = reach + beyond(reach);
-            for (int cx = x - far >> 4; cx <= x + far >> 4; cx++) for (int cz = z - far >> 4; cz <= z + far >> 4; cz++) chunks.add(At.chunk(cx, cz));
+            int x = At.x(b.at()), z = At.z(b.at());
+            for (int cx = x - reach >> 4; cx <= x + reach >> 4; cx++) for (int cz = z - reach >> 4; cz <= z + reach >> 4; cz++) chunks.add(At.chunk(cx, cz));
+            // its outermost cells stand out over its reach by an eighth
+            int edge = Math.max(reach + reach / 8 + 2, reach + beyond(reach));
+            for (int cx = x - edge >> 4; cx <= x + edge >> 4; cx++) for (int cz = z - edge >> 4; cz <= z + edge >> 4; cz++) reads.add(At.chunk(cx, cz));
         }
 
         /** Blocks past its reach the front looks at: round what it breaks last, and two of its largest cells. Land it had to ask for in between would cost it all again from the start, for each chunk. */
@@ -86,12 +89,12 @@ final class Bursts {
         if (l.isEmpty()) return;
         List<One> all = l.stream().map(One::new).toList();
         Set<Long> chunks = new TreeSet<>();
-        for (One o : all) chunks.addAll(o.chunks);
+        for (One o : all) chunks.addAll(o.reads);
         s.read(chunks);
         Map<Long, List<Long>> known = new HashMap<>();
         for (One o : all) o.finds(known);
         // what it does it does to these buildings; what comes loose is flown by others, and where it lands they say
-        if (by.outside) for (One o : all) if (!o.sand) { Set<Long> f = new TreeSet<>(o.chunks); for (List<Long> u : o.buildings) f.addAll(tree(u) ? round(chunks(u)) : chunks(u)); s.foot(o.b, f); }
+        if (by.outside) for (One o : all) if (!o.sand) { Set<Long> f = new TreeSet<>(o.chunks); for (List<Long> u : o.buildings) f.addAll(tree(u) ? round(whole(u)) : whole(u)); s.foot(o.b, f); }
         fronts(all);
         for (One o : all) {
             Burst b = o.b;
@@ -151,7 +154,24 @@ final class Bursts {
         for (List<Long> l : when.values()) blow(o.b, o.front, l, o.reach, false);
     }
 
-    private static Set<Long> chunks(List<Long> blocks) { Set<Long> s = new TreeSet<>(); for (long a : blocks) s.add(At.chunk(a)); return s; }
+    private final Map<List<Long>, Set<Long>> wholes = new IdentityHashMap<>();
+    /** The chunks of all that is asked with these blocks: what was one building with them when it was last found, all that hangs together with that now, and so on ({@link Buildings#building}). */
+    private Set<Long> whole(List<Long> blocks) {
+        return wholes.computeIfAbsent(blocks, k -> {
+            Set<Long> chunks = new TreeSet<>(), in = new HashSet<>();
+            Set<Awake> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (Collection<Long> more = blocks; !more.isEmpty(); ) {
+                Set<Long> fresh = new TreeSet<>();
+                for (long a : more) if (in.add(a)) fresh.add(At.chunk(a));
+                chunks.addAll(fresh);
+                Set<Long> next = new HashSet<>();
+                for (long c : chunks) for (Laws.Kept o : s.kept(c)) if (o instanceof Awake a && !seen.contains(a) && Arrays.stream(a.at()).anyMatch(in::contains)) { seen.add(a); for (long b : a.at()) if (!in.contains(b)) next.add(b); }
+                more = next.isEmpty() ? next : new HashSet<>(next);
+                if (!next.isEmpty()) for (long b : by.together(s, next)) if (!in.contains(b)) more.add(b);
+            }
+            return chunks;
+        });
+    }
 
     /** With those beside them: a tree's leaves hang over them and go with it. */
     private static Set<Long> round(Set<Long> chunks) { Set<Long> s = new TreeSet<>(); for (long c : chunks) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) s.add(At.chunk(At.cx(c) + x, At.cz(c) + z)); return s; }
@@ -191,7 +211,7 @@ final class Bursts {
             for (int q = 0; q < Blow.OF; q++) to[Blow.OF * k + q] = (float) v[q];
         }
         Blow w = new Blow(b.deed(), b.at(), s.tick, b.substance(), b.kg(), gas, at, face, to);
-        if (by.outside && blocks.stream().noneMatch(slides::near)) s.foot(w, tree(blocks) ? round(chunks(blocks)) : chunks(blocks));
+        if (by.outside && blocks.stream().noneMatch(slides::near)) s.foot(w, tree(blocks) ? round(whole(blocks)) : whole(blocks));
         s.send(by.ticks(b, near), w);
     }
     private static double sq(double v) { return v * v; }

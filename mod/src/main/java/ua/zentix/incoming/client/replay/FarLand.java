@@ -3,10 +3,15 @@ package ua.zentix.incoming.client.replay;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.neoforged.fml.ModList;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.compat.FlashbackReplay;
 
 /** The far land of a recording and of its replay: kept by {@link FarRecorder}, shown by {@link FarReplay}. Both need Flashback and Voxy; without either nothing of it is loaded. */
 public final class FarLand {
+    static {
+        LeftWorld.session(FarLand::reset);
+    }
+
     private static boolean on;
 
     private FarLand() {}

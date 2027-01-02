@@ -2,6 +2,7 @@ package ua.zentix.world;
 
 import java.util.Collection;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -63,5 +64,15 @@ public final class LawsOf {
         LevelLaws l = WorldLaws.of(level);
         if (l == null) throw new IllegalStateException("the engine is off");
         l.voice.bored(deed, blocks.stream().mapToLong(p -> At.of(p.getX(), p.getY(), p.getZ())).sorted().toArray());
+    }
+
+    /**
+     * As it bursts, what has been given lies on the face of the block that way from it, or has gone {@code deep} m into that: what then bursts where it went in, what in a cave or a bunker it comes through to and what the ground
+     * takes, the laws say. Not said: on natural ground, if that is near under it. In the tick it was given in; of this version of the game, and not of the language.
+     */
+    public static void lies(ServerLevel level, Deed deed, Direction into, double deep) {
+        LevelLaws l = WorldLaws.of(level);
+        if (l == null) throw new IllegalStateException("the engine is off");
+        l.voice.lies(deed, 2 * into.getAxis().ordinal() + (into.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 0 : 1), deep);
     }
 }

@@ -32,6 +32,9 @@ final class Doing implements Deed {
     long at;
     /** Blocks it has gone through or crushes where it touches them: they go a tick before it. */
     volatile long[] bored = {};
+    /** The face it lies on as it bursts ({@link ua.zentix.laws.run.Run#lies}), and m it has gone into that. */
+    volatile int way = -1;
+    volatile double deep;
 
     Doing(Voice of, UUID id, Values.G gift, long due) { if (gift.at().frame() == null) at = Voice.block(gift.at().x(), gift.at().y(), gift.at().z()); this.of = of; this.id = id; this.number = number(id); this.cause = gift.by(); this.gift = gift; this.due = due; }
 
@@ -51,8 +54,9 @@ final class Doing implements Deed {
 
     // ---- as it is kept ----
 
-    byte[] bytes() { return bytes(id, due, spent, gift, bored); }
-    static byte[] bytes(UUID id, long due, long spent, Values.G g, long... bored) {
+    byte[] bytes() { return bytes(id, due, spent, gift, way, deep, bored); }
+    static byte[] bytes(UUID id, long due, long spent, Values.G g) { return bytes(id, due, spent, g, -1, 0); }
+    private static byte[] bytes(UUID id, long due, long spent, Values.G g, int way, double deep, long... bored) {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         try (DataOutputStream o = new DataOutputStream(b)) {
             o.writeByte(1);
@@ -68,6 +72,8 @@ final class Doing implements Deed {
             for (var e : g.put().entrySet()) { o.writeUTF(e.getKey()); o.writeDouble(e.getValue()); }
             Bytes.longs(o, bored);
             o.writeLong(spent);
+            o.writeByte(way);
+            o.writeDouble(deep);
         } catch (IOException e) { throw new UncheckedIOException(e); }
         return b.toByteArray();
     }
@@ -90,6 +96,7 @@ final class Doing implements Deed {
             Doing d = new Doing(of, id, new Values.G(p, r, c, put, heat, light, push, over), due);
             d.bored = Bytes.longs(i);
             d.spent = i.readLong();
+            if (i.available() > 0) { d.way = i.readByte(); d.deep = i.readDouble(); }
             return d;
         } catch (IOException e) { throw new UncheckedIOException(e); }
     }

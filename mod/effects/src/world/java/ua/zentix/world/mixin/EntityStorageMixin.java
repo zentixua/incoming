@@ -41,6 +41,11 @@ abstract class EntityStorageMixin implements Lies.Holder {
         zentix$lies = by;
     }
 
+    @Override
+    public boolean zentix$unread(long chunk) {
+        return emptyChunks.contains(chunk);
+    }
+
     /** The game writes nothing for an empty chunk, and a mark needs something to stand on. */
     @Inject(method = "storeEntities", at = @At("HEAD"), cancellable = true)
     private void zentix$empty(ChunkEntities<Entity> of, CallbackInfo c) {

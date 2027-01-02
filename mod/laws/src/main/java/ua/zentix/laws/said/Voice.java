@@ -50,6 +50,8 @@ public final class Voice implements Laws {
         engine.met(false);
     }
 
+    /** A gift as it is kept ({@link Outside#keep}): for trials of who keeps it. */
+    public static byte[] said(Gift gift) { return Doing.bytes(new UUID(0, 0), 0, 0, (Values.G) gift); }
     /** Whose deed it was, by what was kept of it; null: a later version wrote it. */
     public static Cause cause(byte[] said) { Ruling r = Ruling.read(null, said); if (r != null) return r.cause; Doing d = Doing.read(null, said); return d == null ? null : d.cause; }
 
@@ -86,10 +88,14 @@ public final class Voice implements Laws {
     }
 
     private void begin(Doing d, long ticks) {
-        d.due = engine.world() + 1 + (d.bored.length > 0 ? Math.max(1, ticks) : ticks);
+        d.due = engine.world() + 1 + (d.bored.length > 0 || digs(d) ? Math.max(1, ticks) : ticks);
         out.change(d.number, d.bytes());
         says(d);
     }
+
+    /** What of it bursts digs where it lies, in the tick before its front ({@link Run#lies}); what somebody has named himself ({@link #bored}) is all it takes by touch. */
+    private boolean digs(Doing d) { return !d.lasts() && d.bored.length == 0 && d.gift.put().entrySet().stream().anyMatch(e -> bursts(e.getKey(), e.getValue())); }
+    private boolean bursts(String s, double kg) { Facts.Substance u = facts.substance(s); return kg > 0 && u != null && u.get("bursts") > 0; }
 
     /** The engine hears what is to come, or nothing if its body is not here: then it waits, and its time with it. */
     private void says(Doing d) {
@@ -103,7 +109,12 @@ public final class Voice implements Laws {
         Values.G g = d.gift;
         if (!d.cause.may("falls")) out.hear(new Line.Holds(d.number));
         if (d.bored.length > 0) out.hear(new Line.Give(Math.max(0, in - 1), Run.bored(d.number, d.bored)));
-        g.put().forEach((s, kg) -> { if (kg > 0) out.hear(new Line.Give(in, Run.burst(d.number, d.at, s, kg))); else if (kg < 0) { sweeps.add(d.number); out.hear(new Line.Give(in, Run.sweep(d.number, at[0], at[1], at[2], g.radius(), s, -kg))); } });
+        boolean digs = digs(d);
+        g.put().forEach((s, kg) -> {
+            if (digs && bursts(s, kg)) out.hear(new Line.Give(Math.max(0, in - 1), Run.lies(facts, d.number, d.at, s, kg, d.way, d.deep)));
+            double comes = digs && bursts(s, kg) ? Run.vents(facts, s, kg, d.deep) : kg;
+            if (kg > 0) { if (comes > 0) out.hear(new Line.Give(in, Run.burst(d.number, d.at, s, comes))); } else if (kg < 0) { sweeps.add(d.number); out.hear(new Line.Give(in, Run.sweep(d.number, at[0], at[1], at[2], g.radius(), s, -kg))); }
+        });
         if (g.heat() != 0) out.hear(new Line.Give(in, Run.burst(d.number, d.at, "heat", g.heat() / TNT)));
     }
     /** A force of this tick. A body gets it tick by tick; what stands is asked each second whether it still bears it, for what held it may have gone since. */
@@ -161,7 +172,7 @@ public final class Voice implements Laws {
             if (d.due < 0 && d.spent == 0) { if (g.at().frame() != null) return; d.due = engine.world() - d.due; }
             d.spent = 0;
             // it is at work: what is new counts from now
-            if (d.due <= engine.world()) d.due = engine.world() + 1;
+            if (d.due <= engine.world()) d.due = engine.world() + (digs(d) ? 2 : 1);
             d.asleep = false;
             out.change(d.number, d.bytes());
             says(d);
@@ -177,6 +188,21 @@ public final class Voice implements Laws {
             if (d.due <= 0) { if (d.due < 0) out.change(d.number, d.bytes()); return; }
             out.hear(new Line.Off(d.number));
             d.due = Math.max(d.due, engine.world() + 2);
+            out.change(d.number, d.bytes());
+            says(d);
+        });
+    }
+
+    /** Not of the language: as it bursts it lies on the face of the block that way from it, 0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z, or has gone so many m into it. Said of a gift in the tick it was given in. */
+    public void lies(Deed deed, int way, double deep) {
+        if (!(deed instanceof Doing d)) throw new IllegalArgumentException("a deed comes from give");
+        if (way < 0 || way > 5 || !(deep >= 0)) throw new IllegalArgumentException("so deep in that: " + deep + " " + way);
+        out.soon(() -> {
+            if (d.over) return;
+            d.way = way;
+            d.deep = deep;
+            if (d.due <= 0) { if (d.due < 0) out.change(d.number, d.bytes()); return; }
+            out.hear(new Line.Off(d.number));
             out.change(d.number, d.bytes());
             says(d);
         });
@@ -418,7 +444,7 @@ public final class Voice implements Laws {
             if (!d.lasts() && d.pushes()) { thrust(d, q, 1, true, 0); }
             d.came = d.over = true;
             live.remove(d.number);
-            d.gift.put().forEach((s, kg) -> { if (kg > 0) out.burst(d.number, d.cause, d.at, s, kg, true); });
+            d.gift.put().forEach((s, kg) -> { double seen = kg > 0 && bursts(s, kg) ? Run.vents(facts, s, kg, d.deep) : kg; if (seen > 0) out.burst(d.number, d.cause, d.at, s, seen, true); });
             if (d.gift.heat() > 0) out.burst(d.number, d.cause, d.at, "heat", d.gift.heat() / TNT, true);
             if (heard("done")) tell(new Told("done", d.gift.at(), now, d.cause, Map.of("late", 0.), Map.of("deed", d.id.toString())));
         }

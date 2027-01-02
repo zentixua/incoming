@@ -16,6 +16,7 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Became;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.util.Palettes;
 import ua.zentix.incoming.work.BlockLighting;
@@ -164,10 +165,7 @@ public final class ChunkLights {
             if (!dark && signal(to)) signalled.add(p.asLong());
             return true;
         });
-        if (pass.changed() > 0) {
-            BlockLighting.changed(level, chunk);
-            chunk.setUnsaved(true);
-        }
+        if (pass.changed() > 0) Became.wrote(level, chunk);
         ChunkDelivery.lamps(level, chunk, inPlace, !pass.done());
         return pass;
     }

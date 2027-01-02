@@ -10,6 +10,7 @@ import static ua.zentix.laws.plain.PlainFacts.*;
 
 /** Land, and what grows on it. */
 class GroundTest {
+    private static final ua.zentix.laws.seam.Facts FACTS = new ua.zentix.laws.plain.PlainFacts();
     private static Scene field(String name) { Scene s = new Scene(name); s.land(-48, -48, 63, 63); s.until = 120; return s; }
     private static Game play(Scene s, Laws l) {
         Game g = new Game(s, Game.Ways.PLAIN, l, new Engine(l), new Drive());
@@ -18,7 +19,7 @@ class GroundTest {
         return g;
     }
     private static void whole(Game g) { assertNull(g.engine.fault, () -> { java.io.StringWriter w = new java.io.StringWriter(); g.engine.fault.printStackTrace(new java.io.PrintWriter(w)); return w.toString(); }); assertTrue(Runs.end(g).whole(), () -> "" + Runs.end(g).count()); }
-    private static void lies(Scene s, long tick, int x, int y, int z, double kg) { s.gives.add(new Scene.Give(tick, 0, ((Run) Scene.laws()).lies(1000 + s.gives.size() + 1, At.of(x, y, z), "tnt", kg, -1), 0)); s.burst(tick + 1, 0, x, y, z, kg); }
+    private static void lies(Scene s, long tick, int x, int y, int z, double kg) { s.gives.add(new Scene.Give(tick, 0, Run.lies(FACTS, 1000 + s.gives.size() + 1, At.of(x, y, z), "tnt", kg, -1), 0)); s.burst(tick + 1, 0, x, y, z, kg); }
     private static List<String> of(Game g, String what) { return g.history.keySet().stream().filter(k -> k.endsWith(what)).sorted().toList(); }
 
     /** What a charge throws out lies somewhere, what it crushes is in bits. */
@@ -288,10 +289,9 @@ class GroundTest {
     }
 
     private static void deep(Scene s, long tick, int x, int y, int z, double kg, double deep) {
-        Run r = (Run) Scene.laws();
         long deed = 1000 + s.gives.size() + 1;
-        s.gives.add(new Scene.Give(tick, 0, r.lies(deed, At.of(x, y, z), "tnt", kg, 3, deep), kg));
-        double out = r.vents("tnt", kg, deep);
+        s.gives.add(new Scene.Give(tick, 0, Run.lies(FACTS, deed, At.of(x, y, z), "tnt", kg, 3, deep), kg));
+        double out = Run.vents(FACTS, "tnt", kg, deep);
         if (out > 0) s.gives.add(new Scene.Give(tick + 1, 0, Run.burst(deed, At.of(x, y, z), "tnt", out), 0));
     }
     private static int top(Game g, int x, int z) { int y = Scene.HIGH - 1; while (y >= 0 && g.at(At.of(x, y, z)).code() == 0) y--; return y; }

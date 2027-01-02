@@ -41,14 +41,14 @@ public final class Run implements Laws {
      *
      * @param way the face it lies on is that of the block this way from it, 0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z; -1: natural ground under it, if that is near enough
      */
-    public Mail lies(long deed, long at, String substance, double kg, int way) { return lain(deed, at, substance, kg, way, 0, true); }
+    public static Mail lies(Facts f, long deed, long at, String substance, double kg, int way) { return lies(f, deed, at, substance, kg, way, 0); }
     /** The same gone {@code deep} m into that face, which it has to have: of it only {@link #vents} bursts where it went in, and that is to be given as its burst. */
-    public Mail lies(long deed, long at, String substance, double kg, int way, double deep) { if (deep > 0 && way < 0) throw new IllegalArgumentException("deep in what?"); return lain(deed, at, substance, kg, way, deep, true); }
-    Lain lain(long deed, long at, String substance, double kg, int way, double deep, boolean given) { return new Lain(deed, at, substance, kg, (byte) way, deep, Digs.reach(tnt(substance, kg), facts.digs(), deep), given); }
+    public static Mail lies(Facts f, long deed, long at, String substance, double kg, int way, double deep) { return lain(f, deed, at, substance, kg, way, deep, true); }
+    static Lain lain(Facts f, long deed, long at, String substance, double kg, int way, double deep, boolean given) { return new Lain(deed, at, substance, kg, (byte) way, deep, Digs.reach(tnt(f, substance, kg), f.digs(), deep), given); }
     /** Of so many kg that deep in the ground, what comes out again. */
-    public double vents(String substance, double kg, double deep) { double v = kg * Under.vents(tnt(substance, kg), deep); return tnt(substance, v) < Under.LEAST ? 0 : v; }
+    public static double vents(Facts f, String substance, double kg, double deep) { if (!(deep > 0)) return kg; double v = kg * Under.vents(tnt(f, substance, kg), deep); return tnt(f, substance, v) < Under.LEAST ? 0 : v; }
     /** What touch cuts is known by the weight of TNT, J a kilogram. */
-    double tnt(String substance, double kg) { return kg * facts.substance(substance).get("bursts") / 4.6e6; }
+    static double tnt(Facts f, String substance, double kg) { return kg * f.substance(substance).get("bursts") / 4.6e6; }
     public static Mail light(long deed, long at) { return new Light(deed, at); }
 
     /** A charge has crushed these blocks where it touched them: they are in bits. To be given for the tick before its burst, whose front then finds the hole. Land among them goes too. */

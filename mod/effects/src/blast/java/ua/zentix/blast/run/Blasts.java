@@ -50,11 +50,13 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.registries.datamaps.DataMapsUpdatedEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Became;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
+import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorkClock;
@@ -64,6 +66,7 @@ import ua.zentix.blast.api.Detonation;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.law.Charge;
 import ua.zentix.blast.law.Fireball;
+import ua.zentix.blast.law.Reach;
 import ua.zentix.blast.law.Water;
 import ua.zentix.blast.law.Wave;
 import ua.zentix.blast.law.Worn;
@@ -71,6 +74,7 @@ import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Opening;
 import ua.zentix.destruction.law.Ruin;
+import ua.zentix.destruction.law.Stream;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.world.WorldLaws;
 
@@ -149,6 +153,7 @@ public final class Blasts {
         final Long2LongOpenHashMap until = new Long2LongOpenHashMap();
         final Shown shown = new Shown();
         final Bursts bursts;
+        final Gases gases;
         /** What the charges of this tick whose blocks the law of bursts says have told of: none of them tells of a block another has told of. */
         final LongOpenHashSet heard = new LongOpenHashSet();
         /** What blasts counted one after another read alike, until one of them or a new tick changes it: {@link #until}'s places, and the cracks far round a place. */
@@ -161,7 +166,8 @@ public final class Blasts {
         private int lit;
 
         Going(Blasts blasts, ServerLevel level) {
-            bursts = new Bursts(blasts, level);
+            gases = new Gases(level);
+            bursts = new Bursts(blasts, level, gases);
         }
 
         void take(long p, long until) {
@@ -236,6 +242,8 @@ public final class Blasts {
     public void register(IEventBus bus) {
         bus.addListener(this::tick);
         WorkBudget.lane(Base.id("blast"), ORDER, SHARE, new Turn());
+        Became.listen((level, at, was, is) -> Sight.changes++);
+        Became.listenWritten((level, chunk) -> Sight.changes++);
         // after the mods, which may ask for their last charges, before destruction
         bus.addListener(EventPriority.LOW, (ServerStoppingEvent e) -> finish());
         if (Bursts.on) Aboard.listen(bus);
@@ -341,6 +349,7 @@ public final class Blasts {
             for (var e : going.entrySet()) {
                 e.getValue().shown.tick(e.getKey());
                 e.getValue().bursts.tick(e.getValue());
+                e.getValue().gases.tick();
                 if (e.getValue().beside.isEmpty() && queue(e.getKey()).isEmpty()) e.getValue().heard.clear();
             }
         }
@@ -435,6 +444,7 @@ public final class Blasts {
         blast.run(cells, at.x, at.y, at.z, w.kg, 0, grounded(world::stuff, at) ? -1 : 0, 0, w.crater());
         law += System.nanoTime() - t0;
         done(level, w, at, w.kg, seen(world, world::stuff, at, w.kg), world, blast, g);
+        g.gases.hulls(w, Map.of());
         blast.free();
     }
 
@@ -477,16 +487,20 @@ public final class Blasts {
         // what an earlier one has taken by now is not there twice
         if (w.breaks) for (int i = 0; i < blast.size; i++) if (!g.until.containsKey(blast.place[i]) && !g.heard.contains(blast.place[i])) blocks.add(BlockPos.of(blast.place[i]));
         allowed(level, w, blocks);
-        List<? extends Entity> bodies = w.bodies != null && at.equals(w.at) ? w.bodies : Bodies.round(level, w.x(), at, Wave.FURTHEST, w.order != null, BlockWriter.of(level, w.cause));
+        List<? extends Entity> bodies = w.bodies != null && at.equals(w.at) ? w.bodies : Bodies.round(level, w.x(), at, Bodies.far(Math.max(kg, blast.wave.from()[3]), Math.cbrt(kg / Charge.PER_POWER)), w.order != null, BlockWriter.of(level, w.cause));
         if (w.order != null) bodies = told(level, w, blocks, bodies);
         if (Trace.on()) Trace.write("blast", at, kg, blast.out, "kg, kg of it in the open: %s%s, %d blocks, %d bodies; players: %s", w.cause.brief(level), w.cause.by() != null || w.x().getDirectSourceEntity() == null ? "" : " (" + w.x().getDirectSourceEntity().getType().getDescriptionId() + ")", blocks.size(), bodies.size(),
                 level.players().stream().map(p -> p.getScoreboardName() + " " + Math.round(p.getEyePosition().distanceTo(at)) + " m").collect(Collectors.joining(", ")));
-        Bodies.harm(level, w.author, at, Math.cbrt(blast.out / Charge.PER_POWER), blast, bodies);
-        if (blast.inside instanceof Blast in) Bodies.harm(level, w.author, new Vec3(in.x, in.y, in.z), Math.cbrt(in.out / Charge.PER_POWER), in, bodies);
+        World world = world(level, g, BlockPos.containing(at));
+        boolean wet = Water.in(world::stuff, at.x, at.y, at.z), later = w.breaks && Bursts.takes(blast, kg);
+        List<Stream.Opens> walls = later ? null : walls(blast, blocks);
+        // as far as whoever may take bodies out has been asked
+        double asked = w.bodies != null && at.equals(w.at) ? 2 * w.x().radius() : Bodies.far(Math.max(kg, blast.wave.from()[3]), Math.cbrt(kg / Charge.PER_POWER));
+        bodies(level, w, at, blast, world, bodies, asked, g, wet, walls);
+        if (blast.inside instanceof Blast in) bodies(level, w, new Vec3(in.x, in.y, in.z), in, world, bodies, asked, g, false, walls == null ? null : walls.stream().filter(o -> !shaft(w, blast, o)).toList());
         // the game's own explosion has told of itself already
         if (w.order != null) level.gameEvent(w.x().getDirectSourceEntity(), GameEvent.EXPLODE, at);
-        World world = world(level, g, BlockPos.containing(at));
-        if (Water.in(world::stuff, at.x, at.y, at.z)) Bodies.swimmers(level, w.author, world::stuff, kg, BlockWriter.of(level, w.cause));
+        if (wet) Bodies.swimmers(level, w.author, world::stuff, kg, BlockWriter.of(level, w.cause));
         if (blast.out > .1) {
             // in the ground, however deep; what a wall loses is no crater
             Direction into = w.order == null ? null : w.order.what.into();
@@ -502,11 +516,53 @@ public final class Blasts {
             heat(level, there, s, w.cause);
         }
         boolean ours = w.breaks && Bursts.takes(blast, kg);
-        Far far = blast.told || ours && Ruin.whole(blast.out) ? null : Far.of(at, blast, w.breaks, ours ? Ruin.reach(blast.out) : 0);
+        Far far = blast.told || ours && Ruin.whole(blast.out) ? null : Far.of(level, at, blast, w.breaks, ours ? Ruin.reach(blast.out) : 0);
         if (far != null) Destruction.sweep(level, far, w.cause);
         if (w.order != null && w.order.what.fuel() > 0)
             Consequences.of(w.cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, w.order.what.fuel(), at, STREWN * Math.cbrt(w.order.what.fuel())), w.cause);
         return blocks;
+    }
+
+    /** What its front does to them now, and its gas, if it is shut in, when that has been worked. */
+    private static void bodies(ServerLevel level, Waiting w, Vec3 at, Blast blast, World world, List<? extends Entity> bodies, double asked, Going g, boolean wet, @Nullable List<Stream.Opens> walls) {
+        double[] from = blast.wave.from();
+        if (blast.wave.radius() == 0) return;
+        LongOpenHashSet hole = new LongOpenHashSet();
+        for (int i = 0; i < blast.contact.size; i++) hole.add(BlockPos.asLong(blast.contact.x[i], blast.contact.y[i], blast.contact.z[i]));
+        Hulls hulls = Hulls.near(level, w.at, Crafts.reach(w.kg));
+        Cells land = hulls.over(kept(w, hole.isEmpty() ? world::stuff : (x, y, z) -> hole.contains(BlockPos.asLong(x, y, z)) ? Stuff.AIR : world.stuff(x, y, z)));
+        List<Bodies.Struck> struck = bodies.isEmpty() ? List.of() : Bodies.harm(new Bodies.Burst(level, w.author, at, Math.cbrt(blast.out / Charge.PER_POWER)), from, land, hulls.none() ? world::top : (x, z) -> Integer.MAX_VALUE, () -> {
+            hole.addAll(g.taken());
+            BoundingBox box = new BoundingBox(BlockPos.containing(at)).inflatedBy((int) Math.ceil(Reach.far(from[3])) + 2);
+            return hulls.over(kept(w, new Sections(BlockWindow.without(BlockWindow.shot(level, box), hole), box)));
+        }, bodies, g.beside);
+        if (!wet) g.gases.add(w, at, blast.out, struck, asked, g::taken, walls, hulls);
+    }
+
+    /** To the front a wall that may not break is one that never does: who stands behind it is safe. */
+    private static Cells kept(Waiting w, Cells land) {
+        if (w.breaks && w.shut.isEmpty()) return land;
+        return (x, y, z) -> {
+            Stuff s = land.at(x, y, z);
+            return s != Stuff.UNKNOWN && s.solid() && (!w.breaks || w.shut.contains(ChunkPos.asLong(x >> 4, z >> 4))) ? FIRM : s;
+        };
+    }
+
+    private static final Stuff FIRM = Stuff.of(Material.FIRM, 1).even();
+
+    /** The way a body has made to the cave its charge went off in is narrower than a block: nothing comes out by it. */
+    private static boolean shaft(Waiting w, Blast blast, Stream.Opens o) {
+        if (w.order != null && w.order.what.pierced().contains(new BlockPos(o.x(), o.y(), o.z()))) return true;
+        for (int i = 0; i < blast.contact.size; i++) if (blast.contact.x[i] == o.x() && blast.contact.y[i] == o.y() && blast.contact.z[i] == o.z()) return true;
+        return false;
+    }
+
+    private static List<Stream.Opens> walls(Blast blast, List<BlockPos> goes) {
+        LongOpenHashSet may = new LongOpenHashSet();
+        for (BlockPos p : goes) may.add(p.asLong());
+        List<Stream.Opens> l = new ArrayList<>();
+        for (int i = 0; i < blast.size; i++) if (may.contains(blast.place[i])) l.add(new Stream.Opens(BlockPos.getX(blast.place[i]), BlockPos.getY(blast.place[i]), BlockPos.getZ(blast.place[i]), blast.seconds[i]));
+        return l;
     }
 
     /** Other mods hear of a charge as of any explosion, and may take blocks and bodies out. A chunk where they leave one standing is closed to all that follows from it. */
@@ -619,7 +675,8 @@ public final class Blasts {
                 long[] shared = w.breaks && !other ? Arrays.stream(blast.place, 0, blast.size).filter(g.until::containsKey).toArray() : new long[0];
                 List<BlockPos> blocks = reaches(level, w, w.at, w.kg, c.seen, blast, g);
                 blast.free();
-                if (c.crafts != null) c.crafts.go(level, w, other ? g.bursts.craft : null, g.aboard);
+                if (c.crafts != null) c.crafts.go(level, w, other ? g.bursts.craft : null, g.aboard, g.gases);
+                else g.gases.hulls(w, Map.of());
                 if (!other) for (BlockPos p : blocks) g.take(p.asLong(), level.getGameTime() + Going.TICKS);
                 if (other) for (BlockPos p : blocks) g.heard.add(p.asLong());
                 if (other) breaks.add(() -> {
@@ -742,10 +799,12 @@ public final class Blasts {
                 }
                 if (blast == null) return;
                 // by the new law a building has to know of the craft in it before it is asked
-                if (Bursts.on && crafts != null) crafts.go(level, w, w.breaks && Bursts.takes(blast, kg) ? g.bursts.craft : null, g.aboard);
+                if (Bursts.on && crafts != null) crafts.go(level, w, w.breaks && Bursts.takes(blast, kg) ? g.bursts.craft : null, g.aboard, g.gases);
                 done(level, w, at, kg, seen, left, blast, g);
                 blast.free();
-                if (!Bursts.on && crafts != null) crafts.go(level, w, null, g.aboard);
+                // its craft may have had nothing to wait for and have answered before the gas asked
+                if (!Bursts.on && crafts != null) crafts.go(level, w, null, g.aboard, g.gases);
+                else if (crafts == null || crafts.answered()) g.gases.hulls(w, Map.of());
             });
             return true;
         });
@@ -758,7 +817,7 @@ public final class Blasts {
     }
 
     /** Leaves of the list what claims, other listeners and the author let go. */
-    private static void allowed(ServerLevel level, Waiting w, List<BlockPos> places) {
+    static void allowed(ServerLevel level, Waiting w, List<BlockPos> places) {
         places.removeIf(p -> w.shut.contains(ChunkPos.asLong(p)));
         BlockWriter.of(level, w.cause).filter(places);
         w.author.spare(level, places);

@@ -24,6 +24,7 @@ import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Crater;
+import ua.zentix.laws.v1.Deed;
 
 /** Soil, sand and trees under a burst, by the engine in a world of the game. */
 @GameTestHolder(Base.ID)
@@ -67,7 +68,8 @@ public final class GroundGameTests {
     private static void burst(GameTestHelper t, double kg, @Nullable Direction into, double deep, Runnable then) {
         LevelLaws laws = WorldLaws.of(t.getLevel());
         long began = System.nanoTime();
-        WorldLaws.burst(t.getLevel(), t.absolutePos(new BlockPos(5, DEEP + 2, 5)), into, deep, "tnt", kg, LineGameTests.cause(WorldRules.ALL), 0);
+        Deed deed = LineGameTests.give(t.getLevel(), t.absolutePos(new BlockPos(5, DEEP + 2, 5)), kg, LineGameTests.cause(WorldRules.ALL), 0);
+        if (into != null) LawsOf.lies(t.getLevel(), deed, into, deep);
         boolean[] told = {false};
         t.succeedWhen(() -> {
             LineGameTests.over(t, laws);
@@ -186,7 +188,7 @@ public final class GroundGameTests {
             NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, pre);
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, post);
             began[1] = System.nanoTime();
-            if (engine) WorldLaws.burst(t.getLevel(), at, "tnt", 500 * 19, LineGameTests.cause(WorldRules.ALL), 0);
+            if (engine) LineGameTests.give(t.getLevel(), at, 500 * 19, LineGameTests.cause(WorldRules.ALL), 0);
             else Detonation.of(at.getCenter().add(0, -.4, 0), 500 * 19, LineGameTests.cause(WorldRules.ALL)).on(Direction.DOWN, 0).go(t.getLevel());
         });
         t.succeedWhen(() -> {

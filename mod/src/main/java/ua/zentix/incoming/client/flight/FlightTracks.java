@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.entity.ArrivalQueue;
 import ua.zentix.incoming.entity.BomberEntity;
 import ua.zentix.incoming.entity.InterceptorEntity;
@@ -32,6 +33,10 @@ import java.util.stream.Collectors;
  * ({@link #now}), stopped while paused.
  */
 public final class FlightTracks {
+    static {
+        LeftWorld.session(FlightTracks::logout);
+    }
+
     private static final Map<UUID, FlightTrack> TRACKS = new HashMap<>();
     /** SAM missile paths from client view, separate: no weapon assigned ({@link FlightTrack#interceptor}). */
     private static final Map<UUID, FlightTrack> INTERCEPTORS = new HashMap<>();

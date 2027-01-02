@@ -133,37 +133,6 @@ public final class WorldLaws {
         things.zentix$lies(l.things);
     }
 
-    /**
-     * A charge goes off there in so many ticks. What follows comes later, never within this call; said ahead, it is worked out ahead.
-     *
-     * @param substance what it is made of
-     */
-    public static void burst(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, int in) {
-        burst(level, at, null, 0, substance, kg, cause, in);
-    }
-
-    /**
-     * @param into the face it lies on is that of the block this way from it; null: it lies on natural ground if that is near under it, and hangs in the air if not
-     * @param deep m it has gone into that face: what of it bursts where it went in, what in a cave or a bunker it comes through to and what the ground takes, the laws say
-     */
-    public static void burst(ServerLevel level, BlockPos at, @Nullable Direction into, double deep, String substance, double kg, Cause cause, int in) {
-        LevelLaws l = of(level);
-        if (l == null) throw new IllegalStateException("the engine is off");
-        long place = At.of(at.getX(), at.getY(), at.getZ());
-        int way = into == null ? -1 : 2 * into.getAxis().ordinal() + (into.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 0 : 1);
-        // what it touches goes a tick before its front, which finds the hole
-        int dig = Math.max(0, in - 1);
-        l.give(cause, dig, deed -> l.run.lies(deed, place, substance, kg, way, deep));
-        double out = l.run.vents(substance, kg, deep);
-        if (out > 0) l.give(cause, dig + 1, deed -> Run.burst(deed, place, substance, out));
-    }
-
-    /** What was said ahead in the name of that cause and has not gone off yet does not. Said again with the same cause, it has moved. */
-    public static void off(ServerLevel level, Cause cause) {
-        LevelLaws l = of(level);
-        if (l != null) l.off(cause);
-    }
-
     private static volatile boolean asked;
 
     /** Gives the server the command {@code /why}: why a block fell or broke. In a mod's constructor; however many ask, there is one. */
@@ -200,6 +169,12 @@ public final class WorldLaws {
     public static boolean goes(ServerLevel level) {
         LevelLaws l = of(level);
         return l != null && l.goes();
+    }
+
+    /** For whoever looks why it does not end: what the engine is at, and what it waits for. */
+    public static String doing(ServerLevel level) {
+        LevelLaws l = of(level);
+        return l == null ? "off" : l.engine.doing();
     }
 
     /** What is due in all worlds, within the one budget of a tick. */
