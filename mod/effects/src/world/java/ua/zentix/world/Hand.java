@@ -97,14 +97,21 @@ final class Hand implements Writer.Game {
     /** So near a player everything is written before all else, blocks. */
     private static final double NEAR = 64;
 
-    /** What comes late is seen: near a player first, then as the wave comes to whoever looks on, and it comes to the eye and the ear of one who is far off later. */
+    /**
+     * What comes late is seen: near a player first, then what somebody has in view, then the rest; and each as the wave comes to whoever looks on, for to the eye and the ear of one who is far off it comes later. In a city a part of it is
+     * due before the players' own street and out of everybody's sight.
+     */
     @Override
     public double first(long chunk, long tick) {
         double far = Double.MAX_VALUE;
-        int x = (At.cx(chunk) << 4) + 8, z = (At.cz(chunk) << 4) + 8;
-        for (ServerPlayer p : level.players()) far = Math.min(far, (p.getX() - x) * (p.getX() - x) + (p.getZ() - z) * (p.getZ() - z));
+        int cx = At.cx(chunk), cz = At.cz(chunk), x = (cx << 4) + 8, z = (cz << 4) + 8;
+        boolean seen = false;
+        for (ServerPlayer p : level.players()) {
+            far = Math.min(far, (p.getX() - x) * (p.getX() - x) + (p.getZ() - z) * (p.getZ() - z));
+            seen |= p.getChunkTrackingView().contains(cx, cz);
+        }
         far = Math.max(0, Math.sqrt(far) - 8);
-        return far <= NEAR ? tick - 1e12 : tick + Math.min(far, 1e9) / SOUND;
+        return (far <= NEAR ? -2e12 : seen ? -1e12 : 0) + tick + Math.min(far, 1e9) / SOUND;
     }
 
     /** Blocks a tick. */
@@ -151,8 +158,16 @@ final class Hand implements Writer.Game {
         int y = At.y(at);
         if (plain == null || level.isOutsideBuildHeight(y)) return -1;
         BlockState s = plain.getSection(plain.getSectionIndex(y)).getBlockState(At.x(at) & 15, y & 15, At.z(at) & 15);
-        return Plain.is(s) ? names.of(s) : -1;
+        // most of a wall is one block
+        if (s != state) {
+            state = s;
+            code = Plain.is(s) ? names.of(s) : -1;
+        }
+        return code;
     }
+
+    private @Nullable BlockState state;
+    private int code;
 
     /** So far from a craft Sable may keep a copy of the world's blocks, which hears only of those that change one by one: its sections near by, a chunk, and twenty ticks of flight. */
     private static final double CRAFT = 72;

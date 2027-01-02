@@ -46,10 +46,9 @@ public final class Claims {
     /** Leaves what may be changed, in the same order. A place whose chunk is not ready is refused unasked: a handler that reads it would load it. */
     public void filter(List<BlockPos> at) {
         LongOpenHashSet closed = Refusals.of(level, cause.event());
-        at.removeIf(p -> !level.isInWorldBounds(p) || refused.contains(ChunkPos.asLong(p)) || closed.contains(ChunkPos.asLong(p)));
         // the blocks of a craft lie in a far corner of the world and answer to its own physics
-        var ready = new Long2BooleanOpenHashMap();
-        at.removeIf(p -> !ready.computeIfAbsent(ChunkPos.asLong(p), (long c) -> ready(p) && !Craft.inPlotGrid(level, new ChunkPos(c))));
+        var open = new Long2BooleanOpenHashMap();
+        at.removeIf(p -> !level.isInWorldBounds(p) || !open.computeIfAbsent(ChunkPos.asLong(p), (long c) -> !refused.contains(c) && !closed.contains(c) && ready(p) && !Craft.inPlotGrid(level, new ChunkPos(c))));
         if (at.isEmpty()) return;
         int now = level.getServer().getTickCount();
         if (now != tick) allowed.clear();
@@ -88,6 +87,11 @@ public final class Claims {
         List<BlockPos> list = question.getToBlow();
         list.addAll(at);
         ((ClaimAsk) question).ask(level, new ArrayList<>());
+        // nobody has anything against it, in most places
+        if (list.size() == at.size()) {
+            for (BlockPos p : at) allowed.add(p.asLong());
+            return;
+        }
         Set<BlockPos> left = new HashSet<>(list);
         for (BlockPos p : at) if (left.contains(p)) allowed.add(p.asLong()); else refused.add(ChunkPos.asLong(p));
     }

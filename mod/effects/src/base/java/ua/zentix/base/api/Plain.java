@@ -13,8 +13,10 @@ import net.minecraft.world.level.block.state.BlockState;
  * as the game's. Any thread.
  */
 public final class Plain {
-    private static final Set<String> COMES = Set.of("onPlace", "onRemove", "onBlockStateChange"), HEARS = Set.of("updateShape", "neighborChanged", "onNeighborChange");
-    private static final int KNOWN = 1, PLAIN = 2, REACTS = 4;
+    private static final Set<String> COMES = Set.of("onPlace", "onRemove", "onBlockStateChange"), SHAPE = Set.of("updateShape"), SIGNAL = Set.of("neighborChanged", "onNeighborChange");
+    private static final int KNOWN = 1, PLAIN = 2;
+    /** What a block does when one beside it changes: it takes another shape or falls; it is told of it. */
+    static final int SHAPES = 4, SIGNALS = 8;
     private static final Map<Class<?>, Integer> CODE = new ConcurrentHashMap<>();
     /** By the game's number of the state; 0: not asked yet. */
     private static volatile byte[] states = new byte[0];
@@ -28,7 +30,12 @@ public final class Plain {
 
     /** It may do something when a block beside it changes. */
     public static boolean reacts(BlockState state) {
-        return (of(state) & REACTS) != 0;
+        return reaction(state) != 0;
+    }
+
+    /** {@link #SHAPES} and {@link #SIGNALS}. */
+    static int reaction(BlockState state) {
+        return state.isAir() ? 0 : of(state) & (SHAPES | SIGNALS);
     }
 
     private static int of(BlockState state) {
@@ -45,20 +52,21 @@ public final class Plain {
         int code = CODE.computeIfAbsent(state.getBlock().getClass(), Plain::code);
         boolean wet = !state.getFluidState().isEmpty();
         if (state.hasBlockEntity() || wet || PoiTypes.hasPoi(state)) code &= ~PLAIN;
-        return wet ? code | REACTS : code;
+        return wet ? code | SHAPES | SIGNALS : code;
     }
 
     private static int code(Class<?> block) {
-        boolean comes = false, hears = false;
+        boolean comes = false, shapes = false, signals = false;
         try {
             for (Class<?> c = block; c != null && c != Block.class; c = c.getSuperclass()) for (Method m : c.getDeclaredMethods()) {
                 comes |= COMES.contains(m.getName());
-                hears |= HEARS.contains(m.getName());
+                shapes |= SHAPE.contains(m.getName());
+                signals |= SIGNAL.contains(m.getName());
             }
         } catch (LinkageError e) {
             // it names something that is not there on this side: taken for one that does
-            comes = hears = true;
+            comes = shapes = signals = true;
         }
-        return KNOWN | (comes ? 0 : PLAIN) | (hears ? REACTS : 0);
+        return KNOWN | (comes ? 0 : PLAIN) | (shapes ? SHAPES : 0) | (signals ? SIGNALS : 0);
     }
 }

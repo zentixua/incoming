@@ -478,11 +478,23 @@ public final class BlockWriter {
             }
             if (!ready) continue;
             touched.add(p);
-            for (Direction d : SIDES) touched.add(p.relative(d));
             BlockState now = level.getBlockState(p);
-            Pois.knownAround(level, p, now);
-            now.updateNeighbourShapes(level, p, Block.UPDATE_ALL);
-            level.updateNeighborsAt(p, now.getBlock());
+            Pois.known(level, p, now);
+            // a wall of bricks does nothing whatever goes beside it, and there is no need to tell it
+            int shapes = 0, all = 0;
+            for (int i = 0; i < SIDES.length; i++) {
+                BlockPos n = p.relative(SIDES[i]);
+                if (level.isOutsideBuildHeight(n)) continue;
+                BlockState s = level.getBlockState(n);
+                int does = Plain.reaction(s);
+                if (does == 0) continue;
+                touched.add(n);
+                Pois.known(level, n, s);
+                all |= does;
+                if ((does & Plain.SHAPES) != 0) shapes |= 1 << i;
+            }
+            for (int i = 0; i < SIDES.length; i++) if ((shapes & 1 << i) != 0) level.neighborShapeChanged(SIDES[i].getOpposite(), now, p.relative(SIDES[i]), p, Block.UPDATE_ALL & ~Block.UPDATE_SUPPRESS_DROPS & ~Block.UPDATE_NEIGHBORS, 512);
+            if ((all & Plain.SIGNALS) != 0) level.updateNeighborsAt(p, now.getBlock());
         }
         long section = Long.MAX_VALUE;
         for (BlockPos p : touched) if (SectionPos.asLong(p) != section) {

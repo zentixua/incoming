@@ -86,7 +86,15 @@ public final class WholeChunk {
     List<BlockPos> heard() {
         List<BlockPos> l = new ArrayList<>();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        for (BlockPos p : at) for (Direction d : SIDES) if (Plain.reacts(there(m.setWithOffset(p, d)))) {
+        // most of what stands in a wall is what stands beside it
+        BlockState last = null;
+        for (BlockPos p : at) for (Direction d : SIDES) {
+            BlockState s = there(m.setWithOffset(p, d));
+            if (s == last || s.isAir()) continue;
+            if (!Plain.reacts(s)) {
+                last = s;
+                continue;
+            }
             l.add(p);
             break;
         }
