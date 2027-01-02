@@ -60,8 +60,8 @@ final class Ways {
     private int[] blocks = new int[256];
     private int led, found;
 
-    /** And by that number, from 0 on: place, way, whether the way begins there, seconds, and what it has of the open wave at its place. */
-    private int[] cell;
+    /** And by that number, from 0 on: place here and in the field, square of the way straight from the charge, way, whether the way begins there, seconds, and what it has of the open wave at its place. */
+    private int[] cell, field, apart;
     private double[] way;
     private boolean[] begins;
     private float[] peak, late, time, heads;
@@ -77,7 +77,7 @@ final class Ways {
         w.blend();
         w.strike(out);
         w.what = w.wideX = w.wideY = w.wideZ = w.least = w.next = w.gaps = null;
-        w.cell = w.links = w.from = null;
+        w.cell = w.field = w.apart = w.links = w.from = null;
         w.way = w.gone = null;
         w.begins = null;
         w.blocks = w.whose = w.piece = w.firstLink = w.firstPair = w.pairs = null;
@@ -160,7 +160,8 @@ final class Ways {
             boolean first = false;
             for (int k = 0; k < 6 && !first; k++) {
                 int o = i + beside[k];
-                if (what[o] == STANDS) continue;
+                // one that is shut a block nearer is shut: it is at most a block nearer
+                if (what[o] == STANDS || FILLED[least[o]] < r - 1) continue;
                 int px = x + D[k][0], py = y + D[k][1], pz = z + D[k][2];
                 if (!in.in(px, py, pz) || in.peak[in.index(px, py, pz)] <= 0) continue;
                 double q = in.away(px * px + py * py + pz * pz);
@@ -279,10 +280,10 @@ final class Ways {
     private static final byte START = 1, FIXED = 2;
 
     private static double solve(double a, double b, double c) {
-        double t;
-        if (a > b) { t = a; a = b; b = t; }
-        if (b > c) { t = b; b = c; c = t; }
-        if (a > b) { t = a; a = b; b = t; }
+        double x = Math.min(a, b), y = Math.max(a, b), z = Math.min(y, c);
+        a = Math.min(x, z);
+        b = Math.max(x, z);
+        c = Math.max(y, c);
         double v = a + 1;
         if (v > b) v = .5 * (a + b + Math.sqrt(Math.max(0, 2 - (a - b) * (a - b))));
         if (v > c) { double s = a + b + c; v = (s + Math.sqrt(Math.max(0, s * s - 3 * (a * a + b * b + c * c - 1)))) / 3; }
@@ -355,7 +356,14 @@ final class Ways {
         }
         from[many] = put;
         way = new double[n];
-        for (int k = 0; k < n; k++) way[k] = gone[all[k]];
+        field = new int[n];
+        apart = new int[n];
+        for (int k = 0; k < n; k++) {
+            way[k] = gone[all[k]];
+            place(all[k]);
+            field[k] = in.index(px, py, pz);
+            apart[k] = px * px + py * py + pz * pz;
+        }
         begins = new boolean[n];
         for (int k = 0; k < led; k++) begins[number[blocks[k]] - 1] = true;
         firstLink = new int[n + 1];
@@ -448,7 +456,7 @@ final class Ways {
                 counts[k] = path >= 1 ? 1 : (float) Math.max(path, gap(i, way[k]));
                 if (!begins[k]) continue;
                 place(i);
-                int f = in.index(px, py, pz);
+                int f = field[k];
                 begin(f, way[k], own, own == null ? 0 : Math.max(own[5], own[0] < 2 ? 0 : longer((down[w] + way[k]) / Math.sqrt(own[1] * own[2]))), w, has, cube, width, far, secs, to, 3 * k);
                 parts[k] += Math.min(1, in.peak[f] / in.open[f]);
             }
@@ -471,8 +479,7 @@ final class Ways {
             int opens = 0;
             boolean alive = false;
             for (int k = a0; k < a1; k++) {
-                place(cell[k]);
-                int q = px * px + py * py + pz * pz;
+                int q = apart[k];
                 double mine = Math.sqrt(Math.min(1, even * d + (1 - even) * parts[k]) / d);
                 peak[k] = (float) (mine * p / in.peakAt(q));
                 late[k] = (float) (mine * im / in.pushAt(q));
@@ -588,8 +595,7 @@ final class Ways {
     /** In a room the front is the open one; between a room and a way, between the two. */
     private void blend() {
         for (int k = 0; k < n; k++) {
-            place(cell[k]);
-            int i = in.index(px, py, pz);
+            int i = field[k];
             float p = in.peak[i] > 0 ? OneFront.root(in.peak[i] / in.open[i], false) : 0, c = counts[k];
             if (peak[k] <= p || c <= 0) { peak[k] = late[k] = 0; continue; }
             float l = in.late[i] > 0 ? OneFront.root(in.late[i] / in.open[i], true) : 0;
@@ -614,9 +620,8 @@ final class Ways {
                 if (!asked) {
                     asked = true;
                     place(i);
-                    int r = px * px + py * py + pz * pz;
-                    p = peak[k] * in.peakAt(r);
-                    push = late[k] * in.pushAt(r);
+                    p = peak[k] * in.peakAt(apart[k]);
+                    push = late[k] * in.pushAt(apart[k]);
                 }
                 int[] d = D[q];
                 int x = of.ox + px + d[0], y = of.oy + py + d[1], z = of.oz + pz + d[2];
