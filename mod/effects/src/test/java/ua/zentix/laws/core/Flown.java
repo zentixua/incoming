@@ -205,13 +205,28 @@ final class Flown {
 
     /** Of what has hung for five ticks now: what the engine says of it. */
     void plans() {
-        for (var e : hangs.entrySet()) if (e.getValue() == 5) {
+        for (var e : hangs.entrySet()) if (e.getValue() == 5 || e.getValue() == 30) {
             long at = e.getKey(), now = g.engine.world();
             StringBuilder b = new StringBuilder("  at " + now + " " + At.x(at) + " " + At.y(at) + " " + At.z(at) + " " + FACTS.name(g.code(At.x(at), At.y(at), At.z(at))) + ": of " + hanging().get(at) + ", stands for the engine " + (g.engine.stood(at) != 0) + ", loose " + g.engine.loose(at, g.code(At.x(at), At.y(at), At.z(at)), now + 1));
             for (Laws.Kept k : g.engine.kept(At.chunk(at))) k.goes((deed, a, tick) -> { if (a == at) b.append(", goes at ").append(tick); });
             b.append(", is in the air ").append(g.engine.loose().stream().anyMatch(l -> l.piece().at() == at));
+            b.append(", behind ").append(g.engine.behind());
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                long near = At.of(At.x(at) + dx, At.y(at) + dy, At.z(at) + dz);
+                int is = g.code(At.x(near), At.y(near), At.z(near)), was = (int) (g.scene.blocks.getOrDefault(near, 0L) & 0xFFFF);
+                if (near == at || is == 0 && was == 0) continue;
+                b.append("\n      ").append(dx).append(' ').append(dy).append(' ').append(dz).append(' ').append(FACTS.name(was)).append(", now ").append(FACTS.name(is));
+                for (Laws.Kept k : g.engine.kept(At.chunk(near))) k.goes((deed, a, tick) -> { if (a == near) b.append(", goes at ").append(tick); });
+            }
             System.out.println(b);
         }
+    }
+
+    /** What the engine holds to be in the air and nobody flies any more. */
+    String waits() {
+        StringBuilder b = new StringBuilder("keys " + keys.size() + ", ends untold " + again.size() + ";");
+        for (Loose l : g.engine.loose()) if (!keys.containsValue(l)) b.append(" ").append(FACTS.name(l.code())).append(" of tick ").append(l.piece().tick()).append(" at ").append(At.x(l.piece().at())).append(" ").append(At.y(l.piece().at())).append(" ").append(At.z(l.piece().at())).append(g.engine.flies(l.piece()) ? " out" : " not out");
+        return b.toString();
     }
 
     boolean over() {

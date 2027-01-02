@@ -27,11 +27,15 @@ final class Fell {
             flats(s, 8, 8, 17, 13, 7);
             s.burst(5, 0, 8 + 2 + r.nextInt(13), 1 + 4 * r.nextInt(4), 8 + 1 + r.nextInt(6), 100 + r.nextInt(350));
         } else {
-            for (int[] h : new int[][]{{0, 0}, {24, 0}, {0, 20}, {24, 20}}) flats(s, h[0], h[1], 17, 13, 2 + r.nextInt(2));
-            for (int k = 0; k < 10; k++) {
-                int x = r.nextInt(46) - 2, z = r.nextInt(38) - 2, y = Scene.HIGH - 1;
-                while (y > 0 && s.blocks.getOrDefault(At.of(x, y - 1, z), 0L) == 0) y--;
-                s.burst(5 + k * 14, 0, x, y, z, 50);
+            // three houses of a street, a dozen charges within three seconds: at a front, on a roof, in a room
+            int[][] houses = {{0, 0}, {20, 0}, {0, 18}};
+            int[] high = new int[3];
+            for (int k = 0; k < 3; k++) flats(s, houses[k][0], houses[k][1], 17, 13, high[k] = 2 + r.nextInt(2));
+            for (int k = 0; k < 12; k++) {
+                int q = r.nextInt(3), how = r.nextInt(3), x = houses[q][0] + 1 + r.nextInt(15), z = houses[q][1] + 1 + r.nextInt(11), y = 1 + 4 * r.nextInt(high[q]);
+                if (how == 0) z = houses[q][1] - 1;
+                if (how == 1) y = 4 * high[q];
+                s.burst(5 + k * 5 + r.nextInt(4), 0, x, y, z, 50 + r.nextInt(40));
             }
         }
         return s;
@@ -41,21 +45,22 @@ final class Fell {
         if (!Physics.load(Path.of(System.getProperty("jolt")))) throw new IllegalStateException(Physics.why());
         for (long seed = Long.parseLong(a[1]); seed < Long.parseLong(a[2]); seed++) {
             int most = Integer.parseInt(a[3]);
-            Flown f = new Flown(scene(a[0], seed), seed, most == 0 ? 0 : 2);
+            Flown f = new Flown(scene(a[0], seed), seed, 0);
             Random r = new Random(seed);
             String keep = System.getProperty("keep");
             if (keep != null) f.told = new java.util.ArrayList<>();
             boolean told = Boolean.getBoolean("told");
             long began = System.nanoTime();
-            while (!f.over() && f.g.engine.world() < 1500) {
+            while (!f.over() && f.g.engine.world() < 500) {
                 f.tick();
                 if (most == 0) do { while (f.g.engine.work()) { } } while (f.g.serve());
-                else for (int k = r.nextInt(most + 1); k > 0 && f.g.engine.work(); k--) { }
+                else for (int k = r.nextInt(most + 1); k > 0 && (f.g.engine.work() || f.g.serve()); k--) { }
                 f.looks();
                 if (Boolean.getBoolean("plans")) f.plans();
                 if (told && f.g.engine.world() % 5 == 0) System.out.printf(Locale.ROOT, "  %4d pieces %d %s%s hangs %s%n", f.g.engine.world(), f.run.pieces.size(), f.sizes(), f.great(), f.hanging().values());
             }
             System.out.printf(Locale.ROOT, "%s: over at %d, hung longest %d ticks, hangs in the end %s, flight %.1f s, its longest tick %.0f ms, all %.0f s, faults %d%n", f.g.scene.name, f.g.engine.world(), f.hung, f.hanging(), f.nsFlight / 1e9, f.worst / 1e6, (System.nanoTime() - began) / 1e9, f.g.engine.faults);
+            if (!f.over()) System.out.println("NOT OVER: " + f.run.waits() + " | " + f.g.engine.doing() + " | " + f.waits());
             f.free();
             if (keep != null) java.nio.file.Files.write(Path.of(keep, a[0] + "-" + seed), f.told);
         }
