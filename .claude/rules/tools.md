@@ -91,7 +91,8 @@ steps: skill `release`. Client runs: skill `client-runs`; rigs, laptop jobs, GPU
   `docs/media`, `docs/guide`, README, `.github/scripts`, `publish.yml`) only `test_store*.py`; `mod/`, CI and unknown
   paths get the full check; a manual run (release) runs everything. The mod's checks and changes to `sandbox.sh`,
   `soft_gl.sh` or `gpu_lease.sh` also start "Песочница" (`sandbox.sh check`). The jar is the artifact `incoming-jar`.
-- A push to `main` and a release do not recheck a tree that already fully passed a successful run of this repository:
+- A push to `main` does not recheck a tree that already fully passed a successful run of this repository (a release always
+  builds and checks anew, so that its jar names the released commit):
   `Что изменилось` finds the tag `tested-tree-<tree>` (`tools/ci_reuse.py`) and "Сборка из проверенного прогона" takes
   that run's jar; if `main` moved, the full check runs.
 - `publish.yml`: Modrinth and CurseForge; runs by itself after a release build; manual `draft` (hidden Modrinth draft),

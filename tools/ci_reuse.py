@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find a successful build run that already checked this exact tree, so a main push or release reuses its jar.
+"""Find a successful build run that already checked this exact tree, so a main push reuses its jar.
 
 `ci_reuse.py find <tree>` prints `run=<id>` (GitHub step output) or `run=` when there is none. A run qualifies when
 its build job uploaded `tested-tree-<tree>` (build.yml), it is a pull_request or push run of build.yml from this

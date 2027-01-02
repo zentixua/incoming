@@ -384,8 +384,8 @@ public final class RuinWorkers {
      * Cores this JVM may still use since the previous call (once per adaptation, about a second): {@code availableProcessors}, which
      * holds a container's quota, minus its own CPU time. From our own counters, never the shared one
      * ({@code OperatingSystemMXBean.getCpuLoad} keeps one JVM-wide previous sample: a profiler reading it each second leaves us a
-     * window of milliseconds, read as all idle). Other programs of the machine come in by its load average ({@link #besideOthers}). −1 on the first call, a window under
-     * {@link #CPU_WINDOW_NANOS}, or on a system whose JVM does not offer the Unix interface (Windows: the tick rule alone).
+     * window of milliseconds, read as all idle). Other programs of the machine come in by its load average ({@link #besideOthers}). −1 on the
+     * first call, a window under {@link #CPU_WINDOW_NANOS}, or on a system whose JVM does not offer the Unix interface (Windows: the tick rule alone).
      */
     private static double idleCores() {
         long wall = System.nanoTime();
@@ -401,7 +401,11 @@ public final class RuinWorkers {
                 java.lang.management.ManagementFactory.getOperatingSystemMXBean().getSystemLoadAverage());
     }
 
-    /** {@code idle} cores left to this JVM, no more than the whole machine has left by its {@code load} average (below 0: the system does not tell). */
+    /**
+     * {@code idle} cores left to this JVM, no more than the machine has left by its {@code load} average of the last minute, our own
+     * threads included (below 0: the system does not tell). In a container with a quota {@code cores} is the quota and the load the
+     * whole host's: on a busy host fewer ruin threads stay than the quota would allow.
+     */
     static double besideOthers(double idle, int cores, double load) {
         return idle < 0 || !(load >= 0) ? idle : Math.min(idle, Math.max(0, cores - load));
     }

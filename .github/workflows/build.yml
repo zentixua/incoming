@@ -260,7 +260,7 @@ jobs:
           if-no-files-found: ignore
 
   # Same tree already passed every mod check in a successful run: its jar becomes this run's incoming-jar
-  # (scene bench `ci:main`, release), without building and testing the same files again.
+  # (scene bench `ci:main`), without building and testing the same files again.
   reuse:
     name: Сборка из проверенного прогона
     needs: changes
@@ -641,15 +641,14 @@ jobs:
             for result in '${{ needs.knowledge.result }}' '${{ needs.store.result }}' '${{ needs.rig.result }}' '${{ needs.replayscan.result }}' '${{ needs.lookgate.result }}' '${{ needs.stand.result }}' '${{ needs.amd_shaders.result }}'; do
               [ "$result" != skipped ]
             done
-            [ '${{ needs.reuse.result }}' = success ] || \
-              [ '${{ needs.build.result }} ${{ needs.unit.result }} ${{ needs.gametest.result }} ${{ needs.lss_gametest.result }} ${{ needs.clean_install.result }} ${{ needs.sandbox.result }}' = 'success success success success success success' ]
+            [ '${{ needs.build.result }} ${{ needs.unit.result }} ${{ needs.gametest.result }} ${{ needs.lss_gametest.result }} ${{ needs.clean_install.result }} ${{ needs.sandbox.result }}' = 'success success success success success success' ]
           fi
 
   release:
     name: Релиз
     needs: ci
-    # !cancelled(): a reused release skips build/unit/GameTest, and the implicit success() also checks
-    # those transitive needs, so without it the release job is skipped even when “Итог” is green.
+    # !cancelled(): a release skips the reuse job, and the implicit success() also checks such transitive needs,
+    # so without it the release job is skipped even when “Итог” is green.
     if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.release && inputs.gametest_only == '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/claude/release-')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
