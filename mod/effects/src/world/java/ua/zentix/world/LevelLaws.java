@@ -65,7 +65,7 @@ import ua.zentix.laws.v1.Deed;
  */
 final class LevelLaws implements Keeper {
     /** Threads for the laws of all worlds: as many as today's laws of blasts and falls have. */
-    private static final ThreadPoolExecutor WORKERS = Cores.pool("Zentix laws", Cores.laws(), Cores.Order.NOW);
+    private static final ThreadPoolExecutor WORKERS = Cores.pool("Zentix laws", Cores.bursts(), Cores.Order.NOW);
 
     final ServerLevel level;
     final Names names;
@@ -693,7 +693,7 @@ final class LevelLaws implements Keeper {
 
     /** Any thread. */
     private void kick() {
-        if (closed || working.get() >= Cores.laws()) return;
+        if (closed || working.get() >= Cores.bursts()) return;
         working.incrementAndGet();
         WORKERS.execute(() -> {
             try {

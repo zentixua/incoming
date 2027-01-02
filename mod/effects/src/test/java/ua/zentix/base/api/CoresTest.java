@@ -36,6 +36,16 @@ class CoresTest {
         for (int cores = 6; cores < 64; cores++) assertTrue(cores - Cores.most(cores, true) >= 3 && cores - Cores.most(cores, false) >= 2, cores + " cores");
     }
 
+    /** A raid is worked by all that is spare, and what falls meanwhile still finds two threads free. */
+    @Test
+    void burstsTakeWhatIsSpareButLeaveTheFallsTheirs() {
+        assertEquals(2, Cores.bursts(4, false));
+        assertEquals(2, Cores.bursts(4, true));
+        assertEquals(8, Cores.bursts(12, false));
+        assertEquals(7, Cores.bursts(12, true));
+        for (boolean client : new boolean[]{false, true}) for (int cores = 12; cores < 64; cores++) assertEquals(2, Cores.most(cores, client) - Cores.bursts(cores, client), cores + " cores");
+    }
+
     /** A tower fell on one thread of eight cores while the others stood idle. The tick keeps a core, a game that draws two, and one more is nobody's: with helpers on it too the tick waited for a core. */
     @Test
     void aFallGetsHelpWhereCoresAreIdle() {
