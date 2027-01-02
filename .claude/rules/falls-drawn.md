@@ -12,6 +12,7 @@ paths:
   under 50 ms adds nothing. Never piece by piece: halves of a tower pass through each other.
 - A block that comes to rest keeps its body until its section is drawn with it.
 - Whose build is drawn: `GameSections` for the game's renderer, `client/sodium` for Sodium (`SodiumHooks`: applied only with a Sodium that has all it reads, else nothing waits). A section out of sight is not waited for, it is not built until seen.
+- Waits and the way back go by the time the player lives (`Clock`), never by a sum of frame steps: a step is cut to .1 s so that a long frame throws nothing about, and ten waits of a second grew out of one below 10 FPS.
 - How long the waits are: `LAB_LIVE=true tools/parts_shots.sh cut 1,8`. A paced scene and a film (`Film.catchUp`) hide them.
 
 ## A great fall costs no frame

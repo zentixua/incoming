@@ -74,11 +74,12 @@ public final class FallsShown {
         final Struck struck;
         /** Some of its pieces are no wall to smoke yet. */
         boolean owes;
-        /** Seconds since the last word of the past ({@link Shown#past}). */
-        float quiet;
+        /** When the last word of the past came ({@link Shown#past}). */
+        double heard;
         float credit;
 
-        One(int x, int y, int z) {
+        One(int x, int y, int z, double now) {
+            heard = now;
             shown = new Shown(x, y, z);
             struck = new Struck(new BlockPos(x, y, z));
         }
@@ -126,12 +127,16 @@ public final class FallsShown {
         final Shown.Lies lies;
         final Quaternionf end;
         final PieceMesh mesh;
-        float age, there;
+        final double began;
+        /** Seconds it has been there, and when the world had it there (with {@link #hold}). */
+        float age;
+        double there;
         /** The section it lies in, since the world has it there. */
         @Nullable
         Drawn.Hold hold;
 
-        Settling(Shown.Lies lies, PieceMesh mesh) {
+        Settling(Shown.Lies lies, PieceMesh mesh, double now) {
+            began = now;
             this.lies = lies;
             this.mesh = mesh;
             end = square(lies.turn());
@@ -142,6 +147,7 @@ public final class FallsShown {
     private final RandomSource random = RandomSource.create();
     private final FirstDraws firsts = new FirstDraws();
     private final GameSections game = new GameSections();
+    private final Clock clock = new Clock(Util::getNanos);
     private final Drawn drawn = new Drawn(new Drawn.Sections() {
         private Drawn.Sections now() {
             return Drawn.sodium != null ? Drawn.sodium : game;
@@ -171,14 +177,13 @@ public final class FallsShown {
         public int shown(long section) {
             return now().shown(section);
         }
-    });
+    }, clock);
     /** In the order they let go. */
     private final List<Going> going = new ArrayList<>();
     private final Making making = new Making();
     /** Of the last frame. */
     @Nullable
     private Frustum view;
-    private long last;
     /** For a film and a scene that goes a tick a frame: what is made aside is waited for, or the falls would be later in it the slower the machine. */
     public boolean exact;
     /** For the lab. */
@@ -196,7 +201,7 @@ public final class FallsShown {
 
     void began(Running.Shown<FallPackets.Whole> e) {
         BlockPos o = e.state().origin();
-        One one = new One(o.getX(), o.getY(), o.getZ());
+        One one = new One(o.getX(), o.getY(), o.getZ(), clock.now());
         all.put(e.id(), one);
         origins.put(e.id(), o);
         try {
@@ -277,7 +282,7 @@ public final class FallsShown {
         if (!news) {
             for (Shown.Lies l : o.shown.lies) lies(o.shown, l);
             o.shown.past();
-            o.quiet = 0;
+            o.heard = clock.now();
         } else holes(level, o.shown);
         changes(level, o, read);
     }
@@ -317,7 +322,7 @@ public final class FallsShown {
     private void changes(ClientLevel level, One o, @Nullable Read read) {
         Shown s = o.shown;
         if (!s.left.isEmpty()) leave(level, o, read);
-        for (Shown.Lies l : s.lies) o.settling.add(new Settling(seen(o, l), o.looks().mesh(new int[]{l.block()}, new int[1], new int[1], new int[1], 0, 0, 0)));
+        for (Shown.Lies l : s.lies) o.settling.add(new Settling(seen(o, l), o.looks().mesh(new int[]{l.block()}, new int[1], new int[1], new int[1], 0, 0, 0), clock.now()));
         for (Shown.Lies l : s.lies) lies(s, l);
         IntOpenHashSet laid = new IntOpenHashSet();
         for (Shown.Lies l : s.lies) laid.add(l.block());
@@ -608,30 +613,31 @@ public final class FallsShown {
     }
 
     void frame() {
-        long now = Util.getNanos();
-        float dt = Math.min(.1f, (now - last) / 1e9f);
-        last = now;
         var mc = Minecraft.getInstance();
+        // the motion between two words of the server goes on by a short step, or a long frame throws pieces about; waits go by the clock
+        float dt = Math.min(.1f, clock.frame(mc.isPaused()));
+        double now = clock.time();
+        drawn.go();
         for (int i = 0; i < going.size(); ) if (ready(going.get(i))) go(going.remove(i));
         else i++;
         if (all.isEmpty()) drawn.clear();
         if (all.isEmpty() || mc.level == null || mc.isPaused()) return;
-        drawn.go(dt);
         for (One o : all.values()) {
-            o.quiet += dt;
-            if (o.quiet > PAUSES && !o.shown.holes.isEmpty()) holes(mc.level, o.shown);
+            if (now - o.heard > PAUSES && !o.shown.holes.isEmpty()) holes(mc.level, o.shown);
             go(o, Math.min(dt, o.credit));
             if (o.owes) solids(o);
             for (int i = o.settling.size() - 1; i >= 0; i--) {
                 Settling s = o.settling.get(i);
-                s.age += dt;
+                s.age = (float) Math.max(0, now - s.began);
                 // the world shows a block some frames after it has it: till then the body stays
                 BlockPos at = new BlockPos(s.lies.x(), s.lies.y(), s.lies.z());
                 if (!mc.level.getBlockState(at).isAir()) {
-                    s.there += dt;
-                    if (s.hold == null) s.hold = drawn.changed(SectionPos.asLong(at));
+                    if (s.hold == null) {
+                        s.there = now;
+                        s.hold = drawn.changed(SectionPos.asLong(at));
+                    }
                 }
-                if (s.age > SETTLES && s.there > SETTLES && !s.hold.stands() || s.age > WAITS) o.settling.remove(i);
+                if (s.age > SETTLES && s.hold != null && now - s.there > SETTLES && !s.hold.stands() || s.age > WAITS) o.settling.remove(i);
             }
         }
     }

@@ -48,15 +48,17 @@ public final class Drawn {
     }
 
     /** One change of one section, s: how long what fell out of it stands still, and how it comes to where it should be. */
-    static final class Hold {
+    final class Hold {
         /** Past this a wait is no help any more: what falls goes, seen twice or not. A wait shorter than {@link #JUMP} needs no way back. */
         static final float MOST = 1, JUMP = .05f;
 
         final long section;
         private int build = WAITS, looks;
         private boolean drawn;
+        private final double began = clock.now();
+        private double gone;
         /** {@code before}: what waited already when the section was given to be built. */
-        private float waited, since, before;
+        private float waited, before;
 
         Hold(long section) {
             this.section = section;
@@ -69,14 +71,18 @@ public final class Drawn {
         /** 0: it stands where it stood, 1: it is where the fall has it. As long on the way as it waited. */
         float share() {
             if (!drawn) return 0;
-            float all = waited + before, k = all <= JUMP ? 1 : Math.min(1, since / all);
+            float all = waited + before, k = all <= JUMP ? 1 : Math.min(1, (float) (clock.time() - gone) / all);
             return k * k * (3 - 2 * k);
         }
 
-        private void go(float dt) {
-            if (drawn) since += dt;
-            else if ((waited += dt) > MOST) {
-                drawn = true;
+        private void goes() {
+            drawn = true;
+            gone = clock.time();
+        }
+
+        private void go() {
+            if (!drawn && (waited = (float) Math.max(0, clock.time() - began)) > MOST) {
+                goes();
                 if (lab != null) lab.drawn(section, WAITS, waited + before);
             }
         }
@@ -84,16 +90,17 @@ public final class Drawn {
         private void look(Sections by) {
             int asked = by.asked(section, ++looks);
             if (build < 0 && asked >= 0) build = asked;
-            drawn = asked == NOTHING || build >= 0 && by.shown(section) >= build;
+            if (asked == NOTHING || build >= 0 && by.shown(section) >= build) goes();
             if (drawn && lab != null) lab.drawn(section, asked == NOTHING ? NOTHING : looks - 1, waited + before);
         }
     }
 
     /** What let go in one breath goes in one breath, or its halves would pass through each other: it waits for the last of its sections. */
-    static final class Together {
+    final class Together {
         /** Null: its sections are not given to be built yet, the picture on the screen is the old one. */
         private Hold @Nullable [] of;
         private float share, waited;
+        private final double began = clock.now();
         /** Until then: its sections, and the last build of each that had its blocks; those drawn without them already, for something else has changed in them. */
         private final Long2IntOpenHashMap old = new Long2IntOpenHashMap();
         final LongOpenHashSet bare = new LongOpenHashSet();
@@ -142,13 +149,15 @@ public final class Drawn {
     public static Told lab;
 
     private final Sections by;
+    private final Clock clock;
     /** Changes of this frame, by section: no build of them has begun. */
     private final Long2ObjectOpenHashMap<Hold> fresh = new Long2ObjectOpenHashMap<>();
     private final List<Hold> all = new ArrayList<>();
     private final List<Together> falls = new ArrayList<>();
 
-    Drawn(Sections by) {
+    Drawn(Sections by, Clock clock) {
         this.by = by;
+        this.clock = clock;
     }
 
     /** The section has just been changed. */
@@ -216,11 +225,12 @@ public final class Drawn {
         return !all.isEmpty() || !falls.isEmpty();
     }
 
-    void go(float dt) {
-        for (Hold h : all) h.go(dt);
+    /** A frame of the clock has begun. */
+    void go() {
+        for (Hold h : all) h.go();
         all.removeIf(h -> h.drawn && h.share() >= 1);
         for (Together t : falls) {
-            if (t.of == null) t.waited += dt;
+            if (t.of == null) t.waited = (float) Math.max(0, clock.time() - t.began);
             t.count();
         }
         falls.removeIf(t -> t.share >= 1);

@@ -40,7 +40,9 @@ class DrawnTest {
     }
 
     private final Slow renderer = new Slow();
-    private final Drawn drawn = new Drawn(renderer);
+    private long nanos = 5_000_000_000L;
+    private final Clock clock = new Clock(() -> nanos);
+    private final Drawn drawn = new Drawn(renderer, clock);
 
     @AfterEach
     void over() {
@@ -49,7 +51,13 @@ class DrawnTest {
 
     private void frame() {
         drawn.look();
-        drawn.go(FRAME);
+        next(FRAME);
+    }
+
+    private void next(float s) {
+        nanos += (long) (s * 1e9);
+        clock.frame(false);
+        drawn.go();
     }
 
     @Test
@@ -71,7 +79,7 @@ class DrawnTest {
         assertTrue(h.share() < .01f, "it goes from where it stood, without a jump");
         float last = 0;
         for (int i = 0; i < 9; i++) {
-            drawn.go(FRAME);
+            next(FRAME);
             assertTrue(h.share() >= last && h.share() - last < .25f, "steps of " + (h.share() - last));
             last = h.share();
         }
@@ -216,5 +224,53 @@ class DrawnTest {
         Drawn.Hold h = drawn.changed(1);
         frame();
         assertFalse(h.stands());
+    }
+
+    /** On a machine with a frame and a half a second a wait of a second is a second, and the way back takes as long as the wait did: it was fifteen of each. */
+    @Test
+    void aWaitIsNoLongerOnASlowMachine() {
+        float slow = .66f;
+        renderer.of(1)[0] = Drawn.WAITS;
+        Drawn.Together ready = drawn.later(LongSet.of(2));
+        Drawn.Hold h = drawn.changed(1);
+        drawn.look();
+        next(slow);
+        assertTrue(h.stands());
+        drawn.look();
+        next(slow);
+        assertEquals(2 * slow, ready.waited(), 1e-3f);
+        assertFalse(h.stands(), "longer than it may wait");
+        assertEquals(0, h.share(), "it goes from where it stood");
+        next(slow);
+        next(slow);
+        assertEquals(1, h.share(), 1e-4f);
+    }
+
+    /** What lets go right after a long frame has not waited through it. */
+    @Test
+    void aLongFrameBeforeItIsNoWait() {
+        renderer.of(1)[0] = 8;
+        nanos += 3_000_000_000L;
+        Drawn.Hold h = drawn.changed(1);
+        Drawn.Together t = drawn.later(LongSet.of(2));
+        clock.frame(false);
+        drawn.go();
+        drawn.look();
+        assertTrue(h.stands());
+        assertEquals(0, t.waited(), 1e-3f);
+    }
+
+    @Test
+    void aPauseIsNoWait() {
+        renderer.of(1)[0] = 8;
+        Drawn.Hold h = drawn.changed(1);
+        frame();
+        for (int i = 0; i < 5; i++) {
+            nanos += 1_000_000_000L;
+            clock.frame(true);
+            drawn.go();
+        }
+        frame();
+        assertTrue(h.stands());
     }
 }
