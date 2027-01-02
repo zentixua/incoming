@@ -67,11 +67,11 @@ final class Brick {
     /** Each brick asks only the one on it, or its parent where its level ends, and does so once a pass: in the open that is one look. */
     private void above(int pass) {
         if (seen == pass) return; seen = pass; overAny = false; Brick on = near[16], from = on != null ? on : parent;
-        if (from != null) from.above(pass); boolean any = from != null && (from.lidded || from.overAny);
+        if (from != null) from.above(pass); if (from == null || !from.lidded && !from.overAny) return;      // what over says counts only with overAny
         int top = on != null ? 0 : MatterGrid.ratioUp(level) == 2 ? 8 + 8 * (octant >> 1 & 1) : 16;      // of the cells it asks
         for (int k = 0; k < 256; k++) {
-            int c = !any || on != null ? k : ((k & 15) >> 1) + 8 * (octant & 1) + 16 * ((k >> 5) + 8 * (octant >> 2));
-            over[k] = any && (from.lids[c] > top || from.over[c]); overAny |= over[k];
+            int c = on != null ? k : ((k & 15) >> 1) + 8 * (octant & 1) + 16 * ((k >> 5) + 8 * (octant >> 2));
+            over[k] = from.lids[c] > top || from.overAny && from.over[c]; overAny |= over[k];
         }
     }
     /** Soon after a violent source, when blocks in it changed and it was not told yet ({@link MatterBlocks#heard}). Its pressure is that of the ground of before, and finer cells begin from the level over it. */
