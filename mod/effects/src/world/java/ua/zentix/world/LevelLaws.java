@@ -444,16 +444,14 @@ final class LevelLaws implements Keeper {
         }
         // asked again and again, and not as land comes: when the game says that it does, it is not to be had yet, and nobody would ever ask about the last one that was missing
         if (!goes && ticks % 10 == 0 && owed.stream().anyMatch(hand::near)) begins();
+        // its clock goes on at rest too, for what a mod has said for a time and by what changes on rubble: a look at a house that is awake may have come due by that, and somebody has to work it
+        if (!goes && !engine.still()) begins();
         if (!goes) {
             if (ticks - rest == ASLEEP) journal.hear(new Line.Sleeps());
             // what was built beside rubble stood there from this tick on, whoever takes it away later
             if (!changes.isEmpty()) rested();
             // only the clock goes on, for what a mod has said for a time
-            else if (voice.timed()) {
-                journal.tick();
-                // what waited for its time, a look at a house that is awake, has come to it: somebody has to work it
-                if (!engine.still()) begins();
-            }
+            else if (voice.timed()) journal.tick();
             return;
         }
         tell();

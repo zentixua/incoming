@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.Random;
 import ua.zentix.destruction.run.Physics;
 
-/** Falls of the engine's watched tick by tick, without the game. Args: flats|raid, seed from, to, the steps of the laws a tick (0: all there are). */
+/** Falls of the engine's watched tick by tick, without the game. Args: flats, raid, huts, six, sixin (Tomahawk), street (thirty Shahed-136), seed from, to, the steps of the laws a tick (0: all there are). */
 final class Fell {
     static void flats(Scene s, int ox, int oz, int w, int d, int storeys) {
         for (int k = 0; k < storeys; k++) for (int x = 0; x < w; x++) for (int z = 0; z < d; z++) {
@@ -33,7 +33,14 @@ final class Fell {
                 for (int h = 0; h < 3; h++) if (side || x % 8 == 0 && z != 6) s.set(x, 4 * k + h, z, side && h == 1 && (x + z) % 4 > 1 && x % 8 != 0 ? GLASS : BRICK);
                 s.set(x, 4 * k + 3, z, CONCRETE);
             }
-            if (name.equals("six")) s.burst(5, 0, 11, 9, 3, 19); else s.burst(5, 0, 10, 9, -1, 450);
+            if (name.equals("six")) s.burst(5, 0, 11, 9, 3, 19); else s.burst(5, 0, 10, 9, name.equals("sixfront") ? -1 : 2, 450);
+        } else if (name.equals("street")) {
+            // eight houses of the raid of tools/six_scenes.sh, its thirty charges come by drops()
+            for (int x = -12; x <= 33; x += 15) for (int z : new int[]{-2, 15}) for (int k = 0; k < 2; k++) for (int i = 0; i < 9; i++) for (int j = 0; j < 9; j++) {
+                boolean side = i == 0 || j == 0 || i == 8 || j == 8;
+                for (int h = 0; h < 3; h++) if (side) s.set(x + i, 4 * k + h, z + j, h == 1 && (i + j) % 4 > 1 && i != 0 && i != 8 ? GLASS : BRICK);
+                s.set(x + i, 4 * k + 3, z + j, CONCRETE);
+            }
         } else if (name.equals("huts")) {
             // two small houses side by side and six charges in three seconds, in them and between them
             for (int x : new int[]{0, 13}) flats(s, x, 0, 9, 9, 2);
@@ -61,6 +68,7 @@ final class Fell {
         for (long seed = Long.parseLong(a[1]); seed < Long.parseLong(a[2]); seed++) {
             int most = Integer.parseInt(a[3]);
             Flown f = new Flown(scene(a[0], seed), seed, 0);
+            if (a[0].equals("street")) for (int n = 0; n < 30; n++) f.drops.add(new Flown.Drop(5 + 5 * n, (int) Math.floor(-10 + 42 * (n * .618 % 1)), (int) Math.floor(-4 + 28 * (n * .414 % 1)), 50));
             Random r = new Random(seed);
             String keep = System.getProperty("keep");
             if (keep != null) f.told = new java.util.ArrayList<>();

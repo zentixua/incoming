@@ -127,7 +127,7 @@ public final class Engine implements Land {
 
     private void sleeps() {
         // only when the log is played again is there anything left to do here
-        while (!still()) if (!work()) throw new IllegalStateException("the log does not come to where it once was");
+        while (!still()) if (!work()) throw new IllegalStateException("the log does not come to where it once was: " + doing());
         kept.replaceAll((c, l) -> l.stream().filter(k -> !laws.sleeps(k)).toList());
         kept.values().removeIf(List::isEmpty);
         // what would look at them has nothing to look at
@@ -512,7 +512,7 @@ public final class Engine implements Land {
     /** What the laws keep of it stays, and the deed's answers with it; so does land something is still to be written to, for no copy of it says what it will be. */
     private void letGo() {
         // only when the log is played again is there anything left to do here
-        while (!still()) if (!work()) throw new IllegalStateException("the log does not come to where it once was");
+        while (!still()) if (!work()) throw new IllegalStateException("the log does not come to where it once was: " + doing());
         forget(world);
         pages.entrySet().removeIf(e -> { if (due.holds(Set.of(e.getKey()))) return false; past += e.getValue().added(laws); return true; });
         now.clear();

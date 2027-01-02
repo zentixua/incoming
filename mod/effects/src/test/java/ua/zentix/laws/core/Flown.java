@@ -76,9 +76,18 @@ final class Flown {
         return (x, y, z) -> y < 0 ? FACTS.stuff(PlainFacts.SOIL) : y >= high || x < x0 || z < z0 || x >= x0 + WIDE || z >= z0 + WIDE ? Stuff.AIR : FACTS.stuff(all[((y * WIDE + z - z0) * WIDE) + x - x0]);
     }
 
+    /** A charge that comes down on whatever stands there by then. */
+    record Drop(long tick, int x, int z, double kg) {}
+    final List<Drop> drops = new ArrayList<>();
+
     /** Takes up what the flight found out, hands over what has come loose, and lets it fly a tick. */
     private void flies() {
         ticks++;
+        for (Drop d : drops) if (d.tick == ticks) {
+            int y = Scene.HIGH - 1;
+            while (y > 0 && g.code(d.x, y - 1, d.z) == 0) y--;
+            g.journal.hear(new Line.Give(0, Run.burst(5000 + drops.indexOf(d), At.of(d.x, y, d.z), "tnt", d.kg)));
+        }
         for (Collapse.Knock k : run.knocks) {
             int axis = k.dx() != 0 ? 0 : k.dy() != 0 ? 1 : 2, up = k.dx() + k.dy() + k.dz() > 0 ? 0 : 1;
             g.journal.hear(new Line.Give(0, Run.knock(keys.get(k.block()).deed(), At.of(k.x(), k.y(), k.z()), 2 * axis + up, k.peak(), k.push(), k.speed())));
@@ -212,7 +221,7 @@ final class Flown {
     }
 
     boolean over() {
-        return g.engine.world() > g.scene.back && g.engine.world() > g.scene.gives.stream().mapToLong(Scene.Give::tick).max().orElse(0) + 2 && g.engine.idle() && run.pieces.isEmpty();
+        return g.engine.world() > g.scene.back && g.engine.world() > drops.stream().mapToLong(Drop::tick).max().orElse(0) + 2 && g.engine.world() > g.scene.gives.stream().mapToLong(Scene.Give::tick).max().orElse(0) + 2 && g.engine.idle() && run.pieces.isEmpty();
     }
 
     /** Largest pieces in the air, blocks each. */
