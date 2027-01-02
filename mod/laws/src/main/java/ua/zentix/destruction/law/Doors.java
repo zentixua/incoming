@@ -137,10 +137,12 @@ public final class Doors {
             }
             boolean any = b.now() != null;
             for (int i = 0; i < n; i++) if (taken[i]) { s.here[i] = false; any = true; }
-            if (any) s.settle();
-            boolean[] was = s.here.clone();
-            for (int i = 0; i < n; i++) broken[i] &= was[i];
-            s.blow(broken, px, pz);
+            if (any || presses.isEmpty()) s.settle();
+            // with nothing that presses all has been asked that there is
+            if (!presses.isEmpty()) {
+                for (int i = 0; i < n; i++) broken[i] &= s.here[i];
+                s.blow(broken, px, pz);
+            }
             Goes[] goes = new Goes[n];
             for (int i = 0; i < n; i++) goes[i] = s.here[i] || gone[i] || taken[i] ? Goes.STANDS : broken[i] ? Goes.BREAKS : Goes.FALLS;
             for (int k = 0; k < 3; k++) for (int i = 0; i < n; i++) if (goes[i] != Goes.BREAKS) v[k][i] = 0;

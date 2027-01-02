@@ -41,7 +41,7 @@ final class Stand {
 
     final int n;
     final int[] x, y, z;
-    final Stuff[] stuff;
+    Stuff[] stuff;
     Cells cells;
     final int x0, y0, z0, w, h, d;
     final int[] grid;
@@ -61,9 +61,9 @@ final class Stand {
     /** Of that, what goes down to ground that is not listed: no push breaks it as a wall; what a charge digs by touch is another law. */
     boolean[] ground;
     /** kg, cm of material, kPa it bears pulled and pressed. */
-    private final int[] kg, cm, pull, crush;
+    private int[] kg, cm, pull, crush;
     private int[] cost;
-    private final double[] load;
+    private double[] load;
     private final short[] edges;
     /** Which floating thing a block is of, 0 for none; whether it holds that up. */
     private final int[] hung;
@@ -78,7 +78,7 @@ final class Stand {
     Stand(Stand o) {
         cells = o.cells; n = o.n; x = o.x; y = o.y; z = o.z; stuff = o.stuff; x0 = o.x0; y0 = o.y0; z0 = o.z0; w = o.w; h = o.h; d = o.d; dz = o.dz; dy = o.dy; grid = o.grid; cell = o.cell;
         placed = o.placed; beside = o.beside; based = o.based; held = o.held; slight = o.slight; loose = o.loose; crown = o.crown; rests = o.rests; earth = o.earth; ground = o.ground; kg = o.kg; cm = o.cm; pull = o.pull; crush = o.crush; cost = o.cost; load = o.load;
-        edges = o.edges; paths = o.paths; joints = o.joints; hung = o.hung; anchor = o.anchor; floats = o.floats; first = o.first; order = o.order; spanned = o.spanned; leant = o.leant; pressed = o.pressed; spare = o.spare; bore = o.bore; judged = o.judged; proven = o.proven;
+        edges = o.edges; paths = o.paths; led = o.led; joints = o.joints; hung = o.hung; anchor = o.anchor; floats = o.floats; first = o.first; order = o.order; spanned = o.spanned; leant = o.leant; pressed = o.pressed; spare = o.spare; bore = o.bore; judged = o.judged; proven = o.proven;
         System.arraycopy(o.stood, 0, stood, 0, stood.length);
         here = new boolean[n]; Arrays.fill(here, true);
         fell = new boolean[n];
@@ -158,7 +158,7 @@ final class Stand {
         stood[4] = ways(4);
         // what stands and no way leads to, a roof that touches a door along one edge, is held by its place
         for (int i = 0; i < n; i++) placed[i] = stood[4][i] >= FAR;
-        for (int k = 0; k < 5; k++) stood[k] = ways(k);
+        for (int k = 0; k < 5; k++) { Led l = new Led(k == 4 ? n : 2 * n); stood[k] = ways(k, l); led[k] = l; }
         spanned = new boolean[n];
         for (int i = 0; i < n; i++) spanned[i] = spans(stood, i);
         leant = new float[n];
@@ -188,17 +188,29 @@ final class Stand {
      * bore well before and bears little now is seen to; {@link #settle} then says what comes down.
      */
     void becomes(Cells now) {
-        if (proven == null && !judged) proven = new float[][]{usual(0), usual(1), null, null, usual(4), usual(5)};
+        proves();
         cells = now;
+        int[] other = new int[n];
+        int many = 0;
+        Stuff[] is = stuff.clone();
         for (int i = 0; i < n; i++) if (here[i]) {
             Stuff s = now.at(x[i], y[i], z[i]);
-            if (s.form() != stuff[i].form()) throw new IllegalArgumentException("another kind of block at " + x[i] + " " + y[i] + " " + z[i] + ": " + s.name() + " for " + stuff[i].name());
-            numbers(i, stuff[i] = s);
+            if (s.equals(is[i])) continue;
+            if (s.form() != is[i].form()) throw new IllegalArgumentException("another kind of block at " + x[i] + " " + y[i] + " " + z[i] + ": " + s.name() + " for " + is[i].name());
+            is[i] = s;
+            other[many++] = i;
         }
-        costs();
-        paths = new Paths[5];
-        joints = null;
+        // all else was worked out with the same numbers already; what is written here is this one's own, for the copies share the rest
+        if (many == 0) return;
+        stuff = is; kg = kg.clone(); cm = cm.clone(); pull = pull.clone(); crush = crush.clone();
+        for (int q = 0; q < many; q++) numbers(other[q], stuff[other[q]]);
+        boolean[] rows = costs(other, many);
+        paths = paths.clone();
+        for (int k = 0; k < 5; k++) if (paths[k] != null) paths[k] = new Paths(k, paths[k], rows);
+        if (joints != null) joints = new Joints(joints, other, many);
     }
+    /** Works that out while the numbers are those it was found with: once for all copies made after. */
+    void proves() { if (proven == null && !judged) proven = new float[][]{usual(0), usual(1), null, null, usual(4), usual(5)}; }
     /** How each foot bore the usual wind as it was found, by way. */
     private float[][] proven;
 
@@ -225,31 +237,49 @@ final class Stand {
      */
     private void costs() {
         cost = new int[18 * n];
-        for (int i = 0; i < n; i++) if (!slight[i]) {
-            double q = 0;
-            int a = cell[i];
-            while (grown(a - dy)) a -= dy;
-            do q += stuff[grid[a]].hold().weight() + BORNE; while (grown(a) && plate(grid[a += dy]));
-            load[i] = q;
+        for (int i = 0; i < n; i++) if (!slight[i]) load(i);
+        for (int i = 0; i < n; i++) for (int o = 0; o < 18; o++) cost(i, o);
+    }
+    private void load(int i) {
+        double q = 0;
+        int a = cell[i];
+        while (grown(a - dy)) a -= dy;
+        do q += stuff[grid[a]].hold().weight() + BORNE; while (grown(a) && plate(grid[a += dy]));
+        load[i] = q;
+    }
+    private void cost(int i, int o) {
+        if (o == 4 || o == 5) return;
+        int j = grid[cell[i] + over(o)];
+        if (j < 0) return;
+        if (slight[j]) { cost[18 * i + o] = 300; return; }
+        int deep = 1, by = over(o);
+        if (!slight[i]) {
+            for (int a = cell[i] + dy; grown(a - dy) && grown(a - dy + by); a += dy) deep++;
+            for (int a = cell[i] - dy; grown(a) && grown(a + by); a -= dy) deep++;
         }
-        for (int i = 0; i < n; i++) for (int o = 0; o < 18; o++) {
-            if (o == 4 || o == 5) continue;
-            int j = grid[cell[i] + over(o)];
-            if (j < 0) continue;
-            if (slight[j]) { cost[18 * i + o] = 300; continue; }
-            int deep = 1, by = over(o);
-            if (!slight[i]) {
-                for (int a = cell[i] + dy; grown(a - dy) && grown(a - dy + by); a += dy) deep++;
-                for (int a = cell[i] - dy; grown(a) && grown(a + by); a -= dy) deep++;
-            }
-            // the sum of what is in the cut, each row by its own stuff: one row of concrete does not make concrete of a brick wall
-            double bears = across(j, deep);
-            if (deep > 1) {
-                for (int a = cell[i] + dy; grown(a - dy) && grown(a - dy + by); a += dy) bears += across(grid[a + by], deep);
-                for (int a = cell[i] - dy; grown(a) && grown(a + by); a -= dy) bears += across(grid[a + by], deep);
-            }
-            cost[18 * i + o] = (int) Math.min(50 * WHOLE, Math.round(WHOLE * Math.sqrt(load[j] / Math.max(.01, bears * deep)) / REACH));
+        // the sum of what is in the cut, each row by its own stuff: one row of concrete does not make concrete of a brick wall
+        double bears = across(j, deep);
+        if (deep > 1) {
+            for (int a = cell[i] + dy; grown(a - dy) && grown(a - dy + by); a += dy) bears += across(grid[a + by], deep);
+            for (int a = cell[i] - dy; grown(a) && grown(a + by); a -= dy) bears += across(grid[a + by], deep);
         }
+        cost[18 * i + o] = (int) Math.min(50 * WHOLE, Math.round(WHOLE * Math.sqrt(load[j] / Math.max(.01, bears * deep)) / REACH));
+    }
+    /** The same where these have other numbers: a step into a block hangs on what stands in one piece with it over its height and on nothing else. Whose steps have changed. */
+    private boolean[] costs(int[] other, int many) {
+        cost = cost.clone();
+        load = load.clone();
+        boolean[] rows = new boolean[n], done = new boolean[n];
+        for (int q = 0; q < many; q++) if (!slight[other[q]]) {
+            int low = cell[other[q]], top = low;
+            while (grown(low - dy)) low -= dy;
+            if (done[grid[low]]) continue;
+            done[grid[low]] = true;
+            while (grown(top)) top += dy;
+            for (int c = low; c <= top; c += dy) load(grid[c]);
+            for (int c = low; c <= top; c += dy) for (int o = 0; o < 18; o++) { int i = o == 4 || o == 5 ? -1 : grid[c - over(o)]; if (i >= 0) { cost(i, o); rows[i] = true; } }
+        }
+        return rows;
     }
 
     /** What a step out of land that is not listed into this block takes: {@link #costs} for a neighbour of soil, as high as soil and wall stand side by side. */
@@ -344,20 +374,27 @@ final class Stand {
      * How far each block is from what goes down to the ground. {@code from} 4: any way; 0 to 3: by steps that go on to that side, straight or aslant, and one across it for each that goes straight on, so that only what
      * lies in that quarter counts.
      */
-    private int[] ways(int from) {
+    private int[] ways(int from) { return ways(from, null); }
+    /** @param note writes down how each was come by, for {@link #anew} */
+    private int[] ways(int from, Led note) {
         boolean all = from == 4;
-        // for the quarters twice: for who may still step across, and for who has
-        int[] way = new int[all ? n : 2 * n];
-        Arrays.fill(way, FAR);
-        Arrays.fill(head, -1);
-        entries = 0;
         if (floats > 0 && all || floating == null) floating = afloat();
         // no way goes through the land: all of it is where a way begins
         boolean[] land = ground == null ? null : land();
-        for (int i = 0; i < n; i++) if (here[i] && (based[i] || held[i] || floating[i] || placed[i] || land != null && land[i])) put(way, all ? i : n + i, 0);
-        int no = all ? 0 : SX[from], nz = all ? 0 : SZ[from];
-        for (int i = 0; i < n; i++) if (here[i] && beside[i] != 0) for (int k = 0; k < 4; k++) if ((beside[i] >> k & 1) != 0 && (all || SX[k] * no + SZ[k] * nz < 0)) { int l = step(i, k); if (l < way[i]) put(way, i, l); }
         Paths p = paths[from] == null ? paths[from] = new Paths(from) : paths[from];
+        // for the quarters twice: for who may still step across, and for who has
+        int[] way = new int[all ? n : 2 * n];
+        Arrays.fill(head, -1);
+        entries = 0;
+        Led led = note == null ? this.led[from] : null;
+        // where the land or what floats is another, other ways are open than were
+        if (led != null && Arrays.equals(led.land, land) && Arrays.equals(led.floating, floating)) again(led, p, way, all);
+        else {
+            Arrays.fill(way, FAR);
+            for (int i = 0; i < n; i++) if (here[i] && begins(i, land)) put(way, all ? i : n + i, 0);
+        }
+        int no = all ? 0 : SX[from], nz = all ? 0 : SZ[from];
+        for (int i = 0; i < n; i++) if (beside[i] != 0 && here[i]) for (int k = 0; k < 4; k++) if ((beside[i] >> k & 1) != 0 && (all || SX[k] * no + SZ[k] * nz < 0)) { int l = step(i, k); if (l < way[i]) { put(way, i, l); if (note != null) note.by[i] = Led.SOIL; } }
         int[] begin = p.begin, to = p.to, costs = p.cost, by = p.by, or = p.or;
         byte[] how = p.how;
         int empty = 0;
@@ -372,21 +409,61 @@ final class Stand {
                 int e = head[b], label = who[e], i = label >= n ? label - n : label, across = label - i, l = len[e];
                 head[b] = link[e];
                 if (l != way[label]) continue;
+                if (note != null) note.settled(label);
                 boolean inland = land != null && land[i];
                 for (int k = begin[i], end = begin[i + 1]; k < end; k++) {
                     int h = how[k], j = to[k];
                     if (!here[j] || across > 0 && (h & STRAIGHT) != 0) continue;
                     if (h > STRAIGHT && ((h & BESIDE) != 0 && !(by[k] >= 0 && here[by[k]] || or[k] >= 0 && here[or[k]]) || (h & SOIL) != 0 && inland && land[j])) continue;
                     int q = (h & 3) == 0 ? j : (h & 3) == 1 ? j + n : j + across, m = l + costs[k];
-                    if (m < way[q]) put(way, q, m);
+                    if (m < way[q]) { put(way, q, m); if (note != null) { note.by[q] = k; note.from[q] = label; } }
                 }
             }
         }
+        if (note != null) { note.way = way.clone(); note.land = land; note.floating = floating; }
         if (!all) {
             for (int i = 0; i < n; i++) way[i] = Math.min(way[i], way[i + n]);
             way = Arrays.copyOf(way, n);
         }
         return way;
+    }
+    private boolean begins(int i, boolean[] land) { return based[i] || held[i] || floating[i] || placed[i] || land != null && land[i]; }
+
+    /** The ways of one kind as the building was found, by label ({@link #ways}): how long each is, over which step of {@link Paths} and from which label it came, and the order in which they were found. Shared by all copies. */
+    private final class Led {
+        static final int BEGINS = -1, SOIL = -2;
+        final int[] by, from, order;
+        int[] way;
+        boolean[] land, floating;
+        private final boolean[] in;
+        int many;
+        Led(int labels) { by = new int[labels]; from = new int[labels]; order = new int[labels]; in = new boolean[labels]; Arrays.fill(by, BEGINS); }
+        void settled(int label) { if (!in[label]) { in[label] = true; order[many++] = label; } }
+    }
+    private Led[] led = new Led[5];
+
+    /**
+     * The ways as they were found, where all they lead over is still there and takes what it took; the rest is looked for from its edge. The same numbers as if all were looked for, for there is but one shortest length; of a house in which
+     * a few blocks have gone or weakened nearly nothing is asked anew.
+     */
+    private void again(Led led, Paths p, int[] way, boolean all) {
+        System.arraycopy(led.way, 0, way, 0, way.length);
+        boolean[] edge = new boolean[n];
+        int[] lost = new int[way.length];
+        int many = 0;
+        for (int q = 0; q < led.many; q++) {
+            int label = led.order[q], i = label >= n ? label - n : label, k = led.by[label];
+            boolean holds = here[i];
+            if (holds && k >= 0) {
+                int f = led.from[label];
+                holds = way[f] < FAR && way[f] + p.cost[k] == way[label] && ((p.how[k] & BESIDE) == 0 || p.by[k] >= 0 && here[p.by[k]] || p.or[k] >= 0 && here[p.or[k]]);
+            } else if (holds && k == Led.SOIL) holds = false;
+            if (!holds) { way[label] = FAR; if (here[i]) lost[many++] = i; }
+        }
+        for (int q = 0; q < many; q++) for (int o = 0; o < 18; o++) { int j = there(cell[lost[q]] + over(o)); if (j >= 0) edge[j] = true; }
+        // steps that take less than they did lead on from where they begin
+        if (p.other != null) for (int i = 0; i < n; i++) edge[i] |= p.other[i] && here[i];
+        for (int i = 0; i < n; i++) if (edge[i]) { if (way[i] < FAR) put(way, i, way[i]); if (!all && way[n + i] < FAR) put(way, n + i, way[n + i]); }
     }
 
     /** Of a step: where it leads, to who may still step across (0), to who has (1), or as it was (2); only for who may still; only beside a block that is there; not from land to land. */
@@ -395,45 +472,59 @@ final class Stand {
      * All the steps from each block as the building was found, for one of the five ways of {@link #ways}: written down once, for only who is still there changes, and shared by all copies.
      */
     private final class Paths {
-        final int[] begin = new int[n + 1];
-        int[] to = new int[12 * n + 16], cost = new int[12 * n + 16], by = new int[12 * n + 16], or = new int[12 * n + 16];
-        byte[] how = new byte[12 * n + 16];
+        final int[] begin;
+        int[] to, cost, by, or;
+        byte[] how;
+        /** Whose steps take something else than as the building was found; null: nobody's. */
+        boolean[] other;
         private int many;
         Paths(int from) {
+            begin = new int[n + 1];
+            to = new int[12 * n + 16]; cost = new int[12 * n + 16]; by = new int[12 * n + 16]; or = new int[12 * n + 16]; how = new byte[12 * n + 16];
+            for (int i = 0; i < n; i++) { begin[i] = many; steps(from, i); }
+            begin[n] = many;
+        }
+        /** The same steps, and what those of {@code rows} take is worked out anew. */
+        Paths(int from, Paths o, boolean[] rows) {
+            begin = o.begin; to = o.to; by = o.by; or = o.or; how = o.how;
+            other = rows;
+            cost = o.cost.clone();
+            again = true;
+            for (int i = 0; i < n; i++) if (rows[i]) { many = begin[i]; steps(from, i); }
+        }
+        private boolean again;
+        private void steps(int from, int i) {
             boolean all = from == 4;
             int no = all ? 0 : SX[from], nz = all ? 0 : SZ[from];
-            for (int i = 0; i < n; i++) {
-                begin[i] = many;
-                int c = cell[i];
-                // a pane or a crown passes on, dearly, what nothing else holds
-                int toll = slight[i] && !crown[i] ? WHOLE : 0, same = loose[i] ? 0 : toll;
-                for (int s = -1; s <= 1; s += 2) { int j = grid[c + s * dy]; if (j >= 0) goes(i, j, loose[j] ? same + 300 : toll, 2, -1, -1); }
-                for (int k = 0; k < 4; k++) {
-                    int on = SX[k] * no + SZ[k] * nz, j = grid[c + side(k)];
-                    if (!all && on < 0 || j < 0) continue;
-                    goes(i, j, (loose[j] ? same : toll) + Stand.this.cost[18 * i + k], (all || on > 0 && !(earth != null && earth[i] && earth[j]) ? 0 : 1) | (!all && on == 0 ? STRAIGHT : 0) | SOIL, -1, -1);
-                }
-                if (slight[i]) continue;
-                for (int k = 0; k < 4; k++) {
-                    int ex = EX[k], ez = EZ[k], j = grid[c + ex + ez * dz];
-                    if (!all && ex * no + ez * nz < 0 || j < 0 || slight[j]) continue;
-                    int p = grid[c + ex], q = grid[c + ez * dz], l = (int) Math.round(Stand.this.cost[18 * i + 6 + k] * 1.4142);
-                    if (p >= 0 && slight[p]) p = -1;
-                    if (q >= 0 && slight[q]) q = -1;
-                    if ((edges[i] >> k & 1) != 0) goes(i, j, l, 2, -1, -1); else if (p >= 0 || q >= 0) goes(i, j, l, 2 | BESIDE, p, q);
-                }
-                for (int k = 4; k < 12 && edges[i] != 0; k++) {
-                    if ((edges[i] >> k & 1) == 0) continue;
-                    int on = EX[k] * no + EZ[k] * nz, j = grid[c + edge(k)];
-                    if (!all && on < 0 || j < 0) continue;
-                    goes(i, j, Stand.this.cost[18 * i + 6 + k], (all || on > 0 ? 0 : 1) | (!all && on == 0 ? STRAIGHT : 0), -1, -1);
-                }
+            int c = cell[i];
+            // a pane or a crown passes on, dearly, what nothing else holds
+            int toll = slight[i] && !crown[i] ? WHOLE : 0, same = loose[i] ? 0 : toll;
+            for (int s = -1; s <= 1; s += 2) { int j = grid[c + s * dy]; if (j >= 0) goes(i, j, loose[j] ? same + 300 : toll, 2, -1, -1); }
+            for (int k = 0; k < 4; k++) {
+                int on = SX[k] * no + SZ[k] * nz, j = grid[c + side(k)];
+                if (!all && on < 0 || j < 0) continue;
+                goes(i, j, (loose[j] ? same : toll) + Stand.this.cost[18 * i + k], (all || on > 0 && !(earth != null && earth[i] && earth[j]) ? 0 : 1) | (!all && on == 0 ? STRAIGHT : 0) | SOIL, -1, -1);
             }
-            begin[n] = many;
+            if (slight[i]) return;
+            for (int k = 0; k < 4; k++) {
+                int ex = EX[k], ez = EZ[k], j = grid[c + ex + ez * dz];
+                if (!all && ex * no + ez * nz < 0 || j < 0 || slight[j]) continue;
+                int p = grid[c + ex], q = grid[c + ez * dz], l = (int) Math.round(Stand.this.cost[18 * i + 6 + k] * 1.4142);
+                if (p >= 0 && slight[p]) p = -1;
+                if (q >= 0 && slight[q]) q = -1;
+                if ((edges[i] >> k & 1) != 0) goes(i, j, l, 2, -1, -1); else if (p >= 0 || q >= 0) goes(i, j, l, 2 | BESIDE, p, q);
+            }
+            for (int k = 4; k < 12 && edges[i] != 0; k++) {
+                if ((edges[i] >> k & 1) == 0) continue;
+                int on = EX[k] * no + EZ[k] * nz, j = grid[c + edge(k)];
+                if (!all && on < 0 || j < 0) continue;
+                goes(i, j, Stand.this.cost[18 * i + 6 + k], (all || on > 0 ? 0 : 1) | (!all && on == 0 ? STRAIGHT : 0), -1, -1);
+            }
         }
         private void goes(int i, int j, int l, int kind, int p, int q) {
             // leaves hold no wall, but a lamp; a fence holds another, and dearly what nothing else does
             if (crown[i] && !crown[j] && !loose[j]) return;
+            if (again) { cost[many++] = l; return; }
             if (many == to.length) { int m = 2 * many; to = Arrays.copyOf(to, m); cost = Arrays.copyOf(cost, m); by = Arrays.copyOf(by, m); or = Arrays.copyOf(or, m); how = Arrays.copyOf(how, m); }
             to[many] = j; cost[many] = l; by[many] = p; or[many] = q; how[many++] = (byte) kind;
         }
@@ -590,9 +681,19 @@ final class Stand {
 
     /** What each joint and each foot may bear, with the {@link #spare} it has been proven to have: written down once, for only what is still there changes, and shared by all copies. */
     private final class Joints {
-        final int[] to = new int[18 * n];
-        final long[] cap = new long[18 * n], out = new long[n];
+        final int[] to;
+        final long[] cap, out;
+        /** The same where these have other numbers: a joint hangs on the two it is between. */
+        Joints(Joints of, int[] other, int many) {
+            to = of.to; cap = of.cap.clone(); out = of.out.clone();
+            for (int q = 0; q < many; q++) {
+                int i = other[q];
+                out[i] = foot(i);
+                for (int o = 0; o < 18; o++) { int j = to[18 * i + o]; if (j >= 0) { cap[18 * i + o] = bears(i, o, j); cap[18 * j + BACK[o]] = bears(j, BACK[o], i); } }
+            }
+        }
         Joints() {
+            to = new int[18 * n]; cap = new long[18 * n]; out = new long[n];
             Arrays.fill(to, -1);
             for (int i = 0; i < n; i++) {
                 out[i] = foot(i);

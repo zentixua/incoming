@@ -15,34 +15,31 @@ final class Stood {
     /** Blocks of all that are kept together: some 0.6 KB each, 50 MB. */
     private static final int MOST = 80_000;
 
-    /** @param other for questions in which its blocks have become something else ({@link Stand#becomes}): that is written into what all its copies share, so these have one of their own, which is put right after each */
-    private record Kept(Seen seen, Stand as, boolean other) {}
+    private record Kept(Seen seen, Stand as) {}
     /** The one used last at the end. */
     private final ArrayDeque<Kept> all = new ArrayDeque<>();
     private int blocks;
 
-    /** What is asked gets the building whole, as {@code new Stand(found, x, y, z)} would be. */
+    /** What is asked gets the building whole, as {@code new Stand(found, x, y, z)} would be. {@code other}: its blocks have become something else, so it is asked how it bore the wind as it was found too ({@link Stand#becomes}). */
     <T> T ask(Cells found, int[] x, int[] y, int[] z, boolean other, Function<Stand, T> question) {
-        Kept k = take(x, y, z, other);
+        Kept k = take(x, y, z);
         if (k != null && !k.seen.holds(found)) k = null;
         if (k == null) {
             Seen s = new Seen(found);
-            k = new Kept(s, new Stand(s, x.clone(), y.clone(), z.clone()), other);
-            // what it bore as it was found is worked out before anything else is written there
-            if (other) k.as.becomes(s);
+            k = new Kept(s, new Stand(s, x.clone(), y.clone(), z.clone()));
         }
+        if (other) k.as.proves();
         // whoever fails leaves it half worked: then it is gone
         T said = question.apply(new Stand(k.as));
-        if (other) k.as.becomes(k.seen);
         k.seen.of = null;
         put(k);
         return said;
     }
 
-    private synchronized Kept take(int[] x, int[] y, int[] z, boolean other) {
+    private synchronized Kept take(int[] x, int[] y, int[] z) {
         for (Iterator<Kept> i = all.descendingIterator(); i.hasNext(); ) {
             Kept k = i.next();
-            if (k.other != other || k.as.n != x.length || !Arrays.equals(k.as.x, x) || !Arrays.equals(k.as.y, y) || !Arrays.equals(k.as.z, z)) continue;
+            if (k.as.n != x.length || !Arrays.equals(k.as.x, x) || !Arrays.equals(k.as.y, y) || !Arrays.equals(k.as.z, z)) continue;
             i.remove();
             blocks -= k.as.n;
             return k;
