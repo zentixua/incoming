@@ -29,6 +29,24 @@ class ThermalTest {
         }
     }
 
+    /** So is the drift, and a cloud that lives for seconds has no tables for minutes. */
+    @Test
+    void theDriftIsTheSameInWhateverOrderItIsAsked() {
+        SiteAir air = new SiteAir(.012, 3, -4, .14, 3, .5);
+        Thermal step = new Thermal(Thermal.buoyancy(1e7), 20, .5, air), once = new Thermal(Thermal.buoyancy(1e7), 20, .5, air);
+        step.driftX(5);
+        assertEquals(Thermal.FIRST, step.room());
+        double[] x = new double[3000], z = new double[3000];
+        for (int i = 0; i < 3000; i++) {
+            x[i] = step.driftX(i * .13);
+            z[i] = step.driftZ(i * .13);
+        }
+        for (int i = 2999; i >= 0; i--) {
+            assertEquals(x[i], once.driftX(i * .13));
+            assertEquals(z[i], once.driftZ(i * .13));
+        }
+    }
+
     /** A puff's place and width by one look into the tables are those of the laws one by one: in calm, in wind over a field and among houses, past the table's end too. */
     @Test
     void oneLookTellsWhatTheLawsTell() {

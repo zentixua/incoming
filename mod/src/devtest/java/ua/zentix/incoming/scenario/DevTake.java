@@ -43,9 +43,10 @@ class DevTake {
     private int n;
     private int shown;
     /** Server ticks since the command (end, length, processor time), written by the server thread. */
-    private final long[] tickEnd = new long[1 << 14], tickNanos = new long[1 << 14], tickCpu = new long[1 << 14];
+    private final long[] tickEnd = new long[1 << 14], tickNanos = new long[1 << 14], tickCpu = new long[1 << 14], tickWait = new long[1 << 14];
+    private @Nullable CoreWait serverWait;
     private volatile int ticks;
-    private long tickStart, tickStartCpu;
+    private long tickStart, tickStartCpu, tickStartWait;
     private @Nullable String refused;
 
     /** {@code now|flash <seconds> <warm s> <command>}: {@code out} gets the raw frame times after the zero's epoch ms (or the film's frames). */
@@ -76,11 +77,14 @@ class DevTake {
 
     void serverTick(boolean start) {
         long now = System.nanoTime(), cpu = java.lang.management.ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
-        if (start) { tickStart = now; tickStartCpu = cpu; }
+        if (serverWait == null) serverWait = new CoreWait();
+        long wait = serverWait.nanos();
+        if (start) { tickStart = now; tickStartCpu = cpu; tickStartWait = wait; }
         else if (tickStart != 0 && ticks < tickEnd.length) {
             tickEnd[ticks] = now;
             tickNanos[ticks] = now - tickStart;
             tickCpu[ticks] = cpu - tickStartCpu;
+            tickWait[ticks] = wait - tickStartWait;
             ticks++;
         }
     }
@@ -91,10 +95,10 @@ class DevTake {
         return java.util.stream.IntStream.range(0, n).filter(i -> tickEnd[i] >= from && tickEnd[i] < to).mapToDouble(i -> tickNanos[i] / 1e6).sorted().toArray();
     }
 
-    /** The same ticks as they came: begin, length, processor time, ns. */
+    /** The same ticks as they came: begin, length, processor time, time without a core, ns. */
     final java.util.List<long[]> serverTickList(long from, long to) {
         int n = Math.min(ticks, tickEnd.length);
-        return java.util.stream.IntStream.range(0, n).filter(i -> tickEnd[i] >= from && tickEnd[i] < to).mapToObj(i -> new long[]{tickEnd[i] - tickNanos[i], tickNanos[i], tickCpu[i]}).toList();
+        return java.util.stream.IntStream.range(0, n).filter(i -> tickEnd[i] >= from && tickEnd[i] < to).mapToObj(i -> new long[]{tickEnd[i] - tickNanos[i], tickNanos[i], tickCpu[i], tickWait[i]}).toList();
     }
 
     /** After every rendered frame; true once the try is over (its answer is given). */
@@ -173,6 +177,7 @@ class DevTake {
     boolean end(String result) {
         if (result.startsWith("error") && filmFps > 0) rate(Minecraft.getInstance(), 20);
         BallTimes.stop();
+        if (serverWait != null) serverWait.close();
         cap(IDLE_FPS);
         answer.accept(result);
         return true;

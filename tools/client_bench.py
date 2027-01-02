@@ -110,7 +110,7 @@ def report(folder):
             ["card, ms a frame"] + piece("card_ms"), ["render thread in the frame, ms"] + piece("work_ms"), ["card behind at the frame's end, ms"] + n("behind"),
             ["client tick, mean, ms"] + n("tick_mean"), ["of it our tick listeners, ms"] + [show(mean(data[s], lambda r: r["n"]["tick_ours"]), 2) for s in scenes], ["longest client tick, ms"] + n("tick_max"), ["the same without the stops, ms"] + moving("client tick"),
             ["server tick, mean, ms"] + n("server_mean"), ["server tick, 95 of 100 under, ms"] + n("server_p95"), ["longest server tick, ms"] + n("server_max"), ["the same without the stops, ms"] + moving("server tick"),
-            ["garbage of all threads, MB/s"] + second("bytes_all", M), ["of the render thread, MB/s"] + second("bytes_render", M), ["collections"] + n("collections"), ["in them, ms"] + n("collecting_ms"), ["heap, most, MB"] + n("heap_most", M)]
+            ["garbage of all threads, MB/s"] + second("bytes_all", M), ["of the render thread, MB/s"] + second("bytes_render", M), ["the render thread without a core, ms"] + n("without_core_ms"), ["the game held by a limit of processor time, all threads, ms"] + n("held_ms"), ["collections"] + n("collections"), ["in them, ms"] + n("collecting_ms"), ["heap, most, MB"] + n("heap_most", M)]
     if counted:
         rows += [["draw calls a frame"] + piece("draws"), ["compute runs a frame"] + piece("dispatches"), ["uploads a frame"] + piece("uploads"), ["uploaded, KB a frame"] + piece("upload_bytes", 1 / 1024),
                  ["storage made on the card, KB a frame"] + piece("made_bytes", 1 / 1024), ["programs linked in the scene"] + n("programs"), ["calls that may wait, a frame"] + piece("waits"),
@@ -188,8 +188,12 @@ def report(folder):
                     seen[row[1]] += 1
                     told = seen[row[1]] <= 5
                     if not told: continue
-                    print(f"- round {i}, **{row[1]} {row[3]} ms** at {row[2]} s: processor {row[4]}, all threads stood still {row[5]}" + (f" ({row[6]})" if row[6] else "") + (f"; {row[7]}" if row[7] else ""))
+                    print(f"- round {i}, **{row[1]} {row[3]} ms** at {row[2]} s: processor {row[4]}, without a core {row[8]}, all threads stood still {row[5]}" + (f" ({row[6]})" if row[6] else "") + (f"; {row[7]}" if row[7] else ""))
                 elif row[0] == "stood" and told: print(f"    - {row[1]} `{row[2]}`")
+            for row in r["prof"]:
+                if row[0] == "gc" and "Cleanup" not in row[2]: print(f"- round {i}, collector at {row[1]} s: {row[2]}; {row[3]}")
+            big = [row for row in r["prof"] if row[0] == "large"]
+            if big: print(f"- round {i}, arrays of half a megabyte and more: " + "; ".join(f"{b[1]} of {b[5]} to {b[3]} MB {b[4]} `{b[6]}`" for b in big[:12]))
         print("\n</details>\n")
 
 

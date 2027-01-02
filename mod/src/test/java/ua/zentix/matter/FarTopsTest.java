@@ -129,4 +129,18 @@ class FarTopsTest {
             assertEquals(asked, ahead, "level " + l);
         }
     }
+
+    /** All the land a great burst asks for lies in small stores: none is an array the collector begins a cycle for, or takes long to double in one frame. */
+    @Test
+    void noStoreOfALargeLandIsLarge() {
+        FarTops.Land land = new FarTops.Land();
+        int side = 512, most = 0, all = 0;
+        for (int x = 0; x < side; x++) for (int z = 0; z < side; z++) land.put(net.minecraft.world.level.ChunkPos.asLong((x - 256) * 4, (z - 256) * 4), new int[0]);
+        for (var store : land.stores) { most = Math.max(most, store.size()); all += store.size(); }
+        assertEquals(side * side, all);
+        assertEquals(all, land.size());
+        assertTrue(most < 6000, "columns in one store: " + most);
+        for (int x = 0; x < side; x++) for (int z = 0; z < side; z++) land.remove(net.minecraft.world.level.ChunkPos.asLong((x - 256) * 4, (z - 256) * 4));
+        assertEquals(0, land.size());
+    }
 }
