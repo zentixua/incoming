@@ -101,9 +101,9 @@ final class LabMushroom {
         while (shot < shots.length && Float.parseFloat(shots[shot]) <= air.now) shot++;
         // film=: so many seconds from a state on, fps= a second, frame after frame with its past, as the game draws them; cams= its first word
         if (set.containsKey("film")) {
-            String[] c = set.getOrDefault("cams", "700/50").split(",")[0].split("/"); float[] from = {X + far * east, base + LabScenes.f(set, "stand", 30), Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])}; double began = air.now; float fps = LabScenes.f(set, "fps", 60); if (set.containsKey("count")) e.picture.counted();
+            String[] c = set.getOrDefault("cams", "700/50").split(",")[0].split("/"); float[] from = {X + far * east, base + LabScenes.f(set, "stand", 30), Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])}; double began = air.now; float fps = LabScenes.f(set, "fps", 60);
             for (int k = 0; k < LabScenes.f(set, "film", 1) * fps; k++) javax.imageio.ImageIO.write(play.frame(began + k / fps, from, LabScenes.f(set, "shine", 1)), "png", new File(out, String.format("f%03d.png", k)));
-            if (set.containsKey("count")) LabScenes.deep("mushroom at " + air.now, e.picture.counted());
+            if (set.containsKey("count")) { e.picture.counted(); lab.relight = false; lab.frame(from, from, 0, 0, false); LabScenes.deep("mushroom at " + air.now, e.picture.counted()); }       // round one picture: a step has the counters' place for its own
             // truth=: the last instant again, so many frames of full rays: what it should have shown
             int truth = (int) LabScenes.f(set, "truth", 0); if (truth > 0) { lab.relight = false; lab.screen().forget(); e.picture.keep = 64; e.picture.sparse = 1; BufferedImage i = null; for (int k = 0; k < truth; k++) i = lab.frame(from, from, k, 0, k == truth - 1); javax.imageio.ImageIO.write(i, "png", new File(out, "truth.png")); }
             return;

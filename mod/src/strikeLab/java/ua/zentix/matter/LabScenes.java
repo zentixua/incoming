@@ -1020,7 +1020,7 @@ final class LabScenes {
     static void deep(String line, int[] n) {
         String[] to = {"1", ".7", ".5", ".35", ".2", ".1"}; double all = n[3] & 0xffffffffL; StringBuilder b = new StringBuilder("DEEP " + line);
         for (int k = 0; k < 6; k++) b.append(String.format(Locale.ROOT, " | under %s: reads %.1f %%, of light %.1f %%, samples %d, lit %d", to[k], 100 * n[12 + k] / all, 100 * n[18 + k] / all, n[24 + k], n[30 + k]));
-        System.out.println(b);
+        System.out.println(b + String.format(Locale.ROOT, " | a ray %.1f reads, in matter %.1f", all / n[2], (n[5] & 0xffffffffL) / (double) Math.max(n[4], 1)));
     }
 
     /** Share of the tiles of a view with that bit of {@code tile.glsl}. */

@@ -70,7 +70,7 @@ uint deep[24]; int bin_ = 0; uint upto = 0u, from__ = 0u; int binOf(float T) { r
 #include bank
 #include rolling
 #endif
-// A trial, off (docs/design/matter/shared-light.md): SHARES_.5 (and FEW_4): where less than that share of the scene is still seen, a ray works out the light of every fourth of its samples alone and holds it for the three after
+// A trial, off (numbers: pull request 1766): SHARES_.5 (and FEW_4): where less than that share of the scene is still seen, a ray works out the light of every fourth of its samples alone and holds it for the three after
 // it. Which ones goes by its own chance, so the rays beside it light those between, and the join over neighbours and frames (resolve.csh) is where they share. Density, detail and depth stay each sample's own.
 #if defined(SHARES) && !defined(FRONT)
 #ifndef FEW
