@@ -184,7 +184,7 @@ public final class Blown {
         if (air != null) {
             air.fine = fine;
             if (with == null) air.sleeps();
-            hand = with == null ? hand(road, far, longest(house)) : Double.MAX_VALUE;
+            hand = with == null ? hand(far > 0 ? last : 0, longest(house)) : Double.MAX_VALUE;
             if (RIM) air.from(c[0] + .5, c[1] + .5, c[2] + .5);
             air.give(air.at(c[0], c[1], c[2]), kg * HEAT, kg);
             given = kg * HEAT;
@@ -738,15 +738,15 @@ public final class Blown {
     /** What burns on after the burst takes as long as its gas needs to find air: a wave four and a half times across some 8 m (after Oswald 2018; est.). Measured along lines through the charge, one log before the door changed it. */
     static final double BURNS = .08;
     /**
-     * The air is worked by large cells ({@link Rooms}) from when a wave could have run so many times over the free way in the building, from wall to wall, since it came to it: by then it has been thrown back from everything there is and what is left swings as large
+     * The air is worked by large cells ({@link Rooms}) from when a wave could have run so many times over the free way in the building, from wall to wall, and if the charge is outside since its front has gone over the last of it: by then it has been thrown back from everything there is and what is left swings as large
      * cells can. In a hall that takes as much longer as the hall is long; a wave along it is sharp as long as it is loud. It goes finer with the step.
      */
     static double HAND = Double.parseDouble(System.getProperty("hand", "3.5"));
     private double hand;
     /** And never sooner than this, s: from here on by T2's lines the large cells move no more than the metre grid kept to the end; at .08 half the step moves 5.3 % of the charge for 2.9. */
     static double SOON = Double.parseDouble(System.getProperty("soon", ".16"));
-    private static double hand(Road road, double far, double longest) { return road.to(far) + Math.max(SOON, HAND * longest / Air.SOUND); }
-    static double hand(double kg, double far, double longest) { return hand(new Road(OneFront.Wave.tnt(kg)), far, longest); }
+    /** comes: s until the last of it has come, for a charge outside; 0 for one within. */
+    static double hand(double comes, double longest) { return comes + Math.max(SOON, HAND * longest / Air.SOUND); }
     /** The building's lowest corner, and past its highest. */
     private final int[][] house;
     /** How far the air of the building goes free from wall to wall, along x, up or along z, whichever is the longest: for each block of it the run it lies in, and of these the mean, so a line through a door is no hall. */

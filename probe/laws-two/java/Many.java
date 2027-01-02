@@ -209,7 +209,7 @@ final class Many {
         // from when the last of those that go off now has come to its houses
         double free = longest();
         hand = 0;
-        for (Charge c : g) { int[] a = span(c); hand = Math.max(hand, Blown.hand(c.kg, Math.sqrt(Blown.sq(c.x, a[0], a[3]) + Blown.sq(c.z, a[2], a[5]) + Blown.sq(c.y, 0, a[4])), free)); }
+        for (Charge c : g) { int[] a = span(c); hand = Math.max(hand, Blown.hand(Math.sqrt(Blown.sq(c.x, a[0], a[3]) + Blown.sq(c.z, a[2], a[5]) + Blown.sq(c.y, 0, a[4])) > 0 ? passed.getOrDefault(c, now) - now : 0, free)); }
         if (air != null) air.fine();
         if (air == null || !Arrays.equals(b, box)) {
             Air was = air;
