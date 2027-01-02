@@ -10,39 +10,60 @@ public sealed interface Line {
     /** The game or a player changed a block, in a chunk last saved at that time. */
     record Set(long at, int was, Held now, long saved) implements Line {}
     /** A chunk came into memory or left it. */
-    record Present(long chunk, boolean is) implements Line {}
+    /** @param saved the time of its save that is on the disk as it comes, so that a save made without us is known for one; 0: there is none, or nobody says */
+    record Present(long chunk, boolean is, long saved) implements Line {
+        public Present(long chunk, boolean is) { this(chunk, is, 0); }
+    }
     /**
      * A chunk as it stands at this moment; {@code blocks} null: the game never made it.
      *
      * @param saved the time of its last save
-     * @param whole all of it in the game's saved form, where it is newer in memory than that save; null: the copy on the disk is as new
+     * @param whole all of it in the game's saved form, where it is newer in memory than that save, made by whoever first asks (the log's thread, as a rule); null: the copy on the disk is as new
      */
-    record Land(long chunk, long saved, byte[] whole, Ground blocks) implements Line {}
+    record Land(long chunk, long saved, Whole whole, Ground blocks) implements Line {}
+    /** Gives the same bytes each time; any thread. Two with the same bytes say the same. */
+    interface Whole { byte[] bytes(); }
     /** A guard's answer. */
     record Answer(long deed, long at, boolean keeps) implements Line {}
     /** The tick is over: all that comes from now on is of the next. */
     record Tick() implements Line {}
     /** Nothing was under way or unwritten, and the land was let go: it is the game's alone again, and comes anew when it is needed. */
     record LetGo() implements Line {}
+    /**
+     * The game has another state of that chunk than it ever had with us: it counts as it is found. What was taken out of it and is not laid down yet may stand there again, so it is nowhere else; what was still to be done to
+     * it is not done. What is another block there than we know is told beside this ({@link Set}).
+     *
+     * @param saved  the time of the save it was found in
+     * @param opened the last tick before the world was opened this time: what was on its way until then is not done to land nobody here had seen yet
+     */
+    record Found(long chunk, long saved, long opened) implements Line {}
+    /** Between one thing under way and the next nobody tells of saves: what was known of them for land we never touched is of no use any more. */
+    record Rests() implements Line {}
     /** What was said ahead for that deed and has not come yet does not come: nothing of it has happened. Said again with the same deed, it has moved. */
     record Off(long deed) implements Line {}
     /** A write of ours was done, or could not be. {@code value}: what was taken or laid, with its contents. */
     record Wrote(Write.Key key, Write.How how, Held value) implements Line {}
-    /** The game is about to save this chunk under this time. */
-    record Saving(long chunk, long time) implements Line {}
+    /**
+     * The game is about to save this chunk under this time, or the save that is there is of this time.
+     *
+     * @param things what lies about in it, which the game saves apart; else its blocks
+     */
+    record Saving(long chunk, long time, boolean things) implements Line {}
 
     default void write(Laws laws, DataOutput o) throws IOException {
         switch (this) {
             case Give(long in, Laws.Mail m) -> { o.writeByte(0); o.writeLong(in); m.write(o); }
             case Set(long at, int was, Held now, long saved) -> { o.writeByte(1); o.writeLong(at); o.writeInt(was); now.write(o); o.writeLong(saved); }
-            case Present(long c, boolean is) -> { o.writeByte(2); o.writeLong(c); o.writeBoolean(is); }
-            case Land(long c, long saved, byte[] w, Ground b) -> { o.writeByte(3); o.writeLong(c); o.writeLong(saved); o.writeInt(w == null ? -1 : w.length); if (w != null) o.write(w); o.writeBoolean(b != null); if (b != null) Ground.write(o, b); }
+            case Present(long c, boolean is, long t) -> { o.writeByte(2); o.writeLong(c); o.writeBoolean(is); o.writeLong(t); }
+            case Land(long c, long saved, Whole of, Ground b) -> { byte[] w = of == null ? null : of.bytes(); o.writeByte(3); o.writeLong(c); o.writeLong(saved); o.writeInt(w == null ? -1 : w.length); if (w != null) o.write(w); o.writeBoolean(b != null); if (b != null) Ground.write(o, b); }
             case Answer(long d, long at, boolean k) -> { o.writeByte(4); o.writeLong(d); o.writeLong(at); o.writeBoolean(k); }
             case Tick() -> o.writeByte(5);
             case LetGo() -> o.writeByte(8);
+            case Found(long c, long t, long p) -> { o.writeByte(10); o.writeLong(c); o.writeLong(t); o.writeLong(p); }
+            case Rests() -> o.writeByte(11);
             case Wrote(Write.Key k, Write.How how, Held v) -> { o.writeByte(6); k.write(o); o.writeByte(how.ordinal()); v.write(o); }
+            case Saving(long c, long t, boolean l) -> { o.writeByte(7); o.writeLong(c); o.writeLong(t); o.writeBoolean(l); }
             case Off(long d) -> { o.writeByte(9); o.writeLong(d); }
-            case Saving(long c, long t) -> { o.writeByte(7); o.writeLong(c); o.writeLong(t); }
         }
     }
 
@@ -50,14 +71,16 @@ public sealed interface Line {
         return switch (i.readByte()) {
             case 0 -> new Give(i.readLong(), laws.mail(i));
             case 1 -> new Set(i.readLong(), i.readInt(), Held.read(i), i.readLong());
-            case 2 -> new Present(i.readLong(), i.readBoolean());
-            case 3 -> { long c = i.readLong(), t = i.readLong(); int n = i.readInt(); byte[] w = n < 0 ? null : new byte[n]; if (n > 0) i.readFully(w); yield new Land(c, t, w, i.readBoolean() ? Ground.read(i) : null); }
+            case 2 -> new Present(i.readLong(), i.readBoolean(), i.readLong());
+            case 3 -> { long c = i.readLong(), t = i.readLong(); int n = i.readInt(); byte[] w = n < 0 ? null : new byte[n]; if (n > 0) i.readFully(w); yield new Land(c, t, w == null ? null : () -> w, i.readBoolean() ? Ground.read(i) : null); }
             case 4 -> new Answer(i.readLong(), i.readLong(), i.readBoolean());
             case 5 -> new Tick();
             case 6 -> new Wrote(Write.Key.read(i), Write.How.values()[i.readByte()], Held.read(i));
-            case 7 -> new Saving(i.readLong(), i.readLong());
+            case 7 -> new Saving(i.readLong(), i.readLong(), i.readBoolean());
             case 8 -> new LetGo();
             case 9 -> new Off(i.readLong());
+            case 10 -> new Found(i.readLong(), i.readLong(), i.readLong());
+            case 11 -> new Rests();
             default -> throw new IOException("a line of a later version");
         };
     }
