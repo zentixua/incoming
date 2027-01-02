@@ -210,7 +210,7 @@ final class Scenes {
         as(add("salvo", "weapon burst solid", 96, 48, 20, Scenes::town, s -> {
             for (int i = 0; i < 20; i++) {
                 int n = i;
-                s.later.put(1 + 2 * i, () -> hit(s, n % 5 == 4 ? WeaponType.MISSILE : WeaponType.ROCKET, new Vec3(-50 + n * 37 % 100, 40, -70), new Vec3(-50 + n * 37 % 100, 2, -40 + n * 53 % 90)));
+                s.later.put(1 + 2 * i, () -> hit(s, n % 5 == 4 ? WeaponType.MISSILE : WeaponType.ROCKET, Vec3.atCenterOf(s.at(-50 + n * 37 % 100, 40, -70)), Vec3.atCenterOf(s.at(-50 + n * 37 % 100, 2, -40 + n * 53 % 90))));
             }
         }).lasts(100, 3600));
 
@@ -228,25 +228,28 @@ final class Scenes {
             s.shell(-4, 0, -4, 4, 4, 4, Blocks.STONE_BRICKS).box(-3, 1, -3, 3, 1, 3, Blocks.OAK_PLANKS);
             s.zone("the boards", -3, 1, -3, 3, 1, 3);
             s.body("within", EntityType.VILLAGER, 3.3, 2, 3.3);
-        }, s -> flame(s, 0, 2, 0)).lasts(600, 2400));
-        add("fire-house", "fire solid", 30, 24, 8, s -> house(s, "r7d"), s -> flame(s, -3, 0, 1));
+        }, s -> {
+            s.set(0, 2, 0, Blocks.OAK_PLANKS);
+            flame(s, 1, 2, 0);
+        }).lasts(600, 2400));
+        add("fire-house", "fire solid", 30, 24, 8, s -> house(s, "r7d"), s -> flame(s, -5, 0, 1));
         as(ALL.getLast().lasts(1200, 6000));
         add("fire-stone-house", "fire solid", 30, 24, 8, s -> house(s, "t3a"), s -> {
-            s.set(-3, 0, 1, Blocks.OAK_PLANKS);
-            s.set(-3, 1, 1, Blocks.OAK_PLANKS);
-            flame(s, -3, 2, 1);
+            // a heap of boards in the corner, up to the floor of boards
+            s.box(-5, 0, 1, -5, 2, 1, Blocks.OAK_PLANKS);
+            flame(s, -4, 0, 1);
         });
         as(ALL.getLast().lasts(1200, 6000));
         add("fire-rain", "fire solid", 30, 24, 8, s -> {
             house(s, "r7d");
             s.l.setWeatherParameters(0, 1 << 20, true, false);
             s.after.add(() -> s.l.setWeatherParameters(1 << 20, 0, false, false));
-        }, s -> flame(s, -3, 0, 1));
+        }, s -> flame(s, -5, 0, 1));
         as(ALL.getLast().lasts(1200, 6000));
         add("fire-row", "fire solid", 34, 24, 8, s -> s.plan("t4a", -14, 0, -4).zone("fourth house", 8, 0, -4, 14, 7, 4), s -> flame(s, -3, 4, 0));
         as(ALL.getLast().lasts(1200, 6000));
         add("tnt-wood-burning", "fire burst solid", 30, 24, 8, s -> house(s, "r7d"), s -> {
-            flame(s, -3, 0, 1);
+            flame(s, -5, 0, 1);
             s.later.put(400, () -> s.tnt(3.5, 0, .5));
         });
         as(ALL.getLast().lasts(500, 3600));
@@ -348,7 +351,6 @@ final class Scenes {
 
     /** Along a line till it meets something, as a body in flight does. */
     private static void hit(Stage s, WeaponType w, Vec3 from, Vec3 to) {
-        if (to.y < s.o.getY() - 1 || from.y < 0) throw new IllegalStateException();
         Vec3 dir = to.subtract(from).normalize();
         BlockHitResult h = s.l.clip(new ClipContext(from, from.add(dir.scale(160)), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, CollisionContext.empty()));
         if (h.getType() == HitResult.Type.MISS) throw new IllegalStateException(w + " met nothing");

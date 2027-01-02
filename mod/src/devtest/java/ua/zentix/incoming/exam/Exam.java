@@ -69,6 +69,8 @@ public final class Exam {
     private long from, spent, work0;
     private double rest, restWork;
     private double[] ms = new double[1 << 14];
+    /** Work since the cause, ms, at every tenth tick. */
+    private double[] works = new double[1 << 11];
     private int lit, most, pieces, every, lostAt50;
     private int[] lostBy = new int[1 << 14];
     private final Map<Long, Long> threads = new java.util.HashMap<>();
@@ -299,7 +301,8 @@ public final class Exam {
             if (!same) quiet = 0;
         }
         if (tick % 10 == 0) {
-            work();
+            if (tick / 10 == works.length) works = Arrays.copyOf(works, 2 * works.length);
+            works[tick / 10] = (work() - spent - work0) / 1e6;
             int burning = 0;
             for (BlockPos p : BlockPos.betweenClosed(before.from, before.from.offset(before.w - 1, before.h - 1, before.d - 1))) {
                 if (burning > 4000) break;
@@ -311,7 +314,8 @@ public final class Exam {
         }
         boolean busy = !StrikeWorld.get(l).idle() || Destruction.falls(l, stage.o, scene.half() + 32)
                 || !l.getEntitiesOfClass(Entity.class, box().inflate(16), x -> x instanceof PrimedTnt || x instanceof FallingBlockEntity || x instanceof net.minecraft.world.entity.monster.Creeper c && c.isIgnited()).isEmpty();
-        if (busy) quiet = 0;
+        // a fire that nothing falls from yet is no end
+        if (busy || lit > 0 && scene.parts().startsWith("fire")) quiet = 0;
         if (tick >= scene.least() && quiet >= QUIET && stage.later.isEmpty() || tick >= scene.most()) end();
     }
 
@@ -453,8 +457,15 @@ public final class Exam {
         o.addProperty("tick 95", round(t[(int) (t.length * .95)]));
         o.addProperty("ticks over 50", (int) Arrays.stream(t).filter(x -> x > 50).count());
         o.addProperty("rest tick", round(rest));
-        o.addProperty("server ms", round(Math.max(0, sum - rest * t.length)));
-        o.addProperty("work ms", round(Math.max(0, (work() - spent - work0) / 1e6 - restWork * t.length)));
+        // at rest: before the cause or after the last of it, whichever was the quieter; before it the ground may still be lit and sent
+        int ends = tick / 10, tail = QUIET / 10;
+        double calm = rest, calmWork = restWork;
+        if (quiet >= QUIET && tick > 2 * QUIET) {
+            calm = Math.min(calm, Arrays.stream(ms, tick - QUIET + 1, tick + 1).average().orElse(calm));
+            calmWork = Math.min(calmWork, (works[ends] - works[ends - tail]) / (10 * tail));
+        }
+        o.addProperty("server ms", round(Math.max(0, sum - calm * t.length)));
+        o.addProperty("work ms", round(Math.max(0, works[ends] - calmWork * 10 * ends)));
         return o;
     }
 
