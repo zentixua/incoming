@@ -40,7 +40,13 @@ public interface Struck {
         /** What has come out through the building's openings into the open by then: for the picture and for whoever stands there. */
         List<Out> out();
         double rests();
+        /** What has been pressed by then, still stands and will not be what it was ({@link #SEEN}), each block once: for the picture and for whoever keeps it. This law has no use for it. */
+        default List<Bent> bent() { return List.of(); }
     }
+    /** A block that has used up less of its bending than this shows nothing and is as good as whole. */
+    double SEEN = .2;
+    /** {@code share}: of all it can bend before it is lost, with what it had bent before, {@link #SEEN} to 1; {@code when}: the last push on it was over. */
+    record Bent(int block, double when, double share) {}
 
     /** {@code fell}: it lost its hold; else a push took it with this speed, m/s. */
     record Gone(int block, double when, boolean fell, double vx, double vy, double vz) {}

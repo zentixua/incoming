@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -234,19 +235,27 @@ public final class Falls {
 
     /** Blocks that their owner has taken out of the world fly until they rest. */
     public void fly(ServerLevel level, Cause cause, List<Flown.Body> bodies, Flown owner) {
-        Map<Wreck, List<Flown.Body>> by = new LinkedHashMap<>();
-        for (Flown.Body b : bodies) {
+        by(level, cause, bodies, Flown.Body::from, owner).forEach(Wreck::fly);
+    }
+
+    /** What is in bits as it leaves the world. */
+    public void breaks(ServerLevel level, Cause cause, List<Flown.Bits> bits, Flown owner) {
+        by(level, cause, bits, Flown.Bits::from, owner).forEach(Wreck::breaks);
+    }
+
+    /** Each to a fall of its owner near it, or to one that begins with it. */
+    private <B> Map<Wreck, List<B>> by(ServerLevel level, Cause cause, List<B> all, Function<B, BlockPos> from, Flown owner) {
+        Map<Wreck, List<B>> by = new LinkedHashMap<>();
+        for (B b : all) {
             Wreck of = null;
-            for (Wreck w : all) if (w.takes(level, b.from(), owner)) {
+            for (Wreck w : this.all) if (w.takes(level, from.apply(b), owner)) {
                 of = w;
                 break;
             }
-            by.computeIfAbsent(of != null ? of : begin(level, b.from(), cause, owner), k -> new ArrayList<>()).add(b);
+            by.computeIfAbsent(of != null ? of : begin(level, from.apply(b), cause, owner), k -> new ArrayList<>()).add(b);
         }
-        by.forEach((w, l) -> {
-            w.places.add(l.getFirst().from());
-            w.fly(l);
-        });
+        by.forEach((w, l) -> w.places.add(from.apply(l.getFirst())));
+        return by;
     }
 
     private Wreck begin(ServerLevel level, BlockPos at, Cause cause) {

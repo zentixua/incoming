@@ -401,6 +401,8 @@ public final class Engine implements Land {
         // the log is played again, and it was given up before this step
         for (Loose l : s.loosed) if (due.has(l.piece()) == Due.Has.LOST) falls(l.piece());
         notes.add(s.notes);
+        for (Bits b : s.bits) notes.bits.put(b.piece(), b);
+        notes.bent(s.bent);
         steps++;
         stale = true;
         ahead.changed();
@@ -506,6 +508,10 @@ public final class Engine implements Land {
     /** What the laws saw of that block in the last minutes, the latest last; some of it may be still to come. */
     public synchronized List<Note> why(long at) { return notes.at(at); }
     /** Blocks that went off since this was last asked, and those met with at least what they bear. {@code listens}: whether anybody will ask again. */
+    /** How that piece went to bits where it stood, told once; null: it did not. */
+    public synchronized Bits bits(Write.Piece p) { return notes.bits.remove(p); }
+    /** What has bent and holds, each told once when what pressed it is over; with nothing under way any more, all of it. */
+    public synchronized List<Bent> bent() { return notes.bent(still() ? Long.MAX_VALUE : world); }
     public synchronized List<Note> met(boolean listens) { notes.listens = listens; return notes.met(); }
     /** What stands there as far as the engine has worked, or -1: it has no such land. */
     public int stood(long at) { Page p = pages.get(At.chunk(at)); return p == null ? -1 : p.before(Long.MAX_VALUE).at(At.x(at), At.y(at), At.z(at)); }

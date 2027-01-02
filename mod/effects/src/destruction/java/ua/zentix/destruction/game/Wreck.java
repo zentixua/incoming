@@ -300,6 +300,21 @@ public final class Wreck {
         });
     }
 
+    /** Blocks of the {@link #owner} that are in bits: they only show. */
+    void breaks(List<Flown.Bits> all) {
+        idle = 0;
+        told = ticks;
+        old = stays = true;
+        if (run == null) return;
+        orders.add(() -> {
+            for (Flown.Bits b : all) {
+                int n = run.guest(b.from().getX(), b.from().getY(), b.from().getZ(), Materials.of(b.is()));
+                look(n, b.is());
+                run.breaks(n, (float) b.speed().x, (float) b.speed().y, (float) b.speed().z, b.crushed());
+            }
+        });
+    }
+
     /** Whether all of the chunk is in its window. */
     boolean sees(ChunkPos at) {
         return shot.holds(at.getMiddleBlockPosition(0), 8);
@@ -756,7 +771,11 @@ public final class Wreck {
             look(r.block(), lies);
             owner.lies(keys.remove(r.block()), new BlockPos(r.x(), r.y(), r.z()), lies);
         }
-        for (Collapse.Crumb c : run.crumbs) owner.bits(keys.remove(c.block()), BlockPos.containing(run.x0 + c.x(), run.y0 + c.y(), run.z0 + c.z()));
+        for (Collapse.Crumb c : run.crumbs) {
+            Object key = keys.remove(c.block());
+            // none: he knew it was in bits
+            if (key != null) owner.bits(key, BlockPos.containing(run.x0 + c.x(), run.y0 + c.y(), run.z0 + c.z()));
+        }
     }
 
     private void lies(int block, int x, int y, int z, BlockState was, BlockState lies) {

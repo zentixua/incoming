@@ -1,15 +1,19 @@
 package ua.zentix.destruction.client;
 
+import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Running;
 import ua.zentix.destruction.client.compat.Balloons;
 import ua.zentix.destruction.client.sweep.Sweep;
+import ua.zentix.destruction.game.Cracks;
 import ua.zentix.destruction.game.FallPackets;
 import ua.zentix.scene.Shadows;
 
@@ -17,11 +21,13 @@ import ua.zentix.scene.Shadows;
 @Mod(value = Base.ID, dist = Dist.CLIENT)
 public final class DestructionClient {
     private static final FallsShown SHOWN = new FallsShown();
+    private static final CracksShown CRACKS = new CracksShown();
 
     public DestructionClient(IEventBus mod) {
         mod.addListener(Sweep::shaders);
         Balloons.register();
         Running.hear(FallPackets.TICK, SHOWN::receive);
+        Running.hear(Cracks.NEWS, CRACKS::heard);
         Running.watch(FallPackets.FALL, new Running.Watcher<>() {
             @Override
             public void began(Running.Shown<FallPackets.Whole> event) {
@@ -35,6 +41,10 @@ public final class DestructionClient {
         });
         var bus = NeoForge.EVENT_BUS;
         Shadows.add(SHOWN::shadows);
+        bus.addListener((ClientTickEvent.Post e) -> CRACKS.tick());
+        bus.addListener((ChunkEvent.Unload e) -> {
+            if (e.getLevel() instanceof Level l && l.isClientSide()) CRACKS.gone(l, e.getChunk().getPos().toLong());
+        });
         bus.addListener((RenderFrameEvent.Pre e) -> SHOWN.frame());
         bus.addListener(SHOWN::builds);
         bus.addListener((RenderLevelStageEvent e) -> {

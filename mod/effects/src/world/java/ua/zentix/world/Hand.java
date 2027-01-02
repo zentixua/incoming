@@ -154,6 +154,7 @@ final class Hand implements Writer.Game {
 
     @Override
     public void did(Write w, Held value) {
+        if (w.what() == Write.What.BITS) laws.broke(w, value);
         laws.voice.did(w, value);
     }
 
