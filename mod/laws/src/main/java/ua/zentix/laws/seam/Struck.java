@@ -22,6 +22,13 @@ public interface Struck {
     record Burst(double when, int x, int y, int z, double joules, double burns, double kg, Front.Curve curve, Front.Field field) implements Came {}
     /** A blow by something that flew. */
     record Hit(double when, int block, int face, double peak, double push) implements Came {}
+    /**
+     * The ground goes to and fro along x ({@code way} 0) or z (4): its strongest push as a share of weight, how often a second, for how long. {@code when}: it began, or begins; below 0 it goes on. What is asked while it goes on is asked with it, and nobody adds it up: what has borne it bears it again.
+     */
+    record Shake(double when, double g, int way, double beat, double seconds) implements Came {}
+    /** The open air goes by along (wx, wz), a unit: half its density times its speed squared at the strongest, Pa, and for how long; {@link #STAYS}: till somebody says otherwise. Else as with a shake. */
+    record Wind(double when, double pa, double wx, double wz, double seconds) implements Came {}
+    double STAYS = 1e6;
     /** Another law has taken that block. */
     record Taken(double when, int block) implements Came {}
 

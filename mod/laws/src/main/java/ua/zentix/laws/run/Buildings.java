@@ -33,6 +33,7 @@ final class Buildings {
         all.addAll(h.taken.keySet());
         all.addAll(h.bored.keySet());
         all.addAll(h.ruled.keySet());
+        all.addAll(h.shakes.keySet());
         for (long a : h.absent.keySet()) over(s, h.absent.get(a), a);
         Set<Long> done = new HashSet<>();
         List<One> todo = new ArrayList<>();
@@ -142,6 +143,7 @@ final class Buildings {
         private final boolean[] lost, taken;
         private final Map<Long, Integer> index = new HashMap<>();
         private final List<Blow> burst;
+        private final List<Struck.Came> stirs;
         private final Map<Long, Double> doing = new TreeMap<>();
         private final long deed;
         private final Object what;
@@ -190,16 +192,19 @@ final class Buildings {
             for (long a : now) { for (Hits.Hit p : h.on.getOrDefault(a, List.of())) { doing.merge(p.deed(), p.push(), Double::sum); felt.merge(a, p.push(), Double::sum); } Long d = h.takes(a); if (d != null) doing.merge(d, 0., Double::sum); }
             for (long a : at) { Long d = h.absent.get(a); if (d != null) doing.merge(d, 0., Double::sum); }
             for (long a : now) { Long d = h.ruled.get(a); if (d != null) doing.merge(d, 0., Double::sum); }
+            Set<Tremor> under = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (long a : now) for (Tremor t : h.shakes.getOrDefault(a, List.of())) if (under.add(t)) doing.merge(t.deed(), 0., Double::sum);
+            stirs = by.stirs(s, now, s.mail.stream().filter(m -> m instanceof Tremor t && under.contains(t)).map(m -> (Tremor) m).toList());
             deed = most(doing);
 
             // what goes by another law than the push: burnt through, or a store that was struck hard enough
             taken = new boolean[n];
             for (int i = 0; i < n; i++) if (!lost[i]) { Facts.Store e = by.part(s, at[i]) == 0 ? null : by.facts.store(s.at(at[i])); taken[i] = h.takes(at[i]) != null || e != null && felt.getOrDefault(at[i], 0.) >= e.feels(); }
-            what = List.of("building", Arrays.stream(at).boxed().toList(), bits(lost), bits(taken), burst, now.stream().map(a -> h.on.getOrDefault(a, List.of())).toList());
+            what = List.of("building", Arrays.stream(at).boxed().toList(), bits(lost), bits(taken), burst, stirs, now.stream().map(a -> h.on.getOrDefault(a, List.of())).toList());
         }
 
         Object key() { return List.of(what, Set.copyOf(firm)); }
-        Answers.Said asks() { return ask(at, code, lost, taken, IntStream.range(0, at.length).filter(i -> !firm.contains(at[i])).toArray(), index, burst, h); }
+        Answers.Said asks() { return ask(at, code, lost, taken, IntStream.range(0, at.length).filter(i -> !firm.contains(at[i])).toArray(), index, burst, stirs, h); }
         /** The land its law will look at: all of it is asked for before, or a dear question would begin anew for each chunk that it finds missing. */
         private void round(Set<Long> chunks) {
             int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE}, hi = {Integer.MIN_VALUE, Integer.MIN_VALUE};
@@ -214,7 +219,7 @@ final class Buildings {
             }
         }
         private static void add(Set<Long> chunks, int x0, int z0, int x1, int z1) { for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) chunks.add(At.chunk(cx, cz)); }
-        private double weight() { return at.length * (.01 + .2 * burst.stream().filter(Blow::gas).count()); }
+        private double weight() { return at.length * (.01 + .03 * stirs.size() + .2 * burst.stream().filter(Blow::gas).count()); }
 
         /** For whom the guards are asked: whose doing it is, and whoever did a quarter of it or more. In a raid a house is shaken by dozens, and each block would be asked about for each of them. */
         private Set<Long> whose() {
@@ -290,7 +295,7 @@ final class Buildings {
                 Struck.Gone g = by.get(a);
                 int i = index.get(a);
                 if (taken[i] && !firm.contains(a)) came.note(a, whose[i], s.tick, came.taken(a));
-                else if (g != null) came.note(a, deed, goes[i], !g.fell() ? Note.Why.PUSHED : !h.ruled.isEmpty() && burst.isEmpty() && came.on.isEmpty() ? Note.Why.WEAKENED : Note.Why.FELL);
+                else if (g != null) came.note(a, deed, goes[i], !g.fell() ? Note.Why.PUSHED : !h.ruled.isEmpty() && burst.isEmpty() && stirs.isEmpty() && came.on.isEmpty() ? Note.Why.WEAKENED : Note.Why.FELL);
                 came.met(a, deed);
             }
             long last = s.tick;
@@ -372,12 +377,12 @@ final class Buildings {
         return true;
     }
 
-    private Answers.Said ask(long[] at, int[] code, boolean[] lost, boolean[] taken, int[] of, Map<Long, Integer> index, List<Blow> burst, Hits h) {
+    private Answers.Said ask(long[] at, int[] code, boolean[] lost, boolean[] taken, int[] of, Map<Long, Integer> index, List<Blow> burst, List<Struck.Came> stirs, Hits h) {
         int m = of.length, ox = Arrays.stream(at).mapToInt(At::x).min().orElse(0), oy = Arrays.stream(at).mapToInt(At::y).min().orElse(0), oz = Arrays.stream(at).mapToInt(At::z).min().orElse(0);
         int[] x = new int[m], y = new int[m], z = new int[m];
         boolean[] before = new boolean[m];
         Set<Long> own = new HashSet<>();
-        List<Struck.Came> came = new ArrayList<>();
+        List<Struck.Came> came = new ArrayList<>(stirs);
         Stuff[] is = new Stuff[m];
         boolean other = false;
         for (int k = 0; k < m; k++) {

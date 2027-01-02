@@ -244,7 +244,7 @@ public final class Voice implements Laws {
         if (!d.cause.may("blocks")) return;
         Place p = now.at();
         if (!d.cause.may("falls")) out.hear(new Line.Holds(d.number));
-        out.hear(new Line.Rule(d.number, Run.rule(d.number, p.x(), p.y(), p.z(), now.radius(), now.times())));
+        out.hear(new Line.Rule(d.number, Run.rule(d.number, p.x(), p.y(), p.z(), now.radius(), now.times(), now.plus(), d.since, now.over())));
         d.judged.clear();
         if (was != null && !(was.at().equals(p) && was.radius() == now.radius())) judges(d, was);
         d.judged.clear();
@@ -288,7 +288,7 @@ public final class Voice implements Laws {
             if (!Run.rules(w)) throw new IllegalArgumentException("nobody knows what " + w + " is");
             if (w.contains("/") && facts.substance(w.substring(w.indexOf('/') + 1)) == null) throw new IllegalArgumentException("nobody knows what " + w.substring(w.indexOf('/') + 1) + " is");
         }
-        for (String w : r.plus().keySet()) { if (!Set.of("weight", "ground", "wind").contains(w)) throw new IllegalArgumentException("nobody knows what " + w + " is"); throw not("adds to " + w); }
+        for (String w : r.plus().keySet()) { if (w.equals("weight")) throw not("adds to " + w); if (!Run.STIRS.contains(w)) throw new IllegalArgumentException("nobody knows what " + w + " is"); if (r.plus().get(w)[1] != 0) throw not("has a " + w + " go up and down"); }
         if (r.at().frame() != null) throw not("holds round a body");
         if (r.stick()) throw not("sticks to matter that moves");
         return r;
