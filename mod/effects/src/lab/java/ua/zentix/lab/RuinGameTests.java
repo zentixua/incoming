@@ -253,8 +253,10 @@ public final class RuinGameTests {
         java.util.Random dice = new java.util.Random(5);
         long[] most = {0};
         int[] still = {0};
+        boolean[] fired = {false};
         test.runAfterDelay(60, () -> {
             told.clear();
+            fired[0] = true;
             for (int n = 0; n < 100; n++) {
                 int i = dice.nextInt(wide), k = dice.nextInt(deep);
                 boolean in = n % 10 < 6;
@@ -267,7 +269,7 @@ public final class RuinGameTests {
             if (test.getTick() > 61) most[0] = Math.max(most[0], level.getServer().getTickTimesNanos()[(level.getServer().getTickCount() - 1) % 100]);
         });
         test.succeedWhen(() -> {
-            if (told.isEmpty() || Blasts.ALL.bursts(level).busy() || Destruction.falls(level, o.offset(80, 0, 80), 250)) still[0] = 0;
+            if (!fired[0] || told.isEmpty() || Blasts.ALL.bursts(level).busy() || Destruction.falls(level, o.offset(80, 0, 80), 250)) still[0] = 0;
             test.assertTrue(++still[0] > 20, "still at work");
             List<Bursts.Late> all = told.stream().flatMap(t -> t.parts().stream()).toList();
             Base.LOG.info("RUIN hundred: {} questions, {} built blocks, {} taken; what stands there known after {} s; near the player {}; all {}; the longest tick {} ms", told.size(), told.stream().mapToInt(t -> t.built().size()).sum(),

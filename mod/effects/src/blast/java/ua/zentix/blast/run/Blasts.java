@@ -142,6 +142,8 @@ public final class Blasts {
         final Long2LongOpenHashMap until = new Long2LongOpenHashMap();
         final Shown shown = new Shown();
         final Bursts bursts;
+        /** What the charges of this tick whose blocks the law of bursts says have told of: none of them tells of a block another has told of. */
+        final LongOpenHashSet heard = new LongOpenHashSet();
         /** What blasts counted one after another read alike, until one of them or a new tick changes it: {@link #until}'s places, and the cracks far round a place. */
         private @Nullable LongOpenHashSet taken;
         private @Nullable Cells worn;
@@ -322,6 +324,7 @@ public final class Blasts {
             for (var e : going.entrySet()) {
                 e.getValue().shown.tick(e.getKey());
                 e.getValue().bursts.tick(e.getValue());
+                if (e.getValue().beside.isEmpty() && queue(e.getKey()).isEmpty()) e.getValue().heard.clear();
             }
         }
     }
@@ -433,7 +436,10 @@ public final class Blasts {
     private void done(ServerLevel level, Waiting w, Vec3 at, double kg, Shown.Seen seen, BlockWindow window, Blast blast, Going g) {
         List<BlockPos> blocks = reaches(level, w, at, kg, seen, blast, g);
         if (!w.breaks) return;
-        if (Bursts.takes(blast, kg)) g.bursts.add(w, at, blast, window, () -> {});
+        if (Bursts.takes(blast, kg)) {
+            for (BlockPos p : blocks) g.heard.add(p.asLong());
+            g.bursts.add(w, at, blast, window, () -> {});
+        }
         else goes(level, w, blocks, window, blast, g);
     }
 
@@ -445,7 +451,7 @@ public final class Blasts {
     private List<BlockPos> reaches(ServerLevel level, Waiting w, Vec3 at, double kg, Shown.Seen seen, Blast blast, Going g) {
         List<BlockPos> blocks = new ArrayList<>();
         // what an earlier one has taken by now is not there twice
-        if (w.breaks) for (int i = 0; i < blast.size; i++) if (!g.until.containsKey(blast.place[i])) blocks.add(BlockPos.of(blast.place[i]));
+        if (w.breaks) for (int i = 0; i < blast.size; i++) if (!g.until.containsKey(blast.place[i]) && !g.heard.contains(blast.place[i])) blocks.add(BlockPos.of(blast.place[i]));
         allowed(level, w, blocks);
         List<? extends Entity> bodies = w.bodies != null && at.equals(w.at) ? w.bodies : Bodies.round(level, w.x(), at, Wave.FURTHEST, w.order != null, BlockWriter.of(level, w.cause));
         if (w.order != null) bodies = told(level, w, blocks, bodies);
@@ -589,6 +595,7 @@ public final class Blasts {
                 blast.free();
                 if (c.crafts != null) c.crafts.go(level, w);
                 if (!other) for (BlockPos p : blocks) g.take(p.asLong(), level.getGameTime() + Going.TICKS);
+                if (other) for (BlockPos p : blocks) g.heard.add(p.asLong());
                 if (other) breaks.add(() -> {
                     w.order.then.accept(Detonation.Answer.WENT_OFF);
                     g.bursts.add(w, w.at, blast, c.left, w.order.gone);
