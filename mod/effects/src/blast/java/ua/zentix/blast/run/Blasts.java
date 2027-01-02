@@ -694,14 +694,14 @@ public final class Blasts {
             double deep = Water.depth(cells, at.x, at.y, at.z);
             int floor = y;
             while (y - floor < LOOKS && Water.in(cells, at.x, floor - .5, at.z)) floor--;
-            return new Shown.Seen((float) kg, (float) -deep, (float) (deep + at.y - floor), 0, window.at(x, y, z), 1, 1);
+            return new Shown.Seen((float) kg, (float) -deep, (float) (deep + at.y - floor), 0, window.at(x, y, z), 1);
         }
         for (int k = 0; k < LOOKS; k++) {
             Stuff s = cells.at(x, y - k, z);
             // over water it dries the air like anywhere, but throws no dust
-            if (s.solid() || Water.in(cells, at.x, y - k + .5, at.z)) return new Shown.Seen((float) kg, (float) Math.max(0, at.y - (y - k + 1)), 0, 0, window.at(x, y - k, z), 1, 1);
+            if (s.solid() || Water.in(cells, at.x, y - k + .5, at.z)) return new Shown.Seen((float) kg, (float) Math.max(0, at.y - (y - k + 1)), 0, 0, window.at(x, y - k, z), 1);
         }
-        return new Shown.Seen((float) kg, LOOKS, 0, 0, Blocks.AIR.defaultBlockState(), 1, 1);
+        return new Shown.Seen((float) kg, LOOKS, 0, 0, Blocks.AIR.defaultBlockState(), 1);
     }
 
     /**

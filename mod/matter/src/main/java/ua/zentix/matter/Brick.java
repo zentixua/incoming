@@ -40,8 +40,40 @@ final class Brick {
     java.nio.ByteBuffer cells;
     /** A shut face has air on both sides, or some cell's air is apart: the picture has walls to ask about. */
     boolean walls;
-    /** Some air has a shut face over it, as in every room and under rubble: it may have no way out. Bare ground has none. */
+    /** Some air in it has a shut face over it in the brick itself, as in every room and under rubble: it may have no way out. Bare ground has none. */
     boolean under;
+    /** The same wherever that face is: the floor of a hall has its ceiling in a brick higher up ({@link #covered}). This is what the shaders are told. */
+    boolean roofed;
+    /** By column, x and z * 16: how many cells up the highest shut face lies, its top's included, 0: there is none; and whether its top cell has air and an open face over it. */
+    private final byte[] lids = new byte[256]; private final boolean[] goesOn = new boolean[256];
+    /** Reads them; {@code of} as {@link #air}. Returns whether they are others than before. */
+    boolean lids(java.nio.ByteBuffer of) {
+        boolean other = false;
+        for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            int at = 4 * (x + 1 + 18 * 18 * (z + 1)), y = 16; while (y > 0 && of.get(at + 4 * 18 * (y + 1) + 1) != 0) y--;
+            boolean on = y < 16 && of.get(at + 4 * 18 * 16 + 3) != 0; int k = x + 16 * z; other |= lids[k] != y || goesOn[k] != on; lids[k] = (byte) y; goesOn[k] = on;
+        }
+        lidded = false; for (byte l : lids) lidded |= l > 0;
+        return other;
+    }
+    /** Some column has a shut face; the columns with one over the brick's top, as {@link #above} of the pass {@link #seen} found them, and whether there are any. */
+    private boolean lidded, overAny; private final boolean[] over = new boolean[256]; private int seen;
+    /** Whether some air in it has a shut face over it, here or higher up: in the bricks of its level that stand on it, and where these end in the coarser ones. {@code pass}: another number each time the bricks or their blocks may have changed. */
+    boolean covered(int pass) {
+        if (under) return true; above(pass); if (!overAny) return false;
+        for (int k = 0; k < 256; k++) if (over[k] && goesOn[k]) return true;
+        return false;
+    }
+    /** Each brick asks only the one on it, or its parent where its level ends, and does so once a pass: in the open that is one look. */
+    private void above(int pass) {
+        if (seen == pass) return; seen = pass; overAny = false; Brick on = near[16], from = on != null ? on : parent;
+        if (from != null) from.above(pass); if (from == null || !from.lidded && !from.overAny) return;      // what over says counts only with overAny
+        int top = on != null ? 0 : MatterGrid.ratioUp(level) == 2 ? 8 + 8 * (octant >> 1 & 1) : 16;      // of the cells it asks
+        for (int k = 0; k < 256; k++) {
+            int c = on != null ? k : ((k & 15) >> 1) + 8 * (octant & 1) + 16 * ((k >> 5) + 8 * (octant >> 2));
+            over[k] = from.lids[c] > top || from.overAny && from.over[c]; overAny |= over[k];
+        }
+    }
     /** Soon after a violent source, when blocks in it changed and it was not told yet ({@link MatterBlocks#heard}). Its pressure is that of the ground of before, and finer cells begin from the level over it. */
     boolean unheard;
     /** A moving body is drawn into it ({@link Bodies}). */
@@ -93,7 +125,7 @@ final class Brick {
      */
     int turned(boolean hurried) { return Math.clamp(grain + (smooth <= 0 || kids > 0 ? -4 : hurried || idle > 0 ? 4 : 1), 0, PARENT); }
 
-    int flags() { return (walls ? 1 : 0) | (body ? 2 : 0) | (under ? 4 : 0) | (unheard ? 8 : 0); }
+    int flags() { return (walls ? 1 : 0) | (body ? 2 : 0) | (roofed ? 4 : 0) | (unheard ? 8 : 0); }
 
     void write(int[] out, int at, int bx, int by, int bz) {
         Arrays.fill(out, at, at + MatterGrid.WORDS, 0);
