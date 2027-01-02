@@ -1,33 +1,35 @@
 #!/usr/bin/env bash
 # Films of the trial of the new law of bursts (lab/Burst): one house, one TNT, the same view; today's way, the new law with its wait, the new law said ahead.
-#   tools/burst_films.sh <inside|wall|post> <1|4|19> [--fps 60] [--seconds 20] [brick] [first]
+#   tools/burst_films.sh <inside|wall|post> <1|4|8|19> [--fps 60] [--seconds 20] [--time night] [brick] [first] [twice]
 # The sandbox must run: tools/sandbox.sh start gpu --exact --size 1920x1080. Seconds are from the lit fuse, which burns four; the wait of the new law is in its film, uncut:
 # that of a game's later bursts of the same weight, with `first` the longer one of the first, for which the law also works out the charge on bare ground.
+# twice: when all lies still another charge is lit in the same place; give it --seconds 45. Under a shader pack: tools/sandbox.sh start shaders --exact --size 1920x1080.
 # Out, in mod/run/sandbox/fx/out, with sound: burst-<place>-<kg>-<today|law|ahead>.mp4, and the three beside each other with the sound of the first: burst-<place>-<kg>.mp4.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # sandbox.sh finds its tree by $0
 [ "$0" = "$PWD/tools/burst_films.sh" ] || exec "$PWD/tools/burst_films.sh" "$@"
 place=${1:?place} kg=${2:?kilograms}; shift 2
-fps=60 seconds=20 more=
+fps=60 seconds=20 more= time=day
 while [ $# -gt 0 ]; do
   case "$1" in
     --fps) fps=$2; shift 2 ;;
     --seconds) seconds=$2; shift 2 ;;
-    brick|first) more+=" $1"; shift ;;
+    --time) time=$2; shift 2 ;;
+    brick|first|twice) more+=" $1"; shift ;;
     *) echo "unknown: $1" >&2; exit 2 ;;
   esac
 done
 source "$PWD/tools/sandbox.sh"
 set +u
 running || { echo "the sandbox is not running: tools/sandbox.sh start gpu --exact --size 1920x1080" >&2; exit 1; }
-out=$FX/out name=burst-$place-$kg${more// /-}
+out=$FX/out name=burst-$place-$kg${more// /-}; [ "$time" = day ] || name+=-$time
 fx() { ask_game "$FX" "$1" "${FX_LIMIT:-7200}" "fx "; }
 # the second of the take's burst after the lit fuse, from the log
-burst() { grep -o 'BURST .*: goes off [0-9.]* s' "$RUN/logs/latest.log" | tail -n 1 | grep -o '[0-9.]* s$' | cut -d' ' -f1; }
+burst() { grep -o 'BURST .*: goes off [0-9.]* s' "$RUN/logs/latest.log" | grep -v ' again' | tail -n 1 | grep -o '[0-9.]* s$' | cut -d' ' -f1; }
 for way in today law ahead; do
   take=$name-$way
-  for c in clear 'time day' 'overlay off' "film $take $fps 0 $seconds" "burst $place $kg $way$more"; do fx "$c"; done
+  for c in clear "time $time" 'overlay off' "film $take $fps 0 $seconds" "burst $place $kg $way$more"; do fx "$c"; done
   seen=$(burst)
   # a film goes slower than the clock, so its sound is a take of its own, of the same burst at the world's pace (as tools/sandbox.sh clip has it)
   lines=$(wc -l < "$RUN/logs/latest.log")

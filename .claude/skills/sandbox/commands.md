@@ -19,8 +19,8 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   (`ClientHooks.blast`): game look and sound without server crater/fire/debris, ground intact, repeatable. Height above
   grass gives an airborne point; `house <height> [half-width]` a roof impact with solid stone brick beneath; `house 0`
   removes it. Charge comes from the weapon spec (`BlastSource`); a B-2 bomb cannot detonate without the server.
-- `burst <inside|wall|post> <kg> <today|law|ahead> [brick] [changed] [first] [heard] [cam]`: the trial of the new law of bursts on a house of 854 blocks, always from the same eye; time from the lit
-  fuse, which burns 4 s. `law`: the law is asked when the fuse is out, `ahead`: when it is lit; `changed`: somebody takes a block out at 2 s; `first`: with the longer wait of the first burst of a weight; `heard`: a take of the sound alone. All three in one go: `tools/burst_films.sh`.
+- `burst <inside|wall|post> <kg> <today|law|ahead> [brick] [changed] [first] [twice] [heard] [cam]`: the trial of the new law of bursts on a house of 854 blocks, always from the same eye; time from the lit
+  fuse, which burns 4 s. `law`: the law is asked when the fuse is out, `ahead`: when it is lit; `changed`: somebody takes a block out at 2 s; `first`: with the longer wait of the first burst of a weight; `twice`: when all lies still another charge is lit in the same place; `heard`: a take of the sound alone. All three in one go: `tools/burst_films.sh`.
 - `lab <scene> [cam]`: a scene of the libraries' lab (`LabScene.ALL`: `together`, `together-brick`, `blast-house`, `fire`, …) at a
   new place, from the scene's own eye (`cam`: the sandbox camera): the libraries' look loop with hot swap, sound and the card.
 - `raid [count] [radius] [seconds-between] [weapon] [water]`: that many packets (default 16 Shaheds over 45 s within

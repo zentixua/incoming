@@ -1,5 +1,6 @@
 package ua.zentix.lab;
 
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -27,7 +28,7 @@ public final class BurstGameTests {
     @GameTest(template = "pad", batch = "burst_ahead", timeoutTicks = 4000)
     public static void burstSaidAhead(GameTestHelper test) {
         Burst[] b = new Burst[3];
-        for (int i = 0; i < 3; i++) b[i] = begin(test, 8 + i, new Burst.Take(Burst.Place.INSIDE, 4, i == 2 ? Burst.Way.LAW : Burst.Way.AHEAD, false, i == 1, false));
+        for (int i = 0; i < 3; i++) b[i] = begin(test, 8 + i, new Burst.Take(Burst.Place.INSIDE, 4, i == 2 ? Burst.Way.LAW : Burst.Way.AHEAD, i == 1 ? Set.of("changed") : Set.of()));
         test.succeedWhen(() -> {
             test.assertTrue(b[0].over() && b[1].over() && b[2].over(), "still at work");
             test.assertTrue(b[0].burst == 4 && b[0].lost() == 507, "said ahead: at " + b[0].burst + " s, " + b[0].lost());
@@ -36,13 +37,31 @@ public final class BurstGameTests {
         });
     }
 
-    /** What all nine pairs cost and take, one after another: today's way, then the law, each on a house of its own. In the log. */
+    /** A second charge where the first has gone off, when all lies still: the law takes the ruin and its rubble as it finds them, and nothing else goes. It may take nothing: an opened room keeps no gas. */
+    @GameTest(template = "pad", batch = "burst_twice", timeoutTicks = 8000)
+    public static void burstTwiceInOneHouse(GameTestHelper test) {
+        Burst.Take[] takes = {new Burst.Take(Burst.Place.INSIDE, 1, Burst.Way.LAW, Set.of("twice")), new Burst.Take(Burst.Place.INSIDE, 4, Burst.Way.LAW, Set.of("twice")),
+                new Burst.Take(Burst.Place.WALL, 4, Burst.Way.AHEAD, Set.of("twice")), new Burst.Take(Burst.Place.INSIDE, 4, Burst.Way.LAW, Set.of("twice", "brick"))};
+        Burst[] b = new Burst[takes.length];
+        for (int i = 0; i < b.length; i++) {
+            BlockPos at = land(test, 80 + i);
+            Burst.build(test.getLevel(), at, takes[i]);
+            b[i] = Burst.light(test.getLevel(), at, takes[i]);
+        }
+        test.succeedWhen(() -> {
+            for (Burst a : b) test.assertTrue(a.then != null && a.then.over(), "still at work");
+            for (int i = 0; i < b.length; i++) for (Burst a : new Burst[]{b[i], b[i].then})
+                test.assertTrue(a.asNamed() && a.allEnd() && a.hanging == 0, takes[i] + (a == b[i] ? "" : ", the second") + ": " + a.lost() + " gone, " + a.answer().gone().size() + " named, " + a.fates() + ", " + a.hanging + " hang");
+        });
+    }
+
+    /** What all pairs cost and take, one after another: today's way, then the law, each on a house of its own. In the log. */
     @GameTest(template = "pad", batch = "burst_numbers", timeoutTicks = 40000)
     public static void burstNumbers(GameTestHelper test) {
         var s = test.startSequence();
         int i = 0;
         for (Burst.Place place : Burst.Place.values()) for (double kg : KG) for (Burst.Way way : new Burst.Way[]{Burst.Way.TODAY, Burst.Way.LAW}) {
-            Burst.Take take = new Burst.Take(place, kg, way, false, false, false);
+            Burst.Take take = new Burst.Take(place, kg, way, Set.of());
             int at = 40 + i++;
             Burst[] b = new Burst[1];
             java.util.concurrent.CompletableFuture<?>[] ready = new java.util.concurrent.CompletableFuture<?>[1];
@@ -60,12 +79,12 @@ public final class BurstGameTests {
     }
 
     private static Burst begin(GameTestHelper test, int i, Burst.Take take) {
-        BlockPos at = land(test, i + 4 * take.way().ordinal() + 16 * (take.brick() ? 1 : 0));
+        BlockPos at = land(test, i + 4 * take.way().ordinal() + 16 * (take.has("brick") ? 1 : 0));
         Burst.build(test.getLevel(), at, take);
         return Burst.light(test.getLevel(), at, take);
     }
 
-    private static final java.util.Set<Integer> MADE = new java.util.HashSet<>();
+    private static final Set<Integer> MADE = new java.util.HashSet<>();
 
     /** Flat land of its own, far from every other test's. */
     private static BlockPos land(GameTestHelper test, int number) {
@@ -83,7 +102,7 @@ public final class BurstGameTests {
 
     private static void counts(GameTestHelper test, boolean brick, int all, int... lost) {
         Burst[] b = new Burst[KG.length];
-        for (int i = 0; i < KG.length; i++) b[i] = begin(test, i, new Burst.Take(Burst.Place.INSIDE, KG[i], Burst.Way.LAW, brick, false, false));
+        for (int i = 0; i < KG.length; i++) b[i] = begin(test, i, new Burst.Take(Burst.Place.INSIDE, KG[i], Burst.Way.LAW, brick ? Set.of("brick") : Set.of()));
         test.succeedWhen(() -> {
             for (int i = 0; i < KG.length; i++) {
                 test.assertTrue(b[i].over(), "still at work");
