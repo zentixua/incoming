@@ -141,7 +141,7 @@ public interface MatterBlocks {
         return sum;
     }
 
-    /** Whether a way from a place is out: it goes on for {@code far} m, or comes under the open sky within {@link #HALL}, as through a gate with a hill behind it. */
+    /** Whether a way from a place is out: it goes on for {@code far} m, or is under the open sky {@link #HALL} on, as through a gate with a hill behind it. */
     private boolean out(double x, double y, double z, double dx, double dy, double dz, double far) {
         double ex = x + HALL * dx, ey = y + HALL * dy, ez = z + HALL * dz; if (!open(x, y, z, ex, ey, ez)) return false;
         return far <= HALL || height((float) ex, (float) ez) <= ey + .5 || open(x, y, z, x + far * dx, y + far * dy, z + far * dz);

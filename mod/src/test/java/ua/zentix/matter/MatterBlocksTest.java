@@ -137,6 +137,13 @@ class MatterBlocksTest {
         assertEquals(0, Release.indoors(fire, house, .5, 0, .5, 0, .05, 0)); assertEquals(1.5, fire.getFirst().amounts().gas());
     }
 
+    /** The card is told what stands in the open, what bursts under a roof and what burns on there: only the last has a hottest air ({@code src_m.csh}). */
+    @Test
+    void theCardKnowsAFireUnderARoof() {
+        Release r = ball(0, 1, 0); int at = Release.CLEAR - 4; Release[] all = {r, r.aged(), r.roof().aged(1), r.roof().aged()}; float[] says = {0, 0, 1, 2};
+        for (int i = 0; i < all.length; i++) { ByteBuffer b = ByteBuffer.allocate(Release.BYTES); all[i].write(b, 1); assertEquals(says[i], b.getFloat(at), "release " + i); }
+    }
+
     private static Release.Room fire(int walls) { return new Release.Room(walls, MatterBlocks.HALL, true, false, Float.POSITIVE_INFINITY); }
 
     /** One door lets out as much however many fires burn behind it: each counted it as its own, and a burning house blew through it at 400 m/s. Who stands behind a wall has a way of its own. */

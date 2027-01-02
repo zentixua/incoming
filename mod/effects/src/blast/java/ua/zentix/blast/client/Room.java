@@ -3,6 +3,7 @@ package ua.zentix.blast.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -56,7 +57,9 @@ public final class Room {
     public void tick(ClientLevel level, Vec3 at, double reach) {
         before = now;
         Vec3 middle = middle(level, at), eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        Walls walls = of(way(level, middle), MatterBlocks.INSIDE, far);
+        Walls walls = of(way(level, middle, true), MatterBlocks.INSIDE, MatterBlocks.HALL);
+        // farther off only what is no tree holds a ball: a wood round a great one is not its cave
+        if (walls.box == null && far > MatterBlocks.HALL) walls = of(way(level, middle, false), MatterBlocks.INSIDE, far);
         within |= walls.hold(eye.x - middle.x, eye.y - middle.y, eye.z - middle.z)
                 || walls.box != null && covered(level, eye, middle) && hit(level, eye, middle).getType() == HitResult.Type.MISS;
         // the ball stands at the burst: one under the ceiling has less over it than the middle has
@@ -134,7 +137,7 @@ public final class Room {
 
     /** Whether a burst at {@code at} is shut in on all sides, without a window. */
     public static boolean closed(ClientLevel level, Vec3 at) {
-        return of(way(level, middle(level, at)), MatterBlocks.WAYS, MatterBlocks.HALL).box != null;
+        return of(way(level, middle(level, at), true), MatterBlocks.WAYS, MatterBlocks.HALL).box != null;
     }
 
     private static BlockHitResult hit(ClientLevel level, Vec3 from, Vec3 to) {
@@ -153,12 +156,12 @@ public final class Room {
         return free(level, at, 2 * OVER).lerp(free(level, at, -2 * OVER), .5);
     }
 
-    private static Way way(ClientLevel level, Vec3 from) {
+    private static Way way(ClientLevel level, Vec3 from, boolean leaves) {
         return (x, y, z, dx, dy, dz) -> {
             Vec3 at = from.add(x, y, z);
             BlockHitResult hit = hit(level, at, at.add(dx, dy, dz));
             // a burst that sits in the block it hit knows no room
-            return hit.getType() == HitResult.Type.MISS || hit.isInside() ? Double.POSITIVE_INFINITY : hit.getLocation().distanceTo(at);
+            return hit.getType() == HitResult.Type.MISS || hit.isInside() || !leaves && level.getBlockState(hit.getBlockPos()).is(BlockTags.LEAVES) ? Double.POSITIVE_INFINITY : hit.getLocation().distanceTo(at);
         };
     }
 
