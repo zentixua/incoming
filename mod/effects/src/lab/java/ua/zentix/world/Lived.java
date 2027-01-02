@@ -103,7 +103,7 @@ public final class Lived {
     private final long[] came = new long[4];
     private final Plot[] goal = new Plot[4];
     private final Map<ServerLevel, Integer> since = new java.util.HashMap<>();
-    private int total, tick, token = 1, life, ends, strikes;
+    private int total, tick, token = 1, life, ends, strikes, raids;
     private boolean cuts;
     private long began, longest, longestGoing, spent, going;
 
@@ -286,6 +286,7 @@ public final class Lived {
             return;
         }
         int n = since.merge(l, 1, Integer::sum);
+        if (RAID > 0 && n % 400 == 0 && WorldLaws.of(l) != null) Base.LOG.info("LIVED raid goes on for {} ticks in {}: {} ticks behind, {} steps", n, l.dimension().location().getPath(), WorldLaws.of(l).engine.behind(), WorldLaws.of(l).engine.steps);
         if (n % 6000 == 0) {
             String doing = WorldLaws.of(l).engine.doing();
             Base.LOG.warn("LIVED stuck: {} has been under way for {} ticks: {}", l.dimension().location(), n, doing.substring(0, Math.min(2500, doing.length())));
@@ -400,7 +401,7 @@ public final class Lived {
                 note();
                 strikes++;
                 int in = chance.nextInt(3) == 0 ? chance.nextInt(100) : 1;
-                if (RAID > 0 && chance.nextInt(8) == 0) {
+                if (RAID > 0 && (raids++ == 0 || chance.nextInt(8) == 0)) {
                     p.raid = true;
                     note();
                     int side = (int) Math.ceil(Math.cbrt(RAID));

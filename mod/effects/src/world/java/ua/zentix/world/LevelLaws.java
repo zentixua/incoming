@@ -629,7 +629,7 @@ final class LevelLaws implements Keeper {
     /** For the measurement: how much is kept of everything that could grow. */
     String holds() {
         return "unsaved=" + journal.unsaved.chunks().size() + " disk=" + onDisk.size() + "/" + things.copies() + " way=" + onWay.size() + " flown=" + flown.size() + " deeds=" + deeds.size() + " owed=" + engine.owed().size() + " rubble=" + rubble.size()
-                + " record=" + journal.recorded + " logged=" + journal.logged;
+                + " behind=" + engine.behind() + " steps=" + engine.steps + " record=" + journal.recorded + " logged=" + journal.logged;
     }
 
     /** The server has saved and closed its worlds: all that runs is kept whole and goes on at the next start. */
