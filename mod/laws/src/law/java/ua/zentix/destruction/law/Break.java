@@ -123,8 +123,19 @@ public final class Break {
         return ask(cells, x, y, z, peak, impulse, 0, 0, 0, true, way);
     }
 
+    /** The same for what stays as strong for so many seconds and then is over, as a gust does; a burst's push falls from the first moment on. */
+    static long stays(Cells cells, int x, int y, int z, double pa, double seconds, int way) {
+        if (cells.at(x, y, z).form() == Form.VOID) return pack(false, 0, 1, 1, 0);
+        return ask(cells, x, y, z, pa, -pa * seconds, 0, 0, 0, true, way);
+    }
+    /** Movement under a push that stays, against its movement under the same momentum given at once. */
+    static double flat(double p) { return p <= 1 ? 0 : 1 - 1 / p; }
+
+    /** {@code impulse} below nought: of a push that stays. */
     private static long ask(Cells cells, int x, int y, int z, double peak, double impulse, double wx, double wy, double wz, boolean gas, int way) {
         Stuff s = cells.at(x, y, z);
+        boolean flat = impulse < 0;
+        impulse = Math.abs(impulse);
         if (s.form() == Form.FIRM || !(peak > 0) || !(impulse > 0)) return pack(false, way, 1 - s.cover(), 1 - s.cover(), 0);
         double cos = gas ? 1 : wx * DX[way] + wy * DY[way] + wz * DZ[way];
         double p = gas ? peak : onFace(peak, cos), i = impulse * p / peak;
@@ -150,9 +161,11 @@ public final class Break {
                 b = cells.at(x + dx * layers, y + dy * layers, z + dz * layers);
             }
             if (layers == DEEP) return pack(false, way, 0, 0, 0);
+            // what is mortared bears by its arch between two holds; where it has one it holds by a tenth of that, as in the joints, and by its weight
+            boolean arches = s.turn() == 0 && !s.natural();
             double moment = strong * thick / 6, own = s.bend() * s.thickness() * s.thickness();
             // the two directions of the plate
-            double held = 0, middle = 1, span = 0, drain = SPAN;
+            double stays = 0, held = 0, middle = 1, span = 0, drain = SPAN;
             for (int axis = 0; axis < 3; axis++) {
                 if (axis == way >> 1) continue;
                 int a = reach(cells, x, y, z, axis * 2, way, layers, s, own), b = reach(cells, x, y, z, axis * 2 + 1, way, layers, s, own);
@@ -161,27 +174,47 @@ public final class Break {
                 if (a < 0 && b < 0) continue;
                 double l = Math.abs(a) + Math.abs(b) - 1;
                 if (a > 0 && b > 0) {
-                    held += 16 / (l * l);
+                    // an arch needs abutments that do not give: between floors of wood the wall is no arch, and bends as what is mortared does, held down by half its height
+                    boolean gives = arches && (wood(cells, x, y, z, axis * 2, a, way, layers) || wood(cells, x, y, z, axis * 2 + 1, b, way, layers));
+                    held += (gives ? 16 * .1 : 16) / (l * l);
+                    if (gives && axis == 1) stays += 2 * mass * 9.81 * thick / l;
                     double u = (a - .5) / l;
                     middle *= 4 * u * (1 - u);
                 } else {
-                    held += 2 / (l * l);
+                    held += (arches ? 2 * .1 : 2) / (l * l);
                     middle *= ((a > 0 ? a : b) - .5) / l;
+                    if (arches && axis == 1 && b > 0) stays = mass * 9.81 * thick / l;
                 }
                 span = span == 0 ? l : Math.min(span, l);
+            }
+            // what sticks out beyond the strip that is held, as the end of a roof beyond its gable, hangs on that strip: the nearest and shortest of them
+            if (held == 0 && layers == 1) for (int d = 0; d < 6; d++) {
+                if (d >> 1 == way >> 1) continue;
+                int across = 3 - (d >> 1) - (way >> 1);
+                for (int k = 1; k <= DEEP && cells.at(x + DX[d] * k, y + DY[d] * k, z + DZ[d] * k).plate(); k++) {
+                    int cx = x + DX[d] * k, cy = y + DY[d] * k, cz = z + DZ[d] * k;
+                    if (reach(cells, cx, cy, cz, across * 2, way, 1, s, own) <= 0 || reach(cells, cx, cy, cz, across * 2 + 1, way, 1, s, own) <= 0) continue;
+                    double l = k + Math.abs(reach(cells, x, y, z, d ^ 1, way, 1, s, own)) - 1, h = (arches ? 2 * .1 : 2) / (l * l), m = (k - .5) / l;
+                    if (held == 0 || h / m > held / middle || h / m == held / middle && l < span) {
+                        held = h;
+                        middle = m;
+                        span = l;
+                    }
+                    break;
+                }
             }
             limit = Math.max(thick / 2, s.turn() * Math.max(1, span) / 2);
             // a pulse still pressing when the plate gives takes it whole; a shorter one is over and only its middle has gone
             double whole = clamp(2 * i / p / Math.sqrt(2 * limit * mass / p) / 2 - 1);
             middle += (1 - middle) * whole;
             // held by nothing in its own plane: only its weight keeps it
-            resist = held == 0 ? 500 + mass * 9.81 * .6 : moment * held / Math.max(.25, middle) * weak;
+            resist = held == 0 ? 500 + mass * 9.81 * .6 : (moment * held + stays) / Math.max(.25, middle) * weak;
             if (!gas && drain < SPAN && p > peak) {
                 double lasts = 2 * i / p, drains = 3 * (drain - .5) / (SOUND * Math.sqrt(1 + 6 * peak / (7 * P0)));
                 i = impulse + (i - impulse) * Math.min(1, drains / lasts);
             }
         }
-        double was = Math.min(.98, clamp(cells.strain(x, y, z))), moved = i * i * pulse(p / resist), needed = 2 * MOVING * mass * resist * limit * (1 - was);
+        double was = Math.min(.98, clamp(cells.strain(x, y, z))), moved = i * i * (flat ? flat(p / resist) : pulse(p / resist)), needed = 2 * MOVING * mass * resist * limit * (1 - was);
         if (moved < needed) return pack(false, way, 1 - s.cover(), 1 - s.cover(), needed > 0 ? was + (1 - was) * moved / needed : 0);
         double speed = Math.min(FASTEST, Math.sqrt(moved - needed) / mass);
         double until = Math.sqrt(2 * s.opens() * mass / p) / (2 * i / p), leak = RUBBLE_LEAK * (1 - Math.sqrt(needed / moved));
@@ -221,15 +254,43 @@ public final class Break {
         return 0;
     }
 
-    /** Blocks along {@code d} to what holds the plate; negative: to its free edge. */
+    /** Whether what holds the plate so far along {@code d} is wood alone. */
+    private static boolean wood(Cells cells, int x, int y, int z, int d, int k, int way, int layers) {
+        int cx = x + DX[d] * k, cy = y + DY[d] * k, cz = z + DZ[d] * k, nx = DX[way], ny = DY[way], nz = DZ[way];
+        Stuff c = cells.at(cx, cy, cz), p = cells.at(cx - nx, cy - ny, cz - nz), q = cells.at(cx + nx * layers, cy + ny * layers, cz + nz * layers);
+        if (c.form() == Form.FIRM || c.natural() || !p.plate() && !q.plate()) return false;
+        return (!p.plate() || p.cut() == Cut.POOR) && (!q.plate() || q.cut() == Cut.POOR);
+    }
+
+    /**
+     * Blocks along {@code d} to what holds the plate; negative: to its free edge. Where the next block lies one higher or lower and touches by its edge the plate goes on there, as a roof of steps does; where it is folded, at the eaves or the ridge (three in a line, then a step; or a step, then three in a line), the fold holds it.
+     */
     private static int reach(Cells cells, int x, int y, int z, int d, int way, int layers, Stuff s, double own) {
-        int nx = DX[way], ny = DY[way], nz = DZ[way];
+        int nx = DX[way], ny = DY[way], nz = DZ[way], up = 0, slope = 0, line = 0;
+        while (line < 2 && cells.at(x - DX[d] * (line + 1), y - DY[d] * (line + 1), z - DZ[d] * (line + 1)).plate()) line++;
         for (int k = 1; k <= SPAN; k++) {
-            int cx = x + DX[d] * k, cy = y + DY[d] * k, cz = z + DZ[d] * k;
+            int cx = x + DX[d] * k + nx * up, cy = y + DY[d] * k + ny * up, cz = z + DZ[d] * k + nz * up;
             Stuff c = cells.at(cx, cy, cz);
             if (c.form() == Form.FIRM) return k;
             // what is built stands in the ground, however soft it is
             if (c.natural() && !s.natural() && (cells.at(cx - nx, cy - ny, cz - nz).solid() || cells.at(cx + nx, cy + ny, cz + nz).solid())) return k;
+            if (layers == 1) {
+                if (c.plate()) { if (++line >= 2 && slope != 0) return k; }
+                else {
+                    boolean on = cells.at(cx + nx, cy + ny, cz + nz).plate(), back = cells.at(cx - nx, cy - ny, cz - nz).plate();
+                    if (on == back || slope == (on ? -1 : 1)) {
+                        // over the ridge the other slope goes down again and leans against this one
+                        if (on && back || slope != 0 && (on || back || cells.at(cx - 2 * DX[d] + slope * nx, cy - 2 * DY[d] + slope * ny, cz - 2 * DZ[d] + slope * nz).plate())) return k;
+                    } else {
+                        if (line >= 2) return k;
+                        line = 0;
+                        slope = on ? 1 : -1;
+                        up += slope;
+                        cx += slope * nx; cy += slope * ny; cz += slope * nz;
+                        c = cells.at(cx, cy, cz);
+                    }
+                }
+            }
             if (!c.plate() || c.bend() * c.thickness() * c.thickness() < own * .1) return -k;
             if (cells.at(cx - nx, cy - ny, cz - nz).plate() || cells.at(cx + nx * layers, cy + ny * layers, cz + nz * layers).plate()) return k;
         }

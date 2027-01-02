@@ -35,17 +35,19 @@ final class Stand {
     private static final double BOTH = 1.3;
     private static final double G = 9.81;
     /** Prints what each foot bears of a push from the side. */
+    private double lacks;
     private static final boolean LIMITS = Boolean.getBoolean("limits");
     private static final int FAR = Integer.MAX_VALUE / 4;
 
     final int n;
     final int[] x, y, z;
     final Stuff[] stuff;
-    private Cells cells;
-    private final int x0, y0, z0, w, h, d;
-    private final int[] grid;
-    private final int dx = 1, dz, dy;
-    private final int[] cell;
+    Cells cells;
+    final int x0, y0, z0, w, h, d;
+    final int[] grid;
+    private final int dx = 1;
+    final int dz, dy;
+    final int[] cell;
     boolean[] here;
     /** Fell by itself, not by the event: it is rubble. */
     boolean[] fell;
@@ -95,7 +97,7 @@ final class Stand {
         stuff = new Stuff[n];
         here = new boolean[n];
         fell = new boolean[n];
-        beside = new byte[n]; based = new boolean[n]; rests = new boolean[n]; held = new boolean[n]; slight = new boolean[n]; loose = new boolean[n]; crown = new boolean[n]; anchor = new boolean[n];
+        placed = new boolean[n]; beside = new byte[n]; based = new boolean[n]; rests = new boolean[n]; held = new boolean[n]; slight = new boolean[n]; loose = new boolean[n]; crown = new boolean[n]; anchor = new boolean[n];
         kg = new int[n]; cm = new int[n]; pull = new int[n]; crush = new int[n]; load = new double[n]; hung = new int[n];
         edges = new short[n];
         for (int i = 0; i < n; i++) {
@@ -142,6 +144,9 @@ final class Stand {
         int many = 0;
         for (int i = 0; i < n; i++) if (earth[i]) line[many++] = i;
         for (int k = 0; k < many; k++) for (int o = 0; o < 4; o++) { int j = grid[cell[line[k]] + side(o)]; if (j >= 0 && !earth[j] && stuff[j].natural() && stuff[j].name().equals(stuff[line[k]].name())) { earth[j] = true; line[many++] = j; } }
+        stood[4] = ways(4);
+        // what stands and no way leads to, a roof that touches a door along one edge, is held by its place
+        for (int i = 0; i < n; i++) placed[i] = stood[4][i] >= FAR;
         for (int k = 0; k < 5; k++) stood[k] = ways(k);
         spanned = new boolean[n];
         for (int i = 0; i < n; i++) spanned[i] = spans(stood, i);
@@ -263,6 +268,15 @@ final class Stand {
     /** This block and the one on it are one piece of a wall, and not a wall on its ground. */
     private boolean grown(int c) { return c >= 0 && plate(grid[c]) && plate(grid[c + dy]) && !rests[grid[c + dy]]; }
 
+    /**
+     * What stands on land is held by it with what a footing weighs, or what its own joint bears if that is less: 6 kN a metre, a strip of concrete 0.4 by 0.6 m under each wall (est.; anything from 4 to 9 gives the same ruins of a cottage). In cm of stuff times kPa.
+     * For a house of boards it is as much as its weight, for one of stone nothing beside it. The same whether the land was listed or not.
+     */
+    private static final long FOOTING = 600;
+
+    /** What stands at a place of the grid and was not listed. */
+    boolean outside(int c, int gx, int gy, int gz) { return cells.at(gx + x0, gy + y0, gz + z0).solid(); }
+
     private boolean plate(int i) { return i >= 0 && !slight[i]; }
 
     /** What hangs in the air as it was found is held by its soil and rock, or else by every block of it. */
@@ -327,7 +341,7 @@ final class Stand {
         if (floats > 0 && all || floating == null) floating = afloat();
         // no way goes through the land: all of it is where a way begins
         boolean[] land = ground == null ? null : land();
-        for (int i = 0; i < n; i++) if (here[i] && (based[i] || held[i] || floating[i] || land != null && land[i])) put(way, all ? i : n + i, 0);
+        for (int i = 0; i < n; i++) if (here[i] && (based[i] || held[i] || floating[i] || placed[i] || land != null && land[i])) put(way, all ? i : n + i, 0);
         int no = all ? 0 : SX[from], nz = all ? 0 : SZ[from];
         for (int i = 0; i < n; i++) if (here[i] && beside[i] != 0) for (int k = 0; k < 4; k++) if ((beside[i] >> k & 1) != 0 && (all || SX[k] * no + SZ[k] * nz < 0)) { int l = step(i, k); if (l < way[i]) put(way, i, l); }
         int empty = 0;
@@ -472,7 +486,7 @@ final class Stand {
     // ---- rubble ----
 
     /** The building as built without what was under a floor and is gone: the wall is no part of the floor's thickness any more. */
-    private final Cells hollow = new Cells() {
+    final Cells hollow = new Cells() {
         @Override
         public Stuff at(int px, int py, int pz) {
             int i = Stand.this.at(px, py, pz);
@@ -536,7 +550,7 @@ final class Stand {
         for (int i = 0; i < n; i++) if (here[i]) {
             more[i] = Math.round(kg[i] * 981L * times);
             long own = (long) cm[i] * crush[i];
-            out[i] = floating != null && floating[i] ? Long.MAX_VALUE / 4 : Math.round(((based[i] ? 1000 * own : 0) + (held[i] ? 100 * own : 0) + leans(i, own)) * spare[i]);
+            out[i] = placed[i] || floating != null && floating[i] ? Long.MAX_VALUE / 4 : Math.round(((based[i] ? 1000 * own : 0) + (held[i] ? 100 * own : 0) + leans(i, own)) * spare[i]);
             for (int o = 0; o < 18; o++) {
                 int j = there(cell[i] + over(o));
                 if (j < 0 || o > 5 && (edges[i] >> o - 6 & 1) == 0 && (edges[j] >> BACK[o] - 6 & 1) == 0) continue;
@@ -563,7 +577,11 @@ final class Stand {
             more[i] -= g;
             more[j] += g;
         }
-        // the rest by the shortest ways there are left (Dinic 1970)
+        return rest(cap, to, more, out);
+    }
+
+    /** The greatest flow from {@code more} to {@code out}, by the shortest ways there are left (Dinic 1970). What cannot get there, with all it is stuck with; null: nothing. */
+    private boolean[] rest(long[] cap, int[] to, long[] more, long[] out) {
         int[] far = new int[n], q = new int[n], at = new int[n], path = new int[n + 1];
         while (true) {
             Arrays.fill(far, -1);
@@ -604,6 +622,9 @@ final class Stand {
         return in;
     }
 
+    /** As found held by its place alone ({@link #prove}). */
+    private final boolean[] placed;
+
     /** What stands is seen to stand: where its weight, {@link #MARGIN} times over, finds no way, the faces out of that part bear what it takes. */
     private void prove() {
         if (floats > 0) floating = afloat();
@@ -634,6 +655,8 @@ final class Stand {
                         bears += Math.rint((o == 5 ? 1000 * face : o == 4 ? 1000 * pulls : 100 * face) * Math.min(spare[i], spare[j]));
                     }
                 }
+                // no face of it bears anything, so no reserve makes it bear: soil under a floor with air round it. Its place holds it as it was found, as what hangs in the air
+                if (bears < 1) { for (int k = 0; k < t; k++) placed[q[k]] = true; continue; }
                 double more = Math.min(1e6, Math.max(1.02, 1.001 * load / Math.max(1, bears)));
                 for (int k = 0; k < t; k++) {
                     int i = q[k];
@@ -750,6 +773,10 @@ final class Stand {
     static final class Push {
         final boolean alongX;
         final long[] force, blow;
+        /** What the same cause lifts each block with, in the same units; null: nothing. */
+        long[] lift;
+        /** One swing's length, s, and how many there are; 0: it stays. */
+        double swing, swings;
 
         Push(int n, boolean alongX, boolean isBlow) {
             this.alongX = alongX;
@@ -766,11 +793,12 @@ final class Stand {
     private int foot(boolean note, Push push, float[] usual, double scale, boolean noteUsual) {
         up = new int[n];
         long[] m = new long[n], mx = new long[n], mz = new long[n], f = push == null ? null : new long[n], fy = push == null ? null : new long[n], b = push == null || push.blow == null ? null : new long[n];
+        long[] v = push == null || push.lift == null ? null : new long[n], vx = v == null ? null : new long[n], vz = v == null ? null : new long[n];
         boolean[] firm = new boolean[n];
         long[] a = new long[n], ax = new long[n], az = new long[n], axx = new long[n], azz = new long[n], axz = new long[n], af = new long[n], ac = new long[n], own = new long[n];
         int[] many = new int[n], lx = new int[n], hx = new int[n], lz = new int[n], hz = new int[n], ls = new int[n], hs = new int[n], ld = new int[n], hd = new int[n], solid = new int[n];
         float[] was = new float[n], wasP = new float[n], wasU = new float[n];
-        double[] rack = push == null ? null : new double[n];
+        double[] rack = push == null ? null : new double[n], yields = rack == null ? null : new double[n];
         // what its foot does not bear, and from which height
         int c = 0;
         int[] bad = new int[16], floor = new int[16], rim = new int[16], edge = new int[16], rim2 = new int[16], edge2 = new int[16];
@@ -795,12 +823,13 @@ final class Stand {
                 m[i] = kg[i];
                 mx[i] = (long) kg[i] * (x[i] - x0);
                 mz[i] = (long) kg[i] * (z[i] - z0);
-                firm[i] = held[i] || floating != null && floating[i];
+                firm[i] = held[i] || placed[i] || floating != null && floating[i];
                 if (push != null) {
                     f[i] = push.force[i];
                     // twice the height, so that it is whole
                     fy[i] = push.force[i] * (2L * l + 1);
                     if (b != null) b[i] = push.blow[i];
+                    if (v != null) { v[i] = push.lift[i]; vx[i] = v[i] * (x[i] - x0); vz[i] = v[i] * (z[i] - z0); }
                 }
             }
             for (int q = from; q < to; q++) {
@@ -823,6 +852,7 @@ final class Stand {
                         f[r] += f[s];
                         fy[r] += fy[s];
                         if (b != null) b[r] += b[s];
+                        if (v != null) { v[r] += v[s]; vx[r] += vx[s]; vz[r] += vz[s]; }
                     }
                 }
             }
@@ -834,7 +864,7 @@ final class Stand {
                     lx[i] = lz[i] = ls[i] = ld[i] = Integer.MAX_VALUE;
                     hx[i] = hz[i] = hs[i] = hd[i] = Integer.MIN_VALUE;
                     was[i] = wasP[i] = wasU[i] = 0;
-                    if (rack != null) rack[i] = 0;
+                    if (rack != null) { rack[i] = 0; yields[i] = 1e9; }
                 }
             }
             for (int q = from; q < to; q++) if (here[order[q]] && !land[order[q]] && !slight[order[q]] && stands(order[q])) solid[find(order[q])]++;
@@ -853,8 +883,8 @@ final class Stand {
                 azz[r] += t * pz * pz;
                 axz[r] += t * px * pz;
                 own[r] += t * t * t;
-                // what only stands on the ground is not pulled back by it
-                if (!rests[i]) af[r] += t * pull[i];
+                // the ground pulls back as much as it bears pulled itself, which is little
+                if (!rests[i]) af[r] += t * pull[i]; else af[r] += Math.min(t * pull[i], FOOTING);
                 ac[r] += t * crush[i];
                 lx[r] = Math.min(lx[r], (int) px); hx[r] = Math.max(hx[r], (int) px);
                 lz[r] = Math.min(lz[r], (int) pz); hz[r] = Math.max(hz[r], (int) pz);
@@ -874,6 +904,8 @@ final class Stand {
                 int r = find(i);
                 // added up in whole newtons, in any order
                 rack[r] += Math.rint(bears(i, o, runs, (double) m[r] * G / a[r], push.alongX));
+                // how far a storey goes over before it is lost: a wall that cracks a sixtieth of its height (EN 1998-3 has some 0.5 to 1.1 % for near collapse, and this is the fall), one that bends by its turn; the least of them (est.)
+                for (int c1 = cell[i]; solidAt(c1) && stands(grid[c1]); c1 += o) yields[r] = Math.min(yields[r], 3 * (stuff[grid[c1]].turn() > 0 ? stuff[grid[c1]].turn() : DRIFT));
             }
             for (int q = from; q < to; q++) {
                 int i = order[q];
@@ -896,11 +928,26 @@ final class Stand {
                     lean = Math.max(lean, Math.abs(by) / can);
                     if (k == 0) leansX = by; else if (k == 1) leansZ = by;
                     if (push == null || (k == 0) != push.alongX || k > 1) continue;
-                    double force = f[i] * scale, arm = f[i] == 0 ? 0 : fy[i] / 2. / f[i] - l, both = by + force * arm, may = down * (both > 0 ? high : low) + glue + props(gives, high2, i, k, both, l);
+                    if (v != null) {
+                        // the air that presses on roofs or lifts them is weight more or less, at its own place
+                        long vk = k == 0 ? vx[i] : vz[i];
+                        double up = v[i] * scale;
+                        by -= scale * (vk - (double) v[i] * ak / a[i]);
+                        down = (load - up) * Math.max(0, 1 - (load - up) / strong);
+                    }
+                    double force = f[i] * scale, arm = f[i] == 0 ? 0 : fy[i] / 2. / f[i] - l, turns = (fy[i] / 2. - (double) f[i] * l) * scale, both = by + turns, may = down * (both > 0 ? high : low) + glue + props(gives, high2, i, k, both, l);
                     // the hill stands in the way, as far as it bears
                     double stiff = rack[i] + gives[2 * k + (force > 0 ? 0 : 1)][i] / 100.;
                     if (b == null) {
-                        side = Math.max(Math.abs(both) / may, Math.abs(force) / stiff);
+                        if (push.swings > 0) {
+                            double edge1 = turns > 0 ? high : low, held = glue + props(gives, high2, i, k, turns, l), tips = arm == 0 ? 1e12 : Math.max(0, (down * edge1 + held - (by * turns > 0 ? Math.abs(by) : 0)) / Math.abs(arm));
+                            double still = arm == 0 ? 1e12 : (load * Math.max(0, 1 - tight) * edge1 + held) / Math.abs(arm);
+                            double over = swung(Math.abs(force), tips, still, push, m[i]) / (edge1 / 2), fold = swung(Math.abs(force), stiff, stiff, push, m[i]) / yields[i];
+                            // it stood in the usual wind, and bears that much always
+                            side = Math.max(may <= 0 ? 1e6 : Math.abs(both) / may, Math.abs(force) / stiff) <= MARGIN * wasU[i] ? 0 : Math.max(over, fold);
+                            continue;
+                        }
+                        side = Math.max(may <= 0 ? 1e6 : Math.abs(both) / may, Math.abs(force) / stiff);
                         if (LIMITS && !note && !noteUsual) System.out.printf(java.util.Locale.ROOT, "  height %d: tips %.2f, folds %.2f, as found in the usual wind %.3f, feet %d, %.0f kN of %.0f%n", l + y0, Math.abs(both) / may, Math.abs(force) / stiff, wasU[i], many[i], force / 1e3, stiff / 1e3);
                         continue;
                     }
@@ -960,6 +1007,16 @@ final class Stand {
         int a = by > 0 ? 0 : 1, c = k == 3 ? 3 - a : 2 + a;
         double x = (high2[a][i] - 2. * l * gives[a][i]) / 200, z = (high2[c][i] - 2. * l * gives[c][i]) / 200;
         return k == 0 ? x : k == 1 ? z : (x + z) * Math.sqrt(.5);
+    }
+
+    private static final double DRIFT = 1 / 60.;
+
+    /** How far so many swings of a push bring what bears no more than so much: none of it if it bears the push. */
+    private static double swung(double force, double bears, double after, Push p, double kg) {
+        // a gust pushes as hard until it is over; then what has begun to move is braked by what bears without it, lift and all
+        if (p.swings == 1) { double more = force - bears; return more <= 0 ? 0 : (more * p.swing * p.swing + more * p.swing * more * p.swing / Math.max(1, after)) / (2 * kg); }
+        double i = force * p.swing / 2;
+        return p.swings * i * i * Break.pulse(force / Math.max(1, bears)) / (2 * kg * Math.max(1, bears));
     }
 
     private boolean beyond(int i, int rim, int edge) { int a = Math.abs(rim) == 1 ? x[i] - x0 : z[i] - z0; return rim > 0 ? a > edge : a < edge; }
@@ -1052,11 +1109,11 @@ final class Stand {
     /**
      * What a run of blocks along the push bears of it at this height, N: bent between the floors, held down by what lies on it, or shorn; and a slant in it from floor to floor bears by its length.
      *
-     * @param each weight on a centimetre of its thickness, N
+     * @param each weight on a centimetre of its stuff, N: each block of it bears by its own thickness
      */
     private double bears(int i, int o, int[][] runs, double each, boolean alongX) {
         int l = 0;
-        double t = 0, bend = 0, crushes = 0;
+        double t = 0, bend = 0, crushes = 0, shears = 0;
         int high = 1;
         for (int c = cell[i]; solidAt(c) && stands(grid[c]); c += o) {
             int j = grid[c];
@@ -1064,13 +1121,15 @@ final class Stand {
             t += cm[j];
             bend += (double) cm[j] * pull[j];
             crushes += (double) cm[j] * crush[j];
+            shears += stuff[j].turn() == 0 && !stuff[j].natural() ? Math.min(.1 * cm[j] * crush[j] * 10, 10. * cm[j] * pull[j] + .4 * each * cm[j]) : .1 * cm[j] * crush[j] * 10;
+            // mortar is shorn by what it holds and by what lies on it (EN 1996-1-1, 3.6.2: 0.4 of that)
         }
         for (int c = cell[i], k = 0; k < l; k++, c += o) high = Math.max(high, clear(c, o, l, runs[0]));
         double thick = t / l / 100, pulls = bend / t * 1000, presses = crushes / t * 1000, deep = l == 1 ? thick : l;
         double moment = pulls * (l == 1 ? thick * thick / 6 : thick * l * l / 6.) + each * t * deep / 2;
         // where a slant meets its post the block of it there hangs on the post: all that is joined in this row counts
         boolean slants = braced(cell[i], o, runs[0]);
-        return Math.max(Math.min(2 * moment / high, .1 * presses * thick * l), slants ? .7 * thick * presses : 0);
+        return Math.max(Math.min(2 * moment / high, shears), slants ? .7 * thick * presses : 0);
     }
 
     /** Blocks up and down from here until the run is joined to something much longer, a floor or the ground, or is held by a slant. */
@@ -1166,6 +1225,7 @@ final class Stand {
 
     /** Nothing as found counts as proven: each thing bears what its stuff and shape bear, from the first look on. For a world whose mod wants building judged; {@link #settle} then says what cannot stand at all. */
     void judge() {
+        Arrays.fill(placed, false);
         judged = true;
         for (int[] k : stood) Arrays.fill(k, 0);
         Arrays.fill(spanned, false);
@@ -1176,12 +1236,9 @@ final class Stand {
     }
     private boolean judged;
 
-    /** A wind of {@code pa} along {@code way} (0 +x, 1 -x, 4 +z, 5 -z) for as long as it likes. */
+    /** A wind of {@code pa} along {@code way} (0 +x, 1 -x, 4 +z, 5 -z), its strongest gust three seconds long, as the weather services and the damage scales have it. */
     void wind(double pa, int way) {
-        float[] usual = usual(way);
-        while (tip(usual, BOTH * pa, sail(way)) > 0) {
-            settle();
-        }
+        wind(pa, way == 0 ? 1 : way == 1 ? -1 : 0, way == 4 ? 1 : way == 5 ? -1 : 0, GUST);
     }
 
     private float[] usual(int way) {
@@ -1190,39 +1247,249 @@ final class Stand {
         boolean[] now = here;
         here = new boolean[n];
         Arrays.fill(here, true);
-        float[] out = usualOut = new float[n];
-        foot(false, sail(way), null, BOTH * USUAL, true);
+        float[] out = usual(push(new Gusts(this, way == 0 ? 1 : way == 1 ? -1 : 0, way == 4 ? 1 : way == 5 ? -1 : 0), way < 2));
         here = now;
         return out;
     }
+    private float[] usual(Push p) { return usual(p, USUAL / FINE); }
+    private float[] usual(Push p, double scale) { float[] out = usualOut = new float[n]; foot(false, p, null, scale, true); return out; }
 
-    /** N for each Pa: on the first block of each row the wind meets; whole numbers. */
-    private Push sail(int way) {
-        Push p = new Push(n, way < 2, false);
-        int o = way < 2 ? 1 : dz, s = (way & 1) == 0 ? 1 : -1;
-        for (int i = 0; i < n; i++) {
-            if (!here[i] || loose[i]) continue;
-            boolean first = true;
-            int k = way < 2 ? x[i] - x0 : z[i] - z0, end = way < 2 ? w : d;
-            for (int c = cell[i] - s * o, e = k - s; first && e > 0 && e < end - 1; c -= s * o, e -= s) first = there(c) < 0;
-            if (first) p.force[i] = s;
-        }
-        return p;
+    // ---- a gust ----
+
+    /** Pushes are added up in whole thousandths. */
+    private static final double FINE = 1000;
+    static final double GUST = 3;
+    /** So long as it likes, s. */
+    static final double STAYS = 1e6;
+    /** How far a tie gives before it lets go, m: a nail drawn out (est.). */
+    private static final double DRAWN = .05;
+    /** What fails within a thousandth of the same strength fails together. */
+    private static final double TOGETHER = 1.001;
+
+    /** Of the whole strength of a push, what the building has been through so far, and the last that took something. */
+    double level;
+
+    /**
+     * A gust rises, and what is the weakest gives first and is gone before the rest is asked ({@link Gusts} anew, with the hole it left): so a roof that leaves spares its walls or opens them, as it may be. Three questions at each strength,
+     * those of a burst: does a plate bend ({@link Break}), does the lift find enough weight and ties ({@link #lifted}), does a foot tip or fold. Asked again at the same strength nothing more goes, for nothing is added up over time.
+     *
+     * @param pa half the density times speed squared, of the strongest gust
+     * @param seconds how long the whole blow lasts, not how long one looks at it: what gives needs time to go, a part of a second for a wall; from there on length has no say
+     */
+    void wind(double pa, double wx, double wz, double seconds) { rise(new Gust(pa, wx, wz, seconds), judged ? 0 : Math.min(1, USUAL / pa)); }
+
+    /** A push from the side that grows to its whole strength. */
+    private abstract static class Grows {
+        /** What the building is now: asked after each loss. */
+        abstract void look();
+        /** What gives at this share of its strength; null: nothing. */
+        abstract boolean[] fails(double by);
+        double strength;
     }
 
-    /** The ground shakes along x ({@code way} 0) or z (4), there and back: every block is pushed by this share of its weight, either way. What the building's own swing adds is the caller's to count. */
+    private void rise(Grows g, double from) {
+        level = from;
+        while (true) {
+            g.look();
+            boolean[] go = g.fails(level);
+            if (go == null) {
+                if (g.fails(1) == null) { level = 1; return; }
+                double lo = level, hi = 1;
+                while (hi > lo * TOGETHER && hi > 1e-9) { double m = lo == 0 ? hi / 2 : Math.sqrt(lo * hi); if (g.fails(m) == null) lo = m; else hi = m; }
+                go = g.fails(level = hi);
+            }
+            // it is flung away: no rubble on the floor below
+            for (int i = 0; i < n; i++) if (go[i]) here[i] = false;
+            if (told != null) told.accept(level * g.strength, go);
+            settle();
+        }
+    }
+    /** For who wants to see it: after each thing a push has taken, its strength then, and the blocks. */
+    interface Told { void accept(double strength, boolean[] went); }
+    Told told;
+
+    /** The strongest gust of that length, in Pa, in which nothing more goes: below it nobody need ask again, for as many gusts as come. At most {@code most}. */
+    double bears(double most, double wx, double wz, double seconds) {
+        Gust g = new Gust(most, wx, wz, seconds);
+        g.look();
+        double lo = judged ? 0 : Math.min(1, USUAL / most), hi = 1;
+        if (g.fails(1) == null) return most;
+        if (g.fails(lo) != null) return lo * most;
+        while (hi > lo * TOGETHER) { double m = Math.sqrt(lo * hi); if (g.fails(m) == null) lo = m; else hi = m; }
+        return lo * most;
+    }
+
+    private Push push(Gusts a, boolean alongX) { Push p = new Push(n, alongX, false); p.lift = new long[n]; for (int i = 0; i < n; i++) { p.force[i] = (long) Math.rint(FINE * (alongX ? a.fx[i] : a.fz[i])); p.lift[i] = (long) Math.rint(FINE * a.fy[i]); } return p; }
+
+    private final class Gust extends Grows {
+        final double pa, wx, wz, seconds;
+        final float[] ux, uz;
+        final Gusts found;
+        Gusts now;
+        Push px, pz;
+        /** What the usual wind lifts beyond all weight and ties of ours was held by something as found: N, by block. */
+        final double[] held = new double[n];
+        Gust(double pa, double wx, double wz, double seconds) {
+            strength = pa; this.pa = pa; this.wx = wx; this.wz = wz; this.seconds = seconds;
+            boolean[] is = here;
+            here = new boolean[n];
+            Arrays.fill(here, true);
+            found = new Gusts(Stand.this, wx, wz);
+            ux = judged ? new float[n] : usual(push(found, true));
+            uz = judged ? new float[n] : usual(push(found, false));
+            for (boolean[] in; !judged && (in = lifted(found.fy, USUAL, STAYS, held)) != null; ) {
+                int c = 0;
+                for (boolean b : in) if (b) c++;
+                for (int i = 0; i < n; i++) if (in[i]) held[i] += Math.max(1, 1.01 * lacks / c);
+            }
+            here = is;
+        }
+        @Override void look() { now = new Gusts(Stand.this, wx, wz); px = push(now, true); pz = push(now, false); if (seconds < STAYS) { px.swing = pz.swing = seconds; px.swings = pz.swings = 1; } }
+
+        @Override boolean[] fails(double by) {
+            double q = by * pa;
+            boolean[] go = null;
+            for (int i = 0; i < n; i++) if (here[i] && !ground[i] && !loose[i] && !crown[i]) for (int k = 0; k < 6; k++) if (bends(i, k, q)) { if (go == null) go = new boolean[n]; go[i] = true; }
+            boolean[] up = lifted(now.fy, q, seconds, held);
+            if (up != null) { if (go == null) go = up; else for (int i = 0; i < n; i++) go[i] |= up[i]; }
+            for (Push p : new Push[]{px, pz}) {
+                int c = foot(false, p, p == px ? ux : uz, q / FINE, false);
+                if (c > 0 && go == null) go = new boolean[n];
+                for (int t = 0; t < c; t++) go[pick[t]] = true;
+            }
+            return go;
+        }
+
+        private boolean bends(int i, int k, double q) {
+            double net = now.net(i, k);
+            if (!(net > 0)) return false;
+            double p = net * q;
+            // what is pressed up has its own weight to hold it
+            if (k == 3) for (int c = cell[i], d = 0; d < Break.DEEP && there(c) >= 0 && stuff[grid[c]].solid(); c += dy, d++) p -= kg[grid[c]] * G;
+            if (p <= 0) return false;
+            if (!judged) { double was = found.net(i, k); if (was * USUAL >= net * q) return false; }
+            return Break.breaks(Break.stays(hollow, x[i], y[i], z[i], p, seconds, k ^ 1));
+        }
+    }
+
+    private long sill(int i) { return Math.min(Math.min(50L * cm[i] * crush[i], 1000L * cm[i] * pull[i]), 1000 * FOOTING); }
+
+    /**
+     * {@link #stuck} the other way up: what lifts a block more than it weighs finds its way to weight, pressing on what lies on it, pulling at what it stands on, shearing its sides; a tie bears a twentieth of what its stuff bears pressed and no
+     * more than that bears pulled: 4 kN a metre for boards, a roof held better than by two toe nails a rafter (1.52 kN each, tests on old houses, ASCE 41016(314)132) and worse than by straps (est.). Where there is not enough there is one smallest part that is held least against its lift, and that part flies.
+     */
+    private boolean[] lifted(double[] fy, double q, double seconds, double[] bonus) {
+        long[] cap = new long[18 * n], out = new long[n], more = new long[n];
+        int[] to = new int[18 * n];
+        Arrays.fill(to, -1);
+        boolean any = false;
+        for (int i = 0; i < n; i++) if (here[i]) {
+            long net = (long) Math.rint((fy[i] * q - kg[i] * G - bonus[i]) * 100);
+            if (net > 0) { more[i] = net; any = true; } else out[i] = -net;
+        }
+        if (!any) return null;
+        for (int i = 0; i < n; i++) if (here[i]) {
+            if (ground[i] || held[i] || floating != null && floating[i] || based[i] && !rests[i]) out[i] = Long.MAX_VALUE / 4; else if (based[i]) out[i] += sill(i);
+            for (int o = 0; o < 18; o++) {
+                int j = there(cell[i] + over(o));
+                if (j < 0 || o > 5 && (edges[i] >> o - 6 & 1) == 0 && (edges[j] >> BACK[o] - 6 & 1) == 0) continue;
+                to[18 * i + o] = j;
+                long face = Math.min((long) cm[i] * crush[i], (long) cm[j] * crush[j]), tie = Math.min(50 * face, 1000 * Math.min((long) cm[i] * pull[i], (long) cm[j] * pull[j]));
+                cap[18 * i + o] = o == 4 ? 1000 * face : o == 5 ? rests[i] ? sill(i) : tie : 100 * face;
+            }
+        }
+        long[] ties = cap.clone();
+        boolean[] in = rest(cap, to, more, out);
+        if (in == null) return null;
+        // what is lifted for a moment alone may not have let go yet
+        double lift = 0, kgs = 0, holds = 0;
+        for (int i = 0; i < n; i++) if (in[i]) { lift += fy[i] * q; kgs += kg[i]; holds += bonus[i]; for (int o = 0; o < 18; o++) { int j = to[18 * i + o]; if (j >= 0 && !in[j]) holds += ties[18 * i + o] / 100.; } }
+        lacks = lift - kgs * G - holds;
+        if (seconds >= STAYS) return in;
+        Push p = new Push(0, true, false);
+        p.swing = seconds; p.swings = 1;
+        return swung(lift, kgs * G + holds, kgs * G + holds, p, kgs) >= DRAWN ? in : null;
+    }
+
+    /** The ground shakes along x ({@code way} 0) or z (4), there and back: every block is pushed by this share of its weight, either way. What the building's own swing adds is {@link #SWAY}. */
     void shake(double g, int way) {
-        // the usual wind is as hard on a building from either side, or the better of the two is taken from neither
+        shake(g, way, 2, 10);
+    }
+
+    /** What a building adds by its own swing: EN 1998-1 has 2.5 times for a stiff one that stays whole, over 1.5 to 2 for one that may crack (est.; anything from 1.3 to 2 keeps every real case where it is). */
+    private static final double SWAY = 1.5;
+
+    /**
+     * The share of that by what swings slower than the ground does: what hangs together swings as one, once in 0.05 s times its height to three quarters, and past half a second it adds the less of its own the slower it is (EN 1998-1, 4.3.3.2.2 and its spectra); the
+     * ground's own push is left to it, so nobody stands the better for being ever taller. Its height is that of its weight: twice as high as its middle lies over its foot. What is no plate, as a torch or a fence, neither joins nor counts. So all up to 21 blocks high has it whole.
+     */
+    private double[] slow() {
+        double[] less = new double[n];
+        Arrays.fill(less, 1);
+        boolean[] seen = new boolean[n];
+        int[] q = new int[n], to = {1, -1, dy, -dy, dz, -dz};
+        for (int s = 0; s < n; s++) if (here[s] && !ground[s] && !slight[s] && !seen[s]) {
+            int t = 0, lo = y[s];
+            long all = 0, high = 0;
+            seen[q[t++] = s] = true;
+            for (int h = 0; h < t; h++) {
+                int i = q[h];
+                lo = Math.min(lo, y[i]);
+                all += kg[i];
+                high += (long) kg[i] * y[i];
+                for (int o : to) {
+                    int j = there(cell[i] + o);
+                    if (j >= 0 && !ground[j] && !slight[j] && !seen[j]) seen[q[t++] = j] = true;
+                }
+            }
+            double tall = 2. * (high - lo * all) / Math.max(1, all) + 1, l = Math.max(1 / SWAY, Math.min(1, .5 / (.05 * Math.pow(tall, .75))));
+            for (int h = 0; h < t; h++) less[q[h]] = l;
+        }
+        return less;
+    }
+
+    /**
+     * The same, said whole: its strongest push as a share of weight, how often a second it goes there and back, and how long. It grows as a gust does, and asks two of the three questions: each plate across it is pressed by its own weight's share, each foot tips or folds.
+     * What does not pass what a thing bears moves it nowhere, however often; what does moves it a little with every swing (Newmark 1965, the block that slides), and it goes when that has added up to what it can give. So a quick shiver does less than a slow sway as
+     * strong, and a long one more than a short one. 
+     */
+    void shake(double g, int way, double beat, double seconds) {
         way &= ~1;
         float[] there = usual(way), back = usual(way + 1);
         for (int i = 0; i < n; i++) there[i] = Math.min(there[i], back[i]);
-        while (true) {
-            Push p = new Push(n, way < 2, false), q = new Push(n, way < 2, false);
-            boolean[] land = land();
-            for (int i = 0; i < n; i++) if (!land[i]) q.force[i] = -(p.force[i] = kg[i]);
-            if (tip(there, g * G, p, q) == 0) return;
-            settle();
-        }
+        boolean x = way < 2;
+        double swing = .5 / beat, swings = Math.max(1.01, beat * seconds);
+        rise(new Grows() {
+            { strength = g; }
+            Push p, q;
+            @Override void look() {
+                p = new Push(n, x, false); q = new Push(n, x, false);
+                p.swing = q.swing = swing; p.swings = q.swings = swings;
+                boolean[] land = land();
+                less = slow();
+                for (int i = 0; i < n; i++) if (!land[i]) q.force[i] = -(p.force[i] = Math.round(kg[i] * less[i]));
+            }
+            double[] less;
+            @Override boolean[] fails(double by) {
+                boolean[] go = null;
+                for (int i = 0; i < n; i++) if (here[i] && !ground[i] && !loose[i] && !crown[i]) for (int s = 1; s >= -1; s -= 2) {
+                    int o = s * (x ? 1 : dz);
+                    if (there(cell[i] - o) >= 0 && stuff[there(cell[i] - o)].solid()) continue;
+                    double m = 0;
+                    for (int c = cell[i], d = 0; d < (slight[i] ? 1 : Break.DEEP) && there(c) >= 0 && stuff[grid[c]].solid(); c += o, d++) m += kg[grid[c]];
+                    if (slight[i] && there(cell[i] + o) >= 0 && stuff[there(cell[i] + o)].solid()) continue;
+                    double pa = m * less[i] * G * g * SWAY * by;
+                    // so many swings as one that moves it as far as all of them
+                    if (Break.breaks(Break.press(hollow, Stand.this.x[i], Stand.this.y[i], Stand.this.z[i], pa, pa * swing / 2 * Math.sqrt(swings), (x ? 0 : 4) + (s > 0 ? 0 : 1)))) { if (go == null) go = new boolean[n]; go[i] = true; }
+                }
+                for (Push r : new Push[]{p, q}) {
+                    int c = foot(false, r, there, g * G * SWAY * by, false);
+                    if (c > 0 && go == null) go = new boolean[n];
+                    for (int t = 0; t < c; t++) go[pick[t]] = true;
+                }
+                return go;
+            }
+        }, 0);
     }
 
     /**
