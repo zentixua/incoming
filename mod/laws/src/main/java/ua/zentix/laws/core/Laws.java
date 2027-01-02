@@ -25,6 +25,11 @@ public interface Laws {
     /** So many blocks round it are asked about, and it is worth working before its time; below nought: it is not. */
     default int ahead(Mail m) { return -1; }
 
+    /** What was there bore something, and what is there now does not. */
+    default boolean parts(int was, int now) { return false; }
+    /** What is said of such blocks the game took out of one chunk in a tick without a word, where a building may be awake; null: nothing. It has to mean nothing where none is. */
+    default Mail gone(long[] at) { return null; }
+
     /** What of the pieces' amounts is in this mail, and how many milligrams of a block that stands are not there any more: what the books are held against. */
     long has(Mail m, int kind);
     long lacks(Kept k);

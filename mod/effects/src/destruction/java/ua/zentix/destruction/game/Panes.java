@@ -223,7 +223,7 @@ public final class Panes {
         if (glass != null) {
             boolean falls = s.cause.may().breaks() && s.cause.may().falls();
             // at once behind the look and not in the tick after it: far off a town of hundreds of chunks meets the wave within a second.
-            CompletableFuture<Went> broken = glass.thenCompose(g -> WorkBudget.background("glass", () -> breaks(g, s.field, s.began, falls)));
+            CompletableFuture<Went> broken = glass.thenCompose(g -> WorkBudget.background("glass", () -> breaks(g, s.field, s.began, falls, told)));
             s.looks.add(new Look(c.toLong(), broken));
             running.add(broken);
         }
@@ -298,7 +298,7 @@ public final class Panes {
     // ---- what the wave does to it ----
 
     /** In the order the wave comes. */
-    private static Went breaks(Glass g, Load.Field field, long began, boolean falls) {
+    private static Went breaks(Glass g, Load.Field field, long began, boolean falls, boolean told) {
         List<Broken> out = new ArrayList<>();
         double[] load = new double[3];
         Vec3 m = field.middle();
@@ -321,7 +321,7 @@ public final class Panes {
             double wx = p[0] + .5 - m.x, wy = p[1] + .5 - m.y, wz = p[2] + .5 - m.z, l = Math.max(1e-3, Math.sqrt(wx * wx + wy * wy + wz * wz));
             if (field.at(p[0] + .5, p[1] + .5, p[2] + .5, load) && Break.breaks(Break.ask(g.cells, p[0], p[1], p[2], load[0], load[1], wx / l, wy / l, wz / l))) r.add(p[0], p[1], p[2], 0, 0, 0, true, false);
         }
-        return new Went(out, rests(g.cells, r) && hangs(g.cells, r));
+        return new Went(out, rests(g.cells, r) && (told || hangs(g.cells, r)));
     }
 
     /**
@@ -393,13 +393,19 @@ public final class Panes {
         return cells.at(x, y, z).natural() && cells.at(x, y - 1, z).natural() && cells.at(x, y - 2, z).natural();
     }
 
+    /** Whether the glass here or beside it holds something. */
+    private static boolean near(Sweep s, long key) {
+        int cx = ChunkPos.getX(key), cz = ChunkPos.getZ(key);
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (s.holds.contains(ChunkPos.asLong(cx + x, cz + z))) return true;
+        return false;
+    }
+
     /** What the glass of this chunk and of those round it held comes down, if all of it has gone. */
     private static void unheld(Sweep s, long key, List<Broken> list) {
         int cx = ChunkPos.getX(key), cz = ChunkPos.getZ(key);
-        boolean holds = false;
-        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) holds |= s.holds.contains(ChunkPos.asLong(cx + x, cz + z));
+        boolean holds = near(s, key);
         // where nothing lives nothing falls: a fall there would call for land that is not in memory
-        if (!holds || list.isEmpty() || !s.level.isPositionEntityTicking(list.getFirst().at)) return;
+        if (!holds || list.isEmpty() || Support.of(s.level) != null || !s.level.isPositionEntityTicking(list.getFirst().at)) return;
         Map<BlockPos, BlockState> gone = new HashMap<>();
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (Broken b : s.broke.getOrDefault(ChunkPos.asLong(cx + x, cz + z), List.of()))
             if (s.level.getChunkSource().getChunkNow(cx + x, cz + z) != null && !s.level.getBlockState(b.at).is(b.was.getBlock())) gone.put(b.at, b.was);
@@ -420,6 +426,9 @@ public final class Panes {
         if (portion.size() == 0) return;
         List<BlockPos> done = s.writer.set(portion);
         if (done.isEmpty()) return;
+        // in the tick it goes: with the glass of another chunk that has gone before, what it held stands on this
+        Support by = Support.of(s.level);
+        if (by != null && s.cause.may().falls() && near(s, l.key)) by.took(s.level, done, s.cause);
         s.writer.wake(done);
         show(s.level, done, was.getFirst());
     }

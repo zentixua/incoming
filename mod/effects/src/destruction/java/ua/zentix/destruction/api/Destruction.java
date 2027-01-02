@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
@@ -29,6 +30,13 @@ import ua.zentix.destruction.law.Removals;
  */
 public final class Destruction {
     private Destruction() {}
+
+    static volatile @Nullable Support support;
+
+    /** From now on he says what comes down in the worlds he is in. As the mods are made. */
+    public static void supports(Support by) {
+        support = by;
+    }
 
     /** The window as the laws read it: any thread. */
     public static Cells cells(BlockWindow window) {
@@ -185,7 +193,11 @@ public final class Destruction {
     /** Heat or water took strength from a block: {@code left} is the share of what it had whole; 0: it goes. */
     public static void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
         // grass, a crown, a torch: nothing stood on it
-        if (cause.may().breaks() && Materials.of(level.getBlockState(at)).solid()) DestructionMod.falls().weakened(level, at, left, cause);
+        if (!cause.may().breaks() || !Materials.of(level.getBlockState(at)).solid()) return;
+        Support by = Support.of(level);
+        if (by == null) DestructionMod.falls().weakened(level, at, left, cause);
+        else if (left > 0) by.weakened(level, at, left, cause);
+        else by.took(level, List.of(at), cause);
     }
 
     /** A wave far away, where only glass gives way: windows go as it comes to them, over some ticks, from the middle outwards. What {@code field} answers false for is left. */

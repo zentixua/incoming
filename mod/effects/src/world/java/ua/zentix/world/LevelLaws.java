@@ -73,6 +73,8 @@ final class LevelLaws implements Keeper {
     final Hand hand;
     /** Who answers mods here. */
     final Voice voice;
+    /** What goes or weakens without a burst. */
+    final Hold hold;
     /** Said on other threads, and heard before the tick is over. */
     private final ConcurrentLinkedQueue<Runnable> said = new ConcurrentLinkedQueue<>();
     private final Away away;
@@ -153,6 +155,7 @@ final class LevelLaws implements Keeper {
         deeds.keep(engine.deeds(), engine.world());
         opened = engine.world();
         voice = new Voice(new Spoken(this, deeds), engine, of.facts, deeds.said());
+        hold = new Hold(level, names, deeds, this);
         hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L), this);
         away = new Away(level, names, WORKERS, this::read);
         rests();
@@ -188,6 +191,11 @@ final class LevelLaws implements Keeper {
         journal.hear(l);
     }
 
+    /** What holds from now on; at rest nothing begins for it. */
+    void rule(Line.Rule r) {
+        journal.hear(r);
+    }
+
     /** Whether a mod's guard keeps this from the deed and has not been asked when it was worked out: then this land was not in memory. */
     boolean kept(Laws.Ask a) {
         return engine.answer(a) == null && voice.keeps(a);
@@ -213,6 +221,7 @@ final class LevelLaws implements Keeper {
         for (long n : now) present(n);
         present.clear();
         present.addAll(now);
+        hold.begins();
     }
 
     /** It is there, and these saves of it are the game's with us: the one on the disk, and the one on its way there. */
@@ -433,6 +442,7 @@ final class LevelLaws implements Keeper {
         left.clear();
         things.again();
         for (Runnable r; (r = said.poll()) != null; ) r.run();
+        hold.tick();
         if (goes || voice.waits()) voice.tick();
         if (!latelyWas.isEmpty()) {
             lately.clear();
@@ -492,6 +502,7 @@ final class LevelLaws implements Keeper {
     void saved() {
         if (closed) return;
         long began = System.nanoTime();
+        hold.saved();
         rested();
         List<Long> over = last.stream().filter(n -> there(n) || !onWay.containsKey(n)).toList();
         deeds.forget(engine.deeds(), engine.world());
@@ -630,6 +641,7 @@ final class LevelLaws implements Keeper {
 
     /** The server has saved and closed its worlds: all that runs is kept whole and goes on at the next start. */
     void close() {
+        hold.saved();
         rested();
         closed = true;
         journal.record();

@@ -35,6 +35,8 @@ public final class Engine implements Land {
     }
     /** By tick, the same object for all who ask of it, until a rule changes. */
     private final Map<Long, List<Mail>> said = new LinkedHashMap<>() { @Override protected boolean removeEldestEntry(Map.Entry<Long, List<Mail>> e) { return size() > 16; } };
+    /** What holds in the name of that deed by now, or null. */
+    public synchronized Mail rule(long deed) { TreeMap<Long, Optional<Mail>> t = rules.get(deed); return t == null ? null : t.lastEntry().getValue().orElse(null); }
     /** Deeds in whose name something holds. */
     public synchronized Set<Long> ruling() { Set<Long> s = new TreeSet<>(); rules.forEach((d, t) -> { if (t.lastEntry().getValue().isPresent()) s.add(d); }); return s; }
     /** Deeds that let nothing come down. */
@@ -91,12 +93,12 @@ public final class Engine implements Land {
         long z = System.nanoTime(), now = world + 1;
         switch (line) {
             case Line.Give(long in, Mail m) -> { Write.Piece p = laws.lands(m); if (p != null && aloft.remove(p) == null) landed.add(p); post(now + in, m); wait.told(now + in); }
-            case Line.Set(long at, int was, Held to, long saved) -> { recent.add(new Change(now, at, was, to.code())); change(now, at, to.code()); wait.told(now); }
+            case Line.Set(long at, int was, Held to, long saved) -> { recent.add(new Change(now, at, was, to.code())); change(now, at, to.code()); if (laws.parts(was, to.code())) parted.computeIfAbsent(At.chunk(at), c -> new TreeSet<>()).add(at); wait.told(now); }
             case Line.Present(long c, boolean is, long t) -> { present.computeIfAbsent(c, k -> new TreeMap<>()).put(now, is); turned.add(c); }
             case Line.Land l -> land(l);
             // the first answer stands: a step may have gone by it
             case Line.Answer(long d, long at, boolean l, boolean k) -> { (l ? lays : answers).computeIfAbsent(d, x -> new HashMap<>()).putIfAbsent(at, k); asked.remove(new Ask(d, at, l)); }
-            case Line.Tick t -> { changed(now); world = now; tidy(); }
+            case Line.Tick t -> { parted(now); changed(now); world = now; tidy(); }
             case Line.LetGo g -> letGo();
             case Line.Found(long c, long saved, long opened) -> found(c, now, opened);
             case Line.Rests r -> {}
@@ -112,6 +114,18 @@ public final class Engine implements Land {
         jobs.again();
         notifyAll();
         heldWorld += System.nanoTime() - z;
+    }
+
+    private final TreeMap<Long, TreeSet<Long>> parted = new TreeMap<>();
+    /** Whoever takes something out of a building that is awake is asked for it. Whether one is there is known where all has been worked up to now; elsewhere it is asked in its turn, and where there is none nothing comes of it. So it hangs on no clock. */
+    private void parted(long tick) {
+        for (var e : parted.entrySet()) {
+            long c = e.getKey();
+            if (wait.settled(c, tick) && kept.getOrDefault(c, List.of()).stream().noneMatch(k -> k.until() >= tick)) continue;
+            Mail m = laws.gone(e.getValue().stream().mapToLong(a -> a).toArray());
+            if (m != null) { post(tick, m); wait.told(tick); }
+        }
+        parted.clear();
     }
 
     private void post(long tick, Mail m) { for (long c : m.chunks()) { List<Mail> l = mail.computeIfAbsent(tick, t -> new HashMap<>()).computeIfAbsent(c, k -> new ArrayList<>()); l.add(m); } }

@@ -46,6 +46,8 @@ public final class Voice implements Laws {
         // it was ended, and the power went before the log knew
         orphans.addAll(engine.ruling());
         orphans.removeAll(rules.keySet());
+        // what fire has left of blocks was never said in the language
+        orphans.removeIf(d -> Run.weak(engine.rule(d)) != null);
         // what the log has told again while it was played was told before
         engine.met(false);
     }

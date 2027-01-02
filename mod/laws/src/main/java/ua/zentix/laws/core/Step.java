@@ -69,7 +69,7 @@ public final class Step implements Sees {
                 if (near == null || x >> 4 != nearX || z >> 4 != nearZ) { near = land(At.chunk(x >> 4, z >> 4)); nearX = x >> 4; nearZ = z >> 4; }
                 return near.at(x, y, z);
             }
-            @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+            @Override public boolean loose(long at) { int c = at(at); return c != 0 && (apart.contains(at) || of.loose(at, c, tick)); }
             @Override public List<Mail> rules() { return Step.this.rules(); }
         };
     }
@@ -96,7 +96,11 @@ public final class Step implements Sees {
         if (near == null || x >> 4 != nearX || z >> 4 != nearZ) { near = land(At.chunk(x >> 4, z >> 4)); nearX = x >> 4; nearZ = z >> 4; }
         return near.at(x, y, z);
     }
-    @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+    @Override public boolean loose(long at) { int c = at(at); return c != 0 && (apart.contains(at) || of.loose(at, c, tick)); }
+    /** In this step that block is none of the building it touches, as if it were rubble. Said before anything is asked. */
+    public void apart(long at) { apart.add(at); }
+    public Set<Long> apart() { return apart; }
+    private final Set<Long> apart = new TreeSet<>();
     private volatile List<Mail> rules;
     @Override public List<Mail> rules() { List<Mail> l = rules; if (l == null) rules = l = of.rules(tick); return l; }
     /** What stood there before anybody changed it in this tick. */

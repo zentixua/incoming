@@ -1,6 +1,7 @@
 package ua.zentix.world;
 
 import java.io.UncheckedIOException;
+import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
@@ -141,6 +142,23 @@ public final class WorldLaws {
         LevelLaws l = of(level);
         if (l == null) throw new IllegalStateException("the engine is off");
         l.give(cause, in, deed -> Run.burst(deed, At.of(at.getX(), at.getY(), at.getZ()), substance, kg));
+    }
+
+    /** Whether the engine is in that world. */
+    public static boolean there(ServerLevel level) {
+        return of(level) != null;
+    }
+
+    /** These blocks go in this tick without a burst: another law has taken them, or what it does is over by the end of the tick. What they bore is judged then, in that name; a place where the same block stands on is none. */
+    public static void took(ServerLevel level, Collection<BlockPos> at, Cause cause) {
+        LevelLaws l = of(level);
+        if (l != null) l.hold.took(at, cause);
+    }
+
+    /** Heat or water has left that block this share of its strength, 0 to 1. It is kept for as long as the block stands. */
+    public static void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
+        LevelLaws l = of(level);
+        if (l != null) l.hold.weakened(at, left, cause);
     }
 
     /** What was said ahead in the name of that cause and has not gone off yet does not. Said again with the same cause, it has moved. */

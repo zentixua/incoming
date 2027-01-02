@@ -1,0 +1,138 @@
+package ua.zentix.laws.core;
+
+import org.junit.jupiter.api.Test;
+import ua.zentix.laws.run.Run;
+
+import java.util.*;
+import java.util.stream.LongStream;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static ua.zentix.laws.plain.PlainFacts.*;
+
+/** What falls without a burst: blocks taken, blocks that have weakened, what is put on top. */
+class HoldTest {
+    private static final long DEED = 77;
+
+    private static Scene scene() {
+        Scene s = new Scene("hold");
+        s.land(-48, -48, 63, 63);
+        s.until = 200;
+        s.back = 10;
+        return s;
+    }
+    /** A floor of these, 7 wide and 3 deep, on a log under each corner. */
+    private static Scene table(int floor) {
+        Scene s = scene();
+        for (int x : new int[]{0, 6}) for (int z : new int[]{0, 2}) s.box(x, 0, z, x, 2, z, LOG);
+        s.box(0, 3, 0, 6, 3, 2, floor);
+        return s;
+    }
+    private static Game game(Scene s) { return new Game(s, Game.Ways.PLAIN, Scene.laws(), new Engine(Scene.laws()), new Drive()); }
+    private static void ticks(Game g, int n) { for (; n > 0; n--) { g.tick(); do { while (g.engine.work()) { } } while (g.serve()); g.write(); } }
+    private static void over(Game g) { while (!g.over()) ticks(g, 1); assertEquals(0, g.engine.faults, () -> "" + g.engine.fault); for (long v : g.engine.audit()) assertEquals(0, v); }
+    private static void sets(Game g, long at, int to) { int was = g.at(at).code(); Held now = to == 0 ? Held.NOTHING : new Held(to, null); g.journal.hear(new Line.Set(at, was, now, 0)); g.set(at, now); }
+    private static long[] box(int x0, int y0, int z0, int x1, int y1, int z1) { LongStream.Builder b = LongStream.builder(); for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) b.add(At.of(x, y, z)); return b.build().toArray(); }
+    private static long took(Game g, int y) { return g.history.keySet().stream().filter(k -> k.endsWith("TAKE") && Integer.parseInt(k.split(" ")[2]) == y).count(); }
+
+    /** Taken by name, two far apart in one tick: what stood on them comes down; what somebody else took between them in that tick is his own affair. */
+    @Test
+    void whatIsNamedIsJudgedAndNothingBeside() {
+        Scene s = table(BOARDS);
+        for (int x = 20; x <= 26; x += 6) for (int z : new int[]{0, 2}) s.box(x, 0, z, x, 2, z, LOG);
+        s.box(20, 3, 0, 26, 3, 2, BOARDS);
+        Game g = game(s);
+        ticks(g, 3);
+        long[] mine = {At.of(0, 1, 0), At.of(0, 1, 2), At.of(6, 1, 0), At.of(6, 1, 2)};
+        for (long a : mine) sets(g, a, 0);
+        for (int x = 20; x <= 26; x += 6) for (int z : new int[]{0, 2}) sets(g, At.of(x, 1, z), 0);
+        g.journal.hear(new Line.Give(0, Run.took(DEED, mine)));
+        over(g);
+        assertEquals(21, took(g, 3));
+        assertTrue(g.history.keySet().stream().noneMatch(k -> Integer.parseInt(k.split(" ")[1]) >= 20), () -> "" + g.history);
+    }
+
+    /** A post mined out of a house that was just shaken is a loss like any other; out of one nobody has touched it is none, whatever goes on elsewhere. */
+    @Test
+    void whoMinesInAShakenHouseIsJudged() {
+        for (boolean shaken : new boolean[]{false, true}) {
+            Scene s = table(BOARDS);
+            s.set(3, 4, 1, GLASS);
+            // something is under way all the time
+            for (int t = 5; t < 120; t += 4) s.burst(t, 0, 50, 0, 50, .1);
+            Game g = game(s);
+            ticks(g, 3);
+            if (shaken) { sets(g, At.of(3, 4, 1), 0); g.journal.hear(new Line.Give(0, Run.took(DEED, new long[]{At.of(3, 4, 1)}))); }
+            ticks(g, 20);
+            assertEquals(0, took(g, 3));
+            for (long a : new long[]{At.of(0, 1, 0), At.of(0, 1, 2), At.of(6, 1, 0), At.of(6, 1, 2)}) sets(g, a, 0);
+            over(g);
+            assertEquals(shaken ? 21 : 0, took(g, 3));
+        }
+    }
+
+    /** What fire has left of the posts: most of it bears, a trace does not; the same number said of another block means nothing; and it is known after a stop. */
+    @Test
+    void whatHasBurntThinBearsLess() {
+        long[] at = {At.of(0, 1, 0), At.of(0, 1, 2), At.of(6, 1, 0), At.of(6, 1, 2)};
+        for (int code : new int[]{LOG, BRICK}) for (boolean stop : new boolean[]{false, true}) {
+            Game g = game(table(STONE));
+            ticks(g, 3);
+            weak(g, at, code, .8f);
+            ticks(g, 30);
+            assertEquals(0, took(g, 3), "four fifths bear it");
+            if (stop) { g.stop(); g.again(new Engine(Scene.laws())); assertEquals(.8f, Run.weak(g.engine.rule(5)).get(at[0]).getValue()); }
+            weak(g, at, code, .001f);
+            over(g);
+            assertEquals(code == LOG ? 21 : 0, took(g, 3));
+        }
+    }
+    private static void weak(Game g, long[] at, int code, float left) {
+        int[] c = new int[at.length];
+        float[] l = new float[at.length];
+        Arrays.fill(c, code);
+        Arrays.fill(l, left);
+        g.journal.hear(new Line.Rule(5, Run.weak(DEED, at, c, l)));
+        g.journal.hear(new Line.Give(0, Run.asks(DEED, at)));
+    }
+
+    /** A little put on a floor is borne; a heap of stone breaks it and comes down with it; nobody says so: it stands, as the game has it. */
+    @Test
+    void whatIsPutOnTopWeighs() {
+        for (int high : new int[]{1, 12}) for (boolean says : new boolean[]{false, true}) {
+            Game g = game(table(BOARDS));
+            ticks(g, 3);
+            for (long a : box(3, 4, 0, 3, 3 + high, 2)) sets(g, a, STONE);
+            if (says) g.journal.hear(new Line.Give(0, Run.touched(DEED, At.of(0, 0, 0), At.of(6, 20, 2))));
+            over(g);
+            long floor = took(g, 3), heap = g.history.keySet().stream().filter(k -> k.endsWith("TAKE") && Integer.parseInt(k.split(" ")[2]) > 3).count();
+            if (!says || high == 1) assertEquals(0, floor + heap, high + " " + says);
+            else { assertTrue(floor > 0, "it bears them all"); assertEquals(36, heap, "some of the heap hangs"); }
+        }
+    }
+
+    /** Rubble that was flown there and set down without a blow weighs on the floor it lies on: a little is borne, a heap is not; and the heap falls on when its floor goes. */
+    @Test
+    void rubbleWeighsOnWhatItLiesOn() {
+        for (int high : new int[]{1, 12}) {
+            Scene s = table(BOARDS);
+            // the heap stands far away on one post and is carried over
+            s.box(30, 1, 0, 32, high, 0, STONE);
+            s.set(31, 0, 0, LOG);
+            Game g = new Game(s, Game.Ways.PLAIN, Scene.outside(), new Engine(Scene.outside()), new Drive());
+            ticks(g, 3);
+            sets(g, At.of(31, 0, 0), 0);
+            g.journal.hear(new Line.Give(0, Run.took(DEED, new long[]{At.of(31, 0, 0)})));
+            ticks(g, 3);
+            List<Loose> up = g.engine.aloft();
+            assertEquals(3 * high, up.stream().filter(l -> l.code() == STONE).count());
+            for (Loose l : up) g.journal.hear(new Line.Give(0, Run.landed(l, At.of(3, At.y(l.piece().at()) + 3, At.x(l.piece().at()) - 30))));
+            ticks(g, 40);
+            assertEquals(0, g.engine.faults, () -> "" + g.engine.fault);
+            List<Loose> down = g.engine.aloft();
+            long floor = down.stream().filter(l -> At.y(l.piece().at()) == 3).count();
+            if (high == 1) assertEquals(0, down.size());
+            else { assertTrue(floor > 0, "it bears them all"); assertEquals(36, down.stream().filter(l -> l.code() == STONE).count(), "some of the heap hangs"); }
+            for (long v : g.engine.audit()) assertEquals(0, v);
+        }
+    }
+}
