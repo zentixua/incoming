@@ -115,5 +115,19 @@
         "name": "zentix_effects:rumble_4"
       }
     ]
+  },
+  "gas": {
+    "subtitle": "subtitles.zentix_effects.gas",
+    "sounds": [
+      {
+        "name": "zentix_effects:gas_1"
+      },
+      {
+        "name": "zentix_effects:gas_2"
+      },
+      {
+        "name": "zentix_effects:gas_3"
+      }
+    ]
   }
 }

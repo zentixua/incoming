@@ -13,6 +13,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EntityType;
@@ -52,6 +53,7 @@ import ua.zentix.base.inside.GrainsCheck;
 public final class BaseGameTests {
     private static final Running.Type<Integer> NUMBER = Running.type(Base.id("test_number"), ByteBufCodecs.VAR_INT.cast());
     private static final Running.Watcher<Integer>[] WATCHER = watcher();
+    private static final Running.News WORD = Running.news(Base.id("test_word")), OTHER = Running.news(Base.id("test_other"));
     private static final AtomicInteger UNITS = new AtomicInteger();
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -488,6 +490,71 @@ public final class BaseGameTests {
         t.assertTrue(seen.equals(List.of(-12)), "told again: " + seen);
         EventsCheck.ended(t.getLevel(), -12);
         t.succeed();
+    }
+
+    /** All that is told in a tick goes in one packet, in its order, after what began and before what ended; who came in that tick gets where things stand and not the way there. */
+    @GameTest(template = "pad", batch = "news")
+    public static void theNewsOfATickIsOnePacket(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        List<String> heard = new ArrayList<>(), late = new ArrayList<>();
+        ServerPlayer first = Own.listener(t, "hears", heard);
+        Vec3 at = first.position();
+        var a = Running.start(level, NUMBER, cause(), at, 50, 1);
+        var b = Running.start(level, NUMBER, cause(), at, 50, 1);
+        b.newcomers(() -> {
+            // a law that has just ended its work tells it to who is there already
+            b.tell(WORD, "last".getBytes());
+            return 7;
+        });
+        // before he knows of it nobody is told
+        a.tell(WORD, "lost".getBytes());
+        ServerPlayer[] second = new ServerPlayer[1];
+        t.runAfterDelay(2, () -> {
+            t.assertTrue(heard.equals(List.of("+" + a.id(), "+" + b.id())), "began: " + heard);
+            heard.clear();
+            second[0] = Own.listener(t, "late", late);
+            a.tell(WORD, "x".getBytes());
+            b.tell(WORD, "y".getBytes());
+            a.tell(OTHER, "z".getBytes());
+            Running.tell(first, 5, WORD, "land".getBytes());
+            a.end();
+        });
+        t.runAfterDelay(25, () -> {
+            b.end();
+            String page = "[test_word:%d=x test_word:%d=y test_other:%d=z test_word:5=land".formatted(a.id(), b.id(), a.id());
+            t.assertTrue(heard.size() >= 2 && heard.getFirst().startsWith(page) && heard.contains("-" + a.id()) && heard.toString().contains("test_word:" + b.id() + "=last"), "the tick: " + heard);
+            t.assertTrue(late.equals(List.of("+" + b.id())), "who came late: " + late);
+            t.succeed();
+        });
+    }
+
+    /** A cave empties for eight seconds, its law speaks every tick, and a player is told some tens of times; one who comes in the middle gets what blows then. */
+    @GameTest(template = "pad", batch = "news_gas", timeoutTicks = 260)
+    public static void gasIsToldWhenItChangesAndNotEveryTick(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        List<String> heard = new ArrayList<>(), late = new ArrayList<>();
+        Vec3 at = Own.listener(t, "hears", heard).position();
+        Vents gas = Vents.open(level, cause(), at, 50);
+        Reservoir cave = new Reservoir(at, new Vec3(-1, 0, 0), 5800, 9, 3, 500, 75);
+        boolean[] told = new boolean[1];
+        for (int i = 1; i <= 160; i++) {
+            int tick = i;
+            t.runAfterDelay(i, () -> {
+                if (tick > 2) gas.now(1, cave.on(.05));
+                if (tick == 20) Own.listener(t, "late", late);
+                if (tick == 32) told[0] = !late.isEmpty() && late.getFirst().startsWith("+");
+            });
+        }
+        t.runAfterDelay(165, () -> {
+            gas.end();
+            t.assertTrue(gas.count() == 0, "shut");
+        });
+        t.runAfterDelay(170, () -> {
+            long n = heard.stream().filter(s -> s.contains("gas:")).count();
+            t.assertTrue(n > 5 && n < 60, n + " times in 160 ticks");
+            t.assertTrue(told[0] && late.size() < heard.size(), "who came late: " + late.size() + " of " + heard.size());
+            t.succeed();
+        });
     }
 
     @GameTest(template = "pad")

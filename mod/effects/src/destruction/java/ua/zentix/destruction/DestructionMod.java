@@ -44,7 +44,7 @@ public final class DestructionMod {
     private static @Nullable Cracks cracks;
 
     public DestructionMod(IEventBus mod) {
-        mod.addListener(FallPackets::register);
+        FallPackets.load();
         Cracks.register(mod);
         Aloft.register(mod);
         WorkBudget.lane(Base.id("falls"), 0, .4, server -> falls != null && falls.write());

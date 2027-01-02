@@ -235,7 +235,7 @@ public final class Wreck {
         if (job != null && !ahead) {
             byte[] news = result();
             if (news == null) return new FallPackets.Whole(centre, NOTHING);
-            shown.send(new FallPackets.Tick(shown.id(), news));
+            shown.tell(FallPackets.TICK, news);
             ahead = true;
         }
         return new FallPackets.Whole(centre, track.whole());
@@ -665,7 +665,7 @@ public final class Wreck {
         made = null;
         ways = null;
         most = Math.max(most, run.pieces.size());
-        if (!ahead && !settles) shown.send(new FallPackets.Tick(shown.id(), news));
+        if (!ahead && !settles) shown.tell(FallPackets.TICK, news);
         ahead = false;
         bytes += news.length;
         blows();
