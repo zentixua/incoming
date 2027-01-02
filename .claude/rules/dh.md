@@ -81,7 +81,7 @@ Voxy reader, depth, `VoxyLods` delivery and LSS's server store: `voxy.md`.
   `DhApiChunkModifiedEvent` or after 5 s. Skip chunks sent under `RESEND` ago or pending: DH rejects a queued chunk
   (`applyChunkUpdate`) and loses the copy.
 - Loaded chunks drop the copy; chunks without one (no room, front first, missile/bomb, `nuke now`, outside 5 psi) use
-  `FarLods`. `FrontLods.claim`: ruins are the copy's; district light too while held, and after sending if it had no
+  `FarLods`, which waits for a plan as long as one is to come (`NuclearPrep.expects`). `FrontLods.claim`: ruins are the copy's; district light too while held, and after sending if it had no
   lamps or darkness is unchanged; else re-request before the front, lighting path after.
 - Completion owns a candidate index and `RuinInbox` generation: clear/cancel invalidates; a late old read never replaces
   a newer copy. Invalidated reads stay counted until done (never zero on clear); callbacks hold no whole preparations.

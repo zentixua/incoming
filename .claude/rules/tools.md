@@ -51,15 +51,17 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   tickets, entities, ticks, saved data and the size of every queue of ours after each round (`table`); in the background, needs about 11 GB of memory and no card.
   Its server's log also says what each autosave spent its time on (`AUTOSAVE`).
 - `portal.py`: how long a player through a portal into new ground stops the server, alone and during a raid. Run on changes to what loads chunks. 5 GB, no card.
-- `server_bench.py run [scene]`: what each system costs a dedicated server in a raid, a fall, a fire, a nuclear burst, and after them: ms a tick, cores, memory, bytes to a player; `--crowd 40`: bots of a team in one place; `table <before> <after>` sets two
+- `server_bench.py run [scene]`: what each system costs a dedicated server in a raid, a fall, a fire, a nuclear burst, and after them, and under swarms of 1 to 2550 drones (`swarm`, `swarm-hills`): ms a tick, cores, memory, bytes to a player; `--crowd 40`: bots of a team in one place; `table <before> <after>` sets two
   builds side by side, `cost <file.jfr>` tells the same of any server's recording, a real game's too (`ServerCost.java` reads it). A small part of a tick rests on few samples: their number is told. Run alone on the machine; no card, 5 GB.
 - `line.py`: what the server sends each player around a nuclear burst in a dense city or a raid on it, near, far and on slow lines (kernel-shaped): bytes, packets, the queue, how long a
-  game packet waits, who is thrown out. Run on changes to what goes to players in bulk (`ChunkDelivery`, `VoxyLods`, `AheadChunks`). Needs root for `tc`, 10 GB, no card.
+  game packet waits, who is thrown out. Run on changes to what goes to players in bulk (`ChunkDelivery`, `VoxyLods`, `AheadChunks`). Needs root for `tc`, 10 GB, no card. `--far-picture`: when each house fell in the far picture of a player who left, died, logged out or was never near.
 - `heap.sh`: who holds the memory of a running game, or what it gained between two moments (when: skill `deep-debug`).
 - `nsight.sh`: what holds the card back in each pass (when: skill `deep-debug`).
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
   `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
 - `gl_calls/run.sh`, `gl_calls/table.py`: a layer under LWJGL that writes down every picture made, program linked and slow GL call, the game's and other mods' too; the table tells what each size of the window made anew.
+- `swap_watch/run.sh`: who keeps a frozen window waiting in `glfwSwapBuffers` (Linux, X11 and Xwayland): `watch` beside the running game reads the X server's own answers about its pictures and takes the driver's stacks at
+  the first stall; `cycle` minimises and restores a plain window without a game, to clear the mods or not.
 - `gl_rubbish/run.sh`: a layer under LWJGL that fills every new texture and buffer with rubbish. `lab`: a strike with and without is the same to
   the byte (a minute; after a change of what the smoke engine makes, fills or reads); `game`: look at the frames. A picture right here and wrong on another driver: first this.
 - `matter_lab/`: the smoke lab (skill `smoke-lab`; README there).

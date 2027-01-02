@@ -123,7 +123,7 @@ public final class ClimbOut {
             }
             if (departs) break;
         }
-        return Corridor.both(Arrays.copyOf(arc, n), Autopilot.CORRIDOR_HALF_WIDTH, new Corridor.Climb(0, gradient), relief)[1] + HULL;
+        return Corridor.highest(Arrays.copyOf(arc, n), Autopilot.CORRIDOR_HALF_WIDTH, new Corridor.Climb(0, gradient), relief) + HULL;
     }
 
     /** Highest terrain under the measured course corridor, blocks (world Y); none under a roof. */

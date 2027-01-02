@@ -202,10 +202,10 @@ public final class PrepFarGameTests {
             // past the ring marked at the start, still in reach
             near = new ChunkPos(near.x + 3 * REACH, near.z);
             h.assertTrue(f.distance(near.toLong()) < reach - 32 && !given.contains(near.toLong()), "setup: no unmarked chunk in reach past the heavy zone");
-            prep.forget(near.toLong());
+            prep.forget(near.toLong(), NuclearWorld.get(level(h)).scars());
             h.assertTrue(given.contains(near.toLong()), "a chunk in reach past the heavy zone is still expected to have a plan");
             int before = given.size();
-            for (int i = 0; i < 1000; i++) prep.forget(ChunkPos.asLong(near.x + (int) (reach / 16) + 100 + i, near.z));
+            for (int i = 0; i < 1000; i++) prep.forget(ChunkPos.asLong(near.x + (int) (reach / 16) + 100 + i, near.z), NuclearWorld.get(level(h)).scars());
             h.assertTrue(given.size() == before, "remembered " + (given.size() - before) + " of 1000 chunks out of the strike's reach");
             h.succeed();
         });

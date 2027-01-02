@@ -65,7 +65,7 @@ class CardTest {
         MatterDraw pass = new MatterDraw(matter);
         pass.prepare(); pass.unseen(null, null);
         assertFalse(pass.ready());
-        for (int frame = 0; frame < 3; frame++) pass.draw(pass.own, new Matter.Frame(null, null, 0, new Matrix4f(), 1920, 1080, true, 1, 7, 0, 0, new float[32], null, new float[3]));
+        for (int frame = 0; frame < 3; frame++) pass.draw(pass.own, new Matter.Frame(null, null, 0, new Matrix4f(), 1920, 1080, true, 1, 7, 0, 0, new float[32], null, new float[3], new float[3]));
         assertTrue(pass.failed());
         assertEquals(List.of(Surroundings.Failure.NO_GL), told);
     }
