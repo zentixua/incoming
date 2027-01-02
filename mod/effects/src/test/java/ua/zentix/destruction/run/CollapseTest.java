@@ -276,6 +276,27 @@ class CollapseTest {
         c.free();
     }
 
+    /** A large heap of another fall comes to lie in the house: looked at anew the house is measured as it stood when the fall began, without the heap, and nothing falls of itself. */
+    @Test
+    void aHeapThatCameIsNoPartOfTheHouse() {
+        Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
+        c.open();
+        for (int y = 1; y < 3; y++) c.remove(0, y, 0, 0, 0, 0, true);
+        c.close();
+        run("a corner", c);
+        int went = c.count;
+        Lying heap = new Lying();
+        ua.zentix.destruction.law.Cells is = seen(c);
+        for (int x = 1; x < 9; x++) for (int z = 1; z < 9; z++) for (int y = 0; y < 8; y++) if (is.at(x, y, z).form() == Stuff.Form.VOID) heap.add(x, y, z);
+        c.refresh((x, y, z) -> heap.at(x, y, z) ? Stuffs.BRICK : is.at(x, y, z), (x, y, z, b) -> b >= 0, heap);
+        int looks = c.looks;
+        c.anew();
+        run("a heap in it, looked at anew", c);
+        assertEquals(looks + 1, c.looks);
+        assertEquals(went, c.count, "blocks that fell of themselves");
+        c.free();
+    }
+
     /** What lies of this fall burns away, piece by piece: what lay on it comes down, and the house is not looked at again. */
     @Test
     void rubbleThatBurnsCallsForNoLook() {
