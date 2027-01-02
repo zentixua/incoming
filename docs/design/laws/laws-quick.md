@@ -20,7 +20,7 @@ A miss is a miss, with its number.
 | **Q1** 100 houses, 3 workers, worst of three, 1 / 4 / 19 kg | 12.9 / - / 15.7 s (one run) | **3.8 / 3.6 / 3.5 s** | 2 s | **missed** |
 | 100 houses, all weights different | not run | 5.2 s | told | |
 | One house, one thread, best of nine, 1 / 19 kg | 324 / 444 ms | 80 / 96 ms | | 4.0 and 4.6 times |
-| **Q2** from the law before, T2's scenes of seed a3f27c0 | half its step: 2.89 %, 1493 blocks | 1.16 %, 484 blocks | no more than the step | met; one scene is 12.5 %, a flat's wall at its limit |
+| **Q2** from the law before, T2's scenes of seed a3f27c0 | half its step: 2.89 %, 1493 blocks | 1.16 %, 484 blocks | no more than the step | met; one scene is 12.5 %, a wooden house at the edge of going whole, where half the step moves it 13.5 |
 | **Q3** T2, blasts: half the step, a quarter, worst building, roughness | 2.9, 1.3, 5.9, 2.1 | 2.5, 1.3, 4.5, 1.9 | 3, 2, 6, 3 | met |
 | T2: turned and mirrored, moved and shuffled, workers | not run | 0 of 336, 0 of 160, 0 of 32 | 0 | met |
 | 100 drawn houses turned seven ways | not run | 0 of 700 other | | |
@@ -53,7 +53,7 @@ Not run: T2's mined walls and shakes, the cases of `laws-cases`, anything in the
 - **T2 does not see a difference of fewer than three blocks in a cube of four,** so the plain number of blocks is given beside it. It once hid a house that lost 130 for 89.
 
 ## 5. What is left to gain
-Of 80 ms at 1 kg some 45 are the metre grid and the faces up to .16 s, 12 the large cells, 16 the solid. Two seconds for a hundred need a half again off all of it (**R**). Open: identical houses once; the building as found kept from one burst to the next (6 ms); the grid only where waves are.
+Of 80 ms at 1 kg some 50 are the metre grid and the faces up to .2 s, 13 the large cells, 16 the solid. Two seconds for a hundred need a half again off all of it (**R**). Open: identical houses once; the building as found kept from one burst to the next (6 ms); the grid only where waves are.
 
 ```sh
 cd probe/laws-quick && ./run.sh Houses 100 3 1,4,19 new 2 3      # the hundred; When: one house by the moment; Same, AsBefore: to the bit; Dump and Apart: from another law; Halls, Away, Turns
