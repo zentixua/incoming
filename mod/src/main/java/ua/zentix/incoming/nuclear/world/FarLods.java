@@ -721,7 +721,10 @@ public final class FarLods {
         if (nuclear.prep().shownBetter(r.chunk, plan, nuclear.scars())) {
             // the settlement sends it once it is written; whoever asked for the ruins gets them as soon as they are planned again
             if (ruins && nuclear.prep().expects(r.chunk)) ruinQueue.add(r);
-            else done(r.chunk);
+            else {
+                done(r.chunk);
+                Incoming.LOG.info("TEMPDIAG {} visit dropped better kind {} {}", pos, kind, nuclear.prep().tempDiag(r.chunk, nuclear.scars()));
+            }
             return false;
         }
         if (plan == null && ruins) {
@@ -846,6 +849,7 @@ public final class FarLods {
         byte asked = again.remove(b.chunk);
         for (byte kind : new byte[]{RUINS, SCORCH, LIGHTS, TOLD}) if ((asked & kind) != 0) queue(level, b.chunk, kind);
         if (revision != generation) return;
+        if (refreshFor.containsKey(b.chunk)) Incoming.LOG.info("TEMPDIAG {} harvest {} ruined {}", new ChunkPos(b.chunk), b.skip, b.ruined);
         if (b.copy == null) {
             if ("stale plan".equals(b.skip)) {
                 stale++;
