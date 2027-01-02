@@ -914,7 +914,8 @@ final class Stand {
             seen[bad[f0]] = f0 + 1;
             for (int k = 0; k < many1; k++) for (int o = 0; o < 18; o++) {
                 int j = o < 4 ? there(cell[all[k]] + side(o)) : o < 6 ? there(cell[all[k]] + (o == 4 ? dy : -dy)) : (edges[all[k]] >> o - 6 & 1) != 0 ? there(cell[all[k]] + edge(o - 6)) : -1;
-                if (j < 0 || land[j] || seen[j] == f0 + 1 || goes[j] || y[j] - y0 < floor[f0]) continue;
+                // the same joints as its foot was asked with: soil beside a wall goes without the wall
+                if (j < 0 || land[j] || o != 4 && o != 5 && earth[all[k]] != earth[j] || seen[j] == f0 + 1 || goes[j] || y[j] - y0 < floor[f0]) continue;
                 seen[j] = f0 + 1;
                 all[many1++] = j;
             }

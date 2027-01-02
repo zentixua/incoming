@@ -6,7 +6,7 @@ import java.util.*;
  * one sum (implicit, conjugate gradients), so there is no side, no ring and no corner of a cube. Solid land only: what breaks is not asked.
  */
 final class Shells {
-    static double PEAK = Double.parseDouble(System.getProperty("peak", ".7")), PUSH = Double.parseDouble(System.getProperty("push", "2"));
+    static double PEAK = Double.parseDouble(System.getProperty("peak", "1")), PUSH = Double.parseDouble(System.getProperty("push", "3"));
     interface Solid { boolean at(int x, int y, int z); }
     final int reach, lo, hi, w;
     final float[][] v = new float[2][];

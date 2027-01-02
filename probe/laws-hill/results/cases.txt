@@ -1,5 +1,3 @@
-Note: build/src/air/Mesh.java uses unchecked or unsafe operations.
-Note: Recompile with -Xlint:unchecked for details.
 OUT  1    Ronan Point: the walls of a corner flat on the 18th of 22 gone | the corner above 0 of 438 = 0.0 % (50.0 to 100) <- | the rest of the house 0 of 17028 = 0.0 % (0.0 to 5)
 ok   2    Hotel San Diego: a corner post and the next, ground floor of six | all 84 of 3810 = 2.2 % (0.0 to 3)
 ok   3    Davenport: 13 of a brick wall's foot gone, six storeys | the wall over it 233 of 273 = 85.3 % (30.0 to 100) | all 353 of 4737 = 7.5 % (2.0 to 50) | the far side 0 of 2166 = 0.0 % (0.0 to 5)
@@ -17,7 +15,7 @@ OUT  6    Heysham: a terraced house full of gas, 60 kPa | that house 227 of 322 
 ok   7a   gas in one room of a brick house, 13 kPa as measured | panes of the room 6 of 6 = 100.0 % (80.0 to 100) | all but panes 0 of 490 = 0.0 % (0.0 to 10) | upper floor 0 of 256 = 0.0 % (0.0 to 5)
 OUT  7b   the same in a house of boards | all 6 of 512 = 1.2 % (2.0 to 50) <- | other half 0 of 222 = 0.0 % (0.0 to 15)
 ok   7c   brick: heat for the same pressure, let go in the room | panes of the room 6 of 6 = 100.0 % (80.0 to 100) | all but panes 0 of 490 = 0.0 % (0.0 to 10) | upper floor 0 of 256 = 0.0 % (0.0 to 5)
-ok   7d   boards: heat for the same pressure, let go in the room | all 45 of 512 = 8.8 % (2.0 to 50) | other half 4 of 222 = 1.8 % (0.0 to 15)
+ok   7d   boards: heat for the same pressure, let go in the room | all 46 of 512 = 9.0 % (2.0 to 50) | other half 4 of 222 = 1.8 % (0.0 to 15)
 ok   8a   stone house of the shaking table, 0.315 g | all 0 of 166 = 0.0 % (0.0 to 2)
 OUT  8b   the same, 0.629 g, near its end | all 114 of 166 = 68.7 % (0.0 to 50) <-
 ok   8c   Amatrice: stone house, 0.87 g | all 234 of 322 = 72.7 % (20.0 to 100)

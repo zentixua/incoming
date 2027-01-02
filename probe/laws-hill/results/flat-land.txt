@@ -1,0 +1,96 @@
+wooden house, ground floor [3, 0, 5] on 1                     2.3 kg: 284 of 731, sum 2534a07ba346e6db
+wooden house, ground floor [3, 0, 5] on 1                     8.0 kg: 425 of 731, sum ae892d2410814083
+wooden house, ground floor [3, 0, 5] on 1                    19.0 kg: 510 of 731, sum beeb8a8d57db54
+wooden house, at an inner wall [11, 0, 4] on 1                2.3 kg: 315 of 731, sum 42816c5eeaeedd3a
+wooden house, at an inner wall [11, 0, 4] on 1                8.0 kg: 508 of 731, sum ff95fb0a97ca4692
+wooden house, at an inner wall [11, 0, 4] on 1               19.0 kg: 510 of 731, sum beeb8a8d57db54
+wooden house, upper floor [9, 4, 2] on 1                      2.3 kg: 185 of 731, sum bd79a9728ef6efde
+wooden house, upper floor [9, 4, 2] on 1                      8.0 kg: 256 of 731, sum 201f23eae4ce6c3
+wooden house, upper floor [9, 4, 2] on 1                     19.0 kg: 334 of 731, sum 5071eca9d4d02882
+wooden house, outside [2, 0, -4] on 1                         2.3 kg: 9 of 731, sum 93315f01500d112
+wooden house, outside [2, 0, -4] on 1                         8.0 kg: 33 of 731, sum 1e38c21249d5102b
+wooden house, outside [2, 0, -4] on 1                        19.0 kg: 41 of 731, sum 2a091fbeecf42546
+brick house, ground floor [9, 0, 6] on 1                      2.3 kg: 23 of 731, sum 1469fb8cad6eb2d9
+brick house, ground floor [9, 0, 6] on 1                      8.0 kg: 106 of 731, sum 6d467e2d59f9b11c
+brick house, ground floor [9, 0, 6] on 1                     19.0 kg: 154 of 731, sum 9daf9e839f685ad4
+brick house, at an inner wall [4, 0, 7] on 1                  2.3 kg: 12 of 731, sum 8b0191c9dac8bd5
+brick house, at an inner wall [4, 0, 7] on 1                  8.0 kg: 76 of 731, sum 4c6c7f7a37aca558
+brick house, at an inner wall [4, 0, 7] on 1                 19.0 kg: 137 of 731, sum 8a51db6992b376dd
+brick house, upper floor [8, 4, 6] on 1                       2.3 kg: 19 of 731, sum 17d2dfe3e30bdc1f
+brick house, upper floor [8, 4, 6] on 1                       8.0 kg: 122 of 731, sum 7d604593f84234bc
+brick house, upper floor [8, 4, 6] on 1                      19.0 kg: 183 of 731, sum ba2caa514c99a645
+brick house, outside [7, 0, -3] on 1                          2.3 kg: 8 of 731, sum 8ef117718bfe8e0
+brick house, outside [7, 0, -3] on 1                          8.0 kg: 17 of 731, sum 103979dfe5a0af03
+brick house, outside [7, 0, -3] on 1                         19.0 kg: 19 of 731, sum 13081a78f64883c5
+stone tower, ground floor [2, 0, 2] on 1                      2.3 kg: 138 of 1158, sum 854b6a77d00a2ca8
+stone tower, ground floor [2, 0, 2] on 1                      8.0 kg: 1037 of 1158, sum cccd45a719e13e8
+stone tower, ground floor [2, 0, 2] on 1                     19.0 kg: 1037 of 1158, sum cccd45a719e13e8
+stone tower, at an inner wall [5, 0, 2] on 1                  2.3 kg: 136 of 1158, sum 82c0a534b9ebc538
+stone tower, at an inner wall [5, 0, 2] on 1                  8.0 kg: 1037 of 1158, sum cccd45a719e13e8
+stone tower, at an inner wall [5, 0, 2] on 1                 19.0 kg: 1037 of 1158, sum cccd45a719e13e8
+stone tower, upper floor [2, 7, 1] on 1                       2.3 kg: 133 of 1158, sum 80bee5cc49b51468
+stone tower, upper floor [2, 7, 1] on 1                       8.0 kg: 927 of 1158, sum 96cfbe08a2331108
+stone tower, upper floor [2, 7, 1] on 1                      19.0 kg: 1037 of 1158, sum cccd45a719e13e8
+stone tower, outside [3, 0, -3] on 1                          2.3 kg: 1 of 1158, sum 1434434a0dca2a0
+stone tower, outside [3, 0, -3] on 1                          8.0 kg: 4 of 1158, sum 4f9f9e861fc6850
+stone tower, outside [3, 0, -3] on 1                         19.0 kg: 9 of 1158, sum a15a8f37b0deee0
+flats, ground floor [16, 0, 7] on 1                           2.3 kg: 35 of 2818, sum 233e50a1fea51f03
+flats, ground floor [16, 0, 7] on 1                           8.0 kg: 139 of 2818, sum 85f7e188a37385a1
+flats, ground floor [16, 0, 7] on 1                          19.0 kg: 236 of 2818, sum e5e29d399993d6b4
+flats, at an inner wall [16, 0, 9] on 1                       2.3 kg: 29 of 2818, sum 19a1ba7d14e5f5b7
+flats, at an inner wall [16, 0, 9] on 1                       8.0 kg: 135 of 2818, sum 7fd4a566b199c0b4
+flats, at an inner wall [16, 0, 9] on 1                      19.0 kg: 213 of 2818, sum cec58afec3f06644
+flats, upper floor [19, 8, 3] on 1                            2.3 kg: 37 of 2818, sum 264b2995cdb065e5
+flats, upper floor [19, 8, 3] on 1                            8.0 kg: 147 of 2818, sum 90a011d4f21dbd8b
+flats, upper floor [19, 8, 3] on 1                           19.0 kg: 237 of 2818, sum e15db34582863d97
+flats, outside [5, 0, -4] on 1                                2.3 kg: 8 of 2818, sum 8abc6f28ad01500
+flats, outside [5, 0, -4] on 1                                8.0 kg: 30 of 2818, sum 1d3e07fad35dc3d2
+flats, outside [5, 0, -4] on 1                               19.0 kg: 46 of 2818, sum 2c84185225e7dfd3
+wooden house, ground floor [3, 0, 5] on 7                     2.3 kg: 284 of 2057, sum 188b8974e0bfe6db
+wooden house, ground floor [3, 0, 5] on 7                     8.0 kg: 425 of 2057, sum a4406b220fa70083
+wooden house, ground floor [3, 0, 5] on 7                    19.0 kg: 510 of 2057, sum fe679c54f2b85b54
+wooden house, at an inner wall [11, 0, 4] on 7                2.3 kg: 315 of 2057, sum 35f124dbed501d3a
+wooden house, at an inner wall [11, 0, 4] on 7                8.0 kg: 508 of 2057, sum fca86ce5430b4692
+wooden house, at an inner wall [11, 0, 4] on 7               19.0 kg: 510 of 2057, sum fe679c54f2b85b54
+wooden house, upper floor [9, 4, 2] on 7                      2.3 kg: 185 of 2057, sum bec367114f58afde
+wooden house, upper floor [9, 4, 2] on 7                      8.0 kg: 256 of 2057, sum 7216a1bbe0ce6c3
+wooden house, upper floor [9, 4, 2] on 7                     19.0 kg: 334 of 2057, sum 5474fb0c3f5ca882
+wooden house, outside [2, 0, -4] on 7                         2.3 kg: 9 of 2057, sum 8d73126da8e9112
+wooden house, outside [2, 0, -4] on 7                         8.0 kg: 33 of 2057, sum 20e7d085c8dcd02b
+wooden house, outside [2, 0, -4] on 7                        19.0 kg: 41 of 2057, sum 291129f15479e546
+brick house, ground floor [9, 0, 6] on 7                      2.3 kg: 23 of 2057, sum 1829cf5189d8f2d9
+brick house, ground floor [9, 0, 6] on 7                      8.0 kg: 106 of 2057, sum 666185cee27f311c
+brick house, ground floor [9, 0, 6] on 7                     19.0 kg: 154 of 2057, sum 94e08c9e9ae1dad4
+brick house, at an inner wall [4, 0, 7] on 7                  2.3 kg: 12 of 2057, sum c3592bafa698bd5
+brick house, at an inner wall [4, 0, 7] on 7                  8.0 kg: 76 of 2057, sum 44b9d70fd859a558
+brick house, at an inner wall [4, 0, 7] on 7                 19.0 kg: 137 of 2057, sum 8785b28ee02136dd
+brick house, upper floor [8, 4, 6] on 7                       2.3 kg: 19 of 2057, sum 146635c94b371c1f
+brick house, upper floor [8, 4, 6] on 7                       8.0 kg: 122 of 2057, sum 7f2d44b351c3b4bc
+brick house, upper floor [8, 4, 6] on 7                      19.0 kg: 183 of 2057, sum bee0290052dbe645
+brick house, outside [7, 0, -3] on 7                          2.3 kg: 8 of 2057, sum 7480d36013de8e0
+brick house, outside [7, 0, -3] on 7                          8.0 kg: 17 of 2057, sum 103690d593ac6f03
+brick house, outside [7, 0, -3] on 7                         19.0 kg: 19 of 2057, sum 119b705e5e73c3c5
+stone tower, ground floor [2, 0, 2] on 7                      2.3 kg: 138 of 1884, sum 87ca6114fa87aca8
+stone tower, ground floor [2, 0, 2] on 7                      8.0 kg: 1037 of 1884, sum 1b4ce4ea6ad3e8
+stone tower, ground floor [2, 0, 2] on 7                     19.0 kg: 1037 of 1884, sum 1b4ce4ea6ad3e8
+stone tower, at an inner wall [5, 0, 2] on 7                  2.3 kg: 136 of 1884, sum 84a95ce22a49c538
+stone tower, at an inner wall [5, 0, 2] on 7                  8.0 kg: 1037 of 1884, sum 1b4ce4ea6ad3e8
+stone tower, at an inner wall [5, 0, 2] on 7                 19.0 kg: 1037 of 1884, sum 1b4ce4ea6ad3e8
+stone tower, upper floor [2, 7, 1] on 7                       2.3 kg: 133 of 1884, sum 80c63f1222e3d468
+stone tower, upper floor [2, 7, 1] on 7                       8.0 kg: 927 of 1884, sum 93d6b1121e3b5108
+stone tower, upper floor [2, 7, 1] on 7                      19.0 kg: 1037 of 1884, sum 1b4ce4ea6ad3e8
+stone tower, outside [3, 0, -3] on 7                          2.3 kg: 1 of 1884, sum 8e63ac7dec62a0
+stone tower, outside [3, 0, -3] on 7                          8.0 kg: 4 of 1884, sum 22677c7d63b6850
+stone tower, outside [3, 0, -3] on 7                         19.0 kg: 9 of 1884, sum 7b9c42a409baee0
+flats, ground floor [16, 0, 7] on 7                           2.3 kg: 35 of 5428, sum 22839e0537cc5f03
+flats, ground floor [16, 0, 7] on 7                           8.0 kg: 139 of 5428, sum 83c1f79dab00c5a1
+flats, ground floor [16, 0, 7] on 7                          19.0 kg: 236 of 5428, sum e3239fb96418d6b4
+flats, at an inner wall [16, 0, 9] on 7                       2.3 kg: 29 of 5428, sum 1d244b111faeb5b7
+flats, at an inner wall [16, 0, 9] on 7                       8.0 kg: 135 of 5428, sum 82723d9c44e800b4
+flats, at an inner wall [16, 0, 9] on 7                      19.0 kg: 213 of 5428, sum ce46b9b9b20b2644
+flats, upper floor [19, 8, 3] on 7                            2.3 kg: 37 of 5428, sum 2626b5e8c0f725e5
+flats, upper floor [19, 8, 3] on 7                            8.0 kg: 147 of 5428, sum 98c323a8e228fd8b
+flats, upper floor [19, 8, 3] on 7                           19.0 kg: 237 of 5428, sum efe9d53d2a1afd97
+flats, outside [5, 0, -4] on 7                                2.3 kg: 8 of 5428, sum 704c2b1734e1500
+flats, outside [5, 0, -4] on 7                                8.0 kg: 30 of 5428, sum 1e0bb806bb3643d2
+flats, outside [5, 0, -4] on 7                               19.0 kg: 46 of 5428, sum 2e03bfdbdebc5fd3

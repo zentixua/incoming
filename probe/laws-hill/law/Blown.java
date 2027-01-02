@@ -359,9 +359,9 @@ public final class Blown {
         }
         /**
          * How high over a plain the charge would have as much land as near: each column round it by 1 / (its height over that land + 1/2), land higher than the charge as much over as land lower is under, the mean of that read back.
-         * On a plain its height; on an even slope none; one shaft under it is one column of many.
+         * On a plain its height; on an even slope none; one shaft under it is one column of many. In whole blocks: a strike on a hill then needs one plain, and finds one worked before as often as on the plain.
          */
-        double height() {
+        int height() {
             double sum = 0;
             int many = 0;
             for (int a = -ROUND; a <= ROUND; a++) for (int b = -ROUND; b <= ROUND; b++) if (a * a + b * b <= ROUND * ROUND) {
@@ -370,7 +370,7 @@ public final class Blown {
                 else { while (!near(c[0] + a, c[1] - 1 - d, c[2] + b)) d++; sum += 1 / (d + .5); }
                 many++;
             }
-            return Math.max(0, Math.rint((many / sum - .5) * 1e6) / 1e6);
+            return (int) Math.max(0, Math.rint(Math.rint((many / sum - .5) * 1e6) / 1e6));
         }
     }
     private static final Stuff ROCK = Stuff.of(ua.zentix.base.api.Material.FIRM, 1);
@@ -383,22 +383,16 @@ public final class Blown {
      * lies on it, as far from the charge. Past what was worked it goes on as a ball does: later by the way at the speed of sound, weaker by the distance.
      */
     private final class Plain {
-        final Bare[] of;
-        /** Of each face and each height: the four places round it and their weights; past the ball one place, how much is left and how much later. */
-        final int[] at;
-        final float[] by;
-        final double[] fades, tardy, weigh;
+        final Bare of;
+        /** Of each face: the four places round it and their weights; past the ball one place, how much is left and how much later. */
+        final int[] at = new int[24 * s.n];
+        final float[] by = new float[at.length];
+        final double[] fades = new double[6 * s.n], tardy = new double[6 * s.n];
         Plain() {
-            double h = lie.height();
-            int k0 = (int) h;
-            double f = h - k0;
-            of = f == 0 ? new Bare[]{Bare.of(kg, k0, fine)} : new Bare[]{Bare.of(kg, k0, fine), Bare.of(kg, k0 + 1, fine)};
-            weigh = f == 0 ? new double[]{1} : new double[]{1 - f, f};
-            int m = of.length;
-            at = new int[6 * s.n * m * 4]; by = new float[at.length];
-            fades = new double[6 * s.n * m]; tardy = new double[6 * s.n * m];
-            for (int i = 0; i < s.n; i++) if (!s.ground[i]) for (int k = 0; k < 6; k++) for (int q = 0; q < m; q++) {
-                int dy = s.y[i] + D[k][1] - c[1], up = k0 + q, y = dy + up, o = (6 * i + k) * m + q;
+            int up = lie.height();
+            of = Bare.of(kg, up, fine);
+            for (int i = 0; i < s.n; i++) if (!s.ground[i]) for (int k = 0; k < 6; k++) {
+                int dy = s.y[i] + D[k][1] - c[1], y = dy + up, o = 6 * i + k;
                 double ax = Math.abs(s.x[i] + D[k][0] - c[0]), az = Math.abs(s.z[i] + D[k][2] - c[2]);
                 if (y < 0) {
                     double flat = ax * ax + az * az, on = Math.sqrt(Math.max(0, flat + dy * dy - up * up));
@@ -410,30 +404,23 @@ public final class Blown {
                 for (int j = 0; j < 4; j++) {
                     double g = ((j & 1) == 0 ? 1 - ax + x0 : ax - x0) * ((j & 2) == 0 ? 1 - az + z0 : az - z0);
                     if (g <= 0) continue;
-                    int a = of[q].at(x0 + (j & 1), y, z0 + (j >> 1));
+                    int a = of.at(x0 + (j & 1), y, z0 + (j >> 1));
                     past |= a < 0;
                     at[4 * o + j] = a; by[4 * o + j] = (float) g;
                 }
                 if (!past) continue;
-                double b = of[q].within(ax, y - up, az);
-                fades[o] = b; tardy[o] = Math.sqrt(ax * ax + sq(y - up) + az * az) * (1 - b) / Air.SOUND;
-                at[4 * o] = of[q].at((int) Math.rint(ax * b), (int) Math.rint((y - up) * b) + up, (int) Math.rint(az * b));
+                double b = of.within(ax, y - up, az);
+                fades[o] = b; tardy[o] = Math.sqrt(ax * ax + (double) (y - up) * (y - up) + az * az) * (1 - b) / Air.SOUND;
+                at[4 * o] = of.at((int) Math.rint(ax * b), (int) Math.rint((y - up) * b) + up, (int) Math.rint(az * b));
             }
         }
-        private static double sq(double v) { return v * v; }
-        double over(int face) {
-            int m = of.length;
-            double p = 0;
-            if (part[face] == 0) return 0;
-            for (int q = 0; q < m; q++) {
-                int o = face * m + q;
-                if (fades[o] > 0) { if (at[4 * o] >= 0) p += weigh[q] * (fades[o] * of[q].then(now - tardy[o], at[4 * o])); continue; }
-                float[] free = of[q].at(step);
-                double v = 0;
-                for (int j = 4 * o; j < 4 * o + 4; j++) if (by[j] > 0) v += by[j] * (double) free[at[j]];
-                p += weigh[q] * v;
-            }
-            return part[face] * p;
+        double over(int o) {
+            if (part[o] == 0) return 0;
+            if (fades[o] > 0) return part[o] * (fades[o] * of.then(now - tardy[o], at[4 * o]));
+            float[] free = of.at(step);
+            double v = 0;
+            for (int j = 4 * o; j < 4 * o + 4; j++) if (by[j] > 0) v += by[j] * (double) free[at[j]];
+            return part[o] * v;
         }
     }
 

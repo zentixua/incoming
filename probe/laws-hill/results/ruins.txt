@@ -1,119 +1,117 @@
-untouched: 22 of 22 stand whole
-lost of the house at 4 and 19 kg (and of the land); 220 runs in 116 s
-plain        wood   inside     296 (0)  508 (0)  of 510
-plain        wood   uphill      21 (0)   45 (0)  of 510
-plain        wood   downhill    23 (0)   45 (0)  of 510
-plain        wood   beside      24 (0)   55 (0)  of 510
-plain        wood   uphill 8     4 (0)   40 (0)  of 510
-slope 1:4    wood   inside     296 (0)  508 (0)  of 510
-slope 1:4    wood   uphill      22 (0)   53 (0)  of 510
-slope 1:4    wood   downhill     4 (0)   38 (0)  of 510
-slope 1:4    wood   beside      26 (0)   56 (0)  of 510
-slope 1:4    wood   uphill 8     4 (0)   38 (0)  of 510
-slope 1:2    wood   inside     296 (0)  508 (0)  of 510
-slope 1:2    wood   uphill      17 (0)   54 (0)  of 510
+lost of the house at 4 and 19 kg (and of the land); 220 runs in 131 s
+plain        wood   inside     312 (0)  510 (0)  of 510
+plain        wood   uphill      23 (0)   76 (0)  of 510
+plain        wood   downhill    23 (0)   85 (0)  of 510
+plain        wood   beside      26 (0)   69 (0)  of 510
+plain        wood   uphill 8     4 (0)   45 (0)  of 510
+slope 1:4    wood   inside     312 (0)  510 (0)  of 510
+slope 1:4    wood   uphill      28 (0)  130 (0)  of 510
+slope 1:4    wood   downhill     4 (0)   39 (0)  of 510
+slope 1:4    wood   beside      27 (0)   69 (0)  of 510
+slope 1:4    wood   uphill 8     4 (0)   45 (0)  of 510
+slope 1:2    wood   inside     312 (0)  510 (0)  of 510
+slope 1:2    wood   uphill      22 (0)  108 (0)  of 510
 slope 1:2    wood   downhill     2 (0)   17 (0)  of 510
-slope 1:2    wood   beside      27 (0)   55 (0)  of 510
-slope 1:2    wood   uphill 8     6 (0)   36 (0)  of 510
-slope 1:1    wood   inside     295 (0)  508 (0)  of 510
-slope 1:1    wood   uphill       6 (0)   35 (0)  of 510
-slope 1:1    wood   downhill     2 (0)   15 (0)  of 510
-slope 1:1    wood   beside      14 (0)   39 (0)  of 510
-slope 1:1    wood   uphill 8     0 (0)   16 (0)  of 510
-terrace      wood   inside     296 (0)  508 (0)  of 510
-terrace      wood   uphill      25 (0)   61 (0)  of 510
-terrace      wood   downhill    23 (0)   46 (0)  of 510
-terrace      wood   beside      24 (0)   55 (0)  of 510
-terrace      wood   uphill 8     4 (0)   26 (0)  of 510
-cliff edge   wood   inside     296 (0)  508 (0)  of 510
-cliff edge   wood   uphill      21 (0)   45 (0)  of 510
+slope 1:2    wood   beside      29 (0)   71 (0)  of 510
+slope 1:2    wood   uphill 8     6 (0)   42 (0)  of 510
+slope 1:1    wood   inside     312 (0)  510 (0)  of 510
+slope 1:1    wood   uphill       6 (0)   47 (0)  of 510
+slope 1:1    wood   downhill     0 (0)   16 (0)  of 510
+slope 1:1    wood   beside      16 (0)   44 (0)  of 510
+slope 1:1    wood   uphill 8     1 (0)   16 (0)  of 510
+terrace      wood   inside     312 (0)  510 (0)  of 510
+terrace      wood   uphill      26 (0)  100 (0)  of 510
+terrace      wood   downhill    23 (0)   77 (0)  of 510
+terrace      wood   beside      26 (0)   69 (0)  of 510
+terrace      wood   uphill 8     4 (0)   27 (0)  of 510
+cliff edge   wood   inside     312 (0)  510 (0)  of 510
+cliff edge   wood   uphill      23 (0)   76 (0)  of 510
 cliff edge   wood   downhill     0 (0)    4 (0)  of 510
-cliff edge   wood   beside      24 (0)   55 (0)  of 510
-cliff edge   wood   uphill 8     4 (0)   40 (0)  of 510
-cliff foot   wood   inside     296 (0)  508 (0)  of 510
-cliff foot   wood   uphill      30 (0)   74 (0)  of 510
-cliff foot   wood   downhill    23 (0)   49 (0)  of 510
-cliff foot   wood   beside      26 (0)   56 (0)  of 510
-cliff foot   wood   uphill 8     0 (0)    8 (0)  of 510
-brow         wood   inside     296 (0)  508 (0)  of 510
-brow         wood   uphill      26 (0)   54 (0)  of 510
-brow         wood   downhill    23 (0)   45 (0)  of 510
-brow         wood   beside      25 (0)   55 (0)  of 510
-brow         wood   behind it    4 (0)   16 (0)  of 510
-leaning      wood   inside     268 (0)  508 (0)  of 510
-leaning      wood   uphill       4 (0)   31 (0)  of 510
-leaning      wood   downhill    23 (0)   45 (0)  of 510
-leaning      wood   beside      24 (0)   58 (0)  of 510
-leaning      wood   uphill 8     2 (0)   27 (0)  of 510
-cellar       wood   inside     324 (0)  487 (0)  of 627
-cellar       wood   uphill      21 (0)   45 (0)  of 627
-cellar       wood   downhill    23 (0)   45 (0)  of 627
-cellar       wood   beside      24 (0)   57 (0)  of 627
-cellar       wood   in it      491 (0)  483 (0)  of 627
-stilts       wood   inside     367 (0)  471 (0)  of 675
-stilts       wood   uphill      12 (0)   70 (0)  of 675
-stilts       wood   downhill     6 (0)   70 (0)  of 675
-stilts       wood   beside      10 (0)   96 (0)  of 675
-stilts       wood   under it     5 (0)   85 (0)  of 675
-plain        brick  inside      28 (0)  130 (0)  of 510
-plain        brick  uphill       4 (0)   17 (0)  of 510
+cliff edge   wood   beside      26 (0)   70 (0)  of 510
+cliff edge   wood   uphill 8     4 (0)   45 (0)  of 510
+cliff foot   wood   inside     311 (0)  510 (0)  of 510
+cliff foot   wood   uphill      43 (0)  155 (0)  of 510
+cliff foot   wood   downhill    23 (0)   82 (0)  of 510
+cliff foot   wood   beside      28 (0)   69 (0)  of 510
+cliff foot   wood   uphill 8     0 (0)    6 (0)  of 510
+brow         wood   inside     312 (0)  510 (0)  of 510
+brow         wood   uphill      35 (0)  107 (0)  of 510
+brow         wood   downhill    23 (0)   86 (0)  of 510
+brow         wood   beside      27 (0)   68 (0)  of 510
+brow         wood   behind it    4 (0)   17 (0)  of 510
+leaning      wood   inside     281 (0)  510 (0)  of 510
+leaning      wood   uphill       6 (0)   52 (0)  of 510
+leaning      wood   downhill    23 (0)   68 (0)  of 510
+leaning      wood   beside      25 (0)   70 (0)  of 510
+leaning      wood   uphill 8     2 (0)   30 (0)  of 510
+cellar       wood   inside     333 (0)  491 (0)  of 627
+cellar       wood   uphill      23 (0)   78 (0)  of 627
+cellar       wood   downhill    23 (0)   83 (0)  of 627
+cellar       wood   beside      26 (0)   74 (0)  of 627
+cellar       wood   in it      491 (0)  471 (0)  of 627
+stilts       wood   inside     354 (0)  484 (0)  of 675
+stilts       wood   uphill      12 (0)   72 (0)  of 675
+stilts       wood   downhill     6 (0)   79 (0)  of 675
+stilts       wood   beside      13 (0)  102 (0)  of 675
+stilts       wood   under it     6 (0)  132 (0)  of 675
+plain        brick  inside      22 (0)  148 (0)  of 510
+plain        brick  uphill       6 (0)   17 (0)  of 510
 plain        brick  downhill     6 (0)   17 (0)  of 510
-plain        brick  beside       9 (0)   17 (0)  of 510
-plain        brick  uphill 8     4 (0)   16 (0)  of 510
-slope 1:4    brick  inside      28 (0)  130 (0)  of 510
-slope 1:4    brick  uphill       6 (0)   17 (0)  of 510
+plain        brick  beside      11 (0)   19 (0)  of 510
+plain        brick  uphill 8     4 (0)   17 (0)  of 510
+slope 1:4    brick  inside      22 (0)  144 (0)  of 510
+slope 1:4    brick  uphill      12 (0)   17 (0)  of 510
 slope 1:4    brick  downhill     4 (0)   16 (0)  of 510
-slope 1:4    brick  beside      11 (0)   17 (0)  of 510
+slope 1:4    brick  beside      12 (0)   19 (0)  of 510
 slope 1:4    brick  uphill 8     4 (0)   16 (0)  of 510
-slope 1:2    brick  inside      28 (0)  131 (0)  of 510
-slope 1:2    brick  uphill       8 (0)   18 (0)  of 510
+slope 1:2    brick  inside      22 (0)  141 (0)  of 510
+slope 1:2    brick  uphill      12 (0)   20 (0)  of 510
 slope 1:2    brick  downhill     2 (0)   17 (0)  of 510
-slope 1:2    brick  beside      12 (0)   17 (0)  of 510
+slope 1:2    brick  beside      14 (0)   19 (0)  of 510
 slope 1:2    brick  uphill 8     6 (0)   16 (0)  of 510
-slope 1:1    brick  inside      30 (0)  131 (0)  of 510
-slope 1:1    brick  uphill       6 (0)   16 (0)  of 510
-slope 1:1    brick  downhill     2 (0)   15 (0)  of 510
-slope 1:1    brick  beside      13 (0)   18 (0)  of 510
-slope 1:1    brick  uphill 8     0 (0)   16 (0)  of 510
-terrace      brick  inside      28 (0)  130 (0)  of 510
+slope 1:1    brick  inside      24 (0)  136 (0)  of 510
+slope 1:1    brick  uphill       6 (0)   17 (0)  of 510
+slope 1:1    brick  downhill     0 (0)   16 (0)  of 510
+slope 1:1    brick  beside      14 (0)   20 (0)  of 510
+slope 1:1    brick  uphill 8     1 (0)   16 (0)  of 510
+terrace      brick  inside      22 (0)  145 (0)  of 510
 terrace      brick  uphill       8 (0)   22 (0)  of 510
-terrace      brick  downhill     6 (0)   18 (0)  of 510
-terrace      brick  beside       9 (0)   17 (0)  of 510
+terrace      brick  downhill     6 (0)   19 (0)  of 510
+terrace      brick  beside      11 (0)   20 (0)  of 510
 terrace      brick  uphill 8     4 (0)   17 (0)  of 510
-cliff edge   brick  inside      28 (0)  130 (0)  of 510
-cliff edge   brick  uphill       4 (0)   17 (0)  of 510
+cliff edge   brick  inside      22 (0)  147 (0)  of 510
+cliff edge   brick  uphill       6 (0)   17 (0)  of 510
 cliff edge   brick  downhill     0 (0)    4 (0)  of 510
-cliff edge   brick  beside       9 (0)   17 (0)  of 510
-cliff edge   brick  uphill 8     4 (0)   16 (0)  of 510
-cliff foot   brick  inside      28 (0)  130 (0)  of 510
-cliff foot   brick  uphill       8 (0)   24 (0)  of 510
+cliff edge   brick  beside      11 (0)   20 (0)  of 510
+cliff edge   brick  uphill 8     4 (0)   17 (0)  of 510
+cliff foot   brick  inside      22 (0)  141 (0)  of 510
+cliff foot   brick  uphill      15 (0)   24 (0)  of 510
 cliff foot   brick  downhill     6 (0)   21 (0)  of 510
-cliff foot   brick  beside      11 (0)   18 (0)  of 510
-cliff foot   brick  uphill 8     0 (0)    8 (0)  of 510
-brow         brick  inside      28 (0)  130 (0)  of 510
-brow         brick  uphill       8 (0)   18 (0)  of 510
-brow         brick  downhill     6 (0)   17 (0)  of 510
-brow         brick  beside      10 (0)   17 (0)  of 510
+cliff foot   brick  beside      13 (0)   20 (0)  of 510
+cliff foot   brick  uphill 8     0 (0)    6 (0)  of 510
+brow         brick  inside      22 (0)  143 (0)  of 510
+brow         brick  uphill      13 (0)   21 (0)  of 510
+brow         brick  downhill     6 (0)   20 (0)  of 510
+brow         brick  beside      12 (0)   19 (0)  of 510
 brow         brick  behind it    4 (0)   16 (0)  of 510
-leaning      brick  inside      29 (0)  119 (0)  of 510
-leaning      brick  uphill       2 (0)   14 (0)  of 510
+leaning      brick  inside      22 (0)  144 (0)  of 510
+leaning      brick  uphill       4 (0)   14 (0)  of 510
 leaning      brick  downhill     6 (0)   17 (0)  of 510
-leaning      brick  beside       9 (0)   17 (0)  of 510
-leaning      brick  uphill 8     2 (0)   14 (0)  of 510
-cellar       brick  inside     100 (0)  195 (0)  of 627
-cellar       brick  uphill       4 (0)   17 (0)  of 627
+leaning      brick  beside      10 (0)   19 (0)  of 510
+leaning      brick  uphill 8     2 (0)   15 (0)  of 510
+cellar       brick  inside      75 (0)  185 (0)  of 627
+cellar       brick  uphill       6 (0)   17 (0)  of 627
 cellar       brick  downhill     6 (0)   17 (0)  of 627
-cellar       brick  beside       9 (0)   21 (0)  of 627
-cellar       brick  in it       87 (0)  587 (0)  of 627
-stilts       brick  inside     249 (0)  195 (0)  of 675
-stilts       brick  uphill       6 (0)   20 (0)  of 675
-stilts       brick  downhill     6 (0)   21 (0)  of 675
-stilts       brick  beside       7 (0)   30 (0)  of 675
-stilts       brick  under it     2 (0)   61 (0)  of 675
-wood inside   at 8 kg, slope from 0 to 1 by sixteenths: 510 510 510 510 510 510 510 510 510 510 510 510 510 510 510 510 510
-wood uphill   at 8 kg, slope from 0 to 1 by sixteenths: 30 34 34 35 38 35 39 37 34 37 34 35 32 30 15 13 13
-wood downhill at 8 kg, slope from 0 to 1 by sixteenths: 34 29 27 11 11 10 6 7 7 6 6 6 6 6 4 4 4
-brick inside   at 8 kg, slope from 0 to 1 by sixteenths: 81 81 81 79 79 79 80 80 81 81 81 81 81 81 81 81 81
-brick uphill   at 8 kg, slope from 0 to 1 by sixteenths: 8 12 12 12 12 12 12 12 12 12 13 13 14 13 14 13 13
-brick downhill at 8 kg, slope from 0 to 1 by sixteenths: 12 12 10 10 10 10 6 7 7 6 6 6 6 6 4 4 4
-a hill, a fall and a cliff that begin 12 m off: 12 of 12 as on the plain
+cellar       brick  beside      11 (0)   24 (0)  of 627
+cellar       brick  in it       88 (0)  587 (0)  of 627
+stilts       brick  inside     248 (0)  170 (0)  of 675
+stilts       brick  uphill       6 (0)   24 (0)  of 675
+stilts       brick  downhill     6 (0)   23 (0)  of 675
+stilts       brick  beside      10 (0)   29 (0)  of 675
+stilts       brick  under it     3 (0)   70 (0)  of 675
+wood inside   at 8 kg, slope from 0 to 1 by sixteenths: 510 510 359 358 357 357 357 357 356 356 356 356 355 355 356 357 357
+wood uphill   at 8 kg, slope from 0 to 1 by sixteenths: 41 55 59 45 56 44 48 52 53 58 46 51 39 37 18 17 16
+wood downhill at 8 kg, slope from 0 to 1 by sixteenths: 44 31 29 13 13 10 6 6 7 6 6 6 6 5 2 2 2
+brick inside   at 8 kg, slope from 0 to 1 by sixteenths: 69 69 69 68 68 67 68 68 69 69 69 71 73 73 74 74 74
+brick uphill   at 8 kg, slope from 0 to 1 by sixteenths: 12 15 15 15 15 15 15 16 16 16 16 16 16 16 16 16 16
+brick downhill at 8 kg, slope from 0 to 1 by sixteenths: 16 14 12 12 12 10 6 6 7 6 6 6 6 5 2 2 2
