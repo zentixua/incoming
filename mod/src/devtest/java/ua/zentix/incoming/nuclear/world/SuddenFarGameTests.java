@@ -3,13 +3,16 @@ package ua.zentix.incoming.nuclear.world;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
+import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
@@ -20,12 +23,15 @@ import net.minecraft.stats.Stats;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.network.registration.ChannelAttributes;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.compat.FarPicture;
@@ -184,6 +190,20 @@ public final class SuddenFarGameTests {
             });
         }
 
+        /** Never here before, on a line with LOD Server Support at both ends. */
+        void given(GameTestHelper h) {
+            player.getStats().setValue(player, Stats.CUSTOM.get(Stats.PLAY_TIME), 0);
+            EmbeddedChannel line = new EmbeddedChannel();
+            Connection connection = new Connection(PacketFlow.SERVERBOUND);
+            ObfuscationReflectionHelper.setPrivateValue(Connection.class, connection, line, "channel");
+            ChannelAttributes.getOrCreateCommonChannels(connection, ConnectionProtocol.PLAY).add(ResourceLocation.fromNamespaceAndPath("lss", "session_config"));
+            player.connection = new ServerGamePacketListenerImpl(level.getServer(), connection, player, CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
+                @Override
+                public void send(Packet<?> packet, @Nullable PacketSendListener listener) {}
+            };
+            StrikeGameTests.afterTest(h, line::finishAndReleaseAll);
+        }
+
         void in() {
             byId.put(player.getUUID(), player);
             level.players().add(player);
@@ -212,8 +232,18 @@ public final class SuddenFarGameTests {
     /** Struck while nobody was there and written to the disk since: who comes later is told of it, and once. */
     @GameTest(template = "range", timeoutTicks = 6000, batch = "nuke_sudden_far_later", skyAccess = true, manualOnly = true)
     public static void whoComesLaterIsTold(GameTestHelper h) {
+        later(h, 35000, false);
+    }
+
+    /** One new to the world, whom LOD Server Support gives the land as it lay on the disk before the ruins: told as well, or the city stands whole for them alone. */
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "nuke_sudden_far_new", skyAccess = true, manualOnly = true)
+    public static void whoIsNewAndGivenTheLandIsTold(GameTestHelper h) {
+        later(h, 45000, true);
+    }
+
+    private static void later(GameTestHelper h, int away, boolean fresh) {
         ServerLevel level = h.getLevel();
-        ChunkPos t = PrepUnloadGameTests.site(h, 35000);
+        ChunkPos t = PrepUnloadGameTests.site(h, away);
         for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, GROUND)));
         List<ChunkPos> looked = ChunkPos.rangeClosed(t, LOOKED).toList();
         Vec3 burst = new Vec3(t.getMiddleBlockX() + .5, GROUND + 1, t.getMiddleBlockZ() + .5);
@@ -221,6 +251,7 @@ public final class SuddenFarGameTests {
         Detonation d = new Detonation(events.nextId(), burst, GROUND + 1, 1, true, level.getGameTime() - 2000, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
         events.add(d, level);
         Came came = new Came(h, t);
+        if (fresh) came.given(h);
         int[] stage = {0};
         long[] paced = {0}, since = {0};
         h.onEachTick(() -> {
@@ -293,6 +324,114 @@ public final class SuddenFarGameTests {
             long got = looked.stream().filter(c -> FarPicture.got(level.getServer(), id, c.toLong())).count();
             if (got == looked.size()) h.succeed();
             h.assertTrue(now < since[0] + 300, "ruins of " + got + " chunks of " + looked.size() + " were told, " + walked.size() + " of them loaded meanwhile");
+        });
+    }
+
+    /** Who was away when the wave came is given the planned ruins before the lamps and soot of all the land, which wait by the thousand in the order of what one looks at. */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_sudden_far_first", skyAccess = true, manualOnly = true)
+    public static void ruinsForWhoComesLaterDoNotWaitBehindLamps(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ChunkPos t = PrepUnloadGameTests.site(h, 49000);
+        for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, GROUND)));
+        List<ChunkPos> looked = ChunkPos.rangeClosed(t, LOOKED).toList();
+        Came came = new Came(h, t);
+        int[] stage = {0};
+        long[] paced = {0}, since = {0};
+        h.onEachTick(() -> {
+            RuinBackgroundGameTests.gamePace(paced);
+            long now = level.getGameTime();
+            NuclearWorld nuclear = NuclearWorld.get(level);
+            if (stage[0] == 0) {
+                came.in();
+                since[0] = now;
+                stage[0] = 1;
+            } else if (stage[0] == 1 && now >= since[0] + 3) {
+                Detonation d = new Detonation(NuclearEvents.get(level).nextId(), new Vec3(t.getMiddleBlockX() + .5, GROUND + 1, t.getMiddleBlockZ() + .5), GROUND + 1, 1, false, now + 2 * WAVE, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
+                NuclearEvents.get(level).add(d, level);
+                nuclear.onDetonation(level, d, null);
+                stage[0] = 2;
+            } else if (stage[0] == 2) {
+                Detonation d = NuclearEvents.get(level).detonations().getLast();
+                h.assertTrue(now < d.gameTime(), "not planned before the wave: the check means nothing");
+                if (!looked.stream().allMatch(c -> nuclear.prep().hasRuins(d.id(), c.toLong(), nuclear.scars()))) return;
+                came.out();
+                stage[0] = 3;
+            } else if (stage[0] == 3) {
+                Detonation d = NuclearEvents.get(level).detonations().getLast();
+                if (now < looked.stream().mapToLong(c -> ScarQueue.due(d, c)).max().orElseThrow() + 20) return;
+                came.in();
+                since[0] = now;
+                stage[0] = 4;
+            } else if (stage[0] == 4) {
+                // the server knows of their far picture from the next tick on
+                if (now == since[0]) return;
+                // where the player looks, the burst lies aside
+                ChunkPos eye = came.player.chunkPosition();
+                for (int x = -40; x <= 40; x++) for (int z = 20; z < 120; z++) FarLods.request(level, ChunkPos.asLong(eye.x + x, eye.z + z), false);
+                h.assertTrue(FarLods.get(level).stats()[7] > 7000, "nothing stands in the way: " + FarLods.get(level).stats()[7] + " chunks wait");
+                since[0] = now;
+                stage[0] = 5;
+            } else {
+                long got = looked.stream().filter(c -> FarPicture.got(level.getServer(), came.player.getUUID(), c.toLong())).count();
+                h.assertTrue(now < since[0] + 150, "ruins of " + got + " chunks of " + looked.size() + " came");
+                if (got == looked.size()) h.succeed();
+            }
+        });
+    }
+
+    /** At the edge of somebody's view a chunk's ruins wait for its neighbours. Another mod writes it into a far picture as it lies on the disk, and the player gets it back with the ruins, not as it stands. */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_sudden_far_edge", skyAccess = true, manualOnly = true)
+    public static void unwrittenRuinsAreNotToldAsTheChunkStands(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        var chunks = level.getChunkSource();
+        ChunkPos t = PrepUnloadGameTests.site(h, 51000);
+        for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) {
+            LevelChunk chunk = RuinSettleGameTests.fixture(level, c, GROUND);
+            // what goes through the world so near the border needs the next chunk
+            if (c.equals(t)) chunk.getSection(chunk.getSectionIndex(GROUND + 1)).setBlockState(0, GROUND + 1 & 15, 4, Blocks.CHEST.defaultBlockState(), false);
+            RegionFiles.write(level, c, ChunkSerializer.write(level, chunk));
+        }
+        Came came = new Came(h, t);
+        int[] stage = {0};
+        long[] paced = {0}, since = {0};
+        // held alone: until the wave is there nothing loads the land round it
+        chunks.addRegionTicket(HELD, t, 0, t);
+        StrikeGameTests.afterTest(h, () -> chunks.removeRegionTicket(HELD, t, 0, t));
+        h.onEachTick(() -> {
+            RuinBackgroundGameTests.gamePace(paced);
+            long now = level.getGameTime(), chunk = t.toLong();
+            if (stage[0] == 0) {
+                came.in();
+                since[0] = now;
+                stage[0] = 1;
+            } else if (stage[0] == 1 && now >= since[0] + 3 && chunks.getChunkNow(t.x, t.z) != null) {
+                NuclearEvents events = NuclearEvents.get(level);
+                Detonation d = new Detonation(events.nextId(), new Vec3(t.getMiddleBlockX() + 160.5, GROUND + 1, t.getMiddleBlockZ() + .5), GROUND + 1, 1, true, now + 2 * WAVE, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
+                events.add(d, level);
+                NuclearWorld.get(level).onDetonation(level, d, null);
+                stage[0] = 2;
+            } else if (stage[0] == 2) {
+                NuclearWorld nuclear = NuclearWorld.get(level);
+                Detonation d = NuclearEvents.get(level).detonations().getLast();
+                h.assertTrue(now < d.gameTime() + 400, "no moment with the wave there, the ruins planned and not written");
+                RuinContext ctx = nuclear.ruinsIfKept(d.id());
+                if (ScarQueue.due(d, t) > now || ctx == null || !nuclear.scars().queued(chunk, d) || nuclear.scars().planned(ctx, d, chunk) == null) return;
+                BlockPos pane = new BlockPos(t.getMinBlockX() + 8, GROUND + 2, t.getMinBlockZ() + 5);
+                h.assertTrue(chunks.getChunkNow(t.x, t.z).getBlockState(pane).is(Blocks.GLASS), "written already: the check means nothing");
+                FarPicture.sent(came.player);
+                FarPicture.overwritten(came.player, chunk);
+                LevelChunkSection copy = FarPicture.waiting(came.player, chunk, pane.getY() >> 4);
+                h.assertTrue(copy != null, "nothing was sent in place of what was overwritten");
+                h.assertTrue(!copy.getBlockState(pane.getX() & 15, pane.getY() & 15, pane.getZ() & 15).is(Blocks.GLASS), "the chunk went with its glass whole");
+                // an operator's clear throws the plans away, and the ruins are owed still
+                NuclearStrikes.clear(level);
+                h.assertTrue(nuclear.scars().queued(chunk), "its ruins were forgotten with the clear: the check means nothing");
+                FarPicture.sent(came.player);
+                FarPicture.overwritten(came.player, chunk);
+                copy = FarPicture.waiting(came.player, chunk, pane.getY() >> 4);
+                h.assertTrue(copy == null || !copy.getBlockState(pane.getX() & 15, pane.getY() & 15, pane.getZ() & 15).is(Blocks.GLASS), "after a clear the chunk went with its glass whole");
+                h.succeed();
+            }
         });
     }
 
