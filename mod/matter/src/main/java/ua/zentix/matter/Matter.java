@@ -642,14 +642,16 @@ public final class Matter {
 
     /** A front that throws has been met in this session: each engine from then on leaves its grains their memory. A player who never sees one keeps those bricks. */
     private boolean grains;
+    /** The size asked for last: what was made ahead for another one goes, but only once the card has been asked, which may tell of freed memory late. */
+    private int fitted;
 
     /** An engine at work stays as large as it is: the next one, or this one when it rests, is fitted anew, and what was made ahead for the old size goes. */
-    private void meets(MatterSource source) { if (!grains && source.wave() != null && source.wave().throwing()) { grains = true; room = 0; MatterGl.unstock(); } }
+    private void meets(MatterSource source) { if (!grains && source.wave() != null && source.wave().throwing()) { grains = true; room = 0; } }
 
     /** What the matter holds itself is free for it. An engine made anew keeps the count: a driver may give back later what the last one freed, and would tell of too little. */
     private void room() {
         bricks = asked(); if (Minecraft.getInstance() == null) { room = bricks; return; } var window = Minecraft.getInstance().getMainRenderTarget(); long free = EXACT || Integer.getInteger("matter.bricks") != null ? -1 : MatterMemory.free(); if (free >= 0) free += MatterGl.held();
-        room = MatterMemory.fit(bricks, free, (long) window.width * window.height, grains ? Grains.memory() : 0); LOG.info("[matter] {} bricks of {}; free on the card: {}", room, bricks, free < 0 ? "not known" : free / 1_000_000 + " MB");
+        room = MatterMemory.fit(bricks, free, (long) window.width * window.height, grains ? Grains.memory() : 0); if (fitted != room) MatterGl.unstock(); fitted = room; LOG.info("[matter] {} bricks of {}; free on the card: {}", room, bricks, free < 0 ? "not known" : free / 1_000_000 + " MB");
     }
 
     /** What the view's last frame shows of the matter; null: none. */
