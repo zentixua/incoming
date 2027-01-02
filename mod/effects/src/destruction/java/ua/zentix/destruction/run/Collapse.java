@@ -636,8 +636,12 @@ public final class Collapse {
         if (crushed || broke > 0) blows.add(new Blow(c.x, c.y, c.z, b, crushed ? (float) s.mass() * CRUSH : 0, (float) (s.mass() * Math.min(FINEST, broke))));
     }
 
-    /** One of {@link #guests}, which the world has no more: its number. Then it is {@link #fly flown} or {@link #falls(int[]) falls}. */
+    /** One of {@link #guests}, which leaves its cell now, whether the world shows it there yet or not: its number. Then it is {@link #fly flown} or {@link #falls(int[]) falls}. */
     public int guest(int x, int y, int z, Stuff s) {
+        if (at(x, y, z).form() != Stuff.Form.VOID) {
+            now.put(x, y, z, EMPTY);
+            if (solids != null) solids.changed(x - x0, y - y0, z - z0);
+        }
         return number(x, y, z, s);
     }
 

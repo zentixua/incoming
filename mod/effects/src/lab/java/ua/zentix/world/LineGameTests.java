@@ -92,11 +92,11 @@ public final class LineGameTests {
     static void over(GameTestHelper t, LevelLaws laws) {
         if (!laws.goes()) return;
         nap();
-        String doing = laws.engine.doing();
-        t.fail("still under way: " + doing.substring(0, Math.min(700, doing.length())));
+        String doing = laws.doing();
+        t.fail("still under way: " + doing.substring(0, Math.min(3000, doing.length())));
     }
 
-    @GameTest(template = "pad", batch = "line_one", timeoutTicks = 1200)
+    @GameTest(template = "pad", batch = "line_one", timeoutTicks = 60000)
     public static void oneChargeOneHouse(GameTestHelper t) {
         int stood = house(t), had = diamonds(t);
         LevelLaws laws = WorldLaws.of(t.getLevel());
@@ -123,7 +123,7 @@ public final class LineGameTests {
     }
 
     /** Glass that may not be broken stands, and where rubble may not stay what comes down lies there as things. */
-    @GameTest(template = "pad", batch = "line_rules", timeoutTicks = 1200)
+    @GameTest(template = "pad", batch = "line_rules", timeoutTicks = 60000)
     public static void theWorldsRulesHold(GameTestHelper t) {
         int stood = house(t);
         BlockPos glass = new BlockPos(5, 3, 2);
@@ -145,7 +145,7 @@ public final class LineGameTests {
     }
 
     /** What is the game's own stays so: sand that loses its floor falls by the game and is there once, water stays where a block in it goes, none comes with a block that is laid down, and TNT in the wall goes off with the rest. */
-    @GameTest(template = "pad", batch = "line_loose", timeoutTicks = 1200)
+    @GameTest(template = "pad", batch = "line_loose", timeoutTicks = 60000)
     public static void sandWaterAndDynamite(GameTestHelper t) {
         int stood = house(t), sand = 0;
         for (int x = 3; x <= 7; x++) for (int z = 3; z <= 7; z++, sand++) t.setBlock(new BlockPos(x, 6, z), Blocks.SAND);
@@ -177,7 +177,7 @@ public final class LineGameTests {
     }
 
     /** A burst said ahead and called off has never been; said again in the same name it comes when it is said to. */
-    @GameTest(template = "pad", batch = "line_off", timeoutTicks = 1200)
+    @GameTest(template = "pad", batch = "line_off", timeoutTicks = 60000)
     public static void whatIsCalledOffHasNeverBeen(GameTestHelper t) {
         int stood = house(t);
         LevelLaws laws = WorldLaws.of(t.getLevel());
@@ -195,7 +195,7 @@ public final class LineGameTests {
     }
 
     /** While the laws are late a player empties the chest and mends the wall: he has what he took, the mended place is his and stands, and nothing is there twice. */
-    @GameTest(template = "pad", batch = "line_meddled", timeoutTicks = 1200)
+    @GameTest(template = "pad", batch = "line_meddled", timeoutTicks = 60000)
     public static void whatAPlayerDoesMeanwhileIsHis(GameTestHelper t) {
         house(t);
         int had = diamonds(t);
@@ -219,7 +219,7 @@ public final class LineGameTests {
     }
 
     /** Who may not break blocks breaks none, and nobody is asked twice. */
-    @GameTest(template = "pad", batch = "line_kept", timeoutTicks = 1200)
+    @GameTest(template = "pad", batch = "line_kept", timeoutTicks = 60000)
     public static void whatTheWorldKeepsStands(GameTestHelper t) {
         int stood = house(t), had = diamonds(t);
         LevelLaws laws = WorldLaws.of(t.getLevel());

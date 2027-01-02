@@ -73,8 +73,8 @@ import ua.zentix.blast.law.Worn;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Opening;
-import ua.zentix.destruction.law.Ruin;
 import ua.zentix.destruction.law.Stream;
+import ua.zentix.destruction.law.Warm;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.world.WorldLaws;
 
@@ -250,14 +250,20 @@ public final class Blasts {
         Falling falling = new Falling();
         WorldLaws.flies(falling);
         bus.addListener((ServerStoppedEvent e) -> falling.forget());
+        WorldLaws.leaves((level, cause, at, is) -> {
+            Going g = going.get(level);
+            Destruction.drop(level, cause, is, at, g == null ? -1 : g.bursts.items(cause));
+        });
+        WorldLaws.onBurst((level, at, substance, kg, cause, spoken, given) -> {
+            if (Bursts.on) going(level).bursts.other(at, kg, cause);
+        });
         bus.addListener(EventPriority.LOWEST, (EntityJoinLevelEvent e) -> {
             if (Bursts.on && e.getLevel() instanceof ServerLevel level) going(level).bursts.fuses.joins(e.getEntity());
         });
         bus.addListener((LevelEvent.Unload e) -> {
             if (!(e.getLevel() instanceof ServerLevel level)) return;
             queues.remove(level);
-            Going g = going.remove(level);
-            if (g != null) g.bursts.end();
+            going.remove(level);
         });
         // after destruction's table, which this one is made of
         bus.addListener(EventPriority.LOW, (TagsUpdatedEvent e) -> Matter.forget());
@@ -265,9 +271,18 @@ public final class Blasts {
         bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background("blast", () -> {
             Blast.warm();
             if (Bursts.on && ModList.get().isLoaded("sable")) Aboard.warm();
-            if (Bursts.on) Ruin.warm(System.nanoTime() + WARM);
+            if (Bursts.on) warm(0, System.nanoTime() + WARM);
             return null;
         }));
+    }
+
+    /** House by house, so that whoever has real work for these threads has his turn between two. */
+    private static void warm(int house, long until) {
+        WorkBudget.background("blast", () -> {
+            Warm.up(house);
+            if (System.nanoTime() < until) warm(house + 1, until);
+            return null;
+        });
     }
 
     void add(ServerLevel level, Waiting w) {
@@ -391,11 +406,6 @@ public final class Blasts {
             }
             for (ArrayDeque<Runnable> queue : List.copyOf(queues.values())) while (!queue.isEmpty()) queue.poll().run();
             for (Going g : going.values()) {
-                if (g.bursts.busy()) {
-                    g.bursts.tick(g);
-                    LockSupport.parkNanos(500_000);
-                    more = true;
-                }
                 for (Front f : g.fronts) f.finish();
                 g.fronts.clear();
                 more |= !g.beside.isEmpty() || !g.aboard.isEmpty() || !g.asked.isEmpty();
@@ -470,7 +480,7 @@ public final class Blasts {
     private void done(ServerLevel level, Waiting w, Vec3 at, double kg, Shown.Seen seen, BlockWindow window, Blast blast, Going g) {
         List<BlockPos> blocks = reaches(level, w, at, kg, seen, blast, g);
         if (!w.breaks) return;
-        if (Bursts.takes(blast, kg)) {
+        if (Bursts.takes(level, blast, kg)) {
             for (BlockPos p : blocks) g.heard.add(p.asLong());
             g.bursts.add(w, at, blast, window, () -> {});
         }
@@ -492,7 +502,7 @@ public final class Blasts {
         if (Trace.on()) Trace.write("blast", at, kg, blast.out, "kg, kg of it in the open: %s%s, %d blocks, %d bodies; players: %s", w.cause.brief(level), w.cause.by() != null || w.x().getDirectSourceEntity() == null ? "" : " (" + w.x().getDirectSourceEntity().getType().getDescriptionId() + ")", blocks.size(), bodies.size(),
                 level.players().stream().map(p -> p.getScoreboardName() + " " + Math.round(p.getEyePosition().distanceTo(at)) + " m").collect(Collectors.joining(", ")));
         World world = world(level, g, BlockPos.containing(at));
-        boolean wet = Water.in(world::stuff, at.x, at.y, at.z), later = w.breaks && Bursts.takes(blast, kg);
+        boolean wet = Water.in(world::stuff, at.x, at.y, at.z), later = w.breaks && Bursts.takes(level, blast, kg);
         List<Stream.Opens> walls = later ? null : walls(blast, blocks);
         // as far as whoever may take bodies out has been asked
         double asked = w.bodies != null && at.equals(w.at) ? 2 * w.x().radius() : Bodies.far(Math.max(kg, blast.wave.from()[3]), Math.cbrt(kg / Charge.PER_POWER));
@@ -515,8 +525,9 @@ public final class Blasts {
             g.shown.add(w.cause, there, s, true);
             heat(level, there, s, w.cause);
         }
-        boolean ours = w.breaks && Bursts.takes(blast, kg);
-        Far far = blast.told || ours && Ruin.whole(blast.out) ? null : Far.of(level, at, blast, w.breaks, ours ? Ruin.reach(blast.out) : 0);
+        boolean ours = w.breaks && Bursts.takes(level, blast, kg);
+        // its front goes as far as a pane breaks
+        Far far = ours ? null : Far.of(level, at, blast, w.breaks, 0);
         if (far != null) Destruction.sweep(level, far, w.cause);
         if (w.order != null && w.order.what.fuel() > 0)
             Consequences.of(w.cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, w.order.what.fuel(), at, STREWN * Math.cbrt(w.order.what.fuel())), w.cause);
@@ -671,7 +682,7 @@ public final class Blasts {
             Blast blast = answer(c.laws, w);
             if (blast == null) breaks.add(() -> w.order.then.accept(Detonation.Answer.REFUSED));
             else {
-                boolean other = w.breaks && Bursts.takes(blast, w.kg);
+                boolean other = w.breaks && Bursts.takes(level, blast, w.kg);
                 long[] shared = w.breaks && !other ? Arrays.stream(blast.place, 0, blast.size).filter(g.until::containsKey).toArray() : new long[0];
                 List<BlockPos> blocks = reaches(level, w, w.at, w.kg, c.seen, blast, g);
                 blast.free();
@@ -799,7 +810,7 @@ public final class Blasts {
                 }
                 if (blast == null) return;
                 // by the new law a building has to know of the craft in it before it is asked
-                if (Bursts.on && crafts != null) crafts.go(level, w, w.breaks && Bursts.takes(blast, kg) ? g.bursts.craft : null, g.aboard, g.gases);
+                if (Bursts.on && crafts != null) crafts.go(level, w, w.breaks && Bursts.takes(level, blast, kg) ? g.bursts.craft : null, g.aboard, g.gases);
                 done(level, w, at, kg, seen, left, blast, g);
                 blast.free();
                 // its craft may have had nothing to wait for and have answered before the gas asked

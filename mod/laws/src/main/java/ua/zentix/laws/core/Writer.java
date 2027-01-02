@@ -14,6 +14,8 @@ public final class Writer {
         boolean keeps(long deed, long at, boolean lays);
         /** The time of the chunk's last save. */
         long saved(long chunk);
+        /** Whether that may be done now. What is to fly leaves its place only when whoever flies it shows it: else there is a hole for some ticks, and no piece. */
+        default boolean ready(Write w) { return true; }
         /** What stands there. */
         Held at(long at);
         void set(long at, Held value);
@@ -45,7 +47,7 @@ public final class Writer {
                 if (!time.getAsBoolean()) return done;
                 boolean lays = w.what() == Write.What.LAY || w.what() == Write.What.DROP || w.what() == Write.What.BITS, block = w.what() != Write.What.DROP && w.what() != Write.What.BITS;
                 // a piece is laid down only after it was taken, and what comes later to that block only after that
-                if (held.contains(w.at()) || lays && e.has(w) == Due.Has.WAITS) { held.add(w.at()); continue; }
+                if (held.contains(w.at()) || lays && e.has(w) == Due.Has.WAITS || !g.ready(w)) { held.add(w.at()); continue; }
                 Held value = lays ? e.has(w) == Due.Has.HAND ? e.hand(w.piece()) : Held.NOTHING : g.at(w.at());
                 // it lies as its fall has left it
                 if (w.what() == Write.What.LAY && value.code() != 0 && value.code() != w.code()) value = new Held(w.code(), value.holds());

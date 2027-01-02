@@ -57,6 +57,8 @@ final class Due {
     void forget() { Set<Write.Piece> of = new TreeSet<>(); for (Write w : keys.values()) of.add(w.piece()); lost.keySet().retainAll(of); }
     /** Whether something is to be written to each of them. */
     boolean holds(Set<Long> chunks) { return by.keySet().containsAll(chunks); }
+    /** Whose writes wait for chunks of that kind. */
+    Set<Long> deeds(java.util.function.LongPredicate chunk) { Set<Long> s = new HashSet<>(); by.forEach((c, l) -> { if (chunk.test(c)) for (Write w : l) s.add(w.deed()); }); return s; }
     Set<Long> deeds() { Set<Long> s = new HashSet<>(); for (Write w : keys.values()) s.add(w.deed()); return s; }
     long oldest(long chunk) { TreeSet<Write> l = by.get(chunk); return l == null ? Long.MAX_VALUE : l.first().tick(); }
     List<Write> all() { List<Write> l = new ArrayList<>(keys.values()); Collections.sort(l); return l; }
