@@ -17,6 +17,7 @@ public final class Plain {
     private static final int KNOWN = 1, PLAIN = 2;
     /** What a block does when one beside it changes: it takes another shape or falls; it is told of it. */
     static final int SHAPES = 4, SIGNALS = 8;
+    private static final int PLACE = 16;
     private static final Map<Class<?>, Integer> CODE = new ConcurrentHashMap<>();
     /** By the game's number of the state; 0: not asked yet. */
     private static volatile byte[] states = new byte[0];
@@ -38,6 +39,11 @@ public final class Plain {
         return state.isAir() ? 0 : of(state) & (SHAPES | SIGNALS);
     }
 
+    /** A bed, a bell, a workplace: villagers know it. */
+    static boolean place(BlockState state) {
+        return !state.isAir() && (of(state) & PLACE) != 0;
+    }
+
     private static int of(BlockState state) {
         int id = Block.BLOCK_STATE_REGISTRY.getId(state);
         byte[] all = states;
@@ -51,7 +57,9 @@ public final class Plain {
         if (state.isAir()) return KNOWN | PLAIN;
         int code = CODE.computeIfAbsent(state.getBlock().getClass(), Plain::code);
         boolean wet = !state.getFluidState().isEmpty();
-        if (state.hasBlockEntity() || wet || PoiTypes.hasPoi(state)) code &= ~PLAIN;
+        boolean place = PoiTypes.hasPoi(state);
+        if (state.hasBlockEntity() || wet || place) code &= ~PLAIN;
+        if (place) code |= PLACE;
         return wet ? code | SHAPES | SIGNALS : code;
     }
 

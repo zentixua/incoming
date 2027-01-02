@@ -556,13 +556,19 @@ public final class Engine implements Land {
     /** Chunks with something due: since when, and how much. */
     synchronized void owing(Writer.Order to) { due.owed(to); }
     synchronized Writer.Open open(long chunk) {
-        List<Write> l = due.of(chunk);
-        Held[] h = new Held[l.size()];
+        Write[] l = due.all(chunk);
+        Held[] h = new Held[l.length];
         boolean[] no = new boolean[h.length];
-        for (int i = 0; i < h.length; i++) { Write w = l.get(i); if (w.what() == Write.What.TAKE || w.what() == Write.What.CLEAR) continue; h[i] = due.hand(w.piece()); no[i] = h[i] == null && due.never(w.piece()); }
+        for (int i = 0; i < h.length; i++) {
+            Write w = l[i];
+            // what is taken and breaks in the same tick is in nobody's hand yet
+            if (w.what() == Write.What.TAKE || w.what() == Write.What.CLEAR || i > 0 && l[i - 1].what() == Write.What.TAKE && l[i - 1].piece().equals(w.piece())) continue;
+            h[i] = due.hand(w.piece());
+            no[i] = h[i] == null && due.never(w.piece());
+        }
         Page p = pages.get(chunk);
-        Map<Integer, Long> m = p == null ? null : p.changed();
-        if (now.containsKey(chunk)) { m = m == null ? new HashMap<>() : m; for (int in : now.get(chunk).keySet()) m.put(in, Long.MAX_VALUE); }
+        Writer.Moments m = p == null ? null : p.changed();
+        if (now.containsKey(chunk)) { m = m == null ? new Writer.Moments() : m; for (int in : now.get(chunk).keySet()) m.put(in, Long.MAX_VALUE); }
         Found f = found.get(chunk);
         return new Writer.Open(chunk, l, h, no, m, f == null ? Long.MIN_VALUE : f.tick);
     }

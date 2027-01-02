@@ -19,7 +19,7 @@ final class Due {
 
         int size() { return to - from; }
         Write get(int i) { return of[from + i]; }
-        List<Write> list() { return List.of(Arrays.copyOfRange(of, from, to)); }
+        Write[] list() { return Arrays.copyOfRange(of, from, to); }
 
         /** @return its number, or below nought */
         int find(Write.Key k) {
@@ -172,7 +172,8 @@ final class Due {
     /** Chunks with something due: since when, and how much. */
     void owed(Writer.Order to) { to.take(chunk, since, piles); }
     /** In order. */
-    List<Write> of(long chunk) { Pile p = by.get(chunk); return p == null ? List.of() : p.list(); }
+    List<Write> of(long chunk) { return Arrays.asList(all(chunk)); }
+    Write[] all(long chunk) { Pile p = by.get(chunk); return p == null ? new Write[0] : p.list(); }
     boolean isEmpty() { return by.isEmpty(); }
     /** What is in the hand out of that chunk is not to be had any more. */
     List<Write.Piece> lose(long chunk, long now) { Map<Write.Piece, Held> h = hands.remove(chunk); if (h == null) return List.of(); List<Write.Piece> l = h.keySet().stream().sorted().toList(); for (Write.Piece p : l) lost.put(p, now); return l; }
@@ -193,7 +194,7 @@ final class Due {
 
     /** As it is at this moment; it is put in order by whoever makes the bytes. */
     Bytes.Writes write() {
-        List<List<Write>> due = new ArrayList<>(by.size());
+        List<Write[]> due = new ArrayList<>(by.size());
         for (Pile p : by.values()) due.add(p.list());
         List<Map<Write.Piece, Held>> h = new ArrayList<>(hands.size());
         for (var m : hands.values()) h.add(new HashMap<>(m));
@@ -201,7 +202,7 @@ final class Due {
         Map<Write.Key, Early> b = new HashMap<>(before);
         return o -> {
             List<Write> l = new ArrayList<>();
-            due.forEach(l::addAll);
+            for (Write[] p : due) Collections.addAll(l, p);
             Collections.sort(l);
             o.writeInt(l.size());
             for (Write w : l) w.write(o);

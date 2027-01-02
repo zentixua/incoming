@@ -66,11 +66,20 @@ public final class Writer {
      *
      * @param hand    for what comes out of the hand: what it is, or null
      * @param lost    for the same: it was never to be had
-     * @param changed when the game last changed a place, by {@link At#in}; null: nowhere
+     * @param changed when the game last changed a place, null: nowhere
      * @param found   up to that tick nothing is done there, for the land was found changed
      */
-    record Open(long chunk, List<Write> due, Held[] hand, boolean[] lost, Map<Integer, Long> changed, long found) {
-        boolean gone(Write w) { Long m = changed == null ? null : changed.get(At.in(w.at())); return m != null && m > Page.ours(w.tick()); }
+    record Open(long chunk, Write[] due, Held[] hand, boolean[] lost, Moments changed, long found) {
+        boolean gone(Write w) { return changed != null && changed.at(At.in(w.at())) > Page.ours(w.tick()); }
+    }
+
+    /** A moment for some places. */
+    static final class Moments {
+        private final Places places = new Places();
+        private long[] when = new long[16];
+        void put(int place, long moment) { int p = places.of(place); if (p >= when.length) when = Arrays.copyOf(when, 2 * when.length); when[p] = moment; }
+        /** Before all others: none. */
+        long at(int place) { int p = places.find(place); return p < 0 ? Long.MIN_VALUE : when[p]; }
     }
 
     /** Places one question to the guards is about at most, for those that go one by one. */
@@ -128,14 +137,14 @@ public final class Writer {
             if (!g.loaded(c)) continue;
             Open o = e.open(c);
             open.add(o);
-            if (o.due.size() >= g.many()) break;
-            next.addAll(o.due);
+            if (o.due.length >= g.many()) break;
+            Collections.addAll(next, o.due);
         }
         if (!next.isEmpty()) g.next(next);
     }
 
     private void chunk(Open o) {
-        List<Write> one = o.due.size() >= g.many() ? together(o) : o.due;
+        List<Write> one = o.due.length >= g.many() ? together(o) : Arrays.asList(o.due);
         Set<Long> held = new HashSet<>();
         for (Write w : one) {
             if (over) return;
@@ -171,77 +180,111 @@ public final class Writer {
 
     // ---- many at once ----
 
-    /** For each place: what stands there by now, and did at first; whether it is not for this way; whether what comes there waits. */
+    // In small phases, each a method of its own: as one it was compiled anew seven times in the first five seconds of a city, for each new branch that a wave met, on the cores the server needs then.
+
+    /** For each place: what stands there by now, and did at first; whether it is not for this way; whether what comes there waits; whose the last change was. */
     private int[] now, was;
     private boolean[] alone, waiting;
     private long[] whose;
+    /** For each write its place, and whether the guards were asked about it. */
+    private int[] at;
+    private boolean[] asked;
+    private final List<Write> ask = new ArrayList<>(), left = new ArrayList<>();
+    /** What is done, and with which block. */
+    private Write[] did;
+    private Held[] value;
+    private int all;
+    /** What is taken here and may be laid here too, from the first that asks on. */
+    private Map<Write.Piece, Held> taken;
 
     /** Puts what is plain at once. @return what is left to be done one by one */
     private List<Write> together(Open o) {
-        int n = o.due.size();
-        int[] at = new int[n];
-        places.clear();
-        now = new int[n]; was = new int[n]; alone = new boolean[n]; waiting = new boolean[n]; whose = new long[n];
-        List<Write> ask = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) {
-            Write w = o.due.get(i);
-            int had = places.count, p = at[i] = places.of(At.in(w.at()));
-            if (p == had) { was[p] = now[p] = g.plain(w.at()); alone[p] = now[p] < 0; }
-            alone[p] |= switch (w.what()) {
-                case TAKE, CLEAR -> o.gone(w) || w.tick() <= o.found;
-                case LAY -> o.gone(w) || w.tick() <= o.found || o.lost[i] || !g.plain(w.code()) || o.hand[i] != null && o.hand[i].holds() != null;
-                case BITS -> o.lost[i] || o.hand[i] != null && o.hand[i].holds() != null;
-                case DROP -> true;
-            };
-            if (!alone[p] && block(w)) ask.add(w);
-        }
+        begins(o.due.length);
+        for (int i = 0; i < o.due.length; i++) place(o, i);
         boolean[] keeps = g.keep(ask);
-        List<Write> one = new ArrayList<>();
-        Write[] did = new Write[n];
-        Held[] value = new Held[n];
-        int all = 0;
-        Map<Integer, Held> plain = new HashMap<>();
-        Map<Write.Piece, Held> taken = null;
-        for (int i = 0, k = 0; i < n; i++) {
-            Write w = o.due.get(i);
-            int p = at[i];
-            // by identity: what was asked about before its place turned out to be for the other way is passed over
-            boolean asked = k < ask.size() && ask.get(k) == w, keep = asked && keeps[k];
-            if (asked) k++;
-            if (waiting[p]) continue;
-            if (!alone[p] && keep) alone[p] = true;
-            if (!alone[p] && block(w) && now[p] != (w.what() == Write.What.LAY ? 0 : w.code())) alone[p] = true;
-            if (alone[p]) { one.add(w); continue; }
-            Held v;
-            if (lays(w)) {
-                v = o.hand[i];
-                // it breaks as it goes
-                if (v == null && all > 0 && did[all - 1].what() == Write.What.TAKE && did[all - 1].piece().equals(w.piece())) v = value[all - 1];
-                if (v == null && At.chunk(w.piece().at()) == o.chunk) {
-                    if (taken == null) { taken = new HashMap<>(); for (int q = 0; q < all; q++) if (did[q].what() == Write.What.TAKE) taken.put(did[q].piece(), value[q]); }
-                    v = taken.get(w.piece());
-                }
-                if (v == null) { waiting[p] = waits = true; continue; }
-                if (w.what() == Write.What.LAY && v.code() != w.code()) v = plain.computeIfAbsent(w.code(), c -> new Held(c, null));
-                if (w.what() == Write.What.LAY) { now[p] = w.code(); whose[p] = w.deed(); }
-            } else {
-                v = plain.computeIfAbsent(now[p], c -> new Held(c, null));
-                if (taken != null && w.what() == Write.What.TAKE) taken.put(w.piece(), v);
-                now[p] = 0;
-                whose[p] = w.deed();
-            }
-            did[all] = w;
-            value[all++] = v;
+        for (int i = 0, k = 0; i < o.due.length; i++) if (asked[i] && keeps[k++]) alone[at[i]] = true;
+        for (int i = 0; i < o.due.length; i++) if (!waiting[at[i]]) { if (alone[at[i]]) left.add(o.due[i]); else if (lays(o.due[i])) laid(o, i); else gone(o.due[i], at[i]); }
+        if (all > 0) puts(o.chunk);
+        return left;
+    }
+
+    private void begins(int n) {
+        places.clear();
+        if (at == null || at.length < n) { int m = Math.max(n, 1024); at = new int[m]; now = new int[m]; was = new int[m]; alone = new boolean[m]; waiting = new boolean[m]; whose = new long[m]; asked = new boolean[m]; }
+        Arrays.fill(waiting, 0, n, false);
+        ask.clear();
+        left.clear();
+        did = new Write[n];
+        value = new Held[n];
+        all = 0;
+        taken = null;
+    }
+
+    private void place(Open o, int i) {
+        Write w = o.due[i];
+        int had = places.count, p = at[i] = places.of(At.in(w.at()));
+        if (p == had) { was[p] = now[p] = g.plain(w.at()); alone[p] = now[p] < 0; }
+        if (!alone[p]) alone[p] = !together(o, w, i);
+        if (asked[i] = !alone[p] && block(w)) ask.add(w);
+    }
+
+    /** Whether that write alone could go with the many. */
+    private boolean together(Open o, Write w, int i) {
+        if (w.what() == Write.What.DROP) return false;
+        boolean bare = o.hand[i] == null || o.hand[i].holds() == null;
+        if (w.what() == Write.What.BITS) return bare && !o.lost[i];
+        if (w.tick() <= o.found || o.gone(w)) return false;
+        return w.what() != Write.What.LAY || bare && !o.lost[i] && g.plain(w.code());
+    }
+
+    private void gone(Write w, int p) {
+        // the game has something else there and nobody said so: that is told one by one
+        if (now[p] != w.code()) { alone[p] = true; left.add(w); return; }
+        Held v = plain(now[p]);
+        if (taken != null && w.what() == Write.What.TAKE) taken.put(w.piece(), v);
+        now[p] = 0;
+        whose[p] = w.deed();
+        did(w, v);
+    }
+
+    private void laid(Open o, int i) {
+        Write w = o.due[i];
+        int p = at[i];
+        Held v = hand(o, i);
+        if (v == null) { waiting[p] = waits = true; return; }
+        if (w.what() == Write.What.LAY) {
+            if (now[p] != 0) { alone[p] = true; left.add(w); return; }
+            v = plain(w.code());
+            now[p] = w.code();
+            whose[p] = w.deed();
         }
-        if (all == 0) return one;
-        if (!time.more(all)) { over = true; return one; }
-        j.hear(new Line.Wrotes(o.chunk, all == n ? did : Arrays.copyOf(did, all), all == n ? value : Arrays.copyOf(value, all)));
+        did(w, v);
+    }
+
+    /** Null: it has not been taken yet. */
+    private Held hand(Open o, int i) {
+        if (o.hand[i] != null) return o.hand[i];
+        Write.Piece p = o.due[i].piece();
+        // it breaks as it goes
+        if (all > 0 && did[all - 1].what() == Write.What.TAKE && did[all - 1].piece().equals(p)) return value[all - 1];
+        if (At.chunk(p.at()) != o.chunk) return null;
+        if (taken == null) { taken = new HashMap<>(); for (int q = 0; q < all; q++) if (did[q].what() == Write.What.TAKE) taken.put(did[q].piece(), value[q]); }
+        return taken.get(p);
+    }
+
+    private final Map<Integer, Held> plain = new HashMap<>();
+    private Held last = Held.NOTHING;
+    private Held plain(int code) { return last.code() == code ? last : (last = plain.computeIfAbsent(code, c -> new Held(c, null))); }
+    private void did(Write w, Held v) { did[all] = w; value[all++] = v; }
+
+    private void puts(long chunk) {
+        if (!time.more(all)) { over = true; return; }
+        j.hear(new Line.Wrotes(chunk, all == did.length ? did : Arrays.copyOf(did, all), all == did.length ? value : Arrays.copyOf(value, all)));
         done += all;
         if (told != null) for (int i = 0; i < all; i++) told.accept(new Line.Wrote(did[i].key(), Write.How.DONE, value[i]));
         int c = 0;
         for (int p = 0; p < places.count; p++) if (now[p] != was[p]) { places.in[c] = places.in[p]; now[c] = now[p]; whose[c++] = whose[p]; }
-        if (c > 0) g.put(o.chunk, c, places.in, now, whose);
+        if (c > 0) g.put(chunk, c, places.in, now, whose);
         for (int i = 0; i < all; i++) g.did(did[i], value[i]);
-        return one;
     }
 }

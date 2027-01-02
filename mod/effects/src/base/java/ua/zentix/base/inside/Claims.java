@@ -45,6 +45,11 @@ public final class Claims {
 
     /** Leaves what may be changed, in the same order. A place whose chunk is not ready is refused unasked: a handler that reads it would load it. */
     public void filter(List<BlockPos> at) {
+        filter(at, true);
+    }
+
+    /** @param again whether the same places may be asked about once more in this tick, so that the answer is worth keeping */
+    public void filter(List<BlockPos> at, boolean again) {
         LongOpenHashSet closed = Refusals.of(level, cause.event());
         // the blocks of a craft lie in a far corner of the world and answer to its own physics
         var open = new Long2BooleanOpenHashMap();
@@ -53,12 +58,17 @@ public final class Claims {
         int now = level.getServer().getTickCount();
         if (now != tick) allowed.clear();
         tick = now;
-        List<BlockPos> ask = new ArrayList<>();
-        for (BlockPos p : at) if (!allowed.contains(p.asLong())) ask.add(p);
-        for (int from = 0; from < ask.size(); from += BATCH) ask(ask.subList(from, Math.min(ask.size(), from + BATCH)));
-        at.removeIf(p -> !allowed.contains(p.asLong()));
-        // a later batch may have closed a chunk an earlier one had passed
-        if (!refused.isEmpty()) at.removeIf(p -> refused.contains(ChunkPos.asLong(p)));
+        List<BlockPos> ask = at;
+        if (!allowed.isEmpty()) {
+            ask = new ArrayList<>();
+            for (BlockPos p : at) if (!allowed.contains(p.asLong())) ask.add(p);
+        }
+        boolean all = true;
+        for (int from = 0; from < ask.size(); from += BATCH) all &= ask(ask.subList(from, Math.min(ask.size(), from + BATCH)), again);
+        // nobody has anything against it, in most places
+        if (all) return;
+        // where one place was refused its whole chunk is, and a later batch may have closed a chunk an earlier one had passed
+        at.removeIf(p -> refused.contains(ChunkPos.asLong(p)));
     }
 
     /** Closes the chunk to every writer of the event. */
@@ -81,19 +91,17 @@ public final class Claims {
         return true;
     }
 
-    /** Writes the answer down: what is allowed for this tick, a chunk that refused for good. */
-    private void ask(List<BlockPos> at) {
+    /** Writes the answer down: what is allowed for this tick, a chunk that refused for good. @return whether nothing was refused */
+    private boolean ask(List<BlockPos> at, boolean again) {
         var question = question(at.getFirst());
         List<BlockPos> list = question.getToBlow();
         list.addAll(at);
         ((ClaimAsk) question).ask(level, new ArrayList<>());
-        // nobody has anything against it, in most places
-        if (list.size() == at.size()) {
-            for (BlockPos p : at) allowed.add(p.asLong());
-            return;
-        }
-        Set<BlockPos> left = new HashSet<>(list);
-        for (BlockPos p : at) if (left.contains(p)) allowed.add(p.asLong()); else refused.add(ChunkPos.asLong(p));
+        boolean all = list.size() == at.size();
+        if (all && !again) return true;
+        Set<BlockPos> left = all ? null : new HashSet<>(list);
+        for (BlockPos p : at) if (all || left.contains(p)) allowed.add(p.asLong()); else refused.add(ChunkPos.asLong(p));
+        return all;
     }
 
     /** Takes out bodies that may not be hurt. */

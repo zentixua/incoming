@@ -18,6 +18,7 @@ public final class Pois {
 
     /** Call before the block goes: the game takes it off the record after that. */
     public static void known(ServerLevel level, BlockPos at, BlockState state) {
+        if (!Plain.place(state)) return;
         PoiTypes.forState(state).ifPresent(type -> {
             if (level.getPoiManager().getType(at).isEmpty()) level.getPoiManager().add(at, type);
         });
@@ -32,7 +33,7 @@ public final class Pois {
             LevelChunk chunk = level.getChunkSource().getChunkNow(n.getX() >> 4, n.getZ() >> 4);
             if (chunk == null) continue;
             BlockState s = chunk.getBlockState(n);
-            if (PoiTypes.hasPoi(s)) known(level, n.immutable(), s);
+            if (Plain.place(s)) known(level, n.immutable(), s);
         }
     }
 }

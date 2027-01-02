@@ -169,6 +169,11 @@ public final class BlockWriter {
         claims.filter(at);
     }
 
+    /** The same for places that nobody asks about again in this tick ({@link #whole}). */
+    public void filterOnce(List<BlockPos> at) {
+        claims.filter(at, false);
+    }
+
     /**
      * The place was refused not to a question but in the event's own explosion: no other writer of the event would learn of it, so its chunk is closed to them all.
      * Only for an event that has its id for itself; one that shares it with later ones would find the chunk closed until the server stops.

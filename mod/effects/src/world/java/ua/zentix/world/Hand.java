@@ -184,7 +184,7 @@ final class Hand implements Writer.Game {
         for (Write w : of) by.computeIfAbsent(w.deed(), d -> new ArrayList<>()).add(pos(w.at()));
         Map<Long, LongOpenHashSet> may = new HashMap<>();
         by.forEach((d, l) -> {
-            List<BlockPos> left = may(d, l);
+            List<BlockPos> left = may(d, l, false);
             // in most places nobody keeps anything
             if (left.size() == l.size()) return;
             LongOpenHashSet in = new LongOpenHashSet();
@@ -226,10 +226,15 @@ final class Hand implements Writer.Game {
 
     /** Which of these a claim or a rule keeps from the deed: asked at once, for each question wakes every claim mod. */
     List<BlockPos> may(long deed, List<BlockPos> at) {
+        return may(deed, at, true);
+    }
+
+    private List<BlockPos> may(long deed, List<BlockPos> at, boolean again) {
         List<BlockPos> left = new ArrayList<>(at);
         WorldRules rules = deeds.cause(deed).may();
-        left.removeIf(p -> !may(rules, p));
-        if (!left.isEmpty()) writer(deed).filter(left);
+        if (!rules.breaks() || !rules.glass() || !rules.rubbleStays()) left.removeIf(p -> !may(rules, p));
+        if (left.isEmpty()) return left;
+        if (again) writer(deed).filter(left); else writer(deed).filterOnce(left);
         return left;
     }
 

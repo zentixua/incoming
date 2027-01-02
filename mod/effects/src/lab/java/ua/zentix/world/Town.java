@@ -413,7 +413,9 @@ public final class Town {
             if (w.late >= 0) continue;
             open++;
             if (w.due > now) continue;
-            if (w.watch.stream().allMatch(p -> gone(level, p))) w.late = (int) (now - w.due);
+            // what was not there last time is looked at first: thousands are open at once
+            while (!w.watch.isEmpty() && gone(level, w.watch.getLast())) w.watch.removeLast();
+            if (w.watch.isEmpty()) w.late = (int) (now - w.due);
         }
         ticks.add(new double[]{(System.nanoTime() - began) / 1e6, WorkBudget.spent(level.getServer(), Base.id("laws")).nanos() / 1e6, now});
         if (now % 100 == 0) Base.LOG.info("TOWN tick {}: {} houses open, {} steps, behind {}, chunks owed {}", now - start, open, laws.engine.steps, laws.engine.behind(), laws.engine.owed().size());
