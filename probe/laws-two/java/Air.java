@@ -126,16 +126,22 @@ public class Air {
     /** The gas of the charges of one moment, that burns on together, until it is {@link #burnt}. */
     Fuel fuel() { Fuel f = new Fuel(); f.at = f(); fuels.add(f); return f; }
     void burnt(Fuel f) { fuels.remove(f); }
-    /** All that goes on in a smaller box within this one. */
+    /** All that goes on in another box, as far as it is in this one; the rest has gone out. */
     void takes(Air o) {
         for (int y = 0; y < o.ny; y++) for (int x = 0; x < o.nx; x++) for (int z = 0; z < o.nz; z++) {
-            int i = o.i(x, y, z), j = i(x + o.x0 - x0, y + o.y0 - y0, z + o.z0 - z0);
+            int i = o.i(x, y, z), a = x + o.x0 - x0, b = y + o.y0 - y0, c = z + o.z0 - z0;
+            if (a < 0 || b < 0 || c < 0 || a >= nx || b >= ny || c >= nz || sky(a, b, c) && !o.sky(x, y, z)) { if (!o.sky(x, y, z)) outEnergy += o.e[i] + o.motion[i]; if (a < 0 || b < 0 || c < 0 || a >= nx || b >= ny || c >= nz) continue; }
+            int j = i(a, b, c);
             for (int k = 0; k < 3; k++) u[k][j] = o.u[k][i];
-            if (o.sky(x, y, z)) continue;
+            if (o.sky(x, y, z) || sky(a, b, c)) continue;
             e[j] = o.e[i]; mass[j] = o.mass[i]; motion[j] = o.motion[i]; sum[j] = o.sum[i];
         }
-        for (Fuel f : o.fuels) { float[] t = f(); for (int y = 1; y < o.ny - 1; y++) for (int x = 1; x < o.nx - 1; x++) System.arraycopy(f.at, o.i(x, y, 1), t, i(x + o.x0 - x0, y + o.y0 - y0, 1 + o.z0 - z0), o.nz - 2); f.at = t; fuels.add(f); }
-        outEnergy = o.outEnergy; for (float[] v : o.gone) for (float q : v) outEnergy += q;
+        for (Fuel f : o.fuels) {
+            float[] t = f();
+            for (int y = 1; y < o.ny - 1; y++) for (int x = 1; x < o.nx - 1; x++) for (int z = 1; z < o.nz - 1; z++) { int a = x + o.x0 - x0, b = y + o.y0 - y0, c = z + o.z0 - z0; float q = f.at[o.i(x, y, z)]; if (a <= 0 || b <= 0 || c <= 0 || a >= nx - 1 || b >= ny - 1 || c >= nz - 1) f.out += q; else t[i(a, b, c)] = q; }
+            f.at = t; fuels.add(f);
+        }
+        outEnergy += o.outEnergy; for (float[] v : o.gone) for (float q : v) outEnergy += q;
         before = o.before;
     }
     /** What its gas burns with the room's air, J, where the gas is; what has left the box burns outside it. */

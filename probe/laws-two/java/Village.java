@@ -13,7 +13,7 @@ import java.util.stream.*;
 final class Village {
     static final double LINK = Double.parseDouble(System.getProperty("link", "4"));
     /** One event: its blocks, whose gas it has, whose front. */
-    record Event(List<int[]> blocks, Set<Many.Charge> gas, List<Many.Charge> all, int[] box) {}
+    record Event(List<int[]> blocks, Set<Many.Charge> gas, List<Many.Charge> all, int[] box, Map<Many.Charge, int[]> spans) {}
 
     /** What touches, by face, edge or corner, in the order of its lowest block. */
     static List<List<int[]>> buildings(List<int[]> blocks) {
@@ -39,6 +39,7 @@ final class Village {
         int[] up = IntStream.range(0, b.size()).toArray();
         int[][] box = b.stream().map(Village::box).toArray(int[][]::new);
         List<Integer> to = new ArrayList<>();
+        Map<Many.Charge, int[]> spans = new HashMap<>();
         for (Many.Charge q : c) {
             if (q.kg() <= 0) { to.add(-1); continue; }
             double reach = link * Math.cbrt(q.kg()), best = Double.MAX_VALUE;
@@ -46,12 +47,14 @@ final class Village {
             // as the plain law has it, from the building's box: who is in a hall is no way off it, whatever stands beside
             for (int i = 0; i < d.length; i++) best = Math.min(best, d[i] = away(q, box[i]));
             int first = -1;
-            for (int i = 0; i < d.length; i++) if (d[i] <= Math.max(reach, best)) { if (first < 0) first = i; else up[root(up, i)] = root(up, first); }
+            int[] span = none();
+            for (int i = 0; i < d.length; i++) if (d[i] <= Math.max(reach, best)) { for (int k = 0; k < 6; k++) span[k] = k < 3 ? Math.min(span[k], box[i][k]) : Math.max(span[k], box[i][k]); if (first < 0) first = i; else up[root(up, i)] = root(up, first); }
             to.add(first);
+            spans.put(q, span);
         }
         Map<Integer, Event> e = new TreeMap<>();
-        for (int i = 0; i < b.size(); i++) { Event v = e.computeIfAbsent(root(up, i), k -> new Event(new ArrayList<>(), new HashSet<>(), new ArrayList<>(), new int[]{Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE})); v.blocks.addAll(b.get(i)); for (int k = 0; k < 6; k++) v.box[k] = k < 3 ? Math.min(v.box[k], box[i][k]) : Math.max(v.box[k], box[i][k]); }
-        for (int j = 0; j < c.length; j++) if (to.get(j) >= 0) e.get(root(up, to.get(j))).gas.add(c[j]);
+        for (int i = 0; i < b.size(); i++) { Event v = e.computeIfAbsent(root(up, i), k -> new Event(new ArrayList<>(), new HashSet<>(), new ArrayList<>(), none(), new HashMap<>())); v.blocks.addAll(b.get(i)); for (int k = 0; k < 6; k++) v.box[k] = k < 3 ? Math.min(v.box[k], box[i][k]) : Math.max(v.box[k], box[i][k]); }
+        for (int j = 0; j < c.length; j++) if (to.get(j) >= 0) { Event v = e.get(root(up, to.get(j))); v.gas.add(c[j]); v.spans.put(c[j], spans.get(c[j])); }
         // where its front alone breaks no pane any more a charge is none
         for (Many.Charge q : c) {
             double d = q.kg() > 0 ? OneFront.reach(q.kg(), true) : 0;
@@ -61,6 +64,7 @@ final class Village {
         }
         return new ArrayList<>(e.values());
     }
+    private static int[] none() { return new int[]{Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE}; }
     private static int root(int[] up, int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
     private static double sq(double v) { return v * v; }
     private static int[] box(List<int[]> b) { int[] r = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE}; for (int[] p : b) for (int k = 0; k < 3; k++) { r[k] = Math.min(r[k], p[k]); r[3 + k] = Math.max(r[3 + k], p[k]); } return r; }
@@ -107,7 +111,7 @@ final class Village {
             public Cells land() { return land; }
             public OneFront front(Many.Charge q) { FutureTask<OneFront> mine = new FutureTask<>(() -> new Lie(land, q, (x, y, z) -> soil.getOrDefault(Town.key(x, y, z), -1)).front(q.kg(), reach.get(q), b0[3], b0[5])), f = fronts.putIfAbsent(q, mine); if (f == null) { mine.run(); f = mine; } try { return f.get(); } catch (Exception e) { throw new IllegalStateException(e); } }
         };
-        many = IntStream.range(0, s.size()).parallel().mapToObj(i -> { Many m = new Many(read, s.get(i), events.get(i).all, events.get(i).gas, fine, Blown.NEAR, first); m.common = common; return m; }).toList();
+        many = IntStream.range(0, s.size()).parallel().mapToObj(i -> { Many m = new Many(read, s.get(i), events.get(i).all, events.get(i).gas, fine, Blown.NEAR, first); m.common = common; m.spans = events.get(i).spans; return m; }).toList();
         for (int i = 0; i < many.size(); i++) for (Many.Charge q : events.get(i).all) reach.merge(q, many.get(i).reach(q), Math::max);
     }
     double after(double t) { int i = Arrays.binarySearch(moments, t); return i + 1 < moments.length ? moments[i + 1] : Double.MAX_VALUE; }
