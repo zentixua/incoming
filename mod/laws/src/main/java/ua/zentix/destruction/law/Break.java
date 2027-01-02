@@ -94,7 +94,7 @@ public final class Break {
     }
 
     /** Pressure on a face the wave of {@code p} Pa meets at {@code cos} to its normal: reflected head-on, the wave's own along it. */
-    static double onFace(double p, double cos) {
+    public static double onFace(double p, double cos) {
         double c = clamp(cos), full = 2 * p * (7 * P0 + 4 * p) / (7 * P0 + p);
         return full * c * c + p * (1 + c * c - 2 * c);
     }

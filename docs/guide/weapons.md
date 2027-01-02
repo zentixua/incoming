@@ -69,7 +69,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   A wall with a wider span or no support gives way farther out, a thick one closer. The wave bends round houses and over
   walls: behind a wall that holds it is much weaker close by and recovers farther on. Windows go much farther out than walls. Those that
   face a charge on open ground mostly break up to about 120 m from 100 kg, 320 m from a tonne and 1.7 km from 96 t, single ones a little
-  farther, wherever the land is loaded.
+  farther, wherever the land is loaded. A hill or a row of houses between keeps part of the wave off them.
 - **Where it goes off.** A warhead's impact fuze fires about half a millisecond after the fuze itself meets something
   (an estimate: the fuze of the Grad rocket is faster than its shortest delay setting of 1–5 ms; the others' are not
   published). The Grad's fuze sits in its nose tip. The others' sit in the warhead behind the nose: the nose crushes
@@ -177,10 +177,11 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
 - The Grad and the Lancet carry no fuel. A part soaked in fuel burns in flight and on the ground until that fuel is gone (a
   Shahed's engine about a minute) and starts a fire only where it lands on or beside something that burns. With "Blasts start fires" off, neither the flash nor the fuel leaves fire.
   There are no scripted secondary explosions.
-- **People and mobs** are hurt by the same wave as in a nuclear strike: pressure on the lungs, being thrown into a
-  wall, glass from a window. Close to a Shahed the wave kills; at 30 m in the open it does nothing, but fragments still
-  do (below). Someone behind a wall that holds is safe from the wave; inside the room where the charge went off, the
-  gases hit everyone. The front resolves blocks and bodies from the charge outwards: a wall or slab broken before
+- **People and mobs** are hurt by what reaches the place where they stand: how fast the wave drives the chest in, being thrown
+  into something, and hot gas on the skin. Close to a Shahed the wave kills; at 30 m in the open it does nothing, but fragments still
+  do (below). Someone behind a wall that holds is safe from the wave, and round a corner it is much weaker. A wall right behind you throws the wave back: it hits
+  twice, and where you would have been bruised in a field it can kill. The gases of a charge in a closed room, a cave or a closed aircraft press and burn whoever is
+  in the same air, reach the next room once the wall between has gone, and rush out through doors and tunnels: someone standing in a tunnel or a cave's mouth is thrown out of it, items, boats and carts too. The front resolves blocks and bodies from the charge outwards: a wall or slab broken before
   the front reaches someone behind it no longer shields that person. An intact wall still does.
 - **Fragments.** The steel casing of the warhead breaks into thousands of pieces. Their masses follow Mott's law for
   the casing's thickness and diameter, their starting speed Gurney's law for the charge and casing mass, and the air
@@ -224,8 +225,7 @@ A building block represents an element made of its material: boarding or a mason
 | Other mods' wood without an entry (blocks mined with an axe, without a container or machine inside) | 0.04 if not a full block, 1 if full | A thin shape counts as planks, a full block as a bookshelf. |
 | Smooth stone, polished stone, quartz and prismarine; other blocks without a thickness entry | 1.00 | No unambiguous thin element is assumed. A block without an entry is rock-like to the bomb. |
 
-Known limits: the injury thresholds are those for long nuclear pulses, so near a small charge they slightly overstate
-harm. Fragments fly in straight lines (gravity bends a dangerous fragment's path by less than a metre), do not
+Known limits: fragments fly in straight lines (gravity bends a dangerous fragment's path by less than a metre), do not
 ricochet and pass through Create Aeronautics aircraft. A chipped block turns cracked as a whole, while a real
 fragment leaves a pit of a few centimetres (not physical).
 
