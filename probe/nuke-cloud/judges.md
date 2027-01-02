@@ -14,3 +14,23 @@ Few crops and one judge: a hint, no measurement.
 
 **A player**, 15 kt on the ground: end 6.5, the earlier joined 5 (this judge is stricter: joined had 6 from the first). Eight bursts: 1 kt 6.5 ground, 5.5 air; 15 kt 7, 6; 100 kt 7, 6.5; 1 Mt 7.5, 7. No jumps, no flicker.
 First to mend: fire sits on the skin and has outlined blobs, it should glow from inside and die unevenly; the cap is too round and widens too little after 30 s, its roll is weak; the stem of an air burst stops under the cap.
+
+## Round 3: `best` against `end`, a fresh judge, 2 January
+From stills and neighbouring frames, not by playback. No jumps or freezes in either.
+
+| | best | end |
+|---|---|---|
+| 1 to 14 s | 7.5 | 6.5 |
+| 14 to 60 s | 7 | 6 |
+| 60 to 150 s | 6 | 6 |
+| **whole** | **7** | **6** |
+
+| | ground | air |
+|---|---|---|
+| 1 kt | 6 | 5.5 |
+| 15 kt | 7 | 6.5 |
+| 100 kt | 7.5 | 6.5 |
+| 1 Mt | 7.5 | 7 |
+
+Faults: fire goes out in about 2 s at 9.5 to 12 s while the smoke lightens at once; a veil over the crown at 10 s; the cap hardly rolls after 20 s; late surface smooth beside crisp (from 110 s);
+stem like hanging scales from 90 s; in air bursts the stem butts against the cap, with a hard break of colour; 1 kt is a ball on a thin pole.
