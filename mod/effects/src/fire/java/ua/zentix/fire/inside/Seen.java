@@ -1,17 +1,18 @@
 package ua.zentix.fire.inside;
 
+import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntMaps;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -19,11 +20,11 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ChunkEvent;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Running;
 import ua.zentix.fire.law.Looks;
 
 /** What a client knows of burnt blocks: a number for each ({@link Looks}). Those who draw it read it from here; the server only sends. */
@@ -41,45 +42,40 @@ public final class Seen {
     private static @Nullable LongConsumer listener;
     private static @Nullable Flame quenched;
 
-    /** Places in a chunk (x, z in four bits each, then y + 2048) and their looks, by turns. */
-    record Change(ChunkPos chunk, IntArrayList places) implements CustomPacketPayload {
-        static final Type<Change> TYPE = new Type<>(Base.id("burnt"));
-        static final StreamCodec<RegistryFriendlyByteBuf, Change> CODEC = StreamCodec.of((b, c) -> {
-            b.writeChunkPos(c.chunk);
-            b.writeVarInt(c.places.size());
-            c.places.forEach(b::writeVarInt);
-        }, b -> {
-            ChunkPos at = b.readChunkPos();
-            int n = b.readVarInt();
-            IntArrayList l = new IntArrayList(Math.min(n, 4096));
-            for (int i = 0; i < n; i++) l.add(b.readVarInt());
-            return new Change(at, l);
-        });
+    /** Of a chunk: places (x, z in four bits each, then y + 2048) and their looks, by turns. */
+    private static final Running.News LOOKS = Running.news(Base.id("burnt"));
 
-        static int place(int x, int y, int z) {
-            return x & 15 | (z & 15) << 4 | y + 2048 << 8;
-        }
+    static int place(int x, int y, int z) {
+        return x & 15 | (z & 15) << 4 | y + 2048 << 8;
+    }
 
-        @Override
-        public Type<Change> type() {
-            return TYPE;
-        }
+    /** To everyone who has the chunk. */
+    static void tell(ServerLevel level, ChunkPos chunk, IntArrayList places) {
+        Running.tell(level, chunk, LOOKS, bytes(b -> places.forEach(b::writeVarInt)));
+    }
+
+    static void tell(ServerPlayer to, ChunkPos chunk, IntArrayList places) {
+        Running.tell(to, chunk.toLong(), LOOKS, bytes(b -> places.forEach(b::writeVarInt)));
+    }
+
+    private static byte[] bytes(Consumer<FriendlyByteBuf> writes) {
+        FriendlyByteBuf b = new FriendlyByteBuf(Unpooled.buffer());
+        writes.accept(b);
+        byte[] all = new byte[b.readableBytes()];
+        b.readBytes(all);
+        return all;
     }
 
     /** Burning blocks that stand together where the player's chunks do not reach. */
     public record Far(float x, float y, float z, float blocks, float radius) {}
 
     /** All of them, now: what is not in the list burns no more, or the player sees its blocks. */
-    record Fars(List<Far> all) implements CustomPacketPayload {
-        static final Type<Fars> TYPE = new Type<>(Base.id("far_fires"));
-        static final StreamCodec<RegistryFriendlyByteBuf, Fars> CODEC = StreamCodec.of((b, f) -> b.writeCollection(f.all, (to, x) -> {
-            for (float v : new float[] {x.x, x.y, x.z, x.blocks, x.radius}) to.writeFloat(v);
-        }), b -> new Fars(b.readList(from -> new Far(from.readFloat(), from.readFloat(), from.readFloat(), from.readFloat(), from.readFloat()))));
+    private static final Running.News FARS = Running.news(Base.id("far_fires"));
 
-        @Override
-        public Type<Fars> type() {
-            return TYPE;
-        }
+    static void tell(ServerPlayer to, List<Far> all) {
+        Running.tell(to, 0, FARS, bytes(b -> b.writeCollection(all, (o, x) -> {
+            for (float v : new float[] {x.x, x.y, x.z, x.blocks, x.radius}) o.writeFloat(v);
+        })));
     }
 
     private List<Far> far = List.of();
@@ -91,9 +87,16 @@ public final class Seen {
 
     public static void register(IEventBus bus) {
         ATTACHMENTS.register(bus);
-        bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar(Base.version())
-                .playToClient(Change.TYPE, Change.CODEC, (c, context) -> take(context.player().level(), c))
-                .playToClient(Fars.TYPE, Fars.CODEC, (f, context) -> context.player().level().getData(SEEN).far = f.all));
+        Running.hear(LOOKS, (chunk, what) -> {
+            FriendlyByteBuf in = new FriendlyByteBuf(Unpooled.wrappedBuffer(what));
+            IntArrayList places = new IntArrayList(what.length / 2);
+            while (in.isReadable()) places.add(in.readVarInt());
+            return level -> take(level, new ChunkPos(chunk), places);
+        });
+        Running.hear(FARS, (none, what) -> {
+            List<Far> all = new FriendlyByteBuf(Unpooled.wrappedBuffer(what)).readList(from -> new Far(from.readFloat(), from.readFloat(), from.readFloat(), from.readFloat(), from.readFloat()));
+            return level -> level.getData(SEEN).far = all;
+        });
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
             if (!(e.getLevel() instanceof Level level) || !level.isClientSide() || !level.hasData(SEEN)) return;
             Seen seen = level.getData(SEEN);
@@ -106,16 +109,16 @@ public final class Seen {
         });
     }
 
-    private static void take(Level level, Change c) {
+    private static void take(Level level, ChunkPos chunk, IntArrayList places) {
         Seen seen = level.getData(SEEN);
         var all = seen.chunks.clone();
-        var was = all.get(c.chunk.toLong());
+        var was = all.get(chunk.toLong());
         var now = was == null ? new Long2ObjectOpenHashMap<One>() : was.clone();
         var tell = listener;
-        var burn = seen.flames.getOrDefault(c.chunk.toLong(), new Long2IntOpenHashMap());
-        for (int i = 0; i + 1 < c.places.size(); i += 2) {
-            int p = c.places.getInt(i), looks = c.places.getInt(i + 1);
-            BlockPos at = new BlockPos(c.chunk.getBlockX(p & 15), (p >> 8) - 2048, c.chunk.getBlockZ(p >> 4 & 15));
+        var burn = seen.flames.getOrDefault(chunk.toLong(), new Long2IntOpenHashMap());
+        for (int i = 0; i + 1 < places.size(); i += 2) {
+            int p = places.getInt(i), looks = places.getInt(i + 1);
+            BlockPos at = new BlockPos(chunk.getBlockX(p & 15), (p >> 8) - 2048, chunk.getBlockZ(p >> 4 & 15));
             BlockState state = level.getBlockState(at);
             One one = looks == 0 ? null : new One(looks, state), old = one == null ? now.remove(at.asLong()) : now.put(at.asLong(), one);
             int high = Looks.flames(looks);
@@ -126,10 +129,10 @@ public final class Seen {
             // a third of the news and more is only of flames, water or fuel: the block itself looks as it did
             if (tell != null && Looks.skin(looks(one, state)) != Looks.skin(looks(old, state))) tell.accept(at.asLong());
         }
-        if (burn.isEmpty()) seen.flames.remove(c.chunk.toLong());
-        else seen.flames.put(c.chunk.toLong(), burn);
-        if (now.isEmpty()) all.remove(c.chunk.toLong());
-        else all.put(c.chunk.toLong(), now);
+        if (burn.isEmpty()) seen.flames.remove(chunk.toLong());
+        else seen.flames.put(chunk.toLong(), burn);
+        if (now.isEmpty()) all.remove(chunk.toLong());
+        else all.put(chunk.toLong(), now);
         seen.chunks = all;
     }
 

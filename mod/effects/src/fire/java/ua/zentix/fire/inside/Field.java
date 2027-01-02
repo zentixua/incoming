@@ -38,7 +38,6 @@ import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.ChunkWatchEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jetbrains.annotations.Nullable;
@@ -981,7 +980,7 @@ public final class Field implements Place, Fire.Told {
             BlockPos p = BlockPos.of(k);
             Cell c = fire.at(p.getX(), p.getY(), p.getZ());
             IntArrayList l = by.computeIfAbsent(ChunkPos.asLong(p), x -> new IntArrayList());
-            l.add(Seen.Change.place(p.getX(), p.getY(), p.getZ()));
+            l.add(Seen.place(p.getX(), p.getY(), p.getZ()));
             l.add(c == null ? 0 : c.looks());
         }
         looks.clear();
@@ -990,7 +989,7 @@ public final class Field implements Place, Fire.Told {
             LevelChunk in = level.getChunkSource().getChunkNow(c.x, c.z);
             if (in == null) return;
             in.setUnsaved(true);
-            PacketDistributor.sendToPlayersTrackingChunk(level, c, new Seen.Change(c, l));
+            Seen.tell(level, c, l);
         });
     }
 
@@ -999,10 +998,10 @@ public final class Field implements Place, Fire.Told {
         IntArrayList l = new IntArrayList();
         for (Cell c : e.getChunk().getData(Burnt.TYPE).cells.values()) {
             if (c.looks() == 0 || !c.stuff.fits(Stuffs.of(e.getChunk().getBlockState(spot.set(c.x, c.y, c.z))))) continue;
-            l.add(Seen.Change.place(c.x, c.y, c.z));
+            l.add(Seen.place(c.x, c.y, c.z));
             l.add(c.looks());
         }
-        if (!l.isEmpty()) PacketDistributor.sendToPlayer(e.getPlayer(), new Seen.Change(e.getPos(), l));
+        if (!l.isEmpty()) Seen.tell(e.getPlayer(), e.getPos(), l);
     }
 
     /** For the lab: what {@code seconds} would do, at once. */
@@ -1043,7 +1042,7 @@ public final class Field implements Place, Fire.Told {
             // an empty list once: the last of them went out or came near
             if (!to.isEmpty()) toldFar.add(p.getUUID());
             else if (!toldFar.remove(p.getUUID())) continue;
-            PacketDistributor.sendToPlayer(p, new Seen.Fars(List.copyOf(to.subList(0, Math.min(FAR_MOST, to.size())))));
+            Seen.tell(p, to.subList(0, Math.min(FAR_MOST, to.size())));
         }
     }
 

@@ -2,7 +2,6 @@ package ua.zentix.blast.run;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -27,21 +26,31 @@ public final class Shown {
      * @param digs  soil thrown out, share of the crater of so many kilograms on the ground, 0..1
      * @param ground the block under it
      * @param away  share of it whose wave gets out past what stands round it, 0..1: little from a closed cellar, none from a cave
+     * @param stays share of its gases shown where it goes off, 0..1: the rest is told of by the openings it leaves through ({@link ua.zentix.base.api.Vents})
      */
-    public record Seen(float kg, float high, float water, float digs, BlockState ground, float away) {
+    public record Seen(float kg, float high, float water, float digs, BlockState ground, float away, float stays) {
         Seen of(double out, double now, double away) {
-            return new Seen((float) out, high, water, (float) now, ground, (float) away);
+            return new Seen((float) out, high, water, (float) now, ground, (float) away, stays);
+        }
+
+        Seen stays(double share) {
+            return new Seen(kg, high, water, digs, ground, away, (float) share);
         }
 
         /** One explosion of this and another; {@code f}: the other's share of the kilograms. What each has dug adds up. */
         public Seen with(Seen s, double f) {
             Seen big = f > .5 ? s : this;
-            return new Seen((float) Charge.held(kg + s.kg), (float) Mth.lerp(f, high, s.high), big.water, (float) Mth.lerp(f, digs, s.digs), big.ground, Math.max(away, s.away));
+            return new Seen((float) Charge.held(kg + s.kg), (float) Mth.lerp(f, high, s.high), big.water, (float) Mth.lerp(f, digs, s.digs), big.ground, Math.max(away, s.away), (float) Mth.lerp(f, stays, s.stays));
         }
     }
 
-    public static final Running.Type<Seen> TYPE = Running.type(Base.id("explosion"), StreamCodec.composite(ByteBufCodecs.FLOAT, Seen::kg, ByteBufCodecs.FLOAT, Seen::high,
-            ByteBufCodecs.FLOAT, Seen::water, ByteBufCodecs.FLOAT, Seen::digs, ByteBufCodecs.idMapper(Block.BLOCK_STATE_REGISTRY), Seen::ground, ByteBufCodecs.FLOAT, Seen::away, Seen::new));
+    public static final Running.Type<Seen> TYPE = Running.type(Base.id("explosion"), StreamCodec.of((out, s) -> {
+        for (float f : new float[]{s.kg, s.high, s.water, s.digs, s.away, s.stays}) out.writeFloat(f);
+        out.writeById(Block.BLOCK_STATE_REGISTRY::getId, s.ground);
+    }, in -> {
+        float kg = in.readFloat(), high = in.readFloat(), water = in.readFloat(), digs = in.readFloat(), away = in.readFloat(), stays = in.readFloat();
+        return new Seen(kg, high, water, digs, in.readById(Block.BLOCK_STATE_REGISTRY::byId), away, stays);
+    }));
     /** Whoever comes within this many ticks still finds its smoke. */
     public static final int LASTS = 1200;
     /** Told this far, m for the cube root of a kilogram, and at most: where it is still heard (est.). */

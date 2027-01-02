@@ -9,7 +9,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.base.api.Air;
-import ua.zentix.incoming.util.SoundWeather;
+import ua.zentix.base.api.sound.SoundWeather;
 
 
 @GameTestHolder(Incoming.MOD_ID)

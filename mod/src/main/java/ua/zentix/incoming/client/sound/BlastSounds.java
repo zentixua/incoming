@@ -30,7 +30,7 @@ import ua.zentix.scene.sound.Quarters;
 import ua.zentix.scene.sound.Rumble;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.base.api.sound.Propagation;
-import ua.zentix.incoming.util.SoundWeather;
+import ua.zentix.base.api.sound.SoundWeather;
 import ua.zentix.incoming.client.fx.ClientAir;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.fx.BlastHit;
