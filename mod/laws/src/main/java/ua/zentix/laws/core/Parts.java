@@ -55,17 +55,21 @@ final class Parts {
         return d < 64 ? 0 : d < 160 ? 1 : 2;
     }
 
-    /** The nearest and of those the step that is soonest over, for most is then known early; but the longest question as soon as all would wait for it in the end. Or null. */
+    /** The nearest and of those the step that is soonest over, for most is then known early; but the longest question as soon as all as near would wait for it in the end. Or null. */
     Part next() {
         if (open.isEmpty()) return null;
         long now = System.nanoTime();
         double all = 0, last = 0;
         for (Part p : busy) { double r = Math.max(0, p.weight * pace - (now - p.began)); all += r; last = Math.max(last, r); }
         Part longest = null, best = null;
+        // who is further off has no say in it: a long question of his would take a worker from who looks on
+        int near = Integer.MAX_VALUE;
+        for (Part p : open) near = Math.min(near, p.of.ring);
         for (Part p : open) {
+            if (p.of.ring != near) continue;
             all += p.weight * pace;
             if (longest == null || p.weight > longest.weight) longest = p;
-            if (best == null || p.of.ring < best.of.ring || p.of.ring == best.of.ring && (p.of == best.of ? p.weight > best.weight : p.of.weight < best.of.weight)) best = p;
+            if (best == null || (p.of == best.of ? p.weight > best.weight : p.of.weight < best.of.weight)) best = p;
         }
         hands = Math.max(hands, busy.size() + 1);
         double end = Math.max(last, Math.max(longest.weight * pace, all / hands));

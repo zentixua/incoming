@@ -404,8 +404,7 @@ public final class RuinGameTests {
                 double[] l = late.get(i).stream().mapToDouble(d -> d).sorted().toArray();
                 String say = l.length == 0 ? name[i] + ": nothing gone" : String.format(Locale.ROOT, "%s: %d gone, ticks after the burst: the first %.0f, half %.0f, the last %.0f", name[i], l.length, l[0], l[l.length / 2], l[l.length - 1]);
                 if (still[0] == 41) Base.LOG.info("RUIN fuses: {}", say);
-                // unasked it is 16 and more; three of these are the hand-over, for a block stands until its piece is shown
-                if (l.length < 10 || i < 2 && l[0] > 10) wrong.add(say);
+                if (l.length < 10 || i < 2 && l[0] > 7) wrong.add(say);
             }
             test.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
         });

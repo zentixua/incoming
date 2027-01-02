@@ -45,6 +45,7 @@ import ua.zentix.destruction.api.Destruction;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.compat.SplitGuard;
 import ua.zentix.incoming.entity.BomberEntity;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.entity.CruiseMissileEntity;
@@ -4633,6 +4634,25 @@ public final class StrikeGameTests {
 
         Loadout huge = new Loadout(WeaponType.DRONE, 10_000, -5, TargetMode.LOOK, "x".repeat(40), new Loadout.Nuke(0, true));
         h.assertTrue(huge.count() == Loadout.MAX_COUNT && huge.spread() == 0 && huge.player().length() == 16, "clamping of values");
+        h.succeed();
+    }
+
+    /**
+     * Sable craft split wrapper is in place (CI runs GameTest with Sable): otherwise splitting drops the world tick.
+     */
+    @GameTest(template = "pad", timeoutTicks = 5, manualOnly = true)
+    public static void sableSplitGuardApplied(GameTestHelper h) throws ClassNotFoundException {
+        if (!ModList.get().isLoaded("sable")) {
+            h.succeed();
+            return;
+        }
+        Class<?> heat = Class.forName("dev.ryanhcode.sable.sublevel.plot.heat.SubLevelHeatMapManager");
+        h.assertTrue(SplitGuard.class.isAssignableFrom(heat), "SubLevelSplitGuardMixin not applied to Sable");
+        // the interface merges in even when the wrapper is not in place (require = 0): we check the wrapper itself
+        h.assertTrue(java.util.Arrays.stream(heat.getDeclaredMethods()).anyMatch(m -> m.getName().contains("guardSplit")),
+                "split wrapper not in place: " + java.util.Arrays.stream(heat.getDeclaredMethods()).map(java.lang.reflect.Method::getName).toList());
+        h.assertTrue(SplitGuard.isRemovedPlot(new RuntimeException(SplitGuard.REMOVED_PLOT)), "recognizes a Sable failure");
+        h.assertFalse(SplitGuard.isRemovedPlot(new RuntimeException("other")), "does not swallow other exceptions");
         h.succeed();
     }
 

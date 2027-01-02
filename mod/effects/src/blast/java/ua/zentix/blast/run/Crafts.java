@@ -118,15 +118,14 @@ final class Crafts {
         ask(world, cells, way, true);
     }
 
-    /** The same before it comes: nothing goes. What is to be kept for the burst, not begun yet; one of {@code early}: that was asked already; null: there is nothing to ask. */
-    @Nullable Aboard ask(Blast world, Cells cells, Vec3 way) {
-        ask(world, cells, way, false);
-        return aboard;
+    /** The same before it comes: nothing goes, and {@link #aboard} is to be kept for the burst. False: that was asked already. */
+    boolean ask(Blast world, Cells cells, Vec3 way) {
+        return ask(world, cells, way, false);
     }
 
-    private void ask(Blast world, Cells cells, Vec3 way, boolean comes) {
+    private boolean ask(Blast world, Cells cells, Vec3 way, boolean comes) {
         // under water nothing reaches them
-        if (Bursts.on && world.working <= 0) return;
+        if (Bursts.on && world.working <= 0) return false;
         if (Bursts.on && world.out <= Aboard.MOST) {
             // in a hangar under the ground it is the blast in there
             Blast at = world.inside instanceof Blast in && hulls.stream().anyMatch(h -> within(h, in) > within(h, world)) ? in : world;
@@ -144,17 +143,25 @@ final class Crafts {
                 return new Aboard.Hull(h.body, h.id, h.window, h.box, h.pose, gone, BlockPos.containing(h.at));
             }).toList();
             for (Aboard a : early) if (a.same(now, at.out) && (!comes || a.claim(now))) {
-                aboard = a;
-                return;
+                if (comes) aboard = a;
+                return false;
             }
             aboard = new Aboard(level, now, cells, at);
-            return;
+            // what is asked for before it comes is asked alone
+            if (!comes) aboard.alone();
+            return true;
         }
         if (comes) count(world, way);
+        return false;
     }
     private volatile @Nullable Aboard aboard;
     /** What was asked about these bursts before they came. */
     List<Aboard> early = List.of();
+
+    /** For a burst that is still to come: what this has begun, for {@link #early} of the burst itself; null: it was begun before, or there is nothing to ask. */
+    @Nullable Aboard aboard() {
+        return aboard;
+    }
 
     /** kg that get to it from there. */
     private static double within(Hull h, Blast b) {

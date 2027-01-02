@@ -1,10 +1,10 @@
-package ua.zentix.base.mixin.sable;
+package ua.zentix.incoming.mixin.sable;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-import ua.zentix.base.compat.SplitGuard;
+import ua.zentix.incoming.compat.SplitGuard;
 
 /**
  * Narrow crash guard for Sable's removed-plot failure during craft splitting (see {@link SplitGuard}). A massless
@@ -21,13 +21,13 @@ import ua.zentix.base.compat.SplitGuard;
  * <p>
  * Without Sable this pseudo-mixin is not applied. A missing target method is optional ({@code require = 0});
  * otherwise Mixin can throw {@code InjectionError}, which the config's {@code "required": false} does not catch.
- * GameTest {@code craftSplitIsGuarded} checks that the wrapper was applied with Sable installed.
+ * GameTest {@code sableSplitGuardApplied} checks that the wrapper was applied with Sable installed.
  */
 @Pseudo
 @Mixin(targets = "dev.ryanhcode.sable.sublevel.plot.heat.SubLevelHeatMapManager", remap = false)
 public abstract class SubLevelSplitGuardMixin implements SplitGuard {
     @WrapMethod(method = "split", require = 0)
-    private void zentix$guardSplit(Operation<Void> original) {
+    private void incoming$guardSplit(Operation<Void> original) {
         try {
             original.call();
         } catch (RuntimeException e) {

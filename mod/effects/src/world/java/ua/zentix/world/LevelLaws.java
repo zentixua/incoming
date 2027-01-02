@@ -65,7 +65,7 @@ import ua.zentix.laws.v1.Deed;
  */
 final class LevelLaws implements Keeper {
     /** Threads for the laws of all worlds: as many as today's laws of blasts and falls have. */
-    private static final ThreadPoolExecutor WORKERS = Cores.pool("Zentix laws", Cores.laws(), Cores.Order.NOW);
+    private static final ThreadPoolExecutor WORKERS = Cores.pool("Zentix laws", Cores.bursts(), Cores.Order.NOW);
 
     final ServerLevel level;
     final Names names;
@@ -175,7 +175,7 @@ final class LevelLaws implements Keeper {
     private void rests() {
         boolean went = goes;
         owed = engine.still() ? engine.owed() : Set.of();
-        // the land is let go by the journal's tick: a step that ended since has left its pages, and a world at rest is told of no change
+        // a worker may have ended the last step since the land was last let go: at rest nobody would tell of a change to it
         goes = !engine.still() || owed.stream().anyMatch(hand::near) || engine.holds();
         if (went && !goes) journal.hear(new Line.Rests());
         rubble = goes ? Set.of() : engine.rubble();
@@ -715,7 +715,7 @@ final class LevelLaws implements Keeper {
 
     /** Any thread. */
     private void kick() {
-        if (closed || working.get() >= Cores.laws()) return;
+        if (closed || working.get() >= Cores.bursts()) return;
         working.incrementAndGet();
         WORKERS.execute(() -> {
             try {

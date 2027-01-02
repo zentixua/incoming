@@ -30,7 +30,8 @@ final class Bursts {
                 List<Long> l = known.get(p);
                 if (l == null) { l = s.loose(p) ? List.of(p) : by.together(s, List.of(p)); for (long o : l) known.put(o, l); }
                 seen.addAll(l);
-                to.add(l);
+                // what stands or lies about by itself is no building, and a wood would be one of a hundred thousand blocks: whoever gives the burst sees to it
+                if (l.stream().anyMatch(o -> Hangs.house(by.stands(s, o)))) to.add(l);
             }
         }
         return Math.max(low, Math.min(high, y + reach + 1));
@@ -69,7 +70,7 @@ final class Bursts {
             curve = by.curve(b);
             reach = by.reach(b) + 1;
             chunks.addAll(round(b.at(), reach));
-            // its outermost cells stand out over its reach by an eighth
+            // its outermost cells stand out over its reach, by a cell and a half: an eighth of it, and what stands at the edge is looked at to its neighbours
             reads.addAll(round(b.at(), reach + reach / 8 + 2));
         }
 
@@ -82,8 +83,6 @@ final class Bursts {
         private void looks(Map<Long, List<Long>> known) {
             low = Math.max(by.bottom, At.y(b.at()) - reach);
             high = near(b.at(), reach, chunks, known, buildings);
-            // what stands or lies about by itself is no building, and a wood would be one of a hundred thousand blocks: whoever gives the burst sees to it
-            buildings.removeIf(l -> l.stream().noneMatch(p -> Hangs.house(by.stands(s, p))));
         }
 
         Object key() { return List.of("front", b, Set.copyOf(firm)); }

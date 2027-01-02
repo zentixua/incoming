@@ -21,6 +21,7 @@ public interface Flown {
 
     /** The players are shown it from this tick on: its block may go, if it stands yet. */
     default void begins(Object key) {}
+
     /** One block of a {@link Part}, by where it was in the frame of what it broke off. */
     record Of(Object key, BlockPos own, BlockState is) {}
 

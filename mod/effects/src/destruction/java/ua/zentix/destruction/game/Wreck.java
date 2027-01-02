@@ -833,9 +833,7 @@ public final class Wreck {
         for (Collapse.Rest r : run.rests) {
             BlockState lies = Materials.lies(look(r.block()), r.turn(), r.block());
             look(r.block(), lies);
-            Object key = keys.remove(r.block());
-            // none: as of crumbs, he knows its end already
-            if (key != null) owner.lies(key, new BlockPos(r.x(), r.y(), r.z()), lies);
+            owner.lies(keys.remove(r.block()), new BlockPos(r.x(), r.y(), r.z()), lies);
         }
         for (Collapse.Crumb c : run.crumbs) {
             Object key = keys.remove(c.block());

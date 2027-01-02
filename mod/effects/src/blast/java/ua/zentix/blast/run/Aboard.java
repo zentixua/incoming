@@ -77,8 +77,7 @@ final class Aboard {
     }
 
     private static final class One {
-        /** Replaced once, if it is asked anew when the burst has come ({@link #again}). */
-        volatile Hull hull;
+        final Hull hull;
         /** Replaced once, if the burst was asked about before it came ({@link #claim}). */
         List<Part> parts = new ArrayList<>();
         /** Craft near it that are none of its parts: looked at once. */
@@ -104,9 +103,10 @@ final class Aboard {
     /** The burst, {@link System#nanoTime}: what goes later in it is not seen before. */
     private long moment;
 
-    private Cells land;
-    private double x, y, z;
+    private final Cells land;
+    private final double x, y, z;
     private final int low;
+    private final Map<Stuff, Stuff> even = new IdentityHashMap<>();
 
     /** Any thread. It is worked once it has been told how: {@link #alone}. @param land the world as it was */
     Aboard(ServerLevel level, List<Hull> hulls, Cells land, Blast burst) {
@@ -122,8 +122,6 @@ final class Aboard {
     /** The craft as the law takes them, the world counted from there. */
     private List<Together.Craft> crafts(int ox, int oy, int oz) {
         List<Together.Craft> l = new ArrayList<>();
-        // each asking has its own: one that is not heard any more may still be worked
-        Map<Stuff, Stuff> even = new IdentityHashMap<>();
         for (One o : all) {
             Hull h = o.hull;
             BoundingBox b = h.box;
@@ -184,7 +182,6 @@ final class Aboard {
                 boolean over = dropped;
                 if (!over && t == null) {
                     int ox = Mth.floor(x), oz = Mth.floor(z);
-                    Map<Stuff, Stuff> even = new IdentityHashMap<>();
                     t = Together.begin((a, b, c) -> even(even, known(land.at(a + ox, b + low, c + oz))), List.of(), crafts(ox, low, oz), x - ox, y - low, z - oz, kg);
                     begun(t);
                 }

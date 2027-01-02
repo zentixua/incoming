@@ -221,8 +221,8 @@ final class Mails {
      */
     record Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, float[] on, boolean shaken, long until, long[] chunks) implements Kept {
         Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, float[] on, boolean shaken, long until) { this(deed, at, code, goes, by, way, on, shaken, until, Mails.chunks(at)); }
-        boolean stands(int k, long tick) { return goes[k] == 0 || goes[k] >= tick; }
         @Override public void goes(Goes to) { for (int k = 0; k < at.length; k++) if (goes[k] != 0) to.goes(by[k], at[k], goes[k]); }
+        boolean stands(int k, long tick) { return goes[k] == 0 || goes[k] >= tick; }
         boolean goes(long tick) { for (long g : goes) if (g == tick) return true; return false; }
         /** The next tick after that one in which something goes; 0: none. */
         long next(long tick) { long n = 0; for (long g : goes) if (g > tick && (n == 0 || g < n)) n = g; return n; }
@@ -236,7 +236,7 @@ final class Mails {
     }
 
     /** What is known of {@link Worn} blocks of a chunk, for as long as the blow they are told for may be on its way. */
-    record Weary(long deed, long[] at, float[] share, long until) implements Kept {
+    record Bowed(long deed, long[] at, float[] share, long until) implements Kept {
         public long[] chunks() { return in(at[0]); }
         public void write(DataOutput o) throws IOException { o.writeByte(2); o.writeLong(deed); Bytes.longs(o, at); for (float v : share) o.writeFloat(v); o.writeLong(until); }
     }
@@ -244,7 +244,7 @@ final class Mails {
 
     static Kept kept(DataInput i) throws IOException {
         int what = i.readByte();
-        if (what == 2) { long d = i.readLong(); long[] at = Bytes.longs(i); return new Weary(d, at, floats(i, at.length), i.readLong()); }
+        if (what == 2) { long d = i.readLong(); long[] at = Bytes.longs(i); return new Bowed(d, at, floats(i, at.length), i.readLong()); }
         if (what == 1) return new Fire(i.readLong(), i.readLong(), i.readLong(), i.readInt(), i.readLong(), i.readLong());
         long d = i.readLong();
         boolean shaken = i.readBoolean();

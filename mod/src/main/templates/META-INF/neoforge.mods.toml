@@ -25,6 +25,10 @@ config = "incoming.mixins.json"
 
 # Hooks into other mods, each set read only where its mod is installed (META-INF/CONTENTS.txt).
 [[mixins]]
+config = "incoming.sable.mixins.json"
+requiredMods = ["sable"]
+
+[[mixins]]
 config = "incoming.sodium.mixins.json"
 requiredMods = ["sodium"]
 

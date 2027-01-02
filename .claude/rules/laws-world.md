@@ -6,7 +6,7 @@ paths:
 
 # The engine in a world of the game (`mod/effects/src/world`)
 
-The bridge: the one place that names both Minecraft and the engine (`laws.md`). Off without `-Dzentix.laws=true` (`WorldLaws.ON`): then nothing is registered. Design: `docs/design/laws/foundation.md`, sections 4, 5 and 9.
+The bridge: the one place that names both Minecraft and the engine (`laws.md`). Off without `-Dzentix.law=new` (`WorldLaws.ON`; `-Dzentix.laws=true`: there, and nothing gives it anything but tests): then nothing is registered. Design: `docs/design/laws/foundation.md`, sections 4, 5 and 9.
 
 - `WorldLaws` is the events, the lane and `goes`; the way in is `LawsOf`; `LevelLaws` the runtime of one world; `Hand` the engine's writer over `BlockWriter`; `Away` and `Made` land read from its save; `Things` what lies about; `Names`, `Deeds` numbers that outlive a start.
 - A mod comes in by `LawsOf.level(level)` and the language alone; `LawsOf` holds what a version of the game adds (places, our causes both ways, `pierced`). What a burst does that the engine has no law for hangs on `WorldLaws.onBurst`, whoever gave it. `/why` is there when a mod asks for it (`WorldLaws.command`).

@@ -477,7 +477,7 @@ final class Buildings {
     /** How far what of these has bent before. Of several steps' words in one tick each holds for a chunk of its own. */
     private Map<Long, Float> weak(long[] at) {
         Map<Long, Float> m = new HashMap<>();
-        for (long c : Mails.chunks(at)) for (Laws.Kept k : s.kept(c)) if (k instanceof Weary w && w.until() >= s.tick) for (int i = 0; i < w.at().length; i++) m.put(w.at()[i], w.share()[i]);
+        for (long c : Mails.chunks(at)) for (Laws.Kept k : s.kept(c)) if (k instanceof Bowed w && w.until() >= s.tick) for (int i = 0; i < w.at().length; i++) m.put(w.at()[i], w.share()[i]);
         return m;
     }
 
