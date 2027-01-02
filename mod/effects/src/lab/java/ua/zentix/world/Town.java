@@ -16,9 +16,11 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -56,9 +58,9 @@ import ua.zentix.laws.core.Write;
 import ua.zentix.laws.run.Run;
 
 /**
- * How soon a town is written when much of it goes at once: a real server on flat ground, houses of nine kinds 28 blocks apart, all in memory, one player who sees 32 chunks, and a wave that comes over them. What goes is
- * made up, seven blocks of ten and three of those back as rubble, so that the writer is measured and no law. LAB_TOWN=&lt;houses along a side&gt; ./gradlew :effects:runPartsCut; the world run/town is made anew. Ends by itself; its lines begin with TOWN.
- * {@code LAB_TOWN_WARN}: seconds of warning, 90 as it is. {@code LAB_TOWN_LASTS}: ticks over which one house goes, 1. {@code LAB_TOWN_RAID}: no wave, but so many small charges of 40 blocks each and 30 large ones, within five seconds.
+ * How soon a town is written when much of it goes at once: a real server on flat ground, houses of nine kinds 28 blocks apart, all in memory, one player, and a wave that comes over them. What goes is
+ * made up, seven blocks of ten and three of those back as rubble, so that the writer is measured and no law. In the whole mod, for there the game's saving leaves our work its part of the tick and chunks reach players whole: LAB_TOWN=&lt;houses along a side&gt; ./gradlew :runServer -PserverDir=run/town; the world run/town is made anew. Ends by itself; its lines begin with TOWN.
+ * {@code LAB_TOWN_WARN}: seconds of warning, 90 as it is. {@code LAB_TOWN_LASTS}: ticks over which one house goes, 1. {@code LAB_TOWN_VIEW}: chunks he sees, 16. {@code LAB_TOWN_RAID}: no wave, but so many small charges of 40 blocks each and 30 large ones, within five seconds.
  */
 @Mod(Base.ID)
 public final class Town {
@@ -147,6 +149,31 @@ public final class Town {
         }
     }
 
+    private static final long NOWHERE = Long.MIN_VALUE;
+    private static final Map<Object, Answer> ANSWERS = new ConcurrentHashMap<>();
+
+    /** Of one house: what goes, on which turn, and where it lies then. */
+    private record Answer(long[] at, int[] code, int[] turn, long[] lies) {
+        static Answer of(Comes m) {
+            House h = House.of(m.i, m.j);
+            List<long[]> l = new ArrayList<>();
+            Set<Long> laid = new HashSet<>(), stands = new HashSet<>();
+            for (int y = FLOOR; y < h.top(); y++) for (int x = h.x; x < h.x + h.w; x++) for (int z = h.z; z < h.z + h.d; z++) {
+                BlockState was = h.at(x, y, z);
+                long at = At.of(x, y, z);
+                int turn = was == null ? -1 : h.goes(at, m.part, m.parts);
+                if (turn >= 0) l.add(new long[]{at, names.of(was), turn, NOWHERE}); else if (was != null) stands.add(at);
+            }
+            // the lowest place that is free once all has gone
+            for (long[] v : l) if (House.stays(v[0])) {
+                int x = h.x - 3 + (int) (chance(v[0], 7) * (h.w + 6)), z = h.z - 3 + (int) (chance(v[0], 8) * (h.d + 6)), y = FLOOR;
+                while (stands.contains(At.of(x, y, z)) || !laid.add(At.of(x, y, z))) y++;
+                v[3] = At.of(x, y, z);
+            }
+            return new Answer(l.stream().mapToLong(v -> v[0]).toArray(), l.stream().mapToInt(v -> (int) v[1]).toArray(), l.stream().mapToInt(v -> (int) v[2]).toArray(), l.stream().mapToLong(v -> v[3]).toArray());
+        }
+    }
+
     /** What the town is asked to answer for; all else goes to the real one. */
     private record Made(Run of) implements Laws {
         @Override
@@ -160,36 +187,24 @@ public final class Town {
             for (Comes m : mine) for (long c : m.chunks()) own.add(c);
             s.own(own);
             s.read(own);
-            Set<Long> laid = new HashSet<>();
             for (Comes m : mine) {
-                House h = House.of(m.i, m.j);
-                for (int y = FLOOR; y < h.top(); y++) for (int x = h.x; x < h.x + h.w; x++) for (int z = h.z; z < h.z + h.d; z++) {
-                    long at = At.of(x, y, z);
-                    int turn = h.goes(at, m.part, m.parts);
-                    if (turn < 0) continue;
-                    BlockState was = h.at(x, y, z);
-                    if (was == null) continue;
-                    int code = names.of(was);
-                    // a pane beside one that went has another shape by now
-                    if (turn == m.turn && names.state(s.at(at)).is(was.getBlock())) {
+                // what an answer costs is the laws' affair and no part of this: worked out ahead, it is remembered as they remember theirs
+                Answer a = ANSWERS.computeIfAbsent(List.of(m.i, m.j, m.part, m.parts), k -> Answer.of(m));
+                for (int k = 0; k < a.at.length; k++) {
+                    long at = a.at[k], lies = a.lies[k];
+                    if (a.turn[k] == m.turn) {
+                        // a pane beside one that went has another shape by now
                         int is = s.at(at);
+                        if (!names.state(is).is(names.state(a.code[k]).getBlock())) continue;
                         Write.Piece p = s.take(m.deed, at, 1);
-                        if (!House.stays(at)) s.bits(m.deed, at, p, is, 1);
-                    } else if (m.turn == LASTS && House.stays(at)) lay(s, m, h, at, new Write.Piece(at, m.first + turn), code, laid);
+                        if (lies == NOWHERE) s.bits(m.deed, at, p, is, 1);
+                    } else if (m.turn == LASTS && lies != NOWHERE) {
+                        Write.Piece p = new Write.Piece(at, m.first + a.turn[k]);
+                        if (s.at(lies) == 0) s.lay(m.deed, lies, p, a.code[k], 1); else s.item(m.deed, lies, p, a.code[k], 1);
+                    }
                 }
                 if (m.turn < LASTS) s.send(m.turn == LASTS - 1 ? RUBBLE : 1, new Comes(m.deed, m.i, m.j, m.first, m.turn + 1, m.part, m.parts));
             }
-        }
-
-        private static void lay(Step s, Comes m, House h, long at, Write.Piece p, int code, Set<Long> laid) {
-            int x = h.x - 3 + (int) (chance(at, 7) * (h.w + 6)), z = h.z - 3 + (int) (chance(at, 8) * (h.d + 6));
-            for (int y = FLOOR; y < FLOOR + 12; y++) {
-                long to = At.of(x, y, z);
-                if (s.at(to) != 0 || !laid.add(to)) continue;
-                s.lay(m.deed, to, p, code, 1);
-                return;
-            }
-            s.item(m.deed, At.of(x, FLOOR + 12, z), p, code, 1);
         }
 
         @Override
@@ -408,7 +423,7 @@ public final class Town {
         }
         // half a minute after the last was due it is known that it does not come
         if ((open > 0 || laws.goes()) && now < ways.stream().mapToLong(w -> w.due).max().orElse(0) + 600) return;
-        says(laws);
+        says(level, laws);
         level.getServer().halt(false);
     }
 
@@ -419,10 +434,11 @@ public final class Town {
         return was == null || !is.is(was.getBlock()) || p.getY() < FLOOR + 12;
     }
 
-    private void says(LevelLaws laws) {
+    private void says(ServerLevel level, LevelLaws laws) {
         says("within 64", w -> w.far <= 64);
         says("within 160", w -> w.far <= 160);
-        says("in view, 512", w -> w.far <= 512);
+        double sees = 16. * level.getServer().getPlayerList().getViewDistance();
+        says("in view", w -> w.far <= sees);
         says("all", w -> true);
         long first = ways.stream().mapToLong(w -> w.due).min().orElse(0) - LASTS - RUBBLE;
         List<double[]> on = ticks.stream().filter(t -> t[2] >= first).toList();

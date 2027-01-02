@@ -144,6 +144,10 @@ public final class Lanes {
         return OWN[Math.floorMod(tick, OWN.length)];
     }
 
+    public static boolean pending(MinecraftServer server, ResourceLocation lane) {
+        return LANES.stream().anyMatch(l -> l.id.equals(lane) && l.work.pending(server));
+    }
+
     public static WorkBudget.Spent spent(MinecraftServer server, ResourceLocation lane) {
         Run r = state(server).runs.get(lane);
         return r == null ? new WorkBudget.Spent(0, 0, false) : new WorkBudget.Spent(r.used(), r.earlyUsed, r.early);

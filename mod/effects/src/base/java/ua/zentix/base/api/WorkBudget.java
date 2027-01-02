@@ -120,6 +120,11 @@ public final class WorkBudget {
      */
     public record Spent(long nanos, long before, boolean early) {}
 
+    /** Whether that lane has work now. */
+    public static boolean waits(MinecraftServer server, ResourceLocation lane) {
+        return Lanes.pending(server, lane);
+    }
+
     /** This tick so far. */
     public static Spent spent(MinecraftServer server, ResourceLocation lane) {
         return Lanes.spent(server, lane);

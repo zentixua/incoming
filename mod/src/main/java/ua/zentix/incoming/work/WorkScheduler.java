@@ -81,8 +81,11 @@ public final class WorkScheduler {
 
     /** The rest of this tick belongs to strikes at work: vanilla's saving of changed chunks waits ({@code AutosavePaceMixin}). */
     public static boolean savingIsOver(MinecraftServer server) {
-        return net.minecraft.Util.getNanos() >= server.getNextTickTime() - totalNanos() && (impactsWait(server) || NuclearStrikes.pending(server));
+        return net.minecraft.Util.getNanos() >= server.getNextTickTime() - totalNanos() && (impactsWait(server) || NuclearStrikes.pending(server) || WorkBudget.waits(server, ENGINE));
     }
+
+    /** What the engine of consequences has to write. */
+    private static final net.minecraft.resources.ResourceLocation ENGINE = ua.zentix.base.Base.id("laws");
 
     private static boolean impactsWait(MinecraftServer server) {
         for (ServerLevel level : server.getAllLevels()) {

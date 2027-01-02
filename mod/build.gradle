@@ -89,7 +89,7 @@ sourceSets {
         compileClasspath += sourceSets.main.output + libraries + matterLab + effectsLab + sandboxSets.main.output
         runtimeClasspath += sourceSets.main.output + libraries + matterLab + sourceSets.strikeLab.output + sandboxSets.main.output + files(worldModSets.values().collect { it.output })
         // the libraries' scenes in the sandbox (fx 'lab <scene>'); elsewhere its game tests would run too
-        if (System.getenv('INCOMING_SANDBOX') != null) runtimeClasspath += effectsLab
+        if (System.getenv('INCOMING_SANDBOX') != null || System.getenv('LAB_TOWN')) runtimeClasspath += effectsLab
     }
     // unit tests of the pure parts of the checks (parsing the commands scenario — CommandPlanTest, sandbox commands)
     test {
@@ -275,6 +275,12 @@ neoForge {
         server {
             server()
             gameDirectory = project.file(project.findProperty('serverDir') ?: 'run/server')
+            // LAB_TOWN=<houses along a side> ./gradlew :runServer -PserverDir=run/town: how soon the engine writes a town (effects lab, world/Town)
+            if (System.getenv('LAB_TOWN')) {
+                systemProperty 'zentix.laws', 'true'
+                ['town', 'town.warn', 'town.lasts', 'town.raid'].each { def v = System.getenv("LAB_${it.toUpperCase().replace('.', '_')}"); if (v) systemProperty "lab.$it", v }
+                if (System.getenv('LAB_JVM')) jvmArguments.addAll(System.getenv('LAB_JVM').split(' '))
+            }
             programArgument '--nogui'
             programArguments.addAll '--mixin.config', 'incoming-rig.mixins.json'
         }
@@ -349,7 +355,7 @@ neoForge {
         }
         zentix_effects {
             effectsParts.each { sourceSet(it) }
-            if (sandbox) sourceSet(effectsSets.lab)
+            if (sandbox || System.getenv('LAB_TOWN')) sourceSet(effectsSets.lab)
         }
         zentix_sandbox { sourceSet(sandboxSets.main) }
         if (sandbox) sandboxProjects.each { p -> "zentix_${p.name}" { sourceSet(p.sourceSets.main) } }
@@ -625,4 +631,16 @@ tasks.register('scenarioJar', Jar) {
     // the clock of films; the sandbox itself is a mod of its own and stays out
     from(sandboxSets.main.output) { exclude 'META-INF/**', '**/SandboxMod*' }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+if (System.getenv('LAB_TOWN')) tasks.matching { it.name == 'runServer' }.configureEach {
+    notCompatibleWithConfigurationCache('a bench by hand')
+    doFirst {
+        project.delete(project.file('run/town/world'))
+        project.file('run/town').mkdirs()
+        project.file('run/town/config').mkdirs()
+        project.file('run/town/config/neoforge-server.toml').text = 'advertiseDedicatedServerToLan = false\n'
+        project.file('run/town/eula.txt').text = 'eula=true\n'
+        project.file('run/town/server.properties').text = 'level-type=minecraft\\:flat\ngenerate-structures=false\nspawn-monsters=false\nspawn-animals=false\nmax-tick-time=-1\nview-distance=' + (System.getenv('LAB_TOWN_VIEW') ?: '16') + '\nsimulation-distance=8\nonline-mode=false\nserver-ip=127.0.0.1\nserver-port=0\n'
+    }
 }
