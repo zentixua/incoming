@@ -40,8 +40,8 @@ bash .github/scripts/store_body.sh docs/store/curseforge.md docs/store/curseforg
 | Mod id | `incoming` |
 | Required dependencies | None |
 
-Content disclosure belongs in the platform's field, separate from the public description. The code and page texts
-use AI assistance. Verify the current disclosure controls and saved value in the author's account before submission.
+Before the next submission the page texts have to say who the author is and how AI is used, in the words the author approved (the README has them under "License and credits"). Modrinth's own field
+"Contains AI-generated content" has to be set as well: for code, page text, and assets drawn by scripts. Verify the saved value in the author's account before submission.
 
 ## Optional dependencies and sides
 
@@ -55,16 +55,18 @@ Incoming's DH damage updates need DH where the world runs, including a dedicated
 | Distant Horizons | Clients for rendering; also where the world runs for DH damage updates; 3.3+ with API 7, developed against 3.3.3 | Optional on both stores |
 | Voxy + Roxy | Clients; original Fabric Voxy 0.2.16-beta for MC 1.21.11, translated by Roxy to NeoForge 1.21.1 | Both optional on Modrinth; Roxy on CurseForge; no verified Voxy CurseForge alias |
 | LOD Server Support | Server and clients; Incoming targets NeoForge 0.19.0 | Optional on Modrinth; no verified CurseForge alias |
+| Mekanism, Jade, CC:Tweaked, Open Parties and Claims | Server and clients | Optional on both stores |
+| Sodium, Sound Physics Remastered, LambDynamicLights | Clients | Optional on both stores |
+| Iris, Flashback | Clients | Optional on Modrinth; no verified CurseForge alias |
+| FTB Teams, Neo-Ledger | Server (FTB Teams also clients) | Not on Modrinth; no verified CurseForge alias |
 
 Roxy's [0.4.1 version](https://modrinth.com/mod/roxy/version/VnJRhuAn) specifies Sodium 0.8.12 for NeoForge 1.21.1,
 Forgified Fabric API 0.116.14+2.3.0 for 1.21.1, and the Voxy jar above as required dependencies of **Roxy**. They are not
 required dependencies of Incoming. The [compatibility guide](../guide/compatibility.md) links those exact files and explains
 LSS, DH and shader limits. This list is not a claim that every combination has been tested.
 
-The optional upload list in `.github/workflows/publish.yml` uses these same seven integrations. Platform entries
+The optional upload list in `.github/workflows/publish.yml` uses these same integrations, those the jar declares as optional. Platform entries
 without a verified alias are explicitly skipped, rather than guessing a project or making a dependency mandatory.
-Sound Physics Remastered, Iris and Flashback are additional supported integrations described in the compatibility guide; the
-upload list records the terrain/recipe/craft integrations above.
 
 ## Media
 
@@ -109,7 +111,7 @@ loading, tables and links in the actual Markdown editor; a local Markdown check 
 
 ## Authorized publishing workflow
 
-`.github/workflows/publish.yml` runs only by hand. No mode is part of this documentation task. Even `draft` writes
+`.github/workflows/publish.yml` runs by hand, and by itself after a release build that was started by hand. No mode is part of this documentation task. Even `draft` writes
 to Modrinth and uploads a jar; `submit` and `release` can make files public.
 
 It uses the fields/icon/gallery in [modrinth.json](modrinth.json). The page script assembles the English and Russian
@@ -159,7 +161,7 @@ created in the account, not by this workflow.
 not these settings. Project 1770261 already exists. The coordinator applies and verifies its title, summary,
 categories, GPL license, 400 px avatar, source/issues/wiki links, comments enabled, experimental disabled,
 assembled bilingual body and the gallery above. There is no public Discord invite or donation URL to add.
-Verify any platform AI disclosure field (AI-assisted code/text; media is actual gameplay), visibility and the
+Verify any platform AI disclosure field (code, page text, assets drawn by scripts; media is actual gameplay), visibility and the
 rendered Markdown/animated WebP in the account. Do not submit as part of this setup.
 
 The version upload path already declares NeoForge, Minecraft 1.21.1, Java 21, release type and the optional
@@ -174,8 +176,8 @@ token alone cannot perform the duplicate-file check. Submission and public relea
   Verify the resulting API values and gallery originals; anonymous 404 responses are expected for a hidden draft.
 - CurseForge project `1770261`: the coordinator verifies every field in `curseforge.json` in the account, including
   the actual gallery/Markdown preview. Do not assume that a successful file-upload workflow changes project settings.
-- Store versions must retain the upload relations listed above. Do not guess aliases for the three integrations
-  missing a verified CurseForge mapping; they are optional and already linked in the compatibility guide.
+- Store versions must retain the upload relations listed above. Do not guess aliases for the integrations
+  missing a verified CurseForge mapping; they are optional and named in the compatibility guide.
 - The Core API key and explicit authorization for submission/release remain separate owner steps. No trailer,
   Discord invite or donation link is required when none has been supplied.
 

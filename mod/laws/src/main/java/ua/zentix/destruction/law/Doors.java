@@ -112,13 +112,14 @@ public final class Doors {
         private final Solid solid = new TheSolid();
         private static final Comparator<Came> ORDER = Comparator.comparingDouble(Came::when).thenComparing(Came::toString);
 
-        @Override public Work begin(Building b, List<Came> came) {
+        @Override public Work begin(Building b, boolean[] before, List<Came> came) {
             List<Came> todo = new ArrayList<>(came);
             todo.sort(ORDER);
             int n = b.size();
-            boolean[] gone = new boolean[n];
+            boolean[] gone = before.clone();
             return new Work() {
                 private final List<Gone> went = new ArrayList<>();
+                private final List<Out> outs = new ArrayList<>();
                 private double last, until;
                 private int next;
 
@@ -126,7 +127,8 @@ public final class Doors {
                     until = Math.max(until, to);
                     while (next < todo.size() && todo.get(next).when() < until) {
                         double now = todo.get(next).when();
-                        if (todo.get(next) instanceof Burst u) { burst(u); next++; continue; }
+                        // the law knows no charge under the lowest block of a building: of such a one it gets the front alone
+                        if (todo.get(next) instanceof Burst u) { if (u.y() < 0 || u.joules() == 0) front(u); else burst(u); next++; continue; }
                         // all that comes in one moment and is no burst is one question
                         List<Solid.Press> press = new ArrayList<>();
                         boolean[] taken = new boolean[n];
@@ -135,16 +137,33 @@ public final class Doors {
                             case Taken t -> taken[t.block()] = !gone[t.block()];
                             case Burst u -> throw new IllegalStateException();
                         }
-                        Solid.Answer a = solid.ask(b, gone.clone(), taken, press);
-                        for (int i = 0; i < n; i++) {
-                            if (taken[i]) { gone[i] = true; continue; }
-                            if (gone[i] || a.goes()[i] == Solid.Goes.STANDS) continue;
-                            gone[i] = true;
-                            went.add(new Gone(i, now, a.goes()[i] == Solid.Goes.FALLS, a.vx()[i], a.vy()[i], a.vz()[i]));
-                        }
-                        last = Math.max(last, now);
+                        ask(now, taken, press);
                     }
                     return next == todo.size() && last <= until;
+                }
+
+                private void ask(double now, boolean[] taken, List<Solid.Press> press) {
+                    Solid.Answer a = solid.ask(b, gone.clone(), taken, press);
+                    for (int i = 0; i < n; i++) {
+                        if (taken[i]) { gone[i] = true; continue; }
+                        if (gone[i] || a.goes()[i] == Solid.Goes.STANDS) continue;
+                        gone[i] = true;
+                        went.add(new Gone(i, now, a.goes()[i] == Solid.Goes.FALLS, a.vx()[i], a.vy()[i], a.vz()[i]));
+                    }
+                    last = Math.max(last, now);
+                }
+
+                private void front(Burst u) {
+                    List<Solid.Press> press = new ArrayList<>();
+                    double first = Double.MAX_VALUE;
+                    for (int i = 0; i < n; i++) if (!gone[i]) for (int k = 0; k < 6; k++) {
+                        if (b.found().at(b.x()[i] + D[k][0], b.y()[i] + D[k][1], b.z()[i] + D[k][2]).solid()) continue;
+                        Front.Brings g = u.field().brings(b.x()[i], b.y()[i], b.z()[i], k);
+                        if (g == null || g.peak() == 0) continue;
+                        press.add(new Solid.Press(i, k, g.peak(), g.push()));
+                        first = Math.min(first, g.after());
+                    }
+                    if (!press.isEmpty()) ask(u.when() + first, new boolean[n], press);
                 }
 
                 private void burst(Burst u) {
@@ -156,7 +175,10 @@ public final class Doors {
                     for (int i = 0; i < n; i++) if (then[i]) lost.put(key(b.x()[i], b.y()[i], b.z()[i]), i);
                     Cells now = lost.isEmpty() ? b.found() : (p, q, r) -> lost.containsKey(key(p, q, r)) ? Stuff.AIR : b.found().at(p, q, r);
                     Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y(), u.z()}, u.joules() / Blown.HEAT, 1, false);
-                    w.on(Double.MAX_VALUE);
+                    Outs o = new Outs(now, x, y, z, w, u);
+                    for (double t = Outs.LOOKS; !w.on(t); t += Outs.LOOKS) o.look(t);
+                    o.all(outs);
+                    for (Out q : outs) last = Math.max(last, q.to());
                     List<Blown.Gone> l = w.answer();
                     java.util.Map<Long, Integer> index = new java.util.HashMap<>();
                     for (int k = 0; k < of.length; k++) index.put(key(x[k], y[k], z[k]), k);
@@ -170,7 +192,7 @@ public final class Doors {
                 }
 
                 @Override public List<Gone> gone() { return went.stream().filter(g -> g.when() < until).sorted(Comparator.comparingDouble(Gone::when).thenComparingInt(Gone::block)).toList(); }
-                @Override public List<Out> out() { return List.of(); }
+                @Override public List<Out> out() { return outs.stream().filter(o -> o.to() <= until).sorted(Comparator.comparingDouble(Out::from)).toList(); }
                 @Override public double rests() { return last; }
             };
         }

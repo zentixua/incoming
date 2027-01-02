@@ -4,7 +4,9 @@
 set -e
 cd "$(dirname "$0")/.."
 ./gradlew -q :laws:testClasses
-O=laws/build/trials; rm -rf $O; mkdir -p $O
+O=laws/build/trials; rm -rf $O; mkdir -p $O/classes
+# a build beside it does not disturb it
+cp -r laws/build/classes/java/main/. laws/build/classes/java/test/. $O/classes
 many() { [ -n "$FULL" ] && echo "$1" || echo "$2"; }
 cat > $O/jobs <<L
 order-cases Trials order -9 0 $(many 20 4)
@@ -12,12 +14,19 @@ order-towns Trials order 0 $(many 20 8) 4
 threads-cases Trials threads -9 0
 threads-towns Trials threads 0 $(many 20 6)
 together Trials together -9 $(many 12 4) 2
+ahead-cases Trials ahead -9 0 $(many 20 4)
+ahead-towns Trials ahead 0 $(many 20 6) 4
 keeping Trials keeping -9 0 $(many 20 4)
 moved Trials moved -9 $(many 12 4)
 stop-cases Cuts stop -9 0 $(many 20 6)
 stop-towns Cuts stop 0 $(many 10 4) $(many 20 8)
-kill-each Cuts each -8 0 $(many 1 40) 0
+kill-each1 Cuts each -8 -6 $(many 1 40) 0
+kill-each2 Cuts each -6 -4 $(many 1 40) 0
+kill-each3 Cuts each -4 -2 $(many 1 40) 0
+kill-each4 Cuts each -2 0 $(many 1 40) 0
 kill-towns Cuts kill 0 $(many 20 6) $(many 100 12)
+outside-cases Outside -8 0 $(many 30 6)
+outside-towns Outside 0 $(many 10 3) $(many 30 6)
 hands Hands 0 $(many 12 4) 4
 leap Attack order leap 0 $(many 30 8) 3
 far Attack order far 0 $(many 20 6) 3
@@ -37,7 +46,7 @@ kill-two Attack kill2 town 0 4 $(many 60 10)
 kill-three Attack kill3 town 4 8 $(many 60 10)
 kill-threads Attack killt town 0 4 $(many 30 6)
 L
-xargs -P "${1:-3}" -L 1 sh -c 'n=$0; java -ea -Xmx2g -cp laws/build/classes/java/main:laws/build/classes/java/test ua.zentix.laws.core.Trial "$@" > '$O'/$n.txt 2>&1 || echo "$n: ended by a fault" >> '$O'/$n.txt' < $O/jobs
+xargs -P "${1:-3}" -L 1 sh -c 'n=$0; java -ea -Xmx2g -XX:+UseSerialGC -cp '$O'/classes ua.zentix.laws.core.Trial "$@" > '$O'/$n.txt 2>&1 || echo "$n: ended by a fault" >> '$O'/$n.txt' < $O/jobs
 # every run ends with its count: "in 5 of 5", "bad 0 of 5"; one that says none has not come to its end
 all=0
 for n in $(cut -d' ' -f1 $O/jobs); do

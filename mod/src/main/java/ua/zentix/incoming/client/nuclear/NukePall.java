@@ -217,7 +217,7 @@ public final class NukePall {
         double range = Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial)), air = Sight.KOSCHMIEDER / range;
         // the air in model meters (all detonations share one scale)
         NukeBall.air(all.getFirst().d, eye, range, f.air);
-        light(level, eye, partial, f);
+        light(level, eye, partial, f, all.getFirst().d.burst().x - eye.x, all.getFirst().d.burst().z - eye.z);
         openSky(level, f.openSky, f.faceShade);
         double open = 0.2126 * PallLight.linear(f.openSky.x) + 0.7152 * PallLight.linear(f.openSky.y) + 0.0722 * PallLight.linear(f.openSky.z);
         f.ballsLit = NukeBall.balls(all, eye, partial, air, f.exposure, open, f.balls, f.ballLight, f.ballUnder, f.ballHeld, dusty() ? f.ballDust : null);
@@ -258,17 +258,18 @@ public final class NukePall {
      * Frame sun and sky. Their light is linear ({@link PallLight}): a white horizontal wall under noon sun and sky is 1, like the top of a white block by day.
      * Sky is Minecraft's drawn sky in linear space ({@link PallLight#SKY}: about a fifth of daylight at noon); the sun supplies the rest to white.
      */
-    private static void light(ClientLevel level, Vec3 eye, float partial, NukePass.Frame f) {
+    private static void light(ClientLevel level, Vec3 eye, float partial, NukePass.Frame f, double x, double z) {
         sky(level, eye, partial, litTop(partial), SKY);
         f.sun.set(SKY.sx, SKY.sy, 0);
         f.day = SKY.day;
         f.skyLight.set(SKY.sky[0], SKY.sky[1], SKY.sky[2]);
         f.sunLight.set(SKY.sun[0], SKY.sun[1], SKY.sun[2]);
         // airlight: the sky vanilla draws behind distant matter, without its sun, moon and stars (pall.glsl: pallAirLightOf); it dims with the sky under the flash
-        float[] fog = ua.zentix.incoming.client.fx.layer.FxLayer.fogColor();
+        float[] fog = ua.zentix.incoming.client.fx.layer.FxLayer.fogColor(), far = ua.zentix.scene.light.PackAir.far(level, partial, fog, x, z, false);
         float shownDay = (float) PallLight.display(NukeLight.daylight());
-        f.airSky.set(SKY.shown[0] * shownDay, SKY.shown[1] * shownDay, SKY.shown[2] * shownDay);
-        f.airFog.set(fog[0] * shownDay, fog[1] * shownDay, fog[2] * shownDay, Minecraft.getInstance().gameRenderer.getRenderDistance());
+        float[] up = far == fog ? SKY.shown : far;      // a pack paints a sky of its own, and only its horizon is known
+        f.airSky.set(up[0] * shownDay, up[1] * shownDay, up[2] * shownDay);
+        f.airFog.set(far[0] * shownDay, far[1] * shownDay, far[2] * shownDay, Minecraft.getInstance().gameRenderer.getRenderDistance());
         f.exposure = SKY.exposure;
         f.bodyExposure = (float) NukeLight.bodyExposure();
     }

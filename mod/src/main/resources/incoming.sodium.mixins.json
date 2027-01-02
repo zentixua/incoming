@@ -1,0 +1,17 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "ua.zentix.incoming.mixin.sodium",
+  "plugin": "ua.zentix.incoming.compat.SodiumHooks",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ClonedChunkSectionMixin",
+    "BuiltSectionInfoAccess",
+    "FlashSectionsMixin",
+    "FlashUploadMixin",
+    "RenderSectionManagerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

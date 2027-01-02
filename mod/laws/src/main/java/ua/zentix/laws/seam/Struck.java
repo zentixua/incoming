@@ -8,10 +8,13 @@ import java.util.List;
  * and what {@link Work} holds need not be saved.
  */
 public interface Struck {
+    /** The gas of a charge is the affair of the building nearest to it and of every one within so many of its own sizes, m / kg^(1/3); to all others it sends its front alone. The rule of laws-two for a village ({@code Village.LINK}). */
+    double LINK = 4;
+
     /** Something that comes to the building, {@code when} seconds after it was found. */
     sealed interface Came { double when(); }
     /**
-     * A burst, near or far: where its charge is, in the building's numbers. {@code when}: of the burst itself. {@code burns}: J that come after it as its gas finds air. {@code field}: asked in the building's numbers too, and only what it
+     * A burst, near or far; with no {@code joules} it sends its front alone: where its charge is, in the building's numbers. {@code when}: of the burst itself. {@code burns}: J that come after it as its gas finds air. {@code field}: asked in the building's numbers too, and only what it
      * {@code brings} to faces of the building's own blocks that were open when the front ran: that is kept with the building and saved, the field itself is not.
      */
     record Burst(double when, int x, int y, int z, double joules, double burns, double kg, Front.Curve curve, Front.Field field) implements Came {}
@@ -20,8 +23,11 @@ public interface Struck {
     /** Another law has taken that block. */
     record Taken(double when, int block) implements Came {}
 
-    /** @param came by their time; of two at one time the order means nothing */
-    Work begin(Building b, List<Came> came);
+    /**
+     * @param gone what is lost already by all that came before these; whoever calls this knows when each of it goes
+     * @param came by their time; of two at one time the order means nothing
+     */
+    Work begin(Building b, boolean[] gone, List<Came> came);
 
     /** One thread at a time. Left lying, it costs nothing. */
     interface Work {
