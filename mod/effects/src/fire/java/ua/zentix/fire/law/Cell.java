@@ -43,7 +43,10 @@ public final class Cell {
     /** W/m² on it of what is not its own flame; W/m² net of its room's air and light, as of the clock {@link #faced}. */
     double on, got, faced = -1;
     /** Faces to air, those of them to a room; the best oxygen there; J its faces in rooms gave in this step, and how well they breathe. */
-    int free, within;
+    int free = -1, within;
+    /** How many of {@link #near} can still catch, they come first; what those that burn give it; the looks these and its sides were asked in; the day's pace for it. */
+    int catches, sorted = -1, asked = -1;
+    double beside, pace = 1, luck;
     double fresh, spent, breathes, chokes;
     /** Whose fire fills its room; rooms beside it have to be looked for. */
     int byRoom = -1;

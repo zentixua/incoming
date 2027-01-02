@@ -7,7 +7,7 @@ class Lot {
     Lot put(int x, int y, int z, Stuff s) { if (s == Stuff.AIR) blocks.remove(Place.key(x, y, z)); else blocks.put(Place.key(x, y, z), s); if (fire != null) fire.changed(x, y, z); return this; }
     Stuff get(int x, int y, int z) { return y < 0 ? Stuff.STONE : blocks.getOrDefault(Place.key(x, y, z), Stuff.AIR); }
     Burning start(long seed, double day) {
-        fire = new Burning(this::get, new Fire.Told() { @Override public void gone(Cell c) { gone++; if (firstGone < 0 && c.stuff != Stuff.GLASS && c.stuff != Stuff.CLOTH) firstGone = t; put(c.x, c.y, c.z, Stuff.AIR); } }, seed);
+        fire = new Burning(this::get, new Fire.Told() { @Override public void gone(Cell c) { gone++; if (firstGone < 0 && c.stuff != Stuff.GLASS && c.stuff != Stuff.CLOTH) firstGone = t; blocks.remove(Place.key(c.x, c.y, c.z)); } }, seed);
         fire.day = day;
         return fire;
     }

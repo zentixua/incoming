@@ -19,7 +19,10 @@ public final class Draft {
     private static final double CALM = Double.parseDouble(System.getProperty("CALM", "2e-3"));
     /** The same where no wall is between two pieces: nothing holds the air there, so how little it takes is no number of the world. */
     private static final double OPEN = Double.parseDouble(System.getProperty("OPEN", ".1"));
-    private static final int ROUNDS = 40;
+    /** How many times its own air a piece may pass on in one part of a step. */
+    private static final double TURNS = Double.parseDouble(System.getProperty("TURNS", "1"));
+    private static final int ROUNDS = Integer.getInteger("ROUNDS", 40);
+    private static final double PART = Double.parseDouble(System.getProperty("PART", "1")), MOST = Double.parseDouble(System.getProperty("PMOST", "1"));
     /** What a step may leave owing, of the greatest heat given to a piece: it stands as pressure and is settled in the next step, for nothing is lost by it. */
     private static final double CLOSE = Double.parseDouble(System.getProperty("CLOSE", "1e-2"));
 
@@ -28,6 +31,8 @@ public final class Draft {
 
     int n;
     double[] volume = new double[16], low = volume.clone(), high = volume.clone(), mass = volume.clone(), energy = volume.clone();
+    /** Pressure over the yard's that the last step found, Pa: where the next begins to look. What a piece holds is off from it by what was left owing, and that would be far from any pressure that drives a stream. */
+    double[] press = new double[16];
     double[][] kg = new double[KINDS][16];
     /** J given to a piece in the step that comes: its own, at once. */
     double[] heat = new double[16];
@@ -49,16 +54,18 @@ public final class Draft {
     public double given, outJ, outKg;
     public final double[] put = new double[KINDS], out = new double[KINDS];
     public long steps, rounds, inner;
+    static long STEPS, ROUND;
+    static final boolean WHY = Boolean.getBoolean("WHY");
 
     public int piece(double volume, double low, double high) {
         if (n == mass.length) {
             int m = 2 * n;
-            this.volume = Arrays.copyOf(this.volume, m); this.low = Arrays.copyOf(this.low, m); this.high = Arrays.copyOf(this.high, m); mass = Arrays.copyOf(mass, m); energy = Arrays.copyOf(energy, m); heat = Arrays.copyOf(heat, m);
+            this.volume = Arrays.copyOf(this.volume, m); this.low = Arrays.copyOf(this.low, m); this.high = Arrays.copyOf(this.high, m); mass = Arrays.copyOf(mass, m); energy = Arrays.copyOf(energy, m); heat = Arrays.copyOf(heat, m); press = Arrays.copyOf(press, m);
             for (int k = 0; k < KINDS; k++) kg[k] = Arrays.copyOf(kg[k], m);
         }
         this.volume[n] = volume; this.low[n] = low; this.high[n] = high;
         rest(n);
-        heat[n] = 0;
+        heat[n] = press[n] = 0;
         return n++;
     }
 
@@ -147,7 +154,7 @@ public final class Draft {
     private int[] first = {};
     private double[][] row = {};
 
-    /** Goes on by so many seconds, in as many parts as the quickest stream asks for: no piece gives more than a third of its air in one. What was given in heat and drives is spread over them. */
+    /** Goes on by so many seconds, in as many parts as the quickest stream asks for: no piece is blown through more than some times in one. What was given in heat and drives is spread over them. */
     public void on(double dt) {
         double left = dt, h = dt;
         double[] all = Arrays.copyOf(heat, n);
@@ -156,11 +163,13 @@ public final class Draft {
             if (left - h < .2 * h) h = left;
             for (int i = 0; i < n; i++) heat[i] = all[i] * h / dt;
             double most = solve(h);
-            if (most > .5 && h > 1e-3 * dt) { h *= Math.max(.1, .35 / most); continue; }
+            // also where no pressure was found: a shorter part is always an easier one
+            if (!(most <= TURNS) && h > 1e-3 * dt) { h *= most > 0 ? Math.max(.1, .7 * TURNS / most) : .1; continue; }
+            System.arraycopy(p, 0, press, 0, n);
             go(h);
             left -= h;
-            steps++;
-            h = Math.min(left, most > 0 ? h * Math.min(3, .33 / most) : h * 3);
+            steps++; STEPS++; if (WHY) System.err.printf("n %d h %.3f most %.2f%n", n, h, most);
+            h = Math.min(left, most > 0 ? h * Math.min(3, .7 * TURNS / most) : h * 3);
         }
         Arrays.fill(heat, 0, n, 0);
         drives = 0;
@@ -174,15 +183,15 @@ public final class Draft {
     /** Pressures at the end of the step such that each piece's energy is what comes in less what goes out. Returns the greatest share of its air a piece would lose. */
     private double solve(double h) {
         room();
-        for (int i = 0; i < n; i++) { p[i] = over(i); e0[i] = p[i]; first[i] = i; }
+        for (int i = 0; i < n; i++) { p[i] = press[i]; e0[i] = over(i); first[i] = i; }
         for (int l = 0; l < links; l++) if (to[l] >= 0) { int a = Math.max(from[l], to[l]), b = Math.min(from[l], to[l]); first[a] = Math.min(first[a], b); }
         double price = 0;
         for (int i = 0; i < n; i++) price += (double) (i - first[i]) * (i - first[i]);
         boolean wide = price > DIRECT * (n + links);
         for (int i = 0; i < n && !wide; i++) if (row[i] == null || row[i].length < i - first[i] + 1) row[i] = new double[i - first[i] + 4];
-        double was = Double.MAX_VALUE, part = 1;
+        double was = Double.MAX_VALUE, part = PART;
         for (int k = 0; k < ROUNDS; k++) {
-            rounds++;
+            rounds++; ROUND++;
             double big = 0, scale = 1;
             for (int i = 0; i < n; i++) { double c = volume[i] / ((GAMMA - 1) * h); diag[i] = c; rhs[i] = heat[i] / h - c * (p[i] - e0[i]); scale = Math.max(scale, Math.abs(heat[i] / h)); if (!wide) Arrays.fill(row[i], 0, i - first[i] + 1, 0); }
             for (int d = 0; d < drives; d++) { double w = much[d] * CP * warmth(of[d]); rhs[of[d]] -= w; if (into[d] >= 0) rhs[into[d]] += w; }
@@ -194,9 +203,10 @@ public final class Draft {
                 if (b >= 0) { rhs[b] += w; diag[b] += s; if (!wide) { int i = Math.max(a, b), j = Math.min(a, b); row[i][j - first[i]] -= s; } }
             }
             for (int i = 0; i < n; i++) big = Math.max(big, Math.abs(rhs[i]));
+            if (WHY) System.err.printf("  r%d big %.0f scale %.0f part %.2f%n", k, big, scale, part);
             if (big < CLOSE * scale + 5) break;
             // Newton's step may leap over the root of a root: half of it where the last one made it worse
-            if (big > was) part = Math.max(.25, part * .5); else part = Math.min(1, part * 1.5);
+            if (big > was) part = Math.max(.25, part * .5); else part = Math.min(MOST, part * 1.5);
             was = big;
             if (wide) together(); else factor();
             for (int i = 0; i < n; i++) p[i] += part * dp[i];
@@ -224,14 +234,14 @@ public final class Draft {
         double tall = top[l] - bottom[l], d1 = d0 - (ra - (b < 0 ? r0 : rb)) * GRAV * tall;
         double up = 0, down = 0, sa = 0, sb = 0;
         // four heights with the weights of Gauss are as near as the law of openings itself, and have no case for a neutral height
-        for (int k = 0; k < 4; k++) {
+        for (int k = 0; k < AT.length; k++) {
             double d = d0 + (d1 - d0) * AT[k], area = w * tall * WEIGHT[k];
             if (d > 0) { up += area * root(d, calm); sa += area * steep(d, calm); } else { down += area * root(-d, calm); sb += area * steep(-d, calm); }
         }
         there[l] = up * Math.sqrt(2 * ra); back[l] = down * Math.sqrt(2 * rb);
         slope[l] = CP * (warmth(a) * sa * Math.sqrt(2 * ra) + warmth(b) * sb * Math.sqrt(2 * rb));
     }
-    private static final double[] AT = {.0694318442, .3300094782, .6699905218, .9305681558}, WEIGHT = {.1739274226, .3260725774, .3260725774, .1739274226};
+    private static final double[] AT = Integer.getInteger("GAUSS", 2) == 4 ? new double[]{.0694318442, .3300094782, .6699905218, .9305681558} : new double[]{.2113248654, .7886751346}, WEIGHT = Integer.getInteger("GAUSS", 2) == 4 ? new double[]{.1739274226, .3260725774, .3260725774, .1739274226} : new double[]{.5, .5};
     private static double root(double d, double calm) { return d > calm ? Math.sqrt(d) : d / Math.sqrt(calm); }
     private static double steep(double d, double calm) { return d > calm ? .5 / Math.sqrt(d) : 1 / Math.sqrt(calm); }
 
@@ -278,41 +288,70 @@ public final class Draft {
         for (int i = n - 1; i >= 0; i--) { dp[i] /= row[i][i - first[i]]; for (int k = first[i]; k < i; k++) dp[k] -= row[i][k - first[i]] * dp[i]; }
     }
 
-    private double[] t = {}, m0 = {};
-    private final double[][] s0 = new double[KINDS][];
+    /** Streams of the step: from, to, m³ of the air there. What goes is as thick with all it carries as that air is at the step's end, so a piece may be blown through many times in one step and never gives more than it has. */
+    private int flows;
+    private int[] out1 = new int[64], in1 = new int[64];
+    private double[] v1 = new double[64], e1 = new double[64];
+    private int[] head = {}, next = new int[64];
+    private double[] leaves = {};
+    private final double[][] thick = new double[KINDS + 1][];
+    private final double[] yard = new double[KINDS + 1], sum = new double[KINDS + 1];
+
+    private void flow(int a, int b, double v, double e) {
+        if (v <= 0 || a == b) return;
+        if (flows == v1.length) { int m = 2 * flows; out1 = Arrays.copyOf(out1, m); in1 = Arrays.copyOf(in1, m); v1 = Arrays.copyOf(v1, m); e1 = Arrays.copyOf(e1, m); next = Arrays.copyOf(next, m); }
+        out1[flows] = a; in1[flows] = b; e1[flows] = e; v1[flows++] = v;
+    }
+
     private void go(double h) {
-        if (t.length < n) { t = new double[mass.length]; m0 = new double[mass.length]; for (int k = 0; k < KINDS; k++) s0[k] = new double[mass.length]; }
-        for (int i = 0; i < n; i++) { t[i] = warmth(i); m0[i] = mass[i]; for (int k = 0; k < KINDS; k++) s0[k][i] = kg[k][i]; }
-        for (int i = 0; i < n; i++) energy[i] += heat[i];
+        if (leaves.length < n) { leaves = new double[mass.length]; head = new int[mass.length]; for (int k = 0; k <= KINDS; k++) thick[k] = new double[mass.length]; }
+        flows = 0;
         for (int l = 0; l < links; l++) {
             int a = from[l], b = to[l];
-            pass(a, b, there[l] * h); pass(b, a, back[l] * h);
-            if (flat[l] && b >= 0) turnsOver(l, a, b, h);
+            double ra = dense(a), rb = dense(b);
+            // the heat that goes is what the pressures were solved by
+            double go = there[l] * h / ra, come = back[l] * h / rb, ea = there[l] * h * CP * warmth(a), eb = back[l] * h * CP * warmth(b);
+            // warm air under cooler changes places with it: as much room one way as the other, so no pressure knows of it (Epstein 1988 for a hole in a floor)
+            if (flat[l] && b >= 0 && rb > ra * 1.0001) {
+                double v = .1 * StrictMath.pow(wide[l], 1.25) * Math.sqrt(2 * GRAV * (rb - ra) / (ra + rb)) * h;
+                go += v; come += v; ea += v * P0 * CP / R; eb += v * P0 * CP / R;
+            }
+            flow(a, b, go, ea); flow(b, a, come, eb);
         }
-        for (int d = 0; d < drives; d++) pass(of[d], into[d], much[d] * h);
-    }
-
-    private void pass(int a, int b, double m) {
-        if (m == 0 || a == b) return;
-        double e = m * CP * (a < 0 ? world : t[a]);
-        if (a >= 0) { mass[a] -= m; energy[a] -= e; } else { outKg -= m; outJ -= e; }
-        if (b >= 0) { mass[b] += m; energy[b] += e; } else { outKg += m; outJ += e; }
-        for (int k = 0; k < KINDS; k++) {
-            double s = a < 0 ? k == O2 ? OXYGEN * m : 0 : s0[k][a] * m / m0[a];
-            if (s == 0) continue;
-            if (a >= 0) kg[k][a] -= s; else out[k] -= s;
-            if (b >= 0) kg[k][b] += s; else out[k] += s;
+        for (int d = 0; d < drives; d++) flow(of[d], into[d], much[d] * h / dense(of[d]), much[d] * h * CP * warmth(of[d]));
+        for (int i = 0; i < n; i++) { energy[i] += heat[i]; leaves[i] = volume[i]; head[i] = -1; thick[KINDS][i] = mass[i] / volume[i]; for (int k = 0; k < KINDS; k++) thick[k][i] = kg[k][i] / volume[i]; }
+        for (int f = 0; f < flows; f++) { if (out1[f] >= 0) leaves[out1[f]] += v1[f]; if (in1[f] >= 0) { next[f] = head[in1[f]]; head[in1[f]] = f; } }
+        yard[KINDS] = dense(-1); yard[O2] = OXYGEN * yard[KINDS];
+        // up and down in turn, for that is how most of it goes
+        for (int r = 0; r < SWEEPS; r++) {
+            double off = 0;
+            sweeps++;
+            for (int c = 0; c < n; c++) {
+                int i = (r & 1) == 0 ? c : n - 1 - c;
+                sum[KINDS] = mass[i];
+                for (int k = 0; k < KINDS; k++) sum[k] = kg[k][i];
+                for (int f = head[i]; f >= 0; f = next[f]) { int o = out1[f]; double v = v1[f]; if (o < 0) for (int k = 0; k <= KINDS; k++) sum[k] += v * yard[k]; else for (int k = 0; k <= KINDS; k++) sum[k] += v * thick[k][o]; }
+                double was = thick[KINDS][i], by = 1 / leaves[i];
+                for (int k = 0; k <= KINDS; k++) thick[k][i] = sum[k] * by;
+                off = Math.max(off, Math.abs(thick[KINDS][i] / was - 1));
+            }
+            if (off < 1e-7) break;
+        }
+        for (int f = 0; f < flows; f++) {
+            int a = out1[f], b = in1[f];
+            double v = v1[f], e = e1[f], m = v * (a < 0 ? yard[KINDS] : thick[KINDS][a]);
+            if (a >= 0) { mass[a] -= m; energy[a] -= e; } else { outKg -= m; outJ -= e; }
+            if (b >= 0) { mass[b] += m; energy[b] += e; } else { outKg += m; outJ += e; }
+            for (int k = 0; k < KINDS; k++) {
+                double w = v * (a < 0 ? yard[k] : thick[k][a]);
+                if (w == 0) continue;
+                if (a >= 0) kg[k][a] -= w; else out[k] -= w;
+                if (b >= 0) kg[k][b] += w; else out[k] += w;
+            }
         }
     }
-
-    /** Warm air under cooler changes places with it: as much room one way as the other, so no pressure knows of it (Epstein 1988 for a hole in a floor). */
-    private void turnsOver(int l, int a, int b, double h) {
-        double ra = m0[a] / volume[a], rb = m0[b] / volume[b];
-        if (rb <= ra * 1.0001) return;
-        double v = .1 * StrictMath.pow(wide[l], 1.25) * Math.sqrt(2 * GRAV * (rb - ra) / (ra + rb)) * h;
-        v = Math.min(v, .15 * Math.min(volume[a], volume[b]));
-        pass(a, b, v * ra); pass(b, a, v * rb);
-    }
+    private static final int SWEEPS = 60;
+    public long sweeps;
 
     /** kg/s that came back through a link in the last step. */
     public double in(int link) { return back[link]; }

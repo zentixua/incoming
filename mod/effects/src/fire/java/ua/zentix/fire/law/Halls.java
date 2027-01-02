@@ -23,6 +23,8 @@ final class Halls {
     private static final int SMALL = 16;
     /** A passage one wide is an opening and no room where it is no longer than this. */
     private static final int THROAT = 2;
+    /** So few blocks of air under a roof and open to the yard are the yard: what is left standing of a house is full of them. */
+    private static final int NOOK = Integer.getInteger("NOOK", 24);
     /** Of a wall's face, its seams: a shut house loses a share of its air each minute and presses nothing (est.). */
     private static final double SEAM = 3e-4;
     /** Sides of a face: what lies over the air, under it, beside it. */
@@ -51,6 +53,8 @@ final class Halls {
         final IntArrayList parts = new IntArrayList();
         int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1, roofs;
         long read;
+        /** The fire's second it was read in. */
+        double found;
         boolean lost, gone;
         /** Whose flames filled it, the strongest that may spread; -1: nobody's that may. */
         int by = -1;
@@ -71,6 +75,7 @@ final class Halls {
     private final Cubes<Hall> halls = new Cubes<>();
     final List<Hall> all = new ArrayList<>();
     private final Roofs roofs;
+    double clock;
     private boolean blind;
     private int high;
     private volatile Long2ObjectOpenHashMap<List<Smoke>> smoke = new Long2ObjectOpenHashMap<>();
@@ -196,12 +201,27 @@ final class Halls {
         if (s == null || walls(s) || s == Stuff.WATER || !inside(x, y, z)) return null;
         Hall h = new Hall();
         h.read = changes.step();
+        h.found = clock;
         flood(h, at);
+        if (h.cells.size() < NOOK && opens(h)) return null;
         cut(h);
         h.lost = blind;
         h.roofs = high;
         all.add(h);
         return h;
+    }
+
+    /** Whether it has any way to the yard. */
+    private boolean opens(Hall h) {
+        for (int i = 0; i < h.cells.size(); i++) {
+            long c = h.cells.getLong(i);
+            for (int[] d : Fire.SIDES) {
+                int x = Place.x(c) + d[0], y = Place.y(c) + d[1], z = Place.z(c) + d[2];
+                Stuff s = h.piece.containsKey(Place.key(x, y, z)) ? null : place.at(x, y, z);
+                if (s != null && !walls(s) && s != Stuff.WATER) return true;
+            }
+        }
+        return false;
     }
 
     private void flood(Hall h, long from) {
@@ -408,6 +428,7 @@ final class Halls {
             m[p] += was.air.mass[o] * part;
             e[p] += was.air.energy[o] * part;
             w[p] += was.wall[o];
+            to.press[p] += was.air.press[o] / h.size[p];
             h.light[p] += was.light[o] * part;
             for (int k = 0; k < Draft.KINDS; k++) kg[k][p] += was.air.kg[k][o] * part;
             if (was.by >= 0) h.by = was.by;
