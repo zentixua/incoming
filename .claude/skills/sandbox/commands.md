@@ -26,9 +26,11 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   120 m), a frame inside many strikes' smoke; `water` uses the pond like `blast` (Grad water salvo, scene `grad-day`:
   `raid 12 15 1 rocket water`, `--cam '30 14 0 6'`). The log line `SANDBOX shot` gives fps, layer GPU time
   (`FxLayer.describeTiming`), smoke fill (`FarRenderer.describeSmoke`).
-- `real <weapon> [deck|concrete <m> | paved | sealed | on <block>]`: a real warhead explosion (`Warheads.detonate`) on untouched
+- `real <weapon> [deck|concrete <m> | houses | roof | masonry | town [n] | field [n] | block | sealed | paved | street | substation | on <block> | pit <m> [n]]`: a real warhead explosion (`Warheads.detonate`) on untouched
   ground each time (320-block +X steps; other effects return to the original point). `deck`: bridge centre, a stone
-  deck this many metres above a water channel along X, slab breach; `concrete` the same in concrete; `paved` a metre of
+  deck this many metres above a water channel along X, slab breach; `concrete` the same in concrete; `houses` a plank house among
+  houses and oaks, `roof` the middle of its plank roof, `masonry` the concrete roof of a stone brick house on paving; `block` inside a
+  ground-floor flat of a four-storey brick block; `paved` a metre of
   black concrete on the ground; `street` the blocks of `town` with lamp posts; `substation` a working one 2 m
   away, whose oil then burns; `sealed` a closed 9×9×4 m room (2 m concrete walls, 8 m stone roof) built 20 ticks
   before the charge (camera inside: `--cam '3 1.6 0 0'`); `on` that
