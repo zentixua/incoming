@@ -172,7 +172,8 @@ public final class Voice implements Laws {
             if (d.due < 0 && d.spent == 0) { if (g.at().frame() != null) return; d.due = engine.world() - d.due; }
             d.spent = 0;
             // it is at work: what is new counts from now
-            if (d.due <= engine.world()) d.due = engine.world() + (digs(d) ? 2 : 1);
+            // and its hole comes a tick before it, also if the old one has been dug by now
+            d.due = Math.max(d.due, engine.world() + (digs(d) ? 2 : 1));
             d.asleep = false;
             out.change(d.number, d.bytes());
             says(d);
@@ -203,6 +204,7 @@ public final class Voice implements Laws {
             d.deep = deep;
             if (d.due <= 0) { if (d.due < 0) out.change(d.number, d.bytes()); return; }
             out.hear(new Line.Off(d.number));
+            d.due = Math.max(d.due, engine.world() + 2);
             out.change(d.number, d.bytes());
             says(d);
         });

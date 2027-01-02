@@ -136,6 +136,13 @@ public final class Run implements Laws {
             case Shove p -> shoved(s, p, hits);
             case Rest r -> rests.add(r);
             case Slips l -> slips.add(l);
+            case Stays k -> {
+                double j = facts.substance(k.substance()).get("bursts") * 100;
+                // what it has turned into seeps out
+                if (facts.substance(k.substance()).get("density") > 0) s.move(k.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(k.left() * 1e6) - Math.round(k.in() * 1e6));
+                s.move(k.deed(), Holder.GIVEN, Holder.GROUND, Holder.J, Math.round(k.left() * j) - Math.round(k.in() * j));
+                if (k.in() > 0) s.note(new Note(k.at(), s.tick, k.deed(), Note.Why.WENT_OFF, 0, 0, 0, k.at(), k.substance(), k.in()));
+            }
             case Lain l -> { s.own(toSet(l.chunks())); lain.add(l); }
             case Light l -> fires.light(l);
             case Bell b -> fires.bell(b, hits);
@@ -328,11 +335,13 @@ public final class Run implements Laws {
     /** How far a piece of that speed can come. What is flown outside comes back as something said, like a player's doing: nobody waits for it. */
     private double thrown(double v) { return outside ? SPILLS : 2 + v / G * Math.sqrt(v * v + 2 * G * HIGH); }
 
-    @Override public boolean said(Mail m) { return m instanceof Burst b && b.given() || m instanceof Dug d && d.given() || m instanceof Lain l && l.given() || m instanceof Shove || m instanceof Sweep; }
+    @Override public boolean said(Mail m) { return m instanceof Burst b && b.given() || m instanceof Dug d && d.given() || m instanceof Lain l && l.given() || m instanceof Stays || m instanceof Shove || m instanceof Sweep; }
 
     @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Blow || m instanceof Goes || m instanceof Dug || m instanceof Lain || m instanceof Shove ? 0 : -1; }
 
     @Override public double head(Mail m) {
+        // one that bursts in a cave is as quick as one that was given there
+        if (m instanceof Lain l && l.deep() > 0) return head(new Burst(l.deed(), l.at(), l.substance(), l.kg(), true));
         return !(m instanceof Burst b) || !b.given() ? 0 : heads.computeIfAbsent(new Charge(b), c -> {
             double h = 0;
             for (double r = 1; r <= reach(c); r++) h = Math.max(h, r - ticks(b, r) * 20);

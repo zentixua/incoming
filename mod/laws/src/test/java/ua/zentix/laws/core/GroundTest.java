@@ -359,4 +359,47 @@ class GroundTest {
         }
         assertTrue(broken[0] > broken[1] && broken[1] > 0 && broken[2] == 0);
     }
+
+    /** A tower of sand on a field of grass comes down as it does on bare ground, whatever tick it begins in: what was cleared for it is the way it goes. */
+    @Test
+    void sandGoesTheWayThatWasClearedForIt() {
+        for (int t = 3; t < 11; t++) for (int on : new int[]{AIR, GRASS, WATER}) {
+            Scene s = field("tower");
+            if (on != AIR) s.box(-3, 0, -3, 9, on == WATER ? 6 : 0, 9, on);
+            for (int y = 0; y < 5; y++) s.set(3, y, 3, y == 2 ? SOIL : SAND);
+            s.gives.add(new Scene.Give(t, 0, Run.bored(2000, new long[]{At.of(3, 2, 3)}), 0));
+            Game g = ends(s, Scene.laws(), false);
+            assertNotEquals(SAND, g.at(At.of(3, 1, 3)).code(), "in tick " + t + " on " + on);
+        }
+    }
+
+    /** A burst beside sand that lies in the next chunk, and holes in that sand long after: the same in any order of work. */
+    @Test
+    void sandBesideABuildingWaitsForItsBurst() {
+        for (int t = 4; t < 8; t++) {
+            java.util.Random r = new java.util.Random(t);
+            Scene s = new Scene("walk " + t);
+            s.land(-96, -64, 191, 95);
+            int x0 = -4 - r.nextInt(4);
+            s.box(x0, 0, 5, x0, 4, 5, BOARDS);
+            s.box(x0, 5, 5, 31, 5, 5, BOARDS);
+            s.box(32, 0, 2, 41, 5, 8, SAND);
+            s.burst(10, 0, x0, 0, 3, 12);
+            for (int q = 0; q < 14; q++) s.gives.add(new Scene.Give(40 + r.nextInt(110), 0, Run.bored(3000 + q, new long[]{At.of(35 + r.nextInt(5), 5 - r.nextInt(3), 2 + r.nextInt(7))}), 0));
+            s.until = 200;
+            s.back = 1;
+            String want = null;
+            for (int k = -1; k < 4; k++) {
+                Engine e = new Engine(Scene.outside(), k < 0 ? Wait.Rule.NONE : Wait.Rule.ALL);
+                e.late = true;
+                if (k >= 0) { e.chance = new java.util.Random(k); e.latest = k % 2 == 1; }
+                Game g = new Game(s, Game.Ways.PLAIN, Scene.outside(), e, new Drive());
+                while (k >= 0 && e.world() < 190) g.tick();
+                while (e.world() < s.until + 20 || !e.written()) { if (k < 0) { g.tick(); do { while (e.work()) { } } while (g.serve()); g.write(); } else { while (e.work()) g.serve(); g.serve(); g.tick(); } }
+                assertNull(e.fault);
+                String got = g.history + " " + g.end();
+                if (k < 0) want = got; else assertEquals(want, got, "walk " + t + " order " + k);
+            }
+        }
+    }
 }

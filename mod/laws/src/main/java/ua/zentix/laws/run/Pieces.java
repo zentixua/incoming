@@ -123,7 +123,8 @@ final class Pieces {
             s.move(deed, Holder.PIECES, Holder.BLOCKS, Holder.KG, mg);
             s.move(deed, Holder.WHOLE, Holder.BLOCKS, Holder.KG, by.mg(as) - mg);
             s.send(1, new Rest(deed, at));
-            slides.lies(deed, at, code);
+            // who flies it may bring it back to where it slid off, and again, for ever
+            slides.lies(deed, at, code, At.y(at) >= At.y(p.at()) && Math.abs(At.x(at) - At.x(p.at())) <= 1 && Math.abs(At.z(at) - At.z(p.at())) <= 1);
             return;
         }
         drops(deed, p, code, mg, place);

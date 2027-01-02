@@ -70,8 +70,16 @@ final class Bursts {
                 }
             }
             high = Math.max(low, Math.min(high, y + reach + 1));
-            for (List<Long> l : buildings) for (long at : l) { if (sand) return; if (!chunks.contains(At.chunk(at))) sand = slides.near(at); }
+            // what it takes at its rim lets slip what lies beyond; only what reaches out of the land looked through has to be asked block by block
+            for (long c : reads) if (!sand && !chunks.contains(c)) {
+                View v = s.land(c);
+                for (int q = Math.max(v.low, low >> 4); q < v.high && q <= y + reach + Slides.WIDE >> 4 && !sand; q++) if (!v.empty(q)) for (int i = 0; i < 4096 && !sand; i++) { int k = v.at(i & 15, (q << 4) + (i >> 8), i >> 4 & 15); sand = k != 0 && by.facts.slope(k) > 0; }
+            }
+            for (List<Long> l : buildings) for (long at : l) { if (sand) return; if (At.y(at) >= y + reach || At.y(at) <= low || !inside(at)) sand = slides.near(at); }
         }
+
+        /** All land as far from it as anything slides from has been looked through. */
+        private boolean inside(long at) { for (int a = -Slides.WIDE; a <= Slides.WIDE; a += 2 * Slides.WIDE) for (int b = -Slides.WIDE; b <= Slides.WIDE; b += 2 * Slides.WIDE) if (!reads.contains(At.chunk(At.x(at) + a >> 4, At.z(at) + b >> 4))) return false; return true; }
 
         Object key() { return List.of("front", b, Set.copyOf(firm)); }
 

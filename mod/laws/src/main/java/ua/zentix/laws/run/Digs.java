@@ -53,15 +53,10 @@ final class Digs {
     private void stays(Lain c, double kg, Cells land, Removals r) {
         int[] w = D[c.way()];
         Under.Hollow h = Under.into(land, r, .5 + .49 * w[0], .5 + .49 * w[1], .5 + .49 * w[2], kg, w[0], w[1], w[2], c.deep());
-        Burst in = h == null ? null : new Burst(c.deed(), At.of(At.x(c.at()) + h.x(), At.y(c.at()) + h.y(), At.z(c.at()) + h.z()), c.substance(), c.kg() * h.kg() / kg, false);
-        double left = c.kg() - Run.vents(by.facts, c.substance(), c.kg(), c.deep()), j = left * by.facts.substance(c.substance()).get("bursts") * 100;
-        long goes = in == null ? 0 : Math.round(by.joules(in) * 100);
-        // what it has turned into seeps out
-        s.move(c.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(left * 1e6));
-        s.move(c.deed(), Holder.GIVEN, Holder.GROUND, Holder.J, Math.round(j) - goes);
-        if (in == null) return;
-        s.move(c.deed(), Holder.GIVEN, Holder.FUEL, Holder.J, goes);
-        s.send(1, in);
+        long at = h == null ? c.at() : At.of(At.x(c.at()) + h.x(), At.y(c.at()) + h.y(), At.z(c.at()) + h.z());
+        double in = h == null ? 0 : c.kg() * h.kg() / kg;
+        s.send(1, new Stays(c.deed(), at, c.substance(), c.kg() - Run.vents(by.facts, c.substance(), c.kg(), c.deep()), in));
+        if (in > 0) s.send(1, new Burst(c.deed(), at, c.substance(), in, true));
     }
 
     /** In the charge's own numbers. Water it lies in has the whole of it, as the game has it. */

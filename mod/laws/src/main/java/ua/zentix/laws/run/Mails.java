@@ -121,15 +121,21 @@ final class Mails {
             return new Dug(d, at, c, w, b, given, body);
         }
     }
-    /** Loose matter is looked at: round places that have opened, or the blocks there themselves; {@code cleared}: what stood where they would come to has been taken out for them. */
-    record Slips(long deed, long[] at, boolean opened, boolean cleared) implements Mail {
+    /** What of a charge in the ground does not come out where it went in, kg: {@code in} of it bursts at {@code at}, in a cave, and is told of; the ground takes the rest. In the tick of its burst, so that it is called off with it. */
+    record Stays(long deed, long at, String substance, double left, double in) implements Mail {
+        public long[] chunks() { return Mails.chunks(at); }
+        public void write(DataOutput o) throws IOException { o.writeByte(18); o.writeLong(deed); o.writeLong(at); o.writeUTF(substance); o.writeDouble(left); o.writeDouble(in); }
+    }
+    /** Loose matter is looked at: round places that have opened, or the blocks there themselves; {@code wx}, {@code wz}: the way that has been cleared for one, to its foot; both 0: straight down. {@code back}: it has flown and lies no lower for it, so it is laid at its foot. */
+    record Slips(long deed, long[] at, boolean opened, boolean back, boolean cleared, int wx, int wz) implements Mail {
+        Slips(long deed, long[] at, boolean opened, boolean back) { this(deed, at, opened, back, false, 0, 0); }
         /** All it may write in: whatever else comes there in that tick is answered with it. */
         public long[] chunks() {
             Set<Long> l = new TreeSet<>();
             for (long a : at) for (int x = -Slides.WIDE; x <= Slides.WIDE; x += 2 * Slides.WIDE) for (int z = -Slides.WIDE; z <= Slides.WIDE; z += 2 * Slides.WIDE) l.add(At.chunk(At.of(At.x(a) + x, 0, At.z(a) + z)));
             return l.stream().mapToLong(c -> c).toArray();
         }
-        public void write(DataOutput o) throws IOException { o.writeByte(16); o.writeLong(deed); Bytes.longs(o, at); o.writeBoolean(opened); o.writeBoolean(cleared); }
+        public void write(DataOutput o) throws IOException { o.writeByte(16); o.writeLong(deed); Bytes.longs(o, at); o.writeBoolean(opened); o.writeBoolean(back); o.writeBoolean(cleared); o.writeByte(wx); o.writeByte(wz); }
     }
     /** So much push, N·s, on all that stands in a ball, shared by the faces that are turned to it; with no radius, on the block its middle is in. {@code lasts}: s over which it comes, 0: all at once. */
     record Shove(long deed, double x, double y, double z, double r, double px, double py, double pz, double lasts) implements Mail {
@@ -192,7 +198,8 @@ final class Mails {
             case 1 -> Blow.read(i);
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
             case 10 -> Dug.read(i);
-            case 16 -> new Slips(i.readLong(), Bytes.longs(i), i.readBoolean(), i.readBoolean());
+            case 16 -> new Slips(i.readLong(), Bytes.longs(i), i.readBoolean(), i.readBoolean(), i.readBoolean(), i.readByte(), i.readByte());
+            case 18 -> new Stays(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readDouble());
             case 17 -> new Lain(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readByte(), i.readDouble(), i.readInt(), i.readBoolean());
             case 13 -> Ruled.read(i);
             case 14 -> new Judge(i.readLong(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());

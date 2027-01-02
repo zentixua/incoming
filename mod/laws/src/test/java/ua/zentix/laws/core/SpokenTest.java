@@ -297,6 +297,33 @@ class SpokenTest {
         assertTrue(laws.why(at(0, 1, 4)).stream().anyMatch(n -> n.text("why").equals("crushed")));
     }
 
+    /** A charge that has come through to a cave bursts there and is told of there; between its hole and its burst it can still be called off, and changed it is given once. */
+    @Test
+    void aBuriedChargeIsCalledOffWithWhatItDoesInACave() {
+        for (String what : List.of("stays", "ends", "changes")) {
+            Scene s = new Scene("cave");
+            s.land(-48, -48, 63, 63);
+            s.box(-12, 0, -12, 12, 9, 12, PlainFacts.SOIL);
+            for (int x = -5; x <= 5; x++) for (int y = 1; y <= 4; y++) for (int z = -5; z <= 5; z++) s.blocks.remove(At.of(x, y, z));
+            s.set(4, 1, 4, PlainFacts.BOARDS);
+            s.until = 60;
+            s.back = 1;
+            in(s);
+            ticks(3);
+            Deed d = laws.give(Gift.at(at(.5, 10.5, .5), 0, BY).put("tnt", 20), .5);
+            g.voice.lies(d, 3, 4.2);
+            ticks(10);
+            assertTrue(g.history.keySet().stream().anyMatch(k -> k.endsWith("TAKE")), "its hole is there");
+            if (what.equals("ends")) d.end();
+            if (what.equals("changes")) d.change(Gift.at(at(.5, 10.5, .5), 0, BY).put("tnt", 20.5));
+            over(g);
+            assertNull(g.engine.fault);
+            assertEquals(what.equals("ends"), g.at(At.of(4, 1, 4)).code() == PlainFacts.BOARDS, what);
+            assertEquals(what.equals("ends") ? 0 : 1, out.burst.size(), what);
+            assertEquals(what.equals("ends") ? 0 : what.equals("stays") ? -20 : -20.5, g.engine.books.has(Holder.GIVEN, Holder.KG) / 1e6, 1e-3, what);
+        }
+    }
+
     /** A player's hands: told of by the game, and by nobody else. */
     private void takes(int x0, int y0, int z0, int x1, int y1, int z1) {
         for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) {

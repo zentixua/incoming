@@ -21,7 +21,7 @@ final class Slides {
 
     private final Step s;
     private final Run by;
-    private final Map<Long, Set<Long>> opened = new TreeMap<>(), lie = new TreeMap<>();
+    private final Map<Long, Set<Long>> opened = new TreeMap<>(), lie = new TreeMap<>(), back = new TreeMap<>();
 
     Slides(Step s, Run by) { this.s = s; this.by = by; }
 
@@ -42,22 +42,24 @@ final class Slides {
         return near;
     }
     /** That one has come to lie there, or the one on it has gone. */
-    void lies(long deed, long at, int code) { if (by.facts.slope(code) > 0) lie.computeIfAbsent(deed, d -> new TreeSet<>(Hangs.ORDER)).add(at); }
+    void lies(long deed, long at, int code) { lies(deed, at, code, false); }
+    /** {@code again}: it has flown, and lies no lower for it. */
+    void lies(long deed, long at, int code, boolean again) { if (by.facts.slope(code) > 0) (again ? back : lie).computeIfAbsent(deed, d -> new TreeSet<>(Hangs.ORDER)).add(at); }
 
     void sends() {
-        for (boolean o : new boolean[]{true, false}) (o ? opened : lie).forEach((d, l) -> {
+        for (var of : List.of(opened, lie, back)) of.forEach((d, l) -> {
             Map<Long, List<Long>> c = new TreeMap<>();
             for (long at : l) c.computeIfAbsent(At.chunk(at), k -> new ArrayList<>()).add(at);
-            c.values().forEach(of -> s.send(1, new Slips(d, of.stream().mapToLong(a -> a).toArray(), o, false)));
+            c.values().forEach(a -> s.send(1, new Slips(d, a.stream().mapToLong(b -> b).toArray(), of == opened, of == back)));
         });
     }
 
     /** {@code way}, {@code down}: to the foot it goes to, blocks; null: straight down. */
-    private record Goes(long deed, int[] way, int down, boolean cleared) {
-        Goes(long deed, int[] way, int down) { this(deed, way, down, false); }
-        Goes cleared(boolean c) { return new Goes(deed, way, down, c); }
+    private record Goes(long deed, int[] way, int down, boolean cleared, boolean back) {
+        Goes(long deed, int[] way, int down) { this(deed, way, down, false, false); }
+        Goes as(Slips m) { return new Goes(deed, way, down, cleared, m.back()); }
         long foot(long at) { return way == null ? at : At.of(At.x(at) + way[0], At.y(at) - down, At.z(at) + way[1]); }
-        boolean falls() { return way != null && Math.max(Math.abs(way[0]), Math.abs(way[1])) == 1 && down > 0; }
+        boolean falls() { return !back && way != null && Math.max(Math.abs(way[0]), Math.abs(way[1])) == 1 && down > 0; }
     }
     private static long column(long at) { return At.of(At.x(at), 0, At.z(at)); }
 
@@ -65,7 +67,7 @@ final class Slides {
     void slips(List<Slips> l, Set<Long> gone, Set<Long> laid) {
         Map<Long, Goes> go = new TreeMap<>(Hangs.ORDER);
         for (Slips m : l) if (s.falls(m.deed())) for (long at : m.at()) {
-            if (!m.opened()) { Goes g = steep(at, m.deed()); if (g != null) goes(go, at, g.cleared(m.cleared())); continue; }
+            if (!m.opened()) { Goes g = m.cleared() ? still(at, m) : null; if (g == null) g = steep(at, m.deed()); if (g != null) goes(go, at, g.as(m)); continue; }
             int x = At.x(at), y = At.y(at), z = At.z(at);
             if (!open(x, y, z)) continue;
             if (y + 1 < by.top && slope(At.of(x, y + 1, z)) > 0) goes(go, At.of(x, y + 1, z), new Goes(m.deed(), null, 0));
@@ -111,7 +113,7 @@ final class Slides {
                 Long wait = busy.get(foot);
                 if (wait == null && laid.contains(lies)) wait = s.tick;
                 if (wait == null && to.merge(foot, 1, Integer::sum) > (g.falls() ? g.down : 1)) wait = s.tick;
-                if (wait != null) { s.send(wait + 1 - s.tick, new Slips(g.deed, new long[]{e.getKey()}, false, g.cleared)); i.remove(); continue; }
+                if (wait != null) { s.send(wait + 1 - s.tick, new Slips(g.deed, new long[]{e.getKey()}, false, g.back)); i.remove(); continue; }
             }
             Set<Long> places = ask.computeIfAbsent(g.deed, d -> new TreeSet<>());
             places.add(e.getKey());
@@ -126,7 +128,7 @@ final class Slides {
                 boolean[] bits = new boolean[thin.size()];
                 Arrays.fill(bits, true);
                 s.send(1, new Dug(g.deed, thin.stream().mapToLong(a -> a).toArray(), thin.stream().mapToInt(s::at).toArray(), new float[3 * bits.length], bits, false));
-                s.send(2, new Slips(g.deed, new long[]{at}, false, true));
+                s.send(2, new Slips(g.deed, new long[]{at}, false, g.back, true, g.way == null ? 0 : g.way[0], g.way == null ? 0 : g.way[1]));
                 return;
             }
             int c = s.at(at);
@@ -168,7 +170,25 @@ final class Slides {
 
     private static void goes(Map<Long, Goes> go, long at, Goes g) { go.merge(at, g, (a, b) -> FIRST.compare(a, b) <= 0 ? a : b); }
     /** Of two ways for one block: straight down, the earlier deed, the deeper foot, and then by the way alone, never by who was looked at first. */
-    private static final Comparator<Goes> FIRST = Comparator.<Goes>comparingInt(g -> g.way == null ? 0 : 1).thenComparingLong(Goes::deed).thenComparingInt(g -> -g.down).thenComparingInt(g -> g.way == null ? 0 : g.way[0]).thenComparingInt(g -> g.way == null ? 0 : g.way[1]);
+    private static final Comparator<Goes> FIRST = Comparator.<Goes>comparingInt(g -> g.way == null ? 0 : 1).thenComparingLong(Goes::deed).thenComparing(g -> !g.back).thenComparing(g -> !g.cleared).thenComparingInt(g -> -g.down).thenComparingInt(g -> g.way == null ? 0 : g.way[0]).thenComparingInt(g -> g.way == null ? 0 : g.way[1]);
+
+    /** The way that was cleared for it, if it can go there yet; null: it cannot. */
+    private Goes still(long at, Slips m) {
+        int x = At.x(at), y = At.y(at), z = At.z(at), k = Math.max(Math.abs(m.wx()), Math.abs(m.wz()));
+        double slope = slope(at);
+        if (!(slope > 0) || y + 1 < by.top && !open(x, y + 1, z)) return null;
+        if (k == 0) return open(x, y - 1, z) ? new Goes(m.deed(), null, 0, true, false) : null;
+        int[] w = {m.wx() / k, m.wz() / k};
+        for (int j = 0; j < k; j++) if (!passes(x + j * w[0], y, z + j * w[1], w)) return null;
+        int over = over(x, y, z, w, k);
+        return over > most(slope, k, w) ? new Goes(m.deed(), new int[]{m.wx(), m.wz()}, over - 1, true, false) : null;
+    }
+    /** How high it stands over the foot so many columns away. */
+    private int over(int x, int y, int z, int[] w, int k) {
+        int foot = y;
+        while (y - foot < DEEP && open(x + k * w[0], foot - 1, z + k * w[1])) foot--;
+        return y - (foot - 1);
+    }
 
     /** Where a block that lies open goes: to the deepest foot, of those alike the first by the tick and the height, never by where in the world it is, so that no side is the usual one; null: it stays. */
     private Goes steep(long at, long deed) {
@@ -181,9 +201,7 @@ final class Slides {
         for (int i = 0; i < WAYS.length; i++) {
             int[] w = WAYS[(int) Math.floorMod(y * 3L + s.tick + i, (long) WAYS.length)];
             for (int k = 1; k <= WIDE && passes(x + (k - 1) * w[0], y, z + (k - 1) * w[1], w); k++) {
-                int foot = y;
-                while (y - foot < DEEP && open(x + k * w[0], foot - 1, z + k * w[1])) foot--;
-                int over = y - (foot - 1), may = most(slope, k, w);
+                int over = over(x, y, z, w, k), may = most(slope, k, w);
                 if (over > may && over - may > most) { most = over - may; best = new Goes(deed, new int[]{k * w[0], k * w[1]}, over - 1); }
             }
         }
