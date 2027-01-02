@@ -311,11 +311,14 @@ class CoreTest {
         long at = At.of(40, 9, 3);
         u.hear(new Line.Set(at, 0, new Held(5, null), 302));
         u.hear(new Line.Saving(At.chunk(at), 402, false));
-        u.tidy();
+        // something is still owed to one of them, for as long as it takes
+        u.tidy(Set.of(At.chunk(7, 0)));
+        assertEquals(Set.of(At.chunk(at), At.chunk(7, 0)), u.chunks());
+        u.tidy(Set.of());
         assertEquals(Set.of(At.chunk(at)), u.chunks());
         assertEquals(1, u.forward(At.chunk(at), 102).ops().size());
         u.saved(At.chunk(at), 402, false);
-        u.tidy();
+        u.tidy(Set.of());
         assertTrue(u.chunks().isEmpty());
     }
 
@@ -454,5 +457,23 @@ class CoreTest {
             do { while (e.work()) { } asked |= e.asked().stream().anyMatch(a -> a.deed() == 7777 && a.at() == At.of(6, 1, 5)); } while (g.serve());
         }
         assertTrue(asked, () -> "" + g.history);
+    }
+
+    /** The world is saved between the last step of an event and what it writes: nothing is on its way, and the engine still has the land. Which save of it there was stays known until it has let go of it, for what is in the air may come down there. */
+    @Test
+    void landTheEngineHoldsIsNotForgotten() {
+        Laws laws = Scene.outside();
+        Engine e = new Engine(laws);
+        long c = At.chunk(3, 3);
+        try (Journal j = new Journal(new Drive(), laws, e)) {
+            j.hear(new Line.Land(c, 77, null, Ground.NONE));
+            while (e.work()) { }
+            assertTrue(e.still() && e.holds());
+            j.record();
+            assertNotNull(j.unsaved.forward(c, 77), "a kill now, and what lands there is lost");
+            j.tick();
+            j.record();
+            assertFalse(j.unsaved.concerns(c));
+        }
     }
 }
