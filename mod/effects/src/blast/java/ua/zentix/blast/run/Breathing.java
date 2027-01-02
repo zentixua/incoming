@@ -31,7 +31,7 @@ final class Breathing implements Stream.Shows {
     private final Openings openings = new Openings();
     private @Nullable Vents vents;
     private volatile boolean told;
-    /** Game time of the first of the bursts, and how many ticks after it are over. */
+    /** Game time of the law's first tick (a burst elsewhere may have begun it), and how many ticks after it are over. */
     private final long born;
     private int done;
 

@@ -211,7 +211,7 @@ final class Gases {
             asked++;
             long began = System.nanoTime();
             Shut first = p.getFirst();
-            Breathing shown = p.stream().anyMatch(s -> Breathing.shows(level, s.at)) ? new Breathing(first.w.cause(), first.at, p.stream().mapToLong(s -> s.born).min().orElseThrow()) : null;
+            Breathing shown = p.stream().anyMatch(s -> Breathing.shows(level, s.at)) ? new Breathing(first.w.cause(), first.at, first.born - Math.round(20 * first.when)) : null;
             if (shown != null) breathing.add(shown);
             // who only listens keeps nobody waiting who is hurt by it, and late there is nothing to hear
             boolean heard = p.stream().allMatch(s -> s.who.isEmpty());

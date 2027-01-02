@@ -24,7 +24,7 @@ How `tools/build_sounds.py` builds the recordings: Incoming's own, and an explos
   a nuclear flash are `"preload": true` (else first use decodes at start), impact from the first sample; what a nuke sounds with after its flash is long
   (30 MB decoded), decoded when a strike is announced (`NukeSounds.COMING`).
 - Motor loops and starts: EBU R128 1.5 dB under their ceiling (`MOTOR_LUFS`, build events `MOTOR`; MLRS rail exit 2 dB lower,
-  separation pop and catapult at reference: never louder than `REF` where a player can stand)..
+  separation pop and catapult at reference: never louder than `REF` where a player can stand).
 - Loops are stationary-engine recordings, not flybys (Doppler jumps back every loop) nor stitched short
   segments (they wobble). `engine()` checks steadiness (momentary loudness std ≤ 1 dB); without a steady recording use noise
   with the recordings' mean spectrum (`noise_loop`).
@@ -39,7 +39,7 @@ How `tools/build_sounds.py` builds the recordings: Incoming's own, and an explos
 - A recording of one charge sinks after its hit in every band. One of many charges (`MANY`: a 70 t mine blast, row after row) rises again
   2-4 s later, and a 250 kg charge plays it 1.7 times slower: a hum of seven seconds. `sink()` takes such a roll down to a line of 4 dB a second;
   `--resink` does it to the built files without Freesound. `SoundAssetsTest.aBlastSinksAfterItsHit` measures mid, far and low, from two seconds after the hit.
-- Where a recording was cut its roll goes on as noise of its own spectrum and sinks by 14 dB a second (`die()`, `aBlastDiesAway`): a small charge plays it nearly twice as fast, and a short fade is a door being shut.
+- Where a recording was cut its roll goes on as noise of its own spectrum and sinks by 14 dB a second (`die()`, `aBlastDiesAway`): a small charge plays it nearly twice as fast, and a short fade is a door shut.
 - Mono only (Minecraft cannot position stereo; `SoundAssetsTest`). Conventional echoes come from terrain through our own
   sources (`BlastEchoes`), not stereo recordings: one or the other, else echo doubles. libsndfile crashes on one large
   Vorbis write: `build_sounds.py` writes chunks.
