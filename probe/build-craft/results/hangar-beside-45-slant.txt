@@ -1,0 +1,9 @@
+charge beside, 45.0 deg: held against one grid of 0.25 m: 0 pieces, 0 openings, 0 of them between the lands, 3855 steps, 41.56 s; J missing -6.0e-08 of what was given (kept)
+  two lands of a metre               off by 17.8 % in the mean, within a tenth 35 of 73; worst: gas: hull, Pa 287 % at 300 ms; gone out of the hull, kg 0 % at 300 ms; wall z0 52 % at 5 ms; hull in -x 74 % at 20 ms; hull out +z 23 % at 300 ms; push on hull y 66 % at 300 ms
+      two grids of 1.00 m: 246 pieces, 805 openings, 6 of them between the lands, 657 steps, 1.39 s; J missing -1.7e-07 of what was given
+  one grid of a metre                off by 32.0 % in the mean, within a tenth 18 of 73; worst: gas: hull, Pa 1531 % at 300 ms; gone out of the hull, kg 0 % at 100 ms; wall z0 52 % at 5 ms; hull in -x 82 % at 300 ms; hull out -y 69 % at 20 ms; push on hull y 103 % at 300 ms
+      one grid of 1.00 m: 0 pieces, 0 openings, 0 of them between the lands, 657 steps, 0.38 s; J missing -2.4e-07 of what was given
+  the same straight, one grid        off by 18.1 % in the mean, within a tenth 27 of 74; worst: gas: hull, Pa 41 % at 300 ms; gone out of the hull, kg 0 % at 300 ms; wall z0 52 % at 5 ms; hull in -y 52 % at 300 ms; hull out -y 39 % at 300 ms; push on hull y 116 % at 300 ms
+      one grid of 1.00 m: 0 pieces, 0 openings, 0 of them between the lands, 657 steps, 0.38 s; J missing -2.6e-07 of what was given
+  the same straight, two lands       off by 17.5 % in the mean, within a tenth 30 of 74; worst: gas: hull, Pa 46 % at 300 ms; gone out of the hull, kg 0 % at 300 ms; wall z0 52 % at 5 ms; hull in -y 51 % at 300 ms; hull out -y 35 % at 300 ms; push on hull y 95 % at 300 ms
+      two grids of 1.00 m: 180 pieces, 609 openings, 2 of them between the lands, 656 steps, 0.81 s; J missing -1.9e-07 of what was given
