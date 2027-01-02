@@ -21,7 +21,7 @@ final class Bursts {
         final Front.Curve curve;
         final int reach;
         final Set<Long> chunks = new TreeSet<>(), reads = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
-        final List<List<Long>> buildings = new ArrayList<>();
+        private List<List<Long>> buildings = new ArrayList<>();
         int low, high = Integer.MIN_VALUE;
         Front.Field front;
         One(Burst b) {
@@ -35,7 +35,13 @@ final class Bursts {
             for (int cx = x - edge >> 4; cx <= x + edge >> 4; cx++) for (int cz = z - edge >> 4; cz <= z + edge >> 4; cz++) reads.add(At.chunk(cx, cz));
         }
 
+        /** A step begun anew finds the same. */
         void finds(Map<Long, List<Long>> known) {
+            record Found(List<List<Long>> buildings, int low, int high) {}
+            Found f = s.once(List.of("finds", b), () -> { looks(known); return new Found(buildings, low, high); });
+            buildings = f.buildings; low = f.low; high = f.high;
+        }
+        private void looks(Map<Long, List<Long>> known) {
             Set<Long> seen = new HashSet<>();
             int y = At.y(b.at());
             low = Math.max(by.bottom, y - reach);
@@ -50,6 +56,8 @@ final class Bursts {
                     List<Long> l = known.get(at);
                     if (l == null) { l = s.loose(at) ? List.of(at) : by.together(s, List.of(at)); for (long p : l) known.put(p, l); }
                     seen.addAll(l);
+                    // what stands or lies about by itself is no building, and a wood would be one of a hundred thousand blocks: whoever gives the burst sees to it
+                    if (l.stream().noneMatch(p -> Hangs.house(by.stands(s, p)))) continue;
                     buildings.add(l);
                 }
             }
@@ -95,7 +103,11 @@ final class Bursts {
             double[] off = new double[o.buildings.size()];
             double best = Struck.LINK * Math.cbrt(b.kg() * by.facts.substance(b.substance()).get("bursts") / 4.6e6), first = Double.MAX_VALUE;
             for (int k = 0; k < off.length; k++) first = Math.min(first, off[k] = s.loose(o.buildings.get(k).getFirst()) ? Double.MAX_VALUE : off(b, o.buildings.get(k)));
-            for (int k = 0; k < off.length; k++) blow(b, o.front, o.buildings.get(k), o.reach, off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE);
+            // those its gas has to do with are asked together
+            List<Long> gas = new ArrayList<>();
+            for (int k = 0; k < off.length; k++) if (off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE) gas.addAll(o.buildings.get(k)); else blow(b, o.front, o.buildings.get(k), o.reach, false);
+            if (!gas.isEmpty()) blow(b, o.front, gas, o.reach, true);
+            loose(o);
             // heat alone weighs nothing
             if (b.given() && by.facts.substance(b.substance()).get("density") > 0) s.move(b.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(b.kg() * 1e6));
             s.move(b.deed(), b.given() ? Holder.GIVEN : Holder.FUEL, Holder.SKY, Holder.J, Math.round(by.joules(b) * 100));
@@ -107,14 +119,21 @@ final class Bursts {
         Map<One, List<View>> land = new IdentityHashMap<>();
         for (One o : all) land.put(o, o.reads.stream().map(c -> s.land(c, s.tick)).toList());
         for (List<One> open = all; !open.isEmpty(); ) {
-            Map<Object, java.util.function.Supplier<?>> ask = new LinkedHashMap<>();
-            for (One o : open) ask.put(o.key(), () -> by.fronts.run(o.b, Set.copyOf(o.firm), land.get(o), o::runs));
+            List<Step.Question> ask = new ArrayList<>();
+            for (One o : open) ask.add(new Step.Question(o.key(), o.reach, () -> by.fronts.run(o.b, Set.copyOf(o.firm), land.get(o), o::runs)));
             s.work(ask);
             Map<Long, Set<Long>> places = new TreeMap<>();
             for (One o : open) { o.front = s.once(o.key(), null); places.computeIfAbsent(o.b.deed(), d -> new TreeSet<>(Hangs.ORDER)).addAll(o.takes()); }
             s.kept(places);
             open = open.stream().filter(o -> { Set<Long> l = o.takes(); return o.asked.addAll(l) && o.firm.addAll(s.kept(List.of(o.b.deed()), l)); }).toList();
         }
+    }
+
+    /** A lantern, a fence, a chest are in no building: the front has said itself which of them it tears off, and each goes as it gets there. */
+    private void loose(One o) {
+        Map<Long, List<Long>> when = new TreeMap<>();
+        for (long a : o.takes()) if (!o.firm.contains(a) && by.loose(s.at(a))) when.computeIfAbsent(by.ticks(o.b, Math.sqrt(sq(At.x(a) - At.x(o.b.at())) + sq(At.y(a) - At.y(o.b.at())) + sq(At.z(a) - At.z(o.b.at())))), t -> new ArrayList<>()).add(a);
+        for (List<Long> l : when.values()) blow(o.b, o.front, l, o.reach, false);
     }
 
     private static double off(Burst b, List<Long> l) {

@@ -33,20 +33,32 @@ public final class Step implements Sees {
         return (T) a;
     }
 
+    /** A dear question: its name says all that it hangs on ({@link #once}), and how long it will take, ms or so. */
+    public record Question(Object key, double weight, java.util.function.Supplier<?> answer) {}
+
     /** All these answers at once, each a question of its own and worked by whoever is free: {@link #once} has them then. What each looks at the land by is an {@link #eye} of its own. */
-    public void work(Map<Object, java.util.function.Supplier<?>> questions) {
-        List<Object> keys = questions.keySet().stream().filter(k -> !once.containsKey(k)).toList();
-        Object[] said = new Object[keys.size()];
-        Throwable[] no = new Throwable[keys.size()];
+    public void work(Collection<Question> questions) {
+        List<Question> ask = questions.stream().filter(q -> !once.containsKey(q.key)).toList();
+        if (ask.isEmpty()) return;
+        Object[] said = new Object[ask.size()];
+        Throwable[] no = new Throwable[ask.size()];
         List<Runnable> l = new ArrayList<>();
-        for (int k = 0; k < said.length; k++) { int i = k; l.add(() -> { try { said[i] = questions.get(keys.get(i)).get(); } catch (Throwable t) { no[i] = t; } }); }
+        for (int k = 0; k < said.length; k++) { int i = k; l.add(() -> { try { said[i] = ask.get(i).answer.get(); } catch (Throwable t) { no[i] = t; } }); }
+        java.util.function.Supplier<Throwable> end = () -> {
+            // what was found is kept, whatever the others lack
+            for (int k = 0; k < said.length; k++) if (said[k] != null) once.put(ask.get(k).key, said[k]);
+            Set<Long> land = new TreeSet<>();
+            for (Throwable t : no) if (t instanceof Missing m && !m.land.isEmpty() && !m.own) land.addAll(m.land); else if (t != null) return t;
+            return land.isEmpty() ? null : Missing.land(land);
+        };
+        double[] weight = ask.stream().mapToDouble(Question::weight).toArray();
+        if (Arrays.stream(weight).sum() > SMALL) of.later(this, l, weight, end);
         of.share(l);
-        // what was found is kept, whatever the others lack
-        for (int k = 0; k < said.length; k++) if (said[k] != null) once.put(keys.get(k), said[k]);
-        Set<Long> land = new TreeSet<>();
-        for (Throwable t : no) if (t instanceof Missing m && !m.land.isEmpty() && !m.own) land.addAll(m.land); else if (t instanceof Error e) throw e; else if (t instanceof RuntimeException e) throw e;
-        if (!land.isEmpty()) throw Missing.land(land);
+        Throwable t = end.get();
+        if (t instanceof Error e) throw e; else if (t != null) throw (RuntimeException) t;
     }
+    /** ms: less is worked where it is asked. */
+    private static final double SMALL = 2;
 
     /** To look at the land by, for one thread beside others. */
     public Sees eye() {

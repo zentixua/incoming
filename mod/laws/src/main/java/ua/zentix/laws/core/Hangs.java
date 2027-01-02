@@ -5,13 +5,15 @@ import ua.zentix.destruction.law.Stuff;
 import java.util.*;
 import java.util.function.LongFunction;
 
-/** What hangs together: all that is built and touches by a face or an edge. Land is not part of it, it is what it stands on. */
+/** What hangs together: all that is built and touches by a face or an edge, a fence and a chain as well as a wall. Land is not part of it, it is what it stands on. */
 public final class Hangs {
     private Hangs() {}
     /** By height, then x, then z, whoever listed them. */
     public static final Comparator<Long> ORDER = Comparator.<Long>comparingInt(At::y).thenComparingInt(At::x).thenComparingInt(At::z);
 
-    public static boolean built(Stuff s) { return s.solid() && !s.natural() && s.form() != Stuff.Form.FIRM; }
+    public static boolean built(Stuff s) { return s.form() != Stuff.Form.VOID && s.form() != Stuff.Form.FIRM && !s.natural(); }
+    /** What makes a building of all that hangs together with it: a tree is none, nor is a torch on a rock or a fence by itself. */
+    public static boolean house(Stuff s) { return s.solid() && built(s) && !s.name().equals("log"); }
 
     public static List<Long> together(LongFunction<Stuff> land, Collection<Long> from) {
         Set<Long> in = new HashSet<>();

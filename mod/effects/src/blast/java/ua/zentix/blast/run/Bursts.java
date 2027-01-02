@@ -1,5 +1,7 @@
 package ua.zentix.blast.run;
 
+import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -95,18 +97,20 @@ public final class Bursts {
         private int parts = 1;
         private boolean told;
 
-        Gone(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, boolean near, List<Deed> deeds, Runnable gone) {
+        Gone(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, Houses in, boolean near, List<Deed> deeds, Runnable gone) {
             this.deeds = deeds;
             this.w = w;
             this.at = at;
             this.gone = gone;
             ground = part();
-            LongFunction<Stuff> land = land(window);
-            LongPredicate built = p -> Hangs.built(land.apply(p));
+            LongFunction<Stuff> land = in.land;
+            LongPredicate built = in::is;
+            Blast trees = part();
             if (near) {
                 LongOpenHashSet bears = new LongOpenHashSet();
                 for (int i = 0; i < today.size; i++) {
                     long p = today.place[i], top = top(p, land);
+                    if (!built.test(p) && land.apply(p).name().equals("log")) trees.goes(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p), today.seconds[i], today.vx[i], today.vy[i], today.vz[i], today.crushed[i]);
                     if (built.test(p) || !built.test(top)) continue;
                     bears.add(p);
                     ground.goes(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p), today.seconds[i], today.vx[i], today.vy[i], today.vz[i], today.crushed[i]);
@@ -118,11 +122,13 @@ public final class Bursts {
                     strain.add(e.getFloatValue());
                     whole.add(window.at(p.getX(), p.getY(), p.getZ()));
                 }
-                today.keep(p -> !built.test(p) && !bears.contains(p));
+                today.keep(p -> !built.test(p) && !bears.contains(p) && !land.apply(p).name().equals("log"));
             }
             was = new BlockState[ground.size];
             for (int i = 0; i < was.length; i++) was[i] = window.at(BlockPos.getX(ground.place[i]), BlockPos.getY(ground.place[i]), BlockPos.getZ(ground.place[i]));
             goes(today, window, true, !near);
+            // a tree beside a house comes down with its crown, and the house is not asked about by it
+            if (trees.size > 0) goes(trees, window, false, true);
         }
 
         /** Ground whose building has gone goes too. True: all of it is over but what is on its way out. */
@@ -209,12 +215,12 @@ public final class Bursts {
 
     /** One that has gone off in this tick. {@code gone}: told when the last block it takes has left the world. */
     void add(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, Runnable gone) {
-        LongFunction<Stuff> land = land(window);
-        boolean near = near(today, land);
+        Houses in = new Houses(land(window));
+        boolean near = near(today, in);
         List<Deed> deeds = new ArrayList<>();
         // in the next tick: what it cuts by touch goes before its front
-        if (!others.remove(w.cause().event())) for (Lies l : lies(at, today, land, near, w.order() == null ? List.of() : w.order().what().pierced())) deeds.add(give(l, w.cause(), 1));
-        under.add(new Gone(w, at, today, window, near, deeds, gone));
+        if (!others.remove(w.cause().event())) for (Lies l : lies(at, today, in, near, w.order() == null ? List.of() : w.order().what().pierced())) deeds.add(give(l, w.cause(), 1));
+        under.add(new Gone(w, at, today, window, in, near, deeds, gone));
     }
 
     private Deed give(Lies l, Cause by, int in) {
@@ -250,29 +256,54 @@ public final class Bursts {
         return p;
     }
 
-    /** Whether it meets something built by more than its front: a tree alone is no building, it comes down as it did. */
-    private static boolean near(Blast today, LongFunction<Stuff> land) {
-        for (int i = 0; i < today.size; i++) {
-            long p = today.place[i];
-            if (building(land.apply(p)) || building(land.apply(BlockPos.offset(p, 0, 1, 0)))) return true;
-        }
+    /** Whether it meets something built by more than its front. */
+    private static boolean near(Blast today, Houses in) {
+        for (int i = 0; i < today.size; i++) if (in.is(today.place[i]) || in.is(BlockPos.offset(today.place[i], 0, 1, 0))) return true;
         return false;
     }
 
-    private static boolean building(Stuff s) {
-        return Hangs.built(s) && !s.name().equals("log");
+    /** What belongs to a building, and is the engine's to take: it asks no tree and nothing that stands or lies about by itself ({@link Hangs#house}). */
+    private static final class Houses {
+        /** What hangs together with no wall among so many blocks is taken for one that has one farther on. */
+        private static final int MOST = 4096;
+        final LongFunction<Stuff> land;
+        private final Long2BooleanOpenHashMap known = new Long2BooleanOpenHashMap();
+
+        Houses(LongFunction<Stuff> land) {
+            this.land = land;
+        }
+
+        boolean is(long p) {
+            Stuff s = land.apply(p);
+            if (!Hangs.built(s)) return false;
+            if (Hangs.house(s)) return true;
+            if (known.containsKey(p)) return known.get(p);
+            LongArrayList all = new LongArrayList(new long[]{p});
+            LongOpenHashSet seen = new LongOpenHashSet(all);
+            boolean house = false;
+            for (int i = 0; i < all.size() && !house; i++) for (int k = 0; k < 27 && !house; k++) {
+                int x = k % 3 - 1, y = k / 3 % 3 - 1, z = k / 9 - 1;
+                long q = BlockPos.offset(all.getLong(i), x, y, z);
+                if (x * x + y * y + z * z > 2 || seen.contains(q) || !Hangs.built(land.apply(q))) continue;
+                house = Hangs.house(land.apply(q)) || all.size() == MOST;
+                seen.add(q);
+                all.add(q);
+            }
+            for (long q : all) known.put(q, house);
+            return house;
+        }
     }
 
-    private static List<Lies> lies(Vec3 at, Blast today, LongFunction<Stuff> land, boolean near, List<BlockPos> pierced) {
+    private static List<Lies> lies(Vec3 at, Blast today, Houses in, boolean near, List<BlockPos> pierced) {
         List<BlockPos> cut = new ArrayList<>();
         if (near) {
             for (int i = 0; i < today.contact.size; i++) cut.add(new BlockPos(today.contact.x[i], today.contact.y[i], today.contact.z[i]));
             for (BlockPos p : pierced) if (!cut.contains(p)) cut.add(p);
-            cut.removeIf(p -> !Hangs.built(land.apply(p.asLong())));
+            cut.removeIf(p -> !in.is(p.asLong()));
             cut.sort(null);
         }
         List<Lies> l = new ArrayList<>();
-        l.add(new Lies(open(land, BlockPos.containing(at)), today.out, cut));
+        l.add(new Lies(open(in.land, BlockPos.containing(at)), today.out, cut));
         if (today.inside != null && today.inside.out > .1) l.add(new Lies(new BlockPos(Mth.floor(today.inside.x), Mth.floor(today.inside.y), Mth.floor(today.inside.z)), today.inside.out, List.of()));
         return l;
     }
@@ -376,8 +407,8 @@ public final class Bursts {
                     for (BlockPos p : through) holes.add(p.asLong());
                     b = Blasts.count(f.what, f.at, f.kg, Blast.CRATER, left, holes.isEmpty() ? left : BlockWindow.without(left, holes), holes, box, cracks, false);
                 }
-                LongFunction<Stuff> land = land(left);
-                List<Lies> l = b.out > .1 && f.kg <= MOST ? lies(f.at, b, land, near(b, land), through) : List.of();
+                Houses at = new Houses(land(left));
+                List<Lies> l = b.out > .1 && f.kg <= MOST ? lies(f.at, b, at, near(b, at), through) : List.of();
                 b.free();
                 return l;
             });
