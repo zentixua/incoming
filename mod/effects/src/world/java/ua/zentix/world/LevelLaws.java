@@ -636,6 +636,11 @@ final class LevelLaws implements Keeper {
         return things ? this.things.mark(chunk) : onDisk.getOrDefault(chunk, 0L);
     }
 
+    /** For tests and the log: what that land waits for. */
+    String waits(long n) {
+        return At.cx(n) + " " + At.cz(n) + (there(n) ? " there" : " gone") + (hand.near(n) ? " near" : "") + (things.ready(n) ? " ready" : "") + (last.contains(n) ? " last" : "") + " disk " + mark(n, false) + "/" + mark(n, true) + " way " + onWay.get(n) + ": " + journal.unsaved.of(n);
+    }
+
     /** For the measurement: how much is kept of everything that could grow. */
     String holds() {
         return "unsaved=" + journal.unsaved.chunks().size() + " disk=" + onDisk.size() + "/" + things.copies() + " way=" + onWay.size() + " flown=" + flown.size() + " deeds=" + deeds.size() + " owed=" + engine.owed().size() + " rubble=" + rubble.size()

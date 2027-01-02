@@ -128,6 +128,13 @@ public final class Unsaved {
     /** What has dropped there since that copy of what lies about was saved; null: nothing is known of it. */
     public synchronized List<Op> dropped(long chunk, long time) { Forward f = things.forward(chunk, time); return f == null ? null : f.ops; }
 
+    /** What is remembered of a chunk, in words: each copy and how much came after it, blocks and then things. */
+    public synchronized String of(long chunk) {
+        StringBuilder b = new StringBuilder();
+        for (Spans s : List.of(blocks, things)) { b.append(s == blocks ? "blocks" : " things"); for (Span p : s.of.getOrDefault(chunk, List.of())) b.append(' ').append(p.time).append(p.whole == null ? "+" : "w+").append(p.ops.size()); }
+        return b.toString();
+    }
+
     public synchronized Set<Long> chunks() { Set<Long> s = new HashSet<>(blocks.of.keySet()); s.addAll(things.of.keySet()); return s; }
 
     synchronized Bytes.Writes write() { 

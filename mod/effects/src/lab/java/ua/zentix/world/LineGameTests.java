@@ -113,7 +113,7 @@ public final class LineGameTests {
                 Base.LOG.info("LINE one house: {} steps, {} in vain, {} ticks, {} ms, {} chunks far off are owed something", laws.engine.steps, laws.engine.vain, t.getTick(), (System.nanoTime() - began) / 1_000_000, far[0]);
                 for (long c : owed) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) t.getLevel().setChunkForced(At.cx(c) + x, At.cz(c) + z, true);
             }
-            t.assertTrue(laws.engine.idle(), "land is there and what is owed to it is not: " + laws.engine.owed().size());
+            t.assertTrue(laws.engine.idle(), "land is there and what is owed to it is not: " + laws.engine.owed().stream().limit(3).map(laws::waits).toList() + " goes " + laws.goes() + " " + laws.engine.doing().lines().findFirst().orElse(""));
             int left = boards(t), have = diamonds(t);
             Base.LOG.info("LINE one house: {} of {} boards left, {} diamonds, off {}", left, stood, have, List.of(Arrays.stream(laws.engine.audit()).boxed().toArray()));
             t.assertTrue(left < stood, "nothing broke");
@@ -253,7 +253,7 @@ public final class LineGameTests {
             t.assertTrue(level.getChunkSource().getChunkNow(At.cx(at), At.cz(at)) == null, "it is still there");
             level.save(null, false, false);
             List<Long> left = laws.journal.unsaved.chunks().stream().filter(c -> Math.abs(At.cx(c) - At.cx(at)) < 20 && Math.abs(At.cz(c) - At.cz(at)) < 20).toList();
-            t.assertTrue(left.isEmpty(), left.size() + " chunks that are saved and gone are still remembered");
+            t.assertTrue(left.isEmpty(), left.size() + " chunks that are saved and gone are still remembered: " + left.stream().limit(3).map(laws::waits).toList());
         });
     }
 
