@@ -50,6 +50,7 @@ import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.Unopened;
+import ua.zentix.base.api.Visibility;
 import ua.zentix.base.api.Wind;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorldRules;
@@ -110,6 +111,8 @@ public final class Field implements Place, Fire.Told {
     private final Long2ObjectOpenHashMap<int[]> knew = new Long2ObjectOpenHashMap<>();
     private long last;
     private final Seats seats = new Seats();
+    /** By chunk, the cells no chunk's list has, for nothing of them is seen: nobody else would take them out of the law when it goes, some ten thousand in a city that burnt. */
+    private final Long2ObjectOpenHashMap<LongOpenHashSet> faint = new Long2ObjectOpenHashMap<>();
     /** Commands that wait for a step to put all of it out, and those the step under way answers. */
     private final List<PutOut.Tally> outs = new ArrayList<>(), answered = new ArrayList<>();
     /** Whose strength and char are to be told, before anything is taken out. */
@@ -536,10 +539,20 @@ public final class Field implements Place, Fire.Told {
         return numbers.size() + writers.size();
     }
 
-    /** For tests: whether anything is kept of a chunk beside the tick. */
+    /** For tests: blocks there that are at rest and marked too faintly to be seen. */
+    public int unseen(ChunkPos at) {
+        mine();
+        int n = 0;
+        for (Cell c : fire.cells()) if (c.x >> 4 == at.x && c.z >> 4 == at.z && c.shown() == 0 && c.rests()) n++;
+        return n;
+    }
+
+    /** For tests: whether anything is kept of a chunk. */
     public boolean keeps(ChunkPos at) {
         mine();
-        return beside.knows(at);
+        if (beside.knows(at) || faint.containsKey(at.toLong())) return true;
+        for (Cell c : fire.cells()) if (c.x >> 4 == at.x && c.z >> 4 == at.z) return true;
+        return false;
     }
 
     // ---- the law's world ----
@@ -657,6 +670,12 @@ public final class Field implements Place, Fire.Told {
         else hear(Beside.Told.FORGOTTEN, c);
     }
 
+    @Override
+    public void faint(Cell c) {
+        if (beside.runs()) beside.tell(Beside.Told.FAINT, c);
+        else hear(Beside.Told.FAINT, c);
+    }
+
     /** What the law told goes into the chunk's list, and is kept for the end of the step. */
     private void hear(Beside.Told of, Cell c) {
         if (of == Beside.Told.OUT) {
@@ -664,6 +683,10 @@ public final class Field implements Place, Fire.Told {
             return;
         }
         long key = BlockPos.asLong(c.x, c.y, c.z);
+        if (of == Beside.Told.FAINT) {
+            faint.computeIfAbsent(ChunkPos.asLong(c.x >> 4, c.z >> 4), k -> new LongOpenHashSet()).add(key);
+            return;
+        }
         LevelChunk in = chunk(c.x, c.z);
         // it left while the law was at work: what it did there is still to be saved with it
         if (in == null) in = beside.chunk(c.x >> 4, c.z >> 4);
@@ -754,6 +777,13 @@ public final class Field implements Place, Fire.Told {
         }
         // those beside it cannot be changed now
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) anew(new ChunkPos(c.getPos().x + x, c.getPos().z + z));
+        LongOpenHashSet unseen = faint.remove(c.getPos().toLong());
+        if (unseen != null) {
+            mine();
+            leaving = true;
+            for (long k : unseen) fire.take(BlockPos.getX(k), BlockPos.getY(k), BlockPos.getZ(k));
+            leaving = false;
+        }
         if (!c.hasData(Burnt.TYPE)) return;
         leaving = true;
         for (Cell x : new ArrayList<>(c.getData(Burnt.TYPE).cells.values())) {
@@ -1031,18 +1061,18 @@ public final class Field implements Place, Fire.Told {
         hurries = false;
     }
 
-    /** Ticks between two looks for {@link Seen.Far}; how far they are told, m; how many to one player. */
-    private static final int FAR_EVERY = 40, FAR = 1500, FAR_MOST = 48;
+    /** Ticks between two looks for {@link Seen.Far}; how many to one player. */
+    private static final int FAR_EVERY = 40, FAR_MOST = 48;
     private final Set<UUID> toldFar = new HashSet<>();
     private long lastFar;
 
-    /** Smoke of a fire is seen from much further than its blocks: players whose chunks do not reach it are told where it burns. */
+    /** Smoke of a fire is seen from much further than its blocks, until haze closes (one burning block lifts it a hundred metres, and that is a dot only beyond): players whose chunks do not reach it are told where it burns. */
     private void far(List<double[]> all) {
         for (ServerPlayer p : level.players()) {
             List<Seen.Far> to = new ArrayList<>();
             for (double[] a : all) {
                 double x = a[0] / a[3] + .5, y = a[1] / a[3] + .5, z = a[2] / a[3] + .5;
-                if (p.distanceToSqr(x, y, z) > (double) FAR * FAR || p.getChunkTrackingView().contains(new ChunkPos(Mth.floor(x) >> 4, Mth.floor(z) >> 4))) continue;
+                if (p.distanceToSqr(x, y, z) > Visibility.CLEAR * Visibility.CLEAR || p.getChunkTrackingView().contains(new ChunkPos(Mth.floor(x) >> 4, Mth.floor(z) >> 4))) continue;
                 to.add(new Seen.Far((float) x, (float) y, (float) z, (float) a[3], (float) Math.sqrt(a[4] / Math.PI)));
             }
             to.sort(Comparator.comparingDouble(f -> p.distanceToSqr(f.x(), f.y(), f.z())));

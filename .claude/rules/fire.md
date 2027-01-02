@@ -26,7 +26,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 - A step works beside the tick (`inside/Beside`, a thread of `WorkBudget.background`, the falls' own); the tick hands it the world and carries out what comes of it. While it runs all of the law, and `gone` and `marks`, are its thread's:
   - It sees blocks by copies of sections (`BlockWindow.shot`), kept from step to step until `Became` or `wrote` tells of a change there or `Known` drops the cube for its age. It lists at the start what the step will look at and asks for it at once;
     what else it lacks it asks for and waits, for the tick answers once a tick (`serve`). Biomes it reads from the chunks themselves.
-  - What it tells (`changed`, `gone`, `forgotten`) is written down and heard by the tick, in that order. A block that is another by then is no matter: `through` and `finish` ask the world again before they write.
+  - What it tells (`changed`, `gone`, `faint`, `forgotten`) is written down and heard by the tick, in that order. A block that is another by then is no matter: `through` and `finish` ask the world again before they write.
   - Whoever needs the law at once (heat, a chunk with fire that comes or goes, `/clearfire`, the stop of the server) calls `mine` first: the step stands still at the end of its unit and goes on from there afterwards, so a unit stays short. What
     needs no answer is put off till then (`Beside.after`). Never call `mine` for what comes every tick: a step taken back
     waits for a thread again, and a large fire then loses its time (pieces that move are put off, a save reads the cells as they are, `burns` and `smoke` answer beside it). Measure it by the time lost between steps in the biggest fire (raid100, 300 s after), not by ms a tick alone.
@@ -82,7 +82,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 - Fuel that was poured (`Heat.Fall` LIQUID) is `Stuff.POOL`: its place is air, so ask `Stuff.fits`, never compare the block with the cell's stuff. It runs down from where it lands, a step
   up at most; how long it burns follows from kg and places. Rain and splashes do not put it out, a block, slab or water in its place does.
   `Stuff.HOLDS` is what gas passes but fuel lies on (slabs, stairs, lava).
-- A fire beyond a player's chunks is told to them as a short list (`Seen.Far`), so its smoke, and only that, stands on the horizon; within their chunks they see the blocks themselves.
+- A fire beyond a player's chunks is told to them as a short list (`Seen.Far`), so its smoke, and only that, stands on the horizon, until haze closes (`Visibility.CLEAR`; the 48 nearest); within their chunks they see the blocks themselves.
 - `/clearfire` (`Fires.out`, `inside/PutOut`): the law puts out all it holds as a step begins; the game's fire blocks are looked for by chunk palettes, on what burns for ever they stay. A chunk written before the last putting
   out (`LastUpdate` of its save against `Moment.at`) loses its fires when it comes, so none is loaded for it. An event that lights in chunks written later asks `Fires.outSince` (a nuclear flash, the client's storm).
 - `doFireTick` off: nothing is lit and what burns goes out; char stays.

@@ -63,7 +63,7 @@ final class Balance implements MatterEngine.Watch {
 
     private void place(Brick b, String pass, double[] made, double[] t) {
         double d = made[0] + made[1]; for (int i = 0; i < KINDS; i++) t[(made[i] > 0 ? KINDS : 2 * KINDS) + i] += made[i];
-        if (d != 0) places.merge(String.format(Locale.ROOT, "%s level %d at %d/%d/%d%s%s%s", pass, b.level, (int) (b.x * 16 * MatterGrid.ACROSS[b.level]), (int) (b.y * 16 * MatterGrid.UP[b.level]), (int) (b.z * 16 * MatterGrid.ACROSS[b.level]), b.walls ? " walled" : "", b.under ? " roofed" : "", b.kids > 0 ? " kids " + b.kids : ""), d, Double::sum);
+        if (d != 0) places.merge(String.format(Locale.ROOT, "%s level %d at %d/%d/%d%s%s%s", pass, b.level, (int) (b.x * 16 * MatterGrid.ACROSS[b.level]), (int) (b.y * 16 * MatterGrid.UP[b.level]), (int) (b.z * 16 * MatterGrid.ACROSS[b.level]), b.walls ? " walled" : "", b.roofed ? " roofed" : "", b.kids > 0 ? " kids " + b.kids : ""), d, Double::sum);
     }
 
     @Override

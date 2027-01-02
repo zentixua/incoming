@@ -42,8 +42,6 @@ import ua.zentix.base.api.Running;
 public final class Events {
     /** How often the server looks for players who have come near, ticks. */
     private static final int LOOK = 10;
-    /** A player told of an event keeps it this much beyond its reach: one who walks along the edge must not get it again and again. */
-    private static final double LEAVES = 1.25;
 
     private static final Map<ResourceLocation, Running.Type<?>> TYPES = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, Running.Watcher<?>> WATCHERS = new ConcurrentHashMap<>();
@@ -97,19 +95,19 @@ public final class Events {
         final Running.Type<S> type;
         final Cause cause;
         final Vec3 at;
-        final double reach;
+        final Running.Hearers hearers;
         final long born;
         final Set<UUID> told = new HashSet<>();
         S state;
         @Nullable Supplier<@Nullable S> newcomers;
         boolean fresh = true, changed, over;
 
-        Event(ServerLevel level, Running.Type<S> type, Cause cause, Vec3 at, double reach, long born, S state) {
+        Event(ServerLevel level, Running.Type<S> type, Cause cause, Vec3 at, Running.Hearers hearers, long born, S state) {
             this.level = level;
             this.type = type;
             this.cause = cause;
             this.at = at;
-            this.reach = reach;
+            this.hearers = hearers;
             this.born = born;
             this.state = state;
         }
@@ -138,9 +136,9 @@ public final class Events {
         return level.hasData(HELD) ? level.getData(HELD).running : List.of();
     }
 
-    public static <S> Running.Event<S> start(ServerLevel level, Running.Type<S> type, Cause cause, Vec3 at, double reach, S state) {
+    public static <S> Running.Event<S> start(ServerLevel level, Running.Type<S> type, Cause cause, Vec3 at, Running.Hearers hearers, S state) {
         if (TYPES.get(type.id()) != type) throw new IllegalArgumentException("running event " + type.id() + " is not registered");
-        var e = new Event<>(level, type, cause, at, reach, level.getGameTime(), state);
+        var e = new Event<>(level, type, cause, at, hearers, level.getGameTime(), state);
         level.getData(HELD).running.add(e);
         return e;
     }
@@ -161,8 +159,7 @@ public final class Events {
         for (ServerPlayer p : level.players()) {
             here.add(p.getUUID());
             boolean told = e.told.contains(p.getUUID());
-            double dx = p.getX() - e.at.x, dz = p.getZ() - e.at.z, far = told ? e.reach * LEAVES : e.reach;
-            boolean near = !e.over && dx * dx + dz * dz <= far * far;
+            boolean near = !e.over && e.hearers.tells(p, told);
             if (near && !told) {
                 S now = e.newcomers == null ? e.state : e.newcomers.get();
                 if (now == null) {

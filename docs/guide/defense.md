@@ -28,6 +28,9 @@ speed, Grad rockets, SAM interceptors and B-2 bombs can be supersonic too, so th
 An explosion is heard as far as its charge carries: on a quiet night even a Lancet or a Grad rocket rumbles tens of
 kilometres away, up to 32 km, the farthest the mod sends anything; by day, behind hills and in rain much less. A small
 charge sounds short and sharp, a big one low and long; its echo comes back from the hills after the blast itself.
+With Zentix Explosions the same holds for every explosion of the game, TNT and creepers included: you hear it, and see its flash and smoke,
+beyond the chunks you have loaded too, over the far land of Voxy or Distant Horizons. Many charges that go off together are one cloud and one long
+crackling roar from afar. What goes off deep in a cave is not heard far away.
 
 Nearby you also hear what a blast breaks: windows bursting where they stand, a collapsing building's walls and floors
 coming down, clods, stones, wreck parts and spent boosters landing where they fall. Each is as loud as the mass it moves
