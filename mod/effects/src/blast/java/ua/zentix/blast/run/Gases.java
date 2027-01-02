@@ -69,10 +69,12 @@ final class Gases {
         /** What has gone of the walls by all who have answered; how many still have to. */
         final List<Stream.Opens> opens = new ArrayList<>(), ofHulls = new ArrayList<>();
         int open;
+        /** Game time. */
+        final long born;
         /** s after the first it is asked about with. */
         double when;
 
-        Shut(Blasts.Waiting w, Vec3 at, double kg, List<Bodies.Struck> who, BlockWindow.Shot land, LongSet gone, Hulls hulls) {
+        Shut(Blasts.Waiting w, Vec3 at, double kg, List<Bodies.Struck> who, BlockWindow.Shot land, LongSet gone, Hulls hulls, long born) {
             this.w = w;
             this.at = at;
             this.kg = kg;
@@ -80,6 +82,7 @@ final class Gases {
             this.land = land;
             this.gone = gone;
             this.hulls = hulls;
+            this.born = born;
         }
     }
 
@@ -91,6 +94,7 @@ final class Gases {
     private final Map<Blasts.Waiting, List<Shut>> waiting = new IdentityHashMap<>();
     private final List<Shut> fresh = new ArrayList<>();
     private final List<CompletableFuture<List<Did>>> running = new ArrayList<>();
+    private final List<Breathing> breathing = new ArrayList<>();
     /** For tests: questions worked, and s of a worker they took. */
     int asked;
     volatile double took;
@@ -121,8 +125,9 @@ final class Gases {
             who.add(s != null ? s : Bodies.struck(level, b));
         }
         // for a stick on the floor alone nobody works for a second
-        if (who.stream().allMatch(s -> s.body instanceof ItemEntity)) return;
-        Shut s = new Shut(w, at, kg, who, BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2)), gone.get(), hulls);
+        if (who.stream().allMatch(s -> s.body instanceof ItemEntity)) who = List.of();
+        if (who.isEmpty() && !Breathing.shows(level, at)) return;
+        Shut s = new Shut(w, at, kg, who, BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2)), gone.get(), hulls, level.getGameTime());
         if (walls != null) s.opens.addAll(walls);
         s.open = (walls == null ? 1 : 0) + (hulls.none() ? 0 : 1);
         if (s.open == 0) fresh.add(s);
@@ -170,6 +175,7 @@ final class Gases {
 
     /** Once a tick. */
     void tick() {
+        breathing.removeIf(b -> !b.tick(level));
         if (!fresh.isEmpty()) {
             ask(List.copyOf(fresh));
             fresh.clear();
@@ -190,7 +196,7 @@ final class Gases {
     }
 
     boolean busy() {
-        return !fresh.isEmpty() || !running.isEmpty() || !waiting.isEmpty();
+        return !fresh.isEmpty() || !running.isEmpty() || !waiting.isEmpty() || !breathing.isEmpty();
     }
 
     private void ask(List<Shut> all) {
@@ -204,11 +210,23 @@ final class Gases {
         for (List<Shut> p : places) {
             asked++;
             long began = System.nanoTime();
-            running.add(WorkBudget.background("gas", () -> System.nanoTime() - began > LATE * 1e9 ? List.of() : work(p)));
+            Shut first = p.getFirst();
+            Breathing shown = p.stream().anyMatch(s -> Breathing.shows(level, s.at)) ? new Breathing(first.w.cause(), first.at, p.stream().mapToLong(s -> s.born).min().orElseThrow()) : null;
+            if (shown != null) breathing.add(shown);
+            // who only listens keeps nobody waiting who is hurt by it, and late there is nothing to hear
+            boolean heard = p.stream().allMatch(s -> s.who.isEmpty());
+            double late = heard ? Breathing.LATE / 20. : LATE;
+            running.add(WorkBudget.background(heard ? "gas heard" : "gas", () -> {
+                try {
+                    return System.nanoTime() - began > late * 1e9 ? List.of() : work(p, shown);
+                } finally {
+                    if (shown != null) shown.told();
+                }
+            }));
         }
     }
 
-    private List<Did> work(List<Shut> of) {
+    private List<Did> work(List<Shut> of, @Nullable Breathing shown) {
         long began = System.nanoTime();
         // each has a copy of the land round itself; what another of them has taken by then is gone in the later one's
         List<Sections> copies = new ArrayList<>();
@@ -237,7 +255,7 @@ final class Gases {
         List<Stream.Charge> charges = new ArrayList<>();
         for (Shut s : of) charges.add(new Stream.Charge(Mth.floor(s.at.x), Mth.floor(s.at.y), Mth.floor(s.at.z), s.kg, s.when));
         charges.sort(java.util.Comparator.comparingDouble(Stream.Charge::at));
-        Stream.Felt[] felt = Stream.of((x, y, z) -> shuts(land, x, y, z), charges, List.copyOf(walls), who);
+        Stream.Felt[] felt = Stream.of((x, y, z) -> shuts(land, x, y, z), charges, List.copyOf(walls), who, shown);
         List<Did> out = new ArrayList<>();
         LongOpenHashSet open = new LongOpenHashSet();
         for (Stream.Opens o : walls) open.add(BlockPos.asLong(o.x(), o.y(), o.z()));

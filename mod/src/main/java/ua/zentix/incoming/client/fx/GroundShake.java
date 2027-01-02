@@ -6,7 +6,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.sound.BlastSounds;
-import ua.zentix.incoming.nuclear.model.GroundShock;
+import ua.zentix.destruction.law.GroundShock;
 
 import java.util.Locale;
 

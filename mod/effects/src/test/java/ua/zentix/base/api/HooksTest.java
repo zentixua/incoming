@@ -9,6 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
+import ua.zentix.base.inside.CreateHooks;
 import ua.zentix.destruction.client.SodiumHooks;
 
 /** A hook into another mod is applied when all it names is there, and not at all when one name is gone. The other mod is the Sodium the libraries are built against. */
@@ -56,5 +57,10 @@ class HooksTest {
         assertTrue(missing(MANAGER, c -> c.methods.removeIf(m -> m.name.equals("isSectionVisible"))).toString().contains("isSectionVisible"));
         assertTrue(missing(MANAGER, c -> c.methods.removeIf(m -> m.name.equals("destroy"))).toString().contains("destroy"));
         assertTrue(missing("net/caffeinemc/mods/sodium/client/render/chunk/RenderSection", c -> c.methods.removeIf(m -> m.name.equals("getLastUploadFrame"))).toString().contains("getLastUploadFrame"));
+    }
+
+    @Test
+    void theCreateWeBuildAgainstFits() {
+        assertEquals(List.of(), Hooks.missing(CreateHooks.OF, CreateHooks.MIXINS, HooksTest::read));
     }
 }

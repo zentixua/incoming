@@ -1,6 +1,7 @@
 package ua.zentix.incoming.nuclear.model;
 
 import org.junit.jupiter.api.Test;
+import ua.zentix.destruction.law.GroundShock;
 
 import static org.junit.jupiter.api.Assertions.*;
 
