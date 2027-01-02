@@ -1,6 +1,6 @@
 #!/bin/sh
 # tools/laws_cut.sh [lives]: the power goes in the middle of an event, in a real server, again and again (mod/effects/src/lab, world/Cut). Each life of the process is halted at a moment drawn by chance, the next one goes
-# on with the same world and says whether every house ended as the one nobody disturbed, its chest had once. Some twenty seconds a life. Ends with 1 if one did not.
+# on with the same world and says whether every house has all it held once and the sums close. Some twenty seconds a life. Ends with 1 if one did not.
 set -u
 cd "$(dirname "$0")/../mod"
 export LAB_CUT="${1:-10}"
@@ -17,5 +17,5 @@ while [ $n -le $((LAB_CUT + 2)) ]; do
     n=$((n + 1))
     grep -q "life $LAB_CUT house 3" "$D/life.log" && break
 done
-echo "$(grep -c ': the same' "$OUT") houses the same, $(grep -c 'nothing was given' "$OUT") never begun, $(grep -c 'NOT THE SAME' "$OUT") not the same"
-! grep -q "NOT THE SAME" "$OUT"
+echo "$(grep -c ': all there once' "$OUT") houses with all once, $(grep -c 'nothing was given' "$OUT") never begun, $(grep -c 'NOT ALL THERE ONCE' "$OUT") not"
+! grep -q "NOT ALL THERE ONCE" "$OUT"
