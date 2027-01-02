@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -70,10 +71,11 @@ final class Land {
         return id == 0 ? Blocks.AIR.defaultBlockState() : Block.stateById(id);
     }
 
-    /** Matter: no air, flame or liquid, and nothing that only grows or lies on a block. */
+    /** Matter: no air, flame or liquid, nothing that only grows or lies on a block, and no leaves the game is about to take by itself. */
     static boolean matter(int id) {
         if (id == 0) return false;
         BlockState s = Block.stateById(id);
+        if (s.hasProperty(LeavesBlock.DISTANCE) && s.getValue(LeavesBlock.DISTANCE) == LeavesBlock.DECAY_DISTANCE && !s.getValue(LeavesBlock.PERSISTENT)) return false;
         return !s.isAir() && !(s.getBlock() instanceof BaseFireBlock) && !(s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) && !s.canBeReplaced() && !(s.getBlock() instanceof net.minecraft.world.level.block.BushBlock);
     }
 
