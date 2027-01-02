@@ -75,9 +75,9 @@ final class Ahead {
             for (Played p : played) if (!Collections.disjoint(p.mail, g.mail)) { runs |= p.land == null; if (last == null || p.when > last.when) last = p; }
             if (runs) continue;
             if (last == null) return g;
-            // anew if something else has come or the land is another. What stays the same the laws remember, but the looking itself costs, so that too takes a tenth of the time at most
+            // anew if something else has come or the land is another: what stays the same the laws remember. Half the time of those who have nothing else to do
             if (last.mail.containsAll(g.mail) && last.land.entrySet().stream().allMatch(e -> of.now(e.getKey()) == e.getValue())) continue;
-            if (now - last.when < 10 * last.cost) { later = true; continue; }
+            if (now - last.when < last.cost) { later = true; continue; }
             played.removeIf(p -> !Collections.disjoint(p.mail, g.mail));
             return g;
         }

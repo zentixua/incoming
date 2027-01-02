@@ -20,7 +20,10 @@ keeping Trials keeping -9 0 $(many 20 4)
 moved Trials moved -9 $(many 12 4)
 stop-cases Cuts stop -9 0 $(many 20 6)
 stop-towns Cuts stop 0 $(many 10 4) $(many 20 8)
-kill-each Cuts each -8 0 $(many 1 40) 0
+kill-each1 Cuts each -8 -6 $(many 1 40) 0
+kill-each2 Cuts each -6 -4 $(many 1 40) 0
+kill-each3 Cuts each -4 -2 $(many 1 40) 0
+kill-each4 Cuts each -2 0 $(many 1 40) 0
 kill-towns Cuts kill 0 $(many 20 6) $(many 100 12)
 hands Hands 0 $(many 12 4) 4
 leap Attack order leap 0 $(many 30 8) 3
