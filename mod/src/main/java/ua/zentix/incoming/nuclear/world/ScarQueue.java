@@ -18,6 +18,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.claim.NuclearClaims;
+import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
@@ -554,6 +555,12 @@ public final class ScarQueue {
     public boolean coming(long chunk) {
         Job j = jobs.get(chunk);
         return j != null && !j.waitsNeighbours;
+    }
+
+    /** Bursts, running, past or cleared, whose wave has been at the chunk and whose ruins it still waits for. */
+    List<Detonation> unwritten(ChunkPos pos, long now) {
+        Job j = jobs.get(pos.toLong());
+        return j == null ? List.of() : j.events.subList(Math.min(j.event, j.events.size()), j.events.size()).stream().filter(d -> due(d, pos) <= now).toList();
     }
 
     /** For {@link NukeDiag}: current queued chunk job state (null no job). */
@@ -1391,7 +1398,10 @@ public final class ScarQueue {
     private static RuinPlan claimed(ServerLevel level, Detonation d, LevelChunk chunk, RuinPlan plan) {
         if (plan == RuinPlan.EMPTY) return plan;
         long[] at = plan.writes(chunk);
-        return NuclearClaims.get(level).allows(level, d, chunk.getPos().toLong(), at, at.length) ? plan : RuinPlan.EMPTY;
+        if (NuclearClaims.get(level).allows(level, d, chunk.getPos().toLong(), at, at.length)) return plan;
+        // a far picture may have been given the ruins before anybody could be asked
+        DhUpdates.mark(level, chunk.getPos(), level.getGameTime());
+        return RuinPlan.EMPTY;
     }
 
     /**
