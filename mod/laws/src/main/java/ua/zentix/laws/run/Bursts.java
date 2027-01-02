@@ -77,7 +77,7 @@ final class Bursts {
         /** A step begun anew finds the same. */
         void finds(Map<Long, List<Long>> known) {
             record Found(List<List<Long>> buildings, int low, int high) {}
-            Found f = s.once(List.of("finds", b), () -> { looks(known); return new Found(buildings, low, high); });
+            Found f = s.once(List.of("finds", b, Set.copyOf(s.apart())), () -> { looks(known); return new Found(buildings, low, high); });
             buildings = f.buildings; low = f.low; high = f.high;
         }
         private void looks(Map<Long, List<Long>> known) {

@@ -163,6 +163,39 @@ class HoldTest {
         assertEquals(0, took(g, 3));
     }
 
+    /** Of sixty bridges these went wrong. Stone is put on one end of a bridge that has lost posts while something hits the other, all in one tick: whichever of the two is come to first, the stone is no part of what hangs together there. */
+    @Test
+    void whatIsPutOnTopIsNoPartOfItInWhateverOrderTheTickIsWorked() {
+        for (long seed : new long[]{1, 16, 37, 38, 43, 44}) {
+            Set<String> want = bridge(seed, true, 0);
+            for (long order = 0; order < 4; order++) assertEquals(want, bridge(seed, false, order), "bridge " + seed + ", order " + order);
+        }
+    }
+    private static Set<String> bridge(long seed, boolean together, long order) {
+        Random dice = new Random(seed);
+        Scene s = scene();
+        for (int x = 0; x <= 40; x += 5) for (int z = 0; z < 3; z += 2) s.box(x, 0, z, x, 2, z, LOG);
+        s.box(0, 3, 0, 40, 3, 2, BOARDS);
+        Engine e = new Engine(Scene.laws());
+        e.together = together;
+        if (order > 0) e.chance = new Random(order);
+        Game g = new Game(s, Game.Ways.PLAIN, Scene.laws(), e, new Drive());
+        ticks(g, 3);
+        for (int k = 3 + dice.nextInt(4); k > 0; k--) {
+            long p = At.of(5 * dice.nextInt(9), 1, 2 * dice.nextInt(2));
+            if (g.at(p).code() == 0) continue;
+            sets(g, p, 0);
+            g.journal.hear(new Line.Give(0, Run.took(70 + k, new long[]{p}, false)));
+            ticks(g, 1 + dice.nextInt(6));
+        }
+        int on = 38 - dice.nextInt(3), hit = dice.nextInt(12), high = 1 + dice.nextInt(3);
+        for (int y = 4; y < 4 + high; y++) for (int z = 0; z < 3; z++) if (g.at(At.of(on, 3, z)).code() != 0) sets(g, At.of(on, y, z), STONE);
+        g.journal.hear(new Line.Give(0, Run.touched(DEED, At.of(on, 3, 0), At.of(on, 20, 2))));
+        g.journal.hear(new Line.Give(0, Run.knock(DEED + 1, At.of(hit, 3, 1), 3, 3000, 100, 5)));
+        over(g);
+        return new TreeSet<>(g.history.keySet());
+    }
+
     /** Somebody mends a shaken house and takes a board every second: ten seconds after the shaking it is his own again, however long he works. */
     @Test
     void workDoesNotKeepAHouseAwake() {

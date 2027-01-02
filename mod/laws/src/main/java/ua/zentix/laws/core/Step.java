@@ -35,12 +35,13 @@ public final class Step implements Sees {
         return (T) a;
     }
 
-    private static final Object HANGS = new Object();
+    /** What a step begun anew with more to hear takes for no part of a building may be more than before ({@link #apart}). */
+    private record Hanging(Set<Long> apart) {}
     /**
      * {@link Hangs#together}, found once for the tick, for this step or one begun anew asks it of the same houses again and again. {@code is}: what the land is made of, rubble as air; always the same of one step. Not to be changed by who has it.
      */
     public List<Long> together(java.util.function.LongFunction<ua.zentix.destruction.law.Stuff> is, Collection<Long> from) {
-        Map<Long, List<Long>> known = once(HANGS, HashMap::new);
+        Map<Long, List<Long>> known = once(new Hanging(Set.copyOf(apart)), HashMap::new);
         Set<List<Long>> all = Collections.newSetFromMap(new IdentityHashMap<>());
         for (long a : from) {
             List<Long> l = known.get(a);
