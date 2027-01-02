@@ -70,9 +70,6 @@ public interface Surroundings extends Land {
     /** Seconds since all matter was taken out of the player's world; infinite: never. Whoever does it calls {@link Matter#again} then; no event gives what it gave before. */
     default double cleared() { return Double.POSITIVE_INFINITY; }
 
-    /** Checks: a line of its state in the log each second as long as there is matter, not only while an event is young. */
-    default boolean tells() { return false; }
-
     /** Whether somebody wants to be {@link #told}. */
     default boolean watched() { return false; }
 

@@ -1,6 +1,6 @@
 # Incoming: Air Strikes & Nukes
 
-> This branch is the version in development. The released 3.15.2 is at its tag: [source](https://github.com/zentixua/incoming/tree/v3.15.2), [guide](https://github.com/zentixua/incoming/blob/v3.15.2/docs/guide/README.md).
+> This branch is the version in development. The released 3.15.3 is at its tag: [source](https://github.com/zentixua/incoming/tree/v3.15.3), [guide](https://github.com/zentixua/incoming/blob/v3.15.3/docs/guide/README.md).
 
 ![Incoming: a nuclear fireball rising over the horizon at night](docs/media/banner.jpg)
 
@@ -87,15 +87,15 @@ Start with the [player guide](docs/guide/README.md).
 
 ## Build from source
 
-JDK 21 and git, for 3.15.2 also Python 3; a release is built from its tag (without `--branch`: the version in development):
+JDK 21 and git; a release is built from its tag (without `--branch`: the version in development):
 
 ```sh
-git clone --depth 1 --branch v3.15.2 https://github.com/zentixua/incoming.git
+git clone --depth 1 --branch v3.15.3 https://github.com/zentixua/incoming.git
 cd incoming/mod
-./gradlew jar
+./gradlew -PnoRecompile jar
 ```
 
-The jar appears in `mod/build/libs`. Only `mod/src/main` and, from 4.0.0, the libraries `mod/matter` and `mod/effects` go into it; `tools/` and the other source
+The jar appears in `mod/build/libs`. Exactly this command gives the same file as the published one, byte for byte. Only `mod/src/main` and, from 4.0.0, the libraries `mod/matter` and `mod/effects` go into it; `tools/` and the other source
 folders test and film the mod ([tools/README.md](tools/README.md)). More: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Links

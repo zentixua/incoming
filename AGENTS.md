@@ -15,7 +15,7 @@ team rules in its `.claude/rules/team.md`), the Almighty AI game-master bridge (
 
 ## Which branch
 All work goes to **`main`**, where 4.0.0 is built: Incoming on shared libraries, plus the explosions and fires mods (borders:
-`docs/design/modules.md`). Nothing publishes itself. The released 3.15.2 lives in `claude/release-3.15`: an urgent fix for its players goes
+`docs/design/modules.md`). Nothing publishes itself. The released 3.15.3 lives in `claude/release-3.15`: an urgent fix for its players goes
 there (skill `release`) and to `main` if it has the same fault.
 
 ## How we work
@@ -152,7 +152,7 @@ tick budget.
 - Unsaved server state lives in non-persistent NeoForge world/player attachments, never statics (statics survive
   single-player world changes).
 - `sound/`: Minecraft-free projectile sound shared by server and client; audible reach `strike/Hearing`.
-- New `/incoming` commands or syntax also update Almighty's notes `data/incoming/almighty/notes/strikes.md`. Munition
+- New `/incoming` commands or syntax also update Almighty's notes, a datapack outside the jar: `mod/datapacks/almighty`. Munition
   recipes use Create with a vanilla fallback via `neoforge:mod_loaded`.
 - Units: block = meter; speeds in blocks/tick (per weapon: `entity.md`; g = 0.0245 blocks/tick²; sound 17.15
   blocks/tick). Shared world air: `ua.zentix.base.api.Air`. Nuclear model in meters/seconds/kilotons, converted by `Detonation` with

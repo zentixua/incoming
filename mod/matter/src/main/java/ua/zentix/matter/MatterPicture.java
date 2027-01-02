@@ -186,7 +186,7 @@ public final class MatterPicture {
     final Grains grains;
     /** Checks: the far roll as the cells alone have it. */
     private static final float[] NO_SPRAY = {0}, ALL = {1, 1, 1};
-    private static final boolean ROLLS = !"false".equals(System.getProperty("matter.rolls"));
+    private static final boolean ROLLS = Checks.rolls;
     /** The tile the detail is read from; the bank of a front has its heaps from it too ({@code bank.glsl}). */
     int noise() { return noise; }
     private static final float[] NO_CEILING = {1e8f, 2e8f};
@@ -292,16 +292,6 @@ public final class MatterPicture {
     /** Bytes of one solution's part of {@link #seen}. */
     private long half() { return e.ax * e.ay * e.az * 32L; }
 
-    private int counts;
-
-    /** The lab's counters since the last call: nodes, their reads, rays, their reads, rays in matter, their reads. */
-    int[] counted() {
-        int[] n = new int[12];
-        if (counts == 0) counts = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 48, GL15C.GL_DYNAMIC_COPY);
-        GL11C.glFinish(); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, counts); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, n); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[12]);
-        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 7, counts); return n;
-    }
-
     /** Another march, to compare: the shader with these switches. */
     void march(String... switches) {
         for (int i = 0; i < 6; i++) {
@@ -313,7 +303,7 @@ public final class MatterPicture {
 
     void close() {
         grains.close();
-        MatterGl.free(carried); MatterGl.free(next); MatterGl.free(spots); MatterGl.free(lit, glow, flow, noise, shadowMap, looks); MatterGl.freeBuffers(seen, balls, counts);
+        MatterGl.free(carried); MatterGl.free(next); MatterGl.free(spots); MatterGl.free(lit, glow, flow, noise, shadowMap, looks); MatterGl.freeBuffers(seen, balls);
     }
 
     static int flat(int format, int w, int h) {

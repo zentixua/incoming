@@ -60,10 +60,10 @@ brightness where flame is seen at 0.60 white, presentation). Rendered on the CPU
 
 # Surface of the nuclear fireball: source and reproduction
 
-`nukeball.bin` comes from our own gas simulation in Blender (Mantaflow), from nothing else: `bake.py -- <folder> nukeball`, about an hour on a laptop's
+`nukeball.png` and `nukeball.json` come from our own gas simulation in Blender (Mantaflow), from nothing else: `bake.py -- <folder> nukeball`, about an hour on a laptop's
 processor, then `pack.py <folder>`. What is simulated: `nukeball()` in `bake.py`; how the file is written: the header of `pack.py`.
 
 # Eddies of a rising cloud: source and reproduction
 
-`mod/matter/src/main/resources/assets/matter/eddies.bin` is made by our own solver, from nothing else: `uv run tools/bake_fx/eddies.py <out folder>` (three minutes on four cores), then copy the file. What it solves and how it is
+`mod/matter/src/main/resources/assets/matter/eddies.png` is made by our own solver, from nothing else: `uv run tools/bake_fx/eddies.py <out folder>` (three minutes on four cores), then copy the file. What it solves and how it is
 written: the script's header; what reads it: `eddies.glsl`. `eddies.png` beside it shows the ball itself, to look at before the file is taken.

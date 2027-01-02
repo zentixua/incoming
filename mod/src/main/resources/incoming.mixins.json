@@ -14,7 +14,6 @@
   "client": [
     "client.BlockChangedMixin",
     "client.ChunkMarksMixin",
-    "client.ClientTimerMixin",
     "client.EyeShieldPoseMixin",
     "client.FlashRebuildMixin",
     "client.FlashSectionMixin",
@@ -23,9 +22,7 @@
     "client.FrightPoseMixin",
     "client.ItemInHandMixin",
     "client.LightSourcesMixin",
-    "client.NeoServerTimeMixin",
     "client.SectionBiomes",
-    "client.ServerTimeMixin",
     "level.ClientBlockChangeMixin"
   ],
   "injectors": {

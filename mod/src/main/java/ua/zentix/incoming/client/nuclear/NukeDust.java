@@ -158,7 +158,6 @@ public final class NukeDust {
         Map<Long, BlockState> walls = new HashMap<>();
         for (S2C.NukeDebris.Piece p : pieces) {
             Vec3 c = Vec3.atCenterOf(p.pos());
-            if (ClientNuclear.DIAG) ClientNuclear.eventTrace(a, batch, d.arrivalTicks(c.distanceTo(d.burst())), "apply", "debris");
             double dist = c.distanceTo(eye);
             // small pieces are invisible at distance: spawn fewer
             double share = Fx.density(c) * Math.min(1, DEBRIS_FULL * DEBRIS_FULL / (dist * dist)), luck = RANDOM.nextDouble();

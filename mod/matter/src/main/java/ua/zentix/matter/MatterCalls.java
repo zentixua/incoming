@@ -11,13 +11,13 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Checks ({@code -Dmatter.calls=true}, or the lab): how long the render thread is in each part of the matter pass. A call that waits for the
+ * {@link Checks#calls}, or the lab: how long the render thread is in each part of the matter pass. A call that waits for the
  * card costs as much as the frames queued before it, whatever it does itself; {@link MatterGl.Watch} cannot see that, for the card is not idle.
  */
 final class MatterCalls {
     private MatterCalls() {}
 
-    static boolean on = Boolean.getBoolean("matter.calls");
+    static boolean on = Checks.calls;
     /** A frame whose calls take longer, ms, is told at once; how often the sums are, s. */
     private static final double LONG = 8;
     static double every = 2;
@@ -30,8 +30,8 @@ final class MatterCalls {
     /** Frames whose named parts took over 4 and 8 ms: what the passes cost a card done in software is not in them. */
     private static int four, eight;
 
-    /** Checks ({@code -Dmatter.passes=true}): what each pass costs the card in the game. Its stamps are read a period later, when none makes a frame wait. */
-    private static final boolean PASSES = Boolean.getBoolean("matter.passes");
+    /** {@link Checks#passes}: what each pass costs the card in the game. Its stamps are read a period later, when none makes a frame wait. */
+    private static final boolean PASSES = Checks.passes;
     private static MatterGl.@Nullable Watch before;
     private static long turned;
 

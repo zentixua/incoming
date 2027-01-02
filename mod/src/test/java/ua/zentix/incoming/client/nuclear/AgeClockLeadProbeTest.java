@@ -21,7 +21,7 @@ class AgeClockLeadProbeTest {
         long server = 0;
         double[] maxScatter = {0};
         double maxRuinLag = 0;
-        int[] scatter = {0}, expired = {0};
+        int[] scatter = {0};
         for (int own = 1; own <= recovery + 3000; own++) {
             if (serverTicks.test(own)) {
                 clock.anchor(++server);
@@ -30,19 +30,20 @@ class AgeClockLeadProbeTest {
                 assertNotNull(receipt);
                 maxRuinLag = Math.max(maxRuinLag, clock.at(0) - due);
             }
-            drain(events, clock.at(0), scatter, expired, maxScatter);
+            drain(events, clock.at(0), scatter, maxScatter);
             clock.tick(1 + own * 50_000_000L, ua.zentix.incoming.client.ClientTicks.NOMINAL_NANOS);
             for (int f = 0; f < 3; f++) {
-                drain(events, clock.at(f / 3.0), scatter, expired, maxScatter);
+                drain(events, clock.at(f / 3.0), scatter, maxScatter);
             }
         }
-        assertEquals(expectedSkipped, expired[0]);
-        assertEquals(server, scatter[0] + expired[0]);
+        // every batch was scattered in time or passed over as too late, none is left waiting
+        assertFalse(events.pending());
+        assertEquals(expectedSkipped, server - scatter[0]);
         System.out.printf(Locale.ROOT, "%s: %d scattered, %d expired, max scatter %.3f ticks, max ruin lag %.3f ticks%n",
-                name, scatter[0], expired[0], maxScatter[0], maxRuinLag);
+                name, scatter[0], server - scatter[0], maxScatter[0], maxRuinLag);
     }
 
-    private static void drain(WaveEvents events, double shown, int[] scatter, int[] expired, double[] maxScatter) {
+    private static void drain(WaveEvents events, double shown, int[] scatter, double[] maxScatter) {
         events.drain(shown, () -> true, (batch, pieces) -> {
             for (var p : pieces) {
                 double lag = shown - p.pos().getX();
@@ -50,9 +51,6 @@ class AgeClockLeadProbeTest {
                 maxScatter[0] = Math.max(maxScatter[0], lag);
                 scatter[0]++;
             }
-        }, (batch, due) -> {
-            assertTrue(shown - due > 20);
-            expired[0]++;
         });
     }
 }

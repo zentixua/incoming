@@ -76,7 +76,7 @@ final class LabExamples {
 
     private static final double[] ALL = null;
     /** Soot, fine, coarse dust and mist held in a box. */
-    private static double matter(MatterEngine e, double... box) { double[] h = e.held(box.length == 0 ? ALL : box); return h[0] + h[1] + h[2] + h[4]; }
+    private static double matter(MatterEngine e, double... box) { double[] h = LabReads.held(e, box.length == 0 ? ALL : box); return h[0] + h[1] + h[2] + h[4]; }
 
     private static String lost(MatterEngine e, Amounts given) {
         double held = matter(e), all = given.matter(); return Math.abs(held / all - 1) > .02 ? String.format(Locale.ROOT, "holds %.1f of %.1f m² given", held, all) : null;
@@ -129,7 +129,7 @@ final class LabExamples {
                 if (k == steps / 3 || k == steps - 1 || set.containsKey("every") && k % Integer.parseInt(set.get("every")) == 0 && k >= steps / 2) lab.shoot(c[0], c[1], c[2], c[3], c[4], c[5], c[6]);
             }
             String fault = front == null ? lost(e, given) : null; if (fault == null) fault = x.check.fault(e, given);
-            double[] h = e.held();
+            double[] h = LabReads.held(e);
             System.out.printf(Locale.ROOT, "%s: %s; given %.1f m², held soot %.1f fine %.1f coarse %.1f mist %.1f heat %.1f; top %.0f m, bricks %d, %.0f s%n", x.name, fault == null ? "holds" : "FAILS, " + fault, given.matter(), h[0], h[1], h[2], h[4], h[3], e.top, e.bricksInUse(), (System.nanoTime() - t0) / 1e9);
             bad |= fault != null; e.close(); last = lab; n++;
         }

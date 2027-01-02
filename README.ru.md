@@ -1,6 +1,6 @@
 # Incoming: Air Strikes & Nukes
 
-> В этой ветке версия в разработке. Выпущенная 3.15.2 лежит по её тегу: [исходники](https://github.com/zentixua/incoming/tree/v3.15.2), [руководство](https://github.com/zentixua/incoming/blob/v3.15.2/docs/guide/ru/README.md).
+> В этой ветке версия в разработке. Выпущенная 3.15.3 лежит по её тегу: [исходники](https://github.com/zentixua/incoming/tree/v3.15.3), [руководство](https://github.com/zentixua/incoming/blob/v3.15.3/docs/guide/ru/README.md).
 
 ![Incoming: ядерный огненный шар над горизонтом ночью](docs/media/banner.jpg)
 
@@ -87,15 +87,15 @@ Incoming добавляет удары с воздуха со взрывами, 
 
 ## Сборка из исходников
 
-Нужны JDK 21 и git, для 3.15.2 ещё Python 3; выпущенная версия собирается со своего тега (без `--branch` — версия в разработке):
+Нужны JDK 21 и git; выпущенная версия собирается со своего тега (без `--branch` — версия в разработке):
 
 ```sh
-git clone --depth 1 --branch v3.15.2 https://github.com/zentixua/incoming.git
+git clone --depth 1 --branch v3.15.3 https://github.com/zentixua/incoming.git
 cd incoming/mod
-./gradlew jar
+./gradlew -PnoRecompile jar
 ```
 
-Готовый jar лежит в `mod/build/libs`. В него идут только `mod/src/main` и, начиная с 4.0.0, библиотеки `mod/matter` и `mod/effects`; `tools/` и остальные папки исходников
+Готовый jar лежит в `mod/build/libs`. Именно эта команда даёт тот же файл, что опубликован, байт в байт. В него идут только `mod/src/main` и, начиная с 4.0.0, библиотеки `mod/matter` и `mod/effects`; `tools/` и остальные папки исходников
 нужны для проверки и съёмки мода ([tools/README.md](tools/README.md)).
 
 ## Ссылки

@@ -40,15 +40,15 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
     boolean scarce;
     /** Of the last measured frame, ms, without what the card waited for the render thread. */
     double alone;
-    /** Checks: cells this many times the setting's whatever they cost, {@code -Dmatter.cells=1}: what a frame costs with fine ones, and how they look. */
-    private static final double CELLS = Double.parseDouble(System.getProperty("matter.cells", "0"));
+    /** Checks: cells this many times the setting's whatever they cost, {@link Checks#cells} 1: what a frame costs with fine ones, and how they look. */
+    private static final double CELLS = Checks.cells;
 
-    /** Checks: rare steps whatever they cost, {@code -Dmatter.rare=true}; and where every step is waited for the card's time changes none. */
-    private static final boolean RARE = Boolean.getBoolean("matter.rare"), EXACT = Boolean.getBoolean("matter.exact");
+    /** Checks: rare steps whatever they cost, {@link Checks#rare}; and where every step is waited for the card's time changes none. */
+    private static final boolean RARE = Checks.rare, EXACT = Checks.exact;
     /** Steps are rare ({@link Relief#rare}); never in a video export, which is not real time. */
     boolean rare() { return RARE || relief.rare && around.live() && !EXACT && CELLS <= 0; }
-    /** Checks: the picture has this share of its rays whatever it costs, {@code -Dmatter.rays=.25}. */
-    private static final double RAYS = Double.parseDouble(System.getProperty("matter.rays", "0"));
+    /** Checks: the picture has this share of its rays whatever it costs, {@link Checks#rays}. */
+    private static final double RAYS = Checks.rays;
     /** The share of its rays the picture has ({@link Relief#rays}); a video export has all. */
     double rays() { return RAYS > 0 ? RAYS : around.live() && !EXACT ? relief.rays : 1; }
     private final Relief relief = new Relief();

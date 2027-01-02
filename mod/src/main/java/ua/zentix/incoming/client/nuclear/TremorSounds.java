@@ -120,7 +120,6 @@ final class TremorSounds {
         loose = Math.max(mine ? shaking : 0, loose * Math.exp(-.05 / TremorLaw.LOOSE));
         if (loose < .004) loose = 0;
         if (loose > 0 || !FALLING.isEmpty()) crumbs(level, ear);
-        if (ClientNuclear.DIAG && level.getGameTime() % 10 == 0) Incoming.LOG.info("tremorSounds,{}", describe());
     }
 
     /** Height of the feet over the world's own ground, blocks; a craft's deck in the air is none. */

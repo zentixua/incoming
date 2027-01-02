@@ -28,7 +28,7 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
   16 blocks hides: `LodDepth.View.world`, `scene_depth` `LodWorld`); with a pack it restores the clear value later. Without
   a pack (or `renderToVanillaDepth`) Voxy copies LODs into vanilla depth, far ones clamped one 24-bit step below 1: such
   a pixel is a LOD, distance from Voxy depth (`pinsWorldDepth`, `PINNED`; else `excludeLodsFromVanillaDepth`). Read
-  nearest-texel (mixing on a hill edge invents a distance). Off: `-Dzentix.lodDepth.voxy=false`. Readout: log "Voxy
+  nearest-texel (mixing on a hill edge invents a distance). Off: `-Dzentix.voxy.depth=false`. Readout: log "Voxy
   depth for the effects layer"; `tools/dev_client.sh start <save> --voxy`.
 
 ## Terrain (`client/map/VoxyTerrain`)
@@ -119,8 +119,8 @@ Read in 0.2.16 with Roxy 0.4.2. Pieces that take the place of its terrain follow
   delivery off.
 - Batch IDs survive dimension changes (queue and stock drop, window stays), reject old/duplicate/early acks. Netty gates
   each chunk: writable, ≥ 16 KiB headroom, ≤ 32 KiB pending, one write outstanding; an oversized chunk goes alone.
-- Tests: `VoxyLodsTest`, `LodBatchFlowTest`, `ClientLodBatchesTest`, GameTest `voxy_backpressure`;
-  `-Dincoming.lodDiag=true` logs `LODDIAG`.
+- Tests: `VoxyLodsTest`, `LodBatchFlowTest`, `ClientLodBatchesTest`, GameTest `voxy_backpressure`; the window as it
+  follows the line: the event `line.window` in a Java recording (`Trace`).
 
 ## LOD Server Support store and repair
 - LSS 0.19/0.20 hashes serialized chunks at `ChunkSerializer.write` RETURN (`ChunkSaveDataHook` →

@@ -266,8 +266,6 @@ public final class NukeSounds {
         /** Wave-removed glass/debris near listener, to ear ({@link #clatter}); played events for scenario line. */
         private final List<Ruins> ruinPackets = new ArrayList<>();
         private final Clatter clatter = new Clatter(new ua.zentix.base.api.sound.Spectrum[]{Sources.RUIN_GLASS.spectrum(), Sources.RUIN_CLATTER.spectrum()});
-        private final Map<Clatter.Event, WaveEvents.Receipt> traced = ClientNuclear.DIAG ? new IdentityHashMap<>() : null;
-        private final Clatter.ArrivalTrace arrivalTrace = ClientNuclear.DIAG ? this::traceArrival : null;
         private final List<Clatter.Play> plays = new ArrayList<>();
         private final int[] heardClatter = new int[Clatter.WAVE_KINDS];
         private final double[] loudestClatter = {Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY};
@@ -312,12 +310,6 @@ public final class NukeSounds {
         void clearClatter() {
             clatter.clear();
             ruinPackets.clear();
-            if (traced != null) traced.clear();
-        }
-
-        private void traceArrival(Clatter.Event event, double due, boolean arrived) {
-            ClientNuclear.eventTrace(a, traced.remove(event), due, arrived ? "apply" : "drop",
-                    arrived ? "clatter_ear" : "acoustic_range");
         }
 
         /** A batch's audible subset, retained until replacement blocks reach the client. */
@@ -364,12 +356,7 @@ public final class NukeSounds {
                 if (watts[k] <= 0) continue;
                 Vec3 at = new Vec3(x[k] / watts[k], y[k] / watts[k], z[k] / watts[k]);
                 double start = d.arrivalTicks(at.distanceTo(d.burst()));
-                var event = new Clatter.Event(at.x, at.y, at.z, start, Sources.lw(watts[k]), seconds[k] / watts[k], k);
-                if (traced != null) {
-                    traced.put(event, batch);
-                    ClientNuclear.eventTrace(a, batch, start, "due", "clatter_source");
-                }
-                clatter.add(event);
+                clatter.add(new Clatter.Event(at.x, at.y, at.z, start, Sources.lw(watts[k]), seconds[k] / watts[k], k));
             }
         }
 
@@ -401,7 +388,7 @@ public final class NukeSounds {
                 clatter(level, r);
             }
             plays.clear();
-            clatter.tick(a.ticks(0), ear.x, ear.y, ear.z, SoundWeather.of(level), plays, arrivalTrace);
+            clatter.tick(a.ticks(0), ear.x, ear.y, ear.z, SoundWeather.of(level), plays);
             for (Clatter.Play play : plays) {
                 Sources.Source s = play.kind() == Clatter.GLASS ? Sources.RUIN_GLASS : Sources.RUIN_CLATTER;
                 float v = Clatter.volume(play, s.fileLufs(), s.law());
@@ -437,7 +424,6 @@ public final class NukeSounds {
                 arrive(ear, (met & FrontMeeting.HIT) != 0);
             }
             if ((met & FrontMeeting.HIT) != 0 && p != null && body != null) {
-                if (ClientNuclear.DIAG) ClientNuclear.eventTrace(a, null, d.arrivalTicks(body.distanceTo(b)), "apply", "body");
                 hit(p, body);
             }
             if (!meeting.heard()) {

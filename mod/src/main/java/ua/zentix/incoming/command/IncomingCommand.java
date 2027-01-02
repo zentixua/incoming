@@ -264,6 +264,11 @@ public final class IncomingCommand {
                 return 0;
             }
         }
+        net.minecraft.network.chat.MutableComponent nowhere = ServerActions.aimProblem(pos);
+        if (nowhere != null) {
+            s.sendFailure(nowhere);
+            return 0;
+        }
         Vec3 ground = NuclearStrikes.ground(level, pos);
         // the yield that will burst: detonateNow applies the server's limit
         Loadout l = new Loadout(WeaponType.NUKE, 1, 0, TargetMode.LOOK, "", nuke.withYield(Math.min(nuke.yieldKt(), IncomingConfig.SERVER.nukeMaxYield.get())));

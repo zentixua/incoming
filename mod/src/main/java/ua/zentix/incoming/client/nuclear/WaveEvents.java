@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.nuclear;
 
-import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.net.S2C;
 
 import java.util.ArrayList;
@@ -9,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.PriorityQueue;
 import java.util.function.BiConsumer;
-import java.util.function.ObjDoubleConsumer;
 import java.util.function.ToDoubleFunction;
 
 /** One detonation in one viewing epoch. Ordered anchors delimit the server's batches of chunk removals. */
@@ -43,10 +41,6 @@ final class WaveEvents {
         return receipt;
     }
 
-    int ordinal(S2C.NukeDebris packet) {
-        return seen.indexOf(packet);
-    }
-
     void clear() {
         crossings.clear();
         seen.clear();
@@ -61,8 +55,7 @@ final class WaveEvents {
     private static final int CLOCK_PIECES = 64;
 
     /** Hands over what the front has reached by {@code shown}, a batch's pieces together; when {@code time} is out the rest crosses next tick, oldest first. */
-    void drain(double shown, java.util.function.BooleanSupplier time, BiConsumer<Receipt, List<S2C.NukeDebris.Piece>> apply,
-               @Nullable ObjDoubleConsumer<Receipt> expired) {
+    void drain(double shown, java.util.function.BooleanSupplier time, BiConsumer<Receipt, List<S2C.NukeDebris.Piece>> apply) {
         do {
             var ready = new LinkedHashMap<Receipt, List<S2C.NukeDebris.Piece>>();
             for (int n = 0; n < CLOCK_PIECES && !crossings.isEmpty() && crossings.peek().due <= shown; ) {
@@ -70,8 +63,6 @@ final class WaveEvents {
                 if (shown - c.due <= NukeDust.DEBRIS_LATE) {
                     ready.computeIfAbsent(c.batch, ignored -> new ArrayList<>()).add(c.piece);
                     n++;
-                } else if (expired != null) {
-                    expired.accept(c.batch, c.due);
                 }
             }
             if (ready.isEmpty()) return;

@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Locale;
+import ua.zentix.base.api.Checks;
 import ua.zentix.destruction.law.Column;
 
 /**
@@ -35,7 +36,7 @@ public final class Physics {
     public static synchronized boolean load(Path folder) {
         if (tried) return maker != null;
         tried = true;
-        if (Boolean.getBoolean("zentix.physics.off")) return false;
+        if (Checks.physicsOff) return false;
         try {
             Class<?> c = Class.forName(OURS + "Solids", true, new Apart(Physics.class.getClassLoader()));
             c.getMethod("load", Path.class).invoke(null, library(folder));

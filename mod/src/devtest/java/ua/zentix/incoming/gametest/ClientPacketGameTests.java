@@ -13,6 +13,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.registry.ModItems;
 import ua.zentix.incoming.strike.Loadout;
@@ -127,6 +128,13 @@ public final class ClientPacketGameTests {
                 h.assertTrue(n == 0 && rounds(p) == 1, "ordered " + n + " with rights " + level + " at " + at.substring(0, Math.min(12, at.length())));
             }
         }
+        // the operators' burst without a flight
+        MunitionGameTests.Listener op = new MunitionGameTests.Listener(h.getLevel(), "packet_far_now", 2);
+        op.moveTo(Vec3.atBottomCenterOf(h.absolutePos(SPOT)));
+        int before = NuclearEvents.get(h.getLevel()).nextId();
+        for (String at : new String[]{"~ -" + far + " ~", "~ " + infinite + " ~", "~ -" + infinite + " ~", far + " ~ ~"})
+            h.assertTrue(op.server.getCommands().getDispatcher().execute("incoming nuke now at " + at + " 1", op.createCommandSourceStack()) == 0, "a burst at " + at.substring(0, Math.min(12, at.length())));
+        h.assertTrue(NuclearEvents.get(h.getLevel()).nextId() == before + 1, "something burst");
         h.succeed();
     }
 

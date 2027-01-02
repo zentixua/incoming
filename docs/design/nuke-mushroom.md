@@ -58,7 +58,7 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   dragged up between the ground and the cloud has been drawn out, so its lumps begin drawn out (`drawn.glsl`, added where the picture reads the place in the noise), some seconds after the fire is out (`DRAWS`: on film the stem is
   one column at 13 to 16 s, strands are plain by 19 s). It goes by the cloud's way; measured from the air's motion cell by cell it laid folds across the stem. What lies thin round the stem is a soft veil with little relief
   (`most` in light.csh): by whole lumps it was torn, and the sky stood in its gaps.
-- Surface pattern is baked (`NukeBallSurface`, `textures/fx/nukeball.bin`, `tools/bake_fx`: Mantaflow hot-gas bubble); it
+- Surface pattern is baked (`NukeBallSurface`, `textures/fx/nukeball.png`, `tools/bake_fx`: Mantaflow hot-gas bubble); it
   follows the rise in ball radii (`surfaceRise`, one pattern for all yields). The bake uses a 1 m sphere: Mantaflow buoyancy
   is per cell, a 200 m one does not rise.
 - Its light is a Lambertian sphere at black-body brightness (`MushroomModel.light`, L·R²/d²) on the world (`NukeBall.balls`),

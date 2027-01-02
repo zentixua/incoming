@@ -35,8 +35,8 @@ sourceSets {
     main { runtimeClasspath += all + matter.main.output }
     // examples and GameTests of the parts, without Incoming; not in the jar
     lab {
-        compileClasspath += all + matter.main.output + sandbox.main.output
-        runtimeClasspath += sourceSets.main.output + all + matter.main.output + sandbox.main.output
+        compileClasspath += all + matter.main.output + matter.lab.output + sandbox.main.output
+        runtimeClasspath += sourceSets.main.output + all + matter.main.output + matter.lab.output + sandbox.main.output
     }
     test {
         compileClasspath += all + matter.main.output
@@ -54,6 +54,8 @@ dependencies {
     baseCompileOnly("dev.ryanhcode.sable:sable-common-${minecraft_version}:${sable_version}") { transitive = false }
     // Distant Horizons: the depth of its terrain (scene/view/DhDepthApi), if it is there
     sceneCompileOnly "maven.modrinth:distanthorizonsapi:${dh_api_version}"
+    // Iris: whether and how a shader pack draws the world (scene/view/ShaderPack, destruction/client/sweep), if it is there
+    ['scene', 'destruction'].each { add("${it}CompileOnly", "maven.modrinth:${rootProject.otherMods.iris}") { transitive = false } }
     // Sodium: which build of a section is drawn (destruction/client/sodium), if it is there
     destructionCompileOnly files(rootProject.layout.buildDirectory.file('sodium/sodium.jar')) { builtBy ':sodiumClasses' }
     testRuntimeOnly files(rootProject.layout.buildDirectory.file('sodium/sodium.jar')) { builtBy ':sodiumClasses' }
@@ -114,7 +116,7 @@ test {
 neoForge {
     accessTransformers.from file('src/base/resources/META-INF/accesstransformer.cfg')
     mods {
-        zentix_matter { sourceSet(matter.main) }
+        zentix_matter { sourceSet(matter.main); sourceSet(matter.lab) }
         zentix_sandbox { sourceSet(sandbox.main) }
         zentix_effects { (['main', 'lab'] + parts.keySet()).each { sourceSet(sourceSets[it]) } }
     }

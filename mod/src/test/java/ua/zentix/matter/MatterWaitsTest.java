@@ -24,8 +24,6 @@ class MatterWaitsTest {
             "Load", 1,              // a frame of many steps, which nobody sees or which shows none of them: no longer than its own bound
             "Costs", 3,             // stamps of the works of a step, taken once the driver says they are there
             "MatterGl", 2,          // a new texture without glClearTexImage; the lab's watch
-            "MatterEngine", 1,      // held(): checks
-            "MatterPicture", 3,     // counted(): the lab
             "Matter", 1);       // exact mode
 
     @Test

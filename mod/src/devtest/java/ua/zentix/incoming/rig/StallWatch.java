@@ -1,6 +1,9 @@
-package ua.zentix.incoming.work;
+package ua.zentix.incoming.rig;
 
 import net.minecraft.server.MinecraftServer;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import ua.zentix.incoming.Incoming;
 
@@ -18,8 +21,9 @@ import java.util.Map;
  * <p>
  * Measurement only, no behavior changes. Observer thread wakes every {@link #SAMPLE_MS}, compares tick mark, and samples
  * stacks only during a stall. Singleplayer pause (menu) is not a stall. Measurement, not world state (as
- * {@code WorkBudget.ownNanos}), hence static.
+ * {@code WorkBudget.ownNanos}), hence static. In every run from the sources; the jar has nothing of it: on a player's server spark tells the same.
  */
+@Mod(Incoming.MOD_ID)
 public final class StallWatch {
     static final long STALL_MS = 2000;
     private static final long SAMPLE_MS = 500;
@@ -32,15 +36,18 @@ public final class StallWatch {
     private static volatile Thread watcher;
     private static volatile int reported;
 
-    private StallWatch() {}
+    public StallWatch() {
+        NeoForge.EVENT_BUS.addListener(StallWatch::onTickPre);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, StallWatch::onTickPost);
+    }
 
-    public static void onTickPre(ServerTickEvent.Pre e) {
+    private static void onTickPre(ServerTickEvent.Pre e) {
         mark();
         inTick = true;
         if (watcher == null) start(e.getServer());
     }
 
-    public static void onTickPost(ServerTickEvent.Post e) {
+    private static void onTickPost(ServerTickEvent.Post e) {
         mark();
         inTick = false;
     }
@@ -118,7 +125,7 @@ public final class StallWatch {
     }
 
     /** The three commonest places among {@code samples} (alike in their twelve innermost calls), each with its count and its first {@code depth} calls. */
-    public static String commonest(List<StackTraceElement[]> samples, int depth) {
+    private static String commonest(List<StackTraceElement[]> samples, int depth) {
         Map<String, Integer> count = new LinkedHashMap<>();
         Map<String, StackTraceElement[]> first = new LinkedHashMap<>();
         for (StackTraceElement[] st : samples) {

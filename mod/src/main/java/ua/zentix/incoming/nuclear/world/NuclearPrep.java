@@ -439,20 +439,13 @@ public final class NuclearPrep {
                         install(p, l);
                         p.farAtDetonation = p.order.length - p.loadedAtDetonation.size();
                     }
-                    long q0 = System.nanoTime();
                     if (landedBytes() > room(p)) giveBack(level, p, shared);
                     if (d != null && p.ruins != null) far(level, p, shared);
-                    long q1 = System.nanoTime();
                     if (d != null) farLods(level, p, d, now);
-                    long q2 = System.nanoTime();
                     frontLods(level, p, now);
-                    long q3 = System.nanoTime();
-                    if (NukeDiag.ON && q3 - q0 > 20_000_000L) Incoming.LOG.info("DIAG prep #{} tick {}: far {} ms, far LODs {} ms, front LODs {} ms",
-                            p.detonation, now - p.handedOff, (q1 - q0) / 100_000 / 10.0, (q2 - q1) / 100_000 / 10.0, (q3 - q2) / 100_000 / 10.0);
                     if (now >= p.nextZoneReport && p.tally == null) {
                         p.nextZoneReport = now + ZONE_REPORT;
                         p.tally = new Tally();
-                        if (NukeDiag.ON) Incoming.LOG.info("DIAG ruin queue: {}; I/O: {}", NukeDiag.takeWaits(), NukeDiag.io(level));
                     }
                     tally(p, scars, d, now);
                     boolean zoneDone = d == null || p.heapStop || p.capped || p.farSubmitted() && p.farRunning.isEmpty()
@@ -1162,8 +1155,6 @@ public final class NuclearPrep {
             lastMeasured = measured;
             long live = watch.live();
             heapStrikes = HeapWatch.strikes(heapStrikes, live, watch.limit());
-            if (NukeDiag.ON) Incoming.LOG.info("DIAG heap: {} after GC {} MB of {}, consecutive over the limit {}",
-                    watch.available() ? "old generation" : "heap", live >> 20, Runtime.getRuntime().maxMemory() >> 20, heapStrikes);
         }
         return heapStrikes >= 2;
     }
@@ -1266,10 +1257,7 @@ public final class NuclearPrep {
                     p.submitted.size(), p.farPlans,
                     p.farAtDetonation, p.farRunning.size(), p.farSkipped, RuinWorkers.summary());
             p.nextZoneReport = now + ZONE_REPORT;
-            long t2 = System.nanoTime();
             p.lods.handOff(level, d);
-            if (NukeDiag.ON) Incoming.LOG.info("DIAG hand-off #{}: far at detonation {} ms ({} chunks), log {} ms, LODs and order {} ms", d.id(),
-                    (t1 - t0) / 100_000 / 10.0, p.order.length, (t2 - t1) / 100_000 / 10.0, (System.nanoTime() - t2) / 100_000 / 10.0);
             return p.handoff();
         }
         return null;

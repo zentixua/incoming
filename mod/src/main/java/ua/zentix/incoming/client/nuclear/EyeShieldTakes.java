@@ -1,10 +1,14 @@
 package ua.zentix.incoming.client.nuclear;
 
-import java.io.BufferedInputStream;
-import java.io.DataInputStream;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -107,15 +111,19 @@ final class EyeShieldTakes {
 
     private static void read() {
         List<Take> r = new ArrayList<>(), l = new ArrayList<>();
-        try (InputStream raw = EyeShieldTakes.class.getResourceAsStream("/assets/incoming/motion/flash_arm.bin")) {
-            if (raw == null) throw new IOException("flash_arm.bin is not in the jar");
-            DataInputStream in = new DataInputStream(new BufferedInputStream(raw));
-            int takes = in.readUnsignedByte();
-            if (in.readUnsignedByte() != CHANNELS) throw new IOException("flash_arm.bin is of another version");
-            for (int i = 0; i < takes; i++) {
-                boolean isLeft = in.readBoolean();
-                float[][] up = new float[in.readUnsignedShort()][CHANNELS];
-                for (float[] row : up) for (int c = 0; c < CHANNELS; c++) row[c] = in.readShort() / 4096f;
+        try (InputStream in = EyeShieldTakes.class.getResourceAsStream("/assets/incoming/motion/flash_arm.json")) {
+            if (in == null) throw new IOException("flash_arm.json is not in the jar");
+            JsonObject all = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+            float one = all.get("one").getAsFloat();
+            for (JsonElement take : all.getAsJsonArray("takes")) {
+                boolean isLeft = take.getAsJsonObject().get("left").getAsBoolean();
+                JsonArray frames = take.getAsJsonObject().getAsJsonArray("frames");
+                float[][] up = new float[frames.size()][CHANNELS];
+                for (int f = 0; f < up.length; f++) {
+                    JsonArray row = frames.get(f).getAsJsonArray();
+                    if (row.size() != CHANNELS) throw new IOException("flash_arm.json is of another version");
+                    for (int c = 0; c < CHANNELS; c++) up[f][c] = row.get(c).getAsInt() / one;
+                }
                 int met = 0;
                 while (met < up.length - 1 && up[met][RAISED] < UP) met++;
                 (isLeft ? l : r).add(new Take(isLeft, up, met / (double) FPS));

@@ -79,6 +79,7 @@ import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.util.Checks;
 import ua.zentix.matter.blocks.ClientGas;
 import ua.zentix.scene.view.ShaderPack;
 
@@ -98,7 +99,7 @@ public final class WaveFalls {
      * house still falls apart in as many pieces as the eye tells. What falls by fewer than {@link #LEAST} pixels only changes to its ruins.
      */
     private static final double CELL = 6, LEAST = 2;
-    private static final boolean ON = !Boolean.getBoolean("incoming.falls.off");
+    private static final boolean ON = !Checks.fallsOff;
     /** The near picture changes so long before the front, s; the far one, which Voxy makes anew at its own pace. */
     private static final double NEAR_LEAD = .06, FAR_LEAD = 2.5;
 
@@ -421,7 +422,7 @@ public final class WaveFalls {
     });
     private static long report;
     /** Tells twice a second how many faces the card draws; asking holds the frame up a little. */
-    private static final boolean COUNTED = Boolean.getBoolean("incoming.falls.count");
+    private static final boolean COUNTED = Checks.fallsCount;
     /** For the lab: the pieces again from this moment after the burst, s; null: the game's own time. Kept as long as {@code keep}. */
     public static java.util.function.@Nullable DoubleSupplier labClock;
     public static boolean keep;

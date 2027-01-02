@@ -15,6 +15,15 @@ def commitLabel = {
         return 'local' // no git installed
     }
 }
+// The whole commit, for the manifest: what a release's jar names is compared with the released commit (tools/release_checks.py)
+def sourceCommit = {
+    try {
+        var sha = providers.exec { commandLine 'git', 'rev-parse', 'HEAD'; ignoreExitValue = true }.standardOutput.asText.get().trim()
+        return sha ==~ /[0-9a-f]{40}/ ? sha : 'unknown'
+    } catch (Exception ignored) {
+        return 'unknown' // no git installed
+    }
+}
 def buildVersion = mod_version.contains('-') ? mod_version + '+' + commitLabel() : mod_version
 version = buildVersion
 group = mod_group_id
@@ -268,8 +277,6 @@ neoForge {
             if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'matter.bricks', System.getenv('INCOMING_MATTER_BRICKS')
             if (System.getenv('INCOMING_MATTER_STATES')) { systemProperty 'matter.states', System.getenv('INCOMING_MATTER_STATES'); systemProperty 'matter.states.to', System.getenv('INCOMING_MATTER_STATES_TO') ?: '.' }
             if (System.getenv('INCOMING_MATTER_CLEAN')) systemProperty 'matter.clean', System.getenv('INCOMING_MATTER_CLEAN')
-            // the nuclear diagnostics (clock CSV, dust wave A1/A4 lines) in scenario and sandbox runs
-            if (System.getenv('INCOMING_NUKE_DIAG')) systemProperty 'incoming.nukeDiag', 'true'
         }
         server {
             server()
@@ -447,7 +454,7 @@ test {
     maxHeapSize = '1g'
     // What the tests read as files, not from the class path: Gradle takes a result from its cache when none of the inputs has changed, so a test that opens
     // another file needs it here
-    inputs.files(fileTree('.') { include 'src/main/**', 'src/test/resources/**', '*/src/**' }, fileTree('../docs/guide') { include '**/*.md' }, '../tools/build_sounds.py', '../tools/bake_fx/pack.py', '../tools/media/PhaseProbe.java')
+    inputs.files(fileTree('.') { include 'src/main/**', 'src/test/resources/**', '*/src/**' }, fileTree('../docs/guide') { include '**/*.md' }, '../tools/build_sounds.py', '../tools/bake_fx/pack.py', '../tools/media/PhaseProbe.java', fileTree('datapacks'))
             .withPropertyName('sources').withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
@@ -589,7 +596,7 @@ modMetadata(minecraft_version: minecraft_version, mod_id: mod_id, mod_name: mod_
 tasks.named('jar', Jar) {
     // where it comes from (META-INF/CONTENTS.txt)
     manifest.attributes('Implementation-Title': mod_name, 'Implementation-Version': version, 'Implementation-Vendor': mod_authors, 'Implementation-URL': mod_url,
-            'Source-Commit': commitLabel())
+            'Source-Commit': sourceCommit())
 }
 
 // All classes and resources the sandbox runs (tools/sandbox.sh swap)

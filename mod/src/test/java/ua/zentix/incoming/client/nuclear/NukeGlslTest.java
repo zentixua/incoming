@@ -205,8 +205,8 @@ class NukeGlslTest {
         double[] out = new double[2];
         double y = 15;
         float[] rises;
-        try (var in = NukeGlslTest.class.getResourceAsStream("/assets/incoming/textures/fx/nukeball.bin")) {
-            rises = NukeBallSurface.parse(in).rises();
+        try (var in = NukeGlslTest.class.getResourceAsStream("/assets/incoming/textures/fx/nukeball.png"); var shape = NukeGlslTest.class.getResourceAsStream("/assets/incoming/textures/fx/nukeball.json")) {
+            rises = NukeBallSurface.parse(in, shape).rises();
         } catch (java.io.IOException e) {
             throw new IllegalStateException(e);
         }

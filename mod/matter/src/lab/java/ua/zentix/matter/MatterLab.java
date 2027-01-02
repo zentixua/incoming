@@ -205,6 +205,7 @@ public final class MatterLab {
     }
 
     public static void main(String[] args) throws Exception {
+        LabFlags.read();
         window(); File out = new File(args[1]); out.mkdirs();
         switch (args[0]) {
             case "examples" -> LabExamples.run(out, settings(args));

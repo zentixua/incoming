@@ -20,6 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import net.irisshaders.iris.vertices.IrisVertexFormats;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderType;
@@ -43,6 +44,7 @@ import org.lwjgl.opengl.GL43C;
 import org.lwjgl.system.MemoryUtil;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Checks;
 import ua.zentix.matter.Card;
 import ua.zentix.scene.view.LodTarget;
 import ua.zentix.scene.view.ShaderPack;
@@ -53,7 +55,7 @@ import ua.zentix.scene.view.ShaderPack;
  */
 public final class Sweep {
     /** Of all waves together: faces the card holds (for the lab: fewer, to see a full one), pieces, slabs, boxes; and faces a frame draws of one. */
-    private static final int FACES = Integer.getInteger("zentix.sweep.faces", 3_600_000), DRAWN = 600_000, PIECES = 750_000, SLABS = 300_000, BOXES = 32_768;
+    private static final int FACES = Checks.sweepFaces, DRAWN = 600_000, PIECES = 750_000, SLABS = 300_000, BOXES = 32_768;
     /** Faces one sees through that a frame draws, beside those. */
     private static final int SHEER = 100_000;
     /** Numbers of the drawing calls and their counts, in {@code face.csh}. */
@@ -155,10 +157,10 @@ public final class Sweep {
     /** Who gets how much of the room there is, all waves together. */
     public static final Share SHARE = room();
     /**
-     * Whether what depends on no wave is made before one comes and stays after it. {@code -Dzentix.sweep.ahead=false}: all of it is made with a wave's first pieces and goes after the last wave,
+     * Whether what depends on no wave is made before one comes and stays after it. {@link Checks#sweepAhead} off: all of it is made with a wave's first pieces and goes after the last wave,
      * to tell on a card what holding it costs.
      */
-    public static final boolean AHEAD = Boolean.parseBoolean(System.getProperty("zentix.sweep.ahead", "true"));
+    public static final boolean AHEAD = Checks.sweepAhead;
     /** One for all waves, so that what one has done with is there for the next: with stores of its own each a second burst would take the card's memory anew. */
     private static Store faceStore, pieceStore, slabStore, boxStore, poseStore;
     private final Own own = Own.take();
@@ -643,7 +645,7 @@ public final class Sweep {
                 array();
                 what = "array";
             } else return false;
-        } catch (IllegalStateException | ReflectiveOperationException | LinkageError e) {
+        } catch (IllegalStateException | LinkageError e) {
             off(e);
             return false;
         }
@@ -651,8 +653,8 @@ public final class Sweep {
         return !broken;
     }
 
-    private static void array() throws ReflectiveOperationException {
-        VertexFormat format = pack ? (VertexFormat) Class.forName("net.irisshaders.iris.vertices.IrisVertexFormats").getField("TERRAIN").get(null) : DefaultVertexFormat.BLOCK;
+    private static void array() {
+        VertexFormat format = pack ? IrisVertexFormats.TERRAIN : DefaultVertexFormat.BLOCK;
         words = format.getVertexSize() / 4;
         // face.csh writes corners of this many
         if (words != (pack ? 13 : 8)) throw new IllegalStateException("a corner has " + words + " words");
@@ -682,7 +684,7 @@ public final class Sweep {
         dropArray();
         try {
             array();
-        } catch (IllegalStateException | ReflectiveOperationException | LinkageError e) {
+        } catch (IllegalStateException | LinkageError e) {
             off(e);
             return;
         }

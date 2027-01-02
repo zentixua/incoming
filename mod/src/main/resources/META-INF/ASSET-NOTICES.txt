@@ -24,10 +24,10 @@ assets/incoming/textures/fx/particle of Small Campfire, both by JangaFX,
 CC0 1.0:
 https://jangafx.com/software/embergen/download/free-vdb-animations/
 
-assets/incoming/motion/flash_arm.bin: 100STYLE by Ian Mason, Sebastian
+assets/incoming/motion/flash_arm.json: 100STYLE by Ian Mason, Sebastian
 Starke and Taku Komura, CC BY 4.0, changed (credits.txt beside it).
 
 Sounds: assets/incoming/sounds/credits.txt.
 
-nukeball.bin and eddies.bin come from the mod's own simulations. All other
+nukeball.png and eddies.png come from the mod's own simulations. All other
 textures and models are the mod's own.

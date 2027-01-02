@@ -27,7 +27,7 @@ Voxy reader, depth, `VoxyLods` delivery and LSS's server store: `voxy.md`.
   columns too (`TerrainTiles.farChanged`, `LssColumns.changed`: the copy leaves out the sections under the lowest changed one), else the map shows a city
   over the ruins, cut along chunks. A client without Voxy gets no copies: its map waits for the ruins on disk.
 - LSS sends only changes on reentry, so columns persist (`incoming/lss-terrain/<server>/world-<seed hash>/<dim>.bin`,
-  every 2 min, on exit, shutdown hook waits); file gone but LSS marks kept: empty until `/lss clearcache`. Seed hash
+  every 2 min, on exit; closing the game waits for it, `GameShuttingDownEvent`); file gone but LSS marks kept: empty until `/lss clearcache`. Seed hash
   (`BiomeManager.biomeZoomSeed`, AT) keeps another world at the same address from showing old terrain. Full chunks ≤
   `FULL_LIMIT`, far ones coarse (level-2 columns), total ≤ `TOTAL_LIMIT` (evicted ones are not resent). `peek` reads
   columns from memory, so `height`, `waterDepth`, `wet` know all the server sent.

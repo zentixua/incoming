@@ -95,7 +95,7 @@ public final class ImpactCost {
             if (total > SLOW_NANOS) seriesSlowTicks++;
         }
         if (seriesStart < 0 || !idle || now - seriesLastWork < SERIES_QUIET_TICKS) return;
-        Incoming.LOG.info(String.format(Locale.ROOT,
+        Incoming.LOG.debug(String.format(Locale.ROOT,
                 "Impact series summary (%s): strikes %d, units %d, total %.1f ms, longest unit %.1f ms, longest tick %.1f ms, ticks over 50 ms %d, over %d ticks",
                 level.dimension().location(), seriesStrikes, seriesUnits, seriesNanos / 1e6, seriesMaxUnit / 1e6, seriesMaxTick / 1e6,
                 seriesSlowTicks, seriesLastWork - seriesStart + 1));

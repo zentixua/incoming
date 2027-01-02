@@ -45,8 +45,8 @@ public final class MatterStream {
         void free() { if (fence != 0) GL32C.glDeleteSync(fence); fence = 0; GL15C.glDeleteBuffers(buffer); }
     }
 
-    /** Mapped all the time; {@code -Dmatter.unmapped=true}: checks, as where the driver cannot. */
-    private final boolean lasting = GL.getCapabilities().glBufferStorage != 0 && !Boolean.getBoolean("matter.unmapped");
+    /** Mapped all the time; {@link Checks#unmapped}: as where the driver cannot. */
+    private final boolean lasting = GL.getCapabilities().glBufferStorage != 0 && !Checks.unmapped;
     private final ArrayDeque<Piece> full = new ArrayDeque<>(), empty = new ArrayDeque<>();
     private Piece piece; private int from; private boolean open;
 

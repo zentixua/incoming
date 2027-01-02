@@ -76,7 +76,7 @@ final class LabScenes {
                     if (kind == 1) play.join(age); else play.begin(0, 0, 0);
                 }
                 MatterEngine e = lab.engine; long t0 = System.nanoTime(); while (play.time() < age - 1e-3 && play.step() > 0) {}
-                double[] h = e.held(); double w = Math.max(h[0] + h[1], 1e-9), y = h[10] / w, x = h[11] / w, z = h[12] / w;
+                double[] h = LabReads.held(e); double w = Math.max(h[0] + h[1], 1e-9), y = h[10] / w, x = h[11] / w, z = h[12] / w;
                 System.out.printf(Locale.ROOT, "%s at %s s: soot %.0f fine %.0f coarse %.1f; middle %.1f m high, %.1f/%.1f m off; spread up %.1f across %.1f m; heat %.0f; bricks %d; %.0f s%n", kind == 0 ? "live" : "joiner", ages[i], h[0], h[1], h[2],
                         y, x, z, Math.sqrt(Math.max(h[14] / w - y * y, 0)), Math.sqrt(Math.max(h[13] / w - x * x - z * z, 0)), h[3], e.bricksInUse(), (System.nanoTime() - t0) / 1e9);
                 float d = Math.max(90, (float) y * 2.5f); lab.frames = 8; lab.shoot(0, 6, -d, (float) x, (float) y * .8f, 0, 60);
@@ -108,7 +108,7 @@ final class LabScenes {
                 MatterEngine e = lab.engine; int steps = e.steps, born = e.grid.births; long t0 = System.nanoTime(); if (kind == 0) while (play.time() < until - 1e-3) play.step(); else if (System.getProperty("lab.leap") != null) { List<BufferedImage> shots = new ArrayList<>(); float[] eye = {0, 6, -dist, 30, 25, 0, 70}; for (int k = 1; k < 8; k++) play.frame(from + k * .05, eye, 1); shots.add(play.frame(from + .4, eye, 1)); int[] l = play.leap(until, .08, System.getProperty("lab.leap").equals("held"), eye, shots); for (int k = 0; k < shots.size(); k++) ImageIO.write(shots.get(k), "png", new File(out, String.format("leap-%02d.png", k))); System.out.printf(Locale.ROOT, "a leap of %s s: at most %d parts of steps in a frame, crossed in %d frames, the picture went on in %d of them before the end%n", gaps[i], l[0], l[1], l[2]); }
                 else if (Boolean.getBoolean("lab.hidden")) { double[] late = play.hide(until, .5); System.out.printf(Locale.ROOT, "the first frame after %s s hidden: the solver %.2f s late, %.0f steps begun in the half second after%n", gaps[i], late[0], late[1]); }
                 else { play.to(until); while (play.time() < until - .01) play.step(); }
-                double took = (System.nanoTime() - t0) / 1e9; double[] h = e.held(); double w = Math.max(h[0] + h[1], 1e-9), y = h[10] / w, x = h[11] / w, z = h[12] / w;
+                double took = (System.nanoTime() - t0) / 1e9; double[] h = LabReads.held(e); double w = Math.max(h[0] + h[1], 1e-9), y = h[10] / w, x = h[11] / w, z = h[12] / w;
                 System.out.printf(Locale.ROOT, "%s after %s s, at %.2f: soot %.0f fine %.0f coarse %.1f; middle %.1f m high, %.1f/%.1f m off; spread up %.1f across %.1f m; heat %.0f; speed %.1f; bricks %d %s; %d steps, %d born, %.0f s%n", kind == 0 ? "ran" : "crossed", gaps[i], play.time(), h[0], h[1], h[2],
                         y, x, z, Math.sqrt(Math.max(h[14] / w - y * y, 0)), Math.sqrt(Math.max(h[13] / w - x * x - z * z, 0)), h[3], e.topSpeed, e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.steps - steps, e.grid.births - born, took);
                 lab.frames = 8; lab.relight = true; lab.shoot(0, 6, -dist, 30, 25, 0, 70);
@@ -134,7 +134,7 @@ final class LabScenes {
             if (k == 0) now.add(new Release(0, 90, 0, ua.zentix.matter.source.Shape.ball(0, 0, 0, 4), new ua.zentix.matter.source.Amounts(given, given, given, given, given, 4000, 0, 0, 0, 0, 3000), 0, 7, Ground.TURF.dust, false));
             e.step(.05f, now);
             if (k % 5 < 4 && k < steps - 1) continue;
-            double[] h = e.held(); StringBuilder b = new StringBuilder();
+            double[] h = LabReads.held(e); StringBuilder b = new StringBuilder();
             for (int i = 0; i < 6; i++) if (i != 3) { b.append(String.format(Locale.ROOT, " %s %.4f", kind[i], h[i] / given)); worst = Math.max(worst, Math.abs(h[i] / given - 1)); }
             System.out.printf(Locale.ROOT, "fall t=%.2f bricks %d %s held of given:%s%n", e.time(), e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), b);
         }
@@ -216,10 +216,10 @@ final class LabScenes {
     static void leap(Map<String, String> set) throws Exception {
         MatterLab lab = new MatterLab(world("strike"), (int) f(set, "slots", 200), new File(".")); MatterEngine e = lab.engine; double worst = 0, fast = 0, r = f(set, "wide", 40), v = f(set, "push", 160) * 4 / 3. * Math.PI * r * r * r / 4;
         e.law.finest = 1; e.law.angle = .03f; e.law.windX = 0; e.law.windZ = 0; e.eye(0, 60, -30); for (double[] a : e.gusts.a) Arrays.fill(a, 0);
-        e.step(.05f, List.of(new Release(0, 60, 0, Shape.ball(0, 0, 0, 5), new Amounts(50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Ground.TOWN.dust, false))); double given = e.held(null)[0];
+        e.step(.05f, List.of(new Release(0, 60, 0, Shape.ball(0, 0, 0, 5), new Amounts(50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Ground.TOWN.dust, false))); double given = LabReads.held(e, null)[0];
         for (int n = 0; n < 7; n++) {
             boolean push = n < 4; e.step(push ? .0125f : .05f, push ? List.of(new Release(0, 60, 0, Shape.ball(0, 0, 0, r), new Amounts(0, 0, 0, 0, 0, 0, 0, v, 0, 0, 0), 0, 7, Ground.TOWN.dust, false)) : List.of());
-            double held = e.held(null)[0] / given; worst = Math.max(worst, Math.abs(held - 1)); fast = Math.max(fast, e.race); System.out.printf(Locale.ROOT, "leap t=%.3f %.4f of the matter there, it goes %.0f m/s %s%n", e.time(), held, e.race, Arrays.toString(e.bricksByLevel()));
+            double held = LabReads.held(e, null)[0] / given; worst = Math.max(worst, Math.abs(held - 1)); fast = Math.max(fast, e.race); System.out.printf(Locale.ROOT, "leap t=%.3f %.4f of the matter there, it goes %.0f m/s %s%n", e.time(), held, e.race, Arrays.toString(e.bricksByLevel()));
         }
         boolean good = fast > f(set, "least", 90) && worst < f(set, "off", .005f); System.out.printf(Locale.ROOT, "%s: %.4f of the matter lost or made at %.0f m/s%n", good ? "leap" : "FAILED leap", worst, fast); if (!good) System.exit(1);
     }
@@ -270,12 +270,12 @@ final class LabScenes {
         float dt = f(set, "dt", .05f), end = f(set, "end", 10); double worst = -1, given = 0; int steps = Math.round(end / dt); e.vast = true; e.law.angle = f(set, "angle", .04f); for (double[] a : e.gusts.a) Arrays.fill(a, 0); e.eye(0, 100, -f(set, "far", 4000));
         for (int k = 0; k < steps; k++) {
             e.step(dt, k > 0 ? List.of() : List.of(new Release(0, 2000, 0, Shape.ball(0, 0, 0, 800), new Amounts(1e7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
-            if (k == 0) given = e.held(null)[0]; if (k % 100 != 99 && k < steps - 1) continue;
+            if (k == 0) given = LabReads.held(e, null)[0]; if (k % 100 != 99 && k < steps - 1) continue;
             if (set.containsKey("log")) LabMushroom.billows(e); double[] is = LabMushroom.broken(e); StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "calm t=%.2f %s", e.time(), Arrays.toString(e.bricksByLevel())));
             for (int l = 0; l < is.length; l++) if (Double.isFinite(is[l])) { double law = Math.exp(-dt * k / (e.picture.calm * Math.pow(Math.max(MatterGrid.ACROSS[l], 1), .667))); b.append(String.format(Locale.ROOT, " L%d %.3f law %.3f", l, is[l], law)); if (k == steps - 1 && worst < 0) worst = Math.abs(is[l] - law); }
             System.out.println(b);
         }
-        double held = e.held(null)[0] / given; boolean good = worst >= 0 && worst < f(set, "off", .005f) && Math.abs(held - 1) < .01; System.out.printf(Locale.ROOT, "%s: %.4f off, %.4f of the matter there%n", good ? "calm" : "FAILED calm", worst, held); if (!good) System.exit(1);
+        double held = LabReads.held(e, null)[0] / given; boolean good = worst >= 0 && worst < f(set, "off", .005f) && Math.abs(held - 1) < .01; System.out.printf(Locale.ROOT, "%s: %.4f off, %.4f of the matter there%n", good ? "calm" : "FAILED calm", worst, held); if (!good) System.exit(1);
     }
 
     /**
@@ -582,7 +582,7 @@ final class LabScenes {
         if (set.containsKey("film")) {     // from the saved state on, so many seconds as the game draws them, frame after frame with its past
             e.picture.sparse = (int) f(set, "sparse", e.picture.sparse); e.picture.keep = (int) f(set, "past", e.picture.keep);
             LabState.load(e, new File(set.get("film"))); float fps = f(set, "fps", 30), crop = f(set, "crop", 50); double begin = e.time(); LabBench.Clock clock = new LabBench.Clock(lab, t -> List.of()); float[] c = {0, eye, 0, f(set, "yaw", 0), eye - f(set, "down", 12), -100, crop}, was = null;
-            for (int k = 0; k < f(set, "seconds", .5f) * fps; k++) { clock.frame(begin + k / (double) fps, 1 / fps, dt); if (set.containsKey("count")) e.picture.counted(); var i = lab.frame(c, was, k, 1 / fps, true); was = c; if (set.containsKey("count")) { int[] m = e.picture.counted(); System.out.printf(Locale.ROOT, "%d march %.1f reads a ray, samples %.1f (back %.1f, bare %.1f, clear %.1f), eighths %.1f%n", k, m[3] / (double) m[2], m[6] / (double) m[2], m[8] / (double) m[2], m[9] / (double) m[2], m[10] / (double) m[2], m[7] / (double) m[2]); } javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", k))); }
+            for (int k = 0; k < f(set, "seconds", .5f) * fps; k++) { clock.frame(begin + k / (double) fps, 1 / fps, dt); if (set.containsKey("count")) LabReads.counted(); var i = lab.frame(c, was, k, 1 / fps, true); was = c; if (set.containsKey("count")) { int[] m = LabReads.counted(); System.out.printf(Locale.ROOT, "%d march %.1f reads a ray, samples %.1f (back %.1f, bare %.1f, clear %.1f), eighths %.1f%n", k, m[3] / (double) m[2], m[6] / (double) m[2], m[8] / (double) m[2], m[9] / (double) m[2], m[10] / (double) m[2], m[7] / (double) m[2]); } javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", k))); }
             System.exit(0);
         }
         String[] shots = set.getOrDefault("shots", "-1,-.7,-.5,-.3,-.1,.1,.3,.6").split(","); int shot = 0; lab.frames = (int) f(set, "frames", 3); long t0 = System.nanoTime();
@@ -652,7 +652,7 @@ final class LabScenes {
                 e[1].work(share);
                 if (e[1].preparing() && e[1].grid.changed && !Arrays.deepEquals(only(before, of), slots(e[1], of))) { System.out.println("FAILED: matter changed while step " + k + " was prepared"); System.exit(1); }
             }
-            most = Math.max(most, frames); double[] whole = e[0].held(), parts = e[1].held();
+            most = Math.max(most, frames); double[] whole = LabReads.held(e[0]), parts = LabReads.held(e[1]);
             if (!Arrays.equals(whole, parts) || !Arrays.equals(e[0].bricksByLevel(), e[1].bricksByLevel())) { System.out.printf("FAILED at step %d: %s, in pieces %s%n", k, Arrays.toString(whole), Arrays.toString(parts)); System.exit(1); }
         }
         System.out.printf(Locale.ROOT, "pieces: the same matter to the last bit; at most %d frames a step, bricks %s, refused %d%n", most, Arrays.toString(e[1].bricksByLevel()), e[1].grid.refused);
@@ -664,7 +664,7 @@ final class LabScenes {
         for (float[] at : new float[][]{{-15.2f, 65.8f, -128.4f, 500}, {-11.1f, 1, 489.7f, 0}, {-746.3f, 1, -535, 0}}) {
             LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); MatterEngine e = new MatterEngine(256, w); e.wait = true; e.law.windX = 0; e.law.angle = .011f; e.eye(0, 67, at[3]);
             for (int k = 0; k < 3; k++) e.step(.05f, k > 0 ? List.of() : List.of(new Release(at[0], at[1], at[2], Shape.ball(0, 0, 0, 1.8), new Amounts(355, 0, 0, 0, 0, 230, 28, 0, 0, 0, 0), 0, 7, Ground.TURF.dust, false)));
-            double all = e.held()[0], near = e.held(new double[]{at[0] - 24, at[1] - 24, at[2] - 24, at[0] + 24, at[1] + 24, at[2] + 24})[0];
+            double all = LabReads.held(e)[0], near = LabReads.held(e, new double[]{at[0] - 24, at[1] - 24, at[2] - 24, at[0] + 24, at[1] + 24, at[2] + 24})[0];
             System.out.printf(Locale.ROOT, "corner at %.0f %.0f %.0f: soot %.0f of 355, %.0f of it within 24 m; bricks %s%n", at[0], at[1], at[2], all, near, Arrays.toString(e.bricksByLevel()));
             if (Math.abs(all - 355) > 4 || near < 350) { System.out.println("FAILED"); System.exit(1); }
             e.close();
@@ -677,7 +677,7 @@ final class LabScenes {
             LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 32); w.box(0, 0, -20, 40, 20, 20, 2); w.box(0, 0, -16, 40, 16, 16, 0);
             MatterEngine e = new MatterEngine(192, new LateBlocks(w, lag, new HashMap<>(), new int[1])); e.wait = true; e.law.windX = 8; e.law.finest = 1; e.eye(0, 8, -40);
             for (int k = 0; k < 32; k++) e.step(.05f, k > 0 ? List.of() : List.of(new Release(-7, 8, 0, Shape.ball(0, 0, 0, 5), new Amounts(1000, 0, 0, 0, 0, 0, 0, 5000, 0, 0, 0), 0, 7, Ground.TURF.dust, false)));
-            double all = e.held()[0], in = e.held(new double[]{0, 0, -16, 40, 16, 16})[0];
+            double all = LabReads.held(e)[0], in = LabReads.held(e, new double[]{0, 0, -16, 40, 16, 16})[0];
             System.out.printf(Locale.ROOT, "tunnel, blocks read after %d steps: soot %.0f of 1000, %.0f of it inside; bricks %s%n", lag, all, in, Arrays.toString(e.bricksByLevel()));
             if (Math.abs(all - 1000) > 10 || in < 200) { System.out.println("FAILED"); System.exit(1); }
             e.close();
@@ -735,15 +735,15 @@ final class LabScenes {
             }
             if (scene.equals("shut") && n % 5 == 0) {
                 // cells of 4 m at the walls may keep the street's air: while there are any, the inner box tells
-                double[] h = e.held(new double[]{11, 2, -5, 21, 6, 2}), k = e.held(new double[]{12, 0, -4, 20, 8, 0});
+                double[] h = LabReads.held(e, new double[]{11, 2, -5, 21, 6, 2}), k = LabReads.held(e, new double[]{12, 0, -4, 20, 8, 0});
                 System.out.printf(Locale.ROOT, "in the shut house at %.2f s: fine %.3g coarse %.3g soot %.3g grains %.3g, cells to level %.0f; its middle: fine %.3g coarse %.3g, level %.0f%n", now, h[1], h[2], h[0], h[5], h[8], k[1], k[2], k[8]);
             }
             if (scene.equals("cell") && n % 4 == 0) {
-                double[] h = e.held(new double[]{-4, 0, -4, 5, 4, 5}), k = e.held(); Amounts g = source.total();
+                double[] h = LabReads.held(e, new double[]{-4, 0, -4, 5, 4, 5}), k = LabReads.held(e); Amounts g = source.total();
                 System.out.printf(Locale.ROOT, "in the room at %.2f s: soot %.4g of %.4g, given %.4g; fine %.4g of %.4g; heat %.4g of %.4g; coarse %.4g of %.4g, in all %.4g; grains %.4g of %.4g, in all %.4g; its cells to level %.0f%n", now, h[0], k[0], e.given, h[1], k[1], h[3], k[3], h[2], k[2], g.coarse(), h[5], k[5], g.grains(), h[8]);
             }
             if (!bench && strikes.many == 1 && n % 10 == 0) {
-                double[] h = e.held(); System.out.printf(Locale.ROOT, "t=%.2f given soot %.0f fine %.0f, raised by the wave %.0f; held soot %.0f fine %.0f coarse %.0f heat %.0f mist %.0f grains %.0f%n", now, e.given, e.dust, e.raised, h[0], h[1], h[2], h[3], h[4], h[5]);
+                double[] h = LabReads.held(e); System.out.printf(Locale.ROOT, "t=%.2f given soot %.0f fine %.0f, raised by the wave %.0f; held soot %.0f fine %.0f coarse %.0f heat %.0f mist %.0f grains %.0f%n", now, e.given, e.dust, e.raised, h[0], h[1], h[2], h[3], h[4], h[5]);
             }
             if (set.containsKey("pace") && Math.floor(now / f(set, "pace", 1) + 1e-3) > Math.floor((now - dt) / f(set, "pace", 1) + 1e-3)) System.out.println(LabPace.of(e, now, at[0], base, at[1]));
             if (n % 10 == 0 && MatterGl.watch != null) System.out.println(LabBench.line("ms a step:", MatterGl.watch.sum(), 10));
@@ -879,7 +879,7 @@ final class LabScenes {
             if (bare && first == null) first = i; else if (bare && e.time() < 3) for (int y = 0; y < lab.height; y++) for (int x = 0; x < lab.width / 16; x++) if (i.getRGB(x, y) != first.getRGB(x, y)) throw new IllegalStateException("frame " + n + ": untouched ground or sky changes at " + x + ", " + y);
             javax.imageio.ImageIO.write(i, "png", new File(out, String.format("f%03d.png", n)));
         }
-        double[] is = e.held(); System.out.printf(Locale.ROOT, "soot %.0f of %.0f given; fine dust %.0f of %.0f given and %.0f raised (the reading of %.2f s)%n", is[0], e.given, is[1], e.dust, e.raised, e.read);
+        double[] is = LabReads.held(e); System.out.printf(Locale.ROOT, "soot %.0f of %.0f given; fine dust %.0f of %.0f given and %.0f raised (the reading of %.2f s)%n", is[0], e.given, is[1], e.dust, e.raised, e.read);
         double g = Math.max(is[0] + is[1], 1e-9), y = is[10] / g, x = is[11] / g; System.out.printf(Locale.ROOT, "its middle %.2f m high, %.2f m off, spread up %.2f m; heat %.0f%n", y, x, Math.sqrt(Math.max(is[14] / g - y * y, 0)), is[3]);
         System.out.printf("%d frames; fastest gas %.1f m/s, matter %.1f%n", n, e.topSpeed, e.race);
     }
@@ -914,7 +914,7 @@ final class LabScenes {
         if (set.containsKey("states")) LabState.save(e, "turf", new File(out, "town.state"));
         double start = play.time(); int n = 0;
         for (; start + n / 30. < all; n++) javax.imageio.ImageIO.write(play.frame(start + n / 30., c, 1), "png", new File(out, String.format("f%03d.png", n)));
-        double[] is = e.held(); System.out.printf(Locale.ROOT, "%d frames, bricks %s, cells %.1f times coarser; soot %.0f of %.0f given%n", n, java.util.Arrays.toString(e.bricksByLevel()), e.tight() * coarse, is[0], e.given);
+        double[] is = LabReads.held(e); System.out.printf(Locale.ROOT, "%d frames, bricks %s, cells %.1f times coarser; soot %.0f of %.0f given%n", n, java.util.Arrays.toString(e.bricksByLevel()), e.tight() * coarse, is[0], e.given);
     }
 
     /**
@@ -994,7 +994,7 @@ final class LabScenes {
                 float[] c = camera(h.scene(), v, 0); String line = new File(st).getName() + " " + v;
                 if (set.containsKey("count")) for (int half = 0; half < 2; half++) {        // where the earlier solution's time is, and in the middle of the two
                     if (v.equals(set.getOrDefault("view", "mid,near").split(",")[0]) && half == 0) { LabBench.Clock k = new LabBench.Clock(lab, dt -> List.of()); k.unseen(.05f); k.unseen(.05f); }
-                    p.at(p.to() - (2 - half) * .025); int[] n = p.counted(); lab.flat = 0; lab.screen().forget(); lab.frame(c, null, 0, 0, false); n = p.counted();
+                    p.at(p.to() - (2 - half) * .025); int[] n = LabReads.counted(); lab.flat = 0; lab.screen().forget(); lab.frame(c, null, 0, 0, false); n = LabReads.counted();
                     System.out.printf("%s, %s: bricks %d, light %.0f reads a node (%.1f a cell), march %.1f a pixel of %d, %.0f in matter (%.0f %% of pixels), samples %.1f (taken back %.1f, bare %.1f, in clear air %.1f), eighths %.1f, tiles rays pass %.2f, are drawn %.2f, covered over a hundredth %.3f%n", line, half == 0 ? "one" : "between two", lab.engine.bricksInUse(), n[1] / (double) n[0], n[1] / (double) n[0] * 1000 / 4096, n[3] / (double) n[2], n[2], n[5] / (double) Math.max(n[4], 1), 100. * n[4] / n[2], n[6] / (double) n[2], n[8] / (double) n[2], n[9] / (double) n[2], n[10] / (double) n[2], n[7] / (double) n[2], tiled(lab.screen(), 1), tiled(lab.screen(), 8), covered(lab, w, ht));
                 }
                 if (set.containsKey("count")) continue;
