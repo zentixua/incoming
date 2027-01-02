@@ -117,7 +117,8 @@ public final class Blown {
         // the front's curve, measured on a plain, has in it what the gas does there; the air gives only what it has over that: the same charge is worked twice on one grid, here and on a plain, and the second is taken off as far as the front
         // comes. So no rule says what is "inside", nor what is land and what is building, and where nothing shuts the gas in the difference is nothing by itself. Past NEAR it is not worked, for so far off nothing of a house breaks, gas or no gas (Far)
         double far = Math.sqrt(sq(c[0], lo[0], hi[0]) + sq(c[2], lo[1], hi[2]) + sq(c[1], 0, hi[1])), cube = Math.cbrt(kg);
-        boolean roof = !dry && far <= NEAR * cube && (with != null || !holds(Math.min(1e4, SURE / room(floor))));
+        double[] room = dry || with != null ? null : room(floor);
+        boolean roof = !dry && far <= NEAR * cube && (room == null || room[1] > .5 || !holds(Math.min(1e4, SURE / room[0])));
         int edge = 3 + (int) Math.ceil(EDGE * cube);
         int[] box = {Math.min(lo[0], c[0] - 1) - edge, lie.floor(Math.min(lo[0], c[0] - 1) - edge, Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge, Math.max(hi[2], c[2] + 1) + edge, edge), Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge + 1, Math.max(hi[1], c[1] + 1) + edge + 1, Math.max(hi[2], c[2] + 1) + edge + 1};
         this.box = box;
@@ -142,26 +143,31 @@ public final class Blown {
         for (int o = 0; o < peak.length; o++) if (peak[o] > 0 && Break.breaks(Break.press(t, s.x[o / 6], s.y[o / 6], s.z[o / 6], times * peak[o], times * peak[o] * lasts[o] / Math.E, o % 6 ^ 1))) return false;
         return true;
     }
-    /** How much of the room its gas would have on bare ground the charge sees round it, 0 to 1: what shuts it in presses it up by as much. Lines to all the places on a cube's sides, so it is the same turned. */
-    double room(int floor) {
+    /**
+     * How much of the room its gas would have on bare ground the charge sees round it, 0 to 1: what shuts it in presses it up by as much; and how much of it this building takes. What takes more than half of it has the gas in it: that blows out by its
+     * openings, and whoever wants to see it has to have it worked, though every wall stands. Lines to all the places on a cube's sides, so it is the same turned.
+     */
+    double[] room(int floor) {
         int far = (int) Math.ceil(ROOM * Math.cbrt(kg));
-        double has = 0, open = 0;
+        double has = 0, open = 0, own = 0;
         for (int a = -4; a <= 4; a++) for (int b = -4; b <= 4; b++) for (int d = -4; d <= 4; d++) {
             if (Math.max(Math.abs(a), Math.max(Math.abs(b), Math.abs(d))) < 4) continue;
             double l = Math.sqrt(a * a + b * b + d * d);
-            int free = 0, bare = 0;
+            int free = 0, bare = 0, by = -1;
             for (boolean on = true; bare < far; ) {
                 int x = (int) Math.rint((bare + 1) * a / l), y = c[1] + (int) Math.rint((bare + 1) * b / l), z = (int) Math.rint((bare + 1) * d / l);
                 if (y < floor) break;
                 bare++;
-                if (on &= !solid(c[0] + x, y, c[2] + z)) free = bare;
+                if (on && solid(c[0] + x, y, c[2] + z)) { on = false; by = s.at(c[0] + x, y, c[2] + z); }
+                if (on) free = bare;
             }
             // a line stands for the less of the sky the nearer it is to a corner of the cube
             double of = 1 / (l * l * l);
             has += of * free * free * free;
             open += of * bare * bare * bare;
+            if (by >= 0 && !s.ground[by]) own += of * (bare * bare * bare - free * free * free);
         }
-        return has / open;
+        return new double[]{has / open, own / open};
     }
     /** m / kg^(1/3): twice as far as the gas of a charge goes on bare ground until it presses no more than the air does (15 MJ/kg at 1 atm: 59 m³ a kg, a half ball of 3). */
     private static final double ROOM = 6;

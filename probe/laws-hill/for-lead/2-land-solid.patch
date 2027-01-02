@@ -1,5 +1,5 @@
 diff --git a/probe/laws-solid-c/java/Stand.java b/probe/laws-solid-c/java/Stand.java
-index 63624e1..412fb8d 100644
+index 3f9a7c1..84b26fc 100644
 --- a/probe/laws-solid-c/java/Stand.java
 +++ b/probe/laws-solid-c/java/Stand.java
 @@ -50,6 +50,8 @@ final class Stand {
@@ -20,7 +20,7 @@ index 63624e1..412fb8d 100644
          kg = new int[n]; cm = new int[n]; pull = new int[n]; crush = new int[n]; load = new double[n]; hung = new int[n];
          edges = new short[n];
          for (int i = 0; i < n; i++) {
-@@ -123,7 +125,9 @@ final class Stand {
+@@ -115,7 +117,9 @@ final class Stand {
              held[i] = grid[cell[i] + dy] < 0 && over.solid() && over.hold().pull() >= 2;
              for (int k = 0; k < 4; k++) {
                  int o = side(k);
@@ -31,7 +31,7 @@ index 63624e1..412fb8d 100644
              }
          }
          for (int i = 0; i < n; i++) if (!slight[i] || crown[i]) for (int k = 0; k < 12; k++) {
-@@ -208,6 +212,24 @@ final class Stand {
+@@ -230,6 +234,24 @@ final class Stand {
          }
      }
  
@@ -56,7 +56,7 @@ index 63624e1..412fb8d 100644
      /** What a block bears pulled across a cut so many rows deep. */
      private double across(int i, int deep) {
          Stuff s = stuff[i];
-@@ -229,7 +251,7 @@ final class Stand {
+@@ -251,7 +273,7 @@ final class Stand {
          hung[s] = -1;
          for (int k = 0; k < t; k++) {
              int i = q[k];
@@ -65,7 +65,7 @@ index 63624e1..412fb8d 100644
              soil |= stuff[i].natural();
              for (int o = 0; o < 18; o++) {
                  int j = o < 4 ? grid[cell[i] + side(o)] : o < 6 ? grid[cell[i] + (o == 4 ? dy : -dy)] : (edges[i] >> o - 6 & 1) != 0 ? grid[cell[i] + edge(o - 6)] : -1;
-@@ -285,6 +307,7 @@ final class Stand {
+@@ -307,6 +329,7 @@ final class Stand {
          boolean[] land = ground == null ? null : land();
          for (int i = 0; i < n; i++) if (here[i] && (based[i] || held[i] || floating[i] || land != null && land[i])) put(way, all ? i : n + i, 0);
          int no = all ? 0 : SX[from], nz = all ? 0 : SZ[from];
@@ -73,7 +73,7 @@ index 63624e1..412fb8d 100644
          int empty = 0;
          for (int at = 0; empty < ROUND; at++) {
              int b = at & ROUND - 1;
-@@ -484,7 +507,7 @@ final class Stand {
+@@ -506,7 +529,7 @@ final class Stand {
          for (int i = 0; i < n; i++) if (here[i]) {
              more[i] = Math.round(kg[i] * 981L * times);
              long own = (long) cm[i] * crush[i];
@@ -82,7 +82,7 @@ index 63624e1..412fb8d 100644
              for (int o = 0; o < 18; o++) {
                  int j = there(cell[i] + over(o));
                  if (j < 0 || o > 5 && (edges[i] >> o - 6 & 1) == 0 && (edges[j] >> BACK[o] - 6 & 1) == 0) continue;
-@@ -571,7 +594,7 @@ final class Stand {
+@@ -593,7 +616,7 @@ final class Stand {
                      int i = q[k];
                      load += kg[i] * 981. * MARGIN;
                      long own = (long) cm[i] * crush[i];
@@ -91,7 +91,7 @@ index 63624e1..412fb8d 100644
                      for (int o = 0; o < 18; o++) {
                          int j = there(cell[i] + over(o));
                          if (j < 0 || o > 5 && (edges[i] >> o - 6 & 1) == 0 && (edges[j] >> BACK[o] - 6 & 1) == 0) continue;
-@@ -586,7 +609,7 @@ final class Stand {
+@@ -608,7 +631,7 @@ final class Stand {
                  for (int k = 0; k < t; k++) {
                      int i = q[k];
                      // a long thin thing would need a round for each of its joints: after sixty the whole part is raised
@@ -100,7 +100,7 @@ index 63624e1..412fb8d 100644
                      for (int o = 0; o < 18; o++) { int j = there(cell[i] + over(o)); if (j >= 0 && !in[j] && (o < 6 || (edges[i] >> o - 6 & 1) != 0 || (edges[j] >> BACK[o] - 6 & 1) != 0)) { rim = true; now[j] = Math.max(now[j], spare[j] * more); } }
                      if (rim) now[i] = Math.max(now[i], spare[i] * more);
                  }
-@@ -607,7 +630,7 @@ final class Stand {
+@@ -629,7 +652,7 @@ final class Stand {
  
      /**
       * Which of the listed blocks are the land itself: soil and rock in columns down to ground that is not listed, in layers three wide or more, or it is a pillar or a wall of stone. Land moves with the ground and is no foot to be asked;
@@ -109,7 +109,7 @@ index 63624e1..412fb8d 100644
       */
      private boolean[] land() {
          boolean[] is = new boolean[n], core = new boolean[n];
-@@ -616,8 +639,8 @@ final class Stand {
+@@ -638,8 +661,8 @@ final class Stand {
              boolean any = false;
              for (int q = from; q < to; q++) { int i = order[q]; is[i] = here[i] && stuff[i].natural() && (based[i] || there(cell[i] - dy) >= 0 && is[grid[cell[i] - dy]]); any |= is[i]; }
              if (!any) break;
@@ -120,7 +120,7 @@ index 63624e1..412fb8d 100644
          }
          return is;
      }
-@@ -724,16 +747,26 @@ final class Stand {
+@@ -746,16 +769,26 @@ final class Stand {
          int[] bad = new int[16], floor = new int[16], rim = new int[16], edge = new int[16], rim2 = new int[16], edge2 = new int[16];
          int[][] runs = push == null ? null : runs(push.alongX);
          boolean[] land = land();
@@ -149,7 +149,7 @@ index 63624e1..412fb8d 100644
                  if (push != null) {
                      f[i] = push.force[i];
                      // twice the height, so that it is whole
-@@ -743,10 +776,11 @@ final class Stand {
+@@ -765,10 +798,11 @@ final class Stand {
              }
              for (int q = from; q < to; q++) {
                  int i = order[q];
@@ -163,7 +163,7 @@ index 63624e1..412fb8d 100644
                      int r = find(i), s = find(j);
                      if (r == s) continue;
                      up[s] = r;
-@@ -754,6 +788,8 @@ final class Stand {
+@@ -776,6 +810,8 @@ final class Stand {
                      mx[r] += mx[s];
                      mz[r] += mz[s];
                      firm[r] |= firm[s];
@@ -172,7 +172,7 @@ index 63624e1..412fb8d 100644
                      if (push != null) {
                          f[r] += f[s];
                          fy[r] += fy[s];
-@@ -763,7 +799,7 @@ final class Stand {
+@@ -785,7 +821,7 @@ final class Stand {
              }
              for (int q = from; q < to; q++) {
                  int i = order[q];
@@ -181,7 +181,7 @@ index 63624e1..412fb8d 100644
                      a[i] = ax[i] = az[i] = axx[i] = azz[i] = axz[i] = af[i] = ac[i] = own[i] = 0;
                      many[i] = solid[i] = 0;
                      lx[i] = lz[i] = ls[i] = ld[i] = Integer.MAX_VALUE;
-@@ -772,10 +808,10 @@ final class Stand {
+@@ -794,10 +830,10 @@ final class Stand {
                      if (rack != null) rack[i] = 0;
                  }
              }
@@ -194,7 +194,7 @@ index 63624e1..412fb8d 100644
                  int r = find(i);
                  // glass is no foot beside a wall
                  if (slight[i] && solid[r] > 0) continue;
-@@ -802,18 +838,19 @@ final class Stand {
+@@ -824,18 +860,19 @@ final class Stand {
              if (rack != null) for (int q = from; q < to; q++) {
                  int i = order[q];
                  // once for a run: at its first block
@@ -219,7 +219,7 @@ index 63624e1..412fb8d 100644
                  double leansX = 0, leansZ = 0;
                  double grain = a[i] / 100. / many[i];
                  for (int k = 0; k < 4; k++) {
-@@ -826,28 +863,30 @@ final class Stand {
+@@ -848,28 +885,30 @@ final class Stand {
                      double inert = ((double) Math.subtractExact(Math.multiplyExact(akk, a[i]), Math.multiplyExact(ak, ak)) / a[i] * unit * unit + own[i] / 120_000.) / 100;
                      double low = ((double) (ak - lo * a[i]) / a[i]) * unit + grain / 2, high = ((double) (hi * a[i] - ak) / a[i]) * unit + grain / 2;
                      double wide = Math.max(low, high), glue = af[i] / (double) a[i] * 1000 * inert / wide, down = load * Math.max(0, 1 - tight);
@@ -257,7 +257,7 @@ index 63624e1..412fb8d 100644
                  } else {
                      if (!(lean > Math.max(1, MARGIN * was[i]) || tight > 1 || side > Math.max(1, MARGIN * wasU[i]))) continue;
                      bad = mark(bad, ++c, i);
-@@ -875,7 +914,8 @@ final class Stand {
+@@ -897,7 +936,8 @@ final class Stand {
              seen[bad[f0]] = f0 + 1;
              for (int k = 0; k < many1; k++) for (int o = 0; o < 18; o++) {
                  int j = o < 4 ? there(cell[all[k]] + side(o)) : o < 6 ? there(cell[all[k]] + (o == 4 ? dy : -dy)) : (edges[all[k]] >> o - 6 & 1) != 0 ? there(cell[all[k]] + edge(o - 6)) : -1;
@@ -267,7 +267,7 @@ index 63624e1..412fb8d 100644
                  seen[j] = f0 + 1;
                  all[many1++] = j;
              }
-@@ -886,6 +926,13 @@ final class Stand {
+@@ -908,6 +948,13 @@ final class Stand {
          return t;
      }
  
