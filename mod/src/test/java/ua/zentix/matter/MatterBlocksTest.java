@@ -22,7 +22,7 @@ class MatterBlocksTest {
     /** Ground under y = 0 and what {@code full} adds. */
     private static MatterBlocks blocks(Full full) {
         return new MatterBlocks() {
-            @Override public float height(float x, float z) { return 0; }
+            @Override public float height(float x, float z) { int y = 64; while (y > 0 && !full((int) Math.floor(x), y - 1, (int) Math.floor(z))) y--; return y; }
             @Override public Dust kind(float x, float z) { return Dust.EARTH; }
             @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
             @Override public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { return true; }
@@ -160,6 +160,9 @@ class MatterBlocksTest {
         assertTrue(cave.opening(.5, 0, .5, 1e9, MatterBlocks.HALL) > 100, "by the near look it is open"); assertEquals(9, cave.opening(.5, 0, .5, 1e9, far), 1);
         List<Release> in = new ArrayList<>(List.of(ball(0, 1, 0).vented(5000))); double pent = Release.indoors(in, cave, new Release.Room(MatterBlocks.INSIDE, far, false, false, 0), .5, 0, .5, 0, .05, new Vents());
         assertTrue(gas(in) <= 10 * Release.VENT * .05); assertEquals(5000, gas(in) + pent, 1);
+        // a hangar with a wide gate and a hill 35 m before it: the gate leads out, though no way goes on for as far as the gas reaches
+        MatterBlocks hangar = blocks((x, y, z) -> x > 35 || (Math.max(Math.abs(x), Math.abs(z)) == 15 || y == 10 && Math.max(Math.abs(x), Math.abs(z)) < 15) && y <= 10 && !(x == 15 && y < 8 && Math.abs(z) < 8));
+        assertTrue(hangar.opening(.5, 0, .5, 1e9, far) > 30, "" + hangar.opening(.5, 0, .5, 1e9, far));
     }
 
     /** What is walled but open to the sky, or has a wide mouth, holds nothing back; the field neither. */

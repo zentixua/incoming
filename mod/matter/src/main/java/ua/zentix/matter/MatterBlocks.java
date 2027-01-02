@@ -134,11 +134,17 @@ public interface MatterBlocks {
             for (int a = 0; a < BESIDE.length; a++) for (int b = 0; b < BESIDE.length; b++) {
                 if (a + b > 0 && !(a > 0 && goes[Math.max(a - 2, 0)][b]) && !(b > 0 && goes[a][Math.max(b - 2, 0)])) continue;
                 double p = BESIDE[a], q = BESIDE[b], sx = x + p * ux + q * vx, sy = from + q * vy, sz = z + p * uz + q * vz;
-                if (a + b > 0 && way(x, from, z, sx, sy, sz) != Double.POSITIVE_INFINITY || !open(sx, sy, sz, sx + far * dx, sy + far * dy, sz + far * dz)) continue;
+                if (a + b > 0 && way(x, from, z, sx, sy, sz) != Double.POSITIVE_INFINITY || !out(sx, sy, sz, dx, dy, dz, far)) continue;
                 goes[a][b] = true; if ((sum += WIDE[a] * WIDE[b]) >= enough) return sum;
             }
         }
         return sum;
+    }
+
+    /** Whether a way from a place is out: it goes on for {@code far} m, or comes under the open sky within {@link #HALL}, as through a gate with a hill behind it. */
+    private boolean out(double x, double y, double z, double dx, double dy, double dz, double far) {
+        double ex = x + HALL * dx, ey = y + HALL * dy, ez = z + HALL * dz; if (!open(x, y, z, ex, ey, ez)) return false;
+        return far <= HALL || height((float) ex, (float) ez) <= ey + .5 || open(x, y, z, x + far * dx, y + far * dy, z + far * dz);
     }
 
     /** Nothing full stands between a and b; may be as old as half a second. */

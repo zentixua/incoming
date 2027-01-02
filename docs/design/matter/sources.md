@@ -100,7 +100,7 @@ burst, 14 ending at full blocks within 24 m make a building (est.; doors and win
 burst's own place sees them, so none lie on the roof, what a skirt would raise beyond the walls is not raised, and the wave lifts nothing in the
 street. All 17 make a closed room. New gas leaves only as fast as the way out is wide: at 100 m/s (est.) through the cross-section of the
 air that goes on for 24 m, measured along the same ways and beside them (`MatterBlocks.opening`; a door 2 m², the sky over a courtyard hundreds, so
-only houses, cellars and caves hold any back). Under a roof the ways are followed as far as the burst's gas reaches, one and a half radii of the half ball it fills (`Release.far`, est.): by 24 m alone a cave 40 m wide was the field, and all gas of 10 t
+only houses, cellars and caves hold any back). Under a roof the ways are followed as far as the burst's gas reaches, one and a half radii of the half ball it fills (`Release.far`, est.): a way that comes under the open sky within 24 m is out. By 24 m alone a cave 40 m wide was the field, and all gas of 10 t
 came at once out of its hole of three at 4500 m/s. What others in sight of the place take of the way out in the same step is gone (`Vents`). A fire holds no pressure, windows and doors give way at some hundred Pa: its gas goes at 30 m/s (est.), and what finds no way out cools in the room and does not wait. A missile's gas of a second through one door went at 1000 to 2900 m/s, and
 the solver made matter of it. What cannot leave waits, cools in 4 s (est.) and comes over a second from the burst's place once there is
 room, also after the source has ended (`Release.indoors`). The server breaks walls some ticks after the burst: then the wave comes at once.

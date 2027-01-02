@@ -6,7 +6,7 @@ struct Src {
     vec4 more;      // mist, thrown grains, m2; red and blue of the dust times its m2
     vec4 push;      // m4/s; w: outward
     float inner, high, uneven; int seed;
-    float gas, born, x0, clear;    // m3; width of the cells it is made for, m; x0: born under a roof; clear: over this height nothing stands within its reach
+    float gas, born, x0, clear;    // m3; width of the cells it is made for, m; x0: born under a roof, 2: of what goes on and on there; clear: over this height nothing stands within its reach
 };
 layout(std430, binding = 2) readonly buffer Srcs { ivec4 nSrc; Src src[]; };
 const float GRAIN = 1e8;            // fixed-point scale of the weights: their sum stays under 20

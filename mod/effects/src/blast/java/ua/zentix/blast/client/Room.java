@@ -19,6 +19,12 @@ public final class Room {
     /** How fast a ball let out of its room grows to its size, m a tick (est.: a fuel ball's own first growth, tens of metres a second). */
     private static final double LET_OUT = 2;
 
+    /** So many radii of its ball at its widest are walls looked for (est.): a cave is seldom round. By {@link MatterBlocks#HALL} alone a cave 40 m wide held nothing, and the ball of 10 t in it stood over the land. */
+    private static final double ROUND = 1.5;
+
+    /** How far off a wall still holds the ball, m. */
+    private final double far;
+
     private double now = Double.POSITIVE_INFINITY, before = Double.POSITIVE_INFINITY;
     private boolean within;
 
@@ -41,11 +47,16 @@ public final class Room {
     /** The walls are looked for from no farther over or under a burst, m. */
     private static final double OVER = 1.5;
 
+    /** Round a ball that grows to a radius of {@code widest}, m. */
+    public Room(double widest) {
+        far = Math.max(MatterBlocks.HALL, ROUND * widest);
+    }
+
     /** Once a tick; {@code at}: the burst; {@code reach}: how far from the burst its ball gets by its law now, m: a room that wide holds nothing of it back. */
     public void tick(ClientLevel level, Vec3 at, double reach) {
         before = now;
         Vec3 middle = middle(level, at), eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        Walls walls = of(way(level, middle), MatterBlocks.INSIDE);
+        Walls walls = of(way(level, middle), MatterBlocks.INSIDE, far);
         within |= walls.hold(eye.x - middle.x, eye.y - middle.y, eye.z - middle.z)
                 || walls.box != null && covered(level, eye, middle) && hit(level, eye, middle).getType() == HitResult.Type.MISS;
         // the ball stands at the burst: one under the ceiling has less over it than the middle has
@@ -76,10 +87,10 @@ public final class Room {
 
     /**
      * Looks to the sides, up and to the corners between. A room is where {@code shut} of the {@link MatterBlocks#WAYS} or more end at a wall within
-     * {@link MatterBlocks#HALL}: a ball in a street or a wide yard stays the law's, and a window, a door or the hole a bomb came in by does not let it out
+     * {@code reach} m: a ball in a street or a wide yard stays the law's, and a window, a door or the hole a bomb came in by does not let it out
      * through the other walls. Walls without a roof are no room: out of a yard, a pit or a shaft the ball rises.
      */
-    public static Walls of(Way way, int shut) {
+    public static Walls of(Way way, int shut, double reach) {
         double least = Double.POSITIVE_INFINITY;
         double[] box = new double[6], most = new double[6];
         int left = MatterBlocks.WAYS - shut;
@@ -87,7 +98,7 @@ public final class Room {
         for (int j = 1; j >= 0; j--) for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) {
             if (i == 0 && j == 0 && k == 0) continue;
             int[] to = {i, j, k};
-            double far = Math.sqrt(i * i + j * j + k * k), s = MatterBlocks.HALL / far, d = way.to(0, 0, 0, s * i, s * j, s * k);
+            double far = Math.sqrt(i * i + j * j + k * k), s = reach / far, d = way.to(0, 0, 0, s * i, s * j, s * k);
             if (d == Double.POSITIVE_INFINITY) {
                 if (--left < 0) return OPEN;
                 // a side open along its middle and both its corners has no wall
@@ -104,7 +115,7 @@ public final class Room {
         }
         // a side whose middle is a window ends where the wall round it does
         for (int i = 0; i < 6; i++) if (box[i] == 0) box[i] = most[i];
-        if (!roofed(way, box)) return OPEN;
+        if (!roofed(way, box, reach)) return OPEN;
         box[2] = OVER;
         return new Walls(Math.max(LEAST, least), box);
     }
@@ -112,18 +123,18 @@ public final class Room {
     private static final Walls OPEN = new Walls(Double.POSITIVE_INFINITY, null);
 
     /** Whether something is over most of five places: the middle and halfway to each side. A hole in a ceiling leaves it a ceiling, a beam makes none. */
-    private static boolean roofed(Way way, double[] box) {
-        boolean here = over(way, 0, 0), a = over(way, -box[0] / 2, 0), b = over(way, box[1] / 2, 0), c = over(way, 0, -box[4] / 2), d = over(way, 0, box[5] / 2);
+    private static boolean roofed(Way way, double[] box, double reach) {
+        boolean here = over(way, 0, 0, reach), a = over(way, -box[0] / 2, 0, reach), b = over(way, box[1] / 2, 0, reach), c = over(way, 0, -box[4] / 2, reach), d = over(way, 0, box[5] / 2, reach);
         return here ? (a || b) && (c || d) : a && b && (c || d) || c && d && (a || b);
     }
 
-    private static boolean over(Way way, double x, double z) {
-        return way.to(x, 0, z, 0, MatterBlocks.HALL, 0) < Double.POSITIVE_INFINITY;
+    private static boolean over(Way way, double x, double z, double reach) {
+        return way.to(x, 0, z, 0, reach, 0) < Double.POSITIVE_INFINITY;
     }
 
     /** Whether a burst at {@code at} is shut in on all sides, without a window. */
     public static boolean closed(ClientLevel level, Vec3 at) {
-        return of(way(level, middle(level, at)), MatterBlocks.WAYS).box != null;
+        return of(way(level, middle(level, at)), MatterBlocks.WAYS, MatterBlocks.HALL).box != null;
     }
 
     private static BlockHitResult hit(ClientLevel level, Vec3 from, Vec3 to) {
