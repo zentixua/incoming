@@ -30,13 +30,37 @@ final class Buildings {
         all.addAll(h.blows.keySet());
         all.addAll(h.taken.keySet());
         all.addAll(h.bored.keySet());
+        for (long a : h.absent.keySet()) over(s, h.absent.get(a), a);
         Set<Long> done = new HashSet<>();
         List<One> todo = new ArrayList<>();
         List<Long> alone = new ArrayList<>();
         Map<Long, Set<Long>> land = new TreeMap<>();
         for (var e : h.bored.entrySet()) if (!by.built(s.at(e.getKey())) && by.stuff(s.at(e.getKey())).form() != Stuff.Form.FIRM) land.computeIfAbsent(e.getValue(), d -> new TreeSet<>(Hangs.ORDER)).add(e.getKey());
         Set<Long> no = s.kept(land);
-        land.forEach((d, l) -> { for (long a : l) if (!no.contains(a)) goes(d, a, 0, 0, 0, Set.of(), h); });
+        land.forEach((d, l) -> { for (long a : l) if (!no.contains(a)) { new Came(List.of(a), List.of(), h).note(a, d, s.tick, Note.Why.CRUSHED); goes(d, a, 0, 0, 0, Set.of(), h); } });
+        // what one's own hands have taken: the building as it stood with it, whatever it falls into without. Two that were one when they were last found, or are one now, are one question
+        List<Hand> hands = new ArrayList<>();
+        for (long a : h.absent.keySet()) if (hands.stream().noneMatch(o -> o.was.contains(a)) && bore(s, by, a)) {
+            Hand n = new Hand();
+            n.was.addAll(before(s, by, a, h.absent.keySet()));
+            for (long b : n.was) if (by.part(s, b) != 0 && !n.now.contains(b)) { n.now.addAll(building(b)); n.up.addAll(awake); }
+            for (var i = hands.iterator(); i.hasNext(); ) {
+                Hand o = i.next();
+                if (Collections.disjoint(o.now, n.now) && Collections.disjoint(o.was, n.was) && Collections.disjoint(o.up, n.up)) continue;
+                i.remove();
+                n.was.addAll(o.was);
+                n.now.addAll(o.now);
+                n.up.addAll(o.up);
+            }
+            hands.add(n);
+        }
+        for (Hand o : hands) {
+            done.addAll(o.was);
+            done.addAll(o.now);
+            awake.clear();
+            awake.addAll(o.up);
+            if (!o.now.isEmpty()) todo.add(new One(new ArrayList<>(o.now), h, o.was));
+        }
         for (long a : all) if (!done.contains(a) && by.built(s.at(a))) { if (s.loose(a)) { alone.add(a); continue; } List<Long> l = building(a); done.addAll(l); todo.add(new One(l, h)); }
         lone(alone, h);
         answers(todo);
@@ -46,6 +70,30 @@ final class Buildings {
         for (Laws.Mail m : s.mail) if (m instanceof Goes g) for (long c : g.chunks()) for (Laws.Kept k : s.kept(c)) if (k instanceof Awake a && !asked.contains(a) && a.goes(s.tick)) on.add(a);
         on.stream().sorted(Comparator.comparing(a -> a.at()[0], Hangs.ORDER)).forEach(a -> leave(a, h));
         return gone;
+    }
+
+    /** A building somebody has laid hands on: as it stood before, what stands of it, and how it was found if it is awake. */
+    private static final class Hand { final Set<Long> was = new TreeSet<>(Hangs.ORDER), now = new TreeSet<>(Hangs.ORDER); final Set<Awake> up = Collections.newSetFromMap(new IdentityHashMap<>()); }
+
+    private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    /** What hung together with that block before the hands of this tick came to it, or stood on it if it was land; the land they took from under it is listed with it. */
+    private static List<Long> before(Step s, Run by, long at, Set<Long> absent) {
+        List<Long> from = new ArrayList<>(List.of(at));
+        if (!by.built(s.was(at))) for (int[] d : D) { long a = At.of(At.x(at) + d[0], At.y(at) + d[1], At.z(at) + d[2]); if (At.y(a) >= by.bottom) from.add(a); }
+        List<Long> l = Hangs.together(a -> At.y(a) < by.bottom ? Run.FIRM : by.stuff(by.built(s.was(a)) && s.lay(a) ? 0 : s.was(a)), from);
+        Set<Long> in = new HashSet<>(l), land = new TreeSet<>(Hangs.ORDER);
+        for (long a : absent) if (!by.built(s.was(a)) && by.stuff(s.was(a)).solid()) for (int[] d : D) if (in.contains(At.of(At.x(a) + d[0], At.y(a) + d[1], At.z(a) + d[2]))) land.add(a);
+        l.addAll(land);
+        return l;
+    }
+    /** Something could hang on it or stand on it. */
+    private static boolean bore(Step s, Run by, long at) { return by.stuff(s.was(at)).solid() && !(by.built(s.was(at)) && s.lay(at)); }
+
+    /** Of the buildings these were part of, a block of each part that stands. */
+    static Set<Long> stood(Step s, Run by, Set<Long> absent) {
+        Set<Long> l = new TreeSet<>(Hangs.ORDER), done = new HashSet<>();
+        for (long a : absent) if (!done.contains(a) && bore(s, by, a)) { List<Long> was = before(s, by, a, absent); done.addAll(was); for (long b : was) if (by.part(s, b) != 0) l.add(b); }
+        return l;
     }
 
     /** These blocks' buildings belong to the step. */
@@ -93,20 +141,26 @@ final class Buildings {
         private int[] of;
         private List<Struck.Gone> w;
 
-        One(List<Long> now, Hits h) {
+        One(List<Long> now, Hits h) { this(now, h, List.of()); }
+        /** @param before as it stood before this tick's hands; empty: nobody has laid hands on it */
+        One(List<Long> now, Hits h, Collection<Long> before) {
             this.now = now; this.h = h;
             awake = new ArrayList<>(Buildings.this.awake);
             awake.sort(Comparator.comparing(a -> a.at()[0], Hangs.ORDER));
             asked.addAll(awake);
             // as it was found, if it is awake and nothing was added to it: the solid takes no new block into a building
             Awake was = awake.size() == 1 && covers(awake.getFirst(), now) ? awake.getFirst() : null;
-            at = was != null ? was.at() : now.stream().mapToLong(a -> a).toArray();
+            if (was != null && !before.isEmpty()) { Set<Long> in = new HashSet<>(); for (long a : was.at()) in.add(a); if (!in.containsAll(before)) was = null; }
+            SortedSet<Long> whole = new TreeSet<>(Hangs.ORDER);
+            whole.addAll(now);
+            whole.addAll(before);
+            at = was != null ? was.at() : whole.stream().mapToLong(a -> a).toArray();
             int n = at.length;
             code = new int[n];
             goes = new long[n];
             whose = new long[n];
             way = new float[3 * n];
-            for (int i = 0; i < n; i++) { index.put(at[i], i); int c = by.part(s, at[i]); code[i] = was != null ? was.code()[i] : c; if (c == 0) goes[i] = was != null && was.goes()[i] != 0 ? was.goes()[i] : s.tick - 1; }
+            for (int i = 0; i < n; i++) { index.put(at[i], i); int c = by.part(s, at[i]); boolean hand = c == 0 && h.absent.containsKey(at[i]) && !(was != null && was.goes()[i] != 0); code[i] = was != null ? was.code()[i] : hand ? s.was(at[i]) : c; if (c == 0 && !hand) goes[i] = was != null && was.goes()[i] != 0 ? was.goes()[i] : s.tick - 1; }
             // what is to go by earlier answers and stands yet
             for (Awake a : awake) for (int k = 0; k < a.at().length; k++) {
                 Integer i = a.goes()[k] >= s.tick ? index.get(a.at()[k]) : null;
@@ -125,11 +179,12 @@ final class Buildings {
             Map<Long, Double> felt = new HashMap<>();
             for (Blow b : burst) for (int k = 0; k < b.at().length; k++) if (index.containsKey(b.at()[k])) { double p = b.brings()[Blow.OF * k + 1]; doing.merge(b.deed(), p, Double::sum); felt.merge(b.at()[k], p, Double::sum); pushed(b, k, p); }
             for (long a : now) { for (Hits.Hit p : h.on.getOrDefault(a, List.of())) { doing.merge(p.deed(), p.push(), Double::sum); felt.merge(a, p.push(), Double::sum); } Long d = h.takes(a); if (d != null) doing.merge(d, 0., Double::sum); }
+            for (long a : at) { Long d = h.absent.get(a); if (d != null) doing.merge(d, 0., Double::sum); }
             deed = most(doing);
 
             // what goes by another law than the push: burnt through, or a store that was struck hard enough
             taken = new boolean[n];
-            for (int i = 0; i < n; i++) if (!lost[i]) { Facts.Store e = by.facts.store(s.at(at[i])); taken[i] = h.takes(at[i]) != null || e != null && felt.getOrDefault(at[i], 0.) >= e.feels(); }
+            for (int i = 0; i < n; i++) if (!lost[i]) { Facts.Store e = by.part(s, at[i]) == 0 ? null : by.facts.store(s.at(at[i])); taken[i] = h.takes(at[i]) != null || e != null && felt.getOrDefault(at[i], 0.) >= e.feels(); }
             what = List.of("building", Arrays.stream(at).boxed().toList(), bits(lost), bits(taken), burst, now.stream().map(a -> h.on.getOrDefault(a, List.of())).toList());
         }
 
@@ -141,7 +196,8 @@ final class Buildings {
             w = s.once(key(), null);
             List<Long> go = new ArrayList<>();
             for (Struck.Gone g : w) go.add(at[of[g.block()]]);
-            for (int i : of) if (taken[i]) go.add(at[i]);
+            // who has taken it himself asks nobody
+            for (int i : of) if (taken[i] && !h.absent.containsKey(at[i])) go.add(at[i]);
             return go;
         }
 
@@ -156,7 +212,17 @@ final class Buildings {
                 way[3 * i + 1] = (float) (g.vy() / 20 * less);
                 way[3 * i + 2] = (float) (g.vz() / 20 * less);
             }
-            for (int i : of) if (taken[i]) { goes[i] = s.tick; whose[i] = deed; }
+            for (int i : of) if (taken[i]) { goes[i] = h.absent.containsKey(at[i]) ? s.tick - 1 : s.tick; whose[i] = deed; }
+            Came came = new Came(now, burst, h);
+            Map<Long, Struck.Gone> by = new HashMap<>();
+            for (Struck.Gone g : w) by.put(at[of[g.block()]], g);
+            for (long a : now) {
+                Struck.Gone g = by.get(a);
+                int i = index.get(a);
+                if (taken[i] && !firm.contains(a)) came.note(a, deed, s.tick, came.taken(a));
+                else if (g != null) came.note(a, deed, goes[i], g.fell() ? Note.Why.FELL : Note.Why.PUSHED);
+                came.met(a, deed);
+            }
             long last = s.tick;
             for (long g : goes) last = Math.max(last, g);
             Awake a = new Awake(deed, at, code, goes, whose, way, last + SLEEPS);
@@ -177,6 +243,34 @@ final class Buildings {
             s.kept(places);
             open = open.stream().filter(o -> o.firm.addAll(s.kept(o.doing.keySet(), o.go()))).toList();
         }
+    }
+
+    /** What came to some blocks in this step, for whoever asks why ({@link Note}). */
+    private final class Came {
+        private final Map<Long, double[]> on = new HashMap<>();
+        private final Hits h;
+        /** The charge that did most to all of them together. */
+        private Blow most;
+        Came(Collection<Long> at, Collection<Blow> burst, Hits h) {
+            this.h = h;
+            Set<Long> in = at instanceof Set<Long> s ? s : new HashSet<>(at);
+            double best = -1;
+            for (Blow b : burst) {
+                double all = 0;
+                for (int k = 0; k < b.at().length; k++) if (in.contains(b.at()[k])) { double p = b.brings()[Blow.OF * k + 1]; all += p; add(b.at()[k], b.brings()[Blow.OF * k], p); }
+                if (all > best) { best = all; most = b; }
+            }
+            for (long a : in) for (Hits.Hit p : h.on.getOrDefault(a, List.of())) add(a, p.peak(), p.push());
+        }
+        private void add(long at, double peak, double push) { double[] v = on.computeIfAbsent(at, a -> new double[2]); v[0] = Math.max(v[0], peak); v[1] += push; }
+        Note.Why taken(long at) { return h.bored.containsKey(at) ? Note.Why.CRUSHED : h.taken.containsKey(at) ? Note.Why.BURNT : Note.Why.WENT_OFF; }
+        void note(long at, long deed, long tick, Note.Why why) {
+            double[] v = on.getOrDefault(at, new double[2]);
+            Facts.Store own = why == Note.Why.WENT_OFF ? by.facts.store(s.at(at)) : null;
+            if (own != null) { s.note(new Note(at, tick, deed, why, v[0], v[1], Run.bears(by.stuff(s.at(at))), at, own.substance(), own.kg())); return; }
+            s.note(new Note(at, tick, deed, why, v[0], v[1], Run.bears(by.stuff(s.at(at))), most == null ? 0 : most.from(), most == null ? "" : most.substance(), most == null ? 0 : most.kg()));
+        }
+        void met(long at, long deed) { double[] v = on.get(at); if (v != null && v[0] > 0 && v[0] >= Run.bears(by.stuff(s.at(at)))) note(at, deed, s.tick, Note.Why.STRUCK); }
     }
 
     private static BitSet bits(boolean[] b) { BitSet s = new BitSet(); for (int i = 0; i < b.length; i++) s.set(i, b[i]); return s; }
@@ -246,7 +340,11 @@ final class Buildings {
         Map<Long, Set<Long>> places = new TreeMap<>();
         for (Lone l : go) for (long d : l.doing.keySet()) places.computeIfAbsent(d, x -> new TreeSet<>(Hangs.ORDER)).add(l.at);
         s.kept(places);
-        for (Lone l : go) if (s.kept(l.doing.keySet(), List.of(l.at)).isEmpty()) goes(most(l.doing), l.at, l.vx, l.vy, l.vz, Set.of(), h);
+        for (Lone l : go) if (s.kept(l.doing.keySet(), List.of(l.at)).isEmpty()) {
+            Came came = new Came(List.of(l.at), h.blows.getOrDefault(l.at, Set.of()), h);
+            came.note(l.at, most(l.doing), s.tick, h.takes(l.at) != null || l.vx == 0 && l.vy == 0 && l.vz == 0 && by.facts.store(s.at(l.at)) != null ? came.taken(l.at) : Note.Why.PUSHED);
+            goes(most(l.doing), l.at, l.vx, l.vy, l.vz, Set.of(), h);
+        }
     }
     private record Lone(long at, Map<Long, Double> doing, double vx, double vy, double vz) {}
 

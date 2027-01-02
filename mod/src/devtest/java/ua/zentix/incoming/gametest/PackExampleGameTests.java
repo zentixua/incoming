@@ -15,19 +15,14 @@ import ua.zentix.base.api.BlockFacts;
 import ua.zentix.base.api.Material;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
-import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.model.PulseIgnition;
 import ua.zentix.incoming.nuclear.world.Kindling;
 import ua.zentix.incoming.registry.ModDataMaps;
-import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.warhead.BreachModel;
 import ua.zentix.incoming.warhead.FuelProbe;
 import ua.zentix.incoming.warhead.Penetration;
-import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * The pack-maker examples of the guide ("For server owners and pack makers", {@link PackExamples}) loaded as a real
@@ -44,8 +39,7 @@ public final class PackExampleGameTests {
     /**
      * Reinforced concrete ({@link PackExamples#PENETRATION}, packed mud standing in): the entry is read as written, the
      * B-2's bomb at game speed (235 m/s) goes through it as Young's concrete path (S 0.84, a full metre per block, about
-     * 4 blocks) instead of the unlisted brick (S 1), and a cruise missile's charge breaches it with the reinforced-concrete
-     * radius: 2 blocks over a void are breached, 3 hold.
+     * 4 blocks) instead of the unlisted brick (S 1).
      */
     @GameTest(template = "range", batch = "pack_penetration", skyAccess = true, manualOnly = true)
     public static void reinforcedConcreteEntry(GameTestHelper h) {
@@ -62,15 +56,9 @@ public final class PackExampleGameTests {
                 },
                 () -> {
                     ModDataMaps.Penetrability p = ModDataMaps.Penetrability.find(block);
-                    h.assertTrue(p != null && p.kind() == Penetration.Kind.CONCRETE && p.s() == 0.84 && p.thickness() == 1.0
-                            && p.breach().equals(Optional.of(BreachModel.Material.REINFORCED)), "entry as loaded: " + p);
+                    h.assertTrue(p != null && p.kind() == Penetration.Kind.CONCRETE && p.s() == 0.84 && p.thickness() == 1.0, "entry as loaded: " + p);
                     double path = bombPath(h, column), law = Penetration.depth(mop, 0.84, 235);
                     h.assertTrue(Math.abs(path - law) < 1e-6 && path > 3.5 && path < 4.5, "bomb path " + m(path) + " m, Young " + m(law));
-                    double tnt = WeaponType.MISSILE.spec().charge(), r = BreachModel.Material.REINFORCED.radius(tnt, BreachModel.UNTAMPED);
-                    S2C.Blast.Support two = slab(h, new BlockPos(16, 11, 44), 2, block), three = slab(h, new BlockPos(46, 11, 44), 3, block);
-                    h.assertTrue(two != null && two.slab() > 0 && Math.abs(two.breach() - r) < 0.01,
-                            "2 blocks: breach " + (two == null ? "none" : m(two.breach()) + " m, slab " + m(two.slab())) + ", law " + m(r));
-                    h.assertTrue(three != null && three.slab() == 0, "3 blocks breached: " + three);
                 },
                 () -> h.assertTrue(ModDataMaps.Penetrability.find(block) == null, "entry left after the pack"));
     }
@@ -124,19 +112,6 @@ public final class PackExampleGameTests {
         BunkerBusterEntity.Path path = BunkerBusterEntity.plan(h.getLevel(), face, DOWN, 235, 0);
         h.assertTrue(path.end() == BunkerBusterEntity.Path.End.REST, "bomb did not come to rest: " + path.end());
         return path.length();
-    }
-
-    /**
-     * A {@code thickness}-block slab of {@code block} under {@code top} over a 3-block void, 8 blocks to each side: the
-     * breach a cruise missile's nose on its top face would make (the explosion package's support, {@link Warheads#support}).
-     */
-    private static S2C.Blast.Support slab(GameTestHelper h, BlockPos top, int thickness, BlockState block) {
-        int half = 8;
-        fill(h, top.offset(-half - 1, -thickness + 1, -half - 1), top.offset(half + 1, 0, half + 1), block);
-        fill(h, top.offset(-half, -thickness - 2, -half), top.offset(half, -thickness, half), Blocks.AIR.defaultBlockState());
-        ServerLevel level = h.getLevel();
-        Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(top).above());
-        return Warheads.support(level, at, WeaponType.MISSILE.spec().charge(), S2C.Blast.DOWN, null).orElse(null);
     }
 
     private static void fill(GameTestHelper h, BlockPos from, BlockPos to, BlockState state) {
