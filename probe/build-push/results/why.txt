@@ -1,22 +1,20 @@
 wood, 900 kg at 75 m, front alone: 41 blocks lost, 0 of the roof
   0.170 s:      0 Pa, of it gas      0
   0.179 s:      0 Pa, of it gas      0
-  0.188 s:   8353 Pa, of it gas      0
-  0.198 s:   5242 Pa, of it gas      0
-  0.208 s:   2908 Pa, of it gas      0
-  0.216 s:   1538 Pa, of it gas      0
-  0.224 s:    514 Pa, of it gas      0
-  0.232 s:   -236 Pa, of it gas      0
-  0.240 s:   -770 Pa, of it gas      0
-  0.248 s:  -1139 Pa, of it gas      0
-wood, 900 kg at 75 m, with its gas: 137 blocks lost, 21 of the roof
-  0.170 s:      4 Pa, of it gas      4
-  0.179 s:    323 Pa, of it gas    323
-  0.188 s:   9089 Pa, of it gas   9089
-  0.198 s:  15985 Pa, of it gas  15985
-  0.208 s:   2908 Pa, of it gas -14827
-  0.216 s:   1538 Pa, of it gas  -7551
-  0.224 s:    514 Pa, of it gas  -6044
-  0.232 s:  -5933 Pa, of it gas  -5548
-  0.240 s:  -6605 Pa, of it gas  -5352
-  0.248 s:  -6327 Pa, of it gas  -4475
+  0.188 s:   8342 Pa, of it gas      0
+  0.198 s:   5237 Pa, of it gas      0
+  0.206 s:   3294 Pa, of it gas      0
+  0.214 s:   1768 Pa, of it gas      0
+  0.223 s:    600 Pa, of it gas      0
+  0.232 s:   -260 Pa, of it gas      0
+  0.241 s:   -863 Pa, of it gas      0
+wood, 900 kg at 75 m, with its gas: 63 blocks lost, 0 of the roof
+  0.170 s:      2 Pa, of it gas      2
+  0.179 s:    121 Pa, of it gas    121
+  0.188 s:   8342 Pa, of it gas   3353
+  0.198 s:   8637 Pa, of it gas   8637
+  0.206 s:   3294 Pa, of it gas -23126
+  0.214 s:   1768 Pa, of it gas -14096
+  0.223 s:    600 Pa, of it gas -10507
+  0.232 s: -10699 Pa, of it gas -10053
+  0.241 s: -11850 Pa, of it gas  -9706

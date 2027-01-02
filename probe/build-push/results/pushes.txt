@@ -1,15 +1,15 @@
-14 kPa five storeys of brick    0.8   1.0   1.2   1.2   1.6   1.7   1.7   1.7   1.7   1.7  back 0.0, of what the wave takes itself 0.0
-14 kPa wood                     0.5   2.5   2.8   3.3   8.5  11.6  13.8  16.3  17.3  17.9  back 0.0, of what the wave takes itself 0.0
-14 kPa brick                    0.5   2.5   2.8   2.8   2.8   2.8   2.8   2.8   2.8   2.8  back 0.0, of what the wave takes itself 0.0
-14 kPa masonry                  0.5   2.5   2.8   2.8   4.7   8.2  10.0  11.4  13.3  13.5  back 0.0, of what the wave takes itself 0.0
+14 kPa five storeys of brick    0.8   0.9   1.2   1.2   1.6   1.7   1.7   1.7   1.7   1.7  back 0.0, of what the wave takes itself 0.0
+14 kPa wood                     0.5   2.6   2.8   3.5   8.5  12.3  13.8  16.3  16.4  17.7  back 0.0, of what the wave takes itself 0.0
+14 kPa brick                    0.5   2.6   2.8   2.8   2.8   2.9   2.9   3.2   3.2   3.3  back 0.0, of what the wave takes itself 0.0
+14 kPa masonry                  0.5   2.6   2.8   2.8   4.7  10.0  13.1  14.1  15.8  16.4  back 0.0, of what the wave takes itself 0.0
 14 kPa cabin of boards          0.0   1.0   2.0   2.0   2.0   2.0   2.0   2.0   2.0   2.0  back 0.0, of what the wave takes itself 0.0
-35 kPa five storeys of brick    1.4   1.6   1.7   1.7   1.7   1.7   1.7   1.7   1.7   1.7  back 0.0, of what the wave takes itself 0.0
-35 kPa wood                     3.0   6.8  22.6  36.8  46.4  63.2  77.2  97.7  98.2  97.5  back 0.7, of what the wave takes itself 0.1
-35 kPa brick                    2.8   2.8   2.8   2.8   2.8   4.3   4.7   4.8   4.9   5.0  back 0.0, of what the wave takes itself 0.0
-35 kPa masonry                  2.8   2.8   9.0  18.5  24.2  31.0  40.3  63.3  64.5  73.8  back 0.0, of what the wave takes itself 0.0
-35 kPa cabin of boards          2.0   2.0   2.0   2.0   5.4   8.3  10.3  10.3  10.3  10.3  back 0.0, of what the wave takes itself 0.0
-70 kPa five storeys of brick    1.7   1.7   1.7   1.8   2.5   2.9   4.9   5.4   6.0   6.1  back 0.0, of what the wave takes itself 0.0
-70 kPa wood                    10.7  34.4  61.9 100.0 100.0  98.1  99.5 100.0 100.0  99.6  back 1.9, of what the wave takes itself 0.0
-70 kPa brick                    2.8   2.8   3.6   5.3  10.1  11.8  13.3  13.5  14.3  14.3  back 0.0, of what the wave takes itself 0.0
-70 kPa masonry                  2.8  13.1  29.2  40.6  64.5  60.4  56.2  53.6  59.0  60.5  back 10.9, of what the wave takes itself 0.0
-70 kPa cabin of boards          4.9   7.4  24.0  30.4  40.2  97.1 100.0 100.0 100.0 100.0  back 0.0, of what the wave takes itself 0.5
+35 kPa five storeys of brick    1.4   1.6   1.7   2.2   3.2   3.4   3.4   3.4   3.5   3.5  back 0.0, of what the wave takes itself 0.0
+35 kPa wood                     2.8   6.7  20.1  36.1  47.5  63.0  79.5  93.3  97.8  97.7  back 0.1, of what the wave takes itself 0.0
+35 kPa brick                    2.8   2.8   2.9   3.6   4.2   7.7   9.4   9.5  10.3  10.5  back 0.0, of what the wave takes itself 0.0
+35 kPa masonry                  2.8   2.8   9.4  21.9  31.0  45.7  61.1  74.6  81.9  82.1  back 0.0, of what the wave takes itself 0.0
+35 kPa cabin of boards          2.0   2.0   2.0   2.0   5.4   8.3  10.3  10.8  10.8  10.8  back 0.0, of what the wave takes itself 0.0
+70 kPa five storeys of brick    1.7   1.7   3.4   4.0   4.4   5.1   6.6   6.9   7.6   7.7  back 0.0, of what the wave takes itself 0.0
+70 kPa wood                    10.2  34.2  61.4  78.1  97.8  92.0  99.5  99.6  99.8  99.8  back 5.7, of what the wave takes itself 1.2
+70 kPa brick                    2.8   2.9   3.9   9.6  14.3  19.1  21.1  21.7  24.6  24.7  back 0.0, of what the wave takes itself 0.0
+70 kPa masonry                  2.8  11.2  37.8  76.1  85.8  92.6  95.8  93.9  94.1  94.4  back 1.9, of what the wave takes itself 0.0
+70 kPa cabin of boards          3.4   5.9  23.5  30.4  40.2  94.1  97.1 100.0 100.0  99.5  back 0.5, of what the wave takes itself 1.5

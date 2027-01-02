@@ -1,12 +1,12 @@
-a  wood, 5 psi, 16 kt        34.5 kPa 0.75 s: |  97 % lost  829 (panes 24 roof 187 fell 66) end 1.330, loop 252 ms all 372 | 100 % lost  854 (panes 24 roof 187 fell 204) end 1.305, loop 168 ms all 264 asked 50 to 100: in
-b  wood, 1.7 psi             11.7 kPa 1.01 s: |   8 % lost   91 (panes 24 roof 30 fell 18) end 0.871, loop 62 ms all 87 |   5 % lost   62 (panes 24 roof 22 fell 1) end 0.652, loop 44 ms all 68 asked 0 to 15: in
-c  brick, 5 psi, 29 kt       34.5 kPa 0.92 s: |  70 % lost  603 (panes 24 roof 180 fell 254) end 1.254, loop 154 ms all 236 |  51 % lost  446 (panes 24 roof 160 fell 115) end 1.118, loop 95 ms all 184 asked 50 to 100: in
-d  brick, 1.7 psi            11.7 kPa 1.23 s: |   5 % lost   65 (panes 24 roof 28 fell 0) end 0.814, loop 50 ms all 57 |   3 % lost   49 (panes 24 roof 24 fell 0) end 0.689, loop 40 ms all 47 asked 0 to 15: in
-e  panels, 5 psi, 29 kt      34.5 kPa 0.92 s: |   0 % lost    4 (panes 4 roof 0 fell 0) end 0.377, loop 7 ms all 9 |   0 % lost    4 (panes 4 roof 0 fell 0) end 0.383, loop 7 ms all 9 asked 0 to 10: in
-f  wood, 3 psi, 22 kt        20.7 kPa 1.05 s: |  37 % lost  331 (panes 24 roof 87 fell 46) end 1.081, loop 84 ms all 190 |  27 % lost  246 (panes 24 roof 66 fell 31) end 0.856, loop 62 ms all 151 asked 50 to 100: OUT
-g  wood, 2 psi, 22 kt        13.8 kPa 1.12 s: |  13 % lost  133 (panes 24 roof 44 fell 15) end 0.896, loop 59 ms all 80 |   8 % lost   91 (panes 24 roof 34 fell 0) end 0.764, loop 45 ms all 51 asked 0 to 25: in
-h  wood, 1 Mt, 22,000 ft     19.5 kPa 3.63 s: |  41 % lost  366 (panes 24 roof 118 fell 49) end 1.222, loop 92 ms all 203 |  29 % lost  262 (panes 24 roof 64 fell 24) end 1.427, loop 150 ms all 277 asked 50 to 100: OUT
-i  frame, 0.13 mile, 15 kt  178.4 kPa 0.47 s: |  38 % lost 1327 (panes 120 roof 290 fell 12) end 2.436, loop 963 ms all 1072 |  26 % lost  961 (panes 120 roof 270 fell 25) end 2.013, loop 897 ms all 1078 asked 0 to 50: in
-k  large brick, 6300 ft, 22 kt  27.4 kPa 0.99 s: |  16 % lost  490 (panes 47 roof 206 fell 0) end 1.071, loop 257 ms all 267 |  21 % lost  624 (panes 47 roof 341 fell 0) end 0.901, loop 224 ms all 234 asked 50 to 100: OUT
-l  large brick, 1 psi         6.9 kPa 1.42 s: |   0 % lost   25 (panes 25 roof 0 fell 0) end 0.540, loop 63 ms all 75 |   0 % lost   47 (panes 47 roof 0 fell 0) end 0.599, loop 79 ms all 90 asked 0 to 10: in
+a  wood, 5 psi, 16 kt        34.5 kPa 0.75 s: |  92 % lost  785 (panes 24 roof 187 fell 7) end 1.235, loop 327 ms all 343 |  74 % lost  638 (panes 24 roof 185 fell 21) end 1.196, loop 245 ms all 296 asked 50 to 100: in
+b  wood, 1.7 psi             11.7 kPa 1.01 s: |   9 % lost   95 (panes 24 roof 30 fell 18) end 0.628, loop 84 ms all 105 |   4 % lost   59 (panes 24 roof 22 fell 1) end 0.500, loop 59 ms all 80 asked 0 to 15: in
+c  brick, 5 psi, 29 kt       34.5 kPa 0.92 s: |  88 % lost  755 (panes 24 roof 187 fell 184) end 1.486, loop 242 ms all 274 |  73 % lost  629 (panes 24 roof 178 fell 122) end 1.432, loop 166 ms all 198 asked 50 to 100: in
+d  brick, 1.7 psi            11.7 kPa 1.23 s: |  13 % lost  131 (panes 24 roof 40 fell 42) end 0.921, loop 56 ms all 77 |   9 % lost  101 (panes 24 roof 34 fell 32) end 0.685, loop 41 ms all 58 asked 0 to 15: in
+e  panels, 5 psi, 29 kt      34.5 kPa 0.92 s: |   0 % lost    4 (panes 4 roof 0 fell 0) end 0.377, loop 7 ms all 9 |   0 % lost    4 (panes 4 roof 0 fell 0) end 0.399, loop 7 ms all 8 asked 0 to 10: in
+f  wood, 3 psi, 22 kt        20.7 kPa 1.05 s: |  37 % lost  331 (panes 24 roof 87 fell 50) end 0.979, loop 71 ms all 102 |  27 % lost  246 (panes 24 roof 66 fell 31) end 0.856, loop 60 ms all 84 asked 50 to 100: OUT
+g  wood, 2 psi, 22 kt        13.8 kPa 1.12 s: |  13 % lost  131 (panes 24 roof 44 fell 15) end 0.718, loop 43 ms all 58 |   8 % lost   89 (panes 24 roof 34 fell 0) end 0.641, loop 37 ms all 42 asked 0 to 25: in
+h  wood, 1 Mt, 22,000 ft     19.5 kPa 3.63 s: |  38 % lost  337 (panes 24 roof 113 fell 42) end 1.103, loop 76 ms all 110 |  28 % lost  260 (panes 24 roof 64 fell 23) end 1.394, loop 79 ms all 103 asked 50 to 100: OUT
+i  frame, 0.13 mile, 15 kt  178.4 kPa 0.47 s: |  39 % lost 1531 (panes 120 roof 317 fell 48) end 2.453, loop 705 ms all 766 |  30 % lost 1274 (panes 120 roof 276 fell 9) end 2.548, loop 706 ms all 754 asked 0 to 50: in
+k  large brick, 6300 ft, 22 kt  27.4 kPa 0.99 s: |  28 % lost  823 (panes 47 roof 251 fell 19) end 1.294, loop 325 ms all 408 |  29 % lost  844 (panes 47 roof 331 fell 82) end 1.126, loop 297 ms all 371 asked 50 to 100: OUT
+l  large brick, 1 psi         6.9 kPa 1.42 s: |   0 % lost   23 (panes 23 roof 0 fell 0) end 0.564, loop 63 ms all 75 |   0 % lost   47 (panes 47 roof 0 fell 0) end 0.633, loop 86 ms all 98 asked 0 to 10: in
 8 of 11
