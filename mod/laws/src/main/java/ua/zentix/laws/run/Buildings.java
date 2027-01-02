@@ -255,6 +255,9 @@ final class Buildings {
             for (int k = 0; k < n; k++) { int c = k; l.add(IntStream.range(0, of.length).filter(i -> of[i] == c).toArray()); }
             return l;
         }
+        /** What of it nobody has taken and nothing has sent off yet. */
+        private List<Long> stands() { return IntStream.range(0, at.length).filter(i -> !lost[i] && !taken[i]).mapToObj(i -> at[i]).toList(); }
+
         /** What goes of it, by what has been said last. */
         List<Long> go() {
             of = IntStream.range(0, at.length).filter(i -> !firm.contains(at[i])).toArray();
@@ -272,10 +275,11 @@ final class Buildings {
 
         void goes() {
             double most = burst.isEmpty() ? quickest(now, h) : Run.FASTEST;
+            Map<Long, Long> leads = leads(deed, doing, whose(), w.stream().map(g -> at[of[g.block()]]).toList());
             for (Struck.Gone g : w) {
                 int i = of[g.block()];
                 goes[i] = s.tick + Math.max(0, (long) Math.floor(g.when() * 20));
-                whose[i] = deed;
+                whose[i] = leads.getOrDefault(at[i], deed);
                 double v = Math.sqrt(g.vx() * g.vx() + g.vy() * g.vy() + g.vz() * g.vz()) / 20, less = v > most ? most / v : 1;
                 way[3 * i] = (float) (g.vx() / 20 * less);
                 way[3 * i + 1] = (float) (g.vy() / 20 * less);
@@ -290,7 +294,7 @@ final class Buildings {
                 Struck.Gone g = by.get(a);
                 int i = index.get(a);
                 if (taken[i] && !firm.contains(a)) came.note(a, whose[i], s.tick, came.taken(a));
-                else if (g != null) came.note(a, deed, goes[i], !g.fell() ? Note.Why.PUSHED : !h.ruled.isEmpty() && burst.isEmpty() && came.on.isEmpty() ? Note.Why.WEAKENED : Note.Why.FELL);
+                else if (g != null) came.note(a, whose[i], goes[i], !g.fell() ? Note.Why.PUSHED : !h.ruled.isEmpty() && burst.isEmpty() && came.on.isEmpty() ? Note.Why.WEAKENED : Note.Why.FELL);
                 came.met(a, deed);
             }
             long last = s.tick;
@@ -310,7 +314,10 @@ final class Buildings {
         }
     }
 
-    /** What a guard keeps is ground to all the others, from the start: all are asked, the guards about what goes, and those of whom they keep something once more, till nobody has anything new to say. */
+    /**
+     * What a guard keeps is ground to all the others, from the start: all are asked, the guards about what goes, and those of whom they keep something once more, till nobody has anything new to say. Of a building of which they keep
+     * something they are asked about all that stands before its law is asked again: each answer of the law is seconds, and would only name the next few blocks that are kept.
+     */
     private void answers(List<One> all) {
         for (List<One> open = all; !open.isEmpty(); ) {
             List<Step.Question> ask = new ArrayList<>();
@@ -319,8 +326,35 @@ final class Buildings {
             Map<Long, Set<Long>> places = new TreeMap<>();
             for (One o : open) { List<Long> go = o.go(); for (long d : o.whose()) places.computeIfAbsent(d, x -> new TreeSet<>(Hangs.ORDER)).addAll(go); o.takers().forEach((a, d) -> places.computeIfAbsent(d, x -> new TreeSet<>(Hangs.ORDER)).add(a)); }
             s.kept(places);
-            open = open.stream().filter(o -> { Set<Long> no = new HashSet<>(s.kept(o.whose(), o.go())); o.takers().forEach((a, d) -> no.addAll(s.kept(List.of(d), List.of(a)))); no.removeAll(o.h.absent.keySet()); return o.firm.addAll(no); }).toList();
+            open = open.stream().filter(o -> { Set<Long> no = new HashSet<>(refused(o.whose(), o.go())); o.takers().forEach((a, d) -> no.addAll(s.kept(List.of(d), List.of(a)))); no.removeAll(o.h.absent.keySet()); return o.firm.addAll(no); }).toList();
+            places.clear();
+            for (One o : open) for (long d : o.whose()) places.computeIfAbsent(d, x -> new TreeSet<>(Hangs.ORDER)).addAll(o.stands());
+            s.kept(places);
+            for (One o : open) o.firm.addAll(refused(o.whose(), o.stands()));
         }
+    }
+
+    /** What of it all of these are refused. What one of them may take goes, in his name ({@link #leads}): a charge that is refused here beside one that is not never saves a wall from him. */
+    private Set<Long> refused(Collection<Long> deeds, Collection<Long> places) {
+        Set<Long> no = null;
+        for (long d : deeds) { Set<Long> k = s.kept(List.of(d), places); if (no == null) no = new HashSet<>(k); else no.retainAll(k); }
+        return no == null ? Set.of() : no;
+    }
+
+    /** By block whose doing it is that it goes, where that is not {@code first}, who did most: of those who may take it whoever did most. */
+    private Map<Long, Long> leads(long first, Map<Long, Double> doing, Collection<Long> deeds, Collection<Long> places) {
+        Map<Long, Long> by = new HashMap<>();
+        Set<Long> left = new HashSet<>(s.kept(List.of(first), places));
+        Map<Long, Double> others = new TreeMap<>();
+        for (long d : deeds) if (d != first) others.put(d, doing.get(d));
+        while (!left.isEmpty() && !others.isEmpty()) {
+            long d = most(others);
+            others.remove(d);
+            Set<Long> no = s.kept(List.of(d), left);
+            for (long a : left) if (!no.contains(a)) by.put(a, d);
+            left.retainAll(no);
+        }
+        return by;
     }
 
     /** What came to some blocks in this step, for whoever asks why ({@link Note}). */
@@ -426,10 +460,11 @@ final class Buildings {
         Map<Long, Set<Long>> places = new TreeMap<>();
         for (Lone l : go) for (long d : l.doing.keySet()) places.computeIfAbsent(d, x -> new TreeSet<>(Hangs.ORDER)).add(l.at);
         s.kept(places);
-        for (Lone l : go) if (s.kept(l.doing.keySet(), List.of(l.at)).isEmpty()) {
+        for (Lone l : go) if (refused(h.takes(l.at) != null ? List.of(h.takes(l.at)) : l.doing.keySet(), List.of(l.at)).isEmpty()) {
+            long deed = leads(most(l.doing), l.doing, l.doing.keySet(), List.of(l.at)).getOrDefault(l.at, most(l.doing));
             Came came = new Came(List.of(l.at), h.blows.getOrDefault(l.at, Set.of()), h);
-            came.note(l.at, most(l.doing), s.tick, h.takes(l.at) != null || l.vx == 0 && l.vy == 0 && l.vz == 0 && by.facts.store(s.at(l.at)) != null ? came.taken(l.at) : Note.Why.PUSHED);
-            goes(most(l.doing), l.at, l.vx, l.vy, l.vz, Set.of(), h);
+            came.note(l.at, deed, s.tick, h.takes(l.at) != null || l.vx == 0 && l.vy == 0 && l.vz == 0 && by.facts.store(s.at(l.at)) != null ? came.taken(l.at) : Note.Why.PUSHED);
+            goes(deed, l.at, l.vx, l.vy, l.vz, Set.of(), h);
         }
     }
     private record Lone(long at, Map<Long, Double> doing, double vx, double vy, double vz) {}

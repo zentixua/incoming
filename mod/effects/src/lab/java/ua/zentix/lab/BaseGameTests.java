@@ -181,9 +181,11 @@ public final class BaseGameTests {
             level.setBlockAndUpdate(p, brick);
             level.setBlockAndUpdate(p.above(), brick);
             var writer = BlockWriter.of(level, cause);
-            t.assertTrue(writer.set(new BlockWriter.Portion().add(p, brick, air).add(p.above(), brick, air)).isEmpty() && level.getBlockState(p).is(Blocks.BRICKS), "one refusal closes the chunk for the event");
+            t.assertTrue(writer.set(new BlockWriter.Portion().add(p, brick, air).add(p.above(), brick, air)).equals(List.of(p.above())) && level.getBlockState(p).is(Blocks.BRICKS), "what stands beside a refused place in its chunk is not refused");
             int before = asked[0];
-            t.assertTrue(!writer.may(p.above(2)) && asked[0] == before, "a closed chunk is not asked again");
+            t.assertTrue(!writer.may(p) && asked[0] == before, "a refused place is not asked about again");
+            writer.close(p);
+            t.assertTrue(!writer.may(p.above(2)) && !BlockWriter.of(level, cause).may(p.above(2)) && asked[0] == before, "a chunk closed to the event is closed to all its writers, unasked");
             BlockPos far = p.offset(100_000, 0, 0);
             t.assertTrue(!writer.may(far) && level.getChunkSource().getChunkNow(far.getX() >> 4, far.getZ() >> 4) == null, "a chunk not in memory is refused and not loaded");
             var other = BlockWriter.of(level, cause());
