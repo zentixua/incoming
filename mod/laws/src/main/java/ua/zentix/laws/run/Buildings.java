@@ -1,6 +1,7 @@
 package ua.zentix.laws.run;
 
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Doors;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.laws.core.*;
 import ua.zentix.laws.run.Mails.*;
@@ -236,7 +237,12 @@ final class Buildings {
             }
         }
         private static void add(Set<Long> chunks, int x0, int z0, int x1, int z1) { for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) chunks.add(At.chunk(cx, cz)); }
-        private double weight() { return at.length * (.01 + .03 * stirs.size() + .2 * burst.stream().filter(Blow::gas).count()); }
+        private double weight() {
+            int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE}, hi = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+            for (long a : at) { int[] p = {At.x(a), At.y(a), At.z(a)}; for (int k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }
+            double wave = at.length == 0 ? 0 : Doors.waves(at.length, hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1);
+            return at.length * (.01 + .03 * stirs.size()) + burst.stream().mapToDouble(b -> b.gas() ? .2 * at.length : wave).sum();
+        }
 
         /** For whom the guards are asked: whose doing it is, and whoever did a quarter of it or more. In a raid a house is shaken by dozens, and each block would be asked about for each of them. */
         private Set<Long> whose() {
