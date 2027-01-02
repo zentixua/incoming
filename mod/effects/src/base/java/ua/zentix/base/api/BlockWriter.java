@@ -285,18 +285,35 @@ public final class BlockWriter {
         if (!put(at, Blocks.AIR.defaultBlockState(), null)) return false;
         Grains.during(level, () -> {
             if (parts) gone(at, was, kept);
-            BlockState now = level.getBlockState(at);
-            for (Direction d : Direction.values()) {
-                BlockPos beside = at.relative(d);
-                if (!loaded(beside)) continue;
-                BlockState is = level.getBlockState(beside);
-                if (is.isAir() || !is.is(was.getBlock()) && !is.hasBlockEntity() && !was.hasBlockEntity()) continue;
-                Pois.known(level, beside, is);
-                Block.updateOrDestroy(is, is.updateShape(d.getOpposite(), now, level, beside, at), level, beside, Block.UPDATE_ALL);
-                level.neighborChanged(beside, was.getBlock(), at);
-            }
+            rest(at, was);
         });
         return true;
+    }
+
+    /**
+     * As {@link #set} for one block that keeps something, whose things have been given out: what is one with it goes at once by the game's and its author's rule, before the next of its parts is looked at.
+     *
+     * @param held as {@link Portion#add(BlockPos, BlockState, BlockState, CompoundTag)} has it
+     * @return the place, or nothing if it did not change
+     */
+    public List<BlockPos> leaves(BlockPos at, BlockState was, BlockState to, @Nullable CompoundTag held) {
+        List<BlockPos> done = set(new Portion().add(at, was, to, held));
+        if (!done.isEmpty()) Grains.during(level, () -> rest(at, was));
+        return done;
+    }
+
+    /** What stands beside a block that has just gone and may be one thing with it hears of it, as in the game. */
+    private void rest(BlockPos at, BlockState was) {
+        BlockState now = level.getBlockState(at);
+        for (Direction d : Direction.values()) {
+            BlockPos beside = at.relative(d);
+            if (!loaded(beside)) continue;
+            BlockState is = level.getBlockState(beside);
+            if (is.isAir() || !is.is(was.getBlock()) && !is.hasBlockEntity() && !was.hasBlockEntity()) continue;
+            Pois.known(level, beside, is);
+            Block.updateOrDestroy(is, is.updateShape(d.getOpposite(), now, level, beside, at), level, beside, Block.UPDATE_ALL);
+            level.neighborChanged(beside, was.getBlock(), at);
+        }
     }
 
     private boolean loaded(BlockPos at) {

@@ -848,6 +848,7 @@ public final class Wreck {
         long t = System.nanoTime();
         var portion = new BlockWriter.Portion();
         List<Change> in = new ArrayList<>();
+        List<BlockPos> done = new ArrayList<>();
         IntOpenHashSet blocks = new IntOpenHashSet();
         LongOpenHashSet cells = new LongOpenHashSet();
         // changes follow each other: the chunks round a block are asked for once and not for each of its neighbours
@@ -878,8 +879,12 @@ public final class Wreck {
                     continue;
                 }
                 var held = BlockWriter.held(level, p);
-                if (there.hasBlockEntity()) spill(there, p);
-                portion.add(p, there, there.getFluidState().createLegacyBlock(), held);
+                BlockState then = there.getFluidState().createLegacyBlock();
+                // a part of a machine gives the whole of it, so the other parts are gone before they are looked at
+                if (there.hasBlockEntity()) {
+                    spill(there, p);
+                    falls.gather(this, () -> done.addAll(writer.leaves(p, there, then, held)));
+                } else portion.add(p, there, then, held);
             } else if (ready && there.canBeReplaced() && lifted(p, c.is)) portion.add(p, there, c.is);
             else {
                 refused(c);
@@ -889,9 +894,8 @@ public final class Wreck {
             blocks.add(c.block);
             cells.add(c.at);
         }
-        if (portion.size() > 0) {
-            List<BlockPos> done = new ArrayList<>();
-            falls.gather(this, () -> done.addAll(writer.set(portion)));
+        if (!in.isEmpty()) {
+            if (portion.size() > 0) falls.gather(this, () -> done.addAll(writer.set(portion)));
             moved += done.size();
             edge.addAll(done);
             LongOpenHashSet went = new LongOpenHashSet();

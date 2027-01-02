@@ -300,7 +300,14 @@ public final class GuestBlocksGameTests {
                 p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             }
         }
-        if (level.getBlockState(at).isAir()) level.setBlock(at, b.defaultBlockState(), 2);
+        List<BlockPos> parts = stands(level, at, reach);
+        if (!parts.isEmpty()) return parts;
+        // what goes only on a wall, or into water
+        level.setBlock(at, b.defaultBlockState(), 2);
+        return stands(level, at, reach);
+    }
+
+    private static List<BlockPos> stands(ServerLevel level, BlockPos at, int reach) {
         List<BlockPos> parts = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-reach, 0, -reach), at.offset(reach, reach * 2, reach))) if (!level.getBlockState(p).isAir()) parts.add(p.immutable());
         return parts;
@@ -473,7 +480,7 @@ public final class GuestBlocksGameTests {
     private static final long ENOUGH = 60_000_000_000L;
 
     /** One kind of block in a cell of its own, and the places it took. */
-    private record Guest(Block block, List<BlockPos> parts) {}
+    private record Guest(Block block, List<BlockPos> parts, int given) {}
 
     private static int diamonds(ServerLevel level, BlockPos at) {
         CompoundTag t = BlockWriter.whole(level, at);
@@ -513,6 +520,10 @@ public final class GuestBlocksGameTests {
         if (held) for (int x = -HELD; x <= HELD; x++) for (int z = -HELD; z <= HELD; z++) level.getChunk(home.x + x, home.z + z);
     }
 
+    private static Map<String, Integer> lying(ServerLevel level, AABB room) {
+        return count(level.getEntitiesOfClass(ItemEntity.class, room).stream().map(ItemEntity::getItem).toList(), level);
+    }
+
     /** In all that stands in the land that is held, what the test before has left there too. */
     private static int inside(ServerLevel level, ChunkPos home) {
         int n = 0;
@@ -527,11 +538,13 @@ public final class GuestBlocksGameTests {
         void off(ServerLevel level, BlockPos at, double kg) {
             var cause = StrikeWiring.cause(StrikeRules.ALL, null, ModEntities.CRUISE_MISSILE.get());
             if (this == CORE) WorldLaws.burst(level, at, "tnt", kg, cause, 1);
-            else Detonation.of(Vec3.atCenterOf(at), kg, cause).go(level);
+            else Detonation.of(Vec3.atCenterOf(at), kg, cause).go(level, a -> {
+                if (a != Detonation.Answer.WENT_OFF) Incoming.LOG.warn("GUESTS a charge at {} did not go off: {}", at, a);
+            });
         }
 
         boolean goes(ServerLevel level, BlockPos at) {
-            return WorldLaws.ON && WorldLaws.goes(level) || Blasts.ALL.bursts(level).busy() || !StrikeWorld.get(level).idle() || Destruction.falls(level, at, 200);
+            return WorldLaws.ON && WorldLaws.goes(level) || Blasts.ALL.waiting(level) > 0 || Blasts.ALL.bursts(level).busy() || !StrikeWorld.get(level).idle() || Destruction.falls(level, at, 200);
         }
     }
 
@@ -560,27 +573,35 @@ public final class GuestBlocksGameTests {
             BlockPos at = h.absolutePos(new BlockPos(6 + guests.size() % SIDE * APART, y, 6 + guests.size() / SIDE * APART));
             List<BlockPos> parts = placeAt(h, b, at, 2);
             if (b instanceof EntityBlock && level.getBlockState(at).is(b)) fill(level, at);
-            guests.add(new Guest(b, parts));
+            guests.add(new Guest(b, parts, parts.stream().mapToInt(p -> diamonds(level, p)).sum()));
         }
-        int held = inside(level, home);
-        Incoming.LOG.info("GUESTS burst {} {}: {} among {}", way, part, guests.stream().map(g -> name(g.block)).toList(), held);
+        Incoming.LOG.info("GUESTS burst {} {}: among {}", way, part, guests.stream().map(g -> name(g.block)).toList());
         AABB room = new AABB(h.absolutePos(AT)).inflate(HELD * 16, 60, HELD * 16);
         level.getEntitiesOfClass(ItemEntity.class, room).forEach(Entity::discard);
-        // between four cells each
-        for (int x = 8; x < 6 + SIDE * APART; x += APART * 2) for (int z = 8; z < 6 + SIDE * APART; z += APART * 2)
-            way.off(level, h.absolutePos(new BlockPos(x, y, z)), 150);
-        long began = System.nanoTime();
-        h.startSequence().thenIdle(5).thenWaitUntil(() -> {
+        int[] had = {0};
+        long[] start = {0};
+        h.startSequence().thenIdle(20).thenExecute(() -> {
+            // some say what they hold in another way from their first tick on
+            had[0] = inside(level, home) + lying(level, room).getOrDefault("minecraft:diamond", 0);
+            for (Guest g : guests) {
+                int says = g.parts.stream().mapToInt(p -> diamonds(level, p)).sum();
+                if (says != g.given) Incoming.LOG.info("GUESTS burst {} {}: {} was given {} and says {}", way, part, name(g.block), g.given, says);
+            }
+            // between four cells each
+            for (int x = 8; x < 6 + SIDE * APART; x += APART * 2) for (int z = 8; z < 6 + SIDE * APART; z += APART * 2)
+                way.off(level, h.absolutePos(new BlockPos(x, y, z)), 150);
+            start[0] = System.nanoTime();
+        }).thenIdle(20).thenWaitUntil(() -> {
             if (!way.goes(level, h.absolutePos(AT))) return;
             StrikeGameTests.pause();
             String doing = WorldLaws.doing(level);
-            if (System.nanoTime() - began > ENOUGH) {
-                Incoming.LOG.error("GUESTS burst {} {} does not end, {} s of it: {}", way, part, (System.nanoTime() - began) / 1_000_000_000, doing.substring(0, Math.min(3000, doing.length())));
+            if (System.nanoTime() - start[0] > ENOUGH) {
+                Incoming.LOG.error("GUESTS burst {} {} does not end, {} s of it: {}", way, part, (System.nanoTime() - start[0]) / 1_000_000_000, doing.substring(0, Math.min(3000, doing.length())));
                 throw new IllegalStateException("it does not end");
             }
             h.fail("the engine is at work");
         }).thenIdle(40).thenExecute(() -> {
-            Map<String, Integer> lies = count(level.getEntitiesOfClass(ItemEntity.class, room).stream().map(ItemEntity::getItem).toList(), level);
+            Map<String, Integer> lies = lying(level, room);
             int has = lies.getOrDefault("minecraft:diamond", 0) + inside(level, home), broken = 0;
             List<String> wrong = new ArrayList<>();
             for (Guest g : guests) {
@@ -590,12 +611,12 @@ public final class GuestBlocksGameTests {
                 if (given > 1) wrong.add(name(g.block) + " of " + g.parts.size() + " places gave " + given);
                 if (given == 1 && left > 0) wrong.add(name(g.block) + " lies there and " + left + " of its " + g.parts.size() + " places stand");
             }
-            Incoming.LOG.info("GUESTS burst {} {}: {} kinds of {}, {} broken, {} diamonds of {}", way, part, guests.size(), all.size(), broken, has, held);
+            Incoming.LOG.info("GUESTS burst {} {}: {} kinds of {}, {} broken, {} diamonds of {}", way, part, guests.size(), all.size(), broken, has, had[0]);
             Incoming.LOG.info("GUESTS burst {} {}: still to do {}", way, part, WorldLaws.doing(level).lines().findFirst().orElse(""));
             Incoming.LOG.info("GUESTS burst {} {}: stand {}", way, part, guests.stream().filter(g -> g.parts.stream().noneMatch(p -> level.getBlockState(p).isAir())).map(g -> name(g.block) + " " + BlockFacts.of(g.block.defaultBlockState()).material().name()).toList());
             for (String w : wrong) Incoming.LOG.info("GUESTS burst {} {}: {}", way, part, w);
             h.assertTrue(broken > guests.size() / 4, "only " + broken + " of " + guests.size() + " broke");
-            h.assertTrue(has == held, has + " diamonds of " + held);
+            h.assertTrue(has == had[0], has + " diamonds of " + had[0]);
             h.assertTrue(wrong.isEmpty(), "given more than once: " + wrong);
         }).thenSucceed();
     }
