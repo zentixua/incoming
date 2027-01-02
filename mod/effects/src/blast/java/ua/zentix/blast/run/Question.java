@@ -5,7 +5,6 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
@@ -18,7 +17,7 @@ import ua.zentix.destruction.law.Ruin;
 import ua.zentix.destruction.law.Stuff;
 
 /**
- * Charges of one moment and the land round them, asked of the law of bursts ({@link Ruin}). It is named by nothing but what its answer hangs on ({@link Land#same}), so one that was asked while the fuse still burned is the answer
+ * Charges of one moment or several and the land round them, asked of the law of bursts ({@link Ruin}). It is named by nothing but what its answer hangs on ({@link Land#same}), so one that was asked while the fuse still burned is the answer
  * of the burst itself if the land is the same then. Made off the server's thread.
  */
 final class Question {
@@ -53,11 +52,10 @@ final class Question {
         Ruin r = Ruin.of(land.cells, land.built, land.charges);
         int in = -1;
         for (int i = 0; aboard != null && r != null && in < 0 && i < r.events(); i++) if (r.takesCraft(i) && aboard.near(r.box(i), NEAR)) in = i;
-        CompletableFuture<Void> end = new CompletableFuture<>();
-        Ruin.Beside beside = in < 0 ? null : aboard.with(end);
+        Ruin.Beside beside = in < 0 ? null : aboard.with();
         craft = beside != null;
         if (aboard != null && !craft) aboard.alone();
-        for (int i = 0; r != null && i < r.events(); i++) jobs.add(new Job(i == in && craft ? r.begin(i, beside) : r.begin(i), away(r.box(i), eyes), i == in ? end : null));
+        for (int i = 0; r != null && i < r.events(); i++) jobs.add(new Job(i == in && craft ? r.begin(i, beside) : r.begin(i), away(r.box(i), eyes)));
         left = jobs.size();
     }
 
@@ -111,10 +109,7 @@ final class Question {
         private final Ruin.Work work;
         private final double far;
 
-        private final @Nullable CompletableFuture<Void> end;
-
-        Job(Ruin.Work work, double far, @Nullable CompletableFuture<Void> end) {
-            this.end = end;
+        Job(Ruin.Work work, double far) {
             this.work = work;
             this.far = far;
         }
@@ -125,6 +120,10 @@ final class Question {
 
         int rank() {
             return ahead ? 2 : far <= Crew.NEAR ? 0 : 1;
+        }
+
+        boolean waits() {
+            return work.waits();
         }
 
         /** The moment its own clock shows: the earlier, the more it is behind. */
@@ -144,9 +143,8 @@ final class Question {
                 List<Ruin.Gone> all = new ArrayList<>(gone);
                 all.addAll(a.gone());
                 says(new Part(all, a.bent(), far, System.nanoTime()), true);
-                if (end != null) end.complete(null);
             } catch (Throwable e) {
-                if (end != null) end.completeExceptionally(e);
+                work.fails();
                 BlastMod.LOG.error("The law of bursts has failed at {}: what it has not said yet there stays as it stands", land.charges.getFirst(), e);
                 says(new Part(List.of(), List.of(), far, System.nanoTime()), true);
             }

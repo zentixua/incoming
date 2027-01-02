@@ -496,7 +496,8 @@ public final class Blasts {
             g.shown.add(w.cause, there, s, true);
             heat(level, there, s, w.cause);
         }
-        Far far = blast.told ? null : Far.of(at, blast, w.breaks, w.breaks && Bursts.takes(blast, kg) ? Ruin.reach(blast.out) : 0);
+        boolean ours = w.breaks && Bursts.takes(blast, kg);
+        Far far = blast.told || ours && Ruin.whole(blast.out) ? null : Far.of(at, blast, w.breaks, ours ? Ruin.reach(blast.out) : 0);
         if (far != null) Destruction.sweep(level, far, w.cause);
         if (w.order != null && w.order.what.fuel() > 0)
             Consequences.of(w.cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, w.order.what.fuel(), at, STREWN * Math.cbrt(w.order.what.fuel())), w.cause);

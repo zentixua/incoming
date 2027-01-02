@@ -7,7 +7,7 @@ final class Hund {
     static Stuff[][][] g=new Stuff[200][20][200];
     static void put(int x,int y,int z,Stuff s){g[x+20][y+4][z+20]=s;}
     static void box(int a,int b,int c,int d,int e,int f,Stuff s){for(int x=a;x<=d;x++)for(int y=b;y<=e;y++)for(int z=c;z<=f;z++)put(x,y,z,s);}
-    static Stuff S(Material m){return Stuff.of(m,1);}
+    static Stuff S(Material m){return Stuff.of(m,1).even();}
     public static void main(String[] a) throws Exception {
         int threads=Integer.parseInt(a[0]), charges=Integer.parseInt(a[1]);
         for(var x:g)for(var y:x)Arrays.fill(y,Stuff.AIR);
@@ -21,7 +21,7 @@ final class Hund {
         while(c.size()<charges){int n=c.size(),i=dice.nextInt(W),k=dice.nextInt(D);boolean in=n%10<6;int x=i*ST+(in?1+dice.nextInt(9):12+dice.nextInt(7)),y=in?4*dice.nextInt(2):0,z=k*ST+(in?1+dice.nextInt(7):dice.nextInt(18));double kg=Math.pow(19,dice.nextDouble());c.add(new Ruin.Charge(x,y,z,kg,List.of()));}
         for(var t:Many.TIME)t.reset();
         long t0=System.nanoTime();
-        List<int[]> built=Ruin.built(l,c,new int[]{-80,-4,-80,240,80,240});long t1=System.nanoTime();
+        List<int[]> built=Ruin.built(l,c,new int[]{-80,-4,-80,240,80,240},Set.of());long t1=System.nanoTime();
         Ruin r=Ruin.of(l,built,c);long t2=System.nanoTime();
         double LITTLE=Double.parseDouble(System.getProperty("little",".02")), px=85,pz=84;
         int n=r.events();Ruin.Work[] w=new Ruin.Work[n];double[] far=new double[n];boolean[] busy=new boolean[n],done=new boolean[n];

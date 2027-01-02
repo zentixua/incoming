@@ -50,14 +50,8 @@ import java.util.UUID;
  * radiation on entities (nearest first), shock wave, destruction and crater.
  */
 public final class NuclearWarhead {
-    /**
-     * Client scenario ({@code tools/client_scenario.sh}, server in same JVM): wind and detonation seed derive from its number rather than
-     * {@code level.random}, so pall and mushroom frames compare across runs. In game, unchanged.
-     */
-    private static final boolean SCENARIO = System.getProperty("incoming.scenario") != null;
     /** Distance from eye (blocks) where terrain between it and fireball is densely checked by heightmap, and step size. */
     private static final double NEAR_TERRAIN = 512, TERRAIN_STEP = 8;
-    private static final long SCENARIO_SEED = 0x5CE7A510L;
 
     private NuclearWarhead() {}
 
@@ -85,7 +79,7 @@ public final class NuclearWarhead {
         // prepared for this detonation: location, ground and visibility match the prebuilt ruins
         Detonation g = committed != null ? committed : NuclearWorld.get(level).planned(geometry(level, target, yieldKt, airBurst, scale));
         int id = events.nextId();
-        RandomSource random = SCENARIO ? RandomSource.create(SCENARIO_SEED + id) : level.random;
+        RandomSource random = level.random;
         // wind is world wind (same as client smoke and trails)
         Wind wind = Wind.at(level.getGameTime());
         Detonation d = new Detonation(id, g.burst(), g.groundY(), yieldKt, g.surface(),

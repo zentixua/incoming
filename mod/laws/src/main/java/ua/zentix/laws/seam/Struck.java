@@ -20,8 +20,11 @@ public interface Struck {
     /** Another law has taken that block. */
     record Taken(double when, int block) implements Came {}
 
-    /** @param came by their time; of two at one time the order means nothing */
-    Work begin(Building b, List<Came> came);
+    /**
+     * @param gone what is lost already by all that came before these; whoever calls this knows when each of it goes
+     * @param came by their time; of two at one time the order means nothing
+     */
+    Work begin(Building b, boolean[] gone, List<Came> came);
 
     /** One thread at a time. Left lying, it costs nothing. */
     interface Work {

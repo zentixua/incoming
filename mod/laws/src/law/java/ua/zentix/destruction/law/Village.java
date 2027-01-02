@@ -12,7 +12,6 @@ import java.util.stream.*;
  */
 final class Village {
     static final double LINK = Double.parseDouble(System.getProperty("link", "4"));
-    static boolean PANES = !Boolean.getBoolean("sixty");
     /** One event: its blocks, whose gas it has, whose front. */
     record Event(List<int[]> blocks, Set<Many.Charge> gas, List<Many.Charge> all, int[] box) {}
 
@@ -51,7 +50,7 @@ final class Village {
         for (int i = 0; i < b.size(); i++) { Event v = e.computeIfAbsent(root(up, i), k -> new Event(new ArrayList<>(), new HashSet<>(), new ArrayList<>(), new int[]{Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE})); v.blocks.addAll(b.get(i)); for (int k = 0; k < 6; k++) v.box[k] = k < 3 ? Math.min(v.box[k], box[i][k]) : Math.max(v.box[k], box[i][k]); }
         for (int j = 0; j < c.length; j++) if (to.get(j) >= 0) e.get(root(up, to.get(j))).gas.add(c[j]);
         // where its front alone breaks no pane any more a charge is none
-        for (Many.Charge q : c) { double d = PANES ? Math.min(60, OneFront.reach(q.kg(), true)) : 60; for (Event v : e.values()) if (v.gas.contains(q) || away(q, v.box) < d) v.all.add(q); }
+        for (Many.Charge q : c) { double d = OneFront.reach(q.kg(), true); for (Event v : e.values()) if (v.gas.contains(q) || away(q, v.box) < d) v.all.add(q); }
         return new ArrayList<>(e.values());
     }
     private static int root(int[] up, int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
@@ -87,7 +86,7 @@ final class Village {
         double first = c[0].at();
         moments = Arrays.stream(c).mapToDouble(q -> q.at() - first).distinct().toArray();
         Map<Many.Charge, Integer> reach = new HashMap<>();
-        for (Event e : events) for (Many.Charge q : e.all) { int[] b = e.box; int d = Math.min(60, Math.max(Math.max(Math.max(q.x() - b[0], b[3] - q.x()), Math.max(q.z() - b[2], b[5] - q.z())), Math.max(q.y() + 1, b[4] + 1 - q.y())) + 2); reach.merge(q, d, Math::max); }
+        for (Event e : events) for (Many.Charge q : e.all) { int[] b = e.box; int d = Math.max(Math.max(Math.max(q.x() - b[0], b[3] - q.x()), Math.max(q.z() - b[2], b[5] - q.z())), Math.max(q.y() + 1, b[4] + 1 - q.y())) + 2; reach.merge(q, d, Math::max); }
         Many.Common common = new Many.Common() {
             public Cells land() { return land; }
             public OneFront front(Many.Charge q) { FutureTask<OneFront> mine = new FutureTask<>(() -> Many.front(land, tops, q, Many.lift(read, q), reach.get(q))), f = fronts.putIfAbsent(q, mine); if (f == null) { mine.run(); f = mine; } try { return f.get(); } catch (Exception e) { throw new IllegalStateException(e); } }
@@ -98,9 +97,11 @@ final class Village {
 
     /** All have come to this moment: what each has left by now is the land that its charges' fronts go through. */
     void comes(double t) {
-        if (t <= moments[0]) return;
-        many.stream().filter(m -> m.due(t)).forEach(Many::found);
+        List<Many> here = many.stream().filter(m -> m.due(t)).toList();
+        here.stream().forEach(Many::found);
+        for (Many m : here) for (int i : m.cut(t)) gone.add(Places.key(m.s.x[i], m.s.y[i], m.s.z[i]));
         for (Many m : many) for (int i = 0; i < m.s.n; i++) if (m.out(i)) gone.add(Places.key(m.s.x[i], m.s.y[i], m.s.z[i]));
+        if (gone.isEmpty()) return;
         Set<Long> is = Set.copyOf(gone);
         fronts.clear();
         land = new Cells() {

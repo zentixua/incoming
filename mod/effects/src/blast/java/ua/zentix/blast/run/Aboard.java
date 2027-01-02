@@ -202,8 +202,9 @@ final class Aboard {
     private static final long TURN = 50_000_000;
 
     /** With the building they stand in or by: whoever works that works them, and says when it is over or has failed. Null: they are worked already. */
-    synchronized Ruin.@Nullable Beside with(CompletableFuture<Void> end) {
+    synchronized Ruin.@Nullable Beside with() {
         if (work != null) return null;
+        CompletableFuture<Void> end = new CompletableFuture<>();
         work = end;
         return new Ruin.Beside() {
             @Override
@@ -219,6 +220,12 @@ final class Aboard {
             @Override
             public void told(Together t, boolean over) {
                 tells(t, over);
+                if (over) end.complete(null);
+            }
+
+            @Override
+            public void failed(Throwable e) {
+                end.completeExceptionally(e);
             }
         };
     }

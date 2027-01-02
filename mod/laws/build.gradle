@@ -21,6 +21,9 @@ tasks.named('compileJava') {
     doFirst { if (!path.empty) throw new GradleException("mod/laws compiles with nothing but the JDK; on its class path: ${path.files*.name}") }
 }
 
+// Its tests are sums for seconds on end, which the thorough compiler pays for
+tasks.named('test') { jvmArgs '-XX:TieredStopAtLevel=4' }
+
 // The long runs of the mark (laws/trials.sh): ./gradlew :laws:trial --args="Trials order -9 0 20"
 tasks.register('trial', JavaExec) {
     classpath = sourceSets.test.output + sourceSets.main.output

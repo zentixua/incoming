@@ -28,10 +28,18 @@ final class Crew {
         int more;
         synchronized (JOBS) {
             JOBS.addAll(jobs);
-            more = Math.min(Cores.laws(), hands + JOBS.size()) - hands;
-            hands += Math.max(0, more);
+            more = more(0);
         }
         for (int i = 0; i < more; i++) hand();
+    }
+
+    /** With the lock: how many hands are wanted beside those there are, of whom so many have nothing in hand now. */
+    private static int more(int free) {
+        int ready = 0;
+        for (Question.Job j : JOBS) if (!j.waits()) ready++;
+        int more = Math.max(0, Math.min(Cores.laws() - hands, ready - free));
+        hands += more;
+        return more;
     }
 
     private static void hand() {
@@ -58,9 +66,13 @@ final class Crew {
             } catch (Throwable e) {
                 ua.zentix.blast.BlastMod.LOG.error("An event of the law of bursts is lost", e);
             }
+            int others;
             synchronized (JOBS) {
                 if (more) JOBS.add(j);
+                // those that waited for this one may go on
+                others = more(1);
             }
+            for (int i = 0; i < others; i++) hand();
             if (System.nanoTime() < until) continue;
             hand();
             return;
@@ -72,6 +84,7 @@ final class Crew {
         int rank = 0;
         long behind = 0;
         for (Question.Job j : JOBS) {
+            if (j.waits()) continue;
             int r = j.rank();
             long b = j.behind();
             if (best != null && (r > rank || r == rank && b - behind >= 0)) continue;

@@ -16,7 +16,7 @@ moved() { # <file>: every scene of the trial with what was lost in it
 mkdir -p $D/destruction/law $D/laws/front
 of laws-one/house/java/front/OneFront.java | sed 's/^package front;/package ua.zentix.laws.front;/; s/Stuff\.of(ua\.zentix\.base\.api\.Material\.GLASS, 1)/&.even()/' > $D/laws/front/OneFront.java
 for f in Air Gas Blown; do of laws-lead/joined/$f.java | sed 's/^import front\.OneFront;/import ua.zentix.laws.front.OneFront;/; s/Blast\.bore(/Bore.bore(/' > $D/destruction/law/$f.java; done
-# what else is read of it: the push each face has had, for the cracks; and blocks a charge has cut by touch, which are gone from the first instant
+# what else is read of it: the push each face has had, for the cracks
 sed -i 's/private final double\[\] had, most, owed/final double[] had, most, owed/' $D/destruction/law/Blown.java
 # one door more: how fast and which way a broken block leaves, which the law knows and does not tell
 sed -i '$d' $D/destruction/law/Blown.java
@@ -31,7 +31,23 @@ cat >> $D/destruction/law/Blown.java <<'J'
         return v;
     }
 
-    void cut(int i) { gives[i] = true; gap[i] = .25; }
+    /** The worked air, to be looked at and not touched; null: there is none, or the answer has been given. */
+    Air air() { return air; }
+}
+J
+# and another: what goes through a face of the air just now, for who shows it
+sed -i '$d' $D/destruction/law/Air.java
+cat >> $D/destruction/law/Air.java <<'J'
+
+    /** What goes out of a block of it by a face just now (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z): kg a second, and W over the open air's; below 0: in. */
+    double[] through(int i, int face) {
+        int k = face / 2, f = (face & 1) == 0 ? i : i - by[k];
+        float v = u[k][f] * wide[k][f];
+        int from = v >= 0 ? f : f + by[k];
+        double kg = mass[from] * v * ((face & 1) == 0 ? 1 : -1), kelvin = (P0 + G1 * e[from]) / (287 * mass[from]);
+        return new double[]{kg, kg * 1005 * (kelvin - 288.15)};
+    }
+    double kg(int i) { return mass[i]; }
 }
 J
 of laws-solid-c/java/Stand.java | sed 's/private long\[\] bore;/long[] bore;/; s/private long\[\] loads()/long[] loads()/' > $D/destruction/law/Stand.java
@@ -42,11 +58,11 @@ patch -s -d mod/laws/src/law/java -p1 < mod/laws/src/law/doors.patch
 { printf 'package ua.zentix.destruction.law;\n\n/** Of a push that breaks a plate, the share it bore until it did. */\nfinal class Bore {\n    private Bore() {}\n\n'; of laws-solid-c/java/Blast.java | sed -n '/static double bore(/,/^    }/p'; echo '}'; } > $D/destruction/law/Bore.java
 if [ -n "$2" ]; then
   c2=$(git rev-parse --short=9 "$2^{commit}")
-  for f in Village Many QuickAir QuickBare SlowAir Sky Read; do git show "$c2:probe/laws-two/java/$f.java" | sed 's/^import front\.OneFront;/import ua.zentix.laws.front.OneFront;/; s/Blast\.bore(/Bore.bore(/g; s/\bTown\.key\b/Places.key/g; s/b\.over(step, node)/b.at(step)[node]/' > $D/destruction/law/$f.java; done
-  # threads are the caller's to give; the air is the quick one
+  # its air is the law's with what several charges ask beside; it has a name of its own here, for the doors above are laid on the other
+  for f in Village Many Air Read; do git show "$c2:probe/laws-two/java/$f.java" | sed 's/^import front\.OneFront;/import ua.zentix.laws.front.OneFront;/; s/Blast\.bore(/Bore.bore(/g; s/\bTown\.key\b/Places.key/g; s/\bAir\b/QuickAir/g; s/Blown\.REACH/5/g' > $D/destruction/law/$(echo $f | sed 's/^Air$/QuickAir/').java; done
+  # threads are the caller's to give
   sed -i 's/\.parallelStream()/.stream()/g; s/\.parallel()//g' $D/destruction/law/Village.java
-  sed -i 's/static boolean QUICK = .*/static final boolean QUICK = true;/; s/private final double\[\] had, most, asked/final double[] had, most, asked/; s|^    boolean on(double until) {|    void cut(int i) { gives[i] = true; gap[i] = .25; }\n&|' $D/destruction/law/Many.java
-  grep -q 'void cut' $D/destruction/law/Many.java && grep -q 'QUICK = true' $D/destruction/law/Many.java && grep -q ' final double\[\] had, most, asked' $D/destruction/law/Many.java && ! grep -q parallel $D/destruction/law/Village.java || { echo "the law of several charges has changed where this script opens it" >&2; exit 1; }
+  grep -q '^    final double\[\] had, most, pace' $D/destruction/law/Many.java && ! grep -q parallel $D/destruction/law/Village.java || { echo "the law of several charges has changed where this script opens it" >&2; exit 1; }
   echo "$c2" > mod/laws/src/law/several.txt
 fi
 # the twenty buildings, and the two small helps they call

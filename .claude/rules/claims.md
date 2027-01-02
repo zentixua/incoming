@@ -55,7 +55,8 @@ paths:
   and no longer: a claim made in flight holds from the next tick on.
 - Denied chunks are still planned in the background and dropped at `ScarQueue.claimed`: bounded waste.
 - Our own `Detonate` listeners must skip `OwnExplosions.question` (`Blackouts.onExplosion`).
-- A LOD copy of a disk-only chunk cannot be asked: it shows ruins unless already denied; the world write asks on load.
+- A LOD copy of a disk-only chunk cannot be asked: it shows ruins unless already denied; the world write asks on load, and a refusal sends the chunk as it stands
+  (`ScarQueue.claimed`).
 - `ClaimGameTests` (`claim_*`) cover every weapon beside a claim edge, follow-ups, a charge refused only in its own list, query side effects, nuclear denial
   per detonation and across save/load, and the query centre.
 - `FtbChunksGameTests` (`ftb_*`): the same against FTB Chunks itself, not in the everyday run, half a minute:

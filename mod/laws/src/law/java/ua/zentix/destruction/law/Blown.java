@@ -475,5 +475,6 @@ public final class Blown {
         return v;
     }
 
-    void cut(int i) { gives[i] = true; gap[i] = .25; }
+    /** The worked air, to be looked at and not touched; null: there is none, or the answer has been given. */
+    Air air() { return air; }
 }
