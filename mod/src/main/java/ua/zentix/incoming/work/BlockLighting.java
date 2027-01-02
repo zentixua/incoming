@@ -244,7 +244,8 @@ public final class BlockLighting {
                 + " borrow=" + b.borrowNext + " scan=" + b.repairChunk + "/" + b.section
                 + " save=" + b.saveNext + " revision=" + b.revision + "/" + b.fencedRevision
                 + " rootFull=" + (level.getChunkSource().getChunkNow(b.center.x, b.center.z) != null)
-                + " fence=" + (b.fence == null ? "none" : b.fence.isDone()))
+                + " fence=" + (b.fence == null ? "none" : b.fence.isDone())
+                + (b.busy == null ? "" : " neighbour held by " + b.busy.getGenerationRefCount() + " that generate"))
                 .collect(java.util.stream.Collectors.joining("; "));
     }
 

@@ -512,6 +512,8 @@ def main():
     a.add_argument("--town", action="store_true")
     a.add_argument("--keep", action="store_true")
     args = a.parse_args()
+    if args.players == 1 and not args.town:
+        a.error("--players 1 goes with --town: two stand-ins take the others' places")
     if args.what == "table":
         return table(args.dir)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
