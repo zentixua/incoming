@@ -170,6 +170,46 @@ public final class Craft {
         }
     }
 
+    /** Whether its mod still has it: one whose last block has gone is no more. */
+    public static boolean there(SubLevelAccess sub) {
+        try {
+            return !Body.removed(sub);
+        } catch (RuntimeException | LinkageError e) {
+            fail(e);
+            return false;
+        }
+    }
+
+    /** What a craft's frame is at a moment: a point of it, where that lies in the world, its axes there (columns), m/s of that point, rad/s. */
+    public record Pose(Vec3 point, Vec3 at, double[] axes, Vec3 speed, Vec3 spin) {
+        /** Where a point of the craft lies, {@code ahead} s later if it goes on as it does, its turning left out. */
+        public Vec3 world(Vec3 plot, double ahead) {
+            Vec3 p = plot.subtract(point);
+            return new Vec3(axes[0] * p.x + axes[1] * p.y + axes[2] * p.z, axes[3] * p.x + axes[4] * p.y + axes[5] * p.z, axes[6] * p.x + axes[7] * p.y + axes[8] * p.z).add(at).add(speed.scale(ahead));
+        }
+    }
+
+    /** {@code point}: in its frame. */
+    public static Pose pose(Level level, SubLevelAccess sub, Vec3 point) {
+        double[] r = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+        Vec3 at = point, v = velocity(level, sub, point), spin = Vec3.ZERO;
+        try {
+            at = sub.logicalPose().transformPosition(point);
+            for (int k = 0; k < 3; k++) {
+                Vector3d e = sub.logicalPose().orientation().transform(new Vector3d(k == 0 ? 1 : 0, k == 1 ? 1 : 0, k == 2 ? 1 : 0));
+                r[k] = e.x;
+                r[3 + k] = e.y;
+                r[6 + k] = e.z;
+                // the sum over three axes of axis x (spin x axis) is twice the spin
+                Vec3 d = velocity(level, sub, point.add(k == 0 ? 1 : 0, k == 1 ? 1 : 0, k == 2 ? 1 : 0)).subtract(v);
+                spin = spin.add(new Vec3(e.x, e.y, e.z).cross(d).scale(.5));
+            }
+        } catch (RuntimeException | LinkageError e) {
+            fail(e);
+        }
+        return new Pose(point, at, r, v, spin);
+    }
+
     /** Centre of the box round a craft in the world, as of its last tick: a fast one is past it. */
     public static Vec3 center(SubLevelAccess sub) {
         try {
@@ -252,6 +292,10 @@ public final class Craft {
         static BoundingBox cells(SubLevelAccess sub) {
             if (!(sub instanceof dev.ryanhcode.sable.sublevel.SubLevel craft)) return null;
             return box(craft.getPlot().getBoundingBox());
+        }
+
+        static boolean removed(SubLevelAccess sub) {
+            return sub instanceof dev.ryanhcode.sable.sublevel.SubLevel craft && craft.isRemoved();
         }
 
         static void push(SubLevelAccess sub, Vec3 plot, Vec3 speed) {

@@ -1,0 +1,68 @@
+--- build/run/src/OneFront.java
++++ build/try/run/src/OneFront.java
+@@ -497,8 +497,8 @@
+                 if (!f.there) continue;
+                 if (!f.even) {
+                     double r = m * s, len = 2 * of.wave.impulse(r) / of.wave.peak(r) * Shock.SOUND;
+-                    spread(f, f.v, (float) (SPREAD_PEAK * len / s));
+-                    if (!peakOnly) spread(f, f.w, (float) (SPREAD_IMPULSE * len / s));
++                    spread(f, f.v, (float) (SPREAD_PEAK * len / s), m);
++                    if (!peakOnly) spread(f, f.w, (float) (SPREAD_IMPULSE * len / s), m);
+                 }
+                 lay(f);
+                 finish(f, m, out, core, breaks);
+@@ -601,7 +601,7 @@
+             }
+             for (int f = 0; f < 4; f++) if (faces[f].there) for (int j = 0; j < faces[f].nc; j++) {
+                 int c = faces[f].c0 + j;
+-                line(faces[f].a, impulse ? faces[f].w : faces[f].v, j * faces[f].nb, 1, faces[f].nb, (float) (k * Math.sqrt(1 + (double) c * c / ((double) m * m))));
++                line(faces[f].a, impulse ? faces[f].w : faces[f].v, j * faces[f].nb, 1, faces[f].nb, k, faces[f].b0, m, (double) c * c / ((double) m * m));
+             }
+         }
+ 
+@@ -826,20 +826,22 @@
+         }
+ 
+         /** Across the way, along both sides of the plane: an implicit step, so a long wave may heal a shade at once; walls let nothing by. */
+-        private void spread(Face f, float[] u, float k) {
++        private void spread(Face f, float[] u, float k, double m) {
+             int nb = f.nb, nc = f.nc;
+             float[] a = f.a;
+             // one way and then the other, and the other way about: the mean of both, or a house turned by a quarter is lit otherwise
+             float[] w = Arrays.copyOf(u, nb * nc);
+-            for (int j = 0; j < nc; j++) line(a, u, j * nb, 1, nb, k);
+-            for (int i = 0; i < nb; i++) line(a, u, i, nb, nc, k);
+-            for (int i = 0; i < nb; i++) line(a, w, i, nb, nc, k);
+-            for (int j = 0; j < nc; j++) line(a, w, j * nb, 1, nb, k);
++            for (int j = 0; j < nc; j++) line(a, u, j * nb, 1, nb, k, f.b0, m, (double) (f.c0 + j) * (f.c0 + j) / (m * m));
++            for (int i = 0; i < nb; i++) line(a, u, i, nb, nc, k, f.c0, m, (double) (f.b0 + i) * (f.b0 + i) / (m * m));
++            for (int i = 0; i < nb; i++) line(a, w, i, nb, nc, k, f.c0, m, (double) (f.b0 + i) * (f.b0 + i) / (m * m));
++            for (int j = 0; j < nc; j++) line(a, w, j * nb, 1, nb, k, f.b0, m, (double) (f.c0 + j) * (f.c0 + j) / (m * m));
+             for (int q = 0; q < nb * nc; q++) u[q] = .5f * (u[q] + w[q]);
+         }
+ 
+         /** Thomas' way through one line. */
+-        private void line(float[] a, float[] u, int from, int step, int n, float k) {
++        private void line(float[] a, float[] u, int from, int step, int n, float k) { line(a, u, from, step, n, k, 0, 1, 0); }
++        /** at: first place's own count, over m; other: the other count squared over m squared */
++        private void line(float[] a, float[] u, int from, int step, int n, float k0, double at, double m, double other) {
+             int start = 0;
+             while (start < n) {
+                 while (start < n && a[from + start * step] <= 0) start++;
+@@ -855,7 +857,7 @@
+                     float before = 0;
+                     for (int i = start; i < end; i++) {
+                         int q = from + i * step;
+-                        float own = a[q], on = i + 1 < end ? k * Math.min(own, a[q + step]) : 0, e = own + before + on;
++                        float own = a[q], on = i + 1 < end ? by(k0, (at + i + .5) / m, other, at == 0 && m == 1) * Math.min(own, a[q + step]) : 0, e = own + before + on;
+                         if (i > start) e -= before * up[i - 1];
+                         up[i] = on / e;
+                         float x = (own * u[q] + (i > start ? before * diag[i - 1] : 0)) / e;
+@@ -869,6 +871,7 @@
+             }
+         }
+ 
++        private static float by(float k, double b, double o, boolean even) { if (even) return k; double s = b * b; return (float) (k * (1 + s) * Math.sqrt(1 + s + o)); }
+         /** What the wave does to one block: the blow until it clears, then the push of what is before it less what is behind. */
+         private long strike(int o, int x, int y, int z, float p, float l, int side, Out out, int [] core) {
+             double d = Math.max(.5, Math.sqrt((double) x * x + (double) y * y + (double) z * z)), near = Math.max(.5, d - .5);
