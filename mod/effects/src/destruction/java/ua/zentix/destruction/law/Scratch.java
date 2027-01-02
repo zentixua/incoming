@@ -35,10 +35,13 @@ final class Scratch {
         return own;
     }
 
+    /** Half more than asked: many falls of a town are each a little larger than the last, and made to measure nearly every one had new arrays, of 3 MB some, each of which begins a whole cycle of the collector. */
+    static int room(int size) { return size + (size >> 1); }
+
     /** So many that are 0; the array may be longer, and what lies past them is anything. The same goes for all below. */
     int[] ints(int place, int size) {
         int[] room = ints[place];
-        if (room == null || room.length < size) return ints[place] = new int[size];
+        if (room == null || room.length < size) return ints[place] = new int[room(size)];
         Arrays.fill(room, 0, size, 0);
         return room;
     }
@@ -46,20 +49,20 @@ final class Scratch {
     /** At least so many, whatever was left there. */
     int[] used(int place, int size) {
         int[] room = ints[place];
-        return room == null || room.length < size ? ints[place] = new int[size] : room;
+        return room == null || room.length < size ? ints[place] = new int[room(size)] : room;
     }
 
     /** What is in the place already goes on in the longer one. */
     int[] longer(int place, int size) {
-        return ints[place].length < size ? ints[place] = Arrays.copyOf(ints[place], size) : ints[place];
+        return ints[place].length < size ? ints[place] = Arrays.copyOf(ints[place], room(size)) : ints[place];
     }
 
     byte[] kinds(int size) {
-        return kinds.length < size ? kinds = Arrays.copyOf(kinds, size) : kinds;
+        return kinds.length < size ? kinds = Arrays.copyOf(kinds, room(size)) : kinds;
     }
 
     long[] bits(int size) {
-        if (bits.length < size) return bits = new long[size];
+        if (bits.length < size) return bits = new long[room(size)];
         Arrays.fill(bits, 0, size, 0);
         return bits;
     }
@@ -76,13 +79,13 @@ final class Scratch {
 
     boolean[] marks(int place, int size) {
         boolean[] room = marks[place];
-        if (room == null || room.length < size) return marks[place] = new boolean[size];
+        if (room == null || room.length < size) return marks[place] = new boolean[room(size)];
         Arrays.fill(room, 0, size, false);
         return room;
     }
 
     double[] sums(int size) {
-        if (sums.length < size) return sums = new double[size];
+        if (sums.length < size) return sums = new double[room(size)];
         Arrays.fill(sums, 0, size, 0);
         return sums;
     }

@@ -9,7 +9,9 @@ import jdk.jfr.consumer.*;
  * On the render thread the client's tick stands apart from the frame, and what was spent inside the driver apart from our own code: on a processor that draws, the driver's part means nothing for a card.
  * <p>
  * With the scene's own file ({@code <scene.tsv>}) and the log of the machine's stops ({@code -Xlog:safepoint:file=…:utctime}) also every one of its longest frames and ticks: {@code long <kind> <at, s of the window> <ms>
- * <processor ms> <ms all threads stood still> <which stops> <pieces>}, under each {@code stood <ms> <innermost two of ours, what runs inside them, the two outermost>}, by samples of that thread in that very time.
+ * <processor ms> <ms all threads stood still> <which stops> <pieces> <ms it stood ready without a core>}, under each {@code stood <ms> <innermost two of ours, what runs inside them, the two outermost>}, by samples of that thread in that very time.
+ * <p>
+ * From the same log {@code gc <at> <stop> <what it found>}, and {@code large <times> <MB> <largest, MB> <thread> <what> <who>}: arrays of half a megabyte and more.
  * <p>
  * Lines, by tabs: {@code cpu <thread> <where> <system> <ms> <of it in the driver>}, {@code method <thread> <where> <system> <class.method> <ms>}, {@code bytes <thread> <where> <system> <share>},
  * {@code maker <thread> <system> <class.method> <what> <share>}.
@@ -111,7 +113,7 @@ class BenchProfile {
 
     /** One of the longest frames or ticks. */
     private static final class Long1 {
-        String kind, pieces; double from, took, cpu;
+        String kind, pieces; double from, took, cpu, wait;
         final Map<String, Integer> stood = new HashMap<>();
         int samples;
     }
@@ -122,7 +124,7 @@ class BenchProfile {
         for (String l : Files.readAllLines(scene)) {
             String[] p = l.split("\t", -1);
             if (!p[0].equals("long")) continue;
-            Long1 x = new Long1(); x.kind = p[1]; x.from = Double.parseDouble(p[2]); x.took = Double.parseDouble(p[3]); x.cpu = Double.parseDouble(p[4]); x.pieces = p[5];
+            Long1 x = new Long1(); x.kind = p[1]; x.from = Double.parseDouble(p[2]); x.took = Double.parseDouble(p[3]); x.cpu = Double.parseDouble(p[4]); x.wait = Double.parseDouble(p[5]); x.pieces = p[6];
             out.add(x);
         }
         return out;
@@ -135,11 +137,35 @@ class BenchProfile {
         for (String l : Files.readAllLines(log)) {
             var m = line.matcher(l);
             if (!m.find()) continue;
-            double end = java.time.OffsetDateTime.parse(m.group(1), java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSZ")).toInstant().toEpochMilli();
+            double end = time(m.group(1));
             out.add(new Stop(end - Double.parseDouble(m.group(3)) / 1e6, end, m.group(2)));
         }
         return out;
     }
+
+    /** The collector's own words on each of its stops: why it came and what it found alive ({@code -Xlog:gc*}). */
+    private static List<String> collections(Path log, double from, double to) throws Exception {
+        List<String> out = new ArrayList<>();
+        Map<String, String> alive = new HashMap<>();
+        var line = java.util.regex.Pattern.compile("^\\[([^]]+)].*GC\\((\\d+)\\) +(.*)");
+        for (String l : Files.readAllLines(log)) {
+            var m = line.matcher(l);
+            if (!m.find()) continue;
+            String said = m.group(3).strip();
+            if (said.matches("(Eden|Survivor|Old|Humongous) regions: .*|Using \\d+ workers.*evacuation|(Pre Evacuate|Evacuate|Merge|Post).*ms|.*[Rr]egion [Ss]ize.*")) alive.merge(m.group(2), said.replaceAll(" +", " "), (a, b) -> a + ", " + b);
+            if (!said.matches("Pause .*ms")) continue;
+            double at = time(m.group(1));
+            if (at >= from && at <= to) out.add(String.format(Locale.ROOT, "gc\t%.2f\t%s\t%s", (at - from) / 1e3, said, alive.getOrDefault(m.group(2), "")));
+        }
+        return out;
+    }
+
+    private static double time(String stamp) {
+        return java.time.OffsetDateTime.parse(stamp, java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSZ")).toInstant().toEpochMilli();
+    }
+
+    /** One array of half a region of the heap begins a whole cycle of the collector; a region is 1 to 4 MB with the heaps players have. */
+    private static final long LARGE = 1 << 19;
 
     /** Innermost two of ours, what runs inside them, and the two outermost: who asked for it. */
     private static String stack(RecordedStackTrace trace) {
@@ -161,7 +187,7 @@ class BenchProfile {
     public static void main(String[] a) throws Exception {
         long from = Long.parseLong(a[1]), to = Long.parseLong(a[2]);
         double ms = Double.parseDouble(a[3]);
-        Map<String, double[]> cpu = new TreeMap<>();
+        Map<String, double[]> cpu = new TreeMap<>(), large = new HashMap<>();
         Map<String, Double> methods = new HashMap<>(), bytes = new TreeMap<>(), makers = new HashMap<>(), whole = new HashMap<>();
         List<Long1> longest = a.length > 4 ? longest(Path.of(a[4])) : List.of();
         List<Stop> stops = a.length > 5 && Files.exists(Path.of(a[5])) ? stops(Path.of(a[5])) : List.of();
@@ -184,12 +210,19 @@ class BenchProfile {
                     String t = thread(e.getThread(), e.getStackTrace());
                     Whose w = whose(e.getStackTrace());
                     double n = type.endsWith("InNewTLAB") ? e.getLong("tlabSize") : e.getLong("allocationSize");
+                    if (e.getEventType().getName().endsWith("OutsideTLAB") && n >= LARGE) {
+                        double[] d = large.computeIfAbsent(t + "\t" + e.getClass("objectClass").getName() + "\t" + stack(e.getStackTrace()), k -> new double[3]);
+                        d[0]++; d[1] += n; d[2] = Math.max(d[2], n);
+                    }
                     whole.merge(t, n, Double::sum);
                     bytes.merge(t + "\t" + (t.equals("render") ? w.tick ? "tick" : "frame" : "-") + "\t" + w.system, n, Double::sum);
                     if (!w.system.startsWith("game")) makers.merge(t + "\t" + w.system + "\t" + w.method + "\t" + e.getClass("objectClass").getName(), n, Double::sum);
                 }
             }
         }
+        if (a.length > 5 && Files.exists(Path.of(a[5]))) collections(Path.of(a[5]), from, to).forEach(System.out::println);
+        large.entrySet().stream().sorted((p, q) -> Double.compare(q.getValue()[1], p.getValue()[1])).limit(30)
+                .forEach(x -> System.out.printf(Locale.ROOT, "large\t%.0f\t%.1f\t%.2f\t%s%n", x.getValue()[0], x.getValue()[1] / 1048576, x.getValue()[2] / 1048576, x.getKey()));
         for (Long1 x : longest) {
             double still = 0;
             Map<String, Double> why = new TreeMap<>();
@@ -199,7 +232,7 @@ class BenchProfile {
             }
             StringBuilder names = new StringBuilder();
             why.forEach((k, v) -> names.append(names.isEmpty() ? "" : ", ").append(k).append(String.format(Locale.ROOT, " %.1f", v)));
-            System.out.printf(Locale.ROOT, "long\t%s\t%.2f\t%.1f\t%.1f\t%.1f\t%s\t%s%n", x.kind, (x.from - from) / 1e3, x.took, x.cpu, still, names, x.pieces);
+            System.out.printf(Locale.ROOT, "long\t%s\t%.2f\t%.1f\t%.1f\t%.1f\t%s\t%s\t%.1f%n", x.kind, (x.from - from) / 1e3, x.took, x.cpu, still, names, x.pieces, x.wait);
             x.stood.entrySet().stream().sorted((p, q) -> q.getValue() - p.getValue()).limit(8).forEach(s -> System.out.printf(Locale.ROOT, "stood\t%.1f\t%s%n", x.cpu * s.getValue() / x.samples, s.getKey()));
         }
         cpu.forEach((k, v) -> System.out.printf(Locale.ROOT, "cpu\t%s\t%.0f\t%.0f%n", k, v[0], v[1]));
