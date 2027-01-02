@@ -458,4 +458,22 @@ class CoreTest {
         }
         assertTrue(asked, () -> "" + g.history);
     }
+
+    /** The world is saved between the last step of an event and what it writes: nothing is on its way, and the engine still has the land. Which save of it there was stays known until it has let go of it, for what is in the air may come down there. */
+    @Test
+    void landTheEngineHoldsIsNotForgotten() {
+        Laws laws = Scene.outside();
+        Engine e = new Engine(laws);
+        long c = At.chunk(3, 3);
+        try (Journal j = new Journal(new Drive(), laws, e)) {
+            j.hear(new Line.Land(c, 77, null, Ground.NONE));
+            while (e.work()) { }
+            assertTrue(e.still() && e.holds());
+            j.record();
+            assertNotNull(j.unsaved.forward(c, 77), "a kill now, and what lands there is lost");
+            j.tick();
+            j.record();
+            assertFalse(j.unsaved.concerns(c));
+        }
+    }
 }
