@@ -133,8 +133,8 @@ class HoldTest {
         ticks(g, 3);
         sets(g, At.of(3, 4, 1), 0);
         g.journal.hear(new Line.Give(0, Run.took(DEED, new long[]{At.of(3, 4, 1)}, false)));
-        ticks(g, 250);
-        assertTrue(g.engine.still(), "it looks at itself for ever");
+        ticks(g, 5);
+        assertTrue(g.engine.still(), "for a look alone nobody is kept busy");
         g.journal.hear(new Line.Sleeps());
         for (long a : new long[]{At.of(0, 1, 0), At.of(0, 1, 2), At.of(6, 1, 0), At.of(6, 1, 2)}) sets(g, a, 0);
         ticks(g, 5);

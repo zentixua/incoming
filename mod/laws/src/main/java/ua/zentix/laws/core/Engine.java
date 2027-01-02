@@ -130,6 +130,8 @@ public final class Engine implements Land {
         while (!still()) if (!work()) throw new IllegalStateException("the log does not come to where it once was");
         kept.replaceAll((c, l) -> l.stream().filter(k -> !laws.sleeps(k)).toList());
         kept.values().removeIf(List::isEmpty);
+        // what would look at them has nothing to look at
+        mail.clear();
     }
 
     private void post(long tick, Mail m) { for (long c : m.chunks()) { List<Mail> l = mail.computeIfAbsent(tick, t -> new HashMap<>()).computeIfAbsent(c, k -> new ArrayList<>()); l.add(m); } }
@@ -610,7 +612,7 @@ public final class Engine implements Land {
     public synchronized boolean flies(Write.Piece p) { return aloft.containsKey(p) && due.hand.containsKey(p); }
     public synchronized boolean idle() { return mail.isEmpty() && due.isEmpty() && aloft.isEmpty(); }
     /** Nothing is on its way; all there may be is what waits to be written, for land that is not in memory as long as it takes. */
-    public synchronized boolean still() { return mail.isEmpty() && aloft.keySet().stream().noneMatch(due.hand::containsKey); }
+    public synchronized boolean still() { return (mail.isEmpty() || mail.firstKey() > world) && mail.values().stream().allMatch(t -> t.values().stream().allMatch(l -> l.stream().allMatch(laws::looks))) && aloft.keySet().stream().noneMatch(due.hand::containsKey); }
     public synchronized void rest(long ms) throws InterruptedException { wait(ms); }
 
     /** The books against what is there: nought each, whatever still runs. Milligrams of blocks; then all kinds of what flies. */

@@ -355,6 +355,7 @@ public final class Run implements Laws {
     /** A gift's front comes by its own curve. What the laws set off themselves comes no quicker than anything else of theirs. */
     long ticks(Burst b, double r) { return Math.max(b.given() ? 1 : (long) Math.ceil(r / 20), Math.max(1, (long) Math.ceil(solvers.front().arrives(curve(b), r) * 20))); }
 
+    @Override public boolean looks(Mail m) { return m instanceof Look; }
     @Override public boolean sleeps(Kept k) { return k instanceof Awake; }
 
     @Override public long mg(int c) { return c == 0 ? 0 : Math.round(stuff(c).mass() * 1e6); }
