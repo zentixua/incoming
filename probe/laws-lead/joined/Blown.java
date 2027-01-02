@@ -55,6 +55,33 @@ public final class Blown {
         double c = Math.min(1, cos), w = Math.cbrt(kg);
         return w * thrownBack(r / w) * share * c * c + im * (1 - c) * (1 - c);
     }
+    /**
+     * What a whole face gets of that against its middle. Beside a charge the push falls by ten from one block to the next, so the middle of the face straight before it speaks for too much and that of every face round it for too little: with 50 kg
+     * before a wall one block had all of it and those beside it held, and the nearer the charge the fewer went. Past {@link #WIDE} blocks a face is as good as its middle.
+     */
+    static double face(OneFront.Wave w, double kg, double dx, double dy, double dz, int k) {
+        if (dx * dx + dy * dy + dz * dz > WIDE * WIDE) return 1;
+        int a = k / 2, b = (a + 1) % 3, c = (a + 2) % 3;
+        double[] m = {dx - .5 * D[k][0], dy - .5 * D[k][1], dz - .5 * D[k][2]}, parts = new double[PARTS * PARTS];
+        double mid = head(w, kg, m, a);
+        if (!(mid > 0)) return 1;
+        for (int i = 0; i < PARTS; i++) for (int j = 0; j < PARTS; j++) {
+            double[] q = m.clone();
+            q[b] += (i + .5) / PARTS - .5; q[c] += (j + .5) / PARTS - .5;
+            parts[i * PARTS + j] = head(w, kg, q, a);
+        }
+        // added up from the least on: the same turned and mirrored
+        Arrays.sort(parts);
+        double all = 0;
+        for (double v : parts) all += v;
+        return whole(all / parts.length / mid, 1e6);
+    }
+    private static double head(OneFront.Wave w, double kg, double[] q, int a) {
+        double r = Math.sqrt(q[a] * q[a] + Math.min(q[(a + 1) % 3] * q[(a + 1) % 3], q[(a + 2) % 3] * q[(a + 2) % 3]) + Math.max(q[(a + 1) % 3] * q[(a + 1) % 3], q[(a + 2) % 3] * q[(a + 2) % 3]));
+        return push(r, kg, 1, w.impulse(Math.max(.05, r)), Math.abs(q[a]) / r);
+    }
+    private static final int PARTS = 6;
+    private static final double WIDE = 8;
     /** Pa s on a wall, head-on, of 1 kg at so many metres; measured from 0.06 to 40. */
     private static double thrownBack(double z) {
         double u = -.204004553231 + 1.37882996018 * StrictMath.log10(Math.clamp(z, .06, 40));
@@ -164,7 +191,7 @@ public final class Blown {
             double cos = cos(dx, dy, dz, k);
             int o = 6 * i + k;
             peak[o] = Math.rint(Break.onFace(p, cos));
-            lasts[o] = Math.E * whole(push(r, kg, im / wave.impulse(r), im, cos) / peak[o], 1e6);
+            lasts[o] = Math.E * whole(push(r, kg, im / wave.impulse(r), im, cos) * face(wave, kg, dx, dy, dz, k) / peak[o], 1e6);
             comes[o] = whole(road.to(r), 1e6);
             ends[o] = comes[o] + 12 * lasts[o];
             last = Math.max(last, comes[o] + lasts[o]);
@@ -186,7 +213,9 @@ public final class Blown {
             if (with == null) air.sleeps();
             hand = with == null ? hand(far > 0 ? last : 0, longest(house)) : Double.MAX_VALUE;
             if (RIM) air.from(c[0] + .5, c[1] + .5, c[2] + .5);
-            air.give(air.at(c[0], c[1], c[2]), kg * HEAT, kg);
+            Straight to = new Straight(kg, (x, y, z) -> solid(x + c[0], y + c[1], z + c[2]), with != null ? null : (x, y, z) -> { int i = s.at(x + c[0], y + c[1], z + c[2]); return i < 0 || s.ground[i] ? null : s.stuff[i]; });
+            throwsOut(to);
+            air.give(to, c[0], c[1], c[2], kg * HEAT, kg, air.fuel());
             given = kg * HEAT;
             burns = BURNS;
         }
@@ -194,6 +223,18 @@ public final class Blown {
         faces(node, air);
         lists();
         if (through) on(Double.MAX_VALUE);
+    }
+
+    /** What the charge's gas has thrown out of its way is gone from the first instant, as fast as the front sends it. */
+    private void throwsOut(Straight to) {
+        for (var e : to.out.entrySet()) {
+            int i = s.at(e.getKey().get(0) + c[0], e.getKey().get(1) + c[1], e.getKey().get(2) + c[2]);
+            broken[i] = true;
+            when[i] = e.getValue();
+            lastWent = Math.max(lastWent, when[i]);
+            air.opens(s.x[i], s.y[i], s.z[i]);
+            for (int k = 0; k < 6; k++) { int o = 6 * i + k; if (peak[o] > 0) { had[o] = peak[o] * lasts[o] / Math.E; most[o] = peak[o]; pace[i] = Math.max(pace[i], had[o] / s.stuff[i].mass()); } }
+        }
     }
 
     /** The same of a building to which the wave alone comes, however long it presses: the air round it is worked as above, and what sets it going is the wave from without in place of a charge within. */
@@ -449,7 +490,7 @@ public final class Blown {
     /** Whether the push has taken that block. */
     boolean gone(int i) { return gives[i] || broken[i]; }
     /** What the walls are asked among is without it from now on. */
-    void goes(int i) { ((Near) t).empty(s.x[i], s.y[i], s.z[i]); }
+    void goes(int i) { t.empty(s.x[i], s.y[i], s.z[i]); }
     /** All are calm: it is over. */
     void close() { over = true; if (end == 0) ends(); }
     /** The moment of play it has come to, s. */
@@ -513,7 +554,7 @@ public final class Blown {
             r.sleeps();
             r.fine = fine; this.fine = fine; this.kg = kg;
             if (RIM) r.from(.5, y + .5, .5);
-            r.give(r.at(0, y, 0), kg * HEAT, kg);
+            r.give(new Straight(kg, (a, b, c) -> b + y < 0, null), 0, y, 0, kg * HEAT, kg, r.fuel());
         }
         private double kg, till, fine, now, most = 1e9;
         private Air r;

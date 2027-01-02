@@ -201,6 +201,14 @@ public class Air {
         if (air[i] == 0) f.out += kg;
         wakes(i);
     }
+    /** What a charge at that block gives, where its straight flight has brought it ({@link Straight}). */
+    void give(Straight g, int x, int y, int z, double joules, double kg, Fuel f) {
+        for (int q = 0; q < g.at.length; q++) {
+            int i = at(x + g.at[q][0], y + g.at[q][1], z + g.at[q][2]);
+            // of a mirrored air the far side is not there, and what it has is known by this one
+            if (i < 0 && mirrored) f.gave += g.share[q] * kg; else give(i, g.share[q] * joules, g.share[q] * kg, f);
+        }
+    }
     /** The gas of the charges of one moment, that burns on together, until it is {@link #burnt}. */
     Fuel fuel() { Fuel f = new Fuel(); f.at = f(); fuels.add(f); return f; }
     void burnt(Fuel f) { fuels.remove(f); }

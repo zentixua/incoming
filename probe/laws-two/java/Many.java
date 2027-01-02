@@ -390,7 +390,7 @@ final class Many {
                 double w = Math.min(Blown.NEAR * Math.cbrt(c.kg), Math.sqrt(Math.pow(Math.max(Math.abs(c.x - lo[0]), Math.abs(c.x - hi[0])), 2) + Math.pow(Math.max(Math.abs(c.z - lo[1]), Math.abs(c.z - hi[2])), 2) + Math.pow(Math.max(c.y, Math.abs(hi[1] - c.y)), 2)) + 1);
                 OneFront.Wave v = OneFront.Wave.tnt(c.kg);
                 till = Math.max(till, now + arrives(v, w) + Math.E * v.impulse(w) / v.peak(w));
-                r.give(r.at(c.x, c.y, c.z), c.kg * HEAT, c.kg, f);
+                r.give(new Straight(c.kg, (x, y, z) -> ground(x + c.x, y + c.y, z + c.z), null), c.x, c.y, c.z, c.kg * HEAT, c.kg, f);
                 gone.add(new double[]{c.x + .5, c.y + .5, c.z + .5, c.kg});
                 kg += c.kg;
             }
@@ -482,7 +482,7 @@ final class Many {
             joins(g);
             Air.Fuel f = air.fuel();
             double kg = 0;
-            for (Charge c : g) { air.give(air.at(c.x, c.y, c.z), c.kg * HEAT, c.kg, f); given += c.kg * HEAT; kg += c.kg; gone.add(new double[]{c.x + .5, c.y + .5, c.z + .5, c.kg}); }
+            for (Charge c : g) { air.give(straight(c), c.x, c.y, c.z, c.kg * HEAT, c.kg, f); given += c.kg * HEAT; kg += c.kg; gone.add(new double[]{c.x + .5, c.y + .5, c.z + .5, c.kg}); }
             fuels.add(new Fuel(f, kg, now + BURNS));
             air.from(gone.toArray(new double[0][]));
             bare.off(g);
@@ -592,6 +592,22 @@ final class Many {
         rested = without(then = is);
         Arrays.fill(plates, null);
     }
+    /** Where a charge's gas is once it goes as air does; what it has thrown out of its way is gone from this moment, as in {@link Blown}. */
+    private Straight straight(Charge c) {
+        Straight to = new Straight(c.kg, (x, y, z) -> solid(x + c.x, y + c.y, z + c.z), (x, y, z) -> { int i = s.at(x + c.x, y + c.y, z + c.z); return i < 0 || s.ground[i] ? null : s.stuff[i]; });
+        int g = 0;
+        Front f = fronts.stream().filter(q -> q.c == c).findFirst().orElse(null);
+        for (var e : to.out.entrySet()) {
+            int i = s.at(e.getKey().get(0) + c.x, e.getKey().get(1) + c.y, e.getKey().get(2) + c.z);
+            gives[i] = out[i] = true;
+            when[i] = now + e.getValue();
+            went[g++] = i;
+            if (f != null) for (int q = 0; q < f.face.length; q++) if (f.face[q] / 6 == i) { int o = f.face[q]; had[o] = f.peak[q] * f.lasts[q] / Math.E; most[o] = f.peak[q]; pace[i] = Math.max(pace[i], had[o] / s.stuff[i].mass()); }
+        }
+        opens(g);
+        return to;
+    }
+
     /** What goes at that moment before any front; the same whoever asks. */
     List<At> cut(double t) { int k = next; while (k < of.length && of[k].at - first == t) k++; return cut(List.of(of).subList(next, k)); }
 
@@ -624,7 +640,7 @@ final class Many {
             double cos = Blown.cos(dx, dy, dz, k);
             face[m] = 6 * i + k;
             v[0][m] = Math.rint(Break.onFace(p, cos));
-            v[1][m] = Math.E * whole(Blown.push(r, c.kg, la, im, cos) / v[0][m], 1e6);
+            v[1][m] = Math.E * whole(Blown.push(r, c.kg, la, im, cos) * Blown.face(wave, c.kg, dx, dy, dz, k) / v[0][m], 1e6);
             peaks[6 * i + k] += v[0][m]; blows[6 * i + k] += v[0][m] * v[1][m] / Math.E;
             v[2][m] = whole(way.to(r), 1e6);
             v[3][m] = sh; v[4][m] = la; v[5][m] = cos; v[6][m] = r;
