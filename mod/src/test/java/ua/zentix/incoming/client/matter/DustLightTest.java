@@ -66,7 +66,26 @@ class DustLightTest {
         assertTrue(shown < .75, "its far side is " + shown + " as bright on the screen as the near one");
         assertTrue(light.contains("lit = (max(beyond.x, max(beyond.y, beyond.z)) + shut_) * gives; if (lit > BALLLIT)"), "held back by the light it stands in, not by what comes through");
         assertTrue(light.contains("mix(NARROW, 1., much) * depth(own, e / max(r, 1e-3), L, 4, much > 0. ? TOP + 1 : 2, min(mix(NEARBY, BODY, much),"), "its own body's shade");
-        assertTrue(light.contains("float smoke = 0.; if (DARK == 1 && near_.w > 1e-6)") && light.contains("much = smoke * off,"), "dust and empty places keep their law, and so does the burst's own cloud");
+        assertTrue(light.contains("float smoke = DARK == 1 && near_.w > 1e-6 ? min(carried_ / near_.w, 1.) : 0.;") && light.contains("much = smoke * off,"), "dust and empty places keep their law, and so does the burst's own cloud");
+    }
+
+    /** What hangs by itself is the soot and the drops the cells carry. Told by colour, drops in one cell with brown soil were none, and pale enough soil was drops. */
+    @Test
+    void smokeIsToldByWhatTheCellsCarry() throws IOException {
+        String light = Files.readString(Path.of("matter/src/main/resources/assets/matter/shaders/light.csh"));
+        assertTrue(light.contains("carried_ += a1.x + textureLod(MIST,") && light.contains("carried_ = textureLod(HEAT, at, 0.).x + textureLod(MIST, at, 0.).x;"), "soot and drops");
+        assertTrue(!light.substring(light.indexOf("float smoke = "), light.indexOf("// a node inside blocks")).contains("near_.g"), "never by colour");
+    }
+
+    /** Under a shader pack only white matter takes the pack's white: soot and soil keep their light, a fire's light is left, and so are great clouds and waves. */
+    @Test
+    void onlyPaleMatterTakesThePacksWhite() throws IOException {
+        String march = Files.readString(Path.of("matter/src/main/resources/assets/matter/shaders/march.csh"));
+        var pale = java.util.regex.Pattern.compile("PALE = vec2\\((\\.\\d+), (\\.\\d+)\\)").matcher(march); assertTrue(pale.find());
+        double from = Double.parseDouble(pale.group(1)), to = Double.parseDouble(pale.group(2));
+        for (var g : java.util.List.of(ua.zentix.incoming.client.matter.source.Ground.SOIL, ua.zentix.incoming.client.matter.source.Ground.TURF)) assertTrue((g.dust.red() + g.dust.blue()) / 2 <= from, g + " keeps its light");
+        assertTrue(.93 >= to, "drops have all of it (look.csh)");
+        assertTrue(march.contains("* mix(vec3(1), WHITE, pale) + ms * gl;") && march.contains("pale *= (1. - vast_) * (1. - min(max(laid, wave_), 1.));"));
     }
 
     private static double number(String shader, String name) {
