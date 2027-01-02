@@ -1107,7 +1107,7 @@ public final class MatterEngine {
      * opening the pressure drives the same air through it twice: a steady blow of 100 m/s ran at 350 to 460; so did the air some five seconds after a great charge under a roof, when its steps became twice as long.
      */
     boolean rushes(double dt) { return !shared && blows * dt / CROSSES > most(); }
-    /** {@link #crossed} by the bricks with air under a roof alone ({@link Brick#under}). */
+    /** {@link #crossed} by the bricks with air under a roof alone ({@link Brick#roofed}). */
     private double blows;
 
     /** Whether a step of {@code dt} would need more parts than it may have, as the last one went: a jet still blows, and in a long step its air would cross cells unseen. */
@@ -1515,7 +1515,7 @@ public final class MatterEngine {
 
     /** Brings the GPU's records, pages and lists up to the grid and fills the bricks made since the last step. */
     private void settle() {
-        if (!grid.changed) { drawn(); return; }
+        roofs(); if (!grid.changed) { drawn(); return; }
         turned = true; leave(); MatterStream.after(); int many = 0, words = MatterGrid.WORDS * 4; for (int s = 0; s < grid.slots; s++) if (grid.dirty[s] && grid.at[s] != null) many++;
         ByteBuffer b = stream.room(Math.max(many, 1) * words); IntBuffer records = b.asIntBuffer(); int at = 0;
         for (int s = 0; s < grid.slots; s++) {
@@ -1593,8 +1593,16 @@ public final class MatterEngine {
         boolean walls = walls(open), under = under(open); MatterGrid.read(b, known, open); b.clear = clear(b, open); b.shut = shut(b, open); if (b.level < MatterGrid.SHALLOW / 2) b.air(open); open.clear(); MatterCalls.mark("scan");       // no room has wider cells
         if (first && shown[b.slot]) { ByteBuffer c = spares.poll(); if (c == null) c = BufferUtils.createByteBuffer(open.capacity()); b.cells = c.put(0, open, 0, open.capacity()); }
         else cells(b, open);
-        bodies.opened(b); if (walls == b.walls && under == b.under) return;
-        b.walls = walls; b.under = under; if (!first) flags(b);       // else its record is still to be sent
+        bodies.opened(b); roofs |= b.lids(open) | under != b.under; b.under = under; if (walls == b.walls) return;
+        b.walls = walls; if (!first) flags(b);       // else its record is still to be sent
+    }
+
+    /** What is over the air of some brick is not known yet: blocks were read since {@link #roofs()}. */
+    private boolean roofs;
+    /** Which bricks have air under a roof, in whatever brick that is. */
+    private void roofs() {
+        if (!roofs && !grid.changed) return; roofs = false;
+        for (Brick b : grid.at) if (b != null) { boolean now = b.covered(); if (now == b.roofed) continue; b.roofed = now; if (b.known && !(grid.changed && grid.dirty[b.slot])) flags(b); }
     }
 
     private void cells(Brick b, ByteBuffer of) {
@@ -1807,7 +1815,7 @@ public final class MatterEngine {
                 double leak = (d.get(i + 4) & 0xffffffffL) / 1e4, speed = (d.get(i + 5) & 0x7fffffff) / 100.;
                 if (leak > worstDivergence) { worstDivergence = leak; leakiest = b; }
                 if (speed > topSpeed) { topSpeed = speed; swiftest = b; }
-                double fast = (d.get(i + 18) & 0xffffffffL) / 100. / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), FINEST); crossed = Math.max(crossed, fast); if (b.under) blows = Math.max(blows, fast); crossing[b.level] = Math.max(crossing[b.level], fast); crossers[b.level]++;
+                double fast = (d.get(i + 18) & 0xffffffffL) / 100. / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), FINEST); crossed = Math.max(crossed, fast); if (b.roofed) blows = Math.max(blows, fast); crossing[b.level] = Math.max(crossing[b.level], fast); crossers[b.level]++;
                 race = Math.max(race, (d.get(i + 17) & 0xffffffffL) / 100.);
                 if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);

@@ -40,8 +40,35 @@ final class Brick {
     java.nio.ByteBuffer cells;
     /** A shut face has air on both sides, or some cell's air is apart: the picture has walls to ask about. */
     boolean walls;
-    /** Some air has a shut face over it, as in every room and under rubble: it may have no way out. Bare ground has none. */
+    /** Some air in it has a shut face over it in the brick itself, as in every room and under rubble: it may have no way out. Bare ground has none. */
     boolean under;
+    /** The same wherever that face is: the floor of a hall has its ceiling in a brick higher up ({@link #covered}). This is what the shaders are told. */
+    boolean roofed;
+    /** By column, x and z * 16: how many cells up the highest shut face lies, its top's included, 0: there is none; and whether its top cell has air and an open face over it. */
+    private final byte[] lids = new byte[256]; private final boolean[] goesOn = new boolean[256];
+    /** Reads them; {@code of} as {@link #air}. Returns whether they are others than before. */
+    boolean lids(java.nio.ByteBuffer of) {
+        boolean other = false;
+        for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            int at = 4 * (x + 1 + 18 * 18 * (z + 1)), y = 16; while (y > 0 && of.get(at + 4 * 18 * (y + 1) + 1) != 0) y--;
+            boolean on = y < 16 && of.get(at + 4 * 18 * 16 + 3) != 0; int k = x + 16 * z; other |= lids[k] != y || goesOn[k] != on; lids[k] = (byte) y; goesOn[k] = on;
+        }
+        return other;
+    }
+    /** Whether some air in it has a shut face over it, here or higher up: in the bricks of its level that stand on it, and where these end in the coarser ones. */
+    boolean covered() {
+        if (under) return true;
+        for (int k = 0; k < 256; k++) {
+            if (!goesOn[k]) continue; int x = k & 15, z = k >> 4;
+            for (Brick b = this; ; ) {
+                Brick on = b.near[16];      // the one that stands on it
+                if (on != null) { if (on.lids[x + 16 * z] > 0) return true; b = on; continue; }
+                Brick p = b.parent; if (p == null) break;
+                x = (x >> 1) + 8 * (b.octant & 1); z = (z >> 1) + 8 * (b.octant >> 2); if (p.lids[x + 16 * z] > (MatterGrid.ratioUp(b.level) == 2 ? 8 + 8 * (b.octant >> 1 & 1) : 16)) return true; b = p;
+            }
+        }
+        return false;
+    }
     /** Soon after a violent source, when blocks in it changed and it was not told yet ({@link MatterBlocks#heard}). Its pressure is that of the ground of before, and finer cells begin from the level over it. */
     boolean unheard;
     /** A moving body is drawn into it ({@link Bodies}). */
@@ -93,7 +120,7 @@ final class Brick {
      */
     int turned(boolean hurried) { return Math.clamp(grain + (smooth <= 0 || kids > 0 ? -4 : hurried || idle > 0 ? 4 : 1), 0, PARENT); }
 
-    int flags() { return (walls ? 1 : 0) | (body ? 2 : 0) | (under ? 4 : 0) | (unheard ? 8 : 0); }
+    int flags() { return (walls ? 1 : 0) | (body ? 2 : 0) | (roofed ? 4 : 0) | (unheard ? 8 : 0); }
 
     void write(int[] out, int at, int bx, int by, int bz) {
         Arrays.fill(out, at, at + MatterGrid.WORDS, 0);
