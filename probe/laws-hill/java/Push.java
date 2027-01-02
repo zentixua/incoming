@@ -60,6 +60,7 @@ final class Push {
         List<double[][]> law = only ? null : sc.parallelStream().map(s -> law(s, gauges(s))).toList();
         Map<String, int[]> by = new LinkedHashMap<>();
         double[] off = new double[2];
+        int[] how = new int[4];
         for (int i = 0; i < sc.size(); i++) {
             Hills.Scene s = sc.get(i);
             List<Gauge> g = gauges(s);
@@ -71,6 +72,8 @@ final class Push {
                 for (int u = 0; u < UNTIL.length; u++) {
                     double l = law.get(i)[k][u], t = e[k][u];
                     boolean ok = Math.abs(l - t) < 30 || l / t < 1.5 && t / l < 1.5 && l * t > 0;
+                    off[0] += Math.abs(l - t); off[1]++;
+                    if (!ok && Math.max(l, t) >= 30) how[l < 30 ? 3 : t < 30 ? 0 : l > t ? 1 : 2]++;
                     int[] n = by.computeIfAbsent(s.land(), q -> new int[6]);
                     n[1]++; if (ok) n[0]++;
                     if (l < 30 && t < 30) { n[3]++; n[2]++; } else { n[3]++; n[5]++; if (ok) { n[2]++; n[4]++; } }
@@ -81,6 +84,7 @@ final class Push {
         }
         if (only) return;
         int[] all = new int[6];
+        System.out.printf(Locale.ROOT, "pushes that are none %d, more than 1.5 times too strong %d, too weak %d, missed %d; what it is out by, in the mean %.0f Pa s%n", how[0], how[1], how[2], how[3], off[0] / off[1]);
         System.out.println("                     all readings; what presses (suction on both sides counts as right); of those with a push over 30 Pa s in either");
         by.put("ALL", all);
         by.forEach((n, v) -> { if (v != all) for (int q = 0; q < 6; q++) all[q] += v[q]; System.out.printf("%-20s %4d of %4d = %3.0f %%   %3.0f %%   %3d of %3d = %3.0f %%%n", n, v[0], v[1], 100. * v[0] / v[1], 100. * v[2] / v[3], v[4], v[5], 100. * v[4] / v[5]); });

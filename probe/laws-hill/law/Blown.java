@@ -272,7 +272,7 @@ public final class Blown {
             by = new float[at.length];
             Arrays.fill(at, -1);
             OneFront alone = null;
-            if (BARE == 3) { alone = new OneFront(lie.front(true), 0, 0, 0, OneFront.Wave.tnt(kg), 60); alone.field(null); } else if (BARE > 3) alone = front;
+            if (BARE == 3) { alone = new OneFront(lie.front(true), 0, 0, 0, OneFront.Wave.tnt(kg), 60); alone.field(null); } else if (BARE == 4) alone = front;
             int m = M / 2 * of.length;
             for (int i = 0; i < s.n; i++) if (!s.ground[i]) for (int k = 0; k < 6; k++) {
                 int dx = s.x[i] + D[k][0] - c[0], dy = s.y[i] + D[k][1] - c[1], dz = s.z[i] + D[k][2] - c[2], o = (6 * i + k) * m;
@@ -281,6 +281,7 @@ public final class Blown {
                     int up = k0 + q;
                     double w = way * (of.length == 1 ? 1 : q == 0 ? 1 - f : f), ax = Math.abs(dx), az = Math.abs(dz);
                     int y = dy + up;
+                    if (y < 0 && BARE == 5) continue;
                     if (y < 0) {
                         double flat = ax * ax + az * az, on = Math.sqrt(Math.max(0, flat + dy * dy - up * up));
                         if (flat == 0) ax = on; else { ax *= on / Math.sqrt(flat); az *= on / Math.sqrt(flat); }
