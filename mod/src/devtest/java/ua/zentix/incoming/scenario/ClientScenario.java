@@ -81,6 +81,8 @@ public final class ClientScenario {
             return;
         }
         if (scenario.startsWith("mp-")) {
+            if (scenario.startsWith("mp-gate")) new GateScenario(scenario.endsWith("-a"));
+            else
             new MultiplayerScenario(scenario.endsWith("-a"), scenario.startsWith("mp-house"), Integer.getInteger("incoming.mp.burst", 0)); // your own server, without a script world (tools/mp_scenario.sh)
             return;
         }
