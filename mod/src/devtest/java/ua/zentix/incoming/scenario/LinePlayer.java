@@ -1,5 +1,7 @@
 package ua.zentix.incoming.scenario;
 
+import dev.vox.lss.api.LSSApi;
+import dev.vox.lss.api.VoxelColumnData;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
@@ -11,6 +13,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -65,6 +68,7 @@ final class LinePlayer {
             throw new IllegalStateException(e);
         }
         new SoakPlayer();
+        if (!PLAIN && ModList.get().isLoaded("lss")) LssColumns.subscribe();
         Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "Line picture");
             t.setDaemon(true);
@@ -104,6 +108,24 @@ final class LinePlayer {
         if (y + 4 >= 0 && y + 4 < tops.length) tops[y + 4] = top;
         CHANGED.put(ChunkPos.asLong(x, z), System.currentTimeMillis());
         return true;
+    }
+
+    /** LOD Server Support writes its columns into Voxy itself: into the picture that stands for it. Loaded only beside LSS. */
+    private static final class LssColumns {
+        static void subscribe() {
+            LSSApi.registerColumnConsumer((level, dimension, x, z, data) -> {
+                int[] tops = PICTURE.computeIfAbsent(ChunkPos.asLong(x, z), c -> new int[24]);
+                // what it does not send is air
+                boolean[] sent = new boolean[tops.length];
+                for (VoxelColumnData.SectionData s : data.sections()) {
+                    if (s.section() == null || s.sectionY() + 4 < 0 || s.sectionY() + 4 >= tops.length) continue;
+                    sent[s.sectionY() + 4] = true;
+                    ingest(data, s.section(), x, s.sectionY(), z, null, null);
+                }
+                for (int i = 0; i < tops.length; i++) if (!sent[i]) tops[i] = 0;
+                CHANGED.put(ChunkPos.asLong(x, z), System.currentTimeMillis());
+            });
+        }
     }
 
     /** The far picture by chunk: in each section how high its topmost block stands, 0 for air. As Voxy it takes what the client gets from the world and what the mod hands it, the last word wins. */

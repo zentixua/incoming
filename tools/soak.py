@@ -159,21 +159,24 @@ class Soak:
         for rule in ("keepInventory true", "doInsomnia false", "commandModificationBlockLimit 200000"):
             self.rcon("gamerule " + rule)
 
-    def start_clients(self):
+    def client_env(self, name):
+        return {}
+
+    def start_clients(self, awaited=None):
         env = dict(os.environ, LIBGL_ALWAYS_SOFTWARE="1", LP_NUM_THREADS="1", PIPEWIRE_REMOTE="none", PULSE_SERVER="none", MALLOC_ARENA_MAX="2")
         for name in self.names:
             d = RUN / name
             d.mkdir(parents=True, exist_ok=True)
             (d / "options.txt").write_text("onboardAccessibility:false\npauseOnLostFocus:false\nrenderDistance:10\nsimulationDistance:8\nmaxFps:20\nsoundCategory_master:0.0\ntutorialStep:none\njoinedFirstServer:true\n")
             # the server is what is measured: where cores are few it has them first
-            self.clients.append(spawn(["nice", "-n", "15", "xvfb-run", "-a", "-s", "-screen 0 320x240x24", str(MOD / f"build/rig/soak-{name}.sh")], RUN / f"{name}.out", env))
-        self.wait_players(900)
+            self.clients.append(spawn(["nice", "-n", "15", "xvfb-run", "-a", "-s", "-screen 0 320x240x24", str(MOD / f"build/rig/soak-{name}.sh")], RUN / f"{name}.out", env | self.client_env(name)))
+        self.wait_players(900, awaited)
 
-    def wait_players(self, limit):
+    def wait_players(self, limit, awaited=None):
         t = time.time()
         while True:
             line = self.rcon("list")
-            if all(n in line for n in self.names):
+            if all(n in line for n in awaited or self.names):
                 break
             if time.time() - t > limit:
                 raise RuntimeError("players are missing: " + line)

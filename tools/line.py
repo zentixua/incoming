@@ -8,10 +8,11 @@
   tools/line.py 15/jump@2,die@6,out@6-26 --far-picture
 
 A take is the yield in kilotons, or `raid` (Alpha's drones, missiles and rockets on the same city, 106 rounds in 25 s, no nuclear burst), and the players, as many in each take: near (--near blocks from the burst, in the city), far (--far blocks), or near and
-seconds after the burst: jump@6 (2 km away), back@6-40 (the same, and home again), die@6 (stands up 2 km away), out@6-26 (leaves the server, and comes back to the same place); after a colon the rate of their line in Mbit/s (none: as fast as the loopback).
+seconds after the burst: jump@6 (2 km away), back@6-40 (the same, and home again), die@6 (stands up 2 km away), out@6-26 (leaves the server, and comes back to the same place), new@60 (enters the server for the first time then, and stands near; a name is new once, so in the first take only); after a colon the rate
+of their line in Mbit/s and, after a tilde, its round trip in ms: near:2~150 (none: as fast as the loopback).
 --far-picture: how many of the city's houses had fallen in each player's far picture, and how long after the wave.
 Counted over all its houses: those whose ruins the server knows by then are the ones it was quick with.
-The rate is held on the server's own packets by the kernel (tc htb, a buffer of 256 KB before the line as a home router has): needs root, or the user and network
+The lines are tools/slow_line.py's: needs root, or the user and network
 namespace of rigs.md. Clients are whole ones that draw nothing and stand in for Voxy (devtest LinePlayer), 2 GB each. The server's side: devtest LineProbe.
 Everything lands in mod/run/line/<label>. `wait` is how long a ping sent now takes there and back: a game packet waits as long behind what is already sent.
 """
@@ -27,6 +28,7 @@ import sys
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import slow_line  # noqa: E402
 import soak  # noqa: E402
 
 RAID = (("drone", 30, 60), ("missile", 10, 50), ("rocket", 30, 60), ("loiter", 6, 40), ("rocket", 30, 80))
@@ -53,23 +55,14 @@ class Line(soak.Soak):
         (soak.SERVER / "defaultconfigs").mkdir(exist_ok=True)
         (soak.SERVER / "defaultconfigs/incoming-server.toml").write_text("[nuclear]\nmax_yield = 1000\n" + (f'wave_speed = {self.line.wave}\n[scale]\nscale_preset = "CUSTOM"\n' if self.line.wave else ""))
 
+    def client_env(self, name):
+        """A player with a slow line in any take goes through the tunnel in all of them."""
+        i = self.names.index(name)
+        return {"JAVA_TOOL_OPTIONS": os.environ["JAVA_TOOL_OPTIONS"] + f" -Dincoming.mp.host={slow_line.host(i)}"} if any(who[i][1] for _, who in self.line.takes) else {}
+
     def shape(self, who):
-        """The rate of each slow player's line on what the server sends to that client's port."""
-        run = lambda *c: subprocess.check_call(["tc", *c])  # noqa: E731
-        subprocess.run(["tc", "qdisc", "del", "dev", "lo", "root"], stderr=subprocess.DEVNULL)
-        if all(not mbit for _, mbit in who):
-            return
-        run("qdisc", "add", "dev", "lo", "root", "handle", "1:", "htb", "default", "1")
-        run("class", "add", "dev", "lo", "parent", "1:", "classid", "1:1", "htb", "rate", "10gbit", "quantum", "60000")
-        for i, (client, (_, mbit)) in enumerate(zip(self.clients, who), 2):
-            if not mbit:
-                continue
-            java = subprocess.run(["pgrep", "-s", str(client.pid), "java"], capture_output=True, text=True).stdout.split()[0]
-            ss = subprocess.run(["ss", "-tnpH", "state", "established", f"( dport = :{self.port} )"], capture_output=True, text=True).stdout
-            own = next(re.search(r":(\d+)\s", row)[1] for row in ss.splitlines() if f"pid={java}," in row)
-            run("class", "add", "dev", "lo", "parent", "1:", "classid", f"1:{i}", "htb", "rate", f"{mbit}mbit", "burst", "16k", "cburst", "16k", "quantum", "60000")
-            run("qdisc", "add", "dev", "lo", "parent", f"1:{i}", "handle", f"{i}:", "bfifo", "limit", "262144")
-            run("filter", "add", "dev", "lo", "protocol", "ip", "parent", "1:", "prio", "1", "u32", "match", "ip", "dport", own, "0xffff", "flowid", f"1:{i}")
+        for i, (_, mbit, trip) in enumerate(who):
+            self.lines.set(i, mbit, trip)
 
     def go(self):
         self.prepare()
@@ -78,7 +71,13 @@ class Line(soak.Soak):
             t = time.time()
             self.rcon(f"line city {self.at(n)} 0 {self.line.city}")
             soak.say(f"city {n + 1} written in {time.time() - t:.0f} s")
-        self.start_clients()
+        self.lines = slow_line.Lines(len(self.names))
+        self.rcon("defaultgamemode spectator")
+        late = [n for n, (where, *_) in zip(self.names, self.line.takes[0][1]) if where.startswith("new@")]
+        for n in late:
+            (soak.RUN / n).mkdir(parents=True, exist_ok=True)
+            (soak.RUN / n / "soak.txt").write_text("out")
+        self.start_clients([n for n in self.names if n not in late])
         self.rcon("gamemode spectator @a")
         for n, (kt, who) in enumerate(self.line.takes):
             self.take(n, kt, who)
@@ -90,7 +89,9 @@ class Line(soak.Soak):
 
     def take(self, n, kt, who):
         x, z = self.at(n), 0
-        for i, (name, (where, _)) in enumerate(zip(self.names, who)):
+        for i, (name, (where, *_)) in enumerate(zip(self.names, who)):
+            if where.startswith("new@"):
+                continue
             off = self.line.far if where == "far" else self.line.near
             self.move(name, x - off, z + 24 * i, y=140)
             self.rcon(f"execute as {name} at @s run tp @s ~ ~ ~ -90 10")
@@ -111,7 +112,7 @@ class Line(soak.Soak):
             self.rcon("soak")
         marks = {"launch": int(launched * 1000), "burst": int(burst * 1000), "who": who, "names": self.names, "kt": kt, "flight": self.line.flight}
         todo = []
-        for name, (where, _) in zip(self.names, who):
+        for name, (where, *_) in zip(self.names, who):
             what, _, when = where.partition("@")
             first, _, second = when.partition("-")
             there, home = f"tp {name} {x} 140 {z + 2000}", f"tp {name} {x - self.line.near} 140 {z}"
@@ -122,6 +123,10 @@ class Line(soak.Soak):
             if what == "die":
                 self.rcon(f"spawnpoint {name} {x} 140 {z + 2000}")
                 todo.append((float(first), lambda c=f"kill {name}": self.rcon(c)))
+            if what == "new":
+                # the world's spawn is where a new player appears: beside the city
+                self.rcon(f"setworldspawn {x - self.line.near} 62 {z}")
+                todo.append((float(first), lambda n=name: self.tell(n, "in")))
             if what == "out":
                 todo += [(float(first), lambda n=name: self.tell(n, "out")), (float(second), lambda n=name: self.tell(n, "in"))]
         for when, do in sorted(todo, key=lambda t: t[0]):
@@ -130,7 +135,7 @@ class Line(soak.Soak):
         while time.time() * 1000 < marks["burst"] + self.line.seconds * 1000:
             time.sleep(1)
         marks |= {"end": int(time.time() * 1000), "ticks": self.rcon("soak"), "online": self.rcon("list")}
-        subprocess.run(["tc", "qdisc", "del", "dev", "lo", "root"], stderr=subprocess.DEVNULL)
+        self.shape([("", 0, 0)] * len(who))
         for name in self.names:
             shutil.copy(soak.SERVER / f"line-{name}.jsonl", soak.RUN)
         (soak.RUN / f"take-{n + 1}.json").write_text(json.dumps(marks))
@@ -162,18 +167,25 @@ class Line(soak.Soak):
         return time.time()
 
 
+def line_of(mbit, trip):
+    return f"{mbit:g} Mbit/s" + (f", {trip:g} ms" if trip else "") if mbit else "fast"
+
+
 def table(d, take):
     marks = json.loads(take.read_text())
     print(f"\n{marks['kt']}{'' if marks['kt'] == 'raid' else ' kt after a flight' if marks['flight'] else ' kt'}; {marks['online'].strip()}; " + " ".join(marks["ticks"].split()[:6]))
     print("| player | sent, MB | KB/s most | packets/s most | largest, KB | queue most, MB | wait 50 % / 95 % / most, s | keep-alive most, s | seconds with wait > 1 s | out at, s |")
     print("|" + "---|" * 10)
-    for name, (where, mbit) in zip(marks["names"], marks["who"]):
+    for name, (where, mbit, trip) in zip(marks["names"], marks["who"]):
         rows = [json.loads(r) for r in open(d / f"line-{name}.jsonl")]
         rows = [dict(r, t=(r["t"] - marks["burst"]) / 1000) for r in rows if marks["launch"] <= r["t"] <= marks["end"]]
         out = next((f"{r['t']:.0f}" for r in rows if "closed" in r), "-")
         rows = [r for r in rows if "bytes" in r]
+        if not rows:
+            print(f"| {where} {line_of(mbit, trip)} | never in |")
+            continue
         wait, big = sorted(r["wait"] / 1000 for r in rows), max(rows, key=lambda r: r["largest"])
-        print(f"| {where} {str(mbit) + ' Mbit/s' if mbit else 'fast'} | {sum(r['bytes'] for r in rows) / 2**20:.1f} | {max(r['bytes'] for r in rows) / 1024:.0f} | {max(r['packets'] for r in rows)} "
+        print(f"| {where} {line_of(mbit, trip)} | {sum(r['bytes'] for r in rows) / 2**20:.1f} | {max(r['bytes'] for r in rows) / 1024:.0f} | {max(r['packets'] for r in rows)} "
               f"| {big['largest'] / 1024:.0f} ({big['largestKind']}) | {max(r['queue'] for r in rows) / 2**20:.2f} | {wait[len(wait) // 2]:.2f} / {wait[int(len(wait) * .95)]:.2f} / {wait[-1]:.2f} "
               f"| {max(r['keep'] for r in rows) / 1000:.1f} | {sum(w > 1 for w in wait)} | {out} |")
         kinds = {}
@@ -195,38 +207,46 @@ def far_picture(d, take, marks):
     if not (d / f"ruins-{n}.txt").exists():
         return
     read = lambda f: {(x, z): (top, due) for x, z, top, due in (map(int, r.split()) for r in open(d / f))}  # noqa: E731
-    wave = {c: due / 20 for c, (_, due) in read(f"ruins-{n}.txt").items()}
+    ruins = read(f"ruins-{n}.txt")
+    wave = {c: due / 20 for c, (_, due) in ruins.items()}
     houses = {c: top for c, (top, _) in read(f"houses-{n}.txt").items() if top >= 73 and c in wave}
     print(f"\n{len(houses)} houses in the city")
-    print("| player | fallen in the far picture after 15 s | 30 s | 60 s | at the end | stood up again | after the wave, s: 50 % / 95 % | sent ahead of the wave |")
-    print("|" + "---|" * 8)
-    for name, (where, mbit) in zip(marks["names"], marks["who"]):
-        fell, again, ahead = {}, 0, 0
+    print("| player | fallen in the far picture after 15 s | 30 s | 60 s | at the end | stood up again | after the wave, s: 50 % / 95 % | sent ahead of the wave | at the end: houses known | of them whole, though ruins for the server |")
+    print("|" + "---|" * 10)
+    for name, (where, mbit, trip) in zip(marks["names"], marks["who"]):
+        fell, again, ahead, last = {}, 0, 0, {}
         for row in open(d / f"picture-{name}.txt"):
             t, x, z, top = row.split()
             c, at = (int(x), int(z)), (int(t) - marks["burst"]) / 1000
-            if c not in houses or not 0 < at < (marks["end"] - marks["burst"]) / 1000:
+            if c not in houses or at >= (marks["end"] - marks["burst"]) / 1000:
+                continue
+            if at <= 0:
+                if top != "ahead":
+                    last[c] = int(top)
                 continue
             if top == "ahead":
                 ahead += at < wave[c]
-            elif houses[c] - int(top) >= 3:
+                continue
+            last[c] = int(top)
+            if houses[c] - int(top) >= 3:
                 fell.setdefault(c, at)
             elif c in fell:
                 again += 1
         by = lambda s: sum(at <= s for at in fell.values())  # noqa: E731
         late = sorted(at - wave[c] for c, at in fell.items())
         of = lambda q: f"{late[int(len(late) * q)]:.1f}" if late else "-"  # noqa: E731
-        print(f"| {where} {str(mbit) + ' Mbit/s' if mbit else 'fast'} | {by(15)} | {by(30)} | {by(60)} | {len(fell)} | {again} | {of(.5)} / {of(.95)} | {ahead} |")
+        print(f"| {where} {line_of(mbit, trip)} | {by(15)} | {by(30)} | {by(60)} | {len(fell)} | {again} | {of(.5)} / {of(.95)} | {ahead} | {len(last)} | {sum(houses[c] - t < 3 <= houses[c] - ruins[c][0] for c, t in last.items())} |")
 
 
 def take(text):
     kt, _, players = text.partition("/")
     out = []
     for p in players.split(","):
-        where, _, mbit = p.partition(":")
-        if not re.fullmatch(r"near|far|(jump|die)@[\d.]+|(back|out)@[\d.]+-[\d.]+", where):
+        where, _, line = p.partition(":")
+        mbit, _, trip = line.partition("~")
+        if not re.fullmatch(r"near|far|(jump|die|new)@[\d.]+|(back|out)@[\d.]+-[\d.]+", where):
             raise argparse.ArgumentTypeError(p)
-        out.append((where, float(mbit) if mbit else 0))
+        out.append((where, float(mbit or 0), float(trip or 0)))
     return kt if kt == "raid" else int(kt), out
 
 
@@ -260,4 +280,3 @@ if __name__ == "__main__":
         Line(a).go()
     finally:
         soak.stop_all()
-        subprocess.run(["tc", "qdisc", "del", "dev", "lo", "root"], stderr=subprocess.DEVNULL)
