@@ -144,19 +144,21 @@ class AlmightyNoteTest {
     @Test
     void everyCommandIsInTheNote() throws IOException {
         String text = note();
+        String words = text.replaceAll("\\s+", " ");
         var root = dispatcher.getRoot().getChild("incoming");
         Set<String> weapons = new TreeSet<>();
         root.getChild("salvo").getChildren().forEach(n -> weapons.add(n.getName()));
         Set<String> missing = new TreeSet<>();
         for (var n : root.getChildren()) {
             // a weapon's own form is told once for all: «incoming <weapon>»
-            if (!weapons.contains(n.getName()) && !text.contains("incoming " + n.getName())) missing.add(n.getName());
+            if (!weapons.contains(n.getName()) && !words.contains("incoming " + n.getName())) missing.add(n.getName());
         }
-        for (var n : root.getChild("grid").getChildren()) if (!text.contains("incoming grid " + n.getName())) missing.add("grid " + n.getName());
+        for (var n : root.getChild("grid").getChildren()) if (!words.contains("incoming grid " + n.getName())) missing.add("grid " + n.getName());
         for (var n : root.getChild("grid").getChild("node").getChildren()) {
-            if (!text.contains("incoming grid node " + n.getName())) missing.add("grid node " + n.getName());
+            if (!words.contains("incoming grid node " + n.getName())) missing.add("grid node " + n.getName());
         }
         String launcher = bullet(text, "Fixed launcher");
+        launcher = launcher.substring(launcher.indexOf('['), launcher.indexOf(']', launcher.indexOf("|none")));
         for (var n : root.getChild("launcher").getChildren().iterator().next().getChildren()) if (!launcher.contains(n.getName())) missing.add("launcher " + n.getName());
         assertEquals(Set.of(), missing, "commands the note does not name");
     }
