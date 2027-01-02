@@ -25,7 +25,7 @@ class FlownTest {
 
     /** Six charges in three seconds in and between two houses: no part of them is without a way to the ground for more than two ticks, and when all is at rest nothing is. */
     @ParameterizedTest
-    @ValueSource(longs = {1, 4})
+    @ValueSource(longs = {12, 16, 24})
     void nothingHangsInARaid(long seed) {
         Flown f = new Flown(Fell.scene("huts", seed), seed, 0);
         try {
