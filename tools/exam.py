@@ -471,8 +471,9 @@ def table(label, against=None):
             out += 1
             print(f"\nNOT COMPARED: {a} and {b}, {m}")
     for less, more_, m, why in order:
-        if less in told and more_ in told and m in told[less] and m in told[more_]:
-            a, b = (statistics.median(told[x][m]) for x in (less, more_))
+        ma, mb = (m.split("|") * 2)[:2]
+        if less in told and more_ in told and ma in told[less] and mb in told[more_]:
+            a, b = statistics.median(told[less][ma]), statistics.median(told[more_][mb])
             if a > b + 8:
                 out += 1
                 print(f"\nOUT OF ORDER: {m} of {less} is {a:g}, of {more_} {b:g}: {why}")

@@ -290,6 +290,24 @@ final class Scenes {
             house(s, "t2a");
         }, s -> s.tnt(-2.5, 0, .5)));
         as(add("nuke-1kt", "weapon city nuke", 96, 48, 20, Scenes::town, s -> ua.zentix.incoming.nuclear.NuclearWarhead.detonate(s.l, Vec3.atBottomCenterOf(s.at(-230, 0, 0)), 1, false, null, 1f)).lasts(200, 3600));
+        // the same tower: one charge in its foot (tnt-tower-foot), that one and two outside the wall, those two alone; and the three of `claim` with nobody's land beside them
+        add("tower-three", "burst solid", 36, 60, 8, s -> s.zone("the tower", Plans.build(s, "t18a", -3, 0, -3)), s -> {
+            s.tnt(.5, 0, .5);
+            s.tnt(4.5, 0, .5);
+            s.tnt(4.5, 0, -1.5);
+        });
+        add("tower-two-outside", "burst solid", 36, 60, 8, s -> s.zone("the tower", Plans.build(s, "t18a", -3, 0, -3)), s -> {
+            s.tnt(4.5, 0, .5);
+            s.tnt(4.5, 0, -1.5);
+        });
+        add("claim-of-nobody", "burst solid", 40, 60, 8, s -> {
+            s.zone("the tower", Plans.build(s, "t18a", -4, 0, -3));
+            s.zone("theirs", Plans.build(s, "t2a", 8, 0, -4));
+        }, s -> {
+            s.tnt(3.5, 0, .5);
+            s.tnt(3.5, 0, -1.5);
+            s.tnt(-.5, 0, .5);
+        });
     }
 
     private static void need(String mod) {

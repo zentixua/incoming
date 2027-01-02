@@ -341,12 +341,24 @@
   "first": [4, 40, "nothing breaks before the wave is there, and the near houses go with it", "R"],
   "longest tick": [0, 173, "no dearer than 5000 TNT", "G"]
 },
+"tower-three": {
+  "zone the tower": [30, 100, "no less than the one in its foot (tnt-tower-foot)", "R"]
+},
+"tower-two-outside": {
+  "zone the tower": [1, 100, "19 kg twice, a block from a wall a block thick", "R"]
+},
+"claim-of-nobody": {
+  "zone the tower": [30, 100, "as in claim", "R"]
+},
 "alike": [
   ["edge-away", "edge-there", "zone flats", 10, "what was out of memory gets what it would have got (exam, S12)"],
   ["tnt-brick-in", "end-island", "zone house", 25, "the same house, the same charge, another world"],
   ["t2b", "tnt-brick-in", "zone all|zone house", 25, "19 kg are 19 kg, whoever lights them"]
 ],
 "order": [
+  ["tnt-tower-foot", "tower-three", "zone t18a|zone the tower", "two charges more take no less"],
+  ["tower-two-outside", "tower-three", "zone the tower", "one charge more takes no less"],
+  ["tnt-tower-foot", "claim", "zone t18a|zone the tower", "two charges more take no less (written after the new law had been seen to fail here)"],
   ["creeper-wood-in", "tnt-wood-in", "zone house", "8 kg takes no more than 19"],
   ["creeper-wood-at", "tnt-wood-at", "zone house", "8 kg takes no more than 19"],
   ["creeper-brick-in", "tnt-brick-in", "zone house", "8 kg takes no more than 19"],
