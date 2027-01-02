@@ -36,7 +36,7 @@ final class LabMushroom {
             "slots", "angle", "rolls", "stable", "hold", "rate", "shape", "like",                                                                                                                                      // settings; trials of a law
             "strikes", "ages", "slice", "second", "burst", "end", "film", "fps", "truth", "state", "states", "where", "since", "cost",
             "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "dim", "run", "per", "past", "count", "define",
-            "hearths", "rooms", "tally", "small", "wide", "parts", "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "afloat", "cap", "plain");                                                                                                                             // a quarter of real blocks in the land
+            "hearths", "rooms", "tally", "small", "wide", "parts", "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "afloat", "cap", "plain", "gaze");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
 
@@ -115,6 +115,9 @@ final class LabMushroom {
             if (!hearths.isEmpty() && air.now >= burnt) { long seed = Math.round(burnt * 20); for (Vec3 h : hearths) matter.add(ua.zentix.incoming.client.matter.source.Fires.burning(1.6e6, 1.4e-9, 1.2, .5, seed), h, Math.floor(h.y), burnt, seed).piece(); burnt += .5; }
             if (set.containsKey("opens") && LabScenes.f(set, "opens", 0) <= air.now + 1e-4) { System.arraycopy(open, 0, world.block, 0, open.length); world.changed(0); set.remove("opens"); }
             if (set.containsKey("breaks")) falls(world, X, Z, base, (float) air.now, LabScenes.f(set, "breaks", 0), kt);
+            // gaze=second/degrees/times,...: from then on the player looks so many degrees aside of the burst, through a glass that makes it so many times larger; the pictures are taken as ever
+            if (set.containsKey("gaze")) { double[] at = null; for (String g : set.get("gaze").split(",")) { double[] v = java.util.Arrays.stream(g.split("/")).mapToDouble(Double::parseDouble).toArray(); if (v[0] <= air.now + 1e-6) at = v; }
+                if (at != null) { double turn = Math.atan2(X - (eye.x - ox), Z - (eye.z - oz)) + Math.toRadians(at[1]), up = e.whole.length > 0 ? Math.atan2(e.whole[1] - eye.y, Math.hypot(X - (eye.x - ox), Z - (eye.z - oz))) : 0; float half = .7002f / (float) at[2]; e.view((float) (Math.sin(turn) * Math.cos(up)), (float) Math.sin(up), (float) (Math.cos(turn) * Math.cos(up)), half, half * 2.04f); } }
             float dt = play.step(); if (dt == 0) break; t = (float) (e.time() - burst); n++;
             if (LabScenes.f(set, "cost", 0) > 0) { if (MatterGl.watch == null) MatterGl.watch = new MatterGl.Watch(); else if (n % 10 == 1) System.out.println(LabBench.line("COST of a step", MatterGl.watch.sum(), 10)); }
             if (tally != null && t > tally[0] && t <= tally[1]) { int[] by = e.bricksByLevel(); for (int l = 0; l < by.length; l++) sums[l] += by[l]; sums[MatterGrid.LEVELS] += e.tight(); sums[MatterGrid.LEVELS + 1]++; sums[MatterGrid.LEVELS + 2] += e.inParts; }
