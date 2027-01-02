@@ -3,12 +3,17 @@ package ua.zentix.incoming.client.fx;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.LeftWorld;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** Client effect timelines (blasts, gas vents, collapses): tick with the level, stand still while it does not run (pause, {@code /tick freeze}, a paused replay). */
 public final class Effects {
+    static {
+        LeftWorld.session(Effects::clear);
+    }
+
     private Effects() {}
 
     /** Effect; tick(t) is called with t = 0, 1, 2 …, false — finished. */

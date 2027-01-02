@@ -15,6 +15,7 @@ final class Drive implements Journal.Disk {
     /** CONTROL: what was added is made sure only with the next record, or never before a chunk. */
     boolean lax;
 
+    @Override public synchronized void aside(String f, int version) { write(); if (f.equals("log")) waits.reset(); byte[] b = files.remove(f); if (b != null) files.put(f + ".of-" + version, b); }
     private void write() { if (writes + 1 >= cut) throw new Cut(); writes++; }
     @Override public synchronized byte[] read(String f) { return files.get(f); }
     @Override public synchronized void replace(String f, byte[] b) { write(); if (f.equals("log")) waits.reset(); files.put(f, b); }

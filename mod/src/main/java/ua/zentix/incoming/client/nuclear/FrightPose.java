@@ -22,6 +22,7 @@ import net.minecraft.world.entity.npc.AbstractVillager;
 import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.fright.Fright;
 
@@ -38,6 +39,10 @@ import java.util.List;
  * that mod draws it. What was moved goes back right after the mob is drawn: vanilla never sets a villager's arms itself.
  */
 public final class FrightPose {
+    static {
+        LeftWorld.session(FrightPose::reset);
+    }
+
     /** What the server said of one mob. */
     record Told(int detonation, Fright fright) {}
 

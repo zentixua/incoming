@@ -45,6 +45,7 @@ public class InterceptorRenderer extends EntityRenderer<InterceptorEntity> {
         WeaponModels.Mesh.INTERCEPTOR_BODY.draw(pose, buffers, packedLight);
         Exhaust.Plume plume = plume(e, partialTick);
         if (plume != null) {
+            WeaponModels.Mesh.INTERCEPTOR_GLOW.draw(pose, buffers, packedLight);
             // from 0.8 render distance the same jet drawn far (FarFlightView) takes over, as for strike projectiles
             Vec3 at = e.getPosition(partialTick);
             double world = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0;

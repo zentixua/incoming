@@ -224,6 +224,13 @@ final class Buildings {
             return w;
         }
 
+        /** What another law takes of it, and by whose doing: he is asked for it, however little he has pushed. Who has taken it himself asks nobody. */
+        private Map<Long, Long> takers() {
+            Map<Long, Long> m = new TreeMap<>(Hangs.ORDER);
+            for (int i : of) if (taken[i] && !h.absent.containsKey(at[i])) { Long d = h.takes(at[i]); if (d != null) m.put(at[i], d); }
+            return m;
+        }
+
         /** What hung together as it was found, each in the order of the whole. */
         private List<int[]> parts() {
             int[] of = new int[at.length];
@@ -271,14 +278,14 @@ final class Buildings {
                 way[3 * i + 1] = (float) (g.vy() / 20 * less);
                 way[3 * i + 2] = (float) (g.vz() / 20 * less);
             }
-            for (int i : of) if (taken[i]) { goes[i] = h.absent.containsKey(at[i]) ? s.tick - 1 : s.tick; whose[i] = deed; }
+            for (int i : of) if (taken[i]) { goes[i] = h.absent.containsKey(at[i]) ? s.tick - 1 : s.tick; Long by = h.takes(at[i]); whose[i] = by != null ? by : deed; }
             Came came = new Came(now, burst, h);
             Map<Long, Struck.Gone> by = new HashMap<>();
             for (Struck.Gone g : w) by.put(at[of[g.block()]], g);
             for (long a : now) {
                 Struck.Gone g = by.get(a);
                 int i = index.get(a);
-                if (taken[i] && !firm.contains(a)) came.note(a, deed, s.tick, came.taken(a));
+                if (taken[i] && !firm.contains(a)) came.note(a, whose[i], s.tick, came.taken(a));
                 else if (g != null) came.note(a, deed, goes[i], !g.fell() ? Note.Why.PUSHED : !h.ruled.isEmpty() && burst.isEmpty() && came.on.isEmpty() ? Note.Why.WEAKENED : Note.Why.FELL);
                 came.met(a, deed);
             }
@@ -306,9 +313,9 @@ final class Buildings {
             for (One o : open) ask.add(new Step.Question(o.key(), o.weight(), o::asks));
             s.work(ask);
             Map<Long, Set<Long>> places = new TreeMap<>();
-            for (One o : open) { List<Long> go = o.go(); for (long d : o.whose()) places.computeIfAbsent(d, x -> new TreeSet<>(Hangs.ORDER)).addAll(go); }
+            for (One o : open) { List<Long> go = o.go(); for (long d : o.whose()) places.computeIfAbsent(d, x -> new TreeSet<>(Hangs.ORDER)).addAll(go); o.takers().forEach((a, d) -> places.computeIfAbsent(d, x -> new TreeSet<>(Hangs.ORDER)).add(a)); }
             s.kept(places);
-            open = open.stream().filter(o -> o.firm.addAll(s.kept(o.whose(), o.go()))).toList();
+            open = open.stream().filter(o -> { Set<Long> no = new HashSet<>(s.kept(o.whose(), o.go())); o.takers().forEach((a, d) -> no.addAll(s.kept(List.of(d), List.of(a)))); no.removeAll(o.h.absent.keySet()); return o.firm.addAll(no); }).toList();
         }
     }
 

@@ -7,6 +7,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.levelgen.Heightmap;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.destruction.law.Stuff;
 
@@ -49,6 +50,14 @@ final class World implements BlockWindow {
     @Override
     public boolean known(int x, int y, int z) {
         return state(x, y, z) != null;
+    }
+
+    private LevelChunk last;
+
+    /** No lower than the highest block of a column that stands in anybody's way; without the chunk there is none. */
+    int top(int x, int z) {
+        if (last == null || last.getPos().x != x >> 4 || last.getPos().z != z >> 4) last = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        return last == null ? low - 1 : last.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15);
     }
 
     /** Null: cannot be seen. */

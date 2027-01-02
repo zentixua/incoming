@@ -19,10 +19,10 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
-import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.Keys;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.aim.Designator;
 import ua.zentix.incoming.client.hud.ClientFlights;
 import ua.zentix.incoming.client.hud.FirstUseHints;
@@ -59,6 +59,12 @@ import java.util.UUID;
  * The filming camera is a client marker entity absent from the world.
  */
 public final class ProjectileCamera {
+    static {
+        LeftWorld.session(ProjectileCamera::reset);
+        // the filming camera must not retain its world
+        LeftWorld.level(() -> rig = null);
+    }
+
     /** Ticks of interference after losing the link. */
     private static final int LOST_TICKS = 30;
     /** Impact: interference, then orbit the explosion (ticks). */
@@ -450,11 +456,6 @@ public final class ProjectileCamera {
         newTarget = pick.point();
         newTargetTicks = 40;
         mc.getSoundManager().play(SimpleSoundInstance.forUI(ua.zentix.incoming.registry.ModSounds.DESIGNATOR_LOCK.get(), 1.0f, 0.8f));
-    }
-
-    /** Client world is leaving (dimension change): filming camera is no longer needed and must not retain it. */
-    public static void onLevelUnload(LevelEvent.Unload e) {
-        if (rig != null && rig.level() == e.getLevel()) rig = null;
     }
 
     public static void reset() {
