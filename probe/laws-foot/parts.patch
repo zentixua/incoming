@@ -1,0 +1,191 @@
+--- a/Stand.java
++++ b/Stand.java
+@@ -157,6 +157,8 @@
+         prove();
+         bore = loads();
+         foot(true, null, null, 0, false);
++        parted = new float[][]{new float[2 * h * w], new float[2 * h * d]};
++        part(true);
+     }
+ 
+     /** What a block weighs and bears by its stuff. */
+@@ -1042,6 +1044,162 @@
+         return moment > 0 && moment * G / 2 > bears;
+     }
+ 
++    /** How each side of each cut leaned as it was found: by axis, then height, place and side. */
++    private float[][] parted;
++
++    /** What hangs together from a height up, cut into slices along one axis: kg, and what the cut behind each slice bears bent, N m, and shorn, N; whether land or a hold of its own has a part in it. */
++    private static final class Body {
++        final long[] kg;
++        final double[] bent, shorn;
++        Body(int l) { kg = new long[l]; bent = new double[l]; shorn = new double[l]; }
++        void add(Body o) { for (int k = 0; k < kg.length; k++) { kg[k] += o.kg[k]; bent[k] += o.bent[k]; shorn[k] += o.shorn[k]; } }
++    }
++
++    /**
++     * The foot takes what hangs together for one piece, and that it is only as far as what joins it hands on: two walls with a plank between them have two feet. So it is cut across at every place, and each side asked as it stands on its own posts; what it lacks the cut has to bear, bent there and
++     * shorn with the way to the edge it turns about for a lever. The side that is held least goes, and the rest is asked anew. {@code note}: writes down how it stands, as found.
++     *
++     * @return what goes; null: nothing
++     */
++    private boolean[] part(boolean note) {
++        up = new int[n];
++        boolean[] land = land(), firm = new boolean[n];
++        double worst = 1;
++        int c = 0;
++        int[] bad = new int[8], where = new int[8];
++        for (int axis = 0; axis < 2; axis++) {
++            int size = axis == 0 ? w : d, on = axis == 0 ? 1 : dz;
++            Body[] of = new Body[n];
++            // each upright run across a cut, as deep as it has become
++            int[] deep = new int[dy], thick = new int[dy], pulls = new int[dy];
++            long[] owes = new long[dy];
++            long[][] foot = new long[n][];
++            for (int l = h - 2; l > 0; l--) {
++                int from = first[l], to = first[l + 1];
++                for (int q = from; q < to; q++) {
++                    int i = order[q];
++                    if (!here[i] || land[i]) continue;
++                    up[i] = i;
++                    firm[i] = held[i] || placed[i] || beside[i] != 0 || floating != null && floating[i];
++                    for (int k = 0; k < 4 && !firm[i]; k++) { int j = there(cell[i] + side(k)); firm[i] = j >= 0 && land[j]; }
++                    of[i] = new Body(size);
++                    of[i].kg[axis == 0 ? x[i] - x0 : z[i] - z0] = kg[i];
++                }
++                for (int q = from; q < to; q++) {
++                    int i = order[q];
++                    if (!here[i] || land[i]) continue;
++                    for (int k = 0; k < 15; k++) {
++                        int j = k < 2 ? there(cell[i] + side(2 * k)) : k == 2 ? there(cell[i] + dy) : (edges[i] >> k - 3 & 1) != 0 && EY[k - 3] >= 0 ? there(cell[i] + edge(k - 3)) : -1;
++                        if (j < 0 || land[j] || k != 2 && earth[i] != earth[j]) continue;
++                        int a = find(i), b = find(j);
++                        if (a != b) { up[b] = a; of[a].add(of[b]); of[b] = null; firm[a] |= firm[b]; }
++                    }
++                }
++                // what joins a slice to the next at this height
++                for (int q = from; q < to; q++) {
++                    int i = order[q];
++                    if (!here[i] || land[i]) continue;
++                    int at = axis == 0 ? x[i] - x0 : z[i] - z0, col = cell[i] - (y[i] - y0) * dy, j = there(cell[i] + on);
++                    Body b = of[find(i)];
++                    if (j < 0 || land[j] || earth[i] != earth[j]) deep[col] = 0;
++                    else {
++                        boolean on1 = deep[col] > 0 && there(cell[i] + dy) >= 0 && there(cell[i] + dy + on) >= 0, turns = nailed(i) || nailed(j);
++                        int t = Math.min(cm[i], cm[j]), u = Math.min(pull[i], pull[j]);
++                        long face = Math.min((long) cm[i] * crush[i], (long) cm[j] * crush[j]);
++                        if (!on1) { deep[col] = 1; thick[col] = t; pulls[col] = u; owes[col] = turns ? face : 0; if (!turns) { b.bent[at] += bends(1, t, u); b.shorn[at] += face; } }
++                        else {
++                            if (deep[col] > 1 || owes[col] == 0) b.bent[at] -= bends(deep[col], thick[col], pulls[col]);
++                            deep[col]++; thick[col] += t; pulls[col] = Math.min(pulls[col], u);
++                            b.bent[at] += bends(deep[col], thick[col], pulls[col]);
++                            b.shorn[at] += face + owes[col];
++                            owes[col] = 0;
++                        }
++                    }
++                    for (int k = 0; k < 12 && edges[i] != 0; k++) {
++                        int e = axis == 0 ? EX[k] : EZ[k];
++                        if (e == 0 || EY[k] < 0 || EY[k] == 0 && e < 0 || (edges[i] >> k & 1) == 0) continue;
++                        j = there(cell[i] + edge(k));
++                        if (j < 0 || land[j] || nailed(i) || nailed(j)) continue;
++                        int p = e > 0 ? at : at - 1;
++                        b.bent[p] += bends(1, Math.min(cm[i], cm[j]), Math.min(pull[i], pull[j]));
++                        b.shorn[p] += Math.min((long) cm[i] * crush[i], (long) cm[j] * crush[j]);
++                    }
++                }
++                // its posts at this height, by slice: thickness, its cube, what they bear pulled and pressed, how many
++                for (int q = from; q < to; q++) { int i = order[q]; if (here[i] && !land[i] && find(i) == i) foot[i] = null; }
++                for (int pass = 0; pass < 2; pass++) for (int q = from; q < to; q++) {
++                    int i = order[q];
++                    if (!here[i] || land[i] || slight[i] != (pass == 1) || !stands(i)) continue;
++                    int a = find(i), at = axis == 0 ? x[i] - x0 : z[i] - z0;
++                    // glass is no foot beside a wall
++                    if (pass == 1 && foot[a] != null && foot[a][5 * size] == 1) continue;
++                    if (foot[a] == null) { foot[a] = new long[5 * size + 1]; foot[a][5 * size] = pass == 0 ? 1 : 0; }
++                    long t = cm[i];
++                    foot[a][5 * at] += t; foot[a][5 * at + 1] += t * t * t; foot[a][5 * at + 2] += rests[i] ? Math.min(t * pull[i], FOOTING) : t * pull[i]; foot[a][5 * at + 3] += t * crush[i]; foot[a][5 * at + 4]++;
++                }
++                for (int q = from; q < to; q++) {
++                    int i = order[q];
++                    if (!here[i] || land[i] || find(i) != i || firm[i] || foot[i] == null) continue;
++                    for (int s = 0; s < 2; s++) {
++                        long m = 0, mk = 0, a = 0, ak = 0, akk = 0, cube = 0, af = 0, ac = 0, many = 0;
++                        int lo = 0, hi = 0;
++                        // from one end inward: what lies beyond the cut so far
++                        for (int k0 = 1; k0 < size - 1; k0++) {
++                            int k = s == 0 ? k0 : size - 1 - k0, cut = s == 0 ? k : k - 1;
++                            Body b = of[i];
++                            m += b.kg[k]; mk += b.kg[k] * k;
++                            long t = foot[i][5 * k];
++                            if (t > 0) { if (many == 0) lo = hi = k; else { lo = Math.min(lo, k); hi = Math.max(hi, k); } a += t; ak += t * k; akk += t * k * k; cube += foot[i][5 * k + 1]; af += foot[i][5 * k + 2]; ac += foot[i][5 * k + 3]; many += foot[i][5 * k + 4]; }
++                            if (many == 0 || b.kg[s == 0 ? k + 1 : k - 1] == 0 && b.bent[cut] == 0) continue;
++                            double load = m * G, tight = Math.min(1, load / (ac * 10.)), grain = a / 100. / many;
++                            double by = load * ((double) Math.subtractExact(Math.multiplyExact(mk, a), Math.multiplyExact(m, ak)) / a / m), inert = ((double) Math.subtractExact(Math.multiplyExact(akk, a), Math.multiplyExact(ak, ak)) / a + cube / 120_000.) / 100;
++                            double low = (double) (ak - lo * a) / a + grain / 2, high = (double) (hi * a - ak) / a + grain / 2, can = load * (1 - tight) * (by > 0 ? high : low) + af / (double) a * 1000 * inert / Math.max(low, high);
++                            if (!note && Math.abs(by) <= can) continue;
++                            double lever = s == 0 ? k + .5 - (by > 0 ? hi : lo) : (by > 0 ? hi : lo) - k + .5;
++                            double lean = Math.abs(by) / (can + b.bent[cut] + b.shorn[cut] * lever);
++                            int w0 = 2 * (l * size + k) + s;
++                            if (note) { parted[axis][w0] = Math.max(parted[axis][w0], (float) lean); continue; }
++                            // as many times over as it may
++                            double over = lean / Math.max(1, MARGIN * parted[axis][w0]);
++                            if (over <= 1 || over < worst) continue;
++                            if (over > worst) { worst = over; c = 0; }
++                            bad = mark(bad, ++c, i); where = mark(where, c, 2 * w0 + axis);
++                        }
++                    }
++                }
++            }
++        }
++        if (c == 0) return null;
++        boolean[] go = new boolean[n];
++        int[] all = new int[n];
++        for (int f = 0; f < c; f++) {
++            int axis = where[f] & 1, s = where[f] >> 1 & 1, size = axis == 0 ? w : d, k = (where[f] >> 2) % size, low = (where[f] >> 2) / size, many = 1;
++            boolean[] seen = new boolean[n];
++            seen[all[0] = bad[f]] = true;
++            for (int q = 0; q < many; q++) for (int o = 0; o < 18; o++) {
++                int i = all[q], j = o < 6 || (edges[i] >> o - 6 & 1) != 0 ? there(cell[i] + over(o)) : -1;
++                if (j < 0 || land[j] || seen[j] || y[j] - y0 < low || o != 4 && o != 5 && earth[i] != earth[j]) continue;
++                seen[all[many++] = j] = true;
++            }
++            for (int q = 0; q < many; q++) { int at = axis == 0 ? x[all[q]] - x0 : z[all[q]] - z0; if (s == 0 ? at <= k : at >= k) go[all[q]] = true; }
++        }
++        return go;
++    }
++
++    /** Planks are nailed at their ends and turn there, as {@link Break} has it: a strip of them one high joins two things, and holds neither up. */
++    private boolean nailed(int i) { return stuff[i].cut() == Cut.POOR && stuff[i].thickness() < .1; }
++
++    /** What an upright run across a cut bears bent, N m: a floor one block high is as thick as its stuff, a wall on edge as deep as it is high. */
++    private static double bends(int deep, int thick, int pulls) { return deep == 0 ? 0 : Math.rint(deep == 1 ? pulls * 1000. * thick * thick / 60_000 : pulls * 1000. * thick / 100 * deep / 6); }
++
++    /** Takes the sides that what joins them to the rest does not hold. How many. */
++    private int parts() {
++        boolean[] go = part(false);
++        int c = 0;
++        if (go != null) for (int i = 0; i < n; i++) if (go[i] && here[i]) { fall(i); byFoot++; c++; }
++        return c;
++    }
++
+     /** What {@link #foot} has found to go. */
+     private int[] pick;
+ 
+@@ -1218,7 +1376,7 @@
+                 // them, and under more the less a push has taken. Rubble at the same look, or a floor that it broke would not land on the next one
+                 again = sag() > 0 | posts() > 0 | rubble() > 0;
+             } while (again);
+-            if (!foot || joints() == 0 && tip(null, 0, (Push) null) == 0) return;
++            if (!foot || joints() == 0 && tip(null, 0, (Push) null) == 0 && parts() == 0) return;
+         }
+     }
+ 
+@@ -1231,6 +1389,7 @@
+         for (int[] k : stood) Arrays.fill(k, 0);
+         Arrays.fill(spanned, false);
+         Arrays.fill(leant, 0);
++        for (float[] f : parted) Arrays.fill(f, 0);
+         Arrays.fill(pressed, 0);
+         Arrays.fill(spare, 1);
+         Arrays.fill(bore, 0);
