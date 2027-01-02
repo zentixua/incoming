@@ -108,8 +108,13 @@ final class FarAir {
     }
 
     /** The light of the far air, linear: its mean into {@code mean}, and what each way is more or less ({@code MatterPicture.View.round}). */
-    float[] light(double light, float[] mean) {
-        float[] by = new float[3 * WAYS]; Arrays.fill(mean, 0); for (int i = 0; i < by.length; i++) { by[i] = (float) (shown[i] * hue[i % 3] * light); mean[i % 3] += by[i] / WAYS; }
+    float[] light(double light, float[] mean) { return light(light, mean, false); }
+
+    /** {@code lifts}: for the smoke's picture, which holds bright light back ({@link #lifted}). */
+    float[] light(double light, float[] mean, boolean lifts) {
+        float[] by = new float[3 * WAYS]; Arrays.fill(mean, 0); for (int i = 0; i < by.length; i++) { by[i] = (float) (shown[i] * hue[i % 3] * light); }
+        if (lifts && share > 0) for (int i = 0; i < by.length; i += 3) { double k = 1 + (lifted(Math.max(by[i], Math.max(by[i + 1], by[i + 2]))) - 1) * share; for (int c = 0; c < 3; c++) by[i + c] *= (float) k; }
+        for (int i = 0; i < by.length; i++) mean[i % 3] += by[i] / WAYS;
         for (int i = 0; i < by.length; i++) by[i] -= mean[i % 3];
         return by;
     }
@@ -125,6 +130,14 @@ final class FarAir {
         float[] m = new float[3]; light(1, m);
         s.append(String.format(java.util.Locale.ROOT, "; light %.3f %.3f %.3f of the open sky, of that by land %.2f %.2f %.2f; %.6f 1/m more than ours at the eye, %.6f on the land, a third of it %.0f m higher", m[0], m[1], m[2], hue[0], hue[1], hue[2], more, land.thick(), 1 / Math.max(high, 1e-6)));
         return s.toString();
+    }
+
+    /**
+     * How much brighter light has to be told to the smoke's picture to be shown as it is: that picture holds back what is over .6 of white ({@code shown.glsl}), and the pack's, which the light is read from, is shown already. Without it smoke all
+     * gone in bright air stood darker than land all gone in it. {@code most}: of its brightest colour, linear.
+     */
+    static double lifted(double most) {
+        double k = Math.min(Math.pow(Math.max(most, 0), 1 / 2.2), .97); return k <= .6 ? 1 : Math.pow((.6 - .4 * Math.log(1 - (k - .6) / .4)) / k, 2.2);
     }
 
     private static float luma(float[] s, int i) { return (float) luma(s[4 * i + 1], s[4 * i + 2], s[4 * i + 3]); }

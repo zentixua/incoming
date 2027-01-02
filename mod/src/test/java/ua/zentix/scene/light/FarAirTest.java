@@ -182,4 +182,13 @@ class FarAirTest {
         FarAir air = new FarAir(); lost = 5; look(air, 180, 0, 1); lost = 0; look(air, 180, 0, 60); double[] is = at(air, 8);
         assertEquals(.3, is[0], .05); assertEquals(.5, is[2], .05);
     }
+
+    /** What is shown of smoke that is all gone in the air is what is shown of land that is: our picture's shoulder must not darken it. */
+    @Test
+    void airIsShownAsBrightAsThePackShowsIt() {
+        for (double k : new double[]{.3, .6, .75, .9}) {
+            double told = Math.pow(Math.pow(k, 2.2) * FarAir.lifted(Math.pow(k, 2.2)), 1 / 2.2), shown = told > .6 ? .6 + .4 * (1 - Math.exp(-(told - .6) / .4)) : told;
+            assertEquals(k, shown, .01);
+        }
+    }
 }

@@ -106,7 +106,8 @@ public final class PackAir {
             AIR.add(d.x, d.y, d.z, LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255]);
         }
         AIR.end(light, seconds); if (thick) AIR.landed(seconds, up);
-        if (TELL && now - told > 2_000_000_000L) { told = now; Base.LOG.info("Far air under a shader pack: {}; {} us", AIR.describe(), (System.nanoTime() - now) / 1000); }
+        if (TELL && now - told > 2_000_000_000L) { told = now; int none = 0; for (int y = 0; y < H; y += 9) for (int x = 0; x < W; x += 8) if (!rays.transformProject(d.set((x + .5f) / W * 2 - 1, (y + .5f) / H * 2 - 1, 1)).isFinite()) none++;
+            Base.LOG.info("Far air under a shader pack: {}; {} of 72 ways are no number at the far plane; {} us", AIR.describe(), none, (System.nanoTime() - now) / 1000); }
     }
 
     /**
@@ -118,7 +119,7 @@ public final class PackAir {
     static float @Nullable [] into(ClientLevel level, float partial, float[] haze, boolean hidden, float[] air) {
         if (!active() || hidden) return null;
         double light = open(level, partial); long now = System.nanoTime(); AIR.go(haze, light, (now - went) / 1e9, air[0] + air[1] + air[2]); went = now; air[4] = thicken(air);
-        return AIR.light(light, haze);
+        return AIR.light(light, haze, true);
     }
 
     /**
