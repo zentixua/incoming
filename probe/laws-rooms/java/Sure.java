@@ -48,7 +48,7 @@ final class Sure {
             s.blow(b.broken, b.px, b.pz);
             double costs = (System.nanoTime() - z) / 1e9;
             Stand s2 = Blown.stand(t, at);
-            Blown f = new Blown(t, s2, c, kg, 1, false, true);
+            Blown f = new Blown(t, s2, c, kg, 1, false, null, true);
             double lo = 0;
             double room = f.room(f.floor);
             for (double k = .2; k < 60 && f.holds(Math.min(1e4, k / room)); k *= 1.1) lo = k;
