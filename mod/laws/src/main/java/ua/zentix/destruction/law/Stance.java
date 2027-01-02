@@ -1,7 +1,7 @@
 package ua.zentix.destruction.law;
 
 /** Where a craft is: own axes to the world's, as its mod says it each tick, with its speed and spin. */
-final class Stance {
+public final class Stance {
     /** Columns: the craft's axes in the world. */
     final double[] r = new double[9];
     /** The own point that lies at {@link #at} in the world. */
@@ -10,6 +10,9 @@ final class Stance {
     Stance(double[] middle, double[] at) { this.middle = middle; this.at = at; r[0] = r[4] = r[8] = 1; }
 
     static Stance still() { return new Stance(new double[3], new double[3]); }
+
+    /** The same, where the craft's own places are counted from elsewhere. */
+    Stance moved(double x, double y, double z) { Stance p = new Stance(new double[]{middle[0] + x, middle[1] + y, middle[2] + z}, at.clone()); System.arraycopy(r, 0, p.r, 0, 9); System.arraycopy(speed, 0, p.speed, 0, 3); System.arraycopy(spin, 0, p.spin, 0, 3); return p; }
 
     /** Turned by so many degrees about an axis of the world, after what it was turned by before. Whole quarters are exact. */
     Stance turn(double degrees, double ax, double ay, double az) {

@@ -208,13 +208,14 @@ final class Airs {
         seen(s.at, had, touched, many);
     }
     private void swap() { for (int l = 0; l < box.length; l++) { float[][] x = had[l]; had[l] = will[l]; will[l] = x; int[] q = touched[l]; touched[l] = touchedWill[l]; touchedWill[l] = q; int m = many[l]; many[l] = manyWill[l]; manyWill[l] = m; } }
-    /** Blocks have gone in the middle of the tick, {@code dt} s of which are past: what they filled is the air's. */
-    void opened(double dt) {
+    /** Blocks have gone in the middle of the tick, {@code dt} s after it was last looked at: what they filled is the air's. {@code gone}: land, x, y, z; they are marked in their lands already. */
+    void opened(double dt, java.util.List<int[]> gone) {
         apart();
+        for (int[] g : gone) box[g[0]].opens(g[1], g[2], g[3]);
         boolean moves = false;
         for (int l = 0; l < box.length; l++) { s.at[l] = s.at[l].later(dt); moves |= dt > 0 && !still(s.at[l]); }
         if (moves) seen(s.at, had, touched, many);
-        for (Look l : look) if (l != null) l.doors();
+        for (int l = 0; l < look.length; l++) if (look[l] != null) for (int[] g : gone) if (g[0] == l) { look[l].doors(); break; }
         join(left);
     }
     /** Whether a craft is where it was foretold, to a hundredth of a block at its corners. */
@@ -693,6 +694,10 @@ final class Airs {
 
     // ---- what others ask
 
+    /** Whose that point of the world is: its place in {@link #ownerLand}'s box, that stays the same while nothing moves, where its piece does not; {@link #SKY}, {@link #SHUT}. */
+    int place(double x, double y, double z) { w[0] = x; w[1] = y; w[2] = z; int i = owner(w, null); return i == -2 ? SHUT : i == -1 ? SKY : i; }
+    /** Who works that place now. */
+    int node(int l, int i) { if (i == SKY || i == SHUT) return i; int p = piece[l][i]; return p == -1 ? ~i : p == -2 ? SHUT : mine(l, i); }
     /** A place of a land's box as others name it: its piece, or ~place; {@link #SKY} outside. */
     int node(int l, int x, int y, int z) {
         int i = box[l].at(x, y, z);
