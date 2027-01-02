@@ -235,26 +235,20 @@ public final class FarTold {
         NuclearWorld world = NuclearWorld.get(level);
         if (here) {
             // its houses still stand in the world: it goes as it is once the ruins are written
-            if (world.ruinsComing(chunk)) {
-                if (level.getGameTime() % 20 == 0) ua.zentix.incoming.Incoming.LOG.info("TEMPDIAG {} tell later", at);
-                return Way.LATER;
-            }
+            if (world.ruinsComing(chunk)) return Way.LATER;
             if (world.scars().queued(chunk)) {
                 // and that may be long after: till then as its plan leaves it
                 h.owed.computeIfAbsent(d.id(), k -> new LongOpenHashSet()).add(t.square);
             }
             FarLods.refresh(level, chunk, player);
-            ua.zentix.incoming.Incoming.LOG.info("TEMPDIAG {} tell live", at);
             return Way.LIVE;
         }
         if (world.prep().hasRuins(d.id(), chunk, world.scars())) {
             FarLods.tell(level, chunk, player);
-            ua.zentix.incoming.Incoming.LOG.info("TEMPDIAG {} tell read {}", at, world.prep().tempDiag(chunk, world.scars()));
             return Way.READ;
         }
         // asked for when the wave came, but perhaps nobody was there to ask for: it waits for its plan as if they had been
-        boolean asked = world.prep().askedAgain(level, chunk, world.scars());
-        ua.zentix.incoming.Incoming.LOG.info("TEMPDIAG {} tell none asked {} expects {} {}", at, asked, world.prep().expects(chunk), world.prep().tempDiag(chunk, world.scars()));
+        world.prep().askedAgain(level, chunk, world.scars());
         if (world.prep().expects(chunk)) FarLods.request(level, chunk, true);
         return Way.NONE;
     }

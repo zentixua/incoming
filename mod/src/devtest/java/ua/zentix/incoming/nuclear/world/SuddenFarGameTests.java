@@ -282,6 +282,52 @@ public final class SuddenFarGameTests {
         });
     }
 
+    /** Who was away when the wave came is given the planned ruins before the lamps and soot of all the land, which wait by the thousand in the order of what one looks at. */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_sudden_far_first", skyAccess = true, manualOnly = true)
+    public static void ruinsForWhoComesLaterDoNotWaitBehindLamps(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ChunkPos t = PrepUnloadGameTests.site(h, 49000);
+        for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, GROUND)));
+        List<ChunkPos> looked = ChunkPos.rangeClosed(t, LOOKED).toList();
+        Came came = new Came(h, t);
+        int[] stage = {0};
+        long[] paced = {0}, since = {0};
+        h.onEachTick(() -> {
+            RuinBackgroundGameTests.gamePace(paced);
+            long now = level.getGameTime();
+            NuclearWorld nuclear = NuclearWorld.get(level);
+            if (stage[0] == 0) {
+                came.in();
+                since[0] = now;
+                stage[0] = 1;
+            } else if (stage[0] == 1 && now >= since[0] + 3) {
+                Detonation d = new Detonation(NuclearEvents.get(level).nextId(), new Vec3(t.getMiddleBlockX() + .5, GROUND + 1, t.getMiddleBlockZ() + .5), GROUND + 1, 1, false, now + 2 * WAVE, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
+                NuclearEvents.get(level).add(d, level);
+                nuclear.onDetonation(level, d, null);
+                stage[0] = 2;
+            } else if (stage[0] == 2) {
+                Detonation d = NuclearEvents.get(level).detonations().getLast();
+                h.assertTrue(now < d.gameTime(), "not planned before the wave: the check means nothing");
+                if (!looked.stream().allMatch(c -> nuclear.prep().hasRuins(d.id(), c.toLong(), nuclear.scars()))) return;
+                came.out();
+                stage[0] = 3;
+            } else if (stage[0] == 3) {
+                Detonation d = NuclearEvents.get(level).detonations().getLast();
+                if (now < looked.stream().mapToLong(c -> ScarQueue.due(d, c)).max().orElseThrow() + 20) return;
+                came.in();
+                // where the player looks, the burst lies aside
+                ChunkPos eye = came.player.chunkPosition();
+                for (int x = -40; x <= 40; x++) for (int z = 20; z < 120; z++) FarLods.request(level, ChunkPos.asLong(eye.x + x, eye.z + z), false);
+                since[0] = now;
+                stage[0] = 4;
+            } else {
+                long got = looked.stream().filter(c -> FarPicture.got(level.getServer(), came.player.getUUID(), c.toLong())).count();
+                h.assertTrue(now < since[0] + 150, "ruins of " + got + " chunks of " + looked.size() + " came");
+                if (got == looked.size()) h.succeed();
+            }
+        });
+    }
+
     /** At the edge of somebody's view a chunk's ruins wait for its neighbours. Another mod writes it into a far picture as it lies on the disk, and the player gets it back with the ruins, not as it stands. */
     @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_sudden_far_edge", skyAccess = true, manualOnly = true)
     public static void unwrittenRuinsAreNotToldAsTheChunkStands(GameTestHelper h) {

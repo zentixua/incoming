@@ -915,12 +915,6 @@ public final class NuclearPrep {
         return false;
     }
 
-    String tempDiag(long chunk, ScarQueue scars) {
-        StringBuilder b = new StringBuilder();
-        for (Prep p : preps) b.append(p.plans.containsKey(chunk) ? "plan " : "").append(p.gaveBack.containsKey(chunk) ? "gaveBack " : "").append(p.left.contains(chunk) ? "left " : "").append(p.ruins != null && p.ruins.awaited(chunk) ? "awaited " : "").append(scars.ruined(p.detonation, chunk) ? "ruined " : "").append("turns ").append(p.turns.length - p.nextFar).append(" left ").append(p.left.size()).append(" bytes ").append(landedBytes() >> 20);
-        return b.toString();
-    }
-
     /** Chunk loaded: front LOD copy unnecessary, world supplies ruins/LODs. */
     void loaded(long chunk) {
         for (Prep p : preps) {
