@@ -126,16 +126,24 @@ public final class Blown {
             double h = step(now, fine), top = 0;
             int gone = 0;
             float[] free = bare == null ? null : bare.at(step);
+            double[] side = new double[6];
             for (int q = 0; q < looks; ) {
                 int i = list[q] / 6, sides = 0;
                 double flies = 0, hard = 0;
                 boolean gave = gives[i];
+                int from = q;
+                Arrays.fill(side, 0);
                 for (int o; q < looks && (o = list[q]) / 6 == i; q++) {
-                    int k = o - 6 * i;
                     double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : Math.rint(air.over(node[o]) - (open[o] < 0 ? 0 : part[o] * free[open[o]])), p = g;
                     if (u >= 0 && u < 1) { p = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (p - g) * h; }
                     else if (u >= 1 && u < 12) p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
                     top = Math.max(top, Math.abs(p));
+                    side[o - 6 * i] = p;
+                }
+                for (int w = from; w < q; w++) {
+                    int o = list[w], k = o - 6 * i;
+                    // equal pushes on both sides hold each other, and what sucks behind a wall helps what presses before it
+                    double p = side[k] - side[k ^ 1];
                     if (gave) { if (p > hard) { hard = p; sides = 1 << k; } else if (p == hard && p > 0) sides |= 1 << k; continue; }
                     // what sucks it takes back what has pressed it, never below rest: else a wall goes by how long a room rings
                     if (p <= 0) { had[o] = Math.max(0, had[o] + p * h); continue; }
