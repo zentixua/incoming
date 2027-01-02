@@ -553,8 +553,9 @@ public final class Engine implements Land {
 
     /** What is under way, in words. */
     public synchronized String doing() {
-        StringBuilder s = new StringBuilder("world " + world + ", due " + due.all().stream().limit(4).toList() + ", wanted " + wanted.size() + ", asked " + asked + "\n" + jobs);
+        StringBuilder s = new StringBuilder("world " + world + ", due " + due.all().stream().limit(1).toList() + ", wanted " + wanted.size() + ", asked " + asked + "\n" + jobs);
         for (var t : mail.entrySet()) for (var c : t.getValue().entrySet()) if (t.getKey() < world) s.append("\n ").append(t.getKey()).append(" at ").append(At.cx(c.getKey())).append(' ').append(At.cz(c.getKey())).append(wait.settled(c.getKey(), t.getKey()) ? " settled " : " not settled ").append(c.getValue());
+        for (var t : mail.tailMap(world, true).entrySet()) { Mail m = t.getValue().values().iterator().next().getFirst(); String say = m.toString(); s.append("\n to come in ").append(t.getKey() - world).append(": ").append(say, 0, Math.min(160, say.length())); }
         return s.toString();
     }
 

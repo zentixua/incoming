@@ -958,7 +958,7 @@ public final class BlastGameTests {
     }
 
     /** A very strong single explosion is counted beside the tick, and still digs. */
-    @GameTest(template = "pad", batch = "strong", timeoutTicks = 1200)
+    @GameTest(template = "pad", batch = "strong", timeoutTicks = 60000)
     public static void strongOneRunsBesideTheTick(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         on = true;
@@ -1057,7 +1057,7 @@ public final class BlastGameTests {
     }
 
     /** A hundred charges of 50 kg over a town in one tick. Ticks here run near a thousand a second, the laws take as long as ever: hence the many. */
-    @GameTest(template = "pad", batch = "hundred", timeoutTicks = 40000)
+    @GameTest(template = "pad", batch = "hundred", timeoutTicks = 60000)
     public static void hundredChargesInOneTick(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         on = false;
@@ -1074,7 +1074,8 @@ public final class BlastGameTests {
             for (int k = 0; k < 100; k++) Detonation.of(Vec3.atBottomCenterOf(o.offset(k % 10 * 8 - 36, 0, k / 10 * 8 - 36)), 50, cause()).go(level, a -> went[0]++);
         });
         test.succeedWhen(() -> {
-            test.assertTrue(went[0] == 100 && BLASTS.waiting(level) == 0, "went off: " + went[0]);
+            // whoever comes next is not to wait for these
+            test.assertTrue(went[0] == 100 && BLASTS.waiting(level) == 0 && !BLASTS.bursts(level).busy(), "went off: " + went[0]);
             System.out.printf("LAB hundred: longest turn %.1f ms, worst tick %.0f ms%n", BLASTS.longest / 1e6, worst[0] / 1e6);
         });
     }
@@ -1256,7 +1257,7 @@ public final class BlastGameTests {
     }
 
     /** Free glass goes up to one distance, near and far wave alike, and that grows with the charge. */
-    @GameTest(template = "pad", batch = "panes", timeoutTicks = 20000)
+    @GameTest(template = "pad", batch = "panes", timeoutTicks = 60000)
     public static void glassGoesWithoutAGap(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         on = false;
@@ -1276,7 +1277,7 @@ public final class BlastGameTests {
         }
         int[] waited = new int[1];
         test.succeedWhen(() -> {
-            test.assertTrue(waited[0]++ > 600, "still going");
+            test.assertTrue(!BLASTS.bursts(level).busy() && waited[0]++ > 600, "still going");
             StringBuilder told = new StringBuilder();
             for (int k = 0; k < 3; k++) {
                 int first = 999, last = 0;

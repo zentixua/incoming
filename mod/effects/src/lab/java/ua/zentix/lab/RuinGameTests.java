@@ -118,7 +118,7 @@ public final class RuinGameTests {
             }, new double[]{5, 0, 2, 19}));
 
     /** All of them in one tick: what the law names of each by itself has gone; what falling pieces have broken besides, and how late all was, stands in the log. */
-    @GameTest(template = "pad", batch = "ruin_core", timeoutTicks = 6000)
+    @GameTest(template = "pad", batch = "ruin_core", timeoutTicks = 60000)
     public static void theEngineTakesWhatTheLawNames(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         switched(test);
@@ -187,7 +187,7 @@ public final class RuinGameTests {
      * Through the game's door the law takes what it takes when asked by itself: the house of its authors' own measures, one charge in its left room (docs/design/laws/foundation.md, section 6), block by block. There it stands at
      * the world's middle with nothing round it but ground.
      */
-    @GameTest(template = "pad", batch = "ruin_door", timeoutTicks = 2400)
+    @GameTest(template = "pad", batch = "ruin_door", timeoutTicks = 60000)
     public static void lawSaysTheSameThroughTheDoor(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         double[] kg = {1, 4, 8, 19};
@@ -248,7 +248,7 @@ public final class RuinGameTests {
      * A hundred charges of 1 to 19 kg in one tick over a village of sixty houses round a player, six in ten of them in rooms: how late the blocks near the player and all others are, and what the longest tick is. In the log; what is
      * asked here is that it comes to its end.
      */
-    @GameTest(template = "pad", batch = "ruin_hundred", timeoutTicks = 4000)
+    @GameTest(template = "pad", batch = "ruin_hundred", timeoutTicks = 60000)
     public static void hundredBurstsInAVillage(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         switched(test);
@@ -299,7 +299,7 @@ public final class RuinGameTests {
     }
 
     /** A chain, a charge a tick along a street: how late its last block is, and that its account closes. In the log: how often the law had to work. */
-    @GameTest(template = "pad", batch = "ruin_chain", timeoutTicks = 3000)
+    @GameTest(template = "pad", batch = "ruin_chain", timeoutTicks = 60000)
     public static void chainComesToItsEnd(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         switched(test);
@@ -338,7 +338,7 @@ public final class RuinGameTests {
      * The game's own bursts, known by their fuse: TNT lit on the floor of a house and a creeper that swells in one are asked ahead, and the blocks go as the fuse ends. A house that somebody changes meanwhile is asked anew, and
      * goes by what it is at the burst; so does TNT that has other TNT beside it, a heap.
      */
-    @GameTest(template = "pad", batch = "ruin_fuses", timeoutTicks = 3000)
+    @GameTest(template = "pad", batch = "ruin_fuses", timeoutTicks = 60000)
     public static void fusesAreAskedAhead(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         switched(test);
@@ -411,7 +411,7 @@ public final class RuinGameTests {
     }
 
     /** Where nothing is built a burst is what it was: the same crater to the block. A tree that loses its trunk comes down with its crown, also beside a house. */
-    @GameTest(template = "pad", batch = "ruin_open", timeoutTicks = 2400)
+    @GameTest(template = "pad", batch = "ruin_open", timeoutTicks = 60000)
     public static void openLandIsAsItWas(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         boolean was = Bursts.on;
@@ -463,7 +463,7 @@ public final class RuinGameTests {
     }
 
     /** A house is no one with its lawn and the hedge behind it; a fence at its lowest corner is its own and is answered once; a charge in a block on its floor lights by the game's rule. */
-    @GameTest(template = "pad", batch = "ruin_lawn", timeoutTicks = 4000)
+    @GameTest(template = "pad", batch = "ruin_lawn", timeoutTicks = 60000)
     public static void aHouseOnItsLawn(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         switched(test);

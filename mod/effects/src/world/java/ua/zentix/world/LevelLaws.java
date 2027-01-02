@@ -270,6 +270,20 @@ final class LevelLaws implements Keeper {
         if (goes) journal.hear(new Line.Off(deeds.of(cause)));
     }
 
+    /** In words, for whoever asks why it does not end. */
+    String doing() {
+        StringBuilder s = new StringBuilder();
+        for (long n : engine.owed()) s.append(new ChunkPos(At.cx(n), At.cz(n))).append(hand.near(n) ? " in memory" : " away").append(hand.loaded(n) ? ", its things too; " : "; ");
+        int handed = 0, begun = 0, loose = 0;
+        for (Loose l : engine.loose()) {
+            loose++;
+            Flight f = flown.get(l.piece());
+            if (f != null && f.handed) handed++;
+            if (f != null && f.begun) begun++;
+        }
+        return s + (engine.still() ? "still, " : "") + "loose " + loose + ", handed over " + handed + ", begun " + begun + "; " + engine.doing();
+    }
+
     boolean goes(Cause cause) {
         return goes && engine.deeds().contains(deeds.of(cause));
     }
