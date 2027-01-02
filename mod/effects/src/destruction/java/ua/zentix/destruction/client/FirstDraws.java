@@ -23,6 +23,7 @@ import net.minecraft.client.resources.model.ModelBakery;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
@@ -115,7 +116,9 @@ final class FirstDraws {
 
     /** The code of pieces, run beside the game once a launch: Java reads a class at its first use and runs it slowly until it has run many times. */
     static void code() {
-        if (READY.getAndSet(true)) return;
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || READY.getAndSet(true)) return;
+        BlockPos at = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, Minecraft.getInstance().gameRenderer.getMainCamera().getBlockPosition()).below();
         Util.backgroundExecutor().execute(() -> {
             BlockState[] of = {Blocks.BRICKS.defaultBlockState(), Blocks.OAK_PLANKS.defaultBlockState(), Blocks.GLASS.defaultBlockState(), Blocks.STONE_BRICK_STAIRS.defaultBlockState()};
             int n = 64;
@@ -131,6 +134,7 @@ final class FirstDraws {
             long until = System.nanoTime() + CODE;
             try {
                 while (System.nanoTime() < until) made = new PieceMesh(states, data, stood, x, y, z, 1.5f, 1.5f, 1.5f);
+                Vacated.rehearse(level, at, CODE / 2);
             } catch (RuntimeException e) {
                 DestructionMod.LOG.debug("Pieces are drawn unprepared", e);
             }

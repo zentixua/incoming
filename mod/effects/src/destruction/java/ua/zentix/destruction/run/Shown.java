@@ -14,6 +14,11 @@ import org.joml.Vector3i;
 public final class Shown {
     private static final int MOST = 1 << 20;
 
+    /** A piece by itself, at the origin, for who tries what is done with it. */
+    public static Part part(int id, int[] block, int[] lx, int[] ly, int[] lz, float cx, float cy, float cz) {
+        return new Part(id, -1, block, lx, ly, lz, cx, cy, cz);
+    }
+
     /** A piece as it is drawn. */
     public static final class Part {
         public final int id;
@@ -22,13 +27,16 @@ public final class Shown {
         public final float cx, cy, cz;
         /** How far its furthest block is from the centre. */
         public final float radius;
+        /** The piece it broke off, of those there were before the last packet; -1: it let go of what stands. */
+        public final int from;
         final Flight flight = new Flight();
         /** What is left of the last correction: fades within a tenth of a second or so, so nothing jumps. */
         final Vector3f off = new Vector3f();
         final Quaternionf turned = new Quaternionf();
 
-        Part(int id, int[] block, int[] lx, int[] ly, int[] lz, float cx, float cy, float cz) {
+        Part(int id, int from, int[] block, int[] lx, int[] ly, int[] lz, float cx, float cy, float cz) {
             this.id = id;
+            this.from = from;
             this.block = block;
             this.lx = lx;
             this.ly = ly;
@@ -86,6 +94,8 @@ public final class Shown {
     public final Map<Vector3i, Integer> holes = new HashMap<>();
 
     private int fresh;
+    /** Pieces there were before this packet. */
+    private final it.unimi.dsi.fastutil.ints.IntOpenHashSet old = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
 
     public Shown(int x0, int y0, int z0) {
         this.x0 = x0;
@@ -122,17 +132,114 @@ public final class Shown {
     /** Steps of {@link Piece#drag} on the way. */
     static final float DRAGS = 1000;
 
+    /** New blocks of a packet and the pieces they let go in, which need nothing of what was told before: read by the thread that takes the packet, for a tower's are long. */
+    public static final class Ahead {
+        /** Number of the first. */
+        public final int from;
+        public final int[] state, x, y, z;
+        /** Their numbers. */
+        private final int[] numbers;
+        private final int end;
+        private final List<Freed> freed = new ArrayList<>();
+
+        private Ahead(Wire w, int x0, int y0, int z0) {
+            from = w.count(MOST);
+            int n = w.count(MOST);
+            state = new int[n];
+            x = new int[n];
+            y = new int[n];
+            z = new int[n];
+            numbers = new int[n];
+            for (int i = 0; i < n; i++) numbers[i] = from + i;
+            int[] palette = new int[w.count(n)];
+            for (int i = 0; i < palette.length; i++) palette[i] = w.number();
+            int wide = 32 - Integer.numberOfLeadingZeros(palette.length - 1);
+            for (int i = 0; i < n; i++) {
+                int k = w.bits(wide);
+                if (k >= palette.length) throw new IllegalStateException("look " + k);
+                state[i] = palette[k];
+            }
+            w.align();
+            for (int i = 0; i < n; i++) {
+                x[i] = x0 += w.signed();
+                y[i] = y0 += w.signed();
+                z[i] = z0 += w.signed();
+            }
+            end = w.at;
+        }
+
+        /** Null: no new blocks in it. The places are from the fall's origin, as {@link Shown}'s. */
+        @org.jetbrains.annotations.Nullable
+        public static Ahead of(byte[] data, int x0, int y0, int z0) {
+            Wire w = new Wire(data);
+            if (w.get() != Track.BLOCKS) return null;
+            Ahead a = new Ahead(w, x0, y0, z0);
+            while (true) {
+                int at = w.at, kind = w.get();
+                if (kind == Track.BITS) for (int n = w.count(MOST); n > 0; n--) {
+                    w.number();
+                    w.speed(new Vector3f(), true);
+                }
+                else if (kind == Track.FREE) a.freed.add(new Freed(w, at, a.from, a.from + a.state.length));
+                else return a;
+            }
+        }
+
+        /** Pieces of nothing but these blocks. */
+        public Iterable<Part> whole() {
+            return () -> freed.stream().filter(f -> f.fell.isEmpty()).map(f -> f.part).iterator();
+        }
+    }
+
+    /** A piece that let go, {@code at} to {@code end} of its packet; {@code fell}: blocks of it that lay as rubble. */
+    private static final class Freed {
+        final int at, end;
+        final Part part;
+        final it.unimi.dsi.fastutil.ints.IntArrayList fell = new it.unimi.dsi.fastutil.ints.IntArrayList();
+
+        Freed(Wire w, int at, int fresh, int count) {
+            this.at = at;
+            int id = w.number(), n = w.count(MOST), b = 0, x = 0, y = 0, z = 0;
+            int[] block = new int[n], lx = new int[n], ly = new int[n], lz = new int[n];
+            for (int k = 0; k < n; k++) {
+                block[k] = b += w.signed();
+                if (b < 0 || b >= count) throw new IllegalStateException("block " + b);
+                // rubble that falls on
+                if (b < fresh) fell.add(b);
+                lx[k] = x += w.signed();
+                ly[k] = y += w.signed();
+                lz[k] = z += w.signed();
+            }
+            part = new Part(id, -1, block, lx, ly, lz, w.signed() / 256f, w.signed() / 256f, w.signed() / 256f);
+            part.flight.drag = w.number() / DRAGS;
+            part.flight.read(w);
+            end = w.at;
+        }
+    }
+
     /** One packet of {@link Track}; a broken one throws {@link IllegalStateException}. */
     public void read(byte[] data) {
+        read(data, null);
+    }
+
+    /** @param ahead what of this very packet is read already */
+    public void read(byte[] data, @org.jetbrains.annotations.Nullable Ahead ahead) {
         Wire w = new Wire(data);
+        int freed = 0;
         fresh = count;
+        old.clear();
+        old.addAll(parts.keySet());
         while (true) {
             int kind = w.get();
             switch (kind) {
                 case Track.END -> {
                     return;
                 }
-                case Track.BLOCKS -> blocks(w);
+                case Track.BLOCKS -> {
+                    Ahead a = ahead != null ? ahead : new Ahead(w, x0, y0, z0);
+                    blocks(a);
+                    w.at = a.end;
+                }
                 case Track.LIE -> {
                     int b = 0;
                     for (int n = w.count(MOST); n > 0; n--) {
@@ -143,7 +250,12 @@ public final class Shown {
                         liesZ[b] += w.signed();
                     }
                 }
-                case Track.FREE -> free(w);
+                case Track.FREE -> {
+                    Freed f = ahead != null && freed < ahead.freed.size() && ahead.freed.get(freed).at == w.at - 1 ? ahead.freed.get(freed++) : new Freed(w, 0, fresh, count);
+                    left.addAll(f.fell);
+                    parts.put(f.part.id, f.part);
+                    w.at = f.end;
+                }
                 case Track.BREAK -> breaks(w);
                 case Track.REST -> rest(w);
                 case Track.MOVE -> {
@@ -185,8 +297,8 @@ public final class Shown {
         return p;
     }
 
-    private void blocks(Wire w) {
-        int from = w.count(MOST), n = w.count(MOST), to = from + n;
+    private void blocks(Ahead a) {
+        int from = a.from, n = a.state.length, to = from + n;
         if (to > state.length) {
             int size = Math.max(to, state.length * 2);
             state = Arrays.copyOf(state, size);
@@ -197,42 +309,13 @@ public final class Shown {
             liesY = Arrays.copyOf(liesY, size);
             liesZ = Arrays.copyOf(liesZ, size);
         }
-        int[] palette = new int[w.count(n)];
-        for (int i = 0; i < palette.length; i++) palette[i] = w.number();
-        int wide = 32 - Integer.numberOfLeadingZeros(palette.length - 1);
-        for (int i = from; i < to; i++) {
-            int k = w.bits(wide);
-            if (k >= palette.length) throw new IllegalStateException("look " + k);
-            state[i] = palette[k];
-        }
-        w.align();
-        int x = x0, y = y0, z = z0;
-        for (int i = from; i < to; i++) {
-            liesX[i] = fromX[i] = x += w.signed();
-            liesY[i] = fromY[i] = y += w.signed();
-            liesZ[i] = fromZ[i] = z += w.signed();
-            left.add(i);
-        }
+        System.arraycopy(a.state, 0, state, from, n);
+        for (int[] into : new int[][]{fromX, liesX}) System.arraycopy(a.x, 0, into, from, n);
+        for (int[] into : new int[][]{fromY, liesY}) System.arraycopy(a.y, 0, into, from, n);
+        for (int[] into : new int[][]{fromZ, liesZ}) System.arraycopy(a.z, 0, into, from, n);
+        left.addElements(left.size(), a.numbers);
         fresh = from;
         count = Math.max(count, to);
-    }
-
-    private void free(Wire w) {
-        int id = w.number(), n = w.count(MOST), b = 0, x = 0, y = 0, z = 0;
-        int[] block = new int[n], lx = new int[n], ly = new int[n], lz = new int[n];
-        for (int k = 0; k < n; k++) {
-            block[k] = b += w.signed();
-            if (b < 0 || b >= count) throw new IllegalStateException("block " + b);
-            // rubble that falls on
-            if (b < fresh) left.add(b);
-            lx[k] = x += w.signed();
-            ly[k] = y += w.signed();
-            lz[k] = z += w.signed();
-        }
-        Part p = new Part(id, block, lx, ly, lz, w.signed() / 256f, w.signed() / 256f, w.signed() / 256f);
-        p.flight.drag = w.number() / DRAGS;
-        p.flight.read(w);
-        parts.put(id, p);
     }
 
     private void breaks(Wire w) {
@@ -246,16 +329,21 @@ public final class Shown {
         }
         w.align();
         for (int k = 0; k < to.length; k++) if (to[k] == 0) bits.add(new Bit(p.block[k], p.centre(k, new Vector3f()), p.speed(new Vector3f()).mul(.5f)));
+        int[][] all = new int[4 * n + 4][];
+        for (int i = 4; i < all.length; i++) all[i] = new int[many[i / 4]];
+        int[] c = new int[n + 1];
+        for (int k = 0; k < to.length; k++) {
+            int i = to[k];
+            if (i == 0) continue;
+            all[4 * i][c[i]] = p.block[k];
+            all[4 * i + 1][c[i]] = p.lx[k];
+            all[4 * i + 2][c[i]] = p.ly[k];
+            all[4 * i + 3][c[i]++] = p.lz[k];
+        }
         for (int i = 1; i <= n; i++) {
-            int id = p.id + w.number(), m = many[i], c = 0;
-            int[] block = new int[m], lx = new int[m], ly = new int[m], lz = new int[m];
-            for (int k = 0; k < to.length; k++) if (to[k] == i) {
-                block[c] = p.block[k];
-                lx[c] = p.lx[k];
-                ly[c] = p.ly[k];
-                lz[c++] = p.lz[k];
-            }
-            Part q = new Part(id, block, lx, ly, lz, w.signed() / 256f, w.signed() / 256f, w.signed() / 256f);
+            int id = p.id + w.number();
+            int[] block = all[4 * i], lx = all[4 * i + 1], ly = all[4 * i + 2], lz = all[4 * i + 3];
+            Part q = new Part(id, old.contains(p.id) ? p.id : p.from, block, lx, ly, lz, w.signed() / 256f, w.signed() / 256f, w.signed() / 256f);
             q.flight.drag = w.number() / DRAGS;
             q.flight.read(w);
             parts.put(id, q);

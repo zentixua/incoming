@@ -174,8 +174,8 @@ At 15 kt this light goes out with the fire you see, by about the ninth second. A
 burst shines for many seconds: your eyes adjust to it, so the land and dust it lights keep their colour and detail
 while the daylight sky behind them dims. Then the day returns, and the fireball rises into a mushroom cloud: it breaks into white lumps, dark smoke closes over them, and fire burns on in its folds to about the tenth second at 15 kt. At night the fireball lights the land orange, with the same shadows.
 Then the wave reaches the ground around it, breaking buildings and throwing up dust. The sound reaches you with the wave.
-With Sodium installed you see houses in the hard-hit zone break into pieces as the wave passes them; through Voxy also far beyond your render distance.
-It takes some preparation, so it works after a flight; a burst without warning, or a game without Sodium, changes houses to ruins at once.
+With Sodium 0.8.12 or newer you see houses in the hard-hit zone break into pieces as the wave passes them; through Voxy also far beyond your render distance.
+It takes some preparation, so it works after a flight; a burst without warning, or a game without it, changes houses to ruins at once.
 Fires and thick dust can make the area hard to see through long after the strike. The air shimmers above the parts of
 the town that burn; over ground that does not burn it stays still. Torches, lanterns and other light
 sources light the dust around them and keep lighting the ground under the dust's shadow; with LambDynamicLights, so does

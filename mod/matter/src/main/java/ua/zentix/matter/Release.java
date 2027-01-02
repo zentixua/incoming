@@ -73,37 +73,70 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
      * (lab, scene door); the walls of a house break long before its rooms could empty through a door.
      */
     static final double VENT = 100;
+    /**
+     * The same for a fire, m/s (est.): what burns on and on holds no pressure, windows and doors give way at some hundred Pa. What finds no way out at that speed cools in the room and does not wait.
+     */
+    static final double BREATH = 30;
     /** Seconds over which the gas that waited comes once there is room, and those in which it cools and shrinks meanwhile (est.). */
     static final double LEAVES = 1, COOLS = 4;
     /** Less gas waiting than this, m³, is forgotten. */
     static final double NONE = 1;
 
     /**
-     * What a source standing at the place gives, on its side of the walls. New gas leaves only as fast as the openings let it; what cannot waits, and comes from the place once they are
+     * The most that what a burst has given may come to in the mean over the air its place sees, m² of any matter or m⁴/s² of heat a cubic metre: a part of what a cell can say (a half float, 65504): fast air takes that of six cells over a face, and it
+     * does not lie evenly (est.). A charge of 250 kg with 400 kg of fuel
+     * comes to 3400 in a room of 75 m³, 96 t in the open crater to 100.
+     */
+    static final double DENSE = 65504 / 16.;
+    /** So long after a burst its walls have gone or stay, s (est.): the server counts a strong charge beside its ticks and hands the blocks over as the front goes. */
+    static final double OPENS = 1.5;
+
+    /**
+     * How much of what a burst has given by now has room at its place, 0..1. Into a nook in the rock 100 t gave all their smoke and heat before a block of it was gone: more than its cells can say, on a card infinity and then no number, which went on
+     * from cell to cell. All the smoke there was gone and the air ran at 1700 to 10000 m/s for minutes. So nothing of it comes before there is room; what stays shut takes what it can hold, and the rest is lost in the rock.
+     */
+    static double room(MatterBlocks blocks, double x, double y, double z, Amounts given) {
+        double wants = Math.max(Math.max(Math.max(given.soot(), given.fine()), Math.max(given.coarse(), given.mist())), Math.max(given.grains(), Math.abs(given.heat()))) / DENSE;
+        return wants <= NONE ? 1 : Math.min(blocks.room(x, y, z, Math.max(3 * Math.cbrt(wants), 1), wants) / wants, 1);
+    }
+
+    /** How a source stands in its room: {@code walls} ways end at a wall ({@link MatterBlocks#walls}), its gas comes {@code far} m ({@link #far}); {@code breath}: a piece of what goes on for long ({@link Matter.Event#piece}); {@code aside}, {@code age}: as its releases have them, for the gas that waited is as old as the event. */
+    record Room(int walls, double far, boolean breath, boolean aside, float age) {}
+
+    /** How far from a place under a roof the gas given there reaches, m: as far its walls are looked for. By {@link MatterBlocks#HALL} alone a cave 40 m wide was the field, and all gas of 10 t came out of its one hole at once, at 2800 m/s. */
+    static double far(double gas) { return Math.max(MatterBlocks.HALL, FILLS * Math.cbrt(3 * Math.max(gas, 0) / (2 * Math.PI))); }
+    /** So many radii of the half ball that gas fills (est.): a cave is seldom round. */
+    private static final double FILLS = 1.5;
+
+    /**
+     * What a source standing at the place gives, on its side of the walls. New gas leaves only as fast as the openings let it, whoever else gives there in this step ({@link Vents}); what cannot waits, and comes from the place once they are
      * wider, also when the source gives nothing any more.
      *
-     * @param walls how many ways from the place end at a wall ({@link MatterBlocks#walls})
      * @param pent gas that waits, m³
      * @param dt   length of the step, s
-     * @param aside whether its event's matter gives way ({@link #aside}), {@code age}: how long ago that began, s ({@link #age}): the gas that waited is as old as the event
      * @return the gas that waits now
      */
-    static double indoors(java.util.List<Release> in, MatterBlocks blocks, int walls, double x, double y, double z, double pent, double dt, boolean aside, float age) {
-        in.replaceAll(r -> { Release h = r.held(blocks, x, y, z); return walls < MatterBlocks.INSIDE ? h : h.roof(); });
+    static double indoors(java.util.List<Release> in, MatterBlocks blocks, Room room, double x, double y, double z, double pent, double dt, Vents vents) {
+        boolean inside = room.walls >= MatterBlocks.INSIDE;
+        in.replaceAll(r -> { Release h = r.held(blocks, x, y, z); return inside ? h.roof() : h; });
         double fresh = 0; for (Release r : in) fresh += Math.max(r.amounts.gas(), 0);
-        double old = pent > NONE ? pent * Math.min(dt / LEAVES, 1) : 0, wants = fresh + old;
+        double old = pent > NONE ? pent * Math.min(dt / LEAVES, 1) : 0, wants = fresh + old, each = (room.breath ? BREATH : VENT) * dt;      // m³ a m²
         if (wants <= 0) return 0;
-        // a fire's gas goes through any door
-        double most = walls < MatterBlocks.WAYS && wants <= 2 * VENT * dt ? wants : walls == MatterBlocks.WAYS ? 0 : VENT * dt * blocks.opening(x, y, z, wants / (VENT * dt));
+        double most = wants;
+        if (room.walls == MatterBlocks.WAYS) most = 0;
+        else if (inside || wants > 2 * each) {
+            double from = blocks.above(x, y, z), taken = inside ? vents.taken(blocks, x, from, z, room.far) : 0;
+            most = each * Math.max(blocks.opening(x, y, z, wants / each + taken, room.far) - taken, 0); if (inside) vents.take(x, from, z, Math.min(wants, most) / each);
+        }
         double now = Math.min(fresh, most), late = Math.min(old, most - now);
         if (now < fresh) for (int i = 0; i < in.size(); i++) { double g = in.get(i).amounts.gas(); if (g > 0) in.set(i, in.get(i).vented(g * (now / fresh - 1))); }
         if (late > 0) {
             // so wide that the solver takes it in one part of a step (MatterEngine.parts)
             double r = Math.max(Math.cbrt(2 * late), 1.5);
-            Release gas = new Release((float) x, (float) (y + 1), (float) z, Shape.ball(0, 0, 0, r), Amounts.NONE, 0, 0, ua.zentix.matter.source.Dust.EARTH, walls >= MatterBlocks.INSIDE, aside, age).vented(late);
+            Release gas = new Release((float) x, (float) (y + 1), (float) z, Shape.ball(0, 0, 0, r), Amounts.NONE, 0, 0, ua.zentix.matter.source.Dust.EARTH, inside, room.aside, room.age).vented(late);
             in.add(gas.held(blocks, x, y, z));
         }
-        return fresh - now + (pent > NONE ? pent - late : 0) * Math.exp(-dt / COOLS);
+        return room.breath ? 0 : fresh - now + (pent > NONE ? pent - late : 0) * Math.exp(-dt / COOLS);
     }
 
     /**
@@ -115,8 +148,8 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         return r == null ? null : r.times(real / (until - from));
     }
 
-    /** The same with the walls counted now. */
-    static double indoors(java.util.List<Release> in, MatterBlocks blocks, double x, double y, double z, double pent, double dt, float age) { return in.isEmpty() && pent <= NONE ? 0 : indoors(in, blocks, blocks.walls(x, y, z), x, y, z, pent, dt, false, age); }
+    /** The same for a burst alone in its room, with the walls counted now. */
+    static double indoors(java.util.List<Release> in, MatterBlocks blocks, double x, double y, double z, double pent, double dt, float age) { return in.isEmpty() && pent <= NONE ? 0 : indoors(in, blocks, new Room(blocks.walls(x, y, z), MatterBlocks.HALL, false, false, age), x, y, z, pent, dt, new Vents()); }
 
     /**
      * {@code all} with those that are one place in the air given as one: a ring of lobes that has not opened yet is as many times the same ball, and each asks every cell in
@@ -207,6 +240,6 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         b.putFloat((float) amounts.mist()).putFloat((float) amounts.grains()).putFloat((float) (d * dust.red())).putFloat((float) (d * dust.blue()));
         b.putFloat((float) amounts.pushX()).putFloat((float) amounts.pushY()).putFloat((float) amounts.pushZ()).putFloat((float) amounts.outward());
         b.putFloat((float) shape.inner()).putFloat((float) shape.height()).putFloat(uneven).putInt(seed);
-        b.putFloat((float) amounts.gas()).putFloat(born).putFloat(roofed ? 1 : 0).putFloat(Float.POSITIVE_INFINITY);
+        b.putFloat((float) amounts.gas()).putFloat(born).putFloat(!roofed ? 0 : age == Float.POSITIVE_INFINITY ? 2 : 1).putFloat(Float.POSITIVE_INFINITY);
     }
 }

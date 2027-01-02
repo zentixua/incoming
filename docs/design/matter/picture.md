@@ -25,29 +25,27 @@ light and transmittance in front of a point (layer quads, probes, glass).
   light's nodes over 30 m, from 10 m a crossfade) are solid bodies of round knobs on film, and have the light of such a body:
   - A knob is lit by its slope (`KNOB`, `NEAR_`): towards the sun where the sun comes, towards the sky in the shade. Compared with a place a knob away, light and shade fell in patches, as on cotton wool.
     It goes by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and were a fur of light and shade on every knob. A young cap has half of that light (`ripe`): its skin is still whole, and by all of it the cap was a hide of two colours.
+  - A cap whose fire is out is lit by its own lobes, those of the gas: each node of the light goes by how the smoke's skin is turned to the sun there (`faced`, `light.csh`), and the knobs drawn on it keep an eighth of their light (`GRAIN`,
+    `march.csh`), both where `EASE` says. A slope has no size: by the full light of the knobs a small one had as much light and shade as a great one, whatever its weight, and the cap was an even field of them, the "brain", with any gas under it.
+    There a cell also shows a little of its parent (`SPREADS`, `look.csh`): the gas's skin goes up in steps of a cell, and by this light the side of one was a panel with straight edges.
   - In the shade what is turned to the sky takes up to 5 times its light (`SHADED`, presentation): dark smoke there is darker than the air before it is light, so its knobs were all there and the face looked flat.
   - Only the bottom of a crease is dark (`DEEP`, `CREASE`, `DIM`), to a limit: a wide hollow was a black crescent.
   - A cell that nobody sees through is full, however much denser its neighbours are (`FULL`): by the share e / m alone gas beside a dense stem was cut away, a stem came out half as wide, and a second cap in pieces.
     So it is with dust: a wave's billows are as wide as it is thick, and cut it through to the ground. Its lumps, and those of a cap whose fire is out, go by one law (`RELIEF`): each as high as it is wide by the same share, up to four cells wide; wider shapes are the engine's to make. A lump moves an edge by its weight times the cell, so the weight goes by the cell, or the relief would change with it. By weights near one another it was dry grass on a hillside. The dust's edges are soft (`EDGES`): an eighth of its lumps' spread is left unknown and softens them, for with edges as sharp as smoke's every small lump had a bright hem and the dust was moss. Near the eye a gap between its lumps keeps half of the cell's dust (`march.csh`, beside `VEIL`): cut to clear air, they left one who stood in it a clean floor under a ceiling of dust. In cells wider than `ALIKE`, more from afar (`AFAR`), its lumps are those of cells so wide, steps and shade too, and above them only ones up to twice as wide (wider ones, hollow, are black slabs on level ground): cells grow for the whole view together, and a band of dust exchanged all its billows for ones twice as wide within half a second. The shade of a deep hollow in it has a limit, or it was a black hole; that of shallow folds is whole.
   - Nothing of a cell is spread over its parent's (`WIDE`): beside a body full to its edge the parent's mean of it stood as a flat slab over the cap.
   - The sky (`OPEN`), the ground and the light inside (`WITHIN`) give less: half of the brightness was the sky's, the same from all sides, and the cap was flat and pale.
-- The noise is read where the gas was when its phase began. A sheared lump is a hair within half a second (a ring's shear is 5-10
-  per second), so a lump follows its own gas only for a while: its way apart from the bulk's (the flow three levels coarser) fades with 0.25 s
-  (`coords.csh` `LATE`, presentation). An eddy moves it and does not draw it out. When this was done by beginning again every 0.4 s, the pattern sprang back each time.
-- The bulk shears too, only slower, and a coordinate that never began again would have to let the gas slide through the pattern. So two phases are renewed in
-  turn, each on a new piece of the noise, and there are two such pairs (Neyret 2003, his latencies chosen by place). The first lives 3.2 s (`LONG`) and is what is seen
-  wherever its lumps are whole. The second is renewed after 0.4 s in a burst or a jet, later in a calmer flow (`MatterPicture.life`), and stands in, sample by sample,
-  where the flow has drawn the first one's lumps out: `torn` in `coords.csh` measures that on the carried coordinates themselves, at every node and step.
-- Why by place: one life for the whole cloud, by its fastest gas, let a jet of 7 m/s inside a burning house change the face of the calm smoke over it every
-  0.2 to 0.3 s, a jerk 4 times a second. One long life for all draws out the caps of a burst.
-- A lump is as wide as six cells, so a turn goes by how wide the cells that hold matter are seen from the eye (`MatterPicture.seen`, in the mean over the view): up to twice the MEDIUM setting's angle as said here, wider ones live longer by the power 2/3 (`calmer`), as eddies do. While a great round cloud rises (`MatterEngine.rolls`) the pace is as ever. With one pace for all sizes a crowded
-  sky, whose cells were 64 times coarser, was one lump: every 1.6 s a part of the cloud was gone within .2 s, and it flowed on. `run.sh town` with `jumps.py patch=.25` holds it: .5 % of the picture's patches changed by over 6 levels within a third of a second, now .1 (.04 with no turns at all).
-- The cloud never changes its face at once. Each lump, some 6 m wide (from cells of 2 m on, as many cells), turns from one phase to the other at a moment of its own that goes with the gas
-  (`moment` in `node.glsl`): at any time some are turning, most show one piece. The two mixed over the whole cloud all the while blur its caps; turned everywhere at
-  once a fire's smoke jumped every 0.8 s. The turn goes on in every frame (`GOS`), not with the solutions, evenly in the time
-  that is shown (`Turns`): a new solution comes up to a step late, so a turn begins a step after what left began again; another pace comes by and by, so that a strike
-  does not turn the calm cloud beside it at once. `StrikeLab fire` and
-  `tools/matter_lab/jumps.py` measure it (`define=QUICK` shows the second pair everywhere): no frame may differ from the last by over 1.35 of the median round it.
+- **The lumps belong to the gas; none is ever begun again** (`parcel.glsl`, after Lagrangian texture advection, Yu, Neyret et al. 2010). The gas is made of parcels, balls some six cells wide that fill it as cells fill a leaf. Each
+  has its piece of the noise for all its life and goes as one body the bulk's way (the flow three levels coarser), so no shear draws a lump into hair and there is nothing to begin again for. Where the gas shears parcels slide past each
+  other; one squeezed to nothing is gone; where the gas widens, or fresh gas comes in, a new one stands in the gap and goes on with the piece of its nearest neighbour, so it is not seen to come. Air that nobody was in has one piece for all.
+- On the engine's own nodes: a node keeps the parcel it lies in (`coords.csh`), found among those that the nodes round the place its gas came from had. Two volumes of whole numbers on one lattice for all nodes of a level, so every copy
+  of a parcel is the same to the last bit; copies that were rounded each its own way would drift apart. A sample of the march finds its parcel as it finds
+  its matter: in the one of the two solutions that its ray sees, where what is here was or will be, by the nearest node and one of the eight round it, whichever has the nearer parcel (the nearest node alone cut
+  parcels along the nodes, one picked by chance alone blurred them). So nothing is worked out for a frame, and a parcel that only
+  one of the solutions has comes or goes with that one's share. Looked for among all nodes round, frame by frame, the two nearest cost an RTX card 7 ms and were no sharper.
+- Why not patterns that take turns (Max and Becker 1995; Neyret 2003): two pieces of the noise, the one fading in while the other fades out, are two different clouds. Each lump was exchanged for another within .2 s every 1.5 s, and in a stream as
+  narrow as a lump much of it at once (a quarter of it in .15 s, at worst four fifths). However smooth or seldom, that is seen as smoke worked out anew. One pattern for good is drawn out into strands.
+- Measured where the gas is steady, a slow stream out of a hole two blocks wide (`run.sh fire scene=vent heat=.1`, `beat.py`): the cover of the whole stream swayed by 11.7 % with the turns, by 2.4 % with parcels, by 2.8 % with one pattern for good.
+  `jumps.py` did not see it: it looks for frames that differ from their neighbours, and a lump that is exchanged in five frames is in none of them. `run.sh fire … flows=` follows the lumps by numbers.
 - All levels carry one pattern: a coarse node goes on from what the finest brick at its place carries (`coords.csh` `deep`). Each level for itself drifted apart, and
   a brick that gave way to coarser cells changed its pattern, metres wide, within one frame.
 - Lumps are drawn below the cell, so the same smoke has larger ones in larger cells. A brick begins and ends with the lumps of its parent and moves to its own and back
@@ -64,9 +62,8 @@ light and transmittance in front of a point (layer quads, probes, glass).
   Dust round the burst lets that light through easily (`CLEAR`, `NEARBY`); smoke that hangs apart (soot and drops: a launch's column) is shaded by all its own body (`BODY`), and what is held back is the light it stands in, not what comes through: else both its sides were alike.
 - A cell's own share moves the surface by less than a cell, too little for lumps two to four cells wide: broken matter takes 0.7
   of its share from the parent cell (`WIDE`), a band twice as wide with the same matter.
-- `w` of the way apart from the bulk's is how broken the matter is: made by shear and wherever a source or a wave gives matter (over a disc or a ring it fades, up to half its radius high and in its outer third: ended at one height, a burning town drew a straight line through its cloud),
-  carried by the gas, spent in `calm` seconds. The first pair's own `w` is the same, and over 1 how far that phase's lumps are drawn out (it is not carried on, or drawn-out haze would never
-  smooth); the second's is the share of its second phase. How it is made and spent goes by the cell: an eddy twice as wide turns 2^⅔ times slower and lives as much longer
+- `w` beside the speed of a parcel is how broken the matter is: made by shear and wherever a source or a wave gives matter (over a disc or a ring it fades, up to half its radius high and in its outer third: ended at one height, a burning town drew a straight line through its cloud),
+  carried by the gas, spent in `calm` seconds. How it is made and spent goes by the cell: an eddy twice as wide turns 2^⅔ times slower and lives as much longer
   (Kolmogorov), so a raid's cloud in cells of 8 m keeps its billows, and a mushroom's stem in cells of 128 m. Old haze smooths in `calm` × cell^⅔ (1.5 minutes in cells of 16 m, 6 in 128 m), a young front is crisp. It is carried by the matter, not by
   volume: clean air has no say, or outlines, where air and matter mix, would go smooth first.
 
@@ -143,15 +140,12 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
 ## Between two solutions
 - The picture shows the time between two solutions, not the time after one. By one alone it knows only that matter moves: that it thins, grows, mixes and is lit
   otherwise came all at once, 20 times a second, and a near burst changed three times as much in that frame as in the others (`StrikeLab seam`). No better guess of the future cures that.
-- Each volume the march reads (`looks`, light, glow, flow, the two phases) has two halves in z, one a solution (`node.glsl` `halfAt`). When the time of the later one comes, it is the earlier of
+- Each volume the march reads (`looks`, light, glow, flow, the parcels) has two halves in z, one a solution (`node.glsl` `halfAt`). When the time of the later one comes, it is the earlier of
   the next pair: the same data, so nothing leaps by construction. The solution that waits for its turn is still in the solver's own volumes, there is no third copy.
 - A ray sees one of the two all its way, the later with a share that goes from 0 to 1 over the step (`MIX`), and the past averages them; in it matter goes on from the earlier with its velocity,
   or back from the later. The front volume has no past: there each sample of a ray sees one of the two, each of its own, and an eighth is skipped only if both
   hold nothing, so one ray gives the mean of both. The ground's shadow takes the mean too.
-- The place in the noise goes from the one solution's to the other's. Mixed as two pictures the lumps blur, 20 times a second. It is worked out once a frame at the nodes for the time shown (`place.csh`),
-  whichever of the two a ray sees; read by the march from the other solution too, after its own, it took a third of the march on an RTX 4060 (2.0 of 6.5 ms).
-  A phase that began again between the two is not seen on the way: it is the earlier one's until the later one's time. So is how far the turn of the soon renewed pair has got when it ends between them:
-  the later one tells of the next turn, and mixed in it made every lump that was left turn within a frame or two, a leap along the torn edges of a cloud.
+- The lumps are read in the solution that the ray sees, like the matter: a parcel goes on from the first with its own speed and back from the second, so both have it at one place, nearly where the gas speeds up, and nothing is worked out for a frame.
 - One table of bricks serves both. A brick made meanwhile takes what its parent shows of each (`halves.csh`), in its ground too, towards which matter thins, and has its own light with the next solution.
 - So the solver runs ahead (`Pairs`): a step whose works the frames share is begun three frames, .05 to .1 s, before the time shown reaches its beginning, and is done by then. None begins over a
   solution that was not shown yet: where preparing takes several frames each would else take the place of the last, and the smoke would stand still. Too late, the rest of a step comes in one frame;
@@ -214,7 +208,8 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
   composite's own picture (`matterFrontSeen`). With the volume's light alone a fireball behind soot showed as a smooth disc in it.
 - The shadow is drawn in squares of 384 texels across the sun (`MatterPicture.shadow`, `shade.csh`): one round all the matter, and once that is
   over 1.5 times as wide, squares round the eye of 96, 384 and 1536 m to a side before it, each fading into the next. With one alone, two strikes
-  3 km apart drew the shadow at the eye in cells of 16 m, a dark patch with straight edges. A frame draws only those in use: one for a lone cloud.
+  3 km apart drew the shadow at the eye in cells of 16 m, a dark patch with straight edges. A frame draws only those in use: one for a lone cloud. As the
+  widest grows its cells go over to twice as wide ones within a second (`MatterPicture.level`; a texel's way is then read twice): done at once, the shadow leapt out from under every puff.
 - In a great burst what stands in its dust or above it also loses the sky's light the dust hides (`roofed`), and is veiled by the finest dust in the dust's own colour and light
   (`HAZY`, `DUSTY`, presentation; the colour is the right half of the shadow's squares). The veil is of the surface (`Screen.shadow`), not of the matter: a spark before a ruin is not in it. By the sun's shadow alone ruins stood grey and sharp on the brown, as if cut from paper.
 - The shadow takes only light the surface has from the open sky (`Behind.open`, in the game `OpenAir`): nothing in a room, and
@@ -246,16 +241,16 @@ measures it on a GPU.
 `MatterGl` counts every texture and buffer it makes; the count is `held` in the log line `[matter] t=…`, and `run.sh bench` prints it
 without a view (`memory on the card`): measured at 320, 448 and 640 bricks.
 
-| Effects quality | Bricks | Cells | By the brick, 0.67 MB | Fixed | Together |
+| Effects quality | Bricks | Cells | By the brick, 0.59 MB | Fixed | Together |
 |---|---|---|---|---|---|
-| LOW | 320 | 1.3 M | 213 MB | 59 MB | 272 MB |
-| MEDIUM | 448 | 1.8 M | 299 MB | 59 MB | 358 MB |
-| HIGH | 640 | 2.6 M | 427 MB | 59 MB | 486 MB |
+| LOW | 320 | 1.3 M | 188 MB | 59 MB | 247 MB |
+| MEDIUM | 448 | 1.8 M | 263 MB | 59 MB | 322 MB |
+| HIGH | 640 | 2.6 M | 375 MB | 59 MB | 434 MB |
 
 Moving solids add 23 KB a brick (7, 10, 15 MB), made with the engine. Fixed: waves, noise, page table, shadow map and the buffers of the sources. Each view adds its frames, 20 bytes a pixel and 48 a half-resolution pixel: 12 MB at
 854 x 480, 59 MB at 1920 x 1080, 117 MB at 2560 x 1600. A brick: 365 KB are 18³ cells (one of its neighbours all round) of 64 bytes
 (two copies of velocity and of the two matter volumes and the vortex force in half floats, pressure in a full one, block faces), 91 KB
-a solution what light meets in each cell (`look.csh`), 219 KB the picture's nodes, most of them of two solutions, 8 KB what passes between levels.
+a solution what light meets in each cell (`look.csh`), 139 KB the picture's nodes, most of them of two solutions, 8 KB what passes between levels.
 
 The setting's count is the most. Before an engine is made the driver is asked how much of the card is free (NVIDIA and AMD tell), and it takes as many bricks as fit beside 300 MB
 kept for the game, 256 at least (`MatterMemory`; graphics without 2 GB of their own that say so count as not telling): a card that runs out moves textures to and fro and holds frames, larger cells do not. The log says `bricks of`.
@@ -272,7 +267,7 @@ engine), when the player goes to another world or leaves, and when the engine is
   16 pixels tall: under water, matter close to a surface seen at a slant divides with a blurred edge. With a shader
   pack and in camera feeds such blocks hide the matter, as every effect of the layer (`client-fx-passes.md`).
 - **A cloud that is not the engine's, with the engine's gas inside it** (the nuclear fireball). Rays go on through it and keep what they had met when they came to its face (`stops`, `met` in `march.csh`;
-  `face.glsl`), as at a flame; `beforeFace` in `composite.csh` takes the mean of the rays around. The front volume cannot divide there: a slice of it is a third of its distance deep and sixteen
+  `face.glsl`), as at a flame; `beforeFace` in `composite.csh` takes the mean of the rays around. A step of a ray ends at a flame or a face, and nothing is before one the eye stands in: a sample counts for its whole step, and one that chance put before the face told all the smoke behind it, dark dots over a flash (`run.sh within`). The front volume cannot divide there: a slice of it is a third of its distance deep and sixteen
   pixels wide, and it knows no fire, so smoke before a white ball changed its strength at the edge of the engine's fire inside, a disc within a disc. Rays that end at the face, some by chance while the
   ball gives way, are worse: the picture sparkled for a tenth of a second and far land showed through the ball. A flare in the eye is dimmed only by what stands before such a ball (`fx.fsh`, `closed`).
   The volume has 37 slices, to 15.6 km: past the last everything stands before everything, and with 32 (4 km) a burst seen from ten kilometres had its dark column over its ball.
@@ -286,6 +281,11 @@ engine), when the player goes to another world or leaves, and when the engine is
   some frames late and never waited for. It is the light of the lowest sky over the land, by sixteen ways round the eye in the world (`Sky.round`, `AIRS` in `march.csh`), so it is the same whichever way the eye turns; a look over a
   hill, where the sky is darker, is left while a better one is remembered. What was read is kept as a share of the open sky's light and given up as that light changes: a dawn's horizon is no such share of the day's. How thick the air is stays ours (`Sight.Air`): a picture tells of the air over the land alone, and clouds' shadows on the land pass for air in it. In rain, with that thickness, the cap of a far cloud is one even patch of the horizon's light, a
   little paler than the sky behind it: [rain and sunset, Photon and BSL, before and after](pack-air.jpg).
+- **The land its edge's fog has hidden** (`reach.glsl`, `SceneDepth.edge`). Over the last tenth of the drawn land the game's fog gives it the sky's colour, and its depth is solid still: a tower there cut a sky-coloured hole into the smoke
+  behind it, and under the foot of a strike on it ran a pale line. So rays go on past land the fog has begun to hide, and `composite.csh` lays that land over them by what the fog leaves of it: `before` divides the picture at the land as at a pane. Its
+  shadow goes with it. What reads the picture by depth counts on past such land too (`matterPast`, `matter_front.glsl`). Only the matter does so: light on the ground, glare and flames go by the land's depth. Not under a shader pack or with an LOD mod, whose fog nobody tells. Flat land that ends nearer than the smoke's foot leaves the strip between them
+  in the fog's colour: that is land not drawn, and nothing of ours is painted there.
+  A strike on that edge and two towers before one, before and after: ![hidden land](hidden-land.jpg) Lab: `brink`.
 - **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
   sharpens. The past is dropped where the eye was put elsewhere (over 8 m in a frame and faster than 1000 m/s): a camera on a projectile keeps it.
   Where the sixteen pixels round the place it is taken from see the scene at one distance it is read by a curve (Catmull-Rom, `resolve.csh`): read evenly it is blurred anew by every frame, and slow far matter in motion lost a quarter of

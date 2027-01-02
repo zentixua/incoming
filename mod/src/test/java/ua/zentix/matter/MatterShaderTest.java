@@ -16,6 +16,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MatterShaderTest {
     private static final Pattern SAMPLER = Pattern.compile("(?:layout\\(binding = (\\d+)\\)\\s*)?uniform\\s+(u?sampler\\w+)\\s+(\\w+)");
 
+    /** Over what a half float holds a card writes infinity, the next step no number, and that spreads from cell to cell: smoke of 100 t in a nook in the rock was gone and the air ran for minutes. */
+    @Test
+    void noNumberIsMoreThanACellHolds() throws Exception {
+        String s = MatterGl.source("common.glsl"); assertTrue(s.contains("const float MOST_HALF = 65504.;"), "the most of a half float");
+        assertTrue(s.contains("vec4 most(vec4 r) { return mix(r, clamp(r, -MOST_HALF, MOST_HALF), greaterThan(abs(r), vec4(MOST_HALF))); }"), "bounded, and what is no number stays one");
+        assertTrue(Pattern.compile("vec4 grain\\(vec4 x, uvec3 at\\) \\{.*return most\\(").matcher(s).find(), "what is rounded to half floats"); assertTrue(MatterGl.source("adv_m.csh").contains("uvec4 pack(vec4 a, vec4 b) { a = most(a); b = most(b);"), "what goes over a face");
+    }
+
+    /** What the lab shows in minutes ({@code check.sh}: {@code blown}) and no compiler says: a charge in rock that opens made a quarter of its soot out of nothing, in air of 50 km/s. */
+    @Test
+    void aPocketThatOpensPushesNoFasterThanItsForces() throws Exception {
+        String p = MatterGl.source("p_init.csh"); assertTrue(p.contains("o = clamp(o - v, -most, most);"), "what a level keeps of its pressure is bounded");
+        assertTrue(MatterGl.source("above.glsl").contains("if (!unheard(b)) v = level_(b, p, none);"), "a level that has not heard of changed blocks gives no first guess");
+        assertTrue(MatterGl.source("src_m.csh").contains("s.w -= max(shut - max(HOT - was.w - s.w + shut, 0.), 0.);"), "no source under a roof makes air hotter than itself");
+        assertTrue(MatterGl.source("push.csh").contains("u.w = min(u.w, MAKES / DT);"), "gas in the few cells that are open");
+        String m = MatterGl.source("adv_m.csh"); assertTrue(m.contains("if (beside) bounded(i, d, f0, f1);") && m.contains("f0.xyz = s * min(s * f0.xyz, h0.xyz); f1 = s * min(s * f1, h1);"), "finer cells give what they gave");
+    }
+
     /**
      * Two kinds of samplers on one texture unit are an error of OpenGL (4.3 core, 7.10) that NVIDIA lets pass; Mesa gives both the same texture.
      * {@code GlKeep} puts back its {@code UNITS}.
@@ -35,6 +53,16 @@ class MatterShaderTest {
                 String other = units.put(unit, m.group(2) + " " + m.group(3));
                 assertTrue(other == null, f.getName() + ": unit " + unit + " has " + other + " and " + m.group(3));
             }
+        }
+    }
+
+    /** A parcel's place in the noise is kept round a number of cells ({@code parcel.glsl}): every tiling its cells show fits in it whole, or the lumps would leap where it goes over. */
+    @Test
+    void theNoiseIsWholeWhereAParcelsPlaceGoesRound() throws Exception {
+        Matcher m = Pattern.compile("FAR_P = (\\d+)").matcher(MatterGl.source("parcel.glsl")); assertTrue(m.find()); double round = 65536 / Double.parseDouble(m.group(1));
+        for (float cell : MatterGrid.ACROSS) for (double tile : new double[]{.25, 4, 64, 1024, 16384}) {
+            boolean shown = tile / 32 <= 6.5 * 2 * cell && (tile > .25 || cell < 4.5) && (tile < 1025 || cell > 80);      // detail.glsl: weights, small, broads
+            if (shown) assertEquals(0, round * cell % tile, 1e-9, "a tiling of " + tile + " m in cells of " + cell);
         }
     }
 

@@ -24,7 +24,12 @@ public final class Boxes {
     }
 
     public void cover() {
-        for (int y = 0; y < h; y++) for (int z = 0; z < d; z++) for (int x = 0; x < w; x++) {
+        cover(Integer.MAX_VALUE);
+    }
+
+    /** With more than {@code most} boxes it ends half done: who asks for so few has no use for them. */
+    public void cover(int most) {
+        for (int y = 0; y < h; y++) for (int z = 0; z < d; z++) for (int x = 0; x < w && size <= most; x++) {
             if (!left[x + w * (z + d * y)]) continue;
             int a = 1, b = 1, c = 1;
             while (x + a < w && left[x + a + w * (z + d * y)]) a++;

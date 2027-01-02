@@ -2,6 +2,7 @@ package ua.zentix.destruction.run;
 
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.SplittableRandom;
 import java.util.concurrent.ForkJoinPool;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Cells;
@@ -33,9 +34,9 @@ final class LookBench {
     }
 
     /** Nine houses in rows on one slab over one cellar with a tower among them, 143,000 blocks; twelve glazed towers wall to wall, 430,000; one tower of forty storeys alone, 101,000; one of thirty among 24 houses of a dense town;
-     * the first with floors of boards, which burn; a mountain full of caves. */
+     * the first with floors of boards, which burn; a mountain full of caves; rock that is caves all through; streets of stone over a cellar; hills with a wood. */
     private enum Place {
-        QUARTER(30, 24), TOWERS(41, 46), TOWER(18, 18), DENSE(79, 79), BOARDED(30, 24), MOUNTAIN(80, 80);
+        QUARTER(30, 24), TOWERS(41, 46), TOWER(18, 18), DENSE(79, 79), BOARDED(30, 24), MOUNTAIN(80, 80), CAVES(80, 80), PAVED(80, 80), HILLS(0, 0);
 
         /** The foot asked about: the low corner of the quarter's tower, one of a tower's four posts. */
         final int x, z;
@@ -49,6 +50,9 @@ final class LookBench {
             if (this == DENSE) return Dense.of(Buildings.dense(30), -8, -9, -8, 164, 126, 164);
             if (this == TOWER) return Dense.of(Buildings.core(37, 37, 40, 13, 6, 3, true), -8, -4, -8, 44, 164, 44);
             if (this == MOUNTAIN) return Dense.of(Buildings.mountain(), 0, -8, 0, 159, 80, 159);
+            if (this == CAVES) return Dense.of(Buildings.caves(), 0, -8, 0, 159, 80, 159);
+            if (this == PAVED) return Dense.of(Buildings.paved(), 0, -8, 0, 159, 80, 159);
+            if (this == HILLS) return Dense.of(Buildings.hills(), -44, -8, -44, 44, 80, 44);
             if (this != TOWERS) {
                 Dense t = Dense.of(Buildings.quarter(9, 5, 30), -8, -10, -8, 122, 124, 122);
                 if (this == BOARDED) for (int i = 0; i < t.all.length; i++) if (i % t.h + t.y0 > 0 && t.all[i] == Stuffs.CONCRETE) t.all[i] = Stuffs.BOARDS;
@@ -75,6 +79,10 @@ final class LookBench {
             System.out.println(place + ", " + blocks + " blocks");
             for (; i + 1 < a.length && a[i + 1].startsWith("-"); i++) {
                 String[] s = a[i + 1].substring(1).split(":");
+                if (s[0].equals("holes") || s[0].equals("ones")) {
+                    holes(town, place, s.length > 1 ? Integer.parseInt(s[1]) : 60, s[0].equals("ones"));
+                    continue;
+                }
                 for (int k = 0; k < (s.length > 1 ? Integer.parseInt(s[1]) : 1); k++) go(town, place, s[0]);
             }
         }
@@ -165,6 +173,56 @@ final class LookBench {
         c.open();
         for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) if (c.at(x, y, z).solid()) c.remove(x, y, z, 0, 0, 0, false);
         c.close();
+    }
+
+    /**
+     * So many holes, each for itself, from one block to a crater of ten and half of them with a second one beside it a moment later, at open places all over: for each a digest of what left its place, whatever the
+     * order, and at the end what they cost; {@code ones}: of one block each, and nothing comes of most. {@code -Dwhy=<n>}: only that one, and why what fell. By it a look made shorter is compared with one that goes on.
+     */
+    private static void holes(Dense town, Place place, int many, boolean ones) {
+        int why = Integer.getInteger("why", -1);
+        double[] wide = {0, 1.2, 2.3, 3.4, 5.2, 4.3, 6.3, 8.2, 3.4, 10.2};
+        double all = 0, longest = 0;
+        int nothing = 0, far = Math.min(50, town.w / 2 - 14);
+        for (int k = 0; k < many; k++) {
+            if (why >= 0 && why != k) continue;
+            double r0 = ones ? 0 : wide[k % 10];
+            SplittableRandom r = new SplittableRandom(k * 7919L + 5);
+            int x, y, z;
+            do {
+                x = place.x + r.nextInt(-far, far);
+                y = r.nextInt(1, 75);
+                z = place.z + r.nextInt(-far, far);
+            } while (!town.at(x, y, z).solid() || town.at(x, y - 1, z).solid() && town.at(x + 1, y, z).solid() && town.at(x, y + 1, z).solid());
+            Collapse c = new Collapse(town, x, y, z, 48, 3000, Integer.getInteger("seed", 7));
+            if (why == k) c.why = System.out::println;
+            ball(c, town, x, y, z, r0);
+            double worst = 0, sum = 0;
+            int took = c.count;
+            for (int tick = 0; tick < 400 && (tick <= 7 || c.active()); tick++) {
+                if (tick == 7 && !ones && k % 10 > 4) {
+                    int was = c.count;
+                    ball(c, town, x + r.nextInt(-9, 10), y + r.nextInt(-4, 5), z + r.nextInt(-9, 10), 3.4);
+                    took += c.count - was;
+                }
+                long t = System.nanoTime();
+                for (int s = 0; s < 3; s++) c.step();
+                double ms = (System.nanoTime() - t) / 1e6;
+                sum += ms;
+                worst = Math.max(worst, ms);
+                c.taken();
+            }
+            long digest = 0;
+            for (int b = 0; b < c.count; b++) digest += Town.key(c.fromX[b], c.fromY[b], c.fromZ[b]) * 0x9E3779B97F4A7C15L >>> 7;
+            System.out.printf("hole %3d of %4.1f at %d %d %d: took %4d, %4d more went, digest %x; %.1f ms, longest %.1f%n", k, r0, x, y, z, took, c.count - took, digest, sum, worst);
+            c.free();
+            // the first ones are the compiler's
+            if (k < 15) continue;
+            all += sum;
+            longest = Math.max(longest, worst);
+            if (c.count == took) nothing++;
+        }
+        System.out.printf("%s: %.1f ms a hole, longest tick %.1f, nothing more went of %d%n", place, all / Math.max(1, many - 15), longest, nothing);
     }
 
     /** What left, lies and went to bits since the last {@link Collapse#taken}, added to what was before. */

@@ -71,7 +71,8 @@ bool apart(ivec3 q) {
 }
 // Whether nothing passes the low face of q along AX.
 bool shut(ivec3 q) { return openAt(q) <= 0. || q[AX] == 0 && apart(q - E) || q[AX] == 16 && apart(q); }
-uvec4 pack(vec4 a, vec4 b) { return uvec4(packHalf2x16(a.xy), packHalf2x16(a.zw), packHalf2x16(b.xy), packHalf2x16(b.zw)); }
+// Fast air takes what six cells hold over a face: more than a half float says, and infinity less infinity is no number. Both cells beside the face read the same, so what does not go stays.
+uvec4 pack(vec4 a, vec4 b) { a = most(a); b = most(b); return uvec4(packHalf2x16(a.xy), packHalf2x16(a.zw), packHalf2x16(b.xy), packHalf2x16(b.zw)); }
 vec4 half0(uvec4 v) { return vec4(unpackHalf2x16(v.x), unpackHalf2x16(v.y)); }
 vec4 half1(uvec4 v) { return vec4(unpackHalf2x16(v.z), unpackHalf2x16(v.w)); }
 struct Cell { vec4 r0, r1; float m; };      // matter by the cell's air
@@ -128,6 +129,26 @@ vec4 lean(vec4 r, vec4 a, vec4 b) {
     vec4 x = r - a, y = b - r, z = x + y;
     return mix(vec4(0), 2. * x * y / (z + vec4(equal(z, vec4(0)))), greaterThan(x * y, vec4(0)));
 }
+// The finer brick that holds cell q of this brick or of a neighbour, -1 where none does.
+int finer(inout ivec3 q, vec3 r) { int b = bi; if (!find(b, q)) return -1; q *= ivec3(r); ivec3 o = q >> 4; q &= 15; return br[b].child[o.x + 2 * o.y + 4 * o.z]; }
+int edgeAt(int b, int side, ivec3 q) { return (b * 2 + side) * 256 + q[(AX + 1) % 3] + 16 * q[(AX + 2) % 3]; }
+// Whether the rows through cell q of brick b were taken in this pass.
+bool rowAwake(int b, ivec3 q) { uvec2 m = live[b].awake; q[AX] = 0; ivec3 e = E * 4; bool r = false; for (int n = 0; n < 4; n++) r = r || bitOf(m, blockOf(q + n * e)); return r; }
+// What the finer brick's side gives the coarser cell beside it, which takes as many of its rows as it is wider: r.
+void given(int kid, int side, ivec3 q, vec3 r, out vec4 f0, out vec4 f1) {
+    f0 = f1 = vec4(0); int i1 = (AX + 1) % 3, i2 = (AX + 2) % 3;
+    for (int x = 0; x < int(r[i1]); x++) for (int y = 0; y < int(r[i2]); y++) {
+        ivec3 g = q; g[i1] += x; g[i2] += y; if (!rowAwake(kid, g)) continue; uvec4 e = edge[edgeAt(kid, side, g)];
+        f0 += half0(e); f1 += half1(e);
+    }
+    float v = 1. / (r.x * r.y * r.z); f0 *= v; f1 *= v;
+}
+bool beside = false;                        // finer cells may stand in this row
+// Whether the next cell after i is theirs, and they held what goes over to i to six of their cells.
+bool held(int i, int st) {
+    ivec3 near = cellOf(i), from = cellOf(i + st); vec3 r = RAT[br[bi].org.w - 1];
+    return finer(near, r) < 0 && finer(from, r) >= 0 && abs(uAt(cellOf(max(i, i + st)))[AX]) * k[AX] * r[AX] > 6.;
+}
 // What crosses the low face of cell i, open, when d cells of air do.
 void flux(int i, float d, out vec4 f0, out vec4 f1) {
     f0 = vec4(0); f1 = vec4(0); float left = abs(d); if (left <= 1e-5) return;
@@ -148,6 +169,18 @@ void flux(int i, float d, out vec4 f0, out vec4 f1) {
     }
     if (d < 0.) { f0 = -f0; f1 = -f1; }
 }
+// The same where the way comes out of finer cells: these give what they gave, and no more. A step that has too few parts holds matter to six cells of its own level (d), and the coarser cells beside finer ones
+// let go of what those had not brought: a twentieth of a great burst's soot was made so.
+void bounded(int i, float d, inout vec4 f0, inout vec4 f1) {
+    int st = d > 0. ? -1 : 1, n = d > 0. ? i - 1 : i; float left = abs(d); vec4 h0 = vec4(0), h1 = vec4(0), g0, g1;
+    for (; n + st >= -beyond && n + st <= 15 + beyond; n += st) {
+        int at = (n + H) * 16 + row, past = at + 16 * st; left -= abs(M[at]); if (left <= 1e-5 || M[d > 0. ? at : past] < 0.) return;      // it ends here or at a wall
+        h0 += half0(R[at]); h1 += half1(R[at]); if (held(n, st)) break;             // all of this cell went over
+    }
+    if (n + st < -beyond || n + st > 15 + beyond) return;
+    vec3 r = RAT[br[bi].org.w - 1]; ivec3 q = cellOf(n + st); int kid = finer(q, r); given(kid, d > 0. ? 1 : 0, q, r, g0, g1); float s = sign(d); h0 += vec4(max(s * g0.xyz, 0.), 0); h1 += max(s * g1, 0.);
+    f0.xyz = s * min(s * f0.xyz, h0.xyz); f1 = s * min(s * f1, h1); float heat = s * f0.w - h0.w; if (abs(heat) > abs(g0.w)) f0.w = s * h0.w + g0.w;
+}
 #ifdef SLOW
 // What eddies too small for the cells carry over the low face of cell i, from the fuller air to the emptier, as far as the lowest air is mixed (some 1.2 km by day, est.). In proportion to the time, so a cloud widens alike however rarely it is asked; never more than a quarter of a cell;
 // d: how many cells of air, or of what falls, go over it already.
@@ -157,11 +190,6 @@ void mixed(int i, float d, float over, inout vec4 f0, inout vec4 f1) {
     f0.xyz += s * (a.r0.xyz / w.x - b.r0.xyz / w.y); f1 += s * (a.r1 / w.x - b.r1 / w.y);
 }
 #endif
-// The finer brick that holds cell q of this brick or of a neighbour, -1 where none does.
-int finer(inout ivec3 q, vec3 r) { int b = bi; if (!find(b, q)) return -1; q *= ivec3(r); ivec3 o = q >> 4; q &= 15; return br[b].child[o.x + 2 * o.y + 4 * o.z]; }
-int edgeAt(int b, int side, ivec3 q) { return (b * 2 + side) * 256 + q[(AX + 1) % 3] + 16 * q[(AX + 2) % 3]; }
-// Whether the rows through cell q of brick b were taken in this pass.
-bool rowAwake(int b, ivec3 q) { uvec2 m = live[b].awake; q[AX] = 0; ivec3 e = E * 4; bool r = false; for (int n = 0; n < 4; n++) r = r || bitOf(m, blockOf(q + n * e)); return r; }
 vec4 grain(vec4 x, int more, ivec3 c) { return grain(x, uvec3(br[bi].org.xyz * 16 + c + 40000) + uvec3(SEED, SEED * 7, AX + more)); }
 // What faint smoke gives over a face in a step is less than the least a half float tells apart (2^-24): rounded plainly it was nothing or twice as much, so in wide cells a small fire's dust stood still, its soot ran ahead, and what a level gave the next was lost.
 // Such a number is rounded by chance, one chance for a whole row of cells and a step: so both bricks beside a face have the same, and a cell never gives more over its two faces than it holds, for the two are rounded the same way along the row.
@@ -199,6 +227,7 @@ void main() {
     beyond = clamp(int(ceil(float(far_) * .00115 + (AX == 1 ? fall.y : 0.))) + 1, 2, H);
     int sd = AX == 0 ? 1 : AX == 1 ? 3 : 9, n0 = br[bi].nb[13 - sd], n1 = br[bi].nb[13 + sd]; bool here = crossed(bi), below = n0 >= 0 && crossed(n0), above = n1 >= 0 && crossed(n1), tangled = here || i == 0 && below || i == 16 && above;
     if (here || below || above) beyond = H;
+    beside = L > 0 && (br[bi].kids > 0 || n0 >= 0 && br[n0].kids > 0 || n1 >= 0 && br[n1].kids > 0);
     if (id < 32 * beyond) { int own = row, n = id >> 4; row = id & 15; ivec3 was = at0; at0[i1] = (tile & 3) * 4 + (row & 3); at0[i2] = (tile >> 2) * 4 + (row >> 2);
         n = n < beyond ? -1 - n : 16 + n - beyond; ivec3 h = cellOf(n); int nb = br[bi].nb[13 + (n < 0 ? -1 : 1) * (AX == 0 ? 1 : AX == 1 ? 3 : 9)]; Cell x;
         if (nb >= 0) { h[AX] &= 15; x = ownAt(nb, br[nb].base.xyz + 1 + h, false); } else x = overAt(h); keep(n, x); if (AX == 1) falling(x); row = own; at0 = was; }
@@ -218,11 +247,7 @@ void main() {
         if (a >= 0 && b < 0) { kid = a; side = 1; q = low; } else if (b >= 0 && a < 0) { kid = b; side = 0; q = high; }
     }
     if (kid >= 0) {
-        for (int x = 0; x < int(r[i1]); x++) for (int y = 0; y < int(r[i2]); y++) {
-            ivec3 g = q; g[i1] += x; g[i2] += y; if (!rowAwake(kid, g)) continue; uvec4 e = edge[edgeAt(kid, side, g)];
-            f0 += half0(e); f1 += half1(e);
-        }
-        float v = 1. / (r.x * r.y * r.z); f0 *= v; f1 *= v;
+        given(kid, side, q, r, f0, f1);
     } else if (!(i < 16 ? get(i).m < 0. : shut(c))) {
         flux(i, d, f0, f1);
         if (falls != 0u) {                                  // coarse dust and grains take their share of the colour down
@@ -243,6 +268,7 @@ void main() {
             }
             f1.zw = colour;
         }
+        if (beside) bounded(i, d, f0, f1);
 #ifdef SLOW
         if (MIX[L] > 0.) mixed(i, max(abs(d), max(abs(df.x), abs(df.y))), CELL[L][AX], f0, f1);
 #endif

@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "ua.zentix.destruction.client.sodium",
+  "plugin": "ua.zentix.destruction.client.SodiumHooks",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "SectionsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

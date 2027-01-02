@@ -224,6 +224,7 @@ public final class NuclearEvents extends SavedData {
      * stay as they were.
      */
     private int lateFrom = 1;
+    private int tellFrom = 1;
 
     public static NuclearEvents get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(new Factory<>(NuclearEvents::new, NuclearEvents::load, null), NAME);
@@ -245,6 +246,11 @@ public final class NuclearEvents extends SavedData {
         for (Detonation d : detonations) last = Math.max(last, d.id());
         for (Detonation d : past) last = Math.max(last, d.id());
         return last;
+    }
+
+    /** First detonation number players' far pictures are told of when they come later ({@code world/FarTold}): of older ones nobody knows who was told. */
+    public int tellFrom() {
+        return tellFrom;
     }
 
     /** First detonation number that reaches bodies loaded later ({@link #lateFrom}). */
@@ -755,6 +761,7 @@ public final class NuclearEvents extends SavedData {
         e.nextId = Math.max(1, tag.getInt("next_id"));
         for (int id : tag.getIntArray("spared")) e.spared.add(id);
         e.lateFrom = tag.contains("late_from") ? tag.getInt("late_from") : e.nextId;
+        e.tellFrom = tag.contains("tell_from") ? tag.getInt("tell_from") : e.nextId;
         Detonation.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("detonations")).resultOrPartial(Incoming.LOG::error).ifPresent(e.detonations::addAll);
         if (tag.contains("past")) Detonation.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("past")).resultOrPartial(Incoming.LOG::error).ifPresent(e.past::addAll);
         // saved before ground fields: none (fallout of detonations forgotten then had already ended)
@@ -784,6 +791,7 @@ public final class NuclearEvents extends SavedData {
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putInt("next_id", nextId);
         tag.putInt("late_from", lateFrom);
+        tag.putInt("tell_from", tellFrom);
         tag.putIntArray("spared", spared.toIntArray());
         Detonation.CODEC.listOf().encodeStart(NbtOps.INSTANCE, detonations).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("detonations", t));
         Detonation.CODEC.listOf().encodeStart(NbtOps.INSTANCE, past).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("past", t));

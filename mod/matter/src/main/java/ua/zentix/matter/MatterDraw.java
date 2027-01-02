@@ -150,7 +150,7 @@ final class MatterDraw {
             MatterPicture.View view = new MatterPicture.View((float) (eye.x - matter.originX), (float) eye.y, (float) (eye.z - matter.originZ), rays.get(new float[16]), before, a.angle(b),
                     new float[]{light[0] * 1.6f, light[1] * 1.6f, light[2] * 1.6f}, sky.sky(), new float[]{.62f, .5f, .37f}, sky.air(), sky.haze(), sky.round(), in.outside, f.fog(), moved, in.frame++ & 1023);
             int world = f.shine() == null ? f.distance() : f.shine().behind();
-            e.picture.draw(view, new MatterPicture.Behind(world, f.glass(), f.glass() == 0 ? 0 : f.distance(), 0, open, f.among(), f.places(), f.shine()), screen);
+            e.edge(f.edge()); e.picture.draw(view, new MatterPicture.Behind(world, f.glass(), f.glass() == 0 ? 0 : f.distance(), 0, open, f.among(), f.places(), f.shine()), screen);
             in.was.set(f.camera()); in.wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
             MatterGl.mark(null); MatterLay.lay(screen, matter.shown, width, height); MatterGl.mark("lay");
@@ -250,7 +250,8 @@ final class MatterDraw {
 
     /** The state of the matter in the log: enough to tell from a player's log alone whether smoke that is missing was lost, or is there and not drawn. */
     private void tell(MatterEngine e, Matter.Frame f, MatterPicture.View v, MatterPicture.Screen screen) {
-        if (e.fault != null) { Matter.LOG.warn("{}, bricks {} {}; {}", e.fault, e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.where(matter.originX, matter.originZ, matter.around.tells())); e.fault = null; }
+        if (e.fault != null) { Matter.LOG.warn("{}, bricks {} {}; {}", e.fault, e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.where(matter.originX, matter.originZ, false)); e.fault = null; }
+        String cell = e.named(matter.originX, matter.originZ); if (cell != null && !cell.isEmpty()) Matter.LOG.warn("[matter] RUNAWAY, the fastest {}", cell);
         if (!f.own() || matter.past()) return;
         String line = sight == null ? null : sight.tell(e); if (line != null) Matter.LOG.info(line);
         long now = System.nanoTime();

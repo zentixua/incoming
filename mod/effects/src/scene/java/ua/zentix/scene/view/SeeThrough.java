@@ -68,7 +68,7 @@ public final class SeeThrough {
     private static final int PROBE = 4;
     private static int probe;
     private static final int[] VIEWPORT = new int[4];
-    /** Read framebuffer with the world's depth or colour attached for the copies. */
+    /** Read framebuffer with the world's colour attached for the copies. */
     private static int source = -1;
     /** The layer drew in the last primary frame: copy for this one. */
     private static boolean wanted;
@@ -79,8 +79,6 @@ public final class SeeThrough {
     private static boolean broken;
     /** A copy was (re)made at a new size or format this stage: its first blit is checked for GL errors (the only sync). */
     private static boolean fresh;
-    /** The world depth's internal format, and the texture and size it was read for. */
-    private static int worldFormat, formatOf = -1, formatWidth, formatHeight;
     private static final float[] CLEAR = new float[4];
     private static final java.nio.ByteBuffer MASK = org.lwjgl.BufferUtils.createByteBuffer(16);
 
@@ -123,13 +121,13 @@ public final class SeeThrough {
         try {
             if (fabulous) {
                 if (first) return;
-                if (!copyDepth(OPAQUE, world, w, h)) return;
+                if (!copyDepth(main)) return;
                 RenderTarget t = translucent();
                 if (t == null || t.getColorTextureId() <= 0 || !surfaces(t.getColorTextureId(), -1, w, h, 2f, SURFACES, false)) return;
                 mode = Mode.FABULOUS;
                 captured = check("Fabulous depth copy");
             } else if (first) {
-                if (!copyDepth(OPAQUE, world, w, h) || !copyColour(BEFORE, colour, w, h)) return;
+                if (!copyDepth(main) || !copyColour(BEFORE, colour, w, h)) return;
                 // alpha 0 under translucent terrain: its blending leaves the coverage there (vanilla and Sodium keep alpha
                 // writes on; the alpha of the world frame is not read by anyone before the layer)
                 uncovered(main.frameBufferId);
@@ -167,7 +165,7 @@ public final class SeeThrough {
                 boolean drawn = CLOUDS.seen(); CLOUDS.begin();
                 if (!drawn) return;
                 // with panes on screen the opaque world is known already, and so is what they hide
-                if (!captured && !copyDepth(OPAQUE, world, w, h) || !copyColour(BEFORE, colour, w, h)) return;
+                if (!captured && !copyDepth(main) || !copyColour(BEFORE, colour, w, h)) return;
                 uncovered(main.frameBufferId);
                 clouding = check("copy before the clouds");
             } else {
@@ -204,26 +202,12 @@ public final class SeeThrough {
         return error == GL11.GL_NO_ERROR || fail(what + " failed, GL error 0x" + Integer.toHexString(error));
     }
 
-    /** The world's depth into {@code to} (its own format; recreated at a new size or format). */
-    private static boolean copyDepth(FrameCopy to, int world, int w, int h) {
-        int format = format(world, w, h);
-        if (!ensure(to, format, w, h)) return fail("depth copy framebuffer incomplete, format 0x" + Integer.toHexString(format));
-        blit(world, GL30.GL_DEPTH_ATTACHMENT, to.fbo, w, h, GL11.GL_DEPTH_BUFFER_BIT);
+    /** The world's depth into {@link #OPAQUE} (its own format; recreated at a new size or format). */
+    static boolean copyDepth(RenderTarget main) {
+        int format = FrameCopy.format(main.getDepthTextureId());
+        if (!ensure(OPAQUE, format, main.width, main.height)) return fail("depth copy framebuffer incomplete, format 0x" + Integer.toHexString(format));
+        OPAQUE.depth(main.frameBufferId);
         return true;
-    }
-
-    /** The world depth's internal format, queried only for a new texture or size (the bound texture is restored). */
-    private static int format(int world, int w, int h) {
-        if (world != formatOf || w != formatWidth || h != formatHeight) {
-            int bound = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            GlStateManager._bindTexture(world);
-            worldFormat = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL30.GL_TEXTURE_INTERNAL_FORMAT);
-            GlStateManager._bindTexture(bound);
-            formatOf = world;
-            formatWidth = w;
-            formatHeight = h;
-        }
-        return worldFormat;
     }
 
     /**
@@ -282,7 +266,7 @@ public final class SeeThrough {
     /** The frame's colour into {@code to}. */
     private static boolean copyColour(FrameCopy to, int colour, int w, int h) {
         if (!ensure(to, GL11.GL_RGBA8, w, h)) return fail("colour copy framebuffer incomplete");
-        blit(colour, GL30.GL_COLOR_ATTACHMENT0, to.fbo, w, h, GL11.GL_COLOR_BUFFER_BIT);
+        blit(colour, to.fbo, w, h);
         return true;
     }
 
@@ -294,7 +278,7 @@ public final class SeeThrough {
         return copy.make(format, w, h);
     }
 
-    private static void blit(int texture, int attachment, int to, int w, int h, int bits) {
+    private static void blit(int texture, int to, int w, int h) {
         if (source < 0) {
             source = GlStateManager.glGenFramebuffers();
             // read-only framebuffer: no draw buffer, or it is incomplete without a colour attachment (GL 3.3)
@@ -302,11 +286,11 @@ public final class SeeThrough {
             GL11.glDrawBuffer(GL11.GL_NONE);
         }
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source);
-        GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, attachment, GL11.GL_TEXTURE_2D, texture, 0);
-        GL11.glReadBuffer(attachment == GL30.GL_COLOR_ATTACHMENT0 ? GL30.GL_COLOR_ATTACHMENT0 : GL11.GL_NONE);
+        GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, texture, 0);
+        GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, to);
-        GL30.glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, bits, GL11.GL_NEAREST);
-        GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, attachment, GL11.GL_TEXTURE_2D, 0, 0);
+        GL30.glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
+        GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, 0, 0);
         GL11.glReadBuffer(GL11.GL_NONE);
     }
 

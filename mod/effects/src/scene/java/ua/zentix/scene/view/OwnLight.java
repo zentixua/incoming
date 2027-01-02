@@ -56,12 +56,9 @@ public final class OwnLight {
 
     /** The view's depth now into {@code to}; the view is bound to be drawn into again. */
     private static void depth(FxViews.Surface s, FrameCopy to) {
-        GlStateManager._bindTexture(s.depth());
-        int format = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_INTERNAL_FORMAT);
+        int format = FrameCopy.format(s.depth());
         if (!to.fits(format, s.width(), s.height())) to.make(format, s.width(), s.height());
-        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, s.framebuffer());
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, to.fbo);
-        GlStateManager._glBlitFrameBuffer(0, 0, to.width, to.height, 0, 0, to.width, to.height, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
+        to.depth(s.framebuffer());
         s.bind();
     }
 

@@ -15,6 +15,8 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 - The outcome must not depend on the step (0.1 to 1.2 s give the same house) nor on hash order: cells are kept in a linked map, chance comes from place and seed.
 - Smoke in rooms is two layers per room (`Rooms`), not a simulation: air at the edge of a roof is out of doors, else the smoke of a house gathers under its eaves
   and never fills the room. The client's volume shows the smoke; both must agree on the height of the layer.
+  What it lights and bursts goes by the distance as well: the gas is as hot as the room only within 12 m of a flame, which is most of a house; further on the walls take its heat (`Room.reaches`), or a wooden stair well or a long
+  passage lights from end to end in one step. Soot, the layer and harm know no distance: cooled smoke is smoke.
   Harm asks for the smoke at a point (`Fires.smoke`): the eyes of one who stands and of one who crouches are in the same block, and the edge of the layer hangs between them.
 - A step is cut into parts (`begin`, then `work` until true), so that it can be stopped; how it is cut never shows. Only cells something happens to are looked at (`active`): a cold ruin
   is free. What a flame reaches is kept as cells and looked over every 3 s. Never add a scan of the world to every step.
@@ -38,7 +40,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 - A puff (`Fire.puff`, a wind charge) ends flames below .6 of full strength and leaves the rest and poured fuel: a fire just lit can be blown out, a wall on fire cannot.
 - Whether a fire lights others is asked once for each `by` (`Told.spreads`, `Consequences.spreads`): one that may not burns where it was lit and dies.
 - Every cell carries `by`, the caller's number for who is behind it, from block to block. `Cell.Saved` is all a save needs. A block that is no longer what the cell says drops its cell.
-- A hall over 6000 places of air counts as open: no smoke layer anywhere in it.
+- A hall has no size at which its smoke goes: past 16,000 places of air each one more is open by a part of a face, at 25,600 nothing is left and it is no longer looked through (`Indoors`, one law with a blast's gases; `aGreaterHallHasThinnerSmokeUntilThereIsNone`). Its roof is looked for 64 blocks up (`Roofs`), and past 40 its height opens it the same way (`aHigherHallHasThinnerSmokeUntilThereIsNone`): a hall higher than that is out of doors. `Place.top` ends the look at once where nothing stands above.
 - `glow` carries fire over a gap; blocks lose warmth all the time, which is what makes a distance safe. Raise `GLOW` and whole villages burn.
 - A trunk is told from a post by leaves over it (`grows`): only what grows burns by the dampness of the place.
 

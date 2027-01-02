@@ -46,6 +46,8 @@ layer call the same three stages; only the player's own view captures.
   replaced (`OpenAir.changed`) is reread nearest first; an engine handing a new layer each read (`OpenAir.engineCopies`)
   latches to rotation, one INFO line. While a wall breaks the engine's light is not of the picture's moment: the fourth channel (`OpenAir.late`, for a second) stands in for it, read by the nuclear ball's light. Passes of one picture share it (`OpenAir.picture`: the world's stage, not the frame's
   event, which a replay's export lacks; per view).
+- Another mod (Almighty's web pages) turns the main target's stencil on in mid-game: the depth comes anew in another format at the same size and under the same name, and a driver copies depth only between equal formats, in
+  silence. So depth is copied by `FrameCopy.depth` alone: the format is asked at every copy (`FrameCopy.format`), the copy is emptied first, never an older frame's. Check: sandbox `target again`, smoke, `target stencil`, another view.
 - Known limits: smoke between two panes takes both tints; a vanilla
   particle drawn in front of a pane takes its tint; relight behind a pane is inferred from the composited frame (exact
   alone, 0.30 vs 0.22 under dust or rain); two coplanar panes mix over half a half-res pixel; an opaque

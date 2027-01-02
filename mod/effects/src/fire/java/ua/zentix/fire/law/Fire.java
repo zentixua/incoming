@@ -459,7 +459,11 @@ public final class Fire {
             }
             case ROOMS -> {
                 // one room at a time
-                while (next < count) if (rooms.beside(this, burning.get(next++), sinceSlow)) return false;
+                while (next < count) {
+                    boolean any = rooms.beside(this, burning.get(next), sinceSlow);
+                    if (!rooms.reads()) next++;
+                    if (any) return false;
+                }
                 if (!rooms.end()) return false;
                 together = new Long2ObjectLinkedOpenHashMap<>();
                 start(Work.GATHER);
@@ -782,7 +786,7 @@ public final class Fire {
             q = in + c.warmth;
             Rooms.Room r = c.gas > .42 ? lights(c) : null;
             if (r != null) {
-                q += (r.lights() - .42) * 1.1;
+                q += (gasHeat - .42) * 1.1;
                 if (in == 0) c.by = r.by();
             }
         }
@@ -819,19 +823,32 @@ public final class Fire {
     private double gas(Cell c) {
         if (!rooms.any()) return 0;
         double hot = 0;
+        Rooms.Room last = null;
         for (int[] s : SIDES) {
             Rooms.Room r = rooms.gas(Place.key(c.x + s[0], c.y + s[1], c.z + s[2]));
-            if (r != null) hot = Math.max(hot, r.heat());
+            // most have one room at all their sides
+            if (r == null || r == last) continue;
+            last = r;
+            if (r.heat() > hot) hot = Math.max(hot, r.heat() * r.reaches(c.x, c.y, c.z));
         }
         return hot;
     }
 
+    /** The heat of the gas {@link #lights} found, at the block it was asked for. */
+    private double gasHeat;
+
     /** The room at its sides whose gas lights it the soonest; null: none is hot enough by fires that may spread. */
     private Rooms.@Nullable Room lights(Cell c) {
-        Rooms.Room most = null;
+        Rooms.Room most = null, last = null;
+        gasHeat = .42;
         for (int[] s : SIDES) {
             Rooms.Room r = rooms.gas(Place.key(c.x + s[0], c.y + s[1], c.z + s[2]));
-            if (r != null && r.lights() > (most == null ? .42 : most.lights())) most = r;
+            if (r == null || r == last) continue;
+            last = r;
+            double heat = r.lights() <= gasHeat ? 0 : r.lights() * r.reaches(c.x, c.y, c.z);
+            if (heat <= gasHeat) continue;
+            most = r;
+            gasHeat = heat;
         }
         return most;
     }

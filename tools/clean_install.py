@@ -5,7 +5,8 @@ Server: python3 tools/clean_install.py mod/build/libs/incoming-<version>.jar
 Server + client: the same command with --client, in the cloud (software rendering only).
 With the mods of the world's explosions and fires: --beside <jar> <jar>, then two clients, and what the two mods change
 is done before them. The last of them carries the libraries one version newer than Incoming's: the loader must take
-those for all. --world-of <released jar>: the world is first made and struck with that Incoming alone.
+those for all. --sodium, with --client: the client has the Sodium the mod is made for beside it, and none of our hooks into
+it may be refused. --world-of <released jar>: the world is first made and struck with that Incoming alone.
 All files and logs are retained under mod/run/clean-install-*. No launcher instance is read.
 """
 import argparse
@@ -171,6 +172,23 @@ class Server:
             raise RuntimeError("Production server failed during shutdown")
 
 
+def pinned_sodium(work, version):
+    """The Sodium of gradle.properties, as the build takes it."""
+    jar = work / f"sodium-{version}.jar"
+    with urlopen(f"https://api.modrinth.com/maven/maven/modrinth/sodium/{version}/sodium-{version}.jar", timeout=60) as got:
+        jar.write_bytes(got.read())
+    return jar
+
+
+def hooks_are_on(log):
+    """Hooks that do not fit turn themselves off with one line (base/api/Hooks): from the built jar that would take the ruins built ahead from everybody."""
+    text = log.read_text(errors="replace")
+    if not re.search(r"\bsodium\b", text, re.IGNORECASE):
+        raise RuntimeError(f"No Sodium in the client; see {log}")
+    if off := re.search(r".*is not one these hooks were made for.*", text):
+        raise RuntimeError(f"Our hooks are off with the Sodium they are made for: {off[0]}")
+
+
 def start_client(work, name, jars, port, neo, java, server="127.0.0.1"):
     """PortableMC installs the production loader and libraries; it adds no test mods or dev classpath."""
     client = work / name
@@ -211,7 +229,9 @@ def two_mods(server, clients):
     server.until("entity Two", "Two is here", 10)
 
 
-def smoke(jar, client=False, beside=(), world_of=None):
+def smoke(jar, client=False, beside=(), world_of=None, sodium=False):
+    if sodium and not client:
+        raise ValueError("--sodium is a check of the client: add --client")
     if client and not software():
         raise ValueError("Client smoke runs only in the cloud with LIBGL_ALWAYS_SOFTWARE=true")
     props = properties()
@@ -255,11 +275,15 @@ def smoke(jar, client=False, beside=(), world_of=None):
             server.until("block 23 -56 23 minecraft:air", "its struck house is as it was", 10)
             print("Old world: opened", flush=True)
         if client:
+            theirs = [*jars, pinned_sodium(work, props["sodium_version"])] if sodium else jars
             for name in ("One", "Two") if beside else ("SmokeTest",):
                 print(f"Preparing and starting the clean production client {name}", flush=True)
-                clients.append(start_client(work, name, jars, port, neo, java))
+                clients.append(start_client(work, name, theirs, port, neo, java))
                 server.wait(rf"{name} joined the game", 600, clients[-1])
-            print("Clean production client: joined the clean server without optional mods", flush=True)
+            print("Clean production client: joined the clean server " + ("with Sodium" if sodium else "without optional mods"), flush=True)
+            if sodium:
+                hooks_are_on(work / "SmokeTest" / "logs/latest.log" if not beside else work / "One" / "logs/latest.log")
+                print("Hooks into Sodium: none refused", flush=True)
             if beside:
                 two_mods(server, clients)
                 print("The world's explosions and fires: PASS before two clients", flush=True)
@@ -279,5 +303,6 @@ if __name__ == "__main__":
     parser.add_argument("--client", action="store_true")
     parser.add_argument("--beside", type=Path, nargs="+", default=[])
     parser.add_argument("--world-of", type=Path)
+    parser.add_argument("--sodium", action="store_true")
     args = parser.parse_args()
-    smoke(args.jar.resolve(), args.client, [jar.resolve() for jar in args.beside], args.world_of and args.world_of.resolve())
+    smoke(args.jar.resolve(), args.client, [jar.resolve() for jar in args.beside], args.world_of and args.world_of.resolve(), args.sodium)

@@ -17,8 +17,16 @@ lab walls house place=house size=5 rock=1 coarse=64 eye=50 end=1.5 limit=0 keeps
 lab walls later place=house size=5 rock=1 end=10 wave=0 grow=.5:16 limit=0 keeps=.97          # cells that grow while a shut house holds smoke (16 % without)
 lab walls opened size=15 rock=2 end=3 tnt=1 coarse=64 opens=.5:1 limit=.01             # a hole of a block comes in the roof over the burst: the rest of the roof still holds
 lab walls full place=house size=5 rock=1 end=1 coarse=64 eye=50 crowd=200 slots=48 keeps=.97   # no brick is left: the smoke of a shut house waits inside
+lab walls nook rock=24 size=1 tnt=5000 eye=60 opens=.25:40 end=.6 most=800 miss=.02     # 96 t in a nook of a block, the rock opens later: no smoke is lost, the air is a burst's (340 m/s, and .1 %; 15 700, and two thirds lost, when it did not wait)
+lab walls nook-wide rock=24 size=3 tnt=5000 eye=60 opens=.25:40 end=.6 most=800 miss=.02     # and of three (cells without a number when it did not wait)
+lab walls nook-shut rock=30 size=3 tnt=5000 eye=60 end=2 most=800 miss=.02     # the rock never opens: what fits comes after 1.5 s, the rest never
+lab walls blown rock=6 size=5 tnt=5000 eye=60 blown=.1:16 last=1 end=.3 most=1000 miss=.01     # the rock round 96 t goes at once and the coarse cells hear of it last: no soot is made (26 % in a step, in air of 50 000 m/s)
+LAB_OPTS=-Dmatter.rare=true lab walls blown-rare rock=6 size=5 tnt=5000 eye=60 blown=.1:16 end=.5 most=1000 miss=.005     # the same told at once, in the long steps of a busy card (2.5 %, 103 000 m/s)
 lab swept swept                         # what lies on a street once: a blast in a shut yard leaves it there, a second one finds the rest, a joiner told newest first sees no more of it
 LAB_OPTS=-Dmatter.rare=true lab mushroom city kt=15 hob=592 dist=490 stand=50 azimuth=0 quarter=-160:336:320:20:7 hearths=40 shots=99 end=2.8 tally=1.9:2.8 small=52 wide=6 parts=14     # a burst over a burning town: few small cells, and they do not cut the step for all (23 parts a second without)
+lab walls breaths rock=4 size=5 hole=1 coarse=2 eye=100 fire=130e6 radius=16 soot=1.6e-7 end=4 most=60     # a great fire behind a hole of a block: its breaths share the way out (290 m/s when each had it alone)
+lab walls stored place=house rock=1 size=5 coarse=2 eye=100 fire=2600e6 radius=16 soot=2e-8 opens=3:2 end=4.2 most=130     # a room opens after the heat of a minute's fire in it (206 m/s when its air had no hottest)
+lab walls wide-cave rock=4 size=40 hole=3 tnt=500 coarse=2 eye=100 end=1 most=300     # 10 t in a cave 40 m wide with a hole of three: the gas comes out at its own pace (4500 m/s when the cave was taken for the field)
 lab unheard unheard                     # walls fall, and the coarse bricks hear of it after the fine ones: the air is as fast as with all told at once (1.5 times at most; 9 times without its law)
 lab raid ground end=5.5 mixed=600 hearths=6 watts=3e5 every=0 side=60 near=60 wind=5 windz=4 angle=.08 late=1 chunky=1 cx=-120 cz=880 seed=3 relief=40 city=60    # fires in a hilly town, half of the bricks still guessed: no smoke is made (17 % without one openness for a face)
 lab raid unread end=6.5 mixed=100 hearths=5 watts=3e5 every=0 side=60 near=60 wind=6 windz=5 angle=.12 late=1 chunky=1 cx=-90 cz=930 seed=6 relief=60 city=90 slots=300 most=30    # the same, read within ten seconds: the air stays as fast as over known ground (25 m/s; 41 without, and 67 later)
@@ -46,6 +54,7 @@ lab even even end=1                     # an even wind stays even across every e
 lab mirror mirror                       # a town in the wind and its mirror image (.07 of the fastest air apart)
 lab hour hour minutes=0 haze=20 dt=8 finest=5   # an evening's haze leaves the air and the store in ten quiet minutes, and the account of all matter closes (1 %)
 lab calm calm                           # lumps of a great cloud at rest smooth by their law (.0002 off)
+lab within within                       # the eye in a fireball and dense dust, or right before its face: all rays tell one veil (dots 30 of 255 darker, or 6 % of the picture, when a ray's first sample counted whole before the face)
 lab sunny sunny                         # the sun in the zenith is on all of a cloud's upper half (.8 of the top's light at least)
 lab brink brink                         # no line in smoke before the edge of the drawn land (steps by .2 of 255, 1.6 where rays are not joined over it)
 lab rim rim                             # the outline of a cloud that goes faster than its gas is no stairs (17 % of it over half a pixel off a smooth line, 32 where the window counts rays plainly)
@@ -59,9 +68,12 @@ lab surge foot blinks=5 sides=.2 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.
 lab surge ground blinks=20 sides=.2 under=.47 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.4 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=1.62     # nor its foot before a player's eye (4; 162 where its lumps were told to come from under the ground)
 lab surge hills hills=50 stands=.12 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.4 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=40 w=640     # over hills a front does not jump as one piece (.05 to .1 of its crest a frame on flat ground, .25 where all of it took one height), its dust fills the low ground, and its top is even (4 m; 24 where the dust copied the land)
 lab surge rises hills=20 stands=.12 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.4 dist=1900 v=220 lasts=.94 top=5 ahead=36 up=36 stand=40 w=640 bald=20     # rises of some 15 m are no hills, far from the burst either, where the crest is low: its dust covers them (15 % of the places lie bare, 29 where they stood out; 9 % are out of sight of the scene on flat ground)
-lab fire smoke scene=house weapon=shahed view=near from=1.5 seconds=1.2               # smoke changes evenly from frame to frame
+lab fire smoke scene=house weapon=shahed view=near from=1.3 seconds=1.4 seed=11       # smoke changes evenly from frame to frame, its shadow too as the shadow's square grows (1.43 at frame 10 when its cells went twice as wide at once)
 uv run jumps.py hold=.115 "$out/smoke" || { echo "FAILED: jumps"; failed=1; }
 lab town town                             # a burning town in cells as coarse as a crowded sky has them (64 times coarser): no part of the smoke goes at once (.5 % of its patches when all lumps turned at one pace, .1 now)
 NOBUILD=1 ../gl_rubbish/run.sh lab "$out/rubbish" || { echo "FAILED: rubbish"; failed=1; }     # nothing is read that nobody wrote
 uv run jumps.py patch=.25 "$out/town" || { echo "FAILED: jumps of the town"; failed=1; }
+lab fire vent scene=vent heat=.1 from=8 seconds=6 fps=20 width=480     # a slow stream out of a hole in the ground, the owner's own: its lumps flow on and none is exchanged
+uv run beat.py hold=6 "$out/vent" || { echo "FAILED: beat"; failed=1; }
+lab fire flows scene=vent heat=.1 from=8 seconds=3 flows=.35          # the same by numbers: how much of the matter has another piece of the noise a second
 exit $failed

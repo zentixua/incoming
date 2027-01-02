@@ -40,7 +40,7 @@ final class AheadRest {
         far.put(player, rest);
     }
 
-    /** From now on only the chunks players hold are sent. */
+    /** What was still to come is counted anew: only chunks the wave has not reached are sent from now on. */
     void burst() {
         far.clear();
     }

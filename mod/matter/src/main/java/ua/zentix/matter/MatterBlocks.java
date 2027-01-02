@@ -64,6 +64,8 @@ public interface MatterBlocks {
     /** Height from which a burst at the place looks round: it may lie in the floor. */
     default double above(double x, double y, double z) {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z); double from = y + .5;
+        // a nook one block high: its own ceiling is over the place, and from inside the rock no way is seen to end
+        if (full(bx, (int) Math.floor(from), bz) && !full(bx, (int) Math.floor(y), bz)) return y;
         while (from < y + DEEP && full(bx, (int) Math.floor(from), bz)) from++;
         return from;
     }
@@ -97,11 +99,30 @@ public interface MatterBlocks {
     /** Offsets beside a way at which it is looked along again, m, and the width each stands for. */
     double[] BESIDE = {0, 1, -1, 2, -2, 4, -4, 8, -8}, WIDE = {1, 1, 1, 1.5, 1.5, 3, 3, 4, 4};
 
+    /** Ways looked along for {@link #room}. */
+    int LOOKS = 96;
+    /** Golden angle, so that the ways lie evenly. */
+    double TURN = Math.PI * (3 - Math.sqrt(5));
+
     /**
-     * How wide the way out is from the place, m²: over the {@link #WAYS} together, the cross-section of the air that goes {@link #HALL} m on in each. A door is 2, the sky over a
+     * How much air sees the place within {@code reach} m, m³, for that is what takes all that is given there ({@code source.glsl}): counted no further than {@code enough}. The field's is half a ball, a nook's in the rock its
+     * few blocks however large the cave behind its corner.
+     */
+    default double room(double x, double y, double z, double reach, double enough) {
+        double from = above(x, y, z), sum = 0;
+        for (int i = 0; i < LOOKS && sum < enough; i++) {
+            // the ways up first: in the open they are soon enough
+            double up = 1 - 2 * (i + .5) / LOOKS, flat = Math.sqrt(1 - up * up), d = Math.min(way(x, from, z, x + reach * flat * Math.cos(i * TURN), from + reach * up, z + reach * flat * Math.sin(i * TURN)), reach);
+            sum += 4 * Math.PI / LOOKS * d * d * d / 3;
+        }
+        return sum;
+    }
+
+    /**
+     * How wide the way out is from the place, m²: over the {@link #WAYS} together, the cross-section of the air that goes {@code far} m on in each. A door is 2, the sky over a
      * courtyard hundreds, a closed room 0. Counted no farther than {@code enough}.
      */
-    default double opening(double x, double y, double z, double enough) {
+    default double opening(double x, double y, double z, double enough, double far) {
         double from = above(x, y, z), sum = 0;
         for (int j = 1; j >= 0; j--) for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) {
             if (i == 0 && j == 0 && k == 0) continue;
@@ -113,11 +134,17 @@ public interface MatterBlocks {
             for (int a = 0; a < BESIDE.length; a++) for (int b = 0; b < BESIDE.length; b++) {
                 if (a + b > 0 && !(a > 0 && goes[Math.max(a - 2, 0)][b]) && !(b > 0 && goes[a][Math.max(b - 2, 0)])) continue;
                 double p = BESIDE[a], q = BESIDE[b], sx = x + p * ux + q * vx, sy = from + q * vy, sz = z + p * uz + q * vz;
-                if (a + b > 0 && way(x, from, z, sx, sy, sz) != Double.POSITIVE_INFINITY || !open(sx, sy, sz, sx + HALL * dx, sy + HALL * dy, sz + HALL * dz)) continue;
+                if (a + b > 0 && way(x, from, z, sx, sy, sz) != Double.POSITIVE_INFINITY || !out(sx, sy, sz, dx, dy, dz, far)) continue;
                 goes[a][b] = true; if ((sum += WIDE[a] * WIDE[b]) >= enough) return sum;
             }
         }
         return sum;
+    }
+
+    /** Whether a way from a place is out: it goes on for {@code far} m, or is under the open sky {@link #HALL} on, as through a gate with a hill behind it. */
+    private boolean out(double x, double y, double z, double dx, double dy, double dz, double far) {
+        double ex = x + HALL * dx, ey = y + HALL * dy, ez = z + HALL * dz; if (!open(x, y, z, ex, ey, ez)) return false;
+        return far <= HALL || height((float) ex, (float) ez) <= ey + .5 || open(x, y, z, x + far * dx, y + far * dy, z + far * dz);
     }
 
     /** Nothing full stands between a and b; may be as old as half a second. */
@@ -160,6 +187,9 @@ public interface MatterBlocks {
 
     /** What {@link #fill} last gave for the brick is what its blocks are now: no change of them waits to be read. */
     default boolean current(int level, int bx, int by, int bz) { return true; }
+
+    /** Whether {@link #reread} has named the brick since blocks in it changed last. One not read yet is a guess and has missed nothing. */
+    default boolean heard(int level, int bx, int by, int bz) { return true; }
 
     /** The engine keeps the brick no longer. */
     default void release(int level, int bx, int by, int bz) {}

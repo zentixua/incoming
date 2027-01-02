@@ -131,6 +131,27 @@ public final class Buildings {
         return t;
     }
 
+    /** Rock full of holes of all sizes, 160 x 160 and 72 high, as the caves of the game: hardly a block of it lies on whole rock down to the bottom. */
+    public static Town caves() {
+        Town t = new Town();
+        t.ground = Stuffs.ROCK;
+        for (int x = 0; x < 160; x++) for (int z = 0; z < 160; z++) for (int y = 0; y < 72; y++) {
+            double hollow = Math.sin(x * .31 + y * .17) + Math.sin(z * .27 - y * .21) + Math.sin(y * .43 + x * .11 + z * .07) + .6 * Math.sin(x * .7 + z * .6) + .6 * Math.sin(y * .9 - z * .5);
+            if (hollow < .1) t.set(x, y, z, Stuffs.ROCK);
+        }
+        return t;
+    }
+
+    /** Streets of plain stone, one block thick, on the posts of one cellar, and blocks of stone on them: natural all of it, and none of it land. */
+    public static Town paved() {
+        Town t = new Town();
+        t.ground = Stuffs.ROCK;
+        t.box(0, 0, 0, 159, 5, 159, Stuff.AIR).box(0, 6, 0, 159, 6, 159, Stuffs.ROCK);
+        for (int x = 4; x < 160; x += 8) for (int z = 4; z < 160; z += 8) t.box(x, 0, z, x, 5, z, Stuffs.CONCRETE);
+        for (int x = 10; x < 150; x += 12) for (int z = 10; z < 150; z += 12) t.box(x, 7, z, x + 3, 14, z + 3, Stuffs.ROCK);
+        return t;
+    }
+
     public static int height(int x, int z) {
         return (int) (12 + 7 * Math.sin(x * .11) * Math.cos(z * .09) + 3 * Math.sin(x * .31 + z * .23));
     }
