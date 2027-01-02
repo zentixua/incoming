@@ -16,7 +16,7 @@ moved() { # <file>: every scene of the trial with what was lost in it
 [ ! -d "$D" ] || { moved "$T/before" 2>/dev/null || rm -f "$T/before"; cp -r "$D" "$T/was"; rm -r "$D"; }
 mkdir -p $D/destruction/law $D/laws/front
 of laws-one/house/java/front/OneFront.java | sed 's/^package front;/package ua.zentix.laws.front;/; s/Stuff\.of(ua\.zentix\.base\.api\.Material\.GLASS, 1)/&.even()/' > $D/laws/front/OneFront.java
-for f in Air Rooms Gas Blown; do of laws-lead/joined/$f.java | sed 's/^import front\.OneFront;/import ua.zentix.laws.front.OneFront;/; s/Blast\.bore(/Bore.bore(/' > $D/destruction/law/$f.java; done
+for f in Air Rooms Wash Gas Blown; do of laws-lead/joined/$f.java | sed 's/^import front\.OneFront;/import ua.zentix.laws.front.OneFront;/; s/Blast\.bore(/Bore.bore(/' > $D/destruction/law/$f.java; done
 # how a plate bends is the law's own, under a name of its own: Break is what today's bursts go by, until they are gone
 for f in Break Gusts; do of laws-solid-c/java/$f.java > $D/destruction/law/$f.java; done
 # what else is read of it: the push each face has had, for the cracks
