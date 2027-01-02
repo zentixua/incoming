@@ -7,6 +7,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -48,8 +49,14 @@ final class Hand implements Writer.Game {
     private final LongUnaryOperator saved;
     /** One for each deed: it keeps what claims have answered it. */
     private final Map<Long, BlockWriter> writers = new HashMap<>();
-    /** Changed since the neighbours were last told, by deed. */
-    private final Map<Long, List<BlockPos>> changed = new HashMap<>();
+    /** Changed, and what stands beside it has not been told yet; each of one deed. In the order in which it was done. */
+    private record Beside(long deed, List<BlockPos> at) {}
+    private final ArrayDeque<Beside> changed = new ArrayDeque<>();
+    private void changed(long deed, BlockPos at) {
+        Beside b = changed.peekLast();
+        if (b == null || b.deed != deed || b.at.size() >= 64) changed.add(b = new Beside(deed, new ArrayList<>()));
+        b.at.add(at);
+    }
     private long deed;
     /** The hand is at work: a change the world tells of at one place is its own; or every one is, while much of a chunk is put at once. */
     private @Nullable BlockPos at;
@@ -95,7 +102,8 @@ final class Hand implements Writer.Game {
     public double first(long chunk, long tick) {
         double far = Double.MAX_VALUE;
         int x = (At.cx(chunk) << 4) + 8, z = (At.cz(chunk) << 4) + 8;
-        for (ServerPlayer p : level.players()) far = Math.min(far, Math.max(0, Math.hypot(p.getX() - x, p.getZ() - z) - 8));
+        for (ServerPlayer p : level.players()) far = Math.min(far, (p.getX() - x) * (p.getX() - x) + (p.getZ() - z) * (p.getZ() - z));
+        far = Math.max(0, Math.sqrt(far) - 8);
         return far <= NEAR ? tick - 1e12 : tick + Math.min(far, 1e9) / SOUND;
     }
 
@@ -168,11 +176,13 @@ final class Hand implements Writer.Game {
             for (BlockPos p : left) in.add(p.asLong());
             may.put(d, in);
         });
-        Map<Long, Boolean> free = new HashMap<>();
+        long last = 0;
+        boolean free = false;
         for (int i = 0; i < keeps.length; i++) {
             Write w = of.get(i);
+            if (i == 0 || w.deed() != last) free = laws.voice.free(last = w.deed());
             LongOpenHashSet in = may.isEmpty() ? null : may.get(w.deed());
-            keeps[i] = in != null && !in.contains(pos(w.at()).asLong()) || !free.computeIfAbsent(w.deed(), laws.voice::free) && laws.kept(new Laws.Ask(w.deed(), w.at(), w.what() == Write.What.LAY));
+            keeps[i] = in != null && !in.contains(pos(w.at()).asLong()) || !free && laws.kept(new Laws.Ask(w.deed(), w.at(), w.what() == Write.What.LAY));
         }
         return keeps;
     }
@@ -194,7 +204,7 @@ final class Hand implements Writer.Game {
         }
         // in the order of the list, so each is found again going along with it
         for (int i = 0, k = 0; k < heard.size(); i++) if (at.get(i) == heard.get(k)) {
-            changed.computeIfAbsent(deed[i], d -> new ArrayList<>()).add(at.get(i));
+            changed(deed[i], at.get(i));
             k++;
         }
     }
@@ -233,7 +243,7 @@ final class Hand implements Writer.Game {
         } finally {
             this.at = null;
         }
-        changed.computeIfAbsent(deed, d -> new ArrayList<>()).add(p);
+        changed(deed, p);
         // water belongs to the place and not to the block it stood in: it stays where a block goes, and none comes with one that is laid down. That is the game's, and told as its change
         BlockState then = to.isAir() && !(was.getBlock() instanceof LiquidBlock) ? was.getFluidState().createLegacyBlock() : to.hasProperty(BlockStateProperties.WATERLOGGED) ? to.setValue(BlockStateProperties.WATERLOGGED, false) : to;
         if (then != to) level.setBlock(p, then, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
@@ -275,12 +285,20 @@ final class Hand implements Writer.Game {
         return whole || p.equals(at);
     }
 
-    /** What stands beside the changed places reacts now, as in the game: water runs in, a torch drops. That is the game's doing and comes back as its change. */
-    void wake() {
-        if (changed.isEmpty()) return;
-        Map<Long, List<BlockPos>> now = new HashMap<>(changed);
-        changed.clear();
-        now.forEach((d, l) -> writer(d).wake(l));
+    /**
+     * What stands beside the changed places reacts now, as in the game: water runs in, a torch drops. That is the game's doing and comes back as its change. It costs as much as the writing itself, so what there is no time for waits for the
+     * next tick.
+     */
+    void wake(Writer.Time time) {
+        while (!changed.isEmpty() && time.more(1)) {
+            Beside b = changed.poll();
+            writer(b.deed).wake(b.at);
+        }
+    }
+
+    /** Something has changed and those beside it have not been told. */
+    boolean wakes() {
+        return !changed.isEmpty();
     }
 
     /** Nothing goes on: claims are asked anew by whatever comes next. */

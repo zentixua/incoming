@@ -95,8 +95,8 @@ public final class Unsaved {
                 else if (how != Write.How.EMPTY && lays) things.op(0, new Op(k.at(), v, k.piece().at(), bits));
             }
             case Line.Wrotes l -> {
-                List<Op> o = new ArrayList<>(l.of().size());
-                for (Line.Wrote w : l.of()) if (w.key().what() != Write.What.BITS) o.add(new Op(w.key().at(), w.key().what() == Write.What.LAY ? w.value() : Held.NOTHING));
+                List<Op> o = new ArrayList<>(l.of().length);
+                for (int i = 0; i < l.of().length; i++) { Write w = l.of()[i]; if (w.what() != Write.What.BITS) o.add(new Op(w.at(), w.what() == Write.What.LAY ? l.value()[i] : Held.NOTHING)); }
                 blocks.ops(l.chunk(), o);
             }
             case Line.Found(long c, long saved, long opened) -> {

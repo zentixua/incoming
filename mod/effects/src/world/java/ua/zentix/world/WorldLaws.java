@@ -192,7 +192,7 @@ public final class WorldLaws {
     private static final class Lane implements WorkBudget.Lane {
         /** One server runs in a game at a time; what it holds are measurements, not the world's state. */
         private final WorkClock clock = WorkClock.decaying(.5);
-        private static final int WRITE = 0, SERVE = 1, WHOLE = 2;
+        private static final int WRITE = 0, SERVE = 1, WHOLE = 2, WAKE = 3;
 
         @Override
         public boolean pending(MinecraftServer server) {
@@ -211,12 +211,20 @@ public final class WorldLaws {
                 LevelLaws l = of(level);
                 if (l == null || !l.goes()) continue;
                 l.serve(each(clock, SERVE));
-                l.write(writes(clock));
+                BooleanSupplier wake = each(clock, WAKE, SEEN);
+                l.write(writes(clock), n -> wake.getAsBoolean());
             }
         }
 
         /** Asked before each unit, so the one before it is over. The last one's time is not told, which costs the estimate nothing. */
         private static BooleanSupplier each(WorkClock clock, int kind) {
+            return each(clock, kind, 0);
+        }
+
+        /** What is late is seen: it gets so much of the tick, ns, even from a server that has no time left. 6 ms put only ten ruins of a chunk in view a tick behind a nuclear wave, 12 twice that. */
+        private static final long SEEN = 12_000_000;
+
+        private static BooleanSupplier each(WorkClock clock, int kind, long seen) {
             return new BooleanSupplier() {
                 private boolean works;
                 private long began;
@@ -224,7 +232,7 @@ public final class WorldLaws {
                 @Override
                 public boolean getAsBoolean() {
                     if (works) clock.end(began, kind);
-                    works = clock.canStart(kind);
+                    works = seen == 0 ? clock.canStart(kind) : clock.canStartVisible(kind, seen);
                     began = clock.begin();
                     return works;
                 }
@@ -233,7 +241,7 @@ public final class WorldLaws {
 
         /** The same: one block is a unit, and so are all those of a chunk that are put at once. */
         private static Writer.Time writes(WorkClock clock) {
-            BooleanSupplier one = each(clock, WRITE), whole = each(clock, WHOLE);
+            BooleanSupplier one = each(clock, WRITE, SEEN), whole = each(clock, WHOLE, SEEN);
             return n -> (n > 1 ? whole : one).getAsBoolean();
         }
 

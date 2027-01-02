@@ -158,7 +158,7 @@ final class LevelLaws implements Keeper {
     private void rests() {
         boolean went = goes;
         boolean still = engine.still();
-        goes = !still || engine.owes(hand::near);
+        goes = !still || hand.wakes() || engine.owes(hand::near);
         owed = goes ? Set.of() : engine.owed();
         if (went && !goes) journal.hear(new Line.Rests());
         rubble = goes ? Set.of() : engine.rubble();
@@ -412,9 +412,11 @@ final class LevelLaws implements Keeper {
     }
 
     /** What is due, for as long as there is time. */
-    void write(Writer.Time time) {
+    void write(Writer.Time time, Writer.Time wakes) {
+        // those who were left over come first
+        hand.wake(wakes);
         Writer.write(journal, hand, time);
-        hand.wake();
+        hand.wake(wakes);
     }
 
     /** The tick is over. */

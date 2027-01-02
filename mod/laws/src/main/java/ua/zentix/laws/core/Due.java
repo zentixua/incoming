@@ -14,6 +14,8 @@ final class Due {
     private static final class Pile {
         private Write[] of = new Write[4];
         private int from, to;
+        /** Its place among all. */
+        private int slot;
 
         int size() { return to - from; }
         Write get(int i) { return of[from + i]; }
@@ -45,8 +47,34 @@ final class Due {
     }
 
     private final Map<Long, Pile> by = new HashMap<>();
-    /** What was taken, with its contents. */
-    private final Map<Write.Piece, Held> hand = new HashMap<>();
+    /** How much is due of each deed. */
+    private final Map<Long, Integer> of = new HashMap<>();
+    private void counts(long deed, int n) { writes += n; of.merge(deed, n, (a, b) -> a + b == 0 ? null : a + b); }
+    /** All of them side by side: the writer goes through these in each tick, and from pile to pile that is a way through all of memory. */
+    private long[] chunk = new long[16], since = new long[16];
+    private Pile[] pile = new Pile[16];
+    private int piles, writes;
+
+    private Pile pile(long c) {
+        return by.computeIfAbsent(c, k -> {
+            if (piles == pile.length) { chunk = Arrays.copyOf(chunk, 2 * piles); since = Arrays.copyOf(since, 2 * piles); pile = Arrays.copyOf(pile, 2 * piles); }
+            Pile p = new Pile();
+            chunk[piles] = c;
+            pile[p.slot = piles++] = p;
+            return p;
+        });
+    }
+    /** After anything was put into it or taken away. */
+    private void changed(long c, Pile p) {
+        if (p.size() > 0) { since[p.slot] = p.get(0).tick(); return; }
+        by.remove(c);
+        int last = --piles;
+        chunk[p.slot] = chunk[last]; since[p.slot] = since[last]; (pile[p.slot] = pile[last]).slot = p.slot;
+        pile[last] = null;
+    }
+
+    /** What was taken, with its contents, by the chunk it was taken out of. */
+    private final Map<Long, Map<Write.Piece, Held>> hands = new HashMap<>();
     private final Map<Write.Piece, Long> lost = new HashMap<>();
     /** When the log is played again: written before the step that asks for it has been worked again. */
     private final Map<Write.Key, Early> before = new HashMap<>();
@@ -60,10 +88,12 @@ final class Due {
     /** All of one chunk, in order, where nothing is known of them yet. False: they are to be added one by one. */
     boolean add(List<Write> l) {
         if (!before.isEmpty()) return false;
-        Pile p = by.computeIfAbsent(At.chunk(l.getFirst().at()), c -> new Pile());
+        Pile p = pile(At.chunk(l.getFirst().at()));
         if (p.size() > 0 && p.of[p.to - 1].compareTo(l.getFirst()) >= 0) return false;
         for (int i = 1; i < l.size(); i++) if (l.get(i - 1).compareTo(l.get(i)) == 0) throw new IllegalStateException("written twice: " + l.get(i));
-        for (Write w : l) p.add(w);
+        int n = 0;
+        for (int i = 0; i < l.size(); i++) { p.add(l.get(i)); n++; if (i + 1 == l.size() || l.get(i + 1).deed() != l.get(i).deed()) { counts(l.get(i).deed(), n); n = 0; } }
+        changed(At.chunk(l.getFirst().at()), p);
         return true;
     }
 
@@ -71,76 +101,102 @@ final class Due {
     Early add(Write w) {
         Early e = before.isEmpty() ? null : before.remove(w.key());
         if (e != null) return e;
-        if (!by.computeIfAbsent(At.chunk(w.at()), c -> new Pile()).add(w)) throw new IllegalStateException("written twice: " + w);
+        Pile p = pile(At.chunk(w.at()));
+        if (!p.add(w)) throw new IllegalStateException("written twice: " + w);
+        changed(At.chunk(w.at()), p);
+        counts(w.deed(), 1);
         return null;
     }
 
-    private void hand(Line.Wrote l, long now) {
-        if (l.key().what() != Write.What.TAKE) hand.remove(l.key().piece());
-        else if (l.how() == Write.How.DONE) hand.put(l.key().piece(), l.value());
-        else lost.put(l.key().piece(), now);
-    }
+    private void takes(Write.Piece p, Held v) { hands.computeIfAbsent(At.chunk(p.at()), c -> new HashMap<>()).put(p, v); }
+    private void gives(Write.Piece p) { long c = At.chunk(p.at()); Map<Write.Piece, Held> h = hands.get(c); if (h != null && h.remove(p) != null && h.isEmpty()) hands.remove(c); }
 
     /** @return the write, or null if nobody has asked for it yet */
     Write wrote(Line.Wrote l, long now) {
-        hand(l, now);
+        if (l.key().what() != Write.What.TAKE) gives(l.key().piece());
+        else if (l.how() == Write.How.DONE) takes(l.key().piece(), l.value());
+        else lost.put(l.key().piece(), now);
         long c = At.chunk(l.key().at());
         Pile p = by.get(c);
         int i = p == null ? -1 : p.find(l.key());
         if (i < 0) { before.put(l.key(), new Early(l.how(), now)); return null; }
         Write w = p.remove(i);
-        if (p.size() == 0) by.remove(c);
+        counts(w.deed(), -1);
+        changed(c, p);
         return w;
     }
 
     /** All of them done, in the order in which they are due. */
     void wrote(Line.Wrotes l, long now) {
+        Write[] of = l.of();
+        Map<Write.Piece, Held> here = hands.getOrDefault(l.chunk(), new HashMap<>());
+        for (int i = 0; i < of.length; i++) {
+            Write w = of[i];
+            if (w.what() == Write.What.CLEAR) continue;
+            if (w.what() == Write.What.TAKE) {
+                // it breaks as it goes: it never comes into the hand
+                if (i + 1 < of.length && of[i + 1].what() == Write.What.BITS && of[i + 1].piece().equals(w.piece())) i++; else here.put(w.piece(), l.value()[i]);
+            } else if (At.chunk(w.piece().at()) == l.chunk()) here.remove(w.piece()); else gives(w.piece());
+        }
+        if (here.isEmpty()) hands.remove(l.chunk()); else hands.put(l.chunk(), here);
         Pile p = by.get(l.chunk());
-        int k = 0, n = l.of().size();
-        for (Line.Wrote w : l.of()) hand(w, now);
+        int k = 0, n = of.length;
         if (p != null) {
-            int to = p.from;
+            int to = p.from, run = 0;
+            long deed = 0;
             for (int i = p.from; i < p.to; i++) {
+                Write w = p.of[i];
                 int c = 1;
-                while (k < n && (c = p.of[i].compareTo(l.of().get(k).key())) > 0) before.put(l.of().get(k++).key(), new Early(Write.How.DONE, now));
-                if (k < n && c == 0) k++; else p.of[to++] = p.of[i];
+                while (k < n && (c = w == of[k] ? 0 : w.compareTo(of[k])) > 0) before.put(of[k++].key(), new Early(Write.How.DONE, now));
+                if (k == n || c != 0) { p.of[to++] = w; continue; }
+                k++;
+                if (run > 0 && w.deed() != deed) { counts(deed, -run); run = 0; }
+                deed = w.deed();
+                run++;
             }
+            if (run > 0) counts(deed, -run);
             Arrays.fill(p.of, to, p.to, null);
             p.to = to;
-            if (p.size() == 0) by.remove(l.chunk());
+            changed(l.chunk(), p);
         }
-        while (k < n) before.put(l.of().get(k++).key(), new Early(Write.How.DONE, now));
+        while (k < n) before.put(of[k++].key(), new Early(Write.How.DONE, now));
     }
 
-    Has has(Write.Piece p) { return hand.containsKey(p) ? Has.HAND : lost.containsKey(p) ? Has.LOST : Has.WAITS; }
+    Has has(Write.Piece p) { return hand(p) != null ? Has.HAND : lost.containsKey(p) ? Has.LOST : Has.WAITS; }
     /** Null: it is not in the hand. */
-    Held hand(Write.Piece p) { return hand.get(p); }
+    Held hand(Write.Piece p) { Map<Write.Piece, Held> h = hands.get(At.chunk(p.at())); return h == null ? null : h.get(p); }
+    boolean never(Write.Piece p) { return !lost.isEmpty() && lost.containsKey(p); }
     boolean lost(Write.Piece p, long tick) { return lost.getOrDefault(p, Long.MAX_VALUE) <= tick; }
     boolean any(java.util.function.LongPredicate land) { for (long c : by.keySet()) if (land.test(c)) return true; return false; }
     Set<Long> chunks() { return Set.copyOf(by.keySet()); }
     /** Chunks with something due: since when, and how much. */
-    List<Writer.Owed> owed() { List<Writer.Owed> l = new ArrayList<>(by.size()); by.forEach((c, p) -> l.add(new Writer.Owed(c, p.get(0).tick(), p.size()))); return l; }
+    void owed(Writer.Order to) { to.take(chunk, since, piles); }
     /** In order. */
     List<Write> of(long chunk) { Pile p = by.get(chunk); return p == null ? List.of() : p.list(); }
     boolean isEmpty() { return by.isEmpty(); }
     /** What is in the hand out of that chunk is not to be had any more. */
-    List<Write.Piece> lose(long chunk, long now) { List<Write.Piece> l = hand.keySet().stream().filter(p -> At.chunk(p.at()) == chunk).sorted().toList(); for (Write.Piece p : l) { hand.remove(p); lost.put(p, now); } return l; }
+    List<Write.Piece> lose(long chunk, long now) { Map<Write.Piece, Held> h = hands.remove(chunk); if (h == null) return List.of(); List<Write.Piece> l = h.keySet().stream().sorted().toList(); for (Write.Piece p : l) lost.put(p, now); return l; }
     /** What was to be taken out of that chunk up to that tick, and is no more. */
     List<Write> spared(long chunk, long to) { List<Write> l = of(chunk).stream().filter(w -> spares(w, to)).toList(); for (Write w : l) spare(w, to); return l; }
     static boolean spares(Write w, long to) { return w.tick() <= to && (w.what() == Write.What.TAKE || w.what() == Write.What.CLEAR); }
-    void spare(Write w, long now) { lost.put(w.piece(), now); long c = At.chunk(w.at()); Pile p = by.get(c); int i = p == null ? -1 : p.find(w.key()); if (i >= 0) p.remove(i); if (p != null && p.size() == 0) by.remove(c); }
+    void spare(Write w, long now) { lost.put(w.piece(), now); long c = At.chunk(w.at()); Pile p = by.get(c); int i = p == null ? -1 : p.find(w.key()); if (i >= 0) { p.remove(i); counts(w.deed(), -1); changed(c, p); } }
     /** What was never to be had and nobody waits for any more. */
-    void forget() { if (lost.isEmpty()) return; Set<Write.Piece> of = new HashSet<>(); for (Pile p : by.values()) for (int i = 0; i < p.size(); i++) of.add(p.get(i).piece()); lost.keySet().retainAll(of); }
+    void forget() {
+        // a few are no burden, and to know them for sure takes a way through all that is due
+        if (lost.isEmpty() || writes > 1 << 16) return;
+        Set<Write.Piece> of = new HashSet<>(); for (Pile p : by.values()) for (int i = 0; i < p.size(); i++) of.add(p.get(i).piece()); lost.keySet().retainAll(of);
+    }
     /** Whether something is to be written to each of them. */
     boolean holds(Set<Long> chunks) { return by.keySet().containsAll(chunks); }
-    Set<Long> deeds() { Set<Long> s = new HashSet<>(); for (Pile p : by.values()) for (int i = 0; i < p.size(); i++) s.add(p.get(i).deed()); return s; }
+    Set<Long> deeds() { return new HashSet<>(of.keySet()); }
     long oldest(long chunk) { Pile p = by.get(chunk); return p == null ? Long.MAX_VALUE : p.get(0).tick(); }
 
     /** As it is at this moment; it is put in order by whoever makes the bytes. */
     Bytes.Writes write() {
         List<List<Write>> due = new ArrayList<>(by.size());
         for (Pile p : by.values()) due.add(p.list());
-        Map<Write.Piece, Held> h = new HashMap<>(hand);
+        List<Map<Write.Piece, Held>> h = new ArrayList<>(hands.size());
+        for (var m : hands.values()) h.add(new HashMap<>(m));
         Map<Write.Piece, Long> g = new HashMap<>(lost);
         Map<Write.Key, Early> b = new HashMap<>(before);
         return o -> {
@@ -149,8 +205,10 @@ final class Due {
             Collections.sort(l);
             o.writeInt(l.size());
             for (Write w : l) w.write(o);
-            o.writeInt(h.size());
-            for (var e : new TreeMap<>(h).entrySet()) { e.getKey().write(o); e.getValue().write(o); }
+            TreeMap<Write.Piece, Held> had = new TreeMap<>();
+            h.forEach(had::putAll);
+            o.writeInt(had.size());
+            for (var e : had.entrySet()) { e.getKey().write(o); e.getValue().write(o); }
             o.writeInt(g.size());
             for (var e : new TreeMap<>(g).entrySet()) { e.getKey().write(o); o.writeLong(e.getValue()); }
             o.writeInt(b.size());
@@ -160,7 +218,7 @@ final class Due {
 
     void read(DataInput i) throws IOException {
         for (int n = i.readInt(); n > 0; n--) add(Write.read(i));
-        for (int n = i.readInt(); n > 0; n--) hand.put(Write.Piece.read(i), Held.read(i));
+        for (int n = i.readInt(); n > 0; n--) takes(Write.Piece.read(i), Held.read(i));
         for (int n = i.readInt(); n > 0; n--) lost.put(Write.Piece.read(i), i.readLong());
         for (int n = i.readInt(); n > 0; n--) before.put(Write.Key.read(i), new Early(Write.How.values()[i.readByte()], i.readLong()));
     }

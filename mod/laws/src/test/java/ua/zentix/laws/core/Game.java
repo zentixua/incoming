@@ -159,7 +159,7 @@ final class Game implements Writer.Game {
 
     long writes;
     void write() { long z = System.nanoTime(); try { write0(); } finally { writes += System.nanoTime() - z; } }
-    private void write0() { for (Line.Wrote w : Writer.write(journal, this, new Writer.Time() { int left = ways.writes; @Override public boolean more(int n) { return left-- > 0; } })) note(w); }
+    private void write0() { Writer.write(journal, this, new Writer.Time() { int left = ways.writes; @Override public boolean more(int n) { return left-- > 0; } }, this::note); }
 
     /** What steps wait for, each after its own while. */
     boolean serve() {

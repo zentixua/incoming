@@ -14,6 +14,7 @@ import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
@@ -467,17 +468,30 @@ public final class BlockWriter {
     }
 
     private void react(List<BlockPos> changed, List<BlockPos> touched) {
+        long chunk = ChunkPos.INVALID_CHUNK_POS;
+        boolean ready = false;
         for (BlockPos p : changed) {
-            if (!ready(p)) continue;
+            // one chunk after another as a rule, and to ask for the nine of it is half of all this
+            if (ChunkPos.asLong(p) != chunk) {
+                chunk = ChunkPos.asLong(p);
+                ready = ready(p);
+            }
+            if (!ready) continue;
             touched.add(p);
-            for (Direction d : Direction.values()) touched.add(p.relative(d));
+            for (Direction d : SIDES) touched.add(p.relative(d));
             BlockState now = level.getBlockState(p);
             Pois.knownAround(level, p, now);
             now.updateNeighbourShapes(level, p, Block.UPDATE_ALL);
             level.updateNeighborsAt(p, now.getBlock());
-            Shots.changedAround(level, p);
+        }
+        long section = Long.MAX_VALUE;
+        for (BlockPos p : touched) if (SectionPos.asLong(p) != section) {
+            section = SectionPos.asLong(p);
+            Shots.changed(level, p);
         }
     }
+
+    private static final Direction[] SIDES = Direction.values();
 
     private record Drop(ItemStack stack, BlockPos at) {}
 

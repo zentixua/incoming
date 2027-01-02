@@ -22,7 +22,7 @@ final class Wait {
     /**
      * What the last look found, and the tick of the first thing that was given, or changed by the game, since: that look cannot have known what comes of it. One thing and never changed, for it is read by workers while another looks.
      */
-    private record Known(Map<Long, Long> soonest, long others, long news) {}
+    record Known(Map<Long, Long> soonest, long others, long news) {}
     private volatile Known known = new Known(Map.of(), Long.MIN_VALUE, Long.MAX_VALUE);
 
     // the land that was read, by number; the last number is all the land nobody has read, one place, for nobody knows how it hangs together
@@ -32,7 +32,12 @@ final class Wait {
 
     Wait(Laws laws, Rule rule) { this.laws = laws; this.rule = rule; }
 
-    void told(long tick) { Known k = known; if (rule != Rule.OLD_LOOK_HOLDS && tick < k.news) known = new Known(k.soonest, k.others, tick); }
+    /** The first tick of anything told since the look that is under way began: it has not seen that. */
+    private long since = Long.MAX_VALUE;
+    void begins() { since = Long.MAX_VALUE; }
+    void ends(Known k) { if (k != null) known = new Known(k.soonest, k.others, since); }
+
+    void told(long tick) { since = Math.min(since, tick); Known k = known; if (rule != Rule.OLD_LOOK_HOLDS && tick < k.news) known = new Known(k.soonest, k.others, tick); }
 
     /** Whether all that could come to this chunk by that tick has come. */
     boolean settled(long chunk, long tick) { Known k = known; return rule == Rule.NONE || tick <= k.news && k.soonest.getOrDefault(chunk, k.others) > tick; }
@@ -58,12 +63,12 @@ final class Wait {
 
     /** @param bound chunks held together by something that is answered as one
      * @param closed by chunk, the earliest tick of what may come there and goes nowhere else from it ({@link Step#foot}) */
-    void look(List<Undone> undone, Map<Long, Page> pages, Set<Long> bound, Map<Long, Long> closed) {
-        if (rule == Rule.NONE) return;
+    Known look(List<Undone> undone, Map<Long, Page> pages, Set<Long> bound, Map<Long, Long> closed) {
+        if (rule == Rule.NONE) return null;
         if (rule == Rule.SLOW_IS_DONE) undone.removeIf(u -> u.range == 0);
         double[] open = new double[away + 1], stores = new double[away + 1];
         stores[away] = 1e18;
-        number.forEach((c, i) -> { Page p = pages.get(c); stores[i] = rule == Rule.NO_STORES ? 0 : p.seen.stores(); open[i] = rule == Rule.STRAIGHT ? 16 : rule != Rule.NOT_AS_ONE && bound.contains(c) ? 0 : p.seen.open(); });
+        number.forEach((c, i) -> { Page p = pages.get(c); if (p == null) { stores[i] = 1e18; return; } stores[i] = rule == Rule.NO_STORES ? 0 : p.seen.stores(); open[i] = rule == Rule.STRAIGHT ? 16 : rule != Rule.NOT_AS_ONE && bound.contains(c) ? 0 : p.seen.open(); });
 
         // how far each place is reached at all: the most that is left of a range when it comes there
         double[] left = new double[away + 1];
@@ -94,7 +99,7 @@ final class Wait {
         number.forEach((c, i) -> s.put(c, tick(at[i])));
         long others = tick(at[away]);
         closed.forEach((c, t) -> s.put(c, Math.min(s.getOrDefault(c, others), t + 1)));
-        known = new Known(s, others, Long.MAX_VALUE);
+        return new Known(s, others, Long.MAX_VALUE);
     }
     private static void reach(PriorityQueue<Way> q, double[] left, int n, double range) { if (range >= 0 && range > left[n]) q.add(new Way(n, left[n] = range)); }
     private static long tick(double at) { return at == Double.MAX_VALUE ? Long.MAX_VALUE : (long) Math.floor(at / SPEED); }

@@ -415,7 +415,7 @@ public final class Town {
     /** Something else stands there than did, rubble perhaps. */
     private static boolean gone(ServerLevel level, BlockPos p) {
         House h = House.of(Math.floorDiv(p.getX() - 2, APART) + SIDE / 2, Math.floorDiv(p.getZ() - 2, APART) + SIDE / 2);
-        BlockState was = h.at(p.getX(), p.getY(), p.getZ()), is = level.getBlockState(p);
+        BlockState was = h.at(p.getX(), p.getY(), p.getZ()), is = level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4).getBlockState(p);
         return was == null || !is.is(was.getBlock()) || p.getY() < FLOOR + 12;
     }
 

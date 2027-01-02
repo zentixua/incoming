@@ -338,13 +338,23 @@ public final class Engine implements Land {
         return true;
     }
 
-    private synchronized Step next() {
-        long z = System.nanoTime();
-        if (latest) look();
-        Jobs.Job j = jobs.find();
-        if (j == null && stale && !mail.isEmpty() && mail.firstKey() <= world && worth()) { look(); j = jobs.find(); }
-        held += System.nanoTime() - z;
-        if (j == null) return null;
+    private Step next() {
+        Look l;
+        synchronized (this) {
+            long z = System.nanoTime();
+            if (latest) { l = look(); l.at = wait.look(l.undone, pages, l.bound, l.closed); seen(l); }
+            Jobs.Job j = jobs.find();
+            boolean looks = j == null && !looksOn && stale && !mail.isEmpty() && mail.firstKey() <= world && worth();
+            l = looks ? look() : null;
+            held += System.nanoTime() - z;
+            if (!looks) return j == null ? null : takes(j);
+        }
+        // not under the lock: of a city it takes a tenth of a second, and what comes meanwhile is known to have come after it
+        try { l.at = wait.look(l.undone, pages, l.bound, l.closed); } finally { lets(); synchronized (this) { seen(l); } }
+        synchronized (this) { Jobs.Job j = jobs.find(); return j == null ? null : takes(j); }
+    }
+
+    private Step takes(Jobs.Job j) {
         j.busy = true;
         jobs.busy++;
         // twice the same mail is there twice, but one that lies in several chunks is there once
@@ -449,27 +459,32 @@ public final class Engine implements Land {
         return true;
     }
 
-    private void look() {
-        long z = System.nanoTime();
+    /** What a look goes by, as it was when it began. */
+    private static final class Look { final List<Wait.Undone> undone = new ArrayList<>(); final Set<Long> bound = new HashSet<>(); final Map<Long, Long> closed = new HashMap<>(); final long began = System.nanoTime(); Wait.Known at; }
+    /** One is under way. */
+    private boolean looksOn;
+    private void seen(Look l) { looksOn = false; wait.ends(l.at); jobs.again(); notifyAll(); looked = System.nanoTime(); cost = looked - l.began; }
+
+    private Look look() {
+        Look of = new Look();
         looks++;
-        jobs.again();
+        looksOn = true;
+        wait.begins();
         stale = false;
         if (moved) wait.land(pages.keySet());
         moved = false;
-        List<Wait.Undone> l = new ArrayList<>();
-        Map<Long, Long> closed = new HashMap<>();
+        List<Wait.Undone> l = of.undone;
+        Map<Long, Long> closed = of.closed;
         Map<Mail, Boolean> shut = new IdentityHashMap<>();
         for (var t : mail.entrySet()) for (var c : t.getValue().entrySet()) {
             double r = -1, h = 0;
             for (Mail m : c.getValue()) if (!shut.computeIfAbsent(m, k -> shuts(k, t.getKey(), closed))) { r = Math.max(r, laws.range(m)); h = Math.max(h, laws.head(m)); }
             if (r >= 0) l.add(new Wait.Undone(c.getKey(), t.getKey(), r, h));
         }
-        Set<Long> bound = new HashSet<>();
+        Set<Long> bound = of.bound;
         for (var k : kept.entrySet()) for (Kept v : k.getValue()) if (v.chunks().length > 1) bound.add(k.getKey());
         for (var t : mail.values()) for (List<Mail> v : t.values()) for (Mail m : v) if (m.chunks().length > 1) for (long c : m.chunks()) bound.add(c);
-        wait.look(l, pages, bound, closed);
-        looked = System.nanoTime();
-        cost = looked - z;
+        return of;
     }
 
     /** The oldest tick that anything undone, or not written, still speaks of. */
@@ -539,12 +554,13 @@ public final class Engine implements Land {
     /** Chunks a step waits for, and blocks a guard is to be asked about. */
     public synchronized List<Long> wanted() { return List.copyOf(wanted); }
     public synchronized List<Ask> asked() { return List.copyOf(asked); }
-    synchronized List<Writer.Owed> owing() { return due.owed(); }
+    /** Chunks with something due: since when, and how much. */
+    synchronized void owing(Writer.Order to) { due.owed(to); }
     synchronized Writer.Open open(long chunk) {
         List<Write> l = due.of(chunk);
         Held[] h = new Held[l.size()];
         boolean[] no = new boolean[h.length];
-        for (int i = 0; i < h.length; i++) { Write w = l.get(i); if (w.what() == Write.What.TAKE || w.what() == Write.What.CLEAR) continue; h[i] = due.hand(w.piece()); no[i] = h[i] == null && due.has(w.piece()) == Due.Has.LOST; }
+        for (int i = 0; i < h.length; i++) { Write w = l.get(i); if (w.what() == Write.What.TAKE || w.what() == Write.What.CLEAR) continue; h[i] = due.hand(w.piece()); no[i] = h[i] == null && due.never(w.piece()); }
         Page p = pages.get(chunk);
         Map<Integer, Long> m = p == null ? null : p.changed();
         if (now.containsKey(chunk)) { m = m == null ? new HashMap<>() : m; for (int in : now.get(chunk).keySet()) m.put(in, Long.MAX_VALUE); }
@@ -586,7 +602,7 @@ public final class Engine implements Land {
 
     /** What is under way, in words. */
     public synchronized String doing() {
-        StringBuilder s = new StringBuilder("world " + world + ", due " + due.owed().stream().limit(4).toList() + ", wanted " + wanted.size() + ", asked " + asked + "\n" + jobs);
+        StringBuilder s = new StringBuilder("world " + world + ", due " + due.chunks().size() + " chunks" + ", wanted " + wanted.size() + ", asked " + asked + "\n" + jobs);
         for (var t : mail.entrySet()) for (var c : t.getValue().entrySet()) if (t.getKey() < world) s.append("\n ").append(t.getKey()).append(" at ").append(At.cx(c.getKey())).append(' ').append(At.cz(c.getKey())).append(wait.settled(c.getKey(), t.getKey()) ? " settled " : " not settled ").append(c.getValue());
         return s.toString();
     }

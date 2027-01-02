@@ -70,7 +70,7 @@ final class Ahead {
                 small.by.forEach((tick, ms) -> big.by.computeIfAbsent(tick, q -> new ArrayList<>()).addAll(ms));
             }
         }
-        played.removeIf(p -> p.land != null && Collections.disjoint(p.mail, in.keySet()));
+        played.removeIf(p -> p.land != null && p.mail.stream().noneMatch(in::containsKey));
         Map<Mail, List<Played>> by = new IdentityHashMap<>();
         for (Played p : played) for (Mail m : p.mail) by.computeIfAbsent(m, k -> new ArrayList<>(1)).add(p);
         boolean later = false;

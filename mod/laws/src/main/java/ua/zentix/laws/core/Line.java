@@ -47,38 +47,44 @@ public sealed interface Line {
     record Rule(long deed, Laws.Mail what) implements Line {}
     /** A write of ours was done, or could not be. {@code value}: what was taken or laid, with its contents. */
     record Wrote(Write.Key key, Write.How how, Held value) implements Line {}
-    /** So many writes of ours to one chunk were done as they were meant, all at once and none of a block that holds anything; in the order in which they were due. The same as each of them for itself. */
-    record Wrotes(long chunk, List<Wrote> of) implements Line {
+    /**
+     * So many writes of ours to one chunk were done as they were meant, all at once and none of a block that holds anything; in the order in which they were due. The same as each of them for itself.
+     *
+     * @param of    of which only the names are written down: one that is read again knows no more
+     * @param value with which block each was done
+     */
+    record Wrotes(long chunk, Write[] of, Held[] value) implements Line {
         void write(DataOutput o) throws IOException {
             o.writeLong(chunk);
-            o.writeInt(of.size());
-            if (of.isEmpty()) return;
-            long first = of.getFirst().key.tick();
+            o.writeInt(of.length);
+            if (of.length == 0) return;
+            long first = of[0].tick();
             o.writeLong(first);
             // a city writes millions: what is the same for most is not written
-            for (Wrote w : of) {
-                Write.Key k = w.key;
+            for (int i = 0; i < of.length; i++) {
+                Write k = of[i];
                 int late = (int) (k.tick() - first);
                 boolean own = k.piece().at() == k.at() && k.piece().tick() == k.tick();
                 o.writeByte(k.what().ordinal() | (own ? 8 : 0) | (late == 0 ? 0 : 16));
                 if (late != 0) o.writeInt(late);
                 o.writeInt(At.in(k.at()));
-                o.writeInt(w.value.code());
+                o.writeInt(value[i].code());
                 if (!own) k.piece().write(o);
             }
         }
         static Wrotes read(DataInput i) throws IOException {
             long chunk = i.readLong();
-            int n = i.readInt();
-            List<Wrote> l = new ArrayList<>(n);
-            long first = n == 0 ? 0 : i.readLong();
-            for (; n > 0; n--) {
+            Write[] of = new Write[i.readInt()];
+            Held[] value = new Held[of.length];
+            long first = of.length == 0 ? 0 : i.readLong();
+            for (int k = 0; k < of.length; k++) {
                 int b = i.readByte();
                 long tick = first + ((b & 16) == 0 ? 0 : i.readInt()), at = At.out(chunk, i.readInt());
                 int code = i.readInt();
-                l.add(new Wrote(new Write.Key(tick, at, Write.What.values()[b & 7], (b & 8) != 0 ? new Write.Piece(at, tick) : Write.Piece.read(i)), Write.How.DONE, code == 0 ? Held.NOTHING : new Held(code, null)));
+                of[k] = new Write(tick, at, Write.What.values()[b & 7], (b & 8) != 0 ? new Write.Piece(at, tick) : Write.Piece.read(i), 0, code, 0);
+                value[k] = new Held(code, null);
             }
-            return new Wrotes(chunk, l);
+            return new Wrotes(chunk, of, value);
         }
     }
     /**
