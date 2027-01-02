@@ -168,7 +168,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
              last = Math.max(last, comes[o] + lasts[o]);
          }
          // the front's curve, measured on a plain, has in it what the gas does there; the air gives only what it has over that: the same charge is worked twice on one grid, here and on a plain, and the second is taken off as far as the front
-@@ -132,8 +153,46 @@
+@@ -132,8 +153,48 @@
              given = kg * HEAT;
              burns = BURNS;
          }
@@ -192,6 +192,8 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
 +            lo[0] = Math.min(lo[0], s.x[i]); lo[2] = Math.min(lo[2], s.z[i]);
 +            hi[0] = Math.max(hi[0], s.x[i]); hi[1] = Math.max(hi[1], s.y[i]); hi[2] = Math.max(hi[2], s.z[i]);
 +        }
++        // land alone is no building
++        if (lo[0] > hi[0]) Arrays.fill(lo, hi[0] = hi[2] = 0);
 +        t = new Near(world, lo[0] - NEXT, -2, lo[2] - NEXT, hi[0] + NEXT, hi[1] + NEXT, hi[2] + NEXT);
 +        peak = new double[6 * n]; lasts = new double[6 * n]; comes = new double[6 * n];
 +        part = new double[6 * n]; struck = new double[6 * n]; hits = new double[6 * n];
@@ -216,7 +218,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
          if (through) on(Double.MAX_VALUE);
      }
  
-@@ -173,7 +232,7 @@
+@@ -173,7 +234,7 @@
      private static final double ROOM = 6;
  
      /** The worked air, and if the charge is too far off for it the land it would have been. */
@@ -225,7 +227,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
      /** All an answer hangs on beside the listed blocks: what the front brings to each face, and what stands unlisted in the worked air. Where two are the same the answers are. */
      String hangs() {
          StringBuilder b = new StringBuilder().append(lie.height()).append(Arrays.toString(peak)).append(Arrays.toString(lasts)).append(Arrays.toString(comes)).append(Arrays.toString(part));
-@@ -187,68 +246,106 @@
+@@ -187,68 +248,107 @@
      /** Goes on to that moment of play. @return whether nothing presses any more: then it is over, and {@link #answer} may be asked */
      boolean on(double until) {
          while (!over && now < until) {
@@ -292,7 +294,8 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
 -            calm = now > last && now > burns && top < CALM && flights.isEmpty();
 -            over = now >= 4 || calm && with == null;
 +            calm = now > last && now > burns && most < CALM && flights.isEmpty();
-+            over = wash != null ? wash.over(most, h) && lands() : now >= 4 || calm && with == null;
++            if (wash != null) { if (wash.over(most, h)) { if (over = lands()) wash.ends(); else wash.looks(); } }
++            else over = now >= 4 || calm && with == null;
          }
          if (over && end == 0) ends();
          return over;
@@ -381,7 +384,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
      private final List<Flight> flights = new ArrayList<>();
      private void flies(int i, double speed, int sides, double when) {
          double m = s.stuff[i].mass() * speed / Math.max(1, Integer.bitCount(sides)), thick = Math.max(.001, s.stuff[i].thickness());
-@@ -261,19 +358,33 @@
+@@ -261,19 +361,33 @@
              double gone = f.speed * (now - f.since), most = f.speed * FALLS;
              int far = (int) Math.min(gone, most) + 1;
              boolean ends = gone > most;
@@ -417,7 +420,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
      /** All are calm: it is over. */
      void close() { over = true; if (end == 0) ends(); }
      /** The moment of play it has come to, s. */
-@@ -282,10 +393,11 @@
+@@ -282,10 +396,11 @@
      private void ends() {
          int n = s.n;
          end = now;
@@ -430,7 +433,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
              double m = most[6 * i + k], im = had[6 * i + k];
              if (broken[i]) { double b = Bore.bore(t, s.x[i], s.y[i], s.z[i], m, im, k ^ 1); m *= b; im *= b; }
              Stand.Push to = k < 2 ? px : pz;
-@@ -326,7 +438,7 @@
+@@ -326,7 +441,7 @@
              wide = (int) Math.ceil(REACH * cube) + 1; high = y + wide;
              rest = new float[(wide + 1) * (wide + 2) / 2 * (high + 1)];
              OneFront.Wave w = OneFront.Wave.tnt(kg);
@@ -439,7 +442,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
              int from = full ? -wide : -3;
              r = new Air((a, b, c) -> b < 0, from, -1, from, wide + 1, high + 1, wide + 1);
              if (!full) r.mirrored();
-@@ -495,16 +607,18 @@
+@@ -495,16 +610,18 @@
                  at[4 * o] = of.at(sx * (int) Math.rint(ax * b), (int) Math.rint((y - up) * b) + up, sz * (int) Math.rint(az * b));
              }
          }
@@ -468,7 +471,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
          }
      }
  
-@@ -574,10 +688,37 @@
+@@ -574,10 +691,37 @@
              if (q >= 0 && !broken[q] && !s.ground[q]) node[6 * q + (k ^ 1)] = air == null ? -1 : air.at(s.x[i], s.y[i], s.z[i]);
          }
      }
@@ -508,7 +511,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
  
      /** The building in one order, by height, then x, then z, whoever listed it: blocks that go in one step pay from one cell of air after each other, and in numbers of 32 bits that order shows. */
      static Stand stand(Cells world, Collection<int[]> blocks) {
-@@ -627,7 +768,10 @@
+@@ -627,7 +771,10 @@
  
      List<Gone> answer() {
          if (!over) throw new IllegalStateException("asked at " + now + " s, before it was over");

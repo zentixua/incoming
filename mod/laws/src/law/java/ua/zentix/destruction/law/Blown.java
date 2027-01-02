@@ -172,6 +172,8 @@ public final class Blown {
             lo[0] = Math.min(lo[0], s.x[i]); lo[2] = Math.min(lo[2], s.z[i]);
             hi[0] = Math.max(hi[0], s.x[i]); hi[1] = Math.max(hi[1], s.y[i]); hi[2] = Math.max(hi[2], s.z[i]);
         }
+        // land alone is no building
+        if (lo[0] > hi[0]) Arrays.fill(lo, hi[0] = hi[2] = 0);
         t = new Near(world, lo[0] - NEXT, -2, lo[2] - NEXT, hi[0] + NEXT, hi[1] + NEXT, hi[2] + NEXT);
         peak = new double[6 * n]; lasts = new double[6 * n]; comes = new double[6 * n];
         part = new double[6 * n]; struck = new double[6 * n]; hits = new double[6 * n];
@@ -261,7 +263,8 @@ public final class Blown {
             now += h;
             step++;
             calm = now > last && now > burns && most < CALM && flights.isEmpty();
-            over = wash != null ? wash.over(most, h) && lands() : now >= 4 || calm && with == null;
+            if (wash != null) { if (wash.over(most, h)) { if (over = lands()) wash.ends(); else wash.looks(); } }
+            else over = now >= 4 || calm && with == null;
         }
         if (over && end == 0) ends();
         return over;

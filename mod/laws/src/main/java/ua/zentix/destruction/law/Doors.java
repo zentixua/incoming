@@ -35,6 +35,8 @@ public final class Doors {
             @Override public Front.Curve curve(double kg) { return all.getOrDefault("bursts", 0.) > 0 ? tnt(kg * all.get("bursts") / TNT) : null; }
         };
     }
+    /** ms of a thread, some, that a wave from far off costs at a building of so many blocks in a box of that size. */
+    public static double waves(int blocks, int wide, int high, int deep) { long c = Wash.cells(wide, high, deep); return c > Wash.MOST_CELLS ? .01 * blocks : .005 * c; }
     public static Front.Curve tnt(double kg) { return new Tnt(OneFront.Wave.tnt(kg), kg); }
     private record Tnt(OneFront.Wave wave, double kg) implements Front.Curve {
         @Override public double peak(double r) { return wave.peak(r); }
@@ -223,20 +225,21 @@ public final class Doors {
                     return Math.sqrt(d) > LINK * Math.cbrt(u.joules() / Blown.HEAT);
                 }
 
-                /** Of a charge farther off than its gas goes only the wave comes, however long ({@link Wash}). One so small that it lies beside the worked air and yet sends its front alone is asked at once. */
+                /** Of a charge farther off than its gas goes only the wave comes, however long ({@link Wash}). One so small that it lies beside the worked air, and one that comes to more air than is worth its time, is asked at once by its front. */
                 private void wave(Burst u) {
                     int[] of = IntStream.range(0, n).filter(i -> !gone[i]).toArray();
                     if (of.length == 0) return;
                     int[] x = Arrays.stream(of).map(i -> b.x()[i]).toArray(), y = Arrays.stream(of).map(i -> b.y()[i]).toArray(), z = Arrays.stream(of).map(i -> b.z()[i]).toArray();
-                    if (Wash.beside(x, y, z, u.x(), u.y(), u.z())) { front(u); return; }
+                    if (Wash.beside(x, y, z, u.x(), u.y(), u.z()) || Wash.cells(x, y, z) > Wash.MOST_CELLS) { front(u); return; }
                     Cells now = left(0);
-                    Front.Field field = u.field() != null ? u.field() : ownFront(u, now);
+                    Front.Field field = field(u, now);
                     Blown w = new Blown(now, new Stand(now, x, y, z), new Wash(new int[]{u.x(), u.y(), u.z()}, u.curve(), (i, k) -> field.brings(x[i], y[i], z[i], k)), 1, true);
                     went(u, w, now, of, x, y, z);
                 }
 
                 /** For who gives a burst without its front: it runs over this building alone. */
-                private Front.Field ownFront(Burst u, Cells now) {
+                private Front.Field field(Burst u, Cells now) {
+                    if (u.field() != null) return u.field();
                     int high = Arrays.stream(b.y()).max().orElse(0) + 1;
                     double far = 0;
                     for (int i = 0; i < n; i++) { double p = b.x()[i] - u.x(), q = b.y()[i] - u.y(), r = b.z()[i] - u.z(); far = Math.max(far, p * p + q * q + r * r); }
@@ -252,7 +255,8 @@ public final class Doors {
                     java.util.Map<Long, Integer> index = new java.util.HashMap<>();
                     for (int k = 0; k < of.length; k++) index.put(key(x[k], y[k], z[k]), k);
                     List<Blown.Gone> l = w.answer();
-                    double pushed = 0;
+                    // a wave may be long on its way
+                    double pushed = w.wash() != null ? w.end : 0;
                     for (Blown.Gone g : l) {
                         int k = index.get(key(g.x(), g.y(), g.z())), i = of[k];
                         double[] v = g.fell() ? new double[3] : w.speed(k);
@@ -280,9 +284,10 @@ public final class Doors {
                 private void front(Burst u) {
                     List<Solid.Press> press = new ArrayList<>();
                     double first = Double.MAX_VALUE;
+                    Front.Field field = field(u, left(0));
                     for (int i = 0; i < n; i++) if (!gone[i]) for (int k = 0; k < 6; k++) {
                         if (b.is().at(b.x()[i] + D[k][0], b.y()[i] + D[k][1], b.z()[i] + D[k][2]).solid()) continue;
-                        Front.Brings g = u.field().brings(b.x()[i], b.y()[i], b.z()[i], k);
+                        Front.Brings g = field.brings(b.x()[i], b.y()[i], b.z()[i], k);
                         if (g == null || g.peak() == 0) continue;
                         press.add(new Solid.Press(i, k, g.peak(), g.push()));
                         first = Math.min(first, g.after());

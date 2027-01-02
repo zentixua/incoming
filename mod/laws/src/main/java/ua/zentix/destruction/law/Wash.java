@@ -27,6 +27,13 @@ final class Wash implements Air.Wave {
         return false;
     }
 
+    /** Blocks of air worked round a building of that size: its whole box, for a wave comes to all of it. */
+    static long cells(int wide, int high, int deep) { return (wide + 2L * EDGE) * (high + EDGE) * (deep + 2L * EDGE); }
+    static long cells(int[] x, int[] y, int[] z) { return cells(wide(x), Arrays.stream(y).max().orElse(0) + 1, wide(z)); }
+    private static int wide(int[] v) { return v.length == 0 ? 0 : Arrays.stream(v).max().getAsInt() - Arrays.stream(v).min().getAsInt() + 1; }
+    /** More is not worked: two thin walls of 150 blocks with a mast at their corner are 2 million and took 16 s, 540,000 took 2.5 s; nine storeys are 26,000 and take a quarter of one. */
+    static final long MOST_CELLS = 250_000;
+
     final int[] charge;
     private final Front.Curve curve;
     private final Came came;
@@ -76,16 +83,16 @@ final class Wash implements Air.Wave {
         if (rNear == Double.MAX_VALUE) return false;
         spread();
         quick = Shock.front(curve.peak(rNear));
-        double nearest = Double.MAX_VALUE;
-        for (int x = b.box[0] - 1; x <= b.box[3]; x += b.box[3] + 1 - b.box[0]) for (int z = b.box[2] - 1; z <= b.box[5]; z++) nearest = Math.min(nearest, far(x, z));
-        for (int z = b.box[2] - 1; z <= b.box[5]; z += b.box[5] + 1 - b.box[2]) for (int x = b.box[0] - 1; x <= b.box[3]; x++) nearest = Math.min(nearest, far(x, z));
+        // the place of the rim it comes to first, which over a wide roof is overhead
+        double near = 0;
+        for (int k : new int[]{0, 2, 1}) { double d = Math.max(0, Math.max(b.box[k] - 1 - charge[k], charge[k] - b.box[k + 3])); near += d * d; }
+        double nearest = Math.sqrt(near);
         begins = tNear + (nearest - rNear) / quick;
         // along it, and the blow on its face runs off round the nearest of its edges, there and back
         double deep = Math.abs(to[0]) * (hi[0] - lo[0] + 1) + Math.abs(to[2]) * (hi[2] - lo[2] + 1), wide = Math.abs(to[2]) * (hi[0] - lo[0] + 1) + Math.abs(to[0]) * (hi[2] - lo[2] + 1);
-        crossing = (deep + Math.min(wide, 2 * (hi[1] + 1))) / Shock.SOUND;
+        crossing = (deep + Math.abs(to[1]) * (hi[1] + 1) + Math.min(wide, 2 * (hi[1] + 1))) / Shock.SOUND;
         return true;
     }
-    private double far(int x, int z) { double dx = x - charge[0], dz = z - charge[2], dy = Math.max(0, charge[1] - b.box[4]); return Math.sqrt(dx * dx + dy * dy + dz * dz); }
     /** The two level ways first, here as everywhere: a house turned or mirrored has the same sums to the last bit. */
     private static double dot(double[] v, double x, double y, double z) { return v[0] * x + v[2] * z + v[1] * y; }
     private int bin(double x, double y, double z) { return Math.clamp((int) Math.rint(dot(across, x, y, z)) - a0, 0, na - 1) * nb + Math.clamp((int) Math.rint(dot(up, x, y, z)) - b0, 0, nb - 1); }
@@ -117,7 +124,8 @@ final class Wash implements Air.Wave {
 
     /** What presses on a face: the air, and in the front's first instant the front; what it had of that too early it has less of after it. */
     double first(int o, double g, double since, double h) {
-        if (since < FIRST) { double p = Math.max(g, Math.rint(b.peak[o] * (1 - since / FIRST))); b.owed[o] += (p - g) * h; return p; }
+        double u = since / b.lasts[o];
+        if (since < FIRST && u < 1) { double p = Math.max(g, Math.rint(b.peak[o] * (1 - u) * Math.exp(-u) * (1 - since / FIRST))); b.owed[o] += (p - g) * h; return p; }
         if (b.owed[o] <= 0 || g <= 0) return g;
         double back = Math.min(Math.min(g, 2 * b.owed[o] / FIRST), b.owed[o] / h);
         b.owed[o] -= back * h;
@@ -146,7 +154,8 @@ final class Wash implements Air.Wave {
         for (int k = 0; k < many; k++) {
             int o = struck[k], q = Arrays.binarySearch(b.list, 0, b.looks, o);
             double thrown = b.thrown(o);
-            if (q < 0 || b.gone(o / 6) || thrown == 0) continue;
+            // what is too deep to bend is not moved by a piece either
+            if (q < 0 || b.gone(o / 6) || thrown == 0 || plate(o).least == Double.MAX_VALUE) continue;
             speed[o] += thrown / plate(o).moving();
             least[q] = -Double.MAX_VALUE;
         }
@@ -308,21 +317,24 @@ final class Wash implements Air.Wave {
         double l = Math.E * curve.push(rNear) / curve.peak(rNear), u = (t - tNear) / l, left = u >= 1 ? 0 : l * rest(u) / Air.course(u);
         boolean goes = false;
         for (int q = 0; q < b.looks && !goes; q++) goes = !b.gone(b.list[q] / 6) && goes(b.list[q], lately[q], left);
-        if (!goes || t - begins > MOST) {
-            for (int k = 0; k < 2; k++) {
-                double f = 0;
-                for (int i = 0; i < b.s.n; i++) if (!b.gone(i)) { double q = Math.rint(mean[k][i] / since); f += q; all[k][i] += q * left; }
-                lateSum[k] += f * left; lateTurn[k] += f * left * (t - went + 2 * left / 3);
-                sums[k] += f * left; turns[k] += f * left * (t - begins + 2 * left / 3);
-                if (Math.abs(sums[k]) >= farthest[k]) takes(k);
-            }
-            return true;
-        }
+        if (!goes || t - begins > MOST) { toCome = left; return true; }
         looks();
         return false;
     }
+    private double toCome;
+    /** It is over: the building has what is still to come, as it pressed in the mean. */
+    void ends() {
+        double left = toCome, t = b.now();
+        for (int k = 0; k < 2; k++) {
+            double f = 0;
+            for (int i = 0; i < b.s.n; i++) if (!b.gone(i)) { double q = Math.rint(mean[k][i] / since); f += q; all[k][i] += q * left; }
+            lateSum[k] += f * left; lateTurn[k] += f * left * (t - went + 2 * left / 3);
+            sums[k] += f * left; turns[k] += f * left * (t - begins + 2 * left / 3);
+            if (Math.abs(sums[k]) >= farthest[k]) takes(k);
+        }
+    }
     /** From now on anew. */
-    private void looks() { Arrays.fill(lately, 0); for (double[] m : mean) Arrays.fill(m, 0); since = 0; }
+    void looks() { Arrays.fill(lately, 0); for (double[] m : mean) Arrays.fill(m, 0); since = 0; }
     /** Whether what pressed it at most lately would still take it, dying away with so much to come. */
     private boolean goes(int o, double p, double left) {
         double v = speed[o], x = way[o];

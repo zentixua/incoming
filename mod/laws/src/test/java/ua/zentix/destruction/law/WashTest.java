@@ -116,6 +116,38 @@ class WashTest {
         for (Struck.Bent q : w.bent()) assertTrue(q.when() > 60 / 400. && q.share() < 1 && !gone.contains(q.block()), q.toString());
     }
 
+    /** A charge over a wide roof comes to the roof first: no later than the front does, and with about its push. */
+    @Test void fromOverheadTheRoofHasTheWholeBlow() {
+        Town t = new Town().box(0, 0, 0, 30, 4, 30, BRICK).box(1, 0, 1, 29, 4, 29, Stuff.AIR).box(0, 5, 0, 30, 5, 30, BOARDS);
+        Building b = of(t);
+        Front.Curve c = Doors.tnt(200);
+        int roof = 0;
+        while (b.x()[roof] != 15 || b.y()[roof] != 5 || b.z()[roof] != 15) roof++;
+        int face = 6 * roof + 2;
+        double[] had = new double[1];
+        Blown.TAP.set((now, step, o, p, gas) -> { if (o == face) had[0] += Math.max(0, p) * step; });
+        try { open(b, 15, 45, 15, c); } finally { Blown.TAP.remove(); }
+        double r = 39, asked = c.push(r) * Break.onFace(c.peak(r), 1) / c.peak(r);
+        assertTrue(had[0] > .8 * asked && had[0] < 1.2 * asked, had[0] + " of " + asked);
+    }
+
+    /** A few kilograms press for some milliseconds: no wall has more of it than that. */
+    @Test void aSmallChargeIsNotStretched() {
+        for (double[] q : new double[][]{{1, 5}, {2, 6}, {4, 7}}) {
+            int n = lost(house(BOARDS), (int) -q[1], 3, Doors.tnt(q[0]), 0).size();
+            assertTrue(n <= 8, q[0] + " kg: " + n);
+        }
+    }
+
+    /** What is left of a house may be the land listed with it alone; and a box of air past all sense is not worked. */
+    @Test void landAloneAndThinGiantsAreAnswered() {
+        Town soil = new Town().box(0, 0, 0, 8, 3, 8, Stuffs.SOIL.even());
+        assertTrue(lost(soil, -60, 4, curve(20e3, 1), 0).size() <= of(soil).size());
+        Town giant = new Town().box(0, 0, 0, 149, 2, 0, BRICK).box(0, 0, 0, 0, 2, 149, BRICK).box(0, 0, 0, 0, 79, 0, BRICK);
+        Building b = of(giant);
+        org.junit.jupiter.api.Assertions.assertTimeout(java.time.Duration.ofSeconds(5), () -> Doors.with(new PlainFacts()).struck().begin(b, new boolean[b.size()], List.of(new Struck.Burst(0, -40, 1, 60, 0, 0, 0, curve(20e3, 1), null))).on(100));
+    }
+
     /** Walls with no opening shut it out: a room that cannot fill is pressed for all of the push, one with a door only until it is full. */
     @Test void aRoomThatFillsIsSparedWhatAShutOneBears() {
         Town open = new Town().box(0, 0, 0, 8, 3, 8, BRICK).box(1, 0, 1, 7, 2, 7, Stuff.AIR), shut = new Town().box(0, 0, 0, 8, 3, 8, BRICK).box(1, 0, 1, 7, 2, 7, Stuff.AIR);
@@ -138,10 +170,11 @@ class WashTest {
         assertEquals(one, two);
     }
     /** With a front that nothing has weakened. */
-    private static List<Blown.Gone> open(Building b, int x, int z, Front.Curve c) {
+    private static List<Blown.Gone> open(Building b, int x, int z, Front.Curve c) { return open(b, x, 1, z, c); }
+    private static List<Blown.Gone> open(Building b, int x, int y, int z, Front.Curve c) {
         int[][] d = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-        Wash w = new Wash(new int[]{x, 1, z}, c, (i, k) -> {
-            double dx = b.x()[i] + d[k][0] - x, dy = b.y()[i] + d[k][1] - 1, dz = b.z()[i] + d[k][2] - z, r = Math.sqrt(dx * dx + dz * dz + dy * dy), p = c.peak(r), cos = Math.max(0, -(dx * d[k][0] + dz * d[k][2] + dy * d[k][1]) / r);
+        Wash w = new Wash(new int[]{x, y, z}, c, (i, k) -> {
+            double dx = b.x()[i] + d[k][0] - x, dy = b.y()[i] + d[k][1] - y, dz = b.z()[i] + d[k][2] - z, r = Math.sqrt(dx * dx + dz * dz + dy * dy), p = c.peak(r), cos = Math.max(0, -(dx * d[k][0] + dz * d[k][2] + dy * d[k][1]) / r);
             return new Front.Brings(Math.rint(Break.onFace(p, cos)), c.push(r), Math.E * c.push(r) / p, r / 380, 1);
         });
         return new Blown(b.found(), new Stand(b.found(), b.x().clone(), b.y().clone(), b.z().clone()), w, 1, true).answer();
