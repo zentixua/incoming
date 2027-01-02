@@ -249,8 +249,8 @@ public final class Blasts {
         bus.addListener(EventPriority.LOW, (DataMapsUpdatedEvent e) -> Matter.forget());
         bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background("blast", () -> {
             Blast.warm();
-            if (Bursts.on) Ruin.warm(System.nanoTime() + WARM);
             if (Bursts.on && ModList.get().isLoaded("sable")) Aboard.warm();
+            if (Bursts.on) Ruin.warm(System.nanoTime() + WARM);
             return null;
         }));
     }
@@ -604,7 +604,7 @@ public final class Blasts {
                 long[] shared = w.breaks && !other ? Arrays.stream(blast.place, 0, blast.size).filter(g.until::containsKey).toArray() : new long[0];
                 List<BlockPos> blocks = reaches(level, w, w.at, w.kg, c.seen, blast, g);
                 blast.free();
-                if (c.crafts != null) c.crafts.go(level, w, g.beside);
+                if (c.crafts != null) c.crafts.go(level, w, other ? g.bursts.craft : null, g.beside);
                 if (!other) for (BlockPos p : blocks) g.take(p.asLong(), level.getGameTime() + Going.TICKS);
                 if (other) for (BlockPos p : blocks) g.heard.add(p.asLong());
                 if (other) breaks.add(() -> {
@@ -721,9 +721,9 @@ public final class Blasts {
                     g.changed();
                 }
                 if (blast == null) return;
+                if (crafts != null) crafts.go(level, w, w.breaks && Bursts.takes(blast, kg) ? g.bursts.craft : null, g.beside);
                 done(level, w, at, kg, seen, left, blast, g);
                 blast.free();
-                if (crafts != null) crafts.go(level, w, g.beside);
             });
             return true;
         });

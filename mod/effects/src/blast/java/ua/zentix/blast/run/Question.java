@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
@@ -33,14 +34,35 @@ final class Question {
     private volatile boolean ahead, dropped;
     private boolean claimed;
 
+    /** Craft stand in what is asked, and are asked with it. */
+    final boolean craft;
+
     Question(Land land, List<Vec3> eyes, long moment, boolean ahead) {
+        this(land, eyes, moment, ahead, null);
+    }
+
+    /** A burst beside craft: if they are near a building its gas comes to, that building has them, else they are begun alone. */
+    Question(Land land, List<Vec3> eyes, long moment, Aboard craft) {
+        this(land, eyes, moment, false, craft);
+    }
+
+    private Question(Land land, List<Vec3> eyes, long moment, boolean ahead, @Nullable Aboard aboard) {
         this.land = land;
         this.moment = moment;
         this.ahead = ahead;
         Ruin r = Ruin.of(land.cells, land.built, land.charges);
-        for (int i = 0; r != null && i < r.events(); i++) jobs.add(new Job(r.begin(i), away(r.box(i), eyes)));
+        int in = -1;
+        for (int i = 0; aboard != null && r != null && in < 0 && i < r.events(); i++) if (r.takesCraft(i) && aboard.near(r.box(i), NEAR)) in = i;
+        CompletableFuture<Void> end = new CompletableFuture<>();
+        Ruin.Beside beside = in < 0 ? null : aboard.with(end);
+        craft = beside != null;
+        if (aboard != null && !craft) aboard.alone();
+        for (int i = 0; r != null && i < r.events(); i++) jobs.add(new Job(i == in && craft ? r.begin(i, beside) : r.begin(i), away(r.box(i), eyes), i == in ? end : null));
         left = jobs.size();
     }
+
+    /** Blocks between a craft and a building that share their air. */
+    static final double NEAR = 2;
 
     void begin() {
         Crew.add(jobs);
@@ -89,7 +111,10 @@ final class Question {
         private final Ruin.Work work;
         private final double far;
 
-        Job(Ruin.Work work, double far) {
+        private final @Nullable CompletableFuture<Void> end;
+
+        Job(Ruin.Work work, double far, @Nullable CompletableFuture<Void> end) {
+            this.end = end;
             this.work = work;
             this.far = far;
         }
@@ -119,7 +144,9 @@ final class Question {
                 List<Ruin.Gone> all = new ArrayList<>(gone);
                 all.addAll(a.gone());
                 says(new Part(all, a.bent(), far, System.nanoTime()), true);
+                if (end != null) end.complete(null);
             } catch (Throwable e) {
+                if (end != null) end.completeExceptionally(e);
                 BlastMod.LOG.error("The law of bursts has failed at {}: what it has not said yet there stays as it stands", land.charges.getFirst(), e);
                 says(new Part(List.of(), List.of(), far, System.nanoTime()), true);
             }

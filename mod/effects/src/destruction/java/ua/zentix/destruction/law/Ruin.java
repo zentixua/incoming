@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 import ua.zentix.base.api.Material;
 import ua.zentix.laws.front.OneFront;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * What charges of one moment take of all that is built round them, by the law in which front, air and solid are worked together ({@link Village}). This is the only way from the game into it: a land and its charges go in, blocks
@@ -193,6 +194,19 @@ public final class Ruin {
         }
     }
 
+    /** Whoever has craft standing in what is built: they are asked with it, over one air ({@link Together}). {@code world} is counted from {@code low} up, as its blocks and the charge are. */
+    public interface Beside {
+        Together begin(Cells world, int low, List<int[]> blocks, int x, int y, int z, double kg);
+
+        /** It has gone on. */
+        void told(Together t, boolean over);
+    }
+
+    /** Whether craft can be asked with this event: one charge, whose gas comes there. */
+    public boolean takesCraft(int event) {
+        return alone(events.get(event));
+    }
+
     /** How many events share no charge: each may be worked on a thread of its own. */
     public int events() {
         return events.size();
@@ -218,13 +232,16 @@ public final class Ruin {
     public final class Work {
         private final Village.Event of;
         private Blown one;
+        private final @Nullable Beside beside;
+        private Together together;
         private Many many;
         private double[] had, most;
         private boolean[] told;
         private double now;
         private boolean over;
 
-        private Work(int event) {
+        private Work(int event, @Nullable Beside beside) {
+            this.beside = beside;
             of = events.get(event);
             if (!alone(of)) many = village.many.get(event);
         }
@@ -238,7 +255,8 @@ public final class Ruin {
         public List<Gone> on(double seconds) {
             if (told == null) begin();
             now += seconds;
-            over = one != null ? one.on(now) : many.on(now);
+            over = together != null ? together.on(now) : one != null ? one.on(now) : many.on(now);
+            if (together != null) beside.told(together, over);
             List<Gone> l = new ArrayList<>();
             Stand s = stand();
             boolean[] out = one != null ? one.broken : many.out;
@@ -258,7 +276,8 @@ public final class Ruin {
         private void begin() {
             if (many == null) {
                 Many.Charge c = of.all().getFirst();
-                one = Blown.begin(world, of.blocks(), c.x(), c.y(), c.z(), c.kg());
+                if (beside != null) together = beside.begin(world, low, of.blocks(), c.x(), c.y(), c.z(), c.kg());
+                one = together != null ? together.world() : Blown.begin(world, of.blocks(), c.x(), c.y(), c.z(), c.kg());
                 had = one.had;
                 most = one.most;
             } else {
@@ -298,7 +317,12 @@ public final class Ruin {
     private static final Comparator<Gone> ORDER = Comparator.comparingDouble(Gone::seconds).thenComparingInt(Gone::y).thenComparingInt(Gone::x).thenComparingInt(Gone::z);
 
     public Work begin(int event) {
-        return new Work(event);
+        return begin(event, null);
+    }
+
+    /** @param beside craft asked with it, if it {@link #takesCraft}; null: none */
+    public Work begin(int event, @Nullable Beside beside) {
+        return new Work(event, beside);
     }
 
     /** Works one event to its end, at once. */

@@ -4,6 +4,7 @@ import dev.ryanhcode.sable.companion.SubLevelAccess;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
@@ -135,6 +136,8 @@ final class Crafts {
                 return false;
             }
             aboard = new Aboard(level, now, cells, at);
+            // what is asked for before it comes is asked alone
+            if (!comes) aboard.alone();
             return true;
         }
         if (comes) count(world, way);
@@ -143,6 +146,15 @@ final class Crafts {
     private volatile @Nullable Aboard aboard;
     /** What was asked about these bursts before they came. */
     List<Aboard> early = List.of();
+
+    /** Whether any of them is in or by one of these blocks of the world. */
+    boolean in(List<int[]> built) {
+        for (Hull h : hulls) {
+            AABB b = h.bounds.inflate(Question.NEAR);
+            for (int[] p : built) if (b.contains(p[0] + .5, p[1] + .5, p[2] + .5)) return true;
+        }
+        return false;
+    }
 
     /** For a burst that is still to come: what this has begun, for {@link #early} of the burst itself; null: it was begun before, or there is nothing to ask. */
     @Nullable Aboard aboard() {
@@ -224,8 +236,10 @@ final class Crafts {
     }
 
     /** Into the world; server thread. An explosion of the game has pushed them already, by Sable's own hand. */
-    void go(ServerLevel level, Blasts.Waiting w, List<BooleanSupplier> later) {
+    void go(ServerLevel level, Blasts.Waiting w, @Nullable Map<Blasts.Waiting, Aboard> built, List<BooleanSupplier> later) {
         if (aboard != null) {
+            if (built != null) built.put(w, aboard);
+            else aboard.alone();
             later.add(() -> aboard.step(level, w));
             return;
         }

@@ -31,6 +31,7 @@ import ua.zentix.base.api.WorkBudget;
 import ua.zentix.blast.BlastMod;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Ruin;
 import ua.zentix.destruction.law.Stance;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Together;
@@ -95,7 +96,7 @@ final class Aboard {
     }
 
     private final List<One> all = new ArrayList<>();
-    private final CompletableFuture<Void> work;
+    private volatile @Nullable CompletableFuture<Void> work;
     private volatile Known known;
     private volatile boolean dropped;
     private final double kg;
@@ -103,54 +104,112 @@ final class Aboard {
     /** The burst, {@link System#nanoTime}: what goes later in it is not seen before. */
     private long moment;
 
-    /** Any thread. @param land the world as it was */
+    private final Cells land;
+    private final double x, y, z;
+    private final int low;
+    private final Map<Stuff, Stuff> even = new IdentityHashMap<>();
+
+    /** Any thread. It is worked once it has been told how: {@link #alone}, or with a building ({@link Ruin.Beside}). @param land the world as it was */
     Aboard(ServerLevel level, List<Hull> hulls, Cells land, Blast burst) {
-        int low = level.getMinBuildHeight(), ox = Mth.floor(burst.x), oz = Mth.floor(burst.z);
-        Map<Stuff, Stuff> even = new IdentityHashMap<>();
-        List<Together.Craft> crafts = new ArrayList<>();
-        for (Hull h : hulls) {
-            all.add(new One(h));
+        for (Hull h : hulls) all.add(new One(h));
+        this.land = land;
+        low = level.getMinBuildHeight();
+        kg = burst.out;
+        x = burst.x;
+        y = burst.y;
+        z = burst.z;
+    }
+
+    /** The craft as the law takes them, the world counted from there. */
+    private List<Together.Craft> crafts(int ox, int oy, int oz) {
+        List<Together.Craft> l = new ArrayList<>();
+        for (One o : all) {
+            Hull h = o.hull;
             BoundingBox b = h.box;
             Set<BlockPos> holes = new HashSet<>(h.gone);
-            Craft.Pose p = h.pose;
-            crafts.add(new Together.Craft((x, y, z) -> !b.isInside(x, y, z) || !holes.isEmpty() && holes.contains(new BlockPos(x, y, z)) ? Stuff.AIR : even(even, Matter.of(h.window.at(x, y, z))), b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ(),
-                    Stance.of(new double[]{p.point().x, p.point().y, p.point().z}, new double[]{p.at().x - ox, p.at().y - low, p.at().z - oz}, p.axes(), new double[]{p.speed().x, p.speed().y, p.speed().z}, new double[]{p.spin().x, p.spin().y, p.spin().z})));
+            Craft.Pose p = o.parts.getFirst().pose;
+            l.add(new Together.Craft((a, c, d) -> !b.isInside(a, c, d) || !holes.isEmpty() && holes.contains(new BlockPos(a, c, d)) ? Stuff.AIR : even(even, Matter.of(h.window.at(a, c, d))), b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ(),
+                    Stance.of(new double[]{p.point().x, p.point().y, p.point().z}, new double[]{p.at().x - ox, p.at().y - oy, p.at().z - oz}, p.axes(), new double[]{p.speed().x, p.speed().y, p.speed().z}, new double[]{p.spin().x, p.spin().y, p.spin().z})));
         }
-        kg = burst.out;
-        double x = burst.x - ox, y = burst.y - low, z = burst.z - oz;
+        return l;
+    }
+
+    private void begun(Together t) {
+        for (int k = 0; k < all.size(); k++) {
+            One o = all.get(k);
+            List<int[]> blocks = t.blocks(k);
+            o.mass = new double[blocks.size()];
+            for (int i = 0; i < o.mass.length; i++) o.mass[i] = Matter.of(o.hull.window.at(blocks.get(i)[0], blocks.get(i)[1], blocks.get(i)[2])).mass();
+            o.blocks = blocks;
+        }
+        // on few cores the craft's own physics wants the other one
+        if (Cores.laws() > 2) WorkBudget.background("craft", () -> {
+            t.ahead();
+            return null;
+        });
+        told = System.nanoTime();
+    }
+    private long told;
+
+    private void tells(Together t, boolean over) {
+        long now = System.nanoTime();
+        if (!over && now - told < TELLS) return;
+        told = now;
+        List<List<Lost>> lost = new ArrayList<>();
+        List<float[]> pressed = new ArrayList<>();
+        for (int k = 0; k < all.size(); k++) {
+            lost.add(t.craft(k).stream().map(w -> new Lost(new BlockPos(w.x(), w.y(), w.z()), w.when())).toList());
+            pressed.add(t.pressed(k));
+        }
+        known = new Known(lost, pressed, over);
+    }
+
+    /** No building is asked with them: what the world has there stands in the way and is lost to nothing here. */
+    synchronized void alone() {
+        if (work != null) return;
         work = WorkBudget.background("craft", () -> {
-            Together t = Together.begin((a, b, c) -> even(even, known(land.at(a + ox, b + low, c + oz))), List.of(), crafts, x, y, z, kg);
-            for (int k = 0; k < all.size(); k++) {
-                One o = all.get(k);
-                List<int[]> blocks = t.blocks(k);
-                o.mass = new double[blocks.size()];
-                for (int i = 0; i < o.mass.length; i++) o.mass[i] = Matter.of(o.hull.window.at(blocks.get(i)[0], blocks.get(i)[1], blocks.get(i)[2])).mass();
-                o.blocks = blocks;
-            }
-            // on few cores the craft's own physics wants the other one
-            if (Cores.laws() > 2) WorkBudget.background("craft", () -> {
-                t.ahead();
-                return null;
-            });
-            boolean over = false;
-            long told = System.nanoTime();
-            while (!over && !dropped) {
-                aside();
+            int ox = Mth.floor(x), oz = Mth.floor(z);
+            Together t = Together.begin((a, b, c) -> even(even, known(land.at(a + ox, b + low, c + oz))), List.of(), crafts(ox, low, oz), x - ox, y - low, z - oz, kg);
+            begun(t);
+            long began = System.nanoTime();
+            for (boolean over = false; !over && !dropped; tells(t, over)) {
+                aside(began);
                 over = t.on(Math.nextUp(t.now()));
-                long now = System.nanoTime();
-                if (!over && now - told < TELLS) continue;
-                told = now;
-                List<List<Lost>> lost = new ArrayList<>();
-                List<float[]> pressed = new ArrayList<>();
-                for (int k = 0; k < all.size(); k++) {
-                    lost.add(t.craft(k).stream().map(w -> new Lost(new BlockPos(w.x(), w.y(), w.z()), w.when())).toList());
-                    pressed.add(t.pressed(k));
-                }
-                known = new Known(lost, pressed, over);
             }
             return null;
         });
     }
+
+    /** With the building they stand in or by: whoever works that works them, and says when it is over or has failed. Null: they are worked already. */
+    synchronized Ruin.@Nullable Beside with(CompletableFuture<Void> end) {
+        if (work != null) return null;
+        work = end;
+        return new Ruin.Beside() {
+            @Override
+            public Together begin(Cells world, int low, List<int[]> blocks, int x, int y, int z, double kg) {
+                Together t = Together.begin(world, blocks, crafts(0, low, 0), x + .5, y + .5, z + .5, kg);
+                begun(t);
+                return t;
+            }
+
+            @Override
+            public void told(Together t, boolean over) {
+                tells(t, over);
+            }
+        };
+    }
+
+    /** Whether any of them lies so near to that box of the world, x, y, z of its lowest and highest block. */
+    boolean near(int[] box, double far) {
+        for (One o : all) {
+            BoundingBox b = o.hull.box;
+            double r = .5 * Math.sqrt(Mth.square(b.getXSpan()) + Mth.square(b.getYSpan()) + Mth.square(b.getZSpan())) + far;
+            Vec3 m = o.hull.pose.at();
+            if (m.x > box[0] - r && m.x < box[3] + 1 + r && m.y > box[1] - r && m.y < box[4] + 1 + r && m.z > box[2] - r && m.z < box[5] + 1 + r) return true;
+        }
+        return false;
+    }
+
     /** When the server's tick began, {@link System#nanoTime}; 0: it is between two. */
     private static volatile long tick;
 
@@ -159,11 +218,14 @@ final class Aboard {
         bus.addListener(EventPriority.LOWEST, (ServerTickEvent.Post e) -> tick = 0);
     }
 
-    /** The craft's own physics goes on all cores at once, within the tick, and waits there for the last of them: while it does this thread stands aside, but no longer than {@link #ASIDE}, or a slow server would never hear the end. */
-    private static void aside() {
-        for (long t = tick; t != 0 && t == tick && System.nanoTime() - t < ASIDE; ) LockSupport.parkNanos(200_000);
+    /** The craft's own physics goes on all cores at once, within the tick, and waits there for the last of them: while it does this thread stands aside, but for half of its time at most, or a server whose ticks follow on each other would never hear the end. */
+    private void aside(long began) {
+        long t = tick, from = System.nanoTime();
+        if (t == 0 || 2 * stood > from - began) return;
+        while (t == tick && 2 * (stood + System.nanoTime() - from) <= System.nanoTime() - began) LockSupport.parkNanos(200_000);
+        stood += System.nanoTime() - from;
     }
-    private static final long ASIDE = 25_000_000;
+    private long stood;
 
     /** ns between two tellings: some four a tick, so a tick is never long behind. */
     private static final long TELLS = 12_000_000;
@@ -210,7 +272,8 @@ final class Aboard {
     /** Once a tick, server thread; true: over. */
     boolean step(ServerLevel level, Blasts.Waiting w) {
         if (moment == 0) moment = System.nanoTime();
-        boolean done = work.isDone();
+        CompletableFuture<Void> work = this.work;
+        boolean done = work != null && work.isDone();
         if (done && work.isCompletedExceptionally()) {
             // what went by touch has gone all the same
             for (One o : all) go(level, w, o, List.of(), null);
