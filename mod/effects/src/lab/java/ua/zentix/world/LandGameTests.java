@@ -30,6 +30,8 @@ import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.WorldRules;
 import ua.zentix.laws.said.Voice;
 import ua.zentix.laws.v1.Gift;
 import ua.zentix.laws.v1.Place;
@@ -99,6 +101,29 @@ public final class LandGameTests {
         }
         try (Deeds d = new Deeds(at)) {
             t.assertTrue(d.spoken(b).id().equals(new UUID(0, b)) && d.cause(c) != null && Files.size(at) == both, "what was added after is lost");
+        }
+        t.succeed();
+    }
+
+    /** A deed another version has kept with no words, or with words nobody can read, is still whose it was: a world never goes without the engine for it. */
+    @GameTest(template = "pad")
+    public static void aDeedWithoutWordsIsStillSomebodys(GameTestHelper t) throws IOException {
+        Path at = file(t);
+        Cause one = LineGameTests.cause(WorldRules.ALL), two = LineGameTests.cause(WorldRules.ALL);
+        try (Ledger l = new Ledger(at)) {
+            l.found();
+            for (Cause c : List.of(one, two)) {
+                CompoundTag tag = new CompoundTag();
+                tag.putLong("deed", c == one ? 1 : 2);
+                tag.put("cause", Cause.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, c).getOrThrow());
+                if (c == two) tag.putByteArray("said", new byte[]{1, 2, 3});
+                l.add(tag);
+            }
+        }
+        for (int k = 0; k < 2; k++) try (Deeds d = new Deeds(at)) {
+            t.assertTrue(d.cause(1).equals(one) && d.cause(2).equals(two) && d.spoken(1) != null && d.said().isEmpty(), "not whose it was");
+            d.forget(Set.of(1L), 100_000);
+            d.keep(Set.of(1L, 2L), 0);
         }
         t.succeed();
     }

@@ -187,6 +187,11 @@ public final class Lived {
         }, "lived watch");
         t.setDaemon(true);
         t.start();
+        // a run with the engine off proves nothing, and says so at once
+        for (ServerLevel l : server.getAllLevels()) if (WorldLaws.ON && WorldLaws.of(l) == null) {
+            Base.LOG.error("LIVED the engine is off in {}: this run ends", l.dimension().location());
+            Runtime.getRuntime().halt(3);
+        }
         Base.LOG.info("LIVED life {} begins at {} of {}, engine {}, ends by a {} after {}", life, total, TICKS, WorldLaws.ON, cuts ? "cut" : "stop", ends);
     }
 
