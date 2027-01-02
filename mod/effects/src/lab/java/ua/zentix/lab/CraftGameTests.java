@@ -267,7 +267,7 @@ public final class CraftGameTests {
     }
 
     /** A hull in a hall of boards with its gate open, 2 kg in the hull: both are asked over one air, and both go. */
-    private static void hall(GameTestHelper test, int place, double turned) {
+    private static void hall(GameTestHelper test, int place, double turned, int fuse, int ahead, int rests) {
         if (Own.noCraft(test)) return;
         ServerLevel level = test.getLevel();
         BlockPos o = new BlockPos(1000 + place * 400, 120, 3000), c = o.offset(4, 30, 5);
@@ -275,6 +275,7 @@ public final class CraftGameTests {
         SubLevelAccess[] craft = {null};
         List<String> told = new ArrayList<>();
         int[] hall = {0}, had = {0};
+        net.minecraft.world.entity.Entity[] lit = {null};
         long[] at = {0};
         test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(o), "the place is loading")).thenIdle(5).thenExecute(() -> {
             fill(level, o.offset(-6, -4, -6), o.offset(27, -1, 24), Blocks.STONE);
@@ -287,20 +288,41 @@ public final class CraftGameTests {
         }).thenWaitUntil(() -> test.assertTrue(!Craft.near(level, Vec3.atCenterOf(c), 20).isEmpty(), "no craft yet")).thenIdle(2).thenExecute(() -> {
             craft[0] = Craft.near(level, Vec3.atCenterOf(c), 20).getFirst();
             Body.set(craft[0], new Vec3(o.getX() + 10.5, o.getY() + 7, o.getZ() + 9), turned, Vec3.ZERO);
-        }).thenIdle(2).thenExecute(() -> {
+        }).thenIdle(rests).thenExecute(() -> {
             var box = Craft.plotBox(craft[0]);
             hall[0] = count(level, o);
             had[0] = BlastGameTests.planks(level, craft[0]);
+            Vec3 in = Craft.toWorld(level, new Vec3(box.minX() + 5.5, box.minY() + 2.5, box.minZ() + 3.5));
+            if (fuse > 0) {
+                var tnt = new net.minecraft.world.entity.item.PrimedTnt(level, in.x, in.y, in.z, null);
+                tnt.setNoGravity(true);
+                tnt.setDeltaMovement(Vec3.ZERO);
+                tnt.setFuse(fuse);
+                level.addFreshEntity(tnt);
+                lit[0] = tnt;
+            } else if (ahead > 0) charge(in, 2).ahead(level, test, ahead);
+            else charge(in, 2).go(level);
+            at[0] = System.nanoTime();
+        }).thenIdle(ahead).thenExecute(() -> {
+            if (ahead == 0) return;
+            var box = Craft.plotBox(craft[0]);
             charge(Craft.toWorld(level, new Vec3(box.minX() + 5.5, box.minY() + 2.5, box.minZ() + 3.5)), 2).go(level);
             at[0] = System.nanoTime();
-        }).thenExecuteFor(160, () -> {
+        }).thenExecuteFor(240, () -> {
+            if (lit[0] != null && !lit[0].isRemoved()) {
+                at[0] = System.nanoTime();
+                return;
+            }
             String now = planks(level, Vec3.atCenterOf(o))[0] + " and " + count(level, o);
             if (told.isEmpty() || !told.getLast().endsWith(now)) told.add((System.nanoTime() - at[0]) / 1_000_000 + " ms: " + now);
         }).thenExecute(() -> {
-            System.out.println("LAB craft in a hall, " + turned + ": hull " + had[0] + " and hall " + hall[0] + "; " + String.join("; ", told));
+            System.out.println("LAB craft in a hall, " + turned + (rests > 20 ? ", at rest" : "") + (fuse > 0 ? ", a fuse of " + fuse : ahead > 0 ? ", said ahead" : "") + ": hull " + had[0] + " and hall " + hall[0] + "; " + String.join("; ", told));
             int left = planks(level, Vec3.atCenterOf(o))[0];
-            test.assertTrue(!LAW || had[0] - left > 150, "the hull lost " + (had[0] - left));
-            test.assertTrue(!LAW || hall[0] - count(level, o) > 200, "the hall lost " + (hall[0] - count(level, o)));
+            test.assertTrue(!LAW || had[0] - left > (fuse > 0 ? 120 : 150), "the hull lost " + (had[0] - left));
+            // one TNT leaves the hall standing
+            test.assertTrue(!LAW || fuse > 0 || hall[0] - count(level, o) > 200, "the hall lost " + (hall[0] - count(level, o)));
+            // told.getFirst() is the state before anything went
+            test.assertTrue(!LAW || fuse + ahead < 20 || rests < 20 || Integer.parseInt(told.get(1).split(" ")[0]) < 250, "a burst whose fuse was seen burning is late: " + told.get(1));
         }).thenSucceed();
     }
 
@@ -312,12 +334,29 @@ public final class CraftGameTests {
 
     @GameTest(template = "pad", batch = "craft_hall", timeoutTicks = 2400)
     public static void craftAndItsHallAreOneQuestion(GameTestHelper test) {
-        hall(test, 12, 0);
+        hall(test, 12, 0, 0, 0, 2);
     }
 
     @GameTest(template = "pad", batch = "craft_hall_askew", timeoutTicks = 2400)
     public static void craftAskewAndItsHallAreOneQuestion(GameTestHelper test) {
-        hall(test, 13, 30);
+        hall(test, 13, 30, 0, 0, 2);
+    }
+
+    /** TNT in a hull in a hall: while its fuse burns both are asked, and go with the flash. */
+    @GameTest(template = "pad", batch = "craft_hall_fuse", timeoutTicks = 2400)
+    public static void craftAndItsHallAreAskedWhileTheFuseBurns(GameTestHelper test) {
+        hall(test, 14, 30, 80, 0, 100);
+    }
+
+    @GameTest(template = "pad", batch = "craft_hall_said", timeoutTicks = 2400)
+    public static void craftAndItsHallAreAskedWhenTheBurstIsSaidAhead(GameTestHelper test) {
+        hall(test, 15, 30, 0, 60, 100);
+    }
+
+    /** It falls to the floor between the word and the burst: it is asked anew as it lies then. */
+    @GameTest(template = "pad", batch = "craft_hall_moved", timeoutTicks = 2400)
+    public static void craftThatHasMovedInItsHallIsAskedAnew(GameTestHelper test) {
+        hall(test, 16, 30, 0, 60, 2);
     }
 
     /** Create itself: loaded only when it is there. */
