@@ -751,13 +751,17 @@ final class Stand {
         int[][] runs = push == null ? null : runs(push.alongX);
         boolean[] land = land();
         byte[] leans = new byte[n];
+        // what the land beside it bears of its weight, as the joints have it, hundredths of a newton
+        long[] hangs = new long[n];
         for (int l = h - 2; l > 0; l--) {
             int from = first[l], to = first[l + 1];
             for (int q = from; q < to; q++) {
                 int i = order[q];
                 if (!here[i] || land[i]) continue;
                 leans[i] = beside[i];
-                for (int k = 0; k < 4; k++) { int j = there(cell[i] + side(k)); if (j >= 0 && land[j]) leans[i] |= (byte) (1 << k); }
+                long face = (long) cm[i] * crush[i];
+                hangs[i] = leans(i, face);
+                for (int k = 0; k < 4; k++) { int j = there(cell[i] + side(k)); if (j >= 0 && land[j]) { leans[i] |= (byte) (1 << k); hangs[i] += 100 * Math.min(face, (long) cm[j] * crush[j]); } }
                 up[i] = i;
                 m[i] = kg[i];
                 mx[i] = (long) kg[i] * (x[i] - x0);
@@ -785,6 +789,7 @@ final class Stand {
                     mz[r] += mz[s];
                     firm[r] |= firm[s];
                     leans[r] |= leans[s];
+                    hangs[r] += hangs[s];
                     if (push != null) {
                         f[r] += f[s];
                         fy[r] += fy[s];
@@ -843,8 +848,8 @@ final class Stand {
             for (int q = from; q < to; q++) {
                 int i = order[q];
                 if (!here[i] || land[i] || find(i) != i || firm[i] || many[i] == 0) continue;
-                double load = m[i] * G, area = a[i] / 100., raw = load / (ac[i] * 10.), strong = ac[i] * 10. * Math.max(1, MARGIN * (note ? raw : wasP[i]));
-                double tight = load / strong, lean = 0, side = 0;
+                double load = m[i] * G, rests = Math.max(0, load - hangs[i] / 100.), area = a[i] / 100., raw = rests / (ac[i] * 10.), strong = ac[i] * 10. * Math.max(1, MARGIN * (note ? raw : wasP[i]));
+                double tight = rests / strong, lean = 0, side = 0;
                 double leansX = 0, leansZ = 0;
                 double grain = a[i] / 100. / many[i];
                 for (int k = 0; k < 4; k++) {

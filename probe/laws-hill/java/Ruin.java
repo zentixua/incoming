@@ -135,6 +135,35 @@ final class Ruin {
         all(j).stream().filter(Objects::nonNull).forEach(System.out::println);
         System.out.println("one block of land: " + n[0] + " of " + n[1] + " within what 5 % of charge does, and two blocks or 1 %");
     }
+    /** H7 where it hurts: at the largest leap each house has between 1 and 19 kg, to a hundredth of charge, one block of land put or taken beside it or the charge; held against what a hundredth of charge does, block by block. */
+    static void sharp(List<Scene> sc) {
+        int[] n = new int[2];
+        all(sc.stream().<Supplier<String>>map(s -> () -> {
+            double[] kg = new double[16];
+            List<Set<Long>> l = new ArrayList<>();
+            for (int i = 0; i < 16; i++) l.add(lost(s.t, s.at, s.c, kg[i] = Math.pow(19, i / 15.)));
+            int k = 0;
+            for (int i = 1; i < 15; i++) if (Mark.apart(l.get(i), l.get(i + 1)) > Mark.apart(l.get(k), l.get(k + 1))) k = i;
+            double a = kg[k], b = kg[k + 1];
+            Set<Long> low = l.get(k), high = l.get(k + 1);
+            while (b / a > 1.01) { double m = Math.sqrt(a * b); Set<Long> q = lost(s.t, s.at, s.c, m); if (Mark.apart(low, q) >= Mark.apart(q, high)) { b = m; high = q; } else { a = m; low = q; } }
+            int may = Math.max(Mark.apart(low, high), (int) Math.max(2, .01 * s.own.size())), most = 0;
+            StringBuilder o = new StringBuilder();
+            for (int[] w : new int[][]{{-2, 4, 1}, {14, 4, 1}, {5, -2, 1}, {5, 10, 0}, {-3, 2, 0}, {15, 6, 0}}) for (boolean up : new boolean[]{false, true}) {
+                if (w[0] == s.c[0] && w[1] == s.c[2]) continue;
+                int top = F + 30;
+                while (!s.t.at(w[0], top, w[1]).natural()) top--;
+                int y = top + w[2];
+                Cells t = (p, q, r) -> p == w[0] && q == y && r == w[1] ? w[2] == 1 ? Stuffs.SOIL : Stuff.AIR : s.t.at(p, q, r);
+                List<int[]> at = s.at.stream().filter(p -> !(p[0] == w[0] && p[1] == y && p[2] == w[1])).toList();
+                int d = Mark.apart(up ? high : low, lost(t, at, s.c, up ? b : a));
+                most = Math.max(most, d);
+                synchronized (n) { n[1]++; if (d <= may) n[0]++; }
+            }
+            return s.name() + String.format(Locale.ROOT, " from %.2f kg to %.2f: %d to %d lost; a block of land at most %d others%s", a, b, low.size(), high.size(), most, most > may ? " OUT" : "");
+        }).toList()).forEach(System.out::println);
+        System.out.println("one block of land at the largest leap of each: " + n[0] + " of " + n[1] + " within what a hundredth of charge does there, or two blocks or 1 %");
+    }
     public static void main(String[] a) {
         Set<String> w = new HashSet<>(Arrays.asList(a));
         List<String> houses = HOUSES.keySet().stream().filter(w::contains).toList();
@@ -144,6 +173,7 @@ final class Ruin {
         if (w.contains("table")) table(sc);
         if (w.contains("turns")) turns(sc.stream().filter(s -> !s.where.equals("beside")).toList());
         if (w.contains("jump")) jump(sc.stream().filter(s -> List.of("uphill", "downhill", "inside").contains(s.where) && !s.land.equals("plain")).toList(), 8);
+        if (w.contains("sharp")) sharp(sc.stream().filter(s -> List.of("uphill", "inside").contains(s.where)).toList());
         if (w.contains("steps")) for (String h : houses) for (int c : new int[]{0, 1, 2}) {
             System.out.print(h + (c == 0 ? " inside  " : c == 1 ? " uphill  " : " downhill") + " at 8 kg, slope from 0 to 1 by sixteenths:");
             int k = c;

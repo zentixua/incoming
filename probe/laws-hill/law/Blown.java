@@ -32,6 +32,7 @@ public final class Blown {
     Blown(Cells t, Stand s, int[] charge, double kg, double fine) {
         this.t = t; this.s = s; c = charge; this.kg = kg;
         Tap tap = TAP.get();
+        wet = water(t.at(c[0], c[1], c[2]));
         int n = s.n;
         broken = new boolean[n];
         when = new double[n];
@@ -179,8 +180,21 @@ public final class Blown {
     static final ThreadLocal<Tap> TAP = new ThreadLocal<>();
     /** How far round a charge the land is looked at for its height, m (est.; 2 and 5 give the same). */
     static final int ROUND = 3;
-    /** To a wave water is as hard as rock. */
-    static boolean water(Stuff s) { return !s.solid() && s.density() > 500; }
+    /** To a wave from without water is as hard as rock. What a charge in the water does is another law: to that the water is open, as it was. */
+    private static boolean water(Stuff s) { return !s.solid() && s.density() > 500; }
+    private boolean wet;
+    /** Soil, rock or water three wide or more at its height: {@link Stand} says it so too. Narrower it is a wall or a curtain: soil is asked as what it is made of, water is none. */
+    private boolean wide(int x, int y, int z) {
+        for (int k = 0; k < 9; k++) {
+            // the square round it first: nearly always that
+            int o = k == 0 ? 4 : k == 4 ? 0 : k, a = x + o / 3 - 1, b = z + o % 3 - 1;
+            boolean all = true;
+            for (int i = 0; i < 9 && all; i++) all = raw(a + i / 3 - 1, y, b + i % 3 - 1);
+            if (all) return true;
+        }
+        return false;
+    }
+    private boolean raw(int x, int y, int z) { if (y < 0) return true; Stuff q = t.at(x, y, z); return q.natural() || !wet && water(q); }
 
     /** The land as it lies: soil, rock and water that are no part of the building. */
     private final class Lie {
@@ -193,14 +207,14 @@ public final class Blown {
             for (int i = 0; i < s.n; i++) if (!s.ground[i]) lo = Math.min(lo, s.y[i]);
             for (int a = -reach - 1, k = 0; a <= reach + 1; a++) for (int b = -reach - 1; b <= reach + 1; b++, k++) {
                 int y = Math.max(roof, c[1] + reach), least = Math.max(-1, c[1] - reach);
-                while (y > least) { Stuff q = t.at(c[0] + a, y, c[2] + b); if (q.solid() || water(q)) break; y--; }
+                while (y > least) { Stuff q = t.at(c[0] + a, y, c[2] + b); if (q.solid() || !wet && water(q)) break; y--; }
                 tops[k] = y;
                 lo = Math.min(lo, y + 1);
                 hi = Math.max(hi, y);
             }
             floor = lo; high = hi;
         }
-        boolean is(int x, int y, int z) { if (y < 0) return true; int i = s.at(x, y, z); Stuff q = t.at(x, y, z); return i >= 0 ? s.ground[i] : q.natural() || water(q); }
+        boolean is(int x, int y, int z) { if (y < 0) return true; int i = s.at(x, y, z); return i >= 0 ? s.ground[i] : raw(x, y, z) && wide(x, y, z); }
         int top(int x, int z) { int a = x - c[0] + reach + 1, b = z - c[2] + reach + 1; return a < 0 || b < 0 || a > 2 * reach + 2 || b > 2 * reach + 2 ? c[1] - 1 : tops[a * (2 * reach + 3) + b]; }
         OneFront.Land front() {
             return new OneFront.Land() {
@@ -210,6 +224,8 @@ public final class Blown {
                 public int high() { return high + 1 - c[1]; }
             };
         }
+        /** Land as it bears a cloud of gas: a lid over a cellar too, though it can fall. */
+        private boolean near(int x, int y, int z) { return raw(x, y, z) && wide(x, y, z); }
         /** The lowest the air is worked: as far under house and charge as beside them, or where all is land. */
         int floor(int x0, int z0, int x1, int z1, int edge) {
             int h = c[1];
@@ -226,8 +242,8 @@ public final class Blown {
             int many = 0;
             for (int a = -ROUND; a <= ROUND; a++) for (int b = -ROUND; b <= ROUND; b++) if (a * a + b * b <= ROUND * ROUND) {
                 int d = 0;
-                if (is(c[0] + a, c[1], c[2] + b)) { while (d < 16 && is(c[0] + a, c[1] + d, c[2] + b)) d++; sum += 4 - 1 / (d + .5); }
-                else { while (!is(c[0] + a, c[1] - 1 - d, c[2] + b)) d++; sum += 1 / (d + .5); }
+                if (near(c[0] + a, c[1], c[2] + b)) { while (d < 16 && near(c[0] + a, c[1] + d, c[2] + b)) d++; sum += 4 - 1 / (d + .5); }
+                else { while (!near(c[0] + a, c[1] - 1 - d, c[2] + b)) d++; sum += 1 / (d + .5); }
                 many++;
             }
             return Math.max(0, Math.rint((many / sum - .5) * 1e6) / 1e6);
@@ -300,7 +316,7 @@ public final class Blown {
     private static double sq(int v, int lo, int hi) { double d = Math.max(0, Math.max(lo - v, v - hi)); return d * d; }
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }
     /** To the air: what covers less than half of its face, a fence or a rail, shuts nothing in. */
-    private boolean solid(int x, int y, int z) { if (y < 0) return true; int i = s.at(x, y, z); if (i < 0) { Stuff q = t.at(x, y, z); return q.solid() || water(q); } return !broken[i] && s.stuff[i].solid() && s.stuff[i].cover() >= .5; }
+    private boolean solid(int x, int y, int z) { if (y < 0) return true; int i = s.at(x, y, z); if (i < 0) { Stuff q = t.at(x, y, z); return q.solid() || !wet && water(q) && wide(x, y, z); } return !broken[i] && s.stuff[i].solid() && s.stuff[i].cover() >= .5; }
     private void faces(int[] node, Gas air) { for (int i = 0; i < s.n; i++) for (int k = 0; k < 6; k++) { int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2]; node[6 * i + k] = broken[i] || s.ground[i] || solid(x, y, z) ? -2 : air == null ? -1 : air.at(x, y, z); } }
     private static double arrives(OneFront.Wave w, double r) { double s = 0; for (double x = .05; x < r; x += .1) s += .1 / Shock.front(w.peak(x)); return s; }
 
