@@ -449,7 +449,11 @@ final class LevelLaws implements Keeper {
             // what was built beside rubble stood there from this tick on, whoever takes it away later
             if (!changes.isEmpty()) rested();
             // only the clock goes on, for what a mod has said for a time
-            else if (voice.timed()) journal.tick();
+            else if (voice.timed()) {
+                journal.tick();
+                // what waited for its time, a look at a house that is awake, has come to it: somebody has to work it
+                if (!engine.still()) begins();
+            }
             return;
         }
         tell();
