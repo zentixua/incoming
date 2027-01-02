@@ -192,7 +192,7 @@ public final class Blown {
             if (gone > 0) looks = list(node, list);
             if (air != null) {
                 if (now < burns) given += air.burn(kg * AFTER * Math.min(h, burns - now) / burns);
-                air.carries = now < burns; air.tau = SWING * step(now, 1); air.on(h);
+                air.carries = now < burns; air.tau = SWING * step(now, 1); if (now >= HAND) air.settles(); air.on(h);
             }
             now += h;
             step++;
@@ -357,6 +357,7 @@ public final class Blown {
 
     /** What burns on after the burst takes as long as its gas needs to find air: a wave four and a half times across some 8 m (after Oswald 2018; est.). Measured along lines through the charge, one log before the door changed it. */
     private static final double BURNS = .08;
+    static double HAND = Double.parseDouble(System.getProperty("hand", "9"));
     /** In units of a charge's own size, m / kg^(1/3): past this from all that is asked the gas is not worked. At 4 a fence post that came nearer than the house turned it on for the house too. */
     static final boolean RIM = !Boolean.getBoolean("still");
     static double EDGE = Double.parseDouble(System.getProperty("edge", "1"));
