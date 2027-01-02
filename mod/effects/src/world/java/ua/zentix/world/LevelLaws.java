@@ -183,14 +183,6 @@ final class LevelLaws implements Keeper {
         return engine.answer(a) == null && voice.keeps(a);
     }
 
-    /** Something is given, to come in so many ticks; nothing follows within this call. */
-    void give(Cause cause, long in, LongFunction<Laws.Mail> gift) {
-        if (!goes) begins();
-        tell();
-        if (!cause.may().falls()) journal.hear(new Line.Holds(deeds.of(cause)));
-        journal.hear(new Line.Give(in, gift.apply(deeds.of(cause))));
-    }
-
     /** Which chunks are in memory has to be known for the tick in which something comes to them: while nothing went on nobody told. */
     private void begins() {
         hand.forget();
@@ -258,11 +250,6 @@ final class LevelLaws implements Keeper {
         if (goes || changes.isEmpty()) return;
         tell();
         journal.tick();
-    }
-
-    /** What was said ahead in that name and has not come does not come; said again it has moved. */
-    void off(Cause cause) {
-        if (goes) journal.hear(new Line.Off(deeds.of(cause)));
     }
 
     static long chunk(ChunkPos p) {

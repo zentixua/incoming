@@ -14,7 +14,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
-import ua.zentix.base.api.WorldRules;
 import ua.zentix.laws.v1.Cause;
 import ua.zentix.laws.v1.Deed;
 import ua.zentix.laws.v1.Gift;
@@ -43,9 +42,9 @@ public final class LanguageGameTests {
     /** Ticks after the burst in which no piece has come far enough to strike anything: where bodies fly to is no law of the engine's and differs each time. */
     private static final int BEFORE_ANY_LANDS = 1;
 
-    /** The same house six times in one place, in turns by the inner way and by what a mod says: the charge takes the same blocks, each in the same tick. */
+    /** The same house six times in one place: the charge takes the same blocks, each in the same tick. */
     @GameTest(template = "pad", batch = "said_same", timeoutTicks = 6000)
-    public static void theSameBlocksAsByTheInnerWay(GameTestHelper t) {
+    public static void theSameBlocksEachTime(GameTestHelper t) {
         LevelLaws laws = WorldLaws.of(t.getLevel());
         List<Map<BlockPos, Long>> taken = new ArrayList<>();
         long[] burst = {Long.MAX_VALUE}, again = {3};
@@ -65,8 +64,7 @@ public final class LanguageGameTests {
                 LineGameTests.house(t);
                 taken.add(new HashMap<>());
                 burst[0] = laws.engine.world() + 21;
-                if (taken.size() % 2 == 1) WorldLaws.burst(t.getLevel(), t.absolutePos(LineGameTests.CHARGE), "tnt", 8, LineGameTests.cause(WorldRules.ALL), 20);
-                else LawsOf.level(t.getLevel()).give(charge(t, cause(), 8), 1);
+                LawsOf.level(t.getLevel()).give(charge(t, cause(), 8), 1);
                 under[0] = true;
                 t.fail("the next is under way");
             }
@@ -78,7 +76,7 @@ public final class LanguageGameTests {
                 t.fail("the next will come");
             }
             ear.close();
-            Base.LOG.info("SAID {} blocks by the charge itself, in turns by the inner way and by the language: {}", taken.get(0).size(), taken.stream().map(taken.get(0)::equals).toList());
+            Base.LOG.info("SAID {} blocks by the charge itself, each time the same: {}", taken.get(0).size(), taken.stream().map(taken.get(0)::equals).toList());
             t.assertTrue(taken.get(0).size() > 20, "nothing broke");
             for (Map<BlockPos, Long> m : taken) t.assertTrue(taken.get(0).equals(m), taken.get(0).size() + " taken at first, " + m.size() + " in a later turn");
         });

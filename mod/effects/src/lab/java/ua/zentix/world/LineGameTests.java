@@ -6,6 +6,7 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -20,6 +21,8 @@ import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.laws.core.At;
+import ua.zentix.laws.v1.Deed;
+import ua.zentix.laws.v1.Gift;
 
 /** The thinnest line through all of it: a charge is given, a whole house answers, the world is written, and it is over. */
 @GameTestHolder(Base.ID)
@@ -45,6 +48,11 @@ public final class LineGameTests {
 
     static Cause cause(WorldRules may) {
         return Cause.of(Base.id("test"), null, null, may);
+    }
+
+    /** A charge of TNT of one of our own causes, in so many ticks. */
+    static Deed give(ServerLevel level, BlockPos at, double kg, Cause cause, int in) {
+        return LawsOf.level(level).give(Gift.at(LawsOf.spot(level, at), 0, LawsOf.cause(level, cause)).put("tnt", kg), in / 20.);
     }
 
     private static AABB around(GameTestHelper t) {
@@ -83,7 +91,7 @@ public final class LineGameTests {
         int stood = house(t), had = diamonds(t);
         LevelLaws laws = WorldLaws.of(t.getLevel());
         t.assertFalse(laws.goes(), "something is under way before anything was given");
-        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(WorldRules.ALL), 0);
+        give(t.getLevel(), t.absolutePos(CHARGE), KG, cause(WorldRules.ALL), 0);
         long began = System.nanoTime();
         int[] far = {-1};
         t.succeedWhen(() -> {
@@ -116,7 +124,7 @@ public final class LineGameTests {
         var ear = laws.voice.told("laid", n -> {
             if (n.cause().id().equals(cause.event())) laid[0]++;
         });
-        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause, 0);
+        give(t.getLevel(), t.absolutePos(CHARGE), KG, cause, 0);
         t.succeedWhen(() -> {
             over(t, laws);
             t.assertBlockPresent(Blocks.GLASS, glass);
@@ -136,7 +144,7 @@ public final class LineGameTests {
         t.setBlock(tnt, Blocks.TNT);
         int all = sand;
         LevelLaws laws = WorldLaws.of(t.getLevel());
-        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(WorldRules.ALL), 0);
+        give(t.getLevel(), t.absolutePos(CHARGE), KG, cause(WorldRules.ALL), 0);
         int[] still = {0};
         t.succeedWhen(() -> {
             over(t, laws);
@@ -164,11 +172,11 @@ public final class LineGameTests {
         int stood = house(t);
         LevelLaws laws = WorldLaws.of(t.getLevel());
         Cause cause = cause(WorldRules.ALL);
-        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause, 60);
-        t.runAfterDelay(30, () -> WorldLaws.off(t.getLevel(), cause));
+        Deed said = give(t.getLevel(), t.absolutePos(CHARGE), KG, cause, 60);
+        t.runAfterDelay(30, said::end);
         t.runAfterDelay(100, () -> {
             t.assertTrue(boards(t) == stood && !laws.goes(), "it went off, or is waited for");
-            WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause, 5);
+            give(t.getLevel(), t.absolutePos(CHARGE), KG, cause, 5);
         });
         t.runAfterDelay(101, () -> t.succeedWhen(() -> {
             over(t, laws);
@@ -182,7 +190,7 @@ public final class LineGameTests {
         house(t);
         int had = diamonds(t);
         LevelLaws laws = WorldLaws.of(t.getLevel());
-        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(WorldRules.ALL), 0);
+        give(t.getLevel(), t.absolutePos(CHARGE), KG, cause(WorldRules.ALL), 0);
         BlockPos wall = new BlockPos(5, 3, 2);
         int[] took = {0};
         t.runAfterDelay(4, () -> {
@@ -205,7 +213,7 @@ public final class LineGameTests {
     public static void whatTheWorldKeepsStands(GameTestHelper t) {
         int stood = house(t), had = diamonds(t);
         LevelLaws laws = WorldLaws.of(t.getLevel());
-        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(new WorldRules(false, true, true, true, true)), 0);
+        give(t.getLevel(), t.absolutePos(CHARGE), KG, cause(new WorldRules(false, true, true, true, true)), 0);
         t.succeedWhen(() -> {
             over(t, laws);
             t.assertTrue(boards(t) == stood && diamonds(t) == had, boards(t) + " of " + stood + " boards left");

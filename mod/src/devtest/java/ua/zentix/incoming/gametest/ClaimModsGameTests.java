@@ -35,6 +35,8 @@ import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.StrikeWiring;
 import ua.zentix.incoming.warhead.Warheads;
+import ua.zentix.laws.v1.Gift;
+import ua.zentix.world.LawsOf;
 import ua.zentix.world.WorldLaws;
 
 import java.util.ArrayList;
@@ -96,7 +98,7 @@ public final class ClaimModsGameTests {
     /** The engine of consequences: its own way to ask and to write, its pieces that come down on the other side of the edge. */
     private static String engine(GameTestHelper h, int edge, List<Entity> busy) {
         for (BlockPos at : List.of(new BlockPos(edge - 2, 12, 20), new BlockPos(edge + 1, 12, 40)))
-            WorldLaws.burst(h.getLevel(), h.absolutePos(at), "tnt", 200, StrikeWiring.cause(StrikeRules.ALL, null, ua.zentix.incoming.registry.ModEntities.CRUISE_MISSILE.get()), 1);
+            LawsOf.level(h.getLevel()).give(Gift.at(LawsOf.spot(h.getLevel(), h.absolutePos(at)), 0, LawsOf.cause(h.getLevel(), StrikeWiring.cause(StrikeRules.ALL, null, ua.zentix.incoming.registry.ModEntities.CRUISE_MISSILE.get()))).put("tnt", 200), .05);
         return "engine";
     }
 
