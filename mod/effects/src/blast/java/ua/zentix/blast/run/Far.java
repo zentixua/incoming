@@ -32,6 +32,10 @@ final class Far implements Load.Field {
     private static final double WEAKER = 1.3;
     private static final Stuff PANE = Stuff.of(Material.GLASS, 1), ROCK = Stuff.of(Material.ROCK, 1).even();
     private static final Cells ONE = (x, y, z) -> (x | y | z) == 0 ? PANE : Stuff.AIR;
+    /**
+     * kg as it works, some 50 on the ground: a smaller one, a TNT with them, is told by what came out at its rim. To copy the heights round each of a chain of TNT took 0.2 ms of the tick, and its front would take a worker 0.2 s.
+     */
+    private static final double GREAT = 90;
     /** Blocks before a pane, towards the charge, where the wave that comes to it is looked at: in its own wall there is none. */
     private static final int[] BEFORE = {1, 3, 5};
 
@@ -55,8 +59,7 @@ final class Far implements Load.Field {
         double[] w = blast.wave.from();
         double near = blast.wave.radius(), least = Math.max(near, from);
         if (near == 0) return null;
-        // today's way goes on for small ones till the law of buildings has all of them: a front for each would cost a chain of TNT seconds
-        boolean by = Bursts.on || reach(w[3], least) > OneFront.N;
+        boolean by = w[3] > GREAT;
         double kg = by ? w[3] : blast.wave.beyond(), reach = reach(kg, least);
         if (!(kg > .5) || reach <= (breaks ? least : 0)) return null;
         return new Far(at, kg, breaks ? least : 0, reach, by ? new Ground(level, at, reach) : null);
