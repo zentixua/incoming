@@ -193,4 +193,21 @@ public final class LandGameTests {
     private static java.util.Set<Tag> holds(CompoundTag chunk) {
         return new java.util.HashSet<>(chunk.getList("block_entities", Tag.TAG_COMPOUND));
     }
+
+    /** After a chunk was brought forward the game knows where its places of work are: those that are gone are not, those that are new are. */
+    @GameTest(template = "pad")
+    public static void placesOfWorkAreWhereTheyStand(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos gone = t.absolutePos(new BlockPos(3, 2, 3)), stays = gone.above(), comes = stays.above();
+        level.setBlockAndUpdate(gone, Blocks.BARREL.defaultBlockState());
+        level.setBlockAndUpdate(stays, Blocks.BARREL.defaultBlockState());
+        LevelChunk c = level.getChunkAt(gone);
+        // past the game's own eyes, as a save is changed
+        c.setBlockState(gone, Blocks.AIR.defaultBlockState(), false);
+        c.setBlockState(comes, Blocks.BARREL.defaultBlockState(), false);
+        t.assertTrue(level.getPoiManager().exists(gone, x -> true) && !level.getPoiManager().exists(comes, x -> true), "the game has seen it: nothing is tried here");
+        Posts.asTheyStand(level, c);
+        t.assertTrue(!level.getPoiManager().exists(gone, x -> true) && level.getPoiManager().exists(stays, x -> true) && level.getPoiManager().exists(comes, x -> true), "not as they stand");
+        t.succeed();
+    }
 }

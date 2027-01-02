@@ -105,6 +105,8 @@ final class LevelLaws implements Keeper {
     private Set<Long> owed = Set.of();
     /** At rest: land where what was laid lies loose yet. What changes there is told when something begins, or when the world is saved. */
     private Set<Long> rubble = Set.of();
+    /** Chunks that were brought forward as they were read. */
+    private final Set<Long> forward = ConcurrentHashMap.newKeySet();
     /** Chunks that came from a save nobody here knows. */
     private final Set<Long> strange = ConcurrentHashMap.newKeySet();
     /** Land that was found changed since the world was opened. */
@@ -284,6 +286,7 @@ final class LevelLaws implements Keeper {
         // what was brought forward is newer than its save
         if (journal.unsaved.concerns(n)) c.setUnsaved(true);
         loaded.add(c.getPos().toLong());
+        if (forward.remove(n)) Posts.asTheyStand(level, c);
         // one the game has just made has no save
         onDisk.putIfAbsent(n, 0L);
         if (!goes && pays(c.getPos())) begins();
@@ -397,6 +400,7 @@ final class LevelLaws implements Keeper {
         if (journal.unsaved.strange(n, Stamp.of(saved))) strange.add(n);
         Unsaved.Forward f = journal.unsaved.forward(n, Stamp.of(saved));
         if (f == null) return saved;
+        if (f.whole() != null || !f.ops().isEmpty()) forward.add(n);
         List<Put> puts = new ArrayList<>();
         for (Unsaved.Op o : f.ops()) puts.add(new Put(At.x(o.at()), At.y(o.at()), At.z(o.at()), o.value().code(), Hand.tag(o.value().holds())));
         return Forward.of(saved, names, f.whole() == null ? null : Whole.read(f.whole().bytes()), puts);
