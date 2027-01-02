@@ -18,3 +18,9 @@ tasks.withType(Test).configureEach {
     if (!all) jvmArgs '-XX:TieredStopAtLevel=1'
     maxParallelForks = Math.min(4, Runtime.runtime.availableProcessors())
 }
+
+// The same sources give the same jar, byte for byte: no build times in it, its files in one order
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}

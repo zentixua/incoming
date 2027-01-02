@@ -31,7 +31,7 @@ final class Moved {
         List<Struck.Came> came = new ArrayList<>();
         if (take != null) IntStream.range(0, n).filter(i -> Twenty.in(take, s.back(i))).forEach(i -> came.add(new Struck.Taken(0, i)));
         if (charge != null) came.add(new Struck.Burst(0, charge[0] - s.ox, charge[1] - s.oy, charge[2] - s.oz, kg * 4.6e6, 0, kg, Doors.tnt(kg), null));
-        Struck.Work w = BY.struck().begin(s.b, came);
+        Struck.Work w = BY.struck().begin(s.b, new boolean[n], came);
         w.on(100);
         return w.gone().stream().map(q -> s.back(q.block())).toList();
     }

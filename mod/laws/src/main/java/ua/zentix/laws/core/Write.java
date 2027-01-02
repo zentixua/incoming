@@ -6,7 +6,7 @@ import java.io.*;
  * One thing to be done to the game's blocks. What is taken goes into the writer's hand under the number of its piece, and a piece is laid down or dropped only out of that hand: so nothing can be had twice, whatever the game did meanwhile.
  */
 public record Write(long tick, long at, What what, Piece piece, long deed, int code, long mg) implements Comparable<Write> {
-    public enum What { /** into the hand */ TAKE, /** out of the hand, as a block */ LAY, /** out of the hand, as an item */ DROP, /** it is no more */ CLEAR }
+    public enum What { /** into the hand */ TAKE, /** out of the hand, as a block */ LAY, /** out of the hand, as an item */ DROP, /** it is no more */ CLEAR, /** out of the hand, broken to bits */ BITS }
 
     /** How it went. GONE: the game had changed that block since. KEPT: a guard keeps it as it is. EMPTY: the piece was never taken. A piece that cannot be laid for the first two lies there as an item. */
     public enum How { DONE, GONE, KEPT, EMPTY }

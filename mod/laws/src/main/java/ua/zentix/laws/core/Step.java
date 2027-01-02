@@ -8,37 +8,76 @@ import java.util.*;
  * One island's way from a tick to the next: what came to it, the world as it stood just before, and what follows. A law reads and says here and touches nothing else, so a step that lacks something is dropped and done again.
  * What is read anywhere is as it stood before this tick's own answers; what is written lies in the step's own chunks; what is sent comes a tick later at the earliest.
  */
-public final class Step {
+public final class Step implements Sees {
     public final long tick;
     /** What came, in an order that hangs on what it says alone. */
     public final List<Mail> mail;
     final Set<Long> own;
-    private final Engine of;
-    private final Map<Long, View> seen = new HashMap<>();
+    private final Land of;
+    private final Map<Long, View> seen = new java.util.concurrent.ConcurrentHashMap<>();
     final Map<Long, Integer> sets = new TreeMap<>();
     final List<Sent> sent = new ArrayList<>();
     final List<Write> writes = new ArrayList<>();
     final List<Kept> dropped = new ArrayList<>(), put = new ArrayList<>();
     final List<Moved> moved = new ArrayList<>();
+    final List<Loose> loosed = new ArrayList<>();
+
+    /** What was worked out before this step was thrown away for want of something: it hangs on what it was asked with alone, and the tick is the same. */
+    Map<Object, Object> once = new HashMap<>();
+    /** The answer to a question that is dear: {@code key} has to say all that it hangs on but for the land, which is that of this tick. Whatever is missing for it is asked for before. */
+    @SuppressWarnings("unchecked")
+    public <T> T once(Object key, java.util.function.Supplier<T> answer) {
+        Object a = once.get(key);
+        if (a == null) once.put(key, a = answer.get());
+        return (T) a;
+    }
+
+    /** All these answers at once, each a question of its own and worked by whoever is free: {@link #once} has them then. What each looks at the land by is an {@link #eye} of its own. */
+    public void work(Map<Object, java.util.function.Supplier<?>> questions) {
+        List<Object> keys = questions.keySet().stream().filter(k -> !once.containsKey(k)).toList();
+        Object[] said = new Object[keys.size()];
+        Throwable[] no = new Throwable[keys.size()];
+        List<Runnable> l = new ArrayList<>();
+        for (int k = 0; k < said.length; k++) { int i = k; l.add(() -> { try { said[i] = questions.get(keys.get(i)).get(); } catch (Throwable t) { no[i] = t; } }); }
+        of.share(l);
+        // what was found is kept, whatever the others lack
+        for (int k = 0; k < said.length; k++) if (said[k] != null) once.put(keys.get(k), said[k]);
+        Set<Long> land = new TreeSet<>();
+        for (Throwable t : no) if (t instanceof Missing m && !m.land.isEmpty() && !m.own) land.addAll(m.land); else if (t instanceof Error e) throw e; else if (t instanceof RuntimeException e) throw e;
+        if (!land.isEmpty()) throw Missing.land(land);
+    }
+
+    /** To look at the land by, for one thread beside others. */
+    public Sees eye() {
+        return new Sees() {
+            private View near;
+            private int nearX, nearZ;
+            @Override public int at(int x, int y, int z) {
+                if (near == null || x >> 4 != nearX || z >> 4 != nearZ) { near = land(At.chunk(x >> 4, z >> 4)); nearX = x >> 4; nearZ = z >> 4; }
+                return near.at(x, y, z);
+            }
+            @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+        };
+    }
 
     record Sent(long tick, Mail mail) {}
     record Moved(long deed, Holder from, Holder to, int kind, long amount) {}
 
-    Step(Engine of, long tick, Set<Long> own, List<Mail> mail) { this.of = of; this.tick = tick; this.own = own; this.mail = mail; }
+    Step(Land of, long tick, Set<Long> own, List<Mail> mail) { this.of = of; this.tick = tick; this.own = own; this.mail = mail; }
 
     /** The same step with nothing done, when its law has failed: what flew there is over. */
     Step ended() {
         Step s = new Step(of, tick, own, mail);
-        for (Mail m : mail) for (int k = 0; k < Holder.KINDS; k++) s.move(m.deed(), Holder.PIECES, Holder.GAME, k, of.laws.has(m, k));
+        for (Mail m : mail) for (int k = 0; k < Holder.KINDS; k++) s.move(m.deed(), Holder.PIECES, Holder.GAME, k, of.laws().has(m, k));
         return s;
     }
 
-    public int at(int x, int y, int z) {
+    @Override public int at(int x, int y, int z) {
         // whoever asks goes from block to block, mostly within one chunk
         if (near == null || x >> 4 != nearX || z >> 4 != nearZ) { near = land(At.chunk(x >> 4, z >> 4)); nearX = x >> 4; nearZ = z >> 4; }
         return near.at(x, y, z);
     }
-    public int at(long at) { return at(At.x(at), At.y(at), At.z(at)); }
+    @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
     private View near;
     private int nearX, nearZ;
 
@@ -53,14 +92,21 @@ public final class Step {
     }
 
     /** These chunks belong to this step: all that comes to them in this tick is answered together. */
-    public void own(Collection<Long> chunks) { if (!own.containsAll(chunks)) throw Missing.own(chunks); }
+    public void own(Collection<Long> chunks) { if (!own.containsAll(chunks) && !of.owns(own, chunks)) throw Missing.own(chunks); }
     public Set<Long> own() { return own; }
 
     /** Whether the deed may break these blocks or lay something there. Land away from memory cannot be asked about: the answer is yes, and it is asked when it is written. */
     public Set<Long> kept(Collection<Long> deeds, Collection<Long> places) {
+        Map<Long, Collection<Long>> by = new TreeMap<>();
+        for (long d : deeds) by.put(d, places);
+        return kept(by);
+    }
+    /** The same for many deeds, each with its places: every question is a way to the world's thread and back, which takes a tick, so a step asks all it will need at once. */
+    public Set<Long> kept(Map<Long, ? extends Collection<Long>> places) {
         List<Ask> ask = new ArrayList<>();
         Set<Long> keeps = new HashSet<>();
-        for (long at : places) if (of.present(At.chunk(at), tick)) for (long d : deeds) {
+        for (var e : places.entrySet()) for (long at : e.getValue()) if (of.present(At.chunk(at), tick)) {
+            long d = e.getKey();
             Boolean k = of.answer(d, at);
             if (k == null) ask.add(new Ask(d, at)); else if (k) keeps.add(at);
         }
@@ -78,18 +124,27 @@ public final class Step {
     public void drop(Kept k) { dropped.add(k); }
     public void move(long deed, Holder from, Holder to, int kind, long amount) { if (amount != 0) moved.add(new Moved(deed, from, to, kind, amount)); }
 
+    /** A law that answers twice for one block fails here, before anything of it is in the account. */
+    private void once(long at) { if (sets.containsKey(at)) throw new IllegalStateException("answered twice: " + At.x(at) + " " + At.y(at) + " " + At.z(at) + " in tick " + tick); }
+
     /** A block comes loose: it is a piece from now on. */
     public Write.Piece take(long deed, long at, long mg) {
+        once(at);
         Write.Piece p = new Write.Piece(at, tick);
         writes.add(new Write(tick, at, Write.What.TAKE, p, deed, at(at), mg));
         sets.put(at, 0);
         return p;
     }
     /** A block is no more. */
-    public void clear(long deed, long at, long mg) { writes.add(new Write(tick, at, Write.What.CLEAR, new Write.Piece(at, tick), deed, at(at), mg)); sets.put(at, 0); }
+    public void clear(long deed, long at, long mg) { once(at); writes.add(new Write(tick, at, Write.What.CLEAR, new Write.Piece(at, tick), deed, at(at), mg)); sets.put(at, 0); }
     public void lay(long deed, long at, Write.Piece p, int code, long mg) {
+        once(at);
         writes.add(new Write(tick, at, Write.What.LAY, p, deed, code, mg));
         sets.put(at, code);
     }
+    /** What was taken is flown outside from now on. */
+    public void let(Loose l) { loosed.add(l); }
+    /** A piece is broken to bits there: what the game gives of such a one is the game's to say. */
+    public void bits(long deed, long at, Write.Piece p, int code, long mg) { writes.add(new Write(tick, at, Write.What.BITS, p, deed, code, mg)); }
     public void item(long deed, long at, Write.Piece p, int code, long mg) { writes.add(new Write(tick, at, Write.What.DROP, p, deed, code, mg)); }
 }

@@ -7,6 +7,7 @@ import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -45,6 +46,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /**
  * World changes made by the mod, for players' Voxy LODs ({@code client/VoxyIngest}): alongside Distant Horizons through
@@ -515,6 +517,16 @@ public final class VoxyLods {
         return get(player.server).viewers.containsKey(player.getUUID());
     }
 
+    private static final ResourceLocation LSS_SESSION = ResourceLocation.fromNamespaceAndPath("lss", "session_config");
+
+    /**
+     * LOD Server Support fills this player's far picture with land they have never been near, as it lies on the server's disk: struck land whose ruins are not written yet stands whole there.
+     * Its channel is on the connection only where both sides have it.
+     */
+    public static boolean givenLand(ServerPlayer player) {
+        return player.connection != null && player.connection.getConnection().channel() != null && player.connection.hasChannel(LSS_SESSION);
+    }
+
     /** Nothing waits to be sent to this player's far picture. Server thread. */
     public static boolean hasAll(ServerPlayer player) {
         Viewer viewer = get(player.server).viewers.get(player.getUUID());
@@ -592,6 +604,29 @@ public final class VoxyLods {
         send(level, chunk, Long.MIN_VALUE, player);
     }
 
+    /** Whether a far copy of the chunk is for this player: they have a far picture that reaches it, and do not hold it. Server thread. */
+    public static boolean takes(ServerLevel level, ChunkPos pos, UUID player) {
+        ServerPlayer p = level.getServer().getPlayerList().getPlayer(player);
+        return p != null && p.level() == level && shows(p) && near(p, pos) && !level.getChunkSource().chunkMap.getPlayers(pos, false).contains(p);
+    }
+
+    /** The same as bytes, for one who {@link #takes} it: they are still to be made ({@code sections}, on a thread of its own; null: nothing goes); {@code lowered}: as {@link #fell}. Server thread. */
+    public static void sendTo(ServerLevel level, ChunkPos pos, Supplier<byte[]> sections, int lowered, UUID player) {
+        VoxyLods v = get(level.getServer());
+        v.build(level.dimension(), pos, sections, List.of(player), Long.MIN_VALUE, lowered);
+    }
+
+    /** A chunk's copies go out in the order they were asked for: an older one still being built would undo a newer one. */
+    private void build(ResourceKey<Level> dim, ChunkPos pos, Supplier<byte[]> sections, List<UUID> to, long notBefore, int lowered) {
+        Map<Long, CompletableFuture<Void>> last = this.last.computeIfAbsent(dim, d -> new HashMap<>());
+        building++;
+        last.put(pos.toLong(), last.getOrDefault(pos.toLong(), CompletableFuture.completedFuture(null)).thenApplyAsync(x -> sections.get(), BUILDERS).handle((data, error) -> {
+            if (error != null) Incoming.LOG.warn("Voxy LOD of changed chunk {} not built", pos, error);
+            built.add(new Built(dim, pos.toLong(), error == null ? data : null, to, notBefore, lowered));
+            return null;
+        }));
+    }
+
     /**
      * Threads that build the copies: two, and they give way to all others. A nuclear wave changes a city's thousands of chunks within seconds, and in the game's own pool they held every
      * core, so that the frame and the server's tick waited.
@@ -635,13 +670,7 @@ public final class VoxyLods {
             return;
         }
         boolean sky = level.dimensionType().hasSkyLight();
-        v.building++;
-        CompletableFuture<Void> start = before == null ? CompletableFuture.completedFuture(null) : before;
-        last.put(pos.toLong(), start.thenApplyAsync(x -> LodSections.ofCopy(chunk, sky), BUILDERS).handle((data, error) -> {
-            if (error != null) Incoming.LOG.warn("Voxy LOD of changed chunk {} not built", pos, error);
-            v.built.add(new Built(dim, pos.toLong(), error == null ? data : null, to, notBefore, lowered));
-            return null;
-        }));
+        v.build(dim, pos, () -> LodSections.ofCopy(chunk, sky), to, notBefore, lowered);
     }
 
     /** 64-bit fingerprint of a chunk's bytes: CRC32C in the high half, {@code Arrays.hashCode} in the low, the length mixed in. */
@@ -691,10 +720,7 @@ public final class VoxyLods {
             heldBytes = 0;
             for (Built b : due) enqueue(server, b);
         }
-        for (Built b; (b = built.poll()) != null; ) {
-            building--;
-            if (b.data != null) enqueue(server, b);
-        }
+        takeBuilt(server);
         for (Map<Long, CompletableFuture<Void>> world : last.values()) world.values().removeIf(CompletableFuture::isDone);
         levels.clear();
         if (server.getTickCount() % 20 == 0) staleReported.clear();
@@ -726,6 +752,13 @@ public final class VoxyLods {
                 v.dropped = 0;
                 v.repeats = 0;
             }
+        }
+    }
+
+    private void takeBuilt(MinecraftServer server) {
+        for (Built b; (b = built.poll()) != null; ) {
+            building--;
+            if (b.data != null) enqueue(server, b);
         }
     }
 
@@ -830,6 +863,19 @@ public final class VoxyLods {
         viewer.queue.clear();
         viewer.bytes = 0;
         for (S2C.VoxyChunk p; (p = viewer.stock.poll()) != null; ) viewer.stockBytes.addAndGet(-p.sections().length);
+    }
+
+    /** Checks: the copies being made are finished and queued at once. */
+    static void testBuilt(MinecraftServer server) {
+        VoxyLods v = get(server);
+        for (Map<Long, CompletableFuture<Void>> world : v.last.values()) world.values().forEach(CompletableFuture::join);
+        v.takeBuilt(server);
+    }
+
+    /** Checks: what is kept for player {@code id}. */
+    @Nullable
+    static Viewer testViewerOf(MinecraftServer server, UUID id) {
+        return get(server).viewers.get(id);
     }
 
     /** Checks: whether {@code chunk} was queued for player {@code id}. */

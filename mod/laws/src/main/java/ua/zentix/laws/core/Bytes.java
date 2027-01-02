@@ -4,7 +4,7 @@ import java.io.*;
 import java.util.zip.*;
 
 /** Small helps for what is written down. */
-final class Bytes {
+public final class Bytes {
     private Bytes() {}
 
     interface Writes { void to(DataOutput o) throws IOException; }
@@ -30,4 +30,7 @@ final class Bytes {
     static byte[] unpacked(byte[] b) {
         try (InflaterInputStream z = new InflaterInputStream(new ByteArrayInputStream(b))) { return z.readAllBytes(); } catch (IOException e) { throw new UncheckedIOException(e); }
     }
+
+    public static void longs(DataOutput o, long[] b) throws IOException { o.writeInt(b.length); for (long v : b) o.writeLong(v); }
+    public static long[] longs(DataInput i) throws IOException { long[] b = new long[i.readInt()]; for (int k = 0; k < b.length; k++) b[k] = i.readLong(); return b; }
 }

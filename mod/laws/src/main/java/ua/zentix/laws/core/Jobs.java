@@ -6,7 +6,7 @@ import java.util.*;
 
 /** The steps that are being worked, or wait for something. Each has its chunks for itself in its tick, and a chunk has one step a tick. Under the engine's lock. */
 final class Jobs {
-    static final class Job { final long tick; final Set<Long> own = new TreeSet<>(); boolean busy; Missing lacks; private Job(long tick, long chunk) { this.tick = tick; own.add(chunk); } }
+    static final class Job { final long tick; final Set<Long> own = new TreeSet<>(); boolean busy; Missing lacks; final Map<Object, Object> once = new HashMap<>(); private Job(long tick, long chunk) { this.tick = tick; own.add(chunk); } }
 
     private final Engine of;
     private final Map<Long, Map<Long, Job>> by = new HashMap<>();
@@ -26,23 +26,34 @@ final class Jobs {
     /** Something has come. */
     void again() { none = false; waits = 0; }
 
+    /** Found ready at the last look through all that is open: thousands that wait for a guard are not gone through again for each step. */
+    private final ArrayDeque<Job> may = new ArrayDeque<>();
+
     /** The oldest work that may be done; in the trial any of it, by chance. */
     Job find() {
-        if (none) return null;
-        List<Job> may = of.chance == null ? null : new ArrayList<>();
-        for (var t : of.open().entrySet()) for (long c : t.getValue().keySet()) {
-            if (!of.wait.settled(c, t.getKey())) continue;
-            Job j = by.computeIfAbsent(t.getKey(), k -> new HashMap<>()).computeIfAbsent(c, k -> new Job(t.getKey(), c));
-            if (j.busy || !ready(j)) continue;
-            if (may == null) return j;
-            may.add(j);
+        for (boolean all = false; ; all = true) {
+            for (Job j; of.chance == null && (j = may.peek()) != null; may.poll()) if (!j.busy && is(j) && ready(j)) return j;
+            if (none || all && of.chance == null) { none = true; return null; }
+            may.clear();
+            for (var t : of.open().entrySet()) for (long c : t.getValue().keySet()) {
+                if (!of.wait.settled(c, t.getKey())) continue;
+                Job j = by.computeIfAbsent(t.getKey(), k -> new HashMap<>()).computeIfAbsent(c, k -> new Job(t.getKey(), c));
+                if (!j.busy && ready(j)) may.add(j);
+            }
+            if (of.chance != null) return drawn();
         }
-        // one may have gone into another meanwhile
-        if (may != null) may.removeIf(j -> by.get(j.tick).get(j.own.iterator().next()) != j);
-        none = may == null || may.isEmpty();
+    }
+    /** It has not been done or gone into another. */
+    private boolean is(Job j) { Map<Long, Job> t = by.get(j.tick); return t != null && t.get(j.own.iterator().next()) == j; }
+
+    private Job drawn() {
+        List<Job> l = new ArrayList<>(may);
+        may.clear();
+        l.removeIf(j -> !is(j));
+        none = l.isEmpty();
         if (none) return null;
-        if (of.latest) { long t = may.stream().mapToLong(j -> j.tick).max().orElseThrow(); may.removeIf(j -> j.tick < t); }
-        return may.get(of.chance.nextInt(may.size()));
+        if (of.latest) { long t = l.stream().mapToLong(j -> j.tick).max().orElseThrow(); l.removeIf(j -> j.tick < t); }
+        return l.get(of.chance.nextInt(l.size()));
     }
 
     private boolean ready(Job j) {
@@ -69,7 +80,7 @@ final class Jobs {
     private boolean join(Job j, Collection<Long> land) {
         Map<Long, Job> here = by.get(j.tick);
         for (long c : land) if (here.containsKey(c) && here.get(c).busy) { waits++; return false; }
-        for (long c : land) if (here.containsKey(c)) j.own.addAll(here.get(c).own); else j.own.add(c);
+        for (long c : land) if (here.containsKey(c)) { j.own.addAll(here.get(c).own); if (here.get(c) != j) j.once.putAll(here.get(c).once); } else j.own.add(c);
         for (long c : j.own) here.put(c, j);
         return true;
     }

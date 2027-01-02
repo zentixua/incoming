@@ -19,7 +19,7 @@ import java.nio.file.Path;
  * stands there in its own eyes, into its log: exam/Hands), or a command after {@code /}. A dead player stands up after two seconds.
  */
 final class SoakPlayer {
-    private static final String ADDRESS = "127.0.0.1:" + System.getProperty("incoming.mp.port", "25599");
+    private static final String ADDRESS = System.getProperty("incoming.mp.host", "127.0.0.1") + ":" + System.getProperty("incoming.mp.port", "25599");
     private final Path orders = Path.of("soak.txt");
     private int tick, tried = -200, dead;
     private boolean out;

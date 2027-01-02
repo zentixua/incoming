@@ -2,16 +2,22 @@ package ua.zentix.laws.run;
 
 import java.util.*;
 
-/** What comes to blocks in one step, by block: pushes on faces, and what another law takes. */
+/** What comes to blocks in one step: bursts by building, blows of what flew by block, and what another law takes. */
 final class Hits {
-    /** {@code throwsAt}: of a front, which throws nothing quicker than that, blocks a tick; 0: a piece struck it. */
-    record Hit(long deed, byte face, double peak, double push, double throwsAt) { boolean front() { return throwsAt > 0; } }
+    /** Pa and N·s on a face, by a piece that struck it with that speed, blocks a tick: nothing it breaks loose leaves quicker. */
+    record Hit(long deed, byte face, double peak, double push, double speed) {}
     final Map<Long, List<Hit>> on = new HashMap<>();
+    /** By each block to whose faces it brings something. */
+    final Map<Long, Set<Mails.Blow>> blows = new HashMap<>();
     /** Burnt through, by the deed that lit it. */
     final Map<Long, Long> taken = new HashMap<>();
 
-    void blow(Mails.Blow b) {
-        for (int k = 0; k < b.at().length; k++) add(b.at()[k], new Hit(b.deed(), b.face()[k], b.peak()[k], b.push()[k], b.throwsAt()));
-    }
+    /** Crushed by a charge that touched it, by whose. */
+    final Map<Long, Long> bored = new HashMap<>();
+
+    /** By whose doing another law takes that block, or null. */
+    Long takes(long at) { Long b = bored.get(at); return b != null ? b : taken.get(at); }
+
+    void blow(Mails.Blow b) { for (long at : b.at()) blows.computeIfAbsent(at, a -> Collections.newSetFromMap(new IdentityHashMap<>())).add(b); }
     void add(long at, Hit h) { on.computeIfAbsent(at, a -> new ArrayList<>()).add(h); }
 }

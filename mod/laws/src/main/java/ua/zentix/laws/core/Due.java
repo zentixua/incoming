@@ -18,6 +18,9 @@ final class Due {
     /** How a write went, and in which tick. */
     record Early(Write.How how, long tick) {}
 
+    /** Another step of the same tick has answered for one of these: the laws are at fault, and it is known before anything is in the account. */
+    void fits(List<Write> l) { for (Write w : l) if (keys.containsKey(w.key())) throw new IllegalStateException("written twice: " + w); }
+
     /** @return how it was written already, when the log is played again */
     Early add(Write w) {
         Early e = before.remove(w.key());

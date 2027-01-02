@@ -7,8 +7,12 @@ import ua.zentix.laws.run.Mails.*;
 import ua.zentix.laws.seam.*;
 
 import java.util.*;
+import java.util.stream.IntStream;
 
-/** Whole buildings: what hangs together with the blocks that were hit is asked once, with all that came to it in this tick. */
+/**
+ * Whole buildings: what hangs together with the blocks that were hit is asked once, with all that came to it in this tick, and the answer says of each block whether and when it goes, seconds ahead if gas presses so long. What goes later
+ * is kept with the building ({@link Awake#goes}) and goes in its own tick.
+ */
 final class Buildings {
     /** Ticks without a question after which a building sleeps: what it is then counts as found. */
     static final int SLEEPS = 200;
@@ -23,9 +27,24 @@ final class Buildings {
     Set<Long> ask(Hits h) {
         Set<Long> all = new TreeSet<>(Hangs.ORDER);
         all.addAll(h.on.keySet());
+        all.addAll(h.blows.keySet());
         all.addAll(h.taken.keySet());
+        all.addAll(h.bored.keySet());
         Set<Long> done = new HashSet<>();
-        for (long a : all) if (!done.contains(a) && by.built(s.at(a))) { List<Long> l = building(a); done.addAll(l); one(l, h); }
+        List<One> todo = new ArrayList<>();
+        List<Long> alone = new ArrayList<>();
+        Map<Long, Set<Long>> land = new TreeMap<>();
+        for (var e : h.bored.entrySet()) if (!by.built(s.at(e.getKey())) && by.stuff(s.at(e.getKey())).form() != Stuff.Form.FIRM) land.computeIfAbsent(e.getValue(), d -> new TreeSet<>(Hangs.ORDER)).add(e.getKey());
+        Set<Long> no = s.kept(land);
+        land.forEach((d, l) -> { for (long a : l) if (!no.contains(a)) goes(d, a, 0, 0, 0, Set.of(), h); });
+        for (long a : all) if (!done.contains(a) && by.built(s.at(a))) { if (s.loose(a)) { alone.add(a); continue; } List<Long> l = building(a); done.addAll(l); todo.add(new One(l, h)); }
+        lone(alone, h);
+        answers(todo);
+        for (One o : todo) o.goes();
+        // those nobody asks anything go on by what was said before. Only where it was sent: of land this step came to otherwise the tick may be over already, and the plan that lies there now carried out
+        Set<Awake> on = new LinkedHashSet<>();
+        for (Laws.Mail m : s.mail) if (m instanceof Goes g) for (long c : g.chunks()) for (Laws.Kept k : s.kept(c)) if (k instanceof Awake a && !asked.contains(a) && a.goes(s.tick)) on.add(a);
+        on.stream().sorted(Comparator.comparing(a -> a.at()[0], Hangs.ORDER)).forEach(a -> leave(a, h));
         return gone;
     }
 
@@ -33,10 +52,11 @@ final class Buildings {
     static void own(Step s, Set<Long> blocks, Run by) {
         Buildings b = new Buildings(s, null, by);
         Set<Long> done = new HashSet<>();
-        for (long a : blocks) if (!done.contains(a) && by.built(s.at(a))) done.addAll(b.building(a));
+        for (long a : blocks) if (!done.contains(a) && by.built(s.at(a))) { if (s.loose(a)) s.own(List.of(At.chunk(a))); else done.addAll(b.building(a)); }
     }
 
     private final List<Awake> awake = new ArrayList<>();
+    private final Set<Awake> asked = Collections.newSetFromMap(new IdentityHashMap<>());
 
     /** What hangs together with this block now, and with whatever was one building with it when that was last found. */
     private List<Long> building(long at) {
@@ -55,82 +75,220 @@ final class Buildings {
         }
     }
 
-    private void one(List<Long> now, Hits h) {
-        // as it was found, if it is awake and nothing was added to it: the solid takes no new block into a building
-        Awake was = awake.size() == 1 && covers(awake.getFirst(), now) ? awake.getFirst() : null;
-        long[] at = was != null ? was.at() : now.stream().mapToLong(a -> a).toArray();
-        int n = at.length;
-        int[] code = new int[n];
-        boolean[] before = new boolean[n];
-        Map<Long, Integer> index = new HashMap<>();
-        for (int i = 0; i < n; i++) { index.put(at[i], i); int c = s.at(at[i]); code[i] = was != null ? was.code()[i] : c; before[i] = c == 0; }
-        Map<Long, Double> doing = new TreeMap<>();
-        for (long a : now) { for (Hits.Hit p : h.on.getOrDefault(a, List.of())) doing.merge(p.deed(), p.push(), Double::sum); Long d = h.taken.get(a); if (d != null) doing.merge(d, 0., Double::sum); }
-        long deed = doing.entrySet().stream().max(Map.Entry.<Long, Double>comparingByValue().thenComparing(Map.Entry.comparingByKey(Comparator.reverseOrder()))).orElseThrow().getKey();
+    /** One building of this step, with all that comes to it. */
+    private final class One {
+        private final List<Long> now;
+        private final Hits h;
+        private final List<Awake> awake;
+        private final long[] at, goes, whose;
+        private final int[] code;
+        private final float[] way;
+        private final boolean[] lost, taken;
+        private final Map<Long, Integer> index = new HashMap<>();
+        private final List<Blow> burst;
+        private final Map<Long, Double> doing = new TreeMap<>();
+        private final long deed;
+        private final Object what;
+        private final Set<Long> firm = new HashSet<>();
+        private int[] of;
+        private List<Struck.Gone> w;
 
-        // what a guard keeps is ground to all the others, from the start; asked until nobody has anything new to say
-        Set<Long> firm = new HashSet<>();
-        int[] of;
-        Solid.Answer w;
-        while (true) {
-            of = java.util.stream.IntStream.range(0, n).filter(i -> !firm.contains(at[i])).toArray();
-            w = ask(at, code, before, of, index, h);
-            List<Long> goes = new ArrayList<>();
-            for (int k = 0; k < of.length; k++) if (w.goes()[k] != Solid.Goes.STANDS || takes(at[of[k]], before[of[k]], h)) goes.add(at[of[k]]);
-            if (!firm.addAll(s.kept(doing.keySet(), goes))) break;
+        One(List<Long> now, Hits h) {
+            this.now = now; this.h = h;
+            awake = new ArrayList<>(Buildings.this.awake);
+            awake.sort(Comparator.comparing(a -> a.at()[0], Hangs.ORDER));
+            asked.addAll(awake);
+            // as it was found, if it is awake and nothing was added to it: the solid takes no new block into a building
+            Awake was = awake.size() == 1 && covers(awake.getFirst(), now) ? awake.getFirst() : null;
+            at = was != null ? was.at() : now.stream().mapToLong(a -> a).toArray();
+            int n = at.length;
+            code = new int[n];
+            goes = new long[n];
+            whose = new long[n];
+            way = new float[3 * n];
+            for (int i = 0; i < n; i++) { index.put(at[i], i); int c = by.part(s, at[i]); code[i] = was != null ? was.code()[i] : c; if (c == 0) goes[i] = was != null && was.goes()[i] != 0 ? was.goes()[i] : s.tick - 1; }
+            // what is to go by earlier answers and stands yet
+            for (Awake a : awake) for (int k = 0; k < a.at().length; k++) {
+                Integer i = a.goes()[k] >= s.tick ? index.get(a.at()[k]) : null;
+                if (i == null || goes[i] != 0 || by.part(s, at[i]) != a.code()[k]) continue;
+                goes[i] = a.goes()[k];
+                whose[i] = a.by()[k];
+                System.arraycopy(a.way(), 3 * k, way, 3 * i, 3);
+            }
+            lost = new boolean[n];
+            for (int i = 0; i < n; i++) lost[i] = goes[i] != 0;
+
+            Set<Blow> blows = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (long a : now) blows.addAll(h.blows.getOrDefault(a, Set.of()));
+            // in the order in which they came to the step, which hangs on what they say alone
+            burst = s.mail.stream().filter(m -> m instanceof Blow b && blows.contains(b)).map(m -> (Blow) m).toList();
+            Map<Long, Double> felt = new HashMap<>();
+            for (Blow b : burst) for (int k = 0; k < b.at().length; k++) if (index.containsKey(b.at()[k])) { double p = b.brings()[Blow.OF * k + 1]; doing.merge(b.deed(), p, Double::sum); felt.merge(b.at()[k], p, Double::sum); pushed(b, k, p); }
+            for (long a : now) { for (Hits.Hit p : h.on.getOrDefault(a, List.of())) { doing.merge(p.deed(), p.push(), Double::sum); felt.merge(a, p.push(), Double::sum); } Long d = h.takes(a); if (d != null) doing.merge(d, 0., Double::sum); }
+            deed = most(doing);
+
+            // what goes by another law than the push: burnt through, or a store that was struck hard enough
+            taken = new boolean[n];
+            for (int i = 0; i < n; i++) if (!lost[i]) { Facts.Store e = by.facts.store(s.at(at[i])); taken[i] = h.takes(at[i]) != null || e != null && felt.getOrDefault(at[i], 0.) >= e.feels(); }
+            what = List.of("building", Arrays.stream(at).boxed().toList(), bits(lost), bits(taken), burst, now.stream().map(a -> h.on.getOrDefault(a, List.of())).toList());
         }
-        own = new HashSet<>(now);
-        // of this building alone: what else is in the step is chance
-        throwsAt = now.stream().flatMap(a -> h.on.getOrDefault(a, List.of()).stream()).mapToDouble(Hits.Hit::throwsAt).max().orElse(0);
-        boolean[] after = before.clone();
-        for (int k = 0; k < of.length; k++) { int i = of[k]; boolean t = takes(at[i], before[i], h); if (w.goes()[k] == Solid.Goes.STANDS && !t) continue; after[i] = true; goes(deed, at[i], t, w, k, h); }
-        pushed(h, now);
-        for (Awake a : awake) s.drop(a);
-        s.put(new Awake(deed, at, code, after, s.tick + SLEEPS));
+
+        Object key() { return List.of(what, Set.copyOf(firm)); }
+        List<Struck.Gone> asks() { return ask(at, code, lost, taken, IntStream.range(0, at.length).filter(i -> !firm.contains(at[i])).toArray(), index, burst, h); }
+        /** What goes of it, by what has been said last. */
+        List<Long> go() {
+            of = IntStream.range(0, at.length).filter(i -> !firm.contains(at[i])).toArray();
+            w = s.once(key(), null);
+            List<Long> go = new ArrayList<>();
+            for (Struck.Gone g : w) go.add(at[of[g.block()]]);
+            for (int i : of) if (taken[i]) go.add(at[i]);
+            return go;
+        }
+
+        void goes() {
+            double most = burst.isEmpty() ? quickest(now, h) : Run.FASTEST;
+            for (Struck.Gone g : w) {
+                int i = of[g.block()];
+                goes[i] = s.tick + Math.max(0, (long) Math.floor(g.when() * 20));
+                whose[i] = deed;
+                double v = Math.sqrt(g.vx() * g.vx() + g.vy() * g.vy() + g.vz() * g.vz()) / 20, less = v > most ? most / v : 1;
+                way[3 * i] = (float) (g.vx() / 20 * less);
+                way[3 * i + 1] = (float) (g.vy() / 20 * less);
+                way[3 * i + 2] = (float) (g.vz() / 20 * less);
+            }
+            for (int i : of) if (taken[i]) { goes[i] = s.tick; whose[i] = deed; }
+            long last = s.tick;
+            for (long g : goes) last = Math.max(last, g);
+            Awake a = new Awake(deed, at, code, goes, whose, way, last + SLEEPS);
+            for (Awake o : awake) s.drop(o);
+            s.put(a);
+            leave(a, h);
+        }
     }
 
+    /** What a guard keeps is ground to all the others, from the start: all are asked, the guards about what goes, and those of whom they keep something once more, till nobody has anything new to say. */
+    private void answers(List<One> all) {
+        for (List<One> open = all; !open.isEmpty(); ) {
+            Map<Object, java.util.function.Supplier<?>> ask = new LinkedHashMap<>();
+            for (One o : open) ask.put(o.key(), o::asks);
+            s.work(ask);
+            Map<Long, Set<Long>> places = new TreeMap<>();
+            for (One o : open) { List<Long> go = o.go(); for (long d : o.doing.keySet()) places.computeIfAbsent(d, x -> new TreeSet<>(Hangs.ORDER)).addAll(go); }
+            s.kept(places);
+            open = open.stream().filter(o -> o.firm.addAll(s.kept(o.doing.keySet(), o.go()))).toList();
+        }
+    }
+
+    private static BitSet bits(boolean[] b) { BitSet s = new BitSet(); for (int i = 0; i < b.length; i++) s.set(i, b[i]); return s; }
+
+    /** All that goes of it in this tick; and when it has to be looked at again. */
+    private void leave(Awake a, Hits h) {
+        Set<Long> own = Run.toSet(a.at());
+        for (int i = 0; i < a.at().length; i++) if (a.goes()[i] == s.tick && by.part(s, a.at()[i]) == a.code()[i]) goes(a.by()[i], a.at()[i], a.way()[3 * i], a.way()[3 * i + 1], a.way()[3 * i + 2], own, h);
+        long next = a.next(s.tick);
+        if (next != 0) s.send(next - s.tick, new Goes(a.deed(), a.chunks()));
+    }
+
+    /** Whether it is the building that was found, with nothing added: of what goes in this tick or later all still stands. */
     private boolean covers(Awake a, List<Long> now) {
         Map<Long, Integer> f = new HashMap<>();
-        for (int i = 0; i < a.at().length; i++) if (!a.gone()[i]) f.put(a.at()[i], a.code()[i]);
+        for (int i = 0; i < a.at().length; i++) if (a.goes()[i] == 0 || a.goes()[i] >= s.tick) f.put(a.at()[i], a.code()[i]);
         for (long b : now) if (!Integer.valueOf(s.at(b)).equals(f.get(b))) return false;
         return true;
     }
 
-    /** What goes by another law than the push: burnt through, or a store that was struck hard enough. */
-    private boolean takes(long at, boolean before, Hits h) {
-        if (before) return false;
-        if (h.taken.containsKey(at)) return true;
-        Facts.Store e = by.facts.store(s.at(at));
-        return e != null && h.on.getOrDefault(at, List.of()).stream().mapToDouble(Hits.Hit::push).sum() >= e.feels();
-    }
-
-    private Solid.Answer ask(long[] at, int[] code, boolean[] before, int[] of, Map<Long, Integer> index, Hits h) {
+    private List<Struck.Gone> ask(long[] at, int[] code, boolean[] lost, boolean[] taken, int[] of, Map<Long, Integer> index, List<Blow> burst, Hits h) {
         int m = of.length, ox = Arrays.stream(at).mapToInt(At::x).min().orElse(0), oy = Arrays.stream(at).mapToInt(At::y).min().orElse(0), oz = Arrays.stream(at).mapToInt(At::z).min().orElse(0);
         int[] x = new int[m], y = new int[m], z = new int[m];
-        boolean[] gone = new boolean[m], taken = new boolean[m];
+        boolean[] before = new boolean[m];
         Set<Long> own = new HashSet<>();
-        List<Solid.Press> push = new ArrayList<>();
+        List<Struck.Came> came = new ArrayList<>();
         for (int k = 0; k < m; k++) {
             long a = at[of[k]];
             own.add(a);
             x[k] = At.x(a) - ox; y[k] = At.y(a) - oy; z[k] = At.z(a) - oz;
-            gone[k] = before[of[k]];
-            taken[k] = takes(a, gone[k], h);
-            // what comes to one face in one tick is one push: the greatest peak, all the N·s
+            before[k] = lost[of[k]];
+            if (taken[of[k]]) came.add(new Struck.Taken(0, k));
+            // what hits one face in one tick is one push: the greatest peak, all the N·s
             double[][] f = new double[6][2];
             for (Hits.Hit p : h.on.getOrDefault(a, List.of())) { f[p.face()][0] = Math.max(f[p.face()][0], p.peak()); f[p.face()][1] += Math.rint(p.push() * 1000); }
-            for (int q = 0; q < 6; q++) if (f[q][1] > 0) push.add(new Solid.Press(k, q, f[q][0], f[q][1] / 1000));
+            for (int q = 0; q < 6; q++) if (f[q][1] > 0) came.add(new Struck.Hit(0, k, q, f[q][0], f[q][1] / 1000));
         }
+        for (Blow b : burst) {
+            record Face(long at, int face) {}
+            Map<Face, Integer> faces = new HashMap<>();
+            for (int k = 0; k < b.at().length; k++) faces.put(new Face(b.at()[k], b.face()[k]), k);
+            Front.Field field = new Front.Field() {
+                @Override public void breaks(Front.Each each) { throw new UnsupportedOperationException("asked when the front ran"); }
+                @Override public Front.Brings brings(int p, int q, int r, int face) {
+                    Integer k = faces.get(new Face(At.of(p + ox, q + oy, r + oz), face));
+                    float[] v = b.brings();
+                    return k == null ? null : new Front.Brings(v[Blow.OF * k], v[Blow.OF * k + 1], v[Blow.OF * k + 2], v[Blow.OF * k + 3], v[Blow.OF * k + 4]);
+                }
+            };
+            Facts.Substance u = by.facts.substance(b.substance());
+            double burns = u.get("burns");
+            came.add(new Struck.Burst((b.since() - s.tick) / 20., At.x(b.from()) - ox, At.y(b.from()) - oy, At.z(b.from()) - oz, b.gas() ? b.kg() * u.get("bursts") : 0, b.gas() && burns > 0 ? b.kg() * burns : 0, b.kg(), u.curve(b.kg()), field));
+        }
+        Sees e = s.eye();
         // what of it a guard keeps holds like the ground, and nothing moves it
-        Cells found = (a, b, c) -> { long p = At.of(a + ox, b + oy, c + oz); Integer i = index.get(p); return i == null ? by.stands(s, p) : own.contains(p) ? by.stuff(code[i]) : before[i] ? Stuff.AIR : Run.FIRM; };
-        return by.solvers.solid().ask(new Building(found, x, y, z), gone, taken, push);
+        Cells found = (a, b, c) -> { long p = At.of(a + ox, b + oy, c + oz); Integer i = index.get(p); return i == null ? e.loose(p) ? Stuff.AIR : by.stands(e, p) : own.contains(p) ? by.stuff(code[i]) : lost[i] ? Stuff.AIR : Run.FIRM; };
+        return by.answers.ask(by.solvers.struck(), new Building(found, x, y, z), before, came).gone();
     }
 
-    private void goes(long deed, long at, boolean taken, Solid.Answer w, int k, Hits h) {
+    /** A piece that lies there by itself: what comes to it finds nothing of a building in it, so it is asked as it lies, and no gas is worked for it. */
+    private void lone(List<Long> all, Hits h) {
+        Set<Long> chunks = new TreeSet<>();
+        for (long at : all) chunks.add(At.chunk(at));
+        s.own(chunks);
+        List<Lone> go = new ArrayList<>();
+        for (long at : all) { Lone l = lone(at, h); if (l != null) go.add(l); }
+        Map<Long, Set<Long>> places = new TreeMap<>();
+        for (Lone l : go) for (long d : l.doing.keySet()) places.computeIfAbsent(d, x -> new TreeSet<>(Hangs.ORDER)).add(l.at);
+        s.kept(places);
+        for (Lone l : go) if (s.kept(l.doing.keySet(), List.of(l.at)).isEmpty()) goes(most(l.doing), l.at, l.vx, l.vy, l.vz, Set.of(), h);
+    }
+    private record Lone(long at, Map<Long, Double> doing, double vx, double vy, double vz) {}
+
+    /** Null: it stays. */
+    private Lone lone(long at, Hits h) {
+        Map<Long, Double> doing = new TreeMap<>();
+        List<Solid.Press> press = new ArrayList<>();
+        double felt = 0;
+        Set<Blow> blows = h.blows.getOrDefault(at, Set.of());
+        for (Laws.Mail m : s.mail) if (m instanceof Blow b && blows.contains(b)) for (int k = 0; k < b.at().length; k++) if (b.at()[k] == at) {
+            double p = b.brings()[Blow.OF * k + 1];
+            doing.merge(b.deed(), p, Double::sum);
+            felt += p;
+            pushed(b, k, p);
+            press.add(new Solid.Press(0, b.face()[k], b.brings()[Blow.OF * k], p));
+        }
+        for (Hits.Hit p : h.on.getOrDefault(at, List.of())) { doing.merge(p.deed(), p.push(), Double::sum); felt += p.push(); press.add(new Solid.Press(0, p.face(), p.peak(), p.push())); }
+        Long lit = h.takes(at);
+        if (lit != null) doing.merge(lit, 0., Double::sum);
+        Facts.Store e = by.facts.store(s.at(at));
+        boolean taken = lit != null || e != null && felt >= e.feels();
+        Solid.Answer a = by.solvers.solid().ask(new Building((x, y, z) -> by.stands(s, At.of(At.x(at) + x, At.y(at) + y, At.z(at) + z)), new int[1], new int[1], new int[1]), new boolean[1], new boolean[1], press);
+        if (!taken && a.goes()[0] == Solid.Goes.STANDS) return null;
+        double v = Math.sqrt(a.vx()[0] * a.vx()[0] + a.vy()[0] * a.vy()[0] + a.vz()[0] * a.vz()[0]) / 20, most = blows.isEmpty() ? quickest(List.of(at), h) : Run.FASTEST, less = (v > most ? most / v : 1) / 20;
+        return new Lone(at, doing, a.vx()[0] * less, a.vy()[0] * less, a.vz()[0] * less);
+    }
+
+    /** Whose doing it is: who pushed most; of two alike the earlier. */
+    private static long most(Map<Long, Double> doing) { return doing.entrySet().stream().max(Map.Entry.<Long, Double>comparingByValue().thenComparing(Map.Entry.comparingByKey(Comparator.reverseOrder()))).orElseThrow().getKey(); }
+
+    /** The speed of the quickest piece that struck there: the waiting counts on it. */
+    private static double quickest(List<Long> at, Hits h) { double v = 0; for (long a : at) for (Hits.Hit p : h.on.getOrDefault(a, List.of())) v = Math.max(v, p.speed()); return Math.min(v, Run.FASTEST); }
+
+    /** What lay on this block has to look for its hold again. */
+    static void over(Step s, long deed, long at) { long up = At.of(At.x(at), At.y(at) + 1, At.z(at)); if (s.loose(up)) s.send(1, new Rest(deed, up)); }
+
+    private void goes(long deed, long at, double vx, double vy, double vz, Set<Long> own, Hits h) {
         int c = s.at(at);
         Facts.Store store = by.facts.store(c);
         long mg = by.mg(c) - fires.out(at);
         gone.add(at);
+        over(s, deed, at);
         if (store != null || h.taken.containsKey(at)) {
             s.clear(deed, at, mg);
             s.move(deed, Holder.BLOCKS, Holder.SKY, Holder.KG, mg);
@@ -141,19 +299,21 @@ final class Buildings {
         }
         Write.Piece p = s.take(deed, at, mg);
         s.move(deed, Holder.BLOCKS, Holder.PIECES, Holder.KG, mg);
-        double vx = w.vx()[k] / 20, vy = w.vy()[k] / 20, vz = w.vz()[k] / 20, v = Math.sqrt(vx * vx + vy * vy + vz * vz), most = Math.min(Run.FASTEST, throwsAt), less = v > most ? most / v : 1;
-        Fly f = new Fly(deed, p, c, mg, .5, .5, .5, vx * less, vy * less, vz * less, v > 0 || !over(at));
+        if (h.bored.containsKey(at)) { s.bits(deed, at, p, c, mg); s.move(deed, Holder.PIECES, Holder.GROUND, Holder.KG, mg); return; }
+        if (by.outside) {
+            Loose l = new Loose(deed, p, c, mg, vx, vy, vz);
+            for (int k = Holder.J; k < Holder.KINDS; k++) s.move(deed, k == Holder.J ? Holder.SKY : Holder.GROUND, Holder.PIECES, k, by.has(l, k));
+            s.let(l);
+            return;
+        }
+        Fly f = new Fly(deed, p, c, mg, .5, .5, .5, vx, vy, vz, vx != 0 || vy != 0 || vz != 0 || !over(at, own));
         Pieces.gets(s, f, 0, 0, 0, Holder.SKY, Holder.GROUND);
         s.send(1, f);
     }
 
     /** Whether its own building is under it: what it breaks there the solid has said already. */
-    private boolean over(long at) { for (int y = At.y(at) - 1; y >= by.bottom; y--) if (s.at(At.x(at), y, At.z(at)) != 0) return own.contains(At.of(At.x(at), y, At.z(at))); return false; }
-    private Set<Long> own = Set.of();
-    private double throwsAt;
+    private boolean over(long at, Set<Long> own) { for (int y = At.y(at) - 1; y >= by.bottom; y--) if (s.at(At.x(at), y, At.z(at)) != 0) return own.contains(At.of(At.x(at), y, At.z(at))); return false; }
 
     /** What the front pushed on faces has gone into the ground, and from there into the pieces that flew. */
-    private void pushed(Hits h, List<Long> now) {
-        for (long a : now) for (Hits.Hit p : h.on.getOrDefault(a, List.of())) if (p.front()) { int k = p.face(); s.move(p.deed(), Holder.SKY, Holder.GROUND, k < 2 ? Holder.NX : k < 4 ? Holder.NY : Holder.NZ, (k & 1) == 0 ? -Math.round(p.push() * 1000) : Math.round(p.push() * 1000)); }
-    }
+    private void pushed(Blow b, int k, double push) { int f = b.face()[k]; s.move(b.deed(), Holder.SKY, Holder.GROUND, f < 2 ? Holder.NX : f < 4 ? Holder.NY : Holder.NZ, (f & 1) == 0 ? -Math.round(push * 1000) : Math.round(push * 1000)); }
 }

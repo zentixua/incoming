@@ -26,6 +26,8 @@ public final class Unsaved {
             }
             case Line.Set(long at, int was, Held now, long saved) -> op(saved, new Op(at, now, false));
             case Line.Wrote(Write.Key k, Write.How how, Held v) -> {
+                // what bits leave is the game's own doing, and told like all it does
+                if (k.what() == Write.What.BITS) return;
                 boolean lays = k.what() == Write.What.LAY || k.what() == Write.What.DROP;
                 if (how == Write.How.DONE) op(0, new Op(k.at(), lays ? v : Held.NOTHING, k.what() == Write.What.DROP));
                 else if (how != Write.How.EMPTY && lays) op(0, new Op(k.at(), v, true));

@@ -16,7 +16,7 @@ public final class PlainStruck implements Struck {
     private final Solid solid;
     public PlainStruck(Solid solid) { this.solid = solid; }
 
-    @Override public Work begin(Building b, List<Came> came) {
+    @Override public Work begin(Building b, boolean[] before, List<Came> came) {
         int n = b.size();
         TreeMap<Double, List<Solid.Press>> press = new TreeMap<>();
         TreeMap<Double, List<Integer>> takes = new TreeMap<>();
@@ -37,7 +37,7 @@ public final class PlainStruck implements Struck {
                 if (!l.isEmpty()) press.computeIfAbsent(u.when() + first, k -> new ArrayList<>()).addAll(l);
             }
         }
-        boolean[] gone = new boolean[n];
+        boolean[] gone = before.clone();
         return new Work() {
             private final List<Gone> went = new ArrayList<>();
             private double last;
