@@ -46,5 +46,5 @@ public interface LabScene {
         @Override public Vec3 eye() { return new Vec3(14, 9, -12); }
         @Override public Vec3 target() { return new Vec3(14, 0, 3); }
     }), Map.entry("fire", new FireScene()), Map.entry("fire-foot", new FootScene()), Map.entry("fire-wide", new WideFireScene()), Map.entry("fire-pool", new PoolScene()), Map.entry("fire-room", new RoomScene()), Map.entry("together", TogetherScene.WOOD), Map.entry("together-brick", TogetherScene.BRICK),
-        Map.entry("house", Together.HOUSE), Map.entry("fires", Together.FIRES), Map.entry("raid", Together.RAID), Map.entry("build", new Builds(3, 14)), Map.entry("craft-inside", CraftScene.INSIDE), Map.entry("craft-struck", CraftScene.STRUCK), Map.entry("craft-beside", CraftScene.BESIDE), Map.entry("craft-hall", CraftScene.HALL), Map.entry("cave", new CaveScene(500, true)), Map.entry("cave-today", new CaveScene(500, false))));
+        Map.entry("house", Together.HOUSE), Map.entry("fires", Together.FIRES), Map.entry("raid", Together.RAID), Map.entry("build", new Builds(3, 14)), Map.entry("craft-inside", CraftScene.INSIDE), Map.entry("craft-struck", CraftScene.STRUCK), Map.entry("craft-beside", CraftScene.BESIDE), Map.entry("craft-hall", CraftScene.HALL), Map.entry("cave", new CaveScene(500))));
 }
