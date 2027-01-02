@@ -1,0 +1,294 @@
+package ua.zentix.laws.warm;
+
+import java.util.Arrays;
+
+/**
+ * The air of rooms at the pace of a fire: the law <i>Flow</i> with the state the blast's air has, mass and energy of each piece and the pressure that follows from them, but solved for the pressure at the end of a step,
+ * so that a step may be as long as the air needs to go through a piece and not as long as sound needs through a block. Pieces are a metre or less high, so a room has its warmth by height (a multi-layer zone model:
+ * Suzuki, Harada and Tanaka 2003); openings let pass what the pressures at each height drive, both ways at once where the neutral height lies in them.
+ *
+ * <p>Every exchange is one number taken from one piece and given to the other. Pieces are worked in the order they were added; no piece, link or block is known by name here.
+ */
+public final class Draft {
+    public static final double R = 287, P0 = 101325, GAMMA = 1.4, CP = GAMMA * R / (GAMMA - 1), GRAV = 9.81, OXYGEN = .232;
+    /** What goes along with the air, kg: oxygen; what burns and has not burnt; soot; steam. */
+    public static final int O2 = 0, FUEL = 1, SOOT = 2, STEAM = 3, KINDS = 4;
+    /** Of an opening's face that a stream fills (Steckler: .68 in, .73 out). */
+    private static final double FILLS = .7;
+    /** Below so small a difference, Pa, a stream goes by it and not by its root: the solution has no corner at rest. */
+    private static final double CALM = 2e-3;
+    private static final int ROUNDS = 40;
+
+    /** The world's warmth, K. */
+    public double world = 293;
+
+    int n;
+    double[] volume = new double[16], low = volume.clone(), high = volume.clone(), mass = volume.clone(), energy = volume.clone();
+    double[][] kg = new double[KINDS][16];
+    /** J given to a piece in the step that comes: its own, at once. */
+    double[] heat = new double[16];
+    int links;
+    int[] from = new int[16], to = new int[16];
+    /** Of a side opening: width, lower and upper edge. Of one in a floor: its area, its height twice. */
+    double[] wide = new double[16], bottom = wide.clone(), top = wide.clone(), fills = wide.clone();
+    boolean[] flat = new boolean[16];
+    /** kg/s from {@link #from} to {@link #to} and back, as of the last step. */
+    double[] there = new double[16], back = new double[16];
+
+    // ---- streams that are driven by themselves: a flame's draught takes air from a piece and brings it to another
+    int drives;
+    private int[] of = new int[16], into = new int[16];
+    private double[] much = new double[16];
+
+    // ---- the account, by name
+    /** J and kg of each kind: given; gone to the yard less come from it. */
+    public double given, outJ, outKg;
+    public final double[] put = new double[KINDS], out = new double[KINDS];
+    public long steps, rounds;
+
+    public int piece(double volume, double low, double high) {
+        if (n == mass.length) {
+            int m = 2 * n;
+            this.volume = Arrays.copyOf(this.volume, m); this.low = Arrays.copyOf(this.low, m); this.high = Arrays.copyOf(this.high, m); mass = Arrays.copyOf(mass, m); energy = Arrays.copyOf(energy, m); heat = Arrays.copyOf(heat, m);
+            for (int k = 0; k < KINDS; k++) kg[k] = Arrays.copyOf(kg[k], m);
+        }
+        this.volume[n] = volume; this.low[n] = low; this.high[n] = high;
+        rest(n);
+        heat[n] = 0;
+        return n++;
+    }
+
+    /** As the yard's air is. */
+    void rest(int i) {
+        mass[i] = P0 * volume[i] / (R * world);
+        energy[i] = P0 * volume[i] / (GAMMA - 1);
+        for (int k = 0; k < KINDS; k++) kg[k][i] = k == O2 ? OXYGEN * mass[i] : 0;
+    }
+
+    /** An opening in a wall; {@code b} below 0: to the yard. */
+    public int side(int a, int b, double width, double bottom, double top) { return link(a, b, width, bottom, top, FILLS, false); }
+
+    /** An opening in a floor of so many m²; {@code whole}: no floor at all, only where one piece ends and the next begins. */
+    public int floor(int below, int above, double area, double height, boolean whole) { return link(below, above, area, height, height, whole ? 1 : FILLS, true); }
+
+    private int link(int a, int b, double w, double z0, double z1, double fill, boolean level) {
+        if (links == from.length) {
+            int m = 2 * links;
+            from = Arrays.copyOf(from, m); to = Arrays.copyOf(to, m); wide = Arrays.copyOf(wide, m); bottom = Arrays.copyOf(bottom, m); top = Arrays.copyOf(top, m); fills = Arrays.copyOf(fills, m);
+            flat = Arrays.copyOf(flat, m); there = Arrays.copyOf(there, m); back = Arrays.copyOf(back, m);
+        }
+        from[links] = a; to[links] = b; wide[links] = w; bottom[links] = z0; top[links] = z1; fills[links] = fill; flat[links] = level;
+        there[links] = back[links] = 0;
+        return links++;
+    }
+
+    public double warmth(int i) { return i < 0 ? world : energy[i] * (GAMMA - 1) / (R * mass[i]); }
+    private double dense(int i) { return i < 0 ? P0 / (R * world) : mass[i] / volume[i]; }
+    /** Pressure over the yard's at the same height, at its floor, Pa. */
+    public double over(int i) { return energy[i] * (GAMMA - 1) / volume[i] - P0; }
+    public double share(int kind, int i) { return i < 0 ? kind == O2 ? OXYGEN : 0 : kg[kind][i] / mass[i]; }
+
+    public void heat(int i, double joules) { heat[i] += joules; given += joules; }
+    /** Kilograms that come from matter into the air, or go: as warm as the air there, so what they bring of heat comes with them and is named. */
+    public void put(int i, int kind, double much) {
+        double e = much * R / (GAMMA - 1) * warmth(i);
+        kg[kind][i] += much; mass[i] += much; energy[i] += e; given += e; put[kind] += much;
+    }
+
+    /**
+     * A flame of so many watts, whose foot is at a height in a piece, draws the air of the pieces it goes through up with it. {@code above[i]}: the piece over a piece, -1: none. What it brings goes to the highest piece it
+     * can reach, which is where the air is as warm as it. Returns that piece; the flame's heat is the caller's to give there.
+     */
+    public int plume(int i, double foot, double across, double watts, int[] above, double dt) {
+        double q = watts / 1000, before = 0, warm = 0, rises = watts, lacks = 0;
+        // a broad flame draws as if it came from a point below (Heskestad)
+        double start = Math.min(0, -1.02 * across + .083 * StrictMath.pow(q, .4)), tall = Math.max(.1, .235 * StrictMath.pow(q, .4) - 1.02 * across);
+        int at = i;
+        while (true) {
+            double z = high[at] - foot;
+            double carries = Math.max(before, drawn(q, z, start, tall) * LEANS);
+            double part = Math.min(carries - before, .25 * mass[at] / dt);
+            int next = above[at];
+            double mixed = before + part > 0 ? (warm + part * warmth(at) + rises / CP) / (before + part) : 1e9;
+            // it comes with speed: into warmer air over it, as high as that lifts it (McCaffrey's speeds in and over a flame)
+            double v = z <= tall ? 1.9 * StrictMath.pow(q, .2) : 1.1 * StrictMath.cbrt(q / z), head = v * v / (2 * GRAV);
+            if (next < 0) break;
+            lacks = Math.max(0, lacks + (warmth(next) / mixed - 1) * (high[next] - low[next]));
+            // it ends here: what it drew on the way comes to rest, the air of this piece goes round in it
+            if (lacks > head) break;
+            drive(at, part);
+            warm += part * warmth(at); before += part;
+            at = next;
+        }
+        for (int k = drives - 1; k >= 0 && into[k] == -2; k--) into[k] = at;
+        return at;
+    }
+    /** What the draught of a room adds to what a flame draws in still air: 2 to 3 times in the middle of a room, little in a corner (Steckler). */
+    public static double LEANS = 1.5;
+    /** kg/s past a height over a flame's foot, by kW (Heskestad; in the flame itself it grows with the height). */
+    private static double drawn(double q, double z, double start, double tall) {
+        double c = Math.max(tall, z), m = .071 * StrictMath.cbrt(q) * StrictMath.pow(c - start, 5 / 3.) + .00192 * q;
+        return z >= tall ? m : m * z / tall;
+    }
+
+    public void drive(int a, double kgs) { drive(a, -2, kgs); }
+    public void drive(int a, int b, double kgs) {
+        if (drives == of.length) { of = Arrays.copyOf(of, 2 * drives); into = Arrays.copyOf(into, 2 * drives); much = Arrays.copyOf(much, 2 * drives); }
+        of[drives] = a; into[drives] = b; much[drives++] = kgs;
+    }
+
+    // ---- a step
+    private double[] p = {}, dp, rhs, diag, e0;
+    private double[] slope = {}, goes;
+    private int[] first = {};
+    private double[][] row = {};
+
+    /** Goes on by so many seconds, in as many parts as the quickest stream asks for: no piece gives more than a third of its air in one. What was given in heat and drives is spread over them. */
+    public void on(double dt) {
+        double left = dt, h = dt;
+        double[] all = Arrays.copyOf(heat, n);
+        while (left > 1e-9 * dt) {
+            h = Math.min(h, left);
+            if (left - h < .2 * h) h = left;
+            for (int i = 0; i < n; i++) heat[i] = all[i] * h / dt;
+            double most = solve(h);
+            if (most > .5 && h > 1e-3 * dt) { h *= Math.max(.1, .35 / most); continue; }
+            go(h);
+            left -= h;
+            steps++;
+            h = Math.min(left, most > 0 ? h * Math.min(3, .33 / most) : h * 3);
+        }
+        Arrays.fill(heat, 0, n, 0);
+        drives = 0;
+    }
+
+    private void room() {
+        if (p.length < n) { int m = mass.length; p = new double[m]; dp = new double[m]; rhs = new double[m]; diag = new double[m]; e0 = new double[m]; first = new int[m]; row = new double[m][]; }
+        if (slope.length < links) { slope = new double[from.length]; goes = new double[from.length]; }
+    }
+
+    /** Pressures at the end of the step such that each piece's energy is what comes in less what goes out. Returns the greatest share of its air a piece would lose. */
+    private double solve(double h) {
+        room();
+        for (int i = 0; i < n; i++) { p[i] = over(i); e0[i] = p[i]; first[i] = i; }
+        for (int l = 0; l < links; l++) if (to[l] >= 0) { int a = Math.max(from[l], to[l]), b = Math.min(from[l], to[l]); first[a] = Math.min(first[a], b); }
+        for (int i = 0; i < n; i++) if (row[i] == null || row[i].length < i - first[i] + 1) row[i] = new double[i - first[i] + 4];
+        double was = Double.MAX_VALUE, part = 1;
+        for (int k = 0; k < ROUNDS; k++) {
+            rounds++;
+            double big = 0, scale = 1;
+            for (int i = 0; i < n; i++) { double c = volume[i] / ((GAMMA - 1) * h); diag[i] = c; rhs[i] = heat[i] / h - c * (p[i] - e0[i]); scale = Math.max(scale, Math.abs(heat[i] / h)); Arrays.fill(row[i], 0, i - first[i] + 1, 0); }
+            for (int d = 0; d < drives; d++) { double w = much[d] * CP * warmth(of[d]); rhs[of[d]] -= w; if (into[d] >= 0) rhs[into[d]] += w; }
+            for (int l = 0; l < links; l++) {
+                int a = from[l], b = to[l];
+                stream(l);
+                double w = CP * (there[l] * warmth(a) - back[l] * warmth(b)), s = slope[l];
+                rhs[a] -= w; diag[a] += s;
+                if (b >= 0) { rhs[b] += w; diag[b] += s; int i = Math.max(a, b), j = Math.min(a, b); row[i][j - first[i]] -= s; }
+            }
+            for (int i = 0; i < n; i++) big = Math.max(big, Math.abs(rhs[i]));
+            if (big < 1e-3 * scale + .5) break;
+            // Newton's step may leap over the root of a root: half of it where the last one made it worse
+            if (big > was) part = Math.max(.25, part * .5); else part = Math.min(1, part * 1.5);
+            was = big;
+            factor();
+            for (int i = 0; i < n; i++) p[i] += part * dp[i];
+        }
+        double most = 0;
+        for (int i = 0; i < n; i++) dp[i] = 0;
+        for (int l = 0; l < links; l++) { dp[from[l]] += there[l]; if (to[l] >= 0) dp[to[l]] += back[l]; }
+        for (int d = 0; d < drives; d++) dp[of[d]] += much[d];
+        for (int i = 0; i < n; i++) most = Math.max(most, dp[i] * h / mass[i]);
+        return most;
+    }
+
+    /** What passes a link at the pressures as they are, and how much more of its heat would by a Pa. */
+    private void stream(int l) {
+        int a = from[l], b = to[l];
+        double ra = dense(a), rb = dense(b), r0 = dense(-1);
+        double qa = p[a] - (ra - r0) * GRAV * (bottom[l] - low[a]), qb = b < 0 ? 0 : p[b] - (rb - r0) * GRAV * (bottom[l] - low[b]);
+        double d0 = qa - qb, w = fills[l] * wide[l];
+        if (flat[l]) {
+            double r = d0 > 0 ? ra : rb, m = w * root(Math.abs(d0)) * Math.sqrt(2 * r);
+            there[l] = d0 > 0 ? m : 0; back[l] = d0 > 0 ? 0 : m;
+            slope[l] = CP * warmth(d0 > 0 ? a : b) * w * Math.sqrt(2 * r) * steep(Math.abs(d0));
+            return;
+        }
+        double tall = top[l] - bottom[l], d1 = d0 - (ra - (b < 0 ? r0 : rb)) * GRAV * tall;
+        double up = 0, down = 0, sa = 0, sb = 0;
+        // four heights with the weights of Gauss are as near as the law of openings itself, and have no case for a neutral height
+        for (int k = 0; k < 4; k++) {
+            double d = d0 + (d1 - d0) * AT[k], area = w * tall * WEIGHT[k];
+            if (d > 0) { up += area * root(d); sa += area * steep(d); } else { down += area * root(-d); sb += area * steep(-d); }
+        }
+        there[l] = up * Math.sqrt(2 * ra); back[l] = down * Math.sqrt(2 * rb);
+        slope[l] = CP * (warmth(a) * sa * Math.sqrt(2 * ra) + warmth(b) * sb * Math.sqrt(2 * rb));
+    }
+    private static final double[] AT = {.0694318442, .3300094782, .6699905218, .9305681558}, WEIGHT = {.1739274226, .3260725774, .3260725774, .1739274226};
+    private static double root(double d) { return d > CALM ? Math.sqrt(d) : d / Math.sqrt(CALM); }
+    private static double steep(double d) { return d > CALM ? .5 / Math.sqrt(d) : 1 / Math.sqrt(CALM); }
+
+    /** Symmetrical and positive: a skyline of Cholesky's, no tolerance. */
+    private void factor() {
+        for (int i = 0; i < n; i++) {
+            double[] li = row[i];
+            int fi = first[i];
+            for (int j = fi; j < i; j++) {
+                double[] lj = row[j];
+                int fj = first[j], k = Math.max(fi, fj);
+                double s = li[j - fi];
+                for (; k < j; k++) s -= li[k - fi] * lj[k - fj];
+                li[j - fi] = s / lj[j - fj];
+            }
+            double s = diag[i];
+            for (int k = fi; k < i; k++) s -= li[k - fi] * li[k - fi];
+            li[i - fi] = Math.sqrt(s);
+        }
+        for (int i = 0; i < n; i++) { double s = rhs[i]; for (int k = first[i]; k < i; k++) s -= row[i][k - first[i]] * dp[k]; dp[i] = s / row[i][i - first[i]]; }
+        for (int i = n - 1; i >= 0; i--) { dp[i] /= row[i][i - first[i]]; for (int k = first[i]; k < i; k++) dp[k] -= row[i][k - first[i]] * dp[i]; }
+    }
+
+    private double[] t = {}, m0 = {};
+    private final double[][] s0 = new double[KINDS][];
+    private void go(double h) {
+        if (t.length < n) { t = new double[mass.length]; m0 = new double[mass.length]; for (int k = 0; k < KINDS; k++) s0[k] = new double[mass.length]; }
+        for (int i = 0; i < n; i++) { t[i] = warmth(i); m0[i] = mass[i]; for (int k = 0; k < KINDS; k++) s0[k][i] = kg[k][i]; }
+        for (int i = 0; i < n; i++) energy[i] += heat[i];
+        for (int l = 0; l < links; l++) {
+            int a = from[l], b = to[l];
+            pass(a, b, there[l] * h); pass(b, a, back[l] * h);
+            if (flat[l] && b >= 0) turnsOver(l, a, b, h);
+        }
+        for (int d = 0; d < drives; d++) pass(of[d], into[d], much[d] * h);
+    }
+
+    private void pass(int a, int b, double m) {
+        if (m == 0 || a == b) return;
+        double e = m * CP * (a < 0 ? world : t[a]);
+        if (a >= 0) { mass[a] -= m; energy[a] -= e; } else { outKg -= m; outJ -= e; }
+        if (b >= 0) { mass[b] += m; energy[b] += e; } else { outKg += m; outJ += e; }
+        for (int k = 0; k < KINDS; k++) {
+            double s = a < 0 ? k == O2 ? OXYGEN * m : 0 : s0[k][a] * m / m0[a];
+            if (s == 0) continue;
+            if (a >= 0) kg[k][a] -= s; else out[k] -= s;
+            if (b >= 0) kg[k][b] += s; else out[k] += s;
+        }
+    }
+
+    /** Warm air under cooler changes places with it: as much room one way as the other, so no pressure knows of it (Epstein 1988 for a hole in a floor). */
+    private void turnsOver(int l, int a, int b, double h) {
+        double ra = m0[a] / volume[a], rb = m0[b] / volume[b];
+        if (rb <= ra * 1.0001) return;
+        double v = .1 * StrictMath.pow(wide[l], 1.25) * Math.sqrt(2 * GRAV * (rb - ra) / (ra + rb)) * h;
+        v = Math.min(v, .15 * Math.min(volume[a], volume[b]));
+        pass(a, b, v * ra); pass(b, a, v * rb);
+    }
+
+    /** kg/s that came back through a link in the last step. */
+    public double in(int link) { return back[link]; }
+    public double goes(int link) { return there[link]; }
+
+    /** J in all pieces. */
+    public double holds() { double s = 0; for (int i = 0; i < n; i++) s += energy[i]; return s; }
+    public double holds(int kind) { double s = 0; for (int i = 0; i < n; i++) s += kg[kind][i]; return s; }
+}
