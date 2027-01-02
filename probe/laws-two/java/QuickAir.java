@@ -100,6 +100,18 @@ final class QuickAir implements Sky {
     /** What may be asked of the air of a block: half of what it has; of the open air, as much as one likes. */
     @Override public double can(int i) { return i < 0 ? Double.MAX_VALUE : .5 * (e[i] + E0); }
     @Override public void pays(int i, double joules) { if (i < 0) outEnergy -= joules; else e[i] -= (float) joules; }
+    @Override public void takes(Sky s) {
+        QuickAir o = (QuickAir) s;
+        for (int y = 0; y < o.ny; y++) for (int x = 0; x < o.nx; x++) for (int z = 0; z < o.nz; z++) {
+            int i = o.i(x, y, z), j = i(x + o.x0 - x0, y + o.y0 - y0, z + o.z0 - z0);
+            for (int k = 0; k < 3; k++) u[k][j] = o.u[k][i];
+            if (o.sky(x, y, z)) continue;
+            e[j] = o.e[i]; mass[j] = o.mass[i]; motion[j] = o.motion[i]; sum[j] = o.sum[i];
+        }
+        for (Fuel f : o.fuels) { float[] t = f(); for (int y = 1; y < o.ny - 1; y++) for (int x = 1; x < o.nx - 1; x++) System.arraycopy(f.at, o.i(x, y, 1), t, i(x + o.x0 - x0, y + o.y0 - y0, 1 + o.z0 - z0), o.nz - 2); f.at = t; f.d = f(); fuels.add(f); }
+        outEnergy = o.outEnergy; for (float[] v : o.gone) for (float q : v) outEnergy += q;
+        before = o.before;
+    }
     @Override public Object fuel() { Fuel f = new Fuel(); f.at = f(); f.d = f(); fuels.add(f); return f; }
     @Override public void burnt(Object f) { fuels.remove(f); }
     @Override public void give(int i, double joules, double kg, Object fuel) { Fuel f = (Fuel) fuel; f.gave += kg; if (i < 0) { outEnergy += joules; f.out += kg; return; } e[i] += (float) joules; mass[i] += (float) kg; f.at[i] += (float) kg; }

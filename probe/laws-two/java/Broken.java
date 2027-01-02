@@ -6,6 +6,8 @@ final class Broken {
     static int village(Town t, Many.Charge... c) { return Village.burst(t, Trial.blocks(t), List.of(c), Village.LINK, 1).size(); }
     static int many(Town t, Many.Charge... c) { return Many.burst(t, Trial.blocks(t), List.of(c)).size(); }
     static void say(String n, boolean ok, String s) { System.out.println((ok ? "ok   " : "OUT  ") + n + ": " + s); }
+    static int differ(Set<List<Integer>> x, Set<List<Integer>> y) { int n = 0; for (var p : x) if (!y.contains(p)) n++; for (var p : y) if (!x.contains(p)) n++; return n; }
+    static Set<List<Integer>> before(List<Blown.Gone> l, double t) { return ManyDoor.keys(l.stream().filter(g -> !g.fell() && g.when() < t - 1e-9).toList()); }
     public static void main(String[] a) {
         Town t = new Town().house(0, 0, 11, 11, 5, Stuffs.BRICK, Stuffs.BOARDS), u = new Town().house(0, 0, 11, 11, 5, Stuffs.BRICK, Stuffs.BOARDS).set(6, 0, 5, Stuffs.GOODS);
         int x = village(t, c(5, 0, 5, 1, 0)), y = village(u, c(5, 0, 5, 1, 0)), z = many(u, c(5, 0, 5, 1, 0));
@@ -24,6 +26,25 @@ final class Broken {
         List<int[]> two = new ArrayList<>(Trial.blocks(v)); two.addAll(Trial.blocks(v));
         int e = Many.burst(v, two, List.of(c(3, 0, 4, 2, 0))).size(), f = Village.burst(v, two, List.of(c(3, 0, 4, 2, 0)), 4, 1).size();
         say("every block listed twice", e == all && f == all, e + " and " + f);
+        int off = 0, runs = 0;
+        for (Town h : new Town[]{v, k, Buildings.tower()}) for (double kg : new double[]{1, 3, 7}) for (int[] q : new int[][]{{3, 0, 4}, {5, 0, 5}}) {
+            if (h.at(q[0], q[1], q[2]).solid()) continue;
+            runs++;
+            Set<List<Integer>> one = ManyDoor.keys(Many.burst(h, Trial.blocks(h), List.of(c(q[0], q[1], q[2], kg, 0)))), then = ManyDoor.keys(Many.burst(h, Trial.blocks(h), List.of(c(q[0], q[1], q[2], kg, 0), c(4, 0, 2, 2, 10))).stream().filter(o -> o.when() < 10).toList());
+            if (!one.equals(then)) off++;
+        }
+        say("what is lost before a second charge at 10 s is what the first takes alone", off == 0, off + " of " + runs + " differ");
+        for (double at : new double[]{.05, .3}) {
+            off = runs = 0; int apart = 0, pairs = 0, most = 0;
+            for (Town h : new Town[]{v, k, Buildings.tower()}) for (double kg : new double[]{1, 3, 7}) {
+                runs++;
+                if (!before(Many.burst(h, Trial.blocks(h), List.of(c(5, 0, 5, kg, 0))), at).equals(before(Many.burst(h, Trial.blocks(h), List.of(c(5, 0, 5, kg, 0), c(4, 0, 2, 2, at))), at))) off++;
+            }
+            for (Seam.Pair p : Seam.pairs(7)) { List<int[]> l = new ArrayList<>(p.a()); l.addAll(p.b()); Many.Charge one = c(p.ca()[0], p.ca()[1], p.ca()[2], 4, 0);
+                int o = differ(before(Village.burst(p.town(), l, List.of(one), 4, 1), at), before(Village.burst(p.town(), l, List.of(one, c(16, 0, 4, 4, at)), 4, 1), at));
+                pairs++; if (o > 0) apart++; most = Math.max(most, o); }
+            say("what the push took before a second charge at " + at + " s", off == 0, off + " of " + runs + " differ in one house; where it joins two houses into one event " + apart + " of " + pairs + ", at most " + most + " blocks");
+        }
         boolean no = false; try { many(v, c(3, 0, 4, 1, Double.NaN)); } catch (IllegalArgumentException q) { no = true; } say("a charge at no moment", no, "refused");
     }
 }

@@ -1,0 +1,150 @@
+four charges listed otherwise: 0 of 120 differ; two halves at one place against the whole: 0 of 120 differ
+  wooden house, ground floor and 7]              T 0.0 | 508 510 510 510 510 510 510 509
+  wooden house, ground floor and 1]              T 5.2 | 233 294 346 430 510 510 510 506
+  wooden house, upper floor and -4]              T 0.6 | 162 169 181 212 221 257 290 333
+  brick house, ground floor and 6]               T 0.0 | 12 24 51 71 97 107 126 135
+  brick house, ground floor and 4]               T 0.0 | 20 22 28 50 84 133 166 204
+  brick house, upper floor and -2]               T 0.0 | 14 21 28 48 78 115 134 158
+  stone tower, ground floor and 3]               T 0.0 | 72 101 141 1037 1037 1037 1037 1037
+  stone tower, ground floor and 1]               T 0.0 | 62 80 132 179 1037 1037 1037 1037
+  stone tower, upper floor and -4]               T 0.0 | 62 75 103 127 168 909 950 1029
+  flats, ground floor and 9]                     T 2.5 | 14 25 42 81 435 858 915 925
+  flats, ground floor and 7]                     T 8.9 | 16 28 49 89 313 474 479 510
+  flats, upper floor and -3]                     T 0.0 | 12 24 48 66 101 130 144 172
+roughness 1.6 in the mean of 11 live scenes; rows that go back by a tenth: 0 of 12
+turned and mirrored: 0 of 168 out of the mark, at most 0 blocks
+half the step: 2.6 % of charge in the mean of 11 live scenes, 14.6 the worst
+  wooden house, ground floor and 7]              dead  0.0 % | 508/508 510/510 510/510 510/510 510/510 510/510 510/510 509/510
+  wooden house, ground floor and 1]              live 14.6 % | 233/235 294/295 346/381 430/509 510/510 510/510 510/510 506/506
+  wooden house, upper floor and -4]              live  0.0 % | 162/165 169/171 181/180 212/212 221/219 257/258 290/289 333/332
+  brick house, ground floor and 6]               live  0.0 % | 12/12 24/21 51/53 71/71 97/98 107/108 126/126 135/137
+  brick house, ground floor and 4]               live  0.0 % | 20/20 22/22 28/29 50/54 84/84 133/134 166/166 204/206
+  brick house, upper floor and -2]               live  0.0 % | 14/14 21/21 28/28 48/48 78/79 115/115 134/138 158/162
+  stone tower, ground floor and 3]               live  0.0 % | 72/75 101/102 141/141 1037/1037 1037/1037 1037/1037 1037/1037 1037/1037
+  stone tower, ground floor and 1]               live  0.0 % | 62/62 80/79 132/134 179/181 1037/1037 1037/1037 1037/1037 1037/1037
+  stone tower, upper floor and -4]               live  5.4 % | 62/62 75/77 103/101 127/129 168/310 909/910 950/950 1029/1029
+  flats, ground floor and 9]                     live  0.1 % | 14/14 25/25 42/43 81/81 435/439 858/857 915/915 925/931
+  flats, ground floor and 7]                     live  8.9 % | 16/16 28/28 49/49 89/89 313/448 474/473 479/477 510/511
+  flats, upper floor and -3]                     live  0.0 % | 12/13 24/24 48/48 66/67 101/101 130/132 144/143 172/177
+two halves one above the other against the whole: 4.5 % of charge in the mean of 8 live scenes, 13.3 the worst
+  wooden house, ground floor and 7]              live 13.3 % | 202/170 274/275 299/286 327/388 508/508 510/510 510/510 510/510
+  brick house, ground floor and 6]               live  0.0 % | 10/10 12/12 18/18 35/35 69/68 91/85 102/103 121/120
+  stone tower, ground floor and 3]               live  0.0 % | 35/38 76/71 99/97 141/137 1037/1037 1037/1037 1037/1037 1037/1037
+  flats, ground floor and 9]                     live 10.9 % | 10/10 22/22 38/36 67/63 273/401 412/412 381/379 395/402
+  wooden house, upper floor and -4]              live  3.1 % | 160/165 168/167 174/174 208/206 217/213 257/254 291/292 326/317
+  brick house, upper floor and -2]               live  0.0 % | 10/10 18/14 25/22 47/43 78/76 115/108 134/135 158/154
+  stone tower, upper floor and -4]               live  7.7 % | 62/62 75/73 103/103 129/129 168/312 909/907 950/948 1029/966
+  flats, upper floor and -3]                     live  0.7 % | 10/11 20/21 39/37 52/53 85/81 111/107 130/128 160/158
+the whole one higher, for comparison: 4.2 % of charge in the mean of 8 live scenes, 14.2 the worst
+  wooden house, ground floor and 7]              live 11.1 % | 202/170 274/266 299/302 327/375 508/507 510/510 510/510 510/510
+  brick house, ground floor and 6]               live  0.0 % | 10/10 12/12 18/19 35/36 69/65 91/85 102/101 121/117
+  stone tower, ground floor and 3]               live  0.1 % | 35/37 76/70 99/99 141/141 1037/1037 1037/1037 1037/1037 1037/1037
+  flats, ground floor and 9]                     live  4.4 % | 10/10 22/25 38/41 67/64 273/247 412/410 381/415 395/394
+  wooden house, upper floor and -4]              live  1.5 % | 160/159 168/167 174/170 208/208 217/219 257/264 291/298 326/334
+  brick house, upper floor and -2]               live  1.0 % | 10/10 18/12 25/22 47/43 78/77 115/111 134/133 158/147
+  stone tower, upper floor and -4]               live 14.2 % | 62/62 75/75 103/106 129/134 168/454 909/905 950/927 1029/964
+  flats, upper floor and -3]                     live  1.5 % | 10/13 20/18 39/38 52/57 85/79 111/109 130/129 160/154
+two halves a millisecond apart against the whole: 4.1 % of charge in the mean of 8 live scenes, 17.0 the worst
+  wooden house, ground floor and 7]              live 17.0 % | 202/169 274/276 299/287 327/422 508/508 510/510 510/510 510/508
+  brick house, ground floor and 6]               live  0.0 % | 10/10 12/12 18/18 35/36 69/67 91/87 102/104 121/123
+  stone tower, ground floor and 3]               live  0.3 % | 35/36 76/66 99/97 141/135 1037/1037 1037/1037 1037/1037 1037/1037
+  flats, ground floor and 9]                     live 11.3 % | 10/9 22/20 38/33 67/61 273/405 412/409 381/380 395/402
+  wooden house, upper floor and -4]              live  0.7 % | 160/172 168/168 174/177 208/210 217/216 257/255 291/288 326/320
+  brick house, upper floor and -2]               live  0.0 % | 10/10 18/16 25/24 47/45 78/75 115/111 134/138 158/161
+  stone tower, upper floor and -4]               live  2.3 % | 62/62 75/75 103/101 129/129 168/168 909/909 950/950 1029/966
+  flats, upper floor and -3]                     live  1.5 % | 10/10 20/20 39/34 52/51 85/80 111/107 130/127 160/165
+a gram 0.0 s later, against none: 0.2 % of charge in the mean of 8 live scenes, 1.3 the worst
+  wooden house, ground floor and 7]              live  1.3 % | 202/202 274/274 299/299 327/315 508/508 510/510 510/510 510/510
+  brick house, ground floor and 6]               live  0.0 % | 10/10 12/12 18/18 35/35 69/69 91/91 102/102 121/121
+  stone tower, ground floor and 3]               live  0.0 % | 35/35 76/76 99/99 141/141 1037/1037 1037/1037 1037/1037 1037/1037
+  flats, ground floor and 9]                     live  0.0 % | 10/10 22/22 38/38 67/67 273/273 412/412 381/381 395/395
+  wooden house, upper floor and -4]              live  0.0 % | 160/160 168/168 174/175 208/208 217/217 257/257 291/291 326/326
+  brick house, upper floor and -2]               live  0.0 % | 10/10 18/18 25/25 47/47 78/78 115/115 134/134 158/158
+  stone tower, upper floor and -4]               live  0.0 % | 62/62 75/75 103/103 129/129 168/168 909/909 950/950 1029/1029
+  flats, upper floor and -3]                     live  0.0 % | 10/10 20/20 39/39 52/52 85/85 111/111 130/130 160/160
+a gram 0.02 s later, against none: 2.1 % of charge in the mean of 8 live scenes, 11.3 the worst
+  wooden house, ground floor and 7]              live  0.0 % | 202/202 274/276 299/299 327/327 508/508 510/510 510/510 510/510
+  brick house, ground floor and 6]               live  0.0 % | 10/10 12/12 18/18 35/36 69/68 91/91 102/103 121/121
+  stone tower, ground floor and 3]               live  0.0 % | 35/36 76/76 99/101 141/141 1037/1037 1037/1037 1037/1037 1037/1037
+  flats, ground floor and 9]                     live 11.3 % | 10/10 22/23 38/38 67/66 273/406 412/412 381/381 395/395
+  wooden house, upper floor and -4]              live  0.0 % | 160/164 168/170 174/174 208/209 217/218 257/257 291/293 326/326
+  brick house, upper floor and -2]               live  0.0 % | 10/10 18/18 25/25 47/47 78/78 115/115 134/136 158/159
+  stone tower, upper floor and -4]               live  5.4 % | 62/62 75/75 103/103 129/129 168/310 909/909 950/950 1029/1031
+  flats, upper floor and -3]                     live  0.0 % | 10/10 20/20 39/39 52/53 85/85 111/111 130/130 160/161
+a gram 0.1 s later, against none: 0.4 % of charge in the mean of 8 live scenes, 2.9 the worst
+  wooden house, ground floor and 7]              live  0.0 % | 202/202 274/274 299/299 327/327 508/508 510/510 510/510 510/510
+  brick house, ground floor and 6]               live  0.0 % | 10/10 12/12 18/18 35/35 69/69 91/91 102/102 121/121
+  stone tower, ground floor and 3]               live  0.0 % | 35/35 76/76 99/99 141/141 1037/1037 1037/1037 1037/1037 1037/1037
+  flats, ground floor and 9]                     live  2.9 % | 10/10 22/22 38/38 67/67 273/273 412/412 381/417 395/395
+  wooden house, upper floor and -4]              live  0.0 % | 160/160 168/168 174/174 208/208 217/217 257/257 291/291 326/326
+  brick house, upper floor and -2]               live  0.0 % | 10/10 18/18 25/25 47/47 78/78 115/115 134/134 158/158
+  stone tower, upper floor and -4]               live  0.0 % | 62/62 75/75 103/102 129/129 168/168 909/909 950/950 1029/1029
+  flats, upper floor and -3]                     live  0.0 % | 10/10 20/20 39/39 52/52 85/85 111/111 130/130 160/160
+a gram 0.5 s later, against none: 0.0 % of charge in the mean of 8 live scenes, 0.0 the worst
+  wooden house, ground floor and 7]              live  0.0 % | 202/202 274/274 299/299 327/327 508/508 510/510 510/510 510/510
+  brick house, ground floor and 6]               live  0.0 % | 10/10 12/12 18/18 35/35 69/69 91/91 102/102 121/121
+  stone tower, ground floor and 3]               live  0.0 % | 35/35 76/76 99/99 141/141 1037/1037 1037/1037 1037/1037 1037/1037
+  flats, ground floor and 9]                     live  0.0 % | 10/10 22/22 38/38 67/67 273/273 412/412 381/381 395/395
+  wooden house, upper floor and -4]              live  0.0 % | 160/160 168/168 174/174 208/208 217/217 257/257 291/291 326/326
+  brick house, upper floor and -2]               live  0.0 % | 10/10 18/18 25/25 47/47 78/78 115/115 134/134 158/158
+  stone tower, upper floor and -4]               live  0.0 % | 62/62 75/75 103/103 129/129 168/168 909/909 950/950 1029/1029
+  flats, upper floor and -3]                     live  0.0 % | 10/10 20/20 39/39 52/52 85/85 111/111 130/130 160/160
+a gram 2.0 s later, against none: 0.0 % of charge in the mean of 8 live scenes, 0.0 the worst
+  wooden house, ground floor and 7]              live  0.0 % | 202/202 274/274 299/299 327/327 508/508 510/510 510/510 510/510
+  brick house, ground floor and 6]               live  0.0 % | 10/10 12/12 18/18 35/35 69/69 91/91 102/102 121/121
+  stone tower, ground floor and 3]               live  0.0 % | 35/35 76/76 99/99 141/141 1037/1037 1037/1037 1037/1037 1037/1037
+  flats, ground floor and 9]                     live  0.0 % | 10/10 22/22 38/38 67/67 273/273 412/412 381/381 395/395
+  wooden house, upper floor and -4]              live  0.0 % | 160/160 168/168 174/174 208/208 217/217 257/257 291/291 326/326
+  brick house, upper floor and -2]               live  0.0 % | 10/10 18/18 25/25 47/47 78/78 115/115 134/134 158/158
+  stone tower, upper floor and -4]               live  0.0 % | 62/62 75/75 103/103 129/129 168/168 909/909 950/950 1029/1029
+  flats, upper floor and -3]                     live  0.0 % | 10/10 20/20 39/39 52/52 85/85 111/111 130/130 160/160
+bare ground of two places added up, against worked together: 0.1 % of charge in the mean of 11 live scenes, 0.6 the worst
+  wooden house, ground floor and 7]              dead  0.0 % | 508/508 510/510 510/510 510/510 510/510 510/510 510/510 509/509
+  wooden house, ground floor and 1]              live  0.0 % | 233/234 294/295 346/346 430/431 510/510 510/510 510/510 506/506
+  wooden house, upper floor and -4]              live  0.6 % | 162/162 169/169 181/179 212/212 221/223 257/253 290/290 333/332
+  brick house, ground floor and 6]               live  0.0 % | 12/12 24/25 51/49 71/71 97/97 107/110 126/126 135/135
+  brick house, ground floor and 4]               live  0.0 % | 20/20 22/22 28/28 50/50 84/83 133/134 166/166 204/205
+  brick house, upper floor and -2]               live  0.0 % | 14/17 21/21 28/28 48/49 78/78 115/115 134/134 158/158
+  stone tower, ground floor and 3]               live  0.0 % | 72/73 101/102 141/141 1037/1037 1037/1037 1037/1037 1037/1037 1037/1037
+  stone tower, ground floor and 1]               live  0.0 % | 62/62 80/80 132/132 179/179 1037/1037 1037/1037 1037/1037 1037/1037
+  stone tower, upper floor and -4]               live  0.0 % | 62/62 75/75 103/103 127/127 168/168 909/909 950/950 1029/1030
+  flats, ground floor and 9]                     live  0.0 % | 14/14 25/24 42/44 81/77 435/431 858/860 915/915 925/925
+  flats, ground floor and 7]                     live  0.0 % | 16/16 28/28 49/49 89/89 313/313 474/474 479/479 510/513
+  flats, upper floor and -3]                     live  0.0 % | 12/12 24/24 48/48 66/66 101/102 130/129 144/147 172/172
+the same for two halves one above the other: 0.6 % of charge in the mean of 8 live scenes, 4.2 the worst
+  wooden house, ground floor and 7]              live  0.0 % | 170/172 275/276 286/285 388/389 508/508 510/510 510/510 510/510
+  brick house, ground floor and 6]               live  0.0 % | 10/10 12/12 18/18 35/45 68/73 85/97 103/107 120/120
+  stone tower, ground floor and 3]               live  0.0 % | 38/38 71/71 97/99 137/137 1037/1037 1037/1037 1037/1037 1037/1037
+  flats, ground floor and 9]                     live  0.0 % | 10/11 22/22 36/40 63/70 401/405 412/416 379/387 402/406
+  wooden house, upper floor and -4]              live  4.2 % | 165/166 167/166 174/177 206/210 213/224 254/260 292/297 317/327
+  brick house, upper floor and -2]               live  0.0 % | 10/10 14/18 22/26 43/46 76/76 108/109 135/135 154/154
+  stone tower, upper floor and -4]               live  0.8 % | 62/62 73/73 103/103 129/129 312/312 907/907 948/931 966/966
+  flats, upper floor and -3]                     live  0.0 % | 11/12 21/22 37/45 53/64 81/90 107/117 128/139 158/164
+a heap of eight against one charge of all: 6.3 % of charge in the mean of 4 live scenes, 13.6 the worst
+  wooden house, ground floor and 7]              live 13.6 % | 202/244 274/249 299/256 327/314 508/505 510/510 510/510 510/510
+  brick house, ground floor and 6]               live  0.0 % | 10/10 12/11 18/17 35/38 69/66 91/88 102/103 121/121
+  stone tower, ground floor and 3]               live  0.5 % | 35/38 76/66 99/98 141/129 1037/1037 1037/1037 1037/1037 1037/1037
+  flats, ground floor and 9]                     live 11.0 % | 10/9 22/19 38/35 67/61 273/403 412/412 381/379 395/403
+a heap of eight, bare ground added up against worked together: 0.2 % of charge in the mean of 4 live scenes, 0.4 the worst
+  wooden house, ground floor and 7]              live  0.4 % | 244/244 249/247 256/257 314/310 505/507 510/510 510/510 510/510
+  brick house, ground floor and 6]               live  0.0 % | 10/10 11/13 17/23 38/42 66/70 88/92 103/104 121/122
+  stone tower, ground floor and 3]               live  0.3 % | 38/38 66/66 98/100 129/133 1037/1029 1037/1037 1037/1037 1037/1037
+  flats, ground floor and 9]                     live  0.0 % | 9/9 19/21 35/38 61/66 403/404 412/412 379/381 403/404
+a row of six before the house, bare ground added up against worked together: 32.2 % of charge in the mean of 1 live scenes, 32.2 the worst
+  wooden house, ground floor and 7]              live 32.2 % | 28/32 46/50 57/57 96/81 119/124 193/202 214/262 236/354
+  brick house, ground floor and 6]               dead  0.0 % | 12/16 15/17 16/17 16/20 18/21 20/22 23/26 28/33
+  stone tower, ground floor and 3]               dead 18.4 % | 8/8 9/9 9/10 13/13 16/16 19/23 20/31 31/40
+  flats, ground floor and 9]                     dead  0.0 % | 33/33 37/37 39/39 43/43 47/52 59/64 70/77 83/88
+a quarter of the step against half: 0.4 % of charge in the mean of 11 live scenes, 3.7 the worst
+  wooden house, ground floor and 7]              dead  0.0 % | 508/510 510/510 510/510 510/510 510/510 510/510 510/510 510/510
+  wooden house, ground floor and 1]              live  3.7 % | 235/237 295/295 381/352 509/509 510/510 510/510 510/510 506/506
+  wooden house, upper floor and -4]              live  0.9 % | 165/168 171/170 180/180 212/213 219/219 258/254 289/289 332/332
+  brick house, ground floor and 6]               live  0.0 % | 12/12 21/23 53/52 71/72 98/99 108/108 126/127 137/137
+  brick house, ground floor and 4]               live  0.0 % | 20/20 22/22 29/29 54/54 84/84 134/134 166/167 206/207
+  brick house, upper floor and -2]               live  0.0 % | 14/14 21/21 28/28 48/48 79/81 115/115 138/140 162/164
+  stone tower, ground floor and 3]               live  0.0 % | 75/76 102/102 141/141 1037/1037 1037/1037 1037/1037 1037/1037 1037/1037
+  stone tower, ground floor and 1]               live  0.0 % | 62/62 79/80 134/135 181/182 1037/1037 1037/1037 1037/1037 1037/1037
+  stone tower, upper floor and -4]               live  0.0 % | 62/62 77/77 101/104 129/129 310/310 910/911 950/950 1029/1029
+  flats, ground floor and 9]                     live  0.0 % | 14/14 25/26 43/43 81/80 439/440 857/858 915/915 931/932
+  flats, ground floor and 7]                     live  0.0 % | 16/16 28/30 49/50 89/88 448/447 473/473 477/479 511/511
+  flats, upper floor and -3]                     live  0.0 % | 13/13 24/24 48/48 67/67 101/100 132/132 143/148 177/178

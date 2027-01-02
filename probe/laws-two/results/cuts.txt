@@ -2,3 +2,7 @@
   4752 lost; fronts to 60 blocks: 46 others (35 by regions); bare ground added up past 2 sizes: 30 others (17); 3 % more of each charge: 53 others (12)
   2888 lost; fronts to 60 blocks: 28 others (0 by regions); bare ground added up past 2 sizes: 17 others (7); 3 % more of each charge: 89 others (51)
   2080 lost; fronts to 60 blocks: 7 others (0 by regions); bare ground added up past 2 sizes: 11 others (0); 3 % more of each charge: 73 others (6)
+16 houses, 26 charges every 20 m
+  4912 lost; fronts to 60 blocks: 14 others (0 by regions); bare ground added up past 2 sizes: 32 others (14); 3 % more of each charge: 107 others (53)
+  3030 lost; fronts to 60 blocks: 14 others (0 by regions); bare ground added up past 2 sizes: 31 others (7); 3 % more of each charge: 41 others (7)
+  2124 lost; fronts to 60 blocks: 11 others (0 by regions); bare ground added up past 2 sizes: 23 others (0); 3 % more of each charge: 66 others (9)

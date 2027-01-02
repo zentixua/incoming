@@ -19,6 +19,8 @@ interface Sky {
     /** Where what comes to the rim comes from: x, y, z, kg of each charge that has gone off. */
     void from(double[][] of);
     double energy();
+    /** All that goes on in a smaller box within this one. */
+    void takes(Sky o);
     void fine(double f);
     default void swing(double tau) {}
     long steps();
