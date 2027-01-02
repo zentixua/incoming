@@ -49,14 +49,14 @@ class SeamTest {
         Building b = hut(s.facts());
         Front.Curve c = s.facts().substance("tnt").curve(300);
         Struck.Burst one = new Struck.Burst(0, -2, 0, 2, 300 * 4.6e6, 0, 300, c, s.front().run(land(b), -2, 0, 2, c)), two = new Struck.Burst(1, 6, 0, 2, 300 * 4.6e6, 0, 300, c, s.front().run(land(b), 6, 0, 2, c));
-        Struck.Work alone = s.struck().begin(b, List.of(one)), both = s.struck().begin(b, List.of(one, two));
+        Struck.Work alone = s.struck().begin(b, new boolean[b.size()], List.of(one)), both = s.struck().begin(b, new boolean[b.size()], List.of(one, two));
         alone.on(1);
         both.on(1);
         assertFalse(alone.gone().isEmpty());
         assertEquals(alone.gone(), both.gone());
         // and worked in two goes it is the same as in one
         both.on(9);
-        Struck.Work again = s.struck().begin(b, List.of(one, two));
+        Struck.Work again = s.struck().begin(b, new boolean[b.size()], List.of(one, two));
         again.on(9);
         assertEquals(again.gone(), both.gone());
     }

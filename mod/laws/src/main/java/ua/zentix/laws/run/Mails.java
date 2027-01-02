@@ -2,7 +2,9 @@ package ua.zentix.laws.run;
 
 import ua.zentix.laws.core.At;
 import ua.zentix.laws.core.Laws.*;
+import ua.zentix.laws.core.Bytes;
 import ua.zentix.laws.core.Write.Piece;
+import ua.zentix.laws.seam.Front;
 
 import java.io.*;
 import java.util.Arrays;
@@ -18,10 +20,27 @@ final class Mails {
         public long[] chunks() { return in(at); }
         public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeLong(at); o.writeUTF(substance); o.writeDouble(kg); o.writeBoolean(given); }
     }
-    /** What a front brings to the faces of one building, all of it at the moment it first gets there. {@code throwsAt}: no piece of it gets faster, blocks a tick. */
-    record Blow(long deed, long[] at, byte[] face, float[] peak, float[] push, double throwsAt) implements Mail {
+    /**
+     * A burst comes to one building: what its front brings to each face that is open, at the tick at which it first gets there, and what the gas behind it is made of. {@code from}, {@code since}: where and in which tick it went off.
+     * {@code peak} to {@code share}: {@link Front.Brings}, in this order, five numbers a face.
+     */
+    record Blow(long deed, long from, long since, String substance, double kg, long[] at, byte[] face, float[] brings) implements Mail {
+        static final int OF = 5;
         public long[] chunks() { return Mails.chunks(at); }
-        public void write(DataOutput o) throws IOException { o.writeByte(1); o.writeLong(deed); o.writeDouble(throwsAt); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeByte(face[k]); o.writeFloat(peak[k]); o.writeFloat(push[k]); } }
+        public void write(DataOutput o) throws IOException { o.writeByte(1); o.writeLong(deed); o.writeLong(from); o.writeLong(since); o.writeUTF(substance); o.writeDouble(kg); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeByte(face[k]); for (int q = 0; q < OF; q++) o.writeFloat(brings[OF * k + q]); } }
+        static Blow read(DataInput i) throws IOException {
+            long d = i.readLong(), from = i.readLong(), since = i.readLong();
+            String s = i.readUTF();
+            double kg = i.readDouble();
+            int n = i.readInt();
+            long[] at = new long[n]; byte[] f = new byte[n]; float[] b = new float[OF * n];
+            for (int k = 0; k < n; k++) { at[k] = i.readLong(); f[k] = i.readByte(); for (int q = 0; q < OF; q++) b[OF * k + q] = i.readFloat(); }
+            return new Blow(d, from, since, s, kg, at, f, b);
+        }
+    }
+    /** In this tick something goes of a building that was answered for before ({@link Awake#goes}). */
+    record Goes(long deed, long[] chunks) implements Mail {
+        public void write(DataOutput o) throws IOException { o.writeByte(7); o.writeLong(deed); Bytes.longs(o, chunks); }
     }
     /** A piece in flight: where it is, counted from the block it was, and how fast, blocks and blocks a tick. {@code hard}: it hits what it meets; what fell with its building has done that there already. */
     record Fly(long deed, Piece piece, int code, long mg, double x, double y, double z, double vx, double vy, double vz, boolean hard) implements Mail {
@@ -54,7 +73,8 @@ final class Mails {
     static Mail mail(DataInput i) throws IOException {
         return switch (i.readByte()) {
             case 0 -> new Burst(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readBoolean());
-            case 1 -> { long d = i.readLong(); double t = i.readDouble(); int n = i.readInt(); long[] at = new long[n]; byte[] f = new byte[n]; float[] p = new float[n], q = new float[n]; for (int k = 0; k < n; k++) { at[k] = i.readLong(); f[k] = i.readByte(); p[k] = i.readFloat(); q[k] = i.readFloat(); } yield new Blow(d, at, f, p, q, t); }
+            case 1 -> Blow.read(i);
+            case 7 -> new Goes(i.readLong(), Bytes.longs(i));
             case 2 -> new Fly(i.readLong(), Piece.read(i), i.readInt(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readBoolean());
             case 3 -> new Lies((Fly) mail(i), i.readLong(), i.readLong(), i.readByte());
             case 4 -> new Rest(i.readLong(), i.readLong());
@@ -64,10 +84,18 @@ final class Mails {
         };
     }
 
-    /** A building that was shaken lately: how it was found, and what has gone since. Until it sleeps what it bore as found counts as its strength. */
-    record Awake(long deed, long[] at, int[] code, boolean[] gone, long until) implements Kept {
+    /**
+     * A building that was shaken lately: how it was found, and when each block goes or has gone, as far as it is known: 0 if it stands. What an answer says for later ticks is kept here till then. Until it sleeps what it bore as found
+     * counts as its strength.
+     *
+     * @param by  whose doing it is that a block goes
+     * @param way how fast a block leaves, blocks a tick, three numbers a block
+     */
+    record Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, long until) implements Kept {
         public long[] chunks() { return Mails.chunks(at); }
-        public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeLong(until); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeInt(code[k]); o.writeBoolean(gone[k]); } }
+        /** The next tick after that one in which something goes; 0: none. */
+        long next(long tick) { long n = 0; for (long g : goes) if (g > tick && (n == 0 || g < n)) n = g; return n; }
+        public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeLong(until); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeInt(code[k]); o.writeLong(goes[k]); if (goes[k] == 0) continue; o.writeLong(by[k]); for (int q = 0; q < 3; q++) o.writeFloat(way[3 * k + q]); } }
     }
     /** A block that burns: worked up to {@code since}, {@code burnt} mg of it gone; its step ends at {@code bell}. */
     record Fire(long deed, long at, long since, int age, long burnt, long bell) implements Kept {
@@ -80,8 +108,8 @@ final class Mails {
         if (i.readByte() == 1) return new Fire(i.readLong(), i.readLong(), i.readLong(), i.readInt(), i.readLong(), i.readLong());
         long d = i.readLong(), u = i.readLong();
         int n = i.readInt();
-        long[] at = new long[n]; int[] c = new int[n]; boolean[] g = new boolean[n];
-        for (int k = 0; k < n; k++) { at[k] = i.readLong(); c[k] = i.readInt(); g[k] = i.readBoolean(); }
-        return new Awake(d, at, c, g, u);
+        long[] at = new long[n], g = new long[n], by = new long[n]; int[] c = new int[n]; float[] w = new float[3 * n];
+        for (int k = 0; k < n; k++) { at[k] = i.readLong(); c[k] = i.readInt(); g[k] = i.readLong(); if (g[k] == 0) continue; by[k] = i.readLong(); for (int q = 0; q < 3; q++) w[3 * k + q] = i.readFloat(); }
+        return new Awake(d, at, c, g, by, w, u);
     }
 }

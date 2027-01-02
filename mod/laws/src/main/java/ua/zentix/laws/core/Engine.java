@@ -200,7 +200,9 @@ public final class Engine {
         for (long c : j.own) in.addAll(mail(c, j.tick));
         List<Mail> l = new ArrayList<>(in);
         if (l.size() > 1) { Map<Mail, byte[]> says = new IdentityHashMap<>(); for (Mail m : l) says.put(m, Bytes.of(m::write)); l.sort((a, b) -> Arrays.compareUnsigned(says.get(a), says.get(b))); }
-        return new Step(this, j.tick, Set.copyOf(j.own), l);
+        Step s = new Step(this, j.tick, Set.copyOf(j.own), l);
+        s.once = j.once;
+        return s;
     }
 
     private synchronized void lacks(Step s, Missing m) {

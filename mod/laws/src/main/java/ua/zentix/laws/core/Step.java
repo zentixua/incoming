@@ -21,6 +21,16 @@ public final class Step {
     final List<Kept> dropped = new ArrayList<>(), put = new ArrayList<>();
     final List<Moved> moved = new ArrayList<>();
 
+    /** What was worked out before this step was thrown away for want of something: it hangs on what it was asked with alone, and the tick is the same. */
+    Map<Object, Object> once = new HashMap<>();
+    /** The answer to a question that is dear: {@code key} has to say all that it hangs on but for the land, which is that of this tick. Whatever is missing for it is asked for before. */
+    @SuppressWarnings("unchecked")
+    public <T> T once(Object key, java.util.function.Supplier<T> answer) {
+        Object a = once.get(key);
+        if (a == null) once.put(key, a = answer.get());
+        return (T) a;
+    }
+
     record Sent(long tick, Mail mail) {}
     record Moved(long deed, Holder from, Holder to, int kind, long amount) {}
 

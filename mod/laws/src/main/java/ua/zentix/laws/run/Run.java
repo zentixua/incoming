@@ -45,6 +45,7 @@ public final class Run implements Laws {
         for (Mail m : s.mail) switch (m) {
             case Burst b -> bursts.goesOff(b);
             case Blow b -> hits.blow(b);
+            case Goes g -> s.own(toSet(g.chunks()));
             case Fly f -> down.flies(f);
             case Lies l -> lies.add(l);
             case Rest r -> rests.add(r);
@@ -102,7 +103,8 @@ public final class Run implements Laws {
     @Override public double range(Mail m) {
         return switch (m) {
             case Burst b -> reach(b) + thrown(FASTEST);
-            case Blow b -> thrown(b.throwsAt());
+            case Blow b -> thrown(FASTEST);
+            case Goes g -> thrown(FASTEST);
             case Fly f -> 2 + Math.hypot(f.vx(), f.vz()) * (Math.max(0, f.vy()) + Math.sqrt(f.vy() * f.vy() + 2 * G * (HIGH + Math.max(0, f.y())))) / G;
             case Bell b -> 0;
             default -> 1;
