@@ -45,14 +45,19 @@ public final class Voice implements Laws {
         if (!(in >= 0) || in > 1e9) throw new IllegalArgumentException("seconds from now: " + in);
         Values.G g = checked(gift);
         long ticks = Math.round(in * 20);
+        Doing it = named(g, ticks);
+        live.put(it.number, it);
+        out.soon(() -> { if (!it.over) begin(it, ticks); });
+        return it;
+    }
+
+    private Doing named(Gift gift, long ticks) {
+        Values.G g = (Values.G) gift;
         UUID id;
         Doing d;
         // named by whose it is and what it is, so that whoever is first among threads makes no difference; of two that say the same the second is another
         int k = 0;
         do d = new Doing(this, id = UUID.nameUUIDFromBytes(Doing.bytes(new UUID(ticks, k++), 0, g)), g, 0); while (!out.keep(d.number, g.by(), Doing.bytes(id, Long.MAX_VALUE, g)));
-        Doing it = d;
-        live.put(d.number, d);
-        out.soon(() -> { if (!it.over) begin(it, ticks); });
         return d;
     }
 
@@ -126,7 +131,7 @@ public final class Voice implements Laws {
         if (put && push) throw not("throws what it puts");
         return g;
     }
-    private static UnsupportedOperationException not(String what) { return new UnsupportedOperationException("this version of the engine does not do that yet: a gift that " + what); }
+    private static UnsupportedOperationException not(String what) { return new UnsupportedOperationException("this version of the engine does not do that yet: what " + what); }
     private void here(Place p) { if (!p.world().equals(out.world())) throw new IllegalArgumentException("a place in " + p.world() + ", and this is " + out.world()); }
     private static void known(Cause c) {
         if (!(c instanceof Values.C v)) throw new IllegalArgumentException("a cause comes from Cause.of");
@@ -134,7 +139,18 @@ public final class Voice implements Laws {
     }
 
     @Override public Deed hold(Rule rule) { throw new UnsupportedOperationException("this version of the engine does not do that yet: a rule"); }
-    @Override public void touched(Place from, Place to, Cause by) { throw new UnsupportedOperationException("this version of the engine does not do that yet: judging what others have changed"); }
+    @Override public void touched(Place from, Place to, Cause by) {
+        here(from);
+        here(to);
+        known(by);
+        if (from.frame() != null || to.frame() != null) throw not("changes blocks of what moves");
+        // he takes away what was there, and wants nothing to come of it
+        if (!by.may("falls") || !by.may("blocks")) return;
+        long a = At.of(floor(Math.min(from.x(), to.x())), floor(Math.min(from.y(), to.y())), floor(Math.min(from.z(), to.z()))), b = At.of(floor(Math.max(from.x(), to.x())), floor(Math.max(from.y(), to.y())), floor(Math.max(from.z(), to.z())));
+        long n = named(Gift.at(from, 0, by), 0).number;
+        out.soon(() -> out.hear(new Line.Give(0, Run.touched(n, a, b))));
+    }
+    private static int floor(double v) { return (int) Math.floor(v); }
 
     @Override public List<Deed> deeds(String mod) { List<Deed> l = new ArrayList<>(); for (Doing d : live.values()) if (d.cause.mod().equals(mod)) l.add(d); l.sort(Comparator.comparing(Deed::id)); return l; }
 

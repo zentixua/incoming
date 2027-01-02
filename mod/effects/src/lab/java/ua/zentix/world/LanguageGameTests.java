@@ -140,6 +140,31 @@ public final class LanguageGameTests {
         }));
     }
 
+    /** A mod takes the walls of a house away itself, with nothing else under way, and says so: the roof comes down in its name. */
+    @GameTest(template = "pad", batch = "said_touched", timeoutTicks = 2400)
+    public static void whatHungOnWhatAModTookFalls(GameTestHelper t) {
+        // clear of the barriers the tests are fenced with: a roof that touches one hangs on it
+        BlockPos from = new BlockPos(2, 2, 2), to = new BlockPos(6, 4, 6);
+        for (BlockPos p : BlockPos.betweenClosed(from, to)) if (p.getX() == 2 || p.getX() == 6 || p.getZ() == 2 || p.getZ() == 6 || p.getY() == 4) t.setBlock(p, Blocks.OAK_PLANKS);
+        LevelLaws of = WorldLaws.of(t.getLevel());
+        Laws laws = LawsOf.level(t.getLevel());
+        t.assertFalse(of.goes(), "something is under way");
+        Cause by = cause();
+        int[] fell = {0};
+        Handle ear = laws.told("broken", n -> {
+            if (n.cause().id().equals(by.id()) && n.text("why").equals("fell")) fell[0]++;
+        });
+        t.runAfterDelay(3, () -> {
+            for (BlockPos p : BlockPos.betweenClosed(from, to)) if (p.getY() < 4) t.setBlock(p, Blocks.AIR);
+            laws.touched(LawsOf.spot(t.getLevel(), t.absolutePos(from)), LawsOf.spot(t.getLevel(), t.absolutePos(to)), by);
+        });
+        t.runAfterDelay(6, () -> t.succeedWhen(() -> {
+            LineGameTests.over(t, of);
+            t.assertTrue(fell[0] == 25, fell[0] + " of the 25 boards of the roof fell");
+            ear.close();
+        }));
+    }
+
     /** A charge that a body carries goes off where it is by then; said from another thread, and with a wall it has gone through. */
     @GameTest(template = "pad", batch = "said_carried", timeoutTicks = 2400)
     public static void aBodyCarriesIt(GameTestHelper t) {

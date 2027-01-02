@@ -1,5 +1,6 @@
 package ua.zentix.world;
 
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -75,6 +76,9 @@ final class LevelLaws implements Keeper {
     final Things things = new Things(this);
     /** What stood at each place before this tick first changed it. Told to the engine when the tick closes, or before anything is asked that must have it. */
     private final Map<BlockPos, BlockState> changes = new LinkedHashMap<>();
+    /** At rest: what this very tick has changed, for who says in the same tick that it was he ({@link ua.zentix.laws.v1.Laws#touched}). */
+    private final LongArrayList lately = new LongArrayList();
+    private final List<BlockState> latelyWas = new ArrayList<>();
     /** Chunks in memory, by the game's number; and those the engine was told of, by its own. */
     private final LongOpenHashSet loaded = new LongOpenHashSet();
     private final Set<Long> present = new HashSet<>();
@@ -160,7 +164,10 @@ final class LevelLaws implements Keeper {
 
     /** A line of the language. */
     void hear(Line l) {
-        if (!goes) begins();
+        if (!goes) {
+            begins();
+            for (int k = 0; k < latelyWas.size(); k++) changes.putIfAbsent(BlockPos.of(lately.getLong(k)), latelyWas.get(k));
+        }
         tell();
         journal.hear(l);
     }
@@ -207,6 +214,10 @@ final class LevelLaws implements Keeper {
             long n = At.chunk(at.getX() >> 4, at.getZ() >> 4);
             if (owed.contains(n)) begins();
             else if (rubble.contains(n)) changes.putIfAbsent(at.immutable(), was);
+        }
+        if (!goes) {
+            lately.add(at.asLong());
+            latelyWas.add(was);
         }
         // a hand's own write is told by the writer; what follows from it beside that place is the game's
         if (goes && !hand.own(at)) changes.putIfAbsent(at.immutable(), was);
@@ -390,6 +401,10 @@ final class LevelLaws implements Keeper {
         things.again();
         for (Runnable r; (r = said.poll()) != null; ) r.run();
         if (goes || voice.waits()) voice.tick();
+        if (!latelyWas.isEmpty()) {
+            lately.clear();
+            latelyWas.clear();
+        }
         if (!goes) return;
         tell();
         long began = System.nanoTime();

@@ -46,13 +46,15 @@ class SpokenTest {
         return s;
     }
 
-    private final Out out;
-    private final Game g;
-    private final Laws laws;
-    SpokenTest() {
-        g = new Game(house(), Game.Ways.PLAIN, Scene.laws(), new Engine(Scene.laws()), new Drive());
+    private Out out;
+    private Game g;
+    private Laws laws;
+    SpokenTest() { in(house()); }
+    private SpokenTest in(Scene s) {
+        g = new Game(s, Game.Ways.PLAIN, Scene.laws(), new Engine(Scene.laws()), new Drive());
         out = new Out(g);
         laws = g.voice = new Voice(out, g.engine, new PlainFacts(), List.of());
+        return this;
     }
     private static void tick(Game g) { g.tick(); do { while (g.engine.work()) { } } while (g.serve()); g.write(); }
     private static void over(Game g) { while (!g.over()) tick(g); }
@@ -206,6 +208,89 @@ class SpokenTest {
         assertEquals(0, g.at(wall).code());
         assertEquals(1, g.history.keySet().stream().filter(k -> k.endsWith("TAKE")).count(), g.history::toString);
         assertTrue(laws.why(at(0, 1, 4)).stream().anyMatch(n -> n.text("why").equals("crushed")));
+    }
+
+    /** A player's hands: told of by the game, and by nobody else. */
+    private void takes(int x0, int y0, int z0, int x1, int y1, int z1) {
+        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) {
+            long at = At.of(x, y, z);
+            int was = g.at(at).code();
+            if (was == 0) continue;
+            g.journal.hear(new Line.Set(at, was, Held.NOTHING, 0));
+            g.set(at, Held.NOTHING);
+        }
+    }
+
+    /** Who takes the walls away and says so has the roof come down in his name; who takes one board has not; who does not say so, or wants nothing to fall, has nothing. */
+    @Test
+    void whatHungOnWhatOneTookIsJudged() {
+        ticks(3);
+        takes(0, 1, 4, 0, 1, 4);
+        laws.touched(at(0, 1, 4), at(0, 1, 4), BY);
+        ticks(30);
+        assertTrue(g.history.isEmpty(), g.history::toString);
+        takes(0, 0, 0, 8, 2, 8);
+        ticks(30);
+        assertTrue(g.history.isEmpty(), "nobody asked");
+        SpokenTest spares = new SpokenTest();
+        spares.ticks(3);
+        spares.takes(0, 0, 0, 8, 2, 8);
+        spares.laws.touched(at(0, 0, 0), at(8, 2, 8), BY.spares("falls"));
+        spares.ticks(30);
+        assertTrue(spares.g.history.isEmpty());
+        SpokenTest says = new SpokenTest();
+        List<News> broken = new ArrayList<>();
+        says.laws.told("broken", broken::add);
+        says.ticks(3);
+        says.takes(0, 0, 0, 8, 2, 8);
+        says.laws.touched(at(8.5, 2, 8), at(0, 0, 0), BY);
+        over(says.g);
+        assertEquals(81, broken.size(), "the roof hangs in the air");
+        for (News n : broken) { assertEquals(BY, n.cause()); assertEquals("fell", n.text("why")); assertEquals(3, Math.floor(n.at().y())); }
+        for (long v : says.g.engine.audit()) assertEquals(0, v);
+    }
+
+    /** However small the house is and wherever in the chunks it stands: nothing is left of what stood on the walls. */
+    @Test
+    void aRoofWithoutWallsIsGoneWhole() {
+        for (int at : new int[]{2, 10}) for (boolean chest : new boolean[]{false, true}) for (int floor : new int[]{PlainFacts.AIR, PlainFacts.SOIL, PlainFacts.STONE}) {
+            Scene s = new Scene("box");
+            s.land(-48, -48, 63, 63);
+            if (floor != PlainFacts.AIR) s.box(at - 2, 0, at - 2, at + 9, 0, at + 9, floor);
+            s.box(at, 1, at, at + 6, 4, at + 6, PlainFacts.BOARDS);
+            s.box(at + 1, 1, at + 1, at + 5, 3, at + 5, PlainFacts.AIR);
+            if (floor == PlainFacts.AIR) s.box(at, 0, at, at + 6, 0, at + 6, PlainFacts.BOARDS);
+            if (chest) s.set(at + 1, 1, at + 1, PlainFacts.CHEST);
+            s.until = 100;
+            s.back = 10;
+            SpokenTest t = new SpokenTest().in(s);
+            t.ticks(3);
+            List<News> broken = new ArrayList<>();
+            t.laws.told("broken", broken::add);
+            for (int x = at; x <= at + 6; x++) for (int y = 1; y <= 3; y++) for (int z = at; z <= at + 6; z++) if (t.g.at(At.of(x, y, z)).code() == PlainFacts.BOARDS) t.takes(x, y, z, x, y, z);
+            t.laws.touched(at(at, 1, at), at(at + 6, 3, at + 6), BY);
+            over(t.g);
+            assertEquals(49, broken.stream().filter(n -> n.at().y() == 4.5).count(), at + " " + chest + " floor " + floor);
+        }
+    }
+
+    /** The land under a house is taken: it comes down; a hole beside it takes nothing. */
+    @Test
+    void theLandUnderAHouseBearsIt() {
+        Scene s = new Scene("mound");
+        s.land(-48, -48, 63, 63);
+        s.box(0, 0, 0, 12, 1, 6, PlainFacts.SOIL);
+        s.box(2, 2, 2, 4, 5, 4, PlainFacts.BRICK);
+        s.until = 100;
+        s.back = 10;
+        for (boolean under : new boolean[]{false, true}) {
+            SpokenTest t = new SpokenTest().in(s);
+            t.ticks(3);
+            if (under) t.takes(1, 0, 1, 5, 1, 5); else t.takes(8, 0, 1, 11, 1, 5);
+            t.laws.touched(under ? at(1, 0, 1) : at(8, 0, 1), under ? at(5, 1, 5) : at(11, 1, 5), BY);
+            over(t.g);
+            assertEquals(under ? 36 : 0, t.g.history.keySet().stream().filter(k -> k.endsWith("TAKE") && Integer.parseInt(k.split(" ")[2]) >= 2).count(), () -> under + " " + t.g.history.keySet());
+        }
     }
 
     /** After a stop it is there again under its name, and can be called off. */

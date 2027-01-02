@@ -85,6 +85,17 @@ final class Mails {
         }
         public void write(DataOutput o) throws IOException { o.writeByte(11); o.writeLong(deed); for (double v : new double[]{x, y, z, r, px, py, pz}) o.writeDouble(v); }
     }
+    /** Somebody has changed blocks in this box himself, in this very tick: what hung on those that are gone is judged in his name. Both corners are in it. */
+    record Touched(long deed, long from, long to) implements Mail {
+        public long[] chunks() {
+            int n = 0, a = At.x(from) >> 4, b = At.x(to) >> 4, c = At.z(from) >> 4, d = At.z(to) >> 4;
+            long[] l = new long[(b - a + 1) * (d - c + 1)];
+            for (int i = a; i <= b; i++) for (int k = c; k <= d; k++) l[n++] = At.chunk(i, k);
+            Arrays.sort(l);
+            return l;
+        }
+        public void write(DataOutput o) throws IOException { o.writeByte(12); o.writeLong(deed); o.writeLong(from); o.writeLong(to); }
+    }
     /** What lies there since the tick before: does it still lie on something? */
     record Rest(long deed, long at) implements Mail {
         public long[] chunks() { return Mails.chunks(at, At.of(At.x(at), At.y(at) - 1, At.z(at))); }
@@ -106,6 +117,7 @@ final class Mails {
             case 0 -> new Burst(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readBoolean());
             case 1 -> Blow.read(i);
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
+            case 12 -> new Touched(i.readLong(), i.readLong(), i.readLong());
             case 11 -> new Shove(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
             case 10 -> new Bored(i.readLong(), Bytes.longs(i));
             case 8 -> new Landed(Loose.read(i), i.readLong(), How.values()[i.readByte()], i.readInt());

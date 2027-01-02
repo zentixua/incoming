@@ -84,6 +84,16 @@ public final class Step implements Sees {
         return near.at(x, y, z);
     }
     @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+    /** What stood there before anybody changed it in this tick. */
+    public int was(long at) {
+        long c = At.chunk(at);
+        View v = before.get(c);
+        if (v == null) { Page p = of.page(c, tick); if (p == null) throw Missing.land(Set.of(c)); before.put(c, v = p.before(Page.game(tick))); }
+        return v.at(At.x(at), At.y(at), At.z(at));
+    }
+    private final Map<Long, View> before = new HashMap<>();
+    /** The same of rubble: whether it lay there then. */
+    public boolean lay(long at) { int c = was(at); return c != 0 && of.loose(at, c, tick - 1); }
     private View near;
     private int nearX, nearZ;
 

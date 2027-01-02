@@ -55,6 +55,9 @@ public final class Run implements Laws {
         return switch (s.form()) { case VOID -> 0; case LOOSE, CROWN -> s.bend(); case PANE -> pane; case PLATE -> pane / 9; case FIRM -> Double.POSITIVE_INFINITY; };
     }
 
+    /** Blocks between these corners, both included, were changed in this tick by whoever says so: what those bore that are gone is judged. What he has put there stands until something comes to it. */
+    public static Mail touched(long deed, long from, long to) { return new Touched(deed, from, to); }
+
     /** A push on what stands in a ball, N·s: what is loose flies, what is joined bears it or breaks. */
     public static Mail shove(long deed, double x, double y, double z, double radius, double px, double py, double pz) { return new Shove(deed, x, y, z, radius, px, py, pz); }
 
@@ -69,9 +72,11 @@ public final class Run implements Laws {
             case Goes g -> { s.own(toSet(g.chunks())); for (long c : g.chunks()) for (Kept k : s.kept(c)) if (k instanceof Awake a && a.goes(s.tick)) for (long at : a.at()) touched.add(at); }
             default -> { }
         }
+        Hits hits = new Hits();
+        for (Mail m : s.mail) if (m instanceof Touched t) absent(s, t, hits);
+        for (long a : Buildings.stood(s, this, hits.absent.keySet())) touched.add(a);
         Buildings.own(s, touched, this);
         Fires fires = new Fires(s, this);
-        Hits hits = new Hits();
         Bursts bursts = new Bursts(s, this);
         Pieces down = new Pieces(s, hits, this);
         List<Rest> rests = new ArrayList<>();
@@ -82,6 +87,7 @@ public final class Run implements Laws {
             case Burst b -> off.add(b);
             case Blow b -> hits.blow(b);
             case Goes g -> { }
+            case Touched t -> { }
             case Fly f -> down.flies(f);
             case Bored b -> { s.own(toSet(b.chunks())); for (long at : b.at()) if (s.at(at) != 0) hits.bored.merge(at, b.deed(), Math::min); }
             case Lies l -> lies.add(l);
@@ -105,6 +111,15 @@ public final class Run implements Laws {
         for (Rest r : rests) down.rests(r, gone, fires);
         fires.keep();
     }
+    private void absent(Step s, Touched t, Hits hits) {
+        s.own(toSet(t.chunks()));
+        for (int y = Math.max(bottom, At.y(t.from())); y <= Math.min(top - 1, At.y(t.to())); y++) for (int x = At.x(t.from()); x <= At.x(t.to()); x++) for (int z = At.z(t.from()); z <= At.z(t.to()); z++) {
+            long at = At.of(x, y, z);
+            int was = s.was(at);
+            if (was != 0 && was != s.at(at) && !built(s.at(at))) { hits.absent.merge(at, t.deed(), Math::min); }
+        }
+    }
+
     private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     /** Each way of it goes to the faces that look against it, evenly; where none does, to all there. */
     private void shoved(Step s, Shove p, Hits hits) {
@@ -172,6 +187,7 @@ public final class Run implements Laws {
             case Knock k -> thrown(k.speed());
             case Bored b -> thrown(FASTEST);
             case Shove p -> thrown(FASTEST);
+            case Touched t -> thrown(FASTEST);
             case Goes g -> thrown(FASTEST);
             // what it hits may fly on with the speed it has by then, and no quicker (Hits.Hit)
             case Lies l -> l.f().hard() ? thrown(l.f().speed()) : 1;
