@@ -81,7 +81,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   off in a plank roof; a brick or stone wall stops every body, which goes off in the wall. What the body went through
   breaks with the blast. This holds for every block by its material, whatever the building.
 - **Inside a room** the hot gases of the explosion keep pushing on every wall until they escape through windows and
-  doors. A Shahed that flies into a closed room blows the whole room out, the way a hit floor looks on real footage.
+  doors. A Shahed that flies into a closed room  blows the whole room out.
   A room is the air around the charge under a roof or a ceiling, a cave or a bunker as much as a house: an empty
   window or door is a vent, not open air, so a room whose windows are already gone still holds the gases long enough.
   A very large or very high hall or cave holds the gases for less time, and the smoke of a fire too; under a roof more than about 60 blocks up, the air counts as open.
@@ -283,7 +283,7 @@ further away. At 1 the B-2 bomb falls for about 50 seconds after the drop, so it
 
 ![Shahed-136 in flight](img/weapon-shahed.jpg)
 
-A kamikaze drone: it takes off from a trailer next to you, flies with a loud engine buzz and dives at the end. Use it
+A one-way drone: it takes off from a trailer next to you, flies with a loud engine buzz and dives at the end. Use it
 on buildings and on moving targets. Its two-stroke engine has no muffler: on a quiet night it can be heard about 6 km away, by day about 3 km, long
 before it arrives. A SAM can shoot it down, so
 against air defense send a salvo or route it around. If a hill or building hides the target, the drone stays in cruise
@@ -441,7 +441,7 @@ over hills (Taylor and Lee 1984); the numbers are estimates. A projectile in fli
   torn up under it, rises well over a hundred blocks as a grey-brown cloud on a column of dust from the ground.
 - **Cruise missile**: a bigger flash and a fuel ball about 34 blocks across that burns for about 2.7 seconds; the fuel left
   in the crater burns for about a quarter of an hour on about nine blocks. Its own charge gives little soot, so the smoke is mostly from the burning fuel,
-  with a lot of dust. The cloud is grey-brown, as in footage of such strikes: the soot that stays in it is a
+  with a lot of dust. The cloud is grey-brown: the soot that stays in it is a
   tenth of what a pool of the same fuel would give (an estimate, listed among the deviations).
 - **Grad**: a flash and a small grey-brown puff, no fuel ball: mostly dust, a little darker from the charge's smoke (an
   open blast burns nearly all its carbon; measured detonations leave about 1.5 % of it as soot). A salvo leaves a

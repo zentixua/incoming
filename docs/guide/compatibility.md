@@ -52,3 +52,22 @@ otherwise their echoes would double. There is nothing to set up. Details are in 
 If you prefer another mod's blast effects, turn off **Incoming's blast effects** in Incoming's settings.
 This hides Incoming's conventional blast picture and sound; it does not guarantee that another mod will replace them.
 Damage still happens, and SAM and nuclear effects remain visible.
+
+## Network, files and data
+
+Incoming opens no network connection of its own: no statistics, no update check, no downloads. The server and the players'
+games exchange its data only over the game's own connection. With Voxy, your game also tells the server you play on how
+busy its processor is, in percent, so that far terrain comes no faster than your computer takes it in.
+
+On disk it writes only these:
+
+- its settings in `config/` and its data with the world;
+- the physics library for falling pieces of buildings (Jolt), copied from the jar to `zentix_effects/` in the game folder when a
+  world starts, because a system loads such code only from a file;
+- with LOD Server Support, the far terrain of the map in `incoming/lss-terrain/`, in a folder named after the server's address or the
+  world. It never leaves your computer and can be deleted: run `/lss clearcache` too, or the map stays empty where the server has sent
+  its terrain already;
+- while you watch a Flashback replay, one temporary file, which goes when the replay is closed;
+- once, in a world or game of the old Airstrike mod: a copy of its settings under the new name, and its world data renamed.
+
+What the jar holds, which parts of other mods it hooks into and which switches it has: `META-INF/CONTENTS.txt` inside it.

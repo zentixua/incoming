@@ -98,21 +98,22 @@ public final class PallGround implements WaterDecal.Waters {
 
     private final PallField pall;
     private final Detonation d;
-    private final double cx, cz, groundY;
+    final double cx, cz, groundY;
     /** Map half-side and cell width, blocks. */
     private double half, cell;
     /**
      * Cell heights above ground zero, blocks, and water fractions 0..1; {@link Float#NaN} — unknown (the client knows height and water
      * separately: a map tile can lack water depth).
      */
-    private float[] known = new float[SIDE * SIDE], knownWet = new float[SIDE * SIDE], knownHard = new float[SIDE * SIDE];
+    float[] known = new float[SIDE * SIDE];
+    private float[] knownWet = new float[SIDE * SIDE], knownHard = new float[SIDE * SIDE];
     /**
      * What the readers see: the cells filled at one moment, with the bounds they were filled for. {@code map}: per cell, x fastest,
      * {@link #CHANNELS} numbers — height above ground zero (blocks), water fraction, hard-ground fraction. {@code lo}, {@code hi}: its bottom and
      * top; {@code water}, {@code hard}: whether it has any; {@code under}: water beneath ground zero it was filled with.
      */
-    private record Filled(float[] map, double half, double cell, float lo, float hi, boolean water, boolean hard, float under) {}
-    private Filled filled;
+    record Filled(float[] map, double half, double cell, float lo, float hi, boolean water, boolean hard, float under) {}
+    Filled filled;
     /**
      * Fills the map: a worker, away from the client tick (a fill is thousands of cells at once); readers keep the last map, bounds and all, until
      * the next is whole. {@code null}: in place.
@@ -182,28 +183,6 @@ public final class PallGround implements WaterDecal.Waters {
         PallGround g = new PallGround(d, pall);
         for (int i = 0; i < SIDE * SIDE; i += 3) g.known[i] = g.knownWet[i] = g.knownHard[i] = i % 2;
         g.fillKnown();
-    }
-
-    /**
-     * Diagnostics (client scenario {@code dw:ground=<prefix>}): the map as filled and as known, little-endian float32
-     * {@code <prefix>_filled.f32} (height, water, hard per cell) and {@code <prefix>_known.f32} (height; NaN unknown), with its
-     * place in {@code <prefix>.json}.
-     */
-    public void writeDiag(String prefix) throws java.io.IOException {
-        java.nio.file.Path base = java.nio.file.Path.of(prefix);
-        java.nio.file.Files.createDirectories(base.toAbsolutePath().getParent());
-        float[] map = filled.map;
-        java.nio.ByteBuffer a = java.nio.ByteBuffer.allocate(map.length * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-        a.asFloatBuffer().put(map);
-        java.nio.file.Files.write(java.nio.file.Path.of(prefix + "_filled.f32"), a.array());
-        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(known.length * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-        b.asFloatBuffer().put(known);
-        java.nio.file.Files.write(java.nio.file.Path.of(prefix + "_known.f32"), b.array());
-        int n = 0;
-        for (float k : known) if (!Float.isNaN(k)) n++;
-        java.nio.file.Files.writeString(java.nio.file.Path.of(prefix + ".json"), String.format(java.util.Locale.ROOT,
-                "{\"side\": %d, \"cx\": %.3f, \"cz\": %.3f, \"groundY\": %.3f, \"half\": %.3f, \"cell\": %.3f, \"lo\": %.3f, \"hi\": %.3f, \"known\": %d, \"version\": %d}",
-                SIDE, cx, cz, groundY, filled.half, filled.cell, filled.lo, filled.hi, n, version));
     }
 
     /** Map half-side, blocks. */

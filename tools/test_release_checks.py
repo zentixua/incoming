@@ -73,18 +73,50 @@ class OpenContentsTests(unittest.TestCase):
                 zipped.writestr(name, data)
         return out.getvalue()
 
+    @staticmethod
+    def compiled(*texts, strings=(), method=None, load=True, times=1):
+        """A class file as far as the checks read it: its texts, strings, and calls of one method with the first string before each."""
+        pool, count = b"", 0
+
+        def add(raw):
+            nonlocal pool, count
+            pool, count = pool + raw, count + 1
+            return count
+
+        def text(value):
+            return add(b"\x01" + len(value).to_bytes(2) + value.encode())
+
+        for value in texts:
+            text(value)
+        loads = [add(b"\x08" + text(value).to_bytes(2)) for value in strings]
+        code = b""
+        if method:
+            owner = add(b"\x07" + text(method[0]).to_bytes(2))
+            named = add(b"\x0c" + text(method[1]).to_bytes(2) + text("()V").to_bytes(2))
+            ref = add(b"\x0a" + owner.to_bytes(2) + named.to_bytes(2))
+            code = ((b"\x12" + bytes(loads[:1]) if load else b"") + b"\xb8" + ref.to_bytes(2)) * times
+        return b"\xca\xfe\xba\xbe\0\0\0\x41" + (count + 1).to_bytes(2) + pool + code
+
+    TOLD = "the fields FREX, pipeline; processedSnapshot, extraDummyFrames -D matter.exact, zentix.physics.off. a/told.bin  numbers"
+    OPENS = ("java/lang/reflect/Field", "setAccessible")
+
     def check(self, files):
-        for data in (self.jar(files), self.jar({"META-INF/jarjar/library.jar": self.jar(files)})):
+        files = {"META-INF/CONTENTS.txt": self.TOLD, **files}
+        for data in (self.jar(files), self.jar({"META-INF/CONTENTS.txt": self.TOLD, "META-INF/jarjar/library.jar": self.jar(files)})):
             with zipfile.ZipFile(io.BytesIO(data)) as opened:
                 release_checks.open_contents(opened)
 
     def test_what_is_told_passes(self):
         library = b"native"
         self.check({"ua/zentix/A.class": b"java/net/URLClassLoader findClass",
-                    "ua/zentix/scene/view/VoxyDepth.class": b"setAccessible",
-                    "ua/zentix/incoming/client/replay/FinishedFrames.class": b"setAccessible",
-                    "ua/zentix/incoming/compat/FlashbackReplay.class": b"setAccessible",
+                    "ua/zentix/scene/view/VoxyDepth.class": self.compiled("pipeline", method=self.OPENS),
+                    "ua/zentix/incoming/client/replay/FinishedFrames.class": self.compiled("FREX", method=self.OPENS),
+                    "ua/zentix/incoming/compat/FlashbackReplay.class": self.compiled("processedSnapshot", "extraDummyFrames", method=self.OPENS, times=2),
                     "ua/zentix/incoming/net/ChunkLine.class": b"java/net/InetSocketAddress java/net/SocketAddress",
+                    "a/told.bin": b"", "ua/zentix/B.class": self.compiled(strings=["matter.exact"], method=("java/lang/Boolean", "getBoolean")),
+                    "ua/zentix/C.class": self.compiled("os.name", method=("java/lang/System", "getProperty")),
+                    "ua/zentix/D.class": self.compiled(method=("java/nio/file/Files", "newInputStream")),
+                    "ua/zentix/destruction/run/Physics.class": self.compiled(method=("java/nio/file/Files", "write")),
                     "META-INF/jolt/linux64/libjoltjni.so": library, "META-INF/jolt/classes/B.class": library,
                     "META-INF/jolt/SHA256SUMS.txt": "# originals\n" + "0" * 64 + "  a.jar\n# here\n"
                                                     + "".join(f"{hashlib.sha256(library).hexdigest()}  {file}\n"
@@ -93,7 +125,14 @@ class OpenContentsTests(unittest.TestCase):
     def test_what_is_not_told_is_found(self):
         for name, data in (("a/lib.so", b""), ("a/data.zip", b""), ("ua/zentix/lab/Film.class", b""), ("ua/A.class", b"\x00\x0bdefineClass\x01"),
                            ("ua/A.class", b"java/lang/ProcessBuilder"), ("ua/A.class", b"java/net/HttpURLConnection"),
-                           ("ua/A.class", b"\x00\x0aopenStream\x01"), ("ua/A.class", b"setAccessible"),
+                           ("ua/A.class", b"\x00\x0aopenStream\x01"), ("ua/A.class", self.compiled(method=self.OPENS)),
+                           ("ua/zentix/scene/view/VoxyDepth.class", self.compiled("pipeline", method=self.OPENS, times=2)),  # one more than told
+                           ("ua/zentix/scene/sound/SoundFilters.class", self.compiled("directFilter0", method=self.OPENS)),  # not in the text
+                           ("a/other.bin", b""), ("told.bin", b""),
+                           ("ua/A.class", self.compiled(strings=["matter.exacter"], method=("java/lang/Boolean", "getBoolean"))),
+                           ("ua/A.class", self.compiled(strings=["zentix.physics"], method=("java/lang/System", "getProperty"))),
+                           ("ua/A.class", self.compiled(method=("java/lang/Integer", "getInteger"))),  # a name that cannot be told
+                           ("ua/A.class", self.compiled(method=("java/nio/file/Files", "writeString"))),
                            ("ua/A.class", b"java/net/InetSocketAddress"), ("ua/zentix/incoming/net/ChunkLine.class", b"java/net/InetSocketAddress java/net/Socket"),
                            ("META-INF/jolt/other.class", b""),
                            ("META-INF/jolt/SHA256SUMS.txt", "0" * 64 + "  linux64/x.so\n")):
