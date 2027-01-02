@@ -1,29 +1,31 @@
 package ua.zentix.incoming.gametest;
 
-import com.seibel.distanthorizons.api.DhApi;
-import com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTestGenerator;
+import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.ChunkDataEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.gametest.GuestBlocksGameTests.Way;
 import ua.zentix.world.WorldLaws;
 
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
-import java.util.List;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
 
-/** Far terrain beside the real Distant Horizons: after a burst its own data hold the house as it stands now. {@code -PgametestBeside=distanthorizons '-PgametestOnly=far_.*'}, with {@code -Pengine} through the engine too. */
+/**
+ * Far terrain after a burst by each way: the last copy of every chunk that Distant Horizons and Voxy's players were given ({@link DhUpdates}, one queue for both) is the land as it stands now, and the chunk is to be saved, from
+ * which LOD Server Support takes its own. Distant Horizons itself does not start in a test server: it asks for a dedicated one.
+ */
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class FarGameTests {
@@ -31,80 +33,72 @@ public final class FarGameTests {
 
     private FarGameTests() {}
 
-    @GameTestGenerator
-    public static Collection<TestFunction> tests() {
-        List<TestFunction> out = new ArrayList<>();
-        if (!ModList.get().isLoaded("distanthorizons")) return out;
-        for (Way w : Way.values()) if (w != Way.CORE || WorldLaws.ON)
-            out.add(new TestFunction("far_" + w, "far." + w, "incoming:range", Rotation.NONE, 20000, 0, true, true, 1, 1, true, h -> Checks.house(h, w)));
-        return out;
+    private static void house(GameTestHelper h, Way way) {
+        if (way == Way.CORE && !WorldLaws.ON) {
+            h.succeed();
+            return;
+        }
+        GuestBlocksGameTests.way(h, way);
+        ServerLevel level = h.getLevel();
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(FROM, Y, FROM), new BlockPos(TO, Y + HIGH, TO))) {
+            boolean wall = p.getX() == FROM || p.getX() == TO || p.getZ() == FROM || p.getZ() == TO;
+            h.setBlock(p, p.getY() == Y + HIGH ? Blocks.OAK_PLANKS : wall ? Blocks.BRICKS : Blocks.AIR);
+        }
+        BlockPos middle = h.absolutePos(new BlockPos(30, Y, 30));
+        Map<BlockPos, BlockState> was = new HashMap<>(), given = new HashMap<>();
+        for (BlockPos p : BlockPos.betweenClosed(h.absolutePos(new BlockPos(0, Y - 4, 0)), h.absolutePos(new BlockPos(63, Y + 20, 63)))) was.put(p.immutable(), level.getBlockState(p));
+        given.putAll(was);
+        for (BlockPos p : was.keySet()) level.getChunkAt(p).setUnsaved(false);
+        int[] sent = {0};
+        DhUpdates.testSink(level, (l, chunk) -> {
+            sent[0]++;
+            ChunkPos at = chunk.getPos();
+            for (int x = at.getMinBlockX(); x <= at.getMaxBlockX(); x++) for (int z = at.getMinBlockZ(); z <= at.getMaxBlockZ(); z++) for (int y = middle.getY() - 4; y <= middle.getY() + 20; y++) {
+                BlockPos p = new BlockPos(x, y, z);
+                given.computeIfPresent(p, (k, s) -> chunk.getBlockState(k));
+            }
+        });
+        // what was written since has the chunk to be saved once more
+        Set<ChunkPos> saved = new HashSet<>();
+        Consumer<ChunkDataEvent.Save> saves = e -> saved.add(e.getChunk().getPos());
+        NeoForge.EVENT_BUS.addListener(ChunkDataEvent.Save.class, saves);
+        StrikeGameTests.afterTest(h, () -> {
+            DhUpdates.testSink(level, null);
+            NeoForge.EVENT_BUS.unregister(saves);
+        });
+        h.startSequence().thenExecute(() -> way.off(level, middle, 100)).thenIdle(5).thenWaitUntil(() -> {
+            if (!way.goes(level, middle)) return;
+            StrikeGameTests.pause();
+            h.fail("still going on");
+        }).thenIdle(200).thenExecute(() -> {
+            int gone = 0, stale = 0;
+            Set<ChunkPos> unsaved = new HashSet<>();
+            for (var e : was.entrySet()) {
+                BlockState now = level.getBlockState(e.getKey());
+                if (given.get(e.getKey()) != now) stale++;
+                if (now == e.getValue()) continue;
+                gone++;
+                ChunkPos at = new ChunkPos(e.getKey());
+                if (!level.getChunkAt(e.getKey()).isUnsaved() && !saved.contains(at)) unsaved.add(at);
+            }
+            Incoming.LOG.info("FAR {}: {} blocks changed, {} chunks given, {} blocks otherwise in the last copy, {} changed chunks not to be saved", way, gone, sent[0], stale, unsaved.size());
+            h.assertTrue(gone > 50, "only " + gone + " blocks changed");
+            h.assertTrue(stale == 0 && unsaved.isEmpty(), stale + " blocks are otherwise in far terrain, chunks that are not to be saved: " + unsaved);
+        }).thenSucceed();
     }
 
-    /** Loaded only with Distant Horizons there. */
-    private static final class Checks {
-        private static IDhApiLevelWrapper of(ServerLevel level) {
-            for (IDhApiLevelWrapper w : DhApi.Delayed.worldProxy.getAllLoadedLevelWrappers()) if (w.getWrappedMcObject() == level) return w;
-            return null;
-        }
+    @GameTest(template = "range", batch = "far_old", timeoutTicks = 20000)
+    public static void farLandSeesABurstByTheOldLaw(GameTestHelper h) {
+        house(h, Way.OLD);
+    }
 
-        /** Top of what it has there; null: it has nothing. */
-        private static Integer top(IDhApiLevelWrapper of, int x, int z) {
-            var column = DhApi.Delayed.terrainRepo.getColumnDataAtBlockPos(of, x, z, null);
-            if (!column.success || column.payload == null) return null;
-            int top = Integer.MIN_VALUE;
-            for (var p : column.payload) if (p.blockStateWrapper != null && !p.blockStateWrapper.isAir()) top = Math.max(top, p.topYBlockPos);
-            return top;
-        }
+    @GameTest(template = "range", batch = "far_new", timeoutTicks = 20000)
+    public static void farLandSeesABurstByTheNewLaw(GameTestHelper h) {
+        house(h, Way.NEW);
+    }
 
-        /** Places where the two disagree, over the house and round it. */
-        private static String differs(GameTestHelper h, IDhApiLevelWrapper of) {
-            int bad = 0, none = 0;
-            String first = "";
-            for (int x = FROM - 4; x <= TO + 4; x++) for (int z = FROM - 4; z <= TO + 4; z++) {
-                BlockPos p = h.absolutePos(new BlockPos(x, Y + HIGH + 12, z));
-                while (h.getLevel().getBlockState(p).isAir()) p = p.below();
-                Integer top = top(of, p.getX(), p.getZ());
-                if (top == null) none++;
-                else if (top != p.getY() + 1) {
-                    bad++;
-                    if (first.isEmpty()) first = x + " " + z + ": " + top + " there, " + (p.getY() + 1) + " in the world";
-                }
-            }
-            return bad + none == 0 ? "" : bad + " columns otherwise, " + none + " not there; " + first;
-        }
-
-        private static void house(GameTestHelper h, Way way) {
-            GuestBlocksGameTests.way(h, way);
-            ServerLevel level = h.getLevel();
-            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(FROM, Y, FROM), new BlockPos(TO, Y + HIGH, TO))) {
-                boolean wall = p.getX() == FROM || p.getX() == TO || p.getZ() == FROM || p.getZ() == TO;
-                h.setBlock(p, p.getY() == Y + HIGH ? Blocks.OAK_PLANKS : wall ? Blocks.BRICKS : Blocks.AIR);
-            }
-            BlockPos middle = h.absolutePos(new BlockPos(30, Y, 30));
-            for (int x = FROM - 4; x <= TO + 20; x += 16) for (int z = FROM - 4; z <= TO + 20; z += 16)
-                ua.zentix.incoming.compat.DhUpdates.mark(level, new net.minecraft.world.level.ChunkPos(h.absolutePos(new BlockPos(x, Y, z))), level.getGameTime());
-            Map<BlockPos, BlockState> was = new HashMap<>();
-            for (BlockPos p : BlockPos.betweenClosed(h.absolutePos(new BlockPos(FROM, Y, FROM)), h.absolutePos(new BlockPos(TO, Y + HIGH, TO)))) was.put(p.immutable(), level.getBlockState(p));
-            IDhApiLevelWrapper[] dh = {null};
-            h.startSequence().thenWaitUntil(() -> {
-                StrikeGameTests.pause();
-                dh[0] = of(level);
-                h.assertTrue(dh[0] != null, "Distant Horizons does not know this world");
-                String d = differs(h, dh[0]);
-                h.assertTrue(d.isEmpty(), "before the burst: " + d);
-            }).thenExecute(() -> way.off(level, middle, 100)).thenIdle(5).thenWaitUntil(() -> {
-                if (!way.goes(level, middle)) return;
-                StrikeGameTests.pause();
-                h.fail("still going on");
-            }).thenWaitUntil(() -> {
-                StrikeGameTests.pause();
-                String d = differs(h, dh[0]);
-                h.assertTrue(d.isEmpty(), "after the burst: " + d);
-            }).thenExecute(() -> {
-                long gone = was.entrySet().stream().filter(e -> !e.getValue().isAir() && level.getBlockState(e.getKey()) != e.getValue()).count();
-                Incoming.LOG.info("FAR {}: {} blocks of the house gone, every column of Distant Horizons as in the world", way, gone);
-                h.assertTrue(gone > 50, "only " + gone + " blocks went");
-            }).thenSucceed();
-        }
+    @GameTest(template = "range", batch = "far_core", timeoutTicks = 20000)
+    public static void farLandSeesABurstThroughTheCore(GameTestHelper h) {
+        house(h, Way.CORE);
     }
 }
