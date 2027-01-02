@@ -10,7 +10,6 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -35,52 +34,52 @@ public final class LanguageGameTests {
         return Gift.at(LawsOf.spot(t.getLevel(), t.absolutePos(LineGameTests.CHARGE)), 0, by).put("tnt", kg);
     }
 
-    private static Map<BlockPos, BlockState> stands(GameTestHelper t) {
-        Map<BlockPos, BlockState> m = new HashMap<>();
-        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-6, 2, -6), new BlockPos(16, 10, 16))) if (!t.getBlockState(p).isAir()) m.put(p.immutable(), t.getBlockState(p));
-        return m;
-    }
-
     private static void clear(GameTestHelper t) {
         for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-40, 2, -40), new BlockPos(50, 12, 50)))
             if (t.getLevel().hasChunk(t.absolutePos(p).getX() >> 4, t.absolutePos(p).getZ() >> 4) && !t.getBlockState(p).isAir()) t.setBlock(p, Blocks.AIR);
     }
 
-    /** The same house three times in one place: twice by the inner way, which is the control, and then by what a mod says. */
-    @GameTest(template = "pad", batch = "said_same", timeoutTicks = 3600)
+    /** Ticks after the burst in which no piece has come far enough to strike anything: where bodies fly to is no law of the engine's and differs each time. */
+    private static final int BEFORE_ANY_LANDS = 1;
+
+    /** The same house six times in one place, in turns by the inner way and by what a mod says: the charge takes the same blocks, each in the same tick. */
+    @GameTest(template = "pad", batch = "said_same", timeoutTicks = 6000)
     public static void theSameBlocksAsByTheInnerWay(GameTestHelper t) {
         LevelLaws laws = WorldLaws.of(t.getLevel());
-        List<Map<BlockPos, BlockState>> left = new ArrayList<>();
-        Runnable next = () -> {
-            LineGameTests.house(t);
-            if (left.size() < 2) WorldLaws.burst(t.getLevel(), t.absolutePos(LineGameTests.CHARGE), "tnt", 8, LineGameTests.cause(WorldRules.ALL), 20);
-            else LawsOf.level(t.getLevel()).give(charge(t, cause(), 8), 1);
-        };
-        // a board laid as rubble and one built in its place within one tick are the same board to the engine: so they are some ticks apart
-        long[] again = {3};
+        List<Map<BlockPos, Long>> taken = new ArrayList<>();
+        long[] burst = {Long.MAX_VALUE}, again = {3};
         boolean[] under = {false};
+        Handle ear = laws.voice.told("broken", n -> {
+            long after = n.tick() - burst[0];
+            // rubble of the round before may lie further off than is cleared
+            BlockPos at = BlockPos.containing(n.at().x(), n.at().y(), n.at().z()).subtract(t.absolutePos(BlockPos.ZERO));
+            if (after >= 0 && after <= BEFORE_ANY_LANDS && at.getX() >= 2 && at.getX() <= 8 && at.getY() >= 2 && at.getY() <= 5 && at.getZ() >= 2 && at.getZ() <= 8) taken.getLast().put(at, after);
+        });
         clear(t);
         t.succeedWhen(() -> {
             LineGameTests.over(t, laws);
             if (!under[0]) {
+                // a board laid as rubble and one built in its place within one tick are the same board to the engine: so they are some ticks apart
                 t.assertTrue(t.getTick() >= again[0], "waits");
-                next.run();
+                LineGameTests.house(t);
+                taken.add(new HashMap<>());
+                burst[0] = laws.engine.world() + 21;
+                if (taken.size() % 2 == 1) WorldLaws.burst(t.getLevel(), t.absolutePos(LineGameTests.CHARGE), "tnt", 8, LineGameTests.cause(WorldRules.ALL), 20);
+                else LawsOf.level(t.getLevel()).give(charge(t, cause(), 8), 1);
                 under[0] = true;
                 t.fail("the next is under way");
             }
-            left.add(stands(t));
-            if (left.size() < 3) {
+            if (taken.size() < 6) {
+                if (taken.size() == 1) Base.LOG.info("SAID first: {} blocks of the house", taken.getFirst().size());
                 clear(t);
                 under[0] = false;
                 again[0] = t.getTick() + 3;
                 t.fail("the next will come");
             }
-            for (int k : new int[] {1, 2}) {
-                List<String> other = new ArrayList<>();
-                for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-6, 2, -6), new BlockPos(16, 10, 16))) if (left.get(0).get(p) != left.get(k).get(p)) other.add(p.toShortString() + " " + left.get(0).get(p) + " " + left.get(k).get(p));
-                Base.LOG.info("SAID {} of {} blocks differ in the {}: {}", other.size(), left.get(0).size(), k == 1 ? "control" : "language", other.stream().limit(6).toList());
-            }
-            t.assertTrue(left.get(0).equals(left.get(2)), left.get(0).size() + " blocks left by the inner way, " + left.get(2).size() + " by the language");
+            ear.close();
+            Base.LOG.info("SAID {} blocks by the charge itself, in turns by the inner way and by the language: {}", taken.get(0).size(), taken.stream().map(taken.get(0)::equals).toList());
+            t.assertTrue(taken.get(0).size() > 20, "nothing broke");
+            for (Map<BlockPos, Long> m : taken) t.assertTrue(taken.get(0).equals(m), taken.get(0).size() + " taken at first, " + m.size() + " in a later turn");
         });
     }
 
