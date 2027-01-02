@@ -70,7 +70,7 @@ final class LabWalls {
         if (watts > 0) for (int c = 0; c < end; c++) { double born = first + c; play.at(born, () -> play.matter.add(ua.zentix.incoming.client.matter.source.Fires.burning(watts, sooty, wide, 1, 7), at, floor, born, 7).piece()); }
         else play.at(first, () -> play.matter.add(source, at, floor, first, 5).sudden()); int walls = w.walls(at.x, at.y, at.z);
         // later the cells grow (grow=s:times), the player walks off (away=s:m) or an opening comes (opens=s:blocks); the blocks of a brick are known so many steps after it is made (late=)
-        if (set.containsKey("grow")) { String[] p = set.get("grow").split(":"); play.at(Double.parseDouble(p[0]), () -> play.air.settings = new MatterSettings(m.bricks(), 1, m.angle() * Float.parseFloat(p[1]), m.budget())); }
+        if (set.containsKey("grow")) for (String one : set.get("grow").split("/")) { String[] p = one.split(":"); play.at(Double.parseDouble(p[0]), () -> play.air.settings = new MatterSettings(m.bricks(), 1, m.angle() * Float.parseFloat(p[1]), m.budget())); }
         if (set.containsKey("away")) { String[] p = set.get("away").split(":"); play.at(Double.parseDouble(p[0]), () -> play.eye = new Vec3(shift, g + 3, shift - Double.parseDouble(p[1]))); }
         if (set.containsKey("back")) play.at(Double.parseDouble(set.get("back")), () -> play.eye = new Vec3(shift, g + 3, shift - eye));
         if (set.containsKey("opens")) { String[] p = set.get("opens").split(":"); int n = Integer.parseInt(p[1]); play.at(Double.parseDouble(p[0]), () -> { w.box(x0 + (size - n) / 2, floor + high, z0 + (size - n) / 2, x0 + (size + n) / 2, floor + high + rock, z0 + (size + n) / 2, 0); w.changed(2); lab.upload(); }); }
@@ -88,7 +88,8 @@ final class LabWalls {
             if (balance != null) balance.print(String.format(Locale.ROOT, "  t=%.2f", t), i(set, "balance", 3));
             if (e.fault != null) { System.out.println(e.fault + "; " + e.where(0, 0, true)); e.fault = null; }
             if (i(set, "tell", 0) > 1) System.out.println("  " + e.where(0, 0, true));
-            if (tell) System.out.printf(Locale.ROOT, "  tell t=%.3f born %.0f missing %.0f (%.2f %%) dust %.2f %%, air %.0f m/s, divergence %.1f, parts %d, tight %.2f, bricks %s%n", t, e.given, e.missing(0) * e.given, 100 * e.missing(0), 100 * e.missing(1), e.topSpeed, e.worstDivergence, e.inParts, e.tight(), java.util.Arrays.toString(e.bricksByLevel()));
+            if (tell) System.out.printf(Locale.ROOT, "  tell t=%.3f born %.0f missing %.0f (%.2f %%) dust %.2f %%, air %.0f m/s, divergence %.1f, parts %d of %.1f, tight %.2f, bricks %s%n", t, e.given, e.missing(0) * e.given, 100 * e.missing(0), 100 * e.missing(1), e.topSpeed, e.worstDivergence, e.inParts, e.wanted, e.tight(), java.util.Arrays.toString(e.bricksByLevel()));
+            if (tell) System.out.println("  " + hottest(e, g));
             boolean log = WHERE || t >= next - 1e-3; if (log) {
                 next = t < 0 ? 0 : t + (t < 1 ? .1f : .5f); double[] s = held(e, w, sky, in); soot = s[3]; all = Math.max(all, s[0] + s[1] + s[3] + s[4]); worst = Math.max(worst, s[0] + s[1]);
                 System.out.printf(Locale.ROOT, "  t=%.2f outside soot %.3g dust %.3g, in the rock %.3g, inside soot %.3g dust %.3g; given soot %.4g dust %.4g raised %.4g; outside cells to level %.0f, inside %.0f; bricks %s tight %.2f%n", t, s[0], s[1], s[2], s[3], s[4], e.given, e.dust, e.raised, s[5], s[6], java.util.Arrays.toString(e.bricksByLevel()), e.tight());
@@ -105,6 +106,21 @@ final class LabWalls {
         double kept = (soot + e.waiting(true)) / Math.max(e.given - 3000. * crowd, 1e-9), keeps = LabScenes.f(set, "keeps", -1); if (e.waiting(true) > 0) System.out.printf(Locale.ROOT, "waiting for bricks: soot %.4g%n", e.waiting(true));
         if (kept < keeps || keeps > 0 && kept > 1.05) { System.out.printf(Locale.ROOT, "walls: FAILS, %.3f of the soot is inside%n", kept); System.exit(1); }
         if (limit >= 0 && worst > limit * all) { System.out.println("walls: FAILS"); System.exit(1); }
+    }
+
+    /** The hottest cell that no finer one holds and all the heat of the air under and over the ground. */
+    static String hottest(MatterEngine e, int ground) {
+        int PAD = MatterEngine.PAD, sx = e.ax * PAD, sy = e.ay * PAD; java.nio.FloatBuffer all = MemoryUtil.memAllocFloat(sx * sy * e.az * PAD * 4); double most = 0, under = 0, over = 0; String at = "none"; int fiery = 0;
+        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, e.m); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, all);
+        for (Brick b : e.grid.at) {
+            if (b == null) continue; float s = MatterGrid.ACROSS[b.level], t = MatterGrid.UP[b.level]; int up = b.level == 0 ? 1 : MatterGrid.ratioUp(b.level - 1);
+            for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+                if (b.child[(x >> 3) + 2 * (y * up >> 4) + 4 * (z >> 3)] != null) continue;
+                double q = all.get(4 * (b.slot % e.ax * PAD + 1 + x + sx * (b.slot / e.ax % e.ay * PAD + 1 + y + sy * (b.slot / (e.ax * e.ay) * PAD + 1 + z))) + 3), h = (b.y * 16 + y + .5) * t; if (h < ground) under += q * s * s * t; else over += q * s * s * t; if (q > 400) fiery++;
+                if (q > most) { most = q; at = String.format(Locale.ROOT, "%.2f %.2f %.2f of %.1f m", (b.x * 16 + x + .5) * s, h, (b.z * 16 + z + .5) * s, s); }
+            }
+        }
+        MemoryUtil.memFree(all); return String.format(Locale.ROOT, "hottest %.0f m/s2 at %s, %d cells over 400; heat under the ground %.4g, over it %.4g m4/s2", most, at, fiery, under, over);
     }
 
     /** Storeys of rooms with a door in each wall between them, a stair well of 3 m, and windows, shut up to floor {@code glass}. */

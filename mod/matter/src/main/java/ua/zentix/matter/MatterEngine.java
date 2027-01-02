@@ -923,7 +923,7 @@ public final class MatterEngine {
     private static int floor(float v) { return (int) Math.floor(v); }
 
     /** Bricks solved a step at most while violent moments are cut into parts, and the most parts. */
-    private static final int WORK = 900, PARTS = 6;
+    private static final int WORK = Integer.getInteger("t.work", 900), PARTS = Integer.getInteger("t.parts", 6); double wanted;
     /** What a source could not give within the parts its step had: given in the next steps, so a crowded sky never costs more and loses nothing. */
     private List<Release> owed = new ArrayList<>();
     /** Parts the last step was cut into. */
@@ -1058,7 +1058,7 @@ public final class MatterEngine {
     private boolean empty;
 
     /** Cells the fastest gas may cross in a part of a step: matter goes no further in one ({@code adv_m.csh}), and the air itself is found up to fourteen away ({@code adv_u.csh}). */
-    private static final double CROSSES = 6;
+    private static final double CROSSES = Double.parseDouble(System.getProperty("t.crosses", "6"));
     /** Cells finer than this, m, ask for no more parts than cells of it: gas over 80 m/s goes a little less far there than the air does, for a step near the eye in half as many parts. */
     private static final float FINEST = 2 / 3f;
 
@@ -1084,7 +1084,7 @@ public final class MatterEngine {
         double[] of = new double[now.size()];
         double own = 0; for (int i = 0; i < of.length; i++) { own = Math.max(own, of[i] = parts(now.get(i), dt)); if (of[i] > 1) { driven = end + CALMS; if (MatterGrid.ACROSS[levelFor(now.get(i))] <= SMALL) thrownSmall = end; } }
         own = Math.max(own, bodies.parts(grid, time, dt)); hard = Math.max(hard, own); parts = (shared ? own : hard) / dt;
-        credit = Math.min(credit + WORK, PARTS * grid.slots); int n = (int) Math.clamp(Math.ceil(hard), 1, most()); inParts = n; credit = Math.max(credit - n * (grid.slots - grid.freeSlots()), 0);
+        credit = Math.min(credit + WORK, PARTS * grid.slots); int n = (int) Math.clamp(Math.ceil(hard), 1, most()); inParts = n; wanted = hard; credit = Math.max(credit - n * (grid.slots - grid.freeSlots()), 0);
         List<Release> given = Release.joined(share(now, of, n, owed)); float d = dt / n;
         for (int i = 0; i < n; i++) {
             // of the step after this one only its likely length is known, or it was said
