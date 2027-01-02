@@ -192,7 +192,7 @@ public final class RuinGameTests {
                     }
                 };
                 List<Ruin.Charge> c = List.of(new Ruin.Charge(o.getX() + 4, o.getY() + 1, o.getZ() + 5, kg[k], List.of()));
-                Ruin r = Ruin.of(land, Ruin.built(land, c, new int[]{o.getX() - 30, o.getY(), o.getZ() - 30, o.getX() + 46, o.getY() + 30, o.getZ() + 40}), c);
+                Ruin r = Ruin.of(land, Ruin.built(land, c, new int[]{o.getX() - 30, o.getY(), o.getZ() - 30, o.getX() + 46, o.getY() + 30, o.getZ() + 40}, Set.of()), c);
                 long s = System.nanoTime();
                 int n = 0;
                 for (int i = 0; i < r.events(); i++) n += r.work(i).gone().size();
@@ -318,6 +318,53 @@ public final class RuinGameTests {
                 if (t.ahead() != i < 2 || gone != t.taken().size()) wrong.add(say);
             }
             test.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
+        });
+    }
+
+    /** Where nothing is built a burst is what it was: the same crater to the block. A tree that loses its trunk comes down with its crown, also beside a house. */
+    @GameTest(template = "pad", batch = "ruin_open", timeoutTicks = 2400)
+    public static void openLandIsAsItWas(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        boolean was = Bursts.on;
+        Own.after(test, () -> Bursts.on = was);
+        BlockPos[] o = new BlockPos[4];
+        for (int i = 0; i < 4; i++) {
+            BlockPos at = o[i] = Burst.land(test, 140 + i);
+            Put put = (x, y, z, b) -> level.setBlock(at.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            if (i < 2) continue;
+            put.box(0, 0, 0, 0, 4, 0, Blocks.OAK_LOG);
+            put.box(-2, 3, -2, 2, 5, 2, Blocks.OAK_LEAVES);
+            put.box(0, 3, 0, 0, 4, 0, Blocks.OAK_LOG);
+            if (i == 3) put.house(14, 0, 0, 8, 6, 1, Blocks.BRICKS, Blocks.OAK_PLANKS);
+        }
+        List<Set<BlockPos>> dug = List.of(new HashSet<>(), new HashSet<>());
+        // a block that falls back in the tick it left never shows as gone: the writer is asked
+        Own.watch(test, (l, places) -> {
+            for (int i = 0; i < 2; i++) for (BlockPos p : places) if (p.getY() < 0 && p.distManhattan(o[i]) < 24) dug.get(i).add(p.subtract(o[i]));
+        });
+        Runnable[] go = new Runnable[4];
+        for (int i = 0; i < 4; i++) {
+            BlockPos at = o[i];
+            go[i] = () -> Detonation.of(Vec3.atBottomCenterOf(at.offset(1, 0, 0)).add(0, .1, 0), 19.2, Cause.of(Base.id("lab_ruin"), null, null, WorldRules.ALL)).go(level);
+        }
+        test.runAfterDelay(5, () -> {
+            Bursts.on = false;
+            go[0].run();
+        });
+        test.runAfterDelay(200, () -> {
+            Bursts.on = true;
+            for (int i = 1; i < 4; i++) go[i].run();
+        });
+        test.runAfterDelay(500, () -> {
+            test.assertTrue(!Blasts.ALL.bursts(level).busy(), "still at work");
+            Set<BlockPos> apart = new HashSet<>(dug.get(0));
+            apart.removeAll(dug.get(1));
+            dug.get(1).stream().filter(p -> !dug.get(0).contains(p)).forEach(apart::add);
+            int crown = 0;
+            for (int i = 2; i < 4; i++) for (BlockPos p : BlockPos.betweenClosed(o[i].offset(-2, 3, -2), o[i].offset(2, 5, 2))) if (!level.getBlockState(p).isAir()) crown++;
+            Base.LOG.info("RUIN open land: {} blocks dug in today's way, {} otherwise by the new; of two crowns {} blocks still hang", dug.get(0).size(), apart.size(), crown);
+            test.assertTrue(dug.get(0).size() > 3 && apart.isEmpty() && crown == 0, dug + " dug, " + crown + " of the crowns hang");
+            test.succeed();
         });
     }
 

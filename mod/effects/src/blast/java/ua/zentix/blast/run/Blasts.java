@@ -242,7 +242,8 @@ public final class Blasts {
         bus.addListener((LevelEvent.Unload e) -> {
             if (!(e.getLevel() instanceof ServerLevel level)) return;
             queues.remove(level);
-            going.remove(level);
+            Going g = going.remove(level);
+            if (g != null) g.bursts.end();
         });
         // after destruction's table, which this one is made of
         bus.addListener(EventPriority.LOW, (TagsUpdatedEvent e) -> Matter.forget());
@@ -559,22 +560,7 @@ public final class Blasts {
                 Crafts crafts = Crafts.round(level, at, w.kg, d.pierced(), w.crater());
                 all.add(new Counted(w, left, seen, crafts, answer));
                 laws.add(() -> WorkBudget.background("blast", () -> {
-                    Direction into = d.into();
-                    Cells there = new Sections(left, within), open = holes.isEmpty() ? there : new Sections(pierced, within);
-                    // the shaft a body has made in what it stands in is its way in, not a hollow: behind the face all is as it was
-                    Cells cells = Worn.of(into == null || holes.isEmpty() ? open : (a, b, c) -> into.getStepX() * (a + .5 - at.x) + into.getStepY() * (b + .5 - at.y) + into.getStepZ() * (c + .5 - at.z) > 0 ? there.at(a, b, c) : open.at(a, b, c), cracks);
-                    Blast big = new Blast();
-                    if (into == null) big.run(cells, at.x, at.y, at.z, w.kg, 0, grounded(cells, at) ? -1 : 0, 0, w.crater());
-                    else if (crafts != null && !face(cells, at, into)) {
-                        // the face is a craft's: to the world the charge hangs in the air, where it has got to
-                        Vec3 in = at.add(Vec3.atLowerCornerOf(into.getNormal()).scale(d.deep()));
-                        big.run(cells, in.x, in.y, in.z, w.kg, 0, 0, 0, w.crater());
-                    }
-                    else big.run(cells, at.x, at.y, at.z, w.kg, into.getStepX(), into.getStepY(), into.getStepZ(), d.deep(), w.crater());
-                    if (!holes.isEmpty()) {
-                        for (long l : holes) big.pierced(BlockPos.getX(l), BlockPos.getY(l), BlockPos.getZ(l), way.x * PIERCED, way.y * PIERCED, way.z * PIERCED);
-                        big.sort();
-                    }
+                    Blast big = count(d, at, w.kg, w.crater(), left, pierced, holes, within, cracks, crafts != null);
                     Consumer<Blast> other = instead.remove(d);
                     if (other != null) other.accept(big);
                     if (crafts != null) crafts.count(big, way);
@@ -627,6 +613,32 @@ public final class Blasts {
         }
     }
 
+    /**
+     * One charge by the laws. Any thread.
+     *
+     * @param left  the land as it stands, {@code pierced}: without the {@code holes} the body made on its way in
+     * @param craft a craft is near: the face may be its own
+     */
+    static Blast count(Detonation d, Vec3 at, double kg, double crater, BlockWindow left, BlockWindow pierced, LongOpenHashSet holes, BoundingBox within, Cells cracks, boolean craft) {
+        Direction into = d.into();
+        Cells there = new Sections(left, within), open = holes.isEmpty() ? there : new Sections(pierced, within);
+        // the shaft a body has made in what it stands in is its way in, not a hollow: behind the face all is as it was
+        Cells cells = Worn.of(into == null || holes.isEmpty() ? open : (a, b, c) -> into.getStepX() * (a + .5 - at.x) + into.getStepY() * (b + .5 - at.y) + into.getStepZ() * (c + .5 - at.z) > 0 ? there.at(a, b, c) : open.at(a, b, c), cracks);
+        Blast big = new Blast();
+        if (into == null) big.run(cells, at.x, at.y, at.z, kg, 0, grounded(cells, at) ? -1 : 0, 0, crater);
+        else if (craft && !face(cells, at, into)) {
+            // the face is a craft's: to the world the charge hangs in the air, where it has got to
+            Vec3 in = at.add(Vec3.atLowerCornerOf(into.getNormal()).scale(d.deep()));
+            big.run(cells, in.x, in.y, in.z, kg, 0, 0, 0, crater);
+        }
+        else big.run(cells, at.x, at.y, at.z, kg, into.getStepX(), into.getStepY(), into.getStepZ(), d.deep(), crater);
+        if (!holes.isEmpty()) {
+            for (long l : holes) big.pierced(BlockPos.getX(l), BlockPos.getY(l), BlockPos.getZ(l), d.way().x * PIERCED, d.way().y * PIERCED, d.way().z * PIERCED);
+            big.sort();
+        }
+        return big;
+    }
+
     /** Whether the world has something behind a face. */
     private static boolean face(Cells cells, Vec3 at, Direction into) {
         for (double k = 0; k < .8; k += .2) if (cells.at(Mth.floor(at.x + k * into.getStepX()), Mth.floor(at.y + k * into.getStepY()), Mth.floor(at.z + k * into.getStepZ())).solid()) return true;
@@ -638,6 +650,11 @@ public final class Blasts {
         if (s.water() > 0) return;
         double ball = Fireball.BALL * Math.cbrt(s.kg());
         Consequences.of(cause).heat(level, new Heat.Pulse(at, HEAT * s.kg(), Fireball.burns(s.kg()), LIGHTS * ball), cause);
+    }
+
+    /** A charge that is on its way: {@link Bursts#ahead}. */
+    public void ahead(ServerLevel level, Object who, Detonation d, int ticks) {
+        if (Bursts.on && d.cause().may().breaks()) going(level).bursts.ahead(who, d, Ordered.open(d), ticks);
     }
 
     /** What lies under it, and how far. */
@@ -716,18 +733,19 @@ public final class Blasts {
     }
 
     /**
-     * Part of what the law of bursts has said ({@link Bursts}) goes: nothing else may fall for it, as that law has said what does.
+     * Part of what the law of bursts has said ({@link Bursts}) goes.
      *
+     * @param falls what loses its hold by it may fall as ever: nothing is built here; else that law has said what does
      * @param first the burst's first part: its fire and what goes whatever a law says come with it
      * @param gone  told when the last of it has left the world
      */
-    void goes(ServerLevel level, Waiting w, boolean first, BlockWindow window, Blast part, Runnable gone) {
+    void goes(ServerLevel level, Waiting w, boolean first, boolean falls, BlockWindow window, Blast part, Runnable gone) {
         Going g = going(level);
         List<BlockPos> blocks = new ArrayList<>();
         for (int i = 0; i < part.size; i++) if (!g.until.containsKey(part.place[i])) blocks.add(BlockPos.of(part.place[i]));
         allowed(level, w, blocks);
         WorldRules may = w.cause.may();
-        Cause cause = new Cause(w.cause.event(), w.cause.origin(), w.cause.player(), w.cause.by(), new WorldRules(may.breaks(), may.glass(), may.burns(), may.rubbleStays(), false));
+        Cause cause = new Cause(w.cause.event(), w.cause.origin(), w.cause.player(), w.cause.by(), new WorldRules(may.breaks(), may.glass(), may.burns(), may.rubbleStays(), falls && may.falls()));
         Front front = goes(level, new Waiting(w.author, cause, w.at, w.kg, null, first ? w.weak : List.of(), true, first ? w.lights : List.of(), w.shut, w.order), blocks, window, part, g);
         g.emptying.add(new Emptying(front, new long[0], gone));
     }

@@ -1,6 +1,7 @@
 package ua.zentix.blast.run;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -30,6 +31,7 @@ final class Question {
     /** When it goes off or went off, by {@link System#nanoTime}. */
     private volatile long moment;
     private volatile boolean ahead, dropped;
+    private boolean claimed;
 
     Question(Land land, List<Vec3> eyes, long moment, boolean ahead) {
         this.land = land;
@@ -44,14 +46,22 @@ final class Question {
         Crew.add(jobs);
     }
 
-    /** The burst is there. */
-    void now(long moment) {
+    /** The burst is there and takes this answer; false: it has been let go, or another has it. */
+    synchronized boolean claim(long moment) {
+        if (dropped || claimed) return false;
+        claimed = true;
         this.moment = moment;
         ahead = false;
+        return true;
     }
 
-    /** Nobody waits for it any more. */
-    void drop() {
+    /** Nobody will ask for it any more; one that is claimed goes on. */
+    synchronized void drop() {
+        dropped = !claimed;
+    }
+
+    /** The world it was asked in is gone. */
+    void end() {
         dropped = true;
     }
 
@@ -109,7 +119,7 @@ final class Question {
                 List<Ruin.Gone> all = new ArrayList<>(gone);
                 all.addAll(a.gone());
                 says(new Part(all, a.bent(), far, System.nanoTime()), true);
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
                 BlastMod.LOG.error("The law of bursts has failed at {}: what it has not said yet there stays as it stands", land.charges.getFirst(), e);
                 says(new Part(List.of(), List.of(), far, System.nanoTime()), true);
             }
@@ -126,12 +136,13 @@ final class Question {
         final LongOpenHashSet places = new LongOpenHashSet();
         private final float[] strained;
 
-        Land(Sections read, Cells cracks, List<Ruin.Charge> charges) {
+        /** @param touched what the bursts take by {@link ua.zentix.blast.law.Blast}: a tree among it is asked about like a building, for its crown falls */
+        Land(Sections read, Cells cracks, List<Ruin.Charge> charges, LongSet touched) {
             sections = read;
             cells = Worn.of(read, cracks);
             this.charges = charges;
             BoundingBox b = read.box;
-            built = Ruin.built(read, charges, new int[]{b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()});
+            built = Ruin.built(read, charges, new int[]{b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()}, touched);
             strained = new float[built.size()];
             for (int i = 0; i < strained.length; i++) {
                 int[] p = built.get(i);
@@ -147,9 +158,31 @@ final class Question {
             return s;
         }
 
-        /** Whether the law would be asked the very same. */
+        /**
+         * Whether the law would be asked the very same. Of the land only what lies round the charges and all that is built has a say: a chunk that has come into memory beyond it neither stands in the way nor shuts anything in.
+         */
         boolean same(Land o) {
-            return charges.equals(o.charges) && Arrays.equals(strained, o.strained) && sections.same(o.sections);
+            return charges.equals(o.charges) && places.equals(o.places) && Arrays.equals(strained, o.strained) && sections.same(o.sections, said());
+        }
+
+        private BoundingBox said() {
+            int[] b = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+            int edge = 0;
+            for (Ruin.Charge c : charges) {
+                more(b, c.x(), c.y(), c.z());
+                edge = Math.max(edge, Ruin.edge(c.kg()));
+            }
+            for (int[] p : built) more(b, p[0], p[1], p[2]);
+            return new BoundingBox(b[0], b[1], b[2], b[3], b[4], b[5]).inflatedBy(edge);
+        }
+
+        private static void more(int[] b, int x, int y, int z) {
+            b[0] = Math.min(b[0], x);
+            b[1] = Math.min(b[1], y);
+            b[2] = Math.min(b[2], z);
+            b[3] = Math.max(b[3], x);
+            b[4] = Math.max(b[4], y);
+            b[5] = Math.max(b[5], z);
         }
 
         boolean isBuilt(long p) {

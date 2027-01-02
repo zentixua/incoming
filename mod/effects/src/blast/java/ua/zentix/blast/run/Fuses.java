@@ -54,7 +54,7 @@ final class Fuses {
             if (o.said || !still || left < LEAST || left > MOST || !takes(o.of)) continue;
             o.said = true;
             // as the game sets each off
-            by.computeIfAbsent(level.getServer().getTickCount() + left, k -> new ArrayList<>()).add(new Bursts.Fore(o.of instanceof PrimedTnt ? new Vec3(at.x, o.of.getY(.0625), at.z) : at, Charges.kg(power(o.of), Charges.of(o.of))));
+            by.computeIfAbsent(level.getServer().getTickCount() + left, k -> new ArrayList<>()).add(new Bursts.Fore(o.of instanceof PrimedTnt ? new Vec3(at.x, o.of.getY(.0625), at.z) : at, Charges.kg(power(o.of), Charges.of(o.of)), null));
         }
         by.values().removeIf(l -> l.size() > MANY);
         return by;

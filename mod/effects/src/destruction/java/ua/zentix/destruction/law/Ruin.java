@@ -64,7 +64,7 @@ public final class Ruin {
         }
         this.world = new Lifted(world, low);
         events = Village.events(lifted, of, Village.LINK).stream().filter(e -> !e.all().isEmpty()).toList();
-        village = events.stream().anyMatch(e -> e.all().size() > 1) ? new Village(this.world, lifted, of, Village.LINK, 1) : null;
+        village = events.stream().anyMatch(e -> !alone(e)) ? new Village(this.world, lifted, of, Village.LINK, 1) : null;
     }
 
     /** The land as the law counts it. */
@@ -90,6 +90,11 @@ public final class Ruin {
         }
     }
 
+    /** So far round a charge and what is built the law looks at the land, blocks: the air it works, and the first cells beside a front. */
+    public static int edge(double kg) {
+        return 8 + (int) Math.ceil(Blown.EDGE * Math.cbrt(kg));
+    }
+
     /** How far from a charge blocks are looked for: where its front breaks no pane any more, or as far as the law follows it. */
     public static int reach(double kg) {
         return Math.min(60, OneFront.reach(kg, true));
@@ -102,9 +107,10 @@ public final class Ruin {
 
     /**
      * All that is built and that the charges may reach: what hangs together with a block near enough, as far as {@code box} goes (x, y, z of its lowest and highest corner). Soil and rock are land and are not among them; nor is what
-     * grows or lies about by itself, a tree, grass, a torch on a rock: that is no building, and a wood would be one of a hundred thousand blocks.
+     * grows or lies about by itself, a tree, grass, a torch on a rock: that is no building, and a wood would be one of a hundred thousand blocks. A tree
+     * is asked about when a log of it is among {@code touched} ({@link #key}).
      */
-    public static List<int[]> built(Land world, List<Charge> charges, int[] box) {
+    public static List<int[]> built(Land world, List<Charge> charges, int[] box, Set<Long> touched) {
         List<int[]> all = new ArrayList<>();
         int wide = box[3] - box[0] + 1, high = box[4] - box[1] + 1, deep = box[5] - box[2] + 1;
         BitSet seen = new BitSet(wide * high * deep);
@@ -130,7 +136,7 @@ public final class Ruin {
                 for (int q = 0; q < one.size(); q++) {
                     int[] p = one.get(q);
                     Stuff s = world.at(p[0], p[1], p[2]);
-                    building |= s.solid() && !s.name().equals("log");
+                    building |= s.solid() && (!s.name().equals("log") || !touched.isEmpty() && touched.contains(key(p[0], p[1], p[2])));
                     for (int b = Math.max(box[1], p[1] - 1); b <= Math.min(box[4], p[1] + 1); b++) for (int d = Math.max(box[2], p[2] - 1); d <= Math.min(box[5], p[2] + 1); d++) for (int a = Math.max(box[0], p[0] - 1); a <= Math.min(box[3], p[0] + 1); a++) {
                         int n = ((b - box[1]) * deep + d - box[2]) * wide + a - box[0];
                         if (seen.get(n) || !made(world.at(a, b, d))) continue;
@@ -152,8 +158,9 @@ public final class Ruin {
         }
     }
 
+    /** What never breaks, bedrock or a place that is not known, bears what stands on it as the land does. */
     private static boolean made(Stuff s) {
-        return s.form() != Stuff.Form.VOID && !s.natural() && s != Stuff.UNKNOWN;
+        return s.form() != Stuff.Form.VOID && s.form() != Stuff.Form.FIRM && !s.natural();
     }
 
     /** Null: nothing is built there. Any thread. */
@@ -185,7 +192,7 @@ public final class Ruin {
             };
             List<Charge> c = new ArrayList<>(List.of(new Charge(3, 0, k % 2 == 0 ? 4 : -3, new double[]{1, 4, 8, 19.2}[k % 4], List.of())));
             if (k % 3 == 2) c.add(new Charge(9, 4, 4, 4, List.of()));
-            Ruin r = of(land, built(land, c, new int[]{-30, -4, -30, 40, 30, 40}), c);
+            Ruin r = of(land, built(land, c, new int[]{-30, -4, -30, 40, 30, 40}, Set.of()), c);
             for (int i = 0; r != null && i < r.events(); i++) r.work(i);
         }
     }
@@ -203,10 +210,17 @@ public final class Ruin {
         return b;
     }
 
+    /**
+     * One charge alone with its gas is asked by the law of one charge: that of many stands on an older air (docs/design/laws/laws-two.md) and says something else of it. Where only its front comes there is no air to be worked, and
+     * both say the same.
+     */
+    private static boolean alone(Village.Event e) {
+        return e.all().size() == 1 && !e.gas().isEmpty();
+    }
+
     /** One event, to be worked a little at a time among others. One thread at a time. */
     public final class Work {
         private final Village.Event of;
-        /** One charge alone is asked by the law of one charge: that of many stands on an older air (docs/design/laws/laws-two.md) and says something else of it. */
         private Blown one;
         private Many many;
         private double[] had, most;
@@ -216,7 +230,7 @@ public final class Ruin {
 
         private Work(int event) {
             of = events.get(event);
-            if (of.all().size() > 1) many = village.many.get(event);
+            if (!alone(of)) many = village.many.get(event);
         }
 
         /** How far its own clock has come, s after the burst. */

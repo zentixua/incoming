@@ -1,26 +1,31 @@
 package ua.zentix.blast.run;
 
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.Function;
-import java.util.function.ToDoubleFunction;
+import java.util.function.ToIntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockWindow;
+import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.blast.BlastMod;
+import ua.zentix.blast.api.Detonation;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.law.Wave;
 import ua.zentix.blast.law.Worn;
@@ -42,11 +47,7 @@ public final class Bursts {
     private static final double PUSHED = .5;
 
     /** @param today what the burst does by {@link Blast}: the blocks of it that are no building, and how those fly that both take */
-    record One(Blasts.Waiting w, Vec3 at, Blast today, List<Ruin.Charge> charges, Runnable gone) {
-        double kg() {
-            return today.out;
-        }
-    }
+    record One(Blasts.Waiting w, Vec3 at, Blast today, List<Ruin.Charge> charges, int reach, Runnable gone) {}
 
     /** For tests and the log: what was asked, how much of it was built, what the law takes, s on its threads and s by the clock until the last answer. */
     public record Told(List<Ruin.Charge> charges, LongOpenHashSet built, LongOpenHashSet taken, double first, double last, List<Late> parts, boolean ahead) {}
@@ -55,21 +56,37 @@ public final class Bursts {
     public record Late(double far, double seconds) {}
 
     /** A burst that is known before it comes: where, and how strong. */
-    record Fore(Vec3 at, double kg) {}
+    record Fore(Vec3 at, double kg, @Nullable Detonation what, int reach) {
+        Fore(Vec3 at, double kg, @Nullable Detonation what) {
+            this(at, kg, what, Ruin.reach(kg));
+        }
+    }
 
     /** A question asked ahead, and until when it may still be of use. */
     private static final class Early {
-        final List<Fore> of;
+        /** Who has said it; null: fuses of the game. */
+        final @Nullable Object who;
         final int due;
-        private volatile Question question;
+        private volatile @Nullable Question question;
+        /** What the same one said before: good until this one's question is made. */
+        private volatile @Nullable Early before;
+        private volatile boolean dropped;
 
-        Early(List<Fore> of, int due) {
-            this.of = of;
+        Early(@Nullable Object who, int due) {
+            this.who = who;
             this.due = due;
         }
 
+        @Nullable Question question() {
+            Question q = question;
+            Early b = before;
+            return q != null || b == null ? q : b.question();
+        }
+
         void drop() {
-            if (question != null) question.drop();
+            dropped = true;
+            Question q = question();
+            if (q != null) q.drop();
         }
     }
 
@@ -98,7 +115,7 @@ public final class Bursts {
 
     /** One that has gone off in this tick. {@code gone}: told when the last block it takes has left the world. */
     void add(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, Runnable gone) {
-        fresh.add(new One(w, at, today, charges(at, today, (x, y, z) -> Matter.of(window.at(x, y, z)), w.order() == null ? List.of() : w.order().what().pierced()), gone));
+        fresh.add(new One(w, at, today, charges(at, today, (x, y, z) -> Matter.of(window.at(x, y, z)), w.order() == null ? List.of() : w.order().what().pierced()), Ruin.reach(today.out), gone));
     }
 
     private static List<Ruin.Charge> charges(Vec3 at, Blast today, Cells cells, List<BlockPos> pierced) {
@@ -127,7 +144,7 @@ public final class Bursts {
     /** Once a tick, when all that goes off in it has: what came out goes into the world, and the next questions are asked. Server thread. */
     void tick(Blasts.Going g) {
         if (!on) return;
-        for (List<One> l : apart(fresh, One::at, One::kg)) waiting.add(new Ask(l));
+        for (List<One> l : apart(fresh, One::at, One::reach)) waiting.add(new Ask(l));
         fresh = new ArrayList<>();
         for (Ask a : running) a.tick();
         running.removeIf(Ask::over);
@@ -141,8 +158,10 @@ public final class Bursts {
         }
         int now = level.getServer().getTickCount();
         fuses.tick().forEach((due, l) -> {
-            for (List<Fore> f : apart(l, Fore::at, Fore::kg)) ahead(g, f, due);
+            for (List<Fore> f : apart(l, Fore::at, Fore::reach)) ahead(g, null, f, due);
         });
+        for (Said s : said) ahead(g, s.who, List.of(s.what), s.due);
+        said.clear();
         early.removeIf(e -> {
             if (now < e.due + KEPT) return false;
             e.drop();
@@ -150,17 +169,39 @@ public final class Bursts {
         });
     }
 
+    /** {@link Detonation#ahead}. */
+    void ahead(Object who, Detonation d, Vec3 at, int ticks) {
+        // one that goes in deep asks for more land, one on a craft for the craft
+        if (d.deep() > 0 || !Craft.near(level, at, 1).isEmpty()) return;
+        said.add(new Said(who, new Fore(at, d.kg(), d), level.getServer().getTickCount() + ticks));
+    }
+
+    private record Said(Object who, Fore what, int due) {}
+
+    /** What was said in this tick. */
+    private final List<Said> said = new ArrayList<>();
+
     /** Asks what these will do in so many ticks, over the land as it is now. */
-    private void ahead(Blasts.Going g, List<Fore> of, int due) {
+    private void ahead(Blasts.Going g, @Nullable Object who, List<Fore> of, int due) {
         List<Fore> in = new ArrayList<>();
         for (Fore f : of) {
             // TNT beside it goes off with it
+            if (f.what != null) {
+                in.add(f);
+                continue;
+            }
             Heap h = Heap.round(blasts.world(level, g, BlockPos.containing(f.at)), BlockPos.containing(f.at));
             if (h.blocks.isEmpty()) in.add(f);
             else return;
         }
         in.sort(Comparator.comparingDouble((Fore f) -> f.at.y).thenComparingDouble(f -> f.at.x).thenComparingDouble(f -> f.at.z));
-        Early e = new Early(in, due);
+        Early e = new Early(who, due);
+        for (Iterator<Early> i = early.iterator(); who != null && i.hasNext(); ) {
+            Early o = i.next();
+            if (!who.equals(o.who)) continue;
+            e.before = o;
+            i.remove();
+        }
         early.add(e);
         BoundingBox box = box(in, Fore::at);
         BlockWindow left = BlockWindow.without(BlockWindow.shot(level, box), g.taken());
@@ -172,20 +213,44 @@ public final class Bursts {
                 Sections s = Question.Land.read(left, box);
                 Cells cells = Worn.of(s, cracks);
                 List<Ruin.Charge> c = new ArrayList<>();
+                LongOpenHashSet touched = new LongOpenHashSet();
                 for (Fore f : in) {
-                    Blast b = new Blast();
-                    b.run(cells, f.at.x, f.at.y, f.at.z, f.kg, 0, Blasts.grounded(cells, f.at) ? -1 : 0, 0, Blast.CRATER);
-                    c.addAll(charges(f.at, b, s, List.of()));
+                    List<BlockPos> through = f.what == null ? List.of() : f.what.pierced();
+                    Blast b;
+                    if (f.what == null) {
+                        b = new Blast();
+                        b.run(cells, f.at.x, f.at.y, f.at.z, f.kg, 0, Blasts.grounded(cells, f.at) ? -1 : 0, 0, Blast.CRATER);
+                    } else {
+                        LongOpenHashSet holes = new LongOpenHashSet();
+                        for (BlockPos p : through) holes.add(p.asLong());
+                        b = Blasts.count(f.what, f.at, f.kg, Blast.CRATER, left, holes.isEmpty() ? left : BlockWindow.without(left, holes), holes, box, cracks, false);
+                    }
+                    c.addAll(charges(f.at, b, s, through));
+                    touched.addAll(LongArrayList.wrap(b.place, b.size));
                     b.free();
                 }
-                Question q = new Question(new Question.Land(s, cracks, c), eyes, moment, true);
+                Question.Land l = new Question.Land(s, cracks, c, touched);
+                Question old = e.question();
+                if (e.dropped || old != null && old.land.same(l)) return null;
+                Question q = new Question(l, eyes, moment, true);
                 e.question = q;
+                e.before = null;
+                if (old != null) old.drop();
                 q.begin();
             } catch (RuntimeException x) {
                 BlastMod.LOG.error("A burst at {} could not be asked ahead", in.getFirst().at, x);
             }
             return null;
         });
+    }
+
+    /** The world is closed. */
+    void end() {
+        for (Early e : early) e.drop();
+        for (Ask a : running) if (a.question != null) a.question.end();
+        early.clear();
+        running.clear();
+        waiting.clear();
     }
 
     private List<Vec3> eyes() {
@@ -198,18 +263,18 @@ public final class Bursts {
     }
 
     /** Those that may meet belong together. */
-    private static <T> List<List<T>> apart(List<T> all, Function<T, Vec3> at, ToDoubleFunction<T> kg) {
+    private static <T> List<List<T>> apart(List<T> all, Function<T, Vec3> at, ToIntFunction<T> reach) {
         List<List<T>> l = new ArrayList<>();
         for (T o : all) {
             List<T> mine = new ArrayList<>(List.of(o));
-            l.removeIf(q -> q.stream().anyMatch(p -> meet(at.apply(o), kg.applyAsDouble(o), at.apply(p), kg.applyAsDouble(p))) && mine.addAll(q));
+            l.removeIf(q -> q.stream().anyMatch(p -> meet(at.apply(o), reach.applyAsInt(o), at.apply(p), reach.applyAsInt(p))) && mine.addAll(q));
             l.add(mine);
         }
         return l;
     }
 
-    private static boolean meet(Vec3 a, double ka, Vec3 b, double kb) {
-        double far = Ruin.reach(ka) + Ruin.reach(kb);
+    private static boolean meet(Vec3 a, int ra, Vec3 b, int rb) {
+        double far = ra + rb;
         return a.distanceToSqr(b) <= far * far;
     }
 
@@ -227,6 +292,8 @@ public final class Bursts {
         private boolean over, known;
         /** By burst: parts that still come or are on their way out of the world. */
         private final Map<One, int[]> parts = new HashMap<>();
+        /** By burst: the ground it digs under something built. */
+        private final Map<One, Blast> under = new HashMap<>();
         private final LongOpenHashSet taken = new LongOpenHashSet();
         private final List<Late> late = new ArrayList<>();
 
@@ -236,7 +303,7 @@ public final class Bursts {
         }
 
         boolean meets(Ask a) {
-            for (One o : of) for (One p : a.of) if (meet(o.at, o.kg(), p.at, p.kg())) return true;
+            for (One o : of) for (One p : a.of) if (meet(o.at, o.reach, p.at, p.reach)) return true;
             return false;
         }
 
@@ -255,12 +322,13 @@ public final class Bursts {
             asked = WorkBudget.background("blast", () -> {
                 List<Ruin.Charge> c = new ArrayList<>();
                 for (One o : of) c.addAll(o.charges);
-                Question.Land l = new Question.Land(Question.Land.read(left, box), cracks, c);
+                LongOpenHashSet touched = new LongOpenHashSet();
+                for (One o : of) touched.addAll(LongArrayList.wrap(o.today.place, o.today.size));
+                Question.Land l = new Question.Land(Question.Land.read(left, box), cracks, c, touched);
                 for (Early e : before) {
-                    Question q = e.question;
-                    if (q == null || !q.land.same(l)) continue;
+                    Question q = e.question();
+                    if (q == null || !q.land.same(l) || !q.claim(began)) continue;
                     known = true;
-                    q.now(began);
                     return q;
                 }
                 Question q = new Question(l, eyes, began, false);
@@ -281,7 +349,7 @@ public final class Bursts {
                     over = true;
                     return;
                 }
-                if (known) early.removeIf(e -> e.question == question);
+                if (known) early.removeIf(e -> e.question() == question);
                 starts();
             }
             List<Question.Part> l = question.next();
@@ -289,24 +357,36 @@ public final class Bursts {
             else if (!l.isEmpty()) answers(l);
         }
 
-        /** What is no building goes at once, but for the ground under one: that waits until it is known whether the building stands. */
+        /** What is no building goes at once as {@link Blast} has it, but for the ground under one: that waits until it is known whether the building stands. */
         private void starts() {
             first = last = (System.nanoTime() - began) / 1e9;
             index = new HashMap<>();
+            Question.Land land = question.land;
             for (One o : of) {
                 Long2IntOpenHashMap m = new Long2IntOpenHashMap();
                 m.defaultReturnValue(-1);
-                for (int i = 0; i < o.today.size; i++) m.put(o.today.place[i], i);
-                index.put(o, m);
                 Blast b = part();
-                for (int i = 0; i < o.today.size; i++) if (!question.land.isBuilt(o.today.place[i]) && !question.land.isBuilt(question.land.top(o.today.place[i]))) take(b, o.today, i);
-                goes(o, b, true);
+                for (int i = 0; i < o.today.size; i++) {
+                    long p = o.today.place[i];
+                    m.put(p, i);
+                    if (!land.isBuilt(p) && land.isBuilt(land.top(p))) b.goes(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p), o.today.seconds[i], o.today.vx[i], o.today.vy[i], o.today.vz[i], o.today.crushed[i]);
+                }
+                index.put(o, m);
+                under.put(o, b);
+                fly.put(o, new float[][]{o.today.vx.clone(), o.today.vy.clone(), o.today.vz.clone()});
+                dust.put(o, o.today.crushed.clone());
+                o.today.keep(p -> !land.isBuilt(p) && !land.isBuilt(land.top(p)) && asItWas(p));
+                goes(o, o.today, true);
             }
         }
 
-        private void take(Blast to, Blast from, int i) {
-            long p = from.place[i];
-            to.goes(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p), from.seconds[i], from.vx[i], from.vy[i], from.vz[i], from.crushed[i]);
+        /** By burst and place in its own list: how a block that both laws take flies, m/s, and whether it is dust. */
+        private final Map<One, float[][]> fly = new HashMap<>();
+        private final Map<One, boolean[]> dust = new HashMap<>();
+
+        /** Nobody has put something else there since the burst. */
+        private boolean asItWas(long p) {
+            return shot.current(level, BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p));
         }
 
         private void answers(List<Question.Part> l) {
@@ -318,11 +398,12 @@ public final class Bursts {
                     taken.add(p);
                     late.add(new Late(part.far(), Math.max(0, (part.at() - began) / 1e9 - g.seconds())));
                     // somebody has changed it meanwhile: it is not what the law was asked about
-                    if (!shot.current(level, g.x(), g.y(), g.z())) continue;
+                    if (!asItWas(p)) continue;
                     One o = whose(g.x(), g.y(), g.z());
                     Blast b = by.computeIfAbsent(o, k -> part());
                     int i = g.fell() ? -1 : index.get(o).get(p);
-                    if (i >= 0) b.goes(g.x(), g.y(), g.z(), g.seconds(), o.today.vx[i], o.today.vy[i], o.today.vz[i], o.today.crushed[i]);
+                    float[][] v0 = fly.get(o);
+                    if (i >= 0) b.goes(g.x(), g.y(), g.z(), g.seconds(), v0[0][i], v0[1][i], v0[2][i], dust.get(o)[i]);
                     else if (g.fell() || g.speed() < PUSHED) b.drops(g.x(), g.y(), g.z(), g.seconds());
                     else {
                         Vec3 v = new Vec3(g.x() + .5, g.y() + .5, g.z() + .5).subtract(o.at).normalize().scale(g.speed());
@@ -345,8 +426,8 @@ public final class Bursts {
             over = true;
             Question.Land land = question.land;
             for (One o : of) {
-                Blast b = part();
-                for (int i = 0; i < o.today.size; i++) if (!land.isBuilt(o.today.place[i]) && land.isBuilt(land.top(o.today.place[i])) && taken.contains(land.top(o.today.place[i]))) take(b, o.today, i);
+                Blast b = under.get(o);
+                b.keep(p -> taken.contains(land.top(p)) && asItWas(p));
                 if (b.size > 0) goes(o, b, false);
             }
             for (One o : of) done(o);
@@ -365,7 +446,7 @@ public final class Bursts {
             // what is late goes at once, and the rest keeps its distance from it
             float late = (float) ((System.nanoTime() - began) / 1e9);
             for (int i = 0; i < b.size; i++) b.seconds[i] = Math.max(0, b.seconds[i] - late);
-            blasts.goes(level, o.w, first, left, b, () -> done(o));
+            blasts.goes(level, o.w, first, question.land.built.isEmpty(), left, b, () -> done(o));
         }
 
         /** Of several the one that is nearest by its own size. */

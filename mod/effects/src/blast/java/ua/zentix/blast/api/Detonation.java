@@ -11,6 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Cause;
 import ua.zentix.blast.law.Charge;
+import ua.zentix.blast.run.Blasts;
 import ua.zentix.blast.run.Ordered;
 
 /**
@@ -90,5 +91,15 @@ public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Di
 
     public void go(ServerLevel level) {
         go(level, a -> {});
+    }
+
+    /**
+     * Says that this charge will go off in so many ticks, if all goes on as it does: what it will break is worked out meanwhile. Nobody sees or hears anything of it, and nothing has to come of it: it may be said anew when the place
+     * moves, and a charge that goes off otherwise is counted as if nothing had been said. Server thread.
+     *
+     * @param who whoever brings it, by {@code equals}: what it has said before is forgotten
+     */
+    public void ahead(ServerLevel level, Object who, int ticks) {
+        Blasts.ALL.ahead(level, who, this, ticks);
     }
 }

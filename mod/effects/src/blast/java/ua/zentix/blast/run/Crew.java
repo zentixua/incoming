@@ -52,7 +52,12 @@ final class Crew {
                     return;
                 }
             }
-            boolean more = j.works(LITTLE);
+            boolean more = false;
+            try {
+                more = j.works(LITTLE);
+            } catch (Throwable e) {
+                ua.zentix.blast.BlastMod.LOG.error("An event of the law of bursts is lost", e);
+            }
             synchronized (JOBS) {
                 if (more) JOBS.add(j);
             }

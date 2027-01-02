@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
+import java.util.function.LongPredicate;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Material;
 import ua.zentix.destruction.law.Break;
@@ -297,6 +298,24 @@ public final class Blast {
     /** A block the body has knocked out on its way in: dust that goes first. Then {@link #sort}. */
     public void pierced(int x, int y, int z, double sx, double sy, double sz) {
         add(x, y, z, 0, sx, sy, sz, true);
+    }
+
+    /** Of the blocks it takes and bends only these are left to it; what it does to the ground round its hole stays. */
+    public void keep(LongPredicate which) {
+        int n = 0;
+        for (int i = 0; i < size; i++) {
+            if (!which.test(place[i])) continue;
+            place[n] = place[i];
+            seconds[n] = seconds[i];
+            vx[n] = vx[i];
+            vy[n] = vy[i];
+            vz[n] = vz[i];
+            crushed[n++] = crushed[i];
+        }
+        size = n;
+        index.clear();
+        for (int i = 0; i < size; i++) index.put(place[i], i);
+        bent.keySet().removeIf(k -> !which.test(k));
     }
 
     /** For the trial of another law in place of this one (lab/Burst): no block goes or cracks but those it then {@link #goes names}; wave, harm and picture stay. */

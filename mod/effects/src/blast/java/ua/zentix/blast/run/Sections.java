@@ -53,9 +53,13 @@ final class Sections implements Ruin.Land {
         for (int y = y0; y <= y1; y = (y | 15) + 1) for (int z = z0; z <= z1; z = (z | 15) + 1) for (int x = x0; x <= x1; x = (x | 15) + 1) at(x, y, z);
     }
 
-    /** Whether the same lies in the same box. Both read whole. */
-    boolean same(Sections o) {
-        return box.equals(o.box) && Arrays.deepEquals(sections, o.sections);
+    /** Whether the same lies in this part of both. Both read whole. */
+    boolean same(Sections o, BoundingBox part) {
+        for (int y = Math.max(part.minY(), Math.max(y0, o.y0)); y <= Math.min(part.maxY(), Math.min(y1, o.y1)); y++) for (int z = part.minZ(); z <= part.maxZ(); z++) for (int x = part.minX(); x <= part.maxX(); x++) {
+            Stuff a = at(x, y, z), b = o.at(x, y, z);
+            if (a != b && !a.equals(b)) return false;
+        }
+        return true;
     }
 
     /** Of a section looked into before: nothing is in it. */
