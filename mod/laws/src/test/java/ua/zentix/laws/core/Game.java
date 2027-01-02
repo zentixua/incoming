@@ -10,7 +10,7 @@ final class Game implements Writer.Game {
     record Ways(long seed, int guards, int disk, double saves, double records, int writes, boolean first) {
         static final Ways PLAIN = new Ways(0, 0, 0, 0, 0, 1 << 30, false);
     }
-    private static final class Chunk { long[] of = new long[256 * (Scene.HIGH + 1)]; { Arrays.fill(of, 0, 256, ua.zentix.laws.plain.PlainFacts.SOIL); } final List<Long> items = new ArrayList<>(); long saved; boolean here; }
+    private static final class Chunk { long[] of = new long[256 * (Scene.HIGH + 1)]; { Arrays.fill(of, 0, 256, ua.zentix.laws.plain.PlainFacts.SOIL); } final List<Long> items = new ArrayList<>(); long saved, lain; boolean here; }
 
     final Scene scene;
     final Ways ways;
@@ -56,16 +56,21 @@ final class Game implements Writer.Game {
     /** The power came back. */
     void again(Engine e) {
         ready.clear();
+        told.clear();
         falling.clear();
         begin(e);
         for (var c : chunks.entrySet()) {
             Chunk k = chunk(drive.read(file(c.getKey())));
             Unsaved.Forward f = journal.unsaved.forward(c.getKey(), k.saved);
             if (f == null && journal.unsaved.concerns(c.getKey())) throw new IllegalStateException("a copy nobody knows");
-            long saved = k.saved;
-            if (f != null && f.whole() != null) k = chunk(f.whole());
-            k.saved = saved;
-            if (f != null) for (Unsaved.Op o : f.ops()) if (o.item()) k.items.add(value(o.value())); else k.of[in(o.at())] = value(o.value());
+            things(drive.read(things(c.getKey())), k);
+            List<Unsaved.Op> dropped = journal.unsaved.dropped(c.getKey(), k.lain);
+            if (dropped == null && journal.unsaved.lies(c.getKey())) throw new IllegalStateException("things nobody knows");
+            Chunk disk = k;
+            if (f != null && f.whole() != null) k = chunk(f.whole().bytes());
+            if (k != disk) { k.items.addAll(disk.items); k.saved = disk.saved; k.lain = disk.lain; }
+            if (f != null) for (Unsaved.Op o : f.ops()) k.of[in(o.at())] = value(o.value());
+            if (dropped != null) for (Unsaved.Op o : dropped) k.items.add(o.bits() ? inside(o.value()) : value(o.value()));
             k.here = !scene.away.contains(c.getKey()) || e.present(c.getKey(), e.world() + 1);
             c.setValue(k);
         }
@@ -83,17 +88,32 @@ final class Game implements Writer.Game {
         try (DataOutputStream o = new DataOutputStream(b)) {
             o.writeLong(c.saved);
             for (int k = 0, n; k < c.of.length; k = n) { for (n = k; n < c.of.length && c.of[n] == c.of[k]; ) n++; o.writeShort(n - k); o.writeLong(c.of[k]); }
+        } catch (IOException e) { throw new UncheckedIOException(e); }
+        return b.toByteArray();
+    }
+    /** What lies about is saved apart from the blocks, as the game does: a cut can come between the two. */
+    private static String things(long c) { return "things " + c; }
+    private static byte[] things(Chunk c) {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        try (DataOutputStream o = new DataOutputStream(b)) {
+            o.writeLong(c.lain);
             o.writeInt(c.items.size());
             for (long v : c.items) o.writeLong(v);
         } catch (IOException e) { throw new UncheckedIOException(e); }
         return b.toByteArray();
+    }
+    private static void things(byte[] b, Chunk to) {
+        if (b == null) return;
+        try (DataInputStream i = new DataInputStream(new ByteArrayInputStream(b))) {
+            to.lain = i.readLong();
+            for (int n = i.readInt(); n > 0; n--) to.items.add(i.readLong());
+        } catch (IOException e) { throw new UncheckedIOException(e); }
     }
     private static Chunk chunk(byte[] b) {
         Chunk c = new Chunk();
         try (DataInputStream i = new DataInputStream(new ByteArrayInputStream(b))) {
             c.saved = i.readLong();
             for (int k = 0; k < c.of.length; ) { int n = i.readShort(); long v = i.readLong(); Arrays.fill(c.of, k, k += n, v); }
-            for (int n = i.readInt(); n > 0; n--) c.items.add(i.readLong());
         } catch (IOException e) { throw new UncheckedIOException(e); }
         return c;
     }
@@ -126,11 +146,16 @@ final class Game implements Writer.Game {
         if (t >= scene.back) for (long c : engine.owed()) if (!loaded(c)) { if (!chunks.containsKey(c)) { Chunk k = new Chunk(); Arrays.fill(k.of, 256, 256 * (1 + hills), ua.zentix.laws.plain.PlainFacts.SOIL); start += 256L * (1 + hills) * laws.mg(ua.zentix.laws.plain.PlainFacts.SOIL); drive.replace(file(c), bytes(k)); chunks.put(c, k); } hear(new Line.Present(c, true)); chunks.get(c).here = true; }
         write();
         if (falls) falls();
-        for (var c : chunks.entrySet()) if (c.getValue().here && journal.unsaved.concerns(c.getKey()) && chance.nextDouble() < ways.saves) save(c.getKey());
+        for (var c : chunks.entrySet()) if (c.getValue().here && (journal.unsaved.concerns(c.getKey()) || journal.unsaved.lies(c.getKey())) && chance.nextDouble() < ways.saves) save(c.getKey());
         if (chance.nextDouble() < ways.records) { audit(); journal.record(); journal.sure(); }
         else if (chance.nextDouble() < ways.records) journal.sure();
+        if (voice != null) voice.tick();
         journal.tick();
     }
+
+    /** Who speaks the language here, if anybody does. */
+    ua.zentix.laws.said.Voice voice;
+    @Override public void did(Write w, Held v) { if (voice != null) voice.did(w, v); }
 
     long writes;
     void write() { long z = System.nanoTime(); try { write0(); } finally { writes += System.nanoTime() - z; } }
@@ -145,7 +170,7 @@ final class Game implements Writer.Game {
             any = true;
             land(c);
         }
-        for (var a : engine.asked()) if (ready.computeIfAbsent(a, k -> now + chance.nextInt(Math.max(1, ways.guards + 1))) <= now) { ready.remove(a); any = true; hear(new Line.Answer(a.deed(), a.at(), loaded(At.chunk(a.at())) && scene.keeps(a.at()))); }
+        for (var a : engine.asked()) if (ready.computeIfAbsent(a, k -> now + chance.nextInt(Math.max(1, ways.guards + 1))) <= now) { ready.remove(a); any = true; hear(new Line.Answer(a.deed(), a.at(), a.lays(), loaded(At.chunk(a.at())) && (scene.keeps(a.at()) || voice != null && voice.keeps(a)))); }
         return any;
     }
 
@@ -156,17 +181,24 @@ final class Game implements Writer.Game {
         if (!k.here) k = chunk(b);
         int[][] of = new int[3][];
         for (int i = 0; i < k.of.length; i++) if (code(k.of[i]) != 0) { int y = (i >> 8) - 1; if (of[(y >> 4) + 1] == null) of[(y >> 4) + 1] = new int[4096]; of[(y >> 4) + 1][i & 255 | (y & 15) << 8] = code(k.of[i]); }
-        hear(new Line.Land(c, k.saved, b, new Sections(-1, of)));
+        hear(new Line.Land(c, k.saved, () -> b, new Sections(-1, of)));
     }
 
     void save(long c) {
         Chunk k = chunks.get(c);
         long time = ++times;
-        journal.saving(c, time);
+        journal.saving(c, time, false);
         journal.sure();
         k.saved = time;
         drive.replace(file(c), bytes(k));
-        journal.unsaved.saved(c, time);
+        journal.unsaved.saved(c, time, false);
+        if (told.add(c)) hear(new Line.Saving(c, k.lain, true));
+        long lain = ++times;
+        journal.saving(c, lain, true);
+        journal.sure();
+        k.lain = lain;
+        drive.replace(things(c), things(k));
+        journal.unsaved.saved(c, lain, true);
     }
 
     void stop() { for (var c : chunks.entrySet()) if (c.getValue().here) save(c.getKey()); audit(); journal.record(); journal.close(); }
@@ -181,14 +213,22 @@ final class Game implements Writer.Game {
 
     // ---- the writer's side ----
 
-    @Override public boolean loaded(long c) { Chunk k = chunks.get(c); return k != null && k.here; }
-    @Override public boolean keeps(long deed, long at) { return scene.keeps(at); }
+    /** All changes are told here. */
+    private final Set<Long> told = new HashSet<>();
+    @Override public boolean loaded(long c) {
+        Chunk k = chunks.get(c);
+        if (k == null || !k.here) return false;
+        // which copy of what lies about is the one on the disk has to be known before anything of ours drops there
+        if (told.add(c)) hear(new Line.Saving(c, k.lain, true));
+        return true;
+    }
+    @Override public boolean keeps(long deed, long at, boolean lays) { Laws.Ask a = new Laws.Ask(deed, at, lays); return scene.keeps(at) || voice != null && engine.answer(a) == null && voice.keeps(a); }
     @Override public long saved(long c) { return chunks.get(c).saved; }
     @Override public Held at(long at) { Chunk k = chunks.get(At.chunk(at)); return k == null ? Held.NOTHING : held(k.of[in(at)]); }
     @Override public void set(long at, Held v) { chunks.get(At.chunk(at)).of[in(at)] = value(v); }
-    @Override public void bits(long at, Held v) { if (v.holds() != null) spilt.add(value(v)); }
-    /** What was in things that broke to bits. */
-    private final List<Long> spilt = new ArrayList<>();
+    @Override public void bits(long at, Held v) { if (v.holds() != null) chunks.get(At.chunk(at)).items.add(inside(v)); }
+    /** What was in a thing that broke to bits: it weighs nothing, as it is no block. */
+    private static long inside(Held v) { return value(v) & ~0xFFFFL; }
     @Override public void item(long at, Held v) { chunks.get(At.chunk(at)).items.add(value(v)); }
 
     // ---- falls flown by the game ----
@@ -277,7 +317,6 @@ final class Game implements Writer.Game {
         int[] n = new int[scene.chests + 1];
         for (Chunk c : chunks.values()) { for (long v : c.of) if (v >> 16 > 0) n[(int) (v >> 16)]++; for (long v : c.items) if (v >> 16 > 0) n[(int) (v >> 16)]++; }
         for (long v : pockets) if (v >> 16 > 0) n[(int) (v >> 16)]++;
-        for (long v : spilt) if (v >> 16 > 0) n[(int) (v >> 16)]++;
         int lost = 0, twice = 0;
         for (int k = 1; k < n.length; k++) { if (n[k] == 0) lost++; if (n[k] > 1) twice++; }
         return new int[]{lost, twice};

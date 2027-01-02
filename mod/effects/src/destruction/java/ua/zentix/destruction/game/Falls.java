@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -28,6 +29,7 @@ import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorldRules;
+import ua.zentix.destruction.api.Flown;
 import ua.zentix.destruction.api.Gust;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.law.Bearing;
@@ -230,8 +232,29 @@ public final class Falls {
         at(level, at, cause).weakened(at.getX(), at.getY(), at.getZ(), left, bears);
     }
 
+    /** Blocks that their owner has taken out of the world fly until they rest. */
+    public void fly(ServerLevel level, Cause cause, List<Flown.Body> bodies, Flown owner) {
+        Map<Wreck, List<Flown.Body>> by = new LinkedHashMap<>();
+        for (Flown.Body b : bodies) {
+            Wreck of = null;
+            for (Wreck w : all) if (w.takes(level, b.from(), owner)) {
+                of = w;
+                break;
+            }
+            by.computeIfAbsent(of != null ? of : begin(level, b.from(), cause, owner), k -> new ArrayList<>()).add(b);
+        }
+        by.forEach((w, l) -> {
+            w.places.add(l.getFirst().from());
+            w.fly(l);
+        });
+    }
+
     private Wreck begin(ServerLevel level, BlockPos at, Cause cause) {
-        Wreck w = new Wreck(this, ++ids, level, at.immutable(), cause);
+        return begin(level, at, cause, null);
+    }
+
+    private Wreck begin(ServerLevel level, BlockPos at, Cause cause, @Nullable Flown owner) {
+        Wreck w = new Wreck(this, ++ids, level, at.immutable(), cause, owner);
         all.add(w);
         if (Trace.on()) Trace.write("fall", Vec3.atCenterOf(at), w.id, all.size(), "its number, falls under way: %s", cause.brief(level));
         return w;

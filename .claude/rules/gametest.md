@@ -161,7 +161,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   (`Warheads.detonate` with a weapon entity, axis from the spec impact angle; the bomb dropped by a B-2) over seven
   surfaces against sourced laws and data spread; `grep SURFACEBENCH` in the log; each row prints once. Sub-block
   craters (Lancet, Grad) sum grid strikes with 2σ of random whole-block addition (`lawBlocks`); slabs over void follow
-  `BreachModel` (table B-3). Fixed seeds and `blast_crater_seed`: see `warhead.md`.
+  the library's `Cut` (table B-3). Fixed seeds and `blast_crater_seed`: see `warhead.md`.
 - Strike completion is `StrikeWorld.idle()`, not empty `impacts()`: the strike holds its ground until all that fell near it lies.
 - Position hashes move with the platform.
   `WorldNoise` patches span 12+ blocks: compare zones several patches wide (`scorchFadesOutwardInPatches`).

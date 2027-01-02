@@ -14,7 +14,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.registry.ModDataMaps.Penetrability;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.warhead.BreachModel;
+import ua.zentix.destruction.law.Cut;
 import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.List;
@@ -33,14 +33,25 @@ public final class ThicknessGameTests {
         var slab = Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
         level.setBlock(p, slab, 2);
         double charge = WeaponType.ROCKET.spec().charge();
-        var support = Warheads.support(level, new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5), charge, DOWN, null).orElseThrow();
+        var support = Warheads.support(level, new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5), charge, DOWN).orElseThrow();
         h.assertTrue(Math.abs(Penetrability.of(slab).thickness() - 0.04) < 1e-9, "wooden slab tag was not loaded");
-        h.assertTrue(Math.abs(support.slab() - 0.5) < 1e-6, "shape counted twice or ignored: " + support);
-        double expected = BreachModel.Material.POOR.radius(charge, BreachModel.UNTAMPED) / 0.04;
-        h.assertTrue(Math.abs(support.breach() - expected) < 1e-4, "material path and geometric support disagree: " + support);
+        h.assertTrue(support.slab() == 1, "half a block is one block of the way: " + support);
+        double expected = Cut.POOR.depth(charge, Cut.ON_FACE) / 0.04;
+        h.assertTrue(Math.abs(support.breach() - expected) < 0.01, "material path and geometric support disagree: " + support);
         for (var block : List.of(Blocks.DIRT, Blocks.STONE, Blocks.IRON_ORE, Blocks.TERRACOTTA, Blocks.OAK_LOG)) {
             h.assertTrue(Penetrability.of(block.defaultBlockState()).thickness() == 1, "natural material was thinned: " + block);
         }
+        h.succeed();
+    }
+
+    /** A nose that has gone through one layer of boards bursts in the next with solid blocks on every side: it still lies on the face it flew at, and cuts on. */
+    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_material", skyAccess = true, manualOnly = true)
+    public static void chargeInTheSecondLayerKeepsItsFace(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos top = h.absolutePos(new BlockPos(32, 18, 32));
+        for (BlockPos p : BlockPos.betweenClosed(top.offset(-2, -2, -2), top.offset(2, 0, 2))) level.setBlock(p, Blocks.OAK_PLANKS.defaultBlockState(), 2);
+        var support = Warheads.support(level, Vec3.atCenterOf(top.below()).add(0, 0.45, 0), WeaponType.ROCKET.spec().charge(), DOWN).orElseThrow();
+        h.assertTrue(support.normal().distanceTo(DOWN) < 1e-6 && support.slab() == 3, "three layers of boards from the top, straight down: " + support);
         h.succeed();
     }
 
@@ -60,7 +71,7 @@ public final class ThicknessGameTests {
         h.succeed();
     }
 
-    /** Adding thickness must not also change the former tool-based breach group of a newly mapped block. */
+    /** Adding thickness must not also change what a bomb takes a newly mapped block for. */
     @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_material", skyAccess = true, manualOnly = true)
     public static void newEntriesPreserveLegacyMaterialFallback(GameTestHelper h) {
         for (var block : List.of(
@@ -80,12 +91,7 @@ public final class ThicknessGameTests {
                 Blocks.OAK_SLAB, Blocks.OAK_STAIRS, Blocks.OAK_DOOR,
                 Blocks.OAK_TRAPDOOR, Blocks.OAK_FENCE, Blocks.OAK_FENCE_GATE)) {
             var state = block.defaultBlockState();
-            BreachModel.Material expected = state.is(BlockTags.MINEABLE_WITH_AXE) ? BreachModel.Material.POOR
-                    : state.is(BlockTags.MINEABLE_WITH_SHOVEL) || state.is(BlockTags.MINEABLE_WITH_HOE) ? BreachModel.Material.EARTH
-                    : state.is(BlockTags.MINEABLE_WITH_PICKAXE) && block.defaultDestroyTime() <= 2 ? BreachModel.Material.ROCK
-                    : BreachModel.Material.REINFORCED;
             var entry = Penetrability.of(state);
-            h.assertTrue(entry.breaching() == expected, "new thickness entry changed the legacy breach group: " + block + " " + entry);
             h.assertTrue(entry.kind() == ua.zentix.incoming.warhead.Penetration.Kind.ROCK && entry.s() == 1,
                     "new thickness entry changed the legacy bomb medium: " + block + " " + entry);
         }

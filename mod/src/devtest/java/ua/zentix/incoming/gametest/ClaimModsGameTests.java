@@ -35,6 +35,7 @@ import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.StrikeWiring;
 import ua.zentix.incoming.warhead.Warheads;
+import ua.zentix.world.WorldLaws;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -42,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 
 /**
@@ -67,6 +69,7 @@ public final class ClaimModsGameTests {
         add(out, "missile", 20000, h -> ground(h, ClaimModsGameTests::missile));
         add(out, "fire", 20000, h -> ground(h, ClaimModsGameTests::fire));
         if (ModList.get().isLoaded("zentix_explosions")) add(out, "tnt", 20000, h -> ground(h, ClaimModsGameTests::tnt));
+        if (WorldLaws.ON) add(out, "engine", 20000, h -> ground(h, ClaimModsGameTests::engine));
         // at the pace of the game: a minute
         add(out, "nuke", 1200, ClaimModsGameTests::nuke);
         return out;
@@ -88,6 +91,13 @@ public final class ClaimModsGameTests {
             Warheads.detonate(h.getLevel(), WeaponType.MISSILE, Vec3.atBottomCenterOf(h.absolutePos(at)), body, null, RoundRef.of(UUID.randomUUID(), 0, "claimmods"));
         }
         return "missile";
+    }
+
+    /** The engine of consequences: its own way to ask and to write, its pieces that come down on the other side of the edge. */
+    private static String engine(GameTestHelper h, int edge, List<Entity> busy) {
+        for (BlockPos at : List.of(new BlockPos(edge - 2, 12, 20), new BlockPos(edge + 1, 12, 40)))
+            WorldLaws.burst(h.getLevel(), h.absolutePos(at), "tnt", 200, StrikeWiring.cause(StrikeRules.ALL, null, ua.zentix.incoming.registry.ModEntities.CRUISE_MISSILE.get()), 1);
+        return "engine";
     }
 
     private static String tnt(GameTestHelper h, int edge, List<Entity> busy) {
@@ -127,6 +137,11 @@ public final class ClaimModsGameTests {
         String what = harm.on(h, edge, busy);
         long start = level.getGameTime();
         h.startSequence().thenWaitUntil(() -> {
+            if (WorldLaws.goes(level)) {
+                // it works beside the ticks, which go by here as fast as they can
+                LockSupport.parkNanos(5_000_000);
+                h.fail("the engine is at work");
+            }
             h.assertTrue(level.getGameTime() > start + 40 && busy.stream().allMatch(Entity::isRemoved) && StrikeWorld.get(level).idle(), "still going off");
             h.assertTrue(was.keySet().stream().noneMatch(p -> Fires.burns(level, h.absolutePos(p))), "still burning");
         }).thenIdle(40).thenExecute(() -> {

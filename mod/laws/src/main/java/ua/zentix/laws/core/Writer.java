@@ -8,8 +8,10 @@ public final class Writer {
     /** The game's side of it. A value is a block with all it holds. */
     public interface Game {
         boolean loaded(long chunk);
-        /** Whether a guard keeps that block now, for one of these deeds. */
-        boolean keeps(long deed, long at);
+        /** What comes next, in order, as far as there is time: to ask the guards about many at once. */
+        default void next(List<Write> due) {}
+        /** Whether a guard keeps that block now from the deed, or keeps it from laying something there. */
+        boolean keeps(long deed, long at, boolean lays);
         /** The time of the chunk's last save. */
         long saved(long chunk);
         /** What stands there. */
@@ -18,6 +20,8 @@ public final class Writer {
         void item(long at, Held value);
         /** It broke to bits there: what a block leaves then, and all that was in it. */
         void bits(long at, Held value);
+        /** That is done now, as it was meant; {@code value}: the block it was done with. Nothing may be written from here. */
+        default void did(Write w, Held value) {}
     }
 
     private Writer() {}
@@ -28,13 +32,15 @@ public final class Writer {
         Engine e = j.engine;
         Set<Long> held = new HashSet<>();
         List<Line.Wrote> done = new ArrayList<>();
-        for (Write w : e.due()) {
+        List<Write> due = e.due();
+        g.next(due);
+        for (Write w : due) {
             if (!time.getAsBoolean()) break;
             boolean lays = w.what() == Write.What.LAY || w.what() == Write.What.DROP || w.what() == Write.What.BITS, block = w.what() != Write.What.DROP && w.what() != Write.What.BITS;
             // a piece is laid down only after it was taken, and what comes later to that block only after that
             if (!g.loaded(At.chunk(w.at())) || held.contains(w.at()) || lays && e.has(w) == Due.Has.WAITS) { held.add(w.at()); continue; }
             Held value = lays ? e.has(w) == Due.Has.HAND ? e.hand(w.piece()) : Held.NOTHING : g.at(w.at());
-            Write.How how = lays && e.has(w) == Due.Has.LOST ? Write.How.EMPTY : !block ? Write.How.DONE : e.gameChanged(w) ? Write.How.GONE : g.keeps(w.deed(), w.at()) ? Write.How.KEPT : Write.How.DONE;
+            Write.How how = lays && e.has(w) == Due.Has.LOST ? Write.How.EMPTY : !block ? Write.How.DONE : e.gameChanged(w) ? Write.How.GONE : e.foundSince(w) || g.keeps(w.deed(), w.at(), lays) ? Write.How.KEPT : Write.How.DONE;
             // something else stands there and nobody said so: land the game has made since, or a mod that writes past the game. It is a change of the game's like any other, and told now
             if (how == Write.How.DONE && block) {
                 Held there = lays ? g.at(w.at()) : value;
@@ -47,6 +53,7 @@ public final class Writer {
             if (how == Write.How.DONE && block) g.set(w.at(), lays ? value : Held.NOTHING);
             else if (how == Write.How.DONE && w.what() == Write.What.BITS) g.bits(w.at(), value);
             else if (lays && how != Write.How.EMPTY) g.item(w.at(), value);
+            if (how == Write.How.DONE) g.did(w, value);
         }
         return done;
     }

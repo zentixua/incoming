@@ -58,11 +58,11 @@ final class Mails {
         public void write(DataOutput o) throws IOException { o.writeByte(3); f.write(o); o.writeLong(place); o.writeLong(hit); o.writeByte(face); }
     }
     enum How { /** as a block, or beside or as an item if it cannot */ LIES, /** as an item */ ITEM, /** in bits */ BITS }
-    /** A piece that was flown outside has come to its end there. */
-    record Landed(Loose piece, long place, How how) implements Mail {
+    /** A piece that was flown outside has come to its end there. {@code as}: the block it is now: turned, or what is left of it. */
+    record Landed(Loose piece, long place, How how, int as) implements Mail {
         public long deed() { return piece.deed(); }
         public long[] chunks() { return in(place); }
-        public void write(DataOutput o) throws IOException { o.writeByte(8); piece.write(o); o.writeLong(place); o.writeByte(how.ordinal()); }
+        public void write(DataOutput o) throws IOException { o.writeByte(8); piece.write(o); o.writeLong(place); o.writeByte(how.ordinal()); o.writeInt(as); }
     }
     /** What is flown outside has struck that face, Pa and N·s, with that speed, blocks a tick. */
     record Knock(long deed, long at, byte face, double peak, double push, double speed) implements Mail {
@@ -73,6 +73,28 @@ final class Mails {
     record Bored(long deed, long[] at) implements Mail {
         public long[] chunks() { return Mails.chunks(at); }
         public void write(DataOutput o) throws IOException { o.writeByte(10); o.writeLong(deed); Bytes.longs(o, at); }
+    }
+    /** So much push, N·s, on all that stands in a ball, shared by the faces that are turned to it; with no radius, on the block its middle is in. */
+    record Shove(long deed, double x, double y, double z, double r, double px, double py, double pz) implements Mail {
+        public long[] chunks() {
+            int a = (int) Math.floor(x - r) >> 4, b = (int) Math.floor(x + r) >> 4, c = (int) Math.floor(z - r) >> 4, d = (int) Math.floor(z + r) >> 4, n = 0;
+            long[] l = new long[(b - a + 1) * (d - c + 1)];
+            for (int i = a; i <= b; i++) for (int k = c; k <= d; k++) l[n++] = At.chunk(i, k);
+            Arrays.sort(l);
+            return l;
+        }
+        public void write(DataOutput o) throws IOException { o.writeByte(11); o.writeLong(deed); for (double v : new double[]{x, y, z, r, px, py, pz}) o.writeDouble(v); }
+    }
+    /** Somebody has changed blocks in this box himself, in this very tick: what hung on those that are gone is judged in his name. Both corners are in it. */
+    record Touched(long deed, long from, long to) implements Mail {
+        public long[] chunks() {
+            int n = 0, a = At.x(from) >> 4, b = At.x(to) >> 4, c = At.z(from) >> 4, d = At.z(to) >> 4;
+            long[] l = new long[(b - a + 1) * (d - c + 1)];
+            for (int i = a; i <= b; i++) for (int k = c; k <= d; k++) l[n++] = At.chunk(i, k);
+            Arrays.sort(l);
+            return l;
+        }
+        public void write(DataOutput o) throws IOException { o.writeByte(12); o.writeLong(deed); o.writeLong(from); o.writeLong(to); }
     }
     /** What lies there since the tick before: does it still lie on something? */
     record Rest(long deed, long at) implements Mail {
@@ -95,8 +117,10 @@ final class Mails {
             case 0 -> new Burst(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readBoolean());
             case 1 -> Blow.read(i);
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
+            case 12 -> new Touched(i.readLong(), i.readLong(), i.readLong());
+            case 11 -> new Shove(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
             case 10 -> new Bored(i.readLong(), Bytes.longs(i));
-            case 8 -> new Landed(Loose.read(i), i.readLong(), How.values()[i.readByte()]);
+            case 8 -> new Landed(Loose.read(i), i.readLong(), How.values()[i.readByte()], i.readInt());
             case 9 -> new Knock(i.readLong(), i.readLong(), i.readByte(), i.readDouble(), i.readDouble(), i.readDouble());
             case 2 -> new Fly(i.readLong(), Piece.read(i), i.readInt(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readBoolean());
             case 3 -> new Lies((Fly) mail(i), i.readLong(), i.readLong(), i.readByte());

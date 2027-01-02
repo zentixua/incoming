@@ -1,0 +1,594 @@
+package ua.zentix.world;
+
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
+import java.util.function.LongFunction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.TickTask;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.storage.EntityStorage;
+import net.minecraft.world.level.chunk.storage.SimpleRegionStorage;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Cores;
+import ua.zentix.laws.core.At;
+import ua.zentix.laws.core.Engine;
+import ua.zentix.laws.core.Held;
+import ua.zentix.laws.core.Journal;
+import ua.zentix.laws.core.Laws;
+import ua.zentix.laws.core.Line;
+import ua.zentix.laws.core.Loose;
+import ua.zentix.laws.core.Unsaved;
+import ua.zentix.laws.core.View;
+import ua.zentix.laws.core.Write;
+import ua.zentix.laws.core.Writer;
+import ua.zentix.laws.run.Run;
+import ua.zentix.laws.said.Voice;
+
+/**
+ * The engine in one world. It tells it what the game and the players change, hands it land, asks claims for it and does what it has worked out; the engine itself works on threads of its own and never
+ * sees the world. With nothing under way it does nothing at all. Server thread, but where a method says otherwise.
+ */
+final class LevelLaws implements Keeper {
+    /** Threads for the laws of all worlds: as many as today's laws of blasts and falls have. */
+    private static final ThreadPoolExecutor WORKERS = Cores.pool("Zentix laws", Cores.laws(), Cores.Order.NOW);
+
+    final ServerLevel level;
+    final Names names;
+    private final Deeds deeds;
+    private final Substances substances;
+    private final Shelf shelf;
+    final Journal journal;
+    final Engine engine;
+    final Hand hand;
+    /** Who answers mods here. */
+    final Voice voice;
+    /** Said on other threads, and heard before the tick is over. */
+    private final ConcurrentLinkedQueue<Runnable> said = new ConcurrentLinkedQueue<>();
+    private final Away away;
+    /** Which copy of a chunk is on the disk ({@link Stamp}), and of those whose newer copy is still on its way there, which that is. Of chunks in memory. */
+    private final Map<Long, Long> onDisk = new ConcurrentHashMap<>(), onWay = new ConcurrentHashMap<>();
+    /** What lies about in the chunks. */
+    final Things things = new Things(this);
+    /** What stood at each place before this tick first changed it. Told to the engine when the tick closes, or before anything is asked that must have it. */
+    private final Map<BlockPos, BlockState> changes = new LinkedHashMap<>();
+    /** At rest: what this very tick has changed, for who says in the same tick that it was he ({@link ua.zentix.laws.v1.Laws#touched}). */
+    private final LongArrayList lately = new LongArrayList();
+    private final List<BlockState> latelyWas = new ArrayList<>();
+    /** Chunks in memory, by the game's number; and those the engine was told of, by its own. */
+    private final LongOpenHashSet loaded = new LongOpenHashSet();
+    private final Set<Long> present = new HashSet<>();
+    private final Set<Long> reading = new HashSet<>();
+    /** Chunks in memory the laws wait for, whose save is still on its way to the disk. */
+    private final Set<Long> waits = ConcurrentHashMap.newKeySet();
+    private final ConcurrentLinkedQueue<Away.Read> read = new ConcurrentLinkedQueue<>();
+    private final AtomicInteger working = new AtomicInteger();
+    private final AtomicLong faults = new AtomicLong();
+    private final AtomicBoolean called = new AtomicBoolean();
+    /** Since the world was opened. */
+    private int ticks;
+    /** Ticks after a start in which land that players or tickets hold is in memory again: ten seconds, a guess. */
+    private static final int COMES_BACK = 200;
+    /** Something is under way: else no change is worth a look. */
+    private boolean goes;
+    /** Land that is not in memory and has something to be written to it. With nothing else under way the engine rests until some of it is there. */
+    private Set<Long> owed = Set.of();
+    /** At rest: land where what was laid lies loose yet. What changes there is told when something begins, or when the world is saved. */
+    private Set<Long> rubble = Set.of();
+    /** Chunks that came from a save nobody here knows. */
+    private final Set<Long> strange = ConcurrentHashMap.newKeySet();
+    /** Land that was found changed since the world was opened. */
+    private final Set<Long> found = new HashSet<>();
+    /** The last tick before the world was opened. */
+    private final long opened;
+    /** Gone out of memory in this tick. */
+    private final List<ChunkPos> left = new ArrayList<>();
+    private volatile boolean closed;
+    /** For the measurement: nanoseconds of the world's thread, by what they went to. */
+    final long[] took = new long[Took.values().length];
+
+    /** Changes told. */
+    long told;
+
+    enum Took { LAND, CHANGES, CLAIMS, TICK, SAVING, RECORD }
+
+    private void took(Took what, long since) {
+        took[what.ordinal()] += System.nanoTime() - since;
+    }
+
+    static Path folder(ServerLevel level) {
+        return DimensionType.getStorageFolder(level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT)).resolve("data").resolve("zentix_laws");
+    }
+
+    LevelLaws(ServerLevel level, BiFunction<Names, Substances, Run> laws) {
+        this.level = level;
+        Path folder = folder(level);
+        names = new Names(folder.resolve("blocks"), level.getServer().getFixerUpper());
+        deeds = new Deeds(folder.resolve("deeds"));
+        substances = new Substances(folder.resolve("substances"));
+        shelf = new Shelf(folder, names, deeds, substances);
+        Run of = laws.apply(names, substances);
+        engine = new Engine(of);
+        journal = new Journal(shelf, of, engine);
+        deeds.keep(engine.deeds());
+        opened = engine.world();
+        voice = new Voice(new Spoken(this, deeds), engine, of.facts, deeds.said());
+        hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L), this);
+        away = new Away(level, names, WORKERS, this::read);
+        rests();
+        if (goes || !owed.isEmpty()) Base.LOG.info("The laws go on in {} at tick {}: {} chunks were being worked on when the world closed", level.dimension().location(), engine.world(), journal.unsaved.chunks().size());
+    }
+
+    /** Whether there is anything to do in this world as it is now. */
+    private void rests() {
+        boolean went = goes;
+        owed = engine.still() ? engine.owed() : Set.of();
+        goes = !engine.still() || owed.stream().anyMatch(hand::near);
+        if (went && !goes) journal.hear(new Line.Rests());
+        rubble = goes ? Set.of() : engine.rubble();
+    }
+
+    /** At once on the world's thread, else before its tick is over. Any thread. */
+    void soon(Runnable r) {
+        if (level.getServer().isSameThread()) r.run();
+        else said.add(r);
+    }
+
+    ua.zentix.laws.v1.Cause speaks(Cause cause) {
+        return deeds.speaks(cause);
+    }
+
+    /** A line of the language. */
+    void hear(Line l) {
+        if (!goes) {
+            begins();
+            for (int k = 0; k < latelyWas.size(); k++) changes.putIfAbsent(BlockPos.of(lately.getLong(k)), latelyWas.get(k));
+        }
+        tell();
+        journal.hear(l);
+    }
+
+    /** Whether a mod's guard keeps this from the deed and has not been asked when it was worked out: then this land was not in memory. */
+    boolean kept(Laws.Ask a) {
+        return engine.answer(a) == null && voice.keeps(a);
+    }
+
+    /** Something is given, to come in so many ticks; nothing follows within this call. */
+    void give(Cause cause, long in, LongFunction<Laws.Mail> gift) {
+        if (!goes) begins();
+        tell();
+        journal.hear(new Line.Give(in, gift.apply(deeds.of(cause))));
+    }
+
+    /** Which chunks are in memory has to be known for the tick in which something comes to them: while nothing went on nobody told. */
+    private void begins() {
+        hand.forget();
+        things.forget();
+        goes = true;
+        journal.hear(new Line.Rests());
+        Set<Long> now = new HashSet<>();
+        for (long n : loaded) now.add(At.chunk(ChunkPos.getX(n), ChunkPos.getZ(n)));
+        for (long n : present) if (!now.contains(n)) journal.hear(new Line.Present(n, false));
+        for (long n : now) present(n);
+        present.clear();
+        present.addAll(now);
+    }
+
+    /** It is there, and these saves of it are the game's with us: the one on the disk, and the one on its way there. */
+    private void present(long n) {
+        journal.hear(new Line.Present(n, true, onDisk.getOrDefault(n, 0L)));
+        Long next = onWay.get(n);
+        if (next != null) journal.hear(new Line.Present(n, true, next));
+    }
+
+    // ---- what the world tells ----
+
+    /** Every change of a block of this world comes here, thousands in a tick. */
+    void became(BlockPos at, BlockState was) {
+        // at the edge of what is in memory a mod may reach over into land that waits for the rest of it
+        if (!goes && !(owed.isEmpty() && rubble.isEmpty())) {
+            long n = At.chunk(at.getX() >> 4, at.getZ() >> 4);
+            if (owed.contains(n)) begins();
+            else if (rubble.contains(n)) changes.putIfAbsent(at.immutable(), was);
+        }
+        if (!goes) {
+            lately.add(at.asLong());
+            latelyWas.add(was);
+        }
+        // a hand's own write is told by the writer; what follows from it beside that place is the game's
+        if (goes && !hand.own(at)) changes.putIfAbsent(at.immutable(), was);
+    }
+
+    /** All changes up to now, each place once: what stood there before the tick, and what stands there now with all it keeps. */
+    private void tell() {
+        if (changes.isEmpty()) return;
+        long began = System.nanoTime();
+        Map<BlockPos, BlockState> all = new LinkedHashMap<>(changes);
+        changes.clear();
+        told += all.size();
+        all.forEach((p, was) -> {
+            if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) return;
+            long at = At.of(p.getX(), p.getY(), p.getZ());
+            int before = names.of(was);
+            Held now = hand.at(at);
+            // put back within the tick: nobody could have met it. But what was built where the same block lay as rubble is no rubble, and at rest that may have taken a player a while
+            if (before == now.code() && now.holds() == null && !engine.loose(at, before, engine.world() + 1)) return;
+            journal.hear(new Line.Set(at, before, now, onDisk.getOrDefault(At.chunk(at), 0L)));
+        });
+        took(Took.CHANGES, began);
+    }
+
+    /** What changed on rubble while nothing was under way. A tick of its own, or it would be remembered until the next event. */
+    private void rested() {
+        if (goes || changes.isEmpty()) return;
+        tell();
+        journal.tick();
+    }
+
+    /** What was said ahead in that name and has not come does not come; said again it has moved. */
+    void off(Cause cause) {
+        if (goes) journal.hear(new Line.Off(deeds.of(cause)));
+    }
+
+    static long chunk(ChunkPos p) {
+        return At.chunk(p.x, p.z);
+    }
+
+    void loaded(LevelChunk c) {
+        long n = chunk(c.getPos());
+        // what was brought forward is newer than its save
+        if (journal.unsaved.concerns(n)) c.setUnsaved(true);
+        loaded.add(c.getPos().toLong());
+        // one the game has just made has no save
+        onDisk.putIfAbsent(n, 0L);
+        if (!goes && pays(c.getPos())) begins();
+        if (goes && present.add(n)) present(n);
+        if (strange.remove(n)) meets(c, n);
+    }
+
+    /** With this chunk there, something owed near it can be written. */
+    private boolean pays(ChunkPos at) {
+        if (!owed.isEmpty()) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (owed.contains(At.chunk(at.x + x, at.z + z)) && hand.near(At.chunk(at.x + x, at.z + z))) return true;
+        return false;
+    }
+
+    void unloaded(LevelChunk c) {
+        long n = chunk(c.getPos());
+        loaded.remove(c.getPos().toLong());
+        rested();
+        if (goes) {
+            tell();
+            if (present.remove(n)) journal.hear(new Line.Present(n, false));
+        }
+        // the game saves it after this
+        left.add(c.getPos());
+        things.unloaded(n);
+    }
+
+    private void found(long n, long saved) {
+        found.add(n);
+        journal.hear(new Line.Found(n, saved, opened));
+    }
+
+    /** Whether what had been taken out of that land may be told of: null, as long as it is not in memory and nobody knows. */
+    @Nullable Boolean ours(long n) {
+        if (found.contains(n)) return false;
+        return loaded.contains(ChunkPos.asLong(At.cx(n), At.cz(n))) ? true : null;
+    }
+
+    /**
+     * The world was played without the engine, or a copy from elsewhere was put in the place of this land: it counts as it is found. Each block that is not what should stand there has been changed by the game, and what
+     * was still to be done to it is not done. What had been taken out of it and is not laid down yet is given up: it may stand there again, or somebody has it.
+     */
+    private void meets(LevelChunk c, long n) {
+        View should = engine.stands(n);
+        // as the land is now, in one moment with what is told of it
+        found(n, onDisk.getOrDefault(n, 0L));
+        int others = 0;
+        if (should != null) {
+            Land is = Land.of(names, c);
+            int x = c.getPos().getMinBlockX(), z = c.getPos().getMinBlockZ();
+            for (int s = is.low(); s < is.high(); s++) {
+                if (is.empty(s) && should.empty(s)) continue;
+                for (int i = 0; i < 4096; i++) {
+                    int y = (s << 4) + (i >> 8), was = should.at(i & 15, y, i >> 4 & 15);
+                    if (was == (is.empty(s) ? 0 : is.at(i & 15, y, i >> 4 & 15))) continue;
+                    long at = At.of(x + (i & 15), y, z + (i >> 4 & 15));
+                    journal.hear(new Line.Set(at, was, hand.at(at), onDisk.getOrDefault(n, 0L)));
+                    others++;
+                }
+            }
+        }
+        if (others > 0) Base.LOG.warn("Chunk {} {} was changed while the engine was away: it stays as it is, {} blocks are not what was left there", c.getPos().x, c.getPos().z, others);
+    }
+
+    /** A chunk was read to come into memory. Any thread. */
+    void comes(ChunkPos at, CompoundTag saved) {
+        onDisk.put(chunk(at), Stamp.of(saved));
+    }
+
+    /** The game has made this copy of the chunk and will write it: all that is in it has to be told first. */
+    void saving(ChunkPos at, CompoundTag copy) {
+        if (closed) return;
+        away.saved(at);
+        long n = chunk(at);
+        tell();
+        long stamp, began = System.nanoTime();
+        if (goes || journal.unsaved.concerns(n)) {
+            // until this one is written the older one is there, and a cut may leave it so
+            if (!journal.unsaved.concerns(n)) journal.saving(n, onDisk.getOrDefault(n, 0L), false);
+            stamp = Stamp.mark(copy);
+            journal.saving(n, stamp, false);
+        } else stamp = Stamp.of(copy);
+        onWay.put(n, stamp);
+        took(Took.SAVING, began);
+    }
+
+    @Override
+    public void writing(ChunkPos at, CompoundTag chunk) {
+        if (!closed && Stamp.of(chunk) > 0) journal.sure();
+    }
+
+    @Override
+    public void written(ChunkPos at, CompoundTag chunk) {
+        long n = chunk(at), stamp = Stamp.of(chunk);
+        onDisk.replace(n, stamp);
+        // somebody may wait for this very one
+        if (onWay.remove(n, stamp) && waits.contains(n)) call();
+    }
+
+    @Override
+    public CompoundTag read(CompoundTag saved) {
+        long n = At.chunk(saved.getInt("xPos"), saved.getInt("zPos"));
+        if (journal.unsaved.strange(n, Stamp.of(saved))) strange.add(n);
+        Unsaved.Forward f = journal.unsaved.forward(n, Stamp.of(saved));
+        if (f == null) return saved;
+        List<Put> puts = new ArrayList<>();
+        for (Unsaved.Op o : f.ops()) puts.add(new Put(At.x(o.at()), At.y(o.at()), At.z(o.at()), o.value().code(), Hand.tag(o.value().holds())));
+        return Forward.of(saved, names, f.whole() == null ? null : Whole.read(f.whole().bytes()), puts);
+    }
+
+    // ---- a tick ----
+
+    boolean goes() {
+        return goes;
+    }
+
+    boolean closed() {
+        return closed;
+    }
+
+    /** Where the game keeps what lies about. */
+    SimpleRegionStorage storage() {
+        return ((EntityStorage) level.entityManager.permanentStorage).simpleRegionStorage;
+    }
+
+    /** What is due, for as long as there is time. */
+    void write(BooleanSupplier time) {
+        Writer.write(journal, hand, time);
+        hand.wake();
+    }
+
+    /** The tick is over. */
+    void tick() {
+        ticks++;
+        for (ChunkPos p : left) if (!loaded.contains(p.toLong())) onDisk.remove(chunk(p));
+        left.clear();
+        things.again();
+        for (Runnable r; (r = said.poll()) != null; ) r.run();
+        if (goes || voice.waits()) voice.tick();
+        if (!latelyWas.isEmpty()) {
+            lately.clear();
+            latelyWas.clear();
+        }
+        if (!goes) return;
+        tell();
+        long began = System.nanoTime();
+        journal.tick();
+        kick();
+        took(Took.TICK, began);
+        flies();
+        rests();
+    }
+
+    /** In the air, and with who flies them. */
+    private final Map<Write.Piece, Loose> flown = new HashMap<>();
+    private final Flyer.Back back = new Flyer.Back() {
+        @Override
+        public void lies(Loose l, BlockPos at) {
+            back(l, Run.landed(l, At.of(at.getX(), at.getY(), at.getZ())));
+        }
+
+        @Override
+        public void bits(Loose l, BlockPos at) {
+            back(l, Run.shattered(l, At.of(at.getX(), at.getY(), at.getZ())));
+        }
+
+        @Override
+        public void knocks(Loose l, BlockPos at, Direction face, double peak, double push, double speed) {
+            // as the laws count faces: east, west, up, down, south, north
+            int k = 2 * (face.getAxis() == Direction.Axis.X ? 0 : face.getAxis() == Direction.Axis.Y ? 1 : 2) + (face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 0 : 1);
+            if (!closed) journal.hear(new Line.Give(0, Run.knock(l.deed(), At.of(at.getX(), at.getY(), at.getZ()), k, peak, push, speed)));
+        }
+    };
+
+    private void back(Loose l, Laws.Mail said) {
+        if (flown.remove(l.piece()) != null && !closed) journal.hear(new Line.Give(0, said));
+    }
+
+    /** What has left the world since the last tick goes to who flies it; after a start all that was in the air, from where it stood. */
+    private void flies() {
+        Flyer by = WorldLaws.flyer;
+        if (by == null) return;
+        Map<Long, List<Flyer.Body>> all = new LinkedHashMap<>();
+        for (Loose l : engine.aloft()) if (flown.putIfAbsent(l.piece(), l) == null)
+            all.computeIfAbsent(l.deed(), d -> new ArrayList<>()).add(new Flyer.Body(l, Hand.pos(l.piece().at()), names.state(l.code()), new Vec3(l.vx(), l.vy(), l.vz()).scale(20)));
+        all.forEach((deed, bodies) -> by.fly(level, deeds.cause(deed), bodies, back));
+    }
+
+    /** With the game's own saving: the record takes the place of the log. */
+    void saved() {
+        if (closed) return;
+        long began = System.nanoTime();
+        rested();
+        deeds.forget(engine.deeds(), engine.world());
+        Map<Long, Long> there = new HashMap<>(onDisk);
+        // what is written is sure only when the disk says so
+        things.saved();
+        level.getChunkSource().chunkMap.worker.synchronize(true).thenRun(() -> there.forEach((n, stamp) -> journal.unsaved.saved(n, stamp, false)));
+        if (goes || !journal.unsaved.chunks().isEmpty()) journal.record();
+        took(Took.RECORD, began);
+    }
+
+    /** Between two ticks, as what the laws wait for is what makes an event late: a millisecond, and again if the server still has time then. */
+    private void between() {
+        long until = System.nanoTime() + 1_000_000;
+        if (!serve(() -> System.nanoTime() < until)) call();
+    }
+
+    /**
+     * Land and answers the laws wait for; land for as long as there is time.
+     *
+     * @return false: there was more than time
+     */
+    boolean serve(BooleanSupplier time) {
+        called.set(false);
+        if (closed || !goes) return true;
+        for (Away.Read r; (r = read.poll()) != null; ) {
+            long n = chunk(r.at());
+            reading.remove(n);
+            // it has come into memory meanwhile, and may have changed there
+            if (level.getChunkSource().getChunkNow(r.at().x, r.at().z) != null) continue;
+            if (strange.remove(n)) found(n, r.stamp());
+            journal.hear(new Line.Land(n, r.stamp(), null, r.land()));
+        }
+        List<Long> wanted = engine.wanted();
+        if (!wanted.isEmpty()) tell();
+        long began = System.nanoTime();
+        boolean all = true;
+        for (long n : wanted) {
+            if (reading.contains(n)) continue;
+            if (!(all = time.getAsBoolean())) break;
+            hand(n);
+        }
+        took(Took.LAND, began);
+        List<Laws.Ask> asks = engine.asked();
+        began = System.nanoTime();
+        if (!asks.isEmpty()) answer(asks);
+        took(Took.CLAIMS, began);
+        kick();
+        return all;
+    }
+
+    void hand(long n) {
+        ChunkPos at = new ChunkPos(At.cx(n), At.cz(n));
+        LevelChunk now = level.getChunkSource().getChunkNow(at.x, at.z);
+        if (now == null) {
+            if (reading.add(n)) away.read(at).thenAccept(r -> {
+                read.add(r);
+                call();
+            });
+            return;
+        }
+        // two copies of it could be found after a cut, and only one can be told of: some milliseconds later there is one
+        waits.add(n);
+        if (onWay.containsKey(n)) return;
+        waits.remove(n);
+        Land land = Land.of(names, now);
+        Whole whole = null;
+        if (now.isUnsaved()) {
+            List<CompoundTag> holds = new ArrayList<>();
+            for (BlockPos p : now.getBlockEntitiesPos()) {
+                CompoundTag one = now.getBlockEntityNbtForSaving(p, level.registryAccess());
+                if (one != null) holds.add(one);
+            }
+            whole = new Whole(land, holds);
+        }
+        journal.hear(new Line.Land(n, onDisk.getOrDefault(n, 0L), whole, land));
+    }
+
+    private void answer(List<Laws.Ask> asks) {
+        Map<Long, Set<BlockPos>> by = new HashMap<>();
+        List<Laws.Ask> here = new ArrayList<>();
+        for (Laws.Ask a : asks) {
+            // a claim mod would load the chunk to answer: what is not in memory is worked as if it were allowed, and asked when it is written. After a start land that was there gets its time to come back
+            if (hand.near(At.chunk(a.at()))) {
+                here.add(a);
+                by.computeIfAbsent(a.deed(), d -> new LinkedHashSet<>()).add(Hand.pos(a.at()));
+            } else if (ticks > COMES_BACK) journal.hear(new Line.Answer(a.deed(), a.at(), a.lays(), voice.keeps(a)));
+        }
+        Map<Long, Set<BlockPos>> may = new HashMap<>();
+        by.forEach((deed, at) -> may.put(deed, new HashSet<>(hand.may(deed, List.copyOf(at)))));
+        for (Laws.Ask a : here) journal.hear(new Line.Answer(a.deed(), a.at(), a.lays(), !may.get(a.deed()).contains(Hand.pos(a.at())) || voice.keeps(a)));
+    }
+
+    // ---- workers ----
+
+    /** The world's thread is to look in when it has time. Any thread. */
+    void call() {
+        if (!closed && called.compareAndSet(false, true)) level.getServer().tell(new TickTask(level.getServer().getTickCount(), this::between));
+    }
+
+    /** Any thread. */
+    private void kick() {
+        if (closed || working.get() >= Cores.laws()) return;
+        working.incrementAndGet();
+        WORKERS.execute(() -> {
+            try {
+                while (!closed && engine.work()) {
+                    if (!engine.wanted().isEmpty() || !engine.asked().isEmpty()) call();
+                    // one answer may have let others go on
+                    kick();
+                }
+            } catch (RuntimeException | Error e) {
+                Base.LOG.error("The engine failed in {}", level.dimension().location(), e);
+            } finally {
+                // the engine goes on without what failed; whoever reads the log is to know of it
+                if (engine.faults > faults.get() && engine.faults > faults.getAndSet(engine.faults)) Base.LOG.error("A law failed in {} ({} times by now): what it was asked about goes no further", level.dimension().location(), engine.faults, engine.fault);
+                working.decrementAndGet();
+            }
+        });
+    }
+
+    /** The server has saved and closed its worlds: all that runs is kept whole and goes on at the next start. */
+    void close() {
+        rested();
+        closed = true;
+        journal.record();
+        journal.close();
+        try (names; deeds; substances; shelf) {
+            shelf.sure();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}
