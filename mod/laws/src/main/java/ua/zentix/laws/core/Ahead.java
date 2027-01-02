@@ -130,7 +130,7 @@ final class Ahead {
         @Override public boolean owns(Set<Long> own, Collection<Long> more) { own.addAll(more); return true; }
 
         void take(Step s) {
-            Engine.byChunk(s).forEach((c, m) -> then.put(c, page(c, s.tick).with(Page.ours(s.tick), m, of.laws)));
+            s.sets.forEach((c, m) -> then.put(c, page(c, s.tick).with(Page.ours(s.tick), m, of.laws)));
             for (Kept k : s.dropped) for (long c : k.chunks()) { List<Kept> n = new ArrayList<>(kept(c)); n.remove(k); kept.put(c, n); }
             for (Kept k : s.put) for (long c : k.chunks()) { List<Kept> n = new ArrayList<>(kept(c)); n.add(k); kept.put(c, n); }
         }

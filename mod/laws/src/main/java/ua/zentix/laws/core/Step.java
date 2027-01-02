@@ -15,7 +15,11 @@ public final class Step implements Sees {
     final Set<Long> own;
     private final Land of;
     private final Map<Long, View> seen = new java.util.concurrent.ConcurrentHashMap<>();
-    final Map<Long, Integer> sets = new TreeMap<>();
+    /** By chunk, and there by place ({@link At#in}). */
+    final Map<Long, Map<Integer, Integer>> sets = new HashMap<>();
+    private long setsOf;
+    private Map<Integer, Integer> sets(long at) { long c = At.chunk(at); if (last == null || c != setsOf) { setsOf = c; last = sets.computeIfAbsent(c, k -> new HashMap<>()); } return last; }
+    private Map<Integer, Integer> last;
     final List<Sent> sent = new ArrayList<>();
     final List<Write> writes = new ArrayList<>();
     final List<Kept> dropped = new ArrayList<>(), put = new ArrayList<>();
@@ -171,22 +175,22 @@ public final class Step implements Sees {
     public void move(long deed, Holder from, Holder to, int kind, long amount) { if (amount != 0) moved.add(new Moved(deed, from, to, kind, amount)); }
 
     /** A law that answers twice for one block fails here, before anything of it is in the account. */
-    private void once(long at) { if (sets.containsKey(at)) throw new IllegalStateException("answered twice: " + At.x(at) + " " + At.y(at) + " " + At.z(at) + " in tick " + tick); }
+    private void once(long at) { if (sets(at).containsKey(At.in(at))) throw new IllegalStateException("answered twice: " + At.x(at) + " " + At.y(at) + " " + At.z(at) + " in tick " + tick); }
 
     /** A block comes loose: it is a piece from now on. */
     public Write.Piece take(long deed, long at, long mg) {
         once(at);
         Write.Piece p = new Write.Piece(at, tick);
         writes.add(new Write(tick, at, Write.What.TAKE, p, deed, at(at), mg));
-        sets.put(at, 0);
+        sets(at).put(At.in(at), 0);
         return p;
     }
     /** A block is no more. */
-    public void clear(long deed, long at, long mg) { once(at); writes.add(new Write(tick, at, Write.What.CLEAR, new Write.Piece(at, tick), deed, at(at), mg)); sets.put(at, 0); }
+    public void clear(long deed, long at, long mg) { once(at); writes.add(new Write(tick, at, Write.What.CLEAR, new Write.Piece(at, tick), deed, at(at), mg)); sets(at).put(At.in(at), 0); }
     public void lay(long deed, long at, Write.Piece p, int code, long mg) {
         once(at);
         writes.add(new Write(tick, at, Write.What.LAY, p, deed, code, mg));
-        sets.put(at, code);
+        sets(at).put(At.in(at), code);
     }
     /** What was taken is flown outside from now on. */
     public void let(Loose l) { loosed.add(l); }

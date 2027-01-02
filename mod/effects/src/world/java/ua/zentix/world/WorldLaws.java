@@ -207,42 +207,42 @@ public final class WorldLaws {
 
         @Override
         public void work(MinecraftServer server, List<ServerLevel> levels, WorkClock clock) {
+            Units units = new Units(clock);
             for (ServerLevel level : levels) {
                 LevelLaws l = of(level);
                 if (l == null || !l.goes()) continue;
-                l.serve(each(clock, SERVE));
-                BooleanSupplier wake = each(clock, WAKE, SEEN);
-                l.write(writes(clock), n -> wake.getAsBoolean());
+                l.serve(() -> units.more(SERVE, 0));
+                // one block is a unit, and so are all those of a chunk that are put at once
+                l.write(n -> units.more(n > 1 ? WHOLE : WRITE, SEEN), n -> units.more(WAKE, SEEN));
             }
-        }
-
-        /** Asked before each unit, so the one before it is over. The last one's time is not told, which costs the estimate nothing. */
-        private static BooleanSupplier each(WorkClock clock, int kind) {
-            return each(clock, kind, 0);
+            units.over();
         }
 
         /** What is late is seen: it gets so much of the tick, ns, even from a server that has no time left. 6 ms put only ten ruins of a chunk in view a tick behind a nuclear wave, 12 twice that. */
         private static final long SEEN = 12_000_000;
 
-        private static BooleanSupplier each(WorkClock clock, int kind, long seen) {
-            return new BooleanSupplier() {
-                private boolean works;
-                private long began;
+        /** One after another, whatever their kind: whoever asks for the next has ended the one before. */
+        private static final class Units {
+            private final WorkClock clock;
+            private int kind = -1;
+            private long began;
 
-                @Override
-                public boolean getAsBoolean() {
-                    if (works) clock.end(began, kind);
-                    works = seen == 0 ? clock.canStart(kind) : clock.canStartVisible(kind, seen);
-                    began = clock.begin();
-                    return works;
-                }
-            };
-        }
+            Units(WorkClock clock) {
+                this.clock = clock;
+            }
 
-        /** The same: one block is a unit, and so are all those of a chunk that are put at once. */
-        private static Writer.Time writes(WorkClock clock) {
-            BooleanSupplier one = each(clock, WRITE, SEEN), whole = each(clock, WHOLE, SEEN);
-            return n -> (n > 1 ? whole : one).getAsBoolean();
+            boolean more(int of, long seen) {
+                over();
+                if (!(seen == 0 ? clock.canStart(of) : clock.canStartVisible(of, seen))) return false;
+                kind = of;
+                began = clock.begin();
+                return true;
+            }
+
+            void over() {
+                if (kind >= 0) clock.end(began, kind);
+                kind = -1;
+            }
         }
 
         /** After the last world: all that was told since the last tick is of one moment. */

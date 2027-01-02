@@ -28,7 +28,12 @@ final class Page {
             }
             return new Seen(x, z, s);
         }
-        Seen and(int in, int code, Laws laws) { return laws.bare(code) ? this : new Seen(x | 1 << (in & 15), z | 1 << (in >> 4 & 15), Math.max(stores, laws.store(code))); }
+        Seen and(Map<Integer, Integer> to, Laws laws) {
+            int x = this.x, z = this.z;
+            double s = stores;
+            for (var e : to.entrySet()) { int in = e.getKey(), code = e.getValue(); if (code == 0 || laws.bare(code)) continue; x |= 1 << (in & 15); z |= 1 << (in >> 4 & 15); s = Math.max(s, laws.store(code)); }
+            return x == this.x && z == this.z && s == stores ? this : new Seen(x, z, s);
+        }
         /** Blocks of open ground that whatever crosses this chunk has to cross: none if anything stands at its edge, for that may go on beside it. */
         int open() { return (x & 0x8001) != 0 || (z & 0x8001) != 0 ? 0 : 16 - Math.max(Integer.bitCount(x), Integer.bitCount(z)); }
     }
@@ -77,16 +82,18 @@ final class Page {
     /** All the changes of one moment at once: code by place. */
     Page with(long moment, Map<Integer, Integer> to, Laws laws) {
         int a = count(moment), b = count(moment + 1);
-        TreeMap<Integer, Integer> now = new TreeMap<>();
-        for (int k = a; k < b; k++) now.put(where[k], what[k]);
-        now.putAll(to);
-        Seen s = seen;
-        for (var e : to.entrySet()) s = s.and(e.getKey(), e.getValue(), laws);
-        int m = now.size(), n = when.length - (b - a) + m, k = a;
+        Map<Integer, Integer> now = to;
+        if (b > a) { now = new HashMap<>(); for (int k = a; k < b; k++) now.put(where[k], what[k]); now.putAll(to); }
+        Seen s = seen.and(to, laws);
+        int m = now.size(), n = when.length - (b - a) + m, k = a, i = 0;
+        // place and code in one number each, in order
+        long[] l = new long[m];
+        for (var e : now.entrySet()) l[i++] = (long) e.getKey() << 32 | e.getValue() & 0xFFFFFFFFL;
+        Arrays.sort(l);
         long[] w = new long[n];
         int[] p = new int[n], q = new int[n];
         System.arraycopy(when, 0, w, 0, a); System.arraycopy(where, 0, p, 0, a); System.arraycopy(what, 0, q, 0, a);
-        for (var e : now.entrySet()) { w[k] = moment; p[k] = e.getKey(); q[k++] = e.getValue(); }
+        for (long v : l) { w[k] = moment; p[k] = (int) (v >> 32); q[k++] = (int) v; }
         System.arraycopy(when, b, w, k, when.length - b); System.arraycopy(where, b, p, k, when.length - b); System.arraycopy(what, b, q, k, when.length - b);
         return new Page(base, s, oldWhere, oldWhat, past, w, p, q);
     }

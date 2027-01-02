@@ -304,7 +304,6 @@ public final class Engine implements Land {
     synchronized boolean hasWork() { return !fresh.isEmpty() || !line.isEmpty() || jobs.find() != null || stale && !mail.isEmpty() && mail.firstKey() <= world && worth(); }
     /** In an order that hangs on what they say alone. */
     static void sort(List<Mail> l) { if (l.size() > 1) { Map<Mail, byte[]> says = new IdentityHashMap<>(); for (Mail m : l) says.put(m, Bytes.of(m::write)); l.sort((a, b) -> Arrays.compareUnsigned(says.get(a), says.get(b))); } }
-    static Map<Long, Map<Integer, Integer>> byChunk(Step s) { Map<Long, Map<Integer, Integer>> by = new HashMap<>(); for (var e : s.sets.entrySet()) by.computeIfAbsent(At.chunk(e.getKey()), c -> new HashMap<>()).put(At.in(e.getKey()), e.getValue()); return by; }
 
     // ---- workers ----
 
@@ -404,7 +403,7 @@ public final class Engine implements Land {
 
     /** What a step has changed in its land and what is due of it is put in order here, for that takes long where a street goes at once, and meanwhile the world's thread would wait. */
     private void done(Step s) {
-        Map<Long, Map<Integer, Integer>> by = byChunk(s);
+        Map<Long, Map<Integer, Integer>> by = s.sets;
         Map<Long, Page> was = new HashMap<>(), is = new HashMap<>();
         by.forEach((c, m) -> { Page p = pages.get(c); was.put(c, p); is.put(c, p.with(Page.ours(s.tick), m, laws)); });
         Map<Long, List<Write>> due = new HashMap<>();
