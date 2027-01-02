@@ -11,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Material;
 import ua.zentix.destruction.law.Break;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Crater;
 import ua.zentix.destruction.law.Cut;
 import ua.zentix.destruction.law.Opening;
 import ua.zentix.destruction.law.Removals;
@@ -24,15 +25,8 @@ public final class Blast {
     /** Speed pieces leave with at most, m/s. */
     private static final double FASTEST = 60;
 
-    /**
-     * Not physical: crater of a charge on the ground against the law's (1). The law digs one block for a TNT where the game digs a pit;
-     * at 2 it is about three wide and one deep, the law comes back with 1.
-     */
-    public static final double CRATER = 2;
-    /** Not physical: how high over bare ground a charge still digs, metres for the cube root of its kilograms; in life a crater is gone at a third of it. */
-    private static final double OVER = 1;
-    /** Share of the soil of a crater that is strewn as bits instead of lying about as whole blocks, half of them back in the pit (est.). */
-    private static final double SCATTERED = .6;
+    /** {@link Crater#GAME}. */
+    public static final double CRATER = Crater.GAME;
     /**
      * Game rule, not physical: water takes the whole blast, as the game has it. Cannons, farms and moats are built on it. What a window
      * on the world gives for water and other liquids.
@@ -238,30 +232,24 @@ public final class Blast {
 
     /** By place, so the same crater is the same on every machine. */
     private static boolean scattered(int x, int y, int z) {
-        return (HashCommon.mix(Room.key(x, y, z)) >>> 40) / (double) (1 << 24) < SCATTERED;
+        return (HashCommon.mix(Room.key(x, y, z)) >>> 40) / (double) (1 << 24) < Crater.SCATTERED;
     }
 
-    /** How near the ground a charge lies on it, m. */
-    public static final double LIES = .3;
-
-    /** Size of the crater of a charge {@code high} m over the ground in that of one that lies on it. */
-    public static double digs(double kg, double high) {
-        return high <= LIES ? 1 : Math.max(0, 1 - high / (OVER * Math.cbrt(kg)));
-    }
+    /** {@link Crater#LIES}. */
+    public static final double LIES = Crater.LIES;
 
     /** The same of what it throws out. */
     public static double dug(double kg, double high) {
-        double size = digs(kg, high);
+        double size = Crater.raised(kg, high);
         return size * size * size;
     }
 
     /** A charge that hangs over bare ground digs too, the less the higher. Walls and floors take only what the wave gives them. */
     private void dig(Cells cells, double x, double y, double z, double kg, double crater) {
-        double high = OVER * Math.cbrt(kg);
-        for (int by = Charge.floor(y); y - by - 1 < high; by--) {
+        for (int by = Charge.floor(y); Crater.raised(kg, y - by - 1) > 0; by--) {
             Stuff s = cells.at(Charge.floor(x), by, Charge.floor(z));
             if (!s.solid() && !water(s)) continue;
-            if (s.natural()) Opening.contact(cells, x, by + 1.05, z, 0, -1, 0, 0, kg, crater * digs(kg, y - by - 1), contact);
+            if (s.natural()) Opening.contact(cells, x, by + 1.05, z, 0, -1, 0, 0, kg, crater * Crater.raised(kg, y - by - 1), contact);
             return;
         }
     }

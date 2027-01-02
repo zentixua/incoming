@@ -14,6 +14,8 @@ public interface Facts {
     int turned(int code, String how);
     /** Loose matter: how steep it lies, rise over run (sand some 0.7); NaN: it holds together and stands as steep as it is cut. */
     default double slope(int code) { return Double.NaN; }
+    /** How much larger than the law's a charge on the ground digs; 1: as in life. */
+    default double digs() { return 1; }
     /** Wood as it grows: a trunk of it goes on into the ground. */
     default boolean grows(int code) { return stuff(code).name().equals("log"); }
     /** What goes off in it, or null. */

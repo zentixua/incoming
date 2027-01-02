@@ -182,4 +182,22 @@ class GroundTest {
         assertEquals(1, flew.values().stream().map(Loose::body).distinct().count(), "one body");
         for (Loose p : flew.values()) assertTrue(Math.abs(At.x(p.piece().at())) <= 2 && Math.abs(At.z(p.piece().at())) <= 2, "" + p);
     }
+
+    /** A charge on soil digs by the one law of craters, and two in one place dig deeper than one: the second finds the pit of the first. */
+    @Test
+    void aChargeDigsWhereItLies() {
+        int[] gone = new int[2];
+        for (int n = 1; n <= 2; n++) {
+            Scene s = field("crater");
+            s.box(-12, 0, -12, 12, 7, 12, SOIL);
+            for (int k = 0; k < n; k++) s.burst(3 + 20 * k, 0, 0, 8, 0, 450);
+            Game g = play(s, Scene.laws());
+            assertNull(g.engine.fault);
+            for (long at : s.blocks.keySet()) if (g.history.containsKey("4 " + At.x(at) + " " + At.y(at) + " " + At.z(at) + " TAKE") || n == 2 && g.history.keySet().stream().anyMatch(k -> k.endsWith(" " + At.x(at) + " " + At.y(at) + " " + At.z(at) + " TAKE"))) gone[n - 1]++;
+            System.out.println(n + " of 450 kg dig " + gone[n - 1] + " blocks, the law " + ua.zentix.destruction.law.Crater.of(450, 0, 1).volume() + "; whole ones lie " + of(g, "LAY").size());
+        }
+        double law = ua.zentix.destruction.law.Crater.of(450, 0, 1).volume();
+        assertTrue(gone[0] > .6 * law && gone[0] < 1.5 * law, gone[0] + " of " + law);
+        assertTrue(gone[1] > gone[0]);
+    }
 }

@@ -4,9 +4,12 @@ import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.TntBlock;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockFacts;
+import ua.zentix.destruction.law.Crater;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.laws.plain.PlainFacts;
 import ua.zentix.laws.seam.Facts;
@@ -46,6 +49,22 @@ final class GameFacts implements Facts {
         if (wood > 0) all.put("wood", wood);
         if (rest > 0 || wood <= 0) all.merge(f.material().name(), rest, Double::sum);
         return all;
+    }
+
+    @Override
+    public double digs() {
+        return Crater.GAME;
+    }
+
+    /** What the game lets fall lies loose: dry sand at 34 to 37 degrees, gravel the same (est. for powder). */
+    @Override
+    public double slope(int code) {
+        return code != 0 && names.state(code).getBlock() instanceof FallingBlock && facts(code).material().natural() ? .7 : Double.NaN;
+    }
+
+    @Override
+    public boolean grows(int code) {
+        return code != 0 && names.state(code).is(BlockTags.LOGS) && stuff(code).solid();
     }
 
     @Override

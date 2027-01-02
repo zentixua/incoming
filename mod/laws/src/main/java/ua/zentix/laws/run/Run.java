@@ -34,14 +34,16 @@ public final class Run implements Laws {
     final boolean outside;
     public Run(Solvers solvers, int bottom, int top, Answers answers, boolean outside) { this.outside = outside; this.answers = answers; this.solvers = solvers; this.facts = solvers.facts(); this.bottom = bottom; this.top = top; }
 
-    public static Mail burst(long deed, long at, String substance, double kg) { return new Burst(deed, at, substance, kg, true); }
+    public static Mail burst(long deed, long at, String substance, double kg) { return burst(deed, at, substance, kg, -1); }
+    /** One that lies on a face: {@code way} is the one from it into the block, 0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z; -1: on what natural ground is under it, if it is near enough. What it digs and cuts is the engine's to say. */
+    public static Mail burst(long deed, long at, String substance, double kg, int way) { return new Burst(deed, at, substance, kg, true, (byte) way); }
     public static Mail light(long deed, long at) { return new Light(deed, at); }
 
     /** A charge has crushed these blocks where it touched them: they are in bits. To be given for the tick before its burst, whose front then finds the hole. Land among them goes too. */
     public static Mail bored(long deed, long[] at) { boolean[] b = new boolean[at.length]; Arrays.fill(b, true); return new Dug(deed, at, new int[at.length], new float[3 * at.length], b, true); }
     /** The same where some of it is thrown out whole: {@code way} m/s, three numbers a block; {@code bits}: these are crushed. */
     public static Mail dug(long deed, long[] at, double[] way, boolean[] bits) { return new Dug(deed, at, new int[at.length], ways(way), bits.clone(), true); }
-    private static float[] ways(double[] v) {
+    static float[] ways(double[] v) {
         float[] w = new float[v.length];
         for (int k = 0; k < v.length; k += 3) { double l = Math.sqrt(v[k] * v[k] + v[k + 1] * v[k + 1] + v[k + 2] * v[k + 2]) / 20, less = (l > FASTEST ? FASTEST / l : 1) / 20; for (int q = 0; q < 3; q++) w[k + q] = (float) (v[k + q] * less); }
         return w;

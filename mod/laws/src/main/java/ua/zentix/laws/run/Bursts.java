@@ -1,5 +1,10 @@
 package ua.zentix.laws.run;
 
+import ua.zentix.destruction.law.Break;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Crater;
+import ua.zentix.destruction.law.Opening;
+import ua.zentix.destruction.law.Removals;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.laws.core.*;
 import ua.zentix.laws.run.Mails.*;
@@ -15,6 +20,10 @@ final class Bursts {
     private final Run by;
     Bursts(Step s, Run by) { this.s = s; this.by = by; }
 
+    /** J a kilogram of TNT bursts with: what touch cuts is known by its weight. */
+    private static final double TNT = 4.6e6;
+    private record Ran(Removals hole, Front.Field front) {}
+
     /** One burst of this tick: what it may reach, and its front among what the guards keep. */
     private final class One {
         final Burst b;
@@ -23,7 +32,7 @@ final class Bursts {
         final Set<Long> chunks = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
         final List<List<Long>> buildings = new ArrayList<>();
         int low, high = Integer.MIN_VALUE;
-        Front.Field front;
+        Ran ran;
         One(Burst b) {
             this.b = b;
             curve = by.curve(b);
@@ -55,23 +64,66 @@ final class Bursts {
 
         Object key() { return List.of("front", b, Set.copyOf(firm)); }
 
-        /** Counted from the charge. */
-        Front.Field runs() {
+        /** Counted from the charge: first what it digs and cuts where it lies, then the front, over the hole. */
+        Ran runs() {
             Sees e = s.eye();
             Set<Long> no = Set.copyOf(firm);
             int ox = At.x(b.at()), oy = At.y(b.at()), oz = At.z(b.at());
             Map<Long, Integer> tops = new HashMap<>();
-            return by.solvers.front().run(new Front.Land() {
-                @Override public Stuff at(int x, int y, int z) { long p = At.of(x + ox, y + oy, z + oz); return no.contains(p) ? Run.FIRM : by.stands(e, p); }
+            Removals hole = hole((x, y, z) -> { long p = At.of(x + ox, y + oy, z + oz); return no.contains(p) ? Run.FIRM : by.stands(e, p); });
+            Set<Long> cut = new HashSet<>();
+            for (int k = 0; k < hole.size; k++) cut.add(At.of(hole.x[k] + ox, hole.y[k] + oy, hole.z[k] + oz));
+            return new Ran(hole, by.solvers.front().run(new Front.Land() {
+                @Override public Stuff at(int x, int y, int z) { long p = At.of(x + ox, y + oy, z + oz); return cut.contains(p) ? Stuff.AIR : no.contains(p) ? Run.FIRM : by.stands(e, p); }
                 @Override public int top(int x, int z) { return tops.computeIfAbsent(At.of(x + ox, 0, z + oz), k -> { int y = high - 1; while (y >= low && e.at(x + ox, y, z + oz) == 0) y--; return y - oy; }); }
                 @Override public int low() { return low - oy; }
                 @Override public int high() { return high - oy; }
-            }, 0, 0, 0, curve);
+            }, 0, 0, 0, curve));
+        }
+
+        /** What it takes by touch ({@link Opening}). Water it lies in has the whole of it, as the game has it. */
+        private Removals hole(Cells land) {
+            Removals out = new Removals();
+            double kg = by.joules(b) / TNT;
+            if (wet(land.at(0, 0, 0))) return out;
+            if (b.way() >= 0) {
+                int[] w = D[b.way()];
+                return Opening.contact(land, .5 + .49 * w[0], .5 + .49 * w[1], .5 + .49 * w[2], w[0], w[1], w[2], 0, kg, by.facts.digs(), out);
+            }
+            for (int y = -1; Crater.raised(kg, -1 - y) > 0; y--) {
+                Stuff s = land.at(0, y, 0);
+                if (s.solid() && s.natural()) Opening.contact(land, .5, y + 1.05, .5, 0, -1, 0, 0, kg, by.facts.digs() * Crater.raised(kg, -1 - y), out);
+                if (s.solid() || wet(s)) return out;
+            }
+            return out;
+        }
+        private static boolean wet(Stuff s) { return s.form() == Stuff.Form.VOID && s.density() > 0; }
+
+        /** It goes in the next tick, when the front first comes to anything. */
+        void digs() {
+            Removals r = ran.hole;
+            int n = r.size + r.torn;
+            if (n == 0) return;
+            Map<Long, Integer> of = new TreeMap<>(Hangs.ORDER);
+            long[] at = new long[n];
+            for (int k = 0; k < n; k++) { int q = 3 * (k - r.size); of.put(at[k] = k < r.size ? At.of(r.x[k] + At.x(b.at()), r.y[k] + At.y(b.at()), r.z[k] + At.z(b.at())) : At.of(r.loosened[q] + At.x(b.at()), r.loosened[q + 1] + At.y(b.at()), r.loosened[q + 2] + At.z(b.at())), k); }
+            long[] l = of.keySet().stream().filter(a -> !firm.contains(a) && s.at(a) != 0).mapToLong(a -> a).toArray();
+            double[] way = new double[3 * l.length];
+            boolean[] bits = new boolean[l.length];
+            for (int i = 0; i < l.length; i++) {
+                int k = of.get(l[i]);
+                // ground over a hollow sinks as it is
+                if (k >= r.size) continue;
+                way[3 * i] = r.vx[k]; way[3 * i + 1] = r.vy[k]; way[3 * i + 2] = r.vz[k];
+                bits[i] = r.crushed[k] || r.crater[k] && Break.hash(r.x[k], r.y[k], r.z[k]) < Crater.SCATTERED;
+            }
+            if (l.length > 0) s.send(1, new Dug(b.deed(), l, Arrays.stream(l).mapToInt(s::at).toArray(), Run.ways(way), bits, false));
         }
 
         Set<Long> takes() {
             Set<Long> l = new TreeSet<>(Hangs.ORDER);
-            front.breaks((x, y, z, stuff) -> l.add(At.of(x + At.x(b.at()), y + At.y(b.at()), z + At.z(b.at()))));
+            for (int k = 0; k < ran.hole.size; k++) l.add(At.of(ran.hole.x[k] + At.x(b.at()), ran.hole.y[k] + At.y(b.at()), ran.hole.z[k] + At.z(b.at())));
+            ran.front.breaks((x, y, z, stuff) -> l.add(At.of(x + At.x(b.at()), y + At.y(b.at()), z + At.z(b.at()))));
             return l;
         }
     }
@@ -92,8 +144,9 @@ final class Bursts {
             double[] off = new double[o.buildings.size()];
             double best = Struck.LINK * Math.cbrt(b.kg() * by.facts.substance(b.substance()).get("bursts") / 4.6e6), first = Double.MAX_VALUE;
             for (int k = 0; k < off.length; k++) first = Math.min(first, off[k] = s.loose(o.buildings.get(k).getFirst()) || tree(o.buildings.get(k)) ? Double.MAX_VALUE : off(b, o.buildings.get(k)));
-            for (int k = 0; k < off.length; k++) blow(b, o.front, o.buildings.get(k), o.reach, off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE);
+            for (int k = 0; k < off.length; k++) blow(b, o.ran.front, o.buildings.get(k), o.reach, off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE);
             torn(o);
+            o.digs();
             if (b.given()) s.move(b.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(b.kg() * 1e6));
             s.move(b.deed(), b.given() ? Holder.GIVEN : Holder.FUEL, Holder.SKY, Holder.J, Math.round(by.joules(b) * 100));
         }
@@ -106,7 +159,7 @@ final class Bursts {
             for (One o : open) ask.put(o.key(), o::runs);
             s.work(ask);
             Map<Long, Set<Long>> places = new TreeMap<>();
-            for (One o : open) { o.front = s.once(o.key(), null); places.computeIfAbsent(o.b.deed(), d -> new TreeSet<>(Hangs.ORDER)).addAll(o.takes()); }
+            for (One o : open) { o.ran = s.once(o.key(), null); places.computeIfAbsent(o.b.deed(), d -> new TreeSet<>(Hangs.ORDER)).addAll(o.takes()); }
             s.kept(places);
             open = open.stream().filter(o -> { Set<Long> l = o.takes(); return o.asked.addAll(l) && o.firm.addAll(s.kept(List.of(o.b.deed()), l)); }).toList();
         }
