@@ -736,8 +736,8 @@ public final class FarLods {
         if (inWorld(level, r.chunk)) {
             // loaded: world supplies ruins/lamps, LOD via their mark (DhUpdates.mark)
             if (fromWorld(level, r.chunk)) done(r.chunk);
-            else if (ofRuins) ruinQueue.add(r);
-            else order.add(r.chunk);
+            // there each is looked at once a tick; the order would hand out the same one again at once
+            else ruinQueue.add(r);
             return false;
         }
         RuinPlan plan = nuclear.prep().arrivedPlan(level, events, r.chunk, now);
