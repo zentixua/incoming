@@ -26,6 +26,7 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
@@ -319,6 +320,14 @@ public final class Wreck {
         double at = Vec3.atCenterOf(centre).distanceTo(from);
         if (at + 2 * SEEN < near || at - 2 * SEEN >= far) return;
         orders.add(() -> run.gust(from.x - run.x0, from.y - run.y0, from.z - run.z0, near, far, by));
+    }
+
+    /** {@link ua.zentix.destruction.api.Destruction.Event#release}. */
+    public void release(Collection<BlockPos> at) {
+        for (BlockPos p : at) doubt(p.getX(), p.getY(), p.getZ());
+        int[] all = at.stream().flatMapToInt(p -> IntStream.of(p.getX(), p.getY(), p.getZ())).toArray();
+        if (run != null) orders.add(() -> run.release(all));
+        else for (BlockPos p : at) still.add(p.getX(), p.getY(), p.getZ(), 0, 0, 0, false, false);
     }
 
     /** Those of the places that may be changed. */
