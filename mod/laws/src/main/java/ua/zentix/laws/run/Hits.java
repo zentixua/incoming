@@ -12,6 +12,12 @@ final class Hits {
     /** Burnt through, by the deed that lit it. */
     final Map<Long, Long> taken = new HashMap<>();
 
+    /** Crushed by a charge that touched it, by whose. */
+    final Map<Long, Long> bored = new HashMap<>();
+
+    /** By whose doing another law takes that block, or null. */
+    Long takes(long at) { Long b = bored.get(at); return b != null ? b : taken.get(at); }
+
     void blow(Mails.Blow b) { for (long at : b.at()) blows.computeIfAbsent(at, a -> Collections.newSetFromMap(new IdentityHashMap<>())).add(b); }
     void add(long at, Hit h) { on.computeIfAbsent(at, a -> new ArrayList<>()).add(h); }
 }

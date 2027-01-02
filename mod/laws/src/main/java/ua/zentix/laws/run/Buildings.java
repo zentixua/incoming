@@ -29,7 +29,12 @@ final class Buildings {
         all.addAll(h.on.keySet());
         all.addAll(h.blows.keySet());
         all.addAll(h.taken.keySet());
+        all.addAll(h.bored.keySet());
         Set<Long> done = new HashSet<>();
+        Map<Long, Set<Long>> land = new TreeMap<>();
+        for (var e : h.bored.entrySet()) if (!by.built(s.at(e.getKey())) && by.stuff(s.at(e.getKey())).form() != Stuff.Form.FIRM) land.computeIfAbsent(e.getValue(), d -> new TreeSet<>(Hangs.ORDER)).add(e.getKey());
+        Set<Long> no = s.kept(land);
+        land.forEach((d, l) -> { for (long a : l) if (!no.contains(a)) goes(d, a, 0, 0, 0, Set.of(), h); });
         for (long a : all) if (!done.contains(a) && by.built(s.at(a))) { if (s.loose(a)) { lone(a, h); continue; } List<Long> l = building(a); done.addAll(l); one(l, h); }
         // those nobody asks anything go on by what was said before. Only where it was sent: of land this step came to otherwise the tick may be over already, and the plan that lies there now carried out
         Set<Awake> on = new LinkedHashSet<>();
@@ -95,12 +100,12 @@ final class Buildings {
         Map<Long, Double> doing = new TreeMap<>();
         Map<Long, Double> felt = new HashMap<>();
         for (Blow b : burst) for (int k = 0; k < b.at().length; k++) if (index.containsKey(b.at()[k])) { double p = b.brings()[Blow.OF * k + 1]; doing.merge(b.deed(), p, Double::sum); felt.merge(b.at()[k], p, Double::sum); pushed(b, k, p); }
-        for (long a : now) { for (Hits.Hit p : h.on.getOrDefault(a, List.of())) { doing.merge(p.deed(), p.push(), Double::sum); felt.merge(a, p.push(), Double::sum); } Long d = h.taken.get(a); if (d != null) doing.merge(d, 0., Double::sum); }
+        for (long a : now) { for (Hits.Hit p : h.on.getOrDefault(a, List.of())) { doing.merge(p.deed(), p.push(), Double::sum); felt.merge(a, p.push(), Double::sum); } Long d = h.takes(a); if (d != null) doing.merge(d, 0., Double::sum); }
         long deed = most(doing);
 
         // what goes by another law than the push: burnt through, or a store that was struck hard enough
         boolean[] taken = new boolean[n];
-        for (int i = 0; i < n; i++) if (!lost[i]) { Facts.Store e = by.facts.store(s.at(at[i])); taken[i] = h.taken.containsKey(at[i]) || e != null && felt.getOrDefault(at[i], 0.) >= e.feels(); }
+        for (int i = 0; i < n; i++) if (!lost[i]) { Facts.Store e = by.facts.store(s.at(at[i])); taken[i] = h.takes(at[i]) != null || e != null && felt.getOrDefault(at[i], 0.) >= e.feels(); }
 
         // what a guard keeps is ground to all the others, from the start; asked until nobody has anything new to say
         Set<Long> firm = new HashSet<>();
@@ -207,7 +212,7 @@ final class Buildings {
             press.add(new Solid.Press(0, b.face()[k], b.brings()[Blow.OF * k], p));
         }
         for (Hits.Hit p : h.on.getOrDefault(at, List.of())) { doing.merge(p.deed(), p.push(), Double::sum); felt += p.push(); press.add(new Solid.Press(0, p.face(), p.peak(), p.push())); }
-        Long lit = h.taken.get(at);
+        Long lit = h.takes(at);
         if (lit != null) doing.merge(lit, 0., Double::sum);
         Facts.Store e = by.facts.store(s.at(at));
         boolean taken = lit != null || e != null && felt >= e.feels();
@@ -242,6 +247,7 @@ final class Buildings {
         }
         Write.Piece p = s.take(deed, at, mg);
         s.move(deed, Holder.BLOCKS, Holder.PIECES, Holder.KG, mg);
+        if (h.bored.containsKey(at)) { s.bits(deed, at, p, c, mg); s.move(deed, Holder.PIECES, Holder.GROUND, Holder.KG, mg); return; }
         if (by.outside) {
             Loose l = new Loose(deed, p, c, mg, vx, vy, vz);
             for (int k = Holder.J; k < Holder.KINDS; k++) s.move(deed, k == Holder.J ? Holder.SKY : Holder.GROUND, Holder.PIECES, k, by.has(l, k));

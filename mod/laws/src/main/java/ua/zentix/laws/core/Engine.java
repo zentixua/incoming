@@ -75,6 +75,8 @@ public final class Engine implements Land {
             case Line.Answer(long d, long at, boolean k) -> { answers.computeIfAbsent(d, x -> new HashMap<>()).putIfAbsent(at, k); asked.remove(new Ask(d, at)); }
             case Line.Tick t -> { changed(now); world = now; tidy(); }
             case Line.LetGo g -> letGo();
+            // the tick that is not over yet counts among what has not come: no step has gone by it
+            case Line.Off(long d) -> { var l = mail.tailMap(now, true); l.values().forEach(t -> { t.values().forEach(v -> v.removeIf(m -> m.deed() == d && laws.said(m))); t.values().removeIf(List::isEmpty); }); l.values().removeIf(Map::isEmpty); }
             case Line.Wrote l -> { Write w = due.wrote(l, now); if (w != null) wrote(w, l.how(), now); }
             case Line.Saving s -> {}
         }

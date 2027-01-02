@@ -68,6 +68,11 @@ final class Mails {
         public long[] chunks() { return in(at); }
         public void write(DataOutput o) throws IOException { o.writeByte(9); o.writeLong(deed); o.writeLong(at); o.writeByte(face); o.writeDouble(peak); o.writeDouble(push); o.writeDouble(speed); }
     }
+    /** These blocks are crushed where they are by a charge that touches them. */
+    record Bored(long deed, long[] at) implements Mail {
+        public long[] chunks() { return Mails.chunks(at); }
+        public void write(DataOutput o) throws IOException { o.writeByte(10); o.writeLong(deed); Bytes.longs(o, at); }
+    }
     /** What lies there since the tick before: does it still lie on something? */
     record Rest(long deed, long at) implements Mail {
         public long[] chunks() { return Mails.chunks(at, At.of(At.x(at), At.y(at) - 1, At.z(at))); }
@@ -89,6 +94,7 @@ final class Mails {
             case 0 -> new Burst(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readBoolean());
             case 1 -> Blow.read(i);
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
+            case 10 -> new Bored(i.readLong(), Bytes.longs(i));
             case 8 -> new Landed(Loose.read(i), i.readLong(), How.values()[i.readByte()]);
             case 9 -> new Knock(i.readLong(), i.readLong(), i.readByte(), i.readDouble(), i.readDouble(), i.readDouble());
             case 2 -> new Fly(i.readLong(), Piece.read(i), i.readInt(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readBoolean());

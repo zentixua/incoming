@@ -207,4 +207,47 @@ class CoreTest {
         assertFalse(e.loose(at, code, e.world() + 1));
         assertTrue(e.loose(at, code, e.world() - 2), "as it was before");
     }
+
+    private static Game hut(Laws l, Engine e) {
+        Scene s = new Scene("hut");
+        s.land(-48, -48, 63, 63);
+        s.house(0, 0, 7, 6, 1, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        s.burst(3, 30, 3, 0, -2, 2);
+        s.until = 150;
+        return new Game(s, new Game.Ways(1, 0, 0, 0, 0, 1 << 30, true), l, e, new Drive());
+    }
+
+    /** What was said ahead and is called off has not happened, worked ahead or not; said again elsewhere it has moved, and the log says so after a cut too. */
+    @Test
+    void whatIsCalledOffDoesNotCome() {
+        for (boolean moves : new boolean[]{false, true}) {
+            Laws l = Scene.laws();
+            Engine e = new Engine(l);
+            Game g = hut(l, e);
+            while (e.world() < 20) { g.tick(); while (e.work()) { } }
+            g.journal.hear(new Line.Off(1000));
+            if (moves) g.journal.hear(new Line.Give(5, ua.zentix.laws.run.Run.burst(1000, At.of(40, 0, 40), "tnt", 2)));
+            g.journal.sure();
+            Engine again = new Engine(Scene.laws());
+            new Journal(g.drive, Scene.laws(), again).close();
+            assertEquals(e.idle(), again.idle());
+            assertEquals(!moves, e.idle());
+            while (!g.over()) { g.tick(); while (e.work()) { } }
+            assertTrue(g.history.isEmpty(), () -> "" + g.history);
+            assertEquals(moves ? -2_000_000 : 0, e.books.has(Holder.GIVEN, Holder.KG));
+        }
+    }
+
+    /** A charge that touches a wall and the ground crushes what it touches: in bits, both of them, and what is over the hole is asked. */
+    @Test
+    void whatAChargeTouchesIsCrushed() {
+        Laws l = Scene.laws();
+        Engine e = new Engine(l);
+        Game g = hut(l, e);
+        g.scene.gives.clear();
+        g.scene.gives.add(new Scene.Give(3, 0, ua.zentix.laws.run.Run.bored(1000, new long[]{At.of(2, 0, 0), At.of(2, 1, 0), At.of(3, 0, 0), At.of(3, -1, -1)}), 0));
+        while (!g.over()) { g.tick(); while (e.work()) { } }
+        assertEquals(List.of("3 2 0 0 BITS", "3 2 1 0 BITS", "3 3 -1 -1 BITS"), g.history.keySet().stream().filter(k -> k.endsWith("BITS")).sorted().toList(), "and the door has nothing to crush: " + g.history);
+        assertTrue(Runs.end(g).whole(), () -> "" + Runs.end(g).count());
+    }
 }

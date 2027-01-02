@@ -37,6 +37,8 @@ public final class Run implements Laws {
     public static Mail burst(long deed, long at, String substance, double kg) { return new Burst(deed, at, substance, kg, true); }
     public static Mail light(long deed, long at) { return new Light(deed, at); }
 
+    /** A charge has crushed these blocks where it touched them: they are in bits. To be given for the tick before its burst, whose front then finds the hole. Land among them goes too. */
+    public static Mail bored(long deed, long[] at) { return new Bored(deed, at); }
     /** It lies there now as a block, or over it if that place is taken; on the third it is an item. */
     public static Mail landed(Loose l, long place) { return new Landed(l, place, Mails.How.LIES); }
     public static Mail dropped(Loose l, long place) { return new Landed(l, place, Mails.How.ITEM); }
@@ -69,6 +71,7 @@ public final class Run implements Laws {
             case Blow b -> hits.blow(b);
             case Goes g -> { }
             case Fly f -> down.flies(f);
+            case Bored b -> { s.own(toSet(b.chunks())); for (long at : b.at()) if (s.at(at) != 0) hits.bored.merge(at, b.deed(), Math::min); }
             case Lies l -> lies.add(l);
             case Landed l -> landed.add(l);
             case Knock k -> { if (At.y(k.at()) >= bottom && s.at(k.at()) != 0) hits.add(k.at(), new Hits.Hit(k.deed(), k.face(), k.peak(), k.push(), k.speed())); }
@@ -134,6 +137,7 @@ public final class Run implements Laws {
             case Burst b -> reach(b) + thrown(FASTEST);
             case Blow b -> thrown(FASTEST);
             case Knock k -> thrown(k.speed());
+            case Bored b -> thrown(FASTEST);
             case Goes g -> thrown(FASTEST);
             // what it strikes may fly on with the speed it has by then, and no quicker (Hits.Hit)
             case Lies l -> l.f().hard() ? thrown(l.f().speed()) : 1;
@@ -145,7 +149,9 @@ public final class Run implements Laws {
     /** How far a piece of that speed can come. What is flown outside comes back as something said, like a player's doing: nobody waits for it. */
     private double thrown(double v) { return outside ? 1 : 2 + v / G * Math.sqrt(v * v + 2 * G * HIGH); }
 
-    @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Blow || m instanceof Goes ? 0 : -1; }
+    @Override public boolean said(Mail m) { return m instanceof Burst b && b.given() || m instanceof Bored; }
+
+    @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Blow || m instanceof Goes || m instanceof Bored ? 0 : -1; }
 
     @Override public double head(Mail m) {
         return !(m instanceof Burst b) || !b.given() ? 0 : heads.computeIfAbsent(new Charge(b), c -> {

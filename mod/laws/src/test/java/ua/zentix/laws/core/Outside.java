@@ -24,7 +24,7 @@ final class Outside {
     private static Engine engine(long seed) { Engine e = new Engine(Scene.outside()); e.chance = new Random(seed); e.latest = seed % 2 == 1; e.late = seed % 3 > 0; return e; }
 
     public static void main(String[] a) {
-        int runs = 0, whole = 0, struck = 0, faults = 0;
+        int runs = 0, whole = 0, struck = 0;
         for (int t = Integer.parseInt(a[0]); t < Integer.parseInt(a[1]); t++) {
             Scene s = Scene.of(t, 0, 0);
             Runs.settle(s);
@@ -37,7 +37,6 @@ final class Outside {
                     Game g = run(s, k, cut);
                     Runs.End e = Runs.end(g);
                     struck += g.struck;
-                    faults += g.engine.faults;
                     w = e.whole() && g.engine.aloft().isEmpty() && g.engine.faults == 0 ? null : e.count() + ", off " + e.off() + ", chests lost " + e.lost() + ", twice " + e.twice() + ", faults " + g.engine.faults + " " + g.engine.fault;
                 } catch (IllegalStateException x) { w = x.toString(); }
                 runs++;

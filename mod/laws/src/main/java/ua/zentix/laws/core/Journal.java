@@ -151,7 +151,7 @@ public final class Journal implements AutoCloseable {
     }
 
     private void take(Line l) {
-        open = l instanceof Line.Tick ? 0 : l instanceof Line.Give || l instanceof Line.Set || l instanceof Line.Present ? open + 1 : open;
+        open = l instanceof Line.Tick ? 0 : l instanceof Line.Give || l instanceof Line.Off || l instanceof Line.Set || l instanceof Line.Present ? open + 1 : open;
         unsaved.hear(l);
         engine.hear(l);
     }
