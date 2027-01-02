@@ -1,0 +1,13 @@
+gives x10, strength .2
+five storeys, a corner's posts: fell 604; turned 604 same, turned 604 same, turned 604 same, turned 604 same, turned 604 same, turned 604 same, turned 604 same, shuffled 604 same, shuffled 604 same, moved 604 same, moved 604 same
+bridge, a pier: fell 210; turned 210 same, turned 210 same, turned 210 same, turned 210 same, turned 210 same, turned 210 same, turned 210 same, shuffled 210 same, shuffled 210 same, moved 210 same, moved 210 same
+tower, half its foot: fell 860; turned 853 off by 35, turned 866 off by 42, turned 877 off by 23, turned 860 off by 6, turned 853 off by 39, turned 866 off by 44, turned 877 off by 21, shuffled 860 same, shuffled 860 same, moved 860 same, moved 860 same
+cottage, its front half: fell 121; turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, shuffled 121 same, shuffled 121 same, moved 121 same, moved 121 same
+five storeys on posts, 0.1 g twice a second for 4 s: 0 of 1120 fell, first at -1.0 s; 6266 ms
+five storeys on posts, 0.2 g twice a second for 4 s: 0 of 1120 fell, first at -1.0 s; 7931 ms
+five storeys on posts, 0.3 g twice a second for 4 s: 0 of 1120 fell, first at -1.0 s; 7496 ms
+five storeys on posts, 0.5 g twice a second for 4 s: 0 of 1120 fell, first at -1.0 s; 8414 ms
+cottage, 0.1 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 2533 ms
+cottage, 0.2 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 3003 ms
+cottage, 0.3 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 3507 ms
+cottage, 0.5 g twice a second for 4 s: 0 of 295 fell, first at -1.0 s; 2978 ms

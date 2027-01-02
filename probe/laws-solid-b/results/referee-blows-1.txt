@@ -1,0 +1,11 @@
+at 1.00 of the strength
+arches       0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0  deepest drop 0 %; hover 0; more if asked again 0; stuck 0; longest 12 ms
+dome         0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   1   5  23  deepest drop 0 %; hover 0; more if asked again 0; stuck 0; longest 131 ms
+overhang    84  96  96  96  96  96  96  96  96  96  96  96  96  96  96  96  96  96 104 188 216 224 236 256 256  deepest drop 0 %; hover 0; more if asked again 0; stuck 0; longest 1185 ms
+spiral       0   0   0   0   0   0   0   0   0   3   3   3   3   3   3   4   4   4   5   5   5   5   5   5   5  deepest drop 0 %; hover 0; more if asked again 0; stuck 0; longest 9 ms
+pagoda       0   0   0   0   0  11  19  19  23  70  86  86  86  86  86  86  86  86 138 138 157 238 273 278 281  deepest drop 0 %; hover 0; more if asked again 0; stuck 0; longest 615 ms
+ell          2   2   2   2   2   2   2   2   2   2   2   2  14  20  28  34 113 135 143 155 177 179 179 197 221  deepest drop 0 %; hover 0; more if asked again 0; stuck 0; longest 540 ms
+twins        0   0   0   0   0   0   0   0   0 106 122 144 162 164 166 166 166 166 166 166 166 179 179 180 180  deepest drop 0 %; hover 0; more if asked again 0; stuck 0; longest 556 ms
+lamps        0   8   8   8   8   8   8   8   8   8   9   9   9   9   9   9   9   9   9   9  24  66  85 131 177  deepest drop 0 %; hover 0; more if asked again 0; stuck 0; longest 865 ms
+metalhall    0   0   0   0   0   0  13  39  39  39  65  57  63 140 141 144 164 172 175 194 209 217 225 225 225  deepest drop 12 %; hover 0; more if asked again 0; stuck 0; longest 605 ms
+tee          0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0  deepest drop 0 %; hover 0; more if asked again 0; stuck 0; longest 12 ms

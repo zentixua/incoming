@@ -1,0 +1,19 @@
+fallen, at [0.25, 0.3, 0.35, 0.4, 0.5, 0.7, 1.0] of the strength
+  five storeys lose a corner's posts     of  1120:   612    612    378    372    123      0      0 
+  bridge loses a pier                    of  1047:   350    343    343    217    224    224    231 
+  tower loses half its foot              of  1037:   671    748    762    746    774    975      0 
+  cottage loses its front half           of   295:   121    121    121    121      0      0      0 
+  cottage loses one block of its foot    of   295:     0      0      0      0      0      0      0 
+  five storeys lose one post's foot      of  1120:     0      0      0      0      0      0      0 
+  flats lose 12 m of the ground floor    of  8532:  2380   2411   2135   1223    785    334      0 
+  flats lose one block                   of  8532:     0      0      0      0      0      0      0 
+CONTROL, a joint that parts is nothing any more
+fallen, at [0.3, 0.5, 0.7] of the strength
+  five storeys lose a corner's posts     of  1120:   623     36      0 
+  bridge loses a pier                    of  1047:   586    224    224 
+  tower loses half its foot              of  1037:  1007   1004    995 
+  cottage loses its front half           of   295:   121      0      0 
+  cottage loses one block of its foot    of   295:     0      0      0 
+  five storeys lose one post's foot      of  1120:     0      0      0 
+  flats lose 12 m of the ground floor    of  8532:  4948   1439    643 
+  flats lose one block                   of  8532:     0      0      0 

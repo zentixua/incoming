@@ -1,0 +1,7 @@
+free wall, wave along x 0 z 1, 2 s long: first block breaks at 0.5 kN/m2 incident
+free wall, wave along x 0 z -1, 2 s long: first block breaks at 0.5 kN/m2 incident
+free wall, wave along x 1 z 0, 2 s long: first block breaks at 16.3 kN/m2 incident
+ribbed wall, wave along x 0 z 1, 2 s long: first block breaks at 0.6 kN/m2 incident
+ribbed wall, wave along x 0 z -1, 2 s long: first block breaks at 0.6 kN/m2 incident
+ribbed wall, wave along x 1 z 0, 2 s long: first block breaks at 16.3 kN/m2 incident
+(0 s)

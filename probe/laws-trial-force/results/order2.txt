@@ -1,0 +1,7 @@
+the same event: blocks given in another order, the building turned and mirrored, moved by whole blocks; how many fall, and in how many cases the same blocks do
+  cottage, most of its foot  A: fell 225; order: same in 3 of 3; turned: 225 225 225 225 225 225 225 (same in 7 of 7); moved: 225 225 225 (same in 3 of 3)
+  cottage, most of its foot  B: fell 0; order: same in 3 of 3; turned: 0 0 0 0 0 0 0 (same in 7 of 7); moved: 0 0 0 (same in 3 of 3)
+  cottage, most of its foot  B (0.15 of the strength): fell 225; order: same in 3 of 3; turned: 225 225 225 225 225 225 225 (same in 7 of 7); moved: 225 225 225 (same in 3 of 3)
+  cottage, most of its foot  C: fell 0; order: same in 3 of 3; turned: 0 0 0 0 0 0 0 (same in 7 of 7); moved: 0 0 0 (same in 3 of 3)
+  cottage, most of its foot  C (0.15 of the strength): fell 247; order: same in 3 of 3; turned: 247 247 247 247 247 247 247 (same in 7 of 7); moved: 247 247 247 (same in 3 of 3)
+(order: 2 s)

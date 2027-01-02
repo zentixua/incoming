@@ -1,0 +1,6 @@
+package ua.zentix.destruction.law;
+import java.util.*;
+/** Examiner: an arm out of a tower; its outer part is mined off. What is left bears less than before: does it stay? */
+final class Stub { 
+  static String go(Stuff s, int l, int cut, int wide, double dt) { Town t = new Town().box(0, 0, -3, 4, 12, 3, Stuffs.MASONRY).box(5, 9, -(wide / 2), 4 + l, 9, wide / 2, s); Bear b = new Bear(t, Look.blocks(t), dt); int ends = 0; b.mine(new int[]{4 + cut, 0, -9, 4 + cut, 99, 9}); b.run(.5, 40); int stub = 0, tower = 0; for (int i : b.fell) if (b.x[i] < 5) tower++; else if (b.x[i] < 4 + cut) stub++; return String.format(Locale.ROOT, "%-9s arm %2d x %d, row %2d out mined: of the stub's %2d blocks fall %2d, of the tower %d", s.name(), l, wide, cut, (cut - 1) * wide, stub, tower); }
+  public static void main(String[] a) { for (Stuff s : new Stuff[]{Stuffs.MASONRY, Stuffs.BRICK, Stuffs.CONCRETE, Stuffs.BOARDS}) for (int[] o : new int[][]{{6,4,1},{6,6,1},{10,4,1},{10,6,1},{10,9,1},{15,8,1},{15,8,3},{15,15,3},{20,10,3},{30,5,1},{30,10,1},{30,10,3},{30,20,3},{30,30,3}}) System.out.println(go(s, o[0], o[1], o[2], Bear.STEP)+"   half step: "+go(s, o[0], o[1], o[2], Bear.STEP/2).replaceAll(".*fall", "")); } }

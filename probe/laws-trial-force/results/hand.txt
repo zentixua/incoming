@@ -1,0 +1,15 @@
+law B
+  overhang  4: moment 0 from the root 37670 N m, by hand 37670, +0.0 % (at the root 37670); tip sinks 0.389 mm, by hand 0.319, +22 %
+  overhang  8: moment 0 from the root 150682 N m, by hand 150682, +0.0 % (at the root 150682); tip sinks 5.418 mm, by hand 4.894, +11 %
+  overhang 16: moment 0 from the root 602726 N m, by hand 602726, +0.0 % (at the root 602726); tip sinks 81.537 mm, by hand 77.436, +5 %
+  portal 16x16, bar 0e+00 N/m: stiffness 1.722e+06 N/m, by hand 1.871e+06, -8.0 %; the bar alone adds 0.000e+00, by hand 0.000e+00
+  portal 16x16, bar 1e+06 N/m: stiffness 2.210e+06 N/m, by hand 2.371e+06, -6.8 %; the bar alone adds 4.883e+05, by hand 5.000e+05
+  portal 16x16, bar 1e+07 N/m: stiffness 6.507e+06 N/m, by hand 6.871e+06, -5.3 %; the bar alone adds 4.785e+06, by hand 5.000e+06
+law C
+  overhang  4: moment 3 from the root 2354 N m, by hand 2354, +0.0 % (at the root 37670); tip sinks 0.011 mm, by hand 0.319, -96 %
+  overhang  8: moment 3 from the root 58860 N m, by hand 58860, +0.0 % (at the root 150682); tip sinks 2.175 mm, by hand 4.894, -56 %
+  overhang 16: moment 3 from the root 397894 N m, by hand 397894, +0.0 % (at the root 602726); tip sinks 55.130 mm, by hand 77.436, -29 %
+  portal 16x16, bar 0e+00 N/m: stiffness 1.621e+06 N/m, by hand 1.871e+06, -13.4 %; the bar alone adds 0.000e+00, by hand 0.000e+00
+  portal 16x16, bar 1e+06 N/m: stiffness 2.098e+06 N/m, by hand 2.371e+06, -11.5 %; the bar alone adds 4.768e+05, by hand 5.000e+05
+  portal 16x16, bar 1e+07 N/m: stiffness 6.271e+06 N/m, by hand 6.871e+06, -8.7 %; the bar alone adds 4.650e+06, by hand 5.000e+06
+(hand: 1 s)

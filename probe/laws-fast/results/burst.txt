@@ -1,0 +1,53 @@
+[]
+compiled ahead for 24.9 s; 5000 kg, player at 110 0, 254 houses, rest states known
+out   3 threads: fields ready 0.54 s; within 64 m of the player 26 houses, 1986 blocks: late by 7.54 s in the middle, 8.13 for nine in ten, 14.66 for 99 in 100, 14.69 at most; 93 % are over 2 s; written by the world's thread, 500 a tick: 7.57, 8.14, 14.71; farther off 15260 blocks: 2.2, 7.9, 18.7; near ones at rest 15.0 s, all 19.8 s; threads: opening 2.7 s, falling 54.9; ruin 4f1dee38f406254e
+near  3 threads: fields ready 0.40 s; within 64 m of the player 26 houses, 1986 blocks: late by 0.75 s in the middle, 2.05 for nine in ten, 2.13 for 99 in 100, 2.16 at most; 20 % are over 2 s; written by the world's thread, 500 a tick: 0.76, 2.09, 2.19; farther off 15260 blocks: 6.5, 9.8, 18.3; near ones at rest 2.4 s, all 19.2 s; threads: opening 2.6 s, falling 53.5; ruin 4f1dee38f406254e
+doubt 3 threads: fields ready 0.40 s; within 64 m of the player 26 houses, 1986 blocks: late by 0.59 s in the middle, 0.62 for nine in ten, 0.67 for 99 in 100, 1.23 at most; 0 % are over 2 s; written by the world's thread, 500 a tick: 0.62, 0.67, 1.27; farther off 15260 blocks: 3.9, 6.6, 17.4; near ones at rest 2.4 s, all 19.8 s; threads: opening 2.7 s, falling 55.5; ruin 4f1dee38f406254e
+doubt 3 threads: fields ready 0.53 s; within 64 m of the player 26 houses, 1986 blocks: late by 0.74 s in the middle, 0.78 for nine in ten, 0.82 for 99 in 100, 1.44 at most; 0 % are over 2 s; written by the world's thread, 500 a tick: 0.77, 0.82, 1.47; farther off 15260 blocks: 4.1, 7.0, 17.7; near ones at rest 2.7 s, all 20.1 s; threads: opening 2.6 s, falling 56.1; ruin 4f1dee38f406254e
+[]
+compiled ahead for 25.6 s; 95000 kg, player at 150 0, 254 houses, rest states known
+out   3 threads: fields ready 0.39 s; within 64 m of the player 20 houses, 10175 blocks: late by 10.23 s in the middle, 22.73 for nine in ten, 25.90 for 99 in 100, 26.05 at most; 100 % are over 2 s; written by the world's thread, 500 a tick: 10.27, 22.78, 26.08; farther off 109811 blocks: 6.2, 26.5, 35.9; near ones at rest 26.3 s, all 36.3 s; threads: opening 2.8 s, falling 104.7; ruin 0986abc5540e7fb0
+doubt 3 threads: fields ready 0.41 s; within 64 m of the player 20 houses, 10175 blocks: late by 0.61 s in the middle, 0.86 for nine in ten, 0.88 for 99 in 100, 1.51 at most; 0 % are over 2 s; written by the world's thread, 500 a tick: 0.64, 0.88, 1.56; farther off 109811 blocks: 11.7, 24.1, 34.4; near ones at rest 3.7 s, all 37.0 s; threads: opening 2.6 s, falling 106.5; ruin 0986abc5540e7fb0
+doubt 3 threads: fields ready 0.42 s; within 64 m of the player 20 houses, 10175 blocks: late by 0.61 s in the middle, 0.89 for nine in ten, 0.92 for 99 in 100, 1.56 at most; 0 % are over 2 s; written by the world's thread, 500 a tick: 0.65, 0.91, 1.56; farther off 109811 blocks: 11.3, 23.6, 33.6; near ones at rest 3.8 s, all 36.2 s; threads: opening 2.6 s, falling 104.2; ruin 0986abc5540e7fb0
+[]
+compiled ahead for 25.3 s; 10000 kg, player at 110 0, 254 houses, rest states known
+doubt 3 threads: fields ready 0.42 s; within 64 m of the player 26 houses, 4467 blocks: late by 0.53 s in the middle, 0.72 for nine in ten, 0.82 for 99 in 100, 1.07 at most; 0 % are over 2 s; written by the world's thread, 500 a tick: 0.62, 0.73, 1.11; farther off 25008 blocks: 5.2, 10.3, 19.7; near ones at rest 3.1 s, all 21.5 s; threads: opening 2.7 s, falling 60.5; ruin bf8146cdf92c8f12
+[]
+compiled ahead for 27.8 s; 25000 kg, player at 110 0, 254 houses, rest states known
+doubt 3 threads: fields ready 0.46 s; within 64 m of the player 26 houses, 7280 blocks: late by 0.78 s in the middle, 1.23 for nine in ten, 1.62 for 99 in 100, 2.48 at most; 0 % are over 2 s; written by the world's thread, 500 a tick: 0.82, 1.26, 2.49; farther off 50231 blocks: 8.7, 17.9, 27.2; near ones at rest 4.6 s, all 29.0 s; threads: opening 2.7 s, falling 82.7; ruin af0a096b90ff9622
+[]
+compiled ahead for 26.3 s; 50000 kg, player at 110 0, 254 houses, rest states known
+doubt 3 threads: fields ready 0.50 s; within 64 m of the player 26 houses, 11789 blocks: late by 0.96 s in the middle, 1.35 for nine in ten, 2.02 for 99 in 100, 2.44 at most; 2 % are over 2 s; written by the world's thread, 500 a tick: 1.00, 1.36, 2.46; farther off 77583 blocks: 10.6, 22.7, 31.7; near ones at rest 5.0 s, all 34.2 s; threads: opening 2.7 s, falling 98.2; ruin 30c715af5b9c0208
+[]
+compiled ahead for 26.7 s; 95000 kg, player at 60 60, 254 houses, rest states known
+doubt 3 threads: fields ready 0.45 s; within 64 m of the player 32 houses, 16706 blocks: late by 0.88 s in the middle, 1.37 for nine in ten, 1.45 for 99 in 100, 2.31 at most; 0 % are over 2 s; written by the world's thread, 500 a tick: 1.18, 1.45, 2.31; farther off 103280 blocks: 10.1, 21.9, 34.2; near ones at rest 4.3 s, all 36.8 s; threads: opening 2.8 s, falling 106.0; ruin 0986abc5540e7fb0
+[]
+compiled ahead for 27.7 s; 95000 kg, player at 0 0, 254 houses, rest states known
+doubt 3 threads: fields ready 0.63 s; within 64 m of the player 28 houses, 18497 blocks: late by 0.93 s in the middle, 1.46 for nine in ten, 1.48 for 99 in 100, 1.70 at most; 0 % are over 2 s; written by the world's thread, 500 a tick: 1.55, 1.99, 2.07; farther off 101489 blocks: 7.6, 20.0, 37.0; near ones at rest 2.5 s, all 39.7 s; threads: opening 3.1 s, falling 113.5; ruin 0986abc5540e7fb0
+[-Dpitch=18]
+compiled ahead for 26.3 s; 5000 kg, player at 100 0, 480 houses, rest states known
+doubt 3 threads: fields ready 0.52 s; within 64 m of the player 50 houses, 1551 blocks: late by 0.58 s in the middle, 1.19 for nine in ten, 1.45 for 99 in 100, 1.84 at most; 0 % are over 2 s; written by the world's thread, 500 a tick: 0.62, 1.22, 1.89; farther off 24005 blocks: 7.1, 15.0, 27.4; near ones at rest 4.4 s, all 32.3 s; threads: opening 6.1 s, falling 89.1; ruin d253200e1a33ed5a
+[-Dpitch=18]
+compiled ahead for 26.1 s; 25000 kg, player at 110 0, 480 houses, rest states known
+doubt 3 threads: fields ready 0.54 s; within 64 m of the player 52 houses, 9151 blocks: late by 1.74 s in the middle, 2.91 for nine in ten, 3.75 for 99 in 100, 4.66 at most; 38 % are over 2 s; written by the world's thread, 500 a tick: 1.77, 2.92, 4.68; farther off 65042 blocks: 12.1, 25.6, 44.4; near ones at rest 7.0 s, all 46.7 s; threads: opening 6.5 s, falling 131.9; ruin ae51873c1b31dd9b
+[-Dpitch=18]
+compiled ahead for 24.9 s; 95000 kg, player at 150 0, 480 houses, rest states known
+doubt 3 threads: fields ready 0.51 s; within 64 m of the player 47 houses, 13734 blocks: late by 1.54 s in the middle, 2.31 for nine in ten, 3.00 for 99 in 100, 4.56 at most; 21 % are over 2 s; written by the world's thread, 500 a tick: 1.58, 2.32, 4.60; farther off 143528 blocks: 20.1, 42.2, 67.5; near ones at rest 6.9 s, all 70.9 s; threads: opening 6.5 s, falling 204.5; ruin d820508b5d9ed263
+[-Dpitch=18 -Dseed=5]
+compiled ahead for 27.4 s; 10000 kg, player at 90 30, 480 houses, rest states known
+doubt 3 threads: fields ready 0.52 s; within 64 m of the player 53 houses, 4418 blocks: late by 1.25 s in the middle, 1.96 for nine in ten, 2.79 for 99 in 100, 3.52 at most; 8 % are over 2 s; written by the world's thread, 500 a tick: 1.32, 2.00, 3.57; farther off 35771 blocks: 9.8, 23.7, 37.6; near ones at rest 6.2 s, all 41.7 s; threads: opening 7.2 s, falling 116.2; ruin c74dda0190e77ceb
+[]
+compiled ahead for 26.7 s; 95000 kg, player at 150 0, 254 houses, rest states each
+doubt 3 threads: fields ready 0.42 s; within 64 m of the player 20 houses, 10175 blocks: late by 0.88 s in the middle, 1.15 for nine in ten, 1.18 for 99 in 100, 1.83 at most; 0 % are over 2 s; written by the world's thread, 500 a tick: 0.92, 1.18, 1.86; farther off 109811 blocks: 13.1, 27.5, 39.3; near ones at rest 4.0 s, all 42.0 s; threads: opening 12.0 s, falling 112.1; ruin 0986abc5540e7fb0
+[]
+compiled ahead for 46.8 s; 95000 kg, player at 150 0, 254 houses, rest states known
+doubt 1 threads: fields ready 1.02 s; within 64 m of the player 20 houses, 10175 blocks: late by 2.25 s in the middle, 3.91 for nine in ten, 5.11 for 99 in 100, 6.29 at most; 58 % are over 2 s; written by the world's thread, 500 a tick: 2.26, 3.95, 6.32; farther off 109811 blocks: 33.5, 71.5, 103.3; near ones at rest 10.2 s, all 107.8 s; threads: opening 2.6 s, falling 104.0; ruin 0986abc5540e7fb0
+[]
+compiled ahead for 31.7 s; 95000 kg, player at 150 0, 254 houses, rest states known
+doubt 2 threads: fields ready 0.62 s; within 64 m of the player 20 houses, 10175 blocks: late by 1.10 s in the middle, 1.71 for nine in ten, 1.93 for 99 in 100, 2.73 at most; 0 % are over 2 s; written by the world's thread, 500 a tick: 1.12, 1.75, 2.76; farther off 109811 blocks: 17.6, 37.1, 53.2; near ones at rest 5.6 s, all 56.4 s; threads: opening 2.7 s, falling 108.5; ruin 0986abc5540e7fb0
+[]
+compiled ahead for 24.8 s; 95000 kg, player at 150 0, 254 houses, rest states known
+doubt 4 threads: fields ready 0.47 s; within 64 m of the player 20 houses, 10175 blocks: late by 0.58 s in the middle, 0.70 for nine in ten, 0.72 for 99 in 100, 1.18 at most; 0 % are over 2 s; written by the world's thread, 500 a tick: 0.68, 0.83, 1.21; farther off 109811 blocks: 8.9, 18.1, 25.5; near ones at rest 3.2 s, all 27.8 s; threads: opening 2.9 s, falling 106.0; ruin 0986abc5540e7fb0
+[-Dstrength=.25]
+compiled ahead for 29.5 s; 95000 kg, player at 150 0, 254 houses, rest states known
+doubt 3 threads: fields ready 0.45 s; within 64 m of the player 20 houses, 10853 blocks: late by 0.76 s in the middle, 1.12 for nine in ten, 1.18 for 99 in 100, 1.64 at most; 0 % are over 2 s; written by the world's thread, 500 a tick: 0.85, 1.14, 1.67; farther off 125648 blocks: 14.5, 31.2, 44.6; near ones at rest 4.1 s, all 47.9 s; threads: opening 2.6 s, falling 138.6; ruin ef0e2bf628796570

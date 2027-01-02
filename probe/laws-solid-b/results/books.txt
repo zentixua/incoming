@@ -1,0 +1,16 @@
+brick wall held at foot and head, 3 blocks free, kPa       law   35.95  by hand   31.48
+the same, 6 free                                           law    7.96  by hand    7.87
+brick plate 5 x 5 held all round                           law   39.51  by hand   30.35
+brick plate 9 x 9 held all round                           law   11.85  by hand    9.37
+free wall of brick 4 high, wind across                     law    2.23  by hand    2.21
+barn in a wind along its rows, kPa: braced against plain   law    2.54  by hand    2.69
+the same in g of a shake                                   law    1.17  by hand    1.06
+heavy roof on log posts, shake in g: braced against plain  law    1.84  by hand    0.92
+the same shaken across the braces                          law    0.68  by hand    0.92
+free wall, kPa: along against across                       law  236.43  by hand    2.23
+free wall across, kPa: ribs against none                   law   25.84  by hand    2.23
+longest arm of boards, blocks                              law    8.00  by hand    8.00
+longest arm of brick, blocks                               law    2.00  by hand    2.00
+longest arm of masonry, blocks                             law    2.00  by hand    2.00
+longest arm of concrete, blocks                            law    4.00  by hand    4.00
+longest arm of rock, blocks                                law    5.00  by hand    5.00

@@ -1,0 +1,7 @@
+the game: TNT (power 4) kills within 4.3 m, takes half within 6.0; a creeper (3) 2.6 and 4.1
+ 0.42 kg: an ordinary body dies within 0.8 m, the unluckiest of ten within 0.9; half its health within 0.8 m
+ 1.00 kg: an ordinary body dies within 1.1 m, the unluckiest of ten within 1.3; half its health within 1.2 m
+ 2.00 kg: an ordinary body dies within 1.6 m, the unluckiest of ten within 1.8; half its health within 1.7 m
+ 4.00 kg: an ordinary body dies within 2.1 m, the unluckiest of ten within 2.4; half its health within 2.3 m
+ 8.10 kg: an ordinary body dies within 2.8 m, the unluckiest of ten within 3.2; half its health within 3.2 m
+19.20 kg: an ordinary body dies within 4.1 m, the unluckiest of ten within 4.6; half its health within 5.2 m

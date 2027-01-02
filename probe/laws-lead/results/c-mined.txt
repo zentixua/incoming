@@ -1,0 +1,7 @@
+
+Mined, all walls of the ground floor from its left end wall on: 144 runs in 1 s
+  wooden house, ground floor [3, 0, 5]           live step   0.0 % and   0.0 %, T  0.0, back 0, gap 0.84, old mark 0 % | 0 0 0 0 0 0 14 14 27 27 35 250
+  brick house, ground floor [9, 0, 6]            live step   0.0 % and   0.0 %, T  0.0, back 0, gap 1.00, old mark 0 % | 0 0 0 0 0 0 0 0 0 0 0 400
+  stone tower, ground floor [2, 0, 2]            live step   0.0 % and   0.0 %, T  0.0, back 0, gap 1.00, old mark 0 % | 0 0 0 0 0 0 0 0 0 0 986 986
+  flats, ground floor [16, 0, 7]                 live step   0.0 % and   0.0 %, T  0.0, back 0, gap 1.00, old mark 0 % | 0 0 0 0 0 0 0 0 0 0 8 2079
+  LIVE 4 of 4; STEP half 0.0 % (3), quarter 0.0 % (2), by building: brick house 0.0, flats 0.0, stone tower 0.0, wooden house 0.0 (6); ROUGHNESS 0.0 (3); steps back over a tenth in 0, over a quarter in 0; median gap 1.00

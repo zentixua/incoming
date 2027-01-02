@@ -1,0 +1,14 @@
+
+Mined, all walls of the ground floor from its left end wall on: 144 runs in 2 s
+  wooden house, ground floor [10, 0, 3]          live step   0.0 % and   0.0 %, T  0.0, back 33, gap 0.45, old mark 0 % | 0 0 0 20 20 61 257 257 269 433 427 400
+  brick house, ground floor [4, 0, 5]            live step   0.0 % and   0.0 %, T  0.0, back 0, gap 0.89, old mark 0 % | 0 0 0 0 0 0 10 10 15 31 43 400
+  stone tower, ground floor [2, 0, 5]            live step   0.0 % and   0.0 %, T  0.0, back 0, gap 1.00, old mark 0 % | 0 0 0 0 0 0 0 0 0 0 986 986
+  flats, ground floor [22, 0, 3]                 live step   0.0 % and   0.0 %, T  0.0, back 42, gap 0.38, old mark 0 % | 0 0 0 2 166 205 1017 1176 1291 1509 2121 2079
+  LIVE 4 of 4; STEP half 0.0 % (3), quarter 0.0 % (2), by building: brick house 0.0, flats 0.0, stone tower 0.0, wooden house 0.0 (6); ROUGHNESS 0.0 (3); steps back over a tenth in 0, over a quarter in 0; median gap 0.89
+
+Shaken, 0.1 to 3 g: 240 runs in 4 s
+  wooden house, ground floor [10, 0, 3]          live step   0.0 % and   0.0 %, T  0.0, back 0, gap 1.00, old mark 0 % | 0 0 0 0 0 0 0 0 0 510 510 510
+  brick house, ground floor [4, 0, 5]            live step   0.0 % and   0.0 %, T  0.0, back 0, gap 1.00, old mark 0 % | 0 0 0 0 0 0 0 0 0 510 510 510
+  stone tower, ground floor [2, 0, 5]            live step   0.0 % and   0.0 %, T  0.0, back 0, gap 1.00, old mark 0 % | 0 0 1037 1037 1037 1037 1037 1037 1037 1037 1037 1037
+  flats, ground floor [22, 0, 3]                 live step   0.0 % and   0.0 %, T  0.7, back 0, gap 0.95, old mark 0 % | 0 0 0 0 0 0 0 0 2272 2383 2383 2383
+  LIVE 4 of 4; STEP half 0.0 % (3), quarter 0.0 % (2), by building: brick house 0.0, flats 0.0, stone tower 0.0, wooden house 0.0 (6); ROUGHNESS 0.2 (3); steps back over a tenth in 0, over a quarter in 0; median gap 1.00

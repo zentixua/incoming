@@ -1,0 +1,29 @@
+Timed.java: the way this replaced, equations solved each step, kept as the control
+five storeys, 4 posts of a corner, 1120 blocks, 0.3 of the strength:
+    step 1/60 s, exact to 1e-04:   626 fell (626 as in the first), 1.32 s of play,  2993 ms, 37.9 ms a step, 72 rounds a step
+    step 1/60 s, exact to 1e-05:   626 fell (626 as in the first), 1.32 s of play,  3834 ms, 48.5 ms a step, 87 rounds a step
+    step 1/120 s, exact to 1e-04:   610 fell (610 as in the first), 1.19 s of play,  2476 ms, 17.3 ms a step, 34 rounds a step
+    step 1/20 s, exact to 1e-04:   498 fell (493 as in the first), 2.85 s of play,  3138 ms, 55.0 ms a step, 91 rounds a step
+bridge, a pier, 1047 blocks, 0.3 of the strength:
+    step 1/60 s, exact to 1e-04:   224 fell (224 as in the first), 0.70 s of play,   854 ms, 20.3 ms a step, 30 rounds a step
+    step 1/60 s, exact to 1e-05:   224 fell (224 as in the first), 0.70 s of play,  1117 ms, 26.6 ms a step, 42 rounds a step
+    step 1/120 s, exact to 1e-04:   224 fell (224 as in the first), 0.67 s of play,   789 ms, 9.9 ms a step, 18 rounds a step
+    step 1/20 s, exact to 1e-04:   248 fell (224 as in the first), 0.80 s of play,   212 ms, 13.2 ms a step, 24 rounds a step
+tower, half of its foot, 1037 blocks, 0.3 of the strength:
+    step 1/60 s, exact to 1e-04:   987 fell (987 as in the first), 1.25 s of play,   929 ms, 12.4 ms a step, 21 rounds a step
+    step 1/60 s, exact to 1e-05:   987 fell (987 as in the first), 1.25 s of play,  1084 ms, 14.5 ms a step, 24 rounds a step
+    step 1/120 s, exact to 1e-04:   987 fell (987 as in the first), 1.12 s of play,  1082 ms, 8.1 ms a step, 15 rounds a step
+    step 1/20 s, exact to 1e-04:   989 fell (987 as in the first), 1.05 s of play,   165 ms, 7.8 ms a step, 11 rounds a step
+cottage, front half, 295 blocks, 0.3 of the strength:
+    step 1/60 s, exact to 1e-04:   121 fell (121 as in the first), 0.75 s of play,    98 ms, 2.2 ms a step, 10 rounds a step
+    step 1/60 s, exact to 1e-05:   121 fell (121 as in the first), 0.75 s of play,   110 ms, 2.5 ms a step, 13 rounds a step
+    step 1/120 s, exact to 1e-04:   121 fell (121 as in the first), 0.69 s of play,   142 ms, 1.7 ms a step, 8 rounds a step
+    step 1/20 s, exact to 1e-04:   121 fell (121 as in the first), 1.05 s of play,    77 ms, 3.7 ms a step, 18 rounds a step
+flats, end 12 of the ground floor, 8532 blocks, 0.3 of the strength:
+    step 1/60 s, exact to 1e-04:  7845 fell (7845 as in the first), 0.92 s of play,  9480 ms, 172.4 ms a step, 44 rounds a step
+    step 1/60 s, exact to 1e-05:  7845 fell (7845 as in the first), 0.92 s of play, 14559 ms, 264.7 ms a step, 55 rounds a step
+    step 1/120 s, exact to 1e-04:  7354 fell (7352 as in the first), 0.94 s of play, 16579 ms, 146.7 ms a step, 36 rounds a step
+    step 1/20 s, exact to 1e-04:  7973 fell (7836 as in the first), 1.55 s of play,  9267 ms, 298.9 ms a step, 73 rounds a step
+five storeys, 4 posts of a corner, 1120 blocks, 1.0 of the strength:
+    step 1/60 s, exact to 1e-04:     0 fell (0 as in the first), 0.82 s of play,   744 ms, 15.2 ms a step, 26 rounds a step
+    step 1/60 s, exact to 1e-05:     0 fell (0 as in the first), 0.

@@ -1,0 +1,6 @@
+35 stone home 19.0              854 lost  709 | half step  718 off  85 | untouched 0 | turned off 2 2 0 0
+33 stone home 14.0              854 lost  575 | half step  558 off  25 | untouched 0 | turned off 1 0 1 3
+31 stone home 10.0              854 lost  457 | half step  502 off  69 | untouched 0 | turned off 1 1 1 1
+30 stone home 8.0               854 lost  353 | half step  381 off  44 | untouched 0 | turned off 0 0 0 0
+34 stone home 17.0              854 lost  624 | half step  645 off  33 | untouched 0 | turned off 0 0 0 0
+32 stone home 12.0              854 lost  579 | half step  580 off   1 | untouched 0 | turned off 0 0 0 0

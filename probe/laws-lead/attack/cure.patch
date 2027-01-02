@@ -1,0 +1,47 @@
+--- a/probe/laws-solid-c/java/Stand.java
++++ b/probe/laws-solid-c/java/Stand.java
+@@ -99,7 +99,7 @@
+             // what bends before it is lost is pulled as well as pressed; brick and stone hold together by what lies on them (est.: a tenth)
+             pull[i] = (int) Math.round(s.bend() / 1000 * (s.turn() > 0 ? 1 : .1));
+             // est.: brick 5 MPa, the others by the support law's own table
+-            crush[i] = (int) Math.round(5000 * s.hold().crush() / 30);
++            crush[i] = (int) Math.round(5000 * s.hold().crush() / 30); if (pull[i] == 0) pull[i] = Math.max(1, crush[i] / 10);
+             based[i] = grid[cell[i] - dy] < 0 && cells.at(x[i], y[i] - 1, z[i]).solid();
+             // what hangs from rock; soil over a cellar lies on it and holds nothing (est.)
+             Stuff over = cells.at(x[i], y[i] + 1, z[i]);
+@@ -114,7 +114,7 @@
+             if (j < 0 || loose[j] || crown[i] != crown[j]) continue;
+             // blocks that share a neighbour hold by it, and do not begin to hold each other when it goes
+             if (EX[k] != 0 && body(cell[i] + EX[k]) || EY[k] != 0 && body(cell[i] + EY[k] * dy) || EZ[k] != 0 && body(cell[i] + EZ[k] * dz)) continue;
+-            edges[i] |= (short) (1 << k);
++            edges[i] |= (short) (1 << k); edges[j] |= (short) (1 << BACK[6 + k] - 6);
+         }
+         costs();
+         int[] q = new int[n];
+@@ -495,7 +495,7 @@
+     /** What stands is seen to stand: where its weight, {@link #MARGIN} times over, finds no way, the faces out of that part bear what it takes. */
+     private void prove() {
+         if (floats > 0) floating = afloat();
+-        for (int round = 0; round < 200; round++) {
++        for (int round = 0; round < 100000; round++) {
+             boolean[] in = stuck(MARGIN);
+             if (in == null) return;
+             // by part, for two that are stuck apart have nothing to do with each other
+@@ -523,7 +523,7 @@
+                 double more = Math.min(1e6, Math.max(1.02, 1.001 * load / Math.max(1, bears)));
+                 for (int k = 0; k < t; k++) {
+                     int i = q[k];
+-                    boolean rim = based[i] || held[i];
++                    boolean rim = round > 60 || based[i] || held[i];
+                     for (int o = 0; o < 18; o++) { int j = there(cell[i] + over(o)); if (j >= 0 && !in[j] && (o < 6 || (edges[i] >> o - 6 & 1) != 0 || (edges[j] >> BACK[o] - 6 & 1) != 0)) { rim = true; now[j] = Math.max(now[j], spare[j] * more); } }
+                     if (rim) now[i] = Math.max(now[i], spare[i] * more);
+                 }
+@@ -644,7 +644,7 @@
+                 azz[r] += t * pz * pz;
+                 axz[r] += t * px * pz;
+                 own[r] += t * t * t;
+-                af[r] += t * pull[i];
++                if (!based[i]) af[r] += t * pull[i];
+                 ac[r] += t * crush[i];
+                 lx[r] = Math.min(lx[r], (int) px); hx[r] = Math.max(hx[r], (int) px);
+                 lz[r] = Math.min(lz[r], (int) pz); hz[r] = Math.max(hz[r], (int) pz);

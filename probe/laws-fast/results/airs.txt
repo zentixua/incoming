@@ -1,0 +1,6 @@
+wood     air 2.48 s, shaping 0.08, pressing 0.03, solid 3.04; calm at 0.640, pieces 4374
+brick    air 1.99 s, shaping 0.02, pressing 0.02, solid 1.77; calm at 0.500, pieces 4236
+masonry  air 1.98 s, shaping 0.02, pressing 0.02, solid 1.77; calm at 0.484, pieces 4298
+wood     air 2.20 s, shaping 0.05, pressing 0.02, solid 3.03; calm at 0.640, pieces 4374
+brick    air 2.08 s, shaping 0.01, pressing 0.02, solid 1.83; calm at 0.500, pieces 4236
+masonry  air 1.99 s, shaping 0.02, pressing 0.02, solid 1.80; calm at 0.484, pieces 4298

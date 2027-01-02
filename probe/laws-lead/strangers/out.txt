@@ -1,0 +1,45 @@
+HYDRAULIC PRESS
+  pump only, crate, platen as built: 138 kPa = 1242 kN up (the platen weighs 690); piece now 'crate', its "load" NaN; news {}
+  pump only, crate, platen without pull and shear: 138 kPa = 1242 kN up (the platen weighs 690); piece now 'crate', its "load" NaN; news {}
+  pump only, glass, platen without pull and shear: 138 kPa = 1242 kN up (the platen weighs 690); piece now 'glass', its "load" NaN; news {}
+  pump only, glass, platen with bears x 0.05: 101 kPa = 912 kN up (the platen weighs 690); piece now 'glass', its "load" NaN; news {broken iron=54, laid iron=54}
+  crate, 0.00 kg pumped: 0.0 kPa in both cylinders, 0.0 kN at the pump's one block, 0.1 kN on the piece; piece whole
+  crate, 0.04 kg pumped: 0.3 kPa in both cylinders, 0.3 kN at the pump's one block, 2.4 kN on the piece; [crate at y=4 by press, bore 2 kPa of 1]
+  crate, 1.00 kg pumped, ram not connected: 6.9 kPa in both cylinders, 6.9 kN at the pump's one block, 62.1 kN on the piece; piece whole
+  iron, 1.00 kg pumped: 6.9 kPa in both cylinders, 6.9 kN at the pump's one block, 62.1 kN on the piece; piece whole
+  stone, 0.66 kg pumped: 4.6 kPa in both cylinders, 4.6 kN at the pump's one block, 41.1 kN on the piece; [stone at y=4 by press, bore 40 kPa of 40]
+  iron, 5.25 kg pumped: 36.2 kPa in both cylinders, 36.2 kN at the pump's one block, 326.1 kN on the piece; [iron at y=4 by press, bore 311 kPa of 300]
+WHISPER GALLERY
+ by the laws' air: a warm breath in one focus (a whisper is about 1e-5 J)
+  oval hall     1e-05 J: far focus 0.0404 Pa, middle 0.0498, half way to it 0.0498, seven beside it 0.0672; told 'struck' 0, with 0.00 Pa at the focus, 0.00 at most elsewhere
+  open field    1e-05 J: far focus 0.146 Pa, middle 0.103, half way to it 0.103, seven beside it 0.0517; told 'struck' 0, with 0.00 Pa at the focus, 0.00 at most elsewhere
+    the far focus hears 0.3 times what it does in the open, 0.81 times the middle of the hall
+  oval hall     1e+00 J: far focus 0.0861 Pa, middle 0.102, half way to it 0.102, seven beside it 0.0985; told 'struck' 0, with 0.00 Pa at the focus, 0.00 at most elsewhere
+  open field    1e+00 J: far focus 0.123 Pa, middle 0.141, half way to it 0.141, seven beside it 0.173; told 'struck' 0, with 0.00 Pa at the focus, 0.00 at most elsewhere
+    the far focus hears 0.7 times what it does in the open, 0.84 times the middle of the hall
+  oval hall     1e+04 J: far focus 1.59 Pa, middle 1.54, half way to it 1.54, seven beside it 1.71; told 'struck' 0, with 0.00 Pa at the focus, 0.00 at most elsewhere
+  open field    1e+04 J: far focus 0.162 Pa, middle 0.219, half way to it 0.219, seven beside it 0.171; told 'struck' 0, with 0.00 Pa at the focus, 0.00 at most elsewhere
+    the far focus hears 9.8 times what it does in the open, 1.03 times the middle of the hall
+  oval hall     1e+06 J: far focus 228 Pa, middle 178, half way to it 178, seven beside it 231; told 'struck' 4, with 2.06e+03 Pa at the focus, 4.14e+03 at most elsewhere
+  open field    1e+06 J: far focus 3.01 Pa, middle 8.40, half way to it 8.40, seven beside it 2.15; told 'struck' 4, with 2.06e+03 Pa at the focus, 4.14e+03 at most elsewhere
+    the far focus hears 75.6 times what it does in the open, 1.28 times the middle of the hall
+ by the mod's own rays over what read() says of the walls (share of the voice within 1.5 m, one echo)
+  oval hall: far focus 52.4 %, middle 21.0 %, seven beside the focus 8.8 %
+  open field: far focus 2.0 %, middle 4.0 %, seven beside the focus 1.9 %
+  oval hall, a screen before the far focus: far focus 9.0 %, middle 21.0 %, seven beside the focus 5.4 %
+CANNON OF BLOCKS
+ by the laws alone
+  iron barrel, crate ball, 2 kg: barrel lost 0 of its blocks, ball tore loose 1 times and lies at x = 12.5 (from 7.5), wall lost 0 (0 in the player's name)
+  iron barrel, crate ball, 4 kg: barrel lost 0 of its blocks, ball tore loose 1 times and lies at x = 15.5 (from 7.5), wall lost 0 (0 in the player's name)
+  iron barrel, crate ball, 6 kg: barrel lost 7 of its blocks, ball tore loose 1 times and lies at x = 15.5 (from 7.5), wall lost 0 (0 in the player's name)
+  iron barrel, stone ball, 4 kg: barrel lost 0 of its blocks, ball tore loose 17 times and lies at x = 7.5 (from 7.5), wall lost 0 (0 in the player's name)
+  planks barrel, crate ball, 2 kg: barrel lost 66 of its blocks, ball tore loose 1 times and lies at x = 12.5 (from 7.5), wall lost 0 (0 in the player's name)
+ the ball thrown by the mod: does a flying block break what it meets?
+  iron barrel, stone ball, 0 kg, ball pushed 240 kN s: barrel lost 0 of its blocks, ball tore loose 1 times and lies at x = 11.5 (from 7.5), wall lost 0 (0 in the player's name)
+  iron barrel, stone ball, 0 kg, ball pushed 960 kN s: barrel lost 0 of its blocks, ball tore loose 1 times and lies at x = 11.5 (from 7.5), wall lost 0 (0 in the player's name)
+ and the blow given by the mod as well
+  iron barrel, stone ball, 0 kg, ball pushed 24 kN s, the same said to the wall: barrel lost 0 of its blocks, ball tore loose 1 times and lies at x = 15.5 (from 7.5), wall lost 5 (5 in the player's name)
+  iron barrel, stone ball, 0 kg, ball pushed 240 kN s, the same said to the wall: barrel lost 0 of its blocks, ball tore loose 1 times and lies at never laid (from 7.5), wall lost 5 (5 in the player's name)
+  iron barrel, crate ball, 0 kg, ball pushed 30 kN s, the same said to the wall: barrel lost 0 of its blocks, ball tore loose 1 times and lies at never laid (from 7.5), wall lost 5 (5 in the player's name)
+  iron barrel, crate ball, 0 kg, ball pushed 3 kN s, the same said to the wall: barrel lost 0 of its blocks, ball tore loose 1 times and lies at x = 15.5 (from 7.5), wall lost 5 (5 in the player's name)
+  iron barrel, crate ball, 0 kg, ball pushed 0 kN s, the same said to the wall: barrel lost 0 of its blocks, ball tore loose 2 times and lies at x = 13.5 (from 7.5), wall lost 0 (0 in the player's name)

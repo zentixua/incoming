@@ -1,0 +1,13 @@
+a mast one block thick, 24 high, wind on every block of it; kN/m2 at the first joint that gives / at the fall
+  log,  3 high: B 28.22, by hand 27.76, A 11.95
+  log,  6 high: B 6.98, by hand 6.98, A 7.17
+  log, 12 high: B 1.77, by hand 1.77, A 4.78
+  log, 24 high: B 0.46, by hand 0.45, A 3.58
+  log, 48 high: B 0.12, by hand 0.12, A 2.98
+  log      B: bare 0.45 / 0.45 (by hand 0.45); on ropes 0.97 / 1.70 (by hand 0.89 at the foot); on stairs of blocks 2.21 / 3.26
+  log      C: bare 0.45 / 0.45 (by hand 0.45); on ropes 0.98 / 195.89 (by hand 0.89 at the foot); on stairs of blocks 2.61 / 3.92
+  log      A: bare 3.58; on stairs of blocks 9.91 (kN on every block of the mast; from which side cannot be said)
+  concrete B: bare 0.73 / 0.73 (by hand 0.73); on ropes 1.17 / 1.78 (by hand 1.11 at the foot); on stairs of blocks 3.73 / 5.58
+  concrete C: bare 0.73 / 0.73 (by hand 0.73); on ropes 1.18 / 196.03 (by hand 1.11 at the foot); on stairs of blocks 3.46 / 6.53
+  concrete A: bare 6.92; on stairs of blocks 18.28 (kN on every block of the mast; from which side cannot be said)
+(mast: 10 s)

@@ -1,0 +1,7 @@
+at 1.00 of the strength
+the solver's own settings
+  exact to 1e-7 kN, not 1e-5                    36 of 36 the same; apart    0 of 5143 lost (0.0 %); worst 0 of 28: cabin 1 kg
+  exact to 1e-3 kN                              36 of 36 the same; apart    0 of 5143 lost (0.0 %); worst 0 of 28: cabin 1 kg
+  the first step as soft as it goes             36 of 36 the same; apart    0 of 5143 lost (0.0 %); worst 0 of 28: cabin 1 kg
+  the first step at a thirtieth                 36 of 36 the same; apart    0 of 5143 lost (0.0 %); worst 0 of 28: cabin 1 kg
+0 solves did not arrive; 42 s

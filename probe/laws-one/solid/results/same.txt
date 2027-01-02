@@ -1,0 +1,10 @@
+strength .3
+five storeys, a corner's posts: fell 612; turned 612 same, turned 612 same, turned 612 same, turned 612 same, turned 612 same, turned 612 same, turned 612 same, shuffled 612 same, shuffled 612 same, moved 612 same, moved 612 same
+bridge, a pier: fell 343; turned 343 same, turned 343 same, turned 343 same, turned 343 same, turned 343 same, turned 343 same, turned 343 same, shuffled 343 same, shuffled 343 same, moved 343 same, moved 343 same
+tower, half its foot: fell 748; turned 744 off by 26, turned 715 off by 37, turned 723 off by 37, turned 748 off by 10, turned 744 off by 26, turned 715 off by 37, turned 723 off by 39, shuffled 748 same, shuffled 748 same, moved 748 same, moved 748 same
+cottage, its front half: fell 121; turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, shuffled 121 same, shuffled 121 same, moved 121 same, moved 121 same
+strength .4
+five storeys, a corner's posts: fell 372; turned 372 same, turned 372 same, turned 372 same, turned 372 same, turned 371 off by 1, turned 372 same, turned 372 same, shuffled 372 same, shuffled 372 same, moved 372 same, moved 372 same
+bridge, a pier: fell 217; turned 217 same, turned 217 same, turned 217 same, turned 217 same, turned 217 same, turned 217 same, turned 217 same, shuffled 217 same, shuffled 217 same, moved 217 same, moved 217 same
+tower, half its foot: fell 746; turned 753 off by 13, turned 738 off by 16, turned 745 off by 17, turned 746 off by 4, turned 753 off by 11, turned 738 off by 14, turned 745 off by 21, shuffled 746 same, shuffled 746 same, moved 746 same, moved 746 same
+cottage, its front half: fell 121; turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, turned 121 same, shuffled 121 same, shuffled 121 same, moved 121 same, moved 121 same

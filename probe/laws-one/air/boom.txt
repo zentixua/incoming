@@ -1,0 +1,4 @@
+200 m/s, 200 m up: the loudest 20 ms are 1.3 times the level straight below a source at rest, at -0.02 s after it was overhead (the cone by hand: NaN s); before that it is heard coming
+340 m/s, 200 m up: the loudest 20 ms are 7.5 times the level straight below a source at rest, at 0.00 s after it was overhead (the cone by hand: NaN s); before that it is heard coming
+450 m/s, 200 m up: the loudest 20 ms are 10.1 times the level straight below a source at rest, at 0.38 s after it was overhead (the cone by hand: 0.38 s); before that nothing at all, first heard at 0.38 s
+680 m/s, 200 m up: the loudest 20 ms are 7.5 times the level straight below a source at rest, at 0.50 s after it was overhead (the cone by hand: 0.50 s); before that nothing at all, first heard at 0.50 s

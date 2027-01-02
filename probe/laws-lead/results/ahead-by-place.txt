@@ -1,0 +1,6 @@
+street of 6 houses, [132, 540, 295, 132, 540, 160] blocks, 8.0 kg among them; all its work is 7.196 s of a worker
+said  0 s ahead: the same end in 8 of 8; left to do at the burst 7.2 s in the middle, 7.2 at most; 0.0 answers worked ahead a run, 0.0 of them spoiled and worked again; CONTROL, spoiled answers kept: 8 of 8 the same
+said  1 s ahead: the same end in 8 of 8; left to do at the burst 6.7 s in the middle, 6.7 at most; 1.0 answers worked ahead a run, 0.0 of them spoiled and worked again; CONTROL, spoiled answers kept: 8 of 8 the same
+said  4 s ahead: the same end in 8 of 8; left to do at the burst 6.7 s in the middle, 6.7 at most; 3.0 answers worked ahead a run, 1.5 of them spoiled and worked again; CONTROL, spoiled answers kept: 8 of 8 the same
+said 10 s ahead: the same end in 8 of 8; left to do at the burst 6.7 s in the middle, 7.2 at most; 7.6 answers worked ahead a run, 4.3 of them spoiled and worked again; CONTROL, spoiled answers kept: 5 of 8 the same
+said 60 s ahead: the same end in 8 of 8; left to do at the burst 6.7 s in the middle, 7.2 at most; 24.0 answers worked ahead a run, 19.0 of them spoiled and worked again; CONTROL, spoiled answers kept: 1 of 8 the same
