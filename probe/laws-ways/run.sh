@@ -1,5 +1,5 @@
 #!/bin/sh
-# The front between walls (docs/design/laws/front-between-walls.md) beside the gas equations in three dimensions. ./run.sh [judge|ours|far|time|same]; without a word: ours and far, some 20 s. OPT: for the JVM, as -Dways=false
+# The front between walls (docs/design/laws/front-between-walls.md) beside the gas equations in three dimensions. ./run.sh [judge|ours|far|time|same|faults]; without a word: ours and far, some 20 s. OPT: for the JVM, as -Dways=false
 # judge: works the equations again, some ten minutes on four processors; results/judge-*.txt are what it gave: scene, cells to a block, place, peak kPa, push Pa s, arrival ms.
 # First: cd ../../mod && ./gradlew :effects:joltData; cd ../probe/destruction-law && ../../mod/gradlew -q classpath
 set -e
@@ -19,6 +19,7 @@ run() { java -Xmx6g $OPT -cp "build/out:$cp" front."$@"; }
 case "${1:-ours}" in
   time) run Time;;
   same) run Same;;
+  faults) shift; run Faults "$@";;
   far) run Far 900;;
   ours) run Ours results/judge-narrow.txt go57 go55 57 55 46 in1; run Ours results/judge-wide.txt street7 street5 in3 in5 turn3 side3 cave; run Town theirs/street-tnt.txt; [ -n "$1" ] || run Far 900;;
 esac
