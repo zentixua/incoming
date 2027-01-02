@@ -480,6 +480,9 @@ end
 `terracotta`, `soil`, `leaves`, `plant`, `trifle`, `fence`, `firm` (не ломается никогда). В карте данных несуществующий
 блок пропускает только свою запись.
 
+Много блоков сразу удобнее указать тегом: добавь их в `zentix_effects:made_of/boards`, `masonry`, `concrete`, `metal` или `fence`
+(`data/zentix_effects/tags/block/made_of/boards.json`). Без того и другого блок со взрывоустойчивостью от 1200 считается `firm`.
+
 ### Местность при ядерном взрыве: теги `incoming:nuke_*`
 
 | Тег | Что с ним делает ядерный взрыв | Ванильные блоки в нём |

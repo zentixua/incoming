@@ -61,7 +61,12 @@ dependencies {
     baseCompileOnly("dev.ryanhcode.sable:sable-common-${minecraft_version}:${sable_version}") { transitive = false }
     labCompileOnly("dev.ryanhcode.sable:sable-common-${minecraft_version}:${sable_version}") { transitive = false }
     // trains and contraptions (Contraptions.Parts), if Create is there
-    ['base', 'lab'].each { add("${it}CompileOnly", "maven.modrinth:create:${create_version}") { transitive = false } }
+    ['base', 'lab'].each {
+        add("${it}CompileOnly", "maven.modrinth:create:${create_version}") { transitive = false }
+        add("${it}CompileOnly", "net.createmod.ponder:ponder-neoforge:${ponder_version}") { transitive = false }
+    }
+    // HooksTest reads its classes
+    testRuntimeOnly("maven.modrinth:create:${create_version}") { transitive = false }
     // Distant Horizons: the depth of its terrain (scene/view/DhDepthApi), if it is there
     sceneCompileOnly "maven.modrinth:distanthorizonsapi:${dh_api_version}"
     // Sodium: which build of a section is drawn (destruction/client/sodium), if it is there
@@ -145,6 +150,7 @@ neoForge {
             // tests by name and how often each: lab/Repeats.java
             systemProperty 'lab.only', (project.findProperty('partsOnly') ?: '').toString()
             systemProperty 'lab.repeat', (project.findProperty('partsRepeat') ?: '1').toString()
+            if (System.getenv('LAB_WORKS')) systemProperty 'lab.works', System.getenv('LAB_WORKS')
         }
         // cost of falls in the game loop: lab/Bench.java
         partsServer {
@@ -156,6 +162,8 @@ neoForge {
             // dynamite in a city: lab/City.java
             ['city', 'cellar', 'heaps', 'pile', 'lit', 'game', 'burnt', 'mine', 'blaze', 'kept'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
             if (System.getenv('LAB_WHY')) systemProperty 'zentix.falls.why', 'true'
+            // ticks longer than so many ms, and what of them was the engine's: lab, world/Spikes
+            if (System.getenv('LAB_SPIKES')) systemProperty 'lab.spikes', System.getenv('LAB_SPIKES')
             systemProperty 'lab.fires', System.getenv('LAB_FIRES') ?: ''
             // huge falls and what they leave: lab/Heavy.java
             systemProperty 'lab.heavy', System.getenv('LAB_HEAVY') ?: ''

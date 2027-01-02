@@ -18,7 +18,7 @@ final class Hits {
     /** Gone in this tick by the hands of who says so, and by whose deed: what stood there. */
     final Map<Long, Long> absent = new TreeMap<>(ua.zentix.laws.core.Hangs.ORDER);
 
-    /** Under a rule that is new in this tick, and by whose deed. */
+    /** Under a rule that is new in this tick, or with more to bear, and by whose deed. */
     final Map<Long, Long> ruled = new TreeMap<>(ua.zentix.laws.core.Hangs.ORDER);
 
     /** The ground that goes to and fro under these blocks. */
@@ -26,6 +26,17 @@ final class Hits {
 
     /** Land that comes off, and by whose deed. */
     final Map<Long, Long> shed = new TreeMap<>(ua.zentix.laws.core.Hangs.ORDER);
+
+    /** Of {@link #absent} what another law took or the game took from a building that is shaken: no honest digging. */
+    final Set<Long> lost = new HashSet<>();
+
+    /** Of {@link #ruled}, what is asked only because somebody took a block beside it with his hands. */
+    final Set<Long> hand = new HashSet<>();
+    /** Buildings that have looked at themselves in this step. */
+    final Set<Long> looked = new HashSet<>();
+
+    /** What has come to lie on others since they were looked at: they have more to bear. */
+    final Set<Long> fresh = new HashSet<>();
 
     /** By whose doing another law takes that block, or null. */
     Long takes(long at) { Long b = bored.get(at); if (b == null) b = absent.get(at); return b != null ? b : taken.get(at); }
