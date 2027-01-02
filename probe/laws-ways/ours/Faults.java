@@ -149,7 +149,10 @@ final class Faults {
                     OneFront g = run(u, kg, reach, 0);
                     for (int X = -reach; X <= reach; X++) for (int Z = -reach; Z <= reach; Z++) for (int Y = 0; Y <= s.high + 1; Y++) {
                         if (Math.abs(X - x) + Math.abs(Y - y) + Math.abs(Z - z) < 9 || s.is(X, Y, Z) || X * X + Z * Z > reach * reach) continue;
-                        double p = peak(f, X, Y, Z, 0), v = peak(g, X, Y, Z, 0), d = Math.abs(Math.log((v + 2000) / (p + 2000)));
+                        double p = peak(f, X, Y, Z, 0), v = peak(g, X, Y, Z, 0);
+                        // a closed place that gets a hole is another place
+                        if (off && p == 0) continue;
+                        double d = Math.abs(Math.log((v + 2000) / (p + 2000)));
                         if (d > worst) { worst = d; w = String.format("%s %d,%d,%d: at %d,%d,%d %.1f to %.1f kPa, open %.1f", off ? "taken" : "put", x, y, z, X, Y, Z, p / 1e3, v / 1e3, f.open(X, Y, Z, false) * f.wave.peak(Math.sqrt(X * X + Y * Y + Z * Z)) / 1e3); }
                     }
                 }

@@ -147,7 +147,7 @@ public final class OneFront {
             if (k > 0) f.inherit(levels[k - 1], N / 2);
             f.run(k == 0 ? 1 : N / 2 + 1, m, k == 0 ? out : null, null);
             levels[k] = f;
-            if (k == 0 && WALLS) ways = Ways.of(box(f, land), m, N, this::larger, out);
+            if (k == 0 && WALLS) { Field[] last = {f}; ways = Ways.of(box(f, land), m, N, q -> larger(last, q), out); }
             if (k > 0 && levels[k - 1] != null) levels[k - 1].pack();
         }
         if (levels[levels.length - 1] != null) levels[levels.length - 1].pack();
@@ -155,12 +155,13 @@ public final class OneFront {
 
     private Ways.Box box(Field f, Land l) { return new Ways.Box(l, wave, ox, oy, oz, f.x0, f.y0, f.z0, f.x1, f.y1, f.z1, f.tops, f.peak, f.late, f.open, Math.min(N, reach)); }
 
-    /** The same front through the blocks to so many of them from the charge; null: no land is in that box. */
-    private Ways.Box larger(int m) {
+    /** The same front through the blocks to so many of them from the charge, going on from where it stopped; null: no land is in that box. */
+    private Ways.Box larger(Field[] last, int m) {
         OneFront more = new OneFront(land.wider(m), ox, oy, oz, wave, m);
-        Field f = more.ground(m);
+        Field f = more.ground(m), g = f == null ? null : last[0].on(f, last[0].x1 + 1, m);
         if (f == null) return null;
-        f.run(1, m, (x, y, z, r) -> {}, null);
+        if (g == null) f.run(1, m, (x, y, z, r) -> {}, null);
+        last[0] = f;
         return box(f, more.land);
     }
 
@@ -280,7 +281,7 @@ public final class OneFront {
         /** In a box of blocks: what stands there. */
         Stuff[] what;
         /** What the standing blocks let round them, of the peak: is there a wave behind a wall? */
-        private float [] behind;
+        private float [] behind, shown;
         int[] tops;
         private boolean peakOnly;
         boolean sky;
@@ -341,7 +342,7 @@ public final class OneFront {
             column = null;
             trade = ringU = ringA = up = diag = part = null;
             from = second = null;
-            behind = null;
+            behind = shown = null;
             done = null;
             what = null;
             tops = null;
@@ -476,17 +477,17 @@ public final class OneFront {
             }
             // a wave still there when the reflected blow has cleared asks what is behind a wall: once more over the standing blocks, first
             if (out != null && lasts(to)) {
-                byte[] was = done.clone();
-                float[] p = peak.clone(), l = late.clone(), o = open.clone();
+                float[] p = peak, o = open;
+                if (behind == null) { behind = p.clone(); shown = o.clone(); } else for (int i = 0; i < done.length; i++) if (done[i] == 1) { behind[i] = p[i]; shown[i] = o[i]; }
+                peak = behind;
+                open = shown;
                 peakOnly = true;
                 for (int m = from; m <= to; m++) shell(m, null, null, false);
                 peakOnly = false;
-                behind = new float[peak.length];
-                for (int i = 0; i < behind.length; i++) behind[i] = open[i] > 0 ? root(peak[i] / open[i], false) : 0;
-                System.arraycopy(was, 0, done, 0, was.length);
-                System.arraycopy(p, 0, peak, 0, p.length);
-                System.arraycopy(l, 0, late, 0, l.length);
-                System.arraycopy(o, 0, open, 0, o.length);
+                // that answer stays as it is beside the second
+                peak = p;
+                open = o;
+                for (int i = 0; i < done.length; i++) if (done[i] == 2 && apart(i) >= from) done[i] = 0;
             }
             for (int m = from; m <= to; m++) shell(m, out, core, true);
         }
@@ -499,6 +500,26 @@ public final class OneFront {
                 if (of.land.top(of.ox + (int) Math.rint(x * f), of.oz + (int) Math.rint(z * f)) >= of.oy + Math.rint(y * f)) return false;
             }
             return true;
+        }
+
+        /** The shell a place lies in. */
+        private int apart(int i) { int x = i / sx, rest = i - x * sx, z = rest / sz; return Math.max(Math.abs(x + x0), Math.max(Math.abs(z + z0), Math.abs(rest - z * sz + y0))); }
+
+        /** The same front going on in a larger box from the rim of this one; null: what this one has will not do for it. */
+        Field on(Field g, int from, int to) {
+            if (g.y0 != y0 || g.y1 != y1 || behind == null && g.lasts(to)) return null;
+            if (behind != null) { g.behind = new float[g.peak.length]; g.shown = new float[g.peak.length]; }
+            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+                int i = index(x, y0, z), o = g.index(x, y0, z);
+                System.arraycopy(peak, i, g.peak, o, sz);
+                System.arraycopy(late, i, g.late, o, sz);
+                System.arraycopy(open, i, g.open, o, sz);
+                System.arraycopy(done, i, g.done, o, sz);
+                System.arraycopy(what, i, g.what, o, sz);
+                if (behind != null) { System.arraycopy(behind, i, g.behind, o, sz); System.arraycopy(shown, i, g.shown, o, sz); }
+            }
+            g.run(from, to, (x, y, z, r) -> {}, null);
+            return g;
         }
 
         /** Whether at the rim the push outlasts the clearing of a face one block wide: below that nothing depends on what is behind. */
@@ -1006,7 +1027,7 @@ public final class OneFront {
                 int px = x + dx * k, py = y + dy * k, pz = z + dz * k;
                 if (!in(px, py, pz)) return 0;
                 int i = index(px, py, pz);
-                if (!stuff(i, px, py, pz).solid()) return behind[i];
+                if (!stuff(i, px, py, pz).solid()) return shown[i] > 0 ? root(behind[i] / shown[i], false) : 0;
             }
             return 0;
         }

@@ -141,6 +141,8 @@ public final class Ways {
     private float[] peak, late, time, heads;
     /** How wholly each block lies in a way: so much of the difference to the open front counts. */
     private float[] counts;
+    /** How many of its sides are shut ({@link #shut}). */
+    private double[] sides;
 
     /** What the front does between walls in a box of blocks that it has run through; null where nothing is narrow. */
     /**
@@ -168,6 +170,7 @@ public final class Ways {
         w.blend();
         w.strike(out);
         w.what = w.wideX = w.wideY = w.wideZ = w.least = w.next = w.gaps = null;
+        w.sides = null;
         w.cell = w.field = w.apart = w.links = w.from = null;
         w.way = w.gone = null;
         w.begins = null;
@@ -351,7 +354,7 @@ public final class Ways {
     private boolean unsure;
 
     /** Sides that hold the front together: shut ones, and in a crossing the one that its gap would take away; what goes into a side way is shared out and does not spread besides. */
-    private double sides(int i, double s) { double c = Math.min(2, shut(i)); return c < 1 && crossing(i, s) > 0 ? 1 : c; }
+    private double sides(int k) { double c = Math.min(2, sides[k]); return c < 1 && crossing(cell[k], way[k]) > 0 ? 1 : c; }
 
     private static final int WIDEST = 32;
     /** Longer than this, blocks, no way is followed: four times as far as a box goes. */
@@ -410,9 +413,13 @@ public final class Ways {
         return v;
     }
 
-    /** How wide it is across the way a front goes through a block: into {@link #thin} and {@link #thick}. */
-    private void breadth(int i) {
-        double x = from(i, sx), y = from(i, 1), z = from(i, sz), most = Math.max(x, Math.max(y, z)) - 1e-6;
+    /** How wide it is across the way a front goes through a block: into {@link #thin} and {@link #thick}; and how many of its sides are shut, into {@link #sides}. */
+    private void breadth(int k) {
+        int i = cell[k];
+        if (least[i] == FREE || least[i] == 0) { thin = thick = FREE; return; }
+        double x = from(i, sx), y = from(i, 1), z = from(i, sz);
+        if (x + y + z == 0) { place(i); sides[k] = shut(i, way[k], px, py, pz); } else sides[k] = shut(i, way[k], x, y, z);
+        double most = Math.max(x, Math.max(y, z)) - 1e-6;
         int a = wideX[i], b = wideY[i], c = wideZ[i], along = -1, far = -1;
         // where it goes as much one way as another the wider of them is taken for its own
         if (x >= most && a > far) { far = a; along = 0; }
@@ -597,7 +604,7 @@ public final class Ways {
             for (int k = from[w]; k < from[w + 1]; k++) {
                 int i = cell[k];
                 if (ends(i)) leads[w] = FREE;
-                if (shut(i) < HALF) leads[w] = leastOn[w] = FREE;
+                if (sides[k] < HALF) leads[w] = leastOn[w] = FREE;
                 low = Math.min(low, py - in.y0);
                 high = Math.max(high, py - in.y0);
             }
@@ -625,7 +632,7 @@ public final class Ways {
             double mean = 0, narrow = 0;
             for (int k = a0; k < a1; k++) {
                 int i = cell[k];
-                double c = sides(i, way[k]);
+                double c = sides(k);
                 mean += way[k] / size;
                 narrow += c / size;
                 if (!unsure && (dark[w] || hidden[k])) edge(i);
@@ -718,9 +725,11 @@ public final class Ways {
         float[] up = new float[n], down = new float[n], least = new float[n], wide = new float[n], face = new float[n];
         boolean[] hidden = new boolean[n];
         counts = new float[n];
+        sides = new double[n];
         for (int k = 0; k < n; k++) {
             int i = cell[k];
-            if (shut(i) < HALF) { thin = crossing(i, way[k]); thick = FREE; } else breadth(i);
+            breadth(k);
+            if (sides[k] < HALF) { thin = crossing(i, way[k]); thick = FREE; }
             if (thin > 0 && thin < FREE) {
                 wide[k] = thick == FREE && sky(i) ? thin : (float) Math.sqrt(thin * (double) thick);
                 face[k] = (float) (thin * Math.min(thick, ALIKE * thin));
