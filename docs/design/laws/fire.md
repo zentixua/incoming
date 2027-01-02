@@ -80,7 +80,7 @@ a roof comes down within 40. TNT over a plank just lit goes off after some 100 s
 
 **What is burnt holds by no edge,** and a fall that begins later knows what fire has eaten (`nothingHangsWhereAHouseHasBurnt`: three houses, nothing hangs).
 
-**How long a house takes** (**P**, the scenes of `tools/exam.py` watched for up to 25 minutes, `main` beside it): of a house of boards 485 blocks are gone in the end and of a stone house with floors of boards 392, as on `main` (484 and 392). Only later: the first is all alight after 5 minutes, half gone after 6, all after 9 (3 on `main`); the second catches after 5, is half gone after 11 and all after 13 (4 on `main`). Nothing hangs in either.
+**How long a house takes** (**P**, the scenes of `tools/exam.py` watched for up to 25 minutes, `main` beside it): of a house of boards 485 blocks are gone in the end and of a stone house with floors of boards 392, as on `main` (484 and 392). Only later: the first is all alight after 5 minutes, half gone after 6, all after 9 (3 on `main`); the second catches after 5, is half gone after 11 and all after 13 (4 on `main`). Of a row of four brick houses 854 are gone after 14 minutes (584 on `main` after 5, still burning then). Nothing hangs in any.
 
 **No tick waits for a great hall.** The longest piece of work in a hall of 121,000 places: reading it 2.6 ms (140 before), its air 1.4 to 6 (39 to 55 before), and a step of that air costs a third of what it did.
 
