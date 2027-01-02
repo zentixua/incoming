@@ -77,7 +77,8 @@ final class FarAir {
             for (int i = from; i < to; i++) for (int k = 0; k < 3; k++) c[k] += s[4 * (int) in[i] + 1 + k] / (double) (to - from) / light;
             double good = Math.min(m / 16., 1) * (1 - Curves.smooth(0, HIGHEST / 2, low));
             // over a hill stands the sky and not the horizon, darker by a tenth at 2 degrees: while a better look is remembered a worse one is not asked
-            if (good < .02 || good < WORSE * known[w]) continue;
+            if (!Double.isFinite(known[w])) known[w] = 0;      // whatever spoilt it, it is read anew and not for ever
+            if (!(good >= .02 && good >= WORSE * known[w] && Double.isFinite(c[0] + c[1] + c[2]))) continue;
             double a = known[w] < .02 ? 1 : 1 - Math.exp(-seconds / SOON);
             for (int k = 0; k < 3; k++) read[3 * w + k] += (c[k] - read[3 * w + k]) * a;
             known[w] = Math.max(known[w], good);
@@ -93,10 +94,11 @@ final class FarAir {
     void go(float[] own, double light, double seconds, double ours) {
         this.ours = ours;
         boolean anew = !begun || seconds > GAP; if (lit > 0) { double keeps = Math.exp(-Math.abs(Math.log(light / lit)) / TURNS); for (int w = 0; w < WAYS; w++) known[w] *= keeps; land.keeps(keeps); } lit = light;
-        double a = begun && anew ? 1 : 1 - Math.exp(-seconds / SOON), all = 0; for (double k : known) all += k;
+        double a = begun && anew ? 1 : 1 - Math.exp(-seconds / SOON), all = 0; for (double k : known) if (k > 0) all += k;
         for (int w = 0; w < WAYS; w++) {
             double sum = 1e-9; double[] c = {own[0] / light * sum, own[1] / light * sum, own[2] / light * sum};
             if (all > 0) for (int o = 0; o < WAYS; o++) {
+                if (!(known[o] > 0)) continue;
                 int by = Math.min(Math.abs(o - w), WAYS - Math.abs(o - w)); double q = known[o] * known[o] * (by == 0 ? 1 : .06 / Math.pow(by, 4));
                 sum += q; for (int k = 0; k < 3; k++) c[k] += q * read[3 * o + k];
             }
