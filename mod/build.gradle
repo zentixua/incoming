@@ -570,10 +570,12 @@ tasks.named('jar', Jar) {
             'Implementation-URL': mod_url, 'Source-Commit': sourceCommit())
 }
 
-// The same commit built twice gives the same file: no times of the build and one order of entries
+// The same commit built twice gives the same file: no times of the build, one order of entries, no empty
+// folders left by an earlier build
 tasks.withType(AbstractArchiveTask).configureEach {
     preserveFileTimestamps = false
     reproducibleFileOrder = true
+    includeEmptyDirs = false
 }
 
 tasks.withType(JavaCompile).configureEach {
