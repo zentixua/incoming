@@ -39,6 +39,9 @@ final class Bodies {
     /** presentation: what is thrown along the ground leaves it a little, or the game holds it there. */
     private static final double LIFT = .4;
 
+    /** m: a charge that reaches farther is worked off the tick for everybody, for looking along so long a way to each of a crowd takes longer than a tick has. */
+    private static final double NEAR = 30;
+
     private Bodies() {}
 
     /** One body and what one burst has done to it. */
@@ -78,9 +81,10 @@ final class Bodies {
      * What the front does. Who has nothing in his way has it at once; who stands behind something, when the front has been worked through it, a tick later as a rule.
      *
      * @param land   as it is now, {@code shot}: the same to be read on any thread, asked for only if it is needed
+     * @param tops   of that land
      * @param beside told once a tick until it is true
      */
-    static List<Struck> harm(Burst x, double[] from, Cells land, Supplier<Cells> shot, Collection<? extends Entity> bodies, List<BooleanSupplier> beside) {
+    static List<Struck> harm(Burst x, double[] from, Cells land, Reach.Tops tops, Supplier<Cells> shot, Collection<? extends Entity> bodies, List<BooleanSupplier> beside) {
         List<Struck> all = new ArrayList<>(), shaded = new ArrayList<>();
         Reach open = Reach.open(land, from[0], from[1], from[2], from[3]);
         for (Entity b : bodies) {
@@ -90,7 +94,7 @@ final class Bodies {
             double d = Math.sqrt(b.distanceToSqr(from[0], from[1], from[2]));
             if (d > open.far + b.getBbHeight()) continue;
             double[] h = heights(b);
-            if (open.clear(b.getX(), h[0], b.getZ())) strike(x, s, open.at(b.getX(), h, b.getZ(), b.getBbWidth()));
+            if (open.far < NEAR && open.clear(b.getX(), h[0], b.getZ(), tops)) gives(x, s, open.at(b.getX(), h, b.getZ(), b.getBbWidth()));
             else shaded.add(s);
         }
         if (shaded.isEmpty()) return all;
@@ -114,7 +118,7 @@ final class Bodies {
             for (Struck s : shaded) s.waits = false;
             try {
                 List<Reach.Comes> l = front.join();
-                for (int i = 0; i < l.size(); i++) strike(x, shaded.get(i), l.get(i));
+                for (int i = 0; i < l.size(); i++) gives(x, shaded.get(i), l.get(i));
             } catch (CompletionException | CancellationException e) {
                 BlastMod.LOG.error("The front of a burst at {} could not be worked: who stands behind something there is not hurt", x.at, e);
             }
@@ -123,7 +127,7 @@ final class Bodies {
         return all;
     }
 
-    private static void strike(Burst x, Struck s, @Nullable Reach.Comes c) {
+    private static void gives(Burst x, Struck s, @Nullable Reach.Comes c) {
         Entity b = s.body;
         if (c == null || b.isRemoved() || b.level() != x.level) return;
         double near = 1 - Math.min(1, b.position().distanceTo(x.at) / (2 * x.power));
@@ -144,15 +148,20 @@ final class Bodies {
         return HEALTH * Harm.share(f, luck);
     }
 
-    /** What the gas did to one of them after the front. {@code v}: m/s it gave. */
-    static void gas(ServerLevel level, Author a, Struck s, Harm.Felt gas, double[] v) {
-        Entity b = s.body;
+    /** What the gas did to a body after the fronts of these bursts, all of which it has felt by now. {@code v}: m/s it gave. */
+    static void gas(ServerLevel level, Author a, List<Struck> fronts, Harm.Felt gas, double[] v) {
+        Entity b = fronts.getFirst().body;
         if (b.isRemoved() || b.level() != level) return;
         if (b instanceof LivingEntity && !a.sets()) {
             if (b.fireImmune()) gas = new Harm.Felt(gas.chest(), gas.thrown(), gas.meets(), 0);
-            double all = health(s.felt.and(gas), s.luck);
+            double given = 0;
+            for (Struck s : fronts) {
+                gas = gas.and(s.felt);
+                given = Math.max(given, s.given);
+            }
+            double all = health(gas, fronts.getFirst().luck);
             // while it still feels the front the game itself takes only what is more than that
-            if (all > s.given + .5) hurt(a, b, b.invulnerableTime > 10 ? all : all - s.given);
+            if (all > given + .5) hurt(a, b, b.invulnerableTime > 10 ? all : all - given);
         }
         double by = a.push(b) * (1 - firm(b)) / 20;
         Vec3 way = new Vec3(v[0], Math.max(v[1], LIFT * .5 * Math.sqrt(v[0] * v[0] + v[2] * v[2])), v[2]).scale(by);

@@ -116,8 +116,13 @@ public final class Reach {
         return new Reach(cells, x, y, z, kg, f, far);
     }
 
+    /** No lower than the highest block of a column. */
+    public interface Tops {
+        int at(int x, int z);
+    }
+
     /** Nothing stands round the way from the charge to a body, over the lower of them: what comes there is the open's. */
-    public boolean clear(double x, double y, double z) {
+    public boolean clear(double x, double y, double z, Tops tops) {
         int bx = Charge.floor(x), by = Charge.floor(y), bz = Charge.floor(z);
         int low = Math.min(oy, by), high = Math.max(oy, by) + ASIDE;
         double wx = bx - ox, wz = bz - oz, l = wx * wx + wz * wz;
@@ -126,6 +131,7 @@ public final class Reach {
             // only what is near the line itself, not the whole box
             double t = l == 0 ? 0 : Math.clamp(((a - ox) * wx + (c - oz) * wz) / l, 0, 1);
             if (sq(a - ox - t * wx) + sq(c - oz - t * wz) > ASIDE * ASIDE + .5) continue;
+            if (tops.at(a, c) < low) continue;
             for (int b = low; b <= high; b++) if (stands(cells, a, b, c)) return false;
         }
         return true;

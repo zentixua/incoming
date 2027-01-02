@@ -55,6 +55,7 @@ import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
+import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorkClock;
@@ -473,8 +474,10 @@ public final class Blasts {
         World world = world(level, g, BlockPos.containing(at));
         boolean wet = Water.in(world::stuff, at.x, at.y, at.z), later = w.breaks && Bursts.takes(blast, kg);
         List<Stream.Opens> walls = later ? null : walls(blast, blocks);
-        bodies(level, w, at, blast, world, bodies, g, wet, walls);
-        if (blast.inside instanceof Blast in) bodies(level, w, new Vec3(in.x, in.y, in.z), in, world, bodies, g, false, walls == null ? null : walls.stream().filter(o -> !shaft(w, blast, o)).toList());
+        // as far as whoever may take bodies out has been asked
+        double asked = w.bodies != null && at.equals(w.at) ? 2 * w.x().radius() : Bodies.far(Math.max(kg, blast.wave.from()[3]), Math.cbrt(kg / Charge.PER_POWER));
+        bodies(level, w, at, blast, world, bodies, asked, g, wet, walls);
+        if (blast.inside instanceof Blast in) bodies(level, w, new Vec3(in.x, in.y, in.z), in, world, bodies, asked, g, false, walls == null ? null : walls.stream().filter(o -> !shaft(w, blast, o)).toList());
         // the game's own explosion has told of itself already
         if (w.order != null) level.gameEvent(w.x().getDirectSourceEntity(), GameEvent.EXPLODE, at);
         if (wet) Bodies.swimmers(level, w.author, world::stuff, kg, BlockWriter.of(level, w.cause));
@@ -501,20 +504,31 @@ public final class Blasts {
     }
 
     /** What its front does to them now, and its gas, if it is shut in, when that has been worked. */
-    private static void bodies(ServerLevel level, Waiting w, Vec3 at, Blast blast, World world, List<? extends Entity> bodies, Going g, boolean wet, @Nullable List<Stream.Opens> walls) {
+    private static void bodies(ServerLevel level, Waiting w, Vec3 at, Blast blast, World world, List<? extends Entity> bodies, double asked, Going g, boolean wet, @Nullable List<Stream.Opens> walls) {
         double[] from = blast.wave.from();
         if (blast.wave.radius() == 0) return;
         LongOpenHashSet hole = new LongOpenHashSet();
         for (int i = 0; i < blast.contact.size; i++) hole.add(BlockPos.asLong(blast.contact.x[i], blast.contact.y[i], blast.contact.z[i]));
         Hulls hulls = Hulls.near(level, w.at, Crafts.reach(w.kg));
-        Cells land = hulls.over((x, y, z) -> hole.contains(BlockPos.asLong(x, y, z)) ? Stuff.AIR : world.stuff(x, y, z));
-        List<Bodies.Struck> struck = bodies.isEmpty() ? List.of() : Bodies.harm(new Bodies.Burst(level, w.author, at, Math.cbrt(blast.out / Charge.PER_POWER)), from, land, () -> {
+        Cells land = hulls.over(kept(w, hole.isEmpty() ? world::stuff : (x, y, z) -> hole.contains(BlockPos.asLong(x, y, z)) ? Stuff.AIR : world.stuff(x, y, z)));
+        List<Bodies.Struck> struck = bodies.isEmpty() ? List.of() : Bodies.harm(new Bodies.Burst(level, w.author, at, Math.cbrt(blast.out / Charge.PER_POWER)), from, land, hulls.none() ? world::top : (x, z) -> Integer.MAX_VALUE, () -> {
             hole.addAll(g.taken());
             BoundingBox box = new BoundingBox(BlockPos.containing(at)).inflatedBy((int) Math.ceil(Reach.far(from[3])) + 2);
-            return hulls.over(new Sections(BlockWindow.without(BlockWindow.shot(level, box), hole), box));
+            return hulls.over(kept(w, new Sections(BlockWindow.without(BlockWindow.shot(level, box), hole), box)));
         }, bodies, g.beside);
-        if (!wet) g.gases.add(w, at, blast.out, struck, g.taken(), walls, hulls);
+        if (!wet) g.gases.add(w, at, blast.out, struck, asked, g::taken, walls, hulls);
     }
+
+    /** To the front a wall that may not break is one that never does: who stands behind it is safe. */
+    private static Cells kept(Waiting w, Cells land) {
+        if (w.breaks && w.shut.isEmpty()) return land;
+        return (x, y, z) -> {
+            Stuff s = land.at(x, y, z);
+            return s != Stuff.UNKNOWN && s.solid() && (!w.breaks || w.shut.contains(ChunkPos.asLong(x >> 4, z >> 4))) ? FIRM : s;
+        };
+    }
+
+    private static final Stuff FIRM = Stuff.of(Material.FIRM, 1).even();
 
     /** The way a body has made to the cave its charge went off in is narrower than a block: nothing comes out by it. */
     private static boolean shaft(Waiting w, Blast blast, Stream.Opens o) {
@@ -773,7 +787,7 @@ public final class Blasts {
     }
 
     /** Leaves of the list what claims, other listeners and the author let go. */
-    private static void allowed(ServerLevel level, Waiting w, List<BlockPos> places) {
+    static void allowed(ServerLevel level, Waiting w, List<BlockPos> places) {
         places.removeIf(p -> w.shut.contains(ChunkPos.asLong(p)));
         BlockWriter.of(level, w.cause).filter(places);
         w.author.spare(level, places);

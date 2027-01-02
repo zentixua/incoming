@@ -231,4 +231,24 @@ public final class HarmGameTests {
         for (BlockPos p : BlockPos.betweenClosed(h.offset(-2, 1, -3 * s), h.offset(2, 2, -3 * s))) if (level.getBlockState(p).is(Blocks.GLASS)) n++;
         return n;
     }
+
+    /** Where blocks are spared a wall keeps whole whoever is behind it. */
+    @GameTest(template = "pad", batch = "harm_spared", timeoutTicks = 1200)
+    public static void aWallThatMayNotBreakShields(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlastGameTests.on = true;
+        BlockPos o = land(level, 12, 12, 3, -1, Blocks.OBSIDIAN);
+        fill(level, o.offset(-8, 0, 2), o.offset(8, 5, 2), Blocks.GLASS);
+        LivingEntity[] who = new LivingEntity[2];
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(o), "the place is loading")).thenIdle(5).thenExecute(() -> {
+            who[0] = villager(level, o, .5, 0, 3.5, 20);
+            who[1] = villager(level, o, .5, 0, -3.5, 20);
+            level.explode(null, o.getX() + .5, o.getY() + .1, o.getZ() + .5, 3, net.minecraft.world.level.Level.ExplosionInteraction.NONE);
+        }).thenIdle(20).thenWaitUntil(() -> test.assertTrue(who[1].getHealth() < 20, "nothing came")).thenIdle(40).thenExecute(() -> {
+            System.out.printf("LAB spared: behind the pane lost %.1f, in the open %.1f%n", 20 - who[0].getHealth(), 20 - who[1].getHealth());
+            test.assertTrue(level.getBlockState(o.offset(0, 1, 2)).is(Blocks.GLASS), "the glass went");
+            test.assertTrue(who[0].getHealth() > 17, "the pane that stands kept nothing off: " + who[0].getHealth());
+            for (Entity e : who) e.discard();
+        }).thenSucceed();
+    }
 }
