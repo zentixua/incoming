@@ -111,4 +111,7 @@
 {"id":"edge-there","parts":"world burst solid","quick":false},
 {"id":"machine","parts":"world burst","quick":false},
 {"id":"end-island","parts":"solid burst end","quick":false},
-{"id":"nuke-1kt","parts":"weapon city nuke","quick":false}]
+{"id":"nuke-1kt","parts":"weapon city nuke","quick":false},
+{"id":"tower-three","parts":"burst solid","quick":false},
+{"id":"tower-two-outside","parts":"burst solid","quick":false},
+{"id":"claim-of-nobody","parts":"burst solid","quick":false}]
