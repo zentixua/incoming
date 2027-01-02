@@ -289,14 +289,20 @@ public final class Wreck {
         }
         orders.add(() -> {
             IntArrayList falls = new IntArrayList();
+            Map<Long, IntArrayList> bodies = new LinkedHashMap<>();
+            Map<Long, Flown.Body> tops = new HashMap<>();
             for (Flown.Body b : all) {
                 int n = run.guest(b.from().getX(), b.from().getY(), b.from().getZ(), Materials.of(b.is()));
                 look(n, b.is());
                 keys.put(n, b.key());
-                if (b.speed().lengthSqr() > 0) run.fly(n, (float) b.speed().x, (float) b.speed().y, (float) b.speed().z);
+                if (b.body() != 0) {
+                    bodies.computeIfAbsent(b.body(), k -> new IntArrayList()).add(n);
+                    tops.merge(b.body(), b, (p, q) -> q.from().getY() > p.from().getY() ? q : p);
+                } else if (b.speed().lengthSqr() > 0) run.fly(n, (float) b.speed().x, (float) b.speed().y, (float) b.speed().z);
                 else falls.add(n);
             }
             if (!falls.isEmpty()) run.falls(falls.toIntArray());
+            bodies.forEach((k, l) -> run.tips(l.toIntArray(), tops.get(k).from().getY(), tops.get(k).speed().x, tops.get(k).speed().z));
         });
     }
 

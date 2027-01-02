@@ -642,6 +642,24 @@ public final class Collapse {
         thrown(block, stuff[block], fromX[block], fromY[block], fromZ[block], vx, vy, vz, false, true);
     }
 
+    /** rad/s for a lean of one. */
+    private static final float TIPS = .16f;
+    /** What has lost its foot goes over at least so quickly, in the lean of {@link #TIPS}: it never stood quite straight (est.). */
+    private static final double LEANS = .5;
+
+    /** These go over as one about their foot: at the height {@code top} they have that speed, m/s, level. */
+    public void tips(int[] block, int top, double vx, double vz) {
+        int n = block.length, low = Integer.MAX_VALUE;
+        int[] x = new int[n], y = new int[n], z = new int[n];
+        for (int i = 0; i < n; i++) {
+            x[i] = fromX[block[i]];
+            low = Math.min(low, y[i] = fromY[block[i]]);
+            z[i] = fromZ[block[i]];
+        }
+        double v = Math.hypot(vx, vz), lean = Math.max(LEANS, v / (top - low + .5) / TIPS), a = v > 0 ? 0 : 2 * Math.PI * rnd.nextDouble();
+        fallen(block.clone(), x, y, z, lean * (v > 0 ? vx / v : Math.cos(a)), lean * (v > 0 ? vz / v : Math.sin(a)));
+    }
+
     /** These have lost their hold together: those that touch go as one piece. What has something firm under it and more of them on it was crushed by that. */
     public void falls(int[] block) {
         LongOpenHashSet all = new LongOpenHashSet();
@@ -1086,7 +1104,7 @@ public final class Collapse {
             int[] pick = parts.of(g);
             Vector3f speed = new Vector3f(0, -.2f, 0), spin = lie;
             if (tipX != 0 || tipZ != 0) {
-                float w = .16f, my = 0;
+                float w = TIPS, my = 0;
                 for (int k : pick) my += y[k];
                 spin = new Vector3f((float) tipZ * w, 0, (float) -tipX * w);
                 speed = new Vector3f((float) tipX, 0, (float) tipZ).mul(w * (my / pick.length - low));

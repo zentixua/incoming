@@ -22,7 +22,7 @@ final class Falling implements Flyer {
     @Override
     public void fly(ServerLevel level, Cause cause, List<Body> bodies, Back back) {
         List<Flown.Body> all = new ArrayList<>(bodies.size());
-        for (Body b : bodies) all.add(new Flown.Body(b.key(), b.from(), b.is(), b.speed()));
+        for (Body b : bodies) all.add(new Flown.Body(b.key(), b.from(), b.is(), b.speed(), b.key().body()));
         Destruction.fly(level, cause, all, owners.computeIfAbsent(back, Falling::owner));
     }
 

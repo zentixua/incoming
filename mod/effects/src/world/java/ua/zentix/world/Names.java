@@ -15,6 +15,7 @@ import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
  * A number for each state of a block that the engine has met in this world, the same for as long as the save lives: the game's own numbers change with the mods installed. 0 is every air.
@@ -59,16 +60,31 @@ final class Names implements AutoCloseable {
     private synchronized int add(BlockState state) {
         int game = Block.BLOCK_STATE_REGISTRY.getId(state);
         if (numbers[game] >= 0) return numbers[game];
+        BlockState same = same(state);
+        if (same != state) {
+            int n = of(same);
+            number(game, n);
+            return n;
+        }
         file.add(NbtUtils.addCurrentDataVersion(NbtUtils.writeBlockState(state)));
         int n = count++;
         BlockState[] all = n == states.length ? Arrays.copyOf(states, n * 2) : states;
         all[n] = state;
         states = all;
         // the state is there before its number is
+        number(game, n);
+        return n;
+    }
+
+    private void number(int game, int n) {
         int[] more = numbers.clone();
         more[game] = n;
         numbers = more;
-        return n;
+    }
+
+    /** How far a leaf is from its wood the game works out by itself, over and over as a tree loses blocks: it says nothing of the leaf, and told as a change it would be somebody's doing. */
+    private static BlockState same(BlockState state) {
+        return state.hasProperty(BlockStateProperties.DISTANCE) ? state.setValue(BlockStateProperties.DISTANCE, BlockStateProperties.MAX_DISTANCE) : state;
     }
 
     void sure() {

@@ -86,15 +86,25 @@ final class Bursts {
             Removals out = new Removals();
             double kg = by.joules(b) / TNT;
             if (wet(land.at(0, 0, 0))) return out;
+            // the rim is as uneven as chance has it: by the deed and the burst, or every pit would be the same one; never by where in the world it is
+            long seed = (b.deed() * 0x9E3779B97F4A7C15L ^ s.tick) * 0xD6E8FEB86659FD93L;
+            int sx = (int) (seed >>> 44), sy = (int) (seed >>> 24 & 0xFFFFF), sz = (int) (seed & 0xFFFFF);
+            Cells there = (x, y, z) -> land.at(x - sx, y - sy, z - sz);
             if (b.way() >= 0) {
                 int[] w = D[b.way()];
-                return Opening.contact(land, .5 + .49 * w[0], .5 + .49 * w[1], .5 + .49 * w[2], w[0], w[1], w[2], 0, kg, by.facts.digs(), out);
-            }
-            for (int y = -1; Crater.raised(kg, -1 - y) > 0; y--) {
+                Opening.contact(there, sx + .5 + .49 * w[0], sy + .5 + .49 * w[1], sz + .5 + .49 * w[2], w[0], w[1], w[2], 0, kg, by.facts.digs(), out);
+            } else for (int y = -1; Crater.raised(kg, -1 - y) > 0; y--) {
                 Stuff s = land.at(0, y, 0);
-                if (s.solid() && s.natural()) Opening.contact(land, .5, y + 1.05, .5, 0, -1, 0, 0, kg, by.facts.digs() * Crater.raised(kg, -1 - y), out);
-                if (s.solid() || wet(s)) return out;
+                if (s.solid() && s.natural()) Opening.contact(there, sx + .5, sy + y + 1.05, sz + .5, 0, -1, 0, 0, kg, by.facts.digs() * Crater.raised(kg, -1 - y), out);
+                if (s.solid() || wet(s)) break;
             }
+            for (int k = 0; k < out.size; k++) {
+                out.crushed[k] |= out.crater[k] && Break.hash(out.x[k], out.y[k], out.z[k] + 1) < Crater.SCATTERED;
+                out.x[k] -= sx;
+                out.y[k] -= sy;
+                out.z[k] -= sz;
+            }
+            for (int k = 0; k < 3 * out.torn; k++) out.loosened[k] -= k % 3 == 0 ? sx : k % 3 == 1 ? sy : sz;
             return out;
         }
         private static boolean wet(Stuff s) { return s.form() == Stuff.Form.VOID && s.density() > 0; }
@@ -115,7 +125,7 @@ final class Bursts {
                 // ground over a hollow sinks as it is
                 if (k >= r.size) continue;
                 way[3 * i] = r.vx[k]; way[3 * i + 1] = r.vy[k]; way[3 * i + 2] = r.vz[k];
-                bits[i] = r.crushed[k] || r.crater[k] && Break.hash(r.x[k], r.y[k], r.z[k]) < Crater.SCATTERED;
+                bits[i] = r.crushed[k];
             }
             if (l.length > 0) s.send(1, new Dug(b.deed(), l, Arrays.stream(l).mapToInt(s::at).toArray(), Run.ways(way), bits, false));
         }

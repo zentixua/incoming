@@ -200,4 +200,25 @@ class GroundTest {
         assertTrue(gone[0] > .6 * law && gone[0] < 1.5 * law, gone[0] + " of " + law);
         assertTrue(gone[1] > gone[0]);
     }
+
+    /** Forty charges over a field: each its own pit, and as large on average as the law has it. */
+    @Test
+    void noTwoPitsAreAlike() {
+        Scene s = field("pits");
+        s.land(-48, -48, 160, 160);
+        s.box(0, 0, 0, 120, 3, 80, SOIL);
+        for (int k = 0; k < 40; k++) s.burst(3, 0, 8 + k % 8 * 14, 4, 8 + k / 8 * 14, 150);
+        Game g = play(s, Scene.laws());
+        java.util.Map<String, Integer> shapes = new java.util.TreeMap<>();
+        double gone = 0;
+        for (int k = 0; k < 40; k++) {
+            StringBuilder b = new StringBuilder();
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) for (int y = 0; y < 4; y++) { int a = 8 + k % 8 * 14 + x, c = 8 + k / 8 * 14 + z; if (g.history.containsKey("4 " + a + " " + y + " " + c + " TAKE")) { gone++; b.append(x).append(y).append(z).append(' '); } }
+            shapes.merge(b.toString(), 1, Integer::sum);
+        }
+        double law = ua.zentix.destruction.law.Crater.of(150, 0, 1).volume();
+        System.out.println("150 kg dig " + gone / 40 + " blocks of " + law + ", " + shapes.size() + " shapes of 40");
+        assertTrue(shapes.size() > 5, "" + shapes);
+        assertEquals(law, gone / 40, .35 * law);
+    }
 }
