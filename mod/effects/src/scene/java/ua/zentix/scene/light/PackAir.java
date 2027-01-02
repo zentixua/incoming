@@ -98,25 +98,25 @@ public final class PackAir {
 
     private static void tell(ByteBuffer b, Matrix4f rays, double light, float sun, double up) {
         long now = System.nanoTime(); double seconds = read == 0 ? 0 : (now - read) / 1e9; read = now;
-        Vector3f d = new Vector3f(), ahead = rays.transformProject(new Vector3f(0, 0, 1)).normalize(); AIR.begin(-Mth.sin(sun), Mth.cos(sun), 0, up);
+        Vector3f d = new Vector3f(), ahead = rays.transformProject(new Vector3f(0, 0, 1)).normalize(); AIR.begin(-Mth.sin(sun), Mth.cos(sun), 0);
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
             int at = 4 * (y * W + x); float off = b.getFloat(4 * W * H + at); rays.transformProject(d.set((x + .5f) / W * 2 - 1, (y + .5f) / H * 2 - 1, 1)).normalize();
             if (!(off > 1e6)) { if (thick && off > 0) AIR.land(d.x, d.y, d.z, off / Math.max(d.dot(ahead), .05), LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255], light); continue; }
             AIR.add(d.x, d.y, d.z, LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255]);
         }
-        AIR.end(light, seconds);
+        AIR.end(light, seconds); if (thick) AIR.landed(seconds, up);
         if (TELL && now - told > 2_000_000_000L) { told = now; Base.LOG.info("Far air under a shader pack: {}; {} us", AIR.describe(), (System.nanoTime() - now) / 1000); }
     }
 
     /**
      * The colour a view's matter fades to: under a pack the pack's. {@code haze}, linear, becomes the mean light of the far air.
      *
-     * @param air of ours: haze, clean, weather, 1/m, and 1/height of haze; takes what the pack's air is thicker by
+     * @param air of ours: haze, clean, weather, 1/m, and 1/height of haze; takes what the pack's air is thicker by, and how much of it that is
      * @return what that light is more or less by the way, null: even, and nothing was changed
      */
     static float @Nullable [] into(ClientLevel level, float partial, float[] haze, boolean hidden, float[] air) {
         if (!active() || hidden) return null;
-        double light = open(level, partial); long now = System.nanoTime(); AIR.go(haze, light, (now - went) / 1e9, air[0] + air[1] + air[2]); went = now; thicken(air);
+        double light = open(level, partial); long now = System.nanoTime(); AIR.go(haze, light, (now - went) / 1e9, air[0] + air[1] + air[2]); went = now; air[4] = thicken(air);
         return AIR.light(light, haze);
     }
 
@@ -133,12 +133,14 @@ public final class PackAir {
     }
 
     /**
-     * One height is told for haze: the pack's low air takes it, and as far as it does our own haze, which reaches a kilometre up, counts as even, by what of it lies before a cloud some {@code 1.3} km up (est.).
+     * One height is told for haze: the pack's low air takes it, and as far as it does our own haze, which reaches a kilometre up, counts as even, by what of it lies before a cloud some 1.3 km up (est.).
+     *
+     * @param air haze, clean, weather, 1/m, and 1/height of haze
+     * @return how much of the air over the land is the pack's, whose light is that of its far air from the eye on ({@code MatterPicture.near})
      */
-    public static void thicken(float[] air) {
-        if (!thick || !active()) return;
-        double more = AIR.more(), own = air[0]; if (more <= 1e-7) return; double k = more / (more + own);
-        air[0] = (float) (more + own * (1 - k)); air[2] += (float) (.6 * own * k); air[3] = (float) (air[3] * (1 - k) + k * AIR.high());
+    public static float thicken(float[] air) {
+        if (!thick || !active() || AIR.share() < 1e-3) return 0;
+        double k = AIR.share(), own = air[0]; air[0] = (float) (AIR.more() + own * (1 - k)); air[2] += (float) (.6 * own * k); air[3] = (float) (air[3] * (1 - k) + k * AIR.high()); return (float) k;
     }
 
     /** Light of the open sky, linear, by the hour and the weather alone: a flash of lightning or a potion lights the game's map and not the pack's horizon. */
