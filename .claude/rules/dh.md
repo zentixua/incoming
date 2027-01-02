@@ -60,7 +60,7 @@ Voxy reader, depth, `VoxyLods` delivery and LSS's server store: `voxy.md`.
   takes it. `FarReads` hands the disk two reads at a time, so a player's own chunk waits behind two of ours, not a tick's worth. 20 kt from 4.3 km: 90 % of the
   land in sight in 67 s (bench `far_first`), all 400 k in some 40 min. Only players with a far picture count (`DhUpdates.shows`): bots ask for nothing.
 - Heavy-zone chunk without final blocks on disk (`DiskStatus.State.PARTIAL`, absent, a 1.17 chunk): `FarZone` loads it
-  for DH players, 5×5 squares, load-only non-ticking ticket (≤ 2 generating, ≤ 4 total, 2400-tick timeout); ruins go via
+  where the server has DH (`DhUpdates.horizons`; a player's Voxy has only what it was sent), 5×5 squares, load-only non-ticking ticket (≤ 2 generating, ≤ 4 total, 2400-tick timeout); ruins go via
   loading and a mark; setting `nuclear.far_zone`.
 - Per tick: `FarLods.VISITS`, `DhUpdates.SCAN`. Ruins queue ahead of all else (which keeps a quarter of visits and places); same-chunk
   requests merge kinds. Changed loaded chunks:

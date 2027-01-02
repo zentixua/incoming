@@ -26,7 +26,7 @@ Ruins in general: `nuclear-world.md`. Without `NuclearStrikes.resetForTest` a re
   ceiling; every non-memory admission also waits `ChunkLoadPace`. Entries are filed by what they wait for and only
   movable ones visited (visiting all costs the server: `nuke_settle_visits`).
 - Runs on the nuclear clock after player ruins, preparation and fallout; blocked while any dimension works out a coming strike's ruins
-  (`NuclearPrep.preparing`), never by one whose ruins are ready (an ICBM waits on its pad for up to an hour) nor by a detonation's own zone behind the wave (`settlementRunsBesideZoneBehindTheWave`).
+  (`NuclearPrep.preparing`), never by one whose ruins are ready (an ICBM waits on its pad for up to an hour) nor by the preparation of a burst that has come (`settlementRunsBesideZoneBehindTheWave`).
   Durable marks (`RuinContext.durableBytes`) and kept old blocks (`KEPT_CAP`) are excluded from `PLANS_CAP` checks
   (`NuclearWorld.workingRuinBytes`), else a whole-map pass stops for good (`durableMarksLeaveSettlementRoom`,
   `nuke_settle_kept`). Heap pressure and retained ruin data plus live-worker buffers at half `PLANS_CAP` limit admission
@@ -40,7 +40,7 @@ Ruins in general: `nuclear-world.md`. Without `NuclearStrikes.resetForTest` a re
 - An applied chunk keeps only its old blocks (`RuinPlan.oldBlocks`) for neighbours until every chunk of its 5×5 square
   stands or will never be visited (`RuinContext.finished`, `never`, `settledBefore`). Header-skipped chunks call
   `neverPlanned` (neighbours only, not recorded in `stood`, none while the chunk has a window or plan in progress: the
-  zone behind the wave may be planning it). Holes in `stood` (empty plans, absent chunks, restart ring, zone edge) would
+  preparation may be planning it). Holes in `stood` (empty plans, absent chunks, restart ring, zone edge) would
   otherwise pin neighbours' blocks forever. Kept blocks are not working memory (counted against admission they stop the pass);
   `NuclearWorld.trimKept` holds them ≤ `KEPT_CAP` per level, oldest and finished first; a later neighbour then reads the
   ruined chunk as its original world, as after a restart (`nuke_settle_empty`, `nuke_settle_resume`).
