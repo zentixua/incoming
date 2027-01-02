@@ -5,6 +5,9 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.matter.Detonated;
+import ua.zentix.incoming.client.matter.source.Ground;
+import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.matter.blocks.ClientGas;
 import ua.zentix.matter.blocks.Land;
 import ua.zentix.matter.source.Amounts;
@@ -55,7 +58,9 @@ class KeptProgramsTest {
         matter.tick(null);
         matter.expect(List.of(matter.plan(cloud, Vec3.ZERO, 0, 7, false)), 20); matter.tick(null);
         assertEquals(List.of(), off.told, "nothing is made for what nobody will see");
-        matter.expect(List.of(matter.plan(cloud, Vec3.ZERO, 0, 7, true)), 20); matter.tick(null);
+        // what the game says of a missile on its way
+        Detonation d = new Detonation(7, new Vec3(-39.5, 67.1, -440.5), 67.1, 15, true, 1234, -.7331f, 10.08f, 5000, -1327479407486044401L, .5f, true, .6f, 6000, false);
+        matter.expect(new Detonated(d, false, Ground.TURF, Detonated.cap(d)).coming(matter::plan), 20); matter.tick(null);
         assertEquals(List.of(Surroundings.Failure.BROKEN), off.told);
     }
 }
