@@ -119,6 +119,11 @@ public final class Room {
         roofs.clear();
     }
 
+    /** Share of a charge's gas that is left where it went off when the space has blown out: what was pressed together goes until it presses no more than the air outside. */
+    public double stays() {
+        return 1 - share * (1 - Math.pow(1 + Math.max(0, pressure) / 101_325, -1 / 1.4));
+    }
+
     public static double pressure(double kg, double volume) {
         double thick = kg / volume;
         return Math.min(2.25e6 * Math.pow(thick, .72), G1 * HEAT * thick);

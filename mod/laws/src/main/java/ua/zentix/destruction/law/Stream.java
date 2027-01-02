@@ -47,23 +47,46 @@ public final class Stream {
     /** Of the last one: for measurements. */
     static volatile int worked, cells;
 
+    /** Who shows the gas: told by ticks what goes through which face out of doors, {@code tick} after the first charge ({@link Breath}). Nobody is waited for: called on the worker's thread, sooner than it happens. */
+    public interface Shows {
+        void tick(int tick, List<ua.zentix.laws.seam.Struck.Out> through);
+    }
+
+    /** s after the last charge at which a place counts as come to one pressure and goes on as a hollow, and what it is at least: then all has burnt. */
+    static double EVEN = .6;
+    /** Blocks of a box worked as long as that: of more the hollow begins sooner, or what is shown comes late. 19,000 took .08 s of a 2.6 GHz core for each .05 s. */
+    static double PACE = 4_000;
+
     private Stream() {}
 
     /** Null: none of the charges is shut in, or nobody is in the same air; the front alone comes to them. */
     public static Felt[] of(Gas.Land land, List<Charge> charges, List<Opens> opens, List<Who> who) {
+        return of(land, charges, opens, who, null);
+    }
+
+    /** @param shows told of the openings as well; null: nobody wants to know. It is told of a shut place where there is nobody, too */
+    public static Felt[] of(Gas.Land land, List<Charge> charges, List<Opens> opens, List<Who> who, Shows shows) {
         // the air that will be one when all has gone that goes
         java.util.HashSet<Long> gone = new java.util.HashSet<>();
         for (Opens o : opens) gone.add(key(o.x, o.y, o.z));
-        int[] box = box(gone.isEmpty() ? land : (x, y, z) -> land.solid(x, y, z) && !gone.contains(key(x, y, z)), charges, who);
-        if (box == null) return null;
+        int[] box = box(gone.isEmpty() ? land : (x, y, z) -> land.solid(x, y, z) && !gone.contains(key(x, y, z)), charges);
+        boolean near = box != null && who.stream().anyMatch(w -> w.x >= box[0] && w.x <= box[3] && w.y >= box[1] && w.y <= box[4] && w.z >= box[2] && w.z <= box[5]);
+        if (box == null || !near && shows == null) return null;
+        if (!near) who = List.of();
         int[] b = {box[0] - 2, box[1] - 1, box[2] - 2, box[3] + 2, box[4] + 2, box[5] + 2};
         if (charges.stream().noneMatch(c -> out(land, c, b) < SHUT)) return null;
-        Air air = new Air(land, b[0], b[1], b[2], b[3], b[4], b[5]);
+        // asked several times over by what follows
+        Gas.Land read = read(land, b);
+        Air air = new Air(read, b[0], b[1], b[2], b[3], b[4], b[5]);
         Charge first = charges.getFirst();
         air.from(first.x + .5, first.y + .5, first.z + .5);
         air.carries = true;
         List<Opens> doors = opens.stream().sorted(java.util.Comparator.comparingDouble(Opens::at)).toList();
         List<Charge> todo = charges.stream().sorted(java.util.Comparator.comparingDouble(Charge::at)).toList();
+        Breath breath = shows == null ? null : new Breath(read, air, b, shows::tick);
+        if (breath != null && breath.none()) breath = null;
+        if (breath == null && !near) return null;
+        double even = breath == null ? 0 : todo.getLast().at + Blown.BURNS + (EVEN - Blown.BURNS) * Math.min(1, PACE / air.all);
         int n = who.size(), steps = 0, door = 0, went = 0;
         int[] at = new int[n];
         double[] seconds = new double[1024], heat = new double[n], press = new double[n], quick = new double[n], hot = new double[n], top = new double[n];
@@ -72,7 +95,7 @@ public final class Stream {
         double now = 0, last = 0, since = 0, kg = 0, way = 0;
         // till the sound of it is there
         for (Who w : who) for (Charge c : charges) if (air.at(w.x, w.y, w.z) >= 0) way = Math.max(way, Math.sqrt((w.x - c.x) * (w.x - c.x) + (w.y - c.y) * (w.y - c.y) + (w.z - c.z) * (w.z - c.z)) / Air.SOUND);
-        while (now < since + END && (went < todo.size() || now < last + QUIET || now < since + way + QUIET || door < doors.size() || now < since + Blown.BURNS)) {
+        while (breath != null || now < since + END && (went < todo.size() || now < last + QUIET || now < since + way + QUIET || door < doors.size() || now < since + Blown.BURNS)) {
             for (; went < todo.size() && todo.get(went).at <= now; went++) {
                 Charge c = todo.get(went);
                 air.give(air.at(c.x, c.y, c.z), c.kg * Blown.HEAT, c.kg);
@@ -90,6 +113,13 @@ public final class Stream {
             air.tau = Blown.SWING * h;
             air.on(h);
             now += h;
+            if (breath != null) {
+                breath.on(now, h);
+                if (now >= even) {
+                    breath.rest();
+                    breath = null;
+                }
+            }
             if (steps == seconds.length) {
                 seconds = Arrays.copyOf(seconds, 2 * steps);
                 for (int i = 0; i < n; i++) over[i] = Arrays.copyOf(over[i], 2 * steps);
@@ -133,7 +163,24 @@ public final class Stream {
         for (int i = 0; i < n; i++) out[i] = new Felt(Arrays.copyOf(seconds, steps), Arrays.copyOf(over[i], steps), thrown[i], heat[i]);
         worked = steps;
         cells = air.all;
-        return out;
+        return near ? out : null;
+    }
+
+    /** The box of it, each block looked at once; the rest as it is. */
+    private static Gas.Land read(Gas.Land land, int[] b) {
+        int w = b[3] - b[0] + 1, h = b[4] - b[1] + 1, d = b[5] - b[2] + 1;
+        java.util.BitSet solid = new java.util.BitSet(w * h * d);
+        for (int y = 0, i = 0; y < h; y++) for (int x = 0; x < w; x++) for (int z = 0; z < d; z++, i++) if (land.solid(b[0] + x, b[1] + y, b[2] + z)) solid.set(i);
+        return (x, y, z) -> {
+            int p = x - b[0], q = y - b[1], r = z - b[2];
+            return p < 0 || q < 0 || r < 0 || p >= w || q >= h || r >= d ? land.solid(x, y, z) : solid.get((q * w + p) * d + r);
+        };
+    }
+
+    /** Works the gas of a made-up cave for some seconds, off the server's thread at its start: cold, the first burst's came seconds late. */
+    public static void warm(long until) {
+        Gas.Land cave = (x, y, z) -> y < 0 || x >= 0 && x < 20 && y < 9 && Math.abs(z) < 9 && !(x < 5 && Math.abs(z) < 2 && y < 3) && !(x >= 5 && x < 18 && Math.abs(z) < 7 && y < 7);
+        while (System.nanoTime() < until) of(cave, List.of(new Charge(11, 1, 0, 50, 0)), List.of(), List.of(), (tick, l) -> {});
     }
 
     /** Share of the ways from a charge, evenly over the half of the sky over it, that meet nothing in the box. */
@@ -155,7 +202,7 @@ public final class Stream {
     }
 
     /** Round the air that hangs together with the charges, as far as their gas can press it. */
-    private static int[] box(Gas.Land land, List<Charge> charges, List<Who> who) {
+    private static int[] box(Gas.Land land, List<Charge> charges) {
         double kg = 0;
         for (Charge c : charges) kg += c.kg;
         int air = (int) Math.min(MOST, Math.max(64, WIDE * kg));
@@ -180,9 +227,7 @@ public final class Stream {
                 if (!land.solid(x, y, z) && seen.add(key(x, y, z))) way.add(new int[]{x, y, z, roof(land, x, y, z) ? 0 : p[3] + 1});
             }
         }
-        if (b[0] > b[3]) return null;
-        for (Who w : who) if (w.x >= b[0] && w.x <= b[3] && w.y >= b[1] && w.y <= b[4] && w.z >= b[2] && w.z <= b[5]) return b;
-        return null;
+        return b[0] > b[3] ? null : b;
     }
 
     private static boolean roof(Gas.Land land, int x, int y, int z) {

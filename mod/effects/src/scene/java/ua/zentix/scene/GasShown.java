@@ -172,7 +172,7 @@ final class GasShown {
     }
 
     private static void smoke(Gas g, List<Jet> jets) {
-        if (jets.isEmpty()) return;
+        if (jets.isEmpty() || System.getenv("DBG_STAYS") == null) return;//DBG
         jets.sort(Comparator.comparingDouble(j -> -Math.abs(j.v.kg()) * j.seconds));
         int n = Math.min(MOST, jets.size());
         double[] more = new double[n];
