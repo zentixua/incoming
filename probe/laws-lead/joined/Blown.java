@@ -130,6 +130,7 @@ public final class Blown {
         double far = Math.sqrt(sq(c[0], lo[0], hi[0]) + sq(c[2], lo[1], hi[2]) + sq(c[1], 0, hi[1])), cube = Math.cbrt(kg);
         boolean roof = far <= NEAR * cube;
         house = new int[][]{{lo[0], 0, lo[1]}, {hi[0] + 1, hi[1] + 1, hi[2] + 1}};
+        hand = Math.max(BURNS, HAND * longest(house) / Air.SOUND);
         int edge = 3 + (int) Math.ceil(EDGE * cube);
         int[] box = {Math.min(lo[0], c[0] - 1) - edge, -1, Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge + 1, Math.max(hi[1], c[1] + 1) + edge + 1, Math.max(hi[2], c[2] + 1) + edge + 1};
         this.box = box;
@@ -179,7 +180,7 @@ public final class Blown {
             if (gone > 0) lists();
             if (air != null) {
                 if (now < burns) given += air.burn(kg * AFTER * Math.min(h, burns - now) / burns);
-                air.carries = now < burns; air.tau = SWING * Math.clamp(now * SHARE, FIRST, RINGS); if (now >= HAND / fine) air.settles(house[0], house[1]); if (!rests) air.on(h);
+                air.carries = now < burns; air.tau = SWING * Math.clamp(now * SHARE, FIRST, RINGS); if (now >= hand / fine) air.settles(house[0], house[1]); if (!rests) air.on(h);
             }
             now += h;
             step++;
@@ -441,10 +442,25 @@ public final class Blown {
     /** What burns on after the burst takes as long as its gas needs to find air: a wave four and a half times across some 8 m (after Oswald 2018; est.). Measured along lines through the charge, one log before the door changed it. */
     private static final double BURNS = .08;
     /**
-     * From this moment the air is worked by large cells ({@link Rooms}), s. A wave is about as long as the way it has come, and a cell has to be a seventh of it; so how large the house is, how long a hall, or how it is divided has no say. By T2's measure the ruin is
-     * then .2 % of the charge from the metre grid's, .1 at a tenth, 2 at a fifth; half the step moves it 1.5. It goes finer with the step. The charge has burnt out by then.
+     * The air is worked by large cells ({@link Rooms}) from when a wave could have run so many times over the longest free way in the building, from wall to wall: by then it has been thrown back from everything there is and what is left swings as large
+     * cells can. In a hall that takes as much longer as the hall is long; a wave along it is sharp as long as it is loud. By T2's measure the ruin is then .2 % of the charge from the metre grid's, where half the step moves it 1.5. It goes finer with
+     * the step.
      */
-    static double HAND = Double.parseDouble(System.getProperty("hand", "" + 7. * Rooms.WIDE / Air.SOUND));
+    static double HAND = Double.parseDouble(System.getProperty("hand", "3.5"));
+    private final double hand;
+    /** The longest run of air between two walls, along x, up or along z. */
+    private int longest(int[][] house) {
+        int most = 1;
+        for (int k = 0; k < 3; k++) {
+            int p = (k + 1) % 3, q = (k + 2) % 3;
+            int[] c = new int[3];
+            for (c[p] = house[0][p]; c[p] < house[1][p]; c[p]++) for (c[q] = house[0][q]; c[q] < house[1][q]; c[q]++) {
+                int from = Integer.MIN_VALUE;
+                for (c[k] = house[0][k] - (k == 1 ? 1 : 0); c[k] < house[1][k]; c[k]++) if (solid(c[0], c[1], c[2])) { if (from > Integer.MIN_VALUE) most = Math.max(most, c[k] - from - 1); from = c[k]; }
+            }
+        }
+        return most;
+    }
     /** In units of a charge's own size, m / kg^(1/3): past this from all that is asked the gas is not worked. At 4 a fence post that came nearer than the house turned it on for the house too. */
     static final boolean RIM = !Boolean.getBoolean("still");
     static double EDGE = Double.parseDouble(System.getProperty("edge", "0"));
