@@ -1,0 +1,46 @@
+plain        wood   inside    from 7.90 kg to 7.95: 395 to 510 lost; a block of land at most 0 others
+plain        wood   uphill    from 9.44 kg to 9.50: 47 to 62 lost; a block of land at most 19 others OUT
+slope 1:4    wood   inside    from 8.10 kg to 8.15: 395 to 510 lost; a block of land at most 115 others
+slope 1:4    wood   uphill    from 18.65 kg to 18.77: 114 to 130 lost; a block of land at most 31 others OUT
+slope 1:2    wood   inside    from 8.30 kg to 8.35: 395 to 510 lost; a block of land at most 0 others
+slope 1:2    wood   uphill    from 17.98 kg to 18.09: 103 to 110 lost; a block of land at most 10 others OUT
+slope 1:1    wood   inside    from 8.61 kg to 8.66: 363 to 510 lost; a block of land at most 147 others
+slope 1:1    wood   uphill    from 13.39 kg to 13.48: 21 to 35 lost; a block of land at most 14 others
+terrace      wood   inside    from 8.05 kg to 8.10: 358 to 510 lost; a block of land at most 115 others
+terrace      wood   uphill    from 7.95 kg to 8.00: 50 to 67 lost; a block of land at most 17 others
+cliff edge   wood   inside    from 7.90 kg to 7.95: 395 to 510 lost; a block of land at most 118 others OUT
+cliff edge   wood   uphill    from 9.44 kg to 9.50: 47 to 62 lost; a block of land at most 19 others OUT
+cliff foot   wood   inside    from 7.90 kg to 7.95: 395 to 510 lost; a block of land at most 0 others
+cliff foot   wood   uphill    from 5.08 kg to 5.11: 51 to 67 lost; a block of land at most 15 others
+brow         wood   inside    from 7.90 kg to 7.95: 395 to 510 lost; a block of land at most 0 others
+brow         wood   uphill    from 2.80 kg to 2.82: 11 to 23 lost; a block of land at most 12 others
+leaning      wood   inside    from 9.33 kg to 9.38: 389 to 510 lost; a block of land at most 2 others
+leaning      wood   uphill    from 16.40 kg to 16.50: 43 to 44 lost; a block of land at most 8 others OUT
+cellar       wood   inside    from 8.99 kg to 9.04: 439 to 443 lost; a block of land at most 37 others
+cellar       wood   uphill    from 9.44 kg to 9.50: 47 to 62 lost; a block of land at most 19 others OUT
+stilts       wood   inside    from 1.77 kg to 1.78: 321 to 334 lost; a block of land at most 0 others
+stilts       wood   uphill    from 6.91 kg to 6.95: 16 to 58 lost; a block of land at most 0 others
+one block of land at the largest leap of each: 255 of 264 within what a hundredth of charge does there, or two blocks or 1 %
+plain        brick  inside    from 11.92 kg to 11.99: 118 to 121 lost; a block of land at most 1 others
+plain        brick  uphill    from 5.92 kg to 5.96: 8 to 9 lost; a block of land at most 1 others
+slope 1:4    brick  inside    from 9.74 kg to 9.80: 90 to 93 lost; a block of land at most 1 others
+slope 1:4    brick  uphill    from 3.54 kg to 3.56: 8 to 10 lost; a block of land at most 4 others
+slope 1:2    brick  inside    from 11.63 kg to 11.70: 115 to 118 lost; a block of land at most 2 others
+slope 1:2    brick  uphill    from 3.29 kg to 3.31: 8 to 9 lost; a block of land at most 1 others
+slope 1:1    brick  inside    from 15.81 kg to 15.90: 143 to 148 lost; a block of land at most 2 others
+slope 1:1    brick  uphill    from 4.12 kg to 4.15: 8 to 10 lost; a block of land at most 4 others
+terrace      brick  inside    from 10.54 kg to 10.61: 100 to 101 lost; a block of land at most 2 others
+terrace      brick  uphill    from 4.41 kg to 4.44: 9 to 11 lost; a block of land at most 3 others
+cliff edge   brick  inside    from 11.92 kg to 11.99: 117 to 120 lost; a block of land at most 1 others
+cliff edge   brick  uphill    from 5.89 kg to 5.92: 8 to 9 lost; a block of land at most 1 others
+cliff foot   brick  inside    from 10.54 kg to 10.61: 100 to 102 lost; a block of land at most 1 others
+cliff foot   brick  uphill    from 2.29 kg to 2.30: 9 to 11 lost; a block of land at most 1 others
+brow         brick  inside    from 11.92 kg to 11.99: 117 to 120 lost; a block of land at most 1 others
+brow         brick  uphill    from 2.85 kg to 2.87: 7 to 8 lost; a block of land at most 1 others
+leaning      brick  inside    from 8.00 kg to 8.05: 78 to 81 lost; a block of land at most 2 others
+leaning      brick  uphill    from 3.58 kg to 3.60: 2 to 4 lost; a block of land at most 2 others
+cellar       brick  inside    from 8.77 kg to 8.83: 131 to 130 lost; a block of land at most 1 others
+cellar       brick  uphill    from 5.92 kg to 5.96: 8 to 9 lost; a block of land at most 1 others
+stilts       brick  inside    from 3.21 kg to 3.23: 86 to 246 lost; a block of land at most 0 others
+stilts       brick  uphill    from 6.62 kg to 6.66: 8 to 10 lost; a block of land at most 0 others
+one block of land at the largest leap of each: 264 of 264 within what a hundredth of charge does there, or two blocks or 1 %

@@ -1,0 +1,108 @@
+plain; inside, charge [4, 20, 3]
+   uphill wall                  -1/0           50/0     !    -45/0     !    -84/8     !     16/20     
+   uphill wall within         1159/1745  !   2903/3628      6724/7632     19506/21436    36814/40633  
+   downhill wall                -2/11          98/73         319/66    !    496/-54   !    460/-88   !
+   downhill wall within       1123/2635  !   3182/4057      7115/8346     19827/22467    37069/41608  
+   side wall                     0/0            0/0            0/1          122/32    !    132/20    !
+   side wall within           1349/1838      2455/3653      6632/7780     19639/20927    36824/40209  
+   far side wall                 0/0            0/0            0/1          122/32    !    132/20    !
+   far side wall within       1349/1838      2455/3653      6632/7780     19639/20927    36824/40209  
+   roof                          0/0            0/0            1/2          120/34    !    128/20    !
+   roof within                1524/1451      2835/3358      6947/7375     19988/20675    37168/39941  
+plain; 4 m off, charge [12, 20, 3]
+   uphill wall                 977/1091       639/959   !    491/893   !    460/628        468/399    
+   uphill wall within            0/0            0/0            0/0            0/0           73/72     
+   downhill wall                 0/0            0/0           -0/0          123/93          13/-12    
+   downhill wall within          0/0            0/0            0/0            2/13          75/70     
+   side wall                     0/0           -0/1          118/124         22/49           0/-76   !
+   side wall within              0/0            0/0            0/0            0/2           71/77     
+   far side wall                 0/0           -0/1          118/124         22/49           0/-76   !
+   far side wall within          0/0            0/0            0/0            0/2           71/77     
+   roof                          0/0           -0/0          122/102          9/57    !     -4/-70   !
+   roof within                   0/0            0/0            0/0            0/3           72/76     
+plain; 4 m off, at the door, charge [-4, 20, 3]
+   uphill wall                   0/0            0/0           -0/0          134/98          21/-11   !
+   uphill wall within            0/0            0/0           81/161   !    555/493        810/772    
+   downhill wall               758/883        510/831   !    297/743   !    287/495   !    298/266    
+   downhill wall within         -2/11          85/118        137/118        528/556        835/582    
+   side wall                     0/0           -0/1          118/122         19/52    !      4/-74   !
+   side wall within             -0/0            7/16         139/205        494/533        824/585    
+   far side wall                 0/0           -0/1          118/122         19/52    !      4/-74   !
+   far side wall within         -0/0            7/16         139/205        494/533        824/585    
+   roof                          0/0           -0/0          121/100          6/60    !      1/-68   !
+   roof within                  -0/0           10/57    !     83/238   !    495/512        822/562    
+plain; beside, charge [4, 20, -4]
+   uphill wall                   0/0           -0/4          123/123         34/42           4/-75   !
+   uphill wall within            0/0           -0/0            2/0           57/52         191/68    !
+   downhill wall                 0/0           26/35         107/83          34/22           4/-100  !
+   downhill wall within          0/0           -0/0           10/4           44/33         146/46    !
+   side wall                   977/1100       639/967   !    524/904   !    471/653        475/438    
+   side wall within              0/0            0/0            0/0           44/45         179/58    !
+   far side wall                 0/0            0/0           19/0          131/103         24/-15   !
+   far side wall within          0/0           -0/0           28/0           65/45         171/58    !
+   roof                          0/0           -0/0          129/115        -11/47    !     -8/-64   !
+   roof within                  -0/0            0/0           10/0           44/50         169/59    !
+slope 1:1; uphill, charge [12, 28, 3]
+   uphill wall                  -0/0            8/7          212/215        334/60    !    300/20    !
+   uphill wall within            0/0            0/0            0/0            0/0           83/81     
+   downhill wall                 0/0            0/0            0/0          107/97          10/-40   !
+   downhill wall within          0/0            0/0            0/0            7/20          88/68     
+   side wall                     0/0           -0/0           49/47         107/101         60/-31   !
+   side wall within              0/0            0/0            0/0            1/7           85/81     
+   far side wall                 0/0           -0/0           49/47         107/101         60/-31   !
+   far side wall within          0/0            0/0            0/0            1/7           85/81     
+   roof                         -0/0           -6/0          191/296   !     89/139   !     46/-33   !
+   roof within                   0/0            0/0            0/0            1/7           86/81     
+terrace; on the bank, charge [15, 26, 3]
+   uphill wall                  -0/0           57/9     !    302/336        158/168        139/-29   !
+   uphill wall within            0/0            0/0            0/0            0/0           90/99     
+   downhill wall                 0/0            0/0            0/0           82/95          -2/-34   !
+   downhill wall within          0/0            0/0            0/0            0/4           66/75     
+   side wall                     0/0            0/0            5/4          222/199         56/-53   !
+   side wall within              0/0            0/0            0/0            0/0           77/90     
+   far side wall                 0/0            0/0            5/4          222/199         56/-53   !
+   far side wall within          0/0            0/0            0/0            0/0           77/90     
+   roof                          0/0           -0/0           37/93    !     60/157   !    -10/-74   !
+   roof within                   0/0            0/0            0/0            0/1           77/90     
+cliff foot; before the cliff, charge [11, 20, 3]
+   uphill wall                1286/1524      1488/1709      1651/1633      1589/1274      1529/1118   
+   uphill wall within            0/0            0/0            0/0            0/0          144/161    
+   downhill wall                 0/0            0/0           -0/0          249/220        127/8     !
+   downhill wall within          0/0            0/0            0/0           13/34         163/158    
+   side wall                     0/0           11/27         208/263        227/101   !    119/-44   !
+   side wall within              0/0            0/0            0/0            2/12         152/167    
+   far side wall                 0/0           11/27         208/263        227/101   !    119/-44   !
+   far side wall within          0/0            0/0            0/0            2/12         152/167    
+   roof                          0/0            5/6          203/220        275/107   !    142/-43   !
+   roof within                   0/0            0/0            0/0            2/12         152/167    
+brow; halfway down, charge [12, 23, 3]
+   uphill wall                 830/760        567/877   !    539/664        388/300        431/204   !
+   uphill wall within            0/0            0/0            0/0            0/0          104/114    
+   downhill wall                 0/0            0/0           -0/0          181/172         44/-30   !
+   downhill wall within          0/0            0/0            0/0            8/30         117/113    
+   side wall                     0/0           -1/0          139/207         62/64          36/-50   !
+   side wall within              0/0            0/0            0/0            1/10         108/120    
+   far side wall                 0/0           -1/0          139/207         62/64          36/-50   !
+   far side wall within          0/0            0/0            0/0            1/10         108/120    
+   roof                         -0/0           33/53         153/238   !     26/57    !      9/-69   !
+   roof within                   0/0            0/0            0/0            2/10         109/119    
+stilts over water; under it, charge [4, 20, 3]
+   uphill wall                   0/0           22/13         154/148        107/29    !     52/-115  !
+   uphill wall within            0/0            0/0            0/0          108/92         252/24    !
+   downhill wall                 0/0           13/7          135/149        101/44    !     58/-99   !
+   downhill wall within          0/0            0/0            6/19          85/35    !    207/9     !
+   side wall                    -0/0           37/48         216/200        135/33    !     68/-129  !
+   side wall within              0/0            0/0            0/1           95/70         235/18    !
+   far side wall                -0/0           37/48         216/200        135/33    !     68/-129  !
+   far side wall within          0/0            0/0            0/1           95/70         235/18    !
+   roof                         -0/0           -1/0           20/0          216/164         97/-40   !
+   roof within                   0/0            0/0            0/3           97/66         236/14    !
+pushes that are none 32, more than 1.5 times too strong 18, too weak 17, missed 7; what it is out by, in the mean 125 Pa s
+                     all readings; what presses (suction on both sides counts as right); of those with a push over 30 Pa s in either
+plain                 155 of  200 =  78 %    84 %    73 of 105 =  70 %
+slope 1:1              42 of   50 =  84 %    86 %    11 of  18 =  61 %
+terrace                42 of   50 =  84 %    88 %    10 of  16 =  63 %
+cliff foot             43 of   50 =  86 %    86 %    15 of  22 =  68 %
+brow                   42 of   50 =  84 %    86 %    14 of  21 =  67 %
+stilts over water      35 of   50 =  70 %    70 %    11 of  26 =  42 %
+ALL                   359 of  450 =  80 %    84 %   134 of 208 =  64 %

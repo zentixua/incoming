@@ -1,0 +1,84 @@
+== bare 0
+pushes that are none 46, more than 1.5 times too strong 47, too weak 56, missed 38; what it is out by, in the mean 53 Pa s
+                     all readings; what presses (suction on both sides counts as right); of those with a push over 30 Pa s in either
+plain                 146 of  200 =  73 %    88 %    49 of  74 =  66 %
+slope 1:4             155 of  200 =  78 %    90 %    53 of  73 =  73 %
+slope 1:2             157 of  200 =  79 %    89 %    47 of  69 =  68 %
+slope 1:1             165 of  200 =  83 %    91 %    47 of  66 =  71 %
+terrace               150 of  200 =  75 %    88 %    54 of  78 =  69 %
+cliff edge            155 of  200 =  78 %    90 %    53 of  74 =  72 %
+cliff foot            147 of  200 =  74 %    86 %    46 of  75 =  61 %
+brow                  133 of  150 =  89 %    93 %    16 of  27 =  59 %
+cellar                 77 of  100 =  77 %    91 %    34 of  43 =  79 %
+stilts over water      80 of  100 =  80 %    93 %    11 of  18 =  61 %
+ALL                  1365 of 1750 =  78 %    89 %   410 of 597 =  69 %
+== bare 1
+pushes that are none 25, more than 1.5 times too strong 37, too weak 65, missed 62; what it is out by, in the mean 58 Pa s
+                     all readings; what presses (suction on both sides counts as right); of those with a push over 30 Pa s in either
+plain                 145 of  200 =  73 %    88 %    49 of  73 =  67 %
+slope 1:4             143 of  200 =  72 %    87 %    47 of  73 =  64 %
+slope 1:2             141 of  200 =  71 %    89 %    40 of  63 =  63 %
+slope 1:1             150 of  200 =  75 %    92 %    38 of  55 =  69 %
+terrace               134 of  200 =  67 %    85 %    43 of  73 =  59 %
+cliff edge            157 of  200 =  79 %    92 %    55 of  72 =  76 %
+cliff foot            146 of  200 =  73 %    87 %    43 of  70 =  61 %
+brow                  119 of  150 =  79 %    93 %    12 of  22 =  55 %
+cellar                 66 of  100 =  66 %    91 %    29 of  38 =  76 %
+stilts over water      69 of  100 =  69 %    94 %    12 of  18 =  67 %
+ALL                  1270 of 1750 =  73 %    89 %   368 of 557 =  66 %
+== bare 2
+pushes that are none 32, more than 1.5 times too strong 46, too weak 64, missed 51; what it is out by, in the mean 55 Pa s
+                     all readings; what presses (suction on both sides counts as right); of those with a push over 30 Pa s in either
+plain                 146 of  200 =  73 %    88 %    49 of  74 =  66 %
+slope 1:4             144 of  200 =  72 %    87 %    46 of  72 =  64 %
+slope 1:2             143 of  200 =  72 %    89 %    43 of  66 =  65 %
+slope 1:1             158 of  200 =  79 %    90 %    42 of  62 =  68 %
+terrace               145 of  200 =  73 %    88 %    50 of  75 =  67 %
+cliff edge            156 of  200 =  78 %    90 %    52 of  72 =  72 %
+cliff foot            146 of  200 =  73 %    86 %    44 of  72 =  61 %
+brow                  122 of  150 =  81 %    93 %    11 of  22 =  50 %
+cellar                 77 of  100 =  77 %    91 %    34 of  43 =  79 %
+stilts over water      72 of  100 =  72 %    94 %    12 of  18 =  67 %
+ALL                  1309 of 1750 =  75 %    89 %   383 of 576 =  66 %
+== bare 3
+pushes that are none 35, more than 1.5 times too strong 46, too weak 57, missed 43; what it is out by, in the mean 55 Pa s
+                     all readings; what presses (suction on both sides counts as right); of those with a push over 30 Pa s in either
+plain                 146 of  200 =  73 %    88 %    49 of  74 =  66 %
+slope 1:4             146 of  200 =  73 %    89 %    50 of  73 =  68 %
+slope 1:2             154 of  200 =  77 %    92 %    50 of  67 =  75 %
+slope 1:1             162 of  200 =  81 %    92 %    47 of  63 =  75 %
+terrace               145 of  200 =  73 %    88 %    50 of  75 =  67 %
+cliff edge            156 of  200 =  78 %    90 %    52 of  72 =  72 %
+cliff foot            146 of  200 =  73 %    86 %    44 of  72 =  61 %
+brow                  122 of  150 =  81 %    93 %    11 of  22 =  50 %
+cellar                 77 of  100 =  77 %    90 %    34 of  44 =  77 %
+stilts over water      72 of  100 =  72 %    94 %    12 of  18 =  67 %
+ALL                  1326 of 1750 =  76 %    90 %   399 of 580 =  69 %
+== bare 4
+pushes that are none 45, more than 1.5 times too strong 56, too weak 55, missed 11; what it is out by, in the mean 42 Pa s
+                     all readings; what presses (suction on both sides counts as right); of those with a push over 30 Pa s in either
+plain                 172 of  200 =  86 %    86 %    50 of  78 =  64 %
+slope 1:4             176 of  200 =  88 %    91 %    58 of  77 =  75 %
+slope 1:2             182 of  200 =  91 %    93 %    55 of  70 =  79 %
+slope 1:1             181 of  200 =  91 %    92 %    48 of  65 =  74 %
+terrace               174 of  200 =  87 %    90 %    59 of  79 =  75 %
+cliff edge            182 of  200 =  91 %    91 %    54 of  72 =  75 %
+cliff foot            170 of  200 =  85 %    86 %    50 of  79 =  63 %
+brow                  134 of  150 =  89 %    95 %    15 of  22 =  68 %
+cellar                 92 of  100 =  92 %    92 %    34 of  42 =  81 %
+stilts over water      89 of  100 =  89 %    94 %    16 of  22 =  73 %
+ALL                  1552 of 1750 =  89 %    90 %   439 of 606 =  72 %
+== bare 5
+pushes that are none 45, more than 1.5 times too strong 50, too weak 58, missed 38; what it is out by, in the mean 54 Pa s
+                     all readings; what presses (suction on both sides counts as right); of those with a push over 30 Pa s in either
+plain                 146 of  200 =  73 %    88 %    49 of  74 =  66 %
+slope 1:4             150 of  200 =  75 %    89 %    51 of  73 =  70 %
+slope 1:2             153 of  200 =  77 %    89 %    47 of  70 =  67 %
+slope 1:1             159 of  200 =  80 %    89 %    42 of  65 =  65 %
+terrace               148 of  200 =  74 %    88 %    52 of  76 =  68 %
+cliff edge            156 of  200 =  78 %    90 %    52 of  72 =  72 %
+cliff foot            146 of  200 =  73 %    86 %    44 of  72 =  61 %
+brow                  133 of  150 =  89 %    93 %    16 of  27 =  59 %
+cellar                 77 of  100 =  77 %    91 %    34 of  43 =  79 %
+stilts over water      72 of  100 =  72 %    94 %    12 of  18 =  67 %
+ALL                  1340 of 1750 =  77 %    89 %   399 of 590 =  68 %
