@@ -50,7 +50,7 @@ final class Sure {
             Stand s2 = Blown.stand(t, at);
             Blown f = new Blown(t, s2, c, kg, 1, false, null, true);
             double lo = 0;
-            double room = f.room(f.floor);
+            double room = f.room(f.floor)[0];
             for (double k = .2; k < 60 && f.holds(Math.min(1e4, k / room)); k *= 1.1) lo = k;
             f.on(Double.MAX_VALUE);
             s2.blow(f.broken, f.px, f.pz);
