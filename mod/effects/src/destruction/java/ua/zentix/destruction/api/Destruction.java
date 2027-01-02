@@ -1,5 +1,6 @@
 package ua.zentix.destruction.api;
 
+import ua.zentix.destruction.law.Stuff;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -208,5 +209,10 @@ public final class Destruction {
     /** Ends the falls round a place at once, without the rest of their motion: before the place is saved or copied. */
     public static void finish(ServerLevel level, BlockPos at, int within) {
         DestructionMod.falls().finish(level, at, within);
+    }
+
+    /** What a block is made of, as the laws of destruction read it. Any thread. */
+    public static Stuff stuff(BlockState s) {
+        return Materials.of(s);
     }
 }

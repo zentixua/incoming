@@ -284,7 +284,7 @@ public class BunkerBusterEntity extends StrikeProjectile {
                 end = Path.End.EDGE;
                 break;
             }
-            double len = Math.max(1e-4, exit(at, dir, b));
+            double len = Math.max(1e-4, MaterialPath.exit(b, at, dir));
             BlockState state = level.getBlockState(b);
             FluidState fluid = state.getFluidState();
             Penetrability entry = Penetrability.find(state);
@@ -361,20 +361,6 @@ public class BunkerBusterEntity extends StrikeProjectile {
      */
     static boolean arms(Penetrability m) {
         return m.kind() != Penetration.Kind.FLUID && m.kind() != Penetration.Kind.STOP && m.s() < SENSOR_SOFT;
-    }
-
-    /** Path length from {@code at} along {@code dir} until exiting block {@code b}, m. */
-    private static double exit(Vec3 at, Vec3 dir, BlockPos b) {
-        double best = Double.POSITIVE_INFINITY;
-        best = Math.min(best, axis(at.x, dir.x, b.getX()));
-        best = Math.min(best, axis(at.y, dir.y, b.getY()));
-        best = Math.min(best, axis(at.z, dir.z, b.getZ()));
-        return best;
-    }
-
-    private static double axis(double p, double d, int lo) {
-        if (Math.abs(d) < 1e-9) return Double.POSITIVE_INFINITY;
-        return ((d > 0 ? lo + 1 : lo) - p) / d;
     }
 
     /**

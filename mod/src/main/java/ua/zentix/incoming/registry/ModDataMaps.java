@@ -10,12 +10,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.registries.datamaps.DataMapType;
 import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.warhead.BreachModel;
 import ua.zentix.incoming.warhead.Penetration;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 /**
  * Block and item data maps ({@code data/<mod>/data_maps/block/…}, {@code …/item/…}): law parameters mods and datapacks add
@@ -23,9 +21,9 @@ import java.util.Optional;
  */
 public final class ModDataMaps {
     /**
-     * Block material for body/charge destruction laws ({@code data/incoming/data_maps/block/penetration.json}): medium kind
-     * and Young penetrability S (liquids — density, kg/m³), for bomb penetration; FM 5-250 material group for charge breaching
-     * ({@link BreachModel}). Keys are blocks and tags; later file entries override earlier ones.
+     * Block material for the way of a body ({@code data/incoming/data_maps/block/penetration.json}): medium kind
+     * and Young penetrability S (liquids — density, kg/m³), for what a bomb or a warhead goes through before it bursts. What a charge breaks goes by the
+     * material in {@code zentix_effects:facts}. Keys are blocks and tags; later file entries override earlier ones.
      */
     public static final DataMapType<Block, Penetrability> PENETRATION = DataMapType.builder(Incoming.id("penetration"), Registries.BLOCK,
             Penetrability.CODEC).build();
@@ -50,43 +48,25 @@ public final class ModDataMaps {
      *
      * @param kind   medium kind
      * @param s      Young penetrability S (liquid — density, kg/m³; impenetrable — 0)
-     * @param breach charge-breaching material group (FM 5-250 table B-3); absent — from medium kind ({@link #breaching})
      * @param thickness metres of material represented by one full block; multiply the path inside its shape by this
      */
-    public record Penetrability(Penetration.Kind kind, double s, Optional<BreachModel.Material> breach, double thickness) {
+    public record Penetrability(Penetration.Kind kind, double s, double thickness) {
         private static final Codec<Double> THICKNESS = Codec.DOUBLE.validate(v -> Double.isFinite(v) && v > 0
                 ? DataResult.success(v) : DataResult.error(() -> "thickness must be finite and positive"));
         private static final Codec<Penetration.Kind> KIND = Codec.STRING.xmap(n -> Penetration.Kind.valueOf(n.toUpperCase(Locale.ROOT)),
                 k -> k.name().toLowerCase(Locale.ROOT));
-        private static final Codec<BreachModel.Material> BREACH = Codec.STRING.xmap(n -> BreachModel.Material.valueOf(n.toUpperCase(Locale.ROOT)),
-                m -> m.name().toLowerCase(Locale.ROOT));
         public static final Codec<Penetrability> CODEC = RecordCodecBuilder.create(i -> i.group(
                 KIND.fieldOf("kind").forGetter(Penetrability::kind),
                 Codec.DOUBLE.optionalFieldOf("s", 0.0).forGetter(Penetrability::s),
-                BREACH.optionalFieldOf("breach").forGetter(Penetrability::breach),
                 THICKNESS.optionalFieldOf("thickness", 1.0).forGetter(Penetrability::thickness)).apply(i, Penetrability::new));
         /**
          * Solid block without entry — brick-like, S = 1 (estimate: Young does not describe other solids — metal, glass, modded
-         * blocks); kind is rock: soil behind it is no stronger, unlike behind a concrete slab. For a block without entry,
-         * breaching chooses its own material group ({@code SlabBreach.material}).
+         * blocks); kind is rock: soil behind it is no stronger, unlike behind a concrete slab.
          */
-        public static final Penetrability OTHER = new Penetrability(Penetration.Kind.ROCK, 1.0, Optional.empty(), 1.0);
+        public static final Penetrability OTHER = new Penetrability(Penetration.Kind.ROCK, 1.0, 1.0);
 
         /** Liquid without an entry (modded): water density, kg/m³. */
-        public static final Penetrability WATER = new Penetrability(Penetration.Kind.FLUID, 1000, Optional.empty(), 1.0);
-
-        /**
-         * Charge-breaching material group: explicit or from medium kind — soil “earth”, rock “rock”, concrete and masonry “rock”
-         * (ordinary masonry, unreinforced concrete: “good masonry, concrete block”); liquid and impenetrable — null
-         * (liquid is void behind a slab; charge cannot displace impenetrable material).
-         */
-        @org.jetbrains.annotations.Nullable
-        public BreachModel.Material breaching() {
-            return switch (kind) {
-                case FLUID, STOP -> null;
-                default -> breach.orElse(kind == Penetration.Kind.SOIL ? BreachModel.Material.EARTH : BreachModel.Material.ROCK);
-            };
-        }
+        public static final Penetrability WATER = new Penetrability(Penetration.Kind.FLUID, 1000, 1.0);
 
         /**
          * Block entry; without one, other mods' blocks by their mining tool: wood without a block entity (no container or

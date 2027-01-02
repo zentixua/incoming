@@ -20,7 +20,6 @@ public final class PackExamples {
                 "examplemod:reinforced_concrete": {
                   "kind": "concrete",
                   "s": 0.84,
-                  "breach": "reinforced",
                   "thickness": 1.0
                 }
               }
