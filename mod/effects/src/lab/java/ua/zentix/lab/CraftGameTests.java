@@ -327,8 +327,8 @@ public final class CraftGameTests {
             test.assertTrue(!LAW || had[0] - left > (fuse > 0 ? 120 : 150), "the hull lost " + (had[0] - left));
             // one TNT leaves the hall standing
             test.assertTrue(!LAW || fuse > 0 || hall[0] - count(level, o) > 200, "the hall lost " + (hall[0] - count(level, o)));
-            // told.getFirst() is the state before anything went
-            test.assertTrue(!LAW || fuse + ahead < 20 || rests < 20 || Integer.parseInt(told.get(1).split(" ")[0]) < 250, "a burst whose fuse was seen burning is late: " + told);
+            String first = told.stream().filter(t -> !t.contains(": " + had[0] + " and")).findFirst().orElse("100000 ms: never");
+            test.assertTrue(!LAW || fuse + ahead < 20 || rests < 20 || Integer.parseInt(first.split(" ")[0]) < 250, "a burst that was known before it came is late: " + first);
         }).thenSucceed();
     }
 
@@ -362,7 +362,7 @@ public final class CraftGameTests {
     /** It falls to the floor between the first word and the second: it is asked anew as it lies then. Its blocks go later than they are known: a hull on a floor that loses many at once holds the tick for 0.2 s, by today's way too. */
     @GameTest(template = "pad", batch = "craft_hall_moved", timeoutTicks = 2400)
     public static void craftThatHasMovedInItsHallIsAskedAnew(GameTestHelper test) {
-        hall(test, 16, 30, 0, 150, 2);
+        hall(test, 20, 30, 0, 150, 2);
     }
 
     /** Sable stops the server when it splits a craft it has just removed: the guard round its split is in place. */
