@@ -81,6 +81,7 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
    A mod that shows its strike itself (`unseen`) tells the client half what went off (`Shot`: charge, soot, fuel, way) and gets the same cloud: `LandBlast` over `Soil`, `WaterBlast` over water.
    The fire is one law too (`Fireball`): `BlastClient.fires` lets one mod draw the fire of ordinary explosions with the picture it has for its own; without one `FireDraw` draws it.
    blast -> destruction, far away: `Destruction.sweep(level, Load.Field, Cause)`: only glass on the street goes, as the wave comes to it; a charge does it by itself.
+   a wave -> what of a fall is in the air: `Destruction.gust(level, from, near, far, Gust)`, once a tick for the ring it has crossed: it pushes the pieces there and breaks them as any blow does. What stands stays the sender's own.
    All charges of one tick are counted over the same world and only then break it. Fuses, the way into the target, fragments and what fuel does stay with the mod: blast only gives `Heat.Fall`.
 2. fire -> destruction: `weakened` or removed, through `Consequences`, wired by the caller.
 3. blast -> its caller: `Heat`; the caller hands it to fire, to vanilla fire or to nobody.

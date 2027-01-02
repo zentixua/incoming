@@ -618,8 +618,10 @@ class CollapseTest {
                     // behind it, here, before it: each place once
                     if (wave == 1) for (int r = 560; r < 660; r += 20) c.gust(-600, 0, 3, r, r + 20, (x, y, z) -> 9000);
                     for (Piece p : c.pieces) most = Math.max(most, p.size());
-                    int after = c.crumbs.size();
-                    for (Piece p : c.pieces) after += p.size();
+                    var all = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
+                    int after = 0;
+                    for (Collapse.Crumb b : c.crumbs) if (all.add(b.block())) after++;
+                    for (Piece p : c.pieces) for (int b : p.block) assertTrue(all.add(b) && ++after > 0, "block " + b + " is there twice");
                     if (wave == 1) {
                         assertTrue(most < 60, "a part of " + most + " blocks stayed whole");
                         assertTrue(after >= blocks, "blocks are lost: " + after + " of " + blocks);

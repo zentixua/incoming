@@ -11,6 +11,9 @@ final class Clock {
     private long last;
     private double time;
     private boolean paused;
+    private long frames;
+    /** Frames a wait lasts at least: one long frame is no time in which a picture could have come. */
+    private static final int LEAST = 3;
 
     Clock(LongSupplier nanos) {
         this.nanos = nanos;
@@ -24,12 +27,22 @@ final class Clock {
         last = now;
         this.paused = paused;
         time += by;
+        if (!paused) frames++;
         return (float) by;
     }
 
     /** When this frame began: one answer for all that is drawn in it. */
     double time() {
         return time;
+    }
+
+    long frames() {
+        return frames;
+    }
+
+    /** Whether what began then, as so many frames had been, has waited longer than {@code most} s. */
+    boolean over(double began, long frame, float most) {
+        return time - began > most && frames - frame >= LEAST;
     }
 
     /** This moment: what begins between two frames is not as old as the frame before it was long. */

@@ -314,6 +314,7 @@ public final class Wreck {
 
     /** A wave has come this far ({@link Collapse#gust}). */
     void gust(ServerLevel l, Vec3 from, double near, double far, Gust by) {
+        if (l != level || run == null || flying == null) return;
         // where its pieces are the laws alone know, and they may be at work; none is farther than it sees
         double at = Vec3.atCenterOf(centre).distanceTo(from);
         if (at + 2 * SEEN < near || at - 2 * SEEN >= far) return;

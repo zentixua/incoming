@@ -56,6 +56,7 @@ public final class Drawn {
         private int build = WAITS, looks;
         private boolean drawn;
         private final double began = clock.now();
+        private final long frame = clock.frames();
         private double gone;
         /** {@code before}: what waited already when the section was given to be built. */
         private float waited, before;
@@ -81,7 +82,9 @@ public final class Drawn {
         }
 
         private void go() {
-            if (!drawn && (waited = (float) Math.max(0, clock.time() - began)) > MOST) {
+            if (drawn) return;
+            waited = (float) Math.max(0, clock.time() - began);
+            if (clock.over(began, frame, MOST)) {
                 goes();
                 if (lab != null) lab.drawn(section, WAITS, waited + before);
             }
@@ -101,6 +104,7 @@ public final class Drawn {
         private Hold @Nullable [] of;
         private float share, waited;
         private final double began = clock.now();
+        private final long frame = clock.frames();
         /** Until then: its sections, and the last build of each that had its blocks; those drawn without them already, for something else has changed in them. */
         private final Long2IntOpenHashMap old = new Long2IntOpenHashMap();
         final LongOpenHashSet bare = new LongOpenHashSet();
@@ -112,6 +116,11 @@ public final class Drawn {
         /** Seconds it has been there. */
         float waited() {
             return waited;
+        }
+
+        /** It has been there longer than {@code most} s. */
+        boolean over(float most) {
+            return clock.over(began, frame, most);
         }
 
         private void look(Sections by) {

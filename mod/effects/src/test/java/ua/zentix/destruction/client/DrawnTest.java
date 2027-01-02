@@ -238,12 +238,25 @@ class DrawnTest {
         assertTrue(h.stands());
         drawn.look();
         next(slow);
-        assertEquals(2 * slow, ready.waited(), 1e-3f);
+        assertTrue(h.stands() && !ready.over(1), "one long frame more or less proves nothing");
+        drawn.look();
+        next(slow);
+        assertEquals(3 * slow, ready.waited(), 1e-3f);
+        assertTrue(ready.over(1));
         assertFalse(h.stands(), "longer than it may wait");
         assertEquals(0, h.share(), "it goes from where it stood");
-        next(slow);
-        next(slow);
+        for (int i = 0; i < 3; i++) next(slow);
         assertEquals(1, h.share(), 1e-4f);
+    }
+
+    /** A frame of three seconds among quick ones: the picture had no frame to come in, so what falls stands on. */
+    @Test
+    void oneLongFrameIsNoWait() {
+        renderer.of(1)[0] = 8;
+        Drawn.Hold h = drawn.changed(1);
+        frame();
+        next(3);
+        assertTrue(h.stands());
     }
 
     /** What lets go right after a long frame has not waited through it. */

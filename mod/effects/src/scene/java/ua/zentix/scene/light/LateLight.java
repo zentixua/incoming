@@ -40,6 +40,17 @@ public final class LateLight {
         places = null;
     }
 
+    /** Has the engine look at a place, for who sees to light that comes late himself ({@link #after}). */
+    public static void look(ClientLevel level, BlockPos at) {
+        boolean was = telling;
+        telling = true;
+        try {
+            level.getChunkSource().getLightEngine().checkBlock(at);
+        } finally {
+            telling = was;
+        }
+    }
+
     /** The engine is asked to look at this place. */
     public static void looked(ClientLevel level, BlockPos at) {
         if (telling || !waits(level)) return;
@@ -47,13 +58,8 @@ public final class LateLight {
             LongOpenHashSet all = new LongOpenHashSet();
             after(level, () -> {
                 if (places == all) places = null;
-                telling = true;
-                try {
-                    BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-                    for (long k : all) level.getChunkSource().getLightEngine().checkBlock(p.set(k));
-                } finally {
-                    telling = false;
-                }
+                BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+                for (long k : all) look(level, p.set(k));
             });
             of = level;
             places = all;

@@ -129,6 +129,7 @@ public final class FallsShown {
         final Quaternionf end;
         final PieceMesh mesh;
         final double began;
+        final long frame;
         /** Seconds it has been there, and when the world had it there (with {@link #hold}). */
         float age;
         double there;
@@ -136,8 +137,9 @@ public final class FallsShown {
         @Nullable
         Drawn.Hold hold;
 
-        Settling(Shown.Lies lies, PieceMesh mesh, double now) {
-            began = now;
+        Settling(Shown.Lies lies, PieceMesh mesh, Clock clock) {
+            began = clock.now();
+            frame = clock.frames();
             this.lies = lies;
             this.mesh = mesh;
             end = square(lies.turn());
@@ -337,7 +339,7 @@ public final class FallsShown {
     private void changes(ClientLevel level, One o, @Nullable Read read) {
         Shown s = o.shown;
         if (!s.left.isEmpty()) leave(level, o, read);
-        for (Shown.Lies l : s.lies) o.settling.add(new Settling(seen(o, l), o.looks().mesh(new int[]{l.block()}, new int[1], new int[1], new int[1], 0, 0, 0), clock.now()));
+        for (Shown.Lies l : s.lies) o.settling.add(new Settling(seen(o, l), o.looks().mesh(new int[]{l.block()}, new int[1], new int[1], new int[1], 0, 0, 0), clock));
         for (Shown.Lies l : s.lies) lies(s, l);
         IntOpenHashSet laid = new IntOpenHashSet();
         for (Shown.Lies l : s.lies) laid.add(l.block());
@@ -476,7 +478,7 @@ public final class FallsShown {
 
     /** The light is there, and so are the pieces but for a few. */
     private boolean ready(Going g) {
-        if (exact || !all.containsValue(g.of) || g.together.waited() > READY) return true;
+        if (exact || !all.containsValue(g.of) || g.together.over(READY)) return true;
         early(g);
         if (!g.light.step() || !g.before.done.isDone()) return false;
         int left = 0;
@@ -653,7 +655,7 @@ public final class FallsShown {
                         s.hold = drawn.changed(SectionPos.asLong(at));
                     }
                 }
-                if (s.age > SETTLES && s.hold != null && now - s.there > SETTLES && !s.hold.stands() || s.age > WAITS) o.settling.remove(i);
+                if (s.age > SETTLES && s.hold != null && now - s.there > SETTLES && !s.hold.stands() || clock.over(s.began, s.frame, WAITS)) o.settling.remove(i);
             }
         }
     }

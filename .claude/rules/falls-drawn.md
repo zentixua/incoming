@@ -21,6 +21,8 @@ One tick can take 167,000 blocks out of the world. Nothing of that is the render
   block marks sections 54 times. Who hears of changed blocks from the game's renderer hears of these by `Vacated.listen`.
 - `Relit`: the game's own light engine, on the render thread, is told of few places and not of every block: a column the sky reaches deeper into, a lamp, a slab the sky shone on, a place where light and darkness met. Some in each frame.
   `VacatedTest` holds it to the light the engine gives when it looks at every block.
+- Light that came with a chunk waits in the game's queue, ten chunks a frame, and is laid over what the engine has looked at since: a block that went meanwhile left a black cell till the player came anew. Who changes blocks past
+  `setBlock` has light looked at again after that (`scene/light/LateLight.after`, here `FallsShown.relit`); single blocks are seen to by the hook in `checkBlock`.
 - A section put in must own its palette (`Vacated.own`): the game's `PalettedContainer.copy` leaves it tied to the old one, and the 17th kind of block set there throws the player out of the world (scene `built`).
 - `Making`: faces, boxes for smoke and first light of the pieces. A piece that breaks is drawn with its parent's faces (`PieceMesh.broken`) until its own are made.
 - Till all is ready (`FallsShown.ready`, a second at most) the old picture stays: its sections are not built, whoever asks (`Drawn.held`), and the pieces come to be drawn over it by and by. A few blocks go all in one frame.

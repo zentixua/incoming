@@ -1332,7 +1332,8 @@ public final class Collapse {
                     continue;
                 }
                 way.div(from);
-                way.mul((float) (by.push(x0 + p.at.x, y0 + p.at.y, z0 + p.at.z) * face(p, way) / Math.max(1, p.kg)));
+                // what a harder blow gives goes into breaking it, as with a block that an event throws
+                way.mul((float) Math.min(WHOLE, by.push(x0 + p.at.x, y0 + p.at.y, z0 + p.at.z) * face(p, way) / Math.max(1, p.kg)));
                 p.speed.add(way);
                 solids.speed(p, p.speed);
                 int s = p.size();
