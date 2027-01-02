@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.*;
 final class Crowd {
     static final double NEAR = Double.parseDouble(System.getProperty("near", "64")), LITTLE = .02;
     record Kind(Town town, List<int[]> at, int[][] places) {}
-    static final class One { Kind k; int[] c; double kg, far; Rooms r; boolean busy, done; boolean[] told; double ready = Double.NaN; }
+    static final class One { Kind k; int[] c; double kg, far; Blown r; boolean busy, done; boolean[] told; double ready = Double.NaN; }
 
     static Kind[] kinds() {
         Kind[] l = new Kind[4];
@@ -38,7 +38,7 @@ final class Crowd {
             all.add(o);
         }
         all.sort(Comparator.comparingDouble(o -> o.far));
-        Rooms.Bare.forget();
+        Blown.Bare.forget();
         List<double[]> late = new ArrayList<>();
         long start = System.nanoTime();
         int[] left = {n}, first = {0};
@@ -61,14 +61,14 @@ final class Crowd {
                     if (o == null) { if (left[0] > 0) { try { lock.wait(1); } catch (InterruptedException e) { return; } } continue; }
                     o.busy = true;
                 }
-                if (o.r == null) { o.r = Rooms.begin(o.k.town, o.k.at, o.c[0], o.c[1], o.c[2], o.kg); o.told = new boolean[o.r.s.n]; }
+                if (o.r == null) { o.r = Blown.begin(o.k.town, o.k.at, o.c[0], o.c[1], o.c[2], o.kg); o.told = new boolean[o.r.s.n]; }
                 boolean over = false;
                 // before the burst, and far off, a building is worked through, but left when the burst comes and somebody near is waiting
                 do over = o.r.on(o.r.now() + LITTLE); while (!over && (clock < 0 ? (System.nanoTime() - start) / 1e9 < ahead : o.far > NEAR));
                 double at = (System.nanoTime() - start) / 1e9 - ahead;
                 List<double[]> mine = new ArrayList<>();
                 for (int i = 0; i < o.r.s.n; i++) if (o.r.broken[i] && !o.told[i]) { o.told[i] = true; mine.add(new double[]{Math.max(0, at - o.r.when[i]), o.far}); }
-                if (over) { List<Rooms.Gone> g = o.r.answer(); at = (System.nanoTime() - start) / 1e9 - ahead; for (Rooms.Gone q : g) if (q.fell()) mine.add(new double[]{Math.max(0, at - q.when()), o.far}); o.r = null; o.told = null; }
+                if (over) { List<Blown.Gone> g = o.r.answer(); at = (System.nanoTime() - start) / 1e9 - ahead; for (Blown.Gone q : g) if (q.fell()) mine.add(new double[]{Math.max(0, at - q.when()), o.far}); o.r = null; o.told = null; }
                 synchronized (lock) { late.addAll(mine); o.busy = false; if (over) { o.done = true; o.ready = at; left[0]--; } lock.notifyAll(); }
             }
         })).start();

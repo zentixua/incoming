@@ -7,8 +7,8 @@ import java.util.concurrent.*;
  */
 final class Houses {
     interface Law { int lost(Town t, int[] c, double kg); }
-    static int newer(Town t, int[] c, double kg) { return Rooms.burst(t, BLOCKS.get(t), c[0], c[1], c[2], kg).size(); }
-    static int older(Town t, int[] c, double kg) { return Blown.burst(t, BLOCKS.get(t), c[0], c[1], c[2], kg).size(); }
+    static int newer(Town t, int[] c, double kg) { return Blown.burst(t, BLOCKS.get(t), c[0], c[1], c[2], kg).size(); }
+    static int older(Town t, int[] c, double kg) { return Older.burst(t, BLOCKS.get(t), c[0], c[1], c[2], kg).size(); }
     /** The blocks are the caller's to list; it is not the law's time. */
     static final Map<Town, List<int[]>> BLOCKS = new IdentityHashMap<>();
     static { for (Object[] h : Home.OF) BLOCKS.put((Town) h[1], Trial.blocks((Town) h[1])); }
@@ -23,7 +23,7 @@ final class Houses {
             int lost = 0;
             double[] each = null;
             for (int r = 0; r < warm + runs; r++) {
-                Rooms.Bare.forget();
+                Blown.Bare.forget();
                 each = new double[n];
                 int[] got = new int[n];
                 double[] one = each;

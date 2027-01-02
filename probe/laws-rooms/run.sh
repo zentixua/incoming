@@ -5,4 +5,4 @@ H=$(cd "$(dirname "$0")" && pwd); R=$(cd "$H/../.." && pwd); L=$R/probe/laws-lea
 cp="$R/probe/laws-solid-c/build/classes:$R/probe/laws-one/house/build:$(cat $R/probe/destruction-law/build/classpath):$R/probe/laws-one/solid/build"
 [ -n "$BUILT" ] || { rm -rf $out; mkdir -p $out; javac -nowarn -d $out -cp "$cp" $L/twenty/*.java $L/joined/*.java $L/laws/Through.java $H/java/*.java; }
 main=$1; shift
-exec java -Xmx8g -Ddoor=ua.zentix.destruction.law.RoomsDoor $OPT -cp "$out:$cp" ua.zentix.destruction.law.$main "$@"
+exec java -Xmx8g -Ddoor=ua.zentix.destruction.law.Joined $OPT -cp "$out:$cp" ua.zentix.destruction.law.$main "$@"

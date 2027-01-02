@@ -20,18 +20,18 @@ final class Shut {
             Town t = (Town) h[1];
             List<int[]> at = Trial.blocks(t), twice = new ArrayList<>(at);
             twice.addAll(at);
-            System.out.printf(Locale.ROOT, "%s, every block listed twice, 4 kg: new form %d lost, older %d, listed once %d%n", h[0], Rooms.burst(t, twice, 4, 1, 5, 4).size(), Blown.burst(t, twice, 4, 1, 5, 4).size(), Rooms.burst(t, at, 4, 1, 5, 4).size());
+            System.out.printf(Locale.ROOT, "%s, every block listed twice, 4 kg: new form %d lost, older %d, listed once %d%n", h[0], Blown.burst(t, twice, 4, 1, 5, 4).size(), Older.burst(t, twice, 4, 1, 5, 4).size(), Blown.burst(t, at, 4, 1, 5, 4).size());
             int[] wall = null;
             for (int[] p : at) if (p[1] == 1 && t.at(p[0], p[1], p[2]).solid() && (wall == null || p[0] < wall[0] || p[0] == wall[0] && Math.abs(p[2] - 5) < Math.abs(wall[2] - 5))) wall = p;
-            for (double kg : new double[]{1, 4, 19}) System.out.printf(Locale.ROOT, "%s, %.0f kg set into the wall's block at %d %d %d: %d lost; the same a block inside %d, a block outside %d%n", h[0], kg, wall[0], wall[1], wall[2], Rooms.burst(t, at, wall[0], wall[1], wall[2], kg).size(), Rooms.burst(t, at, wall[0] + 1, wall[1], wall[2], kg).size(), Rooms.burst(t, at, wall[0] - 1, wall[1], wall[2], kg).size());
+            for (double kg : new double[]{1, 4, 19}) System.out.printf(Locale.ROOT, "%s, %.0f kg set into the wall's block at %d %d %d: %d lost; the same a block inside %d, a block outside %d%n", h[0], kg, wall[0], wall[1], wall[2], Blown.burst(t, at, wall[0], wall[1], wall[2], kg).size(), Blown.burst(t, at, wall[0] + 1, wall[1], wall[2], kg).size(), Blown.burst(t, at, wall[0] - 1, wall[1], wall[2], kg).size());
         }
     }
     static void say(String n, Cells t, List<int[]> at, int[] c, double kg) {
         Stand s = Blown.stand(t, at);
         long z = System.nanoTime();
-        Rooms r = new Rooms(t, s, c, kg, 1);
+        Blown r = new Blown(t, s, c, kg, 1);
         double ms = (System.nanoTime() - z) / 1e6;
         s.blow(r.broken, r.px, r.pz);
-        System.out.printf(Locale.ROOT, "%s: new form %d lost, older %d; %.2f s of play in %d steps, %.0f ms; heat missing %.1e%n", n, s.lost(), Blown.burst(t, at, c[0], c[1], c[2], kg).size(), r.end, r.steps, ms, (r.given - r.paid - r.after) / Math.max(1, r.given));
+        System.out.printf(Locale.ROOT, "%s: new form %d lost, older %d; %.2f s of play in %d steps, %.0f ms; heat missing %.1e%n", n, s.lost(), Older.burst(t, at, c[0], c[1], c[2], kg).size(), r.end, r.steps, ms, (r.given - r.paid - r.after) / Math.max(1, r.given));
     }
 }

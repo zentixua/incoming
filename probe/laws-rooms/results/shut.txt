@@ -1,16 +1,16 @@
-a pit beside a hut, charge 2 under the ground, 19 kg: new form 1 lost, older 1; 0.08 s of play in 310 steps, 1261 ms; heat missing 0.0e+00
-shut in obsidian, a room of 1 blocks each way, 19 kg: new form 0 lost, older 0; 4.00 s of play in 4229 steps, 2096 ms; heat missing -5.6e-07
-shut in obsidian, a room of 2 blocks each way, 19 kg: new form 0 lost, older 0; 4.00 s of play in 25930 steps, 4818 ms; heat missing 2.3e-06
-shut in obsidian, a room of 3 blocks each way, 19 kg: new form 0 lost, older 0; 4.00 s of play in 19639 steps, 4075 ms; heat missing 8.5e-07
-wood, every block listed twice, 4 kg: new form 512 lost, older 512, listed once 512
-wood, 1 kg set into the wall's block at 0 1 5: 38 lost; the same a block inside 147, a block outside 3
-wood, 4 kg set into the wall's block at 0 1 5: 358 lost; the same a block inside 442, a block outside 33
-wood, 19 kg set into the wall's block at 0 1 5: 473 lost; the same a block inside 854, a block outside 72
+a pit beside a hut, charge 2 under the ground, 19 kg: new form 1 lost, older 1; 0.08 s of play in 310 steps, 425 ms; heat missing 0.0e+00
+shut in obsidian, a room of 1 blocks each way, 19 kg: new form 0 lost, older 0; 4.00 s of play in 4229 steps, 1035 ms; heat missing -5.6e-07
+shut in obsidian, a room of 2 blocks each way, 19 kg: new form 0 lost, older 0; 4.00 s of play in 25930 steps, 4619 ms; heat missing 2.3e-06
+shut in obsidian, a room of 3 blocks each way, 19 kg: new form 0 lost, older 0; 4.00 s of play in 19639 steps, 3470 ms; heat missing 8.5e-07
+wood, every block listed twice, 4 kg: new form 508 lost, older 508, listed once 508
+wood, 1 kg set into the wall's block at 0 1 5: 50 lost; the same a block inside 160, a block outside 3
+wood, 4 kg set into the wall's block at 0 1 5: 410 lost; the same a block inside 432, a block outside 33
+wood, 19 kg set into the wall's block at 0 1 5: 529 lost; the same a block inside 854, a block outside 80
 brick, every block listed twice, 4 kg: new form 82 lost, older 82, listed once 82
 brick, 1 kg set into the wall's block at 0 1 5: 9 lost; the same a block inside 12, a block outside 2
-brick, 4 kg set into the wall's block at 0 1 5: 14 lost; the same a block inside 73, a block outside 4
-brick, 19 kg set into the wall's block at 0 1 5: 314 lost; the same a block inside 351, a block outside 14
-masonry, every block listed twice, 4 kg: new form 246 lost, older 248, listed once 246
-masonry, 1 kg set into the wall's block at 0 1 5: 11 lost; the same a block inside 53, a block outside 2
-masonry, 4 kg set into the wall's block at 0 1 5: 93 lost; the same a block inside 244, a block outside 4
-masonry, 19 kg set into the wall's block at 0 1 5: 390 lost; the same a block inside 543, a block outside 13
+brick, 4 kg set into the wall's block at 0 1 5: 19 lost; the same a block inside 74, a block outside 4
+brick, 19 kg set into the wall's block at 0 1 5: 315 lost; the same a block inside 351, a block outside 19
+masonry, every block listed twice, 4 kg: new form 262 lost, older 263, listed once 262
+masonry, 1 kg set into the wall's block at 0 1 5: 18 lost; the same a block inside 54, a block outside 2
+masonry, 4 kg set into the wall's block at 0 1 5: 95 lost; the same a block inside 260, a block outside 4
+masonry, 19 kg set into the wall's block at 0 1 5: 390 lost; the same a block inside 544, a block outside 18

@@ -19,7 +19,7 @@ final class SameRuin {
             Mark.Scene q = sc.get(s);
             double w = kg[s][i];
             int g = f;
-            jobs.add(() -> Mark.keys(g == 0 ? RoomsDoor.lost(q.town(), q.at(), null, q.charge(), w, 0, 1) : Joined.lost(q.town(), q.at(), null, q.charge(), w, 0, g == 1 ? 1 : g == 2 ? .5 : .25)));
+            jobs.add(() -> Mark.keys(g == 0 ? Joined.lost(q.town(), q.at(), null, q.charge(), w, 0, 1) : OlderDoor.lost(q.town(), q.at(), null, q.charge(), w, 0, g == 1 ? 1 : g == 2 ? .5 : .25)));
         }
         List<Set<Long>> got = Mark.all(jobs);
         double delta = Math.log(19) / n;

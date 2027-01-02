@@ -1,5 +1,5 @@
 import java.util.*;
-import ua.zentix.destruction.law.Gas;
+import ua.zentix.destruction.law.*;
 
 /** The cases of {@link Near} by the law as it is now: the quick air, its edge that lets the wave go, the front, and the gas among the walls less the gas on bare ground. Against the same references (results/near-walls-a.txt, -b.txt: full equations at 0.25 m). */
 public final class Wall {
@@ -19,8 +19,8 @@ public final class Wall {
             Gas.Land w = wall ? (x, y, z) -> x < 0 && y < 5 && z > 2 && z < 13 || y < 0 : (x, y, z) -> !(World.in(x, 0, r.w() - 1) && World.in(y, 0, r.h() - 1) && World.in(z, 0, r.d() - 1))
                 && !(r.door() && x >= r.w() && World.in(y, 0, 1) && World.in(z, r.d() / 2 - 1, r.d() / 2)) && !(r.door() && x > r.w() + 1);
             int cx = (int) c[0], cy = (int) c[1], cz = (int) c[2];
-            Gas air = new Gas(w, -4, -1, -4, o.w() + 5, o.h() + 4, o.d() + 4), free = new Gas((x, y, z) -> y < 0, -4, -1, -4, o.w() + 5, o.h() + 4, o.d() + 4);
-            for (Gas g : new Gas[]{air, free}) { g.from(c[0], c[1], c[2]); g.give(g.at(cx, cy, cz), o.kg() * Parts.DETONATION, o.kg()); }
+            Air air = new Air(w, -4, -1, -4, o.w() + 5, o.h() + 4, o.d() + 4), free = new Air((x, y, z) -> y < 0, -4, -1, -4, o.w() + 5, o.h() + 4, o.d() + 4);
+            for (Air g : new Air[]{air, free}) { g.from(c[0], c[1], c[2]); g.give(g.at(cx, cy, cz), o.kg() * Parts.DETONATION, o.kg()); }
             double[] f = Near.front(o.r(), o.kg());
             double l = Math.E * f[1] / f[0], t = 0, sum = 0, owed = 0;
             StringBuilder s = new StringBuilder(String.format(Locale.ROOT, "%2d %-32s %4.1f m %2.0f kg", q, o.name(), o.r(), o.kg()));
@@ -34,7 +34,7 @@ public final class Wall {
                     if (x >= 0 && x < 1) { p = Math.max(g, f[0] * (1 - x) * Math.exp(-x)); owed += (p - g) * dt; }
                     else if (x >= 1 && x < 12) p = Math.max(-.9 * Flow.P0, g - owed * Math.E * (x - 1) * Math.exp(-x) / l);
                     sum += p * dt;
-                    air.on(dt); free.on(dt);
+                    air.tau = free.tau = .05 * Math.clamp(t * .01, 1e-4, 2e-3); air.on(dt); free.on(dt);
                     t += dt;
                 }
                 double e = ref.get(q)[k];

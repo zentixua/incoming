@@ -9,14 +9,14 @@ final class Rim {
             System.out.println(wall == 0 ? "bare ground" : "a house's wall 9 wide, 5 high, 2 off");
             for (int[] g : new int[][]{{45, 0}, {7, 1}, {5, 1}, {7, 0}, {12, 0}}) {
                 int n = g[0];
-                Gas q = new Gas((x, y, z) -> y < 0 || w == 1 && z == 2 && Math.abs(x) < 5 && y < 5, -n, -1, -n, n + 1, n, n + 1);
+                Air q = new Air((x, y, z) -> y < 0 || w == 1 && z == 2 && Math.abs(x) < 5 && y < 5, -n, -1, -n, n + 1, n, n + 1);
                 if (g[1] == 1) q.from(.5, .5, .5);
                 q.give(q.at(0, 0, 0), 5 * Blown.HEAT, 5);
                 double[] top = new double[5], plus = new double[5], sum = new double[5];
                 for (double now = 0; now < .2; ) {
                     double h = Blown.step(now, 2);
                     if (now < .12) q.burn(5 * Blown.AFTER * Math.min(h, .12 - now) / .12);
-                    q.on(h); now += h;
+                    q.tau = .05 * Blown.step(now, 1); q.on(h); now += h;
                     for (int i = 0; i < 5; i++) { double p = q.over(q.at(at[i][0], at[i][1], at[i][2])); top[i] = Math.max(top[i], p); sum[i] += p * h; if (p > 0) plus[i] += p * h; }
                 }
                 StringBuilder s = new StringBuilder(String.format("grid of %2d, edge %s:", n, g[1] == 1 ? "lets the wave go" : "held at nothing "));
