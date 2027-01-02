@@ -354,7 +354,26 @@
 "claim-of-nobody": {
   "zone the tower": [30, 100, "as in claim", "R"]
 },
+"craft-hangar-lit": {
+  "hull lost": [15, 100, "19 kg within a hull of boards", "R"],
+  "first": [98, 112, "the charge goes off at tick 100, and was known four seconds before", "R"],
+  "most of it": [98, 230, "seconds", "R"],
+  "zone hangar": [0, 75, "5 kPa for long on walls 12 m high and a block thick: they stand or fall", "R"]
+},
+"tnt-flats-lit": {
+  "zone flats": [3, 45, "5 kg there: 0 to 30 (twenty.md, 10); Ronan Point lost one corner from top to bottom", "R"],
+  "zone other end": [0, 5, "two walls and more between", "R"],
+  "first": [78, 90, "known four seconds before: at once", "R"],
+  "most of it": [78, 200, "a house comes down in seconds", "R"]
+},
+"tnt-mansion-lit": {
+  "zone all of it": [0.2, 20, "a few rooms of a hundred", "R"],
+  "first": [78, 90, "known four seconds before: at once", "R"],
+  "most of it": [78, 270, "four storeys", "R"]
+},
 "alike": [
+  ["craft-hangar", "craft-hangar-lit", "hull lost", 15, "the same charge in the same hull, known or not"],
+  ["tnt-flats-in", "tnt-flats-lit", "zone flats", 5, "the same charge in the same flats, known or not"],
   ["edge-away", "edge-there", "zone flats", 10, "what was out of memory gets what it would have got (exam, S12)"],
   ["tnt-brick-in", "end-island", "zone house", 25, "the same house, the same charge, another world"],
   ["t2b", "tnt-brick-in", "zone all|zone house", 25, "19 kg are 19 kg, whoever lights them"]

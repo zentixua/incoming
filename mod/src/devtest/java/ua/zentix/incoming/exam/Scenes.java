@@ -188,18 +188,7 @@ final class Scenes {
         add("touch-strange", "world solid", 40, 60, 10, Scenes::strange, s -> s.tnt(36.5, 0, 36.5));
 
         // --- craft
-        as(add("craft-hangar", "craft burst", 36, 30, 8, s -> {
-            need("sable");
-            s.shell(-14, 0, -10, 14, 12, 10, Blocks.STONE_BRICKS).box(-14, 1, -6, -14, 9, 6, Blocks.AIR);
-            hull(s);
-            s.zone("hangar", -14, 0, -10, 14, 12, 10);
-        }, s -> s.later.put(20, () -> {
-            var c = Craft.near(s.l, s.o.getCenter().add(0, 4, 0), 12).getFirst();
-            int whole = cells(s);
-            s.asked.put("hull lost", () -> 100. * (whole - cells(s)) / whole);
-            Vec3 in = Craft.center(c);
-            s.tnt(in.x - s.o.getX(), in.y - s.o.getY(), in.z - s.o.getZ(), 1);
-        })).lasts(120, 1200).often());
+        as(craft("craft-hangar", 1).lasts(120, 1200).often());
 
         // --- our weapons, each into the same flats, as it comes
         for (WeaponType w : WeaponType.values()) {
@@ -309,6 +298,29 @@ final class Scenes {
             s.tnt(3.5, 0, -1.5);
             s.tnt(-.5, 0, .5);
         });
+        // with the fuse a player's own TNT has: four seconds in which anybody may know of it
+        as(craft("craft-hangar-lit", 80).lasts(200, 1200).often());
+        as(add("tnt-flats-lit", "burst solid", 36, 44, 8, s -> flats(s), s -> s.tnt(-9.5, 8, -3, 80)).lasts(120, 1200).often());
+        as(add("tnt-mansion-lit", "burst solid", 64, 50, 16, s -> structure(s, "mansion", 64), s -> {
+            BlockPos at = indoors(s, 64);
+            s.tnt(at.getX() + .5, at.getY(), at.getZ() + .5, 80);
+        }).lasts(120, 1800));
+    }
+
+    /** A charge in a hull of boards that stands in a stone hall with one side open. */
+    private static Scene craft(String id, int fuse) {
+        return add(id, "craft burst", 36, 30, 8, s -> {
+            need("sable");
+            s.shell(-14, 0, -10, 14, 12, 10, Blocks.STONE_BRICKS).box(-14, 1, -6, -14, 9, 6, Blocks.AIR);
+            hull(s);
+            s.zone("hangar", -14, 0, -10, 14, 12, 10);
+        }, s -> s.later.put(20, () -> {
+            var c = Craft.near(s.l, s.o.getCenter().add(0, 4, 0), 12).getFirst();
+            int whole = cells(s);
+            s.asked.put("hull lost", () -> 100. * (whole - cells(s)) / whole);
+            Vec3 in = Craft.center(c);
+            s.tnt(in.x - s.o.getX(), in.y - s.o.getY(), in.z - s.o.getZ(), fuse);
+        }));
     }
 
     private static void need(String mod) {
