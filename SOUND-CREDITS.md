@@ -14,8 +14,6 @@ CC BY recordings are used with attribution. Thanks to the authors.
 | bastipictures | <https://freesound.org/s/243782/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | Bertsz | <https://freesound.org/s/524307/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | burning-mir | <https://freesound.org/s/155142/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
-| Christian Morton, U.S. Army | <https://www.dvidshub.net/video/902897> | [Public domain](https://commons.wikimedia.org/wiki/Template:PD-USGov) | modified |
-| Christian Morton, U.S. Army | <https://www.dvidshub.net/video/975591> | [Public domain](https://commons.wikimedia.org/wiki/Template:PD-USGov) | modified |
 | craigsmith | <https://freesound.org/s/437910/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | craigsmith | <https://freesound.org/s/437917/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | craigsmith | <https://freesound.org/s/438346/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
@@ -58,6 +56,7 @@ CC BY recordings are used with attribution. Thanks to the authors.
 | LudwigMueller | <https://freesound.org/s/329555/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | LukaCafuka | <https://freesound.org/s/758207/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | metrostock99 | <https://freesound.org/s/203281/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
+| Mil.ru, Ministry of Defence of the Russian Federation | <https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm> | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | modified |
 | minian89 | <https://freesound.org/s/152567/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | musicace17 | <https://freesound.org/s/486551/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | NenadSimic | <https://freesound.org/s/149966/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
@@ -66,6 +65,7 @@ CC BY recordings are used with attribution. Thanks to the authors.
 | nicotep | <https://freesound.org/s/547900/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | Nox_Sound | <https://freesound.org/s/550342/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | OBXJohn | <https://freesound.org/s/262509/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
+| Operational Command West (Armed Forces of Ukraine) | <https://commons.wikimedia.org/wiki/File:Ukr_bm-21_hrad_firing.webm> | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | modified |
 | Profispiesser | <https://freesound.org/s/583065/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | qubodup | <https://freesound.org/s/162417/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | qubodup | <https://freesound.org/s/182794/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |

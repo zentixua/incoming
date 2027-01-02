@@ -26,7 +26,7 @@
 
 Recordings must permit redistribution: CC0 or public domain (US government works) or CC BY (attribution in
 SOUND-CREDITS.md at the root and credits.txt beside sounds in the jar). List: SOURCES (Freesound) and EXTERNAL (public
-archives without login: Wikimedia Commons, DVIDS) below. Freesound previews (lossy ogg) are cached in
+archives without login, Wikimedia Commons) below. Freesound previews (lossy ogg) are cached in
 tools/.sound-cache/; lossless originals (src(…, orig=True); Freesound login required, see tools/freesound.py)
 in tools/.sound-cache/orig/.
 
@@ -216,27 +216,26 @@ MADE = {}  # section → (recordings, files)
 # Recordings from public archives other than Freesound, downloadable without login: key → (author, title, license, page,
 # media URL, SHA-256 of the media). The media is a video or audio file; its audio track is decoded with ffmpeg (lossy, like
 # Freesound previews; ffmpeg must be on PATH). The checksum pins the file: a re-upload under the same URL fails the build
-# instead of changing the sounds silently. The media comes from DVIDS, the publisher, also where the page is its copy on
-# Wikimedia Commons.
+# instead of changing the sounds silently.
 EXTERNAL = {
     # Grad: BM-21 salvos at Yavoriv, 2017 (US Army, Joint Multinational Training Group-Ukraine, DVIDS 516356)
     "bm21_yavoriv": ("Kayla Christopher, U.S. Army", "JMTG-U Ukrainian BM-21 Rocket Launcher B-Roll", PD,
                      "https://commons.wikimedia.org/wiki/File:JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv",
-                     "https://d34w7g4gy10iej.cloudfront.net/video/1703/DOD_104221970/DOD_104221970-1024x576-1769k.mp4",
-                     "d6272b6f5a12278ff70ca6874d54de2ceafb43f3a551f693981a9760cb673575"),
-    # SAM: Patriot launches at Crete, at McGregor Range and at Fort Bliss (US Army)
+                     "https://upload.wikimedia.org/wikipedia/commons/8/82/JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv",
+                     "d0d2a6b85234d961e920bb611a50502a7ad5a1e46ef4697740051b9145caced4"),
+    "bm21_west": ("Operational Command West (Armed Forces of Ukraine)", "Ukr bm-21 hrad firing", BY4,
+                  "https://commons.wikimedia.org/wiki/File:Ukr_bm-21_hrad_firing.webm",
+                  "https://upload.wikimedia.org/wikipedia/commons/e/e1/Ukr_bm-21_hrad_firing.webm",
+                  "2c1712f4778eade961c3f32fd7e7fd1099761ce22f90983296278922e14229e3"),
+    # SAM: Patriot launches at Crete (US Army) and S-400 launches at Ashuluk (Ministry of Defence of the Russian Federation)
     "patriot_crete": ("Anthony Sweeney, U.S. Army", "Patriot Live Fire (563866)", PD,
                       "https://commons.wikimedia.org/wiki/File:Patriot_Live_Fire_(563866).webm",
-                      "https://d34w7g4gy10iej.cloudfront.net/video/1711/DOD_105058249/DOD_105058249-1024x576-1769k.mp4",
-                      "7425288aa905bc8a8308a7ff2c03ff4c197aa686259bfb3de956088bf39f378f"),
-    "patriot_mcgregor": ("Christian Morton, U.S. Army", "Patriot Live Fire B-roll", PD,
-                         "https://www.dvidshub.net/video/902897",
-                         "https://d34w7g4gy10iej.cloudfront.net/video/2311/DOD_109977467/DOD_109977467.mp4",
-                         "ef8199a79dadbeac95d8b4d8d9b3b687bb7f1939bdc67871bdb6f815995d92a9"),
-    "patriot_bliss": ("Christian Morton, U.S. Army", "Patriot Live Fire Exercise, 32d AAMDC", PD,
-                      "https://www.dvidshub.net/video/975591",
-                      "https://d34w7g4gy10iej.cloudfront.net/video/2509/DOD_111266655/DOD_111266655.mp4",
-                      "0f87db67f65d970c5eaa6f81fdacdddf67a301b8b883aa284d5dc76ededff2dd"),
+                      "https://upload.wikimedia.org/wikipedia/commons/8/8e/Patriot_Live_Fire_%28563866%29.webm",
+                      "da14f732fcd5a6a6362066eb1184a402751ec43e930b37aa6fb3278e4b8540cc"),
+    "s400_ashuluk": ("Mil.ru, Ministry of Defence of the Russian Federation", "S-400 firing at the Ashuluk Training Ground (2020-09-15)", BY4,
+                     "https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm",
+                     "https://upload.wikimedia.org/wikipedia/commons/7/74/S-400_firing_at_the_Ashuluk_Training_Ground_%282020-09-15%29.webm",
+                     "ea23b950ba210a1cdcc715464a196e0e6a29fec8f72b4db6e6caa5eb0e33ed6c"),
 }
 
 
@@ -914,50 +913,26 @@ def launch():
 # SAM launch clip: length of the ignition, s, and the decay time of its roar after the first 0.2 s, s (presentation: the
 # motor loop carries the roar as the missile leaves, so the clip at the launch point is the ignition alone)
 SAM_IGNITION_S, SAM_IGNITION_TAU = 1.2, 0.3
-# One launch each: recording, ignition s, near roar from-to s (before the climbing missile's highs are gone), and where its roar
-# has gone away over the land, s (None: the recording ends before). As recorded, with no air added: the game puts the path's air on
-# the file (ClientSounds.Shot), and air in the file as well made a launch beside the player sound a kilometre off
-SAM_LAUNCHES = [("patriot_crete", 0.40, 1.5, 5.5, None), ("patriot_crete", 11.15, 11.3, 12.2, None),
-                ("patriot_bliss", 20.976, 21.2, 22.3, 24.8), ("patriot_mcgregor", 104.210, 104.45, 105.6, 108.5),
-                ("patriot_mcgregor", 22.708, 22.95, 23.9, 27.0)]
-# The launch's tail from the land: level under its roar, dB, and decay time, s (presentation: under the motor loop)
-SAM_TAIL_DB, SAM_TAIL_TAU, SAM_TAIL_S = -14, 0.6, 2.4
-# A near exhaust tears: its level above 400 Hz flickers by 2.2-2.9 dB from one 5 ms to the next (standard deviation, the near roars of
-# SAM_LAUNCHES and of the Grad), where noise of the same spectrum has 0.8-1.4. The unevenness added to it, dB, and its quickest, Hz
-TEAR_DB, TEAR_HZ = 2.6, 100
-
-
-def tear(x):
-    """Loop x with a near exhaust's tearing: everything above 400 Hz swells and drops together, at random and without a seam."""
-    f = np.fft.rfftfreq(len(x), 1 / SR)
-    g = np.fft.irfft(np.where((f > 0) & (f < TEAR_HZ), np.exp(2j * np.pi * rng.random(len(f))), 0), len(x))
-    high = 1 / (1 + (400 / np.maximum(f, 1)) ** 4)
-    X = np.fft.rfft(x)
-    return np.fft.irfft(X * (1 - high), len(x)) + np.fft.irfft(X * high, len(x)) * 10 ** (g / np.std(g) * TEAR_DB / 20)
-
 
 def sam():
-    """SAM interceptor: its own launch and motor, recorded at Patriot live fires (SAM_LAUNCHES), at native
-    speed. Launch: the motor lighting, about a second, and its roar's tail from the land. Motor loop: steady noise with the mean
-    spectrum of the near roars, torn as they are (the recordings recede with Doppler and a moving ground-reflection comb, so no segment
+    """SAM interceptor: its own launch and motor, recorded at Patriot (Crete) and S-400 (Ashuluk) live fire, at native
+    speed. Launch: the motor lighting, about a second. Motor loop: steady noise with the mean
+    spectrum of the launch roars (the recordings recede with Doppler and a moving ground-reflection comb, so no segment
     loops steadily); the client controls volume, pitch and Doppler."""
-    sigs, roar = [], []
-    for i, (rec, a, b, c, land) in enumerate(SAM_LAUNCHES, 1):
-        x = src(rec)
+    pt, s4 = src("patriot_crete"), src("s400_ashuluk")
+    sigs = []
+    # S-400 37.7 s is the canister ejection, its motor lights at 38.65 s: the game plays its own pop, the clip starts at ignition
+    for i, (x, a) in enumerate([(pt, 0.40), (pt, 11.15), (s4, 5.0), (s4, 38.65), (s4, 80.5)], 1):
         y = onset(cut(x, a, a + SAM_IGNITION_S + 1.0), -26, 0.002)
         t = np.arange(len(y)) / SR
         # presentation: the ignition's own seconds, handing the roar to the motor loop, which follows the missile (crossfade)
         y = y * np.exp(-np.clip(t - 0.2, 0, None) / SAM_IGNITION_TAU)
-        if land is not None:
-            tail = cut(x, land, land + SAM_TAIL_S)
-            t = np.arange(len(tail)) / SR
-            tail *= rms(cut(y, 0, 0.2)) / rms(tail) * 10 ** (SAM_TAIL_DB / 20) * np.minimum(1, t / 0.4) * np.exp(-np.clip(t - 0.4, 0, None) / SAM_TAIL_TAU)
-            y = pad(y, len(tail)) + tail
         y = master(fade(F(y, lo=30), 0.001, 0.3), MOTOR_LUFS)
         sigs.append(transient(single(y, f"sam_launch_{i}", after=0.15, rise=10.0, step=0.1), f"sam_launch_{i}"))
-        roar.append(F(cut(x, b, c), lo=30, hi=16000))
     variants("sam.launch", "subtitles.incoming.sam", "sam_launch", level(sigs, MOTOR_LUFS))
-    write("sam_engine", engine(tear(noise_loop(roar, 9.0)), MOTOR_LUFS, "sam_engine"), "sam.engine", "subtitles.incoming.sam.engine")
+    roar = [F(cut(x, a, b), lo=30, hi=16000) for x, a, b in [(pt, 1.5, 6.0), (pt, 12.0, 16.5), (s4, 6.0, 11.5), (s4, 38.0, 42.5),
+                                                              (s4, 81.0, 85.5)]]
+    write("sam_engine", engine(noise_loop(roar, 9.0), MOTOR_LUFS, "sam_engine"), "sam.engine", "subtitles.incoming.sam.engine")
 
 
 # ================================================================ debris landing
@@ -985,8 +960,6 @@ def landing():
 
 # One rocket's tube exit in a BM-21 ripple, s: the launcher fires every 0.5 s (LauncherEntity), the clip ends before the next
 GRAD_EXIT_S = 0.45
-# The crack laid over the exit heard from farther off: s in the recording, its decay time, s, its level over that exit's roar, dB
-GRAD_CRACK = 37.317, 0.1, 6
 
 def rocket():
     """Multiple-launch rocket system: each rocket leaves its tube with a sharp crackling "fsh-sh" (BM-21 Grad salvos,
@@ -994,21 +967,13 @@ def rocket():
     Incoming rockets howl (mortar rounds and projectiles overhead). Bursts are in the blasts section."""
     # BM-21 salvos at native speed: each variant is one rocket's tube exit (until just before the ripple's next rocket,
     # 0.5 s later) joined to the salvo's receding tail; the client plays one per rocket, half a second apart, as the
-    # launcher does. Onsets: a salvo's first rocket, or one whose next exit is at least 0.52 s away (2–8 kHz rises, work
-    # probe). The last rocket is heard from farther off, the first of its salvo; the exit at 75.9 s swells for 0.15 s, a near one cracks
-    # within 10 ms: the crack is that of another near exit (GRAD_CRACK) over its first moments
-    ya = src("bm21_yavoriv")
+    # launcher does. Onsets: a salvo's first rocket, or one whose next exit is 0.52 s away (2–8 kHz rises, work probe)
+    ya, we = src("bm21_yavoriv"), src("bm21_west")
     decay = cut(ya, 42.7, 44.45)
-    exits = [onset(cut(ya, a - 0.03, a + GRAD_EXIT_S), -26, 0.002) for a in (9.32, 34.02, 76.485)]
-    far = onset(cut(ya, 75.9, 75.9 + GRAD_EXIT_S), -26, 0.002)
-    at, tau, db = GRAD_CRACK
-    crack = onset(cut(ya, at, at + 0.4), -26, 0.002)
-    crack *= np.exp(-np.arange(len(crack)) / SR / tau) * 10 ** (db / 20) / rms(crack[:int(0.05 * SR)])
-    exits.append(mix((far, 1.0)) + pad(crack, len(far)))
-    exits[-1] *= rms(exits[1])
     sigs = []
-    for i, x in enumerate(exits, 1):
-        y = master(fade(F(join(x, decay, 0.1), lo=30), 0.001, 0.4), ROCKET_LAUNCH_LUFS)
+    for i, (x, a) in enumerate([(ya, 9.32), (ya, 34.02), (ya, 76.485), (we, 0.1)], 1):
+        body = join(onset(cut(x, a - 0.03, a + GRAD_EXIT_S), -26, 0.002), decay, 0.1)
+        y = master(fade(F(body, lo=30), 0.001, 0.4), ROCKET_LAUNCH_LUFS)
         sigs.append(single(y, f"rocket_launch_{i}", lo=2000, hi=8000, after=0.1, rise=6.0, near=10.0, step=0.025))
     variants("rocket.launch", "subtitles.incoming.rocket", "rocket_launch", level(sigs, ROCKET_LAUNCH_LUFS))
 
@@ -1847,7 +1812,7 @@ if __name__ == "__main__":
     if alone:
         with open(os.path.join(ROOT, "SOUND-CREDITS.md"), encoding="utf-8") as fh:
             credited = fh.read()
-        if any((f"<{EXTERNAL[i][3]}>" if isinstance(i, str) else f"/s/{i}/") not in credited for i in USED):
+        if any(isinstance(i, str) or f"/s/{i}/" not in credited for i in USED):
             sys.exit("--alone: sections use recordings not credited yet, which would change SOUND-CREDITS.md attribution; build without --alone")
         stale = {f["name"].split(":")[1] + ".ogg" for ev in EVENTS if ev in old for f in old[ev]["sounds"]}
         old = {ev: entry for ev, entry in old.items() if ev not in EVENTS}
