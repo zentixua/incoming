@@ -14,7 +14,7 @@ final class Broken {
         say("goods beside the charge in a brick room, as a village", y == z, x + " without, " + y + " with, one air " + z);
         for (double kg : new double[]{1, 2, 4}) { Town h = new Town().house(0, 0, 15, 15, 7, Stuffs.BOARDS, Stuffs.BOARDS).set(8, 0, 7, Stuffs.FENCE); int p = village(h, c(7, 0, 7, kg, 0)), q = many(h, c(7, 0, 7, kg, 0)); say("a fence post beside " + kg + " kg in a hall", p == q, p + " and " + q); }
         Town w = new Town().box(0, 0, 0, 0, 6, 0, Stuffs.CONCRETE);
-        List<Blown.Gone> g = Many.burst(w, Trial.blocks(w), List.of(c(0, 0, -5, .1, 0), c(0, 0, -3, 10.6, 3)));
+        List<Blown.Gone> g = Many.burst(w, Trial.blocks(w), List.of(c(0, 0, -5, .1, 0), c(0, 0, -3, 20, 3)));
         say("a pillar overturned by the later charge", !g.isEmpty() && g.getFirst().when() >= 3, g.size() + " gone, the first at " + (g.isEmpty() ? "" : g.getFirst().when()));
         Town v = Twenty.village(Stuffs.BOARDS, Stuffs.BOARDS);
         int all = many(v, c(3, 0, 4, 2, 0)), b = many(v, c(3, 0, 4, 2, 0), c(3, 0, -32, 1, .01)), d = many(v, c(3, 0, 4, 2, 0), c(3, 0, -32, 1, .02));

@@ -104,6 +104,12 @@ final class Hundred {
                 }
             })).start();
             for (Thread w : t) w.join();
+            // what flew from one event to another
+            double all1 = (System.nanoTime() - start) / 1e9;
+            while (v.pieces()) ;
+            double all2 = (System.nanoTime() - start) / 1e9; int flown = 0;
+            for (int o = 0; o < n; o++) for (int i = 0; i < told[o].length; i++) if (!told[o][i] && !v.many.get(o).s.here[i]) { told[o][i] = true; flown++; late.get(o).add(new double[]{Math.max(0, all2 - v.many.get(o).when[i])}); }
+            if (q >= warm) System.out.printf(Locale.ROOT, "pieces from one event in another: %d blocks more, in %.2f s%n", flown, all2 - all1);
             if (q < warm) { for (var l : Many.TIME) l.reset(); continue; }
             AIRNS[0] = Many.TIME[1].sum();
             System.out.println("thread seconds: bare ground, air, fronts, faces, a charge coming, the solid: " + Arrays.stream(Many.TIME).map(l -> String.format(Locale.ROOT, "%.1f", l.sumThenReset() / 1e9)).collect(Collectors.joining(", ")) + String.format(Locale.ROOT, "; %.1f ns a block and step of the air", AIRNS[0] / v.many.stream().mapToDouble(m -> (double) m.cells * m.steps()).sum()) + "; steps of the events " + v.many.stream().mapToLong(m -> m.step).summaryStatistics() + "\n   blocks / charges with gas / all / air in thousands / steps / air steps / s of play: " + IntStream.range(0, n).mapToObj(i -> v.events.get(i).blocks().size() + "/" + v.events.get(i).gas().size() + "/" + v.events.get(i).all().size() + "/" + v.many.get(i).cells / 1000 + "/" + v.many.get(i).step + "/" + v.many.get(i).steps() + "/" + String.format("%.1f", v.many.get(i).end)).collect(Collectors.joining("  ")));

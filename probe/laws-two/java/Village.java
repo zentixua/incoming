@@ -75,6 +75,7 @@ final class Village {
         if (blocks.isEmpty() || Many.sorted(charges).length == 0) return List.of();
         Village v = new Village(world, blocks, charges, link, fine);
         for (double t : v.moments) { v.comes(t); double to = v.after(t); v.many.parallelStream().forEach(m -> m.on(to)); }
+        while (v.pieces()) ;
         return v.answer();
     }
 
@@ -131,6 +132,36 @@ final class Village {
             @Override public boolean loosened(int x, int y, int z) { return world.loosened(x, y, z); }
             @Override public boolean gone(int x, int y, int z) { return is.contains(Town.key(x, y, z)) || world.gone(x, y, z); }
         };
+    }
+    /** Which event asks a block, and its number there. */
+    private Map<Long, int[]> whose;
+    /**
+     * All pushes are over: what flew out of one event and came to another strikes there, as it stands by then; what it breaks flies on in its turn. So no event waits for another while it is worked, and none is first.
+     * @return whether anything was struck: then it is to be asked again
+     */
+    boolean pieces() {
+        List<List<double[]>> by = new ArrayList<>();
+        boolean any = false;
+        for (Many m : many) by.add(new ArrayList<>());
+        for (Many m : many) {
+            for (Many.Flight f : m.left) {
+                if (whose == null) { whose = new HashMap<>(); for (int e = 0; e < many.size(); e++) { Stand s = many.get(e).s; for (int i = 0; i < s.n; i++) whose.put(Town.key(s.x[i], s.y[i], s.z[i]), new int[]{e, i}); } }
+                int far = (int) (f.speed() * Many.FALLS) + 1;
+                for (int d = 1; d <= far; d++) {
+                    int x = f.x() + d * Many.D[f.way()][0], y = f.y() + d * Many.D[f.way()][1], z = f.z() + d * Many.D[f.way()][2];
+                    int[] w = whose.get(Town.key(x, y, z));
+                    if (w == null) { if (y < 0 || world.at(x, y, z).solid()) break; continue; }
+                    Many o = many.get(w[0]);
+                    if (o.s.ground[w[1]]) break;
+                    if (!o.s.here[w[1]] || !o.s.stuff[w[1]].solid()) continue;
+                    if (o != m) { by.get(w[0]).add(new double[]{w[1], f.way() ^ 1, f.blow(), f.peak(), f.since() + (d - 1) / f.speed()}); any = true; }
+                    break;
+                }
+            }
+            m.left.clear();
+        }
+        if (any) IntStream.range(0, many.size()).parallel().filter(i -> !by.get(i).isEmpty()).forEach(i -> { many.get(i).struck(by.get(i)); many.get(i).on(Double.MAX_VALUE); });
+        return any;
     }
     List<Blown.Gone> answer() { return many.stream().map(Many::answer).flatMap(List::stream).sorted(Comparator.comparingDouble(Blown.Gone::when).thenComparingInt(Blown.Gone::y).thenComparingInt(Blown.Gone::x).thenComparingInt(Blown.Gone::z)).toList(); }
 }

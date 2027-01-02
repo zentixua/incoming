@@ -16,6 +16,7 @@ final class Split {
             Village v = new Village(p.town(), p.blocks(), p.charges(), Village.LINK, 1);
             for (double t : v.moments) v.comes(t);
             v.many.parallelStream().forEach(Many::work);
+            while (v.pieces()) ;
             all += (System.nanoTime() - z) / 1e9;
             Set<Long> x = Mark.keys(v.answer().stream().map(g -> new int[]{g.x(), g.y(), g.z()}).toList());
             out.add(x.stream().sorted().map(String::valueOf).collect(Collectors.joining(" ")));
