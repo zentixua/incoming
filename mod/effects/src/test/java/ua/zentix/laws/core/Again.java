@@ -17,6 +17,11 @@ import ua.zentix.laws.plain.PlainFacts;
 /** The flight alone, of what a run of {@link Fell} with -Dkeep=folder let loose: seconds for a fall. What it strikes breaks nothing here. Args: folder, scene, seed, how often to tell, ticks. */
 final class Again {
     public static void main(String[] a) throws IOException {
+        // the first is cold, as no server is that has run for a while
+        for (int k = Integer.getInteger("times", 1); k > 0; k--) once(a);
+    }
+
+    private static void once(String[] a) throws IOException {
         if (!Physics.load(Path.of(System.getProperty("jolt")))) throw new IllegalStateException(Physics.why());
         Scene s = Fell.scene(a[1], Long.parseLong(a[2]));
         Map<Integer, Map<Boolean, List<int[]>>> at = new HashMap<>();

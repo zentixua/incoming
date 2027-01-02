@@ -13,6 +13,7 @@ Calls: `docs/design/modules.md`. Players have `Frame`; the engine's law of suppo
 - `api/Destruction`: what others call. `cells(window)`; `open(level, at, cause)` → `remove`…, `close`; `weakened`, `falls`, `finish`; `sweep` for far glass.
 - `law/`: pure, no game classes, any thread. `Break` (wave or gas on a block), `Opening` (a charge that touches), `Frame` (support), `Fall` (the end of a fall without motion).
 - With the engine what falls is its to say (`api/Support`, `laws-world.md`).
+  A great piece of its (`Collapse.guests`) is stopped no harder than what it is caught on bears (`yields`): its foot and loose pieces under it are crushed, and what is joined too weakly for its weight breaks off (`law/Carried`).
 - `run/`: the running fall, no game classes. `Collapse` steps it at 1/60 s; `Track` turns a tick into bytes, `Shown` reads them, both by `Flight`. `Physics` loads Jolt, only `jolt/` names it.
 - `game/`: `Wreck` one running fall, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them, `Panes` the far glass.
 - `client/`: `CracksShown`, `FallsShown` (pieces), `PieceMesh`, `Struck` (dust and sound of blows), `InTheWay` (big pieces as walls to smoke).
