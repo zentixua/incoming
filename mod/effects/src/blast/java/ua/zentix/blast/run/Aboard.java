@@ -1,0 +1,249 @@
+package ua.zentix.blast.run;
+
+import dev.ryanhcode.sable.companion.SubLevelAccess;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.BlockWindow;
+import ua.zentix.base.api.BlockWriter;
+import ua.zentix.base.api.Craft;
+import ua.zentix.base.api.WorkBudget;
+import ua.zentix.blast.BlastMod;
+import ua.zentix.blast.law.Blast;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Stance;
+import ua.zentix.destruction.law.Stuff;
+import ua.zentix.destruction.law.Together;
+
+/**
+ * Craft under one burst by the law of several lands ({@link Together}): each in its own axes, one air with the world's round them, the world's walls standing. It is worked beside the ticks; what is known by a tick goes in it, so a hull
+ * comes apart as the gas takes it. By then its mod may have made several craft of it, each in a plot of its own: they are followed.
+ */
+final class Aboard {
+    /** The developer's switch between today's way and the new law: -Dzentix.law=new. */
+    static final boolean ON = "new".equals(System.getProperty("zentix.law"));
+
+    /** As it was at the burst. */
+    record Hull(SubLevelAccess sub, UUID id, BlockWindow window, BoundingBox box, Craft.Pose pose, List<BlockPos> pierced) {}
+
+    /** What the law has come to: blocks lost of each craft, by time; what each block has passed on. */
+    private record Known(List<List<BlockPos>> lost, List<float[]> pressed, boolean over) {}
+
+    /** What has become of a craft: itself, and what has split off it. Its blocks lie as they did, by {@code away} from where they were. */
+    private static final class Part {
+        final SubLevelAccess sub;
+        final UUID id;
+        final BlockWindow window;
+        final BlockPos away;
+        Craft.Pose pose;
+
+        Part(SubLevelAccess sub, UUID id, BlockWindow window, BlockPos away, Craft.Pose pose) {
+            this.sub = sub;
+            this.id = id;
+            this.window = window;
+            this.away = away;
+            this.pose = pose;
+        }
+    }
+
+    private static final class One {
+        final Hull hull;
+        final List<Part> parts = new ArrayList<>();
+        List<int[]> blocks;
+        double[] mass;
+        float[] had;
+        int went;
+
+        One(Hull h) {
+            hull = h;
+            parts.add(new Part(h.sub, h.id, h.window, BlockPos.ZERO, h.pose));
+        }
+    }
+
+    private final List<One> all = new ArrayList<>();
+    private final CompletableFuture<Void> work;
+    private volatile Known known;
+
+    /** Any thread. @param world the land as it was, and what the burst did in it */
+    Aboard(ServerLevel level, List<Hull> hulls, Cells land, Blast world) {
+        int low = level.getMinBuildHeight(), ox = Mth.floor(world.x), oz = Mth.floor(world.z);
+        Map<Stuff, Stuff> even = new IdentityHashMap<>();
+        List<Together.Craft> crafts = new ArrayList<>();
+        for (Hull h : hulls) {
+            all.add(new One(h));
+            BoundingBox b = h.box;
+            Set<BlockPos> holes = new HashSet<>(h.pierced);
+            Craft.Pose p = h.pose;
+            crafts.add(new Together.Craft((x, y, z) -> !b.isInside(x, y, z) || !holes.isEmpty() && holes.contains(new BlockPos(x, y, z)) ? Stuff.AIR : even(even, Matter.of(h.window.at(x, y, z))), b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ(),
+                    Stance.of(new double[]{p.point().x, p.point().y, p.point().z}, new double[]{p.at().x - ox, p.at().y - low, p.at().z - oz}, p.axes(), new double[]{p.speed().x, p.speed().y, p.speed().z}, new double[]{p.spin().x, p.spin().y, p.spin().z})));
+        }
+        double kg = world.working, x = world.x - ox, y = world.y - low, z = world.z - oz;
+        work = WorkBudget.background("craft", () -> {
+            Together t = Together.begin((a, b, c) -> even(even, land.at(a + ox, b + low, c + oz)), List.of(), crafts, x, y, z, kg);
+            for (int k = 0; k < all.size(); k++) {
+                One o = all.get(k);
+                List<int[]> blocks = t.blocks(k);
+                o.mass = new double[blocks.size()];
+                for (int i = 0; i < o.mass.length; i++) o.mass[i] = Matter.of(o.hull.window.at(blocks.get(i)[0], blocks.get(i)[1], blocks.get(i)[2])).mass();
+                o.blocks = blocks;
+            }
+            boolean over = false;
+            long told = System.nanoTime();
+            while (!over) {
+                over = t.on(Math.nextUp(t.now()));
+                long now = System.nanoTime();
+                if (!over && now - told < TELLS) continue;
+                told = now;
+                List<List<BlockPos>> lost = new ArrayList<>();
+                List<float[]> pressed = new ArrayList<>();
+                for (int k = 0; k < all.size(); k++) {
+                    lost.add(t.craft(k).stream().map(w -> new BlockPos(w.x(), w.y(), w.z())).toList());
+                    pressed.add(t.pressed(k));
+                }
+                known = new Known(lost, pressed, over);
+            }
+            return null;
+        });
+    }
+    /** ns between two tellings: some four a tick, so a tick is never long behind. */
+    private static final long TELLS = 12_000_000;
+
+    private static Stuff even(Map<Stuff, Stuff> kept, Stuff s) {
+        // nothing and the unknown are asked for by what they are, not by what they say
+        return s == Stuff.AIR || s == Stuff.UNKNOWN ? s : kept.computeIfAbsent(s, Stuff::even);
+    }
+
+    /** Once a tick, server thread; true: over. */
+    boolean step(ServerLevel level, Blasts.Waiting w) {
+        boolean done = work.isDone();
+        if (done && work.isCompletedExceptionally()) {
+            work.exceptionally(e -> {
+                BlastMod.LOG.error("The law of craft has failed at {}", w.at(), e);
+                return null;
+            });
+            return true;
+        }
+        Known k = known;
+        if (k == null) return done;
+        for (int i = 0; i < all.size(); i++) go(level, w, all.get(i), k.lost.get(i), k.pressed.get(i));
+        return k.over;
+    }
+
+    private void go(ServerLevel level, Blasts.Waiting w, One o, List<BlockPos> lost, float[] pressed) {
+        split(level, o);
+        if (w.order() != null) push(level, o, pressed);
+        if (!w.breaks()) return;
+        boolean first = o.went == 0;
+        if (lost.size() == o.went && !(first && !o.hull.pierced.isEmpty())) return;
+        Set<BlockPos> now = new LinkedHashSet<>(first ? o.hull.pierced : List.of());
+        now.addAll(lost.subList(o.went, lost.size()));
+        o.went = lost.size();
+        for (Part p : o.parts) {
+            List<BlockPos> blocks = new ArrayList<>();
+            for (BlockPos b : now) if (o.parts.size() == 1 || p.window.at(b.getX() + p.away.getX(), b.getY() + p.away.getY(), b.getZ() + p.away.getZ()).is(o.hull.window.at(b.getX(), b.getY(), b.getZ()).getBlock())) blocks.add(b.offset(p.away));
+            // chunks closed to the explosion: the craft's own, and those it is over
+            blocks.removeIf(b -> level.getChunkSource().getChunkNow(b.getX() >> 4, b.getZ() >> 4) == null || w.shut().contains(ChunkPos.asLong(b)) || w.shut().contains(ChunkPos.asLong(BlockPos.containing(Craft.toWorld(level, Vec3.atCenterOf(b))))));
+            if (blocks.isEmpty()) continue;
+            w.author().spare(level, blocks);
+            BlockWriter.of(level, w.cause()).explodedOn(p.id, p.window, blocks, w.x());
+        }
+    }
+
+    /**
+     * New craft where parts of this one should be by now are parts of it: a block of theirs lies where one of ours would, and so do their others by the same way.
+     */
+    private static void split(ServerLevel level, One o) {
+        Set<UUID> ours = new HashSet<>();
+        for (Part p : o.parts) ours.add(p.id);
+        if (o.went > 0) for (Part p : List.copyOf(o.parts)) {
+            BoundingBox b = o.hull.box;
+            double reach = .5 * Math.sqrt(Mth.square(b.getXSpan()) + Mth.square(b.getYSpan()) + Mth.square(b.getZSpan())) + 1;
+            for (SubLevelAccess s : Craft.near(level, p.pose.world(p.pose.point(), TICK), reach)) {
+                UUID id = Craft.uniqueId(s);
+                if (id == null || ours.contains(id)) continue;
+                BoundingBox box = Craft.plotBox(s);
+                BlockWindow there = BlockWindow.shot(level, box);
+                BlockPos away = way(level, o, p, s, box, there);
+                if (away == null) continue;
+                ours.add(id);
+                o.parts.add(new Part(s, id, there, away, Craft.pose(level, s, middle(box))));
+            }
+        }
+        for (Part p : o.parts) p.pose = Craft.pose(level, p.sub, p.pose.point());
+    }
+    private static final double TICK = .05;
+
+    private static Vec3 middle(BoundingBox b) {
+        return new Vec3(b.minX() + .5 * b.getXSpan(), b.minY() + .5 * b.getYSpan(), b.minZ() + .5 * b.getZSpan());
+    }
+
+    /** By how much its blocks lie elsewhere than ours did; null: it is none of ours. */
+    private static @Nullable BlockPos way(ServerLevel level, One o, Part p, SubLevelAccess s, BoundingBox box, BlockWindow there) {
+        for (double ahead = 0; ahead <= TICK; ahead += TICK) {
+            for (BlockPos b : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+                if (there.at(b.getX(), b.getY(), b.getZ()).isAir()) continue;
+                // where that block was in our frame a tick ago, which is where the part still was
+                Vec3 in = own(p.pose, Craft.toWorld(level, Vec3.atCenterOf(b)), ahead);
+                BlockPos was = BlockPos.containing(in).subtract(p.away), away = b.subtract(was);
+                if (same(o, box, there, away)) return away.immutable();
+                break;
+            }
+        }
+        return null;
+    }
+
+    private static Vec3 own(Craft.Pose p, Vec3 world, double ahead) {
+        Vec3 v = world.subtract(p.at()).subtract(p.speed().scale(ahead));
+        double[] r = p.axes();
+        return new Vec3(r[0] * v.x + r[3] * v.y + r[6] * v.z, r[1] * v.x + r[4] * v.y + r[7] * v.z, r[2] * v.x + r[5] * v.y + r[8] * v.z).add(p.point());
+    }
+
+    private static boolean same(One o, BoundingBox box, BlockWindow there, BlockPos away) {
+        int is = 0;
+        for (BlockPos b : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+            BlockState s = there.at(b.getX(), b.getY(), b.getZ());
+            if (s.isAir()) continue;
+            BlockPos was = b.subtract(away);
+            if (!o.hull.box.isInside(was) || !o.hull.window.at(was.getX(), was.getY(), was.getZ()).is(s.getBlock())) return false;
+            is++;
+        }
+        return is > 0;
+    }
+
+    /** What has pressed since the last tick, on each part by its own blocks. An explosion of the game has pushed them already, by Sable's own hand. */
+    private static void push(ServerLevel level, One o, float[] pressed) {
+        float[] had = o.had;
+        o.had = pressed;
+        for (Part p : o.parts) {
+            double mass = 0, fx = 0, fy = 0, fz = 0, all = 0, px = 0, py = 0, pz = 0;
+            for (int i = 0; i < o.mass.length; i++) {
+                int[] b = o.blocks.get(i);
+                int x = b[0] + p.away.getX(), y = b[1] + p.away.getY(), z = b[2] + p.away.getZ();
+                var chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+                if (chunk == null || !chunk.getBlockState(new BlockPos(x, y, z)).is(o.hull.window.at(b[0], b[1], b[2]).getBlock())) continue;
+                mass += o.mass[i];
+                double a = pressed[3 * i] - (had == null ? 0 : had[3 * i]), c = pressed[3 * i + 1] - (had == null ? 0 : had[3 * i + 1]), d = pressed[3 * i + 2] - (had == null ? 0 : had[3 * i + 2]), q = Math.abs(a) + Math.abs(c) + Math.abs(d);
+                fx += a; fy += c; fz += d;
+                all += q;
+                px += q * (x + .5); py += q * (y + .5); pz += q * (z + .5);
+            }
+            if (!(all > 0) || !(mass > 0)) continue;
+            Vec3 v = new Vec3(fx / mass, fy / mass, fz / mass);
+            if (v.lengthSqr() > 1e-8) Craft.push(p.sub, new Vec3(px / all, py / all, pz / all), v);
+        }
+    }
+}

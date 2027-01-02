@@ -135,6 +135,10 @@ public final class Together {
         l.sort(java.util.Comparator.comparingDouble(Went::when));
         return l;
     }
+    /** The blocks of that craft, in its own places, in the order of {@link #pressed}. */
+    public List<int[]> blocks(int k) { One o = crafts[k]; List<int[]> l = new ArrayList<>(); if (o.any) for (int i = 0; i < o.stand.n; i++) l.add(new int[]{o.stand.x[i] - o.dx, o.stand.y[i] - o.dy, o.stand.z[i] - o.dz}); return l; }
+    /** N s each block has passed on by now, along the craft's axes, three numbers each. */
+    public float[] pressed(int k) { One o = crafts[k]; float[] f = new float[o.any ? 3 * o.stand.n : 0]; for (int i = 0; i < f.length; i++) { int q = i / 3 * 6 + i % 3 * 2; f[i] = (float) (o.got[q + 1] - o.got[q]); } return f; }
     /** A block that is thrown has taken its own push with it. */
     public Push push(int k) {
         One o = crafts[k];

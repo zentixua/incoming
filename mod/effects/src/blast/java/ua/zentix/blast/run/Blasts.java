@@ -533,7 +533,7 @@ public final class Blasts {
                         for (long l : holes) big.pierced(BlockPos.getX(l), BlockPos.getY(l), BlockPos.getZ(l), way.x * PIERCED, way.y * PIERCED, way.z * PIERCED);
                         big.sort();
                     }
-                    if (crafts != null) crafts.count(big, way);
+                    if (crafts != null) crafts.count(big, there, way);
                     return big;
                 }));
             }
@@ -565,7 +565,7 @@ public final class Blasts {
                 long[] shared = w.breaks ? Arrays.stream(blast.place, 0, blast.size).filter(g.until::containsKey).toArray() : new long[0];
                 List<BlockPos> blocks = reaches(level, w, w.at, w.kg, c.seen, blast, g);
                 blast.free();
-                if (c.crafts != null) c.crafts.go(level, w);
+                if (c.crafts != null) c.crafts.go(level, w, g.beside);
                 for (BlockPos p : blocks) g.take(p.asLong(), level.getGameTime() + Going.TICKS);
                 breaks.add(() -> {
                     Front front = w.breaks ? goes(level, w, blocks, c.left, blast, g) : null;
@@ -626,7 +626,7 @@ public final class Blasts {
             Cells cells = Worn.of(new Sections(left, box), cracks);
             Blast big = new Blast();
             big.run(cells, at.x, at.y, at.z, kg, 0, grounded(cells, at) ? -1 : 0, 0, w.crater());
-            if (crafts != null) crafts.count(big, Vec3.ZERO);
+            if (crafts != null) crafts.count(big, cells, Vec3.ZERO);
             return big;
         });
         g.last = laws;
@@ -647,7 +647,7 @@ public final class Blasts {
                 if (blast == null) return;
                 done(level, w, at, kg, seen, left, blast, g);
                 blast.free();
-                if (crafts != null) crafts.go(level, w);
+                if (crafts != null) crafts.go(level, w, g.beside);
             });
             return true;
         });

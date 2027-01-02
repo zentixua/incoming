@@ -11,6 +11,9 @@ public final class Stance {
 
     static Stance still() { return new Stance(new double[3], new double[3]); }
 
+    /** @param axes the craft's axes in the world, by columns; speed of the point {@code middle}, m/s; spin, rad/s */
+    public static Stance of(double[] middle, double[] at, double[] axes, double[] speed, double[] spin) { Stance p = new Stance(middle, at); System.arraycopy(axes, 0, p.r, 0, 9); System.arraycopy(speed, 0, p.speed, 0, 3); System.arraycopy(spin, 0, p.spin, 0, 3); return p; }
+
     /** The same, where the craft's own places are counted from elsewhere. */
     Stance moved(double x, double y, double z) { Stance p = new Stance(new double[]{middle[0] + x, middle[1] + y, middle[2] + z}, at.clone()); System.arraycopy(r, 0, p.r, 0, 9); System.arraycopy(speed, 0, p.speed, 0, 3); System.arraycopy(spin, 0, p.spin, 0, 3); return p; }
 
