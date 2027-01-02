@@ -75,6 +75,11 @@ public final class Warheads {
         detonate(level, weapon, pos, projectile, owner, null);
     }
 
+    /** Whether {@link #ahead} is of any use. */
+    public static boolean foresees() {
+        return Detonation.foresees();
+    }
+
     /** A round on its way will burst at {@code pos} in so many ticks, if nothing comes between: the explosions library works out meanwhile what that breaks ({@link Detonation#ahead}). */
     public static void ahead(ServerLevel level, WeaponType weapon, Vec3 pos, Entity projectile, @Nullable UUID owner, List<BlockPos> holed, int ticks) {
         double kg = weapon.spec().charge();

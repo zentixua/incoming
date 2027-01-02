@@ -99,6 +99,11 @@ public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Di
         go(level, a -> {});
     }
 
+    /** Whether a word said {@link #ahead} is of any use: else nobody need work out where a round will burst. */
+    public static boolean foresees() {
+        return ua.zentix.blast.run.Bursts.on;
+    }
+
     /**
      * Says that this charge will go off in so many ticks, if all goes on as it does: what it will break is worked out meanwhile. Nobody sees or hears anything of it, and nothing has to come of it: it may be said anew when the place
      * moves, and a charge that goes off otherwise is counted as if nothing had been said. Server thread.

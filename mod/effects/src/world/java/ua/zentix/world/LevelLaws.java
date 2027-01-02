@@ -138,8 +138,8 @@ final class LevelLaws implements Keeper {
     /** Whether there is anything to do in this world as it is now. */
     private void rests() {
         boolean went = goes;
-        owed = engine.rests() ? engine.owed() : Set.of();
-        goes = !engine.rests() || owed.stream().anyMatch(hand::near);
+        owed = engine.still() ? engine.owed() : Set.of();
+        goes = !engine.still() || owed.stream().anyMatch(hand::near);
         if (went && !goes) journal.hear(new Line.Rests());
         rubble = goes ? Set.of() : engine.rubble();
     }
@@ -198,8 +198,8 @@ final class LevelLaws implements Keeper {
             long at = At.of(p.getX(), p.getY(), p.getZ());
             int before = names.of(was);
             Held now = hand.at(at);
-            // put back within the tick: nobody could have met it
-            if (before == now.code() && now.holds() == null) return;
+            // put back within the tick: nobody could have met it. But what was built where the same block lay as rubble is no rubble, and at rest that may have taken a player a while
+            if (before == now.code() && now.holds() == null && !engine.loose(at, before, engine.world() + 1)) return;
             journal.hear(new Line.Set(at, before, now, onDisk.getOrDefault(At.chunk(at), 0L)));
         });
         took(Took.CHANGES, began);
@@ -386,7 +386,7 @@ final class LevelLaws implements Keeper {
         }
 
         @Override
-        public void strikes(Loose l, BlockPos at, Direction face, double peak, double push, double speed) {
+        public void knocks(Loose l, BlockPos at, Direction face, double peak, double push, double speed) {
             // as the laws count faces: east, west, up, down, south, north
             int k = 2 * (face.getAxis() == Direction.Axis.X ? 0 : face.getAxis() == Direction.Axis.Y ? 1 : 2) + (face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 0 : 1);
             if (!closed) journal.hear(new Line.Give(0, Run.knock(l.deed(), At.of(at.getX(), at.getY(), at.getZ()), k, peak, push, speed)));
