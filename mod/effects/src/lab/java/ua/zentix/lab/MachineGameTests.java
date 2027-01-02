@@ -38,7 +38,7 @@ import ua.zentix.base.api.Contraptions;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.api.Detonation;
 
-/** Create's trains, lifts and windmills under bursts, standing and on the move. {@code -PwithCreate -Plaw=new}. */
+/** Create's trains, lifts, windmills, pistons, gantries, clocks and minecart machines under bursts, standing and on the move. {@code -PwithCreate -Plaw=new}. */
 @GameTestHolder(Base.ID)
 @PrefixGameTestTemplate(false)
 public final class MachineGameTests {
@@ -55,6 +55,11 @@ public final class MachineGameTests {
 
     private static long began;
     private static boolean paced;
+    /** When the longest of them was over: for a profiler's recording beside it. */
+    private static long longest;
+    /** Of that one, what its thread had a core for. */
+    private static long worked, cpu;
+    private static final java.lang.management.ThreadMXBean CPU = java.lang.management.ManagementFactory.getThreadMXBean();
     private static final List<Long> TICKS = new ArrayList<>();
 
     static {
@@ -62,11 +67,26 @@ public final class MachineGameTests {
             // as far from tick to tick as a server has them, or the law's time falls on all of them
             if (paced) java.util.concurrent.locks.LockSupport.parkNanos(30_000_000);
             began = System.nanoTime();
+            cpu = CPU.getCurrentThreadCpuTime();
         });
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> TICKS.add(System.nanoTime() - began));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
+            TICKS.add(System.nanoTime() - began);
+            if (paced && TICKS.getLast() == TICKS.stream().mapToLong(t -> t).max().orElse(0)) {
+                longest = System.currentTimeMillis();
+                worked = CPU.getCurrentThreadCpuTime() - cpu;
+            }
+        });
     }
 
-    enum Kind { TRAIN, LIFT, MILL }
+    enum Kind { TRAIN, LIFT, MILL,
+        /** Pushes a cabin before it. */
+        PISTON,
+        /** A cabin on the carriage. One without a turning shaft is no machine: standing, it creeps, 4 cm/s. */
+        GANTRY,
+        /** Two hands on one bearing, each a machine of its own; the chest is on the minute hand. */
+        CLOCK,
+        /** A cabin on a minecart. */
+        CART }
 
     /** {@code BUILT}: the same blocks in the world, no machine. */
     enum How { BUILT, STANDS, MOVES }
@@ -120,7 +140,7 @@ public final class MachineGameTests {
             for (BlockPos p : BlockPos.betweenClosed(a, b)) put(p, s);
         }
 
-        private void set(BlockPos p, String state, String nbt) {
+        void set(BlockPos p, String state, String nbt) {
             var source = level.getServer().createCommandSourceStack().withLevel(level);
             level.getServer().getCommands().performPrefixedCommand(source, "setblock %d %d %d %s%s".formatted(p.getX(), p.getY(), p.getZ(), state, nbt));
         }
@@ -174,6 +194,37 @@ public final class MachineGameTests {
                     put(o.south(), Blocks.CHEST.defaultBlockState());
                     chest = o.south();
                 }
+                case PISTON -> {
+                    zero = o;
+                    cabin(o.offset(0, -2, -2));
+                    chest = o.offset(3, -1, 1);
+                    if (how != How.BUILT) for (int i = 2; i <= 26; i++) set(o.west(i), "create:piston_extension_pole[facing=east]", "");
+                }
+                case GANTRY -> {
+                    zero = o;
+                    cabin(o.offset(-5, 1, -2));
+                    chest = o.offset(-2, 2, 1);
+                    if (how != How.BUILT) {
+                        for (int x = -12; x <= 40; x++) set(o.offset(x, -1, 0), "create:gantry_shaft[facing=east,part=%s]".formatted(x == -12 ? "start" : x == 40 ? "end" : "middle"), "");
+                        put(zero, "create:gantry_carriage[facing=up,axis_along_first=false]");
+                    }
+                }
+                case CLOCK -> {
+                    zero = o.south();
+                    box(o.offset(-1, -2, 0), o.offset(1, 6, 0), Blocks.OAK_PLANKS.defaultBlockState());
+                    box(o.offset(-1, -3, 1), o.offset(1, 10, 1), Blocks.OAK_PLANKS.defaultBlockState());
+                    put(o.offset(0, 3, 2), Blocks.CHEST.defaultBlockState());
+                    chest = o.offset(0, 3, 2);
+                }
+                case CART -> {
+                    CraftGameTests.fill(level, o.offset(-62, -3, -12), o.offset(62, -1, 12), Blocks.STONE);
+                    for (int x = -60; x <= 60; x++) set(o.offset(x, 0, 0), "minecraft:rail[shape=east_west]", "");
+                    zero = o;
+                    cabin(o.offset(-5, 1, -2));
+                    chest = o.offset(-2, 2, 1);
+                    if (how != How.BUILT) level.setBlock(o.below(), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+                    if (how != How.BUILT) set(o, "create:cart_assembler[shape=east_west,rail_type=regular,powered=true]", "{ScrollValue:2}");
+                }
             }
             // what stands on others comes last
             blocks.forEach((p, s) -> level.setBlock(p, s, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
@@ -182,6 +233,16 @@ public final class MachineGameTests {
             made = new Made();
             made.glue(this);
             if (kind == Kind.TRAIN) set(o.offset(0, 1, 4), "create:track_station", "");
+            if (kind == Kind.PISTON) {
+                set(o.west(), "create:sticky_mechanical_piston[facing=east,axis_along_first=false,state=retracted]", "{ScrollValue:2}");
+                set(o.offset(-1, 0, 1), "create:creative_motor[facing=north]", "{ScrollValue:128}");
+            }
+            if (kind == Kind.GANTRY) set(o.offset(-13, -1, 0), "create:creative_motor[facing=east]", how == How.MOVES ? "{ScrollValue:-128}" : "{ScrollValue:-1}");
+            if (kind == Kind.CLOCK) {
+                // it goes to where the time of day is, and stands there
+                set(o.north(), "create:clockwork_bearing[facing=south]", "");
+                set(o.north(2), "create:creative_motor[facing=south]", "{ScrollValue:10}");
+            }
             // turned by hand it would be laid down when it stops: it never places
             if (kind == Kind.MILL) {
                 set(o.north(), how == How.MOVES ? "create:windmill_bearing[facing=south]" : "create:mechanical_bearing[facing=south]", how == How.MOVES ? "" : "{ScrollValue:2}");
@@ -203,10 +264,16 @@ public final class MachineGameTests {
                 if (tick == 15) made.station(level.getBlockEntity(o.offset(0, 1, 4)));
             }
             if (kind == Kind.MILL && how == How.MOVES && tick == 5) made.assembles(level.getBlockEntity(o.north()));
+            if (kind == Kind.CART && tick == 3) {
+                var cart = net.minecraft.world.entity.EntityType.MINECART.create(level);
+                cart.moveTo(o.getX() + .5, o.getY() + .1, o.getZ() + .5);
+                level.addFreshEntity(cart);
+            }
             if (made.body == null || made.body.isRemoved()) made.find(this);
             if (tick == 12 && how == How.STANDS) {
                 if (kind == Kind.LIFT) level.removeBlock(o.offset(1, 15, 0), false);
                 if (kind == Kind.MILL) level.removeBlock(o.north(2), false);
+
             }
         }
 
@@ -214,11 +281,16 @@ public final class MachineGameTests {
         static final int TURNS = 6;
 
         void turn() {
+            // it stops as far out as the other is, or its piston would be nearer to the charge
+            if (made != null && kind == Kind.PISTON && how == How.STANDS) level.removeBlock(o.offset(-1, 0, 1), false);
             if (made != null && kind == Kind.MILL) made.angle(level.getBlockEntity(o.north()), how == How.MOVES ? 30 - TURNS * 2.7F : 30);
+            // the time of day points the hands at 30 and 60 degrees
+            if (made != null && kind == Kind.CLOCK) made.hands(level.getBlockEntity(o.north()), how == How.MOVES ? 30 - TURNS * 1.5F : 30, how == How.MOVES ? 60 - TURNS * 3 : 60);
         }
 
         void drive() {
             if (made != null && kind == Kind.TRAIN && how == How.MOVES) made.drive(.5);
+            if (made != null && kind == Kind.CART && made.body != null && made.body.getVehicle() != null) made.body.getVehicle().setDeltaMovement(how == How.MOVES ? .4 : 0, 0, 0);
         }
 
         /** The charge in the frame of the machine, whose 0, 0, 0 is its block's corner. */
@@ -228,6 +300,9 @@ public final class MachineGameTests {
                 case TRAIN -> inside ? new Vec3(5.5, 2.6, .5) : new Vec3(4.5, 3.5, 5.5);
                 case LIFT -> inside ? new Vec3(.5, -2.4, .5) : new Vec3(.5, -1.5, 5.5);
                 case MILL -> inside ? new Vec3(.5, 2.5, 1.6) : new Vec3(.5, 2.5, 4.5);
+                case PISTON -> inside ? new Vec3(5.5, -.4, .5) : new Vec3(5.5, .5, 5.5);
+                case GANTRY, CART -> inside ? new Vec3(.5, 2.6, .5) : new Vec3(.5, 3.5, 5.5);
+                case CLOCK -> inside ? new Vec3(.5, 2.5, 1.6) : new Vec3(.5, 2.5, 4.5);
             };
         }
 
@@ -259,7 +334,7 @@ public final class MachineGameTests {
 
         /** Of its planks those that are anywhere: aboard, lying, as items. */
         long planks() {
-            long n = made == null || made.body.isRemoved() ? 0 : made.planks();
+            long n = made == null ? 0 : made.planks();
             for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, AABB.ofSize(Vec3.atCenterOf(o), 300, 600, 160))) if (i.getItem().is(Items.OAK_PLANKS)) n += i.getItem().getCount();
             for (BlockPos p : BlockPos.betweenClosed(o.offset(-64, -24, -40), o.offset(64, 24, 40))) if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) n++;
             return n;
@@ -283,8 +358,17 @@ public final class MachineGameTests {
     }
 
     /** Create itself: loaded only when it is there. */
-    private static final class Made {
+    static final class Made {
         AbstractContraptionEntity body;
+        /** The hour hand of a clock. */
+        AbstractContraptionEntity other;
+
+        private List<AbstractContraptionEntity> all(boolean gone) {
+            List<AbstractContraptionEntity> l = new ArrayList<>();
+            if (body != null && body.isRemoved() == gone) l.add(body);
+            if (other != null && other.isRemoved() == gone) l.add(other);
+            return l;
+        }
 
         /** To the tests outside: they are loaded without Create too, and may not be seen to hand one of its classes on. */
         net.minecraft.world.entity.Entity entity() {
@@ -296,8 +380,16 @@ public final class MachineGameTests {
         }
 
         void glue(Rig r) {
+            if (r.kind != Kind.CLOCK) glue(r, r.blocks.keySet());
+            else {
+                glue(r, r.blocks.keySet().stream().filter(p -> p.getZ() == r.o.getZ()).toList());
+                glue(r, r.blocks.keySet().stream().filter(p -> p.getZ() > r.o.getZ()).toList());
+            }
+        }
+
+        private static void glue(Rig r, java.util.Collection<BlockPos> of) {
             BlockPos a = null, b = null;
-            for (BlockPos p : r.blocks.keySet()) {
+            for (BlockPos p : of) {
                 a = a == null ? p : BlockPos.min(a, p);
                 b = b == null ? p : BlockPos.max(b, p);
             }
@@ -310,6 +402,16 @@ public final class MachineGameTests {
 
         void angle(BlockEntity by, float degrees) {
             call(by, "setAngle", new Class<?>[]{float.class}, degrees);
+        }
+
+        void hands(BlockEntity by, float hour, float minute) {
+            for (var e : Map.of("hourAngle", hour, "minuteAngle", minute).entrySet()) try {
+                var f = by.getClass().getDeclaredField(e.getKey());
+                f.setAccessible(true);
+                f.setFloat(by, e.getValue());
+            } catch (ReflectiveOperationException x) {
+                throw new IllegalStateException(x);
+            }
         }
 
         void station(BlockEntity s) {
@@ -325,7 +427,10 @@ public final class MachineGameTests {
         }
 
         void find(Rig r) {
-            for (var e : r.level.getEntitiesOfClass(AbstractContraptionEntity.class, AABB.ofSize(Vec3.atCenterOf(r.o), 40, 60, 40))) body = e;
+            for (var e : r.level.getEntitiesOfClass(AbstractContraptionEntity.class, AABB.ofSize(Vec3.atCenterOf(r.o), 40, 60, 40))) {
+                if (r.kind == Kind.CLOCK && e.blockPosition().equals(r.o)) other = e;
+                else body = e;
+            }
         }
 
         /** The one that holds all others. */
@@ -355,6 +460,14 @@ public final class MachineGameTests {
             }
         }
 
+        com.simibubi.create.content.trains.entity.Train train() {
+            return com.simibubi.create.Create.RAILWAYS.trains.get(((CarriageContraptionEntity) body).trainId);
+        }
+
+        boolean back(ServerLevel level, BlockPos track) {
+            return com.simibubi.create.content.trains.entity.TrainRelocator.relocate(train(), level, track, null, false, new Vec3(1, 0, 0), false);
+        }
+
         void drive(double speed) {
             var car = ((CarriageContraptionEntity) body).getCarriage();
             if (car != null && !car.train.derailed) car.train.speed = speed;
@@ -366,16 +479,21 @@ public final class MachineGameTests {
         }
 
         int count() {
+            return all(false).stream().mapToInt(Made::count).sum();
+        }
+
+        static int count(AbstractContraptionEntity body) {
             return (int) body.getContraption().getBlocks().values().stream().filter(b -> !b.state().isAir()).count();
         }
 
         int left(ServerLevel level) {
-            if (!body.isRemoved()) return count();
-            int n = 0;
-            var m = new Contraptions.Moving(body, null, null);
-            for (var b : body.getContraption().getBlocks().values()) {
-                BlockPos at = Contraptions.laid(m, b.pos());
-                if (at != null && level.getBlockState(at).is(b.state().getBlock())) n++;
+            int n = count();
+            for (var e : all(true)) {
+                var m = new Contraptions.Moving(e, null, null);
+                for (var b : e.getContraption().getBlocks().values()) {
+                    BlockPos at = Contraptions.laid(m, b.pos());
+                    if (at != null && level.getBlockState(at).is(b.state().getBlock())) n++;
+                }
             }
             return n;
         }
@@ -395,6 +513,31 @@ public final class MachineGameTests {
                 return (float) of.getClass().getMethod("getGeneratedSpeed").invoke(of);
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
+            }
+        }
+
+        /** The same blocks leave it and its twin, which is told of it as a player's game is. */
+        void goesOnWithout(GameTestHelper test, ServerLevel level, List<BlockPos> go) {
+            CompoundTag t = new CompoundTag();
+            body.save(t);
+            t.remove("UUID");
+            var twin = (AbstractContraptionEntity) net.minecraft.world.entity.EntityType.create(t, level).orElseThrow();
+            var ways = List.of(Direction.DOWN, Direction.UP);
+            for (Direction d : ways) {
+                for (var e : List.of(body, twin)) ((com.simibubi.create.content.contraptions.TranslatingContraption) e.getContraption()).getOrCreateColliders(level, d);
+                BlockPos one = go.get(ways.indexOf(d)), two = go.get(2 + ways.indexOf(d));
+                test.assertTrue(Contraptions.loses(level, ua.zentix.base.api.BlockWriter.of(level, Cause.of(Base.id("lab_machine"), null, null, WorldRules.ALL)), moving(level), List.of(one, two)).size() == 2, "they have not gone");
+                try {
+                    var shows = Class.forName(Contraptions.class.getName() + "$Parts").getDeclaredMethod("leave", AbstractContraptionEntity.class, java.util.Collection.class);
+                    shows.setAccessible(true);
+                    shows.invoke(null, twin, List.of(one, two));
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+                for (var e : List.of(body, twin)) {
+                    var c = (com.simibubi.create.content.contraptions.TranslatingContraption) e.getContraption();
+                    test.assertTrue(c.getBlocks().keySet().containsAll(c.getOrCreateColliders(level, d)), (e == body ? "the server" : "a player") + " looks for blocks that are gone, going " + d);
+                }
             }
         }
 
@@ -430,14 +573,15 @@ public final class MachineGameTests {
         }
 
         long planks() {
-            return body.getContraption().getBlocks().values().stream().filter(b -> b.state().is(Blocks.OAK_PLANKS)).count();
+            return all(false).stream().flatMap(e -> e.getContraption().getBlocks().values().stream()).filter(b -> b.state().is(Blocks.OAK_PLANKS)).count();
         }
 
         long gems() {
-            if (body.isRemoved()) return 0;
-            var all = body.getContraption().getStorage().getAllItems();
             long n = 0;
-            for (int i = 0; i < all.getSlots(); i++) if (all.getStackInSlot(i).is(Items.DIAMOND)) n += all.getStackInSlot(i).getCount();
+            for (var e : all(false)) {
+                var all = e.getContraption().getStorage().getAllItems();
+                for (int i = 0; i < all.getSlots(); i++) if (all.getStackInSlot(i).is(Items.DIAMOND)) n += all.getStackInSlot(i).getCount();
+            }
             return n;
         }
     }
@@ -495,6 +639,29 @@ public final class MachineGameTests {
     @GameTest(template = "pad", batch = "machine_mill", timeoutTicks = 12000)
     public static void machineMillMovesAsItStands(GameTestHelper test) {
         table(test, Kind.MILL, 2);
+    }
+
+    @GameTest(template = "pad", batch = "machine_piston", timeoutTicks = 12000)
+    public static void machinePistonMovesAsItStands(GameTestHelper test) {
+        table(test, Kind.PISTON, 20);
+    }
+
+    @GameTest(template = "pad", batch = "machine_gantry", timeoutTicks = 12000)
+    public static void machineGantryMovesAsItStands(GameTestHelper test) {
+        table(test, Kind.GANTRY, 21);
+    }
+
+    @GameTest(template = "pad", batch = "machine_clock", timeoutTicks = 12000)
+    public static void machineClockMovesAsItStands(GameTestHelper test) {
+        // ten minutes to twelve: the hands stand at 30 and 60 degrees
+        test.getLevel().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, test.getLevel().getServer());
+        test.getLevel().setDayTime(5834);
+        table(test, Kind.CLOCK, 22);
+    }
+
+    @GameTest(template = "pad", batch = "machine_cart", timeoutTicks = 12000)
+    public static void machineCartMovesAsItStands(GameTestHelper test) {
+        table(test, Kind.CART, 23);
     }
 
     /**
@@ -601,7 +768,7 @@ public final class MachineGameTests {
     }
 
     static List<Contraptions.Gone> take(Rig r, List<BlockPos> go) {
-        return Contraptions.loses(r.level, ua.zentix.base.api.BlockWriter.of(r.level, Cause.of(Base.id("lab_machine"), null, null, WorldRules.ALL)), r.made.moving(r.level), go);
+        return MachineTrials.take(r, r.made.body, go);
     }
 
     /** A train that loses a bogey leaves the rails, without any it lies where it is, and without a block it is no train any more. */
@@ -667,14 +834,15 @@ public final class MachineGameTests {
         var run = test.startSequence().thenWaitUntil(() -> test.assertTrue(all.stream().allMatch(Rig::ready), "the places are loading")).thenIdle(5).thenExecute(() -> all.forEach(Rig::build)).thenExecuteFor(25, () -> {
             tick[0]++;
             all.forEach(r -> r.assemble(tick[0]));
-        }).thenIdle(20);
+            // -Dlab.wait: how long after the start of the server the first one goes off
+        }).thenIdle(20).thenExecute(() -> paced = true).thenIdle(Integer.getInteger("lab.wait", 1));
         for (Rig r : all) run = run.thenExecute(() -> {
             paced = true;
             TICKS.clear();
             r.burst();
         }).thenIdle(60).thenExecute(() -> {
             List<Long> t = TICKS.stream().map(v -> v / 1000).sorted().toList();
-            System.out.printf("LAB machine ticks %s: longest %.1f, %.1f, %.1f ms, middle %.1f%n", r, t.getLast() / 1e3, t.get(t.size() - 2) / 1e3, t.get(t.size() - 3) / 1e3, t.get(t.size() / 2) / 1e3);
+            System.out.printf("LAB machine ticks %s: longest %.1f, %.1f, %.1f ms, middle %.1f; the longest worked %.1f, over at %d%n", r, t.getLast() / 1e3, t.get(t.size() - 2) / 1e3, t.get(t.size() - 3) / 1e3, t.get(t.size() / 2) / 1e3, worked / 1e6, longest);
         });
         run.thenExecute(() -> paced = false).thenSucceed();
     }
@@ -732,6 +900,9 @@ public final class MachineGameTests {
             var arm = gone.stream().filter(g -> g.is().is(Blocks.BIRCH_PLANKS)).toList();
             System.out.println("LAB machine carries: tank led by " + lead + ", left " + m.fluid() + "; arm of " + arm.size() + " at " + was + ", goes from " + arm.stream().map(g -> g.as().world(Vec3.atCenterOf(g.own()), 0).distanceTo(g.at())).toList());
             test.assertTrue(arm.size() == 3 && carried.isRemoved() && arm.stream().allMatch(g -> g.as().world(Vec3.atCenterOf(g.own()), 0).distanceTo(g.at()) < .01 && g.at().distanceTo(was) < 5), "the arm is elsewhere: " + arm);
+            int laid = 0;
+            for (BlockPos p : BlockPos.betweenClosed(mill.o.offset(-12, -12, -4), mill.o.offset(12, 12, 8))) if (level.getBlockState(p).is(Blocks.BIRCH_PLANKS)) laid++;
+            test.assertTrue(laid == 0, laid + " of the arm lie in the world as well");
             test.assertTrue(m.fluid() == 7 * 7999, "the tank holds " + m.fluid());
             test.assertTrue(m.tells(level).equals(m.saved(level)), "a save has it otherwise");
             level.removeBlock(r.o.above(15), false);
@@ -759,4 +930,60 @@ public final class MachineGameTests {
             test.assertTrue(r.made.count() == had - 2 && r.made.written() == had - 2, "written " + r.made.written() + ", left " + r.made.count() + " of " + had);
         }).thenSucceed();
     }
+
+    /** Hands of a clock: the hour hand turns on when the minute hand is gone; the minute hand hangs on the hub of the hour hand and falls with it, each block once. */
+    @GameTest(template = "pad", batch = "machine_hands", timeoutTicks = 2400)
+    public static void machineClockLosesOneHandAtATime(GameTestHelper test) {
+        if (!none(test)) MachineTrials.clockLosesOneHandAtATime(test);
+    }
+
+    /** A machine on a cart, and one on two: the cart's own mark is no block of it, and all that is left when it is gone are the carts, free of each other. */
+    @GameTest(template = "pad", batch = "machine_carts", timeoutTicks = 2400)
+    public static void machineCartsOutliveWhatTheyCarry(GameTestHelper test) {
+        if (!none(test)) MachineTrials.cartsOutliveWhatTheyCarry(test);
+    }
+
+    /** A rod cut before its piston falls with what it pushed; what is left of it goes back in. */
+    @GameTest(template = "pad", batch = "machine_rod", timeoutTicks = 2400)
+    public static void machinePistonDropsWhatItsRodNoLongerHolds(GameTestHelper test) {
+        if (!none(test)) MachineTrials.pistonDropsWhatItsRodNoLongerHolds(test);
+    }
+
+    /** A carriage without a block is no link of its train: what stood on either side of it goes on as two. */
+    @GameTest(template = "pad", batch = "machine_parted", timeoutTicks = 2400)
+    public static void machineTrainPartsWhereACarriageIsGone(GameTestHelper test) {
+        if (!none(test)) MachineTrials.trainPartsWhereACarriageIsGone(test);
+    }
+
+    /** Put back on its rails without the bogey it lost a train creeps, and a station lays down what is left of it, its chest as it was. */
+    @GameTest(template = "pad", batch = "machine_back", timeoutTicks = 2400)
+    public static void machineTrainGoesBackOnItsRails(GameTestHelper test) {
+        if (!none(test)) MachineTrials.trainGoesBackOnItsRails(test);
+    }
+
+    /** A damaged train goes through a portal: on the other side it is as it was, and a burst as it is half through takes each block of it once, wherever it is. */
+    @GameTest(template = "pad", batch = "machine_trip", timeoutTicks = 6000)
+    public static void machineTrainGoesThroughAPortal(GameTestHelper test) {
+        if (!none(test)) MachineTrials.trainGoesThroughAPortal(test);
+    }
+
+    @GameTest(template = "pad", batch = "machine_trip_burst", timeoutTicks = 6000)
+    public static void machineTrainIsStruckInAPortal(GameTestHelper test) {
+        if (!none(test)) MachineTrials.trainIsStruckInAPortal(test);
+    }
+
+    /** A damaged lift goes on, on the server and as a player's game has it: what it may run against are blocks it still has. */
+    @GameTest(template = "pad", batch = "machine_runs", timeoutTicks = 2400)
+    public static void machineLiftGoesOnAfterALoss(GameTestHelper test) {
+        if (none(test)) return;
+        Rig r = new Rig(test.getLevel(), Kind.LIFT, How.MOVES, 0, true, new BlockPos(28500, 150, 3000));
+        int[] tick = {0};
+        double[] at = {0};
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(r.ready(), "the place is loading")).thenIdle(5).thenExecute(r::build).thenExecuteFor(25, () -> r.assemble(++tick[0])).thenExecute(() -> {
+            at[0] = r.made.entity().getY();
+            // of its roof and its floor, whichever way it goes
+            r.made.goesOnWithout(test, r.level, List.of(new BlockPos(3, 0, 0), new BlockPos(-3, 0, 1), new BlockPos(3, -4, 0), new BlockPos(-3, -4, 1)));
+        }).thenIdle(10).thenExecute(() -> test.assertTrue(r.made.entity().isRemoved() || Math.abs(r.made.entity().getY() - at[0]) > 1, "it has stopped")).thenSucceed();
+    }
+
 }

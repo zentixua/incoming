@@ -7,12 +7,15 @@
   "mixins": [
     "BearingContraptionMixin",
     "CarriageContraptionMixin",
+    "CarriageEntityMixin",
     "CarriageMixin",
     "ContraptionEntityMixin",
     "ContraptionMixin",
     "ControlledEntityMixin",
     "MountedStorageMixin",
-    "StorageInterfaceMixin"
+    "StorageInterfaceMixin",
+    "TrainMixin",
+    "TranslatingContraptionMixin"
   ],
   "injectors": {
     "defaultRequire": 0
