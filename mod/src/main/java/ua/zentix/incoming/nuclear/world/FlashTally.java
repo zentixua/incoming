@@ -1,7 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
 import net.minecraft.world.level.ChunkPos;
-import ua.zentix.incoming.util.GcPauses;
 
 import java.util.Locale;
 
@@ -23,12 +22,11 @@ final class FlashTally {
     }
 
     private static final long[] NOW = new long[Part.values().length];
-    private static final java.lang.management.ThreadMXBean THREADS = java.lang.management.ManagementFactory.getThreadMXBean();
-    private static long begun, lap, paused, worked;
+    private static long begun, lap;
 
     /** The longest of a kind of piece; its kind is the part it ended with. */
     private static final class Piece {
-        long took, worked, collected, tick, chunk;
+        long took, tick, chunk;
         final long[] parts = new long[NOW.length];
     }
 
@@ -36,8 +34,6 @@ final class FlashTally {
 
     static void begin() {
         java.util.Arrays.fill(NOW, 0);
-        paused = GcPauses.millis();
-        worked = THREADS.getCurrentThreadCpuTime();
         begun = lap = System.nanoTime();
     }
 
@@ -51,20 +47,18 @@ final class FlashTally {
     /** @param chunk {@link Long#MIN_VALUE}: a piece of no one chunk */
     void end(long chunk, long tick, Part rest) {
         lap(rest);
-        long gc = (GcPauses.millis() - paused) * 1_000_000, took = lap - begun - gc;
+        long took = lap - begun;
         int kind = rest.ordinal();
         Piece p = longest[kind];
         if (p == null) p = longest[kind] = new Piece();
         if (took <= p.took) return;
         p.took = took;
-        p.worked = THREADS.getCurrentThreadCpuTime() - worked;
-        p.collected = gc;
         p.chunk = chunk;
         p.tick = tick;
         System.arraycopy(NOW, 0, p.parts, 0, NOW.length);
     }
 
-    /** The longest piece without the collector's pauses, ns. */
+    /** The longest piece, ns. */
     long longest() {
         long most = 0;
         for (Piece p : longest) if (p != null) most = Math.max(most, p.took);
@@ -81,7 +75,7 @@ final class FlashTally {
     }
 
     private static String describe(Piece piece) {
-        StringBuilder s = new StringBuilder(String.format(Locale.ROOT, "%.1f ms (%.1f on the processor) on tick %d", piece.took / 1e6, piece.worked / 1e6, piece.tick));
+        StringBuilder s = new StringBuilder(String.format(Locale.ROOT, "%.1f ms on tick %d", piece.took / 1e6, piece.tick));
         if (piece.chunk != Long.MIN_VALUE) s.append(" at ").append(new ChunkPos(piece.chunk));
         String sep = " (";
         for (Part p : Part.values()) {
@@ -90,7 +84,6 @@ final class FlashTally {
             sep = ", ";
         }
         if (sep.equals(", ")) s.append(')');
-        if (piece.collected > 0) s.append(", and ").append(piece.collected / 1_000_000).append(" ms of memory collection in it");
         return s.toString();
     }
 }

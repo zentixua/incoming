@@ -23,6 +23,12 @@ class EddiesTest {
         return ab / Math.sqrt(a * b);
     }
 
+    /** The picture holds the numbers the solver gave bit for bit. */
+    @Test
+    void thePictureKeepsEveryBit() throws Exception {
+        assertEquals("1dde09659aeac985b4e6ee4836ee03d60b357663dc795168db9f4fb51d345383", java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(ALL)));
+    }
+
     @Test
     void theyAreAsStrongInEveryFrame() {
         for (int f = 0; f < F; f++) {

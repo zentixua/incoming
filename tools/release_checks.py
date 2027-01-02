@@ -42,30 +42,54 @@ def bundled(jar, expected):
             bundled(inner, inside)
 
 
-# What META-INF/CONTENTS.txt says the mod does not do: names from the constants of a class file
-CLOSED = re.compile(rb"java/net/http/|java/net/(?:\w*Socket|\w*URLConnection|InetAddress)|java/nio/channels/(?:\w*SocketChannel|DatagramChannel)|net/minecraft/util/HttpUtil|java/lang/Process"
-                    rb"|java/io/ObjectInputStream|sun/misc/Unsafe|java/lang/instrument/|javax/script/|java/util/Base64"
-                    rb"|io/netty/bootstrap/|(?<![A-Za-z])(?:getenv|getContent|define(?:Hidden)?Class|openStream|openConnection)(?![A-Za-z])")
+JOLT = "META-INF/jolt/"
+NATIVE = (".so", ".dll", ".dylib")
+KINDS = (".class", ".json", ".png", ".ogg", ".obj", ".mtl", ".fsh", ".vsh", ".csh", ".glsl", ".txt", ".toml", ".cfg", ".MF", ".mcmeta")
+MOD, LIBRARY = "ua/zentix/incoming/", "ua/zentix/"
+# META-INF/CONTENTS.txt says the mod does none of this; what is gone stays gone
+NEVER = re.compile(r"java/net/(?!InetSocketAddress\b|URL\b|URLClassLoader\b|URI\b|MalformedURLException\b)|java/net/URL\.(open|getContent)|java/nio/channels/(\w*Socket|Datagram)"
+                   r"|io/netty/bootstrap/|io/netty/channel/(socket|epoll|kqueue)/|net/minecraft/network/Connection\.connect|org/apache/http/|javax/net/|net/minecraft/util/HttpUtil"
+                   r"|java/lang/Process|net/minecraft/Util\$OS\.open|oshi/|java/lang/Runtime\.(exec|load|loadLibrary|addShutdownHook|halt|exit)\b"
+                   r"|java/lang/System\.(loadLibrary|exit|getenv|getProperties|setProperty|setProperties)\b"
+                   r"|java/lang/StackWalker|java/lang/Thread\.get(AllStackTraces|StackTrace)\b|[\w/$]+\.getStackTrace\b|java/lang/management/ThreadInfo|java/lang/management/ThreadMXBean\.(dumpAllThreads|getThreadInfo)"
+                   r"|.*/proc\b|org/lwjgl/glfw/GLFW\.n?glfw(Get(Key|MouseButton)|Set(Key|Char|MouseButton)\w*Callback)\b"
+                   r"|java/lang/(Boolean\.getBoolean|Integer\.getInteger|Long\.getLong)\b"
+                   r"|(sun|jdk/internal)/misc/|java/lang/instrument/|javax/script/|java/io/ObjectInputStream|java/util/Base64"
+                   r"|java/security/|javax/crypto/|java/awt/|[\w/$]+\.(defineClass|defineHiddenClass|privateLookupIn)\b|.*ObfuscationReflectionHelper"
+                   r"|net/minecraft/client/User\.|net/minecraft/client/KeyboardHandler\.[gs]etClipboard")
+# It says only these classes do this, each named there
+ONLY = {
+    "writes files": (re.compile(r"java/nio/file/Files\.(new(Output|Byte|BufferedWriter)|write|move|copy|delete|create)"
+                                r"|java/io/(FileOutputStream|FileWriter|PrintWriter|PrintStream|RandomAccessFile)\.|java/nio/channels/FileChannel\.(open|write)"
+                                r"|java/io/File\.(delete|renameTo|mkdir|createNewFile|createTempFile)|org/apache/commons/io/|com/google/common/io/Files\.(write|copy|move|touch|create|as\w*Sink)|net/minecraft/nbt/NbtIo\.write|[\w/$]+NativeImage\.write"),
+                     {MOD + "client/map/LssTerrain", MOD + "client/replay/FarFile", MOD + "legacy/OldNamespace", LIBRARY + "destruction/run/Physics"}),
+    "loads native code": (re.compile(r"java/lang/System\.load$"), {LIBRARY + "destruction/jolt/Solids"}),
+    "asks Java for a property": (re.compile(r"java/lang/System\.getProperty$"), {LIBRARY + "destruction/run/Physics"}),
+    "names an address": (re.compile(r"java/net/"), {MOD + "net/ChunkLine", LIBRARY + "destruction/run/Physics", LIBRARY + "destruction/run/Physics$Apart"}),
+    "opens private members": (re.compile(r"[\w/$]+\.(setAccessible|trySetAccessible)$"),
+                              {MOD + "client/VoxyHold$Calls", MOD + "client/replay/FinishedFrames", MOD + "compat/FlashbackReplay",
+                               LIBRARY + "scene/view/VoxyDepth", LIBRARY + "scene/sound/SoundFilters$Spr"}),
+    "finds classes by name": (re.compile(r"java/lang/Class\.forName$|[\w/$]*ClassLoader\.loadClass$"),
+                              {MOD + "client/VoxyHold$Calls", MOD + "client/VoxyIngest", MOD + "client/map/VoxyCells", MOD + "client/map/VoxyTerrain$Access",
+                               MOD + "client/replay/VoxyWorld", MOD + "client/replay/FinishedFrames", MOD + "compat/FlashbackReplay",
+                               MOD + "client/StrikeWarm", MOD + "nuclear/world/FlashRehearsal",
+                               LIBRARY + "scene/view/VoxyDepth", LIBRARY + "scene/view/DynamicLights", LIBRARY + "scene/sound/SoundFilters$Spr",
+                               LIBRARY + "scene/sound/SoundPhysicsRates", LIBRARY + "destruction/client/compat/Balloons",
+                               LIBRARY + "destruction/run/Physics", LIBRARY + "destruction/run/Physics$Apart"}),
+    "asks whether a key is down": (re.compile(r"com/mojang/blaze3d/platform/InputConstants\.isKeyDown$"), {MOD + "client/screen/MapScreen"}),
+    "stands in the network pipeline": (re.compile(r"io/netty/channel/ChannelPipeline\.(add|replace)"), {MOD + "net/ChunkLine"}),
+    "asks Java's management interface": (re.compile(r"java/lang/management/ManagementFactory\."),
+                                         {MOD + "client/ClientLodBatches", MOD + "nuclear/world/HeapWatch", MOD + "nuclear/world/RuinWorkers",
+                                          MOD + "work/ChunkLoadPace", LIBRARY + "base/inside/TickTrace$Counters"}),
+}
 # Private members by reflection: only those of other mods, by the class that opens them, each named in CONTENTS.txt; the game's go through an access transformer
-PRIVATE = re.compile(rb"[sS]etAccessible|ObfuscationReflectionHelper|privateLookupIn")
 PRIVATE_OF_MODS = {
     "ua/zentix/scene/view/VoxyDepth": ("pipeline",),
-    "ua/zentix/scene/sound/SoundFilters": ("directFilter0",),
-    "ua/zentix/incoming/client/VoxyHold": ("submitGeometryResult", "submitChildChange"),
+    "ua/zentix/scene/sound/SoundFilters$Spr": ("directFilter0",),
+    "ua/zentix/incoming/client/VoxyHold$Calls": ("submitGeometryResult", "submitChildChange"),
     "ua/zentix/incoming/client/replay/FinishedFrames": ("FREX",),
     "ua/zentix/incoming/compat/FlashbackReplay": ("extraDummyFrames", "processedSnapshot"),
 }
-# What reads a switch of the Java arguments (-D<name>): each switch of ours is named in CONTENTS.txt
-SWITCHES = {("java/lang/System", "getProperty"), ("java/lang/Boolean", "getBoolean"), ("java/lang/Integer", "getInteger"), ("java/lang/Long", "getLong")}
-OUR_SWITCH = re.compile(r"(?:incoming|matter|zentix)\.\w+(?:\.\w+)*")
-# Who writes files, each told under "Files written" of CONTENTS.txt: settings and worlds of the old mod, the map's far terrain, a replay's temporary file, the physics library
-WRITES = re.compile(rb"java/io/(?:File(?:OutputStream|Writer)|RandomAccessFile)|java/nio/channels/FileChannel|java/nio/file/Files|net/minecraft/nbt/NbtIo|com/mojang/blaze3d/platform/NativeImage|java/io/File")
-WRITING = re.compile(r"write\w*|copy|move|create\w*|delete\w*|newOutputStream|newBufferedWriter|newByteChannel|renameTo|mkdirs?|open")
-WRITERS = {"ua/zentix/incoming/legacy/OldNamespace", "ua/zentix/incoming/client/map/LssTerrain", "ua/zentix/incoming/client/replay/FarFile", "ua/zentix/destruction/run/Physics"}
-# Asks whether a player's line has an address of a network, and opens nothing: the name of the address alone, there alone
-ADDRESS, ADDRESS_ASKED = re.compile(rb"java/net/(?:Inet)?SocketAddress"), "ua/zentix/incoming/net/ChunkLine.class"
-JOLT = "META-INF/jolt/"
-NATIVE, PACKED = (".so", ".dll", ".dylib"), (".jar", ".zip", ".gz", ".7z", ".xz", ".tar", ".exe", ".bat", ".cmd", ".jnilib")
 
 
 def constants(data):
@@ -79,103 +103,73 @@ def constants(data):
             out[n] = data[at + 3:at + 3 + size].decode("utf-8", "replace")
             at += 3 + size
         else:
+            if tag not in sizes:
+                raise ValueError(f"Not a class file: constant of kind {tag}")
             raw = data[at + 1:at + 1 + sizes[tag]]
             out[n] = (tag, int.from_bytes(raw[:2]), int.from_bytes(raw[2:4]))
             at += 1 + sizes[tag]
-        n += 2 if tag in (5, 6) else 1
+        n += 2 if tag in (5, 6) else 1  # a long or a double takes two places
     return out
 
 
-def calls(data, pool, wanted):
-    """Where the class calls the methods {(owner, name)}: (place in the file, owner, name)."""
-    for number, c in pool.items():
-        if isinstance(c, tuple) and c[0] in (10, 11):
-            method = pool[pool[c[1]][1]], pool[pool[c[2]][1]]
-            if method in wanted:
-                for op in (b"\xb6", b"\xb8"):  # invokevirtual, invokestatic
-                    yield from ((m.start(), *method) for m in re.finditer(re.escape(op + number.to_bytes(2)), data))
+def used(pool):
+    """Members a class refers to ("java/lang/System.exit"), and its texts and the classes it names."""
+    refs = [c for c in pool.values() if isinstance(c, tuple)]
+    members = {f"{pool[pool[c[1]][1]]}.{pool[pool[c[2]][1]]}" for c in refs if c[0] in (9, 10, 11)}
+    return members, {pool[c[1]] for c in refs if c[0] in (7, 8)}
 
 
-def switches(data):
-    """Names of our own switches a class reads; one whose name is not written beside its reading cannot be told and is an error."""
-    if not any(name.encode() in data for _, name in SWITCHES):
-        return set()
-    pool, found = constants(data), set()
-    names = {n: pool[c[1]] for n, c in pool.items() if isinstance(c, tuple) and c[0] == 8 and OUR_SWITCH.fullmatch(pool[c[1]])}
-    for at, owner, name in calls(data, pool, SWITCHES):
-        before = data[max(0, at - 40):at]  # the name, then a default worked out on the spot
-        near = [(before.rfind(load), text) for n, text in names.items()
-                for load in ([b"\x12" + bytes([n])] if n < 256 else []) + [b"\x13" + n.to_bytes(2)] if load in before]
-        if near:
-            found.add(max(near)[1])
-        elif "os.name" not in pool.values():  # the system, asked for its native library
-            raise ValueError(f"a switch without a plain name ({owner}.{name})")
-    return found
+def opened(data, pool):
+    """How many times the class opens a closed member."""
+    wanted = {"setAccessible", "trySetAccessible"}
+    numbers = [n for n, c in pool.items() if isinstance(c, tuple) and c[0] == 10 and pool[pool[c[2]][1]] in wanted]
+    return sum(len(re.findall(re.escape(b"\xb6" + n.to_bytes(2)), data)) for n in numbers)
 
 
-def writes(name, data):
-    """A class that writes files and does not stand in WRITERS."""
-    if name.removesuffix(".class").partition("$")[0] in WRITERS or not WRITES.search(data):
-        return
+def look(name, data, told, done):
+    """A class does what CONTENTS.txt says and no more; whoever does what only some may is noted in {done}."""
     pool = constants(data)
-    for c in pool.values():
-        if not isinstance(c, tuple) or c[0] != 10:
-            continue
-        owner, method = pool[pool[c[1]][1]], pool[pool[c[2]][1]]
-        made = method == "<init>" and not owner.endswith(("/File", "/NativeImage"))  # these two are only names and pictures until written
-        if WRITES.fullmatch(owner.encode()) and (made or WRITING.fullmatch(method)):
-            raise ValueError(f"writes files ({owner}.{method}) and is not one of WRITERS")
-
-
-def private_members(name, data, told):
-    """A class opens those private members of other mods that stand here under its name and in CONTENTS.txt, and no more."""
-    members = PRIVATE_OF_MODS.get(name.removesuffix(".class").partition("$")[0], ())
-    pool = constants(data)
-    opened = sum(1 for _ in calls(data, pool, {(owner, name) for name in ("setAccessible", "trySetAccessible") for owner in
-                 ("java/lang/reflect/Field", "java/lang/reflect/Method", "java/lang/reflect/Constructor", "java/lang/reflect/AccessibleObject")}))
-    here = [m for m in members if m in pool.values()]
-    if not members or opened != len(here) or b"ObfuscationReflectionHelper" in data or b"privateLookupIn" in data:
-        raise ValueError(f"{opened} private members opened, {len(here)} told here")
+    members, texts = used(pool)
+    for what in sorted(members | texts):
+        if NEVER.match(what):
+            raise ValueError(f"CONTENTS.txt says the mod does not do it: {what}")
+        for doing, (rule, _) in ONLY.items():
+            if rule.match(what):
+                done[doing].add(name)
+    if name in ONLY["asks Java for a property"][1] and any(re.match(r"(java|os|user|jdk|sun|file|incoming|matter|zentix)\.\w", t) and t not in ("os.name", "os.arch") for t in texts):
+        raise ValueError("asks for more than the name of the system and its processor")
+    private = PRIVATE_OF_MODS.get(name, ())
+    here = [m for m in private if m in pool.values()]
+    if opened(data, pool) != len(here):
+        raise ValueError(f"{opened(data, pool)} private members opened, {len(here)} told here")
     untold = [m for m in here if not re.search(rf"\b{m}\b", told)]
     if untold:
         raise ValueError(f"private members not told in CONTENTS.txt: {untold}")
 
 
-def open_contents(jar, where="", told=None):
-    """The jar, with the jars inside it, holds what META-INF/CONTENTS.txt of Incoming says and no more. A jar without that text (the
-    explosions and fires mods, over the same libraries) is held to Incoming's. Gives the switches it found."""
-    found_switches = set()
-    if told is None:
-        told = jar.read("META-INF/CONTENTS.txt").decode() if "META-INF/CONTENTS.txt" in jar.namelist() else CONTENTS.read_text()
+def walk(jar, told, done, where=""):
+    """Every file of the jar and of the jars inside it."""
+    companion = "sable-companion" in where  # somebody else's, unchanged
     for name in jar.namelist():
-        low = name.lower()
-        if name.startswith("META-INF/jarjar/") and low.endswith(".jar"):
+        if name.endswith("/"):
+            continue
+        if name.startswith("META-INF/jarjar/") and name.endswith(".jar"):
             with zipfile.ZipFile(io.BytesIO(jar.read(name))) as inner:
-                found_switches |= open_contents(inner, f"{where}{name}!", told)
-        elif low.endswith(PACKED) or low.endswith(NATIVE) and not name.startswith(JOLT):
-            raise ValueError(f"Not told in CONTENTS.txt: {where}{name}")
-        elif low.endswith(".bin") and not re.search(rf"(?<!\S){re.escape(name)}(?!\S)", told):
-            raise ValueError(f"Binary data not told in CONTENTS.txt: {where}{name}")
+                walk(inner, told, done, f"{where}{name}!")
+        elif name.startswith(JOLT):
+            if not name.endswith((".class", ".txt", *NATIVE)):
+                raise ValueError(f"A kind of file CONTENTS.txt does not tell of: {where}{name}")
+        elif not name.endswith(KINDS) and name != "LICENSE" and not (companion and name.startswith("META-INF/services/")):
+            raise ValueError(f"A kind of file CONTENTS.txt does not tell of: {where}{name}")
         elif re.search(r"ua/zentix/(lab|sandbox|hotswap|matter/lab)/", name):
             raise ValueError(f"Development class in production jar: {where}{name}")
-        elif low.endswith(".class") and not name.startswith(JOLT):
-            data = jar.read(name)
-            if name == ADDRESS_ASKED:
-                data = ADDRESS.sub(b"", data)
-            found = CLOSED.search(data)
-            if found:
-                raise ValueError(f"CONTENTS.txt says the mod does not do it: {found[0].decode()} in {where}{name}")
+        elif name.endswith(".class"):
+            if not companion and not name.startswith(LIBRARY):
+                raise ValueError(f"A class of somebody else: {where}{name}")
             try:
-                if PRIVATE.search(data):
-                    private_members(name, data, told)
-                writes(name, data)
-                mine = switches(data)
-                found_switches |= mine
-                untold = [s for s in mine if not re.search(rf"(?<![\w.]){re.escape(s)}(?![\w]|\.\w)", told)]
-                if untold:
-                    raise ValueError(f"switches not told in CONTENTS.txt: {untold}")
+                look(name.removesuffix(".class"), jar.read(name), told, done)
             except ValueError as e:
-                raise ValueError(f"{where}{name}: {e}") from None
+                raise ValueError(f"{e} in {where}{name}") from None
     code = {name[len(JOLT):] for name in jar.namelist() if name.startswith(JOLT) and name.endswith((".class", *NATIVE))}
     if code:
         lines = [line.partition("  ") for line in jar.read(JOLT + "SHA256SUMS.txt").decode().splitlines() if not line.startswith("#")]
@@ -183,7 +177,41 @@ def open_contents(jar, where="", told=None):
         wrong = [file for file in sorted(code) if summed.get(file) != hashlib.sha256(jar.read(JOLT + file)).hexdigest()]
         if wrong:
             raise ValueError(f"Not as SHA256SUMS.txt says: {where}{JOLT} {wrong}")
-    return found_switches
+
+
+def open_contents(jar):
+    """The jar, with the jars inside it, holds what META-INF/CONTENTS.txt of Incoming says and no more. A jar without that text (the
+    explosions and fires mods, over the same libraries) is held to Incoming's, and need not do all of it."""
+    whole = "META-INF/CONTENTS.txt" in jar.namelist()
+    told = jar.read("META-INF/CONTENTS.txt").decode() if whole else CONTENTS.read_text()
+    done = {what: set() for what in ONLY}
+    walk(jar, told, done)
+    for what, (_, may) in ONLY.items():
+        more, less = sorted(done[what] - may), sorted(may - done[what]) if whole else []
+        if more or less:
+            raise ValueError(f"CONTENTS.txt and the jar differ in what {what}: in the jar only {more}, in the text only {less}")
+        untold = [name for name in may if not re.search(rf"\b{name.rpartition('/')[2].partition('$')[0]}\b", told)]
+        if untold:
+            raise ValueError(f"CONTENTS.txt does not name what {what}: {untold}")
+
+
+def manifest(jar, version):
+    """META-INF/MANIFEST.MF tells the version, the source and the commit."""
+    lines = dict(line.split(": ", 1) for line in jar.read("META-INF/MANIFEST.MF").decode().replace("\r\n ", "").splitlines() if ": " in line)
+    if lines.get("Implementation-Version") != version or lines.get("Implementation-URL") != "https://github.com/zentixua/incoming" \
+            or not lines.get("Implementation-Vendor"):
+        raise ValueError(f"Unexpected manifest: {lines}")
+    if not re.fullmatch(r"[0-9a-f]{40}", lines.get("Source-Commit", "")):
+        raise ValueError("The manifest does not name the commit")
+
+
+def check_commit(path, commit):
+    """The jar about to be released names the released commit, as META-INF/CONTENTS.txt promises."""
+    with zipfile.ZipFile(path) as jar:
+        text = jar.read("META-INF/MANIFEST.MF").decode().replace("\r\n ", "").splitlines()
+    if f"Source-Commit: {commit}" not in text:
+        raise ValueError(f"The jar was not built from {commit}: {[line for line in text if line.startswith('Source-Commit')]}")
+    print(f"Jar commit: PASS ({commit})")
 
 
 def check_jar(path, version=None):
@@ -210,9 +238,8 @@ def check_jar(path, version=None):
             if "https://freesound.org/s/" in line and "https://creativecommons.org/" not in line:
                 raise ValueError(f"Missing direct sound license URI: {line}")
         bundled(jar, {"zentix_matter": {}, "zentix_effects": {"sable-companion": {}}})
-        gone = set(OUR_SWITCH.findall(jar.read("META-INF/CONTENTS.txt").decode())) - open_contents(jar)
-        if gone:
-            raise ValueError(f"CONTENTS.txt tells of switches the jar does not have: {sorted(gone)}")
+        open_contents(jar)
+        manifest(jar, mod["version"])
     print(f"Production jar contents and metadata: PASS ({Path(path).name})")
 
 
@@ -260,12 +287,17 @@ def main():
     jar = sub.add_parser("jar")
     jar.add_argument("path", type=Path)
     jar.add_argument("--version")
+    commit = sub.add_parser("commit")
+    commit.add_argument("path", type=Path)
+    commit.add_argument("sha")
     config = sub.add_parser("stores")
     config.add_argument("step", choices=("draft", "submit", "release"))
     sub.add_parser("preflight")
     args = parser.parse_args()
     if args.command == "jar":
         check_jar(args.path, args.version)
+    elif args.command == "commit":
+        check_commit(args.path, args.sha)
     elif args.command == "stores":
         modrinth, curseforge = store_config(args.step)
         for name, enabled in (("Modrinth", modrinth), ("CurseForge", curseforge)):

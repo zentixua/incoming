@@ -9,6 +9,7 @@ import ua.zentix.base.Base;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import ua.zentix.base.api.Checks;
 
 /**
  * {@link LodDepth} source: Voxy terrain depth (NeoForge 1.21.1 only via Roxy, official Voxy 0.2.16 jar for 1.21.11).
@@ -77,8 +78,8 @@ final class VoxyDepth implements LodDepth.Source {
     static LodDepth.Source init() {
         if (!ModList.get().isLoaded("voxy")) return null;
         // Same frame with and without Voxy depth, for frame comparisons.
-        if (!Boolean.parseBoolean(System.getProperty("zentix.lodDepth.voxy", "true"))) {
-            Base.LOG.info("Voxy depth for the effects layer: off (-Dzentix.lodDepth.voxy=false)");
+        if (!Checks.voxyDepth) {
+            Base.LOG.info("Voxy depth for the effects layer: off");
             return null;
         }
         try {

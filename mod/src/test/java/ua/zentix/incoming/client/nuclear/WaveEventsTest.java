@@ -50,7 +50,7 @@ class WaveEventsTest {
             }
             assertEquals(List.of(0, 1, 2, 3), ordinals);
             for (int t = 100 + lead; t <= 351; t++)
-                events.drain(t, () -> true, (batch, pieces) -> pieces.forEach(p -> delivered.add(p.pos().getX())), null);
+                events.drain(t, () -> true, (batch, pieces) -> pieces.forEach(p -> delivered.add(p.pos().getX())));
             assertEquals(lead <= 20 ? List.of(100, 101, 350) : List.of(350), delivered);
         }
     }
@@ -64,7 +64,7 @@ class WaveEventsTest {
         var taken = new ArrayList<Integer>();
         for (int t = 100; t < 104; t++) {
             int[] n = {0};
-            events.drain(t, () -> false, (batch, pieces) -> n[0] += pieces.size(), null);
+            events.drain(t, () -> false, (batch, pieces) -> n[0] += pieces.size());
             taken.add(n[0]);
         }
         assertEquals(150, taken.stream().mapToInt(i -> i).sum());
@@ -162,7 +162,7 @@ class WaveEventsTest {
                 Replay.marker((int) position[0], true, S2C.ReplayTick.SAME, ClientNuclear::seekStarted, () -> {}, ClientNuclear::rewound);
                 Replay.marker((int) position[0], false, S2C.ReplayTick.SAME, ClientNuclear::seekStarted, () -> {}, ClientNuclear::rewound);
                 var rebuilt = ClientNuclear.detonations().getFirst();
-                assertTrue(rebuilt.epoch > old.epoch);
+                assertNotSame(old, rebuilt);
                 assertFalse(rebuilt.live);
                 ClientNuclear.anchor(new S2C.NukeTick(d.gameTime() + anchor));
                 ClientNuclear.debris(packet, true);

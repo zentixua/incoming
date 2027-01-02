@@ -11,6 +11,7 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL33;
 import org.lwjgl.opengl.GLCapabilities;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.util.Checks;
 import ua.zentix.scene.view.FxViews;
 
 import java.util.Arrays;
@@ -25,7 +26,7 @@ import java.util.Locale;
  * of {@link #RING} frames: read after 2–3 frames once ready, without waiting (like {@link GpuTimer}). A timestamp between
  * neighbouring passes “leaks”: the GPU records it before the tail of previous work finishes, charging that tail to the next
  * pass (measurement HB2, #442). Such frame averages serve monitoring; the sum is correct, shares approximate.</li>
- * <li>So when asked at launch ({@link #drains}: {@code -Dincoming.fx.drain=true}), once every
+ * <li>So when asked at launch ({@link #drains}: {@link Checks#fxDrain}), once every
  * {@link #DRAIN_EVERY_NS} a drain frame runs: glFinish before every timestamp finishes all preceding work, and
  * its pass timings are exact. Quads are one sorted call with parts interleaved by depth: after the combined call, this frame
  * draws each part ({@link FxQuads.Part}) separately again, with a drain before and after (pixel
@@ -53,8 +54,8 @@ public final class LayerTimes {
     private static final int RING = 4, MARKS = Pass.values().length + 1, PASSES = Pass.values().length, PARTS = FxQuads.Part.values().length;
     /** Minimum drain frame interval. */
     static final long DRAIN_EVERY_NS = 2_000_000_000L;
-    /** Drain frames requested at launch (part analysis on the bench or in the sandbox): {@code -Dincoming.fx.drain=true}. */
-    private static final boolean DRAIN_ASKED = Boolean.getBoolean("incoming.fx.drain");
+    /** Drain frames requested at launch (part analysis on the bench or in the sandbox): {@link Checks#fxDrain}. */
+    private static final boolean DRAIN_ASKED = Checks.fxDrain;
     /** Probe remains active this long after the last line read. */
     static final long READ_NS = 5_000_000_000L;
 
@@ -219,7 +220,7 @@ public final class LayerTimes {
         StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "GPU by pass (ms, mean of %d frames; a pass's tail may spill into the next):",
                 S.lastFrames));
         passes(b, S.MEAN);
-        if (S.exactAt == 0) return b.append("; drained frame: none (-Dincoming.fx.drain=true)").toString();
+        if (S.exactAt == 0) return b.append("; drained frame: none").toString();
         b.append(String.format(Locale.ROOT, "; drained frame (glFinish at every mark, one in %d s, %.1f s ago):", DRAIN_EVERY_NS / 1_000_000_000L,
                 (System.nanoTime() - S.exactAt) / 1e9));
         passes(b, S.EXACT);

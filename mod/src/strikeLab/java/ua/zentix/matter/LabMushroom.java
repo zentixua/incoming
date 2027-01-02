@@ -448,7 +448,7 @@ final class LabMushroom {
     /** Where the cloud's own water and dust are, beside the law, in metres of life: half-width by height, the top 2 % of it, and how far the wind has it there, blocks, beside where its lift is given. */
     private static void profile(MatterEngine e, double t, double kt, double hob, boolean surface, double size, double top, double given) {
         int n = 24; double[] m = new double[n], r = new double[n], x = new double[n]; double all = 0, b = 1e6, step = 1.5 * top / n;
-        for (int i = 0; i < n; i++) { double[] h = e.held(new double[]{-b, i * step, -b, b, (i + 1) * step - 1e-3, b}); m[i] = h[4]; all += h[4]; x[i] = h[11] / Math.max(h[0] + h[1], 1e-9); r[i] = Math.sqrt(2 * h[13] / Math.max(h[0] + h[1], 1e-9)); }
+        for (int i = 0; i < n; i++) { double[] h = LabReads.held(e, new double[]{-b, i * step, -b, b, (i + 1) * step - 1e-3, b}); m[i] = h[4]; all += h[4]; x[i] = h[11] / Math.max(h[0] + h[1], 1e-9); r[i] = Math.sqrt(2 * h[13] / Math.max(h[0] + h[1], 1e-9)); }
         double over = 0; int k = n - 1; while (k > 0 && (over += m[k]) < .02 * all) k--;
         MushroomModel.Shape s = MushroomModel.shape(t / size, kt, hob, surface); StringBuilder line = new StringBuilder();
         for (int i = 0; i < n; i++) line.append(String.format(Locale.ROOT, " %.0f:%.0f/%.0f%%>%.0f", (i + .5) * step / size, r[i] / size, 100 * m[i] / all, x[i]));

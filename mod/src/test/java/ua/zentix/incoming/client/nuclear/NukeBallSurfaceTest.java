@@ -12,17 +12,32 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Fireball surface pattern ({@code textures/fx/nukeball.bin}, {@code tools/bake_fx}): what baking and
+ * Fireball surface pattern ({@code textures/fx/nukeball.png}, {@code tools/bake_fx}): what baking and
  *  shader promise - holds the file.
  */
 class NukeBallSurfaceTest {
     private static NukeBallSurface.Data read() {
-        try (InputStream in = NukeBallSurfaceTest.class.getResourceAsStream("/assets/incoming/textures/fx/nukeball.bin")) {
-            assertNotNull(in, "nukeball.bin");
-            return NukeBallSurface.parse(in);
+        try (InputStream in = NukeBallSurfaceTest.class.getResourceAsStream("/assets/incoming/textures/fx/nukeball.png"); InputStream shape = NukeBallSurfaceTest.class.getResourceAsStream("/assets/incoming/textures/fx/nukeball.json")) {
+            assertNotNull(in, "nukeball.png");
+            return NukeBallSurface.parse(in, shape);
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /**
+     * The picture carries the numbers of the file it replaced in 3.15.3 bit for bit: side, frames, the float32 rises and the uint16
+     * values in that file's order (little-endian) have its SHA-256.
+     */
+    @Test
+    void theImageHoldsTheSameBitsAsTheFormerFile() throws Exception {
+        NukeBallSurface.Data d = read();
+        var b = java.nio.ByteBuffer.allocate(8 + 4 * d.rises().length + 2 * d.values().length).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.putInt(d.side()).putInt(d.rises().length);
+        for (float r : d.rises()) b.putFloat(r);
+        for (short v : d.values()) b.putShort(v);
+        assertEquals("e873bac5ab7aca38d47d039a7c83e027e7dc324866ee28d616db4ae2db96ef2e",
+                java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(b.array())));
     }
 
     /** Direction of the mid-texel (u, v) of the octahedral map (as {@code octa_decode} to {@code pack.py}). */

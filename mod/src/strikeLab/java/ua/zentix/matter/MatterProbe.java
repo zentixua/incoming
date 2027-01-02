@@ -41,8 +41,8 @@ public final class MatterProbe {
         of = m;
         if (Math.floor(m.time() + 1e-3) <= last) return;
         last = Math.floor(m.time() + 1e-3);
-        tell("all", m.held());
-        BOXES.forEach((name, b) -> tell(name, m.held(new double[]{b[0] - MatterGame.MATTER.originX, b[1], b[2] - MatterGame.MATTER.originZ, b[3] - MatterGame.MATTER.originX, b[4], b[5] - MatterGame.MATTER.originZ})));
+        tell("all", LabReads.held(m));
+        BOXES.forEach((name, b) -> tell(name, LabReads.held(m, new double[]{b[0] - MatterGame.MATTER.originX, b[1], b[2] - MatterGame.MATTER.originZ, b[3] - MatterGame.MATTER.originX, b[4], b[5] - MatterGame.MATTER.originZ})));
     }
 
     private static void tell(String name, double[] h) {

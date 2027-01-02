@@ -74,8 +74,8 @@ class OpenContentsTests(unittest.TestCase):
         return out.getvalue()
 
     @staticmethod
-    def compiled(*texts, strings=(), method=None, load=True, times=1):
-        """A class file as far as the checks read it: its texts, strings, and calls of one method with the first string before each."""
+    def compiled(*texts, strings=(), methods=()):
+        """A class file as far as the checks read it: its texts, its strings, and a call of each method."""
         pool, count = b"", 0
 
         def add(raw):
@@ -88,58 +88,100 @@ class OpenContentsTests(unittest.TestCase):
 
         for value in texts:
             text(value)
-        loads = [add(b"\x08" + text(value).to_bytes(2)) for value in strings]
-        code = b""
-        if method:
-            owner = add(b"\x07" + text(method[0]).to_bytes(2))
-            named = add(b"\x0c" + text(method[1]).to_bytes(2) + text("()V").to_bytes(2))
-            ref = add(b"\x0a" + owner.to_bytes(2) + named.to_bytes(2))
-            code = ((b"\x12" + bytes(loads[:1]) if load else b"") + b"\xb8" + ref.to_bytes(2)) * times
+        for value in strings:
+            add(b"\x08" + text(value).to_bytes(2))
+        refs = {}
+        for owner, name in methods:
+            if (owner, name) not in refs:
+                of = add(b"\x07" + text(owner).to_bytes(2))
+                named = add(b"\x0c" + text(name).to_bytes(2) + text("()V").to_bytes(2))
+                refs[owner, name] = add(b"\x0a" + of.to_bytes(2) + named.to_bytes(2))
+        code = b"".join(b"\xb6" + refs[method].to_bytes(2) for method in methods)
         return b"\xca\xfe\xba\xbe\0\0\0\x41" + (count + 1).to_bytes(2) + pool + code
 
-    TOLD = "the fields FREX, pipeline; processedSnapshot, extraDummyFrames -D matter.exact, zentix.physics.off. a/told.bin  numbers"
     OPENS = ("java/lang/reflect/Field", "setAccessible")
 
-    def check(self, files):
-        files = {"META-INF/CONTENTS.txt": self.TOLD, **files}
-        for data in (self.jar(files), self.jar({"META-INF/CONTENTS.txt": self.TOLD, "META-INF/jarjar/library.jar": self.jar(files)})):
-            with zipfile.ZipFile(io.BytesIO(data)) as opened:
-                release_checks.open_contents(opened)
+    def check(self, files, whole=True):
+        """A jar whose every told class does what the text says of it, with the files changed (None: taken away)."""
+        does = {"writes files": ("java/nio/file/Files", "write"), "loads native code": ("java/lang/System", "load"),
+                "asks Java for a property": ("java/lang/System", "getProperty"), "names an address": ("java/net/URI", "create"),
+                "finds classes by name": ("java/lang/Class", "forName"),
+                "asks whether a key is down": ("com/mojang/blaze3d/platform/InputConstants", "isKeyDown"),
+                "stands in the network pipeline": ("io/netty/channel/ChannelPipeline", "addFirst"),
+                "asks Java's management interface": ("java/lang/management/ManagementFactory", "getThreadMXBean")}
+        classes, names = {}, {name for _, told in release_checks.ONLY.values() for name in told}
+        for name in names:
+            calls = [does[what] for what, (_, told) in release_checks.ONLY.items() if name in told and what in does]
+            private = release_checks.PRIVATE_OF_MODS.get(name, ())
+            classes[name + ".class"] = self.compiled(*private, methods=calls + [self.OPENS] * len(private))
+        told = " ".join(name.rpartition("/")[2].partition("$")[0] for name in names) + " " + " ".join(sum(release_checks.PRIVATE_OF_MODS.values(), ()))
+        mine, library = {"META-INF/CONTENTS.txt": told} if whole else {}, {}
+        for name, data in {**(classes if whole else {}), **files}.items():
+            (mine if name.startswith(release_checks.MOD) else library)[name] = data
+        mine["META-INF/jarjar/library.jar"] = self.jar({n: d for n, d in library.items() if d is not None})
+        with zipfile.ZipFile(io.BytesIO(self.jar({n: d for n, d in mine.items() if d is not None}))) as opened:
+            release_checks.open_contents(opened)
 
-    def test_what_is_told_passes(self):
+    def test_a_jar_as_told_passes(self):
         library = b"native"
-        self.check({"ua/zentix/A.class": b"java/net/URLClassLoader findClass",
-                    "ua/zentix/scene/view/VoxyDepth.class": self.compiled("pipeline", method=self.OPENS),
-                    "ua/zentix/incoming/client/replay/FinishedFrames.class": self.compiled("FREX", method=self.OPENS),
-                    "ua/zentix/incoming/compat/FlashbackReplay.class": self.compiled("processedSnapshot", "extraDummyFrames", method=self.OPENS, times=2),
-                    "ua/zentix/incoming/net/ChunkLine.class": b"java/net/InetSocketAddress java/net/SocketAddress",
-                    "a/told.bin": b"", "ua/zentix/B.class": self.compiled(strings=["matter.exact"], method=("java/lang/Boolean", "getBoolean")),
-                    "ua/zentix/C.class": self.compiled("os.name", method=("java/lang/System", "getProperty")),
-                    "ua/zentix/D.class": self.compiled(method=("java/nio/file/Files", "newInputStream")),
-                    "ua/zentix/destruction/run/Physics.class": self.compiled(method=("java/nio/file/Files", "write")),
-                    "META-INF/jolt/linux64/libjoltjni.so": library, "META-INF/jolt/classes/B.class": library,
+        self.check({"META-INF/jolt/linux64/libjoltjni.so": library, "META-INF/jolt/classes/B.class": library,
                     "META-INF/jolt/SHA256SUMS.txt": "# originals\n" + "0" * 64 + "  a.jar\n# here\n"
                                                     + "".join(f"{hashlib.sha256(library).hexdigest()}  {file}\n"
-                                                              for file in ("linux64/libjoltjni.so", "classes/B.class"))})
+                                                              for file in ("linux64/libjoltjni.so", "classes/B.class")),
+                    "ua/zentix/D.class": self.compiled("os.name", methods=[("java/nio/file/Files", "newInputStream")])})
 
-    def test_what_is_not_told_is_found(self):
-        for name, data in (("a/lib.so", b""), ("a/data.zip", b""), ("ua/zentix/lab/Film.class", b""), ("ua/A.class", b"\x00\x0bdefineClass\x01"),
-                           ("ua/A.class", b"java/lang/ProcessBuilder"), ("ua/A.class", b"java/net/HttpURLConnection"),
-                           ("ua/A.class", b"\x00\x0aopenStream\x01"), ("ua/A.class", self.compiled(method=self.OPENS)),
-                           ("ua/zentix/scene/view/VoxyDepth.class", self.compiled("pipeline", method=self.OPENS, times=2)),  # one more than told
-                           ("ua/zentix/scene/sound/SoundFilters.class", self.compiled("directFilter0", method=self.OPENS)),  # not in the text
-                           ("a/other.bin", b""), ("told.bin", b""),
-                           ("ua/A.class", self.compiled(strings=["matter.exacter"], method=("java/lang/Boolean", "getBoolean"))),
-                           ("ua/A.class", self.compiled(strings=["zentix.physics"], method=("java/lang/System", "getProperty"))),
-                           ("ua/A.class", self.compiled(method=("java/lang/Integer", "getInteger"))),  # a name that cannot be told
-                           ("ua/A.class", self.compiled(method=("java/nio/file/Files", "writeString"))),
-                           ("ua/A.class", self.compiled(method=("java/lang/reflect/Field", "trySetAccessible"))), ("ua/A.class", b"\x00\x06getenv\x01"),
-                           ("ua/A.class", self.compiled(method=("net/minecraft/nbt/NbtIo", "writeCompressed"))),
-                           ("ua/A.class", b"java/net/InetSocketAddress"), ("ua/zentix/incoming/net/ChunkLine.class", b"java/net/InetSocketAddress java/net/Socket"),
-                           ("META-INF/jolt/other.class", b""),
-                           ("META-INF/jolt/SHA256SUMS.txt", "0" * 64 + "  linux64/x.so\n")):
-            with self.subTest(name=name, data=data), self.assertRaises(ValueError):
-                self.check({"META-INF/jolt/SHA256SUMS.txt": "", **({"META-INF/jolt/linux64/x.so": b"x"} if "SHA256" in name else {}), name: data})
+    def test_a_mod_over_the_libraries_need_not_do_all(self):
+        self.check({"ua/zentix/destruction/jolt/Solids.class": self.compiled(methods=[("java/lang/System", "load")])}, whole=False)
+        with self.assertRaisesRegex(ValueError, "in the jar only"):
+            self.check({"ua/zentix/A.class": self.compiled(methods=[("java/lang/System", "load")])}, whole=False)
+
+    def test_what_the_text_denies_is_found(self):
+        for method in (("java/net/Socket", "connect"), ("java/net/URLEncoder", "encode"), ("java/net/URL", "openStream"), ("java/net/HttpURLConnection", "connect"),
+                       ("java/lang/ProcessBuilder", "start"), ("java/lang/Runtime", "addShutdownHook"), ("java/lang/System", "getenv"),
+                       ("java/lang/StackWalker", "walk"), ("java/lang/Thread", "getStackTrace"), ("java/lang/Exception", "getStackTrace"), ("net/minecraft/Util$OS", "openUri"),
+                       ("net/minecraft/network/Connection", "connectToServer"), ("oshi/SystemInfo", "getHardware"), ("java/lang/Boolean", "getBoolean"),
+                       ("java/lang/Integer", "getInteger"), ("org/lwjgl/glfw/GLFW", "glfwGetKey"), ("java/lang/invoke/MethodHandles$Lookup", "defineClass")):
+            with self.subTest(method=method), self.assertRaisesRegex(ValueError, "says the mod does not do it"):
+                self.check({"ua/zentix/A.class": self.compiled(methods=[method])})
+
+    def test_a_text_is_looked_at_too(self):
+        with self.assertRaisesRegex(ValueError, "/proc/stat"):
+            self.check({"ua/zentix/A.class": self.compiled(strings=["/proc/stat"])})
+        with self.assertRaisesRegex(ValueError, "more than the name of the system"):
+            self.check({"ua/zentix/destruction/run/Physics.class": self.compiled(strings=["os.name", "user.home"], methods=[("java/lang/System", "getProperty")])})
+
+    def test_a_new_place_and_a_gone_one_are_found(self):
+        for method in (("java/nio/file/Files", "writeString"), ("net/minecraft/nbt/NbtIo", "writeCompressed"), ("java/lang/Class", "forName"), ("java/lang/System", "getProperty"),
+                       ("java/net/InetSocketAddress", "getPort")):
+            with self.subTest(method=method), self.assertRaisesRegex(ValueError, "in the jar only .'ua/zentix/A'"):
+                self.check({"ua/zentix/A.class": self.compiled(methods=[method])})
+        with self.assertRaisesRegex(ValueError, "in the text only .'ua/zentix/incoming/legacy/OldNamespace'"):
+            self.check({"ua/zentix/incoming/legacy/OldNamespace.class": None})
+
+    def test_private_members_are_counted(self):
+        name = "ua/zentix/scene/view/VoxyDepth.class"
+        for data in (self.compiled("pipeline", methods=[self.OPENS] * 2), self.compiled("other", methods=[self.OPENS])):
+            with self.subTest(data=data), self.assertRaisesRegex(ValueError, "private members opened"):
+                self.check({name: data})
+        with self.assertRaisesRegex(ValueError, "private members opened"):
+            self.check({"ua/zentix/A.class": self.compiled(methods=[("java/lang/reflect/Field", "trySetAccessible")])})
+
+    def test_an_untold_file_is_found(self):
+        for name, data in (("a/lib.so", b""), ("a/data.zip", b""), ("a/other.bin", b""), ("inner.jar", b""), ("com/other/Thing.class", self.compiled()),
+                           ("ua/zentix/lab/Film.class", self.compiled()), ("META-INF/jolt/SHA256SUMS.txt", "0" * 64 + "  linux64/x.so\n")):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.check({**({"META-INF/jolt/linux64/x.so": b"x"} if "SHA256" in name else {}), name: data})
+
+
+class CommitTests(unittest.TestCase):
+    def test_a_release_jar_names_the_released_commit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "incoming.jar"
+            with zipfile.ZipFile(path, "w") as jar:
+                jar.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nSource-Commit: " + "a" * 40 + "\r\n")
+            release_checks.check_commit(path, "a" * 40)
+            with self.assertRaises(ValueError):
+                release_checks.check_commit(path, "b" * 40)
 
 
 class BuildProvenanceTests(unittest.TestCase):

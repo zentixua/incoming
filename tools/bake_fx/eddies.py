@@ -7,8 +7,8 @@
 A ball of hot gas that rises draws in air and widens as it goes, and stays like itself (Turner 1957). So it is solved in its own measure: lengths over its
 radius, speeds over its rise, time as radii risen; the box goes with it and widens with it. Incompressible flow, MacCormack advection (Selle 2008), pressure by
 Fourier. After two radii its eddies are as strong as they will be. What is written is the motion less that of the ring round the axis, which the engine's own
-law gives: eddies.bin, FRAMES frames EVERY radii apart, SIDE^3 places over +-REACH radii, a signed byte each for east, up and south, MOST rises at 127; the
-last frames turn into those before the first, so it goes round without a seam. Beside it eddies.png: the ball itself, to look at. Three minutes on four cores for 144.
+law gives: eddies.png, FRAMES frames EVERY radii apart, SIDE^3 places over +-REACH radii, red, green and blue for east, up and south, 128 for still air and 255 for MOST rises; a row is one layer of one z; the
+last frames turn into those before the first, so it goes round without a seam. Beside it ball.png: the ball itself, to look at. Three minutes on four cores for 144.
 """
 import sys
 from pathlib import Path
@@ -155,7 +155,7 @@ def main():
     sheet = Image.new("L", (480 * len(pictures), 480))
     for i, p in enumerate(pictures):
         sheet.paste(p, (480 * i, 0))
-    sheet.save(out / "eddies.png")
+    sheet.save(out / "ball.png")
     all_ = eddies(motion)
     round_ = all_[:FRAMES].copy()
     for i in range(TURNS_OVER):       # the frames past the last go over into the first ones; two unlike motions are mixed so that their strength stays
@@ -164,7 +164,8 @@ def main():
     ball = motion[:FRAMES, 3] > WARM
     print(f"eddies in the ball: {np.sqrt((round_**2).mean(1))[ball].mean():.2f} of its rise a way; over {MOST}: {(abs(round_) > MOST).mean():.1e}")
     kept = np.clip(np.rint(round_ / MOST * 127), -127, 127).astype("i1")
-    kept.transpose(0, 4, 3, 2, 1).tofile(out / "eddies.bin")       # frame, z, y, x, way
+    texels = kept.transpose(0, 4, 3, 2, 1).astype(int) + 128       # frame, z, y, x, way
+    Image.fromarray(texels.astype("u1").reshape(FRAMES * SIDE, SIDE * SIDE, 3), "RGB").save(out / "eddies.png", optimize=True)
 
 
 if __name__ == "__main__":

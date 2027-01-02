@@ -35,7 +35,7 @@ final class Grains {
     /** The slot of the picture's halves, and the one that is made; -1: none. */
     private final int[] shown = {-1, -1}; private int made = -1;
     /** Checks: the picture without them. */
-    private static final boolean OFF = "false".equals(System.getProperty("matter.grains"));
+    private static final boolean OFF = !Checks.grains;
     private double until = -1e9; private float crest = 25; private boolean fresh = true;
     /** The list of those awake that holds now ({@code grains.csh}), and whether it is to be made anew: a kept state has none. */
     private int half; private boolean unlisted;

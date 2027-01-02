@@ -29,13 +29,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
       - name: Build, unit tests, GameTest
         working-directory: mod
-        run: ./gradlew build runGameTestServer --console=plain
+        # as the README tells everybody to build: only so the file is the same byte for byte
+        run: ./gradlew -PnoRecompile build runGameTestServer --console=plain
       - name: GameTest of the libraries and of the explosions and fires mods
         working-directory: mod
         # the parts with Sable: without it their tests of craft pass over (the log says which); the two mods have no such tests
-        run: ./gradlew --no-parallel -PwithSable runPartsTest runExplosionsTest runFiresTest --console=plain
+        run: ./gradlew -PnoRecompile --no-parallel -PwithSable runPartsTest runExplosionsTest runFiresTest --console=plain
       - name: Contents of the jar
         run: python3 tools/release_checks.py jar mod/build/libs/incoming-*.jar
+      - name: The jar names the released commit
+        run: python3 tools/release_checks.py commit mod/build/libs/incoming-*.jar "$GITHUB_SHA"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: incoming-jar

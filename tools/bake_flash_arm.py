@@ -5,18 +5,20 @@ Source: 100STYLE (Ian Mason, Sebastian Starke, Taku Komura; https://doi.org/10.5
 into <take>_raise.bvh (from 1 s before the wrist reaches the face to 6 s after): branch claude/project-thread-8pt1sw, docs/mocap-trial. The way down is not taken: the
 actor lowers a shield at once, and nobody does so before a light (EyeShieldTakes).
 
-    uv run --with numpy tools/bake_flash_arm.py <folder of the cut takes> mod/src/main/resources/assets/incoming/motion/flash_arm.bin
+    uv run --with numpy tools/bake_flash_arm.py <folder of the cut takes> mod/src/main/resources/assets/incoming/motion/flash_arm.json
 
 What is changed: lightly smoothed, 30 frames a second; elbow and fingertips as the eyes have them (x right, y up, z back), twice as far off and as large, a take
 turned by one constant so that the forearm lies before the middle of the view (an actor's head is bowed, a player's view is not); of the body the angles only.
 Read by client/nuclear/EyeShieldTakes.java, which has the channels.
 """
+import json
 import os
-import struct
 import sys
 
 import numpy as np
 
+ONE = 4096  # the whole numbers of the file for 1
+CHANNELS = "elbow x, y, z; fingertips x, y, z; the thumb's way x, y, z; bow, aside, tilt, lean, raised; the hand's sway x, y, z; the free arm's swing, spread"
 RIGHT, LEFT = ("ShieldedRight_ID", "ShieldedRight_FW", "ShieldedRight_SW", "ShieldedRight_BR"), ("ShieldedLeft_SR", "ShieldedLeft_BW")
 FPS, AWAY = 30, 2.0
 
@@ -119,15 +121,16 @@ def segment(path, side, held):
 def main():
     folder, out = sys.argv[1:]
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    with open(out, "wb") as f:
-        f.write(struct.pack(">BB", len(RIGHT) + len(LEFT), 19))
-        for name in RIGHT + LEFT:
-            side = "Right" if "Right" in name else "Left"
-            up = segment(f"{folder}/{name}_raise.bvh", side, slice(120, 360))
-            f.write(struct.pack(">?H", side == "Left", len(up)))
-            f.write(np.clip(np.round(up * 4096), -32767, 32767).astype(">i2").tobytes())
-            m = up[60:].mean(0)
-            print(name, "elbow", m[:3].round(2), "tip", m[3:6].round(2), "bow aside tilt lean", np.degrees(m[9:13]).round(0), "raised at .5 .8 1 1.3 s", up[[15, 24, 30, 39], 13].round(2), "free", np.degrees(m[17:]).round(0))
+    takes = []
+    for name in RIGHT + LEFT:
+        side = "Right" if "Right" in name else "Left"
+        up = segment(f"{folder}/{name}_raise.bvh", side, slice(120, 360))
+        rows = np.clip(np.round(up * ONE), -32767, 32767).astype(int).tolist()
+        takes.append('  {"left": %s, "frames": [\n%s]}' % (str(side == "Left").lower(), ",\n".join("   " + json.dumps(r, separators=(",", ":")) for r in rows)))
+        m = up[60:].mean(0)
+        print(name, "elbow", m[:3].round(2), "tip", m[3:6].round(2), "bow aside tilt lean", np.degrees(m[9:13]).round(0), "raised at .5 .8 1 1.3 s", up[[15, 24, 30, 39], 13].round(2), "free", np.degrees(m[17:]).round(0))
+    with open(out, "w") as f:
+        f.write('{\n "channels": %s,\n "one": %d,\n "takes": [\n%s\n ]\n}\n' % (json.dumps(CHANNELS), ONE, ",\n".join(takes)))
 
 
 main()

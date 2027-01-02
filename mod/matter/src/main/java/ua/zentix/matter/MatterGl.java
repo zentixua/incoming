@@ -347,8 +347,8 @@ final class MatterGl {
         }
     }
 
-    /** Checks ({@code -Dmatter.names=true}): a program's runs in a row are a named group, for a tool that looks at the card's work from outside (tools/nsight.sh). */
-    private static final boolean NAMES = Boolean.getBoolean("matter.names");
+    /** {@link Checks#names}: a program's runs in a row are a named group, for a tool that looks at the card's work from outside (tools/nsight.sh). */
+    private static final boolean NAMES = Checks.names;
     private static @org.jetbrains.annotations.Nullable String named;
 
     /** What the card is given from here on is {@code name}'s; null: nobody's. */

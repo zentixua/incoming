@@ -3,6 +3,7 @@ package ua.zentix.incoming;
 import java.util.List;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import ua.zentix.incoming.strike.Loadout;
+import ua.zentix.incoming.util.Checks;
 
 /**
  * Settings. SERVER is stored in the world (serverconfig/incoming-server.toml), CLIENT per player.
@@ -497,10 +498,10 @@ public final class IncomingConfig {
             return v;
         }
 
-        /** The scene's switches whose effect is in the game. For work on the screens before that, all: {@code -Dincoming.atmosphere.all=true}. */
+        /** The scene's switches whose effect is in the game. For work on the screens before that, all: {@link Checks#atmosphereAll}. */
         public List<ModConfigSpec.ConfigValue<?>> scene() { return scene.keySet().stream().filter(v -> !hidden(v)).toList(); }
 
         /** A switch without its effect yet. */
-        public boolean hidden(ModConfigSpec.ConfigValue<?> v) { return Boolean.FALSE.equals(scene.get(v)) && !Boolean.getBoolean("incoming.atmosphere.all"); }
+        public boolean hidden(ModConfigSpec.ConfigValue<?> v) { return Boolean.FALSE.equals(scene.get(v)) && !Checks.atmosphereAll; }
     }
 }

@@ -42,10 +42,10 @@ import ua.zentix.incoming.nuclear.radiation.RadiationDose;
 import ua.zentix.incoming.nuclear.radiation.RadiationTicker;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -80,14 +80,14 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 /**
- * The Almighty game-master note ({@code data/incoming/almighty/notes/strikes.md}) against the mod: every command it
+ * The Almighty game-master note (the datapack {@code mod/datapacks/almighty}) against the mod: every command it
  * shows parses for the game master's source (permission level 4, no entity), the radiation result it states holds,
  * every event class and field it names is what Almighty's rules see (its {@code EventTypes.resolve} and {@code
  * Json.fields}), and both rule recipes are valid {@code rule.add} parameters whose Groovy scripts compile and behave as
  * the note says under Almighty's Groovy. The raid recipe's end condition on a real server: {@code AlmightyNoteGameTests}.
  */
 class AlmightyNoteTest {
-    private static final String NOTE = "/data/incoming/almighty/notes/strikes.md";
+    private static final Path NOTE = Path.of("datapacks/almighty/data/incoming/almighty/notes/strikes.md");
     /** Almighty {@code Rules.parse}: the parameters {@code rule.add} takes. */
     private static final Set<String> RULE_KEYS = Set.of("event", "script", "name", "every", "limit", "priority", "canceled", "budget_ms", "persist");
     private static final String API = "ua.zentix.incoming.api.";
@@ -110,10 +110,7 @@ class AlmightyNoteTest {
     }
 
     private static String note() throws IOException {
-        try (InputStream in = AlmightyNoteTest.class.getResourceAsStream(NOTE)) {
-            assertNotNull(in, NOTE);
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        }
+        return Files.readString(NOTE);
     }
 
     /** Almighty's {@code CommandRunner.source}: level 4, no entity, at world spawn (here the origin). */

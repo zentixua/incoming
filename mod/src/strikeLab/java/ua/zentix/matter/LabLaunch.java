@@ -53,7 +53,7 @@ final class LabLaunch {
             }
             if (s == said) continue; said = s;
             StringBuilder b = new StringBuilder();
-            for (int i = 1; i < BANDS.length; i++) { double[] h = e.held(new double[]{-300, BANDS[i - 1], -300, 300, BANDS[i], 300}); b.append(String.format(Locale.ROOT, " %.0f", h[4] / (BANDS[i] - BANDS[i - 1]))); }
+            for (int i = 1; i < BANDS.length; i++) { double[] h = LabReads.held(e, new double[]{-300, BANDS[i - 1], -300, 300, BANDS[i], 300}); b.append(String.format(Locale.ROOT, " %.0f", h[4] / (BANDS[i] - BANDS[i - 1]))); }
             System.out.printf(Locale.ROOT, "t=%.1f bricks=%d %s giving=%s tight=%.2f parts=%d smoke a metre, m2, to 10 20 40 80 160 320 640 m:%s; to the tube %.3g; %.0fs%n", now, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), e.giving(), e.tight, e.inParts, b, tube[0], (System.nanoTime() - t0) / 1e9);
         }
     }

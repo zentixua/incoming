@@ -233,18 +233,18 @@ final class MatterDraw {
     private static Vector3f ray(Matrix4f m, float x, float y) { return m.transformProject(new Vector3f(x, y, 1)).normalize(); }
 
     /** Checks: a line each second as long as there is matter. */
-    private static final boolean TELL = Boolean.getBoolean("matter.exact");
+    private static final boolean TELL = Checks.exact;
     /** In every game: a line each second while an event is younger than this, s, then one in {@link #RARE}. */
     private static final double FRESH = 15, RARE = 10;
     private @Nullable MatterSight sight;
 
     /** Seconds between the lines when the youngest event is {@code young} s old. */
-    static double every(double young, boolean tell) { return TELL || tell || young < FRESH ? 1 : RARE; }
+    static double every(double young) { return TELL || young < FRESH ? 1 : RARE; }
 
     /** The line of a young event of which nothing at all is left. */
     private void lost(MatterEngine e, Matter.Frame f) {
         long now = System.nanoTime(); double young = matter.youngest();
-        if (!f.own() || matter.past() || !(e.given > 1) || !(young < FRESH) || now - second < every(young, matter.around.tells()) * 1e9) return;
+        if (!f.own() || matter.past() || !(e.given > 1) || !(young < FRESH) || now - second < every(young) * 1e9) return;
         second = now; Matter.LOG.info(String.format(Locale.ROOT, "[matter] t=%.2f bricks=0 given=%.0f: nothing is held", e.time(), e.given));
     }
 
@@ -255,7 +255,7 @@ final class MatterDraw {
         if (!f.own() || matter.past()) return;
         String line = sight == null ? null : sight.tell(e); if (line != null) Matter.LOG.info(line);
         long now = System.nanoTime();
-        if (now - second < every(matter.youngest(), matter.around.tells()) * 1e9 || !(Math.max(e.totals[0] + e.totals[1] + e.totals[2], e.given) > 1)) return;
+        if (now - second < every(matter.youngest()) * 1e9 || !(Math.max(e.totals[0] + e.totals[1] + e.totals[2], e.given) > 1)) return;
         second = now; if (sight == null) sight = new MatterSight();
         sight.ask(e, v, f.shine() == null ? f.distance() : f.shine().behind(), screen, String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f soot given=%.0f dust given=%.0f raised=%.0f born=%.0f/%.0f settled=%.0f/%.0f dispersed=%.0f/%.0f missing=%.1f/%.1f%% top=%.0f divergence=%.2f speed=%.0f bounded=%d broken=%d wind=%.1f/%.1f gpu=%.1f ms cells=%.2f rays=%.2f steps=%s tight=%.2f aside=%s read=%.2f s ago refused=%d full=%d eye=%.0f/%.0f/%.0f held=%d MB behind=%.2f works=%s ms",
                 e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.givenThen, e.dustThen, e.raised, e.gave[0], e.gave[1], e.settled[0], e.settled[1], e.dispersed(0), e.dispersed(1), 100 * e.missing(0), 100 * e.missing(1), e.top, e.worstDivergence, e.topSpeed, e.bounded, e.broken, e.law.windX, e.law.windZ,

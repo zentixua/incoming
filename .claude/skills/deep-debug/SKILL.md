@@ -27,7 +27,7 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
   `ExecutionSample` barely works in the cloud VM; async-profiler's `ctimer` does.
 - Gradle runs without hot swap keep a JFR ring of the last 30 minutes (`<run dir>/run.jfr` on exit, `jcmd <pid> JFR.dump name=incoming filename=…` at
   once) and `gc.log`; `INCOMING_JFR=profile` for more detail. An OutOfMemoryError crashes the run; the recording is then `hs_err_pid*.jfr`.
-- The mod's log (`logs/debug.log`): "Mod work over 30 s", "Server thread stalled" with stacks, "Can't keep up", ruin and autosave lines; `-Dincoming.nukeDiag=true` for the nuke.
+- The mod's log (`logs/debug.log`): "Mod work over 30 s", "Server thread stalled" with stacks (only in a run from the sources), "Can't keep up", ruin and autosave lines.
 - Stacks at the moment itself: plain `jstack`, never `-l` (it walks the heap at a safepoint, 115-250 ms).
 - **Memory that does not come back:** first whether all work has settled (what a strike still owes is no leak), then two dumps of the live objects, before and after,
   and who holds the difference: `tools/heap.sh dump <pid> a.hprof`, `tools/heap.sh grew a.hprof b.hprof` (Eclipse Memory Analyzer; `ask` for one dump). The game stands
@@ -68,7 +68,7 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
   All 153 measures: `BASE_UNLOCKED/*.xls` (tab-separated text). No network either, as under RenderDoc. A rented container keeps the card's counters closed: no trace there.
 - More work or slower work on a thread: `perf stat --per-thread -e instructions:u,cycles:u` joined with the frame log.
 - A cloud that pops or vanishes: `tools/dev_client.sh smoke on`, against the source's law. AMD's compiler: `tools/amd_shader_check.py`; registers of the smoke's drawing: skill `smoke-lab`.
-- Traps: Dynamic FPS caps at 15 after 300 s idle; `nukeDiag` costs 170-190 ms/s as the wave arrives; in single player the server shares the client's CPU.
+- Traps: Dynamic FPS caps at 15 after 300 s idle; in single player the server shares the client's CPU.
 
 ## A bug from Artem's game
 His whole log of the session with rotated ones and `crash-reports` (`tools/logscan.py --since HH:MM`, `tools/logtime.py`), a copy of the world (never the

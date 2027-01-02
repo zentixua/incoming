@@ -28,7 +28,7 @@ A release is a public step: only on Artem's explicit word (AGENTS.md, "How we wo
 6. A PR moves `mod_version` on `main` to the next `X.Y.Z-dev`.
 
 ## A fix for the released version
-While `main` holds an unfinished next version, a fix for players goes by PR into `claude/release-<X.Y>` (3.15.2:
+While `main` holds an unfinished next version, a fix for players goes by PR into `claude/release-<X.Y>` (3.15.3:
 `claude/release-3.15`) with its version bump and notes; the `build` workflow runs on that branch with `release=true`. Stores
 and packs follow as in steps 4 and 5, but the friends' pack is left alone while it holds the 4.0.0 test jars (a 3.15.x would be a step back); step 6 and the README line do not apply.
 

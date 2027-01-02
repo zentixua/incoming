@@ -94,11 +94,11 @@ execute store result score #left arena run incoming status tag wave1
 
 ## A game master
 
-Incoming carries a note for the [Almighty](https://github.com/zentixua/almighty) AI game master:
-`data/incoming/almighty/notes/strikes.md`. It tells the game master the strike, grid and radiation commands and what
+The [Almighty](https://github.com/zentixua/almighty) AI game master can use Incoming's commands like any operator. A note that explains them to
+it is a datapack beside the mod's source, not in the jar: put the folder
+[`mod/datapacks/almighty`](../../mod/datapacks/almighty) into the world's `datapacks` folder. It tells the game master the strike, grid and radiation commands and what
 each returns, the strike events its rules can follow, and two ready rules: raid waves, each started once
-`status tag` of the last returns 0, and a reaction to a nuclear detonation. A datapack replaces the note with its own
-file at the same path; an empty file removes it.
+`status tag` of the last returns 0, and a reaction to a nuclear detonation.
 
 ## World rules for a minigame
 

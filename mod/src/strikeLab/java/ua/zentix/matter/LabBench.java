@@ -116,7 +116,7 @@ final class LabBench {
         for (long t0 = System.nanoTime(); e.time() < LabScenes.f(set, "end", 20) && System.nanoTime() - t0 < LabScenes.f(set, "most", 1e9f) * 1e9; ) {
             if (sway > 0) { float far = e.time() % (2 * sway) < sway ? 1 : 4; e.eye(ex * far, ey * far, ez * far); }
             if (e.time() >= told + 1) {
-                double[] h = e.held(); e.listen(0); told = e.time(); worst = Math.max(worst, Math.abs(e.totals[0] / h[0] - 1));
+                double[] h = LabReads.held(e); e.listen(0); told = e.time(); worst = Math.max(worst, Math.abs(e.totals[0] / h[0] - 1));
                 System.out.printf(Locale.ROOT, "SUM t=%.2f bricks %d %s tight %.2f refused %d: given %.0f, by the card %.0f, read back %.0f = %.1f %% of given%n", told, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), e.tight(), e.grid.refused, e.given, e.totals[0], h[0], 100 * h[0] / e.given);
             }
             float dt = strikes.early(e.time(), (float) Matter.EARLY) ? .05f : .1f; e.step(dt, strikes.now(e, dt));

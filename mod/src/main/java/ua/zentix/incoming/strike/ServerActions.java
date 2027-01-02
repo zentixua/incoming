@@ -245,7 +245,8 @@ public final class ServerActions {
                                                 @Nullable LaunchOrigin from, Waypoints via, Vec3 aim) {
         if (from != null && !inWorld(level, from.at(level))) return outsideWorld(from.at(level));
         // a command takes any number, and block coordinates that do not fit an int stop the server
-        if (!finite(aim) || !Level.isInSpawnableBounds(BlockPos.containing(aim))) return outsideWorld(aim);
+        MutableComponent nowhere = aimProblem(aim);
+        if (nowhere != null) return nowhere;
         if (via.isEmpty()) return null;
         WeaponSpec.Route route = weapon.spec().route();
         if (!route.waypoints()) return Component.translatable("incoming.route.unsupported", weapon.displayName());
@@ -265,6 +266,12 @@ public final class ServerActions {
     /** Finite coordinates within world bounds (NaN passes range comparisons; infinity breaks chunks). */
     private static boolean inWorld(ServerLevel level, Vec3 q) {
         return Double.isFinite(q.x) && Double.isFinite(q.z) && level.getWorldBorder().isWithinBounds(q.x, q.z);
+    }
+
+    /** Why nothing can be aimed at {@code aim}, or null: a command takes any number, and one that fits no block coordinate stops the server. */
+    @Nullable
+    public static MutableComponent aimProblem(Vec3 aim) {
+        return finite(aim) && Level.isInSpawnableBounds(BlockPos.containing(aim)) ? null : outsideWorld(aim);
     }
 
     private static MutableComponent outsideWorld(Vec3 q) {

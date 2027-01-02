@@ -90,8 +90,7 @@ final class DiskShots {
      * {@link RuinWorkers} parsing at {@code priority}. No chunk on disk: {@code skip}.
      */
     static CompletableFuture<Read> read(Format f, ChunkPos pos, RuinWorkers.Priority priority) {
-        long diag = NukeDiag.readStart();
-        return ua.zentix.incoming.util.RegionFiles.read(f.storage, f.regions, pos).whenComplete((t, e) -> NukeDiag.readDone(diag)).thenApplyAsync(tag -> tag.map(t -> parse(f, pos, t)).orElseGet(() -> Read.skipped(pos, "not on disk")),
+        return ua.zentix.incoming.util.RegionFiles.read(f.storage, f.regions, pos).thenApplyAsync(tag -> tag.map(t -> parse(f, pos, t)).orElseGet(() -> Read.skipped(pos, "not on disk")),
                 RuinWorkers.parser(priority)).exceptionally(e -> Read.skipped(pos, "read error: " + e));
     }
 

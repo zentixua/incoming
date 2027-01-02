@@ -2,15 +2,16 @@ package ua.zentix.incoming.client.fx.layer;
 
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL43C;
+import ua.zentix.matter.Checks;
 
 /**
- * Names of the ball's passes for a tool that looks at the card's work from outside (tools/nsight.sh), under the flag the smoke has for its own: {@code -Dmatter.names=true}. Without it nothing is said to
+ * Names of the ball's passes for a tool that looks at the card's work from outside (tools/nsight.sh), under the flag the smoke has for its own: {@link Checks#names}. Without it nothing is said to
  * the card. Each {@link #open} has its {@link #close} on every way out; groups may lie in each other.
  */
 final class CardNames {
     private CardNames() {}
 
-    private static final boolean ASKED = Boolean.getBoolean("matter.names");
+    private static final boolean ASKED = Checks.names;
 
     private static boolean on() { return ASKED && GL.getCapabilities().glPushDebugGroup != 0; }
 

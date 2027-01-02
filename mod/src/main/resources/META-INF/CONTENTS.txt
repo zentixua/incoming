@@ -3,7 +3,8 @@ What is in this file
 
 Incoming, a mod for Minecraft 1.21.1 (NeoForge), GPL-3.0-only. Source: https://github.com/zentixua/incoming, every class but those of
 Jolt Physics and sable-companion, whose own sources are named below. The commit it was built from is in META-INF/MANIFEST.MF.
-The classes keep their names, nothing is obfuscated or encrypted. All weapons, targets and damage exist only in the game world.
+README.md there tells how to build
+the same file. The classes keep their names, nothing is obfuscated or encrypted. All weapons, targets and damage exist only in the game world.
 
 ZentixUA is the author and designer of Incoming. The idea, the physics concept, the direction of the architecture and the choice
 of how everything looks and sounds are ZentixUA's. ZentixUA plays and tests every major version and decides what goes into it. The
@@ -22,51 +23,58 @@ Native code
   because a system loads native code only from a file. The copy is compared with the one in the jar byte for byte before each loading
   and written anew when it differs. Its Java classes are loaded from this jar by a class loader of their own (java.net.URLClassLoader):
   another mod may carry the same ones, and the game does not start with one package in two mods. Nothing is downloaded.
-  The README.txt there says the same with the places in the source; SHA256SUMS.txt has the checksums of the originals and of every
+  destruction/run/Physics does this and destruction/jolt/Solids loads the library. The README.txt there says the same with the places in the source; SHA256SUMS.txt has the checksums of the originals and of every
   class and native library here.
 
-Binary data, read as numbers and never run
-  assets/incoming/textures/fx/nukeball.bin   3D texture of the fireball's surface, made in Blender by tools/bake_fx. Little-endian:
-                   int32 width, int32 frames, a float32 for each frame, then uint16 texels.
-  assets/incoming/motion/flash_arm.bin       motion of an arm raised against a nuclear flash, from the motion capture 100STYLE (credits.txt
-                   beside it), made by tools/bake_flash_arm.py. Big-endian:
-                   a byte of takes, a byte of channels (19), then for each take a byte (which arm), uint16 frames and int16 values / 4096.
-  assets/matter/eddies.bin                   motion of a rising cloud's air, solved by tools/bake_fx/eddies.py, inside the matter library.
-                   28 frames of 32 x 32 x 32 places, three signed bytes each.
-
-Text for another mod
-  data/incoming/almighty/notes/strikes.md    read only by the separate mod Almighty, an AI game master for servers, where a server has it.
-                   Incoming itself has no AI and never reads this file.
+Files that may look unusual
+  assets/incoming/textures/fx/nukeball.png, nukeball.json
+                   the moving surface of the nuclear fireball, made in Blender by tools/bake_fx: a 16-bit greyscale picture of square maps and
+                   the heights they belong to
+  assets/matter/eddies.png   in the matter library: the motion of a rising cloud's air, solved by tools/bake_fx/eddies.py, a colour for a direction
+  assets/incoming/motion/flash_arm.json      the motion of an arm raised against a nuclear flash, from the motion capture 100STYLE (credits.txt
+                   beside it), made by tools/bake_flash_arm.py
+  assets/matter/shaders/*.csh, *.glsl and the like   programs for the graphics card, as text
 
 What the mod does outside the game's own data
-  Network          opens no connections; its own packets go through the game's connection between server and players. A player's game tells the server it plays on
+  Network          It opens no connection: no telemetry, update check or download. Its packets go through the game's connection between the player and
+                   the server the player is on. A player's game tells that server what the player orders and where it aims, a round's new target and the
+                   direction of the camera in a round's view, requests on the targeting map, how deaf a blast has left the player's character,
+                   which chunks must be sent again and how far it has received them, and
                    whether it has Voxy and a Sodium the hooks below fit, and with Voxy how much of its processor the game uses, in percent, so that the
-                   server sends far terrain no faster than it is taken in. On a server the mod counts the bytes each player's connection has sent, to pace
-                   its own chunks; it does not read them.
-  Processes        starts none
-  Files written    only in the game folder and the world's: its settings (config/; an airstrike-*.toml of the old Airstrike mod is copied to
-                   incoming-*.toml), its data in the world's folder (the old mod's data/airstrike_*.dat are renamed), the physics library
-                   (zentix_effects/), and, when LOD Server Support is installed, a cache of far terrain, incoming/lss-terrain/<server>/, whose folders
-                   are named after the address of the server or the folder of the world; it never leaves the computer and can be deleted.
-                   Beside these, in a replay of Flashback with far terrain of Voxy, temporary files incoming_far_*.tmp in the temporary folder
-                   Flashback has for that replay. In a world saved by Incoming up to 3.15, data/incoming_world_clock.dat is renamed for the library.
-  Files read       the same, the world's own files, and the Flashback recording the player has opened, wherever it lies. On Linux the
-                   processor lines of /proc/stat, once a second while ruins are prepared: how many cores are idle decides how many threads work.
-  At the exit      a shutdown hook saves that cache of far terrain, only with LOD Server Support: it sends only what has changed, so what
-                   is not saved would be missing from the map
-  The Java machine asks for processor time, memory in use and garbage collections (java.lang.management), to keep its own work
-                   within bounds and for lines in the log. When something else removes a projectile, the log tells which class did it. When the
-                   server stands still for more than two seconds, the log tells where. While somebody records with Java Flight Recorder,
-                   the turning points of strikes go into that recording.
-  Keys             while the mod's map is open and the game is the window in front, asks whether the left mouse button, Enter or the keypad's Enter is down:
-                   holding one of them confirms a nuclear strike
-
-Switches
-  For support and development, read from the Java arguments (-D<name>), none of them needed to play. They turn a part off, set by hand what the mod
-  else chooses itself, show settings that are not finished, name things for a graphics debugger, or write measurements to the log: incoming.ahead.off, incoming.atmosphere.all, incoming.falls.count, incoming.falls.off, incoming.fx.drain, incoming.lodDiag,
-  incoming.nukeDiag, matter.bricks, matter.calls, matter.cells, matter.clean, matter.exact, matter.grains, matter.names, matter.passes,
-  matter.rare, matter.rays, matter.rolls, matter.unmapped, zentix.falls.why, zentix.flames.cost, zentix.lodDepth.voxy, zentix.pack_air,
-  zentix.physics.off, zentix.sweep.ahead, zentix.sweep.faces
+                   server sends far terrain no faster than it is taken in.
+                   One handler in the network pipeline, net/ChunkLine: on a server it counts the bytes each player's connection has sent, to pace
+                   the mod's own chunks. It neither reads nor changes them. It asks whether the line has an address of a network
+                   (java.net.InetSocketAddress), for a player inside the same game has no line.
+  Processes        It starts none.
+  Files written    only in the game folder and the world's. Through NeoForge and the game: its settings (config/, or a world's serverconfig/) and its data in
+                   the world's folder (data/incoming_world_clock.dat of a world saved by Incoming up to 3.15 is renamed for the library). By itself:
+                   - client/map/LssTerrain, only with the mod LOD Server Support: incoming/lss-terrain/<server address or world name>/, far terrain for
+                     the targeting map, because that mod sends each chunk once. Saved every two minutes, on leaving a server and on closing the
+                     game. It stays on the computer and may be deleted;
+                   - legacy/OldNamespace, in a world or a game folder of the mod's old version, Airstrike: config/airstrike-*.toml are copied to
+                     incoming-*.toml, data/airstrike_*.dat renamed to incoming_*.dat, never over an existing file;
+                   - client/replay/FarFile, only in a replay of Flashback with far terrain of Voxy: temporary files incoming_far_*.tmp in the
+                     temporary folder Flashback has for that replay;
+                   - destruction/run/Physics in zentix_effects: the physics library, as told above.
+                   What a strike changed far away is also handed to Voxy or Distant Horizons, if installed, which keep it in their own databases.
+  Files read       the same, the world's own files, and the Flashback recording the player has opened, wherever it lies
+  System           From Java's management interface, to hold the mod's own work back when the game is short of time or memory: how much memory a garbage
+                   collection left in use (nuclear/world/HeapWatch), the processor time of loading a chunk (work/ChunkLoadPace) and of the game's
+                   process (nuclear/world/RuinWorkers, client/ClientLodBatches), and how busy the computer is (RuinWorkers). While somebody
+                   records the game (next paragraph), also the processor time and the memory the server's thread used in a tick (base/inside/TickTrace).
+                   From Java itself: how much memory it has, the number of processor cores, and the names of the system and of its processor
+                   (os.name, os.arch: destruction/run/Physics, to take the right one of the five physics libraries).
+                   It reads no environment variables and no other Java property, and it has no hidden switches.
+  Java Flight Recorder   While somebody records the game with this tool of Java, as the game's own command /jfr does, what the mod does goes into
+                   that recording too: strikes, blasts, falls and fires, its sounds and their volumes, the state of the smoke, its work and the length of
+                   server ticks, how fast a player's connection takes chunks (base/api/Trace, base/inside/TickTrace). The mod starts no recording and keeps none.
+  Keyboard         The game's key settings and input events. One screen, client/screen/MapScreen, asks through the game's own InputConstants whether
+                   Enter or the keypad's Enter is down, only while the targeting map is open: holding one of them confirms a nuclear strike.
+  Graphics card    A few numbers are read back from the card: how far the place in the binoculars' sight is, how bright the land is under a nuclear
+                   flash, the colour of a shader pack's air, sums of the smoke. To draw no more than the
+                   card can, the mod also asks for its name, its free memory and the time its own work took there. No picture of the screen is kept, written or sent.
+  Threads          Daemon threads for smoke, falling pieces, fires, ruins, the map, far terrain and a replay's times; besides, the game's own background
+                   threads and Java's common pool.
 
 Hooks into the game (mixins)
   Listed in the *.mixins.json files of this jar and of the two libraries, each with its reason in its class: when chunks are saved, sent and built,
@@ -81,13 +89,19 @@ Hooks into other mods (mixins), applied only where that mod is installed
   Xaero's library  a guard against one crash when two threads ask for a block's colour
 
 Reflection
-  Other mods       optional ones without an open interface for what is needed, only when they are installed. It reads the state of
-                   Voxy, Flashback, Iris, Sound Physics Remastered and LambDynamicLights, hands Voxy the changed
-                   chunks for its far terrain, tells Sound Physics to leave the mod's own sounds alone, and tells
-                   Create Aeronautics which blocks of a balloon's envelope have fallen. Into a
-                   recording of Flashback it writes what that terrain was and the changed chunks near by; in the replay Voxy is given it back from
-                   the temporary files named above: the player's own database is just read. While a video is exported it asks Voxy to finish
-                   its far terrain before a frame is drawn, and Flashback to draw a few frames more before the first.
+  Other mods       only optional ones, only when they are installed, and every name is written out in the class:
+                   Voxy (client/VoxyIngest, client/VoxyHold, client/map/VoxyTerrain, client/map/VoxyCells, client/replay/VoxyWorld,
+                     client/replay/FinishedFrames, scene/view/VoxyDepth): its far terrain, depth and settings are read, and the chunks a strike
+                     changed are handed to it to store;
+                   Flashback (compat/FlashbackReplay): the position in the replay, its viewers and the file it plays; what the far terrain was and the
+                     changed chunks near by are written into a recording, and in the replay Voxy is given them back from the temporary files named
+                     above. While a video is exported Voxy is asked to finish its far terrain before a frame is drawn, and Flashback to draw a few
+                     frames more before the first;
+                   Sound Physics Remastered (scene/sound/SoundFilters, scene/sound/SoundPhysicsRates): its filter for a sound is read, and it is told to
+                     leave the mod's own sounds alone;
+                   LambDynamicLights (scene/view/DynamicLights): light carried by entities is read;
+                   Create Aeronautics (destruction/client/compat/Balloons): told which blocks of a balloon's envelope have fallen.
+                   Iris is called directly, without reflection.
   Private members  Voxy: the fields pipeline (read) and FREX (the mod's name is added to this set and taken out again), the methods
                    submitGeometryResult and submitChildChange (they give back the far meshes held until a blast wave reaches them).
                    Flashback: the fields processedSnapshot (read) and extraDummyFrames (written). Sound Physics Remastered: the field
@@ -97,5 +111,11 @@ Reflection
   Classes          whether a block, an entity or an explosion of any mod answers explosions or fire by code of its own, or has a
                    shape by code of its own (a look for the method, nothing is changed); whether another mod has written the game's own look along a line anew;
                    whether the mod's own hook into Sodium's built sections has taken hold; the class files of Sodium and Iris are read
-                   to see whether the hooks fit that version; classes of the mod itself, of its libraries and
-                   of fastutil, which comes with the game, loaded ahead of the first strike
+                   to see whether the hooks fit that version (base/api/Hooks); classes of the mod itself, of its libraries and of fastutil, which comes
+                   with the game, loaded ahead of the first strike (client/StrikeWarm, nuclear/world/FlashRehearsal)
+
+For the repository's own tests
+  Methods named ...ForTest, the fields of the three classes named Checks and a few others, told as such in their comments, are handles for the tests and measurements of the repository, which are not
+  in this file. No setting, command, packet, key or Java argument reaches them: in the game they stay as they are written.
+
+tools/release_checks.py in the source checks a built jar against this text before a release.

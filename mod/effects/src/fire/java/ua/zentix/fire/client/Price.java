@@ -6,10 +6,11 @@ import java.util.Locale;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL33;
 import org.slf4j.Logger;
+import ua.zentix.base.api.Checks;
 
-/** For measuring, {@code -Dzentix.flames.cost=true}: the card's time for the flow and for the picture of the flames, a line a second. */
+/** For measuring, {@link Checks#flamesCost}: the card's time for the flow and for the picture of the flames, a line a second. */
 final class Price {
-    static final boolean ON = Boolean.getBoolean("zentix.flames.cost");
+    static final boolean ON = Checks.flamesCost;
     private static final Logger LOG = LogUtils.getLogger();
 
     private final ArrayDeque<int[]> asked = new ArrayDeque<>();

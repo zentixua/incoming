@@ -44,7 +44,6 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - The world's own changes must not stale plans (a visible city would replan at once): `RuinPlan.normal` ignores daylight
   detector power; `RuinPlan.unburnt` accepts flash fire and burned flammables only in layer-reached chunks no player
   broke a block in (`PLAYER_BROKE`; `PlanCurrentTest`, `minedPlankMakesPlanStaleBeforeTheFlash`).
-  `-Dincoming.nukeDiag=true` logs stale-plan blocks and zone stalls ("DIAG").
 - Neighbours load only per `RuinPlan.neighbourRadius`: world-path positions ≤ 2 blocks from the edge or near Sable craft
   need radius 1; non-vanilla block entities (Create belts remove chains up to 20 blocks) radius 2. Trunks falling into a
   neighbour wait for its ruins.
@@ -73,7 +72,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - `Priority`: flash layers in the white > visible queued chunks > other queued ruins and in-memory preparation > disk plans and far LODs; a
   priority's limit includes higher ones, flash layers aside, and no far parsing (`parser`: read-ahead kept every far plan out); queued far tasks are promoted (`queuedFarTaskPromoted`).
 - `ruin_threads` 0 = cores − 3; active workers follow server tick time without mod lanes (`decide`); idle cores come
-  from our own `/proc/stat` and JVM CPU deltas, never the shared `getCpuLoad` (spark reads it too).
+  from JVM CPU deltas and the load average, never the shared `getCpuLoad` (spark reads it too).
 - Lifetime: config resizes the same executor; cancellation removes queued tasks and clears their callable at once; a
   running task counts until its run exits (not `Future.isDone`). `RuinInbox` keeps cancelled results charged until done
   and holds no world or preparation owner (`RuinWorkersTest`, `RuinInboxTest`, `nuke_lifecycle_*`).

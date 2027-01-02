@@ -57,7 +57,7 @@ final class LabBodies {
 
     /** In a box; in all, with what the account says has settled or gone. */
     private static double matter(MatterEngine e, double... box) {
-        double[] h = e.held(box.length == 0 ? null : box); double in = h[0] + h[1] + h[2] + h[4]; if (box.length > 0) return in;
+        double[] h = LabReads.held(e, box.length == 0 ? null : box); double in = h[0] + h[1] + h[2] + h[4]; if (box.length > 0) return in;
         e.listen(0); return in + e.settled[0] + e.settled[1] + e.dispersed(0) + e.dispersed(1);
     }
 
@@ -153,7 +153,7 @@ final class LabBodies {
         return bad;
     }
 
-    private static double all(MatterEngine e, double... box) { double[] h = e.held(box.length == 0 ? null : box); return h[2] + h[5]; }
+    private static double all(MatterEngine e, double... box) { double[] h = LabReads.held(e, box.length == 0 ? null : box); return h[2] + h[5]; }
 
     /** The first body of the game comes in the middle of a step, in a wind: the programs that know bodies must know the air of that step. Only true of the first scene of a run. */
     private static boolean first(File out) throws Exception {
