@@ -31,7 +31,6 @@ What a charge gives (the first ten rows, and water) is computed by the explosion
 | Charge heat | 1.3 MJ/kg TNT left in the air, over 0.02·W^⅓ s (est.) | Church 1969 |
 | Charge soot | free carbon × 0.03 × 10⁴ m²/kg | EPA/600/R-98/103 |
 | Charge gas | the volume its heat makes, B/g, and 0.7 m³/kg of products (est.) | constant-pressure heating |
-| Gas out of an opening | what the law of air says goes through it: kilograms, heat over the air's, soot × 10⁴, dust × 107 m²/kg, mass × speed as push along its way, in the open before the hole; what goes in gives its push alone. A charge whose gas is told of so gives only the rest (`GasShown` of the scene, `LandBlast.Place.stays`) | the engine's account |
 | Stirring | 0.1 of 2000 m/s of the products' mass, outward (est.) | only its uneven part survives the pressure |
 | Tank fuel | ¾ burns in a ball of 5.8·M^⅓ m over 0.45·M^⅓ s, what is left falling as (1 − t/T)³ (est.: burnt at its surface), 0.3 radiated; flight momentum along the ground kept | CCPS 1994 through `FuelBall` |
 | Fuel soot | pool-fire yield 0.04 × 0.1 (est.) | held to footage: grey-brown clouds, albedo about 0.6 with the crater's dust |

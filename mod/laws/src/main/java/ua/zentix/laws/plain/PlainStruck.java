@@ -59,7 +59,6 @@ public final class PlainStruck implements Struck {
                 return press.isEmpty();
             }
             @Override public List<Gone> gone() { return List.copyOf(went); }
-            @Override public List<Out> out() { return List.of(); }
             @Override public double rests() { return last; }
         };
     }
