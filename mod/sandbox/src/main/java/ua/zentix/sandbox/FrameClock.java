@@ -27,6 +27,16 @@ public final class FrameClock {
         }
     }
 
+    /**
+     * Since when the game's time is counted at the next frame, for a game that goes no more than a tick a frame: of a longer frame the tick is left, a shorter one goes by the
+     * clock. A whole tick given to every frame came on top of what the frame limit then waits: beside a take of sound, which is real time, the world ran up to twice as fast.
+     *
+     * @param began when this frame began, ms
+     * @param now   when it is drawn
+     * @param tick  ms of a tick
+     */
+    static long held(long began, long now, long tick) { return Math.max(began, now - tick); }
+
     private static DeltaTracker.Timer timer() {
         return (DeltaTracker.Timer) Minecraft.getInstance().getTimer();
     }

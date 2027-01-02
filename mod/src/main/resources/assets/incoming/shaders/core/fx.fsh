@@ -27,6 +27,9 @@ uniform sampler3D TubeNoise;
 uniform vec3 TubeSun;
 uniform vec3 TubeSunC;
 uniform vec3 TubeSkyC;
+// of the daylight on white smoke, the share the picture round it shows, and what smoke has none of it and all (march.csh, WHITE and PALE)
+uniform vec3 TubeWhite;
+const vec2 TUBE_PALE = vec2(0.55, 0.93);
 // the light map under the open sky, linear
 uniform vec3 TubeOpen;
 // the most light of a great burst with the flash off (Detonated.wide), 0: no end
@@ -164,7 +167,8 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, bool coverOnly, out float at)
     tubeBalls(way * at, (place - axis * run) / sigma, mix(tubeAt.w, tubeOn.w, q) * 0.39894228 / sigma, axis, smoothstep(16.0, 48.0, 2.355 * wide), folds / max(cover, 1e-5), fire, burst);
     vec3 glow = tubeGlow + max(pow(pow(lamps, vec3(0.4545455)) + fire / max(1.0, dot(fire, LUMA)), vec3(2.2)) - lamps, vec3(0.0)) + burst;
     vec3 soft = tubeAlbedo / (1.25 - 0.25 * tubeAlbedo), below = TubeSunC * max(TubeSun.y, 0.0) / 1.6 + TubeSkyC;
-    vec3 light = tubeSky * (tubeAlbedo / max(gives, 1e-3) * 1.7 * TubeSunC * sum.x + soft * 1.35 * (TubeSkyC * sum.y + below * (vec3(0.20, 0.19, 0.14) * sum.z
+    vec3 white = mix(vec3(1.0), TubeWhite, smoothstep(TUBE_PALE.x, TUBE_PALE.y, tubeAlbedo.g));
+    vec3 light = tubeSky * white * (tubeAlbedo / max(gives, 1e-3) * 1.7 * TubeSunC * sum.x + soft * 1.35 * (TubeSkyC * sum.y + below * (vec3(0.20, 0.19, 0.14) * sum.z
             + vec3(0.030, 0.024, 0.017) * cover))) + soft * glow * cover;
     return vec4(tubeShown(light * tubeVeil.a + tubeVeil.rgb * cover, cover), cover);
 }

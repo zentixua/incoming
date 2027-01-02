@@ -588,7 +588,7 @@ final class IncomingPart implements SandboxPart {
             }
             if (projectile == null || !projectile.predict(FlightTracks.now() - 1, at)) return;
             firstSeen = new Vec3(at[0], at[1], at[2]);
-            Incoming.LOG.info("SANDBOX projectile seen at {}", xyz(firstSeen));
+            Incoming.LOG.info("SANDBOX projectile seen at {} tick {}", xyz(firstSeen), box.tick());
         }
         if (!projectile.predict(FlightTracks.now() - 1, at)) return;
         Vec3 pos = new Vec3(at[0], at[1], at[2]);

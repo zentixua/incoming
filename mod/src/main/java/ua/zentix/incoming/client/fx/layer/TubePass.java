@@ -99,10 +99,12 @@ final class TubePass {
         s.safeGetUniform("TubeSun").set(at[0] / l, at[1] / l, 0f);
         s.safeGetUniform("TubeSunC").set(sun[0], sun[1], sun[2]);
         s.safeGetUniform("TubeSkyC").set(sky[0], sky[1], sky[2]);
+        float[] thick = fog.thick(view.world()), white = thick[1] > 0 ? null : WorldLight.packWhite(level, view.partial(), at[1], at[2]);
+        s.safeGetUniform("TubeWhite").set(white == null ? 1 : white[0], white == null ? 1 : white[1], white == null ? 1 : white[2]);
         Vector3f map = WorldLight.lightmap(Minecraft.getInstance().gameRenderer.lightTexture(), new Vector3f());
         s.safeGetUniform("TubeOpen").set((float) Math.pow(Math.max(map.x, 0), 2.2) * at[3], (float) Math.pow(Math.max(map.y, 0), 2.2) * at[3], (float) Math.pow(Math.max(map.z, 0), 2.2) * at[3]);
         s.safeGetUniform("FxPixel").set((float) view.pixel());
-        float[] a = {(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}; float pack = ua.zentix.scene.light.PackAir.thicken(view.camera().y, a); float[] near = near(sun, sky, a, haze), thick = fog.thick(view.world());
+        float[] a = {(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}; float pack = ua.zentix.scene.light.PackAir.thicken(view.camera().y, a); float[] near = near(sun, sky, a, haze);
         for (int c = 0; c < 3; c++) near[c] += (haze[c] - near[c]) * pack;
         s.safeGetUniform("TubeAir").set(a[0], a[1], a[2], a[3]);
         s.safeGetUniform("TubeHaze").set(haze[0], haze[1], haze[2], 0f);

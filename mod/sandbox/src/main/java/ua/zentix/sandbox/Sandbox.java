@@ -375,11 +375,11 @@ public final class Sandbox {
         catch (IllegalAccessException e) { throw new IllegalStateException(e); }
     }
 
-    /** A frame of a part that takes every step moves the game by a tick, however long it took to draw. */
+    /** A frame of a part that takes every step moves the game by a tick at most, however long it took to draw. */
     private void lockstep(Minecraft mc) {
         if (filming || parts.stream().noneMatch(SandboxPart::everyStep)) return;
         org.lwjgl.opengl.GL11.glFinish();
-        try { LAST_MS.setLong(mc.getTimer(), net.minecraft.Util.getMillis() - (long) mc.level.tickRateManager().millisecondsPerTick()); }
+        try { LAST_MS.setLong(mc.getTimer(), FrameClock.held(LAST_MS.getLong(mc.getTimer()), net.minecraft.Util.getMillis(), (long) mc.level.tickRateManager().millisecondsPerTick())); }
         catch (IllegalAccessException e) { throw new IllegalStateException(e); }
     }
 
@@ -772,7 +772,8 @@ public final class Sandbox {
                     armed.film = new Film(out.resolve("clip.mp4"), c.number(1));
                     pace(20);
                     quiet(false);
-                    sizing = 0;
+                    if (c.args().size() > 4) afterRestore("ok armed " + out);       // at the window's own size
+                    else sizing = 0;
                     return;
                 }
                 armed = new Capture(c.args().getFirst(), Words.times(c), c.number(2, 0), out);

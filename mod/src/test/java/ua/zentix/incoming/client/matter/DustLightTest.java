@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Far dust and the land beside it stand in one light of the ball. */
@@ -86,6 +87,16 @@ class DustLightTest {
         for (var g : java.util.List.of(ua.zentix.incoming.client.matter.source.Ground.SOIL, ua.zentix.incoming.client.matter.source.Ground.TURF)) assertTrue((g.dust.red() + g.dust.blue()) / 2 <= from, g + " keeps its light");
         assertTrue(.93 >= to, "drops have all of it (look.csh)");
         assertTrue(march.contains("* mix(vec3(1), WHITE, pale) + ms * gl;") && march.contains("pale *= (1. - vast_) * (1. - min(max(laid, wave_), 1.));"));
+    }
+
+    /** Thin smoke beside it is lit by the same law ({@code tools/tube_gl.py} draws it): a trail was bluish white before an orange evening where the thick smoke it came out of was orange. */
+    @Test
+    void thinSmokeTakesThePacksWhiteAsThickSmokeDoes() throws IOException {
+        String march = Files.readString(Path.of("matter/src/main/resources/assets/matter/shaders/march.csh")), tubes = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/core/fx.fsh"));
+        var thick = java.util.regex.Pattern.compile("\\bPALE = vec2\\((\\.\\d+), (\\.\\d+)\\)").matcher(march); var thin = java.util.regex.Pattern.compile("TUBE_PALE = vec2\\(0(\\.\\d+), 0(\\.\\d+)\\)").matcher(tubes);
+        assertTrue(thick.find() && thin.find()); assertEquals(thick.group(1), thin.group(1)); assertEquals(thick.group(2), thin.group(2));
+        assertTrue(tubes.contains("mix(vec3(1.0), TubeWhite, smoothstep(TUBE_PALE.x, TUBE_PALE.y, tubeAlbedo.g))") && tubes.contains("tubeSky * white * ("));
+        assertTrue(Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/fx/layer/TubePass.java")).contains("WorldLight.packWhite("), "told by the one law of the scene's light");
     }
 
     private static double number(String shader, String name) {
