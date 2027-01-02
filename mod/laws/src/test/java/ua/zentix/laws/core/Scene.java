@@ -1,6 +1,11 @@
 package ua.zentix.laws.core;
 
 
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Stuff;
+import ua.zentix.laws.seam.Building;
+import ua.zentix.laws.seam.Solvers;
+
 import java.util.*;
 
 import static ua.zentix.laws.plain.PlainFacts.*;
@@ -28,6 +33,24 @@ final class Scene {
     static Laws outside() { return new ua.zentix.laws.run.Run(ua.zentix.destruction.law.Doors.with(new ua.zentix.laws.plain.PlainFacts()), 0, HIGH, KNOWN, true); }
     /** All runs share it: they ask the same hundreds of times, and what is taken again is held against all it hangs on. {@code -Danew=true}: each works for itself. */
     static final ua.zentix.laws.run.Answers KNOWN = new ua.zentix.laws.run.Answers();
+
+    /**
+     * The same laws for many runs of this one scene, told at once that over its highest block there is nothing: what falls here falls straight down. A charge beside a walk 200 long has the law look down 405 x 405 columns from 200 up, 33 million places:
+     * two seconds of a run's three and a half, and an answer that hangs on so many is too large to be kept. Each column is still asked for what lies lower, so the same land is waited for; what comes out is held against {@link #laws()}.
+     */
+    Laws low() {
+        int high = Math.max(blocks.keySet().stream().mapToInt(At::y).max().orElse(0), changes.stream().mapToInt(c -> At.y(c.at)).max().orElse(0));
+        Solvers s = ua.zentix.destruction.law.Doors.with(new ua.zentix.laws.plain.PlainFacts());
+        return new ua.zentix.laws.run.Run(s.struck((b, gone, came) -> s.struck().begin(new Building(new Under(b.found(), high), b.x(), b.y(), b.z(), b.now()), gone, came)), 0, HIGH, known);
+    }
+    private final ua.zentix.laws.run.Answers known = new ua.zentix.laws.run.Answers();
+    /** Counted from a building's lowest block, which is never under nought: what is over {@code high} here is so in the world too. */
+    private record Under(Cells of, int high) implements Cells {
+        @Override public Stuff at(int x, int y, int z) { return y > high ? Stuff.AIR : of.at(x, y, z); }
+        @Override public double strain(int x, int y, int z) { return of.strain(x, y, z); }
+        @Override public boolean loosened(int x, int y, int z) { return of.loosened(x, y, z); }
+        @Override public boolean gone(int x, int y, int z) { return of.gone(x, y, z); }
+    }
 
     Scene(String name) { this.name = name; }
 
@@ -130,7 +153,7 @@ final class Scene {
         Scene s = new Scene(name);
         s.dx = dx; s.dz = dz;
         boolean all = name.equals("street");
-        if (all) s.land(-124, -194, 323, 153); else if (name.startsWith("walk")) s.land(-176, -176, 415, 191); else if (name.equals("rim")) s.land(-124, -180, 60, -20); else if (name.equals("fire")) s.land(0, -14, 130, 120); else if (name.equals("thrown")) s.land(30, -4, 180, 153); else if (name.equals("after")) s.land(-64, -64, 79, 79); else if (name.equals("claim")) s.land(86, -148, 223, -12); else s.land(-34, -140, 111, -1);
+        if (all) s.land(-124, -194, 323, 153); else if (name.startsWith("walk")) s.land(-56, -56, 281, 72); else if (name.equals("rim")) s.land(-124, -180, 60, -20); else if (name.equals("fire")) s.land(0, -14, 130, 120); else if (name.equals("thrown")) s.land(30, -4, 180, 153); else if (name.equals("after")) s.land(-64, -64, 79, 79); else if (name.equals("claim")) s.land(86, -148, 223, -12); else s.land(-34, -140, 111, -1);
         if (all || name.equals("walk")) s.walk(8, false);
         if (all || name.equals("walk late")) s.walk(all ? -36 : 8, true);
         if (all || name.equals("rim")) s.rim();
