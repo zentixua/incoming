@@ -201,8 +201,8 @@ public final class Blown {
         // comes. So no rule says what is "inside", nor what is land and what is building, and where nothing shuts the gas in the difference is nothing by itself. Past NEAR it is not worked, for so far off nothing of a house breaks, gas or no gas (Far)
         double far = Math.sqrt(sq(c[0], lo[0], hi[0]) + sq(c[2], lo[1], hi[2]) + sq(c[1], 0, hi[1])), cube = Math.cbrt(kg);
         double[] room = dry || with != null ? null : room(floor);
-        adds = adds(far / cube * Math.cbrt(room == null ? 1 : Math.max(1e-3, room[0])));
-        boolean roof = !dry && adds > 0 && far <= NEAR * cube && (room == null || room[1] > .5 || !holds(Math.min(1e4, SURE / room[0])));
+        adds = houses(s).adds(c[0], c[1], c[2], kg, room == null ? 1 : room[0]);
+        boolean roof = !dry && most(adds) > 0 && far <= NEAR * cube && (room == null || room[1] > .5 || !holds(Math.min(1e4, SURE / room[0])));
         house = new int[][]{{lo[0], base(), lo[1]}, {hi[0] + 1, hi[1] + 1, hi[2] + 1}};
         int edge = 3 + (int) Math.ceil((with == null ? EDGE : 1) * cube);
         int[] box = {Math.min(lo[0], c[0] - 1) - edge, lie.floor(Math.min(lo[0], c[0] - 1) - edge, Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge, Math.max(hi[2], c[2] + 1) + edge, edge), Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge + 1, Math.max(hi[1], c[1] + 1) + edge + 1, Math.max(hi[2], c[2] + 1) + edge + 1};
@@ -348,7 +348,7 @@ public final class Blown {
         double mid = now + h / 2, most = 0;
         if (air == null || rests) Arrays.fill(press, 0, looks, 0); else air.over(looks, place, press);
         if (plain != null && !rests) plain.takes(looks, list, press);
-        if (adds < 1 && !rests) for (int q = 0; q < looks; q++) press[q] *= adds;
+        if (adds != null && !rests) for (int q = 0; q < looks; q++) press[q] *= adds[list[q] / 6];
         wholes(looks, press);
         double[] gas = tap == null ? null : Arrays.copyOf(press, looks);
         if (mid < passed) for (int q = 0; q < looks; q++) {
@@ -906,7 +906,51 @@ public final class Blown {
      * 1250 kg at 32 m it took 145 blocks of boards, the measured front alone 98, the wave alone 112. In half of its reach the gas itself comes to the house and counts whole (est.), at its end nothing of it does, and there the wave takes over.
      */
     static double adds(double sizes) { return Math.clamp(2 - 2 * sizes / LINK, 0, 1); }
-    private double adds = 1;
+    /** By block. */
+    private double[] adds;
+    static double most(double[] v) { double m = 0; for (double d : v) m = Math.max(m, d); return m; }
+    /** Which house each block is of: what touches, and what stands within another's walls is that one's. So each is asked by its own way to the charge, whoever is asked along with it. */
+    record Houses(int[] of, List<int[]> box) {
+        /** Of each block, by the nearest place of its house; {@code open}: how much of the room its gas asks for the charge has. */
+        double[] adds(int x, int y, int z, double kg, double open) {
+            double[] by = new double[box.size()], v = new double[of.length];
+            for (int h = 0; h < by.length; h++) { int[] b = box.get(h); by[h] = Blown.adds(Math.sqrt(sq(x, b[0], b[3]) + sq(z, b[2], b[5]) + sq(y, b[1], b[4])) * Math.cbrt(Math.max(1e-3, open) / kg)); }
+            for (int i = 0; i < v.length; i++) v[i] = of[i] < 0 ? 0 : by[of[i]];
+            return v;
+        }
+    }
+    static Houses houses(Stand s) {
+        int[] of = new int[s.n], q = new int[s.n];
+        Arrays.fill(of, -1);
+        List<int[]> box = new ArrayList<>();
+        for (int i = 0; i < s.n; i++) if (of[i] < 0 && !s.ground[i]) {
+            int t = 1;
+            int[] b = {s.x[i], s.y[i], s.z[i], s.x[i], s.y[i], s.z[i]};
+            q[0] = i; of[i] = box.size();
+            for (int k = 0; k < t; k++) {
+                int a = q[k];
+                b[0] = Math.min(b[0], s.x[a]); b[1] = Math.min(b[1], s.y[a]); b[2] = Math.min(b[2], s.z[a]); b[3] = Math.max(b[3], s.x[a]); b[4] = Math.max(b[4], s.y[a]); b[5] = Math.max(b[5], s.z[a]);
+                for (int o = 0; o < 27; o++) { int j = s.at(s.x[a] + o / 9 - 1, s.y[a] + o / 3 % 3 - 1, s.z[a] + o % 3 - 1); if (j >= 0 && of[j] < 0 && !s.ground[j]) { of[j] = of[i]; q[t++] = j; } }
+            }
+            // down to the land under it: the charge lies there as often as in it
+            b[1] = Math.min(b[1], 0);
+            box.add(b);
+        }
+        int[] as = new int[box.size()];
+        for (int h = 0; h < as.length; h++) as[h] = h;
+        for (boolean on = true; on; ) {
+            on = false;
+            for (int g = 0; g < as.length; g++) if (as[g] == g) for (int h = g + 1; h < as.length; h++) if (as[h] == h) {
+                int[] a = box.get(g), b = box.get(h);
+                if (a[0] > b[3] || b[0] > a[3] || a[1] > b[4] || b[1] > a[4] || a[2] > b[5] || b[2] > a[5]) continue;
+                for (int k = 0; k < 6; k++) a[k] = k < 3 ? Math.min(a[k], b[k]) : Math.max(a[k], b[k]);
+                for (int k = 0; k < as.length; k++) if (as[k] == h) as[k] = g;
+                on = true;
+            }
+        }
+        for (int i = 0; i < of.length; i++) if (of[i] >= 0) of[i] = as[of[i]];
+        return new Houses(of, box);
+    }
 
     /**
      * When each block goes: what the push took at its own moment, and what falls when its own last hold has gone. Which blocks fall is settled once, by all that is lost; when is asked afterwards, of the building as it stood at some of the
