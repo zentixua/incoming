@@ -21,9 +21,7 @@ final class Many {
     /** One charge: its block, kg, when it goes off, s, and the listed blocks it has cut by touch or flown through: they are gone at that moment, before its front. */
     public record Charge(int x, int y, int z, double kg, double at, List<At> cut) { public Charge(int x, int y, int z, double kg, double at) { this(x, y, z, kg, at, List.of()); } }
     static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-    static final double HEAT = Blown.HEAT, CALM = Double.parseDouble(System.getProperty("calm", "" + Blown.CALM)), LOW = Blown.LOW, BURNS = Blown.BURNS, LONG = 4, RINGS = 2e-3, REST = .2;
-    /** The damping of a swing is reckoned by the time since the last charge. */
-    private static double rings(double since) { return Blown.SWING * Math.clamp(since * Blown.SHARE, Blown.FIRST, RINGS); }
+    static final double HEAT = Blown.HEAT, CALM = Double.parseDouble(System.getProperty("calm", "" + Blown.CALM)), LOW = Blown.LOW, BURNS = Blown.BURNS, LONG = 4, REST = .2;
     /** From rest a quarter of a metre down: by the same quarter a wall is out of its hole. */
     static final double DROPS = Math.sqrt(2 * .25 / 9.81);
     /** What burns on after the burst, J/kg; the trial against the gas equations has none. */
@@ -208,7 +206,10 @@ final class Many {
             int[] a = span(c), q = {a[0], Math.min(a[1], c.y), a[2]}, e = {a[3] + 1, a[4] + 1, a[5] + 1};
             if (from == null) { from = q; to = e; } else for (int k = 0; k < 3; k++) { from[k] = Math.min(from[k], q[k]); to[k] = Math.max(to[k], e[k]); }
         }
-        hand = Math.max(BURNS, Blown.HAND * longest() / Air.SOUND);
+        // from when the last of those that go off now has come to its houses
+        double comes = 0;
+        for (Charge c : g) { int[] a = span(c); comes = Math.max(comes, new Way(OneFront.Wave.tnt(c.kg)).to(Math.sqrt(sq(c.x, a[0], a[3]) + sq(c.z, a[2], a[5]) + sq(c.y, 0, a[4])))); }
+        hand = comes + Math.max(Blown.SOON, Blown.HAND * longest() / Air.SOUND);
         if (air != null) air.fine();
         if (air == null || !Arrays.equals(b, box)) {
             Air was = air;
@@ -406,7 +407,7 @@ final class Many {
         public void on(double since, double h) {
             if (r == null || gone.isEmpty()) return;
             burn(r, fuels, h);
-            r.tau = rings(since);
+            r.tau = Blown.swing(since);
             r.on(h);
             if (now + h < till) return;
             double most = 0;
@@ -730,7 +731,7 @@ final class Many {
                 if (of.length > 1) log.add(new double[]{now, since, h});
                 long t1 = System.nanoTime(); TIME[0].add(t1 - t0);
                 given += burn(air, fuels, h);
-                air.tau = rings(since);
+                air.tau = Blown.swing(since);
                 if (since >= hand / fine) { air.settles(this.from, this.to); if (COARSE) bare.settles(this.from, this.to); }
                 air.on(h);
                 TIME[1].add(System.nanoTime() - t1);

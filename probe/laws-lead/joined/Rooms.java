@@ -38,13 +38,13 @@ final class Rooms {
     private int[] la, lb, lk;
     private double[] face, fill, len, loss, back, rise, u, old, move, far, cos, moved, flux, of1, of2, g1, g2, g3, g4, g5, g6;
     private double[][] where;
-    private final double[] middle;
+    private final double[][] middle;
     private double before, gone;
     private final BitSet dirty = new BitSet();
     long steps;
 
     /** {@code house}: its lowest and past its highest corner, in the numbers of the box; the large cells begin at its walls. */
-    Rooms(Air a, double[] middle, double before, int[] house) {
+    Rooms(Air a, double[][] middle, double before, int[] house) {
         air = a; by = new int[]{a.nz, a.n, 1}; size = new int[]{a.nx, a.ny, a.nz};
         this.middle = middle; this.before = before;
         for (int k = 0; k < 3; k++) cuts(k, size[k] - 2, Math.clamp(house[k], 1, size[k] - 1), Math.clamp(house[k + 3], 1, size[k] - 1));
@@ -166,6 +166,19 @@ final class Rooms {
         for (int l = 0; l < links; l++) if (face[l] > 0 && (la[l] == 0 || lb[l] == 0)) { if (rims == rimmed.length) rimmed = Arrays.copyOf(rimmed, 2 * rims); rimmed[rims++] = l; }
         dirty.clear();
     }
+    double before() { return before; }
+    /** All that the rooms have goes back to their blocks; {@code to}: what the air beyond the rim answers, by faces. @return J that went out meanwhile */
+    double back(float[][] to) {
+        if (!dirty.isEmpty()) makes();
+        for (int k = 0; k < 3; k++) for (int i = 0; i < at[k].length; i++) { ends(k, i); to[k][i] = answer[k][i]; }
+        for (int i = 0; i < of.length; i++) {
+            int r = of[i];
+            if (r == 0) continue;
+            ce[i] = (float) (e[r] * one[r]); cm[i] = (float) (mass[r] * one[r]); cs[i] = (float) (sum[r] * one[r]);
+            for (int k = 0; k < 3; k++) if (of[i + by[k]] == r) v[k][i] = (float) (flow[k][r] / across[k][r]);
+        }
+        return gone;
+    }
     private void ends(int k, int i) {
         int l = at[k][i];
         if (l < 0) return;
@@ -216,7 +229,7 @@ final class Rooms {
         back[l] = Math.max(0, 1 - sb * sb - 2 * sa * (1 - sa));
         rise[l] = k == 1 && a > 0 && b > 0 ? mid[1][b] - mid[1][a] : 0;
         of1[l] = a == 0 ? 0 : b == 0 ? 1 : .5; of2[l] = b == 0 ? 0 : a == 0 ? 1 : .5;
-        if (a == 0 || b == 0) { double x = where[0][l] - middle[0], y = where[1][l] - middle[1], z = where[2][l] - middle[2], r = Math.max(1, Math.sqrt(x * x + z * z + y * y)); far[l] = r; cos[l] = Math.max(.2, Math.abs(k == 0 ? x : k == 1 ? y : z) / r); }
+        if (a == 0 || b == 0) { double[] q = Air.beyond(middle, where[0][l], where[1][l], where[2][l], k); far[l] = q[0]; cos[l] = q[1]; }
         double m = move[l] = grain(.5 * (.5 * ((a == 0 ? RHO0 : mass[a] * one[a]) + (b == 0 ? RHO0 : mass[b] * one[b]))) * len[l] * face[l] * u[l] * u[l], JOULE / 2);
         e[a] = Math.max(e[a] - of1[l] * m, -.95 * E0 * vol[a]); e[b] = Math.max(e[b] - of2[l] * m, -.95 * E0 * vol[b]);
     }
