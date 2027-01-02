@@ -1,0 +1,49 @@
+push from the later charge's moment on until .005 .01 .02 .05 .1 s, Pa s: the law / the equations at 0.25 m, their fronts by the curve
+ 0 control: one in a room, 3 m              0.00 s     84/111        93/72         50/73         78/94        230/209   
+ 1 control: one in a room, 8 m              0.00 s      0/0           0/0          46/47        143/149       180/243   
+ 2 two in one room, 3 and 8 m               0.00 s     84/111        93/72         83/122       210/228       389/432   
+ 3 two in one room, both aslant             0.00 s      0/0          98/111        99/172  !    155/131       438/436   
+ 4 5 kg at 8 m and 1 kg at 3 m              0.00 s     84/112        93/72        214/259       694/906      1178/1383  
+ 5 two in one room, 3 and 8 m               0.10 s    -11/43   !     13/56   !     63/64        243/308       374/446   
+ 6 two in one room, both aslant             0.10 s      5/6          74/59         60/89        182/183       404/408   
+ 7 5 kg at 8 m and 1 kg at 3 m              0.10 s    203/340  !    354/463       491/374       653/644      1393/1346  
+ 8 two in one room, 3 and 8 m               0.30 s     -2/10         -2/18         51/114  !    212/286       354/436   
+ 9 two in one room, both aslant             0.30 s     17/1          90/52   !     64/61        169/130       396/363   
+10 5 kg at 8 m and 1 kg at 3 m              0.30 s    153/200       240/294       377/363       576/609      1317/1229  
+11 control: one in the near of two rooms    0.00 s     84/111       100/108       207/266       426/420       488/487   
+12 two rooms and a door, one in each        0.00 s     84/111       100/108       207/266       568/590       884/846   
+13 two rooms and a door, one in each        0.10 s     -2/7          -7/15         12/28        124/153       124/158   
+14 two rooms and a door, one in each        0.30 s      1/6           6/10         17/18        221/259       647/541   
+15 control: one at one side of a wall, 3 m  0.00 s    159/144       106/87        231/230       456/391       301/278   
+16 equal at two sides of a wall, 3 m        0.00 s      0/0           0/0           0/0           0/0           0/0     
+17 4 kg and 1 kg at two sides of a wall     0.00 s    254/333       459/535       765/786      1405/1525     1503/1851  
+18 4 kg and 1 kg at two sides of a wall     0.10 s   -257/-150 !   -294/-95  !   -567/-254 !  -1150/-502 !   -943/-376 !
+19 control: one in a room with a door       0.00 s     84/111       100/108       207/266       419/407       272/226   
+20 control: one outside, the wall's outside 0.00 s    214/253       142/161        43/16         22/-9   !     23/1     
+21 one in, one out: the inner side          0.00 s     84/112        83/108       153/266  !    400/407       271/229   
+22 one in, one out: inner less outer        0.00 s   -130/-141      -52/-53        95/250  !    378/416       245/225   
+23 one in, one out: the inner side          0.10 s    -42/-24      -108/-51  !   -208/-82  !   -341/-143 !   -263/-14  !
+24 one in, one out: inner less outer        0.10 s   -255/-276     -249/-210     -250/-94  !   -359/-125 !   -284/-7   !
+25 control: one in a room, 3 m, later       0.10 s    -14/42   !      7/56   !      0/11        100/162  !    189/214   
+26 control: one in a room, aslant, later    0.10 s      3/6           7/-6          9/10        101/128       178/207   
+27 control: 5 kg in a room, 8 m, later      0.10 s    137/225  !    278/395       481/297  !    594/517      1192/1118  
+28 control: one in the near of two rooms, later 0.10 s     -2/7          -5/15         12/27        -21/-26      -305/-246  
+29 control: one in a room, 3 m, later       0.30 s     -3/10         -3/18          9/63   !     67/123  !    174/188   
+30 control: one in a room, aslant, later    0.30 s     19/1          28/-12  !     20/-21  !     87/72        175/150   
+31 control: 5 kg in a room, 8 m, later      0.30 s     80/87        162/225       324/299       499/496      1142/1009  
+32 control: one in the near of two rooms, later 0.30 s      1/6           5/10         16/18         68/89        267/183   
+33 control: 4 kg at one side of a wall, later 0.10 s    -93/-6   !   -182/-9   !   -341/-24  !   -697/-110 !   -657/-97  !
+34 control: one in a room with a door, later 0.10 s    -43/-24       -89/-51  !   -156/-82  !   -338/-142 !   -280/-18  !
+what the later charge adds to the first alone:
+   two in one room, 3 and 8 m               0.10 s      2/0           6/-0         63/53        143/147       185/232   
+   two in one room, 3 and 8 m               0.30 s      1/0           1/0          42/52        145/163       181/248   
+   two in one room, both aslant             0.10 s      1/-0         68/65         50/80         80/55        227/201   
+   two in one room, both aslant             0.30 s     -1/-0         62/64         44/81   !     82/58        222/212   
+   5 kg at 8 m and 1 kg at 3 m              0.10 s     65/115  !     76/67         10/77   !     59/127  !    201/228   
+   5 kg at 8 m and 1 kg at 3 m              0.30 s     73/113  !     77/68         53/64         77/112       175/220   
+   two rooms and a door, one in each        0.10 s      1/-0         -2/-0          0/0         146/179       428/404   
+   two rooms and a door, one in each        0.30 s      0/0           1/-0          1/0         152/170       380/358   
+   4 kg and 1 kg at two sides of a wall     0.10 s   -164/-144     -113/-86      -226/-230     -453/-391     -286/-279  
+   one in, one out: the inner side          0.10 s      1/-0        -19/-0        -52/-0   !     -2/-0         17/4     
+   within the same: 44 of 50
+within 1.5 times or 30 Pa s: one charge 61 of 80, several at once 37 of 40, one after another 38 of 55

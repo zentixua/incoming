@@ -1,0 +1,7 @@
+  7686 blocks, 15 charges at once: 2897 lost
+  7686 blocks, 15 charges over a second: 1261 lost
+  7686 blocks, 15 charges at once: 1783 lost
+  7686 blocks, 15 charges over a second: 2264 lost
+  7686 blocks, 15 charges at once: 2245 lost
+  7686 blocks, 15 charges over a second: 2319 lost
+villages listed otherwise, by 1 and 3 workers: 0 of 12 differ in any block or moment; moved: 0 of 6
