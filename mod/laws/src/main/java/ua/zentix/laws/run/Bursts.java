@@ -1,6 +1,7 @@
 package ua.zentix.laws.run;
 
 import ua.zentix.destruction.law.Stuff;
+import ua.zentix.destruction.law.Under;
 import ua.zentix.laws.core.*;
 import ua.zentix.laws.run.Mails.*;
 import ua.zentix.laws.seam.Front;
@@ -18,7 +19,8 @@ final class Bursts {
 
     /** One burst of this tick: what it may reach, and its front among what the guards keep. */
     private final class One {
-        final Burst b;
+        /** As it was said, and where and how strong it works in the air. */
+        final Burst said, b;
         final Front.Curve curve;
         final int reach;
         final Set<Long> chunks = new TreeSet<>(), reads = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
@@ -27,7 +29,8 @@ final class Bursts {
         /** Sand lies in it: what slides goes farther than the front. */
         boolean sand;
         Front.Field front;
-        One(Burst b) {
+        One(Burst said, Burst b) {
+            this.said = said;
             this.b = b;
             curve = by.curve(b);
             reach = by.reach(b) + 1;
@@ -87,14 +90,16 @@ final class Bursts {
     /** All that go off in this tick: each finds the land as it stood before any of them. */
     void goOff(List<Burst> l) {
         if (l.isEmpty()) return;
-        List<One> all = l.stream().map(One::new).toList();
+        List<One> all = new ArrayList<>();
+        for (Burst b : l) { Burst air = surfaces(b); if (air != null) all.add(new One(b, air)); else if (by.outside) s.foot(b, List.of(At.chunk(b.at()))); }
+        if (all.isEmpty()) return;
         Set<Long> chunks = new TreeSet<>();
         for (One o : all) chunks.addAll(o.reads);
         s.read(chunks);
         Map<Long, List<Long>> known = new HashMap<>();
         for (One o : all) o.finds(known);
         // what it does it does to these buildings; what comes loose is flown by others, and where it lands they say
-        if (by.outside) for (One o : all) if (!o.sand) { Set<Long> f = new TreeSet<>(o.chunks); for (List<Long> u : o.buildings) f.addAll(tree(u) ? round(whole(u)) : whole(u)); s.foot(o.b, f); }
+        if (by.outside) for (One o : all) if (!o.sand) { Set<Long> f = new TreeSet<>(o.chunks); for (List<Long> u : o.buildings) f.addAll(tree(u) ? round(whole(u)) : whole(u)); s.foot(o.said, f); }
         fronts(all);
         for (One o : all) {
             Burst b = o.b;
@@ -112,6 +117,17 @@ final class Bursts {
             if (b.given() && by.facts.substance(b.substance()).get("density") > 0) s.move(b.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(b.kg() * 1e6));
             s.move(b.deed(), b.given() ? Holder.GIVEN : Holder.FUEL, Holder.SKY, Holder.J, Math.round(by.joules(b) * 100));
         }
+    }
+
+    /** In water nothing breaks: that takes the blast, but for what comes out of its surface and works in the air over it ({@link Under#surfaces}). Null: nothing does. */
+    private Burst surfaces(Burst b) {
+        int x = At.x(b.at()), y = At.y(b.at()), z = At.z(b.at());
+        if (!Under.water(by.stands(s, b.at()))) return b;
+        double deep = Under.water((p, q, r) -> by.stands(s, At.of(p, q, r)), x + .5, y + .5, z + .5), kg = b.kg() * Under.surfaces(Run.tnt(by.facts, b.substance(), b.kg()), deep);
+        Burst air = Run.tnt(by.facts, b.substance(), kg) < Under.LEAST ? null : new Burst(b.deed(), At.of(x, y + (int) Math.round(deep + .5), z), b.substance(), kg, b.given());
+        if (b.given() && by.facts.substance(b.substance()).get("density") > 0) s.move(b.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(b.kg() * 1e6) - (air == null ? 0 : Math.round(kg * 1e6)));
+        s.move(b.deed(), b.given() ? Holder.GIVEN : Holder.FUEL, Holder.GROUND, Holder.J, Math.round(by.joules(b) * 100) - (air == null ? 0 : Math.round(by.joules(air) * 100)));
+        return air;
     }
 
     /** What may not be harmed is solid from the start: each front is asked what it takes with nobody refusing, the guards about that, and once more with what they keep, till nobody has anything new to say. */

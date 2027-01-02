@@ -35,7 +35,7 @@ public final class Blast {
     public static final Stuff WATER = new Stuff("water", Stuff.Form.VOID, 1000, 1, 0, 0, 0, 1, Cut.EARTH, false, 0, Stuff.Hold.NONE);
 
     static boolean water(Stuff s) {
-        return s.form() == Stuff.Form.VOID && s.density() > 0;
+        return Under.water(s);
     }
 
     public final Wave wave = new Wave();

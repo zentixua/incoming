@@ -240,7 +240,7 @@ final class Attack {
         for (Scene.Change c : s.changes) m.changes.add(new Scene.Change(c.tick(), by(c.at(), dx, dz), c.to()));
         for (Scene.Give g : s.gives) {
             long at, d = g.mail().deed(); double kg = 0;
-            try { java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); g.mail().write(new java.io.DataOutputStream(o)); java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(o.toByteArray()); b.get(); b.getLong(); at = b.getLong(); if (b.remaining() >= 8) kg = b.getDouble(); } catch (java.io.IOException x) { throw new java.io.UncheckedIOException(x); }
+            try { java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); g.mail().write(new java.io.DataOutputStream(o)); java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(o.toByteArray()); b.get(); b.getLong(); at = b.getLong(); if (b.remaining() >= 8) { b.position(b.position() + 2 + b.getShort(b.position())); kg = b.getDouble(); } } catch (java.io.IOException x) { throw new java.io.UncheckedIOException(x); }
             m.gives.add(new Scene.Give(g.tick(), g.in(), kg > 0 ? ua.zentix.laws.run.Run.burst(d, by(at, dx, dz), "tnt", kg) : ua.zentix.laws.run.Run.light(d, by(at, dx, dz)), g.kg()));
         }
         return m;

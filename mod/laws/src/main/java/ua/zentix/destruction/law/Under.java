@@ -3,7 +3,7 @@ package ua.zentix.destruction.law;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Where the blast of a charge in the ground goes: out by the face it went in at, into a hollow it has broken through to, or nowhere. Server and engine ask it alike. */
+/** Where the blast of a charge in the ground or in water goes: out by the face it went in at, into a hollow it has broken through to, or nowhere. Server and engine ask it alike. */
 public final class Under {
     private Under() {}
 
@@ -22,6 +22,29 @@ public final class Under {
     public static double vents(double kg, double deep) {
         double left = Math.max(0, 1 - Math.max(0, deep) / Math.cbrt(kg));
         return left * left * left;
+    }
+
+    /** Deepest looked for a surface of water, m: from more, nothing of any charge there is comes out. */
+    public static final int DEEP = 24;
+
+    /** A liquid fills the place. */
+    public static boolean water(Stuff s) {
+        return s.form() == Stuff.Form.VOID && s.density() > 0;
+    }
+
+    /** Metres of water over a place; {@link #DEEP} at most, and so under a roof, which sends no echo of a surface. */
+    public static double water(Cells cells, double x, double y, double z) {
+        int bx = (int) Math.floor(x), by = (int) Math.floor(y), bz = (int) Math.floor(z);
+        for (int k = 0; k < DEEP; k++) {
+            Stuff s = cells.at(bx, by + k, bz);
+            if (!water(s)) return s.solid() ? DEEP : Math.max(.1, by + k - y);
+        }
+        return DEEP;
+    }
+
+    /** The part of a charge {@code deep} m under water that still works in the air above (est.): none from a third of a scaled metre on. */
+    public static double surfaces(double kg, double deep) {
+        return Math.max(0, 1 - deep / (.35 * Math.cbrt(kg)));
     }
 
     /** A charge of so many kilograms goes off in that cell. {@code cut}: what it has broken through to get there and what the first one has dug, by {@link #key}. */

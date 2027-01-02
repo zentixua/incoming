@@ -12,9 +12,10 @@ import java.util.TreeMap;
 
 /** Some blocks of a made-up world out of today's own materials. */
 public final class PlainFacts implements Facts {
-    public static final int AIR = 0, BOARDS = 1, LOG = 2, BRICK = 3, STONE = 4, GLASS = 5, CONCRETE = 6, SOIL = 7, CHEST = 8, STORE = 9, FENCE = 10, GRASS = 11, LEAVES = 12, SAND = 13;
-    private static final List<String> NAMES = List.of("air", "boards", "log", "brick", "stone", "glass", "concrete", "soil", "chest", "store", "fence", "grass", "leaves", "sand");
-    private static final List<Stuff> STUFF = List.of(Stuff.AIR, of(Material.BOARDS), of(Material.LOG), of(Material.BRICK), of(Material.MASONRY), of(Material.GLASS), of(Material.CONCRETE), of(Material.SOIL), of(Material.GOODS), of(Material.GOODS), of(Material.FENCE), of(Material.PLANT), of(Material.LEAVES), of(Material.SOIL));
+    public static final int AIR = 0, BOARDS = 1, LOG = 2, BRICK = 3, STONE = 4, GLASS = 5, CONCRETE = 6, SOIL = 7, CHEST = 8, STORE = 9, FENCE = 10, GRASS = 11, LEAVES = 12, SAND = 13, WATER = 14;
+    private static final List<String> NAMES = List.of("air", "boards", "log", "brick", "stone", "glass", "concrete", "soil", "chest", "store", "fence", "grass", "leaves", "sand", "water");
+    private static final List<Stuff> STUFF = List.of(Stuff.AIR, of(Material.BOARDS), of(Material.LOG), of(Material.BRICK), of(Material.MASONRY), of(Material.GLASS), of(Material.CONCRETE), of(Material.SOIL), of(Material.GOODS), of(Material.GOODS), of(Material.FENCE), of(Material.PLANT), of(Material.LEAVES), of(Material.SOIL),
+        new Stuff("water", Stuff.Form.VOID, 1000, 1, 0, 0, 0, 1, ua.zentix.destruction.law.Cut.EARTH, false, 0, Stuff.Hold.NONE));
     /** J/kg of TNT at the burst, and of wood. */
     public static final double TNT = ua.zentix.destruction.law.Doors.TNT, WOOD = 15e6;
     private static Stuff of(Material m) { return Stuff.of(m, 1).even(); }

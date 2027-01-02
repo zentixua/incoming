@@ -166,9 +166,11 @@ final class Slides {
         lies(g.deed, foot, c);
     }
 
-    private static void goes(Map<Long, Goes> go, long at, Goes g) { go.merge(at, g, (a, b) -> a.way == null ? a : b.way == null ? b : b.deed < a.deed ? b : a); }
+    private static void goes(Map<Long, Goes> go, long at, Goes g) { go.merge(at, g, (a, b) -> FIRST.compare(a, b) <= 0 ? a : b); }
+    /** Of two ways for one block: straight down, the earlier deed, the deeper foot, and then by the way alone, never by who was looked at first. */
+    private static final Comparator<Goes> FIRST = Comparator.<Goes>comparingInt(g -> g.way == null ? 0 : 1).thenComparingLong(Goes::deed).thenComparingInt(g -> -g.down).thenComparingInt(g -> g.way == null ? 0 : g.way[0]).thenComparingInt(g -> g.way == null ? 0 : g.way[1]);
 
-    /** Where a block that lies open goes: to the deepest foot, of those alike the first by the tick and the place, so that no side is the usual one; null: it stays. */
+    /** Where a block that lies open goes: to the deepest foot, of those alike the first by the tick and the height, never by where in the world it is, so that no side is the usual one; null: it stays. */
     private Goes steep(long at, long deed) {
         double slope = slope(at);
         int x = At.x(at), y = At.y(at), z = At.z(at);
@@ -177,7 +179,7 @@ final class Slides {
         Goes best = null;
         double most = 0;
         for (int i = 0; i < WAYS.length; i++) {
-            int[] w = WAYS[(int) Math.floorMod(at * 31 + s.tick + i, (long) WAYS.length)];
+            int[] w = WAYS[(int) Math.floorMod(y * 3L + s.tick + i, (long) WAYS.length)];
             for (int k = 1; k <= WIDE && passes(x + (k - 1) * w[0], y, z + (k - 1) * w[1], w); k++) {
                 int foot = y;
                 while (y - foot < DEEP && open(x + k * w[0], foot - 1, z + k * w[1])) foot--;

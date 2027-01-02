@@ -67,7 +67,7 @@ final class Digs {
     /** In the charge's own numbers. Water it lies in has the whole of it, as the game has it. */
     private Removals hole(Lain c, double kg, Cells land) {
         Removals out = new Removals();
-        if (wet(land.at(0, 0, 0))) return out;
+        if (Under.water(land.at(0, 0, 0))) return out;
         // the rim is as uneven as chance has it: by the deed and the tick, or every pit would be the same one; never by where in the world it is
         long seed = (c.deed() * 0x9E3779B97F4A7C15L ^ s.tick) * 0xD6E8FEB86659FD93L;
         int sx = (int) (seed >>> 44), sy = (int) (seed >>> 24 & 0xFFFFF), sz = (int) (seed & 0xFFFFF);
@@ -78,7 +78,7 @@ final class Digs {
         } else for (int y = -1; Crater.raised(kg, -1 - y) > 0; y--) {
             Stuff m = land.at(0, y, 0);
             if (m.solid() && m.natural()) Opening.contact(there, sx + .5, sy + y + 1.05, sz + .5, 0, -1, 0, 0, kg, by.facts.digs() * Crater.raised(kg, -1 - y), out);
-            if (m.solid() || wet(m)) break;
+            if (m.solid() || Under.water(m)) break;
         }
         for (int k = 0; k < out.size; k++) {
             out.crushed[k] |= out.crater[k] && Break.hash(out.x[k], out.y[k], out.z[k] + 1) < Crater.SCATTERED;
@@ -89,5 +89,4 @@ final class Digs {
         for (int k = 0; k < 3 * out.torn; k++) out.loosened[k] -= k % 3 == 0 ? sx : k % 3 == 1 ? sy : sz;
         return out;
     }
-    private static boolean wet(Stuff s) { return s.form() == Stuff.Form.VOID && s.density() > 0; }
 }

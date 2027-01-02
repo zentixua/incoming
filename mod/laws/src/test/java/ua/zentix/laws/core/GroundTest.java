@@ -333,4 +333,30 @@ class GroundTest {
         System.out.println("60 kg 5 m deep break " + broken[0] + " of 44 boards in the bunker under them, " + broken[1] + " from 12 m beside it");
         assertTrue(broken[0] > 22 && broken[1] == 0);
     }
+
+    /** Water takes the blast: a charge on its surface breaks the hut on the bank, the same charge deep in it does not, and none of it breaks anything that stands in the water. */
+    @Test
+    void waterTakesTheBlast() {
+        int[] broken = new int[3];
+        for (int k = 0; k < 3; k++) {
+            Scene s = field("pond");
+            s.box(-20, 0, -20, 20, 5, 20, SOIL);
+            s.box(-6, 1, -6, 6, 5, 6, WATER);
+            s.box(3, 1, -2, 3, 2, 2, BOARDS);
+            s.house(8, -3, 7, 7, 1, BOARDS, BOARDS);
+            java.util.Map<Long, Long> up = new java.util.HashMap<>();
+            for (int x = 8; x < 15; x++) for (int z = -3; z < 4; z++) for (int y = 0; y < 8; y++) { Long v = s.blocks.remove(At.of(x, y, z)); if (v != null) up.put(At.of(x, y + 6, z), v); }
+            s.blocks.putAll(up);
+            s.box(8, 0, -3, 14, 5, 3, SOIL);
+            s.gives.add(new Scene.Give(3, 0, Run.lies(FACTS, 1001, At.of(0, k == 0 ? 6 : k == 1 ? 5 : 1, 0), "tnt", 50, -1), 50));
+            s.gives.add(new Scene.Give(4, 0, Run.burst(1001, At.of(0, k == 0 ? 6 : k == 1 ? 5 : 1, 0), "tnt", 50), 0));
+            int had = 0;
+            for (long v : s.blocks.values()) if (v == BOARDS) had++;
+            Game g = play(s, Scene.laws());
+            for (var e : s.blocks.entrySet()) if (e.getValue() == BOARDS && g.at(e.getKey()).code() != BOARDS) broken[k]++;
+            for (int y = 1; y <= 2 && k == 2; y++) for (int z = -2; z <= 2; z++) assertEquals(BOARDS, g.at(At.of(3, y, z)).code());
+            System.out.println("50 kg " + (k == 0 ? "over" : k == 1 ? "half a metre in" : "four and a half metres in") + " a pond: " + broken[k] + " of " + had + " boards go");
+        }
+        assertTrue(broken[0] > broken[1] && broken[1] > 0 && broken[2] == 0);
+    }
 }
