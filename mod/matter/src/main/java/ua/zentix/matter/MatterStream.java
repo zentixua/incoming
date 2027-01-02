@@ -2,6 +2,7 @@ package ua.zentix.matter;
 
 import org.lwjgl.opengl.ARBBufferStorage;
 import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL12C;
 import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL21C;
@@ -10,6 +11,7 @@ import org.lwjgl.opengl.GL31C;
 import org.lwjgl.opengl.GL32C;
 import org.lwjgl.opengl.GL42C;
 import org.lwjgl.opengl.GL43C;
+import org.lwjgl.opengl.GL45C;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -89,8 +91,8 @@ public final class MatterStream {
 
     /** An answer of the card: a copy of a buffer as it was when asked. */
     final class Answer {
-        private final Piece p;
-        private Answer(Piece p) { this.p = p; }
+        private final Piece p; private final boolean kept;
+        private Answer(Piece p, boolean kept) { this.p = p; this.kept = kept; }
 
         /** Whether it is there; {@code wait}: only checks may. A joiner's past takes many steps in one frame, so what was asked is sent off here, not first by the frame's end. */
         boolean ready(boolean wait) { GL32C.glClientWaitSync(p.fence, GL32C.GL_SYNC_FLUSH_COMMANDS_BIT, wait ? 1_000_000_000L : 0); return p.done(); }
@@ -100,7 +102,7 @@ public final class MatterStream {
             GL32C.glDeleteSync(p.fence); p.fence = 0;
             if (p.map != null) into.put(0, p.map, 0, into.capacity());
             else { GL15C.glBindBuffer(GL21C.GL_PIXEL_UNPACK_BUFFER, p.buffer); into.put(0, GL30C.glMapBufferRange(GL21C.GL_PIXEL_UNPACK_BUFFER, 0, into.capacity(), READ), 0, into.capacity()); GL15C.glUnmapBuffer(GL21C.GL_PIXEL_UNPACK_BUFFER); GL15C.glBindBuffer(GL21C.GL_PIXEL_UNPACK_BUFFER, 0); }
-            answers.add(p);
+            if (kept) answers.add(p); else p.free();
         }
 
         void free() { p.free(); }
@@ -124,7 +126,19 @@ public final class MatterStream {
         Piece p = answers.isEmpty() ? new Piece(bytes, READ, lasting) : answers.poll();
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, buffer); GL15C.glBindBuffer(GL21C.GL_PIXEL_UNPACK_BUFFER, p.buffer);
         GL31C.glCopyBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, GL21C.GL_PIXEL_UNPACK_BUFFER, 0, 0, bytes); GL15C.glBindBuffer(GL21C.GL_PIXEL_UNPACK_BUFFER, 0);
-        p.fence = GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0); return new Answer(p);
+        p.fence = GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0); return new Answer(p, true);
+    }
+
+    private static final int[] PACK = {GL11C.GL_PACK_ALIGNMENT, GL11C.GL_PACK_ROW_LENGTH, GL11C.GL_PACK_SKIP_ROWS, GL11C.GL_PACK_SKIP_PIXELS, GL12C.GL_PACK_IMAGE_HEIGHT, GL12C.GL_PACK_SKIP_IMAGES};
+
+    /** Asks for the same box, {@code n} cells each way, of some volumes: {@code of} has each one's name, format and type as the card holds it, which it copies without a turn to the processor; one after another in the answer, {@code bytes} in all. Null: the driver gives no part of a volume. */
+    @org.jetbrains.annotations.Nullable Answer box(int x, int y, int z, int n, int bytes, int[]... of) {
+        if (!GL.getCapabilities().OpenGL45) return null;
+        int bound = GL11C.glGetInteger(GL21C.GL_PIXEL_PACK_BUFFER_BINDING); int[] was = new int[PACK.length]; for (int i = 0; i < was.length; i++) { was[i] = GL11C.glGetInteger(PACK[i]); GL11C.glPixelStorei(PACK[i], i == 0 ? 4 : 0); }
+        Piece p = new Piece(bytes, READ, lasting); long at = 0; GL42C.glMemoryBarrier(GL42C.GL_TEXTURE_UPDATE_BARRIER_BIT | GL42C.GL_PIXEL_BUFFER_BARRIER_BIT); GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, p.buffer);
+        for (int[] v : of) { GL45C.nglGetTextureSubImage(v[0], 0, x, y, z, n, n, n, v[1], v[2], (int) (bytes - at), at); at += (long) n * n * n * v[3]; }
+        GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, bound); for (int i = 0; i < was.length; i++) GL11C.glPixelStorei(PACK[i], was[i]);
+        p.fence = GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0); return new Answer(p, false);
     }
 
     void close() { if (piece != null) piece.free(); piece = null; for (ArrayDeque<Piece> q : java.util.List.of(full, empty, answers)) { q.forEach(Piece::free); q.clear(); } }

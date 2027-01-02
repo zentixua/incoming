@@ -137,7 +137,7 @@ public final class BlastClient {
             if (glow == null) {
                 Air air = Air.of(level);
                 Fireball ball = new Fireball(shines, 0, 0, high, SiteAir.of(air, air.humidity()));
-                Burning one = new Burning(from, wet ? from.y : at.y - s.high(), e.born(), ball, new Room());
+                Burning one = new Burning(from, wet ? from.y : at.y - s.high(), e.born(), ball, new Room(ball.widest()));
                 one.walls(level);
                 glow = new Glow(one);
                 if (age < ball.fireSeconds) burning.add(one);

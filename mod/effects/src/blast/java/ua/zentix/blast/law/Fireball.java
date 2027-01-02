@@ -272,6 +272,13 @@ public class Fireball {
         return Math.max(fuelBallRadius(t), heBallRadius(t));
     }
 
+    /** {@link #ballRadius} at its largest, m. */
+    public double widest() {
+        double most = 0;
+        for (int i = 0; i <= 64; i++) most = Math.max(most, ballRadius(fireSeconds * i / 64));
+        return most;
+    }
+
     /**
      * Hottest glowing-ball temperature, K: detonation-product ball while it shines, then fuel ball; 0 means
      * balls are dark.
