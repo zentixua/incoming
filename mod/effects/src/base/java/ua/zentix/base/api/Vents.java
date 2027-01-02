@@ -27,8 +27,8 @@ public final class Vents {
     public static final Running.Type<List<Said>> TYPE = Running.type(Base.id("gas"), StreamCodec.of(VentsWire::all, VentsWire::all));
     public static final Running.News NEWS = Running.news(Base.id("gas"));
 
-    /** Told anew when the stream is off by this share of the strongest it has been; below {@link #NOTHING} of that it is over. */
-    private static final double OFF = .15, NOTHING = .01;
+    /** Below this share of the most kilograms that went through it, it is over. */
+    private static final double NOTHING = .01;
     /** Its middle is told anew when it is so far off, m: a hole that grows. */
     private static final double MOVED = .5;
     private static final double QUICKEST = .05, SLOWEST = 120;
@@ -38,7 +38,7 @@ public final class Vents {
         Vent last;
         Vec3 told;
         long lastAt;
-        double most, fastest;
+        double most;
     }
 
     private final ServerLevel level;
@@ -74,9 +74,8 @@ public final class Vents {
             open.put(key, o = new One());
         }
         o.most = Math.max(o.most, Math.abs(v.kg()));
-        o.fastest = Math.max(o.fastest, v.speed());
         boolean over = Math.abs(v.kg()) < NOTHING * o.most;
-        if (fresh || over || moved(o, v) || off(o, v, o.said.at(now))) {
+        if (fresh || over || moved(o, v) || !v.like(o.said.at(now))) {
             Said said = new Said(key, over ? v.times(0) : v, fresh ? Double.POSITIVE_INFINITY : fades(o, v, now), now);
             o.said = said;
             event.tell(NEWS, VentsWire.one(said, fresh || moved(o, v)));
@@ -89,11 +88,6 @@ public final class Vents {
 
     private static boolean moved(One o, Vent v) {
         return o.told != null && o.told.distanceToSqr(v.at()) > MOVED * MOVED;
-    }
-
-    private static boolean off(One o, Vent v, Vent told) {
-        return Math.abs(v.kg() - told.kg()) > OFF * o.most || Math.abs(v.speed() - told.speed()) > OFF * o.fastest || Math.abs(v.kelvin() / told.kelvin() - 1) > OFF
-                || Math.abs(v.area() / told.area() - 1) > OFF;
     }
 
     /** As it has faded since the last word of the law; what grows or turns is taken to last. */

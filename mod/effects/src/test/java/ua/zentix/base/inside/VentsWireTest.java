@@ -12,12 +12,12 @@ import ua.zentix.base.api.Vents;
 
 /** Openings on the line: nothing a player could see or hear is lost, and they stay small. */
 class VentsWireTest {
-    private static final Vent MOUTH = new Vent(new Vec3(-1_255_994.5, -60.25, 29_999_999.875), new Vec3(0, .6, -.8), 12, 3, 840, 310, 1450);
+    private static final Vent MOUTH = new Vent(new Vec3(-1_255_994.5, -60.25, 29_999_999.875), new Vec3(0, .6, -.8), 12, 3, 840, 1450);
 
     private static void same(Vent a, Vent b) {
         assertTrue(a.at().distanceTo(b.at()) < .11, a + " " + b);
         assertTrue(a.way().distanceTo(b.way()) < .01);
-        double[] x = {a.area(), a.wide(), a.kg(), a.speed(), a.kelvin()}, y = {b.area(), b.wide(), b.kg(), b.speed(), b.kelvin()};
+        double[] x = {a.area(), a.wide(), a.kg(), a.kelvin()}, y = {b.area(), b.wide(), b.kg(), b.kelvin()};
         for (int i = 0; i < x.length; i++) assertEquals(x[i], y[i], Math.abs(x[i]) * .001 + 1e-6);
     }
 

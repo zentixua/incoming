@@ -46,8 +46,8 @@ import ua.zentix.destruction.law.Stuff;
 final class Gases {
     /** Blocks between charges that are asked about together. */
     private static final double ONE = 24, WIDE = 48;
-    /** s a question may wait for a free worker: who was there then is somewhere else. */
-    private static final double LATE = 2;
+    /** s a question may wait for a free worker: who was there then is somewhere else; and one that only listeners ask, for of most places nothing is left to hear by then. */
+    private static final double LATE = 2, UNHEARD = .5;
     /** In units of a charge's own size, m / kg^(1/3): past this its gas moves nobody (as in the law of buildings). */
     private static final double FAR = 16;
     /** Of more bursts than this the first one's copy has to do. */
@@ -211,11 +211,11 @@ final class Gases {
             asked++;
             long began = System.nanoTime();
             Shut first = p.getFirst();
-            Breathing shown = p.stream().anyMatch(s -> Breathing.shows(level, s.at)) ? new Breathing(first.w.cause(), first.at, p.stream().mapToLong(s -> s.born).min().orElseThrow()) : null;
+            Breathing shown = p.stream().anyMatch(s -> Breathing.shows(level, s.at)) ? new Breathing(first.w.cause(), first.at, first.born - Math.round(20 * first.when)) : null;
             if (shown != null) breathing.add(shown);
             // who only listens keeps nobody waiting who is hurt by it, and late there is nothing to hear
             boolean heard = p.stream().allMatch(s -> s.who.isEmpty());
-            double late = heard ? Breathing.LATE / 20. : LATE;
+            double late = heard ? UNHEARD : LATE;
             running.add(WorkBudget.background(heard ? "gas heard" : "gas", () -> {
                 try {
                     return System.nanoTime() - began > late * 1e9 ? List.of() : work(p, shown);

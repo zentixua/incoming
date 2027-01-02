@@ -9,7 +9,7 @@ import ua.zentix.base.api.Vents;
 
 /** What is heard of an opening is what went through it then. */
 class GasHeardTest {
-    private static final Vent WINDOW = new Vent(new Vec3(10, 5, 3), new Vec3(1, 0, 0), 2, 1, 40, 120, 588.15);
+    private static final Vent WINDOW = new Vent(new Vec3(10, 5, 3), new Vec3(1, 0, 0), 2, 1, 40, 588.15);
 
     /** Out of reach or after a jump nobody says that it has ended: it is silent and still from then on, and its last sound still comes. */
     @Test

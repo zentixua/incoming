@@ -40,9 +40,9 @@ public final class Roar {
     private static final double PLAYED = .4;
     /** Openings nearer to each other than this share of their way to the ear are one. */
     private static final double TOGETHER = .35;
-    /** A tick's share of the way to a new loudness; ticks between two looks at what stands in the way. */
+    /** A tick's share of the way to a new loudness; ticks between two looks at what stands in the way, and between two tries for a channel. */
     private static final float SLEW = .35f;
-    private static final int LOOKS = 4;
+    private static final int LOOKS = 4, RETRY = 10;
 
     /** @param then what went through it when it made what is heard now */
     public record Source(Vec3 at, Vent then) {}
@@ -84,6 +84,8 @@ public final class Roar {
 
     private static final class Voice {
         final AmbientLoop[] loops = new AmbientLoop[2];
+        /** Ticks till each may ask for a channel again after it was refused one. */
+        final int[] waits = new int[2];
         Vec3 at;
         float open = 1;
         int age;
@@ -99,14 +101,14 @@ public final class Roar {
         record One(Source of, double lw) {}
         List<One> loud = new ArrayList<>();
         for (Source s : all) {
-            double w = JetNoise.watts(s.then.area(), s.then.speed(), s.then.density());
+            double w = watts(s.then);
             if (w > 1e-9) loud.add(new One(s, JetNoise.level(w) - 20 * Math.log10(Math.max(1, ear.distanceTo(s.at)))));
         }
         loud.sort(Comparator.comparingDouble(o -> -o.lw));
         for (One o : loud) {
             Vent v = o.of.then;
             double[] octaves = JetNoise.octaves(v.wide(), v.speed());
-            double d = ear.distanceTo(o.of.at), lw = JetNoise.level(JetNoise.watts(v.area(), v.speed(), v.density())) + JetNoise.heard(octaves);
+            double d = ear.distanceTo(o.of.at), lw = JetNoise.level(watts(v)) + JetNoise.heard(octaves);
             Propagation.level(lw, Spectrum.of(octaves), new Propagation.Path(d, 1.5 + Math.max(0, o.of.at.y - ear.y), Propagation.EAR, Propagation.MEADOW, weather), levels);
             Heard to = null;
             double near = Double.POSITIVE_INFINITY;
@@ -123,13 +125,19 @@ public final class Roar {
         return out;
     }
 
+    private static double watts(Vent v) {
+        return JetNoise.watts(v.spread(), v.speed(), v.density());
+    }
+
     /** How the recording is played for a pitch, Hz. */
     static float pitch(double hz) {
         return (float) Math.clamp(Math.pow(hz / FILE_PITCH, PLAYED), .5, 2);
     }
 
     static float volume(Heard h, Propagation.Weather w) {
-        return Loudness.volume(Loudness.Law.JET.gain(h.level(), h.margin(w)), FILE_LUFS);
+        // what sinks under the background is less and less of a sound, a decibel for a decibel: where a share of its decibels is played it would stop at the loudness of the background itself, as if a door were shut
+        double under = Math.min(0, h.margin(w)) * (1 - Loudness.Law.JET.slope);
+        return Loudness.volume(Loudness.Law.JET.map(h.level()) * Math.pow(10, under / 20), FILE_LUFS);
     }
 
     public void tick(ClientLevel level, Vec3 ear, List<Source> all) {
@@ -148,7 +156,7 @@ public final class Roar {
             else free.remove(v);
             v.at = h.at;
             if (fresh || ++v.age % LOOKS == 0) v.open = SoundFilters.open(ear, h.at);
-            play(v, h, ear, volume, fresh || v.age % 10 == 0);
+            play(v, h, ear, volume);
         }
         for (Voice v : free) {
             end(v);
@@ -157,12 +165,13 @@ public final class Roar {
     }
 
     /** Plain and crackling share the power, so nothing swells as one goes over into the other. */
-    private void play(Voice v, Heard h, Vec3 ear, float volume, boolean starts) {
+    private void play(Voice v, Heard h, Vec3 ear, float volume) {
         for (int k = 0; k < 2; k++) {
             float mine = volume * (float) Math.sqrt(k == 0 ? 1 - h.shocks : h.shocks);
             AmbientLoop l = v.loops[k];
             boolean plays = l != null && l.playing();
-            if (!plays && (mine < Ear.AUDIBLE || !starts)) continue;
+            if (plays) v.waits[k] = 0;
+            if (!plays && (--v.waits[k] > 0 || mine < Ear.AUDIBLE)) continue;
             if (!plays) {
                 SoundEvent event = (k == 0 ? PLAIN : CRACKLE).get();
                 l = v.loops[k] = new AmbientLoop(event, SoundSource.AMBIENT, 1, Ear.variant(event, voices.indexOf(v)), SLEW);
@@ -170,6 +179,7 @@ public final class Roar {
             l.set(ear, h.at, mine, SoundFilters.air(ear.distanceTo(h.at)), pitch(Math.exp(h.pitch)));
             l.open(v.open);
             if (plays) continue;
+            v.waits[k] = RETRY;
             l.prime();
             Minecraft.getInstance().getSoundManager().play(l);
         }

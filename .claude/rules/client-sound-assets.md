@@ -24,8 +24,7 @@ How `tools/build_sounds.py` builds the recordings: Incoming's own, and an explos
   a nuclear flash are `"preload": true` (else first use decodes at start), impact from the first sample; what a nuke sounds with after its flash is long
   (30 MB decoded), decoded when a strike is announced (`NukeSounds.COMING`).
 - Motor loops and starts: EBU R128 1.5 dB under their ceiling (`MOTOR_LUFS`, build events `MOTOR`; MLRS rail exit 2 dB lower,
-  separation pop and catapult at reference: never louder than `REF` where a player can stand). Crushed loops play
-  louder than explosions.
+  separation pop and catapult at reference: never louder than `REF` where a player can stand).
 - Loops are stationary-engine recordings, not flybys (Doppler jumps back every loop) nor stitched short
   segments (they wobble). `engine()` checks steadiness (momentary loudness std ≤ 1 dB); without a steady recording use noise
   with the recordings' mean spectrum (`noise_loop`).
@@ -40,6 +39,7 @@ How `tools/build_sounds.py` builds the recordings: Incoming's own, and an explos
 - A recording of one charge sinks after its hit in every band. One of many charges (`MANY`: a 70 t mine blast, row after row) rises again
   2-4 s later, and a 250 kg charge plays it 1.7 times slower: a hum of seven seconds. `sink()` takes such a roll down to a line of 4 dB a second;
   `--resink` does it to the built files without Freesound. `SoundAssetsTest.aBlastSinksAfterItsHit` measures mid, far and low, from two seconds after the hit.
+- Where a recording was cut its roll goes on as noise of its own spectrum and sinks by 14 dB a second (`die()`, `aBlastDiesAway`): a small charge plays it nearly twice as fast, and a short fade is a door shut.
 - Mono only (Minecraft cannot position stereo; `SoundAssetsTest`). Conventional echoes come from terrain through our own
   sources (`BlastEchoes`), not stereo recordings: one or the other, else echo doubles. libsndfile crashes on one large
   Vorbis write: `build_sounds.py` writes chunks.
@@ -54,20 +54,16 @@ How `tools/build_sounds.py` builds the recordings: Incoming's own, and an explos
   quieter at the same power). Without Freesound login: `--previews fire`. Remeasure spectrum and LUFS after changes.
 - Loop powers add at the ear only if the loops are incoherent at every start offset: one recording in two loops started
   on one tick adds by amplitude (+2 dB between them), offsets of one recording are coherent when the start difference
-  equals the offset, and noise under the recording's envelope softened the crackle. 483304 and 483313 repeat their low
-  layer (11.03 s, 13.62 s). Spectrum sets the limit: two independent noises of this spectrum over 12 s reach |ρ| ≈ 0.02.
+  equals the offset.
   `SoundAssetsTest.craterFireLoopsAreIncoherent` checks the real files (full rate, all circular offsets).
 - File loudness for the law is the mean loop loudness (`LOOPS_BY_MEAN`), not the loudest 400 ms: the flame law is mean
-  power and a crackling 400 ms exceeds its mean by 3–7 dB. Loops sit at the ceiling (`FIRE_LUFS`) like motors: quieter
-  files clip the sum of many fires (peak-normalized they lost 5.1 dB on 300 fires;
-  `CraterFireTest.summedFiresPlayAsComputedUpToTheCeiling`). Clicks exceed RMS by 20–22 dB where the ceiling file allows
-  12.5: a limiter with 10 ms release cuts them.
+  power. Loops sit at the ceiling (`FIRE_LUFS`) like motors: quieter files clip the sum of many fires
+  (`CraterFireTest.summedFiresPlayAsComputedUpToTheCeiling`). Clicks are cut by a limiter with 10 ms release.
 - Rumble loops (`rumble()`): noise with the mean spectrum of `blast_far` tails, no attacks, an independent variant per
   quarter, at `Ear.RUMBLE_LUFS`; `--alone rumble` uses built files without recordings.
 
 ## Builds
-- Committed files are not bit-reproducible: a rebuild of unchanged code leaves a residual of −12 to −22 dB re the
-  committed file (inputs outside the tree: Freesound downloads, library versions). `EXTERNAL` media are pinned by
+- Committed files are not bit-reproducible (residual −12 to −22 dB: Freesound downloads, library versions). `EXTERNAL` media are pinned by
   SHA-256; Freesound files are not. A section build rewrites every file of the section: commit the files your change
   targets and `git checkout` the rest with their `Spectra` lines.
 - Synthesis draws from its section's generator in call order (`syn.rng`): adding or removing a call changes every later

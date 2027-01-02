@@ -16,13 +16,13 @@ import ua.zentix.laws.seam.Struck;
 
 /**
  * The gas of bursts in one shut place as players hear it: {@link Stream} says ahead, on a worker's thread, what goes through each opening in each tick, and here one tick of it after the other goes into the world ({@link Vents}).
- * Who is so near that each burst is told to him by itself gets it ({@link Outdoor#NEAR}). What is known more than {@link #LATE} after
- * its moment is over and is not told: the thump of a house's gas seconds after its burst would be another burst to the ear.
+ * Who is so near that each burst is told to him by itself gets it ({@link Outdoor#NEAR}). What is known after
+ * its moment is over and is not told, what blows still is heard from then on: the first rush of a house played half a second after its burst is another burst to the ear. A house whose walls go is empty within .2 s, a cave blows for two.
  */
 final class Breathing implements Stream.Shows {
     private static final double TICK = .05;
-    /** Ticks: a beat after the burst it is still one with it (est.); what a cave of 19,000 blocks needs to be worked on a slow core is half of that. */
-    static final int LATE = 10;
+    /** Ticks the word may be behind what it tells of: the burst and its question have one each. */
+    private static final int LATE = 2;
 
     private final Cause cause;
     private final Vec3 at;
@@ -31,7 +31,7 @@ final class Breathing implements Stream.Shows {
     private final Openings openings = new Openings();
     private @Nullable Vents vents;
     private volatile boolean told;
-    /** Game time of the first of the bursts, and how many ticks after it are over. */
+    /** Game time of the law's first tick (a burst elsewhere may have begun it), and how many ticks after it are over. */
     private final long born;
     private int done;
 

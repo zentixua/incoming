@@ -18,8 +18,6 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Openings {
     private static final int[][] WAYS = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-    /** What an edge lets by of a hole: its stream is that much narrower, and quicker. */
-    private static final double EDGE = .7;
     private static final double CP = 1005, T0 = 288.15;
 
     /**
@@ -126,7 +124,6 @@ public final class Openings {
         // as wide as it is in most of its places: a long slit stays one, however many holes it ends in
         runs.sort(null);
         double wide = runs.getInt(runs.size() / 2), area = hole.size(), much = Math.abs(kg), kelvin = kg > 0 ? Math.max(200, T0 + joules / (much * CP)) : T0;
-        double dense = 101_325 / (287 * kelvin), speed = much / seconds / (dense * area * EDGE);
-        return new Vent(new Vec3(x / all, y / all, z / all), new Vec3(way[0], way[1], way[2]), area, wide, kg / seconds, speed, kelvin);
+        return new Vent(new Vec3(x / all, y / all, z / all), new Vec3(way[0], way[1], way[2]), area, wide, kg / seconds, kelvin);
     }
 }
