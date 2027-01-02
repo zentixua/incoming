@@ -36,6 +36,14 @@ final class Nearer {
         by.forEach((k, v) -> s.append(String.format(" | %s %d+%d", k, v[0], v[1])));
         s.append(String.format(Locale.ROOT, " | last %.2f s, %d ms", last, (System.nanoTime() - t0) / 1000000));
         if (told) for (int i = 0; i < b.s.n; i++) if (b.s.z[i] == 0 && Math.abs(b.s.x[i] - x) < 4 && Math.abs(b.s.y[i] - y) < 3) s.append(String.format(Locale.ROOT, "%n      (%d,%d %s) %.0f kPa %.0f Pa s%s", b.s.x[i], b.s.y[i], c.at(b.s.x[i], b.s.y[i], 0).name(), b.most[6 * i + 5] / 1000, b.had[6 * i + 5], b.broken[i] ? " gone at " + b.when[i] : ""));
+        // the same by the law of several charges, which the game asks
+        int[] bx = l.stream().mapToInt(p -> p[0]).toArray(), by2 = l.stream().mapToInt(p -> p[1]).toArray(), bz = l.stream().mapToInt(p -> p[2]).toArray();
+        Many m = new Many(c, new Stand(c, bx, by2, bz), List.of(new Many.Charge(x, y, z, kg, 0, List.of(), in.length == 0 ? new Many.At(0, 0, 0) : new Many.At(in[0], in[1], in[2]))), 1);
+        m.work();
+        Map<String, int[]> two = new TreeMap<>();
+        for (Blown.Gone o : m.answer()) two.computeIfAbsent(c.at(o.x(), o.y(), o.z()).name(), k -> new int[2])[o.fell() ? 1 : 0]++;
+        s.append(" || many");
+        two.forEach((k, v) -> s.append(String.format(" %s %d+%d", k, v[0], v[1])));
         return s.toString();
     }
     public static void main(String[] a) {

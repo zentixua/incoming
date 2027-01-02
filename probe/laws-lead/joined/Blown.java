@@ -20,7 +20,7 @@ public final class Blown {
     final int[] c;
     /** So far it lies from the middle of its block, m. */
     private final double[] aside;
-    private static double[] aside(int[] c) { return c.length < 6 ? new double[3] : new double[]{c[3] / 16., c[4] / 16., c[5] / 16.}; }
+    private static double[] aside(int[] c) { return c.length < 6 ? new double[3] : new double[]{(double) c[3] / Straight.FINE, (double) c[4] / Straight.FINE, (double) c[5] / Straight.FINE}; }
     final double kg;
     final Stand s;
     final boolean[] broken;
@@ -50,6 +50,11 @@ public final class Blown {
     static double cos(double dx, double dy, double dz, int k) {
         double x = dx - .5 * D[k][0], y = dy - .5 * D[k][1], z = dz - .5 * D[k][2];
         return Math.max(0, -(x * D[k][0] + z * D[k][2] + y * D[k][1]) / Math.sqrt(x * x + z * z + y * y));
+    }
+    /** From the charge to the middle of the face itself, m: with the air before it taken for the face a wall two blocks off had what comes at one. */
+    static double far(double dx, double dy, double dz, int k) {
+        double x = dx - .5 * D[k][0], y = dy - .5 * D[k][1], z = dz - .5 * D[k][2];
+        return Math.sqrt(x * x + z * z + y * y);
     }
     /**
      * Pa s the front brings to a face in the open, by how straight it comes, as {@link Break#onFace} has the peak: along the wall the wave's own, head-on what was measured on walls (Kingery and Bulmash 1984, free air). The wave's own times the ratio
@@ -189,7 +194,7 @@ public final class Blown {
         for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) {
             int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2];
             if (broken[i] || s.ground[i] || t.at(x, y, z).solid() || y < 0) continue;
-            double dx = x - c[0] - aside[0], dy = y - c[1] - aside[1], dz = z - c[2] - aside[2], r = Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), p = wave.peak(r) * front.share(x - c[0], y - c[1], z - c[2], false), im = wave.impulse(r) * front.share(x - c[0], y - c[1], z - c[2], true);
+            double dx = x - c[0] - aside[0], dy = y - c[1] - aside[1], dz = z - c[2] - aside[2], r = Math.max(.1, far(dx, dy, dz, k)), p = wave.peak(r) * front.share(x - c[0], y - c[1], z - c[2], false), im = wave.impulse(r) * front.share(x - c[0], y - c[1], z - c[2], true);
             part[6 * i + k] = whole(Math.min(1, im / wave.impulse(r)), 1e3);
             if (p < 100) continue;
             double cos = cos(dx, dy, dz, k);

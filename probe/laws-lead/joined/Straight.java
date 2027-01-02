@@ -30,6 +30,8 @@ final class Straight {
 
     Straight(double kg, Gas.Land solid, Gives gives) { this(kg, NONE, solid, gives); }
     static final int[] NONE = new int[3];
+    /** Parts of a block its place is told in. */
+    static final int FINE = 16;
     /** {@code in}: where in its block the charge lies, sixteenths of it from the middle. */
     Straight(double kg, int[] in, Gas.Land solid, Gives gives) {
         double far = far(kg), flight = 0;

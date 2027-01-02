@@ -18,8 +18,23 @@ import java.util.*;
 final class Many {
     /** A block. */
     public record At(int x, int y, int z) {}
-    /** One charge: its block, kg, when it goes off, s, and the listed blocks it has cut by touch or flown through: they are gone at that moment, before its front. */
-    public record Charge(int x, int y, int z, double kg, double at, List<At> cut) { public Charge(int x, int y, int z, double kg, double at) { this(x, y, z, kg, at, List.of()); } }
+    /**
+     * One charge: its block, kg, when it goes off, s, the listed blocks it has cut by touch or flown through: they are gone at that moment, before its front; and where in its block it lies, {@link #FINE} parts of a block from the middle. Against a
+     * wall half a block is the difference between the gas before the wall and the gas in the room.
+     */
+    public record Charge(int x, int y, int z, double kg, double at, List<At> cut, At in) {
+        public static final int FINE = Straight.FINE;
+        public Charge(int x, int y, int z, double kg, double at) { this(x, y, z, kg, at, List.of()); }
+        public Charge(int x, int y, int z, double kg, double at, List<At> cut) { this(x, y, z, kg, at, cut, new At(0, 0, 0)); }
+        int[] off() { return new int[]{in.x, in.y, in.z}; }
+        /** Both as one: between them, nearer to the heavier. */
+        Charge with(Charge c) {
+            List<At> both = new ArrayList<>(cut);
+            both.addAll(c.cut);
+            double all = kg + c.kg, a = all > 0 ? kg / all : 0, b = all > 0 ? c.kg / all : 0;
+            return new Charge(x, y, z, all, at, both, new At((int) Math.rint(in.x * a + c.in.x * b), (int) Math.rint(in.y * a + c.in.y * b), (int) Math.rint(in.z * a + c.in.z * b)));
+        }
+    }
     static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     static final double HEAT = Blown.HEAT, CALM = Double.parseDouble(System.getProperty("calm", "" + Blown.CALM)), LOW = Blown.LOW, BURNS = Blown.BURNS, LONG = 4, REST = .2;
     /** From rest a quarter of a metre down: by the same quarter a wall is out of its hole. */
@@ -153,8 +168,8 @@ final class Many {
         for (Charge c : q) if (!Double.isFinite(c.kg) || !(Math.abs(c.at) <= 1e9)) throw new IllegalArgumentException("no such charge: " + c);
         // what bursts not may have cut something on its way
         q.removeIf(c -> c.kg <= 0 && c.cut.isEmpty());
-        q.sort(Comparator.comparingDouble(Charge::at).thenComparingInt(Charge::y).thenComparingInt(Charge::x).thenComparingInt(Charge::z).thenComparingDouble(Charge::kg));
-        for (Charge c : q) { Charge p = r.isEmpty() ? null : r.getLast(); if (p != null && p.at == c.at && p.x == c.x && p.y == c.y && p.z == c.z) { List<At> cut = new ArrayList<>(p.cut); cut.addAll(c.cut); r.set(r.size() - 1, new Charge(c.x, c.y, c.z, p.kg + c.kg, c.at, cut)); } else r.add(c); }
+        q.sort(Comparator.comparingDouble(Charge::at).thenComparingInt(Charge::y).thenComparingInt(Charge::x).thenComparingInt(Charge::z).thenComparingDouble(Charge::kg).thenComparingInt(c -> c.in.x).thenComparingInt(c -> c.in.y).thenComparingInt(c -> c.in.z));
+        for (Charge c : q) { Charge p = r.isEmpty() ? null : r.getLast(); if (p != null && p.at == c.at && p.x == c.x && p.y == c.y && p.z == c.z) r.set(r.size() - 1, p.with(c)); else r.add(c); }
         return r.toArray(new Charge[0]);
     }
 
@@ -594,7 +609,7 @@ final class Many {
     }
     /** Where a charge's gas is once it goes as air does; what it has thrown out of its way is gone from this moment, as in {@link Blown}. */
     private Straight straight(Charge c) {
-        Straight to = new Straight(c.kg, (x, y, z) -> solid(x + c.x, y + c.y, z + c.z), (x, y, z) -> { int i = s.at(x + c.x, y + c.y, z + c.z); return i < 0 || s.ground[i] ? null : s.stuff[i]; });
+        Straight to = new Straight(c.kg, c.off(), (x, y, z) -> solid(x + c.x, y + c.y, z + c.z), (x, y, z) -> { int i = s.at(x + c.x, y + c.y, z + c.z); return i < 0 || s.ground[i] ? null : s.stuff[i]; });
         int g = 0;
         Front f = fronts.stream().filter(q -> q.c == c).findFirst().orElse(null);
         for (var e : to.out.entrySet()) {
@@ -634,7 +649,7 @@ final class Many {
         for (int i = 0; i < n; i++) if (!out[i]) for (int k = 0; k < 6; k++) {
             int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2];
             if (s.ground[i] || t.at(x, y, z).solid() || y < 0) continue;
-            double dx = x - c.x, dy = y - c.y, dz = z - c.z, r = Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), sh = front.share(x - c.x, y - c.y, z - c.z, false), la = front.share(x - c.x, y - c.y, z - c.z, true), p = wave.peak(r) * sh, im = wave.impulse(r) * la;
+            double dx = x - c.x - (double) c.in.x / Charge.FINE, dy = y - c.y - (double) c.in.y / Charge.FINE, dz = z - c.z - (double) c.in.z / Charge.FINE, r = Math.max(.1, Blown.far(dx, dy, dz, k)), sh = front.share(x - c.x, y - c.y, z - c.z, false), la = front.share(x - c.x, y - c.y, z - c.z, true), p = wave.peak(r) * sh, im = wave.impulse(r) * la;
             if (part != null) part[6 * i + k] = whole(Math.min(1, im / wave.impulse(r)), 1e3);
             if (p < 100) continue;
             double cos = Blown.cos(dx, dy, dz, k);
