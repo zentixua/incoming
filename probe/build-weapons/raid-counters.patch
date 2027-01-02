@@ -1,8 +1,16 @@
 diff --git a/mod/effects/src/blast/java/ua/zentix/blast/run/Bursts.java b/mod/effects/src/blast/java/ua/zentix/blast/run/Bursts.java
-index 9525bda80..b954c167a 100644
+index 9525bda80..9b1f10c5f 100644
 --- a/mod/effects/src/blast/java/ua/zentix/blast/run/Bursts.java
 +++ b/mod/effects/src/blast/java/ua/zentix/blast/run/Bursts.java
-@@ -483,6 +483,7 @@ public final class Bursts {
+@@ -386,6 +386,7 @@ public final class Bursts {
+                     known = true;
+                     return q;
+                 }
++                System.out.printf(java.util.Locale.ROOT, "RAIDQ asks t=%.1f bursts=%d built=%d ticks=%d..%d%n", System.nanoTime() / 1e9 % 10000, of.size(), l.places.size(), of.getFirst().tick, of.getLast().tick);
+                 Question q = new Question(l, eyes, began, false);
+                 if (closed) q.end();
+                 q.begin();
+@@ -483,6 +484,7 @@ public final class Bursts {
          /** The ground under what went goes too; whoever waits for a burst's last block is told when all its parts have left the world. */
          private void ends() {
              over = true;
@@ -11,34 +19,36 @@ index 9525bda80..b954c167a 100644
              for (One o : of) {
                  Blast b = under.get(o);
 diff --git a/mod/effects/src/destruction/java/ua/zentix/destruction/law/Ruin.java b/mod/effects/src/destruction/java/ua/zentix/destruction/law/Ruin.java
-index 0f6e49ddf..5ec73078f 100644
+index 0f6e49ddf..e27d29ec2 100644
 --- a/mod/effects/src/destruction/java/ua/zentix/destruction/law/Ruin.java
 +++ b/mod/effects/src/destruction/java/ua/zentix/destruction/law/Ruin.java
-@@ -220,7 +220,12 @@ public final class Ruin {
+@@ -220,7 +220,14 @@ public final class Ruin {
          private boolean over, arrived;
          private int mine;
  
 +        private final int event;
 +        private long cpu;
 +        private boolean said;
++        private int shown;
++        private long cpuShown;
 +
          private Work(int event) {
 +            this.event = event;
              of = village.many.get(event);
              told = new boolean[of.s.n];
          }
-@@ -238,7 +243,10 @@ public final class Ruin {
+@@ -238,7 +245,10 @@ public final class Ruin {
              }
              double to = village.after(village.moments[mine]);
              now = Math.min(now + seconds, to);
 +            long t0 = CPU.getCurrentThreadCpuTime();
              over = of.on(now);
 +            cpu += CPU.getCurrentThreadCpuTime() - t0;
-+            if (over && !said) { said = true; System.out.printf(java.util.Locale.ROOT, "RAIDQ event q=%d blocks=%d charges=%d gas=%d offs=%d cpu=%.2f air=%.2f late=%.2f steps=%d maxcells=%d end=%.2f box=%s%n", System.identityHashCode(Ruin.this), of.s.n, village.events.get(event).all().size(), village.events.get(event).gas().size(), of.offs, cpu / 1e9, of.airNs / 1e9, of.lateNs / 1e9, of.airSteps, of.maxAir, of.now(), java.util.Arrays.toString(village.events.get(event).box())); }
++            if (over && !said || of.offs > shown || cpu > cpuShown + 10_000_000_000L) { shown = of.offs; cpuShown = cpu; said |= over; System.out.printf(java.util.Locale.ROOT, "RAIDQ event t=%.1f over=%b at=%.2f again=%.2f q=%d blocks=%d charges=%d gas=%d offs=%d cpu=%.2f air=%.2f late=%.2f steps=%d maxcells=%d end=%.2f box=%s%n", System.nanoTime() / 1e9 % 10000, over, of.now(), of.againNs / 1e9, System.identityHashCode(Ruin.this), of.s.n, village.events.get(event).all().size(), village.events.get(event).gas().size(), of.offs, cpu / 1e9, of.airNs / 1e9, of.lateNs / 1e9, of.airSteps, of.maxAir, of.now(), java.util.Arrays.toString(village.events.get(event).box())); }
              List<Gone> l = new ArrayList<>();
              Stand s = of.s;
              for (int i = 0; i < s.n; i++) if (of.out[i] && !told[i] && !of.fell[i]) {
-@@ -286,6 +294,9 @@ public final class Ruin {
+@@ -286,6 +296,9 @@ public final class Ruin {
          }
      }
  
@@ -49,10 +59,26 @@ index 0f6e49ddf..5ec73078f 100644
  
      public Work begin(int event) {
 diff --git a/mod/laws/src/law/java/ua/zentix/destruction/law/Many.java b/mod/laws/src/law/java/ua/zentix/destruction/law/Many.java
-index 8d20550df..26de39f99 100644
+index 8d20550df..6207d4540 100644
 --- a/mod/laws/src/law/java/ua/zentix/destruction/law/Many.java
 +++ b/mod/laws/src/law/java/ua/zentix/destruction/law/Many.java
-@@ -615,7 +615,7 @@ final class Many {
+@@ -379,6 +379,7 @@ final class Many {
+     }
+     /** What was worked apart until another charge came between is worked together from its beginning, in the steps that were taken. */
+     private void again(Bare b, List<Charge> l) {
++        long z0 = System.nanoTime();
+         double is = now;
+         if (l.stream().allMatch(c -> c.at - first == is)) return;
+         List<Charge> left = new ArrayList<>(l);
+@@ -389,6 +390,7 @@ final class Many {
+             b.on(q[1], q[2]);
+         }
+         now = is;
++        againNs += System.nanoTime() - z0;
+     }
+     private final class Apart implements Bare {
+         private final List<Bare> l;
+@@ -615,7 +617,7 @@ final class Many {
                  if (next == of.length) { over = true; break; }
                  if (of[next].at - first >= until) { if (started) now = Math.max(now, until); break; }
                  long z = System.nanoTime();
@@ -61,7 +87,7 @@ index 8d20550df..26de39f99 100644
                  TIME[4].add(System.nanoTime() - z);
                  running = true;
              }
-@@ -635,7 +635,7 @@ final class Many {
+@@ -635,7 +637,7 @@ final class Many {
                  given += burn(air, fuels, h);
                  air.tau = Blown.SWING * Blown.step(since, 1);
                  air.on(h);
@@ -70,11 +96,11 @@ index 8d20550df..26de39f99 100644
              }
              now = meets ? to : now + h;
              step++;
-@@ -655,6 +655,7 @@ final class Many {
+@@ -655,6 +657,7 @@ final class Many {
      /** For trials: ns in bare ground, air, fronts, faces, setting up. */
      static final java.util.concurrent.atomic.LongAdder[] TIME = java.util.stream.Stream.generate(java.util.concurrent.atomic.LongAdder::new).limit(6).toArray(java.util.concurrent.atomic.LongAdder[]::new);
      private boolean running, over;
-+    long airNs, lateNs, airSteps, maxAir, didBefore; int offs;
++    long againNs, airNs, lateNs, airSteps, maxAir, didBefore; int offs;
      /** Fronts worked once for all the events of a village, through the land as all of them have left it; null where this is all there is. */
      interface Common { OneFront front(Charge c); Cells land(); }
      Common common;
