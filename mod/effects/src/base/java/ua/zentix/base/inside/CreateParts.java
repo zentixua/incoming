@@ -51,6 +51,11 @@ public final class CreateParts {
         void zentix$leaves();
     }
 
+    public interface Runs {
+        /** What it can run against is looked for anew. */
+        void zentix$looks();
+    }
+
     public interface Led {
         /** What moves it: a bearing, a pulley, a piston; null: it is not in memory, or no more. */
         @Nullable BlockEntity zentix$by();

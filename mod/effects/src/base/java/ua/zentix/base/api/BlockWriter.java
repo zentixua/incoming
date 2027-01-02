@@ -42,7 +42,7 @@ import ua.zentix.base.inside.Spills;
 
 /**
  * The only way a part changes the world. It asks claim protection as an explosion of the event's cause, never touches a chunk that is not ready, and
- * leaves alone a block that is no longer the one the law decided about. One writer for one event: a chunk that refused it once refuses it to the end.
+ * leaves alone a block that is no longer the one the law decided about. One writer for one event: a place it was refused once stays refused to the end.
  * What {@link WorldRules} forbid is for the part to know. Server thread.
  */
 public final class BlockWriter {

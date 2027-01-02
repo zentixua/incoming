@@ -13,7 +13,6 @@ import com.simibubi.create.content.contraptions.Contraption;
 import com.simibubi.create.content.contraptions.ContraptionHandler;
 import com.simibubi.create.content.contraptions.MountedStorageManager;
 import com.simibubi.create.content.contraptions.OrientedContraptionEntity;
-import com.simibubi.create.content.contraptions.TranslatingContraption;
 import com.simibubi.create.content.contraptions.bearing.BearingBlock;
 import com.simibubi.create.content.contraptions.bearing.BearingContraption;
 import com.simibubi.create.content.contraptions.bearing.ClockworkContraption;
@@ -374,8 +373,6 @@ public final class Contraptions {
             if (storage instanceof CreateParts.Goods g) g.zentix$without(all, tanks);
             if (goods) for (var a : c.getActors()) if (a.right != null && a.right.data.contains("WorkingPos") && level.getBlockEntity(NBTHelper.readBlockPos(a.right.data, "WorkingPos")) instanceof CreateParts.Joined j) j.zentix$lets();
             if (car instanceof CreateParts.Written w) w.zentix$writes(e);
-            // it keeps what it can run against by the way it goes; asked for another way it looks anew
-            if (c instanceof TranslatingContraption t) for (Direction d : new Direction[]{Direction.UP, Direction.DOWN}) t.getOrCreateColliders(level, d);
             BlockEntity by = e instanceof CreateParts.Led l ? l.zentix$by() : null;
             boolean still = empty(c);
             if (sails > 0 && c instanceof BearingContraption b) {
@@ -565,6 +562,7 @@ public final class Contraptions {
                     c.getBlocks().put(b.pos(), new StructureBlockInfo(b.pos(), b.state().setValue(ChestBlock.TYPE, ChestType.SINGLE), b.nbt()));
             }
             c.invalidateColliders();
+            if (c instanceof CreateParts.Runs r) r.zentix$looks();
         }
 
         static void shows(Entity on, List<BlockPos> at) {

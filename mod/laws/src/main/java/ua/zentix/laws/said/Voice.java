@@ -46,6 +46,8 @@ public final class Voice implements Laws {
         // it was ended, and the power went before the log knew
         orphans.addAll(engine.ruling());
         orphans.removeAll(rules.keySet());
+        // what fire has left of blocks was never said in the language
+        orphans.removeIf(d -> Run.weak(engine.rule(d)) != null);
         // what the log has told again while it was played was told before
         engine.met(false);
     }
@@ -184,6 +186,15 @@ public final class Voice implements Laws {
         });
     }
 
+    /** Not of the language: a charge so deep in that ground has gone off by another way than this engine's, and its shake goes to all that stands there. TNT, kg; m. */
+    public void heave(Place at, Cause by, double kg, double depth, ua.zentix.destruction.law.GroundShock.Medium in) {
+        here(at);
+        known(by);
+        if (!by.may("blocks")) return;
+        long n = named(Gift.at(at, 0, by), 0).number;
+        out.soon(() -> { if (!by.may("falls")) out.hear(new Line.Holds(n)); out.hear(new Line.Give(0, Run.heave(n, block(at.x(), at.y(), at.z()), kg, depth, in))); });
+    }
+
     void end(Doing d) {
         out.soon(() -> {
             if (d.over) return;
@@ -244,7 +255,7 @@ public final class Voice implements Laws {
         if (!d.cause.may("blocks")) return;
         Place p = now.at();
         if (!d.cause.may("falls")) out.hear(new Line.Holds(d.number));
-        out.hear(new Line.Rule(d.number, Run.rule(d.number, p.x(), p.y(), p.z(), now.radius(), now.times())));
+        out.hear(new Line.Rule(d.number, Run.rule(d.number, p.x(), p.y(), p.z(), now.radius(), now.times(), now.plus(), d.since, now.over())));
         d.judged.clear();
         if (was != null && !(was.at().equals(p) && was.radius() == now.radius())) judges(d, was);
         d.judged.clear();
@@ -288,7 +299,7 @@ public final class Voice implements Laws {
             if (!Run.rules(w)) throw new IllegalArgumentException("nobody knows what " + w + " is");
             if (w.contains("/") && facts.substance(w.substring(w.indexOf('/') + 1)) == null) throw new IllegalArgumentException("nobody knows what " + w.substring(w.indexOf('/') + 1) + " is");
         }
-        for (String w : r.plus().keySet()) { if (!Set.of("weight", "ground", "wind").contains(w)) throw new IllegalArgumentException("nobody knows what " + w + " is"); throw not("adds to " + w); }
+        for (String w : r.plus().keySet()) { if (w.equals("weight")) throw not("adds to " + w); if (!Run.STIRS.contains(w)) throw new IllegalArgumentException("nobody knows what " + w + " is"); if (r.plus().get(w)[1] != 0) throw not("has a " + w + " go up and down"); }
         if (r.at().frame() != null) throw not("holds round a body");
         if (r.stick()) throw not("sticks to matter that moves");
         return r;
@@ -299,12 +310,14 @@ public final class Voice implements Laws {
         known(by);
         if (from.frame() != null || to.frame() != null) throw not("changes blocks of what moves");
         // he takes away what was there, and wants nothing to come of it
-        if (!by.may("falls") || !by.may("blocks")) return;
+        if (!by.may("blocks")) return;
         long a = At.of(floor(Math.min(from.x(), to.x())), floor(Math.min(from.y(), to.y())), floor(Math.min(from.z(), to.z()))), b = At.of(floor(Math.max(from.x(), to.x())), floor(Math.max(from.y(), to.y())), floor(Math.max(from.z(), to.z())));
         long n = named(Gift.at(from, 0, by), 0).number;
-        out.soon(() -> out.hear(new Line.Give(0, Run.touched(n, a, b))));
+        out.soon(() -> { if (!by.may("falls")) out.hear(new Line.Holds(n)); out.hear(new Line.Give(0, Run.touched(n, a, b))); });
     }
     private static int floor(double v) { return (int) Math.floor(v); }
+    /** A name for what somebody does there that no word of the language says: blocks another law takes, and the like. */
+    public long deed(Place at, Cause by) { here(at); known(by); return named(Gift.at(at, 0, by), 0).number; }
 
     @Override public List<Deed> deeds(String mod) { List<Deed> l = new ArrayList<>(); for (Doing d : live.values()) if (d.cause.mod().equals(mod)) l.add(d); for (Ruling d : rules.values()) if (d.cause.mod().equals(mod)) l.add(d); l.sort(Comparator.comparing(Deed::id)); return l; }
 

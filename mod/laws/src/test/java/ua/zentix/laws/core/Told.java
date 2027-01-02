@@ -49,6 +49,7 @@ final class Told {
             case Line.Holds h -> true;
             case Line.Rule r -> true;
             case Line.Rests r -> true;
+            case Line.Sleeps r -> true;
             case Line.Found d -> d.chunk() == c;
             case Line.Tick t -> false;
         };

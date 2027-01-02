@@ -62,6 +62,7 @@ import ua.zentix.base.api.Unopened;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.destruction.api.Flown;
 import ua.zentix.destruction.api.Gust;
+import ua.zentix.destruction.api.Support;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Fall;
@@ -225,7 +226,7 @@ public final class Wreck {
         shot = new Seen(level, centre, SEEN, writer, halted);
         if (Physics.ready()) {
             run = new Collapse(shot, centre.getX(), centre.getY(), centre.getZ(), REACH, PIECES, id * 31L + centre.asLong());
-            run.falls = owner == null && cause.may().falls();
+            run.falls = falls();
             run.guests = owner != null;
             if (WHY) run.why = s -> DestructionMod.LOG.info("Fall {} at {}, {} s: {}", id, centre.toShortString(), String.format(Locale.ROOT, "%.2f", run.time), s);
             track = new Track(run, b -> Block.getId(look(b)));
@@ -235,6 +236,11 @@ public final class Wreck {
         }
         shown = Running.start(level, FallPackets.FALL, cause, Vec3.atCenterOf(centre), TOLD, new FallPackets.Whole(centre, track == null ? NOTHING : track.whole()));
         if (track != null) shown.newcomers(this::whole);
+    }
+
+    /** Whether the law of support here says what comes down after what its events take. */
+    private boolean falls() {
+        return owner == null && cause.may().falls() && Support.of(level) == null;
     }
 
     /** Everything in the air as the players who follow the fall have it; null while the laws are at work on it: the tick does not wait for them. */
@@ -739,7 +745,7 @@ public final class Wreck {
 
     private void look(Seen at, Removals r) {
         took = r;
-        found = cause.may().falls() ? Fall.after(at, r, REACH) : null;
+        found = falls() ? Fall.after(at, r, REACH) : null;
     }
 
     private void look(int block, BlockState s) {
@@ -953,6 +959,8 @@ public final class Wreck {
             edge.addAll(done);
             LongOpenHashSet went = new LongOpenHashSet();
             for (BlockPos p : done) went.add(p.asLong());
+            Support by = owner == null ? Support.of(level) : null;
+            if (by != null) by.took(level, in.stream().filter(c -> c.kind == Kind.LEAVES && went.contains(c.at)).map(c -> BlockPos.of(c.at)).toList(), cause);
             for (Change c : in) if (went.contains(c.at)) {
                 landed(c.block);
                 if (c.kind == Kind.LIES || Materials.of(c.is).form() != Stuff.Form.CROWN) {
@@ -1320,7 +1328,7 @@ public final class Wreck {
         });
         known = run.count;
         ways = null;
-        if (!cause.may().falls()) return;
+        if (!falls()) return;
         // it may go down again before it has moved anything
         int[] at = new int[places.size() * 3];
         Stuff[] was = new Stuff[places.size()];

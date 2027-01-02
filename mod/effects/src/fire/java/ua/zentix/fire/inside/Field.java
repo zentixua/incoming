@@ -88,7 +88,7 @@ public final class Field implements Place, Fire.Told {
     private final Map<UUID, Integer> numbers = new HashMap<>();
     /** Numbers without a cause, to be given out again. */
     private final IntArrayList free = new IntArrayList();
-    /** One for a cause while anything of it burns: a chunk that refused it refuses it to the end. Each holds a stand-in of the projectile, some KB. */
+    /** One for a cause while anything of it burns: a place it was refused stays refused to the end. Each holds a stand-in of the projectile, some KB. */
     private final Int2ObjectOpenHashMap<BlockWriter> writers = new Int2ObjectOpenHashMap<>();
     /** Fuel that was poured and has not asked the claims yet. */
     private final LongOpenHashSet poured = new LongOpenHashSet();

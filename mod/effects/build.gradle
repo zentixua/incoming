@@ -151,6 +151,7 @@ neoForge {
             systemProperty 'lab.only', (project.findProperty('partsOnly') ?: '').toString()
             systemProperty 'lab.repeat', (project.findProperty('partsRepeat') ?: '1').toString()
             if (System.getenv('LAB_JVM')) jvmArguments.addAll(System.getenv('LAB_JVM').split(' '))
+            if (System.getenv('LAB_WORKS')) systemProperty 'lab.works', System.getenv('LAB_WORKS')
         }
         // cost of falls in the game loop: lab/Bench.java
         partsServer {
@@ -162,6 +163,8 @@ neoForge {
             // dynamite in a city: lab/City.java
             ['city', 'cellar', 'heaps', 'pile', 'lit', 'game', 'burnt', 'mine', 'blaze', 'kept'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
             if (System.getenv('LAB_WHY')) systemProperty 'zentix.falls.why', 'true'
+            // ticks longer than so many ms, and what of them was the engine's: lab, world/Spikes
+            if (System.getenv('LAB_SPIKES')) systemProperty 'lab.spikes', System.getenv('LAB_SPIKES')
             systemProperty 'lab.fires', System.getenv('LAB_FIRES') ?: ''
             // huge falls and what they leave: lab/Heavy.java
             systemProperty 'lab.heavy', System.getenv('LAB_HEAVY') ?: ''
