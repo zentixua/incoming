@@ -93,6 +93,8 @@ public final class HangGameTests {
 
     private static void play(GameTestHelper test, int number, java.util.function.Consumer<BlockPos> builds, List<Charge> charges) {
         ServerLevel level = test.getLevel();
+        // the other way for comparison: LAB_TODAY=1
+        if (System.getenv("LAB_TODAY") == null) RuinGameTests.switched(test);
         Own.paced(test);
         BlockPos o = RuinGameTests.land(test, number), lo = o.offset(-23, 0, -23), hi = o.offset(44, 30, 33);
         builds.accept(o);

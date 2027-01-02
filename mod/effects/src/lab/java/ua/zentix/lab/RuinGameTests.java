@@ -514,7 +514,7 @@ public final class RuinGameTests {
         return s.length == 0 ? "nothing lost" : String.format(Locale.ROOT, "%d blocks, after %.2f s in the middle, %.2f nine in ten, %.2f the last", s.length, s[s.length / 2], s[s.length * 9 / 10], s[s.length - 1]);
     }
 
-    private static void switched(GameTestHelper test) {
+    static void switched(GameTestHelper test) {
         boolean was = Bursts.on;
         Bursts.on = true;
         Own.after(test, () -> Bursts.on = was);
