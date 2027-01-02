@@ -26,11 +26,11 @@ The recordings and how `tools/build_sounds.py` builds them: Incoming's own, and 
   (30 MB decoded) and is decoded when a strike is announced (`NukeSounds.COMING`).
 - Motor loops and starts: EBU R128 1.5 dB under their ceiling (`MOTOR_LUFS`, build events `MOTOR`; MLRS rail exit 2 dB lower,
   separation pop and catapult at reference: never louder than `REF` where a player can stand).
-- Only far files and `missile_whistle` carry air of their own; the game adds the path's (all of it for a launch: `ClientSounds.launch`), and both
-  dulled near SAM launches (`SoundAssetsTest.launchesCarryNoAirOfTheirOwn`).
+- The SAM and Grad launches and the SAM motor are the ones Artem likes (S-400 and Patriot, two BM-21 recordings). Other recordings for them
+  (#1786 in history) go in only after he has heard them.
 - Loops are steady stationary-engine recordings, not flybys (Doppler jumps back every loop) nor stitched short
   segments (they wobble). `engine()` checks steadiness (momentary loudness std ≤ 1 dB); without a steady recording use noise
-  with the recordings' mean spectrum (`noise_loop`), a near exhaust's with its tearing (`tear`).
+  with the recordings' mean spectrum (`noise_loop`).
 - Native speed: the build rejects `speed()` shifts beyond `SHIFT_MAX` (±25 %) without a `why` (Sachs for explosions, or
   "not physical"); nuclear sections (`NATIVE`: `sirens`, `nuke`, `after`) allow none, and their client pitches stay
   within ±25 % (`NukeTonesTest`): nuclear scale comes from the laws (`BlastPulse`, echo, wind, destruction, storm).

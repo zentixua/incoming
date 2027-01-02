@@ -9,8 +9,6 @@ Anthony Sweeney, U.S. Army - https://commons.wikimedia.org/wiki/File:Patriot_Liv
 bastipictures - https://freesound.org/s/243782/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
 Bertsz - https://freesound.org/s/524307/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
 burning-mir - https://freesound.org/s/155142/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
-Christian Morton, U.S. Army - https://www.dvidshub.net/video/902897 - Public domain - https://commons.wikimedia.org/wiki/Template:PD-USGov - modified
-Christian Morton, U.S. Army - https://www.dvidshub.net/video/975591 - Public domain - https://commons.wikimedia.org/wiki/Template:PD-USGov - modified
 craigsmith - https://freesound.org/s/437910/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
 craigsmith - https://freesound.org/s/437917/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
 craigsmith - https://freesound.org/s/438346/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
@@ -53,6 +51,7 @@ Logicogonist - https://freesound.org/s/810962/ - CC0 1.0 - https://creativecommo
 LudwigMueller - https://freesound.org/s/329555/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
 LukaCafuka - https://freesound.org/s/758207/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
 metrostock99 - https://freesound.org/s/203281/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Mil.ru, Ministry of Defence of the Russian Federation - https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm - CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/ - modified
 minian89 - https://freesound.org/s/152567/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
 musicace17 - https://freesound.org/s/486551/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
 NenadSimic - https://freesound.org/s/149966/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
@@ -61,6 +60,7 @@ nick121087 - https://freesound.org/s/232244/ - CC0 1.0 - https://creativecommons
 nicotep - https://freesound.org/s/547900/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
 Nox_Sound - https://freesound.org/s/550342/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
 OBXJohn - https://freesound.org/s/262509/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Operational Command West (Armed Forces of Ukraine) - https://commons.wikimedia.org/wiki/File:Ukr_bm-21_hrad_firing.webm - CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/ - modified
 Profispiesser - https://freesound.org/s/583065/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
 qubodup - https://freesound.org/s/162417/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
 qubodup - https://freesound.org/s/182794/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
@@ -112,9 +112,9 @@ nuke: incoming/sounds/nuke_launch.ogg, incoming/sounds/nuke_boom_far_1.ogg, inco
 ringing: incoming/sounds/nuke_tinnitus.ogg <- synthesis alone
 after: incoming/sounds/nuke_fire_1.ogg, incoming/sounds/nuke_fire_2.ogg, incoming/sounds/nuke_collapse_1.ogg, incoming/sounds/nuke_collapse_2.ogg, incoming/sounds/nuke_collapse_3.ogg <- 257371, 871765
 misc: incoming/sounds/designator_lock.ogg, incoming/sounds/silent.ogg <- synthesis alone
-sam: incoming/sounds/sam_launch_1.ogg, incoming/sounds/sam_launch_2.ogg, incoming/sounds/sam_launch_3.ogg, incoming/sounds/sam_launch_4.ogg, incoming/sounds/sam_launch_5.ogg, incoming/sounds/sam_engine.ogg <- https://www.dvidshub.net/video/975591, https://commons.wikimedia.org/wiki/File:Patriot_Live_Fire_(563866).webm, https://www.dvidshub.net/video/902897
+sam: incoming/sounds/sam_launch_1.ogg, incoming/sounds/sam_launch_2.ogg, incoming/sounds/sam_launch_3.ogg, incoming/sounds/sam_launch_4.ogg, incoming/sounds/sam_launch_5.ogg, incoming/sounds/sam_engine.ogg <- https://commons.wikimedia.org/wiki/File:Patriot_Live_Fire_(563866).webm, https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm
 landing: incoming/sounds/debris_land_1.ogg, incoming/sounds/debris_land_2.ogg, incoming/sounds/debris_land_3.ogg, incoming/sounds/debris_land_4.ogg, incoming/sounds/debris_land_5.ogg, incoming/sounds/debris_land_metal_1.ogg, incoming/sounds/debris_land_metal_2.ogg, incoming/sounds/debris_land_metal_3.ogg <- 381645, 389303, 407323
-rocket: incoming/sounds/rocket_launch_1.ogg, incoming/sounds/rocket_launch_2.ogg, incoming/sounds/rocket_launch_3.ogg, incoming/sounds/rocket_launch_4.ogg, incoming/sounds/rocket_incoming.ogg <- 241837, 241838, 241839, 241840, 674897, https://commons.wikimedia.org/wiki/File:JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv
+rocket: incoming/sounds/rocket_launch_1.ogg, incoming/sounds/rocket_launch_2.ogg, incoming/sounds/rocket_launch_3.ogg, incoming/sounds/rocket_launch_4.ogg, incoming/sounds/rocket_incoming.ogg <- 241837, 241838, 241839, 241840, 674897, https://commons.wikimedia.org/wiki/File:JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv, https://commons.wikimedia.org/wiki/File:Ukr_bm-21_hrad_firing.webm
 loiter: incoming/sounds/loiter_engine.ogg, incoming/sounds/loiter_engine_far.ogg, incoming/sounds/loiter_dive.ogg, incoming/sounds/loiter_launch_1.ogg, incoming/sounds/loiter_launch_2.ogg, incoming/sounds/loiter_launch_3.ogg <- 162417, 479922, 854352
 grid: incoming/sounds/grid_fail_1.ogg, incoming/sounds/grid_fail_2.ogg, incoming/sounds/grid_fail_3.ogg, incoming/sounds/grid_spark_1.ogg, incoming/sounds/grid_spark_2.ogg, incoming/sounds/grid_spark_3.ogg, incoming/sounds/grid_spark_4.ogg, incoming/sounds/grid_hum_1.ogg, incoming/sounds/grid_hum_2.ogg, incoming/sounds/grid_power_down_1.ogg, incoming/sounds/grid_power_down_2.ogg, incoming/sounds/grid_power_up_1.ogg, incoming/sounds/grid_power_up_2.ogg <- 139970, 210878, 262509, 367456, 434359, 438494, 451933, 547900, 573936
 sonic: incoming/sounds/sonic_crack.ogg, incoming/sounds/sonic_boom.ogg <- synthesis alone
