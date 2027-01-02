@@ -179,6 +179,8 @@ public final class Fire {
     private final Told told;
     private final long seed;
     private final LongMap<Cell> cells = new LongMap<>();
+    /** Counts those that were added. */
+    private long made;
     /** Those something happens to; a burnt wood costs nothing once it is cold. */
     private final List<Cell> active = new ArrayList<>();
     private final LongInts pools = new LongInts();
@@ -187,6 +189,17 @@ public final class Fire {
     private final Halls halls;
     /** Seconds this fire has gone on. */
     private double clock;
+    /**
+     * s: what burns through does so together with all that would within so many seconds. Nobody sees whether a beam holds a little longer, and each such moment is a question about a whole building: a town on fire asked one in every second of ten
+     * minutes, which cost twice what its fire does.
+     */
+    private static final double MOMENT = 15;
+
+    /** Whether the last step held one, or the one under way does, for what stands within some 16 blocks: not all of a town at once. */
+    public boolean moment(Cell c) {
+        double at = clock + MOMENT * ((Place.key(c.x >> 8, 0, c.z >> 8) * 0x9E3779B97F4A7C15L >>> 40) / (double) (1 << 24));
+        return (long) (at / MOMENT) != (long) ((at - dt) / MOMENT);
+    }
     /** By cubes of 4: how many have caught lately, each counted less as time goes; and for this step what burns there and how far the day is let in round it. */
     private final LongDoubles caught = new LongDoubles(), burns = new LongDoubles(), lets = new LongDoubles();
     /** J by name: burnt, of it in rooms; what rooms gave to walls and to what burns; what the day took without a flame. */
@@ -361,6 +374,7 @@ public final class Fire {
         outs = true;
         // glow is looked at anew in that step, and is gone
         sinceSlow = SLOW;
+        turn += turn & 1;
     }
 
     /** A short gust: what has just caught goes out, a flame that has hold does not. Fuel that lies burning is no candle. */
@@ -406,6 +420,7 @@ public final class Fire {
 
     private void set(Cell c) {
         Cell was = cells.put(Place.key(c.x, c.y, c.z), c);
+        made++;
         if (was != null) drop(was);
         c.heard = true;
         c.seek = true;
@@ -462,6 +477,14 @@ public final class Fire {
         caught.fade(Math.exp(-dt / LATELY), 1e-3);
         living = false;
         start(outs ? Work.OUT : Work.TOUCH);
+    }
+
+    /** Steps of which a quiet flame takes one, as long as all of them. */
+    private static final int QUIET = 4;
+
+    /** A flame out of doors that reaches nothing that could still catch: it only burns down, and that is the same by longer steps. Two thirds of a town on fire are such flames. */
+    private static boolean quiet(Cell c) {
+        return c.near != null && c.catches == 0 && c.cover <= 0 && c.within == 0 && c.outer >= 1 && !c.lost && !c.seek && c.wet <= 0 && c.stuff != Stuff.POOL;
     }
 
     private void start(Work what) {
@@ -572,7 +595,21 @@ public final class Fire {
                     if (c.dead || c.stage != Cell.Stage.BURNS || c.lit == changes.step() || !place.ready(c.x, c.z)) continue;
                     burning.add(c);
                     burns.addTo(Place.key(c.x >> 2, c.y >> 2, c.z >> 2), 1);
+                    boolean turn = (changes.step() + c.x + c.y + c.z & QUIET - 1) == 0;
+                    if (c.waits = !turn && quiet(c)) {
+                        c.waited += dt;
+                        continue;
+                    }
+                    if (!turn && c.near != null && c.catches == 0 && !c.lost && (c.look -= dt) > 0) {
+                        // it reaches nothing that could catch: those beside it warm it as they did, and its soot goes up later
+                        c.in += c.beside;
+                        c.sooty += dt;
+                        continue;
+                    }
+                    double step = dt;
+                    dt += c.waited;
                     touch(c);
+                    dt = step;
                 }
                 if (next < count) return false;
                 seek();
@@ -602,6 +639,11 @@ public final class Fire {
                 halls.tell();
                 if (sinceSlow < SLOW) {
                     start(Work.CHANGE);
+                } else if ((turn & 1) == 1) {
+                    // glow changes slowest of all
+                    turn++;
+                    sinceSlow = 0;
+                    start(Work.CHANGE);
                 } else {
                     together = new LongMap<>();
                     start(Work.GATHER);
@@ -628,7 +670,16 @@ public final class Fire {
             case CHANGE -> {
                 for (int end = Math.min(count, next + UNIT); next < end; next++) {
                     Cell c = active.get(next);
-                    if (!c.dead) change(c);
+                    if (!c.dead && !c.waits) {
+                        double step = dt;
+                        dt += c.waited;
+                        c.waited = 0;
+                        change(c);
+                        dt = step;
+                    } else if (c.waits) {
+                        living = true;
+                        c.waits = false;
+                    }
                     if (!c.dead && c.active) active.set(kept++, c);
                     if (!c.dead && c.stage == Cell.Stage.BURNS) lit.add(c);
                 }
@@ -677,6 +728,7 @@ public final class Fire {
         c = new Cell(x, y, z, s, alive);
         if (alive) c.damp = place.damp(x, y, z, damp);
         cells.put(key, c);
+        made++;
         wake(c);
         return c;
     }
@@ -730,8 +782,9 @@ public final class Fire {
         for (int up = 1, at = b.near.length - OVER; up <= OVER; up++, at++) {
             Cell o = b.near[at];
             if (anew || o != null && o.dead) b.near[at] = o = cell(known, b.x, b.y + up, b.z);
-            if (o != null) soot(o, dt * .012 * b.flames() / up);
+            if (o != null) soot(o, (dt + b.sooty) * .012 * b.flames() / up);
         }
+        b.sooty = 0;
     }
 
     /** Those its flames reach that can still catch come first; those that burn give back to it. */
@@ -936,6 +989,7 @@ public final class Fire {
 
     /** What a face of it gives, W/m², with air enough and without its own flame: fresh matter most, and less the thicker its char. */
     private double gives(Cell c, Fuel f, double own, double on, double cover) {
+        if (c.fuel <= 0) return 0;
         double burntOf = (1 - c.fuel) * f.kg * f.joules / Math.max(1, faces(c));
         // and then goes on at a third: char burns away outside as fast as it grows inside (the cone; .65 mm a minute in Eurocode 5)
         double shut = Math.min(2, burntOf / f.chars);
@@ -1043,7 +1097,7 @@ public final class Fire {
             c.charred = Math.max(c.charred, .55 + .45 * Cell.rise(1, .35, c.fuel));
             c.heat = 1;
             c.coals = Math.min(1, c.coals + dt / BEDS);
-            if (c.fuel <= 0 || f.chars < NEVER && Math.max(c.cover, c.outer) >= 1 && c.air > .5 && most < (f.kg >= THICK ? LAST : .7 * LAST)) {
+            if (moment(c) && (c.fuel <= 0 || f.chars < NEVER && Math.max(c.cover, c.outer) >= 1 && c.air > .5 && most < (f.kg >= THICK ? LAST : .7 * LAST))) {
                 spent(c);
             } else if (c.wet >= .7) {
                 // put out: what is left of it still holds, and can burn again when it is dry
@@ -1067,7 +1121,7 @@ public final class Fire {
             // nothing new lights by a glow: the day takes of it as well
             c.fuel -= c.glows * pace(c) / (f.kg * f.joules);
             c.glows = 0;
-            if (c.fuel <= 0) {
+            if (c.fuel <= 0 && moment(c)) {
                 spent(c);
                 return;
             }
@@ -1220,11 +1274,14 @@ public final class Fire {
         for (int p = 0; p < n; p++) foot[p] = a.low[p];
         // what would burn with air enough
         double most = 0;
+        boolean news = h.made != made;
+        h.made = made;
         int by = -1;
         boolean any = false;
         for (int i = 0; i < faces; i++) {
             Cell c = h.cell[i];
-            if (c == null || c.dead) h.cell[i] = c = cells.get(h.face.get(i));
+            // one that fire has not touched is looked for only when somebody new was touched since
+            if (c == null && news || c != null && c.dead) h.cell[i] = c = cells.get(h.face.get(i));
             if (c == null || c.stage != Cell.Stage.BURNS) continue;
             if (c.lit == changes.step()) {
                 any = true;

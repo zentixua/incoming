@@ -438,7 +438,7 @@ public final class Draft {
                 for (int k = 0; k <= KINDS; k++) thick[k][i] = sum[k] * by;
                 off = Math.max(off, Math.abs(thick[KINDS][i] / was - 1));
             }
-            if (off < 1e-7) break;
+            if (off < 1e-5) break;
         }
         for (int f = 0; f < flows; f++) {
             int a = out1[f], b = in1[f];

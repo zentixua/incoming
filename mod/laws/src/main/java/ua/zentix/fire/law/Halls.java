@@ -60,6 +60,8 @@ public final class Halls {
         final Ints parts = new Ints();
         int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1, roofs;
         long read;
+        /** How many cells there were when those of its faces were last looked for. */
+        long made = -1;
         /** The fire's second it was read in. */
         double found;
         boolean lost, gone;

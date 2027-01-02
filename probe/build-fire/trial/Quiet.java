@@ -1,0 +1,3 @@
+package ua.zentix.fire.law;
+/** How many of the flames of a house have nothing left to light, by the minute. */
+final class Quiet { public static void main(String[] a) { Yard y = new Yard().house(0, 0); Fire f = y.start(7); y.spark(); for (int t = 1; t <= 600; t++) { f.step(1); if (t % 30 == 0) { int n = 0, none = 0, out = 0; java.util.Map<Stuff, Integer> of = new java.util.TreeMap<>(); for (Cell c : f.burning()) { n++; if (c.near != null && c.catches == 0) none++; if (c.within == 0) out++; if (c.near != null) for (int i = 0; i < c.catches; i++) of.merge(c.near[i].stuff, 1, Integer::sum); } System.out.printf("%d s: %d burn, %d light nothing, %d outside alone; what the rest reach %s%n", t, n, none, out, of); } } } }

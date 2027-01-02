@@ -680,7 +680,7 @@ public final class FireGameTests {
                 if (loose[0] > 10) throw new IllegalStateException("for ten seconds a block hangs by nothing: " + told(level, at, hang));
                 rest[0] = n == 0 && !Destruction.falls(level, at, 40) ? rest[0] + 1 : 0;
             }
-            if (t.getTick() % 1200 == 0) System.out.println("HANGS " + at.toShortString() + " minute " + t.getTick() / 1200 + ": " + n + " burn, " + stands(level, at) + " stand, " + told(level, at, hang) + (n < 4 ? Field.of(level).last(at, 40) : ""));
+            if (t.getTick() % 1200 == 0) System.out.println(String.format("CPU %.1f ", cpu()) + "HANGS " + at.toShortString() + " minute " + t.getTick() / 1200 + ": " + n + " burn, " + stands(level, at) + " stand, " + told(level, at, hang) + (n < 4 ? Field.of(level).last(at, 40) : ""));
             t.assertTrue(rest[0] > 5, n + " still burn");
             t.assertTrue(look && hang.isEmpty(), "hang: " + told(level, at, hang));
         }).thenSucceed();
@@ -716,6 +716,14 @@ public final class FireGameTests {
         List<BlockPos> hang = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(all.minX(), all.minY(), all.minZ(), all.maxX(), all.maxY(), all.maxZ())) if (!level.getBlockState(p).isAir() && !stands.contains(p)) hang.add(p.immutable());
         return hang;
+    }
+
+    /** s of work of the game's own threads since the start: what a whole fire costs is seen by it in a minute, where the town of FireBench takes ten. */
+    private static double cpu() {
+        var threads = java.lang.management.ManagementFactory.getThreadMXBean();
+        long all = 0;
+        for (long id : threads.getAllThreadIds()) all += Math.max(0, threads.getThreadCpuTime(id));
+        return all / 1e9;
     }
 
     /** Fire and falls joined: a house burns, its roof comes down, and nothing hangs or burns on for ever. */

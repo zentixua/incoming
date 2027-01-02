@@ -862,8 +862,6 @@ public final class Field implements Place, Fire.Told {
 
     /** Steps between two looks at the air of rooms for the save: a save has it at most so much older than the fire itself. */
     private static final int AIRS = 5;
-    /** Steps in which what grew weaker and what burnt through is gathered before the world hears of it: no eye sees whether a beam burnt through a few seconds later. */
-    private static final int WORDS = 4;
     private int steps;
     private Set<LevelChunk> aired = new HashSet<>();
 
@@ -922,12 +920,14 @@ public final class Field implements Place, Fire.Told {
         });
         weaker.addAll(news);
         news.clear();
-        // each word of it is a question about a whole building: those of some seconds are one
-        if (steps % WORDS == 0 || !fire.lives()) {
-            tells.addAll(weaker);
-            weaker.clear();
-            due.addAll(gone.values());
-        }
+        // each word of it is a question about a whole building: it goes with what burns through, which the law gathers
+        boolean over = !fire.lives();
+        weaker.removeIf(c -> {
+            boolean now = over || c.gone() || fire.moment(c);
+            if (now) tells.add(c);
+            return now;
+        });
+        due.addAll(gone.values());
         show();
         long now = level.getGameTime();
         if (Trace.on()) seats.look(level, fire.alight(), causes, now);
