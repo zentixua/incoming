@@ -80,7 +80,7 @@ Never reading unloaded chunks from tick: AGENTS.md.
 - An INITIALIZE_LIGHT neighbour has live light without being FULL, and `ImposterProtoChunk.isUnsaved()` is always false,
   so vanilla never saves its changed light. `BlockLighting` saves changed wrapped neighbours itself, one per work unit,
   after its light fence (all eight cost 27.5 % of the thread at 500 kt). It asks `isReadyForSaving`
-  first: a worker may be writing ores into it. Never promote the
+  first (worldgen). Never promote the
   ring to FULL (recursively loads a dark city) or genuine ProtoChunks (they generate terrain outside the ruin plan).
 - Legacy recovery, only where an earlier version left strikes or outages (`onWorld`), borrows a saved FULL ring-1 once (else removing a ghost peak kills valid light from an absent
   source); repair holds no tickets, never holds on enqueue. Both source and boundary checks are needed
