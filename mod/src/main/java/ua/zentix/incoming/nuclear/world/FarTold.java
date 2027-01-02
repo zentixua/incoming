@@ -237,9 +237,9 @@ public final class FarTold {
             for (Long2ObjectOpenHashMap<Telling> of : h.sent.values()) {
                 Telling t = of.get(square);
                 if (t == null || NuclearPrep.horizontal(at, t.burst.d) > radius(t.burst.d)) continue;
+                // of several bursts each for itself: one may have been called off before it got here, another's ruins may still be owed
                 h.later.add(new Later(t, chunk));
                 h.calm = false;
-                return;
             }
         });
     }
