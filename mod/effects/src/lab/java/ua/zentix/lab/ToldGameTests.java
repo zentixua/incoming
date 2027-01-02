@@ -3,6 +3,7 @@ package ua.zentix.lab;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -22,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.BlockFacts;
 import ua.zentix.base.api.Cause;
@@ -72,16 +74,31 @@ public final class ToldGameTests {
         p.box(5, 0, 8, 5, 1, 8, Blocks.AIR);
     }
 
+    /** As {@code six drone} has them: brick, floors of stone, windows, a wall across every eight; six storeys. */
+    private static void flats(Put p) {
+        for (int n = 0; n < 6; n++) for (int x = 0; x < 25; x++) for (int z = 0; z < 13; z++) {
+            boolean side = x == 0 || z == 0 || x == 24 || z == 12, wall = side || x % 8 == 0 && z != 6;
+            for (int k = 0; k < 3; k++) if (wall) p.at(x, 4 * n + k, z, side && k == 1 && (x + z) % 4 > 1 && x % 8 != 0 ? Blocks.GLASS : Blocks.BRICKS);
+            p.at(x, 4 * n + 3, z, n == 5 ? Blocks.DEEPSLATE_TILES : Blocks.SMOOTH_STONE);
+        }
+    }
+
     private static final List<Scene> SCENES = List.of(
             new Scene("brick house, 19 kg before its wall", new Vec3(5.5, 1.5, -2.5), 19, null, p -> house(p, Blocks.BRICKS, Blocks.SMOOTH_STONE, 2)),
             new Scene("brick house, 8 kg on its wall", new Vec3(3.5, 1.5, -.1), 8, Direction.SOUTH, p -> house(p, Blocks.BRICKS, Blocks.SMOOTH_STONE, 2)),
             new Scene("wooden house, 4 kg inside", new Vec3(5.5, .5, 4.5), 4, null, p -> house(p, Blocks.OAK_PLANKS, Blocks.OAK_PLANKS, 1)),
+            new Scene("brick house of one storey, 19 kg inside", new Vec3(5.5, .5, 4.5), 19, null, p -> house(p, Blocks.BRICKS, Blocks.OAK_PLANKS, 1)),
+            new Scene("flats, 19 kg in a room", new Vec3(11.5, 9.5, 3.5), 19, null, ToldGameTests::flats),
+            new Scene("flats, 50 kg on the wall of the third storey", new Vec3(10.5, 9.5, -.3), 50, Direction.SOUTH, ToldGameTests::flats),
             new Scene("stone tower, 50 kg at its foot", new Vec3(5.5, .5, -1.5), 50, null, p -> house(p, Blocks.STONE_BRICKS, Blocks.OAK_PLANKS, 6)));
 
     /** What one way has told of one scene. */
     private static final class Heard {
         final Map<Integer, Shown> falls = new HashMap<>();
         final Map<Material, double[]> bits = new LinkedHashMap<>();
+        /** Blocks that leave whole, and the sum of their speeds, m/s. */
+        final Map<Material, double[]> whole = new LinkedHashMap<>();
+        private final Map<Shown, Set<Integer>> known = new IdentityHashMap<>();
         final Map<Material, Integer> of = new LinkedHashMap<>();
         final Map<Material, Double> broke = new LinkedHashMap<>();
         /** Ticks after the burst, of each block that left the world. */
@@ -109,6 +126,15 @@ public final class ToldGameTests {
         }
 
         private void takes(Shown s) {
+            // a fall's pieces have numbers of its own
+            for (Shown.Part q : s.parts.values()) if (q.from < 0 && known.computeIfAbsent(s, k -> new HashSet<>()).add(q.id)) {
+                double v = q.speed(new Vector3f()).length();
+                for (int b : q.block) {
+                    double[] to = whole.computeIfAbsent(of(s, b), m -> new double[2]);
+                    to[0]++;
+                    to[1] += v;
+                }
+            }
             for (Shown.Bit b : s.bits) {
                 double[] to = bits.computeIfAbsent(of(s, b.block()), m -> new double[2]);
                 to[0]++;
@@ -137,6 +163,8 @@ public final class ToldGameTests {
         String says() {
             StringBuilder b = new StringBuilder();
             bits.forEach((m, v) -> b.append(String.format(Locale.ROOT, " %s %.0f at %.0f m/s,", m.name(), v[0], v[1] / v[0])));
+            b.append(" whole:");
+            whole.forEach((m, v) -> b.append(String.format(Locale.ROOT, " %s %.0f at %.0f m/s,", m.name(), v[0], v[1] / v[0])));
             StringBuilder k = new StringBuilder();
             broke.forEach((m, v) -> k.append(String.format(Locale.ROOT, " %s %.0f,", m.name(), v / 1000)));
             int[] l = left.stream().mapToInt(i -> i).sorted().toArray();
@@ -160,7 +188,7 @@ public final class ToldGameTests {
             BlockPos at = RuinGameTests.land(test, 250 + i);
             s.builds.accept((x, y, z, b) -> level.setBlock(at.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
             Map<BlockPos, BlockState> m = new HashMap<>();
-            for (BlockPos p : BlockPos.betweenClosed(at, at.offset(10, 30, 8))) if (!level.getBlockState(p).isAir()) m.put(p.immutable(), level.getBlockState(p));
+            for (BlockPos p : BlockPos.betweenClosed(at, at.offset(25, 30, 13))) if (!level.getBlockState(p).isAir()) m.put(p.immutable(), level.getBlockState(p));
             stood.add(m);
             Heard h = all[i] = new Heard();
             Own.listener(test, "told" + i, packet -> h.hears(level, packet)).teleportTo(at.getX() + 5, at.getY() + 6, at.getZ() - 20);
@@ -219,7 +247,7 @@ public final class ToldGameTests {
     @GameTest(template = "pad", batch = "told_alone", timeoutTicks = 3000)
     public static void whatIsInBitsAtOnceIsToldToo(GameTestHelper test) {
         ServerLevel level = test.getLevel();
-        BlockPos at = RuinGameTests.land(test, 262), hole = at.offset(3, 1, 0);
+        BlockPos at = RuinGameTests.land(test, 270), hole = at.offset(3, 1, 0);
         house((x, y, z, b) -> level.setBlock(at.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE), Blocks.BRICKS, Blocks.SMOOTH_STONE, 2);
         Map<BlockPos, BlockState> stood = new HashMap<>();
         for (BlockPos p : BlockPos.betweenClosed(at, at.offset(10, 8, 8))) if (!level.getBlockState(p).isAir()) stood.put(p.immutable(), level.getBlockState(p));

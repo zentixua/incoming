@@ -247,7 +247,7 @@ final class Airs {
             double f = now(c) / room[p];
             if (!(f > 0)) continue;
             none[of[c]][i] = false;
-            x.e[i] = (float) (f * e[p]); x.mass[i] = (float) (f * mass[p]); x.smoke[i] = (float) (f * smoke[p]); x.sum[i] = (float) (f * sum[p]); x.motion[i] = 0;
+            x.e[i] = (float) (f * e[p]); x.mass[i] = (float) (f * mass[p]); gas(x)[i] = (float) (f * smoke[p]); x.sum[i] = (float) (f * sum[p]); x.motion[i] = 0;
         }
     }
     private long[] doorWas = new long[0];
@@ -332,7 +332,7 @@ final class Airs {
             Air x = box[of[c]];
             room[p] += now[c]; then[p] += end[c];
             if (!none[of[c]][i]) { e[p] += x.e[i] + x.motion[i]; mass[p] += first ? RHO0 * now[c] : x.mass[i]; }
-            smoke[p] += x.smoke[i]; sum[p] += x.sum[i];
+            smoke[p] += gas(x)[i]; sum[p] += x.sum[i];
             empty(of[c], i);
         }
         for (int p = 0; p < n; p++) { room[p] = Math.max(room[p], .02); then[p] = Math.max(then[p], .02); if (mass[p] < 1e-4) mass[p] = 1e-4; }
@@ -349,7 +349,7 @@ final class Airs {
         took(7);
     }
     /** In the boxes' own loops a place with no air of theirs is calm air. */
-    private void empty(int l, int i) { Air x = box[l]; x.motion[i] = 0; x.e[i] = 0; x.mass[i] = (float) RHO0; x.smoke[i] = 0; x.sum[i] = 0; none[l][i] = true; }
+    private void empty(int l, int i) { Air x = box[l]; x.motion[i] = 0; x.e[i] = 0; x.mass[i] = (float) RHO0; gas(x)[i] = 0; x.sum[i] = 0; none[l][i] = true; }
     /** By place: no gas is there, for a smaller land had all of it. */
     private boolean[][] none;
     private boolean first = true;
@@ -606,7 +606,7 @@ final class Airs {
     private double p(int q, int l, double ahead) { if (q >= 0) return G1 * (e[q] - ahead * sum[q]) / room[q]; if (q == SKY) return 0; Air x = box[l]; return G1 * (x.e[~q] - ahead * x.sum[~q]); }
     private double rho(int q, int l) { return q >= 0 ? mass[q] / room[q] : q == SKY ? RHO0 : box[l].mass[~q]; }
     private double over(int q, int l) { return q >= 0 ? e[q] / room[q] : q == SKY ? 0 : box[l].e[~q]; }
-    private double soot(int q, int l) { return q >= 0 ? smoke[q] / room[q] : q == SKY ? 0 : box[l].smoke[~q]; }
+    private double soot(int q, int l) { return q >= 0 ? smoke[q] / room[q] : q == SKY ? 0 : gas(box[l])[~q]; }
     /** How fast the air of a place goes along an axis of its land. */
     private double pace(int q, int l, int g) {
         if (q == SKY) return 0;
@@ -686,9 +686,9 @@ final class Airs {
     private void to(int p, int l, double q, double m, double c) {
         if (p >= 0) { de[p] += q; dm[p] += m; ds[p] += c; return; }
         Air x = box[l];
-        if (p == SKY) { x.outEnergy -= q; x.outSmoke -= c; return; }
+        if (p == SKY) { x.outEnergy -= q; x.fuelled().out -= c; return; }
         int i = ~p;
-        x.e[i] -= (float) q; x.sum[i] += (float) q; x.mass[i] = Math.max(x.mass[i] - (float) m, 1e-4f); x.smoke[i] -= (float) c;
+        x.e[i] -= (float) q; x.sum[i] += (float) q; x.mass[i] = Math.max(x.mass[i] - (float) m, 1e-4f); gas(x)[i] -= (float) c;
     }
     private void pays(int p, int l, double j) {
         if (p >= 0) e[p] = Math.max(-.95 * E0 * room[p], e[p] - j); else if (p == SKY) box[l].outEnergy -= j; else box[l].e[~p] = Math.max((float) (-.95 * E0), box[l].e[~p] - (float) j);
@@ -710,7 +710,7 @@ final class Airs {
     static final int SHUT = Integer.MIN_VALUE + 1;
     /** Pa over the open air's. */
     double pressure(int node, int l) { return node == SHUT ? 0 : G1 * over(node, l); }
-    void give(int node, int l, double joules, double kg) { if (node >= 0) { e[node] += joules; mass[node] += kg; smoke[node] += kg; box[l].gave += kg; } else if (node == SKY || node == SHUT) box[l].outEnergy += joules; else box[l].give(~node, joules, kg); }
+    void give(int node, int l, double joules, double kg) { if (node >= 0) { e[node] += joules; mass[node] += kg; smoke[node] += kg; box[l].fuelled().gave += kg; } else if (node == SKY || node == SHUT) box[l].outEnergy += joules; else box[l].give(~node, joules, kg); }
     double can(int node, int l) { return node == SKY || node == SHUT ? Double.MAX_VALUE : node >= 0 ? .5 * (e[node] + E0 * room[node]) : box[l].can(~node); }
     void pay(int node, int l, double joules) { if (node == SHUT) node = SKY; if (node >= 0) e[node] -= joules; else if (node == SKY) box[l].outEnergy -= joules; else box[l].pays(~node, joules); }
     /** For the eye: the piece with the strongest pressure. */
@@ -728,15 +728,17 @@ final class Airs {
     interface Each { void see(int land, int place, double room, double joules, double smoke); }
     /** All air there is, by cell. */
     void each(Each e) {
-        for (int l = 0; l < box.length; l++) { Air x = box[l]; for (int i = 0; i < x.all; i++) if (x.air[i] > 0) e.see(l, i, 1, x.e[i], x.smoke[i]); }
+        for (int l = 0; l < box.length; l++) { Air x = box[l]; for (int i = 0; i < x.all; i++) if (x.air[i] > 0) e.see(l, i, 1, x.e[i], gas(x)[i]); }
         for (int c = 0; c < cells; c++) { int p = in[c]; double f = now(c) / room[p]; e.see(of[c], at[c], now(c), f * this.e[p], f * smoke[p]); }
     }
-    private double gave() { double g = 0; for (Air x : box) g += x.gave; return g; }
+    /** What has not burnt yet, by block: one gas for all of these airs, for it is one charge. */
+    private static float[] gas(Air x) { return x.fuelled().at; }
+    private double gave() { double g = 0; for (Air x : box) g += x.fuelled().gave; return g; }
     /** What the gas burns with the air, where it is; what has left burns outside. */
     double burn(double joules) {
         double g = gave(), out = 0;
         if (g <= 0) return 0;
-        for (Air x : box) { out += x.outSmoke; double y = x.gave; x.gave = g; x.outSmoke = 0 + x.outSmoke; x.burn(joules); x.gave = y; }
+        for (Air x : box) { Air.Fuel f = x.fuelled(); out += f.out; double y = f.gave; f.gave = g; x.burn(joules, f); f.gave = y; }
         for (int p = 0; p < n; p++) e[p] += joules * smoke[p] / g;
         return joules * (1 - out / g);
     }
