@@ -308,28 +308,19 @@ public final class FarLods {
      */
     private static boolean unwritten(ServerLevel level, LevelChunk loaded, java.util.UUID player) {
         ChunkPos pos = loaded.getPos();
-        long chunk = pos.toLong(), now = level.getGameTime();
         NuclearWorld nuclear = NuclearWorld.get(level);
-        ScarQueue scars = nuclear.scars();
-        if (!scars.queued(chunk)) return false;
-        NuclearClaims claims = NuclearClaims.get(level);
-        int applied = loaded.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0);
         boolean struck = false;
         RuinPlan most = null;
-        Detonation by = null;
-        for (java.util.List<Detonation> of : java.util.List.of(NuclearEvents.get(level).past(), NuclearEvents.get(level).detonations())) for (Detonation d : of) {
-            if (d.id() <= applied || !scars.queued(chunk, d) || ScarQueue.due(d, pos) > now || claims.denied(d.id(), chunk)) continue;
+        for (Detonation d : nuclear.scars().unwritten(pos, level.getGameTime())) {
+            // as every far copy by the stored word of a claim: the write asks, and takes the ruins back if it is refused
+            if (NuclearClaims.get(level).denied(d.id(), pos.toLong())) continue;
             RuinContext ctx = nuclear.ruinsIfKept(d.id());
-            RuinPlan plan = ctx == null ? null : scars.planned(ctx, d, chunk);
+            RuinPlan plan = ctx == null ? null : nuclear.scars().planned(ctx, d, pos.toLong());
             if (plan == RuinPlan.EMPTY) continue;
             struck = true;
-            if (plan == null || most != null && most.lowered() >= plan.lowered()) continue;
-            most = plan;
-            by = d;
+            if (plan != null && (most == null || most.lowered() < plan.lowered())) most = plan;
         }
         if (most == null) return struck;
-        long[] at = most.writes(loaded);
-        if (!claims.allows(level, by, chunk, at, at.length)) return false;
         AheadChunks.Copy copy = AheadChunks.Copy.of(level, loaded, most, PowerGrid.get(level).dark(pos.x, pos.z, ua.zentix.incoming.grid.Blackouts.now(level)));
         if (copy != null) ua.zentix.incoming.compat.VoxyLods.sendTo(level, pos, copy::ruined, most.lowered(), player);
         return true;

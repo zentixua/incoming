@@ -326,6 +326,13 @@ public final class SuddenFarGameTests {
                 LevelChunkSection copy = FarPicture.waiting(came.player, chunk, pane.getY() >> 4);
                 h.assertTrue(copy != null, "nothing was sent in place of what was overwritten");
                 h.assertTrue(!copy.getBlockState(pane.getX() & 15, pane.getY() & 15, pane.getZ() & 15).is(Blocks.GLASS), "the chunk went with its glass whole");
+                // an operator's clear throws the plans away, and the ruins are owed still
+                NuclearStrikes.clear(level);
+                h.assertTrue(nuclear.scars().queued(chunk), "its ruins were forgotten with the clear: the check means nothing");
+                FarPicture.sent(came.player);
+                FarPicture.overwritten(came.player, chunk);
+                copy = FarPicture.waiting(came.player, chunk, pane.getY() >> 4);
+                h.assertTrue(copy == null || !copy.getBlockState(pane.getX() & 15, pane.getY() & 15, pane.getZ() & 15).is(Blocks.GLASS), "after a clear the chunk went with its glass whole");
                 h.succeed();
             }
         });

@@ -290,6 +290,8 @@ def take(text):
         mbit, _, trip = line.partition("~")
         if not re.fullmatch(r"near|far|(jump|die|new)@[\d.]+|(back|out)@[\d.]+-[\d.]+", where):
             raise argparse.ArgumentTypeError(p)
+        if trip and not mbit:
+            raise argparse.ArgumentTypeError(f"{p}: a round trip needs a rate")
         out.append((where, float(mbit or 0), float(trip or 0)))
     return kt if kt == "raid" else int(kt), out
 
