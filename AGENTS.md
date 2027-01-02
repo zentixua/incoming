@@ -117,7 +117,7 @@ tick budget.
 - Unsaved server state lives in non-persistent NeoForge world/player attachments, never statics (statics survive
   single-player world changes).
 - `sound/`: Minecraft-free projectile sound shared by server and client; audible reach `strike/Hearing`.
-- New `/incoming` commands or syntax also update Almighty's notes `data/incoming/almighty/notes/strikes.md`. Munition
+- Munition
   recipes use Create with a vanilla fallback via `neoforge:mod_loaded`.
 - Units: block = meter; speeds in blocks/tick (per weapon: `entity.md`; g = 0.0245 blocks/tick²; sound 17.15
   blocks/tick). Shared world air: `util/Air`. Nuclear model in meters/seconds/kilotons, converted by `Detonation` with

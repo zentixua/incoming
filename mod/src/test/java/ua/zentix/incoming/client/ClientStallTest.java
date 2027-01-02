@@ -9,12 +9,17 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * After a blocked client thread the conventional effects follow the server's clock ({@link ClientStall}): a client and a
  * server played tick by tick, the server's time packet every 20 of its ticks, the client's frames as {@code Minecraft.runTick}
- * runs them (the timer's ticks, the queued packets, then at most ten ticks).
+ * runs them (the timer's ticks, the queued packets, then at most ten ticks with their pre and post events).
  */
 class ClientStallTest {
     /** A client and a server on one wall clock (ms). */
     private static final class Play {
-        final ClientStall.Lost lost = new ClientStall.Lost();
+        final ClientStall.Watch watch = new ClientStall.Watch();
+        final ClientStall.Lost lost = watch.lost;
+        /** The same rule told of every packet as it comes (what a hook in the packet handler would see): the two must agree. */
+        final ClientStall.Lost told = new ClientStall.Lost();
+        long toldMoved;
+        final Object here = new Object();
         final Random random = new Random(7);
         /** Server game time, the time of its next tick (ms), the client level's game time and the effects' clock. */
         long server, serverNext, level, effects, moved;
@@ -42,18 +47,21 @@ class ClientStallTest {
             residual += ms;
             int asked = (int) (residual / 50);
             residual -= asked * 50L;
-            lost.frame(asked);
+            assertEquals(asked, ClientStall.asked(ms / 50f, residual / 50f), "ticks read back from the timer");
+            told.frame(asked);
             // the queued packets, in order, before the frame's ticks
             while (!wire.isEmpty() && wire.peek()[0] <= wall) {
                 long[] p = wire.poll();
-                long jump = lost.server(level, p[1]);
-                effects += jump;
-                moved += jump;
+                toldMoved += told.server(level, p[1]);
                 level = p[1];
             }
             for (int k = 0; k < Math.min(ClientStall.CATCH_UP, asked); k++) {
+                long jump = watch.pre(here, level, k == 0 ? asked : -1);
+                effects += jump;
+                moved += jump;
                 level++;
                 effects++;
+                watch.post(here, level);
             }
         }
 
@@ -111,19 +119,34 @@ class ClientStallTest {
         assertEquals(0, p.lost.dropped(), "what the server did not run is forgotten");
     }
 
+    /** Random play: steady frames, stalls of any length, jitter, a server that skips or not. The packets alone would say the same. */
     @Test
-    void vanillaStillCallsWhatTheMixinsWatch() throws Exception {
-        ClassLoader l = getClass().getClassLoader();
-        Class<?> timer = Class.forName("net.minecraft.client.DeltaTracker$Timer", false, l);
-        assertEquals(int.class, timer.getMethod("advanceTime", long.class, boolean.class).getReturnType());
-        Class<?> packet = Class.forName("net.minecraft.network.protocol.game.ClientboundSetTimePacket", false, l);
-        Class.forName("net.minecraft.client.multiplayer.ClientPacketListener", false, l).getMethod("handleSetTime", packet);
-        Class.forName("net.minecraft.client.multiplayer.ClientLevel", false, l).getMethod("setGameTime", long.class);
-        // a NeoForge server sends its own payload in place of vanilla's packet to a client with its channel (every client here)
-        Class<?> neo = Class.forName("net.neoforged.neoforge.network.payload.ClientboundCustomSetTimePayload", false, l);
-        Class<?> context = Class.forName("net.neoforged.neoforge.network.handling.IPayloadContext", false, l);
-        Class.forName("net.neoforged.neoforge.network.handlers.ClientPayloadHandler", false, l).getMethod("handle", neo, context);
-        assertEquals(long.class, neo.getMethod("gameTime").getReturnType());
+    void theLevelsTimeTellsWhatThePacketsWould() {
+        for (int seed = 0; seed < 300; seed++) {
+            Random r = new Random(seed);
+            Play p = new Play();
+            p.latency = 20 + r.nextInt(150);
+            p.jitter = r.nextInt(20);
+            if (r.nextBoolean()) p.skipBehind = 2000;
+            for (int n = 0; n < 12; n++) {
+                p.play(1 + r.nextInt(4), 8 + r.nextInt(60));
+                if (r.nextInt(3) == 0) p.frame(200 + r.nextInt(20_000));
+            }
+            p.play(4, 16);
+            assertEquals(p.toldMoved, p.moved, 2, "seed " + seed);
+        }
+    }
+
+    /** Dropped ticks that no packet ever confirmed do not wait for a later jitter of the server's time. */
+    @Test
+    void unconfirmedTicksAreForgotten() {
+        var watch = new ClientStall.Watch();
+        Object level = new Object();
+        watch.post(level, 1000);
+        assertEquals(0, watch.pre(level, 1000, 60));
+        assertEquals(50, watch.lost.dropped());
+        for (int i = 0; i < ClientStall.Watch.FORGET; i++) watch.pre(level, 1000, -1);
+        assertEquals(0, watch.lost.dropped());
     }
 
     /**

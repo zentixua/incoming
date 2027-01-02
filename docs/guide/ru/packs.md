@@ -94,11 +94,10 @@ execute store result score #left arena run incoming status tag wave1
 
 ## Ведущий игры
 
-Incoming несёт памятку для ИИ-ведущего [Almighty](https://github.com/zentixua/almighty):
-`data/incoming/almighty/notes/strikes.md`. В ней для ведущего команды ударов, электросети и радиации и что каждая
-возвращает, события ударов, за которыми могут следить его правила, и два готовых правила: волны налёта, где каждая
-следующая начинается, когда `status tag` прошлой вернёт 0, и отклик на ядерный взрыв. Датапак заменяет памятку своим
-файлом по тому же пути; пустой файл убирает её.
+ИИ-ведущий [Almighty](https://github.com/zentixua/almighty) может отдавать команды Incoming как любой оператор. До 3.15.2 в файле
+мода лежала памятка, которая объясняла их ему; с 3.15.3 такого файла в моде нет. Чтобы памятка осталась на сервере с Almighty,
+положите [последнюю](https://github.com/zentixua/incoming/blob/v3.15.2/mod/src/main/resources/data/incoming/almighty/notes/strikes.md)
+в датапак по пути `data/incoming/almighty/notes/strikes.md`: команды в этой версии те же.
 
 ## Правила мира для мини-игры
 

@@ -1599,37 +1599,9 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
      */
     @Override
     public void remove(RemovalReason reason) {
-        if (reason.shouldDestroy() && !isRemoved() && !level().isClientSide()) noteForeignRemoval(reason);
         failRoundIfDestroyed(reason);
         super.remove(reason);
         releaseTickets();
-    }
-
-    /**
-     * Projectile removed externally ({@code /kill}, another mod's entity cleaner): WARN per salvo ({@link FlightLog},
-     * remover is class calling removal), call chain at DEBUG.
-     * Our flight endings (explosion, cancel, outside-world flight) originate in mod code and are visible in stack; external
-     * removal would otherwise look like a lost salvo — without impact, error or lifetime expiry.
-     */
-    private void noteForeignRemoval(RemovalReason reason) {
-        List<StackWalker.StackFrame> frames = StackWalker.getInstance().walk(s -> s.skip(2).limit(48).toList());
-        String own = StrikeProjectile.class.getPackageName().substring(0, StrikeProjectile.class.getPackageName().lastIndexOf('.'));
-        for (StackWalker.StackFrame f : frames) if (f.getClassName().startsWith(own)) return;
-        StringBuilder by = new StringBuilder();
-        for (int i = 0; i < Math.min(6, frames.size()); i++) {
-            StackWalker.StackFrame f = frames.get(i);
-            if (i > 0) by.append(" ← ");
-            by.append(f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1)).append('.').append(f.getMethodName());
-        }
-        // Remover: first call outside entity itself (discard, kill).
-        String who = frames.stream().map(StackWalker.StackFrame::getClassName).filter(c -> !c.startsWith("net.minecraft.world.entity."))
-                .findFirst().orElse("?");
-        Incoming.LOG.debug("Projectile {} {} at {} (phase {}) removed externally ({}): {}", getType().getDescriptionId(), getUUID(), blockPosition(),
-                flightPhase(), reason, by);
-        if (level() instanceof ServerLevel level) {
-            StrikeWorld.get(level).flightLog().note(getType().getDescriptionId(), FlightLog.Event.REMOVED, blockPosition(), targetLost(), 0,
-                    who.substring(who.lastIndexOf('.') + 1) + " (" + reason + ")");
-        }
     }
 
     /**

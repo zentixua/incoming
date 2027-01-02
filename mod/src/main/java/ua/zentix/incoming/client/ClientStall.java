@@ -9,8 +9,8 @@ import ua.zentix.incoming.compat.FlashbackReplay;
  * The time a blocked client thread lost. Vanilla's frame runs at most {@link #CATCH_UP} client ticks however long the frame
  * took ({@code Minecraft.runTick}) and drops the rest, so after the thread was blocked N seconds every clock that counts client
  * ticks ({@link ClientTicks}: blast ages, the smoke grid, crater smoke, trails) resumes half a second past its pre-stall state,
- * N − 0.5 s behind the server, for the rest of its life. The server's time packet ({@code ClientboundSetTimePacket}, every
- * second) tells how far the level's game time fell behind; the conventional effects move by what the server ran of the
+ * N − 0.5 s behind the server, for the rest of its life. The server's time packet, every second, sets the level's game time:
+ * what it moved by between two client ticks is how far the level fell behind ({@link Watch}); the conventional effects move by what the server ran of the
  * dropped ticks, through the same jump as a night nobody in the dimension saw ({@link CountedJump}: nobody saw these frames
  * either, so no crossfade). Bounded both ways: never more than vanilla dropped (network jitter in normal play moves nothing),
  * never more than the server ran (a server that skipped ticks under the same stall, {@code MinecraftServer}'s "Can't keep
@@ -80,22 +80,84 @@ public final class ClientStall {
         }
     }
 
-    private static final Lost LOST = new Lost();
+    /**
+     * What a frame asked for and what the server's time moved, read from the game's own values around its ticks: vanilla sets the
+     * level's time only by the server's packet or in the level's own tick, so a level time that differs in the next pre-tick from
+     * the last post-tick is a packet's, and the difference is how far the level was off.
+     */
+    public static final class Watch {
+        /** Client ticks after which dropped ticks no packet confirmed are forgotten: five of the server's time packets. */
+        static final int FORGET = 100;
+        final Lost lost = new Lost();
+        private Object level;
+        private long shown;
+        private int age;
+
+        /**
+         * A client tick begins in level {@code now} at game time {@code time}; {@code asked} — the client ticks this frame asked for, in
+         * its first tick, otherwise −1. Returns the ticks to move the effects by.
+         */
+        public long pre(Object now, long time, int asked) {
+            if (asked >= 0) {
+                long before = lost.dropped();
+                lost.frame(now, asked);
+                if (lost.dropped() > before) age = 0;
+            }
+            long jump = now != null && now == level && time != shown ? lost.server(now, shown, time) : 0;
+            if (lost.dropped() > 0 && ++age > FORGET) lost.clear();
+            return jump;
+        }
+
+        /** The client tick is over. */
+        public void post(Object now, long time) {
+            level = now;
+            shown = time;
+        }
+
+        public void clear() {
+            lost.clear();
+            level = null;
+        }
+    }
+
+    /**
+     * Client ticks the frame's timer gave ({@code DeltaTracker.Timer.advanceTime}), from what it still shows: {@code delta} ticks passed
+     * and {@code rest} of a tick is left over, so the whole ones are {@code delta − rest} plus the last frame's rest, under one.
+     */
+    static int asked(float delta, float rest) {
+        return (int) Math.ceil(delta - rest - 0.01);
+    }
+
+    private static final Watch WATCH = new Watch();
+    /** The next client tick is its frame's first. */
+    private static boolean frameStarts = true;
     /** Ticks moved since the start (the {@code SCENARIO} lines). */
     private static long moved;
 
     private ClientStall() {}
 
-    /** {@code DeltaTracker.Timer.advanceTime} returned {@code asked} client ticks for this frame (client thread). */
-    public static void frame(int asked) {
-        LOST.frame(Minecraft.getInstance().level, asked);
+    /** A frame is about to be drawn: its client ticks are over. */
+    public static void frame() {
+        frameStarts = true;
     }
 
-    /** The server's game time {@code server} is about to replace the level's {@code local} (client thread, in packet order). */
-    public static void serverTime(long local, long server) {
-        Minecraft mc = Minecraft.getInstance();
-        long jump = LOST.server(mc.level, local, server);
-        if (jump <= 0) return;
+    /** Client pre-tick, before any effect's clock. */
+    public static void pre(Minecraft mc) {
+        int asked = -1;
+        if (frameStarts) {
+            frameStarts = false;
+            asked = asked(mc.getTimer().getGameTimeDeltaTicks(), mc.getTimer().getGameTimeDeltaPartialTick(true));
+        }
+        long jump = WATCH.pre(mc.level, mc.level == null ? 0 : mc.level.getGameTime(), asked);
+        if (jump > 0) move(mc, jump);
+    }
+
+    /** Client post-tick. */
+    public static void post(Minecraft mc) {
+        WATCH.post(mc.level, mc.level == null ? 0 : mc.level.getGameTime());
+    }
+
+    private static void move(Minecraft mc, long jump) {
         // paused or frozen, the effects stand still with the level; a replay's seek and video export set the position themselves
         if (mc.isPaused() || mc.level == null || !mc.level.tickRateManager().runsNormally()) return;
         if (Replay.active() && (!Replay.steady() || FlashbackReplay.exporting())) return;
@@ -105,7 +167,7 @@ public final class ClientStall {
 
     /** World exit: nothing dropped carries into the next world. */
     public static void reset() {
-        LOST.clear();
+        WATCH.clear();
     }
 
     public static long moved() {

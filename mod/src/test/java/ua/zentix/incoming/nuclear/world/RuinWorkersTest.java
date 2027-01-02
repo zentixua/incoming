@@ -134,15 +134,15 @@ class RuinWorkersTest {
         assertEquals(4, RuinWorkers.decide(4, 10, 33, room, -1, 2));
     }
 
-    /** Own deltas: machine idle from /proc/stat, capped by what the JVM's quota leaves; short or empty windows unknown. */
+    /** Own deltas: what the JVM's share of cores leaves over its own CPU time; a short window is unknown. */
     @Test
     void idleCoresFromOwnDeltas() {
-        // 12 CPUs, 1 s (100 jiffies each), 70 % idle; JVM used 3 cores of 12
-        assertEquals(8.4, RuinWorkers.idleCores(1200, 840, 12, 3_000_000_000L, 1_000_000_000L, 12), 1e-9);
-        // container quota 4 cores, JVM used 3: one core left though the host idles
-        assertEquals(1.0, RuinWorkers.idleCores(1200, 840, 12, 3_000_000_000L, 1_000_000_000L, 4), 1e-9);
-        // a window of a few ms (another reader of a shared counter) is unknown, not all idle
-        assertEquals(-1, RuinWorkers.idleCores(0, 0, 12, 0, 5_000_000L, 12));
-        assertEquals(-1, RuinWorkers.idleCores(1200, 840, 12, 0, 100_000_000L, 12));
+        // 12 cores, 1 s, 3 of them used
+        assertEquals(9.0, RuinWorkers.idleCores(3_000_000_000L, 1_000_000_000L, 12), 1e-9);
+        // container quota 4 cores: one left
+        assertEquals(1.0, RuinWorkers.idleCores(3_000_000_000L, 1_000_000_000L, 4), 1e-9);
+        assertEquals(0, RuinWorkers.idleCores(5_000_000_000L, 1_000_000_000L, 4), 1e-9);
+        assertEquals(-1, RuinWorkers.idleCores(0, 5_000_000L, 12));
+        assertEquals(-1, RuinWorkers.idleCores(0, 100_000_000L, 12));
     }
 }

@@ -22,12 +22,9 @@ import org.joml.Vector4f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.compat.HandleFailures;
+import ua.zentix.incoming.compat.IrisPack;
 import ua.zentix.incoming.client.far.FarView;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.nio.ByteBuffer;
 import java.util.Locale;
 
@@ -82,10 +79,9 @@ public final class WaterDecal {
     private static final Vector4f HAZE = new Vector4f();
     private static int count, texture = -1, lastCount;
     private static boolean wanted;
-    private static boolean packChecked;
-    /** {@code IrisApi.isShaderPackInUse} (reflection: mod does not depend on Iris); null — no Iris. */
+    /** Iris is installed and its API answers; null — not asked yet. */
     @Nullable
-    private static MethodHandle packInUse;
+    private static Boolean iris;
 
     private WaterDecal() {}
 
@@ -184,32 +180,14 @@ public final class WaterDecal {
 
     /** Iris shader pack currently renders the world. */
     static boolean shaderPack() {
-        if (!packChecked) {
-            packChecked = true;
-            packInUse = irisPackInUse();
-        }
-        if (packInUse == null) return false;
+        if (iris == null) iris = ModList.get().isLoaded("iris");
+        if (!iris) return false;
         try {
-            return (boolean) packInUse.invokeExact();
-        } catch (Exception | LinkageError t) {
-            packInUse = null;
-            Incoming.LOG.warn("Iris: shader pack check failed, the water decal assumes no shader pack", t);
+            return IrisPack.inUse();
+        } catch (RuntimeException | LinkageError e) {
+            iris = false;
+            Incoming.LOG.warn("Iris: shader pack check failed, the water decal assumes no shader pack", e);
             return false;
-        } catch (Throwable t) {
-            throw HandleFailures.propagate(t);
-        }
-    }
-
-    @Nullable
-    private static MethodHandle irisPackInUse() {
-        if (!ModList.get().isLoaded("iris")) return null;
-        try {
-            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-            Object iris = api.getMethod("getInstance").invoke(null);
-            return MethodHandles.publicLookup().findVirtual(api, "isShaderPackInUse", MethodType.methodType(boolean.class)).bindTo(iris);
-        } catch (ReflectiveOperationException | LinkageError e) {
-            Incoming.LOG.warn("Iris: no shader pack API, the water decal assumes no shader pack", e);
-            return null;
         }
     }
 

@@ -4,8 +4,8 @@ import net.minecraft.client.Minecraft;
 import ua.zentix.incoming.Incoming;
 
 /**
- * The dust wave's diagnostics ({@link ua.zentix.incoming.client.fx.layer.DustWallDiag}) as {@code key=value} steps: the client
- * scenario's {@code dw:} steps and the dev client's {@code dw} line (DevHands) set the same switches.
+ * Switches of a run as {@code key=value} steps: the client scenario's {@code dw:} steps and the dev client's {@code dw} line
+ * (DevHands) take the same ones.
  */
 final class DustWallSteps {
     private DustWallSteps() {}
@@ -20,28 +20,6 @@ final class DustWallSteps {
         switch (kv[0].strip()) {
             case "heroprobe" -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroProbe(Integer.parseInt(v));
             case "volume" -> ua.zentix.incoming.client.fx.smoke.SmokeFrame.scenarioVolume = Integer.parseInt(v);
-            case "rung" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.rung = Integer.parseInt(v);
-            case "history" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.history = !v.equals("0");
-            case "interleave" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.interleave = !v.equals("0");
-            case "freeze" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.freeze = v.equals("1");
-            case "freezeage" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAge = v.equals("1");
-            case "terrain" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.terrain = !v.equals("0");
-            case "material" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.material = !v.equals("0");
-            case "openair" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.openAir = !v.equals("0");
-            case "clamp" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.clampWidth = Float.parseFloat(v);
-            case "probe" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.probe = Integer.parseInt(v);
-            case "freezeat" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAt = Float.parseFloat(v);
-            case "div" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.div = Integer.parseInt(v);
-            case "split" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.split = !v.equals("0");
-            case "halfwall" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.halfWall = !v.equals("0");
-            case "rays" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.rays = Integer.parseInt(v);
-            case "near" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.heroNear = Integer.parseInt(v);
-            case "dustseen" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.dustSeen = !v.equals("0");
-            case "raysteps" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.raySteps = Integer.parseInt(v);
-            case "composite" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = Integer.parseInt(v);
-            case "herofront" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.heroFront = Integer.parseInt(v);
-            case "frontdust" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.frontDust = !v.equals("0");
-            case "reprojection" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.reprojection = !v.equals("0");
             // presses one key mapping by its name (e.g. iris.keybind.toggleShaders: the shader pack off/on mid-run), as one click
             case "key" -> {
                 net.minecraft.client.KeyMapping hit = null;

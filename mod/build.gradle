@@ -357,6 +357,8 @@ dependencies {
     // Jade: only for compilation — the overlay plugin (compat/jade, found by Jade's @WailaPlugin scan); unit tests
     // check its data field against Jade's interfaces
     compileOnly "maven.modrinth:jade:${jade_version}"
+    // Iris: only for compilation, its public API (compat/IrisPack: is a shader pack in use)
+    compileOnly("maven.modrinth:iris:${iris_version}") { transitive = false }
     testImplementation "maven.modrinth:jade:${jade_version}"
     // CC:Tweaked: only the API for compilation — launcher and SAM peripherals (compat/computercraft); unit tests run the
     // adapters against stand-in computers
@@ -401,8 +403,6 @@ dependencies {
     testImplementation 'com.google.code.gson:gson:2.10.1'
     // same version as Veil in the Sable pack (Veil 4.3.2): ShaderSourceTest prints the shaders as Veil does
     testImplementation 'io.github.ocelot:glsl-processor:0.2.3'
-    // the Groovy of Almighty's rule scripts (its build.gradle): AlmightyNoteTest runs the note's rule recipes
-    testImplementation 'org.apache.groovy:groovy:4.0.33'
 }
 
 // CI (build.yml, "Юнит-тесты"): -PtestGroup=slow runs the three slowest classes (@Tag("slow"), 1–3 min each), the rest

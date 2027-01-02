@@ -36,7 +36,7 @@ uniform vec2 DwHistory;
 // without history, their mean (the pall's interleave, PallPass.Step: 2 at most, 3–4 burnt a lattice into a still view)
 uniform vec4 DwInterleave;
 uniform vec2 DwLow;
-// diagnostics (DustWallDiag): x > 0 — the clamp's width in standard deviations (0: the shipped 1.5); y 1 — each pixel's own
+// diagnostics (left at 0 by the game, set by the repository's shader checks): x > 0 — the clamp's width in standard deviations (0: the shipped 1.5); y 1 — each pixel's own
 // history (a still eye), no reprojection
 uniform vec2 DwDiag;
 out vec4 fragColor;

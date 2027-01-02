@@ -54,6 +54,7 @@ OURS = "ua/zentix/incoming/"
 NEVER = re.compile(r"java/net/|java/nio/channels/\w*Socket|io/netty/bootstrap/|javax/net/"
                    r"|java/lang/Process|java/lang/Runtime\.(exec|load|loadLibrary|addShutdownHook|halt|exit)\b"
                    r"|java/lang/System\.(load|loadLibrary|exit|getenv|getProperty|getProperties|setProperty)\b"
+                   r"|java/lang/StackWalker|java/lang/Thread\.get(AllStackTraces|StackTrace)\b|/proc/|org/lwjgl/glfw/GLFW\.glfwGet(Key|MouseButton)\b"
                    r"|java/lang/(Boolean\.getBoolean|Integer\.getInteger|Long\.getLong)\b"
                    r"|(sun|jdk/internal)/misc/|java/lang/instrument/|javax/script/|java/io/ObjectInputStream|java/util/Base64"
                    r"|java/security/|javax/crypto/|java/awt/|[\w/$]+\.(defineClass|defineHiddenClass|privateLookupIn)\b"
@@ -68,15 +69,14 @@ ONLY = {
                               {"client/render/VoxyDepth", "client/sound/SoundFilters$Spr"}),
     "finds classes by name": (re.compile(r"java/lang/Class\.forName$|[\w/$]*ClassLoader\.loadClass$"),
                               {"client/VoxyIngest", "client/map/VoxyTerrain$Access", "client/render/VoxyDepth", "compat/FlashbackReplay",
-                               "client/fx/layer/WaterDecal", "client/sound/SoundFilters$Spr", "compat/DynamicLights"}),
-    "reads /proc": (re.compile(r"/proc/"), {"nuclear/world/RuinWorkers"}),
-    "asks for keys directly": (re.compile(r"org/lwjgl/glfw/GLFW\.glfwGet(Key|MouseButton)$|[\w/$]+\.isKeyDown$"), {"client/screen/NuclearReviewScreen"}),
+                               "client/sound/SoundFilters$Spr", "compat/DynamicLights"}),
+    "asks whether a key is down": (re.compile(r"com/mojang/blaze3d/platform/InputConstants\.isKeyDown$"), {"client/screen/NuclearReviewScreen"}),
     "stands in the network pipeline": (re.compile(r"io/netty/channel/ChannelPipeline\.(add|replace)"), {"compat/ReplayMaterialDelivery"}),
-    "walks the call stack": (re.compile(r"java/lang/StackWalker\.|java/lang/Thread\.get(AllStackTraces|StackTrace)$"),
-                             {"entity/StrikeProjectile", "work/StallWatch"}),
+    "asks Java's management interface": (re.compile(r"java/lang/management/ManagementFactory\\."),
+                                         {"nuclear/world/HeapWatch", "nuclear/world/RuinWorkers", "work/ChunkLoadPace"}),
 }
 KINDS = (".class", ".json", ".png", ".ogg", ".obj", ".mtl", ".fsh", ".vsh", ".glsl", ".txt", ".toml", ".cfg", ".MF")
-KNOWN = {"LICENSE", "data/incoming/almighty/notes/strikes.md", "assets/incoming/textures/fx/nukeball.bin"}
+KNOWN = {"LICENSE"}
 
 
 def open_contents(jar):
@@ -88,8 +88,6 @@ def open_contents(jar):
             continue
         if name not in KNOWN and not name.endswith(KINDS):
             raise ValueError(f"A kind of file CONTENTS.txt does not tell of: {name}")
-        if name in KNOWN - {"LICENSE"} and name not in contents:
-            raise ValueError(f"Not told in CONTENTS.txt: {name}")
         if not name.endswith(".class"):
             continue
         if not name.startswith(OURS):
@@ -105,13 +103,12 @@ def open_contents(jar):
         if done[what] != told:
             raise ValueError(f"CONTENTS.txt and the jar differ in what {what}: in the jar only {sorted(done[what] - told)}, "
                              f"in the text only {sorted(told - done[what])}")
-        untold = [name for name in told if name.partition("$")[0].rpartition("/")[2] not in contents and what != "writes files"
-                  and name != "work/StallWatch" and name != "nuclear/world/RuinWorkers"]
+        untold = [name for name in told if name.partition("$")[0].rpartition("/")[2] not in contents and what != "writes files"]
         if untold:
             raise ValueError(f"CONTENTS.txt does not name what {what}: {untold}")
     mixins = [json.loads(jar.read(name)) for name in jar.namelist() if name.endswith(".mixins.json")]
-    if sum(len(config.get("mixins", [])) + len(config.get("client", [])) for config in mixins) != 8 or "Eight, each with its reason" not in contents:
-        raise ValueError("CONTENTS.txt says eight mixins")
+    if sum(len(config.get("mixins", [])) + len(config.get("client", [])) for config in mixins) != 4 or "Four, each with its reason" not in contents:
+        raise ValueError("CONTENTS.txt says four mixins")
 
 
 def manifest(jar, version):

@@ -17,7 +17,7 @@ uniform float DwDiv;
 // the layer (a hill, a tower, a craft) sees the haze start further down the ray, behind whatever stands in front of it: the
 // split orders them as for the young wall
 uniform float DwHazeOnly;
-// diagnostics (DustWallDiag.composite, a client scenario's per-term probe): a sum of 1 no wall foreground (the wall in front of
+// diagnostics (left at 0 by the game, set by the repository's shader checks: a per-term probe): a sum of 1 no wall foreground (the wall in front of
 // the media inside its span), 2 the wall in front of all the pall's air, 4 no pall air (the dust alone), 8 no dust, 16 no
 // shading of the world (shadow, lamps, fireball light); 0 the picture
 uniform float PallDiag;

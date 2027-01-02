@@ -24,7 +24,7 @@ https://jangafx.com/software/embergen/download/free-vdb-animations/
 
 Other assets
 
-assets/incoming/textures/fx/nukeball.bin is Incoming's own gas simulation, made
+assets/incoming/textures/fx/nukeball.png is Incoming's own gas simulation, made
 in Blender by tools/bake_fx/bake.py. The remaining textures and the weapon and
 block models are drawn by Incoming's own scripts, tools/gen_*.py. Both are by
 ZentixUA, GPL-3.0-only.

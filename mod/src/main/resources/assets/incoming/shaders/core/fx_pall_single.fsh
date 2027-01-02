@@ -1,5 +1,5 @@
 #version 150
-// diagnostics (DustWallDiag.rays, a client scenario's cost split of the ray): a sum of 1 no mushroom steps, 2 no storm frame,
+// diagnostics (left at 0 by the game, set by the repository's shader checks: a cost split of the ray): a sum of 1 no mushroom steps, 2 no storm frame,
 // 4 no smoke steps, 8 no pall steps; 0 the picture
 #define PALL_RAY_DIAG
 uniform float PallRayDiag;

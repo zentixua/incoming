@@ -93,13 +93,13 @@ class OpenContentsTests(unittest.TestCase):
                 "client/render/VoxyDepth": ["java/lang/reflect/Field.setAccessible", "java/lang/Class.forName"],
                 "client/sound/SoundFilters$Spr": ["java/lang/reflect/Field.setAccessible", "java/lang/Class.forName"],
                 "client/VoxyIngest": ["java/lang/Class.forName"], "client/map/VoxyTerrain$Access": ["java/lang/Class.forName"],
-                "compat/FlashbackReplay": ["java/lang/Class.forName"], "client/fx/layer/WaterDecal": ["java/lang/Class.forName"],
-                "compat/DynamicLights": ["java/lang/Class.forName"], "client/screen/NuclearReviewScreen": ["org/lwjgl/glfw/GLFW.glfwGetKey"],
+                "compat/FlashbackReplay": ["java/lang/Class.forName"], 
+                "compat/DynamicLights": ["java/lang/Class.forName"], "client/screen/NuclearReviewScreen": ["com/mojang/blaze3d/platform/InputConstants.isKeyDown"],
                 "compat/ReplayMaterialDelivery": ["io/netty/channel/ChannelPipeline.addBefore"],
-                "entity/StrikeProjectile": ["java/lang/StackWalker.walk"], "work/StallWatch": ["java/lang/Thread.getStackTrace"]}
+                **{name: ["java/lang/management/ManagementFactory.getThreadMXBean"]
+                   for name in ("nuclear/world/HeapWatch", "nuclear/world/RuinWorkers", "work/ChunkLoadPace")}}
         for name, members in uses.items():
             files[f"{ours}{name}.class"] = class_file(*members)
-        files[f"{ours}nuclear/world/RuinWorkers.class"] = class_file(text="/proc/stat")
         files.update(changed.pop("files", {}))
         data = io.BytesIO()
         with zipfile.ZipFile(data, "w") as out:
@@ -114,9 +114,13 @@ class OpenContentsTests(unittest.TestCase):
 
     def test_what_the_text_denies_is_found(self):
         for member in ("java/net/Socket.connect", "java/net/URLEncoder.encode", "java/lang/ProcessBuilder.start", "java/lang/Runtime.addShutdownHook",
-                       "java/lang/System.getenv", "java/lang/Boolean.getBoolean", "java/lang/invoke/MethodHandles$Lookup.defineClass"):
+                       "java/lang/System.getenv", "java/lang/StackWalker.walk", "java/lang/Boolean.getBoolean", "java/lang/invoke/MethodHandles$Lookup.defineClass"):
             with self.subTest(member=member), self.assertRaisesRegex(ValueError, "says the mod does not do it"):
                 self.jar(files={release_checks.OURS + "New.class": class_file(member)})
+
+    def test_a_text_is_looked_at_too(self):
+        with self.assertRaisesRegex(ValueError, "/proc/stat"):
+            self.jar(files={release_checks.OURS + "New.class": class_file(text="/proc/stat")})
 
     def test_a_new_place_and_a_gone_one_are_found(self):
         name = release_checks.OURS + "New.class"

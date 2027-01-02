@@ -90,7 +90,7 @@ record CommandPlan(List<Step> steps, int nukeGate, List<Integer> blastGates, int
                 steps.add(new Step(t, Kind.WAVE, c.substring("wave:".length()).strip()));
                 t += 1;
             } else if (c.startsWith("dw:")) {
-                // dust wave diagnostics (DustWallDiag): rung=N|-1|-2, history=0|1, interleave=0|1
+                // switches of the run (DustWallSteps): heroprobe=<mask>, volume=<n>, log=<ticks>, key=<name>, f3=0|1
                 steps.add(new Step(t, Kind.DW, c.substring("dw:".length()).strip()));
                 t += 1;
             } else if (c.startsWith("pall:")) {

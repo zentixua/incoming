@@ -40,7 +40,7 @@ JFR `ExecutionSample` barely works in the cloud VM. Never touch the game servers
   GameTest, flight sweeps, the stress rig or machines without the instance): `tickmonitor` and the server profiler. Remember: tickmonitor measures intervals between tick **starts**,
   not tick length.
 - **Mod log**: `logs/debug.log` (DEBUG for `ua.zentix.incoming`). Lines: "Mod work over 30 s"
-  (tick, mod lanes, "the rest", unload debt), "Server thread stalled" (StallWatch, stacks), "Can't keep up",
+  (tick, mod lanes, "the rest", unload debt), "Can't keep up",
   "Ruin settlement #", "Ruins for detonation", autosaves, RuinWorkers count changes.
 - **Stacks**: a series of jstack at event moments (detonation, wave arrival, player jump) plus a short JFR window
   around them. Never `jstack -l` or `dumpAllThreads(true, true)` as a periodic probe: finding ownable synchronizers

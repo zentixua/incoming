@@ -188,28 +188,17 @@ public final class DustSources {
         return t <= last + end;
     }
 
-    /** Diagnostics ({@code DustWallDiag.freezeAge}): each source's dust age and shown age when the freeze began. */
-    private static final Map<ClientNuclear.Active, double[]> FROZEN = new WeakHashMap<>();
-
     /**
      * Source a's dust age now, model seconds of its motion age M ({@code ClientNuclear.Active#airSeconds}: real time plus the
-     * jumps counted since the detonation), or its frozen age under the diagnostic freeze.
+     * jumps counted since the detonation).
      */
     private static double seconds(ClientNuclear.Active a, float partial) {
-        if (!ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAge) {
-            if (!FROZEN.isEmpty()) FROZEN.clear();
-            return a.airSeconds(partial);
-        }
-        return frozen(a, partial)[0];
+        return a.airSeconds(partial);
     }
 
-    /** Source a's shown (real) age, ticks, the pall's argument, or the one frozen with {@link #seconds}. */
+    /** Source a's shown (real) age, ticks, the pall's argument. */
     private static double ticks(ClientNuclear.Active a, float partial) {
-        return FROZEN.isEmpty() ? a.ticks(partial) : frozen(a, partial)[1];
-    }
-
-    private static double[] frozen(ClientNuclear.Active a, float partial) {
-        return FROZEN.computeIfAbsent(a, k -> new double[] {k.airSeconds(partial), k.ticks(partial)});
+        return a.ticks(partial);
     }
 
     /** Whether every node of a's table is past the textured level's window ({@code dwTextured}: 0 from 60 s after its birth). */
@@ -348,7 +337,7 @@ public final class DustSources {
         for (int c = 0; c < 3; c++) lit[c] = fc[0] <= 0 ? 0 : (float) PallLight.flame(f.base, fl * fc[c], fc[c] / fc[0]);
         put(p, 5, lit[0], lit[1], lit[2], 0);
         a.ground.frame(s.ground);
-        boolean relief = s.ground.on() && ua.zentix.incoming.client.fx.layer.DustWallDiag.terrain;
+        boolean relief = s.ground.on();
         // the vertical slab the march and the ray-end search cover: the map's span and the eye tiles' (DustGround.range; a valley
         // under the map's lowest cell is dust ground too, and rays clipped at the map's bottom never reached it)
         float lo = s.ground.params.y, hi = s.ground.params.z;
@@ -366,7 +355,6 @@ public final class DustSources {
         s.material = m;
         m.tile(0, p, 36, d.burst().x, d.burst().z);
         m.tile(1, p, 40, d.burst().x, d.burst().z);
-        if (!ua.zentix.incoming.client.fx.layer.DustWallDiag.material) java.util.Arrays.fill(p, 36, 44, 0f);
         // the dust's exposure: DUST_ADAPT once sun and sky alone light it, 1 while the fireball outshines them (its light at the
         // eye, R²/d²), smooth as the fireball fades
         double dx = bx - ex, dy = by - ey, dz = bz - ez;

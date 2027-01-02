@@ -375,56 +375,35 @@ public final class RuinWorkers {
         return active;
     }
 
-    /** Shortest window for an idle-core reading: shorter deltas are a few jiffies of noise. */
+    /** Shortest window for an idle-core reading. */
     private static final long CPU_WINDOW_NANOS = 200_000_000L;
-    /** Previous {@link #idleCores} sample: /proc/stat total and idle jiffies, JVM CPU time, wall time; total < 0 none. */
-    private static long cpuTotal = -1, cpuIdle, cpuProcess, cpuWall;
+    /** Previous {@link #idleCores} sample: JVM CPU time (−1 none), wall time. */
+    private static long cpuProcess = -1, cpuWall;
 
     /**
-     * Idle cores since the previous call (once per adaptation, about a second) from our own counters, never a shared
-     * one ({@code OperatingSystemMXBean.getCpuLoad} keeps one JVM-wide previous sample: spark reading it each second
-     * leaves us a window of milliseconds, read as all idle). The smaller of the machine's idle cores ({@code
-     * /proc/stat}) and the cores this JVM may still use ({@code availableProcessors}, a container quota, minus its own
-     * CPU time). Measured with a second reader 2 ms ahead on a machine with half its cores busy: the shared call answers 1.00 idle,
-     * these counters 0.50. Only the lines starting with {@code cpu} are read, and the number goes nowhere but {@link #decide}
-     * and its log line. −1 on the first call, a window under {@link #CPU_WINDOW_NANOS}, or without {@code /proc/stat}.
+     * Cores this JVM may still use since the previous call (once per adaptation, about a second): {@code availableProcessors}, which
+     * holds a container's quota, minus its own CPU time. From our own counters, never the shared one
+     * ({@code OperatingSystemMXBean.getCpuLoad} keeps one JVM-wide previous sample: a profiler reading it each second leaves us a
+     * window of milliseconds, read as all idle). Other programs of the machine are not seen: beside heavy ones more
+     * threads may stay than the machine has room for. −1 on the first call, a window under
+     * {@link #CPU_WINDOW_NANOS}, or on a system whose JVM does not offer the Unix interface (Windows: the tick rule alone).
      */
     private static double idleCores() {
         long wall = System.nanoTime();
-        long process = java.lang.management.ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os
+        long process = java.lang.management.ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.UnixOperatingSystemMXBean os
                 ? os.getProcessCpuTime() : -1;
-        long total = -1, idle = 0;
-        int cpus = 0;
-        try (var lines = java.nio.file.Files.lines(java.nio.file.Path.of("/proc/stat"))) {
-            for (String line : (Iterable<String>) lines::iterator) {
-                if (!line.startsWith("cpu")) break;
-                if (line.startsWith("cpu ")) {
-                    String[] f = line.trim().split("\\s+");
-                    total = 0;
-                    // user nice system idle iowait irq softirq steal; guest time is already inside user
-                    for (int i = 1; i <= 8 && i < f.length; i++) total += Long.parseLong(f[i]);
-                    idle = Long.parseLong(f[4]) + (f.length > 5 ? Long.parseLong(f[5]) : 0);
-                } else cpus++;
-            }
-        } catch (java.io.IOException | RuntimeException e) {
-            total = -1;
-        }
-        long dTotal = total - cpuTotal, dIdle = idle - cpuIdle, dProcess = process - cpuProcess, dWall = wall - cpuWall;
-        boolean first = cpuTotal < 0;
-        cpuTotal = total;
-        cpuIdle = idle;
+        long dProcess = process - cpuProcess, dWall = wall - cpuWall;
+        boolean first = cpuProcess < 0;
         cpuProcess = process;
         cpuWall = wall;
-        if (first || total < 0 || process < 0) return -1;
-        return idleCores(dTotal, dIdle, cpus, dProcess, dWall, Runtime.getRuntime().availableProcessors());
+        if (first || process < 0) return -1;
+        return idleCores(dProcess, dWall, Runtime.getRuntime().availableProcessors());
     }
 
-    /** {@link #idleCores()} from deltas: jiffies (total, idle) over {@code cpus} host CPUs, JVM CPU and wall ns. */
-    static double idleCores(long dTotal, long dIdle, int cpus, long dProcess, long dWall, int cores) {
-        if (dWall < CPU_WINDOW_NANOS || dTotal <= 0 || cpus <= 0 || dProcess < 0 || dIdle < 0) return -1;
-        double machine = Math.min(1, dIdle / (double) dTotal) * cpus;
-        double quota = Math.max(0, cores - dProcess / (double) dWall);
-        return Math.min(machine, quota);
+    /** {@link #idleCores()} from deltas: JVM CPU and wall ns. */
+    static double idleCores(long dProcess, long dWall, int cores) {
+        if (dWall < CPU_WINDOW_NANOS || dProcess < 0) return -1;
+        return Math.max(0, cores - dProcess / (double) dWall);
     }
 
     private static void resize(ThreadPoolExecutor executor, int threads) {

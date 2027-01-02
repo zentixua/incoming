@@ -83,7 +83,7 @@ What already connects:
   (`J/target/Sides.java`, `J/api/SideResolveEvent.java`).
 - Commands: `/incoming` covers single strikes, salvos with routes, nukes, launchers, the grid and radiation; console
   and command blocks pay no munitions.
-- Almighty note `D/incoming/almighty/notes/strikes.md`: strike, salvo, nuke and launcher syntax (with owner),
+- Almighty note (in the jar up to 3.15.2) `D/incoming/almighty/notes/strikes.md`: strike, salvo, nuke and launcher syntax (with owner),
   `clear`, campaigns, load advice, early warning.
 
 Closed points, most blocking first:

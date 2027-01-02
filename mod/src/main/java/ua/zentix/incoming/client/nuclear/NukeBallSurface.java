@@ -1,6 +1,10 @@
 package ua.zentix.incoming.client.nuclear;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.platform.TextureUtil;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
@@ -11,18 +15,23 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL30;
+import org.lwjgl.stb.STBImage;
+import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.fx.layer.Empty3D;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
+import java.nio.IntBuffer;
+import java.nio.ShortBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 
 /**
- * Nuclear fireball surface pattern ({@code textures/fx/nukeball.bin}, {@code tools/bake_fx}: Blender bake
+ * Nuclear fireball surface pattern ({@code textures/fx/nukeball.png} and {@code .json}, {@code tools/bake_fx}: Blender bake
  * and {@code pack.py}): each frame maps directions from the ball center (octahedral, y axis up); each texel
  * holds how many times the local surface-temperature variation exceeds the mean; mean p⁴ over the sphere is 1 (Stefan–Boltzmann:
  * the ball emits the model power). Brightness and color are a black body at the {@code MushroomModel} temperature; the pattern only sets where
@@ -32,8 +41,8 @@ import java.util.Optional;
  */
 public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBallSurface.Data> {
     public static final NukeBallSurface INSTANCE = new NukeBallSurface();
-    private static final ResourceLocation FILE = Incoming.id("textures/fx/nukeball.bin");
-    /** File pattern is p / {@link #P_MAX} in 16 bits ({@code pack.py}: BALL_P). */
+    private static final ResourceLocation FILE = Incoming.id("textures/fx/nukeball.png"), SHAPE = Incoming.id("textures/fx/nukeball.json");
+    /** Image pattern is p / {@link #P_MAX} in 16 bits ({@code pack.py}: BALL_P). */
     public static final double P_MAX = 2.0;
     /** Texture unit: ShaderInstance does not bind 3D textures (all its textures are 2D); own unit, own binding. */
     static final int UNIT = 15;
@@ -52,27 +61,48 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
     private NukeBallSurface() {
     }
 
-    /** File parsing: int32 size, int32 frame count, float32 frame distance, uint16 pattern — all little-endian. */
-    public static Data parse(InputStream in) throws IOException {
-        ByteBuffer b = ByteBuffer.wrap(in.readAllBytes()).order(ByteOrder.LITTLE_ENDIAN);
-        int side = b.getInt(), frames = b.getInt();
-        if (side < 2 || side > 1024 || frames < 2 || frames > 1024) throw new IOException("bad header " + side + "×" + frames);
-        float[] rises = new float[frames];
-        for (int i = 0; i < frames; i++) rises[i] = b.getFloat();
-        short[] values = new short[side * side * frames];
-        b.asShortBuffer().get(values);
-        return new Data(side, rises, values);
+    /**
+     * {@code image}: a 16-bit greyscale PNG of the frames' square maps, left to right and top to bottom; {@code shape}: a map's
+     * side, maps in a row, and each frame's rise distance. The 16 bits are kept whole (the game's own image class has 8).
+     */
+    public static Data parse(InputStream image, InputStream shape) throws IOException {
+        JsonObject json = JsonParser.parseReader(new InputStreamReader(shape, StandardCharsets.UTF_8)).getAsJsonObject();
+        int side = json.get("side").getAsInt(), columns = json.get("columns").getAsInt();
+        JsonArray list = json.getAsJsonArray("rises");
+        float[] rises = new float[list.size()];
+        for (int i = 0; i < rises.length; i++) rises[i] = list.get(i).getAsFloat();
+        int frames = rises.length;
+        if (side < 2 || side > 1024 || frames < 2 || frames > 1024 || columns < 1) throw new IOException("bad shape " + side + "×" + frames);
+        ByteBuffer file = TextureUtil.readResource(image);
+        ShortBuffer pixels = null;
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer w = stack.mallocInt(1), h = stack.mallocInt(1), channels = stack.mallocInt(1);
+            file.flip();
+            if (!STBImage.stbi_is_16_bit_from_memory(file)) throw new IOException("not a 16-bit image");
+            pixels = STBImage.stbi_load_16_from_memory(file, w, h, channels, 1);
+            if (pixels == null) throw new IOException("image not read: " + STBImage.stbi_failure_reason());
+            int width = w.get(0), rows = (frames + columns - 1) / columns;
+            if (width != side * columns || h.get(0) != side * rows) throw new IOException("image of " + width + "×" + h.get(0));
+            short[] values = new short[side * side * frames];
+            for (int k = 0; k < frames; k++) {
+                for (int v = 0; v < side; v++) pixels.get((k / columns * side + v) * width + k % columns * side, values, (k * side + v) * side, side);
+            }
+            return new Data(side, rises, values);
+        } finally {
+            if (pixels != null) STBImage.stbi_image_free(pixels);
+            MemoryUtil.memFree(file);
+        }
     }
 
     @Override
     protected Data prepare(ResourceManager resources, ProfilerFiller profiler) {
-        Optional<Resource> res = resources.getResource(FILE);
-        if (res.isEmpty()) {
-            Incoming.LOG.warn("{} not found: the nuclear fireball has no baked surface", FILE);
+        Optional<Resource> image = resources.getResource(FILE), shape = resources.getResource(SHAPE);
+        if (image.isEmpty() || shape.isEmpty()) {
+            Incoming.LOG.warn("{} not found: the nuclear fireball has no baked surface", image.isEmpty() ? FILE : SHAPE);
             return null;
         }
-        try (InputStream in = res.get().open()) {
-            return parse(in);
+        try (InputStream in = image.get().open(); InputStream with = shape.get().open()) {
+            return parse(in, with);
         } catch (IOException | RuntimeException e) {
             Incoming.LOG.warn("{} could not be read: the nuclear fireball has no baked surface", FILE, e);
             return null;

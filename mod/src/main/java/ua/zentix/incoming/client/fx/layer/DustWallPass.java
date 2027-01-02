@@ -262,7 +262,6 @@ public final class DustWallPass {
         // once only the haze level is left (no dust younger than its fade's end anywhere on the table), a quarter of the rays:
         // the haze's light and shape are smooth at that scale (no visible difference), the young level's not
         if (hazeOnly) divisor *= 2;
-        if (DustWallDiag.div > 0) divisor = DustWallDiag.div;
         // the ladder's window must not mix frames at both divisors (its estimate scales by this rung's samples)
         if (hazeOnly != preparedHazeOnly) {
             preparedHazeOnly = hazeOnly;
@@ -298,7 +297,7 @@ public final class DustWallPass {
         float dx = f.eye[0] - PREVIOUS_EYE[0], dy = f.eye[1] - PREVIOUS_EYE[1], dz = f.eye[2] - PREVIOUS_EYE[2];
         // the same detonation, its clock running on (not a replay seek), the eye not teleported
         float since = f.eye[3] - previousTime;
-        boolean past = !warming && DustWallDiag.history && history && !transientView() && f.source == previousSource && since >= 0 && since < f.clockJump
+        boolean past = !warming && history && !transientView() && f.source == previousSource && since >= 0 && since < f.clockJump
                 && dx * dx + dy * dy + dz * dz < JUMP * JUMP;
         VIEW_PROJECTION.set(projection).mul(view);
         VIEW_PROJECTION.invert(INVERSE);
@@ -318,8 +317,7 @@ public final class DustWallPass {
             m.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
             m.safeGetUniform("DwDiv").set((float) div);
             m.safeGetUniform("DwInterleave").set(builtInterleave ? 1f : 0f, (float) (frame & 1), (float) width, 0f);
-            m.safeGetUniform("DwProbe").set(DustWallDiag.probe == -1 && !DustWallDiag.split ? -9f : (float) (DustWallDiag.probe + 1));
-            m.safeGetUniform("DwFrame").set(DustWallDiag.freeze ? 0f : (float) (frame % 4096), (float) step.wallSteps());
+            m.safeGetUniform("DwFrame").set((float) (frame % 4096), (float) step.wallSteps());
             // every source's table, terrain and material tiles and frame inputs; the outdoor-air window: the dust lies on the
             // local ground, never indoors
             uploadSources(f, warming);
@@ -327,9 +325,8 @@ public final class DustWallPass {
             RenderSystem.setShaderTexture(3, groundAtlas);
             RenderSystem.setShaderTexture(4, materialAtlas);
             if (PallPass.submits(m, warming)) OpenAir.bind(m, true, warming);
-            if (!DustWallDiag.openAir) m.safeGetUniform("PallOpenAt").set(0f, 0f, 0f, 0f);
             m.safeGetUniform("DwSourceCount").set((float) (warming ? 1 : f.count));
-            boolean terrain = !warming && terrainUploaded && DustWallDiag.terrain;
+            boolean terrain = !warming && terrainUploaded;
             m.safeGetUniform("DwTerrain0").set(f.terrain0[0], f.terrain0[1], terrain ? f.terrain0[2] : 0f, f.terrain0[3]);
             m.safeGetUniform("DwTerrain1").set(f.terrain1[0], f.terrain1[1], terrain ? f.terrain1[2] : 0f, f.terrain1[3]);
             m.safeGetUniform("DwSlotsA").set(SLOT_OF[0], SLOT_OF[1], SLOT_OF[2], SLOT_OF[3]);
@@ -387,7 +384,6 @@ public final class DustWallPass {
                 r.safeGetUniform("DwDiv").set((float) div);
                 r.safeGetUniform("DwInterleave").set(builtInterleave ? 1f : 0f, (float) (frame & 1), 0f, 0f);
                 r.safeGetUniform("DwLow").set((float) width, (float) height);
-                r.safeGetUniform("DwDiag").set(DustWallDiag.clampWidth, DustWallDiag.reprojection ? 0f : 1f);
                 r.safeGetUniform("DwPrevDiv").set((float) historyDiv[latest]);
                 r.safeGetUniform("DwReproject").set(dx, dy, dz, past ? 1f : 0f);
                 r.safeGetUniform("DwHistory").set(HISTORY, f.layerTop - f.eye[1]);
@@ -582,7 +578,7 @@ public final class DustWallPass {
         if (lattice < 0) lattice = lattice();
         int program = march.getId();
         boolean sameFrame = w == fullW && h == fullH && program == marchId;
-        boolean il = !transientView() && DustWallDiag.interleave;
+        boolean il = !transientView();
         boolean sameMarch = target >= 0 && sameFrame && d == div && il == builtInterleave;
         if (sameMarch && historyDiv[1 - latest] == d) return true;
         PallPass.note(String.format(java.util.Locale.ROOT, "dust targets %dx%d div %d (was %d)", lw, lh, d, div));

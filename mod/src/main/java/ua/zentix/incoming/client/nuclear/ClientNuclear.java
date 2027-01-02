@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.nuclear;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import org.jetbrains.annotations.Nullable;
@@ -758,6 +759,7 @@ public final class ClientNuclear {
         APPROACHES.tick();
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         GroundChanges.tick();
+        if (!DETONATIONS.isEmpty()) GroundChanges.look(level, Mth.floor(eye.x) >> 4, Mth.floor(eye.z) >> 4, mc.options.getEffectiveRenderDistance() + 1);
         Sightline.Heights heights = ground(level);
         // column-top water for pall map (its matter); absent under ceiling (Nether), like terrain
         FarTerrain.Water water = heights == null ? null : FarTerrain.water(level), hard = heights == null ? null : FarTerrain.hard(level),

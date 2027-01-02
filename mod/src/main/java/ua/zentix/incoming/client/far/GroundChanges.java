@@ -1,17 +1,25 @@
 package ua.zentix.incoming.client.far;
 
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
- * Where the client's knowledge of the ground changed: a client chunk arrived or changed a block, a distant-terrain source
+ * Where the client's knowledge of the ground changed: a client chunk arrived or its surface changed ({@link #look}), a distant-terrain source
  * (LSS, Voxy, DH) reported a changed chunk or data it first holds, a terrain-map tile got new terrain. Ground surveys that keep what they read
  * ({@code PallGround}, {@code FireStorm}) read each sample once and read it again only where this log says its ground changed or
  * first became known; without the log they reread every sample every few seconds for each live detonation.
  * <p>
  * One append-only ring of block rectangles with a running sequence: a reader keeps the sequence it has read up to and asks
  * {@link #since} for the rest. A reader that fell more than {@link #CAPACITY} entries behind (or any reader after {@link #all})
- * gets {@code false} and treats its whole area as changed. Block changes are merged per chunk per client tick. Game thread only.
+ * gets {@code false} and treats its whole area as changed. Changes are merged per chunk per client tick. Game thread only.
  */
 public final class GroundChanges {
     /** Entries kept: a reader behind by more resurveys everything once. */
@@ -37,7 +45,7 @@ public final class GroundChanges {
         return head;
     }
 
-    /** A client tick begins: block changes in the same chunk merge into one entry per tick. */
+    /** A client tick begins: changes in the same chunk merge into one entry per tick. */
     public static void tick() {
         THIS_TICK.clear();
         TILES_THIS_TICK.clear();
@@ -56,9 +64,50 @@ public final class GroundChanges {
         area(x0, z0, x0 + size - 1, z0 + size - 1);
     }
 
-    /** A block changed in a client chunk. */
-    public static void block(int x, int z) {
-        chunk(x >> 4, z >> 4);
+    /** Each client chunk's surface as last looked at, by chunk position. */
+    private static final Long2LongOpenHashMap SEEN = new Long2LongOpenHashMap();
+    /** Time a tick's look takes at most, ns; the ticks a turn over the drawn chunks takes at least. */
+    private static final long LOOK_NANOS = 250_000;
+    private static final int TURN_TICKS = 40;
+    private static int lookAt;
+
+    /**
+     * Looks at some of the client's chunks in turn, a full turn in about {@value #TURN_TICKS} ticks (more at a large render distance: a
+     * quarter of a millisecond a tick at most), and logs those whose surface is not what it was: the game tells no event of a block the
+     * server changed, and the surveys read the top of each column, so the tops are compared. Called only while a detonation is shown. A chunk seen for the first time counts as changed once (a change since its arrival would be missed).
+     */
+    public static void look(ClientLevel level, int centreX, int centreZ, int radius) {
+        int side = 2 * radius + 1, n = (side * side + TURN_TICKS - 1) / TURN_TICKS;
+        long until = System.nanoTime() + LOOK_NANOS;
+        for (int k = 0; k < n && System.nanoTime() < until; k++) {
+            lookAt = (lookAt + 1) % (side * side);
+            int x = centreX - radius + lookAt % side, z = centreZ - radius + lookAt / side;
+            LevelChunk chunk = level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
+            if (chunk != null) seen(x, z, surface(chunk));
+        }
+    }
+
+    /** Chunk (x, z) shows {@code surface} now. */
+    static void seen(int x, int z, long surface) {
+        long key = ChunkPos.asLong(x, z);
+        boolean known = SEEN.containsKey(key);
+        if (SEEN.put(key, surface) != surface || !known) chunk(x, z);
+    }
+
+    /** The heights and blocks of a chunk's column tops, and of the tops that block motion below plants, in one number. */
+    static long surface(ChunkAccess chunk) {
+        long h = 1;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
+        for (int i = 0; i < 256; i++) {
+            int x = i & 15, z = i >> 4, top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), solid = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+            h = h * 31 + top;
+            h = h * 31 + Block.BLOCK_STATE_REGISTRY.getId(chunk.getBlockState(at.set(x0 + x, top, z0 + z)));
+            if (solid == top) continue;
+            h = h * 31 + solid;
+            h = h * 31 + Block.BLOCK_STATE_REGISTRY.getId(chunk.getBlockState(at.set(x0 + x, solid, z0 + z)));
+        }
+        return h;
     }
 
     /** Blocks [x0, x1] × [z0, z1] (inclusive) changed or first became known. */
@@ -97,6 +146,7 @@ public final class GroundChanges {
 
     /** World exit: nothing carries over (detonations of the old world are gone). */
     public static void reset() {
+        SEEN.clear();
         THIS_TICK.clear();
         TILES_THIS_TICK.clear();
         whole();

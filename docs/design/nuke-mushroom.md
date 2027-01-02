@@ -10,7 +10,7 @@ the laws (rise, fireball, lifetime, stem dust) are in `nuclear/model/` and `.cla
   `MushroomGlslTest`. Billows: noise channel B domes; stem: R-channel patches. Water column: smooth-minimum union.
 - The jet hollow (`MUSH_HOLLOW_*`) is subtracted by smooth maximum, only removing matter
   (`MushroomGlslTest.capRollKeepsRimAndBounds`). Edge mixing `MushroomModel.edgeShare`.
-- Surface pattern is baked (`NukeBallSurface`, `textures/fx/nukeball.bin`, `tools/bake_fx`: Mantaflow hot-gas bubble);
+- Surface pattern is baked (`NukeBallSurface`, `textures/fx/nukeball.png`, `tools/bake_fx`: Mantaflow hot-gas bubble);
   it follows the rise in fireball radii (`surfaceRise`, one pattern for all yields) and gives way to billows `SKIN`
   during rollup. The bake uses a 1 m sphere: Mantaflow buoyancy is per cell, a 200 m one does not rise.
 - Fireball light on its surroundings is a Lambertian sphere at black-body brightness (`MushroomModel.light`, L·R²/d²) on

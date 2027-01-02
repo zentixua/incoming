@@ -30,9 +30,9 @@ class NukeExposureTest {
     private static final double DAY = 1, NIGHT = Math.pow(0.17, -4);
 
     private static NukeBallSurface.Data pattern() {
-        try (InputStream in = NukeExposureTest.class.getResourceAsStream("/assets/incoming/textures/fx/nukeball.bin")) {
-            assertNotNull(in, "nukeball.bin");
-            return NukeBallSurface.parse(in);
+        try (InputStream in = NukeExposureTest.class.getResourceAsStream("/assets/incoming/textures/fx/nukeball.png"); InputStream shape = NukeExposureTest.class.getResourceAsStream("/assets/incoming/textures/fx/nukeball.json")) {
+            assertNotNull(in, "nukeball.png");
+            return NukeBallSurface.parse(in, shape);
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

@@ -12,7 +12,7 @@ What in Incoming was made by others, and under which licence. Incoming itself is
 | Sounds: `sounds/*.ogg` | recordings listed in the [sound credits](../SOUND-CREDITS.md), and our own synthesis | named there | CC0 1.0, CC BY 4.0 or public domain, named for each recording |
 | Fireball: `textures/fx/particle/fireball_*.png`, `fireballv_*.png` | rendered from the [Gasoline Explosion](https://jangafx.com/software/embergen/download/free-vdb-animations/) simulation | JangaFX | CC0 |
 | Flames: `textures/fx/particle/flame_*.png`, `flamev_*.png` | rendered from the [Small Campfire](https://jangafx.com/software/embergen/download/free-vdb-animations/) simulation | JangaFX | CC0 |
-| Nuclear fireball surface: `textures/fx/nukeball.bin` | our own gas simulation in Blender, made by [`bake.py`](../tools/bake_fx/bake.py) | ZentixUA | GPL-3.0-only |
+| Nuclear fireball surface: `textures/fx/nukeball.png` | our own gas simulation in Blender, made by [`bake.py`](../tools/bake_fx/bake.py) | ZentixUA | GPL-3.0-only |
 | All other textures, and the weapon and block models | our own, made with the scripts `tools/gen_*.py` | ZentixUA | GPL-3.0-only |
 | Darkened lamps: `models/block/unlit_*.json`, `blockstates/unlit_*.json` | derived from Minecraft's own models and block states; no texture is copied | Mojang Studios | Minecraft's terms ([notice](../mod/src/main/resources/META-INF/ASSET-NOTICES.txt)) |
 | FastNoiseLite, in the code | [FastNoiseLite](https://github.com/Auburn/FastNoiseLite) | Jordan Peck and contributors | MIT |
