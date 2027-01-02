@@ -3,7 +3,9 @@ package ua.zentix.laws.core;
 import org.junit.jupiter.api.Test;
 import ua.zentix.laws.plain.PlainFacts;
 import ua.zentix.laws.said.*;
+import ua.zentix.laws.said.Outside;
 import ua.zentix.laws.v1.*;
+import ua.zentix.laws.v1.Laws;
 
 import java.util.*;
 
