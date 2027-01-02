@@ -8,6 +8,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Running;
+import ua.zentix.destruction.client.compat.Balloons;
 import ua.zentix.destruction.client.sweep.Sweep;
 import ua.zentix.destruction.game.FallPackets;
 import ua.zentix.scene.Shadows;
@@ -19,7 +20,8 @@ public final class DestructionClient {
 
     public DestructionClient(IEventBus mod) {
         mod.addListener(Sweep::shaders);
-        FallPackets.client = f -> Running.hear(news -> SHOWN.told(f, news));
+        Balloons.register();
+        FallPackets.client = SHOWN::receive;
         Running.watch(FallPackets.FALL, new Running.Watcher<>() {
             @Override
             public void began(Running.Shown<FallPackets.Whole> event) {
@@ -34,6 +36,7 @@ public final class DestructionClient {
         var bus = NeoForge.EVENT_BUS;
         Shadows.add(SHOWN::shadows);
         bus.addListener((RenderFrameEvent.Pre e) -> SHOWN.frame());
+        bus.addListener(SHOWN::builds);
         bus.addListener((RenderLevelStageEvent e) -> {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) SHOWN.draw(e.getCamera().getPosition(), e.getFrustum());
         });

@@ -384,7 +384,8 @@ public final class FxLayer {
             }
             LayerTimes.mark(LayerTimes.Pass.HEAT);
             // matter engine: over the frame, under the quads
-            if (MatterPass.wants()) MatterPass.draw(level, scene, SceneDepth.see() ? SceneDepth.glass() : 0, among ? NukePass.picture() : 0, VIEW_PROJECTION, view.camera(), view.partial(), view.exposure(), S.FOG.color, S.FOG.thick(view.world()));
+            if (MatterPass.wants()) MatterPass.draw(level, scene, SceneDepth.see() ? SceneDepth.glass() : 0, among ? NukePass.picture() : 0, VIEW_PROJECTION, view.camera(), view.partial(), view.exposure(), S.FOG.color, S.FOG.thick(view.world()),
+                    SceneDepth.edge(S.FOG.start, S.FOG.end, S.FOG.shape == com.mojang.blaze3d.shaders.FogShape.CYLINDER, view.world()));
             FrameChain.mark("smoke");
             // mist round a burst stands behind its cloud and before it: over the engine's picture, by its depth
             if (rings != null) RingPass.draw(rings, scene, front, VIEW, e.getProjectionMatrix());

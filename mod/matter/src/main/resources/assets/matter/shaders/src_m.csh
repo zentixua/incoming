@@ -9,14 +9,16 @@ layout(rgba16f, binding = 0) uniform image3D O;
 layout(rgba16f, binding = 1) uniform image3D O2;
 layout(std430, binding = 3) readonly buffer Sums { uint sum[]; };
 shared vec2 gives[512];
+// Under a roof nothing that burns on and on makes the air of a cell hotter than itself: 4000 K, by g(T/T0 - 1) m/s2 (est.). What would come on top goes into the walls; in the open heat rises away, and a burst breaks its walls. A fire in a shut room stored heat of 27 000 K in ten seconds, and when the room opened all of it went at 200 m/s.
+const float HOT = 126.;
 void give() {
     cell(); ivec3 t = tex(bi, c); float w = texelFetch(A, t, 0).w; if (w <= 0.) return;
-    vec4 s = vec4(0), s2 = vec4(0); vec3 x = pos(bi, vec3(c) + .5), d; bool any_ = false;
+    vec4 s = vec4(0), s2 = vec4(0); vec3 x = pos(bi, vec3(c) + .5), d; bool any_ = false; float shut = 0.;
     for (int k = 0; k < near; k++) {
         int i = touch[first + k]; uint n = sum[i]; if (n == 0u || !reached(k)) continue; Src a = src[i]; float f = form(a, bi, c, x, d);
-        f *= w * GRAIN / float(n); s += a.m * f; s2 += a.more * f; any_ = true;
+        f *= w * GRAIN / float(n); s += a.m * f; if (a.x0 > 1.) shut += a.m.w * f; s2 += a.more * f; any_ = true;
     }
-    if (any_) { imageStore(O, t, grown(imageLoad(O, t), s, t)); imageStore(O2, t, grown(imageLoad(O2, t), s2, t)); if (!finer(bi, c)) gives[gl_LocalInvocationIndex] = s.xy * CELL[br[bi].org.w].x * CELL[br[bi].org.w].y * CELL[br[bi].org.w].z; }
+    if (any_) { vec4 was = imageLoad(O, t); if (shut > 0.) s.w -= max(shut - max(HOT - was.w - s.w + shut, 0.), 0.); imageStore(O, t, grown(was, s, t)); imageStore(O2, t, grown(imageLoad(O2, t), s2, t)); if (!finer(bi, c)) gives[gl_LocalInvocationIndex] = s.xy * CELL[br[bi].org.w].x * CELL[br[bi].org.w].y * CELL[br[bi].org.w].z; }
 }
 void main() {
     gives[gl_LocalInvocationIndex] = vec2(0); give(); barrier();

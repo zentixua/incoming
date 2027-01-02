@@ -22,9 +22,9 @@ uniform vec4 PIX;                                               // size, angle o
 uniform vec4 JIT;                                               // place of the ray in its pixel, seconds since the last frame
 #include rays
 uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
-// The time shown lies between two solutions, the first and the second of what follows: seconds since each was solved (the second: below 0 until its time); how far the detail's turn
-// went on since; the half of the volumes each has. MIX.x: the share of the second; MIX.y: phases of the detail that began again between them, a bit each.
-uniform vec2 AGES, MIX; uniform vec4 GOS; uniform ivec2 HALVES;
+// The time shown lies between two solutions, the first and the second of what follows: seconds since each was solved (the second: below 0 until its time);
+// the half of the volumes each has. MIX.x: the share of the second.
+uniform vec2 AGES, MIX; uniform ivec2 HALVES;
 uniform vec3 BOX0, BOX1;                                        // all the matter
 uniform int LIGHTS;                                             // fires, flashes and lamps among the matter
 #ifdef NIGHT
@@ -56,6 +56,7 @@ uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
 #define TILE
 #include tile
 #include detail
+#include parcel
 #if defined(VAST) && !defined(FRONT)
 #include grained
 #define FIELDS
@@ -108,6 +109,9 @@ const float HELD = 8.;
 // comes, towards the sky in the shade, a slope over NEAR_ of a cell and not from knob to knob: a place a knob away is another knob, and light and shade fell in patches, as on cotton wool.
 // Only the bottom of a crease is dark, from DEEP down. Slope and crease go by the lumps of 32 m and up (`knobs`): finer ones turn within the step, and their light and shade were a fur on every knob. In turn: how fast a slope takes light, how much of the sun's and of the sky's it takes, sunlight and skylight that a crease loses.
 const float ROUND = 1., TURNED = .9, NEAR_ = .3, DEEP = .4, CREASE = 5., DIM = 1.5;
+// A slope has no size, so by it a small knob takes as much light and shade as a great one, and the face was one even field of them, the "brain", whatever the gas did under it. The gas's own lobes are lit by the nodes (light.csh, `faced`), and
+// there a GRAIN is left of the knobs' light (est., by the sizes of light and shade on film of Plumbbob): on a cap whose fire is out (EASE). The burning ball and the stem keep all of it.
+const float GRAIN = .12;
 // FULL: a cell through which so much optical depth lies is full, however much denser its neighbours are. By their share alone gas that nobody sees through was cut away beside a dense stem, and the stem to half its width.
 // So it is with a wave's dust: its billows are as wide as it is thick, and they cut it through to the ground.
 const float FULL = 3.;
@@ -183,6 +187,7 @@ float met(vec3 d, float at, float T, vec3 C) {
 // shone longest, is so much cooler than the mean by its height, and what a crease lets out so much hotter: the crust breaks along the knobs, on film of Fizeau from the third second; BLINDS:
 // HOTTER: what is white hot is by so much over the white of the screen, or it was a dull cream disc;
 // burning gas hides what is behind it so many times more than its smoke does, or the sky stood lilac in its thin places
+uniform vec2 FINER;                              // shares of the knobs and of those half as wide in the cracks of the fire (MatterPicture.cracks): one for the view
 const float FILM = 1900., SOFT = .5, TORN = .18, BLINDS = 3., HOTTER = .8;
 // presentation: the hue of what is over white is the drawn ball's on film: in neutral white, the smoke that comes out of it early stood beside it as cotton
 const vec3 HOTTEST_HUE = vec3(1., .92, .55);
@@ -275,6 +280,10 @@ float great(float cell, vec3 p, float dust) { return 0.; }
 const float FULLY = .5;      // FULLY: extinction, 1/m, of dust that shades wholly
 #endif
 #if defined(VAST) && !defined(FRONT)
+uniform float VEILS;       // how far the eye is over thin dust, 0..1 (Waves.over)
+#ifndef EVENLY
+#define EVENLY .4
+#endif
 uniform float SPRAY;      // over open water the front's wall is white spray (Waves.sprays): metres between two of the four numbers; 0: all of it is earth
 const float WHITED = .25;  // share of the open light that spray by the eye has at least
 uniform vec4 SPRAYS[128];  // by the way out from the burst: how far it is spray, at its edge and so many metres behind it, twice, three times as many
@@ -330,10 +339,13 @@ void main() {
 #ifdef FRONT
     ivec2 q = pixel(); int slice = 0;
 #endif
+#ifdef FLAMES
+    // Nothing is before what the eye stands in, a fireball by one inside its light
+    if (flame > 0. && flame <= .01) flame = met(d, flame, 1., vec3(0));
+#endif
     // Of the solution seen; by name, for read by index they cost a card more, and asked for each time
 #define high (two ? HALVES.y : HALVES.x)
 #define age (two ? AGES.y : AGES.x)
-#define go (two ? GOS.y : GOS.x)
 #define night NEARC.w
 #define SEEN (int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8)
     int b = -1, i = 0, nn = 0;
@@ -362,7 +374,12 @@ void main() {
 #endif
 #endif
         // cells of the coarse levels are flat: across, how far a ray goes in one of them
-        float cell = CELL[l].x, most = min(cell, acrossOf(d, l)) * clamp(THIN / (heldAt(b * 8 + int(dot(floor(lo / size + .5) - vec3(br[b].org.xyz * 2), vec3(1., 2., 4.)) + .5)) * cell), 1., 5.), st = most * fine, s = t + st * carry, wide = st;
+        float cell = CELL[l].x, most = min(cell, acrossOf(d, l)) * clamp(THIN / (heldAt(b * 8 + int(dot(floor(lo / size + .5) - vec3(br[b].org.xyz * 2), vec3(1., 2., 4.)) + .5)) * cell), 1., 5.), st = most * fine, s, wide;
+#ifdef FLAMES
+        // what a sample tells counts for the whole of its step: none that begins before a flame or a face reaches past it, or a ray whose chance put its first sample there had all that lies behind before it
+        if (flame > t) st = min(st, max(flame - t, .01));
+#endif
+        s = t + st * carry; wide = st;
 #ifndef FRONT
         // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
         float dust_ = 0., got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mid) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
@@ -395,10 +412,10 @@ void main() {
             // and its neighbour went deeper, and the face was a weave of dots; its foot, where they held none at all, was missing or as pale as the crest
             // Farther back, on the hill towards the stem, the old way: only where the cells have dust within 120 m
             { vec2 lies_ = lands(held.xz); land_ = lies_.x; soil_ = lies_.y; READ(1); }
-            float foot_ = footed(held, fract(j + float(i) * .32471)); bool by_ = foot_ < 1e8 && held.y > min(land_, soil_) - 4. && ROLL.z - distance(held.xz, ROLL.xy) < 5. * RISES;      // not under the ground: where the land is beyond the view's reach nothing hid it there
+            float foot_ = footed(held, fract(j + float(i) * .32471)); bool by_ = foot_ < 1e8 && held.y > min(land_, soil_) - max(4., .2 * CREST.x) && ROLL.z - distance(held.xz, ROLL.xy) < 5. * RISES;      // not under the ground: where the land is beyond the view's reach nothing hid it there
             if (foot_ < 1e8 && !by_) { held.y = min(held.y, foot_); held.xz -= normalize(held.xz - ROLL.xy) * 120. * fract(j + float(i) * .7549); h = finest(0, held); READ(1); if (h < 0) { s += most - st; continue; } as_ = false; }
 #endif
-            int n_ = as_ ? br[h].par : h; vec3 lc = (nodeOf(n_, high) + cellsOf(n_, held) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
+            int n_ = as_ ? br[h].par : h; vec3 lc = (nodeOf(n_, high) + cellsOf(n_, held) * .5) * NODES; vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
             vec3 gone = abs(fl.xyz * age) / CELL[br[n_].org.w]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
             float cell = CELL[br[h].org.w].x * (as_ ? 2. : 1.); bool empty_ = fl.w * cell < 1e-5 && room > 1. && !as_;
 #ifdef FRONT
@@ -412,7 +429,7 @@ void main() {
             bool apart, far_; vec4 a; {
                 vec3 x = held - fl.xyz * age, c = cellsOf(h, x);
                 if (age != 0.) {                                // between two solutions the matter goes with its velocity: on from the first, back from the second
-                    if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); }
+                    if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); as_ = false; }
                     if (as_) lc -= fl.xyz * age / CELL[br[n_].org.w] * .5 * NODES; else lc = (nodeOf(h, high) + c * .5) * NODES;
                 }
                 // what the parent's cells will hold there once this brick is gone: the middle of one of the eight around, each as often as it weighs there, and from the brick itself, for till then
@@ -424,7 +441,8 @@ void main() {
             // The law is asked once a sample and here, before light, noise and grains are read: over the drawn bank there is nothing, whatever dust the cells hold there, and by the wave's coming that was every fourth sample of a ray.
             // Another's smoke is no matter of the law and goes on (`other_`)
             vec3 roll_ = vec3(0); if (CREST.x > 0. && T >= .1) {
-                roll_ = rolled(EYE + d * s); if (roll_.x <= 0. && a.b <= .8 * a.r && a.r <= .32 * a.w && fract(j + float(i) * .32471) + 1e-4 <= (roll_.y < 0. ? -roll_.y * brown(a) : roll_.y)) {
+                // as the bank goes a sample that by its chance cannot be the roll's does not ask: what it was told weighed nothing
+                if (fract(j + float(i) * .32471) + 1e-4 <= DRAWS || DRAWS >= 1.) roll_ = rolled(EYE + d * s); if (roll_.x <= 0. && a.b <= .8 * a.r && a.r <= .32 * a.w && fract(j + float(i) * .32471) + 1e-4 <= (roll_.y < 0. ? -roll_.y * brown(a) : roll_.y)) {
                     float few_ = max(max(.4, .003 * s), -GAPS * roll_.x); TICK(bare); if (st > 1.7 * few_) { TICK(backs); s -= st; st = few_; s = max(s, first - (1. - j) * st); } else st = min(st * 1.6, few_); continue; }
             }
 #endif
@@ -432,9 +450,7 @@ void main() {
 #if !defined FRONT && !defined VAST
             li.x += 1e-5 * size_;                               // nothing to the eye: used here, size_ lets the compiler do with 96 registers and not 112 (registers.py)
 #endif
-            // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
-            bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
-            float heat = 0., k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
+            float heat = 0., k = DETAIL * min(li.z, 1.), g = WIDE * min(k, 1.), fold = 1.;
 #ifdef VAST
             float vast_ = great(size_, EYE + d * t, dust_);
 #ifndef FRONT
@@ -471,15 +487,16 @@ void main() {
 #else
                 const bool drawn = false;
 #endif
-                // where the flow has drawn its lumps out the pair that is renewed soon stands in
-#ifndef NOSHORT
-#ifdef QUICK
-                c0.w = 2.;                                      // checks: that pair everywhere
-#endif
-                if (c0.w > 1. && (!drawn || s < 8.) && fract(j + float(i) * .75488) < c0.w - 1.) {
-                    vec4 c1 = textureLod(Q0, now_, 0.); READ(1); if (fract(j + float(i) * .61803) < smoothstep(0., 1., c1.w)) { c1 = textureLod(Q1, now_, 0.); READ(1); } c0.xyz = c1.xyz; }
-#endif
-                vec3 x0 = EYE + d * s + c0.xyz;
+                // the parcel of lumps the sample lies in, and from its place to that in the noise (parcel.glsl). In the solution that the ray sees, as the matter, where what is here was or will be: so there is nothing to work out for a frame, and one
+                // that only the other solution has comes or goes with that one's share. Of the nearest node's parcel
+                // and that of one of the eight round it, by chance, the one whose middle is nearer: so two parcels meet in the plane between them. By the nearest node alone they were cut along the nodes, straight edges in a burning
+                // ball; by one of the eight alone a sample near two was their mean, and lumps in wide cells lost a sixth of their contrast
+                vec3 c0; {
+                    vec3 u_ = CELL[br[as_ && br[h].par >= 0 ? br[h].par : h].org.w]; vec3 t_ = lc / NODES; ivec3 q_ = ivec3(floor(t_)); c0 = (fract(t_) * 2. - 1.) * u_ - nearOf(texelFetch(C0, q_, 0), u_.x); READ(4);
+                    { t_ += fract(j * vec3(7.31, 13.77, 29.13) + float(i) * vec3(.7549, .5698, .4302)) - .5; ivec3 r_ = ivec3(floor(t_)); vec3 b_ = (lc / NODES - vec3(r_)) * 2. * u_ - u_ - nearOf(texelFetch(C0, r_, 0), u_.x); if (dot(b_, b_) < dot(c0, c0)) { c0 = b_; q_ = r_; } }
+                    c0 += (fl.xyz - texelFetch(C2, q_, 0).xyz) * age; vec4 l_ = texelFetch(C1, q_, 0); c0.y *= 1. - l_.w; c0 += l_.xyz * (65535. / FAR_P * u_.x) - held;
+                }
+                vec3 x0 = EYE + d * s + c0;
 #ifdef VAST
                 float ripe = mix(.5, 1., smoothstep(YOUNG, GROWN, size_));     // presentation: a young cap's knobs are low, its skin still whole; by the light of grown ones it was a hide of two colours
                 float vast = vast_;      // by the nodes' size: by the cell's own a level would end as a line
@@ -487,7 +504,12 @@ void main() {
 #else
                 const float vast = 0.; vec3 to = SUN * cell * .18;
 #endif
-                float nz = 0., e0 = 0.; if (!drawn) { nz = billow(x0, wa, size_, foot(mid)); e0 = broken(e, fl.w, nz, got, k); }
+                float nz = 0., e0 = 0.; if (!drawn) { nz = billow(x0, wa, size_, foot(mid)); e0 = broken(e, fl.w, nz, got, k);
+#if defined(VAST) && !defined(FRONT)
+                    // presentation: thin dust on the land seen from over it is a veil: by its lumps, right for an eye in it, it was torn into rags with bare grass between
+                    float even_ = VEILS * EVENLY * brown(a) * (1. - vast_); e0 = mix(e0, e, even_); nz *= 1. - even_;
+#endif
+                }
 #ifdef VAST
                 // presentation: far off a gap between the lumps of dust on a slope is never clear air, or it lay on a dark hill as rags with hard edges.
                 // The lumps stay: without them hills and trees stood printed in thick dust
@@ -515,12 +537,12 @@ void main() {
                 // one edge for the whole front: near the eye the cells' dust ran out before the line on which the drawn roll begins, and the bank stood broken where the one takes over from the other
                 if (CREST.x > 0.) e0 *= mix(1., smoothstep(-7., 5., ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy) - .025 * ROLL.w + 2. * nz), max(waved(a), step(distance(EYE.xz + d.xz * s, ROLL.xy), ROLL.z + .08 * ROLL.w)) * (1. - roll_.y) * (1. - TROD));
                 // presentation: where the ground comes near the layer's top there is little dust over it, and it thins out: as thick up to its end it lay on a hill's side with a cut edge
-                float thin_ = clamp((land_ + 1.2 * CREST.x - soil_) / (.9 * CREST.x), 0., 1.);
+                float thin_ = clamp((land_ + 1.2 * CREST.x - soil_) / (.9 * max(CREST.x, 1.)), 0., 1.);
                 told_.y *= 1. - roll_.y; e0 = mix(e0, min(max(fl.w, e) * 12., THICKS) * max(roll_.x, 0.) * thin_ * thin_, roll_.y); nz *= 1. - roll_.y;
                 // whose light is the bank's: the roll's, and by a chance that of the wave's own dust on it (one light, below). On the face it is read over the crest: a dense wall's own cells keep little of the sky, and it stood beside the roll as a black one
                 // Behind the crest it is so only far off: round an eye that the front has passed the murk keeps its own light, or it was slate black there
                 bool on_ = roll_.y > .5, top_ = on_; if (!on_ && CREST.x > 0.) { float behind_ = (ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy)) / (ROLL.w * PEAK), front_ = 1. - smoothstep(.9, 1.6, behind_), luck_ = fract(j + float(i) * .32471) / max(waved(a) * (1. - vast_) * banked(EYE.xz + d.xz * s) * smoothstep(10., 40., s), 1e-4);
-                    on_ = luck_ < max(front_, smoothstep(120., 260., s)); top_ = on_; }
+                    on_ = luck_ < max(front_, smoothstep(120., 260., s + FARTHER)); top_ = on_; }
                 // its light is that over its crest, less what its own lumps take: in cells as high as a third of it the light went up its face in steps, ruled from end to end
                 if (top_ && e0 > 0.) { vec3 over_ = EYE + d * s; over_.y = max(over_.y, land_ + .9 * CREST.x); int b_ = finest(l, over_); READ(1); if (b_ >= 0) { lc = (nodeOf(b_, high) + cellsOf(b_, over_) * .5) * NODES; li = textureLod(LIGHT, lc, 0.); li0 = li.x; sky0 = li.y; READ(1); } else { li.xy = vec2(0, 1); li0 = 0.; sky0 = 1.; } }
                 // in the clear air over the drawn dust a step is as long as the way to it, no longer: by a fixed length the ray leapt over lumps far off, and they blinked
@@ -533,7 +555,7 @@ void main() {
 #endif
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
 #ifdef VAST
-                nz = mix(nz, knobs, vast); heat = -nz;
+                nz = mix(nz, knobs, vast); heat = -nz; if (FINER.y > 0. && vast > 0.) heat = FINER.x * heat - FINER.y * finer(x0);
 #endif
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
                 if (e0 * st > .1 + .8 * (1. - T) && st > LUMPY * SHORT) { TICK(backs); s -= st; st = max(st * .35, LUMPY * SHORT); 
@@ -553,7 +575,8 @@ void main() {
 #endif
                 { float n1 = billow(x0 + to, wa, size_, foot(mid)); more = (broken(e, fl.w, n1, got, k) - e) * min(deep_ * 1.6, HELD / fl.w);
 #ifdef VAST
-                  slope = SLOPE * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5); slope *= vast / (1. + abs(slope)); more *= 1. - vast;
+                  slope = (1. - (1. - GRAIN) * max(lobed(0, EYE.y + d.y * s), lobed(1, EYE.y + d.y * s))) * SLOPE * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5);
+                  slope *= vast / (1. + abs(slope)); more *= 1. - vast;
 #endif
                   more *= FOLD / (FOLD + abs(more)); }
                 float pit = max(-nz
@@ -594,11 +617,12 @@ void main() {
                 }
                 // one light for the whole bank, by the place on it: whoever tells its dust, the drawn roll, the grains or the cells, a place on the face is as dark and one behind the crest as lit. A sample has it whole or not at all, by a chance: a share kept costs a card registers
                 if (on_) {
-                    wave_ = 1.; float back_ = crossed(EYE + d * s, roll_.z), tone_ = roll_.y > .5 ? exp(TONED * (.45 + .3 * back_) * roll_.z) * mix(1., SHUTS, shade_.w) : min(fold * 1.2, 1.1);
-                    fold = mix(mix(FACED, mix(.55, .7, smoothstep(40., 120., s)), back_), .93, clamp((fold - .42) * 1.4, 0., 1.) * min(back_ * 6., 1.)) * pow(tone_, .35); li.y = OPENS * sky0 * tone_;
+                    // from high over the bank it is seen as from afar, however near below the eye
+                    wave_ = 1.; float off_ = s + FARTHER, back_ = crossed(EYE + d * s, roll_.z), tone_ = roll_.y > .5 ? exp(TONED * (.45 + .3 * back_) * roll_.z) * mix(1., SHUTS, shade_.w) : min(fold * 1.2, 1.1);
+                    fold = mix(mix(FACED, mix(.55, .7, smoothstep(40., 120., off_)), back_), .93, clamp((fold - .42) * 1.4, 0., 1.) * min(back_ * 6., 1.)) * pow(tone_, .35); li.y = OPENS * sky0 * tone_;
                     face_ = max(1. - 5.4 * back_, 0.) * (1. - LUMPED * roll_.y * (roll_.z - .2) * inversesqrt(1.6 + roll_.z * roll_.z));
                     // the ball stands behind the crest: its light comes over the edge and through the thin top of the face, most where the eye looks towards the ball
-                    { float t_ = (ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy)) / (ROLL.w * PEAK); rim_ = mix(FACES, mix(mix(-.62, MURKY, smoothstep(40., 100., s)), mix(mix(2.3, .7, smoothstep(1., 2.6, t_)), 2.4, smoothstep(4., 12., t_)), smoothstep(120., 260., s)), back_) + roll_.y * RIMS * smoothstep(25., 90., s) * exp(-RIMT * (li.x - KEY * li0)) * smoothstep(.3, .7, t_) * (1. - smoothstep(1., 1.3, t_)); }
+                    { float t_ = (ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy)) / (ROLL.w * PEAK); rim_ = mix(FACES, mix(mix(-.62, MURKY, smoothstep(40., 100., off_)), mix(mix(2.3, .7, smoothstep(1., 2.6, t_)), 2.4, smoothstep(4., 12., t_)), smoothstep(120., 260., off_)), back_) + roll_.y * RIMS * smoothstep(25., 90., s) * exp(-RIMT * (li.x - KEY * li0)) * smoothstep(.3, .7, t_) * (1. - smoothstep(1., 1.3, t_)); }
                     li.x += (1. - back_) * shady((EYE + d * s).xz - ROLL.xy);
                 }
 #endif
@@ -606,7 +630,7 @@ void main() {
 #ifdef VAST
                 // read anew and here, not taken from billow(): kept from there it takes 96 registers to 110
                 if (s < ALONE && vast_ < 1.) {
-                    vec3 x = EYE + d * s + c0.xyz; READ(2);
+                    vec3 x = EYE + d * s + c0; READ(2);
                     float n = dot(NEARBY * clamp(s / vec4(16, 8, 4, 2) - .6, 0., 1.), textureLod(NOISE, x * (1. / 64.) + 8.768, 0.) - .64) + dot(.312 * NEARBY * clamp(s / vec4(1, .5, .25, .125) - .6, 0., 1.), textureLod(NOISE, x * .25 + .548, 0.) - .64);
                     // the wave's dust alone, or a fire's light on smoke by the eye would go by these lumps too; and nothing is left of it where the detail ends (k), or calm dust would have an edge there
                     fold = mix(fold, exp(min(k * n + BACK * min(5. * k, 1.), BRIGHTEST)), (1. - smoothstep(1., ALONE, s)) * (1. - vast_) * brown(a));

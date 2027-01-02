@@ -36,4 +36,12 @@ class NearLightTest {
         assertTrue(closer(MatterPicture.heated(450, 100, 0, two), -1, 0, 0), "from inside every way");
         assertTrue(!closer(MatterPicture.heated(0, 0, 0, new float[28]), 1, 0, 0), "no fire");
     }
+
+    /** What a picture goes over to, the veil of thin dust as a second front takes the first one's place, comes evenly and alike at any rate of frames; the first picture has it whole. */
+    @Test
+    void aChangeOfTheWholePictureComesEvenly() {
+        assertEquals(1, MatterPicture.eased(0, 1, true, .01f)); float slow = 1, fast = 1;
+        for (int i = 0; i < 40; i++) { float was = slow; slow = MatterPicture.eased(slow, 0, false, .05f); assertTrue(was - slow < .05f, "leaps at " + i); for (int k = 0; k < 4; k++) fast = MatterPicture.eased(fast, 0, false, .0125f); }
+        assertEquals(slow, fast, 1e-4); assertTrue(slow < .15f, "it does come");
+    }
 }

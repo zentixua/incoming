@@ -155,7 +155,7 @@ public final class FarBlasts {
         /** The ball in the drawing is not covered by blocks (share of rays, {@link #clear}): the glare and veil at the eye are not cut by depth. */
         float open = 1;
         /** What the walls round the burst leave its ball. */
-        final Room room = new Room();
+        final Room room;
         /** The cloud's source is still needed (the event is alive). */
         boolean alive = true;
         /** Shock-wave front over time ({@link #front}); null — not computed yet. */
@@ -169,6 +169,7 @@ public final class FarBlasts {
             this.voice = voice;
             this.soundWait = voice == null ? 0 : (long) Math.ceil(BlastSounds.range(voice) / Acoustics.SPEED);
             this.model = model;
+            this.room = new Room(model.widest());
             this.x = x;
             this.y = y;
             this.z = z;

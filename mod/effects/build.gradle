@@ -54,6 +54,9 @@ dependencies {
     baseCompileOnly("dev.ryanhcode.sable:sable-common-${minecraft_version}:${sable_version}") { transitive = false }
     // Distant Horizons: the depth of its terrain (scene/view/DhDepthApi), if it is there
     sceneCompileOnly "maven.modrinth:distanthorizonsapi:${dh_api_version}"
+    // Sodium: which build of a section is drawn (destruction/client/sodium), if it is there
+    destructionCompileOnly files(rootProject.layout.buildDirectory.file('sodium/sodium.jar')) { builtBy ':sodiumClasses' }
+    testRuntimeOnly files(rootProject.layout.buildDirectory.file('sodium/sodium.jar')) { builtBy ':sodiumClasses' }
     // a range, not an exact version: Sable carries the same companion with its own range, and FML picks one version
     // suitable for all — exactly [1.6.0] would not let in a game with Sable that brings 1.6.1
     jarJar(companion) {
@@ -136,7 +139,7 @@ neoForge {
             systemProperty 'lab.bench', System.getenv('LAB_BENCH') ?: '0'
             systemProperty 'lab.hits', System.getenv('LAB_HITS') ?: '0'
             // dynamite in a city: lab/City.java
-            ['city', 'cellar', 'heaps', 'pile', 'lit', 'game', 'burnt'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
+            ['city', 'cellar', 'heaps', 'pile', 'lit', 'game', 'burnt', 'mine', 'blaze', 'kept'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
             if (System.getenv('LAB_WHY')) systemProperty 'zentix.falls.why', 'true'
             systemProperty 'lab.fires', System.getenv('LAB_FIRES') ?: ''
             // huge falls and what they leave: lab/Heavy.java
@@ -157,10 +160,11 @@ neoForge {
             systemProperty 'lab.builds', System.getenv('LAB_BUILDS') ?: ''
             systemProperty 'lab.build', System.getenv('LAB_BUILD') ?: ''
             // tools/parts_shots.sh: a scene of the lab played and photographed without anyone at the keyboard
-            ['scene', 'shots', 'day', 'hurry', 'pace'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
+            ['scene', 'shots', 'day', 'hurry', 'pace', 'live', 'storeys'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "zentix.lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
             // on the CPU the engine would fall behind the game's clock and skip: every step is made, however long it takes
             if (System.getenv('LIBGL_ALWAYS_SOFTWARE')) systemProperty 'matter.exact', 'true'
             if (System.getenv('LAB_SOUND')) systemProperty 'zentix.lab.sound', 'true'
+            if (System.getenv('LAB_JVM')) jvmArguments.addAll(System.getenv('LAB_JVM').split(' '))
             if (System.getenv('INCOMING_MATTER_BRICKS')) systemProperty 'matter.bricks', System.getenv('INCOMING_MATTER_BRICKS')
             if (System.getenv('LAB_SCENE') || System.getenv('LAB_FILM')) {
                 def size = (System.getenv('LAB_SIZE') ?: '1280x720').split('x')
@@ -198,12 +202,25 @@ tasks.matching { it.name in ['runPartsTest', 'runPartsServer'] }.configureEach {
 // a new world each time, as in mod/build.gradle
 tasks.matching { it.name == 'runPartsTest' }.configureEach { task -> doFirst { new File(task.gameDirectory.get().asFile, 'world').deleteDir() } }
 // the bench builds near the bottom of the world: in an ordinary one that is inside rock, where a charge never reaches the house
-if (System.getenv('LAB_BENCH') || System.getenv('LAB_HEAVY') || System.getenv('LAB_CITY') || System.getenv('LAB_BURNT')) tasks.matching { it.name == 'runPartsServer' }.configureEach {
+if (System.getenv('LAB_BENCH') || System.getenv('LAB_HEAVY') || System.getenv('LAB_CITY') || System.getenv('LAB_BURNT') || System.getenv('LAB_BLAZE')) tasks.matching { it.name == 'runPartsServer' }.configureEach {
     notCompatibleWithConfigurationCache('a bench by hand')
     doFirst {
         project.delete(project.file('run/server/world'))
         project.file('run/server').mkdirs()
         project.file('run/server/server.properties').text = 'level-type=minecraft\\:flat\ngenerate-structures=false\nspawn-monsters=false\nspawn-animals=false\nmax-tick-time=-1\n'
+    }
+}
+// old mines on fire, in a world of the game's own, the same each time
+if (System.getenv('LAB_MINE')) tasks.matching { it.name == 'runPartsServer' }.configureEach {
+    notCompatibleWithConfigurationCache('a bench by hand')
+    doFirst {
+        project.delete(project.file('run/server/world'))
+        project.file('run/server').mkdirs()
+        if (System.getenv('LAB_WORLD')) project.copy {
+            from System.getenv('LAB_WORLD')
+            into 'run/server/world'
+        }
+        project.file('run/server/server.properties').text = "level-seed=${System.getenv('LAB_SEED') ?: 20270101}\nspawn-monsters=false\nspawn-animals=false\nmax-tick-time=-1\n"
     }
 }
 

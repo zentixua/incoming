@@ -13,8 +13,9 @@ paths:
   the burst, a sudden one too). Sends `S2C.RuinAhead` only to clients that said `C2S.BuildsAhead`, only chunks that would go whole. The copy must be
   what the client gets later, block for block: `RuinPlan.foresee` takes the chunk by the same rule as the ruins themselves (`current`: lamps out, flash, fire),
   and lamps are put out where the strike's blackout reaches (`AheadChunksGameTests`). A sudden burst sends only what the ruin workers planned before the
-  wave: near the burst that is little, far from it most.
+  wave: near the burst that is little, far from it most. What nobody holds goes the same way after a flight and without one (`FarAhead`, until the wave is there; `NuclearPrep.sudden`).
   A player who moves on leaves chunks that stay in memory at a lower level: their far picture is copied from there (`FarAhead.standing`), and they are sent once more (`AheadRest.left`). The copy has biomes of its own (`RuinPlan.copyWhole`): the world's container locks against a second thread and stops the game.
+- **Which Sodium:** `OtherMods.sodium()`, never "Sodium is there": 0.8.12 to 0.8.15 fit; with 0.6 no hook is applied, nothing is asked of the server, and the land is drawn as in a game without Sodium.
 - **Client** (`client/RuinsAhead`, with Sodium `client/sodium/SectionsAhead` and `mixin/sodium`). A chunk as the wave will leave it is a `Twin`; Sodium's own task builds its sections from copies of the twin, the results
   are held, and `submitSectionTask` hands one over when the real section came with the same blocks. One way for a flight and a sudden burst,
   only the time differs. Off: `-Dincoming.ahead.off=true`. One log line a strike: built, shown, came as foreseen, different. Pitfalls:

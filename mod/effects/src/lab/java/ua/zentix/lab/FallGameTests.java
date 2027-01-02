@@ -119,6 +119,37 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
+    /** A wave asks for its push only at pieces it goes over: not in another world at the same place, not where it has not come yet. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
+    public static void aWaveStrikesTheFallsOfItsOwnWorld(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        if (!Physics.ready()) {
+            test.succeed();
+            return;
+        }
+        BlockPos o = place(test, 94);
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(8, 14, 8))) {
+            boolean wall = p.getX() == o.getX() || p.getX() == o.getX() + 8 || p.getZ() == o.getZ() || p.getZ() == o.getZ() + 8;
+            if (wall || (p.getY() - o.getY()) % 4 == 3) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
+        }
+        var event = Destruction.open(l, o, Cause.of(Base.id("lab_gust"), null, null, WorldRules.ALL));
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(8, 1, 8))) if (!l.getBlockState(p).isAir()) event.remove(p, Vec3.ZERO, true);
+        event.close();
+        var falls = ua.zentix.destruction.DestructionMod.falls();
+        var other = new java.util.concurrent.atomic.AtomicInteger();
+        var early = new java.util.concurrent.atomic.AtomicInteger();
+        var here = new java.util.concurrent.atomic.AtomicInteger();
+        Vec3 from = Vec3.atCenterOf(o).subtract(150, 0, 0);
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(falls.aloft(l, o) > 300, "nothing falls")).thenExecute(() -> {
+            Destruction.gust(l.getServer().getLevel(net.minecraft.world.level.Level.NETHER), from, 0, 400, (x, y, z) -> other.incrementAndGet());
+            Destruction.gust(l, from, 0, 100, (x, y, z) -> early.incrementAndGet());
+            Destruction.gust(l, from, 100, 400, (x, y, z) -> 9000 + 0 * here.incrementAndGet());
+        }).thenWaitUntil(() -> test.assertTrue(here.get() > 0, "the wave met nothing")).thenExecute(() -> {
+            test.assertTrue(other.get() == 0, "struck from another world");
+            test.assertTrue(early.get() == 0, "struck before the wave came");
+        }).thenWaitUntil(() -> test.assertTrue(falls.aloft(l, o) == 0, "still in the air")).thenSucceed();
+    }
+
     /** The server goes down in the middle of a fall: what was in the air is saved with the holes it left, every block once, and flies on when the world is read again. */
     @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
     public static void whatFallsIsNotLostInACrash(GameTestHelper test) {

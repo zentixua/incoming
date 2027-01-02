@@ -422,12 +422,12 @@ public final class Autopilot {
      * mast or narrow house between them; altitude filtering would smooth the short peak: low-flying missile and salvo Shaheds would hit them.
      */
     public static double reliefAhead(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air) {
-        return measure(c, nav, turn, air, false, true)[1];
+        return measure(c, nav, turn, air, false, true).altitude();
     }
 
-    /** {@link Corridor#both} over the predicted path: [highest, needed now, column x, z, its top]. */
-    private static double[] measure(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air, boolean extending, boolean target) {
-        return Corridor.both(track(c, nav, turn, air.attack(), air.reachPad(), air.reliefLookahead(), extending, target),
+    /** {@link Corridor#need} over the predicted path. */
+    private static Corridor.Need measure(Craft c, Vec3 nav, Turn turn, WeaponSpec.Airframe air, boolean extending, boolean target) {
+        return Corridor.need(track(c, nav, turn, air.attack(), air.reachPad(), air.reliefLookahead(), extending, target),
                 CORRIDOR_HALF_WIDTH,
                 climb(c.speed(), air.handling()), c.reliefSurvey());
     }
@@ -501,9 +501,9 @@ public final class Autopilot {
             Vec3 pos = c.position();
             double flown = at == null ? 0 : Math.hypot(pos.x - at.x, pos.z - at.z);
             if (at == null || flown >= Math.max(SENSE_STEP, SENSE_TICKS * c.speed())) {
-                double[] m = measure(c, nav, turn, air, extending, target);
-                value = m[1];
-                allowance = Math.max(0, m[4] - m[1]);
+                Corridor.Need m = measure(c, nav, turn, air, extending, target);
+                value = m.altitude();
+                allowance = Math.max(0, m.top() - m.altitude());
                 at = pos;
                 flown = 0;
             }

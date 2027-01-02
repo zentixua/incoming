@@ -11,13 +11,12 @@ import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
 
 /**
- * The wave beyond the blocks it was followed through: open again behind what it went round, as strong as what came out.
+ * The wave beyond the blocks it was followed through: open again behind what it went round, as strong as what came out. It ends where no pane breaks any
+ * more, by the law of glass and by nothing else: of 100 kg on the ground the middling pane goes up to some 120 m, of 96 t to 1.7 km.
  *
  * @param near the wave itself has broken all it could up to here, m; 0 where it may break nothing: panes go by the shatter rule alone
  */
 record Far(Vec3 middle, double kg, double near, double reach) implements Load.Field {
-    /** Not further, m: a chunk that far is seldom in memory. */
-    private static final double MOST = 240;
     /** Weaker panes than the one asked, and the reflection at a wall on both sides (est.). */
     private static final double WEAKER = 1.3;
     private static final Stuff PANE = Stuff.of(Material.GLASS, 1);
@@ -29,7 +28,7 @@ record Far(Vec3 middle, double kg, double near, double reach) implements Load.Fi
         if (!(kg > .5)) return null;
         double near = blast.wave.radius(), reach = near;
         if (!breaks) near = 0;
-        while (reach < MOST && Break.breaks(Break.ask(ONE, 0, 0, 0, WEAKER * Shock.peak(reach, kg), WEAKER * Shock.impulse(reach, kg), 1, 0, 0))) reach *= 1.05;
+        while (Break.breaks(Break.ask(ONE, 0, 0, 0, WEAKER * Shock.peak(reach, kg), WEAKER * Shock.impulse(reach, kg), 1, 0, 0))) reach *= 1.05;
         return reach > near ? new Far(at, kg, near, reach) : null;
     }
 

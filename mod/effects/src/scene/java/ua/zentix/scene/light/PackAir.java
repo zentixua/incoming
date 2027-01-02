@@ -96,7 +96,7 @@ public final class PackAir {
         Vector3f d = new Vector3f(); AIR.begin(-Mth.sin(sun), Mth.cos(sun), 0);
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
             int at = 4 * (y * W + x); if (!(b.getFloat(4 * W * H + at) > 1e6)) continue;
-            rays.transformProject(d.set((x + .5f) / W * 2 - 1, (y + .5f) / H * 2 - 1, 1)).normalize();
+            FarAir.way(rays, (x + .5f) / W * 2 - 1, (y + .5f) / H * 2 - 1, d);
             AIR.add(d.x, d.y, d.z, LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255]);
         }
         AIR.end(light, seconds);

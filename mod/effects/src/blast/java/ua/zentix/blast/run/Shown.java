@@ -12,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Running;
+import ua.zentix.blast.law.Charge;
 import ua.zentix.blast.law.Fireball;
 
 /**
@@ -35,7 +36,7 @@ public final class Shown {
         /** One explosion of this and another; {@code f}: the other's share of the kilograms. What each has dug adds up. */
         public Seen with(Seen s, double f) {
             Seen big = f > .5 ? s : this;
-            return new Seen(kg + s.kg, (float) Mth.lerp(f, high, s.high), big.water, (float) Mth.lerp(f, digs, s.digs), big.ground, Math.max(away, s.away));
+            return new Seen((float) Charge.held(kg + s.kg), (float) Mth.lerp(f, high, s.high), big.water, (float) Mth.lerp(f, digs, s.digs), big.ground, Math.max(away, s.away));
         }
     }
 

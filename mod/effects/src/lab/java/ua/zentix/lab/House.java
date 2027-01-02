@@ -35,6 +35,18 @@ final class House {
         }
     }
 
+    /** A tower with floors, partitions and posts of wood between brick fronts, rooms of five blocks, storeys four high. */
+    static void timber(ServerLevel l, BlockPos o, int wide, int storeys) {
+        int keep = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        for (int s = 0; s < storeys; s++) for (int x = 0; x < wide; x++) for (int z = 0; z < wide; z++) {
+            boolean side = x == 0 || z == 0 || x == wide - 1 || z == wide - 1, post = x % 6 == 0 && z % 6 == 0, wall = x % 6 == 0 && z % 6 != 3 || z % 6 == 0 && x % 6 != 3;
+            BlockState stands = post ? Blocks.OAK_LOG.defaultBlockState() : side ? (x + z) % 6 > 1 ? Blocks.GLASS.defaultBlockState() : Blocks.BRICKS.defaultBlockState() : Blocks.OAK_PLANKS.defaultBlockState();
+            if (side || wall) for (int k = 0; k < 3; k++) l.setBlock(o.offset(x, 4 * s + k, z), stands, keep);
+            else if ((x * 31 + z * 17 + s * 7) % 100 < 9) l.setBlock(o.offset(x, 4 * s, z), Blocks.BOOKSHELF.defaultBlockState(), keep);
+            l.setBlock(o.offset(x, 4 * s + 3, z), (post ? Blocks.OAK_LOG : side ? Blocks.BRICKS : Blocks.SPRUCE_PLANKS).defaultBlockState(), keep);
+        }
+    }
+
     /** A wooden house of one room and a loft, with a chest, a torch and a door. */
     static void cottage(ServerLevel l, BlockPos o) {
         BlockState wood = Blocks.OAK_PLANKS.defaultBlockState(), log = Blocks.OAK_LOG.defaultBlockState(), stone = Blocks.COBBLESTONE.defaultBlockState();

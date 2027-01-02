@@ -145,6 +145,9 @@ final class LabWorld implements WorldBlocks {
     public boolean current(int level, int bx, int by, int bz) { return waits < 0; }
 
     @Override
+    public boolean heard(int level, int bx, int by, int bz) { return due.isEmpty() || !due.containsKey(java.util.List.of(level, bx, by, bz)); }
+
+    @Override
     public void release(int level, int bx, int by, int bz) { asked.remove(java.util.List.of(level, bx, by, bz)); guessed.remove(java.util.List.of(level, bx, by, bz)); since.remove(java.util.List.of(level, bx, by, bz)); }
 
     /** Steps for which a brick asked for is only guessed from the surfaces, as the game's are until they are read. */

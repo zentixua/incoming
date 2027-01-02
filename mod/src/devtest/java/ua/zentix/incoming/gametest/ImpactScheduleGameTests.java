@@ -20,7 +20,9 @@ import ua.zentix.incoming.work.WorkScheduler;
 
 import java.util.function.Consumer;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -204,6 +206,57 @@ public final class ImpactScheduleGameTests {
         h.succeedWhen(() -> {
             h.assertTrue(saved[0] >= 0 && saved[0] <= 1, "saved in one tick of a strike: " + saved[0]);
             h.assertTrue(changed.getAsInt() == 0, "still not saved: " + changed.getAsInt());
+        });
+    }
+
+    /** A server that is late has no time for vanilla's saving of changed chunks: one a tick is saved all the same, or a raid's would wait for the five-minute save, all in one tick. */
+    @GameTest(template = "pad", timeoutTicks = 100, batch = "work_impact_autosave_late", manualOnly = true)
+    public static void aLateServerSavesOneChunkATick(GameTestHelper h) throws ReflectiveOperationException {
+        ServerLevel level = h.getLevel();
+        StrikeWorld.get(level);
+        var map = level.getChunkSource().chunkMap;
+        var pass = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("processUnloads", java.util.function.BooleanSupplier.class);
+        var cooldowns = net.minecraft.server.level.ChunkMap.class.getDeclaredField("chunkSaveCooldowns");
+        pass.setAccessible(true);
+        cooldowns.setAccessible(true);
+        List<net.minecraft.world.level.chunk.LevelChunk> chunks = new ArrayList<>();
+        for (var holder : map.getChunks()) if (chunks.size() < 8 && holder.getTickingChunk() != null) chunks.add(holder.getTickingChunk());
+        h.assertTrue(chunks.size() == 8, "chunks in memory: " + chunks.size());
+        Runnable quiet = () -> {
+            for (var holder : map.getChunks()) if (holder.getLatestChunk() != null) holder.getLatestChunk().setUnsaved(false);
+        };
+        // the tick's own pass has time here and would be the one that saves: it finds nothing
+        h.runAfterDelay(5, quiet);
+        h.runAfterDelay(6, () -> {
+            quiet.run();
+            try {
+                ((it.unimi.dsi.fastutil.longs.Long2LongMap) cooldowns.get(map)).clear();
+                chunks.forEach(c -> c.setUnsaved(true));
+                java.util.function.BooleanSupplier none = () -> false;
+                for (int i = 0; i < 3; i++) pass.invoke(map, none);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+            long saved = chunks.stream().filter(c -> !c.isUnsaved()).count();
+            h.assertTrue(saved == 1, "saved in one tick without time: " + saved);
+        });
+        // those saved already change again at once and may be saved again: still each of the others has its turn
+        Set<net.minecraft.world.level.chunk.LevelChunk> had = new HashSet<>();
+        for (int t = 7; t < 19; t++) h.runAfterDelay(t, () -> {
+            try {
+                ((it.unimi.dsi.fastutil.longs.Long2LongMap) cooldowns.get(map)).clear();
+                quiet.run();
+                chunks.forEach(c -> c.setUnsaved(true));
+                pass.invoke(map, (java.util.function.BooleanSupplier) () -> false);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+            for (var c : chunks) if (!c.isUnsaved()) had.add(c);
+            quiet.run();
+        });
+        h.runAfterDelay(19, () -> {
+            h.assertTrue(had.size() == 8, "had their turn in twelve ticks: " + had.size());
+            h.succeed();
         });
     }
 }

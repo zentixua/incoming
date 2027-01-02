@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -27,9 +28,11 @@ import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorldRules;
+import ua.zentix.destruction.api.Gust;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.law.Bearing;
 import ua.zentix.destruction.law.Stuff;
+import ua.zentix.destruction.law.Store;
 import ua.zentix.destruction.run.Collapse;
 import ua.zentix.destruction.run.Flying;
 import ua.zentix.destruction.run.Physics;
@@ -239,6 +242,10 @@ public final class Falls {
         return false;
     }
 
+    public void gust(ServerLevel level, Vec3 from, double near, double far, Gust by) {
+        for (Wreck w : all) w.gust(level, from, near, far, by);
+    }
+
     /** Whether the fall still goes on. */
     public boolean runs(Wreck w) {
         return all.contains(w);
@@ -263,14 +270,17 @@ public final class Falls {
             }
             w.closes();
             all.remove(i--);
-            if (Trace.on()) Trace.write("fall.end", Vec3.atCenterOf(w.centre), w.id, w.moved, "its number, blocks moved: %.1f s, %d pieces at most; server %.1f ms, worst %.2f; laws %.1f ms (frame %.1f in %d looks, physics %.1f, longest %.1f), late %d ticks", w.lasted(), w.most,
-                    w.nsServer / 1e6, w.worstServer / 1e6, w.nsLaws / 1e6, w.nsFrame / 1e6, w.anew, w.nsPhysics / 1e6, w.longest / 1e6, w.late);
+            if (Trace.on()) Trace.write("fall.end", Vec3.atCenterOf(w.centre), w.id, w.moved, "its number, blocks moved: %.1f s, %d pieces at most; server %.1f ms, worst %.2f; laws %.1f ms (frame %.1f, of it %.1f in %d looks and %.1f in loads, physics %.1f, pieces %.1f, telling %.1f, longest %.1f; they waited %.1f for a thread), late %d ticks", w.lasted(), w.most,
+                    w.nsServer / 1e6, w.worstServer / 1e6, w.nsLaws / 1e6, w.nsFrame / 1e6, w.nsLook / 1e6, w.anew, w.nsLoad / 1e6, w.nsPhysics / 1e6, w.nsPieces / 1e6, w.nsTold / 1e6, w.longest / 1e6, w.nsQueued / 1e6, w.late);
             DestructionMod.LOG.debug("Fall {} at {}: {} ticks, {} blocks moved, {} pieces at most; server {} ms, worst portion {}; laws {} ms (frame {}, of it {} in {} looks and {} in loads, physics {}, pieces {}, telling {}, longest {}), late {} ticks; {} KB told", w.id, w.centre.toShortString(), w.ticks, w.moved, w.most,
                     w.nsServer / 1_000_000, w.worstServer / 1e6, w.nsLaws / 1_000_000, w.nsFrame / 1_000_000, w.nsLook / 1_000_000, w.anew, w.nsLoad / 1_000_000, w.nsPhysics / 1_000_000, w.nsPieces / 1_000_000, w.nsTold / 1_000_000, w.longest / 1_000_000, w.late, w.bytes / 1024);
         }
         // after the loop: the laws that have ended may be handed more
         if (!left.isEmpty()) resume();
-        if (all.isEmpty()) return;
+        if (all.isEmpty()) {
+            Store.KEPT.clear();
+            return;
+        }
         // between two ticks: players who came up have been told how things stand by then
         server.tell(new TickTask(server.getTickCount(), this::order));
     }
@@ -289,6 +299,11 @@ public final class Falls {
             if (turn == null || w.ordered < turn.ordered) turn = w;
         }
         if (!busy && turn != null) turn.order();
+    }
+
+    /** Between two ticks: the laws of a fall ended after a tick had found them at work. */
+    void goesOn(Wreck w, CompletableFuture<byte[]> ended) {
+        if (all.contains(w)) w.goesOn(ended);
     }
 
     /**

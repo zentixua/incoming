@@ -515,6 +515,12 @@ public final class VoxyLods {
         return get(player.server).viewers.containsKey(player.getUUID());
     }
 
+    /** Nothing waits to be sent to this player's far picture. Server thread. */
+    public static boolean hasAll(ServerPlayer player) {
+        Viewer viewer = get(player.server).viewers.get(player.getUUID());
+        return viewer != null && viewer.queue.isEmpty() && viewer.stockBytes() == 0;
+    }
+
     /** The player got these blocks of the chunk by another way and gives them to Voxy itself: the same ones need not go again. */
     public static void gave(ServerPlayer player, long chunk, byte[] sections) {
         Viewer viewer = get(player.server).viewers.get(player.getUUID());
@@ -815,6 +821,15 @@ public final class VoxyLods {
     public static void testViewer(MinecraftServer server, UUID id, @Nullable Viewer viewer) {
         if (viewer == null) get(server).viewers.remove(id);
         else get(server).viewers.put(id, viewer);
+    }
+
+    /** Checks: what waits for player {@code id} has gone. */
+    static void testSent(MinecraftServer server, UUID id) {
+        Viewer viewer = get(server).viewers.get(id);
+        if (viewer == null) return;
+        viewer.queue.clear();
+        viewer.bytes = 0;
+        for (S2C.VoxyChunk p; (p = viewer.stock.poll()) != null; ) viewer.stockBytes.addAndGet(-p.sections().length);
     }
 
     /** Checks: whether {@code chunk} was queued for player {@code id}. */

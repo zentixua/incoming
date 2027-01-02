@@ -2,6 +2,7 @@ package ua.zentix.incoming.scenario;
 
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.ClientboundPingPacket;
 import net.minecraft.network.protocol.common.ServerboundPongPacket;
 import net.minecraft.client.Minecraft;
@@ -20,12 +21,25 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.VoxyIngest;
 import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.net.C2S;
+import ua.zentix.incoming.net.S2C;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -51,9 +65,15 @@ final class LinePlayer {
             throw new IllegalStateException(e);
         }
         new SoakPlayer();
+        Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "Line picture");
+            t.setDaemon(true);
+            return t;
+        }).scheduleWithFixedDelay(LinePlayer::write, 1000, 100, TimeUnit.MILLISECONDS);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn e) -> e.getConnection().channel().pipeline().addBefore("packet_handler", "line_pong", new ChannelInboundHandlerAdapter() {
             @Override
             public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
+                if (msg instanceof ClientboundCustomPayloadPacket c && c.payload() instanceof S2C.RuinAhead r && r.far()) ROWS.add(System.currentTimeMillis() + " " + r.x() + " " + r.z() + " ahead");
                 if (msg instanceof ClientboundPingPacket p) ctx.channel().writeAndFlush(new ServerboundPongPacket(p.getId()));
                 else super.channelRead(ctx, msg);
             }
@@ -82,6 +102,7 @@ final class LinePlayer {
             break;
         }
         if (y + 4 >= 0 && y + 4 < tops.length) tops[y + 4] = top;
+        CHANGED.put(ChunkPos.asLong(x, z), System.currentTimeMillis());
         return true;
     }
 
@@ -101,6 +122,31 @@ final class LinePlayer {
         if (!(e.getChunk() instanceof LevelChunk chunk) || !chunk.getLevel().isClientSide) return;
         for (int i = 0; i < chunk.getSectionsCount(); i++) ingest(chunk, chunk.getSection(i), chunk.getPos().x, chunk.getMinSection() + i, chunk.getPos().z, null, null);
         FIRST.putIfAbsent(chunk.getPos().toLong(), top(PICTURE.get(chunk.getPos().toLong())));
+    }
+
+    /** Chunks told of and when, and what becomes of them as {@code picture.txt}: a row {@code time x z top} whenever the top of a chunk is another, {@code time x z ahead} for a far chunk sent
+     * before its wave. A chunk comes section by section, so it is looked at once it
+     * has rested. On a thread of its own: where cores are few the game's stands still for a minute while the line goes on. */
+    private static final Map<Long, Long> CHANGED = new ConcurrentHashMap<>();
+    private static final Queue<String> ROWS = new ConcurrentLinkedQueue<>();
+    private static final Map<Long, Integer> TOLD = new HashMap<>();
+
+    private static void write() {
+        long now = System.currentTimeMillis();
+        CHANGED.forEach((c, at) -> {
+            if (now - at < 50 || !CHANGED.remove(c, at)) return;
+            int top = top(PICTURE.get(c));
+            Integer was = TOLD.put(c, top);
+            if (was == null || was != top) ROWS.add(at + " " + ChunkPos.getX(c) + " " + ChunkPos.getZ(c) + " " + top);
+        });
+        if (ROWS.isEmpty()) return;
+        List<String> rows = new ArrayList<>();
+        for (String r; (r = ROWS.poll()) != null; ) rows.add(r);
+        try {
+            Files.write(Path.of("picture.txt"), rows, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private int ticks;

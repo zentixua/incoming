@@ -228,7 +228,7 @@ class CollapseTest {
     @Tag("manual")
     @Test
     void aNearLookFellsWhatAWideOneDoes() {
-        int[][] burnt = {{0, 0, 0, 2, 2, 11}, {0, 0, 0, 14, 2, 5}, {18, 0, 0, 18, 2, 0}, {6, 1, 1, 7, 2, 10}};
+        int[][] burnt = {{0, 0, 0, 2, 2, 11}, {0, 0, 0, 14, 2, 5}, {18, 0, 0, 18, 2, 0}, {6, 1, 1, 7, 2, 10}, {14, 3, 0, 15, 5, 0}, {29, 0, 9, 30, 2, 12}, {13, 7, 9, 14, 8, 10}};
         Town[] towns = {Buildings.flats(), Buildings.quarter(4, 2, 6), Buildings.lobby(6, Stuffs.CONCRETE)};
         for (Town t : towns) for (int[] b : burnt) {
             int[] went = new int[2];
@@ -297,6 +297,77 @@ class CollapseTest {
         c.free();
     }
 
+    /** Timber of a mine touches the roof of a cave, and that goes on for miles: what burns there is asked about without going along it. */
+    @Test
+    void aFireInAMineDoesNotGoAlongTheCaves() {
+        Town t = Buildings.caves();
+        int burnt = 0;
+        for (int x = 40; x < 120; x += 3) {
+            int y = 10;
+            while (y < 60 && !(t.at(x, y, 80).form() == Stuff.Form.VOID && t.at(x, y - 1, 80).solid() && t.at(x, y + 2, 80).form() == Stuff.Form.VOID)) y++;
+            int top = y;
+            while (top < 70 && !t.at(x, top, 80).solid()) top++;
+            // a higher prop falls over, which is another law
+            if (top - y > 6) continue;
+            t.box(x, y, 80, x, top - 2, 80, Stuffs.FENCE).set(x, top - 1, 80, Stuffs.BOARDS);
+            Collapse c = new Collapse(t, x, top - 1, 80, 48, 3000, 1);
+            c.weakened(x, top - 1, 80, 0);
+            for (int k = 0; k < 6; k++) c.step();
+            assertEquals(1, c.count, "blocks gone at " + x);
+            assertEquals(0, c.looks, "wide looks at " + x);
+            assertTrue(c.nears > 0 && c.widest() < 700, c.widest() + " blocks looked at for one board at " + x);
+            c.free();
+            burnt++;
+        }
+        assertTrue(burnt > 7, burnt + " places for a prop");
+    }
+
+    /** Where a block burns in a house the bonds beside it yield and hand their load on: a house that is seen whole, and of which nothing comes down for it, is not looked at once more. */
+    @Test
+    void bondsThatOnlyYieldAskForNoWideLook() {
+        Town t = new Town().house(0, 0, 15, 15, 4, Stuffs.BRICK, Stuffs.CONCRETE).box(7, 0, 1, 7, 3, 13, Stuffs.BRICK).box(0, 5, 0, 14, 8, 0, Stuffs.BRICK).box(0, 5, 14, 14, 8, 14, Stuffs.BRICK);
+        t.box(0, 5, 1, 0, 8, 13, Stuffs.BRICK).box(14, 5, 1, 14, 8, 13, Stuffs.BRICK).box(0, 9, 0, 14, 9, 14, Stuffs.CONCRETE);
+        for (int[] b : new int[][]{{14, 8, 5, 14, 8, 8}, {7, 2, 4, 7, 3, 6}, {5, 8, 11, 7, 8, 14}, {0, 8, 7, 0, 8, 10}}) {
+            Collapse c = new Collapse(t, b[0], b[1], b[2], 48, 3000, 1);
+            int burnt = 0;
+            for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) if (c.at(x, y, z).solid()) {
+                c.weakened(x, y, z, 0);
+                burnt++;
+            }
+            for (int k = 0; k < 120; k++) c.step();
+            assertEquals(burnt, c.count, "blocks gone");
+            assertEquals(0, c.looks, "wide looks");
+            c.free();
+        }
+    }
+
+    /** The end of a near look bears more than what goes on there: a deep wall on posts far apart loses the one in its middle, a tower some at its foot, and what comes down is what a wide look brings down. */
+    @Test
+    void theEndOfANearLookHoldsNothingUp() {
+        for (Stuff s : new Stuff[]{Stuffs.LOG, Stuffs.CONCRETE}) for (int far : new int[]{14, 18, 24, 30}) {
+            Town t = new Town().box(0, 5, 0, 2 * far, 12, 0, s);
+            for (int k = 0; k < 3; k++) t.box(k * far, 0, 0, k * far, 4, 0, s);
+            same(t, new int[]{far, 0, 0, far, 4, 0}, s.name() + " on posts " + far + " apart");
+        }
+        // the near hold bears most of it, and what hangs from the end is hardly further than it was
+        same(new Town().box(0, 5, 0, 39, 11, 0, Stuffs.LOG).box(0, 0, 0, 0, 4, 0, Stuffs.LOG).box(9, 0, 0, 9, 4, 0, Stuffs.LOG).box(39, 0, 0, 39, 4, 0, Stuffs.LOG), new int[]{9, 0, 0, 9, 4, 0}, "posts 9 and 30 apart");
+        Town tower = Buildings.core(37, 37, 20, 13, 6, 3, true);
+        for (int[] b : new int[][]{{0, 0, 0, 0, 2, 0}, {0, 0, 0, 13, 2, 0}, {13, 0, 13, 13, 2, 13}, {13, 0, 0, 18, 2, 18}}) same(tower, b, "a tower without " + Arrays.toString(b));
+    }
+
+    private static void same(Town t, int[] b, String what) {
+        int[] went = new int[2];
+        for (int wide = 0; wide < 2; wide++) {
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.asksNear = wide == 0;
+            for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) if (c.at(x, y, z).solid()) c.weakened(x, y, z, 0);
+            for (int k = 0; k < 240; k++) c.step();
+            went[wide] = c.count;
+            c.free();
+        }
+        assertEquals(went[1], went[0], what);
+    }
+
     /** A look that is kept knows of a fence that went from under a roof meanwhile, though nobody told the fall. */
     @Test
     void whatIsKeptKnowsOfAFenceThatWent() {
@@ -341,14 +412,15 @@ class CollapseTest {
         for (boolean again : new boolean[]{false, true}) {
             Town[] t = new Town[2];
             for (int i = 0; i < 2; i++) {
-                t[i] = new Town().box(0, 6, 0, 20, 13, 2, Stuffs.LOG).box(0, 0, 0, 0, 5, 2, Stuffs.LOG);
+                t[i] = new Town().box(0, 6, 0, 20, 13, 2, Stuffs.LOG).box(0, 0, 0, 0, 5, 2, Stuffs.LOG).box(6, 0, 0, 6, 5, 2, Stuffs.LOG);
                 if (i == 0) t[i].box(20, 0, 0, 20, 5, 2, Stuffs.LOG);
             }
             Collapse c = new Collapse(t[0], 0, 0, 0, 48, 3000, 1);
             for (int y = 0; y < 6; y++) for (int z = 0; z < 3; z++) c.weakened(0, y, z, 0);
             c.weakened(0, 6, 1, .74f);
             run("one pier burns", c);
-            assertEquals(18, c.count, "the rest stands on the other");
+            assertEquals(18, c.count, "the rest stands on the others");
+            assertEquals(0, c.looks, "wide looks");
             c.refresh(t[1], (x, y, z, b) -> b == -1);
             if (again) c.again();
             else c.weakened(0, 6, 1, .73f);
@@ -527,6 +599,70 @@ class CollapseTest {
         System.out.println("a block at 12 m/s gave a craft " + all);
         assertTrue(all.x > .15 && all.x < .6, "" + all);
         c.free();
+    }
+
+    /** A tower whose foot is gone stands on its rubble for long; the wave of a great burst that goes over it then takes it at once, as it takes one that stands. */
+    @Test
+    void aWaveTakesATowerThatIsComingDown() {
+        float[] down = new float[2];
+        for (int wave = 0; wave < 2; wave++) {
+            Town house = Buildings.tower();
+            Collapse c = new Collapse(house, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            for (int x = 0; x < 7; x++) for (int y = 0; y < 4; y++) for (int z = 0; z < 7; z++) c.remove(x, y, z, 0, 0, 0, true);
+            c.close();
+            int most = 0, blocks = 0;
+            for (int k = 0; k < 60 * 60 && c.active(); k++) {
+                if (k == 20) {
+                    for (Piece p : c.pieces) blocks += p.size();
+                    // behind it, here, before it: each place once
+                    if (wave == 1) for (int r = 560; r < 660; r += 20) c.gust(-600, 0, 3, r, r + 20, (x, y, z) -> 9000);
+                    for (Piece p : c.pieces) most = Math.max(most, p.size());
+                    var all = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
+                    int after = 0;
+                    for (Collapse.Crumb b : c.crumbs) if (all.add(b.block())) after++;
+                    for (Piece p : c.pieces) for (int b : p.block) assertTrue(all.add(b) && ++after > 0, "block " + b + " is there twice");
+                    if (wave == 1) {
+                        assertTrue(most < 60, "a part of " + most + " blocks stayed whole");
+                        assertTrue(after >= blocks, "blocks are lost: " + after + " of " + blocks);
+                        double way = c.pieces.stream().mapToDouble(p -> p.speed.x).average().orElse(0);
+                        assertTrue(way > 1, "it goes with the wave, " + way + " m/s");
+                    }
+                }
+                c.step();
+                float top = 0;
+                for (Piece p : c.pieces) if (p.at.y > 12) top = c.time;
+                down[wave] = Math.max(down[wave], top);
+                c.taken();
+            }
+            c.free();
+        }
+        System.out.printf("a tower without its foot is under 12 m after %.1f s, with a wave after %.1f s%n", down[0], down[1]);
+        assertTrue(down[1] < 4 && down[1] <= down[0], down[1] + " s");
+    }
+
+    /** A wave too weak to break a piece pushes it, and what it has not reached it leaves alone. */
+    @Test
+    void aWeakWaveOnlyPushes() {
+        for (int k = 0; k < 2; k++) {
+            boolean far = k == 1;
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && z >= 0 && z < 3 && y >= 20 && y < 23 ? Stuffs.BRICK : x == 0 && z == 0 && y < 20 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            for (int y = 0; y < 20; y++) c.remove(0, y, 0, 0, 0, 0, true);
+            c.close();
+            for (int i = 0; i < 12; i++) c.step();
+            Piece p = c.pieces.stream().max(java.util.Comparator.comparingInt(Piece::size)).orElseThrow();
+            int n = c.pieces.size();
+            c.gust(-100, 20, 1, far ? 0 : 90, far ? 90 : 110, (x, y, z) -> 150);
+            assertEquals(n, c.pieces.size());
+            if (far) assertEquals(0, p.speed.x, 1e-3);
+            else {
+                assertEquals(150 * 9 / p.kg, p.speed.x, .05 * 150 * 9 / p.kg);
+                for (int i = 0; i < 5; i++) c.gust(-100, 20, 1, 0, 200, (x, y, z) -> 1e6);
+                for (Piece q : c.pieces) assertTrue(q.speed.length() < 22, q.speed + " m/s");
+            }
+            c.free();
+        }
     }
 
     @Tag("manual")

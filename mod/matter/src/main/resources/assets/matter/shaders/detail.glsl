@@ -2,10 +2,9 @@
 // threshold is passed; the octaves drawn here are the known part of it, the octaves left to the cell, to the pixel or to
 // calm are the unknown part and only soften the edge. So the mean over the detail is e whatever is drawn, and nothing jumps
 // where a level or a range begins.
-layout(binding = 5) uniform sampler3D C0;       // carried coordinates of two phases; w: how broken the matter is
-layout(binding = 6) uniform sampler3D C1;
-layout(binding = 10) uniform sampler3D Q0;      // the pair that is renewed soon; w: how much of its second phase shows
-layout(binding = 11) uniform sampler3D Q1;
+layout(binding = 5) uniform sampler3D C0;       // the parcel each node lies in, two halves, one a solution (parcel.glsl): the way to its middle
+layout(binding = 6) uniform sampler3D C1;       // its place in the noise
+layout(binding = 10) uniform sampler3D C2;      // its speed
 layout(binding = 7) uniform sampler3D NOISE;
 uniform float DETAIL;                           // strength
 const vec4 PART = vec4(.25, .125, .0625, .03125);
@@ -81,6 +80,11 @@ float billow(vec3 x, Octaves o, float cell, float foot) {
     if (o.c != uvec2(0)) { n += dot(whole(o.c), textureLod(NOISE, x * (broads(cell, foot) ? 1. / 16384. : .25) + .548, 0.) - .64); READ(1); }
     return n * 4.6;
 }
+#ifdef VAST
+// The lumps of the widest tiling (`knobs`) half as wide, for the cracks in the fire of a ball half as large (march.csh): by those of a great one a ball of 5 kt had seven across, and was a disc of light and dark squares.
+// A reading of its own: taken from those of billow() and kept until there they take the march from 128 registers to 144.
+float finer(vec3 x) { READ(1); return 4.6 * dot(textureLod(NOISE, x * (1. / 512.) + 140.288, 0.) - .64, KNOBS0); }
+#endif
 // The threshold is no rarer than one in 250: a thinner share has the same lumps, thinner by as much. Without that the merest trace beside dense dust was
 // drawn as a 250th of it, and in cells of a hundred metres that is a dark cloud where there is none.
 float broken(float e, float m, float n, float got, float k) {

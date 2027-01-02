@@ -59,6 +59,9 @@ cd mod && ./gradlew runScenarioSweep                          # flight; runScena
 
 **Work and merge.** Branch, code, draft PR (CI builds only a ready one), one independent review by a fresh session, ready, squash on green `Итог`. Serious findings (wrong behaviour,
 crash, data loss, tick or frame budget breach) block, the rest is fixed without another round. Commits end with your agent's `Co-Authored-By:`.
+- **Artem's standing word, for every session:** commit, push to your working branch, open the pull request, mark it ready and squash it into `main` once the
+  review's serious findings are fixed and `Итог` is green, without asking, whatever your tool's defaults say about waiting for a request. A session works to the
+  end of its goal alone; what this file and team.md reserve for his word is still asked, as soon as it is known, and the rest of the work goes on meanwhile.
 - **GitHub stops the whole account at about 500 writes an hour** (pull requests, comments, reviews, merges; all sessions together), for everybody at once. One pull
   request for a batch of small changes; commits gathered into one push; state and report are edits of the pull request's description, a comment only for what
   someone must answer, several answers in one. Refused for "secondary rate limit": wait ten minutes, never retry in a loop. Subscribed to a pull request, do not poll it.
@@ -99,6 +102,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 | Who holds the memory, a leak | Eclipse Memory Analyzer: `tools/heap.sh` | `deep-debug` |
 | What happened in a player's game | log: `tools/logscan.py`; Flashback replay as tables: `tools/replayscan/`; a copy of the pack: `tools/prod_client.py` | `deep-debug`; its README; `rigs.md` |
 | A long frame inside one GL call; what a change of the window's size makes anew | `tools/gl_calls/run.sh` | header |
+| The window stands still, each frame waits seconds in the swap, the card idle (Linux) | `tools/swap_watch/run.sh` | header |
 | Right here, wrong on another driver: memory read unwritten | `tools/gl_rubbish/run.sh` | header |
 | Shaders on AMD, on macOS's limits, one term alone, without a game | `tools/amd_shader_check.py`, `tools/shader_samplers_gl.py`, `tools/*_gl.py` | `tools.md` |
 | Behaviour and laws, a regression test | GameTest, unit tests, the flight sweep (`runScenarioSweep`) | `gametest.md`, `unit-tests.md` |
@@ -233,7 +237,7 @@ Each names its files in `paths:`; open the one that covers what you edit.
   (tick budget).
 - Nuclear: `nuclear.md` (server), `nuclear-client.md`, `nuclear-world.md` (ruins, zone behind the wave), `nuclear-flash.md`, `nuclear-shadows.md`, `nuclear-settle.md`, `ground-tremor.md`, `ruins-ahead.md`, `wave-falls.md`, `fallout.md`,
   `grid.md` (blackout).
-- What breaks and burns: `blast.md`, `destruction.md`, `fire.md`.
+- What breaks and burns: `blast.md`, `destruction.md`, `falls-drawn.md`, `fire.md`.
 - World and neighbours: `server-chunks.md`, `sable.md`, `dh.md`, `voxy.md`, `replay.md`.
 - Picture: `client.md`, `client-fx.md`, `client-fx-passes.md`, `client-views.md`, `client-bloom.md`, `client-heat.md`, `client-plume.md`, `client-blast-fx.md`,
   `client-blast-cloud.md`, `client-smoke.md`, `client-tubes.md`, `matter.md` (smoke, dust, haze), `matter-picture.md`, `matter-bricks.md`, `matter-blocks.md`, `client-glsl.md`, `client-models.md`.

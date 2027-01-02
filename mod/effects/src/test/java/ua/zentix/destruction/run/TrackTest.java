@@ -96,6 +96,38 @@ class TrackTest {
         c.free();
     }
 
+    /** What the thread that takes a packet reads of it beforehand gives the same fall as reading it in its turn. */
+    @Test
+    void readAheadIsTheSame() {
+        Collapse c = flats();
+        Track t = new Track(c, b -> c.stuff[b].name().hashCode() & 0xFFFF);
+        Shown plain = new Shown(5, 3, -7), ahead = new Shown(5, 3, -7);
+        int whole = 0;
+        for (int tick = 0; c.active() && tick < 120; tick++) {
+            for (int i = 0; i < 3; i++) c.step();
+            byte[] w = t.tick(.05f);
+            c.taken();
+            plain.read(w);
+            Shown.Ahead a = Shown.Ahead.of(w, 5, 3, -7);
+            ahead.read(w, a);
+            assertEquals(plain.left, ahead.left, "tick " + tick);
+            assertEquals(plain.count, ahead.count);
+            assertEquals(plain.parts.keySet(), ahead.parts.keySet());
+            for (Shown.Part p : plain.parts.values()) {
+                Shown.Part q = ahead.parts.get(p.id);
+                assertTrue(Arrays.equals(p.block, q.block) && Arrays.equals(p.lx, q.lx) && Arrays.equals(p.ly, q.ly) && Arrays.equals(p.lz, q.lz));
+                assertEquals(p.at(new Vector3f()), q.at(new Vector3f()));
+                assertEquals(p.from, q.from);
+            }
+            for (int b = 0; b < plain.count; b++) assertTrue(plain.state[b] == ahead.state[b] && plain.liesX[b] == ahead.liesX[b] && plain.liesY[b] == ahead.liesY[b] && plain.liesZ[b] == ahead.liesZ[b]);
+            if (a != null) for (Shown.Part p : a.whole()) if (ahead.parts.get(p.id) == p) whole++;
+            plain.left.clear();
+            ahead.left.clear();
+        }
+        assertTrue(whole > 0);
+        c.free();
+    }
+
     /** Players take a block out of the cell it is told to have left: after a killed server that must not be one where a wall stands. */
     @Test
     void aBlockThatFliesOnIsTakenFromNoWall() {

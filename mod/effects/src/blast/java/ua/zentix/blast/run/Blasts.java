@@ -226,7 +226,7 @@ public final class Blasts {
         // after destruction's table, which this one is made of
         bus.addListener(EventPriority.LOW, (TagsUpdatedEvent e) -> Matter.forget());
         bus.addListener(EventPriority.LOW, (DataMapsUpdatedEvent e) -> Matter.forget());
-        bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background(() -> {
+        bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background("blast", () -> {
             Blast.warm();
             return null;
         }));
@@ -360,7 +360,7 @@ public final class Blasts {
             }
             if (!heap.blocks.isEmpty()) {
                 heap.middle();
-                beside(level, w, new Vec3(heap.x, heap.y, heap.z), w.kg + heap.blocks.size() * Charge.ofPower(Heap.POWER), heap.blocks, null, g);
+                beside(level, w, new Vec3(heap.x, heap.y, heap.z), Charge.held(w.kg + heap.blocks.size() * Charge.ofPower(Heap.POWER)), heap.blocks, null, g);
                 return;
             }
         }
@@ -411,7 +411,7 @@ public final class Blasts {
         // what an earlier one has taken by now is not there twice
         if (w.breaks) for (int i = 0; i < blast.size; i++) if (!g.until.containsKey(blast.place[i])) blocks.add(BlockPos.of(blast.place[i]));
         allowed(level, w, blocks);
-        List<? extends Entity> bodies = w.bodies != null && kg == w.kg ? w.bodies : Bodies.round(level, w.x(), at, Wave.FURTHEST, w.order != null, BlockWriter.of(level, w.cause));
+        List<? extends Entity> bodies = w.bodies != null && at.equals(w.at) ? w.bodies : Bodies.round(level, w.x(), at, Wave.FURTHEST, w.order != null, BlockWriter.of(level, w.cause));
         if (w.order != null) bodies = told(level, w, blocks, bodies);
         if (Trace.on()) Trace.write("blast", at, kg, blast.out, "kg, kg of it in the open: %s%s, %d blocks, %d bodies; players: %s", w.cause.brief(level), w.cause.by() != null || w.x().getDirectSourceEntity() == null ? "" : " (" + w.x().getDirectSourceEntity().getType().getDescriptionId() + ")", blocks.size(), bodies.size(),
                 level.players().stream().map(p -> p.getScoreboardName() + " " + Math.round(p.getEyePosition().distanceTo(at)) + " m").collect(Collectors.joining(", ")));
@@ -516,7 +516,7 @@ public final class Blasts {
                 CompletableFuture<Blast> answer = new CompletableFuture<>();
                 Crafts crafts = Crafts.round(level, at, w.kg, d.pierced(), w.crater());
                 all.add(new Counted(w, left, seen, crafts, answer));
-                laws.add(() -> WorkBudget.background(() -> {
+                laws.add(() -> WorkBudget.background("blast", () -> {
                     Direction into = d.into();
                     Cells there = new Sections(left, within), open = holes.isEmpty() ? there : new Sections(pierced, within);
                     // the shaft a body has made in what it stands in is its way in, not a hollow: behind the face all is as it was
@@ -622,7 +622,7 @@ public final class Blasts {
         Crafts crafts = known != null ? known : Crafts.round(level, at, kg, List.of(), w.crater());
         Cells cracks = g.cracks(level, at, waiting(level) > 0);
         Shown.Seen seen = seen(left, (a, b, c) -> Matter.of(left.at(a, b, c)), at, kg);
-        CompletableFuture<Blast> laws = WorkBudget.background(() -> {
+        CompletableFuture<Blast> laws = WorkBudget.background("blast", () -> {
             Cells cells = Worn.of(new Sections(left, box), cracks);
             Blast big = new Blast();
             big.run(cells, at.x, at.y, at.z, kg, 0, grounded(cells, at) ? -1 : 0, 0, w.crater());

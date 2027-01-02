@@ -15,6 +15,7 @@ game. What a take shows here is a hint; the game proves it (skill `look`). Every
 | a strike or a burst by hand | `run.sh strike <out> weapon=missile ground=turf end=8`, `run.sh mushroom <out> kt=15 hob=0 dist=1900 stand=80` |
 | other light, eye or drawing of one moment | `run.sh view <out> state=<saved .state> view=near,far light=day,night` |
 | frame by frame, whether the pattern changes all at once | `run.sh film <out> state=… live=1` or `run.sh fire <out> weapon=missile view=near from=.4`, then `uv run tools/matter_lab/jumps.py <out>` |
+| whether smoke flows or is renewed (a beat, however slow or smooth) | `run.sh fire <out> scene=vent heat=.1 from=8 seconds=6 fps=20`, then `uv run tools/matter_lab/beat.py hold=6 <out>`; by numbers `flows=.35` |
 | the leap where two solutions hand over to the next | `run.sh seam <out> weapon=missile view=near from=.5 seconds=.3` |
 | whether the fault is the engine's or ours | `run.sh examples <out>`: campfire, chimney, fog and storm of general types alone, each fails by numbers |
 | the engine's laws after a change of its steps or shaders | `tools/matter_lab/check.sh` (15 minutes) |
@@ -46,5 +47,5 @@ There the lines come each second; in any game one a second while an event is you
   since included, so judge by the first strike's first seconds) means lost, unless `settled` or `dispersed` has it. Else `sight`, percent of the view covered by all the solver holds / by what stands
   before the world / by the picture: the second far under the first is a wrong depth, the third under the second is not drawn, and `missing` counts such rays.
 - `born` (and `raised`) = `matter` + `settled` + `dispersed`, soot/fine dust; `missing`: what that leaves out, a fault from 1 % on. `dispersed` is what could no longer be seen, and what went over a border no brick was beside.
-- `refused`: no slot was left; `read`: how old the allocator's reading is; `RUNAWAY`: matter was made, or the air stays faster than a source drives it; `SPOILT`: the card's memory was not as the engine left it (its words and whether the smoke was lost stand there), a fault of the driver or of another mod.
+- `refused`: no slot was left; `read`: how old the allocator's reading is; `RUNAWAY`: matter was made, or the air stays faster than a source drives it (a line later: the fastest cell and those beside it, air, pressure, heat, gas, open faces of 255); `SPOILT`: the card's memory was not as the engine left it (its words and whether the smoke was lost stand there), a fault of the driver or of another mod.
 - Do not add `-Dincoming.nukeDiag=true` to look for a fault of timing: it reads whole textures back each second and so waits for the card.

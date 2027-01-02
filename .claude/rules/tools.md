@@ -43,7 +43,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   through AMD's offline compiler (RGA 2.13 glc, gfx1032 = RX 6600 XT; vanilla stages from the 1.21.1 jar, both
   hash-checked into `mod/run/rga`) against `tools/fixtures/amd_shader_budget.json`; re-record (`--record --jobs 1`) only
   on an idle machine after a deliberate change, with the reason in the PR. Run after a shader change: `amd_shader_check.py`, `shader_samplers_gl.py` (GL 3.2's
-  16 samplers per stage: macOS has exactly 16), `tube_gl.py` (thin smoke's tubes against their law; `picture <png>`: a trail as the shader draws it, in 3 s), `heat_shimmer_gl.py`, `matter_front_gl.py`, `rings_gl.py` (mist behind a fireball takes none of its light),
+  16 samplers per stage: macOS has exactly 16), `tube_gl.py` (thin smoke's tubes against their law; `picture <png>`: a trail as the shader draws it, in 3 s), `heat_shimmer_gl.py`, `matter_front_gl.py`, `roll_way_gl.py` (after a change of `rolling.glsl` or `bank.glsl`: a ray's free way steps over no more than a twentieth of a nuclear wave's crest), `rings_gl.py` (mist behind a fireball takes none of its light),
   `ball_shadow_gl.py`, `ball_price_gl.py [<commit>]` (a nuclear ball's light on the world: how far from a commit's picture, and its texture reads a pixel against their limit), `spread_zone_gl.py` (the zone in the sight over a made-up wood), `flame_gl.py [<commit>]` (a wide fire by the flames' shaders: apart from the commit's picture, and the reads of a pixel).
 - `ball_gap.sh`: what a nuclear ball's light costs while the burst goes on, off and on in whole bursts, every frame in pieces without a gap (`FrameChain`), card and processor. No map needed.
 - `renderdoc.sh`: a frame of the running client captured and read as numbers (when: skill `deep-debug`).
@@ -51,15 +51,17 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   tickets, entities, ticks, saved data and the size of every queue of ours after each round (`table`); in the background, needs about 11 GB of memory and no card.
   Its server's log also says what each autosave spent its time on (`AUTOSAVE`).
 - `portal.py`: how long a player through a portal into new ground stops the server, alone and during a raid. Run on changes to what loads chunks. 5 GB, no card.
-- `server_bench.py run [scene]`: what each system costs a dedicated server in a raid, a fall, a fire, a nuclear burst, and after them: ms a tick, cores, memory, bytes to a player; `--crowd 40`: bots of a team in one place; `table <before> <after>` sets two
+- `server_bench.py run [scene]`: what each system costs a dedicated server in a raid, a fall, a fire, a nuclear burst, and after them, and under swarms of 1 to 2550 drones (`swarm`, `swarm-hills`): ms a tick, cores, memory, bytes to a player; `--crowd 40`: bots of a team in one place; `table <before> <after>` sets two
   builds side by side, `cost <file.jfr>` tells the same of any server's recording, a real game's too (`ServerCost.java` reads it). A small part of a tick rests on few samples: their number is told. Run alone on the machine; no card, 5 GB.
 - `line.py`: what the server sends each player around a nuclear burst in a dense city or a raid on it, near, far and on slow lines (kernel-shaped): bytes, packets, the queue, how long a
-  game packet waits, who is thrown out. Run on changes to what goes to players in bulk (`ChunkDelivery`, `VoxyLods`, `AheadChunks`). Needs root for `tc`, 10 GB, no card.
+  game packet waits, who is thrown out. Run on changes to what goes to players in bulk (`ChunkDelivery`, `VoxyLods`, `AheadChunks`). Needs root for `tc`, 10 GB, no card. `--far-picture`: when each house fell in the far picture of a player who left, died, logged out or was never near.
 - `heap.sh`: who holds the memory of a running game, or what it gained between two moments (when: skill `deep-debug`).
 - `nsight.sh`: what holds the card back in each pass (when: skill `deep-debug`).
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
   `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
 - `gl_calls/run.sh`, `gl_calls/table.py`: a layer under LWJGL that writes down every picture made, program linked and slow GL call, the game's and other mods' too; the table tells what each size of the window made anew.
+- `swap_watch/run.sh`: who keeps a frozen window waiting in `glfwSwapBuffers` (Linux, X11 and Xwayland): `watch` beside the running game reads the X server's own answers about its pictures and takes the driver's stacks at
+  the first stall; `cycle` minimises and restores a plain window without a game, to clear the mods or not.
 - `gl_rubbish/run.sh`: a layer under LWJGL that fills every new texture and buffer with rubbish. `lab`: a strike with and without is the same to
   the byte (a minute; after a change of what the smoke engine makes, fills or reads); `game`: look at the frames. A picture right here and wrong on another driver: first this.
 - `matter_lab/`: the smoke lab (skill `smoke-lab`; README there).
@@ -83,10 +85,10 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   overlap check, read-only (`docs/sound-audition.md`).
 - Generators (never edit their output by hand): `gen_textures.py` (fixed seed; each group has its own random
   generator, a new group goes at the end so existing files do not change), `gen_particles.py`, `gen_models.py`
-  (`client-models.md`), `gen_ui.py` (sprites of the interface), `bake_fx/` (flipbooks of fire and smoke: `client-fx.md`), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway),
+  (`client-models.md`), `gen_ui.py` (sprites of the interface), `bake_fx/` (flipbooks of fire and smoke: `client-fx.md`; `eddies.py`: the eddies of a rising cloud), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway),
   `bake_flash_arm.py` (motion capture of the arm at a nuclear flash: `nuclear-client.md`). After any that wrote pictures: `squeeze_png.py` (the same pixels, a sixth smaller).
 - Rigs (`rigs.md`): `laptop_job.sh`, `power_mode.sh`, `gpu_lease.sh`, `nested_kwin.sh`, `soft_gl.sh`, `rig_procs.sh`, `free_port.py`,
-  `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks; `burst <s>`: one comes back so many seconds after a nuclear burst, and there must be its ball or its cloud at every moment; works in the cloud), `stray_clients.sh`,
+  `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks, none hanging; the verdicts: `test_mp_house.sh`; `burst <s>`: one comes back so many seconds after a nuclear burst, and there must be its ball or its cloud at every moment, which wants a card; the rest works in the cloud), `stray_clients.sh`,
   `headless_mods.py`, `x11_record.py`, `clip_check.py`. Clients (`client-scenario.md`): `dev_client.sh`, `sandbox.sh`, `rented_box.sh`,
   `client_scenario.sh`, `prod_client.py`.
 - A library's scene without Incoming: `lab_film.sh`, `parts_shots.sh` (skill `sandbox`).

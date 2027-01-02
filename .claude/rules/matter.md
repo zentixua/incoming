@@ -16,15 +16,13 @@ picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matt
 Not the engine's: flash and fireball, sprites of solids, ordinary block fire, condensation rings.
 
 ## Boundary (Artem, 22.12)
-The engine is a product of its own inside this repository; Incoming is its first user. So a fault has one owner, and other mods can use it later.
+A product of its own in this repository, Incoming its first user: a fault has one owner, and other mods can use it later.
 - **Engine:** the flow, the bricks, blocks as walls, time and catch-up, light on matter, the picture, its cost. It takes any source of matter, the
   air, the light and its settings through its public API, and imports nothing of `ua.zentix.incoming`; it has no weapon, fire or nuclear word.
 - **Incoming:** turns strikes, fires, launches and detonations into sources, and gives wind, light, ground and settings.
-- **Whose fault:** what a plain source shows in the lab, without Incoming, is the engine's; else ours. Fix it on that side; the engine never gets a
-  special case for one of our effects.
-- The compiler holds the boundary: `mod/matter` is a Gradle project with Minecraft and NeoForge only on its class path, a jar of its own (mod id
-  `zentix_matter`) nested in Incoming's; its lab and examples (`mod/matter/src/lab`) are built without Incoming too, `mod/src/strikeLab` adds our
-  strikes. Its names are its own: system properties `matter.*`, block tags `matter:gas_*`; the old `incoming.matter.*` and `incoming:gas_*` are still
+- **Whose fault:** what a plain source shows in the lab, without Incoming, is the engine's; else ours. Fix it there; the engine gets no special case for an effect of ours.
+- The compiler holds the boundary: `mod/matter` is a Gradle project that sees only Minecraft and NeoForge, a jar of its own (mod id `zentix_matter`) nested in
+  Incoming's; its lab and examples (`mod/matter/src/lab`) see no Incoming either, `mod/src/strikeLab` adds our strikes. Its names are its own: system properties `matter.*`, block tags `matter:gas_*`; the old `incoming.matter.*` and `incoming:gas_*` are still
   read, by us (`MatterGame`, `OurLand`). What a jar of its own still needs: `docs/design/matter-engine.md`, section 12.
 - The API: `Matter` (`add` a source at a place and get an `Event`; `tick`, `draw`, `seen`), `Surroundings` (clock, wind, light, `Land`, settings),
   `MatterView` (what one view keeps), `source/`. One `Matter` a client: the reader of blocks is shared; a second is refused with whose the first is.
@@ -41,7 +39,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   ground (`Amounts`, `Ground`), never from the wanted picture.
 
 ## Moving solids
-- `Matter.add(Solid, Motion)` gives a `Body`; `stop()` when it is blocks, `vanish()` when it is gone and none stand in its place (the place opens at the next step, once the blocks it was made of are read). Add it in the tick its blocks go, stop it in the tick they are set: the engine keeps the place shut until it has read them (`Bodies`, `MatterBlocks.current`).
+- `Matter.add(Solid, Motion)` gives a `Body`; `stop()` when it is blocks, `vanish()` when it is gone and none stand in its place (the place opens at the next step, once the blocks it was made of are read). Add it in the tick its blocks go, stop it in the tick they are set: the place stays shut until the engine has read them (`Bodies`, `MatterBlocks.current`).
 - A brick with a body has `Brick.body`; its openness on the card is the blocks' less the bodies' share, and `whole()` (`body.glsl`) gives the blocks' again: matter is carried with it, the pressure with the rest. Programs that need both
   are listed in `MatterEngine.AMONG` and compiled a second time with `SOLID`; a new solver pass that reads openness decides which of the two it means.
 - Bodies shut air in, and a pocket whose walls move has no pressure that solves it: beside a body the air gives way (`GIVE`, `parted.csh`). Without it the flow runs away within a second (`run.sh bodies … only=pile`); in a slot of one cell it gives way more (`SLOT`, `only=storeys`). Where a jet is: `LabFastest` (`where=1` with `log=1`).
@@ -52,13 +50,13 @@ The engine is a product of its own inside this repository; Incoming is its first
   never a mean of the fine rates: 1/255 is the least a byte says (`restrict.csh`); but levels hear of changed blocks at different times, coarse ones last, so one that knows far less air than its fine cells takes gas at their rate (check: `run.sh unheard`). Changed bricks go through `filled.csh`; a new program must run in the rehearsal (`MatterWarm`, here `MatterEngine.change`) or the first event waits for it.
 - One face, one openness. Bricks are read at different times and guessed until then (`GameBlocks.estimate`), so two that share a side, or a level's end and the coarser cells round it, may know other ground. A face open on one side only gave air and matter out of a wall, faster at every step. `MatterEngine.agree` (`ends.csh`) writes one openness into
   both, the less open, wherever bricks came or went or were read; where all is read only the sides of rooms apart are shut by it. Whoever writes openness (`MatterEngine.cells`) says so (`sent`). Check: `run.sh raid … mixed=100`.
-- `[matter] RUNAWAY` in a log (`Runaway`) is a solver's fault: matter was made, or air stays faster than a source or a great cloud's law (`MatterEngine.asks`) drives it. `run.sh rooms` and `run.sh raid` hold it; the level that starts it: by each level's pressure after its sweeps, coarsest first. Matter made in calm air: a `Balance` (`MatterEngine.watch`, matterLab) names the pass and the brick; it must leave the pass's bindings as they were.
+- `[matter] RUNAWAY` in a log (`Runaway`) is a solver's fault: matter made, or air faster for long than a source or great cloud (`MatterEngine.asks`) has it. A second line names the fastest cell. Look at each level's first guess of the pressure (`STOPS`, `p_init.csh`; `Brick.unheard`), at matter out of finer cells (`bounded`, `adv_m.csh`), at gas behind a narrow way out (`Release.indoors`, `Vents`). `Balance` names pass and brick. Checks: `run.sh rooms`, `raid`, `walls`.
 - `run.sh bodies` holds the bodies; without them and torn air `.state` files stay equal to the byte.
 
 ## Time
 - A step is 0.05 s, 0.1 s where nothing young bursts (`Event.steady`: a fire's breath), shared out over the frames (`begin`, `work`). The picture lies between the last two
-  solutions (`Pairs`, halves of the volumes in z), so nothing seen jumps when a new one comes. The detail has two pairs of phases, a long-lived one and one renewed soon where the flow
-  tears (`coords.csh` `torn`): never one pace for the whole cloud by its fastest gas, that was a jerk 4 times a second (`picture.md`).
+  solutions (`Pairs`, halves of the volumes in z), so nothing seen jumps when a new one comes. The drawn lumps belong to
+  parcels of the gas (`parcel.glsl`) and no clock ever begins one again: whatever is renewed, however smoothly, is seen as smoke worked out anew (`picture.md`; check: `run.sh fire … scene=vent`, `beat.py`).
 - An event ages by the air's clock (`BlastTime`), or by its own (`Event.clock`: a detonation's motion age M). Nuclear fires burn by the strike
   clock S but give their smoke per second of M (`Event.emitting`, `Release.of(…, real)`): released by S alone, a fast day floods the sky. A step is solved up to 0.05 s before its time, and a clock like S
   knows nothing past the present: `Matter.ahead` goes on at its last pace, or nothing is given. `Event.given` is the age
@@ -91,11 +89,10 @@ The engine is a product of its own inside this repository; Incoming is its first
   (`Waves.roll`, `rolling.glsl`), of one front at a time. What the cells hold is judged with both off: `-Dmatter.grains=false -Dmatter.rolls=false`.
 
 ## Programs and the card
-- Never `glGenerateMipmap` on a volume: NVIDIA's driver makes its levels on the processor (four of 192 x 96 x 192 took 240 ms a frame, the card half idle). `Grains` makes them by a pass of its own.
+- Never `glGenerateMipmap` on a volume: NVIDIA's driver makes its levels on the processor (four of 192 x 96 x 192: 240 ms a frame). `Grains` has a pass of its own.
 - `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. It tells OpenGL and the game's cache (`GlStateManager`) alike: a cache off by the active unit binds the game's next texture where nobody reads it (seen: cracks in garbage beside a fire, with Sodium; lab scene `cracks-fire`). In exact mode what is left
   changed is an ERROR line.
-- One texture unit takes one kind of sampler in a program, included files counted (`MatterShaderTest`): NVIDIA may let a clash pass, Mesa then reads
-  the wrong texture without a word (the carried detail once read the waves' ground).
+- One texture unit takes one kind of sampler in a program, included files counted (`MatterShaderTest`): NVIDIA may let a clash pass, Mesa silently reads the wrong texture.
 - `barrier()` orders a group's shared variables only. A buffer one call writes before it and others use after it is a race that the CPU renderer never shows and
   a card may lose: blocks that `wake.csh` leaves asleep are emptied, so one lost word costs a brick its matter. Work together in shared variables, one call writes (`MatterShaderTest`).
 - Every texture and buffer on the card is made through `MatterGl` (the computer's memory of `MatterStream`, up to about 20 MB, is not counted), which counts the bytes (`held` in the log line) and frees them after clean air, in
@@ -105,8 +102,7 @@ The engine is a product of its own inside this repository; Incoming is its first
 - `GameBlocks.solid` leaves out ground 24 m under the surface by its height alone, one depth for every level (`MatterGridTest`): a coarse brick
   left out sooner refuses all the fine ones in it. Once an event stands deep under a surface (the Nether, a cave, a tower's ground floor), the
   chunks' sections are asked instead.
-- Matter that finds no open cell at its birth is lost. Bricks not read yet are guessed from the surface; once an event stands under a roof, from
-  its blocks.
+- Matter born without an open cell is lost. Bricks not read yet are guessed from the surface, for an event under a roof from its blocks.
 - In a world with a ceiling a wave's ground is the floor nearest to the event's height.
 
 ## Wind and small heat
@@ -123,12 +119,12 @@ The engine is a product of its own inside this repository; Incoming is its first
   while another is still shown from its slot. The matter is the same to the last bit (`StrikeLab pieces`). New work of a step asks `enough()` too.
   An unseen past has no clock: it would never catch up; frames over 0.05 s take whole steps, two due as one, prepared by a clock too (`through`). `behind=` in the log: how far it lags, s; long over 0.1: too much work.
   A great burst's first matter goes by time, not frames (`Matter.blind`, `volumes`; logged).
-  Surfaces are kept between frames, the wider the cells the longer (`GameBlocks.columns`), distant ones until their chunk changes. Code first run as a strike lands is 20 to 100 times slower:
+  Surfaces are kept between frames, longer for wide cells (`GameBlocks.columns`), distant ones until their chunk changes. Code first run as a strike lands is 20 to 100 times slower:
   it belongs into `MatterWarm`, a small unseen engine.
 - `Card.able` is the one answer whether programs that compute may be given to this driver (OpenGL 4.3, and not nouveau): smoke, `Flames` and `Sweep` ask it before they compile any.
 - A driver finishes a program at its first run and holds the frame for it. Every dispatch goes through `MatterGl.run`; in the rehearsal it lets `Firsts.FEW` new programs a frame, without a world (`MatterWarm.NOWHERE`: from the menu on, and on in the world until all have run), and the first
   event waits for the rest (`MatterWarm.waits`: then 25 ms of each frame are its own), so a new program needs a run in the rehearsal: the log line `rehearsal over` names what never ran, and the longest frame. The programs that lay
   the cloud on the frame run there too (`MatterLay`), and a view's pictures are made ahead (`MatterDraw.stock`). A `long frame` line of `CALLS` ends with its causes: `first:` what was made or run for the first
   time, and `frames the card had to do A -> B`: a drop means the thread waited for the card's queue, whatever part it was in.
-- What a step asks of the blocks for every event (`Matter.walls`, `GameBlocks.open`) is remembered for a while: rays for each of a raid's hundreds at every step held the frame.
-- The CPU renderer says nothing about frame cost: judge it on a real GPU (`rigs.md`).
+- What a step asks of the blocks for every event (`Matter.walls`, `GameBlocks.open`) is remembered for a while: rays for a raid's hundreds at every step held the frame.
+- Frame cost is judged on a real card (`rigs.md`), never by the CPU renderer.
