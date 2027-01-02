@@ -244,7 +244,7 @@ public final class Blown {
     /** The front's push by the share of its time gone by: falling to nothing at 1, and what sucks after it, to 12 of them. By 256 places for each: the exponential itself is not the same on every machine, and was asked some half a million times. */
     private static final double[] PUSH = new double[12 * 256 + 2];
     static { for (int k = 0; k < PUSH.length; k++) { double u = k / 256.; PUSH[k] = (1 - u) * StrictMath.exp(-u); } }
-    private static double pushed(double u) { double v = u * 256; int k = (int) v; v -= k; return PUSH[k] * (1 - v) + PUSH[k + 1] * v; }
+    static double pushed(double u) { double v = u * 256; int k = (int) v; v -= k; return PUSH[k] * (1 - v) + PUSH[k + 1] * v; }
     /** What presses on each face that looks into air, Pa. @return the most of it. */
     private double presses(double h) {
         double mid = now + h / 2, most = 0;
