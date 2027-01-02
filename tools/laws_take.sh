@@ -78,10 +78,15 @@ grep -q '^    final double\[\] had, most, pace' $D/destruction/law/Many.java && 
 mv $D/destruction/law/Break.java $D/destruction/law/Bends.java
 sed -i 's/\bBreak\b/Bends/g' $D/destruction/law/*.java $D/laws/front/OneFront.java
 sed -i 's/^final class Bends/public final class Bends/; s/^    static double onFace/    public static double onFace/' $D/destruction/law/Bends.java
+# a wave from without in place of a charge in the air (Wash), till laws-lead has it: no number of a charge in the air is changed
+grep -q 'Wash wash' $D/destruction/law/Blown.java || patch -s -d mod/laws/src/law/java -p1 < mod/laws/src/law/wash.patch
 # the twenty buildings, and the two small helps they call
 V=mod/laws/src/law/test/ua/zentix/destruction/law; mkdir -p $V
 of laws-lead/twenty/Twenty.java > $V/Twenty.java
 { printf 'package ua.zentix.destruction.law;\n\nimport java.util.*;\n\n/** What the twenty call of an older trial. */\nfinal class Trial {\n'; of laws-trial-force/java/ua/zentix/destruction/law/Trial.java | sed -n '/static List<int\[\]> blocks(/,/^    }/p; /static Town storeys(/,/^    }/p'; echo '}'; } > $V/Trial.java
+# the real cases with the bands that were written before any law was run on them (#1699), and the houses they borrow
+git show 751b38ce:probe/laws-cases/java/Real.java > $V/Real.java
+{ printf 'package ua.zentix.destruction.law;\n\n/** The house of the trials that the real cases borrow. */\nfinal class Cases {\n'; of laws-solid-c/java/Cases.java | sed -n '/static Town home(/,/^    }/p; /static Town wood()/p'; echo '}'; } > $V/Cases.java
 echo "$c" > mod/laws/src/law/commit.txt
 moved "$T/after"
 if [ -f "$T/before" ]; then diff "$T/before" "$T/after" > "$T/diff" && echo "$c: nothing moved in $(wc -l < "$T/after") scenes" || { echo "$c: moved ('<' before, '>' after):"; cat "$T/diff"; }; else cat "$T/after"; fi

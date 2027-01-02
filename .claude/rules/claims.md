@@ -31,6 +31,8 @@ paths:
   `StrikeWiring.question` (`Consequences`): the same `ClaimQuery`, its source a stand-in of the projectile's type, for
   falls and fires outlive the projectile and a restart. One strike must never be asked about in two names: some claim
   mods let through what has no source.
+- A refused question holds for the place asked about (`base/inside/Claims`), never for its chunk: some claims end in the middle of one. Of several charges that take a building together a block stays only if all
+  that did a good part of it are refused (`laws/run/Buildings.refused`), and goes in the name of one that is not.
 - `NuclearClaims` (saved): denied chunks per detonation, never lifted. Any refusal at any position a chunk's ruin write
   changes (`RuinPlan.writes`) denies the whole chunk (its ruins are one result). A chunk not in memory gets only its
   stored answer.

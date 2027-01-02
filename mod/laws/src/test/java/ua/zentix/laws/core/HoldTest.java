@@ -144,6 +144,25 @@ class HoldTest {
         assertEquals(0, took(g, 3));
     }
 
+    /** A mod has said something for a minute, so the clock goes on at rest and nobody works: the look at the shaken house comes due, and the server fell over it ten seconds later. */
+    @Test
+    void theClockMayGoOnAtRest() {
+        Scene s = table(BOARDS);
+        s.set(3, 4, 1, GLASS);
+        Game g = game(s);
+        ticks(g, 3);
+        sets(g, At.of(3, 4, 1), 0);
+        g.journal.hear(new Line.Give(0, Run.took(DEED, new long[]{At.of(3, 4, 1)}, false)));
+        ticks(g, 5);
+        assertTrue(g.engine.still());
+        for (int k = 0; k < 200; k++) g.journal.hear(new Line.Tick());
+        assertFalse(g.engine.still(), "the look is due");
+        g.journal.hear(new Line.Sleeps());
+        assertTrue(g.engine.still());
+        ticks(g, 5);
+        assertEquals(0, took(g, 3));
+    }
+
     /** Somebody mends a shaken house and takes a board every second: ten seconds after the shaking it is his own again, however long he works. */
     @Test
     void workDoesNotKeepAHouseAwake() {

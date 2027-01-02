@@ -70,7 +70,7 @@ public final class Seen {
     public record Far(float x, float y, float z, float blocks, float radius) {}
 
     /** All of them, now: what is not in the list burns no more, or the player sees its blocks. */
-    private static final Running.News FARS = Running.news(Base.id("far_fires"));
+    public static final Running.News FARS = Running.news(Base.id("far_fires"));
 
     static void tell(ServerPlayer to, List<Far> all) {
         Running.tell(to, 0, FARS, bytes(b -> b.writeCollection(all, (o, x) -> {

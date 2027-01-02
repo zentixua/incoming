@@ -1540,6 +1540,9 @@ public final class Frame {
         }
     }
 
+    /** Of its strength what a block has left whose outside has burnt away: over an edge, where it is thinnest, it holds nothing any more, and neither hangs there. */
+    public static final double EATEN = .51;
+
     /** Heat, water: share of the strength of the whole block that is left; more than was left changes nothing, 0 takes it away. */
     public void weaken(int px, int py, int pz, double share) {
         int i = at(px, py, pz);
@@ -1555,6 +1558,7 @@ public final class Frame {
         for (int q = first[i]; q < first[i + 1]; q++) {
             bears[bonds[q]] *= k;
             hangs[bonds[q]] *= k;
+            if (share <= EATEN && kind[bonds[q]] == 1 && on[bonds[q]]) cut(bonds[q], By.GONE);
         }
     }
 

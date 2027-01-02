@@ -126,8 +126,8 @@ public final class Engine implements Land {
     }
 
     private void sleeps() {
-        // only when the log is played again is there anything left to do here
-        while (!still()) if (!work()) throw new IllegalStateException("the log does not come to where it once was");
+        // only when the log is played again is there anything left to do here. A look may be due by now: the clock can go on at rest, for what a mod has said for a time, and nobody works then
+        while (!looksAlone()) if (!work()) throw new IllegalStateException("the log does not come to where it once was");
         kept.replaceAll((c, l) -> l.stream().filter(k -> !laws.sleeps(k)).toList());
         kept.values().removeIf(List::isEmpty);
         // what would look at them has nothing to look at
@@ -612,7 +612,8 @@ public final class Engine implements Land {
     public synchronized boolean flies(Write.Piece p) { return aloft.containsKey(p) && due.hand.containsKey(p); }
     public synchronized boolean idle() { return mail.isEmpty() && due.isEmpty() && aloft.isEmpty(); }
     /** Nothing is on its way; all there may be is what waits to be written, for land that is not in memory as long as it takes. */
-    public synchronized boolean still() { return (mail.isEmpty() || mail.firstKey() > world) && mail.values().stream().allMatch(t -> t.values().stream().allMatch(l -> l.stream().allMatch(laws::looks))) && aloft.keySet().stream().noneMatch(due.hand::containsKey); }
+    public synchronized boolean still() { return (mail.isEmpty() || mail.firstKey() > world) && looksAlone(); }
+    private synchronized boolean looksAlone() { return mail.values().stream().allMatch(t -> t.values().stream().allMatch(l -> l.stream().allMatch(laws::looks))) && aloft.keySet().stream().noneMatch(due.hand::containsKey); }
     public synchronized void rest(long ms) throws InterruptedException { wait(ms); }
 
     /** The books against what is there: nought each, whatever still runs. Milligrams of blocks; then all kinds of what flies. */

@@ -8,7 +8,7 @@ import java.util.List;
  * and what {@link Work} holds need not be saved.
  */
 public interface Struck {
-    /** The gas of a charge is the affair of the building nearest to it and of every one within so many of its own sizes, m / kg^(1/3); to all others it sends its front alone. The rule of laws-two for a village ({@code Village.LINK}). */
+    /** The gas of a charge is the affair of every building within so many of its own sizes, m / kg^(1/3): the rule of laws-two for a village ({@code Village.LINK}). To all others it sends its wave, of milliseconds or of seconds, and that is one law. */
     double LINK = 4;
 
     /** Something that comes to the building, {@code when} seconds after it was found. */
@@ -16,12 +16,19 @@ public interface Struck {
     /** From the very first on each of its blocks is made of this, the same kind of thing with other numbers; how it was found stays what {@link Building#found} says. What bears too little then falls by itself. */
     record Becomes(List<ua.zentix.destruction.law.Stuff> now) implements Came { public double when() { return 0; } }
     /**
-     * A burst, near or far; with no {@code joules} it sends its front alone: where its charge is, in the building's numbers. {@code when}: of the burst itself. {@code burns}: J that come after it as its gas finds air. {@code field}: asked in the building's numbers too, and only what it
+     * A burst, near or far; with no {@code joules} it sends its wave alone: where its charge is, in the building's numbers. {@code when}: of the burst itself. {@code burns}: J that come after it as its gas finds air. {@code field}: asked in the building's numbers too, and only what it
      * {@code brings} to faces of the building's own blocks that were open when the front ran: that is kept with the building and saved, the field itself is not.
      */
     record Burst(double when, int x, int y, int z, double joules, double burns, double kg, Front.Curve curve, Front.Field field) implements Came {}
     /** A blow by something that flew. */
     record Hit(double when, int block, int face, double peak, double push) implements Came {}
+    /**
+     * The ground goes to and fro along x ({@code way} 0) or z (4): its strongest push as a share of weight, how often a second, for how long. {@code when}: it began, or begins; below 0 it goes on. What is asked while it goes on is asked with it, and nobody adds it up: what has borne it bears it again. {@code on}: the blocks it comes to, all that hangs together of what is asked; null: to all there are. Houses that are asked together for the gas between them each stand on a ground of their own.
+     */
+    record Shake(double when, double g, int way, double beat, double seconds, List<Integer> on) implements Came { public Shake(double when, double g, int way, double beat, double seconds) { this(when, g, way, beat, seconds, null); } }
+    /** The open air goes by along (wx, wz), a unit: half its density times its speed squared at the strongest, Pa, and for how long; {@link #STAYS}: till somebody says otherwise. Else as with a shake. */
+    record Wind(double when, double pa, double wx, double wz, double seconds, List<Integer> on) implements Came { public Wind(double when, double pa, double wx, double wz, double seconds) { this(when, pa, wx, wz, seconds, null); } }
+    double STAYS = 1e6;
     /** Another law has taken that block. */
     record Taken(double when, int block) implements Came {}
 
@@ -47,7 +54,8 @@ public interface Struck {
     record Bent(int block, double when, double share) {}
 
     /** {@code fell}: it lost its hold; else a push took it with this speed, m/s. */
-    record Gone(int block, double when, boolean fell, double vx, double vy, double vz) {}
+    /** {@code by}: the shake or the wind that took it; null: whatever else came. */
+    record Gone(int block, double when, boolean fell, double vx, double vy, double vz, Came by) { public Gone(int block, double when, boolean fell, double vx, double vy, double vz) { this(block, when, fell, vx, vy, vz, null); } }
     /** By one face of one place of the air, between two moments. */
     record Out(int x, int y, int z, int face, double from, double to, double joules, double kg, double soot) {}
 }

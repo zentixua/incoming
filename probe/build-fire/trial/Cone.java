@@ -16,8 +16,9 @@ final class Cone {
                 c.in = q[0] * 1e3 / 100e3;
                 f.step(dt);
                 if (lit < 0 && c.stage() == Cell.Stage.BURNS) lit = t;
-                for (double at : new double[]{20, 300, 700}) if (lit >= 0 && Math.abs(t - lit - at) < dt / 2) b.append(String.format(" %.0f s: %.0f", at, (f.burnt - was) / dt / 1e3));
-                was = f.burnt;
+                for (double at : new double[]{20, 300, 700}) if (lit >= 0 && Math.abs(t - lit - at) < dt / 2) b.append(String.format(" %.0f s: %.0f", at, (f.burnt - was) / 4e3));
+                // in the mean of 4 s: a quiet flame is looked at once in some steps
+                if (Math.abs((t - lit) % 4) < dt / 2) was = f.burnt;
             }
             System.out.printf("%.0f kW/m2: lights after %.0f s (%.0f);%s kW/m2%n", q[0], lit, q[1], b);
         }

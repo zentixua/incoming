@@ -100,6 +100,8 @@ public final class Answers {
         synchronized (this) {
             worked++;
             nanos += System.nanoTime() - began;
+            // one that has looked at more than there is room for is not kept, or all the others would go for it and it after them
+            if (k.size(q) > MOST / 2) return k;
             of.merge(q, List.of(k), (a, c) -> { List<Known> n = new ArrayList<>(a); n.addAll(c); return n; });
             held += k.size(q);
             for (var i = of.entrySet().iterator(); held > MOST && i.hasNext(); ) { var e = i.next(); for (Known o : e.getValue()) held -= o.size(e.getKey()); i.remove(); }

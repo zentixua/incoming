@@ -12,6 +12,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Comparator;
 import java.util.List;
 import java.util.PriorityQueue;
@@ -47,6 +48,7 @@ import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
+import ua.zentix.base.api.Shock;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.Unopened;
 import ua.zentix.base.api.Visibility;
@@ -66,8 +68,6 @@ import ua.zentix.fire.law.Stuff;
  * and whoever needs an answer of it at once takes it back first ({@link #mine}).
  */
 public final class Field implements Place, Fire.Told {
-    /** Heat on a surface that does what a touching flame does in a second, J/m² (game number: near the 30 kW/m² that light wood in seconds). */
-    private static final double TOUCH = 40e3;
     /** The fires of nobody: read from a save that names a cause no more. */
     private static final Cause NOBODY = new Cause(new UUID(0, 0), Base.id("fire"), null, null, WorldRules.ALL);
 
@@ -88,7 +88,7 @@ public final class Field implements Place, Fire.Told {
     private final Map<UUID, Integer> numbers = new HashMap<>();
     /** Numbers without a cause, to be given out again. */
     private final IntArrayList free = new IntArrayList();
-    /** One for a cause while anything of it burns: a chunk that refused it refuses it to the end. Each holds a stand-in of the projectile, some KB. */
+    /** One for a cause while anything of it burns: a place it was refused stays refused to the end. Each holds a stand-in of the projectile, some KB. */
     private final Int2ObjectOpenHashMap<BlockWriter> writers = new Int2ObjectOpenHashMap<>();
     /** Fuel that was poured and has not asked the claims yet. */
     private final LongOpenHashSet poured = new LongOpenHashSet();
@@ -103,6 +103,8 @@ public final class Field implements Place, Fire.Told {
     private final Marks marks = new Marks(1 << 12);
     private final LongOpenHashSet looks = new LongOpenHashSet();
     private final List<Cell> news = new ArrayList<>();
+    /** Of those who grew weaker and have not been told of. */
+    private final Set<Cell> weaker = new LinkedHashSet<>();
     /** What was told of a block's strength and char, in tenths. */
     private final Long2ObjectLinkedOpenHashMap<int[]> said = new Long2ObjectLinkedOpenHashMap<>();
     /** The same of cells that came with their chunk, until they are told of: what fire took from them before is no news, and a town that comes back would be looked at for all of it. */
@@ -206,7 +208,7 @@ public final class Field implements Place, Fire.Told {
         LevelChunk in = chunk(at.getX(), at.getZ());
         Stuff s = in == null || fire.at(at.getX(), at.getY(), at.getZ()) != null ? Stuff.AIR : Stuffs.of(in.getBlockState(at));
         if (!s.fuel()) return;
-        fire.put(new Cell.Saved(at.getX(), at.getY(), at.getZ(), s, s == Stuff.LEAVES || s == Stuff.GRASS, Cell.Stage.BURNS, 1, 1, 0, 0, 0, 1, number(cause), (float) Cell.CAUGHT, (float) Cell.CAUGHT, 0));
+        fire.put(new Cell.Saved(at.getX(), at.getY(), at.getZ(), s, s == Stuff.LEAVES || s == Stuff.GRASS, Cell.Stage.BURNS, 1, 1, 0, 0, 0, 1, number(cause), (float) Cell.CAUGHT, (float) Cell.CAUGHT, 0, 0));
         changed(fire.at(at.getX(), at.getY(), at.getZ()));
         show();
     }
@@ -348,7 +350,30 @@ public final class Field implements Place, Fire.Told {
         return fire.lives();
     }
 
+    /** J a kg of TNT gives at the burst; kg of oxygen it takes for the rest, and of soot it leaves. */
+    private static final double BURSTS = 4.6e6, BREATHES = .79, SOOTS = .05;
+
+    /** What a burst does to fires that burn already: its front tears their flames off where it comes straight to them, and its gas is in the air of a room that burns. */
+    private void burst(Vec3 at, double kg, Cause cause) {
+        mine();
+        if (fire.idle()) return;
+        fresh();
+        // one look for those that stand together: a town has ten thousand flames, and a salvo comes at once
+        Map<Long, Boolean> seen = new HashMap<>();
+        for (Cell c : fire.alight()) {
+            Vec3 middle = new Vec3(c.x + .5, c.y + .5, c.z + .5);
+            double peak = Shock.peak(Math.sqrt(middle.distanceToSqr(at)), kg);
+            if (c.gone() || c.stage() != Cell.Stage.BURNS || peak < Fire.TEARS) continue;
+            if (!seen.computeIfAbsent(BlockPos.asLong(c.x >> 1, c.y >> 1, c.z >> 1), k -> sees(at, middle, new BlockPos(c.x, c.y, c.z)))) continue;
+            fire.front(c.x, c.y, c.z, peak);
+        }
+        BlockPos in = BlockPos.containing(at);
+        fire.gas(in.getX(), in.getY(), in.getZ(), BURSTS * kg, BREATHES * kg, SOOTS * kg, number(cause));
+        if (!fire.busy()) show();
+    }
+
     public void heat(Heat heat, Cause cause) {
+        if (heat instanceof Heat.Pulse p && p.burst() > 0) burst(p.at(), p.burst(), cause);
         if (!cause.may().burns() || !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
         mine();
         fresh();
@@ -367,7 +392,7 @@ public final class Field implements Place, Fire.Told {
             Stuff s = at(q.getX(), q.getY(), q.getZ());
             if (s == null || !s.fuel()) continue;
             Vec3 middle = Vec3.atCenterOf(q);
-            double touch = p.on(middle.distanceTo(p.at())) / TOUCH;
+            double touch = p.on(middle.distanceTo(p.at())) / Fire.TOUCH;
             if (touch < .2 || !sees(p.at(), middle, q)) continue;
             // uneven, as splinters and grain are: some of what stands at the same distance catches, some chars
             fire.warm(q.getX(), q.getY(), q.getZ(), touch * (.3 + 1.4 * RandomSource.create(q.asLong()).nextDouble()), number(cause));
@@ -521,6 +546,7 @@ public final class Field implements Place, Fire.Told {
         for (Cell c : gone.values()) used.add(c.by());
         // lit since the last step; its block may be gone already, but the step still asks and tells of it
         for (Cell c : news) used.add(c.by());
+        for (Cell c : weaker) used.add(c.by());
         fire.acting(used::add);
         for (LevelChunk c : aired) if (c.hasData(Burnt.TYPE)) for (Halls.Air a : c.getData(Burnt.TYPE).airs) used.add(a.by());
         writers.keySet().removeIf((int n) -> !used.contains(n));
@@ -756,7 +782,7 @@ public final class Field implements Place, Fire.Told {
         chunkAt = c.getPos().toLong();
         for (Cell.Saved s : read.cells())
             fire.put(new Cell.Saved(c.getPos().getBlockX(s.x()), s.y(), c.getPos().getBlockZ(s.z()), s.stuff(), s.alive(), s.stage(), s.heat(), s.fuel(), s.charred(), s.soot(), s.wet(), s.ember(),
-                    s.by() < by.length ? by[s.by()] : 0, s.cover(), s.outer(), s.deep()));
+                    s.by() < by.length ? by[s.by()] : 0, s.cover(), s.outer(), s.deep(), s.coals()));
         // a save may come before the law's next look at them
         b.airs = read.airs().stream().map(a -> a.by() < 0 ? a : a.by(a.by() < by.length ? by[a.by()] : 0)).toList();
         b.airs.forEach(fire::put);
@@ -925,7 +951,7 @@ public final class Field implements Place, Fire.Told {
         if (steps++ % AIRS == 0) airs();
         // a protected place that caught goes out at once and never burns again
         Int2ObjectOpenHashMap<List<BlockPos>> ask = new Int2ObjectOpenHashMap<>();
-        for (Cell c : news) if (c.stage() == Cell.Stage.BURNS && c.stuff != Stuff.POOL && !said.containsKey(BlockPos.asLong(c.x, c.y, c.z))) ask.computeIfAbsent(c.by(), k -> new ArrayList<>()).add(new BlockPos(c.x, c.y, c.z));
+        for (Cell c : news) if (c.stage() == Cell.Stage.BURNS && c.stuff != Stuff.POOL && !weaker.contains(c) && !said.containsKey(BlockPos.asLong(c.x, c.y, c.z))) ask.computeIfAbsent(c.by(), k -> new ArrayList<>()).add(new BlockPos(c.x, c.y, c.z));
         for (long k : poured.toLongArray()) {
             BlockPos p = BlockPos.of(k);
             Cell c = fire.at(p.getX(), p.getY(), p.getZ());
@@ -949,8 +975,15 @@ public final class Field implements Place, Fire.Told {
                 fire.take(p.getX(), p.getY(), p.getZ());
             }
         });
-        tells.addAll(news);
+        weaker.addAll(news);
         news.clear();
+        // each word of it is a question about a whole building: it goes with what burns through, which the law gathers
+        boolean over = !fire.lives();
+        weaker.removeIf(c -> {
+            boolean now = over || c.gone() || fire.moment(c);
+            if (now) tells.add(c);
+            return now;
+        });
         due.addAll(gone.values());
         show();
         long now = level.getGameTime();
@@ -979,6 +1012,17 @@ public final class Field implements Place, Fire.Told {
     /** In tenths, as they are told. */
     private static int strength(Cell c) {
         return (int) Math.ceil(c.strength() * 10);
+    }
+
+    public String last(BlockPos at, int within) {
+        mine();
+        return fire.burning().stream().filter(c -> at.distSqr(new BlockPos(c.x, c.y, c.z)) < within * within).map(c -> (c.x - at.getX()) + " " + (c.y - at.getY()) + " " + (c.z - at.getZ()) + " " + c).toList().toString();
+    }
+
+    /** For tests: the same of a place; -1: fire has not touched it. */
+    public int strength(BlockPos at) {
+        Cell c = known(at);
+        return c == null ? -1 : strength(c);
     }
 
     private static int charred(Cell c) {

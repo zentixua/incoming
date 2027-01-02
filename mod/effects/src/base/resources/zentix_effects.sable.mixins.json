@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "ua.zentix.base.mixin.sable",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "SubLevelSplitGuardMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
