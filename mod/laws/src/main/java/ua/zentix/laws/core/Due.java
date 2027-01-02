@@ -60,6 +60,23 @@ final class Due {
     long oldest(long chunk) { TreeSet<Write> l = by.get(chunk); return l == null ? Long.MAX_VALUE : l.first().tick(); }
     List<Write> all() { List<Write> l = new ArrayList<>(keys.values()); Collections.sort(l); return l; }
 
+    /** The next so many for these chunks, in order, after that one; null: from the first. What is due elsewhere costs nothing, and what there is no time for costs nothing either. */
+    List<Write> next(Collection<Long> chunks, Write after, int most) {
+        PriorityQueue<Map.Entry<Write, Iterator<Write>>> first = new PriorityQueue<>(Map.Entry.comparingByKey());
+        for (long c : chunks) {
+            TreeSet<Write> t = by.get(c);
+            Iterator<Write> i = t == null ? Collections.emptyIterator() : (after == null ? t : t.tailSet(after, false)).iterator();
+            if (i.hasNext()) first.add(Map.entry(i.next(), i));
+        }
+        List<Write> l = new ArrayList<>();
+        while (l.size() < most && !first.isEmpty()) {
+            var e = first.poll();
+            l.add(e.getKey());
+            if (e.getValue().hasNext()) first.add(Map.entry(e.getValue().next(), e.getValue()));
+        }
+        return l;
+    }
+
     Bytes.Writes write() {
         List<Write> l = all();
         Map<Write.Piece, Held> h = new TreeMap<>(hand);

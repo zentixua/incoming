@@ -2,7 +2,7 @@
 """Hours of a server that is lived in, with the engine of consequences on (mod/effects/src/lab, world/Lived): what is lost, what is there twice, what never ends, what grows.
 
   tools/laws_lived.py take                              builds, and puts the classes aside, so that runs go on while the sources change
-  tools/laws_lived.py run <name> [--hours 8] [--without] [--keep]
+  tools/laws_lived.py run <name> [--hours 8] [--without] [--world <folder>] [--keep]
                                                         one world, life after life, each ended by a stop or a cut; several names may run at once (some 2.5 GB each)
   tools/laws_lived.py judge <name>                      the verdict on what it has logged so far
 
@@ -89,6 +89,8 @@ def run(a):
     if not a.keep:
         shutil.rmtree(at, ignore_errors=True)
     prepare(at, a.seed)
+    if a.world:
+        shutil.copytree(a.world, at / "world", dirs_exist_ok=True)
     ticks = int(a.hours * 72000)
     log = at / "all.log"
     line = (TAKEN / "line").read_text().split("\0")
@@ -166,6 +168,7 @@ r.add_argument("name")
 r.add_argument("--hours", type=float, default=8)
 r.add_argument("--seed", type=int, default=20270102)
 r.add_argument("--without", action="store_true")
+r.add_argument("--world", help="begins with a copy of this world: most of the first minutes are land being made")
 r.add_argument("--keep", action="store_true")
 s.add_parser("judge").add_argument("name")
 a = p.parse_args()

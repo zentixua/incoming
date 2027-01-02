@@ -278,8 +278,10 @@ public final class Lived {
                 players[i] = null;
                 return;
             }
-            List<Plot> wait = plots.stream().filter(q -> q.state != State.SAVED || chance.nextBoolean()).toList();
-            goal[i] = chance.nextInt(12) == 0 ? null : chance.nextInt(6) == 0 ? goal[chance.nextInt(4)] : wait.isEmpty() ? null : wait.get(chance.nextInt(wait.size()));
+            // most often where something is to be looked at: what was struck is seen again only when somebody comes
+            List<Plot> wait = new ArrayList<>(plots);
+            for (Plot q : plots) if (q.state == State.STRUCK && !goes(q.level)) for (int k = 0; k < 8; k++) wait.add(q);
+            goal[i] = chance.nextInt(12) == 0 ? null : chance.nextInt(6) == 0 ? goal[chance.nextInt(4)] : wait.get(chance.nextInt(wait.size()));
             Plot g = goal[i];
             ServerLevel to = g == null ? server.overworld() : g.level;
             // somewhere nobody has been, or a little beside the house, so that its land is at the edge of what is there
@@ -347,7 +349,8 @@ public final class Lived {
                 if (p.seen % 400 == 0 && !goes(p.level)) saves(p.level.getServer());
             }
             case SAVED -> {
-                if (laws == null || tick > ends || chance.nextInt(4) != 0) return;
+                // events fall together, and then the world comes to rest
+                if (laws == null || tick > ends || chance.nextInt(4) != 0 || since.getOrDefault(p.level, 0) > 200) return;
                 p.state = State.STRUCK;
                 p.struck = total;
                 note();
