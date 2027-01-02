@@ -99,7 +99,7 @@ public final class Together {
     /** What of the world's air is worked: round the building and round each craft, with the charge in it. */
     private int[] box(One in) {
         double[] w = new double[3];
-        // half of what a building has (Blown.EDGE): a hull in the open lost at most 9 blocks of 130 others for it in 12 scenes of 1 to 200 kg, less than by being turned, in half the time
+        // half a size of the charge round it: a hull in the open lost at most 9 blocks of 130 others for it in 12 scenes of 1 to 200 kg, less than by being turned, in half the time
         int edge = 2 + (int) Math.ceil(.5 * Math.cbrt(kg));
         int[] b = {world.c[0] - 1 - edge, -1, world.c[2] - 1 - edge, world.c[0] + 2 + edge, world.c[1] + 2 + edge, world.c[2] + 2 + edge}, low = {world.c[1] - 1 - edge};
         if (world.box != null) { for (int k = 0; k < 3; k++) { b[k] = Math.min(b[k], world.box[k]); b[k + 3] = Math.max(b[k + 3], world.box[k + 3]); } low[0] = -1; }

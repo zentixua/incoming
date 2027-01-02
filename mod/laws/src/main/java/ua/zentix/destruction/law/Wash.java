@@ -34,6 +34,11 @@ final class Wash implements Air.Wave {
     /** More is not worked: two thin walls of 150 blocks with a mast at their corner are 2 million and took 16 s, 540,000 took 2.5 s; nine storeys are 26,000 and take a quarter of one. */
     static final long MOST_CELLS = 250_000;
 
+    /** s, at most. */
+    static final double STEP = .002;
+    /** The front has passed the house and what it stirred up has gone through it: from then on the air is worked by large cells. Half of it or none of them give the same houses within some per cent. */
+    double crossed() { return b.last + crossing; }
+
     final int[] charge;
     private final Front.Curve curve;
     private final Came came;
@@ -132,10 +137,10 @@ final class Wash implements Air.Wave {
         return Math.rint(g - back);
     }
 
-    // ---- a wall: how quick its middle goes that way, m/s, and how far it has gone. The law of Break, followed in time: pushed on by what presses, held back by what it bears, and lost when it has gone as far as it can. Of one triangle of a push
-    // that is Break's own sum; and a blow with a long wind after it, a push that turns, a neighbour that goes meanwhile need no other
+    // ---- a wall: how quick its middle goes that way, m/s, and how far it has gone. The law of Bends, followed in time: pushed on by what presses, held back by what it bears, and lost when it has gone as far as it can. Of one triangle of a push
+    // that is Bends' own sum; and a blow with a long wind after it, a push that turns, a neighbour that goes meanwhile need no other
     private double[] speed, way;
-    /** {@link Break.Plate#least} of each face that has been asked for its plate; 0: not yet. */
+    /** {@link Bends.Plate#least} of each face that has been asked for its plate; 0: not yet. */
     private double[] bears;
     /** In the order of the list, for plain loops: what has to press more than so much on a face to move it, nothing if it moves; how much more that is now; the most that pressed it since it was last looked at. */
     private double[] least, over, lately;
@@ -143,8 +148,8 @@ final class Wash implements Air.Wave {
     private int[] struck = new int[16];
     private int many;
 
-    private Break.Plate plate(int o) { Break.Plate p = b.plates[o]; if (p == null) { int i = o / 6; p = b.plates[o] = Break.plate(b.t, b.s.x[i], b.s.y[i], b.s.z[i], o % 6 ^ 1); bears[o] = p.least; } return p; }
-    /** How far that face has gone of the way it can, as {@link Break#strain} has it. */
+    private Bends.Plate plate(int o) { Bends.Plate p = b.plates[o]; if (p == null) { int i = o / 6; p = b.plates[o] = Bends.plate(b.t, b.s.x[i], b.s.y[i], b.s.z[i], o % 6 ^ 1); bears[o] = p.least; } return p; }
+    /** How far that face has gone of the way it can, as {@link Bends#strain} has it. */
     double bent(int o) { return way[o] <= 0 ? 0 : way[o] / plate(o).lost(); }
     void struck(int o) { if (many == struck.length) struck = Arrays.copyOf(struck, 2 * many); struck[many++] = o; }
 
@@ -166,19 +171,19 @@ final class Wash implements Air.Wave {
             if (!(over[q] > 0)) continue;
             int o = b.list[q], i = o / 6;
             if (b.gone(i) && i != given) continue;
-            Break.Plate m = plate(o);
+            Bends.Plate m = plate(o);
             double holds = m.holds(Math.max(1, b.top[q]), b.got[q]), v = Math.max(0, speed[o] + (b.net[q] - holds) * h / m.moving());
             way[o] += .5 * (speed[o] + v) * h;
             speed[o] = v;
             least[q] = v > 0 ? -Double.MAX_VALUE : m.least;
-            if (v > 0 && way[o] >= m.lost()) { b.gives(i, o % 6, Break.Plate.leaves(v)); given = i; leaves(i); }
+            if (v > 0 && way[o] >= m.lost()) { b.gives(i, o % 6, Bends.Plate.leaves(v)); given = i; leaves(i); }
         }
         loads(h);
     }
     private static void overs(int n, double[] net, double[] least, double[] over, double[] lately) { for (int q = 0; q < n; q++) { over[q] = net[q] - least[q]; lately[q] = Math.max(lately[q], net[q]); } }
 
     /**
-     * Walls have gone: a push of seconds outlasts that, so who was held by them is held from now on as he stands now, and has gone as far of his way as he had. {@link Break} looks along the lines of a plate through the block, and as deep as a plate
+     * Walls have gone: a push of seconds outlasts that, so who was held by them is held from now on as he stands now, and has gone as far of his way as he had. {@link Bends} looks along the lines of a plate through the block, and as deep as a plate
      * may be.
      */
     void opened(int[] went, int many) {
@@ -192,7 +197,7 @@ final class Wash implements Air.Wave {
         for (int j = 0; j < many; j++) {
             int i = went[j], p = b.s.x[i] - lo[0], q = b.s.y[i] - lo[1], r = b.s.z[i] - lo[2];
             b.goes(i);
-            for (int e = -Break.DEEP - 1; e <= Break.DEEP + 1; e++) {
+            for (int e = -Bends.DEEP - 1; e <= Bends.DEEP + 1; e++) {
                 if (p + e >= 0 && p + e < w) y[(p + e) * d + r] = z[(p + e) * t + q] = true;
                 if (q + e >= 0 && q + e < t) x[(q + e) * d + r] = z[p * t + q + e] = true;
                 if (r + e >= 0 && r + e < d) x[q * d + r + e] = y[p * d + r + e] = true;
@@ -201,7 +206,7 @@ final class Wash implements Air.Wave {
         for (int i = 0; i < b.s.n; i++) if (!b.gone(i) && !b.s.ground[i]) {
             int p = b.s.x[i] - lo[0], q = b.s.y[i] - lo[1], r = b.s.z[i] - lo[2];
             if (x[q * d + r] || y[p * d + r] || z[p * t + q]) for (int o = 6 * i; o < 6 * i + 6; o++) {
-                Break.Plate was = b.plates[o];
+                Bends.Plate was = b.plates[o];
                 b.plates[o] = null;
                 bears[o] = 0;
                 if (way[o] > 0) way[o] *= plate(o).lost() / was.lost();
@@ -339,7 +344,7 @@ final class Wash implements Air.Wave {
     private boolean goes(int o, double p, double left) {
         double v = speed[o], x = way[o];
         if (v == 0 && p < 300) return false;
-        Break.Plate m = plate(o);
+        Bends.Plate m = plate(o);
         double holds = m.least, lost = m.lost(), last = 2 * left, h = Math.max(.002, last / 64);
         if (v == 0 && p <= holds) return false;
         for (double t = h / 2; v > 0 || t < last && p * (1 - t / last) > holds; t += h) {

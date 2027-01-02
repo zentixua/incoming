@@ -1,19 +1,28 @@
 diff -ru a/probe/laws-lead/joined/Air.java b/probe/laws-lead/joined/Air.java
 --- a/probe/laws-lead/joined/Air.java
 +++ b/probe/laws-lead/joined/Air.java
-@@ -158,9 +158,11 @@
+@@ -242,7 +242,7 @@
+ 
+     /** Goes on by dt, in as many steps as sound and wind ask for. */
+     public void on(double dt) {
+-        if (rooms != null) { long was = rooms.steps; rooms.on(dt, tau, fine * PART); steps += rooms.steps - was; return; }
++        if (rooms != null) { long was = rooms.steps; rooms.on(dt, tau, fine * PART, waves == null ? null : (r, h) -> beyond(r, clock + h / 2), h -> clock += h); steps += rooms.steps - was; return; }
+         double left = dt;
+         while (left > 1e-12) {
+             double h = longest();
+@@ -281,9 +281,11 @@
  
      /** False, and nothing has changed, if a block would give more than it has. */
      private boolean step(float dt) {
 +        if (waves != null) comes(clock + dt / 2);
          // what presses is the pressure and, for tau, the way it has been going
          float ahead = before > 0 ? (float) (tau / before) : 0;
-         going(first, last, e, sum, air, ahead, press);
+         do for (int p = 0; p < parts; p++) going(lows[p], highs[p], e, sum, air, ahead, press); while (spreads());
 +        if (waves != null) for (int k = 0; k < 3; k++) for (int j = 0; j < rim[k].length; j++) press[beyond[k][j]] = e[beyond[k][j]];
-         for (int lo = first, hi; lo < last; lo = hi) {
-             hi = Math.min(last, lo + run);
+         for (int p = 0; p < parts; p++) {
+             int lo = lows[p], hi = highs[p];
              for (int k = 0; k < 3; k++) {
-@@ -210,6 +212,7 @@
+@@ -337,6 +339,7 @@
          for (int k = 0; k < 3; k++) { float[] t = u[k]; u[k] = un[k]; un[k] = t; }
          float[] t = sum; sum = now; now = t;
          before = dt;
@@ -21,7 +30,7 @@ diff -ru a/probe/laws-lead/joined/Air.java b/probe/laws-lead/joined/Air.java
          if (half >= 0) mirror();
          return true;
      }
-@@ -267,7 +270,11 @@
+@@ -435,7 +438,11 @@
          int l = m.length, step = by[k];
          float[] v = un[k], r = ra, t = rb;
          for (int j = 0; j < l; j++) { int i = m[j]; r[j] = v[i]; t[j] = mass[i] + mass[i + step]; }
@@ -33,15 +42,13 @@ diff -ru a/probe/laws-lead/joined/Air.java b/probe/laws-lead/joined/Air.java
          for (int j = 0; j < l; j++) v[m[j]] = r[j];
      }
      private static void holds(int l, float dt, float[] m, float[] r, float[] q, float[] s, float[] w, float[] v) {
-@@ -282,9 +289,52 @@
-         float[] w = way[k], f = flux[k], s = smokeflux[k], v = un[k], r = ra, t = rb;
+@@ -451,8 +458,52 @@
+         float[] w = way[k], f = flux[k], v = un[k], r = ra, t = rb;
          for (int j = 0; j < l; j++) { int i = m[j]; r[j] = f[i]; t[j] = v[i]; }
          adds(l, w, r, gone[k]);
 +        if (waves != null) for (int j = 0; j < l; j++) t[j] -= blows[k][j];
          if (from != null) answers(l, dt, away[k], cos[k], w, t, moved[k]);
-         if (carries) { double g = 0; for (int j = 0; j < l; j++) g += Math.max(w[j] * s[m[j]], 0); outSmoke += g; }
      }
-+
 +    // ---- a wave from without: what is beyond the rim is the open's air with that wave in it, and only what comes back from the house goes out through it
 +    /** What a wave is at a place of the open: when it comes, s by this air's clock; its peak, Pa; how long, s; and which way it blows. */
 +    interface Wave { void at(double x, double y, double z, double[] comesPeakLastsWay); }
@@ -71,6 +78,8 @@ diff -ru a/probe/laws-lead/joined/Air.java b/probe/laws-lead/joined/Air.java
 +        since0 = since;
 +    }
 +    private double since0;
++    /** To the large cells, by the openings of the rim. */
++    private void beyond(Rooms r, double now) { comes(now); for (int k = 0; k < 3; k++) r.beyond(k, rim[k], beyond[k], blows[k]); }
 +    private void comes(double now) {
 +        float t = (float) (now - since0);
 +        for (int k = 0; k < 3; k++) {
@@ -89,14 +98,14 @@ diff -ru a/probe/laws-lead/joined/Air.java b/probe/laws-lead/joined/Air.java
 diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
 --- a/probe/laws-lead/joined/Blown.java
 +++ b/probe/laws-lead/joined/Blown.java
-@@ -41,22 +41,23 @@
+@@ -44,22 +44,23 @@
       * In the order of the list, for plain loops: what presses on a face and what is left of that against the face across the wall; what it has had and the most of it, when it is to be asked again, how near that is; from when and till when the front
       * has something to say; its place in the air; the face across the same wall, by its place in the list or the place past the last. And where each wall begins.
       */
--    private final double[] press, net, got, top, next, due, from, to;
+-    private final double[] press, net, got, top, next, due, from, to, came, peaks;
 -    private final int[] place, mate, wall;
 -    private int walls;
-+    final double[] press, net, got, top, next, due, from, to;
++    final double[] press, net, got, top, next, due, from, to, came, peaks;
 +    final int[] place, mate, wall;
 +    int walls;
      /** Of a wall: whether something was thrown at it. Of a face: the plate it is of, looked up once, for a wall is asked as it was hit: what goes meanwhile is still on its way. */
@@ -119,7 +128,7 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
      private Air air;
      private Plain plain;
      private Lie lie;
-@@ -72,6 +73,8 @@
+@@ -78,6 +79,8 @@
          void presses(int o, double push);
      }
      private final With with;
@@ -128,7 +137,7 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
      /** As {@link #over}, but for the others: who is calm waits for them, for the air is one. */
      boolean calm;
      Blown(Cells world, Stand s, int[] charge, double kg, double fine) { this(world, s, charge, kg, fine, true); }
-@@ -80,7 +83,7 @@
+@@ -86,7 +89,7 @@
      Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through, With with) { this(world, s, charge, kg, fine, through, with, false); }
      /** dry: without the gas, for the trial of what it adds (Sure). */
      Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through, With with, boolean dry) {
@@ -137,7 +146,7 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
          this.fine = fine; this.s = s; this.world = world; c = charge; this.kg = kg;
          tap = TAP.get();
          wet = water(world.at(c[0], c[1], c[2]));
-@@ -156,6 +159,45 @@
+@@ -168,6 +171,48 @@
          if (through) on(Double.MAX_VALUE);
      }
  
@@ -162,8 +171,10 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
 +        had = new double[6 * n]; most = new double[6 * n]; owed = new double[6 * n]; asked = new double[6 * n]; bore = new double[6 * n]; under = new double[6 * n]; pace = new double[n]; gap = new double[n];
 +        node = new int[6 * n]; list = new int[6 * n]; went = new int[n]; flew = new int[n];
 +        gives = new boolean[n];
++        holds = new double[6 * n]; moves = new double[6 * n]; all = new double[6 * n]; high = new double[6 * n]; came = new double[6 * n]; peaks = new double[6 * n];
 +        ends = new double[6 * n]; press = new double[6 * n + 1]; net = new double[6 * n]; got = new double[6 * n]; top = new double[6 * n]; next = new double[6 * n]; due = new double[6 * n]; from = new double[6 * n]; to = new double[6 * n];
 +        place = new int[6 * n]; mate = new int[6 * n]; wall = new int[n + 1]; hit = new boolean[n]; plates = new Break.Plate[6 * n];
++        house = new int[][]{{lo[0], 0, lo[2]}, {hi[0] + 1, hi[1] + 1, hi[2] + 1}};
 +        box = new int[]{lo[0] - Wash.EDGE, -1, lo[2] - Wash.EDGE, hi[0] + Wash.EDGE + 1, hi[1] + Wash.EDGE + 1, hi[2] + Wash.EDGE + 1};
 +        boolean any = w.comes(this, lo, hi);
 +        now = w.begins;
@@ -172,9 +183,10 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
 +        air = new Air(this::solid, box[0], box[1], box[2], box[3], box[4], box[5]);
 +        air.fine = fine;
 +        air.carries = false;
-+        air.tau = SWING * LAST / 2;
++        air.tau = SWING * RINGS / 2;
 +        air.from((lo[0] + hi[0] + 1) / 2., 0, (lo[2] + hi[2] + 1) / 2.);
 +        air.washed(w, now);
++        hand = w.crossed();
 +        faces(node, air);
 +        lists();
 +        if (through) on(Double.MAX_VALUE);
@@ -183,7 +195,7 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
      /** Whether every wall holds so many times what the front brings to it, peak and push: then what gas and echoes add cannot take one either, and the air need not be worked. */
      boolean holds(double times) {
          if (times <= 0) return false;
-@@ -192,7 +234,7 @@
+@@ -204,7 +249,7 @@
      private static final double ROOM = 6;
  
      /** The worked air, and if the charge is too far off for it the land it would have been. */
@@ -192,12 +204,12 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
      /** All an answer hangs on beside the listed blocks: what the front brings to each face, and what stands unlisted in the worked air. Where two are the same the answers are. */
      String hangs() {
          StringBuilder b = new StringBuilder().append(lie.height()).append(Arrays.toString(peak)).append(Arrays.toString(lasts)).append(Arrays.toString(comes)).append(Arrays.toString(part));
-@@ -206,20 +248,23 @@
+@@ -218,15 +263,16 @@
      /** Goes on to that moment of play. @return whether nothing presses any more: then it is over, and {@link #answer} may be asked */
      boolean on(double until) {
          while (!over && now < until) {
 -            double h = step(now, fine), most = presses(h);
-+            double h = wash == null ? step(now, fine) : Math.min(fine * LAST, air.longest()), most = presses(h);
++            double h = wash == null ? step(now, fine) : Math.min(fine * Wash.STEP, air.longest()), most = presses(h);
              int gone = bears(h);
              pays();
              for (int j = 0; j < gone; j++) opens(went[j], node, air);
@@ -206,12 +218,17 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
 +            if (gone > 0 && wash != null) wash.opened(went, gone);
              if (air != null) {
                  if (now < burns) given += air.burn(kg * AFTER * Math.min(h, burns - now) / burns);
--                air.carries = now < burns; air.tau = SWING * step(now, 1); air.on(h);
-+                if (wash == null) { air.carries = now < burns; air.tau = SWING * step(now, 1); }
-+                air.on(h);
+-                air.carries = now < burns; air.tau = swing(now);
++                if (wash == null) { air.carries = now < burns; air.tau = swing(now); }
+                 if (now >= hand / fine) air.settles(house[0], house[1]);
+                 if (!rests) air.on(h);
              }
-             now += h;
+@@ -234,9 +280,10 @@
              step++;
+             if (most >= CALM || now <= last || now <= burns) noise = now;
+             // what is calm stays so: what is still in the air flies on and falls, and the air is no more asked
+-            rests = with == null && now - noise > REST;
++            rests = with == null && wash == null && now - noise > REST;
              calm = now > last && now > burns && most < CALM && flights.isEmpty();
 -            over = now >= 4 || calm && with == null;
 +            if (wash != null) { if (wash.over(most, h)) { if (over = lands()) wash.ends(); else wash.looks(); } }
@@ -219,44 +236,42 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
          }
          if (over && end == 0) ends();
          return over;
-@@ -228,14 +273,15 @@
+@@ -249,14 +296,15 @@
      private double presses(double h) {
          double mid = now + h / 2, most = 0;
-         if (air == null) Arrays.fill(press, 0, looks, 0); else air.over(looks, place, press);
--        if (air != null) plain.takes(looks, list, press);
-+        if (plain != null) plain.takes(looks, list, press);
+         if (air == null || rests) Arrays.fill(press, 0, looks, 0); else air.over(looks, place, press);
+-        if (air != null && !rests) plain.takes(looks, list, press);
++        if (plain != null && !rests) plain.takes(looks, list, press);
          wholes(looks, press);
          double[] gas = tap == null ? null : Arrays.copyOf(press, looks);
          if (mid < passed) for (int q = 0; q < looks; q++) {
              if (!(mid >= from[q] && mid < to[q])) continue;
              int o = list[q];
              double g = press[q], u = (mid - comes[o]) / lasts[o];
--            if (u < 1) { press[q] = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (press[q] - g) * h; }
+-            if (u < 1) { press[q] = Math.max(g, peak[o] * pushed(u)); owed[o] += (press[q] - g) * h; }
 +            if (wash != null) press[q] = wash.first(o, g, mid - comes[o], h);
-+            else if (u < 1) { press[q] = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (press[q] - g) * h; }
-             else press[q] = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
++            else if (u < 1) { press[q] = Math.max(g, peak[o] * pushed(u)); owed[o] += (press[q] - g) * h; }
+             else press[q] = Math.max(LOW, g + owed[o] * Math.E * pushed(u) / lasts[o]);
          }
          for (int q = 0; q < looks; q++) most = Math.max(most, Math.abs(press[q]));
-@@ -261,15 +307,16 @@
+@@ -282,13 +330,14 @@
                  if (gap[i] >= .25) { when[i] = lastWent = now + h; goes(i, air, pace[i], sides, node, i); flies(i, pace[i], sides, now + h); went[gone++] = i; }
                  // it has had what it has had
                  Arrays.fill(net, first, last, 0);
 -            } else if (hit[i]) for (int q = first; q < last; q++) {
 +            } else if (hit[i] && wash == null) for (int q = first; q < last; q++) {
                  int o = list[q];
-                 if (struck[o] > 0) { got[q] += struck[o]; top[q] = Math.max(top[q], hits[o]); next[q] = 0; net[q] = Math.max(net[q], 1e-9); }
+                 if (struck[o] > 0) { got[q] += struck[o]; top[q] = Math.max(top[q], hits[o]); came[q] += struck[o]; peaks[q] = Math.max(peaks[q], hits[o]); moves[o] += struck[o]; next[q] = 0; net[q] = Math.max(net[q], 1e-9); }
                  struck[o] = hits[o] = 0;
              }
 -            hit[i] = false;
 +            hit[i] &= wash != null;
          }
-         // what sucks it takes back what has pressed it, never below rest: else a wall goes by how long a room rings
-         adds(looks, h, net, got, top);
-+        if (wash != null) { wash.moves(h); return gone; }
-         nears(looks, net, got, top, next, due);
-         for (int q = 0; q < looks; q++) {
-             // far from its limit it is asked again when it has had a tenth more; near it at every step, for the moment it goes lets the air out
-@@ -318,7 +365,7 @@
++        if (wash != null) { adds(looks, h, net, got, top); wash.moves(h); return gone; }
+         adds(looks, h, net, came, peaks);
+         // a push counts only while the wall moves under it: what has been stopped by what holds it stands as bent as it is, and the next push that is more than it bears begins anew
+         for (int q = 0; q < looks; q++) if (peaks[q] >= 300) {
+@@ -358,7 +407,7 @@
                  int x = f.x + d * D[f.way][0], y = f.y + d * D[f.way][1], z = f.z + d * D[f.way][2];
                  if (!solid(x, y, z)) continue;
                  int q = s.at(x, y, z);
@@ -265,7 +280,7 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
                  ends = true;
                  break;
              }
-@@ -326,8 +373,21 @@
+@@ -366,8 +415,21 @@
              if (ends) l.remove();
          }
      }
@@ -283,20 +298,29 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
 +    /** Whether the push has taken that block. */
 +    boolean gone(int i) { return gives[i] || broken[i]; }
 +    /** What the walls are asked among is without it from now on. */
-+    void goes(int i) { ((Near) t).empty(s.x[i], s.y[i], s.z[i]); }
++    void goes(int i) { t.empty(s.x[i], s.y[i], s.z[i]); }
      /** All are calm: it is over. */
      void close() { over = true; if (end == 0) ends(); }
      /** The moment of play it has come to, s. */
-@@ -340,7 +400,7 @@
+@@ -380,7 +442,7 @@
          if (air != null) { steps = air.steps; rounds = air.again; rounds2 = 0; }
          for (int i = 0; i < n; i++) if (gives[i] && !broken[i]) { broken[i] = true; when[i] = lastWent = end; }
          if (air != null) { after = air.energy(); }
--        for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) if (had[6 * i + k] > 0 && k / 2 != 1) {
-+        if (wash == null) for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) if (had[6 * i + k] > 0 && k / 2 != 1) {
-             double m = most[6 * i + k], im = had[6 * i + k];
+-        for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) if (all[6 * i + k] > 0 && k / 2 != 1) {
++        if (wash == null) for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) if (all[6 * i + k] > 0 && k / 2 != 1) {
+             double m = broken[i] ? most[6 * i + k] : high[6 * i + k], im = broken[i] ? had[6 * i + k] : all[6 * i + k];
              if (broken[i]) { double b = Blast.bore(t, s.x[i], s.y[i], s.z[i], m, im, k ^ 1); m *= b; im *= b; }
              Stand.Push to = k < 2 ? px : pz;
-@@ -711,7 +771,10 @@
+@@ -633,7 +695,7 @@
+     }
+     private static final int NEXT = 3;
+     /** The blocks beside the building read once into plain memory: they are asked some hundred thousand times. Farther off the world is asked. */
+-    private static final class Near implements Cells {
++    static final class Near implements Cells {
+         private final Cells world;
+         private final int x0, y0, z0, w, h, d;
+         private final Stuff[] what;
+@@ -789,7 +851,10 @@
  
      List<Gone> answer() {
          if (!over) throw new IllegalStateException("asked at " + now + " s, before it was over");
@@ -309,6 +333,71 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
          double[] when = falls();
          List<Gone> l = new ArrayList<>();
 Only in b/probe/laws-lead/joined: Blown.java.orig
+diff -ru a/probe/laws-lead/joined/Rooms.java b/probe/laws-lead/joined/Rooms.java
+--- a/probe/laws-lead/joined/Rooms.java
++++ b/probe/laws-lead/joined/Rooms.java
+@@ -287,14 +287,35 @@
+     }
+ 
+     // ---- a step
+-    void on(double dt, double tau, double part) {
++    /** Who says what is beyond the rim before a step, and hears that it is done; null: the open's calm air. */
++    interface Before { void says(Rooms r, double dt); }
++    private double[] outPress, outDense, outWind;
++    private boolean waves;
++    /** By the faces of the rim that way: the energy and the wind of a wave there. */
++    void beyond(int k, int[] rim, int[] cells, float[] wind) {
++        if (outPress == null || outPress.length < la.length) { outPress = new double[la.length]; outDense = new double[la.length]; outWind = new double[la.length]; }
++        if (k == 0) for (int q = 0; q < rims; q++) { int l = rimmed[q]; outPress[l] = outDense[l] = outWind[l] = 0; }
++        waves = true;
++        for (int j = 0; j < rim.length; j++) {
++            int l = at[k][rim[j]], c = cells[j];
++            if (l < 0 || face[l] == 0) continue;
++            outPress[l] += grain(air.e[c], JOULE); outDense[l] += grain(air.mass[c], KILO); outWind[l] += grain(wind[j], PACE);
++        }
++        if (k == 2) for (int q = 0; q < rims; q++) { int l = rimmed[q]; double n = 1 / face[l]; outPress[l] *= n; outDense[l] *= n; outWind[l] *= n; }
++    }
++    /** At the openings of the rim the wave's own number stands for the open's. */
++    private void outside(double[] of, double by, double[] before, double[] behind) { if (waves) for (int q = 0; q < rims; q++) { int l = rimmed[q]; (la[l] == 0 ? before : behind)[l] = by * of[l]; } }
++
++    void on(double dt, double tau, double part, Before wave, java.util.function.DoubleConsumer done) {
+         if (!dirty.isEmpty()) makes();
+         double left = dt;
+         while (left > 1e-12) {
+             double h = longest(tau) * part;
+             int n = (int) Math.ceil(left / h);
+             h = left / n;
++            if (wave != null) wave.says(this, h);
+             while (!step(h, tau)) h /= 2;
++            done.accept(h);
+             left -= h;
+             steps++;
+         }
+@@ -343,19 +364,21 @@
+         System.arraycopy(u, 0, old, 0, links);
+         int n = links;
+         beside(n, la, press, g1); beside(n, lb, press, g2); beside(n, la, dense, g3); beside(n, lb, dense, g4);
++        outside(outPress, G1, g1, g2); outside(outDense, 1, g3, g4);
+         pushes(n, g1, g2, g3, g4, rise, g5);
+         speeds(n, dt, g5, g3, g4, len, loss, back, u);
+-        for (int q = 0; q < rims; q++) { int l = rimmed[q]; double w = lb[l] == 0 ? 1 : -1, k = dt * RHO0 / (.5 * (g3[l] + g4[l]) * len[l] * (1 / SOUND + dt / far[l])); u[l] = (u[l] + w * k * moved[l]) / (1 + k / cos[l]); }
++        for (int q = 0; q < rims; q++) { int l = rimmed[q]; double w = lb[l] == 0 ? 1 : -1, k = dt * RHO0 / (.5 * (g3[l] + g4[l]) * len[l] * (1 / SOUND + dt / far[l])), v0 = waves ? outWind[l] : 0; u[l] = v0 + (u[l] - v0 + w * k * moved[l]) / (1 + k / cos[l]); }
+         beside(n, la, sound, g1); beside(n, lb, sound, g2);
+         within(n, g1, g2, u);
+         beside(n, la, heat, g1); beside(n, lb, heat, g2);
++        outside(outPress, 1, g1, g2);
+         goes(n, dt, G, E0, JOULE, u, fill, g1, g2, flux);
+         goes(n, dt, 1, 0, KILO, u, fill, g3, g4, g5);
+         for (int l = 0; l < n; l++) { int a = la[l], b = lb[l]; double j = flux[l], k = g5[l]; now[a] += j; dm[a] += k; now[b] -= j; dm[b] -= k; }
+         for (int r = 1; r < rooms; r++) if (now[r] * one[r] > .9 * (heat[r] + E0)) { double[] t = u; u = old; old = t; return false; }
+         now[0] = 0;
+         for (int r = 1; r < rooms; r++) { e[r] -= now[r]; mass[r] = Math.max(mass[r] - dm[r], 1e-4 * vol[r]); dense[r] = mass[r] * one[r]; }
+-        for (int q = 0; q < rims; q++) { int l = rimmed[q]; double w = lb[l] == 0 ? 1 : -1, a = dt / far[l]; gone += w * flux[l]; moved[l] += a / (1 / SOUND + a) * (w * u[l] / cos[l] - moved[l]); }
++        for (int q = 0; q < rims; q++) { int l = rimmed[q]; double w = lb[l] == 0 ? 1 : -1, a = dt / far[l]; gone += w * flux[l]; moved[l] += a / (1 / SOUND + a) * (w * (waves ? u[l] - outWind[l] : u[l]) / cos[l] - moved[l]); }
+         // what motion has gained its air has lost: of both rooms half and half, and at the rim all of the inner one's
+         beside(n, la, dense, g3); beside(n, lb, dense, g4);
+         moves(n, g3, g4, len, face, u, g6);
+Only in b/probe/laws-lead/joined: Rooms.java.orig
 diff -ru a/probe/laws-solid-c/java/Break.java b/probe/laws-solid-c/java/Break.java
 --- a/probe/laws-solid-c/java/Break.java
 +++ b/probe/laws-solid-c/java/Break.java
@@ -339,7 +428,7 @@ diff -ru a/probe/laws-solid-c/java/Break.java b/probe/laws-solid-c/java/Break.ja
          return m;
      }
      private static void measure(Cells cells, int x, int y, int z, Plate m) {
-@@ -232,6 +246,11 @@
+@@ -230,6 +244,11 @@
          return ask(m, peak, impulse, gas ? 1 : wx * DX[way] + wy * DY[way] + wz * DZ[way], gas);
      }
  
@@ -351,7 +440,7 @@ diff -ru a/probe/laws-solid-c/java/Break.java b/probe/laws-solid-c/java/Break.ja
      /** {@code impulse} below nought: of a push that stays. */
      private static long ask(Plate m, double peak, double impulse, double cos, boolean gas) {
          Stuff s = m.s;
-@@ -242,11 +261,7 @@
+@@ -240,11 +259,7 @@
          if (m.firm) return pack(false, way, 0, 0, 0);
          double p = gas ? peak : onFace(peak, cos), i = impulse * p / peak, resist = m.resist, mass = m.mass, limit = m.limit;
          if (m.plate) {
