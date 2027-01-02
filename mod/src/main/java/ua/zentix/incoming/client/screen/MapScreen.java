@@ -1040,7 +1040,8 @@ public class MapScreen extends Screen {
             boolean aimed = order.craft().map(m.id::equals).orElse(false);
             if (aimed) MapSymbols.ring(g, c[0], c[1], 12, Ui.RED);
             MapSymbols.square(g, c[0], c[1], 4, near(c, mouseX, mouseY) ? Ui.WHITE : 0xFFC58B4A);
-            Ui.label(g, aimed ? Component.translatable("incoming.map.named_distance", m.name, Ui.distance(Math.hypot(m.at.x - me().x, m.at.z - me().z))) : m.name, c[0], c[1] + (aimed ? 15 : 7), Ui.WHITE);
+            Component name = aimed ? Component.translatable("incoming.map.named_distance", m.name, Ui.distance(Math.hypot(m.at.x - me().x, m.at.z - me().z))) : m.name;
+            put(g, name, c[0], c[1] + (aimed ? 15 : 7), font.width(name) / 2 + 2, Ui.WHITE);
         }
     }
 

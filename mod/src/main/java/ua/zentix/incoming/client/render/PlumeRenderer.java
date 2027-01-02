@@ -19,8 +19,8 @@ import java.util.Map;
  * point, each position's light and colour from the model law ({@link Flame#sheath}: white flame, yellow and orange
  * tail fading toward the end), plus core to the supersonic section's end. Width is local jet width
  * ({@link Flame#widthAt}). Jet is a cylinder: length visible from the side, cross-section end-on. End-on, an axial
- * ribbon becomes a transverse segment (directly from behind, a stick), so add a camera-facing jet cross-section at
- * the nozzle exit: flame circle (half-width at flame end) and core circle (half-width at exit), {@code far/disc}
+ * ribbon becomes a transverse segment (directly from behind, a stick), so the cone's closing faces are there too, circles
+ * lying across it: the flame's at the flame's end, the core's near the exit, {@code far/disc}
  * with the same flux as the cross-section ({@link #HALO}). Geometry: {@link #layout} (end-on and side areas checked
  * by {@code PlumeRendererTest}).
  * <p>
@@ -142,7 +142,8 @@ public final class PlumeRenderer {
         private float ox, oy, oz, near, key, py;
         private double lit, pixel;
         private FarSprites out;
-        private final Vector3f cam = new Vector3f(), nozzle = new Vector3f(), tail = new Vector3f();
+        private final Vector3f cam = new Vector3f(), nozzle = new Vector3f(), tail = new Vector3f(),
+                middle = new Vector3f(), across = new Vector3f(), along = new Vector3f(), normal = new Vector3f();
 
         void draw(Flame flame, float ny, float nz, float share, Quaternionf rotation, double ex, double ey, double ez, double exposure, FarView view,
                   FarSprites out) {
@@ -196,10 +197,10 @@ public final class PlumeRenderer {
                 default -> {
                     boolean core = layer == CORE_DISC;
                     // centre, radii along the two axes of its plane, and how much of its face the eye sees: none from the side
-                    Vector3f at = new Vector3f(a).add(c).mul(0.5f), ax = new Vector3f(d).sub(a).mul(0.5f / HALO), ay = new Vector3f(b).sub(a).mul(0.5f / HALO);
+                    Vector3f at = middle.set(a).add(c).mul(0.5f), ax = across.set(d).sub(a).mul(0.5f / HALO), ay = along.set(b).sub(a).mul(0.5f / HALO);
                     double dist = at.length(), r = ax.length();
                     if (dist < 1e-3 || r < 1e-6) return;
-                    double cos = Math.abs(new Vector3f(ax).cross(ay).dot(at)) / (r * ay.length() * dist);
+                    double cos = Math.abs(ax.cross(ay, normal).dot(at)) / (r * ay.length() * dist);
                     plate(out, pixel, at, ax.div((float) r), ay.div((float) r), r, cos, dist, core ? f.coreColor() : f.flameColor(),
                             (core ? f.coreLuminance() : f.flameLuminance()) * lit, near, key);
                 }

@@ -202,7 +202,7 @@ public final class WeaponModels {
     }
 
     /**
-     * The hot face in the nozzle, only while the motor of this phase burns (the same {@link ClientWeaponSpec.FarLook#burns} that gives the jet): not on
+     * The hot face in the nozzle, only while a motor burns in this phase (a turbojet runs beside its booster) (the same {@link ClientWeaponSpec.FarLook#burns} that gives the jet): not on
      * the rack, not after burnout. A wreck is drawn by its own parts and has none.
      */
     private static void glow(ClientWeaponSpec.ClientAirframe airframe, Mesh mesh, ProjectilePose p, PoseStack pose, Parts parts) {

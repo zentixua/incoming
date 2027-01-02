@@ -121,7 +121,7 @@ final class TacticalMap {
     /** Height of "you", {@code width} wide, at the player's mark: under it, or over it where the words at the target (from {@code y} down) would lie on it. */
     static int beside(int[] own, int width, int x, int y, int other) {
         int under = own[1] + 7;
-        return Math.abs(own[0] - x) < (width + other) / 2 + 3 && Math.abs(under - y) < LINE ? own[1] - 17 : under;
+        return Math.abs(own[0] - x) < (width + other) / 2 + 3 && Math.abs(under - y) < LINE ? Math.max(2, own[1] - 17) : under;
     }
 
     /** A line of outlined words, interface units. */
