@@ -147,6 +147,9 @@ public final class LineGameTests {
     /** What is the game's own stays so: sand that loses its floor falls by the game and is there once, water stays where a block in it goes, none comes with a block that is laid down, and TNT in the wall goes off with the rest. */
     @GameTest(template = "pad", batch = "line_loose", timeoutTicks = 1200)
     public static void sandWaterAndDynamite(GameTestHelper t) {
+        // what an earlier one has left round it is not this one's
+        for (BlockPos p : BlockPos.betweenClosed(t.absolutePos(new BlockPos(-40, 1, -40)), t.absolutePos(new BlockPos(50, 14, 50))))
+            if (t.getLevel().hasChunk(p.getX() >> 4, p.getZ() >> 4) && (t.getLevel().getBlockState(p).is(Blocks.SAND) || !t.getLevel().getFluidState(p).isEmpty())) t.getLevel().setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
         int stood = house(t), sand = 0;
         for (int x = 3; x <= 7; x++) for (int z = 3; z <= 7; z++, sand++) t.setBlock(new BlockPos(x, 6, z), Blocks.SAND);
         BlockPos wet = new BlockPos(7, 2, 5), tnt = new BlockPos(8, 2, 5);
@@ -167,9 +170,12 @@ public final class LineGameTests {
                 if (t.getBlockState(p).is(Blocks.SAND)) lies++;
                 if (t.getBlockState(p).getFluidState().isSource()) springs++;
             }
-            Base.LOG.info("LINE sand {} of {}, springs {}, {} of {} boards, tnt {}", lies, all, springs, boards(t), stood, t.getBlockState(tnt));
+            // what comes down on a stair or a slab lies there as a thing, by the game's own rule
+            int things = 0;
+            for (ItemEntity e : t.getLevel().getEntitiesOfClass(ItemEntity.class, near)) if (e.getItem().is(Items.SAND)) things += e.getItem().getCount();
+            Base.LOG.info("LINE sand {} and {} as things of {}, springs {}, {} of {} boards, tnt {}", lies, things, all, springs, boards(t), stood, t.getBlockState(tnt));
             t.assertFalse(t.getBlockState(wet).is(Blocks.OAK_STAIRS), "the stairs stand: nothing is tried here");
-            t.assertTrue(lies == all, "sand " + lies + " of " + all);
+            t.assertTrue(lies + things == all, "sand " + lies + " and " + things + " as things, of " + all);
             t.assertTrue(springs == 1 && t.getBlockState(wet).getFluidState().isSource(), springs + " springs");
             t.assertFalse(t.getBlockState(tnt).is(Blocks.TNT), "TNT stands");
             for (long off : laws.engine.audit()) t.assertTrue(off == 0, "the sum does not close");
