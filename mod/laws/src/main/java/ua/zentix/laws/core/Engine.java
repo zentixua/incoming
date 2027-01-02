@@ -271,6 +271,18 @@ public final class Engine {
     /** Whether the game changed that block after the tick at which we took it or laid something there. */
     synchronized boolean gameChanged(Write w) { Page p = pages.get(At.chunk(w.at())); return p != null && p.changed(At.in(w.at()), Page.ours(w.tick())); }
 
+    /**
+     * What should stand in the game's chunk now, if nobody but us and who told us has touched it: what we know of it, without what is still to be written. Null: we know nothing of it. For a chunk that comes back from a save nobody
+     * here knows: what is another block there is told as a change of the game's ({@link Line.Set}), and all the rest follows from that.
+     */
+    public synchronized View stands(long chunk) {
+        Page p = pages.get(chunk);
+        if (p == null) return null;
+        List<Write> late = due.all().stream().filter(w -> At.chunk(w.at()) == chunk && w.what() != Write.What.DROP).toList().reversed();
+        if (!late.isEmpty()) p = p.with(Long.MAX_VALUE - 1, late.stream().mapToInt(w -> At.in(w.at())).toArray(), late.stream().mapToInt(w -> w.what() == Write.What.LAY ? 0 : w.code()).toArray(), laws);
+        return p.before(Long.MAX_VALUE);
+    }
+
     /** What is under way, in words. */
     public synchronized String doing() {
         StringBuilder s = new StringBuilder("world " + world + ", due " + due.all().stream().limit(4).toList() + ", wanted " + wanted.size() + ", asked " + asked + "\n" + jobs);

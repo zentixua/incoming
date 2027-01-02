@@ -53,6 +53,7 @@ final class Game implements Writer.Game {
     /** The power came back. */
     void again(Engine e) {
         ready.clear();
+        told.clear();
         begin(e);
         for (var c : chunks.entrySet()) {
             Chunk k = chunk(drive.read(file(c.getKey())));
@@ -170,8 +171,6 @@ final class Game implements Writer.Game {
         if (!k.here) k = chunk(b);
         int[][] of = new int[3][];
         for (int i = 0; i < k.of.length; i++) if (code(k.of[i]) != 0) { int y = (i >> 8) - 1; if (of[(y >> 4) + 1] == null) of[(y >> 4) + 1] = new int[4096]; of[(y >> 4) + 1][i & 255 | (y & 15) << 8] = code(k.of[i]); }
-        // which copy of what lies about is the one on the disk has to be known before anything of ours drops there
-        if (k.here) hear(new Line.Saving(c, k.lain, true));
         hear(new Line.Land(c, k.saved, () -> b, new Sections(-1, of)));
     }
 
@@ -183,6 +182,7 @@ final class Game implements Writer.Game {
         k.saved = time;
         drive.replace(file(c), bytes(k));
         journal.unsaved.saved(c, time, false);
+        if (told.add(c)) hear(new Line.Saving(c, k.lain, true));
         long lain = ++times;
         journal.saving(c, lain, true);
         journal.sure();
@@ -205,7 +205,14 @@ final class Game implements Writer.Game {
 
     /** All changes are told here. */
     @Override public void otherwise(Write w, Held there) { throw new IllegalStateException("not what stood there: " + w + ", " + there); }
-    @Override public boolean loaded(long c) { Chunk k = chunks.get(c); return k != null && k.here; }
+    private final Set<Long> told = new HashSet<>();
+    @Override public boolean loaded(long c) {
+        Chunk k = chunks.get(c);
+        if (k == null || !k.here) return false;
+        // which copy of what lies about is the one on the disk has to be known before anything of ours drops there
+        if (told.add(c)) hear(new Line.Saving(c, k.lain, true));
+        return true;
+    }
     @Override public boolean keeps(long deed, long at) { return scene.keeps(at); }
     @Override public Held at(long at) { Chunk k = chunks.get(At.chunk(at)); return k == null ? Held.NOTHING : held(k.of[in(at)]); }
     @Override public void set(long at, Held v) { chunks.get(At.chunk(at)).of[in(at)] = value(v); }

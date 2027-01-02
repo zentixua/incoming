@@ -40,6 +40,7 @@ import ua.zentix.laws.core.Journal;
 import ua.zentix.laws.core.Laws;
 import ua.zentix.laws.core.Line;
 import ua.zentix.laws.core.Unsaved;
+import ua.zentix.laws.core.View;
 import ua.zentix.laws.core.Writer;
 
 /**
@@ -73,8 +74,14 @@ final class LevelLaws implements Keeper {
     private final ConcurrentLinkedQueue<Away.Read> read = new ConcurrentLinkedQueue<>();
     private final AtomicInteger working = new AtomicInteger();
     private final AtomicBoolean called = new AtomicBoolean();
+    /** Since the world was opened. */
+    private int ticks;
+    /** Ticks after a start in which land that players or tickets hold is in memory again: ten seconds, a guess. */
+    private static final int COMES_BACK = 200;
     /** Something is under way: else no change is worth a look. */
     private boolean goes;
+    /** Chunks that came from a save nobody here knows. */
+    private final Set<Long> strange = ConcurrentHashMap.newKeySet();
     private volatile boolean closed;
 
     static Path folder(ServerLevel level) {
@@ -150,6 +157,7 @@ final class LevelLaws implements Keeper {
         if (journal.unsaved.concerns(n)) c.setUnsaved(true);
         loaded.add(c.getPos().toLong());
         if (goes && present.add(n)) journal.hear(new Line.Present(n, true));
+        if (strange.remove(n)) meets(c, n);
     }
 
     void unloaded(LevelChunk c) {
@@ -161,6 +169,30 @@ final class LevelLaws implements Keeper {
         }
         onDisk.remove(n);
         things.unloaded(n);
+    }
+
+    /**
+     * The world was played without the engine, or a copy from elsewhere was put in the place of this land: it counts as it is found. Each block that is not what should stand there has been changed by the game, and what
+     * was still to be done to it is not done.
+     */
+    private void meets(LevelChunk c, long n) {
+        View should = engine.stands(n);
+        int others = 0;
+        if (should != null) {
+            Land is = Land.of(names, c);
+            int x = c.getPos().getMinBlockX(), z = c.getPos().getMinBlockZ();
+            for (int s = is.low(); s < is.high(); s++) {
+                if (is.empty(s) && should.empty(s)) continue;
+                for (int i = 0; i < 4096; i++) {
+                    int y = (s << 4) + (i >> 8), was = should.at(i & 15, y, i >> 4 & 15);
+                    if (was == (is.empty(s) ? 0 : is.at(i & 15, y, i >> 4 & 15))) continue;
+                    long at = At.of(x + (i & 15), y, z + (i >> 4 & 15));
+                    journal.hear(new Line.Set(at, was, hand.at(at), onDisk.getOrDefault(n, 0L)));
+                    others++;
+                }
+            }
+        }
+        Base.LOG.warn("Chunk {} {} was changed while the engine was away: it stays as it is, {} blocks are not what was left there", c.getPos().x, c.getPos().z, others);
     }
 
     /** A chunk was read to come into memory. Any thread. */
@@ -176,6 +208,8 @@ final class LevelLaws implements Keeper {
         tell();
         long stamp;
         if (goes || journal.unsaved.concerns(n)) {
+            // until this one is written the older one is there, and a cut may leave it so
+            if (!journal.unsaved.concerns(n)) journal.saving(n, onDisk.getOrDefault(n, 0L), false);
             stamp = Stamp.mark(copy);
             journal.saving(n, stamp, false);
         } else stamp = Stamp.of(copy);
@@ -201,7 +235,7 @@ final class LevelLaws implements Keeper {
         if (!journal.unsaved.concerns(n)) return saved;
         Unsaved.Forward f = journal.unsaved.forward(n, Stamp.of(saved));
         if (f == null) {
-            Base.LOG.warn("Chunk {} {} was changed while the engine was away: it stays as it is", At.cx(n), At.cz(n));
+            strange.add(n);
             return saved;
         }
         List<Put> puts = new ArrayList<>();
@@ -232,6 +266,7 @@ final class LevelLaws implements Keeper {
 
     /** The tick is over. */
     void tick() {
+        ticks++;
         things.again();
         if (!goes) return;
         tell();
@@ -297,7 +332,11 @@ final class LevelLaws implements Keeper {
 
     private void answer(List<Laws.Ask> asks) {
         Map<Long, List<BlockPos>> by = new HashMap<>();
-        for (Laws.Ask a : asks) by.computeIfAbsent(a.deed(), d -> new ArrayList<>()).add(Hand.pos(a.at()));
+        for (Laws.Ask a : asks) {
+            // a claim mod would load the chunk to answer: what is not in memory is worked as if it were allowed, and asked when it is written. After a start land that was there gets its time to come back
+            if (hand.near(At.chunk(a.at()))) by.computeIfAbsent(a.deed(), d -> new ArrayList<>()).add(Hand.pos(a.at()));
+            else if (ticks > COMES_BACK) journal.hear(new Line.Answer(a.deed(), a.at(), false));
+        }
         by.forEach((deed, at) -> {
             Set<BlockPos> may = new HashSet<>(hand.may(deed, at));
             for (BlockPos p : at) journal.hear(new Line.Answer(deed, At.of(p.getX(), p.getY(), p.getZ()), !may.contains(p)));

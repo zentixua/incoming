@@ -45,6 +45,8 @@ final class Things implements Lies, Keeper {
             stamp = onDisk.getOrDefault(n, 0L);
             Stamp.as(things, stamp);
         } else if (of.goes() || concerns(at)) {
+            // until this one is written the older one is there, and a cut may leave it so
+            if (told.add(n)) of.journal.saving(n, onDisk.getOrDefault(n, 0L), true);
             stamp = Stamp.mark(things);
             of.journal.saving(n, stamp, true);
         } else return;

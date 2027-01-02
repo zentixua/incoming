@@ -161,6 +161,15 @@ neoForge {
             systemProperty 'lab.build', System.getenv('LAB_BUILD') ?: ''
             programArgument '--nogui'
         }
+        // the power goes in the middle of an event: lab, world/Cut, by tools/laws_cut.sh
+        partsCut {
+            server()
+            sourceSet = sourceSets.lab
+            gameDirectory = project.file('run/cut')
+            systemProperty 'zentix.laws', 'true'
+            systemProperty 'lab.cut', System.getenv('LAB_CUT') ?: '0'
+            programArgument '--nogui'
+        }
         partsClient {
             client()
             sourceSet = sourceSets.lab
