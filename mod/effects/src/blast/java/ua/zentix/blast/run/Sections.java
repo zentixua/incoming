@@ -20,12 +20,14 @@ final class Sections implements Ruin.Land {
     }
 
     private final BlockWindow window;
+    final BoundingBox box;
     private final int x0, y0, z0, x1, y1, z1, nx, ny;
     private final Stuff[][] sections;
 
     /** @param box nothing is known outside it */
     Sections(BlockWindow window, BoundingBox box) {
         this.window = window;
+        this.box = box;
         x0 = box.minX();
         y0 = box.minY();
         z0 = box.minZ();
@@ -44,6 +46,16 @@ final class Sections implements Ruin.Land {
         Stuff[] s = sections[i];
         if (s == null) s = sections[i] = section(x & ~15, y & ~15, z & ~15);
         return s[(y & 15) << 8 | (z & 15) << 4 | x & 15];
+    }
+
+    /** Reads all of it: then any thread may ask. */
+    void all() {
+        for (int y = y0; y <= y1; y = (y | 15) + 1) for (int z = z0; z <= z1; z = (z | 15) + 1) for (int x = x0; x <= x1; x = (x | 15) + 1) at(x, y, z);
+    }
+
+    /** Whether the same lies in the same box. Both read whole. */
+    boolean same(Sections o) {
+        return box.equals(o.box) && Arrays.deepEquals(sections, o.sections);
     }
 
     /** Of a section looked into before: nothing is in it. */

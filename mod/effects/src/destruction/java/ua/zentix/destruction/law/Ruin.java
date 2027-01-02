@@ -3,6 +3,7 @@ package ua.zentix.destruction.law;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -202,40 +203,106 @@ public final class Ruin {
         return b;
     }
 
-    /** Works one event to its end. One charge alone is asked by the law of one charge, for that of many stands on an older air (docs/design/laws/laws-two.md) and says something else of it. */
+    /** One event, to be worked a little at a time among others. One thread at a time. */
+    public final class Work {
+        private final Village.Event of;
+        /** One charge alone is asked by the law of one charge: that of many stands on an older air (docs/design/laws/laws-two.md) and says something else of it. */
+        private Blown one;
+        private Many many;
+        private double[] had, most;
+        private boolean[] told;
+        private double now;
+        private boolean over;
+
+        private Work(int event) {
+            of = events.get(event);
+            if (of.all().size() > 1) many = village.many.get(event);
+        }
+
+        /** How far its own clock has come, s after the burst. */
+        public double now() {
+            return now;
+        }
+
+        /** Goes on for so many seconds of its own clock. What the push has taken by then is told in the order it went; what loses its hold, only at the end. */
+        public List<Gone> on(double seconds) {
+            if (told == null) begin();
+            now += seconds;
+            over = one != null ? one.on(now) : many.on(now);
+            List<Gone> l = new ArrayList<>();
+            Stand s = stand();
+            boolean[] out = one != null ? one.broken : many.out;
+            double[] when = one != null ? one.when : many.when, pace = one != null ? one.pace : many.pace;
+            for (int i = 0; i < s.n; i++) if (out[i] && !told[i] && !(many != null && many.fell[i])) {
+                told[i] = true;
+                l.add(new Gone(s.x[i], s.y[i] + low, s.z[i], when[i], pace[i], false));
+            }
+            l.sort(ORDER);
+            return l;
+        }
+
+        public boolean over() {
+            return over;
+        }
+
+        private void begin() {
+            if (many == null) {
+                Many.Charge c = of.all().getFirst();
+                one = Blown.begin(world, of.blocks(), c.x(), c.y(), c.z(), c.kg());
+                had = one.had;
+                most = one.most;
+            } else {
+                // what each face has had is forgotten when the building is asked
+                had = new double[many.had.length];
+                most = new double[many.had.length];
+                many.seen = h -> {
+                    System.arraycopy(many.had, 0, had, 0, had.length);
+                    System.arraycopy(many.most, 0, most, 0, most.length);
+                };
+            }
+            Stand s = stand();
+            told = new boolean[s.n];
+            for (int i = 0; i < s.n; i++) if (cut(s, i)) {
+                if (one != null) one.cut(i);
+                else many.cut(i);
+            }
+        }
+
+        private Stand stand() {
+            return one != null ? one.s : many.s;
+        }
+
+        /** When it is {@link #over}: all that has not been told yet, what has lost its hold among it, and what is left strained. */
+        public Answer rest() {
+            List<Gone> l = new ArrayList<>();
+            Stand s = stand();
+            double[] pace = one != null ? one.pace : many.pace;
+            for (Blown.Gone g : one != null ? one.answer() : many.answer()) {
+                int i = s.at(g.x(), g.y(), g.z());
+                if (!told[i]) l.add(new Gone(g.x(), g.y() + low, g.z(), g.when(), g.fell() ? 0 : pace[i], g.fell()));
+            }
+            return new Answer(l, bent(s, one != null ? one.t : many.world, had, most));
+        }
+    }
+
+    private static final Comparator<Gone> ORDER = Comparator.comparingDouble(Gone::seconds).thenComparingInt(Gone::y).thenComparingInt(Gone::x).thenComparingInt(Gone::z);
+
+    public Work begin(int event) {
+        return new Work(event);
+    }
+
+    /** Works one event to its end, at once. */
     public Answer work(int event) {
-        Village.Event e = events.get(event);
-        return e.all().size() == 1 ? one(e) : many(village.many.get(event));
-    }
-
-    private Answer one(Village.Event e) {
-        Many.Charge c = e.all().getFirst();
-        Blown b = Blown.begin(world, e.blocks(), c.x(), c.y(), c.z(), c.kg());
-        for (int i = 0; i < b.s.n; i++) if (cut(b.s, i)) b.cut(i);
-        b.on(Double.MAX_VALUE);
-        return said(b.answer(), b.s, b.pace, b.t, b.had, b.most);
-    }
-
-    private Answer many(Many m) {
-        for (int i = 0; i < m.s.n; i++) if (cut(m.s, i)) m.cut(i);
-        // what each face has had is forgotten when the building is asked
-        double[] had = new double[m.had.length], most = new double[m.had.length];
-        m.seen = h -> {
-            System.arraycopy(m.had, 0, had, 0, had.length);
-            System.arraycopy(m.most, 0, most, 0, most.length);
-        };
-        m.on(Double.MAX_VALUE);
-        return said(m.answer(), m.s, m.pace, m.world, had, most);
+        Work w = begin(event);
+        List<Gone> all = new ArrayList<>(w.on(Double.MAX_VALUE));
+        Answer a = w.rest();
+        all.addAll(a.gone);
+        all.sort(ORDER);
+        return new Answer(all, a.bent);
     }
 
     private boolean cut(Stand s, int i) {
         return !hole.isEmpty() && hole.contains(key(s.x[i], s.y[i] + low, s.z[i]));
-    }
-
-    private Answer said(List<Blown.Gone> of, Stand s, double[] pace, Cells world, double[] had, double[] most) {
-        List<Gone> gone = new ArrayList<>();
-        for (Blown.Gone g : of) gone.add(new Gone(g.x(), g.y() + low, g.z(), g.when(), g.fell() ? 0 : pace[s.at(g.x(), g.y(), g.z())], g.fell()));
-        return new Answer(gone, bent(s, world, had, most));
     }
 
     /** How far what stands has been strained: by the load it bears now, if it is more than it bore as found, and by how far it has bent under the push and held. Read out of what the law has worked out; it changes none of it. */

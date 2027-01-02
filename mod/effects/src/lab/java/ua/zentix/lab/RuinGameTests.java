@@ -12,7 +12,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -200,6 +202,128 @@ public final class RuinGameTests {
         }
         test.assertTrue(wrong.isEmpty(), String.join(", ", wrong));
         test.succeed();
+    }
+
+    /**
+     * A hundred charges of 1 to 19 kg in one tick over a village of sixty houses round a player, six in ten of them in rooms: how late the blocks near the player and all others are, and what the longest tick is. In the log; what is
+     * asked here is that all goes as named and nothing is left undone.
+     */
+    @GameTest(template = "pad", batch = "ruin_hundred", timeoutTicks = 4000)
+    public static void hundredBurstsInAVillage(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        switched(test);
+        List<Bursts.Told> told = Blasts.ALL.bursts(level).told;
+        int wide = 8, deep = 8, step = 20;
+        BlockPos o = new BlockPos(-20_000, 0, 20_000);
+        Own.hold(test, (o.getX() >> 4) - 6, (o.getZ() >> 4) - 6, (o.getX() + wide * step >> 4) + 6, (o.getZ() + deep * step >> 4) + 6);
+        for (int x = -96; x <= wide * step + 96; x += 16) for (int z = -96; z <= deep * step + 96; z += 16) level.getChunk(o.getX() + x >> 4, o.getZ() + z >> 4);
+        Put put = (x, y, z, b) -> level.setBlock(o.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        put.box(-10, -3, -10, wide * step + 10, -1, deep * step + 10, Blocks.DIRT);
+        Block[][] of = {{Blocks.OAK_PLANKS, Blocks.OAK_PLANKS}, {Blocks.BRICKS, Blocks.SMOOTH_STONE}, {Blocks.STONE_BRICKS, Blocks.OAK_PLANKS}};
+        for (int i = 0; i < wide; i++) for (int k = 0; k < deep; k++) if ((i != 4 || k != 4)) {
+            Block[] b = of[(i * 7 + k * 3) % 3];
+            put.house(i * step, 0, k * step, 10, 8, 2, b[0], b[1]);
+        }
+        var player = City.player(level, o.offset(4 * step + 5, 0, 4 * step + 4), 9);
+        Own.after(test, () -> level.getServer().getPlayerList().remove(player));
+        java.util.Random dice = new java.util.Random(5);
+        long[] most = {0};
+        int[] still = {0};
+        test.runAfterDelay(60, () -> {
+            told.clear();
+            for (int n = 0; n < 100; n++) {
+                int i = dice.nextInt(wide), k = dice.nextInt(deep);
+                boolean in = n % 10 < 6;
+                BlockPos at = o.offset(i * step + (in ? 1 + dice.nextInt(9) : 12 + dice.nextInt(7)), in ? 4 * dice.nextInt(2) : 0, k * step + (in ? 1 + dice.nextInt(7) : dice.nextInt(18)));
+                Detonation.of(Vec3.atBottomCenterOf(at).add(0, .5, 0), Math.pow(19, dice.nextDouble()), Cause.of(Base.id("lab_ruin"), null, null, WorldRules.ALL)).go(level);
+            }
+        });
+        test.onEachTick(() -> {
+            City.unread();
+            if (test.getTick() > 61) most[0] = Math.max(most[0], level.getServer().getTickTimesNanos()[(level.getServer().getTickCount() - 1) % 100]);
+        });
+        test.succeedWhen(() -> {
+            if (told.isEmpty() || Blasts.ALL.bursts(level).busy() || Destruction.falls(level, o.offset(80, 0, 80), 250)) still[0] = 0;
+            test.assertTrue(++still[0] > 20, "still at work");
+            List<Bursts.Late> all = told.stream().flatMap(t -> t.parts().stream()).toList();
+            Base.LOG.info("RUIN hundred: {} questions, {} built blocks, {} taken; what stands there known after {} s; near the player {}; all {}; the longest tick {} ms", told.size(), told.stream().mapToInt(t -> t.built().size()).sum(),
+                    told.stream().mapToInt(t -> t.taken().size()).sum(), told.getFirst().first(), late(all.stream().filter(l -> l.far() <= 64).toList()), late(all), most[0] / 1_000_000);
+        });
+    }
+
+    /**
+     * The game's own bursts, known by their fuse: TNT lit on the floor of a house and a creeper that swells in one are asked ahead, and the blocks go as the fuse ends. A house that somebody changes meanwhile is asked anew, and
+     * goes by what it is at the burst; so does TNT that has other TNT beside it, a heap.
+     */
+    @GameTest(template = "pad", batch = "ruin_fuses", timeoutTicks = 3000)
+    public static void fusesAreAskedAhead(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        switched(test);
+        boolean ours = BlastGameTests.on;
+        BlastGameTests.on = true;
+        Own.after(test, () -> BlastGameTests.on = ours);
+        List<Bursts.Told> told = Blasts.ALL.bursts(level).told;
+        String[] name = {"tnt", "creeper", "tnt, the house changed", "a heap of four"};
+        BlockPos[] o = new BlockPos[name.length];
+        List<Map<BlockPos, BlockState>> was = new ArrayList<>();
+        for (int i = 0; i < o.length; i++) {
+            o[i] = Burst.land(test, 130 + i);
+            BlockPos at = o[i];
+            Put put = (x, y, z, b) -> level.setBlock(at.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            put.house(0, 0, 0, 10, 8, 2, Blocks.BRICKS, Blocks.OAK_PLANKS);
+            if (i == 3) put.box(4, 0, 3, 5, 0, 4, Blocks.TNT);
+            if (i == 3) put.at(4, 0, 3, Blocks.AIR);
+            Map<BlockPos, BlockState> m = new HashMap<>();
+            for (BlockPos p : BlockPos.betweenClosed(at, at.offset(10, 8, 8))) if (!level.getBlockState(p).isAir()) m.put(p.immutable(), level.getBlockState(p));
+            was.add(m);
+        }
+        test.runAfterDelay(20, () -> {
+            told.clear();
+            for (int i = 0; i < o.length; i++) {
+                if (i == 1) {
+                    Creeper c = new Creeper(EntityType.CREEPER, level);
+                    c.setPos(Vec3.atBottomCenterOf(o[i].offset(4, 0, 3)));
+                    c.setNoAi(true);
+                    c.ignite();
+                    level.addFreshEntity(c);
+                } else {
+                    PrimedTnt t = new PrimedTnt(level, o[i].getX() + 4.5, o[i].getY(), o[i].getZ() + 3.5, null);
+                    t.setDeltaMovement(Vec3.ZERO);
+                    level.addFreshEntity(t);
+                }
+            }
+        });
+        // while the fuse burns
+        test.runAfterDelay(70, () -> {
+            level.setBlockAndUpdate(o[2].offset(0, 1, 4), Blocks.AIR.defaultBlockState());
+            was.get(2).remove(o[2].offset(0, 1, 4));
+        });
+        int[] still = {0};
+        Set<BlockPos> left = new HashSet<>();
+        test.onEachTick(() -> was.forEach(m -> m.forEach((p, s) -> {
+            if (level.getBlockState(p) != s) left.add(p);
+        })));
+        test.succeedWhen(() -> {
+            boolean falls = false;
+            for (BlockPos p : o) falls |= Destruction.falls(level, p, 64);
+            if (told.size() < o.length || falls || Blasts.ALL.bursts(level).busy()) still[0] = 0;
+            test.assertTrue(++still[0] > 40, "still at work: " + told.size());
+            List<String> wrong = new ArrayList<>();
+            for (Bursts.Told t : told) {
+                int i = 0;
+                while (Math.abs(o[i].getX() - t.charges().getFirst().x()) > 60) i++;
+                long gone = was.get(i).keySet().stream().filter(left::contains).filter(p -> t.built().contains(p.asLong())).count();
+                String say = String.format(Locale.ROOT, "%s, %.1f kg: %s, %d named, %d gone, %s", name[i], t.charges().getFirst().kg(), t.ahead() ? "asked ahead" : "asked at the burst", t.taken().size(), gone, late(t.parts()));
+                Base.LOG.info("RUIN fuses: {}", say);
+                if (t.ahead() != i < 2 || gone != t.taken().size()) wrong.add(say);
+            }
+            test.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
+        });
+    }
+
+    private static String late(List<Bursts.Late> l) {
+        double[] s = l.stream().mapToDouble(Bursts.Late::seconds).sorted().toArray();
+        return s.length == 0 ? "nothing lost" : String.format(Locale.ROOT, "%d blocks, late by %.2f s in the middle, %.2f nine in ten, %.2f the last", s.length, s[s.length / 2], s[s.length * 9 / 10], s[s.length - 1]);
     }
 
     private static void switched(GameTestHelper test) {

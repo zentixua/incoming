@@ -41,6 +41,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
@@ -235,6 +236,9 @@ public final class Blasts {
         WorkBudget.lane(Base.id("blast"), ORDER, SHARE, new Turn());
         // after the mods, which may ask for their last charges, before destruction
         bus.addListener(EventPriority.LOW, (ServerStoppingEvent e) -> finish());
+        bus.addListener(EventPriority.LOWEST, (EntityJoinLevelEvent e) -> {
+            if (Bursts.on && e.getLevel() instanceof ServerLevel level) going(level).bursts.fuses.joins(e.getEntity());
+        });
         bus.addListener((LevelEvent.Unload e) -> {
             if (!(e.getLevel() instanceof ServerLevel level)) return;
             queues.remove(level);
@@ -375,7 +379,7 @@ public final class Blasts {
         }
     }
 
-    private World world(ServerLevel level, Going g, BlockPos middle) {
+    World world(ServerLevel level, Going g, BlockPos middle) {
         return new World(level, g.until, middle.getX(), middle.getY(), middle.getZ());
     }
 
@@ -418,7 +422,7 @@ public final class Blasts {
         return Destruction.cracked(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(reach), Worn.NONE);
     }
 
-    private static boolean grounded(Cells cells, Vec3 at) {
+    static boolean grounded(Cells cells, Vec3 at) {
         return cells.at(Mth.floor(at.x), Mth.floor(at.y - Blast.LIES), Mth.floor(at.z)).solid();
     }
 
