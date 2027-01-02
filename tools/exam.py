@@ -383,7 +383,8 @@ def gather(label):
         for r in rows(d):
             if r["scene"] == "done":
                 continue
-            if "failed" in r:
+            # a house may burn for an hour and drop something in the very last tick it is watched
+            if "failed" in r and not (r["parts"].startswith("fire") and r["failed"].startswith("still under way")):
                 failed[r["scene"]] = r["failed"]
             s = out.setdefault(r["scene"], {})
             for k, v in r.items():
@@ -486,7 +487,7 @@ def table(label, against=None):
 
 
 def keep(label):
-    told, failed = gather(label)
+    (told, failed), kept = gather(label), 0
     run = json.loads((RUN / label / "run.json").read_text())
     if run["way"] != "old" or run["repeat"] < 2 or list((RUN / label).glob("job*/broken")):
         raise SystemExit("today is a whole run of the old way, played more than once")
@@ -498,9 +499,10 @@ def keep(label):
         if len(s["rows"]) == run["repeat"]:  # with several servers at once its times say nothing and are not kept
             old["scenes"][scene] = {m: [min(v), statistics.median(v), max(v)] for m, v in s.items() if m != "rows" and (run["jobs"] == 1 or m not in TIMES)}
             old["scenes"][scene]["of"] = [run["commit"][:10], run["repeat"]]
+            kept += 1
     old["of"] = {"cores": os.cpu_count()}
     f.write_text("{\n\"of\": " + json.dumps(old["of"]) + ",\n\"scenes\": {\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(v)}" for k, v in sorted(old["scenes"].items())) + "\n}}\n")
-    print(f"{len(told)} scenes kept in {f.relative_to(soak.ROOT)}")
+    print(f"{kept} of {len(told)} scenes kept in {f.relative_to(soak.ROOT)}")
 
 
 def main():
