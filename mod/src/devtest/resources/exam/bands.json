@@ -1,0 +1,333 @@
+{
+"_": "What may come of each scene of tools/exam.py: measure: [least, most, why, how sure]. S a source or a measurement, R reasoned, G a guess, D decided by the owner. Written on 2 January 2027 before the whole set was run in either way; a band that turns out foolish is not mended: it goes to `_out` with the reason. `zone x`: per cent of that part's blocks that are gone; `harm x`: health lost of 20; the rest as tools/exam.py prints it. `every` holds for all scenes; a scene's own word goes before it.",
+"every": {
+  "hangs": [0, 3, "nothing hangs in the air that did not before", "R"],
+  "longest tick": [0, 100, "two ticks at most are lost at once", "G"],
+  "tick 95": [0, 25, "half of a tick is left for the game", "G"]
+},
+"tnt-wood-in": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone house": [60, 100, "1 kg takes a quarter to all of a cabin (twenty.md, 1); this is 19 kg", "R"],
+  "zone other half": [30, 100, "boards between the rooms hold no gas", "R"]
+},
+"tnt-brick-in": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone house": [20, 100, "twenty.md, 2: a large bomb in a living room", "R"]
+},
+"tnt-stone-in": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone house": [20, 100, "as brick, and its floors are boards", "R"]
+},
+"creeper-wood-in": {
+  "first": [28, 42, "a creeper's fuse is thirty ticks; half a second late at most", "G"],
+  "most of it": [28, 150, "a house comes down in seconds", "R"],
+  "zone house": [40, 100, "8 kg in a house of boards", "R"]
+},
+"creeper-brick-in": {
+  "first": [28, 42, "a creeper's fuse is thirty ticks; half a second late at most", "G"],
+  "most of it": [28, 150, "a house comes down in seconds", "R"],
+  "zone house": [5, 80, "between 1 kg (0 to 15) and 19 kg (20 to 100) of twenty.md, 2", "R"]
+},
+"creeper-stone-in": {
+  "first": [28, 42, "a creeper's fuse is thirty ticks; half a second late at most", "G"],
+  "most of it": [28, 150, "a house comes down in seconds", "R"],
+  "zone house": [5, 80, "between 1 kg and 19 kg of twenty.md, 3", "R"]
+},
+"tnt-wood-at": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone house": [20, 100, "19 kg two metres from boards: hundreds of kPa on that wall", "R"]
+},
+"tnt-brick-at": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone house": [3, 80, "a hole in the near wall at the least, and the far wall need not fall", "R"]
+},
+"tnt-stone-at": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone house": [2, 75, "as brick, somewhat firmer", "R"]
+},
+"creeper-wood-at": {
+  "first": [28, 42, "a creeper's fuse is thirty ticks; half a second late at most", "G"],
+  "most of it": [28, 150, "a house comes down in seconds", "R"],
+  "zone house": [8, 100, "8 kg two metres from boards", "R"]
+},
+"creeper-brick-at": {
+  "first": [28, 42, "a creeper's fuse is thirty ticks; half a second late at most", "G"],
+  "most of it": [28, 150, "a house comes down in seconds", "R"],
+  "zone house": [1, 60, "a hole or more", "R"]
+},
+"creeper-stone-at": {
+  "first": [28, 42, "a creeper's fuse is thirty ticks; half a second late at most", "G"],
+  "most of it": [28, 150, "a house comes down in seconds", "R"],
+  "zone house": [0.5, 50, "a hole or more", "R"]
+},
+"tnt-glass-at": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone t12a": [25, 100, "1 kg at this place takes 5 to 80 (twenty.md, 12)", "R"]
+},
+"tnt-flats-in": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone flats": [3, 45, "5 kg there: 0 to 30 (twenty.md, 10); Ronan Point lost one corner from top to bottom", "R"],
+  "zone other end": [0, 5, "two walls and more between", "R"]
+},
+"tnt-flats-at": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone flats": [0.5, 30, "a hole in the front, a bay at the worst", "R"],
+  "zone other end": [0, 15, "the charge stands before the middle", "R"]
+},
+"tnt-tower-foot": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 200, "38 m of fall", "R"],
+  "zone t18a": [30, 100, "walls a block thick round a room of 5 x 5 do not hold 19 kg, and a tower without its foot falls", "R"]
+},
+"tnt-bridge-pier": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone t11a": [1, 50, "the pier and its two spans at most (twenty.md, 11)", "R"],
+  "zone far spans": [0, 2, "a span beyond the next pier stands", "R"]
+},
+"creeper-mine": {
+  "first": [28, 42, "a creeper's fuse is thirty ticks; half a second late at most", "G"],
+  "most of it": [28, 150, "a house comes down in seconds", "R"],
+  "zone rock": [0, 0.05, "rock is hardly hurt: some dozens of blocks", "R"],
+  "gone torch": [1, 4, "what stands in the tunnel near it is blown off (exam, S2)", "R"],
+  "harm in sight, 4 off": [4, 20, "8 kg four metres away in a tunnel", "R"],
+  "harm behind rock, 4 off": [0, 1, "rock between: nothing by straight distance (exam, S2)", "R"]
+},
+"tnt-mine": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone rock": [0, 0.1, "rock is hardly hurt", "R"]
+},
+"tnt-cave-mouth": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone the hill": [0, 0.3, "19 kg in a hall under 19 m of rock", "R"],
+  "harm in the hall": [10, 20, "19 kg eight metres away in a closed hall", "R"],
+  "harm on the hill over it": [0, 1, "rock between", "R"]
+},
+"tnt-hill": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone house": [0.5, 60, "a stone house two blocks off, its cellar wall first", "R"],
+  "zone the hill": [0, 0.6, "a crater", "R"]
+},
+"tnt-pond": {
+  "zone cellar": [0, 5, "the game's own rule stays: TNT in water breaks no blocks (exam, section 0)", "R"]
+},
+"tnt-shut-room": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone the room": [45, 100, "19 kg in 84 m3 is above a megapascal for a while: no masonry holds it", "R"],
+  "harm next room": [4, 20, "behind a wall that goes", "R"]
+},
+"tnt-vault": {
+  "first": [0, 20, "only what stands outside may go", "G"],
+  "zone the vault": [0, 0, "obsidian holds TNT: every player knows it", "R"],
+  "harm outside": [0, 0.5, "nothing came out", "R"],
+  "harm within": [15, 20, "19 kg in a closed room", "R"]
+},
+"creeper-no-griefing": {
+  "lost": [0, 0, "the game's rule forbids it", "R"],
+  "laid": [0, 0, "the game's rule forbids it", "R"],
+  "harm in the room": [1, 20, "the rule spares blocks, not bodies", "R"]
+},
+"claim": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 200, "38 m of fall", "R"],
+  "zone theirs": [0, 0, "a claim keeps every block", "R"],
+  "zone their ground": [0, 0, "a claim keeps every block", "R"],
+  "harm theirs, in his house": [0, 0, "a claim keeps its creatures from a stranger's explosion", "R"],
+  "zone the tower": [30, 100, "outside of it the law goes on", "R"]
+},
+"chest": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "diamonds of 640": [640, 640, "what was in a chest is somewhere (exam, S1)", "R"],
+  "emeralds of 640": [640, 640, "what was in a chest is somewhere (exam, S1)", "R"],
+  "netherite of 640": [640, 640, "what was in a chest is somewhere (exam, S1)", "R"]
+},
+"other-mods": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone glass": [50, 100, "glass three metres from 19 kg", "R"]
+},
+"sand-map": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone streets away from it": [0, 2, "a map's streets of powder do not run away from one TNT", "R"]
+},
+"island": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone the island": [0, 20, "it loses a bite and stays up", "R"]
+},
+"tnt-village": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone all of it": [0.3, 20, "one house of many", "R"]
+},
+"tnt-mansion": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 200, "four storeys", "R"],
+  "zone all of it": [0.2, 20, "a few rooms of a hundred", "R"]
+},
+"tnt-outpost": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 200, "a tower", "R"],
+  "zone all of it": [0.3, 90, "its tower may fall", "R"]
+},
+"tnt-hut": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone all of it": [30, 100, "a hut of boards on posts, the charge within", "R"]
+},
+"idle-village": {
+  "lost": [0, 0, "nobody touched it", "R"],
+  "laid": [0, 0, "nobody touched it", "R"],
+  "grains": [0, 0, "nothing stirs", "R"]
+},
+"idle-mansion": {
+  "lost": [0, 0, "nobody touched it", "R"],
+  "laid": [0, 0, "nobody touched it", "R"],
+  "grains": [0, 0, "nothing stirs", "R"]
+},
+"idle-outpost": {
+  "lost": [0, 0, "nobody touched it", "R"],
+  "laid": [0, 0, "nobody touched it", "R"],
+  "grains": [0, 0, "nothing stirs", "R"]
+},
+"idle-hut": {
+  "lost": [0, 0, "nobody touched it", "R"],
+  "laid": [0, 0, "nobody touched it", "R"],
+  "grains": [0, 0, "nothing stirs", "R"]
+},
+"idle-strange": {
+  "lost": [0, 0, "nobody touched it", "R"],
+  "laid": [0, 0, "nobody touched it", "R"],
+  "grains": [0, 0, "nothing stirs", "R"]
+},
+"touch-strange": {
+  "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
+  "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
+  "zone all of it": [0, 0.5, "a burst beside it is no judgement of it", "R"]
+},
+"craft-hangar": {
+  "hull lost": [15, 100, "19 kg within a hull of boards", "R"],
+  "first": [20, 40, "the charge goes off at tick 21", "G"],
+  "most of it": [20, 150, "seconds", "R"],
+  "zone hangar": [0, 75, "5 kPa for long on walls 12 m high and a block thick: they stand or fall", "R"]
+},
+"weapon-drone": {
+  "zone flats": [3, 70, "some 50 kg at the front on the third floor", "R"],
+  "zone other end": [0, 35, "the far half of seven storeys", "R"],
+  "first": [1, 15, "at once", "G"],
+  "most of it": [1, 160, "28 m of fall", "R"]
+},
+"weapon-shahed_238": {
+  "zone flats": [3, 70, "as the slower one", "R"],
+  "zone other end": [0, 35, "the far half of seven storeys", "R"],
+  "first": [1, 15, "at once", "G"],
+  "most of it": [1, 160, "28 m of fall", "R"]
+},
+"weapon-loiter": {
+  "zone flats": [0.2, 15, "some 3 kg: a hole and a room", "R"],
+  "zone other end": [0, 2, "the far half of seven storeys", "R"],
+  "first": [1, 15, "at once", "G"],
+  "most of it": [1, 160, "28 m of fall", "R"]
+},
+"weapon-rocket": {
+  "zone flats": [0.5, 35, "6 kg and its case", "R"],
+  "zone other end": [0, 6, "the far half of seven storeys", "R"],
+  "first": [1, 15, "at once", "G"],
+  "most of it": [1, 160, "28 m of fall", "R"]
+},
+"weapon-missile": {
+  "zone flats": [25, 100, "some 450 kg: a section of the house or all", "R"],
+  "zone other end": [0, 100, "the far half of seven storeys", "R"],
+  "first": [1, 15, "at once", "G"],
+  "most of it": [1, 160, "28 m of fall", "R"]
+},
+"weapon-kh_101": {
+  "zone flats": [25, 100, "some 450 kg", "R"],
+  "zone other end": [0, 100, "the far half of seven storeys", "R"],
+  "first": [1, 15, "at once", "G"],
+  "most of it": [1, 160, "28 m of fall", "R"]
+},
+"weapon-bunker": {
+  "zone flats": [25, 100, "over two tonnes under it", "R"],
+  "zone other end": [0, 100, "the far half of seven storeys", "R"],
+  "first": [1, 15, "at once", "G"],
+  "most of it": [1, 160, "28 m of fall", "R"]
+},
+"salvo": {
+  "zone the town": [3, 85, "twenty rounds on twenty-nine houses", "G"],
+  "longest tick": [0, 150, "a salvo may cost three ticks", "G"],
+  "most of it": [1, 400, "forty ticks of fire and the falls", "R"]
+},
+"tnt-heap-37": {
+  "zone the tower": [15, 100, "700 kg in its foot", "R"],
+  "first": [1, 20, "two ticks of fuse", "G"],
+  "most of it": [1, 400, "120 m of fall is five seconds, twice over", "R"],
+  "longest tick": [0, 150, "a heap may cost three ticks", "G"]
+},
+"tnt-500": {
+  "zone the tower": [85, 100, "ten tonnes in its foot", "R"],
+  "most of it": [1, 600, "the chain, then the fall", "R"],
+  "longest tick": [0, 173, "no dearer than 5000 (#1670, section 7)", "S"]
+},
+"tnt-5000": {
+  "zone the tower": [95, 100, "a hundred tonnes in its foot", "R"],
+  "most of it": [1, 900, "the chain, then the fall", "R"],
+  "longest tick": [0, 173, "today's own on another machine (#1670, section 7)", "S"],
+  "tick 95": [0, 26.5, "today's own on another machine (#1670, section 7)", "S"]
+},
+"fire-room": {
+  "zone the boards": [0, 25, "the air of a shut room burns some ten kilograms of wood", "R"],
+  "burns": [0, 0, "it smothers", "R"]
+},
+"fire-house": {
+  "zone house": [5, 100, "a house of boards five minutes after a flame in its room", "G"]
+},
+"fire-stone-house": {
+  "zone house": [0.5, 60, "floors and roof burn, walls do not", "R"]
+},
+"fire-rain": {
+  "zone house": [1, 100, "rain does not reach a fire under a whole roof (exam, S3)", "R"]
+},
+"fire-row": {
+  "zone fourth house": [0, 30, "brick between the houses", "R"]
+},
+"tnt-wood-burning": {
+  "zone house": [50, 100, "19 kg in a house of boards, alight or not", "R"]
+},
+"order": [
+  ["creeper-wood-in", "tnt-wood-in", "zone house", "8 kg takes no more than 19"],
+  ["creeper-wood-at", "tnt-wood-at", "zone house", "8 kg takes no more than 19"],
+  ["creeper-brick-in", "tnt-brick-in", "zone house", "8 kg takes no more than 19"],
+  ["creeper-brick-at", "tnt-brick-at", "zone house", "8 kg takes no more than 19"],
+  ["creeper-stone-in", "tnt-stone-in", "zone house", "8 kg takes no more than 19"],
+  ["creeper-stone-at", "tnt-stone-at", "zone house", "8 kg takes no more than 19"],
+  ["tnt-wood-at", "tnt-wood-in", "zone house", "outside takes no more than inside"],
+  ["tnt-brick-at", "tnt-brick-in", "zone house", "outside takes no more than inside"],
+  ["tnt-stone-at", "tnt-stone-in", "zone house", "outside takes no more than inside"],
+  ["tnt-brick-in", "tnt-wood-in", "zone house", "brick is firmer than boards"],
+  ["tnt-brick-at", "tnt-wood-at", "zone house", "brick is firmer than boards"],
+  ["weapon-loiter", "weapon-rocket", "zone flats", "3 kg against 6"],
+  ["weapon-rocket", "weapon-drone", "zone flats", "6 kg against 50"],
+  ["weapon-drone", "weapon-missile", "zone flats", "50 kg against 450"],
+  ["fire-rain", "fire-house", "zone house", "rain feeds no fire"],
+  ["t2a", "t2b", "zone all", "1 kg against 19"],
+  ["t4a", "t4b", "zone all", "1 kg against 5"],
+  ["t14a", "t14b", "zone all", "1 kg against 19"],
+  ["tnt-heap-37", "tnt-500", "zone the tower", "37 against 500"]
+]
+}
