@@ -311,6 +311,8 @@ neoForge {
             systemProperty 'incoming.scenario.record', project.file('src/devtest/resources/scenario-baseline.json').absolutePath
         }
         configureEach {
+            // which way ordinary bursts take what is built (blast/run/Bursts): -Plaw=new
+            if (project.hasProperty('law')) systemProperty 'zentix.law', project.property('law').toString()
             systemProperty 'forge.logging.markers', 'REGISTRIES'
             logLevel = org.slf4j.event.Level.INFO
             // Always-on telemetry in every run (deep-debug skill), but a client whose classes are swapped live: a recording switches
