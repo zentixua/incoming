@@ -248,6 +248,7 @@ public final class FarTold {
             return Way.READ;
         }
         // asked for when the wave came, but perhaps nobody was there to ask for: it waits for its plan as if they had been
+        world.prep().askedAgain(level, chunk, world.scars());
         if (world.prep().expects(chunk)) FarLods.request(level, chunk, true);
         return Way.NONE;
     }

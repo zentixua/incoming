@@ -173,6 +173,14 @@ public final class Destruction {
         if (cause.may().glass()) DestructionMod.panes().sweep(level, field, cause);
     }
 
+    /**
+     * A wave of air from a place has gone over what is between {@code near} and {@code far} blocks of it since the last call: what of running falls is in the air there is pushed and breaks by it. What stands is
+     * for whoever sent the wave: {@link #open}.
+     */
+    public static void gust(ServerLevel level, Vec3 from, double near, double far, Gust by) {
+        DestructionMod.falls().gust(level, from, near, far, by);
+    }
+
     /** Whether anything falls, or just fell, because of an event within this many blocks of a place. */
     public static boolean falls(ServerLevel level, BlockPos at, int within) {
         return DestructionMod.falls().busy(level, at, within);

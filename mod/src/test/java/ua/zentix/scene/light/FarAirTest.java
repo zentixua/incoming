@@ -103,4 +103,24 @@ class FarAirTest {
         }
         assertEquals(.2, at(air, 0)[0], .01);
     }
+
+    /** On a card smoke kept the game's fog colour for good: a few directions that were no numbers had passed for known sky. */
+    @Test
+    void aDirectionThatIsNoNumberSpoilsNothing() {
+        FarAir air = new FarAir(); air.begin(.05, .9987, 0); for (int i = 0; i < 5; i++) air.add(Double.NaN, Double.NaN, Double.NaN, .5f, .5f, .5f); air.end(1, .1); air.go(OWN, 1, .1);
+        look(air, 180, 0, 60); double[] is = at(air, 8);
+        assertEquals(.3, is[0], .05); assertEquals(.5, is[2], .05);
+    }
+
+    /** With the far plane of an LOD mod, and with the sway of a walk in the picture's matrix, every place is seen the way it is. */
+    @Test
+    void aFarPlaneAndASwayLeaveTheWays() {
+        for (float far : new float[]{768, 1e6f, 3e7f}) for (float sway : new float[]{0, .07f}) {
+            var rays = new org.joml.Matrix4f().perspective((float) Math.toRadians(70), 16 / 9f, .05f, far).translate(.5f * sway, -sway, 0).invert(); double high = Math.tan(Math.toRadians(35));
+            for (float x = -.9f; x < 1; x += .3f) for (float y = -.9f; y < 1; y += .3f) {
+                var is = FarAir.way(rays, x, y, new org.joml.Vector3f()); var want = new org.joml.Vector3f((float) (x * high * 16 / 9), (float) (y * high), -1).normalize();
+                assertEquals(1, is.dot(want), 1e-5, far + " " + sway + " at " + x + " " + y);
+            }
+        }
+    }
 }
