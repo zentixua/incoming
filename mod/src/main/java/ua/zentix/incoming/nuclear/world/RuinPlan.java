@@ -1280,7 +1280,7 @@ public final class RuinPlan {
                 chunks.append(chunks.isEmpty() ? "" : ", ").append('[').append(pos.x + dx).append(", ").append(pos.z + dz).append(']');
             }
         }
-        Incoming.LOG.warn("Slow ruin block {} at {} {} {} (in chunk {} {}) in chunk {}: {} ms; plan neighbour radius {}, own chunk ready {}; "
+        Incoming.LOG.debug("Slow ruin block {} at {} {} {} (in chunk {} {}) in chunk {}: {} ms; plan neighbour radius {}, own chunk ready {}; "
                         + "chunks loaded during the swap: {}", state, at.getX(), at.getY(), at.getZ(), at.getX() & 15, at.getZ() & 15, pos,
                 String.format(java.util.Locale.ROOT, "%.1f", nanos / 1e6), radius,
                 level.getChunkSource().getChunkNow(pos.x, pos.z) == chunk, chunks.isEmpty() ? "none" : chunks);

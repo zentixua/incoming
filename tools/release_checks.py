@@ -121,6 +121,15 @@ def manifest(jar, version):
         raise ValueError("The manifest does not name the commit")
 
 
+def check_commit(path, commit):
+    """The jar about to be released names the released commit, as META-INF/CONTENTS.txt promises."""
+    with zipfile.ZipFile(path) as jar:
+        text = jar.read("META-INF/MANIFEST.MF").decode().replace("\r\n ", "").splitlines()
+    if f"Source-Commit: {commit}" not in text:
+        raise ValueError(f"The jar was not built from {commit}: {[line for line in text if line.startswith('Source-Commit')]}")
+    print(f"Jar commit: PASS ({commit})")
+
+
 def check_jar(path, version=None):
     with zipfile.ZipFile(path) as jar:
         names = jar.namelist()
@@ -218,6 +227,9 @@ def main():
     jar = sub.add_parser("jar")
     jar.add_argument("path", type=Path)
     jar.add_argument("--version")
+    commit = sub.add_parser("commit")
+    commit.add_argument("path", type=Path)
+    commit.add_argument("sha")
     config = sub.add_parser("stores")
     config.add_argument("step", choices=("draft", "submit", "release"))
     sub.add_parser("preflight")
@@ -225,6 +237,8 @@ def main():
     args = parser.parse_args()
     if args.command == "jar":
         check_jar(args.path, args.version)
+    elif args.command == "commit":
+        check_commit(args.path, args.sha)
     elif args.command == "stores":
         modrinth, curseforge = store_config(args.step)
         for name, enabled in (("Modrinth", modrinth), ("CurseForge", curseforge)):

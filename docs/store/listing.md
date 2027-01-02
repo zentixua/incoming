@@ -46,8 +46,9 @@ describe the same version as the file; a release moves them to its own tag. Imag
 The text on authorship and AI is the owner's own: in the first person in the store texts and the README, in the third in
 `META-INF/CONTENTS.txt`. It stays letter for letter as the owner typed it (the English text has a space after the
 bracket and no full stop); nobody corrects it.
-Besides it, Modrinth's own field "Contains AI-generated content" is set: for code, page text, and assets drawn by scripts (the
-banner's lettering and the icon among them). The photosensitivity disclosure is set for the flashes. Verify the disclosure
+Besides it, Modrinth's own field "Contains AI-generated content" is set: for code, page text, and assets drawn by scripts.
+The icon and the banner's lettering are pixels placed by code written with an AI assistant under the owner's direction; no image
+generator was used. The banner's background is an in-game frame. The photosensitivity disclosure is set for the flashes. Verify the disclosure
 controls and the saved values in the author's account before submission.
 
 ## Optional dependencies and sides

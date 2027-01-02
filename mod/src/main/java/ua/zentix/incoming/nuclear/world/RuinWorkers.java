@@ -384,8 +384,7 @@ public final class RuinWorkers {
      * Cores this JVM may still use since the previous call (once per adaptation, about a second): {@code availableProcessors}, which
      * holds a container's quota, minus its own CPU time. From our own counters, never the shared one
      * ({@code OperatingSystemMXBean.getCpuLoad} keeps one JVM-wide previous sample: a profiler reading it each second leaves us a
-     * window of milliseconds, read as all idle). Other programs of the machine are not seen: beside heavy ones more
-     * threads may stay than the machine has room for. −1 on the first call, a window under
+     * window of milliseconds, read as all idle). Other programs of the machine come in by its load average ({@link #besideOthers}). −1 on the first call, a window under
      * {@link #CPU_WINDOW_NANOS}, or on a system whose JVM does not offer the Unix interface (Windows: the tick rule alone).
      */
     private static double idleCores() {
@@ -397,7 +396,14 @@ public final class RuinWorkers {
         cpuProcess = process;
         cpuWall = wall;
         if (first || process < 0) return -1;
-        return idleCores(dProcess, dWall, Runtime.getRuntime().availableProcessors());
+        int cores = Runtime.getRuntime().availableProcessors();
+        return besideOthers(idleCores(dProcess, dWall, cores), cores,
+                java.lang.management.ManagementFactory.getOperatingSystemMXBean().getSystemLoadAverage());
+    }
+
+    /** {@code idle} cores left to this JVM, no more than the whole machine has left by its {@code load} average (below 0: the system does not tell). */
+    static double besideOthers(double idle, int cores, double load) {
+        return idle < 0 || !(load >= 0) ? idle : Math.min(idle, Math.max(0, cores - load));
     }
 
     /** {@link #idleCores()} from deltas: JVM CPU and wall ns. */

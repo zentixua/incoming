@@ -145,4 +145,16 @@ class RuinWorkersTest {
         assertEquals(-1, RuinWorkers.idleCores(0, 5_000_000L, 12));
         assertEquals(-1, RuinWorkers.idleCores(0, 100_000_000L, 12));
     }
+
+    @Test
+    void otherProgramsTakeCoresToo() {
+        assertEquals(1.5, RuinWorkers.besideOthers(9, 12, 10.5), 1e-9);
+        // a load above the number of cores: none left
+        assertEquals(0, RuinWorkers.besideOthers(9, 12, 20), 1e-9);
+        // a quiet machine: our own share decides
+        assertEquals(9, RuinWorkers.besideOthers(9, 12, 1), 1e-9);
+        // the system tells no load, or our own share is unknown
+        assertEquals(9, RuinWorkers.besideOthers(9, 12, -1), 1e-9);
+        assertEquals(-1, RuinWorkers.besideOthers(-1, 12, 3), 1e-9);
+    }
 }

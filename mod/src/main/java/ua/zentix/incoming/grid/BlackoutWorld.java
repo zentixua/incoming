@@ -751,8 +751,7 @@ public final class BlackoutWorld {
         if (split) kinds.append("; outside kinds ").append(ms(outside)).append("ms");
         String line = "Blackout ({}): work unit ({}) {} ms, {}" + (kinds.isEmpty() ? "{}" : ":{}");
         Object[] args = {level.dimension().location(), unit, ms(took), what, kinds};
-        if (split && outside * 2 > took) Incoming.LOG.info(line, args);
-        else Incoming.LOG.warn(line, args);
+        Incoming.LOG.debug(line, args);
     }
 
     private static String ms(long nanos) {

@@ -356,9 +356,11 @@ public final class ScarQueue {
             var it = assembling.long2ObjectEntrySet().fastIterator();
             while (it.hasNext()) {
                 var e = it.next();
-                if (jobs.get(e.getLongKey()) != null && now - e.getValue().asked <= 2L * ADMIT_RETRY) continue;
+                long chunk = e.getLongKey();
+                Place held = e.getValue();      // the entry is a view of the map's slot: after the removal it names another chunk or none
+                if (jobs.get(chunk) != null && now - held.asked <= 2L * ADMIT_RETRY) continue;
                 it.remove();
-                abandon(level, e.getLongKey(), e.getValue());
+                abandon(level, chunk, held);
             }
         }
         if (assembling.size() >= capacity) return false;
@@ -1175,7 +1177,7 @@ public final class ScarQueue {
                     lastSlowChunk = now;
                     long[] ph = RuinPlan.PHASES;
                     // swap phases all zero: the unit took snapshots for a background plan or planned on the spot
-                    Incoming.LOG.warn("Slow ruin chunk {}: {} ms (swap: check {}, sections {}, heightmaps {}, light and packets {}, block entities {} ms)", new ChunkPos(job.chunk), took / 1_000_000,
+                    Incoming.LOG.debug("Slow ruin chunk {}: {} ms (swap: check {}, sections {}, heightmaps {}, light and packets {}, block entities {} ms)", new ChunkPos(job.chunk), took / 1_000_000,
                             (ph[0] - phases0[0]) / 1_000_000, (ph[1] - phases0[1]) / 1_000_000, (ph[2] - phases0[2]) / 1_000_000,
                             (ph[3] - phases0[3]) / 1_000_000, (ph[4] - phases0[4]) / 1_000_000);
                 }

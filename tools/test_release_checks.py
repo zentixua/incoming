@@ -136,6 +136,17 @@ class OpenContentsTests(unittest.TestCase):
                 self.jar(files={name: class_file()})
 
 
+class CommitTests(unittest.TestCase):
+    def test_a_release_jar_names_the_released_commit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "incoming.jar"
+            with zipfile.ZipFile(path, "w") as jar:
+                jar.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nSource-Commit: " + "a" * 40 + "\r\n")
+            release_checks.check_commit(path, "a" * 40)
+            with self.assertRaises(ValueError):
+                release_checks.check_commit(path, "b" * 40)
+
+
 class BuildProvenanceTests(unittest.TestCase):
     def test_checked_jar_from_successful_release_dispatch_is_accepted(self):
         self.assertEqual(42, BuildFixture().verify())

@@ -24,32 +24,36 @@ Files that may look unusual
 What the mod does outside the game's own data
   Network      It opens no connection: no telemetry, update check or download. Its packets go through the game's connection
                between the player and the server the player is on. A client sends the strikes the player orders and where they aim,
-               the settings chosen on the Strike Designator, the direction of the camera in a projectile's view, the player's requests
+               the calling off of the player's own strikes, the confirmation of another player's nuclear launch, the settings chosen on the Strike Designator, the direction of the camera in a projectile's view, the player's requests
                on the targeting map, how deaf a blast has left the player's character, which saved data of a nuclear strike it no longer
                needs and, for far terrain, whether the mod Voxy is installed, which of its chunks must be sent again and how far it has
                received them.
                One handler in the network pipeline, compat/ReplayMaterialDelivery: only while a Flashback replay is watched, on the
                replay's own server inside the game, and only for what it sends. It spreads Incoming's own packets over several ticks
-               and drops outdated ones; every other packet passes unchanged.
+               and drops outdated ones; the one that tells of nuclear detonations may be written anew without those the replay no
+               longer shows. Every other packet passes unchanged.
   Processes    It starts none.
   Files        It writes, through NeoForge and the game, its settings (config/incoming-client.toml, incoming-server.toml, or a
                world's serverconfig/) and its data in the world's folder. By itself it writes only:
                - incoming/lss-terrain/<server address or world name>/world-<seed hash>/<dimension>.bin in the game folder, only with
                  the mod LOD Server Support: far terrain for the targeting map, because that mod sends each chunk once. Saved every
-                 two minutes, on leaving a server and on closing the game. It stays on the computer and may be deleted;
+                 two minutes, on leaving a server and on closing the game, first beside itself as .bin.tmp, then renamed. It stays on the computer and may be deleted;
                - a rename of data/airstrike_*.dat to data/incoming_*.dat in a world of the mod's old version, Airstrike, never over
                  an existing file. (In a world of the still older datapack it also turns that datapack off, takes over its
-                 settings and removes its scoreboard objectives.)
+                 settings and clears them there, and removes its scoreboard objectives. In every world, markers, displays, armour stands,
+                 falling blocks and creepers tagged "airstrike" or "shahed", which that datapack left, are not loaded.)
                What a strike changed far away is also handed to Voxy or Distant Horizons, if installed, which keep it in their own
                databases.
                It reads, besides these and the game's data, only the Flashback recording being played, for the times of its strikes.
   System       From Java's management interface, to hold the mod's own work back when the game is short of time or memory: how much
                memory a garbage collection left in use (nuclear/world/HeapWatch), the processor time of loading a chunk
-               (work/ChunkLoadPace) and of the game's process (nuclear/world/RuinWorkers). It reads no environment variables and no
+               (work/ChunkLoadPace) and of the game's process, and how busy the computer is (nuclear/world/RuinWorkers).
+               From Java itself it also reads how much memory Java has and the number of processor cores. It reads no environment variables and no
                Java system properties, and it has no hidden switches.
   Keyboard     The game's key settings and input events. One screen, client/screen/NuclearReviewScreen, asks through the game's own
-               InputConstants whether the key that holds its button is still down, only while that confirmation of a nuclear strike is open.
-  Threads      Daemon threads for smoke, ruins, the map and a replay's times; dust is prepared on the game's own background threads.
+               InputConstants whether the key that holds its button is still down, and before the hold begins whether Enter or Space is, only while that confirmation of a nuclear strike is open.
+  Threads      Daemon threads for smoke, ruins, the map and a replay's times; dust, the map, sound and the preparation of
+               ruins also use the game's own background threads, and three short tasks Java's common pool.
 
 Reflection
   Only into optional mods, and only when they are installed; every name is written out in the class:

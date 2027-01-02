@@ -76,7 +76,7 @@ cd incoming/mod
 ```
 
 This needs JDK 21 and an internet connection for Gradle's first download of NeoForge, Minecraft and the libraries; python3 is not needed.
-The jar appears as `mod/build/libs/incoming-3.15.3.jar`. The same source at the same commit gives a file with the same hash.
+The jar appears as `mod/build/libs/incoming-3.15.3.jar`. The same source at the same commit gives a file with the same hash, if you use exactly this command: without `-PnoRecompile` one class comes out with other bytes.
 Only `mod/src/main` goes into the jar, with the licence, generated metadata and the nested sable-companion library; the rest of the repository [tests, films and documents the mod](tools/README.md).
 
 ## FAQ
