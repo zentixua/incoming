@@ -826,7 +826,7 @@ public final class FireGameTests {
             if (t.getTick() % 10 == 0) Field.of(level).hurry(2);
         });
         t.startSequence().thenWaitUntil(() -> t.assertTrue(level.getBlockState(ridge).isAir() || Boolean.getBoolean("zentix.physics.off") && burnt[0] && Field.of(level).burning(at, 40) == 0, "the ridge stands, " + Field.of(level).burning(at, 40) + " burn"))
-                .thenWaitUntil(() -> t.assertTrue(Field.of(level).burning(at, 40) == 0 && !Destruction.falls(level, at, 40), Field.of(level).burning(at, 40) + " still burn"))
+                .thenWaitUntil(() -> t.assertTrue(Field.of(level).burning(at, 40) == 0 && !Destruction.falls(level, at, 40), Field.of(level).burning(at, 40) + " still burn: " + Field.of(level).last(at, 40)))
                 .thenSucceed();
     }
 }
