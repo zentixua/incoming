@@ -197,14 +197,6 @@ final class LevelLaws implements Keeper {
         return engine.answer(a) == null && voice.keeps(a);
     }
 
-    /** Something is given, to come in so many ticks; nothing follows within this call. */
-    void give(Cause cause, long in, LongFunction<Laws.Mail> gift) {
-        if (!goes) begins();
-        tell();
-        if (!cause.may().falls()) journal.hear(new Line.Holds(deeds.of(cause)));
-        journal.hear(new Line.Give(in, gift.apply(deeds.of(cause))));
-    }
-
     /** Which chunks are in memory has to be known for the tick in which something comes to them: while nothing went on nobody told. */
     private void begins() {
         hand.forget();
@@ -267,16 +259,11 @@ final class LevelLaws implements Keeper {
         took(Took.CHANGES, began);
     }
 
-    /** What changed on rubble while nothing was under way. A tick of its own, or it would be remembered until the next event. */
+    /** What changed on rubble while nothing was under way. A tick of its own, or the next event would find it in one with what it changes itself. */
     private void rested() {
         if (goes || changes.isEmpty()) return;
         tell();
         journal.tick();
-    }
-
-    /** What was said ahead in that name and has not come does not come; said again it has moved. */
-    void off(Cause cause) {
-        if (goes) journal.hear(new Line.Off(deeds.of(cause)));
     }
 
     static long chunk(ChunkPos p) {
@@ -447,8 +434,10 @@ final class LevelLaws implements Keeper {
             latelyWas.clear();
         }
         if (!goes) {
+            // what was built beside rubble stood there from this tick on, whoever takes it away later
+            if (!changes.isEmpty()) rested();
             // only the clock goes on, for what a mod has said for a time
-            if (voice.timed()) journal.tick();
+            else if (voice.timed()) journal.tick();
             return;
         }
         tell();

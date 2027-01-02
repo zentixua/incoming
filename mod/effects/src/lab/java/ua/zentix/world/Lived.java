@@ -272,7 +272,7 @@ public final class Lived {
     private void gives(Plot p, BlockPos at, double kg, int in) {
         last.merge(p.level, tick + in, Math::max);
         Cause c = Cause.of(Base.id("lived"), null, null, WorldRules.ALL);
-        if (!MODS) WorldLaws.burst(p.level, at, "tnt", kg, c, in);
+        if (!MODS) LineGameTests.give(p.level, at, kg, c, in);
         else later.add(new Later(tick + in, p.level, Detonation.of(net.minecraft.world.phys.Vec3.atCenterOf(at), kg, c)));
     }
 
