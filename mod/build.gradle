@@ -278,7 +278,7 @@ neoForge {
             // LAB_TOWN=<houses along a side> ./gradlew :runServer -PserverDir=run/town: how soon the engine writes a town (effects lab, world/Town)
             if (System.getenv('LAB_TOWN')) {
                 systemProperty 'zentix.laws', 'true'
-                ['town', 'town.warn', 'town.lasts', 'town.raid'].each { def v = System.getenv("LAB_${it.toUpperCase().replace('.', '_')}"); if (v) systemProperty "lab.$it", v }
+                ['town', 'town.warn', 'town.lasts', 'town.raid', 'town.warm'].each { def v = System.getenv("LAB_${it.toUpperCase().replace('.', '_')}"); if (v) systemProperty "lab.$it", v }
                 if (System.getenv('LAB_JVM')) jvmArguments.addAll(System.getenv('LAB_JVM').split(' '))
             }
             programArgument '--nogui'

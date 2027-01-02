@@ -60,11 +60,11 @@ import ua.zentix.laws.run.Run;
 /**
  * How soon a town is written when much of it goes at once: a real server on flat ground, houses of nine kinds 28 blocks apart, all in memory, one player, and a wave that comes over them. What goes is
  * made up, seven blocks of ten and three of those back as rubble, so that the writer is measured and no law. In the whole mod, for there the game's saving leaves our work its part of the tick and chunks reach players whole: LAB_TOWN=&lt;houses along a side&gt; ./gradlew :runServer -PserverDir=run/town; the world run/town is made anew. Ends by itself; its lines begin with TOWN.
- * {@code LAB_TOWN_WARN}: seconds of warning, 90 as it is. {@code LAB_TOWN_LASTS}: ticks over which one house goes, 1. {@code LAB_TOWN_VIEW}: chunks he sees, 16. {@code LAB_TOWN_RAID}: no wave, but so many small charges of 40 blocks each and 30 large ones, within five seconds.
+ * {@code LAB_TOWN_WARM}: so many rows of houses at the far edge go long before the wave: then the server has done this before, as after the first strike of an evening. {@code LAB_TOWN_WARN}: seconds of warning, 90 as it is. {@code LAB_TOWN_LASTS}: ticks over which one house goes, 1. {@code LAB_TOWN_VIEW}: chunks he sees, 16. {@code LAB_TOWN_RAID}: no wave, but so many small charges of 40 blocks each and 30 large ones, within five seconds.
  */
 @Mod(Base.ID)
 public final class Town {
-    private static final int SIDE = Integer.getInteger("lab.town", 0), WARN = 20 * Integer.getInteger("lab.town.warn", 90), LASTS = Integer.getInteger("lab.town.lasts", 1), RAID = Integer.getInteger("lab.town.raid", 0);
+    private static final int SIDE = Integer.getInteger("lab.town", 0), WARN = 20 * Integer.getInteger("lab.town.warn", 90), LASTS = Integer.getInteger("lab.town.lasts", 1), WARM = Integer.getInteger("lab.town.warm", 0), RAID = Integer.getInteger("lab.town.raid", 0);
     private static final int APART = 28, FLOOR = -60, RUBBLE = 10;
     /** The wave comes along x at 380 m/s from so far before the first house. */
     private static final double WAVE = 19;
@@ -396,7 +396,8 @@ public final class Town {
             House h = House.of(i, j);
             // a raid: each small charge takes some forty blocks of its house, each large one all the others leave
             int parts = RAID > 0 ? Math.max(2, 1300 * 7 / 10 / 40) : 1, part = k < small ? k / n % (parts - 1) : parts - 1;
-            long in = RAID > 0 ? (long) (chance(k, 9) * 100) + 20 : WARN + (long) ((h.x + SIDE / 2. * APART + OFF) / WAVE);
+            boolean before = j < WARM;
+            long in = before ? 200 : RAID > 0 ? (long) (chance(k, 9) * 100) + 20 : WARN + (long) ((h.x + SIDE / 2. * APART + OFF) / WAVE);
             Cause cause = Cause.of(Base.id("town"), null, null, WorldRules.ALL);
             laws.give(RAID > 0 ? cause : ONE, in, deed -> new Comes(deed, i, j, world + in, 0, part, parts));
             Way w = new Way(world + in + LASTS - 1 + RUBBLE, Math.hypot(h.x + h.w / 2., h.z + h.d / 2.));
@@ -405,7 +406,7 @@ public final class Town {
                 if (h.at(x, y, z) != null && h.goes(At.of(x, y, z), part, parts) >= 0) goes.add(new BlockPos(x, y, z));
             // in each of its chunks, some of them
             for (int q = 0; q < goes.size(); q += Math.max(1, goes.size() / 8)) w.watch.add(goes.get(q));
-            ways.add(w);
+            if (!before) ways.add(w);
         }
         Base.LOG.info("TOWN given at tick {}", world);
     }
