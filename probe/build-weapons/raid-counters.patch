@@ -1,0 +1,101 @@
+diff --git a/mod/effects/src/blast/java/ua/zentix/blast/run/Bursts.java b/mod/effects/src/blast/java/ua/zentix/blast/run/Bursts.java
+index 9525bda80..b954c167a 100644
+--- a/mod/effects/src/blast/java/ua/zentix/blast/run/Bursts.java
++++ b/mod/effects/src/blast/java/ua/zentix/blast/run/Bursts.java
+@@ -483,6 +483,7 @@ public final class Bursts {
+         /** The ground under what went goes too; whoever waits for a burst's last block is told when all its parts have left the world. */
+         private void ends() {
+             over = true;
++            System.out.printf(java.util.Locale.ROOT, "RAIDQ question bursts=%d built=%d taken=%d ticks=%d..%d first=%.2f last=%.2f known=%b now=%d total %s%n", of.size(), question.land.places.size(), taken.size(), of.getFirst().tick, of.getLast().tick, first, last, known, level.getServer().getTickCount(), Ruin.times());
+             Question.Land land = question.land;
+             for (One o : of) {
+                 Blast b = under.get(o);
+diff --git a/mod/effects/src/destruction/java/ua/zentix/destruction/law/Ruin.java b/mod/effects/src/destruction/java/ua/zentix/destruction/law/Ruin.java
+index 0f6e49ddf..5ec73078f 100644
+--- a/mod/effects/src/destruction/java/ua/zentix/destruction/law/Ruin.java
++++ b/mod/effects/src/destruction/java/ua/zentix/destruction/law/Ruin.java
+@@ -220,7 +220,12 @@ public final class Ruin {
+         private boolean over, arrived;
+         private int mine;
+ 
++        private final int event;
++        private long cpu;
++        private boolean said;
++
+         private Work(int event) {
++            this.event = event;
+             of = village.many.get(event);
+             told = new boolean[of.s.n];
+         }
+@@ -238,7 +243,10 @@ public final class Ruin {
+             }
+             double to = village.after(village.moments[mine]);
+             now = Math.min(now + seconds, to);
++            long t0 = CPU.getCurrentThreadCpuTime();
+             over = of.on(now);
++            cpu += CPU.getCurrentThreadCpuTime() - t0;
++            if (over && !said) { said = true; System.out.printf(java.util.Locale.ROOT, "RAIDQ event q=%d blocks=%d charges=%d gas=%d offs=%d cpu=%.2f air=%.2f late=%.2f steps=%d maxcells=%d end=%.2f box=%s%n", System.identityHashCode(Ruin.this), of.s.n, village.events.get(event).all().size(), village.events.get(event).gas().size(), of.offs, cpu / 1e9, of.airNs / 1e9, of.lateNs / 1e9, of.airSteps, of.maxAir, of.now(), java.util.Arrays.toString(village.events.get(event).box())); }
+             List<Gone> l = new ArrayList<>();
+             Stand s = of.s;
+             for (int i = 0; i < s.n; i++) if (of.out[i] && !told[i] && !of.fell[i]) {
+@@ -286,6 +294,9 @@ public final class Ruin {
+         }
+     }
+ 
++    private static final java.lang.management.ThreadMXBean CPU = java.lang.management.ManagementFactory.getThreadMXBean();
++    public static String times() { StringBuilder b = new StringBuilder(); String[] n = {"bare", "air", "fronts", "faces", "off", "rests"}; for (int i = 0; i < 6; i++) b.append(n[i]).append(String.format(java.util.Locale.ROOT, "=%.1f ", Many.TIME[i].sum() / 1e9)); return b + "cells=" + QuickAir.DID.sum(); }
++
+     private static final Comparator<Gone> ORDER = Comparator.comparingDouble(Gone::seconds).thenComparingInt(Gone::y).thenComparingInt(Gone::x).thenComparingInt(Gone::z);
+ 
+     public Work begin(int event) {
+diff --git a/mod/laws/src/law/java/ua/zentix/destruction/law/Many.java b/mod/laws/src/law/java/ua/zentix/destruction/law/Many.java
+index 8d20550df..26de39f99 100644
+--- a/mod/laws/src/law/java/ua/zentix/destruction/law/Many.java
++++ b/mod/laws/src/law/java/ua/zentix/destruction/law/Many.java
+@@ -615,7 +615,7 @@ final class Many {
+                 if (next == of.length) { over = true; break; }
+                 if (of[next].at - first >= until) { if (started) now = Math.max(now, until); break; }
+                 long z = System.nanoTime();
+-                off();
++                off(); offs++; didBefore = air == null ? 0 : air.did;
+                 TIME[4].add(System.nanoTime() - z);
+                 running = true;
+             }
+@@ -635,7 +635,7 @@ final class Many {
+                 given += burn(air, fuels, h);
+                 air.tau = Blown.SWING * Blown.step(since, 1);
+                 air.on(h);
+-                TIME[1].add(System.nanoTime() - t1);
++                long t2 = System.nanoTime(); TIME[1].add(t2 - t1); airNs += t2 - t1; airSteps++; maxAir = Math.max(maxAir, air.did - didBefore); didBefore = air.did; if (now + h - lastCharge > .2) lateNs += t2 - t1;
+             }
+             now = meets ? to : now + h;
+             step++;
+@@ -655,6 +655,7 @@ final class Many {
+     /** For trials: ns in bare ground, air, fronts, faces, setting up. */
+     static final java.util.concurrent.atomic.LongAdder[] TIME = java.util.stream.Stream.generate(java.util.concurrent.atomic.LongAdder::new).limit(6).toArray(java.util.concurrent.atomic.LongAdder[]::new);
+     private boolean running, over;
++    long airNs, lateNs, airSteps, maxAir, didBefore; int offs;
+     /** Fronts worked once for all the events of a village, through the land as all of them have left it; null where this is all there is. */
+     interface Common { OneFront front(Charge c); Cells land(); }
+     Common common;
+diff --git a/mod/laws/src/law/java/ua/zentix/destruction/law/QuickAir.java b/mod/laws/src/law/java/ua/zentix/destruction/law/QuickAir.java
+index b94a2f134..5b0a0bdc1 100644
+--- a/mod/laws/src/law/java/ua/zentix/destruction/law/QuickAir.java
++++ b/mod/laws/src/law/java/ua/zentix/destruction/law/QuickAir.java
+@@ -146,6 +146,8 @@ public final class QuickAir {
+     double energy() { double s = outEnergy; for (float[] v : gone) for (float o : v) s += o; for (int i = 0; i < all; i++) s += air[i] * e[i] + motion[i]; return s; }
+ 
+     /** Goes on by dt, in as many steps as sound and wind ask for. */
++    static final java.util.concurrent.atomic.LongAdder DID = new java.util.concurrent.atomic.LongAdder();
++    long did;
+     public void on(double dt) {
+         double left = dt;
+         while (left > 1e-12) {
+@@ -153,6 +155,7 @@ public final class QuickAir {
+             int many = (int) Math.ceil(left / h);
+             h = left / many;
+             while (!step((float) h)) { h /= 2; again++; }
++            did += last - first; DID.add(last - first);
+             left -= h;
+             steps++;
+         }
