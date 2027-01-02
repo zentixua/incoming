@@ -78,8 +78,10 @@ public final class VoxyHold {
         @Nullable Picture whole;
         /** All of the first is on the screen. */
         boolean shown;
-        /** Or as much of it as this says. */
-        @Nullable Passed blown;
+        /** Or as much of it as this says; {@code gone}: where all of its houses have broken. */
+        @Nullable Passed blown, gone;
+        /** Whose it is: another strike's over the same land has another number ({@link #hold}). */
+        int number;
         /** Chunks whose first picture came when the second was begun ({@link #late}). */
         final LongOpenHashSet late = new LongOpenHashSet();
         /** How far the front was when the second was last looked through. */
@@ -96,9 +98,14 @@ public final class VoxyHold {
             return shown || blown != null && blown.test(chunkX, chunkZ, chunks);
         }
 
+        /** And no house stands there any more that is still to change: a section told that it has lost an eighth loses all under it, a tower's top as well. */
+        boolean allOut(int chunkX, int chunkZ, int chunks) {
+            return shown || gone != null && gone.test(chunkX, chunkZ, chunks);
+        }
+
         /** The same of a chunk, by Voxy's smallest section. */
         boolean out(int chunkX, int chunkZ) {
-            return out(chunkX & ~1, chunkZ & ~1, 2);
+            return out(chunkX & ~1, chunkZ & ~1, 2) || front != null && front.test(chunkX & ~1, chunkZ & ~1, 2);
         }
     }
 
@@ -141,24 +148,34 @@ public final class VoxyHold {
         return manager != null && bytes < MOST;
     }
 
-    /** From now on what is new in this square is not shown. */
-    static synchronized void hold(long square) {
-        if (manager == null) return;
+    private static int numbers;
+
+    /**
+     * From now on what is new in this square is not shown. The number that is given back names this strike's hold of it: once another strike has begun the square anew, the first has nothing more to
+     * show there, and would let go what is the other's.
+     */
+    static synchronized int hold(long square, @Nullable Object engine, Executor reader) {
+        if (manager == null) return 0;
         Square had = HELD.get(square);
-        if (had == null) HELD.put(square, new Square());
+        if (had == null) {
+            HELD.put(square, had = new Square());
+            had.number = ++numbers;
+        }
         else if (had.shown || had.blown != null) {
             // half a square that has changed: the rest goes too, for a moment without what stood there
-            if (!had.shown) show(had.first, null, null, Runnable::run);
+            if (!had.shown) show(had.first, null, null, engine, reader);
             // the wave of another strike is still over it: what that one leaves is shown with the first picture of this
             had.first = had.newest();
             had.whole = null;
             had.front = null;
             had.joined++;
             had.shown = false;
-            had.blown = null;
+            had.blown = had.gone = null;
+            had.number = ++numbers;
             had.late.clear();
         }
         any = true;
+        return had.number;
     }
 
     /** What comes for this square from now on belongs to its second picture. */
@@ -204,9 +221,9 @@ public final class VoxyHold {
     }
 
     /** The first picture of the square is still kept back. */
-    static synchronized boolean holds(long square) {
+    static synchronized boolean holds(long square, int number) {
         Square s = HELD.get(square);
-        return s != null && !s.shown;
+        return s != null && s.number == number && !s.shown;
     }
 
     /** What Voxy is given for a chunk now: 0 is shown when it is ready, an odd number belongs to the first picture kept back, an even one to
@@ -264,7 +281,7 @@ public final class VoxyHold {
                 Square s = HELD.get(calls.square(at));
                 if (s == null) return false;
                 boolean late = late(calls, s, at);
-                if ((late || s.whole == null) && calls.passed(at, s::out)) return false;
+                if ((late || s.whole == null) && calls.passed(at, s::allOut)) return false;
                 (late ? s.first : s.newest()).children.add(at);
                 return true;
             } catch (Throwable t) {
@@ -275,30 +292,31 @@ public final class VoxyHold {
 
     /**
      * Of the first picture, what {@code by} says is shown: the sections in which the first house is about to break. Each goes at its own time, as the front crosses a square for a second and more,
-     * and where the far picture has changed our own pieces stand for its houses.
+     * and where the far picture has changed our own pieces stand for its houses. What lost an eighth is told so where {@code gone} says that the last has changed.
      */
-    static synchronized void blow(long square, Passed by, @Nullable Object engine, Executor reader) {
+    static synchronized void blow(long square, int number, Passed by, Passed gone, @Nullable Object engine, Executor reader) {
         Square s = HELD.get(square);
-        if (s == null || s.shown) return;
+        if (s == null || s.number != number || s.shown) return;
         s.blown = by;
-        show(s.first, by, engine, reader);
+        s.gone = gone;
+        show(s.first, by, gone, engine, reader);
     }
 
     /** All of the first picture is shown; the second, where there is one, stays. {@code engine}: Voxy's world; {@code reader}: may read it from the disk. */
-    static synchronized void blow(long square, @Nullable Object engine, Executor reader) {
+    static synchronized void blow(long square, int number, @Nullable Object engine, Executor reader) {
         Square s = HELD.get(square);
-        if (s == null) return;
+        if (s == null || s.number != number) return;
         if (s.whole == null) release(square, engine, reader);
         else if (!s.shown) {
             s.shown = true;
-            show(s.first, null, engine, reader);
+            show(s.first, null, null, engine, reader);
         }
     }
 
     /** Of the second picture, what the front has passed is shown, small sections before large ones. True: nothing is left of it. */
-    static synchronized boolean pass(long square, Passed by, @Nullable Object engine, Executor reader) {
+    static synchronized boolean pass(long square, int number, Passed by, @Nullable Object engine, Executor reader) {
         Square s = HELD.get(square);
-        if (s == null) return true;
+        if (s == null || s.number != number) return true;
         if (s.whole == null) return s.shown;
         if (!s.shown && s.blown == null) return false;
         s.front = by;
@@ -307,8 +325,8 @@ public final class VoxyHold {
             return true;
         }
         // where nothing broke the first picture was not shown yet
-        show(s.first, by, engine, reader);
-        show(s.whole, by, engine, reader);
+        show(s.first, by, by, engine, reader);
+        show(s.whole, by, by, engine, reader);
         return false;
     }
 
@@ -317,16 +335,16 @@ public final class VoxyHold {
         Square s = HELD.remove(square);
         any = !HELD.isEmpty();
         if (s == null) return;
-        show(s.first, null, engine, reader);
-        if (s.whole != null) show(s.whole, null, engine, reader);
+        show(s.first, null, null, engine, reader);
+        if (s.whole != null) show(s.whole, null, null, engine, reader);
     }
 
-    /** {@code by}: only what the front has passed; null: all. */
-    private static void show(Picture p, @Nullable Passed by, @Nullable Object engine, Executor reader) {
+    /** {@code by}: only the meshes of these sections, {@code told}: and the changed eighths of these; null: all. */
+    private static void show(Picture p, @Nullable Passed by, @Nullable Passed told, @Nullable Object engine, Executor reader) {
         if (calls == null || manager == null) return;
         Calls c = calls;
         Object to = manager;
-        LongArrayList told = new LongArrayList();
+        LongArrayList changed = new LongArrayList();
         try {
             for (var all = p.meshes.long2ObjectEntrySet().fastIterator(); all.hasNext(); ) {
                 var e = all.next();
@@ -343,19 +361,19 @@ public final class VoxyHold {
             }
             for (var all = p.children.iterator(); all.hasNext(); ) {
                 long at = all.nextLong();
-                if (by != null && !c.passed(at, by)) continue;
+                if (told != null && !c.passed(at, told)) continue;
                 all.remove();
-                told.add(at);
+                changed.add(at);
             }
         } catch (Throwable t) {
             throw HandleFailures.propagate(t);
         }
-        if (told.isEmpty() || engine == null) return;
+        if (changed.isEmpty() || engine == null) return;
         reader.execute(() -> {
             if (!VoxyCells.enter(engine)) return;
             SUBMITTING.set(true);
             try {
-                for (long at : told) children(c, to, engine, at);
+                for (long at : changed) children(c, to, engine, at);
             } finally {
                 SUBMITTING.set(false);
                 VoxyCells.leave(engine);

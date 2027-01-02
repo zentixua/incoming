@@ -49,7 +49,7 @@ paths:
 - **Past the world's far plane** pieces are drawn with Voxy's projection into its depth (`LodTarget`), before the entities. Check far away with ground behind the pieces, not sky or houses still standing.
 - **Voxy meshes the ruins in flight** (`VoxyHold`): given at the burst, a city's 11 000 chunks took all cores for twenty seconds. It gets the blocks early, the finished
   meshes of a held square (512 blocks) wait, and go to the card section by section, when the first house in a section is about to break (`FirstFalls`; as large as the coarsest Voxy may
-  draw there, `VoxyCells.coarsest`: a house gone before its pieces stand is the worst). From then on pieces stand for its houses, like Voxy's but not the same. A chunk that comes
+  draw there, `VoxyCells.coarsest`: a house gone before its pieces stand is the worst; a lost eighth, which takes all under it, with the last house). From then on pieces stand for its houses, like Voxy's but not the same. A chunk that comes
   after the burst takes the same way while it can (`kept`). A chunk still standing in the world keeps out of the far picture
   once its ruins were sent (`NuclearWorld.shownRuined`), or its scorched copy puts the house up again. A strike called off: `FarAhead.undo` sends the land as it stands.
   Known gap: Voxy saves the blocks at once, so a world left in the last seconds of a flight shows far ruins there until the strike lands.
