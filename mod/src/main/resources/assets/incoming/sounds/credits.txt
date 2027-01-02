@@ -1,102 +1,102 @@
 Incoming sounds are built from the recordings below (cut, mixed, filtered, resampled)
-plus synthesis. CC0 = public domain; CC BY = used with attribution, modified.
+plus synthesis. CC0 = public domain; CC BY = used with attribution.
 
-221Beimesche - "Glass Shattering and Falling" - CC0 1.0 - https://freesound.org/s/336425/ - https://creativecommons.org/publicdomain/zero/1.0/
-AlanCat - "RockFall1b.wav" - CC0 1.0 - https://freesound.org/s/381645/ - https://creativecommons.org/publicdomain/zero/1.0/
-AlanCat - "rockfall2a.wav" - CC0 1.0 - https://freesound.org/s/389303/ - https://creativecommons.org/publicdomain/zero/1.0/
-alienistcog - "merrimack-st-demolition.aif" - CC0 1.0 - https://freesound.org/s/125937/ - https://creativecommons.org/publicdomain/zero/1.0/
-Anthony Sweeney, U.S. Army - "Patriot Live Fire (563866)" - Public domain - https://commons.wikimedia.org/wiki/File:Patriot_Live_Fire_(563866).webm - https://commons.wikimedia.org/wiki/Template:PD-USGov
-bastipictures - "peal of thunder - distant" - CC0 1.0 - https://freesound.org/s/243782/ - https://creativecommons.org/publicdomain/zero/1.0/
-Bertsz - "Earthquake in cave" - CC0 1.0 - https://freesound.org/s/524307/ - https://creativecommons.org/publicdomain/zero/1.0/
-burning-mir - "terror ambience.mp3" - CC0 1.0 - https://freesound.org/s/155142/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "G09-18-Constant Jet Noise.wav" - CC0 1.0 - https://freesound.org/s/437910/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "G10-02-Constant Jet Noise.wav" - CC0 1.0 - https://freesound.org/s/437917/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "G26-27-Huge Storm Sequence.wav" - CC0 1.0 - https://freesound.org/s/438346/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "G32-10-Massive Electrical Discharges.wav" - CC0 1.0 - https://freesound.org/s/438494/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "G33-32-Distant Bomb Explosion.wav" - CC0 1.0 - https://freesound.org/s/438538/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "G43-14-25 Distant Explosions.wav" - CC0 1.0 - https://freesound.org/s/438693/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "G56-25-Low Wind.wav" - CC0 1.0 - https://freesound.org/s/438880/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "R01-04-Catapult Launch.wav" - CC0 1.0 - https://freesound.org/s/479922/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "R30-12-Large Gun Shells Fly By and Explode.wav" - CC0 1.0 - https://freesound.org/s/483296/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "R09-58-Large Fire with Debris.wav" - CC0 1.0 - https://freesound.org/s/483304/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "R30-09-Fires Burns Wood and Metal Crackling.wav" - CC0 1.0 - https://freesound.org/s/483323/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "R12-02-Large Explosions.wav" - CC0 1.0 - https://freesound.org/s/486018/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "S18-01 Incoming shells; explosions.wav" - CC0 1.0 - https://freesound.org/s/674897/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "S32-27 Titan missile launch; long.wav" - CC0 1.0 - https://freesound.org/s/675750/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "S31-05 Fire burning with rumble without crackle.wav" - CC0 1.0 - https://freesound.org/s/675764/ - https://creativecommons.org/publicdomain/zero/1.0/
-craigsmith - "S10-19 Falling wooden beam; big interior crash; house collapses; long.wav" - CC0 1.0 - https://freesound.org/s/675967/ - https://creativecommons.org/publicdomain/zero/1.0/
-csengeri - "Close lightning strike 2018 07 07" - CC0 1.0 - https://freesound.org/s/434359/ - https://creativecommons.org/publicdomain/zero/1.0/
-dobroide - "20110212_paraglider.02.wav" - CC BY 4.0 - https://freesound.org/s/114628/ - https://creativecommons.org/licenses/by/4.0/
-felix.blume - "Dynamite explosion in the mountain" - CC0 1.0 - https://freesound.org/s/251401/ - https://creativecommons.org/publicdomain/zero/1.0/
-felix.blume - "Big dynamite explosion in an open mine (Chile)" - CC0 1.0 - https://freesound.org/s/475780/ - https://creativecommons.org/publicdomain/zero/1.0/
-felix.blume - "Rocket Launch Rumble at Canaveral" - CC0 1.0 - https://freesound.org/s/613855/ - https://creativecommons.org/publicdomain/zero/1.0/
-FunWithSound - "Wind Whipping By.wav" - CC0 1.0 - https://freesound.org/s/361487/ - https://creativecommons.org/publicdomain/zero/1.0/
-gfrog - "Rocks falling over rocks, over a steep hill, like a cliff.flac" - CC0 1.0 - https://freesound.org/s/190505/ - https://creativecommons.org/publicdomain/zero/1.0/
-greyfeather - "building collapse / demolition" - CC0 1.0 - https://freesound.org/s/712918/ - https://creativecommons.org/publicdomain/zero/1.0/
-Halion - "Earth-01.wav" - CC0 1.0 - https://freesound.org/s/17785/ - https://creativecommons.org/publicdomain/zero/1.0/
-jensfelger - "Jacob's ladder.wav" - CC0 1.0 - https://freesound.org/s/367456/ - https://creativecommons.org/publicdomain/zero/1.0/
-jessepash - "Switch.Big.Power.wav" - CC0 1.0 - https://freesound.org/s/139970/ - https://creativecommons.org/publicdomain/zero/1.0/
-juskiddink - "Quarry blasting.wav" - CC BY 4.0 - https://freesound.org/s/82682/ - https://creativecommons.org/licenses/by/4.0/
-Kastenfrosch - "Stone Crumble 2" - CC0 1.0 - https://freesound.org/s/521956/ - https://creativecommons.org/publicdomain/zero/1.0/
-Kayla Christopher, U.S. Army - "JMTG-U Ukrainian BM-21 Rocket Launcher B-Roll" - Public domain - https://commons.wikimedia.org/wiki/File:JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv - https://commons.wikimedia.org/wiki/Template:PD-USGov
-Kinoton - "Dark Cave Drone" - CC0 1.0 - https://freesound.org/s/421826/ - https://creativecommons.org/publicdomain/zero/1.0/
-Kostrava - "distant explosions" - CC0 1.0 - https://freesound.org/s/320788/ - https://creativecommons.org/publicdomain/zero/1.0/
-KVV_Audio - "ALRMMisc_Air Raid Siren In Time Of War_KVV AUDIO_FREE" - CC0 1.0 - https://freesound.org/s/727588/ - https://creativecommons.org/publicdomain/zero/1.0/
-KVV_Audio - "RAIN_Heavy Rain Outdoor 01_KVV_FREE" - CC BY 4.0 - https://freesound.org/s/860133/ - https://creativecommons.org/licenses/by/4.0/
-kyles - "metal heavy dungeon prison door unlatch open close thud rattle and hatch open close slide squeak various ext perspective on offmic +bg hostel kitchen sounds2.wav" - CC0 1.0 - https://freesound.org/s/407323/ - https://creativecommons.org/publicdomain/zero/1.0/
-kyles - "switch big breaker metal click on, off" - CC0 1.0 - https://freesound.org/s/451933/ - https://creativecommons.org/publicdomain/zero/1.0/
-kyles - "neon tube smash explode shatter glass debris.flac" - CC0 1.0 - https://freesound.org/s/453499/ - https://creativecommons.org/publicdomain/zero/1.0/
-Les Blachut - "EarthquakeSFX.aif" - CC0 1.0 - https://freesound.org/s/523541/ - https://creativecommons.org/publicdomain/zero/1.0/
-Logicogonist - "landslide 1" - CC0 1.0 - https://freesound.org/s/810962/ - https://creativecommons.org/publicdomain/zero/1.0/
-LudwigMueller - "FXLM cups dishes shelf kitchen close rattling shaking tinkling earthquake dishes vari XY.wav" - CC0 1.0 - https://freesound.org/s/329555/ - https://creativecommons.org/publicdomain/zero/1.0/
-LukaCafuka - "Glass panel shattering" - CC0 1.0 - https://freesound.org/s/758207/ - https://creativecommons.org/publicdomain/zero/1.0/
-metrostock99 - "EARTHQUAKE OR DISTANT SPACE SHUTTLE RUMBLE.WAV" - CC0 1.0 - https://freesound.org/s/203281/ - https://creativecommons.org/publicdomain/zero/1.0/
-Mil.ru, Ministry of Defence of the Russian Federation - "S-400 firing at the Ashuluk Training Ground (2020-09-15)" - CC BY 4.0 - https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm - https://creativecommons.org/licenses/by/4.0/
-minian89 - "four_jet_engines.wav" - CC0 1.0 - https://freesound.org/s/152567/ - https://creativecommons.org/publicdomain/zero/1.0/
-musicace17 - "Huge Cinematic Explosion.wav" - CC0 1.0 - https://freesound.org/s/486551/ - https://creativecommons.org/publicdomain/zero/1.0/
-NenadSimic - "Muffled Distant Explosion" - CC0 1.0 - https://freesound.org/s/149966/ - https://creativecommons.org/publicdomain/zero/1.0/
-NeoSpica - "Soil Slide" - CC0 1.0 - https://freesound.org/s/426174/ - https://creativecommons.org/publicdomain/zero/1.0/
-nick121087 - "Cup shelf rattling" - CC0 1.0 - https://freesound.org/s/232244/ - https://creativecommons.org/publicdomain/zero/1.0/
-nicotep - "EDF_Electrical_substation" - CC0 1.0 - https://freesound.org/s/547900/ - https://creativecommons.org/publicdomain/zero/1.0/
-Nox_Sound - "Foley_Stones_Falls_Debris_Stereo_DR05.wav" - CC0 1.0 - https://freesound.org/s/550342/ - https://creativecommons.org/publicdomain/zero/1.0/
-OBXJohn - "Gym Lights Powering Up" - CC0 1.0 - https://freesound.org/s/262509/ - https://creativecommons.org/publicdomain/zero/1.0/
-Operational Command West (Armed Forces of Ukraine) - "Ukr bm-21 hrad firing" - CC BY 4.0 - https://commons.wikimedia.org/wiki/File:Ukr_bm-21_hrad_firing.webm - https://creativecommons.org/licenses/by/4.0/
-Profispiesser - "FX SaSc Glass Tiles Shatter Crash.wav" - CC0 1.0 - https://freesound.org/s/583065/ - https://creativecommons.org/publicdomain/zero/1.0/
-qubodup - "Jet Plane Wind Noise Loop of a KC-135 Stratotanker 1.flac" - CC0 1.0 - https://freesound.org/s/162417/ - https://creativecommons.org/publicdomain/zero/1.0/
-qubodup - "Rocket Launch.flac" - CC0 1.0 - https://freesound.org/s/182794/ - https://creativecommons.org/publicdomain/zero/1.0/
-qubodup - "Launching Anti-Tank Missiles.flac [US DoD]" - CC0 1.0 - https://freesound.org/s/184274/ - https://creativecommons.org/publicdomain/zero/1.0/
-qubodup - "Tank Shots" - CC0 1.0 - https://freesound.org/s/239135/ - https://creativecommons.org/publicdomain/zero/1.0/
-qubodup - "Huge Explosion" - CC0 1.0 - https://freesound.org/s/741174/ - https://creativecommons.org/publicdomain/zero/1.0/
-qubodup - "Quadcopter Drone Flyby" - CC0 1.0 - https://freesound.org/s/854352/ - https://creativecommons.org/publicdomain/zero/1.0/
-Romaner66 - "Air raid siren in Kyiv" - CC BY 4.0 - https://freesound.org/s/676589/ - https://creativecommons.org/licenses/by/4.0/
-rozhkovkirill - "UAV explosion in the city" - CC0 1.0 - https://freesound.org/s/811474/ - https://creativecommons.org/publicdomain/zero/1.0/
-Sadiquecat - "Stereo earthy shake noise" - CC0 1.0 - https://freesound.org/s/855092/ - https://creativecommons.org/publicdomain/zero/1.0/
-SamsterBirdies - "Heavy gusts of wind" - CC0 1.0 - https://freesound.org/s/565140/ - https://creativecommons.org/publicdomain/zero/1.0/
-SamuelGremaud - "FIRECRACKER" - CC0 1.0 - https://freesound.org/s/417524/ - https://creativecommons.org/publicdomain/zero/1.0/
-Sanderboah - "Geiger counter (dry)" - CC0 1.0 - https://freesound.org/s/674113/ - https://creativecommons.org/publicdomain/zero/1.0/
-Sclolex - "highvoltagearc.wav" - CC0 1.0 - https://freesound.org/s/210878/ - https://creativecommons.org/publicdomain/zero/1.0/
-sidohzen - "Explosion with debris - authentic. 4kg TNT" - CC0 1.0 - https://freesound.org/s/165808/ - https://creativecommons.org/publicdomain/zero/1.0/
-skowix - "house on fire" - CC BY 4.0 - https://freesound.org/s/871765/ - https://creativecommons.org/licenses/by/4.0/
-SuperPhat - "huge explosion in distance.wav" - CC0 1.0 - https://freesound.org/s/417691/ - https://creativecommons.org/publicdomain/zero/1.0/
-TheLittleCrow - "Rocket Launch Boost and Burning (Version B)" - CC0 1.0 - https://freesound.org/s/774270/ - https://creativecommons.org/publicdomain/zero/1.0/
-tim.kahn - "EXPLReal_Centennial Mills Watertower Demolition" - CC BY 4.0 - https://freesound.org/s/866989/ - https://creativecommons.org/licenses/by/4.0/
-Trancox - "PiedraDesmoronandose.wav" - CC0 1.0 - https://freesound.org/s/391919/ - https://creativecommons.org/publicdomain/zero/1.0/
-TRP - "Fridge hum whirl stops loud clunk bang" - CC0 1.0 - https://freesound.org/s/573936/ - https://creativecommons.org/publicdomain/zero/1.0/
-TRP - "Badlands, small rocks, dropping tumbling down hill, ALBERTA, 100315.mp3" - CC0 1.0 - https://freesound.org/s/575449/ - https://creativecommons.org/publicdomain/zero/1.0/
-TRP - "120807 Wind, window rattles, little gusts, distant siren, Aarhus.wav" - CC0 1.0 - https://freesound.org/s/616614/ - https://creativecommons.org/publicdomain/zero/1.0/
-TRP - "230405 Thunder DRY rolling distant low rumbles, roof, EM272s, Toronto 7am" - CC0 1.0 - https://freesound.org/s/717845/ - https://creativecommons.org/publicdomain/zero/1.0/
-uagadugu - "Cracking Earthquake (cracking soil, cracking stone)" - CC0 1.0 - https://freesound.org/s/222521/ - https://creativecommons.org/publicdomain/zero/1.0/
-WaveAdventurer - "blast Mining.wav" - CC0 1.0 - https://freesound.org/s/127943/ - https://creativecommons.org/publicdomain/zero/1.0/
-yfjesse - "Rocket / Spaceship" - CC0 1.0 - https://freesound.org/s/579871/ - https://creativecommons.org/publicdomain/zero/1.0/
-YleArkisto - "Tulipalo, talo palaa / Big fire, a house burning, flames humming and crackling" - CC BY 4.0 - https://freesound.org/s/257371/ - https://creativecommons.org/licenses/by/4.0/
-Yoyodaman234 - "Thunder2" - CC0 1.0 - https://freesound.org/s/267551/ - https://creativecommons.org/publicdomain/zero/1.0/
-Zagge28 - "Incoming mortar 4" - CC0 1.0 - https://freesound.org/s/241837/ - https://creativecommons.org/publicdomain/zero/1.0/
-Zagge28 - "Incoming mortar 3" - CC0 1.0 - https://freesound.org/s/241838/ - https://creativecommons.org/publicdomain/zero/1.0/
-Zagge28 - "Incoming mortar 2" - CC0 1.0 - https://freesound.org/s/241839/ - https://creativecommons.org/publicdomain/zero/1.0/
-Zagge28 - "Incoming mortar 1" - CC0 1.0 - https://freesound.org/s/241840/ - https://creativecommons.org/publicdomain/zero/1.0/
-Zerono1 - "explosion detonation.mp3" - CC0 1.0 - https://freesound.org/s/568140/ - https://creativecommons.org/publicdomain/zero/1.0/
+221Beimesche - https://freesound.org/s/336425/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+AlanCat - https://freesound.org/s/381645/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+AlanCat - https://freesound.org/s/389303/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+alienistcog - https://freesound.org/s/125937/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Anthony Sweeney, U.S. Army - https://commons.wikimedia.org/wiki/File:Patriot_Live_Fire_(563866).webm - Public domain - https://commons.wikimedia.org/wiki/Template:PD-USGov - modified
+bastipictures - https://freesound.org/s/243782/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Bertsz - https://freesound.org/s/524307/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+burning-mir - https://freesound.org/s/155142/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Christian Morton, U.S. Army - https://www.dvidshub.net/video/902897 - Public domain - https://commons.wikimedia.org/wiki/Template:PD-USGov - modified
+craigsmith - https://freesound.org/s/437910/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/437917/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/438346/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/438494/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/438538/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/438693/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/438880/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/479922/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/483296/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/483304/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/483323/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/486018/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/674897/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/675750/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/675764/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+craigsmith - https://freesound.org/s/675967/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+csengeri - https://freesound.org/s/434359/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+dobroide - https://freesound.org/s/114628/ - CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/ - modified
+felix.blume - https://freesound.org/s/251401/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+felix.blume - https://freesound.org/s/475780/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+felix.blume - https://freesound.org/s/613855/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+FunWithSound - https://freesound.org/s/361487/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+gfrog - https://freesound.org/s/190505/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+greyfeather - https://freesound.org/s/712918/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Halion - https://freesound.org/s/17785/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+jensfelger - https://freesound.org/s/367456/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+jessepash - https://freesound.org/s/139970/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+juskiddink - https://freesound.org/s/82682/ - CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/ - modified
+Kastenfrosch - https://freesound.org/s/521956/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Kayla Christopher, U.S. Army - https://commons.wikimedia.org/wiki/File:JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv - Public domain - https://commons.wikimedia.org/wiki/Template:PD-USGov - modified
+Kinoton - https://freesound.org/s/421826/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Kostrava - https://freesound.org/s/320788/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+KVV_Audio - https://freesound.org/s/727588/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+KVV_Audio - https://freesound.org/s/860133/ - CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/ - modified
+kyles - https://freesound.org/s/407323/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+kyles - https://freesound.org/s/451933/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+kyles - https://freesound.org/s/453499/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Les Blachut - https://freesound.org/s/523541/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Logicogonist - https://freesound.org/s/810962/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+LudwigMueller - https://freesound.org/s/329555/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+LukaCafuka - https://freesound.org/s/758207/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+metrostock99 - https://freesound.org/s/203281/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+minian89 - https://freesound.org/s/152567/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+musicace17 - https://freesound.org/s/486551/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+NenadSimic - https://freesound.org/s/149966/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+NeoSpica - https://freesound.org/s/426174/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Nicholas Chopp, U.S. Army - https://www.dvidshub.net/video/847363 - Public domain - https://commons.wikimedia.org/wiki/Template:PD-USGov - modified
+nick121087 - https://freesound.org/s/232244/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+nicotep - https://freesound.org/s/547900/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Nox_Sound - https://freesound.org/s/550342/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+OBXJohn - https://freesound.org/s/262509/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Profispiesser - https://freesound.org/s/583065/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+qubodup - https://freesound.org/s/162417/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+qubodup - https://freesound.org/s/182794/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+qubodup - https://freesound.org/s/184274/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+qubodup - https://freesound.org/s/239135/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+qubodup - https://freesound.org/s/741174/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+qubodup - https://freesound.org/s/854352/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Romaner66 - https://freesound.org/s/676589/ - CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/ - modified
+rozhkovkirill - https://freesound.org/s/811474/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Sadiquecat - https://freesound.org/s/855092/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+SamsterBirdies - https://freesound.org/s/565140/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+SamuelGremaud - https://freesound.org/s/417524/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Sanderboah - https://freesound.org/s/674113/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Sclolex - https://freesound.org/s/210878/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+sidohzen - https://freesound.org/s/165808/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+skowix - https://freesound.org/s/871765/ - CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/ - modified
+SuperPhat - https://freesound.org/s/417691/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+TheLittleCrow - https://freesound.org/s/774270/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+tim.kahn - https://freesound.org/s/866989/ - CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/ - modified
+Trancox - https://freesound.org/s/391919/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+TRP - https://freesound.org/s/573936/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+TRP - https://freesound.org/s/575449/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+TRP - https://freesound.org/s/616614/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+TRP - https://freesound.org/s/717845/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+uagadugu - https://freesound.org/s/222521/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+WaveAdventurer - https://freesound.org/s/127943/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+yfjesse - https://freesound.org/s/579871/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+YleArkisto - https://freesound.org/s/257371/ - CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/ - modified
+Yoyodaman234 - https://freesound.org/s/267551/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Zagge28 - https://freesound.org/s/241837/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Zagge28 - https://freesound.org/s/241838/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Zagge28 - https://freesound.org/s/241839/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Zagge28 - https://freesound.org/s/241840/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
+Zerono1 - https://freesound.org/s/568140/ - CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/ - modified
 
-Which files are made of which recordings (by their numbers and names above), group by group as tools/build_sounds.py builds them:
+Which files are made of which recordings (by the number in the link above, or by the link itself), group by group as tools/build_sounds.py builds them:
 drone: incoming/sounds/drone_engine.ogg, incoming/sounds/drone_engine_far.ogg <- 114628
 shahed_238: incoming/sounds/shahed_238_engine.ogg, incoming/sounds/shahed_238_engine_far.ogg <- synthesis alone
 missile: incoming/sounds/missile_engine.ogg, incoming/sounds/missile_engine_rear.ogg, incoming/sounds/missile_dive.ogg, incoming/sounds/missile_engine_far.ogg, incoming/sounds/missile_whistle.ogg <- 162417, 437910, 437917
@@ -112,9 +112,9 @@ nuke: incoming/sounds/nuke_launch.ogg, incoming/sounds/nuke_boom_far_1.ogg, inco
 ringing: incoming/sounds/nuke_tinnitus.ogg <- synthesis alone
 after: incoming/sounds/nuke_fire_1.ogg, incoming/sounds/nuke_fire_2.ogg, incoming/sounds/nuke_collapse_1.ogg, incoming/sounds/nuke_collapse_2.ogg, incoming/sounds/nuke_collapse_3.ogg <- 257371, 871765
 misc: incoming/sounds/designator_lock.ogg, incoming/sounds/silent.ogg <- synthesis alone
-sam: incoming/sounds/sam_launch_1.ogg, incoming/sounds/sam_launch_2.ogg, incoming/sounds/sam_launch_3.ogg, incoming/sounds/sam_launch_4.ogg, incoming/sounds/sam_launch_5.ogg, incoming/sounds/sam_engine.ogg <- "Patriot Live Fire (563866)", "S-400 firing at the Ashuluk Training Ground (2020-09-15)"
+sam: incoming/sounds/sam_launch_1.ogg, incoming/sounds/sam_launch_2.ogg, incoming/sounds/sam_launch_3.ogg, incoming/sounds/sam_launch_4.ogg, incoming/sounds/sam_launch_5.ogg, incoming/sounds/sam_engine.ogg <- https://commons.wikimedia.org/wiki/File:Patriot_Live_Fire_(563866).webm, https://www.dvidshub.net/video/902897, https://www.dvidshub.net/video/847363
 landing: incoming/sounds/debris_land_1.ogg, incoming/sounds/debris_land_2.ogg, incoming/sounds/debris_land_3.ogg, incoming/sounds/debris_land_4.ogg, incoming/sounds/debris_land_5.ogg, incoming/sounds/debris_land_metal_1.ogg, incoming/sounds/debris_land_metal_2.ogg, incoming/sounds/debris_land_metal_3.ogg <- 381645, 389303, 407323
-rocket: incoming/sounds/rocket_launch_1.ogg, incoming/sounds/rocket_launch_2.ogg, incoming/sounds/rocket_launch_3.ogg, incoming/sounds/rocket_launch_4.ogg, incoming/sounds/rocket_incoming.ogg <- 241837, 241838, 241839, 241840, 674897, "Ukr bm-21 hrad firing", "JMTG-U Ukrainian BM-21 Rocket Launcher B-Roll"
+rocket: incoming/sounds/rocket_launch_1.ogg, incoming/sounds/rocket_launch_2.ogg, incoming/sounds/rocket_launch_3.ogg, incoming/sounds/rocket_launch_4.ogg, incoming/sounds/rocket_incoming.ogg <- 241837, 241838, 241839, 241840, 674897, https://commons.wikimedia.org/wiki/File:JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv
 loiter: incoming/sounds/loiter_engine.ogg, incoming/sounds/loiter_engine_far.ogg, incoming/sounds/loiter_dive.ogg, incoming/sounds/loiter_launch_1.ogg, incoming/sounds/loiter_launch_2.ogg, incoming/sounds/loiter_launch_3.ogg <- 162417, 479922, 854352
 grid: incoming/sounds/grid_fail_1.ogg, incoming/sounds/grid_fail_2.ogg, incoming/sounds/grid_fail_3.ogg, incoming/sounds/grid_spark_1.ogg, incoming/sounds/grid_spark_2.ogg, incoming/sounds/grid_spark_3.ogg, incoming/sounds/grid_spark_4.ogg, incoming/sounds/grid_hum_1.ogg, incoming/sounds/grid_hum_2.ogg, incoming/sounds/grid_power_down_1.ogg, incoming/sounds/grid_power_down_2.ogg, incoming/sounds/grid_power_up_1.ogg, incoming/sounds/grid_power_up_2.ogg <- 139970, 210878, 262509, 367456, 434359, 438494, 451933, 547900, 573936
 sonic: incoming/sounds/sonic_crack.ogg, incoming/sounds/sonic_boom.ogg <- synthesis alone
