@@ -306,7 +306,9 @@ public final class SuddenFarGameTests {
                 FarPicture.overwritten(came.player, chunk);
                 since[0] = now;
                 stage[0] = 3;
-            } else if (stage[0] == 3) {
+            }
+            // in the same tick too: a copy of the chunk as it stands goes at once
+            if (stage[0] == 3) {
                 LevelChunkSection copy = FarPicture.waiting(came.player, chunk, GROUND + 2 >> 4);
                 h.assertTrue(copy != null || now < since[0] + 100, "nothing was sent in place of what was overwritten");
                 if (copy == null) return;
