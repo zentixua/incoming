@@ -266,6 +266,7 @@ public final class Blasts {
         bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background("blast", () -> {
             Blast.warm();
             if (Bursts.on && ModList.get().isLoaded("sable")) Aboard.warm();
+            if (Bursts.on) Stream.warm(System.nanoTime() + WARM / 8);
             if (Bursts.on) Ruin.warm(System.nanoTime() + WARM);
             return null;
         }));
@@ -506,7 +507,7 @@ public final class Blasts {
             // in the ground, however deep; what a wall loses is no crater
             Direction into = w.order == null ? null : w.order.what.into();
             seen = seen.of(blast.out, w.breaks && blast.contact.size > 0 ? into == null ? Blast.dug(blast.out, seen.high()) : into == Direction.DOWN ? 1 : 0 : 0, seen.water() > 0 ? 1 : blast.wave.away());
-            if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, w.order == null ? seen : seen.stays(w.order.what.stays()), false);
+            if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, seen, false);
             heat(level, at, seen, w.cause);
         }
         // nobody else knows of it, so it is shown whoever shows the charge itself

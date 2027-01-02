@@ -28,9 +28,8 @@ public final class Openings {
      * @param face   0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z: out by it
      * @param kg     of gas; below 0: in
      * @param joules its heat over the open air's
-     * @param soot   kg; {@code dust} kg
      */
-    public record Face(int x, int y, int z, int face, double kg, double joules, double soot, double dust) {}
+    public record Face(int x, int y, int z, int face, double kg, double joules) {}
 
     /** An opening and its number, for {@link Vents#now}. */
     public record One(int key, Vent vent) {}
@@ -48,11 +47,9 @@ public final class Openings {
     public List<One> tick(List<Face> faces, double seconds) {
         Map<Place, double[]> by = new HashMap<>();
         for (Face f : faces) {
-            double[] s = by.computeIfAbsent(new Place(f.x, f.y, f.z, f.face), k -> new double[4]);
+            double[] s = by.computeIfAbsent(new Place(f.x, f.y, f.z, f.face), k -> new double[2]);
             s[0] += f.kg;
             s[1] += f.joules;
-            s[2] += f.soot;
-            s[3] += f.dust;
         }
         List<List<Place>> holes = holes(by);
         // the widest first: where two have become one it is the wider one that goes on
@@ -104,7 +101,7 @@ public final class Openings {
     }
 
     private static Vent vent(List<Place> hole, Map<Place, double[]> by, double seconds) {
-        double kg = 0, joules = 0, soot = 0, dust = 0, x = 0, y = 0, z = 0, all = 0;
+        double kg = 0, joules = 0, x = 0, y = 0, z = 0, all = 0;
         IntArrayList runs = new IntArrayList();
         Set<Place> has = new HashSet<>(hole);
         int face = hole.getFirst().face, axis = face / 2;
@@ -114,8 +111,6 @@ public final class Openings {
             double w = Math.abs(s[0]) + 1e-9;
             kg += s[0];
             joules += s[1];
-            soot += s[2];
-            dust += s[3];
             x += w * (p.x + .5 + .5 * way[0]);
             y += w * (p.y + .5 + .5 * way[1]);
             z += w * (p.z + .5 + .5 * way[2]);
@@ -132,6 +127,6 @@ public final class Openings {
         runs.sort(null);
         double wide = runs.getInt(runs.size() / 2), area = hole.size(), much = Math.abs(kg), kelvin = kg > 0 ? Math.max(200, T0 + joules / (much * CP)) : T0;
         double dense = 101_325 / (287 * kelvin), speed = much / seconds / (dense * area * EDGE);
-        return new Vent(new Vec3(x / all, y / all, z / all), new Vec3(way[0], way[1], way[2]), area, wide, kg / seconds, speed, kelvin, kg > 0 ? soot / much : 0, kg > 0 ? dust / much : 0);
+        return new Vent(new Vec3(x / all, y / all, z / all), new Vec3(way[0], way[1], way[2]), area, wide, kg / seconds, speed, kelvin);
     }
 }

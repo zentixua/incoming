@@ -109,6 +109,8 @@ final class LevelLaws implements Keeper {
     private Set<Long> owed = Set.of();
     /** At rest: land where what was laid lies loose yet. What changes there is told when something begins, or when the world is saved. */
     private Set<Long> rubble = Set.of();
+    /** Chunks that were brought forward as they were read. */
+    private final Set<Long> forward = ConcurrentHashMap.newKeySet();
     /** Chunks that came from a save nobody here knows. */
     private final Set<Long> strange = ConcurrentHashMap.newKeySet();
     /** Land that was found changed since the world was opened. */
@@ -131,7 +133,7 @@ final class LevelLaws implements Keeper {
     /** Changes told. */
     long told;
 
-    enum Took { LAND, CHANGES, CLAIMS, TICK, SAVING, RECORD }
+    enum Took { LAND, CHANGES, CLAIMS, WRITE, TICK, FLIES, SAVING, RECORD }
 
     private void took(Took what, long since) {
         took[what.ordinal()] += System.nanoTime() - since;
@@ -288,9 +290,9 @@ final class LevelLaws implements Keeper {
         // what was brought forward is newer than its save
         if (journal.unsaved.concerns(n)) c.setUnsaved(true);
         loaded.add(c.getPos().toLong());
+        if (forward.remove(n)) Posts.asTheyStand(level, c);
         // one the game has just made has no save
         onDisk.putIfAbsent(n, 0L);
-        if (!goes && pays(c.getPos())) begins();
         if (goes && present.add(n)) present(n);
         if (strange.remove(n)) meets(c, n);
         voice.came(n);
@@ -300,12 +302,6 @@ final class LevelLaws implements Keeper {
         List<Long> all = new ArrayList<>(loaded.size());
         for (long n : loaded) all.add(At.chunk(ChunkPos.getX(n), ChunkPos.getZ(n)));
         return all;
-    }
-
-    /** With this chunk there, something owed near it can be written. */
-    private boolean pays(ChunkPos at) {
-        if (!owed.isEmpty()) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (owed.contains(At.chunk(at.x + x, at.z + z)) && hand.near(At.chunk(at.x + x, at.z + z))) return true;
-        return false;
     }
 
     void unloaded(LevelChunk c) {
@@ -401,6 +397,7 @@ final class LevelLaws implements Keeper {
         if (journal.unsaved.strange(n, Stamp.of(saved))) strange.add(n);
         Unsaved.Forward f = journal.unsaved.forward(n, Stamp.of(saved));
         if (f == null) return saved;
+        if (f.whole() != null || !f.ops().isEmpty()) forward.add(n);
         List<Put> puts = new ArrayList<>();
         for (Unsaved.Op o : f.ops()) puts.add(new Put(At.x(o.at()), At.y(o.at()), At.z(o.at()), o.value().code(), Hand.tag(o.value().holds())));
         return Forward.of(saved, names, f.whole() == null ? null : Whole.read(f.whole().bytes()), puts);
@@ -423,8 +420,10 @@ final class LevelLaws implements Keeper {
 
     /** What is due, for as long as there is time. */
     void write(BooleanSupplier time) {
+        long began = System.nanoTime();
         Writer.write(journal, hand, time);
         hand.wake();
+        took(Took.WRITE, began);
     }
 
     /** The tick is over. */
@@ -443,6 +442,8 @@ final class LevelLaws implements Keeper {
             lately.clear();
             latelyWas.clear();
         }
+        // asked again and again, and not as land comes: when the game says that it does, it is not to be had yet, and nobody would ever ask about the last one that was missing
+        if (!goes && ticks % 10 == 0 && owed.stream().anyMatch(hand::near)) begins();
         if (!goes) {
             if (ticks - rest == ASLEEP) journal.hear(new Line.Sleeps());
             // what was built beside rubble stood there from this tick on, whoever takes it away later
@@ -457,7 +458,9 @@ final class LevelLaws implements Keeper {
         journal.tick();
         kick();
         took(Took.TICK, began);
+        began = System.nanoTime();
         flies();
+        took(Took.FLIES, began);
         rests();
     }
 
@@ -646,10 +649,15 @@ final class LevelLaws implements Keeper {
         return things ? this.things.mark(chunk) : onDisk.getOrDefault(chunk, 0L);
     }
 
+    /** For tests and the log: what that land waits for. */
+    String waits(long n) {
+        return At.cx(n) + " " + At.cz(n) + (there(n) ? " there" : " gone") + (hand.near(n) ? " near" : "") + (things.ready(n) ? " ready" : "") + (last.contains(n) ? " last" : "") + " disk " + mark(n, false) + "/" + mark(n, true) + " way " + onWay.get(n) + ": " + journal.unsaved.of(n);
+    }
+
     /** For the measurement: how much is kept of everything that could grow. */
     String holds() {
         return "unsaved=" + journal.unsaved.chunks().size() + " disk=" + onDisk.size() + "/" + things.copies() + " way=" + onWay.size() + " flown=" + flown.size() + " deeds=" + deeds.size() + " owed=" + engine.owed().size() + " rubble=" + rubble.size()
-                + " record=" + journal.recorded + " logged=" + journal.logged;
+                + " behind=" + engine.behind() + " steps=" + engine.steps + " record=" + journal.recorded + " logged=" + journal.logged;
     }
 
     /** The server has saved and closed its worlds: all that runs is kept whole and goes on at the next start. */

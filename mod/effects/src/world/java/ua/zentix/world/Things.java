@@ -48,7 +48,7 @@ final class Things implements Lies, Keeper {
             Stamp.as(things, stamp);
         } else if (of.goes() || concerns(at)) {
             // until this one is written the older one is there, and a cut may leave it so
-            if (told.add(n)) of.journal.saving(n, onDisk.getOrDefault(n, 0L), true);
+            if (told.add(n) || !of.journal.unsaved.lies(n)) of.journal.saving(n, onDisk.getOrDefault(n, 0L), true);
             stamp = Stamp.mark(things);
             of.journal.saving(n, stamp, true);
         } else {
@@ -95,9 +95,11 @@ final class Things implements Lies, Keeper {
     boolean ready(long chunk) {
         ServerLevel level = of.level;
         if (again.containsKey(chunk) || !level.areEntitiesLoaded(ChunkPos.asLong(At.cx(chunk), At.cz(chunk)))) return false;
-        if (told.contains(chunk)) return true;
+        // told, and not forgotten since
+        if (told.contains(chunk) && of.journal.unsaved.lies(chunk)) return true;
         of.journal.saving(chunk, onDisk.getOrDefault(chunk, 0L), true);
-        return told.add(chunk);
+        told.add(chunk);
+        return true;
     }
 
     /** Nothing goes on: what the engine was told of it may be let go. */

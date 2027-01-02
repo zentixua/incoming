@@ -12,7 +12,7 @@ class OpeningsTest {
     private final Openings all = new Openings();
 
     private static Face out(int x, int y, double kg) {
-        return new Face(x, y, 0, 5, kg, kg * 1005 * 300, kg * .01, 0);
+        return new Face(x, y, 0, 5, kg, kg * 1005 * 300);
     }
 
     private static List<Face> hole(int x0, int y0, int w, int h) {
@@ -35,7 +35,6 @@ class OpeningsTest {
         assertEquals(1.5, gate.at().x, 1e-6);
         assertEquals(0, gate.at().z, 1e-6, "on the face, not in the block");
         assertEquals(-1, gate.way().z);
-        assertEquals(.01, gate.soot(), 1e-9);
         // what it lets by by its law is what was said
         assertEquals(gate.kg(), gate.density() * gate.speed() * gate.area() * .7, 1e-6);
     }
@@ -60,7 +59,6 @@ class OpeningsTest {
         List<One> o = all.tick(List.of(out(0, 0, -1), out(0, 1, 1)), .05);
         assertEquals(2, o.size());
         for (One one : o) assertEquals(one.vent().at().y > 1 ? 20 : -20, one.vent().kg(), 1e-9);
-        assertEquals(0, o.stream().filter(x -> x.vent().kg() < 0).findFirst().orElseThrow().vent().soot());
     }
 
     @Test

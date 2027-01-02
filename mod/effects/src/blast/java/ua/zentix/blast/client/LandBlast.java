@@ -71,13 +71,8 @@ public final class LandBlast {
      * @param open   how far the ground lies open round it, m, to the walls of the bowl it stands in
      * @param few    soil in one stream a class of speed, the same in sum: for what is far or one of many
      * @param round  the kinds of ground its wave may pass over
-     * @param stays  share of its gas, and of what the gas takes along, that is given here; the rest is told of by the openings it leaves through
      */
-    public record Place(Soil soil, double high, double hole, double volume, double open, boolean few, Map<Dust, Scene.Lies> round, double stays) {
-        public Place(Soil soil, double high, double hole, double volume, double open, boolean few, Map<Dust, Scene.Lies> round) {
-            this(soil, high, hole, volume, open, few, round, 1);
-        }
-    }
+    public record Place(Soil soil, double high, double hole, double volume, double open, boolean few, Map<Dust, Scene.Lies> round) {}
 
     /** The event's point is the charge. */
     public static MatterSource of(Shot c, Place at, long seed) {
@@ -89,7 +84,6 @@ public final class LandBlast {
         // detonations, 0.13 to 0.20 kg of PM10 a kilogram of TNT (Aurell and others 2011); here 0.17
         products(out, c, high, small(g, kg, WITH_GAS).plus(small(g, kg, COLUMN * SLOWEST * (1 - AFTER_DUST))), g.dust(), seed);
         fuel(out, c, high, g.dust(), seed + 1);
-        if (at.stays < 1) out.replaceAll(e -> new Emitter(e.total().times(at.stays), e.keys(), e.dust(), e.uneven(), e.seed()));
         if (kg > 0) {
             after(out, at.hole, small(g, kg, COLUMN * SLOWEST * AFTER_DUST), g.dust(), -high, at.few, seed + 4);
             thrown(out, g, kg, at.hole, -high, STEEP, at.few, true, seed);
