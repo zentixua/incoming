@@ -832,11 +832,11 @@ final class Stand {
             for (int i = 0; i < n; i++) {
                 if (!here[i] || slight[i] || earth[i] || solidAt(cell[i] - o)) continue;
                 int l = strip(cell[i], o);
-                // a lone post is a strip both ways
+                // a lone post is a strip both ways, and goes on as either above and below
                 if (l == 0 || l == 1 && axis == 1) continue;
                 long load = 0, found = 0;
                 double bears = 0;
-                for (int k = 0; k < l; k++) { int q = there(cell[i] + k * o); load += now[q]; found += bore[q]; bears += cm[q] * 10. * crush[q] * slender(q, o); }
+                for (int k = 0; k < l; k++) { int q = there(cell[i] + k * o); load += now[q]; found += bore[q]; bears += cm[q] * 10. * crush[q] * (l == 1 ? Math.min(slender(q, 1), slender(q, dz)) : slender(q, o)); }
                 if (load > MARGIN * found && load * G * (load > WORSE * found ? 2 : 1) > bears) for (int k = 0; k < l; k++) go[c++] = there(cell[i] + k * o);
             }
         }
