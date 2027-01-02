@@ -57,7 +57,7 @@ As section 12 of `foundation.md` has it, with two additions: the push must be sa
 | # | Step | Passes when |
 |---|---|---|
 | 1 | `laws-lead`: the foot of light houses, brick of two storeys, the front between walls | M3 10 of 11, M4 within 1.5 times |
-| 2 | Long pushes behind the seam in `mod/laws`: rooms that fill, one wall loop for gas and wave. **In:** [long-push.md](long-push.md) | a short push gives TNT's blocks: yes; M5: no, nine storeys take longer |
+| 2 | Long pushes behind the seam in `mod/laws`: rooms that fill, one wall loop for gas and wave. **In:** [its trial](../build-push/RESULT.md) | a short push gives TNT's blocks: yes; M5: no, nine storeys take 0.5 s and more |
 | 3 | The nuke gives its curve and hears "broken"; only houses within 64 m of a player, the rest today's | ≤ 1 s behind in the game; no seam to be seen between the two |
 | 4 | The writer by whole chunks in the wave's order | all in view ≤ 1 s at 90 s of warning, ticks within budget |
 | 5 | The whole city, said ahead in flight; land not in memory as debts | exam T12 |

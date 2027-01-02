@@ -10,14 +10,15 @@ final class Far {
     OneFront.Wave w=new OneFront.Wave(){public double peak(double r){return c.peak(r);} public double impulse(double r){return c.push(r);}};
     int reach=(int)Math.ceil(Math.hypot(Math.hypot(Math.max(Math.abs(ox),Math.abs(ox-h.wide()+1)),Math.max(Math.abs(oz),Math.abs(oz-h.deep()+1))),Math.max(oy,Math.abs(oy-h.high()))))+3;
     return Doors.TheFront.run(land,ox,oy,oz,c,reach); }
-  static List<Blown.Gone> wash(Houses.Kind h, int ox,int oy,int oz, Front.Curve c, double fine) { var f=field(h,ox,oy,oz,c);
+  static List<Blown.Gone> wash(Houses.Kind h, int ox,int oy,int oz, Front.Curve c, double fine) { long a0=System.nanoTime(); var f=field(h,ox,oy,oz,c); long a1=System.nanoTime(); front=(a1-a0)/1e6;
     Stand s=new Stand(h.town(),h.at()[0].clone(),h.at()[1].clone(),h.at()[2].clone());
-    long t0=System.nanoTime();
+    long t0=System.nanoTime(); rest=(t0-a1)/1e6;
     Blown b=new Blown(h.town(),s,new Wash(new int[]{ox,oy,oz},c,(i,k)->f.brings(h.at()[0][i],h.at()[1][i],h.at()[2][i],k)),fine,true);
     long t1=System.nanoTime(); walls=(t1-t0)/1e6;
     var l=b.answer(); ms=(System.nanoTime()-t0)/1e6; last=b; return l;
   }
-  static double walls;
+  /** ms: the front's field from a charge 100 blocks off, the building's state at rest, the loop */
+  static double front, rest, walls;
   static String say(Houses.Kind h, List<Blown.Gone> l){ int f=0,p=0,roof=0; for(var g:l){ if(g.fell())f++; if(h.town().at(g.x(),g.y(),g.z()).form()==Stuff.Form.PANE)p++; if(g.y()==h.high()-1)roof++; } return String.format(Locale.ROOT,"lost %4d (panes %d roof %d fell %d) end %.3f, loop %.0f ms all %.0f",l.size(),p,roof,f,last==null?0:last.end-(0),walls,ms); }
   public static void main(String[] a) {
     for (int i : new int[]{3,5,7,9}) for (double[] q : new double[][]{{100,45},{500,75},{500,52}}) { var h=Houses.kinds()[i]; int d=(int)q[1]; double kg=1.8*q[0]; String s=String.format("%-8s %4.0f kg %2d m",h.name(),q[0],d);
