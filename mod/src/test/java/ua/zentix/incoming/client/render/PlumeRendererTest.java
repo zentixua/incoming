@@ -29,7 +29,7 @@ class PlumeRendererTest {
         // look - across the screen (left × up), like a camera
         Vector3f view = new Vector3f(left).cross(up).normalize();
         double[] sum = {0};
-        PlumeRenderer.layout(f, 0, cam, left, up, (layer, piece, a, b, c, d) -> {
+        PlumeRenderer.layout(f, 0, cam, (layer, piece, a, b, c, d) -> {
             // quadrangle (for pieces of shell - trapezoid): two halves diagonally
             Vector3f ab = new Vector3f(b).sub(a), ac = new Vector3f(c).sub(a), ad = new Vector3f(d).sub(a);
             double projected = 0.5 * (Math.abs(new Vector3f(ab).cross(ac).dot(view)) + Math.abs(new Vector3f(ac).cross(ad).dot(view)));
@@ -60,6 +60,8 @@ class PlumeRendererTest {
                 // on the side: camera on +X, screen - z and y
                 double side = area(f, new Vector3f(50, 0, (float) (-f.length() / 2)), new Vector3f(0, 0, 1), new Vector3f(0, 1, 0));
                 assertTrue(side >= 0.9 * f.area(), w + ": side " + side + " m² with jet " + f.area());
+                // and no more: a circle turned to the camera stood at the nozzle as a white ball twice as wide as the jet
+                assertTrue(side <= 1.05 * f.area(), w + ": side " + side + " m², the jet is only " + f.area());
             }
             }
         }
