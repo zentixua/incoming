@@ -564,7 +564,7 @@ public final class GuestBlocksGameTests {
 
         void off(ServerLevel level, BlockPos at, double kg) {
             var cause = StrikeWiring.cause(StrikeRules.ALL, null, ModEntities.CRUISE_MISSILE.get());
-            if (this == CORE) WorldLaws.burst(level, at, "tnt", kg, cause, 1);
+            if (this == CORE) ClaimModsGameTests.burst(level, at, kg, cause);
             else {
                 coming++;
                 Detonation.of(Vec3.atCenterOf(at), kg, cause).go(level, a -> {
@@ -725,7 +725,7 @@ public final class GuestBlocksGameTests {
             at.add(p);
             level.setBlock(p, row.get(i).defaultBlockState(), 2);
         }
-        WorldLaws.burst(level, h.absolutePos(c), "tnt", 150, StrikeWiring.cause(StrikeRules.ALL, null, ModEntities.CRUISE_MISSILE.get()), 1);
+        ClaimModsGameTests.burst(level, h.absolutePos(c), 150, StrikeWiring.cause(StrikeRules.ALL, null, ModEntities.CRUISE_MISSILE.get()));
         h.startSequence().thenIdle(5).thenWaitUntil(() -> {
             StrikeGameTests.pause();
             h.assertFalse(WorldLaws.goes(level), "the engine is at work");
