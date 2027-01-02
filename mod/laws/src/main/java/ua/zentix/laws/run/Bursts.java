@@ -4,6 +4,7 @@ import ua.zentix.destruction.law.Stuff;
 import ua.zentix.laws.core.*;
 import ua.zentix.laws.run.Mails.*;
 import ua.zentix.laws.seam.Front;
+import ua.zentix.laws.seam.Struck;
 
 import java.util.*;
 
@@ -14,54 +15,113 @@ final class Bursts {
     private final Run by;
     Bursts(Step s, Run by) { this.s = s; this.by = by; }
 
-    void goesOff(Burst b) {
-        int x = At.x(b.at()), y = At.y(b.at()), z = At.z(b.at());
-        Front.Curve curve = by.curve(b);
-        int reach = by.reach(b) + 1;
-        Set<Long> chunks = new TreeSet<>();
-        for (int cx = x - reach >> 4; cx <= x + reach >> 4; cx++) for (int cz = z - reach >> 4; cz <= z + reach >> 4; cz++) chunks.add(At.chunk(cx, cz));
-        s.read(chunks);
-        List<List<Long>> buildings = new ArrayList<>();
-        Set<Long> seen = new HashSet<>();
-        int high = Integer.MIN_VALUE, low = Math.max(by.bottom, y - reach);
-        for (long c : chunks) {
-            View v = s.land(c);
-            high = Math.max(high, v.high << 4);
-            for (int q = Math.max(v.low, low >> 4); q < v.high && q <= y + reach >> 4; q++) if (!v.empty(q)) for (int i = 0; i < 4096; i++) {
-                int a = i & 15, e = i >> 4 & 15, h = (q << 4) + (i >> 8);
-                if (!by.built(v.at(a, h, e))) continue;
-                long at = At.of((At.cx(c) << 4) + a, h, (At.cz(c) << 4) + e);
-                if (!near(b, at, reach) || seen.contains(at)) continue;
-                if (s.loose(at)) buildings.add(List.of(at)); else { List<Long> l = by.together(s, List.of(at)); seen.addAll(l); buildings.add(l); }
-            }
+    /** One burst of this tick: what it may reach, and its front among what the guards keep. */
+    private final class One {
+        final Burst b;
+        final Front.Curve curve;
+        final int reach;
+        final Set<Long> chunks = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
+        final List<List<Long>> buildings = new ArrayList<>();
+        int low, high = Integer.MIN_VALUE;
+        Front.Field front;
+        One(Burst b) {
+            this.b = b;
+            curve = by.curve(b);
+            reach = by.reach(b) + 1;
+            int x = At.x(b.at()), z = At.z(b.at());
+            for (int cx = x - reach >> 4; cx <= x + reach >> 4; cx++) for (int cz = z - reach >> 4; cz <= z + reach >> 4; cz++) chunks.add(At.chunk(cx, cz));
         }
-        Front.Field front = front(b, curve, low, Math.max(low, Math.min(high, y + reach + 1)));
-        for (List<Long> l : buildings) blow(b, front, l, reach);
-        if (b.given()) s.move(b.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(b.kg() * 1e6));
-        s.move(b.deed(), b.given() ? Holder.GIVEN : Holder.FUEL, Holder.SKY, Holder.J, Math.round(by.joules(b) * 100));
+
+        void finds(Map<Long, List<Long>> known) {
+            Set<Long> seen = new HashSet<>();
+            int y = At.y(b.at());
+            low = Math.max(by.bottom, y - reach);
+            for (long c : chunks) {
+                View v = s.land(c);
+                high = Math.max(high, v.high << 4);
+                for (int q = Math.max(v.low, low >> 4); q < v.high && q <= y + reach >> 4; q++) if (!v.empty(q)) for (int i = 0; i < 4096; i++) {
+                    int a = i & 15, e = i >> 4 & 15, h = (q << 4) + (i >> 8);
+                    if (!by.built(v.at(a, h, e))) continue;
+                    long at = At.of((At.cx(c) << 4) + a, h, (At.cz(c) << 4) + e);
+                    if (!near(b, at, reach) || seen.contains(at)) continue;
+                    List<Long> l = known.get(at);
+                    if (l == null) { l = s.loose(at) ? List.of(at) : by.together(s, List.of(at)); for (long p : l) known.put(p, l); }
+                    seen.addAll(l);
+                    buildings.add(l);
+                }
+            }
+            high = Math.max(low, Math.min(high, y + reach + 1));
+        }
+
+        Object key() { return List.of("front", b, Set.copyOf(firm)); }
+
+        /** Counted from the charge. */
+        Front.Field runs() {
+            Sees e = s.eye();
+            Set<Long> no = Set.copyOf(firm);
+            int ox = At.x(b.at()), oy = At.y(b.at()), oz = At.z(b.at());
+            Map<Long, Integer> tops = new HashMap<>();
+            return by.solvers.front().run(new Front.Land() {
+                @Override public Stuff at(int x, int y, int z) { long p = At.of(x + ox, y + oy, z + oz); return no.contains(p) ? Run.FIRM : by.stands(e, p); }
+                @Override public int top(int x, int z) { return tops.computeIfAbsent(At.of(x + ox, 0, z + oz), k -> { int y = high - 1; while (y >= low && e.at(x + ox, y, z + oz) == 0) y--; return y - oy; }); }
+                @Override public int low() { return low - oy; }
+                @Override public int high() { return high - oy; }
+            }, 0, 0, 0, curve);
+        }
+
+        Set<Long> takes() {
+            Set<Long> l = new TreeSet<>(Hangs.ORDER);
+            front.breaks((x, y, z, stuff) -> l.add(At.of(x + At.x(b.at()), y + At.y(b.at()), z + At.z(b.at()))));
+            return l;
+        }
+    }
+
+    /** All that go off in this tick: each finds the land as it stood before any of them. */
+    void goOff(List<Burst> l) {
+        if (l.isEmpty()) return;
+        List<One> all = l.stream().map(One::new).toList();
+        Set<Long> chunks = new TreeSet<>();
+        for (One o : all) chunks.addAll(o.chunks);
+        s.read(chunks);
+        Map<Long, List<Long>> known = new HashMap<>();
+        for (One o : all) o.finds(known);
+        fronts(all);
+        for (One o : all) {
+            Burst b = o.b;
+            // from its box: who is in a hall is no way off it, whatever stands beside
+            double[] off = new double[o.buildings.size()];
+            double best = Struck.LINK * Math.cbrt(b.kg() * by.facts.substance(b.substance()).get("bursts") / 4.6e6), first = Double.MAX_VALUE;
+            for (int k = 0; k < off.length; k++) first = Math.min(first, off[k] = s.loose(o.buildings.get(k).getFirst()) ? Double.MAX_VALUE : off(b, o.buildings.get(k)));
+            for (int k = 0; k < off.length; k++) blow(b, o.front, o.buildings.get(k), o.reach, off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE);
+            if (b.given()) s.move(b.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(b.kg() * 1e6));
+            s.move(b.deed(), b.given() ? Holder.GIVEN : Holder.FUEL, Holder.SKY, Holder.J, Math.round(by.joules(b) * 100));
+        }
+    }
+
+    /** What may not be harmed is solid from the start: each front is asked what it takes with nobody refusing, the guards about that, and once more with what they keep, till nobody has anything new to say. */
+    private void fronts(List<One> all) {
+        for (List<One> open = all; !open.isEmpty(); ) {
+            Map<Object, java.util.function.Supplier<?>> ask = new LinkedHashMap<>();
+            for (One o : open) ask.put(o.key(), o::runs);
+            s.work(ask);
+            Map<Long, Set<Long>> places = new TreeMap<>();
+            for (One o : open) { o.front = s.once(o.key(), null); places.computeIfAbsent(o.b.deed(), d -> new TreeSet<>(Hangs.ORDER)).addAll(o.takes()); }
+            s.kept(places);
+            open = open.stream().filter(o -> { Set<Long> l = o.takes(); return o.asked.addAll(l) && o.firm.addAll(s.kept(List.of(o.b.deed()), l)); }).toList();
+        }
+    }
+
+    private static double off(Burst b, List<Long> l) {
+        int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE}, hi = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE}, c = {At.x(b.at()), At.y(b.at()), At.z(b.at())};
+        for (long a : l) { int[] p = {At.x(a), At.y(a), At.z(a)}; for (int k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }
+        double d = 0;
+        for (int k = 0; k < 3; k++) d += sq(Math.max(0, Math.max(lo[k] - c[k], c[k] - hi[k])));
+        return Math.sqrt(d);
     }
 
     private static boolean near(Burst b, long at, int reach) { long x = At.x(at) - At.x(b.at()), y = At.y(at) - At.y(b.at()), z = At.z(at) - At.z(b.at()); return x * x + y * y + z * z <= (long) reach * reach; }
 
-    /** What may not be harmed is solid from the start: the front is asked what it takes with nobody refusing, the guards about that, and once more with what they keep, till nobody has anything new to say. Counted from the charge. */
-    private Front.Field front(Burst b, Front.Curve curve, int low, int high) {
-        Set<Long> firm = new HashSet<>(), asked = new HashSet<>();
-        int ox = At.x(b.at()), oy = At.y(b.at()), oz = At.z(b.at());
-        Map<Long, Integer> tops = new HashMap<>();
-        while (true) {
-            List<Long> takes = new ArrayList<>();
-            Front.Field f = s.once(List.of("front", b, Set.copyOf(firm)), () -> by.solvers.front().run(new Front.Land() {
-                @Override public Stuff at(int x, int y, int z) { long p = At.of(x + ox, y + oy, z + oz); return firm.contains(p) ? Run.FIRM : by.stands(s, p); }
-                @Override public int top(int x, int z) { return tops.computeIfAbsent(At.of(x + ox, 0, z + oz), k -> { int y = high - 1; while (y >= low && s.at(x + ox, y, z + oz) == 0) y--; return y - oy; }); }
-                @Override public int low() { return low - oy; }
-                @Override public int high() { return high - oy; }
-            }, 0, 0, 0, curve));
-            f.breaks((x, y, z, stuff) -> takes.add(At.of(x + ox, y + oy, z + oz)));
-            if (!asked.addAll(takes) || !firm.addAll(s.kept(List.of(b.deed()), takes))) return f;
-        }
-    }
-
-    private void blow(Burst b, Front.Field front, List<Long> blocks, int reach) {
+    private void blow(Burst b, Front.Field front, List<Long> blocks, int reach, boolean gas) {
         record Face(long at, byte face, Front.Brings brings) {}
         List<Face> l = new ArrayList<>();
         int ox = At.x(b.at()), oy = At.y(b.at()), oz = At.z(b.at());
@@ -85,7 +145,7 @@ final class Bursts {
             double[] v = {Math.rint(g.peak()), Math.rint(g.push() * 1000) / 1000, g.lasts(), g.after(), g.share()};
             for (int q = 0; q < Blow.OF; q++) to[Blow.OF * k + q] = (float) v[q];
         }
-        s.send(by.ticks(b, near), new Blow(b.deed(), b.at(), s.tick, b.substance(), b.kg(), at, face, to));
+        s.send(by.ticks(b, near), new Blow(b.deed(), b.at(), s.tick, b.substance(), b.kg(), gas, at, face, to));
     }
     private static double sq(double v) { return v * v; }
 }

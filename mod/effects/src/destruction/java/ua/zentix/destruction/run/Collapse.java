@@ -609,13 +609,12 @@ public final class Collapse {
         px.add(x);
         py.add(y);
         pz.add(z);
-        thrown(b, s, vx, vy, vz, crushed, struck);
+        thrown(b, s, x, y, z, vx, vy, vz, crushed, struck);
         return true;
     }
 
-    /** A block that is out of its cell {@link #fromX} goes off with that speed, or to bits. */
-    private void thrown(int b, Stuff s, float vx, float vy, float vz, boolean crushed, boolean struck) {
-        int x = fromX[b], y = fromY[b], z = fromZ[b];
+    /** A block that is out of the cell it stood or lay in goes off from there with that speed, or to bits. */
+    private void thrown(int b, Stuff s, int x, int y, int z, float vx, float vy, float vz, boolean crushed, boolean struck) {
         Vector3f c = new Vector3f(x - x0 + .5f, y - y0 + .5f, z - z0 + .5f);
         double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
         // to bits by the blow itself, as at the end of a fall
@@ -640,7 +639,7 @@ public final class Collapse {
 
     /** It was pushed off, m/s. */
     public void fly(int block, float vx, float vy, float vz) {
-        thrown(block, stuff[block], vx, vy, vz, false, true);
+        thrown(block, stuff[block], fromX[block], fromY[block], fromZ[block], vx, vy, vz, false, true);
     }
 
     /** These have lost their hold together: those that touch go as one piece. What has something firm under it and more of them on it was crushed by that. */

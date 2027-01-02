@@ -221,6 +221,20 @@ public final class Engine implements Land {
     @Override public Laws laws() { return laws; }
     @Override public boolean owns(Set<Long> own, Collection<Long> more) { return false; }
 
+    /** Parts of steps that are being worked: no part shares anything out itself. */
+    private final Queue<Runnable> parts = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    @Override public void share(List<Runnable> work) {
+        if (work.size() < 2) { work.forEach(Runnable::run); return; }
+        java.util.concurrent.CountDownLatch left = new java.util.concurrent.CountDownLatch(work.size());
+        for (Runnable r : work) parts.add(() -> { try { r.run(); } finally { left.countDown(); } });
+        synchronized (this) { notifyAll(); }
+        // one's own hands first, others' parts among them; then those that are in other hands are waited for
+        for (Runnable r; left.getCount() > 0 && (r = parts.poll()) != null; ) r.run();
+        boolean cut = false;
+        while (true) try { left.await(); break; } catch (InterruptedException e) { cut = true; }
+        if (cut) Thread.currentThread().interrupt();
+    }
+
     // ---- what is foreseen ----
 
     private final Ahead ahead = new Ahead(this);
@@ -240,6 +254,8 @@ public final class Engine implements Land {
 
     /** Takes one step if there is one to take. False: nothing can be done now. */
     public boolean work() {
+        Runnable part = parts.poll();
+        if (part != null) { part.run(); return true; }
         if (unfolds()) return true;
         Step s = next();
         if (s == null) return !late && ahead.work();
@@ -439,6 +455,8 @@ public final class Engine implements Land {
     public synchronized long behind() { return world - floor() + 1; }
     /** What is flown outside and is out of the game's land by now. Whoever flies them asks every tick, and again after a start: what has not been told to have landed has not. */
     public synchronized List<Loose> aloft() { return aloft.values().stream().filter(l -> due.hand.containsKey(l.piece())).toList(); }
+    /** Nothing is to be worked or written; something may still fly outside. */
+    synchronized boolean still() { return mail.isEmpty() && due.isEmpty(); }
     synchronized boolean flies(Write.Piece p) { return aloft.containsKey(p) && due.hand.containsKey(p); }
     public synchronized boolean idle() { return mail.isEmpty() && due.isEmpty() && aloft.isEmpty(); }
     /** Nothing is on its way; all there may be is what waits to be written, for land that is not in memory as long as it takes. */
