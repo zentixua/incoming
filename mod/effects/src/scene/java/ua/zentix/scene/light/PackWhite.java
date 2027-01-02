@@ -12,8 +12,8 @@ final class PackWhite {
     private static final int WAYS = MatterPicture.WAYS;
     /** Nearer the sun or the moon than this, degrees, is their glow; lower than this is what a pack paints below the world. */
     private static final double GLOW = 20, LOWEST = -2;
-    /** This share of the sky a way is no brighter than what is read of it; a thick cloud of spray in the open shows so much more than that (est.: the brightest places of Photon's clouds do, by noon and evening). */
-    private static final double SHARE = .9, OVER = 1.3;
+    /** This share of the sky a way is no brighter than what is read of it; a thick cloud of spray in the open shows so much more light than that (by the brightest places of Photon's clouds at noon and in the evening: spray is no darker than they are). */
+    private static final double SHARE = .9, OVER = 1.55;
     /** Seconds in which a reading goes over to a new one; in which an old one is forgotten; by what change of the sine of the sun's height, and of the open sky's light (natural logarithm), it is as well. */
     private static final double SOON = 2, FORGETS = 240, MOVES = .1, TURNS = .25;
     /** White is never told to be darker than this share of ours: grey dust, which keeps our light ({@code PALE} in march.csh), shows as much, and spray would be darker than it. */
