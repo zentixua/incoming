@@ -21,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Craft;
+import ua.zentix.base.api.Material;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.blast.BlastMod;
 import ua.zentix.blast.law.Blast;
@@ -126,6 +127,15 @@ final class Aboard {
     }
     /** ns between two tellings: some four a tick, so a tick is never long behind. */
     private static final long TELLS = 12_000_000;
+
+    /** As {@link Blast#warm}: a made-up hull is blown a few times at the start, or the first one in play would stand for half a second until the law is compiled. */
+    static void warm() {
+        Stuff boards = Stuff.of(Material.BOARDS, 1).even();
+        for (int k = 0; k < 4; k++) {
+            Stance at = Stance.of(new double[]{6, 3, 3}, new double[]{0, 40, 0}, new double[]{.8, -.6, 0, .6, .8, 0, 0, 0, 1}, new double[]{k, 0, 0}, new double[3]);
+            Together.begin((x, y, z) -> Stuff.AIR, List.of(), List.of(new Together.Craft((x, y, z) -> x > 0 && x < 11 && y > 0 && y < 6 && z > 0 && z < 6 || x == 0 && y == 2 && z == 3 ? Stuff.AIR : boards, 0, 0, 0, 11, 6, 6, at)), k % 2, 40 - 5 * (k / 2), 1, 1).on(.3);
+        }
+    }
 
     private static Stuff even(Map<Stuff, Stuff> kept, Stuff s) {
         // nothing and the unknown are asked for by what they are, not by what they say
