@@ -144,7 +144,8 @@ public final class SuddenFarGameTests {
                 stage[0] = 1;
             } else if (stage[0] == 1 && now >= since[0] + 3) {
                 NuclearEvents events = NuclearEvents.get(level);
-                burst[0] = new Detonation(events.nextId(), new Vec3(t.getMiddleBlockX() + .5, GROUND + 1, t.getMiddleBlockZ() + .5), GROUND + 1, 1, true, now + WAVE, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
+                // in the air: a crater would hold the land under it in the world, and what the world holds is not planned from the disk
+                burst[0] = new Detonation(events.nextId(), new Vec3(t.getMiddleBlockX() + .5, GROUND + 1, t.getMiddleBlockZ() + .5), GROUND + 1, 1, false, now + WAVE, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
                 events.add(burst[0], level);
                 NuclearWorld.get(level).onDetonation(level, burst[0], null);
                 stage[0] = 2;
