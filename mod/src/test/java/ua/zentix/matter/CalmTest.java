@@ -44,4 +44,8 @@ class CalmTest {
         assertTrue(brief < .6f); org.junit.jupiter.api.Assertions.assertEquals(brief, twice, 1e-4f);
         assertTrue(MatterEngine.tight(1, .9f, 0, 24, 90, .5) == MatterEngine.tight(1, .9f, 0, 24, 90, 1), "parts of a step keep their pace");
     }
+
+    /** A busy card's cells are wider everywhere; a strike 300 m off is near all the same. */
+    @Test
+    void aBusyCardMakesNothingFar() { assertFalse(Matter.calm(part -> MatterEngine.own(.011f * 2.5f, 2.5f, part * 300), 300, null, 1)); assertTrue(Matter.calm(part -> MatterEngine.own(.011f * 2.5f, 2.5f, part * 2800), 2800, null, 1)); }
 }

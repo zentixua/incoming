@@ -62,7 +62,7 @@ public final class Matter {
     private static final double CALM = Double.parseDouble(System.getProperty("matter.calm", "8"));
 
     /**
-     * Whether an event is so small on the screen that it needs no short steps, young as it is. {@code cells}: how wide the cells are, m, at a share of the way from the eye to it; {@code away}: that way, m; {@code wave}: its front, if one runs. A front comes to the eye itself, where its dust lies in fine cells:
+     * Whether an event is so far off, by the cells it is given there and whatever glass it is seen through, that it needs no short steps, young as it is. {@code cells}: how wide the cells are, m, at a share of the way from the eye to it; {@code away}: that way, m; {@code wave}: its front, if one runs. A front comes to the eye itself, where its dust lies in fine cells:
      * from the last quarter of its way on it has the short steps again.
      */
     static boolean calm(DoubleUnaryOperator cells, double away, @Nullable Front wave, double age) {
@@ -1248,14 +1248,15 @@ public final class Matter {
             // a step goes no farther than the air crosses in its smallest cells: a few of those round the eye alone kept the steps short where the card can pay for few
             int finest = coarse ? 2 : pass.cost().rare() ? 1 : 0; engine.law.finest = slips ? Math.max(finest, wide) : finest; boolean violent = engine.violent(2 * STEP);
             // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
-            boolean early = events.stream().anyMatch(s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z))) && !calm(s, s.age(t, now), eye));
+            java.util.function.Predicate<Event> young = s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z)));
+            boolean bursts = events.stream().anyMatch(young), early = bursts && events.stream().anyMatch(s -> young.test(s) && !calm(s, s.age(t, now), eye));
             step = coarse || !past && !EXACT && behind > LAG || !early ? 2 * STEP : STEP;
             if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && !calm(s, s.age(t, now), eye) && inside(s, s.age(t, now), t)) step = STEP / 2;
             if (step == STEP && !past && pass.cost().rare()) step = 2 * STEP;
             // two that a slow frame owes come as one: only the last is seen, and where the card makes the frames long two of them would make the next as long
             if (whole && step == STEP && Pairs.begins(now, t + STEP, 0)) step = 2 * STEP;
             // more than that as one too: a step costs the same however long it is, and smoke that is late hangs in the air for longer than it should. A burst's first moments only where they are late already
-            if (!EXACT && step == 2 * STEP && events.stream().noneMatch(s -> s.sudden && s.age(t, now) < EARLY) && !past && (single ? !eases && behind > LAG : !early || behind > LAG)) step = (float) longer(Math.min(now + (seen ? STEP : AWAY + STEP) - t, single ? SHARED : LONGEST_STEP), engine.carries());
+            if (!EXACT && step == 2 * STEP && events.stream().noneMatch(s -> s.sudden && s.age(t, now) < EARLY) && !past && (single ? !eases && behind > LAG : !bursts || behind > LAG)) step = (float) longer(Math.min(now + (seen ? STEP : AWAY + STEP) - t, single ? SHARED : LONGEST_STEP), engine.carries());
             if (held > 0) step = held;
             // ordinary steps that take longer than they bring never make up for what they owe, whatever takes the time: the card, or the thread that prepares them
             if (!past && !EXACT && !crosses && !unbegun && Pairs.begins(now, t, lead)) {
