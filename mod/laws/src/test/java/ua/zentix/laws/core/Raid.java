@@ -56,7 +56,7 @@ final class Raid {
             boolean[] over = {false};
             for (int k = 0; k < workers; k++) (t[k] = new Thread(() -> { try { while (!over[0]) if (!e[0].work()) e[0].rest(1); } catch (InterruptedException x) { Thread.currentThread().interrupt(); } })).start();
             long next = System.nanoTime(), most = 0;
-            while (e[0].world() < 8 + ahead || !e[0].still()) {
+            while (e[0].world() < 8 + ahead || !e[0].worked()) {
                 if (e[0].world() == 3 + ahead) zero[0] = System.nanoTime();
                 long z = System.nanoTime();
                 g.tick();

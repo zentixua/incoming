@@ -58,11 +58,11 @@ final class Mails {
         public void write(DataOutput o) throws IOException { o.writeByte(3); f.write(o); o.writeLong(place); o.writeLong(hit); o.writeByte(face); }
     }
     enum How { /** as a block, or beside or as an item if it cannot */ LIES, /** as an item */ ITEM, /** in bits */ BITS }
-    /** A piece that was flown outside has come to its end there. */
-    record Landed(Loose piece, long place, How how) implements Mail {
+    /** A piece that was flown outside has come to its end there. {@code as}: the block it is now: turned, or what is left of it. */
+    record Landed(Loose piece, long place, How how, int as) implements Mail {
         public long deed() { return piece.deed(); }
         public long[] chunks() { return in(place); }
-        public void write(DataOutput o) throws IOException { o.writeByte(8); piece.write(o); o.writeLong(place); o.writeByte(how.ordinal()); }
+        public void write(DataOutput o) throws IOException { o.writeByte(8); piece.write(o); o.writeLong(place); o.writeByte(how.ordinal()); o.writeInt(as); }
     }
     /** What is flown outside has struck that face, Pa and N·s, with that speed, blocks a tick. */
     record Knock(long deed, long at, byte face, double peak, double push, double speed) implements Mail {
@@ -108,7 +108,7 @@ final class Mails {
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
             case 11 -> new Shove(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
             case 10 -> new Bored(i.readLong(), Bytes.longs(i));
-            case 8 -> new Landed(Loose.read(i), i.readLong(), How.values()[i.readByte()]);
+            case 8 -> new Landed(Loose.read(i), i.readLong(), How.values()[i.readByte()], i.readInt());
             case 9 -> new Knock(i.readLong(), i.readLong(), i.readByte(), i.readDouble(), i.readDouble(), i.readDouble());
             case 2 -> new Fly(i.readLong(), Piece.read(i), i.readInt(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readBoolean());
             case 3 -> new Lies((Fly) mail(i), i.readLong(), i.readLong(), i.readByte());
