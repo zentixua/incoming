@@ -300,6 +300,21 @@ public final class Wreck {
         });
     }
 
+    /** Blocks of the {@link #owner} that are in bits: they only show. */
+    void breaks(List<Flown.Bits> all) {
+        idle = 0;
+        told = ticks;
+        old = stays = true;
+        if (run == null) return;
+        orders.add(() -> {
+            for (Flown.Bits b : all) {
+                int n = run.guest(b.from().getX(), b.from().getY(), b.from().getZ(), Materials.of(b.is()));
+                look(n, b.is());
+                run.breaks(n, (float) b.speed().x, (float) b.speed().y, (float) b.speed().z, b.crushed());
+            }
+        });
+    }
+
     /** Whether all of the chunk is in its window. */
     boolean sees(ChunkPos at) {
         return shot.holds(at.getMiddleBlockPosition(0), 8);
@@ -756,7 +771,11 @@ public final class Wreck {
             look(r.block(), lies);
             owner.lies(keys.remove(r.block()), new BlockPos(r.x(), r.y(), r.z()), lies);
         }
-        for (Collapse.Crumb c : run.crumbs) owner.bits(keys.remove(c.block()), BlockPos.containing(run.x0 + c.x(), run.y0 + c.y(), run.z0 + c.z()));
+        for (Collapse.Crumb c : run.crumbs) {
+            Object key = keys.remove(c.block());
+            // none: he knew it was in bits
+            if (key != null) owner.bits(key, BlockPos.containing(run.x0 + c.x(), run.y0 + c.y(), run.z0 + c.z()));
+        }
     }
 
     private void lies(int block, int x, int y, int z, BlockState was, BlockState lies) {
@@ -848,6 +867,7 @@ public final class Wreck {
         long t = System.nanoTime();
         var portion = new BlockWriter.Portion();
         List<Change> in = new ArrayList<>();
+        List<BlockPos> done = new ArrayList<>();
         IntOpenHashSet blocks = new IntOpenHashSet();
         LongOpenHashSet cells = new LongOpenHashSet();
         // changes follow each other: the chunks round a block are asked for once and not for each of its neighbours
@@ -878,8 +898,14 @@ public final class Wreck {
                     continue;
                 }
                 var held = BlockWriter.held(level, p);
-                if (there.hasBlockEntity()) spill(there, p);
-                portion.add(p, there, there.getFluidState().createLegacyBlock(), held);
+                BlockState then = there.getFluidState().createLegacyBlock();
+                // a part of a machine gives the whole of it, so the other parts are gone before they are looked at
+                if (there.hasBlockEntity()) {
+                    falls.whole(this, () -> {
+                        spill(there, p);
+                        done.addAll(writer.leaves(p, there, then, held));
+                    });
+                } else portion.add(p, there, then, held);
             } else if (ready && there.canBeReplaced() && lifted(p, c.is)) portion.add(p, there, c.is);
             else {
                 refused(c);
@@ -889,9 +915,8 @@ public final class Wreck {
             blocks.add(c.block);
             cells.add(c.at);
         }
-        if (portion.size() > 0) {
-            List<BlockPos> done = new ArrayList<>();
-            falls.gather(this, () -> done.addAll(writer.set(portion)));
+        if (!in.isEmpty()) {
+            if (portion.size() > 0) falls.gather(this, () -> done.addAll(writer.set(portion)));
             moved += done.size();
             edge.addAll(done);
             LongOpenHashSet went = new LongOpenHashSet();

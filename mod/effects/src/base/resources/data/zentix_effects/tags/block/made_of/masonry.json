@@ -1,0 +1,20 @@
+{
+  "values": [
+    {
+      "id": "farmersdelight:stove",
+      "required": false
+    },
+    {
+      "id": "handcrafted:oven",
+      "required": false
+    },
+    {
+      "id": "supplementaries:pedestal",
+      "required": false
+    },
+    {
+      "id": "supplementaries:statue",
+      "required": false
+    }
+  ]
+}

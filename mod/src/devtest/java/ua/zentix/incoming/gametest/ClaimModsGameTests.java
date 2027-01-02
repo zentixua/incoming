@@ -25,6 +25,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.fire.Fires;
+import ua.zentix.base.api.Cause;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
@@ -45,7 +46,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
-import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 
 /**
@@ -56,7 +56,7 @@ import java.util.function.Consumer;
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class ClaimModsGameTests {
-    private static final List<String> CLAIMS = List.of("ftbchunks", "openpartiesandclaims"), LOUD = List.of("shrapnelexplosionsmod", "explosionoverhaul", "tntlogic");
+    private static final List<String> CLAIMS = List.of("ftbchunks", "openpartiesandclaims", "flan", "claim"), LOUD = List.of("shrapnelexplosionsmod", "explosionoverhaul", "tntlogic");
 
     private ClaimModsGameTests() {}
 
@@ -86,6 +86,23 @@ public final class ClaimModsGameTests {
         String on(GameTestHelper h, int edge, List<Entity> busy);
     }
 
+    /** A house of bricks with a floor and a roof of boards, half of it on either side of the edge, and a chest in each half. */
+    private static void house(GameTestHelper h, int edge) {
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(edge - 5, 12, 46), new BlockPos(edge + 4, 17, 54))) {
+            boolean wall = p.getX() == edge - 5 || p.getX() == edge + 4 || p.getZ() == 46 || p.getZ() == 54;
+            h.setBlock(p, p.getY() == 16 ? Blocks.OAK_PLANKS : p.getY() < 16 && wall ? Blocks.BRICKS : Blocks.AIR);
+        }
+        for (int x : new int[]{edge - 3, edge + 3}) {
+            h.setBlock(new BlockPos(x, 12, 47), Blocks.CHEST);
+            ((net.minecraft.world.Container) h.getBlockEntity(new BlockPos(x, 12, 47))).setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 7));
+        }
+    }
+
+    /** In the open half of the house. */
+    private static BlockPos room(int edge) {
+        return new BlockPos(edge + 2, 12, 50);
+    }
+
     private static String missile(GameTestHelper h, int edge, List<Entity> busy) {
         for (BlockPos at : List.of(new BlockPos(edge - 2, 12, 20), new BlockPos(edge + 3, 12, 40))) {
             Entity body = ua.zentix.incoming.registry.ModEntities.CRUISE_MISSILE.get().create(h.getLevel());
@@ -95,15 +112,20 @@ public final class ClaimModsGameTests {
         return "missile";
     }
 
+    /** A charge for the engine, in the next tick. */
+    static void burst(ServerLevel level, BlockPos at, double kg, Cause cause) {
+        LawsOf.level(level).give(Gift.at(LawsOf.spot(level, at), 0, LawsOf.cause(level, cause)).put("tnt", kg), .05);
+    }
+
     /** The engine of consequences: its own way to ask and to write, its pieces that come down on the other side of the edge. */
     private static String engine(GameTestHelper h, int edge, List<Entity> busy) {
-        for (BlockPos at : List.of(new BlockPos(edge - 2, 12, 20), new BlockPos(edge + 1, 12, 40)))
-            LawsOf.level(h.getLevel()).give(Gift.at(LawsOf.spot(h.getLevel(), h.absolutePos(at)), 0, LawsOf.cause(h.getLevel(), StrikeWiring.cause(StrikeRules.ALL, null, ua.zentix.incoming.registry.ModEntities.CRUISE_MISSILE.get()))).put("tnt", 200), .05);
+        for (BlockPos at : List.of(new BlockPos(edge - 2, 12, 20), new BlockPos(edge + 1, 12, 40), room(edge)))
+            burst(h.getLevel(), h.absolutePos(at), 200, StrikeWiring.cause(StrikeRules.ALL, null, ua.zentix.incoming.registry.ModEntities.CRUISE_MISSILE.get()));
         return "engine";
     }
 
     private static String tnt(GameTestHelper h, int edge, List<Entity> busy) {
-        for (BlockPos at : List.of(new BlockPos(edge - 2, 12, 20), new BlockPos(edge + 1, 12, 40))) {
+        for (BlockPos at : List.of(new BlockPos(edge - 2, 12, 20), new BlockPos(edge + 1, 12, 40), room(edge))) {
             Vec3 c = Vec3.atBottomCenterOf(h.absolutePos(at));
             PrimedTnt tnt = new PrimedTnt(h.getLevel(), c.x, c.y, c.z, null);
             tnt.setDeltaMovement(Vec3.ZERO);
@@ -131,6 +153,7 @@ public final class ClaimModsGameTests {
         int edge = ClaimGameTests.edge(h);
         LongOpenHashSet west = ClaimGameTests.claimWest(h, edge);
         ClaimGameTests.arena(h, edge);
+        house(h, edge);
         boolean claims = loaded(CLAIMS);
         if (claims) claim(h, west);
         Map<BlockPos, BlockState> was = RuleGameTests.snapshot(h);
@@ -141,8 +164,9 @@ public final class ClaimModsGameTests {
         h.startSequence().thenWaitUntil(() -> {
             if (WorldLaws.goes(level)) {
                 // it works beside the ticks, which go by here as fast as they can
-                LockSupport.parkNanos(5_000_000);
-                h.fail("the engine is at work");
+                StrikeGameTests.pause();
+                String doing = WorldLaws.doing(level);
+                h.fail("the engine is at work: " + doing.substring(0, Math.min(1500, doing.length())));
             }
             h.assertTrue(level.getGameTime() > start + 40 && busy.stream().allMatch(Entity::isRemoved) && StrikeWorld.get(level).idle(), "still going off");
             h.assertTrue(was.keySet().stream().noneMatch(p -> Fires.burns(level, h.absolutePos(p))), "still burning");
@@ -188,7 +212,38 @@ public final class ClaimModsGameTests {
 
     private static void claim(GameTestHelper h, LongOpenHashSet chunks) {
         if (ModList.get().isLoaded("ftbchunks")) FtbChunksGameTests.claimForTest(h, chunks);
-        else Opac.claim(h, chunks);
+        else if (ModList.get().isLoaded("openpartiesandclaims")) Opac.claim(h, chunks);
+        else if (ModList.get().isLoaded("flan")) FlanClaims.claim(h, chunks);
+        else Claim.claim(h, chunks);
+    }
+
+    /** Loaded only with Flan there: a claim of an admin for each chunk. */
+    private static final class FlanClaims {
+        static void claim(GameTestHelper h, LongOpenHashSet chunks) {
+            ServerLevel level = h.getLevel();
+            var all = io.github.flemmli97.flan.claim.ClaimStorage.get(level);
+            for (long c : chunks) {
+                ChunkPos at = new ChunkPos(c);
+                var made = all.createAdminClaim(new BlockPos(at.getMinBlockX(), level.getMinBuildHeight(), at.getMinBlockZ()), new BlockPos(at.getMaxBlockX(), level.getMaxBuildHeight() - 1, at.getMaxBlockZ()), level, true);
+                if (made == null) throw new IllegalStateException("not claimed");
+                StrikeGameTests.afterTest(h, () -> all.deleteClaim(made, true, io.github.flemmli97.flan.player.ClaimMode.DEFAULT, level));
+            }
+        }
+    }
+
+    /** Loaded only with the mod named Claim there. */
+    private static final class Claim {
+        static void claim(GameTestHelper h, LongOpenHashSet chunks) {
+            var manager = net.yigitguven.claim.core.ClaimManager.getInstance();
+            for (long c : chunks) {
+                // one has only so many
+                UUID owner = UUID.randomUUID();
+                ChunkPos at = new ChunkPos(c);
+                manager.claim(h.getLevel(), at, owner, "test", "test");
+                if (manager.getClaim(h.getLevel(), at) == null) throw new IllegalStateException("not claimed");
+                StrikeGameTests.afterTest(h, () -> manager.unclaim(h.getLevel(), at, owner, true));
+            }
+        }
     }
 
     /** Loaded only with Open Parties and Claims there. */
