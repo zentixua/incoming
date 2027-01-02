@@ -2,12 +2,14 @@ package ua.zentix.destruction.game;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
@@ -18,6 +20,7 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
@@ -230,6 +233,18 @@ public final class Falls {
         if (left <= 0) gone.add(at.asLong());
         else if (!bears && runs == null) return;
         at(level, at, cause).weakened(at.getX(), at.getY(), at.getZ(), left, bears);
+    }
+
+    /** By event, what has gone to bits of each kind for somebody who takes the blocks out himself. The last events only: an older one begins anew. */
+    private final Map<UUID, Reference2DoubleOpenHashMap<Block>> bits = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<UUID, Reference2DoubleOpenHashMap<Block>> eldest) {
+            return size() > 256;
+        }
+    };
+
+    public void drop(ServerLevel level, Cause cause, BlockState s, Vec3 at, double share) {
+        Wreck.drop(this, level, bits.computeIfAbsent(cause.event(), e -> new Reference2DoubleOpenHashMap<>()), s, at, share);
     }
 
     /** Blocks that their owner has taken out of the world fly until they rest. */

@@ -242,6 +242,10 @@ public final class Blasts {
         Falling falling = new Falling();
         WorldLaws.flies(falling);
         bus.addListener((ServerStoppedEvent e) -> falling.forget());
+        WorldLaws.leaves((level, cause, at, is) -> {
+            Going g = going.get(level);
+            Destruction.drop(level, cause, is, at, g == null ? -1 : g.bursts.items(cause));
+        });
         WorldLaws.onBurst((level, at, substance, kg, cause, spoken, given) -> {
             if (Bursts.on) going(level).bursts.other(at, kg, cause);
         });

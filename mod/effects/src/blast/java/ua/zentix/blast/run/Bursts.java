@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.List;
 import java.util.UUID;
@@ -222,10 +223,24 @@ public final class Bursts {
         if (moves != null) moves.alone();
         Houses in = new Houses(land(window));
         boolean near = near(today, in);
+        if (w.items() >= 0) items.put(w.cause().event(), w.items());
         List<Deed> deeds = new ArrayList<>();
         // at once; what it cuts by touch goes a tick before its front
         if (!others.remove(w.cause().event())) for (Lies l : lies(at, today, in, near, w.order() == null ? List.of() : w.order().what().pierced())) deeds.add(give(l, w.cause(), 0));
         under.add(new Gone(w, at, today, window, in, near, deeds, gone));
+    }
+
+    /** Of the last bursts, what share of the blocks they grind to bits leave an item, if not as ever. */
+    private final Map<UUID, Float> items = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<UUID, Float> eldest) {
+            return size() > 1024;
+        }
+    };
+
+    /** Below 0: as ever. */
+    float items(Cause by) {
+        return items.getOrDefault(by.event(), -1f);
     }
 
     private Deed give(Lies l, Cause by, int in) {

@@ -49,6 +49,15 @@ public final class Destruction {
         return all;
     }
 
+    /**
+     * A block that somebody has taken out of the world himself has gone to bits there: it leaves what one of ours does.
+     *
+     * @param share of such blocks that leave an item, 0 to 1; below 0: as ever
+     */
+    public static void drop(ServerLevel level, Cause cause, BlockState is, BlockPos at, double share) {
+        DestructionMod.falls().drop(level, cause, is, Vec3.atCenterOf(at), share < 0 ? Wreck.DROPS : share);
+    }
+
     /** An open event. Until it is closed nothing loses its support; one left open is closed after a second. */
     public interface Event {
         /**

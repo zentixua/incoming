@@ -204,9 +204,8 @@ public final class LanguageGameTests {
         t.runAfterDelay(80, () -> {
             t.assertTrue(up[0] > .2, "never pushed: " + up[0]);
             t.assertTrue(done.size() == 3 && laws.deeds("stranger").stream().noneMatch(d -> d.cause().id().equals(by.id())), "done at " + done);
-            t.assertFalse(of.goes(), "the engine does not rest");
             ear.close();
-            t.succeed();
+            t.succeedWhen(() -> LineGameTests.over(t, of));
         });
     }
 

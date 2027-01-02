@@ -1052,14 +1052,19 @@ public final class Wreck {
 
     /** Bits of a block: some leave an item. */
     private void drop(BlockState s, Vec3 at) {
+        drop(falls, level, owed, s, at, drops);
+    }
+
+    /** @param owed by kind, what the event would have left so far */
+    static void drop(Falls falls, ServerLevel level, Reference2DoubleOpenHashMap<Block> owed, BlockState s, Vec3 at, double share) {
         if (s.isAir() || s.hasBlockEntity() || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) return;
-        if (!leaves(s, drops)) return;
+        if (!leaves(level, owed, s, share)) return;
         LootParams.Builder b = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, at).withParameter(LootContextParams.TOOL, ItemStack.EMPTY);
         for (ItemStack i : s.getDrops(b)) falls.leavings(level).lay(i, at);
     }
 
     /** Whether one more block of the kind leaves its things, of which the event would leave this share. Ore always does. */
-    private boolean leaves(BlockState s, double share) {
+    private static boolean leaves(ServerLevel level, Reference2DoubleOpenHashMap<Block> owed, BlockState s, double share) {
         if (s.is(Tags.Blocks.ORES)) return true;
         double all = owed.addTo(s.getBlock(), share) + share;
         return level.random.nextDouble() < share * Math.min(1, PLENTY / all);
@@ -1067,7 +1072,7 @@ public final class Wreck {
 
     /** What a block that this fall let go gives of itself, a torch, a carpet, a chest: a thing with an inside gives all of it, for some keep there what they hold. */
     void left(BlockState s, List<ItemStack> things, Vec3 at) {
-        boolean leaves = s.hasBlockEntity() || leaves(s, 1);
+        boolean leaves = s.hasBlockEntity() || leaves(level, owed, s, 1);
         for (ItemStack i : things) if (leaves || !i.getComponentsPatch().isEmpty()) falls.leavings(level).lay(i, at);
     }
 

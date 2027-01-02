@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.storage.EntityStorage;
 import net.neoforged.bus.api.EventPriority;
@@ -59,6 +60,19 @@ public final class WorldLaws {
     /** From now on he flies what comes loose. Before any world is opened. */
     public static void flies(Flyer by) {
         flyer = by;
+    }
+
+    /** What a block leaves that is only itself and has gone to bits there. */
+    @FunctionalInterface
+    public interface Leaves {
+        void bits(ServerLevel level, Cause cause, BlockPos at, BlockState is);
+    }
+
+    /** Null: nothing. */
+    static volatile @Nullable Leaves leaves;
+
+    public static void leaves(Leaves by) {
+        leaves = by;
     }
 
     private static final class Of {

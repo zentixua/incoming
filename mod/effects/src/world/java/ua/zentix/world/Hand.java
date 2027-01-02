@@ -145,7 +145,7 @@ final class Hand implements Writer.Game {
         drops(at, breaks);
     }
 
-    /** Nothing is left of a block that is only itself; one that holds something gives it up as if it broke there. */
+    /** What is left of a block that is only itself says {@link WorldLaws#leaves}; one that holds something gives it up as if it broke there. */
     @Override
     public void bits(long at, Held breaks) {
         if (breaks.holds() != null) drops(at, breaks);
@@ -164,6 +164,8 @@ final class Hand implements Writer.Game {
 
     @Override
     public void did(Write w, Held value) {
+        WorldLaws.Leaves by = WorldLaws.leaves;
+        if (by != null && w.what() == Write.What.BITS && value.code() != 0 && value.holds() == null) by.bits(level, deeds.cause(w.deed()), pos(w.at()), names.state(value.code()));
         laws.voice.did(w, value);
     }
 
