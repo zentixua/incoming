@@ -19,7 +19,8 @@ Never reading unloaded chunks from tick: AGENTS.md.
 - `TerrainSurvey` (disk heightmaps, then generator): answers publish only at world-tick end, else a corridor's columns see
   different data and flight depends on disk speed. Requesters re-ask within `RENEW_TICKS`; unasked orders
   expire after `LEASE_TICKS`. It holds none of a chunk `inMemory`, so `relief` asks it first;
-  `MAX_HELD` has room for a whole raid, or a chunk is made again at every use.
+  `MAX_HELD` holds a raid of thousands over land nobody has visited, but only some 50,000 chunks read
+  from disk; past it each is made again at every use.
 - Keep the heightmap sent to disk on `ChunkEvent.Unload` (else the chunk is unknown for a tick or two);
   cancel a chunk's orders on load/unload; keep only full or primed maps (a partial chunk's `getHeight` primes and writes
   an empty map). Pre-1.18 or wrong-length maps are unknown terrain; `below_zero_retrogen` alone is fine. A failure is

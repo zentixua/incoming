@@ -46,8 +46,8 @@ These versions do not guarantee that every shader and mod combination works toge
 
 ## Other sound and explosion mods
 
-Sound Physics Remastered can add a second set of echoes to Incoming's sounds. If you use it, exclude Incoming's
-sounds from its processing. Setup details are in the [integration reference](../dev/integration-reference.md).
+Sound Physics Remastered works on the world's sounds; Incoming keeps its own sounds out of it by itself, or their echoes
+would double. There is nothing to set up. Details are in the [integration reference](../dev/integration-reference.md).
 
 If you prefer another mod's blast effects, turn off **Incoming's blast effects** in Incoming's settings.
 This hides Incoming's conventional blast picture and sound; it does not guarantee that another mod will replace them.

@@ -84,6 +84,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   doors. A Shahed that flies into a closed room blows the whole room out, the way a hit floor looks on real footage.
   A room is the air around the charge under a roof or a ceiling, a cave or a bunker as much as a house: an empty
   window or door is a vent, not open air, so a room whose windows are already gone still holds the gases long enough.
+  The larger and higher a hall or a cave, the less it holds them, and the smoke of a fire.
   The air under an eave, a porch or a bridge is open along a whole side: the gases leave it at once, so it is no room.
   A charge that breaches a wall or a roof from outside sends the part of its gases that went through the breach into
   the room behind. A Shahed's or a Grad's share blows that room's walls out. A Lancet's share through a brick or

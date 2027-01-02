@@ -27,7 +27,7 @@ from then on it moves with the air around it while the wave runs on and tears up
 at 15 kt is 30–40 m tall 1 km from the burst and about 60 m tall 4 km out. After an air burst it is dense out to about
 4.5 km, thins out beyond and fades at about 8 km, where the wind is too weak to lift dust; after a ground burst it is dense
 out to about 3.5 km and fades at about 7 km.
-The wave breaks buildings as it reaches them, and the wind behind the front carries what it tore off, each piece by its weight: leaves stream away at once, boards and glass shards are whipped along for metres, stone chunks drop near their wall, and dust from broken masonry trails downwind into the wave's dust. The ground doesn't shake before the
+The wave breaks buildings as it reaches them, and the wind behind the front carries what it tore off, each piece by its weight: leaves stream away at once, boards and glass shards are whipped along for metres, stone chunks drop near their wall, and dust from broken masonry trails downwind into the wave's dust. The ground trembles before the
 wave. When it reaches you, the front hits you at once: your view jerks away from the burst in the same instant. Then
 the wind behind it keeps pushing you while you stand, and your view leans further and comes back over a few seconds. At 1 psi that is a few degrees, more from a bigger
 burst, whose wind blows longer. From about 0.8–1.4 psi the blow and the wind are stronger than anyone can stand against, sooner
@@ -50,7 +50,7 @@ night its red glow lasts a few seconds longer. It also lights the land for kilom
 then yellow and orange, dark again within about ten seconds at 15 kt. 4 km from a 15 kt burst, at its brightest, a tenth
 of a second after the flash, a slope facing it gets about 250 times the light of the noon sun and flat ground about 70
 times, and everything there turns white. Slopes facing it stay brighter than noon for about three seconds, flat ground
-for about two. Slopes turned away from it are lit by its light scattered in the air and by the lit ground. Hills and houses don't shade its light yet. The cap is a dense cloud of round billows. When it rolls up, the nitrogen dioxide in it makes it
+for about two. Slopes turned away from it are lit by its light scattered in the air and by the lit ground. Hills, houses and trees cast shadows in its light. The cap is a dense cloud of round billows. When it rolls up, the nitrogen dioxide in it makes it
 ochre, a yellowish brown, and the light that comes through it reddish brown. Then water condenses in it, and as the cap
 grows the dioxide in it thins out: from outside it turns beige and is almost white within one to two minutes at 15 kt,
 like an ordinary cloud. Seen from below, where light comes through it, it stays brown. A 1 kt cap is darker at first,
@@ -111,8 +111,8 @@ distant terrain of Distant Horizons or Voxy.
 After an ICBM strike, the distant terrain of Distant Horizons or Voxy shows the ruins of the hardest-hit area as the
 wave reaches them: the server prepares them while the missile flies. At 15 kt the far edge of that area may show later.
 After a cruise missile, a bomb or `/incoming nuke now` the distant ruins show some time after the wave. Broken windows
-and fallen trees farther out show in the distant terrain once you come close. With Voxy, a player who was not in the
-world during the strike sees the distant ruins once they come close.
+and fallen trees farther out show in the distant terrain once you come close. With Voxy, a player who missed the
+strike gets the ruins of the hardest-hit area once within about 4 km of them.
 
 The flash also marks what it lights. Wood, wool and hay that face the fireball char black in patches, and brick,
 concrete, stone bricks and sandstone darken with soot. A player, a mob, an armor stand or a boat standing in the light
