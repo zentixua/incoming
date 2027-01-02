@@ -62,7 +62,6 @@ final class LevelLaws implements Keeper {
     final Engine engine;
     final Hand hand;
     private final Away away;
-    private final Flown flown = new Flown(this);
     /** Which copy of a chunk is on the disk ({@link Stamp}), and of those whose newer copy is still on its way there, which that is. Of chunks in memory. */
     private final Map<Long, Long> onDisk = new ConcurrentHashMap<>(), onWay = new ConcurrentHashMap<>();
     /** What lies about in the chunks. */
@@ -206,15 +205,6 @@ final class LevelLaws implements Keeper {
         if (goes || changes.isEmpty()) return;
         tell();
         journal.tick();
-    }
-
-    /** Something has happened outside, in this tick. */
-    void hear(Line.Give line) {
-        if (!closed) journal.hear(line);
-    }
-
-    Cause cause(long deed) {
-        return deeds.cause(deed);
     }
 
     /** What was said ahead in that name and has not come does not come; said again it has moved. */
@@ -369,7 +359,6 @@ final class LevelLaws implements Keeper {
         things.again();
         if (!goes) return;
         tell();
-        flown.tick();
         long began = System.nanoTime();
         journal.tick();
         kick();

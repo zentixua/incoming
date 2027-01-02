@@ -26,7 +26,6 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
-import ua.zentix.base.api.Falling;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.api.Gust;
@@ -203,22 +202,6 @@ public final class Falls {
             return w;
         }
         return begin(level, at, cause);
-    }
-
-    /** What somebody else has let go flies, each part with what flies of his in the same place. */
-    public void fly(ServerLevel level, Cause cause, List<Falling.Let> blocks, Falling.Told to) {
-        Map<Wreck, List<Falling.Let>> by = new java.util.LinkedHashMap<>();
-        for (Falling.Let b : blocks) {
-            Wreck w = null;
-            for (Wreck o : by.keySet()) if (w == null && o.takes(level, b.from(), cause, to)) w = o;
-            for (Wreck o : all) if (w == null && o.takes(level, b.from(), cause, to)) w = o;
-            if (w == null) all.add(w = new Wreck(this, ++ids, level, b.from().immutable(), cause, to));
-            by.computeIfAbsent(w, k -> new ArrayList<>()).add(b);
-        }
-        by.forEach((w, l) -> {
-            w.places.add(l.getFirst().from());
-            w.fly(l);
-        });
     }
 
     /** Blocks that burnt through in this tick: whoever told of them takes them out of the world only after the last of them. */

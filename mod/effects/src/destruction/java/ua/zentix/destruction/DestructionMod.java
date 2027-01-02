@@ -23,7 +23,6 @@ import net.neoforged.neoforge.registries.datamaps.DataMapsUpdatedEvent;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import ua.zentix.base.Base;
-import ua.zentix.base.api.Falling;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.destruction.game.Cracks;
 import ua.zentix.destruction.game.FallPackets;
@@ -59,7 +58,6 @@ public final class DestructionMod {
             else LOG.warn("Destruction: the physics library does not run here, falls go without motion", Physics.why());
             Warm.up(error -> LOG.warn("Destruction: the made-up fall at the start met an error", error));
             falls = new Falls();
-            Falling.by(falls::fly);
             panes = new Panes();
             cracks = new Cracks();
         });
@@ -87,7 +85,6 @@ public final class DestructionMod {
         bus.addListener(EventPriority.LOWEST, (ServerStoppingEvent e) -> falls().finish(null));
         bus.addListener((ServerStoppedEvent e) -> {
             falls = null;
-            Falling.by(null);
             // the last falls ended after the last tick
             Store.KEPT.clear();
             panes = null;
