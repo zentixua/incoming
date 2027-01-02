@@ -1,6 +1,72 @@
 # Wind, shakes and small houses by the same law as bursts
 
-Work in progress (#1712). First the mark, written before any new rule was run.
+**Пять строк для Артёма**
+
+1. Ветер теперь берёт дом по частям, как в жизни: у деревянного дома сначала улетают доски с края крыши, потом вся крыша, и только потом валятся стены.
+2. Если ветер дует час или налетает сто раз, дом от этого понемногу не рассыпается: что выдержало один порыв, то и стоит.
+3. Землетрясение теперь различает короткую дрожь и долгую качку, и кирпичный дом с бетонными полами падает примерно как настоящий, а не стоит до последнего.
+4. Взрыв в маленькой хижине больше не оставляет «клетку» из углов: дощатая разлетается целиком от одного динамита, каменной нужно больше.
+5. Плохо пока вот что: с тяжёлых каменных домов крышу срывает слишком поздно, высокие башни падают от слишком слабой тряски, а низкий заборчик, приставленный к деревянному дому, делает его крепче, чем должен.
+
+Everything here is a building of blocks in the game; nothing of it ran in the game. Code: `probe/laws-wind` (`./run.sh build`, `./all.sh`). It works on copies of the law's `Stand` and the mod's `Break`; `mod/` is untouched. Each change is marked `on(n)` in the code and can be left out with `OFF=n`. Marks: **P** measured here, **S** read in a source's summary or table, **R** reasoned, **G** guessed.
+
+## What speaks against it, first
+
+1. **The roof of a heavy house holds too long** (**P**). Board roofs on brick and stone first go at 62 to 90 m/s where 45 to 60 is usual (**R**, EF scale for wooden houses). Panes that flying things break, and the sharp suction at a roof's corners (-1.8 and more in EN 1991-1-4), are not there.
+2. **A tower 38 high and a chimney 28 high fall at 0.14 and 0.13 g** (0.2 before). Tall things swing slowly and are not pushed harder by it; ours are (`SWAY` is one number for all). Cure, not done: let it fall with height as the codes do; by a hand sum the tower would stand to some 0.2 g.
+3. **A garden wall one block high that touches a wooden house makes it stronger,** 69 to 90 m/s (the examiner's case): what hangs together has one foot, and the wall lends it its lever. That is the foot's law and is older than this work; I have no cure.
+4. **19b' goes out by a hair:** the cottage's last walls fall at 53 m/s, the case asks at 54.5. It passed while a gust was shaped like a burst's push, which falls from its first moment; that was wrong, so I put it right and lost the case.
+5. Rule 5 takes back a sentence of the foundation ("what stands on soil is not pulled back by it").
+
+## The rules
+
+One number for each, and what each moves. *Alone*: the law of `b94c516` with this rule only. *Without*: all rules but this one. Base: 37 of 49, 10 of 15, 28 of 28; all together 43, 11, 28.
+
+@TABLE@
+
+The rules in words:
+- **1. Wind by faces** (`Airs`, `Stand.wind`). Every cell of air beside a building has one pressure, as a share of half the density times speed squared: before a wall +0.8; close behind anything -0.5; along a face -0.7, in its first two blocks -1.2 (**S**, EN 1991-1-4 tables 7.1 and 7.2). In a room as much comes in as goes out by its openings; a shut one breathes by its seams. Then the three questions of a burst: does a plate bend, does the lift find enough weight and ties, does a foot tip or fold, the air's own weight on roofs counted in. **The gust rises:** the weakest gives first, is gone, and the air is worked anew. A tie bears 4 kN a metre in boards (two toe nails bear 1.52 kN a rafter, [tests on old houses](https://ascelibrary.com/doi/10.1061/41016%28314%29132), **S**; the number itself **G**).
+- **2. Mortar needs two holds.** What is mortared bears by its arch between two holds; held on one side it has a tenth of that, the number the joints use already, and its weight.
+- **3. Boards lie on their edges** and do not bend over them: 8 in place of 16 in the strip's formula.
+- **4. A plate goes on over a step.** A roof of stairs is one plate from eaves to ridge, held where it is folded; what sticks out past the gable hangs on the strip beside it.
+- **5. A wall is tied to its ground** by what a footing weighs, 6 kN a metre (**G**), or by its own joint if that is less. Without it a wooden house goes over whole at 30 to 49 m/s before its roof can leave; for stone it is nothing beside the weight. Listed and unlisted soil alike.
+- **7. A shake has strength, beat and length.** What bears the push moves nowhere, however often. What does not moves a little with every swing ([Newmark's sliding block](https://en.wikipedia.org/wiki/Newmark%27s_sliding_block), **R**) and goes when that adds up. It grows like a gust, asks plates too, and the building's own swing adds a half (**G**: 1.3 to 2 give the same cases; EN 1998-1 has 2.5 over 1.5 to 2, **R**). Unsaid: twice a second for 10 s.
+- **8. Mortar is shorn by what holds it and by what lies on it:** its pull plus 0.4 of the load (EN 1996-1-1, 3.6.2, **R**), in place of a tenth of its crushing. This was why brick with concrete floors stood 1 g.
+- **9. What a plate bore until it broke, its holders bore with it.** So a corner gets the push of the two walls on it.
+
+Number 6 is missing: I tried to trust the "usual wind of 20 m/s" without its margin of 2.4. It brought 21b' in and threw the tree of 20a down, so it is left out.
+
+**To the language:** `wind` needs nothing new. `ground` says strength and, by `over`, length; the beat needs one more word, which may come later, with two a second when unsaid.
+
+## Against the mark
+
+@MARKTABLE@
+
+## Every miss that is left
+
+| # | Got | Kind |
+|---|---|---|
+| 1 Ronan Point | 0 % | unfair question: loose plates are one block here |
+| 5c stone beam over 4 | falls | wrong number: stone's reach x 1.25, known since #1699 |
+| 6 Heysham | its house in band, neighbours 1.6 % for 10 | wrong law, not ours: nothing throws weight sideways |
+| 8b stone house at 0.629 g | 69 % for at most 50 | unfair question: it now falls at 0.45 g, between the two strengths that are known |
+| 17d at 0.1 s, 17c and 17d at 0.05 s | 50 %; 2 % for 3; 28 % | open: the wave's length is a guess, at 0.2 s all are in |
+| 19b' cottage at 54.5 m/s | 100 % | near miss: 53 m/s |
+| 23b, 23b' thick posts | 1.54 times for 2; 3.48 for 3.5 | unfair question: a mast that by hand falls in 5 m/s is held to 20 by the promise that what stands has stood; and a hair |
+
+Small houses that still lose less than their authors expected: brick cabin 1 kg 3.5 % for 20, small stone house 11 % for 30, barns 4.4 % for 5 and 24 % for 30 (before: 2, 4, 0 and 14). A brick hut with a concrete roof loses nothing at 1 kg: by this law brick between two floors bears 30 kPa. That is the strength table's to say (step 0a).
+
+## Price
+
+Three workers, 250 houses of twelve kinds, 137,000 blocks (`results/price.txt`), four cores of a cloud machine: what each bears from one side 1.3 s, kept until its blocks change; then a day of wind costs 0.001 ms a tick, for only a number is compared. All sixteen sides 20 s, to be spread over minutes. A storm of 60 m/s that comes at once 2.5 s for 24,000 lost blocks. A shake of 0.8 g on all at once 0.8 s for 68,000.
+
+## What a fresh examiner broke
+
+He was not told what I thought of it. Repaired and run again on his own random buildings: a 3 s gust stronger than another took nothing (a sign); glass roofs as found lost blocks at 20 m/s (now 0 of 600 buildings); quarter turns changed the ruin by up to 394 blocks (now 0 in 254 buildings in wind and shakes, 35 in bursts, and 0 of 4000 by the lead's `Turned`); glass shaken along its own wall broke by the wall's weight; a log 40 m upwind sheltered a house (now three times its size). Two faults are in the law as it is, too: `prove` never ends on a listed block that bears nothing, such as one `UNKNOWN` on the ground; and a run of mixed stuff bears by the thickness of its first block, so its mirror image bears otherwise. Left as they are: points 1 and 3 at the head.
+
+## Not run
+
+Pressure in tunnels (T15) was left out, as agreed. Snow and wind together, wind on slopes and between houses of a street (each house stands alone in the wind), the low pressure in a tornado's middle, things that fly and break panes, houses finer than a block, a second machine, the game.
 
 ## The mark
 
