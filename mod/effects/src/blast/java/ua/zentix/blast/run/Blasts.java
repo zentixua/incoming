@@ -717,6 +717,11 @@ public final class Blasts {
         if (Bursts.on && d.cause().may().breaks()) going(level).bursts.ahead(who, d, Ordered.open(d), ticks);
     }
 
+    /** One that was on its way will not go off: {@link Bursts#off}. */
+    public void off(ServerLevel level, Object who) {
+        if (Bursts.on) going(level).bursts.off(who);
+    }
+
     /** What lies under it, and how far. */
     private static Shown.Seen seen(BlockWindow window, Cells cells, Vec3 at, double kg) {
         int x = BlockPos.containing(at).getX(), y = BlockPos.containing(at).getY(), z = BlockPos.containing(at).getZ();
