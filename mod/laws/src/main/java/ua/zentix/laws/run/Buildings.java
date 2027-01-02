@@ -190,7 +190,7 @@ final class Buildings {
             };
             Facts.Substance u = by.facts.substance(b.substance());
             double burns = u.get("burns");
-            came.add(new Struck.Burst((b.since() - s.tick) / 20., At.x(b.from()) - ox, At.y(b.from()) - oy, At.z(b.from()) - oz, b.kg() * u.get("bursts"), burns > 0 ? b.kg() * burns : 0, b.kg(), u.curve(b.kg()), field));
+            came.add(new Struck.Burst((b.since() - s.tick) / 20., At.x(b.from()) - ox, At.y(b.from()) - oy, At.z(b.from()) - oz, b.gas() ? b.kg() * u.get("bursts") : 0, b.gas() && burns > 0 ? b.kg() * burns : 0, b.kg(), u.curve(b.kg()), field));
         }
         // what of it a guard keeps holds like the ground, and nothing moves it
         Cells found = (a, b, c) -> { long p = At.of(a + ox, b + oy, c + oz); Integer i = index.get(p); return i == null ? s.loose(p) ? Stuff.AIR : by.stands(s, p) : own.contains(p) ? by.stuff(code[i]) : lost[i] ? Stuff.AIR : Run.FIRM; };

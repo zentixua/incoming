@@ -370,6 +370,8 @@ public final class Engine implements Land {
     public synchronized long behind() { return world - floor() + 1; }
     /** What is flown outside and is out of the game's land by now. Whoever flies them asks every tick, and again after a start: what has not been told to have landed has not. */
     public synchronized List<Loose> aloft() { return aloft.values().stream().filter(l -> due.hand.containsKey(l.piece())).toList(); }
+    /** Nothing is to be worked or written; something may still fly outside. */
+    synchronized boolean still() { return mail.isEmpty() && due.isEmpty(); }
     synchronized boolean flies(Write.Piece p) { return aloft.containsKey(p) && due.hand.containsKey(p); }
     public synchronized boolean idle() { return mail.isEmpty() && due.isEmpty() && aloft.isEmpty(); }
     public synchronized void rest(long ms) throws InterruptedException { wait(ms); }

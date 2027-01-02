@@ -4,6 +4,7 @@ import ua.zentix.destruction.law.Stuff;
 import ua.zentix.laws.core.*;
 import ua.zentix.laws.run.Mails.*;
 import ua.zentix.laws.seam.Front;
+import ua.zentix.laws.seam.Struck;
 
 import java.util.*;
 
@@ -36,9 +37,21 @@ final class Bursts {
             }
         }
         Front.Field front = front(b, curve, low, Math.max(low, Math.min(high, y + reach + 1)));
-        for (List<Long> l : buildings) blow(b, front, l, reach);
+        // from its box: who is in a hall is no way off it, whatever stands beside
+        double[] off = new double[buildings.size()];
+        double best = Struck.LINK * Math.cbrt(b.kg() * by.facts.substance(b.substance()).get("bursts") / 4.6e6), first = Double.MAX_VALUE;
+        for (int k = 0; k < off.length; k++) first = Math.min(first, off[k] = s.loose(buildings.get(k).getFirst()) ? Double.MAX_VALUE : off(b, buildings.get(k)));
+        for (int k = 0; k < off.length; k++) blow(b, front, buildings.get(k), reach, off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE);
         if (b.given()) s.move(b.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(b.kg() * 1e6));
         s.move(b.deed(), b.given() ? Holder.GIVEN : Holder.FUEL, Holder.SKY, Holder.J, Math.round(by.joules(b) * 100));
+    }
+
+    private static double off(Burst b, List<Long> l) {
+        int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE}, hi = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE}, c = {At.x(b.at()), At.y(b.at()), At.z(b.at())};
+        for (long a : l) { int[] p = {At.x(a), At.y(a), At.z(a)}; for (int k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }
+        double d = 0;
+        for (int k = 0; k < 3; k++) d += sq(Math.max(0, Math.max(lo[k] - c[k], c[k] - hi[k])));
+        return Math.sqrt(d);
     }
 
     private static boolean near(Burst b, long at, int reach) { long x = At.x(at) - At.x(b.at()), y = At.y(at) - At.y(b.at()), z = At.z(at) - At.z(b.at()); return x * x + y * y + z * z <= (long) reach * reach; }
@@ -61,7 +74,7 @@ final class Bursts {
         }
     }
 
-    private void blow(Burst b, Front.Field front, List<Long> blocks, int reach) {
+    private void blow(Burst b, Front.Field front, List<Long> blocks, int reach, boolean gas) {
         record Face(long at, byte face, Front.Brings brings) {}
         List<Face> l = new ArrayList<>();
         int ox = At.x(b.at()), oy = At.y(b.at()), oz = At.z(b.at());
@@ -85,7 +98,7 @@ final class Bursts {
             double[] v = {Math.rint(g.peak()), Math.rint(g.push() * 1000) / 1000, g.lasts(), g.after(), g.share()};
             for (int q = 0; q < Blow.OF; q++) to[Blow.OF * k + q] = (float) v[q];
         }
-        s.send(by.ticks(b, near), new Blow(b.deed(), b.at(), s.tick, b.substance(), b.kg(), at, face, to));
+        s.send(by.ticks(b, near), new Blow(b.deed(), b.at(), s.tick, b.substance(), b.kg(), gas, at, face, to));
     }
     private static double sq(double v) { return v * v; }
 }
