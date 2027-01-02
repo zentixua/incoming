@@ -467,6 +467,8 @@ public final class Collapse {
     /** Another fall beside this one has taken something and come to rest: what held here may have hung on that. */
     public void again() {
         if (frame != null && !frame.held(this::at, this::loose)) anew();
+        // what stood beside a hole of this fall may have stood on what is gone now: asked once all is still, looked at or not
+        stands = moves - 1;
         // what stood without the burnt blocks may have stood on what the other fall took
         if (frame == null && !weak.isEmpty()) asks = true;
         nearby.clear();
