@@ -39,6 +39,7 @@ final class AsBefore {
                 for (int i = 0; i < at.size() && m > 0; i++) if (Math.abs(p[0][i] - p[0][c]) + Math.abs(p[2][i] - p[2][c]) + Math.abs(p[1][i] - p[1][c]) < 7 && r.nextInt(3) > 0 && s.lose(p[0][i], p[1][i], p[2][i])) m--;
                 s.settle();
                 if (again == 1) s.shake(.3 * r.nextDouble(), 4 * r.nextInt(2));
+                if (again == 2) s.wind(400 + 3000 * r.nextDouble(), new int[]{0, 1, 4, 5}[r.nextInt(4)]);
                 sum[k] = 31 * sum[k] + Arrays.hashCode(s.here);
             }
         });

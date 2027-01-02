@@ -16,7 +16,7 @@ import ua.zentix.destruction.law.Stuff.Form;
  * <li><b>Leaving.</b> Speed from the momentum left over (Baker 1983, ch. 6). Gas passes once the piece has moved {@link Stuff#opens}.</li>
  * </ol>
  * The middle of a plate goes before its held edges, so holes have ragged stumps at corners and floors; under a load that outlasts the
- * plate's own movement (gas in a room, a very large far charge) it goes from edge to edge. The answer is packed.
+ * plate's own movement (gas in a room, a very large far charge) it goes from edge to edge. No allocation; the answer is packed.
  */
 public final class Break {
     private static final double P0 = 101_325, SOUND = 343;
@@ -123,110 +123,65 @@ public final class Break {
         return ask(cells, x, y, z, peak, impulse, 0, 0, 0, true, way);
     }
 
-    /**
-     * A block as part of its plate, for a push along one way: what {@link #press} has to look up in the blocks before it can be asked. As long as the blocks around stay, the plate does, and may be asked with any push.
-     */
-    static final class Plate {
-        private Stuff s;
-        private int way;
-        /** Nothing breaks it; nothing is there. */
-        private boolean firm, empty, plate;
-        private double weak, mass, limit, resist, moment, held, middle, drain, was;
+    private static long ask(Cells cells, int x, int y, int z, double peak, double impulse, double wx, double wy, double wz, boolean gas, int way) {
+        Stuff s = cells.at(x, y, z);
+        if (s.form() == Form.FIRM || !(peak > 0) || !(impulse > 0)) return pack(false, way, 1 - s.cover(), 1 - s.cover(), 0);
+        double cos = gas ? 1 : wx * DX[way] + wy * DY[way] + wz * DZ[way];
+        double p = gas ? peak : onFace(peak, cos), i = impulse * p / peak;
+        double weak = uneven(x, y, z), resist, mass = s.mass(), limit;
 
-        /** With {@code peak} Pa and {@code impulse} Pa·s of still gas: the answer of {@link Break#press}. */
-        long press(double peak, double impulse) {
-            return empty ? pack(false, 0, 1, 1, 0) : ask(this, peak, impulse, 1, true);
-        }
-    }
-
-    static Plate plate(Cells cells, int x, int y, int z, int way) {
-        Plate p = new Plate();
-        p.s = cells.at(x, y, z);
-        p.way = way;
-        p.empty = p.s.form() == Form.VOID;
-        if (!p.empty && p.s.form() != Form.FIRM) measure(cells, x, y, z, p);
-        return p;
-    }
-
-    private static void measure(Cells cells, int x, int y, int z, Plate m) {
-        Stuff s = m.s;
-        int way = m.way;
-        m.weak = uneven(x, y, z);
-        m.mass = s.mass();
         if (s.form() == Form.LOOSE || s.form() == Form.CROWN) {
-            m.resist = s.bend() * m.weak;
-            m.limit = s.turn();
+            resist = s.bend() * weak;
+            limit = s.turn();
         } else if (s.form() == Form.PANE) {
             // held on four sides by its own frame, one metre each way
-            m.resist = 16 / 6.0 * s.bend() * s.thickness() * s.thickness() * 2 * m.weak;
-            m.limit = Math.max(s.thickness() / 2, s.turn() / 2);
+            resist = 16 / 6.0 * s.bend() * s.thickness() * s.thickness() * 2 * weak;
+            limit = Math.max(s.thickness() / 2, s.turn() / 2);
         } else {
             double thick = 0, strong = 0;
             int layers = 0, dx = DX[way], dy = DY[way], dz = DZ[way];
-            m.plate = true;
-            m.mass = 0;
+            mass = 0;
             for (Stuff b = s; layers < DEEP && b.solid(); ) {
-                if (b.form() == Form.FIRM) { m.firm = true; return; }
+                if (b.form() == Form.FIRM) return pack(false, way, 0, 0, 0);
                 thick += b.thickness();
                 strong += b.bend() * b.thickness();
-                m.mass += b.mass();
+                mass += b.mass();
                 layers++;
                 b = cells.at(x + dx * layers, y + dy * layers, z + dz * layers);
             }
-            if (layers == DEEP) { m.firm = true; return; }
-            m.moment = strong * thick / 6;
-            double own = s.bend() * s.thickness() * s.thickness();
+            if (layers == DEEP) return pack(false, way, 0, 0, 0);
+            double moment = strong * thick / 6, own = s.bend() * s.thickness() * s.thickness();
             // the two directions of the plate
-            double span = 0;
-            m.middle = 1;
-            m.drain = SPAN;
+            double held = 0, middle = 1, span = 0, drain = SPAN;
             for (int axis = 0; axis < 3; axis++) {
                 if (axis == way >> 1) continue;
                 int a = reach(cells, x, y, z, axis * 2, way, layers, s, own), b = reach(cells, x, y, z, axis * 2 + 1, way, layers, s, own);
-                if (a < 0) m.drain = Math.min(m.drain, -a);
-                if (b < 0) m.drain = Math.min(m.drain, -b);
+                if (a < 0) drain = Math.min(drain, -a);
+                if (b < 0) drain = Math.min(drain, -b);
                 if (a < 0 && b < 0) continue;
                 double l = Math.abs(a) + Math.abs(b) - 1;
                 if (a > 0 && b > 0) {
-                    m.held += 16 / (l * l);
+                    held += 16 / (l * l);
                     double u = (a - .5) / l;
-                    m.middle *= 4 * u * (1 - u);
+                    middle *= 4 * u * (1 - u);
                 } else {
-                    m.held += 2 / (l * l);
-                    m.middle *= ((a > 0 ? a : b) - .5) / l;
+                    held += 2 / (l * l);
+                    middle *= ((a > 0 ? a : b) - .5) / l;
                 }
                 span = span == 0 ? l : Math.min(span, l);
             }
-            m.limit = Math.max(thick / 2, s.turn() * Math.max(1, span) / 2);
-        }
-        m.was = Math.min(.98, clamp(cells.strain(x, y, z)));
-    }
-
-    private static long ask(Cells cells, int x, int y, int z, double peak, double impulse, double wx, double wy, double wz, boolean gas, int way) {
-        Plate m = new Plate();
-        m.s = cells.at(x, y, z);
-        m.way = way;
-        if (m.s.form() != Form.FIRM && peak > 0 && impulse > 0) measure(cells, x, y, z, m);
-        return ask(m, peak, impulse, gas ? 1 : wx * DX[way] + wy * DY[way] + wz * DZ[way], gas);
-    }
-
-    private static long ask(Plate m, double peak, double impulse, double cos, boolean gas) {
-        Stuff s = m.s;
-        int way = m.way;
-        if (s.form() == Form.FIRM || !(peak > 0) || !(impulse > 0)) return pack(false, way, 1 - s.cover(), 1 - s.cover(), 0);
-        if (m.firm) return pack(false, way, 0, 0, 0);
-        double p = gas ? peak : onFace(peak, cos), i = impulse * p / peak, resist = m.resist, mass = m.mass, limit = m.limit;
-        if (m.plate) {
+            limit = Math.max(thick / 2, s.turn() * Math.max(1, span) / 2);
             // a pulse still pressing when the plate gives takes it whole; a shorter one is over and only its middle has gone
-            double whole = clamp(2 * i / p / Math.sqrt(2 * limit * mass / p) / 2 - 1), middle = m.middle + (1 - m.middle) * whole;
+            double whole = clamp(2 * i / p / Math.sqrt(2 * limit * mass / p) / 2 - 1);
+            middle += (1 - middle) * whole;
             // held by nothing in its own plane: only its weight keeps it
-            resist = m.held == 0 ? 500 + mass * 9.81 * .6 : m.moment * m.held / Math.max(.25, middle) * m.weak;
-            if (!gas && m.drain < SPAN && p > peak) {
-                double lasts = 2 * i / p, drains = 3 * (m.drain - .5) / (SOUND * Math.sqrt(1 + 6 * peak / (7 * P0)));
+            resist = held == 0 ? 500 + mass * 9.81 * .6 : moment * held / Math.max(.25, middle) * weak;
+            if (!gas && drain < SPAN && p > peak) {
+                double lasts = 2 * i / p, drains = 3 * (drain - .5) / (SOUND * Math.sqrt(1 + 6 * peak / (7 * P0)));
                 i = impulse + (i - impulse) * Math.min(1, drains / lasts);
             }
         }
-        double was = m.was, moved = i * i * pulse(p / resist), needed = 2 * MOVING * mass * resist * limit * (1 - was);
+        double was = Math.min(.98, clamp(cells.strain(x, y, z))), moved = i * i * pulse(p / resist), needed = 2 * MOVING * mass * resist * limit * (1 - was);
         if (moved < needed) return pack(false, way, 1 - s.cover(), 1 - s.cover(), needed > 0 ? was + (1 - was) * moved / needed : 0);
         double speed = Math.min(FASTEST, Math.sqrt(moved - needed) / mass);
         double until = Math.sqrt(2 * s.opens() * mass / p) / (2 * i / p), leak = RUBBLE_LEAK * (1 - Math.sqrt(needed / moved));
