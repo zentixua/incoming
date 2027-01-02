@@ -17,8 +17,8 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
-import java.util.function.Function;
 import java.util.function.LongFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -59,6 +59,7 @@ final class LevelLaws implements Keeper {
     final ServerLevel level;
     final Names names;
     private final Deeds deeds;
+    private final Substances substances;
     private final Shelf shelf;
     final Journal journal;
     final Engine engine;
@@ -119,13 +120,14 @@ final class LevelLaws implements Keeper {
         return DimensionType.getStorageFolder(level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT)).resolve("data").resolve("zentix_laws");
     }
 
-    LevelLaws(ServerLevel level, Function<Names, Run> laws) {
+    LevelLaws(ServerLevel level, BiFunction<Names, Substances, Run> laws) {
         this.level = level;
         Path folder = folder(level);
         names = new Names(folder.resolve("blocks"), level.getServer().getFixerUpper());
         deeds = new Deeds(folder.resolve("deeds"));
-        shelf = new Shelf(folder, names, deeds);
-        Run of = laws.apply(names);
+        substances = new Substances(folder.resolve("substances"));
+        shelf = new Shelf(folder, names, deeds, substances);
+        Run of = laws.apply(names, substances);
         engine = new Engine(of);
         journal = new Journal(shelf, of, engine);
         deeds.keep(engine.deeds());
@@ -527,7 +529,7 @@ final class LevelLaws implements Keeper {
         closed = true;
         journal.record();
         journal.close();
-        try (names; deeds; shelf) {
+        try (names; deeds; substances; shelf) {
             shelf.sure();
         } catch (IOException e) {
             throw new UncheckedIOException(e);

@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import ua.zentix.destruction.law.Doors;
 import ua.zentix.laws.v1.Laws;
 import ua.zentix.laws.v1.News;
 
@@ -88,7 +89,7 @@ final class Why {
         String how = n.what().equals("struck") ? "struck" : n.text("why").replace(' ', '_');
         MutableComponent c = Component.translatable("zentix_effects.why." + how, p.getX(), p.getY(), p.getZ()).withStyle(ChatFormatting.YELLOW);
         if (n.get("push") > 0) c.append(" ").append(Component.translatable("zentix_effects.why.bore", number(n.get("push")), n.get("pressure") > 0 ? number(n.get("pressure") / 1000) : "?", number(n.get("bears") / 1000)).withStyle(ChatFormatting.WHITE));
-        if (!n.text("substance").isEmpty()) c.append(" ").append(Component.translatable("zentix_effects.why.charge", number(n.get("kg") > 0 ? n.get("kg") : n.get("heat") / 4.6e6), n.text("substance"), number(n.get("away"))).withStyle(ChatFormatting.WHITE));
+        if (!n.text("substance").isEmpty()) c.append(" ").append(Component.translatable("zentix_effects.why.charge", number(n.get("kg") > 0 ? n.get("kg") : n.get("heat") / Doors.TNT), n.text("substance"), number(n.get("away"))).withStyle(ChatFormatting.WHITE));
         ServerPlayer who = n.cause().player() == null ? null : level.getServer().getPlayerList().getPlayer(n.cause().player());
         return c.append(" ").append(Component.translatable("zentix_effects.why.whose", n.cause().mod(), who == null ? "-" : who.getScoreboardName()).withStyle(ChatFormatting.GRAY));
     }

@@ -4,7 +4,6 @@ import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Shock;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.laws.seam.Facts;
-import ua.zentix.laws.seam.Front;
 
 import java.util.List;
 import java.util.Map;
@@ -17,7 +16,7 @@ public final class PlainFacts implements Facts {
     private static final List<String> NAMES = List.of("air", "boards", "log", "brick", "stone", "glass", "concrete", "soil", "chest", "store");
     private static final List<Stuff> STUFF = List.of(Stuff.AIR, of(Material.BOARDS), of(Material.LOG), of(Material.BRICK), of(Material.MASONRY), of(Material.GLASS), of(Material.CONCRETE), of(Material.SOIL), of(Material.GOODS), of(Material.GOODS));
     /** J/kg of TNT at the burst, and of wood. */
-    public static final double TNT = 4.6e6, WOOD = 15e6;
+    public static final double TNT = ua.zentix.destruction.law.Doors.TNT, WOOD = 15e6;
     private static Stuff of(Material m) { return Stuff.of(m, 1).even(); }
 
     @Override public Stuff stuff(int code) { return STUFF.get(code); }
@@ -35,11 +34,6 @@ public final class PlainFacts implements Facts {
             case "wood" -> Map.of("burns", WOOD, "density", 500., "lights", 570., "air", 1.4);
             default -> null;
         };
-        return has == null ? null : new Substance() {
-            @Override public String name() { return name; }
-            @Override public double get(String what) { return has.getOrDefault(what, Double.NaN); }
-            @Override public Front.Curve curve(double kg) { return has.containsKey("bursts") ? ua.zentix.destruction.law.Doors.tnt(kg * has.get("bursts") / TNT) : null; }
-        };
+        return has == null ? null : ua.zentix.destruction.law.Doors.substance(name, has);
     }
-
 }

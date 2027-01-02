@@ -15,6 +15,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.level.ChunkDataEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -80,6 +81,7 @@ public final class WorldLaws {
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
             if (e.getChunk() instanceof LevelChunk c && e.getLevel() instanceof ServerLevel level && of(level) != null) of(level).unloaded(c);
         });
+        NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent e) -> e.addListener(new Substances.Reads()));
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> {
             if (asked) Why.register(e);
         });
@@ -102,7 +104,7 @@ public final class WorldLaws {
         }
         LevelLaws l;
         try {
-            l = new LevelLaws(level, names -> new Run(Doors.with(new GameFacts(names)), level.getMinBuildHeight(), level.getMaxBuildHeight(), ANSWERS));
+            l = new LevelLaws(level, (names, substances) -> new Run(Doors.with(new GameFacts(names, substances)), level.getMinBuildHeight(), level.getMaxBuildHeight(), ANSWERS));
         } catch (UncheckedIOException x) {
             // what it has saved stays as it is, for a version that can read it
             Base.LOG.error("The engine of consequences is off in {}: what it has saved cannot be read", level.dimension().location(), x);

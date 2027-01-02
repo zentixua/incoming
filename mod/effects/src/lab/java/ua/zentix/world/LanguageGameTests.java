@@ -118,6 +118,28 @@ public final class LanguageGameTests {
         }));
     }
 
+    /** What a mod brings as data beside its jar can be put, and is named so in what is told. */
+    @GameTest(template = "pad", batch = "said_data", timeoutTicks = 2400)
+    public static void aModsOwnSubstanceIsData(GameTestHelper t) {
+        LineGameTests.house(t);
+        Laws laws = LawsOf.level(t.getLevel());
+        Gift at = Gift.at(LawsOf.spot(t.getLevel(), t.absolutePos(LineGameTests.CHARGE)), 0, cause());
+        try {
+            laws.give(at.put("stranger:nothing", 1), 0);
+            t.fail("a substance nobody knows was taken");
+        } catch (IllegalArgumentException e) {
+            t.assertTrue(e.getMessage().contains("stranger:nothing"), e.getMessage());
+        }
+        laws.give(at.put("stranger:strong", 4), 0);
+        LevelLaws of = WorldLaws.of(t.getLevel());
+        t.runAfterDelay(5, () -> t.succeedWhen(() -> {
+            LineGameTests.over(t, of);
+            boolean told = false;
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(2, 2, 2), new BlockPos(8, 5, 8))) told |= laws.why(LawsOf.spot(t.getLevel(), t.absolutePos(p))).stream().anyMatch(n -> n.text("substance").equals("stranger:strong") && n.get("kg") == 4);
+            t.assertTrue(told, "nobody knows what broke the house");
+        }));
+    }
+
     /** A charge that a body carries goes off where it is by then; said from another thread, and with a wall it has gone through. */
     @GameTest(template = "pad", batch = "said_carried", timeoutTicks = 2400)
     public static void aBodyCarriesIt(GameTestHelper t) {

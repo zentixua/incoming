@@ -17,8 +17,7 @@ import java.util.function.Consumer;
  */
 public final class Voice implements Laws {
     private static final Set<String> TOLD = Set.of("broken", "laid", "turned", "struck", "done"), SPARED = Set.of("blocks", "creatures", "fire", "falls");
-    /** J of heat given at once that burst like a kilogram of TNT: to the front they are the same. */
-    private static final double TNT = 4.6e6;
+    private static final double TNT = ua.zentix.destruction.law.Doors.TNT;
     /** A blow all at once has no pressure that anybody could name ({@link Run}). */
     private static final double ALL_AT_ONCE = 1e9;
 
