@@ -46,6 +46,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /**
  * World changes made by the mod, for players' Voxy LODs ({@code client/VoxyIngest}): alongside Distant Horizons through
@@ -603,6 +604,25 @@ public final class VoxyLods {
         send(level, chunk, Long.MIN_VALUE, player);
     }
 
+    /** The same for a chunk the player does not hold, whose bytes are still to be made ({@code sections}, on a thread of its own; null: nothing goes); {@code lowered}: as {@link #fell}. Server thread. */
+    public static void sendTo(ServerLevel level, ChunkPos pos, Supplier<byte[]> sections, int lowered, UUID player) {
+        VoxyLods v = get(level.getServer());
+        ServerPlayer p = level.getServer().getPlayerList().getPlayer(player);
+        if (p == null || p.level() != level || !v.viewers.containsKey(player) || !near(p, pos) || level.getChunkSource().chunkMap.getPlayers(pos, false).contains(p)) return;
+        v.build(level.dimension(), pos, sections, List.of(player), Long.MIN_VALUE, lowered);
+    }
+
+    /** A chunk's copies go out in the order they were asked for: an older one still being built would undo a newer one. */
+    private void build(ResourceKey<Level> dim, ChunkPos pos, Supplier<byte[]> sections, List<UUID> to, long notBefore, int lowered) {
+        Map<Long, CompletableFuture<Void>> last = this.last.computeIfAbsent(dim, d -> new HashMap<>());
+        building++;
+        last.put(pos.toLong(), last.getOrDefault(pos.toLong(), CompletableFuture.completedFuture(null)).thenApplyAsync(x -> sections.get(), BUILDERS).handle((data, error) -> {
+            if (error != null) Incoming.LOG.warn("Voxy LOD of changed chunk {} not built", pos, error);
+            built.add(new Built(dim, pos.toLong(), error == null ? data : null, to, notBefore, lowered));
+            return null;
+        }));
+    }
+
     /**
      * Threads that build the copies: two, and they give way to all others. A nuclear wave changes a city's thousands of chunks within seconds, and in the game's own pool they held every
      * core, so that the frame and the server's tick waited.
@@ -621,8 +641,7 @@ public final class VoxyLods {
         boolean loaded = chunk instanceof LevelChunk;
         int lowered = chunk instanceof LodSections.DiskCopy d ? d.lowered : v.fell.remove(pos.toLong());
         List<UUID> to = new ArrayList<>();
-        // a copy too may be of a chunk of the world, whose ruins are not written yet
-        Set<ServerPlayer> seeing = loaded || FarLods.inWorld(level, pos.toLong()) ? new HashSet<>(level.getChunkSource().chunkMap.getPlayers(pos, false)) : Set.of();
+        Set<ServerPlayer> seeing = loaded ? new HashSet<>(level.getChunkSource().chunkMap.getPlayers(pos, false)) : Set.of();
         for (ServerPlayer p : level.players()) {
             Viewer viewer = v.viewers.get(p.getUUID());
             if (viewer != null && seeing.contains(p)) viewer.forget(pos.toLong()); // its Voxy rebuilds it from the world
@@ -647,13 +666,7 @@ public final class VoxyLods {
             return;
         }
         boolean sky = level.dimensionType().hasSkyLight();
-        v.building++;
-        CompletableFuture<Void> start = before == null ? CompletableFuture.completedFuture(null) : before;
-        last.put(pos.toLong(), start.thenApplyAsync(x -> LodSections.ofCopy(chunk, sky), BUILDERS).handle((data, error) -> {
-            if (error != null) Incoming.LOG.warn("Voxy LOD of changed chunk {} not built", pos, error);
-            v.built.add(new Built(dim, pos.toLong(), error == null ? data : null, to, notBefore, lowered));
-            return null;
-        }));
+        v.build(dim, pos, () -> LodSections.ofCopy(chunk, sky), to, notBefore, lowered);
     }
 
     /** 64-bit fingerprint of a chunk's bytes: CRC32C in the high half, {@code Arrays.hashCode} in the low, the length mixed in. */
@@ -703,10 +716,7 @@ public final class VoxyLods {
             heldBytes = 0;
             for (Built b : due) enqueue(server, b);
         }
-        for (Built b; (b = built.poll()) != null; ) {
-            building--;
-            if (b.data != null) enqueue(server, b);
-        }
+        takeBuilt(server);
         for (Map<Long, CompletableFuture<Void>> world : last.values()) world.values().removeIf(CompletableFuture::isDone);
         levels.clear();
         if (server.getTickCount() % 20 == 0) staleReported.clear();
@@ -738,6 +748,13 @@ public final class VoxyLods {
                 v.dropped = 0;
                 v.repeats = 0;
             }
+        }
+    }
+
+    private void takeBuilt(MinecraftServer server) {
+        for (Built b; (b = built.poll()) != null; ) {
+            building--;
+            if (b.data != null) enqueue(server, b);
         }
     }
 
@@ -842,6 +859,13 @@ public final class VoxyLods {
         viewer.queue.clear();
         viewer.bytes = 0;
         for (S2C.VoxyChunk p; (p = viewer.stock.poll()) != null; ) viewer.stockBytes.addAndGet(-p.sections().length);
+    }
+
+    /** Checks: the copies being made are finished and queued at once. */
+    static void testBuilt(MinecraftServer server) {
+        VoxyLods v = get(server);
+        for (Map<Long, CompletableFuture<Void>> world : v.last.values()) world.values().forEach(CompletableFuture::join);
+        v.takeBuilt(server);
     }
 
     /** Checks: what is kept for player {@code id}. */

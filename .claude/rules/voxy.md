@@ -93,8 +93,8 @@ Read in 0.2.16 with Roxy 0.4.2. Pieces that take the place of its terrain follow
 - **Who was not there is told later** (`nuclear/world/FarTold`): a far picture is the client's own. Each player's data keeps which squares of each burst's zone it knows; for one who was out of the game, in another world or
   out of reach the chunks go when they come within `FAR_CHUNKS` (`FarLods.tell`: the plan, or the saved chunk once its scar is there), for them alone. A square counts as told only once nothing of it can
   still be lost by leaving. Not for strikes of saves from before it (`NuclearEvents.tellFrom`) nor for a player new to the world, unless
-  LOD Server Support gives them the land (`VoxyLods.givenLand`): it lies on the disk unruined. A chunk whose ruins are still to be written in the world (at a view's edge that takes minutes) goes with them from its plan
-  (`FarLods.unwritten`), never as it stands. Check: `tools/line.py … --far-picture`.
+  LOD Server Support gives them the land (`VoxyLods.givenLand`): it lies on the disk unruined. A chunk whose ruins are still to be written in the world (at a view's edge that takes minutes) goes as its plan leaves it
+  (`FarLods.unwritten`), and while there is no plan not at all. Check: `tools/line.py … --far-picture`.
 
 ## Delivery window (`net/LodBatchFlow`)
 - Server keeps ≤ `STOCK_BYTES` (3.5 MiB) on the event loop, topped up per tick (70 MiB/s ceiling); the loop writes ≤

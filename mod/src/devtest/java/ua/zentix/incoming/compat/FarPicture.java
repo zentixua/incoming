@@ -43,10 +43,11 @@ public final class FarPicture {
         return null;
     }
 
-    /** LOD Server Support wrote the chunk into their far picture as it lies on the disk, and the client says so ({@link VoxyLods#stale}). */
+    /** LOD Server Support wrote the chunk into their far picture as it lies on the disk, and the client says so ({@link VoxyLods#stale}); what goes in answer waits at once. */
     public static void overwritten(ServerPlayer p, long chunk) {
         VoxyLods.testViewerOf(p.server, p.getUUID()).forget(chunk);
         FarLods.refresh(p.serverLevel(), chunk, p.getUUID());
+        VoxyLods.testBuilt(p.server);
     }
 
     /** All that waits for them goes out: a test's line takes nothing by itself. */

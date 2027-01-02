@@ -3,6 +3,7 @@ package ua.zentix.incoming.nuclear.world;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
@@ -301,18 +302,19 @@ public final class SuddenFarGameTests {
                 events.add(d, level);
                 NuclearWorld.get(level).onDetonation(level, d, null);
                 stage[0] = 2;
-            } else if (stage[0] == 2 && FarLods.unwritten(level, chunk) != null) {
+            } else if (stage[0] == 2) {
+                NuclearWorld nuclear = NuclearWorld.get(level);
+                Detonation d = NuclearEvents.get(level).detonations().getLast();
+                h.assertTrue(now < d.gameTime() + 400, "no moment with the wave there, the ruins planned and not written");
+                RuinContext ctx = nuclear.ruinsIfKept(d.id());
+                if (ScarQueue.due(d, t) > now || ctx == null || !nuclear.scars().queued(chunk, d) || nuclear.scars().planned(ctx, d, chunk) == null) return;
+                BlockPos pane = new BlockPos(t.getMinBlockX() + 8, GROUND + 2, t.getMinBlockZ() + 5);
+                h.assertTrue(chunks.getChunkNow(t.x, t.z).getBlockState(pane).is(Blocks.GLASS), "written already: the check means nothing");
                 FarPicture.sent(came.player);
                 FarPicture.overwritten(came.player, chunk);
-                since[0] = now;
-                stage[0] = 3;
-            }
-            // in the same tick too: a copy of the chunk as it stands goes at once
-            if (stage[0] == 3) {
-                LevelChunkSection copy = FarPicture.waiting(came.player, chunk, GROUND + 2 >> 4);
-                h.assertTrue(copy != null || now < since[0] + 100, "nothing was sent in place of what was overwritten");
-                if (copy == null) return;
-                for (int z = 4; z < 12; z++) h.assertTrue(!copy.getBlockState(8, GROUND + 2 & 15, z).is(Blocks.GLASS), "the chunk went with its glass whole, " + (now - since[0]) + " ticks after it was overwritten");
+                LevelChunkSection copy = FarPicture.waiting(came.player, chunk, pane.getY() >> 4);
+                h.assertTrue(copy != null, "nothing was sent in place of what was overwritten");
+                h.assertTrue(!copy.getBlockState(pane.getX() & 15, pane.getY() & 15, pane.getZ() & 15).is(Blocks.GLASS), "the chunk went with its glass whole");
                 h.succeed();
             }
         });

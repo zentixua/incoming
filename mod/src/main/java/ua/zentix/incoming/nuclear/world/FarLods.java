@@ -253,14 +253,14 @@ public final class FarLods {
      * Chunk whose Voxy player copy LOD Server Support overwrote with intact disk chunk ({@code compat/VoxyLods.stale}):
      * rebuild copy only for that player (DH/others already correct), only if different from disk:
      * ready-plan ruins, ground trace outside heavy zone (without plan, copy there is intact city with trace), district darkness.
-     * Otherwise copy equals disk chunk. Loaded chunk sent as current world state, also only to that player, but one whose ruins are still to be written there ({@link #unwritten}) goes with them.
+     * Otherwise copy equals disk chunk. Loaded chunk sent as current world state, or with the ruins it waits for ({@link #unwritten}), also only to that player.
      */
     public static void refresh(ServerLevel level, long chunk, java.util.UUID player) {
         if (!DhUpdates.enabled(level)) return;
-        if (inWorld(level, chunk) && unwritten(level, chunk) == null) {
+        if (inWorld(level, chunk)) {
             // also one of the rings round a view, which the world holds below full loading
             LevelChunk loaded = ua.zentix.incoming.util.Terrain.inMemory(level, chunk);
-            if (loaded != null) ua.zentix.incoming.compat.VoxyLods.sendTo(level, loaded, player);
+            if (loaded != null && !unwritten(level, loaded, player)) ua.zentix.incoming.compat.VoxyLods.sendTo(level, loaded, player);
             return;
         }
         FarLods f = get(level);
@@ -273,7 +273,7 @@ public final class FarLods {
         // already queued for own reason: copy will go to everyone including this player
         if (f.queued.containsKey(chunk) || f.reading.contains(chunk)) return;
         byte kind;
-        RuinPlan waits = unwritten(level, chunk), arrived = waits != null ? waits : NuclearWorld.get(level).prep().arrivedPlan(level, NuclearEvents.get(level), chunk, now);
+        RuinPlan arrived = NuclearWorld.get(level).prep().arrivedPlan(level, NuclearEvents.get(level), chunk, now);
         Ring ring = f.ringOf(chunk, now);
         // a chunk claim protection denied (empty plan, NuclearClaims) has no ruins or trace to send
         if (arrived != null && arrived != RuinPlan.EMPTY) kind = RUINS;
@@ -302,22 +302,38 @@ public final class FarLods {
     }
 
     /**
-     * The ruins the wave has brought to a chunk of the world that are not written into it: at the edge of a player's view it may wait for neighbours nobody loads for minutes, and as it stands it
-     * would put its houses up again in a far picture. The plan is the preparation's, or one made for the world that is ready and waits. Null: none, or not planned.
+     * The wave has been at a loaded chunk, and its ruins are not written yet: at the edge of a player's view they may wait minutes for neighbours nobody loads. As it stands it would put its
+     * houses up again in a far picture, so it goes as its plan leaves it, and with no plan yet not at all: it comes once it is written.
+     *
+     * @return false: it is to go as it stands
      */
-    @Nullable
-    static RuinPlan unwritten(ServerLevel level, long chunk) {
+    private static boolean unwritten(ServerLevel level, LevelChunk loaded, java.util.UUID player) {
+        ChunkPos pos = loaded.getPos();
+        long chunk = pos.toLong(), now = level.getGameTime();
         NuclearWorld nuclear = NuclearWorld.get(level);
-        if (!nuclear.scars().queued(chunk)) return null;
-        NuclearEvents events = NuclearEvents.get(level);
-        long now = level.getGameTime();
-        RuinPlan plan = nuclear.prep().arrivedPlan(level, events, chunk, now);
-        for (Detonation d : events.detonations()) {
-            if (plan != null) break;
+        ScarQueue scars = nuclear.scars();
+        if (!scars.queued(chunk)) return false;
+        NuclearClaims claims = NuclearClaims.get(level);
+        int applied = loaded.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0);
+        boolean struck = false;
+        RuinPlan most = null;
+        Detonation by = null;
+        for (java.util.List<Detonation> of : java.util.List.of(NuclearEvents.get(level).past(), NuclearEvents.get(level).detonations())) for (Detonation d : of) {
+            if (d.id() <= applied || !scars.queued(chunk, d) || ScarQueue.due(d, pos) > now || claims.denied(d.id(), chunk)) continue;
             RuinContext ctx = nuclear.ruinsIfKept(d.id());
-            if (ctx != null && ScarQueue.due(d, new ChunkPos(chunk)) <= now && nuclear.scars().queued(chunk, d) && !NuclearClaims.get(level).denied(d.id(), chunk)) plan = nuclear.scars().planned(ctx, d, chunk);
+            RuinPlan plan = ctx == null ? null : scars.planned(ctx, d, chunk);
+            if (plan == RuinPlan.EMPTY) continue;
+            struck = true;
+            if (plan == null || most != null && most.lowered() >= plan.lowered()) continue;
+            most = plan;
+            by = d;
         }
-        return plan == RuinPlan.EMPTY ? null : plan;
+        if (most == null) return struck;
+        long[] at = most.writes(loaded);
+        if (!claims.allows(level, by, chunk, at, at.length)) return false;
+        AheadChunks.Copy copy = AheadChunks.Copy.of(level, loaded, most, PowerGrid.get(level).dark(pos.x, pos.z, ua.zentix.incoming.grid.Blackouts.now(level)));
+        if (copy != null) ua.zentix.incoming.compat.VoxyLods.sendTo(level, pos, copy::ruined, most.lowered(), player);
+        return true;
     }
 
     /** Chunks waiting to be read for single players. */
@@ -705,13 +721,12 @@ public final class FarLods {
         }
         boolean ruins = (kind & RUINS) != 0;
         ChunkPos pos = new ChunkPos(r.chunk);
-        RuinPlan waits = refreshFor.containsKey(r.chunk) ? unwritten(level, r.chunk) : null;
-        if (waits == null && inWorld(level, r.chunk)) {
+        if (inWorld(level, r.chunk)) {
             // loaded: world supplies ruins/lamps, LOD via their mark (DhUpdates.mark)
             done(r.chunk);
             return false;
         }
-        RuinPlan plan = waits != null ? waits : nuclear.prep().arrivedPlan(level, events, r.chunk, now);
+        RuinPlan plan = nuclear.prep().arrivedPlan(level, events, r.chunk, now);
         if (plan == null && ruins) {
             byte state = disk.get(r.chunk);
             if (state == 0 && scanning < SCANS) {
@@ -842,7 +857,7 @@ public final class FarLods {
         // whatever it was read for, it tells how high the land is
         if (order.unknown(b.chunk)) surface(b.copy);
         // loaded during read: world has own path
-        if (inWorld(level, b.chunk) && !(refreshFor.containsKey(b.chunk) && unwritten(level, b.chunk) != null)) return;
+        if (inWorld(level, b.chunk)) return;
         // unruined copy for chunk with front-held ruined copy would overwrite it
         if (!b.ruined && front(level, b.chunk, true)) return;
         // no twins on disk: darken if district dark
@@ -900,7 +915,7 @@ public final class FarLods {
      * ({@link ScarQueue}, blackout). In-memory partial chunk (ring around loaded world) counts as outside world:
      * nobody processes it until loaded.
      */
-    public static boolean inWorld(ServerLevel level, long chunk) {
+    static boolean inWorld(ServerLevel level, long chunk) {
         ChunkHolder holder = level.getChunkSource().chunkMap.getVisibleChunkIfPresent(chunk);
         return holder != null && holder.getChunkIfPresentUnchecked(ChunkStatus.FULL) instanceof LevelChunk;
     }

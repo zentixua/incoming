@@ -176,7 +176,7 @@ class Soak:
         t = time.time()
         while True:
             line = self.rcon("list")
-            if all(n in line for n in awaited or self.names):
+            if all(n in line for n in (self.names if awaited is None else awaited)):
                 break
             if time.time() - t > limit:
                 raise RuntimeError("players are missing: " + line)
