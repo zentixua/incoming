@@ -28,6 +28,10 @@ Explosions, smoke, trails and the nuclear cloud stay visible behind stained and 
 tinted by them as the world behind them is. With a shader pack, and in camera views from other mods, these blocks hide
 the effects behind them as any other block does.
 
+Under a shader pack far smoke stands in the pack's own haze: it takes its colour and pales with distance, less than the land
+does, so that a distant strike stays visible. The paling is read from
+far land, so it needs Distant Horizons or Voxy.
+
 ## Voxy on NeoForge 1.21.1
 
 Use [Roxy 0.4.1](https://modrinth.com/mod/roxy/version/VnJRhuAn) with **Fabric Voxy 0.2.16-beta for Minecraft 1.21.11**.
@@ -46,8 +50,8 @@ These versions do not guarantee that every shader and mod combination works toge
 
 ## Other sound and explosion mods
 
-Sound Physics Remastered can add a second set of echoes to Incoming's sounds. If you use it, exclude Incoming's
-sounds from its processing. Setup details are in the [integration reference](../dev/integration-reference.md).
+Sound Physics Remastered processes the world's sounds. Incoming keeps its own sounds out of it automatically;
+otherwise their echoes would double. There is nothing to set up. Details are in the [integration reference](../dev/integration-reference.md).
 
 If you prefer another mod's blast effects, turn off **Incoming's blast effects** in Incoming's settings.
 This hides Incoming's conventional blast picture and sound; it does not guarantee that another mod will replace them.
