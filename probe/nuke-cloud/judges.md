@@ -34,3 +34,15 @@ From stills and neighbouring frames, not by playback. No jumps or freezes in eit
 
 Faults: fire goes out in about 2 s at 9.5 to 12 s while the smoke lightens at once; a veil over the crown at 10 s; the cap hardly rolls after 20 s; late surface smooth beside crisp (from 110 s);
 stem like hanging scales from 90 s; in air bursts the stem butts against the cap, with a hard break of colour; 1 kt is a ball on a thin pole.
+
+## Round 4: `best2`, the final version of the night, a fresh judge, 2 January
+Stills and neighbouring frames; no jumps.
+
+| | ground | air |
+|---|---|---|
+| 1 kt | 7 | 5 |
+| 15 kt | 7.5 | 5.5 |
+| 100 kt | 7.5 | 6 |
+| 1 Mt | 8 | 7 |
+
+Ground passes at every yield. Air misses but for 1 Mt: late caps are compact, crisp, neither roll nor spread; the stem is a separate furry column with a blunt tip. Both: fire at 2 to 7 s has beads with dark outlines (softer in the engine), after 15 s the cloud hardly churns.
