@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Set;
+import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -28,9 +29,10 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import ua.zentix.base.api.WorldRules;
-import ua.zentix.base.api.Cause;
 import ua.zentix.base.Base;
+import ua.zentix.laws.said.Voice;
+import ua.zentix.laws.v1.Gift;
+import ua.zentix.laws.v1.Place;
 import ua.zentix.laws.core.Ground;
 
 /** What the engine is handed of the world: numbers of blocks, copies of land, a saved chunk brought forward. */
@@ -74,24 +76,29 @@ public final class LandGameTests {
         t.succeed();
     }
 
+    /** A charge of somebody's that is long over, with no time left that it could wait for. */
+    private static void keep(Deeds d, long deed) {
+        ua.zentix.laws.v1.Cause by = ua.zentix.laws.v1.Cause.of("stranger", new UUID(0, deed), null);
+        d.keep(deed, by, Voice.said(Gift.at(Place.of("world", null, 0, 0, 0), 0, by).put("tnt", 1)));
+    }
+
     /** At a start the deeds that are over go, and those that are not are the same. */
     @GameTest(template = "pad")
     public static void deedsThatAreOverGo(GameTestHelper t) throws IOException {
         Path at = file(t);
-        Cause one = LineGameTests.cause(WorldRules.ALL), two = LineGameTests.cause(WorldRules.ALL);
-        long a, b;
+        long a = 1, b = 2, c = 3;
         try (Deeds d = new Deeds(at)) {
-            a = d.of(one);
-            b = d.of(two);
+            keep(d, a);
+            keep(d, b);
         }
         long both = Files.size(at);
         try (Deeds d = new Deeds(at)) {
             d.keep(Set.of(b), 0);
-            t.assertTrue(d.cause(b).equals(two), "another deed");
-            a = d.of(LineGameTests.cause(WorldRules.ALL));
+            t.assertTrue(d.spoken(b).id().equals(new UUID(0, b)) && d.cause(b).event().equals(new UUID(0, b)), "another deed");
+            keep(d, c);
         }
         try (Deeds d = new Deeds(at)) {
-            t.assertTrue(d.cause(b).equals(two) && d.cause(a) != null && Files.size(at) == both, "what was added after is lost");
+            t.assertTrue(d.spoken(b).id().equals(new UUID(0, b)) && d.cause(c) != null && Files.size(at) == both, "what was added after is lost");
         }
         t.succeed();
     }

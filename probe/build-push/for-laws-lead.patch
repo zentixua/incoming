@@ -262,7 +262,7 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
                  ends = true;
                  break;
              }
-@@ -326,8 +370,19 @@
+@@ -326,8 +370,21 @@
              if (ends) l.remove();
          }
      }
@@ -275,6 +275,8 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
 +    void gives(int i, int k, double speed) { pace[i] = gives[i] ? Math.max(pace[i], speed) : speed; gives[i] = true; flew[i] |= 1 << k; }
 +    /** N s that something has brought to that face since it was last asked. */
 +    double thrown(int o) { double v = struck[o]; if (v > 0) { struck[o] = hits[o] = 0; } return v; }
++    /** The wave from without, if it is one. */
++    Wash wash() { return wash; }
 +    /** Whether the push has taken that block. */
 +    boolean gone(int i) { return gives[i] || broken[i]; }
 +    /** What the walls are asked among is without it from now on. */
@@ -282,7 +284,7 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
      /** All are calm: it is over. */
      void close() { over = true; if (end == 0) ends(); }
      /** The moment of play it has come to, s. */
-@@ -340,7 +395,7 @@
+@@ -340,7 +397,7 @@
          if (air != null) { steps = air.steps; rounds = air.again; rounds2 = 0; }
          for (int i = 0; i < n; i++) if (gives[i] && !broken[i]) { broken[i] = true; when[i] = lastWent = end; }
          if (air != null) { after = air.energy(); }
@@ -291,7 +293,7 @@ diff -ru a/probe/laws-lead/joined/Blown.java b/probe/laws-lead/joined/Blown.java
              double m = most[6 * i + k], im = had[6 * i + k];
              if (broken[i]) { double b = Blast.bore(t, s.x[i], s.y[i], s.z[i], m, im, k ^ 1); m *= b; im *= b; }
              Stand.Push to = k < 2 ? px : pz;
-@@ -711,7 +766,10 @@
+@@ -711,7 +768,10 @@
  
      List<Gone> answer() {
          if (!over) throw new IllegalStateException("asked at " + now + " s, before it was over");

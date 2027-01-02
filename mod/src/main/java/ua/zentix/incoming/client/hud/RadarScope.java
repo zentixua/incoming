@@ -19,6 +19,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.client.cam.ProjectileCamera;
 import ua.zentix.incoming.client.map.MapSymbols;
@@ -34,6 +35,10 @@ import ua.zentix.incoming.strike.WeaponType;
  * No packets for {@link #STALE} ticks (moved away, SAM broken or unloaded) and it is gone.
  */
 public final class RadarScope {
+    static {
+        LeftWorld.session(RadarScope::reset);
+    }
+
     /** No scope after this many ticks without a packet. */
     static final int STALE = 40;
     private static final int RADIUS = 38, W = 91, H = 105;

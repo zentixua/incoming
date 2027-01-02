@@ -381,7 +381,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
      private final List<Flight> flights = new ArrayList<>();
      private void flies(int i, double speed, int sides, double when) {
          double m = s.stuff[i].mass() * speed / Math.max(1, Integer.bitCount(sides)), thick = Math.max(.001, s.stuff[i].thickness());
-@@ -261,19 +358,31 @@
+@@ -261,19 +358,33 @@
              double gone = f.speed * (now - f.since), most = f.speed * FALLS;
              int far = (int) Math.min(gone, most) + 1;
              boolean ends = gone > most;
@@ -408,6 +408,8 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
 +    void gives(int i, int k, double speed) { pace[i] = gives[i] ? Math.max(pace[i], speed) : speed; gives[i] = true; flew[i] |= 1 << k; }
 +    /** N s that something has brought to that face since it was last asked. */
 +    double thrown(int o) { double v = struck[o]; if (v > 0) { struck[o] = hits[o] = 0; } return v; }
++    /** The wave from without, if it is one. */
++    Wash wash() { return wash; }
 +    /** Whether the push has taken that block. */
 +    boolean gone(int i) { return gives[i] || broken[i]; }
 +    /** What the walls are asked among is without it from now on. */
@@ -415,7 +417,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
      /** All are calm: it is over. */
      void close() { over = true; if (end == 0) ends(); }
      /** The moment of play it has come to, s. */
-@@ -282,10 +391,11 @@
+@@ -282,10 +393,11 @@
      private void ends() {
          int n = s.n;
          end = now;
@@ -428,7 +430,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
              double m = most[6 * i + k], im = had[6 * i + k];
              if (broken[i]) { double b = Bore.bore(t, s.x[i], s.y[i], s.z[i], m, im, k ^ 1); m *= b; im *= b; }
              Stand.Push to = k < 2 ? px : pz;
-@@ -326,7 +436,7 @@
+@@ -326,7 +438,7 @@
              wide = (int) Math.ceil(REACH * cube) + 1; high = y + wide;
              rest = new float[(wide + 1) * (wide + 2) / 2 * (high + 1)];
              OneFront.Wave w = OneFront.Wave.tnt(kg);
@@ -437,7 +439,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
              int from = full ? -wide : -3;
              r = new Air((a, b, c) -> b < 0, from, -1, from, wide + 1, high + 1, wide + 1);
              if (!full) r.mirrored();
-@@ -495,16 +605,18 @@
+@@ -495,16 +607,18 @@
                  at[4 * o] = of.at(sx * (int) Math.rint(ax * b), (int) Math.rint((y - up) * b) + up, sz * (int) Math.rint(az * b));
              }
          }
@@ -466,7 +468,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
          }
      }
  
-@@ -574,10 +686,37 @@
+@@ -574,10 +688,37 @@
              if (q >= 0 && !broken[q] && !s.ground[q]) node[6 * q + (k ^ 1)] = air == null ? -1 : air.at(s.x[i], s.y[i], s.z[i]);
          }
      }
@@ -506,7 +508,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
  
      /** The building in one order, by height, then x, then z, whoever listed it: blocks that go in one step pay from one cell of air after each other, and in numbers of 32 bits that order shows. */
      static Stand stand(Cells world, Collection<int[]> blocks) {
-@@ -627,7 +766,10 @@
+@@ -627,7 +768,10 @@
  
      List<Gone> answer() {
          if (!over) throw new IllegalStateException("asked at " + now + " s, before it was over");

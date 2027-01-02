@@ -136,6 +136,8 @@ final class Wash implements Air.Wave {
     private int many;
 
     private Break.Plate plate(int o) { Break.Plate p = b.plates[o]; if (p == null) { int i = o / 6; p = b.plates[o] = Break.plate(b.t, b.s.x[i], b.s.y[i], b.s.z[i], o % 6 ^ 1); bears[o] = p.least; } return p; }
+    /** How far that face has gone of the way it can, as {@link Break#strain} has it. */
+    double bent(int o) { return way[o] <= 0 ? 0 : way[o] / plate(o).lost(); }
     void struck(int o) { if (many == struck.length) struck = Arrays.copyOf(struck, 2 * many); struck[many++] = o; }
 
     void moves(double h) {

@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.strike.NuclearReview;
@@ -15,6 +16,10 @@ import java.util.UUID;
  * the player has one trigger.
  */
 public final class NuclearHold {
+    static {
+        LeftWorld.session(NuclearHold::forget);
+    }
+
     /** The server's own three seconds and a little for the way there. */
     static final int TICKS = NuclearReview.HOLD_TICKS + 2;
     /** Ticks without the server's review after which it is asked again (it drops requests that follow too soon), and after which the press ends. */

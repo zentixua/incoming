@@ -379,6 +379,8 @@ public final class Blown {
     void gives(int i, int k, double speed) { pace[i] = gives[i] ? Math.max(pace[i], speed) : speed; gives[i] = true; flew[i] |= 1 << k; }
     /** N s that something has brought to that face since it was last asked. */
     double thrown(int o) { double v = struck[o]; if (v > 0) { struck[o] = hits[o] = 0; } return v; }
+    /** The wave from without, if it is one. */
+    Wash wash() { return wash; }
     /** Whether the push has taken that block. */
     boolean gone(int i) { return gives[i] || broken[i]; }
     /** What the walls are asked among is without it from now on. */

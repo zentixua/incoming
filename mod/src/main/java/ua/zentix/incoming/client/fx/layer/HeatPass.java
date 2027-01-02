@@ -22,6 +22,7 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.nuclear.FireStorm;
 import ua.zentix.incoming.client.fx.plume.Flame;
 import ua.zentix.incoming.client.fx.plume.FlameModel;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
@@ -149,7 +150,7 @@ public final class HeatPass {
          * half-side (w; 0 — absent); column 2 + k — map cell, source spacing, top of the hot air above the ground, fire-model trust.
          */
         final Matrix4f storm = new Matrix4f().zero();
-        /** Slot fire maps (RGBA per cell, x fastest, burning share in r), their side, owner and fill generation (texture upload). */
+        /** Slot fire maps ({@link FireStorm#CHANNELS} per cell, x fastest, burning share first), their side, owner and fill generation (texture upload). */
         final float[][] stormMap = new float[2][];
         final int[] stormSide = new int[2], stormVersion = new int[2];
         final Object[] stormOwner = new Object[2];
@@ -363,8 +364,8 @@ public final class HeatPass {
         }
 
         /**
-         * Firestorm field (nuclear, {@code NukeHeat}): hot air only above the cells that burn. The fire map {@code map} (RGBA per
-         * cell, x fastest, side {@code side}, cell {@code cell} blocks, burning share of the cell's area in r) is centred at
+         * Firestorm field (nuclear, {@code NukeHeat}): hot air only above the cells that burn. The fire map {@code map} ({@link FireStorm#CHANNELS} per
+         * cell, x fastest, side {@code side}, cell {@code cell} blocks, burning share of the cell's area first) is centred at
          * eye-relative ground point (x, y, z) with half-side {@code half}; {@code owner} and {@code version} identify its fill
          * for the texture upload. Each point of the {@code spacing}-block source grid is a fire of its share × {@code gate}
          * (fire-model trust) fire blocks per spacing² ({@link FirePlume}: Heskestad excess and speed at the ray's height), its
@@ -373,7 +374,7 @@ public final class HeatPass {
          */
         public void storm(double x, double y, double z, double half, double cell, double spacing, double gate, double peak, float[] map,
                           int side, Object owner, int version) {
-            if (!(half > 0) || !(peak > 0) || map == null || side <= 0 || map.length < side * side * 4) return;
+            if (!(half > 0) || !(peak > 0) || map == null || side <= 0 || map.length < side * side * FireStorm.CHANNELS) return;
             // the two fields nearest the eye (its distance to the map square; inside — 0), as the pall keeps the nearest
             double near = Math.hypot(Math.max(0, Math.abs(x) - half), Math.max(0, Math.abs(z) - half));
             int k = storm.m03() <= 0 ? 0 : storm.m13() <= 0 ? 1 : stormNear[0] >= stormNear[1] ? 0 : 1;
@@ -861,7 +862,7 @@ public final class HeatPass {
         FloatBuffer buf = stormBuffer;
         buf.clear();
         for (int i = 0; i < n; i++) {
-            float share = map[4 * i];
+            float share = map[FireStorm.CHANNELS * i];
             buf.put(share).put(share * share);
         }
         buf.flip();

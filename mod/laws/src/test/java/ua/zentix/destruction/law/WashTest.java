@@ -104,6 +104,18 @@ class WashTest {
         }
     }
 
+    /** What stands and has bent says so, not before the wave was there: for the cracks. */
+    @Test void whatIsBentIsTold() {
+        Building b = of(house(BRICK));
+        Front.Curve c = curve(20e3, 1);
+        Struck.Work w = Doors.with(new PlainFacts()).struck().begin(b, new boolean[b.size()], List.of(new Struck.Burst(0, -60, 1, 3, 0, 0, 0, c, null)));
+        assertTrue(w.on(100));
+        Set<Integer> gone = new TreeSet<>();
+        for (Struck.Gone g : w.gone()) gone.add(g.block());
+        assertFalse(w.bent().isEmpty());
+        for (Struck.Bent q : w.bent()) assertTrue(q.when() > 60 / 400. && q.share() < 1 && !gone.contains(q.block()), q.toString());
+    }
+
     /** Walls with no opening shut it out: a room that cannot fill is pressed for all of the push, one with a door only until it is full. */
     @Test void aRoomThatFillsIsSparedWhatAShutOneBears() {
         Town open = new Town().box(0, 0, 0, 8, 3, 8, BRICK).box(1, 0, 1, 7, 2, 7, Stuff.AIR), shut = new Town().box(0, 0, 0, 8, 3, 8, BRICK).box(1, 0, 1, 7, 2, 7, Stuff.AIR);
