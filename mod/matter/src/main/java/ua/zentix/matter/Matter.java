@@ -58,6 +58,21 @@ public final class Matter {
 
     /** Whether something of this age, s, needs the short steps; {@code fast}: whether its gas still crosses many cells in a step, {@code wave}: when its front has passed the eye. */
     static boolean early(double age, boolean fast, double wave) { return age > -2 * STEP && age < Math.max(fast ? GREAT : EARLY, wave); }
+    /** Cells so wide, m, that in a double step young gas crosses no more of them than near gas crosses of its own in a short one: what the eye asks for no finer needs no short steps (est. by the lab: a raid from 2.8 km and a burst from 6 km are the same clouds). 0: short ones at any distance. */
+    private static final double CALM = Double.parseDouble(System.getProperty("matter.calm", "8"));
+
+    /**
+     * Whether an event is so small on the screen that it needs no short steps, young as it is. {@code cells}: how wide the cells are, m, at a share of the way from the eye to it; {@code away}: that way, m; {@code wave}: its front, if one runs. A front comes to the eye itself, where its dust lies in fine cells:
+     * from the last quarter of its way on it has the short steps again.
+     */
+    static boolean calm(DoubleUnaryOperator cells, double away, @Nullable Front wave, double age) {
+        if (CALM <= 0 || cells.applyAsDouble(1) < CALM) return false;
+        return wave == null || wave.outer() < .75 * away || age < wave.arrivalAt(.75 * away) && cells.applyAsDouble(.25) >= CALM;
+    }
+    private boolean calm(Event s, double age, Vec3 eye) {
+        return calm(part -> { Vec3 at = eye.lerp(s.at, part); return engine.cell((float) (at.x - originX), (float) at.y, (float) (at.z - originZ)); }, Math.hypot(s.at.x - eye.x, s.at.z - eye.z), s.wave == null ? null : s.source.wave(), age);
+    }
+
     /**
      * Seconds of one step while a sudden event inside a building throws its matter. In a room of 9 m a whole step takes more out of a cell than it
      * holds, and the solver makes up the difference: 12 % too much soot for a small burst, 26 % for a large one; in halves all stay within 0.6 % (lab,
@@ -1232,7 +1247,7 @@ public final class Matter {
             // a step goes no farther than the air crosses in its smallest cells: a few of those round the eye alone kept the steps short where the card can pay for few
             int finest = coarse ? 2 : pass.cost().rare() ? 1 : 0; engine.law.finest = slips ? Math.max(finest, wide) : finest; boolean violent = engine.violent(2 * STEP);
             // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
-            boolean early = events.stream().anyMatch(s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z))));
+            boolean early = events.stream().anyMatch(s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z))) && !calm(s, s.age(t, now), eye));
             step = coarse || !past && !EXACT && behind > LAG || !early ? 2 * STEP : STEP;
             if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s, s.age(t, now), t)) step = STEP / 2;
             if (step == STEP && !past && pass.cost().rare()) step = 2 * STEP;
