@@ -19,9 +19,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
@@ -284,7 +287,10 @@ public final class Wreck {
         old = stays = true;
         if (run == null) {
             // no physics here: each comes down where it stood, by what is under it
-            for (Flown.Body b : all) owner.bits(b.key(), b.from());
+            for (Flown.Body b : all) {
+                owner.begins(b.key());
+                owner.bits(b.key(), b.from());
+            }
             return;
         }
         orders.add(() -> {
@@ -293,6 +299,8 @@ public final class Wreck {
                 int n = run.guest(b.from().getX(), b.from().getY(), b.from().getZ(), Materials.of(b.is()));
                 look(n, b.is());
                 keys.put(n, b.key());
+                begun.add(b.key());
+                leaving.put(b.from().asLong(), ticks);
                 if (b.speed().lengthSqr() > 0) run.fly(n, (float) b.speed().x, (float) b.speed().y, (float) b.speed().z);
                 else falls.add(n);
             }
@@ -677,6 +685,9 @@ public final class Wreck {
         Seen was = shot, after = shot = new Seen(level, centre, SEEN, writer, halted);
         LongOpenHashSet owed = new LongOpenHashSet();
         for (Change c : changes) if (c.kind != Kind.BITS) owed.add(c.at);
+        // the owner takes his blocks out when he is told that they fly, a tick or two after they have left here
+        leaving.values().removeIf(t -> ticks - t > FRESH + 20);
+        owed.addAll(leaving.keySet());
         orders.addFirst(() -> {
             run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock()));
             was.old();
@@ -741,14 +752,20 @@ public final class Wreck {
         run.taken();
     }
 
+    /** Of the {@link #owner}: what has begun to fly and he has not been told of, and places whose blocks he may not have taken out yet, with the tick. */
+    private final Queue<Object> begun = new ConcurrentLinkedQueue<>();
+    private final Map<Long, Integer> leaving = new ConcurrentHashMap<>();
+
     /** Of blocks whose end is not known the owner is told that they are bits, where they stood. */
     private void gives() {
+        for (Object key; (key = begun.poll()) != null; ) owner.begins(key);
         keys.forEach((b, key) -> owner.bits(key, run == null || stuck ? centre : from(b)));
         keys.clear();
     }
 
     /** What has become of the owner's blocks since the last tick. */
     private void tells() {
+        for (Object key; (key = begun.poll()) != null; ) owner.begins(key);
         moved += run.rests.size() + run.crumbs.size();
         for (Collapse.Knock s : run.knocks) owner.knocks(keys.get(s.block()), new BlockPos(s.x(), s.y(), s.z()), Direction.fromDelta(s.dx(), s.dy(), s.dz()), s.peak(), s.push(), s.speed());
         for (Collapse.Rest r : run.rests) {

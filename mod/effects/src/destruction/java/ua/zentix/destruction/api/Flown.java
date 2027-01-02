@@ -12,10 +12,13 @@ import net.minecraft.world.phys.Vec3;
 public interface Flown {
     /**
      * @param key   his own name for it
-     * @param from  where it stood: the world has nothing there any more
+     * @param from  where it stood, and may stand yet until it {@link #begins}
      * @param speed m/s, as it was pushed off; {@link Vec3#ZERO}: it has lost its hold
      */
     record Body(Object key, BlockPos from, BlockState is, Vec3 speed) {}
+
+    /** The players are shown it from this tick on: its block may go. */
+    void begins(Object key);
 
     /** It has come to rest there. {@code as}: how it lies, turned. */
     void lies(Object key, BlockPos at, BlockState as);

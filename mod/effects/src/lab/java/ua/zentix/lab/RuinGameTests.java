@@ -271,8 +271,11 @@ public final class RuinGameTests {
         int[] still = {0};
         boolean[] fired = {false};
         List<double[]> late = new ArrayList<>();
+        Set<BlockPos> village = new HashSet<>();
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(wide * step, 8, deep * step))) if (!level.getBlockState(p).isAir()) village.add(p.immutable());
         Own.watch(test, (l, places) -> {
-            for (BlockPos p : places) if (began[0] != 0 && p.getY() >= 0) late.add(new double[]{Math.sqrt(p.distToCenterSqr(player.position())), (System.nanoTime() - began[0]) / 1e9});
+            // each of the village's own blocks once, as it goes
+            for (BlockPos p : places) if (began[0] != 0 && p.getY() >= 0 && village.remove(p)) late.add(new double[]{Math.sqrt(p.distToCenterSqr(player.position())), (System.nanoTime() - began[0]) / 1e9});
         });
         test.runAfterDelay(60, () -> {
             began[0] = System.nanoTime();
@@ -401,7 +404,7 @@ public final class RuinGameTests {
                 double[] l = late.get(i).stream().mapToDouble(d -> d).sorted().toArray();
                 String say = l.length == 0 ? name[i] + ": nothing gone" : String.format(Locale.ROOT, "%s: %d gone, ticks after the burst: the first %.0f, half %.0f, the last %.0f", name[i], l.length, l[0], l[l.length / 2], l[l.length - 1]);
                 if (still[0] == 41) Base.LOG.info("RUIN fuses: {}", say);
-                if (l.length < 10 || i < 2 && l[0] > 5) wrong.add(say);
+                if (l.length < 10 || i < 2 && l[0] > 7) wrong.add(say);
             }
             test.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
         });

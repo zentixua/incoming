@@ -16,6 +16,9 @@ public interface Flyer {
 
     /** What becomes of them: each comes back once, by {@link #lies} or {@link #bits}. */
     interface Back {
+        /** It is shown from this tick on, so its block may go. Each once, before all else. */
+        void begins(Loose key);
+
         /** @param as how it lies: turned, as a rule */
         void lies(Loose key, BlockPos at, BlockState as);
 
@@ -25,6 +28,6 @@ public interface Flyer {
         void knocks(Loose key, BlockPos at, Direction face, double peak, double push, double speed);
     }
 
-    /** They have left the world in this tick. */
+    /** They are to fly from where they stand. The world may show them there still, until they {@link Back#begins begin}. */
     void fly(ServerLevel level, Cause cause, List<Body> bodies, Back back);
 }

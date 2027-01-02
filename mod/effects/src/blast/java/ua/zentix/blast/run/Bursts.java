@@ -218,8 +218,8 @@ public final class Bursts {
         Houses in = new Houses(land(window));
         boolean near = near(today, in);
         List<Deed> deeds = new ArrayList<>();
-        // in the next tick: what it cuts by touch goes before its front
-        if (!others.remove(w.cause().event())) for (Lies l : lies(at, today, in, near, w.order() == null ? List.of() : w.order().what().pierced())) deeds.add(give(l, w.cause(), 1));
+        // at once; what it cuts by touch goes a tick before its front
+        if (!others.remove(w.cause().event())) for (Lies l : lies(at, today, in, near, w.order() == null ? List.of() : w.order().what().pierced())) deeds.add(give(l, w.cause(), 0));
         under.add(new Gone(w, at, today, window, in, near, deeds, gone));
     }
 

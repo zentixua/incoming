@@ -37,6 +37,11 @@ public final class FlownGameTests {
         List<Flown.Body> all = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(o.offset(1, 9, 1), o.offset(7, 9, 7))) all.add(new Flown.Body("roof " + p.toShortString(), p.immutable(), Blocks.BRICKS.defaultBlockState(), Vec3.ZERO));
         for (int i = 0; i < 6; i++) all.add(new Flown.Body("pushed " + i, o.offset(12 + 2 * i, 4, 4), Blocks.OAK_PLANKS.defaultBlockState(), new Vec3(6, 3, 0)));
+        // they stand until they are shown to fly
+        for (Flown.Body b : all) level.setBlock(b.from(), b.is(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        Map<Object, Flown.Body> stands = new HashMap<>();
+        for (Flown.Body b : all) stands.put(b.key(), b);
+        long[] asked = {0}, last = {0};
         List<Hit> hits = new ArrayList<>();
         int[] laid = {0}, others = {0};
         boolean[] mine = {false};
@@ -44,6 +49,16 @@ public final class FlownGameTests {
             for (BlockPos p : places) if (!mine[0] && p.distManhattan(o) < 60) others[0]++;
         });
         Flown owner = new Flown() {
+            @Override
+            public void begins(Object key) {
+                Flown.Body b = stands.remove(key);
+                test.assertTrue(b != null && !ends.containsKey(key), key + " begins twice, or after its end");
+                last[0] = test.getTick();
+                mine[0] = true;
+                level.setBlock(b.from(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                mine[0] = false;
+            }
+
             @Override
             public void lies(Object key, BlockPos at, BlockState as) {
                 ends.merge(key, 1, Integer::sum);
@@ -64,12 +79,17 @@ public final class FlownGameTests {
                 hits.add(new Hit(at, face, push, speed));
             }
         };
-        test.runAfterDelay(5, () -> Destruction.fly(level, Cause.of(Base.id("lab_flown"), null, null, WorldRules.ALL), all, owner));
+        test.runAfterDelay(5, () -> {
+            asked[0] = test.getTick();
+            Destruction.fly(level, Cause.of(Base.id("lab_flown"), null, null, WorldRules.ALL), all, owner);
+        });
         test.succeedWhen(() -> {
             test.assertTrue(ends.size() == all.size() && !Destruction.falls(level, o.offset(4, 9, 4), 40), "still in the air: " + (all.size() - ends.size()));
             double most = hits.stream().mapToDouble(Hit::speed).max().orElse(0), push = hits.stream().filter(h -> h.at.getY() == o.getY()).mapToDouble(Hit::push).sum();
             Base.LOG.info("FLOWN {} blocks: {} laid, {} blows, {} on the floor's top, the quickest {} m/s, {} N s in all", all.size(), laid[0], hits.size(), hits.stream().filter(h -> h.at.getY() == o.getY() && h.face == Direction.UP).count(), most, push);
             test.assertTrue(ends.values().stream().allMatch(n -> n == 1), "not each once: " + ends);
+            test.assertTrue(stands.isEmpty(), stands.size() + " never began");
+            Base.LOG.info("FLOWN all had begun {} ticks after they were handed over", last[0] - asked[0]);
             test.assertTrue(others[0] == 0, others[0] + " places written by another");
             // 8 m of fall are 13 m/s; the edge of a piece that turns is quicker
             test.assertTrue(most > 9 && most < 25 && hits.stream().anyMatch(h -> h.at.getY() == o.getY() && h.face == Direction.UP), "the floor was not struck: " + hits);

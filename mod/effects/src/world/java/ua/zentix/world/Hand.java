@@ -113,6 +113,11 @@ final class Hand implements Writer.Game {
     }
 
     @Override
+    public boolean ready(Write w) {
+        return w.what() != Write.What.TAKE || laws.begun(w.piece());
+    }
+
+    @Override
     public Held at(long at) {
         BlockPos p = pos(at);
         int code = names.of(level.getBlockState(p));
