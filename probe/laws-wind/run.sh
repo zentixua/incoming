@@ -10,7 +10,7 @@ if [ "$1" = build ]; then
   [ -d $S/build/classes ] || (cd $S && ./run.sh Same > /dev/null)
   [ -d $A/solid/build ] || (cd $A/solid && ./run.sh Table .3 > /dev/null)
   [ -d $A/house/build ] || (cd $A/house && ./run.sh Home .4 4 1 5 1 > /dev/null)
-  for f in Real Exam Small; do if [ -n "$CASES" ]; then cp $CASES/$f.java $b/cases/; else git -C $R show origin/claude/laws-cases:probe/laws-cases/java/$f.java > $b/cases/$f.java; fi; done
+  cp $S/java/Turned.java $b/cases/; for f in Real Exam Small; do if [ -n "$CASES" ]; then cp $CASES/$f.java $b/cases/; else git -C $R show origin/claude/laws-cases:probe/laws-cases/java/$f.java > $b/cases/$f.java; fi; done
 fi
 if [ -z "$BUILT" ]; then rm -rf $b/classes; mkdir -p $b/classes; javac -nowarn -proc:none -d $b/classes -cp "$cp" $b/cases/*.java $R/probe/laws-lead/twenty/*.java $R/probe/laws-lead/joined/*.java $R/probe/laws-lead/laws/Through.java $H/java/*.java; fi
 [ "$1" != build ] || exit 0

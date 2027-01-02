@@ -1,0 +1,13 @@
+cottage                        84 runs, at most 0 blocks differ
+hut of boards 7 x 7            84 runs, at most 0 blocks differ
+judges' wood                   84 runs, at most 0 blocks differ
+judges' stone, board floors    84 runs, at most 0 blocks differ
+brick 13 x 9, board floors     84 runs, at most 0 blocks differ
+brick 13 x 9, concrete floors  84 runs, at most 0 blocks differ
+cabin                          84 runs, at most 0 blocks differ
+barn                           84 runs, at most 0 blocks differ
+villa                          84 runs, at most 0 blocks differ
+brick hall, board roof         84 runs, at most 0 blocks differ
+glasshouse                     84 runs, at most 0 blocks differ
+terrace                        84 runs, at most 0 blocks differ
+31 s

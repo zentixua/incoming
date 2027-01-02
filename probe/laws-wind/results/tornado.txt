@@ -1,0 +1,37 @@
+cottage                         295 blocks,   0 beside it, at most  62 m/s:  295; its strongest gust alone 295; one so strong from the worst of eight sides  295; 576 looks
+cottage                         295 blocks,  50 beside it, at most  45 m/s:   18; its strongest gust alone 9; one so strong from the worst of eight sides   18; 407 looks
+cottage                         295 blocks, 400 beside it, at most  13 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 0 looks
+hut of boards 7 x 7             119 blocks,   0 beside it, at most  62 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides  119; 576 looks
+hut of boards 7 x 7             119 blocks,  50 beside it, at most  45 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 407 looks
+hut of boards 7 x 7             119 blocks, 400 beside it, at most  13 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 0 looks
+judges' wood                    854 blocks,   0 beside it, at most  62 m/s:  854; its strongest gust alone 854; one so strong from the worst of eight sides  854; 576 looks
+judges' wood                    854 blocks,  50 beside it, at most  45 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 407 looks
+judges' wood                    854 blocks, 400 beside it, at most  13 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 0 looks
+judges' stone, board floors     854 blocks,   0 beside it, at most  62 m/s:    5; its strongest gust alone 0; one so strong from the worst of eight sides  211; 576 looks
+judges' stone, board floors     854 blocks,  50 beside it, at most  45 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    1; 407 looks
+judges' stone, board floors     854 blocks, 400 beside it, at most  13 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 0 looks
+brick 13 x 9, board floors      510 blocks,   0 beside it, at most  62 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 576 looks
+brick 13 x 9, board floors      510 blocks,  50 beside it, at most  45 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 407 looks
+brick 13 x 9, board floors      510 blocks, 400 beside it, at most  13 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 0 looks
+brick 13 x 9, concrete floors   510 blocks,   0 beside it, at most  62 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 576 looks
+brick 13 x 9, concrete floors   510 blocks,  50 beside it, at most  45 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 407 looks
+brick 13 x 9, concrete floors   510 blocks, 400 beside it, at most  13 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 0 looks
+cabin                           132 blocks,   0 beside it, at most  62 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 576 looks
+cabin                           132 blocks,  50 beside it, at most  45 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 407 looks
+cabin                           132 blocks, 400 beside it, at most  13 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 0 looks
+barn                            674 blocks,   0 beside it, at most  62 m/s:  674; its strongest gust alone 674; one so strong from the worst of eight sides  674; 576 looks
+barn                            674 blocks,  50 beside it, at most  45 m/s:    7; its strongest gust alone 7; one so strong from the worst of eight sides  237; 407 looks
+barn                            674 blocks, 400 beside it, at most  13 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 0 looks
+villa                           523 blocks,   0 beside it, at most  62 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides  523; 576 looks
+villa                           523 blocks,  50 beside it, at most  45 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 407 looks
+villa                           523 blocks, 400 beside it, at most  13 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 0 looks
+brick hall, board roof          828 blocks,   0 beside it, at most  62 m/s:  535; its strongest gust alone 44; one so strong from the worst of eight sides  445; 576 looks
+brick hall, board roof          828 blocks,  50 beside it, at most  45 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    4; 407 looks
+brick hall, board roof          828 blocks, 400 beside it, at most  13 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 0 looks
+glasshouse                      235 blocks,   0 beside it, at most  62 m/s:  235; its strongest gust alone 235; one so strong from the worst of eight sides  235; 576 looks
+glasshouse                      235 blocks,  50 beside it, at most  45 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 407 looks
+glasshouse                      235 blocks, 400 beside it, at most  13 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 0 looks
+terrace                        1072 blocks,   0 beside it, at most  62 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 576 looks
+terrace                        1072 blocks,  50 beside it, at most  45 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 407 looks
+terrace                        1072 blocks, 400 beside it, at most  13 m/s:    0; its strongest gust alone 0; one so strong from the worst of eight sides    0; 0 looks
+25 s

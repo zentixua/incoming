@@ -80,17 +80,19 @@ final class Winds {
         Stand s = of(h.town);
         double strong = 0, straight = 0;
         int looks = 0;
+        double[] own = EIGHT[0];
         for (double t = -40; t <= 40; t += .05) {
             double dx = -15 * t, dz = off, r = Math.max(1, Math.hypot(dx, dz)), turn = most * Math.min(r / 50, 50 / r), vx = -dz / r * turn + 15, vz = dx / r * turn, v = Math.hypot(vx, vz);
-            strong = Math.max(strong, v);
-            if (v <= 20) continue;
+            if (v <= 20) { strong = Math.max(strong, v); continue; }
             looks++;
             // the side in sixteenths of a turn, as the law is asked
             double a = Math.rint(Math.atan2(vz, vx) / (Math.PI / 8)) * Math.PI / 8;
-            s.wind(q(v), Math.round(Math.cos(a) * 1e6) / 1e6, Math.round(Math.sin(a) * 1e6) / 1e6, Stand.GUST);
+            double ux = Math.round(Math.cos(a) * 1e6) / 1e6, uz = Math.round(Math.sin(a) * 1e6) / 1e6;
+            if (v > strong) { strong = v; own = new double[]{ux, uz}; }
+            s.wind(q(v), ux, uz, Stand.GUST);
         }
         for (double[] to : EIGHT) straight = Math.max(straight, one(h.town, strong, to, Stand.GUST).size());
-        return String.format(Locale.ROOT, "%-30s %4d blocks, %3.0f beside it, at most %3.0f m/s: %4d; one gust so strong from its worst of eight sides %4.0f; %d looks", h.name, s.n, off, strong, s.lost(), straight, looks);
+        return String.format(Locale.ROOT, "%-30s %4d blocks, %3.0f beside it, at most %3.0f m/s: %4d; its strongest gust alone %d; one so strong from the worst of eight sides %4.0f; %d looks", h.name, s.n, off, strong, s.lost(), one(h.town, strong, own, Stand.GUST).size(), straight, looks);
     }
 
     /** Turned by quarters, mirrored, listed in another order, moved: blocks that differ. */
