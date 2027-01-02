@@ -22,13 +22,15 @@ final class Outs {
     private final int[] at, x, y, z, face, rooms;
     /** By opening, of this tick: kg, J, kg of soot. */
     private final double[][] sum;
-    private final List<double[][]> ticks = new ArrayList<>();
-    /** kg of soot that is still inside. The gas is taken as mixed there (est.): the law carries it along only while it burns. */
+    private final List<Struck.Out> told = new ArrayList<>();
+    private final double when;
+    private int ticks;
+    /** kg of soot that is still inside; none of a charge that went off out of doors. The gas is taken as mixed there (est.): the law carries it along only while it burns. */
     private double soot;
 
-    Outs(Cells found, int[] bx, int[] by, int[] bz, Blown w, double kg) {
+    Outs(Cells found, int[] bx, int[] by, int[] bz, Blown w, Struck.Burst u) {
         this.w = w;
-        soot = kg * SOOT;
+        when = u.when();
         Air air = w.air();
         int n = 0;
         int[] a = new int[16], x = a.clone(), y = a.clone(), z = a.clone(), f = a.clone(), in = new int[16];
@@ -36,6 +38,7 @@ final class Outs {
         if (air != null && bx.length > 0) {
             int[] lo = {min(bx), 0, min(bz)}, hi = {max(bx), max(by), max(bz)};
             Inside inside = new Inside((p, q, r) -> { Stuff s = found.at(p, q, r); return q < 0 || s.solid() && s.cover() >= .5; }, lo[0] - 1, lo[1], lo[2] - 1, hi[0] + 1, hi[1] + 1, hi[2] + 1);
+            for (int k = -1; k < 6; k++) if (inside.at(u.x() + (k == 0 ? 1 : k == 1 ? -1 : 0), u.y() + (k == 2 ? 1 : k == 3 ? -1 : 0), u.z() + (k == 4 ? 1 : k == 5 ? -1 : 0))) soot = u.kg() * SOOT;
             for (int q = lo[1]; q <= hi[1]; q++) for (int p = lo[0]; p <= hi[0]; p++) for (int r = lo[2]; r <= hi[2]; r++) {
                 int i = inside.at(p, q, r) ? air.at(p, q, r) : -1;
                 if (i < 0) continue;
@@ -74,18 +77,17 @@ final class Outs {
     }
 
     private void tick() {
-        ticks.add(Arrays.stream(sum).map(double[]::clone).toArray(double[][]::new));
-        for (double[] s : sum) Arrays.fill(s, 0);
+        for (int o = 0; o < at.length; o++) {
+            double[] s = sum[o];
+            // a gram is nothing anybody sees or hears
+            if (Math.abs(s[0]) > .001) told.add(new Struck.Out(x[o], y[o], z[o], face[o], when + ticks * TICK, when + (ticks + 1) * TICK, s[1], s[0], s[2]));
+            Arrays.fill(s, 0);
+        }
+        ticks++;
     }
 
-    /** {@code when}: of the burst. */
-    void all(double when, List<Struck.Out> to) {
-        if (at.length == 0) return;
+    void all(List<Struck.Out> to) {
         tick();
-        for (int t = 0; t < ticks.size(); t++) for (int o = 0; o < at.length; o++) {
-            double[] s = ticks.get(t)[o];
-            // a gram is nothing anybody sees or hears
-            if (Math.abs(s[0]) > .001) to.add(new Struck.Out(x[o], y[o], z[o], face[o], when + t * TICK, when + (t + 1) * TICK, s[1], s[0], s[2]));
-        }
+        to.addAll(told);
     }
 }
