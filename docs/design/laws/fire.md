@@ -1,6 +1,6 @@
 # Warmth and turning: the fires of the engine
 
-The laws *Warm* and *Turn* (`foundation.md`, sections 4.3 and 6) as a real solver in `mod/laws` (package `ua.zentix.fire.law`, nothing but the JDK): `Fire`, its rooms `Halls` and their air `Draft`. Behind the engine's seam it is `Burning` (`seam/Heat`). Everything is in-game: blocks, rooms of blocks, air of rooms. Marks: **P** measured here, **S** a
+The law *Heat* (`foundation.md`, sections 4.3 and 6) as a real solver in `mod/laws` (package `ua.zentix.fire.law`, nothing but the JDK): `Fire`, its rooms `Halls` and their air `Draft`. Behind the engine's seam it is `Burning` (`seam/Heat`). Everything is in-game: blocks, rooms of blocks, air of rooms. Marks: **P** measured here, **S** a
 source's measurement, **R** reasoned, **G** guess.
 
 ## 1. The mark, written before any code of the solver

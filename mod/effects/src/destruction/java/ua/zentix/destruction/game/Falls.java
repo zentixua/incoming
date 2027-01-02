@@ -300,6 +300,10 @@ public final class Falls {
         by(level, cause, bodies, Flown.Body::from, owner).forEach(Wreck::fly);
     }
 
+    public void fly(ServerLevel level, Cause cause, Flown.Part part, Flown owner) {
+        by(level, cause, List.of(part), p -> BlockPos.containing(p.at()), owner).forEach((w, l) -> l.forEach(w::fly));
+    }
+
     /** What is in bits as it leaves the world. */
     public void breaks(ServerLevel level, Cause cause, List<Flown.Bits> bits, Flown owner) {
         by(level, cause, bits, Flown.Bits::from, owner).forEach(Wreck::breaks);

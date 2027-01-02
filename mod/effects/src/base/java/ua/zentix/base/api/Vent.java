@@ -12,13 +12,11 @@ import net.minecraft.world.phys.Vec3;
  * @param kg     gas a second, kg, air of the place among it; below 0: in, as a room that has blown out breathes back
  * @param speed  of the stream, m/s, never below 0
  * @param kelvin of the gas
- * @param soot   kg of soot in a kg of it
- * @param dust   kg of dust that hangs in a kg of it
  */
-public record Vent(Vec3 at, Vec3 way, double area, double wide, double kg, double speed, double kelvin, double soot, double dust) {
+public record Vent(Vec3 at, Vec3 way, double area, double wide, double kg, double speed, double kelvin) {
     /** The same opening when {@code share} of the stream is left: what drives it drives kilograms and speed alike. */
     public Vent times(double share) {
-        return new Vent(at, way, area, wide, kg * share, speed * Math.abs(share), kelvin, soot, dust);
+        return new Vent(at, way, area, wide, kg * share, speed * Math.abs(share), kelvin);
     }
 
     /** Of the gas at the air's own pressure, kg/m³. */

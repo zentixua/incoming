@@ -37,8 +37,6 @@ public interface Struck {
         boolean on(double until);
         /** All that has gone before the moment it was worked to, by time and then by block. */
         List<Gone> gone();
-        /** What has come out through the building's openings into the open by then: for the picture and for whoever stands there. */
-        List<Out> out();
         double rests();
         /** What has been pressed by then, still stands and will not be what it was ({@link #SEEN}), each block once: for the picture and for whoever keeps it. This law has no use for it. */
         default List<Bent> bent() { return List.of(); }

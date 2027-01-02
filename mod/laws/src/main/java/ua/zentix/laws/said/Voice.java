@@ -46,6 +46,8 @@ public final class Voice implements Laws {
         // it was ended, and the power went before the log knew
         orphans.addAll(engine.ruling());
         orphans.removeAll(rules.keySet());
+        // what fire has left of blocks was never said in the language
+        orphans.removeIf(d -> Run.weak(engine.rule(d)) != null);
         // what the log has told again while it was played was told before
         engine.met(false);
     }
@@ -299,12 +301,14 @@ public final class Voice implements Laws {
         known(by);
         if (from.frame() != null || to.frame() != null) throw not("changes blocks of what moves");
         // he takes away what was there, and wants nothing to come of it
-        if (!by.may("falls") || !by.may("blocks")) return;
+        if (!by.may("blocks")) return;
         long a = At.of(floor(Math.min(from.x(), to.x())), floor(Math.min(from.y(), to.y())), floor(Math.min(from.z(), to.z()))), b = At.of(floor(Math.max(from.x(), to.x())), floor(Math.max(from.y(), to.y())), floor(Math.max(from.z(), to.z())));
         long n = named(Gift.at(from, 0, by), 0).number;
-        out.soon(() -> out.hear(new Line.Give(0, Run.touched(n, a, b))));
+        out.soon(() -> { if (!by.may("falls")) out.hear(new Line.Holds(n)); out.hear(new Line.Give(0, Run.touched(n, a, b))); });
     }
     private static int floor(double v) { return (int) Math.floor(v); }
+    /** A name for what somebody does there that no word of the language says: blocks another law takes, and the like. */
+    public long deed(Place at, Cause by) { here(at); known(by); return named(Gift.at(at, 0, by), 0).number; }
 
     @Override public List<Deed> deeds(String mod) { List<Deed> l = new ArrayList<>(); for (Doing d : live.values()) if (d.cause.mod().equals(mod)) l.add(d); for (Ruling d : rules.values()) if (d.cause.mod().equals(mod)) l.add(d); l.sort(Comparator.comparing(Deed::id)); return l; }
 

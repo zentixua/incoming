@@ -15,6 +15,10 @@ repositories {
         filter { includeGroup 'maven.modrinth' }
     }
     exclusiveContent {
+        forRepository { maven { url = 'https://maven.createmod.net' } }
+        filter { includeGroup 'net.createmod.ponder' }
+    }
+    exclusiveContent {
         forRepository { maven { url = 'https://maven.ryanhcode.dev/releases' } }
         filter { includeGroupAndSubgroups 'dev.ryanhcode' }
     }

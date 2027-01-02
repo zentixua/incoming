@@ -84,7 +84,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   doors. A Shahed that flies into a closed room blows the whole room out.
   A room is the air around the charge under a roof or a ceiling, a cave or a bunker as much as a house: an empty
   window or door is a vent, not open air, so a room whose windows are already gone still holds the gases long enough.
-  A very large or very high hall or cave holds the gases for less time, and the smoke of a fire too; under a roof more than about 60 blocks up, the air counts as open.
+  A very large or very high hall or cave holds the gases for less time, and the smoke of a fire hangs thinner in it; under a roof more than about 60 blocks up, the air counts as open.
   The air under an eave, a porch or a bridge is open along a whole side: the gases leave it at once, so it is no room.
   A charge that breaches a wall or a roof from outside sends the part of its gases that went through the breach into
   the room behind. A Shahed's or a Grad's share blows that room's walls out. A Lancet's share through a brick or
@@ -166,9 +166,11 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   breaks away, the fuel drips down to the next surface, so fuel fire never hangs in the air. Planks, logs and anything
   else that burns catch fire from it. Near the end the flames go out from the edge inward, and
   when the fuel is gone they die, unless something flammable beside them is still burning.
-- **A fire that a strike lit** starts small and grows: it climbs, passes to what stands beside it, and jumps to the next house
-  only close by or downwind. A wooden house burns whole in minutes; leaves, wool and thin boards are gone, logs stay as a
-  charred frame. Smoke gathers under the ceiling of a room and comes down: it chokes whoever has their eyes in it, so crouch
+- **A fire that a strike lit** starts at a corner of one block and grows: it climbs, passes to what stands beside it, and jumps to the next house
+  only close by or downwind. One burning block takes some minutes to become a real fire; after that a wooden house burns whole in minutes, with the
+  vanilla day in under ten; with longer days what already burns lasts longer. Leaves, wool and thin boards are gone, logs stay as a
+  charred frame, and what stood on burnt boards comes down. A fire breathes the air of its room: with every door and window shut it dies down and
+  only smoulders, and flares up again when you open the door soon after. Smoke gathers under the ceiling of a room and comes down: it chokes whoever has their eyes in it, so crouch
   below it and get out; an open door or a hole in the wall lets it out. Water puts the fire out with a puff of steam and a
   hiss, best while it is small. A wind charge blows out a small fire (the breeze's own reaches further); a wall on fire and
   poured fuel burn on. Fire that a strike did not light (lightning, lava, flint and steel) stays the game's own, unless you
