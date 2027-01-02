@@ -12,6 +12,9 @@ public final class LabCells {
     }
 
     private final Full full;
+    /** Blocks whose lower half is solid, as rubble lies; null: none. */
+    public @org.jetbrains.annotations.Nullable Full slabs;
+    private int slab = -1;
     private final ShapeTable table = new ShapeTable();
     private final CellPyramid pyramid = new CellPyramid();
     private final Map<Long, GasUnit> units = new HashMap<>();
@@ -53,6 +56,7 @@ public final class LabCells {
         if (known != null) return known;
         short[] ids = new short[4096];
         for (int i = 0; i < 4096; i++) ids[i] = full.at(sx * 16 + (i & 15), sy * 16 + (i >> 8), sz * 16 + (i >> 4 & 15)) ? ShapeTable.CLOSED : ShapeTable.OPEN;
+        if (slabs != null && full == this.full) { if (slab < 0) slab = table.id(GasShape.of(new double[][] {{0, 0, 0, 1, .5, 1}})); for (int i = 0; i < 4096; i++) if (ids[i] == ShapeTable.OPEN && slabs.at(sx * 16 + (i & 15), sy * 16 + (i >> 8), sz * 16 + (i >> 4 & 15))) ids[i] = (short) slab; }
         GasUnit u = pyramid.section(ids, table, kind);
         units.put(key, u); if (full == blocks) inner.add(key);
         return u;

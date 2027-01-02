@@ -7,6 +7,8 @@ import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.OwnExplosions;
+import ua.zentix.base.api.Shock;
+import ua.zentix.base.api.sound.Exposure;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.game.Materials;
@@ -37,7 +39,6 @@ import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.blast.law.FuelBall;
 import ua.zentix.incoming.nuclear.model.GroundShock;
-import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.registry.ModDamageTypes;
 import ua.zentix.incoming.registry.ModParticles;
 import ua.zentix.incoming.strike.ImpactCost;
@@ -110,6 +111,11 @@ public final class Warheads {
         StrikeWorld.get(level).add(new SurfaceBlast(level, weapon, pos, null, null, level.random.nextLong(), null, holed, heading));
     }
 
+    /** How far players are told of {@code kg} of TNT working in the air, blocks: seen to far_range, heard by the law of every blast ({@link Exposure#reach}). */
+    private static double told(double kg) {
+        return Math.max(IncomingConfig.SERVER.farRange.get(), Exposure.reach(Shock.GROUND * kg));
+    }
+
     /**
      * Bunker-buster entered ground at {@code speed} m/s: no explosion (delay fuze), body-ground impact. Clients
      * get entry ejecta dust/impact sound; nearby players get ground impulse from impact energy.
@@ -118,9 +124,7 @@ public final class Warheads {
         long t0 = System.nanoTime();
         GroundMaterial mat = GroundMaterial.sample(level, BlockPos.containing(point));
         double hit = BunkerImpact.equivalentTnt(WeaponSpec.BUNKER.payload().article().dryMass(), speed);
-        double reach = Math.max(IncomingConfig.SERVER.farRange.get(), Math.min(IncomingConfig.FAR_RANGE_MAX,
-                HearingModel.audibleRangeM(BunkerImpact.airTnt(hit))));
-        StrikeClouds.send(level, point, reach, new S2C.BunkerImpact(point, mat.ordinal(), (float) speed));
+        StrikeClouds.send(level, point, told(BunkerImpact.airTnt(hit)), new S2C.BunkerImpact(point, mat.ordinal(), (float) speed));
         // Estimate: use equal TNT energy for the kinetic contact pulse; this is not a measured impact spectrum.
         // TM coupling is applied once to the full source energy, not again after subtracting its airborne share.
         quake(level, new S2C.Quake(point, hit, 0, mat.ordinal(), level.getGameTime()));
@@ -394,10 +398,7 @@ public final class Warheads {
                     case ROCKET -> S2C.Blast.ROCKET;
                     case DRONE, NONE -> S2C.Blast.DRONE;
                 };
-                // Visible to far_range, audible while charge blast exceeds quiet-night background (HearingModel), capped
-                // at server's far-data range.
-                double reach = Math.max(IncomingConfig.SERVER.farRange.get(),
-                        Math.min(IncomingConfig.FAR_RANGE_MAX, HearingModel.audibleRangeM(spec.charge())));
+                double reach = told(spec.charge());
                 this.reach = reach;
                 this.born = level.getGameTime();
                 this.seed = seed;
@@ -601,8 +602,7 @@ public final class Warheads {
             this.area = BlastArea.hold(level, pos, held, impact);
             try {
 
-                // Visible to far_range, audible to air-escaped charge share's sound range (HearingModel).
-                double reach = Math.max(IncomingConfig.SERVER.farRange.get(), Math.min(IncomingConfig.FAR_RANGE_MAX, HearingModel.audibleRangeM(air)));
+                double reach = told(air);
                 // the strike's show: its cloud's apex (no crater fuel)
                 int show = StrikeShow.apexTicks(level);
                 area.show(level.getGameTime() + show);
@@ -633,9 +633,7 @@ public final class Warheads {
                 // the gases leave by the bomb's bore
                 if (!law.breaches()) {
                     double air = law.airCharge(hole);
-                    StrikeClouds.send(level, entry,
-                            Math.max(IncomingConfig.SERVER.farRange.get(), Math.min(IncomingConfig.FAR_RANGE_MAX, HearingModel.audibleRangeM(air))),
-                            new S2C.Vent(entry, ventMat.ordinal(), (float) air));
+                    StrikeClouds.send(level, entry, told(air), new S2C.Vent(entry, ventMat.ordinal(), (float) air));
                 }
             }
             if (shot.happened() && ++since == SINKS && !open && law.subsides(in) && area.rules().blockDamage() && area.rules().collapse()) {
