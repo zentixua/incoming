@@ -919,7 +919,7 @@ public final class Fire {
         double burntOf = (1 - c.fuel) * f.kg * f.joules / Math.max(1, faces(c));
         // and then goes on at a third: char burns away outside as fast as it grows inside (the cone; .65 mm a minute in Eurocode 5)
         double shut = Math.min(2, burntOf / f.chars);
-        return cover * GIVES * (on + own) * f.peak / (1 + shut) * (1 - .8 * c.wet) * (c.luck > 0 ? c.luck : (c.luck = .75 + .5 * chance(c, 1)));
+        return cover * GIVES * (Math.min(on, SIGMA * FLAME * FLAME * FLAME * FLAME) + own) * f.peak / (1 + shut) * (1 - .8 * c.wet) * (c.luck > 0 ? c.luck : (c.luck = .75 + .5 * chance(c, 1)));
     }
 
     /** Faces its flame has or has had. */

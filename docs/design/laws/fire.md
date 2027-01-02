@@ -51,13 +51,13 @@ Outside the game by `probe/build-fire/run.sh <trial>` and `blast.sh <trial>`. **
 | **F2** | eight of eight within 20 % with three layers of air, seven (eight within 30 %) with two | passes |
 | **F3** | wooden walls: full after 165 s in a room two blocks high, 144 in one of three; with the ceiling 128 and 140; no wood: never | the room of three blocks is 6 s too early |
 | **F4** | wooden ceiling full after 157 s, stone never | passes, with a heap two blocks high |
-| **F5** | .82, .76, 1.36, .71 of 1.35 MW × A√H for holes of 1 × 2, 2 × 2, 1 × 1, 3 × 2; 454, 650, 406, 734 °C | heat passes but the last, by a hair; **warmth misses**: 150 to 400 °C too cool. All the walls of a wooden room take heat here and a real one has a fire load in its middle (**R**) |
+| **F5** | .82, .76, 1.28, .72 of 1.35 MW × A√H for holes of 1 × 2, 2 × 2, 1 × 1, 3 × 2; 454, 650, 400, 736 °C | heat passes; **warmth misses**: 150 to 400 °C too cool. All the walls of a wooden room take heat here and a real one has a fire load in its middle (**R**) |
 | **F6** | shut: no heat after some 100 s, oxygen down to 2.5 %, no block gone; opened after 600 s: full again 33 s later. Opened after an hour: all walls burn again within a minute, at 400 to 450 °C | **the hour misses**: chars glow on by the little air that leaks in and keep the room near 400 °C, as a charcoal kiln's do (**R**). Oxygen goes half a percent lower than the mark |
 | **F7** | first room full in 1.5 min, all burns after 3.5, first block gone after 11, 20 % of the blocks that burn gone at 20 min, half at 2 h; the frame of logs stays | **too quick at its beginning** (mark: 2 and 5 min), and with logs that char half the blocks go and not six tenths |
 | **F8** | 2.5 kPa with 5 m² open, 5.0 with 3: twice as much (2.5 to 3.5 and 6 to 8 measured), flame .38 m/s through still gas, wrinkled twice (**G**, set before the run) | passes. The first form lit whole shells of blocks at once and rang: 7 kPa by any hole. **Not in the game:** nothing there leaks gas yet |
 | **L1** | joules to 2e-14 of what was given, oxygen to 4e-14 kg | passes |
 | **L2** | 100 kW, 10 s: 1, 9, 24 K over the yard at the three heights, by the blast's air 5, 9, 21. 500 kW: 17, 68, 116 against 52, 58, 72 | passes at 100 kW, **misses at 500**: blocks of a metre mix a flame's stream into the room that in truth rises as one (F2 holds the slow air to a measured room). Heat gone out says nothing at one pressure: it is all of it in both |
-| **L3** | out after 729, 740, 690 s with steps of .1, .5, 1.2 s, the same 386 blocks left | passes |
+| **L3** | out after 742, 748, 764 s with steps of .1, .5, 1.2 s, the same 386 blocks left | passes |
 | **L4** | cut up otherwise: the same bits. Saved and gone on: the same cells to a float, the fire within a minute and 40 blocks | **the save is not to the bit**: warmth is kept in floats, and what had just caught is not kept |
 | **L5** | 1 kg takes 2.6 MJ by the law's own number; quenched blocks are wet and do not light again (`FireTest`) | passes |
 | **L6** | 37 of 37, with the changes below | |
@@ -70,3 +70,6 @@ a roof comes down within 40. TNT over a plank just lit goes off after some 100 s
 
 **What it took.** A flame that lives in poorer air the more heat its fuel takes (`Fire.lives`): with the warmth of the air alone a wooden room with a door stood at 370 °C and half its heat, and did not wake. And two faults that only the game showed: a flame outside
 heated a shut room through a metre of wood to 1500 °C, and walls that had no air to light in kept the day out of a house for as long as they warmed.
+
+**Price** (**P**, `FireBench` with `LAB_FIRES=houses`, a hundred houses lit at once, four cores, the old law and the new in one session). At its dearest minute a tick is 2.8 ms (95 %: 7.6) against 3.8 (9.4) before, and all threads 35 ms a tick against 43. The fire
+lasts longer, for a flame spreads in real time: in the mean of ten minutes a tick costs 2.2 ms, as it did in the seven the old one burned, and the whole fire half as much again. So **G2** holds for every minute by the worst, not by the sum.

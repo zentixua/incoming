@@ -691,7 +691,8 @@ class FireTest {
         y.start(7);
         y.spark();
         y.burn(Yard.STEP, 1200);
-        for (double t = 0; t < 400; t += 1) y.fire.step(1);
+        // stone that stood in a fire is warm for half an hour
+        for (double t = 0; t < 3600; t += 1) y.fire.step(1);
         assertFalse(y.fire.step(1));
         y.fire.begin(1);
         int parts = 1;
