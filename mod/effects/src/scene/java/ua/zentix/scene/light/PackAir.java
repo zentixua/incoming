@@ -27,6 +27,13 @@ public final class PackAir {
     /** Trial: how thick the air is, too, is read from the pack's picture, and whatever else asks stands in that air as the matter does ({@code diag packair=2}, {@code -Dzentix.pack_air=thick}); else it stays ours. */
     public static boolean thick = "thick".equals(System.getProperty("zentix.pack_air"));
 
+    /**
+     * presentation: how much of what the land says of the thickness smoke takes: 1 all of it; {@link #HALFWAY}, the middle of the trial ({@code diag packair=3}), leaves a strike at 3 km about half of its contrast under Photon and at 6 km a quarter.
+     * Colour and height stay as read.
+     */
+    public static double part = 1;
+    public static final double HALFWAY = .35;
+
     private static final int W = 96, H = 54, SLOTS = Readback.SLOTS;
     private static final long APART = 60_000_000;
     private static final FarAir AIR = new FarAir();
@@ -141,7 +148,7 @@ public final class PackAir {
      */
     public static float thicken(float[] air) {
         if (!thick || !active() || AIR.share() < 1e-3) return 0;
-        double k = AIR.share(), own = air[0]; air[0] = (float) (AIR.more() + own * (1 - k)); air[2] += (float) (.6 * own * k); air[3] = (float) (air[3] * (1 - k) + k * AIR.high()); return (float) k;
+        double k = AIR.share(), own = air[0]; air[0] = (float) (AIR.more() * part + own * (1 - k)); air[2] += (float) (.6 * own * k); air[3] = (float) (air[3] * (1 - k) + k * AIR.high()); return (float) k;
     }
 
     /** Light of the open sky, linear, by the hour and the weather alone: a flash of lightning or a potion lights the game's map and not the pack's horizon. */
