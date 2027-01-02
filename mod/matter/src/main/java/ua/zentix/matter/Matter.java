@@ -10,6 +10,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.slf4j.Logger;
 import ua.zentix.matter.blocks.ClientGas;
+import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.Cause;
 import ua.zentix.matter.source.Front;
@@ -111,6 +112,8 @@ public final class Matter {
         private @Nullable Cause cause;
         /** Age up to which its matter was given, s; NaN before the first step. */
         private double given = Double.NaN;
+        /** Age up to which it gave before its place was full and it waited, s; NaN: it never was. */
+        private double filled = Double.NaN;
         /** Where its cloud was at the last step, by the world: middle and radius; null: it has none. */
         private double @org.jetbrains.annotations.Nullable [] place;
         /** Seconds until it begins, as {@link Matter#expect(List, double)} said last. */
@@ -1286,7 +1289,7 @@ public final class Matter {
                 if (s.wave != null) engine.wave(s.wave, reached, step);
                 // before its walls have gone there is no place for a great burst: it waits as one for which the step has none, and then gives at once what it owes
                 double room = !s.sudden || s.wide || of.isEmpty() ? 1 : Release.room(blocks, x, s.at.y, z, s.source.released(0, until));
-                if (room < 1) { if (age < Release.OPENS) continue; double held = Release.room(blocks, x, s.at.y, z, s.source.released(0, s.source.end())); of.replaceAll(r -> r.times(held)); }
+                if (room < 1) { if (age < Release.OPENS) continue; if (Double.isNaN(s.filled)) s.filled = s.given; Amounts ever = s.source.released(0, s.source.end()); double held = Release.rest(Release.room(blocks, x, s.at.y, z, ever), ever, s.source.released(0, s.filled)); of.replaceAll(r -> r.times(held)); }
                 if (!fits(in.size(), of.size(), places)) { waiting = true; continue; }
                 if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty() || s.pent > Release.NONE) s.pent = Release.indoors(of, blocks, lies(s, age, t), x, s.at.y, z, s.pent, step, vents); MatterCalls.mark("indoors"); }
                 if (!of.isEmpty() || s.wave != null) engine.gave(s.fades);
