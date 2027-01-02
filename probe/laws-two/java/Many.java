@@ -30,6 +30,8 @@ final class Many {
     final double far;
     /** For the trial: bare ground that another charge joins is worked again from its beginning. */
     static boolean ANEW;
+    /** For the trial: what is thrown out strikes nothing. */
+    static boolean THROWS = !Boolean.getBoolean("throwless");
     /** For the trial: the gas is worked wherever it is near, though every wall holds many times what the fronts bring. */
     static boolean WORKS = Boolean.getBoolean("works");
     /** For the trial: the box is that of all charges from the first on. */
@@ -837,6 +839,7 @@ final class Many {
     /** s in which a thing falls a metre. */
     private static final double FALLS = Math.sqrt(2 / 9.81);
     private void flies(int i, int sides) {
+        if (!THROWS) return;
         double speed = pace[i], m = s.stuff[i].mass() * speed / Math.max(1, Integer.bitCount(sides)), thick = Math.max(.001, s.stuff[i].thickness());
         for (int k = 0; k < 6; k++) if ((sides >> k & 1) != 0) flights.add(new Flight(s.x[i], s.y[i], s.z[i], k ^ 1, speed, m, m * speed / thick, when[i]));
     }
