@@ -48,3 +48,7 @@ Stills and neighbouring frames; no jumps.
 Ground passes at every yield. Air misses but for 1 Mt: late caps are compact, crisp, neither roll nor spread; the stem is a separate furry column with a blunt tip. Both: fire at 2 to 7 s has beads with dark outlines (softer in the engine), after 15 s the cloud hardly churns.
 
 After this round the air caps were remade (`form/air/`): flat, white, soft, hemmed to 150 s. Not judged blind since. Left: shaggy stem with a blunt or pointed head until it joins; at 1 kt it lets go of the cap by 60 s.
+
+## Artem, 2 January: the motion fails
+15 kt and 1 Mt alike: the cap rolls strangely, "like a transformer that tries to take the shape it needs", and changes shape without reason; the Nevada film feels right. This stands above the marks here: every round judged stills.
+Cause by the code, a test is running: `settle()` fills smoke anew into some 20 hidden balls within .1 to .4 s and empties it between them, the balls go round one ring whole. Measured at 15 kt: 12 to 28 s, smoke sinks along Nevada's cap at .06 to .09 of its width a second, steadily; along ours at .01 to .06, unevenly (weak measure: hand-marked caps, a panning camera).
