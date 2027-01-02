@@ -159,27 +159,6 @@ public final class PallGround {
         fill();
     }
 
-    /**
-     * Diagnostics (client scenario {@code dw:ground=<prefix>}): the map as filled and as known, little-endian float32
-     * {@code <prefix>_filled.f32} (height, water, hard, sand per cell) and {@code <prefix>_known.f32} (height; NaN unknown), with its
-     * place in {@code <prefix>.json}.
-     */
-    public void writeDiag(String prefix) throws java.io.IOException {
-        java.nio.file.Path base = java.nio.file.Path.of(prefix);
-        java.nio.file.Files.createDirectories(base.toAbsolutePath().getParent());
-        java.nio.ByteBuffer a = java.nio.ByteBuffer.allocate(map.length * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-        a.asFloatBuffer().put(map);
-        java.nio.file.Files.write(java.nio.file.Path.of(prefix + "_filled.f32"), a.array());
-        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(known.length * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-        b.asFloatBuffer().put(known);
-        java.nio.file.Files.write(java.nio.file.Path.of(prefix + "_known.f32"), b.array());
-        int n = 0;
-        for (float k : known) if (!Float.isNaN(k)) n++;
-        java.nio.file.Files.writeString(java.nio.file.Path.of(prefix + ".json"), String.format(java.util.Locale.ROOT,
-                "{\"side\": %d, \"cx\": %.3f, \"cz\": %.3f, \"groundY\": %.3f, \"half\": %.3f, \"cell\": %.3f, \"lo\": %.3f, \"hi\": %.3f, \"known\": %d, \"version\": %d}",
-                SIDE, cx, cz, groundY, half, cell, lo, hi, n, version));
-    }
-
     /** Map half-side, blocks. */
     double half() {
         return half;

@@ -28,7 +28,6 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | craigsmith | [S32-27 Titan missile launch; long.wav](https://freesound.org/s/675750/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | craigsmith | [S10-19 Falling wooden beam; big interior crash; house collapses; long.wav](https://freesound.org/s/675967/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | csengeri | [Close lightning strike 2018 07 07](https://freesound.org/s/434359/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| deleted_user_9900733 | [UAV explosion in the city](https://freesound.org/s/811474/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | dobroide | [20110212_paraglider.02.wav](https://freesound.org/s/114628/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | felix.blume | [Dynamite explosion in the mountain](https://freesound.org/s/251401/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | felix.blume | [Big dynamite explosion in an open mine (Chile)](https://freesound.org/s/475780/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -43,8 +42,8 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | kyles | [switch big breaker metal click on, off](https://freesound.org/s/451933/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | kyles | [neon tube smash explode shatter glass debris.flac](https://freesound.org/s/453499/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | LukaCafuka | [Glass panel shattering](https://freesound.org/s/758207/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Mil.ru (Ministry of Defence of the Russian Federation) | [S-400 firing at the Ashuluk Training Ground (2020-09-15)](https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | minian89 | [four_jet_engines.wav](https://freesound.org/s/152567/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Ministry of Defence of the Russian Federation | [S-400 firing at the Ashuluk Training Ground (2020-09-15)](https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | nicotep | [EDF_Electrical_substation](https://freesound.org/s/547900/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Nox_Sound | [Foley_Stones_Falls_Debris_Stereo_DR05.wav](https://freesound.org/s/550342/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | OBXJohn | [Gym Lights Powering Up](https://freesound.org/s/262509/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -57,6 +56,7 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | qubodup | [Massive Explosion](https://freesound.org/s/741175/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | qubodup | [Quadcopter Drone Flyby](https://freesound.org/s/854352/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Romaner66 | [Air raid siren in Kyiv](https://freesound.org/s/676589/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| rozhkovkirill | [UAV explosion in the city](https://freesound.org/s/811474/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | SamuelGremaud | [FIRECRACKER](https://freesound.org/s/417524/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Sanderboah | [Geiger counter (dry)](https://freesound.org/s/674113/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Sclolex | [highvoltagearc.wav](https://freesound.org/s/210878/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

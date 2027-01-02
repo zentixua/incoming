@@ -64,6 +64,74 @@ class BuildFixture:
                                                 sha256 or hashlib.sha256(self.jar).hexdigest())
 
 
+def class_file(*members, text=None):
+    """The start of a class file whose constant pool refers to these members ("java/net/Socket.connect")."""
+    pool = []
+    def add(data):
+        pool.append(data)
+        return len(pool)
+    def utf(value):
+        return add(b"\x01" + len(value.encode()).to_bytes(2, "big") + value.encode())
+    for member in members:
+        owner, _, name = member.rpartition(".")
+        owner = add(b"\x07" + utf(owner).to_bytes(2, "big"))
+        kind = add(b"\x0c" + utf(name).to_bytes(2, "big") + utf("()V").to_bytes(2, "big"))
+        add(b"\x0a" + owner.to_bytes(2, "big") + kind.to_bytes(2, "big"))
+    if text:
+        add(b"\x08" + utf(text).to_bytes(2, "big"))
+    return b"\xca\xfe\xba\xbe\0\0\0\x41" + (len(pool) + 1).to_bytes(2, "big") + b"".join(pool)
+
+
+class OpenContentsTests(unittest.TestCase):
+    """The jar is held to META-INF/CONTENTS.txt."""
+
+    def jar(self, **changed):
+        ours = release_checks.OURS
+        files = {"META-INF/CONTENTS.txt": (ROOT / "mod/src/main/resources/META-INF/CONTENTS.txt").read_bytes(),
+                 "incoming.mixins.json": (ROOT / "mod/src/main/resources/incoming.mixins.json").read_bytes()}
+        uses = {"client/map/LssTerrain": ["java/nio/file/Files.newOutputStream"], "legacy/OldNamespace": ["java/nio/file/Files.move"],
+                "client/render/VoxyDepth": ["java/lang/reflect/Field.setAccessible", "java/lang/Class.forName"],
+                "client/sound/SoundFilters$Spr": ["java/lang/reflect/Field.setAccessible", "java/lang/Class.forName"],
+                "client/VoxyIngest": ["java/lang/Class.forName"], "client/map/VoxyTerrain$Access": ["java/lang/Class.forName"],
+                "compat/FlashbackReplay": ["java/lang/Class.forName"], "client/fx/layer/WaterDecal": ["java/lang/Class.forName"],
+                "compat/DynamicLights": ["java/lang/Class.forName"], "client/screen/NuclearReviewScreen": ["org/lwjgl/glfw/GLFW.glfwGetKey"],
+                "compat/ReplayMaterialDelivery": ["io/netty/channel/ChannelPipeline.addBefore"],
+                "entity/StrikeProjectile": ["java/lang/StackWalker.walk"], "work/StallWatch": ["java/lang/Thread.getStackTrace"]}
+        for name, members in uses.items():
+            files[f"{ours}{name}.class"] = class_file(*members)
+        files[f"{ours}nuclear/world/RuinWorkers.class"] = class_file(text="/proc/stat")
+        files.update(changed.pop("files", {}))
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w") as out:
+            for name, content in files.items():
+                if content is not None:
+                    out.writestr(name, content)
+        with zipfile.ZipFile(data) as opened:
+            release_checks.open_contents(opened)
+
+    def test_a_jar_as_told_passes(self):
+        self.jar()
+
+    def test_what_the_text_denies_is_found(self):
+        for member in ("java/net/Socket.connect", "java/net/URLEncoder.encode", "java/lang/ProcessBuilder.start", "java/lang/Runtime.addShutdownHook",
+                       "java/lang/System.getenv", "java/lang/Boolean.getBoolean", "java/lang/invoke/MethodHandles$Lookup.defineClass"):
+            with self.subTest(member=member), self.assertRaisesRegex(ValueError, "says the mod does not do it"):
+                self.jar(files={release_checks.OURS + "New.class": class_file(member)})
+
+    def test_a_new_place_and_a_gone_one_are_found(self):
+        name = release_checks.OURS + "New.class"
+        for member in ("java/nio/file/Files.writeString", "java/lang/reflect/Field.setAccessible", "java/lang/Class.forName"):
+            with self.subTest(member=member), self.assertRaisesRegex(ValueError, "in the jar only .'New'"):
+                self.jar(files={name: class_file(member)})
+        with self.assertRaisesRegex(ValueError, "in the text only .'legacy/OldNamespace'"):
+            self.jar(files={release_checks.OURS + "legacy/OldNamespace.class": None})
+
+    def test_an_untold_file_is_found(self):
+        for name in ("assets/incoming/other.bin", "run.dll", "inner.jar", "com/other/Thing.class"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.jar(files={name: class_file()})
+
+
 class BuildProvenanceTests(unittest.TestCase):
     def test_checked_jar_from_successful_release_dispatch_is_accepted(self):
         self.assertEqual(42, BuildFixture().verify())

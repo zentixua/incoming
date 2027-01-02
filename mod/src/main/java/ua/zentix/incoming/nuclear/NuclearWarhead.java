@@ -50,15 +50,20 @@ import java.util.UUID;
  */
 public final class NuclearWarhead {
     /**
-     * Client scenario ({@code tools/client_scenario.sh}, server in same JVM): wind and detonation seed derive from its number rather than
-     * {@code level.random}, so pall and mushroom frames compare across runs. In game, unchanged.
+     * Wind and detonation seed derive from the detonation's number rather than {@code level.random}, so the frames of two runs
+     * compare. Set only by the repository's client scenarios ({@code src/devtest}, not in the jar); nothing in the mod sets it.
      */
-    private static final boolean SCENARIO = System.getProperty("incoming.scenario") != null;
+    private static boolean repeatable;
     /** Distance from eye (blocks) where terrain between it and fireball is densely checked by heightmap, and step size. */
     private static final double NEAR_TERRAIN = 512, TERRAIN_STEP = 8;
     private static final long SCENARIO_SEED = 0x5CE7A510L;
 
     private NuclearWarhead() {}
+
+    /** Client scenarios: see {@link #repeatable}. */
+    public static void scenarioRepeatable() {
+        repeatable = true;
+    }
 
     /**
      * @param target   aim point (ground beneath epicenter from heightmap)
@@ -88,7 +93,7 @@ public final class NuclearWarhead {
         // prepared for this detonation: location, ground and visibility match the prebuilt ruins
         Detonation g = committed != null ? committed : NuclearWorld.get(level).planned(geometry(level, target, yieldKt, airBurst, scale));
         int id = events.nextId();
-        RandomSource random = SCENARIO ? RandomSource.create(SCENARIO_SEED + id) : level.random;
+        RandomSource random = repeatable ? RandomSource.create(SCENARIO_SEED + id) : level.random;
         // wind is world wind (same as client smoke and trails)
         Wind wind = Wind.at(level.getGameTime());
         Detonation d = new Detonation(id, g.burst(), g.groundY(), yieldKt, g.surface(),
@@ -109,12 +114,8 @@ public final class NuclearWarhead {
 
         ua.zentix.incoming.progress.Progress.witness(level, d);
 
-        long w0 = System.nanoTime();
         NuclearWorld.get(level).onDetonation(level, d, owner);
-        long w1 = System.nanoTime();
         Blackouts.nuke(level, d, grid);
-        if (ua.zentix.incoming.nuclear.world.NukeDiag.ON) Incoming.LOG.info("DIAG detonation #{}: before world {} ms, world {} ms, blackout {} ms", d.id(),
-                (w0 - started) / 100_000 / 10.0, (w1 - w0) / 100_000 / 10.0, (System.nanoTime() - w1) / 100_000 / 10.0);
         Incoming.LOG.info("Nuclear detonation #{}: {} kt, {}, {} {} {}, scale {}, {} ms", d.id(), Math.round(yieldKt), d.surface() ? "ground burst" : "air burst",
                 Mth.floor(d.burst().x), Mth.floor(d.burst().y), Mth.floor(d.burst().z), scale, (System.nanoTime() - started) / 1_000_000);
         return d;

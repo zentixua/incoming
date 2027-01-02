@@ -2,8 +2,8 @@
 
 ID/namespace `incoming`, command `/incoming`, packages `ua.zentix.incoming`, jar `incoming-<version>.jar`, configs
 `incoming-server.toml`/`incoming-client.toml`. Old `airstrike:*` worlds open through `legacy/` (`OldNamespace` aliases
-registries and `data/airstrike_*.dat`; `LegacyMigration` migrates the old datapack). Open Skies is Artem and friends'
-private pack; never mention it in the mod's public text.
+registries and `data/airstrike_*.dat`; `LegacyMigration` migrates the old datapack). The mod's texts are about the
+mod; the Open Skies packs have their own pages.
 
 A Minecraft game mod: cinematic, realistic in-game strikes with weapons under their real names (Shahed-136, Lancet,
 Grad, cruise missile, B-2 bunker-buster, salvos, nuclear ICBM), launched from a remote with binoculars at whatever the

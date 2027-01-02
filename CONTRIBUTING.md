@@ -14,7 +14,10 @@ cd incoming/mod
 ./gradlew --daemon build
 ```
 
-This builds the jar in `mod/build/libs` and runs the unit tests. It does not
+This builds the development version on `main`. To build the released version
+instead, follow [Build from source](README.md#build-from-source).
+
+The command builds the jar in `mod/build/libs` and runs the unit tests. It does not
 require a personal launcher instance or an AI assistant. To run GameTest without
 an existing instance, from `mod/`:
 

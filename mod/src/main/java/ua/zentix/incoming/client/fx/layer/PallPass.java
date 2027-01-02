@@ -910,12 +910,6 @@ public final class PallPass {
     }
     /** Timestamps: 0 — unchecked, 1 — supported, −1 — unsupported (detail follows setting then). */
     private static int timer;
-    /**
-     * Client scenario ({@code tools/client_scenario.sh}): frames are not real-time; detail follows setting. A scenario that
-     * measures frame time as the game has it ({@code -Dincoming.pall.adaptive=true}) keeps the GPU-budget ladder: pinned, a
-     * frame-time run reports the setting rung's cost the game never holds past a second.
-     */
-    private static final boolean SCENARIO = System.getProperty("incoming.scenario") != null && !Boolean.getBoolean("incoming.pall.adaptive");
     private static double gpuSum, gpuMax, lastGpuMean, lastGpuMax;
     /** The last measured pall frame's GPU time, ms, and the frames drawn so far (diagnostics: {@link #trace}). */
     private static double lastFrameMs;
@@ -1066,10 +1060,10 @@ public final class PallPass {
         Quality quality = FxViews.secondary() || setting == Quality.OFF ? Quality.LOW : setting;
         DETAIL.setting(quality);
         int diagRung = DustWallDiag.rung;
-        if (DETAIL.pin(SCENARIO && diagRung != -2 || diagRung >= 0 || FxViews.secondary() || FlashbackReplay.exporting())) {
+        if (DETAIL.pin(DustWallDiag.pinned && diagRung != -2 || diagRung >= 0 || FxViews.secondary() || FlashbackReplay.exporting())) {
             Step at = LADDER[Math.max(0, DETAIL.level)];
             if (DETAIL.pinned) {
-                pinReason = SCENARIO ? "client scenario" : diagRung >= 0 ? "diagnostics" : FxViews.secondary() ? "secondary view" : "Flashback video export";
+                pinReason = DustWallDiag.pinned ? "client scenario" : diagRung >= 0 ? "diagnostics" : FxViews.secondary() ? "secondary view" : "Flashback video export";
                 Incoming.LOG.info("Nuclear dust pall: {}, detail pinned at the setting {}", pinReason, at.describe());
             } else {
                 Incoming.LOG.info("Nuclear dust pall: {} over, detail follows the GPU budget again from {}", pinReason, at.describe());

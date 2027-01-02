@@ -1,4 +1,4 @@
-Incoming (https://github.com/zentixua/incoming): strikes by Shahed and Lancet drones, cruise missiles, Grad rocket salvos, a B-2, and a nuclear strike.
+Read only by the separate mod Almighty (an AI game master for servers), when it is installed; Incoming itself has no AI and ignores this file. About Incoming (https://github.com/zentixua/incoming): strikes by Shahed and Lancet drones, cruise missiles, Grad rocket salvos, a B-2, and a nuclear strike.
 - Your commands run at permission level 4 with no player, at world spawn in the Overworld (gm.command always; the
   command tool takes pos and dimension). A form without a target uses that position: «incoming salvo <weapon> <count>
   <spread>» and «… me» strike world spawn, where players often are, and grid node add and grid blackout without x y z

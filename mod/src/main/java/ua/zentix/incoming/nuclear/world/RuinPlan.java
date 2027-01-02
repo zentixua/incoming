@@ -638,25 +638,6 @@ public final class RuinPlan {
         return true;
     }
 
-    /** For {@link NukeDiag}: changed plan positions since the snapshot, “old→live” counts (null when current). */
-    @Nullable
-    String staleCells(LevelChunk chunk, Detonation d) {
-        RuinPlan flash = flashOf(chunk);
-        boolean marked = flash == null && FlashScorch.marked(chunk, d.id());
-        LevelChunkSection[] now = chunk.getSections();
-        java.util.Map<String, Integer> diff = new java.util.TreeMap<>();
-        for (int k = 0; k < cells.length; k++) {
-            int c = cells[k], i = section(c);
-            if (i >= now.length) return "section out of range";
-            BlockState live = now[i].getBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15);
-            if (flash != null) live = flash.beforeFlash(c & KEY_MASK, live);
-            else if (marked && fire(live)) live = Blocks.AIR.defaultBlockState();
-            if ((flash != null || marked) && !broken(chunk)) live = unburnt(live, olds[k]);
-            if (normal(live) != normal(olds[k])) diff.merge(olds[k].getBlock().getDescriptionId() + "→" + live.getBlock().getDescriptionId(), 1, Integer::sum);
-        }
-        return diff.isEmpty() ? null : diff.toString();
-    }
-
     /**
      * Fire between the flash and the wave (chunks the flash layer reached) still matches the plan: a flammable block now fire or air burned, an air cell now
      * fire caught. Minecraft fire eats a plank block in seconds, while a real building does not burn through in the

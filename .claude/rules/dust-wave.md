@@ -1,7 +1,7 @@
 ---
 paths:
   - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/DustWallPass.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/DustIntervals.java"
+  - "mod/src/test/java/ua/zentix/incoming/client/fx/layer/DustIntervals.java"
   - "mod/src/main/java/ua/zentix/incoming/client/nuclear/DustSources.java"
   - "mod/src/main/java/ua/zentix/incoming/client/nuclear/DustMaterialTiles.java"
   - "mod/src/main/java/ua/zentix/incoming/client/nuclear/PallField.java"

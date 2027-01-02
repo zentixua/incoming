@@ -18,8 +18,18 @@ import java.util.LinkedHashMap;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-/** Flashback sends its entire seek snapshot in one tick, including raw replay payloads. Pace only our material
- * frames between the play encoder and compression. The event loop owns the queue and also drains while paused. */
+/**
+ * Paces Incoming's own packets while a Flashback replay is being watched. Flashback plays a recording through a server inside the
+ * game, and on a seek that server sends the whole state in one tick, a nuclear strike's ground map included.
+ * <p>
+ * This is a handler in the connection from that replay server to the viewer and nowhere else: {@link FlashbackReplay} attaches it only
+ * when the server is Flashback's. It sees only what is sent, never what is received, and recognises packets by Incoming's own names.
+ * It holds back {@code NukeMaterial}, {@code NukeDetonation} and {@code NukeSync} and sends them over the next ticks, or drops those
+ * a later seek made outdated, {@code NukeSync} without the detonations the replay no longer shows; it reads {@code
+ * NukeMaterialSources} and {@code ReplayTick}. Every other packet, of the game or of another mod, passes through unchanged.
+ * <p>
+ * It stands between the play encoder and compression. The event loop owns the queue and also drains while paused.
+ */
 final class ReplayMaterialDelivery extends ChannelOutboundHandlerAdapter {
     private static final String NAME = "incoming_replay_material";
     private static final byte[] NAME_BYTES = S2C.NukeMaterial.TYPE.id().toString().getBytes(StandardCharsets.UTF_8);

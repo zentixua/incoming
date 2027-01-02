@@ -1,15 +1,21 @@
 package ua.zentix.incoming.client.fx.layer;
 
 /**
- * Diagnostics of the dust wave's passes, set only by the client scenario's {@code dw:} steps (devtest); the defaults draw as
- * shipped. One run switches them between shots, so one take answers which pass a defect comes from. The scene bench sets
- * {@link #heroNear}, {@link #rays} and {@link #rung} from its client environment (tools/stand {@code DiagSwitches}); the mod
- * itself reads no environment.
+ * Switches of the dust wave's and the pall's passes for the repository's own client scenarios ({@code src/devtest}) and scene
+ * bench ({@code tools/stand}), neither of which is in the mod's jar: one run draws the same scene with a pass on and off, so a
+ * take answers which pass a defect comes from. Nothing in the jar but {@code FarBlasts.scenarioHeroProbe}, itself called only
+ * by the scenarios, writes these fields, no setting, property or environment variable reaches them, and the values here are
+ * what every player sees.
  */
 public final class DustWallDiag {
     /**
-     * The pall's rung: −1 as shipped (a client scenario pins the setting's rung), −2 follows the GPU budget as in play, 0 and up
-     * pins that rung (never finer than the setting's), in a client scenario and in the dev client alike.
+     * True: frames are not real-time (a client scenario), so the pall's detail follows the setting instead of the GPU budget,
+     * unless {@link #rung} says otherwise.
+     */
+    public static volatile boolean pinned;
+    /**
+     * The pall's rung: −1 as shipped (a {@link #pinned} scenario holds the setting's rung), −2 follows the GPU budget as in play,
+     * 0 and up pins that rung (never finer than the setting's), in a client scenario and in the dev client alike.
      */
     public static volatile int rung = -1;
     /** False: every frame's march is resolved without the history. */
@@ -31,13 +37,6 @@ public final class DustWallDiag {
     public static volatile int div;
     /** k ≥ 0: the march writes every ray's k-th occupied sample's terms instead of the picture (−1: the picture). */
     public static volatile int probe = -1;
-    /**
-     * Not null: the next drawn frame redraws its march once per occupied sample k = 0 .. {@link #sweepSamples} − 1 with the probe
-     * on and writes each pass's targets to {@code <prefix>_p<k>_*.f32} (one frame: every record walks the same ray), then
-     * clears it.
-     */
-    public static volatile String sweep;
-    public static volatile int sweepSamples = 48;
     /** Above 0: the client scenario turns {@link #freezeAge} on once the front is this many blocks from the camera. */
     public static volatile float freezeAt = -1;
     /** False: the march splits its intervals at a clear gap alone, never at the profile's bend (dustwall.glsl dwKnot). */
@@ -70,8 +69,5 @@ public final class DustWallDiag {
     public static volatile int raySteps;
     /** False: the display composite reads the dust at full resolution (its own wallLayer), not the layer frame's read. */
     public static volatile boolean halfWall = true;
-    /** Not null: the next drawn frame writes the pass's targets to files with this path prefix, then clears it. */
-    public static volatile String dump;
-
     private DustWallDiag() {}
 }

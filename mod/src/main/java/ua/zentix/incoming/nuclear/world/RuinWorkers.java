@@ -385,7 +385,9 @@ public final class RuinWorkers {
      * one ({@code OperatingSystemMXBean.getCpuLoad} keeps one JVM-wide previous sample: spark reading it each second
      * leaves us a window of milliseconds, read as all idle). The smaller of the machine's idle cores ({@code
      * /proc/stat}) and the cores this JVM may still use ({@code availableProcessors}, a container quota, minus its own
-     * CPU time). −1 on the first call, a window under {@link #CPU_WINDOW_NANOS}, or without {@code /proc/stat}.
+     * CPU time). Measured with a second reader 2 ms ahead on a machine with half its cores busy: the shared call answers 1.00 idle,
+     * these counters 0.50. Only the lines starting with {@code cpu} are read, and the number goes nowhere but {@link #decide}
+     * and its log line. −1 on the first call, a window under {@link #CPU_WINDOW_NANOS}, or without {@code /proc/stat}.
      */
     private static double idleCores() {
         long wall = System.nanoTime();

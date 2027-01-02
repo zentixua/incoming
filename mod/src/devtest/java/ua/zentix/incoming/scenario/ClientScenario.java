@@ -180,6 +180,11 @@ public final class ClientScenario {
         HitchProbe.startIfRequested();
         // script lines, sandbox and samples write the layer time on the GPU in parts: the sample is always running
         ua.zentix.incoming.client.fx.layer.LayerTimes.always();
+        if (Boolean.getBoolean("incoming.fx.drain")) ua.zentix.incoming.client.fx.layer.LayerTimes.drain();
+        // frames are not real-time here: the nuke's seed comes from its number and the pall's detail follows the setting, so runs
+        // compare; a run that measures frame time as the game has it keeps the detail on the GPU budget
+        ua.zentix.incoming.nuclear.NuclearWarhead.scenarioRepeatable();
+        ua.zentix.incoming.client.fx.layer.DustWallDiag.pinned = !Boolean.getBoolean("incoming.pall.adaptive");
         if ("release-check".equals(scenario)) {
             new ReleaseCheckClient();
             return;

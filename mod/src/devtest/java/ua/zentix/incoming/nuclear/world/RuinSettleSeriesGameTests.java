@@ -316,9 +316,9 @@ public final class RuinSettleSeriesGameTests {
             else if (d.id() == s.detonationForTest()) passes.append(String.format(Locale.ROOT, " #%d %d/%d", d.id(), p.cursor, s.totalForTest()));
         }
         HeapWatch heap = HeapWatch.get();
-        Incoming.LOG.info("SETTLESERIES{} t={} | {} of {} complete{} | pending {} held {} admission {} confirmed {} | room {} MB, kept {} MB | working: {} | ruin queue {} | waits {} | ruin data retained {} MB | heap live {} MB",
+        Incoming.LOG.info("SETTLESERIES{} t={} | {} of {} complete{} | pending {} held {} admission {} confirmed {} | room {} MB, kept {} MB | working: {} | ruin queue {} | ruin data retained {} MB | heap live {} MB",
                 end == null ? "" : " " + end, level.getGameTime(), complete, made.size(), passes, s.pendingForTest(), s.held(), s.loadingLimit(),
-                s.settledForTest(), world.settleMemoryRoom(level) >> 20, world.keptRuinBytes() >> 20, world.workingReport(), world.scars().censusForTest(level.getGameTime()), NukeDiag.takeWaits(), world.retainedRuinBytes() >> 20,
+                s.settledForTest(), world.settleMemoryRoom(level) >> 20, world.keptRuinBytes() >> 20, world.workingReport(), world.scars().censusForTest(level.getGameTime()), world.retainedRuinBytes() >> 20,
                 heap.live() >> 20);
     }
 }

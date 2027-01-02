@@ -207,11 +207,6 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.work.ChunkLoadPace::onChunkData);
         NeoForge.EVENT_BUS.addListener(StallWatch::onTickPre);
         NeoForge.EVENT_BUS.addListener(StallWatch::onTickPost);
-        if (ua.zentix.incoming.nuclear.world.NukeDiag.ON) {
-            // Run diagnostics (-Dincoming.nukeDiag=true): long-tick stacks; without the property, no listeners or thread.
-            NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.NukeDiag::onTickPre);
-            NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.NukeDiag::onTickPost);
-        }
         NeoForge.EVENT_BUS.addListener(Blackouts::onChunkLoad);
         NeoForge.EVENT_BUS.addListener(Blackouts::onChunkUnload);
         NeoForge.EVENT_BUS.addListener(Blackouts::onExplosion);

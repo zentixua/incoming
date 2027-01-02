@@ -77,19 +77,6 @@ public final class DustSources {
     }
     /** Frames a visible show's dust may go undrawn before the WARN (A3). */
     static final int UNDRAWN_FRAMES = 20;
-    /**
-     * Diagnostics (A3's scenario check): the pass counts as not ready for this many frames after the first frame with visible
-     * dust ({@code -Dincoming.dustwave.notReadyFrames}); nothing else may draw the dust meanwhile.
-     */
-    private static final int FORCE_NOT_READY = Integer.getInteger("incoming.dustwave.notReadyFrames", 0);
-    private static int visibleFrames;
-    /** nukeDiag: the primary eye in the lead source's dust (its floor, material and drawn column) for the per-second line. */
-    private static String eyeLine = "";
-
-    /** A4: once a second under {@code -Dincoming.nukeDiag=true}, per view: the eligible and the drawn sources. */
-    private static final boolean DIAG = Boolean.getBoolean("incoming.nukeDiag");
-    private static final long[] lastSummary = new long[2];
-
     /** Presentation exposure of the dust lit by sun and sky alone ({@code DwAdapt}, tools/uw_probe: the reference curtain's luma). */
     static final double DUST_ADAPT = 3.1;
     /** Eye adaptation time constants, s (presentation, est.): opening to a darker scene, closing to a brighter one. */
@@ -128,15 +115,13 @@ public final class DustSources {
         drawn.clear();
         for (ClientNuclear.Active a : all) if (visible(a, partial)) drawn.add(a);
         if (drawn.isEmpty()) return false;
-        visibleFrames++;
-        boolean ready = DustWallPass.ready() && visibleFrames > FORCE_NOT_READY;
+        boolean ready = DustWallPass.ready();
         for (ClientNuclear.Active a : drawn) undrawn(a, ready);
         // the one owner decision (A2, DustOwnershipTest): the dust wave, or nothing
         boolean water = false;
         for (ClientNuclear.Active a : drawn) water |= a.ground.hasWater();
         if (owner(new Conditions(water, drawn.size(), ua.zentix.incoming.client.fx.layer.FxViews.secondary(), NukePall.quality(),
                 ready)).isEmpty()) {
-            summary(drawn, w);
             return false;
         }
         boolean over = drawn.size() > DustWallPass.MAX_SOURCES;
@@ -165,7 +150,6 @@ public final class DustSources {
         terrain(eye, w);
         w.adapt = (float) adapt;
         w.active = w.count > 0;
-        summary(drawn, w);
         return w.active;
     }
 
@@ -187,24 +171,6 @@ public final class DustSources {
             t[2] = (float) p[2];
             t[3] = (float) (ref - eye.y);
         }
-    }
-
-    /** A4: the eligible and drawn sources of this view (once a second under nukeDiag); every eligible source beyond the frame's cap is named. */
-    private static void summary(List<ClientNuclear.Active> eligible, DustWallPass.Frame w) {
-        long now = net.minecraft.Util.getMillis();
-        boolean secondary = ua.zentix.incoming.client.fx.layer.FxViews.secondary();
-        if (!DIAG || now - lastSummary[secondary ? 1 : 0] < 1000) return;
-        lastSummary[secondary ? 1 : 0] = now;
-        StringBuilder e = new StringBuilder(), d = new StringBuilder();
-        for (ClientNuclear.Active a : eligible) e.append(e.isEmpty() ? "" : ",").append(a.d.id());
-        for (int k = 0; k < w.count; k++) d.append(d.isEmpty() ? "" : ",").append(((ClientNuclear.Active) w.sources[k].id).d.id());
-        // A1: the wave's ground-dust channel (readback of its last image; none while it does not draw) and the pall's dust
-        // rows (its table holds the haze alone)
-        // (the eye's ground tiles and their client-tick cost since the last line: primary view only)
-        Incoming.LOG.info("Nuclear dust wave: {} view, eligible [{}], drawn [{}]{}; wave channel {}; pall ground-dust rows {}{}",
-                secondary ? "secondary" : "primary", e, d,
-                eligible.size() == w.count ? "" : " MISMATCH", w.count > 0 ? DustWallPass.channel() : "0 (not drawn)", PallField.ROWS - 1,
-                secondary ? "" : "; " + DustGround.describe() + "; " + eyeLine);
     }
 
     /** Whether detonation a has dust on its table now: the front has left ground zero and some node's dust is younger than the table's end. */
@@ -418,13 +384,6 @@ public final class DustSources {
         double eyeAge = PallField.dustAge(table, n, reach, t, ex, ez), eyeHard = m.hard(at[0], at[2], eyeAge);
         double haze = 1 - PallField.textured(eyeAge);
         double target = adapt * Math.exp(DUST_ADAPT_INSIDE * DUST_K * eyeDepth(table, n, end, reach, t, at, eyeHard) * haze);
-        if (DIAG && lead != null && !ua.zentix.incoming.client.fx.layer.FxViews.secondary()) {
-            double[] c = COLUMN;
-            PallField.drawnColumn(table, n, end, reach, t, at[0], at[2], eyeHard, c);
-            eyeLine = String.format(java.util.Locale.ROOT, "eye %.1f m over the dust's floor (map's %.1f), material water %.2f sand %.2f "
-                    + "hard %.2f (spread %.0f m), drawn column depth %.2f top %.0f m", at[1], ey - a.ground.at(eye.x, eye.z),
-                    m.share(at[0], at[2], 0, eyeAge), m.share(at[0], at[2], 1, eyeAge), eyeHard, DustMaterialTiles.spread(eyeAge), c[0], c[1]);
-        }
         // the eye takes it over time (presentation, as NukeExposure and Sight.adapted: opening ~2 s, closing ~8 s, est.), on the
         // detonation's clock (the time the player watches; a seek or jump restarts it at the target)
         double[] state = ADAPTED.computeIfAbsent(ua.zentix.incoming.client.fx.layer.FxViews.viewKey(), k -> new WeakHashMap<>())
@@ -524,7 +483,6 @@ public final class DustSources {
     private static boolean warnedCap;
 
     static void reset() {
-        visibleFrames = 0;
         DRAWN.clear();
         ADAPTED.clear();
         UNDRAWN_SECONDARY.clear();

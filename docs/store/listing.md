@@ -33,15 +33,19 @@ bash .github/scripts/store_body.sh docs/store/curseforge.md docs/store/curseforg
 | Modrinth categories | Equipment, Technology, Game Mechanics |
 | CurseForge categories | Armor, Tools, and Weapons (main); Technology (additional) |
 | License | GPL-3.0-only |
-| Source | https://github.com/zentixua/incoming |
+| Source | https://github.com/zentixua/incoming; this version: https://github.com/zentixua/incoming/tree/v3.15.3 |
 | Issues | https://github.com/zentixua/incoming/issues |
-| English guide | https://github.com/zentixua/incoming/blob/main/docs/guide/README.md |
-| Russian guide | https://github.com/zentixua/incoming/blob/main/docs/guide/ru/README.md |
+| English guide | https://github.com/zentixua/incoming/blob/v3.15.3/docs/guide/README.md |
+| Russian guide | https://github.com/zentixua/incoming/blob/v3.15.3/docs/guide/ru/README.md |
 | Mod id | `incoming` |
 | Required dependencies | None |
 
-Content disclosure belongs in the platform's field, separate from the public description. The code and page texts
-use AI assistance. Verify the current disclosure controls and saved value in the author's account before submission.
+Links to the guide, licence and credits in the store texts and README name the tag of the released version, so that they
+describe the same version as the file; a release moves them to its own tag. Images stay on `main`.
+
+Most of the code, the asset scripts and the page texts are written with AI tools. The store texts and README say so;
+set the platform's own disclosure fields as well (Modrinth: "Contains AI-generated content" for code, text and assets,
+and photosensitivity for the flashes). Verify the current disclosure controls and saved value in the author's account before submission.
 
 ## Optional dependencies and sides
 
@@ -109,7 +113,8 @@ loading, tables and links in the actual Markdown editor; a local Markdown check 
 
 ## Authorized publishing workflow
 
-`.github/workflows/publish.yml` runs only by hand. No mode is part of this documentation task. Even `draft` writes
+`.github/workflows/publish.yml` runs by hand, and also by itself after a successful release build, which is always started
+by hand (its header names the conditions). No mode is part of this documentation task. Even `draft` writes
 to Modrinth and uploads a jar; `submit` and `release` can make files public.
 
 It uses the fields/icon/gallery in [modrinth.json](modrinth.json). The page script assembles the English and Russian

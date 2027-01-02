@@ -63,6 +63,8 @@ public final class NuclearReviewScreen extends Screen {
     }
 
     @Override public void tick() {
+        // Whether the confirmation button is still held down. Asked only while this screen is open, and only about what can hold that
+        // button: the left mouse button, Enter, Space and the key that began the hold.
         long window = minecraft.getWindow().getWindow();
         boolean mouse = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
         boolean enter = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_ENTER) == GLFW.GLFW_PRESS;

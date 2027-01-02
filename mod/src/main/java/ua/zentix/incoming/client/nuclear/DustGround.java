@@ -286,7 +286,6 @@ public final class DustGround {
      * unbounded) and, every {@link #FILL_TICKS} or when {@code fill}, refill.
      */
     static void update(Sightline.Heights heights, double ex, double ey, double ez, int renderChunks, boolean fill, long bound) {
-        long start = System.nanoTime();
         boolean moved = FINE.centre(ex, ez, fineCell(renderChunks));
         moved |= COARSE.centre(ex, ez, COARSE_CELL);
         FINE.survey(heights, PER_TICK, bound == Long.MAX_VALUE ? Long.MAX_VALUE : System.nanoTime() + bound);
@@ -300,16 +299,10 @@ public final class DustGround {
             version++;
             sinceFill = 0;
         }
-        long spent = System.nanoTime() - start;
-        tickNanos += spent;
-        tickMax = Math.max(tickMax, spent);
-        ticks++;
     }
 
     /** The tiles' height reference (world y in 64-block steps from the player's eye at the last fill): one for every view. */
     private static double refY;
-    /** Survey cost since the last {@link #describe}: total and longest tick, ticks. */
-    private static long tickNanos, tickMax, ticks;
 
     public static double refY() {
         return refY;
@@ -396,17 +389,4 @@ public final class DustGround {
         return h;
     }
 
-    /** One line for diagnostics. */
-    public static String describe() {
-        int a = 0, b = 0;
-        for (int i = 0; i < SIDE * SIDE; i++) {
-            if (!Float.isNaN(FINE.known[i])) a++;
-            if (!Float.isNaN(COARSE.known[i])) b++;
-        }
-        String line = String.format(java.util.Locale.ROOT, "dust ground: fine %.0f m %d/%d known, coarse %.0f m %d/%d known; "
-                + "client tick %.3f ms mean, %.3f ms longest over %d ticks", FINE.cell, a, SIDE * SIDE, COARSE.cell, b, SIDE * SIDE,
-                ticks == 0 ? 0 : tickNanos / 1e6 / ticks, tickMax / 1e6, ticks);
-        tickNanos = tickMax = ticks = 0;
-        return line;
-    }
 }

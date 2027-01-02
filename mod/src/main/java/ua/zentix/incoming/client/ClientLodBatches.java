@@ -5,7 +5,6 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.net.C2S;
-import ua.zentix.incoming.net.LodDiag;
 import ua.zentix.incoming.net.S2C;
 
 import java.util.concurrent.TimeUnit;
@@ -25,21 +24,11 @@ public final class ClientLodBatches {
      */
     private int marked, acknowledged;
     private boolean polling;
-    /** {@link LodDiag}: when the oldest unacknowledged mark arrived, polls while Voxy was behind, its deepest queue. */
-    private long diagSince;
-    private int diagPolls, diagQueueMax;
-
     ClientLodBatches() {}
 
     /** Record a mark; a lower ID than the last starts a new server session. */
     void mark(S2C.LodBatchFinished packet) {
         if (packet.id() <= marked) acknowledged = 0;
-        if (LodDiag.ON) {
-            if (marked == acknowledged) diagSince = LodDiag.now();
-            LodDiag.log("cli mark batch=%d chunks=%d bytes=%d ingestCallMs=%.1f voxyQueue=%d", packet.id(), packet.chunks(),
-                    VoxyIngest.diagBytes(), VoxyIngest.diagIngestNanos() / 1e6, VoxyIngest.taskCount());
-            VoxyIngest.diagReset();
-        }
         marked = packet.id();
     }
 
@@ -48,11 +37,6 @@ public final class ClientLodBatches {
     C2S.LodBatchReceived acknowledge(boolean backlogged) {
         if (marked == acknowledged || backlogged) return null;
         acknowledged = marked;
-        if (LodDiag.ON) {
-            LodDiag.log("cli ack batch=%d waitMs=%d polls=%d voxyQueueMax=%d", acknowledged, LodDiag.now() - diagSince, diagPolls, diagQueueMax);
-            diagPolls = 0;
-            diagQueueMax = 0;
-        }
         return new C2S.LodBatchReceived(acknowledged);
     }
 
@@ -72,10 +56,6 @@ public final class ClientLodBatches {
         var channel = context.connection().channel();
         if (!channel.isActive()) return;
         boolean busy = VoxyIngest.backlogged();
-        if (LodDiag.ON && busy) {
-            diagPolls++;
-            diagQueueMax = Math.max(diagQueueMax, VoxyIngest.taskCount());
-        }
         C2S.LodBatchReceived ack = acknowledge(busy);
         if (ack != null) {
             if (!VoxyIngest.available()) context.reply(new C2S.LodMods(false));

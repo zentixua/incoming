@@ -1524,15 +1524,6 @@ public final class NuclearGameTests {
     @GameTest(template = "range", timeoutTicks = 900, batch = "nuke_prep", skyAccess = true)
     public static void ruinsPreparedDuringFlightFallWithFront(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        // zone-by-wave diagnostics without -Dincoming.nukeDiag=true is silent: no line “DIAG”, no stream of stack snapshots
-        h.assertFalse(ua.zentix.incoming.nuclear.world.NukeDiag.ON, "diagnostics included in GameTest");
-        // i/O queue diagnostics reads by reflection: fields IOWorker in place (names Mojang, as in the game)
-        String io = ua.zentix.incoming.nuclear.world.NukeDiag.io(level);
-        h.assertFalse(io.contains("unreadable"), "i/O diagnostics: " + io);
-        java.util.List<String> diag = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        Runnable unwatch = watchLog(line -> {
-            if (line.startsWith("DIAG")) diag.add(line);
-        });
         BlockPos glass = CENTER.west(16);
         h.setBlock(glass, Blocks.GLASS);
         double scale = IncomingConfig.SERVER.nukeEffectsScale.get();
@@ -1578,10 +1569,7 @@ public final class NuclearGameTests {
                     // we wait until preparation releases the ticket; didn’t let go by the deadline - failure with her score lower, not a timeout
                     if (level.getGameTime() <= now + 850) return;
                 } else {
-                    unwatch.run();
                     h.assertTrue(clock.maxUnitsPerTick() <= IncomingConfig.SERVER.workBudgetMs.get(), "per tick " + clock.maxUnitsPerTick() + " units");
-                    h.assertTrue(diag.isEmpty(), "diagnostic lines without property: " + diag);
-                    h.assertTrue(Thread.getAllStackTraces().keySet().stream().noneMatch(t -> t.getName().equals("incoming-nuke-diag")), "diagnostic flow without property");
                     IncomingConfig.SERVER.nukeEffectsScale.set(scale);
                     NuclearWorld.useClock(level.getServer(), new WorkClock());
                     NuclearStrikes.resetForTest(level);
@@ -1590,7 +1578,6 @@ public final class NuclearGameTests {
                 }
             }
             if (failure != null || level.getGameTime() > now + 850) {
-                unwatch.run();
                 IncomingConfig.SERVER.nukeEffectsScale.set(scale);
                 NuclearWorld.useClock(level.getServer(), new WorkClock());
                 NuclearStrikes.resetForTest(level);

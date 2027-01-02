@@ -13,3 +13,20 @@ maintainer can arrange a private channel before you share the report.
 
 In the private report, include affected versions, reproduction steps, impact and
 any workaround. No response time is guaranteed.
+
+## Network, files and data
+
+Incoming opens no network connection of its own: no telemetry, update check or
+download. The client and the server exchange the mod's data only over the game's
+own connection. Incoming itself writes only:
+
+- its settings, `config/incoming-client.toml` and `config/incoming-server.toml`
+  (or the world's own copy in its `serverconfig` folder);
+- strikes, ruins and power outages, saved with the world;
+- with LOD Server Support installed, the map terrain received from a server, in
+  `incoming/lss-terrain/` in the game folder, in a folder named after the
+  server's address. It is written every two minutes while terrain arrives and on
+  leaving the server, never leaves the computer and can be deleted.
+
+When a world from the old Airstrike mod is opened, its `data/airstrike_*.dat`
+files are renamed to `incoming_*.dat`.

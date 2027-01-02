@@ -561,7 +561,7 @@ float dwEnvelope(float a, float h, float k) {
     return h * (1.0 - exp(-a / DW_RISE)) * (1.0 + (k - 1.0) * exp(-x * x));
 }
 
-// the head's motion clock (presentation, Artem 22.11 on take 23: the head read as a too-mobile super-matter): the young
+// the head's motion clock (presentation: at the real rate the head read as far too mobile): the young
 // air's eddies, gusts and outflow run 2.5x slower at the front, 4x slower beyond ~3 km from the eye (far detail must not
 // churn), and come up to the real rate over ~2 s of age; its rate never exceeds 1, so nothing speeds up later
 float dwClock(float a, vec2 xz) {

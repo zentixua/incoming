@@ -36,6 +36,15 @@ class ServerCacheKeyTest {
         assertEquals(expected, ServerCacheKey.fromAddress(address).key());
     }
 
+    /** Folders of 3.15.2 and earlier were named by {@code URLEncoder}: the same name for every character a host may hold. */
+    @Test
+    void ipv6FolderKeepsTheNameEarlierVersionsGaveIt() {
+        StringBuilder all = new StringBuilder("пример");
+        for (char c = 0; c < 256; c++) all.append(c);
+        for (String host : new String[]{"2001:db8::1", "fe80::1%eth0", "::ffff:192.0.2.1", "fe80::1%25en 0/..\\*", all.toString()})
+            assertEquals(java.net.URLEncoder.encode(host, java.nio.charset.StandardCharsets.UTF_8), ServerCacheKey.percent(host));
+    }
+
     @Test
     void hostCaseDoesNotDependOnClientLocale() {
         Locale before = Locale.getDefault();

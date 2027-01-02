@@ -77,11 +77,6 @@ final class VoxyDepth implements LodDepth.Source {
     @Nullable
     static LodDepth.Source init() {
         if (!ModList.get().isLoaded("voxy")) return null;
-        // Same frame with and without Voxy depth, for frame comparisons.
-        if (!Boolean.parseBoolean(System.getProperty("incoming.lodDepth.voxy", "true"))) {
-            Incoming.LOG.info("Voxy depth for the effects layer: off (-Dincoming.lodDepth.voxy=false)");
-            return null;
-        }
         try {
             VoxyDepth d = new VoxyDepth(VoxyDepth.class.getClassLoader());
             Incoming.LOG.info("Voxy depth for the effects layer: classes found, reading its depth texture (read-only)");

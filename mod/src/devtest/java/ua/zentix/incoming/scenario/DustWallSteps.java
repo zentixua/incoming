@@ -30,12 +30,6 @@ final class DustWallSteps {
             case "openair" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.openAir = !v.equals("0");
             case "clamp" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.clampWidth = Float.parseFloat(v);
             case "probe" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.probe = Integer.parseInt(v);
-            case "sweep" -> {
-                String[] nk = v.split(":");
-                if (nk.length > 1) ua.zentix.incoming.client.fx.layer.DustWallDiag.sweepSamples = Integer.parseInt(nk[1]);
-                ua.zentix.incoming.client.fx.layer.DustWallDiag.sweep =
-                        Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots").resolve(nk[0]).toString();
-            }
             case "freezeat" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAt = Float.parseFloat(v);
             case "div" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.div = Integer.parseInt(v);
             case "split" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.split = !v.equals("0");
@@ -48,18 +42,6 @@ final class DustWallSteps {
             case "herofront" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.heroFront = Integer.parseInt(v);
             case "frontdust" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.frontDust = !v.equals("0");
             case "reprojection" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.reprojection = !v.equals("0");
-            case "ground" -> {
-                String base = Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots").resolve(v).toString();
-                Incoming.LOG.info("SCENARIO dw {}", ua.zentix.incoming.client.nuclear.DustGround.describe());
-                int i = 0;
-                for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) {
-                    try {
-                        a.writeGroundDiag(base + "_" + i++);
-                    } catch (java.io.IOException e) {
-                        Incoming.LOG.warn("SCENARIO dw ground: not written", e);
-                    }
-                }
-            }
             // presses one key mapping by its name (e.g. iris.keybind.toggleShaders: the shader pack off/on mid-run), as one click
             case "key" -> {
                 net.minecraft.client.KeyMapping hit = null;
@@ -98,8 +80,6 @@ final class DustWallSteps {
                 var overlay = Minecraft.getInstance().getDebugOverlay();
                 if (overlay.showDebugScreen() != v.equals("1")) overlay.toggleOverlay();
             }
-            case "dump" -> ua.zentix.incoming.client.fx.layer.DustWallDiag.dump =
-                    Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots").resolve(v).toString();
             default -> throw new IllegalArgumentException("dw: " + arg);
         }
         Incoming.LOG.info("SCENARIO dw {}", arg);

@@ -124,9 +124,6 @@ public final class NuclearPrep {
         int want;
         /** Tickets taken with all chunks already in memory: square loads nothing, uses no load slot. */
         boolean resident;
-        /** For {@link NukeDiag}: ticket acquisition/all-chunks-full game times, −1 if not yet. */
-        long heldAt = -1, readyAt = -1;
-
         Tile(ChunkPos centre) {
             this.centre = centre;
         }
@@ -223,15 +220,6 @@ public final class NuclearPrep {
         LongArrayList toScan = new LongArrayList();
         int nextScan, scanning;
         final ConcurrentLinkedQueue<long[]> scanned = new ConcurrentLinkedQueue<>();
-        /**
-         * For {@link NukeDiag}: square admission stop reasons in ticks (slots, square awaiting disk, wave
-         * not arrived, nothing to acquire, detonation forgotten), released squares: count, ticket → full (sum/max),
-         * full → release, wave → ticket.
-         */
-        final long[] diagStops = new long[6], diagDone = new long[8];
-        /** Times ready square not released because neighbor-waiting chunks lack holds (whole detonation). */
-        long diagRefused;
-        long nextIoReport;
         final RetainedPlans plans = new RetainedPlans();
         /** All-chunk ruins (neighbor fractures): transferred to detonation with plans. */
         @Nullable
@@ -406,17 +394,10 @@ public final class NuclearPrep {
                     // handed to detonation: behind-wave zone loads squares, releases when ruins applied
                     if (!p.heapStop && heapTight()) stopForHeap(p);
                     Detonation d = events.detonations().stream().filter(x -> x.id() == p.detonation).findFirst().orElse(null);
-                    long q0 = System.nanoTime();
                     behindWave(level, p, scars, d, now, shared);
-                    long q1 = System.nanoTime();
                     if (d != null && p.ruins != null) far(level, p, shared);
-                    long q2 = System.nanoTime();
                     if (d != null) farLods(level, p, d, now);
-                    long q3 = System.nanoTime();
                     frontLods(level, p, now);
-                    long q4 = System.nanoTime();
-                    if (NukeDiag.ON && q4 - q0 > 20_000_000L) Incoming.LOG.info("DIAG prep #{} tick {}: behind the wave {} ms, far {} ms, far LODs {} ms, front LODs {} ms",
-                            p.detonation, now - p.handedOff, (q1 - q0) / 100_000 / 10.0, (q2 - q1) / 100_000 / 10.0, (q3 - q2) / 100_000 / 10.0, (q4 - q3) / 100_000 / 10.0);
                     boolean zoneDone = p.tiles.stream().noneMatch(t -> t.state != TileState.SKIP);
                     if (zoneDone && !scars.hasPrepared(p.detonation) || now - p.handedOff > ZONE_HOLD) {
                         // last finished count (a fresh full pass would cost one long tick)
@@ -930,24 +911,16 @@ public final class NuclearPrep {
                 if (t.held != t.want && !scars.seenWaiting()) t.holdMore(level, p.strike);
                 if (t.held == t.want && ready(level, t)) {
                     t.state = TileState.READY;
-                    t.readyAt = now;
                 } else {
                     loading++;
                 }
             }
             if ((t.state == TileState.LOADING || t.state == TileState.READY) && !t.resident) held++;
         }
-        int stop = 3;
         for (Tile t : p.tiles) {
-            if (t.state == TileState.SCAN) {
-                stop = 1;
-                break; // distance order: distant await nearest disk reads
-            }
+            if (t.state == TileState.SCAN) break; // distance order: distant await nearest disk reads
             if (t.state != TileState.WAIT) continue;
-            if (now < d.gameTime() + d.arrivalTicks(nearest(new ChunkPos(t.centre.x - TILE_RADIUS, t.centre.z - TILE_RADIUS), t, d))) {
-                stop = 2;
-                break;
-            }
+            if (now < d.gameTime() + d.arrivalTicks(nearest(new ChunkPos(t.centre.x - TILE_RADIUS, t.centre.z - TILE_RADIUS), t, d))) break;
             int planned = withPlan(p, scars, t), take = p.heapStop ? planned : t.loads();
             if (full(level, t.centre, take)) {
                 if (planned == 0) {
@@ -957,32 +930,17 @@ public final class NuclearPrep {
                     t.hold(level, p.strike, take);
                     t.resident = true;
                     t.state = TileState.READY;
-                    t.heldAt = t.readyAt = now;
                 }
                 continue;
             }
-            if (loading >= LOADING_TILES || held >= HELD_TILES) {
-                stop = 0;
-                break;
-            }
+            if (loading >= LOADING_TILES || held >= HELD_TILES) break;
             // chunks nobody sees wait while ruins in view do: new squares mean disk loads on the server thread
-            if (scars.seenWaiting()) {
-                stop = 5;
-                break;
-            }
+            if (scars.seenWaiting()) break;
             t.hold(level, p.strike, take);
             t.state = TileState.LOADING;
-            if (NukeDiag.ON) {
-                t.heldAt = now;
-                long wait = now - d.gameTime() - (long) Math.ceil(d.arrivalTicks(nearest(new ChunkPos(t.centre.x - TILE_RADIUS, t.centre.z - TILE_RADIUS), t, d)));
-                p.diagDone[5] += wait;
-                p.diagDone[7]++;
-                p.diagDone[6] = Math.max(p.diagDone[6], wait);
-            }
             loading++;
             held++;
         }
-        p.diagStops[stop]++;
     }
 
     /** Loadable square chunks ({@link Tile#loads}) with ready but unapplied plan. */
@@ -1031,65 +989,13 @@ public final class NuclearPrep {
         } else {
             // detonation forgotten: stop loading zone behind wave
             for (Tile t : p.tiles) if (t.state == TileState.SCAN || t.state == TileState.WAIT) t.state = TileState.SKIP;
-            p.diagStops[4]++;
         }
         releaseDone(level, p, scars, clock);
-        if (NukeDiag.ON && now >= p.nextIoReport) {
-            p.nextIoReport = now + 200;
-            Incoming.LOG.info("DIAG I/O #{}: {}", p.detonation, NukeDiag.io(level));
-        }
         if (now >= p.nextZoneReport && p.tally == null) {
             p.nextZoneReport = now + ZONE_REPORT;
             p.tally = new Tally();
-            if (NukeDiag.ON) diagReport(level, p, scars, now);
         }
         tally(p, scars, d, now);
-    }
-
-    /**
-     * “DIAG” lines (only {@link NukeDiag#ON}): what holds behind-wave zone slots. Square states, admission
-     * stop reasons, released-square durations, non-full chunks in loading squares; ready squares show
-     * chunks blocking release; ruin-queue/disk-read wait reasons.
-     */
-    private static void diagReport(ServerLevel level, Prep p, ScarQueue scars, long now) {
-        int[] states = new int[TileState.values().length];
-        for (Tile t : p.tiles) states[t.state.ordinal()]++;
-        long[] s = p.diagStops, dn = p.diagDone;
-        long n = Math.max(1, dn[0]);
-        Incoming.LOG.info("DIAG zone #{}: tiles SCAN {}, SKIP {}, WAIT {}, LOADING {}, READY {}; headers read {} of {} (in flight {}); "
-                        + "intake stalled, ticks — slots {}, disk reply {}, wave {}, nothing to take {}, detonation forgotten {}, visible ruins {}; released {}: ticket→full avg {} (max {}), "
-                        + "full→released {} ({}), wave→ticket {} ({}); holds for tiles {}, tile releases refused (too few holds) {}",
-                p.detonation, states[0], states[1], states[2], states[3], states[4], p.nextScan - p.scanning, p.toScan.size(), p.scanning,
-                s[0], s[1], s[2], s[3], s[4], s[5], dn[0], dn[1] / n, dn[2], dn[3] / n, dn[4], dn[5] / Math.max(1, dn[7]), dn[6], scars.tileHoldsDiag(), p.diagRefused);
-        java.util.Arrays.fill(s, 0);
-        for (Tile t : p.tiles) {
-            if (t.state == TileState.LOADING) {
-                int notFull = 0;
-                for (int dx = -TILE_RADIUS; dx <= TILE_RADIUS; dx++) {
-                    for (int dz = -TILE_RADIUS; dz <= TILE_RADIUS; dz++) {
-                        if ((t.held & Tile.bit(dx, dz)) != 0 && !Terrain.ready(level, t.centre.x + dx, t.centre.z + dz)) notFull++;
-                    }
-                }
-                Incoming.LOG.info("DIAG tile {} loading for {} ticks: {} of {} chunks not full", t.centre, now - t.heldAt, notFull, Integer.bitCount(t.held));
-            } else if (t.state == TileState.READY) {
-                java.util.Map<String, Integer> why = new java.util.TreeMap<>();
-                String example = null;
-                for (int dx = -TILE_RADIUS; dx <= TILE_RADIUS; dx++) {
-                    for (int dz = -TILE_RADIUS; dz <= TILE_RADIUS; dz++) {
-                        if ((t.held & Tile.bit(dx, dz)) == 0) continue;
-                        long c = t.chunk(dx, dz);
-                        String state = scars.diagState(c, now);
-                        if (state == null && scars.pendingPlan(p.detonation, c)) state = "finished plan, no queued work";
-                        if (state == null) continue;
-                        why.merge(state, 1, Integer::sum);
-                        if (example == null) example = new ChunkPos(c) + " — " + state;
-                    }
-                }
-                Incoming.LOG.info("DIAG tile {} ready for {} ticks (loaded in {}): held by {}{}", t.centre, now - t.readyAt, t.readyAt - t.heldAt,
-                        why.isEmpty() ? "nothing" : why, example == null ? "" : "; e.g. " + example);
-            }
-        }
-        Incoming.LOG.info("DIAG ruin queue: {}", NukeDiag.takeWaits());
     }
 
     /**
@@ -1168,8 +1074,6 @@ public final class NuclearPrep {
             lastMeasured = measured;
             long live = watch.live();
             heapStrikes = HeapWatch.strikes(heapStrikes, live, watch.limit());
-            if (NukeDiag.ON) Incoming.LOG.info("DIAG heap: {} after GC {} MB of {}, consecutive over the limit {}",
-                    watch.available() ? "old generation" : "heap", live >> 20, Runtime.getRuntime().maxMemory() >> 20, heapStrikes);
         }
         return heapStrikes >= 2;
     }
@@ -1252,7 +1156,6 @@ public final class NuclearPrep {
                     continue;
                 }
             }
-            long t0 = System.nanoTime();
             p.detonation = d.id();
             p.handedOff = now;
             // the zone's chunks in memory, by the rule that built its order (layout)
@@ -1265,16 +1168,12 @@ public final class NuclearPrep {
             }
             p.loadedAtDetonation = loaded;
             p.farAtDetonation = p.order.length - loaded.size();
-            long t1 = System.nanoTime();
             Incoming.LOG.info("Detonation #{}: pre-built ruins — plans for loaded chunks {} (chunks loaded during flight {}), still building {}; from disk {} "
                             + "(zone chunks not loaded at detonation {}), still building {}, not from disk {}; background threads {}", d.id(), p.nearPlans, p.everInMemory.size(),
                     p.submitted.size(), p.farPlans,
                     p.farAtDetonation, p.farRunning.size(), p.farSkipped, RuinWorkers.summary());
             p.nextZoneReport = now + ZONE_REPORT;
-            long t2 = System.nanoTime();
             p.lods.handOff(level, d);
-            if (NukeDiag.ON) Incoming.LOG.info("DIAG hand-off #{}: far at detonation {} ms ({} chunks), log {} ms, LODs and order {} ms", d.id(),
-                    (t1 - t0) / 100_000 / 10.0, p.order.length, (t2 - t1) / 100_000 / 10.0, (System.nanoTime() - t2) / 100_000 / 10.0);
             return new Handoff(p.plans, p.ruins);
         }
         return null;
@@ -1334,10 +1233,7 @@ public final class NuclearPrep {
                 }
             }
             if (!done) continue;
-            if (waiting > scars.tileHoldsLeft()) {
-                p.diagRefused++;
-                continue;
-            }
+            if (waiting > scars.tileHoldsLeft()) continue;
             long c0 = clock.begin();
             if (waiting > 0) {
                 for (int dx = -TILE_RADIUS; dx <= TILE_RADIUS; dx++) {
@@ -1348,15 +1244,6 @@ public final class NuclearPrep {
             clock.end(c0);
             t.state = TileState.SKIP;
             released++;
-            if (NukeDiag.ON) {
-                long now = level.getGameTime(), load = t.readyAt - t.heldAt, idle = now - t.readyAt;
-                long[] dn = p.diagDone;
-                dn[0]++;
-                dn[1] += load;
-                dn[2] = Math.max(dn[2], load);
-                dn[3] += idle;
-                dn[4] = Math.max(dn[4], idle);
-            }
         }
     }
 

@@ -683,16 +683,15 @@ public final class FarBlasts {
 
     /**
      * Builds arriving clouds' ground dust off the client thread ({@link CloudModel#later}; adopted at the next frame,
-     * {@link #frame}): one named daemon thread, two from eight cores, each leaving after 30 s idle. Inline (null) with
-     * {@code -Dincoming.dust.inline=true} and in a Flashback export, whose frames must not depend on a worker's timing.
+     * {@link #frame}): one named daemon thread, two from eight cores, each leaving after 30 s idle. Inline (null) in
+     * a Flashback export, whose frames must not depend on a worker's timing.
      */
     @Nullable
     private static Executor dustWorker() {
-        if (DUST_INLINE || ua.zentix.incoming.compat.FlashbackReplay.exporting()) return null;
+        if (ua.zentix.incoming.compat.FlashbackReplay.exporting()) return null;
         return DUST;
     }
 
-    private static final boolean DUST_INLINE = Boolean.getBoolean("incoming.dust.inline");
     /**
      * One thread below eight cores, two from eight: a build takes ~7–10 ms (a Grad on llvmpipe), so one thread drains a 40-rocket
      * salvo in ~0.4 s, inside the adoption deadline ({@link #adopt}); at most a quarter of the cores, the rest left to the render

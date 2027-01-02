@@ -80,14 +80,6 @@ public final class ScarQueue {
         long asked = Long.MIN_VALUE;
         /** Detonation ID ({@link Detonation#id}) already in {@link #ahead}: −1 none. */
         int aheadEvent = -1;
-        /**
-         * Only {@link NukeDiag#ON}: work wait reasons ({@link NukeDiag.Wait}) and ready-queue ticks where
-         * tick budget ended before job, for “DIAG late seen chunk” line.
-         */
-        @Nullable
-        int[] diagWaits;
-        int diagSkipped;
-
         Job(long chunk, boolean mayHold) {
             this.chunk = chunk;
             this.mayHold = mayHold;
@@ -212,21 +204,9 @@ public final class ScarQueue {
     private int inspected, waitedThisTick;
     /** Tick of {@link #inspected} ({@link #workSeen} and {@link #work} share it). */
     private long queueTick = Long.MIN_VALUE;
-    /**
-     * Only {@link NukeDiag#ON}, per tick: visible ruins/max lag, other ruins, prechecks;
-     * source of latest ruin plan ({@link #ruin}).
-     */
-    private int diagSeen, diagUnseen, diagAhead;
-    private long diagSeenLag;
-    /** Tick whose DIAG counters are running ({@link #diagStart}). */
-    private long diagTick = Long.MIN_VALUE;
-    private String diagSource = "";
-
     /** Maximum simultaneous neighbor tickets for released zone squares ({@link #holdForTile}). */
     private static final int TILE_HOLDS = 64;
     private int tileHolds;
-    /** Peak simultaneous {@link #tileHolds} (“DIAG” line). */
-    private int tileHoldsPeak;
 
     /** Neighbor radius awaited by replacement returning {@code WAIT} ({@link RuinPlan#waitsNeighbours}). */
     private int waitRadius;
@@ -597,7 +577,7 @@ public final class ScarQueue {
         return jobs.containsKey(chunk);
     }
 
-    /** For {@link NukeDiag}: current queued chunk job state (null no job). */
+    /** Current queued chunk job state in words (null no job): failure texts of GameTests. */
     @Nullable
     public String diagState(long chunk, long now) {
         Job j = jobs.get(chunk);
@@ -626,14 +606,8 @@ public final class ScarQueue {
             hold(level, j, j.needs);
             j.tileHold = true;
             tileHolds++;
-            tileHoldsPeak = Math.max(tileHoldsPeak, tileHolds);
         }
         return true;
-    }
-
-    /** Current/peak holds for released squares (“DIAG” line). */
-    public String tileHoldsDiag() {
-        return "now " + tileHolds + ", peak " + tileHoldsPeak + " of " + TILE_HOLDS;
     }
 
     /**
@@ -725,9 +699,7 @@ public final class ScarQueue {
             // ruined already, by this detonation or a newer one: this detonation's prepared plan is never taken, and a
             // pending plan holds its zone square behind the wave until the zone's hold ends (NuclearPrep.releaseDone)
             Long2ObjectOpenHashMap<RuinPlan> plans = prepared.get(d.id());
-            if (plans != null && plans.remove(chunk.getPos().toLong()) != null && NukeDiag.ON) {
-                Incoming.LOG.info("DIAG prepared plan of {} dropped: its mark {} is not below detonation #{}", chunk.getPos(), applied, d.id());
-            }
+            if (plans != null) plans.remove(chunk.getPos().toLong());
             return;
         }
         long key = chunk.getPos().toLong();
@@ -996,7 +968,6 @@ public final class ScarQueue {
         jobs.values().forEach(j -> release(level, j));
         underHold.clear();
         tileHolds = 0;
-        tileHoldsPeak = 0;
         scans.clear();
         prepared.clear();
         preparedStats.clear();
@@ -1069,20 +1040,7 @@ public final class ScarQueue {
      * @param clock tick budget: start column only if it fits
      */
     public void work(ServerLevel level, long now, WorkClock clock) {
-        if (!NukeDiag.ON) {
-            queue(level, now, clock, false);
-            return;
-        }
-        diagStart(now);
         queue(level, now, clock, false);
-        for (Job j : readySeen) j.diagSkipped++;
-        if (diagSeen > 0 || !readySeen.isEmpty()) {
-            Incoming.LOG.info("DIAG ruin tick {}: seen ruined {} (lag up to {}), seen left {}, unseen ruined {}, unseen left {}, checked ahead {}, "
-                            + "inspected {} (waited {}), nuclear lane {} ms, stopped: {}", now, diagSeen, diagSeenLag, readySeen.size(), diagUnseen,
-                    readyUnseen.size(), diagAhead, inspected, waitedThisTick, ms(clock.usedThisTickNanos()),
-                    readySeen.isEmpty() && readyUnseen.isEmpty() ? "queue empty"
-                            : (readySeen.isEmpty() ? clock.canStart() : clock.canStartVisible(SEEN_BUSY_NANOS)) ? "time over (overdue)" : "budget");
-        }
     }
 
     /**
@@ -1093,16 +1051,7 @@ public final class ScarQueue {
      * GameTest {@code seenRuinsKeepUpWithCrater}.
      */
     public void workSeen(ServerLevel level, long now, WorkClock clock) {
-        if (NukeDiag.ON) diagStart(now);
         queue(level, now, clock, true);
-    }
-
-    /** Per-tick DIAG counters start once a tick: {@link #workSeen} and {@link #work} add to the same line. */
-    private void diagStart(long now) {
-        if (diagTick == now) return;
-        diagTick = now;
-        diagSeen = diagUnseen = diagAhead = 0;
-        diagSeenLag = 0;
     }
 
     /** First scan with chunks in view still to enqueue (or not yet snapshotted); null if none. */
@@ -1255,7 +1204,6 @@ public final class ScarQueue {
             boolean worked = false;
             try {
                 worked = lookAhead(level, job, pos, now);
-                diagAhead++;
             } catch (RuntimeException e) {
                 // chunk follows normal path when due
                 Incoming.LOG.error("Ruins: checking chunk {} ahead of the wave failed with an exception", pos, e);
@@ -1290,7 +1238,6 @@ public final class ScarQueue {
         long[] st = preparedStats.computeIfAbsent(d.id(), k -> new long[STATS]);
         if (plan != null) {
             if (plan.current(chunk, d)) return true;
-            if (NukeDiag.ON) Incoming.LOG.info("DIAG stale plan {} ahead of the wave: {}", pos, plan.staleCells(chunk, d));
             plans.remove(job.chunk);
             stalePlans++;
             st[1]++;
@@ -1305,7 +1252,6 @@ public final class ScarQueue {
                 return true;
             }
             if (ready != null) {
-                if (NukeDiag.ON) Incoming.LOG.info("DIAG stale planned-ahead plan {} ahead of the wave: {}", pos, ready.staleCells(chunk, d));
                 stalePlans++;
                 st[1]++;
             }
@@ -1363,7 +1309,6 @@ public final class ScarQueue {
                 long took = System.nanoTime() - t0;
                 buried(level, d, free);
                 thrown(level, d, chunk, debris);
-                diagSource = "prepared";
                 appliedPrepared++;
                 st[0]++;
                 if (seen) st[24] = Math.max(st[24], lag);
@@ -1383,7 +1328,6 @@ public final class ScarQueue {
                 deferLogs(level, d, plan);
                 return RUINED;
             }
-            if (NukeDiag.ON) Incoming.LOG.info("DIAG stale prepared plan {}: {}", chunk.getPos(), plan.staleCells(chunk, d));
             stalePlans++;
             st[1]++;
             // stale: on-site plan in subsequent units (background or window fractures)
@@ -1393,14 +1337,12 @@ public final class ScarQueue {
         RuinContext ctx = NuclearWorld.get(level).ruins(level, d, level.getGameTime());
         boolean server = false;
         Parked kept = parked.get(key);
-        diagSource = "parked";
         if (kept != null && kept.detonation() == d.id()) {
             plan = kept.plan();
             if ((waitRadius = plan.waitsNeighbours(level, chunk)) > 0) return WAIT;
             parked.remove(key);
         } else if (background(ctx, key)) {
             // background plan ready ({@link #work} takes only when ready): finish/apply
-            diagSource = "background";
             plan = ctx.collect(level, chunk);
             if (plan == null) return AGAIN;
             if ((waitRadius = plan.waitsNeighbours(level, chunk)) > 0) {
@@ -1410,7 +1352,6 @@ public final class ScarQueue {
         } else {
             if (!RuinPlanner.blastsReady(level, d, chunk)) return AGAIN;
             plan = RuinPlanner.plan(level, d, chunk);
-            diagSource = "server thread";
             server = true;
         }
         plan = claimed(level, d, chunk, plan);
@@ -1419,7 +1360,6 @@ public final class ScarQueue {
         RuinPlan.Debris debris = debris(level, chunk, plan);
         boolean applied = plan.apply(level, chunk, d, budget);
         if (applied) buried(level, d, free);
-        if (!applied && !server && NukeDiag.ON) Incoming.LOG.info("DIAG stale {} plan {}: {}", diagSource, chunk.getPos(), plan.staleCells(chunk, d));
         if (!applied && !server) {
             // background-build positions changed: rebuild on server thread from current chunk
             // (otherwise intact chunk gets ruin mark). Server-thread plan built this tick, valid
@@ -1506,7 +1446,6 @@ public final class ScarQueue {
             if (tile) {
                 job.tileHold = true;
                 tileHolds++;
-                tileHoldsPeak = Math.max(tileHoldsPeak, tileHolds);
             }
         }
         job.waitsNeighbours = true;
@@ -1533,45 +1472,6 @@ public final class ScarQueue {
                 placeLog(level, d, at, plan.outsideState(k));
             }
         }
-    }
-
-    /** Wait reason into total “DIAG ruin queue” and job count ({@link Job#diagWaits}). */
-    private static void waited(Job job, NukeDiag.Wait w) {
-        NukeDiag.waited(w);
-        if (!NukeDiag.ON) return;
-        if (job.diagWaits == null) job.diagWaits = new int[NukeDiag.Wait.values().length];
-        job.diagWaits[w.ordinal()]++;
-    }
-
-    /** Chunk ruined (only {@link NukeDiag#ON}): tick count; visible chunk late gets line ({@link #diagLate}). */
-    private void diagRuined(ServerLevel level, Job job, ChunkPos pos, long lag, boolean seen) {
-        if (seen) {
-            diagSeen++;
-            diagSeenLag = Math.max(diagSeenLag, lag);
-        } else diagUnseen++;
-        if (seen && lag > 5) diagLate(level, job, pos, lag);
-        // wait counts per detonation: reset for chunk awaiting next detonation
-        job.diagWaits = null;
-        job.diagSkipped = 0;
-    }
-
-    /** “DIAG late seen chunk”: why visible chunk ruined after wave. */
-    private void diagLate(ServerLevel level, Job job, ChunkPos pos, long lag) {
-        int near = Integer.MAX_VALUE;
-        for (ServerPlayer p : level.players()) {
-            ChunkPos at = p.chunkPosition();
-            near = Math.min(near, Math.max(Math.abs(at.x - pos.x), Math.abs(at.z - pos.z)));
-        }
-        StringBuilder waits = new StringBuilder();
-        if (job.diagWaits != null) {
-            for (NukeDiag.Wait w : NukeDiag.Wait.values()) {
-                if (job.diagWaits[w.ordinal()] == 0) continue;
-                if (!waits.isEmpty()) waits.append(", ");
-                waits.append(w.text).append(' ').append(job.diagWaits[w.ordinal()]);
-            }
-        }
-        Incoming.LOG.info("DIAG late seen chunk {}: lag {} ticks, {} chunks from the nearest player, plan {}, ticks left in the ready queue {}, waited: {}",
-                pos, lag, near, diagSource, job.diagSkipped, waits.isEmpty() ? "nothing" : waits);
     }
 
     /**
@@ -1602,14 +1502,12 @@ public final class ScarQueue {
         if (chunk == null) {
             // below full loading (view edge): ruin when full
             leaveAssembly(level, job.chunk);
-            waited(job, NukeDiag.Wait.BELOW_FULL);
             waitNeighbours(level, job, now, 0);
             return LOOKED;
         }
         if (!ready && !background && !NuclearTickets.neighbourhoodLoaded(level, pos, RuinPlanner.REACH)) {
             // server-thread plan reads world window: ticket loads neighbors
             leaveAssembly(level, job.chunk);
-            waited(job, NukeDiag.Wait.SERVER_PLAN);
             waitNeighbours(level, job, now, RuinPlanner.REACH);
             return LOOKED;
         }
@@ -1621,14 +1519,12 @@ public final class ScarQueue {
         if (!ready && background && ctx.running(job.chunk) && !ctx.done(job.chunk)) {
             // plan building; far-priority preparation task not started promoted to wave-chunk priority
             ctx.promote(job.chunk, priority);
-            waited(job, NukeDiag.Wait.BACKGROUND);
             this.background.add(job);
             return LOOKED;
         }
         if (submit && !seen && !windowAdmitted(level, job, ctx, d.id(), now)) {
             // the pool or the detonation takes no more unseen plans: read no window for it (its snapshots would wait in
             // the detonation's memory); wait for pool room in wave order, or look again when a plan may be collected
-            waited(job, NukeDiag.Wait.ADMIT);
             if (ctx.takesTask()) pool(job);
             else {
                 job.due = now + ADMIT_RETRY;
@@ -1645,7 +1541,6 @@ public final class ScarQueue {
         if (submit && (reading > 0 || !RuinWorkers.admit(priority))) {
             // neighbor snapshots reading or detonation has too many tasks: retry next tick (a visible chunk) or when a
             // task may have finished
-            waited(job, reading > 0 ? NukeDiag.Wait.WINDOW : NukeDiag.Wait.ADMIT);
             if (reading == 0 && !seen) {
                 // the pool filled while the window was read: wait for room in wave order
                 leaveAssembly(level, job.chunk);
@@ -1665,7 +1560,6 @@ public final class ScarQueue {
             } else {
                 // the detonation takes no more tasks (uncollected plans): an unseen chunk gives its place to other
                 // detonations and looks again when a plan may have been collected
-                waited(job, NukeDiag.Wait.SUBMIT);
                 if (!seen) leaveAssembly(level, job.chunk);
                 job.due = now + (seen ? 1 : ADMIT_RETRY);
                 byDue.add(job);
@@ -1678,17 +1572,14 @@ public final class ScarQueue {
             // At head would block all: on-site plan up to 9 one-unit window fractures plus collapse, each several ms,
             // ready replacement 0.2 ms; netcup 16.10 one such chunk blocked 60–85 ready-plan visible chunks
             // for 38 ticks. Plan independent of chunk order (RuinContext)
-            waited(job, NukeDiag.Wait.AGAIN);
             job.ready = true;
             (seen ? readySeen : readyUnseen).addLast(job);
             return WORKED;
         }
         if (r == WAIT) {
-            waited(job, waitRadius > 1 ? NukeDiag.Wait.PLAN_R2 : NukeDiag.Wait.PLAN_R1);
             waitNeighbours(level, job, now, waitRadius);
             return PLANNED_WAITS;
         }
-        if (NukeDiag.ON) diagRuined(level, job, pos, Math.max(0, now - job.wave), seen);
         chunk.setData(ModAttachments.CHUNK_SCAR, d.id());
         chunk.setUnsaved(true);
         if (job.asked != Long.MIN_VALUE) {

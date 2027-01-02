@@ -107,6 +107,14 @@ jobs:
         voxy(optional){modrinth:voxy}#(ignore:curseforge)
         roxy(optional){modrinth:roxy}{curseforge:roxy}
         lss(optional){modrinth:lod-server-support}#(ignore:curseforge)
+        iris(optional){modrinth:iris}#(ignore:curseforge)
+        flashback(optional){modrinth:flashback}#(ignore:curseforge)
+        sound-physics-remastered(optional){modrinth:sound-physics-remastered}#(ignore:curseforge)
+        lambdynamiclights(optional){modrinth:lambdynamiclights}#(ignore:curseforge)
+        mekanism(optional){modrinth:mekanism}#(ignore:curseforge)
+        jade(optional){modrinth:jade}#(ignore:curseforge)
+        cc-tweaked(optional){modrinth:cc-tweaked}#(ignore:curseforge)
+        open-parties-and-claims(optional){modrinth:open-parties-and-claims}#(ignore:curseforge)
     steps:
       - uses: actions/checkout@v5
         with:

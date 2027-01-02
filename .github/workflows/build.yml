@@ -180,8 +180,12 @@ jobs:
       # Between releases main is X.Y.Z-dev: a released plain version must not label changed sources
       - name: Version label
         run: python3 ../tools/release_checks.py version-label
+      # -PnoRecompile as the README tells readers to build: the two modes give one class with other bytes
       - name: Build
-        run: ./gradlew assemble prepareGameTestServerRun --console=plain
+        run: ./gradlew assemble prepareGameTestServerRun -PnoRecompile --console=plain
+      # META-INF/CONTENTS.txt tells a reader what the jar does and does not do: held to it here
+      - name: The jar is what it says it is
+        run: python3 ../tools/release_checks.py jar build/libs/incoming-*.jar
 
       - uses: actions/upload-artifact@v6
         with:

@@ -12,15 +12,13 @@
 
   spark       — 16×16 light point (spark, stretched along velocity), flash — soft 64×64 flash (core and halo, no rays:
                 rays are a lens defect, not seen by the eye), ring — 128×128 shock-wave ring (dust strip, ragged edges);
-  ../halo — 64×64 halo; color premultiplied by opacity, drawn additively. (The effects layer renders the exhaust jet
-  with model light, render/PlumeRenderer: it has no image.)
   flake, paper — 16×16 ash flakes and a charred paper scrap (ash after the nuclear wave, client/nuclear/NukeAsh):
                 uneven spot and rectangle with a dark ragged edge; separate generator (old files unchanged).
                 Only these: `uv run tools/gen_particles.py ash`.
   ../../far/disc — 32×32 soft-edged disc (projectile body, distant fireball and flash), ../../far/glow — 64×64 Gaussian
   halo (glint and veil around the flash and fireball, glow on clouds: broad soft light
   without a core; trail ribbon uses the middle row); white, vertex supplies color and brightness.
-The effects layer puts particles, disc and halo on its own atlas with smoothing and mipmaps
+The effects layer puts particles, disc and glow on its own atlas with smoothing and mipmaps
 (client/fx/layer/FxAtlas).
 Requires Pillow and numpy.
 """
@@ -146,14 +144,6 @@ def ring(n=128):
     return np.dstack([lum] * 3), np.clip(alpha, 0, 1)
 
 
-def halo(n=64):
-    v, u = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, n), indexing="ij")
-    r = np.hypot(u, v)
-    a = (0.7 * np.exp(-(r / 0.2) ** 2) + 0.3 * np.exp(-(r / 0.55) ** 2)) * smooth(0, 0.2, 1 - r)
-    a = a / a.max()
-    return np.dstack([a] * 3), a
-
-
 def far_disc(n=32):
     """Circle: solid up to half-size 0,85, edge up to 1 (smooth edge a pixel or two at any size)."""
     v, u = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, n), indexing="ij")
@@ -211,7 +201,6 @@ if __name__ == "__main__":
     save(*spark(), "spark")
     save(*flash(), "flash")
     save(*ring(), "ring")
-    save(*halo(), "../halo")
     save(*far_disc(), "../../far/disc")
     save(*far_glow(), "../../far/glow")
     save(*flake(), "flake")
