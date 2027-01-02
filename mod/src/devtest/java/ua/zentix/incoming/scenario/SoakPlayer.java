@@ -15,8 +15,8 @@ import java.nio.file.Path;
 
 /**
  * One player of tools/soak.py: a whole client that draws nothing. It enters the server and comes back whenever it is out; {@code soak.txt} in its
- * folder, when it appears, holds one word: {@code out} (leave and stay out until {@code in}), {@code in}, {@code stop}, or a command after
- * {@code /}. A dead player stands up after two seconds.
+ * folder, when it appears, holds one word: {@code out} (leave and stay out until {@code in}), {@code in}, {@code stop}, {@code land x y z x y z} (what
+ * stands there in its own eyes, into its log: exam/Hands), or a command after {@code /}. A dead player stands up after two seconds.
  */
 final class SoakPlayer {
     private static final String ADDRESS = System.getProperty("incoming.mp.host", "127.0.0.1") + ":" + System.getProperty("incoming.mp.port", "25599");
@@ -66,6 +66,10 @@ final class SoakPlayer {
                 }
             }
             default -> {
+                if (line.startsWith("land ") && mc.level != null) {
+                    int[] b = java.util.Arrays.stream(line.substring(5).split(" ")).mapToInt(Integer::parseInt).toArray();
+                    Incoming.LOG.info("SOAK sees {}", ua.zentix.incoming.exam.Hands.land(mc.level, new net.minecraft.core.BlockPos(b[0], b[1], b[2]), new net.minecraft.core.BlockPos(b[3], b[4], b[5])));
+                }
                 if (line.startsWith("/") && mc.player != null) mc.player.connection.sendCommand(line.substring(1));
             }
         }

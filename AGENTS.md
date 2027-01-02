@@ -109,6 +109,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 | Right here, wrong on another driver: memory read unwritten | `tools/gl_rubbish/run.sh` | header |
 | Shaders on AMD, on macOS's limits, one term alone, without a game | `tools/amd_shader_check.py`, `tools/shader_samplers_gl.py`, `tools/*_gl.py` | `tools.md` |
 | Behaviour and laws, a regression test | GameTest, unit tests, the flight sweep (`runScenarioSweep`) | `gametest.md`, `unit-tests.md` |
+| What bursts, falls, fires and craft do to whole scenes, against bands and against today; an hour of play | `tools/exam.py` | header |
 | Several players, joining and leaving | `tools/mp_scenario.sh` | `client-runs` |
 | What each player's line carries after a nuke or in a raid, slow internet; a portal during a raid | `tools/line.py`; `tools/portal.py` | header |
 | A missile jerks, stops or is gone in flight | `tools/flown.py` | header |
