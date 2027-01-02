@@ -15,3 +15,5 @@ include 'matter', 'effects'
 include 'sandbox'
 // Mods of the same libraries for the whole world: ordinary explosions, ordinary fire
 include 'explosions', 'fires'
+// Design with a prototype, in nobody's jar: the air of a world (docs/design/air.md)
+include 'air'
