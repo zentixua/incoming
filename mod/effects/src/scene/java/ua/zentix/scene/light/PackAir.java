@@ -15,8 +15,8 @@ import ua.zentix.scene.view.Readback;
 import ua.zentix.scene.view.ShaderPack;
 
 /**
- * Under a shader pack far smoke fades to the colour of the pack's own air ({@link FarAir}). The pack's finished frame, before anything of ours lies on it, and where the sky is in it are taken small, a few
- * times a second, and arrive some frames later without the frame waiting. {@link WorldLight#sky} then gives the matter that colour for the game's fog; how thick the air is stays ours. Without a pack nothing here runs.
+ * Under a shader pack far smoke stands in the pack's own air: its colour, its height and a part of its thickness ({@link FarAir}). The pack's finished frame, before anything of ours lies on it, and where the sky is in it are taken small, a few
+ * times a second, and arrive some frames later without the frame waiting. {@link WorldLight#sky} then gives the matter that air. Without a pack nothing here runs.
  */
 public final class PackAir {
     private PackAir() {}
@@ -24,15 +24,11 @@ public final class PackAir {
     /** The switch. */
     public static boolean on = !"false".equals(System.getProperty("zentix.pack_air"));
 
-    /** Trial: how thick the air is, too, is read from the pack's picture, and whatever else asks stands in that air as the matter does ({@code diag packair=2}, {@code -Dzentix.pack_air=thick}); else it stays ours. */
-    public static boolean thick = "thick".equals(System.getProperty("zentix.pack_air"));
-
     /**
-     * presentation: how much of what the land says of the thickness smoke takes: 1 all of it; {@link #HALFWAY}, the middle of the trial ({@code diag packair=3}), leaves smoke at 3 km about half of its contrast under Photon and at 6 km about a third.
-     * Colour and height stay as read.
+     * presentation: how much of the thickness the land tells far smoke takes. By all of it smoke at 3 km under Photon is almost gone, as the land there is; by this about half of its contrast is left, and at 6 km about a third. Colour and
+     * height of that air are as read.
      */
-    public static double part = 1;
-    public static final double HALFWAY = .35;
+    private static final double PART = .35;
 
     private static final int W = 96, H = 54, SLOTS = Readback.SLOTS;
     private static final long APART = 60_000_000;
@@ -108,10 +104,10 @@ public final class PackAir {
         Vector3f d = new Vector3f(), ahead = FarAir.way(rays, 0, 0, new Vector3f()); AIR.begin(-Mth.sin(sun), Mth.cos(sun), 0);
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
             int at = 4 * (y * W + x); float off = b.getFloat(4 * W * H + at); FarAir.way(rays, (x + .5f) / W * 2 - 1, (y + .5f) / H * 2 - 1, d);
-            if (!(off > 1e6)) { if (thick && off > 0) AIR.land(d.x, d.y, d.z, off / Math.max(d.dot(ahead), .05), LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255], light); continue; }
+            if (!(off > 1e6)) { if (off > 0) AIR.land(d.x, d.y, d.z, off / Math.max(d.dot(ahead), .05), LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255], light); continue; }
             AIR.add(d.x, d.y, d.z, LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255]);
         }
-        AIR.end(light, seconds); if (thick) AIR.landed(seconds, up);
+        AIR.end(light, seconds); AIR.landed(seconds, up);
         if (TELL && now - told > 2_000_000_000L) { told = now; int none = 0; for (int y = 0; y < H; y += 9) for (int x = 0; x < W; x += 8) if (!rays.transformProject(d.set((x + .5f) / W * 2 - 1, (y + .5f) / H * 2 - 1, 1)).isFinite()) none++;
             Base.LOG.info("Far air under a shader pack: {}; {} of 72 ways are no number at the far plane; {} us", AIR.describe(), none, (System.nanoTime() - now) / 1000); }
     }
@@ -134,7 +130,7 @@ public final class PackAir {
      * @param x which way it is seen, east and south; both 0: the mean of all ways
      */
     public static float[] far(ClientLevel level, float partial, float[] own, double x, double z) {
-        if (!thick || !active() || !AIR.begun()) return own;
+        if (!active() || !AIR.begun()) return own;
         float[] out = new float[3], by = AIR.light(open(level, partial), out); int w = Math.round(ua.zentix.matter.MatterPicture.way((float) x, (float) z)) % FarAir.WAYS;
         for (int k = 0; k < 3; k++) out[k] = (float) Math.pow(Math.max(out[k] + (x == 0 && z == 0 ? 0 : by[3 * w + k]), 0), 1 / 2.2);
         return out;
@@ -147,8 +143,8 @@ public final class PackAir {
      * @return how much of the air over the land is the pack's, whose light is that of its far air from the eye on ({@code MatterPicture.near})
      */
     public static float thicken(float[] air) {
-        if (!thick || !active() || AIR.share() < 1e-3) return 0;
-        double k = AIR.share(), own = air[0]; air[0] = (float) (AIR.more() * part + own * (1 - k)); air[2] += (float) (.6 * own * k); air[3] = (float) (air[3] * (1 - k) + k * AIR.high()); return (float) k;
+        if (!active() || AIR.share() < 1e-3) return 0;
+        double k = AIR.share(), own = air[0]; air[0] = (float) (AIR.more() * PART + own * (1 - k)); air[2] += (float) (.6 * own * k); air[3] = (float) (air[3] * (1 - k) + k * AIR.high()); return (float) k;
     }
 
     /** Light of the open sky, linear, by the hour and the weather alone: a flash of lightning or a potion lights the game's map and not the pack's horizon. */
