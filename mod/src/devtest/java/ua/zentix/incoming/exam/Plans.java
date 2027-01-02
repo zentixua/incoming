@@ -22,10 +22,17 @@ import java.util.Set;
 
 /**
  * The twenty buildings and the real cases that were written down before any law of the solid was run on them (docs/design/laws/twenty.md and laws-cases.md of the engine's design), in the game's blocks: {@code exam/cases.json},
- * made from their own code, plans and bands alike. Shakes, wind, snow and standing pressure are not among them: nothing in the game can be told them yet.
+ * made from their own code, plans and bands alike. Shakes, wind, snow and standing pressure ({@link Stirs}) only the engine has a law for.
  */
 final class Plans {
     private static final JsonObject ALL = read("cases.json").getAsJsonObject();
+
+    static {
+        // wind, shakes, standing pressure: of the same plans and bands, and told to the engine in its language (stirs.json)
+        JsonObject more = read("stirs.json").getAsJsonObject();
+        more.getAsJsonObject("plans").entrySet().forEach(e -> ALL.getAsJsonObject("plans").add(e.getKey(), e.getValue()));
+        ALL.getAsJsonArray("cases").addAll(more.getAsJsonArray("cases"));
+    }
 
     private Plans() {}
 
@@ -52,7 +59,7 @@ final class Plans {
         return b == Blocks.OAK_LEAVES ? b.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true) : b.defaultBlockState();
     }
 
-    private static int[] ints(JsonElement a) {
+    static int[] ints(JsonElement a) {
         JsonArray l = a.getAsJsonArray();
         int[] n = new int[l.size()];
         for (int i = 0; i < n.length; i++) n[i] = l.get(i).getAsInt();
@@ -95,10 +102,16 @@ final class Plans {
         List<Scene> l = new ArrayList<>();
         for (JsonElement e : ALL.getAsJsonArray("cases")) {
             JsonObject c = e.getAsJsonObject();
-            if (c.has("shake")) continue;
             String plan = c.get("plan").getAsString();
             int[] size = size(plan);
             int x0 = -size[0] / 2, z0 = -size[2] / 2;
+            if (Stirs.is(c)) {
+                l.add(new Scene(c.get("id").getAsString(), "solid stirs", false, Math.max(size[0], size[2]) / 2 + 16, size[1] + 12, 8, 80, 1200, s -> {
+                    List<BlockPos> blocks = build(s, plan, x0, 0, z0);
+                    for (JsonElement b : c.getAsJsonArray("bands")) zone(s, blocks, b.getAsJsonObject(), x0, z0);
+                }, s -> Stirs.come(s, c, size, x0, z0)));
+                continue;
+            }
             l.add(new Scene(c.get("id").getAsString(), c.has("kg") ? "burst solid" : "solid", false, Math.max(size[0], size[2]) / 2 + 16, size[1] + 12, 8, 40, 1200, s -> {
                 List<BlockPos> blocks = build(s, plan, x0, 0, z0);
                 for (JsonElement b : c.getAsJsonArray("bands")) zone(s, blocks, b.getAsJsonObject(), x0, z0);

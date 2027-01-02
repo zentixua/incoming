@@ -34,7 +34,7 @@ import soak  # noqa: E402
 
 RUN = soak.MOD / "run" / "exam"
 HOME = soak.MOD / "src/devtest/resources/exam"
-PARTS = ("burst", "solid", "fire", "craft", "world", "weapon", "city")
+PARTS = ("burst", "solid", "fire", "craft", "world", "weapon", "city", "stirs")
 # measure: how much over the worst of today's runs is worse (times it, plus it)
 WORSE = {"hangs": (1, 2), "first": (1.3, 4), "most of it": (1.3, 10), "still at": (1.3, 40), "longest tick": (1.3, 10), "tick 95": (1.3, 2), "server ms": (1.3, 50), "work ms": (2, 200), "burns": (1.3, 5)}
 TIMES = ("longest tick", "tick 95", "server ms", "work ms")
@@ -56,7 +56,7 @@ def server(where, chosen, way, repeat, extra=()):
     subprocess.check_call(["./gradlew", "--daemon", "--console=plain", "-q", "rigLaunch", "-PworldMods", "-PrigRun=runServer", f"-PserverDir={world.relative_to(soak.MOD)}", f"-PrigOut={name}"], cwd=soak.MOD, stdout=open(where / "gradle.out", "a"), stderr=subprocess.STDOUT)
     env = dict(os.environ)
     (where / "chosen.txt").write_text(chosen)
-    flags = ["-Xms5g", "-Xmx5g", "-Dincoming.bench=true", f"-Dincoming.exam={chosen}", f"-Dincoming.exam.out={where / 'scenes.jsonl'}", f"-Dincoming.exam.repeat={repeat}", *(["-Dzentix.law=new"] if way == "new" else []), *extra]
+    flags = ["-Xms5g", "-Xmx5g", "-Dincoming.bench=true", f"-Dincoming.exam={chosen}", f"-Dincoming.exam.out={where / 'scenes.jsonl'}", f"-Dincoming.exam.repeat={repeat}", *(["-Dzentix.law=new", "-Dzentix.laws=true"] if way == "new" else []), *extra]
     env["JAVA_TOOL_OPTIONS"] = env.get("JAVA_TOOL_OPTIONS", "") + " " + " ".join(f"'{f}'" if re.search(r"[|()*\s]", f) else f for f in flags)
     return soak.spawn([str(soak.MOD / f"build/rig/{name}.sh")], where / "server.out", env)
 
@@ -362,7 +362,7 @@ class Hour(soak.Soak):
 
 def bands():
     out = {k: v for k, v in json.loads((HOME / "bands.json").read_text()).items() if not k.startswith("_")}
-    for c in json.loads((HOME / "cases.json").read_text())["cases"]:
+    for c in [c for f in ("cases", "stirs") for c in json.loads((HOME / f"{f}.json").read_text())["cases"]]:
         b = out.setdefault(c["id"], {})
         for z in c["bands"]:
             b.setdefault("zone " + z["of"], [100 * z["low"], 100 * z["high"], "twenty.md" if c["id"][0] == "t" else "laws-cases.md", "R"])
