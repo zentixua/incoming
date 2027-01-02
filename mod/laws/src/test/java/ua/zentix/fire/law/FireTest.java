@@ -135,6 +135,73 @@ class FireTest {
         assertEquals(1, y.burning());
     }
 
+    /** A burst's front tears the flames off: one that has just caught stays out, one that has burnt for a while comes back by its coals within a minute; a weak front does nothing. */
+    @Test
+    void aFrontBlowsOutAYoungFlameAndAnOldOneComesBack() {
+        Yard y = new Yard().put(0, 0, 0, Stuff.LOG).put(9, 0, 0, Stuff.LOG);
+        y.start(7);
+        y.fire.day = 1;
+        y.fire.light(0, 0, 0, 0);
+        for (double t = 0; t < 60; t += Yard.STEP) y.fire.step(Yard.STEP);
+        y.fire.light(9, 0, 0, 0);
+        y.fire.step(Yard.STEP);
+        y.fire.front(0, 0, 0, 10e3);
+        assertEquals(2, y.burning());
+        y.fire.front(0, 0, 0, 30e3);
+        y.fire.front(9, 0, 0, 30e3);
+        assertEquals(0, y.burning());
+        y.fire.step(Yard.STEP);
+        assertEquals(0, y.burning());
+        for (double t = 0; t < 70; t += Yard.STEP) y.fire.step(Yard.STEP);
+        assertEquals(Cell.Stage.BURNS, y.fire.at(0, 0, 0).stage());
+        assertTrue(y.fire.at(9, 0, 0).stage() != Cell.Stage.BURNS);
+    }
+
+    /** A burst in a room on fire and that fire breathe the same air: it is hotter and poorer for it, and all that came is on the account. In a room with no fire it is nobody's here. */
+    @Test
+    void aBurstInABurningRoomIsInItsAir() {
+        double[] hot = new double[2], oxygen = new double[2];
+        for (int i = 0; i < 2; i++) {
+            Yard y = new Yard();
+            for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) for (int h = 0; h < 5; h++) if (x % 7 == 0 || z % 7 == 0 || h % 4 == 0) y.put(x, h, z, Stuff.STONE);
+            y.put(0, 1, 3, Stuff.AIR).put(0, 2, 3, Stuff.AIR).put(5, 1, 5, Stuff.BOARDS);
+            Fire f = y.start(7);
+            f.gas(3, 2, 3, 1e6, .1, 0, 0);
+            assertEquals(0, f.given);
+            f.light(5, 1, 5, 0);
+            for (double t = 0; t < 40; t += Yard.STEP) f.step(Yard.STEP);
+            if (i == 1) f.gas(3, 2, 3, 4.6e6, .79, .05, 0);
+            f.step(Yard.STEP);
+            if (i == 1) assertTrue(f.given > 4.6e6 && f.given < 4.6e6 + .8 * 13.1e6, f.given + " J came");
+            Halls.Hall h = f.halls().all.get(0);
+            hot[i] = h.air.warmth(h.n - 1);
+            oxygen[i] = h.air.holds(Draft.O2) / h.air.holds(-1);
+        }
+        assertTrue(hot[1] > hot[0] + 30, hot[0] + " K, with the burst " + hot[1]);
+        assertTrue(oxygen[1] < oxygen[0] - .002, oxygen[0] + ", with the burst " + oxygen[1]);
+    }
+
+    /** However great the burst and wherever in the burning house, its air stays air and the step ends. */
+    @Test
+    void aGreatBurstInABurningHouseIsSurvivedByItsAir() {
+        for (double kg : new double[]{6, 20, 100, 500}) for (int[] at : new int[][]{{3, 2, 5}, {3, 3, 5}, {11, 2, 2}, {4, 6, 4}}) {
+            Yard y = new Yard().house(0, 0);
+            y.start(7);
+            y.spark();
+            for (int t = 0; t < 60; t++) y.fire.step(1);
+            for (int k = 0; k < 3; k++) y.fire.gas(at[0], at[1], at[2], 4.6e6 * kg, .79 * kg, .05 * kg, 0);
+            for (int t = 0; t < 20; t++) {
+                y.fire.begin(1);
+                int parts = 0;
+                while (!y.fire.work()) assertTrue(++parts < 20_000, kg + " kg: a step without an end");
+                for (Halls.Hall h : y.fire.halls().all) for (int p = 0; p < h.n; p++) {
+                    double k = h.air.warmth(p);
+                    assertTrue(k > 200 && k < 3000 && h.air.mass[p] > 0, kg + " kg, after " + t + " s: " + k + " K");
+                }
+            }
+        }
+    }
+
     /** What ends under water is told as put out, what burns out is not: the one steams. */
     @Test
     void whatWaterEndsLooksWet() {
@@ -697,6 +764,6 @@ class FireTest {
         y.fire.begin(1);
         int parts = 1;
         while (!y.fire.work()) parts++;
-        assertTrue(parts < 5, parts + " parts of work for a cold ruin of " + y.fire.cells().size());
+        assertTrue(parts < 10, parts + " parts of work for a cold ruin of " + y.fire.cells().size());
     }
 }

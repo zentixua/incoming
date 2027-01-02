@@ -1,12 +1,11 @@
 package ua.zentix.fire.law;
 
-import org.jetbrains.annotations.Nullable;
 
 /** The blocks round a fire. */
 @FunctionalInterface
 public interface Place {
     /** Null: not known now (its chunk is not ready). The fire waits at such a place and goes on when it is. */
-    @Nullable Stuff at(int x, int y, int z);
+    Stuff at(int x, int y, int z);
 
     /** Whether {@link #at} answers here now: a whole column does or does not. */
     default boolean ready(int x, int z) {

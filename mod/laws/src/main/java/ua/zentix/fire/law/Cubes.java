@@ -1,7 +1,6 @@
 package ua.zentix.fire.law;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import org.jetbrains.annotations.Nullable;
+import ua.zentix.laws.keys.LongMap;
 
 /** Something for each of very many places that lie together, by cubes of 16: neighbours are asked for in turn, and it never stops to grow as a whole. */
 final class Cubes<T> {
@@ -10,11 +9,11 @@ final class Cubes<T> {
         int many;
     }
 
-    private final Long2ObjectOpenHashMap<Cube> cubes = new Long2ObjectOpenHashMap<>();
+    private final LongMap<Cube> cubes = new LongMap<>();
     private long lastKey;
-    private @Nullable Cube last;
+    private Cube last;
 
-    private @Nullable Cube cube(long place) {
+    private Cube cube(long place) {
         // the numbers of a place without the last four bits of each
         long key = place & ~(15L << 38 | 15L << 12 | 15);
         if (last == null || key != lastKey) {
@@ -29,14 +28,14 @@ final class Cubes<T> {
     }
 
     @SuppressWarnings("unchecked")
-    @Nullable T get(long place) {
+    T get(long place) {
         Cube c = cube(place);
         return c == null ? null : (T) c.at[in(place)];
     }
 
     /** @return what was there */
     @SuppressWarnings("unchecked")
-    @Nullable T put(long place, T it) {
+    T put(long place, T it) {
         Cube c = cube(place);
         if (c == null) cubes.put(lastKey, c = last = new Cube());
         Object was = c.at[in(place)];

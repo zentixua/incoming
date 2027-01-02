@@ -17,7 +17,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -31,6 +30,7 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import ua.zentix.base.Base;
 import ua.zentix.base.inside.EventsCheck;
 import ua.zentix.blast.run.Shown;
+import ua.zentix.fire.inside.Seen;
 import ua.zentix.fire.Fires;
 
 /** Who is told of ordinary explosions, and in how many packets: near, far off, and who comes while the smoke stands. */
@@ -58,7 +58,7 @@ public final class FarBlastGameTests {
                     var news = EventsCheck.told(level, packet, Shown.TYPE);
                     // another test's smoke still stands within everyone's hearing
                     if (news != null && news.at().distanceTo(of) < 390) told.add(news);
-                    fires |= packet instanceof ClientboundCustomPayloadPacket p && p.payload().type().id().equals(Base.id("far_fires"));
+                    fires |= !EventsCheck.news(packet, Seen.FARS).isEmpty();
                     ReferenceCountUtil.release(packet);
                     done.setSuccess();
                 }

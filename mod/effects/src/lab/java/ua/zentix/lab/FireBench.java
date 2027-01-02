@@ -20,15 +20,17 @@ import ua.zentix.fire.Fires;
  * The game loop's cost of big fires, at its usual twenty ticks a second on a dedicated server with a flat world ({@code level-type=flat}
  * in {@code run/server/server.properties}): {@code LAB_FIRES=wood ./gradlew runPartsServer} burns 200 by 200
  * blocks of trees and grass, {@code LAB_FIRES=town} drops a hundred charges of 50 kg on a hundred wooden houses,
- * {@code LAB_FIRES=houses} lights each of them at one end. Prints a line a minute and stops after ten.
+ * {@code LAB_FIRES=houses} lights each of them at one end. Prints a line a minute, in which {@code ours} is what the game's own threads took without compiler and
+ * collector, and stops when nothing burns or after {@link #MINUTES}.
  */
 @Mod(Base.ID)
 public final class FireBench {
     private static final String KIND = System.getProperty("lab.fires", "");
-    private static final int SIDE = 200, MINUTES = 10, START = 400, STRIKES = 100;
+    private static final int SIDE = 200, MINUTES = 25, START = 400, STRIKES = 100;
     private final SplittableRandom rnd = new SplittableRandom(7);
     private final double[] ms = new double[1200];
-    private long began, cpu;
+    private long began, cpu, own;
+    private double sum;
     private int tick, before;
 
     public FireBench() {
@@ -88,6 +90,10 @@ public final class FireBench {
         if (tick >= 20 && tick < 120 && !KIND.equals("wood")) new FireScene().build(l, o.offset((tick - 20) % 10 * 20, 0, (tick - 20) / 10 * 20));
         if (tick == START - 1) before = left(l);
         int t = tick++ - START;
+        if (t == -1) {
+            var threads = java.lang.management.ManagementFactory.getThreadMXBean();
+            for (long id : threads.getAllThreadIds()) own += Math.max(0, threads.getThreadCpuTime(id));
+        }
         if (t < 0) return;
         ms[t % ms.length] = took;
         if ((t + 1) % ms.length != 0) return;
@@ -99,8 +105,14 @@ public final class FireBench {
         long now = ((com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean()).getProcessCpuTime();
         double all = (now - cpu) / 1e6 / ms.length;
         cpu = now;
-        System.out.printf("FIRES %s minute %d: %d blocks burn, %d of %d left; tick %.2f ms on average, 95%% %.2f, worst %.1f, %d over 50; all threads %.2f ms a tick%n", KIND, (t + 1) / ms.length, burn, left(l), before,
-                Arrays.stream(ms).average().orElse(0), ms[ms.length * 95 / 100], ms[ms.length - 1], over, all);
+        var threads = java.lang.management.ManagementFactory.getThreadMXBean();
+        long java = 0;
+        for (long id : threads.getAllThreadIds()) java += Math.max(0, threads.getThreadCpuTime(id));
+        double ours = (java - own) / 1e6 / ms.length;
+        own = java;
+        sum += ours * ms.length / 1e3;
+        System.out.printf("FIRES %s minute %d: %d blocks burn, %d of %d left; tick %.2f ms on average, 95%% %.2f, worst %.1f, %d over 50; all threads %.2f ms a tick, ours %.2f, %.1f s since it was lit%n", KIND, (t + 1) / ms.length, burn, left(l), before,
+                Arrays.stream(ms).average().orElse(0), ms[ms.length * 95 / 100], ms[ms.length - 1], over, all, ours, sum);
         System.out.flush();
         if (t + 1 >= MINUTES * ms.length || burn == 0) Runtime.getRuntime().halt(0);
     }

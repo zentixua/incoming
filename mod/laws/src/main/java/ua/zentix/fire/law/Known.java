@@ -1,10 +1,9 @@
 package ua.zentix.fire.law;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import org.jetbrains.annotations.Nullable;
+import ua.zentix.laws.keys.LongMap;
 
 /**
  * What a fire has read of its {@link Place}: flames that stand together ask for the same blocks a hundred times, step after step, and a block of the world is dear to
@@ -16,12 +15,12 @@ final class Known implements Place {
 
     private final Place place;
     /** By cube of 16. */
-    private final Long2ObjectOpenHashMap<byte[]> cubes = new Long2ObjectOpenHashMap<>();
+    private final LongMap<byte[]> cubes = new LongMap<>();
     private final List<byte[]> spare = new ArrayList<>();
     /** The heights that were ever read, in cubes. */
     private int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
     private long lastKey;
-    private byte @Nullable [] last;
+    private byte[] last;
 
     Known(Place place) {
         this.place = place;
@@ -40,11 +39,10 @@ final class Known implements Place {
     /** Lets go of what is due in this step, a little each time: a mod may write past the world. */
     void age(long step) {
         last = null;
-        cubes.long2ObjectEntrySet().removeIf(e -> {
-            long key = e.getLongKey();
+        cubes.removeIf(key -> {
             if (!Changes.due(step, key)) return false;
             place.anew(Place.x(key) << 4, Place.y(key) << 4, Place.z(key) << 4);
-            return forget(e.getValue());
+            return forget(cubes.get(key));
         });
     }
 
@@ -65,12 +63,12 @@ final class Known implements Place {
     }
 
     /** What stands there became another; null: it has to be asked for. */
-    void set(int x, int y, int z, @Nullable Stuff s) {
+    void set(int x, int y, int z, Stuff s) {
         byte[] cube = cube(x, y, z);
         if (cube != null) cube[in(x, y, z)] = s == null ? UNREAD : (byte) (FIRST + s.ordinal());
     }
 
-    private byte @Nullable [] cube(int x, int y, int z) {
+    private byte[] cube(int x, int y, int z) {
         long key = Place.key(x >> 4, y >> 4, z >> 4);
         if (last == null || key != lastKey) {
             last = cubes.get(key);
@@ -84,7 +82,7 @@ final class Known implements Place {
     }
 
     @Override
-    public @Nullable Stuff at(int x, int y, int z) {
+    public Stuff at(int x, int y, int z) {
         byte[] cube = cube(x, y, z);
         int i = in(x, y, z);
         if (cube != null && cube[i] != UNREAD) return STUFFS[cube[i] - FIRST];
