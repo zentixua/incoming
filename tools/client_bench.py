@@ -37,6 +37,7 @@ def read(folder):
         for line in open(f):
             k, *v = line.rstrip("\n").split("\t")
             if k == "columns": r["columns"] = v
+            elif k == "long": pass
             elif k == "piece": r["piece"][v[0]] = dict(zip(r["columns"], map(float, v[1:])))
             else:
                 try: r["n"][k] = float(v[0])
@@ -101,12 +102,14 @@ def report(folder):
     n = lambda key, scale=1: [show(mean(data[s], lambda r: r["n"][key] * scale if key in r["n"] else None), 1) for s in scenes]
     second = lambda key, scale: [show(mean(data[s], lambda r: r["n"][key] * scale / r["n"]["seconds"] if key in r["n"] else None), 1) for s in scenes]
     piece = lambda key, scale=1: [show(mean(data[s], lambda r: sum(p.get(key, 0) for p in r["piece"].values()) * scale), 1) for s in scenes]
+    # a collection stops every thread: what is left of the longest (of those told one by one) is somebody's work or waiting
+    moving = lambda kind: [show(mean(data[s], lambda r: max((float(x[3]) - float(x[5]) for x in r["prof"] if x[0] == "long" and x[1] == kind), default=None)), 1) for s in scenes]
     counted = any("card_textures_most" in r["n"] for rs in data.values() for r in rs)
     M = 1 / 2 ** 20
-    rows = [["frames a second"] + second("frames", 1), ["frame, median, ms"] + n("frame_p50"), ["95 of 100 under, ms"] + n("frame_p95"), ["99 of 100 under, ms"] + n("frame_p99"), ["longest frame, ms"] + n("frame_max"),
+    rows = [["frames a second"] + second("frames", 1), ["frame, median, ms"] + n("frame_p50"), ["95 of 100 under, ms"] + n("frame_p95"), ["99 of 100 under, ms"] + n("frame_p99"), ["longest frame, ms"] + n("frame_max"), ["the same without the machine's stops, ms"] + moving("frame"),
             ["card, ms a frame"] + piece("card_ms"), ["render thread in the frame, ms"] + piece("work_ms"), ["card behind at the frame's end, ms"] + n("behind"),
-            ["client tick, mean, ms"] + n("tick_mean"), ["of it our tick listeners, ms"] + [show(mean(data[s], lambda r: r["n"]["tick_ours"]), 2) for s in scenes], ["longest client tick, ms"] + n("tick_max"),
-            ["server tick, mean, ms"] + n("server_mean"), ["server tick, 95 of 100 under, ms"] + n("server_p95"), ["longest server tick, ms"] + n("server_max"),
+            ["client tick, mean, ms"] + n("tick_mean"), ["of it our tick listeners, ms"] + [show(mean(data[s], lambda r: r["n"]["tick_ours"]), 2) for s in scenes], ["longest client tick, ms"] + n("tick_max"), ["the same without the stops, ms"] + moving("client tick"),
+            ["server tick, mean, ms"] + n("server_mean"), ["server tick, 95 of 100 under, ms"] + n("server_p95"), ["longest server tick, ms"] + n("server_max"), ["the same without the stops, ms"] + moving("server tick"),
             ["garbage of all threads, MB/s"] + second("bytes_all", M), ["of the render thread, MB/s"] + second("bytes_render", M), ["collections"] + n("collections"), ["in them, ms"] + n("collecting_ms"), ["heap, most, MB"] + n("heap_most", M)]
     if counted:
         rows += [["draw calls a frame"] + piece("draws"), ["compute runs a frame"] + piece("dispatches"), ["uploads a frame"] + piece("uploads"), ["uploaded, KB a frame"] + piece("upload_bytes", 1 / 1024),
@@ -177,6 +180,17 @@ def report(folder):
         table(["method (innermost of ours)", "ms a second"], [[k, show(v, 1)] for k, v in tops.most_common(18)])
         table(["garbage", "MB/s"], [[k, show(v, 2)] for k, v in makers.most_common(12)])
         print("</details>\n")
+        print(f"<details><summary>{s}: the longest frames and ticks, and what stood in each</summary>\n")
+        for i, r in enumerate(data[s], 1):
+            seen, told = collections.Counter(), False
+            for row in r["prof"]:
+                if row[0] == "long":
+                    seen[row[1]] += 1
+                    told = seen[row[1]] <= 5
+                    if not told: continue
+                    print(f"- round {i}, **{row[1]} {row[3]} ms** at {row[2]} s: processor {row[4]}, all threads stood still {row[5]}" + (f" ({row[6]})" if row[6] else "") + (f"; {row[7]}" if row[7] else ""))
+                elif row[0] == "stood" and told: print(f"    - {row[1]} `{row[2]}`")
+        print("\n</details>\n")
 
 
 def beside(folders):
