@@ -91,13 +91,14 @@ public final class Blown {
             int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2];
             if (broken[i] || s.ground[i] || t.at(x, y, z).solid() || y < 0) continue;
             double dx = x - c[0], dy = y - c[1], dz = z - c[2], r = Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), p = wave.peak(r) * front.share(x - c[0], y - c[1], z - c[2], false), im = wave.impulse(r) * front.share(x - c[0], y - c[1], z - c[2], true);
-            part[6 * i + k] = whole(Math.min(1, im / wave.impulse(r)), 1e3);
+            part[6 * i + k] = whole(Math.min(1, front.open(x - c[0], y - c[1], z - c[2], true)), 1e3);
             if (p < 100) continue;
-            double cos = Math.max(0, -(dx * D[k][0] + dy * D[k][1] + dz * D[k][2]) / r);
+            double cos = front.onto(x - c[0], y - c[1], z - c[2], -D[k][0], -D[k][1], -D[k][2]);
             int o = 6 * i + k;
             peak[o] = Math.rint(Break.onFace(p, cos));
             lasts[o] = Math.E * whole(im / p, 1e6);
-            comes[o] = whole(arrives(wave, r), 1e6);
+            double by = front.seconds(x - c[0], y - c[1], z - c[2]);
+            comes[o] = whole(by < 0 ? arrives(wave, r) : by, 1e6);
             last = Math.max(last, comes[o] + lasts[o]);
         }
         // the front's curve has in it what the gas does in the open; the air gives only what the walls add to that: the same charge is worked twice on one grid, among the walls and on bare ground, and the second is taken off. So no rule

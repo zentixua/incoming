@@ -80,11 +80,12 @@ final class House {
             double dx = x - c[0], dy = y - c[1], dz = z - c[2], r = Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), p = wave.peak(r) * front.share(x - c[0], y - c[1], z - c[2], false), im = wave.impulse(r) * front.share(x - c[0], y - c[1], z - c[2], true);
             if (p < 100) continue;
             // the side of the block looks along D; the wave comes to it against that
-            double cos = Math.max(0, -(dx * D[k][0] + dy * D[k][1] + dz * D[k][2]) / r), f = Break.onFace(p, cos);
+            double cos = front.onto(x - c[0], y - c[1], z - c[2], -D[k][0], -D[k][1], -D[k][2]), f = Break.onFace(p, cos);
             // in whole pascals and microseconds: what is handed over must not carry which way round it was summed
             peak[6 * i + k] = Math.rint(f);
             lasts[6 * i + k] = Math.rint(im / p * 1e6) / 1e6;
-            comes[6 * i + k] = Math.rint(arrives(r) * 1e6) / 1e6;
+            double by = front.seconds(x - c[0], y - c[1], z - c[2]);
+            comes[6 * i + k] = Math.rint((by < 0 ? arrives(r) : by) * 1e6) / 1e6;
             last = Math.max(last, comes[6 * i + k]);
         }
         air.give(c[0] + .5, c[1] + .5, c[2] + .5, .6, kg * HEAT, kg);

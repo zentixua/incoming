@@ -85,6 +85,9 @@ public final class OneFront {
     /** Metres to which the weakest thing there gives way. */
     public final int reach;
     private final Field[] levels;
+    /** Whether walls keep the front together ({@link Ways}); -Dways=false: as before, for the comparison. */
+    static final boolean WALLS = !"false".equals(System.getProperty("ways"));
+    private Ways ways;
     /** Cells worked, blocks the strength law was asked about. */
     public long cells, asked;
 
@@ -143,6 +146,7 @@ public final class OneFront {
             if (k > 0) f.inherit(levels[k - 1], N / 2);
             f.run(k == 0 ? 1 : N / 2 + 1, m, k == 0 ? out : null, null);
             levels[k] = f;
+            if (k == 0 && WALLS) ways = Ways.of(f, out);
             if (k > 0 && levels[k - 1] != null) levels[k - 1].pack();
         }
         if (levels[levels.length - 1] != null) levels[levels.length - 1].pack();
@@ -165,6 +169,7 @@ public final class OneFront {
     public OneFront with(Land now) {
         OneFront f = new OneFront(now, ox, oy, oz, wave, reach);
         System.arraycopy(levels, 0, f.levels, 0, levels.length);
+        f.ways = ways;
         return f;
     }
 
@@ -221,7 +226,41 @@ public final class OneFront {
 
     /** The share at a place of the world, for tests and bodies: the cells' own, in large cells their mean. */
     public float share(int x, int y, int z, boolean impulse) {
+        float open = at(x - ox, y - oy, z - oz, impulse);
+        // the greater of the two fronts, peak and impulse of the same one
+        if (ways == null || ways.share(x - ox, y - oy, z - oz, false) <= (impulse ? at(x - ox, y - oy, z - oz, false) : open)) return open;
+        return impulse ? Math.max(open, ways.share(x - ox, y - oy, z - oz, true)) : ways.share(x - ox, y - oy, z - oz, false);
+    }
+
+    /** When the front comes to a place of the world by a way between walls, s; less than nothing where the open front is the stronger: that comes straight. */
+    public double seconds(int x, int y, int z) {
+        return ways == null || ways.share(x - ox, y - oy, z - oz, false) <= open(x, y, z, false) ? -1 : ways.seconds(x - ox, y - oy, z - oz);
+    }
+
+    /** How squarely the front meets what stands beside a place on that side, as a cosine: along its way where it came by one, else straight from the charge. */
+    public double onto(int x, int y, int z, int ax, int ay, int az) {
+        if (seconds(x, y, z) >= 0) return Math.max(0, ways.onto(x - ox, y - oy, z - oz, ax, ay, az));
+        double dx = x - ox, dy = y - oy, dz = z - oz;
+        return Math.max(0, (dx * ax + dy * ay + dz * az) / Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)));
+    }
+
+    /** The share of what came straight or round an edge, as in the open: with it came the open's gas. */
+    public float open(int x, int y, int z, boolean impulse) {
         return at(x - ox, y - oy, z - oz, impulse);
+    }
+
+    private double[] came;
+
+    /** When the open wave has come so many metres, s. */
+    double arrives(double r) {
+        if (came == null) {
+            double[] c = new double[10 * reach + 20];
+            for (int k = 1; k < c.length; k++) c[k] = c[k - 1] + .1 / Shock.front(wave.peak(.1 * k - .05));
+            came = c;
+        }
+        double q = Math.min(10 * r, came.length - 2);
+        int k = (int) q;
+        return came[k] + (q - k) * (came[k + 1] - came[k]);
     }
 
     /** A box of cells of one size and the wave in it. Cells are counted from the charge, which is in the middle of one. */
@@ -236,7 +275,7 @@ public final class OneFront {
         Stuff[] what;
         /** What the standing blocks let round them, of the peak: is there a wave behind a wall? */
         private float [] behind;
-        private int [] tops;
+        int[] tops;
         private boolean peakOnly;
         boolean sky;
         long worked;
