@@ -65,9 +65,10 @@ public final class Run implements Laws {
         Pieces down = new Pieces(s, hits, this);
         List<Rest> rests = new ArrayList<>();
         List<Lies> lies = new ArrayList<>();
+        List<Burst> off = new ArrayList<>();
         List<Landed> landed = new ArrayList<>();
         for (Mail m : s.mail) switch (m) {
-            case Burst b -> bursts.goesOff(b);
+            case Burst b -> off.add(b);
             case Blow b -> hits.blow(b);
             case Goes g -> { }
             case Fly f -> down.flies(f);
@@ -80,6 +81,7 @@ public final class Run implements Laws {
             case Bell b -> fires.bell(b, hits);
             default -> throw new IllegalStateException(m.toString());
         }
+        bursts.goOff(off);
         // who comes first to one place: by the piece, never by where in the world it is
         lies.sort(Comparator.<Lies>comparingLong(l -> l.f().piece().tick()).thenComparing(l -> l.f().piece().at(), Hangs.ORDER));
         for (Lies l : lies) down.meets(l);
@@ -95,11 +97,11 @@ public final class Run implements Laws {
 
     Stuff stuff(int c) { return c == 0 ? Stuff.AIR : facts.stuff(c); }
     /** What stands there; under the world's lowest block nothing gives. */
-    Stuff stands(Step s, long at) { return At.y(at) < bottom ? FIRM : stuff(s.at(at)); }
+    Stuff stands(Sees s, long at) { return At.y(at) < bottom ? FIRM : stuff(s.at(at)); }
     boolean built(int c) { return c != 0 && Hangs.built(facts.stuff(c)); }
     /** Of what is built; rubble lies on it and is none of it. */
-    int part(Step s, long at) { int c = s.at(at); return c != 0 && built(c) && s.loose(at) ? 0 : c; }
-    List<Long> together(Step s, Collection<Long> from) { return Hangs.together(a -> stuff(part(s, a)), from); }
+    int part(Sees s, long at) { int c = s.at(at); return c != 0 && built(c) && s.loose(at) ? 0 : c; }
+    List<Long> together(Sees s, Collection<Long> from) { return Hangs.together(a -> stuff(part(s, a)), from); }
     boolean burns(int c) { return facts.turned(c, "burnt") != c; }
     /** What so many mg of that block give as they burn. */
     double joules(int c, long mg) {
