@@ -19,7 +19,7 @@ description = '''${mod_description}'''
 [[accessTransformers]]
 file = "META-INF/accesstransformer.cfg"
 
-# Eight small hooks, each with its reason in its class. Two are crash guards for other mods, read only when that mod is installed.
+# Four small hooks, each with its reason in its class. Two are crash guards for other mods, read only when that mod is installed.
 [[mixins]]
 config = "incoming.mixins.json"
 
