@@ -410,18 +410,24 @@ public final class Events {
             for (int i = 0; i < p.items.size(); ) {
                 int to = i;
                 while (to < p.items.size() && p.items.get(to).news.equals(p.items.get(i).news)) to++;
-                out.writeVarInt(to - i).writeResourceLocation(p.items.get(i).news);
+                out.writeVarInt(to - i).writeUtf(name(p.items.get(i).news));
                 for (; i < to; i++) out.writeVarLong(p.items.get(i).of).writeByteArray(p.items.get(i).what);
             }
-            out.writeVarInt(0);
         }, in -> {
             List<Item> all = new ArrayList<>();
-            for (int n = in.readVarInt(); n > 0; n = in.readVarInt()) {
-                ResourceLocation news = in.readResourceLocation();
+            while (in.isReadable()) {
+                int n = in.readVarInt();
+                String name = in.readUtf();
+                ResourceLocation news = name.indexOf(':') < 0 ? Base.id(name) : ResourceLocation.parse(name);
                 for (int i = 0; i < n; i++) all.add(new Item(news, in.readVarLong(), in.readByteArray()));
             }
             return new Page(all);
         });
+
+        /** Ours without the library's own, which is longer than most of what is told. */
+        private static String name(ResourceLocation news) {
+            return news.getNamespace().equals(Base.ID) ? news.getPath() : news.toString();
+        }
 
         @Override
         public Type<Page> type() {

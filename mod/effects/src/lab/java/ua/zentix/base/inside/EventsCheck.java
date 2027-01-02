@@ -57,7 +57,7 @@ public final class EventsCheck {
                 Events.Page.CODEC.encode(new net.minecraft.network.FriendlyByteBuf(b), page);
                 StringBuilder s = new StringBuilder("[");
                 for (Events.Item i : Events.Page.CODEC.decode(new net.minecraft.network.FriendlyByteBuf(b)).items()) s.append(s.length() > 1 ? " " : "").append(i.news().getPath()).append(':').append(i.of()).append('=').append(new String(i.what()));
-                yield s.append(']').append(b.isReadable() ? " and more" : "").toString();
+                yield s.append(']').toString();
             }
             default -> "";
         };

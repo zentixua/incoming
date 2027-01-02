@@ -528,6 +528,35 @@ public final class BaseGameTests {
         });
     }
 
+    /** A cave empties for eight seconds, its law speaks every tick, and a player is told some tens of times; one who comes in the middle gets what blows then. */
+    @GameTest(template = "pad", batch = "news_gas", timeoutTicks = 260)
+    public static void gasIsToldWhenItChangesAndNotEveryTick(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        List<String> heard = new ArrayList<>(), late = new ArrayList<>();
+        Vec3 at = Own.listener(t, "hears", heard).position();
+        Vents gas = Vents.open(level, cause(), at, 50);
+        Reservoir cave = new Reservoir(at, new Vec3(-1, 0, 0), 5800, 9, 3, 500, 75);
+        boolean[] told = new boolean[1];
+        for (int i = 1; i <= 160; i++) {
+            int tick = i;
+            t.runAfterDelay(i, () -> {
+                if (tick > 2) gas.now(1, cave.on(.05));
+                if (tick == 20) Own.listener(t, "late", late);
+                if (tick == 32) told[0] = !late.isEmpty() && late.getFirst().startsWith("+");
+            });
+        }
+        t.runAfterDelay(165, () -> {
+            gas.end();
+            t.assertTrue(gas.count() == 0, "shut");
+        });
+        t.runAfterDelay(170, () -> {
+            long n = heard.stream().filter(s -> s.contains("gas:")).count();
+            t.assertTrue(n > 5 && n < 60, n + " times in 160 ticks");
+            t.assertTrue(told[0] && late.size() < heard.size(), "who came late: " + late.size() + " of " + heard.size());
+            t.succeed();
+        });
+    }
+
     @GameTest(template = "pad")
     public static void unknownEventIsSkipped(GameTestHelper t) {
         t.assertTrue(EventsCheck.skipsUnknown(t.getLevel(), NUMBER, cause()), "a client without the type reads on");

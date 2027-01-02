@@ -31,8 +31,8 @@ final class GasShown {
     private static final int QUICK = 2, EVEN = 10, YOUNG = 30;
     /** Openings that give smoke at once, the strongest; what the others give comes out of the nearest of them. */
     private static final int MOST = 24;
-    /** Of a kilogram: soot, and dust up to 40 µm, m² (Mulholland; COMBIC). */
-    private static final double SOOT = 8700, FINE = 107;
+    /** Of a kilogram: a charge's soot, and dust of a real mixture, as the charge itself gives them, m². */
+    private static final double SOOT = 1e4, FINE = 107;
     /** What an opening said is kept so long for the ear, ticks: 1000 m of way. */
     private static final int WAY = 60;
 
@@ -57,7 +57,7 @@ final class GasShown {
         }
     }
 
-    private record Jet(Vent v, double seconds, boolean young, long seed) {}
+    record Jet(Vent v, double seconds, boolean young, long seed) {}
 
     private final Int2ObjectLinkedOpenHashMap<Gas> all = new Int2ObjectLinkedOpenHashMap<>();
     private final Roar roar = new Roar();
@@ -180,7 +180,7 @@ final class GasShown {
     }
 
     /** @param more kilograms of others that go out here */
-    private static Emitter emitter(Vec3 from, Jet j, double more) {
+    static Emitter emitter(Vec3 from, Jet j, double more) {
         Vent v = j.v;
         double kg = v.kg() * j.seconds + more, push = Math.abs(kg) * v.speed() / Amounts.RHO * Math.signum(kg), radius = Math.sqrt(v.area() / Math.PI);
         Amounts a = Amounts.push(push * v.way().x, push * v.way().y, push * v.way().z);

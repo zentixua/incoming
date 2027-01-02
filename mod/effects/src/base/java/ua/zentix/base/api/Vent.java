@@ -18,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
 public record Vent(Vec3 at, Vec3 way, double area, double wide, double kg, double speed, double kelvin, double soot, double dust) {
     /** The same opening when {@code share} of the stream is left: what drives it drives kilograms and speed alike. */
     public Vent times(double share) {
-        return new Vent(at, way, area, wide, kg * share, speed * share, kelvin, soot, dust);
+        return new Vent(at, way, area, wide, kg * share, speed * Math.abs(share), kelvin, soot, dust);
     }
 
     /** Of the gas at the air's own pressure, kg/m³. */

@@ -1,6 +1,7 @@
 package ua.zentix.base.api;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntFunction;
@@ -28,11 +29,14 @@ public final class Vents {
 
     /** Told anew when the stream is off by this share of the strongest it has been; below {@link #NOTHING} of that it is over. */
     private static final double OFF = .15, NOTHING = .01;
+    /** Its middle is told anew when it is so far off, m: a hole that grows. */
+    private static final double MOVED = .5;
     private static final double QUICKEST = .05, SLOWEST = 120;
 
     private static final class One {
         Said said;
         Vent last;
+        Vec3 told;
         long lastAt;
         double most, fastest;
     }
@@ -72,14 +76,19 @@ public final class Vents {
         o.most = Math.max(o.most, Math.abs(v.kg()));
         o.fastest = Math.max(o.fastest, v.speed());
         boolean over = Math.abs(v.kg()) < NOTHING * o.most;
-        if (fresh || over || off(o, v, o.said.at(now))) {
+        if (fresh || over || moved(o, v) || off(o, v, o.said.at(now))) {
             Said said = new Said(key, over ? v.times(0) : v, fresh ? Double.POSITIVE_INFINITY : fades(o, v, now), now);
             o.said = said;
-            event.tell(NEWS, VentsWire.one(said, fresh));
+            event.tell(NEWS, VentsWire.one(said, fresh || moved(o, v)));
+            if (fresh || moved(o, v)) o.told = v.at();
         }
         o.last = v;
         o.lastAt = now;
         if (over) open.remove(key);
+    }
+
+    private static boolean moved(One o, Vent v) {
+        return o.told != null && o.told.distanceToSqr(v.at()) > MOVED * MOVED;
     }
 
     private static boolean off(One o, Vent v, Vent told) {
@@ -91,6 +100,16 @@ public final class Vents {
     private static double fades(One o, Vent v, long now) {
         double k = v.kg() / o.last.kg(), s = (now - o.lastAt) / 20.;
         return k > 0 && k < 1 && s > 0 ? Math.clamp(-s / Math.log(k), QUICKEST, SLOWEST) : Double.POSITIVE_INFINITY;
+    }
+
+    /** All that goes through in this tick, by {@link Openings}; what is not among them is shut. */
+    public void now(List<Openings.One> all) {
+        IntOpenHashSet left = new IntOpenHashSet(open.keySet());
+        for (Openings.One o : all) {
+            now(o.key(), o.vent());
+            left.remove(o.key());
+        }
+        left.forEach(this::shut);
     }
 
     /** The hole is walled up, or the law is done with it. */
