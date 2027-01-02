@@ -91,6 +91,7 @@ final class Scenes {
             // a hall with a mouth on either side and a pocket off it
             s.box(-7, 0, -7, 7, 7, 7, Blocks.AIR).box(-34, 0, -1, -8, 2, 1, Blocks.AIR).box(8, 0, -1, 34, 2, 1, Blocks.AIR).box(0, 0, 8, 0, 1, 16, Blocks.AIR);
             s.body("in the hall", EntityType.VILLAGER, -5.5, 0, 5.5);
+            s.body("back to the wall, 7 off", EntityType.VILLAGER, .5, 0, -6.65);
             s.body("in the mouth, 20 off", EntityType.VILLAGER, 20.5, 0, .5);
             s.body("in the pocket, 15 off", EntityType.VILLAGER, .5, 0, 15.5);
             s.body("on the hill over it", EntityType.VILLAGER, .5, height(26, 0, 0), .5);

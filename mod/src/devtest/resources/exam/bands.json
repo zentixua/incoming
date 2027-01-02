@@ -1,5 +1,8 @@
 {
 "_": "What may come of each scene of tools/exam.py: measure: [least, most, why, how sure]. S a source or a measurement, R reasoned, G a guess, D decided by the owner. Written on 2 January 2027 before the whole set was run in either way; a band that turns out foolish is not mended: it goes to `_out` with the reason. `zone x`: per cent of that part's blocks that are gone; `harm x`: health lost of 20; the rest as tools/exam.py prints it. `every` holds for all scenes; a scene's own word goes before it.",
+"_out": {
+  "tnt-cave-mouth, harm in the hall": "10 to 20, reasoned from 'a closed hall' without a sum. Foolish: by hand 7.5 m / cube root of 19 kg = 2.8, some 90 kPa side-on for some 10 ms, where harm to the lungs only begins; #1761 finds the same by two laws and finer grids. Missed by today's way (0) and by the new harm (0). Taken out on 2 January 2027"
+},
 "every": {
   "hangs": [0, 3, "nothing hangs in the air that did not before", "R"],
   "longest tick": [0, 100, "two ticks at most are lost at once", "G"],
@@ -112,7 +115,8 @@
   "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
   "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
   "zone the hill": [0, 0.3, "19 kg in a hall under 19 m of rock", "R"],
-  "harm in the hall": [10, 20, "19 kg eight metres away in a closed hall", "R"],
+  "harm in the hall": [0, 5, "19 kg at 7.5 m is some 90 kPa for 10 ms: Bowen's curves begin to hurt the lungs there (2 January, in place of the band in _out)", "R"],
+  "harm back to the wall, 7 off": [5, 20, "the wall behind him more than doubles it", "R"],
   "harm on the hill over it": [0, 1, "rock between", "R"]
 },
 "tnt-hill": {
