@@ -7,7 +7,7 @@ paths:
 
 # Explosions (`mod/effects/src/blast`)
 
-A charge of any origin, known only by kilograms and place: its wave, gases, harm, water, look and sound. Borders and calls: `docs/design/modules.md`; what a block does when hit: `destruction.md`.
+A charge of any origin, known only by kilograms and place: its wave, gases, harm, water, look and sound. Borders and calls: `docs/design/modules.md`; what a block does when hit: `destruction.md`; which law is on and which waits behind `-Plaw=new`: `docs/design/laws/foundation.md`, section 11.
 
 ## Parts
 - `law/`: pure, no game classes. `Blast` runs one charge: contact, `Wave` (one pass over cells, which lie in memory in the order the front comes to them: as a cube a strong wave takes up to 2.5 times as long), `Room` (gases under a roof), into a list of blocks in the order they go. `Harm` for bodies, `Water` for a charge in water, `Charge` for kilograms.
