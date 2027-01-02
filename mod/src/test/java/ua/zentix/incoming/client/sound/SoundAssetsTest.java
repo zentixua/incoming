@@ -420,7 +420,7 @@ class SoundAssetsTest {
 
     /**
      * Launch files and the SAM motor are near recordings without a path's air in them: the game puts the air of the real path on top
-     * ({@link ClientSounds}), and a file through 600-1000 m of it already (-59 to -82 dB here) sounded a kilometre off beside the launcher.
+     * ({@link ClientSounds}), and a file through 600-1000 m of it already (-29 to -36 dB by this filter; near ones -14 to -23) sounded a kilometre off beside the launcher.
      */
     @Tag("manual")
     @Test
@@ -428,7 +428,7 @@ class SoundAssetsTest {
         for (String event : List.of("sam.launch", "sam.engine", "rocket.launch"))
             for (String file : files(event)) {
                 double whole = power(levels(file, 0, 0, 0.1)), highs = power(levels(file, 6000, 20000, 0.1));
-                assertTrue(highs >= whole - 33, file + ": " + (highs - whole) + " dB above 6 kHz");
+                assertTrue(highs >= whole - 25, file + ": " + (highs - whole) + " dB above 6 kHz");
             }
     }
 
