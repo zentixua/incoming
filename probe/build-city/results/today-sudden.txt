@@ -1,0 +1,12 @@
+CITYLAG loaded 1 of 4489
+CITYLAG 3.0 s: front passed 2678, still whole 2666, waiting up to 58 ticks; tick 21 ms
+CITYLAG 7.0 s: front passed 3209, still whole 3105, waiting up to 137 ticks; tick 26 ms
+CITYLAG 11.0 s: front passed 3209, still whole 3028, waiting up to 216 ticks; tick 28 ms
+CITYLAG 15.0 s: front passed 3209, still whole 2917, waiting up to 294 ticks; tick 19 ms
+CITYLAG 19.0 s: front passed 3209, still whole 2787, waiting up to 372 ticks; tick 19 ms
+CITYLAG 23.0 s: front passed 3209, still whole 2651, waiting up to 450 ticks; tick 17 ms
+CITYLAG 27.0 s: front passed 3209, still whole 2501, waiting up to 527 ticks; tick 16 ms
+CITYLAG 30.5 s: front passed 3209, still whole 2350, waiting up to 593 ticks; tick 16 ms
+Ruin cost #1 band >20.0 psi: plans 689 avg 67.75 ms (collapse 59.93), 59.2 KB, 8693 cells; snapshots 689 avg 0.248 ms; swaps 689 avg 2.303 ms
+Ruin cost #1 band 10.0-20.0 psi: plans 172 avg 45.91 ms (collapse 40.85), 44.9 KB, 6542 cells; snapshots 202 avg 0.141 ms; swaps 170 avg 0.818 ms
+Ruin cost #1: fractures 1024 avg 24.60 ms

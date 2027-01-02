@@ -1,0 +1,10 @@
+fields 0.64 s (14 MB kept); houses 31 s of threads: box 8, walls 15, rest 3, fall 5; a house 62 ms, the dearest 442; 113602 blocks gone; all worked in 11.0 s; memory 13 MB over the land; ruin f9b0ea861b9f5bdf
+fields 0.69 s (15 MB kept); houses 31 s of threads: box 8, walls 16, rest 3, fall 4; a house 61 ms, the dearest 349; 123313 blocks gone; all worked in 11.0 s; memory 14 MB over the land; ruin 03950e3070c38af0
+fields 0.72 s (14 MB kept); houses 27 s of threads: box 7, walls 14, rest 3, fall 4; a house 53 ms, the dearest 302; 113602 blocks gone; all worked in 9.7 s; memory 13 MB over the land; ruin f9b0ea861b9f5bdf
+fields 0.47 s (15 MB kept); houses 27 s of threads: box 6, walls 14, rest 2, fall 5; a house 54 ms, the dearest 238; 123313 blocks gone; all worked in 9.5 s; memory 14 MB over the land; ruin 03950e3070c38af0
+fields 0.92 s (14 MB kept); houses 30 s of threads: box 8, walls 15, rest 3, fall 5; a house 60 ms, the dearest 356; 113602 blocks gone; all worked in 11.0 s; memory 14 MB over the land; ruin f9b0ea861b9f5bdf
+fields 0.77 s (15 MB kept); houses 33 s of threads: box 7, walls 16, rest 3, fall 7; a house 66 ms, the dearest 341; 123313 blocks gone; all worked in 11.8 s; memory 14 MB over the land; ruin 03950e3070c38af0
+fields 0.93 s (14 MB kept); houses 22 s of threads: box 6, walls 11, rest 2, fall 3; a house 43 ms, the dearest 299; 113602 blocks gone; all worked in 22.6 s; memory 14 MB over the land; ruin f9b0ea861b9f5bdf
+fields 0.79 s (15 MB kept); houses 22 s of threads: box 5, walls 12, rest 2, fall 3; a house 43 ms, the dearest 344; 123313 blocks gone; all worked in 22.6 s; memory 14 MB over the land; ruin 03950e3070c38af0
+fields 0.69 s (14 MB kept); houses 33 s of threads: box 8, walls 16, rest 3, fall 5; a house 65 ms, the dearest 357; 113602 blocks gone; all worked in 8.9 s; memory 13 MB over the land; ruin f9b0ea861b9f5bdf
+fields 1.67 s (15 MB kept); houses 41 s of threads: box 9, walls 20, rest 4, fall 8; a house 82 ms, the dearest 477; 123313 blocks gone; all worked in 12.0 s; memory 14 MB over the land; ruin 03950e3070c38af0

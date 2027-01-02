@@ -1,0 +1,35 @@
+15 5 3 player 20 1000 700: 5642 houses, 186 of nine storeys, 7.4 million blocks (drawn in 1 s)
+fields 1.03 s (14 MB kept); houses 299 s of threads: box 79, walls 155, rest 26, fall 39; a house 53 ms, the dearest 373; 1363330 blocks gone; all worked in 100.7 s; memory 18 MB over the land; ruin 6e055752b0f7b7d3
+   brick                      717:   42 ms each,  13 % gone
+   brick turned               688:   41 ms each,  13 % gone
+   cabin of boards            757:   14 ms each,  35 % gone
+   five storeys of brick      448:  123 ms each,   3 % gone
+   masonry                    752:   47 ms each,  31 % gone
+   masonry turned             689:   47 ms each,  31 % gone
+   nine storeys of panels     143:  173 ms each,   2 % gone
+   nine storeys on posts       43:  230 ms each,  22 % gone
+   wood                       715:   52 ms each,  49 % gone
+   wood turned                690:   51 ms each,  52 % gone
+model at 3 workers: all in 100.7 s (run 100.7)
+3 workers                (4409 blocks near) said   0 s ahead, wave x1.0, 20 us a block: near 0.09 s behind in the middle, 0.17 the last; the rest 75.0, 95.8; all written after 101 s; longest in a tick 22 ms
+3 workers                (4409 blocks near) said  30 s ahead, wave x1.0, 20 us a block: near 0.09 s behind in the middle, 0.17 the last; the rest 69.3, 90.0; all written after 95 s; longest in a tick 22 ms
+3 workers                (4409 blocks near) said  90 s ahead, wave x1.0, 20 us a block: near 0.09 s behind in the middle, 0.17 the last; the rest 69.5, 90.2; all written after 95 s; longest in a tick 22 ms
+3 workers                (4409 blocks near) said 180 s ahead, wave x1.0, 20 us a block: near 0.09 s behind in the middle, 0.17 the last; the rest 69.5, 90.2; all written after 95 s; longest in a tick 22 ms
+3 workers                (4409 blocks near) said   0 s ahead, wave x1.0,  8 us a block: near 0.04 s behind in the middle, 0.08 the last; the rest 52.8, 95.8; all written after 101 s; longest in a tick 15 ms
+3 workers                (4409 blocks near) said  30 s ahead, wave x1.0,  8 us a block: near 0.04 s behind in the middle, 0.11 the last; the rest 34.4, 65.8; all written after 71 s; longest in a tick 15 ms
+3 workers                (4409 blocks near) said   0 s ahead, wave x0.6, 20 us a block: near 0.05 s behind in the middle, 0.16 the last; the rest 73.6, 92.5; all written after 101 s; longest in a tick 22 ms
+3 workers                (4409 blocks near) said  30 s ahead, wave x0.6, 20 us a block: near 0.05 s behind in the middle, 0.16 the last; the rest 68.3, 87.1; all written after 95 s; longest in a tick 22 ms
+3 workers                (4409 blocks near) said  90 s ahead, wave x0.6, 20 us a block: near 0.05 s behind in the middle, 0.16 the last; the rest 68.2, 87.4; all written after 95 s; longest in a tick 22 ms
+3 workers                (4409 blocks near) said 180 s ahead, wave x0.6, 20 us a block: near 0.05 s behind in the middle, 0.16 the last; the rest 68.2, 87.4; all written after 95 s; longest in a tick 22 ms
+3 workers                (4409 blocks near) said   0 s ahead, wave x0.6,  8 us a block: near 0.03 s behind in the middle, 0.10 the last; the rest 51.6, 92.5; all written after 101 s; longest in a tick 15 ms
+3 workers                (4409 blocks near) said  30 s ahead, wave x0.6,  8 us a block: near 0.03 s behind in the middle, 0.10 the last; the rest 33.1, 62.5; all written after 71 s; longest in a tick 15 ms
+11 workers (reckoned)    (4409 blocks near) said   0 s ahead, wave x1.0, 20 us a block: near 0.09 s behind in the middle, 0.17 the last; the rest 72.4, 93.4; all written after 98 s; longest in a tick 22 ms
+11 workers (reckoned)    (4409 blocks near) said  30 s ahead, wave x1.0, 20 us a block: near 0.09 s behind in the middle, 0.17 the last; the rest 69.5, 90.2; all written after 95 s; longest in a tick 22 ms
+11 workers (reckoned)    (4409 blocks near) said  90 s ahead, wave x1.0, 20 us a block: near 0.09 s behind in the middle, 0.17 the last; the rest 69.5, 90.2; all written after 95 s; longest in a tick 22 ms
+11 workers (reckoned)    (4409 blocks near) said   0 s ahead, wave x1.0,  8 us a block: near 0.04 s behind in the middle, 0.11 the last; the rest 35.9, 43.5; all written after 48 s; longest in a tick 15 ms
+11 workers (reckoned)    (4409 blocks near) said  30 s ahead, wave x1.0,  8 us a block: near 0.04 s behind in the middle, 0.11 the last; the rest 34.5, 42.0; all written after 47 s; longest in a tick 15 ms
+11 workers (reckoned)    (4409 blocks near) said   0 s ahead, wave x0.6, 20 us a block: near 0.05 s behind in the middle, 0.16 the last; the rest 70.4, 89.5; all written after 98 s; longest in a tick 22 ms
+11 workers (reckoned)    (4409 blocks near) said  30 s ahead, wave x0.6, 20 us a block: near 0.05 s behind in the middle, 0.16 the last; the rest 68.2, 87.4; all written after 95 s; longest in a tick 22 ms
+11 workers (reckoned)    (4409 blocks near) said  90 s ahead, wave x0.6, 20 us a block: near 0.05 s behind in the middle, 0.16 the last; the rest 68.2, 87.4; all written after 95 s; longest in a tick 22 ms
+11 workers (reckoned)    (4409 blocks near) said   0 s ahead, wave x0.6,  8 us a block: near 0.03 s behind in the middle, 0.10 the last; the rest 34.5, 40.4; all written after 48 s; longest in a tick 15 ms
+11 workers (reckoned)    (4409 blocks near) said  30 s ahead, wave x0.6,  8 us a block: near 0.03 s behind in the middle, 0.10 the last; the rest 33.2, 38.9; all written after 47 s; longest in a tick 15 ms
