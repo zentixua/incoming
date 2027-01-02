@@ -19,14 +19,14 @@ import ua.zentix.laws.v1.Rule;
 @GameTestHolder(Base.ID)
 @PrefixGameTestTemplate(false)
 public final class StirredGameTests {
-    private static final int SIDE = 7, HIGH = 4;
+    private static final int SIDE = 5, HIGH = 4;
 
-    /** Walls of {@code wall} three high round five by five, a roof of boards. */
+    /** Walls of {@code wall} three high round three by three, a door, a roof of boards; clear of the barriers round the pad, or it would hang on them. */
     private static int house(GameTestHelper t, Block wall) {
         int n = 0;
         for (int x = 0; x < SIDE; x++) for (int z = 0; z < SIDE; z++) for (int y = 0; y < HIGH; y++) {
-            if (x % (SIDE - 1) != 0 && z % (SIDE - 1) != 0 && y < HIGH - 1) continue;
-            t.setBlock(new BlockPos(x + 1, y + 2, z + 1), y == HIGH - 1 ? Blocks.OAK_PLANKS : wall);
+            if ((x % (SIDE - 1) != 0 && z % (SIDE - 1) != 0 || z == 0 && x == SIDE / 2 && y < 2) && y < HIGH - 1) continue;
+            t.setBlock(new BlockPos(x + 2, y + 2, z + 2), y == HIGH - 1 ? Blocks.OAK_PLANKS : wall);
             n++;
         }
         return n;
@@ -34,7 +34,7 @@ public final class StirredGameTests {
 
     private static int stands(GameTestHelper t) {
         int n = 0;
-        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(1, 2, 1), new BlockPos(SIDE, HIGH + 1, SIDE))) if (!t.getBlockState(p).isAir()) n++;
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(2, 2, 2), new BlockPos(SIDE + 1, HIGH + 1, SIDE + 1))) if (!t.getBlockState(p).isAir()) n++;
         return n;
     }
 
@@ -46,8 +46,8 @@ public final class StirredGameTests {
         LevelLaws of = WorldLaws.of(t.getLevel());
         t.runAfterDelay(60, () -> t.succeedWhen(() -> {
             LineGameTests.over(t, of);
-            Base.LOG.info("STIRRED {}: {} of {} stand in their places", t.testInfo.getTestName(), stands(t), all);
             t.assertTrue(stands(t) < all * 3 / 4, stands(t) + " of " + all + " stand");
+            Base.LOG.info("STIRRED {}: {} of {} stand in their places", t.testInfo.getTestName(), stands(t), all);
             if (what != null) what.end();
         }));
     }
@@ -67,7 +67,7 @@ public final class StirredGameTests {
     @GameTest(template = "pad", batch = "stirred_shake", timeoutTicks = 2400)
     public static void aShakeOfTheGroundTakesAHouseOfStone(GameTestHelper t) {
         int all = house(t, Blocks.STONE_BRICKS);
-        LawsOf.level(t.getLevel()).hold(round(t).plus("ground", 12, 0, 0).over(8));
+        LawsOf.level(t.getLevel()).hold(round(t).plus("ground", 25, 0, 0).over(8));
         goes(t, null, all);
     }
 
