@@ -43,9 +43,9 @@ final class LabWeak {
         Map<String, Double> steps = new TreeMap<>(), pictures = new TreeMap<>(); int few = 4; int parts = 0; boolean counts = MatterPicture.defines.length > 0;
         for (int k = 0; k < few; k++) {      // a step, then the frames that show it, as at so many a second
             int was = e.steps; e.step(dt, strikes.now(e, e.time() - zero, dt)); parts += e.steps - was; lab.shine(List.of()); watch.sum().forEach((p, v) -> steps.merge(p, v / few, Double::sum));
-            if (counts) e.picture.counted();
+            if (counts) LabReads.counted();
             for (int i = 0; i < frames / few; i++) { e.picture.at(e.picture.to() - dt + dt * few * i / frames); lab.frame(c, k + i == 0 ? null : c, k * frames / few + i, dt * few / frames, false); }
-            if (counts) { int[] n = e.picture.counted(); for (int i = 0; i < n.length; i++) count[i] += n[i]; }
+            if (counts) { int[] n = LabReads.counted(); for (int i = 0; i < n.length; i++) count[i] += n[i]; }
             watch.sum().forEach((p, v) -> { if (PICTURE.contains(p)) pictures.merge(p, v / (frames / few * few), Double::sum); });
         }
         MatterGl.watch = null; int[] n = count.clone(); java.util.Arrays.fill(count, 0); double step = 0, light = 0, picture = 0; for (var p : steps.entrySet()) if (LIGHT.contains(p.getKey())) light += p.getValue(); else step += p.getValue();

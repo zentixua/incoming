@@ -9,7 +9,6 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -25,7 +24,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
@@ -51,6 +49,7 @@ import org.joml.Vector3f;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Checks;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Running;
@@ -94,8 +93,6 @@ public final class Wreck {
      * a player gets all of a house, and a tower does not bury the server in items.
      */
     private static final int PLENTY = 512;
-    /** {@code -Dzentix.falls.why=true}: the log tells of every part of a building that is let go, by what, and which event came before it. */
-    private static final boolean WHY = Boolean.getBoolean("zentix.falls.why");
     private static final byte[] NOTHING = {0};
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
@@ -149,9 +146,8 @@ public final class Wreck {
     private boolean goesOn;
     /** Somebody came up while the laws were at work: they stop for a tick, for the players are told between a tick's laws and the next ones. */
     private boolean newcomer;
-    /** When the job got its thread, 0: it waits for one; and that thread. */
+    /** When the job got its thread, 0: it waits for one. */
     private volatile long began;
-    private volatile @Nullable Thread worker;
     /** The laws are not waited for any more ({@link Seen#at}). */
     private final AtomicBoolean halted = new AtomicBoolean();
     /** The log has told of a slow job. */
@@ -215,7 +211,7 @@ public final class Wreck {
         if (Physics.ready()) {
             run = new Collapse(shot, centre.getX(), centre.getY(), centre.getZ(), REACH, PIECES, id * 31L + centre.asLong());
             run.falls = cause.may().falls();
-            if (WHY) run.why = s -> DestructionMod.LOG.info("Fall {} at {}, {} s: {}", id, centre.toShortString(), String.format(Locale.ROOT, "%.2f", run.time), s);
+            if (Checks.fallsWhy) run.why = s -> DestructionMod.LOG.info("Fall {} at {}, {} s: {}", id, centre.toShortString(), String.format(Locale.ROOT, "%.2f", run.time), s);
             track = new Track(run, b -> Block.getId(look(b)));
         } else {
             run = null;
@@ -385,7 +381,7 @@ public final class Wreck {
             }
             if (!slow && ran() > falls.patience / 3) {
                 slow = true;
-                DestructionMod.LOG.warn("Destruction: one step of fall {} at {} has taken {} s so far, its laws are at {}", id, centre.toShortString(), ran() / 1_000_000_000, where());
+                DestructionMod.LOG.warn("Destruction: one step of fall {} at {} has taken {} s so far", id, centre.toShortString(), ran() / 1_000_000_000);
             }
             return true;
         }
@@ -578,12 +574,10 @@ public final class Wreck {
     /** Sets the laws to work on a thread of {@code on}. */
     private void laws(Function<Supplier<byte[]>, CompletableFuture<byte[]>> on, Supplier<byte[]> work) {
         began = 0;
-        worker = null;
         room = null;
         long asked = System.nanoTime();
         job = on.apply(() -> {
             if (halted.get()) throw new IllegalStateException("the fall was let go");
-            worker = Thread.currentThread();
             began = System.nanoTime();
             nsQueued += began - asked;
             return work.get();
@@ -594,12 +588,6 @@ public final class Wreck {
     long ran() {
         long since = began;
         return since == 0 || job == null || job.isDone() ? 0 : System.nanoTime() - since;
-    }
-
-    /** What the laws do right now, for the log. */
-    private String where() {
-        Thread t = worker;
-        return t == null ? "nothing yet" : Arrays.stream(t.getStackTrace()).limit(8).map(e -> e.getFileName() + ":" + e.getLineNumber()).collect(Collectors.joining(" < "));
     }
 
     /** Round every place an event of this fall was at. */
@@ -1037,7 +1025,7 @@ public final class Wreck {
     /** The laws of this fall are not waited for any longer: they stop at the next block they ask for. */
     void halt() {
         if (job == null || job.isDone() || halted.get()) return;
-        DestructionMod.LOG.warn("Destruction: fall {} at {} is let go, its laws have not come to an end in {} s; what is in the air goes to bits; they are at {}", id, centre.toShortString(), ran() / 1_000_000_000, where());
+        DestructionMod.LOG.warn("Destruction: fall {} at {} is let go, its laws have not come to an end in {} s; what is in the air goes to bits", id, centre.toShortString(), ran() / 1_000_000_000);
         halted.set(true);
     }
 

@@ -1,4 +1,4 @@
-flash_arm.bin: the motion of an arm raised against a nuclear flash, from motion capture.
+flash_arm.json: the motion of an arm raised against a nuclear flash, from motion capture.
 
 "100STYLE" - Ian Mason, Sebastian Starke, Taku Komura - CC BY 4.0
 https://doi.org/10.5281/zenodo.8127870 - https://creativecommons.org/licenses/by/4.0/

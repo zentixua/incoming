@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The Almighty note ({@code data/incoming/almighty/notes/strikes.md}) on a real server, through the commands with the game
+ * The Almighty note (the datapack {@code mod/datapacks/almighty}) on a real server, through the commands with the game
  * master's rights (level 4, no entity): a raid wave is over when {@code status tag} returns 0, and the grid commands
  * return what the note says. Parsing, the events and the recipes' scripts: {@code AlmightyNoteTest}.
  */

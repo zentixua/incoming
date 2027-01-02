@@ -20,6 +20,7 @@ import ua.zentix.incoming.client.nuclear.FlashMarksClient;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.flash.FlashMarks;
+import ua.zentix.incoming.util.Checks;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -42,7 +43,7 @@ import java.util.function.Predicate;
  */
 public final class BurntAhead {
     /** Off: burnt land is built when it burns. */
-    private static final boolean ON = !Boolean.getBoolean("incoming.ahead.off");
+    private static final boolean ON = !Checks.aheadOff;
     /** A chunk is drawn once its neighbours are told too, or after this, ns: one that does not burn is never told. */
     private static final long LONELY = 3_000_000_000L;
     /** A chunk something changes in is made anew no sooner than this after the last time, ns. */

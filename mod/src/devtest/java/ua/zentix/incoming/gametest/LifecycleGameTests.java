@@ -50,7 +50,7 @@ import ua.zentix.incoming.target.Target;
 import ua.zentix.incoming.target.TargetPicker;
 import ua.zentix.incoming.target.TargetTracker;
 import ua.zentix.incoming.util.Terrain;
-import ua.zentix.incoming.work.StallWatch;
+import ua.zentix.incoming.rig.StallWatch;
 
 import java.lang.reflect.Field;
 import java.nio.file.Path;

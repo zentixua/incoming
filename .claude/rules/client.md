@@ -18,8 +18,8 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   rocks a held clock). What follows the eye or body (flash fade, concussion, hearing, foot support) keeps ticking and
   takes the camera partial (`CameraShake.offsets` `bodyPartial`; else foot support steps at 20 Hz).
 - A blocked client thread loses ticks (`Minecraft.runTick`: at most ten a frame). `ClientStall` counts them and, when
-  the server's game time arrives ahead, moves effects by the lesser through `CountedJump` (`ClientStallTest`). With
-  NeoForge's channel the time comes as `ClientboundCustomSetTimePayload`, not vanilla's packet: watch both. Paused,
+  the level's time has moved between two client ticks (only the server's packet does that), moves effects by the lesser
+  through `CountedJump` (`ClientStallTest`); no hook into the packets. Paused,
   frozen, replay seek or video export move nothing. Wall time to client ticks: `ClientTicks.nanos()`
   (`Minecraft.getTickTargetMillis`, set by Flashback from replay speed), never 50 ms.
 - An effect's age is source ticks from server elapsed time (`BlastTime`), never `Effects` invocation count (it calls an

@@ -1,5 +1,7 @@
 package ua.zentix.incoming.net;
 
+import ua.zentix.base.api.Trace;
+
 import java.util.ArrayDeque;
 import java.util.Arrays;
 
@@ -123,7 +125,7 @@ public final class LodBatchFlow {
         double gain = GAIN_CYCLE[(int) ((now - cycleStart) / base % GAIN_CYCLE.length)];
         long bdp = (long) (gain * rate * (base + targetNanos) / 1e6);
         window = Math.clamp(Math.min(bdp, flight + (long) ALLOWED_INCREASE * batch), min, max);
-        if (LodDiag.ON) LodDiag.log("flow window=%d base=%d ms delay=%d ms rate=%.0f/ms sample=%.0f/ms flight=%d", window, base / 1_000_000, delay / 1_000_000, rate, bytesPerMs, flight);
+        if (Trace.on()) Trace.write("line.window", null, window, rate, "bytes, bytes a ms: a way there and back of %d ms and %d ms of queue, %.0f bytes a ms now, %d under way", base / 1_000_000, delay / 1_000_000, bytesPerMs, flight);
     }
 
     public long inFlight() {

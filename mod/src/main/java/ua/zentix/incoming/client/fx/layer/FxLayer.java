@@ -42,9 +42,6 @@ import ua.zentix.scene.light.WorldLight;
 import ua.zentix.scene.view.FxViews;
 
 import java.io.IOException;
-import java.lang.management.GarbageCollectorMXBean;
-import java.lang.management.ManagementFactory;
-import java.lang.management.ThreadMXBean;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -93,10 +90,9 @@ public final class FxLayer {
          * longest of the frames without a garbage collection pause, and the thread's CPU time in it; frames with a
          * collection; last second, ms.
          */
-        long frameNanos, frameMax, cleanMax, cleanCpu;
-        int frames, ticks, collected, lastQuads;
-        double lastMean, lastMax, lastClean, lastCleanCpu;
-        int lastCollected;
+        long frameNanos, frameMax;
+        int frames, ticks, lastQuads;
+        double lastMean, lastMax;
 
         /** GPU time of the whole layer: water decal, pall, probes, quads. */
         GpuTimer GPU = new GpuTimer();
@@ -122,12 +118,6 @@ public final class FxLayer {
     private static final List<Map<OwnShader, Integer>> DREW = Stream.generate(() -> (Map<OwnShader, Integer>) new HashMap<OwnShader, Integer>()).limit(PASSES).toList();
     /** The pass that ran again last: the next search begins behind it. */
     private static int repeated;
-    private static final ThreadMXBean THREADS = ManagementFactory.getThreadMXBean();
-    /**
-     * Collectors that stop the JVM (in ZGC and Shenandoah — “… Pauses”; “… Cycles” run alongside the program).
-     */
-    private static final GarbageCollectorMXBean[] PAUSES = ManagementFactory.getGarbageCollectorMXBeans().stream()
-            .filter(b -> !b.getName().contains("Cycles")).toArray(GarbageCollectorMXBean[]::new);
 
     private FxLayer() {}
 
@@ -180,17 +170,14 @@ public final class FxLayer {
         if (++S.ticks >= 20) {
             S.lastMean = S.frames > 0 ? S.frameNanos / 1e6 / S.frames : 0;
             S.lastMax = S.frameMax / 1e6;
-            S.lastClean = S.cleanMax / 1e6;
-            S.lastCleanCpu = S.cleanCpu / 1e6;
-            S.lastCollected = S.collected;
             NukePass.second();
             RingPass.second();
             S.GPU.second();
             S.HEAT.second();
             FxBloom.second();
             LayerTimes.second();
-            S.frameNanos = S.frameMax = S.cleanMax = S.cleanCpu = 0;
-            S.frames = S.ticks = S.collected = 0;
+            S.frameNanos = S.frameMax = 0;
+            S.frames = S.ticks = 0;
         }
     }
 
@@ -266,7 +253,7 @@ public final class FxLayer {
         ShaderInstance all = shader;
         int atlas = FxAtlas.INSTANCE.id();
         if (level == null || all == null || atlas < 0) return;
-        long start = System.nanoTime(), cpu = cpuNanos(), pauses = pauses();
+        long start = System.nanoTime();
         FarView sky = FarRenderer.view(e, mc, level);
         if (FxViews.secondary()) {
             FarBlasts.viewEye(sky.camera(), sky.partial());
@@ -477,12 +464,6 @@ public final class FxLayer {
         S.frameNanos += spent;
         S.frameMax = Math.max(S.frameMax, spent);
         S.frames++;
-        if (pauses() != pauses) {
-            S.collected++;
-        } else if (spent > S.cleanMax) {
-            S.cleanMax = spent;
-            S.cleanCpu = cpuNanos() - cpu;
-        }
     }
 
     /** The passes once more: a setting has brought one that was not there ({@code Effects} OFF has no glow). */
@@ -546,9 +527,9 @@ public final class FxLayer {
      * LayerTimes} (reading the line keeps the probe on).
      */
     public static String describeTiming() {
-        return String.format(Locale.ROOT, "quads %d, %.3f ms (longest in the second %.3f; without GC %.3f, CPU %.3f; frames with GC %d), "
+        return String.format(Locale.ROOT, "quads %d, %.3f ms (longest in the second %.3f), "
                 + "GPU %.3f ms (longest %.3f, %d frames; heat pass %.3f, longest %.3f, %d frames — %s; %s), depth: %s; %s", S.lastQuads, S.lastMean, S.lastMax,
-                S.lastClean, Math.max(0, S.lastCleanCpu), S.lastCollected, S.GPU.lastMean, S.GPU.lastMax, S.GPU.lastFrames, S.HEAT.lastMean, S.HEAT.lastMax,
+                S.GPU.lastMean, S.GPU.lastMax, S.GPU.lastFrames, S.HEAT.lastMean, S.HEAT.lastMax,
                 S.HEAT.lastFrames, HeatPass.describe(), FxBloom.describe(), SceneDepth.describe(), LayerTimes.describe() + "; " + HalfPass.describe() + "; " + RingPass.describe());
     }
 
@@ -564,24 +545,12 @@ public final class FxLayer {
 
     /** Leaving the world or changing dimension. */
     public static void reset() {
-        S.frameNanos = S.frameMax = S.cleanMax = S.cleanCpu = 0;
-        S.frames = S.ticks = S.collected = S.lastCollected = S.lastQuads = 0;
-        S.lastMean = S.lastMax = S.lastClean = S.lastCleanCpu = 0;
+        S.frameNanos = S.frameMax = 0;
+        S.frames = S.ticks = S.lastQuads = 0;
+        S.lastMean = S.lastMax = 0;
         LayerTimes.reset();
         WaterDecal.forget();
         NukePass.forget();
-    }
-
-    /** CPU time of the render thread, ns (−1 — the JVM does not support it: then 0 in the line). */
-    private static long cpuNanos() {
-        return THREADS.isCurrentThreadCpuTimeSupported() ? THREADS.getCurrentThreadCpuTime() : -1;
-    }
-
-    /** How many times garbage collection has stopped the JVM since start. */
-    private static long pauses() {
-        long n = 0;
-        for (GarbageCollectorMXBean b : PAUSES) n += Math.max(0, b.getCollectionCount());
-        return n;
     }
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */

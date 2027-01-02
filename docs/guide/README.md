@@ -1,6 +1,6 @@
 # Incoming: player guide
 
-> This branch is the version in development. The guide for the released 3.15.2 is [at its tag](https://github.com/zentixua/incoming/blob/v3.15.2/docs/guide/README.md).
+> This branch is the version in development. The guide for the released 3.15.3 is [at its tag](https://github.com/zentixua/incoming/blob/v3.15.3/docs/guide/README.md).
 
 English · [Русский](ru/README.md)
 

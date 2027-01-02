@@ -1,6 +1,6 @@
 # Incoming: руководство игрока
 
-> В этой ветке версия в разработке. Руководство к выпущенной 3.15.2 лежит [по её тегу](https://github.com/zentixua/incoming/blob/v3.15.2/docs/guide/ru/README.md).
+> В этой ветке версия в разработке. Руководство к выпущенной 3.15.3 лежит [по её тегу](https://github.com/zentixua/incoming/blob/v3.15.3/docs/guide/ru/README.md).
 
 [English](../README.md) · Русский
 

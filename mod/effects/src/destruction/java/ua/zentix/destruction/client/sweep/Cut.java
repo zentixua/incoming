@@ -4,7 +4,6 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -27,6 +26,8 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
 
@@ -170,22 +171,25 @@ public final class Cut {
     private static ToIntFunction<BlockState> ids() {
         ToIntFunction<BlockState> f = ids;
         if (f != null) return f;
-        f = s -> -1;
-        try {
-            Class<?> settings = Class.forName("net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings");
-            Object it = settings.getField("INSTANCE").get(null);
-            Method get = settings.getMethod("getBlockStateIds");
-            f = s -> {
-                try {
-                    return get.invoke(it) instanceof it.unimi.dsi.fastutil.objects.Object2IntMap<?> m ? m.getOrDefault((Object) s, -1) : -1;
-                } catch (ReflectiveOperationException e) {
-                    return -1;
-                }
-            };
-        } catch (ReflectiveOperationException | LinkageError e) {
-            // no Iris
-        }
+        if (ModList.get() != null && ModList.get().isLoaded("iris")) f = Numbers::of;
+        else f = s -> -1;
         return ids = f;
+    }
+
+    /** Iris's own numbers of blocks for a shader pack; loaded only where it is installed. */
+    private static final class Numbers {
+        private static boolean elsewhere;
+
+        static int of(BlockState s) {
+            if (elsewhere) return -1;
+            try {
+                var ids = WorldRenderingSettings.INSTANCE.getBlockStateIds();
+                return ids == null ? -1 : ids.getOrDefault(s, -1);
+            } catch (LinkageError e) {
+                elsewhere = true; // an Iris that keeps them in another place
+                return -1;
+            }
+        }
     }
 
     @SuppressWarnings("deprecation")

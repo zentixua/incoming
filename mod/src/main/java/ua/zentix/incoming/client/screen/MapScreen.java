@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -520,15 +521,18 @@ public class MapScreen extends Screen {
         held = now();
     }
 
-    /** The key ({@code 0}: left mouse button) is physically down and the game is in front; scripted checks press here. */
+    /** The left mouse button went down on the launch button and has not come up: the screen gets both as events. */
+    private boolean launchPressed;
+
+    /** The key ({@code 0}: left mouse button on the launch button) is down and the game is in front; asked only while the map is open. Scripted checks press here. */
     protected boolean down(int key) {
         if (!Minecraft.getInstance().isWindowActive()) return false;
         long window = Minecraft.getInstance().getWindow().getWindow();
-        return key == 0 ? GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS : GLFW.glfwGetKey(window, key) == GLFW.GLFW_PRESS;
+        return key == 0 ? launchPressed : InputConstants.isKeyDown(window, key);
     }
 
     private void holdTick() {
-        if (!down(0) && !down(GLFW.GLFW_KEY_ENTER) && !down(GLFW.GLFW_KEY_KP_ENTER)) inputReady = true;
+        if (!down(GLFW.GLFW_KEY_ENTER) && !down(GLFW.GLFW_KEY_KP_ENTER)) inputReady = true;
         if (!NuclearHold.active()) return;
         if (!down(holdKey) || holdKey == 0 && !launch.isHovered() || !now().equals(held)) NuclearHold.release();
         else NuclearHold.tick();
@@ -724,6 +728,7 @@ public class MapScreen extends Screen {
         }
         if (button == 0 && order.nuclear() && launch.active && launch.isMouseOver(x, y)) {
             setFocused(launch);
+            launchPressed = true;
             begin(0);
             return true;
         }
@@ -764,6 +769,7 @@ public class MapScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) launchPressed = false;
         boolean handled = super.mouseReleased(x, y, button);
         boolean click = pressing && !dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && onMap(x, y), sign = grabbed >= 0 || grabbedLaunch;
         pressing = dragging = grabbedLaunch = false;

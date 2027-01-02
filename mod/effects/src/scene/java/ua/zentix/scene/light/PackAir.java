@@ -12,6 +12,7 @@ import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL30C;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Sea;
+import ua.zentix.matter.Checks;
 import ua.zentix.matter.Surroundings;
 import ua.zentix.scene.view.Readback;
 import ua.zentix.scene.view.ShaderPack;
@@ -23,8 +24,8 @@ import ua.zentix.scene.view.ShaderPack;
 public final class PackAir {
     private PackAir() {}
 
-    /** The switch. */
-    public static boolean on = !"false".equals(System.getProperty("zentix.pack_air"));
+    /** Off: the game's fog colour, to compare (the sandbox's {@code diag packair=0}). */
+    public static boolean on = true;
     /** Whether white matter is shown by the pack's white; false: by ours, to compare. */
     public static boolean whites = true;
 
@@ -54,7 +55,7 @@ public final class PackAir {
     /** And how high the eye is, and the sea, and the frame's size. */
     private static final double[] UPS = new double[SLOTS], SEAS = new double[SLOTS];
     private static final int[] WIDE = new int[SLOTS], TALL = new int[SLOTS];
-    private static final boolean TELL = Boolean.getBoolean("matter.exact");
+    private static final boolean TELL = Checks.exact;
 
     private static boolean active() { return on && ShaderPack.on(); }
 

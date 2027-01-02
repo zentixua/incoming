@@ -3,10 +3,14 @@ package ua.zentix.matter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.nio.IntBuffer;
 import java.util.concurrent.CompletableFuture;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL12C;
+import org.lwjgl.stb.STBImage;
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
 
 /**
  * The eddies of a rising ball of hot gas, worked out beforehand by {@code tools/bake_fx/eddies.py}; {@code eddies.glsl} says what they are and reads them. An engine's own volume of them: the file is read once, off the
@@ -26,13 +30,28 @@ final class Eddies {
     /** Begins to read the file, once for all engines. */
     private static CompletableFuture<ByteBuffer> read() { if (read == null) read = CompletableFuture.supplyAsync(() -> texels(load())); return read; }
 
-    /** Speeds east, up and south, a signed byte each: x, then y, then z, then frames. */
+    /**
+     * Speeds east, up and south, a signed byte each: x, then y, then z, then frames. In the picture they are red, green and blue, 128 where the air is still; a row of it is one layer of one z,
+     * the lines of places along x side by side, by y.
+     */
     static byte[] load() {
-        try (InputStream in = Eddies.class.getResourceAsStream("/assets/matter/eddies.bin")) {
-            if (in == null) throw new IllegalStateException("no matter/eddies.bin");
-            byte[] all = in.readAllBytes(); if (all.length != 3 * SIDE * SIDE * SIDE * FRAMES) throw new IllegalStateException("matter/eddies.bin of " + all.length + " bytes"); return all;
+        byte[] file;
+        try (InputStream in = Eddies.class.getResourceAsStream("/assets/matter/eddies.png")) {
+            if (in == null) throw new IllegalStateException("no matter/eddies.png");
+            file = in.readAllBytes();
         } catch (IOException e) {
-            throw new IllegalStateException("matter/eddies.bin", e);
+            throw new IllegalStateException("matter/eddies.png", e);
+        }
+        ByteBuffer packed = MemoryUtil.memAlloc(file.length).put(0, file), pixels = null;
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer w = stack.mallocInt(1), h = stack.mallocInt(1), channels = stack.mallocInt(1);
+            pixels = STBImage.stbi_load_from_memory(packed, w, h, channels, 3);
+            if (pixels == null) throw new IllegalStateException("matter/eddies.png: " + STBImage.stbi_failure_reason());
+            if (w.get(0) != SIDE * SIDE || h.get(0) != SIDE * FRAMES) throw new IllegalStateException("matter/eddies.png of " + w.get(0) + " by " + h.get(0));
+            byte[] all = new byte[3 * SIDE * SIDE * SIDE * FRAMES]; pixels.get(0, all); for (int i = 0; i < all.length; i++) all[i] -= (byte) 128; return all;
+        } finally {
+            if (pixels != null) STBImage.stbi_image_free(pixels);
+            MemoryUtil.memFree(packed);
         }
     }
 

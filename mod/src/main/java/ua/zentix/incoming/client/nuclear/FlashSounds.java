@@ -137,7 +137,6 @@ public final class FlashSounds {
         held += Math.clamp(held(lead) - held, -0.1, 0.1);
         roar(ear, lead, goes);
         SHOTS.removeIf(s -> s.done(mc));
-        if (ClientNuclear.DIAG && mc.level.getGameTime() % 10 == 0) Incoming.LOG.info("flashSounds,{}", describe());
         // its wave has passed and all has died away: nothing runs until the next
         if (all.isEmpty() && gain == 1 && highs == 1 && ring == 0 && SHOTS.isEmpty() && SKY.isEmpty()) reset();
     }

@@ -25,7 +25,6 @@ import ua.zentix.scene.light.WorldLight;
 
 /** What we tell the matter engine: our clock of the air, wind, light and settings, and our ground. */
 final class OurSurroundings extends OurLand implements Surroundings {
-    private static final boolean DIAG = Boolean.getBoolean("incoming.nukeDiag");
 
     @Override public double now(float partial) { return TickTime.at(BlastTime.ticks(), partial) / 20; }
 
@@ -57,7 +56,6 @@ final class OurSurroundings extends OurLand implements Surroundings {
     @Override public boolean live() { return !FlashbackReplay.exporting(); }
     @Override public boolean watched() { return Trace.on(); }
     @Override public void told(String what, double a, double b, String text) { Trace.write("smoke." + what, null, a, b, text); }
-    @Override public boolean tells() { return DIAG; }
     @Override public double cleared() { return CleanAir.ago(Minecraft.getInstance().level); }
     @Override public boolean waits() { return ClientStrikeClouds.waits(); }
 

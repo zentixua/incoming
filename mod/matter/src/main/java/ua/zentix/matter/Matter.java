@@ -60,7 +60,7 @@ public final class Matter {
     /** Whether something of this age, s, needs the short steps; {@code fast}: whether its gas still crosses many cells in a step, {@code wave}: when its front has passed the eye. */
     static boolean early(double age, boolean fast, double wave) { return age > -2 * STEP && age < Math.max(fast ? GREAT : EARLY, wave); }
     /** Cells so wide, m, that in a double step young gas crosses no more of them than near gas crosses of its own in a short one: what the eye asks for no finer needs no short steps (est. by the lab: a raid from 2.8 km and a burst from 6 km are the same clouds). 0: short ones at any distance. */
-    private static final double CALM = Double.parseDouble(System.getProperty("matter.calm", "8"));
+    private static final double CALM = Checks.calm;
 
     /**
      * Whether an event is so far off, by the cells it is given there and whatever glass it is seen through, that it needs no short steps, young as it is. {@code cells}: how wide the cells are, m, at a share of the way from the eye to it; {@code away}: that way, m; {@code wave}: its front, if one runs. A front comes to the eye itself, where its dust lies in fine cells:
@@ -104,7 +104,7 @@ public final class Matter {
     /** A clock of frames is off by parts of a millisecond, another part each run, and a burst that began so much later is another cloud within a second. Where every step is waited for the ages are whole: the game then makes the same matter in every run, and the lab the game's. */
     private static double even(double age) { return EXACT ? Math.rint(age * 200) / 200 : age; }
     /** Checks: every step is taken and waited for, however slow the frame. */
-    private static final boolean EXACT = Boolean.getBoolean("matter.exact");
+    private static final boolean EXACT = Checks.exact;
 
     /**
      * A source at a place. What it is beyond that is said right after {@link Matter#add}, before the next frame.
@@ -478,7 +478,7 @@ public final class Matter {
     }
 
     /** Seconds of clean air after which nothing of the engine is kept: the next event then makes it anew, a hitch no series of them should pay for each time. */
-    private static final long CLEAN = Long.getLong("matter.clean", 180) * 1_000_000_000L;
+    private static final long CLEAN = Checks.clean * 1_000_000_000L;
     private final Idle clean = new Idle();
 
     /** How long something was held for nobody: not since the machine's start, which the clock counts from, or what is made ahead of the first event would go at once. */
@@ -654,7 +654,7 @@ public final class Matter {
     /** The player's view is drawn in this frame, whether there is matter in it or not: say so in every one, or the client is taken for one whose window is hidden. */
     public void drawn() { hidden.drawn(); pass.rests(); }
 
-    private int asked() { return Integer.getInteger("matter.bricks", around.settings().bricks()); }
+    private int asked() { return Checks.bricks > 0 ? Checks.bricks : around.settings().bricks(); }
 
     /** A front that throws has been met in this session: each engine from then on leaves its grains their memory. A player who never sees one keeps those bricks. */
     private boolean grains;
@@ -666,7 +666,7 @@ public final class Matter {
 
     /** What the matter holds itself is free for it. An engine made anew keeps the count: a driver may give back later what the last one freed, and would tell of too little. */
     private void room() {
-        bricks = asked(); if (Minecraft.getInstance() == null) { room = bricks; return; } var window = Minecraft.getInstance().getMainRenderTarget(); long free = EXACT || Integer.getInteger("matter.bricks") != null ? -1 : MatterMemory.free(); if (free >= 0) free += MatterGl.held();
+        bricks = asked(); if (Minecraft.getInstance() == null) { room = bricks; return; } var window = Minecraft.getInstance().getMainRenderTarget(); long free = EXACT || Checks.bricks > 0 ? -1 : MatterMemory.free(); if (free >= 0) free += MatterGl.held();
         room = MatterMemory.fit(bricks, free, (long) window.width * window.height, grains ? Grains.memory() : 0); if (fitted != room) MatterGl.unstock(); fitted = room; LOG.info("[matter] {} bricks of {}; free on the card: {}", room, bricks, free < 0 ? "not known" : free / 1_000_000 + " MB");
     }
 

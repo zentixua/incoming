@@ -567,24 +567,6 @@ public final class RuinPlan {
         return true;
     }
 
-    /** For {@link NukeDiag}: changed plan positions since the snapshot, “old→live” counts (null when current). */
-    @Nullable
-    String staleCells(LevelChunk chunk, Detonation d) {
-        RuinPlan flash = flashOf(chunk);
-        boolean lit = lit(chunk);
-        LevelChunkSection[] now = chunk.getSections();
-        java.util.Map<String, Integer> diff = new java.util.TreeMap<>();
-        for (int k = 0; k < cells.length; k++) {
-            int c = cells[k], i = section(c);
-            if (i >= now.length) return "section out of range";
-            BlockState live = now[i].getBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15);
-            if (flash != null) live = flash.beforeFlash(c & KEY_MASK, live);
-            if (lit) live = unburnt(live, olds.get(k));
-            if (normal(live) != normal(olds.get(k))) diff.merge(olds.get(k).getBlock().getDescriptionId() + "→" + live.getBlock().getDescriptionId(), 1, Integer::sum);
-        }
-        return diff.isEmpty() ? null : diff.toString();
-    }
-
     /**
      * Fire between the flash and the wave still matches the plan: a block fire consumes, now fire or air, burned, an air cell now
      * fire caught. A block burns away in tens of seconds, while a real building does not burn through in the

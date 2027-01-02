@@ -93,11 +93,11 @@ final class LabRooms {
                 w.changed(1); lab.upload();
             }
             Release q = t < .1 ? Release.of(blast, 0, 0, 0, t, t + .05) : null; if (q != null) { given += q.amounts().soot() + q.amounts().fine() + q.amounts().coarse(); floats += q.amounts().soot() + q.amounts().fine(); }
-            e.step(.05f, q == null ? List.of() : List.of(q)); double[] h = e.held(null); double held = h[0] + h[1] + h[2]; heat = Math.max(heat, h[3]);
+            e.step(.05f, q == null ? List.of() : List.of(q)); double[] h = LabReads.held(e, null); double held = h[0] + h[1] + h[2]; heat = Math.max(heat, h[3]);
             speed = Math.max(speed, e.topSpeed); if (t > .5) late = Math.max(late, e.topSpeed); div = Math.max(div, e.worstDivergence); most = Math.max(most, held); broken += e.broken;
             if (set.containsKey("log")) System.out.printf(Locale.ROOT, "%s t %.3f steps %d speed %.1f div %.2f held %.2f of %.2f heat %.0f broken %d bricks %d %s%s%n", LabFastest.pressure(e, new double[]{0.25, 3.25, 0.25}, new double[]{2.25, 1.25, 2.25}, new double[]{-6.25, 1.25, 0.25}), e.time(), e.steps, e.topSpeed, e.worstDivergence, held, given, h[3], e.broken, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), set.containsKey("where") ? LabFastest.of(e, 3) : "");
         }
-        double[] h = e.held(null); double held = h[0] + h[1] + h[2]; boolean fails = late > 40 || most > 1.01 * given || broken > 0 || lost(h, floats);
+        double[] h = LabReads.held(e, null); double held = h[0] + h[1] + h[2]; boolean fails = late > 40 || most > 1.01 * given || broken > 0 || lost(h, floats);
         System.out.printf(Locale.ROOT, "house: %s; air at most %.0f m/s, after half a second %.0f, divergence %.1f 1/s, held at most %.1f, at last %.1f (soot %.1f fine %.1f coarse %.1f) of %.1f m² (%+.2f %%), broken %d, %.0f s%n", fails ? "FAILS" : "holds", speed, late, div, most, held, h[0], h[1], h[2], given, 100 * (held / given - 1), broken, (System.nanoTime() - t0) / 1e9);
         if (set.containsKey("shoot")) { lab.shoot(-14, 5, -16, 0, 3, 0, 50); lab.save("house", 1); }
         e.close(); return fails;
@@ -111,11 +111,11 @@ final class LabRooms {
         for (int k = 0; k * dt < f(set, "end", .3); k++) {
             double t = k * dt; if (k == 2) { w.box(0, -2, 0, 2, 0, 1, 0); w.changed(0); lab.upload(); }
             Release q = Release.of(blast, .5, 0, .5, t, t + dt); if (q != null) { given += q.amounts().soot() + q.amounts().fine() + q.amounts().coarse(); floats += q.amounts().soot() + q.amounts().fine(); }
-            e.step(dt, q == null ? List.of() : List.of(q)); double[] h = e.held(null); double held = h[0] + h[1] + h[2];
+            e.step(dt, q == null ? List.of() : List.of(q)); double[] h = LabReads.held(e, null); double held = h[0] + h[1] + h[2];
             speed = Math.max(speed, e.topSpeed); if (k > 1) late = Math.max(late, e.topSpeed); div = Math.max(div, e.worstDivergence); most = Math.max(most, held); broken += e.broken;
             if (set.containsKey("log")) System.out.printf(Locale.ROOT, "t %.3f steps %d speed %.1f div %.2f held %.2f of %.2f broken %d bricks %d %s%s%n", e.time(), e.steps, e.topSpeed, e.worstDivergence, held, given, e.broken, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), set.containsKey("where") ? LabFastest.of(e, 3) : "");
         }
-        double[] h = e.held(null); double held = h[0] + h[1] + h[2]; boolean fails = late > 60 || div > 60 || most > 1.01 * given || broken > 0 || lost(h, floats);
+        double[] h = LabReads.held(e, null); double held = h[0] + h[1] + h[2]; boolean fails = late > 60 || div > 60 || most > 1.01 * given || broken > 0 || lost(h, floats);
         System.out.printf(Locale.ROOT, "crater: %s; air at most %.0f m/s, with the hole %.0f, divergence %.1f 1/s, held at most %.1f, at last %.1f (soot %.1f fine %.1f coarse %.1f) of %.1f m² (%+.2f %%), broken %d, %.0f s%n", fails ? "FAILS" : "holds", speed, late, div, most, held, h[0], h[1], h[2], given, 100 * (held / given - 1), broken, (System.nanoTime() - t0) / 1e9);
         e.close(); return fails;
     }
@@ -136,11 +136,11 @@ final class LabRooms {
                 if (k == first + i * gap + 8) { for (int n = 0; n < 40; n++) { int a = x - 5 + r.nextInt(11), b = r.nextInt(6), c = -5 + r.nextInt(11); w.box(a, b, c, a + 1, b + 1, c + 1, n % 2 == 0 ? 0 : 2); } w.changed(1); lab.upload(); }
             }
             for (Release q : now) { given += q.amounts().soot() + q.amounts().fine() + q.amounts().coarse(); floats += q.amounts().soot() + q.amounts().fine(); }
-            e.step(.05f, now); double[] h = e.held(null); double held = h[0] + h[1] + h[2];
+            e.step(.05f, now); double[] h = LabReads.held(e, null); double held = h[0] + h[1] + h[2];
             speed = Math.max(speed, e.topSpeed); if (k > first + blasts * gap + 10) late = Math.max(late, e.topSpeed); div = Math.max(div, e.worstDivergence); most = Math.max(most, (h[0] + h[1]) / Math.max(floats, 1)); broken += e.broken;
             if (set.containsKey("log")) System.out.printf(Locale.ROOT, "t %.2f speed %.1f div %.2f soot %.0f fine %.0f of %.0f coarse %.0f read %.0f tight %.1f refused %d broken %d %s%s%n", e.time(), e.topSpeed, e.worstDivergence, h[0], h[1], floats, h[2], e.totals[0] + e.totals[1] + e.totals[2], e.tight(), e.grid.refused, e.broken, java.util.Arrays.toString(e.bricksByLevel()), set.containsKey("where") ? LabFastest.of(e, 2) : "");
         }
-        double[] h = e.held(null); boolean fails = late > 60 || most > 1.01 || broken > 0 || lost(h, floats);
+        double[] h = LabReads.held(e, null); boolean fails = late > 60 || most > 1.01 || broken > 0 || lost(h, floats);
         System.out.printf(Locale.ROOT, "apart: %s; air at most %.0f m/s, half a second after the last blast %.0f, divergence %.1f 1/s, soot and fine dust held at most %.3f of what was given, at last %.3f, broken %d, %.0f s%n", fails ? "FAILS" : "holds", speed, late, div, most, (h[0] + h[1]) / floats, broken, (System.nanoTime() - t0) / 1e9);
         e.close(); return fails;
     }
@@ -155,7 +155,7 @@ final class LabRooms {
             e.step(.1f, k > 0 ? List.of() : List.of(new Release(6, 5, 6, Shape.ball(0, 0, 0, 16), new Amounts(1000, 1000, 200, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
             if (k % (int) f(set, "tell", 10) == 9) balance.print(String.format(Locale.ROOT, "t %.2f (%.0f s) bricks %s tight %.1f", e.time(), (System.nanoTime() - t0) / 1e9, java.util.Arrays.toString(e.bricksByLevel()), e.tight()), (int) f(set, "most", 8));
         }
-        double[] h = e.held(); boolean fails = Math.abs(h[0] - 1000) > 10 || Math.abs(h[1] - 1000) > 10;
+        double[] h = LabReads.held(e); boolean fails = Math.abs(h[0] - 1000) > 10 || Math.abs(h[1] - 1000) > 10;
         System.out.printf(Locale.ROOT, "born: %s; soot %.1f, fine dust %.1f of 1000 m2, %.0f s%n", fails ? "FAILS" : "holds", h[0], h[1], (System.nanoTime() - t0) / 1e9);
         balance.close(); e.close(); return fails;
     }
@@ -168,7 +168,7 @@ final class LabRooms {
             for (int k = 0; e.time() < f(set, "end", 2); k++) {
                 e.step(.1f, k > 0 ? List.of() : List.of(new Release(6, (float) of[1] / 2, 6, Shape.ball(0, 0, 0, (float) of[1]), new Amounts(of[0], of[0], 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
                 if (k % 10 != 9) continue;
-                double[] h = e.held(); double read = e.totals[0] / h[0]; least = Math.min(least, read); most = Math.max(most, read);
+                double[] h = LabReads.held(e); double read = e.totals[0] / h[0]; least = Math.min(least, read); most = Math.max(most, read);
                 System.out.printf(Locale.ROOT, "thin t %.1f bricks %s: soot %.0f of %.0f, read %.0f%n", e.time(), java.util.Arrays.toString(e.bricksByLevel()), h[0], of[0], e.totals[0]);
             }
             e.close();
@@ -201,7 +201,7 @@ final class LabRooms {
             e.step(dt, now);
             if (e.time() >= told + f(set, "tell", 2) - 1e-3) { told = e.time(); balance.print(String.format(Locale.ROOT, "t %.2f (%.0f s) given %.0f/%.0f speed %.0f div %.1f bricks %s tight %.1f", told, (System.nanoTime() - t0) / 1e9, given, floats, e.topSpeed, e.worstDivergence, java.util.Arrays.toString(e.bricksByLevel()), e.tight()), (int) f(set, "most", 8)); }
         }
-        double held = e.held()[0]; boolean fails = held > 1.001 * given || e.broken > 0;
+        double held = LabReads.held(e)[0]; boolean fails = held > 1.001 * given || e.broken > 0;
         System.out.printf(Locale.ROOT, "street: %s; soot held %.0f of %.0f m2, broken %d%n", fails ? "FAILS" : "holds", held, given, e.broken); balance.close(); e.close(); return fails;
     }
 
@@ -236,11 +236,11 @@ final class LabRooms {
                 e.solids(held);
             }
             for (Release q : now) given += q.amounts().fine();
-            e.step(dt, now); e.listen(0); double off = given == 0 ? 0 : (e.held()[1] + e.settled[1] + e.dispersed(1)) / given - 1; most = Math.max(most, off); least = Math.min(least, off);
+            e.step(dt, now); e.listen(0); double off = given == 0 ? 0 : (LabReads.held(e)[1] + e.settled[1] + e.dispersed(1)) / given - 1; most = Math.max(most, off); least = Math.min(least, off);
             if (k % 10 == 9) System.out.printf(Locale.ROOT, "falls t %.2f (%.0f s) dt %.3f bricks %s speed %.0f div %.1f: fine dust %.0f of %.0f, %+.2f %%%n", e.time(), (System.nanoTime() - t0) / 1e9, dt, java.util.Arrays.toString(e.bricksByLevel()), e.topSpeed, e.worstDivergence, given * (1 + off), given, 100 * off);
             if (balance != null) { for (Release q : now) told += q.amounts().fine(); if (k % 5 == 4) { balance.print(String.format(Locale.ROOT, "step %d given %.0f", k, told), 6); told = 0; } }
         }
-        double[] is = e.held(); double y = is[10] / Math.max(is[0] + is[1], 1e-9), high = Math.sqrt(Math.max(is[14] / Math.max(is[0] + is[1], 1e-9) - y * y, 0)), wide = Math.sqrt(is[13] / Math.max(is[0] + is[1], 1e-9)); System.out.printf(Locale.ROOT, "falls: the middle of the dust %.2f m high, spread up %.2f, across %.1f m%n", y, high, wide);
+        double[] is = LabReads.held(e); double y = is[10] / Math.max(is[0] + is[1], 1e-9), high = Math.sqrt(Math.max(is[14] / Math.max(is[0] + is[1], 1e-9) - y * y, 0)), wide = Math.sqrt(is[13] / Math.max(is[0] + is[1], 1e-9)); System.out.printf(Locale.ROOT, "falls: the middle of the dust %.2f m high, spread up %.2f, across %.1f m%n", y, high, wide);
         boolean fails = most > 5e-4 || least < -5e-4 || e.broken > 0; System.out.printf(Locale.ROOT, "falls: %s; fine dust held %+.3f to %+.3f %% off what was given, %.0f s%n", fails ? "FAILS" : "holds", 100 * least, 100 * most, (System.nanoTime() - t0) / 1e9);
         if (balance != null) balance.close(); e.close(); return fails;
     }
@@ -263,7 +263,7 @@ final class LabRooms {
             e.eye(eyes[at], 20, -30); List<Release> now = new ArrayList<>(); double t = e.time(); float dt = .1f; if (k == 0 && !shut) now.add(new Release(0, 8, 0, Shape.ball(0, 0, 0, 40), new Amounts(20000, 20000, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false));
             if (k == w.late + 2) for (int i = 0; i < 9; i++) { float x = -34.5f + 30 * (i % 3), z = -35 + 30 * (i / 3); now.add(new Release(x, w.height(x, z) - 4, z, Shape.ball(0, 0, 0, 1.5), new Amounts(300, 300, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 8 + i, Dust.GREY, false)); } if (!shut) now.add(Release.of(fire, eyes[at] + 40, 8, 8, t, t + dt));
             for (Release q : now) { given += q.amounts().soot(); floats += q.amounts().fine(); }
-            e.step(dt, now); double[] h = e.held(); double dust = k < ends[0] - 1 ? h[1] : floats + e.raised, off = given == 0 ? 0 : Math.max(h[0] / given, h[1] / dust) - 1, low = given == 0 ? 0 : Math.min(h[0] / given, h[1] / dust) - 1; most = Math.max(most, off); worst = Math.min(worst, low);
+            e.step(dt, now); double[] h = LabReads.held(e); double dust = k < ends[0] - 1 ? h[1] : floats + e.raised, off = given == 0 ? 0 : Math.max(h[0] / given, h[1] / dust) - 1, low = given == 0 ? 0 : Math.min(h[0] / given, h[1] / dust) - 1; most = Math.max(most, off); worst = Math.min(worst, low);
             if (Math.abs(h[0] / given - 1 - before) > .001 || k + 1 == ends[at]) System.out.printf(Locale.ROOT, "far step %d t %.2f (%.0f s) eye %s bricks %s: soot %.0f of %.0f, fine dust %.0f of %.0f, %.0f of it raised%n", k, e.time(), (System.nanoTime() - t0) / 1e9, where[at], java.util.Arrays.toString(e.bricksByLevel()), h[0], given, h[1], dust, e.raised);
             if (balance != null) { if (Math.abs(h[0] / given - 1 - before) > .001) balance.print("step " + k, 6); else { balance.passes.clear(); balance.places.clear(); } } before = h[0] / given - 1;
         }

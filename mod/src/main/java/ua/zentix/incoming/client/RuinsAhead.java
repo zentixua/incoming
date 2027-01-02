@@ -36,6 +36,7 @@ import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.flash.FlashMarks;
 import ua.zentix.incoming.nuclear.world.ScarQueue;
+import ua.zentix.incoming.util.Checks;
 import ua.zentix.incoming.work.ChunkDelivery;
 
 import java.util.ArrayList;
@@ -61,7 +62,7 @@ import java.util.function.Predicate;
  */
 public final class RuinsAhead {
     /** Off: the ruins are built when they come. */
-    private static final boolean ON = !Boolean.getBoolean("incoming.ahead.off");
+    private static final boolean ON = !Checks.aheadOff;
     /** After this what else changed in a section shown from the store is drawn, ns. */
     private static final long SETTLE = 4_000_000_000L;
     /** Such sections drawn a frame. */

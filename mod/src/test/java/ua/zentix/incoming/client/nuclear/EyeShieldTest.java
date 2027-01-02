@@ -32,6 +32,19 @@ class EyeShieldTest {
         return java.util.stream.Stream.concat(EyeShieldTakes.of(false).stream(), EyeShieldTakes.of(true).stream()).toList();
     }
 
+    /** The numbers of the recordings as they were baked, whole numbers in their order, have this SHA-256. */
+    @Test
+    void theTakesKeepEveryBit() throws Exception {
+        var sum = java.security.MessageDigest.getInstance("SHA-256");
+        for (boolean left : new boolean[]{false, true}) for (var take : EyeShieldTakes.of(left)) for (float[] row : take.up()) for (float v : row) {
+            int i = Math.round(v * 4096);
+            assertEquals(v, i / 4096f);
+            sum.update((byte) (i >> 8));
+            sum.update((byte) i);
+        }
+        assertEquals("f68b0c894e61f73833ab3947be739cb197d606a9050cb8f11cc7f4f90328f700", java.util.HexFormat.of().formatHex(sum.digest()));
+    }
+
     @Test
     void fourOfTheRightArmTwoOfTheLeft() {
         assertEquals(4, EyeShieldTakes.of(false).size());

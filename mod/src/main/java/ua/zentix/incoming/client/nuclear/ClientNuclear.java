@@ -75,9 +75,6 @@ public final class ClientNuclear {
         /** Detonation age shown on this client ({@link AgeClock}). */
         final AgeClock clock;
         final WaveEvents events = new WaveEvents();
-        final long epoch = playbackEpoch;
-        private double lastFrameAge = Double.NaN;
-        private long lastFrameNanos;
         boolean discarded;
         /**
          * The last anchors the server told ({@link #ANCHORS}), or the estimate when it has not (a recording made before the
@@ -151,7 +148,7 @@ public final class ClientNuclear {
             if (events.pending()) events.drain(ticks(0), () -> left() > 0, (batch, pieces) -> {
                 NukeDust.debris(this, batch, pieces);
                 sounds.scatter(batch, pieces);
-            }, DIAG ? (batch, due) -> eventTrace(this, batch, due, "drop", "drawn_late") : null);
+            });
         }
 
         /** Ticks since detonation (with frame fraction): the shown age, monotone across frames ({@link AgeClock#at}). */
@@ -261,7 +258,7 @@ public final class ClientNuclear {
     /** For the lab: a film is rendered slower than it plays, the wall clock tells nothing of missed ticks there. */
     public static boolean filmed;
     /** The same where every step of the matter is waited for: a burst must age alike in every run. */
-    private static final boolean EXACT = Boolean.getBoolean("matter.exact");
+    private static final boolean EXACT = ua.zentix.matter.Checks.exact;
 
     /** Live presentation runs on processed client ticks, with bounded steering toward confirmed server time. The matter lab's detonations age by it too. */
     public static final class AgeClock {
@@ -275,7 +272,6 @@ public final class ClientNuclear {
         private double at, anchorAt, shown, speed = 1, resyncUntil;
         private boolean estimated, sampled, over, waitingForTarget, farBehind;
         private long lastTickNanos, expectedOwn;
-        private double lastRate = 1;
 
         public AgeClock(long start, boolean live) {
             this(start, live, null, () -> 0);
@@ -381,7 +377,6 @@ public final class ClientNuclear {
                 step = remaining <= Math.ulp(shown) * BRAKE ? remaining : Math.min(step, remaining);
                 if (step == remaining) speed = 0;
             }
-            if (DIAG) lastRate = step / dt;
             shown += step;
             at = now;
         }
@@ -439,8 +434,6 @@ public final class ClientNuclear {
     public static IcbmApproaches approaches() { return APPROACHES; }
     public static void approach(S2C.NukeApproach p) { APPROACHES.snapshot(p.time(), p.arrivals()); }
 
-    static final boolean DIAG = Boolean.getBoolean("incoming.nukeDiag");
-    private static long playbackEpoch;
     private static final ClockLead CLOCK = new ClockLead();
     private static final Map<Integer, Active> DETONATIONS = new LinkedHashMap<>();
 
@@ -588,14 +581,11 @@ public final class ClientNuclear {
         for (Active a : DETONATIONS.values()) {
             long age = p.gameTime() - a.d.gameTime();
             a.clock.anchor(age);
-            if (DIAG) Incoming.LOG.info("nukeAnchor,{},{},{},{},{}", a.epoch, a.d.id(),
-                    System.nanoTime(), a.clock.at, age);
         }
     }
 
     /** World entry/dimension change: all current state, without flash/hit (already passed). */
     public static void sync(S2C.NukeSync p) {
-        playbackEpoch++;
         stopAll();
         APPROACHES.reset();
         Map<Integer, Active> old = new HashMap<>(DETONATIONS);
@@ -623,7 +613,7 @@ public final class ClientNuclear {
         return shows.stream().anyMatch(id -> known.stream().noneMatch(d -> d.id() == id));
     }
 
-    /** A discontinuous marker invalidates the old playback epoch before any queued event can cross its front. */
+    /** A discontinuous marker ends the shown detonations before any queued event can cross its front. */
     public static void seekStarted() {
         for (Active a : DETONATIONS.values()) {
             a.discarded = true;
@@ -640,7 +630,6 @@ public final class ClientNuclear {
      * Historical world time still identifies launches whose recording positions are unknown.
      */
     public static void rewound() {
-        playbackEpoch++;
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return;
         long now = level.getGameTime();
@@ -685,52 +674,16 @@ public final class ClientNuclear {
     public static void debris(S2C.NukeDebris p, boolean live) {
         Active a = DETONATIONS.get(p.detonation());
         if (a == null || !live || a.discarded) {
-            if (DIAG) {
-                if (a != null) eventTrace(a, null, Double.NaN, "drop", "seek");
-                else Incoming.LOG.info("nukeEvent,{},{},-1,-1,NaN,NaN,NaN,drop,no_source", playbackEpoch, p.detonation());
-            }
             return;
         }
         var front = a.d.front();
         var receipt = a.events.receive(p, a.clock.confirmed(), a.age(), piece -> front.arrivalTicks(Math.sqrt(piece.pos().distToCenterSqr(a.d.burst()))));
         if (receipt == null) {
-            if (DIAG) {
-                var repeated = new WaveEvents.Receipt(a.clock.confirmed(), a.events.ordinal(p), p, a.age());
-                eventTrace(a, repeated, Double.NaN, "drop", a.clock.confirmed() < 0 ? "no_anchor" : "duplicate");
-            }
             return;
-        }
-        if (DIAG) {
-            for (var piece : p.pieces()) {
-                double due = a.d.arrivalTicks(Vec3.atCenterOf(piece.pos()).distanceTo(a.d.burst()));
-                boolean fresh = receipt.tick() - due <= NukeDust.DEBRIS_LATE;
-                eventTrace(a, receipt, due, fresh ? "due" : "drop", fresh ? "fresh" : "server_late");
-            }
         }
         NukeDust.received();
         a.sounds.after.ruins(p.pieces());
         a.deliverPieces();
-    }
-
-    static void eventTrace(Active a, @Nullable WaveEvents.Receipt batch, double due, String action, String reason) {
-        double shown = a.ticks(0);
-        Incoming.LOG.info("nukeEvent,{},{},{},{},{},{},{},{},{}", a.epoch, a.d.id(),
-                batch == null ? a.clock.confirmed() : batch.tick(), batch == null ? -1 : batch.ordinal(),
-                due, shown, shown - due, action, reason);
-    }
-
-    static void traceFrame(float partial) {
-        for (Active a : DETONATIONS.values()) {
-            double shown = a.ticks(partial);
-            long now = System.nanoTime();
-            double elapsed = (now - a.lastFrameNanos) / (double) ua.zentix.incoming.client.ClientTicks.nanos();
-            double frameRate = (shown - a.lastFrameAge) / elapsed;
-            Incoming.LOG.info("nukeFrame,{},{},{},{},{},{},{},{}", a.epoch, a.d.id(),
-                    now, shown, a.clock.confirmed(), shown - a.clock.confirmed(),
-                    a.clock.replayPosition == null ? a.clock.lastRate : frameRate, frameRate < 0.1);
-            a.lastFrameAge = shown;
-            a.lastFrameNanos = now;
-        }
     }
 
     /** Rounds of {@link #warm}, at most: with fewer the code of a burst is not compiled yet, and it takes three times as long. */
@@ -763,7 +716,6 @@ public final class ClientNuclear {
     }
 
     public static void reset() {
-        playbackEpoch++;
         held = false;
         stopAll();
         FlashSounds.leave();
