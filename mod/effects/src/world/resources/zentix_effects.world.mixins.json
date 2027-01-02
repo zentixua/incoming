@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "ua.zentix.world.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ChunkMapMixin",
+    "RegionFileStorageMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

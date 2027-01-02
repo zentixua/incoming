@@ -12,6 +12,7 @@ def matter = project(':matter').sourceSets
 def sandbox = project(':sandbox').sourceSets
 def parts = [
     base: [],                               // facts, cause, writer, budget, clocks, air: Minecraft and NeoForge only
+    world: ['base'],                        // the engine of consequences in a world of the game: the only part that knows both (docs/design/laws/foundation.md)
     scene: ['base'],                        // its client half: the one Matter, light, ear, shake
     destruction: ['base', 'scene'],         // scene and matter: client halves only
     fire: ['base', 'scene'],
