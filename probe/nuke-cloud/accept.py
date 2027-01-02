@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""accept.py : is the nuclear cloud ready to hand over? Every aspect must be passed on ONE version: change any file of it and every pass falls.
+  accept.py version FILE...            what the version is made of
+  accept.py pass|fail ASPECT EVIDENCE [note]   evidence: an existing film, picture or table, looked at by someone who did not make it
+  accept.py                            the state; exit 0 only when all is passed on this very version"""
+import sys, os, json, hashlib
+HERE = os.path.dirname(os.path.abspath(__file__)); DB = os.environ.get("ACCEPT_DB", os.path.join(HERE, "accept.json"))
+A = {"motion": "at true speed beside the Nevada film: nothing turns as one piece, jumps, shrinks or pours",
+     "shape": "cap, stem, skirt and ground dust from 1 s to the end, three starts",
+     "yields": "1, 15, 100 kt and 1 Mt, ground and air, all eight",
+     "handbook": "sizes, heights and the end of the glow against Glasstone, real seconds",
+     "fire": "glow, its cooling, light on the smoke, smoke's colour",
+     "late": "150 s to 20 min: wind, spreading, fading, no handoff seen",
+     "sides": "from every side, from below, near and far, from inside",
+     "light": "noon, low sun, night, rain",
+     "world": "in Minecraft: land, hills, water, haze and distance agree with the cloud",
+     "shaders": "without shaders, with Sodium, with Iris and Photon",
+     "speed": "frame time before and after on one machine, long frames, a weaker card, memory and file size",
+     "robust": "a second burst beside, leaving and returning, a late joiner, pause, F3+T",
+     "rest": "the neighbours unbroken: flash, wave, ruins, fallout, ordinary strikes; build and GameTest green",
+     "review": "a fresh session has read the code and its serious findings are mended"}
+def load():
+    return json.load(open(DB)) if os.path.exists(DB) else {"files": [], "marks": {}}
+def version(d):
+    h = hashlib.sha256()
+    for f in sorted(d["files"]): h.update(f.encode() + b"\0" + (open(f, "rb").read() if os.path.exists(f) else b"missing"))
+    return h.hexdigest()[:12] if d["files"] else None
+def main(a):
+    d = load()
+    if a and a[0] == "version":
+        bad = [f for f in a[1:] if not os.path.isfile(f)]
+        if bad or not a[1:]: sys.exit(f"no such file: {bad}")
+        d["files"] = [os.path.abspath(f) for f in a[1:]]
+    elif a:
+        if a[0] not in ("pass", "fail") or len(a) < 3 or a[1] not in A: sys.exit(__doc__)
+        if not version(d): sys.exit("name the version first")
+        if not os.path.isfile(a[2]) or not os.path.getsize(a[2]): sys.exit(f"no evidence at {a[2]}")
+        d["marks"][a[1]] = dict(ok=a[0] == "pass", version=version(d), evidence=os.path.abspath(a[2]), note=" ".join(a[3:]))
+    if a: json.dump(d, open(DB, "w"), indent=1)
+    v = version(d); n = 0; print("version", v or "not named")
+    for k, t in A.items():
+        m = d["marks"].get(k); s = "not checked" if not m else "AGAIN, the version changed" if m["version"] != v else "passed" if m["ok"] else "FAILED"
+        if s == "passed" and not os.path.isfile(m["evidence"]): s = "AGAIN, the evidence is gone"
+        n += s == "passed"; print(f"{k:9} {s:27} {t}")
+    print(f"{n} of {len(A)}: " + ("READY to show" if n == len(A) else "NOT ready")); return n != len(A)
+sys.exit(main(sys.argv[1:]))
