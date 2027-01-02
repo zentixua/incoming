@@ -118,13 +118,16 @@ final class LevelLaws implements Keeper {
         return DimensionType.getStorageFolder(level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT)).resolve("data").resolve("zentix_laws");
     }
 
-    LevelLaws(ServerLevel level, Function<Names, Laws> laws) {
+    final Run run;
+
+    LevelLaws(ServerLevel level, Function<Names, Run> laws) {
         this.level = level;
         Path folder = folder(level);
         names = new Names(folder.resolve("blocks"), level.getServer().getFixerUpper());
         deeds = new Deeds(folder.resolve("deeds"));
         shelf = new Shelf(folder, names, deeds);
-        Laws of = laws.apply(names);
+        Run of = laws.apply(names);
+        run = of;
         engine = new Engine(of);
         journal = new Journal(shelf, of, engine);
         deeds.keep(engine.deeds());

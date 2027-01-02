@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -125,9 +126,19 @@ public final class WorldLaws {
      * @param substance what it is made of
      */
     public static void burst(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, int in) {
+        burst(level, at, null, substance, kg, cause, in);
+    }
+
+    /** @param into the face it lies on is that of the block this way from it; null: it lies on natural ground if that is near under it, and hangs in the air if not */
+    public static void burst(ServerLevel level, BlockPos at, @Nullable Direction into, String substance, double kg, Cause cause, int in) {
         LevelLaws l = of(level);
         if (l == null) throw new IllegalStateException("the engine is off");
-        l.give(cause, in, deed -> Run.burst(deed, At.of(at.getX(), at.getY(), at.getZ()), substance, kg));
+        long place = At.of(at.getX(), at.getY(), at.getZ());
+        int way = into == null ? -1 : 2 * into.getAxis().ordinal() + (into.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 0 : 1);
+        // what it touches goes a tick before its front, which finds the hole
+        int dig = Math.max(0, in - 1);
+        l.give(cause, dig, deed -> l.run.lies(deed, place, substance, kg, way));
+        l.give(cause, dig + 1, deed -> Run.burst(deed, place, substance, kg));
     }
 
     /** What was said ahead in the name of that cause and has not gone off yet does not. Said again with the same cause, it has moved. */

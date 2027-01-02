@@ -18,6 +18,7 @@ class GroundTest {
         return g;
     }
     private static void whole(Game g) { assertNull(g.engine.fault, () -> { java.io.StringWriter w = new java.io.StringWriter(); g.engine.fault.printStackTrace(new java.io.PrintWriter(w)); return w.toString(); }); assertTrue(Runs.end(g).whole(), () -> "" + Runs.end(g).count()); }
+    private static void lies(Scene s, long tick, int x, int y, int z, double kg) { s.gives.add(new Scene.Give(tick, 0, ((Run) Scene.laws()).lies(1000 + s.gives.size() + 1, At.of(x, y, z), "tnt", kg, -1), 0)); s.burst(tick + 1, 0, x, y, z, kg); }
     private static List<String> of(Game g, String what) { return g.history.keySet().stream().filter(k -> k.endsWith(what)).sorted().toList(); }
 
     /** What a charge throws out lies somewhere, what it crushes is in bits. */
@@ -190,10 +191,10 @@ class GroundTest {
         for (int n = 1; n <= 2; n++) {
             Scene s = field("crater");
             s.box(-12, 0, -12, 12, 7, 12, SOIL);
-            for (int k = 0; k < n; k++) s.burst(3 + 20 * k, 0, 0, 8, 0, 450);
+            for (int k = 0; k < n; k++) lies(s, 3 + 20 * k, 0, 8, 0, 450);
             Game g = play(s, Scene.laws());
             assertNull(g.engine.fault);
-            for (long at : s.blocks.keySet()) if (g.history.containsKey("4 " + At.x(at) + " " + At.y(at) + " " + At.z(at) + " TAKE") || n == 2 && g.history.keySet().stream().anyMatch(k -> k.endsWith(" " + At.x(at) + " " + At.y(at) + " " + At.z(at) + " TAKE"))) gone[n - 1]++;
+            for (long at : s.blocks.keySet()) if (g.history.containsKey("3 " + At.x(at) + " " + At.y(at) + " " + At.z(at) + " TAKE") || n == 2 && g.history.keySet().stream().anyMatch(k -> k.endsWith(" " + At.x(at) + " " + At.y(at) + " " + At.z(at) + " TAKE"))) gone[n - 1]++;
             System.out.println(n + " of 450 kg dig " + gone[n - 1] + " blocks, the law " + ua.zentix.destruction.law.Crater.of(450, 0, 1).volume() + "; whole ones lie " + of(g, "LAY").size());
         }
         double law = ua.zentix.destruction.law.Crater.of(450, 0, 1).volume();
@@ -207,13 +208,13 @@ class GroundTest {
         Scene s = field("pits");
         s.land(-48, -48, 160, 160);
         s.box(0, 0, 0, 120, 3, 80, SOIL);
-        for (int k = 0; k < 40; k++) s.burst(3, 0, 8 + k % 8 * 14, 4, 8 + k / 8 * 14, 150);
+        for (int k = 0; k < 40; k++) lies(s, 3, 8 + k % 8 * 14, 4, 8 + k / 8 * 14, 150);
         Game g = play(s, Scene.laws());
         java.util.Map<String, Integer> shapes = new java.util.TreeMap<>();
         double gone = 0;
         for (int k = 0; k < 40; k++) {
             StringBuilder b = new StringBuilder();
-            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) for (int y = 0; y < 4; y++) { int a = 8 + k % 8 * 14 + x, c = 8 + k / 8 * 14 + z; if (g.history.containsKey("4 " + a + " " + y + " " + c + " TAKE")) { gone++; b.append(x).append(y).append(z).append(' '); } }
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) for (int y = 0; y < 4; y++) { int a = 8 + k % 8 * 14 + x, c = 8 + k / 8 * 14 + z; if (g.history.containsKey("3 " + a + " " + y + " " + c + " TAKE")) { gone++; b.append(x).append(y).append(z).append(' '); } }
             shapes.merge(b.toString(), 1, Integer::sum);
         }
         double law = ua.zentix.destruction.law.Crater.of(150, 0, 1).volume();

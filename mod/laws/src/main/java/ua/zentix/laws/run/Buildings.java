@@ -262,9 +262,7 @@ final class Buildings {
             own.add(a);
             x[k] = At.x(a) - ox; y[k] = At.y(a) - oy; z[k] = At.z(a) - oz;
             before[k] = lost[of[k]];
-            // what its own charge has cut is open before its gas is there
-            Hits.Dig dug = h.dug.get(a);
-            if (taken[of[k]]) came.add(new Struck.Taken(dug == null ? 0 : burst.stream().filter(b -> b.deed() == dug.deed()).mapToDouble(b -> (b.since() - s.tick) / 20. - 1e-6).min().orElse(0), k));
+            if (taken[of[k]]) came.add(new Struck.Taken(0, k));
             // what hits one face in one tick is one push: the greatest peak, all the N·s
             double[][] f = new double[6][2];
             for (Hits.Hit p : h.on.getOrDefault(a, List.of())) { f[p.face()][0] = Math.max(f[p.face()][0], p.peak()); f[p.face()][1] += Math.rint(p.push() * 1000); }
@@ -360,7 +358,10 @@ final class Buildings {
             s.move(deed, Holder.BLOCKS, Holder.SKY, Holder.KG, mg);
             // the last of it burns too
             if (store == null) s.move(deed, Holder.FUEL, Holder.SKY, Holder.J, Math.round(by.joules(c, mg) * 100));
-            else s.send(1, new Burst(deed, at, store.substance(), store.kg(), false, (byte) -1));
+            else {
+                s.send(1, by.lain(deed, at, store.substance(), store.kg(), -1, false));
+                s.send(1, new Burst(deed, at, store.substance(), store.kg(), false));
+            }
             return;
         }
         Write.Piece p = s.take(deed, at, mg);

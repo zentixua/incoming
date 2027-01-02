@@ -8,7 +8,9 @@ import ua.zentix.laws.core.Write.Piece;
 import ua.zentix.laws.seam.Front;
 
 import java.io.*;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -18,15 +20,24 @@ final class Mails {
     private static long[] in(long at) { return new long[]{At.chunk(at)}; }
     static long[] chunks(long... at) { return Arrays.stream(at).map(At::chunk).distinct().sorted().toArray(); }
 
-    /**
-     * So many kg of a substance go off.
-     *
-     * @param given by a deed that said so; else it is a store of the world's
-     * @param way   the face it lies on is that of the block this way from it, in the order of the faces; -1: it lies on nothing but the ground under it
-     */
-    record Burst(long deed, long at, String substance, double kg, boolean given, byte way) implements Mail {
+    /** So many kg of a substance go off. {@code given}: by a deed that said so; else it is a store of the world's. */
+    record Burst(long deed, long at, String substance, double kg, boolean given) implements Mail {
         public long[] chunks() { return in(at); }
-        public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeLong(at); o.writeUTF(substance); o.writeDouble(kg); o.writeBoolean(given); o.writeByte(way); }
+        public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeLong(at); o.writeUTF(substance); o.writeDouble(kg); o.writeBoolean(given); }
+    }
+    /**
+     * A charge lies there as it goes off, and takes what it touches ({@link Digs}): the tick before its {@link Burst}, whose front then finds the hole.
+     *
+     * @param way   the face it lies on is that of the block this way from it, in the order of the faces; -1: it lies on nothing but the ground under it
+     * @param reach blocks within which it may take anything
+     */
+    record Lain(long deed, long at, String substance, double kg, byte way, int reach, boolean given) implements Mail {
+        public long[] chunks() {
+            List<Long> l = new ArrayList<>();
+            for (int x = At.x(at) - reach >> 4; x <= At.x(at) + reach >> 4; x++) for (int z = At.z(at) - reach >> 4; z <= At.z(at) + reach >> 4; z++) l.add(At.chunk(x, z));
+            return l.stream().sorted().mapToLong(c -> c).toArray();
+        }
+        public void write(DataOutput o) throws IOException { o.writeByte(12); o.writeLong(deed); o.writeLong(at); o.writeUTF(substance); o.writeDouble(kg); o.writeByte(way); o.writeInt(reach); o.writeBoolean(given); }
     }
     /**
      * A burst comes to one building: what its front brings to each face that is open, at the tick at which it first gets there, and what the gas behind it is made of. {@code from}, {@code since}: where and in which tick it went off; {@code gas}: whether its gas is this building's affair ({@link ua.zentix.laws.seam.Struck#LINK}).
@@ -131,7 +142,8 @@ final class Mails {
 
     static Mail mail(DataInput i) throws IOException {
         return switch (i.readByte()) {
-            case 0 -> new Burst(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readBoolean(), i.readByte());
+            case 0 -> new Burst(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readBoolean());
+            case 12 -> new Lain(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readByte(), i.readInt(), i.readBoolean());
             case 1 -> Blow.read(i);
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
             case 10 -> Dug.read(i);

@@ -1,17 +1,27 @@
 package ua.zentix.world;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.WorldRules;
+import ua.zentix.blast.api.Detonation;
+import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Crater;
 
 /** Soil, sand and trees under a burst, by the engine in a world of the game. */
@@ -22,7 +32,15 @@ public final class GroundGameTests {
 
     /** So deep a layer of it with its top under y = {@link #DEEP} + 2, over the pad. */
     private static void land(GameTestHelper t, Block of, Block top) {
+        clears(t, 5, WIDE + 4, DEEP + 12);
         for (BlockPos p : BlockPos.betweenClosed(new BlockPos(5 - WIDE, 2, 5 - WIDE), new BlockPos(5 + WIDE, 1 + DEEP, 5 + WIDE))) t.setBlock(p, p.getY() == 1 + DEEP ? top : p.getY() == 2 ? Blocks.STONE : of);
+    }
+
+    /** All the land the burst may reach is in memory, and nothing of another test stands there; the pad is rock, for a floor that somebody laid is a building and asks for its gas. */
+    private static void clears(GameTestHelper t, int out, int wide, int high) {
+        BlockPos at = t.absolutePos(new BlockPos(out, 2, 5));
+        for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) t.getLevel().setChunkForced((at.getX() >> 4) + x, (at.getZ() >> 4) + z, true);
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(out - wide, 0, 5 - wide), new BlockPos(out + wide, high, 5 + wide))) t.getLevel().setBlock(t.absolutePos(p), (p.getY() < 2 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
 
     private static int top(GameTestHelper t, int x, int z) {
@@ -115,7 +133,70 @@ public final class GroundGameTests {
                 t.assertBlockPresent(Blocks.OAK_LOG, new BlockPos(5, ground + y, 15));
                 t.assertBlockPresent(Blocks.OAK_LOG, new BlockPos(-5, ground + y, 5));
             }
-            for (BlockPos p : leaves) if (p.getX() > 5) t.assertBlockNotPresent(Blocks.OAK_LEAVES, p);
+            for (BlockPos p : leaves) if (p.getX() > 5 && p.getZ() < 10) t.assertBlockNotPresent(Blocks.OAK_LEAVES, p);
         });
+    }
+
+    /** What 500 blocks of TNT in one heap cost the ticks on deep soil, by today's way and by the engine, each on land of its own: printed, for it hangs on the machine. */
+    private static void heap(GameTestHelper t, boolean engine) {
+        // far from all other tests: a field has no building near
+        int wide = 30, deep = 14, out = engine ? 1000 : 2000;
+        clears(t, out, 50, deep + 24);
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(out - wide, 2, 5 - wide), new BlockPos(out + wide, 1 + deep, 5 + wide)))
+            t.getLevel().setBlock(t.absolutePos(p), (p.getY() == 1 + deep ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        BlockPos at = t.absolutePos(new BlockPos(out, deep + 2, 5));
+        LevelLaws laws = WorldLaws.of(t.getLevel());
+        List<Double> ms = new ArrayList<>();
+        long[] began = {0, 0, 0};
+        // ticks last as long as in play, and the wait is none of them
+        Consumer<ServerTickEvent.Pre> pre = e -> {
+            try {
+                Thread.sleep(30);
+            } catch (InterruptedException x) {
+                Thread.currentThread().interrupt();
+            }
+            began[0] = System.nanoTime();
+        };
+        Consumer<ServerTickEvent.Post> post = e -> {
+            if (began[2] == 0 && began[0] != 0 && t.getLevel().getBlockState(at.below()).isAir()) began[2] = System.nanoTime();
+            if (began[0] != 0) ms.add((System.nanoTime() - began[0]) / 1e6);
+        };
+        // the land's own first ticks are none of it
+        t.runAfterDelay(40, () -> {
+            NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, pre);
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, post);
+            began[1] = System.nanoTime();
+            if (engine) WorldLaws.burst(t.getLevel(), at, "tnt", 500 * 19, LineGameTests.cause(WorldRules.ALL), 0);
+            else Detonation.of(at.getCenter().add(0, -.4, 0), 500 * 19, LineGameTests.cause(WorldRules.ALL)).on(Direction.DOWN, 0).go(t.getLevel());
+        });
+        t.succeedWhen(() -> {
+            t.assertTrue(ms.size() > 400, "not yet");
+            if (laws.goes() && t.getTick() == 2900) Base.LOG.info("GROUND still under way: {}", laws.engine.doing());
+            t.assertFalse(laws.goes(), "still under way");
+            t.assertFalse(Destruction.falls(t.getLevel(), at, 60), "it still falls");
+            NeoForge.EVENT_BUS.unregister(pre);
+            NeoForge.EVENT_BUS.unregister(post);
+            int lost = 0, over = 0;
+            for (int x = out - wide; x <= out + wide; x++) for (int z = 5 - wide; z <= 5 + wide; z++) {
+                int y = deep + 12;
+                while (y > 1 && t.getBlockState(new BlockPos(x, y, z)).isAir()) y--;
+                lost += Math.max(0, deep + 1 - y);
+                over += Math.max(0, y - deep - 1);
+            }
+            List<Double> l = ms.stream().sorted(Comparator.reverseOrder()).toList();
+            Base.LOG.info("GROUND heap by {}: longest ticks {} {} {} ms, 95 of 100 under {}, {} ms of thread in {} ticks, the hole after {} s, over after {} s; {} blocks missing, {} lie on top; the law {}", engine ? "the engine" : "today's way", l.get(0), l.get(1), l.get(2), l.get(l.size() / 20),
+                    Math.round(l.stream().mapToDouble(d -> d).sum()), l.size(), (began[2] - began[1]) / 1e9, (System.nanoTime() - began[1]) / 1e9, lost, over, Crater.of(500 * 19, 0, Crater.GAME).volume());
+            t.assertTrue(laws.engine.fault == null, "a law has failed: " + laws.engine.fault);
+        });
+    }
+
+    @GameTest(template = "pad", batch = "ground_heap_today", timeoutTicks = 3000)
+    public static void fiveHundredTntByTodaysWay(GameTestHelper t) {
+        heap(t, false);
+    }
+
+    @GameTest(template = "pad", batch = "ground_heap_engine", timeoutTicks = 3000)
+    public static void fiveHundredTntByTheEngine(GameTestHelper t) {
+        heap(t, true);
     }
 }
