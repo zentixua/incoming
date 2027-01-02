@@ -89,7 +89,7 @@ final class Rooms {
     private int i(int x, int y, int z) { return air.i(x, y, z); }
 
     double over(int i) { int r = of[i]; return r == 0 ? 0 : G1 * e[r] * one[r]; }
-    double says(int i) { int r = of[i]; return r == 0 ? 0 : Math.rint(G1 * e[r] * one[r]); }
+    void over(int n, int[] at, double[] to) { for (int q = 0; q < n; q++) { int i = at[q], r = i < 0 ? 0 : of[i]; to[q] = G1 * e[r] * one[r]; } }
     double has(int i) { int r = of[i]; return r == 0 ? 0 : e[r] * one[r] + E0; }
     void pays(int i, double j) { int r = of[i]; if (r > 0) e[r] -= j; else gone -= j; }
     void gives(int i, double j, double kg) { int r = of[i]; if (r > 0) { e[r] += j; mass[r] += kg; } else gone += j; }
@@ -104,44 +104,59 @@ final class Rooms {
     /** Openings of the rim. */
     private int rims;
     private int fresh;
-    private interface Block { void at(int i, int x, int y, int z); }
-    private void each(int c, Block b) {
-        int z = c % many[2], x = c / many[2] % many[0], y = c / many[2] / many[0];
-        for (int q = from[1][y]; q < from[1][y + 1]; q++) for (int p = from[0][x]; p < from[0][x + 1]; p++) for (int o = from[2][z]; o < from[2][z + 1]; o++) b.at(i(p, q, o), p, q, o);
+    /** The blocks of the large cells that are made anew: number and place, one after the other. */
+    private int[] hot = new int[256], hx = hot, hy = hot, hz = hot;
+    private int lit;
+    private void lights() {
+        lit = 0;
+        for (int c = dirty.nextSetBit(0); c >= 0; c = dirty.nextSetBit(c + 1)) {
+            int z = c % many[2], x = c / many[2] % many[0], y = c / many[2] / many[0];
+            int room = lit + (from[1][y + 1] - from[1][y]) * (from[0][x + 1] - from[0][x]) * (from[2][z + 1] - from[2][z]);
+            if (room > hot.length) { int m = Math.max(room, 2 * hot.length); hot = Arrays.copyOf(hot, m); hx = Arrays.copyOf(hx, m); hy = Arrays.copyOf(hy, m); hz = Arrays.copyOf(hz, m); }
+            if (hx == hot) { hx = new int[hot.length]; hy = new int[hot.length]; hz = new int[hot.length]; }
+            for (int q = from[1][y]; q < from[1][y + 1]; q++) for (int p = from[0][x]; p < from[0][x + 1]; p++) for (int o = from[2][z]; o < from[2][z + 1]; o++) { hot[lit] = i(p, q, o); hx[lit] = p; hy[lit] = q; hz[lit++] = o; }
+        }
     }
 
     /** The large cells in which a block went: what their rooms have goes back to the blocks, and from the blocks to what the rooms are now. What moves between blocks of one room is heat. */
     private void makes() {
         float[] is = air.air();
         float[][] open = air.open();
-        int[] hot = dirty.stream().toArray();
+        lights();
         // the openings round them go: their motion is heat of the rooms beside them until they are made again
-        for (int c : hot) each(c, (i, x, y, z) -> { for (int k = 0; k < 3; k++) { ends(k, i); ends(k, i - by[k]); } });
-        for (int c : hot) each(c, (i, x, y, z) -> {
-            int r = of[i];
-            if (r == 0) return;
+        if (links > 0) for (int h = 0; h < lit; h++) for (int k = 0; k < 3; k++) { ends(k, hot[h]); ends(k, hot[h] - by[k]); }
+        for (int h = 0; h < lit; h++) {
+            int i = hot[h], r = of[i];
+            if (r == 0) continue;
             ce[i] = (float) (e[r] * one[r]); cm[i] = (float) (mass[r] * one[r]); cs[i] = (float) (sum[r] * one[r]);
             // within a room the air goes as it goes through the room
             for (int k = 0; k < 3; k++) if (of[i + by[k]] == r) v[k][i] = (float) (flow[k][r] / across[k][r]);
-        });
-        for (int c : hot) each(c, (i, x, y, z) -> { int r = of[i]; if (r > 0 && vol[r] > 0) { vol[r] = one[r] = e[r] = mass[r] = sum[r] = 0; for (int k = 0; k < 3; k++) flow[k][r] = 0; if (spareRooms == emptyRoom.length) emptyRoom = Arrays.copyOf(emptyRoom, 2 * spareRooms); emptyRoom[spareRooms++] = r; } root[i] = i; of[i] = 0; });
-        for (int c : hot) { int z = c % many[2], x = c / many[2] % many[0], y = c / many[2] / many[0]; parts(from[0][x], from[1][y], from[2][z], from[0][x + 1], from[1][y + 1], from[2][z + 1], is, open); }
-        for (int c : hot) {
-            each(c, (i, x, y, z) -> {
-                if (is[i] == 0) return;
-                int q = find(i), r;
-                if (q == i) { if (spareRooms > 0) r = emptyRoom[--spareRooms]; else { r = rooms++; if (rooms > vol.length) room(2 * rooms); } for (int k = 0; k < 3; k++) { mid[k][r] = 0; across[k][r] = 0; } } else r = of[q];
-                of[i] = r;
-                vol[r]++; e[r] += ce[i]; mass[r] += cm[i]; sum[r] += cs[i];
-                mid[0][r] += x + .5; mid[1][r] += y + .5; mid[2][r] += z + .5;
-            });
-            // as wide across a way as it has blocks for each layer it has along it
-            for (int k = 0; k < 3; k++) { int w = k; each(c, (i, x, y, z) -> { int r = of[i]; if (r == 0) return; int h = (w == 0 ? x : w == 1 ? y : z) - from[w][in[w][w == 0 ? x : w == 1 ? y : z]]; across[w][r] = (double) ((long) across[w][r] | 1L << h); }); }
-            each(c, (i, x, y, z) -> { int r = of[i]; if (r > 0 && one[r] == 0) { one[r] = 1 / vol[r]; for (int k = 0; k < 3; k++) { mid[k][r] *= one[r]; across[k][r] = vol[r] / Long.bitCount((long) across[k][r]); } } });
         }
+        for (int h = 0; h < lit; h++) {
+            int i = hot[h], r = of[i];
+            if (r > 0 && vol[r] > 0) { vol[r] = one[r] = e[r] = mass[r] = sum[r] = 0; for (int k = 0; k < 3; k++) flow[k][r] = 0; if (spareRooms == emptyRoom.length) emptyRoom = Arrays.copyOf(emptyRoom, 2 * spareRooms); emptyRoom[spareRooms++] = r; }
+            root[i] = i; of[i] = 0;
+        }
+        for (int c = dirty.nextSetBit(0); c >= 0; c = dirty.nextSetBit(c + 1)) { int z = c % many[2], x = c / many[2] % many[0], y = c / many[2] / many[0]; parts(from[0][x], from[1][y], from[2][z], from[0][x + 1], from[1][y + 1], from[2][z + 1], is, open); }
+        for (int h = 0; h < lit; h++) {
+            int i = hot[h], x = hx[h], y = hy[h], z = hz[h], q, r;
+            if (is[i] == 0) continue;
+            q = find(i);
+            if (q == i) { if (spareRooms > 0) r = emptyRoom[--spareRooms]; else { r = rooms++; if (rooms > vol.length) room(2 * rooms); } for (int k = 0; k < 3; k++) { mid[k][r] = 0; across[k][r] = 0; } } else r = of[q];
+            of[i] = r;
+            vol[r]++; e[r] += ce[i]; mass[r] += cm[i]; sum[r] += cs[i];
+            mid[0][r] += x + .5; mid[1][r] += y + .5; mid[2][r] += z + .5;
+            // as wide across a way as it has blocks for each layer it has along it
+            across[0][r] = (double) ((long) across[0][r] | 1L << x - from[0][in[0][x]]); across[1][r] = (double) ((long) across[1][r] | 1L << y - from[1][in[1][y]]); across[2][r] = (double) ((long) across[2][r] | 1L << z - from[2][in[2][z]]);
+        }
+        for (int h = 0; h < lit; h++) { int r = of[hot[h]]; if (r > 0 && one[r] == 0) { one[r] = 1 / vol[r]; for (int k = 0; k < 3; k++) { mid[k][r] *= one[r]; across[k][r] = vol[r] / Long.bitCount((long) across[k][r]); } } }
         fresh = 0;
-        for (int c : hot) each(c, (i, x, y, z) -> { if (of[i] == 0) return; for (int k = 0; k < 3; k++) { begins(k, i, x, y, z); begins(k, i - by[k], x - (k == 0 ? 1 : 0), y - (k == 1 ? 1 : 0), z - (k == 2 ? 1 : 0)); } });
-        for (int q = 0; q < fresh; q++) shapes(had[q]);
+        for (int h = 0; h < lit; h++) {
+            int i = hot[h], x = hx[h], y = hy[h], z = hz[h];
+            if (of[i] == 0) continue;
+            begins(0, i, x, y, z); begins(0, i - by[0], x - 1, y, z); begins(1, i, x, y, z); begins(1, i - by[1], x, y - 1, z); begins(2, i, x, y, z); begins(2, i - by[2], x, y, z - 1);
+        }
+        for (int q = 0; q < fresh; q++) { int l = had[q]; table[(la[l] * 31 + lb[l]) * 7 + lk[l] & 1023] = 0; shapes(l); }
         rims = 0;
         for (int l = 0; l < links; l++) if (face[l] > 0 && (la[l] == 0 || lb[l] == 0)) { if (rims == rimmed.length) rimmed = Arrays.copyOf(rimmed, 2 * rims); rimmed[rims++] = l; }
         dirty.clear();
@@ -162,22 +177,21 @@ final class Rooms {
         if (spareLinks == emptyLink.length) emptyLink = Arrays.copyOf(emptyLink, 2 * spareLinks);
         emptyLink[spareLinks++] = l;
     }
-    /** Of what was made just now, the opening between two rooms that way: few, so they are looked through by a table of their last finds. */
+    /** Of what was made just now, the opening between two rooms that way: by lists under what the two come to together. */
     private final int[] table = new int[1024];
+    private int[] chain = new int[1024];
     private void begins(int k, int i, int x, int y, int z) {
         int a = of[i], b = of[i + by[k]];
-        if (air.open()[k][i] == 0 || a == b || at[k][i] >= 0) return;
+        if (a == b || at[k][i] >= 0 || air.open()[k][i] == 0) return;
         int h = (a * 31 + b) * 7 + k & 1023, l = table[h] - 1;
-        if (l < 0 || !(face[l] > 0 && la[l] == a && lb[l] == b && lk[l] == k)) {
-            l = -1;
-            for (int q = fresh - 1; q >= 0; q--) { int w = had[q]; if (la[w] == a && lb[w] == b && lk[w] == k) { l = w; break; } }
-            if (l < 0) {
-                if (spareLinks > 0) l = emptyLink[--spareLinks]; else { l = links++; if (links > la.length) link(2 * links); }
-                la[l] = a; lb[l] = b; lk[l] = k; face[l] = fill[l] = u[l] = moved[l] = where[0][l] = where[1][l] = where[2][l] = 0;
-                if (fresh == had.length) had = Arrays.copyOf(had, 2 * fresh);
-                had[fresh++] = l;
-            }
-            table[h] = l + 1;
+        while (l >= 0 && !(la[l] == a && lb[l] == b && lk[l] == k)) l = chain[l] - 1;
+        if (l < 0) {
+            if (spareLinks > 0) l = emptyLink[--spareLinks]; else { l = links++; if (links > la.length) link(2 * links); }
+            if (chain.length < la.length) chain = Arrays.copyOf(chain, la.length);
+            la[l] = a; lb[l] = b; lk[l] = k; face[l] = fill[l] = u[l] = moved[l] = where[0][l] = where[1][l] = where[2][l] = 0;
+            if (fresh == had.length) had = Arrays.copyOf(had, 2 * fresh);
+            had[fresh++] = l;
+            chain[l] = table[h]; table[h] = l + 1;
         }
         at[k][i] = l;
         face[l]++; fill[l] += air.wide()[k][i]; u[l] += v[k][i]; moved[l] += answer[k][i];
@@ -212,6 +226,11 @@ final class Rooms {
     private void parts(int x0, int y0, int z0, int x1, int y1, int z1, float[] is, float[][] open) {
         int[] lo = {x0, y0, z0}, hi = {x1, y1, z1}, c = new int[3];
         int most = Math.max((x1 - x0) * (y1 - y0), Math.max((x1 - x0) * (z1 - z0), (y1 - y0) * (z1 - z0)));
+        // where nothing stands all is one room
+        boolean bare = true;
+        int first = i(x0, y0, z0);
+        for (int y = y0; y < y1 && bare; y++) for (int x = x0; x < x1 && bare; x++) for (int i = i(x, y, z0), end = i + z1 - z0; i < end; i++) bare &= is[i] > 0;
+        if (bare) { for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) for (int i = i(x, y, z0), end = i + z1 - z0; i < end; i++) root[i] = first; return; }
         if (most > stack.length) { stack = new int[most]; patch = new int[most]; }
         for (c[0] = x0; c[0] < x1; c[0]++) for (c[1] = y0; c[1] < y1; c[1]++) for (c[2] = z0; c[2] < z1; c[2]++) hole[i(c[0], c[1], c[2])] = 0;
         for (int k = 0; k < 3; k++) {

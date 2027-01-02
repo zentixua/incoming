@@ -134,10 +134,20 @@ public final class Air {
     void anew(Gas.Land l) {
         for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++) for (int z = 1; z < nz - 1; z++) airs(i(x, y, z), l.solid(x + x0, y + y0, z + z0) ? 0 : 1);
         for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) for (int z = 0; z < nz; z++) for (int k = 0; k < 3; k++) joins(k, x, y, z);
-        for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) for (int z = 0; z < nz; z++) for (int k = 0; k < 3; k++) draws(k, x, y, z);
+        // most of the air has no wall beside it, and no edge
+        for (float[][] w : wides) for (float[] l1 : w) Arrays.fill(l1, 1);
+        for (float[] w : wide) Arrays.fill(w, 1);
+        for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) for (int z = 0; z < nz; z++) if (!sky(x, y, z) && air[i(x, y, z)] == 0) for (int k = 0; k < 3; k++) edged(k, x, y, z);
         for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++) for (int z = 1; z < nz - 1; z++) leads(x, y, z);
     }
     private void airs(int i, float is) { airs[i >> bits][i & n - 1] = air[i] = is; }
+    /** The faces that way that have this block at an edge: beside it, and a block before it. */
+    private void edged(int k, int x, int y, int z) {
+        for (int o = 0; o < 3; o++) if (o != k) for (int d = -1; d <= 1; d += 2) for (int b = -1; b <= 0; b++) {
+            int a = x + (o == X ? d : 0) + (k == X ? b : 0), c = y + (o == Y ? d : 0) + (k == Y ? b : 0), e = z + (o == Z ? d : 0) + (k == Z ? b : 0);
+            if (a >= 0 && c >= 0 && e >= 0 && a < nx && c < ny && e < nz && open[k][i(a, c, e)] != 0) draws(k, a, c, e);
+        }
+    }
     private void draws(int k, int x, int y, int z) {
         int edges = 0;
         if (open[k][i(x, y, z)] != 0) for (int o = 0; o < 3; o++) if (o != k) for (int d = -1; d <= 1; d += 2) {
@@ -184,8 +194,12 @@ public final class Air {
         return joules * (1 - outSmoke / gave);
     }
     public double over(int i) { return i < 0 ? 0 : rooms != null ? rooms.over(i) : G1 * e[i >> bits][i & n - 1]; }
-    /** The same in whole Pa. */
-    double says(int i) { return i < 0 ? 0 : rooms != null ? rooms.says(i) : Math.rint(G1 * e[i >> bits][i & n - 1]); }
+    /** The same at many blocks at once. */
+    void over(int n, int[] at, double[] to) {
+        if (rooms != null) { rooms.over(n, at, to); return; }
+        int b = bits, c = this.n - 1;
+        for (int q = 0; q < n; q++) { int i = at[q]; to[q] = i < 0 ? 0 : G1 * e[i >> b][i & c]; }
+    }
     /** What the air has over the open air's, with its motion and what has gone out, J. */
     double energy() { double s = outEnergy; for (float[] v : gone) for (float o : v) s += o; if (rooms != null) return s + rooms.energy(); for (int y = 0; y < ny + 2; y++) for (int j = 0; j < flat; j++) s += airs[y][j] * e[y][j] + motion[y][j]; return s; }
 

@@ -46,6 +46,10 @@ public final class Blown {
     private double loud, passed;
     /** In the order of the list: till when the open has; from when and till when the front has. */
     private final double[] till, from, to;
+    /** And where in the air it looks; of the open: where in the worked ball, what share of it, how much weaker and later past the ball; and the faces within the ball and past it, by their places in the list. */
+    private final int[] looksAt, place, near, past;
+    private final double[] share, fade, late;
+    private int nears, fars;
     /** When a face has nothing more to get from the front, and nothing more to take off for the open. */
     private final double[] ends, quiet;
     private final boolean[] gives;
@@ -101,7 +105,7 @@ public final class Blown {
         front.field((x, y, z, r) -> { if (s.at(x + c[0], y + c[1], z + c[2]) >= 0) byFront++; });
         peak = new double[6 * n]; lasts = new double[6 * n]; comes = new double[6 * n];
         part = new double[6 * n]; fades = new double[6 * n]; tardy = new double[6 * n]; struck = new double[6 * n]; hits = new double[6 * n];
-        had = new double[6 * n]; most = new double[6 * n]; owed = new double[6 * n]; asked = new double[6 * n]; net = new double[6 * n]; got = new double[6 * n]; top = new double[6 * n]; next = new double[6 * n]; far = new double[6 * n]; till = new double[6 * n]; from = new double[6 * n]; to = new double[6 * n]; bore = new double[6 * n]; under = new double[6 * n]; pace = new double[n]; gap = new double[n];
+        had = new double[6 * n]; most = new double[6 * n]; owed = new double[6 * n]; asked = new double[6 * n]; net = new double[6 * n]; got = new double[6 * n]; top = new double[6 * n]; next = new double[6 * n]; far = new double[6 * n]; looksAt = new int[6 * n]; place = new int[6 * n]; near = new int[6 * n]; past = new int[6 * n]; share = new double[6 * n]; fade = new double[6 * n]; late = new double[6 * n]; till = new double[6 * n]; from = new double[6 * n]; to = new double[6 * n]; bore = new double[6 * n]; under = new double[6 * n]; pace = new double[n]; gap = new double[n];
         node = new int[6 * n]; open = new int[6 * n]; list = new int[6 * n]; went = new int[n]; flew = new int[n];
         gives = new boolean[n];
         ends = new double[6 * n]; quiet = new double[6 * n];
@@ -190,15 +194,11 @@ public final class Blown {
     /** What presses on each face that looks into air, Pa, in the order of the list. @return the most of it. */
     private double presses(double h) {
         double mid = now + h / 2;
-        if (air == null || rests) Arrays.fill(press, 0, looks, 0); else for (int q = 0; q < looks; q++) press[q] = air.over(node[list[q]]);
+        if (air == null || rests) Arrays.fill(press, 0, looks, 0); else air.over(looks, looksAt, press);
         if (now < loud) {
-            float[] free = bare == null ? null : bare.at(step);
-            for (int q = 0; q < looks; q++) {
-                // what the open would have brought is over at some moment, and is not asked for after it
-                if (now >= till[q]) continue;
-                int o = list[q];
-                press[q] -= part[o] * (fades[o] == 0 ? free[open[o]] : fades[o] * then(o, now - tardy[o]));
-            }
+            // what the open would have brought is over at some moment, and is not asked for after it
+            if (now < bare.over()) { float[] free = bare.at(step); for (int k = 0; k < nears; k++) { int q = near[k]; press[q] -= share[q] * free[place[q]]; } }
+            for (int k = 0; k < fars; k++) { int q = past[k]; if (now < till[q]) press[q] -= share[q] * (fade[q] * then(q, now - late[q])); }
         }
         wholes(looks, press);
         if (mid < passed) for (int q = 0; q < looks; q++) {
@@ -215,16 +215,16 @@ public final class Blown {
     }
     private static void wholes(int n, double[] p) { for (int q = 0; q < n; q++) p[q] = Math.rint(p[q]); }
     /** What the open has at a face past the worked ball at a moment, between the two steps beside it; the step is found from where it was, for time only goes on. */
-    private double then(int o, double when) {
+    private double then(int q, double when) {
         if (when < 0) return 0;
         double[] moment = bare.moment;
-        int k = reached[o], last = moment.length - 1;
+        int o = list[q], k = reached[o], last = moment.length - 1;
         while (k < last && moment[k + 1] <= when) k++;
         reached[o] = k;
         float[] was = bare.kept[k];
-        if (k == last) return when == moment[last] ? was[open[o]] : 0;
+        if (k == last) return when == moment[last] ? was[place[q]] : 0;
         double t = (when - moment[k]) / (moment[k + 1] - moment[k]);
-        return was[open[o]] * (1 - t) + bare.kept[k + 1][open[o]] * t;
+        return was[place[q]] * (1 - t) + bare.kept[k + 1][place[q]] * t;
     }
     /** What each wall makes of it. Equal pushes on both sides hold each other, and what sucks behind a wall helps what presses before it. @return how many blocks went, in {@link #went}. */
     private int bears(double h) {
@@ -468,14 +468,16 @@ public final class Blown {
     private void tells() { for (int q = 0; q < looks; q++) { int o = list[q]; had[o] = got[q]; most[o] = top[q]; asked[o] = next[q]; } }
     private void lists() {
         tells();
-        looks = walls = 0;
+        looks = walls = nears = fars = 0;
         for (int i = 0, o = 0; i < s.n; i++) {
             int from = looks;
             for (int k = 0; k < 6; k++, o++) if (node[o] != -2) { list[looks] = o; mate[looks] = (k & 1) == 1 && node[o - 1] != -2 ? looks - 1 : -1; if (mate[looks] >= 0) mate[looks - 1] = looks; looks++; }
             if (looks > from) wall[walls++] = from;
         }
         wall[walls] = looks;
-        for (int q = 0; q < looks; q++) { int o = list[q]; if (mate[q] < 0) mate[q] = looks; got[q] = had[o]; top[q] = most[o]; next[q] = asked[o]; till[q] = quiet[o]; from[q] = comes[o]; to[q] = ends[o]; }
+        for (int q = 0; q < looks; q++) { int o = list[q]; if (mate[q] < 0) mate[q] = looks; got[q] = had[o]; top[q] = most[o]; next[q] = asked[o]; till[q] = quiet[o]; looksAt[q] = node[o];
+            if (quiet[o] > 0) { place[q] = open[o]; share[q] = part[o]; fade[q] = fades[o]; late[q] = tardy[o]; if (fades[o] == 0) near[nears++] = q; else past[fars++] = q; }
+            from[q] = comes[o]; to[q] = ends[o]; }
     }
     private void faces(int[] node, Air air) { for (int i = 0; i < s.n; i++) for (int k = 0; k < 6; k++) { int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2]; node[6 * i + k] = broken[i] || s.ground[i] || solid(x, y, z) ? -2 : air == null ? -1 : air.at(x, y, z); } }
 /** When the front comes to a distance: the way walked once, by tenths of a metre, and asked for every face. */
