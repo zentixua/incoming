@@ -26,10 +26,10 @@ final class Deeds implements AutoCloseable {
     /** What of our causes has no word in the language is data of ours. */
     static final String GLASS = Base.ID + ":glass", RUBBLE = Base.ID + ":rubble";
 
-    /** @param spoken as the mod has it, and {@code said} what it was given with; null: it was not given in the language */
-    private record Of(Cause cause, @Nullable ua.zentix.laws.v1.Cause spoken, byte @Nullable [] said) {
+    /** @param spoken as the mod has it, and {@code said} what it was given with */
+    private record Of(Cause cause, ua.zentix.laws.v1.Cause spoken, byte[] said) {
         boolean waits(long tick) {
-            return said != null && Voice.waits(said, tick);
+            return said.length > 0 && Voice.waits(said, tick);
         }
     }
 
@@ -51,18 +51,23 @@ final class Deeds implements AutoCloseable {
         lines = found.size();
         for (CompoundTag tag : found)
             Cause.CODEC.parse(NbtOps.INSTANCE, tag.get("cause")).resultOrPartial().ifPresent(c -> {
-                byte[] said = tag.contains("said") ? tag.getByteArray("said") : null;
-                of.put(tag.getLong("deed"), new Of(c, said == null ? null : Voice.cause(said), said));
+                byte[] said = tag.getByteArray("said");
+                ua.zentix.laws.v1.Cause by = words(said);
+                // another version may have said it in a way this one cannot read, or not at all: whose it is stands beside it, and its words alone are gone
+                of.put(tag.getLong("deed"), new Of(c, by != null ? by : spoken(c), by != null ? said : NONE));
             });
     }
 
-    /** One number for all that a cause does: for what is given past the language. The number comes from the event's id, so the same event has the same chance each time. */
-    synchronized long of(Cause cause) {
-        long v = (cause.event().getMostSignificantBits() ^ Long.rotateLeft(cause.event().getLeastSignificantBits(), 32)) * 0x9E3779B97F4A7C15L;
-        // nought is nobody's
-        long n = (v ^ v >>> 31) == 0 ? 1 : v ^ v >>> 31;
-        if (!of.containsKey(n)) put(n, new Of(cause, null, null));
-        return n;
+    private static final byte[] NONE = {};
+
+    private static ua.zentix.laws.v1.@Nullable Cause words(byte[] said) {
+        if (said.length == 0) return null;
+        try {
+            return Voice.cause(said);
+        } catch (java.io.UncheckedIOException e) {
+            Base.LOG.warn("What a deed was given with cannot be read: {}", e.toString());
+            return null;
+        }
     }
 
     /** @return false: that number is another's */
@@ -105,13 +110,13 @@ final class Deeds implements AutoCloseable {
 
     synchronized ua.zentix.laws.v1.Cause spoken(long deed) {
         Of o = of.get(deed);
-        return o == null ? ua.zentix.laws.v1.Cause.of("world", new UUID(0, deed), null) : o.spoken != null ? o.spoken : spoken(o.cause);
+        return o == null ? ua.zentix.laws.v1.Cause.of("world", new UUID(0, deed), null) : o.spoken;
     }
 
     /** All that was said of deeds that may still go on. */
     synchronized List<byte[]> said() {
         List<byte[]> l = new ArrayList<>();
-        for (Of o : of.values()) if (o.said != null) l.add(o.said);
+        for (Of o : of.values()) if (o.said.length > 0) l.add(o.said);
         return l;
     }
 
@@ -156,7 +161,7 @@ final class Deeds implements AutoCloseable {
         CompoundTag tag = new CompoundTag();
         tag.putLong("deed", n);
         tag.put("cause", Cause.CODEC.encodeStart(NbtOps.INSTANCE, o.cause).getOrThrow());
-        if (o.said != null) tag.putByteArray("said", o.said);
+        tag.putByteArray("said", o.said);
         return tag;
     }
 

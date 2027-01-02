@@ -33,6 +33,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
@@ -61,6 +62,7 @@ import ua.zentix.base.api.Unopened;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.destruction.api.Flown;
 import ua.zentix.destruction.api.Gust;
+import ua.zentix.destruction.api.Support;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Fall;
@@ -224,7 +226,7 @@ public final class Wreck {
         shot = new Seen(level, centre, SEEN, writer, halted);
         if (Physics.ready()) {
             run = new Collapse(shot, centre.getX(), centre.getY(), centre.getZ(), REACH, PIECES, id * 31L + centre.asLong());
-            run.falls = owner == null && cause.may().falls();
+            run.falls = falls();
             run.guests = owner != null;
             if (WHY) run.why = s -> DestructionMod.LOG.info("Fall {} at {}, {} s: {}", id, centre.toShortString(), String.format(Locale.ROOT, "%.2f", run.time), s);
             track = new Track(run, b -> Block.getId(look(b)));
@@ -234,6 +236,11 @@ public final class Wreck {
         }
         shown = Running.start(level, FallPackets.FALL, cause, Vec3.atCenterOf(centre), TOLD, new FallPackets.Whole(centre, track == null ? NOTHING : track.whole()));
         if (track != null) shown.newcomers(this::whole);
+    }
+
+    /** Whether the law of support here says what comes down after what its events take. */
+    private boolean falls() {
+        return owner == null && cause.may().falls() && Support.of(level) == null;
     }
 
     /** Everything in the air as the players who follow the fall have it; null while the laws are at work on it: the tick does not wait for them. */
@@ -297,6 +304,52 @@ public final class Wreck {
                 else falls.add(n);
             }
             if (!falls.isEmpty()) run.falls(falls.toIntArray());
+        });
+    }
+
+    /** A part of something of the {@link #owner}'s that moved. */
+    void fly(Flown.Part part) {
+        idle = 0;
+        told = ticks;
+        old = stays = true;
+        // the cells it would have left had it stood straight there: numbers near those of the world
+        BlockPos at = BlockPos.containing(part.at()), by = at.subtract(part.own());
+        if (run == null) {
+            for (Flown.Of b : part.blocks()) owner.bits(b.key(), b.own().offset(by));
+            return;
+        }
+        Vec3 off = part.at().subtract(Vec3.atCenterOf(at));
+        Flying.Way way = new Flying.Way(0, at.getX(), at.getY(), at.getZ(), (float) off.x, (float) off.y, (float) off.z, part.turn(), part.speed().toVector3f(), part.spin().toVector3f());
+        orders.add(() -> {
+            int n = part.blocks().size();
+            int[] b = new int[n], x = new int[n], y = new int[n], z = new int[n];
+            for (int i = 0; i < n; i++) {
+                Flown.Of o = part.blocks().get(i);
+                BlockPos p = o.own().offset(by);
+                x[i] = p.getX();
+                y[i] = p.getY();
+                z[i] = p.getZ();
+                var from = way.centre(x[i], y[i], z[i], at.getX(), at.getY(), at.getZ());
+                b[i] = run.guest(at.getX() + Mth.floor(from.x), at.getY() + Mth.floor(from.y), at.getZ() + Mth.floor(from.z), Materials.of(o.is()));
+                look(b[i], o.is());
+                keys.put(b[i], o.key());
+            }
+            run.fly(way, b, x, y, z, false);
+        });
+    }
+
+    /** Blocks of the {@link #owner} that are in bits: they only show. */
+    void breaks(List<Flown.Bits> all) {
+        idle = 0;
+        told = ticks;
+        old = stays = true;
+        if (run == null) return;
+        orders.add(() -> {
+            for (Flown.Bits b : all) {
+                int n = run.guest(b.from().getX(), b.from().getY(), b.from().getZ(), Materials.of(b.is()));
+                look(n, b.is());
+                run.breaks(n, (float) b.speed().x, (float) b.speed().y, (float) b.speed().z, b.crushed());
+            }
         });
     }
 
@@ -692,7 +745,7 @@ public final class Wreck {
 
     private void look(Seen at, Removals r) {
         took = r;
-        found = cause.may().falls() ? Fall.after(at, r, REACH) : null;
+        found = falls() ? Fall.after(at, r, REACH) : null;
     }
 
     private void look(int block, BlockState s) {
@@ -756,7 +809,11 @@ public final class Wreck {
             look(r.block(), lies);
             owner.lies(keys.remove(r.block()), new BlockPos(r.x(), r.y(), r.z()), lies);
         }
-        for (Collapse.Crumb c : run.crumbs) owner.bits(keys.remove(c.block()), BlockPos.containing(run.x0 + c.x(), run.y0 + c.y(), run.z0 + c.z()));
+        for (Collapse.Crumb c : run.crumbs) {
+            Object key = keys.remove(c.block());
+            // none: he knew it was in bits
+            if (key != null) owner.bits(key, BlockPos.containing(run.x0 + c.x(), run.y0 + c.y(), run.z0 + c.z()));
+        }
     }
 
     private void lies(int block, int x, int y, int z, BlockState was, BlockState lies) {
@@ -848,6 +905,7 @@ public final class Wreck {
         long t = System.nanoTime();
         var portion = new BlockWriter.Portion();
         List<Change> in = new ArrayList<>();
+        List<BlockPos> done = new ArrayList<>();
         IntOpenHashSet blocks = new IntOpenHashSet();
         LongOpenHashSet cells = new LongOpenHashSet();
         // changes follow each other: the chunks round a block are asked for once and not for each of its neighbours
@@ -878,8 +936,14 @@ public final class Wreck {
                     continue;
                 }
                 var held = BlockWriter.held(level, p);
-                if (there.hasBlockEntity()) spill(there, p);
-                portion.add(p, there, there.getFluidState().createLegacyBlock(), held);
+                BlockState then = there.getFluidState().createLegacyBlock();
+                // a part of a machine gives the whole of it, so the other parts are gone before they are looked at
+                if (there.hasBlockEntity()) {
+                    falls.whole(this, () -> {
+                        spill(there, p);
+                        done.addAll(writer.leaves(p, there, then, held));
+                    });
+                } else portion.add(p, there, then, held);
             } else if (ready && there.canBeReplaced() && lifted(p, c.is)) portion.add(p, there, c.is);
             else {
                 refused(c);
@@ -889,13 +953,14 @@ public final class Wreck {
             blocks.add(c.block);
             cells.add(c.at);
         }
-        if (portion.size() > 0) {
-            List<BlockPos> done = new ArrayList<>();
-            falls.gather(this, () -> done.addAll(writer.set(portion)));
+        if (!in.isEmpty()) {
+            if (portion.size() > 0) falls.gather(this, () -> done.addAll(writer.set(portion)));
             moved += done.size();
             edge.addAll(done);
             LongOpenHashSet went = new LongOpenHashSet();
             for (BlockPos p : done) went.add(p.asLong());
+            Support by = owner == null ? Support.of(level) : null;
+            if (by != null) by.took(level, in.stream().filter(c -> c.kind == Kind.LEAVES && went.contains(c.at)).map(c -> BlockPos.of(c.at)).toList(), cause);
             for (Change c : in) if (went.contains(c.at)) {
                 landed(c.block);
                 if (c.kind == Kind.LIES || Materials.of(c.is).form() != Stuff.Form.CROWN) {
@@ -1263,7 +1328,7 @@ public final class Wreck {
         });
         known = run.count;
         ways = null;
-        if (!cause.may().falls()) return;
+        if (!falls()) return;
         // it may go down again before it has moved anything
         int[] at = new int[places.size() * 3];
         Stuff[] was = new Stuff[places.size()];

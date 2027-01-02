@@ -7,6 +7,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -398,6 +399,73 @@ public final class BaseGameTests {
         }
     }
 
+    private static @org.jetbrains.annotations.Nullable List<String> heard;
+    private static BlockPos hears = BlockPos.ZERO;
+    private static boolean listens;
+
+    /** A block that changes its own place as it comes (a sponge drinks) is told of as it happened: both changes, the last one last. */
+    @GameTest(template = "pad", batch = "changesaretoldinorder")
+    public static void changesAreToldInTheOrderTheyHappen(GameTestHelper t) {
+        if (!listens) Became.listen((l, at, was, is) -> {
+            if (heard != null && at.equals(hears)) heard.add(was.getBlock() + ">" + is.getBlock());
+        });
+        listens = true;
+        ServerLevel level = t.getLevel();
+        hears = t.absolutePos(new BlockPos(3, 2, 3));
+        level.setBlockAndUpdate(hears.east(), Blocks.WATER.defaultBlockState());
+        heard = new ArrayList<>();
+        level.setBlockAndUpdate(hears, Blocks.SPONGE.defaultBlockState());
+        List<String> told = heard;
+        heard = null;
+        t.assertTrue(told.equals(List.of(Blocks.AIR + ">" + Blocks.SPONGE, Blocks.SPONGE + ">" + Blocks.WET_SPONGE)), "told: " + told);
+        t.succeed();
+    }
+
+    /** What loses its hold in one change lies together, as the drops of an explosion do, but not with what fell far from it; nothing is lost and nothing doubled. */
+    @GameTest(template = "pad", batch = "whatlosesitsholdliestogether", timeoutTicks = 2400)
+    public static void whatLosesItsHoldLiesTogether(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        ChunkPos far = new ChunkPos(t.absolutePos(BlockPos.ZERO)), at = new ChunkPos(far.x + 700, far.z);
+        Own.hold(t, at.x - 1, at.z - 1, at.x + 2, at.z + 1);
+        List<ItemEntity> came = new ArrayList<>();
+        // what comes into the world: one that lies with another does not
+        java.util.function.Consumer<EntityJoinLevelEvent> joins = e -> {
+            if (e.getLevel() == level && e.getEntity() instanceof ItemEntity i && i.chunkPosition().getChessboardDistance(at) <= 1) came.add(i);
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, EntityJoinLevelEvent.class, joins);
+        Own.after(t, () -> NeoForge.EVENT_BUS.unregister(joins));
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(level.isPositionEntityTicking(at.getBlockAt(4, 200, 8)) && level.isPositionEntityTicking(at.getBlockAt(20, 200, 8)), "the place is loading")).thenExecute(() -> {
+            var portion = new BlockWriter.Portion();
+            BlockState plank = Blocks.OAK_PLANKS.defaultBlockState(), air = Blocks.AIR.defaultBlockState();
+            List<BlockPos> row = new ArrayList<>();
+            for (int i = 0; i < 4; i++) row.add(at.getBlockAt(4 + i, 200, 8));
+            BlockPos away = at.getBlockAt(4, 200, 8).east(16);
+            row.add(away);
+            for (BlockPos p : row) {
+                level.setBlockAndUpdate(p, plank);
+                level.setBlockAndUpdate(p.above(), Blocks.TORCH.defaultBlockState());
+                portion.add(p, plank, air);
+            }
+            BlockPos wall = row.getFirst().south(4);
+            level.setBlockAndUpdate(wall, plank);
+            for (Direction d : List.of(Direction.NORTH, Direction.SOUTH, Direction.EAST)) level.addFreshEntity(new net.minecraft.world.entity.decoration.ItemFrame(level, wall.relative(d), d));
+            portion.add(wall, plank, air);
+            var writer = BlockWriter.of(level, cause());
+            List<BlockPos> went = writer.set(portion);
+            t.assertTrue(went.size() == row.size() + 1, "gone: " + went);
+            writer.wake(went);
+        }).thenIdle(2).thenExecute(() -> {
+            // frames are looked at as the tick ends
+            t.assertTrue(heaps(came, Items.TORCH).equals(List.of(1, 4)), "torches lie in " + heaps(came, Items.TORCH) + ", not four together and the far one alone");
+            t.assertTrue(heaps(came, Items.ITEM_FRAME).equals(List.of(3)), "three frames of one wall came down in " + heaps(came, Items.ITEM_FRAME));
+            came.forEach(ItemEntity::discard);
+        }).thenSucceed();
+    }
+
+    private static List<Integer> heaps(List<ItemEntity> of, net.minecraft.world.item.Item thing) {
+        return of.stream().filter(i -> i.getItem().is(thing)).map(i -> i.getItem().getCount()).sorted().toList();
+    }
+
     /** A claim made between two ticks is seen by an event that goes on. */
     @GameTest(template = "pad", batch = "aclaiminflight")
     public static void aClaimMadeMeanwhileHolds(GameTestHelper t) {
@@ -535,12 +603,11 @@ public final class BaseGameTests {
         List<String> heard = new ArrayList<>(), late = new ArrayList<>();
         Vec3 at = Own.listener(t, "hears", heard).position();
         Vents gas = Vents.open(level, cause(), at, 50);
-        Reservoir cave = new Reservoir(at, new Vec3(-1, 0, 0), 5800, 9, 3, 500, 75);
         boolean[] told = new boolean[1];
         for (int i = 1; i <= 160; i++) {
             int tick = i;
             t.runAfterDelay(i, () -> {
-                if (tick > 2) gas.now(1, cave.on(.05));
+                if (tick > 2) gas.now(1, breath(at, tick / 20.));
                 if (tick == 20) Own.listener(t, "late", late);
                 if (tick == 32) told[0] = !late.isEmpty() && late.getFirst().startsWith("+");
             });
@@ -555,6 +622,12 @@ public final class BaseGameTests {
             t.assertTrue(told[0] && late.size() < heard.size(), "who came late: " + late.size() + " of " + heard.size());
             t.succeed();
         });
+    }
+
+    /** A cave of 5800 m³ with a mouth of 9: 3 t a second that are out in two seconds, then back in, slower. */
+    private static Vent breath(Vec3 at, double s) {
+        double kg = s < 2 ? 3000 * Math.cos(s * Math.PI / 4) : -400 * (1 - Math.exp(2 * (2 - s))) * Math.exp(.5 * (2 - s));
+        return new Vent(at, new Vec3(-1, 0, 0), 9, 3, kg, Math.abs(kg) / (kg > 0 ? 1.5 : 7.7), kg > 0 ? 1200 : 288);
     }
 
     @GameTest(template = "pad")

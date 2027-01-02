@@ -7,6 +7,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.warhead.Warheads;
 
@@ -34,6 +35,11 @@ public final class BlastLog {
             BLASTS.add(new Blast(e.getLevel(), e.getExplosion().center(), charge, e.getLevel().getGameTime(),
                     source == null ? null : source.getType()));
         }
+    }
+
+    /** A dev client's world that is left goes from memory whole. */
+    static void onUnload(LevelEvent.Unload e) {
+        synchronized (BLASTS) { BLASTS.removeIf(b -> b.level() == e.getLevel()); }
     }
 
     /** Since the beginning of the test, has there been a charge explosion no further than {@code radius} from {@code at} in the world of the test. */

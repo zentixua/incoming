@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.SplittableRandom;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -66,6 +68,60 @@ class CollapseTest {
                 w.lies.size(), w.bits, w.most, all, c.nsFrame / 1e6, c.nsPhysics / 1e6, c.nsPieces / 1e6, worst / 1e6);
         assertFalse(c.active(), "still running after a minute");
         return w;
+    }
+
+    /** Five storeys come down whole on what stands: their dust rises where they meet it, and none from the walls above. */
+    @Test
+    void aWholeHouseGivesItsDustWhereItLands() {
+        Assumptions.assumeTrue(Physics.ready());
+        Town ground = new Town();
+        Collapse c = new Collapse(ground, 0, 0, 0, 48, 3000, 1);
+        c.guests = true;
+        IntArrayList house = new IntArrayList();
+        for (int x = 0; x < 9; x++) for (int y = 3; y < 23; y++) for (int z = 0; z < 9; z++)
+            if (x == 0 || z == 0 || x == 8 || z == 8 || y % 4 == 2) house.add(c.guest(x, y, z, Stuffs.BRICK));
+        c.falls(house.toIntArray());
+        int first = 0;
+        float high = 0;
+        for (int k = 0; k < 90 && first == 0; k++) {
+            c.step();
+            for (Collapse.Blow b : c.blows) {
+                first++;
+                high = Math.max(high, b.y());
+            }
+            c.taken();
+        }
+        assertTrue(first > 0, "it never landed");
+        // what breaks at its foot goes to bits a few blocks up
+        assertTrue(high < 4, "dust " + high + " m up, of a house of 20");
+        c.free();
+    }
+
+    /** The same house comes down on rubble that is still in the air itself. */
+    @Test
+    void aWholeHouseOnFallingRubbleGivesItsDustBelowToo() {
+        Assumptions.assumeTrue(Physics.ready());
+        Collapse c = new Collapse(new Town(), 0, 0, 0, 48, 3000, 1);
+        c.guests = true;
+        // thrown up against it: single blocks, each a piece
+        for (int x = 0; x < 9; x++) for (int y = 27; y < 32; y++) for (int z = 0; z < 9; z++) c.fly(c.guest(x, y, z, Stuffs.MASONRY), 0, 19, 0);
+        IntArrayList house = new IntArrayList();
+        for (int x = 0; x < 9; x++) for (int y = 34; y < 54; y++) for (int z = 0; z < 9; z++)
+            if (x == 0 || z == 0 || x == 8 || z == 8 || y % 4 == 2) house.add(c.guest(x, y, z, Stuffs.BRICK));
+        c.falls(house.toIntArray());
+        int first = 0;
+        for (int k = 0; k < 60 && first == 0; k++) {
+            c.step();
+            float foot = Float.MAX_VALUE;
+            for (Piece p : c.pieces) if (p.size() > 120) for (int i = 0; i < p.size(); i++) foot = Math.min(foot, p.centre(i, new Vector3f()).y);
+            for (Collapse.Blow b : c.blows) if (c.stuff[b.block()].name().equals("brick")) {
+                first++;
+                assertTrue(b.y() < foot + 2, "dust " + (b.y() - foot) + " m over its foot");
+            }
+            c.taken();
+        }
+        assertTrue(first > 0, "nothing struck it");
+        c.free();
     }
 
     /** Dust is of the energy a fall has and no longer than it: no more broke than the house could give by coming down, and nothing gives once its last piece lies. */

@@ -1,6 +1,7 @@
 package ua.zentix.destruction.api;
 
 import ua.zentix.destruction.law.Stuff;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -10,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
@@ -29,6 +31,13 @@ import ua.zentix.destruction.law.Removals;
  */
 public final class Destruction {
     private Destruction() {}
+
+    static volatile @Nullable Support support;
+
+    /** From now on he says what comes down in the worlds he is in. As the mods are made. */
+    public static void supports(Support by) {
+        support = by;
+    }
 
     /** The window as the laws read it: any thread. */
     public static Cells cells(BlockWindow window) {
@@ -182,10 +191,31 @@ public final class Destruction {
         if (!bodies.isEmpty()) DestructionMod.falls().fly(level, cause, bodies, owner);
     }
 
+    /** The same of a part that broke off as it lay: it flies on as it moved. */
+    public static void fly(ServerLevel level, Cause cause, Flown.Part part, Flown owner) {
+        if (!part.blocks().isEmpty()) DestructionMod.falls().fly(level, cause, part, owner);
+    }
+
+    /** The same of what is in bits as it leaves the world: seen and heard with what flies of that owner there. */
+    public static void breaks(ServerLevel level, Cause cause, List<Flown.Bits> bits, Flown owner) {
+        if (!bits.isEmpty()) DestructionMod.falls().breaks(level, cause, bits, owner);
+    }
+
+    /** By another's law these have bent so far of all they can, 0 to 1, and hold: they are cracked, as by {@link Event#crack}. */
+    public static void bends(ServerLevel level, Cause cause, Map<BlockPos, Float> share) {
+        if (share.isEmpty() || !cause.may().breaks()) return;
+        List<BlockPos> may = new ArrayList<>(share.keySet());
+        BlockWriter.of(level, cause).filter(may);
+        for (BlockPos p : may) Cracks.set(level, p, share.get(p));
+    }
+
     /** Heat or water took strength from a block: {@code left} is the share of what it had whole; 0: it goes. */
     public static void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
         // grass, a crown, a torch: nothing stood on it
-        if (cause.may().breaks() && Materials.of(level.getBlockState(at)).solid()) DestructionMod.falls().weakened(level, at, left, cause);
+        if (!cause.may().breaks() || !Materials.of(level.getBlockState(at)).solid()) return;
+        Support by = Support.of(level);
+        if (by == null) DestructionMod.falls().weakened(level, at, left, cause);
+        else by.weakened(level, at, left, cause);
     }
 
     /** A wave far away, where only glass gives way: windows go as it comes to them, over some ticks, from the middle outwards. What {@code field} answers false for is left. */

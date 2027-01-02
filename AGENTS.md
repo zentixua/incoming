@@ -95,7 +95,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 | Try any change in the running game | dev client on a real map: `tools/dev_client.sh`, by hand `runClient -PhotSwap` | `client-runs` |
 | See or hear one effect: frames, clip, sound at exact seconds | sandbox on flat ground: `tools/sandbox.sh`; a library's part without Incoming: its scenes `lab …` | `sandbox` |
 | Smoke, dust, haze, mushroom: many quick trials without the game; smoke missing or jumping | smoke lab: `tools/matter_lab/run.sh`; hard cases in the game: `tools/matter_scenes/` | `smoke-lab` |
-| Judge a look, a motion or a sound, find what differs from the reference or from before | fingerprint: `tools/fingerprint.py`; motion and repetition: `tools/clip_metrics.py`; sound near, far, on small speakers: `tools/audition_sounds.py` | `look` |
+| Judge a look, a motion or a sound, find what differs from the reference or from before | fingerprint: `tools/fingerprint.py`; motion and repetition: `tools/clip_metrics.py`; sound near, far, on small speakers: `tools/audition_sounds.py`; a blast that is heard as a blow: `tools/sound_judge/` | `look` |
 | Why this pixel, spot, hole or flicker | a captured frame asked in numbers, RenderDoc: `tools/renderdoc.sh` | `deep-debug` |
 | Which pass is slow on the card and what holds it | Nsight: `tools/nsight.sh`; without a card, registers: `tools/matter_lab/registers.py` | `deep-debug`, `smoke-lab` |
 | FPS, long frames | `tools/dev_client.sh probe` | `client-runs` |
@@ -111,6 +111,8 @@ The whole workshop, so look here before making anything of your own, a script fo
 | Behaviour and laws, a regression test | GameTest, unit tests, the flight sweep (`runScenarioSweep`) | `gametest.md`, `unit-tests.md` |
 | What bursts, falls, fires and craft do to whole scenes, against bands and against today; an hour of play | `tools/exam.py` | header |
 | Several players, joining and leaving | `tools/mp_scenario.sh` | `client-runs` |
+| What each player's line carries after a nuke or in a raid, slow internet; a portal during a raid | `tools/line.py`; `tools/portal.py` | header |
+| A missile jerks, stops or is gone in flight | `tools/flown.py` | header |
 | A server over hours of play: heap, ticks, chunks, saved data | `tools/soak.py`; the engine of consequences over hours, ends and dimensions: `tools/laws_lived.py` | header |
 | A nuke's ruins block by block; an old world, a clean installation | `tools/nuke_survey.py`; `tools/old_world.py`, `tools/clean_install.py` | header; `release` |
 | Make textures, models, interface, sounds | `tools/gen_*.py`, `tools/build_sounds.py`; never edited by hand | `tools.md` |
@@ -210,8 +212,8 @@ like the best real footage, and the world remembers it.
   code and in the guide's deviation list.
 
 ## Mod boundaries and compatibility
-- **A family of mods on shared libraries** (the split and its borders: `docs/design/modules.md`): volume,
-  explosions, destruction, fires and a common base; Incoming is the mod with the weapons and uses them.
+- **Three levels: mods, the engine, the game** (`docs/design/laws/foundation.md`). A mod names a cause, the one engine (laws, scene, base, bridge) works out the consequences, the
+  game keeps the blocks. Incoming is the mod with the weapons; the engine is built as shared libraries (`docs/design/modules.md`).
 - **Each mod changes only what a player installs it for.** Incoming: its own weapons and mechanics (strikes and
   aftermath, blackout, mod wind, nuclear mob panic). The explosions mod: every ordinary explosion of the game, other
   mods' included, with a list of exceptions. The fires mod: all fire. A library changes nothing until it is called and

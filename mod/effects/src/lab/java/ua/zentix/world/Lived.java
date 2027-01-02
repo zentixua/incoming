@@ -103,9 +103,10 @@ public final class Lived {
     private final long[] came = new long[4];
     private final Plot[] goal = new Plot[4];
     private final Map<ServerLevel, Integer> since = new java.util.HashMap<>();
-    private int total, tick, token = 1, life, ends, strikes;
+    private int total, tick, token = 1, life, ends, strikes, raids;
     private boolean cuts;
-    private long began, longest, longestGoing, spent, going;
+    private volatile long began;
+    private long longest, longestGoing, spent, going;
 
     public Lived() {
         if (TICKS == 0) return;
@@ -171,6 +172,26 @@ public final class Lived {
         r.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, server);
         ends = 1500 + chance.nextInt(12000);
         cuts = chance.nextInt(4) != 0;
+        // what a long tick is at, while it is at it
+        Thread of = Thread.currentThread(), t = new Thread(() -> {
+            long told = 0;
+            while (of.isAlive()) try {
+                Thread.sleep(50);
+                long now = began;
+                if (now == 0 || now == told || System.nanoTime() - now < 250_000_000) continue;
+                told = now;
+                Base.LOG.info("LIVED long tick is at {}", Stream.of(of.getStackTrace()).limit(40).map(f -> f.getClassName().replaceFirst(".*\\.", "") + "." + f.getMethodName()).toList());
+            } catch (InterruptedException x) {
+                return;
+            }
+        }, "lived watch");
+        t.setDaemon(true);
+        t.start();
+        // a run with the engine off proves nothing, and says so at once
+        for (ServerLevel l : server.getAllLevels()) if (WorldLaws.ON && WorldLaws.of(l) == null) {
+            Base.LOG.error("LIVED the engine is off in {}: this run ends", l.dimension().location());
+            Runtime.getRuntime().halt(3);
+        }
         Base.LOG.info("LIVED life {} begins at {} of {}, engine {}, ends by a {} after {}", life, total, TICKS, WorldLaws.ON, cuts ? "cut" : "stop", ends);
     }
 
@@ -192,6 +213,7 @@ public final class Lived {
     private void tick(ServerTickEvent.Post e) {
         MinecraftServer server = e.getServer();
         long took = System.nanoTime() - began;
+        began = 0;
         boolean busy = server.levelKeys().stream().anyMatch(k -> goes(server.getLevel(k)));
         longest = Math.max(longest, took);
         long gc = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(java.lang.management.GarbageCollectorMXBean::getCollectionTime).sum();
@@ -234,7 +256,7 @@ public final class Lived {
         if (cuts && tick == ends) {
             note();
             Cut.ends(chance.nextInt(3000));
-        } else if (stops && tick % 5 == 0 && server.levelKeys().stream().allMatch(k -> server.getLevel(k).getChunkSource().getPendingTasksCount() == 0)) {
+        } else if (stops && tick % 5 == 0 && tick > ends + 60 && whole(server)) {
             if (total >= TICKS) Base.LOG.info("LIVED over");
             says(server);
             note();
@@ -255,13 +277,19 @@ public final class Lived {
     private void gives(Plot p, BlockPos at, double kg, int in) {
         last.merge(p.level, tick + in, Math::max);
         Cause c = Cause.of(Base.id("lived"), null, null, WorldRules.ALL);
-        if (!MODS) WorldLaws.burst(p.level, at, "tnt", kg, c, in);
+        if (!MODS) LineGameTests.give(p.level, at, kg, c, in);
         else later.add(new Later(tick + in, p.level, Detonation.of(net.minecraft.world.phys.Vec3.atCenterOf(at), kg, c)));
     }
 
     private record Later(int tick, ServerLevel level, Detonation what) {}
 
     private final java.util.PriorityQueue<Later> later = new java.util.PriorityQueue<>(java.util.Comparator.comparingInt(Later::tick));
+
+    /** All land round the players is made and read. */
+    private boolean whole(MinecraftServer server) {
+        for (ServerPlayer p : players) if (p != null && !ChunkPos.rangeClosed(p.chunkPosition(), 10).allMatch(c -> p.serverLevel().getChunkSource().getChunkNow(c.x, c.z) != null)) return false;
+        return server.levelKeys().stream().allMatch(k -> server.getLevel(k).getChunkSource().getPendingTasksCount() == 0);
+    }
 
     private void saves(MinecraftServer server) {
         // by halves as the game does it, or all there is as a command asks
@@ -286,6 +314,7 @@ public final class Lived {
             return;
         }
         int n = since.merge(l, 1, Integer::sum);
+        if (RAID > 0 && n % 400 == 0 && WorldLaws.of(l) != null) Base.LOG.info("LIVED raid goes on for {} ticks in {}: {} ticks behind, {} steps", n, l.dimension().location().getPath(), WorldLaws.of(l).engine.behind(), WorldLaws.of(l).engine.steps);
         if (n % 6000 == 0) {
             String doing = WorldLaws.of(l).engine.doing();
             Base.LOG.warn("LIVED stuck: {} has been under way for {} ticks: {}", l.dimension().location(), n, doing.substring(0, Math.min(2500, doing.length())));
@@ -400,7 +429,7 @@ public final class Lived {
                 note();
                 strikes++;
                 int in = chance.nextInt(3) == 0 ? chance.nextInt(100) : 1;
-                if (RAID > 0 && chance.nextInt(8) == 0) {
+                if (RAID > 0 && (raids++ == 0 || chance.nextInt(8) == 0)) {
                     p.raid = true;
                     note();
                     int side = (int) Math.ceil(Math.cbrt(RAID));

@@ -30,7 +30,7 @@ import ua.zentix.fire.law.Fire;
  */
 final class Beside {
     /** What a law tells of a cell, in the order it does; the server thread carries it out. */
-    enum Told {CHANGED, BURNS, GONE, FORGOTTEN, OUT}
+    enum Told {CHANGED, BURNS, GONE, FAINT, FORGOTTEN, OUT}
 
     interface Hears {
         void hear(Told what, Cell c);

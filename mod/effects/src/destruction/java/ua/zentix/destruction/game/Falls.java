@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -69,13 +70,35 @@ public final class Falls {
         }
     }
 
+    /** What blocks have given of themselves within {@link #whole}: the very stacks, not copies. */
+    private @Nullable List<Runnable> given;
+
+    /**
+     * As {@link #gather}, for a block that gives its things and goes in one act. Some mods name the same stack among its drops and among its contents; in the game whoever takes it second empties it for the first, so
+     * what it gave is counted only when it is gone.
+     */
+    void whole(Wreck w, Runnable work) {
+        List<Runnable> all = given = new ArrayList<>();
+        try {
+            gather(w, work);
+        } finally {
+            given = null;
+        }
+        all.forEach(Runnable::run);
+    }
+
     /** What a block gives of itself. */
     public void drops(BlockDropsEvent e) {
         if (writes == null || e.getLevel() != writes.level || e.getDrops().isEmpty()) return;
         List<ItemStack> things = new ArrayList<>();
-        for (ItemEntity i : e.getDrops()) things.add(i.getItem().copy());
+        for (ItemEntity i : e.getDrops()) things.add(i.getItem());
         e.getDrops().clear();
-        writes.left(e.getState(), things, Vec3.atCenterOf(e.getPos()));
+        Wreck of = writes;
+        BlockState state = e.getState();
+        Vec3 at = Vec3.atCenterOf(e.getPos());
+        Runnable leaves = () -> of.left(state, things.stream().filter(i -> !i.isEmpty()).map(ItemStack::copy).toList(), at);
+        if (given != null) given.add(leaves);
+        else leaves.run();
     }
 
     /** What was inside something, as it spills: all of it. */
@@ -234,19 +257,31 @@ public final class Falls {
 
     /** Blocks that their owner has taken out of the world fly until they rest. */
     public void fly(ServerLevel level, Cause cause, List<Flown.Body> bodies, Flown owner) {
-        Map<Wreck, List<Flown.Body>> by = new LinkedHashMap<>();
-        for (Flown.Body b : bodies) {
+        by(level, cause, bodies, Flown.Body::from, owner).forEach(Wreck::fly);
+    }
+
+    public void fly(ServerLevel level, Cause cause, Flown.Part part, Flown owner) {
+        by(level, cause, List.of(part), p -> BlockPos.containing(p.at()), owner).forEach((w, l) -> l.forEach(w::fly));
+    }
+
+    /** What is in bits as it leaves the world. */
+    public void breaks(ServerLevel level, Cause cause, List<Flown.Bits> bits, Flown owner) {
+        by(level, cause, bits, Flown.Bits::from, owner).forEach(Wreck::breaks);
+    }
+
+    /** Each to a fall of its owner near it, or to one that begins with it. */
+    private <B> Map<Wreck, List<B>> by(ServerLevel level, Cause cause, List<B> all, Function<B, BlockPos> from, Flown owner) {
+        Map<Wreck, List<B>> by = new LinkedHashMap<>();
+        for (B b : all) {
             Wreck of = null;
-            for (Wreck w : all) if (w.takes(level, b.from(), owner)) {
+            for (Wreck w : this.all) if (w.takes(level, from.apply(b), owner)) {
                 of = w;
                 break;
             }
-            by.computeIfAbsent(of != null ? of : begin(level, b.from(), cause, owner), k -> new ArrayList<>()).add(b);
+            by.computeIfAbsent(of != null ? of : begin(level, from.apply(b), cause, owner), k -> new ArrayList<>()).add(b);
         }
-        by.forEach((w, l) -> {
-            w.places.add(l.getFirst().from());
-            w.fly(l);
-        });
+        by.forEach((w, l) -> w.places.add(from.apply(l.getFirst())));
+        return by;
     }
 
     private Wreck begin(ServerLevel level, BlockPos at, Cause cause) {

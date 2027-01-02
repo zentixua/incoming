@@ -1,6 +1,7 @@
 package ua.zentix.world;
 
 import java.io.UncheckedIOException;
+import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
@@ -40,8 +41,8 @@ import ua.zentix.laws.run.Run;
 /** The engine of consequences in the worlds of a server: where it is given something, and where the game's events reach it. */
 @Mod(Base.ID)
 public final class WorldLaws {
-    /** The one switch between today's way and the engine, for whoever develops it: {@code -Dzentix.laws=true}. */
-    public static final boolean ON = Boolean.getBoolean("zentix.laws");
+    /** The one switch between today's way and the engine, for whoever develops it: {@code -Dzentix.law=new}; {@code -Dzentix.laws=true} has the engine there with nothing given to it but by tests. */
+    public static final boolean ON = Boolean.getBoolean("zentix.laws") || "new".equals(System.getProperty("zentix.law"));
 
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
     private static final Supplier<AttachmentType<Of>> LAWS = ATTACHMENTS.register("laws", () -> AttachmentType.builder(() -> new Of()).build());
@@ -132,21 +133,23 @@ public final class WorldLaws {
         things.zentix$lies(l.things);
     }
 
-    /**
-     * A charge goes off there in so many ticks. What follows comes later, never within this call; said ahead, it is worked out ahead.
-     *
-     * @param substance what it is made of
-     */
-    public static void burst(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, int in) {
-        LevelLaws l = of(level);
-        if (l == null) throw new IllegalStateException("the engine is off");
-        l.give(cause, in, deed -> Run.burst(deed, At.of(at.getX(), at.getY(), at.getZ()), substance, kg));
+    /** Whether the engine is in that world. */
+    public static boolean there(ServerLevel level) {
+        return of(level) != null;
     }
 
-    /** What was said ahead in the name of that cause and has not gone off yet does not. Said again with the same cause, it has moved. */
-    public static void off(ServerLevel level, Cause cause) {
+    /** These blocks go in this tick without a burst: another law has taken them, or what it does is over by the end of the tick. What they bore is judged then, in that name; a place where the same block stands on is none. */
+    public static void took(ServerLevel level, Collection<BlockPos> at, Cause cause) {
         LevelLaws l = of(level);
-        if (l != null) l.off(cause);
+        if (l != null) l.hold.took(at, cause, false);
+    }
+
+    /** Heat or water has left that block this share of its strength, 0 to 1; at 0 it goes in this tick. It is kept for as long as the block stands. */
+    public static void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
+        LevelLaws l = of(level);
+        if (l == null) return;
+        if (left > 0) l.hold.weakened(at, left, cause);
+        else l.hold.took(List.of(at), cause, true);
     }
 
     private static volatile boolean asked;
@@ -185,6 +188,12 @@ public final class WorldLaws {
     public static boolean goes(ServerLevel level) {
         LevelLaws l = of(level);
         return l != null && l.goes();
+    }
+
+    /** For whoever looks why it does not end: what the engine is at, and what it waits for. */
+    public static String doing(ServerLevel level) {
+        LevelLaws l = of(level);
+        return l == null ? "off" : l.engine.doing();
     }
 
     /** What is due in all worlds, within the one budget of a tick. */

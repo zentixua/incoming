@@ -18,7 +18,19 @@ final class Notes {
             if (listens && n.why() == Note.Why.STRUCK || n.why() == Note.Why.WENT_OFF) met.add(n);
         }
     }
+    /** What goes to bits where it stands, until it has been written; what bent, until it is over and told. */
+    final Map<Write.Piece, Bits> bits = new HashMap<>();
+    private final Map<Long, Bent> bent = new HashMap<>();
+    /** Of two words about one block the larger holds: the law asks of what comes now, and a light push straightens nothing. */
+    void bent(List<Bent> l) { for (Bent b : l) bent.merge(b.at(), b, (o, n) -> o.share() > n.share() ? o : n); }
+    List<Bent> bent(long world) {
+        if (bent.isEmpty()) return List.of();
+        List<Bent> l = new ArrayList<>();
+        bent.values().removeIf(b -> b.tick() <= world && l.add(b));
+        l.sort(Comparator.comparingLong(Bent::at));
+        return l;
+    }
     List<Note> at(long at) { return by.getOrDefault(at, List.of()); }
     List<Note> met() { List<Note> l = met; if (!l.isEmpty()) met = new ArrayList<>(); return l; }
-    void forget(long now) { by.values().removeIf(l -> l.getLast().tick() < now - KEPT); }
+    void forget(long now) { bits.keySet().removeIf(p -> p.tick() < now - KEPT); by.values().removeIf(l -> l.getLast().tick() < now - KEPT); }
 }

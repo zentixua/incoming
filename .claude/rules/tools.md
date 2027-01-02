@@ -72,7 +72,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `wave_passport/`: a dust wave's motion, crest and light in numbers from its frames and camera (the far roll, the mass near the eye, the light of the crest; what a take is: the header of its `source`), beside those of the reference in `docs/design/wave-passport.md`.
 - `matter_scenes/` (README there): the hard scenes for smoke, dust and haze (house, pit, street, sand, afar, inside,
   night, raid, nuclear haze) played in the sandbox; frame sheets per scene and branch, for the picture only, not cost.
-- `six_scenes.sh`: whole events (TNT in a house, a Shahed on flats, a Grad salvo, a great fall, a house on fire, a burst in a hall, a cave) before and after a change: frames, sound, bytes told to the player by packet; `weapons`: every weapon, for pairs of two laws.
+- `six_scenes.sh`: whole events (TNT in a house, a Shahed on flats, a Grad salvo, a great fall, a house on fire, a burst in a hall, in flats, at a tower, in a cave) before and after a change: frames, sound, bytes told to the player by packet; `weapons`: every weapon, for pairs of two laws.
 - `dev_client.sh probe` (skill `client-runs`): the speed of one change; `FrameProfile.java` reads what it recorded.
 - `client_bench.sh` (`client_bench.py`, `BenchProfile.java`, `gl_count/`): the whole client by system in ten fixed scenes, from idle to 1 Mt beside a town, on a card or on the processor: time on each thread, garbage, calls of the
   driver, memory, the card by pass; `table <before> <after>` lays runs side by side. A new package of ours gets its system in `BenchProfile.SYSTEMS`, or it is counted as "other of ours".
@@ -87,7 +87,8 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   archive media (`EXTERNAL`, cache `tools/.sound-cache`) and `synth_mod_sounds.py`, the nuclear flash and wave by `nuke_scene.py`, the ground before it by `nuke_ground.py`; writes `sounds.json` and
   `SOUND-CREDITS.md` (`client-sound-assets.md`). `freesound.py login|fetch`: OAuth2 login kept outside the repository
   (`~/.config/incoming`); downloaded originals need no login. `audition_sounds.py`: offline near/far, small-speaker and
-  overlap check, read-only (`docs/sound-audition.md`).
+  overlap check, read-only (`docs/sound-audition.md`). `tools/sound_judge/judge.py`: does a passing wave read as one blow to a person, or as an engine, a tone, a swell
+  (networks taught by listeners, loudness standards; what it needs and liked recordings measured by it: `yardstick.md` there).
 - Generators (never edit their output by hand): `gen_textures.py` (fixed seed; each group has its own random
   generator, a new group goes at the end so existing files do not change), `gen_particles.py`, `gen_models.py`
   (`client-models.md`), `gen_ui.py` (sprites of the interface), `bake_fx/` (flipbooks of fire and smoke: `client-fx.md`; `eddies.py`: the eddies of a rising cloud), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway),

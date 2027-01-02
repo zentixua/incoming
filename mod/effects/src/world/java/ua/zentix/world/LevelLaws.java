@@ -42,6 +42,8 @@ import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Cores;
 import ua.zentix.laws.core.At;
+import ua.zentix.laws.core.Bent;
+import ua.zentix.laws.core.Bits;
 import ua.zentix.laws.core.Engine;
 import ua.zentix.laws.core.Held;
 import ua.zentix.laws.core.Journal;
@@ -73,6 +75,8 @@ final class LevelLaws implements Keeper {
     final Hand hand;
     /** Who answers mods here. */
     final Voice voice;
+    /** What goes or weakens without a burst. */
+    final Hold hold;
     /** Said on other threads, and heard before the tick is over. */
     private final ConcurrentLinkedQueue<Runnable> said = new ConcurrentLinkedQueue<>();
     private final Away away;
@@ -105,6 +109,8 @@ final class LevelLaws implements Keeper {
     private Set<Long> owed = Set.of();
     /** At rest: land where what was laid lies loose yet. What changes there is told when something begins, or when the world is saved. */
     private Set<Long> rubble = Set.of();
+    /** Chunks that were brought forward as they were read. */
+    private final Set<Long> forward = ConcurrentHashMap.newKeySet();
     /** Chunks that came from a save nobody here knows. */
     private final Set<Long> strange = ConcurrentHashMap.newKeySet();
     /** Land that was found changed since the world was opened. */
@@ -127,7 +133,7 @@ final class LevelLaws implements Keeper {
     /** Changes told. */
     long told;
 
-    enum Took { LAND, CHANGES, CLAIMS, TICK, SAVING, RECORD }
+    enum Took { LAND, CHANGES, CLAIMS, WRITE, TICK, FLIES, SAVING, RECORD }
 
     private void took(Took what, long since) {
         took[what.ordinal()] += System.nanoTime() - since;
@@ -153,6 +159,7 @@ final class LevelLaws implements Keeper {
         deeds.keep(engine.deeds(), engine.world());
         opened = engine.world();
         voice = new Voice(new Spoken(this, deeds), engine, of.facts, deeds.said());
+        hold = new Hold(level, names, this);
         hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L), this);
         away = new Away(level, names, WORKERS, this::read);
         rests();
@@ -166,7 +173,13 @@ final class LevelLaws implements Keeper {
         goes = !engine.still() || owed.stream().anyMatch(hand::near);
         if (went && !goes) journal.hear(new Line.Rests());
         rubble = goes ? Set.of() : engine.rubble();
+        if (went && !goes) rest = ticks;
     }
+
+    /** The tick since which nothing is under way; after a start the first. */
+    private int rest;
+    /** Longer than a building stays awake ({@code Buildings.SLEEPS}). */
+    private static final int ASLEEP = 200;
 
     /** At once on the world's thread, else before its tick is over. Any thread. */
     void soon(Runnable r) {
@@ -188,17 +201,14 @@ final class LevelLaws implements Keeper {
         journal.hear(l);
     }
 
+    /** What holds from now on; at rest nothing begins for it. */
+    void rule(Line.Rule r) {
+        journal.hear(r);
+    }
+
     /** Whether a mod's guard keeps this from the deed and has not been asked when it was worked out: then this land was not in memory. */
     boolean kept(Laws.Ask a) {
         return engine.answer(a) == null && voice.keeps(a);
-    }
-
-    /** Something is given, to come in so many ticks; nothing follows within this call. */
-    void give(Cause cause, long in, LongFunction<Laws.Mail> gift) {
-        if (!goes) begins();
-        tell();
-        if (!cause.may().falls()) journal.hear(new Line.Holds(deeds.of(cause)));
-        journal.hear(new Line.Give(in, gift.apply(deeds.of(cause))));
     }
 
     /** Which chunks are in memory has to be known for the tick in which something comes to them: while nothing went on nobody told. */
@@ -213,6 +223,7 @@ final class LevelLaws implements Keeper {
         for (long n : now) present(n);
         present.clear();
         present.addAll(now);
+        hold.begins();
     }
 
     /** It is there, and these saves of it are the game's with us: the one on the disk, and the one on its way there. */
@@ -263,16 +274,11 @@ final class LevelLaws implements Keeper {
         took(Took.CHANGES, began);
     }
 
-    /** What changed on rubble while nothing was under way. A tick of its own, or it would be remembered until the next event. */
+    /** What changed on rubble while nothing was under way. A tick of its own, or the next event would find it in one with what it changes itself. */
     private void rested() {
         if (goes || changes.isEmpty()) return;
         tell();
         journal.tick();
-    }
-
-    /** What was said ahead in that name and has not come does not come; said again it has moved. */
-    void off(Cause cause) {
-        if (goes) journal.hear(new Line.Off(deeds.of(cause)));
     }
 
     static long chunk(ChunkPos p) {
@@ -284,9 +290,9 @@ final class LevelLaws implements Keeper {
         // what was brought forward is newer than its save
         if (journal.unsaved.concerns(n)) c.setUnsaved(true);
         loaded.add(c.getPos().toLong());
+        if (forward.remove(n)) Posts.asTheyStand(level, c);
         // one the game has just made has no save
         onDisk.putIfAbsent(n, 0L);
-        if (!goes && pays(c.getPos())) begins();
         if (goes && present.add(n)) present(n);
         if (strange.remove(n)) meets(c, n);
         voice.came(n);
@@ -296,12 +302,6 @@ final class LevelLaws implements Keeper {
         List<Long> all = new ArrayList<>(loaded.size());
         for (long n : loaded) all.add(At.chunk(ChunkPos.getX(n), ChunkPos.getZ(n)));
         return all;
-    }
-
-    /** With this chunk there, something owed near it can be written. */
-    private boolean pays(ChunkPos at) {
-        if (!owed.isEmpty()) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (owed.contains(At.chunk(at.x + x, at.z + z)) && hand.near(At.chunk(at.x + x, at.z + z))) return true;
-        return false;
     }
 
     void unloaded(LevelChunk c) {
@@ -397,6 +397,7 @@ final class LevelLaws implements Keeper {
         if (journal.unsaved.strange(n, Stamp.of(saved))) strange.add(n);
         Unsaved.Forward f = journal.unsaved.forward(n, Stamp.of(saved));
         if (f == null) return saved;
+        if (f.whole() != null || !f.ops().isEmpty()) forward.add(n);
         List<Put> puts = new ArrayList<>();
         for (Unsaved.Op o : f.ops()) puts.add(new Put(At.x(o.at()), At.y(o.at()), At.z(o.at()), o.value().code(), Hand.tag(o.value().holds())));
         return Forward.of(saved, names, f.whole() == null ? null : Whole.read(f.whole().bytes()), puts);
@@ -419,8 +420,10 @@ final class LevelLaws implements Keeper {
 
     /** What is due, for as long as there is time. */
     void write(BooleanSupplier time) {
+        long began = System.nanoTime();
         Writer.write(journal, hand, time);
         hand.wake();
+        took(Took.WRITE, began);
     }
 
     /** The tick is over. */
@@ -433,14 +436,20 @@ final class LevelLaws implements Keeper {
         left.clear();
         things.again();
         for (Runnable r; (r = said.poll()) != null; ) r.run();
+        hold.tick();
         if (goes || voice.waits()) voice.tick();
         if (!latelyWas.isEmpty()) {
             lately.clear();
             latelyWas.clear();
         }
+        // asked again and again, and not as land comes: when the game says that it does, it is not to be had yet, and nobody would ever ask about the last one that was missing
+        if (!goes && ticks % 10 == 0 && owed.stream().anyMatch(hand::near)) begins();
         if (!goes) {
+            if (ticks - rest == ASLEEP) journal.hear(new Line.Sleeps());
+            // what was built beside rubble stood there from this tick on, whoever takes it away later
+            if (!changes.isEmpty()) rested();
             // only the clock goes on, for what a mod has said for a time
-            if (voice.timed()) journal.tick();
+            else if (voice.timed()) journal.tick();
             return;
         }
         tell();
@@ -449,7 +458,9 @@ final class LevelLaws implements Keeper {
         journal.tick();
         kick();
         took(Took.TICK, began);
+        began = System.nanoTime();
         flies();
+        took(Took.FLIES, began);
         rests();
     }
 
@@ -481,17 +492,33 @@ final class LevelLaws implements Keeper {
     /** What has left the world since the last tick goes to who flies it; after a start all that was in the air, from where it stood. */
     private void flies() {
         Flyer by = WorldLaws.flyer;
+        List<Bent> holds = engine.bent();
         if (by == null) return;
         Map<Long, List<Flyer.Body>> all = new LinkedHashMap<>();
         for (Loose l : engine.aloft()) if (flown.putIfAbsent(l.piece(), l) == null)
             all.computeIfAbsent(l.deed(), d -> new ArrayList<>()).add(new Flyer.Body(l, Hand.pos(l.piece().at()), names.state(l.code()), new Vec3(l.vx(), l.vy(), l.vz()).scale(20)));
         all.forEach((deed, bodies) -> by.fly(level, deeds.cause(deed), bodies, back));
+        broke.forEach((deed, bits) -> by.breaks(level, deeds.cause(deed), bits, back));
+        broke.clear();
+        Map<Long, Map<BlockPos, Float>> bent = new LinkedHashMap<>();
+        for (Bent b : holds) bent.computeIfAbsent(b.deed(), d -> new LinkedHashMap<>()).put(Hand.pos(b.at()), (float) b.share());
+        bent.forEach((deed, share) -> by.bends(level, deeds.cause(deed), share));
+    }
+
+    /** What went to bits where it stood since the last tick, by deed. */
+    private final Map<Long, List<Flyer.Bits>> broke = new LinkedHashMap<>();
+
+    /** It is in bits. What comes down so is shown by who flew it; what never flew is told here. */
+    void broke(Write w, Held value) {
+        Bits b = engine.bits(w.piece());
+        if (b != null && WorldLaws.flyer != null) broke.computeIfAbsent(w.deed(), d -> new ArrayList<>()).add(new Flyer.Bits(Hand.pos(w.at()), names.state(value.code()), new Vec3(b.vx(), b.vy(), b.vz()).scale(20), b.crushed()));
     }
 
     /** With the game's own saving: the record takes the place of the log. */
     void saved() {
         if (closed) return;
         long began = System.nanoTime();
+        hold.saved();
         rested();
         List<Long> over = last.stream().filter(n -> there(n) || !onWay.containsKey(n)).toList();
         deeds.forget(engine.deeds(), engine.world());
@@ -622,14 +649,20 @@ final class LevelLaws implements Keeper {
         return things ? this.things.mark(chunk) : onDisk.getOrDefault(chunk, 0L);
     }
 
+    /** For tests and the log: what that land waits for. */
+    String waits(long n) {
+        return At.cx(n) + " " + At.cz(n) + (there(n) ? " there" : " gone") + (hand.near(n) ? " near" : "") + (things.ready(n) ? " ready" : "") + (last.contains(n) ? " last" : "") + " disk " + mark(n, false) + "/" + mark(n, true) + " way " + onWay.get(n) + ": " + journal.unsaved.of(n);
+    }
+
     /** For the measurement: how much is kept of everything that could grow. */
     String holds() {
         return "unsaved=" + journal.unsaved.chunks().size() + " disk=" + onDisk.size() + "/" + things.copies() + " way=" + onWay.size() + " flown=" + flown.size() + " deeds=" + deeds.size() + " owed=" + engine.owed().size() + " rubble=" + rubble.size()
-                + " record=" + journal.recorded + " logged=" + journal.logged;
+                + " behind=" + engine.behind() + " steps=" + engine.steps + " record=" + journal.recorded + " logged=" + journal.logged;
     }
 
     /** The server has saved and closed its worlds: all that runs is kept whole and goes on at the next start. */
     void close() {
+        hold.saved();
         rested();
         closed = true;
         journal.record();

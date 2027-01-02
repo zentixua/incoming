@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Set;
+import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -28,9 +29,12 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import ua.zentix.base.api.WorldRules;
-import ua.zentix.base.api.Cause;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.WorldRules;
+import ua.zentix.laws.said.Voice;
+import ua.zentix.laws.v1.Gift;
+import ua.zentix.laws.v1.Place;
 import ua.zentix.laws.core.Ground;
 
 /** What the engine is handed of the world: numbers of blocks, copies of land, a saved chunk brought forward. */
@@ -74,24 +78,52 @@ public final class LandGameTests {
         t.succeed();
     }
 
+    /** A charge of somebody's that is long over, with no time left that it could wait for. */
+    private static void keep(Deeds d, long deed) {
+        ua.zentix.laws.v1.Cause by = ua.zentix.laws.v1.Cause.of("stranger", new UUID(0, deed), null);
+        d.keep(deed, by, Voice.said(Gift.at(Place.of("world", null, 0, 0, 0), 0, by).put("tnt", 1)));
+    }
+
     /** At a start the deeds that are over go, and those that are not are the same. */
     @GameTest(template = "pad")
     public static void deedsThatAreOverGo(GameTestHelper t) throws IOException {
         Path at = file(t);
-        Cause one = LineGameTests.cause(WorldRules.ALL), two = LineGameTests.cause(WorldRules.ALL);
-        long a, b;
+        long a = 1, b = 2, c = 3;
         try (Deeds d = new Deeds(at)) {
-            a = d.of(one);
-            b = d.of(two);
+            keep(d, a);
+            keep(d, b);
         }
         long both = Files.size(at);
         try (Deeds d = new Deeds(at)) {
             d.keep(Set.of(b), 0);
-            t.assertTrue(d.cause(b).equals(two), "another deed");
-            a = d.of(LineGameTests.cause(WorldRules.ALL));
+            t.assertTrue(d.spoken(b).id().equals(new UUID(0, b)) && d.cause(b).event().equals(new UUID(0, b)), "another deed");
+            keep(d, c);
         }
         try (Deeds d = new Deeds(at)) {
-            t.assertTrue(d.cause(b).equals(two) && d.cause(a) != null && Files.size(at) == both, "what was added after is lost");
+            t.assertTrue(d.spoken(b).id().equals(new UUID(0, b)) && d.cause(c) != null && Files.size(at) == both, "what was added after is lost");
+        }
+        t.succeed();
+    }
+
+    /** A deed another version has kept with no words, or with words nobody can read, is still whose it was: a world never goes without the engine for it. */
+    @GameTest(template = "pad")
+    public static void aDeedWithoutWordsIsStillSomebodys(GameTestHelper t) throws IOException {
+        Path at = file(t);
+        Cause one = LineGameTests.cause(WorldRules.ALL), two = LineGameTests.cause(WorldRules.ALL);
+        try (Ledger l = new Ledger(at)) {
+            l.found();
+            for (Cause c : List.of(one, two)) {
+                CompoundTag tag = new CompoundTag();
+                tag.putLong("deed", c == one ? 1 : 2);
+                tag.put("cause", Cause.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, c).getOrThrow());
+                if (c == two) tag.putByteArray("said", new byte[]{1, 2, 3});
+                l.add(tag);
+            }
+        }
+        for (int k = 0; k < 2; k++) try (Deeds d = new Deeds(at)) {
+            t.assertTrue(d.cause(1).equals(one) && d.cause(2).equals(two) && d.spoken(1) != null && d.said().isEmpty(), "not whose it was");
+            d.forget(Set.of(1L), 100_000);
+            d.keep(Set.of(1L, 2L), 0);
         }
         t.succeed();
     }
@@ -192,5 +224,22 @@ public final class LandGameTests {
 
     private static java.util.Set<Tag> holds(CompoundTag chunk) {
         return new java.util.HashSet<>(chunk.getList("block_entities", Tag.TAG_COMPOUND));
+    }
+
+    /** After a chunk was brought forward the game knows where its places of work are: those that are gone are not, those that are new are. */
+    @GameTest(template = "pad")
+    public static void placesOfWorkAreWhereTheyStand(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos gone = t.absolutePos(new BlockPos(3, 2, 3)), stays = gone.above(), comes = stays.above();
+        level.setBlockAndUpdate(gone, Blocks.BARREL.defaultBlockState());
+        level.setBlockAndUpdate(stays, Blocks.BARREL.defaultBlockState());
+        LevelChunk c = level.getChunkAt(gone);
+        // past the game's own eyes, as a save is changed
+        c.setBlockState(gone, Blocks.AIR.defaultBlockState(), false);
+        c.setBlockState(comes, Blocks.BARREL.defaultBlockState(), false);
+        t.assertTrue(level.getPoiManager().exists(gone, x -> true) && !level.getPoiManager().exists(comes, x -> true), "the game has seen it: nothing is tried here");
+        Posts.asTheyStand(level, c);
+        t.assertTrue(!level.getPoiManager().exists(gone, x -> true) && level.getPoiManager().exists(stays, x -> true) && level.getPoiManager().exists(comes, x -> true), "not as they stand");
+        t.succeed();
     }
 }

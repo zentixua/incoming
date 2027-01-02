@@ -48,6 +48,8 @@ ext.otherMods = [
     ftblibrary: 'dev.ftb.mods:ftb-library-neoforge:2101.1.41',
     architectury: 'dev.architectury:architectury-neoforge:13.0.11',
     opac: 'open-parties-and-claims:ZekDWLzZ', // 0.34.1
+    flan: 'flan:LBSl6w7X', // 1.12.9
+    claim: 'claim:Lmds0bxy', // 1.1.0
     ledger: "curse.maven:neo-ledger-1848178:${ledger_file}", // needs NeoForge 21.1.265 or newer: -Pneo_version
     kotlinforforge: 'kotlin-for-forge:9ZlVvei8', // 5.13.0, for ledger
     // mods that answer an explosion with effects of their own (gametest/ClaimModsGameTests)
@@ -172,9 +174,11 @@ def sandboxProjects = sandboxModNames.findAll { it != 'incoming' }.collect {
 }
 def scenarioDir = project.findProperty('scenarioDir') ?: (sandbox ? 'run/sandbox' : 'run/scenario')
 // -PwithFtbChunks: FTB Chunks beside the mod in the GameTests (gametest/FtbChunksGameTests) and in runServer; -PwithLss: LOD Server Support in both
-// -PgametestBeside=opac,shrapnel: names of otherMods beside the mod in the GameTests (gametest/ClaimModsGameTests)
+// -PgametestBeside=opac,shrapnel: names of otherMods beside the mod in the GameTests (gametest/ClaimModsGameTests); guests: all of guests.txt
 def claimMods = (project.hasProperty('withFtbChunks') ? ['ftbchunks', 'ftbteams', 'ftblibrary', 'architectury'] : []) +
-        ((project.findProperty('gametestBeside') ?: '') as String).split(',').findAll { it }
+        ((project.findProperty('gametestBeside') ?: '') as String).split(',').findAll { it }.collectMany {
+            it == 'guests' ? file('guests.txt').readLines().findAll { l -> l && !l.startsWith('#') } : [it]
+        }
 def runMods = { String run ->
     if (run == 'server') return withMods + claimMods + (project.hasProperty('withLss') ? ['lss'] : []) + ['spark']
     if (run in ['gametest', 'scenario-sweep', 'scenario-record'])
@@ -414,6 +418,9 @@ dependencies {
     // runtime has the same Create jar (otherMods), so GameTests read the sources through Create
     compileOnly("maven.modrinth:create:${create_version}") { transitive = false }
     devtestCompileOnly("net.createmod.ponder:ponder-neoforge:${ponder_version}") { transitive = false }
+    // claim mods that the GameTests make claims in (gametest/ClaimModsGameTests)
+    devtestCompileOnly("maven.modrinth:${otherMods.flan}") { transitive = false }
+    devtestCompileOnly("maven.modrinth:${otherMods.claim}") { transitive = false }
     // FTB Teams, Architectury and Open Parties and Claims: only their APIs for compilation — sides from parties
     // (compat/ftbteams, compat/opac); unit tests run the adapters against stand-in teams and parties
     compileOnly("dev.ftb.mods:ftb-teams-neoforge:${ftbteams_version}") { transitive = false }
@@ -452,7 +459,7 @@ test {
     maxHeapSize = '1g'
     // What the tests read as files, not from the class path: Gradle takes a result from its cache when none of the inputs has changed, so a test that opens
     // another file needs it here
-    inputs.files(fileTree('.') { include 'src/main/**', 'src/test/resources/**', '*/src/**' }, fileTree('../docs/guide') { include '**/*.md' }, '../tools/build_sounds.py', '../tools/bake_fx/pack.py')
+    inputs.files(fileTree('.') { include 'src/main/**', 'src/test/resources/**', '*/src/**' }, fileTree('../docs/guide') { include '**/*.md' }, '../docs/dev/engine-language.md', '../tools/build_sounds.py', '../tools/bake_fx/pack.py', '../tools/media/PhaseProbe.java')
             .withPropertyName('sources').withPathSensitivity(PathSensitivity.RELATIVE)
 }
 

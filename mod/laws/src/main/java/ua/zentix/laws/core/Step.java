@@ -22,6 +22,8 @@ public final class Step implements Sees {
     final List<Moved> moved = new ArrayList<>();
     final List<Loose> loosed = new ArrayList<>();
     final List<Note> notes = new ArrayList<>();
+    final List<Bits> bits = new ArrayList<>();
+    final List<Bent> bent = new ArrayList<>();
 
     /** What was worked out before this step was thrown away for want of something: it hangs on what it was asked with alone, and the tick is the same. */
     Map<Object, Object> once = new HashMap<>();
@@ -69,7 +71,7 @@ public final class Step implements Sees {
                 if (near == null || x >> 4 != nearX || z >> 4 != nearZ) { near = land(At.chunk(x >> 4, z >> 4)); nearX = x >> 4; nearZ = z >> 4; }
                 return near.at(x, y, z);
             }
-            @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+            @Override public boolean loose(long at) { int c = at(at); return c != 0 && (apart.contains(at) || of.loose(at, c, tick)); }
             @Override public List<Mail> rules() { return Step.this.rules(); }
         };
     }
@@ -96,7 +98,11 @@ public final class Step implements Sees {
         if (near == null || x >> 4 != nearX || z >> 4 != nearZ) { near = land(At.chunk(x >> 4, z >> 4)); nearX = x >> 4; nearZ = z >> 4; }
         return near.at(x, y, z);
     }
-    @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+    @Override public boolean loose(long at) { int c = at(at); return c != 0 && (apart.contains(at) || of.loose(at, c, tick)); }
+    /** In this step that block is none of the building it touches, as if it were rubble. Said before anything is asked. */
+    public void apart(long at) { apart.add(at); }
+    public Set<Long> apart() { return apart; }
+    private final Set<Long> apart = new TreeSet<>();
     private volatile List<Mail> rules;
     @Override public List<Mail> rules() { List<Mail> l = rules; if (l == null) rules = l = of.rules(tick); return l; }
     /** What stood there before anybody changed it in this tick. */
@@ -166,6 +172,10 @@ public final class Step implements Sees {
     public void send(long in, Mail m) { if (in < 1) throw new IllegalArgumentException("nothing comes before the next tick"); sent.add(new Sent(tick + in, m)); }
     /** For whoever asks why: no law hears of it. */
     public void note(Note n) { notes.add(n); }
+    /** For who shows it, as a {@link #note}: this piece goes to bits where it stood, sent off so fast, blocks a tick; {@code crushed}: by what touched it. */
+    public void sent(Write.Piece p, boolean crushed, double vx, double vy, double vz) { bits.add(new Bits(p, crushed, vx, vy, vz)); }
+    /** For who shows it and keeps it: a block that stands has bent so far of all it can, and that is over by that tick. */
+    public void bent(long deed, long at, long tick, double share) { bent.add(new Bent(deed, at, tick, share)); }
     public void put(Kept k) { put.add(k); }
     public void drop(Kept k) { dropped.add(k); }
     public void move(long deed, Holder from, Holder to, int kind, long amount) { if (amount != 0) moved.add(new Moved(deed, from, to, kind, amount)); }

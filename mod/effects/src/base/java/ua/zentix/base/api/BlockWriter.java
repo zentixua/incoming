@@ -9,11 +9,15 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.Entity;
@@ -28,10 +32,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.inside.Claims;
 import ua.zentix.base.inside.Grains;
+import ua.zentix.base.inside.Hush;
 import ua.zentix.base.inside.Shots;
+import ua.zentix.base.inside.Spills;
 
 /**
  * The only way a part changes the world. It asks claim protection as an explosion of the event's cause, never touches a chunk that is not ready, and
@@ -268,6 +275,113 @@ public final class BlockWriter {
     }
 
     /**
+     * Lifts one block out with all it keeps ({@link #put} of air). What is one thing with it, the rest of a machine or the other half of a door, goes at once by the game's and its author's own rule, and what was in
+     * that rest falls out there: lifted one after another without this, each part would take the whole along, or the rest would stand as a ghost.
+     *
+     * @return false: claims keep the place, or its chunk is not ready
+     */
+    public boolean lift(BlockPos at) {
+        // nothing is read of a place that is not in memory
+        if (!may(at)) return false;
+        BlockState was = level.getBlockState(at);
+        boolean parts = was.hasBlockEntity() && beside(at, was);
+        CompoundTag kept = parts ? whole(level, at) : null;
+        if (!put(at, Blocks.AIR.defaultBlockState(), null)) return false;
+        Grains.during(level, () -> {
+            if (parts) gone(at, was, kept);
+            rest(at, was);
+        });
+        return true;
+    }
+
+    /**
+     * As {@link #set} for one block that keeps something, whose things have been given out: what is one with it goes at once by the game's and its author's rule, before the next of its parts is looked at.
+     *
+     * @param held as {@link Portion#add(BlockPos, BlockState, BlockState, CompoundTag)} has it
+     * @return the place, or nothing if it did not change
+     */
+    public List<BlockPos> leaves(BlockPos at, BlockState was, BlockState to, @Nullable CompoundTag held) {
+        List<BlockPos> done = set(new Portion().add(at, was, to, held));
+        if (!done.isEmpty()) Grains.during(level, () -> rest(at, was));
+        return done;
+    }
+
+    /** What stands beside a block that has just gone and may be one thing with it hears of it, as in the game. */
+    private void rest(BlockPos at, BlockState was) {
+        BlockState now = level.getBlockState(at);
+        for (Direction d : Direction.values()) {
+            BlockPos beside = at.relative(d);
+            if (!loaded(beside)) continue;
+            BlockState is = level.getBlockState(beside);
+            if (is.isAir() || !is.is(was.getBlock()) && !is.hasBlockEntity() && !was.hasBlockEntity()) continue;
+            // only what cannot be without it goes now; a pane or a chest that merely takes another shape does so when all are told (wake), for a law has decided about it as it stands
+            if (is.updateShape(d.getOpposite(), now, level, beside, at).isAir()) {
+                Pois.known(level, beside, is);
+                level.destroyBlock(beside, true);
+            } else if (is.hasBlockEntity() || was.hasBlockEntity()) level.neighborChanged(beside, was.getBlock(), at);
+        }
+    }
+
+    private boolean loaded(BlockPos at) {
+        return level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4) != null;
+    }
+
+    /** Whether something stands beside it that may be one machine with it: more of the same block, or another of the same mod that keeps something too. */
+    private boolean beside(BlockPos at, BlockState was) {
+        String mod = was.getBlockHolder().getRegisteredName().split(":")[0];
+        for (Direction d : Direction.values()) {
+            BlockPos beside = at.relative(d);
+            if (!loaded(beside)) continue;
+            BlockState is = level.getBlockState(beside);
+            if (is.hasBlockEntity() && (is.is(was.getBlock()) || is.getBlockHolder().getRegisteredName().startsWith(mod + ":"))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Mods clear the rest of a machine as one of its blocks goes, by what that block knows of the others. So it goes once more, by its author's rule, with all it knew but without what it kept: that is in the hand.
+     */
+    private void gone(BlockPos at, BlockState was, @Nullable CompoundTag kept) {
+        if (kept == null) return;
+        LevelChunk chunk = level.getChunkAt(at);
+        BlockState now = level.getBlockState(at);
+        Hush.empty(level, at, () -> {
+            swap(level, chunk, at, was, (CompoundTag) emptied(kept));
+            chunk.setBlockState(at, now, false);
+        });
+    }
+
+    /** The same without any thing in it, and without the numbers under which some mods keep things beside the world. */
+    private static Tag emptied(Tag tag) {
+        if (tag instanceof CompoundTag c) {
+            CompoundTag out = new CompoundTag();
+            for (String k : c.getAllKeys()) {
+                Tag t = c.get(k);
+                // what a furnace owes in experience is in the hand as well
+                if (k.equals("RecipesUsed") || t instanceof IntArrayTag i && i.size() == 4 || t instanceof CompoundTag x && thing(x)) continue;
+                out.put(k, emptied(t));
+            }
+            return out;
+        }
+        if (tag instanceof ListTag l) {
+            ListTag out = new ListTag();
+            for (Tag t : l) if (!(t instanceof CompoundTag x && thing(x))) out.add(emptied(t));
+            return out;
+        }
+        return tag.copy();
+    }
+
+    private static boolean thing(CompoundTag c) {
+        return c.contains("id", Tag.TAG_STRING) && (c.contains("count") || c.contains("Count"));
+    }
+
+    /** Whether the game would leave a block just laid there: half a door or a bed does not stand alone. */
+    public static boolean stands(ServerLevel level, BlockPos at) {
+        BlockState is = level.getBlockState(at);
+        return is.isAir() || !Block.updateFromNeighbourShapes(is, level, at).isAir();
+    }
+
+    /**
      * Lets a block that is nowhere in the world break at a place by its own rule and the game's: what it drops and what it kept fall out there. What stands at the place stays as it is, and no client sees
      * the block there. It has to be in the world for that moment: a lectern, a furnace or a mod's machine gives up what it holds only as it leaves its place.
      */
@@ -278,11 +392,58 @@ public final class BlockWriter {
         CompoundTag keeps = whole(level, at);
         Grains.during(level, () -> {
             swap(level, chunk, at, block, holds);
+            // it has stood there for no tick, and some machines look at what they were loaded with only when it is asked for (Create's deployer)
+            if (holds != null) level.getCapability(Capabilities.ItemHandler.BLOCK, at, null);
             if (level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) Block.dropResources(block, level, at, level.getBlockEntity(at));
             chunk.setBlockState(at, Blocks.AIR.defaultBlockState(), false);
             if (!stands.isAir()) swap(level, chunk, at, stands, keeps);
         });
         Shots.changed(level, at);
+    }
+
+    /** A block that is nowhere in the world and breaks at a place of it. {@code holds}: what its inside is made of; {@code goods}: puts into that what was kept elsewhere. */
+    public record Guest(BlockPos at, BlockState is, @Nullable CompoundTag holds, @Nullable Consumer<BlockEntity> goods) {}
+
+    /**
+     * As {@link #exploded}, for blocks that are nowhere in the world: each stands for that moment in free air at its place or beside it, so its own reaction, drops and things are those of a block that was hit there. Claims
+     * are not asked: they were as it left where it was.
+     */
+    public static void exploded(ServerLevel level, List<Guest> all, Explosion explosion) {
+        List<Drop> drops = new ArrayList<>();
+        Grains.during(level, () -> {
+            for (Guest g : all) {
+                BlockPos at = free(level, g.at);
+                // only where nothing is in memory
+                if (at == null) continue;
+                BlockState stood = level.getBlockState(at);
+                LevelChunk chunk = level.getChunkAt(at);
+                swap(level, chunk, at, g.is, g.holds);
+                BlockEntity inside = level.getBlockEntity(at);
+                if (inside != null) {
+                    if (g.goods != null) g.goods.accept(inside);
+                    level.getCapability(Capabilities.ItemHandler.BLOCK, at, null);
+                }
+                g.is.onExplosionHit(level, at, explosion, (stack, place) -> drop(drops, stack, place));
+                // a block that will not go by an explosion, or that leaves something in its place
+                if (level.getBlockState(at) != stood) level.setBlock(at, stood, FLAGS);
+                Shots.changed(level, at);
+            }
+        });
+        for (Drop d : drops) Block.popResource(level, d.at, d.stack);
+    }
+
+    /** The nearest place with nothing in it, else with water or grass, else over all that stands there; null: its chunk is not ready. */
+    private static @Nullable BlockPos free(ServerLevel level, BlockPos at) {
+        BlockPos wet = null;
+        for (BlockPos p : BlockPos.withinManhattan(at, 3, 5, 3)) {
+            if (level.isOutsideBuildHeight(p) || !Claims.ready(level, p)) continue;
+            BlockState s = level.getBlockState(p);
+            if (s.isAir()) return p.immutable();
+            if (wet == null && s.canBeReplaced() && !s.hasBlockEntity()) wet = p.immutable();
+        }
+        if (wet != null || !Claims.ready(level, at)) return wet;
+        for (BlockPos.MutableBlockPos p = at.mutable(); !level.isOutsideBuildHeight(p); p.move(Direction.UP)) if (level.getBlockState(p).isAir()) return p.immutable();
+        return null;
     }
 
     /** One for another without either of them noticing. */
@@ -398,10 +559,10 @@ public final class BlockWriter {
         return done;
     }
 
-    /** Lets the neighbours of changed places react as the game does: sand over them falls, water flows, a torch drops, wire goes dark. Sand that hung in the air before hangs on. */
+    /** Lets the neighbours of changed places react as the game does: sand over them falls, water flows, a torch drops, wire goes dark. Sand that hung in the air before hangs on. What drops is put together as of an explosion. */
     public void wake(List<BlockPos> changed) {
         List<BlockPos> touched = new ArrayList<>();
-        Grains.during(level, () -> react(changed, touched));
+        Spills.together(level, () -> Grains.during(level, () -> react(changed, touched)));
         tell(level, touched);
     }
 

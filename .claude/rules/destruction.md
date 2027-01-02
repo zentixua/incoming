@@ -7,21 +7,22 @@ paths:
 
 # Destruction (`mod/effects/src/destruction`)
 
-Borders and calls: `docs/design/modules.md`.
+Calls: `docs/design/modules.md`. Players have `Frame`; the engine's law of support, `Stand` (`laws.md`), waits behind `-Plaw=new`. Flight, landing and dust are one for both.
 
 ## Parts
-- `api/Destruction`: what others call. `cells(window)` for the laws; `open(level, at, cause)` → `remove`…, `close`; `weakened`, `falls`, `finish`; `sweep` for a wave far away, where only glass gives way.
-- `law/`: pure, no game classes, any thread. `Break` (a wave or gas on one block), `Opening` (a charge that touches), `Frame` (support), `Fall` (the end of a fall without motion).
-- `run/`: the running fall, no game classes. `Collapse` steps it at 1/60 s; `Track` turns a tick into bytes, `Shown` reads them on the client, both go on between by `Flight`. `Physics` loads Jolt, only `jolt/` names it.
-- `game/`: `Wreck` one running fall in the world, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them, `Panes` the far glass.
-- `client/`: `FallsShown` (pieces), `PieceMesh`, `Struck` (dust and sound of blows), `InTheWay` (big pieces as walls to smoke).
+- `api/Destruction`: what others call. `cells(window)`; `open(level, at, cause)` → `remove`…, `close`; `weakened`, `falls`, `finish`; `sweep` for far glass.
+- `law/`: pure, no game classes, any thread. `Break` (wave or gas on a block), `Opening` (a charge that touches), `Frame` (support), `Fall` (the end of a fall without motion).
+- With the engine what falls is its to say (`api/Support`, `laws-world.md`).
+- `run/`: the running fall, no game classes. `Collapse` steps it at 1/60 s; `Track` turns a tick into bytes, `Shown` reads them, both by `Flight`. `Physics` loads Jolt, only `jolt/` names it.
+- `game/`: `Wreck` one running fall, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them, `Panes` the far glass.
+- `client/`: `CracksShown`, `FallsShown` (pieces), `PieceMesh`, `Struck` (dust and sound of blows), `InTheWay` (big pieces as walls to smoke).
   A piece of a house is hollow to smoke: floors and walls are boxes of their own, eight a body, as many bodies as it takes; past `InTheWay.MANY` bodies a new piece is one coarse block. One that breaks up in the air vanishes (`Scene.vanish`), one that comes to rest is removed when its blocks stand (`Scene.remove`).
-  A block's model is asked in the world as it was before those that leave with it went (`Before`) and keeps that look: char, a frame's filling, joined pictures. A quad's own colour and full light count too.
+  A block's model is asked in the world as it was before those that leave with it went (`Before`) and keeps that look: char, a frame's filling, joined pictures.
 - What a first fall draws is drawn once before it, unseen (`client/FirstDraws`): pieces go by the game's own programs for blocks, which standing blocks do not use under Sodium, and a driver holds the frame at a program's first draw.
-  So are cracks and bits. A new way of drawing joins it (`KINDS`).
+  So are cracks and bits; a new way of drawing joins (`KINDS`).
 
 ## Laws
-- No building types or special cases: a wrong fall means a wrong law or `Material`. `FallTest` and the gallery there must hold.
+- A wrong fall means a wrong law or `Material`, never a special case. `FallTest` and the gallery there must hold.
 - `Frame` has two laws of strength. Load: how much a bond carries (`give`). Reach: how far a block is from what holds it, up and down free, sideways by the material and the height of the run it is in (`sag`, `REACH`); a span too long, and longer than it stood, goes. Boards and brick reach four blocks, concrete and logs six, glass, which bears itself alone, seven.
   What stood past its reach by two holds falls with one (`Frame.spanned`, `overhangs`); a thin link is no hold (`JOINS`), nor the next span behind the pier (`lonely`), a long span's stub has half (`STUB`). A half that hangs on the end of the look alone calls for a look to the other pier (`Frame.halves`).
 - A span breaks where its hold was lost (`Frame.breaks`), not everything on the same foot: a floor without its far wall goes whole, one beside it stays.
@@ -31,14 +32,14 @@ Borders and calls: `docs/design/modules.md`.
 - A fall that heat or water began takes no chunk ticket: a fire would load the chunks round it and burn on.
 - Only what was touched falls: `Frame` measures by the state before the event, so a player's building stands until it is hit. Balance too (`askew`).
 - Glass, doors, carpets bear only what nothing else bears (`Frame.IDLE`, `slight`), hold what has no other hold, or lets go when a front of them is gone (`BARED`), make no beam deeper: a house without its far windows is the house it was, a roof on glass walls goes with them.
-- Bonds are judged only by a load that is worked out (`noBondIsJudgedByHalfALoad`): what is missing of it looks like overload. Never cut the rounds short; `Coarse` keeps them to tens.
+- Bonds are judged only by a load that is worked out (`noBondIsJudgedByHalfALoad`): what is missing of it looks like overload. Never cut the rounds short (`Coarse`: tens).
 - A building bears one moment at a time (`Frame.waits`, `PAST`): what strikes it while a load is worked out waits its turn.
 - A look goes over whole columns first, along paved ground one block at most: with `MOST` reached, streets are left out, not a tower's top. A cave's roof, each block under its own rock, it follows only near the hole (`Frame.ROOF`): a mountain's are one skin of 100,000 blocks. Where it ends the rest holds only if that stands itself (`beyond`); a second look measures the building as it stood when the fall began, with what the first did to it (`Frame.suffered`, `Collapse.began`), or towers fall of themselves. What hung in the air before is held once in every `HELD` blocks. Two falls side by side look again at rest (`Falls.tick`).
 - Sand, gravel and powder beside a change of ours (`base/inside/Grains`): the game drops them at any change beside them, each that falls sets off the next, and maps hang streets and roofs of powder in the air. What we change lets go only what stood on it. A part that changes blocks past `BlockWriter` does it in `BlockWriter.changing`.
 - Ground is ground by its place, never by its material: natural blocks that go down into the land, or beside themselves, as a cave's roof, unless they are a narrow piece among built blocks (`Frame.Ground`). A mass of stone that something built carries is a part of the building, however thick; one that nothing carries is its own ground (`floats`, `island`). No bond starts above its own limit.
 - A fall ends only when all it touched stands (`Collapse.settled`, `Frame.hangs`): what is beside a place it emptied must have a way down to the land as the world is now, for the frame never lets go what it took for ground. What has none, and had one before the event (`Collapse.first`), comes down, that alone.
 - A hole or a crater is measured in metres of the world along the face and in metres of the material only into it: a block of a thin wall is still a metre wide.
-- A block that bent and held keeps its strain (`Break.strain`, `game/Cracks`, saved with the chunk, worn as the game's own cracks); it weakens the block for the next blast, not for the support law, whose bonds stand too close to their limits.
+- A block that bent and held keeps its strain (`Break.strain`, `game/Cracks`, saved with the chunk, told with it and once when it changes, `cracksAreToldOnce`); it weakens the block for the next blast, not for the support law, whose bonds stand too close to their limits.
 - Contact: how deep a hole goes is counted in metres of material, never in blocks (`aWallOfThinBlocksIsCountedByItsMaterial`; sheets piled solid end at `Opening.LONGEST`). It is as wide as the charge breaches deep (FM 5-250), in natural stone too where the way out is covered; only a way out into the open is held to a narrow cone, or slopes would blow out sideways. A charge in the ground opens a cellar on any side of it. One gone into a plate opens at least what it would lying on it, counted from the face, until it has left that plate (`aChargeInAFloorOpensNoLessThanOnIt`).
 - A charge deep in a mass (`Opening.contact` with `deep`): a hollow, the broken ground fills it from below (`BULKING`), what is left is how far the ground over it sinks. `Opening.sinks` tells that depth to the picture (`BuriedBlast.subsides`): one law, never a second number. Those columns are `Removals.loosened` and go on by `Destruction.Event.loosen` (or `take`): ground in its place without side bonds (`Cells.loosened`), so `Frame` drops it with what stands on it, whole blocks kept (`Stuff.kept`). Crowns are followed over edges too: players lay leaves corner to corner.
 - Round the hollow (`Opening.jolt`): rock and masonry within `GROUND` radii of it go to rubble where they stand (`Removals.ground`, `Materials.ground`, written by `Destruction.grind` before the event opens, so its fall sees them so), and roofs of caves come off, the rarer the farther.
@@ -98,7 +99,6 @@ Borders and calls: `docs/design/modules.md`.
 - `./gradlew :effects:test -PallTests`, `./gradlew runPartsTest` (falls in a real world; `LAB_NO_PHYSICS=true`: as on a machine without the library; `-PwithSable`: the tests of craft too), `LAB_BENCH=<n> ./gradlew runPartsServer` (ticks with n nine-storey blocks falling at once; with `LAB_HITS=<m>` m charges of 50 kg at the front of each, one every other tick; `LAB_BUILDS`, `LAB_BUILD`: a building of people instead; how much falls differs by half between runs),
   `LAB_HEAVY=corner|tower|five|city|cottage ./gradlew runPartsServer -PwithSable -PwithLithium` (lab/Heavy: lived-in houses blown up beside two walking players; ticks, items, memory),
   `tools/lab_film.sh <scene>` (a clip of a `LabScene`).
-- A city: `LAB_CITY=<blocks of TNT>` (`lab/City`; `LAB_CELLAR=true`: one slab and cellar under all; `LAB_HEAPS`): dynamite under a tower among houses, streets and roofs of hanging powder.
-- Furniture burning in a town: `LAB_BURNT=<pieces>` (`lab/BurntTown`). Wooden tower, `LAB_BLAZE=<storeys>`, mines in caves, `LAB_MINE=<mines>` (`lab/Ablaze`; without a server `MineBench`).
+- More scenes: a city, `LAB_CITY=<blocks of TNT>` (`lab/City`; `LAB_CELLAR=true`, `LAB_HEAPS`); furniture burning in a town, `LAB_BURNT=<pieces>` (`lab/BurntTown`); a wooden tower, `LAB_BLAZE=<storeys>`, mines in caves, `LAB_MINE=<mines>` (`lab/Ablaze`; without a server `MineBench`).
 - Why did it fall: `-Dzentix.falls.why=true` on the server (`LAB_WHY=1` in the runs) logs what the events took and every part let go, and by what: `gone` (what held it was taken), `load`, `blow` (something lay or fell on it), `reach` (too far from a hold), `balance`.
 - What people really build: structure files (`.nbt`, never in git) in `LAB_BUILDS=<folder>`: `runPartsTest` strikes each with one charge of 50 kg and nine more and fails on what hangs; `LAB_BUILD=<name> tools/lab_film.sh build` films one.

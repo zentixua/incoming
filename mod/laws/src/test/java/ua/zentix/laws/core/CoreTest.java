@@ -311,11 +311,14 @@ class CoreTest {
         long at = At.of(40, 9, 3);
         u.hear(new Line.Set(at, 0, new Held(5, null), 302));
         u.hear(new Line.Saving(At.chunk(at), 402, false));
-        u.tidy();
+        // something is still owed to one of them, for as long as it takes
+        u.tidy(Set.of(At.chunk(7, 0)));
+        assertEquals(Set.of(At.chunk(at), At.chunk(7, 0)), u.chunks());
+        u.tidy(Set.of());
         assertEquals(Set.of(At.chunk(at)), u.chunks());
         assertEquals(1, u.forward(At.chunk(at), 102).ops().size());
         u.saved(At.chunk(at), 402, false);
-        u.tidy();
+        u.tidy(Set.of());
         assertTrue(u.chunks().isEmpty());
     }
 
@@ -402,5 +405,75 @@ class CoreTest {
             ends.add(g.end());
         }
         assertEquals(ends.get(0), ends.get(1));
+    }
+
+    /** Two halves of a wall that was broken are one building still; a player joins the far one to another wall, and takes that away again while a charge at the near end waits for its guard. What happens at the other wall waits for it: in any order the same. */
+    @Test
+    void whatIsAskedWithABuildingWaitsForIt() {
+        Scene s = new Scene("unjoin");
+        int boards = ua.zentix.laws.plain.PlainFacts.BOARDS, brick = ua.zentix.laws.plain.PlainFacts.BRICK, glass = ua.zentix.laws.plain.PlainFacts.GLASS;
+        s.land(-96, -96, 223, 127);
+        s.box(0, 0, 8, 75, 3, 8, boards);
+        s.box(36, 0, 8, 44, 3, 8, glass);
+        s.box(96, 0, 8, 130, 3, 8, boards);
+        s.box(1, 0, 8, 5, 3, 8, glass);
+        for (int x : new int[]{0, 20, 60, 75, 96, 104, 115, 130}) s.box(x, 0, 6, x, 3, 10, brick);
+        s.burst(3, 0, 40, 1, 10, 6);
+        for (int y = 0; y < 4; y++) for (int x = 76; x <= 95; x++) { s.change(60, x, y, 8, brick); s.change(82, x, y, 8, ua.zentix.laws.plain.PlainFacts.AIR); }
+        s.burst(80, 0, 2, 1, 11, 4);
+        s.burst(83, 0, 125, 1, 10, 4);
+        s.until = 120;
+        s.back = 1;
+        Laws l = new ua.zentix.laws.run.Run(ua.zentix.laws.plain.Plain.with(new ua.zentix.laws.plain.PlainFacts()), 0, Scene.HIGH, new ua.zentix.laws.run.Answers(), true);
+        String want = null;
+        for (int k = -1; k < 12; k++) {
+            Engine e = new Engine(l, k < 0 ? Wait.Rule.NONE : Wait.Rule.ALL);
+            e.late = true;
+            if (k >= 0) { e.chance = new Random(k); e.latest = k % 2 == 1; }
+            Game g = new Game(s, k < 0 ? Game.Ways.PLAIN : new Game.Ways(k, 3, 3, 0, 0, 1 << 30, true), l, e, new Drive());
+            Random r = new Random(k);
+            if (k >= 0 && k % 4 > 1) for (int q = 0; q < 100; q++) g.tick();
+            while (e.world() < 140 || !e.written()) {
+                g.tick();
+                if (k < 0) { do { while (e.work()) { } } while (g.serve()); g.write(); } else for (int q = r.nextInt(12); q > 0 && e.work(); q--) { }
+            }
+            String got = g.history + " " + g.end();
+            if (k < 0) want = got; else assertEquals(want, got, "order " + k);
+        }
+    }
+
+    /** Somebody bores a block of a house while another's charge shakes it: he is asked for his block, though he has pushed nothing. */
+    @Test
+    void whoTakesABlockIsAskedForIt() {
+        Laws l = Scene.laws();
+        Engine e = new Engine(l);
+        Game g = hut(l, e);
+        g.scene.gives.clear();
+        g.scene.burst(3, 0, 3, 0, -2, 2);
+        g.scene.gives.add(new Scene.Give(4, 0, ua.zentix.laws.run.Run.bored(7777, new long[]{At.of(6, 1, 5)}), 0));
+        boolean asked = false;
+        while (!g.over()) {
+            g.tick();
+            do { while (e.work()) { } asked |= e.asked().stream().anyMatch(a -> a.deed() == 7777 && a.at() == At.of(6, 1, 5)); } while (g.serve());
+        }
+        assertTrue(asked, () -> "" + g.history);
+    }
+
+    /** The world is saved between the last step of an event and what it writes: nothing is on its way, and the engine still has the land. Which save of it there was stays known until it has let go of it, for what is in the air may come down there. */
+    @Test
+    void landTheEngineHoldsIsNotForgotten() {
+        Laws laws = Scene.outside();
+        Engine e = new Engine(laws);
+        long c = At.chunk(3, 3);
+        try (Journal j = new Journal(new Drive(), laws, e)) {
+            j.hear(new Line.Land(c, 77, null, Ground.NONE));
+            while (e.work()) { }
+            assertTrue(e.still() && e.holds());
+            j.record();
+            assertNotNull(j.unsaved.forward(c, 77), "a kill now, and what lands there is lost");
+            j.tick();
+            j.record();
+            assertFalse(j.unsaved.concerns(c));
+        }
     }
 }

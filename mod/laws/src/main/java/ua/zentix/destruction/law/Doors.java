@@ -50,7 +50,13 @@ public final class Doors {
     public static final class TheFront implements Front {
         @Override public int reach(Curve c) { return OneFront.reach(wave(c), true); }
 
-        @Override public double arrives(Curve c, double r) { return new Way(c).arrives(r); }
+        /** Whoever asks asks for every distance of one charge, one after the other. */
+        @Override public double arrives(Curve c, double r) {
+            Way w = last;
+            if (w == null || !(w.c == c || w.c instanceof Tnt a && c instanceof Tnt b && a.kg == b.kg)) last = w = new Way(c);
+            synchronized (w) { return w.arrives(r); }
+        }
+        private volatile Way last;
 
         /** The way out from a charge, a tenth of a block after the other: each face of a field asks how long the front takes to it. */
         private static final class Way {
@@ -93,7 +99,7 @@ public final class Doors {
                     double r = Math.max(.5, Math.sqrt((double) dx * dx + dy * dy + dz * dz)), p = wave.peak(r) * front.share(dx, dy, dz, false), i = wave.impulse(r) * front.share(dx, dy, dz, true), share = Math.min(1, i / wave.impulse(r));
                     if (share <= 0) return null;
                     if (p < 100) return new Brings(0, 0, 0, 0, share);
-                    double on = Break.onFace(p, Math.max(0, -(dx * D[face][0] + dy * D[face][1] + dz * D[face][2]) / r));
+                    double on = Bends.onFace(p, Math.max(0, -(dx * D[face][0] + dy * D[face][1] + dz * D[face][2]) / r));
                     return new Brings(Math.rint(on), whole(i * on / p, 1000), Math.E * whole(i / p, 1e6), way.arrives(r), share);
                 }
             };
@@ -114,9 +120,9 @@ public final class Doors {
             for (Press p : presses) {
                 int i = p.block(), way = p.face() ^ 1;
                 if (gone[i]) continue;
-                long a = Break.press(now, s.x[i], s.y[i], s.z[i], p.peak(), p.push(), way);
+                long a = Bends.press(now, s.x[i], s.y[i], s.z[i], p.peak(), p.push(), way);
                 double bears = 1;
-                if (Break.breaks(a)) { broken[i] = true; bears = Bore.bore(now, s.x[i], s.y[i], s.z[i], p.peak(), p.push(), way); for (int k = 0; k < 3; k++) v[k][i] += D[way][k] * Break.speed(a); }
+                if (Bends.breaks(a)) { broken[i] = true; bears = Bore.bore(now, s.x[i], s.y[i], s.z[i], p.peak(), p.push(), way); for (int k = 0; k < 3; k++) v[k][i] += D[way][k] * Bends.speed(a); }
                 if (way / 2 == 1) continue;
                 Stand.Push to = way < 2 ? px : pz;
                 int sign = (way & 1) == 0 ? 1 : -1;
@@ -159,7 +165,8 @@ public final class Doors {
             boolean[] gone = before.clone();
             return new Work() {
                 private final List<Gone> went = new ArrayList<>();
-                private final List<Out> outs = new ArrayList<>();
+                /** By block: how far it has bent, and since when. */
+                private final double[] bends = new double[n], since = new double[n];
                 private double last, until;
                 private int next;
                 /** What it has become is asked for before anything else comes. */
@@ -178,29 +185,67 @@ public final class Doors {
                             fronts.forEach(this::front);
                             continue;
                         }
+                        if (stirs(todo.get(next))) { stir(todo.get(next++), now); continue; }
                         // all that comes in one moment and is no burst is one question
                         List<Solid.Press> press = new ArrayList<>();
                         boolean[] taken = new boolean[n];
-                        for (; next < todo.size() && todo.get(next).when() == now && !(todo.get(next) instanceof Burst); next++) switch (todo.get(next)) {
+                        for (; next < todo.size() && todo.get(next).when() == now && !(todo.get(next) instanceof Burst) && !stirs(todo.get(next)); next++) switch (todo.get(next)) {
                             case Hit h -> press.add(new Solid.Press(h.block(), h.face(), h.peak(), h.push()));
                             case Taken t -> taken[t.block()] = !gone[t.block()];
                             case Burst u -> throw new IllegalStateException();
                             case Becomes w -> throw new IllegalStateException();
+                            case Shake u -> throw new IllegalStateException();
+                            case Wind u -> throw new IllegalStateException();
                         }
                         ask(now, taken, press);
                     }
+                    // what still blows or shakes finds what the others have left
+                    if (next == todo.size() && last <= until) for (Came c : todo) if (stirs(c) && c.when() + length(c) > last && went.size() + lost > (int) known.getOrDefault(c, 0)) stir(c, last);
                     return next == todo.size() && last <= until;
                 }
 
+                private static boolean stirs(Came c) { return c instanceof Shake || c instanceof Wind; }
+                private static double length(Came c) { return c instanceof Shake s ? s.seconds() : ((Wind) c).seconds(); }
+                /** How much had gone when each of them was last asked; and of that, what another law took. */
+                private final java.util.Map<Came, Integer> known = new java.util.HashMap<>();
+                private int lost;
+
+                /** {@code from}: nothing of it goes before that. */
+                private void stir(Came c, double from) {
+                    List<Integer> on = c instanceof Shake k ? k.on() : ((Wind) c).on();
+                    int[] of = on == null ? IntStream.range(0, n).toArray() : on.stream().mapToInt(i -> i).toArray();
+                    if (Arrays.stream(of).allMatch(i -> gone[i])) { known.put(c, went.size() + lost); return; }
+                    Stand s = new Stand(b.found(), Arrays.stream(of).map(i -> b.x()[i]).toArray(), Arrays.stream(of).map(i -> b.y()[i]).toArray(), Arrays.stream(of).map(i -> b.z()[i]).toArray());
+                    for (int k = 0; k < of.length; k++) if (gone[of[k]]) s.here[k] = false;
+                    if (b.now() != null) s.becomes(b.now());
+                    for (Stirs.Gone g : c instanceof Shake k ? Stirs.shake(s, k.g(), k.way(), k.beat(), k.seconds()) : Stirs.wind(s, ((Wind) c).pa(), ((Wind) c).wx(), ((Wind) c).wz(), ((Wind) c).seconds())) {
+                        double when = Math.max(from, c.when() + g.when());
+                        gone[of[g.block()]] = true;
+                        went.add(new Gone(of[g.block()], when, g.fell(), g.vx(), 0, g.vz(), c));
+                        last = Math.max(last, when);
+                    }
+                    known.put(c, went.size() + lost);
+                }
+
                 private void ask(double now, boolean[] taken, List<Solid.Press> press) {
+                    Cells found = left(0);
                     Solid.Answer a = solid.ask(b, gone.clone(), taken, press);
+                    for (Solid.Press p : press) if (a.goes()[p.block()] == Solid.Goes.STANDS && !gone[p.block()] && !taken[p.block()]) bends(found, p.block(), b.x()[p.block()], b.y()[p.block()], b.z()[p.block()], p.face(), p.peak(), p.push(), now);
                     for (int i = 0; i < n; i++) {
-                        if (taken[i]) { gone[i] = true; continue; }
+                        if (taken[i]) { gone[i] = true; lost++; continue; }
                         if (gone[i] || a.goes()[i] == Solid.Goes.STANDS) continue;
                         gone[i] = true;
                         went.add(new Gone(i, now, a.goes()[i] == Solid.Goes.FALLS, a.vx()[i], a.vy()[i], a.vz()[i]));
                     }
                     last = Math.max(last, now);
+                }
+
+                /** That face has had so much: how far its block has bent by it. One that goes all the same is not told of ({@link #bent}). */
+                private void bends(Cells in, int i, int x, int y, int z, int face, double peak, double push, double when) {
+                    // as the laws themselves: less is no push on a wall
+                    if (peak < 300 || push <= 0) return;
+                    double share = Math.min(.99, Bends.strain(Bends.press(in, x, y, z, peak, push, face ^ 1)));
+                    if (share >= SEEN && share > bends[i]) { bends[i] = share; since[i] = when; }
                 }
 
                 private void front(Burst u) {
@@ -225,19 +270,11 @@ public final class Doors {
                     Cells now = left(up);
                     Stand s = new Stand(now, x, y, z);
                     Many w = new Many(now, s, l.stream().map(u -> new Many.Charge(u.x(), u.y() + up, u.z(), u.joules() / Blown.HEAT, 0)).toList(), 1);
-                    // each as far as it breaks a pane, or as the houses go: past that a charge is none to them, as Village has it
-                    Many.Tops tops = new Many.Tops(List.of(s));
-                    w.common = new Many.Common() {
-                        @Override public Cells land() { return now; }
-                        @Override public OneFront front(Many.Charge q) {
-                            int far = Math.max(Math.max(Math.max(q.x() - tops.lo[0], tops.hi[0] - q.x()), Math.max(q.z() - tops.lo[1], tops.hi[2] - q.z())), Math.max(q.y() + 1, tops.hi[1] + 1 - q.y())) + 2;
-                            return Many.front(now, tops, q, Many.lift(now, q), Math.min(OneFront.reach(OneFront.Wave.tnt(q.kg()), true) + 1, far));
-                        }
-                    };
                     w.work();
                     java.util.Map<Long, Integer> index = new java.util.HashMap<>();
                     for (int k = 0; k < of.length; k++) index.put(key(x[k], y[k], z[k]), k);
                     double when = l.getFirst().when();
+                    double pushed = 0;
                     for (Blown.Gone g : w.answer()) {
                         int k = index.get(key(g.x(), g.y(), g.z())), i = of[k];
                         double[] v = new double[3];
@@ -247,9 +284,11 @@ public final class Doors {
                             for (int q = 0; q < 3; q++) v[q] = all == 0 ? 0 : v[q] / all * w.pace[k];
                         }
                         gone[i] = true;
+                        if (!g.fell()) pushed = Math.max(pushed, g.when());
                         went.add(new Gone(i, when + g.when(), g.fell(), v[0], v[1], v[2]));
                         last = Math.max(last, when + g.when());
                     }
+                    for (int k = 0; k < of.length; k++) if (!gone[of[k]]) for (int q = 0; q < 6; q++) bends(now, of[k], x[k], y[k], z[k], q, w.most[6 * k + q], w.had[6 * k + q], when + pushed);
                 }
 
                 /** To the law all under 0 is ground. A charge in a cellar under the building lies lower than its lowest block: all of it is counted from the charge then. */
@@ -273,27 +312,26 @@ public final class Doors {
                     int up = lift(List.of(u), y);
                     Cells now = left(up);
                     Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y() + up, u.z()}, u.joules() / Blown.HEAT, 1, false);
-                    Outs o = new Outs(now, x, y, z, w, new Burst(u.when(), u.x(), u.y() + up, u.z(), u.joules(), u.burns(), u.kg(), u.curve(), u.field()));
-                    for (double t = Outs.LOOKS; !w.on(t); t += Outs.LOOKS) o.look(t);
-                    List<Out> told = new ArrayList<>();
-                    o.all(told);
-                    for (Out q : told) outs.add(new Out(q.x(), q.y() - up, q.z(), q.face(), q.from(), q.to(), q.joules(), q.kg(), q.soot()));
-                    for (Out q : outs) last = Math.max(last, q.to());
+                    w.on(1e9);
                     List<Blown.Gone> l = w.answer();
                     java.util.Map<Long, Integer> index = new java.util.HashMap<>();
                     for (int k = 0; k < of.length; k++) index.put(key(x[k], y[k], z[k]), k);
+                    double pushed = 0;
                     for (Blown.Gone g : l) {
                         int k = index.get(key(g.x(), g.y(), g.z())), i = of[k];
                         double[] v = g.fell() ? new double[3] : w.speed(k);
                         gone[i] = true;
+                        if (!g.fell()) pushed = Math.max(pushed, g.when());
                         went.add(new Gone(i, u.when() + g.when(), g.fell(), v[0], v[1], v[2]));
                         last = Math.max(last, u.when() + g.when());
                     }
+                    // the most it was asked with: what sucks it afterwards takes the push back, and not what it has bent
+                    for (int k = 0; k < of.length; k++) if (!gone[of[k]]) for (int q = 0; q < 6; q++) bends(now, of[k], x[k], y[k], z[k], q, w.under[6 * k + q], w.bore[6 * k + q], u.when() + pushed);
                 }
 
                 @Override public List<Gone> gone() { return went.stream().filter(g -> g.when() < until).sorted(Comparator.comparingDouble(Gone::when).thenComparingInt(Gone::block)).toList(); }
-                @Override public List<Out> out() { return outs.stream().filter(o -> o.to() <= until).sorted(Comparator.comparingDouble(Out::from)).toList(); }
                 @Override public double rests() { return last; }
+                @Override public List<Bent> bent() { return IntStream.range(0, n).filter(i -> bends[i] > 0 && since[i] < until && !gone[i]).mapToObj(i -> new Bent(i, since[i], bends[i])).toList(); }
             };
         }
         private static long key(int x, int y, int z) { return (long) (x + 100_000) << 40 | (long) (y + 100_000) << 20 | z + 100_000; }
