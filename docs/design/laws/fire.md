@@ -64,7 +64,7 @@ Outside the game by `probe/build-fire/run.sh <trial>` and `blast.sh <trial>`. **
 | **L7** | the game's test house: fire ends, its ridge comes down by what `Cell.strength` leaves (`aHouseBurnsAndItsRoofFalls`) | passes with destruction's own question; the new solid asks once it is in the game |
 
 **What changed in today's tests, and why.** Smoke and the next block take longer, for a fire here begins with a corner of one block: clocks of 10 to 60 s became 60 to 220, a house is *burnt down* within 8 min and its last logs out within 15, a fire on
-a roof comes down within 40. A shut passage or stair well smothers: both have a way in and out now. A hall of any size up to 130 000 blocks has its smoke, thinner and never none: the size at which it ended was the old net's, and asked for no more.
+a roof comes down within 40. TNT over a plank just lit goes off after some 100 s and not 30. A shut passage or stair well smothers: both have a way in and out now. A hall of any size up to 130 000 blocks has its smoke, thinner and never none: the size at which it ended was the old net's, and asked for no more.
 
 **Time.** A flame spreads in real time; what has nothing new to light takes its fuel 72 times as fast on a vanilla day (section 4.3). Without that a house burns for two hours.
 

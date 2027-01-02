@@ -1143,11 +1143,11 @@ public final class Fire {
 
     /** W that rise over each column of a hall, and the height they rise from; for one hall at a time. */
     private final Long2DoubleOpenHashMap rises = new Long2DoubleOpenHashMap(), feet = new Long2DoubleOpenHashMap();
-    /** W/(m² K) where a stream strikes a face. */
-    private static final double STRIKES = 30;
+    /** W/(m² K) where a stream meets a face. */
+    private static final double STREAMS = 30;
 
-    /** What flames give a ceiling they strike: as warm as a flame of that strength is at that height (Alpert 1972), {@code .9} of it where no more is than the flame itself. */
-    private double strikes(int x, int y, int z) {
+    /** What flames give a ceiling they meet: as warm as a flame of that strength is at that height (Alpert 1972), {@code .9} of it where no more is than the flame itself. */
+    private double jets(int x, int y, int z) {
         double watts = 0, foot = y;
         for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) {
             long at = Place.key(x + i, 0, z + k);
@@ -1158,7 +1158,7 @@ public final class Fire {
         }
         if (watts <= 0) return 0;
         double over = Math.min(900, 16.9 * Math.pow(watts / 1e3, 2 / 3.) / Math.pow(Math.max(.5, y - foot), 5 / 3.)), k = world() + over;
-        return STRIKES * over + .5 * SIGMA * (Math.pow(k, 4) - Math.pow(world(), 4));
+        return STREAMS * over + .5 * SIGMA * (Math.pow(k, 4) - Math.pow(world(), 4));
     }
 
     private double[] need = {}, sight, flux, area, glowS, glowW, upA, upB, drawn, foot, wide, much, hold;
@@ -1313,7 +1313,7 @@ public final class Fire {
         if (cold) halls.sleep(h);
     }
 
-    /** Of the heat of what comes out of an opening what strikes the wall one, two and three blocks over it. */
+    /** Of the heat of what comes out of an opening what meets the wall one, two and three blocks over it. */
     private static final double[] OVER_IT = {.8, .5, .3};
 
     /** Hot gas that leaves by an opening stands along the wall over it, and what of it found no air inside burns there: the way a fire climbs a house from window to window. */
@@ -1408,9 +1408,9 @@ public final class Fire {
             double f = much[p] * (ROOM_AIR * (a.warmth(p) - k) + upA[p] * SIGMA * (Math.pow(a.warmth(p), 4) - Math.pow(k, 4))), down = sees * much[p] * seen(h, p, k);
             a.heat(p, -f * dt);
             takes(h, p, down * dt);
-            double strike = side == Halls.CEILING && any ? strikes(c.x, c.y, c.z) * (c.heat < 1 ? 1 : .5) : 0;
-            if (strike > 0) a.heat(p, -strike * dt);
-            double to = f + down + light + strike;
+            double jet = side == Halls.CEILING && any ? jets(c.x, c.y, c.z) * (c.heat < 1 ? 1 : .5) : 0;
+            if (jet > 0) a.heat(p, -jet * dt);
+            double to = f + down + light + jet;
             toWalls += to * dt;
             if (c.faced != clock) {
                 c.faced = clock;

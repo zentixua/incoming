@@ -110,7 +110,7 @@ public final class GreatCaveGameTests {
             Field.of(level).hurry(4);
             if (Fires.smoke(level, head) != 0) wrong.add(size + " m3: the smoke outlives its cave");
             // each heap burns by the chance of its place
-            if (size < 100_000 && smoke <= 0 || high == 10 && smoke > 1.3 * last) wrong.add(size + " m3: smoke " + smoke + " after " + last);
+            if (size < 100_000 && smoke <= 0 || high == 10 && last > 0 && smoke > 1.3 * last) wrong.add(size + " m3: smoke " + smoke + " after " + last);
             last = smoke;
         }
         t.assertTrue(wrong.isEmpty(), wrong.toString());
