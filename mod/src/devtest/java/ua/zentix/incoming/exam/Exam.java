@@ -267,7 +267,7 @@ public final class Exam {
     }
 
     private void begun(boolean already) {
-        hung = before.hanging();
+        hung = before.hanging(new BitSet());
         last = before.like();
         System.arraycopy(before.ids, 0, last.ids, 0, last.ids.length);
         seen = before.like();
@@ -427,10 +427,10 @@ public final class Exam {
             zones.addProperty(z.name(), round(of == 0 ? 0 : 100. * n / of));
         }
         o.add("zones", zones);
-        BitSet hangs = last.hanging();
+        BitSet hangs = last.hanging(hung);
         int hanging = 0;
         JsonArray where = new JsonArray();
-        for (int i = hangs.nextSetBit(0); i >= 0; i = hangs.nextSetBit(i + 1)) if (!hung.get(i)) {
+        for (int i = hangs.nextSetBit(0); i >= 0; i = hangs.nextSetBit(i + 1)) {
             if (hanging++ < 5) where.add(last.pos(i).subtract(stage.o).toShortString() + " " + BuiltInRegistries.BLOCK.getKey(Land.state(last.ids[i]).getBlock()).getPath());
         }
         o.addProperty("hangs", hanging);

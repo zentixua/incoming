@@ -265,8 +265,9 @@ final class Scenes {
                 s.zone("near end", 40, 0, -5, 51, 27, 5);
             }, s -> {
                 if (!there) s.away(-88, 8);
+                s.later.put(299, s::tellAway);
                 s.later.put(300, () -> s.way.charge(s.l, Vec3.atCenterOf(s.at(36, 0, 0)), 200));
-                s.later.put(420, () -> s.back());
+                s.later.put(420, s::back);
                 s.later.put(560, () -> {});
             }).lasts(560, 2400));
         }

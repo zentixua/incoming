@@ -77,8 +77,8 @@ final class Land {
         return !s.isAir() && !(s.getBlock() instanceof BaseFireBlock) && !(s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) && !s.canBeReplaced() && !(s.getBlock() instanceof net.minecraft.world.level.block.BushBlock);
     }
 
-    /** Matter that nothing joins, face to face, to the rim of the box or its lowest layer. */
-    BitSet hanging() {
+    /** Matter that nothing joins, face to face, to the rim of the box, its lowest layer, or to what hung there before and still does. */
+    BitSet hanging(BitSet before) {
         BitSet free = new BitSet(ids.length);
         byte[] known = new byte[16];
         for (int i = 0; i < ids.length; i++) {
@@ -88,6 +88,7 @@ final class Land {
         }
         IntArrayFIFOQueue next = new IntArrayFIFOQueue();
         for (int y = 0; y < h; y++) for (int z = 0; z < d; z++) for (int x = 0; x < w; x++) if (y == 0 || x == 0 || z == 0 || x == w - 1 || z == d - 1) reach(free, next, at(x, y, z));
+        for (int i = before.nextSetBit(0); i >= 0; i = before.nextSetBit(i + 1)) reach(free, next, i);
         while (!next.isEmpty()) {
             int i = next.dequeueInt(), x = i % w, z = i / w % d, y = i / w / d;
             if (x > 0) reach(free, next, i - 1);

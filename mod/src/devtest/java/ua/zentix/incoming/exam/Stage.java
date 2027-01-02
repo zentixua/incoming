@@ -48,7 +48,6 @@ final class Stage {
 
     /** Chunks the exam keeps in memory for the scene. */
     final Set<Long> held = new HashSet<>();
-    private int gone;
 
     Stage(ServerLevel l, BlockPos o, Way way) {
         this.l = l;
@@ -139,13 +138,14 @@ final class Stage {
         for (long c : held) if (net.minecraft.world.level.ChunkPos.getX(c) < o.getX() + x0 >> 4 || net.minecraft.world.level.ChunkPos.getX(c) > o.getX() + x1 >> 4) l.setChunkForced(net.minecraft.world.level.ChunkPos.getX(c), net.minecraft.world.level.ChunkPos.getZ(c), false);
     }
 
+    /** How many of its chunks are out of memory now: with none it proves nothing. */
+    void tellAway() {
+        int n = (int) held.stream().filter(c -> l.getChunkSource().getChunkNow(net.minecraft.world.level.ChunkPos.getX(c), net.minecraft.world.level.ChunkPos.getZ(c)) == null).count();
+        asked.put("was away", () -> n);
+    }
+
     void back() {
-        // what was let go was written and read again, or it proves nothing
-        asked.put("was away", () -> gone);
-        for (long c : held) {
-            if (l.getChunkSource().getChunkNow(net.minecraft.world.level.ChunkPos.getX(c), net.minecraft.world.level.ChunkPos.getZ(c)) == null) gone++;
-            l.setChunkForced(net.minecraft.world.level.ChunkPos.getX(c), net.minecraft.world.level.ChunkPos.getZ(c), true);
-        }
+        for (long c : held) l.setChunkForced(net.minecraft.world.level.ChunkPos.getX(c), net.minecraft.world.level.ChunkPos.getZ(c), true);
     }
 
     /** So many of it there are: in containers of the place, on the ground, in the air. */

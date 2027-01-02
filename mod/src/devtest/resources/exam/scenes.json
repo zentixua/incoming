@@ -106,4 +106,9 @@
 {"id":"r6x","parts":"burst solid","quick":false},
 {"id":"r12ax","parts":"solid","quick":false},
 {"id":"r13ax","parts":"solid","quick":false},
-{"id":"r5h","parts":"solid","quick":false}]
+{"id":"r5h","parts":"solid","quick":false},
+{"id":"edge-away","parts":"world burst solid","quick":false},
+{"id":"edge-there","parts":"world burst solid","quick":false},
+{"id":"machine","parts":"world burst","quick":false},
+{"id":"end-island","parts":"solid burst end","quick":false},
+{"id":"nuke-1kt","parts":"weapon city nuke","quick":false}]

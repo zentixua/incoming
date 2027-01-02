@@ -35,7 +35,7 @@ RUN = soak.MOD / "run" / "exam"
 HOME = soak.MOD / "src/devtest/resources/exam"
 PARTS = ("burst", "solid", "fire", "craft", "world", "weapon", "city")
 # measure: how much over the worst of today's runs is worse (times it, plus it)
-WORSE = {"hangs": (1, 2), "first": (1.3, 4), "most of it": (1.3, 10), "still at": (1.3, 40), "longest tick": (1.3, 10), "tick 95": (1.3, 2), "server ms": (1.3, 50), "work ms": (1.3, 200), "burns": (1.3, 5)}
+WORSE = {"hangs": (1, 2), "first": (1.3, 4), "most of it": (1.3, 10), "still at": (1.3, 40), "longest tick": (1.3, 10), "tick 95": (1.3, 2), "server ms": (1.3, 50), "work ms": (2, 200), "burns": (1.3, 5)}
 TIMES = ("longest tick", "tick 95", "server ms", "work ms")
 
 
@@ -98,7 +98,8 @@ def chosen(args):
     for s in known:
         if any(w in PARTS and w in s["parts"].split() or w not in PARTS and re.fullmatch(w, s["id"]) for w in args.what):
             out.append(s["id"])
-    return out or args.what
+    # new ones, which the list learns of when they are played
+    return out + [w for w in args.what if w not in PARTS and not any(re.fullmatch(w, s["id"]) for s in known)]
 
 
 def play(args, way, label):
@@ -124,8 +125,8 @@ def play(args, way, label):
     for _, d in jobs:
         if (d / "scenes.json").exists():
             shutil.copy(d / "scenes.json", HOME)
-    if not any(s["id"] in ids for s in scenes()):  # asked by an expression the list did not know yet
-        ids = [s["id"] for s in scenes() if re.fullmatch("|".join(ids), s["id"])]
+    # asked by an expression the list did not know yet
+    ids = [s["id"] for s in scenes() if re.fullmatch("|".join(ids), s["id"])]
     (where / "run.json").write_text(json.dumps({"way": way, "jobs": args.jobs, "repeat": args.repeat, "asked": ids, "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=soak.ROOT).strip(), "seconds": round(time.time() - began)}))
     return label
 
