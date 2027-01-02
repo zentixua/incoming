@@ -21,6 +21,12 @@ final class Hits {
     /** Under a rule that is new in this tick, or with more to bear, and by whose deed. */
     final Map<Long, Long> ruled = new TreeMap<>(ua.zentix.laws.core.Hangs.ORDER);
 
+    /** The ground that goes to and fro under these blocks. */
+    final Map<Long, List<Mails.Tremor>> shakes = new TreeMap<>(ua.zentix.laws.core.Hangs.ORDER);
+
+    /** Land that comes off, and by whose deed. */
+    final Map<Long, Long> shed = new TreeMap<>(ua.zentix.laws.core.Hangs.ORDER);
+
     /** Of {@link #absent} what another law took or the game took from a building that is shaken: no honest digging. */
     final Set<Long> lost = new HashSet<>();
 
