@@ -1,6 +1,6 @@
 package ua.zentix.base.api;
 
-import it.unimi.dsi.fastutil.ints.IntArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
 
 /**
@@ -56,17 +56,19 @@ public final class Inside {
         int[] steps = {1, -1, d, -d, w * d, -w * d};
         for (int from = in.nextSetBit(0); from >= 0; from = in.nextSetBit(from + 1)) {
             if (seen.get(from)) continue;
-            IntArrayList all = new IntArrayList();
-            all.add(from);
+            int[] all = new int[64];
+            int n = 1;
+            all[0] = from;
             seen.set(from);
-            for (int k = 0; k < all.size(); k++) for (int s : steps) {
-                int to = all.getInt(k) + s;
+            for (int k = 0; k < n; k++) for (int s : steps) {
+                int to = all[k] + s;
                 // along z and x a step may come out in the next row: one over the edge of the box is no neighbour
-                if (to < 0 || !in.get(to) || Math.abs(s) == 1 && to / d != all.getInt(k) / d || Math.abs(s) == d && to / (w * d) != all.getInt(k) / (w * d) || seen.get(to)) continue;
+                if (to < 0 || !in.get(to) || Math.abs(s) == 1 && to / d != all[k] / d || Math.abs(s) == d && to / (w * d) != all[k] / (w * d) || seen.get(to)) continue;
                 seen.set(to);
-                all.add(to);
+                if (n == all.length) all = Arrays.copyOf(all, 2 * n);
+                all[n++] = to;
             }
-            if (all.size() < ROOM) all.forEach(in::clear);
+            if (n < ROOM) for (int k = 0; k < n; k++) in.clear(all[k]);
         }
     }
 

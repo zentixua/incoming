@@ -93,4 +93,30 @@ class SeamTest {
         assertEquals(20, ticks, 2);
         assertFalse(w.hits().isEmpty());
     }
+
+    /** A hut of bricks with a window: what the real law lets out by it. Mirrored it is the same the other way round, and looking changes nothing of the ruin. */
+    @org.junit.jupiter.api.Test
+    void theGasOfABurstLeavesByTheWindow() {
+        Solvers s = Doors.with(new PlainFacts());
+        List<int[]> l = new ArrayList<>();
+        for (int y = 0; y < 5; y++) for (int x = 0; x < 9; x++) for (int z = 0; z < 7; z++) if ((y == 4 || x == 0 || x == 8 || z == 0 || z == 6) && !(z == 0 && y == 1 && x == 4)) l.add(new int[]{x, y, z});
+        Set<List<Integer>> is = new HashSet<>();
+        int[][] at = new int[3][l.size()];
+        for (int i = 0; i < l.size(); i++) { for (int k = 0; k < 3; k++) at[k][i] = l.get(i)[k]; is.add(List.of(l.get(i)[0], l.get(i)[1], l.get(i)[2])); }
+        Building b = new Building((x, y, z) -> y < 0 ? s.facts().stuff(SOIL) : is.contains(List.of(x, y, z)) ? s.facts().stuff(BRICK) : Stuff.AIR, at[0], at[1], at[2]);
+        double kg = .2;
+        Front.Curve c = s.facts().substance("tnt").curve(kg);
+        Struck.Work w = s.struck().begin(b, List.of(new Struck.Burst(0, 4, 1, 3, kg * 4.6e6, 0, kg, c, s.front().run(land(b), 4, 1, 3, c))));
+        w.on(9);
+        assertTrue(w.gone().isEmpty(), "a hut that stands: " + w.gone().size());
+        List<Struck.Out> out = w.out();
+        assertFalse(out.isEmpty());
+        for (Struck.Out o : out) assertTrue(o.x() == 4 && o.y() == 1 && o.z() == 0 && o.face() == 5, "by the window alone: " + o);
+        double all = out.stream().mapToDouble(Struck.Out::kg).sum(), hot = out.stream().mapToDouble(Struck.Out::joules).sum(), soot = out.stream().mapToDouble(Struck.Out::soot).sum(), air = 7 * 5 * 4 * 1.225;
+        System.out.printf("out of a shut room of %.0f kg of air with %.1f kg of TNT by its window: %.1f kg, %.2f MJ, %.2f g of soot, in %.2f s%n", air, kg, all, hot / 1e6, soot * 1e3, out.getLast().to());
+        // by hand: the burst and the burning after it raise the pressure, and what is over goes out as it cools by spreading. A sharp-edged hole and walls that take nothing
+        double rise = kg * (4.6e6 + 10.4e6) * .4 / 140 / 101325, leaves = air * (1 - Math.pow(1 + rise, -1 / 1.4));
+        assertEquals(leaves, all, .2 * leaves);
+        assertTrue(soot > 0 && soot < kg * .00556);
+    }
 }

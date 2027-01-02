@@ -119,6 +119,7 @@ public final class Doors {
             boolean[] gone = new boolean[n];
             return new Work() {
                 private final List<Gone> went = new ArrayList<>();
+                private final List<Out> outs = new ArrayList<>();
                 private double last, until;
                 private int next;
 
@@ -156,7 +157,9 @@ public final class Doors {
                     for (int i = 0; i < n; i++) if (then[i]) lost.put(key(b.x()[i], b.y()[i], b.z()[i]), i);
                     Cells now = lost.isEmpty() ? b.found() : (p, q, r) -> lost.containsKey(key(p, q, r)) ? Stuff.AIR : b.found().at(p, q, r);
                     Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y(), u.z()}, u.joules() / Blown.HEAT, 1, false);
-                    w.on(Double.MAX_VALUE);
+                    Outs o = new Outs(now, x, y, z, w, u.kg());
+                    for (double t = Outs.LOOKS; !w.on(t); t += Outs.LOOKS) o.look(t);
+                    o.all(u.when(), outs);
                     List<Blown.Gone> l = w.answer();
                     java.util.Map<Long, Integer> index = new java.util.HashMap<>();
                     for (int k = 0; k < of.length; k++) index.put(key(x[k], y[k], z[k]), k);
@@ -170,7 +173,7 @@ public final class Doors {
                 }
 
                 @Override public List<Gone> gone() { return went.stream().filter(g -> g.when() < until).sorted(Comparator.comparingDouble(Gone::when).thenComparingInt(Gone::block)).toList(); }
-                @Override public List<Out> out() { return List.of(); }
+                @Override public List<Out> out() { return outs.stream().filter(o -> o.to() <= until).toList(); }
                 @Override public double rests() { return last; }
             };
         }

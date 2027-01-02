@@ -27,6 +27,24 @@ cat >> $D/destruction/law/Blown.java <<'J'
         for (int k = 0; k < 3; k++) v[k] = all == 0 ? 0 : v[k] / all * pace[i];
         return v;
     }
+
+    /** The worked air, to be looked at and not touched; null: there is none, or the answer has been given. */
+    Air air() { return air; }
+}
+J
+# and another: what goes through a face of the air just now, for who shows it
+sed -i '$d' $D/destruction/law/Air.java
+cat >> $D/destruction/law/Air.java <<'J'
+
+    /** What goes out of a block of it by a face just now (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z): kg a second, and W over the open air's; below 0: in. */
+    double[] through(int i, int face) {
+        int k = face / 2, f = (face & 1) == 0 ? i : i - by[k];
+        float v = u[k][f] * wide[k][f];
+        int from = v >= 0 ? f : f + by[k];
+        double kg = mass[from] * v * ((face & 1) == 0 ? 1 : -1), kelvin = (P0 + G1 * e[from]) / (287 * mass[from]);
+        return new double[]{kg, kg * 1005 * (kelvin - 288.15)};
+    }
+    double kg(int i) { return mass[i]; }
 }
 J
 of laws-solid-c/java/Stand.java > $D/destruction/law/Stand.java
