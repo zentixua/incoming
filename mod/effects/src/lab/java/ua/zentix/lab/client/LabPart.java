@@ -55,7 +55,11 @@ public final class LabPart implements SandboxPart {
             box.server(String.format(Locale.ROOT, "tp %s %.2f %.2f %.2f facing %.2f %.2f %.2f", Minecraft.getInstance().player.getGameProfile().getName(),
                     eye.x, eye.y - 1.62, eye.z, to.x, to.y, to.z));
         }
-        box.onSite(() -> box.onServer(server -> scene.build(server.overworld(), at)), 40, Minecraft.getInstance().levelRenderer::hasRenderedAllSections,
+        box.onSite(() -> box.onServer(server -> {
+            // the eye may be far outside the land it keeps
+            for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) server.overworld().setChunkForced((at.getX() >> 4) + x, (at.getZ() >> 4) + z, true);
+            scene.build(server.overworld(), at);
+        }), 40, Minecraft.getInstance().levelRenderer::hasRenderedAllSections,
                 () -> box.effect(server -> scene.start(server.overworld(), at)));
     }
 

@@ -95,7 +95,7 @@ final class Stand {
         stuff = new Stuff[n];
         here = new boolean[n];
         fell = new boolean[n];
-        placed = new boolean[n]; beside = new byte[n]; based = new boolean[n]; rests = new boolean[n]; held = new boolean[n]; slight = new boolean[n]; loose = new boolean[n]; crown = new boolean[n]; anchor = new boolean[n];
+        beside = new byte[n]; based = new boolean[n]; rests = new boolean[n]; held = new boolean[n]; slight = new boolean[n]; loose = new boolean[n]; crown = new boolean[n]; anchor = new boolean[n];
         kg = new int[n]; cm = new int[n]; pull = new int[n]; crush = new int[n]; load = new double[n]; hung = new int[n];
         edges = new short[n];
         for (int i = 0; i < n; i++) {
@@ -142,9 +142,6 @@ final class Stand {
         int many = 0;
         for (int i = 0; i < n; i++) if (earth[i]) line[many++] = i;
         for (int k = 0; k < many; k++) for (int o = 0; o < 4; o++) { int j = grid[cell[line[k]] + side(o)]; if (j >= 0 && !earth[j] && stuff[j].natural() && stuff[j].name().equals(stuff[line[k]].name())) { earth[j] = true; line[many++] = j; } }
-        stood[4] = ways(4);
-        // what stands and no way leads to, a roof that touches a door along one edge, is held by its place
-        for (int i = 0; i < n; i++) placed[i] = stood[4][i] >= FAR;
         for (int k = 0; k < 5; k++) stood[k] = ways(k);
         spanned = new boolean[n];
         for (int i = 0; i < n; i++) spanned[i] = spans(stood, i);
@@ -330,7 +327,7 @@ final class Stand {
         if (floats > 0 && all || floating == null) floating = afloat();
         // no way goes through the land: all of it is where a way begins
         boolean[] land = ground == null ? null : land();
-        for (int i = 0; i < n; i++) if (here[i] && (based[i] || held[i] || floating[i] || placed[i] || land != null && land[i])) put(way, all ? i : n + i, 0);
+        for (int i = 0; i < n; i++) if (here[i] && (based[i] || held[i] || floating[i] || land != null && land[i])) put(way, all ? i : n + i, 0);
         int no = all ? 0 : SX[from], nz = all ? 0 : SZ[from];
         for (int i = 0; i < n; i++) if (here[i] && beside[i] != 0) for (int k = 0; k < 4; k++) if ((beside[i] >> k & 1) != 0 && (all || SX[k] * no + SZ[k] * nz < 0)) { int l = step(i, k); if (l < way[i]) put(way, i, l); }
         int empty = 0;
@@ -539,7 +536,7 @@ final class Stand {
         for (int i = 0; i < n; i++) if (here[i]) {
             more[i] = Math.round(kg[i] * 981L * times);
             long own = (long) cm[i] * crush[i];
-            out[i] = placed[i] || floating != null && floating[i] ? Long.MAX_VALUE / 4 : Math.round(((based[i] ? 1000 * own : 0) + (held[i] ? 100 * own : 0) + leans(i, own)) * spare[i]);
+            out[i] = floating != null && floating[i] ? Long.MAX_VALUE / 4 : Math.round(((based[i] ? 1000 * own : 0) + (held[i] ? 100 * own : 0) + leans(i, own)) * spare[i]);
             for (int o = 0; o < 18; o++) {
                 int j = there(cell[i] + over(o));
                 if (j < 0 || o > 5 && (edges[i] >> o - 6 & 1) == 0 && (edges[j] >> BACK[o] - 6 & 1) == 0) continue;
@@ -607,9 +604,6 @@ final class Stand {
         return in;
     }
 
-    /** As found held by its place alone ({@link #prove}). */
-    private final boolean[] placed;
-
     /** What stands is seen to stand: where its weight, {@link #MARGIN} times over, finds no way, the faces out of that part bear what it takes. */
     private void prove() {
         if (floats > 0) floating = afloat();
@@ -640,8 +634,6 @@ final class Stand {
                         bears += Math.rint((o == 5 ? 1000 * face : o == 4 ? 1000 * pulls : 100 * face) * Math.min(spare[i], spare[j]));
                     }
                 }
-                // no face of it bears anything, so no reserve makes it bear: soil under a floor with air round it. Its place holds it as it was found, as what hangs in the air
-                if (bears < 1) { for (int k = 0; k < t; k++) placed[q[k]] = true; continue; }
                 double more = Math.min(1e6, Math.max(1.02, 1.001 * load / Math.max(1, bears)));
                 for (int k = 0; k < t; k++) {
                     int i = q[k];
@@ -803,7 +795,7 @@ final class Stand {
                 m[i] = kg[i];
                 mx[i] = (long) kg[i] * (x[i] - x0);
                 mz[i] = (long) kg[i] * (z[i] - z0);
-                firm[i] = held[i] || placed[i] || floating != null && floating[i];
+                firm[i] = held[i] || floating != null && floating[i];
                 if (push != null) {
                     f[i] = push.force[i];
                     // twice the height, so that it is whole
@@ -1174,7 +1166,6 @@ final class Stand {
 
     /** Nothing as found counts as proven: each thing bears what its stuff and shape bear, from the first look on. For a world whose mod wants building judged; {@link #settle} then says what cannot stand at all. */
     void judge() {
-        Arrays.fill(placed, false);
         judged = true;
         for (int[] k : stood) Arrays.fill(k, 0);
         Arrays.fill(spanned, false);

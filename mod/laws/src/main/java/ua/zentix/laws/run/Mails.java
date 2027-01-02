@@ -25,9 +25,9 @@ final class Mails {
      * A burst comes to one building: what its front brings to each face that is open, at the tick at which it first gets there, and what the gas behind it is made of. {@code from}, {@code since}: where and in which tick it went off; {@code gas}: whether its gas is this building's affair ({@link ua.zentix.laws.seam.Struck#LINK}).
      * {@code peak} to {@code share}: {@link Front.Brings}, in this order, five numbers a face.
      */
-    record Blow(long deed, long from, long since, String substance, double kg, boolean gas, long[] at, byte[] face, float[] brings) implements Mail {
+    record Blow(long deed, long from, long since, String substance, double kg, boolean gas, long[] at, byte[] face, float[] brings, long[] chunks) implements Mail {
         static final int OF = 5;
-        public long[] chunks() { return Mails.chunks(at); }
+        Blow(long deed, long from, long since, String substance, double kg, boolean gas, long[] at, byte[] face, float[] brings) { this(deed, from, since, substance, kg, gas, at, face, brings, Mails.chunks(at)); }
         public void write(DataOutput o) throws IOException { o.writeByte(1); o.writeLong(deed); o.writeLong(from); o.writeLong(since); o.writeUTF(substance); o.writeDouble(kg); o.writeBoolean(gas); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeByte(face[k]); for (int q = 0; q < OF; q++) o.writeFloat(brings[OF * k + q]); } }
         static Blow read(DataInput i) throws IOException {
             long d = i.readLong(), from = i.readLong(), since = i.readLong();
@@ -156,8 +156,8 @@ final class Mails {
      * @param by  whose doing it is that a block goes
      * @param way how fast a block leaves, blocks a tick, three numbers a block
      */
-    record Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, long until) implements Kept {
-        public long[] chunks() { return Mails.chunks(at); }
+    record Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, long until, long[] chunks) implements Kept {
+        Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, long until) { this(deed, at, code, goes, by, way, until, Mails.chunks(at)); }
         boolean goes(long tick) { for (long g : goes) if (g == tick) return true; return false; }
         /** The next tick after that one in which something goes; 0: none. */
         long next(long tick) { long n = 0; for (long g : goes) if (g > tick && (n == 0 || g < n)) n = g; return n; }

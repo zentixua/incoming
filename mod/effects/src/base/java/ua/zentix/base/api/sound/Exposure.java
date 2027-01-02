@@ -98,8 +98,40 @@ public final class Exposure {
         return kg > 0 ? AUDIBLE.computeIfAbsent((int) Math.rint(200 * Math.log(kg)), k -> solve(Math.exp(k / 200.))) : 0;
     }
 
+    /** Farther than this nobody is told of a blast, m: its sound would be a minute and a half on the way, and haze has closed by then. */
+    public static final double FURTHEST = 32_000;
+
+    /**
+     * How far off a blast is told of and played, whoever's it is, m: as far as it is heard on a quiet night ({@link #audible}). Its smoke is not seen from further through the
+     * haze of clear air ({@code ShownTest.toldAsFarAsItIsHeardOrSeen}); what hills, day, rain and distance leave of both is each client's to work out.
+     *
+     * @param kg of TNT in free air, more over ground ({@link Shock#GROUND}): what of the charge works in the open
+     */
+    public static double reach(double kg) {
+        // almost every charge is heard there: where its range ends need not be looked for
+        return kg >= Ends.KG ? FURTHEST : Math.min(FURTHEST, audible(kg));
+    }
+
+    /** As much as a quiet night gives the ear in the time it sums over, dB·s. */
+    private static final double NIGHT = QUIET_NIGHT_A + 10 * Math.log10(INTEGRATION_S);
+
+    /** The least charge heard at {@link #FURTHEST}, kg: some hundredths. Looked for once, when first asked. */
+    private static final class Ends {
+        static final double KG = least();
+
+        private static double least() {
+            double lo = 1e-6, hi = 1e6;
+            for (int i = 0; i < 60; i++) {
+                double mid = Math.sqrt(lo * hi);
+                if (ofCharge(mid, FURTHEST) > NIGHT) hi = mid;
+                else lo = mid;
+            }
+            return hi;
+        }
+    }
+
     private static double solve(double kg) {
-        double threshold = QUIET_NIGHT_A + 10 * Math.log10(INTEGRATION_S), lo = 1, hi = 1e7;
+        double threshold = NIGHT, lo = 1, hi = 1e7;
         if (ofCharge(kg, hi) >= threshold) return hi;
         for (int i = 0; i < 60; i++) {
             double mid = Math.sqrt(lo * hi);
