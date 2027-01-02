@@ -145,7 +145,8 @@ Each step is seen in the sandbox or on a map, behind a development property unti
 Steps 2 to 7 are one branch: merged with both clouds in it, it would break "one task, one solution". Files shared with other work: `MatterEngine.java`, `Matter.java`, `march.csh`; each change is announced in issue 1691.
 
 ## 12. Risks, the greatest first
-1. **The late cloud has not been seen.** Films end at 150 s, by the mod's law a 15 kt cloud lives 27 minutes and a megaton 68. The step may run thin, freeze or lose its form. Way out: a slower step, then the law's own thinning; if that fails the port does not start.
+1. **The late cloud.** In the picture program it now lives to its end: to 20 min it widens, flattens, thins and goes, 15 kt by some 27 min [C]. Not yet drawn by the engine [U]. Left: a bulge in the stem from 6 min, which the wind's shear makes;
+   a megaton tops at 17.5 km and stops after 4 min, where measured ones reach 21 to 24 in 5 to 7; the lean is half of what it should be.
 2. **The frame.** 15.5 ms at worst on a middling card with nothing else drawn, and the game, the wave's dust and its fires come at the same moments. Way out: section 7; then a smaller grid by default, which costs folds.
 3. **The foot.** Flat in all that was seen, while a player stands nearest to it: height map, wave, ruins and the solver's smoke meet there. Way out: the step gives cap and stem only and the engine keeps the foot, with a seam to hide.
 4. **The change from ball to smoke** is shown by two programs with two laws of light. A jump there is in the first seconds, which everybody watches.
