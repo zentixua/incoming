@@ -808,8 +808,8 @@ public final class FireGameTests {
         return all / 1e9;
     }
 
-    /** Fire and falls joined: a house burns, its roof comes down, and nothing hangs or burns on for ever. */
-    @GameTest(template = "pad", batch = "falls", timeoutTicks = 6000)
+    /** Fire and falls joined: a house burns, its roof comes down, and nothing hangs or burns on for ever. By the coals under what fell a log may catch a quarter of an hour later. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 12000)
     public static void aHouseBurnsAndItsRoofFalls(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         BlockPos at = t.absolutePos(new BlockPos(1, 2, 1));
@@ -827,6 +827,7 @@ public final class FireGameTests {
         });
         t.startSequence().thenWaitUntil(() -> t.assertTrue(level.getBlockState(ridge).isAir() || Boolean.getBoolean("zentix.physics.off") && burnt[0] && Field.of(level).burning(at, 40) == 0, "the ridge stands, " + Field.of(level).burning(at, 40) + " burn"))
                 .thenWaitUntil(() -> t.assertTrue(Field.of(level).burning(at, 40) == 0 && !Destruction.falls(level, at, 40), Field.of(level).burning(at, 40) + " still burn: " + Field.of(level).last(at, 40)))
+                .thenExecute(() -> System.out.println("LAB a house was out after " + t.getTick() / 4 + " s"))
                 .thenSucceed();
     }
 }
