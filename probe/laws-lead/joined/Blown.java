@@ -14,7 +14,8 @@ import java.util.concurrent.*;
 public final class Blown {
     private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     static final double HEAT = 4.6e6, AFTER = 10.4e6, CALM = 300, LOW = -.9 * 101325;
-    final Cells t, world;
+    final Near t;
+    final Cells world;
     final int[] c;
     final double kg;
     final Stand s;
@@ -35,6 +36,8 @@ public final class Blown {
     /** How much of the first blow comes to a face: so much of the open's gas came with it, and is taken off. Where none comes, in a vault beside the burst, there is nothing to take off. */
     private final double[] part, struck, hits;
     private final double[] had, most, owed, asked, bore, under, pace, gap;
+    /** What a wall bears at a face however long it is pressed, Pa, 0 while nobody has asked; the motion it has under the push it has now, N s; and all that has come to the face, N s and Pa, for the building's own question. */
+    private final double[] holds, moves, all, top;
     /** The sides it was pressed out by: what sucks there afterwards holds it back. */
     private final int[] flew;
     private final int[] node, went, list;
@@ -98,7 +101,7 @@ public final class Blown {
         front.field((x, y, z, r) -> { if (s.at(x + c[0], y + c[1], z + c[2]) >= 0) byFront++; });
         peak = new double[6 * n]; lasts = new double[6 * n]; comes = new double[6 * n];
         part = new double[6 * n]; struck = new double[6 * n]; hits = new double[6 * n];
-        had = new double[6 * n]; most = new double[6 * n]; owed = new double[6 * n]; asked = new double[6 * n]; bore = new double[6 * n]; under = new double[6 * n]; pace = new double[n]; gap = new double[n];
+        had = new double[6 * n]; most = new double[6 * n]; owed = new double[6 * n]; asked = new double[6 * n]; bore = new double[6 * n]; under = new double[6 * n]; holds = new double[6 * n]; moves = new double[6 * n]; all = new double[6 * n]; top = new double[6 * n]; pace = new double[n]; gap = new double[n];
         node = new int[6 * n]; list = new int[6 * n]; went = new int[n]; flew = new int[n];
         gives = new boolean[n];
         for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) {
@@ -209,9 +212,21 @@ public final class Blown {
                     int o = list[w], k = o - 6 * i;
                     // equal pushes on both sides hold each other, and what sucks behind a wall helps what presses before it
                     double p = side[k] - side[k ^ 1];
-                    if (!gave && struck[o] > 0) { had[o] += struck[o]; most[o] = Math.max(most[o], hits[o]); asked[o] = 0; p = Math.max(p, 1e-9); }
+                    if (!gave && struck[o] > 0) { had[o] += struck[o]; most[o] = Math.max(most[o], hits[o]); asked[o] = 0; p = Math.max(p, 1e-9); all[o] += struck[o]; this.top[o] = Math.max(this.top[o], hits[o]); moves[o] += struck[o]; }
                     struck[o] = hits[o] = 0;
                     if (gave) { if ((flew[i] >> k & 1) != 0) hard = sides == 0 ? p : Math.max(hard, p); if ((flew[i] >> k & 1) != 0) sides |= 1 << k; continue; }
+                    all[o] = Math.max(0, all[o] + p * h);
+                    this.top[o] = Math.max(this.top[o], p);
+                    // a push counts only while the wall moves under it: what has been stopped by what holds it stands as bent as it is, and the next push that is more than it bears begins anew
+                    if (this.top[o] >= 300) {
+                        if (holds[o] == 0) holds[o] = holds(i, k ^ 1);
+                        if (moves[o] > 0) moves[o] += (p - holds[o]) * h;
+                        else if (p > holds[o]) {
+                            if (most[o] >= 300) t.bends(s.x[i], s.y[i], s.z[i], Break.strain(Break.press(t, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1)));
+                            had[o] = most[o] = asked[o] = bore[o] = under[o] = 0;
+                            moves[o] = (p - holds[o]) * h;
+                        }
+                    }
                     // what sucks it takes back what has pressed it, never below rest: else a wall goes by how long a room rings
                     if (p <= 0) { had[o] = Math.max(0, had[o] + p * h); continue; }
                     had[o] += p * h;
@@ -246,6 +261,12 @@ public final class Blown {
         }
         if (over && end == 0) ends();
         return over;
+    }
+    /** What a block bears however long it is pressed that way, Pa. */
+    private double holds(int i, int way) {
+        double lo = 1, hi = 1e9;
+        while (hi > 1.01 * lo) { double m = Math.sqrt(lo * hi); if (Break.breaks(Break.press(t, s.x[i], s.y[i], s.z[i], m, 1e9, way))) hi = m; else lo = m; }
+        return hi;
     }
     /** A piece in flight: from where, which way, how quick, N s, Pa, since when. */
     private record Flight(int x, int y, int z, int way, double speed, double blow, double peak, double since) {}
@@ -285,8 +306,8 @@ public final class Blown {
         if (air != null) { steps = air.steps; rounds = air.again; rounds2 = 0; }
         for (int i = 0; i < n; i++) if (gives[i] && !broken[i]) { broken[i] = true; when[i] = lastWent = end; }
         if (air != null) { after = air.energy(); }
-        for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) if (had[6 * i + k] > 0 && k / 2 != 1) {
-            double m = most[6 * i + k], im = had[6 * i + k];
+        for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) if (all[6 * i + k] > 0 && k / 2 != 1) {
+            double m = broken[i] ? most[6 * i + k] : top[6 * i + k], im = broken[i] ? had[6 * i + k] : all[6 * i + k];
             if (broken[i]) { double b = Blast.bore(t, s.x[i], s.y[i], s.z[i], m, im, k ^ 1); m *= b; im *= b; }
             Stand.Push to = k < 2 ? px : pz;
             to.force[i] += (k & 1) == 0 ? -Math.round(m) : Math.round(m);
@@ -541,11 +562,13 @@ public final class Blown {
             what = new Stuff[w * h * d];
             for (int y = 0, i = 0; y < h; y++) for (int x = 0; x < w; x++) for (int z = 0; z < d; z++) what[i++] = world.at(x + x0, y + y0, z + z0);
         }
+        private double[] bent;
+        void bends(int x, int y, int z, double v) { if (bent == null) bent = new double[w * h * d]; int i = ((y - y0) * w + x - x0) * d + z - z0; bent[i] = Math.max(bent[i], v); }
         private int[] hole;
         void empty(int x, int y, int z) { int a = x - x0, b = y - y0, e = z - z0; if (a < 0 || b < 0 || e < 0 || a >= w || b >= h || e >= d) hole = new int[]{x, y, z}; else what[(b * w + a) * d + e] = Stuff.AIR; }
         private Stuff far(int x, int y, int z) { return hole != null && x == hole[0] && y == hole[1] && z == hole[2] ? Stuff.AIR : world.at(x, y, z); }
         @Override public Stuff at(int x, int y, int z) { int a = x - x0, b = y - y0, e = z - z0; return a < 0 || b < 0 || e < 0 || a >= w || b >= h || e >= d ? far(x, y, z) : what[(b * w + a) * d + e]; }
-        @Override public double strain(int x, int y, int z) { return world.strain(x, y, z); }
+        @Override public double strain(int x, int y, int z) { int a = x - x0, b = y - y0, e = z - z0; double v = world.strain(x, y, z); return bent == null || a < 0 || b < 0 || e < 0 || a >= w || b >= h || e >= d ? v : Math.max(v, bent[(b * w + a) * d + e]); }
         @Override public boolean loosened(int x, int y, int z) { return world.loosened(x, y, z); }
         @Override public boolean gone(int x, int y, int z) { return world.gone(x, y, z); }
     }
