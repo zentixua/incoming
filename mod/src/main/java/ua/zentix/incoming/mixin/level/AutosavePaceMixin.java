@@ -73,7 +73,7 @@ public abstract class AutosavePaceMixin {
     private void incoming$oneAnyway(BooleanSupplier time, CallbackInfo ci) {
         int tick = level.getServer().getTickCount();
         // with time left the pass has looked at all of them
-        if (incoming$savedAt == tick || time.getAsBoolean() || !WorkScheduler.strikesSeen(level.getServer())) return;
+        if (incoming$savedAt == tick || !incoming$late() && time.getAsBoolean() || !WorkScheduler.strikesSeen(level.getServer())) return;
         for (int left = visibleChunkMap.size(); left > 0; left--) {
             if (incoming$turn == incoming$round.length) {
                 incoming$round = visibleChunkMap.keySet().toLongArray();
@@ -101,12 +101,17 @@ public abstract class AutosavePaceMixin {
         incoming$end = Long.MAX_VALUE;
     }
 
-    /** The time past the end is for chunks that leave, not for more saving. */
+    @Unique
+    private boolean incoming$late() {
+        return incoming$end != Long.MAX_VALUE && Util.getNanos() >= incoming$end;
+    }
+
+    /** The time past the end is for chunks that leave; the one saved then is of {@link #incoming$oneAnyway}, in its turn. */
     @WrapOperation(method = "processUnloads",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ChunkMap;saveChunkIfNeeded(Lnet/minecraft/server/level/ChunkHolder;)Z"))
     private boolean incoming$save(ChunkMap map, ChunkHolder holder, Operation<Boolean> save) {
         int tick = level.getServer().getTickCount();
-        if (incoming$savedAt == tick && incoming$end != Long.MAX_VALUE && Util.getNanos() >= incoming$end) return false;
+        if (incoming$late()) return false;
         boolean saved = save.call(map, holder);
         if (saved) incoming$savedAt = tick;
         return saved;

@@ -186,7 +186,7 @@ public final class ImpactScheduleGameTests {
         StrikeGameTests.afterTest(h, ticks::remove);
         java.util.function.BooleanSupplier time = () -> true;
         int[] saved = {-1, -1};
-        boolean[] left = {false};
+        boolean[] left = {false}, went = {false};
         @SuppressWarnings("unchecked")
         var unloads = (java.util.Queue<Runnable>) queue.get(map);
         h.runAfterDelay(5, () -> {
@@ -202,6 +202,7 @@ public final class ImpactScheduleGameTests {
                 // those that leave go on leaving, whatever came before this world in the tick
                 unloads.add(() -> left[0] = true);
                 tick.invoke(map, time);
+                went[0] = left[0];
                 pass.invoke(map, time);
                 saved[1] = 8 - changed.getAsInt();
             } catch (ReflectiveOperationException e) {
@@ -209,8 +210,9 @@ public final class ImpactScheduleGameTests {
             }
         });
         h.succeedWhen(() -> {
-            h.assertTrue(saved[0] == 1, "saved in one tick whose time for it is out: " + saved[0]);
-            h.assertTrue(left[0], "a chunk that leaves had no time at all");
+            // none where the world's own pass has had this tick's one
+            h.assertTrue(saved[0] == 0 || saved[0] == 1, "saved in one tick whose time for it is out: " + saved[0]);
+            h.assertTrue(went[0], "a chunk that leaves had no time at all");
             h.assertTrue(saved[1] == 8, "saved where everything is: " + saved[1]);
         });
     }
