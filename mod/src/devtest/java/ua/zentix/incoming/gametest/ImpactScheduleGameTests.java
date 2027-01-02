@@ -185,7 +185,7 @@ public final class ImpactScheduleGameTests {
         RealTicks ticks = RealTicks.install();
         StrikeGameTests.afterTest(h, ticks::remove);
         java.util.function.BooleanSupplier time = () -> true;
-        int[] saved = {-1, -1};
+        int[] saved = {-1, -1}, asked = {0};
         boolean[] left = {false}, went = {false};
         @SuppressWarnings("unchecked")
         var unloads = (java.util.Queue<Runnable>) queue.get(map);
@@ -195,6 +195,8 @@ public final class ImpactScheduleGameTests {
             try {
                 ((it.unimi.dsi.fastutil.longs.Long2LongMap) cooldowns.get(map)).clear();
                 for (var holder : map.getChunks()) if (holder.getLatestChunk() != null) holder.getLatestChunk().setUnsaved(false);
+                // nothing to save: every chunk is looked at, and the clock is not asked for each
+                tick.invoke(map, (java.util.function.BooleanSupplier) () -> ++asked[0] > 0);
                 chunks.forEach(c -> c.setUnsaved(true));
                 while (net.minecraft.Util.getNanos() < end) java.util.concurrent.locks.LockSupport.parkNanos(MS);
                 for (int i = 0; i < 5; i++) tick.invoke(map, time);
@@ -212,6 +214,7 @@ public final class ImpactScheduleGameTests {
         h.succeedWhen(() -> {
             // none where the world's own pass has had this tick's one
             h.assertTrue(saved[0] == 0 || saved[0] == 1, "saved in one tick whose time for it is out: " + saved[0]);
+            h.assertTrue(asked[0] < map.size() / 2, "the time asked " + asked[0] + " times for " + map.size() + " chunks");
             h.assertTrue(went[0], "a chunk that leaves had no time at all");
             h.assertTrue(saved[1] == 8, "saved where everything is: " + saved[1]);
         });

@@ -51,13 +51,13 @@ public abstract class AutosavePaceMixin {
     @Unique
     private static final long incoming$LEAVING = 2_000_000;
 
-    /** When this tick's saving ends; {@link Long#MAX_VALUE} outside the tick too. */
+    /** In the tick's own pass: the last chunk was only looked at, nothing took time; the saving's time was out when the clock was last read; so the pass over the chunks ends. */
     @Unique
-    private long incoming$end = Long.MAX_VALUE;
+    private boolean incoming$looked, incoming$over, incoming$done;
 
-    /** Server tick in which it has saved one. */
+    /** Server tick in which the pass has saved one, and in which one had its turn. */
     @Unique
-    private int incoming$savedAt = -1;
+    private int incoming$savedAt = -1, incoming$turnAt = -1;
 
     /** Places of the chunks there were when this round over all of them began, each to have its turn, and how many have had it. Places alone: a round may rest for an hour, and the chunks would stay in memory. */
     @Unique
@@ -72,8 +72,8 @@ public abstract class AutosavePaceMixin {
     @Inject(method = "processUnloads", at = @At("TAIL"))
     private void incoming$oneAnyway(BooleanSupplier time, CallbackInfo ci) {
         int tick = level.getServer().getTickCount();
-        // with time left the pass has looked at all of them
-        if (incoming$savedAt == tick || !incoming$late() && time.getAsBoolean() || !WorkScheduler.strikesSeen(level.getServer())) return;
+        // with time left the pass has looked at all of them; one that its time cut short began with the same as ever, whatever it saved
+        if (incoming$turnAt == tick || !incoming$over && (incoming$savedAt == tick || time.getAsBoolean()) || !WorkScheduler.strikesSeen(level.getServer())) return;
         for (int left = visibleChunkMap.size(); left > 0; left--) {
             if (incoming$turn == incoming$round.length) {
                 incoming$round = visibleChunkMap.keySet().toLongArray();
@@ -82,38 +82,49 @@ public abstract class AutosavePaceMixin {
             // one that has left since is saved as it goes
             ChunkHolder next = visibleChunkMap.get(incoming$round[incoming$turn++]);
             if (next == null || !saveChunkIfNeeded(next)) continue;
-            incoming$savedAt = tick;
+            incoming$turnAt = tick;
             return;
         }
     }
 
-    /** The tick alone asks here: what saves everything asks the pass itself. */
+    /**
+     * The tick alone asks here: what saves everything asks the pass itself. The clock is read where something was done since it was last read: the pass looks at every loaded chunk, thousands a tick, and the clock
+     * asked for each was .4 ms of every tick.
+     */
     @ModifyVariable(method = "tick(Ljava/util/function/BooleanSupplier;)V", at = @At("HEAD"), argsOnly = true)
     private BooleanSupplier incoming$leaveTime(BooleanSupplier time) {
-        incoming$end = WorkScheduler.savingEnds(level.getServer());
-        if (incoming$end == Long.MAX_VALUE) return time;
-        long end = Math.max(incoming$end, Util.getNanos() + incoming$LEAVING);
-        return () -> Util.getNanos() < end && time.getAsBoolean();
+        incoming$looked = incoming$over = incoming$done = false;
+        long end = WorkScheduler.savingEnds(level.getServer());
+        if (end == Long.MAX_VALUE) return time;
+        long leaving = Math.max(end, Util.getNanos() + incoming$LEAVING);
+        return () -> {
+            if (incoming$done) return false;
+            if (incoming$looked) {
+                incoming$looked = false;
+                return true;
+            }
+            long now = Util.getNanos();
+            incoming$over = now >= end;
+            return now < leaving && time.getAsBoolean();
+        };
     }
 
     @Inject(method = "tick(Ljava/util/function/BooleanSupplier;)V", at = @At("RETURN"))
-    private void incoming$over(BooleanSupplier time, CallbackInfo ci) {
-        incoming$end = Long.MAX_VALUE;
-    }
-
-    @Unique
-    private boolean incoming$late() {
-        return incoming$end != Long.MAX_VALUE && Util.getNanos() >= incoming$end;
+    private void incoming$ticked(BooleanSupplier time, CallbackInfo ci) {
+        incoming$looked = incoming$over = incoming$done = false;
     }
 
     /** The time past the end is for chunks that leave; the one saved then is of {@link #incoming$oneAnyway}, in its turn. */
     @WrapOperation(method = "processUnloads",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ChunkMap;saveChunkIfNeeded(Lnet/minecraft/server/level/ChunkHolder;)Z"))
     private boolean incoming$save(ChunkMap map, ChunkHolder holder, Operation<Boolean> save) {
-        int tick = level.getServer().getTickCount();
-        if (incoming$late()) return false;
+        if (incoming$over) {
+            incoming$done = true;
+            return false;
+        }
         boolean saved = save.call(map, holder);
-        if (saved) incoming$savedAt = tick;
+        if (saved) incoming$savedAt = level.getServer().getTickCount();
+        else incoming$looked = true;
         return saved;
     }
 }
