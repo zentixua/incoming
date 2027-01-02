@@ -38,7 +38,7 @@ public final class Blown {
     private final int[] node, open, went, list;
     /** What presses on the faces of the list; the face across the same wall, by its place in the list or the place past the last; where each wall begins in it; whether something was thrown at it. */
     private final double[] press;
-    private final int[] mate, wall;
+    private final int[] mate, wall, reached;
     private final boolean[] hit;
     private final Break.Plate[] plates;
     private int walls;
@@ -98,7 +98,7 @@ public final class Blown {
         node = new int[6 * n]; open = new int[6 * n]; list = new int[6 * n]; went = new int[n]; flew = new int[n];
         gives = new boolean[n];
         ends = new double[6 * n]; quiet = new double[6 * n];
-        press = new double[6 * n + 1]; mate = new int[6 * n]; wall = new int[n + 1]; hit = new boolean[n]; plates = new Break.Plate[6 * n];
+        press = new double[6 * n + 1]; mate = new int[6 * n]; wall = new int[n + 1]; reached = new int[6 * n]; hit = new boolean[n]; plates = new Break.Plate[6 * n];
         for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) {
             int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2];
             if (broken[i] || s.ground[i] || t.at(x, y, z).solid() || y < 0) continue;
@@ -185,7 +185,7 @@ public final class Blown {
                 int o = list[q];
                 double g = air == null ? 0 : air.over(node[o]);
                 // what the open would have brought is over at some moment, and is not asked for after it
-                if (now < quiet[o]) g -= part[o] * (fades[o] == 0 ? free[open[o]] : fades[o] * bare.then(now - tardy[o], open[o]));
+                if (now < quiet[o]) g -= part[o] * (fades[o] == 0 ? free[open[o]] : fades[o] * then(o, now - tardy[o]));
                 double p = g = Math.rint(g);
                 if (mid >= comes[o] && mid < ends[o]) {
                     double u = (mid - comes[o]) / lasts[o];
@@ -198,6 +198,18 @@ public final class Blown {
         }
         press[looks] = 0;
         return top;
+    }
+    /** What the open has at a face past the worked ball at a moment, between the two steps beside it; the step is found from where it was, for time only goes on. */
+    private double then(int o, double when) {
+        if (when < 0) return 0;
+        double[] moment = bare.moment;
+        int k = reached[o], last = moment.length - 1;
+        while (k < last && moment[k + 1] <= when) k++;
+        reached[o] = k;
+        float[] was = bare.kept[k];
+        if (k == last) return when == moment[last] ? was[open[o]] : 0;
+        double t = (when - moment[k]) / (moment[k + 1] - moment[k]);
+        return was[open[o]] * (1 - t) + bare.kept[k + 1][open[o]] * t;
     }
     /** What each wall makes of it. Equal pushes on both sides hold each other, and what sucks behind a wall helps what presses before it. @return how many blocks went, in {@link #went}. */
     private int bears(double h) {
@@ -224,10 +236,9 @@ public final class Blown {
                     struck[o] = hits[o] = 0;
                 }
                 // what sucks it takes back what has pressed it, never below rest: else a wall goes by how long a room rings
-                if (p <= 0) { had[o] = Math.max(0, had[o] + p * h); continue; }
-                double got = had[o] += p * h, m = most[o] = Math.max(most[o], p);
+                double got = had[o] = Math.max(0, had[o] + p * h), m = most[o] = Math.max(most[o], p);
                 // far from its limit it is asked again when it has had a tenth more; near it at every step, for the moment it goes lets the air out
-                if (m < 300 || got < asked[o] || got <= bore[o] && m == under[o]) continue;
+                if (m < 300 || p <= 0 || got < asked[o] || got <= bore[o] && m == under[o]) continue;
                 double flying = asks(i, o);
                 if (flying >= 0) { flies = Math.max(flies, flying); sides |= 1 << o - 6 * i; }
             }
@@ -360,15 +371,6 @@ public final class Blown {
         int at(int x, int y, int z) { int a = Math.max(Math.abs(x), Math.abs(z)), c = Math.min(Math.abs(x), Math.abs(z)); return y < 0 || y > high || a > wide ? -1 : y * (wide + 1) * (wide + 2) / 2 + a * (a + 1) / 2 + c; }
         /** How far along the way from the charge to there the worked ball ends, of the whole. */
         double within(int x, int y, int z) { return (wide - 1.) / Math.max(Math.max(Math.abs(x), Math.abs(z)), Math.abs(y)); }
-        /** Over, at a moment, between the two steps beside it. */
-        double then(double now, int node) {
-            if (now < 0) return 0;
-            int k = Arrays.binarySearch(moment, now);
-            if (k < 0) k = -k - 2;
-            if (k >= moment.length - 1) return kept[moment.length - 1][node] * (now == moment[moment.length - 1] ? 1 : 0);
-            double t = (now - moment[k]) / (moment[k + 1] - moment[k]);
-            return kept[k][node] * (1 - t) + kept[k + 1][node] * t;
-        }
         /** Pressure at that step by place; none once it has rested. */
         float[] at(int step) { return step < at.size() ? at.get(step) : rest; }
     }
@@ -415,10 +417,14 @@ public final class Blown {
 
     /** What burns on after the burst takes as long as its gas needs to find air: a wave four and a half times across some 8 m (after Oswald 2018; est.). Measured along lines through the charge, one log before the door changed it. */
     private static final double BURNS = .08;
-    static double HAND = Double.parseDouble(System.getProperty("hand", "9"));
+    /**
+     * From this moment the air is worked by large cells ({@link Rooms}), s. A wave is about as long as the way it has come, and a cell has to be a tenth of it; so how large the house is, how long a hall, or how it is divided has no say. At .08 the ruin is
+     * half as far from the metre grid's as half its step is, at .12 a third, at .05 twice as far.
+     */
+    static double HAND = Double.parseDouble(System.getProperty("hand", "" + 10. * Rooms.WIDE / Air.SOUND));
     /** In units of a charge's own size, m / kg^(1/3): past this from all that is asked the gas is not worked. At 4 a fence post that came nearer than the house turned it on for the house too. */
     static final boolean RIM = !Boolean.getBoolean("still");
-    static double EDGE = Double.parseDouble(System.getProperty("edge", "1"));
+    static double EDGE = Double.parseDouble(System.getProperty("edge", "0"));
     static double REACH = Double.parseDouble(System.getProperty("reach", "5"));
     static final double NEAR = Double.parseDouble(System.getProperty("near", "16"));
     private static double sq(int v, int lo, int hi) { double d = Math.max(0, Math.max(lo - v, v - hi)); return d * d; }

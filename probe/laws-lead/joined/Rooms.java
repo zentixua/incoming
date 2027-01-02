@@ -20,6 +20,9 @@ final class Rooms {
     /** For each way: the opening a face belongs to, or -1; and what the air beyond the rim answers there. */
     private final int[][] at;
     private final float[][] answer;
+    /** What the blocks of a large cell have while it is made anew: J, kg, J gone out, smoke; speed by ways. */
+    private final float[] ce, cm, cs, ck;
+    private final float[][] v;
     /** So many numbers have been given out; those given back are in the lists. */
     private int rooms, links, spareRooms, spareLinks;
     private int[] emptyRoom = new int[64], emptyLink = new int[64];
@@ -45,8 +48,9 @@ final class Rooms {
         for (int[] l : at) Arrays.fill(l, -1);
         air.answers(answer);
         room(256); link(1024);
-        float[] e = air.heat(), k = air.motion();
-        for (int i = 0; i < a.all; i++) { e[i] += k[i]; k[i] = 0; }
+        ce = air.heat(); cm = air.kilos(); cs = air.went(); ck = air.smoke(); v = air.speeds();
+        float[] k = air.motion();
+        for (int i = 0; i < a.all; i++) ce[i] += k[i];
         dirty.set(0, many[0] * many[1] * many[2]);
         makes();
     }
@@ -74,7 +78,7 @@ final class Rooms {
         many[k] = m; in[k] = new int[n + 2]; from[k] = new int[m + 1];
         for (int i = 0, c = 1; i < m; i++) { from[k][i] = c; for (int j = 0; j < w[i]; j++) in[k][c++] = i; from[k][i + 1] = c; }
     }
-    private int i(int x, int y, int z) { return ((y + 1) * air.nx + x) * air.nz + z; }
+    private int i(int x, int y, int z) { return air.i(x, y, z); }
 
     double over(int i) { int r = of[i]; return r < 0 ? 0 : G1 * e[r] * one[r]; }
     double says(int i) { int r = of[i]; return r < 0 ? 0 : Math.rint(G1 * e[r] * one[r]); }
@@ -101,8 +105,8 @@ final class Rooms {
 
     /** The large cells in which a block went: what their rooms have goes back to the blocks, and from the blocks to what the rooms are now. What moves between blocks of one room is heat. */
     private void makes() {
-        float[] is = air.air(), ce = air.heat(), cm = air.kilos(), cs = air.went(), ck = air.smoke();
-        float[][] open = air.open(), v = air.speeds();
+        float[] is = air.air();
+        float[][] open = air.open();
         int[] hot = dirty.stream().toArray();
         // the openings round them go: their motion is heat of the rooms beside them until they are made again
         for (int c : hot) each(c, (i, x, y, z) -> { for (int k = 0; k < 3; k++) { ends(k, i); ends(k, i - by[k]); } });
@@ -137,7 +141,7 @@ final class Rooms {
         int l = at[k][i];
         if (l < 0) return;
         at[k][i] = -1;
-        air.speeds()[k][i] = (float) u[l];
+        v[k][i] = (float) u[l];
         int a = la[l], b = lb[l];
         if (a < 0 || b < 0) answer[k][i] = (float) moved[l];
         if (face[l] == 0) return;
@@ -167,7 +171,7 @@ final class Rooms {
             table[h] = l + 1;
         }
         at[k][i] = l;
-        face[l]++; fill[l] += air.wide()[k][i]; u[l] += air.speeds()[k][i]; moved[l] += answer[k][i];
+        face[l]++; fill[l] += air.wide()[k][i]; u[l] += v[k][i]; moved[l] += answer[k][i];
         where[0][l] += x + (k == 0 ? 1 : .5); where[1][l] += y + (k == 1 ? 1 : .5); where[2][l] += z + (k == 2 ? 1 : .5);
     }
     private void shapes(int l) {

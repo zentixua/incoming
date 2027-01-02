@@ -17,9 +17,10 @@ final class Spent {
             for (double w : at) { if (over) break; over = b.on(w); s.append(String.format(Locale.ROOT, " %.3f:%d", b.now(), air.steps)); }
             long z2 = System.nanoTime();
             long play = ((Integer) get(b, "step"));
+            String rooms = air.rooms();
             int lost = b.answer().size();
             long z3 = System.nanoTime();
-            System.out.printf(Locale.ROOT, "%-7s %2.0f kg %s: box %dx%dx%d=%d, swept %d; begin %.0f ms, on %.0f ms, answer %.0f ms; steps of play %d, air by moment%s; last went %.3f; lost %d%n", Home.OF[h][0], kg, Arrays.toString(c), air.nx, air.ny, air.nz, air.all, (int) get(air, "last") - (int) get(air, "first"), (z1 - z0) / 1e6, (z2 - z1) / 1e6, (z3 - z2) / 1e6, play, s, b.lastWent, lost);
+            System.out.printf(Locale.ROOT, "%-7s %2.0f kg %s: box %dx%dx%d=%d, swept %d; begin %.0f ms, on %.0f ms, answer %.0f ms; steps of play %d, air by moment%s; last went %.3f; lost %d; %s%n", Home.OF[h][0], kg, Arrays.toString(c), air.nx, air.ny, air.nz, air.nx * air.ny * air.nz, air.nx * air.nz * ((int) get(air, "last") - (int) get(air, "first")), (z1 - z0) / 1e6, (z2 - z1) / 1e6, (z3 - z2) / 1e6, play, s, b.lastWent, lost, rooms);
         }
     }
 }

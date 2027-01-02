@@ -8,7 +8,7 @@ final class Even {
         int[] root = new int[all];
         for (int i = 0; i < all; i++) root[i] = i;
         boolean[] sky = new boolean[all];
-        for (int y = 0; y < a.ny; y++) for (int x = 0; x < a.nx; x++) for (int z = 0; z < a.nz; z++) sky[((y + 1) * a.nx + x) * a.nz + z] = x == 0 || y == 0 || z == 0 || x == a.nx - 1 || y == a.ny - 1 || z == a.nz - 1;
+        for (int y = 0; y < a.ny; y++) for (int x = 0; x < a.nx; x++) for (int z = 0; z < a.nz; z++) sky[a.i(x, y, z)] = x == 0 || y == 0 || z == 0 || x == a.nx - 1 || y == a.ny - 1 || z == a.nz - 1;
         int[] stack = new int[all];
         for (int k = 0; k < 3; k++) {
             int p = (k + 1) % 3, q = (k + 2) % 3;
@@ -41,9 +41,10 @@ final class Even {
         Town t = (Town) Home.OF[Integer.parseInt(a[0])][1];
         Blown b = Blown.begin(t, Houses.BLOCKS.get(t), Integer.parseInt(a[2]), Integer.parseInt(a[3]), Integer.parseInt(a[4]), Double.parseDouble(a[1]));
         Air air = (Air) Spent.get(b, "air");
-        float[] e = (float[]) Spent.get(air, "e"), is = (float[]) Spent.get(air, "air"), mass = (float[]) Spent.get(air, "mass");
+        float[] is = air.air();
         for (double w : new double[]{.01, .02, .03, .04, .06, .08, .1, .15, .2, .3, .4, .6, .8, 1, 1.5, 2, 3}) {
             boolean over = b.on(w);
+            float[] e = air.heat(), mass = air.kilos();
             int[] r = rooms(air, (float[][]) Spent.get(air, "open"), is);
             Map<Integer, double[]> m = new TreeMap<>();
             for (int i = 0; i < air.all; i++) if (r[i] >= 0) { double p = .4 * e[i]; double[] v = m.computeIfAbsent(r[i], q -> new double[6]); v[0]++; v[1] += p; v[2] += p * p; v[3] += mass[i]; v[4] = Math.max(v[4], p); v[5] = Math.min(v[5], p); }
