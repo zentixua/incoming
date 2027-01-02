@@ -33,7 +33,7 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
 - Black rain is the smoke parcels' rain-out (`BlackRainModel`, onset on clock M; `BlackRainDepositSeamTest`; falls only
   under the drawn haze, `blackRainFallsOnlyUnderTheHaze`); needs fires and `Detonation.rain` (old saves read on,
   gated by the live rule).
-- Client scenarios seed wind from the detonation ID (`NuclearWarhead.SCENARIO`), not `level.random`. Backdated test
+- Client scenarios seed wind from the detonation ID (devtest `NuclearSeedMixin`), not `level.random`. Backdated test
   bursts use `NuclearEvents.add(d, level)`.
 - Pace game-tick timers on a fixed game-time grid (`BurnsEffect`: every 20th tick), never on the timer's own remainder.
 

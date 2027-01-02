@@ -1192,7 +1192,7 @@ public final class ScarQueue {
                     long[] ph = RuinWrite.PHASES;
                     // swap phases all zero: the unit took snapshots for a background plan or planned on the spot
                     long paused = ua.zentix.incoming.util.GcPauses.millis() - gc0;
-                    Incoming.LOG.atLevel(ua.zentix.incoming.util.GcPauses.level(took, paused)).log("Slow ruin chunk {}: {} ms (swap: check {}, sections {}, heightmaps {}, light and packets {}, block entities {} ms; "
+                    Incoming.LOG.debug("Slow ruin chunk {}: {} ms (swap: check {}, sections {}, heightmaps {}, light and packets {}, block entities {} ms; "
                                     + "GC pauses inside {} ms)", new ChunkPos(job.chunk), took / 1_000_000,
                             (ph[0] - phases0[0]) / 1_000_000, (ph[1] - phases0[1]) / 1_000_000, (ph[2] - phases0[2]) / 1_000_000,
                             (ph[3] - phases0[3]) / 1_000_000, (ph[4] - phases0[4]) / 1_000_000, paused);

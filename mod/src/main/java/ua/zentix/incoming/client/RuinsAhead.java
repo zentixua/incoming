@@ -29,7 +29,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.nuclear.FlashMarksClient;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.compat.LodSections;
-import ua.zentix.incoming.compat.OtherMods;
+import ua.zentix.incoming.compat.SodiumHooks;
 import ua.zentix.incoming.mixin.client.SectionBiomes;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
@@ -256,7 +256,7 @@ public final class RuinsAhead {
 
     /** Tell the server that chunks are of use here, and that none is held: on world entry and with each new renderer. */
     static void login() {
-        if (ON && OtherMods.sodium() && !Replay.active()) PacketDistributor.sendToServer(new C2S.BuildsAhead());
+        if (ON && SodiumHooks.sodium() && !Replay.active()) PacketDistributor.sendToServer(new C2S.BuildsAhead());
     }
 
     /** The renderer whose sections are built ahead; a new one starts from nothing. */
