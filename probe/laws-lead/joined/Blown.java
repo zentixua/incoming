@@ -31,7 +31,7 @@ public final class Blown {
     long steps, rounds, rounds2;
     // how far it has come: it may be left at any step and gone on with
     /** How much of the first blow comes to a face: so much of the open's gas came with it, and is taken off. Where none comes, in a vault beside the burst, there is nothing to take off. */
-    private final double[] part;
+    private final double[] part, fades, tardy;
     private final double[] had, most, owed, asked, bore, under, pace, gap;
     private final int[] node, open, went, list;
     private final boolean[] gives;
@@ -81,7 +81,7 @@ public final class Blown {
 // what the front takes on its way says only how much of it goes on; whether a wall is lost is asked once, here, by all the push it has had
         front.field((x, y, z, r) -> { if (s.at(x + c[0], y + c[1], z + c[2]) >= 0) byFront++; });
         peak = new double[6 * n]; lasts = new double[6 * n]; comes = new double[6 * n];
-        part = new double[6 * n];
+        part = new double[6 * n]; fades = new double[6 * n]; tardy = new double[6 * n];
         had = new double[6 * n]; most = new double[6 * n]; owed = new double[6 * n]; asked = new double[6 * n]; bore = new double[6 * n]; under = new double[6 * n]; pace = new double[n]; gap = new double[n];
         node = new int[6 * n]; open = new int[6 * n]; list = new int[6 * n]; went = new int[n];
         gives = new boolean[n];
@@ -114,7 +114,15 @@ public final class Blown {
             given = kg * HEAT;
             burns = BURNS;
         }
-        if (air != null) for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) open[6 * i + k] = bare.at(s.x[i] + D[k][0] - c[0], s.y[i] + D[k][1] - lift, s.z[i] + D[k][2] - c[2]);
+        if (air != null) for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) {
+            int o = 6 * i + k, x = s.x[i] + D[k][0] - c[0], y = s.y[i] + D[k][1] - c[1], z = s.z[i] + D[k][2] - c[2];
+            open[o] = bare.at(x, y + c[1] - lift, z);
+            if (open[o] >= 0 || y + c[1] - lift < 0) continue;
+            // past what was worked it goes on as a ball does: later by the way at the speed of sound, weaker by the distance
+            double of = bare.within(x, y, z), r = Math.sqrt(x * x + y * y + z * z);
+            open[o] = bare.at((int) Math.rint(Math.abs(x) * of), (int) Math.rint(y * of) + c[1] - lift, (int) Math.rint(Math.abs(z) * of));
+            fades[o] = of; tardy[o] = r * (1 - of) / Air.SOUND;
+        }
         faces(node, air);
         looks = list(node, list);
         if (through) on(Double.MAX_VALUE);
@@ -134,7 +142,7 @@ public final class Blown {
                 int from = q;
                 Arrays.fill(side, 0);
                 for (int o; q < looks && (o = list[q]) / 6 == i; q++) {
-                    double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : Math.rint(air.over(node[o]) - (open[o] < 0 ? 0 : part[o] * free[open[o]])), p = g;
+                    double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : Math.rint(air.over(node[o]) - (open[o] < 0 ? 0 : part[o] * (fades[o] == 0 ? free[open[o]] : fades[o] * bare.then(now - tardy[o], open[o])))), p = g;
                     if (u >= 0 && u < 1) { p = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (p - g) * h; }
                     else if (u >= 1 && u < 12) p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
                     top = Math.max(top, Math.abs(p));
@@ -164,6 +172,7 @@ public final class Blown {
                     if (gap[i] >= .25) { when[i] = lastWent = now + h; goes(i, air, pace[i], sides, node, i); went[gone++] = i; }
                 } else if (sides != 0) { gives[i] = true; pace[i] = flies; }
             }
+            pays();
             for (int j = 0; j < gone; j++) opens(went[j], node, air);
             if (gone > 0) looks = list(node, list);
             if (air != null) {
@@ -209,6 +218,7 @@ public final class Blown {
         private final int wide, high;
         private final List<float[]> at = new ArrayList<>();
         private final float[] rest;
+        private final List<Double> whens = new ArrayList<>();
         static Bare of(double kg, int y, double fine) {
             String k = kg + " " + y + " " + fine;
             FutureTask<Bare> mine = new FutureTask<>(() -> new Bare(kg, y, fine, false)), b;
@@ -236,6 +246,7 @@ public final class Blown {
                 float[] f = new float[(wide + 1) * (wide + 2) / 2 * (high + 1)];
                 for (int b = 0; b <= high; b++) for (int a = 0; a <= wide; a++) for (int c = 0; c <= a; c++) { float q = (float) r.over(r.at(a, b, c)); f[b * (wide + 1) * (wide + 2) / 2 + a * (a + 1) / 2 + c] = q; most = Math.max(most, Math.abs(q)); }
                 at.add(f);
+                whens.add(now);
                 double h = step(now, fine);
                 if (now < burns) r.burn(kg * AFTER * Math.min(h, burns - now) / burns);
                 r.carries = now < burns; r.tau = SWING * step(now, 1); r.on(h);
@@ -244,17 +255,42 @@ public final class Blown {
         }
         String apart(Bare o) { float m = 0; for (int i = 0; i < at.size(); i++) for (int j = 0; j < at.get(i).length; j++) m = Math.max(m, Math.abs(at.get(i)[j] - o.at.get(i)[j])); return at.size() + " and " + o.at.size() + " steps, " + m + " Pa apart"; }
         int at(int x, int y, int z) { int a = Math.max(Math.abs(x), Math.abs(z)), c = Math.min(Math.abs(x), Math.abs(z)); return y < 0 || y > high || a > wide ? -1 : y * (wide + 1) * (wide + 2) / 2 + a * (a + 1) / 2 + c; }
+        /** How far along the way from the charge to there the worked ball ends, of the whole. */
+        double within(int x, int y, int z) { return (wide - 1.) / Math.max(Math.max(Math.abs(x), Math.abs(z)), Math.abs(y)); }
+        /** Over, at a moment, between the two steps beside it. */
+        double then(double now, int node) {
+            if (now < 0) return 0;
+            int k = Collections.binarySearch(whens, now);
+            if (k < 0) k = -k - 2;
+            if (k >= at.size() - 1) return at(k)[node] * (k == at.size() - 1 ? 1 : 0);
+            double t = (now - whens.get(k)) / (whens.get(k + 1) - whens.get(k));
+            return at.get(k)[node] * (1 - t) + at.get(k + 1)[node] * t;
+        }
         /** Pressure at that step by place; none once it has rested. */
         float[] at(int step) { return step < at.size() ? at.get(step) : rest; }
     }
 
+    /** What the blocks that go at this moment ask of the air, by its blocks: each block of air is asked once, for all of them together. So no one of them is first. */
+    private final List<double[]> asks = new ArrayList<>();
+    private void pays() {
+        asks.sort(Comparator.<double[]>comparingDouble(p -> p[0]).thenComparingDouble(p -> p[1]));
+        for (int k = 0; k < asks.size(); ) {
+            int of = (int) asks.get(k)[0];
+            double all = 0;
+            for (; k < asks.size() && asks.get(k)[0] == of; k++) all += asks.get(k)[1];
+            all = Math.min(all, air.can(of));
+            air.pays(of, all);
+            paid += all;
+        }
+        asks.clear();
+    }
     private void goes(int i, Air air, double speed, int sides, int[] node, int b) {
         broken[i] = true;
         if (air == null || speed <= 0) return;
         // no more than the air there has: what it cannot pay the piece does not get, and flies the slower
         double j = .5 * s.stuff[i].mass() * speed * speed / Math.max(1, Integer.bitCount(sides));
         if (sides == 0) { air.pays(-1, j); paid += j; }
-        for (int k = 0; k < 6; k++) if ((sides >> k & 1) != 0) { double q = Math.min(j, air.can(node[6 * b + k])); air.pays(node[6 * b + k], q); paid += q; }
+        for (int k = 0; k < 6; k++) if ((sides >> k & 1) != 0) asks.add(new double[]{node[6 * b + k], j});
     }
     private static final int NEXT = 3;
     /** The blocks beside the building read once into plain memory: they are asked some hundred thousand times. Farther off the world is asked. */
