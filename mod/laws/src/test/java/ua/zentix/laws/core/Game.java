@@ -149,8 +149,13 @@ final class Game implements Writer.Game {
         for (var c : chunks.entrySet()) if (c.getValue().here && (journal.unsaved.concerns(c.getKey()) || journal.unsaved.lies(c.getKey())) && chance.nextDouble() < ways.saves) save(c.getKey());
         if (chance.nextDouble() < ways.records) { audit(); journal.record(); journal.sure(); }
         else if (chance.nextDouble() < ways.records) journal.sure();
+        if (voice != null) voice.tick();
         journal.tick();
     }
+
+    /** Who speaks the language here, if anybody does. */
+    ua.zentix.laws.said.Voice voice;
+    @Override public void did(Write w, Held v) { if (voice != null) voice.did(w, v); }
 
     long writes;
     void write() { long z = System.nanoTime(); try { write0(); } finally { writes += System.nanoTime() - z; } }
@@ -165,7 +170,7 @@ final class Game implements Writer.Game {
             any = true;
             land(c);
         }
-        for (var a : engine.asked()) if (ready.computeIfAbsent(a, k -> now + chance.nextInt(Math.max(1, ways.guards + 1))) <= now) { ready.remove(a); any = true; hear(new Line.Answer(a.deed(), a.at(), loaded(At.chunk(a.at())) && scene.keeps(a.at()))); }
+        for (var a : engine.asked()) if (ready.computeIfAbsent(a, k -> now + chance.nextInt(Math.max(1, ways.guards + 1))) <= now) { ready.remove(a); any = true; hear(new Line.Answer(a.deed(), a.at(), a.lays(), loaded(At.chunk(a.at())) && (scene.keeps(a.at()) || voice != null && voice.keeps(a)))); }
         return any;
     }
 
@@ -217,7 +222,7 @@ final class Game implements Writer.Game {
         if (told.add(c)) hear(new Line.Saving(c, k.lain, true));
         return true;
     }
-    @Override public boolean keeps(long deed, long at) { return scene.keeps(at); }
+    @Override public boolean keeps(long deed, long at, boolean lays) { Laws.Ask a = new Laws.Ask(deed, at, lays); return scene.keeps(at) || voice != null && engine.answer(a) == null && voice.keeps(a); }
     @Override public long saved(long c) { return chunks.get(c).saved; }
     @Override public Held at(long at) { Chunk k = chunks.get(At.chunk(at)); return k == null ? Held.NOTHING : held(k.of[in(at)]); }
     @Override public void set(long at, Held v) { chunks.get(At.chunk(at)).of[in(at)] = value(v); }
