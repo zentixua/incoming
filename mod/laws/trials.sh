@@ -27,6 +27,7 @@ kill-each4 Cuts each -2 0 $(many 1 40) 0
 kill-towns Cuts kill 0 $(many 20 6) $(many 100 12)
 outside-cases Outside -8 0 $(many 30 6)
 outside-towns Outside 0 $(many 10 3) $(many 30 6)
+same-outside Outside 0 $(many 20 4) $(many 20 5) same
 hands Hands 0 $(many 12 4) 4
 leap Attack order leap 0 $(many 30 8) 3
 far Attack order far 0 $(many 20 6) 3
