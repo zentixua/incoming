@@ -22,13 +22,12 @@ record Far(Vec3 middle, double kg, double near, double reach) implements Load.Fi
     private static final Stuff PANE = Stuff.of(Material.GLASS, 1);
     private static final Cells ONE = (x, y, z) -> (x | y | z) == 0 ? PANE : Stuff.AIR;
 
-    /** Null: nothing breaks out there. {@code from}: up to here another law has said which panes go. */
-    static @Nullable Far of(Vec3 at, Blast blast, boolean breaks, double from) {
+    /** Null: nothing breaks out there. */
+    static @Nullable Far of(Vec3 at, Blast blast, boolean breaks) {
         double kg = blast.wave.beyond();
         if (!(kg > .5)) return null;
-        double near = blast.wave.radius(), reach = Math.max(near, from);
+        double near = blast.wave.radius(), reach = near;
         if (!breaks) near = 0;
-        else near = Math.max(near, from);
         while (Break.breaks(Break.ask(ONE, 0, 0, 0, WEAKER * Shock.peak(reach, kg), WEAKER * Shock.impulse(reach, kg), 1, 0, 0))) reach *= 1.05;
         return reach > near ? new Far(at, kg, near, reach) : null;
     }

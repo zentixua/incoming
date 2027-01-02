@@ -127,8 +127,7 @@ public final class Doors {
                     until = Math.max(until, to);
                     while (next < todo.size() && todo.get(next).when() < until) {
                         double now = todo.get(next).when();
-                        // the law knows no charge under the lowest block of a building: of such a one it gets the front alone
-                        if (todo.get(next) instanceof Burst u) { if (u.y() < 0 || u.joules() == 0) front(u); else burst(u); next++; continue; }
+                        if (todo.get(next) instanceof Burst u) { if (u.joules() == 0) front(u); else burst(u); next++; continue; }
                         // all that comes in one moment and is no burst is one question
                         List<Solid.Press> press = new ArrayList<>();
                         boolean[] taken = new boolean[n];
@@ -169,15 +168,19 @@ public final class Doors {
                 private void burst(Burst u) {
                     int[] of = IntStream.range(0, n).filter(i -> !gone[i]).toArray();
                     if (of.length == 0) return;
-                    int[] x = Arrays.stream(of).map(i -> b.x()[i]).toArray(), y = Arrays.stream(of).map(i -> b.y()[i]).toArray(), z = Arrays.stream(of).map(i -> b.z()[i]).toArray();
+                    // the law counts from a floor under which all is ground: a charge in a cellar lies on it, and the building stands that much higher
+                    int low = Math.min(0, u.y());
+                    int[] x = Arrays.stream(of).map(i -> b.x()[i]).toArray(), y = Arrays.stream(of).map(i -> b.y()[i] - low).toArray(), z = Arrays.stream(of).map(i -> b.z()[i]).toArray();
                     boolean[] then = gone.clone();
                     java.util.Map<Long, Integer> lost = new java.util.HashMap<>();
                     for (int i = 0; i < n; i++) if (then[i]) lost.put(key(b.x()[i], b.y()[i], b.z()[i]), i);
-                    Cells now = lost.isEmpty() ? b.found() : (p, q, r) -> lost.containsKey(key(p, q, r)) ? Stuff.AIR : b.found().at(p, q, r);
-                    Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y(), u.z()}, u.joules() / Blown.HEAT, 1, false);
-                    Outs o = new Outs(now, x, y, z, w, u);
+                    Cells now = lost.isEmpty() && low == 0 ? b.found() : (p, q, r) -> lost.containsKey(key(p, q + low, r)) ? Stuff.AIR : b.found().at(p, q + low, r);
+                    Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y() - low, u.z()}, u.joules() / Blown.HEAT, 1, false);
+                    Outs o = new Outs(now, x, y, z, w, low == 0 ? u : new Burst(u.when(), u.x(), 0, u.z(), u.joules(), u.burns(), u.kg(), u.curve(), u.field()));
                     for (double t = Outs.LOOKS; !w.on(t); t += Outs.LOOKS) o.look(t);
-                    o.all(outs);
+                    List<Out> mine = new ArrayList<>();
+                    o.all(mine);
+                    for (Out q : mine) outs.add(low == 0 ? q : new Out(q.x(), q.y() + low, q.z(), q.face(), q.from(), q.to(), q.joules(), q.kg(), q.soot()));
                     for (Out q : outs) last = Math.max(last, q.to());
                     List<Blown.Gone> l = w.answer();
                     java.util.Map<Long, Integer> index = new java.util.HashMap<>();

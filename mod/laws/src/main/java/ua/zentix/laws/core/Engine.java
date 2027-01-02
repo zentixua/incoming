@@ -352,13 +352,16 @@ public final class Engine implements Land {
     /** The oldest tick that anything undone, or not written, still speaks of. */
     private long floor() { return Math.min(world + 1, mail.isEmpty() ? Long.MAX_VALUE : mail.firstKey()); }
 
+    /** So many ticks back a step may ask how the land stood ({@link Step#then}): a front has gone a mile by then. */
+    static final int BACK = 100;
+
     private void tidy() {
         long f = floor();
         if (world % 20 == 0) forget(f);
         found.values().removeIf(x -> x.tick < f);
         if (world % 200 == 0) laid.values().removeIf(l -> { for (int k = 0; k < l.length; k += 2) if ((l[k] >> 1) + LOOSE >= f) return false; return true; });
         // what is not looked through yet still needs them
-        while (fresh.isEmpty() && !recent.isEmpty() && recent.peek().tick < f) recent.poll();
+        while (fresh.isEmpty() && !recent.isEmpty() && recent.peek().tick < f - BACK) recent.poll();
         turned.removeIf(c -> {
             TreeMap<Long, Boolean> m = present.get(c);
             Long k = m.floorKey(f);
@@ -369,7 +372,7 @@ public final class Engine implements Land {
             return k != null;
         });
         // makes what is remembered of a chunk anew, whole: a second's changes at once
-        if (world % 20 == 0) told.removeIf(c -> { Page p = pages.computeIfPresent(c, (k, q) -> q.since(Page.game(Math.min(f, due.oldest(k))), laws)); return p == null || !p.told(); });
+        if (world % 20 == 0) told.removeIf(c -> { Page p = pages.computeIfPresent(c, (k, q) -> q.since(Page.game(Math.min(f - BACK, due.oldest(k))), laws)); return p == null || !p.told(); });
     }
 
     /** What no step can ask for any more. */
@@ -387,6 +390,7 @@ public final class Engine implements Land {
         now.clear();
         fresh.clear();
         moved = true;
+        laws.rests();
         due.forget();
         Set<Long> still = due.deeds();
         kept.values().forEach(l -> l.forEach(k -> still.add(k.deed())));
@@ -446,9 +450,14 @@ public final class Engine implements Land {
     public synchronized Set<Long> owed() { return due.chunks(); }
     /** Those anything here is still done for. */
     public synchronized Set<Long> deeds() {
+        Set<Long> s = works();
+        for (List<Kept> l : kept.values()) for (Kept k : l) s.add(k.deed());
+        return s;
+    }
+    /** Those something is still to be worked or written for: of all others the last block is out of its place, though pieces of theirs may fly yet, or a building they shook is still awake. */
+    public synchronized Set<Long> works() {
         Set<Long> s = due.deeds();
         for (var t : mail.values()) for (List<Mail> l : t.values()) for (Mail m : l) s.add(m.deed());
-        for (List<Kept> l : kept.values()) for (Kept k : l) s.add(k.deed());
         return s;
     }
     public synchronized long world() { return world; }

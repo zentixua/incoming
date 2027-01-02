@@ -20,7 +20,7 @@ final class Bursts {
         final Burst b;
         final Front.Curve curve;
         final int reach;
-        final Set<Long> chunks = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
+        final Set<Long> chunks = new TreeSet<>(), reads = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
         final List<List<Long>> buildings = new ArrayList<>();
         int low, high = Integer.MIN_VALUE;
         Front.Field front;
@@ -30,6 +30,9 @@ final class Bursts {
             reach = by.reach(b) + 1;
             int x = At.x(b.at()), z = At.z(b.at());
             for (int cx = x - reach >> 4; cx <= x + reach >> 4; cx++) for (int cz = z - reach >> 4; cz <= z + reach >> 4; cz++) chunks.add(At.chunk(cx, cz));
+            // its outermost cells stand out over its reach, by a cell and a half: an eighth of it, and what stands at the edge is looked at to its neighbours
+            int edge = reach + reach / 8 + 2;
+            for (int cx = x - edge >> 4; cx <= x + edge >> 4; cx++) for (int cz = z - edge >> 4; cz <= z + edge >> 4; cz++) reads.add(At.chunk(cx, cz));
         }
 
         void finds(Map<Long, List<Long>> known) {
@@ -57,7 +60,7 @@ final class Bursts {
 
         /** Counted from the charge. */
         Front.Field runs() {
-            Sees e = s.eye();
+            Sees e = s.then(s.tick);
             Set<Long> no = Set.copyOf(firm);
             int ox = At.x(b.at()), oy = At.y(b.at()), oz = At.z(b.at());
             Map<Long, Integer> tops = new HashMap<>();
@@ -81,7 +84,7 @@ final class Bursts {
         if (l.isEmpty()) return;
         List<One> all = l.stream().map(One::new).toList();
         Set<Long> chunks = new TreeSet<>();
-        for (One o : all) chunks.addAll(o.chunks);
+        for (One o : all) chunks.addAll(o.reads);
         s.read(chunks);
         Map<Long, List<Long>> known = new HashMap<>();
         for (One o : all) o.finds(known);
@@ -100,9 +103,11 @@ final class Bursts {
 
     /** What may not be harmed is solid from the start: each front is asked what it takes with nobody refusing, the guards about that, and once more with what they keep, till nobody has anything new to say. */
     private void fronts(List<One> all) {
+        Map<One, List<View>> land = new IdentityHashMap<>();
+        for (One o : all) land.put(o, o.reads.stream().map(c -> s.land(c, s.tick)).toList());
         for (List<One> open = all; !open.isEmpty(); ) {
             Map<Object, java.util.function.Supplier<?>> ask = new LinkedHashMap<>();
-            for (One o : open) ask.put(o.key(), o::runs);
+            for (One o : open) ask.put(o.key(), () -> by.fronts.run(o.b, Set.copyOf(o.firm), land.get(o), o::runs));
             s.work(ask);
             Map<Long, Set<Long>> places = new TreeMap<>();
             for (One o : open) { o.front = s.once(o.key(), null); places.computeIfAbsent(o.b.deed(), d -> new TreeSet<>(Hangs.ORDER)).addAll(o.takes()); }

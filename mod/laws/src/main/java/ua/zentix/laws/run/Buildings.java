@@ -230,10 +230,22 @@ final class Buildings {
             double burns = u.get("burns");
             came.add(new Struck.Burst((b.since() - s.tick) / 20., At.x(b.from()) - ox, At.y(b.from()) - oy, At.z(b.from()) - oz, b.gas() ? b.kg() * u.get("bursts") : 0, b.gas() && burns > 0 ? b.kg() * burns : 0, b.kg(), u.curve(b.kg()), field));
         }
-        Sees e = s.eye();
+        Sees e = s.eye(), t = burst.isEmpty() ? e : s.then(Math.max(s.tick - REMEMBERS, burst.stream().mapToLong(Blow::since).max().orElseThrow()));
         // what of it a guard keeps holds like the ground, and nothing moves it
-        Cells found = (a, b, c) -> { long p = At.of(a + ox, b + oy, c + oz); Integer i = index.get(p); return i == null ? e.loose(p) ? Stuff.AIR : by.stands(e, p) : own.contains(p) ? by.stuff(code[i]) : lost[i] ? Stuff.AIR : Run.FIRM; };
+        Cells found = (a, b, c) -> { long p = At.of(a + ox, b + oy, c + oz); Integer i = index.get(p); return i == null ? around(e, t, p) : own.contains(p) ? by.stuff(code[i]) : lost[i] ? Stuff.AIR : Run.FIRM; };
         return by.answers.ask(by.solvers.struck(), new Building(found, x, y, z), before, came).gone();
+    }
+
+    /** Ticks: no blow is on its way for longer, a front has gone 1.5 km by then. */
+    private static final int REMEMBERS = 90;
+
+    /** What is no part of any building: as the front found it. What that burst has dug or swept away itself by now was there when it went off, and how much of it is gone in this very tick is chance. */
+    private Stuff around(Sees now, Sees then, long p) {
+        if (now.loose(p)) return Stuff.AIR;
+        Stuff is = by.stands(now, p);
+        if (then == now || Hangs.built(is)) return is;
+        Stuff was = by.stands(then, p);
+        return Hangs.built(was) ? is : was;
     }
 
     /** A piece that lies there by itself: what comes to it finds nothing of a building in it, so it is asked as it lies, and no gas is worked for it. */

@@ -70,7 +70,7 @@ import ua.zentix.blast.law.Worn;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Opening;
-import ua.zentix.destruction.law.Ruin;
+import ua.zentix.destruction.law.Warm;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.world.WorldLaws;
 
@@ -243,18 +243,26 @@ public final class Blasts {
         bus.addListener((LevelEvent.Unload e) -> {
             if (!(e.getLevel() instanceof ServerLevel level)) return;
             queues.remove(level);
-            Going g = going.remove(level);
-            if (g != null) g.bursts.end();
+            going.remove(level);
         });
         // after destruction's table, which this one is made of
         bus.addListener(EventPriority.LOW, (TagsUpdatedEvent e) -> Matter.forget());
         bus.addListener(EventPriority.LOW, (DataMapsUpdatedEvent e) -> Matter.forget());
         bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background("blast", () -> {
             Blast.warm();
-            if (Bursts.on) Ruin.warm(System.nanoTime() + WARM);
+            if (Bursts.on) warm(0, System.nanoTime() + WARM);
             if (Aboard.ON && ModList.get().isLoaded("sable")) Aboard.warm();
             return null;
         }));
+    }
+
+    /** House by house, so that whoever has real work for these threads has his turn between two. */
+    private static void warm(int house, long until) {
+        WorkBudget.background("blast", () -> {
+            Warm.up(house);
+            if (System.nanoTime() < until) warm(house + 1, until);
+            return null;
+        });
     }
 
     void add(ServerLevel level, Waiting w) {
@@ -366,11 +374,6 @@ public final class Blasts {
             }
             for (ArrayDeque<Runnable> queue : List.copyOf(queues.values())) while (!queue.isEmpty()) queue.poll().run();
             for (Going g : going.values()) {
-                if (g.bursts.busy()) {
-                    g.bursts.tick(g);
-                    LockSupport.parkNanos(500_000);
-                    more = true;
-                }
                 for (Front f : g.fronts) f.finish();
                 g.fronts.clear();
                 more |= !g.beside.isEmpty() || !g.asked.isEmpty();
@@ -443,7 +446,7 @@ public final class Blasts {
     private void done(ServerLevel level, Waiting w, Vec3 at, double kg, Shown.Seen seen, BlockWindow window, Blast blast, Going g) {
         List<BlockPos> blocks = reaches(level, w, at, kg, seen, blast, g);
         if (!w.breaks) return;
-        if (Bursts.takes(blast, kg)) {
+        if (Bursts.takes(level, blast, kg)) {
             for (BlockPos p : blocks) g.heard.add(p.asLong());
             g.bursts.add(w, at, blast, window, () -> {});
         }
@@ -484,8 +487,9 @@ public final class Blasts {
             g.shown.add(w.cause, there, s, true);
             heat(level, there, s, w.cause);
         }
-        boolean ours = w.breaks && Bursts.takes(blast, kg);
-        Far far = blast.told || ours && Ruin.whole(blast.out) ? null : Far.of(at, blast, w.breaks, ours ? Ruin.reach(blast.out) : 0);
+        boolean ours = w.breaks && Bursts.takes(level, blast, kg);
+        // its front goes as far as a pane breaks
+        Far far = ours ? null : Far.of(at, blast, w.breaks);
         if (far != null) Destruction.sweep(level, far, w.cause);
         if (w.order != null && w.order.what.fuel() > 0)
             Consequences.of(w.cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, w.order.what.fuel(), at, STREWN * Math.cbrt(w.order.what.fuel())), w.cause);
@@ -597,7 +601,7 @@ public final class Blasts {
             Blast blast = answer(c.laws, w);
             if (blast == null) breaks.add(() -> w.order.then.accept(Detonation.Answer.REFUSED));
             else {
-                boolean other = w.breaks && Bursts.takes(blast, w.kg);
+                boolean other = w.breaks && Bursts.takes(level, blast, w.kg);
                 long[] shared = w.breaks && !other ? Arrays.stream(blast.place, 0, blast.size).filter(g.until::containsKey).toArray() : new long[0];
                 List<BlockPos> blocks = reaches(level, w, w.at, w.kg, c.seen, blast, g);
                 blast.free();
@@ -661,6 +665,11 @@ public final class Blasts {
     /** A charge that is on its way: {@link Bursts#ahead}. */
     public void ahead(ServerLevel level, Object who, Detonation d, int ticks) {
         if (Bursts.on && d.cause().may().breaks()) going(level).bursts.ahead(who, d, Ordered.open(d), ticks);
+    }
+
+    /** One that was on its way will not go off: {@link Bursts#off}. */
+    public void off(ServerLevel level, Object who) {
+        if (Bursts.on) going(level).bursts.off(who);
     }
 
     /** What lies under it, and how far. */

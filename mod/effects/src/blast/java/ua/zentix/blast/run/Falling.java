@@ -34,7 +34,7 @@ final class Falling implements Flyer {
         return new Flown() {
             @Override
             public void lies(Object key, BlockPos at, BlockState as) {
-                back.lies((Loose) key, at);
+                back.lies((Loose) key, at, as);
             }
 
             @Override

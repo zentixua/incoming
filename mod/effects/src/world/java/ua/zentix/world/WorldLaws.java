@@ -3,8 +3,10 @@ package ua.zentix.world;
 import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -35,8 +37,11 @@ import ua.zentix.laws.run.Run;
 /** The engine of consequences in the worlds of a server: where it is given something, and where the game's events reach it. */
 @Mod(Base.ID)
 public final class WorldLaws {
-    /** The one switch between today's way and the engine, for whoever develops it: {@code -Dzentix.laws=true}. */
-    public static final boolean ON = Boolean.getBoolean("zentix.laws") || "core".equals(System.getProperty("zentix.law"));
+    /** The one switch between today's way and the engine, for whoever develops it: {@code -Dzentix.law=new}; {@code -Dzentix.laws=true} has the engine there with nothing given to it but by tests. */
+    public static final boolean ON = Boolean.getBoolean("zentix.laws") || "new".equals(System.getProperty("zentix.law"));
+
+    /** The origin of causes that only foresee: a burst given by one is called off before it comes, and what was worked out for it serves the real one. None outlives a start. */
+    public static final ResourceLocation AHEAD = Base.id("ahead");
 
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
     private static final Supplier<AttachmentType<Of>> LAWS = ATTACHMENTS.register("laws", () -> AttachmentType.builder(() -> new Of()).build());
@@ -147,6 +152,17 @@ public final class WorldLaws {
     public static boolean goes(ServerLevel level, Cause cause) {
         LevelLaws l = of(level);
         return l != null && l.goes(cause);
+    }
+
+    /** Whether something of that cause is still to be worked or to leave its place; its pieces may fly yet, and what it shook is awake for some time. As it is now, for many questions. */
+    public static Predicate<Cause> works(ServerLevel level) {
+        LevelLaws l = of(level);
+        return l == null ? c -> false : l.works();
+    }
+
+    /** How often a building's law has had to work since the start, and how often it was asked: what was foreseen rightly is asked again and not worked again. */
+    public static long[] worked() {
+        return new long[]{ANSWERS.worked, ANSWERS.asked};
     }
 
     /** What was said ahead in the name of that cause and has not gone off yet does not. Said again with the same cause, it has moved. */

@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.LongFunction;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -132,6 +133,9 @@ final class LevelLaws implements Keeper {
         hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L));
         away = new Away(level, names, WORKERS, this::read);
         rests();
+        // what was foreseen before the world closed is foreseen anew by whoever brings it
+        for (long d : engine.deeds()) if (deeds.cause(d).origin().equals(WorldLaws.AHEAD)) journal.hear(new Line.Off(d));
+        rests();
         if (goes || !owed.isEmpty()) Base.LOG.info("The laws go on in {} at tick {}: {} chunks were being worked on when the world closed", level.dimension().location(), engine.world(), journal.unsaved.chunks().size());
     }
 
@@ -219,6 +223,13 @@ final class LevelLaws implements Keeper {
 
     boolean goes(Cause cause) {
         return goes && engine.deeds().contains(deeds.of(cause));
+    }
+
+    /** Of which causes something is still to be worked or taken out of the world. */
+    Predicate<Cause> works() {
+        if (!goes) return c -> false;
+        Set<Long> all = engine.works();
+        return c -> all.contains(deeds.of(c));
     }
 
     static long chunk(ChunkPos p) {
@@ -380,8 +391,8 @@ final class LevelLaws implements Keeper {
     private final Map<Write.Piece, Loose> flown = new HashMap<>();
     private final Flyer.Back back = new Flyer.Back() {
         @Override
-        public void lies(Loose l, BlockPos at) {
-            back(l, Run.landed(l, At.of(at.getX(), at.getY(), at.getZ())));
+        public void lies(Loose l, BlockPos at, BlockState as) {
+            back(l, Run.landed(l, At.of(at.getX(), at.getY(), at.getZ()), names.of(as)));
         }
 
         @Override

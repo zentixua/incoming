@@ -28,6 +28,7 @@ public final class Run implements Laws {
     final int bottom, top;
     /** One for all worlds of a server is enough, for an answer says nothing of where it is. */
     final Answers answers;
+    final Fronts fronts = new Fronts();
     public Run(Solvers solvers, int bottom, int top) { this(solvers, bottom, top, new Answers()); }
     public Run(Solvers solvers, int bottom, int top, Answers answers) { this(solvers, bottom, top, answers, false); }
     /** Whether what comes loose is flown by somebody outside, who is told by {@link Engine#aloft} and tells {@link #landed} and {@link #knock}. */
@@ -164,6 +165,8 @@ public final class Run implements Laws {
             return h;
         });
     }
+
+    @Override public void rests() { fronts.forget(); }
 
     @Override public Mail mail(DataInput i) throws IOException { return Mails.mail(i); }
     @Override public Kept kept(DataInput i) throws IOException { return Mails.kept(i); }

@@ -16,7 +16,8 @@ public interface Flyer {
 
     /** What becomes of them: each comes back once, by {@link #lies} or {@link #bits}. */
     interface Back {
-        void lies(Loose key, BlockPos at);
+        /** @param as how it lies: turned, as a rule */
+        void lies(Loose key, BlockPos at, BlockState as);
 
         void bits(Loose key, BlockPos at);
 

@@ -7,6 +7,9 @@ public interface Laws {
     /** All that comes to some chunks in one tick, answered at once. */
     void step(Step s);
 
+    /** Nothing goes on and the land was let go: what they remembered of it to save time may go too. */
+    default void rests() {}
+
     /** Milligrams of a block. */
     long mg(int code);
     /** Nothing stands there. */

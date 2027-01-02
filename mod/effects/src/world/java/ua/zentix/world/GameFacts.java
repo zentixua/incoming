@@ -4,7 +4,6 @@ import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.world.level.block.TntBlock;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockFacts;
 import ua.zentix.destruction.law.Stuff;
@@ -13,12 +12,8 @@ import ua.zentix.laws.seam.Facts;
 
 /** What the game's blocks are to the laws: by the data map, else by the guess of {@link BlockFacts}, so a block of any mod has an answer. Any thread. */
 final class GameFacts implements Facts {
-    /** A block of TNT, kg, as its owner has decided: a game's number, not physical. */
-    private static final double TNT = 19;
-
     private final Names names;
     private final Map<Integer, Stuff> stuffs = new ConcurrentHashMap<>();
-    private final Facts.Store tnt = new Store("tnt", TNT, 100, 570);
     private final PlainFacts substances = new PlainFacts();
 
     GameFacts(Names names) {
@@ -53,9 +48,10 @@ final class GameFacts implements Facts {
         return how.equals("burnt") && code != 0 && facts(code).fuel() > 0 ? 0 : code;
     }
 
+    /** None: a charge in a block lights by the game's own rule when a blast reaches it, with its fuse, its flash and its sound; its burst is given as any other. */
     @Override
     public @Nullable Store store(int code) {
-        return names.state(code).getBlock() instanceof TntBlock ? tnt : null;
+        return null;
     }
 
     @Override

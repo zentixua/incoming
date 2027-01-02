@@ -6,7 +6,7 @@ paths:
 
 # The engine in a world of the game (`mod/effects/src/world`)
 
-The one place that names both Minecraft and the engine (`laws.md`). Off without `-Dzentix.laws=true` (`WorldLaws.ON`): then nothing is registered. Design: `foundation.md`, sections 4.2, 5 and 9, on `claude/laws-lead`.
+The one place that names both Minecraft and the engine (`laws.md`). Off without `-Dzentix.law=new` (`WorldLaws.ON`; `-Dzentix.laws=true`: there, and nothing gives it anything but tests): then nothing is registered. Design: `foundation.md`, sections 4.2, 5 and 9, on `claude/laws-lead`.
 
 - `WorldLaws` is the way in (`burst`, `goes`) and the events; `LevelLaws` the runtime of one world; `Hand` the engine's writer over `BlockWriter`; `Away` and `Made` land read from its save; `Things` what lies about; `Names`, `Deeds` numbers that outlive a start.
 - **Each change of the world is told once, at the end of its tick,** by `Became`. The hand's own write is told by the writer (`Hand.own`); what follows from it beside that place is the game's.
@@ -14,6 +14,7 @@ The one place that names both Minecraft and the engine (`laws.md`). Off without 
 - **Which save is on the disk is known by its mark** (`Stamp`): ours on chunks that concern the engine, the game's own time on all others. The game saves blocks and what lies about apart, each has its marks. `ChunkEvent.Unload` comes before the game's save.
 - A save nobody knows was made without us: that land counts as it is found (`Line.Found`), what had been taken out of it is given up, what was on its way to it before this start is over. So nothing is had twice; what flew is the loss.
 - With only debts left for land that is not in memory the engine rests (`LevelLaws.owed`) and pays when that land is there with all eight round it.
+- A charge in a block (TNT) is no `store` here: it lights by the game's own rule when a blast reaches it, so its burst comes with flash, sound and harm, given as any other.
 - Claims are asked about a tick's writes at once (`Hand.next`): each question wakes every claim mod.
 - `BlockWriter.put` lifts a block with all it keeps and says so to the loader (`restoringBlockSnapshots`), or a machine that has lost its hold drops itself as well. Create's vaults and tanks share out their store by themselves when a part goes.
 
