@@ -43,6 +43,7 @@ public final class Ruin {
     private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
     private final Village village;
+    private final Cells world;
     private final int low;
     /** Which of the {@link Village#moments} all events are worked up to now, and how many have come to the next: what each has left by then is the land the later fronts go through, so none goes past it before all are there. */
     private volatile int stage;
@@ -58,7 +59,8 @@ public final class Ruin {
         for (int[] b : blocks) lifted.add(new int[]{b[0], b[1] - low, b[2]});
         List<Many.Charge> of = new ArrayList<>();
         for (Charge c : charges) of.add(new Many.Charge(c.x, c.y - low, c.z, c.kg, c.at, c.hole.stream().map(p -> new Many.At((int) (p >> 38), (int) (p << 52 >> 52) - low, (int) (p << 26 >> 38))).toList()));
-        village = new Village(new Lifted(world, low), lifted, of, Village.LINK, 1);
+        this.world = new Lifted(world, low);
+        village = new Village(this.world, lifted, of, Village.LINK, 1);
         village.comes(village.moments[0]);
     }
 
@@ -213,24 +215,145 @@ public final class Ruin {
     }
 
     /** One event, to be worked a little at a time among others. One thread at a time. */
-    public final class Work {
+    public interface Work {
+        /** How far its own clock has come, s after the burst. */
+        double now();
+
+        /** Goes on for so many seconds of its own clock. What the push has taken by then is told in the order it went; what loses its hold, only at the end. */
+        List<Gone> on(double seconds);
+
+        boolean over();
+
+        /** It has come to the moment of a later charge, and another event has not yet: there is nothing to do for it. */
+        boolean waits();
+
+        /** The law has failed here: the others do not wait for it. */
+        void fails();
+
+        /** When it is {@link #over}: all that has not been told yet, what has lost its hold among it, and what is left strained. */
+        Answer rest();
+    }
+
+    /** Whoever has craft standing in what is built: they are asked with it, over one air ({@link Together}). {@code world} is counted from {@code low} up, as its blocks and the charge are. */
+    public interface Beside {
+        Together begin(Cells world, int low, List<int[]> blocks, int x, int y, int z, double kg);
+
+        /** It has gone on. */
+        void told(Together t, boolean over);
+
+        void failed(Throwable e);
+    }
+
+    /** Whether craft can be asked with this event: there is one charge, and its gas comes there. */
+    public boolean takesCraft(int event) {
+        Village.Event e = village.events.get(event);
+        return village.moments.length == 1 && e.all().size() == 1 && !e.gas().isEmpty();
+    }
+
+    /** An event with craft in it, if it {@link #takesCraft}: in place of {@link #begin(int)}. Its one charge is asked by {@link Blown}, which is the law that knows of several lands. */
+    public Work begin(int event, Beside beside) {
+        return new Manned(village.events.get(event), beside);
+    }
+
+    private final class Manned implements Work {
+        private final Village.Event of;
+        private final Beside beside;
+        private final List<Gone> cut = new ArrayList<>();
+        private Together all;
+        private Blown one;
+        private boolean[] told;
+        private double now;
+        private boolean over;
+
+        Manned(Village.Event of, Beside beside) {
+            this.of = of;
+            this.beside = beside;
+        }
+
+        @Override
+        public double now() {
+            return now;
+        }
+
+        private void begin() {
+            Many.Charge c = of.all().getFirst();
+            // what the charge has cut by touch is gone before front and gas come
+            Set<Long> hole = new java.util.HashSet<>();
+            for (Many.At p : c.cut()) hole.add(Places.key(p.x(), p.y(), p.z()));
+            List<int[]> blocks = new ArrayList<>();
+            for (int[] b : of.blocks()) {
+                if (hole.contains(Places.key(b[0], b[1], b[2]))) cut.add(new Gone(b[0], b[1] + low, b[2], 0, 0, false));
+                else blocks.add(b);
+            }
+            all = beside.begin(hole.isEmpty() ? world : (x, y, z) -> hole.contains(Places.key(x, y, z)) ? Stuff.AIR : world.at(x, y, z), low, blocks, c.x(), c.y(), c.z(), c.kg());
+            one = all.world();
+            told = new boolean[one == null ? 0 : one.s.n];
+        }
+
+        @Override
+        public List<Gone> on(double seconds) {
+            List<Gone> l = new ArrayList<>();
+            if (all == null) {
+                begin();
+                l.addAll(cut);
+            }
+            now += seconds;
+            over = all.on(now);
+            beside.told(all, over);
+            for (int i = 0; i < told.length; i++) if (one.broken[i] && !told[i]) {
+                told[i] = true;
+                l.add(new Gone(one.s.x[i], one.s.y[i] + low, one.s.z[i], one.when[i], one.pace[i], false));
+            }
+            l.sort(ORDER);
+            return l;
+        }
+
+        @Override
+        public boolean over() {
+            return over;
+        }
+
+        @Override
+        public boolean waits() {
+            return false;
+        }
+
+        @Override
+        public void fails() {
+            if (!over) beside.failed(new IllegalStateException("the law has failed"));
+            over = true;
+        }
+
+        @Override
+        public Answer rest() {
+            List<Gone> l = new ArrayList<>();
+            if (one == null) return new Answer(l, List.of());
+            for (Blown.Gone g : one.answer()) {
+                int i = one.s.at(g.x(), g.y(), g.z());
+                if (!told[i]) l.add(new Gone(g.x(), g.y() + low, g.z(), g.when(), g.fell() ? 0 : one.pace[i], g.fell()));
+            }
+            return new Answer(l, bent(one.s, one.t, one.had, one.most));
+        }
+    }
+
+    private final class Event implements Work {
         private final Many of;
         private final boolean[] told;
         private double now;
         private boolean over, arrived;
         private int mine;
 
-        private Work(int event) {
+        private Event(int event) {
             of = village.many.get(event);
             told = new boolean[of.s.n];
         }
 
-        /** How far its own clock has come, s after the burst. */
+        @Override
         public double now() {
             return now;
         }
 
-        /** Goes on for so many seconds of its own clock. What the push has taken by then is told in the order it went; what loses its hold, only at the end. */
+        @Override
         public List<Gone> on(double seconds) {
             if (mine < stage) {
                 mine = stage;
@@ -251,16 +374,17 @@ public final class Ruin {
             return l;
         }
 
+        @Override
         public boolean over() {
             return over;
         }
 
-        /** It has come to the moment of a later charge, and another event has not yet: there is nothing to do for it. */
+        @Override
         public boolean waits() {
             return arrived && mine == stage;
         }
 
-        /** The law has failed here: the others do not wait for it. */
+        @Override
         public void fails() {
             if (!over) arrives(true);
             over = true;
@@ -275,21 +399,21 @@ public final class Ruin {
             }
         }
 
-        /** When it is {@link #over}: all that has not been told yet, what has lost its hold among it, and what is left strained. */
+        @Override
         public Answer rest() {
             List<Gone> l = new ArrayList<>();
             for (Blown.Gone g : of.answer()) {
                 int i = of.s.at(g.x(), g.y(), g.z());
                 if (!told[i]) l.add(new Gone(g.x(), g.y() + low, g.z(), g.when(), g.fell() ? 0 : of.pace[i], g.fell()));
             }
-            return new Answer(l, bent(of));
+            return new Answer(l, bent(of.s, of.world, of.had, of.most));
         }
     }
 
     private static final Comparator<Gone> ORDER = Comparator.comparingDouble(Gone::seconds).thenComparingInt(Gone::y).thenComparingInt(Gone::x).thenComparingInt(Gone::z);
 
     public Work begin(int event) {
-        return new Work(event);
+        return new Event(event);
     }
 
     /** With the lock: all that still go on are at the next moment, so it comes. */
@@ -330,8 +454,7 @@ public final class Ruin {
     }
 
     /** How far what stands has been strained: by the load it bears now, if it is more than it bore as found, and by how far it has bent under the push and held. Read out of what the law has worked out; it changes none of it. */
-    private List<Bent> bent(Many of) {
-        Stand s = of.s;
+    private List<Bent> bent(Stand s, Cells world, double[] had, double[] most) {
         long[] now = s.loads(), was = s.bore;
         List<Bent> l = new ArrayList<>();
         for (int i = 0; i < s.n; i++) {
@@ -339,8 +462,8 @@ public final class Ruin {
             if (!s.here[i] || s.ground[i] || !m.solid()) continue;
             double share = 0, bears = m.thickness() * 1000 * 5000 * m.hold().crush() / 30;
             if (now[i] > MORE * was[i] && bears > 0) share = now[i] * G * AT_ONCE / bears;
-            for (int k = 0; k < SIDES.length; k++) if (of.had[6 * i + k] > 0) {
-                long a = Break.press(of.world, s.x[i], s.y[i], s.z[i], of.most[6 * i + k], of.had[6 * i + k], k ^ 1);
+            for (int k = 0; k < SIDES.length; k++) if (had[6 * i + k] > 0) {
+                long a = Break.press(world, s.x[i], s.y[i], s.z[i], most[6 * i + k], had[6 * i + k], k ^ 1);
                 if (!Break.breaks(a)) share = Math.max(share, Break.strain(a));
             }
             if (share >= CRACKS) l.add(new Bent(s.x[i], s.y[i] + low, s.z[i], Math.min(1, share)));

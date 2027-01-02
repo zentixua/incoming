@@ -116,6 +116,7 @@ final class Due {
     /** Null: it is not in the hand. */
     Held hand(Write.Piece p) { return hand.get(p); }
     boolean lost(Write.Piece p, long tick) { return lost.getOrDefault(p, Long.MAX_VALUE) <= tick; }
+    boolean any(java.util.function.LongPredicate land) { for (long c : by.keySet()) if (land.test(c)) return true; return false; }
     Set<Long> chunks() { return Set.copyOf(by.keySet()); }
     /** Chunks with something due: since when, and how much. */
     List<Writer.Owed> owed() { List<Writer.Owed> l = new ArrayList<>(by.size()); by.forEach((c, p) -> l.add(new Writer.Owed(c, p.get(0).tick(), p.size()))); return l; }

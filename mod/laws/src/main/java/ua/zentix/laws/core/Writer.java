@@ -117,12 +117,14 @@ public final class Writer {
     }
 
     private void one(Open o, Write w, Set<Long> held) {
-        if (!time.more(1)) { over = true; return; }
         boolean lays = lays(w), block = block(w);
         Due.Has has = lays ? e.has(w) : null;
         // a piece is laid down only after it was taken, and what comes later to that block only after that
         if (held.contains(w.at()) || has == Due.Has.WAITS) { held.add(w.at()); waits = true; return; }
+        if (!time.more(1)) { over = true; return; }
         Held value = lays ? has == Due.Has.HAND ? e.hand(w.piece()) : Held.NOTHING : g.at(w.at());
+        // it lies as its fall has left it
+        if (w.what() == Write.What.LAY && value.code() != 0 && value.code() != w.code()) value = new Held(w.code(), value.holds());
         Write.How how = has == Due.Has.LOST ? Write.How.EMPTY : !block ? Write.How.DONE : e.gameChanged(w) ? Write.How.GONE : w.tick() <= o.found || g.keeps(w.deed(), w.at(), lays) ? Write.How.KEPT : Write.How.DONE;
         // something else stands there and nobody said so: land the game has made since, or a mod that writes past the game. It is a change of the game's like any other, and told now
         if (how == Write.How.DONE && block) {
@@ -159,7 +161,7 @@ public final class Writer {
             if (p == had) { was[p] = now[p] = g.plain(w.at()); alone[p] = now[p] < 0; }
             alone[p] |= switch (w.what()) {
                 case TAKE, CLEAR -> o.gone(w) || w.tick() <= o.found;
-                case LAY -> o.gone(w) || w.tick() <= o.found || o.lost[i] || !g.plain(w.code()) || o.hand[i] != null && (o.hand[i].holds() != null || o.hand[i].code() != w.code());
+                case LAY -> o.gone(w) || w.tick() <= o.found || o.lost[i] || !g.plain(w.code()) || o.hand[i] != null && o.hand[i].holds() != null;
                 case BITS -> o.lost[i] || o.hand[i] != null && o.hand[i].holds() != null;
                 case DROP -> true;
             };
@@ -189,6 +191,7 @@ public final class Writer {
                     v = taken.get(w.piece());
                 }
                 if (v == null) { waiting[p] = waits = true; continue; }
+                if (w.what() == Write.What.LAY && v.code() != w.code()) v = plain.computeIfAbsent(w.code(), c -> new Held(c, null));
                 if (w.what() == Write.What.LAY) { now[p] = w.code(); whose[p] = w.deed(); }
             } else {
                 v = plain.computeIfAbsent(now[p], c -> new Held(c, null));

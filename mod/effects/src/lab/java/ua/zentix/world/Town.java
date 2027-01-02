@@ -11,6 +11,7 @@ import java.io.DataOutput;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -26,6 +27,7 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.ChatVisiblity;
@@ -290,7 +292,8 @@ public final class Town {
             chunks = new ArrayList<>();
             int out = (SIDE / 2 * APART >> 4) + 4;
             for (int x = -out; x <= out; x++) for (int z = -out; z <= out; z++) chunks.add(new ChunkPos(x, z));
-            chunks.forEach(c -> level.setChunkForced(c.x, c.z, true));
+            // in memory and no more: the game's own turn of so much land is not what is measured
+            chunks.forEach(c -> level.getChunkSource().addRegionTicket(HOLDS, c, 0, c));
             Base.LOG.info("TOWN {} houses, {} chunks", SIDE * SIDE, chunks.size());
         }
         if (built < chunks.size()) {
@@ -316,6 +319,7 @@ public final class Town {
         watches(level, laws);
     }
 
+    private static final TicketType<ChunkPos> HOLDS = TicketType.create("zentix_town", Comparator.comparingLong(ChunkPos::toLong));
     private long count;
 
     private void build(ServerLevel level, LevelChunk c) {
@@ -379,7 +383,7 @@ public final class Town {
             for (int y = FLOOR; y < h.top(); y++) for (int x = h.x; x < h.x + h.w; x++) for (int z = h.z; z < h.z + h.d; z++)
                 if (h.at(x, y, z) != null && h.goes(At.of(x, y, z), part, parts) >= 0) goes.add(new BlockPos(x, y, z));
             // in each of its chunks, some of them
-            for (int q = 0; q < goes.size(); q += Math.max(1, goes.size() / 24)) w.watch.add(goes.get(q));
+            for (int q = 0; q < goes.size(); q += Math.max(1, goes.size() / 8)) w.watch.add(goes.get(q));
             ways.add(w);
         }
         Base.LOG.info("TOWN given at tick {}", world);

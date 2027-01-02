@@ -120,6 +120,9 @@ class MatterBlocksTest {
         assertEquals(1, Release.room(nook, .5, .06, .5, tnt.apply(19.2)), "one TNT in obsidian");
         assertTrue(Release.room(nook, .5, .06, .5, great) < 2e-3); assertTrue(Release.room(nook, .5, .5, .5, great) < 2e-3); assertTrue(Release.room(cave, .5, .06, .5, great) < .4);
         assertEquals(1, Release.room(pit, .5, -20, .5, great), "the crater has opened");
+        // what it had before counts: both together are what it holds, and a full one takes no more
+        Amounts all = Amounts.matter(1000, 400, 0, 0), half = Amounts.matter(300, 200, 0, 0);
+        assertEquals(.5, Release.rest(.5, all, Amounts.NONE), 1e-9); assertEquals(500, 300 + Release.rest(.5, all, half) * 700, 1e-9); assertEquals(0, Release.rest(.2, all, half)); assertEquals(1, Release.rest(1, all, half));
         double before = 1; for (double kg = 1; kg < 1e6; kg *= 2) { double now = Release.room(cave, .5, .06, .5, tnt.apply(kg)); assertTrue(now <= before, "of more less has room"); before = now; }
     }
 

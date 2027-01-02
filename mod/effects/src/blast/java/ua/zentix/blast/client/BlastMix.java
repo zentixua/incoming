@@ -81,6 +81,19 @@ public final class BlastMix {
 
     private BlastMix() {}
 
+    /** The ear learns of a wave so much later than it passed at most, ticks: the way of the news. */
+    private static final double NEWS = 10;
+
+    /**
+     * Whether the wave went by before this ear was there: one that moved faster than sound since the last tick was put there, by a portal, a command or the login.
+     *
+     * @param since ticks since the wave passed the place where the ear is now
+     * @param moved by the ear since the last tick, m; infinite: it is there for the first time
+     */
+    static boolean missed(double since, double moved) {
+        return since > NEWS && moved > Shock.SOUND / 20;
+    }
+
     /** Blast peak pressure at the ear, {@code d} blocks away, Pa. */
     public static double pressure(Charge c, double d) {
         return c.works > 0 ? Shock.peak(d, c.works) : 0;
