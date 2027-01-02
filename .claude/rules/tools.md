@@ -54,8 +54,8 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `server_bench.py run [scene]`: what each system costs a dedicated server in a raid, a fall, a fire, a nuclear burst, and after them, and under swarms of 1 to 2550 drones (`swarm`, `swarm-hills`): ms a tick, cores, memory, bytes to a player; `--crowd 40`: bots of a team in one place; `table <before> <after>` sets two
   builds side by side, `cost <file.jfr>` tells the same of any server's recording, a real game's too (`ServerCost.java` reads it). A small part of a tick rests on few samples: their number is told. Run alone on the machine; no card, 5 GB.
 - `laws_take.sh <commit>`: a new state of the engine's laws into `mod/laws`, and what moved by it (`laws.md`); `mod/laws/trials.sh`: every line of the engine's mark. `laws_cut.sh`, `laws_without.sh`: the engine in a real server over cuts of the power, and over a world played without it (`laws-world.md`).
-- `line.py`: what the server sends each player around a nuclear burst in a dense city or a raid on it, near, far and on slow lines (kernel-shaped): bytes, packets, the queue, how long a
-  game packet waits, who is thrown out. Run on changes to what goes to players in bulk (`ChunkDelivery`, `VoxyLods`, `AheadChunks`). Needs root for `tc`, 10 GB, no card. `--far-picture`: when each house fell in the far picture of a player who left, died, logged out or was never near.
+- `line.py`: what the server sends each player around a nuclear burst in a dense city or a raid on it, near, far and on slow lines with their round trip (`slow_line.py`, a tunnel): bytes, packets, the queue, how long a
+  game packet waits, who is thrown out. Run on changes to what goes to players in bulk (`ChunkDelivery`, `VoxyLods`, `AheadChunks`). Needs root for the tunnel, 3 GB a client and 5 GB for the server, no card; short of memory the kernel ends a game, which is no throwing out. `--far-picture`: when each house fell in the far picture of a player who left, died, logged out or was never near.
 - `heap.sh`: who holds the memory of a running game, or what it gained between two moments (when: skill `deep-debug`).
 - `nsight.sh`: what holds the card back in each pass (when: skill `deep-debug`).
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
@@ -80,7 +80,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `guide_images.sh [frames]`: guide pictures from `client_scenario.sh guide` frames: GUI screens as GIF (the designator
   screen cropped to the window), the world as animated WebP (three to four times lighter than GIF); first frame and
   length are numbers in the script.
-- Sounds: `build_sounds.py [sections]` builds all sounds from CC0/CC BY Freesound recordings, public-domain/CC BY
+- Sounds: `build_sounds.py [sections]` builds all sounds from CC0/CC BY Freesound recordings, public-domain
   archive media (`EXTERNAL`, cache `tools/.sound-cache`) and `synth_mod_sounds.py`, the nuclear flash and wave by `nuke_scene.py`, the ground before it by `nuke_ground.py`; writes `sounds.json` and
   `SOUND-CREDITS.md` (`client-sound-assets.md`). `freesound.py login|fetch`: OAuth2 login kept outside the repository
   (`~/.config/incoming`); downloaded originals need no login. `audition_sounds.py`: offline near/far, small-speaker and

@@ -108,7 +108,9 @@ final class Things implements Lies, Keeper {
             if (!of.hand.near(n) || !of.level.areEntitiesLoaded(ChunkPos.asLong(At.cx(n), At.cz(n)))) continue;
             // one whose land was changed without us may stand there again; that is known once it is in memory
             if (again.get(n).stream().anyMatch(o -> of.ours(At.chunk(o.from())) == null)) continue;
-            for (Unsaved.Op o : again.remove(n)) if (of.ours(At.chunk(o.from()))) of.hand.drops(o.at(), o.value());
+            for (Unsaved.Op o : again.remove(n)) if (of.ours(At.chunk(o.from()))) {
+                if (o.bits()) of.hand.bits(o.at(), o.value()); else of.hand.drops(o.at(), o.value());
+            }
         }
     }
 

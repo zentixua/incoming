@@ -20,7 +20,6 @@ final class Hands {
             e.chance = new Random(k);
             e.latest = k % 2 == 1;
             Game g = new Game(s, new Game.Ways(k, 15, 15, .05, .05, 30, false), Scene.laws(), e, new Drive());
-            long before = g.mass();
             String d = null;
             try {
                 while (!g.over()) {
@@ -31,7 +30,7 @@ final class Hands {
             } catch (IllegalStateException x) { d = x.toString(); }
             runs++;
             Runs.End end = Runs.end(g);
-            long off = g.mass() - before + e.books.has(Holder.SKY, Holder.KG) + e.books.has(Holder.GIVEN, Holder.KG) + e.books.has(Holder.WHOLE, Holder.KG);
+            long off = g.mass() - g.start + e.books.has(Holder.SKY, Holder.KG) + e.books.has(Holder.GIVEN, Holder.KG) + e.books.has(Holder.WHOLE, Holder.KG);
             int missing = g.missing();
             if (d == null && off == 0 && end.whole() && missing == 0) whole++; else System.out.println("   " + s.name + " run " + k + ": " + d + ", mg off " + off + ", " + end.count() + ", books off " + end.off() + ", chests lost " + end.lost() + ", twice " + end.twice() + ", of claims missing " + missing);
             hands += g.hands;

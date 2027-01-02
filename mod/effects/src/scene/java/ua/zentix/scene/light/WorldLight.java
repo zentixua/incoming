@@ -32,10 +32,11 @@ public final class WorldLight {
         Daylight.part(sunY, strength, linear(s.x, s.y, s.z), light, sky);
         Sight.Air air = Sight.Air.far(f.eye().y - Sea.of(level), Sight.range(level.getRainLevel(f.partial()), level.getThunderLevel(f.partial())));
         float day = 0; for (int c = 0; c < 3; c++) day += (sky[c] + light[c] * Math.max(sunY, 0)) / 3;
-        float[] far = linear(haze[0], haze[1], haze[2]), round = PackAir.into(level, f.partial(), far, f.fog()[1] > 0);
+        float[] airs = {(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT), 0};
+        float[] far = linear(haze[0], haze[1], haze[2]), round = PackAir.into(level, f.partial(), far, f.fog()[1] > 0, f.eye().y, airs);
         if (eye < 1) { day *= eye; for (float[] of : new float[][]{light, sky, far, round}) dim(of, eye); }
         return new Sky(new Vector3f(sunX, sunY, 0).normalize(), light, sky, far, round,
-                new float[]{(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, near(level, f.eye(), day));
+                airs, near(level, f.eye(), day));
     }
 
     /**

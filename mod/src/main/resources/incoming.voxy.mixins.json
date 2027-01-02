@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "ua.zentix.incoming.mixin.voxy",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "AsyncNodeManagerMixin",
+    "VoxyClientInstanceMixin",
+    "WorldUpdaterMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

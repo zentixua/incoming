@@ -39,6 +39,8 @@ public sealed interface Line {
     record Found(long chunk, long saved, long opened) implements Line {}
     /** Between one thing under way and the next nobody tells of saves: what was known of them for land we never touched is of no use any more. */
     record Rests() implements Line {}
+    /** What was said ahead for that deed and has not come yet does not come: nothing of it has happened. Said again with the same deed, it has moved. */
+    record Off(long deed) implements Line {}
     /** A write of ours was done, or could not be. {@code value}: what was taken or laid, with its contents. */
     record Wrote(Write.Key key, Write.How how, Held value) implements Line {}
     /**
@@ -57,10 +59,11 @@ public sealed interface Line {
             case Answer(long d, long at, boolean k) -> { o.writeByte(4); o.writeLong(d); o.writeLong(at); o.writeBoolean(k); }
             case Tick() -> o.writeByte(5);
             case LetGo() -> o.writeByte(8);
-            case Found(long c, long t, long p) -> { o.writeByte(9); o.writeLong(c); o.writeLong(t); o.writeLong(p); }
-            case Rests() -> o.writeByte(10);
+            case Found(long c, long t, long p) -> { o.writeByte(10); o.writeLong(c); o.writeLong(t); o.writeLong(p); }
+            case Rests() -> o.writeByte(11);
             case Wrote(Write.Key k, Write.How how, Held v) -> { o.writeByte(6); k.write(o); o.writeByte(how.ordinal()); v.write(o); }
             case Saving(long c, long t, boolean l) -> { o.writeByte(7); o.writeLong(c); o.writeLong(t); o.writeBoolean(l); }
+            case Off(long d) -> { o.writeByte(9); o.writeLong(d); }
         }
     }
 
@@ -75,8 +78,9 @@ public sealed interface Line {
             case 6 -> new Wrote(Write.Key.read(i), Write.How.values()[i.readByte()], Held.read(i));
             case 7 -> new Saving(i.readLong(), i.readLong(), i.readBoolean());
             case 8 -> new LetGo();
-            case 9 -> new Found(i.readLong(), i.readLong(), i.readLong());
-            case 10 -> new Rests();
+            case 9 -> new Off(i.readLong());
+            case 10 -> new Found(i.readLong(), i.readLong(), i.readLong());
+            case 11 -> new Rests();
             default -> throw new IOException("a line of a later version");
         };
     }

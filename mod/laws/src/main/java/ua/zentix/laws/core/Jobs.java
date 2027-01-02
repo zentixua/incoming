@@ -6,7 +6,7 @@ import java.util.*;
 
 /** The steps that are being worked, or wait for something. Each has its chunks for itself in its tick, and a chunk has one step a tick. Under the engine's lock. */
 final class Jobs {
-    static final class Job { final long tick; final Set<Long> own = new TreeSet<>(); boolean busy; Missing lacks; private Job(long tick, long chunk) { this.tick = tick; own.add(chunk); } }
+    static final class Job { final long tick; final Set<Long> own = new TreeSet<>(); boolean busy; Missing lacks; final Map<Object, Object> once = new HashMap<>(); private Job(long tick, long chunk) { this.tick = tick; own.add(chunk); } }
 
     private final Engine of;
     private final Map<Long, Map<Long, Job>> by = new HashMap<>();
@@ -69,7 +69,7 @@ final class Jobs {
     private boolean join(Job j, Collection<Long> land) {
         Map<Long, Job> here = by.get(j.tick);
         for (long c : land) if (here.containsKey(c) && here.get(c).busy) { waits++; return false; }
-        for (long c : land) if (here.containsKey(c)) j.own.addAll(here.get(c).own); else j.own.add(c);
+        for (long c : land) if (here.containsKey(c)) { j.own.addAll(here.get(c).own); if (here.get(c) != j) j.once.putAll(here.get(c).once); } else j.own.add(c);
         for (long c : j.own) here.put(c, j);
         return true;
     }

@@ -31,7 +31,8 @@ final class Bursts {
                 int a = i & 15, e = i >> 4 & 15, h = (q << 4) + (i >> 8);
                 if (!by.built(v.at(a, h, e))) continue;
                 long at = At.of((At.cx(c) << 4) + a, h, (At.cz(c) << 4) + e);
-                if (near(b, at, reach) && !seen.contains(at)) { List<Long> l = by.together(s, List.of(at)); seen.addAll(l); buildings.add(l); }
+                if (!near(b, at, reach) || seen.contains(at)) continue;
+                if (s.loose(at)) buildings.add(List.of(at)); else { List<Long> l = by.together(s, List.of(at)); seen.addAll(l); buildings.add(l); }
             }
         }
         Front.Field front = front(b, curve, low, Math.max(low, Math.min(high, y + reach + 1)));
@@ -49,40 +50,42 @@ final class Bursts {
         Map<Long, Integer> tops = new HashMap<>();
         while (true) {
             List<Long> takes = new ArrayList<>();
-            Front.Field f = by.solvers.front().run(new Front.Land() {
+            Front.Field f = s.once(List.of("front", b, Set.copyOf(firm)), () -> by.solvers.front().run(new Front.Land() {
                 @Override public Stuff at(int x, int y, int z) { long p = At.of(x + ox, y + oy, z + oz); return firm.contains(p) ? Run.FIRM : by.stands(s, p); }
                 @Override public int top(int x, int z) { return tops.computeIfAbsent(At.of(x + ox, 0, z + oz), k -> { int y = high - 1; while (y >= low && s.at(x + ox, y, z + oz) == 0) y--; return y - oy; }); }
                 @Override public int low() { return low - oy; }
                 @Override public int high() { return high - oy; }
-            }, 0, 0, 0, curve);
+            }, 0, 0, 0, curve));
             f.breaks((x, y, z, stuff) -> takes.add(At.of(x + ox, y + oy, z + oz)));
             if (!asked.addAll(takes) || !firm.addAll(s.kept(List.of(b.deed()), takes))) return f;
         }
     }
 
     private void blow(Burst b, Front.Field front, List<Long> blocks, int reach) {
-        record At6(long at, byte face, float peak, float push) {}
-        List<At6> l = new ArrayList<>();
+        record Face(long at, byte face, Front.Brings brings) {}
+        List<Face> l = new ArrayList<>();
         int ox = At.x(b.at()), oy = At.y(b.at()), oz = At.z(b.at());
-        double fastest = 0, near = Double.MAX_VALUE;
+        double near = Double.MAX_VALUE;
         for (long at : blocks) if (near(b, at, reach)) {
-            double has = 0;
             int x = At.x(at), y = At.y(at), z = At.z(at);
             for (int k = 0; k < 6; k++) {
                 if (by.stands(s, At.of(x + D[k][0], y + D[k][1], z + D[k][2])).solid()) continue;
                 Front.Brings g = front.brings(x - ox, y - oy, z - oz, k);
-                if (g == null || g.peak() == 0) continue;
-                l.add(new At6(at, (byte) k, (float) Math.rint(g.peak()), (float) (Math.rint(g.push() * 1000) / 1000)));
-                has += g.push();
-                near = Math.min(near, Math.sqrt(sq(x - ox) + sq(y - oy) + sq(z - oz)));
+                if (g == null) continue;
+                l.add(new Face(at, (byte) k, g));
+                if (g.peak() > 0) near = Math.min(near, Math.sqrt(sq(x - ox) + sq(y - oy) + sq(z - oz)));
             }
-            fastest = Math.max(fastest, has / Math.max(1, by.stuff(s.at(at)).mass()) / 20);
         }
-        if (l.isEmpty()) return;
+        if (near == Double.MAX_VALUE) return;
         int n = l.size();
-        long[] at = new long[n]; byte[] face = new byte[n]; float[] peak = new float[n], push = new float[n];
-        for (int k = 0; k < n; k++) { at[k] = l.get(k).at; face[k] = l.get(k).face; peak[k] = l.get(k).peak; push[k] = l.get(k).push; }
-        s.send(by.ticks(b, near), new Blow(b.deed(), at, face, peak, push, Math.min(Run.FASTEST, fastest)));
+        long[] at = new long[n]; byte[] face = new byte[n]; float[] to = new float[Blow.OF * n];
+        for (int k = 0; k < n; k++) {
+            Front.Brings g = l.get(k).brings;
+            at[k] = l.get(k).at; face[k] = l.get(k).face;
+            double[] v = {Math.rint(g.peak()), Math.rint(g.push() * 1000) / 1000, g.lasts(), g.after(), g.share()};
+            for (int q = 0; q < Blow.OF; q++) to[Blow.OF * k + q] = (float) v[q];
+        }
+        s.send(by.ticks(b, near), new Blow(b.deed(), b.at(), s.tick, b.substance(), b.kg(), at, face, to));
     }
     private static double sq(double v) { return v * v; }
 }

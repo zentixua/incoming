@@ -137,6 +137,12 @@ final class Hand implements Writer.Game {
         drops(at, breaks);
     }
 
+    /** Nothing is left of a block that is only itself; one that holds something gives it up as if it broke there. */
+    @Override
+    public void bits(long at, Held breaks) {
+        if (breaks.holds() != null) drops(at, breaks);
+    }
+
     /** It breaks there by its own rule, which asks nobody. */
     void drops(long at, Held breaks) {
         BlockPos p = pos(at);

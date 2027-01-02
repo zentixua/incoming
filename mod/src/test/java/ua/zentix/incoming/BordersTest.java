@@ -62,7 +62,7 @@ class BordersTest {
         TreeSet<String> found = new TreeSet<>();
         Predicate<String> server = f -> f.endsWith(".java") && !f.contains("/client/");
         for (String part : PARTS) if (!part.equals("scene")) found.addAll(finds(part(part), server, "\\b(?:ua\\.zentix\\.(?:scene|matter)|net\\.minecraft\\.client|com\\.mojang\\.blaze3d)\\.(?:\\w+|\\*)"));
-        // mixins of the client's list (incoming.mixins.json) that no package `client` holds
+        // mixins of the client's list (incoming*.mixins.json) that no package `client` holds
         Predicate<String> ours = server.and(f -> !f.matches(".*/mixin/(?:sodium|voxy|xaero)/.*|.*/mixin/level/ClientBlockChangeMixin\\.java"));
         found.addAll(finds(Path.of("src/main"), ours, "\\b(?:ua\\.zentix\\.(?:scene|matter|\\w+\\.client)|net\\.minecraft\\.client|com\\.mojang\\.blaze3d)\\.(?:\\w+|\\*)"));
         assertEquals(Set.of(), found, "a package `client` may use it");

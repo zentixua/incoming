@@ -46,7 +46,7 @@ final class Cuts {
     }
     private static long scene(Scene s) { return s.until; }
 
-    private static Engine engine(long seed) { Engine e = new Engine(Scene.laws()); e.chance = new Random(seed); e.latest = seed % 2 == 1; return e; }
+    private static Engine engine(long seed) { Engine e = new Engine(Scene.laws()); e.chance = new Random(seed); e.latest = seed % 2 == 1; e.late = true; return e; }
 
     /** The whole of it hangs on the seed; cut once before that write, then on to the end. */
     static Game run(Scene s, long seed, int cut, long then, String how) {

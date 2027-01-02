@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -17,7 +19,7 @@ class CoreTest {
     }
 
     /** Shuffled input, order of work by chance or the worst there is, guards and disk that answer late. */
-    @ParameterizedTest @ValueSource(ints = {-1, -4, -5, -6, 1})
+    @ParameterizedTest @ValueSource(ints = {-3, -4, -5, -6, -8})
     void sameInAnyOrder(int scene) {
         Scene s = Scene.of(scene, 0, 0);
         Runs.End want = Runs.end(Runs.settle(s));
@@ -49,10 +51,23 @@ class CoreTest {
         for (int k = 0; k < 12; k++) { int cut = 1 + r.nextInt(all); same(s.name + " cut before write " + cut + " of " + all, Cuts.run(s, 5, cut, k, "each"), want); }
     }
 
+    /** What the game flies and tells back is there once, whenever the lights go out. */
+    @Test
+    void whatIsFlownOutsideComesBack() {
+        Scene s = Scene.of(-5, 0, 0);
+        int all = Outside.run(s, 1, 1 << 29).drive.writes;
+        for (int k = 0; k < 8; k++) {
+            Game g = Outside.run(s, k, 1 + all * k / 8);
+            Runs.End e = Runs.end(g);
+            assertTrue(e.whole() && g.engine.aloft().isEmpty(), () -> e.count() + ", off " + e.off() + ", chests lost " + e.lost() + ", twice " + e.twice());
+            assertTrue(g.struck > 0 || g.history.keySet().stream().anyMatch(q -> q.endsWith("BITS")));
+        }
+    }
+
     /** The rule of waiting taken out: a check that does not notice it proves nothing. */
     @Test
     void noticesWhenNobodyWaits() {
-        Scene s = Scene.of(-1, 0, 0);
+        Scene s = Scene.of(-3, 0, 0);
         Runs.End want = Runs.end(Runs.settle(s));
         int seen = 0;
         for (int k = 0; k < 4; k++) { try { if (Runs.end(Trials.mixed(s, k, Wait.Rule.NONE, 20, 20, true)).against(want) != null) seen++; } catch (RuntimeException e) { seen++; } }
@@ -123,5 +138,137 @@ class CoreTest {
         for (int i = 0; i < 4096; i++) e.hear(new Line.Set(At.out(c, 2048 << 8 | i), 4, Held.NOTHING, 0));
         e.hear(new Line.Tick());
         assertEquals(2, e.world());
+    }
+
+    /** Said ahead it is worked ahead: at its moment the building's law has nothing left to do, and the end is the one of a run in which nothing was foreseen. */
+    @Test
+    void whatIsSaidAheadIsWorkedAhead() {
+        Runs.End[] end = new Runs.End[2];
+        for (int k = 0; k < 2; k++) {
+            Scene s = new Scene("ahead");
+            s.land(-48, -48, 63, 63);
+            s.house(0, 0, 7, 6, 1, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS);
+            s.burst(5, 40, 3, 0, -2, 2);
+            // somebody mends the wall after it was worked
+            s.change(20, 0, 1, 0, ua.zentix.laws.plain.PlainFacts.BRICK);
+            s.until = 120;
+            ua.zentix.laws.run.Answers known = new ua.zentix.laws.run.Answers();
+            Laws l = new ua.zentix.laws.run.Run(ua.zentix.destruction.law.Doors.with(new ua.zentix.laws.plain.PlainFacts()), 0, Scene.HIGH, known);
+            Engine e = new Engine(l);
+            e.late = k == 0;
+            Game g = new Game(s, new Game.Ways(1, 0, 0, 0, 0, 1 << 30, true), l, e, new Drive());
+            long worked = 0;
+            while (!g.over()) {
+                g.tick();
+                // there is no hurry, so what may be looked at again is
+                for (int q = 0; q < 200 && e.world() < 45; q++) { while (e.work()) { } if (e.world() == 44 && !e.late) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000); }
+                while (e.work()) { }
+                if (e.world() == 44) worked = known.worked;
+                if (e.world() == 47) { assertEquals(k == 0 ? 0 : 2, worked, "before the moment"); assertEquals(k == 0 ? 1 : 2, known.worked, "at it"); }
+            }
+            end[k] = Runs.end(g);
+            assertTrue(end[k].whole());
+        }
+        assertNull(end[1].against(end[0]));
+    }
+
+    /** What lies on a house is none of it: a second charge finds the house it was and not one with its own rubble built in; and what lies on a block that goes comes down. */
+    @Test
+    void rubbleIsNoPartOfTheHouse() {
+        Scene s = new Scene("rubble");
+        s.land(-48, -48, 63, 63);
+        s.house(0, 0, 9, 8, 1, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        s.burst(3, 0, 4, 0, -2, 2);
+        s.burst(100, 0, 4, 0, -2, 2);
+        s.until = 220;
+        List<Integer> awake = new ArrayList<>();
+        Laws l = Scene.laws();
+        Engine e = new Engine(l);
+        Game g = new Game(s, Game.Ways.PLAIN, l, e, new Drive());
+        long laid = 0;
+        while (!g.over()) {
+            g.tick();
+            do { while (e.work()) { } } while (g.serve());
+            g.write();
+            if (e.world() == 99 || e.world() == 105) e.kept(At.chunk(0, 0)).forEach(k -> awake.add(Bytes.of(k::write).length));
+            if (e.world() == 99) laid = g.history.keySet().stream().filter(k -> k.endsWith("LAY")).count();
+        }
+        assertTrue(laid > 3, "nothing lay there");
+        assertEquals(2, awake.size(), "one building, awake all the time");
+        for (String b : g.end().split("\n")) {
+            String[] p = b.split(" ");
+            if (p[0].equals("items") || p[1].equals("0")) continue;
+            // no piece of wood is left in the air with nothing at any side
+            int x = Integer.parseInt(p[0]), y = Integer.parseInt(p[1]), z = Integer.parseInt(p[2]);
+            boolean holds = false;
+            for (String q : g.end().split("\n")) { String[] o = q.split(" "); if (!o[0].equals("items") && Math.abs(Integer.parseInt(o[0]) - x) + Math.abs(Integer.parseInt(o[1]) - y) + Math.abs(Integer.parseInt(o[2]) - z) == 1) { holds = true; break; } }
+            assertTrue(holds, b);
+        }
+    }
+
+    /** A player clears a piece away and builds with the same block there: that is a wall again and no rubble. */
+    @Test
+    void whatAPlayerBuildsIsNoRubble() {
+        Scene s = new Scene("mended");
+        s.land(-48, -48, 63, 63);
+        s.house(0, 0, 9, 8, 1, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        s.burst(3, 0, 4, 0, -2, 2);
+        s.until = 150;
+        Laws l = Scene.laws();
+        Engine e = new Engine(l);
+        Game g = new Game(s, Game.Ways.PLAIN, l, e, new Drive());
+        while (!g.over()) { g.tick(); do { while (e.work()) { } } while (g.serve()); g.write(); }
+        String[] p = g.history.keySet().stream().filter(k -> k.endsWith("LAY")).findFirst().orElseThrow().split(" ");
+        long at = At.of(Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3]));
+        int code = g.at(at).code();
+        assertTrue(e.loose(at, code, e.world() + 1));
+        e.hear(new Line.Set(at, code, Held.NOTHING, 0));
+        e.hear(new Line.Tick());
+        e.hear(new Line.Set(at, 0, new Held(code, null), 0));
+        assertFalse(e.loose(at, code, e.world() + 1));
+        assertTrue(e.loose(at, code, e.world() - 2), "as it was before");
+    }
+
+    private static Game hut(Laws l, Engine e) {
+        Scene s = new Scene("hut");
+        s.land(-48, -48, 63, 63);
+        s.house(0, 0, 7, 6, 1, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        s.burst(3, 30, 3, 0, -2, 2);
+        s.until = 150;
+        return new Game(s, new Game.Ways(1, 0, 0, 0, 0, 1 << 30, true), l, e, new Drive());
+    }
+
+    /** What was said ahead and is called off has not happened, worked ahead or not; said again elsewhere it has moved, and the log says so after a cut too. */
+    @Test
+    void whatIsCalledOffDoesNotCome() {
+        for (boolean moves : new boolean[]{false, true}) {
+            Laws l = Scene.laws();
+            Engine e = new Engine(l);
+            Game g = hut(l, e);
+            while (e.world() < 20) { g.tick(); while (e.work()) { } }
+            g.journal.hear(new Line.Off(1000));
+            if (moves) g.journal.hear(new Line.Give(5, ua.zentix.laws.run.Run.burst(1000, At.of(40, 0, 40), "tnt", 2)));
+            g.journal.sure();
+            Engine again = new Engine(Scene.laws());
+            new Journal(g.drive, Scene.laws(), again).close();
+            assertEquals(e.idle(), again.idle());
+            assertEquals(!moves, e.idle());
+            while (!g.over()) { g.tick(); while (e.work()) { } }
+            assertTrue(g.history.isEmpty(), () -> "" + g.history);
+            assertEquals(moves ? -2_000_000 : 0, e.books.has(Holder.GIVEN, Holder.KG));
+        }
+    }
+
+    /** A charge that touches a wall and the ground crushes what it touches: in bits, both of them, and what is over the hole is asked. */
+    @Test
+    void whatAChargeTouchesIsCrushed() {
+        Laws l = Scene.laws();
+        Engine e = new Engine(l);
+        Game g = hut(l, e);
+        g.scene.gives.clear();
+        g.scene.gives.add(new Scene.Give(3, 0, ua.zentix.laws.run.Run.bored(1000, new long[]{At.of(2, 0, 0), At.of(2, 1, 0), At.of(3, 0, 0), At.of(3, -1, -1)}), 0));
+        while (!g.over()) { g.tick(); while (e.work()) { } }
+        assertEquals(List.of("3 2 0 0 BITS", "3 2 1 0 BITS", "3 3 -1 -1 BITS"), g.history.keySet().stream().filter(k -> k.endsWith("BITS")).sorted().toList(), "and the door has nothing to crush: " + g.history);
+        assertTrue(Runs.end(g).whole(), () -> "" + Runs.end(g).count());
     }
 }

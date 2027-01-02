@@ -40,12 +40,23 @@
     "create",
     "sable",
     "distant-horizons",
-    "roxy"
+    "roxy",
+    "mekanism",
+    "jade",
+    "cc-tweaked",
+    "open-parties-and-claims",
+    "sodium",
+    "sound-physics-remastered",
+    "lambdynamiclights"
   ],
   "unmapped_optional_dependencies": [
     "create-aeronautics",
     "voxy",
-    "lod-server-support"
+    "lod-server-support",
+    "iris",
+    "flashback",
+    "ftb-teams",
+    "neo-ledger"
   ],
   "submission": "manual authorization required"
 }

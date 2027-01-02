@@ -18,6 +18,9 @@ final class Due {
     /** How a write went, and in which tick. */
     record Early(Write.How how, long tick) {}
 
+    /** Another step of the same tick has answered for one of these: the laws are at fault, and it is known before anything is in the account. */
+    void fits(List<Write> l) { for (Write w : l) if (keys.containsKey(w.key())) throw new IllegalStateException("written twice: " + w); }
+
     /** @return how it was written already, when the log is played again */
     Early add(Write w) {
         Early e = before.remove(w.key());
@@ -44,7 +47,7 @@ final class Due {
     Set<Long> chunks() { return Set.copyOf(by.keySet()); }
     boolean isEmpty() { return keys.isEmpty(); }
     /** What is in the hand out of that chunk is not to be had any more. */
-    void lose(long chunk, long now) { hand.keySet().removeIf(p -> { if (At.chunk(p.at()) != chunk) return false; lost.put(p, now); return true; }); }
+    List<Write.Piece> lose(long chunk, long now) { List<Write.Piece> l = hand.keySet().stream().filter(p -> At.chunk(p.at()) == chunk).toList(); for (Write.Piece p : l) { hand.remove(p); lost.put(p, now); } return l; }
     /** What was to be taken out of that chunk up to that tick, and is no more. */
     List<Write> spared(long chunk, long to) { List<Write> l = by.getOrDefault(chunk, new TreeSet<>()).stream().filter(w -> spares(w, to)).toList(); for (Write w : l) spare(w, to); return l; }
     static boolean spares(Write w, long to) { return w.tick() <= to && (w.what() == Write.What.TAKE || w.what() == Write.What.CLEAR); }
