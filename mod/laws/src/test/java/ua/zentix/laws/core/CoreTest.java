@@ -311,4 +311,28 @@ class CoreTest {
         u.tidy();
         assertTrue(u.chunks().isEmpty());
     }
+
+    /** A world saved by an older version of the engine goes on with a new beginning and keeps the old files beside; one saved by a later version is left alone. */
+    @Test
+    void anOlderRecordGoesAside() {
+        Drive d = new Drive();
+        Laws laws = Scene.outside();
+        try (Journal j = new Journal(d, laws, new Engine(laws))) { j.record(); j.hear(new Line.Present(At.chunk(1, 1), true)); }
+        byte[] now = Bytes.unpacked(d.read("record"));
+        for (int by : new int[]{-1, 1}) {
+            byte[] other = now.clone();
+            java.nio.ByteBuffer.wrap(other).putInt(Journal.VERSION + by);
+            d.replace("record", Bytes.packed(other));
+            byte[] had = d.read("record"), log = d.read("log");
+            if (by > 0) { assertThrows(java.io.UncheckedIOException.class, () -> new Journal(d, laws, new Engine(laws))); assertSame(had, d.read("record")); continue; }
+            try (Journal j = new Journal(d, laws, new Engine(laws))) {
+                assertEquals(Journal.VERSION - 1, j.older);
+                assertNull(d.read("record"));
+                assertSame(had, d.read("record.of-" + j.older));
+                assertSame(log, d.read("log.of-" + j.older));
+                j.record();
+            }
+            try (Journal j = new Journal(d, laws, new Engine(laws))) { assertEquals(0, j.older); }
+        }
+    }
 }

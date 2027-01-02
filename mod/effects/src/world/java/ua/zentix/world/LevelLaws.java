@@ -146,6 +146,9 @@ final class LevelLaws implements Keeper {
         Run of = laws.apply(names, substances);
         engine = new Engine(of);
         journal = new Journal(shelf, of, engine);
+        if (journal.older > 0) Base.LOG.warn("What the engine has saved in {} is of an older version ({}) and goes aside: what was still flying or falling when the world was closed is not there any more, all else is", level.dimension().location(), journal.older);
+        // the log does not say of which version it is: a record does, so there is always one before it
+        if (!shelf.has("record")) journal.record();
         deeds.keep(engine.deeds());
         opened = engine.world();
         voice = new Voice(new Spoken(this, deeds), engine, of.facts, deeds.said());

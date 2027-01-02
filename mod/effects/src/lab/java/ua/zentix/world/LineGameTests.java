@@ -33,6 +33,10 @@ public final class LineGameTests {
 
     /** Five by five inside, a roof over it, a chest with seven diamonds. */
     static int house(GameTestHelper t) {
+        // what the test before has left on the next platform would be counted with this one's, and goes with that platform
+        for (ItemEntity e : t.getLevel().getEntitiesOfClass(ItemEntity.class, around(t))) e.discard();
+        for (BlockPos p : BlockPos.betweenClosed(t.absolutePos(new BlockPos(-100, -2, -100)), t.absolutePos(new BlockPos(110, 14, 110))))
+            if (t.getLevel().hasChunk(p.getX() >> 4, p.getZ() >> 4) && t.getLevel().getBlockEntity(p) instanceof Container c) c.clearContent();
         int n = 0;
         for (int x = 2; x <= 8; x++) for (int z = 2; z <= 8; z++) for (int y = 2; y <= 5; y++)
             if (x == 2 || x == 8 || z == 2 || z == 8 || y == 5) {
