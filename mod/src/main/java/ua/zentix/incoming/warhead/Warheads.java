@@ -36,7 +36,7 @@ import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.blast.law.FuelBall;
-import ua.zentix.incoming.nuclear.model.GroundShock;
+import ua.zentix.destruction.law.GroundShock;
 import ua.zentix.incoming.registry.ModDamageTypes;
 import ua.zentix.incoming.registry.ModParticles;
 import ua.zentix.incoming.strike.ImpactCost;
@@ -633,6 +633,9 @@ public final class Warheads {
                 told = true;
                 crushBodies(level);
                 quake(level, groundShock);
+                // it goes off by the explosions library still: what its shake does to houses is the engine's
+                GroundShock.Source shock = groundShock.source().orElseThrow().model();
+                ua.zentix.world.LawsOf.heaved(level, pos, shock.tntKg(), open ? 0 : shock.depthM(), shock.medium(), cause);
                 // the gases leave by the bomb's bore
                 if (!law.breaches()) {
                     double air = law.airCharge(hole);
