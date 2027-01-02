@@ -1403,19 +1403,54 @@ final class Stand {
         return swung(lift, kgs * G + holds, kgs * G + holds, p, kgs) >= DRAWN ? in : null;
     }
 
-    /** The ground shakes along x ({@code way} 0) or z (4), there and back: every block is pushed by this share of its weight, either way. What the building's own swing adds is the caller's to count. */
+    /** The ground shakes along x ({@code way} 0) or z (4), there and back: every block is pushed by this share of its weight, either way. What the building's own swing adds is {@link #SWAY}. */
     void shake(double g, int way) {
-        // the usual wind is as hard on a building from either side, or the better of the two is taken from neither
+        shake(g, way, 2, 10);
+    }
+
+    /** What a building adds by its own swing: EN 1998-1 has 2.5 times for a stiff one that stays whole, over 1.5 to 2 for one that may crack (est.; anything from 1.3 to 2 keeps every real case where it is). */
+    private static final double SWAY = 1.5;
+
+    /**
+     * The same, said whole: its strongest push as a share of weight, how often a second it goes there and back, and how long. It grows as a gust does, and asks two of the three questions: each plate across it is pressed by its own weight's share, each foot tips or folds.
+     * What does not pass what a thing bears moves it nowhere, however often; what does moves it a little with every swing (Newmark 1965, the block that slides), and it goes when that has added up to what it can give. So a quick shiver does less than a slow sway as
+     * strong, and a long one more than a short one. 
+     */
+    void shake(double g, int way, double beat, double seconds) {
         way &= ~1;
         float[] there = usual(way), back = usual(way + 1);
         for (int i = 0; i < n; i++) there[i] = Math.min(there[i], back[i]);
-        while (true) {
-            Push p = new Push(n, way < 2, false), q = new Push(n, way < 2, false);
-            boolean[] land = land();
-            for (int i = 0; i < n; i++) if (!land[i]) q.force[i] = -(p.force[i] = kg[i]);
-            if (tip(there, g * G, p, q) == 0) return;
-            settle();
-        }
+        boolean x = way < 2;
+        double swing = .5 / beat, swings = Math.max(1.01, beat * seconds);
+        rise(new Grows() {
+            { strength = g; }
+            Push p, q;
+            @Override void look() {
+                p = new Push(n, x, false); q = new Push(n, x, false);
+                p.swing = q.swing = swing; p.swings = q.swings = swings;
+                boolean[] land = land();
+                for (int i = 0; i < n; i++) if (!land[i]) q.force[i] = -(p.force[i] = kg[i]);
+            }
+            @Override boolean[] fails(double by) {
+                boolean[] go = null;
+                for (int i = 0; i < n; i++) if (here[i] && !ground[i] && !loose[i] && !crown[i]) for (int s = 1; s >= -1; s -= 2) {
+                    int o = s * (x ? 1 : dz);
+                    if (there(cell[i] - o) >= 0 && stuff[there(cell[i] - o)].solid()) continue;
+                    double m = 0;
+                    for (int c = cell[i], d = 0; d < (slight[i] ? 1 : Break.DEEP) && there(c) >= 0 && stuff[grid[c]].solid(); c += o, d++) m += kg[grid[c]];
+                    if (slight[i] && there(cell[i] + o) >= 0 && stuff[there(cell[i] + o)].solid()) continue;
+                    double pa = m * G * g * SWAY * by;
+                    // so many swings as one that moves it as far as all of them
+                    if (Break.breaks(Break.press(hollow, Stand.this.x[i], Stand.this.y[i], Stand.this.z[i], pa, pa * swing / 2 * Math.sqrt(swings), (x ? 0 : 4) + (s > 0 ? 0 : 1)))) { if (go == null) go = new boolean[n]; go[i] = true; }
+                }
+                for (Push r : new Push[]{p, q}) {
+                    int c = foot(false, r, there, g * G * SWAY * by, false);
+                    if (c > 0 && go == null) go = new boolean[n];
+                    for (int t = 0; t < c; t++) go[pick[t]] = true;
+                }
+                return go;
+            }
+        }, 0);
     }
 
     /**
