@@ -693,7 +693,9 @@ public final class FarLods {
         if (inWorld(level, r.chunk)) {
             // loaded: world supplies ruins/lamps, LOD via their mark (DhUpdates.mark)
             done(r.chunk);
-            return giveLive(level, r.chunk);
+            java.util.Set<java.util.UUID> only = refreshFor.remove(r.chunk);
+            if (only != null || (kind & TOLD) != 0) nuclear.told().again(r.chunk, only);
+            return false;
         }
         RuinPlan plan = nuclear.prep().arrivedPlan(level, events, r.chunk, now);
         if (nuclear.prep().shownBetter(r.chunk, plan, nuclear.scars())) {
@@ -817,16 +819,6 @@ public final class FarLods {
         return lowest;
     }
 
-    /** The chunk came into the world while it waited here for single players: a mark tells of what changes there, and ruins written long ago change no more. They get it as it is; one whose ruins are still to be written goes to everyone then. True: it took the tick's time as a read does. */
-    private boolean giveLive(ServerLevel level, long chunk) {
-        java.util.Set<java.util.UUID> only = refreshFor.remove(chunk);
-        NuclearWorld nuclear = NuclearWorld.get(level);
-        LevelChunk loaded = only == null || nuclear.ruinsComing(chunk) || nuclear.scars().queued(chunk) ? null : ua.zentix.incoming.util.Terrain.inMemory(level, chunk);
-        if (loaded == null) return false;
-        for (java.util.UUID p : only) ua.zentix.incoming.compat.VoxyLods.sendTo(level, loaded, p);
-        return true;
-    }
-
     /** Server thread: lamps by current grid; send to DH if changed from disk (or district light changed). */
     private void harvest(ServerLevel level, Built b, long revision) {
         reading.remove(b.chunk);
@@ -845,7 +837,7 @@ public final class FarLods {
         if (order.unknown(b.chunk)) surface(b.copy);
         // loaded during read: world has own path
         if (inWorld(level, b.chunk)) {
-            giveLive(level, b.chunk);
+            NuclearWorld.get(level).told().again(b.chunk, refreshFor.remove(b.chunk));
             return;
         }
         // unruined copy for chunk with front-held ruined copy would overwrite it

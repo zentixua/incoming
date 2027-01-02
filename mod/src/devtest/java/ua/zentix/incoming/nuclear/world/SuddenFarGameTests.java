@@ -256,7 +256,7 @@ public final class SuddenFarGameTests {
     @GameTest(template = "range", timeoutTicks = 6000, batch = "nuke_sudden_far_walked", skyAccess = true, manualOnly = true)
     public static void whoComesLaterIsToldOfChunksLoadedMeanwhile(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        ChunkPos t = PrepUnloadGameTests.site(h, 41000);
+        ChunkPos t = PrepUnloadGameTests.site(h, 47000);
         for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, GROUND)));
         List<ChunkPos> looked = ChunkPos.rangeClosed(t, LOOKED).toList();
         NuclearEvents events = NuclearEvents.get(level);
