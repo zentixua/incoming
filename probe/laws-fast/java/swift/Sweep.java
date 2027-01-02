@@ -179,9 +179,22 @@ public final class Sweep {
             f.run(k == 0 ? 1 : N / 2 + 1, m, k == 0 ? out : null, null);
             if (SAY) System.out.printf("   level %d: %d x %d x %d cells, %d worked, %.0f ms%n", k, 2 * m + 1, top - low + 1, 2 * m + 1, f.worked, (System.nanoTime() - z) / 1e6);
             levels[k] = f;
-            if (k == 0 && WALLS) ways = Ways.of(new Ways.Box(land, wave, ox, oy, oz, f.x0, f.y0, f.z0, f.x1, f.y1, f.z1, f.tops, f.peak, f.late, f.open), out == null ? null : out::gone);
+            if (k == 0 && WALLS) ways = Ways.of(box(f), m, N, this::larger, out == null ? null : out::gone);
             if (k > 0 && levels[k - 1] != null) levels[k - 1].pack();
         }
+    }
+
+    private Ways.Box box(Field f) { return new Ways.Box(land, wave, ox, oy, oz, f.x0, f.y0, f.z0, f.x1, f.y1, f.z1, f.tops, f.peak, f.late, f.open, Math.min(N, reach)); }
+
+    /** The same front through the blocks to so many of them from the charge; null: no land is in that box. */
+    private Ways.Box larger(int m) {
+        int low = Math.max(-m, land.low() - 1 - oy), top = Math.min(m, land.high() + 1 - oy);
+        if (top < low) return null;
+        Field f = new Field(this, 1, -m, low, -m, m, top, m);
+        f.sky = f.y1 < m;
+        f.roofs();
+        f.run(1, m, (x, y, z, r) -> {}, null);
+        return box(f);
     }
 
     public void sealed() { for (Field f : levels) if (f != null && f.peak != null) f.pack(); }

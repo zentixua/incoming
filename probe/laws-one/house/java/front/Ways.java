@@ -143,8 +143,23 @@ public final class Ways {
     private float[] counts;
 
     /** What the front does between walls in a box of blocks that it has run through; null where nothing is narrow. */
-    /** @param more whether a larger box can be had: then nothing is given out from one that leaves an answer open ({@link #unsure}) */
-    public static Ways of(Box in, Gone out, boolean more) {
+    /**
+     * @param m blocks from the charge to the rim of the box at hand
+     * @param most the farthest a box may reach
+     * @param larger a box that reaches so far, run through by the same front; null: there is none. Asked for where an answer hangs on what lies past the one at hand, so that it never shows how far the asker looks. The land alone would not do:
+     * a front that comes into a way out there is a part of this one
+     */
+    public static Ways of(Box in, int m, int most, java.util.function.IntFunction<Box> larger, Gone out) {
+        Ways w = of(in, out, m < most);
+        while (w != null && w.unsure) {
+            m = Math.min(most, 2 * m);
+            Box next = larger.apply(m);
+            w = next == null ? of(in, out, false) : of(in = next, out, m < most);
+        }
+        return w;
+    }
+
+    private static Ways of(Box in, Gone out, boolean more) {
         Ways w = new Ways(in);
         if (w.roof < w.floor || w.x1 < w.x0 || !w.measure()) return null;
         w.reach();
@@ -333,12 +348,14 @@ public final class Ways {
     private void edge(int i) { if (asked(i)) unsure = true; }
     private boolean asked(int i) { place(i); return Math.max(Math.abs(px), Math.max(Math.abs(py), Math.abs(pz))) <= in.asked; }
     /** Whether an answer where it was asked for hangs on what lies past the box: then it wants a larger one. */
-    boolean unsure;
+    private boolean unsure;
 
     /** Sides that hold the front together: shut ones, and in a crossing the one that its gap would take away; what goes into a side way is shared out and does not spread besides. */
     private double sides(int i, double s) { double c = Math.min(2, shut(i)); return c < 1 && crossing(i, s) > 0 ? 1 : c; }
 
     private static final int WIDEST = 32;
+    /** Longer than this, blocks, no way is followed: four times as far as a box goes. */
+    private static final int FARTHEST = 256;
 
     /** How narrow it is here across an axis; 0: free. */
     private int between(int i, int t) {
@@ -404,6 +421,8 @@ public final class Ways {
         int u = along == 0 ? b : a, v = along == 2 ? b : c;
         thin = Math.min(u, v);
         thick = Math.max(u, v);
+        // on the slant, where nothing is shut but what it half runs towards, that is its side
+        if (thin == FREE) thin = least[i];
     }
     private int thin, thick;
 
@@ -421,7 +440,7 @@ public final class Ways {
             if (fixed[i] == FIXED) continue;
             boolean start = fixed[i] == START;
             fixed[i] = FIXED;
-            if (s > 4 * in.x1 || !start && shut(i) < HALF && crossing(i, s) == 0) continue;
+            if (s > FARTHEST || !start && shut(i) < HALF && crossing(i, s) == 0) continue;
             for (int q = 0; q < 6; q++) {
                 int o = i + beside[q];
                 if (what[o] != AIR || fixed[o] != 0) continue;
