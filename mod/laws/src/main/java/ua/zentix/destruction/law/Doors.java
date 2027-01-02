@@ -72,11 +72,12 @@ public final class Doors {
         }
 
         /** Counted from the charge, so that no number of the answer hangs on where it lies. */
-        @Override public Field run(Land land, int x, int y, int z, Curve c) {
+        @Override public Field run(Land land, int x, int y, int z, Curve c) { return run(land, x, y, z, c, reach(c)); }
+        /** No farther than so many blocks: for a trial of one house, and for a wave that goes on past all that is asked. */
+        static Field run(Land land, int x, int y, int z, Curve c, int reach) {
             OneFront.Wave wave = wave(c);
             record At(int x, int y, int z, Stuff stuff) {}
             List<At> breaks = new ArrayList<>();
-            int reach = reach(c);
             OneFront front = new OneFront(new OneFront.Land() {
                 @Override public Stuff at(int a, int b, int d) { return land.at(a + x, b + y, d + z); }
                 @Override public int top(int a, int d) { return land.top(a + x, d + z) - y; }
@@ -137,7 +138,7 @@ public final class Doors {
     }
 
     /**
-     * {@link Blown} for a burst, {@link Stand} for what else comes, one after the other by their time, and {@link Many} for the bursts of one moment: each moment finds the building as all before it have left it in the end. So what comes later never changes what was, as the seam asks;
+     * {@link Blown} for a burst, with its gas in the air or its wave coming from without ({@link Wash}), {@link Stand} for what else comes, one after the other by their time, and {@link Many} for the bursts of one moment: each moment finds the building as all before it have left it in the end. So what comes later never changes what was, as the seam asks;
      * that two a little apart press together is not in it yet.
      */
     public static final class TheStruck implements Struck {
@@ -171,11 +172,11 @@ public final class Doors {
                     while (next < todo.size() && todo.get(next).when() < until) {
                         double now = todo.get(next).when();
                         if (todo.get(next) instanceof Burst) {
-                            // those of one moment press together: two in a house take far more than one after the other. Then those of it that send their front alone
-                            List<Burst> gas = new ArrayList<>(), fronts = new ArrayList<>();
-                            for (; next < todo.size() && todo.get(next).when() == now && todo.get(next) instanceof Burst o; next++) (o.joules() == 0 ? fronts : gas).add(o);
+                            // those of one moment press together: two in a house take far more than one after the other. Then those of it that send their wave alone
+                            List<Burst> gas = new ArrayList<>(), waves = new ArrayList<>();
+                            for (; next < todo.size() && todo.get(next).when() == now && todo.get(next) instanceof Burst o; next++) (o.joules() == 0 || far(o) ? waves : gas).add(o);
                             if (gas.size() == 1) burst(gas.getFirst()); else if (!gas.isEmpty()) burst(gas);
-                            fronts.forEach(this::front);
+                            waves.forEach(this::wave);
                             continue;
                         }
                         // all that comes in one moment and is no burst is one question
@@ -201,6 +202,38 @@ public final class Doors {
                         went.add(new Gone(i, now, a.goes()[i] == Solid.Goes.FALLS, a.vx()[i], a.vy()[i], a.vz()[i]));
                     }
                     last = Math.max(last, now);
+                }
+
+                /** Whether its gas has nothing to do with this building. */
+                private boolean far(Burst u) {
+                    int[][] at = {b.x(), b.y(), b.z()};
+                    int[] c = {u.x(), u.y(), u.z()};
+                    double d = 0;
+                    for (int k = 0; k < 3; k++) { double o = Math.max(0, Math.max(Arrays.stream(at[k]).min().orElse(c[k]) - c[k], c[k] - Arrays.stream(at[k]).max().orElse(c[k]))); d += o * o; }
+                    return Math.sqrt(d) > LINK * Math.cbrt(u.joules() / Blown.HEAT);
+                }
+
+                /** Of a charge farther off than its gas goes only the wave comes, however long ({@link Wash}). One so small that it lies beside the worked air and yet sends its front alone is asked at once. */
+                private void wave(Burst u) {
+                    int[] of = IntStream.range(0, n).filter(i -> !gone[i]).toArray();
+                    if (of.length == 0) return;
+                    int[] x = Arrays.stream(of).map(i -> b.x()[i]).toArray(), y = Arrays.stream(of).map(i -> b.y()[i]).toArray(), z = Arrays.stream(of).map(i -> b.z()[i]).toArray();
+                    if (Wash.beside(x, y, z, u.x(), u.y(), u.z())) { front(u); return; }
+                    Cells now = left(0);
+                    Blown w = new Blown(now, new Stand(now, x, y, z), new Wash(new int[]{u.x(), u.y(), u.z()}, u.curve(), (i, k) -> u.field().brings(x[i], y[i], z[i], k)), 1, true);
+                    went(u, w, of, x, y, z);
+                }
+
+                private void went(Burst u, Blown w, int[] of, int[] x, int[] y, int[] z) {
+                    java.util.Map<Long, Integer> index = new java.util.HashMap<>();
+                    for (int k = 0; k < of.length; k++) index.put(key(x[k], y[k], z[k]), k);
+                    for (Blown.Gone g : w.answer()) {
+                        int k = index.get(key(g.x(), g.y(), g.z())), i = of[k];
+                        double[] v = g.fell() ? new double[3] : w.speed(k);
+                        gone[i] = true;
+                        went.add(new Gone(i, u.when() + g.when(), g.fell(), v[0], v[1], v[2]));
+                        last = Math.max(last, u.when() + g.when());
+                    }
                 }
 
                 private void front(Burst u) {
@@ -279,16 +312,7 @@ public final class Doors {
                     o.all(told);
                     for (Out q : told) outs.add(new Out(q.x(), q.y() - up, q.z(), q.face(), q.from(), q.to(), q.joules(), q.kg(), q.soot()));
                     for (Out q : outs) last = Math.max(last, q.to());
-                    List<Blown.Gone> l = w.answer();
-                    java.util.Map<Long, Integer> index = new java.util.HashMap<>();
-                    for (int k = 0; k < of.length; k++) index.put(key(x[k], y[k], z[k]), k);
-                    for (Blown.Gone g : l) {
-                        int k = index.get(key(g.x(), g.y(), g.z())), i = of[k];
-                        double[] v = g.fell() ? new double[3] : w.speed(k);
-                        gone[i] = true;
-                        went.add(new Gone(i, u.when() + g.when(), g.fell(), v[0], v[1], v[2]));
-                        last = Math.max(last, u.when() + g.when());
-                    }
+                    went(u, w, of, x, y, z);
                 }
 
                 @Override public List<Gone> gone() { return went.stream().filter(g -> g.when() < until).sorted(Comparator.comparingDouble(Gone::when).thenComparingInt(Gone::block)).toList(); }

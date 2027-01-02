@@ -8,7 +8,7 @@ import java.util.List;
  * and what {@link Work} holds need not be saved.
  */
 public interface Struck {
-    /** The gas of a charge is the affair of the building nearest to it and of every one within so many of its own sizes, m / kg^(1/3); to all others it sends its front alone. The rule of laws-two for a village ({@code Village.LINK}). */
+    /** The gas of a charge is the affair of every building within so many of its own sizes, m / kg^(1/3): the rule of laws-two for a village ({@code Village.LINK}). To all others it sends its wave, of milliseconds or of seconds, and that is one law. */
     double LINK = 4;
 
     /** Something that comes to the building, {@code when} seconds after it was found. */
@@ -16,7 +16,7 @@ public interface Struck {
     /** From the very first on each of its blocks is made of this, the same kind of thing with other numbers; how it was found stays what {@link Building#found} says. What bears too little then falls by itself. */
     record Becomes(List<ua.zentix.destruction.law.Stuff> now) implements Came { public double when() { return 0; } }
     /**
-     * A burst, near or far; with no {@code joules} it sends its front alone: where its charge is, in the building's numbers. {@code when}: of the burst itself. {@code burns}: J that come after it as its gas finds air. {@code field}: asked in the building's numbers too, and only what it
+     * A burst, near or far; with no {@code joules} it sends its wave alone: where its charge is, in the building's numbers. {@code when}: of the burst itself. {@code burns}: J that come after it as its gas finds air. {@code field}: asked in the building's numbers too, and only what it
      * {@code brings} to faces of the building's own blocks that were open when the front ran: that is kept with the building and saved, the field itself is not.
      */
     record Burst(double when, int x, int y, int z, double joules, double burns, double kg, Front.Curve curve, Front.Field field) implements Came {}

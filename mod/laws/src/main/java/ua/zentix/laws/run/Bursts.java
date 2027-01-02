@@ -98,11 +98,11 @@ final class Bursts {
             Burst b = o.b;
             // from its box: who is in a hall is no way off it, whatever stands beside
             double[] off = new double[o.buildings.size()];
-            double best = Struck.LINK * Math.cbrt(b.kg() * by.facts.substance(b.substance()).get("bursts") / 4.6e6), first = Double.MAX_VALUE;
-            for (int k = 0; k < off.length; k++) first = Math.min(first, off[k] = s.loose(o.buildings.get(k).getFirst()) ? Double.MAX_VALUE : off(b, o.buildings.get(k)));
-            // those its gas has to do with are asked together
+            double best = Struck.LINK * Math.cbrt(b.kg() * by.facts.substance(b.substance()).get("bursts") / 4.6e6);
+            for (int k = 0; k < off.length; k++) off[k] = s.loose(o.buildings.get(k).getFirst()) ? Double.MAX_VALUE : off(b, o.buildings.get(k));
+            // those its gas has to do with are asked together; to all others its wave comes, however near the nearest of them is
             List<Long> gas = new ArrayList<>();
-            for (int k = 0; k < off.length; k++) if (off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE) gas.addAll(o.buildings.get(k)); else blow(b, o.front, o.buildings.get(k), o.reach, false);
+            for (int k = 0; k < off.length; k++) if (off[k] <= best) gas.addAll(o.buildings.get(k)); else blow(b, o.front, o.buildings.get(k), o.reach, false);
             if (!gas.isEmpty()) blow(b, o.front, gas, o.reach, true);
             loose(o);
             // heat alone weighs nothing

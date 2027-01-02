@@ -213,7 +213,7 @@ final class Buildings {
             }
         }
         private static void add(Set<Long> chunks, int x0, int z0, int x1, int z1) { for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) chunks.add(At.chunk(cx, cz)); }
-        private double weight() { return at.length * (.01 + .2 * burst.stream().filter(Blow::gas).count()); }
+        private double weight() { return at.length * (.01 + burst.stream().mapToDouble(b -> b.gas() ? .2 : .03).sum()); }
 
         /** For whom the guards are asked: whose doing it is, and whoever did a quarter of it or more. In a raid a house is shaken by dozens, and each block would be asked about for each of them. */
         private Set<Long> whose() {
