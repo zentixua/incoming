@@ -43,6 +43,15 @@ uniform vec4 NEARC;                                             // light of the 
 uniform vec4 AIR, AIRC;                                         // air: haze, clean, weather 1/m, 1/height of haze; its light
 uniform vec3 AIRS[18];                                          // what that light is more or less by the way, sixteen of them (MatterPicture.way) and the first two again: under a shader pack its own horizon, else 0
 vec3 round_(vec3 d) { float x = d.x / max(abs(d.x) + abs(d.z), 1e-9), u = d.z < 0. ? 12. + 4. * x : 4. - 4. * x; return mix(AIRS[int(u)], AIRS[int(u) + 1], fract(u)); }
+#ifdef FAST
+layout(binding = 11) uniform sampler2D FIRST;                   // trial: first steps made for the join of rays (tools/gen_march_noise.py), 32 by 32 rays a frame, 64 frames in rows of eight
+#endif
+#ifndef STRIDE
+#define STRIDE 1.                                               // trial: how many times longer a step in matter is
+#endif
+#ifndef ENOUGH
+#define ENOUGH .025                                             // what is left of the scene where a ray ends
+#endif
 #ifdef COUNT
 layout(std430, binding = 7) buffer Count { uint cnt[12]; };
 uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
@@ -313,7 +322,13 @@ void main() {
 #else
     ivec2 full = textureSize(DIST, 0); end = min(reach(texelFetch(DIST, clamp(ivec2(uv * vec2(full)), ivec2(0), full - 1), 0).x, d), REACH);
     vec2 grid = gridOf(q);      // even among this frame's rays
+#ifdef FAST
+    { int f_ = int(mod(PIX.w, 64.)); j = (texelFetch(FIRST, (ivec2(grid) & 31) + ivec2(f_ & 7, f_ >> 3) * 32, 0).x * 255. + .5) / 256.; }
+#elif defined(WHITE)
+    { uvec3 h_ = uvec3(q, uint(PIX.w)) * 1664525u + 1013904223u; h_.x += h_.y * h_.z; h_.y += h_.z * h_.x; h_.z += h_.x * h_.y; h_ ^= h_ >> 16; h_.x += h_.y * h_.z; j = float(h_.x >> 8) / 16777216.; }      // trial: what no pattern at all is worth
+#else
     j = fract(52.9829189 * fract(dot(grid + 5.588238 * mod(PIX.w, 64.), vec2(.06711056, .00583715))));   // even in space; it wanders, or its columns stand as stripes in dense haze
+#endif
 #endif
     float ct = dot(d, SUN); vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
     phases = packed_(ph);
@@ -350,7 +365,7 @@ void main() {
 #define night NEARC.w
 #define SEEN (int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8)
     int b = -1, i = 0, nn = 0;
-    for (int n = 0; n < 260 && t < stop && T > .025; n++) {
+    for (int n = 0; n < 260 && t < stop && T > ENOUGH; n++) {
         nn = n; vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, TOP);
 #ifdef FRONT
         if (MIX.x > 0. && MIX.x < 1.) { seenOr = SEEN; } else { seenAt = high * SEEN; }
@@ -390,7 +405,7 @@ void main() {
 #endif
         Octaves wa = spread(GREATER, size_, foot(mid), T < .35 ? size_ * .4 : 0., got);
 #endif
-        for (; s < te && T > .025 && i < 400; s += st) {
+        for (; s < te && T > ENOUGH && i < 400; s += st) {
 #ifdef FLAMES
             for (int k = 0; k < 3 && flame > 0. && s >= flame; k++) flame = met(d, flame, T, C);     // kept to the end it would cost the loop registers
 #endif
@@ -472,7 +487,7 @@ void main() {
             fl.w = max(fl.w, min(GATHERS / size_, 5. * e) * dusty(a) * (1. - vast_) * (1. - smoothstep(150., 350., s)));
 #endif
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
-            wide = min(min(most, CELL[l].x) * max(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e)))), 2.5 * most);
+            wide = min(min(most, CELL[l].x) * max(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e)))) * STRIDE, 2.5 * most);
 #ifndef FRONT
 #ifdef PLAIN
             k = 0.;
@@ -559,7 +574,7 @@ void main() {
                 nz = mix(nz, knobs, vast); heat = -nz; if (FINER.y > 0. && vast > 0.) heat = FINER.x * heat - FINER.y * finer(x0);
 #endif
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
-                if (e0 * st > .1 + .8 * (1. - T) && st > LUMPY * SHORT) { TICK(backs); s -= st; st = max(st * .35, LUMPY * SHORT); 
+                if (e0 * st > (.1 + .8 * (1. - T)) * STRIDE && st > LUMPY * SHORT * STRIDE) { TICK(backs); s -= st; st = max(st * .35, LUMPY * SHORT * STRIDE); 
                     s = max(s, first - (1. - j) * st);
                     continue; }
                 // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
@@ -723,7 +738,7 @@ void main() {
             { vec2 g_ = grained(EYE + d * s - fl.xyz * age, high); sc = vec3(.25 * g_.x * g_.y, .25 * g_.x * g_.y, 1. - g_.y); }
 #endif
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w;
-            md += w * s; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
+            md += w * s; st = min(thick < (.07 + .5 * (1. - T)) * STRIDE ? st * 1.6 : st, wide);
         }
         carry = clamp((s - te) / st, 0., 1.); fine = min(st / most, 1.); t = te + 1e-3;
     }

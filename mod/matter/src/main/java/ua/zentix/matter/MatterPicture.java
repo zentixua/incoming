@@ -206,8 +206,19 @@ public final class MatterPicture {
     /** Fires and lamps that light each half. */
     private final int[] lights = new int[2];
 
-    /** Extra {@code #define} lines, for the lab's counters. */
-    static String[] defines = {};
+    /** Extra {@code #define} lines of the march: the lab's counters, and trials by {@code -Dmatter.march=FAST,DEEP} (march.csh), none by default. */
+    static String[] defines = System.getProperty("matter.march", "").isEmpty() ? new String[0] : System.getProperty("matter.march").split(",");
+    /** First steps of a trial ({@code FAST}): rays a side and frames, eight frames a row. */
+    private static final int RAYS = 32, FRAMES = 64;
+    private static int first() {
+        int t = flat(GL30C.GL_R8, 8 * RAYS, FRAMES / 8 * RAYS); ByteBuffer b = org.lwjgl.BufferUtils.createByteBuffer(RAYS * RAYS * FRAMES);
+        try (java.io.InputStream in = MatterPicture.class.getResourceAsStream("/assets/matter/noise/march.bin")) {
+            byte[] all = in.readAllBytes();
+            for (int y = 0; y < FRAMES / 8 * RAYS; y++) for (int x = 0; x < 8 * RAYS; x++) b.put(all[((y / RAYS * 8 + x / RAYS) * RAYS + y % RAYS) * RAYS + x % RAYS]);
+        } catch (java.io.IOException e) { throw new IllegalStateException("matter/noise/march.bin", e); }
+        GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1); GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, 0, 8 * RAYS, FRAMES / 8 * RAYS, GL11C.GL_RED, GL11C.GL_UNSIGNED_BYTE, b.flip()); return t;
+    }
+    private int first;
 
     private static final int PROGRAMS = 27;
     /** Marches of matter in small cells; after them those of clouds kilometres high ({@code VAST}) behind the front half: by day, by night, among flames, both; and the same four for a picture no front runs in ({@code CALM}). */
@@ -307,7 +318,7 @@ public final class MatterPicture {
 
     void close() {
         grains.close();
-        MatterGl.free(carried); MatterGl.free(next); MatterGl.free(spots); MatterGl.free(lit, glow, flow, noise, shadowMap, looks); MatterGl.freeBuffers(seen, balls, counts);
+        MatterGl.free(carried); MatterGl.free(next); MatterGl.free(spots); MatterGl.free(lit, glow, flow, noise, shadowMap, looks, first); MatterGl.freeBuffers(seen, balls, counts);
     }
 
     static int flat(int format, int w, int h) {
@@ -774,7 +785,7 @@ public final class MatterPicture {
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f("NEARS", v.air.length > 4 ? 1 - v.air[4] : 1); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); GL20C.glUniform3fv(q.at("AIRS"), round(v.round)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
-            tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, spots[0]); MatterGl.read(6, spots[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, spots[2]);
+            tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, spots[0]); MatterGl.read(6, spots[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, spots[2]); if (first == 0) first = first(); tex(11, first);
             bodies(q, share, v); q.f("HARD", s.hard);
             grownCaps(q, at(skins[1], skins[0], 1 - share, MatterEngine.SKIN));
             q.f("SLOPE", KNOB * (night > 0 ? 1 : s.hard));
