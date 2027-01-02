@@ -22,6 +22,7 @@ case "${1:-}" in gate) A=mp-gate-a B=mp-gate-b ;; "") A=mp-a B=mp-b ;; house) A=
 
 SERVER="$RUN/mp-server"
 rm -rf "$SERVER/world" "$SERVER/logs"
+[ -z "${INCOMING_GATE_WORLD:-}" ] || { mkdir -p "$SERVER"; cp -r "$INCOMING_GATE_WORLD" "$SERVER/world"; }
 mkdir -p "$SERVER"
 echo 'eula=true' > "$SERVER/eula.txt"
 cat > "$SERVER/server.properties" <<PROPS

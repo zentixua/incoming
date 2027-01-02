@@ -31,7 +31,8 @@ final class GateScenario {
 
     GateScenario(boolean alpha) {
         this.alpha = alpha;
-        if ("build".equals(System.getenv("INCOMING_GATE"))) built();
+        if ("far".equals(System.getenv("INCOMING_GATE"))) far();
+        else if ("build".equals(System.getenv("INCOMING_GATE"))) built();
         else if (alpha) alpha();
         else {
             if (System.getenv("INCOMING_GATE") == null) at(45, this::leave);
@@ -125,6 +126,78 @@ final class GateScenario {
         at(alpha ? 220 : 218, this::finish);
     }
 
+    // ---- a town, one player near it and one 2 km off who dies, leaves and comes back, after a burst without a flight and after one with it ----
+
+    /** The far picture of this client by chunk, the highest block: it stands in for Voxy, which no machine without a card can run ({@link LinePlayer}). */
+    private static final java.util.Map<Long, int[]> PICTURE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.atomic.AtomicInteger GOT = new java.util.concurrent.atomic.AtomicInteger();
+
+    private static Object world(net.minecraft.world.level.Level level) { return level; }
+    private static boolean ingest(Object world, net.minecraft.world.level.chunk.LevelChunkSection blocks, int x, int y, int z, net.minecraft.world.level.chunk.DataLayer block, net.minecraft.world.level.chunk.DataLayer sky) {
+        GOT.incrementAndGet();
+        int[] tops = PICTURE.computeIfAbsent(net.minecraft.world.level.ChunkPos.asLong(x, z), c -> new int[24]);
+        int top = 0;
+        if (!blocks.hasOnlyAir()) for (int h = 15; h >= 0 && top == 0; h--) for (int i = 0; i < 256; i++) if (!blocks.getBlockState(i & 15, h, i >> 4).isAir()) { top = h + 1; break; }
+        if (y + 4 >= 0 && y + 4 < tops.length) tops[y + 4] = top;
+        return true;
+    }
+    private static void stand(String field, Object with) { net.neoforged.fml.util.ObfuscationReflectionHelper.setPrivateValue(ua.zentix.incoming.client.VoxyIngest.class, null, with, field); }
+
+    private void voxy() {
+        try {
+            var lookup = java.lang.invoke.MethodHandles.lookup();
+            stand("worldOf", lookup.findStatic(GateScenario.class, "world", java.lang.invoke.MethodType.methodType(Object.class, net.minecraft.world.level.Level.class)));
+            stand("rawIngest", lookup.findStatic(GateScenario.class, "ingest", java.lang.invoke.MethodType.methodType(boolean.class, Object.class, net.minecraft.world.level.chunk.LevelChunkSection.class, int.class, int.class, int.class,
+                    net.minecraft.world.level.chunk.DataLayer.class, net.minecraft.world.level.chunk.DataLayer.class)));
+            stand("instanceOf", java.lang.invoke.MethodHandles.constant(Object.class, GOT));
+            stand("ingestService", java.lang.invoke.MethodHandles.identity(Object.class));
+            stand("taskCount", java.lang.invoke.MethodHandles.dropArguments(java.lang.invoke.MethodHandles.constant(int.class, 0), 0, Object.class));
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ChunkEvent.Load e) -> {
+            if (e.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk c && c.getLevel().isClientSide) for (int i = 0; i < c.getSectionsCount(); i++) ingest(c, c.getSection(i), c.getPos().x, c.getMinSection() + i, c.getPos().z, null, null);
+        });
+    }
+
+    /** Houses of the town that stand in this client's far picture, and what it has in its world of the town. */
+    private void town(String when) {
+        int known = 0, stand = 0, here = 0;
+        for (int i = 0; i < 8; i++) for (int k = 0; k < 8; k++) {
+            int[] t = PICTURE.get(net.minecraft.world.level.ChunkPos.asLong(i, k));
+            if (Minecraft.getInstance().level.getChunkSource().hasChunk(i, k)) here++;
+            if (t == null) continue;
+            known++;
+            int top = Integer.MIN_VALUE;
+            for (int y = t.length - 1; y >= 0; y--) if (t[y] > 0) { top = (y - 4) * 16 + t[y]; break; }
+            if (top >= -50) stand++;
+        }
+        Incoming.LOG.info("SCENARIO gate far {}: of 64 houses known {}, standing in the far picture {}; chunks of the town here {}; sections got {}", when, known, stand, here, GOT.get());
+    }
+
+    private void far() {
+        boolean old = System.getenv("INCOMING_GATE_WORLD") != null;
+        voxy();
+        if (alpha) {
+            cmd(0, "gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gamerule randomTickSpeed 0", "gamerule doImmediateRespawn true", "time set noon", "gamemode spectator @a", "tp @a 64 -30 64 180 20");
+            if (!old) for (int i = 0; i < 64; i++) { int x = 16 * (i % 8) + 3, z = 16 * (i / 8) + 3; at(6 + .1 * i, () -> { fill(x, -60, z, x + 9, -49, z + 9, "bricks hollow"); }); }
+            cmd(26, "tp Alpha 64 -30 560 180 10", "gamemode creative Bravo", "tp Bravo 2100 -60 64", "spawnpoint Bravo 2100 -60 64");
+            cmd(45, "incoming nuke now at 64 -60 -300 15 ground");
+            cmd(50, "kill Bravo");
+            cmd(125, "incoming nuke at 64 -60 420 15 ground");
+            cmd(132, "kill Bravo");
+            cmd(232, "gamemode spectator @a", "tp @a 64 -30 64 180 20");
+        } else { at(58, this::leave); at(140, this::leave); }
+        at(20, () -> { town("before"); place0("before"); });
+        for (int t : new int[]{44, 52, 75, 95, 120, 160, 190, 215, 230}) at(t, () -> town("at " + t));
+        for (int t : new int[]{20, 44, 47, 52, 95, 160, 215}) shot(t);
+        at(245, () -> { town("both in the town"); place0("both in the town"); });
+        shot(246);
+        at(alpha ? 248 : 251, this::leave);
+        at(275, () -> { town("entered anew"); place0("entered anew"); });
+        at(alpha ? 282 : 280, this::finish);
+    }
+
+    private void place0(String when) { var mc = Minecraft.getInstance(); state(when, 0, 0, 127, 127); }
+
     private void place(net.minecraft.core.BlockPos on, String kind) {
         Minecraft mc = Minecraft.getInstance(); var inv = mc.player.getInventory();
         var stack = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(kind)));
@@ -135,9 +208,10 @@ final class GateScenario {
     }
 
     /** What this client has in the place of the tower: blocks, kinds, light, and places under the open sky that are dark. */
-    private void state(String when) {
+    private void state(String when) { state(when, -30, -25, 62, 37); }
+    private void state(String when, int x0, int z0, int x1, int z1) {
         var level = Minecraft.getInstance().level; int n = 0, dark = 0; long hash = 0, light = 0; var at = new StringBuilder(); var kinds = new java.util.HashSet<net.minecraft.world.level.block.Block>();
-        for (var p : net.minecraft.core.BlockPos.betweenClosed(-30, -62, -25, 62, -15, 37)) {
+        for (var p : net.minecraft.core.BlockPos.betweenClosed(x0, -62, z0, x1, -15, z1)) {
             var b = level.getBlockState(p);
             int sky = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, p), lamp = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p);
             if (!b.isAir()) { n++; kinds.add(b.getBlock()); hash = hash * 31 + p.asLong() * 17 + b.toString().hashCode(); }
@@ -188,6 +262,7 @@ final class GateScenario {
             enters++;
             Incoming.LOG.info("SCENARIO mp joined as {} ({})", mc.player.getGameProfile().getName(), enters);
         }
+        if (mc.player.isDeadOrDying()) { if (mc.player.deathTime % 20 == 0) Incoming.LOG.info("SCENARIO gate dead, asks to stand up"); mc.player.respawn(); }
         most = Math.max(most, DestructionClient.shown().pieces);
         if (start == 0 && mc.getConnection().getPlayerInfo(alpha ? "Bravo" : "Alpha") != null) start = now + 3000;
         if (start != 0 && next < steps.size() && (now - start) / 1000. >= steps.get(next).at) steps.get(next++).run.run();
