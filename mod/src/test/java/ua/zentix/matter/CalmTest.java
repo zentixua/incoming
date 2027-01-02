@@ -43,6 +43,7 @@ class CalmTest {
         float brief = 1, twice = 1; for (int i = 0; i < 20; i++) brief = MatterEngine.tight(brief, .9f, 0, 24, 90, 1); for (int i = 0; i < 10; i++) twice = MatterEngine.tight(twice, .9f, 0, 24, 90, 2);
         assertTrue(brief < .6f); org.junit.jupiter.api.Assertions.assertEquals(brief, twice, 1e-4f);
         assertTrue(MatterEngine.tight(1, .9f, 0, 24, 90, .5) == MatterEngine.tight(1, .9f, 0, 24, 90, 1), "parts of a step keep their pace");
+        assertTrue(MatterEngine.tight(1, .9f, 0, 24, 90, 8) == MatterEngine.tight(1, .9f, 0, 24, 90, 1), "a late client gets no finer cells for it");
     }
 
     /** A busy card's cells are wider everywhere; a strike 300 m off is near all the same. */

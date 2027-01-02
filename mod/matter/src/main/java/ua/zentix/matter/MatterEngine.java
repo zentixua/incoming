@@ -501,14 +501,15 @@ public final class MatterEngine {
      * them while they are still there (their matter needs bricks of the coarser level): what was asked a second ago and is not done yet is not asked again.
      * It grows by what is short, for all that is in sight pays: grown by a twelfth a step at once, it left a fourth of the bricks unused for good.
      * Finer than the setting's they are only while few are {@code used}, what gives way included: the dust of a launch got so under its own column, and the gas of the motor
-     * in cells of half a metre took three times the card's time. That goes by time, {@code steps}: how many short steps ({@link Matter#STEP}) this one is, parts of one count as one and a stride as four; else smoke solved in long steps gets its shape in twice the seconds.
+     * in cells of half a metre took three times the card's time. That goes by time, {@code steps}: how many short steps ({@link Matter#STEP}) this one is, or smoke solved in long ones gets its shape in twice the seconds. Parts of a step count as one, and so does a step longer than two: that client is late, and finer cells would make it later.
      */
     static float tight(float tight, float free, float leaving, int used, int few, double steps) {
         float soon = free + .5f * leaving;
         if (soon < .2f) return Math.min(tight * (free < .08f ? 1.12f : 1 + .3f * (.2f - soon)), 64);
         if (tight > 1) return free > .26f ? Math.max(tight * Math.max(1 - BACK * (free - .26f), .95f), 1) : tight;
-        if (used < few) return Math.max(tight * (float) Math.pow(.97f, Math.clamp(steps, 1, 4)), .4f);
-        return used > 1.75f * few ? Math.min(tight * (float) Math.pow(1.03f, Math.clamp(steps, 1, 4)), 1) : tight;
+        double times = steps > 2.01 ? 1 : Math.max(steps, 1);
+        if (used < few) return Math.max(tight * (float) Math.pow(.97f, times), .4f);
+        return used > 1.75f * few ? Math.min(tight * (float) Math.pow(1.03f, times), 1) : tight;
     }
 
     /** Cells come back by this times what is free too much, a twentieth a step at most: as fast as they grow for what is short. */
