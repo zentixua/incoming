@@ -425,6 +425,8 @@ public final class Engine implements Land {
     }
 
     /** Chunks that something is still to be written to. */
+    /** Land where something we laid still counts as lying loose: what the game sets there has to be told even while nothing is under way, or a wall built on it would be taken for rubble. */
+    public synchronized Set<Long> rubble() { Set<Long> s = new HashSet<>(); for (long at : laid.keySet()) s.add(At.chunk(at)); return s; }
     public synchronized Set<Long> owed() { return due.chunks(); }
     /** Those anything here is still done for. */
     public synchronized Set<Long> deeds() {

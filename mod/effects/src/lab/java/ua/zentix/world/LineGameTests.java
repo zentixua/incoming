@@ -154,6 +154,24 @@ public final class LineGameTests {
         });
     }
 
+    /** A burst said ahead and called off has never been; said again in the same name it comes when it is said to. */
+    @GameTest(template = "pad", batch = "line_off", timeoutTicks = 1200)
+    public static void whatIsCalledOffHasNeverBeen(GameTestHelper t) {
+        int stood = house(t);
+        LevelLaws laws = WorldLaws.of(t.getLevel());
+        Cause cause = cause(WorldRules.ALL);
+        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause, 60);
+        t.runAfterDelay(30, () -> WorldLaws.off(t.getLevel(), cause));
+        t.runAfterDelay(100, () -> {
+            t.assertTrue(boards(t) == stood && !laws.goes(), "it went off, or is waited for");
+            WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause, 5);
+        });
+        t.runAfterDelay(101, () -> t.succeedWhen(() -> {
+            over(t, laws);
+            t.assertTrue(boards(t) < stood, "nothing broke");
+        }));
+    }
+
     /** While the laws are late a player empties the chest and mends the wall: he has what he took, the mended place is his and stands, and nothing is there twice. */
     @GameTest(template = "pad", batch = "line_meddled", timeoutTicks = 1200)
     public static void whatAPlayerDoesMeanwhileIsHis(GameTestHelper t) {

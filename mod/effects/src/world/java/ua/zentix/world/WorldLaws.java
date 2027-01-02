@@ -1,5 +1,6 @@
 package ua.zentix.world;
 
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -28,6 +29,7 @@ import ua.zentix.base.api.WorkClock;
 import ua.zentix.destruction.law.Doors;
 import ua.zentix.laws.core.At;
 import ua.zentix.laws.core.Laws;
+import ua.zentix.laws.run.Answers;
 import ua.zentix.laws.run.Run;
 
 /** The engine of consequences in the worlds of a server: where it is given something, and where the game's events reach it. */
@@ -38,6 +40,9 @@ public final class WorldLaws {
 
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
     private static final Supplier<AttachmentType<Of>> LAWS = ATTACHMENTS.register("laws", () -> AttachmentType.builder(() -> new Of()).build());
+
+    /** What the laws have said lately, for all worlds: named by all it hangs on, blocks and distances, so it says nothing of a world and may be lost at any moment. */
+    private static final Answers ANSWERS = new Answers();
 
     private static final class Of {
         @Nullable LevelLaws laws;
@@ -90,7 +95,14 @@ public final class WorldLaws {
             Base.LOG.error("The engine of consequences is off in {}: another mod has changed how the game saves it", level.dimension().location());
             return;
         }
-        LevelLaws l = new LevelLaws(level, names -> new Run(Doors.with(new GameFacts(names)), level.getMinBuildHeight(), level.getMaxBuildHeight()));
+        LevelLaws l;
+        try {
+            l = new LevelLaws(level, names -> new Run(Doors.with(new GameFacts(names)), level.getMinBuildHeight(), level.getMaxBuildHeight(), ANSWERS));
+        } catch (UncheckedIOException x) {
+            // what it has saved stays as it is, for a version that can read it
+            Base.LOG.error("The engine of consequences is off in {}: what it has saved cannot be read", level.dimension().location(), x);
+            return;
+        }
         level.getData(LAWS).laws = l;
         chunks.zentix$keep(l);
         regions.zentix$keep(l);
@@ -108,6 +120,12 @@ public final class WorldLaws {
         LevelLaws l = of(level);
         if (l == null) throw new IllegalStateException("the engine is off");
         l.give(cause, in, deed -> Run.burst(deed, At.of(at.getX(), at.getY(), at.getZ()), substance, kg));
+    }
+
+    /** What was said ahead in the name of that cause and has not gone off yet does not. Said again with the same cause, it has moved. */
+    public static void off(ServerLevel level, Cause cause) {
+        LevelLaws l = of(level);
+        if (l != null) l.off(cause);
     }
 
     /** Whether anything is under way in that world that can go on as it is. */

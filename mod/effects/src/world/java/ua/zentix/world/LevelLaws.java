@@ -86,6 +86,8 @@ final class LevelLaws implements Keeper {
     private boolean goes;
     /** Land that is not in memory and has something to be written to it. With nothing else under way the engine rests until some of it is there. */
     private Set<Long> owed = Set.of();
+    /** At rest: land where what was laid lies loose yet. What changes there is told when something begins, or when the world is saved. */
+    private Set<Long> rubble = Set.of();
     /** Chunks that came from a save nobody here knows. */
     private final Set<Long> strange = ConcurrentHashMap.newKeySet();
     /** Land that was found changed since the world was opened. */
@@ -134,6 +136,7 @@ final class LevelLaws implements Keeper {
         owed = engine.still() ? engine.owed() : Set.of();
         goes = !engine.still() || owed.stream().anyMatch(hand::near);
         if (went && !goes) journal.hear(new Line.Rests());
+        rubble = goes ? Set.of() : engine.rubble();
     }
 
     /** Something is given, to come in so many ticks; nothing follows within this call. */
@@ -169,7 +172,11 @@ final class LevelLaws implements Keeper {
     /** Every change of a block of this world comes here, thousands in a tick. */
     void became(BlockPos at, BlockState was) {
         // at the edge of what is in memory a mod may reach over into land that waits for the rest of it
-        if (!goes && !owed.isEmpty() && owed.contains(At.chunk(At.of(at.getX(), at.getY(), at.getZ())))) begins();
+        if (!goes && !(owed.isEmpty() && rubble.isEmpty())) {
+            long n = At.chunk(at.getX() >> 4, at.getZ() >> 4);
+            if (owed.contains(n)) begins();
+            else if (rubble.contains(n)) changes.putIfAbsent(at.immutable(), was);
+        }
         // a hand's own write is told by the writer; what follows from it beside that place is the game's
         if (goes && !hand.own(at)) changes.putIfAbsent(at.immutable(), was);
     }
@@ -191,6 +198,18 @@ final class LevelLaws implements Keeper {
             journal.hear(new Line.Set(at, before, now, onDisk.getOrDefault(At.chunk(at), 0L)));
         });
         took(Took.CHANGES, began);
+    }
+
+    /** What changed on rubble while nothing was under way. A tick of its own, or it would be remembered until the next event. */
+    private void rested() {
+        if (goes || changes.isEmpty()) return;
+        tell();
+        journal.tick();
+    }
+
+    /** What was said ahead in that name and has not come does not come; said again it has moved. */
+    void off(Cause cause) {
+        if (goes) journal.hear(new Line.Off(deeds.of(cause)));
     }
 
     static long chunk(ChunkPos p) {
@@ -218,6 +237,7 @@ final class LevelLaws implements Keeper {
     void unloaded(LevelChunk c) {
         long n = chunk(c.getPos());
         loaded.remove(c.getPos().toLong());
+        rested();
         if (goes) {
             tell();
             if (present.remove(n)) journal.hear(new Line.Present(n, false));
@@ -350,6 +370,7 @@ final class LevelLaws implements Keeper {
     void saved() {
         if (closed) return;
         long began = System.nanoTime();
+        rested();
         Map<Long, Long> there = new HashMap<>(onDisk);
         // what is written is sure only when the disk says so
         things.saved();
@@ -468,6 +489,7 @@ final class LevelLaws implements Keeper {
 
     /** The server has saved and closed its worlds: all that runs is kept whole and goes on at the next start. */
     void close() {
+        rested();
         closed = true;
         journal.record();
         journal.close();
