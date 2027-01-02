@@ -17,6 +17,7 @@ public final class LabCells {
     private int slab = -1;
     private final ShapeTable table = new ShapeTable();
     private final CellPyramid pyramid = new CellPyramid();
+    private final BrickCells.Room room = new BrickCells.Room();
     private final Map<Long, GasUnit> units = new HashMap<>();
     /** Units all of air, and all of earth: by themselves, for the key of the section at -1, -1, -1 is below zero too. */
     private final Map<Integer, GasUnit> even = new HashMap<>();
@@ -64,6 +65,6 @@ public final class LabCells {
 
     /** Bytes of a brick with its apron, never to be written. */
     public byte[] brick(int level, int bx, int by, int bz) {
-        return BrickCells.of(level, bx, by, bz, (x, y, z) -> unit(GasLevels.unit(level), x, y, z));
+        return BrickCells.of(level, bx, by, bz, (x, y, z) -> unit(GasLevels.unit(level), x, y, z), room);
     }
 }

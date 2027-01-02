@@ -27,6 +27,7 @@ final class BlockWorld {
     private final Same same;
     private final Map<Long, short[]> sections = new HashMap<>();
     private final CellPyramid pyramid = new CellPyramid();
+    private final BrickCells.Room room = new BrickCells.Room();
     private final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<GasUnit> units = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
 
     BlockWorld(Blocks blocks) {
@@ -60,7 +61,12 @@ final class BlockWorld {
 
     /** 18³ cells, as the provider gives them. */
     byte[] brick(int level, int bx, int by, int bz) {
-        return BrickCells.of(level, bx, by, bz, (x, y, z) -> unit(GasLevels.unit(level), x, y, z));
+        return BrickCells.of(level, bx, by, bz, (x, y, z) -> unit(GasLevels.unit(level), x, y, z), room);
+    }
+
+    /** A brick at the corner of another world, computed in this one's scratch. */
+    byte[] brick(int level, BlockWorld of) {
+        return BrickCells.of(level, 0, 0, 0, (x, y, z) -> of.unit(GasLevels.unit(level), x, y, z), room);
     }
 
     /** Byte {@code what} of cell (x, y, z) of a brick, −1 to 16. */
