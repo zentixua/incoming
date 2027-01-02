@@ -324,4 +324,14 @@ public final class Air {
         for (int i = 0; i < m; i++) odd = Math.max(odd, v[i]);
         return odd;
     }
+
+    /** What goes out of a block of it by a face just now (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z): kg a second, and W over the open air's; below 0: in. */
+    double[] through(int i, int face) {
+        int k = face / 2, f = (face & 1) == 0 ? i : i - by[k];
+        float v = u[k][f] * wide[k][f];
+        int from = v >= 0 ? f : f + by[k];
+        double kg = mass[from] * v * ((face & 1) == 0 ? 1 : -1), kelvin = (P0 + G1 * e[from]) / (287 * mass[from]);
+        return new double[]{kg, kg * 1005 * (kelvin - 288.15)};
+    }
+    double kg(int i) { return mass[i]; }
 }
