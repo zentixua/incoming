@@ -1,0 +1,11 @@
+hut 3 x 3 inside, brick, boards on it         71: 0.25 kg 1 0.5 kg 9 1.0 kg 9 2.0 kg 18 4.0 kg 67 8.0 kg 71
+the same, brick and concrete                  71: 0.25 kg 0 0.5 kg 0 1.0 kg 0 2.0 kg 19 4.0 kg 71 8.0 kg 71
+the same, stone, boards on it                 71: 0.25 kg 1 0.5 kg 9 1.0 kg 9 2.0 kg 9 4.0 kg 27 8.0 kg 67
+the same, all of boards                       71: 0.25 kg 7 0.5 kg 69 1.0 kg 67 2.0 kg 67 4.0 kg 67 8.0 kg 71
+cabin, brick and concrete                    173: 0.25 kg 2 0.5 kg 2 1.0 kg 10 2.0 kg 45 4.0 kg 173 8.0 kg 173
+cabin, stone, boards on it                   173: 0.25 kg 17 0.5 kg 25 1.0 kg 37 2.0 kg 40 4.0 kg 43 8.0 kg 74
+barn of the villagers                        674: 0.25 kg 0 0.5 kg 29 1.0 kg 184 2.0 kg 450 4.0 kg 602 8.0 kg 640
+brick house, one of two storeys              510: 0.25 kg 10 0.5 kg 10 1.0 kg 10 2.0 kg 14 4.0 kg 39 8.0 kg 81
+the same, board floors                       510: 0.25 kg 21 0.5 kg 69 1.0 kg 130 2.0 kg 151 4.0 kg 229 8.0 kg 349
+the same in stone                            510: 0.25 kg 21 0.5 kg 69 1.0 kg 130 2.0 kg 147 4.0 kg 184 8.0 kg 272
+seven storeys, corner flat on the third     4284: 0.25 kg 6 0.5 kg 6 1.0 kg 9 2.0 kg 25 4.0 kg 396 8.0 kg 477

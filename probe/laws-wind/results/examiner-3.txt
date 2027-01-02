@@ -1,0 +1,14 @@
+off=none
+brick tower 7x7 15 high, alone                            falls at 0.31 g
+brick tower 7x7 15 high, a torch at its foot              falls at 0.31 g
+brick tower 7x7 15 high, torch and one brick block        falls at 0.31 g
+brick tower 7x7 15 high, torch and a post 4 high          falls at 0.31 g
+brick tower 7x7 15 high, torch and a garden wall 13 x 4   falls at 0.31 g
+brick tower 7x7 15 high, torch and a path of 5            falls at 0.31 g
+brick tower 7x7 60 high, alone                            falls at 0.15 g
+brick tower 7x7 60 high, a torch at its foot              falls at 0.15 g
+brick tower 7x7 60 high, torch and one brick block        falls at 0.15 g
+brick tower 7x7 60 high, torch and a post 4 high          falls at 0.15 g
+brick tower 7x7 60 high, torch and a garden wall 13 x 4   falls at 0.15 g
+brick tower 7x7 60 high, torch and a path of 5            falls at 0.15 g
+no crash

@@ -1,0 +1,12 @@
+off=none
+brick tower 21, a ladder down a shaft 0 deep: least g 0.23
+brick tower 21, a ladder down a shaft 10 deep: least g 0.23
+brick tower 21, a ladder down a shaft 40 deep: least g 0.23
+brick tower 21, a ladder down a shaft 60 deep: least g 0.23
+stone house 9x7, chain/fence pole on roof 0: house falls at 0.91 g
+stone house 9x7, chain/fence pole on roof 1: house falls at 0.91 g
+stone house 9x7, chain/fence pole on roof 5: house falls at 0.91 g
+stone house 9x7, chain/fence pole on roof 10: house falls at 0.91 g
+stone house 9x7, chain/fence pole on roof 20: house falls at 0.91 g
+stone house 9x7, chain/fence pole on roof 40: house falls at 0.91 g
+stone house 9x7, chain/fence pole on roof 60: house falls at 0.91 g

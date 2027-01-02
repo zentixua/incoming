@@ -10,4 +10,4 @@ villa                          84 runs, at most 0 blocks differ
 brick hall, board roof         84 runs, at most 0 blocks differ
 glasshouse                     84 runs, at most 0 blocks differ
 terrace                        84 runs, at most 0 blocks differ
-31 s
+34 s

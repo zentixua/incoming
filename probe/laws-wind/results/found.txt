@@ -27,4 +27,4 @@ twenty 7 at 0.03 g loses 129
 31: c 28 loses 18 of 295
 31: c 35 loses 65 of 65
 31: c 37 loses 65 of 65
-49 s
+34 s
