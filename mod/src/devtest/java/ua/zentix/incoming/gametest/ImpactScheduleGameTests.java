@@ -173,6 +173,8 @@ public final class ImpactScheduleGameTests {
         var tick = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("tick", java.util.function.BooleanSupplier.class);
         var pass = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("processUnloads", java.util.function.BooleanSupplier.class);
         var cooldowns = net.minecraft.server.level.ChunkMap.class.getDeclaredField("chunkSaveCooldowns");
+        var queue = net.minecraft.server.level.ChunkMap.class.getDeclaredField("unloadQueue");
+        queue.setAccessible(true);
         tick.setAccessible(true);
         pass.setAccessible(true);
         cooldowns.setAccessible(true);
@@ -184,6 +186,9 @@ public final class ImpactScheduleGameTests {
         StrikeGameTests.afterTest(h, ticks::remove);
         java.util.function.BooleanSupplier time = () -> true;
         int[] saved = {-1, -1};
+        boolean[] left = {false};
+        @SuppressWarnings("unchecked")
+        var unloads = (java.util.Queue<Runnable>) queue.get(map);
         h.runAfterDelay(5, () -> {
             long end = WorkScheduler.savingEnds(level.getServer());
             h.assertTrue(end < level.getServer().getNextTickTime(), "the strikes have no part of the tick");
@@ -194,6 +199,9 @@ public final class ImpactScheduleGameTests {
                 while (net.minecraft.Util.getNanos() < end) java.util.concurrent.locks.LockSupport.parkNanos(MS);
                 for (int i = 0; i < 5; i++) tick.invoke(map, time);
                 saved[0] = 8 - changed.getAsInt();
+                // those that leave go on leaving, whatever came before this world in the tick
+                unloads.add(() -> left[0] = true);
+                tick.invoke(map, time);
                 pass.invoke(map, time);
                 saved[1] = 8 - changed.getAsInt();
             } catch (ReflectiveOperationException e) {
@@ -202,6 +210,7 @@ public final class ImpactScheduleGameTests {
         });
         h.succeedWhen(() -> {
             h.assertTrue(saved[0] == 1, "saved in one tick whose time for it is out: " + saved[0]);
+            h.assertTrue(left[0], "a chunk that leaves had no time at all");
             h.assertTrue(saved[1] == 8, "saved where everything is: " + saved[1]);
         });
     }

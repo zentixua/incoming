@@ -1,6 +1,7 @@
 package ua.zentix.incoming.mixin.level;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import java.util.function.BooleanSupplier;
 import net.minecraft.Util;
@@ -15,12 +16,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.work.WorkScheduler;
 
 /**
  * On a server that has seen an order of ours, vanilla saves and unloads chunks only until the part of the tick that is the strikes' begins ({@code performance.work_ms_per_tick} before its end), with a strike at
- * work or without. One changed chunk a tick it saves in any case, on a server that runs behind too.
+ * work or without; chunks that leave have 2 ms in any case. One changed chunk a tick it saves in any case, on a server that runs behind too.
  * <p>
  * Why it is ours: vanilla writes down chunks that changed or leave with all the time left in the tick, and the entities of the world, the listeners after it
  * and our own queues come behind. A strike changes hundreds of chunks and loads hundreds that leave again, each takes milliseconds to write down, so tick after tick for a minute after it was filled to its end and
@@ -46,6 +46,15 @@ public abstract class AutosavePaceMixin {
         throw new AssertionError();
     }
 
+    /** Time for chunks that leave in any tick vanilla has time in, ns, one or two of them: the worlds tick in turn, and behind a long first one the others would never have any. They are in no save but the one
+     *  they leave by. */
+    @Unique
+    private static final long incoming$LEAVING = 2_000_000;
+
+    /** When this tick's saving ends; {@link Long#MAX_VALUE} outside the tick too. */
+    @Unique
+    private long incoming$end = Long.MAX_VALUE;
+
     /** Server tick in which it has saved one. */
     @Unique
     private int incoming$savedAt = -1;
@@ -64,7 +73,7 @@ public abstract class AutosavePaceMixin {
     private void incoming$oneAnyway(BooleanSupplier time, CallbackInfo ci) {
         int tick = level.getServer().getTickCount();
         // with time left the pass has looked at all of them
-        if (incoming$savedAt == tick || time.getAsBoolean() || !level.hasData(ModAttachments.STRIKE_WORLD)) return;
+        if (incoming$savedAt == tick || time.getAsBoolean() || !WorkScheduler.strikesSeen(level.getServer())) return;
         for (int left = visibleChunkMap.size(); left > 0; left--) {
             if (incoming$turn == incoming$round.length) {
                 incoming$round = visibleChunkMap.keySet().toLongArray();
@@ -81,14 +90,25 @@ public abstract class AutosavePaceMixin {
     /** The tick alone asks here: what saves everything asks the pass itself. */
     @ModifyVariable(method = "tick(Ljava/util/function/BooleanSupplier;)V", at = @At("HEAD"), argsOnly = true)
     private BooleanSupplier incoming$leaveTime(BooleanSupplier time) {
-        long end = WorkScheduler.savingEnds(level.getServer());
-        return end == Long.MAX_VALUE ? time : () -> Util.getNanos() < end && time.getAsBoolean();
+        incoming$end = WorkScheduler.savingEnds(level.getServer());
+        if (incoming$end == Long.MAX_VALUE) return time;
+        long end = Math.max(incoming$end, Util.getNanos() + incoming$LEAVING);
+        return () -> Util.getNanos() < end && time.getAsBoolean();
     }
 
-    @ModifyExpressionValue(method = "processUnloads",
+    @Inject(method = "tick(Ljava/util/function/BooleanSupplier;)V", at = @At("RETURN"))
+    private void incoming$over(BooleanSupplier time, CallbackInfo ci) {
+        incoming$end = Long.MAX_VALUE;
+    }
+
+    /** The time past the end is for chunks that leave, not for more saving. */
+    @WrapOperation(method = "processUnloads",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ChunkMap;saveChunkIfNeeded(Lnet/minecraft/server/level/ChunkHolder;)Z"))
-    private boolean incoming$saved(boolean saved) {
-        if (saved) incoming$savedAt = level.getServer().getTickCount();
+    private boolean incoming$save(ChunkMap map, ChunkHolder holder, Operation<Boolean> save) {
+        int tick = level.getServer().getTickCount();
+        if (incoming$savedAt == tick && incoming$end != Long.MAX_VALUE && Util.getNanos() >= incoming$end) return false;
+        boolean saved = save.call(map, holder);
+        if (saved) incoming$savedAt = tick;
         return saved;
     }
 }
