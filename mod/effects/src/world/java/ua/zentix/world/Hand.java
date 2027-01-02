@@ -1,0 +1,135 @@
+package ua.zentix.world;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.server.level.ServerLevel;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.BlockWriter;
+import ua.zentix.laws.core.At;
+import ua.zentix.laws.core.Held;
+import ua.zentix.laws.core.Writer;
+
+/** The engine's hand in the world: what it takes, lays and lets break goes through the one {@link BlockWriter}, in the name of its deed. Server thread. */
+final class Hand implements Writer.Game {
+    private final ServerLevel level;
+    private final Names names;
+    private final Deeds deeds;
+    /** One for each deed: it keeps what claims have answered it. */
+    private final Map<Long, BlockWriter> writers = new HashMap<>();
+    /** Changed since the neighbours were last told, by deed. */
+    private final Map<Long, List<BlockPos>> changed = new HashMap<>();
+    private long deed;
+    /** The hand is at work: a change the world tells of at one place is its own. */
+    private @Nullable BlockPos at;
+
+    Hand(ServerLevel level, Names names, Deeds deeds) {
+        this.level = level;
+        this.names = names;
+        this.deeds = deeds;
+    }
+
+    private BlockWriter writer(long deed) {
+        return writers.computeIfAbsent(deed, d -> BlockWriter.of(level, deeds.cause(d)));
+    }
+
+    static BlockPos pos(long at) {
+        return new BlockPos(At.x(at), At.y(at), At.z(at));
+    }
+
+    /** With those round it: what is changed here may reach over its edge. */
+    @Override
+    public boolean loaded(long chunk) {
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (level.getChunkSource().getChunkNow(At.cx(chunk) + x, At.cz(chunk) + z) == null) return false;
+        return true;
+    }
+
+    @Override
+    public boolean keeps(long deed, long at) {
+        this.deed = deed;
+        return !deeds.cause(deed).may().breaks() || !writer(deed).may(pos(at));
+    }
+
+    /** Which of these a claim or a rule keeps from the deed: asked at once, for each question wakes every claim mod. */
+    List<BlockPos> may(long deed, List<BlockPos> at) {
+        List<BlockPos> left = new ArrayList<>(at);
+        if (deeds.cause(deed).may().breaks()) writer(deed).filter(left); else left.clear();
+        return left;
+    }
+
+    @Override
+    public Held at(long at) {
+        BlockPos p = pos(at);
+        int code = names.of(level.getBlockState(p));
+        return code == 0 ? Held.NONE : new Held(code, bytes(BlockWriter.whole(level, p)));
+    }
+
+    @Override
+    public void set(long at, Held now) {
+        BlockPos p = pos(at);
+        this.at = p;
+        try {
+            if (writer(deed).put(p, names.state(now.code()), tag(now.holds()))) changed.computeIfAbsent(deed, d -> new ArrayList<>()).add(p);
+        } finally {
+            this.at = null;
+        }
+    }
+
+    @Override
+    public void item(long at, Held breaks) {
+        BlockPos p = pos(at);
+        this.at = p;
+        try {
+            writer(deed).breaks(p, names.state(breaks.code()), tag(breaks.holds()));
+        } finally {
+            this.at = null;
+        }
+    }
+
+    boolean own(BlockPos p) {
+        return p.equals(at);
+    }
+
+    /** What stands beside the changed places reacts now, as in the game: water runs in, a torch drops. That is the game's doing and comes back as its change. */
+    void wake() {
+        if (changed.isEmpty()) return;
+        Map<Long, List<BlockPos>> now = new HashMap<>(changed);
+        changed.clear();
+        now.forEach((d, l) -> writer(d).wake(l));
+    }
+
+    /** A deed that is over is asked about no more. */
+    void forget() {
+        writers.keySet().removeIf(d -> !deeds.goes(d));
+    }
+
+    static @Nullable byte[] bytes(@Nullable CompoundTag tag) {
+        if (tag == null) return null;
+        var out = new ByteArrayOutputStream();
+        try {
+            NbtIo.write(tag, new DataOutputStream(out));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return out.toByteArray();
+    }
+
+    static @Nullable CompoundTag tag(@Nullable byte[] holds) {
+        if (holds == null) return null;
+        try {
+            return NbtIo.read(new DataInputStream(new ByteArrayInputStream(holds)));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

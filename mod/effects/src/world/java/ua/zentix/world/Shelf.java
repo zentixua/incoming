@@ -17,12 +17,14 @@ import org.jetbrains.annotations.Nullable;
 final class Shelf implements AutoCloseable {
     private final Path folder;
     private final Names names;
+    private final Deeds deeds;
     private FileChannel log;
     private boolean unsure;
 
-    Shelf(Path folder, Names names) {
+    Shelf(Path folder, Names names, Deeds deeds) {
         this.folder = folder;
         this.names = names;
+        this.deeds = deeds;
         try {
             Files.createDirectories(folder);
             log = open();
@@ -47,6 +49,7 @@ final class Shelf implements AutoCloseable {
     /** After a cut at any moment the file is the old one or the new one. */
     synchronized void replace(String file, byte[] whole) {
         names.sure();
+        deeds.sure();
         try {
             if (file.equals("log")) log.close();
             Path at = folder.resolve(file), beside = folder.resolve(file + ".new");
@@ -87,10 +90,11 @@ final class Shelf implements AutoCloseable {
         for (ByteBuffer b = ByteBuffer.wrap(all); b.hasRemaining(); ) to.write(b);
     }
 
-    /** A name is on the disk before the line that uses its number. */
+    /** Names and deeds are on the disk before the line that uses their numbers. */
     synchronized void sure() {
         if (!unsure) return;
         names.sure();
+        deeds.sure();
         try {
             log.force(false);
         } catch (IOException e) {

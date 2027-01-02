@@ -113,7 +113,10 @@ public final class LandGameTests {
     @GameTest(template = "pad")
     public static void anOldSaveIsBroughtForward(GameTestHelper t) {
         ServerLevel level = t.getLevel();
-        BlockPos gone = new BlockPos(2, 2, 2), stays = new BlockPos(4, 2, 2), comes = new BlockPos(3, 3, 3);
+        // platforms lie anywhere in the chunks, and all of this has to lie in one
+        BlockPos o = t.absolutePos(BlockPos.ZERO);
+        int dx = (o.getX() & 15) > 11 ? 16 - (o.getX() & 15) : 0, dz = (o.getZ() & 15) > 11 ? 16 - (o.getZ() & 15) : 0;
+        BlockPos gone = new BlockPos(dx + 2, 2, dz + 2), stays = new BlockPos(dx + 4, 2, dz + 2), comes = new BlockPos(dx + 3, 3, dz + 3), fresh = new BlockPos(dx + 1, 2, dz + 1);
         for (BlockPos p : List.of(gone, stays)) chest(t, p, Items.DIAMOND);
         LevelChunk c = level.getChunkAt(t.absolutePos(gone));
         for (BlockPos p : List.of(stays, comes)) t.assertTrue(level.getChunkAt(t.absolutePos(p)) == c, "the test needs one chunk");
@@ -123,13 +126,13 @@ public final class LandGameTests {
         ((ChestBlockEntity) t.getBlockEntity(gone)).clearContent();
         t.setBlock(gone, Blocks.AIR);
         chest(t, comes, Items.EMERALD);
-        t.setBlock(new BlockPos(1, 2, 1), Blocks.BRICKS);
+        t.setBlock(fresh, Blocks.BRICKS);
         // where the world is empty: a section the save does not have blocks of
         BlockPos high = new BlockPos(t.absolutePos(comes).getX(), level.getMaxBuildHeight() - 3, t.absolutePos(comes).getZ());
         level.setBlock(high, Blocks.BRICKS.defaultBlockState(), 2);
         try (Names n = names(level, file(t))) {
             List<Put> puts = new ArrayList<>();
-            for (BlockPos p : List.of(t.absolutePos(gone), t.absolutePos(comes), t.absolutePos(new BlockPos(1, 2, 1)), high)) {
+            for (BlockPos p : List.of(t.absolutePos(gone), t.absolutePos(comes), t.absolutePos(fresh), high)) {
                 var holds = level.getBlockEntity(p);
                 puts.add(new Put(p.getX(), p.getY(), p.getZ(), 0, null));
                 puts.add(new Put(p.getX(), p.getY(), p.getZ(), n.of(level.getBlockState(p)), holds == null ? null : holds.saveWithFullMetadata(level.registryAccess())));
