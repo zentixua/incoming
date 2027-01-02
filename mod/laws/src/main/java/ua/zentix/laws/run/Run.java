@@ -35,6 +35,8 @@ public final class Run implements Laws {
     public Run(Solvers solvers, int bottom, int top, Answers answers, boolean outside) { this.outside = outside; this.answers = answers; this.solvers = solvers; this.facts = solvers.facts(); this.bottom = bottom; this.top = top; }
 
     public static Mail burst(long deed, long at, String substance, double kg) { return new Burst(deed, at, substance, kg, true); }
+    /** See {@link Heave}: for a charge whose burst goes another way than {@link #burst}, which sends its own shake. */
+    public static Mail heave(long deed, long at, double kg, double depth, ua.zentix.destruction.law.GroundShock.Medium in) { return new Heave(deed, at, kg, depth, in); }
     public static Mail light(long deed, long at) { return new Light(deed, at); }
 
     /** A charge has crushed these blocks where it touched them: they are in bits. To be given for the tick before its burst, whose front then finds the hole. Land among them goes too. */
@@ -78,7 +80,10 @@ public final class Run implements Laws {
     /** "density", "bears" and its three ways "pull", "crush", "shear", each of all there or, as "bears/iron", of one substance. */
     public static boolean rules(String word) { String w = word.contains("/") ? word.substring(0, word.indexOf('/')) : word; return List.of("density", "bears", "pull", "crush", "shear").contains(w); }
     /** What holds in a ball: to be heard as a {@link Line.Rule}, and {@link #judge} with it. */
-    public static Mail rule(long deed, double x, double y, double z, double radius, Map<String, Double> times) { return new Ruled(deed, x, y, z, radius, new TreeMap<>(times)); }
+    public static Mail rule(long deed, double x, double y, double z, double radius, Map<String, Double> times) { return rule(deed, x, y, z, radius, times, Map.of(), 0, 0); }
+    /** What is added in a ball, by its three ways: {@link #STIRS}; from that tick on, for so many seconds, or endless. */
+    public static final Set<String> STIRS = Set.of("wind", "ground");
+    public static Mail rule(long deed, double x, double y, double z, double radius, Map<String, Double> times, Map<String, double[]> plus, long since, double seconds) { return new Ruled(deed, x, y, z, radius, new TreeMap<>(times), new TreeMap<>(plus), since, seconds); }
     /** A rule of that deed has begun, changed or ended in that chunk. */
     public static Mail judge(long deed, long chunk, double x, double y, double z, double radius) { return new Judge(deed, chunk, x, y, z, radius); }
     /** What lies loose there of that substance is taken away, whole blocks, at most so many kg. */
@@ -98,6 +103,7 @@ public final class Run implements Laws {
             case Bell b -> touched.add(b.at());
             // it may hang together with more by now than when it was answered for
             case Goes g -> { s.own(toSet(g.chunks())); for (long c : g.chunks()) for (Kept k : s.kept(c)) if (k instanceof Awake a && a.goes(s.tick)) for (long at : a.at()) touched.add(at); }
+            case Tremor t -> { for (long at : t.at()) touched.add(at); }
             default -> { }
         }
         Hits hits = new Hits();
@@ -114,10 +120,12 @@ public final class Run implements Laws {
         List<Rest> rests = new ArrayList<>();
         List<Lies> lies = new ArrayList<>();
         List<Burst> off = new ArrayList<>();
+        List<Heave> heaves = new ArrayList<>();
         List<Landed> landed = new ArrayList<>();
         List<Sweep> sweeps = new ArrayList<>();
         for (Mail m : s.mail) switch (m) {
             case Burst b -> off.add(b);
+            case Heave h -> heaves.add(h);
             case Blow b -> hits.blow(b);
             case Goes g -> { }
             case Touched t -> { }
@@ -125,6 +133,8 @@ public final class Run implements Laws {
             case Look l -> { }
             case Asks a -> { }
             case Judge j -> { }
+            case Shed t -> { s.own(toSet(t.chunks())); for (long at : t.at()) if (s.at(at) != 0 && !built(s.at(at))) hits.shed.merge(at, t.deed(), Math::min); }
+            case Tremor t -> { for (long at : t.at()) if (built(s.at(at)) && !s.loose(at)) hits.shakes.computeIfAbsent(at, a -> new ArrayList<>()).add(t); }
             case Sweep w -> sweeps.add(w);
             case Fly f -> down.flies(f);
             case Bored b -> { s.own(toSet(b.chunks())); for (long at : b.at()) if (s.at(at) != 0) hits.bored.merge(at, b.deed(), Math::min); }
@@ -138,6 +148,7 @@ public final class Run implements Laws {
             default -> throw new IllegalStateException(m.toString());
         }
         bursts.goOff(off);
+        bursts.heave(heaves);
         // who comes first to one place: by the piece, never by where in the world it is
         lies.sort(Comparator.<Lies>comparingLong(l -> l.f().piece().tick()).thenComparing(l -> l.f().piece().at(), Hangs.ORDER));
         for (Lies l : lies) down.meets(l);
@@ -173,15 +184,45 @@ public final class Run implements Laws {
     /** The rules of a tick, those of one block by their place: a mod may have one for each board of a house. */
     private static final class Index {
         final List<Mail> all;
+        /** Those by which it blows or shakes. */
+        final List<Ruled> stirs = new ArrayList<>();
         final List<Ruled> balls = new ArrayList<>();
         final Map<Long, List<Ruled>> one = new HashMap<>();
         /** Share of its strength, and what the block was. */
         final Map<Long, double[]> weak = new HashMap<>();
-        Index(List<Mail> all) { this.all = all; for (Mail m : all) if (m instanceof Weak w) { for (int k = 0; k < w.at().length; k++) { double l = w.left()[k]; int c = w.code()[k]; weak.merge(w.at()[k], new double[]{l, c}, (a, b) -> a[1] == b[1] ? new double[]{Math.min(a[0], b[0]), c} : b); } } else if (m instanceof Ruled r) { if (r.r() > 0) balls.add(r); else one.computeIfAbsent(At.of((int) Math.floor(r.x()), (int) Math.floor(r.y()), (int) Math.floor(r.z())), k -> new ArrayList<>()).add(r); } }
+        Index(List<Mail> all) { this.all = all; for (Mail m : all) if (m instanceof Weak w) { for (int k = 0; k < w.at().length; k++) { double l = w.left()[k]; int c = w.code()[k]; weak.merge(w.at()[k], new double[]{l, c}, (a, b) -> a[1] == b[1] ? new double[]{Math.min(a[0], b[0]), c} : b); } } else if (m instanceof Ruled r) { if (!r.plus().isEmpty()) stirs.add(r); if (r.r() > 0) balls.add(r); else one.computeIfAbsent(At.of((int) Math.floor(r.x()), (int) Math.floor(r.y()), (int) Math.floor(r.z())), k -> new ArrayList<>()).add(r); } }
         boolean any(long at) { return one.containsKey(at) || weak.containsKey(at) || balls.stream().anyMatch(r -> r.holds(at)); }
     }
     private volatile Index last = new Index(List.of());
     private Index index(List<Mail> l) { Index i = last; if (i.all != l) last = i = new Index(l); return i; }
+
+    boolean stirring(Step s, Hits h) { return !h.shakes.isEmpty() || !index(s.rules()).stirs.isEmpty(); }
+    /** What goes by or under these blocks, and by whose deeds. */
+    record Stirs(List<Long> at, Struck.Came came, List<Long> deeds) {}
+    /**
+     * What goes by or under a building that stands there, in s from now. Of several winds the air has one speed, their sum, and so has the ground; a building that reaches out of a ball is in it whole.
+     * @param at all that hangs together
+     */
+    List<Stirs> stirs(Step s, List<Long> at, Collection<Tremor> under) {
+        List<Stirs> l = new ArrayList<>();
+        List<Ruled> here = index(s.rules()).stirs.stream().filter(r -> at.stream().anyMatch(r::holds)).toList();
+        for (String w : List.of("ground", "wind")) {
+            double x = 0, z = 0, ends = 0;
+            long since = Long.MIN_VALUE;
+            List<Long> deeds = new ArrayList<>();
+            for (Ruled r : here) if (r.plus().containsKey(w)) { deeds.add(r.deed()); x += r.plus().get(w)[0]; z += r.plus().get(w)[2]; since = Math.max(since, r.since()); ends = Math.max(ends, r.since() / 20. + r.seconds()); }
+            if (x == 0 && z == 0) continue;
+            double when = (since - s.tick) / 20., lasts = Double.isInfinite(ends) ? Struck.STAYS : ends - since / 20., all = Math.sqrt(x * x + z * z);
+            if (!(lasts > 0)) continue;
+            if (w.equals("wind")) { l.add(new Stirs(at, new Struck.Wind(when, .6 * all * all, x / all, z / all, lasts), deeds)); continue; }
+            if (x != 0) l.add(new Stirs(at, new Struck.Shake(when, Math.abs(x) / 9.81, 0, BEAT, lasts), deeds));
+            if (z != 0) l.add(new Stirs(at, new Struck.Shake(when, Math.abs(z) / 9.81, 4, BEAT, lasts), deeds));
+        }
+        for (Tremor t : under) l.add(new Stirs(at, new Struck.Shake(-t.seconds(), t.g(), t.way(), t.beat(), t.seconds()), List.of(t.deed())));
+        return l;
+    }
+    /** So often a second the ground goes to and fro when nobody says how often: where an earthquake is strongest. */
+    private static final double BEAT = 2;
 
     /** What that block is here and now: by every rule that holds there. Without one the very same object. */
     Stuff ruled(Sees s, long at, int code, Stuff plain) {
@@ -366,6 +407,7 @@ public final class Run implements Laws {
     @Override public double range(Mail m) {
         return switch (m) {
             case Burst b -> reach(b) + thrown(FASTEST);
+            case Heave h -> Tremors.reach(h.source()) + thrown(FASTEST);
             case Blow b -> thrown(FASTEST);
             case Knock k -> thrown(k.speed());
             case Bored b -> thrown(FASTEST);
@@ -375,6 +417,8 @@ public final class Run implements Laws {
             case Look l -> thrown(FASTEST);
             case Asks a -> thrown(FASTEST);
             case Judge j -> thrown(FASTEST);
+            case Tremor t -> thrown(FASTEST);
+            case Shed t -> thrown(FASTEST);
             case Sweep w -> 1;
             case Goes g -> thrown(FASTEST);
             // what it hits may fly on with the speed it has by then, and no quicker (Hits.Hit)
@@ -387,9 +431,9 @@ public final class Run implements Laws {
     /** How far a piece of that speed can come. What is flown outside comes back as something said, like a player's doing: nobody waits for it. */
     private double thrown(double v) { return outside ? 1 : 2 + v / G * Math.sqrt(v * v + 2 * G * HIGH); }
 
-    @Override public boolean said(Mail m) { return m instanceof Burst b && b.given() || m instanceof Bored || m instanceof Shove || m instanceof Sweep; }
+    @Override public boolean said(Mail m) { return m instanceof Burst b && b.given() || m instanceof Heave || m instanceof Bored || m instanceof Shove || m instanceof Sweep; }
 
-    @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Blow || m instanceof Goes || m instanceof Bored || m instanceof Shove ? 0 : -1; }
+    @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Heave h ? Tremors.reach(h.source()) : m instanceof Blow || m instanceof Tremor || m instanceof Shed || m instanceof Goes || m instanceof Bored || m instanceof Shove ? 0 : -1; }
 
     @Override public double head(Mail m) {
         return !(m instanceof Burst b) || !b.given() ? 0 : heads.computeIfAbsent(new Charge(b), c -> {

@@ -532,8 +532,8 @@ public final class S2C {
                     ByteBufCodecs.VAR_LONG, Ground::gameTime, Ground::new);
 
             /** The same pure law for recipient selection and local sampling. */
-            public ua.zentix.incoming.nuclear.model.GroundShock.Source model() {
-                return new ua.zentix.incoming.nuclear.model.GroundShock.Source(tntKg, depthM,
+            public ua.zentix.destruction.law.GroundShock.Source model() {
+                return new ua.zentix.destruction.law.GroundShock.Source(tntKg, depthM,
                         ua.zentix.incoming.warhead.GroundMaterial.byId(material).shockMedium());
             }
         }

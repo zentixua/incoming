@@ -1,7 +1,7 @@
-package ua.zentix.incoming.nuclear.model;
+package ua.zentix.destruction.law;
 
 /**
- * Conventional free-field ground motion in SI units; independent of the nuclear path and of Minecraft.
+ * Conventional free-field ground motion in SI units, of charges of tonnes at tens of metres.
  * <p>
  * Drake &amp; Little, TM 5-855-1 (1986), ch. 5: V = 160 f (R/W^(1/3))^(-n) ft/s, R in ft, W in lb TNT.
  * Checked against the TM formula through its published reproduction: Chew &amp; Leong, APCOM 2013, p. 2,
@@ -72,6 +72,17 @@ public final class GroundShock {
         return new Sample(r / c, peak, frequency, perceptibility(kbFmax(peak, frequency)));
     }
 
+    /**
+     * What breaks a thing that stands there, rather than what is felt. In soil it is {@link #sample}. In rock that one goes by the slowest fall there is, n = 1.5 by the cube root, which says what is felt far off and is some eight times too much for a small charge near by: 5 kg at 11 m would be
+     * 0.75 m/s. Quarry blasts give v = 1.143 (R/sqrt(W))^-1.6 m/s, R in m, W in kg, shut in (the average line of the ISEE Blasters' Handbook, 160 (ft/lb^(1/2))^-1.6 in/s): 0.09 there. Near the charge it is never more than {@link #sample}.
+     */
+    public static Sample standing(Source source, double rangeM) {
+        Sample s = sample(source, rangeM);
+        if (source.medium() != Medium.ROCK || !(source.tntKg() > 0)) return s;
+        double v = 1.143 * coupling(source) * Math.pow(Math.max(.01, rangeM) / Math.sqrt(source.tntKg()), -1.6);
+        return v >= s.peakVelocityMps() ? s : new Sample(s.arrivalSeconds(), v, s.frequencyHz(), perceptibility(kbFmax(v, s.frequencyHz())));
+    }
+
     /** Depth coupling f, dimensionless; source mass is kg and depth is m. */
     public static double coupling(Source source) {
         if (!(source.tntKg() > 0)) return 0;
@@ -126,7 +137,7 @@ public final class GroundShock {
      * The standard evaluates a 1--80 Hz signal (section 3.3); outside it the same weighting continues, an estimate:
      * above 80 Hz it tends to 1, below 1 Hz it falls in proportion to f. No zero and no step at the band edges.
      */
-    static double kbFmax(double peakVelocityMps, double frequencyHz) {
+    public static double kbFmax(double peakVelocityMps, double frequencyHz) {
         if (!(frequencyHz > 0)) return 0;
         double weighting = frequencyHz / Math.hypot(frequencyHz, KB_CORNER_HZ);
         return SHORT_EVENT_CF * MM_PER_M * peakVelocityMps / Math.sqrt(2) * weighting;
