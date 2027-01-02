@@ -38,5 +38,9 @@ kill-three Attack kill3 town 4 8 $(many 60 10)
 kill-threads Attack killt town 0 4 $(many 30 6)
 L
 xargs -P "${1:-3}" -L 1 sh -c 'n=$0; java -ea -Xmx2g -cp laws/build/classes/java/main:laws/build/classes/java/test ua.zentix.laws.core.Trial "$@" > '$O'/$n.txt 2>&1 || echo "$n: ended by a fault" >> '$O'/$n.txt' < $O/jobs
-grep -hE "the same in|bad |ended by" $O/*.txt
-! grep -lE "NOT |  BAD |ended by|Exception" $O/*.txt
+# every run ends with its count: "in 5 of 5", "bad 0 of 5"; one that says none has not come to its end
+all=0
+for n in $(cut -d' ' -f1 $O/jobs); do
+  awk -v n="$n" 'match($0, /(in|bad) [0-9]+ of [0-9]+/) { split(substr($0, RSTART, RLENGTH), w, " "); seen = 1; if (w[1] == "bad" ? w[2] > 0 : w[2] != w[4]) wrong = 1; line = $0 } END { print (wrong || !seen ? "NO  " : "ok  ") n ": " (seen ? line : "no result"); exit wrong || !seen }' "$O/$n.txt" || all=1
+done
+exit $all
