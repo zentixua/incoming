@@ -1,0 +1,346 @@
+long	frame	8.18	19.1	2.2	16.9	G1CollectForAllocation 16.9	before the drawing 0.1, screen  18.5; card 0.8
+stood	1.1	game: 0x0000757964e98da0.run
+stood	1.1	Ui.slot < MapScreen.drawSlot < MapScreen$1.renderWidget < MapScreen.render [RenderType.draw > ./usr/lib/x86_64-linux-gnu/libc.so.6]
+long	frame	11.39	4.2	4.2	0.0		before the drawing 0.8, screen  2.9; card 2.4
+stood	2.1	MapScreen.drawSlot < MapScreen$1.renderWidget < MapScreen.render [RenderType.draw > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.0	Ui.labelAt < Ui.label < .. < MapScreen.renderBackground < MapScreen.render [ShaderInstance.apply > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.0	game: BiomeManager.getFiddle
+long	frame	1.74	4.1	4.1	0.0		before the drawing 2.4, screen  1.3; card 0.9
+stood	1.0	FrameQueue.begin < FrameQueue.hold [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.0	Ui.slot < MapScreen.drawSlot < MapScreen$1.renderWidget < MapScreen.render [RenderType.draw > GL11C.nglDrawElements]
+stood	1.0	game: ModelCuboid.shouldDrawFace
+stood	1.0	game: BlockableEventLoop.tell > 6.pthread_cond_signal
+long	frame	9.54	4.1	4.1	0.0		before the drawing 2.4, screen  1.1; card 0.7
+stood	1.0	game: MultiBufferSource$BufferSource.getBuffer > Object2ObjectLinkedOpenHashMap.get
+stood	1.0	game: Minecraft.handler$zcl000$sodium$postRender > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	1.0	game: Minecraft.tick > 0x0000757964000c00.invokeSpecial
+stood	1.0	Ui.slot < MapScreen.drawSlot < MapScreen$1.renderWidget < MapScreen.render [RenderType.draw > ByteBufferBuilder.isValid]
+long	frame	15.44	4.1	4.1	0.0		before the drawing 2.4, screen  1.2; card 0.7
+stood	2.0	game: Minecraft.runTick > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	1.0	game: Style.withInsertion
+stood	1.0	MapScreen.sliders < PushButton.renderWidget < MapScreen.render [ShaderInstance.apply > GL20C.glUseProgram]
+long	frame	25.09	4.0	4.0	0.0		before the drawing 1.1, screen  2.4; card 0.7
+stood	1.0	TerrainTiles.prefetchInGameThread < TerrainTiles.tick [6.__clock_gettime]
+stood	1.0	PushButton.renderWidget < MapScreen.render [ShaderInstance.clear > 6.pthread_self]
+stood	1.0	DustTop.canopy < DustTop.top < .. < MapScreen.renderBackground < MapScreen.render [ResourceLocation.equals > String.equals]
+stood	1.0	TerrainTiles.shade < TerrainTiles.paint < .. < MapScreen.renderBackground < MapScreen.render
+long	frame	23.84	4.0	4.0	0.0		before the drawing 2.4, screen  1.1; card 0.6
+stood	2.0	game: Minecraft.handler$zcl000$sodium$postRender > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	1.0	Ui.panel < MapScreen.render [ShaderInstance.apply > GL20C.glUniform1i]
+stood	1.0	game: BiomeManager.getBiome
+long	frame	25.34	4.0	4.0	0.0		before the drawing 0.7, screen  2.8; card 2.3
+stood	2.0	Ui.slot < MapScreen.drawSlot < MapScreen$1.renderWidget < MapScreen.render [RenderType.draw > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.0	game: Minecraft.runTick > so.Java_org_lwjgl_system_JNI_invokePI__JJ
+stood	1.0	game: RenderType.draw > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+long	frame	25.07	3.6	3.6	0.0		before the drawing 0.1, screen  3.0; card 0.7
+stood	0.9	Ui.labelAt < Ui.label < .. < MapScreen.renderBackground < MapScreen.render [RenderType.draw > VertexBuffer.bind]
+stood	0.9	MapScreen.saidLines < MapScreen.text < MapScreen.render [SubStringSource.substring > ArrayList.add]
+stood	0.9	DustTop.canopy < DustTop.top < .. < MapScreen.renderBackground < MapScreen.render [Holder$Reference.is > ImmutableCollections$SetN.probe]
+stood	0.9	game: AbstractTexture.bind > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+long	frame	0.25	3.6	3.6	0.0		before the drawing 1.8, screen  1.3; card 1.2
+stood	1.8	game: Minecraft.handler$zcl000$sodium$postRender > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	0.9	PushButton.renderWidget < MapScreen.render [GuiGraphics.innerBlit > ./usr/lib/x86_64-linux-gnu/libc.so.6]
+stood	0.9	game: RenderType.draw > ./usr/lib/x86_64-linux-gnu/libEGL.so.1.1.0
+long	frame	25.04	3.5	3.5	0.0		before the drawing 0.8, screen  2.2; card 0.6
+stood	1.2	LoadedChunksTerrain$1.column < TerrainTiles.build < .. < MapScreen.renderBackground < MapScreen.render [LinearPalette.valueFor]
+stood	1.2	Ui.panel < MapScreen.render [ShaderInstance.apply > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.2	game: Minecraft.runTick > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+long	frame	29.45	3.5	3.5	0.0		before the drawing 1.8, screen  1.2; card 0.7
+stood	2.3	game: Minecraft.handler$zcl000$sodium$postRender > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	1.2	Ui.panel < MapScreen.render [GuiGraphics.innerBlit > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+long	frame	2.48	3.5	3.5	0.0		before the drawing 1.8, screen  1.3; card 0.8
+stood	1.7	game: Minecraft.runTick > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	0.9	MapScreen.saidLines < MapScreen.text < MapScreen.render [FormattedBidiReorder.reorder > .oop_arraycopy]
+stood	0.9	Ui.panel < MapScreen.render [ShaderInstance.clear > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+long	frame	5.08	3.5	3.5	0.0		before the drawing 1.8, screen  1.2; card 1.0
+stood	0.9	game: Minecraft.handler$zcl000$sodium$postRender > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	0.9	game: Minecraft.runTick > 6.recvmsg
+stood	0.9	game: EntityRenderer.shouldRender
+stood	0.9	WeaponView$View.draw < WeaponView.draw < .. < MapScreen$1.renderWidget < MapScreen.render [./usr/lib/x86_64-linux-gnu/libnvidia-glsi.so.615.71.09]
+long	frame	2.85	3.5	3.5	0.0		before the drawing 1.8, screen  1.2; card 1.5
+stood	1.7	game: Minecraft.handler$zcl000$sodium$postRender > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	0.9	MapSymbols.cross < MapScreen.renderBackground < MapScreen.render [ShaderInstance.clear > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	0.9	Munitions.held < Order.held < .. < MapScreen.text < MapScreen.render [Inventory.getItem > RegularImmutableList.listIterator]
+long	frame	22.36	3.5	3.5	0.0		before the drawing 0.1, screen  2.9; card 2.6
+stood	2.3	Ui.panel < MapScreen.render [GuiGraphics.innerBlit > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.2	Ui.slot < MapScreen.drawSlot < MapScreen$1.renderWidget < MapScreen.render [RenderType.draw > 6.getpid]
+long	client tick	8.20	1.0	1.0	0.0		
+stood	1.0	game: ClientChunkCache.isValidChunk
+long	client tick	25.09	0.9	0.9	0.0		
+stood	0.9	TerrainTiles.prefetchInGameThread < TerrainTiles.tick [6.__clock_gettime]
+long	client tick	26.29	0.9	0.9	0.0		
+stood	0.9	game: ClientChunkCache$Storage.getIndex > Math.floorMod
+long	client tick	6.54	0.8	0.8	0.0		
+stood	0.8	game: BiomeManager.getBiome
+long	client tick	6.44	0.8	0.8	0.0		
+stood	0.8	game: BiomeManager.getFiddledDistance
+long	client tick	23.19	0.8	0.8	0.0		
+long	client tick	7.84	0.8	0.7	0.0		
+stood	0.7	game: Level.dimensionType
+long	client tick	6.59	0.7	0.7	0.0		
+stood	0.7	game: BiomeManager.getFiddle > Math.floorMod
+long	client tick	6.49	0.7	0.7	0.0		
+long	client tick	23.24	0.7	0.7	0.0		
+stood	0.7	game: BiomeSpecialEffects.getAmbientParticleSettings
+long	client tick	13.54	0.7	0.7	0.0		
+stood	0.7	TerrainTiles.around < TerrainTiles.tick [2.__tls_get_addr]
+long	client tick	4.54	0.7	0.7	0.0		
+stood	0.7	MapPlayers.request < MapScreen.tick [ResourceLocation.equals > String.equals]
+long	client tick	8.54	0.7	0.7	0.0		
+stood	0.7	game: BiomeManager.getFiddle > Math.floorMod
+long	client tick	26.54	0.7	0.7	0.0		
+stood	0.7	game: BlockBehaviour$BlockStateBase.getBlock
+long	client tick	27.54	0.7	0.7	0.0		
+stood	0.7	game: BiomeManager.getBiome
+long	client tick	6.79	0.7	0.7	0.0		
+stood	0.7	game: BiomeManager.getFiddle > Math.floorMod
+long	server tick	6.67	4.3	4.2	0.0		
+stood	1.1	game: ChunkPos$1.tryAdvance > .itable stub
+stood	1.1	game: FluidState.getType
+stood	1.1	game: PalettedContainer.get
+stood	1.1	game: Util.getNanos > .[vdso]
+long	server tick	4.77	3.2	3.2	0.0		
+stood	1.1	game: Brain.startEachNonRunningBehavior
+stood	1.1	game: Direction.getClockWise
+stood	1.1	game: WalkNodeEvaluator.findAcceptedNode
+long	server tick	28.32	3.1	3.1	0.0		
+stood	1.0	game: PalettedContainer$Strategy.getIndex
+stood	1.0	game: NonNullList.get
+stood	1.0	game: PalettedContainer.get
+long	server tick	21.62	3.1	3.1	0.0		
+stood	1.0	game: Holder$Reference.is > Math.floorMod
+stood	1.0	game: OffsetDoubleList.<init>
+stood	1.0	game: WalkNodeEvaluator.checkNeighbourBlocks
+long	server tick	14.27	3.0	3.0	0.0		
+stood	1.0	game: EntitySection.getEntities > Iterators$1.hasNext
+stood	1.0	game: PalettedContainer.get
+stood	1.0	game: WalkNodeEvaluator.checkNeighbourBlocks
+long	server tick	15.82	2.9	3.0	0.0		
+stood	1.0	game: PathTypeCache.index > HashCommon.mix
+stood	1.0	game: ChunkMap.tick
+stood	1.0	game: WalkNodeEvaluator.checkNeighbourBlocks > IBlockStateExtension.getAdjacentBlockPathType
+long	server tick	20.82	2.8	2.8	0.0		
+stood	1.4	game: Mth.floor
+stood	1.4	game: WalkNodeEvaluator.checkNeighbourBlocks > IBlockStateExtension.getAdjacentBlockPathType
+long	server tick	2.07	2.7	2.7	0.0		
+stood	1.4	game: ResourceLocation.hashCode
+stood	1.4	game: Level.getChunk
+long	server tick	1.72	2.7	2.7	0.0		
+stood	1.4	game: PathTypeCache.get
+stood	1.4	game: Holder$Reference.is
+long	server tick	29.42	2.7	2.7	0.0		
+stood	1.3	game: WalkNodeEvaluator.getPathTypeWithinMobBB
+stood	1.3	game: Holder$Reference.is > Math.floorMod
+long	server tick	10.27	2.7	2.7	0.0		
+stood	1.3	game: NodeEvaluator.getNode > Int2ObjectOpenHashMap.find
+stood	1.3	game: WalkNodeEvaluator.checkNeighbourBlocks > IBlockStateExtension.getAdjacentBlockPathType
+long	server tick	17.67	2.6	2.6	0.0		
+stood	1.3	game: BlockBehaviour$BlockStateBase.getBlock
+stood	1.3	game: LevelChunk.getFluidState
+long	server tick	2.47	2.6	2.6	0.0		
+stood	1.3	game: BlockBehaviour$BlockStateBase.getBlock
+stood	1.3	game: PalettedContainer.get
+long	server tick	2.12	2.6	2.6	0.0		
+stood	1.3	game: Holder$Reference.is > ImmutableCollections$SetN.probe
+stood	1.3	game: LinearPalette.valueFor
+long	server tick	6.62	2.6	2.5	0.0		
+stood	1.3	game: GenerationChunkHolder.getChunkIfPresentUnchecked > CompletableFuture.getNow
+stood	1.3	game: LookControl.tick
+long	server tick	11.97	2.5	2.5	0.0		
+stood	1.3	game: PathNavigationRegion.getBlockState
+stood	1.3	game: ZeroBitStorage.get > Validate.inclusiveBetween
+cpu	background	-	game	140	0
+cpu	background	-	game: network	35	0
+cpu	background	-	other of ours	1	0
+cpu	background	-	the bench itself	4	0
+cpu	collector	-	game	328	0
+cpu	compiler	-	game	1395	0
+cpu	native	-	game	108	0
+cpu	render	frame	base	1	0
+cpu	render	frame	blast	2	0
+cpu	render	frame	debris	17	1
+cpu	render	frame	far	13	0
+cpu	render	frame	fire	29	1
+cpu	render	frame	fx-effects	7	0
+cpu	render	frame	fx-passes	116	0
+cpu	render	frame	game	8707	6078
+cpu	render	frame	game: building sections	6	0
+cpu	render	frame	game: entities	164	0
+cpu	render	frame	game: light	47	0
+cpu	render	frame	game: network	66	0
+cpu	render	frame	mixins	3	0
+cpu	render	frame	models	1466	1087
+cpu	render	frame	nuke-air	12	0
+cpu	render	frame	nuke-light	19	0
+cpu	render	frame	nuke-server	2	0
+cpu	render	frame	other of ours	164	96
+cpu	render	frame	ruins	11	0
+cpu	render	frame	scars	4	0
+cpu	render	frame	scene	121	2
+cpu	render	frame	smoke	3	0
+cpu	render	frame	sound	2	0
+cpu	render	frame	strike	120	0
+cpu	render	frame	the bench itself	758	529
+cpu	render	frame	ui	17623	13561
+cpu	render	tick	far	7	0
+cpu	render	tick	fire	1	0
+cpu	render	tick	fx-effects	3	0
+cpu	render	tick	game	307	2
+cpu	render	tick	game: chunks, made and read	17	0
+cpu	render	tick	game: entities	32	0
+cpu	render	tick	game: network	2	0
+cpu	render	tick	nuke-air	3	0
+cpu	render	tick	nuke-sound	2	0
+cpu	render	tick	other of ours	2	0
+cpu	render	tick	smoke	3	0
+cpu	render	tick	sound	7	0
+cpu	render	tick	strike	1	0
+cpu	render	tick	the bench itself	6	0
+cpu	render	tick	ui	12	0
+cpu	server	-	base	15	0
+cpu	server	-	blast	2	0
+cpu	server	-	debris	3	0
+cpu	server	-	fire	3	0
+cpu	server	-	game	77	5
+cpu	server	-	game: chunks, made and read	49	3
+cpu	server	-	game: entities	299	0
+cpu	server	-	game: light	5	0
+cpu	server	-	game: network	43	0
+cpu	server	-	mixins	1	0
+cpu	server	-	nuke-server	17	0
+cpu	server	-	other of ours	4	0
+cpu	server	-	ruins	15	0
+cpu	server	-	strike	8	0
+cpu	server	-	the bench itself	18	0
+cpu	server	-	warhead	2	0
+cpu	server	-	work	3	0
+method	render	frame	ui	Ui.panel	4159
+method	render	frame	ui	Ui.slot	3003
+method	render	frame	ui	MapScreen.drawSlot	2509
+method	render	frame	ui	PushButton.renderWidget	1841
+method	render	frame	ui	Ui.labelAt	1819
+method	render	frame	models	WeaponView$View.draw	1450
+method	render	frame	ui	MapScreen.text	1367
+method	render	frame	ui	MapScreen.render	724
+method	render	frame	ui	MapScreen.sliders	636
+method	render	frame	ui	MapScreen.saidLines	266
+method	render	frame	ui	TilePages.flush	238
+method	render	frame	ui	MapSymbols.cross	164
+method	render	frame	ui	MapScreen.renderBackground	153
+method	render	frame	ui	TerrainTiles.render	135
+method	render	frame	ui	MapSymbols.arrow	134
+method	render	frame	other of ours	FrameQueue.begin	98
+method	render	frame	scene	OwnShader.apply	92
+method	render	frame	strike	Munitions.held	84
+method	render	frame	ui	MapScreen.say	72
+method	render	frame	ui	TerrainTiles.draw	40
+method	render	frame	fx-passes	FxLayer.replaced	29
+method	render	frame	ui	TerrainTiles$Layer.create	29
+method	render	frame	ui	TerrainTiles.pickFar	28
+method	render	frame	fire	Flames.draw	26
+method	render	frame	fx-passes	FxLayer.cpuNanos	23
+method	render	frame	ui	TerrainTiles.visible	20
+method	render	frame	ui	TerrainTiles.request	19
+method	render	frame	fx-passes	FxLayer.draw	19
+method	render	frame	ui	MapScreen.onMap	18
+method	render	frame	ui	FlightList.kinds	17
+method	render	frame	strike	Waypoints.<init>	17
+method	render	frame	ui	MapTarget.waypoints	16
+method	render	frame	ui	LoadedChunksTerrain$1.column	16
+method	render	frame	ui	MapScreen.arrange	14
+method	render	frame	fx-passes	WaterDecal.begin	14
+method	render	frame	ui	Order$Asked.equals	13
+method	render	frame	ui	Order.held	13
+method	render	frame	ui	0x00007579659db338.applyAsDouble	12
+method	render	frame	ui	HudDraw.rect	11
+method	render	frame	fx-passes	FxLayer.pauses	9
+method	render	frame	ui	FlightList.preparing	8
+method	render	frame	debris	FirstDraws.next	8
+method	server	-	nuke-server	NuclearStrikes.tick	8
+method	render	frame	ui	TerrainTiles$Key.equals	7
+method	render	frame	ruins	RuinsAhead.frame	6
+method	render	frame	ui	TerrainTiles.urgency	6
+method	render	frame	ui	TerrainTiles$Key.hashCode	6
+method	render	frame	ui	Order.linked	6
+method	server	-	ruins	LateExposure.all	6
+method	render	frame	ui	MapScreen.countText	6
+method	render	frame	fx-passes	HeatPass$Frame.begin	6
+method	render	frame	ui	MapScreen.captions	6
+method	render	frame	ui	Ui.label	6
+method	render	frame	other of ours	0x0000757964fb0230.accept	5
+method	render	frame	other of ours	0x0000757964fad1c0.accept	5
+method	render	frame	other of ours	IncomingClient.liftMessage	5
+method	server	-	nuke-server	MobFallout.enabled	4
+method	render	frame	ui	MapTarget.route	4
+method	render	frame	ui	MapScreen.me	4
+method	render	frame	nuke-air	ClientNuclear.detonations	4
+allocated	server	195495000
+allocated	native	6958648
+allocated	background	26049488
+allocated	render	4648719896
+bytes	background	-	game	21878288
+bytes	background	-	game: network	3214176
+bytes	background	-	the bench itself	569152
+bytes	background	-	work	387872
+bytes	native	-	game	6958648
+bytes	render	frame	far	4194304
+bytes	render	frame	fx-passes	17807744
+bytes	render	frame	game	888221224
+bytes	render	frame	game: building sections	8388608
+bytes	render	frame	game: entities	20971520
+bytes	render	frame	game: network	109051904
+bytes	render	frame	models	184214016
+bytes	render	frame	nuke-air	4194304
+bytes	render	frame	nuke-light	5214448
+bytes	render	frame	other of ours	4194304
+bytes	render	frame	scene	4194304
+bytes	render	frame	strike	183932072
+bytes	render	frame	the bench itself	94594064
+bytes	render	frame	ui	3081798344
+bytes	render	tick	game	29360128
+bytes	render	tick	game: entities	8388608
+bytes	server	-	game	32731112
+bytes	server	-	game: chunks, made and read	4194304
+bytes	server	-	game: entities	151211512
+bytes	server	-	nuke-server	4194304
+bytes	server	-	ruins	3163768
+maker	render	ui	Ui.panel	[B	242091816
+maker	render	ui	Ui.panel	java.lang.String	223058920
+maker	render	ui	Ui.labelAt	net.minecraft.network.chat.Style	210475984
+maker	render	strike	Munitions.held	com.google.common.collect.Iterators$ArrayItr	175543464
+maker	render	ui	Ui.labelAt	[I	129786456
+maker	render	ui	Ui.slot	[B	115307264
+maker	render	ui	Ui.labelAt	net.minecraft.network.chat.TextColor	112921672
+maker	render	ui	Ui.slot	java.lang.String	104587872
+maker	render	models	WeaponView$View.draw	java.lang.String	91939328
+maker	render	ui	PushButton.renderWidget	[B	88628664
+maker	render	ui	TerrainTiles.visible	ua.zentix.incoming.client.map.TerrainTiles$Key	83316928
+maker	render	the bench itself	FrameChain.read	[J	82011152
+maker	render	ui	MapScreen.drawSlot	java.lang.String	76527992
+maker	render	ui	Ui.labelAt	[B	71303168
+maker	render	ui	MapScreen.drawSlot	[B	67108864
+maker	render	ui	PushButton.renderWidget	java.lang.String	58785944
+maker	render	ui	MapScreen.text	[I	54525952
+maker	render	ui	MapScreen.saidLines	[I	53800720
+maker	render	ui	MapScreen.text	java.lang.String	50331648
+maker	render	ui	MapScreen.sliders	java.lang.String	38779248
+maker	render	ui	MapScreen.saidLines	[Ljava.lang.Object;	37748736
+maker	render	models	WeaponView$View.draw	[B	37748736
+maker	render	models	WeaponView$View.draw	org.joml.Matrix4f	33554432
+maker	render	ui	MapScreen.render	java.lang.String	33284704
+maker	render	ui	MapScreen.text	[B	30390656
+maker	render	ui	MapScreen.text	[Ljava.lang.Object;	29360128
+maker	render	ui	MapScreen.sliders	[B	25165824
+maker	render	ui	MapScreen.saidLines	[B	25165824
+maker	render	ui	Ui.slot	java.util.HashMap$Node	25165824
+maker	render	ui	Ui.panel	com.mojang.blaze3d.vertex.ByteBufferBuilder$Result	25165824
+maker	render	ui	MapScreen.drawSlot	com.mojang.blaze3d.vertex.MeshData$DrawState	25165824
+maker	render	ui	MapScreen.render	[B	25165824
+maker	render	ui	Ui.slot	it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap$KeyIterator	25165824
+maker	render	ui	MapScreen.drawSlot	java.nio.DirectByteBuffer	24896096
+maker	render	ui	MapScreen.drawSlot	it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap$KeyIterator	20971520
+maker	render	ui	Ui.panel	com.mojang.blaze3d.vertex.MeshData	20971520
+maker	render	ui	Ui.slot	com.mojang.blaze3d.vertex.MeshData$DrawState	20971520
+maker	render	ui	Ui.panel	java.lang.Integer	20701792
+maker	render	ui	Ui.panel	com.mojang.blaze3d.vertex.MeshData$DrawState	17807760
+maker	render	ui	MapScreen.drawSlot	com.mojang.blaze3d.vertex.BufferBuilder	16777216

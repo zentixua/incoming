@@ -1,0 +1,329 @@
+long	frame	19.94	17.4	0.9	16.5	G1CollectForAllocation 16.5	before the drawing 0.2, ours: at after_block_entities 16.6; card 0.1
+long	frame	16.27	3.1	3.1	0.0		before the drawing 2.7; card 0.1
+stood	1.6	game: Minecraft.runTick > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	0.8	game: Minecraft.runTick > ./usr/lib/x86_64-linux-gnu/libc.so.6
+stood	0.8	game: RenderType.draw > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+long	frame	29.40	3.0	3.0	0.0		before the drawing 2.5; card 0.1
+stood	2.0	game: Minecraft.handler$zcl000$sodium$postRender > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	1.0	DevBench.cut < FrameChain.read < FrameChain.begin < DevBench.new [HashMap.hash]
+long	frame	13.70	3.0	3.0	0.0		before the drawing 2.5; card 0.2
+stood	2.0	game: Minecraft.runTick > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	1.0	game: BiomeManager.getFiddledDistance
+long	frame	13.90	3.0	3.0	0.0		before the drawing 2.5; card 0.2
+stood	2.0	game: Minecraft.handler$zcl000$sodium$postRender > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	1.0	game: Minecraft.runTick > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+long	frame	2.15	3.0	3.0	0.0		before the drawing 2.5; card 0.1
+stood	2.0	game: Minecraft.runTick > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	1.0	game: ShaderInstance.redirect$zff000$sodium$redirectGetUniformLocation > String.equals
+long	frame	24.25	3.0	3.0	0.0		before the drawing 2.5; card 0.1
+stood	1.0	game: Minecraft.handler$zcl000$sodium$preRender > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	1.0	game: Minecraft.handler$zcl000$sodium$postRender > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	1.0	game: LivingEntityRenderer.render
+long	frame	23.05	3.0	3.0	0.0		before the drawing 2.5; card 0.1
+stood	2.0	game: Minecraft.handler$zcl000$sodium$postRender > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	1.0	game: FogRenderer.setupColor > .libmPow
+long	frame	27.15	3.0	3.0	0.0		before the drawing 0.7, game: after_entities 2.0; card 2.0
+stood	1.5	game: RenderType.draw > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	1.5	game: ShaderInstance.apply > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+long	frame	4.26	2.8	2.8	0.0		before the drawing 2.4; card 0.1
+stood	0.9	FrameQueue.begin < FrameQueue.hold [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	0.9	game: ShaderInstance.setSampler > HashMap.putVal
+stood	0.9	FrameQueue.begin < FrameQueue.hold [./usr/lib/x86_64-linux-gnu/libc.so.6]
+long	frame	17.46	2.5	2.4	0.0		before the drawing 1.9; card 0.4
+stood	1.6	game: Minecraft.runTick > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	0.8	game: Util.make > PoseStack.new
+long	frame	26.40	2.4	2.4	0.0		before the drawing 2.0; card 0.1
+stood	0.8	FrameQueue.begin < FrameQueue.hold [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	0.8	game: LevelRenderer.renderLevel > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	0.8	game: Minecraft.runTick > 6.__poll
+long	frame	8.03	2.4	2.4	0.0		before the drawing 1.9; card 0.2
+stood	0.8	game: Minecraft.handler$zcl000$sodium$postRender > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	0.8	game: LevelRenderer.renderLevel > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	0.8	game: Minecraft.runTick > 6.pthread_mutex_lock
+long	frame	25.04	2.4	2.4	0.0		before the drawing 1.9; card 0.1
+stood	1.6	game: Minecraft.handler$zcl000$sodium$postRender > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	0.8	game: RenderType.draw > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+long	frame	19.60	2.4	2.4	0.0		before the drawing 1.9; card 0.1
+stood	1.6	game: Minecraft.runTick > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	0.8	game: ShaderInstance.clear > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+long	frame	5.04	2.4	2.4	0.0		before the drawing 1.9; card 0.3
+stood	1.6	FrameQueue.begin < FrameQueue.hold [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	0.8	game: RenderStateShard.clearRenderState > .itable stub
+long	client tick	19.96	0.9	0.9	0.0		
+stood	0.9	game: ClientLevel.tickNonPassenger > .itable stub
+long	client tick	8.95	0.8	0.8	0.0		
+stood	0.8	game: BiomeManager.getFiddle > Math.floorMod
+long	client tick	2.90	0.8	0.8	0.0		
+stood	0.8	game: BiomeManager.getFiddledDistance
+long	client tick	2.55	0.8	0.8	0.0		
+long	client tick	7.95	0.7	0.7	0.0		
+stood	0.7	VoiceBudget.select < ClientSounds.budget < ClientSounds.tick [SpinedBuffer$OfPrimitive.asPrimitiveArray]
+long	client tick	25.20	0.7	0.7	0.0		
+stood	0.7	game: Minecraft.tick > BigInteger.multiply
+long	client tick	0.95	0.7	0.7	0.0		
+long	client tick	8.00	0.7	0.7	0.0		
+stood	0.7	game: Minecraft.tick > .g1_post_barrier_slow
+long	client tick	20.00	0.7	0.7	0.0		
+stood	0.7	game: Biome.getModifiedSpecialEffects > ModifiableBiomeInfo$BiomeInfo.effects
+long	client tick	9.00	0.7	0.7	0.0		
+long	client tick	20.20	0.7	0.7	0.0		
+long	client tick	16.80	0.7	0.7	0.0		
+stood	0.7	game: Minecraft.tick > .jint_disjoint_arraycopy
+long	client tick	1.00	0.7	0.7	0.0		
+long	client tick	16.50	0.7	0.7	0.0		
+stood	0.7	Geiger.tick < ClientNuclear.tick
+long	client tick	3.00	0.7	0.7	0.0		
+long	client tick	1.60	0.7	0.7	0.0		
+long	server tick	0.28	3.9	3.9	0.0		
+stood	1.0	game: BlockBehaviour$BlockStateBase.getBlock
+stood	1.0	game: WalkNodeEvaluator.getFloorLevel
+stood	1.0	game: PathFinder.findPath > HashMap.putVal
+stood	1.0	game: DistanceManager.shouldForceTicks > Long2ObjectOpenHashMap.get
+long	server tick	23.23	3.8	3.8	0.0		
+stood	1.0	game: PathNavigationRegion.getFluidState
+stood	1.0	game: Level.isDebug
+stood	1.0	game: ServerChunkCache.tickChunks
+stood	1.0	game: LinearPalette.valueFor
+long	server tick	25.58	3.7	3.6	0.0		
+stood	0.9	game: WalkNodeEvaluator.getCachedPathType > Long2ObjectOpenHashMap.find
+stood	0.9	game: ChunkMap.saveChunkIfNeeded > .[vdso]
+stood	0.9	game: WalkNodeEvaluator.getFloorLevel
+stood	0.9	game: Brain.getRunningBehaviors > HashMap$HashIterator.nextNode
+long	server tick	1.23	3.5	3.6	0.0		
+stood	0.9	game: WalkNodeEvaluator.getNeighbors
+stood	0.9	game: PathTypeCache.get
+stood	0.9	game: ChunkMap.saveChunkIfNeeded > Long2LongOpenHashMap.getOrDefault
+stood	0.9	game: Level.dimensionType
+long	server tick	2.18	3.5	3.5	0.0		
+stood	0.9	game: Brain.startEachNonRunningBehavior > LinkedHashMap.sequencedKeySet
+stood	0.9	game: Holder$Reference.is > Math.floorMod
+stood	0.9	game: PalettedContainer$Strategy.getIndex
+stood	0.9	game: Util.getNanos > JNI.invokeD
+long	server tick	7.93	3.4	3.4	0.0		
+stood	0.9	game: PathTypeCache.get
+stood	0.9	game: Util.shuffle
+stood	0.9	game: PalettedContainer$Strategy.getIndex
+stood	0.9	game: MoveToTargetSink.tryComputePath
+long	server tick	15.38	3.3	3.3	0.0		
+stood	0.8	game: DistanceManager$FixedPlayerDistanceChunkTracker.runAllUpdates
+stood	0.8	game: SimpleBitStorage.cellIndex
+stood	0.8	game: BlockBehaviour$BlockStateBase.hasLargeCollisionShape
+stood	0.8	game: PathFinder.findPath > HashMap.putVal
+long	server tick	27.98	3.3	3.3	0.0		
+stood	0.8	TickTiming.push < TickTiming.popPush [String.equals]
+stood	0.8	game: ChunkMap.saveChunkIfNeeded > .[vdso]
+stood	0.8	game: WalkNodeEvaluator.checkNeighbourBlocks > IBlockStateExtension.getAdjacentBlockPathType
+stood	0.8	game: PalettedContainer.get
+long	server tick	18.78	3.1	3.2	0.0		
+stood	1.1	game: WalkNodeEvaluator.getNeighbors
+stood	1.1	game: Util.getNanos > so.glfwGetTime
+stood	1.1	game: Holder$Reference.is > Math.floorMod
+long	server tick	20.58	3.1	3.1	0.0		
+stood	1.0	game: PathNavigationRegion.getBlockState
+stood	1.0	game: PersistentEntitySectionManager.canPositionTick > Long2ObjectOpenHashMap.get
+stood	1.0	game: PalettedContainer.get
+long	server tick	9.43	3.0	3.0	0.0		
+stood	1.0	game: Direction$Axis$2.choose
+stood	1.0	game: ChunkHolder.broadcastChanges > BitSet.isEmpty
+stood	1.0	game: WalkNodeEvaluator.checkNeighbourBlocks
+long	server tick	5.83	2.9	2.9	0.0		
+stood	1.0	game: Vec3i.setX
+stood	1.0	game: PathNavigationRegion.getBlockState
+stood	1.0	game: ChunkMap.saveChunkIfNeeded > .[vdso]
+long	server tick	17.63	2.9	2.9	0.0		
+stood	1.0	game: LevelChunk.getBlockState
+stood	1.0	game: Holder$Reference.is > Math.floorMod
+stood	1.0	game: PersistentEntitySectionManager.canPositionTick > Long2ObjectOpenHashMap.get
+long	server tick	5.78	2.9	2.9	0.0		
+stood	1.0	game: Holder$Reference.is > ImmutableCollections$SetN.probe
+stood	1.0	game: PalettedContainer$Strategy.getIndex
+stood	1.0	game: Util.getNanos > JNI.invokeD
+long	server tick	25.03	2.8	2.8	0.0		
+stood	0.9	game: Util.getNanos > so.glfwGetTime
+stood	0.9	game: Mob.getPathfindingMalus > EnumMap.get
+stood	0.9	game: WalkNodeEvaluator.checkNeighbourBlocks > IBlockStateExtension.getAdjacentBlockPathType
+long	server tick	8.58	2.8	2.8	0.0		
+stood	0.9	game: TagKey.equals > Objects.equals
+stood	0.9	game: PalettedContainer$Strategy.getIndex
+stood	0.9	game: Util.getNanos > JNI.invokeD
+cpu	background	-	game	197	0
+cpu	background	-	game: chunks, made and read	3	0
+cpu	background	-	game: light	3	0
+cpu	background	-	game: network	24	0
+cpu	background	-	other of ours	1	0
+cpu	background	-	the bench itself	4	0
+cpu	background	-	work	1	0
+cpu	collector	-	game	273	0
+cpu	compiler	-	game	1192	0
+cpu	native	-	game	104	0
+cpu	render	frame	blast	7	0
+cpu	render	frame	debris	65	7
+cpu	render	frame	far	35	0
+cpu	render	frame	fire	86	4
+cpu	render	frame	flight	3	0
+cpu	render	frame	fx-effects	8	0
+cpu	render	frame	fx-passes	324	0
+cpu	render	frame	game	24797	17773
+cpu	render	frame	game: building sections	16	0
+cpu	render	frame	game: entities	374	0
+cpu	render	frame	game: light	119	0
+cpu	render	frame	game: network	189	0
+cpu	render	frame	mixins	12	0
+cpu	render	frame	models	11	0
+cpu	render	frame	net-start	1	0
+cpu	render	frame	nuke-air	86	0
+cpu	render	frame	nuke-light	33	0
+cpu	render	frame	other of ours	465	336
+cpu	render	frame	ruins	17	0
+cpu	render	frame	scars	22	0
+cpu	render	frame	scene	102	4
+cpu	render	frame	smoke	14	0
+cpu	render	frame	sound	3	0
+cpu	render	frame	the bench itself	2007	1420
+cpu	render	frame	ui	8	0
+cpu	render	tick	far	2	0
+cpu	render	tick	fire	1	0
+cpu	render	tick	flight	2	0
+cpu	render	tick	fx-effects	2	0
+cpu	render	tick	game	138	0
+cpu	render	tick	game: chunks, made and read	2	0
+cpu	render	tick	nuke-air	3	0
+cpu	render	tick	nuke-light	2	0
+cpu	render	tick	nuke-sound	3	0
+cpu	render	tick	other of ours	2	0
+cpu	render	tick	scene	1	0
+cpu	render	tick	smoke	11	0
+cpu	render	tick	sound	12	0
+cpu	render	tick	the bench itself	15	0
+cpu	render	tick	ui	5	0
+cpu	server	-	base	7	0
+cpu	server	-	debris	2	0
+cpu	server	-	fire	1	0
+cpu	server	-	game	280	3
+cpu	server	-	game: chunks, made and read	381	114
+cpu	server	-	game: entities	87	0
+cpu	server	-	game: light	2	0
+cpu	server	-	game: network	9	0
+cpu	server	-	mixins	4	0
+cpu	server	-	nuke-server	4	0
+cpu	server	-	other of ours	6	0
+cpu	server	-	ruins	5	0
+cpu	server	-	strike	4	0
+cpu	server	-	the bench itself	2	0
+cpu	server	-	work	1	0
+method	render	frame	other of ours	FrameQueue.begin	337
+method	render	frame	fx-passes	FxLayer.cpuNanos	99
+method	render	frame	fx-passes	FxLayer.replaced	81
+method	render	frame	fire	Flames.draw	77
+method	render	frame	nuke-air	ClientNuclear$Active.strikeClock	45
+method	render	frame	fx-passes	WaterDecal.begin	40
+method	render	frame	scene	OwnShader.apply	35
+method	render	frame	fx-passes	FxLayer.pauses	22
+method	render	frame	debris	Sweep.rehearse	17
+method	render	frame	fx-passes	FxLayer.draw	16
+method	render	frame	other of ours	IncomingClient.liftMessage	16
+method	render	frame	debris	FirstDraws.next	14
+method	render	frame	other of ours	0x000072eb6cfa7178.accept	9
+method	render	frame	other of ours	0x000072eb6cfaa000.accept	9
+method	render	frame	fx-passes	HeatPass$Frame.begin	9
+method	render	frame	nuke-light	NukeLight.frame	9
+method	render	frame	other of ours	0x000072eb6cfa4320.accept	9
+method	render	frame	nuke-air	ClientNuclear.isEmpty	9
+method	render	frame	ruins	RuinsAhead.frame	8
+method	render	frame	scene	Scene.painted	8
+method	render	frame	ruins	WaveFalls.frame	8
+method	render	frame	scene	0x000072eb6cf2b460.accept	8
+method	render	frame	fx-passes	FxLayer.captureFog	7
+method	render	frame	debris	0x000072eb6cf20880.getAsLong	7
+method	render	frame	other of ours	0x000072eb6cfa6f48.accept	7
+method	render	frame	scars	BurntAhead.frame	7
+method	render	frame	blast	0x000072eb6cefa680.accept	7
+method	render	frame	other of ours	0x000072eb6cfafd50.accept	7
+method	render	frame	models	ScreenProjection.capture	6
+method	render	frame	fx-passes	FxBloom$Mode.valueOf	6
+method	render	frame	fx-passes	FxQuads.begin	6
+method	render	frame	other of ours	0x000072eb6cfae308.accept	6
+method	render	frame	scars	FlashSections.idle	6
+method	render	frame	scene	SeeThrough.capture	6
+method	render	frame	scene	Sight.exposure	6
+method	render	frame	debris	Sweep.expect	6
+method	render	frame	other of ours	0x000072eb6ce1ab58.accept	5
+method	render	frame	far	FarView.camera	5
+method	render	frame	nuke-air	NukePall.frame	5
+method	render	frame	scene	SeeThrough.drew	5
+method	render	tick	sound	VoiceBudget.spread	5
+method	render	frame	far	FarRenderer.view	5
+method	render	frame	scars	SectionsAhead.collect	5
+method	render	frame	other of ours	0x000072eb6cfab9b8.accept	5
+method	render	frame	fx-effects	Concussion.render	5
+method	render	frame	scars	FlashSections.light	4
+method	server	-	mixins	ChunkMap.wrapOperation$zbf000$incoming$save	4
+method	render	tick	smoke	MatterGame.tick	4
+method	render	frame	other of ours	0x000072eb6cfa9dd0.accept	4
+method	render	frame	debris	0x000072eb6cf26000.accept	4
+method	render	frame	fx-passes	FxQuads.nearestTexels	4
+method	render	frame	fx-passes	HeatPass$Frame.count	4
+method	render	frame	fx-passes	HeatPass$Frame.atEye	4
+method	render	frame	nuke-air	ClientNuclear.same	4
+method	render	frame	other of ours	0x000072eb6cfa4550.accept	4
+method	render	frame	scene	0x000072eb6cf27128.accept	4
+method	render	frame	scene	OwnShader.settled	4
+method	render	frame	smoke	SmokeTubes.collect	4
+method	render	frame	fire	Flames.able	4
+method	render	frame	other of ours	0x000072eb6d1b6c50.render	4
+allocated	server	180354992
+allocated	background	56853800
+allocated	render	3164338872
+bytes	background	-	game	52828368
+bytes	background	-	game: network	3108896
+bytes	background	-	the bench itself	552168
+bytes	background	-	work	364368
+bytes	render	frame	debris	4194304
+bytes	render	frame	far	20971520
+bytes	render	frame	fire	20413512
+bytes	render	frame	fx-passes	100009568
+bytes	render	frame	game	2337761656
+bytes	render	frame	game: building sections	24512096
+bytes	render	frame	game: entities	58245192
+bytes	render	frame	game: network	208509304
+bytes	render	frame	mixins	4194304
+bytes	render	frame	nuke-air	4194304
+bytes	render	frame	other of ours	4194304
+bytes	render	frame	scene	16123488
+bytes	render	frame	smoke	8388608
+bytes	render	frame	the bench itself	323266584
+bytes	render	tick	game	12582912
+bytes	render	tick	game: entities	12582912
+bytes	render	tick	the bench itself	4194304
+bytes	server	-	game	58720176
+bytes	server	-	game: entities	121634816
+maker	render	the bench itself	FrameChain.read	[J	243574808
+maker	render	the bench itself	DevBench.new	[B	29360128
+maker	render	fx-passes	FxLayer.replaced	java.util.stream.ReferencePipeline$Head	28706400
+maker	render	the bench itself	FrameChain.read	[Ljava.lang.String;	25165824
+maker	render	fx-passes	FxLayer.replaced	java.util.stream.MatchOps$1MatchSink	20971520
+maker	render	fx-passes	FxLayer.replaced	java.util.HashMap$EntrySpliterator	20971520
+maker	render	the bench itself	FrameChain.read	[[J	16777216
+maker	render	far	FarRenderer.view	org.joml.Vector3f	12582912
+maker	render	fx-passes	WaterDecal.begin	net.minecraft.world.phys.Vec3	12582912
+maker	render	scene	TrueEye.offset	org.joml.Matrix4f	11929184
+maker	render	the bench itself	DevBench.new	java.lang.String	8388608
+maker	render	fx-passes	FxLayer.replaced	java.util.stream.MatchOps$$Lambda+0x000072eb6c174ab0	8388608
+maker	render	far	FarRenderer.view	ua.zentix.incoming.client.far.FarView	8388608
+maker	render	mixins	LevelRenderer.handler$zzj000$zentix_effects$zentix$later	net.minecraft.client.renderer.LevelRenderer$$Lambda+0x000072eb6d864c50	4194304
+maker	render	smoke	SmokeTubes.collect	ua.zentix.incoming.client.far.SmokeTubes$$Lambda+0x000072eb6d86dfa8	4194304
+maker	render	other of ours	IncomingClient.liftMessage	org.joml.Matrix3f	4194304
+maker	render	scene	FxViews.surface	ua.zentix.scene.view.FxViews$Surface	4194304
+maker	render	fx-passes	WaterDecal.begin	[Lnet.minecraft.world.phys.Vec3;	4194304
+maker	render	smoke	ThinSmoke.each	ua.zentix.incoming.client.fx.smoke.ThinSmoke$$Lambda+0x000072eb6d86e1f8	4194304
+maker	render	fx-passes	FxLayer.replaced	java.util.stream.MatchOps$MatchOp	4194304
+maker	render	fire	Flames.draw	java.util.HashMap$ValueSpliterator	4194304
+maker	render	nuke-air	NukeWater.decals	java.util.ImmutableCollections$ListItr	4194304
+maker	render	fire	Flames.draw	java.util.ImmutableCollections$ListN	4194304
+maker	render	fire	Flames.draw	[Ljava.lang.Object;	4194304
+maker	render	fire	Flames.draw	java.util.stream.Nodes$FixedNodeBuilder	4194304
+maker	render	the bench itself	DevHands.tick	java.util.stream.ReferencePipeline$2	4194304
+maker	render	debris	FallsShown.late	ua.zentix.destruction.client.FallsShown$$Lambda+0x000072eb6d3bfcf8	4194304
+maker	render	fire	Flames.draw	java.util.stream.ReferencePipeline$3	3636296
+maker	background	the bench itself	CardClock.read	java.lang.String	552168
+maker	background	work	StallWatch.watch	jdk.internal.event.ThreadSleepEvent	364368

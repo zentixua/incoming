@@ -1,0 +1,599 @@
+long	frame	5.47	35.7	8.6	27.1	G1CollectForAllocation 27.1	before the drawing 2.2, ours: at after_entities 1.1, game: after_particles 28.2; card 34.4
+stood	1.1	OpenBox.clear < BlastEffects$Clod.move [ChunkAccess.hasPrimedHeightmap > EnumMap.isValidKey]
+stood	1.1	Puffs.head < Puffs.lines < SmokeTubes.collect
+stood	1.1	game: LivingEntity.baseTick > IdentityHashMap.get
+stood	1.1	FallsShown.put < FallsShown.draw < DestructionClient.new [VertexConsumer.setColor]
+stood	1.1	OpenAir.update < OpenAir.around < WorldLight.near [DataLayerStorageMap.getLayer]
+stood	1.1	FrameCopy.depth < OwnLight.depth < OwnLight.begin [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.1	HalfPass$Plan.oneTrailOnePass < HalfPass$Plan.classify < HalfPass.draw
+stood	1.1	game: Minecraft.runTick > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+long	frame	12.00	32.7	5.0	27.4	G1CollectForAllocation 27.4	before the drawing 0.2, game: after_entities 28.4; card 5.4
+stood	0.8	OpenAir.fill < OpenAir.load < OpenAir.update
+stood	0.8	FxBloom.pass < FxBloom.halo < FxBloom.draw [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	0.8	game: LevelRenderer.renderLevel > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	0.8	game: RenderType.draw > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	0.8	SmokeTubes.polygonFill < SmokeTubes.square < SmokeTubes.cut
+stood	0.8	Flow.draw < Flames.paint < Flames.draw [so.Java_org_lwjgl_system_JNI_callPV__IIZ_3FJ]
+long	frame	1.27	19.6	19.5	0.0		before the drawing 8.5, ours: at after_entities 1.6, game: after_particles 1.9, smoke 3.5; card 15.2
+stood	1.0	SourceProbes.update < FxLayer.draw < FxLayer.render [6.getpid]
+stood	1.0	Flight.kept < Flight.go < Shown.go [Vector3f.length]
+stood	1.0	OpenBox.clear < Fragments$Fragment.move < Fragments$Fragment.tick [ChunkAccess.getMinBuildHeight]
+stood	1.0	SoundFilters.open < Occlusion.open < 0x000079a7d1a16420.open [ClientChunkCache$Storage.getChunk > VarHandleReferences$Array.getVolatile]
+stood	1.0	Thermal$Rise.at < Thermal.height < Thermal.after
+stood	1.0	Room.way < 0x000079a7d1a25aa8.to < Room.of [ResourceLocation.equals]
+stood	1.0	game: ArrayVoxelShape.getCoords
+stood	1.0	OpenBox.clear < BlastEffects$Clod.move [ClientChunkCache$Storage.getChunk]
+long	frame	2.87	18.5	18.4	0.0		before the drawing 5.1, ours: at after_entities 1.3, game: after_particles 2.3, layer, gathering 1.8, smoke 5.0; card 12.6
+stood	2.0	Country.spread < Country.of < Waves.lay
+stood	1.0	Flow.dispatch < Flow.run < Flow.step [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.0	BlastEffects$Clod.move [ChunkAccess.getMinBuildHeight > .itable stub]
+stood	1.0	Puffs.trailFade < Puffs.nodes < Puffs.lines [Math.clamp]
+stood	1.0	Matter.advance < MatterDraw.draw < Matter.draw
+stood	1.0	FxQuads.unorm < FxQuads.vertex < FxQuads.billboard [Mth.clamp]
+stood	1.0	FxQuads.order < FxQuads.prepare < FxLayer.draw [.jlong_disjoint_arraycopy]
+stood	1.0	SoundFilters.open < Occlusion.open < 0x000079a7d1a16420.open [ChunkAccess.getMinBuildHeight > .itable stub]
+long	frame	4.07	16.9	16.8	0.0		before the drawing 5.1, ours: at after_entities 1.8, game: after_particles 1.1, layer, gathering 1.2, smoke 4.7; card 10.7
+stood	2.0	Country.spread < Country.of < Waves.lay
+stood	1.0	FallsShown.draw < DestructionClient.new < 0x000079a7d0f233b0.accept [ArrayList$Itr.next]
+stood	1.0	Fragments$Fragment.render
+stood	1.0	FrameCopy.format < OwnLight.depth < OwnLight.end [so.util::CriticalSection::lock]
+stood	1.0	BlastEffects$Clod.move
+stood	1.0	HalfPass.begin < HalfPass.draw < FxLayer.draw [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.0	game: Entity.collectColliders > AbstractIterator.hasNext
+stood	1.0	OpenAir.fill < OpenAir.load < OpenAir.update
+long	frame	1.22	16.9	16.8	0.0		before the drawing 6.5, ours: at after_entities 1.5, game: after_particles 1.6, layer, gathering 1.4, smoke 2.7, quads 1.1; card 8.8
+stood	1.1	game: ParticleEngine.tickParticleList > ArrayDeque.inc
+stood	1.1	OwnShader.apply < FxQuads.apply < FxQuads.passBegin [ShaderInstance.apply > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.1	OpenBox.clear < BlastEffects$Clod.move [PalettedContainer.get]
+stood	1.1	MatterEngine.shut < MatterEngine.open < MatterEngine.sources [Unsafe.getIntUnaligned]
+stood	1.1	MatterCost.picture < MatterDraw.draw < Matter.draw [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.1	game: .I2C/C2I adapters(0xbbbbebb7e)
+stood	1.1	FxParticle.ahead < FxPool.tick < 0x000079a7d1a2dc60.accept
+stood	1.1	game: so.SR_handler
+long	frame	4.13	16.9	16.8	0.0		before the drawing 5.5, ours: at after_entities 1.8, game: after_particles 1.1, layer, gathering 1.1, smoke 4.5; card 16.6
+stood	1.0	MatterGl.run < MatterPicture.over < MatterPicture.raise [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.0	game: LegacyRandomSource.next
+stood	1.0	OpenAir.had < OpenAir.fill < OpenAir.load
+stood	1.0	OwnShader.apply < FxQuads.apply < FxQuads.passBegin [ShaderInstance.apply > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.0	MatterGrid.get < MatterGrid.make < MatterEngine.act [Long2ObjectOpenHashMap.get]
+stood	1.0	game: BlockBehaviour$BlockStateBase.getBlock
+stood	1.0	game: LevelRenderer.renderLevel > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	1.0	FrameChain.read < FrameChain.begin < DevBench.new [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+long	frame	4.02	16.3	16.3	0.0		before the drawing 5.5, ours: at after_entities 1.8, game: after_particles 1.0, layer, gathering 1.2, smoke 4.0; card 16.5
+stood	1.0	LocalWind.factor < SiteAir.wind < Thermal.after
+stood	1.0	game: BiomeManager.getFiddledDistance
+stood	1.0	game: so.load_end
+stood	1.0	MatterGl.run < MatterEngine.fill < MatterEngine.sources [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.0	HearingModel$Ear.blast < Deafness.hurt < Deafness.blast
+stood	1.0	FallsShown.draw < DestructionClient.new < 0x000079a7d0f233b0.accept [HashMap.putVal]
+stood	1.0	game: Minecraft.runTick > 6.getpid
+stood	1.0	FxLayer.draw < FxLayer.render < 0x000079a7d0fb0898.accept
+long	frame	1.07	16.3	16.2	0.0		before the drawing 7.0, ours: at after_entities 1.1, smoke 4.3; card 10.8
+stood	1.0	game: NeoForgeLevelRenderHooks.runChunkLayerEvents > ConsumerEventHandler.invoke
+stood	1.0	Fragments$Look.of < Fragments$Fragment.<init> < Fragments.torn [BiomeManager.getBiome]
+stood	1.0	SoundFilters.open < Occlusion.open < 0x000079a7d1a16420.open [ChunkAccess.getMinBuildHeight > .itable stub]
+stood	1.0	MatterGl.run < MatterEngine.pressure < 0x000079a7d18a57b8.run [GL43C.glDispatchCompute]
+stood	1.0	Country.spread < Country.of < Waves.lay
+stood	1.0	ClientAir.site < FarBlasts.air < FarBlasts.add [.I2C/C2I adapters]
+stood	1.0	VoiceBudget.spread < ClientSounds.budget < ClientSounds.tick [IntPipeline$10$1.accept]
+stood	1.0	Fragments$Look.of < Fragments$Fragment.<init> < Fragments.torn [BiomeManager.getFiddledDistance]
+long	frame	3.83	15.3	15.3	0.0		before the drawing 3.6, ours: at after_entities 1.3, layer, gathering 1.3, smoke 5.4; card 20.4
+stood	1.0	MatterGl$Program.f4 < MatterEngine.wind < MatterEngine.air [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.0	GameBlocks.fill < MatterEngine.open < MatterEngine.sources [ByteBuffer.put]
+stood	1.0	Emitter.start < Emitter.share < Emitter.released [ImmutableCollections$ListN.isEmpty]
+stood	1.0	game: LevelRenderer.renderSky > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09
+stood	1.0	FallsShown.solids < FallsShown.go < FallsShown.going
+stood	1.0	FallsShown.draw < DestructionClient.new < 0x000079a7d0f233b0.accept [HashMap.putVal]
+stood	1.0	OpenAir.fill < OpenAir.load < OpenAir.update
+stood	1.0	Puffs.head < Puffs.lines < SmokeTubes.collect
+long	frame	3.57	15.2	15.2	0.0		before the drawing 4.4, ours: at after_entities 1.2, smoke 5.6; card 16.2
+stood	0.9	game: Minecraft.runTick > 6.getpagesize
+stood	0.9	PieceMesh$Layer.faces < FallsShown.put < FallsShown.draw
+stood	0.9	OpenAir.fill < OpenAir.load < OpenAir.update
+stood	0.9	Fragments$Look.of < Fragments$Fragment.<init> < Fragments.torn [BiomeManager.getFiddledDistance]
+stood	0.9	game: DataLayerStorageMap.getLayer > Long2ObjectOpenHashMap.get
+stood	0.9	FrontLitter.spawn < BlastEffects$Timeline.litter < BlastEffects$Strike.run
+stood	0.9	FxBloom.pass < FxBloom.halo < FxBloom.draw [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	0.9	MatterEngine.away < MatterEngine.act < MatterEngine.listen
+long	frame	30.37	14.9	2.3	12.6	G1CollectForAllocation 12.6	before the drawing 0.2, smoke 13.5; card 10.6
+stood	1.2	HalfPass.begin < HalfPass.draw < FxLayer.draw [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.2	GlKeep.<init> < Flames.draw < 0x000079a7d0f074e0.accept [6.getpid]
+long	frame	4.09	14.7	14.7	0.0		before the drawing 0.2, ours: at after_entities 1.9, ours: at after_block_entities 2.4, game: after_particles 1.1, layer, gathering 1.1, smoke 5.3; card 15.3
+stood	2.0	Country.of < Waves.lay < Waves.settle
+stood	2.0	FrameCopy.depth < OwnLight.depth < OwnLight.end [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.0	FallsShown.put < FallsShown.draw < DestructionClient.new
+stood	1.0	GasBricks.take < GameBlocks.frame < Matter.advance
+stood	1.0	FxBloom.pass < FxBloom.halo < FxBloom.draw [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.0	game: DataLayerStorageMap.getLayer
+stood	1.0	FxQuads.emission < FxParticle.emit < FxPool.collect
+stood	1.0	FrameCopy.depth < OwnLight.depth < OwnLight.begin [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+long	frame	4.42	14.7	14.7	0.0		before the drawing 4.8, ours: at after_entities 2.3, game: after_particles 1.1, smoke 3.2; card 9.1
+stood	1.0	game: LegacyRandomSource.next
+stood	1.0	Touch.shut < Touch.take < Touch.reach
+stood	1.0	FallsShown.put < FallsShown.draw < DestructionClient.new [BufferBuilder.beginVertex]
+stood	1.0	Fragments$Fragment.move < Fragments$Fragment.tick [BlockBehaviour.getCollisionShape]
+stood	1.0	GlKeep.<init> < MatterDraw.draw < Matter.draw [6.getpid]
+stood	1.0	0x000079a7d1a3c990.test < FallsShown.changes < FallsShown.told
+stood	1.0	FallsShown.put < FallsShown.draw < DestructionClient.new [./usr/lib/x86_64-linux-gnu/libc.so.6]
+stood	1.0	game: LevelHeightAccessor.getMaxBuildHeight
+long	frame	3.88	14.6	14.5	0.0		before the drawing 1.0, ours: at after_entities 1.7, game: after_particles 1.1, layer, gathering 1.2, smoke 6.7; card 12.9
+stood	1.1	FallsShown.draw < DestructionClient.new < 0x000079a7d0f233b0.accept [ArrayList$Itr.next]
+stood	1.1	MatterGrid.get < Touch.reach < Touch.sort [ArrayList.elementData]
+stood	1.1	FxQuads.spots < FxQuads.vertex < FxParticle.streak [.libmPow]
+stood	1.1	FallsShown.solids < FallsShown.changes < FallsShown.told
+stood	1.1	SceneDepth.update < FxLayer.draw < FxLayer.render [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.1	FallsShown.put < FallsShown.draw < DestructionClient.new [ByteBufferBuilder.reserve]
+stood	1.1	game: RenderStateShard.clearRenderState > .itable stub
+stood	1.1	GameBlocks.fill < MatterEngine.open < MatterEngine.sources [.jlong_disjoint_arraycopy]
+long	frame	5.12	14.4	14.4	0.0		before the drawing 3.3, ours: at after_entities 2.2, smoke 4.4; card 9.7
+stood	1.0	Fragments$Fragment.vertex < Fragments$Fragment.render [BufferBuilder.setLight]
+stood	1.0	FallsShown.draw < DestructionClient.new < 0x000079a7d0f233b0.accept [RenderType.draw > ./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.0	OpenAir.update < OpenAir.around < WorldLight.near [DataLayerStorageMap.getLayer > Long2ObjectOpenHashMap.get]
+stood	1.0	game: VoxelShape.isEmpty > .vtable stub
+stood	1.0	FxQuads.screen < HalfPass.draw < FxLayer.draw
+stood	1.0	game: BiomeManager.getFiddle > Math.floorMod
+stood	1.0	MatterStream.to < MatterEngine.word < MatterEngine.grains [./usr/lib/x86_64-linux-gnu/libnvidia-eglcore.so.615.71.09]
+stood	1.0	PieceMesh.face < PieceMesh.<init> < Making$Looks.mesh [FloatArrayList.grow]
+long	client tick	1.27	8.2	8.1	0.0		
+stood	1.0	OpenBox.clear < Fragments$Fragment.move < Fragments$Fragment.tick [ChunkAccess.getMinBuildHeight]
+stood	1.0	SoundFilters.open < Occlusion.open < 0x000079a7d1a16420.open [ClientChunkCache$Storage.getChunk > VarHandleReferences$Array.getVolatile]
+stood	1.0	Thermal$Rise.at < Thermal.height < Thermal.after
+stood	1.0	Room.way < 0x000079a7d1a25aa8.to < Room.of [ResourceLocation.equals]
+stood	1.0	game: ArrayVoxelShape.getCoords
+stood	1.0	OpenBox.clear < BlastEffects$Clod.move [ClientChunkCache$Storage.getChunk]
+stood	1.0	BlastEffects$Clod.move [SectionPos.blockToSectionCoord]
+stood	1.0	BlastEffects$Clod.move [BlockBehaviour$BlockStateBase.hasLargeCollisionShape]
+long	client tick	1.22	6.3	6.2	0.0		
+stood	1.0	game: .I2C/C2I adapters(0xbbbbebb7e)
+stood	1.0	FxParticle.ahead < FxPool.tick < 0x000079a7d1a2dc60.accept
+stood	1.0	game: ParticleEngine.tickParticleList > ArrayDeque.inc
+stood	1.0	game: Player.tick > .itable stub
+stood	1.0	BlastEffects$Clod.move [Mth.binarySearch]
+stood	1.0	OpenBox.clear < BlastEffects$Clod.move [PalettedContainer.get]
+long	client tick	4.02	5.3	5.2	0.0		
+stood	1.0	LocalWind.factor < SiteAir.wind < Thermal.after
+stood	1.0	game: BiomeManager.getFiddledDistance
+stood	1.0	OpenBox.clear < Fragments$Fragment.move < Fragments$Fragment.tick [LevelReader.getMinBuildHeight]
+stood	1.0	game: PalettedContainer$Strategy.getIndex
+stood	1.0	HearingModel$Ear.blast < Deafness.hurt < Deafness.blast
+long	client tick	1.47	4.8	4.8	0.0		
+stood	1.0	game: Mth.floor
+stood	1.0	OpenBox.clear < BlastEffects$Clod.move [ChunkAccess.getOrCreateHeightmapUnprimed > DirectMethodHandle$Holder.newInvokeSpecial]
+stood	1.0	game: Mth.atan2
+stood	1.0	FxParticle.lead < FxParticle.ahead < FxPool.tick
+stood	1.0	OpenBox.clear < BlastEffects$Clod.move [LevelChunkSection.getBlockState]
+long	client tick	2.87	4.7	4.6	0.0		
+stood	0.9	BlastEffects$Clod.move [ChunkAccess.getMinBuildHeight > .itable stub]
+stood	0.9	OpenBox.clear < BlastEffects$Clod.move
+stood	0.9	Thermal.<init> < Puffs.thermal < 0x000079a7d188ed80.apply
+stood	0.9	SoundFilters.open < Occlusion.open < 0x000079a7d1a16420.open [ChunkAccess.getMinBuildHeight > .itable stub]
+stood	0.9	HearingModel$Ear.blast < Deafness.hurt < Deafness.blast [ArrayList$Itr.checkForComodification]
+long	client tick	4.07	4.7	4.6	0.0		
+stood	0.9	BlastEffects$Clod.move
+stood	0.9	FxParticle.move < FxParticle.tick < FxPool.tick [ArrayVoxelShape.<init>]
+stood	0.9	game: Entity.collectColliders > AbstractIterator.hasNext
+stood	0.9	game: PalettedContainer$Strategy.getIndex
+stood	0.9	OpenBox.clear < BlastEffects$Clod.move [LevelReader.getMinBuildHeight]
+long	client tick	1.32	4.7	4.6	0.0		
+stood	0.9	Room.hit < Room.way < 0x000079a7d1a25aa8.to [LinearPalette.valueFor]
+stood	0.9	Fragments$Fragment.tick [Cursor3D.advance]
+stood	0.9	game: ClientChunkCache$Storage.inRange
+stood	0.9	game: AABB.move
+stood	0.9	OpenBox.clear < BlastEffects$Clod.move [LevelChunkSection.getBlockState]
+long	client tick	1.52	4.6	4.6	0.0		
+stood	0.9	game: ClientChunkCache$Storage.inRange
+stood	0.9	Fragments$Fragment.move < Fragments$Fragment.tick [LinearPalette.valueFor]
+stood	0.9	OpenBox.clear < BlastEffects$Clod.move
+stood	0.9	OpenBox.clear < BlastEffects$Clod.move [ChunkAccess.getOrCreateHeightmapUnprimed > DirectMethodHandle$Holder.newInvokeSpecial]
+stood	0.9	ClientSounds.tick < IncomingClient.tick < 0x000079a7d0fa8fb8.accept [HashMap$HashIterator.nextNode]
+long	client tick	4.22	4.5	4.5	0.0		
+stood	1.1	game: LinearCongruentialGenerator.next
+stood	1.1	game: Cursor3D.getNextType
+stood	1.1	Fragments$Fragment.move < Fragments$Fragment.tick [Entity.collectColliders > Arrays.copyOf]
+stood	1.1	Room.hit < Room.way < 0x000079a7d1a25aa8.to [ClientChunkCache$Storage.getIndex > Math.floorMod]
+long	client tick	4.13	4.5	4.4	0.0		
+stood	1.1	game: LegacyRandomSource.next
+stood	1.1	game: BlockBehaviour$BlockStateBase.getBlock
+stood	1.1	game: Cursor3D.getNextType
+stood	1.1	OpenBox.clear < Fragments$Fragment.move < Fragments$Fragment.tick [SimpleBitStorage.get]
+long	client tick	1.17	4.4	4.4	0.0		
+stood	1.1	BlastEffects$Clod.move [OffsetDoubleList.getDouble]
+stood	1.1	BlastEffects$Clod.move [Direction$Axis$3.choose]
+stood	1.1	Shares.<init> < Shares.run < FxPool.tick
+stood	1.1	game: BiomeManager.getFiddle > Math.floorMod
+long	client tick	3.87	4.3	4.3	0.0		
+stood	1.4	game: Mth.floor
+stood	1.4	Fragments$Fragment.tick [CollisionGetter.getBlockCollisions]
+stood	1.4	game: BiomeManager.getFiddle > Math.floorMod
+long	client tick	4.17	4.3	4.3	0.0		
+stood	1.1	BlastEffects$Clod.move [OffsetDoubleList.getDouble]
+stood	1.1	game: AABB.expandTowards
+stood	1.1	OpenBox.clear < BlastEffects$Clod.move [SimpleBitStorage.cellIndex]
+stood	1.1	game: SoundEngine.tickNonPaused
+long	client tick	3.77	4.3	4.2	0.0		
+stood	1.4	Room.hit < Room.way < 0x000079a7d1a25aa8.to [ClientChunkCache$Storage.getChunk]
+stood	1.4	OpenBox.clear < Fragments$Fragment.move < Fragments$Fragment.tick [PalettedContainer.get]
+stood	1.4	game: BiomeManager.getFiddledDistance
+long	client tick	4.27	4.3	4.2	0.0		
+stood	1.0	game: ParticleEngine.tickParticleList > ArrayDeque.inc
+stood	1.0	FarFlightView.blocked < FarBlasts.clear < FarBlasts.tick [ChunkAccess.getMinBuildHeight > .itable stub]
+stood	1.0	BlastEffects$Clod.move [BlockCollisions.getChunk > .itable stub]
+stood	1.0	game: BlockBehaviour$BlockStateBase.hasLargeCollisionShape
+long	client tick	8.17	4.2	4.2	0.0		
+stood	1.1	game: LinearCongruentialGenerator.next
+stood	1.1	OpenBox.clear < BlastEffects$Clod.move [PalettedContainer$Strategy.getIndex]
+stood	1.1	game: BlockCollisions.<init> > AbstractIterator.<init>
+stood	1.1	Thermal$Rise.at < Thermal.radius < Thermal.sigmaV
+long	server tick	15.62	52.2	52.2	0.0		
+stood	18.1	game: PalettedContainer.swapPalette
+stood	3.0	game: ChunkSerializer.write > .itable stub
+stood	3.0	game: PalettedContainer.pack
+stood	3.0	game: SimpleBitStorage.unpack
+stood	1.0	game: NbtOps.createLongList > Spliterator.getExactSizeIfKnown
+stood	1.0	game: ChunkSerializer.write > DynamicOps.mergeToPrimitive
+stood	1.0	RegionFiles.known < RegionFiles.written < RegionFiles.onSave [UnixPath.hashCode]
+stood	1.0	game: 0x000079a7d163f850.applyAsInt
+long	server tick	1.27	46.0	46.0	0.0		
+stood	15.3	game: PalettedContainer.swapPalette
+stood	6.1	game: PalettedContainer.pack
+stood	3.1	game: ChunkSerializer.write > .itable stub
+stood	2.0	game: HashMapPalette.getEntries > Iterators$5.computeNext
+stood	2.0	game: ZeroBitStorage.unpack > Arrays.fill
+stood	2.0	game: ThreadingDetector.checkAndLock
+stood	1.0	game: LevelChunk.getBlockState
+stood	1.0	game: ListTag.addTag > ArrayList.grow
+long	server tick	5.52	41.4	41.3	0.0		
+stood	21.2	game: PalettedContainer.swapPalette
+stood	7.1	game: PalettedContainer.pack
+stood	1.0	RegionFiles.written < RegionFiles.onSave < 0x000079a7d0f9a4c0.accept [ConcurrentHashMap$TreeBin.putTreeVal]
+stood	1.0	game: MappedRegistry.getHolder > HashMap.getNode
+stood	1.0	game: SectionStorage.get > Long2ObjectOpenHashMap.get
+stood	1.0	game: CompoundTag.<init>
+stood	1.0	game: ZeroBitStorage.unpack > Arrays.fill
+stood	1.0	game: ChunkSerializer.write
+long	server tick	2.82	29.4	29.4	0.0		
+stood	14.2	game: PalettedContainer.swapPalette
+stood	2.0	game: PalettedContainer.pack
+stood	1.0	game: ChunkSerializer.write > ArrayList$Itr.next
+stood	1.0	game: ChunkSerializer.write > KeyDispatchCodec.getCodec
+stood	1.0	game: NbtOps$NbtRecordBuilder.build
+stood	1.0	game: IndirectMerger.<init> > DoubleArrayList.getDouble
+stood	1.0	game: DataLayerStorageMap.getLayer > Long2ObjectOpenHashMap.get
+stood	1.0	game: ThreadingDetector.checkAndUnlock > AbstractQueuedSynchronizer.compareAndSetState
+long	server tick	4.02	24.5	24.5	0.0		
+stood	5.1	game: PalettedContainer.swapPalette
+stood	2.0	game: ChunkSerializer.write > .itable stub
+stood	2.0	game: PalettedContainer.pack
+stood	1.0	game: CrudeIncrementalIntIdentityHashBiMap.indexOf
+stood	1.0	game: ChunkSerializer.write > DataResult.unbox
+stood	1.0	game: SectionStorage.get > Long2ObjectOpenHashMap.get
+stood	1.0	game: ZeroBitStorage.unpack > Arrays.fill
+stood	1.0	game: PersistentEntitySectionManager.canPositionTick > Long2ObjectOpenHashMap.get
+long	server tick	15.67	21.6	21.5	0.0		
+stood	12.9	game: PalettedContainer.swapPalette
+stood	3.2	game: ZeroBitStorage.unpack > Arrays.fill
+stood	1.1	game: LayerLightSectionStorage.getDataLayerData > Long2ObjectFunctions$SynchronizedFunction.get
+stood	1.1	game: MappedRegistry.registrationInfo > IdentityHashMap.get
+stood	1.1	game: CrudeIncrementalIntIdentityHashBiMap.<init>
+stood	1.1	game: ChunkSerializer.write > .itable stub
+stood	1.1	game: Brain.getRunningBehaviors > .itable stub
+long	server tick	8.12	13.9	13.9	0.0		
+stood	6.9	game: PalettedContainer.swapPalette
+stood	1.0	game: ChunkMap.isExistingChunkFull > Long2ByteOpenHashMap.get
+stood	1.0	game: NbtOps.mergeToList > .itable stub
+stood	1.0	game: Villager.getAmbientSound
+stood	1.0	RegionFiles.known < RegionFiles.written < RegionFiles.onSave [UnixPath.hashCode]
+stood	1.0	game: ChunkAccess.getPos
+stood	1.0	Blasts$Going.sweep < 0x000079a7d1a36aa8.get < Blasts.tick [ServerChunkCache.getChunkNow]
+stood	1.0	game: ProcessorMailbox.registerForExecution > 6.pthread_cond_signal
+long	server tick	10.77	12.9	12.9	0.0		
+stood	2.0	game: PalettedContainer.swapPalette
+stood	1.0	game: ChunkMap.getVisibleChunkIfPresent > Long2ObjectLinkedOpenHashMap.get
+stood	1.0	Aloft$Nbt.write [LinkedHashMap.afterNodeAccess]
+stood	1.0	Burnt$Nbt.write [Codec$2.encode]
+stood	1.0	Cracks$Here.static < 0x000079a7d1a3e7c0.accept < 0x000079a7d0fcfb20.apply [ArrayList.grow]
+stood	1.0	game: ChunkPos$1.tryAdvance > Sink$ChainedInt.cancellationRequested
+stood	1.0	game: DataLayerStorageMap.getLayer
+stood	1.0	game: NbtOps$NbtRecordBuilder.build
+long	server tick	10.97	11.9	11.9	0.0		
+stood	3.0	game: PalettedContainer.swapPalette
+stood	2.0	game: PalettedContainer.pack
+stood	1.0	game: ThreadingDetector.checkAndLock
+stood	1.0	game: MappedRegistry.registrationInfo > IdentityHashMap.get
+stood	1.0	game: PersistentEntitySectionManager.canPositionTick > Long2ObjectOpenHashMap.get
+stood	1.0	game: ChunkMap.scheduleUnload > CommonHooks.onChunkUnload
+stood	1.0	Heap.tick [EntitySection.getEntities > Iterators$1.hasNext]
+stood	1.0	game: ThreadingDetector.checkAndUnlock
+long	server tick	0.72	9.3	9.3	0.0		
+stood	1.2	Aloft$Nbt.write [Long2ObjectLinkedOpenHashMap$MapIterator.hasNext]
+stood	1.2	game: ThreadingDetector.checkAndLock
+stood	1.2	Wreck.way < Falls.way < Aloft$Nbt.write [Int2ObjectOpenHashMap.get]
+stood	1.2	game: SectionStorage.get > Long2ObjectOpenHashMap.get
+stood	1.2	game: LevelLightEngine.getMaxLightSection
+stood	1.2	Aloft$Nbt.write [Long2ObjectOpenHashMap.get]
+stood	1.2	game: ChunkAccess.getPos
+stood	1.2	game: CrudeIncrementalIntIdentityHashBiMap.hash
+long	server tick	10.82	8.6	8.6	0.0		
+stood	1.9	game: PalettedContainer.swapPalette
+stood	1.0	game: SimpleBitStorage.<init>
+stood	1.0	game: MappedRegistry.registrationInfo
+stood	1.0	game: SectionPos.blockToSectionCoord
+stood	1.0	game: WrappedGoal.getFlags > .vtable stub
+stood	1.0	game: ServerChunkCache.getChunk
+stood	1.0	game: so.AllocTracer::trapHandler
+stood	1.0	Field.carry < Field.moved < 0x000079a7d1a3f2d0.run
+long	server tick	20.82	7.9	7.9	0.0		
+stood	2.0	game: PalettedContainer.swapPalette
+stood	1.0	game: .slow_subtype_check Runtime1 stub
+stood	1.0	game: MappedRegistry.wrapAsHolder > IdentityHashMap.get
+stood	1.0	game: ChunkAccess.writeAttachmentsToNBT > KeyDispatchCodec.getCodec
+stood	1.0	game: ResourceLocation.toString > .jbyte_disjoint_arraycopy
+stood	1.0	game: PalettedContainer.pack
+stood	1.0	game: CrudeIncrementalIntIdentityHashBiMap.addMapping
+long	server tick	2.17	7.7	7.7	0.0		
+stood	1.0	game: Level.isDebug
+stood	1.0	game: FluidState.getType
+stood	1.0	TickTiming.push
+stood	1.0	game: ServerChunkCache.tickChunks > Long2ObjectLinkedOpenHashMap$ValueIterator.next
+stood	1.0	game: BitSetDiscreteVoxelShape.isEmpty
+stood	1.0	game: LinearPalette.valueFor
+stood	1.0	game: Entity.isControlledByLocalInstance > .vtable stub
+stood	1.0	game: Holder$Reference.is
+long	server tick	10.72	7.6	7.6	0.0		
+stood	0.9	ChunkSaves.onSave < 0x000079a7d0f9a088.accept [CompoundTag.getTagType]
+stood	0.9	game: ThreadingDetector.checkAndLock > AbstractOwnableSynchronizer.setExclusiveOwnerThread
+stood	0.9	Aloft$Nbt.write [so.Unsafe_AllocateInstance]
+stood	0.9	0x000079a7d1a648a8.accept < Aloft$Nbt.write [Long2ObjectOpenHashMap.get]
+stood	0.9	game: Entity.getEntityData
+stood	0.9	game: ChunkPos$1.tryAdvance > Streams$RangeIntSpliterator.tryAdvance
+stood	0.9	Events$Event.send < Wreck.take < Wreck.collect [ServerCommonPacketListenerImpl.send > RegularImmutableMap.get]
+stood	0.9	game: PalettedContainer.swapPalette
+long	server tick	0.67	6.6	6.6	0.0		
+stood	1.1	game: DataLayerStorageMap.getLayer > Long2ObjectOpenHashMap.get
+stood	1.1	game: Brain.startEachNonRunningBehavior
+stood	1.1	game: ChunkAccess.writeAttachmentsToNBT > DataResult$Instance.ap2
+stood	1.1	game: ChunkAccess.getPos
+stood	1.1	game: ChunkAccess.writeAttachmentsToNBT > ImmutableMap$Builder.<init>
+stood	1.1	game: PalettedContainer.swapPalette
+long	server tick	30.82	6.4	6.4	0.0		
+stood	1.1	ChunkSaves.onSave < 0x000079a7d0f9a088.accept [CompoundTag.getTagType > HashMap.getNode]
+stood	1.1	game: ChunkSerializer.write > DataResult.getOrThrow
+stood	1.1	ChunkSaves.onSave < 0x000079a7d0f9a088.accept [CompoundTag.getTagType]
+stood	1.1	game: NbtOps.mergeToMap > AbstractIndexedListIterator.hasNext
+stood	1.1	game: so.StackWalker::walkVM
+stood	1.1	game: ChunkAccess.writeAttachmentsToNBT > Encoder.encodeStart
+cpu	background	-	blast	568	0
+cpu	background	-	debris	4202	0
+cpu	background	-	fire	280	0
+cpu	background	-	fx-effects	6	0
+cpu	background	-	game	681	0
+cpu	background	-	game: building sections	2938	0
+cpu	background	-	game: chunks, made and read	282	0
+cpu	background	-	game: light	53	0
+cpu	background	-	game: network	88	0
+cpu	background	-	net-start	2	0
+cpu	background	-	scene	1	0
+cpu	background	-	smoke	13108	0
+cpu	background	-	sound	59	0
+cpu	background	-	the bench itself	8	0
+cpu	background	-	work	2	0
+cpu	collector	-	game	1287	0
+cpu	compiler	-	game	2280	0
+cpu	native	-	game	2883	0
+cpu	render	frame	blast	489	0
+cpu	render	frame	debris	1852	158
+cpu	render	frame	far	376	0
+cpu	render	frame	fire	735	511
+cpu	render	frame	flight	34	0
+cpu	render	frame	fx-effects	388	0
+cpu	render	frame	fx-passes	4386	2395
+cpu	render	frame	game	22855	19305
+cpu	render	frame	game: building sections	20	0
+cpu	render	frame	game: chunks, made and read	2	0
+cpu	render	frame	game: entities	188	0
+cpu	render	frame	game: light	291	0
+cpu	render	frame	game: network	57	0
+cpu	render	frame	mixins	5	0
+cpu	render	frame	models	87	19
+cpu	render	frame	nuke-air	239	0
+cpu	render	frame	nuke-light	224	13
+cpu	render	frame	nuke-server	10	0
+cpu	render	frame	other of ours	227	134
+cpu	render	frame	ruins	9	0
+cpu	render	frame	scars	2	0
+cpu	render	frame	scene	4564	3214
+cpu	render	frame	smoke	9931	6212
+cpu	render	frame	sound	13	0
+cpu	render	frame	the bench itself	1117	803
+cpu	render	frame	ui	12	0
+cpu	render	frame	warhead	1	0
+cpu	render	tick	blast	28	0
+cpu	render	tick	far	38	0
+cpu	render	tick	fire	6	0
+cpu	render	tick	flight	20	0
+cpu	render	tick	fx-effects	178	0
+cpu	render	tick	game	485	6
+cpu	render	tick	game: chunks, made and read	16	0
+cpu	render	tick	game: entities	229	0
+cpu	render	tick	game: network	5	0
+cpu	render	tick	mixins	4	0
+cpu	render	tick	nuke-light	1	0
+cpu	render	tick	nuke-server	4	0
+cpu	render	tick	nuke-sound	3	0
+cpu	render	tick	other of ours	5	0
+cpu	render	tick	scene	11	0
+cpu	render	tick	smoke	7	0
+cpu	render	tick	sound	69	0
+cpu	render	tick	the bench itself	16	0
+cpu	render	tick	ui	1	0
+cpu	server	-	base	11	0
+cpu	server	-	blast	29	0
+cpu	server	-	debris	192	0
+cpu	server	-	fire	36	0
+cpu	server	-	flight	22	0
+cpu	server	-	game	280	9
+cpu	server	-	game: chunks, made and read	632	54
+cpu	server	-	game: entities	774	0
+cpu	server	-	game: light	27	0
+cpu	server	-	game: network	25	1
+cpu	server	-	mixins	2	0
+cpu	server	-	nuke-server	5	0
+cpu	server	-	other of ours	15	0
+cpu	server	-	ruins	1	0
+cpu	server	-	scars	1	0
+cpu	server	-	sound	1	0
+cpu	server	-	strike	43	0
+cpu	server	-	the bench itself	4	0
+cpu	server	-	warhead	114	0
+cpu	server	-	work	6	0
+method	background	-	smoke	BrickCells.join	3357
+method	render	frame	smoke	GlKeep.<init>	3305
+method	background	-	smoke	GasBricks$Cells.brick	2790
+method	background	-	smoke	BrickCells.lines	1943
+method	background	-	smoke	CellPyramid.keep	1603
+method	render	frame	scene	SceneDepth.update	1070
+method	render	frame	scene	FrameCopy.depth	1060
+method	background	-	smoke	BrickCells.border	933
+method	background	-	debris	Coarse.solve	830
+method	render	frame	debris	FallsShown.put	814
+method	render	frame	smoke	MatterGl.run	758
+method	render	frame	scene	OpenAir.update	570
+method	background	-	debris	Solids.step	549
+method	render	frame	debris	FallsShown.draw	473
+method	render	frame	fx-passes	HalfPass.begin	412
+method	background	-	smoke	BrickCells.flat	402
+method	render	frame	scene	OwnShader.apply	378
+method	background	-	debris	Frame.times	305
+method	background	-	smoke	CellPyramid.faces	304
+method	render	frame	smoke	Matter.advance	296
+method	render	frame	blast	Thermal.at	289
+method	background	-	debris	Split$Crew.run	276
+method	render	frame	smoke	MatterLay.lay	271
+method	render	frame	smoke	GlKeep.restore	263
+method	background	-	smoke	CellPyramid.blocks	260
+method	render	frame	scene	FxViews$Surface.bind	258
+method	render	frame	fx-passes	FxQuads.screen	249
+method	render	frame	fx-passes	FxBloom.pass	243
+method	render	frame	fx-passes	HalfPass$Plan.oneTrailOnePass	240
+method	render	frame	fx-passes	HalfPass.flush	239
+method	render	frame	smoke	Puffs.head	234
+method	render	frame	smoke	SmokeTubes.square	233
+method	render	frame	smoke	TubePass.upload	230
+method	background	-	smoke	BrickCells$Grid.<init>	221
+method	render	frame	smoke	MatterGl$Watch.mark	220
+method	render	frame	nuke-air	NukePall.sky	216
+method	render	frame	fire	Flow.draw	210
+method	background	-	smoke	CellPyramid.join	205
+method	render	frame	fx-passes	HalfPass.draw	203
+method	render	frame	scene	OpenAir.fill	203
+method	background	-	smoke	ClientBlocks.shapes	202
+method	render	frame	fx-passes	HalfPass.upload	202
+method	background	-	debris	Frame.up	201
+method	render	frame	fx-effects	Fragments$Fragment.render	196
+method	render	frame	fx-passes	FxQuads.elements	190
+method	render	frame	fx-passes	HalfPass.fullScreen	176
+method	render	frame	smoke	SmokeTubes.polygonFill	173
+method	render	frame	fx-passes	FxQuads.vertex	165
+method	background	-	smoke	0x000079a7d18c8ca8.at	163
+method	render	frame	fx-passes	SourceProbes.update	160
+method	background	-	smoke	GasUnit.at	158
+method	render	frame	smoke	SmokeTubes.cut	157
+method	render	frame	smoke	MatterCost.read	157
+method	render	frame	smoke	MatterGl$Program.use	150
+method	render	frame	fx-passes	FxQuads.prepare	148
+method	render	frame	smoke	GasBricks.order	145
+method	render	frame	smoke	MatterGl$Program.at	143
+method	render	frame	smoke	Puffs.keepNodes	137
+method	render	frame	other of ours	FrameQueue.begin	134
+method	background	-	debris	Coarse.pull	130
+allocated	server	1430161088
+allocated	background	6501558816
+allocated	render	3338515608
+bytes	background	-	blast	41842736
+bytes	background	-	debris	285402032
+bytes	background	-	fire	3920520
+bytes	background	-	game	7807968
+bytes	background	-	game: building sections	23553592
+bytes	background	-	game: chunks, made and read	94939496
+bytes	background	-	game: light	205425104
+bytes	background	-	game: network	13708264
+bytes	background	-	net-start	604704
+bytes	background	-	smoke	5798087888
+bytes	background	-	sound	25799168
+bytes	background	-	the bench itself	234144
+bytes	background	-	work	233200
+bytes	render	frame	blast	2349432
+bytes	render	frame	debris	461193544
+bytes	render	frame	fire	38705920
+bytes	render	frame	fx-effects	4194304
+bytes	render	frame	fx-passes	94757152
+bytes	render	frame	game	1249104880
+bytes	render	frame	game: building sections	33025272
+bytes	render	frame	game: entities	12582912
+bytes	render	frame	game: light	108792784
+bytes	render	frame	game: network	88168920
+bytes	render	frame	models	4191200
+bytes	render	frame	nuke-air	41707424
+bytes	render	frame	nuke-light	12850256
+bytes	render	frame	scene	43064432
+bytes	render	frame	smoke	677375296
+bytes	render	frame	the bench itself	127192576
+bytes	render	tick	blast	37530192
+bytes	render	tick	fire	4194304
+bytes	render	tick	flight	4194304
+bytes	render	tick	fx-effects	77089856
+bytes	render	tick	game	40164496
+bytes	render	tick	game: entities	152365560
+bytes	render	tick	smoke	8388608
+bytes	render	tick	sound	15331984
+bytes	server	-	blast	8388608
+bytes	server	-	debris	89365608
+bytes	server	-	game	51522848
+bytes	server	-	game: chunks, made and read	1005983352
+bytes	server	-	game: entities	210756688
+bytes	server	-	game: light	771432
+bytes	server	-	mixins	243376
+bytes	server	-	other of ours	3720192
+bytes	server	-	ruins	12582912
+bytes	server	-	warhead	39095976
+bytes	server	-	work	7730096
+maker	background	smoke	BrickCells$Grid.<init>	[F	3515341224
+maker	background	smoke	BrickCells.join	[Z	967944856
+maker	background	smoke	BrickCells.border	[I	515689376
+maker	background	smoke	BrickCells.of	[B	466598872
+maker	render	debris	FallsShown.draw	java.util.ArrayList$Itr	204394688
+maker	background	smoke	GasBricks$Cells.brick	[[Lua.zentix.matter.blocks.GasUnit;	129484936
+maker	background	smoke	CellPyramid.unit	[B	123583760
+maker	render	the bench itself	FrameChain.read	[J	115526360
+maker	render	debris	FallsShown.draw	org.joml.Matrix3f	83782112
+maker	render	smoke	MatterGl$Program.at	ua.zentix.matter.MatterGl$Program$$Lambda+0x000079a7d189d088	69069128
+maker	render	debris	FallsShown.draw	ua.zentix.destruction.client.FallsShown$Placed	66940632
+maker	render	smoke	Country.of	[D	63168120
+maker	background	smoke	CellPyramid.border	[S	62424608
+maker	render	smoke	Country.spread	[D	58288256
+maker	render	smoke	MatterEngine.held	java.util.ArrayList$Itr	46137344
+maker	render	smoke	GlKeep.<init>	[I	41435440
+maker	render	debris	PieceMesh.face	[F	39768304
+maker	background	debris	Collapse.lives	org.joml.Vector3f	36909024
+maker	render	nuke-air	NukePall.sky	[I	33318816
+maker	render	blast	Thermal.<init>	[D	29524448
+maker	background	debris	Store.doubles	[D	26540320
+maker	render	smoke	MatterPicture.bodies	java.lang.String	24936616
+maker	render	debris	FallsShown.draw	[Ljava.lang.Object;	22497656
+maker	render	smoke	ClientBlocks.section	[J	20504152
+maker	background	blast	Wave$Memory.clear	[F	19537192
+maker	render	fx-passes	FxQuads.apply	java.lang.String	19215584
+maker	background	debris	Store.ints	[I	18711496
+maker	background	debris	Scratch.bits	[J	17354648
+maker	server	debris	Seen.<init>	[J	15899248
+maker	render	smoke	Amounts.times	ua.zentix.matter.source.Amounts	13911584
+maker	background	debris	Scratch.sums	[D	13808232
+maker	render	scene	Scene.painted	org.joml.Matrix4f	12582912
+maker	render	smoke	MatterPicture.at	[F	12582912
+maker	render	fx-passes	FxQuads.apply	[B	12582912
+maker	render	smoke	Shape.ball	ua.zentix.matter.source.Shape	12582912
+maker	render	smoke	Front.lifted	ua.zentix.matter.source.Amounts	12298384
+maker	render	smoke	MatterPicture.bodies	[B	12220712
+maker	background	blast	Sections.section	[Lua.zentix.destruction.law.Stuff;	12107424
+maker	background	debris	Seen.at	[C	11352704
+maker	render	smoke	Waves.patch	ua.zentix.matter.Waves$Patch	9714776
