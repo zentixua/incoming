@@ -6,13 +6,14 @@
 import sys, os, json, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__)); DB = os.environ.get("ACCEPT_DB", os.path.join(HERE, "accept.json"))
 A = {"motion": "at true speed beside the Nevada film: nothing turns as one piece, jumps, shrinks or pours",
-     "shape": "cap, stem, skirt and ground dust from 1 s to the end, three starts",
+     "shape": "cap, stem, skirt and ground dust from 1 s to the end, three starts; the first seconds no worse than in the game now",
      "yields": "1, 15, 100 kt and 1 Mt, ground and air, all eight",
      "handbook": "sizes, heights and the end of the glow against Glasstone, real seconds",
      "fire": "glow, its cooling, light on the smoke, smoke's colour",
-     "late": "150 s to 20 min: wind, spreading, fading, no handoff seen",
+     "late": "150 s to 20 min: wind and a tornado, spreading, fading, no handoff seen",
      "sides": "from every side, from below, near and far, from inside",
      "light": "noon, low sun, night, rain",
+     "kin": "the same smoke as the mod's ordinary blasts, one sees one mod",
      "cost": "ms on a middle card, memory and file size, smoothness",
      "world": "in Minecraft: land, hills, water, haze and distance agree with the cloud",
      "shaders": "without shaders, with Sodium, with Iris and Photon",
