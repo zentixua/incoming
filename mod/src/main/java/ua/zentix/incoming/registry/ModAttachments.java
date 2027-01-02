@@ -76,6 +76,10 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<RetinaScars>> RETINA = REGISTER.register("retina",
             () -> AttachmentType.builder(() -> RetinaScars.NONE).serialize(RetinaScars.CODEC, s -> !s.isEmpty()).build());
 
+    /** Player: the struck land their far picture knows of ({@link ua.zentix.incoming.nuclear.world.FarTold}); the client's picture outlives a death. */
+    public static final Supplier<AttachmentType<ua.zentix.incoming.nuclear.world.FarTold.Told>> FAR_TOLD = REGISTER.register("far_told",
+            () -> AttachmentType.builder(ua.zentix.incoming.nuclear.world.FarTold.Told::new).serialize(ua.zentix.incoming.nuclear.world.FarTold.serializer()).copyOnDeath().build());
+
     /** Chunk: number of the last nuclear detonation whose damage has been applied to it. */
     public static final Supplier<AttachmentType<Integer>> CHUNK_SCAR = REGISTER.register("chunk_scar",
             () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
