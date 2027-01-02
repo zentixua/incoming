@@ -394,11 +394,14 @@ class Soak:
         c("incoming grid restore")
         self.home()
         t = time.time()
-        while time.time() - t < 420:
+        # a town comes down and burns for a quarter of an hour, and what is under way is not what gathers
+        while time.time() - t < (1200 if getattr(self.args, "town", False) else 420):
             time.sleep(10)
-            m = re.search(r"idle=(\w+)", c("soak"))
-            if time.time() - t > 100 and m and m[1] == "true":
+            now = c("soak")
+            if time.time() - t > 100 and "idle=true" in now and not (getattr(self.args, "town", False) and "Falls.all=" in now):
                 break
+        falls = re.search(r"Falls.all=(\d+)", now)
+        say(f"at rest after {time.time() - t:.0f} s, falls left: {falls[1] if falls else 0}")
         c("kill @e[type=item]")
         c("kill @e[type=experience_orb]")
         c("save-all flush")
