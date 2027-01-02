@@ -46,7 +46,7 @@ Baker (2.9 R) has a thin stem. The mod gives no stem from 3 R up, so its 1 kt ai
 ## The rest of each case
 | | 1 kt | 15 kt | 100 kt | 1 Mt | how known |
 |---|---|---|---|---|---|
-| fire gone from the folds | 7-9 s | 12-15 s | 18-22 s | 28-60 s | 15 kt M (films of Grable, Fizeau); others E by t_R |
+| fire gone from the folds | 5-7 s | 12-15 s | 22-26 s | 50-60 s | 15 kt M (films of Grable, Fizeau); 1 Mt Glasstone 1977, 2.05 and 2.32; others E between them, about Y^(1/3), not by t_R |
 | stops rising | 4 min | 8-10 min | 7-9 min | 5-7 min | M Sugar / Grable, Met, Badger / E / Dakota, Koa, Nectar |
 | top at the end | 3-5.5 | 8-11 | 12-16 | 21-24 | M; 100 kt Climax, Hood, Koon |
 | meets the tropopause (11-16 km) | never | just, at the end | 3-5 min | 1.5-3 min | M heights of both |
@@ -87,4 +87,4 @@ Underside of the cap: .67 of the way from burst to top, .57-.75 in most (M); the
 
 Sources: DNA 1251 (Hawthorne 1979) I and II, Teapot project 9.4, Jodoin 1994 (all DTIC, on archive.org); Glasstone 1964 (table 2.12, 2.14-2.16:
 1 Mt at 2, 4, 6, 10, 14 miles by .3, .75, 1.4, 3.8, 6.3 min: slower than the 1977 table the mod uses). Yields and heights of Flathead, Dakota, Nectar,
-Nagasaki, Bluestone, Totsk and Joe-4, and "1 Mt glows about a minute", are from memory. No picture of about 100 kt was found.
+Nagasaki, Bluestone, Totsk and Joe-4 are from memory. No picture of about 100 kt was found.

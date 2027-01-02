@@ -16,6 +16,8 @@ Beside it always: at least three real bursts of `crowd/`, the same size, close u
 | against the last one | What got worse? A mend that spoils a neighbour is not done. |
 | game | Milliseconds a step, cells, memory: still within the bound? |
 
+**Before the look: the handbook.** Sizes, heights and times of 1 kt, 15 kt, 100 kt and 1 Mt, in real seconds, against `crowd/law.md`. A miss is mended first. Every check of stills has 1 kt and 1 Mt in it, not 15 kt alone.
+
 **In this order, so that cards are not burnt in vain**
 1. Before a run: which line above fails, why by the code or by numbers, and what would show that the guess is wrong. No run without this.
 2. Small and short first: only the seconds in question, low resolution, a few stills. Several settings at once, never one after another.
