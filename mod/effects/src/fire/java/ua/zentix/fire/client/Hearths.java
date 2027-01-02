@@ -132,7 +132,16 @@ final class Hearths {
         // Heskestad's height of the flame, less what hides in the hearth
         double flame = Math.clamp(.235 * Math.pow(h.watts / 1e3, .4) - 2.04 * h.radius, .8, 6);
         Amounts a = Amounts.heat(joules * .7).plus(Amounts.matter(kg * SOOT, kg * TAR, 0, 0));
+        // it leaves the flame as fast as the flame rises there; where cells are wider than the hearth the engine gives it the way of its plume instead, and with it its speed
+        double away = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(h.at);
+        if (h.radius >= Scene.cell(away)) a = a.plus(Amounts.push(0, rises(h.watts) * seconds, 0));
         Scene.add(Cause.FIRE, MatterSource.of(Emitter.steady(a, 0, seconds, Shape.column(0, .3, 0, 0, flame, 0, h.radius), SMOKE, .5, ticks)), h.at, Mth.floor(h.at.y - h.radius), ticks).piece();
+    }
+
+    /** N: kg of gas a second at the top of a flame (.0056 of its kW that are not light, Heskestad) by its speed there (1.9 of the fifth root of its kW in its middle, McCaffrey; half of it in the mean). */
+    private static double rises(double watts) {
+        double kw = watts / 1e3;
+        return .0056 * .7 * kw * .95 * Math.pow(kw, .2);
     }
 
     void quenched(long at, int flames) {

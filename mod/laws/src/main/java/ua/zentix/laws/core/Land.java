@@ -14,6 +14,8 @@ interface Land {
     boolean present(long chunk, long tick);
     boolean lost(Write.Piece p, long tick);
     boolean loose(long at, int code, long tick);
+    /** Works all of these, together with whoever has nothing else to do; none of them waits for another. */
+    void share(List<Runnable> work);
     /** Takes these chunks to the step's own if that needs no other step. */
     boolean owns(java.util.Set<Long> own, java.util.Collection<Long> more);
 }

@@ -7,10 +7,11 @@ import java.util.function.Consumer;
 
 /** The laws, with somebody told after each step, or held up in it, and the time they take. */
 final class Watched implements Laws {
-    private final Laws h = Scene.laws();
+    private final Laws h;
     private final Consumer<Step> before, after;
     final AtomicLong nanos = new AtomicLong();
-    Watched(Consumer<Step> before, Consumer<Step> after) { this.before = before; this.after = after; }
+    Watched(Consumer<Step> before, Consumer<Step> after) { this(Scene.laws(), before, after); }
+    Watched(Laws h, Consumer<Step> before, Consumer<Step> after) { this.h = h; this.before = before; this.after = after; }
     @Override public void step(Step s) {
         before.accept(s);
         long z = System.nanoTime();

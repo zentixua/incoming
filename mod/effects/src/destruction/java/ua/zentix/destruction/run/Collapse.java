@@ -87,6 +87,13 @@ public final class Collapse {
     public float time;
     /** What lost its support falls; if not, only what is knocked out goes. */
     public boolean falls = true;
+    /** What flies here is somebody else's ({@link #fly(int, float, float, float)}): he says what stands and what lies, so nothing here asks for a hold, and he is told what is struck. */
+    public boolean guests;
+    /** A blow on a face of what stands, of {@link #guests}: by one block of the piece, N s and Pa, at that speed, m/s. */
+    public record Knock(int block, int x, int y, int z, int dx, int dy, int dz, float push, float peak, float speed) {}
+    public final List<Knock> knocks = new ArrayList<>();
+    /** Less is no blow, J: as {@link #struck} tells of none. */
+    private static final float FELT = 500;
     /** Told why every part of a building was let go; null: nobody asks. */
     public @Nullable Consumer<String> why;
     /** For the bench: time spent on the frame, the physics, the pieces, ns. */
@@ -602,6 +609,12 @@ public final class Collapse {
         px.add(x);
         py.add(y);
         pz.add(z);
+        thrown(b, s, x, y, z, vx, vy, vz, crushed, struck);
+        return true;
+    }
+
+    /** A block that is out of the cell it stood or lay in goes off from there with that speed, or to bits. */
+    private void thrown(int b, Stuff s, int x, int y, int z, float vx, float vy, float vz, boolean crushed, boolean struck) {
         Vector3f c = new Vector3f(x - x0 + .5f, y - y0 + .5f, z - z0 + .5f);
         double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
         // to bits by the blow itself, as at the end of a fall
@@ -617,7 +630,59 @@ public final class Collapse {
         // what tore it out is heard as the event itself; thrown soil is dust of the crater, which whoever dug it gives
         if (s.natural() || !struck) broke = 0;
         if (crushed || broke > 0) blows.add(new Blow(c.x, c.y, c.z, b, crushed ? (float) s.mass() * CRUSH : 0, (float) (s.mass() * Math.min(FINEST, broke))));
-        return true;
+    }
+
+    /** One of {@link #guests}, which the world has no more: its number. Then it is {@link #fly flown} or {@link #falls(int[]) falls}. */
+    public int guest(int x, int y, int z, Stuff s) {
+        return number(x, y, z, s);
+    }
+
+    /** It was pushed off, m/s. */
+    public void fly(int block, float vx, float vy, float vz) {
+        thrown(block, stuff[block], fromX[block], fromY[block], fromZ[block], vx, vy, vz, false, true);
+    }
+
+    /** These have lost their hold together: those that touch go as one piece. What has something firm under it and more of them on it was crushed by that. */
+    public void falls(int[] block) {
+        LongOpenHashSet all = new LongOpenHashSet();
+        for (int b : block) all.add(key(fromX[b], fromY[b], fromZ[b]));
+        int n = 0;
+        int[] b = new int[block.length], x = b.clone(), y = b.clone(), z = b.clone();
+        for (int k : block) {
+            int a = fromX[k], h = fromY[k], c = fromZ[k];
+            if (all.contains(key(a, h + 1, c)) && !all.contains(key(a, h - 1, c)) && solid(a, h - 1, c)) {
+                crumbs.add(new Crumb(k, a - x0 + .5f, h - y0 + .5f, c - z0 + .5f, 0, 0, 0));
+                continue;
+            }
+            b[n] = k;
+            x[n] = a;
+            y[n] = h;
+            z[n++] = c;
+        }
+        fallen(Arrays.copyOf(b, n), Arrays.copyOf(x, n), Arrays.copyOf(y, n), Arrays.copyOf(z, n), 0, 0);
+    }
+
+    /**
+     * These have lost their hold by another's word: they come down as what the frame lets go does, those that hang together as one piece. What gives way
+     * though something firm is under it has been crushed by what stands on it, as with the frame: else a house let go whole would go on standing on its own posts. {@code at}: x, y, z each.
+     */
+    public void release(int[] at) {
+        LongOpenHashSet places = new LongOpenHashSet();
+        for (int i = 0; i < at.length; i += 3) {
+            Stuff.Form form = at(at[i], at[i + 1], at[i + 2]).form();
+            if (form != Stuff.Form.VOID && form != Stuff.Form.FIRM) places.add(key(at[i], at[i + 1], at[i + 2]));
+        }
+        LongArrayList crushed = new LongArrayList();
+        for (long k : places) {
+            int x = keyX(k), y = keyY(k), z = keyZ(k);
+            if (places.contains(key(x, y + 1, z)) && !places.contains(key(x, y - 1, z)) && at(x, y - 1, z).solid()) crushed.add(k);
+        }
+        for (long k : crushed) {
+            int x = keyX(k), y = keyY(k), z = keyZ(k);
+            places.remove(k);
+            crumbs.add(new Crumb(leave(x, y, z, at(x, y, z)), x - x0 + .5f, y - y0 + .5f, z - z0 + .5f, 0, 0, 0));
+        }
+        drop(places);
     }
 
     /** The ground here stays, but holds on to nothing beside it any more. */
@@ -850,6 +915,7 @@ public final class Collapse {
         fresh.clear();
         crumbs.clear();
         blows.clear();
+        knocks.clear();
         born.clear();
         gone.clear();
     }
@@ -986,12 +1052,19 @@ public final class Collapse {
 
     /** These leave their cells and fly on as pieces; the arrays are used up. */
     private void fallen(int[] x, int[] y, int[] z, Stuff[] of, double tipX, double tipZ) {
-        int n = x.length;
-        int[] b = new int[n], all = new int[n];
+        int[] b = new int[x.length];
+        for (int i = 0; i < b.length; i++) b[i] = leave(x[i], y[i], z[i], of[i]);
+        fallen(b, x, y, z, tipX, tipZ);
+    }
+
+    /** They have left their cells. */
+    private void fallen(int[] b, int[] x, int[] y, int[] z, double tipX, double tipZ) {
+        int n = b.length;
+        int[] all = new int[n];
         int low = Integer.MAX_VALUE, c = 0;
         for (int i = 0; i < n; i++) {
-            Stuff s = of[i];
-            int k = leave(x[i], y[i], z[i], s);
+            int k = b[i];
+            Stuff s = stuff[k];
             if (!s.solid() || s.form() == Stuff.Form.PANE) {
                 crumbs.add(new Crumb(k, x[i] - x0 + .5f, y[i] - y0 + .5f, z[i] - z0 + .5f, 0, 0, 0));
                 continue;
@@ -1218,6 +1291,7 @@ public final class Collapse {
 
     /** Rubble with nothing under it falls on. */
     private void slip() {
+        if (guests) return;
         for (int i = rubble.size() - 1; i >= 0; i--) {
             int b = rubble.getInt(i), x = liesX[b], y = liesY[b], z = liesZ[b];
             if (fresh.contains(b) || at(x, y - 1, z).solid()) continue;
@@ -1252,7 +1326,8 @@ public final class Collapse {
         Hull aboard = null;
         if (blow > .05f) {
             if (!ahead) aboard = press(p, blow, change);
-            else if (!hulls.isEmpty() || leans(p)) return ASKS;
+            else if (!hulls.isEmpty() || leans(p) || guests && felt(p, blow)) return ASKS;
+            if (guests && !ahead && felt(p, blow)) knocks(p, change);
         }
         float lost = p.kg * (p.speedWas.lengthSquared() - p.speed.lengthSquared()) / 2;
         boolean young = time - p.born <= .12f;
@@ -1287,6 +1362,31 @@ public final class Collapse {
         if (s > 12) shatter(p, 5, .85f);
         else settle(p);
         return GOES;
+    }
+
+    private static boolean felt(Piece p, float blow) {
+        return p.kg * blow * blow / 2 > FELT;
+    }
+
+    /** What stands right before the piece, on the side the blow came from, has had it, each face its share. */
+    private void knocks(Piece p, Vector3f change) {
+        float ax = Math.abs(change.x), ay = Math.abs(change.y), az = Math.abs(change.z), by = Math.max(ay, Math.max(ax, az));
+        int dx = by == ay || by != ax ? 0 : change.x > 0 ? 1 : -1, dy = by != ay ? 0 : change.y > 0 ? 1 : -1, dz = dx != 0 || dy != 0 ? 0 : change.z > 0 ? 1 : -1;
+        Vector3f c = new Vector3f(), v = new Vector3f();
+        LongOpenHashSet seen = new LongOpenHashSet();
+        int first = knocks.size();
+        for (int k = 0; k < p.size(); k++) {
+            p.centre(k, c);
+            int x = floor(c.x - .75f * dx) + x0, y = floor(c.y - .75f * dy) + y0, z = floor(c.z - .75f * dz) + z0;
+            // rubble of its own is no building
+            if (now.get(x, y, z) != Changed.NONE || !before.at(x, y, z).solid() || !seen.add(key(x, y, z))) continue;
+            p.speedWas(c, v);
+            knocks.add(new Knock(p.block[k], x, y, z, dx, dy, dz, 0, 0, Math.abs(v.x * dx + v.y * dy + v.z * dz)));
+        }
+        int n = knocks.size() - first;
+        float push = p.kg * by / Math.max(1, n);
+        // as the law has it of what a burst throws: the blow lasts as long as the block takes to go through its own thickness
+        knocks.subList(first, knocks.size()).replaceAll(s -> new Knock(s.block, s.x, s.y, s.z, s.dx, s.dy, s.dz, push, (float) (push * s.speed / Math.max(.05, stuff[s.block].thickness())), s.speed));
     }
 
     /** Energy a piece lost in a step, at the low ones of its blocks. */
@@ -1548,7 +1648,7 @@ public final class Collapse {
             crumbs.add(new Crumb(b, fx, fy, fz, 0, 0, 0));
             return false;
         }
-        if (there.form() != Stuff.Form.VOID) {
+        if (there.form() != Stuff.Form.VOID && !guests) {
             // grass, a torch: crushed
             crumbs.add(new Crumb(leave(x, y, z, there), x - x0 + .5f, y - y0 + .5f, z - z0 + .5f, 0, 0, 0));
             if (frame != null) frame.remove(x, y, z);

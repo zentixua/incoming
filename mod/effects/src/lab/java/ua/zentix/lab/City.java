@@ -214,7 +214,7 @@ public final class City {
         return n;
     }
 
-    private static void player(ServerLevel l, BlockPos at, int n) {
+    static ServerPlayer player(ServerLevel l, BlockPos at, int n) {
         GameProfile who = new GameProfile(new UUID(7, n), "lab" + n);
         Connection c = new Connection(PacketFlow.SERVERBOUND);
         WIRES.add(new EmbeddedChannel(c));
@@ -223,6 +223,12 @@ public final class City {
         l.getServer().getPlayerList().placeNewPlayer(c, p, CommonListenerCookie.createInitial(who, false));
         p.setGameMode(GameType.SPECTATOR);
         p.teleportTo(at.getX() + .5, at.getY(), at.getZ() + .5);
+        return p;
+    }
+
+    /** Nobody reads what the players are sent. */
+    static void unread() {
+        for (EmbeddedChannel w : WIRES) w.releaseOutbound();
     }
 
     private void after(ServerLevel l) {
@@ -233,8 +239,7 @@ public final class City {
             if (wild++ < 5) System.out.println("CITY a grain falls by the game's own rule at " + g.getStartPos().subtract(o).toShortString() + ", tick " + (tick - from));
         }
         fresh.clear();
-        // nobody reads what the players are sent
-        for (EmbeddedChannel w : WIRES) w.releaseOutbound();
+        unread();
         if (tick == 20) {
             o = new BlockPos(0, l.getMinBuildHeight() + (CELLAR ? 10 : 5), 0);
             for (int x = -HALF - 40 >> 4; x <= HALF + 40 >> 4; x++) for (int z = -HALF - 40 >> 4; z <= HALF + 40 >> 4; z++) {
