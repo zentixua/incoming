@@ -6,7 +6,7 @@
 // Velocity along itself: MODE 0 semi-Lagrangian; MODE 1 MacCormack correction, clamped (Selle et al. 2008).
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(binding = 2) uniform sampler3D PHI;
-uniform int MODE;
+uniform int MODE, TRIAL;
 vec3 k = vec3(0);
 // Whether blocks shut any part of a face of cell q.
 bool beside(ivec3 q) {
@@ -41,11 +41,12 @@ void main() {
         vec3 v = own.xyz; for (int j = 1; j < 3; j++) { int e = (a + j) % 3; v[e] = own_(U, p, e); }
         vec3 q = trace(p, v, 1.);
         if (MODE == 0) { r[a] = speed(U, q, a); continue; }
-        float one = texelFetch(PHI, tex(bi, c), 0)[a], back = speed(PHI, trace(p, v, -1.), a), more = .5 * (own[a] - back);
+        vec3 on = trace(p, v, -1.); float one = texelFetch(PHI, tex(bi, c), 0)[a], back = speed(PHI, on, a), more = .5 * (own[a] - back);
         // A jet does not close again behind an opening: what the air gained on its way in is lost there (Borda and Carnot). Fastest in the opening itself, it would get that back from
         // the correction, and any lasting draught between walls or hills would go ever faster
         ivec3 e = ivec3(0); e[a] = 1; float w = sign(own[a]);
         if (w * (own[a] - texelFetch(U, tex(bi, c - e), 0)[a]) > 0. && w * (own[a] - (only < 0 ? texelFetch(U, tex(bi, c + e), 0)[a] : speed(U, p + vec3(e), a))) > 0. && (beside(c) || beside(c - e))) more = 0.;
+        if (TRIAL == 1) more = 0.; float off = length(2. * p - q - on); if (TRIAL == 2) more *= clamp(2. - 2. * off, 0., 1.); if (TRIAL == 3) more *= clamp(2. - off, 0., 1.);
         float f = one + more;
         int b = bi; bool own1 = mine(q, a) && q[a] >= 0.;
         if (!own1 && (!locate(b, q) || br[b].org.w != br[bi].org.w)) { r[a] = one; continue; }      // the coarser cells round it are no bounds for finer ones

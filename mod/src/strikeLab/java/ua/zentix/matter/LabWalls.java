@@ -66,8 +66,12 @@ final class LabWalls {
             play.at(born, () -> play.matter.add(old, there, g, born, 7).steady());
         }
         // fire=watts: the house burns instead, a breath of smoke a second from its floor
-        double watts = LabScenes.f(set, "fire", 0), wide = LabScenes.f(set, "radius", 1.5f), sooty = LabScenes.f(set, "soot", 2e-6f);
+        double gas = LabScenes.f(set, "gas", 0), watts = LabScenes.f(set, "fire", 0), wide = LabScenes.f(set, "radius", 1.5f), sooty = LabScenes.f(set, "soot", 2e-6f);
         if (watts > 0) for (int c = 0; c < end; c++) { double born = first + c; play.at(born, () -> play.matter.add(ua.zentix.incoming.client.matter.source.Fires.burning(watts, sooty, wide, 1, 7), at, floor, born, 7).piece()); }
+        else if (gas > 0) play.at(first, () -> play.matter.add(MatterSource.of(java.util.List.of(ua.zentix.matter.source.Emitter.of(ua.zentix.matter.source.Amounts.gas(gas * end).plus(ua.zentix.matter.source.Amounts.matter(10 * end, 0, 0, 0)), 0, end, 2, new ua.zentix.matter.source.Emitter.Course() {
+            @Override public double share(double f) { return f; }
+            @Override public ua.zentix.matter.source.Shape shape(double f) { return ua.zentix.matter.source.Shape.ball(0, 1.5, 0, 3); }
+        }, Dust.GREY, 0, 5))), at, floor, first, 5));
         else play.at(first, () -> play.matter.add(source, at, floor, first, 5).sudden()); int walls = w.walls(at.x, at.y, at.z);
         // later the cells grow (grow=s:times), the player walks off (away=s:m) or an opening comes (opens=s:blocks); the blocks of a brick are known so many steps after it is made (late=)
         if (set.containsKey("grow")) for (String one : set.get("grow").split("/")) { String[] p = one.split(":"); play.at(Double.parseDouble(p[0]), () -> play.air.settings = new MatterSettings(m.bricks(), 1, m.angle() * Float.parseFloat(p[1]), m.budget())); }

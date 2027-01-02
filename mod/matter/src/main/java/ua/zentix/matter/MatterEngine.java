@@ -1414,7 +1414,7 @@ public final class MatterEngine {
     }
 
     private void velocity(float next) {
-        MatterGl.Program advU = now(this.advU), force = now(this.force); advU.use(); MatterGl.read(0, u); advU.i("MODE", 0); MatterGl.write(0, phi, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
+        MatterGl.Program advU = now(this.advU), force = now(this.force); advU.use(); advU.i("TRIAL", Integer.getInteger("t.trial", 0)); MatterGl.read(0, u); advU.i("MODE", 0); MatterGl.write(0, phi, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         aprons(phi, 1);
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
