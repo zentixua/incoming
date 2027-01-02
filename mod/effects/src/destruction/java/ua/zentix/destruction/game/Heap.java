@@ -18,7 +18,7 @@ final class Heap extends ItemEntity {
     private static final int MOVES = 4;
     /** Ticks between two full turns of one at rest, for what comes to it without a change of these blocks: a multiple of {@link #MOVES}. */
     private static final int TURN = 20;
-    /** The game looks for others to merge with so often, ticks. */
+    /** The game looks for others to merge with so often, ticks; one at rest too. */
     private static final int MERGES = 40;
     /** The game's signs that nobody may take it, and that it never goes. */
     private static final int NEVER = 32767, ENDLESS = -32768;
@@ -45,11 +45,16 @@ final class Heap extends ItemEntity {
         if (getItem().onEntityItemUpdate(this)) return;
         if (pickupDelay > 0 && pickupDelay != NEVER) pickupDelay--;
         if (age != ENDLESS) age++;
+        // the game does it within its turn, which would set it moving till it is next moved
+        if (tickCount % MERGES == 0) mergeWithNearby();
     }
 
     private boolean rests() {
-        return lies != null && lies == position() && speed == getDeltaMovement() && (tickCount + getId()) % (in.isAir() ? TURN : MOVES) != 0 && tickCount % MERGES != 0 && age + 1 < lifespan && !isOnFire() && !getItem().isEmpty()
-                && level().getBlockState(on) == bears && level().getBlockState(blockPosition()) == in && !Craft.mayHaveCraftNear(level(), lies, CRAFT);
+        if (lies == null || lies != position() || speed != getDeltaMovement() || age + 1 >= lifespan || getRemainingFireTicks() > 0 || getItem().isEmpty() || level().getBlockState(blockPosition()) != in) return false;
+        int turn = tickCount + getId();
+        if (turn % (in.isAir() ? TURN : MOVES) == 0 || Craft.mayHaveCraftNear(level(), lies, CRAFT)) return false;
+        // the game finds out what bears it only when it moves it
+        return turn % MOVES != 0 || level().getBlockState(on) == bears;
     }
 
     /** After a full turn: whether that changed nothing. Only one that moved it knows whether it is still borne. */
