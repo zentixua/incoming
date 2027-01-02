@@ -8,7 +8,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.destruction.game.Materials;
+import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Cut;
 import ua.zentix.destruction.law.Opening;
@@ -38,7 +38,7 @@ final class StruckFace {
         for (Direction d : SIDES) if (!Terrain.ready(level, cell.relative(d))) return Optional.empty();
         Cells cells = (x, y, z) -> {
             BlockPos p = new BlockPos(x, y, z);
-            return level.isOutsideBuildHeight(p) ? Stuff.AIR : Terrain.ready(level, p) ? Materials.of(level.getBlockState(p)) : Stuff.UNKNOWN;
+            return level.isOutsideBuildHeight(p) ? Stuff.AIR : Terrain.ready(level, p) ? Destruction.stuff(level.getBlockState(p)) : Stuff.UNKNOWN;
         };
         boolean inside = solid(cells, cell);
         Direction open = inside ? entered(cells, cell, centre, axis) : null;

@@ -9,7 +9,6 @@ import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.destruction.api.Destruction;
-import ua.zentix.destruction.game.Materials;
 import ua.zentix.destruction.law.Cut;
 import ua.zentix.incoming.nuclear.model.BlastDamage;
 import ua.zentix.incoming.nuclear.world.BlockResponse;
@@ -663,7 +662,7 @@ public final class Warheads {
             if (open || cover <= pos.y) d = Detonation.of(pos, law.tnt(), cause);
             else {
                 Vec3 at = beside(level);
-                in = Materials.of(level.getBlockState(BlockPos.containing(at.x, pos.y, at.z))).cut();
+                in = Destruction.stuff(level.getBlockState(BlockPos.containing(at.x, pos.y, at.z))).cut();
                 d = Detonation.of(at, law.tnt(), cause).on(Direction.DOWN, at.y - pos.y);
             }
             return d.by(direct, ModDamageTypes.source(level, ModDamageTypes.STRIKE, direct, StrikeOwner.online(level, owner))).unseen();

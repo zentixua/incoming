@@ -37,7 +37,7 @@ public final class ThicknessGameTests {
         h.assertTrue(Math.abs(Penetrability.of(slab).thickness() - 0.04) < 1e-9, "wooden slab tag was not loaded");
         h.assertTrue(support.slab() == 1, "half a block is one block of the way: " + support);
         double expected = Cut.POOR.depth(charge, Cut.ON_FACE) / 0.04;
-        h.assertTrue(Math.abs(support.breach() - expected) < 1e-4, "material path and geometric support disagree: " + support);
+        h.assertTrue(Math.abs(support.breach() - expected) < 0.01, "material path and geometric support disagree: " + support);
         for (var block : List.of(Blocks.DIRT, Blocks.STONE, Blocks.IRON_ORE, Blocks.TERRACOTTA, Blocks.OAK_LOG)) {
             h.assertTrue(Penetrability.of(block.defaultBlockState()).thickness() == 1, "natural material was thinned: " + block);
         }

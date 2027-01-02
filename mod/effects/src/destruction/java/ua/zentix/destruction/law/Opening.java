@@ -168,7 +168,7 @@ public final class Opening {
      */
     public record Plate(Stuff struck, int blocks, double share) {}
 
-    /** The plate under {@code kg} on a face, by the same way the hole is cut ({@link #contact}); null: nothing is there, or it never breaks. */
+    /** The plate under {@code kg} on a face, by the same way the hole is cut ({@link #contact}), {@code (ax, ay, az)} along an axis; null: nothing is there, or it never breaks. */
     public static Plate plate(Cells cells, double px, double py, double pz, double ax, double ay, double az, double kg) {
         double[] at = {px, py, pz};
         if (!(kg > 0) || !toFace(cells, at, ax, ay, az, ball(kg) + .1)) return null;
@@ -177,6 +177,10 @@ public final class Opening {
         if (struck.form() == Form.FIRM) return null;
         double[] cut = new double[Cut.values().length];
         for (Cut m : Cut.values()) cut[m.ordinal()] = m.depth(kg, Cut.ON_FACE);
+        // from the face itself: the point has been brought a part of a step into the block
+        if (Math.abs(ax) > .5) at[0] = ax > 0 ? x : x + 1;
+        if (Math.abs(ay) > .5) at[1] = ay > 0 ? y : y + 1;
+        if (Math.abs(az) > .5) at[2] = az > 0 ? z : z + 1;
         int[] end = new int[3];
         double share = through(cells, at[0], at[1], at[2], ax, ay, az, 1, cut, Math.max(cut[Cut.EARTH.ordinal()] + 1, LONGEST), 0, end);
         return share > 0 ? new Plate(struck, (int) Math.round((end[0] - x) * ax + (end[1] - y) * ay + (end[2] - z) * az), share) : new Plate(struck, 0, 0);

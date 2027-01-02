@@ -44,7 +44,7 @@ class BordersTest {
         // a part's own
         found.removeIf(line -> line.contains(": ua.zentix." + line.substring(0, line.indexOf('/')) + "."));
         assertEquals(Set.of("blast/run/Matter.java: ua.zentix.destruction.game.Materials", "blast/run/Sections.java: ua.zentix.destruction.game.Materials",
-                "incoming/nuclear/world/Blast.java: ua.zentix.destruction.game.Materials", "incoming/warhead/Warheads.java: ua.zentix.destruction.game.Materials",
+                "incoming/nuclear/world/Blast.java: ua.zentix.destruction.game.Materials",
                 "explosions/PointBlank.java: ua.zentix.blast.run.Takeover", "explosions/WorldExplosions.java: ua.zentix.blast.run.Takeover",
                 "explosions/mixin/BigCannonsMixin.java: ua.zentix.blast.run.Takeover"), found, "insides");
     }

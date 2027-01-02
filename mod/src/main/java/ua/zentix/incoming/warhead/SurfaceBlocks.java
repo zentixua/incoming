@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
-import ua.zentix.destruction.game.Materials;
+import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cut;
 
 /** Geometry shared by the air wave and excavation; no road/building classification. */
@@ -18,6 +18,6 @@ public final class SurfaceBlocks {
 
     /** Loose earth is sampled as grains; cohesive rock/concrete must retain a sub-block remainder. */
     public static boolean cohesive(BlockState s) {
-        return Materials.of(s).cut() != Cut.EARTH;
+        return Destruction.stuff(s).cut() != Cut.EARTH;
     }
 }
