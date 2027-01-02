@@ -174,7 +174,10 @@ public final class Break {
                 if (a < 0 && b < 0) continue;
                 double l = Math.abs(a) + Math.abs(b) - 1;
                 if (a > 0 && b > 0) {
-                    held += 16 / (l * l);
+                    // an arch needs abutments that do not give: between floors of wood the wall is no arch, and bends as what is mortared does, held down by half its height
+                    boolean gives = arches && (wood(cells, x, y, z, axis * 2, a, way, layers) || wood(cells, x, y, z, axis * 2 + 1, b, way, layers));
+                    held += (gives ? 16 * .1 : 16) / (l * l);
+                    if (gives && axis == 1) stays += 2 * mass * 9.81 * thick / l;
                     double u = (a - .5) / l;
                     middle *= 4 * u * (1 - u);
                 } else {
@@ -249,6 +252,14 @@ public final class Break {
             }
         }
         return 0;
+    }
+
+    /** Whether what holds the plate so far along {@code d} is wood alone. */
+    private static boolean wood(Cells cells, int x, int y, int z, int d, int k, int way, int layers) {
+        int cx = x + DX[d] * k, cy = y + DY[d] * k, cz = z + DZ[d] * k, nx = DX[way], ny = DY[way], nz = DZ[way];
+        Stuff c = cells.at(cx, cy, cz), p = cells.at(cx - nx, cy - ny, cz - nz), q = cells.at(cx + nx * layers, cy + ny * layers, cz + nz * layers);
+        if (c.form() == Form.FIRM || c.natural() || !p.plate() && !q.plate()) return false;
+        return (!p.plate() || p.cut() == Cut.POOR) && (!q.plate() || q.cut() == Cut.POOR);
     }
 
     /**
