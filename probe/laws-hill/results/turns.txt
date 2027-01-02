@@ -1,5 +1,0 @@
-slope 1:4    wood   inside       4 kg: 296 lost, turned or mirrored at most 1 other blocks, moved or lifted 0
-slope 1:2    wood   inside       4 kg: 296 lost, turned or mirrored at most 1 other blocks, moved or lifted 0
-stilts       wood   inside       4 kg: 367 lost, turned or mirrored at most 1 other blocks, moved or lifted 0
-turned and mirrored: 0 of 616 out of the mark; moved and lifted: 0 of 88 differ
-turned and mirrored: 0 of 616 out of the mark; moved and lifted: 0 of 88 differ

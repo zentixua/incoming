@@ -1,5 +1,1 @@
 one block of land: 960 of 960 within what 5 % of charge does, and two blocks or 1 %
-
-real	9m6.271s
-user	34m16.790s
-sys	0m2.098s

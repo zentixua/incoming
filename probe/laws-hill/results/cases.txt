@@ -1,3 +1,5 @@
+Note: build/src/air/Mesh.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
 OUT  1    Ronan Point: the walls of a corner flat on the 18th of 22 gone | the corner above 0 of 438 = 0.0 % (50.0 to 100) <- | the rest of the house 0 of 17028 = 0.0 % (0.0 to 5)
 ok   2    Hotel San Diego: a corner post and the next, ground floor of six | all 84 of 3810 = 2.2 % (0.0 to 3)
 ok   3    Davenport: 13 of a brick wall's foot gone, six storeys | the wall over it 233 of 273 = 85.3 % (30.0 to 100) | all 353 of 4737 = 7.5 % (2.0 to 50) | the far side 0 of 2166 = 0.0 % (0.0 to 5)
