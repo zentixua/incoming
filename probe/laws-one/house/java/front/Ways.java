@@ -239,7 +239,7 @@ public final class Ways {
             if (v != 0) b[i] = v;
             if (w != 0) c[i] = w;
         }
-        // a wall is more than one row of blocks, and with one block out of it it is still a wall: of three rows beside each other the middle one, across and up
+        // a wall is more than one row of blocks: of three rows beside each other the middle one, across and up, if that is the wider. An opening stays one, however small: what a gap does has its own rule ({@link #crossing})
         a = wideX = even(even(a, 1), sz);
         c = wideZ = even(even(c, 1), sx);
         b = wideY = freer(even(even(b, sx), sz), even(even(b, sz), sx));
@@ -275,7 +275,7 @@ public final class Ways {
         return any;
     }
 
-    /** Of each place and the two beside it along an axis the middle width; beside what stands there is none, and its own counts. */
+    /** Of each place and the two beside it along an axis the middle width, where that is wider than its own; beside what stands there is none, and its own counts. */
     private byte[] even(byte[] w, int step) {
         byte[] to = w.clone();
         for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) for (int i = at(x, floor, z), e = i + roof - floor + 1; i < e; i++) {
@@ -283,7 +283,7 @@ public final class Ways {
             if (v == 0 || u == v || q == v) continue;
             if (u == 0) u = what[i - step] == STANDS ? v : FREE;
             if (q == 0) q = what[i + step] == STANDS ? v : FREE;
-            to[i] = (byte) Math.max(Math.min(u, v), Math.min(Math.max(u, v), q));
+            to[i] = (byte) Math.max(v, Math.min(Math.max(u, v), q));
         }
         return to;
     }
