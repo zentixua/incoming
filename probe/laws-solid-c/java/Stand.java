@@ -225,6 +225,8 @@ final class Stand {
      */
     private void costs() {
         cost = new int[18 * n];
+        boolean[] parted = new boolean[n];
+        for (int i = 0; i < n; i++) parted[i] = !slight[i] && grown(cell[i]) && parted(cell[i]);
         for (int i = 0; i < n; i++) if (!slight[i]) {
             double q = 0;
             int a = cell[i];
@@ -243,10 +245,18 @@ final class Stand {
                 for (int a = cell[i] - dy; grown(a) && grown(a + by); a -= dy) deep++;
             }
             // the sum of what is in the cut, each row by its own stuff: one row of concrete does not make concrete of a brick wall
-            double bears = across(j, deep);
-            if (deep > 1) {
-                for (int a = cell[i] + dy; grown(a - dy) && grown(a - dy + by); a += dy) bears += across(grid[a + by], deep);
-                for (int a = cell[i] - dy; grown(a) && grown(a + by); a -= dy) bears += across(grid[a + by], deep);
+            // and where a floor goes through it, each storey by its own depth: walls that lie on one another bend each for itself
+            double bears = 0;
+            if (deep == 1) bears = across(j, 1);
+            else {
+                int a = cell[i];
+                while (grown(a - dy) && grown(a - dy + by)) a -= dy;
+                double part = 0;
+                for (int k = 0, high = 0; k < deep; k++, a += dy) {
+                    part += across(grid[a + by], deep);
+                    high++;
+                    if (k == deep - 1 || parted[grid[a]] && parted[grid[a + by]]) { bears += part * high / deep; part = 0; high = 0; }
+                }
             }
             cost[18 * i + o] = (int) Math.min(50 * WHOLE, Math.round(WHOLE * Math.sqrt(load[j] / Math.max(.01, bears * deep)) / REACH));
         }
@@ -275,6 +285,14 @@ final class Stand {
         Stuff s = stuff[i];
         return s.hold().pull() * (s.natural() ? 1 : s.turn() == 0 ? BRITTLE : deep > 1 && s.thickness() < .1 && s.cut() == Cut.POOR ? NAILS : 1);
     }
+
+    /** A floor goes through the wall here, two blocks wide or more, or it is a ledge: what stands on it is the next storey's wall, and no deeper beam for the one below. */
+    private boolean parted(int c) {
+        for (int k = 0; k < 4; k++) { int b = c + side(k); if (floor(b) && floor(b + side(k))) return true; }
+        return false;
+    }
+    /** A plate that lies, with room over and under it. */
+    private boolean floor(int c) { return c >= dy && c < grid.length - dy && plate(grid[c]) && !plate(grid[c + dy]) && !plate(grid[c - dy]); }
 
     private boolean body(int c) { return grid[c] >= 0 && !loose[grid[c]]; }
 
