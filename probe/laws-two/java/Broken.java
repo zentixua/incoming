@@ -45,6 +45,17 @@ final class Broken {
                 pairs++; if (o > 0) apart++; most = Math.max(most, o); }
             say("what the push took before a second charge at " + at + " s", off == 0, off + " of " + runs + " differ in one house; where it joins two houses into one event " + apart + " of " + pairs + ", at most " + most + " blocks");
         }
+        // a second attacker, on df4c434
+        Town far = new Town().house(0, 0, 8, 7, 4, Stuffs.BRICK, Stuffs.BOARDS).house(40, 0, 48, 7, 4, Stuffs.BRICK, Stuffs.BOARDS);
+        List<Many.At> cut = List.of(new Many.At(40, 1, 3), new Many.At(40, 2, 3));
+        StringBuilder cuts = new StringBuilder(); boolean same = true;
+        for (double[] q : new double[][]{{-20, .05, 0}, {-20, .05, .02}, {-20, .05, 5}, {-20, 0, 0}, {-20, 0, .02}}) { Many.Charge one = c(4, 0, 3, 3, 0), dud = new Many.Charge((int) q[0], 0, 3, q[1], q[2], cut); int i = village(far, one, dud), j = many(far, one, dud); same &= i == j; cuts.append(i).append('/').append(j).append(' '); }
+        say("blocks a charge has cut in a house it does not reach, one that does not burst too", same, cuts + "");
+        Town soil = new Town().box(0, 0, 0, 6, 2, 6, Stuffs.SOIL);
+        say("nothing but land", many(soil, c(3, 3, 3, 5, 0)) == 0 && village(soil, c(3, 3, 3, 5, 0)) == 0, "nothing lost");
+        Town rock = new Town().box(0, 0, 0, 2, 2, 2, Stuffs.ROCK).set(1, 3, 1, Stuffs.BOARDS);
+        Many shut = new Many(rock, Blown.stand(rock, Trial.blocks(rock)), List.of(c(1, 1, 1, 1, 0)), 1).work();
+        say("heat of a charge shut in rock", Math.abs(shut.given - shut.paid - shut.after) < 1e-5 * shut.given, String.format("%.1f J of %.0f missing", shut.given - shut.paid - shut.after, shut.given));
         boolean no = false; try { many(v, c(3, 0, 4, 1, Double.NaN)); } catch (IllegalArgumentException q) { no = true; } say("a charge at no moment", no, "refused");
     }
 }

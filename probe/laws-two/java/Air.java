@@ -118,7 +118,7 @@ public final class Air {
     double can(int i) { return i < 0 ? Double.MAX_VALUE : .5 * (e[i] + E0); }
     void pays(int i, double joules) { if (i < 0) outEnergy -= joules; else e[i] -= (float) joules; }
     public void give(int i, double joules, double kg) { give(i, joules, kg, fuels.isEmpty() ? fuel() : fuels.getFirst()); }
-    void give(int i, double joules, double kg, Fuel f) { if (i < 0) { outEnergy += joules; f.out += kg; f.gave += kg; return; } e[i] += (float) joules; mass[i] += (float) kg; f.at[i] += (float) kg; f.gave += kg; }
+    void give(int i, double joules, double kg, Fuel f) { if (i < 0) { outEnergy += joules; f.out += kg; f.gave += kg; return; } e[i] += (float) joules; mass[i] += (float) kg; f.at[i] += (float) kg; f.gave += kg; if (air[i] == 0) f.out += kg; }
     /** The gas of the charges of one moment, that burns on together, until it is {@link #burnt}. */
     Fuel fuel() { Fuel f = new Fuel(); f.at = f(); fuels.add(f); return f; }
     void burnt(Fuel f) { fuels.remove(f); }
@@ -143,7 +143,7 @@ public final class Air {
     }
     public double over(int i) { return i < 0 ? 0 : G1 * e[i]; }
     /** What the air has over the open air's, with its motion and what has gone out, J. */
-    double energy() { double s = outEnergy; for (float[] v : gone) for (float o : v) s += o; for (int i = 0; i < all; i++) s += air[i] * e[i] + motion[i]; return s; }
+    double energy() { double s = outEnergy; for (float[] v : gone) for (float o : v) s += o; for (int i = 0; i < all; i++) s += e[i] + motion[i]; return s; }
 
     /** Goes on by dt, in as many steps as sound and wind ask for. */
     public void on(double dt) {

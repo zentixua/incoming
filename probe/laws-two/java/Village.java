@@ -34,10 +34,13 @@ final class Village {
     static List<Event> events(List<int[]> blocks, Collection<Many.Charge> charges, double link) {
         List<List<int[]>> b = buildings(blocks);
         Many.Charge[] c = Many.sorted(charges);
+        Map<Long, Integer> of = new HashMap<>();
+        if (Arrays.stream(c).anyMatch(q -> !q.cut().isEmpty())) for (int i = 0; i < b.size(); i++) for (int[] p : b.get(i)) of.put(Town.key(p[0], p[1], p[2]), i);
         int[] up = IntStream.range(0, b.size()).toArray();
         int[][] box = b.stream().map(Village::box).toArray(int[][]::new);
         List<Integer> to = new ArrayList<>();
         for (Many.Charge q : c) {
+            if (q.kg() <= 0) { to.add(-1); continue; }
             double reach = link * Math.cbrt(q.kg()), best = Double.MAX_VALUE;
             double[] d = new double[b.size()];
             // as the plain law has it, from the building's box: who is in a hall is no way off it, whatever stands beside
@@ -50,7 +53,12 @@ final class Village {
         for (int i = 0; i < b.size(); i++) { Event v = e.computeIfAbsent(root(up, i), k -> new Event(new ArrayList<>(), new HashSet<>(), new ArrayList<>(), new int[]{Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE})); v.blocks.addAll(b.get(i)); for (int k = 0; k < 6; k++) v.box[k] = k < 3 ? Math.min(v.box[k], box[i][k]) : Math.max(v.box[k], box[i][k]); }
         for (int j = 0; j < c.length; j++) if (to.get(j) >= 0) e.get(root(up, to.get(j))).gas.add(c[j]);
         // where its front alone breaks no pane any more a charge is none
-        for (Many.Charge q : c) { double d = OneFront.reach(q.kg(), true); for (Event v : e.values()) if (v.gas.contains(q) || away(q, v.box) < d) v.all.add(q); }
+        for (Many.Charge q : c) {
+            double d = q.kg() > 0 ? OneFront.reach(q.kg(), true) : 0;
+            Set<Integer> cut = new HashSet<>();
+            for (Many.At p : q.cut()) { Integer i = of.get(Town.key(p.x(), p.y(), p.z())); if (i != null) cut.add(root(up, i)); }
+            for (var v : e.entrySet()) if (v.getValue().gas.contains(q) || away(q, v.getValue().box) < d || cut.contains(v.getKey())) v.getValue().all.add(q);
+        }
         return new ArrayList<>(e.values());
     }
     private static int root(int[] up, int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }

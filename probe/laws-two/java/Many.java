@@ -28,10 +28,12 @@ final class Many {
     static double AFTER = Blown.AFTER;
     /** In a charge's own size, m / kg^(1/3): past that from the building its gas is not worked. */
     final double far;
+    /** For the trial: bare ground that another charge joins is worked again from its beginning. */
+    static boolean ANEW;
+    /** For the trial: the box is that of all charges from the first on. */
+    static boolean BIG;
     /** A change of the law offered apart, for it moves the single charge too: a wall that what holds it has stopped begins anew under the next push. */
     static boolean FORGETS = Boolean.getBoolean("forgets");
-    /** For the trial: bare ground of several is worked to the end of each ball. */
-    static boolean CLIP = !Boolean.getBoolean("whole");
     /** For the trial: bare ground as the sum of each charge alone. */
     static boolean SUM = Boolean.getBoolean("sum");
 
@@ -150,7 +152,8 @@ final class Many {
     static Charge[] sorted(Collection<Charge> l) {
         List<Charge> q = new ArrayList<>(l), r = new ArrayList<>();
         for (Charge c : q) if (!Double.isFinite(c.kg) || !(Math.abs(c.at) <= 1e9)) throw new IllegalArgumentException("no such charge: " + c);
-        q.removeIf(c -> c.kg <= 0);
+        // what bursts not may have cut something on its way
+        q.removeIf(c -> c.kg <= 0 && c.cut.isEmpty());
         q.sort(Comparator.comparingDouble(Charge::at).thenComparingInt(Charge::y).thenComparingInt(Charge::x).thenComparingInt(Charge::z).thenComparingDouble(Charge::kg));
         for (Charge c : q) { Charge p = r.isEmpty() ? null : r.getLast(); if (p != null && p.at == c.at && p.x == c.x && p.y == c.y && p.z == c.z) { List<At> cut = new ArrayList<>(p.cut); cut.addAll(c.cut); r.set(r.size() - 1, new Charge(c.x, c.y, c.z, p.kg + c.kg, c.at, cut)); } else r.add(c); }
         return r.toArray(new Charge[0]);
@@ -172,7 +175,7 @@ final class Many {
     }
     static double arrives(OneFront.Wave w, double r) { double s = 0; for (double x = .05; x < r; x += .1) s += .1 / Shock.front(w.peak(x)); return s; }
     /** Whether its gas is worked: past that from the building nothing breaks by it. */
-    private boolean near(Charge c) { return (mine == null || mine.contains(c)) && Math.sqrt(sq(c.x, lo[0], hi[0]) + sq(c.z, lo[1], hi[2]) + sq(c.y, 0, hi[1])) <= far * Math.cbrt(c.kg); }
+    private boolean near(Charge c) { return c.kg > 0 && (mine == null || mine.contains(c)) && Math.sqrt(sq(c.x, lo[0], hi[0]) + sq(c.z, lo[1], hi[2]) + sq(c.y, 0, hi[1])) <= far * Math.cbrt(c.kg); }
     /** The ground of bare ground is the land under the charge, listed or not. */
     private int lift(Charge c) { return lift(world, c); }
     static int lift(Cells world, Charge c) { int low = 0; while (low < c.y && world.at(c.x, low, c.z).natural()) low++; return low; }
@@ -185,7 +188,7 @@ final class Many {
     /** The gas of these is to be worked too from now on: the box grows by what they need, with all that goes on in it, and bare ground is that of all. */
     private void joins(List<Charge> g) {
         int[] b = box == null ? null : box.clone();
-        for (Charge c : g) {
+        for (Charge c : BIG ? List.of(of) : g) {
             int edge = 3 + (int) Math.ceil(Blown.EDGE * Math.cbrt(c.kg));
             int[] q = {Math.min(lo[0], c.x - 1) - edge, -1, Math.min(lo[1], c.z - 1) - edge, Math.max(hi[0], c.x + 1) + edge + 1, Math.max(hi[1], c.y + 1) + edge + 1, Math.max(hi[2], c.z + 1) + edge + 1};
             if (b == null) b = q; else for (int k = 0; k < 6; k++) b[k] = k < 3 ? Math.min(b[k], q[k]) : Math.max(b[k], q[k]);
@@ -247,134 +250,90 @@ final class Many {
         public void on(double since, double h) { if (step < 0) return; mine += h; while (due <= mine + 1e-9) { step++; due += Blown.step(due, fine); } free = of.at(step); }
     }
 
-    /** Several: worked beside the building's air, at the same moments and in the same steps, as far as each alone is asked. */
+    /** Several: worked beside the building's air, at the same moments, in the same steps and in the same box. Whoever comes to them joins what goes on. */
     private final class Open implements Bare {
-        private final int[] b = {Integer.MAX_VALUE, 0, Integer.MAX_VALUE, Integer.MIN_VALUE, 0, Integer.MIN_VALUE};
         private final List<Charge> all;
-        private final int[] lifts, open = new int[6 * n];
-        private final double[] fades = new double[6 * n], tardy = new double[6 * n], share = new double[6 * n];
-        private Air r;
+        private final int[] lifts, open = new int[6 * n], of, places;
+        private final int low;
+        private final double[] share = new double[6 * n], sum = new double[6 * n], near = new double[6 * n];
         private final List<double[]> gone = new ArrayList<>();
-        private final List<Charge> went = new ArrayList<>();
         private final List<Fuel> fuels = new ArrayList<>();
+        private Air r;
         private double till;
-        /** Blocks of air beside the faces; what was at those that stand for places farther off, by moments. */
-        private final int[] places, far;
-        private final Map<Integer, Integer> row = new HashMap<>();
-        private final List<double[]> was = new ArrayList<>();
-        Open(List<Charge> l) {
+        /** {@code old}: what goes on already and is gone on with; null: from nothing. */
+        Open(List<Charge> l, Open old) {
             all = l;
-            lifts = new int[l.size()];
-            int[] wide = new int[l.size()];
-            for (int i = 0; i < l.size(); i++) {
-                Charge c = l.get(i);
-                int w = wide[i] = (int) Math.ceil(Blown.REACH * Math.cbrt(c.kg)) + 1, g = lifts[i] = lift(c);
-                int[] q = {c.x - w, g, c.z - w, c.x + w, c.y + w, c.z + w};
-                for (int k = 0; k < 6; k++) b[k] = k < 3 ? Math.min(b[k], q[k]) : Math.max(b[k], q[k]);
+            lifts = l.stream().mapToInt(Many.this::lift).toArray();
+            low = Arrays.stream(lifts).min().orElse(0);
+            of = box;
+            boolean flat = Arrays.stream(lifts).allMatch(v -> v == low);
+            if (old != null && Arrays.equals(old.of, of)) r = old.r;
+            else r = air(flat ? (x, y, z) -> y < low : this::ground, of);
+            if (old != null) {
+                if (r != old.r) r.takes(old.r);
+                gone.addAll(old.gone); fuels.addAll(old.fuels); till = old.till;
+                System.arraycopy(old.sum, 0, sum, 0, sum.length); System.arraycopy(old.near, 0, near, 0, near.length); System.arraycopy(old.share, 0, share, 0, share.length);
             }
-            b[1] = Arrays.stream(lifts).min().orElse(0);
-            // no farther than the building's own air is worked: what goes on past that comes to no face of it
-            if (CLIP) { b[0] = Math.max(b[0], box[0]); b[2] = Math.max(b[2], box[2]); b[3] = Math.min(b[3], box[3] - 1); b[4] = Math.min(b[4], box[4] - 1); b[5] = Math.min(b[5], box[5] - 1); }
-            begins();
-            Set<Integer> late = new TreeSet<>();
-            for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) {
-                int o = 6 * i + k, x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2];
-                open[o] = y < b[1] ? -1 : r.at(x, y, z);
-                if (open[o] >= 0 || y < b[1]) continue;
-                // drawn in to the charge in whose sizes it is nearest
-                double best = 0;
-                int at = 0;
-                for (int j = 0; j < all.size(); j++) { Charge c = all.get(j); double w = (wide[j] - 1.) / Math.max(Math.max(Math.abs(x - c.x), Math.abs(z - c.z)), Math.abs(y - c.y)); if (w > best) { best = w; at = j; } }
-                Charge c = all.get(at);
-                double d = Math.sqrt(sq(x - c.x, 0, 0) + sq(y - c.y, 0, 0) + sq(z - c.z, 0, 0));
-                open[o] = r.at(c.x + (int) Math.rint((x - c.x) * best), c.y + (int) Math.rint((y - c.y) * best), c.z + (int) Math.rint((z - c.z) * best));
-                fades[o] = best; tardy[o] = d * (1 - best) / Air.SOUND;
-                late.add(open[o]);
-            }
-            far = late.stream().mapToInt(q -> q).toArray();
-            for (int i = 0; i < far.length; i++) row.put(far[i], i);
+            for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) { int y = s.y[i] + D[k][1]; open[6 * i + k] = y < low ? -1 : r.at(s.x[i] + D[k][0], y, s.z[i] + D[k][2]); }
             places = Arrays.stream(open).filter(q -> q >= 0).distinct().toArray();
-            for (int o = 0; o < open.length; o++) if (fades[o] > 0) open[o] = row.get(open[o]);
         }
+        /** Whether others can join it: on one level ground; else the ground itself is another and all begins again. */
+        boolean takes(List<Charge> l) { return r != null && !ANEW && l.stream().allMatch(c -> lift(c) == low) && Arrays.stream(lifts).allMatch(v -> v == low); }
         /** The ground at a place is that of the nearest charge, the lower of two as near. */
         private boolean ground(int x, int y, int z) {
-            if (y < b[1]) return true;
+            if (y < low) return true;
             long best = Long.MAX_VALUE; int g = 0;
             for (int i = 0; i < lifts.length; i++) { Charge c = all.get(i); long d = (long) (x - c.x) * (x - c.x) + (long) (z - c.z) * (z - c.z); if (d < best || d == best && lifts[i] < g) { best = d; g = lifts[i]; } }
             return y < g;
         }
-        private void begins() {
-            boolean flat = Arrays.stream(lifts).allMatch(v -> v == b[1]);
-            Gas.Land l = flat ? (x, y, z) -> y < b[1] : this::ground;
-            r = air(l, new int[]{b[0], b[1] - 1, b[2], b[3] + 1, b[4] + 1, b[5] + 1});
-        }
-        public double over(int o) { return open[o] < 0 || done && fades[o] == 0 || share[o] == 0 ? 0 : share[o] * (fades[o] == 0 ? (float) r.over(open[o]) : fades[o] * then(now - tardy[o], open[o])); }
-        private double then(double t, int of) {
-            int lo = 0, hi = was.size() - 1;
-            if (hi < 0 || t < was.getFirst()[far.length] || t > was.get(hi)[far.length]) return 0;
-            while (hi - lo > 1) { int m = lo + hi >> 1; if (was.get(m)[far.length] <= t) lo = m; else hi = m; }
-            double[] a = was.get(lo), c = was.get(hi);
-            double u = c[far.length] <= a[far.length] ? 0 : (t - a[far.length]) / (c[far.length] - a[far.length]);
-            return a[of] * (1 - u) + c[of] * u;
-        }
-        private void keeps(double t) { if (far.length == 0) return; double[] v = new double[far.length + 1]; for (int i = 0; i < far.length; i++) v[i] = r.over(far[i]); v[far.length] = t; was.add(v); }
+        public double over(int o) { return r == null || open[o] < 0 || share[o] == 0 ? 0 : share[o] * (float) r.over(open[o]); }
         public void off(List<Charge> of) {
             List<Charge> l = of.stream().filter(all::contains).toList();
-            if (l.isEmpty()) return;
+            if (l.isEmpty() || r == null) return;
             Air.Fuel f = r.fuel();
             double kg = 0;
             for (Charge c : l) {
-                double w = (int) Math.ceil(Blown.REACH * Math.cbrt(c.kg)) + 1;
+                double w = Math.min(Blown.NEAR * Math.cbrt(c.kg), Math.sqrt(Math.pow(Math.max(Math.abs(c.x - lo[0]), Math.abs(c.x - hi[0])), 2) + Math.pow(Math.max(Math.abs(c.z - lo[1]), Math.abs(c.z - hi[2])), 2) + Math.pow(Math.max(c.y, Math.abs(hi[1] - c.y)), 2)) + 1);
                 OneFront.Wave v = OneFront.Wave.tnt(c.kg);
-                till = Math.max(gone.isEmpty() ? 0 : till, now + arrives(v, w) + Math.E * v.impulse(w) / v.peak(w));
+                till = Math.max(till, now + arrives(v, w) + Math.E * v.impulse(w) / v.peak(w));
                 r.give(r.at(c.x, c.y, c.z), c.kg * HEAT, c.kg, f);
                 gone.add(new double[]{c.x + .5, c.y + .5, c.z + .5, c.kg});
-                went.add(c);
                 kg += c.kg;
-                off++;
             }
             fuels.add(new Fuel(f, kg, now + BURNS));
             r.from(gone.toArray(new double[0][]));
             // the share of what each front brought there, by what each has to do with the gas there
-            double[] w = new double[6 * n];
-            Arrays.fill(share, 0);
-            for (Charge c : went) { double[] p = parts.get(c); for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) { int o = 6 * i + k; double v = c.kg / Math.max(.5, Math.sqrt(sq(s.x[i] + D[k][0] - c.x, 0, 0) + sq(s.y[i] + D[k][1] - c.y, 0, 0) + sq(s.z[i] + D[k][2] - c.z, 0, 0))); share[o] += v * p[o]; w[o] += v; } }
-            for (int o = 0; o < w.length; o++) share[o] /= w[o];
-            keeps(now);
+            for (Charge c : l) { double[] p = parts.get(c); for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) { int o = 6 * i + k; double v = c.kg / Math.max(.5, Math.sqrt(sq(s.x[i] + D[k][0] - c.x, 0, 0) + sq(s.y[i] + D[k][1] - c.y, 0, 0) + sq(s.z[i] + D[k][2] - c.z, 0, 0))); sum[o] += v * p[o]; near[o] += v; } }
+            for (int o = 0; o < share.length; o++) share[o] = sum[o] / near[o];
         }
         public void on(double since, double h) {
-            if (done || gone.isEmpty()) return;
+            if (r == null || gone.isEmpty()) return;
             burn(r, fuels, h);
             r.tau = Blown.SWING * Blown.step(since, 1);
             r.on(h);
-            keeps(now + h);
             if (now + h < till) return;
             double most = 0;
             for (int p : places) most = Math.max(most, Math.abs(r.over(p)));
-            if (most <= CALM || since + h >= 1) rests();
+            if (most <= CALM || since + h >= 1) r = null;
         }
-        private boolean done;
-        private int off;
-        private void rests() { gone.clear(); went.clear(); fuels.clear(); if (off == all.size()) { done = true; r = null; } else begins(); }
-        public List<Charge> of() { return done ? List.of() : all; }
+        public List<Charge> of() { return r == null ? List.of() : all; }
     }
 
-    /** Bare ground is worked together for those nearer to each other than so many of both their sizes: as far as each is asked at all. At 2 a charge between two houses took a tenth more or less of them. */
+    /** Bare ground is worked for each alone, which is kept ({@link Blown.Bare}), unless two are nearer to each other than so many of both their sizes: as far as each is asked at all. Then for all of them together. At 2 a charge between two houses took a tenth more or less of them. */
     static double MEET = Double.parseDouble(System.getProperty("meet", "5"));
     private Bare bare(List<Charge> l, List<Bare> old) {
-        List<List<Charge>> g = new ArrayList<>();
-        for (Charge c : l) {
-            List<Charge> mine = new ArrayList<>(List.of(c));
-            for (Iterator<List<Charge>> i = g.iterator(); i.hasNext(); ) { List<Charge> o = i.next(); if (!SUM && o.stream().anyMatch(q -> sq(q.x - c.x, 0, 0) + sq(q.y - c.y, 0, 0) + sq(q.z - c.z, 0, 0) <= Math.pow(MEET * (Math.cbrt(c.kg) + Math.cbrt(q.kg)), 2))) { mine.addAll(o); i.remove(); } }
-            g.add(mine);
+        l = l.stream().sorted(Comparator.comparingInt(c -> Arrays.asList(of).indexOf(c))).toList();
+        Open goes = old.stream().filter(p -> p instanceof Open && !p.of().isEmpty()).map(p -> (Open) p).findFirst().orElse(null);
+        boolean meet = goes != null || l.size() == 1 && AFTER != Blown.AFTER;
+        for (int i = 0; i < l.size() && !meet; i++) for (int j = 0; j < i && !meet; j++) { Charge c = l.get(i), q = l.get(j); meet = sq(q.x - c.x, 0, 0) + sq(q.y - c.y, 0, 0) + sq(q.z - c.z, 0, 0) <= Math.pow(MEET * (Math.cbrt(c.kg) + Math.cbrt(q.kg)), 2); }
+        if (meet && !SUM) {
+            if (goes != null && goes.takes(l)) return new Open(l, goes);
+            Bare b = new Open(l, null);
+            again(b, l);
+            return b;
         }
         List<Bare> b = new ArrayList<>();
-        for (List<Charge> q : g) {
-            q.sort(Comparator.comparingInt(c -> Arrays.asList(of).indexOf(c)));
-            Bare as = old.stream().filter(p -> p.of().equals(q)).findFirst().orElse(null);
-            if (as == null) { as = q.size() == 1 && AFTER == Blown.AFTER ? new Kept(q.getFirst()) : new Open(q); again(as, q); }
-            b.add(as);
-        }
+        for (Charge c : l) { Bare as = old.stream().filter(p -> p.of().equals(List.of(c))).findFirst().orElse(null); if (as == null) { as = AFTER == Blown.AFTER ? new Kept(c) : new Open(List.of(c), null); again(as, List.of(c)); } b.add(as); }
         return b.size() == 1 ? b.getFirst() : new Apart(b);
     }
     /** What was worked apart until another charge came between is worked together from its beginning, in the steps that were taken. */
@@ -415,7 +374,8 @@ final class Many {
         if (started && common == null) found();
         cuts(l);
         int had = fronts.size();
-        for (Charge c : l) front(c);
+        resting = false;
+        for (Charge c : l) if (c.kg > 0) front(c);
         List<Charge> g = l.stream().filter(this::near).toList();
         if (!g.isEmpty()) {
             joins(g);
@@ -444,7 +404,7 @@ final class Many {
             for (int i = 0; i < n; i++) if (!s.here[i] || out[i]) { then.lose(s.x[i], s.y[i], s.z[i]); any |= s.here[i]; }
             if (any) { then.settle(); falls(then, stage); }
         }
-        boolean still = stage > 0 && gone.isEmpty();
+        boolean still = resting;
         drop();
         boolean[] is = out.clone();
         land = without(is);
@@ -654,7 +614,7 @@ final class Many {
     }
     /** For trials: ns in bare ground, air, fronts, faces, setting up. */
     static final java.util.concurrent.atomic.LongAdder[] TIME = java.util.stream.Stream.generate(java.util.concurrent.atomic.LongAdder::new).limit(6).toArray(java.util.concurrent.atomic.LongAdder[]::new);
-    private boolean running, over;
+    private boolean running, over, resting;
     /** Fronts worked once for all the events of a village, through the land as all of them have left it; null where this is all there is. */
     interface Common { OneFront front(Charge c); Cells land(); }
     Common common;
@@ -832,6 +792,7 @@ final class Many {
         if (more) s.settle();
         falls(s, stage);
         stage = now;
+        resting = true;
         // for whoever wants to know how near a wall was to its end
         for (int o = 0; o < had.length; o++) if (had[o] * most[o] > kept[o] * kept2[o]) { kept[o] = had[o]; kept2[o] = most[o]; }
         if (next == of.length) { System.arraycopy(kept, 0, had, 0, had.length); System.arraycopy(kept2, 0, most, 0, most.length); return; }
@@ -873,7 +834,13 @@ final class Many {
     }
 
     /** One block that is gone: where, when (s after the first charge), and whether the push took it or it lost its hold. */
-    public static List<Blown.Gone> burst(Cells world, List<int[]> blocks, Collection<Charge> charges) { return sorted(charges).length == 0 || blocks.isEmpty() ? List.of() : new Many(world, Blown.stand(world, once(blocks)), charges, 1).work().answer(); }
+    public static List<Blown.Gone> burst(Cells world, List<int[]> blocks, Collection<Charge> charges) {
+        if (sorted(charges).length == 0 || blocks.isEmpty()) return List.of();
+        Stand s = Blown.stand(world, once(blocks));
+        for (int i = 0; i < s.n; i++) if (!s.ground[i]) return new Many(world, s, charges, 1).work().answer();
+        // nothing but land
+        return List.of();
+    }
 
     /** A block listed twice is one. */
     static Collection<int[]> once(List<int[]> l) { Map<Long, int[]> m = new LinkedHashMap<>(); for (int[] p : l) m.put((p[0] + (1L << 25)) << 38 | (p[2] + (1L << 25)) << 12 | p[1] + 2048L & 0xFFF, p); return m.values(); }
