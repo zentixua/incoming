@@ -11,6 +11,7 @@ import net.minecraft.world.BossEvent;
 import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.Keys;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.client.ui.Countdown;
 import ua.zentix.incoming.client.ui.KeyHints;
@@ -26,6 +27,10 @@ import java.util.UUID;
  * an air raid, a launch that needs a second key. Set anew every tick: a bar nobody sets is gone.
  */
 public final class BossBars {
+    static {
+        LeftWorld.session(BossBars::reset);
+    }
+
     private static final UUID BURST = UUID.fromString("5a0f3f0e-3c3b-4c39-9d5e-2d0a6b7f1c01"), RAID = UUID.fromString("5a0f3f0e-3c3b-4c39-9d5e-2d0a6b7f1c02"),
             KEY = UUID.fromString("5a0f3f0e-3c3b-4c39-9d5e-2d0a6b7f1c03");
     /** A request for the second key lives this long after its last packet; the server repeats it every second. */

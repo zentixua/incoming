@@ -18,9 +18,11 @@ public final class Journal implements AutoCloseable {
         /** To the end of the log; it is sure only after {@link #sure()}. */
         void add(byte[] b) throws IOException;
         void sure() throws IOException;
+        /** That file is of an older version and nobody can read it any more: it goes beside, whole, and is there no longer under its name. */
+        void aside(String file, int version) throws IOException;
     }
 
-    static final int VERSION = 3;
+    static final int VERSION = 8;
     private final Disk disk;
     private final Laws laws;
     public final Engine engine;
@@ -29,6 +31,8 @@ public final class Journal implements AutoCloseable {
     /** Gifts, changes and comings heard since the last tick was over: what the world has said of the tick it was in when it stopped, and need not say again. */
     public int open() { return open; }
     int open;
+    /** The version of a record that had to go aside; 0: none had. */
+    public int older;
     /** Bytes written to the log, and the last record's. */
     public volatile long logged, recorded;
 
@@ -37,6 +41,11 @@ public final class Journal implements AutoCloseable {
         this.laws = laws;
         this.engine = engine;
         byte[] r = read("record");
+        if (r != null) {
+            older = Bytes.from(Bytes.unpacked(r), i -> i.readInt());
+            // what it was in the middle of cannot be known, but the world is not to go without the engine for good because the mod is newer: it begins anew, and land is as it is found
+            if (older < VERSION) try { disk.aside("log", older); disk.aside("record", older); r = null; } catch (IOException e) { throw new UncheckedIOException(e); } else older = 0;
+        }
         if (r != null) Bytes.from(Bytes.unpacked(r), i -> {
             if (i.readInt() != VERSION) throw new IOException("a record of a later version: it stays as it is, and nothing of it runs");
             line = i.readLong();
@@ -155,7 +164,7 @@ public final class Journal implements AutoCloseable {
     }
 
     private void take(Line l) {
-        open = l instanceof Line.Tick ? 0 : l instanceof Line.Give || l instanceof Line.Off || l instanceof Line.Set || l instanceof Line.Present ? open + 1 : open;
+        open = l instanceof Line.Tick ? 0 : l instanceof Line.Give || l instanceof Line.Holds || l instanceof Line.Rule || l instanceof Line.Off || l instanceof Line.Set || l instanceof Line.Present ? open + 1 : open;
         unsaved.hear(l);
         engine.hear(l);
     }

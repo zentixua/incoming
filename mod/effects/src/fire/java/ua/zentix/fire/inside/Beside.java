@@ -30,7 +30,7 @@ import ua.zentix.fire.law.Fire;
  */
 final class Beside {
     /** What a law tells of a cell, in the order it does; the server thread carries it out. */
-    enum Told {CHANGED, BURNS, GONE, FORGOTTEN, OUT}
+    enum Told {CHANGED, BURNS, GONE, FAINT, FORGOTTEN, OUT}
 
     interface Hears {
         void hear(Told what, Cell c);
@@ -100,7 +100,7 @@ final class Beside {
         none();
         // most stand only round what burns, are never read and so have no age by the law
         steps++;
-        shots.keySet().removeIf((long at) -> (steps + (at * 0x9E3779B97F4A7C15L >>> 59)) % 60 == 0);
+        shots.keySet().removeIf(this::due);
         LongOpenHashSet here = new LongOpenHashSet(), not = new LongOpenHashSet();
         chunks.replaceAll((at, was) -> {
             int x = ChunkPos.getX(at), z = ChunkPos.getZ(at);
@@ -108,6 +108,18 @@ final class Beside {
             for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) ready &= there(x + i, z + k, here, not);
             return new Stands(level.getChunkSource().getChunkNow(x, z), ready);
         });
+        // one that has gone is asked about while something burns at its edge, and a question costs a tick: let go of now and then, or a server at war keeps every chunk that ever burnt
+        chunks.long2ObjectEntrySet().removeIf(e -> e.getValue().chunk == null && due(e.getLongKey()));
+    }
+
+    /** Once in 60 steps, each at a step of its own. */
+    private boolean due(long at) {
+        return (steps + (at * 0x9E3779B97F4A7C15L >>> 59)) % 60 == 0;
+    }
+
+    /** For tests. */
+    boolean knows(ChunkPos at) {
+        return chunks.containsKey(at.toLong());
     }
 
     private boolean there(int x, int z, LongOpenHashSet here, LongOpenHashSet not) {

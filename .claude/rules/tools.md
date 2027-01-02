@@ -48,12 +48,12 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `ball_gap.sh`: what a nuclear ball's light costs while the burst goes on, off and on in whole bursts, every frame in pieces without a gap (`FrameChain`), card and processor. No map needed.
 - `renderdoc.sh`: a frame of the running client captured and read as numbers (when: skill `deep-debug`).
 - `soak.py run`: does a dedicated server slow down or fill up over an evening of play? Hours of dense strikes with real clients, a row of heap, threads,
-  tickets, entities, ticks, saved data and the size of every queue of ours after each round (`table`); in the background, needs about 11 GB of memory and no card.
+  tickets, entities, ticks, saved data and the size of every queue of ours after each round (`table`); `--town`: with a raid, fires, falls and a burst at a dense city in each round; in the background, needs about 11 GB of memory and no card.
   Its server's log also says what each autosave spent its time on (`AUTOSAVE`).
 - `portal.py`: how long a player through a portal into new ground stops the server, alone and during a raid. Run on changes to what loads chunks. 5 GB, no card.
 - `server_bench.py run [scene]`: what each system costs a dedicated server in a raid, a fall, a fire, a nuclear burst, and after them, and under swarms of 1 to 2550 drones (`swarm`, `swarm-hills`): ms a tick, cores, memory, bytes to a player; `--crowd 40`: bots of a team in one place; `table <before> <after>` sets two
   builds side by side, `cost <file.jfr>` tells the same of any server's recording, a real game's too (`ServerCost.java` reads it). A small part of a tick rests on few samples: their number is told. Run alone on the machine; no card, 5 GB.
-- `laws_take.sh <commit>`: a new state of the engine's laws into `mod/laws`, and what moved by it (`laws.md`); `mod/laws/trials.sh`: every line of the engine's mark. `laws_cut.sh`, `laws_without.sh`: the engine in a real server over cuts of the power, and over a world played without it (`laws-world.md`).
+- `laws_take.sh <commit>`: a new state of the engine's laws into `mod/laws`, and what moved by it (`laws.md`); `mod/laws/trials.sh`: every line of the engine's mark. `laws_cut.sh`, `laws_without.sh`: the engine in a real server over cuts of the power, and over a world played without it; `laws_lived.py`: hours of a server with players, ends at any moment and three dimensions, what is lost, twice, stuck or grows (`laws-world.md`).
 - `line.py`: what the server sends each player around a nuclear burst in a dense city or a raid on it, near, far and on slow lines with their round trip (`slow_line.py`, a tunnel): bytes, packets, the queue, how long a
   game packet waits, who is thrown out. Run on changes to what goes to players in bulk (`ChunkDelivery`, `VoxyLods`, `AheadChunks`). Needs root for the tunnel, 3 GB a client and 5 GB for the server, no card; short of memory the kernel ends a game, which is no throwing out. `--far-picture`: when each house fell in the far picture of a player who left, died, logged out or was never near.
 - `heap.sh`: who holds the memory of a running game, or what it gained between two moments (when: skill `deep-debug`).
@@ -69,7 +69,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `wave_passport/`: a dust wave's motion, crest and light in numbers from its frames and camera (the far roll, the mass near the eye, the light of the crest; what a take is: the header of its `source`), beside those of the reference in `docs/design/wave-passport.md`.
 - `matter_scenes/` (README there): the hard scenes for smoke, dust and haze (house, pit, street, sand, afar, inside,
   night, raid, nuclear haze) played in the sandbox; frame sheets per scene and branch, for the picture only, not cost.
-- `six_scenes.sh`: whole events (TNT in a house, a Shahed on flats, a Grad salvo, a great fall, a house on fire, a burst in a hall, a cave) before and after a change: frames, sound, bytes told to the player by packet.
+- `six_scenes.sh`: whole events (TNT in a house, a Shahed on flats, a Grad salvo, a great fall, a house on fire, a burst in a hall, in flats, at a tower, in a cave) before and after a change: frames, sound, bytes told to the player by packet; `weapons`: every weapon, for pairs of two laws.
 - `dev_client.sh probe` (skill `client-runs`): the speed of one change; `FrameProfile.java` reads what it recorded.
 - `client_bench.sh` (`client_bench.py`, `BenchProfile.java`, `gl_count/`): the whole client by system in ten fixed scenes, from idle to 1 Mt beside a town, on a card or on the processor: time on each thread, garbage, calls of the
   driver, memory, the card by pass; `table <before> <after>` lays runs side by side. A new package of ours gets its system in `BenchProfile.SYSTEMS`, or it is counted as "other of ours".
@@ -84,16 +84,17 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   archive media (`EXTERNAL`, cache `tools/.sound-cache`) and `synth_mod_sounds.py`, the nuclear flash and wave by `nuke_scene.py`, the ground before it by `nuke_ground.py`; writes `sounds.json` and
   `SOUND-CREDITS.md` (`client-sound-assets.md`). `freesound.py login|fetch`: OAuth2 login kept outside the repository
   (`~/.config/incoming`); downloaded originals need no login. `audition_sounds.py`: offline near/far, small-speaker and
-  overlap check, read-only (`docs/sound-audition.md`).
+  overlap check, read-only (`docs/sound-audition.md`). `tools/sound_judge/judge.py`: does a passing wave read as one blow to a person, or as an engine, a tone, a swell
+  (networks taught by listeners, loudness standards; what it needs and liked recordings measured by it: `yardstick.md` there).
 - Generators (never edit their output by hand): `gen_textures.py` (fixed seed; each group has its own random
   generator, a new group goes at the end so existing files do not change), `gen_particles.py`, `gen_models.py`
   (`client-models.md`), `gen_ui.py` (sprites of the interface), `bake_fx/` (flipbooks of fire and smoke: `client-fx.md`; `eddies.py`: the eddies of a rising cloud), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway),
   `bake_flash_arm.py` (motion capture of the arm at a nuclear flash: `nuclear-client.md`). After any that wrote pictures: `squeeze_png.py` (the same pixels, a sixth smaller).
 - Rigs (`rigs.md`): `laptop_job.sh`, `power_mode.sh`, `gpu_lease.sh`, `nested_kwin.sh`, `soft_gl.sh`, `rig_procs.sh`, `free_port.py`,
-  `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks, none hanging; the verdicts: `test_mp_house.sh`; `burst <s>`: one comes back so many seconds after a nuclear burst, and there must be its ball or its cloud at every moment, which wants a card; the rest works in the cloud), `stray_clients.sh`,
+  `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks, none hanging; the verdicts: `test_mp_house.sh`; `burst <s>`: one comes back so many seconds after a nuclear burst, and there must be its ball or its cloud at every moment, which wants a card; the rest works in the cloud; `depot`: a hundred TNT beside one player, heard and seen by the other 1000 to 5000 blocks off, judged by `mp_depot.py`), `stray_clients.sh`,
   `headless_mods.py`, `x11_record.py`, `clip_check.py`. Clients (`client-scenario.md`): `dev_client.sh`, `sandbox.sh`, `rented_box.sh`,
   `client_scenario.sh`, `prod_client.py`.
-- A library's scene without Incoming: `lab_film.sh`, `parts_shots.sh` (skill `sandbox`).
+- A library's scene without Incoming: `lab_film.sh`, `parts_shots.sh` (skill `sandbox`); `craft_films.sh`: a struck hull by the new law and by today's.
 - Parts other scripts call: `llvmpipe.py` (the context, includes, textures and targets of every `*_gl.py`; without libEGL, as in the cloud, `xvfb-run -a` before them), `hotswap.sh` (the clients), `renderdoc_ask.py` and `renderdoc_run.py` (`renderdoc.sh`), `portablemc_run.py` (`clean_install.py`), `rig_config.py`.
 - Release: `release_checks.py`, `prepare_publish.py` (the workflows), `clean_install.py`, `old_world.py` (skill `release`).
 - `trailer/`: `trailer.md`. `media/README.md`: clip delivery.

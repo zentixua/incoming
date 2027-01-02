@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.matter;
 
 import ua.zentix.base.api.SiteAir;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.matter.Matter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -54,6 +55,10 @@ import java.util.Map;
  * only we know of it: its fireball's light, the detonation's clock. Render thread.
  */
 public final class MatterGame {
+    static {
+        LeftWorld.session(MatterGame::reset);
+    }
+
     private MatterGame() {}
 
     private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
@@ -74,24 +79,6 @@ public final class MatterGame {
             });
             return all;
         }, game);
-    }
-
-    /**
-     * Effects were OFF as the game loaded, so nothing of the smoke was made, and now they are on: its programs are made behind the game's own loading screen, as at a start. In the world's ticks a driver that
-     * holds the thread for each of them would stop the picture for seconds.
-     */
-    private static void behindScreen() {
-        Minecraft mc = Minecraft.getInstance();
-        var all = MATTER.loaded();
-        // a driver that knows them is done at once, and the screen would stand for its own fading alone
-        java.util.concurrent.CompletableFuture.delayedExecutor(300, java.util.concurrent.TimeUnit.MILLISECONDS, mc).execute(() -> {
-            if (all.isDone() || mc.getOverlay() != null) return;
-            LOG.info("Effects are on: the smoke's programs are made behind the loading screen");
-            mc.setOverlay(new net.minecraft.client.gui.screens.LoadingOverlay(mc, new net.minecraft.server.packs.resources.ReloadInstance() {
-                @Override public java.util.concurrent.CompletableFuture<?> done() { return all; }
-                @Override public float getActualProgress() { return all.isDone() ? 1 : 0; }
-            }, failed -> {}, true));
-        });
     }
 
     /** The libraries' parts put their matter into this engine, never into a second one. */
@@ -339,7 +326,7 @@ public final class MatterGame {
     /** What the detonation at the end of a flight will give at once ({@link #nuclear}). */
     private static List<Matter.Event> coming(ClientLevel level, Detonation d) {
         Ground earth = OurLand.surface(level, (int) Math.floor(d.burst().x), (int) Math.floor(d.burst().z));
-        return new Detonated(d, earth == Ground.WATER, earth, Detonated.cap(d)).coming((s, at, ground, seed, kept) -> MATTER.plan(s, at, ground, seed));
+        return new Detonated(d, earth == Ground.WATER, earth, Detonated.cap(d)).coming(MATTER::plan);
     }
 
     /** The same by the flight that ends in it. */
@@ -356,7 +343,7 @@ public final class MatterGame {
         MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); CLOUDS.values().removeIf(e -> !e.live()); HAZE.removeIf(h -> { if (ua.zentix.fire.Fires.outSince(level, h.lit)) h.event.stop(); return !h.event.live(); }); BROKEN.removeIf(e -> !e.live());
         // OFF keeps the clouds of detonations and nothing of their waves and fires
         boolean was = off; off = !OURS.on(); if (off != was) { forget(); ClientNuclear.toMatter(); }
-        if (was && !off) { ua.zentix.incoming.client.fx.layer.FxLayer.rehearseAnew(); behindScreen(); }
+        if (was && !off) ua.zentix.incoming.client.fx.layer.FxLayer.rehearseAnew();
     }
 
     /** Checks: matter is there and every step of it is taken, however slow: the sandbox moves the game by frames. */

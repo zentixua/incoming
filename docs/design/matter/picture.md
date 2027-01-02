@@ -253,7 +253,7 @@ Moving solids add 23 KB a brick (7, 10, 15 MB), made with the engine. Fixed: wav
 a solution what light meets in each cell (`look.csh`), 139 KB the picture's nodes, most of them of two solutions, 8 KB what passes between levels.
 
 The setting's count is the most. Before an engine is made the driver is asked how much of the card is free (NVIDIA and AMD tell), and it takes as many bricks as fit beside 300 MB
-kept for the game, 256 at least (`MatterMemory`; graphics without 2 GB of their own that say so count as not telling): a card that runs out moves textures to and fro and holds frames, larger cells do not. The log says `bricks of`.
+kept for the game, 256 at least, and from the first front that throws in a session on also beside the 215 MB of its grains (`Matter.meets`; an engine at work is not made anew for it, so they come out of the 300 MB) (`MatterMemory`; graphics without 2 GB of their own that say so count as not telling): a card that runs out moves textures to and fro and holds frames, larger cells do not. The log says `bricks of`.
 
 Nothing is made before the first strike. All of it goes when the air has been clean for 3 minutes (a salvo's rounds share one
 engine), when the player goes to another world or leaves, and when the engine is switched off; the log says `[matter] <why>: N MB freed, 0 bytes held`.
@@ -302,7 +302,7 @@ engine), when the player goes to another world or leaves, and when the engine is
 - **A leap across the world:** the engine's origin stays while matter is in the air. Over 65 thousand blocks from it (`Matter.far`) floats are too coarse, so what was left behind is dropped and
   what is near the eye begins anew at a new origin.
 - **Effects quality OFF** leaves only the sources given by `Matter.keep` (a detonation's cloud), at LOW: the switch, either way, frees the engine and gives what is
-  left anew at its age; other sources and bodies are refused, and without a kept cloud nothing is held.
+  left anew at its age; other sources and bodies are refused, and without a kept cloud, in the air or coming, nothing is held but the programs.
 - **Off.** Without OpenGL 4.3 or on nouveau (`Card`), after a stall of over a second (`MatterCost`, `GpuWatch`) or an error (a shader, no memory) the engine frees all
   and stays off until the game restarts: one log line `[matter] off for this session: <why>` and one chat line (`incoming.matter.*`), which
   the guide's FAQ describes. No older model takes its place. After a stall, which may be another program's, only

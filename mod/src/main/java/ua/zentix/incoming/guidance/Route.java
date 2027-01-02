@@ -550,4 +550,12 @@ public final class Route {
         r.next = Math.min(tag.getInt("next"), pts.size());
         return r;
     }
+
+    /**
+     * Speed the rest of the path is flown at, blocks/tick. Only a dive keeps what it has over cruise till the end: a booster's burnout speed is gone in
+     * seconds, and with the whole route counted at it the time to impact fell by five seconds and rose again.
+     */
+    public static double pace(FlightPhase phase, double cruise, double speed) {
+        return phase == FlightPhase.TERMINAL ? Math.max(cruise, speed) : cruise;
+    }
 }

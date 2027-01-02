@@ -21,7 +21,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   (`Noise.convective`, × C⁻², 0 square to the path where flyovers are certified) in both `Hearing` (server) and
   `Emission` (client), not for the ICBM.
 - The scale stands on what the game itself plays, measured at its output (`Loudness.GAME_*`; vanilla TNT's files stand at −10 LUFS, a zombie at 3 m plays −23); a new sound is
-  compared with those numbers first. Set without them, a near blast played 3 dB under vanilla TNT and a Shahed at 50 m under a cow.
+  compared with those numbers first. Without them a near blast played 3 dB under vanilla TNT, a Shahed at 50 m under a cow.
 - `Loudness.Law.FLIGHT` (engines, airflow): the background as below, `NEAR_LEVEL` 88 dBA at `NEAR_LUFS`, the rest of the way to `CEILING_LEVEL` in the last 1.5 dB
   (`LoudnessTest.nearEnginesStandOverTheGame`). Rocket motors and launches, SAM: `Law.JET`, one slope
   (they lie above that knee: a booster 400 m off played as loud as one beside you).
@@ -83,7 +83,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   an audible fire (`Quarters.plays`).
 - Obstruction rays (`FireRays`: at most 16 a tick, untraced first, one per sector, then oldest; a ray stops at the last
   loaded chunk, `SoundFilters.reach`). A ray per fire per tick cost ~1.4 M block reads a tick at 300 fires. The budget
-  refines obstruction, not audibility: an untraced fire joins at once with its sector's known openness
+  refines obstruction, not audibility: an untraced fire joins at once with its sector's openness
   (`FireRays.known`). Order: `CraterFire.hear`, rays, mix (`FireRays.tick`); refresh every `FireRays.lag` ticks, volume
   approaching by 0.05 a tick (`FireRaysTest`). The fire core has no Minecraft (`SoundFilters.Path`).
 - No 260-tick repeat: fading files leave gaps or overlaps.
@@ -101,8 +101,8 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   so SPR's would make distant hits near. Our direct filter (`Muffled`) replaces SPR's (`SoundFilters.direct`,
   `SoundFiltersTest`); SPR's `AL_AIR_ABSORPTION_FACTOR` resets to 0 (`ownPath`), else highs are
   cut twice; `update_moving_sounds` reapplies both every few ticks, and `SoundFilters.loops` in `ClientTickEvent.Post`
-  restores ours (`SoundFilters.OWN`). Its reflections over our echo are off: `SoundPhysicsRates` puts rate 0
-  into its table for every sound of our namespaces (a list kept in a pack fell behind by 25 of 75). Other sounds stay SPR's: our deafness/pall multiplies its filter
+  restores ours (`SoundFilters.OWN`). Its reflections over our echo are off: `SoundPhysicsRates` sets rate 0
+  for every sound of our namespaces (a pack's own list fell behind by 25 of 75). Other sounds stay SPR's: our deafness/pall multiplies its filter
   (`SoundFilters.Spr`: a source has one direct filter and the pall muffles for minutes), read from `SoundPhysics.directFilter0` by reflection at `PlaySoundSourceEvent` (same task as
   `play()`); other loops keep its start filter (`SPR_AT_START`).
 - Projectile openness (`Occlusion`, `SoundFilters.open` through `level.clip`, which Sable overrides, so no own traversal):
@@ -110,6 +110,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   (`OcclusionTest`). `ThroughLeaves` checks air and empty shape before the leaves tag.
 - Louder than the file: a `Loud` sound (`SoundEngineMixin`, `AL_MAX_GAIN`) plays up to `Loudness.LIFT`, and near its file's loudness it is wide (`AL_SOURCE_RADIUS`): OpenAL
   gives a point source at the side whole to one ear, whose peak then has no room (−1 dBTP already); in both ears it has 3 dB.
+  An engine plays from its real place: its width goes with the distance (`Loud.width(volume, distance)`), never a point, else one ear hears a drone alone for half a minute.
 - A layer or loop lives while it has a channel in `instanceToChannel` (`ClientSounds.playing`, `AmbientLoop.playing`),
   never `isActive`/`isStopped`: zero category volume, F3+T, device changes and exhaustion drop channels without `stop`
   while `isActive` still says playing (also `SirenSound`); master 0 only blocks new sounds. Do not start while category
@@ -121,10 +122,10 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   listener gain; their category is "Master". `alGetError` is shared with the sound thread: check success through objects (`alIsSource`,
   `alIsBuffer`, sizes, types read back) and consume our own error (`OwnSources.spent`), else `Channel.create` loses a
   source. Own sources keep our obstruction with SPR (`SoundFilters.openToward`: three rays over 12 blocks when the voice
-  starts, which may be ~24 s later, after the player entered a house; direct and reverb send), else indoor echo was louder than the hit.
+  starts, up to ~24 s later, the player may be indoors by then; direct and reverb send), else indoor echo is louder than the hit.
 - Echo time starts at the direct hit's real onset (`OwnSources.Anchor` from `PlaySoundSourceEvent`), not a tick (a
-  decoding recording and a headless client put echo 0.27 s early). Create the anchor before `play`: a held buffer starts
-  before `play` returns. Refused sounds (`isActive` false) use tick time. Wall-clock playing time converts at the client
+  decoding recording and a headless client put echo 0.27 s early). Create it before `play`: a held buffer starts
+  before that returns. Refused sounds (`isActive` false) use tick time. Wall-clock playing time converts at the client
   tick's length (`ClientTicks.nanos`: `/tick rate`, Flashback speed), never fixed 50 ms.
 
 ## Nuclear strike
@@ -133,7 +134,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   ear (`WaveVoice`): `openToward` (12 blocks); farther terrain `Sightline`.
 - The front is one blow: `FrontLaw` mixes near, far and dull recordings of it by pressure, volumes adding sample by sample, all begun in the
   tick of arrival; the files' tails stand `LIFT_DB` high and the client takes that off by the positive phase. No swell, no steady tone, no second knock: a swelling
-  wave with engine harmonics in it was heard as a drone flying by. Check by the judge of `docs/sound-trial/judge` (branch `claude/project-thread-wsajlf`).
+  wave with engine harmonics in it was heard as a drone flying by. Check by `tools/sound_judge/judge.py`.
 - Voices are `WaveVoice` (place, volume, walls and ear led every tick). Nothing of the wave stands at one point beside the listener: OpenAL leaves the other ear
   30–60 dB lower, which is no wave of this size. Two halves of one sound are two takes (`Quarters.seed`). Waves within seconds share one ceiling (`WaveCrowd`).
   The thunder comes back only for a wave under 0.8 psi (`FrontLaw.back`): a nearer one has its own roll.

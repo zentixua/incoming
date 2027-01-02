@@ -15,8 +15,14 @@ final class Hits {
     /** Crushed by a charge that touched it, by whose. */
     final Map<Long, Long> bored = new HashMap<>();
 
+    /** Gone in this tick by the hands of who says so, and by whose deed: what stood there. */
+    final Map<Long, Long> absent = new TreeMap<>(ua.zentix.laws.core.Hangs.ORDER);
+
+    /** Under a rule that is new in this tick, and by whose deed. */
+    final Map<Long, Long> ruled = new TreeMap<>(ua.zentix.laws.core.Hangs.ORDER);
+
     /** By whose doing another law takes that block, or null. */
-    Long takes(long at) { Long b = bored.get(at); return b != null ? b : taken.get(at); }
+    Long takes(long at) { Long b = bored.get(at); if (b == null) b = absent.get(at); return b != null ? b : taken.get(at); }
 
     void blow(Mails.Blow b) { for (long at : b.at()) blows.computeIfAbsent(at, a -> Collections.newSetFromMap(new IdentityHashMap<>())).add(b); }
     void add(long at, Hit h) { on.computeIfAbsent(at, a -> new ArrayList<>()).add(h); }

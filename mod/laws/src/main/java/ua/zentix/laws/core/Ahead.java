@@ -120,10 +120,12 @@ final class Ahead {
         @Override public Laws laws() { return of.laws; }
         @Override public Page page(long c, long tick) { Page p = then.get(c); if (p == null && (p = of.now(c)) != null) { read.put(c, p); then.put(c, p); } else if (p == null) read.put(c, null); return p; }
         @Override public List<Kept> kept(long c) { return kept.computeIfAbsent(c, of::kept); }
-        @Override public Boolean answer(long deed, long at) { return false; }
+        @Override public Boolean answer(Ask a) { return false; }
         @Override public boolean present(long c, long tick) { return false; }
         @Override public boolean lost(Write.Piece p, long tick) { return of.lost(p, tick); }
         @Override public boolean loose(long at, int code, long tick) { return of.loose(at, code, tick); }
+        @Override public List<Mail> rules(long tick) { return of.rules(tick); }
+        @Override public boolean falls(long deed) { return of.falls(deed); }
         @Override public void share(List<Runnable> work) { of.share(work); }
         @Override public boolean owns(Set<Long> own, Collection<Long> more) { own.addAll(more); return true; }
 

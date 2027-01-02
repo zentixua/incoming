@@ -14,7 +14,7 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.client.IncomingClient;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.client.flight.FlightTracks;
 import ua.zentix.incoming.net.ClientHooks;
@@ -166,7 +166,7 @@ final class IncomingPart implements SandboxPart {
         raid.clear();
         also.clear();
         ArrivalScene.reset();
-        IncomingClient.resetSession();
+        LeftWorld.leave();
         box.server("incoming clear");
         // the world's list of past strikes and burning craters: the next strike would send it all back to the client
         box.onServer(server -> {
@@ -638,7 +638,7 @@ final class IncomingPart implements SandboxPart {
 
     /**
      * {@code rejoin seek|join <s>}: once per effect, at its second {@code s}, the client loses its live smoke state the way a
-     * Flashback seek ({@code IncomingClient.rewound}) or a late join ({@code IncomingClient.resetSession}, then the server's
+     * Flashback seek ({@code IncomingClient.rewound}) or a late join ({@code LeftWorld.leave}, then the server's
      * cloud list and its detonations sent as at login: {@code StrikeClouds.fresh(player)}, {@code NuclearStrikes.onLogin}, and what comes with the chunks round the point) loses it. Both are private game entries, reached by
      * reflection: devtest only.
      */
@@ -651,7 +651,7 @@ final class IncomingPart implements SandboxPart {
                 m.setAccessible(true);
                 m.invoke(null);
             } else {
-                ua.zentix.incoming.client.IncomingClient.resetSession();
+                LeftWorld.leave();
                 java.util.UUID id = Minecraft.getInstance().player.getUUID();
                 box.onServer(server -> {
                     try {
@@ -758,7 +758,7 @@ final class IncomingPart implements SandboxPart {
         net.minecraft.client.server.IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
         if (server == null || !(tnt > 0)) return Optional.empty();
         try {
-            return server.submit(() -> ua.zentix.incoming.warhead.Warheads.support(server.overworld(), pos, tnt, S2C.Blast.DOWN, null))
+            return server.submit(() -> ua.zentix.incoming.warhead.Warheads.support(server.overworld(), pos, tnt, S2C.Blast.DOWN))
                     .get(2, java.util.concurrent.TimeUnit.SECONDS);
         } catch (Exception e) {
             return Optional.empty();

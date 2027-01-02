@@ -13,6 +13,8 @@ public interface Struck {
 
     /** Something that comes to the building, {@code when} seconds after it was found. */
     sealed interface Came { double when(); }
+    /** From the very first on each of its blocks is made of this, the same kind of thing with other numbers; how it was found stays what {@link Building#found} says. What bears too little then falls by itself. */
+    record Becomes(List<ua.zentix.destruction.law.Stuff> now) implements Came { public double when() { return 0; } }
     /**
      * A burst, near or far; with no {@code joules} it sends its front alone: where its charge is, in the building's numbers. {@code when}: of the burst itself. {@code burns}: J that come after it as its gas finds air. {@code field}: asked in the building's numbers too, and only what it
      * {@code brings} to faces of the building's own blocks that were open when the front ran: that is kept with the building and saved, the field itself is not.
@@ -38,7 +40,13 @@ public interface Struck {
         /** What has come out through the building's openings into the open by then: for the picture and for whoever stands there. */
         List<Out> out();
         double rests();
+        /** What has been pressed by then, still stands and will not be what it was ({@link #SEEN}), each block once: for the picture and for whoever keeps it. This law has no use for it. */
+        default List<Bent> bent() { return List.of(); }
     }
+    /** A block that has used up less of its bending than this shows nothing and is as good as whole. */
+    double SEEN = .2;
+    /** {@code share}: of all it can bend before it is lost, by what came now, {@link #SEEN} to 1; {@code when}: the last push on it was over. */
+    record Bent(int block, double when, double share) {}
 
     /** {@code fell}: it lost its hold; else a push took it with this speed, m/s. */
     record Gone(int block, double when, boolean fell, double vx, double vy, double vz) {}

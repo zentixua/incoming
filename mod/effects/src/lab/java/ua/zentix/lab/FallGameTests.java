@@ -18,20 +18,22 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.JigsawReplacementProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
@@ -47,7 +49,9 @@ import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.WorldRules;
+import ua.zentix.base.inside.EventsCheck;
 import ua.zentix.destruction.api.Destruction;
+import ua.zentix.destruction.game.Cracks;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.run.Physics;
@@ -656,6 +660,33 @@ public final class FallGameTests {
         l.setBlockAndUpdate(p, Blocks.STONE.defaultBlockState());
         test.assertTrue(Destruction.cracked(l, box, none) == none, "another block has the crack");
         test.succeed();
+    }
+
+    /** A player hears once of what has cracked, whole again when its block goes, and nothing in between; who comes later is told with the chunk. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 200)
+    public static void cracksAreToldOnce(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos p = test.absolutePos(new BlockPos(1, 2, 1)), q = p.above();
+        List<Map<Long, Integer>> heard = new ArrayList<>(), later = new ArrayList<>();
+        List<ServerPlayer> two = new ArrayList<>(List.of(Own.listener(test, "cracks", packet -> cracks(packet, heard))));
+        // nobody answers for them that their land has come, and the next waits for that
+        test.onEachTick(() -> two.forEach(s -> s.connection.chunkSender.onChunkBatchReceivedByClient(64)));
+        for (BlockPos b : List.of(p, q)) l.setBlockAndUpdate(b, Blocks.BRICKS.defaultBlockState());
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(!l.getChunkSource().chunkMap.getPlayers(new ChunkPos(p), false).isEmpty(), "he has no land yet")).thenIdle(5).thenExecute(() -> {
+            Destruction.bends(l, House.cause(), Map.of(p, .5f, q, .95f));
+            Destruction.bends(l, House.cause(), Map.of(p, .3f));
+        }).thenIdle(40).thenExecute(() -> {
+            test.assertTrue(heard.equals(List.of(Map.of(p.asLong(), 6, q.asLong(), 10))), "told " + heard);
+            l.setBlockAndUpdate(q, Blocks.AIR.defaultBlockState());
+            two.add(Own.listener(test, "cracks_later", packet -> cracks(packet, later)));
+        }).thenIdle(40).thenExecute(() -> {
+            test.assertTrue(heard.size() == 2 && heard.get(1).equals(Map.of(q.asLong(), 0)), "told " + heard);
+            test.assertTrue(later.stream().anyMatch(m -> m.equals(Map.of(p.asLong(), 6))), "who came later was told " + later);
+        }).thenSucceed();
+    }
+
+    private static void cracks(Object packet, List<Map<Long, Integer>> to) {
+        for (EventsCheck.News n : EventsCheck.news(packet, Cracks.NEWS)) to.add(new HashMap<>(Cracks.read(n.of(), n.what())));
     }
 
     /** The ground over a charge under a house sinks, and the end of the house with it. */

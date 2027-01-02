@@ -2,9 +2,11 @@ package ua.zentix.base.inside;
 
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.connection.ConnectionType;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Running;
 
@@ -20,6 +22,19 @@ public final class EventsCheck {
         var b = wire(level);
         Events.Began.CODEC.encode(b, new Events.Began(id, type, cause, at, age, state));
         Events.began(level, Events.Began.CODEC.decode(b));
+    }
+
+    /** What a player has been told. @param age ticks; @param bytes of the packet */
+    public record Told(int id, Vec3 at, long age, Object state, int bytes) {}
+
+    /** The news of an event of {@code type} in a packet; null: it is another packet. */
+    public static @Nullable Told told(ServerLevel level, Object packet, Running.Type<?> type) {
+        if (!(packet instanceof ClientboundCustomPayloadPacket p) || !(p.payload() instanceof Events.Began e) || e.of() != type) return null;
+        var b = wire(level);
+        Events.Began.CODEC.encode(b, e);
+        int bytes = b.readableBytes();
+        var read = Events.Began.CODEC.decode(b);
+        return new Told(read.id(), read.at(), read.age(), read.state(), bytes);
     }
 
     /** An event of a type only the server has, then something else in the same buffer. */
@@ -45,6 +60,15 @@ public final class EventsCheck {
 
     public static void ended(ServerLevel level, int id) {
         Events.ended(level, id);
+    }
+
+    /** One piece of news in a packet: of which event or chunk, and its bytes. */
+    public record News(long of, byte[] what) {}
+
+    /** The news of that kind in a packet, in their order; none: it is another packet. */
+    public static java.util.List<News> news(Object packet, Running.News of) {
+        if (!(packet instanceof ClientboundCustomPayloadPacket p) || !(p.payload() instanceof Events.Page page)) return java.util.List.of();
+        return page.items().stream().filter(i -> i.news().equals(of.id())).map(i -> new News(i.of(), i.what())).toList();
     }
 
     /** What a packet of ours says, in words: {@code +id} an event begins, {@code -id} it ends, {@code name:of=bytes} a piece of news, each page in brackets; "" for any other. */

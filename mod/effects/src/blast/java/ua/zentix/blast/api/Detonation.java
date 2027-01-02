@@ -113,4 +113,9 @@ public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Di
     public void ahead(ServerLevel level, Object who, int ticks) {
         Blasts.ALL.ahead(level, who, this, ticks);
     }
+
+    /** What {@code who} has said by {@link #ahead} will not come: nobody works at it any longer. Server thread. */
+    public static void off(ServerLevel level, Object who) {
+        Blasts.ALL.off(level, who);
+    }
 }

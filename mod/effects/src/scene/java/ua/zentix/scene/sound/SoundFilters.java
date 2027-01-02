@@ -385,7 +385,8 @@ public final class SoundFilters {
     }
 
     private static void start(SoundInstance sound, int source) {
-        if (sound instanceof Loud l && l.most() > 1) loud(source, l.most(), l.wide());
+        // one that goes on is wide at any bound: else one ear hears it alone
+        if (sound instanceof Loud l && (l.most() > 1 || sound.isLooping())) loud(source, l.most(), l.wide());
         float gain = 1, highs = 1;
         boolean own = sound instanceof Muffled;
         if (own) {
@@ -451,9 +452,10 @@ public final class SoundFilters {
         // sound is ours ({@link Muffled}): path ours, Sound Physics start filter omitted ({@link #direct});
         // {@link #loops} overwrites its new evaluations after this tick
         // a loop comes nearer and goes; a one-shot stays as wide as it began
-        float most = sound instanceof Loud l && sound.isLooping() ? l.most() : 1, wide = most > 1 ? ((Loud) sound).wide() : 0;
+        boolean goesOn = sound instanceof Loud && sound.isLooping();
+        float most = goesOn ? ((Loud) sound).most() : 1, wide = goesOn ? ((Loud) sound).wide() : 0;
         handle.execute(channel -> {
-            if (most > 1) loud(channel.source, most, wide);
+            if (goesOn) loud(channel.source, most, wide);
             set(channel.source, g, h);
             ownPath(sound, channel.source, new float[]{g, h});
         });

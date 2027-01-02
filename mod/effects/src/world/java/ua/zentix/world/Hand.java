@@ -28,6 +28,7 @@ import ua.zentix.base.api.Material;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.laws.core.At;
 import ua.zentix.laws.core.Held;
+import ua.zentix.laws.core.Laws;
 import ua.zentix.laws.core.Write;
 import ua.zentix.laws.core.Writer;
 
@@ -37,6 +38,7 @@ final class Hand implements Writer.Game {
     private final Names names;
     private final Deeds deeds;
     private final Things things;
+    private final LevelLaws laws;
     private final LongUnaryOperator saved;
     /** One for each deed: it keeps what claims have answered it. */
     private final Map<Long, BlockWriter> writers = new HashMap<>();
@@ -46,7 +48,8 @@ final class Hand implements Writer.Game {
     /** The hand is at work: a change the world tells of at one place is its own. */
     private @Nullable BlockPos at;
 
-    Hand(ServerLevel level, Names names, Deeds deeds, Things things, LongUnaryOperator saved) {
+    Hand(ServerLevel level, Names names, Deeds deeds, Things things, LongUnaryOperator saved, LevelLaws laws) {
+        this.laws = laws;
         this.saved = saved;
         this.things = things;
         this.level = level;
@@ -73,23 +76,18 @@ final class Hand implements Writer.Game {
         return true;
     }
 
-    /** Places in one question at most, as many as {@code Claims} puts into one; what more there is comes in a later tick, or is asked one by one. */
-    private static final int AT_ONCE = 1024;
-
     /** Each question wakes every claim mod, so they are asked about the next ones together; the writer keeps the answers for this tick. */
     @Override
     public void next(List<Write> due) {
         Map<Long, List<BlockPos>> by = new LinkedHashMap<>();
-        Map<Long, Boolean> there = new HashMap<>();
-        for (Write w : due.size() > AT_ONCE ? due.subList(0, AT_ONCE) : due)
-            if (w.what() != Write.What.DROP && there.computeIfAbsent(At.chunk(w.at()), this::loaded)) by.computeIfAbsent(w.deed(), d -> new ArrayList<>()).add(pos(w.at()));
+        for (Write w : due) if (w.what() != Write.What.DROP) by.computeIfAbsent(w.deed(), d -> new ArrayList<>()).add(pos(w.at()));
         by.forEach(this::may);
     }
 
     @Override
-    public boolean keeps(long deed, long at) {
+    public boolean keeps(long deed, long at, boolean lays) {
         this.deed = deed;
-        return !may(deeds.cause(deed).may(), pos(at)) || !writer(deed).may(pos(at));
+        return !may(deeds.cause(deed).may(), pos(at)) || !writer(deed).may(pos(at)) || laws.kept(new Laws.Ask(deed, at, lays));
     }
 
     /** Which of these a claim or a rule keeps from the deed: asked at once, for each question wakes every claim mod. */
@@ -152,6 +150,12 @@ final class Hand implements Writer.Game {
         } finally {
             this.at = null;
         }
+    }
+
+    @Override
+    public void did(Write w, Held value) {
+        if (w.what() == Write.What.BITS) laws.broke(w, value);
+        laws.voice.did(w, value);
     }
 
     @Override

@@ -19,8 +19,8 @@ import java.util.Map;
  * point, each position's light and colour from the model law ({@link Flame#sheath}: white flame, yellow and orange
  * tail fading toward the end), plus core to the supersonic section's end. Width is local jet width
  * ({@link Flame#widthAt}). Jet is a cylinder: length visible from the side, cross-section end-on. End-on, an axial
- * ribbon becomes a transverse segment (directly from behind, a stick), so add a camera-facing jet cross-section at
- * the nozzle exit: flame circle (half-width at flame end) and core circle (half-width at exit), {@code far/disc}
+ * ribbon becomes a transverse segment (directly from behind, a stick), so the cone's closing faces are there too, circles
+ * lying across it: the flame's at the flame's end, the core's near the exit, {@code far/disc}
  * with the same flux as the cross-section ({@link #HALO}). Geometry: {@link #layout} (end-on and side areas checked
  * by {@code PlumeRendererTest}).
  * <p>
@@ -35,7 +35,7 @@ import java.util.Map;
  */
 public final class PlumeRenderer {
     /**
-     * Cross-section quad half-size per radius: soft-edged {@code far/disc} circle has the same flux as a circle of
+     * Cross-section square's half-size per radius: soft-edged {@code far/disc} circle has the same flux as a circle of
      * radius r ({@link FarSprites#DISC}). Not a halo: its three-radius tail is surrounding glow, not the jet, which
      * made the end-on plume look like a sun (surrounding light in the eye: glare and veil in {@code FarFlightView}).
      */
@@ -142,7 +142,8 @@ public final class PlumeRenderer {
         private float ox, oy, oz, near, key, py;
         private double lit, pixel;
         private FarSprites out;
-        private final Vector3f cam = new Vector3f(), left = new Vector3f(), up = new Vector3f(), nozzle = new Vector3f(), tail = new Vector3f();
+        private final Vector3f cam = new Vector3f(), nozzle = new Vector3f(), tail = new Vector3f(),
+                middle = new Vector3f(), across = new Vector3f(), along = new Vector3f(), normal = new Vector3f();
 
         void draw(Flame flame, float ny, float nz, float share, Quaternionf rotation, double ex, double ey, double ez, double exposure, FarView view,
                   FarSprites out) {
@@ -155,10 +156,8 @@ public final class PlumeRenderer {
             py = ny;
             this.out = out;
             pixel = view.pixel();
-            // Nozzle exit to eye in projectile axes (nozzle at (0, y, z)); screen axes copied into the same space (view vectors are live).
+            // Nozzle exit to eye in projectile axes (nozzle at (0, y, z)).
             cam.set(-ox, -oy, -oz).rotate(inv).sub(0, ny, 0);
-            left.set(view.left()).rotate(inv);
-            up.set(view.up()).rotate(inv);
             // Air haze to the jet attenuates its light as everywhere in the layer: no jump at 0.8 render distance.
             double dist = Math.sqrt(ox * ox + oy * oy + oz * oz);
             near = share;
@@ -171,7 +170,7 @@ public final class PlumeRenderer {
             tail.set(0, ny, nz - (float) f.length()).rotate(rot).add(ox, oy, oz);
             key = (float) Math.max(1e-3, Math.min(nozzle.length(), tail.length()) - 2 * f.spread());
             lit = exposure * view.air(dist, oy);
-            layout(f, nz, cam, left, up, this);
+            layout(f, nz, cam, this);
             this.out = null;
             f = null;
         }
@@ -197,13 +196,13 @@ public final class PlumeRenderer {
                 }
                 default -> {
                     boolean core = layer == CORE_DISC;
-                    double r = c.distance(a) / 2 / Math.sqrt(2) / HALO;
-                    float cx = (a.x + c.x) / 2, cy = (a.y + c.y) / 2, cz = (a.z + c.z) / 2;
-                    // a cross-section narrower than a spot of Sight.MIN_PIXELS: that spot with the same light (Sight.point)
-                    double spot = Math.max(r, 0.5 * Sight.MIN_PIXELS * pixel * Math.sqrt(cx * cx + cy * cy + cz * cz));
-                    double l0 = (core ? f.coreLuminance() : f.flameLuminance()) * lit * (r / spot) * (r / spot);
-                    float[] c0 = Sight.onScreen(core ? f.coreColor() : f.flameColor(), l0, near);
-                    out.glowDisc(cx, cy, cz, spot, c0[0], c0[1], c0[2], (float) spot, (float) l0);
+                    // centre, radii along the two axes of its plane, and how much of its face the eye sees: none from the side
+                    Vector3f at = middle.set(a).add(c).mul(0.5f), ax = across.set(d).sub(a).mul(0.5f / HALO), ay = along.set(b).sub(a).mul(0.5f / HALO);
+                    double dist = at.length(), r = ax.length();
+                    if (dist < 1e-3 || r < 1e-6) return;
+                    double cos = Math.abs(ax.cross(ay, normal).dot(at)) / (r * ay.length() * dist);
+                    plate(out, pixel, at, ax.div((float) r), ay.div((float) r), r, cos, dist, core ? f.coreColor() : f.flameColor(),
+                            (core ? f.coreLuminance() : f.flameLuminance()) * lit, near, key);
                 }
             }
         }
@@ -247,19 +246,19 @@ public final class PlumeRenderer {
         // ⚠ throat colder than bell does not darken the centre).
         double throatShare = s.throatSeen(cos) * (s.throatRadius() * s.throatRadius()) / (s.exitRadius() * s.exitRadius());
         // Exit slightly behind its plane, avoiding the same depth as nozzle mesh edge.
-        plate(out, view, new Vector3f(axis).mul(0.01f).add(nx, ny, nz), ax, ay, s.exitRadius(), cos, dist, NozzleGlow.color(s.coneKelvin()),
-                s.coneLuminance() * (1 - throatShare) * lit, hot.near());
-        plate(out, view, new Vector3f(axis).mul((float) -s.depth()).add(nx, ny, nz), ax, ay, s.throatRadius(), cos, dist,
-                NozzleGlow.color(s.throatKelvin()), s.throatLuminance() * s.throatSeen(cos) * lit, hot.near());
+        plate(out, view.pixel(), new Vector3f(axis).mul(0.01f).add(nx, ny, nz), ax, ay, s.exitRadius(), cos, dist, NozzleGlow.color(s.coneKelvin()),
+                s.coneLuminance() * (1 - throatShare) * lit, hot.near(), Float.NaN);
+        plate(out, view.pixel(), new Vector3f(axis).mul((float) -s.depth()).add(nx, ny, nz), ax, ay, s.throatRadius(), cos, dist,
+                NozzleGlow.color(s.throatKelvin()), s.throatLuminance() * s.throatSeen(cos) * lit, hot.near(), Float.NaN);
     }
 
-    /** Circle radius r, centre c (eye-relative), in ax, ay plane, seen with cosine cos from distance dist. */
-    private static void plate(FarSprites out, FarView view, Vector3f c, Vector3f ax, Vector3f ay, double r, double cos, double dist, int color,
-                              double lum, float near) {
+    /** Circle radius r, centre c (eye-relative), in ax, ay plane, seen with cosine cos from distance dist; sorted by key, NaN: by its own distance. */
+    private static void plate(FarSprites out, double pixel, Vector3f c, Vector3f ax, Vector3f ay, double r, double cos, double dist, int color,
+                              double lum, float near, float key) {
         if (lum <= 0) return;
         // Ellipse narrower than a one-and-a-half-pixel spot (minor axis r·cos): camera-facing circular spot with the same light
         // (ellipse area π·r²·cos); otherwise edge-on it is a subpixel needle, flickering dots.
-        double least = 0.5 * Sight.MIN_PIXELS * view.pixel() * dist;
+        double least = 0.5 * Sight.MIN_PIXELS * pixel * dist;
         if (r * cos < least) {
             double spot = Math.max(least, r * Math.sqrt(cos));
             double seen = lum * r * r * cos / (spot * spot);
@@ -268,15 +267,16 @@ public final class PlumeRenderer {
             return;
         }
         float[] rgb = Sight.onScreen(color, lum, near);
-        out.glowPlate(c, new Vector3f(ax).mul((float) r), new Vector3f(ay).mul((float) r), rgb[0], rgb[1], rgb[2], c.length(), (float) lum);
+        out.glowPlate(c, new Vector3f(ax).mul((float) r), new Vector3f(ay).mul((float) r), rgb[0], rgb[1], rgb[2], Float.isNaN(key) ? c.length() : key, (float) lum);
     }
 
     /**
-     * Quads of plume f with nozzle exit at z0 (projectile axes, nose +Z), for camera cam and screen axes left, up in
+     * Quads of plume f with nozzle exit at z0 (projectile axes, nose +Z), for camera cam in
      * the same space: sheath pieces at {@link Flame#sheath} positions and core as camera-facing axial ribbons;
-     * flame and core cross-sections at the exit as camera-facing circles.
+     * the jet is a cone, and its two closing faces, the flame's at the flame's end and the core's near the exit, are circles lying across it:
+     * from behind they are what is seen, from the side nothing (turned to the camera at the exit, the flame's was a white ball twice as wide as the jet).
      */
-    static void layout(Flame f, float z0, Vector3f cam, Vector3f left, Vector3f up, Quads out) {
+    static void layout(Flame f, float z0, Vector3f cam, Quads out) {
         double[] xs = f.sheath().x();
         Vector3f prev = PREV, side = SIDE;
         for (int i = 0; i < xs.length; i++) {
@@ -292,13 +292,13 @@ public final class PlumeRenderer {
         Vector3f s0 = side(cam, z0 - (float) f.core() / 2, SIDE).mul((float) f.width());
         float zc = z0 - (float) f.core();
         out.quad(CORE, 0, A.set(-s0.x, -s0.y, z0), B.set(s0.x, s0.y, z0), C.set(s0.x, s0.y, zc), D.set(-s0.x, -s0.y, zc));
-        disc(out, FLAME_DISC, z0 - (float) f.width(), left, up, HALO * (float) f.widthAt(f.flame()));
-        disc(out, CORE_DISC, z0 - 0.5f * (float) f.width(), left, up, HALO * (float) f.width());
+        disc(out, FLAME_DISC, z0 - (float) f.flame(), HALO * (float) f.widthAt(f.flame()));
+        disc(out, CORE_DISC, z0 - 0.5f * (float) f.width(), HALO * (float) f.width());
     }
 
     /** {@link #layout}'s corners and across vectors, reused (render thread; a receiver uses the corners before the next quad). */
     private static final Vector3f A = new Vector3f(), B = new Vector3f(), C = new Vector3f(), D = new Vector3f(), PREV = new Vector3f(),
-            SIDE = new Vector3f(), L = new Vector3f(), U = new Vector3f();
+            SIDE = new Vector3f();
 
     /** Across Z axis toward camera at axial point z: unit vector perpendicular to axis and camera ray, into out. */
     private static Vector3f side(Vector3f cam, float z, Vector3f out) {
@@ -308,11 +308,9 @@ public final class PlumeRenderer {
         return out.normalize();
     }
 
-    /** Camera-facing quad of half-size s centred on the axis at z (screen axes left, up). */
-    private static void disc(Quads out, int layer, float z, Vector3f left, Vector3f up, float s) {
-        Vector3f l = L.set(left).mul(s), u = U.set(up).mul(s);
-        out.quad(layer, 0, A.set(-l.x - u.x, -l.y - u.y, z - l.z - u.z), B.set(-l.x + u.x, -l.y + u.y, z - l.z + u.z),
-                C.set(l.x + u.x, l.y + u.y, z + l.z + u.z), D.set(l.x - u.x, l.y - u.y, z + l.z - u.z));
+    /** Square of half-size s across the axis at z. */
+    private static void disc(Quads out, int layer, float z, float s) {
+        out.quad(layer, 0, A.set(-s, -s, z), B.set(-s, s, z), C.set(s, s, z), D.set(s, -s, z));
     }
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */

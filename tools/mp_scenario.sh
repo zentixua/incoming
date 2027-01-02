@@ -7,6 +7,8 @@
 #   run under Xvfb. tools/mp_scenario.sh judge <log of Alpha> <log of Bravo>: that verdict alone, of runs that are over (test_mp_house.sh)
 #   tools/mp_scenario.sh burst <s>: Alpha alone sets off 15 kt, leaves and comes back <s> seconds after the flash; the lines "SCENARIO mp burst" say what is in
 #   the sky from then on: the screen, the shares of ball and cloud (exit 1: a moment of the world with neither; 3: that, drawn on a processor too slow to tell). tools/mp_scenario.sh sky <log>: that verdict alone.
+#   tools/mp_scenario.sh depot: with the explosions mod a hundred TNT go off beside Alpha, three times, Bravo 1000, 2000 and 5000 blocks away: what each was told, saw and heard, from their
+#   Java recordings (exit 1: Bravo heard nothing, too early, or was told of each TNT)
 #   tools/mp_scenario.sh → mod/run/mp-server/logs/latest.log, mod/run/mp-a|mp-b/logs/latest.log, summary at the end
 # Gradle only collects and prepares launches (rigLaunch → mod/build/rig/mp-*.sh) and goes out before the start: live Gradle
 # UDP is a blocking socket on 0.0.0.0, but in the check it does not look into the network - the server and clients go directly from the MDG files.
@@ -52,7 +54,7 @@ PORT="${INCOMING_MP_PORT:-$(python3 "$ROOT/tools/free_port.py")}"
 export INCOMING_MP_PORT=$PORT
 export JAVA_HOME="${JAVA_HOME:-$(python3 "$ROOT/tools/paths.py" JAVA)}"
 
-case "${1:-}" in "") A=mp-a B=mp-b ;; house) A=mp-house-a B=mp-house-b ;; burst) A=mp-burst-a B=; export INCOMING_MP_BURST=${2:?seconds after the flash} ;; *) echo "usage: $0 [house | burst <s> | judge <log> <log> | sky <log>]" >&2; exit 2 ;; esac
+case "${1:-}" in "") A=mp-a B=mp-b ;; house) A=mp-house-a B=mp-house-b ;; depot) A=mp-depot-a B=mp-depot-b; WORLD=-PworldMods ;; burst) A=mp-burst-a B=; export INCOMING_MP_BURST=${2:?seconds after the flash} ;; *) echo "usage: $0 [house | depot | burst <s> | judge <log> <log> | sky <log>]" >&2; exit 2 ;; esac
 
 SERVER="$RUN/mp-server"
 rm -rf "$SERVER/world" "$SERVER/logs"
@@ -89,12 +91,12 @@ PY
 cd "$MOD"
 # the directory, nickname and script of the client Gradle are read during preparation (-P and environment), each client has its own script;
 # --no-daemon: no live Gradle after preparation, even if ~/.gradle/gradle.properties or GRADLE_OPTS include daemon
-./gradlew --no-daemon --console=plain -q rigLaunch -PrigRun=runServer -PserverDir=run/mp-server -PrigOut=mp-server
+./gradlew --no-daemon --console=plain -q rigLaunch ${WORLD:-} -PrigRun=runServer -PserverDir=run/mp-server -PrigOut=mp-server
 # clients drawn on the processor (no KWin) take less smoke; Gradle writes it into their launch scripts, later it changes nothing
 command -v kwin_wayland >/dev/null || export INCOMING_MATTER_BRICKS="${INCOMING_MATTER_BRICKS:-96}"
 for c in "Alpha $A" ${B:+"Bravo $B"}; do
   read -r name dir <<< "$c"
-  INCOMING_SCENARIO=$dir ./gradlew --no-daemon --console=plain -q rigLaunch -PrigRun=runClientScenario \
+  INCOMING_SCENARIO=$dir ./gradlew --no-daemon --console=plain -q rigLaunch ${WORLD:-} -PrigRun=runClientScenario \
     -PscenarioDir="run/$dir" -PscenarioUser="$name" -PrigOut="$dir"
 done
 RIG="$MOD/build/rig"
@@ -124,6 +126,8 @@ client() { # directory (aka script)
   rm -rf "$dir/logs" "$dir/screenshots"
   mkdir -p "$dir/logs"
   [ -f "$dir/options.txt" ] || printf 'onboardAccessibility:false\npauseOnLostFocus:false\nrenderDistance:8\nsimulationDistance:8\nsoundCategory_master:0.0\ntutorialStep:none\njoinedFirstServer:true\n' > "$dir/options.txt"
+  local JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-}"; export JAVA_TOOL_OPTIONS
+  [ "$A" != mp-depot-a ] || JAVA_TOOL_OPTIONS+=" -XX:StartFlightRecording:dumponexit=true,filename=$dir/depot.jfr"
   if command -v kwin_wayland >/dev/null; then
     rig_spawn "$ROOT/tools/nested_kwin.sh" "wayland-incoming-$1" 960 540 "$RIG/$1.sh" > "$RUN/$1.out" 2>&1
   else
@@ -155,5 +159,9 @@ for c in "$A" $B; do
   grep -E "SCENARIO mp|ERROR\] \[ua\.zentix|at ua\.zentix|Exception" "$RUN/$c/logs/latest.log" | cut -c1-200 || true
 done
 [ "$A" = mp-a ] && exit 0
+if [ "$A" = mp-depot-a ]; then
+  for c in "$A" "$B"; do "$JAVA_HOME/bin/jfr" print --json --events zentix.Event "$RUN/$c/depot.jfr" > "$RUN/$c/depot.json" 2>/dev/null; done
+  python3 "$ROOT/tools/mp_depot.py" "$RUN/$A/depot.json" "$RUN/$B/depot.json"; exit
+fi
 [ -n "$B" ] || { sky "$RUN/$A/logs/latest.log"; exit; }
 judge "$RUN/$A/logs/latest.log" "$RUN/$B/logs/latest.log"

@@ -83,7 +83,7 @@ public final class FireGameTests {
         });
     }
 
-    private static Cause cause(boolean burns) {
+    static Cause cause(boolean burns) {
         return Cause.of(ORIGIN, null, null, new WorldRules(true, true, burns, true, true));
     }
 
@@ -168,6 +168,59 @@ public final class FireGameTests {
             t.assertTrue(Field.of(level).held() < 300, Field.of(level).held() + " causes and writers are kept of " + lit[0]);
             t.succeed();
         });
+    }
+
+    /** In a world where something always burns, a chunk that burnt and left the memory is let go of too. */
+    @GameTest(template = "pad", batch = "fires_leave", timeoutTicks = 1200)
+    public static void aChunkThatBurntAndLeftIsForgotten(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos here = t.absolutePos(new BlockPos(2, 2, 2)), far = here.offset(1600, 0, 0);
+        net.minecraft.world.level.ChunkPos at = new net.minecraft.world.level.ChunkPos(far);
+        Consumer<Boolean> hold = on -> {
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced(at.x + x, at.z + z, on);
+        };
+        Runnable burns = () -> {
+            level.setBlockAndUpdate(here, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(here, Blocks.OAK_LOG.defaultBlockState());
+            Fires.light(level, here, cause(true));
+        };
+        hold.accept(true);
+        t.startSequence().thenWaitUntil(() -> {
+                    for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) t.assertTrue(level.getChunkSource().getChunkNow(at.x + x, at.z + z) != null, "not loaded");
+                })
+                .thenExecute(() -> {
+                    burns.run();
+                    // tufts of grass under stone: gone in a minute, and what of their smoke has stuck to it is too little to be seen
+                    int unseen = 0;
+                    for (int k = 0; k < 8 && unseen == 0; k++) {
+                        for (int x = -4; x <= 4; x += 2) for (int z = -4; z <= 4; z += 2) {
+                            BlockPos p = far.offset(x, 0, z);
+                            level.setBlockAndUpdate(p.below(), Blocks.DIRT.defaultBlockState());
+                            level.setBlockAndUpdate(p, Blocks.SHORT_GRASS.defaultBlockState());
+                            level.setBlockAndUpdate(p.above(1 + Math.floorMod(x + k, 3)), Blocks.STONE.defaultBlockState());
+                            Fires.light(level, p, cause(true));
+                        }
+                        t.assertTrue(Fires.burns(level, far), "the far fire does not burn, time " + k);
+                        Field.of(level).hurry(600);
+                        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) unseen += Field.of(level).unseen(new net.minecraft.world.level.ChunkPos(at.x + x, at.z + z));
+                    }
+                    t.assertTrue(unseen > 0, "nothing of the far fire is too faint to be seen: the check is of nothing");
+                    hold.accept(false);
+                })
+                .thenWaitUntil(() -> {
+                    for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+                        long c = net.minecraft.world.level.ChunkPos.asLong(at.x + x, at.z + z);
+                        t.assertTrue(level.getChunkSource().chunkMap.getVisibleChunkIfPresent(c) == null && !level.getChunkSource().chunkMap.pendingUnloads.containsKey(c), "it stays loaded");
+                    }
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    burns.run();
+                    Field.of(level).hurry(35);
+                    t.assertTrue(Fires.burns(level, here), "nothing burns here: all of it would be forgotten anyway");
+                    for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) t.assertTrue(!Field.of(level).keeps(new net.minecraft.world.level.ChunkPos(at.x + x, at.z + z)), "chunk " + x + ", " + z + " from the fire has gone and is still kept");
+                })
+                .thenSucceed();
     }
 
     @GameTest(template = "pad", timeoutTicks = 300)

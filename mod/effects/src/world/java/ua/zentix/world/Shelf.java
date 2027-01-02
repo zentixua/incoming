@@ -19,10 +19,12 @@ final class Shelf implements Journal.Disk, AutoCloseable {
     private final Path folder;
     private final Names names;
     private final Deeds deeds;
+    private final Substances substances;
     private FileChannel log;
     private boolean unsure;
 
-    Shelf(Path folder, Names names, Deeds deeds) {
+    Shelf(Path folder, Names names, Deeds deeds, Substances substances) {
+        this.substances = substances;
         this.folder = folder;
         this.names = names;
         this.deeds = deeds;
@@ -49,6 +51,7 @@ final class Shelf implements Journal.Disk, AutoCloseable {
     public synchronized void replace(String file, byte[] whole) throws IOException {
         names.sure();
         deeds.sure();
+        substances.sure();
         if (file.equals("log")) log.close();
         Path at = folder.resolve(file), beside = folder.resolve(file + ".new");
         try (FileChannel c = FileChannel.open(beside, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
@@ -61,6 +64,19 @@ final class Shelf implements Journal.Disk, AutoCloseable {
             log = open();
             unsure = false;
         }
+    }
+
+    boolean has(String file) {
+        return Files.exists(folder.resolve(file));
+    }
+
+    @Override
+    public synchronized void aside(String file, int version) throws IOException {
+        if (file.equals("log")) log.close();
+        Path at = folder.resolve(file);
+        if (Files.exists(at)) Files.move(at, folder.resolve(file + ".of-" + version), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        folderSure();
+        if (file.equals("log")) log = open();
     }
 
     /** That a file has another place is sure only with its folder; Windows cannot open one and needs no such call. */
@@ -77,6 +93,7 @@ final class Shelf implements Journal.Disk, AutoCloseable {
         // after a cut the disk may have the one and not the other, whichever was written first
         names.sure();
         deeds.sure();
+        substances.sure();
         write(log, line);
         unsure = true;
     }
@@ -91,6 +108,7 @@ final class Shelf implements Journal.Disk, AutoCloseable {
         if (!unsure) return;
         names.sure();
         deeds.sure();
+        substances.sure();
         log.force(false);
         unsure = false;
     }

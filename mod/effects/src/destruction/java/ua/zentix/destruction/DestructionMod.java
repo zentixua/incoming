@@ -24,6 +24,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import ua.zentix.base.api.Became;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Became;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.destruction.game.Cracks;
 import ua.zentix.destruction.game.FallPackets;
@@ -64,14 +65,16 @@ public final class DestructionMod {
         });
         bus.addListener(EventPriority.HIGH, (ServerTickEvent.Post e) -> {
             falls().tick(e.getServer());
-            cracks.tick(e.getServer());
+            cracks.tick();
         });
+        Became.listen(Cracks::became);
+        // one put in the place of the same is a new one
         bus.addListener((BlockEvent.EntityPlaceEvent e) -> {
             if (!(e.getLevel() instanceof ServerLevel l)) return;
             if (e instanceof BlockEvent.EntityMultiPlaceEvent m) m.getReplacedBlockSnapshots().forEach(b -> Cracks.forget(l, b.getPos()));
             else Cracks.forget(l, e.getPos());
         });
-        bus.addListener(Cracks::onLoad);
+        bus.addListener(Cracks::sent);
         bus.addListener((ChunkEvent.Load e) -> {
             if (falls != null && e.getLevel() instanceof ServerLevel l && e.getChunk() instanceof LevelChunk c) falls.read(l, c);
         });
@@ -105,6 +108,11 @@ public final class DestructionMod {
     public static Panes panes() {
         if (panes == null) throw new IllegalStateException("no server runs");
         return panes;
+    }
+
+    /** Null: no server runs. */
+    public static @Nullable Cracks cracks() {
+        return cracks;
     }
 
     /** Server thread. */

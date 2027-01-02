@@ -1,0 +1,13 @@
+CITYLAG burst: 3209 chunks in view, the front passes the nearest at tick 1, the farthest at 79
+CITYLAG 3.0 s: front passed 2678, still whole 2640, waiting up to 58 ticks; tick 19 ms
+CITYLAG 7.0 s: front passed 3209, still whole 3037, waiting up to 136 ticks; tick 26 ms
+CITYLAG 11.0 s: front passed 3209, still whole 2894, waiting up to 214 ticks; tick 24 ms
+CITYLAG 15.0 s: front passed 3209, still whole 2715, waiting up to 291 ticks; tick 15 ms
+CITYLAG 19.0 s: front passed 3209, still whole 2502, waiting up to 367 ticks; tick 13 ms
+CITYLAG 23.0 s: front passed 3209, still whole 2234, waiting up to 440 ticks; tick 14 ms
+CITYLAG 27.0 s: front passed 3209, still whole 782, waiting up to 486 ticks; tick 14 ms
+Ruin cost #1 band >20.0 psi: plans 689 avg 51.55 ms (collapse 45.50), 58.5 KB, 8580 cells; snapshots 689 avg 0.190 ms; swaps 689 avg 1.654 ms
+Ruin cost #1 band 10.0-20.0 psi: plans 878 avg 15.63 ms (collapse 13.44), 23.3 KB, 3343 cells; snapshots 878 avg 0.082 ms; swaps 878 avg 0.343 ms
+Ruin cost #1 band 5.0-10.0 psi: plans 1466 avg 2.15 ms (collapse 1.36), 1.8 KB, 159 cells; snapshots 1466 avg 0.051 ms; swaps 1466 avg 0.094 ms
+Ruin cost #1 band 3.0-5.0 psi: plans 176 avg 2.35 ms (collapse 1.57), 1.2 KB, 63 cells; snapshots 176 avg 0.083 ms; swaps 176 avg 0.117 ms
+Ruin cost #1: fractures 3482 avg 6.43 ms
