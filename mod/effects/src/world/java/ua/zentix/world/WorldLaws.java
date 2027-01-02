@@ -133,17 +133,6 @@ public final class WorldLaws {
         things.zentix$lies(l.things);
     }
 
-    /**
-     * A charge goes off there in so many ticks. What follows comes later, never within this call; said ahead, it is worked out ahead.
-     *
-     * @param substance what it is made of
-     */
-    public static void burst(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, int in) {
-        LevelLaws l = of(level);
-        if (l == null) throw new IllegalStateException("the engine is off");
-        l.give(cause, in, deed -> Run.burst(deed, At.of(at.getX(), at.getY(), at.getZ()), substance, kg));
-    }
-
     /** Whether the engine is in that world. */
     public static boolean there(ServerLevel level) {
         return of(level) != null;
@@ -161,12 +150,6 @@ public final class WorldLaws {
         if (l == null) return;
         if (left > 0) l.hold.weakened(at, left, cause);
         else l.hold.took(List.of(at), cause, true);
-    }
-
-    /** What was said ahead in the name of that cause and has not gone off yet does not. Said again with the same cause, it has moved. */
-    public static void off(ServerLevel level, Cause cause) {
-        LevelLaws l = of(level);
-        if (l != null) l.off(cause);
     }
 
     private static volatile boolean asked;

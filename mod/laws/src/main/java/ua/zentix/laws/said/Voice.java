@@ -52,6 +52,8 @@ public final class Voice implements Laws {
         engine.met(false);
     }
 
+    /** A gift as it is kept ({@link Outside#keep}): for trials of who keeps it. */
+    public static byte[] said(Gift gift) { return Doing.bytes(new UUID(0, 0), 0, 0, (Values.G) gift); }
     /** Whose deed it was, by what was kept of it; null: a later version wrote it. */
     public static Cause cause(byte[] said) { Ruling r = Ruling.read(null, said); if (r != null) return r.cause; Doing d = Doing.read(null, said); return d == null ? null : d.cause; }
 
@@ -305,6 +307,8 @@ public final class Voice implements Laws {
         out.soon(() -> out.hear(new Line.Give(0, Run.touched(n, a, b))));
     }
     private static int floor(double v) { return (int) Math.floor(v); }
+    /** A name for what somebody does there that no word of the language says: blocks another law takes, and the like. */
+    public long deed(Place at, Cause by) { here(at); known(by); return named(Gift.at(at, 0, by), 0).number; }
 
     @Override public List<Deed> deeds(String mod) { List<Deed> l = new ArrayList<>(); for (Doing d : live.values()) if (d.cause.mod().equals(mod)) l.add(d); for (Ruling d : rules.values()) if (d.cause.mod().equals(mod)) l.add(d); l.sort(Comparator.comparing(Deed::id)); return l; }
 

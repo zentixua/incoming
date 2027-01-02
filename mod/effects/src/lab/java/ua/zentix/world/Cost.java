@@ -68,7 +68,7 @@ public final class Cost {
 
     private void goes(ServerLevel level, LevelLaws laws) {
         int t = tick - TICKS - WARM;
-        if (t == -WARM) WorldLaws.burst(level, new BlockPos(0, 300, 0), "tnt", 1, Cause.of(Base.id("cost"), null, null, WorldRules.ALL), 2 * TICKS + WARM);
+        if (t == -WARM) LineGameTests.give(level, new BlockPos(0, 300, 0), 1, Cause.of(Base.id("cost"), null, null, WorldRules.ALL), 2 * TICKS + WARM);
         if (t == -WARM / 2) chunks(i -> laws.hand(At.chunk(x(i), z(i))));
         if (t % 100 == 50 && t < 0) level.save(null, false, false);
         if (t == 0) {

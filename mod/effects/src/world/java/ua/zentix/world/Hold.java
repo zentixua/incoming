@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -32,7 +33,6 @@ final class Hold {
 
     private final ServerLevel level;
     private final Names names;
-    private final Deeds deeds;
     private final LevelLaws of;
     /** By who did it; the first in a tick first. */
     private final Map<Cause, Set<Long>> taken = new LinkedHashMap<>(), burnt = new LinkedHashMap<>(), asked = new LinkedHashMap<>();
@@ -41,15 +41,28 @@ final class Hold {
     private final Map<Long, Cause> news = new TreeMap<>();
     private int ticks;
 
-    Hold(ServerLevel level, Names names, Deeds deeds, LevelLaws of) {
+    Hold(ServerLevel level, Names names, LevelLaws of) {
         this.level = level;
         this.names = names;
-        this.deeds = deeds;
         this.of = of;
         for (long d : of.engine.ruling()) {
             var all = Run.weak(of.engine.rule(d));
             if (all != null) all.forEach((at, l) -> weak.computeIfAbsent(At.chunk(at), c -> new TreeMap<>()).put(at, new Left(l.getKey(), l.getValue())));
         }
+    }
+
+    /** One name for all that a cause does here, as long as it goes on: a fire takes blocks for an hour. */
+    private record Named(long deed, int last) {}
+
+    private final Map<UUID, Named> named = new HashMap<>();
+    /** Ticks: a name nobody has used for so long may be forgotten ({@link Deeds#forget}), so another is made well before. */
+    private static final int KEPT = 6000;
+
+    private long deed(Cause cause, long at) {
+        Named n = named.get(cause.event());
+        if (n == null || ticks - n.last > KEPT) n = new Named(of.voice.deed(LawsOf.spot(level, pos(at)), LawsOf.cause(level, cause)), ticks);
+        named.put(cause.event(), new Named(n.deed, ticks));
+        return n.deed;
     }
 
     private static long at(BlockPos p) {
@@ -92,10 +105,10 @@ final class Hold {
             taken.clear();
             burnt.clear();
             asked.clear();
-            gone.forEach((c, l) -> of.hear(new Line.Give(0, Run.took(deeds.of(c), array(l), false))));
-            slow.forEach((c, l) -> of.hear(new Line.Give(0, Run.took(deeds.of(c), array(l), true))));
+            gone.forEach((c, l) -> of.hear(new Line.Give(0, Run.took(deed(c, l.iterator().next()), array(l), false))));
+            slow.forEach((c, l) -> of.hear(new Line.Give(0, Run.took(deed(c, l.iterator().next()), array(l), true))));
             long in = Run.next(of.engine.world() + 1);
-            ask.forEach((c, l) -> of.hear(new Line.Give(in, Run.asks(deeds.of(c), array(l)))));
+            ask.forEach((c, l) -> of.hear(new Line.Give(in, Run.asks(deed(c, l.iterator().next()), array(l)))));
         }
         if (of.goes()) rules();
     }
@@ -119,7 +132,7 @@ final class Hold {
                 code[k] = l.code;
                 share[k++] = l.share;
             }
-            of.rule(new Line.Rule(number(c), k == 0 ? null : Run.weak(deeds.of(cause), array(here.keySet()), code, share)));
+            of.rule(new Line.Rule(number(c), k == 0 ? null : Run.weak(deed(cause, here.keySet().iterator().next()), array(here.keySet()), code, share)));
         });
     }
 
@@ -131,6 +144,7 @@ final class Hold {
 
     /** What fell, or was built over, is no longer weak. Of chunks in memory: what is away stands as it was. */
     private void tidy() {
+        named.values().removeIf(n -> ticks - n.last > KEPT);
         weak.forEach((c, here) -> {
             LevelChunk in = level.getChunkSource().getChunkNow(At.cx(c), At.cz(c));
             if (in != null && here.entrySet().removeIf(e -> names.of(in.getBlockState(pos(e.getKey()))) != e.getValue().code)) news.putIfAbsent(c, Cause.of(Base.id("weak"), null, null, WorldRules.ALL));

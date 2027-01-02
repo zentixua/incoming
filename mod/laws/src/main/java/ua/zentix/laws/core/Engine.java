@@ -514,6 +514,8 @@ public final class Engine implements Land {
         pages.entrySet().removeIf(e -> { if (due.holds(Set.of(e.getKey()))) return false; past += e.getValue().added(laws); return true; });
         now.clear();
         fresh.clear();
+        // what the game changes from here on is not told, so land handed over later is not to be taken back past it
+        recent.clear();
         feet.clear();
         moved = true;
         due.forget();
