@@ -166,7 +166,7 @@ public class Air {
     /** The one block has gone. */
     void opens(int x, int y, int z) {
         x -= x0; y -= y0; z -= z0;
-        if (sky(x, y, z)) return;
+        if (x <= 0 || y <= 0 || z <= 0 || x >= nx - 1 || y >= ny - 1 || z >= nz - 1) return;
         air[i(x, y, z)] = there[i(x, y, z)] = 1;
         if (rooms != null) rooms.opens(x, y, z);
         for (int k = 0; k < 3; k++) { joins(k, x, y, z); joins(k, x - (k == X ? 1 : 0), y - (k == Y ? 1 : 0), z - (k == Z ? 1 : 0)); }
