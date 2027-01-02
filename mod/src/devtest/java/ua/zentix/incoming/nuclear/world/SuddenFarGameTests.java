@@ -315,11 +315,17 @@ public final class SuddenFarGameTests {
                 Detonation d = NuclearEvents.get(level).detonations().getLast();
                 if (now < looked.stream().mapToLong(c -> ScarQueue.due(d, c)).max().orElseThrow() + 20) return;
                 came.in();
+                since[0] = now;
+                stage[0] = 4;
+            } else if (stage[0] == 4) {
+                // the server knows of their far picture from the next tick on
+                if (now == since[0]) return;
                 // where the player looks, the burst lies aside
                 ChunkPos eye = came.player.chunkPosition();
                 for (int x = -40; x <= 40; x++) for (int z = 20; z < 120; z++) FarLods.request(level, ChunkPos.asLong(eye.x + x, eye.z + z), false);
+                h.assertTrue(FarLods.get(level).stats()[7] > 7000, "nothing stands in the way: " + FarLods.get(level).stats()[7] + " chunks wait");
                 since[0] = now;
-                stage[0] = 4;
+                stage[0] = 5;
             } else {
                 long got = looked.stream().filter(c -> FarPicture.got(level.getServer(), came.player.getUUID(), c.toLong())).count();
                 h.assertTrue(now < since[0] + 150, "ruins of " + got + " chunks of " + looked.size() + " came");
