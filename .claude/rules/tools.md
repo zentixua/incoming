@@ -92,6 +92,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   `headless_mods.py`, `x11_record.py`, `clip_check.py`. Clients (`client-scenario.md`): `dev_client.sh`, `sandbox.sh`, `rented_box.sh`,
   `client_scenario.sh`, `prod_client.py`.
 - A library's scene without Incoming: `lab_film.sh`, `parts_shots.sh` (skill `sandbox`).
+- The trial of the new law of bursts (`lab/Burst`, sandbox word `burst`): `take_law.sh` brings the law from its branch, `burst_films.sh` films a pair of place and weight.
 - Parts other scripts call: `llvmpipe.py` (the context, includes, textures and targets of every `*_gl.py`; without libEGL, as in the cloud, `xvfb-run -a` before them), `hotswap.sh` (the clients), `renderdoc_ask.py` and `renderdoc_run.py` (`renderdoc.sh`), `portablemc_run.py` (`clean_install.py`), `rig_config.py`.
 - Release: `release_checks.py`, `prepare_publish.py` (the workflows), `clean_install.py`, `old_world.py` (skill `release`).
 - `trailer/`: `trailer.md`. `media/README.md`: clip delivery.

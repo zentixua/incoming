@@ -67,6 +67,10 @@ public final class Blast {
     public final Long2FloatOpenHashMap bent = new Long2FloatOpenHashMap();
     /** Bent less, a block shows nothing. */
     private static final double SHOWS = .2;
+    /** Another law has said what goes and when ({@link #told}): nothing is added to it. */
+    public boolean told;
+    /** Of {@link #told} blocks those nothing pushes, by {@link Room#key}: they lose their hold and come down whole. */
+    public final LongOpenHashSet drops = new LongOpenHashSet();
     /** The world of this run, for {@link #front}. */
     private Cells asked = Worn.NONE;
     private final Wave.Broken front = new Wave.Broken() {
@@ -100,6 +104,8 @@ public final class Blast {
      */
     public void run(Cells cells, double x, double y, double z, double kg, double ax, double ay, double az, double deep, double crater) {
         size = 0;
+        told = false;
+        drops.clear();
         fast.clear();
         index.clear();
         bent.clear();
@@ -288,6 +294,25 @@ public final class Blast {
     /** A block the body has knocked out on its way in: dust that goes first. Then {@link #sort}. */
     public void pierced(int x, int y, int z, double sx, double sy, double sz) {
         add(x, y, z, 0, sx, sy, sz, true);
+    }
+
+    /** For the trial of another law in place of this one (lab/Burst): no block goes or cracks but those it then {@link #goes names}; wave, harm and picture stay. */
+    public void told() {
+        told = true;
+        size = 0;
+        index.clear();
+        bent.clear();
+    }
+
+    /** One of them that only lets go. */
+    public void drops(int x, int y, int z, double t) {
+        drops.add(Room.key(x, y, z));
+        add(x, y, z, t, 0, 0, 0, false);
+    }
+
+    /** One of them. Then {@link #sort}. */
+    public void goes(int x, int y, int z, double t, double sx, double sy, double sz, boolean dust) {
+        add(x, y, z, t, sx, sy, sz, dust);
     }
 
     /** In the order they go. */
