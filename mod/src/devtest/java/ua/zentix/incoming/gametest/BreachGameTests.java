@@ -22,7 +22,8 @@ import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.registry.ModDataMaps;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.warhead.BreachModel;
+import ua.zentix.destruction.game.Materials;
+import ua.zentix.destruction.law.Cut;
 import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.HashSet;
@@ -31,7 +32,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * breach of the slab by an applied charge (FM 5-250, {@link BreachModel}; complaint 23.10: a rocket on the bridge deck a meter of stone
+ * breach of the slab by an applied charge (FM 5-250, {@link Cut}; complaint 23.10: a rocket on the bridge deck a meter of stone
  *  over the river and across the stadium field above the room left a hole in the block). A slab of stone above a void: thinner than the breach radius
  *  is a hole according to the law, thicker is not broken (only the crater on top). The soil is a half-space - a regular crater
  * ({@code BlastGameTests.craterTest}): there is no void underneath - there is no breach.
@@ -61,7 +62,7 @@ public final class BreachGameTests {
      *  picture of the target - a slab above the void or a support) - the same result: the slab is there and only where the breach rays demolish it,
      *  as thick as a slab (front review F: the client measured the slab with his rule and showed the breach where the server did not break through).
      * Without {@code blast} - only a support: on the boards, the wave breaks what is further than the breach (their pressure-impulse curve), and the demolished
-     *  cannot be distinguished from the broken one; the support beam is the same {@code SlabBreach.march} as the stone breaker with {@code blast}.
+     *  cannot be distinguished from the broken one; the support beam is the same {@code Opening.plate} as the stone breaker with {@code blast}.
      */
     private static void slab(GameTestHelper h, WeaponType weapon, BlockState block, int thickness, boolean breaks, boolean blast) {
         ServerLevel level = h.getLevel();
@@ -77,13 +78,12 @@ public final class BreachGameTests {
             level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
         double tnt = weapon.spec().charge();
-        BreachModel.Material material = ModDataMaps.Penetrability.of(block).breaching();
-        h.assertTrue(material != null, "the block does not have a breach group: " + block);
-        double r = material.radius(tnt, BreachModel.UNTAMPED) / ModDataMaps.Penetrability.of(block).thickness();
+        Cut material = Materials.of(block).cut();
+        double r = material.depth(tnt, Cut.ON_FACE) / Materials.of(block).thickness();
         h.assertTrue(breaks == r > thickness, String.format(Locale.ROOT, "check empty: R %.2f m, plate %d m", r, thickness));
         Vec3 at = weapon == WeaponType.MISSILE ? Vec3.atBottomCenterOf(top.above()) : Vec3.atCenterOf(top);
         // package support - before the explosion: the package leaves before the rays
-        S2C.Blast.Support support = Warheads.support(level, at, tnt, S2C.Blast.DOWN, null).orElse(null);
+        S2C.Blast.Support support = Warheads.support(level, at, tnt, S2C.Blast.DOWN).orElse(null);
         h.assertTrue(support != null, "the charge is at the edge of the plate, but there is no support in the package");
         h.assertTrue(!support.loose(), "slab - not loose");
         h.assertTrue(breaks == support.slab() > 0, String.format(Locale.ROOT, "package support: plate %.2f m, and breach %s", support.slab(), breaks));

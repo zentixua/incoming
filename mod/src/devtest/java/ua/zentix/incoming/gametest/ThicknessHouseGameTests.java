@@ -21,7 +21,8 @@ import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.Article;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.warhead.BreachModel;
+import ua.zentix.destruction.game.Materials;
+import ua.zentix.destruction.law.Cut;
 import ua.zentix.incoming.warhead.ContactPath;
 import ua.zentix.incoming.warhead.Warheads;
 
@@ -128,9 +129,9 @@ public final class ThicknessHouseGameTests {
         double charge = weapon.spec().charge();
         BlockState barrier = hit == Hit.ROOF ? Blocks.OAK_PLANKS.defaultBlockState() : wall;
         double path = (hit == Hit.ROOF ? 1 : layers) * thickness(barrier);
-        double radius = Penetrability.of(barrier).breaching().radius(charge, BreachModel.UNTAMPED);
+        double radius = Materials.of(barrier).cut().depth(charge, Cut.ON_FACE);
         boolean breach = hit != Hit.GROUND && path < radius;
-        var support = Warheads.support(level, at, charge, source.getDeltaMovement().normalize(), source);
+        var support = Warheads.support(level, at, charge, source.getDeltaMovement().normalize());
         if (hit != Hit.GROUND) h.assertTrue(support.isPresent() && (support.get().slab() > 0) == breach,
                 "normal contact decision differs from material path / FM radius: " + path + " / " + radius + ", " + support);
         // The fuzed body moves on from its contact as in flight (StrikeProjectile.burst): the charge goes off where the fuze fires.

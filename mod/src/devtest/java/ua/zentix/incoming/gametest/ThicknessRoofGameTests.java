@@ -20,7 +20,7 @@ import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.Article;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.warhead.BreachModel;
+import ua.zentix.destruction.law.Cut;
 import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.ArrayList;
@@ -76,7 +76,7 @@ public final class ThicknessRoofGameTests {
                 gone++;
                 far = Math.max(far, Math.hypot(x - 32, z - 32));
             }
-            double radius = Penetrability.of(Blocks.OAK_PLANKS.defaultBlockState()).breaching().radius(weapon.spec().charge(), BreachModel.UNTAMPED);
+            double radius = Cut.POOR.depth(weapon.spec().charge(), Cut.ON_FACE);
             if (!logged[0]) {
                 logged[0] = true;
                 Incoming.LOG.info("THICKROOF {} charge={} FM={} planks gone={} farthest={} m", weapon, weapon.spec().charge(),

@@ -9,7 +9,6 @@ import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.destruction.api.Destruction;
-import ua.zentix.destruction.game.Materials;
 import ua.zentix.destruction.law.Cut;
 import ua.zentix.incoming.nuclear.model.BlastDamage;
 import ua.zentix.incoming.nuclear.world.BlockResponse;
@@ -20,7 +19,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Explosion;
-import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -75,18 +73,11 @@ public final class Warheads {
         detonate(level, weapon, pos, projectile, owner, null);
     }
 
-    /** Whether {@link #ahead} is of any use. */
-    public static boolean foresees() {
-        return Detonation.foresees();
-    }
-
-    /** A round on its way will burst at {@code pos} in so many ticks, if nothing comes between: the explosions library works out meanwhile what that breaks ({@link Detonation#ahead}). */
-    public static void ahead(ServerLevel level, WeaponType weapon, Vec3 pos, Entity projectile, @Nullable UUID owner, List<BlockPos> holed, int ticks) {
-        double kg = weapon.spec().charge();
-        if (!(kg > 0)) return;
-        Vec3 axis = axis(projectile);
-        Cause cause = StrikeWiring.cause(StrikeRules.live(), owner, projectile.getType());
-        SurfaceBlast.charge(level, weapon, pos, support(level, pos, kg, axis, projectile).orElse(null), holed, axis, projectile, owner, cause).ahead(level, projectile.getUUID(), ticks);
+    /** The charge of a round that will burst there, as {@link SurfaceBlast} will ask for it. */
+    static Detonation charge(ServerLevel level, WeaponType weapon, ContactPath.Burst burst, Entity body, @Nullable UUID owner) {
+        Vec3 axis = axis(body);
+        Cause cause = StrikeWiring.cause(StrikeRules.live(), owner, body.getType());
+        return SurfaceBlast.charge(level, weapon, burst.at(), support(level, burst.at(), weapon.spec().charge(), axis).orElse(null), burst.holed(), axis, body, owner, cause);
     }
 
     /** Same, as order round {@code round}'s impact: its impact work lasts while this blast's jobs run ({@link ImpactWork}). */
@@ -287,14 +278,9 @@ public final class Warheads {
 
     // ================================================================ Shahed, missile, Grad, Lancet
 
-    /**
-     * Impact-axis support for {@code tntKg} kg TNT contacting face at {@code at} ({@link SlabBreach#support}):
-     * for the client's picture; breaks nothing, so no events.
-     */
-    public static Optional<S2C.Blast.Support> support(ServerLevel level, Vec3 at, double tntKg, @Nullable Vec3 axis, @Nullable Entity direct) {
-        Explosion e = new Explosion(level, direct, null, null, at.x, at.y, at.z, (float) breakReach(tntKg), false,
-                Explosion.BlockInteraction.KEEP, ModParticles.NONE.get(), ModParticles.NONE.get(), ua.zentix.incoming.registry.ModSounds.SILENT);
-        return SlabBreach.support(level, at, tntKg, axis, e, new ExplosionDamageCalculator());
+    /** What lies under {@code kg} that bursts there, for the charge and for the client's picture ({@link StruckFace}); breaks nothing. */
+    public static Optional<S2C.Blast.Support> support(ServerLevel level, Vec3 at, double kg, @Nullable Vec3 axis) {
+        return StruckFace.of(level, at, kg, axis);
     }
 
     /** Farthest a {@code tntKg} charge's wave breaks anything: the weakest block at the lowest spread, blocks. */
@@ -421,7 +407,7 @@ public final class Warheads {
                 inPlots = Craft.inPlotGrid(level, new net.minecraft.world.level.ChunkPos(BlockPos.containing(pos)));
                 onCraft = inPlots || !Craft.near(level, pos, 1).isEmpty();
                 // Struck material and whether slab over void: same breach that will remove slab (client target visual).
-                Optional<S2C.Blast.Support> support = onCraft || !(spec.charge() > 0) ? Optional.empty() : support(level, pos, spec.charge(), axis, direct);
+                Optional<S2C.Blast.Support> support = onCraft || !(spec.charge() > 0) ? Optional.empty() : support(level, pos, spec.charge(), axis);
                 // the strike's show: until the cloud's apex and the end of its crater fuel
                 boolean fuel = !onCraft && spec.fuelAtImpact() > 0 && !mat.isWater() && area.rules().fire() && StrikeRules.fireBurnsOut(level);
                 int show = Math.max(StrikeShow.apexTicks(level), fuel ? StrikeShow.fuelTicks(spec, spec.pool().cells()) : 0);
@@ -676,7 +662,7 @@ public final class Warheads {
             if (open || cover <= pos.y) d = Detonation.of(pos, law.tnt(), cause);
             else {
                 Vec3 at = beside(level);
-                in = Materials.of(level.getBlockState(BlockPos.containing(at.x, pos.y, at.z))).cut();
+                in = Destruction.stuff(level.getBlockState(BlockPos.containing(at.x, pos.y, at.z))).cut();
                 d = Detonation.of(at, law.tnt(), cause).on(Direction.DOWN, at.y - pos.y);
             }
             return d.by(direct, ModDamageTypes.source(level, ModDamageTypes.STRIKE, direct, StrikeOwner.online(level, owner))).unseen();

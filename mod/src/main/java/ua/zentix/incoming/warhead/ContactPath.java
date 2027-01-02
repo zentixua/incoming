@@ -33,7 +33,7 @@ import java.util.List;
  * A block stands for its represented material: the body spends the material's time in it and leaves through the far
  * face (the rest of the cell is that same element, not air it flies through); a point inside a block is placed
  * proportionally along its path from where the walk entered the cell, not from where the matter starts in its shape
- * (approximation: up to half a block off in a bottom slab hit from above; {@code SlabBreach} puts a charge on a surface
+ * (approximation: up to half a block off in a bottom slab hit from above; {@link StruckFace} puts a charge on a surface
  * back on its face). Fluid, impenetrable and indestructible blocks (bedrock, obsidian, as for the wave), unready chunks
  * and the world edge stop the nose where they begin. Airframe noses crush rather than pierce: bodies without a
  * penetrator use Young's flat-nose coefficient.
@@ -289,7 +289,7 @@ public final class ContactPath {
             if (!level.isInWorldBounds(b) || !Terrain.ready(level, b)) return null;
             BlockState state = level.getBlockState(b);
             if (!state.getFluidState().isEmpty()) return null;
-            double len = Math.max(1e-4, SlabBreach.exit(b, at, dir).distanceTo(at));
+            double len = Math.max(1e-4, MaterialPath.exit(b, at, dir));
             VoxelShape shape = state.getCollisionShape(level, b);
             double matter = MaterialPath.inside(shape, b, at, dir, len);
             Cell cell;

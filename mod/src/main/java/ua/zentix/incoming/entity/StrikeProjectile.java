@@ -64,6 +64,7 @@ import ua.zentix.incoming.target.Target;
 import ua.zentix.incoming.target.TargetTracker;
 import ua.zentix.incoming.util.Nbt;
 import ua.zentix.incoming.warhead.DebrisSpawner;
+import ua.zentix.incoming.warhead.Foretold;
 import ua.zentix.incoming.warhead.ContactPath;
 import ua.zentix.incoming.warhead.Warheads;
 
@@ -1122,6 +1123,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
     protected void impact(ServerLevel level, Vec3 point, @Nullable Entity hitEntity) {
         RoundRef r = round;
         endRound(RoundEnd.impact(point, weapon().spec().warheadTnt()));
+        foretold.bursts(level, point);
         discard();
         // the round's impact work lasts while its blast's jobs run (strike.ImpactWork)
         Warheads.detonate(level, weapon(), point, this, ownerId(), r, holed);
@@ -1404,22 +1406,15 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         return true;
     }
 
-    /**
-     * Ticks before its burst at which a round says where that will be. The first time is for what hangs on weight and height alone, and takes seconds of a great charge; the later ones know better from which side it comes.
-     */
-    private static final int[] FORESEES = {200, 40, 16, 8, 4, 2};
-    /** How many of them have been said. */
-    private int foreseen;
+    /** What it has told the explosions library of the burst it flies to. */
+    private final Foretold foretold = new Foretold(this);
 
-    /** Says its burst ahead ({@link Warheads#ahead}): at the first thing between it and its aim, else at the aim, as {@link #advance} will have it. */
+    /** Says its burst ahead: at the first thing between it and its aim, else at the aim, as {@link #advance} will have it. */
     private void foresee(ServerLevel level, Vec3 dir) {
-        if (!Warheads.foresees() || nuclear != null || !armed() || !onFinalLeg() || tracker == null || !(speed > 0)) return;
+        if (nuclear != null || !armed() || !onFinalLeg() || tracker == null || !(speed > 0)) return;
         Vec3 pos = position(), aim = tracker.point(), to = aim.subtract(pos);
         double ticks = to.length() / speed;
-        int stage = foreseen;
-        while (stage < FORESEES.length && ticks <= FORESEES[stage]) stage++;
-        if (stage == foreseen || to.dot(dir) <= 0 || !Terrain.readyAlong(level, pos, aim)) return;
-        foreseen = stage;
+        if (!foretold.due(ticks) || to.dot(dir) <= 0 || !Terrain.readyAlong(level, pos, aim)) return;
         Vec3 contact = blockContact(level, pos, aim);
         // where nothing is met it goes on past an aim that hangs in the air
         if (contact == null) {
@@ -1430,7 +1425,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
             if (on) return;
         }
         ContactPath.Burst burst = contact == null ? new ContactPath.Burst(aim, List.of()) : ContactPath.burst(level, weapon(), contact, to);
-        Warheads.ahead(level, weapon(), burst.at(), this, ownerId(), burst.holed(), Math.max(1, (int) ticks));
+        foretold.says(level, weapon(), burst, ownerId(), ticks);
     }
 
     /**
@@ -1728,6 +1723,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
     public void remove(RemovalReason reason) {
         if (reason.shouldDestroy() && !isRemoved() && !level().isClientSide()) noteForeignRemoval(reason);
         failRoundIfDestroyed(reason);
+        if (level() instanceof ServerLevel level) foretold.over(level);
         super.remove(reason);
         releaseTickets();
     }

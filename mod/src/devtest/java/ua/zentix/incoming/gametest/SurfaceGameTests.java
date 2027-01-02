@@ -28,7 +28,7 @@ import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.Article;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
-import ua.zentix.incoming.warhead.BreachModel;
+import ua.zentix.destruction.law.Cut;
 import ua.zentix.incoming.warhead.BuriedBlast;
 import ua.zentix.incoming.warhead.Penetration;
 import ua.zentix.incoming.warhead.Warheads;
@@ -241,10 +241,10 @@ public final class SurfaceGameTests {
 
     /**
      * breach radius according to FM 5-250, m: K = R³·M·C, external charge without tamping; M - tab. B-3 by radius steps, group
-     *  “rock, good masonry, concrete block” - flooring stone and roof concrete ({@link BreachModel}).
+     *  “rock, good masonry, concrete block” - flooring stone and roof concrete ({@link Cut}).
      */
     static double breachRadius(double tntKg) {
-        return BreachModel.Material.ROCK.radius(tntKg, BreachModel.UNTAMPED);
+        return Cut.ROCK.depth(tntKg, Cut.ON_FACE);
     }
 
     /** FM rounds the breach radius of the external charge up to ½ foot (~0,25 m, 3-12b): legal tolerance in both directions, m. */
