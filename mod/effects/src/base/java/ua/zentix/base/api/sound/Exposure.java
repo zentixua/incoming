@@ -98,6 +98,19 @@ public final class Exposure {
         return kg > 0 ? AUDIBLE.computeIfAbsent((int) Math.rint(200 * Math.log(kg)), k -> solve(Math.exp(k / 200.))) : 0;
     }
 
+    /** Farther than this nobody is told of a blast, m: its sound would be a minute and a half on the way, and haze has closed by then. */
+    public static final double FURTHEST = 32_000;
+
+    /**
+     * How far off a blast is told of and played, whoever's it is, m: as far as it is heard on a quiet night ({@link #audible}). Its smoke is not seen from further through the
+     * haze of clear air ({@code ExposureTest.smokeIsNotSeenFromFurtherThanItIsHeard}); what hills, day, rain and distance leave of both is each client's to work out.
+     *
+     * @param kg of TNT in free air, more over ground ({@link Shock#GROUND}): what of the charge works in the open
+     */
+    public static double reach(double kg) {
+        return Math.min(FURTHEST, audible(kg));
+    }
+
     private static double solve(double kg) {
         double threshold = QUIET_NIGHT_A + 10 * Math.log10(INTEGRATION_S), lo = 1, hi = 1e7;
         if (ofCharge(kg, hi) >= threshold) return hi;

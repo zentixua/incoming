@@ -56,7 +56,14 @@ final class MultiplayerScenario {
     private long flash;
     private String sky = "";
 
-    MultiplayerScenario(boolean attacker, boolean house, int burst) {
+    /** A hundred TNT go off beside Alpha, and Bravo hears and sees them from {@link #OFF} blocks. */
+    private final boolean depot;
+    private static final int[] OFF = {1000, 2000, 5000};
+    /** Ticks for one depot: the sound needs 300 to the farthest. */
+    private static final int EACH = 460;
+
+    MultiplayerScenario(boolean attacker, boolean house, boolean depot, int burst) {
+        this.depot = depot;
         this.burst = burst;
         if (burst > 0) NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) -> sky());
         this.attacker = attacker;
@@ -88,6 +95,7 @@ final class MultiplayerScenario {
         // a returning player is a late joiner: the server resends the clouds of strikes that burst while it was away (time rule 10)
         if (rejoins > 0 && t % 200 == 0 && t <= 800) Incoming.LOG.info("SCENARIO mp late clouds at {} t: {}", t, ua.zentix.incoming.client.far.FarBlasts.describe());
         if (burst > 0) burstStep(mc, t);
+        else if (depot) depotStep(mc, t);
         else if (house) houseStep(mc, t);
         else if (attacker) attackerStep(mc, t);
         else targetStep(mc, t);
@@ -112,6 +120,28 @@ final class MultiplayerScenario {
         if (alphaSeen < 0 && mc.getConnection().getPlayerInfo("Alpha") != null) alphaSeen = t;
         if (rejoins == 0 && alphaSeen >= 0 && t == alphaSeen + 240) leave(mc);
         if (rejoins == 1 && t == 1000) finish(mc, "done");
+    }
+
+    private void depotStep(Minecraft mc, int t) {
+        boolean both = mc.getConnection().getPlayerInfo(attacker ? "Bravo" : "Alpha") != null;
+        if (!attacker) {
+            if (both) alphaSeen = t;
+            else if (alphaSeen >= 0) finish(mc, "done");
+            return;
+        }
+        if (ordered < 0 && both && t >= 100) {
+            ordered = t;
+            for (String c : new String[]{"gamemode spectator @a", "time set noon", "gamerule doDaylightCycle false", "tp Alpha 0 -40 90 180 10"}) cmd(mc, c);
+        }
+        if (ordered < 0) return;
+        int of = (t - ordered) / EACH, at = (t - ordered) % EACH;
+        if (of >= OFF.length) finish(mc, "done");
+        else if (at == 10) cmd(mc, "tp Bravo " + OFF[of] + " -40 0 90 0");
+        else if (at == 110) {
+            Incoming.LOG.info("SCENARIO mp depot, {} blocks from Bravo", OFF[of]);
+            var dice = new java.util.Random(of);
+            for (int i = 0; i < 100; i++) cmd(mc, "summon tnt " + (dice.nextInt(24) - 12) + " -60 " + (dice.nextInt(24) - 12) + " {fuse:" + (20 + dice.nextInt(30)) + "}");
+        }
     }
 
     private void burstStep(Minecraft mc, int t) {

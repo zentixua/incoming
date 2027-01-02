@@ -8,6 +8,7 @@ import ua.zentix.scene.sound.OwnSources;
 import ua.zentix.scene.sound.TerrainEcho;
 import ua.zentix.scene.sound.EchoMix;
 import ua.zentix.base.api.sound.BlastPulse;
+import ua.zentix.base.api.sound.Exposure;
 import ua.zentix.base.api.sound.Outdoor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -32,12 +33,10 @@ import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.util.SoundWeather;
 import ua.zentix.incoming.client.fx.ClientAir;
-import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.fx.BlastHit;
 import ua.zentix.incoming.client.fx.BlastSource;
 import ua.zentix.incoming.client.nuclear.Deafness;
 import ua.zentix.incoming.nuclear.model.BlastModel;
-import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.incoming.sound.Spectra;
 import ua.zentix.incoming.warhead.BunkerImpact;
@@ -59,7 +58,7 @@ import java.util.Locale;
  * is a model track on our own source ({@link BlastPulse}); terrain echoes are {@link BlastEchoes}; air and barriers
  * muffle highs ({@link SoundFilters});</li>
  * <li>farther — the far perspective via the {@link Outdoor} propagation model ({@link #far}); audible range comes
- * from charge ({@link HearingModel#audibleRangeM}).</li>
+ * from charge ({@link Exposure#reach}).</li>
  * </ul>
  * The blast seed selects the recording variant ({@code S2C.Blast} packet): each blast sounds different, while its
  * perspectives are one recording. Projectile engines dip under a loud blast ({@link Ducking}). All blast sounds
@@ -85,11 +84,11 @@ public final class BlastSounds {
     private BlastSounds() {}
 
     /**
-     * Audible blast range under normal conditions (R0 in {@link Outdoor}), blocks: from charge, but no farther than
-     * the server sends blasts ({@link IncomingConfig#FAR_RANGE_MAX}).
+     * Audible blast range under normal conditions (R0 in {@link Outdoor}), blocks: from charge, as far
+     * as the server sends blasts.
      */
     public static double range(BlastSource s) {
-        return Math.min(IncomingConfig.FAR_RANGE_MAX, HearingModel.audibleRangeM(s.chargeKg()));
+        return Exposure.reach(Shock.GROUND * s.chargeKg());
     }
 
     /** The blast as the library's ear takes it; one on the ground gives back its wave. */

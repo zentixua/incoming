@@ -10,7 +10,7 @@ import ua.zentix.incoming.strike.Loadout;
  */
 public final class IncomingConfig {
     /** Beyond this distance in blocks, the server sends no distant flights or explosions ({@code visibility.far_range} is capped here). */
-    public static final int FAR_RANGE_MAX = 32_000;
+    public static final int FAR_RANGE_MAX = (int) ua.zentix.base.api.sound.Exposure.FURTHEST;
     public static final Server SERVER;
     public static final ModConfigSpec SERVER_SPEC;
     public static final Client CLIENT;
