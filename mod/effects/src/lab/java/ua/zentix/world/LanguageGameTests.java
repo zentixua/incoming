@@ -21,6 +21,7 @@ import ua.zentix.laws.v1.Gift;
 import ua.zentix.laws.v1.Handle;
 import ua.zentix.laws.v1.Laws;
 import ua.zentix.laws.v1.News;
+import ua.zentix.laws.v1.Rule;
 
 /** A mod that knows only the language ({@link ua.zentix.laws.v1}) and {@link LawsOf}, in a real world. */
 @GameTestHolder(Base.ID)
@@ -161,6 +162,26 @@ public final class LanguageGameTests {
             LineGameTests.over(t, of);
             t.assertTrue(fell[0] == 25, fell[0] + " of the 25 boards of the roof fell");
             ear.close();
+        }));
+    }
+
+    /** A mod says that a roof bears next to nothing: it comes down in its name, and /why says so. */
+    @GameTest(template = "pad", batch = "said_hold", timeoutTicks = 2400)
+    public static void whatIsSaidToBearNothingFalls(GameTestHelper t) {
+        BlockPos from = new BlockPos(1, 2, 1), to = new BlockPos(6, 5, 6), middle = new BlockPos(3, 5, 3);
+        for (BlockPos p : BlockPos.betweenClosed(from, to)) if (p.getX() == 1 || p.getX() == 6 || p.getZ() == 1 || p.getZ() == 6 || p.getY() == 5) t.setBlock(p, Blocks.OAK_PLANKS);
+        LevelLaws of = WorldLaws.of(t.getLevel());
+        Laws laws = LawsOf.level(t.getLevel());
+        Cause by = cause();
+        Rule rule = Rule.at(LawsOf.spot(t.getLevel(), t.absolutePos(middle)), 9, by);
+        Deed[] held = {laws.hold(rule.times("bears", .9))};
+        t.runAfterDelay(20, () -> held[0].change(rule.times("bears/wood", .01)));
+        t.runAfterDelay(30, () -> t.succeedWhen(() -> {
+            LineGameTests.over(t, of);
+            List<News> why = laws.why(LawsOf.spot(t.getLevel(), t.absolutePos(middle)));
+            t.assertTrue(why.stream().anyMatch(n -> n.text("why").equals("weakened") && n.cause().id().equals(by.id())), "the roof: " + why);
+            Base.LOG.info("WHY {}", Why.line(t.getLevel(), t.absolutePos(middle), why.getLast()).getString());
+            held[0].end();
         }));
     }
 
