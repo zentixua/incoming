@@ -31,6 +31,10 @@ class SpokenTest {
         @Override public void change(long deed, byte[] said) { kept.put(deed, said); }
         @Override public Cause cause(long deed) { return by.getOrDefault(deed, Cause.of("world", new UUID(0, deed), null)); }
         @Override public double[] where(Place p) { return body == null ? null : new double[]{body[0] + p.x(), body[1] + p.y(), body[2] + p.z()}; }
+        double[] pushed = new double[3];
+        List<Place> stand = List.of();
+        @Override public List<Place> bodies(Place p, double r) { return stand; }
+        @Override public void push(Place p, Cause c, double x, double y, double z) { pushed[0] += x; pushed[1] += y; pushed[2] += z; }
         @Override public int at(long at) { return g.at(at).code(); }
         @Override public double get(Place p, String w) { return Double.NaN; }
         @Override public double[] way(Place p, String w) { return null; }
@@ -193,6 +197,50 @@ class SpokenTest {
         ticks(60);
         assertFalse(g.history.isEmpty());
         for (long v : g.engine.audit()) assertEquals(0, v);
+    }
+
+    /** A force that lasts: a wall bears a weak one for ever, a strong one takes it; a body gets it tick by tick; after a start an endless one sleeps until it is said again. */
+    @Test
+    void aForceLasts() {
+        ticks(3);
+        List<News> done = new ArrayList<>();
+        laws.told("done", done::add);
+        Gift on = Gift.at(at(0, 1.5, 4.5), 1.5, BY);
+        Deed weak = laws.give(on.push(-500, 0, 0).steady(), 0);
+        laws.give(on.push(-1500, 0, 0).over(3), 0);
+        ticks(70);
+        assertTrue(g.history.isEmpty(), g.history::toString);
+        assertEquals(1, done.size());
+        assertEquals(64, done.getFirst().tick());
+        UUID body = new UUID(3, 4);
+        Deed wind = laws.give(Gift.at(Place.of("world", body, 0, 0, 0), 0, BY).push(30, 0, 0).steady(), 0);
+        ticks(40);
+        assertEquals(60, out.pushed[0], 1e-6);
+        g.stop();
+        g.again(new Engine(Scene.laws()));
+        laws = g.voice = new Voice(out, g.engine, new PlainFacts(), out.kept.values());
+        assertEquals(2, laws.deeds("mod").size());
+        ticks(20);
+        assertEquals(60, out.pushed[0], 1e-6, "it sleeps after a start");
+        Deed strong = laws.deeds("mod").stream().filter(d -> d.id().equals(weak.id())).findFirst().orElseThrow();
+        strong.change(on.push(-3_000_000, 0, 0).steady());
+        ticks(60);
+        assertFalse(g.history.isEmpty(), "nothing takes the wall");
+        strong.end();
+        laws.deeds("mod").forEach(Deed::end);
+        assertTrue(laws.deeds("mod").isEmpty());
+        assertNotNull(wind.id());
+        laws.give(Gift.at(Place.of("world", body, 0, 0, 0), 0, BY).push(0, 7, 0), 0);
+        ticks(2);
+        assertEquals(7, out.pushed[1], 1e-6);
+        // two stand where nothing else does: each has half
+        out.stand = List.of(Place.of("world", body, 0, 0, 0), Place.of("world", new UUID(5, 6), 0, 0, 0));
+        out.pushed = new double[3];
+        laws.give(Gift.at(at(20.5, .5, 20.5), 0, BY).push(0, 0, 8), 1);
+        ticks(19);
+        assertEquals(0, out.pushed[2]);
+        ticks(3);
+        assertEquals(8, out.pushed[2], 1e-6);
     }
 
     /** A charge that a body carries goes off where the body is by then; one whose body is gone never does. */
@@ -408,6 +456,7 @@ class SpokenTest {
         assertThrows(IllegalArgumentException.class, () -> laws.told("heard", n -> {}));
         assertThrows(UnsupportedOperationException.class, () -> laws.give(g.put("wood", 1), 0));
         assertThrows(UnsupportedOperationException.class, () -> laws.give(g.heat(1).over(3), 0));
+        assertThrows(UnsupportedOperationException.class, () -> laws.give(g.put("tnt", 1).push(1, 0, 0), 0));
         assertTrue(laws.deeds("mod").isEmpty());
     }
 

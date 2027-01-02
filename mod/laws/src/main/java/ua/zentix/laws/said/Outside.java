@@ -4,7 +4,7 @@ import ua.zentix.laws.core.Line;
 import ua.zentix.laws.v1.Cause;
 import ua.zentix.laws.v1.Place;
 
-import java.util.UUID;
+import java.util.List;
 
 /** What the language needs of the world it is spoken in. */
 public interface Outside {
@@ -29,6 +29,10 @@ public interface Outside {
 
     /** Where in the world that place of a frame is now, blocks; null: it is not here now, and may come back; of one that is no more {@link Voice#gone} is told. On the world's thread. */
     double[] where(Place of);
+    /** Bodies that reach into that ball, or into the block its middle is in, each as a place in its own frame. On the world's thread. */
+    List<Place> bodies(Place middle, double radius);
+    /** That body is pushed so much, N·s, on top of how it moves. On the world's thread. */
+    void push(Place body, Cause by, double x, double y, double z);
     /** The code of what stands there now, or -1: that is not in memory. Any thread. */
     int at(long at);
     /** What the world itself knows of a place by a word the engine has no answer to; NaN: nothing. Any thread. */

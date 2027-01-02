@@ -139,7 +139,7 @@ final class LevelLaws implements Keeper {
         Run of = laws.apply(names, substances);
         engine = new Engine(of);
         journal = new Journal(shelf, of, engine);
-        deeds.keep(engine.deeds());
+        deeds.keep(engine.deeds(), engine.world());
         opened = engine.world();
         voice = new Voice(new Spoken(this, deeds), engine, of.facts, deeds.said());
         hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L), this);

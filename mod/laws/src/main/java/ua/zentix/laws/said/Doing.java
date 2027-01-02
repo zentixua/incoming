@@ -16,6 +16,12 @@ final class Doing implements Deed {
     /** The tick in which it comes; 0: the world has not heard of it yet. Below 0 it waits for the body that carries it, which is not in memory: so many ticks are left, and one more. */
     volatile long due;
     volatile boolean over;
+    /** Endless, and the world has been closed since: it is there, and does nothing until it is said again. */
+    volatile boolean asleep;
+    boolean pushes() { double[] q = gift.push(); return q[0] != 0 || q[1] != 0 || q[2] != 0; }
+    boolean lasts() { return gift.over() != 0; }
+    /** The first tick in which nothing more is given. */
+    long until() { return Double.isInfinite(gift.over()) ? Long.MAX_VALUE : due + Math.max(1, Math.round(gift.over() * 20)); }
     /** It came, and was not called off before. */
     volatile boolean came;
     /** The block its middle was in when the engine last heard of it. */

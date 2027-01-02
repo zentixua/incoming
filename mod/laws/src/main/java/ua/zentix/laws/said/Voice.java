@@ -39,7 +39,7 @@ public final class Voice implements Laws {
     /** @param kept what was written down of deeds that may still be to come ({@link Outside#keep}) */
     public Voice(Outside out, Engine engine, Facts facts, Collection<byte[]> kept) {
         this.out = out; this.engine = engine; this.facts = facts;
-        for (byte[] b : kept) { Doing d = Doing.read(this, b); if (d != null && (d.due > engine.world() || d.due < 0)) live.put(d.number, d); if (d != null && d.due < 0) again.add(d); }
+        for (byte[] b : kept) { Doing d = Doing.read(this, b); if (d != null && goesOn(d, engine.world())) { live.put(d.number, d); d.asleep = d.due > 0 && d.due <= engine.world() && d.until() == Long.MAX_VALUE; if (d.due < 0) again.add(d); } }
         opened = engine.world();
         // what the log has told again while it was played was told before
         engine.met(false);
@@ -48,8 +48,9 @@ public final class Voice implements Laws {
     /** Whose deed it was, by what was kept of it; null: a later version wrote it. */
     public static Cause cause(byte[] said) { Doing d = Doing.read(null, said); return d == null ? null : d.cause; }
 
-    /** Whether a deed kept so goes on though the engine knows nothing of it: it waits for a body. */
-    public static boolean waits(byte[] said) { Doing d = Doing.read(null, said); return d != null && d.due < 0; }
+    /** Whether a deed kept so goes on though the engine knows nothing of it: it waits for a body, or is a force that lasts. */
+    public static boolean waits(byte[] said, long tick) { Doing d = Doing.read(null, said); return d != null && (d.due < 0 || d.pushes() && goesOn(d, tick)); }
+    private static boolean goesOn(Doing d, long tick) { return d.due < 0 || d.due > tick && d.due < Long.MAX_VALUE || d.due > 0 && d.lasts() && d.due < Long.MAX_VALUE && d.until() > tick; }
 
     // ---- what is said ----
 
@@ -88,6 +89,8 @@ public final class Voice implements Laws {
         Place p = d.gift.at();
         double[] at = p.frame() == null ? new double[]{p.x(), p.y(), p.z()} : out.where(p);
         if (at == null) { d.due = engine.world() - d.due; out.change(d.number, d.bytes()); return; }
+        // a push is given when it comes, for then it is known who stands there
+        if (d.lasts()) return;
         d.at = block(at[0], at[1], at[2]);
         long in = d.due - engine.world() - 1;
         Values.G g = d.gift;
@@ -95,8 +98,41 @@ public final class Voice implements Laws {
         if (d.bored.length > 0) out.hear(new Line.Give(Math.max(0, in - 1), Run.bored(d.number, d.bored)));
         g.put().forEach((s, kg) -> { if (kg != 0) out.hear(new Line.Give(in, Run.burst(d.number, d.at, s, kg))); });
         if (g.heat() != 0) out.hear(new Line.Give(in, Run.burst(d.number, d.at, "heat", g.heat() / TNT)));
-        double[] q = g.push();
-        if (q[0] != 0 || q[1] != 0 || q[2] != 0) out.hear(new Line.Give(in, Run.shove(d.number, at[0], at[1], at[2], g.radius(), q[0], q[1], q[2])));
+    }
+    /** A force of this tick. A body gets it tick by tick; what stands is asked each second whether it still bears it, for what held it may have gone since. */
+    private void presses(Doing d, long now) {
+        d.came = true;
+        Place p = d.gift.at();
+        double[] q = d.gift.push();
+        // totals over its time, or for each second
+        double a = Double.isInfinite(d.gift.over()) ? 1 : 1 / d.gift.over();
+        if (p.frame() != null) {
+            // what is away gets nothing, and its time stands still
+            if (out.where(p) == null) { if (d.until() != Long.MAX_VALUE) { d.due++; out.change(d.number, d.bytes()); } return; }
+        }
+        boolean second = p.frame() == null && (now - d.due) % 20 == 0;
+        thrust(d, q, a, second, Math.min(20, d.until() - now) / 20.);
+    }
+
+    /** The push is shared by all that stands there, bodies and blocks alike. {@code blocks}: those get theirs now, for so many seconds; 0: at once. */
+    private void thrust(Doing d, double[] q, double a, boolean blocks, double seconds) {
+        Place p = d.gift.at();
+        double r = d.gift.radius(), tick = seconds == 0 ? a : a / 20, all = seconds == 0 ? a : a * seconds;
+        if (p.frame() != null) { out.push(p, d.cause, q[0] * tick, q[1] * tick, q[2] * tick); return; }
+        List<Place> who = out.bodies(p, r);
+        double n = who.size() + (who.isEmpty() ? 1 : stand(p, r));
+        for (Place b : who) out.push(b, d.cause, q[0] * tick / n, q[1] * tick / n, q[2] * tick / n);
+        double left = (n - who.size()) / n * all;
+        if (!blocks || left == 0) return;
+        out.hear(new Line.Give(0, seconds == 0 ? Run.shove(d.number, p.x(), p.y(), p.z(), r, q[0] * left, q[1] * left, q[2] * left) : Run.press(d.number, p.x(), p.y(), p.z(), r, q[0] * left, q[1] * left, q[2] * left, seconds)));
+    }
+    /** Blocks that stand in a ball, or where its middle is. */
+    private int stand(Place p, double r) {
+        if (r == 0) return out.at(block(p.x(), p.y(), p.z())) > 0 ? 1 : 0;
+        int n = 0;
+        for (int x = floor(p.x() - r); x <= p.x() + r; x++) for (int y = floor(p.y() - r); y <= p.y() + r; y++) for (int z = floor(p.z() - r); z <= p.z() + r; z++)
+            if (sq(x + .5 - p.x()) + sq(y + .5 - p.y()) + sq(z + .5 - p.z()) <= r * r && out.at(At.of(x, y, z)) > 0) n++;
+        return n;
     }
     static long block(double x, double y, double z) { return At.of((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)); }
 
@@ -114,6 +150,10 @@ public final class Voice implements Laws {
             out.change(d.number, d.bytes());
             // it waits for its body, and may belong to another now
             if (d.due < 0) { if (g.at().frame() != null) return; d.due = engine.world() - d.due; }
+            // it is at work: what is new counts from now
+            if (d.due <= engine.world()) d.due = engine.world() + 1;
+            d.asleep = false;
+            out.change(d.number, d.bytes());
             says(d);
         });
     }
@@ -140,7 +180,7 @@ public final class Voice implements Laws {
             if (d.due == 0) return;
             out.hear(new Line.Off(d.number));
             // nobody is to find it waiting after a start
-            if (d.due < 0) { d.due = 0; out.change(d.number, d.bytes()); }
+            if (d.due < 0 || d.pushes()) { d.due = 0; out.change(d.number, d.bytes()); }
         });
     }
 
@@ -156,10 +196,10 @@ public final class Voice implements Laws {
             put = true;
             if (!(s.get("bursts") > 0) || e.getValue() < 0) throw not("lays or takes away " + e.getKey());
         }
-        if (g.over() != 0) throw not("gives anything over a time");
+        if (g.over() != 0 && (put || g.heat() != 0)) throw not("gives matter or heat over a time");
         if (g.light() != 0) throw not("gives light");
         if (g.heat() < 0) throw not("cools");
-        if (push && g.at().frame() != null) throw not("pushes a body");
+        if (push && g.at().frame() != null && g.radius() > 0) throw not("pushes all that is round a body");
         if (put && push) throw not("throws what it puts");
         return g;
     }
@@ -280,7 +320,10 @@ public final class Voice implements Laws {
                 says(d);
                 continue;
             }
-            if (d.due > now) continue;
+            if (d.due > now || d.asleep) continue;
+            if (d.lasts() && now < d.until()) { presses(d, now); continue; }
+            double[] q = d.gift.push();
+            if (!d.lasts() && d.pushes()) { thrust(d, q, 1, true, 0); }
             d.came = d.over = true;
             live.remove(d.number);
             d.gift.put().forEach((s, kg) -> { if (kg > 0) out.burst(d.number, d.cause, d.at, s, kg, true); });

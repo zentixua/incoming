@@ -59,7 +59,9 @@ public final class Run implements Laws {
     public static Mail touched(long deed, long from, long to) { return new Touched(deed, from, to); }
 
     /** A push on what stands in a ball, N·s: what is loose flies, what is joined bears it or breaks. */
-    public static Mail shove(long deed, double x, double y, double z, double radius, double px, double py, double pz) { return new Shove(deed, x, y, z, radius, px, py, pz); }
+    public static Mail shove(long deed, double x, double y, double z, double radius, double px, double py, double pz) { return new Shove(deed, x, y, z, radius, px, py, pz, 0); }
+    /** The same by a force that lasts so many seconds: its pressure counts, which a strong thing bears for ever. */
+    public static Mail press(long deed, double x, double y, double z, double radius, double px, double py, double pz, double seconds) { return new Shove(deed, x, y, z, radius, px, py, pz, seconds); }
 
     @Override public void step(Step s) {
         // whoever does anything to a block has the whole building it is in for himself, or another step of this tick could answer for the same block
@@ -135,7 +137,7 @@ public final class Run implements Laws {
             int f = 2 * k + (push[k] > 0 ? 1 : 0);
             List<Long> faces = in.stream().filter(a -> !stands(s, At.of(At.x(a) + D[f][0], At.y(a) + D[f][1], At.z(a) + D[f][2])).solid()).toList(), on = faces.isEmpty() ? in : faces;
             s.move(p.deed(), Holder.GIVEN, Holder.GROUND, Holder.NX + k, Math.round(push[k] * 1000));
-            for (long a : on) hits.add(a, new Hits.Hit(p.deed(), (byte) f, 1e9, Math.abs(push[k]) / on.size(), FASTEST));
+            for (long a : on) hits.add(a, new Hits.Hit(p.deed(), (byte) f, p.lasts() == 0 ? 1e9 : Math.abs(push[k]) / on.size() / p.lasts(), Math.abs(push[k]) / on.size(), FASTEST));
         }
     }
 
