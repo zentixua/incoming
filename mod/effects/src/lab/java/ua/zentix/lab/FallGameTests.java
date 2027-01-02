@@ -127,7 +127,7 @@ public final class FallGameTests {
             test.succeed();
             return;
         }
-        BlockPos o = place(test, 92);
+        BlockPos o = place(test, 94);
         for (BlockPos p : BlockPos.betweenClosed(o, o.offset(8, 14, 8))) {
             boolean wall = p.getX() == o.getX() || p.getX() == o.getX() + 8 || p.getZ() == o.getZ() || p.getZ() == o.getZ() + 8;
             if (wall || (p.getY() - o.getY()) % 4 == 3) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);

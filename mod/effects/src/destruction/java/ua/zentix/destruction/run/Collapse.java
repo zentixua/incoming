@@ -1332,8 +1332,8 @@ public final class Collapse {
                     continue;
                 }
                 way.div(from);
-                // what a harder blow gives goes into breaking it, as with a block that an event throws
-                way.mul((float) Math.min(WHOLE, by.push(x0 + p.at.x, y0 + p.at.y, z0 + p.at.z) * face(p, way) / Math.max(1, p.kg)));
+                // what a harder blow gives goes into breaking it, as with a block that an event throws; one that the wave meets again gets no more than that in all
+                way.mul((float) Math.min(Math.max(0, WHOLE - p.speed.dot(way)), by.push(x0 + p.at.x, y0 + p.at.y, z0 + p.at.z) * face(p, way) / Math.max(1, p.kg)));
                 p.speed.add(way);
                 solids.speed(p, p.speed);
                 int s = p.size();
@@ -1343,7 +1343,7 @@ public final class Collapse {
                 }
                 p.speedWas.set(p.speed);
                 p.told = 0;
-                shatter(p, s > 40 ? 14 : s > 8 ? 4 : 1, s > 40 ? .95f : .8f);
+                shatter(p, s > 40 ? Math.max(14, 2 * s / most) : s > 8 ? 4 : 1, s > 40 ? .95f : .8f);
                 drop(p);
             }
         } finally {

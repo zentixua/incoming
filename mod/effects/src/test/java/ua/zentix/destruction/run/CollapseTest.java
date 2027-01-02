@@ -656,7 +656,11 @@ class CollapseTest {
             c.gust(-100, 20, 1, far ? 0 : 90, far ? 90 : 110, (x, y, z) -> 150);
             assertEquals(n, c.pieces.size());
             if (far) assertEquals(0, p.speed.x, 1e-3);
-            else assertEquals(150 * 9 / p.kg, p.speed.x, .05 * 150 * 9 / p.kg);
+            else {
+                assertEquals(150 * 9 / p.kg, p.speed.x, .05 * 150 * 9 / p.kg);
+                for (int i = 0; i < 5; i++) c.gust(-100, 20, 1, 0, 200, (x, y, z) -> 1e6);
+                for (Piece q : c.pieces) assertTrue(q.speed.length() < 22, q.speed + " m/s");
+            }
             c.free();
         }
     }
