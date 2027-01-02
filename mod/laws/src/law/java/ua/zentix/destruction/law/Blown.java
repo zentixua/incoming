@@ -806,7 +806,4 @@ public final class Blown {
         for (int k = 0; k < 3; k++) v[k] = all == 0 ? 0 : v[k] / all * pace[i];
         return v;
     }
-
-    /** The worked air, to be looked at and not touched; null: there is none, or the answer has been given. */
-    Air air() { return air; }
 }

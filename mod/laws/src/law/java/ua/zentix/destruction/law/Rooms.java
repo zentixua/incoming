@@ -374,5 +374,4 @@ final class Rooms {
         int r = u[l] >= 0 ? la[l] : lb[l];
         return Air.carried(r == 0 ? RHO0 : mass[r] * one[r], r == 0 ? 0 : e[r] * one[r], u[l] * fill[l] * out);
     }
-    double kg(int i) { int r = of[i]; return r == 0 ? RHO0 : mass[r] * one[r]; }
 }
