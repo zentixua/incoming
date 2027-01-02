@@ -24,7 +24,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.destruction.api.Destruction;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.WaveLoad;
 import ua.zentix.incoming.progress.Progress;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.registry.ModDamageTypes;
@@ -202,6 +204,8 @@ final class BlastFront {
             queued.add(key(d, e));
         }
         sweepAircraft(level, d, w.front, r);
+        // a house that is coming down already has no ruins to be: its blocks are in no chunk
+        if (ruins) Destruction.gust(level, centre, w.front, r, (x, y, z) -> d.load(new Vec3(x, y, z)).push(WaveLoad.FRONT));
         w.front = Math.max(w.front, r);
         w.back = Math.max(w.back, back);
     }

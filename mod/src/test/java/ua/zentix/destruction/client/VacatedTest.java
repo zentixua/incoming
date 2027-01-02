@@ -36,6 +36,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.GameRegistries;
+import ua.zentix.scene.light.LateLight;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -82,6 +83,9 @@ class VacatedTest {
             client.setBoolean(w, true);
             w.chunks = new LevelChunk[WIDE * WIDE];
             w.lit = new LongOpenHashSet();
+            var queue = ClientLevel.class.getDeclaredField("lightUpdateQueue");
+            queue.setAccessible(true);
+            queue.set(w, new java.util.ArrayDeque<Runnable>());
             w.source = made(Source.class);
             w.source.of = w;
             w.light = lit ? new LevelLightEngine(w.source, true, true) : new LevelLightEngine(w.source, false, false) {
@@ -348,16 +352,72 @@ class VacatedTest {
         for (boolean lamps : new boolean[]{true, false}) for (int stays : new int[]{0, 1, 3, 20, 40, 60, 90}) for (int seed = 1; seed < 3; seed++) light(lamps, stays, seed);
     }
 
+    private static void lit(World w) {
+        for (LevelChunk c : w.chunks) {
+            for (int i = 0; i < c.getSectionsCount(); i++) w.light.updateSectionStatus(SectionPos.of(c.getPos(), c.getSectionYFromSectionIndex(i)), c.getSection(i).hasOnlyAir());
+            w.light.setLightEnabled(c.getPos(), true);
+        }
+        for (LevelChunk c : w.chunks) w.light.propagateLightSources(c.getPos());
+        w.light.runLightUpdates();
+    }
+
+    /** What a chunk's packet brings: its light as it is now, put in when the queue has come to it. */
+    private static void sent(World w, LevelChunk c) {
+        List<Runnable> all = new ArrayList<>();
+        for (LightLayer l : LightLayer.values()) for (int y = LOW / 16 - 1; y <= (LOW + HIGH) / 16; y++) {
+            SectionPos at = SectionPos.of(c.getPos(), y);
+            var data = w.light.getLayerListener(l).getDataLayerData(at);
+            if (data == null) continue;
+            var copy = data.copy();
+            all.add(() -> w.light.queueSectionData(l, at, copy));
+        }
+        LateLight.queued();
+        w.queueLightUpdate(() -> all.forEach(Runnable::run));
+    }
+
+    /** As the game does it: what has come is put in after the engine has looked at what changed. */
+    private static void frame(World w) {
+        LateLight.frame(w);
+        w.pollLightUpdates();
+        w.light.runLightUpdates();
+    }
+
+    /** A raid's or a wave's chunks come by the hundred, and their light ten a frame: blocks that go meanwhile, one by one or a house at once, leave no dark places. */
+    @Test
+    void lightThatCameBeforeIsNotLaidOverWhatWent() throws ReflectiveOperationException {
+        World ours = World.make(true), its = World.make(true);
+        for (World w : new World[]{ours, its}) {
+            build(w, 60, true, 7);
+            lit(w);
+        }
+        for (LevelChunk c : ours.chunks) sent(ours, c);
+        int[][] what = falls(ours, 60, 20);
+        for (int i = 0; i < what[0].length; i++) {
+            BlockPos p = new BlockPos(what[0][i], what[1][i], what[2][i]);
+            its.set(p, its.getBlockState(p).getFluidState().createLegacyBlock());
+        }
+        its.light.runLightUpdates();
+        Vacated out = leaves(ours, what);
+        out.fit();
+        out.go();
+        // one block by the game's own way
+        for (World w : new World[]{ours, its}) {
+            BlockPos p = new BlockPos(20, -1, 20);
+            w.set(p, Blocks.AIR.defaultBlockState());
+            if (w == ours) LateLight.looked(w, p);
+        }
+        its.light.runLightUpdates();
+        FallsShown falls = new FallsShown();
+        falls.relit(ours, out.lit).finish();
+        for (int i = 0; falls.late(ours) || i < 5; i++) frame(ours);
+        alike(ours, its, "light came late");
+    }
+
     private static void light(boolean lamps, int stays, int seed) throws ReflectiveOperationException {
         World ours = World.make(true), its = World.make(true);
         for (World w : new World[]{ours, its}) {
             build(w, 60, lamps, seed);
-            for (LevelChunk c : w.chunks) {
-                for (int i = 0; i < c.getSectionsCount(); i++) w.light.updateSectionStatus(SectionPos.of(c.getPos(), c.getSectionYFromSectionIndex(i)), c.getSection(i).hasOnlyAir());
-                w.light.setLightEnabled(c.getPos(), true);
-            }
-            for (LevelChunk c : w.chunks) w.light.propagateLightSources(c.getPos());
-            w.light.runLightUpdates();
+            lit(w);
         }
         int[][] what = falls(ours, 60, stays);
         for (int i = 0; i < what[0].length; i++) {
@@ -377,10 +437,14 @@ class VacatedTest {
         assertTrue(frames > 1);
         // in a house full of lamps light and darkness meet at every wall
         assertTrue(light.told() < what[0].length / (lamps || stays > 10 ? 1 : stays > 0 ? 2 : 5), light.told() + " places told of " + what[0].length + " blocks, " + stays + " % stay");
+        alike(ours, its, stays + " % stay");
+    }
+
+    private static void alike(World ours, World its, String what) {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (LightLayer l : LightLayer.values()) for (int x = 0; x < WIDE * 16; x++) for (int z = 0; z < WIDE * 16; z++) for (int y = -10; y < 80; y++) {
             int a = ours.getBrightness(l, p.set(x, y, z)), b = its.getBrightness(l, p);
-            if (a != b) throw new AssertionError(l + " at " + p.toShortString() + " is " + a + ", not " + b + ", " + ours.getBlockState(p) + ", " + stays + " % stay");
+            if (a != b) throw new AssertionError(l + " at " + p.toShortString() + " is " + a + ", not " + b + ", " + ours.getBlockState(p) + ", " + what);
         }
     }
 
