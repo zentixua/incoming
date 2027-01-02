@@ -1,7 +1,20 @@
-# The nuclear cloud: trials of ways, 1 January 2027
+# The nuclear cloud: trials, 1 and 2 January 2027
 
-Stand-alone trials outside the game, for choosing how the cloud moves. Goal: `docs/design/nuke-cloud-goal.md`. Talk between sessions: #1691.
-**State: no way is chosen. Artem chooses by eye**, all ways in a row beside real film; then the work goes to the main account.
+Stand-alone trials outside the game. Goal: `docs/design/nuke-cloud-goal.md`; how we check: `CHECK.md`; talk between sessions: #1691.
+**State: one model carries all yields and burst heights, `form/best/`. Artem has not chosen it yet.** After his choice the work goes to the main account.
+
+## The model
+- The large flow is **given** by a short law (rise, ring, stem draught, wake, wind; `crowd/law.md`, ranges of real bursts `crowd/ranges.md`). Gas, dust and heat are **carried** through it on a grid, with small eddies.
+- Inputs: yield `--kt`, burst height `--hob`. Lengths and times go by R = 70 m x Y^0.4 and sqrt(R/g).
+- Fire: skin temperature follows the height of a billow, soot wins lobe by lobe, light from within seeps through soot (`form/plus/plus_part.py`).
+- Cap: lumps go round the ring, the cap is wider than high, its hem hangs (`form/plus/cap_part.py`).
+- Pictures: `pictures/best-eight.jpg` (eight bursts, one scale), `pictures/best.jpg` (15 kt, 1 to 150 s). Blind judgings: `judges.md`.
+
+## Into the game
+`ENGINE.md`: our own step as compute shaders, lit and drawn by the engine. Mean 4.7 ms a frame at 15 kt, worst 10.4, RTX 4060 Ti, 1080p, still camera, in the lab only.
+Not tried: Minecraft itself, a moving camera, AMD, Intel, weak cards, shader packs, hills and walls at the foot. 1 Mt still has long frames.
+It has to replace the old cloud in the solver, not stand beside it; a design document and its review come before code.
+Inside the engine's own solver the cloud is worse at 22 s and dearer (22 to 29 ms a step): rejected.
 
 ## What Artem decided
 - The goal page, all of it. Reference: real footage; *Silo* S3E09 for the force of light and contrast, without its orange grade; 3.14/3.15 is history only.
@@ -10,7 +23,7 @@ Stand-alone trials outside the game, for choosing how the cloud moves. Goal: `do
 - Nothing into `main` or the pack before he has seen it in the game and said yes.
 - Plain differences from film are found by us before he sees a picture. He rejected a dust cone at the foot, smooth "inflated" caps and a stem like a thread.
 
-## Ways (15 kt; `pictures/`)
+## The three first ways (1 January; the model above grew out of *form* and *live*)
 | Way | Given | Good | Bad | Cost, solving only |
 |---|---|---|---|---|
 | **form** (`form/d3.py`): lumps of three sizes ride a known ring flow and feed really carried smoke | rise, widths, stem, core heat | whole course from ball to cloud; lobes, furrows, fire on stem and dust | white ball stuck on the stem; stem like bark to 22 s; lumps too round; late cap slow; top 4 to 7 % high | 14 ms a step, 10 to 24 steps/s, 2 GB, RTX 5070 |
@@ -37,6 +50,7 @@ python d3.py`; `live/show.sh`; `record/all2.sh` (also wants cupy). Common show f
 Traps: a narrow box makes a live cloud rise higher than it should; conservation must be watched (dust grew sixfold uncorrected); a smooth first dust layer becomes a cone.
 
 ## Next
-1. The judge, who made none of them, and the clip in a row; Artem chooses.
-2. The winner into `mod/matter` at once, before polishing: small lumps carried by the flow as a general part of the engine, ordinary bursts no worse. Then today's burst, the new one and film side by side from one view.
-3. The cloud reads the world's air by one question, velocity at a place and moment (#1691). `c39d64d0` on this branch is an unseen trial of a stem law with a failing test: not to be taken.
+1. Artem chooses by eye.
+2. Design document for the step in `mod/matter`, reviewed; then the port, blocks for new bricks read in the background.
+3. Frames from the game itself beside film; into `main` only after his yes.
+4. The cloud reads the world's air by one question, velocity at a place and moment (#1691). `c39d64d0` on this branch is an unseen trial of a stem law with a failing test: not to be taken.
