@@ -16,7 +16,7 @@ Borders and calls: `docs/design/modules.md`.
 - `game/`: `Wreck` one running fall in the world, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them, `Panes` the far glass.
 - `client/`: `FallsShown` (pieces), `PieceMesh`, `Struck` (dust and sound of blows), `InTheWay` (big pieces as walls to smoke).
   A piece of a house is hollow to smoke: floors and walls are boxes of their own, eight a body, as many bodies as it takes; past `InTheWay.MANY` bodies a new piece is one coarse block. One that breaks up in the air vanishes (`Scene.vanish`), one that comes to rest is removed when its blocks stand (`Scene.remove`).
-  A block's model is asked in the world as it was before those that leave with it went (`Before`) and keeps it: char, a frame's filling, joined pictures. A quad's own colour and full light count too.
+  A block's model is asked in the world as it was before those that leave with it went (`Before`) and keeps that look: char, a frame's filling, joined pictures. A quad's own colour and full light count too.
 - What a first fall draws is drawn once before it, unseen (`client/FirstDraws`): pieces go by the game's own programs for blocks, which standing blocks do not use under Sodium, and a driver holds the frame at a program's first draw.
   So are cracks and bits. A new way of drawing joins it (`KINDS`).
 
