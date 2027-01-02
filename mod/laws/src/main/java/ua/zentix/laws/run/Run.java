@@ -57,6 +57,23 @@ public final class Run implements Laws {
 
     /** Blocks between these corners, both included, were changed in this tick by whoever says so: what those bore that are gone is judged. What he has put there stands until something comes to it. */
     public static Mail touched(long deed, long from, long to) { return new Touched(deed, from, to); }
+    /** The same of these blocks alone, which another law or the game has taken in this tick. */
+    public static Mail took(long deed, long[] at, boolean slow) { return new Took(deed, at, slow); }
+    /** Ticks: what comes to one building bit by bit, rubble and fire, is one question for so many (G): in each tick a tower would be asked anew. Counted by the world's clock, so that all of it meets. */
+    public static final int EVERY = 10;
+    /** From that tick to the next such question. */
+    public static long next(long tick) { return EVERY - Math.floorMod(tick, EVERY); }
+    /** So much of its strength each of these blocks of one chunk has left, 0 to 1, by what it is: to be heard as a {@link Line.Rule}. */
+    public static Mail weak(long deed, long[] at, int[] code, float[] left) { return new Weak(deed, at, code, left); }
+    /** Whether these still bear what they have to: after a {@link #weak} that says something new. */
+    public static Mail asks(long deed, long[] at) { return new Asks(deed, at, new long[0]); }
+    /** What {@link #weak} has said, by place: code and share; null: it is another rule. */
+    public static Map<Long, Map.Entry<Integer, Float>> weak(Mail rule) {
+        if (!(rule instanceof Weak w)) return null;
+        Map<Long, Map.Entry<Integer, Float>> m = new TreeMap<>();
+        for (int k = 0; k < w.at().length; k++) m.put(w.at()[k], Map.entry(w.code()[k], w.left()[k]));
+        return m;
+    }
 
     /** "density", "bears" and its three ways "pull", "crush", "shear", each of all there or, as "bears/iron", of one substance. */
     public static boolean rules(String word) { String w = word.contains("/") ? word.substring(0, word.indexOf('/')) : word; return List.of("density", "bears", "pull", "crush", "shear").contains(w); }
@@ -84,7 +101,9 @@ public final class Run implements Laws {
             default -> { }
         }
         Hits hits = new Hits();
-        for (Mail m : s.mail) if (m instanceof Touched t) absent(s, t, hits);
+        for (Mail m : s.mail) if (m instanceof Touched t) absent(s, t, hits); else if (m instanceof Took t) took(s, t, hits);
+        for (Mail m : s.mail) if (m instanceof Look l) looks(s, l, hits);
+        for (Mail m : s.mail) if (m instanceof Asks a) { s.own(toSet(a.chunks())); for (long at : a.fresh()) hits.fresh.add(at); for (long at : a.at()) if (At.y(at) >= bottom && built(s.at(at)) && !s.loose(at)) hits.ruled.merge(at, a.deed(), Math::min); }
         for (Mail m : s.mail) if (m instanceof Judge j) judged(s, j, hits);
         touched.addAll(hits.ruled.keySet());
         for (long a : Buildings.stood(s, this, hits.absent.keySet())) touched.add(a);
@@ -102,6 +121,9 @@ public final class Run implements Laws {
             case Blow b -> hits.blow(b);
             case Goes g -> { }
             case Touched t -> { }
+            case Took t -> { }
+            case Look l -> { }
+            case Asks a -> { }
             case Judge j -> { }
             case Sweep w -> sweeps.add(w);
             case Fly f -> down.flies(f);
@@ -153,8 +175,10 @@ public final class Run implements Laws {
         final List<Mail> all;
         final List<Ruled> balls = new ArrayList<>();
         final Map<Long, List<Ruled>> one = new HashMap<>();
-        Index(List<Mail> all) { this.all = all; for (Mail m : all) if (m instanceof Ruled r) { if (r.r() > 0) balls.add(r); else one.computeIfAbsent(At.of((int) Math.floor(r.x()), (int) Math.floor(r.y()), (int) Math.floor(r.z())), k -> new ArrayList<>()).add(r); } }
-        boolean any(long at) { return one.containsKey(at) || balls.stream().anyMatch(r -> r.holds(at)); }
+        /** Share of its strength, and what the block was. */
+        final Map<Long, double[]> weak = new HashMap<>();
+        Index(List<Mail> all) { this.all = all; for (Mail m : all) if (m instanceof Weak w) { for (int k = 0; k < w.at().length; k++) { double l = w.left()[k]; int c = w.code()[k]; weak.merge(w.at()[k], new double[]{l, c}, (a, b) -> a[1] == b[1] ? new double[]{Math.min(a[0], b[0]), c} : b); } } else if (m instanceof Ruled r) { if (r.r() > 0) balls.add(r); else one.computeIfAbsent(At.of((int) Math.floor(r.x()), (int) Math.floor(r.y()), (int) Math.floor(r.z())), k -> new ArrayList<>()).add(r); } }
+        boolean any(long at) { return one.containsKey(at) || weak.containsKey(at) || balls.stream().anyMatch(r -> r.holds(at)); }
     }
     private volatile Index last = new Index(List.of());
     private Index index(List<Mail> l) { Index i = last; if (i.all != l) last = i = new Index(l); return i; }
@@ -168,10 +192,10 @@ public final class Run implements Laws {
         List<Ruled> here = all.one.getOrDefault(at, List.of());
         if (!all.balls.isEmpty()) { here = new ArrayList<>(here); for (Ruled r : all.balls) if (r.holds(at)) here.add(r); }
         for (Ruled r : here) for (var e : r.times().entrySet()) {
-            String w = e.getKey();
-            int cut = w.indexOf('/');
-            if (cut > 0 && !facts.holds(code).containsKey(w.substring(cut + 1))) continue;
-            switch (cut > 0 ? w.substring(0, cut) : w) {
+            String word = e.getKey();
+            int cut = word.indexOf('/');
+            if (cut > 0 && !facts.holds(code).containsKey(word.substring(cut + 1))) continue;
+            switch (cut > 0 ? word.substring(0, cut) : word) {
                 case "density" -> d *= e.getValue();
                 case "pull" -> pull *= e.getValue();
                 case "crush" -> crush *= e.getValue();
@@ -180,6 +204,8 @@ public final class Run implements Laws {
                 default -> { }
             }
         }
+        double[] w = all.weak.get(at);
+        if (w != null && w[1] == code) { pull *= w[0]; crush *= w[0]; shear *= w[0]; }
         if (d == 1 && pull == 1 && crush == 1 && shear == 1) return plain;
         Stuff.Hold h = plain.hold();
         return new Stuff(plain.name(), plain.form(), plain.density() * d, plain.thickness(), plain.bend() * pull, plain.turn(), plain.opens(), plain.cover(), plain.cut(), plain.natural(), plain.rubble(),
@@ -188,11 +214,88 @@ public final class Run implements Laws {
 
     private void absent(Step s, Touched t, Hits hits) {
         s.own(toSet(t.chunks()));
+        boolean falls = s.falls(t.deed());
+        List<Long> mine = new ArrayList<>();
         for (int y = Math.max(bottom, At.y(t.from())); y <= Math.min(top - 1, At.y(t.to())); y++) for (int x = At.x(t.from()); x <= At.x(t.to()); x++) for (int z = At.z(t.from()); z <= At.z(t.to()); z++) {
             long at = At.of(x, y, z);
             int was = s.was(at);
+            if (!falls) { if (was != 0 && !built(s.at(at))) spares(s, at); continue; }
             if (was != 0 && was != s.at(at) && !built(s.at(at))) { hits.absent.merge(at, t.deed(), Math::min); }
+            // what he has put on top of something weighs on it, and is none of it yet; what has anything over it may be a hold he gave it
+            else if (!stuff(was).solid() && built(s.at(at)) && tops(s, at, t)) { s.apart(at); mine.add(at); }
         }
+        for (long at : mine) { hits.fresh.add(at); long b = Loads.bears(s, this, at); if (At.y(b) >= bottom && built(s.at(b))) hits.ruled.merge(b, t.deed(), Math::min); }
+    }
+    /** It stands on something built, and nothing stands on it but what came with it. */
+    private boolean tops(Step s, long at, Touched t) {
+        int x = At.x(at), z = At.z(at), y = At.y(at);
+        for (; y < top && built(s.at(x, y, z)); y++) if (y > At.y(t.to()) || stuff(s.was(At.of(x, y, z))).solid()) return false;
+        for (y = At.y(at) - 1; y >= bottom && y >= At.y(t.from()) && built(s.at(x, y, z)) && !stuff(s.was(At.of(x, y, z))).solid(); ) y--;
+        return y >= bottom && built(s.at(x, y, z));
+    }
+
+    private void took(Step s, Took t, Hits hits) {
+        s.own(toSet(t.chunks()));
+        // blocks beside those of a building that will remember them
+        Set<Long> later = new TreeSet<>(Hangs.ORDER);
+        if (!s.falls(t.deed())) { for (long at : t.at()) spares(s, at); return; }
+        for (long at : t.at()) {
+            int was = s.was(at);
+            if (was == 0 || was == s.at(at) || built(s.at(at))) continue;
+            Awake up = t.slow() ? of(s, at) : null;
+            long d = t.deed();
+            if (up != null && up.shaken() && up.until() > s.tick + EVERY) {
+                Buildings.over(s, d, at);
+                beside(s, at, later::add);
+                continue;
+            }
+            hits.absent.merge(at, d, Math::min);
+            hits.lost.add(at);
+        }
+        if (!later.isEmpty()) s.send(next(s.tick), new Asks(t.deed(), later.stream().mapToLong(a -> a).toArray(), new long[0]));
+    }
+    /** What is built beside that place. */
+    private void beside(Step s, long at, java.util.function.LongConsumer to) {
+        for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+            long b = At.of(At.x(at) + dx, At.y(at) + dy, At.z(at) + dz);
+            if (dx * dx + dy * dy + dz * dz <= 2 && At.y(b) >= bottom && At.y(b) < top && built(s.at(b)) && !s.loose(b)) to.accept(b);
+        }
+    }
+
+    /** A building that is shaken looks whether somebody has taken a hold of it: who mines a post out of a falling bridge has it fall. Each half second, for as long as it is awake, so it hangs on ticks alone. */
+    private void looks(Step s, Look l, Hits hits) {
+        s.own(toSet(l.chunks()));
+        Awake a = null;
+        for (Kept k : s.kept(At.chunk(l.at()))) if (k instanceof Awake b && b.at()[0] == l.at() && b.until() == l.until()) a = b;
+        // it has been asked since, and looks by what was said then
+        if (a == null || !hits.looked.add(l.at())) return;
+        int asked = hits.ruled.size();
+        long deed = a.deed();
+        for (int k = 0; k < a.at().length; k++) if (a.stands(k, s.tick) && a.code()[k] != 0 && !built(s.at(a.at()[k])) && !hits.absent.containsKey(a.at()[k])) {
+            Buildings.over(s, deed, a.at()[k]);
+            beside(s, a.at()[k], b -> { if (hits.ruled.putIfAbsent(b, deed) == null) hits.hand.add(b); });
+        }
+        if (hits.ruled.size() == asked) look(s, a, s.footed(l));
+    }
+    static void look(Step s, Awake a, boolean closed) {
+        long in = next(s.tick);
+        if (!a.shaken() || s.tick + in > a.until()) return;
+        Look l = new Look(a.at()[0], a.until(), a.chunks());
+        if (closed) s.foot(l, toSet(a.chunks()));
+        s.send(in, l);
+    }
+
+    /** Who wants nothing to come down has taken that block: what is left hangs, as found from now on. What is to go by an earlier answer still goes. */
+    private static void spares(Step s, long at) {
+        Awake a = of(s, at);
+        if (a == null || s.was(at) == s.at(at) || a.next(s.tick - 1) != 0) return;
+        s.own(toSet(a.chunks()));
+        s.drop(a);
+    }
+    /** The building that is awake and had that block till now. */
+    static Awake of(Step s, long at) {
+        for (Kept k : s.kept(At.chunk(at))) if (k instanceof Awake a && a.until() >= s.tick) for (int i = 0; i < a.at().length; i++) if (a.at()[i] == at) { if (a.stands(i, s.tick)) return a; break; }
+        return null;
     }
 
     private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
@@ -252,6 +355,9 @@ public final class Run implements Laws {
     /** A gift's front comes by its own curve. What the laws set off themselves comes no quicker than anything else of theirs. */
     long ticks(Burst b, double r) { return Math.max(b.given() ? 1 : (long) Math.ceil(r / 20), Math.max(1, (long) Math.ceil(solvers.front().arrives(curve(b), r) * 20))); }
 
+    @Override public boolean looks(Mail m) { return m instanceof Look; }
+    @Override public boolean sleeps(Kept k) { return k instanceof Awake; }
+
     @Override public long mg(int c) { return c == 0 ? 0 : Math.round(stuff(c).mass() * 1e6); }
     /** Land carries nothing from one end to the other: only what is built does. */
     @Override public boolean bare(int c) { return !built(c); }
@@ -265,6 +371,9 @@ public final class Run implements Laws {
             case Bored b -> thrown(FASTEST);
             case Shove p -> thrown(FASTEST);
             case Touched t -> thrown(FASTEST);
+            case Took t -> thrown(FASTEST);
+            case Look l -> thrown(FASTEST);
+            case Asks a -> thrown(FASTEST);
             case Judge j -> thrown(FASTEST);
             case Sweep w -> 1;
             case Goes g -> thrown(FASTEST);

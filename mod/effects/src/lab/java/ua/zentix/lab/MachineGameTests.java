@@ -286,6 +286,15 @@ public final class MachineGameTests {
     private static final class Made {
         AbstractContraptionEntity body;
 
+        /** To the tests outside: they are loaded without Create too, and may not be seen to hand one of its classes on. */
+        net.minecraft.world.entity.Entity entity() {
+            return body;
+        }
+
+        static net.minecraft.world.entity.Entity glue(ServerLevel level, AABB in) {
+            return new SuperGlueEntity(level, in);
+        }
+
         void glue(Rig r) {
             BlockPos a = null, b = null;
             for (BlockPos p : r.blocks.keySet()) {
@@ -445,7 +454,7 @@ public final class MachineGameTests {
             tick[0]++;
             all.forEach(r -> r.assemble(tick[0]));
         }).thenExecute(() -> {
-            for (Rig r : all) test.assertTrue(r.how == How.BUILT || r.made.body != null && !r.made.body.isRemoved(), r + ": no machine");
+            for (Rig r : all) test.assertTrue(r.how == How.BUILT || r.made.entity() != null && !r.made.entity().isRemoved(), r + ": no machine");
         }).thenExecuteFor(12, () -> all.forEach(Rig::drive)).thenExecute(() -> all.forEach(Rig::turn)).thenIdle(Rig.TURNS - 1).thenExecute(() -> {
             TICKS.clear();
             all.forEach(Rig::burst);
@@ -464,7 +473,7 @@ public final class MachineGameTests {
                     long planks = r.planks();
                     if (planks > r.made0) wrong.append(r).append(": planks ").append(planks).append(" of ").append(r.made0).append("; ");
                     if (gems != 7) wrong.append(r).append(": diamonds ").append(gems).append("; ");
-                    System.out.printf("LAB machine %s: %d of %d, %.1f m/s, %.0f degrees, diamonds %d%s%n", r, lost[j], r.had, r.speed, r.askew, gems, r.made != null && r.made.body.isRemoved() ? ", laid down" : "");
+                    System.out.printf("LAB machine %s: %d of %d, %.1f m/s, %.0f degrees, diamonds %d%s%n", r, lost[j], r.had, r.speed, r.askew, gems, r.made != null && r.made.entity().isRemoved() ? ", laid down" : "");
                 }
                 if (Math.abs(lost[2] - lost[1]) > Math.max(2, .1 * all.get(i).had)) wrong.append(all.get(i)).append(": ").append(lost[1]).append(" standing, ").append(lost[2]).append(" moving; ");
             }
@@ -513,7 +522,7 @@ public final class MachineGameTests {
             r.set(r.o.offset(drill), "create:mechanical_drill[facing=west]", "");
             r.set(r.o.offset(deployer), "create:deployer[facing=east]", "");
             r.set(r.o.offset(furnace), "furnace", "{Items:[{Slot:1b,id:\"minecraft:coal\",count:9}]}");
-            level.addFreshEntity(new SuperGlueEntity(level, AABB.encapsulatingFullBlocks(r.o.offset(drill), r.o.offset(deployer))));
+            level.addFreshEntity(Made.glue(level, AABB.encapsulatingFullBlocks(r.o.offset(drill), r.o.offset(deployer))));
             // it waits until the tanks and vaults have found themselves together
             level.removeBlock(r.o.offset(1, 15, 0), false);
         }).thenIdle(30).thenExecute(() -> {
@@ -526,32 +535,32 @@ public final class MachineGameTests {
             r.assemble(tick[0]);
         }).thenExecute(() -> {
             Made m = r.made;
-            test.assertTrue(m.body != null, "no machine");
+            test.assertTrue(m.entity() != null, "no machine");
             m.sits(level, seat);
-            test.assertTrue(m.body.getPassengers().size() == 1, "nobody sits");
+            test.assertTrue(m.entity().getPassengers().size() == 1, "nobody sits");
             String before = m.tells(level);
             System.out.println("LAB machine sound, whole: " + before);
             List<BlockPos> go = List.of(vault.east(), tank.above(), chests, seat, drill, deployer, furnace, door);
             var gone = Contraptions.loses(level, ua.zentix.base.api.BlockWriter.of(level, Cause.of(Base.id("lab_machine"), null, null, WorldRules.ALL)), m.moving(level), go);
             test.assertTrue(gone.size() == go.size() + 1, "gone: " + gone);
-            test.assertTrue(Contraptions.loses(level, ua.zentix.base.api.BlockWriter.of(level, Cause.of(Base.id("lab_machine"), null, null, WorldRules.ALL)), new Contraptions.Moving(m.body, m.whole(r), null), go).isEmpty(), "gone twice");
+            test.assertTrue(Contraptions.loses(level, ua.zentix.base.api.BlockWriter.of(level, Cause.of(Base.id("lab_machine"), null, null, WorldRules.ALL)), new Contraptions.Moving(m.entity(), m.whole(r), null), go).isEmpty(), "gone twice");
             List<ua.zentix.base.api.BlockWriter.Guest> here = new ArrayList<>();
             for (var g : gone) here.add(new ua.zentix.base.api.BlockWriter.Guest(BlockPos.containing(g.at()), g.is(), g.holds(), g.goods()));
             ua.zentix.base.api.BlockWriter.exploded(level, here, new net.minecraft.world.level.Explosion(level, null, r.o.getX(), r.o.getY(), r.o.getZ(), 1, false, net.minecraft.world.level.Explosion.BlockInteraction.DESTROY));
             String after = m.tells(level), saved = m.saved(level);
             System.out.println("LAB machine sound, after: " + after);
             test.assertTrue(after.equals(saved), "saved as " + saved);
-            test.assertTrue(m.body.getPassengers().isEmpty(), "somebody sits on nothing");
+            test.assertTrue(m.entity().getPassengers().isEmpty(), "somebody sits on nothing");
         }).thenIdle(20).thenExecute(() -> {
             System.out.println("LAB machine sound, fallen out: " + items(level, r.o));
             // what moves it goes, and Create lays it down
             level.removeBlock(r.o.above(15), false);
         }).thenIdle(20).thenExecute(() -> {
             Made m = r.made;
-            test.assertTrue(m.body.isRemoved(), "it has not been laid down");
+            test.assertTrue(m.entity().isRemoved(), "it has not been laid down");
             StringBuilder s = new StringBuilder();
             for (BlockPos p : new BlockPos[]{vault, vault.east(), vault.east(2), tank, tank.above(), chests, chests.west(), seat, drill, deployer, furnace, door, door.above()}) {
-                BlockPos at = Contraptions.laid(new Contraptions.Moving(m.body, null, null), p);
+                BlockPos at = Contraptions.laid(new Contraptions.Moving(m.entity(), null, null), p);
                 s.append(level.getBlockState(at)).append(' ');
             }
             Map<String, Integer> all = items(level, r.o);
@@ -609,14 +618,14 @@ public final class MachineGameTests {
             test.assertTrue(gone.size() == 1 && r.made.count() == had - 1, "gone " + gone.size() + ", left " + r.made.count() + " of " + had);
             test.assertTrue(r.made.derailed() == 1, "it runs on one bogey");
         }).thenIdle(5).thenExecute(() -> {
-            at[0] = r.made.body.position();
+            at[0] = r.made.entity().position();
             var gone = take(r, List.of(BlockPos.ZERO));
-            test.assertTrue(gone.size() == 1 && !r.made.body.isRemoved(), "the body went with its wheels: " + gone.size());
+            test.assertTrue(gone.size() == 1 && !r.made.entity().isRemoved(), "the body went with its wheels: " + gone.size());
         }).thenIdle(20).thenExecute(() -> {
-            test.assertTrue(r.made.body.position().equals(at[0]), "it rolls without wheels");
+            test.assertTrue(r.made.entity().position().equals(at[0]), "it rolls without wheels");
             take(r, r.made.moving(r.level) == null ? List.of() : r.made.all());
             test.assertTrue(r.made.count() == 0, "left " + r.made.count());
-        }).thenIdle(20).thenExecute(() -> test.assertTrue(r.made.derailed() == 2 && r.made.body.isRemoved(), "a train of nothing is still there")).thenSucceed();
+        }).thenIdle(20).thenExecute(() -> test.assertTrue(r.made.derailed() == 2 && r.made.entity().isRemoved(), "a train of nothing is still there")).thenSucceed();
     }
 
     /** A windmill turns by the sails it has left, and one without any stands. */
@@ -703,8 +712,8 @@ public final class MachineGameTests {
             for (BlockPos p : BlockPos.betweenClosed(tank, tank.offset(1, 1, 1))) r.set(r.o.offset(p), "create:fluid_tank", "");
             mill.set(mill.o.offset(bearing), "create:mechanical_bearing[facing=south]", "");
             for (int i = 1; i <= 3; i++) mill.set(mill.o.offset(bearing).south(i), "minecraft:birch_planks", "");
-            level.addFreshEntity(new SuperGlueEntity(level, AABB.encapsulatingFullBlocks(mill.o.offset(bearing).north(), mill.o.offset(bearing))));
-            level.addFreshEntity(new SuperGlueEntity(level, AABB.encapsulatingFullBlocks(mill.o.offset(bearing).south(), mill.o.offset(bearing).south(3))));
+            level.addFreshEntity(Made.glue(level, AABB.encapsulatingFullBlocks(mill.o.offset(bearing).north(), mill.o.offset(bearing))));
+            level.addFreshEntity(Made.glue(level, AABB.encapsulatingFullBlocks(mill.o.offset(bearing).south(), mill.o.offset(bearing).south(3))));
         }).thenIdle(30).thenExecute(() -> {
             level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, r.o.offset(tank), null).fill(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 64000), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
             r.set(r.o.offset(1, 15, 0), "create:creative_motor[facing=west]", "{ScrollValue:128}");
@@ -730,7 +739,7 @@ public final class MachineGameTests {
             java.util.Set<Object> seen = new java.util.HashSet<>();
             int n = 0;
             for (BlockPos p : BlockPos.betweenClosed(tank, tank.offset(1, 1, 1))) {
-                var h = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, Contraptions.laid(new Contraptions.Moving(r.made.body, null, null), p), null);
+                var h = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, Contraptions.laid(new Contraptions.Moving(r.made.entity(), null, null), p), null);
                 if (h != null && seen.add(h)) n += h.getFluidInTank(0).getAmount();
             }
             System.out.println("LAB machine carries: laid down with " + n + " in " + seen.size() + " tanks");
