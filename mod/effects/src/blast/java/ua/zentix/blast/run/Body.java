@@ -3,6 +3,7 @@ package ua.zentix.blast.run;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -197,16 +198,16 @@ interface Body {
                 return;
             }
             boolean falls = w.cause().may().falls();
-            List<Contraptions.Gone> parts = new ArrayList<>();
+            Map<Craft.Pose, List<Contraptions.Gone>> parts = new IdentityHashMap<>();
             List<BlockWriter.Guest> here = new ArrayList<>();
             for (Contraptions.Gone g : Contraptions.loses(level, BlockWriter.of(level, w.cause()), m, blocks)) {
                 Vec3 v = speed.get(g.own());
                 if (!falls || g.holds() != null || g.goods() != null || !flies(g.is()) || !g.loose() && v == null) here.add(new BlockWriter.Guest(BlockPos.containing(g.at()), g.is(), g.holds(), g.goods()));
-                else if (g.loose()) parts.add(g);
+                else if (g.loose()) parts.computeIfAbsent(g.as(), k -> new ArrayList<>()).add(g);
                 else flies.leaves(g.is(), g.at(), v);
             }
             BlockWriter.exploded(level, here, w.x());
-            if (!parts.isEmpty()) flies.parts(parts, as);
+            parts.forEach((of, l) -> flies.parts(l, of));
         }
 
         /** What moved it is gone, and Create has laid its blocks down where they were: they are the world's now, and go from there. */

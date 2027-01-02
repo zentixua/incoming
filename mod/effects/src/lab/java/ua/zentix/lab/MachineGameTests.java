@@ -319,6 +319,33 @@ public final class MachineGameTests {
             for (var e : r.level.getEntitiesOfClass(AbstractContraptionEntity.class, AABB.ofSize(Vec3.atCenterOf(r.o), 40, 60, 40))) body = e;
         }
 
+        /** The one that holds all others. */
+        void find(Rig r, boolean largest) {
+            for (var e : r.level.getEntitiesOfClass(AbstractContraptionEntity.class, AABB.ofSize(Vec3.atCenterOf(r.o), 40, 60, 40))) if (e.getContraption().getBlocks().size() > count()) body = e;
+        }
+
+        net.minecraft.world.entity.Entity carried() {
+            return body.getPassengers().stream().filter(e -> e instanceof AbstractContraptionEntity).findFirst().orElse(null);
+        }
+
+        int fluid() {
+            return body.getContraption().getStorage().getFluids().storages.values().stream().mapToInt(f -> f.getFluidInTank(0).getAmount()).sum();
+        }
+
+        BlockPos leads() {
+            return body.getContraption().getStorage().getFluids().storages.keySet().iterator().next();
+        }
+
+        int written() {
+            try {
+                var f = com.simibubi.create.content.trains.entity.Carriage.class.getDeclaredField("serialisedEntity");
+                f.setAccessible(true);
+                return ((CompoundTag) f.get(((CarriageContraptionEntity) body).getCarriage())).getCompound("Contraption").getCompound("Blocks").getList("BlockList", 10).size();
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
         void drive(double speed) {
             var car = ((CarriageContraptionEntity) body).getCarriage();
             if (car != null && !car.train.derailed) car.train.speed = speed;
@@ -657,6 +684,70 @@ public final class MachineGameTests {
         }).thenExecuteFor(10, () -> all.forEach(Rig::drive)).thenExecute(() -> all.forEach(r -> r.burst(new Vec3(8.5, .5, -1.5)))).thenIdle(5).thenWaitUntil(() -> test.assertTrue(ua.zentix.blast.run.Blasts.ALL.aboard(test.getLevel()) == 0, "the law is at it")).thenExecute(() -> {
             for (Rig r : all) System.out.printf("LAB machine at the wheels, %s: %d of %d lost, state %d, wheels %s%n", r, r.had - r.left(), r.had, r.made.derailed(), r.made.all().contains(new BlockPos(8, 0, 0)));
             for (Rig r : all) test.assertTrue(r.made.derailed() == 1 && (r.kg < 19 || !r.made.all().contains(new BlockPos(8, 0, 0))), r + " runs on");
+        }).thenSucceed();
+    }
+
+    /** A tank that loses the block that led it keeps the rest, and what turned on a bearing that is gone falls from where it was. */
+    @GameTest(template = "pad", batch = "machine_carries", timeoutTicks = 2400)
+    public static void machineKeepsItsTankAndDropsWhatItCarried(GameTestHelper test) {
+        if (none(test)) return;
+        ServerLevel level = test.getLevel();
+        Rig r = new Rig(level, Kind.LIFT, How.STANDS, 0, true, new BlockPos(27000, 150, 3000));
+        Rig mill = new Rig(level, Kind.MILL, How.MOVES, 0, true, new BlockPos(27000, 150, 3200));
+        BlockPos tank = new BlockPos(2, -3, -1), bearing = new BlockPos(0, 5, 1);
+        int[] tick = {0};
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(r.ready() && mill.ready(), "the place is loading")).thenIdle(5).thenExecute(() -> {
+            r.build();
+            mill.build();
+            level.removeBlock(r.o.offset(1, 15, 0), false);
+            for (BlockPos p : BlockPos.betweenClosed(tank, tank.offset(1, 1, 1))) r.set(r.o.offset(p), "create:fluid_tank", "");
+            mill.set(mill.o.offset(bearing), "create:mechanical_bearing[facing=south]", "");
+            for (int i = 1; i <= 3; i++) mill.set(mill.o.offset(bearing).south(i), "minecraft:birch_planks", "");
+            level.addFreshEntity(new SuperGlueEntity(level, AABB.encapsulatingFullBlocks(mill.o.offset(bearing).north(), mill.o.offset(bearing))));
+            level.addFreshEntity(new SuperGlueEntity(level, AABB.encapsulatingFullBlocks(mill.o.offset(bearing).south(), mill.o.offset(bearing).south(3))));
+        }).thenIdle(30).thenExecute(() -> {
+            level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, r.o.offset(tank), null).fill(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 64000), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+            r.set(r.o.offset(1, 15, 0), "create:creative_motor[facing=west]", "{ScrollValue:128}");
+        }).thenExecuteFor(20, () -> {
+            r.assemble(++tick[0]);
+            mill.assemble(tick[0]);
+        }).thenExecute(() -> {
+            Made m = r.made;
+            mill.made.find(mill, true);
+            var carried = mill.made.carried();
+            test.assertTrue(m.fluid() == 64000 && carried != null, "it holds " + m.fluid() + ", carries " + carried);
+            Vec3 was = carried.position();
+            BlockPos lead = m.leads();
+            take(r, List.of(lead));
+            var gone = take(mill, List.of(bearing));
+            var arm = gone.stream().filter(g -> g.is().is(Blocks.BIRCH_PLANKS)).toList();
+            System.out.println("LAB machine carries: tank led by " + lead + ", left " + m.fluid() + "; arm of " + arm.size() + " at " + was + ", goes from " + arm.stream().map(g -> g.as().world(Vec3.atCenterOf(g.own()), 0).distanceTo(g.at())).toList());
+            test.assertTrue(arm.size() == 3 && carried.isRemoved() && arm.stream().allMatch(g -> g.as().world(Vec3.atCenterOf(g.own()), 0).distanceTo(g.at()) < .01 && g.at().distanceTo(was) < 5), "the arm is elsewhere: " + arm);
+            test.assertTrue(m.fluid() == 7 * 7999, "the tank holds " + m.fluid());
+            test.assertTrue(m.tells(level).equals(m.saved(level)), "a save has it otherwise");
+            level.removeBlock(r.o.above(15), false);
+        }).thenIdle(40).thenExecute(() -> {
+            java.util.Set<Object> seen = new java.util.HashSet<>();
+            int n = 0;
+            for (BlockPos p : BlockPos.betweenClosed(tank, tank.offset(1, 1, 1))) {
+                var h = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, Contraptions.laid(new Contraptions.Moving(r.made.body, null, null), p), null);
+                if (h != null && seen.add(h)) n += h.getFluidInTank(0).getAmount();
+            }
+            System.out.println("LAB machine carries: laid down with " + n + " in " + seen.size() + " tanks");
+            test.assertTrue(n >= 7 * 7999, "laid down with " + n);
+        }).thenSucceed();
+    }
+
+    /** What a carriage is made of anew on the other side of a portal has lost the same. */
+    @GameTest(template = "pad", batch = "machine_portal", timeoutTicks = 2400)
+    public static void machineTrainIsWrittenAsItIsLeft(GameTestHelper test) {
+        if (none(test)) return;
+        Rig r = new Rig(test.getLevel(), Kind.TRAIN, How.STANDS, 0, true, new BlockPos(28000, 150, 3000));
+        int[] tick = {0};
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(r.ready(), "the place is loading")).thenIdle(5).thenExecute(r::build).thenExecuteFor(25, () -> r.assemble(++tick[0])).thenExecute(() -> {
+            int had = r.made.count();
+            take(r, List.of(new BlockPos(2, 2, 1), new BlockPos(4, 5, 0)));
+            test.assertTrue(r.made.count() == had - 2 && r.made.written() == had - 2, "written " + r.made.written() + ", left " + r.made.count() + " of " + had);
         }).thenSucceed();
     }
 }

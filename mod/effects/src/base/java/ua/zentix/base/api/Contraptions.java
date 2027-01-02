@@ -16,6 +16,7 @@ import com.simibubi.create.content.contraptions.bearing.BearingBlock;
 import com.simibubi.create.content.contraptions.bearing.BearingContraption;
 import com.simibubi.create.content.contraptions.piston.MechanicalPistonHeadBlock;
 import com.simibubi.create.content.contraptions.piston.PistonExtensionPoleBlock;
+import com.simibubi.create.content.fluids.tank.storage.FluidTankMountedStorage;
 import com.simibubi.create.content.trains.bogey.AbstractBogeyBlock;
 import com.simibubi.create.content.trains.entity.Carriage;
 import com.simibubi.create.content.trains.entity.CarriageContraption;
@@ -28,10 +29,12 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.createmod.catnip.data.Couple;
+import net.createmod.catnip.nbt.NBTHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -47,6 +50,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -92,9 +96,9 @@ public final class Contraptions {
 
     /**
      * A block that has left it. {@code own}: where it was, in its frame; {@code at}: its middle, in the world. {@code holds} what its inside is made of, {@code goods} puts into that what was carried in it: the
-     * machine keeps the goods of its chests apart from them. {@code loose}: nothing took it, what it hung on is gone.
+     * machine keeps the goods of its chests apart from them. {@code loose}: nothing took it, what it hung on is gone. {@code as}: how the body lay and moved that it left, one for all of that body: a machine may carry another.
      */
-    public record Gone(BlockPos own, Vec3 at, BlockState is, @Nullable CompoundTag holds, @Nullable Consumer<BlockEntity> goods, boolean loose) {}
+    public record Gone(BlockPos own, Vec3 at, BlockState is, @Nullable CompoundTag holds, @Nullable Consumer<BlockEntity> goods, boolean loose, Craft.Pose as) {}
 
     /** Whose bounds come within {@code radius}. Server thread. */
     public static List<Moving> near(ServerLevel level, Vec3 at, double radius) {
@@ -283,6 +287,7 @@ public final class Contraptions {
             Set<BlockPos> loose = loose(c, go, car != null);
             List<Gone> out = new ArrayList<>();
             out.addAll(hung(e, c, go, loose));
+            Craft.Pose as = pose(m, Vec3.atCenterOf(BlockPos.ZERO));
             Set<BlockPos> all = new LinkedHashSet<>(go);
             all.addAll(loose);
             boolean rolls = true;
@@ -292,9 +297,10 @@ public final class Contraptions {
                 StructureBlockInfo b = c.getBlocks().get(p);
                 rolls &= !(b.state().getBlock() instanceof AbstractBogeyBlock<?>);
                 if (sail(b)) sails++;
-                out.add(gone(e, c, storage, b, loose.contains(p)));
+                out.add(gone(e, c, storage, b, loose.contains(p), as));
             }
-            tanks(c, storage, all);
+            Map<BlockPos, MountedFluidStorage> tanks = tanks(level, c, storage, all);
+            boolean goods = !tanks.isEmpty() || all.stream().anyMatch(p -> storage.getAllItemStorages().containsKey(p) || storage.getFluids().storages.containsKey(p));
             List<AbstractContraptionEntity> bodies = new ArrayList<>();
             // in two dimensions at once while it goes through a portal
             if (car != null) car.forEachPresentEntity(bodies::add);
@@ -306,14 +312,11 @@ public final class Contraptions {
                 }
                 leave(b, all);
                 if (b.getContraption() instanceof CarriageContraption t) drives(t);
-                Multimap<BlockPos, StructureBlockInfo> parts = parts(b.getContraption());
-                for (BlockPos k : List.copyOf(parts.keySet())) if (parts.get(k).stream().anyMatch(i -> i == null || all.contains(i.pos()))) {
-                    // as Create marks one that stands alone: what is left finds itself together anew when it is laid down
-                    for (StructureBlockInfo i : parts.removeAll(k)) if (i != null && i.nbt() != null) i.nbt().put("LastKnownPos", NbtUtils.writeBlockPos(new BlockPos(0, Integer.MIN_VALUE + 2, 0)));
-                }
                 PacketDistributor.sendToPlayersTrackingEntity(b, new Lost(b.getId(), List.copyOf(all)));
             }
-            if (storage instanceof CreateParts.Goods g) g.zentix$without(all);
+            if (storage instanceof CreateParts.Goods g) g.zentix$without(all, tanks);
+            if (goods) for (var a : c.getActors()) if (a.right != null && a.right.data.contains("WorkingPos") && level.getBlockEntity(NBTHelper.readBlockPos(a.right.data, "WorkingPos")) instanceof CreateParts.Joined j) j.zentix$lets();
+            if (car instanceof CreateParts.Written w) w.zentix$writes(e);
             // it keeps what it can run against by the way it goes; asked for another way it looks anew
             if (c instanceof TranslatingContraption t) for (Direction d : new Direction[]{Direction.UP, Direction.DOWN}) t.getOrCreateColliders(level, d);
             BlockEntity by = e instanceof CreateParts.Led l ? l.zentix$by() : null;
@@ -369,32 +372,50 @@ public final class Contraptions {
             return null;
         }
 
-        private static Gone gone(AbstractContraptionEntity e, Contraption c, MountedStorageManager storage, StructureBlockInfo b, boolean loose) {
+        private static Gone gone(AbstractContraptionEntity e, Contraption c, MountedStorageManager storage, StructureBlockInfo b, boolean loose, Craft.Pose as) {
             BlockPos p = b.pos();
             var actor = c.getActorAt(p);
             MovementBehaviour does = actor == null ? null : MovementBehaviour.REGISTRY.get(b.state());
             // what its hand holds goes back into it
             if (does != null && actor.right != null) does.stopMoving(actor.right);
             MountedItemStorage items = storage.getAllItemStorages().get(p);
-            MountedFluidStorage fluid = storage.getFluids().storages.get(p);
-            return new Gone(p, e.toGlobalVector(Vec3.atCenterOf(p), 1), b.state(), b.nbt() == null ? null : b.nbt().copy(), items == null && fluid == null ? null : inside -> {
-                ServerLevel level = (ServerLevel) inside.getLevel();
-                if (items != null) {
-                    items.unmount(level, b.state(), inside.getBlockPos(), inside);
-                    // somebody may still look into it
-                    for (int i = 0; i < items.getSlots(); i++) items.setStackInSlot(i, ItemStack.EMPTY);
-                }
-                if (fluid != null) fluid.unmount(level, b.state(), inside.getBlockPos(), inside);
-            }, loose);
+            CompoundTag holds = b.nbt() == null ? null : b.nbt().copy();
+            // the place of the one that led it is the machine's own, and would be looked for in the world
+            if (holds != null && holds.contains("Controller")) alone(holds);
+            return new Gone(p, e.toGlobalVector(Vec3.atCenterOf(p), 1), b.state(), holds, items == null ? null : inside -> {
+                items.unmount(inside.getLevel(), b.state(), inside.getBlockPos(), inside);
+                // somebody may still look into it
+                for (int i = 0; i < items.getSlots(); i++) items.setStackInSlot(i, ItemStack.EMPTY);
+            }, loose, as);
         }
 
-        /** Of a tank that is hit what stood in the part that went runs out. */
-        private static void tanks(Contraption c, MountedStorageManager storage, Set<BlockPos> all) {
-            Multimap<BlockPos, StructureBlockInfo> parts = parts(c);
+        /** As Create marks a part of a tank or a vault that stands alone: it finds itself together with others anew where it is laid down. */
+        private static void alone(CompoundTag of) {
+            for (String k : new String[]{"Controller", "Size", "Height", "Length", "TankContent"}) of.remove(k);
+            of.put("LastKnownPos", NbtUtils.writeBlockPos(new BlockPos(0, Integer.MIN_VALUE + 2, 0)));
+        }
+
+        /** Of a tank that is hit what stood in the part that went runs out; each block that is left holds its share by itself. */
+        private static Map<BlockPos, MountedFluidStorage> tanks(Level level, Contraption c, MountedStorageManager storage, Set<BlockPos> all) {
+            Map<BlockPos, MountedFluidStorage> now = new HashMap<>();
             storage.getFluids().storages.forEach((p, f) -> {
-                long of = parts.get(p).size(), went = parts.get(p).stream().filter(i -> i != null && all.contains(i.pos())).count();
-                if (went > 0) for (int i = 0; i < f.getTanks(); i++) f.drain(f.getFluidInTank(i).copyWithAmount((int) (f.getFluidInTank(i).getAmount() * went / of)), IFluidHandler.FluidAction.EXECUTE);
+                List<BlockPos> of = parts(c).get(p).stream().filter(Objects::nonNull).map(StructureBlockInfo::pos).toList(), left = of.stream().filter(b -> !all.contains(b)).toList();
+                if (left.isEmpty() || left.size() == of.size()) return;
+                if (!(f instanceof FluidTankMountedStorage tank)) {
+                    // one that never runs dry
+                    if (all.contains(p)) now.put(left.getFirst(), f);
+                    return;
+                }
+                CompoundTag share = (CompoundTag) tank.getFluid().copyWithAmount(tank.getFluid().getAmount() / of.size()).saveOptional(level.registryAccess());
+                share.putInt("Capacity", tank.getCapacity() / of.size());
+                for (BlockPos b : left) {
+                    MountedFluidStorage one = FluidTankMountedStorage.fromLegacy(level.registryAccess(), share);
+                    // players are told of what has changed since it was made
+                    one.drain(1, IFluidHandler.FluidAction.EXECUTE);
+                    now.put(b, one);
+                }
             });
+            return now;
         }
 
         /** Either side: the blocks and what they did. */
@@ -403,6 +424,13 @@ public final class Contraptions {
             Set<BlockPos> at = new HashSet<>(all);
             c.getActors().removeIf(a -> at.contains(a.left.pos()));
             c.getInteractors().keySet().removeAll(at);
+            Multimap<BlockPos, StructureBlockInfo> parts = parts(c);
+            for (BlockPos k : List.copyOf(parts.keySet())) if (parts.get(k).stream().anyMatch(i -> i == null || at.contains(i.pos())))
+                for (StructureBlockInfo i : parts.removeAll(k)) if (i != null) {
+                    if (i.nbt() != null) alone(i.nbt());
+                    CompoundTag told = c instanceof CreateParts.Blocks b ? b.zentix$tags().get(i.pos()) : null;
+                    if (told != null) alone(told);
+                }
             for (BlockPos p : at) {
                 c.getBlocks().remove(p);
                 c.getIsLegacy().removeBoolean(p);
@@ -449,7 +477,8 @@ public final class Contraptions {
                 }
                 if (held) continue;
                 var sub = (AbstractContraptionEntity) on;
-                for (StructureBlockInfo b : List.copyOf(sub.getContraption().getBlocks().values())) out.add(gone(sub, sub.getContraption(), sub.getContraption().getStorage(), b, true));
+                Craft.Pose as = pose(new Moving(sub, null, null), Vec3.atCenterOf(BlockPos.ZERO));
+                for (StructureBlockInfo b : List.copyOf(sub.getContraption().getBlocks().values())) out.add(gone(sub, sub.getContraption(), sub.getContraption().getStorage(), b, true, as));
                 sub.ejectPassengers();
                 sub.stopRiding();
                 sub.discard();

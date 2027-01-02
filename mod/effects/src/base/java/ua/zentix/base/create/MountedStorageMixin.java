@@ -41,10 +41,11 @@ abstract class MountedStorageMixin implements CreateParts.Goods {
     public abstract MountedFluidStorageWrapper getFluids();
 
     @Override
-    public void zentix$without(Set<BlockPos> gone) {
+    public void zentix$without(Set<BlockPos> gone, Map<BlockPos, MountedFluidStorage> tanks) {
         Map<BlockPos, MountedItemStorage> items = new HashMap<>(getAllItemStorages());
         Map<BlockPos, MountedFluidStorage> fluids = new HashMap<>(getFluids().storages);
-        if (!items.keySet().removeAll(gone) & !fluids.keySet().removeAll(gone)) return;
+        if (!items.keySet().removeAll(gone) & !fluids.keySet().removeAll(gone) && tanks.isEmpty()) return;
+        fluids.putAll(tanks);
         List<IItemHandlerModifiable> external = externalHandlers;
         reset();
         items.forEach((p, s) -> {
