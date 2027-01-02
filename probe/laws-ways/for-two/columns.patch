@@ -1,0 +1,124 @@
+diff --git a/probe/laws-two/java/Lie.java b/probe/laws-two/java/Lie.java
+index 45493f6..c00f1f1 100644
+--- a/probe/laws-two/java/Lie.java
++++ b/probe/laws-two/java/Lie.java
+@@ -28,27 +28,53 @@ final class Lie {
+     private boolean near(int x, int y, int z) { return raw(t, wet, x, y, z) && wide(t, wet, x, y, z); }
+     private boolean is(int x, int y, int z) { if (y < 0) return true; if (!raw(t, wet, x, y, z)) return false; int i = listed.is(x, y, z); return i >= 0 ? i == 1 : wide(t, wet, x, y, z); }
+ 
++    /** Of each column the highest block that stands, or water, up to one height: asked of the land once, however many charges look there. Any thread: who comes second finds the same. */
++    static final class Tops {
++        private static final int NOT = Integer.MIN_VALUE;
++        private final Cells t;
++        private final int x0, z0, wide, deep, from;
++        private final int[] top;
++        Tops(Cells t, int x0, int z0, int x1, int z1, int from) { this.t = t; this.x0 = x0; this.z0 = z0; wide = x1 - x0 + 1; deep = z1 - z0 + 1; this.from = from; top = new int[wide * deep]; java.util.Arrays.fill(top, NOT); }
++        boolean has(int ax, int az, int bx, int bz, int start) { return ax >= x0 && az >= z0 && bx < x0 + wide && bz < z0 + deep && start <= from; }
++        /** The highest at or under {@code start}, or {@code least} where there is none over it. */
++        int at(int x, int z, int start, int least) {
++            int k = (x - x0) * deep + z - z0, y = top[k];
++            if (y == NOT) { y = from; while (y > -1 && !stands(x, y, z)) y--; top[k] = y; }
++            if (y > start) { y = start; while (y > least && !stands(x, y, z)) y--; }
++            return Math.max(y, least);
++        }
++        private boolean stands(int x, int y, int z) { Stuff q = t.at(x, y, z); return q.solid() || water(q); }
++    }
++
++    OneFront front(double kg, int reach, int roof, int lowest) { return front(kg, reach, roof, lowest, null); }
+     /** roof and lowest: of all that is listed. */
+-    OneFront front(double kg, int reach, int roof, int lowest) {
++    OneFront front(double kg, int reach, int roof, int lowest, Tops all) {
++        OneFront f = new OneFront(land(reach, roof, lowest, all), 0, 0, 0, OneFront.Wave.tnt(kg), reach);
++        f.field((x, y, z, r) -> {});
++        return f;
++    }
++
++    private OneFront.Land land(int reach, int roof, int lowest, Tops all) {
+         int side = 2 * reach + 3;
++        boolean shared = all != null && !wet && all.has(cx - reach - 1, cz - reach - 1, cx + reach + 1, cz + reach + 1, Math.max(roof, cy + reach));
+         int[] tops = new int[side * side];
+         int lo = Math.min(cy, lowest), hi = roof;
+         for (int a = -reach - 1, k = 0; a <= reach + 1; a++) for (int b = -reach - 1; b <= reach + 1; b++, k++) {
+             int y = Math.max(roof, cy + reach), least = Math.max(-1, cy - reach);
+-            while (y > least) { Stuff q = t.at(cx + a, y, cz + b); if (q.solid() || !wet && water(q)) break; y--; }
++            if (shared) y = all.at(cx + a, cz + b, y, least);
++            else while (y > least) { Stuff q = t.at(cx + a, y, cz + b); if (q.solid() || !wet && water(q)) break; y--; }
+             tops[k] = y;
+             lo = Math.min(lo, y + 1);
+             hi = Math.max(hi, y);
+         }
+         int floor = lo, high = hi;
+-        OneFront f = new OneFront(new OneFront.Land() {
++        return new OneFront.Land() {
+             public Stuff at(int x, int y, int z) { x += cx; y += cy; z += cz; return is(x, y, z) ? ROCK : t.at(x, y, z); }
+             public int top(int x, int z) { x += reach + 1; z += reach + 1; return (x < 0 || z < 0 || x >= side || z >= side ? cy - 1 : tops[x * side + z]) - cy; }
+             public int low() { return floor - 4 - cy; }
+             public int high() { return high + 1 - cy; }
+-        }, 0, 0, 0, OneFront.Wave.tnt(kg), reach);
+-        f.field((x, y, z, r) -> {});
+-        return f;
++            public OneFront.Land wider(int more) { return more <= reach ? this : land(more, roof, lowest, all); }
++        };
+     }
+ 
+     /** {@code Blown.Lie.height}: how high over a plain the charge would have as much land as near. */
+diff --git a/probe/laws-two/java/Print.java b/probe/laws-two/java/Print.java
+new file mode 100644
+index 0000000..65c406d
+--- /dev/null
++++ b/probe/laws-two/java/Print.java
+@@ -0,0 +1,16 @@
++package ua.zentix.destruction.law;
++
++import java.util.*;
++
++/** What a village loses, block by block and when, in one number: two builds that print the same answer alike. Args: houses, charges, metres between, villages. */
++final class Print {
++    public static void main(String[] a) {
++        for (int q = 0; q < Integer.parseInt(a[3]); q++) {
++            Hundred.Place p = Hundred.village(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]), 31 + q);
++            List<String> l = new ArrayList<>();
++            for (Blown.Gone g : Village.burst(p.town(), p.blocks(), p.charges(), Village.LINK, 1)) l.add(g.toString());
++            Collections.sort(l);
++            System.out.println(l.size() + " lost " + Integer.toHexString(l.hashCode()));
++        }
++    }
++}
+diff --git a/probe/laws-two/java/Village.java b/probe/laws-two/java/Village.java
+index a5e5d91..a04f35f 100644
+--- a/probe/laws-two/java/Village.java
++++ b/probe/laws-two/java/Village.java
+@@ -89,6 +89,8 @@ final class Village {
+     private final Map<Many.Charge, FutureTask<OneFront>> fronts = new ConcurrentHashMap<>();
+     private final Set<Long> gone = new HashSet<>();
+     private Cells land;
++    private volatile Lie.Tops tops;
++    private java.util.function.Supplier<Lie.Tops> columns;
+ 
+     Village(Cells world, List<int[]> blocks, Collection<Many.Charge> charges, double link, double fine) {
+         // where nothing but land is listed there is nothing to ask
+@@ -112,10 +114,15 @@ final class Village {
+         Map<Many.Charge, Integer> reach = new HashMap<>();
+         Many.Common common = new Many.Common() {
+             public Cells land() { return land; }
+-            public OneFront front(Many.Charge q) { FutureTask<OneFront> mine = new FutureTask<>(() -> new Lie(land, q, (x, y, z) -> soil.getOrDefault(Town.key(x, y, z), -1)).front(q.kg(), reach.get(q), b0[3], b0[5])), f = fronts.putIfAbsent(q, mine); if (f == null) { mine.run(); f = mine; } try { return f.get(); } catch (Exception e) { throw new IllegalStateException(e); } }
++            public OneFront front(Many.Charge q) { FutureTask<OneFront> mine = new FutureTask<>(() -> new Lie(land, q, (x, y, z) -> soil.getOrDefault(Town.key(x, y, z), -1)).front(q.kg(), reach.get(q), b0[3], b0[5], tops)), f = fronts.putIfAbsent(q, mine); if (f == null) { mine.run(); f = mine; } try { return f.get(); } catch (Exception e) { throw new IllegalStateException(e); } }
+         };
+         many = IntStream.range(0, s.size()).parallel().mapToObj(i -> { Many m = new Many(read, s.get(i), events.get(i).all, events.get(i).gas, fine, Blown.NEAR, first); m.common = common; m.spans = events.get(i).spans; return m; }).toList();
+         for (int i = 0; i < many.size(); i++) for (Many.Charge q : events.get(i).all) reach.merge(q, many.get(i).reach(q), Math::max);
++        int[] a = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, b0[3]};
++        reach.forEach((q, far) -> { int m = Math.max(far, OneFront.N); a[0] = Math.min(a[0], q.x() - m - 1); a[1] = Math.min(a[1], q.z() - m - 1); a[2] = Math.max(a[2], q.x() + m + 1); a[3] = Math.max(a[3], q.z() + m + 1); a[4] = Math.max(a[4], q.y() + m); });
++        // charges far apart share nothing, and a table between them would be large
++        columns = () -> a[0] > a[2] || (a[2] - a[0] + 1L) * (a[3] - a[1] + 1L) > 1 << 22 ? null : new Lie.Tops(land, a[0], a[1], a[2], a[3], a[4]);
++        tops = columns.get();
+     }
+     double after(double t) { int i = Arrays.binarySearch(moments, t); return i + 1 < moments.length ? moments[i + 1] : Double.MAX_VALUE; }
+ 
+@@ -134,6 +141,7 @@ final class Village {
+             @Override public boolean loosened(int x, int y, int z) { return world.loosened(x, y, z); }
+             @Override public boolean gone(int x, int y, int z) { return is.contains(Town.key(x, y, z)) || world.gone(x, y, z); }
+         };
++        tops = columns.get();
+     }
+     /** Which event asks a block, and its number there. */
+     private Map<Long, int[]> whose;

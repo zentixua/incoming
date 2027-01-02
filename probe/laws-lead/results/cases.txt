@@ -1,50 +1,66 @@
 OUT  1    Ronan Point: the walls of a corner flat on the 18th of 22 gone | the corner above 0 of 438 = 0.0 % (50.0 to 100) <- | the rest of the house 0 of 17028 = 0.0 % (0.0 to 5)
-ok   2    Hotel San Diego: a corner post and the next, ground floor of six | all 84 of 3810 = 2.2 % (0.0 to 3)
+ok   2    Hotel San Diego: a corner post and the next, ground floor of six | all 114 of 3810 = 3.0 % (0.0 to 3)
 ok   3    Davenport: 13 of a brick wall's foot gone, six storeys | the wall over it 233 of 273 = 85.3 % (30.0 to 100) | all 353 of 4737 = 7.5 % (2.0 to 50) | the far side 0 of 2166 = 0.0 % (0.0 to 5)
-ok   4a   brick house, ground floor gone but four corner columns | all 385 of 385 = 100.0 % (50.0 to 100)
-ok   4b   brick house, 11 of its front's foot gone, no beam put in | the front over it 21 of 55 = 38.2 % (30.0 to 100) | all 21 of 479 = 4.4 % (0.0 to 40)
+OUT  4a   brick house, ground floor gone but four corner columns | all 69 of 385 = 17.9 % (50.0 to 100) <-
+ok   4b   brick house, 11 of its front's foot gone, no beam put in | the front over it 18 of 55 = 32.7 % (30.0 to 100) | all 18 of 479 = 3.8 % (0.0 to 40)
 ok   4c   brick house, a doorway of 3 cut, no beam put in | all 0 of 501 = 0.0 % (0.0 to 3)
 ok   5a   a beam one high of brick over 3 | the beam 0 of 3 = 0.0 % (0.0 to 0)
 ok   5b   a beam one high of brick over 15 | the beam 15 of 15 = 100.0 % (60.0 to 100)
-OUT  5c   a beam one high of masonry over 4 | the beam 4 of 4 = 100.0 % (0.0 to 0) <-
+ok   5c   a beam one high of masonry over 4 | the beam 0 of 4 = 0.0 % (0.0 to 0)
 ok   5d   a beam one high of masonry over 24 | the beam 24 of 24 = 100.0 % (60.0 to 100)
 ok   5e   a beam one high of log over 8 | the beam 0 of 8 = 0.0 % (0.0 to 0)
 ok   5f   a beam one high of concrete over 5 | the beam 0 of 5 = 0.0 % (0.0 to 0)
 ok   5g   a beam one high of concrete over 24 | the beam 24 of 24 = 100.0 % (60.0 to 100)
-OUT  6    Heysham: a terraced house full of gas, 60 kPa | that house 227 of 322 = 70.5 % (60.0 to 100) | its neighbours 8 of 500 = 1.6 % (10.0 to 90) <- | the end houses 0 of 500 = 0.0 % (0.0 to 10)
+OUT  6    Heysham: a terraced house full of gas, 60 kPa | that house 242 of 322 = 75.2 % (60.0 to 100) | its neighbours 4 of 500 = 0.8 % (10.0 to 90) <- | the end houses 0 of 500 = 0.0 % (0.0 to 10)
 ok   7a   gas in one room of a brick house, 13 kPa as measured | panes of the room 6 of 6 = 100.0 % (80.0 to 100) | all but panes 0 of 490 = 0.0 % (0.0 to 10) | upper floor 0 of 256 = 0.0 % (0.0 to 5)
 OUT  7b   the same in a house of boards | all 6 of 512 = 1.2 % (2.0 to 50) <- | other half 0 of 222 = 0.0 % (0.0 to 15)
 ok   7c   brick: heat for the same pressure, let go in the room | panes of the room 6 of 6 = 100.0 % (80.0 to 100) | all but panes 0 of 490 = 0.0 % (0.0 to 10) | upper floor 0 of 256 = 0.0 % (0.0 to 5)
-ok   7d   boards: heat for the same pressure, let go in the room | all 46 of 512 = 9.0 % (2.0 to 50) | other half 4 of 222 = 1.8 % (0.0 to 15)
+ok   7d   boards: heat for the same pressure, let go in the room | all 38 of 512 = 7.4 % (2.0 to 50) | other half 4 of 222 = 1.8 % (0.0 to 15)
 ok   8a   stone house of the shaking table, 0.315 g | all 0 of 166 = 0.0 % (0.0 to 2)
 OUT  8b   the same, 0.629 g, near its end | all 114 of 166 = 68.7 % (0.0 to 50) <-
-ok   8c   Amatrice: stone house, 0.87 g | all 234 of 322 = 72.7 % (20.0 to 100)
-ok   9    Christchurch: brick of two storeys, board floors, 0.8 g | all 373 of 510 = 73.1 % (5.0 to 100)
+ok   8c   Amatrice: stone house, 0.87 g | all 250 of 322 = 77.6 % (20.0 to 100)
+ok   9    Christchurch: brick of two storeys, board floors, 0.8 g | all 416 of 510 = 81.6 % (5.0 to 100)
 ok   10   wooden house of two storeys on the table, 0.84 g | all 0 of 854 = 0.0 % (0.0 to 5)
 ok   11   Northridge Meadows: wood over an open ground floor, 0.8 g | the floors above 1203 of 1203 = 100.0 % (50.0 to 100)
 ok   12a  Tadcaster: one pier of one body of nine arches | its two arches 112 of 184 = 60.9 % (30.0 to 100) | the other body 16 of 1192 = 1.3 % (0.0 to 20) | the other arches 0 of 800 = 0.0 % (0.0 to 2)
 ok   12b  Avignon: arches gone, the others stand alone | all 0 of 1568 = 0.0 % (0.0 to 5)
 ok   13a  a bare ring loses its crown | the ring 54 of 78 = 69.2 % (50.0 to 100) | what it stood on 0 of 108 = 0.0 % (0.0 to 5)
-ok   14a  Webbers Falls: a bridge of beams loses a pier | the two spans 78 of 126 = 61.9 % (30.0 to 100) | the other spans 0 of 264 = 0.0 % (0.0 to 2) | piers and ends 0 of 288 = 0.0 % (0.0 to 2)
+ok   14a  Webbers Falls: a bridge of beams loses a pier | the two spans 90 of 126 = 71.4 % (30.0 to 100) | the other spans 0 of 264 = 0.0 % (0.0 to 2) | piers and ends 0 of 288 = 0.0 % (0.0 to 2)
 ok   14b  a stone deck on two end walls loses its middle post | the end walls 0 of 50 = 0.0 % (0.0 to 10) | the deck 29 of 35 = 82.9 % (30.0 to 100)
-ok   15   a tree house, half a kilogram on its floor: the trunk stays | the trunk under it 0 of 24 = 0.0 % (0.0 to 10) | the hut 59 of 210 = 28.1 % (10.0 to 95)
+ok   15   a tree house, half a kilogram on its floor: the trunk stays | the trunk under it 0 of 24 = 0.0 % (0.0 to 10) | the hut 34 of 210 = 16.2 % (10.0 to 95)
 ok   16   Chelyabinsk: 3.2 kPa on nine storeys | panes of the front 108 of 108 = 100.0 % (2.0 to 100) | all but panes 0 of 8316 = 0.0 % (0.0 to 0)
 ok   17a  brick house in a wave of 1 kPa | all but panes 0 of 490 = 0.0 % (0.0 to 0)
-ok   17b  7 kPa: partly broken, not to be lived in | panes of the front 6 of 6 = 100.0 % (50.0 to 100) | all but panes 0 of 490 = 0.0 % (0.0 to 40)
-OUT  17c  15 kPa: roof and walls fall in part | all but panes 0 of 490 = 0.0 % (3.0 to 70) <-
-OUT  17d  70 kPa: nothing unreinforced is left | all but panes 174 of 490 = 35.5 % (60.0 to 100) <-
+ok   17b  7 kPa: partly broken, not to be lived in | panes of the front 6 of 6 = 100.0 % (50.0 to 100) | all but panes 13 of 490 = 2.7 % (0.0 to 40)
+ok   17c  15 kPa: roof and walls fall in part | all but panes 60 of 490 = 12.2 % (3.0 to 70)
+ok   17d  70 kPa: nothing unreinforced is left | all but panes 298 of 490 = 60.8 % (60.0 to 100)
 ok   18a  a small roof of 5 under 1 kPa | all 0 of 119 = 0.0 % (0.0 to 0)
 ok   18b  Bad Reichenhall: 23 free under 1.55 kPa | the roof 336 of 529 = 63.5 % (30.0 to 100) | the walls 0 of 474 = 0.0 % (0.0 to 30)
 ok   19a  wooden cottage, 29 m/s | all 0 of 295 = 0.0 % (0.0 to 1)
-OUT  19b  wooden cottage, 54.5 m/s: much of the roof goes, most walls stay | all 0 of 295 = 0.0 % (2.0 to 60) <-
+ok   19b  wooden cottage, 54.5 m/s: much of the roof goes, most walls stay | all 117 of 295 = 39.7 % (2.0 to 60)
 ok   19c  wooden cottage, 76 m/s: all walls down | all 295 of 295 = 100.0 % (40.0 to 100)
 ok   20a  a tree, 27 m/s | all 0 of 89 = 0.0 % (0.0 to 0)
-ok   20b  a tree, 60 m/s | all 89 of 89 = 100.0 % (70.0 to 100)
-OUT  21a  garden wall a brick thick, 1 high, 40 m/s | all 13 of 13 = 100.0 % (0.0 to 0) <-
+ok   20b  a tree, 60 m/s | all 86 of 89 = 96.6 % (70.0 to 100)
+ok   21a  garden wall a brick thick, 1 high, 40 m/s | all 0 of 13 = 0.0 % (0.0 to 0)
 ok   21b  garden wall a brick thick, 5 high, 40 m/s | all 65 of 65 = 100.0 % (50.0 to 100)
 ok   21c  garden wall twice as thick, 3 high, 40 m/s | all 0 of 78 = 0.0 % (0.0 to 0)
 ok   22   Mitcham: half the foot of a chimney cut | over the cut 700 of 700 = 100.0 % (70.0 to 100)
-OUT  23a  log mast 20 high, 2 thick against 1: wind | 31.1 and 31.1 m/s, 1.00 times (1.5 to 2.8) <-
-OUT  23b  log mast 20 high, 3 thick against 1: wind | 31.1 and 31.1 m/s, 1.00 times (2.0 to 4.5) <-
-OUT  23c  stone pillar 12 high, 3 thick against 1: shake | 0.116 and 0.187 g, 1.61 times (2.0 to 4.5) <-
-37 of 49 in their bands
+ok   23a  log mast 20 high, 2 thick against 1: wind | 20.1 and 30.9 m/s, 1.54 times (1.5 to 2.8)
+OUT  23b  log mast 20 high, 3 thick against 1: wind | 20.1 and 30.9 m/s, 1.54 times (2.0 to 4.5) <-
+ok   23c  stone pillar 12 high, 3 thick against 1: shake | 0.0912 and 0.274 g, 3.00 times (2.0 to 4.5)
+43 of 49 in their bands
+OUT  6'   Heysham: heat for 60 kPa let go in the middle house | that house 223 of 322 = 69.3 % (60.0 to 100) | its neighbours 20 of 500 = 4.0 % (10.0 to 90) <- | the end houses 8 of 500 = 1.6 % (0.0 to 10)
+ok   12a' Tadcaster: the two bodies a block apart | its two arches 152 of 184 = 82.6 % (30.0 to 100) | the other body 0 of 1192 = 0.0 % (0.0 to 2) | the other arches 0 of 800 = 0.0 % (0.0 to 2)
+ok   13a' the ring on blocks 5 thick, which hold half of it by weight | the ring 54 of 78 = 69.2 % (50.0 to 100) | what it stood on 0 of 180 = 0.0 % (0.0 to 5)
+ok   5h   a beam one high of brick over 13 | the beam 13 of 13 = 100.0 % (60.0 to 100)
+ok   19b' wooden cottage, 54.5 m/s, the other way | all 155 of 295 = 52.5 % (2.0 to 60)
+ok   21a' garden wall a brick thick, 1 high, 30 m/s | all 0 of 13 = 0.0 % (0.0 to 0)
+ok   21b' garden wall a brick thick, 5 high, 30 m/s | all 65 of 65 = 100.0 % (50.0 to 100)
+ok   21c' garden wall twice as thick, 3 high, 30 m/s | all 0 of 78 = 0.0 % (0.0 to 0)
+ok   17c 0.05 s the same wave for 0.05 s | all but panes 15 of 490 = 3.1 % (3.0 to 70)
+OUT  17d 0.05 s the same wave for 0.05 s | all but panes 282 of 490 = 57.6 % (60.0 to 100) <-
+ok   17c 0.2 s the same wave for 0.2 s | all but panes 191 of 490 = 39.0 % (3.0 to 70)
+ok   17d 0.2 s the same wave for 0.2 s | all but panes 453 of 490 = 92.4 % (60.0 to 100)
+ok   23a' brick post 2 high, 2 thick against 1: wind | 30.5 and 81.7 m/s, 2.68 times (2.1 to 4.8)
+OUT  23b' brick post 2 high, 3 thick against 1: wind | 30.5 and 106 m/s, 3.48 times (3.5 to 7.8) <-
+ok   23c' stone pillar 3 high, 3 thick against 1: shake | 0.118 and 0.952 g, 8.06 times (5.1 to 11.5)
+12 of 15 in their bands

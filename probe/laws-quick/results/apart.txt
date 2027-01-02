@@ -1,0 +1,18 @@
+wooden house, ground floor [5, 0, 6]           live |  2.07 % (+1.3 blocks) |  7.33 % (-1.9 blocks)
+wooden house, at an inner wall [5, 0, 5]       live | 12.50 % (+8.3 blocks) | 13.50 % (+9.2 blocks)
+wooden house, upper floor [7, 4, 6]            live |  0.00 % (+0.3 blocks) |  0.97 % (+0.7 blocks)
+wooden house, outside [3, 0, -3]               live |  0.32 % (-0.2 blocks) |  1.61 % (-0.5 blocks)
+brick house, ground floor [9, 0, 2]            live |  0.00 % (+0.3 blocks) |  0.00 % (+0.5 blocks)
+brick house, at an inner wall [5, 0, 1]        live |  0.00 % (+0.0 blocks) |  0.00 % (+0.8 blocks)
+brick house, upper floor [9, 4, 4]             live |  0.00 % (-0.1 blocks) |  0.35 % (+0.7 blocks)
+brick house, outside [4, 0, -2]                dead |  0.00 % (+0.1 blocks) |  0.00 % (+0.1 blocks)
+stone tower, ground floor [2, 0, 4]            live |  0.10 % (+0.4 blocks) |  0.00 % (+0.1 blocks)
+stone tower, at an inner wall [4, 0, 3]        live |  0.00 % (+0.6 blocks) | 12.47 % (+38.1 blocks)
+stone tower, upper floor [4, 7, 4]             live |  0.10 % (+0.8 blocks) |  0.21 % (+0.2 blocks)
+stone tower, outside [5, 0, -3]                dead |  0.00 % (+0.1 blocks) |  0.00 % (-0.1 blocks)
+flats, ground floor [14, 0, 9]                 live |  0.00 % (-1.3 blocks) |  0.44 % (+0.8 blocks)
+flats, at an inner wall [20, 0, 9]             live |  0.00 % (-0.6 blocks) |  0.73 % (-0.8 blocks)
+flats, upper floor [22, 4, 6]                  live |  0.00 % (-0.4 blocks) |  0.00 % (+0.9 blocks)
+flats, outside [11, 0, -4]                     dead |  0.00 % (-0.3 blocks) |  0.00 % (-0.1 blocks)
+F1 to FB1: 1.16 % of the charge in the mean of 13 live scenes, worst 12.50; 107 of 320 runs other, 484 blocks
+FB5 to FB1: 2.89 % of the charge in the mean of 13 live scenes, worst 13.50; 138 of 320 runs other, 1493 blocks

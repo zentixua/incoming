@@ -1,0 +1,13 @@
+  wooden house, ground floor and 7]              T 0.8 | 250 382 423 471 473 509 510 510
+  wooden house, ground floor and 1]              T 2.2 | 165 299 273 331 510 510 510 510
+  wooden house, upper floor and -4]              T 0.3 | 151 174 184 199 220 240 290 320
+  brick house, ground floor and 6]               T 0.0 | 22 38 57 81 106 129 157 170
+  brick house, ground floor and 4]               T 0.0 | 23 33 48 70 102 135 174 212
+  brick house, upper floor and -2]               T 0.0 | 15 23 34 60 94 141 170 192
+  stone tower, ground floor and 3]               T 0.0 | 150 198 1037 1037 1037 1037 1037 1037
+  stone tower, ground floor and 1]               T 0.8 | 92 192 1013 1037 1037 1037 1037 1033
+  stone tower, upper floor and -4]               T 0.6 | 108 173 186 889 969 1010 1037 1037
+  flats, ground floor and 9]                     T 0.2 | 13 24 44 233 394 459 923 972
+  flats, ground floor and 7]                     T 0.0 | 15 26 56 95 397 436 510 574
+  flats, upper floor and -3]                     T 0.0 | 14 23 47 63 103 139 177 217
+roughness 0.4 in the mean of 12 live scenes; rows that go back by a tenth: 0 of 12

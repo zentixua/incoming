@@ -1,0 +1,7 @@
+free stair of 96: the first 96, the second 0, both at once 0, the second 5 ms later 0
+cabin of 132: the first 63, the second 26, both at once 33, the second 5 ms later 44
+  53 10 x 7, 2 storeys, boards: 2 take 226 of 318, one more 134
+  10 7 x 9, 1 storeys, boards: 2 take 81 of 145, one more 33
+  39 stair: 2 take 96 of 96, one more 15
+  65 stair: 2 take 9 of 96, one more 0
+one more takes less by over 2 % in 4 of 120, the worst by 84 %
