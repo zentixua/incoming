@@ -167,6 +167,42 @@ public final class FireGameTests {
         });
     }
 
+    /** In a world where something always burns, a chunk that burnt and left the memory is let go of too. */
+    @GameTest(template = "pad", batch = "fires_leave", timeoutTicks = 1200)
+    public static void aChunkThatBurntAndLeftIsForgotten(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos here = t.absolutePos(new BlockPos(2, 2, 2)), far = here.offset(1600, 0, 0);
+        net.minecraft.world.level.ChunkPos at = new net.minecraft.world.level.ChunkPos(far);
+        Consumer<Boolean> hold = on -> {
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.setChunkForced(at.x + x, at.z + z, on);
+        };
+        Runnable burns = () -> {
+            level.setBlockAndUpdate(here, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(here, Blocks.OAK_LOG.defaultBlockState());
+            Fires.light(level, here, cause(true));
+        };
+        hold.accept(true);
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(level.getChunkSource().getChunkNow(at.x + 1, at.z + 1) != null && level.getChunkSource().getChunkNow(at.x - 1, at.z - 1) != null
+                        && level.getChunkSource().getChunkNow(at.x, at.z) != null, "not loaded"))
+                .thenExecute(() -> {
+                    burns.run();
+                    level.setBlockAndUpdate(far, Blocks.OAK_LOG.defaultBlockState());
+                    Fires.light(level, far, cause(true));
+                    Field.of(level).hurry(4);
+                    t.assertTrue(Fires.burns(level, far) && Field.of(level).keeps(at), "the far fire does not burn: the check is of nothing");
+                    hold.accept(false);
+                })
+                .thenWaitUntil(() -> t.assertTrue(level.getChunkSource().chunkMap.getVisibleChunkIfPresent(at.toLong()) == null && !level.getChunkSource().chunkMap.pendingUnloads.containsKey(at.toLong()), "it stays loaded"))
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    burns.run();
+                    Field.of(level).hurry(35);
+                    t.assertTrue(Fires.burns(level, here), "nothing burns here: all of it would be forgotten anyway");
+                    for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) t.assertTrue(!Field.of(level).keeps(new net.minecraft.world.level.ChunkPos(at.x + x, at.z + z)), "chunk " + x + ", " + z + " from the fire has gone and is still kept");
+                })
+                .thenSucceed();
+    }
+
     @GameTest(template = "pad", timeoutTicks = 300)
     public static void waterPutsItOut(GameTestHelper t) {
         BlockPos a = new BlockPos(2, 2, 2);

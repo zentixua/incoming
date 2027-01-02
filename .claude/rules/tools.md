@@ -48,7 +48,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `ball_gap.sh`: what a nuclear ball's light costs while the burst goes on, off and on in whole bursts, every frame in pieces without a gap (`FrameChain`), card and processor. No map needed.
 - `renderdoc.sh`: a frame of the running client captured and read as numbers (when: skill `deep-debug`).
 - `soak.py run`: does a dedicated server slow down or fill up over an evening of play? Hours of dense strikes with real clients, a row of heap, threads,
-  tickets, entities, ticks, saved data and the size of every queue of ours after each round (`table`); in the background, needs about 11 GB of memory and no card.
+  tickets, entities, ticks, saved data and the size of every queue of ours after each round (`table`); `--town`: with a raid, fires, falls and a burst at a dense city in each round; in the background, needs about 11 GB of memory and no card.
   Its server's log also says what each autosave spent its time on (`AUTOSAVE`).
 - `portal.py`: how long a player through a portal into new ground stops the server, alone and during a raid. Run on changes to what loads chunks. 5 GB, no card.
 - `server_bench.py run [scene]`: what each system costs a dedicated server in a raid, a fall, a fire, a nuclear burst, and after them, and under swarms of 1 to 2550 drones (`swarm`, `swarm-hills`): ms a tick, cores, memory, bytes to a player; `--crowd 40`: bots of a team in one place; `table <before> <after>` sets two
@@ -78,7 +78,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `guide_images.sh [frames]`: guide pictures from `client_scenario.sh guide` frames: GUI screens as GIF (the designator
   screen cropped to the window), the world as animated WebP (three to four times lighter than GIF); first frame and
   length are numbers in the script.
-- Sounds: `build_sounds.py [sections]` builds all sounds from CC0/CC BY Freesound recordings, public-domain/CC BY
+- Sounds: `build_sounds.py [sections]` builds all sounds from CC0/CC BY Freesound recordings, public-domain
   archive media (`EXTERNAL`, cache `tools/.sound-cache`) and `synth_mod_sounds.py`, the nuclear flash and wave by `nuke_scene.py`, the ground before it by `nuke_ground.py`; writes `sounds.json` and
   `SOUND-CREDITS.md` (`client-sound-assets.md`). `freesound.py login|fetch`: OAuth2 login kept outside the repository
   (`~/.config/incoming`); downloaded originals need no login. `audition_sounds.py`: offline near/far, small-speaker and

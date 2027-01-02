@@ -234,6 +234,8 @@ def main():
     # the game window is in the full screen of the nested KWin at once: the default size is 854×480, and switching to the full screen of
     #  in the nested KWin does not work (the entire take remains 854×480)
     game_extra = ["--width", width, "--height", height]
+    if a.scenario:
+        game_extra += ["--mixin.config", "incoming-rig-seed.mixins.json"]  # a detonation's seed from its number
     if a.quickplay:
         game_extra += ["--quickPlaySingleplayer", world_name(a.world)]
     if a.server:

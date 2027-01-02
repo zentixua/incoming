@@ -25,7 +25,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.event.Level;
 import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.DhUpdates;
@@ -705,7 +704,7 @@ public final class BlackoutWorld {
         long paused = GcPauses.millis() - gc0;
         String line = "Blackout ({}): work unit ({}) {} ms, {}" + (kinds.isEmpty() ? "{}" : ":{}") + "; GC pauses inside {} ms";
         Object[] args = {level.dimension().location(), unit, ms(took), what, kinds, paused};
-        Incoming.LOG.atLevel(split && outside * 2 > took ? Level.INFO : GcPauses.level(took, paused)).log(line, args);
+        Incoming.LOG.debug(line, args);
     }
 
     private static String ms(long nanos) {

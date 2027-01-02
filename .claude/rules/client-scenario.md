@@ -54,7 +54,7 @@ How to run: skill `client-runs`; scene words: skill `sandbox`; the card, jobs, i
 ## Comparing takes
 - A plain `nuke` detonates at the take's game time and world wind is a function of it (`Wind.at`): main and branch
   takes in different orders drift the cloud by pixels. Equality claims need the law shown equal by a test.
-- With `incoming.scenario` the nuclear seed derives from the ID (`NuclearWarhead`).
+- In a scenario run the nuclear seed derives from the ID (devtest `NuclearSeedMixin`).
 - In single player the server and its JIT share the client's CPU: a hitch seen there is checked against a dedicated server (`runServer`).
 - llvmpipe and GPU pictures match (blast frames mean |Δ| 4–7 of 255, as between two GPU runs), but llvmpipe `nuke …
   near` frames lag the GPU's front by 80–90 m and llvmpipe sound takes of `real missile` are 5–11 dB louder at 2–6 s:

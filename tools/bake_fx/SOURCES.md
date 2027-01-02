@@ -34,10 +34,8 @@ motion vectors to the next frame, and the layer shader blends neighbouring frame
 Display opacity is at least the displayed luminance; thin edges darken and redden.
 Adjacent premultiplied frames blend in the layer shader along their motion vectors; the upward simulation is only mirrored horizontally, never rotated. This is presentation: it preserves bright folds and dark soot without
 altering the source temperature or the model's light power. Surrounding glare, pall and light on smoke/dust remain bounded by the displayed fire (`fireball.json`),
-about 0.35 at peak instead of the old clipped sheet’s 0.87. World light is therefore also lower; the night capture is
-the visual check of that presentation. A small additive source bloom is drawn behind the opaque fire (presentation),
-with scene-depth and smoke occlusion; this is not a new world light or an Iris HDR integration.
-The soot texture is self-emissive.
+about 0.35 at peak. A small additive source bloom is drawn behind the opaque fire (presentation),
+with scene-depth and smoke occlusion.
 
 # Flame source and reproduction
 
@@ -59,6 +57,11 @@ a separate Python (`VDB_PYTHON`, with OpenVDB's `openvdb` or a distribution's `p
 the atlas keeps its emitted light rather than that light over its opacity, with one exposure for all frames (its 90th
 brightness where flame is seen at 0.60 white, presentation). Rendered on the CPU: 32 frames at 256² and 64 samples took
 9 minutes on four cores.
+
+# Surface of the nuclear fireball: source and reproduction
+
+`nukeball.bin` comes from our own gas simulation in Blender (Mantaflow), from nothing else: `bake.py -- <folder> nukeball`, about an hour on a laptop's
+processor, then `pack.py <folder>`. What is simulated: `nukeball()` in `bake.py`; how the file is written: the header of `pack.py`.
 
 # Eddies of a rising cloud: source and reproduction
 
