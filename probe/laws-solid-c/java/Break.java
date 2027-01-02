@@ -161,9 +161,11 @@ public final class Break {
                 b = cells.at(x + dx * layers, y + dy * layers, z + dz * layers);
             }
             if (layers == DEEP) return pack(false, way, 0, 0, 0);
+            // what is mortared bears by its arch between two holds; where it has one it holds by a tenth of that, as in the joints, and by its weight
+            boolean arches = s.turn() == 0 && !s.natural();
             double moment = strong * thick / 6, own = s.bend() * s.thickness() * s.thickness();
             // the two directions of the plate
-            double held = 0, middle = 1, span = 0, drain = SPAN;
+            double stays = 0, held = 0, middle = 1, span = 0, drain = SPAN;
             for (int axis = 0; axis < 3; axis++) {
                 if (axis == way >> 1) continue;
                 int a = reach(cells, x, y, z, axis * 2, way, layers, s, own), b = reach(cells, x, y, z, axis * 2 + 1, way, layers, s, own);
@@ -176,8 +178,9 @@ public final class Break {
                     double u = (a - .5) / l;
                     middle *= 4 * u * (1 - u);
                 } else {
-                    held += 2 / (l * l);
+                    held += (arches ? 2 * .1 : 2) / (l * l);
                     middle *= ((a > 0 ? a : b) - .5) / l;
+                    if (arches && axis == 1 && b > 0) stays = mass * 9.81 * thick / l;
                 }
                 span = span == 0 ? l : Math.min(span, l);
             }
@@ -186,7 +189,7 @@ public final class Break {
             double whole = clamp(2 * i / p / Math.sqrt(2 * limit * mass / p) / 2 - 1);
             middle += (1 - middle) * whole;
             // held by nothing in its own plane: only its weight keeps it
-            resist = held == 0 ? 500 + mass * 9.81 * .6 : moment * held / Math.max(.25, middle) * weak;
+            resist = held == 0 ? 500 + mass * 9.81 * .6 : (moment * held + stays) / Math.max(.25, middle) * weak;
             if (!gas && drain < SPAN && p > peak) {
                 double lasts = 2 * i / p, drains = 3 * (drain - .5) / (SOUND * Math.sqrt(1 + 6 * peak / (7 * P0)));
                 i = impulse + (i - impulse) * Math.min(1, drains / lasts);
