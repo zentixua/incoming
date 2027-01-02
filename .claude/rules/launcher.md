@@ -33,7 +33,8 @@ paths:
 - Remote linking (`LauncherLinks`): missions are assigned under player rules, only to a launcher in a ready chunk (never
   loaded for a mission), owned by the player or their side (`LauncherLinks.refusal`, `Authority` LINK first), idle. A
   launcher whose ready chunk lacks the block is unlinked (`LauncherLinks.forget`), else the remote stays in mission mode
-  forever.
+  forever. A held right button repeats the click every 4 ticks: clicks on one launcher closer than `PRESS_GAP` are one
+  press (`LauncherLinks.begins`).
 - Launch follows the player-order path (`ServerActions.fromLauncher`, origin `LaunchOrigin.Fixed`), only from its rack:
   a blocked sector, unready chunk or missing block fails the launch (no distant approach). Projectiles act for the owner
   (friendliness, Cancel, active limit); owner rules go through `strike/Authority` even offline; ownerless has none. Busy

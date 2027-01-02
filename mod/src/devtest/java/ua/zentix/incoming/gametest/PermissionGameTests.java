@@ -87,6 +87,22 @@ public final class PermissionGameTests {
 
     // ---------------------------------------------------------------- default handler
 
+    /** A command takes any number: a target beyond what block coordinates hold is refused, or its burst stops the server. */
+    @GameTest(template = "runway", batch = "permission_bounds")
+    public static void aTargetOutsideTheWorldIsRefused(GameTestHelper h) throws Exception {
+        String far = "9".repeat(16), infinite = "9".repeat(400);
+        for (String at : new String[]{"~ " + far + " ~40", "~ -" + far + " ~40", "~ " + infinite + " ~40", far + " ~ ~", far + " ~", "~ -" + infinite}) {
+            for (int level : new int[]{0, 2}) {
+                MunitionGameTests.Listener p = new MunitionGameTests.Listener(h.getLevel(), "perm_far_" + level, level);
+                p.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(8, 4, 8))));
+                p.getInventory().add(new ItemStack(ModItems.SHAHED.get()));
+                int n = p.server.getCommands().getDispatcher().execute("incoming drone at " + at, p.createCommandSourceStack());
+                h.assertTrue(n == 0 && p.getInventory().countItem(ModItems.SHAHED.get()) == 1, "ordered " + n + " with rights " + level + " at " + at.substring(0, Math.min(12, at.length())));
+            }
+        }
+        h.succeed();
+    }
+
     /**
      * Default handler, every entry as the switches decide: the designator packet, the {@code /incoming} root, a player's
      * command and an operator's own, {@code /execute as} a player from a higher source, the console and a command block,

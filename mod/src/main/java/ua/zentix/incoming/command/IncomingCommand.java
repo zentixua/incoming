@@ -208,7 +208,8 @@ public final class IncomingCommand {
     }
 
     private static boolean mayNuke(CommandSourceStack s) {
-        if (!IncomingConfig.SERVER.nukeEnabled.get()) return false;
+        // a world's functions are read before its settings: there the line is only parsed, the order asks again when it runs
+        if (IncomingConfig.SERVER_SPEC.isLoaded() && !IncomingConfig.SERVER.nukeEnabled.get()) return false;
         // a player under the same rights as the designator's nuclear order (Authority; the world host counts as an operator);
         // the weapon's own node refuses at the order with its line
         return s.hasPermission(2) || s.getEntity() instanceof ServerPlayer p && Authority.allows(Authority.Action.launch(null, true), p);

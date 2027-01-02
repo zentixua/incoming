@@ -308,7 +308,7 @@ only in chunks already loaded. It is a question, not an explosion: a listener th
 
 Two blocks give redstone, so contraptions and computers react without any script. Both give weak power of strength 15
 from all six sides, like a daylight detector: dust, repeaters, lamps, pistons, doors, Create's Redstone Link and
-ComputerCraft's `redstone.getInput(side)` next to them read it; it does not pass through the block they touch. Neighbours
+ComputerCraft's `redstone.getInput(side)` next to them read it; it does not pass through the block they touch, and the SAM's does not lock a hopper that loads it. Neighbours
 learn of a change on the tick it happens, observers included. It works the same in single-player, a LAN world and on a dedicated server.
 
 | Block | Signal on | Signal off |
