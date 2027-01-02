@@ -103,4 +103,12 @@ class FarAirTest {
         }
         assertEquals(.2, at(air, 0)[0], .01);
     }
+
+    /** On a card smoke kept the game's fog colour for good: a few directions that were no numbers had passed for known sky. */
+    @Test
+    void aDirectionThatIsNoNumberSpoilsNothing() {
+        FarAir air = new FarAir(); air.begin(.05, .9987, 0); for (int i = 0; i < 5; i++) air.add(Double.NaN, Double.NaN, Double.NaN, .5f, .5f, .5f); air.end(1, .1); air.go(OWN, 1, .1);
+        look(air, 180, 0, 60); double[] is = at(air, 8);
+        assertEquals(.3, is[0], .05); assertEquals(.5, is[2], .05);
+    }
 }

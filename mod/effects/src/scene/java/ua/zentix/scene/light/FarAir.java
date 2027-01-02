@@ -42,7 +42,8 @@ final class FarAir {
     /** One place of its sky: the direction (unit) and linear light. */
     void add(double x, double y, double z, float r, float g, float b) {
         double up = Math.toDegrees(Math.asin(Math.clamp(y, -1, 1)));
-        if (up < LOWEST || up > HIGHEST + BAND || Math.abs(x * sunX + y * sunY + z * sunZ) > Math.cos(Math.toRadians(DISC))) return;
+        // a direction that is no number passes every comparison turned round: one such place, once, and nothing read was ever shown again
+        if (!(up >= LOWEST && up <= HIGHEST + BAND) || Math.abs(x * sunX + y * sunY + z * sunZ) > Math.cos(Math.toRadians(DISC))) return;
         int w = Math.round(MatterPicture.way((float) x, (float) z)) % WAYS, n = skies[w]++; float[] s = sky[w]; if (4 * n + 4 > s.length) sky[w] = s = Arrays.copyOf(s, 2 * s.length);
         s[4 * n] = (float) up; s[4 * n + 1] = r; s[4 * n + 2] = g; s[4 * n + 3] = b;
     }
@@ -59,7 +60,8 @@ final class FarAir {
             for (int i = from; i < to; i++) for (int k = 0; k < 3; k++) c[k] += s[4 * (int) in[i] + 1 + k] / (double) (to - from) / light;
             double good = Math.min(m / 16., 1) * (1 - Curves.smooth(0, HIGHEST / 2, low));
             // over a hill stands the sky and not the horizon, darker by a tenth at 2 degrees: while a better look is remembered a worse one is not asked
-            if (good < .02 || good < WORSE * known[w]) continue;
+            if (!Double.isFinite(known[w])) known[w] = 0;      // whatever spoilt it, it is read anew and not for ever
+            if (!(good >= .02 && good >= WORSE * known[w])) continue;
             double a = known[w] < .02 ? 1 : 1 - Math.exp(-seconds / SOON);
             for (int k = 0; k < 3; k++) read[3 * w + k] += (c[k] - read[3 * w + k]) * a;
             known[w] = Math.max(known[w], good);
