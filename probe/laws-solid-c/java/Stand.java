@@ -16,8 +16,8 @@ import java.util.Arrays;
  * more is lost, so their end is one and the same however it is come to (least fixed point); the foot is the one question for which that is not so.
  */
 final class Stand {
-    /** As in {@link Frame}: its numbers, not ours. */
-    private static final double REACH = 3.45, BORNE = 1;
+    /** {@link Frame} has 3.45, set while a span was asked as if it were a block longer ({@link #spans}); with that mended a span of ten bears what it did. */
+    private static final double REACH = 3.15, BORNE = 1;
     /** One whole reach, and the least more than it stood that counts, a half. */
     /** What breaks before it bends holds together by what lies on it, pulled by a tenth of its strength (est.): one number for reach, joints and foot. */
     private static final double BRITTLE = .1;
@@ -404,11 +404,17 @@ final class Stand {
 
     /**
      * Held from two opposite sides, near enough: a beam on two holds bears in its middle what one that sticks out half as far bears at its hold (qL²/8 = q(L/2)²/2), so the two ways together may be two reaches, or
-     * what they were and a little.
+     * what they were and a little. Both ways count the block they meet at, so a span would be asked as if it were a block longer: one step into it is taken off.
      */
     private boolean spans(int[][] ways, int i) {
         long was = Math.min((long) stood[0][i] + stood[1][i], (long) stood[2][i] + stood[3][i]), now = Math.min((long) ways[0][i] + ways[1][i], (long) ways[2][i] + ways[3][i]);
-        return now < FAR && now <= Math.max(2 * WHOLE, was < FAR ? was * WORSE + MORE : 0);
+        return now < FAR && (Math.min((long) ways[0][i] + ways[1][i] - into(i, 0), (long) ways[2][i] + ways[3][i] - into(i, 2)) <= 2 * WHOLE || now <= (was < FAR ? was * WORSE + MORE : 0));
+    }
+
+    /** What a step into it costs from beside it, along x (0) or z (2): the mean of both sides, and nothing where one of them is not there. */
+    private int into(int i, int k) {
+        int a = there(cell[i] + side(k)), b = there(cell[i] + side(k + 1));
+        return a < 0 || b < 0 ? 0 : (cost[18 * a + k + 1] + cost[18 * b + k]) / 2;
     }
 
     /** Takes what reaches too far. How many. */
@@ -419,7 +425,8 @@ final class Stand {
         int[] go = new int[n];
         for (int i = 0; i < n; i++) if (here[i]) {
             int way = now[4][i], was = stood[4][i];
-            double may = spanned[i] && !spans(now, i) ? SUDDEN : Math.max(WHOLE, was * WORSE + MORE);
+            // a span is asked by both its ways together and by neither alone
+            double may = !spanned[i] ? Math.max(WHOLE, was * WORSE + MORE) : spans(now, i) ? FAR : SUDDEN;
             if (way >= FAR || way > may) go[c++] = i;
         }
         return take(go, c);
