@@ -333,7 +333,8 @@ public final class OneFront {
             Arrays.fill(faces, null);
             side = null;
             column = null;
-            trade = ringU = ringA = up = diag = null;
+            trade = ringU = ringA = up = diag = part = null;
+            from = second = null;
             behind = null;
             done = null;
             what = null;
@@ -672,9 +673,37 @@ public final class OneFront {
             for (int j = n - 1; j >= 0; j--) if (ringA[j] > 0) ringU[j] = diag[j] = up[j] > 0 ? diag[j] + up[j] * diag[j + 1] : diag[j];
         }
 
+        // by the square of the way in blocks: the way, and the open wave there; a shell's blocks ask for the same few over and over
+        private double[] aways, peaks, pushes;
+
+        double away(int q) { return aways != null && q < aways.length ? aways[q] : Math.sqrt(q); }
+
+        double peakAt(int q) {
+            if (peaks == null || q >= peaks.length) return of.wave.peak(Math.max(.5, Math.sqrt(q)));
+            return peaks[q] != 0 ? peaks[q] : (peaks[q] = of.wave.peak(Math.max(.5, aways[q])));
+        }
+
+        double pushAt(int q) {
+            if (pushes == null || q >= pushes.length) return of.wave.impulse(Math.max(.5, Math.sqrt(q)));
+            return pushes[q] != 0 ? pushes[q] : (pushes[q] = of.wave.impulse(Math.max(.5, aways[q])));
+        }
+
+        /** For those who ask it of many blocks. */
+        void remember() {
+            int n = 3 * Math.max(Math.max(x1, -x0), Math.max(Math.max(z1, -z0), Math.max(y1, -y0)));
+            n = n * n / 3 + 1;
+            aways = new double[n];
+            for (int q = 0; q < n; q++) aways[q] = Math.sqrt(q);
+            peaks = new double[n];
+            pushes = new double[n];
+        }
+
         private int stride(int axis) {
             return axis == 0 ? sx : axis == 1 ? sy : sz;
         }
+
+        private int[] from = new int[0], second = from;
+        private float[] part = new float[0];
 
         private void gather(Face f, int axis, int sign, int m, int b, int b0, int b1, int bm, int c, int c0, int c1, int cm) {
             b0 = Math.max(b0, -bm);
@@ -713,40 +742,74 @@ public final class OneFront {
             boolean even = true;
             float first = Float.NaN;
             int known = 0;
-            for (int j = c0, q = 0; j <= c1; j++) for (int i = b0; i <= b1; i++, q++) {
-                int o = at[q] = base + i * sb + j * sc;
-                if (done[o] == 1) {
-                    a[q] = open[o];
-                    v[q] = a[q] > 0 ? peak[o] / a[q] : 0;
-                    w[q] = a[q] > 0 ? late[o] / a[q] : 0;
-                    known++;
-                } else {
-                    double qb = i * t, qc = j * t;
-                    int ib = (int) Math.floor(qb), ic = (int) Math.floor(qc);
-                    float fb = (float) (qb - ib), fc = (float) (qc - ic), p = 0, l = 0, face = 0;
-                    int u = o - sign * sa + (ib - i) * sb + (ic - j) * sc;
-                    for (int k = 0; k < 4; k++) {
-                        float g = ((k & 1) == 0 ? 1 - fb : fb) * ((k & 2) == 0 ? 1 - fc : fc);
-                        if (g <= 0) continue;
-                        int jb = ib + (k & 1), jc = ic + (k >> 1);
-                        if (jb < low(b) || jb > high(b) || jc < low(c) || jc > high(c)) continue;
-                        int e = u + (k & 1) * sb + (k >> 1) * sc;
-                        p += g * peak[e];
-                        l += g * late[e];
-                        face += g * open[e];
+            // a ray comes from between two places nearer the middle: where along this side, and how far to the second. One that has no part in it is never looked at
+            if (from.length < nb) { from = new int[nb]; second = new int[nb]; part = new float[nb]; }
+            int lb = low(b), hb = high(b), lc = low(c), hc = high(c);
+            for (int i = b0; i <= b1; i++) {
+                double qb = i * t;
+                int ib = (int) Math.floor(qb);
+                from[i - b0] = ib - i;
+                part[i - b0] = (float) (qb - ib);
+                second[i - b0] = part[i - b0] > 0 ? sb : 0;
+            }
+            // in a box that holds the charge's own row every ray comes from inside it
+            boolean inside = lb <= 0 && hb >= 0 && lc <= 0 && hc >= 0;
+            float[] peak = this.peak, late = this.late, open = this.open;
+            byte[] done = this.done;
+            Stuff[] what = this.what;
+            for (int j = c0, q = 0; j <= c1; j++) {
+                double qc = j * t;
+                int ic = (int) Math.floor(qc), row = base + j * sc, back = (ic - j) * sc - sign * sa;
+                float fc = (float) (qc - ic), ec = 1 - fc;
+                int nextc = fc > 0 ? sc : 0;
+                for (int i = b0; i <= b1; i++, q++) {
+                    int o = at[q] = row + i * sb;
+                    if (done[o] == 1) {
+                        a[q] = open[o];
+                        v[q] = a[q] > 0 ? peak[o] / a[q] : 0;
+                        w[q] = a[q] > 0 ? late[o] / a[q] : 0;
+                        known++;
+                    } else {
+                        int x = axis == 0 ? sign * m : c == 0 ? j : i, y = axis == 1 ? sign * m : i, z = axis == 2 ? sign * m : axis == 0 ? j : i;
+                        float part;
+                        if (what != null) {
+                            Stuff here = what[o];
+                            if (here == null) here = stuff(o, x, y, z);
+                            // what comes to a block that stands is read from before it
+                            if (here != Stuff.AIR && here.solid()) { a[q] = v[q] = w[q] = 0; continue; }
+                            part = 1;
+                        } else {
+                            solid(x, y, z, axis);
+                            part = (float) (1 - fill[0]);
+                        }
+                        a[q] = part;
+                        float fb = this.part[i - b0], eb = 1 - fb, p = 0, l = 0, face = 0;
+                        int e = o + back + from[i - b0] * sb;
+                        if (inside) {
+                            int e1 = e + second[i - b0], e2 = e + nextc, e3 = e1 + nextc;
+                            float g0 = eb * ec, g1 = fb * ec, g2 = eb * fc, g3 = fb * fc;
+                            face = g0 * open[e] + g1 * open[e1] + g2 * open[e2] + g3 * open[e3];
+                            p = g0 * peak[e] + g1 * peak[e1] + g2 * peak[e2] + g3 * peak[e3];
+                            if (!peakOnly) l = g0 * late[e] + g1 * late[e1] + g2 * late[e2] + g3 * late[e3];
+                        } else for (int k = 0; k < 4; k++) {
+                            float g = ((k & 1) == 0 ? eb : fb) * ((k & 2) == 0 ? ec : fc);
+                            if (g <= 0) continue;
+                            int jb = i + from[i - b0] + (k & 1), jc = ic + (k >> 1);
+                            if (jb < lb || jb > hb || jc < lc || jc > hc) continue;
+                            int n = e + (k & 1) * sb + (k >> 1) * sc;
+                            p += g * peak[n];
+                            l += g * late[n];
+                            face += g * open[n];
+                        }
+                        // what was open and is so still is lit as before; what opens behind something is lit by what came past it
+                        float over = Math.max(Math.max(part, face), 1e-6f);
+                        v[q] = p / over;
+                        w[q] = l / over;
                     }
-                    int x = axis == 0 ? sign * m : c == 0 ? j : i, y = axis == 1 ? sign * m : i, z = axis == 2 ? sign * m : axis == 0 ? j : i;
-                    solid(x, y, z, axis);
-                    a[q] = (float) (1 - fill[0]);
-                    // what was open and is so still is lit as before; what opens behind something is lit by what came past it
-                    float over = Math.max(Math.max(a[q], face), 1e-6f);
-                    v[q] = p / over;
-                    w[q] = l / over;
-                    // a solid cell keeps in v what came to it straight
-                }
-                if (a[q] > 0) {
-                    if (first != first) first = v[q];
-                    else if (Math.abs(v[q] - first) > 1e-4f) even = false;
+                    if (a[q] > 0) {
+                        if (first != first) first = v[q];
+                        else if (Math.abs(v[q] - first) > 1e-4f) even = false;
+                    }
                 }
             }
             worked += nb * nc - known;

@@ -23,16 +23,17 @@ final class Time {
         return (System.nanoTime() - began) / 1e6;
     }
 
+    static final Place[] PLACES = {
+        new Place("open ground", (x, y, z) -> y < 0, -1, 38, 48),
+        new Place("open ground, 64", (x, y, z) -> y < 0, -1, 100, 64),
+        new Place("house 9 x 4 x 9 in the open", (x, y, z) -> { int w = Math.max(Math.abs(x), Math.abs(z)); return y < 0 || y <= 4 && w <= 5 && (y == 4 || w == 5 && !(z == 0 && y < 2)); }, 4, 38, 48),
+        new Place("tunnel 3 wide under rock", (x, y, z) -> !(y >= -1 && y <= 1 && (Math.abs(z) <= 1 || Math.abs(x - 20) <= 1)), 20, 19, 48),
+        new Place("street 7 wide", (x, y, z) -> y < 0 || y < 9 && Math.abs(z) > 3 && Math.abs(z) < 9, 8, 38, 48),
+        new Place("grid of tunnels", (x, y, z) -> !(y >= -1 && y <= 1 && (Math.floorMod(z + 1, 8) < 3 || Math.floorMod(x + 1, 8) < 3)), 20, 19, 48),
+        new Place("town of houses 12 high, 1 t", (x, y, z) -> y < 0 || y < 12 && Town.house(x, z), 11, 1800, 64)};
+
     public static void main(String[] a) {
-        Place[] places = {
-            new Place("open ground", (x, y, z) -> y < 0, -1, 38, 48),
-            new Place("open ground, 64", (x, y, z) -> y < 0, -1, 100, 64),
-            new Place("house 9 x 4 x 9 in the open", (x, y, z) -> { int w = Math.max(Math.abs(x), Math.abs(z)); return y < 0 || y <= 4 && w <= 5 && (y == 4 || w == 5 && !(z == 0 && y < 2)); }, 4, 38, 48),
-            new Place("tunnel 3 wide under rock", (x, y, z) -> !(y >= -1 && y <= 1 && (Math.abs(z) <= 1 || Math.abs(x - 20) <= 1)), 20, 19, 48),
-            new Place("street 7 wide", (x, y, z) -> y < 0 || y < 9 && Math.abs(z) > 3 && Math.abs(z) < 9, 8, 38, 48),
-            new Place("grid of tunnels", (x, y, z) -> !(y >= -1 && y <= 1 && (Math.floorMod(z + 1, 8) < 3 || Math.floorMod(x + 1, 8) < 3)), 20, 19, 48),
-            new Place("town of houses 12 high, 1 t", (x, y, z) -> y < 0 || y < 12 && Town.house(x, z), 11, 1800, 64)};
-        for (Place p : places) {
+        for (Place p : PLACES) {
             double[] t = new double[40];
             for (int k = 0; k < 25; k++) one(p);
             for (int k = 0; k < t.length; k++) t[k] = one(p);
