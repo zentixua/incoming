@@ -225,9 +225,11 @@ public final class Blown {
             if (with == null) air.sleeps();
             hand = with == null ? hand(far > 0 ? last : 0, longest(house)) : Double.MAX_VALUE;
             if (RIM) air.from(c[0] + .5, c[1] + .5, c[2] + .5);
-            Straight to = new Straight(kg, in, (x, y, z) -> solid(x + c[0], y + c[1], z + c[2]), with != null ? null : (x, y, z) -> { int i = s.at(x + c[0], y + c[1], z + c[2]); return i < 0 || s.ground[i] ? null : s.stuff[i]; });
-            throwsOut(to);
-            air.give(to, c[0], c[1], c[2], kg * HEAT, kg, air.fuel());
+            if (with == null) {
+                Straight to = new Straight(kg, in, (x, y, z) -> solid(x + c[0], y + c[1], z + c[2]), (x, y, z) -> { int i = s.at(x + c[0], y + c[1], z + c[2]); return i < 0 || s.ground[i] ? null : s.stuff[i]; });
+                throwsOut(to);
+                air.give(to, c[0], c[1], c[2], kg * HEAT, kg, air.fuel());
+            }
             given = kg * HEAT;
             burns = BURNS;
         }
@@ -238,16 +240,15 @@ public final class Blown {
     }
 
     /** What the charge's gas has thrown out of its way is gone from the first instant, as fast as the front sends it. */
-    private void throwsOut(Straight to) {
-        for (var e : to.out.entrySet()) {
-            int i = s.at(e.getKey().get(0) + c[0], e.getKey().get(1) + c[1], e.getKey().get(2) + c[2]);
-            broken[i] = true;
-            when[i] = e.getValue();
-            lastWent = Math.max(lastWent, when[i]);
-            air.opens(s.x[i], s.y[i], s.z[i]);
-            for (int k = 0; k < 6; k++) { int o = 6 * i + k; if (peak[o] > 0) { had[o] = peak[o] * lasts[o] / Math.E; most[o] = peak[o]; pace[i] = Math.max(pace[i], had[o] / s.stuff[i].mass()); } }
-        }
+    private void throwsOut(Straight to) { for (var e : to.out.entrySet()) { int i = s.at(e.getKey().get(0) + c[0], e.getKey().get(1) + c[1], e.getKey().get(2) + c[2]); thrown(i, e.getValue()); air.opens(s.x[i], s.y[i], s.z[i]); } }
+    private void thrown(int i, double at) {
+        broken[i] = true;
+        when[i] = at;
+        lastWent = Math.max(lastWent, at);
+        for (int k = 0; k < 6; k++) { int o = 6 * i + k; if (peak[o] > 0) { had[o] = peak[o] * lasts[o] / Math.E; most[o] = peak[o]; pace[i] = Math.max(pace[i], had[o] / s.stuff[i].mass()); } }
     }
+    /** The same told from without, by who gives the gas to all lands together. */
+    void throwsOut(int i, double at) { opens(i, node, air); lists(); thrown(i, at); }
 
     /** The same of a building to which the wave alone comes, however long it presses: the air round it is worked as above, and what sets it going is the wave from without in place of a charge within. */
     Blown(Cells world, Stand s, Wash w, double fine, boolean through) {
