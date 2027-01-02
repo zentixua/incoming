@@ -28,7 +28,7 @@ public final class PackAir {
     public static boolean thick = "thick".equals(System.getProperty("zentix.pack_air"));
 
     /**
-     * presentation: how much of what the land says of the thickness smoke takes: 1 all of it; {@link #HALFWAY}, the middle of the trial ({@code diag packair=3}), leaves a strike at 3 km about half of its contrast under Photon and at 6 km a quarter.
+     * presentation: how much of what the land says of the thickness smoke takes: 1 all of it; {@link #HALFWAY}, the middle of the trial ({@code diag packair=3}), leaves smoke at 3 km about half of its contrast under Photon and at 6 km about a third.
      * Colour and height stay as read.
      */
     public static double part = 1;
