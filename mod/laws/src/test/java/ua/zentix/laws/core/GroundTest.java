@@ -222,4 +222,68 @@ class GroundTest {
         assertTrue(shapes.size() > 5, "" + shapes);
         assertEquals(law, gone / 40, .35 * law);
     }
+
+    /** Played for as long as it takes, a minute of the world at most: an endless slide goes on for ever and shows itself by that alone. */
+    private static Game ends(Scene s, Laws l, boolean flown) {
+        Game g = new Game(s, Game.Ways.PLAIN, l, new Engine(l), new Drive());
+        g.falls = flown;
+        while (!g.over() && g.engine.world() < 1200) { g.tick(); do { while (g.engine.work()) { } } while (g.serve()); g.write(); }
+        assertTrue(g.over(), "it never ends: " + g.history.size() + " writes");
+        whole(g);
+        return g;
+    }
+    private static void pit(Scene s, int x0, int x1, int z0, int z1, int y0, int y1) {
+        List<Long> at = new java.util.ArrayList<>();
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) for (int y = y0; y <= y1; y++) at.add(At.of(x, y, z));
+        s.gives.add(new Scene.Give(3, 0, Run.bored(2000, at.stream().mapToLong(a -> a).toArray()), 0));
+    }
+
+    /** Sand over a claim's border, with grass at its foot that may not be broken: it stays where it is, and that is the end of it. */
+    @Test
+    void sandStaysWhereAGuardKeepsItsFoot() {
+        for (boolean flown : new boolean[]{false, true}) {
+            Scene s = field("border");
+            s.box(-8, 0, -8, 0, 5, 8, SAND);
+            for (int x = 1; x <= 6; x++) for (int z = -8; z <= 8; z++) s.set(x, 0, z, GRASS);
+            s.keep(2, -8, 6, 8);
+            // what held the slope goes: the sand over it has no lower place but among the kept grass
+            pit(s, 0, 0, -3, 3, 1, 4);
+            Game g = ends(s, flown ? Scene.outside() : Scene.laws(), flown);
+            for (int x = 2; x <= 6; x++) for (int z = -8; z <= 8; z++) assertEquals(GRASS, g.at(At.of(x, 0, z)).code(), "kept grass at " + x + " " + z);
+        }
+    }
+
+    /** Sand over soil over grass: the soil goes, the sand crushes the grass and lies there. */
+    @Test
+    void sandFallsOnGrassAndLies() {
+        for (boolean flown : new boolean[]{false, true}) {
+            Scene s = field("meadow");
+            s.set(3, 0, 3, GRASS);
+            s.set(3, 1, 3, SOIL);
+            s.set(3, 2, 3, SAND);
+            pit(s, 3, 3, 3, 3, 1, 1);
+            Game g = ends(s, flown ? Scene.outside() : Scene.laws(), flown);
+            assertEquals(SAND, g.at(At.of(3, 0, 3)).code());
+        }
+    }
+
+    /** Random dunes with soil, grass, stores and claims in them, dug and blasted four times: whatever meets there, it comes to rest and the accounts close. */
+    @Test
+    void whateverSandMeetsItComesToRest() {
+        java.util.stream.IntStream.range(0, 60).parallel().forEach(seed -> {
+            for (boolean flown : new boolean[]{false, true}) {
+                java.util.Random r = new java.util.Random(seed);
+                Scene s = field("dunes " + seed);
+                for (int x = -10; x <= 10; x++) for (int z = -10; z <= 10; z++) {
+                    int h = (int) (3 + 2 * Math.sin(x * .4 + seed) + 2 * Math.cos(z * .5 + seed)), top = r.nextInt(10);
+                    for (int y = 0; y < h; y++) s.set(x, y, z, r.nextInt(6) == 0 ? SOIL : SAND);
+                    if (top < 4) s.set(x, h, z, GRASS); else if (top == 4 && r.nextInt(6) == 0) s.set(x, h, z, STORE);
+                }
+                for (int k = 0; k < 2; k++) { int x = r.nextInt(16) - 8, z = r.nextInt(16) - 8; s.keep(x, z, x + 5, z + 5); }
+                for (int k = 0; k < 2; k++) { int x = r.nextInt(14) - 7, z = r.nextInt(14) - 7; pit(s, x, x + 3, z, z + 3, 1, 5); }
+                for (int k = 0; k < 2; k++) s.burst(36 + k * 15, 0, r.nextInt(14) - 7, 8, r.nextInt(14) - 7, 5 + r.nextInt(40));
+                ends(s, flown ? Scene.outside() : Scene.laws(), flown);
+            }
+        });
+    }
 }

@@ -46,12 +46,14 @@ final class Slides {
         for (boolean o : new boolean[]{true, false}) (o ? opened : lie).forEach((d, l) -> {
             Map<Long, List<Long>> c = new TreeMap<>();
             for (long at : l) c.computeIfAbsent(At.chunk(at), k -> new ArrayList<>()).add(at);
-            c.values().forEach(of -> s.send(1, new Slips(d, of.stream().mapToLong(a -> a).toArray(), o)));
+            c.values().forEach(of -> s.send(1, new Slips(d, of.stream().mapToLong(a -> a).toArray(), o, false)));
         });
     }
 
     /** {@code way}, {@code down}: to the foot it goes to, blocks; null: straight down. */
-    private record Goes(long deed, int[] way, int down) {
+    private record Goes(long deed, int[] way, int down, boolean cleared) {
+        Goes(long deed, int[] way, int down) { this(deed, way, down, false); }
+        Goes cleared(boolean c) { return new Goes(deed, way, down, c); }
         long foot(long at) { return way == null ? at : At.of(At.x(at) + way[0], At.y(at) - down, At.z(at) + way[1]); }
         boolean falls() { return way != null && Math.max(Math.abs(way[0]), Math.abs(way[1])) == 1 && down > 0; }
     }
@@ -61,7 +63,7 @@ final class Slides {
     void slips(List<Slips> l, Set<Long> gone, Set<Long> laid) {
         Map<Long, Goes> go = new TreeMap<>(Hangs.ORDER);
         for (Slips m : l) for (long at : m.at()) {
-            if (!m.opened()) { Goes g = steep(at, m.deed()); if (g != null) goes(go, at, g); continue; }
+            if (!m.opened()) { Goes g = steep(at, m.deed()); if (g != null) goes(go, at, g.cleared(m.cleared())); continue; }
             int x = At.x(at), y = At.y(at), z = At.z(at);
             if (!open(x, y, z)) continue;
             if (y + 1 < by.top && slope(At.of(x, y + 1, z)) > 0) goes(go, At.of(x, y + 1, z), new Goes(m.deed(), null, 0));
@@ -91,27 +93,40 @@ final class Slides {
         Map<Long, Long> busy = new HashMap<>();
         for (long c : chunks) for (Laws.Kept k : s.kept(c)) if (k instanceof Pours p && p.until() >= s.tick) busy.merge(p.at(), p.until(), Math::max);
         Map<Long, Integer> to = new HashMap<>();
-        Map<Long, Set<Long>> ask = new TreeMap<>();
+        Map<Long, Set<Long>> ask = new TreeMap<>(), lay = new TreeMap<>();
         for (Iterator<Map.Entry<Long, Goes>> i = go.entrySet().iterator(); i.hasNext(); ) {
             var e = i.next();
             Goes g = e.getValue();
+            List<Long> thin = thin(e.getKey(), g);
+            if (!thin.isEmpty()) {
+                // grass or water on its way is cleared first, once: what stands there again by then, or may not be broken, bears it
+                if (g.cleared) i.remove(); else ask.computeIfAbsent(g.deed, d -> new TreeSet<>()).addAll(thin);
+                continue;
+            }
+            long lies = g.foot(e.getKey());
             if (g.way != null) {
-                long lies = g.foot(e.getKey()), foot = column(lies);
-                // grass under it is crushed first
-                if (s.at(lies) != 0) { s.send(1, new Dug(g.deed, new long[]{lies}, new int[]{s.at(lies)}, new float[3], new boolean[]{true}, false)); s.send(2, new Slips(g.deed, new long[]{e.getKey()}, false)); i.remove(); continue; }
+                long foot = column(lies);
                 Long wait = busy.get(foot);
                 if (wait == null && laid.contains(lies)) wait = s.tick;
                 if (wait == null && to.merge(foot, 1, Integer::sum) > (g.falls() ? g.down : 1)) wait = s.tick;
-                if (wait != null) { s.send(wait + 1 - s.tick, new Slips(g.deed, new long[]{e.getKey()}, false)); i.remove(); continue; }
+                if (wait != null) { s.send(wait + 1 - s.tick, new Slips(g.deed, new long[]{e.getKey()}, false, g.cleared)); i.remove(); continue; }
             }
             Set<Long> places = ask.computeIfAbsent(g.deed, d -> new TreeSet<>());
             places.add(e.getKey());
-            if (g.way != null && !g.falls()) places.add(g.foot(e.getKey()));
+            if (g.way != null && !g.falls()) lay.computeIfAbsent(g.deed, d -> new TreeSet<>()).add(lies);
         }
-        Set<Long> no = s.kept(ask), pours = new HashSet<>();
+        Set<Long> no = s.kept(ask, lay), pours = new HashSet<>();
         go.forEach((at, g) -> {
             long foot = g.foot(at);
-            if (no.contains(at) || no.contains(foot)) return;
+            List<Long> thin = thin(at, g);
+            if (no.contains(at) || no.contains(foot) || thin.stream().anyMatch(no::contains)) return;
+            if (!thin.isEmpty()) {
+                boolean[] bits = new boolean[thin.size()];
+                Arrays.fill(bits, true);
+                s.send(1, new Dug(g.deed, thin.stream().mapToLong(a -> a).toArray(), thin.stream().mapToInt(s::at).toArray(), new float[3 * bits.length], bits, false));
+                s.send(2, new Slips(g.deed, new long[]{at}, false, true));
+                return;
+            }
             int c = s.at(at);
             long mg = by.mg(c), under = At.of(At.x(at), At.y(at) - 1, At.z(at));
             gone.add(at);
@@ -125,6 +140,18 @@ final class Slides {
             opens(g.deed, at);
             if (At.y(under) >= by.bottom && s.at(under) != 0) lies(g.deed, under, s.at(under));
         });
+    }
+
+    /** What is not solid and stands in its way: at its foot or right under it, and where it goes off sideways, for who flies it goes by faces and stops at anything. */
+    private List<Long> thin(long at, Goes g) {
+        int x = At.x(at), y = At.y(at), z = At.z(at);
+        List<Long> l = new ArrayList<>();
+        if (g.way == null) l.add(At.of(x, y - 1, z));
+        else {
+            if (g.falls()) { l.add(At.of(x + g.way[0], y, z + g.way[1])); l.add(At.of(x + g.way[0], y, z)); l.add(At.of(x, y, z + g.way[1])); }
+            l.add(g.foot(at));
+        }
+        return l.stream().distinct().filter(a -> a != at && s.at(a) != 0).sorted(Hangs.ORDER).toList();
     }
 
     private final Map<Slips, long[]> sorted = new IdentityHashMap<>();

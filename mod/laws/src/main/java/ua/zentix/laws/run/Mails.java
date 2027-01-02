@@ -114,15 +114,15 @@ final class Mails {
             return new Dug(d, at, c, w, b, given, body);
         }
     }
-    /** Loose matter is looked at: round places that have opened, or the blocks there themselves. */
-    record Slips(long deed, long[] at, boolean opened) implements Mail {
+    /** Loose matter is looked at: round places that have opened, or the blocks there themselves; {@code cleared}: what stood where they would come to has been taken out for them. */
+    record Slips(long deed, long[] at, boolean opened, boolean cleared) implements Mail {
         /** All it may write in: whatever else comes there in that tick is answered with it. */
         public long[] chunks() {
             Set<Long> l = new TreeSet<>();
             for (long a : at) for (int x = -Slides.WIDE; x <= Slides.WIDE; x += 2 * Slides.WIDE) for (int z = -Slides.WIDE; z <= Slides.WIDE; z += 2 * Slides.WIDE) l.add(At.chunk(At.of(At.x(a) + x, 0, At.z(a) + z)));
             return l.stream().mapToLong(c -> c).toArray();
         }
-        public void write(DataOutput o) throws IOException { o.writeByte(13); o.writeLong(deed); Bytes.longs(o, at); o.writeBoolean(opened); }
+        public void write(DataOutput o) throws IOException { o.writeByte(13); o.writeLong(deed); Bytes.longs(o, at); o.writeBoolean(opened); o.writeBoolean(cleared); }
     }
     /** So much push, N·s, on all that stands in a ball, shared by the faces that are turned to it; with no radius, on the block its middle is in. */
     record Shove(long deed, double x, double y, double z, double r, double px, double py, double pz) implements Mail {
@@ -168,7 +168,7 @@ final class Mails {
             case 1 -> Blow.read(i);
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
             case 10 -> Dug.read(i);
-            case 13 -> new Slips(i.readLong(), Bytes.longs(i), i.readBoolean());
+            case 13 -> new Slips(i.readLong(), Bytes.longs(i), i.readBoolean(), i.readBoolean());
             case 14 -> new Lain(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readByte(), i.readInt(), i.readBoolean());
             case 12 -> new Touched(i.readLong(), i.readLong(), i.readLong());
             case 11 -> new Shove(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
