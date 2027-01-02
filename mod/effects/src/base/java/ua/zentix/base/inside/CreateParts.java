@@ -46,6 +46,11 @@ public final class CreateParts {
         void zentix$lets();
     }
 
+    public interface Coupled {
+        /** Looks for its carriage anew, by the train and number it has now. */
+        void zentix$leaves();
+    }
+
     public interface Led {
         /** What moves it: a bearing, a pulley, a piston; null: it is not in memory, or no more. */
         @Nullable BlockEntity zentix$by();

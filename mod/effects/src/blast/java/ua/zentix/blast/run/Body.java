@@ -10,6 +10,7 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -192,7 +193,9 @@ interface Body {
             for (Thrown.Piece p : pieces) speed.put(p.at(), p.speed());
             List<BlockPos> blocks = new ArrayList<>(speed.keySet());
             Craft.Pose as = Contraptions.pose(m, Vec3.atCenterOf(BlockPos.ZERO));
-            blocks.removeIf(b -> w.shut().contains(ChunkPos.asLong(BlockPos.containing(as.world(Vec3.atCenterOf(b), 0)))));
+            // what is shut to the burst are chunks of its own world
+            ServerLevel in = m.level();
+            blocks.removeIf(b -> in == level && w.shut().contains(ChunkPos.asLong(BlockPos.containing(as.world(Vec3.atCenterOf(b), 0)))));
             if (Contraptions.laid(m, BlockPos.ZERO) != null) {
                 stopped(level, w, decided, blocks, speed, flies);
                 return;
@@ -200,8 +203,13 @@ interface Body {
             boolean falls = w.cause().may().falls();
             Map<Craft.Pose, List<Contraptions.Gone>> parts = new IdentityHashMap<>();
             List<BlockWriter.Guest> here = new ArrayList<>();
-            for (Contraptions.Gone g : Contraptions.loses(level, BlockWriter.of(level, w.cause()), m, blocks)) {
+            for (Contraptions.Gone g : Contraptions.loses(in, BlockWriter.of(in, w.cause()), m, blocks)) {
                 Vec3 v = speed.get(g.own());
+                if (g.in() != level) {
+                    // beyond the portal: another world's burst it is not, it comes apart as it falls
+                    BlockWriter.exploded(g.in(), List.of(new BlockWriter.Guest(BlockPos.containing(g.at()), g.is(), g.holds(), g.goods())), new Explosion(g.in(), null, g.at().x, g.at().y, g.at().z, w.x().radius(), false, w.x().getBlockInteraction()));
+                    continue;
+                }
                 if (!falls || g.holds() != null || g.goods() != null || !flies(g.is()) || !g.loose() && v == null) here.add(new BlockWriter.Guest(BlockPos.containing(g.at()), g.is(), g.holds(), g.goods()));
                 else if (g.loose()) parts.computeIfAbsent(g.as(), k -> new ArrayList<>()).add(g);
                 else flies.leaves(g.is(), g.at(), v);
