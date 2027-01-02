@@ -21,7 +21,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.gametest.StrikeGameTests;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.nuclear.model.GroundShock;
+import ua.zentix.destruction.law.GroundShock;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponSpec;
 

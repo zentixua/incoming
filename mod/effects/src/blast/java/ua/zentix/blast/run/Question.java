@@ -33,29 +33,21 @@ final class Question {
     private volatile boolean ahead, dropped;
     private boolean claimed;
 
-    /** Craft stand in what is asked, and are asked with it. */
-    final boolean craft;
+    /** Craft that stand in what is asked, and are asked with it. */
+    final @Nullable Aboard craft;
 
-    Question(Land land, List<Vec3> eyes, long moment, boolean ahead) {
-        this(land, eyes, moment, ahead, null);
-    }
-
-    /** A burst beside craft: if they are near a building its gas comes to, that building has them, else they are begun alone. */
-    Question(Land land, List<Vec3> eyes, long moment, Aboard craft) {
-        this(land, eyes, moment, false, craft);
-    }
-
-    private Question(Land land, List<Vec3> eyes, long moment, boolean ahead, @Nullable Aboard aboard) {
+    /** @param aboard craft round the burst: if they are near a building its gas comes to, that building has them, else they are begun alone */
+    Question(Land land, List<Vec3> eyes, long moment, boolean ahead, @Nullable Aboard aboard) {
         this.land = land;
         this.moment = moment;
         this.ahead = ahead;
         Ruin r = Ruin.of(land.cells, land.built, land.charges);
         int in = -1;
         for (int i = 0; aboard != null && r != null && in < 0 && i < r.events(); i++) if (r.takesCraft(i) && aboard.near(r.box(i), NEAR)) in = i;
-        Ruin.Beside beside = in < 0 ? null : aboard.with();
-        craft = beside != null;
-        if (aboard != null && !craft) aboard.alone();
-        for (int i = 0; r != null && i < r.events(); i++) jobs.add(new Job(i == in && craft ? r.begin(i, beside) : r.begin(i), away(r.box(i), eyes)));
+        Ruin.Beside beside = in < 0 ? null : aboard.with(ahead);
+        craft = beside == null ? null : aboard;
+        if (aboard != null && craft == null) aboard.alone();
+        for (int i = 0; r != null && i < r.events(); i++) jobs.add(new Job(i == in && craft != null ? r.begin(i, beside) : r.begin(i), away(r.box(i), eyes)));
         left = jobs.size();
     }
 

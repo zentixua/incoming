@@ -78,7 +78,8 @@ final class Aboard {
     }
 
     private static final class One {
-        final Hull hull;
+        /** Replaced once, if it is asked anew when the burst has come ({@link #again}). */
+        volatile Hull hull;
         /** Replaced once, if the burst was asked about before it came ({@link #claim}). */
         List<Part> parts = new ArrayList<>();
         /** Craft near it that are none of its parts: looked at once. */
@@ -97,6 +98,8 @@ final class Aboard {
 
     private final List<One> all = new ArrayList<>();
     private volatile @Nullable CompletableFuture<Void> work;
+    /** Asked with a building before the burst: whether that answer is the burst's is not known yet ({@link #settled}, {@link #again}). */
+    private volatile boolean waits;
     private volatile Known known;
     private volatile boolean dropped;
     private final double kg;
@@ -104,10 +107,9 @@ final class Aboard {
     /** The burst, {@link System#nanoTime}: what goes later in it is not seen before. */
     private long moment;
 
-    private final Cells land;
-    private final double x, y, z;
+    private Cells land;
+    private double x, y, z;
     private final int low;
-    private final Map<Stuff, Stuff> even = new IdentityHashMap<>();
 
     /** Any thread. It is worked once it has been told how: {@link #alone}, or with a building ({@link Ruin.Beside}). @param land the world as it was */
     Aboard(ServerLevel level, List<Hull> hulls, Cells land, Blast burst) {
@@ -123,6 +125,8 @@ final class Aboard {
     /** The craft as the law takes them, the world counted from there. */
     private List<Together.Craft> crafts(int ox, int oy, int oz) {
         List<Together.Craft> l = new ArrayList<>();
+        // each asking has its own: one that is not heard any more may still be worked
+        Map<Stuff, Stuff> even = new IdentityHashMap<>();
         for (One o : all) {
             Hull h = o.hull;
             BoundingBox b = h.box;
@@ -167,6 +171,7 @@ final class Aboard {
 
     /** No building is asked with them: what the world has there stands in the way and is lost to nothing here. */
     synchronized void alone() {
+        again();
         if (work != null) return;
         CompletableFuture<Void> end = new CompletableFuture<>();
         work = end;
@@ -183,6 +188,7 @@ final class Aboard {
                 boolean over = dropped;
                 if (!over && t == null) {
                     int ox = Mth.floor(x), oz = Mth.floor(z);
+                    Map<Stuff, Stuff> even = new IdentityHashMap<>();
                     t = Together.begin((a, b, c) -> even(even, known(land.at(a + ox, b + low, c + oz))), List.of(), crafts(ox, low, oz), x - ox, y - low, z - oz, kg);
                     begun(t);
                 }
@@ -202,11 +208,61 @@ final class Aboard {
     }
     private static final long TURN = 50_000_000;
 
-    /** With the building they stand in or by: whoever works that works them, and says when it is over or has failed. Null: they are worked already. */
-    synchronized Ruin.@Nullable Beside with() {
+    /** The building they were asked with is the burst's too. */
+    void settled() {
+        waits = false;
+    }
+
+    /** Whether they still lie in the building as they did when they were asked: a hull that has turned or slid leaves the gas other ways. */
+    synchronized boolean lies() {
+        return come == null || lies(come.hulls);
+    }
+
+    boolean lies(Aboard o) {
+        return lies(o.all.stream().map(h -> h.hull).toList());
+    }
+
+    private boolean lies(List<Hull> now) {
+        for (int i = 0; i < all.size(); i++) {
+            Craft.Pose a = all.get(i).hull.pose, b = now.get(i).pose;
+            if (a.at().distanceToSqr(b.at()) > SLID * SLID) return false;
+            for (int k = 0; k < 9; k++) if (Math.abs(a.axes()[k] - b.axes()[k]) > TURNED) return false;
+        }
+        return true;
+    }
+    /** Half a block, and as much at the end of a hull of twenty. */
+    private static final double SLID = .5, TURNED = .05;
+
+    boolean waits() {
+        return waits;
+    }
+
+    /** As it was when the burst came. */
+    private record Come(List<Hull> hulls, Cells land, double x, double y, double z) {}
+
+    private @Nullable Come come;
+
+    /** The building, or where they lie in it, has changed since they were asked with it: they are asked anew as they lie now, and who still works the old question is not heard. */
+    synchronized void again() {
+        if (!waits) return;
+        if (come != null) {
+            for (int i = 0; i < all.size(); i++) all.get(i).hull = come.hulls.get(i);
+            land = come.land;
+            x = come.x;
+            y = come.y;
+            z = come.z;
+        }
+        work = null;
+        known = null;
+        waits = false;
+    }
+
+    /** With the building they stand in or by: whoever works that works them, and says when it is over or has failed. Null: they are worked already. {@code ahead}: the burst is still to come. */
+    synchronized Ruin.@Nullable Beside with(boolean ahead) {
         if (work != null) return null;
         CompletableFuture<Void> end = new CompletableFuture<>();
         work = end;
+        waits = ahead;
         return new Ruin.Beside() {
             @Override
             public Together begin(Cells world, int low, List<int[]> blocks, int x, int y, int z, double kg) {
@@ -220,7 +276,10 @@ final class Aboard {
 
             @Override
             public void told(Together t, boolean over) {
-                tells(t, over);
+                synchronized (Aboard.this) {
+                    if (work != end) return;
+                    tells(t, over);
+                }
                 if (over) end.complete(null);
             }
 
@@ -289,9 +348,10 @@ final class Aboard {
     }
 
     /** The burst has come: craft lie where they lie now. False: another has it, or it was let go. */
-    synchronized boolean claim(List<Hull> now) {
+    synchronized boolean claim(List<Hull> now, Cells land, Blast burst) {
         if (claimed || dropped) return false;
         claimed = true;
+        if (waits) come = new Come(now, land, burst.x, burst.y, burst.z);
         for (int i = 0; i < all.size(); i++) all.get(i).parts = new ArrayList<>(List.of(new Part(now.get(i).body, now.get(i).id, now.get(i).window, BlockPos.ZERO, now.get(i).pose)));
         return true;
     }
@@ -312,7 +372,8 @@ final class Aboard {
 
     /** Once a tick, server thread; true: over. */
     boolean step(ServerLevel level, Blasts.Waiting w) {
-        CompletableFuture<Void> work = this.work;
+        boolean waits = this.waits;
+        CompletableFuture<Void> work = waits ? null : this.work;
         boolean done = work != null && work.isDone();
         if (done && work.isCompletedExceptionally()) {
             // what went by touch has gone all the same
@@ -323,7 +384,7 @@ final class Aboard {
             });
             return true;
         }
-        Known k = known;
+        Known k = waits ? null : known;
         // what went by touch does not wait for the law
         for (int i = 0; i < all.size(); i++) go(level, w, all.get(i), k == null ? List.of() : k.lost.get(i), k == null ? null : k.pressed.get(i));
         return k == null ? done : k.over && (!w.breaks() || all.stream().allMatch(o -> o.went == k.lost.get(all.indexOf(o)).size()));

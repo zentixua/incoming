@@ -185,18 +185,46 @@ public final class Doors {
                             fronts.forEach(this::front);
                             continue;
                         }
+                        if (stirs(todo.get(next))) { stir(todo.get(next++), now); continue; }
                         // all that comes in one moment and is no burst is one question
                         List<Solid.Press> press = new ArrayList<>();
                         boolean[] taken = new boolean[n];
-                        for (; next < todo.size() && todo.get(next).when() == now && !(todo.get(next) instanceof Burst); next++) switch (todo.get(next)) {
+                        for (; next < todo.size() && todo.get(next).when() == now && !(todo.get(next) instanceof Burst) && !stirs(todo.get(next)); next++) switch (todo.get(next)) {
                             case Hit h -> press.add(new Solid.Press(h.block(), h.face(), h.peak(), h.push()));
                             case Taken t -> taken[t.block()] = !gone[t.block()];
                             case Burst u -> throw new IllegalStateException();
                             case Becomes w -> throw new IllegalStateException();
+                            case Shake u -> throw new IllegalStateException();
+                            case Wind u -> throw new IllegalStateException();
                         }
                         ask(now, taken, press);
                     }
+                    // what still blows or shakes finds what the others have left
+                    if (next == todo.size() && last <= until) for (Came c : todo) if (stirs(c) && c.when() + length(c) > last && went.size() + lost > (int) known.getOrDefault(c, 0)) stir(c, last);
                     return next == todo.size() && last <= until;
+                }
+
+                private static boolean stirs(Came c) { return c instanceof Shake || c instanceof Wind; }
+                private static double length(Came c) { return c instanceof Shake s ? s.seconds() : ((Wind) c).seconds(); }
+                /** How much had gone when each of them was last asked; and of that, what another law took. */
+                private final java.util.Map<Came, Integer> known = new java.util.HashMap<>();
+                private int lost;
+
+                /** {@code from}: nothing of it goes before that. */
+                private void stir(Came c, double from) {
+                    List<Integer> on = c instanceof Shake k ? k.on() : ((Wind) c).on();
+                    int[] of = on == null ? IntStream.range(0, n).toArray() : on.stream().mapToInt(i -> i).toArray();
+                    if (Arrays.stream(of).allMatch(i -> gone[i])) { known.put(c, went.size() + lost); return; }
+                    Stand s = new Stand(b.found(), Arrays.stream(of).map(i -> b.x()[i]).toArray(), Arrays.stream(of).map(i -> b.y()[i]).toArray(), Arrays.stream(of).map(i -> b.z()[i]).toArray());
+                    for (int k = 0; k < of.length; k++) if (gone[of[k]]) s.here[k] = false;
+                    if (b.now() != null) s.becomes(b.now());
+                    for (Stirs.Gone g : c instanceof Shake k ? Stirs.shake(s, k.g(), k.way(), k.beat(), k.seconds()) : Stirs.wind(s, ((Wind) c).pa(), ((Wind) c).wx(), ((Wind) c).wz(), ((Wind) c).seconds())) {
+                        double when = Math.max(from, c.when() + g.when());
+                        gone[of[g.block()]] = true;
+                        went.add(new Gone(of[g.block()], when, g.fell(), g.vx(), 0, g.vz(), c));
+                        last = Math.max(last, when);
+                    }
+                    known.put(c, went.size() + lost);
                 }
 
                 private void ask(double now, boolean[] taken, List<Solid.Press> press) {
@@ -204,7 +232,7 @@ public final class Doors {
                     Solid.Answer a = solid.ask(b, gone.clone(), taken, press);
                     for (Solid.Press p : press) if (a.goes()[p.block()] == Solid.Goes.STANDS && !gone[p.block()] && !taken[p.block()]) bends(found, p.block(), b.x()[p.block()], b.y()[p.block()], b.z()[p.block()], p.face(), p.peak(), p.push(), now);
                     for (int i = 0; i < n; i++) {
-                        if (taken[i]) { gone[i] = true; continue; }
+                        if (taken[i]) { gone[i] = true; lost++; continue; }
                         if (gone[i] || a.goes()[i] == Solid.Goes.STANDS) continue;
                         gone[i] = true;
                         went.add(new Gone(i, now, a.goes()[i] == Solid.Goes.FALLS, a.vx()[i], a.vy()[i], a.vz()[i]));
