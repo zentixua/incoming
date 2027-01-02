@@ -128,6 +128,7 @@ public final class Run implements Laws {
     /** Of what is built; rubble lies on it and is none of it. */
     int part(Sees s, long at) { int c = s.at(at); return c != 0 && built(c) && s.loose(at) ? 0 : c; }
     List<Long> together(Sees s, Collection<Long> from) { return Hangs.together(a -> stuff(part(s, a)), from); }
+    boolean leaf(int c) { return c != 0 && facts.stuff(c).form() == Stuff.Form.CROWN; }
     boolean burns(int c) { return facts.turned(c, "burnt") != c; }
     /** What so many mg of that block give as they burn. */
     double joules(int c, long mg) {
@@ -143,6 +144,7 @@ public final class Run implements Laws {
     private final Map<Charge, Integer> reaches = new ConcurrentHashMap<>();
     private final Map<Charge, Double> heads = new ConcurrentHashMap<>();
     Front.Curve curve(Burst b) { return curve(new Charge(b)); }
+    Front.Curve curve(String substance, double kg) { return curve(new Charge(substance, kg)); }
     private Front.Curve curve(Charge c) {
         Facts.Substance s = facts.substance(c.substance);
         Front.Curve v = s == null ? null : s.curve(c.kg);

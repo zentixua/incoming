@@ -13,10 +13,10 @@ final class Hits {
     final Map<Long, Long> taken = new HashMap<>();
 
     /** It goes whatever holds it: by whose doing, how fast, blocks a tick, or in bits. */
-    record Dig(long deed, float vx, float vy, float vz, boolean bits) {}
+    record Dig(long deed, float vx, float vy, float vz, boolean bits, long body) {}
     final Map<Long, Dig> dug = new HashMap<>();
     /** Of two that take one block the earlier deed has it. */
-    void dig(Mails.Dug d, int k) { dug.merge(d.at()[k], new Dig(d.deed(), d.way()[3 * k], d.way()[3 * k + 1], d.way()[3 * k + 2], d.bits()[k]), (a, b) -> b.deed < a.deed ? b : a); }
+    void dig(Mails.Dug d, int k) { dug.merge(d.at()[k], new Dig(d.deed(), d.way()[3 * k], d.way()[3 * k + 1], d.way()[3 * k + 2], d.bits()[k], d.body()), (a, b) -> b.deed < a.deed ? b : a); }
 
     /** By whose doing another law takes that block, or null. */
     Long takes(long at) { Dig d = dug.get(at); return d != null ? (Long) d.deed : taken.get(at); }

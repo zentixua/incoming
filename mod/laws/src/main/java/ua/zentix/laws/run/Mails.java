@@ -78,21 +78,24 @@ final class Mails {
      * @param way  how fast each leaves, blocks a tick, three numbers a block
      * @param bits nothing is left of it but bits
      * @param given somebody outside has said it
+     * @param body  {@link Loose#body}
      */
-    record Dug(long deed, long[] at, int[] code, float[] way, boolean[] bits, boolean given) implements Mail {
+    record Dug(long deed, long[] at, int[] code, float[] way, boolean[] bits, boolean given, long body) implements Mail {
+        Dug(long deed, long[] at, int[] code, float[] way, boolean[] bits, boolean given) { this(deed, at, code, way, bits, given, 0); }
         public long[] chunks() { return Mails.chunks(at); }
         double speed() { double v = 0; for (int k = 0; k < at.length; k++) if (!bits[k]) v = Math.max(v, Math.sqrt(way[3 * k] * way[3 * k] + way[3 * k + 1] * way[3 * k + 1] + way[3 * k + 2] * way[3 * k + 2])); return v; }
         public void write(DataOutput o) throws IOException {
-            o.writeByte(10); o.writeLong(deed); o.writeBoolean(given); o.writeInt(at.length);
+            o.writeByte(10); o.writeLong(deed); o.writeBoolean(given); o.writeLong(body); o.writeInt(at.length);
             for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeInt(code[k]); o.writeBoolean(bits[k]); if (!bits[k]) for (int q = 0; q < 3; q++) o.writeFloat(way[3 * k + q]); }
         }
         static Dug read(DataInput i) throws IOException {
             long d = i.readLong();
             boolean given = i.readBoolean();
+            long body = i.readLong();
             int n = i.readInt();
             long[] at = new long[n]; int[] c = new int[n]; float[] w = new float[3 * n]; boolean[] b = new boolean[n];
             for (int k = 0; k < n; k++) { at[k] = i.readLong(); c[k] = i.readInt(); b[k] = i.readBoolean(); if (!b[k]) for (int q = 0; q < 3; q++) w[3 * k + q] = i.readFloat(); }
-            return new Dug(d, at, c, w, b, given);
+            return new Dug(d, at, c, w, b, given, body);
         }
     }
     /** Loose matter is looked at: round places that have opened, or the blocks there themselves. */
@@ -145,13 +148,14 @@ final class Mails {
      *
      * @param by  whose doing it is that a block goes
      * @param way how fast a block leaves, blocks a tick, three numbers a block
+     * @param one it goes as a part of one body, which has the number of the first block ({@link Loose#body})
      */
-    record Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, long until) implements Kept {
+    record Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, boolean[] one, long until) implements Kept {
         public long[] chunks() { return Mails.chunks(at); }
         boolean goes(long tick) { for (long g : goes) if (g == tick) return true; return false; }
         /** The next tick after that one in which something goes; 0: none. */
         long next(long tick) { long n = 0; for (long g : goes) if (g > tick && (n == 0 || g < n)) n = g; return n; }
-        public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeLong(until); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeInt(code[k]); o.writeLong(goes[k]); if (goes[k] == 0) continue; o.writeLong(by[k]); for (int q = 0; q < 3; q++) o.writeFloat(way[3 * k + q]); } }
+        public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeLong(until); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeInt(code[k]); o.writeLong(goes[k]); if (goes[k] == 0) continue; o.writeLong(by[k]); for (int q = 0; q < 3; q++) o.writeFloat(way[3 * k + q]); o.writeBoolean(one[k]); } }
     }
     /** A block that burns: worked up to {@code since}, {@code burnt} mg of it gone; its step ends at {@code bell}. */
     record Fire(long deed, long at, long since, int age, long burnt, long bell) implements Kept {
@@ -172,8 +176,8 @@ final class Mails {
         if (of == 1) return new Fire(i.readLong(), i.readLong(), i.readLong(), i.readInt(), i.readLong(), i.readLong());
         long d = i.readLong(), u = i.readLong();
         int n = i.readInt();
-        long[] at = new long[n], g = new long[n], by = new long[n]; int[] c = new int[n]; float[] w = new float[3 * n];
-        for (int k = 0; k < n; k++) { at[k] = i.readLong(); c[k] = i.readInt(); g[k] = i.readLong(); if (g[k] == 0) continue; by[k] = i.readLong(); for (int q = 0; q < 3; q++) w[3 * k + q] = i.readFloat(); }
-        return new Awake(d, at, c, g, by, w, u);
+        long[] at = new long[n], g = new long[n], by = new long[n]; int[] c = new int[n]; float[] w = new float[3 * n]; boolean[] one = new boolean[n];
+        for (int k = 0; k < n; k++) { at[k] = i.readLong(); c[k] = i.readInt(); g[k] = i.readLong(); if (g[k] == 0) continue; by[k] = i.readLong(); for (int q = 0; q < 3; q++) w[3 * k + q] = i.readFloat(); one[k] = i.readBoolean(); }
+        return new Awake(d, at, c, g, by, w, one, u);
     }
 }

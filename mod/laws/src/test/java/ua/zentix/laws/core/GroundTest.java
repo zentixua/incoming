@@ -116,4 +116,70 @@ class GroundTest {
             assertTrue(g.engine.aloft().isEmpty());
         }
     }
+
+    private static void tree(Scene s, int x, int z, int tall) {
+        tall += 2;
+        for (int y = tall - 3; y <= tall; y++) for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) if (y < tall - 1 ? Math.abs(a) + Math.abs(b) < 4 : Math.abs(a) + Math.abs(b) < 2) if (s.blocks.getOrDefault(At.of(x + a, y, z + b), 0L) == 0) s.set(x + a, y, z + b, LEAVES);
+        s.box(x, 2, z, x, tall - 1, z, LOG);
+    }
+    private static Scene wood(double kg) {
+        Scene s = field("wood");
+        s.until = 200;
+        s.box(-30, 0, -30, 30, 1, 30, SOIL);
+        for (int x = -24; x <= 24; x += 4) for (int z = -24; z <= 24; z += 4) tree(s, x, z, 5 + Math.floorMod(x * 7 + z * 3, 4));
+        s.burst(3, 0, 2, 2, 2, kg);
+        return s;
+    }
+
+    /** In a wood whose crowns touch each tree is asked by itself: near ones go over whole, with crown and roots, away from the charge; those farther off stand and keep their leaves but for what the front tears. */
+    @Test
+    void treesGoOverNearAndStandFarOff() {
+        double last = 0;
+        for (double kg : new double[]{19, 50, 450}) {
+            Scene s = wood(kg);
+            Laws l = Scene.outside();
+            Game g = new Game(s, Game.Ways.PLAIN, l, new Engine(l), new Drive());
+            java.util.Map<Write.Piece, Loose> flew = new java.util.LinkedHashMap<>();
+            long t = System.nanoTime();
+            while (g.engine.world() < 40) { g.tick(); do { while (g.engine.work()) { } } while (g.serve()); for (Loose p : g.engine.aloft()) flew.put(p.piece(), p); g.write(); }
+            assertNull(g.engine.fault, () -> "" + java.util.Arrays.toString(g.engine.fault.getStackTrace()));
+            double far = 0, near = 99;
+            int down = 0;
+            java.util.Set<Long> bodies = new java.util.HashSet<>();
+            for (int x = -24; x <= 24; x += 4) for (int z = -24; z <= 24; z += 4) {
+                double r = Math.hypot(x - 2, z - 2);
+                boolean gone = g.at(At.of(x, 4, z)).code() == 0;
+                if (gone) { far = Math.max(far, r); down++; } else near = Math.min(near, r);
+            }
+            for (Loose p : flew.values()) if (p.body() != 0) {
+                bodies.add(p.body());
+                double away = p.vx() * (At.x(p.body()) - 2) + p.vz() * (At.z(p.body()) - 2);
+                assertTrue(away >= -1e-6, "toward the charge: " + p);
+            }
+            System.out.printf("%.0f kg in a wood: %d trees down, the farthest at %.0f m, the nearest that stands at %.0f m; %d went over whole, %d blocks flew; %.0f ms%n", kg, down, far, near, bodies.size(), flew.size(), (System.nanoTime() - t) / 1e6);
+            assertTrue(far >= last);
+            last = far;
+        }
+        assertTrue(last > 8 && last < 30, "450 kg: " + last);
+    }
+
+    /** A trunk whose foot is dug away comes down with its own leaves; the crowns that touch it lose none. */
+    @Test
+    void aCutTreeTakesItsOwnCrown() {
+        Scene s = wood(1);
+        s.gives.clear();
+        s.gives.add(new Scene.Give(3, 0, Run.bored(1000, new long[]{At.of(0, 2, 0)}), 0));
+        Laws l = Scene.outside();
+        Game g = new Game(s, Game.Ways.PLAIN, l, new Engine(l), new Drive());
+        java.util.Map<Write.Piece, Loose> flew = new java.util.LinkedHashMap<>();
+        while (g.engine.world() < 20) { g.tick(); do { while (g.engine.work()) { } } while (g.serve()); for (Loose p : g.engine.aloft()) flew.put(p.piece(), p); g.write(); }
+        assertNull(g.engine.fault);
+        long wood = flew.values().stream().filter(p -> p.code() == LOG).count(), leaves = flew.values().stream().filter(p -> p.code() == LEAVES).count();
+        int tall = 5, own = (int) s.blocks.entrySet().stream().filter(e -> e.getValue() == LEAVES && Math.abs(At.x(e.getKey())) + Math.abs(At.z(e.getKey())) < 2).count();
+        System.out.println("cut: " + wood + " logs and " + leaves + " leaves come down, " + own + " of them hang right on the trunk");
+        assertEquals(tall - 1, wood);
+        assertTrue(leaves >= own && leaves < 60, leaves + " of " + own);
+        assertEquals(1, flew.values().stream().map(Loose::body).distinct().count(), "one body");
+        for (Loose p : flew.values()) assertTrue(Math.abs(At.x(p.piece().at())) <= 2 && Math.abs(At.z(p.piece().at())) <= 2, "" + p);
+    }
 }

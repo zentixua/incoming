@@ -91,7 +91,7 @@ final class Bursts {
             // from its box: who is in a hall is no way off it, whatever stands beside
             double[] off = new double[o.buildings.size()];
             double best = Struck.LINK * Math.cbrt(b.kg() * by.facts.substance(b.substance()).get("bursts") / 4.6e6), first = Double.MAX_VALUE;
-            for (int k = 0; k < off.length; k++) first = Math.min(first, off[k] = s.loose(o.buildings.get(k).getFirst()) ? Double.MAX_VALUE : off(b, o.buildings.get(k)));
+            for (int k = 0; k < off.length; k++) first = Math.min(first, off[k] = s.loose(o.buildings.get(k).getFirst()) || tree(o.buildings.get(k)) ? Double.MAX_VALUE : off(b, o.buildings.get(k)));
             for (int k = 0; k < off.length; k++) blow(b, o.front, o.buildings.get(k), o.reach, off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE);
             torn(o);
             if (b.given()) s.move(b.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(b.kg() * 1e6));
@@ -128,6 +128,9 @@ final class Bursts {
             s.send(w.in, new Dug(o.b.deed(), at, Arrays.stream(at).mapToInt(s::at).toArray(), new float[3 * at.length], bits, false));
         });
     }
+
+    /** It shuts no gas in. */
+    private boolean tree(List<Long> l) { return Trees.is(by, s, l.stream().mapToLong(a -> a).toArray(), l.stream().mapToInt(s::at).toArray()); }
 
     private static double off(Burst b, List<Long> l) {
         int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE}, hi = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE}, c = {At.x(b.at()), At.y(b.at()), At.z(b.at())};
