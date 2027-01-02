@@ -1,0 +1,8 @@
+two piers 1 wide: over them 722 blocks, stay 0
+two piers 2 wide: over them 722 blocks, stay 0
+two piers 3 wide: over them 722 blocks, stay 0
+two piers 4 wide: over them 722 blocks, stay 0
+two piers 5 wide: over them 722 blocks, stay 714
+two piers 6 wide: over them 722 blocks, stay 714
+two piers 7 wide: over them 722 blocks, stay 714
+two piers 8 wide: over them 722 blocks, stay 714
