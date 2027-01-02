@@ -256,7 +256,7 @@ def run(scene, args, label):
     soak.SERVER = soak.RUN / "server"
     shutil.rmtree(soak.RUN, ignore_errors=True)
     b = Bench(scene, args)
-    b.line = argparse.Namespace(takes=[(0, [])], lss=False)
+    b.line = argparse.Namespace(takes=[(0, [])], lss=False, wave=None)
     b.out = soak.RUN
     try:
         b.go()

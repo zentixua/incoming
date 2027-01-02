@@ -28,6 +28,7 @@ import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorldRules;
+import ua.zentix.destruction.api.Gust;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.law.Bearing;
 import ua.zentix.destruction.law.Stuff;
@@ -239,6 +240,10 @@ public final class Falls {
     public boolean busy(ServerLevel level, BlockPos at, int within) {
         for (Wreck w : all) if (w.near(level, at, within)) return true;
         return false;
+    }
+
+    public void gust(ServerLevel level, Vec3 from, double near, double far, Gust by) {
+        for (Wreck w : all) w.gust(level, from, near, far, by);
     }
 
     /** Whether the fall still goes on. */
