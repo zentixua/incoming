@@ -11,5 +11,5 @@ street of 6 houses, [132, 540, 295, 132, 540, 160] blocks, 8.0 kg among them; al
   said  1 s ahead: the same end in 8 of 8; left to do at the burst 4.3 s in the middle, 4.3 at most, of 4.5; 1.0 houses worked ahead a run, 0.0 for nothing; CONTROL, no name asked: 8 of 8 the same
   said  4 s ahead: the same end in 8 of 8; left to do at the burst 2.9 s in the middle, 4.3 at most, of 4.5; 4.0 houses worked ahead a run, 1.3 for nothing; CONTROL, no name asked: 8 of 8 the same
   said 10 s ahead: the same end in 8 of 8; left to do at the burst 1.3 s in the middle, 3.2 at most, of 4.5; 9.8 houses worked ahead a run, 5.4 for nothing; CONTROL, no name asked: 7 of 8 the same
-  said 30 s ahead: the same end in 8 of 8; left to do at the burst 1.3 s in the middle, 3.2 at most, of 4.5; 19.5 houses worked ahead a run, 15.1 for nothing; CONTROL, no name asked: 6 of 8 the same
-  said 60 s ahead: the same end in 8 of 8; left to do at the burst 1.3 s in the middle, 3.2 at most, of 4.5; 23.9 houses worked ahead a run, 19.5 for nothing; CONTROL, no name asked: 6 of 8 the same
+  said 30 s ahead: the same end in 8 of 8; left to do at the burst 1.3 s in the middle, 3.2 at most, of 4.5; 19.5 houses worked ahead a run, 15.1 for nothing; CONTROL, no name asked: 7 of 8 the same
+  said 60 s ahead: the same end in 8 of 8; left to do at the burst 1.3 s in the middle, 3.2 at most, of 4.5; 23.9 houses worked ahead a run, 19.5 for nothing; CONTROL, no name asked: 7 of 8 the same
