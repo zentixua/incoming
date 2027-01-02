@@ -51,7 +51,8 @@ It is stored on your computer, in the game folder, under `incoming/lss-terrain/<
 server's address (with the port if it is not 25565); for your own world it is
 `local_` and the name of the world's folder. Anyone who can read your game folder can see which servers these are.
 
-The files are written every two minutes while new terrain arrives and when you leave the server. They are sent nowhere.
+The files are written every two minutes while new terrain arrives and when you leave the server or close the game; after a
+crash the last two minutes may be missing. They are sent nowhere.
 You can delete the folder while the game is closed: LOD Server Support sends only changes, so part of the map may then
 stay empty; its command `/lss clearcache` asks the server for everything again. Without LOD Server Support nothing is stored there.
 

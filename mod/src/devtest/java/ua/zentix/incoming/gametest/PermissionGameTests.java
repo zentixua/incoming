@@ -36,6 +36,7 @@ import net.neoforged.neoforge.server.permission.nodes.PermissionDynamicContext;
 import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.api.StrikeOrderEvent;
 import ua.zentix.incoming.launcher.FixedLauncherBlockEntity;
@@ -100,6 +101,13 @@ public final class PermissionGameTests {
                 h.assertTrue(n == 0 && p.getInventory().countItem(ModItems.SHAHED.get()) == 1, "ordered " + n + " with rights " + level + " at " + at.substring(0, Math.min(12, at.length())));
             }
         }
+        // the operators' burst without a flight
+        MunitionGameTests.Listener op = new MunitionGameTests.Listener(h.getLevel(), "perm_far_now", 2);
+        op.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(8, 4, 8))));
+        int before = NuclearEvents.get(h.getLevel()).nextId();
+        for (String at : new String[]{"~ -" + far + " ~", "~ " + infinite + " ~", "~ -" + infinite + " ~", far + " ~ ~"})
+            h.assertTrue(op.server.getCommands().getDispatcher().execute("incoming nuke now at " + at + " 1", op.createCommandSourceStack()) == 0, "a burst at " + at.substring(0, Math.min(12, at.length())));
+        h.assertTrue(NuclearEvents.get(h.getLevel()).nextId() == before + 1, "something burst");
         h.succeed();
     }
 

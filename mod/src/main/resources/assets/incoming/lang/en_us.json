@@ -105,6 +105,7 @@
   "incoming.route.unsupported": "%s does not fly routes",
   "incoming.route.out_of_range": "Route point too far: the limit is %s blocks from you",
   "incoming.route.too_long": "%s cannot fly this route: %s km, range %s km",
+  "incoming.route.outside_height": "The height of the target is outside the world",
   "incoming.route.outside_world": "Point %s %s is outside the world border",
   "incoming.hud.target": "%s · %s m",
   "incoming.hud.loadout": "%s",

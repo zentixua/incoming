@@ -579,7 +579,7 @@ public final class ScarQueue {
 
     /** Current queued chunk job state in words (null no job): failure texts of GameTests. */
     @Nullable
-    public String diagState(long chunk, long now) {
+    public String stateForTest(long chunk, long now) {
         Job j = jobs.get(chunk);
         if (j == null) return null;
         if (background.contains(j)) return "plan in the background";

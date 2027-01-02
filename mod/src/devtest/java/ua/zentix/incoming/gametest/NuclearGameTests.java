@@ -1979,7 +1979,7 @@ public final class NuclearGameTests {
                 if (!earlier) q.work(level, now, clock);
                 if (seen.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) == d.id()) ruined = now;
             }
-            h.assertTrue(ruined >= 0, "chunk in view not ruined 40 ticks after its wave: " + q.diagState(seenKey, due + 40));
+            h.assertTrue(ruined >= 0, "chunk in view not ruined 40 ticks after its wave: " + q.stateForTest(seenKey, due + 40));
             h.assertTrue(ruined <= due + 2, "chunk in view ruined " + (ruined - due) + " ticks after its wave");
             h.assertFalse(q.seenWaiting(), "the only chunk in view is ruined, yet ruins in view still count as waiting");
             h.assertBlockNotPresent(Blocks.GLASS, seenGlass);

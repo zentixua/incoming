@@ -842,7 +842,7 @@ public final class RuinBackgroundGameTests {
                     h.assertTrue(scars.queued(p.toLong()), "the ruins of P stood without a neighbor R: there is no dead end, this is not the case");
                     h.assertTrue(level.getChunkSource().getChunkNow(r.x, r.z) == null, "R loaded");
                     if (now - since[0] < 200) return;
-                    waited[0] = scars.diagState(p.toLong(), now);
+                    waited[0] = scars.stateForTest(p.toLong(), now);
                     h.assertTrue(scars.waitsNeighbours(p.toLong()), "P is not waiting for neighbors: " + waited[0]);
                     if (settlement) ua.zentix.incoming.nuclear.world.RuinSettleGameTests.resumeOnly(level, det[0].id(), p);
                     else h.assertTrue(scars.holdForTile(level, p.toLong()), "P did not take a ticket with neighbors");
@@ -859,7 +859,7 @@ public final class RuinBackgroundGameTests {
                 case 5 -> {
                     // the square is released: P holds itself until its ruins stand up (otherwise it would unload without the ruins)
                     if (scars.queued(p.toLong())) {
-                        if (scars.diagState(p.toLong(), now).contains("ticket r2")) {
+                        if (scars.stateForTest(p.toLong(), now).contains("ticket r2")) {
                             widened[0] = true;
                             // extended ticket per square - still included in deductions
                             h.assertTrue(scars.tileHoldsLeft() == 63, "ticket P r2 outside the deduction account: free " + scars.tileHoldsLeft());
@@ -1387,10 +1387,10 @@ public final class RuinBackgroundGameTests {
         ua.zentix.incoming.nuclear.world.WorkClock clock = ua.zentix.incoming.nuclear.world.WorkClock.counting(1_000_000);
         clock.start(0);
         q.work(level, late, clock);
-        List<Long> left = keys.stream().filter(k -> "in the ready queue".equals(q.diagState(k, late))).toList();
-        h.assertTrue(left.size() == 1, "there is more than one chunk in the invisible queue: " + keys.stream().map(k -> q.diagState(k, late)).toList());
+        List<Long> left = keys.stream().filter(k -> "in the ready queue".equals(q.stateForTest(k, late))).toList();
+        h.assertTrue(left.size() == 1, "there is more than one chunk in the invisible queue: " + keys.stream().map(k -> q.stateForTest(k, late)).toList());
         q.withholds(left.get(0), late);
-        h.assertTrue("in the ready queue, visible".equals(q.diagState(left.get(0), late)), "the requested chunk remained among the invisible: " + q.diagState(left.get(0), late));
+        h.assertTrue("in the ready queue, visible".equals(q.stateForTest(left.get(0), late)), "the requested chunk remained among the invisible: " + q.stateForTest(left.get(0), late));
         NuclearStrikes.resetForTest(level);
         h.succeed();
     }
@@ -1644,7 +1644,7 @@ public final class RuinBackgroundGameTests {
             ua.zentix.incoming.nuclear.world.WorkClock clock = ua.zentix.incoming.nuclear.world.WorkClock.counting(1_000_000);
             clock.start(10_000_000_000L);
             q.work(level, wave - 1, clock);
-            h.assertTrue("plan in the background".equals(q.diagState(pos.toLong(), wave)), "the plan is not sent to the background: " + q.diagState(pos.toLong(), wave));
+            h.assertTrue("plan in the background".equals(q.stateForTest(pos.toLong(), wave)), "the plan is not sent to the background: " + q.stateForTest(pos.toLong(), wave));
             h.assertTrue(ua.zentix.incoming.nuclear.world.RuinWorkers.awaitForTest(ua.zentix.incoming.nuclear.world.RuinWorkers.Priority.NEAR, 60_000),
                     "the background is not ready in a minute");
             // the player replaced the glass while the plan was being built
@@ -1653,7 +1653,7 @@ public final class RuinBackgroundGameTests {
                 clock.start(10_000_000_000L);
                 q.work(level, now, clock);
             }
-            h.assertTrue(chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) == d.id(), "no ruins: " + q.diagState(pos.toLong(), wave + 10));
+            h.assertTrue(chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) == d.id(), "no ruins: " + q.stateForTest(pos.toLong(), wave + 10));
             h.assertBlockNotPresent(Blocks.WHITE_STAINED_GLASS, glass);
             h.assertTrue(q.ruinStats()[2] == 1, "outdated plans " + q.ruinStats()[2] + " instead of one");
         } finally {

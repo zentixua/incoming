@@ -63,15 +63,15 @@ public final class NuclearReviewScreen extends Screen {
     }
 
     @Override public void tick() {
-        // Whether the confirmation button is still held down. Asked only while this screen is open, and only about what can hold that
-        // button: the left mouse button, Enter, Space and the key that began the hold.
+        // Whether the key that holds the confirmation is still down. Asked only while this screen is open, and only about Enter, Space
+        // and the key that began the hold. The mouse needs no question: the screen gets its click and its release as events
+        // (the game's own isLeftPressed does not follow the button while a screen is open).
         long window = minecraft.getWindow().getWindow();
-        boolean mouse = minecraft.mouseHandler.isLeftPressed();
         boolean enter = InputConstants.isKeyDown(window, InputConstants.KEY_RETURN);
         boolean space = InputConstants.isKeyDown(window, InputConstants.KEY_SPACE);
-        if (!mouse && !enter && !space) inputReady = true;
+        if (!enter && !space) inputReady = true;
         if (!holding) return;
-        boolean down = input == 0 ? mouse : InputConstants.isKeyDown(window, input);
+        boolean down = input == 0 || InputConstants.isKeyDown(window, input);
         if (!minecraft.isWindowActive() || !down || input == 0 && !hold.isHovered() || input != 0 && !hold.isFocused()) {
             release();
             return;

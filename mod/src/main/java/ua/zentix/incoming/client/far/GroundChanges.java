@@ -64,34 +64,52 @@ public final class GroundChanges {
         area(x0, z0, x0 + size - 1, z0 + size - 1);
     }
 
-    /** Each client chunk's surface as last looked at, by chunk position. */
-    private static final Long2LongOpenHashMap SEEN = new Long2LongOpenHashMap();
+    /** Each client chunk's surface and column heights as last looked at, by chunk position. */
+    private static final Long2LongOpenHashMap SEEN = new Long2LongOpenHashMap(), HEIGHTS = new Long2LongOpenHashMap();
     /** Time a tick's look takes at most, ns; the ticks a turn over the drawn chunks takes at least. */
     private static final long LOOK_NANOS = 250_000;
     private static final int TURN_TICKS = 40;
-    private static int lookAt;
+    /** Ticks a turn over the drawn chunks' heights takes. */
+    private static final int HEIGHTS_TICKS = 4;
+    private static int lookAt, heightsAt;
 
     /**
-     * Looks at some of the client's chunks in turn, a full turn in about {@value #TURN_TICKS} ticks (more at a large render distance: a
-     * quarter of a millisecond a tick at most), and logs those whose surface is not what it was: the game tells no event of a block the
-     * server changed, and the surveys read the top of each column, so the tops are compared. Called only while a detonation is shown. A chunk seen for the first time counts as changed once (a change since its arrival would be missed).
+     * Looks at some of the client's chunks in turn, and logs those whose surface is not what it was: the game tells no event of a block the
+     * server changed, and the surveys read the top of each column, so the tops are compared. The heights alone (a crater, a fallen building), which the game keeps ready, are compared
+     * every {@value #HEIGHTS_TICKS} ticks; the blocks too in about {@value #TURN_TICKS} ticks (more at a large render distance: a quarter of a
+     * millisecond a tick at most). Called only while a detonation is shown. A chunk seen for the first time counts as changed once (a change since its arrival would be missed).
      */
     public static void look(ClientLevel level, int centreX, int centreZ, int radius) {
         int side = 2 * radius + 1, n = (side * side + TURN_TICKS - 1) / TURN_TICKS;
+        for (int k = (side * side + HEIGHTS_TICKS - 1) / HEIGHTS_TICKS; k > 0; k--) {
+            heightsAt = (heightsAt + 1) % (side * side);
+            int x = centreX - radius + heightsAt % side, z = centreZ - radius + heightsAt / side;
+            LevelChunk chunk = level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
+            if (chunk != null) seen(HEIGHTS, x, z, heights(chunk), false);
+        }
         long until = System.nanoTime() + LOOK_NANOS;
         for (int k = 0; k < n && System.nanoTime() < until; k++) {
             lookAt = (lookAt + 1) % (side * side);
             int x = centreX - radius + lookAt % side, z = centreZ - radius + lookAt / side;
             LevelChunk chunk = level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
-            if (chunk != null) seen(x, z, surface(chunk));
+            if (chunk != null) seen(SEEN, x, z, surface(chunk), true);
         }
     }
 
-    /** Chunk (x, z) shows {@code surface} now. */
-    static void seen(int x, int z, long surface) {
+    /** Chunk (x, z) shows {@code now}; {@code last} keeps what it showed. {@code first}: one never looked at counts as changed. */
+    static void seen(Long2LongOpenHashMap last, int x, int z, long now, boolean first) {
         long key = ChunkPos.asLong(x, z);
-        boolean known = SEEN.containsKey(key);
-        if (SEEN.put(key, surface) != surface || !known) chunk(x, z);
+        boolean known = last.containsKey(key);
+        long before = last.put(key, now);
+        if (known ? before != now : first) chunk(x, z);
+    }
+
+    /** The heights of a chunk's columns in one number. */
+    static long heights(ChunkAccess chunk) {
+        long h = 1;
+        for (long v : chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE).getRawData()) h = h * 31 + v;
+        for (long v : chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.MOTION_BLOCKING).getRawData()) h = h * 31 + v;
+        return h;
     }
 
     /** The heights and blocks of a chunk's column tops, and of the tops that block motion below plants, in one number. */
@@ -147,6 +165,7 @@ public final class GroundChanges {
     /** World exit: nothing carries over (detonations of the old world are gone). */
     public static void reset() {
         SEEN.clear();
+        HEIGHTS.clear();
         THIS_TICK.clear();
         TILES_THIS_TICK.clear();
         whole();

@@ -105,6 +105,7 @@
   "incoming.route.unsupported": "Оружие «%s» летит без маршрута",
   "incoming.route.out_of_range": "Точка маршрута слишком далеко: не дальше %s блоков от вас",
   "incoming.route.too_long": "«%s» не пролетит маршрут: %s км, дальность %s км",
+  "incoming.route.outside_height": "Высота цели за пределами мира",
   "incoming.route.outside_world": "Точка %s %s за границей мира",
   "incoming.hud.target": "%s · %s м",
   "incoming.hud.loadout": "%s",
