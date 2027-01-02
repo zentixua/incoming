@@ -238,6 +238,12 @@ final class Buildings {
         }
         Write.Piece p = s.take(deed, at, mg);
         s.move(deed, Holder.BLOCKS, Holder.PIECES, Holder.KG, mg);
+        if (by.outside) {
+            Loose l = new Loose(deed, p, c, mg, vx, vy, vz);
+            for (int k = Holder.J; k < Holder.KINDS; k++) s.move(deed, k == Holder.J ? Holder.SKY : Holder.GROUND, Holder.PIECES, k, by.has(l, k));
+            s.let(l);
+            return;
+        }
         Fly f = new Fly(deed, p, c, mg, .5, .5, .5, vx, vy, vz, vx != 0 || vy != 0 || vz != 0 || !over(at, own));
         Pieces.gets(s, f, 0, 0, 0, Holder.SKY, Holder.GROUND);
         s.send(1, f);

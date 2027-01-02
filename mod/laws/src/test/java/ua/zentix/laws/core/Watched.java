@@ -24,6 +24,9 @@ final class Watched implements Laws {
     @Override public double head(Mail m) { return h.head(m); }
     @Override public long has(Mail m, int kind) { return h.has(m, kind); }
     @Override public long lacks(Kept k) { return h.lacks(k); }
+    @Override public long has(Loose l, int kind) { return h.has(l, kind); }
+    @Override public Write.Piece lands(Mail m) { return h.lands(m); }
+    @Override public int ahead(Mail m) { return h.ahead(m); }
     @Override public Mail mail(DataInput i) throws IOException { return h.mail(i); }
     @Override public Kept kept(DataInput i) throws IOException { return h.kept(i); }
 }

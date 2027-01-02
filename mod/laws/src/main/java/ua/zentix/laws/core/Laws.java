@@ -25,6 +25,9 @@ public interface Laws {
     /** What of the pieces' amounts is in this mail, and how many milligrams of a block that stands are not there any more: what the books are held against. */
     long has(Mail m, int kind);
     long lacks(Kept k);
+    long has(Loose l, int kind);
+    /** The piece flown outside that this mail says has landed, or null. */
+    default Write.Piece lands(Mail m) { return null; }
 
     Mail mail(DataInput i) throws IOException;
     Kept kept(DataInput i) throws IOException;

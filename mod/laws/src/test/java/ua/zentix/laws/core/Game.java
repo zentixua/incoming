@@ -56,6 +56,7 @@ final class Game implements Writer.Game {
     /** The power came back. */
     void again(Engine e) {
         ready.clear();
+        falling.clear();
         begin(e);
         for (var c : chunks.entrySet()) {
             Chunk k = chunk(drive.read(file(c.getKey())));
@@ -124,6 +125,7 @@ final class Game implements Writer.Game {
         // in the end the game makes what land it never had, where something is owed to it
         if (t >= scene.back) for (long c : engine.owed()) if (!loaded(c)) { if (!chunks.containsKey(c)) { Chunk k = new Chunk(); Arrays.fill(k.of, 256, 256 * (1 + hills), ua.zentix.laws.plain.PlainFacts.SOIL); start += 256L * (1 + hills) * laws.mg(ua.zentix.laws.plain.PlainFacts.SOIL); drive.replace(file(c), bytes(k)); chunks.put(c, k); } hear(new Line.Present(c, true)); chunks.get(c).here = true; }
         write();
+        if (falls) falls();
         for (var c : chunks.entrySet()) if (c.getValue().here && journal.unsaved.concerns(c.getKey()) && chance.nextDouble() < ways.saves) save(c.getKey());
         if (chance.nextDouble() < ways.records) { audit(); journal.record(); journal.sure(); }
         else if (chance.nextDouble() < ways.records) journal.sure();
@@ -184,7 +186,31 @@ final class Game implements Writer.Game {
     @Override public long saved(long c) { return chunks.get(c).saved; }
     @Override public Held at(long at) { Chunk k = chunks.get(At.chunk(at)); return k == null ? Held.NOTHING : held(k.of[in(at)]); }
     @Override public void set(long at, Held v) { chunks.get(At.chunk(at)).of[in(at)] = value(v); }
+    @Override public void bits(long at, Held v) { if (v.holds() != null) spilt.add(value(v)); }
+    /** What was in things that broke to bits. */
+    private final List<Long> spilt = new ArrayList<>();
     @Override public void item(long at, Held v) { chunks.get(At.chunk(at)).items.add(value(v)); }
+
+    // ---- falls flown by the game ----
+
+    /** Whether it flies what the engine lets go: each after a while of its own straight down, on what stands there then, which it strikes; some break to bits, some are left as items. What it has in the air is in no save: after a cut it asks anew. */
+    boolean falls;
+    int struck;
+    private final Map<Write.Piece, Long> falling = new TreeMap<>();
+    private void falls() {
+        long now = engine.world();
+        for (Loose l : engine.aloft()) {
+            int h = l.piece().hashCode() * 0x9E3779B9 >>> 8;
+            if (falling.computeIfAbsent(l.piece(), p -> now + 3 + h % 20) > now) continue;
+            falling.remove(l.piece());
+            int x = At.x(l.piece().at()), y = At.y(l.piece().at()), z = At.z(l.piece().at());
+            Chunk c = chunks.get(At.chunk(l.piece().at()));
+            while (y > 0 && (c == null || code(c.of[in(At.of(x, y - 1, z))]) == 0)) y--;
+            if (y > 0 && y < At.y(l.piece().at())) { struck++; hear(new Line.Give(0, ua.zentix.laws.run.Run.knock(l.deed(), At.of(x, y - 1, z), 2, 1e9, l.mg() / 1e6 * 5))); }
+            long at = At.of(x, y, z);
+            hear(new Line.Give(0, h % 5 == 0 ? ua.zentix.laws.run.Run.shattered(l, at) : h % 7 == 0 ? ua.zentix.laws.run.Run.dropped(l, at) : ua.zentix.laws.run.Run.landed(l, at)));
+        }
+    }
 
     // ---- at the end ----
 
@@ -238,7 +264,7 @@ final class Game implements Writer.Game {
         if (b.has(Holder.ITEMS, Holder.KG) != items) return "items: " + items + " there, in the books " + b.has(Holder.ITEMS, Holder.KG);
         if (b.has(Holder.GIVEN, Holder.KG) != -given) return "given " + given + ", in the books " + b.has(Holder.GIVEN, Holder.KG);
         if (Math.abs(b.has(Holder.GIVEN, Holder.J) + given * 460) > 460L * scene.gives.size()) return "J given " + given * 460 + ", in the books " + b.has(Holder.GIVEN, Holder.J);
-        if (gone != sky + b.has(Holder.GIVEN, Holder.KG) + b.has(Holder.WHOLE, Holder.KG)) return "mg gone from the game " + gone + ", in the books " + (sky - given + b.has(Holder.WHOLE, Holder.KG));
+        if (gone != sky + b.has(Holder.GIVEN, Holder.KG) + b.has(Holder.WHOLE, Holder.KG) + b.has(Holder.GROUND, Holder.KG)) return "mg gone from the game " + gone + ", in the books " + (sky - given + b.has(Holder.WHOLE, Holder.KG));
         // what burnt is what went up and was neither given nor a store; 15 MJ a kilogram, a store 5 kg at 4.6
         if (hands == 0) { long up = sky - given - stores * laws.mg(ua.zentix.laws.plain.PlainFacts.STORE); if (Math.abs(-b.has(Holder.FUEL, Holder.J) - up * 1500 - stores * 2_300_000_000L) > 5000) return "J of fuel " + (up * 1500 + stores * 2_300_000_000L) + ", in the books " + -b.has(Holder.FUEL, Holder.J); }
         return null;
@@ -251,6 +277,7 @@ final class Game implements Writer.Game {
         int[] n = new int[scene.chests + 1];
         for (Chunk c : chunks.values()) { for (long v : c.of) if (v >> 16 > 0) n[(int) (v >> 16)]++; for (long v : c.items) if (v >> 16 > 0) n[(int) (v >> 16)]++; }
         for (long v : pockets) if (v >> 16 > 0) n[(int) (v >> 16)]++;
+        for (long v : spilt) if (v >> 16 > 0) n[(int) (v >> 16)]++;
         int lost = 0, twice = 0;
         for (int k = 1; k < n.length; k++) { if (n[k] == 0) lost++; if (n[k] > 1) twice++; }
         return new int[]{lost, twice};

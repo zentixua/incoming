@@ -20,6 +20,7 @@ public final class Step {
     final List<Write> writes = new ArrayList<>();
     final List<Kept> dropped = new ArrayList<>(), put = new ArrayList<>();
     final List<Moved> moved = new ArrayList<>();
+    final List<Loose> loosed = new ArrayList<>();
 
     /** What was worked out before this step was thrown away for want of something: it hangs on what it was asked with alone, and the tick is the same. */
     Map<Object, Object> once = new HashMap<>();
@@ -115,5 +116,9 @@ public final class Step {
         writes.add(new Write(tick, at, Write.What.LAY, p, deed, code, mg));
         sets.put(at, code);
     }
+    /** What was taken is flown outside from now on. */
+    public void let(Loose l) { loosed.add(l); }
+    /** A piece is broken to bits there: what the game gives of such a one is the game's to say. */
+    public void bits(long deed, long at, Write.Piece p, int code, long mg) { writes.add(new Write(tick, at, Write.What.BITS, p, deed, code, mg)); }
     public void item(long deed, long at, Write.Piece p, int code, long mg) { writes.add(new Write(tick, at, Write.What.DROP, p, deed, code, mg)); }
 }

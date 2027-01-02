@@ -73,9 +73,10 @@ final class Pieces {
     }
 
     /** All places in which something may come to lie, or from which it may fall on, are asked about together. */
-    void asks(List<Lies> lies, List<Rest> rests, Set<Long> gone) {
+    void asks(List<Lies> lies, List<Landed> landed, List<Rest> rests, Set<Long> gone) {
         Map<Long, Set<Long>> ask = new TreeMap<>();
         for (Lies l : lies) for (int up = 0; up < UP; up++) { long at = At.of(At.x(l.place()), At.y(l.place()) + up, At.z(l.place())); if (At.y(at) < by.top && s.at(at) == 0) ask.computeIfAbsent(l.deed(), d -> new TreeSet<>()).add(at); }
+        for (Landed l : landed) if (l.how() == Mails.How.LIES) for (int up = 0; up < UP; up++) { long at = At.of(At.x(l.place()), At.y(l.place()) + up, At.z(l.place())); if (At.y(at) < by.top && s.at(at) == 0) ask.computeIfAbsent(l.deed(), d -> new TreeSet<>()).add(at); }
         for (Rest r : rests) if (s.at(r.at()) != 0 && !gone.contains(r.at())) ask.computeIfAbsent(r.deed(), d -> new TreeSet<>()).add(r.at());
         s.kept(ask);
     }
@@ -86,21 +87,36 @@ final class Pieces {
         if (lost(s, f)) return;
         stops(s, f);
         if (At.y(l.hit()) >= by.bottom && s.at(l.hit()) == 0 && s.at(l.place()) == 0) { again(f.deed(), f.piece(), f.code(), f.mg(), l.place()); return; }
-        // the nearest place over it that is free and allowed
+        down(f.deed(), f.piece(), f.code(), f.mg(), l.place());
+    }
+
+    /** What was flown outside comes back: its motion has ended there, and what it struck was told by itself. */
+    void landed(Landed l) {
+        Loose p = l.piece();
+        for (int k = Holder.J; k < Holder.KINDS; k++) s.move(p.deed(), Holder.PIECES, k == Holder.J ? Holder.SKY : Holder.GROUND, k, by.has(p, k));
+        if (l.how() == Mails.How.BITS) { s.bits(p.deed(), l.place(), p.piece(), p.code(), p.mg()); s.move(p.deed(), Holder.PIECES, Holder.GROUND, Holder.KG, p.mg()); return; }
+        if (l.how() == Mails.How.LIES) down(p.deed(), p.piece(), p.code(), p.mg(), l.place()); else drops(p.deed(), p.piece(), p.code(), p.mg(), l.place());
+    }
+
+    /** The nearest place over it that is free and allowed, else as an item. */
+    private void down(long deed, Write.Piece p, int code, long mg, long place) {
         for (int up = 0; up < UP; up++) {
-            long at = At.of(At.x(l.place()), At.y(l.place()) + up, At.z(l.place()));
-            if (At.y(at) >= by.top || s.at(at) != 0 || laid.contains(at) || !s.kept(List.of(f.deed()), List.of(at)).isEmpty()) continue;
+            long at = At.of(At.x(place), At.y(place) + up, At.z(place));
+            if (At.y(at) >= by.top || s.at(at) != 0 || laid.contains(at) || !s.kept(List.of(deed), List.of(at)).isEmpty()) continue;
             laid.add(at);
             // what has burnt of it stays away: as a block it is whole again, and what it lacks comes from a name of its own
-            s.lay(f.deed(), at, f.piece(), f.code(), f.mg());
-            s.move(f.deed(), Holder.PIECES, Holder.BLOCKS, Holder.KG, f.mg());
-            s.move(f.deed(), Holder.WHOLE, Holder.BLOCKS, Holder.KG, by.mg(f.code()) - f.mg());
-            s.send(1, new Rest(f.deed(), at));
+            s.lay(deed, at, p, code, mg);
+            s.move(deed, Holder.PIECES, Holder.BLOCKS, Holder.KG, mg);
+            s.move(deed, Holder.WHOLE, Holder.BLOCKS, Holder.KG, by.mg(code) - mg);
+            s.send(1, new Rest(deed, at));
             return;
         }
-        s.item(f.deed(), l.place(), f.piece(), f.code(), f.mg());
-        s.move(f.deed(), Holder.PIECES, Holder.ITEMS, Holder.KG, f.mg());
-        s.move(f.deed(), Holder.WHOLE, Holder.ITEMS, Holder.KG, by.mg(f.code()) - f.mg());
+        drops(deed, p, code, mg, place);
+    }
+    private void drops(long deed, Write.Piece p, int code, long mg, long place) {
+        s.item(deed, place, p, code, mg);
+        s.move(deed, Holder.PIECES, Holder.ITEMS, Holder.KG, mg);
+        s.move(deed, Holder.WHOLE, Holder.ITEMS, Holder.KG, by.mg(code) - mg);
     }
 
     void rests(Rest r, Set<Long> gone, Fires fires) {
@@ -111,7 +127,8 @@ final class Pieces {
         gone.add(at);
         Buildings.over(s, r.deed(), at);
         s.move(r.deed(), Holder.BLOCKS, Holder.PIECES, Holder.KG, mg);
-        again(r.deed(), s.take(r.deed(), at, mg), c, mg, at);
+        Write.Piece p = s.take(r.deed(), at, mg);
+        if (by.outside) s.let(new Loose(r.deed(), p, c, mg, 0, 0, 0)); else again(r.deed(), p, c, mg, at);
     }
 
     /** From rest, from there. */

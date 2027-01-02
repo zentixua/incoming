@@ -32,6 +32,10 @@ public final class Engine implements Land {
     /** What the game changed since the oldest tick that is not done: for land that is handed over late. */
     private final ArrayDeque<Change> recent = new ArrayDeque<>();
     final Due due = new Due();
+    /** What is flown outside, by its name. */
+    private final Map<Write.Piece, Loose> aloft = new TreeMap<>();
+    /** When the log is played again: landed before the step that let it go has been worked again. */
+    private final Set<Write.Piece> landed = new TreeSet<>();
     public final Books books = new Books();
     /** Milligrams our changes have added to land that was let go since. */
     private long past;
@@ -63,7 +67,7 @@ public final class Engine implements Land {
     public synchronized void hear(Line line) {
         long z = System.nanoTime(), now = world + 1;
         switch (line) {
-            case Line.Give(long in, Mail m) -> { post(now + in, m); wait.told(now + in); }
+            case Line.Give(long in, Mail m) -> { Write.Piece p = laws.lands(m); if (p != null && aloft.remove(p) == null) landed.add(p); post(now + in, m); wait.told(now + in); }
             case Line.Set(long at, int was, Held to, long saved) -> { recent.add(new Change(now, at, was, to.code())); change(now, at, to.code()); wait.told(now); }
             case Line.Present(long c, boolean is) -> { present.computeIfAbsent(c, k -> new TreeMap<>()).put(now, is); turned.add(c); }
             case Line.Land l -> land(l);
@@ -149,6 +153,9 @@ public final class Engine implements Land {
     private void wrote(Write w, Write.How how, long tick) {
         switch (w.what()) {
             case TAKE, CLEAR -> {
+                // the game had kept it, so nothing flies
+                Loose l = w.what() == Write.What.TAKE && how != Write.How.DONE ? aloft.remove(w.piece()) : null;
+                if (l != null) for (int k = 0; k < Holder.KINDS; k++) books.move(l.deed(), Holder.PIECES, Holder.GAME, k, laws.has(l, k));
                 if (how == Write.How.KEPT) change(tick, w.at(), w.code());
                 if (how != Write.How.DONE) books.move(w.deed(), Holder.WHOLE, Holder.GAME, Holder.KG, laws.mg(w.code()) - w.mg());
                 // it has burst or burnt, and the game still has it: that cannot be taken back, so it is named
@@ -160,6 +167,7 @@ public final class Engine implements Land {
                 if (how == Write.How.EMPTY) books.move(w.deed(), Holder.GAME, Holder.WHOLE, Holder.KG, laws.mg(w.code()) - w.mg());
                 if (how == Write.How.GONE || how == Write.How.KEPT) books.move(w.deed(), Holder.GAME, Holder.ITEMS, Holder.KG, laws.mg(w.code()));
             }
+            case BITS -> { if (how == Write.How.EMPTY) books.move(w.deed(), Holder.GROUND, Holder.GAME, Holder.KG, w.mg()); }
             case DROP -> { if (how == Write.How.EMPTY) { books.move(w.deed(), Holder.ITEMS, Holder.GAME, Holder.KG, laws.mg(w.code())); books.move(w.deed(), Holder.GAME, Holder.WHOLE, Holder.KG, laws.mg(w.code()) - w.mg()); } }
         }
     }
@@ -253,6 +261,7 @@ public final class Engine implements Land {
         for (Kept k : s.put) for (long c : k.chunks()) kept.merge(c, List.of(k), (a, b) -> { List<Kept> n = new ArrayList<>(a); n.addAll(b); return n; });
         for (Step.Sent m : s.sent) post(m.tick(), m.mail());
         for (Step.Moved m : s.moved) books.move(m.deed(), m.from(), m.to(), m.kind(), m.amount());
+        for (Loose l : s.loosed) if (!landed.remove(l.piece())) aloft.put(l.piece(), l);
         for (Write w : s.writes) { Due.Early e = due.add(w); if (e != null) wrote(w, e.how(), e.tick()); }
         steps++;
         stale = true;
@@ -348,7 +357,10 @@ public final class Engine implements Land {
     public synchronized Set<Long> owed() { return due.chunks(); }
     public synchronized long world() { return world; }
     public synchronized long behind() { return world - floor() + 1; }
-    public synchronized boolean idle() { return mail.isEmpty() && due.isEmpty(); }
+    /** What is flown outside and is out of the game's land by now. Whoever flies them asks every tick, and again after a start: what has not been told to have landed has not. */
+    public synchronized List<Loose> aloft() { return aloft.values().stream().filter(l -> due.hand.containsKey(l.piece())).toList(); }
+    synchronized boolean flies(Write.Piece p) { return aloft.containsKey(p) && due.hand.containsKey(p); }
+    public synchronized boolean idle() { return mail.isEmpty() && due.isEmpty() && aloft.isEmpty(); }
     public synchronized void rest(long ms) throws InterruptedException { wait(ms); }
 
     /** The books against what is there: nought each, whatever still runs. Milligrams of blocks; then all kinds of what flies. */
@@ -358,7 +370,12 @@ public final class Engine implements Land {
         for (Page p : pages.values()) off[0] += p.added(laws);
         for (Kept k : once(kept.values())) off[0] -= laws.lacks(k);
         for (int k = 0; k < Holder.KINDS; k++) off[1 + k] = -books.has(Holder.PIECES, k);
-        for (var t : mail.values()) for (Mail m : once(t.values())) for (int k = 0; k < Holder.KINDS; k++) off[1 + k] += laws.has(m, k);
+        for (Loose l : aloft.values()) for (int k = 0; k < Holder.KINDS; k++) off[1 + k] += laws.has(l, k);
+        for (var t : mail.values()) for (Mail m : once(t.values())) {
+            // the books have not heard yet that it flew
+            Write.Piece p = laws.lands(m);
+            if (p == null || !landed.contains(p)) for (int k = 0; k < Holder.KINDS; k++) off[1 + k] += laws.has(m, k);
+        }
         return off;
     }
     private static <T> Set<T> once(Collection<List<T>> of) { Set<T> s = Collections.newSetFromMap(new IdentityHashMap<>()); of.forEach(s::addAll); return s; }
@@ -379,6 +396,8 @@ public final class Engine implements Land {
         List<Change> r = new ArrayList<>(recent);
         Map<Long, Ground> f = new LinkedHashMap<>(fresh);
         Map<Long, long[]> lies = new HashMap<>(laid);
+        List<Loose> up = List.copyOf(aloft.values());
+        List<Write.Piece> down = List.copyOf(landed);
         Bytes.Writes d = due.write(), b = books.write();
         return o -> {
             o.writeLong(w);
@@ -399,6 +418,10 @@ public final class Engine implements Land {
             for (var e : f.entrySet()) { o.writeLong(e.getKey()); Ground.write(o, e.getValue()); }
             o.writeInt(lies.size());
             for (var e : lies.entrySet()) { o.writeLong(e.getKey()); Bytes.longs(o, e.getValue()); }
+            o.writeInt(up.size());
+            for (Loose v : up) v.write(o);
+            o.writeInt(down.size());
+            for (Write.Piece v : down) v.write(o);
             d.to(o);
             b.to(o);
         };
@@ -415,6 +438,8 @@ public final class Engine implements Land {
         for (int n = i.readInt(); n > 0; n--) recent.add(new Change(i.readLong(), i.readLong(), i.readInt(), i.readInt()));
         for (int n = i.readInt(); n > 0; n--) fresh.put(i.readLong(), Ground.read(i));
         for (int n = i.readInt(); n > 0; n--) laid.put(i.readLong(), Bytes.longs(i));
+        for (int n = i.readInt(); n > 0; n--) { Loose v = Loose.read(i); aloft.put(v.piece(), v); }
+        for (int n = i.readInt(); n > 0; n--) landed.add(Write.Piece.read(i));
         due.read(i);
         books.read(i);
     }

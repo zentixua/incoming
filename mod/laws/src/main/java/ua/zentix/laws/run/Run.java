@@ -29,10 +29,21 @@ public final class Run implements Laws {
     /** One for all worlds of a server is enough, for an answer says nothing of where it is. */
     final Answers answers;
     public Run(Solvers solvers, int bottom, int top) { this(solvers, bottom, top, new Answers()); }
-    public Run(Solvers solvers, int bottom, int top, Answers answers) { this.answers = answers; this.solvers = solvers; this.facts = solvers.facts(); this.bottom = bottom; this.top = top; }
+    public Run(Solvers solvers, int bottom, int top, Answers answers) { this(solvers, bottom, top, answers, false); }
+    /** Whether what comes loose is flown by somebody outside, who is told by {@link Engine#aloft} and tells {@link #landed} and {@link #knock}. */
+    final boolean outside;
+    public Run(Solvers solvers, int bottom, int top, Answers answers, boolean outside) { this.outside = outside; this.answers = answers; this.solvers = solvers; this.facts = solvers.facts(); this.bottom = bottom; this.top = top; }
 
     public static Mail burst(long deed, long at, String substance, double kg) { return new Burst(deed, at, substance, kg, true); }
     public static Mail light(long deed, long at) { return new Light(deed, at); }
+
+    /** It lies there now as a block, or over it if that place is taken; on the third it is an item. */
+    public static Mail landed(Loose l, long place) { return new Landed(l, place, Mails.How.LIES); }
+    public static Mail dropped(Loose l, long place) { return new Landed(l, place, Mails.How.ITEM); }
+    /** It broke to bits there. */
+    public static Mail shattered(Loose l, long place) { return new Landed(l, place, Mails.How.BITS); }
+    /** Something of that deed that is flown outside strikes that face of a block: Pa and N·s; what it does there the laws say. */
+    public static Mail knock(long deed, long at, int face, double peak, double push) { return new Knock(deed, at, (byte) face, peak, push); }
 
     @Override public void step(Step s) {
         // whoever does anything to a block has the whole building it is in for himself, or another step of this tick could answer for the same block
@@ -52,12 +63,15 @@ public final class Run implements Laws {
         Pieces down = new Pieces(s, hits, this);
         List<Rest> rests = new ArrayList<>();
         List<Lies> lies = new ArrayList<>();
+        List<Landed> landed = new ArrayList<>();
         for (Mail m : s.mail) switch (m) {
             case Burst b -> bursts.goesOff(b);
             case Blow b -> hits.blow(b);
             case Goes g -> { }
             case Fly f -> down.flies(f);
             case Lies l -> lies.add(l);
+            case Landed l -> landed.add(l);
+            case Knock k -> { if (At.y(k.at()) >= bottom && s.at(k.at()) != 0) hits.add(k.at(), new Hits.Hit(k.deed(), k.face(), k.peak(), k.push())); }
             case Rest r -> rests.add(r);
             case Light l -> fires.light(l);
             case Bell b -> fires.bell(b, hits);
@@ -67,8 +81,10 @@ public final class Run implements Laws {
         lies.sort(Comparator.<Lies>comparingLong(l -> l.f().piece().tick()).thenComparing(l -> l.f().piece().at(), Hangs.ORDER));
         for (Lies l : lies) down.meets(l);
         Set<Long> gone = new Buildings(s, fires, this).ask(hits);
-        down.asks(lies, rests, gone);
+        landed.sort(Comparator.comparingLong((Landed l) -> l.piece().piece().tick()).thenComparing(l -> l.piece().piece().at(), Hangs.ORDER));
+        down.asks(lies, landed, rests, gone);
         for (Lies l : lies) down.lies(l, gone);
+        for (Landed l : landed) down.landed(l);
         for (Rest r : rests) down.rests(r, gone, fires);
         fires.keep();
     }
@@ -117,6 +133,7 @@ public final class Run implements Laws {
         return switch (m) {
             case Burst b -> reach(b) + thrown(FASTEST);
             case Blow b -> thrown(FASTEST);
+            case Knock k -> thrown(FASTEST);
             case Goes g -> thrown(FASTEST);
             case Fly f -> 2 + Math.hypot(f.vx(), f.vz()) * (Math.max(0, f.vy()) + Math.sqrt(f.vy() * f.vy() + 2 * G * (HIGH + Math.max(0, f.y())))) / G;
             case Bell b -> 0;
@@ -139,6 +156,8 @@ public final class Run implements Laws {
     @Override public Mail mail(DataInput i) throws IOException { return Mails.mail(i); }
     @Override public Kept kept(DataInput i) throws IOException { return Mails.kept(i); }
 
-    @Override public long has(Mail m, int kind) { Fly f = m instanceof Fly g ? g : m instanceof Lies l ? l.f() : null; return f == null ? 0 : kind == Holder.KG ? f.mg() : Pieces.has(f.mg(), f.vx(), f.vy(), f.vz(), kind); }
+    @Override public long has(Mail m, int kind) { if (m instanceof Landed l) return has(l.piece(), kind); Fly f = m instanceof Fly g ? g : m instanceof Lies l ? l.f() : null; return f == null ? 0 : kind == Holder.KG ? f.mg() : Pieces.has(f.mg(), f.vx(), f.vy(), f.vz(), kind); }
+    @Override public long has(Loose l, int kind) { return kind == Holder.KG ? l.mg() : Pieces.has(l.mg(), l.vx(), l.vy(), l.vz(), kind); }
+    @Override public Write.Piece lands(Mail m) { return m instanceof Landed l ? l.piece().piece() : null; }
     @Override public long lacks(Kept k) { return k instanceof Fire f ? f.burnt() : 0; }
 }

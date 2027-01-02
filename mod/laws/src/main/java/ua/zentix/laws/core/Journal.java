@@ -129,7 +129,12 @@ public final class Journal implements AutoCloseable {
     public void hear(Line l) {
         if (bare && l instanceof Line.Land) { engine.hear(l); return; }
         // what no law can work is refused here, before it is written down for good
-        if (l instanceof Line.Give(long in, Laws.Mail m)) { laws.range(m); laws.head(m); }
+        if (l instanceof Line.Give(long in, Laws.Mail m)) {
+            laws.range(m);
+            laws.head(m);
+            Write.Piece p = laws.lands(m);
+            if (p != null && !engine.flies(p)) throw new IllegalArgumentException("nothing of that name is in the air: " + p);
+        }
         long number = ++line;
         put(() -> {
             byte[] b = Bytes.of(o -> { o.writeLong(number); l.write(laws, o); });

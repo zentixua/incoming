@@ -51,6 +51,19 @@ class CoreTest {
         for (int k = 0; k < 12; k++) { int cut = 1 + r.nextInt(all); same(s.name + " cut before write " + cut + " of " + all, Cuts.run(s, 5, cut, k, "each"), want); }
     }
 
+    /** What the game flies and tells back is there once, whenever the lights go out. */
+    @Test
+    void whatIsFlownOutsideComesBack() {
+        Scene s = Scene.of(-5, 0, 0);
+        int all = Outside.run(s, 1, 1 << 29).drive.writes;
+        for (int k = 0; k < 8; k++) {
+            Game g = Outside.run(s, k, 1 + all * k / 8);
+            Runs.End e = Runs.end(g);
+            assertTrue(e.whole() && g.engine.aloft().isEmpty(), () -> e.count() + ", off " + e.off() + ", chests lost " + e.lost() + ", twice " + e.twice());
+            assertTrue(g.struck > 0 || g.history.keySet().stream().anyMatch(q -> q.endsWith("BITS")));
+        }
+    }
+
     /** The rule of waiting taken out: a check that does not notice it proves nothing. */
     @Test
     void noticesWhenNobodyWaits() {
