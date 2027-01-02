@@ -50,6 +50,12 @@ final class Stand {
     /** Fell by itself, not by the event: it is rubble. */
     boolean[] fell;
     private final boolean[] based, held, slight, loose, crown;
+    /** Stands on soil or rock that it is not itself of: that bears it and does not pull it back, and is no part of its depth, whether the ground was listed with the building or not. So the height of the land has no say. */
+    private final boolean[] rests;
+    /** The land as it was found ({@link #land}): no wall, no brace and no run of a building goes on in it. */
+    private boolean[] earth;
+    /** Of that, what goes down to ground that is not listed: no push breaks it as a wall; what a charge digs by touch is another law. */
+    boolean[] ground;
     /** kg, cm of material, kPa it bears pulled and pressed. */
     private final int[] kg, cm, pull, crush;
     private int[] cost;
@@ -87,7 +93,7 @@ final class Stand {
         stuff = new Stuff[n];
         here = new boolean[n];
         fell = new boolean[n];
-        based = new boolean[n]; held = new boolean[n]; slight = new boolean[n]; loose = new boolean[n]; crown = new boolean[n]; anchor = new boolean[n];
+        based = new boolean[n]; rests = new boolean[n]; held = new boolean[n]; slight = new boolean[n]; loose = new boolean[n]; crown = new boolean[n]; anchor = new boolean[n];
         kg = new int[n]; cm = new int[n]; pull = new int[n]; crush = new int[n]; load = new double[n]; hung = new int[n];
         edges = new short[n];
         for (int i = 0; i < n; i++) {
@@ -110,6 +116,8 @@ final class Stand {
             // what never breaks has no bending strength in the table: it holds together all the same
             if (pull[i] == 0) pull[i] = Math.max(1, crush[i] / 10);
             based[i] = grid[cell[i] - dy] < 0 && cells.at(x[i], y[i] - 1, z[i]).solid();
+            Stuff below = cells.at(x[i], y[i] - 1, z[i]);
+            rests[i] = (based[i] || below.natural()) && !below.name().equals(s.name());
             // what hangs from rock; soil over a cellar lies on it and holds nothing (est.)
             Stuff over = cells.at(x[i], y[i] + 1, z[i]);
             held[i] = grid[cell[i] + dy] < 0 && over.solid() && over.hold().pull() >= 2;
@@ -131,6 +139,13 @@ final class Stand {
         int[] q = new int[n];
         for (int i = 0; i < n; i++) if (hung[i] == 0) flood(q, i);
         first = levels();
+        ground = land();
+        earth = ground.clone();
+        // soil over a cellar is the same layer of land, though it can fall
+        int[] line = new int[n];
+        int many = 0;
+        for (int i = 0; i < n; i++) if (earth[i]) line[many++] = i;
+        for (int k = 0; k < many; k++) for (int o = 0; o < 4; o++) { int j = grid[cell[line[k]] + side(o)]; if (j >= 0 && !earth[j] && stuff[j].natural() && stuff[j].name().equals(stuff[line[k]].name())) { earth[j] = true; line[many++] = j; } }
         for (int k = 0; k < 5; k++) stood[k] = ways(k);
         spanned = new boolean[n];
         for (int i = 0; i < n; i++) spanned[i] = spans(stood, i);
@@ -139,6 +154,7 @@ final class Stand {
         spare = new double[n];
         Arrays.fill(spare, 1);
         prove();
+        bore = loads();
         foot(true, null, null, 0, false);
     }
 
@@ -168,8 +184,8 @@ final class Stand {
         for (int i = 0; i < n; i++) if (!slight[i]) {
             double q = 0;
             int a = cell[i];
-            while (plate(grid[a - dy])) a -= dy;
-            for (; plate(grid[a]); a += dy) q += stuff[grid[a]].hold().weight() + BORNE;
+            while (grown(a - dy)) a -= dy;
+            do q += stuff[grid[a]].hold().weight() + BORNE; while (grown(a) && plate(grid[a += dy]));
             load[i] = q;
         }
         for (int i = 0; i < n; i++) for (int o = 0; o < 18; o++) {
@@ -179,14 +195,14 @@ final class Stand {
             if (slight[j]) { cost[18 * i + o] = 300; continue; }
             int deep = 1, by = over(o);
             if (!slight[i]) {
-                for (int a = cell[i] + dy; plate(grid[a]) && plate(grid[a + by]); a += dy) deep++;
-                for (int a = cell[i] - dy; plate(grid[a]) && plate(grid[a + by]); a -= dy) deep++;
+                for (int a = cell[i] + dy; grown(a - dy) && grown(a - dy + by); a += dy) deep++;
+                for (int a = cell[i] - dy; grown(a) && grown(a + by); a -= dy) deep++;
             }
             // the sum of what is in the cut, each row by its own stuff: one row of concrete does not make concrete of a brick wall
             double bears = across(j, deep);
             if (deep > 1) {
-                for (int a = cell[i] + dy; plate(grid[a]) && plate(grid[a + by]); a += dy) bears += across(grid[a + by], deep);
-                for (int a = cell[i] - dy; plate(grid[a]) && plate(grid[a + by]); a -= dy) bears += across(grid[a + by], deep);
+                for (int a = cell[i] + dy; grown(a - dy) && grown(a - dy + by); a += dy) bears += across(grid[a + by], deep);
+                for (int a = cell[i] - dy; grown(a) && grown(a + by); a -= dy) bears += across(grid[a + by], deep);
             }
             cost[18 * i + o] = (int) Math.min(50 * WHOLE, Math.round(WHOLE * Math.sqrt(load[j] / Math.max(.01, bears * deep)) / REACH));
         }
@@ -199,6 +215,9 @@ final class Stand {
     }
 
     private boolean body(int c) { return grid[c] >= 0 && !loose[grid[c]]; }
+
+    /** This block and the one on it are one piece of a wall, and not a wall on its ground. */
+    private boolean grown(int c) { return c >= 0 && plate(grid[c]) && plate(grid[c + dy]) && !rests[grid[c + dy]]; }
 
     private boolean plate(int i) { return i >= 0 && !slight[i]; }
 
@@ -262,7 +281,9 @@ final class Stand {
         Arrays.fill(head, -1);
         entries = 0;
         if (floats > 0 && all || floating == null) floating = afloat();
-        for (int i = 0; i < n; i++) if (here[i] && (based[i] || held[i] || floating[i])) put(way, all ? i : n + i, 0);
+        // no way goes through the land: all of it is where a way begins
+        boolean[] land = ground == null ? null : land();
+        for (int i = 0; i < n; i++) if (here[i] && (based[i] || held[i] || floating[i] || land != null && land[i])) put(way, all ? i : n + i, 0);
         int no = all ? 0 : SX[from], nz = all ? 0 : SZ[from];
         int empty = 0;
         for (int at = 0; empty < ROUND; at++) {
@@ -287,7 +308,7 @@ final class Stand {
                     int on = SX[k] * no + SZ[k] * nz;
                     if (!all && (on < 0 || on == 0 && across > 0)) continue;
                     int j = there(c + side(k));
-                    if (j >= 0) step(way, i, j, all || on > 0 ? 0 : n, len[e] + (loose[j] ? same : toll) + cost[18 * i + k]);
+                    if (j >= 0 && !(land != null && land[i] && land[j])) step(way, i, j, all || on > 0 && !(earth != null && earth[i] && earth[j]) ? 0 : n, len[e] + (loose[j] ? same : toll) + cost[18 * i + k]);
                 }
                 if (slight[i]) continue;
                 for (int k = 0; k < 4; k++) {
@@ -470,6 +491,8 @@ final class Stand {
                 // on a torch or a pane nothing stands that is not one itself: it is a joint like others, by what it bears
                 long face = Math.min(own, (long) cm[j] * crush[j]), pulls = Math.min((long) cm[i] * pull[i], (long) cm[j] * pull[j]);
                 to[18 * i + o] = j;
+                if (o == 5 && rests[i]) face = own;
+                if (o == 4 && rests[j]) pulls = 0;
                 cap[18 * i + o] = Math.round((o == 5 ? 1000 * face : o == 4 ? 1000 * pulls : 100 * face) * Math.min(spare[i], spare[j]));
             }
         }
@@ -554,6 +577,8 @@ final class Stand {
                         if (j < 0 || o > 5 && (edges[i] >> o - 6 & 1) == 0 && (edges[j] >> BACK[o] - 6 & 1) == 0) continue;
                         if (in[j]) { if (!seen[j]) { seen[j] = true; q[t++] = j; } continue; }
                         long face = Math.min(own, (long) cm[j] * crush[j]), pulls = Math.min((long) cm[i] * pull[i], (long) cm[j] * pull[j]);
+                        if (o == 5 && rests[i]) face = own;
+                        if (o == 4 && rests[j]) pulls = 0;
                         bears += Math.rint((o == 5 ? 1000 * face : o == 4 ? 1000 * pulls : 100 * face) * Math.min(spare[i], spare[j]));
                     }
                 }
@@ -578,6 +603,86 @@ final class Stand {
         int c = 0;
         for (int i = 0; i < n; i++) if (in[i]) { fall(i); c++; }
         return c;
+    }
+
+    /**
+     * Which of the listed blocks are the land itself: soil and rock in columns down to ground that is not listed, in layers three wide or more, or it is a pillar or a wall of stone. Land moves with the ground and is no foot to be asked;
+     * once it is dug under it is none any more.
+     */
+    private boolean[] land() {
+        boolean[] is = new boolean[n], core = new boolean[n];
+        for (int l = 1; l < h - 1; l++) {
+            int from = first[l], to = first[l + 1];
+            boolean any = false;
+            for (int q = from; q < to; q++) { int i = order[q]; is[i] = here[i] && stuff[i].natural() && (based[i] || there(cell[i] - dy) >= 0 && is[grid[cell[i] - dy]]); any |= is[i]; }
+            if (!any) break;
+            for (int q = from; q < to; q++) { int i = order[q]; boolean all = is[i]; for (int a = -1; a <= 1 && all; a++) for (int b = -1; b <= 1 && all; b++) { int j = there(cell[i] + a + b * dz); all = j >= 0 && is[j]; } core[i] = all; }
+            for (int q = from; q < to; q++) { int i = order[q]; if (!is[i]) continue; boolean by = false; for (int a = -1; a <= 1 && !by; a++) for (int b = -1; b <= 1 && !by; b++) { int j = there(cell[i] + a + b * dz); by = j >= 0 && core[j]; } is[i] = by; }
+        }
+        return is;
+    }
+
+    // ---- posts ----
+
+    /** What each block had to pass on as the building was found, kg. */
+    private long[] bore;
+
+    /**
+     * What goes down through each block, kg: every block's weight goes the nearest way to what bears it, as the reach has it, shared alike where several ways are as near. What stands together in a column with one way is one thing: it gives to the
+     * ground under it, or to all the sides its way comes from. Whole kilograms; what does not share evenly is left out, a few grams in the ton, the same turned.
+     */
+    private long[] loads() {
+        int[] way = ways(4);
+        boolean[] land = land();
+        long[] through = new long[n];
+        // columns of one way: their lowest block speaks for them
+        int[] low = new int[n];
+        for (int q = 0; q < n; q++) { int i = order[q]; if (!here[i]) continue; int j = there(cell[i] - dy); low[i] = j >= 0 && way[j] == way[i] && !land[j] ? low[j] : i; }
+        long[] sum = new long[n];
+        for (int i = 0; i < n; i++) if (here[i] && !land[i]) sum[low[i]] += kg[i];
+        Integer[] by = new Integer[n];
+        int many = 0;
+        for (int i = 0; i < n; i++) if (here[i] && !land[i] && low[i] == i && way[i] < FAR) by[many++] = i;
+        // the farthest first: what it gives is there before the nearer one gives on
+        Arrays.sort(by, 0, many, (a, b) -> way[a] != way[b] ? Integer.compare(way[b], way[a]) : Integer.compare(a, b));
+        int[] from = new int[18 * 64];
+        long[] come = new long[n];
+        for (int k = 0; k < many; k++) {
+            int i = by[k], c = 0;
+            if (way[i] > 0) for (int u = i; u >= 0 && low[u] == i; u = there(cell[u] + dy)) {
+                for (int o = 0; o < 18 && c < from.length; o++) {
+                    if (o == 4 || o == 5) continue;
+                    int j = there(cell[u] + over(o));
+                    if (j < 0 || loose[j] || way[j] >= way[u]) continue;
+                    int step = o < 4 ? cost[18 * j + BACK[o]] : o < 10 ? (int) Math.round(cost[18 * j + BACK[o]] * 1.4142) : cost[18 * j + BACK[o]];
+                    if (way[j] + step == way[u]) from[c++] = j;
+                }
+                if (there(cell[u] + dy) < 0) break;
+            }
+            long g = c == 0 ? 0 : sum[i] / c;
+            for (int q = 0; q < c; q++) { sum[low[from[q]]] += g; come[from[q]] += g; }
+        }
+        // down through each column: what stands on a block and what has come to it from the sides
+        for (int q = n - 1; q >= 0; q--) {
+            int i = order[q];
+            if (!here[i] || land[i]) continue;
+            through[i] += kg[i] + come[i];
+            int j = there(cell[i] - dy);
+            if (j >= 0 && low[j] == low[i]) through[j] += through[i];
+        }
+        return through;
+    }
+
+    /** Lone posts that get more than they bear, tall as they are; what has come anew comes at once and counts twice, as in the reach. How many. */
+    private int posts() {
+        long[] now = loads();
+        int c = 0;
+        int[] go = new int[n];
+        for (int i = 0; i < n; i++) if (here[i] && !slight[i] && !earth[i] && post(cell[i]) != 0 && now[i] > MARGIN * bore[i]) {
+            double load = now[i] * G * (now[i] > WORSE * bore[i] ? 2 : 1);
+            if (load > cm[i] * 10. * crush[i] * slender(i)) go[c++] = i;
+        }
+        return take(go, c);
     }
 
     // ---- foot ----
@@ -618,6 +723,7 @@ final class Stand {
         int c = 0;
         int[] bad = new int[16], floor = new int[16], rim = new int[16], edge = new int[16];
         int[][] runs = push == null ? null : runs(push.alongX);
+        boolean[] land = land();
         for (int l = h - 2; l > 0; l--) {
             int from = first[l], to = first[l + 1];
             for (int q = from; q < to; q++) {
@@ -627,7 +733,7 @@ final class Stand {
                 m[i] = kg[i];
                 mx[i] = (long) kg[i] * (x[i] - x0);
                 mz[i] = (long) kg[i] * (z[i] - z0);
-                firm[i] = held[i] || floating != null && floating[i];
+                firm[i] = held[i] || land[i] || floating != null && floating[i];
                 if (push != null) {
                     f[i] = push.force[i];
                     // twice the height, so that it is whole
@@ -683,7 +789,7 @@ final class Stand {
                 axz[r] += t * px * pz;
                 own[r] += t * t * t;
                 // what only stands on the ground is not pulled back by it
-                if (!based[i]) af[r] += t * pull[i];
+                if (!rests[i]) af[r] += t * pull[i];
                 ac[r] += t * crush[i];
                 lx[r] = Math.min(lx[r], (int) px); hx[r] = Math.max(hx[r], (int) px);
                 lz[r] = Math.min(lz[r], (int) pz); hz[r] = Math.max(hz[r], (int) pz);
@@ -826,6 +932,20 @@ final class Stand {
         return to;
     }
 
+    /**
+     * A lone post, with nothing beside it that stands on the same floor, is no wall: the taller it is for its thickness the less it bears before it bends out (1 / (1 + (h / 16 t)^2), the shape of Rankine's rule and near the reductions of Eurocode 6 for a load a
+     * little off its middle; est.). In the building as found it bears what it bore.
+     */
+    private double slender(int i) {
+        if (slight[i] || post(cell[i]) == 0) return 1;
+        int high = 1;
+        for (int c = cell[i] + dy; post(c) != 0; c += dy) high++;
+        for (int c = cell[i] - dy; post(c) != 0 && !rests[grid[c + dy]]; c -= dy) high++;
+        double by = high / (16. * Math.max(.1, cm[i] / 100.));
+        return 1 / (1 + by * by);
+    }
+    private int post(int c) { int i = there(c); return i < 0 || slight[i] || earth[i] || solidAt(c + 1) || solidAt(c - 1) || solidAt(c + dz) || solidAt(c - dz) ? 0 : 1; }
+
     /** Something bears it from below. */
     private boolean stands(int i) {
         if (based[i] || there(cell[i] - dy) >= 0) return true;
@@ -847,7 +967,7 @@ final class Stand {
 
     private boolean solidAt(int c) {
         int i = there(c);
-        return i >= 0 && !slight[i];
+        return i >= 0 && !slight[i] && !earth[i];
     }
 
     /**
@@ -880,7 +1000,7 @@ final class Stand {
         // a post where a floor lies on it is held there
         if (run[grid[c]] > 2 * l) return k;
         for (int a = c + dy; solidAt(a) && run[grid[a]] <= 2 * l && !braced(a, o, run); a += dy) k++;
-        for (int a = c - dy; solidAt(a) && run[grid[a]] <= 2 * l && !braced(a, o, run); a -= dy) k++;
+        for (int a = c - dy; solidAt(a) && !rests[grid[a + dy]] && run[grid[a]] <= 2 * l && !braced(a, o, run); a -= dy) k++;
         if (k > 1) return k;
         // a slant, whichever way it goes: as high as it runs
         for (int d = 0; d < 4; d++) {
@@ -908,12 +1028,12 @@ final class Stand {
     }
 
     private boolean joined(int c, int o, int on, int[] run) {
-        return based[grid[c]] || held[grid[c]] || firm(c + o, run) || firm(c - o, run) || firm(c + on, run);
+        return based[grid[c]] || rests[grid[c]] || held[grid[c]] || firm(c + o, run) || firm(c - o, run) || firm(c + on, run);
     }
 
     /** No block of the slant itself: of a floor, or of a post that goes on up or down. */
     private boolean firm(int c, int[] run) {
-        return solidAt(c) && (run[grid[c]] > 3 || based[grid[c]] || solidAt(c + dy) && solidAt(c - dy));
+        return solidAt(c) && (run[grid[c]] > 3 || based[grid[c]] || rests[grid[c]] || solidAt(c + dy) && solidAt(c - dy));
     }
 
     /** The end of the slant that way, and how many steps aslant it has. */
@@ -956,8 +1076,8 @@ final class Stand {
             boolean again;
             do {
                 rounds++;
-                // both, or a floor that rubble broke would not land on the next one
-                again = sag() > 0 | rubble() > 0;
+                // all three at one look, the posts before anything has fallen off them; or a floor that rubble broke would not land on the next one
+                again = posts() > 0 | sag() > 0 | rubble() > 0;
             } while (again);
             if (!foot || joints() == 0 && tip(null, 0, (Push) null) == 0) return;
         }
@@ -973,6 +1093,7 @@ final class Stand {
         Arrays.fill(leant, 0);
         Arrays.fill(pressed, 0);
         Arrays.fill(spare, 1);
+        Arrays.fill(bore, 0);
     }
     private boolean judged;
 
@@ -1017,7 +1138,8 @@ final class Stand {
         for (int i = 0; i < n; i++) there[i] = Math.min(there[i], back[i]);
         while (true) {
             Push p = new Push(n, way < 2, false), q = new Push(n, way < 2, false);
-            for (int i = 0; i < n; i++) q.force[i] = -(p.force[i] = kg[i]);
+            boolean[] land = land();
+            for (int i = 0; i < n; i++) if (!land[i]) q.force[i] = -(p.force[i] = kg[i]);
             if (tip(there, g * G, p, q) == 0) return;
             settle();
         }

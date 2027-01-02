@@ -23,6 +23,12 @@ public final class Gas {
     /** How much of a step's pressure and speed is that of its end. At 1 a step damps every swing of a room's air, and a tall tower's loss crept up by a tenth as the steps were halved; at a half nothing is damped, not even what a step makes up
      * itself. After Crank and Nicolson 1947, with the usual lean to the end. */
     static float LATE = Float.parseFloat(System.getProperty("late", ".55"));
+    /**
+     * What a jet fills of an opening: where the wall beside a face ends there and the room beside it is wider, the stream draws together behind the edge; an edge on one side takes {@link #EDGE}, so a hole of one block lets by 0.7 of its face, near the
+     * 0.6 to 0.8 of a sharp one in any handbook (est.). A passage that is as narrow before and behind has no edge. Without it a room emptied quicker than a jet with no loss at all could do it.
+     */
+    private final float[][][] wide = new float[3][][];
+    private static final float EDGE = .075f;
     private final float[][][] old = new float[3][][], go = new float[3][][];
     private final float[][][] un = new float[3][][], coef = new float[3][][], face = new float[3][][], cf = new float[3][][], cd = new float[3][][], flux = new float[3][][], up = new float[3][][], down = new float[3][][];
     private final float[][] inner, x, r, d, q, diag, inv, rhs, now, in, out, snd;
@@ -39,7 +45,7 @@ public final class Gas {
         n = nx * nz;
         e = f(); mass = f(); smoke = f(); air = f(); inner = f(); x = f(); r = f(); d = f(); q = f(); diag = f(); inv = f(); rhs = f(); now = f(); in = f(); out = f(); snd = f();
         for (float[] m : mass) Arrays.fill(m, RHO0);
-        for (int k = 0; k < 3; k++) { old[k] = f(); go[k] = f(); open[k] = f(); u[k] = f(); motion[k] = f(); un[k] = f(); coef[k] = f(); face[k] = f(); cf[k] = f(); cd[k] = f(); flux[k] = f(); up[k] = f(); down[k] = f(); }
+        for (int k = 0; k < 3; k++) { wide[k] = f(); old[k] = f(); go[k] = f(); open[k] = f(); u[k] = f(); motion[k] = f(); un[k] = f(); coef[k] = f(); face[k] = f(); cf[k] = f(); cd[k] = f(); flux[k] = f(); up[k] = f(); down[k] = f(); }
         s0 = new float[n]; s1 = new float[n]; t0 = new float[n]; t1 = new float[n]; t2 = new float[n]; t3 = new float[n]; t4 = new float[n]; one = new float[n]; none = new float[n];
         Arrays.fill(one, 1);
         shape(l);
@@ -61,6 +67,16 @@ public final class Gas {
                 open[k][y][i] = 1;
                 if (k == Y) inner[y][i] = si || sj ? 0 : 1;
             }
+        }
+        for (int k = 0; k < 3; k++) for (int y = 0; y < ny; y++) for (int a = 0; a < nx; a++) for (int b = 0; b < nz; b++) {
+            int i = a * nz + b, edges = 0;
+            if (open[k][y][i] != 0) for (int o = 0; o < 3; o++) if (o != k) for (int d = -1; d <= 1; d += 2) {
+                int a1 = a + (o == X ? d : 0), y1 = y + (o == Y ? d : 0), b1 = b + (o == Z ? d : 0), a2 = a1 + (k == X ? 1 : 0), y2 = y1 + (k == Y ? 1 : 0), b2 = b1 + (k == Z ? 1 : 0);
+                if (a1 < 0 || y1 < 0 || b1 < 0 || a2 >= nx || y2 >= ny || b2 >= nz) continue;
+                boolean free = sky(a1, y1, b1) || air[y1][a1 * nz + b1] != 0, free2 = sky(a2, y2, b2) || air[y2][a2 * nz + b2] != 0;
+                if (free != free2) edges++;
+            }
+            wide[k][y][i] = 1 - EDGE * edges;
         }
     }
     private boolean sky(int a, int y, int b) { return a == 0 || y == 0 || b == 0 || a == nx - 1 || y == ny - 1 || b == nz - 1; }
@@ -181,6 +197,7 @@ public final class Gas {
                 eases(n, dt, u[k][y], open[k][y], t3, un[k][y], coef[k][y]);
                 source(n, u[k][y], e[y], next(e, k, y, t1), face[k][y]);
                 scale(n, G * dt, G * dt * E0, face[k][y]);
+                mul(n, face[k][y], wide[k][y], face[k][y]);
             }
         }
         if (from != null) for (int k = 0; k < 3; k++) { int[] m = rim(k); for (int j = 0; j < m.length; j++) {
@@ -197,6 +214,7 @@ public final class Gas {
                 source(n, u[k][y], e[y], next(e, k, y, t1), t2);
                 source(n, u[k][y], x[y], next(x, k, y, t1), t3);
                 leaving(n, dt, t2, t3, face[k][y]);
+                mul(n, face[k][y], wide[k][y], face[k][y]);
             }
             for (int y = 0; y < ny; y++) { System.arraycopy(e[y], 0, rhs[y], 0, n); Arrays.fill(diag[y], 1 / G1); }
             for (int k = 0; k < 3; k++) {
