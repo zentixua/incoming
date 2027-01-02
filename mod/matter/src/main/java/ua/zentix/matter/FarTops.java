@@ -1,5 +1,6 @@
 package ua.zentix.matter;
 
+import it.unimi.dsi.fastutil.HashCommon;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.world.level.ChunkPos;
@@ -21,8 +22,34 @@ final class FarTops {
     /** A turn lasts so long at least, ns: more than a missile flies, or the land asked for ahead of it were gone at its flash. */
     static final long LATELY = 120_000_000_000L;
 
+    /**
+     * Columns in many small stores. One store of a great burst's land is an array of 4 MB, and doubling it moved all of it in one frame; an array that large also makes the collector begin a whole cycle.
+     */
+    static final class Land {
+        /** So that the land of a great burst ({@link #TURN}) makes stores of 64 KB. */
+        static final int STORES = 64;
+        final Long2ObjectOpenHashMap<?>[] stores = new Long2ObjectOpenHashMap<?>[STORES];
+        private int size;
+
+        @SuppressWarnings("unchecked")
+        private Long2ObjectOpenHashMap<int[]> store(long chunk, boolean make) {
+            // the stores' own places come from the low bits of the same mix
+            int i = (int) (HashCommon.mix(chunk) >>> 58);
+            if (stores[i] == null && make) stores[i] = new Long2ObjectOpenHashMap<int[]>();
+            return (Long2ObjectOpenHashMap<int[]>) stores[i];
+        }
+
+        @Nullable int[] get(long chunk) { var of = store(chunk, false); return of == null ? null : of.get(chunk); }
+
+        void put(long chunk, int[] tops) { if (store(chunk, true).put(chunk, tops) == null) size++; }
+
+        void remove(long chunk) { var of = store(chunk, false); if (of != null && of.remove(chunk) != null) size--; }
+
+        int size() { return size; }
+    }
+
     /** Asked for in this turn, and in the one before; what is asked for again is in both. */
-    private Long2ObjectOpenHashMap<int[]> tops = new Long2ObjectOpenHashMap<>(), before = new Long2ObjectOpenHashMap<>();
+    private Land tops = new Land(), before = new Land();
     /** When this turn began, ns. */
     private long turned;
     private final LongArrayList lent = new LongArrayList(), dated = new LongArrayList();
@@ -54,7 +81,7 @@ final class FarTops {
     private void remove(long chunk) { tops.remove(chunk); before.remove(chunk); }
 
     /** Never {@code clear}: the store keeps its largest size and wipes all of it, 24 ms in one frame of a landing. */
-    void drop() { if (size() > 0) { tops = new Long2ObjectOpenHashMap<>(); before = new Long2ObjectOpenHashMap<>(); } lent.clear(); dated.clear(); stale = false; drops++; }
+    void drop() { if (size() > 0) { tops = new Land(); before = new Land(); } lent.clear(); dated.clear(); stale = false; drops++; }
 
     private int drops;
     /** How often land was let go, all or what nobody asked for: who has asked ahead asks once more, or a second burst on an old place found nothing ready. */
@@ -70,8 +97,8 @@ final class FarTops {
 
     /** Once a frame. */
     void frame(long now) {
-        if (tops.isEmpty()) turned = now;
-        else if (tops.size() >= TURN && now - turned > LATELY) { before = tops; tops = new Long2ObjectOpenHashMap<>(); turned = now; drops++; }
+        if (tops.size() == 0) turned = now;
+        else if (tops.size() >= TURN && now - turned > LATELY) { before = tops; tops = new Land(); turned = now; drops++; }
         if (!stale || now - since <= LENT) return;
         stale = false; back(lent);
     }
