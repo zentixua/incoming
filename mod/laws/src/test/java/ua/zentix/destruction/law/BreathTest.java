@@ -58,18 +58,19 @@ class BreathTest {
     /** The hollow goes on as the worked air would: the same cave, worked three times as long. */
     @Test
     void theHollowGoesOnAsTheAir() {
-        double was = Stream.EVEN, pace = Stream.PACE;
+        double was = Stream.EVEN, pace = Stream.PACE, large = Stream.LARGE;
         try {
-            Breathed hollow = breathed("hollow from .2 s", BreathTest::hill, new Stream.Charge(23, 1, 0, 100, 0), List.of());
+            Breathed hollow = breathed("hollow", BreathTest::hill, new Stream.Charge(23, 1, 0, 100, 0), List.of());
             Stream.EVEN = 3.5;
-            Stream.PACE = 1e9;
+            Stream.PACE = Stream.LARGE = 1e9;
             Breathed air = breathed("air to 2 s", BreathTest::hill, new Stream.Charge(23, 1, 0, 100, 0), List.of());
-            double a = hollow.sum(.2, 1.6), c = air.sum(.2, 1.6);
-            System.out.printf(Locale.ROOT, "BREATH out from .2 to 1.6 s: hollow %.0f kg, air %.0f%n", a, c);
+            double a = hollow.sum(0, 1.6), c = air.sum(0, 1.6);
+            System.out.printf(Locale.ROOT, "BREATH out till 1.6 s: hollow %.0f kg, air %.0f%n", a, c);
             assertEquals(1, a / c, .25);
         } finally {
             Stream.EVEN = was;
             Stream.PACE = pace;
+            Stream.LARGE = large;
         }
     }
 

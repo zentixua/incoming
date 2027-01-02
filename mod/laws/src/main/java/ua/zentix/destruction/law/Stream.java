@@ -52,10 +52,12 @@ public final class Stream {
         void tick(int tick, List<ua.zentix.laws.seam.Struck.Out> through);
     }
 
-    /** s after the last charge at which a place counts as come to one pressure and goes on as a hollow, and what it is at least: then all has burnt. */
+    /** s after the last charge at which a place counts as come to one pressure and goes on as a hollow. */
     static double EVEN = .6;
-    /** Blocks of a box worked as long as that: of more the hollow begins sooner, or what is shown comes late. 19,000 took .08 s of a 2.6 GHz core for each .05 s. */
+    /** Blocks of a box worked as long as that: of more the hollow begins sooner, or what is heard comes late. 19,000 took .14 s of a 2.6 GHz core for the first .05 s and .08 for each after it. */
     static double PACE = 4_000;
+    /** Of more blocks than this, and nothing of its walls goes, it is a hollow from the first: how much goes out is the same within a fifth ({@code BreathTest}). */
+    static double LARGE = 8_000;
 
     private Stream() {}
 
@@ -86,7 +88,7 @@ public final class Stream {
         Breath breath = shows == null ? null : new Breath(read, air, b, shows::tick);
         if (breath != null && breath.none()) breath = null;
         if (breath == null && !near) return null;
-        double even = breath == null ? 0 : todo.getLast().at + Blown.BURNS + (EVEN - Blown.BURNS) * Math.min(1, PACE / air.all);
+        double even = breath == null || air.all > LARGE && doors.isEmpty() ? 0 : todo.getLast().at + Blown.BURNS + (EVEN - Blown.BURNS) * Math.min(1, PACE / air.all);
         int n = who.size(), steps = 0, door = 0, went = 0;
         int[] at = new int[n];
         double[] seconds = new double[1024], heat = new double[n], press = new double[n], quick = new double[n], hot = new double[n], top = new double[n];
@@ -115,9 +117,10 @@ public final class Stream {
             now += h;
             if (breath != null) {
                 breath.on(now, h);
-                if (now >= even) {
-                    breath.rest();
+                if (now >= even && went == todo.size()) {
+                    breath.rest(kg * Blown.AFTER * Math.max(0, 1 - (now - since) / Blown.BURNS));
                     breath = null;
+                    if (!near) break;
                 }
             }
             if (steps == seconds.length) {

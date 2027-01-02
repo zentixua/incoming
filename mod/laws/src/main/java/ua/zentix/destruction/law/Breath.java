@@ -116,9 +116,10 @@ final class Breath {
         final List<Hole> holes = new ArrayList<>();
     }
 
-    /** From here on without the worked air: each place by what is in it now. */
-    void rest() {
+    /** From here on without the worked air: each place by what is in it now. {@code joules}: what its gas has still to burn, in some hundredths of a second: at once. */
+    void rest(double joules) {
         List<Hollow> all = hollows();
+        for (Hollow h : all) h.heat += joules * h.smoke / Math.max(air.gave, 1e-9);
         // the tick that is under way is told whole
         double first = (tick + 1) * TICK - now;
         for (boolean goes = true; goes && now < LAST; first = TICK) {
