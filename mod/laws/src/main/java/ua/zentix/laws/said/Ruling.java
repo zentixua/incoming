@@ -43,6 +43,8 @@ final class Ruling implements Deed {
             for (double v : new double[]{r.at().x(), r.at().y(), r.at().z(), r.radius(), r.over()}) o.writeDouble(v);
             o.writeShort(r.times().size());
             for (var e : r.times().entrySet()) { o.writeUTF(e.getKey()); o.writeDouble(e.getValue()); }
+            if (!r.plus().isEmpty()) o.writeShort(r.plus().size());
+            for (var e : r.plus().entrySet()) { o.writeUTF(e.getKey()); for (double v : e.getValue()) o.writeDouble(v); }
         } catch (IOException e) { throw new UncheckedIOException(e); }
         return b.toByteArray();
     }
@@ -58,7 +60,9 @@ final class Ruling implements Deed {
             double r = i.readDouble(), over = i.readDouble();
             Map<String, Double> times = new TreeMap<>();
             for (int n = i.readShort(); n > 0; n--) times.put(i.readUTF(), i.readDouble());
-            return new Ruling(of, id, new Values.R(p, r, c, times, Map.of(), false, over), since);
+            Map<String, double[]> plus = new TreeMap<>();
+            for (int n = i.available() > 0 ? i.readShort() : 0; n > 0; n--) plus.put(i.readUTF(), new double[]{i.readDouble(), i.readDouble(), i.readDouble()});
+            return new Ruling(of, id, new Values.R(p, r, c, times, plus, false, over), since);
         } catch (IOException e) { throw new UncheckedIOException(e); }
     }
 }

@@ -25,12 +25,12 @@ final class Moved {
     }
 
     static Collection<int[]> lost(Town t, List<int[]> at, int[] take, int[] charge, double kg, double g, double fine) {
-        if (g > 0) throw new UnsupportedOperationException("no shakes through the seam yet");
         Seen s = Seen.of(t, at);
         int n = s.b.size();
         List<Struck.Came> came = new ArrayList<>();
         if (take != null) IntStream.range(0, n).filter(i -> Twenty.in(take, s.back(i))).forEach(i -> came.add(new Struck.Taken(0, i)));
         if (charge != null) came.add(new Struck.Burst(0, charge[0] - s.ox, charge[1] - s.oy, charge[2] - s.oz, kg * 4.6e6, 0, kg, Doors.tnt(kg), null));
+        if (g > 0) came.add(new Struck.Shake(0, g, 0, 2, 5));
         Struck.Work w = BY.struck().begin(s.b, new boolean[n], came);
         w.on(100);
         return w.gone().stream().map(q -> s.back(q.block())).toList();

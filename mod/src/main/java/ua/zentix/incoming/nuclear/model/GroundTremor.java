@@ -10,7 +10,7 @@ package ua.zentix.incoming.nuclear.model;
  * Strength and its fall with distance are those measured at a real surface burst, Jangle Sugar (1.2 kt, 1 m over Nevada alluvium): peak ground speed 37.7,
  * 24.5 and 12.6 mm/s and first displacement .319, .225 and .136 mm at 299, 457 and 711 m (Ford et al. 2019, LLNL-TR-787576, table 5), scaled by the cube
  * root of the yield; lines through the three. Past 670 m/kt^(1/3) they are drawn on (est.; 1 Mt at 11 km is 1100). Beside them Sauer's outrunning law
- * (Brode, RAND P-1951, table 3: v = 4·10⁵/(S·C_L·r²) ft/s, +60 −40 %) gives up to three times as much. {@link GroundShock} is the law of charges
+ * (Brode, RAND P-1951, table 3: v = 4·10⁵/(S·C_L·r²) ft/s, +60 −40 %) gives up to three times as much. {@link ua.zentix.destruction.law.GroundShock} is the law of charges
  * of up to tonnes at tens of metres; kilotons at kilometres lie far outside it.
  *
  * @param firstAt  the straight push comes, s after the burst

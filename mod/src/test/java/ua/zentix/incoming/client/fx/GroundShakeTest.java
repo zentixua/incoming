@@ -1,7 +1,7 @@
 package ua.zentix.incoming.client.fx;
 
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.nuclear.model.GroundShock;
+import ua.zentix.destruction.law.GroundShock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
