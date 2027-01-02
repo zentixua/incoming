@@ -780,10 +780,15 @@ public final class MatterEngine {
     private int open(float x, float y, float z) { return open(x, y, z, givers.far(x, y, z, 0, 0) ? 2 : 0); }
     private int open(float x, float y, float z, int way) { return levelFor(x, y, z, 1, grain(x, y, z, 1), widest(x, y, z, 0, 0, 1, way), Float.MAX_VALUE, tight(way)); }
 
+    /** The finest cell that {@link #thin} may ask for, as a share of the one the eye asks for at its distance. 0: none, as it was (a trial: {@code -Dmatter.shown=}). */
+    private static final float SHOWN = Float.parseFloat(System.getProperty("matter.shown", "0"));
+
     private int levelFor(float x, float y, float z, float slack, float grain, float widest, float held, float tight) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
         int l = finest();
         while (l < grid.deep - 1 && (MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d || MatterGrid.ACROSS[l + 1] <= grain)) l++;
+        // what a cloud needs for its form it needs as far as the form is seen: told in metres alone, its finest cells held three hundred bricks from any distance, and all else in view grew coarser for them
+        widest = Math.max(widest, SHOWN * law.angle / slack * d);
         while (l > finest() && MatterGrid.ACROSS[l] > widest) l--;
         while (l > 0 && MatterGrid.ACROSS[l] > held) l--;       // walls hold in an unseen past too, whose cells are wider
         return l;
