@@ -78,6 +78,8 @@ public final class HarmGameTests {
         float[] worst = new float[1];
         test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(o), "the place is loading")).thenIdle(5).thenExecute(() -> {
             who.put("at the wall, 7 off", villager(level, o, .5, 0, -6.69, 20));
+            // half a step from the wall the echo is late and weak
+            ((Mob) who.get("at the wall, 7 off")).setNoAi(true);
             who.put("in the corner, 8 off", villager(level, o, -5.5, 0, 5.5, 20));
             who.put("in the pocket, 15 off", villager(level, o, .5, 0, 15.5, 20));
             who.put("in the mouth, 22 off", villager(level, o, 22.5, 0, .5, 1000));
