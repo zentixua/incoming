@@ -112,8 +112,8 @@ public final class Facts {
     private static @Nullable Material slight(VoxelShape shape, SoundType sound, double volume) {
         boolean x = spans(shape, Direction.Axis.X), y = spans(shape, Direction.Axis.Y), z = spans(shape, Direction.Axis.Z);
         // upright from edge to edge: a window, a shutter; cloth hangs
-        if (y && (x || z)) return sound == SoundType.WOOL ? Material.TRIFLE : Material.DOOR;
-        if (x && z) return volume < .08 ? Material.TRIFLE : null;
+        if (y && x != z) return sound == SoundType.WOOL ? Material.TRIFLE : Material.DOOR;
+        if (x && z && !y) return volume < .08 ? Material.TRIFLE : null;
         // from one side to the other, or in the middle of its place where others of its kind reach it: a shaft, a pipe, a post; else it only stands there
         boolean hangs = Direction.stream().allMatch(d -> d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? shape.max(d.getAxis()) < .99 : shape.min(d.getAxis()) > .01);
         return x || y || z || hangs ? Material.FENCE : Material.TRIFLE;
@@ -135,7 +135,7 @@ public final class Facts {
         if (s.is(BlockTags.LEAVES)) return Material.LEAVES;
         if (b instanceof BushBlock || b instanceof VineBlock || b instanceof GrowingPlantBlock || b instanceof SugarCaneBlock || b instanceof BambooStalkBlock) return Material.PLANT;
         if (b instanceof DoorBlock || b instanceof TrapDoorBlock) return Material.DOOR;
-        if (s.is(Tags.Blocks.GLASS_BLOCKS) || s.is(Tags.Blocks.GLASS_PANES) || s.instrument() == NoteBlockInstrument.HAT && (sound == SoundType.GLASS && !b.hasDynamicShape() || !s.canOcclude())) return Material.GLASS;
+        if (s.is(Tags.Blocks.GLASS_BLOCKS) || s.is(Tags.Blocks.GLASS_PANES) || sound == SoundType.GLASS && !b.hasDynamicShape() && s.instrument() == NoteBlockInstrument.HAT) return Material.GLASS;
         // ice sounds as glass does, and one slides on it
         if (sound == SoundType.GLASS && b.getFriction() > .9f) return Material.ROCK;
         if (s.is(BlockTags.FENCES) || s.is(BlockTags.FENCE_GATES) || b instanceof IronBarsBlock || b instanceof LadderBlock || b instanceof ChainBlock) return Material.FENCE;
@@ -146,6 +146,8 @@ public final class Facts {
             Material m = slight(shape, sound, volume);
             if (m != null) return m;
         }
+        // rings as glass does on a note block and is seen through: a jar
+        if (s.instrument() == NoteBlockInstrument.HAT && !s.canOcclude()) return Material.GLASS;
         boolean wood = sound == SoundType.WOOD || sound == SoundType.CHERRY_WOOD || sound == SoundType.BAMBOO_WOOD || sound == SoundType.NETHER_WOOD
                 || sound == SoundType.STEM || s.instrument() == NoteBlockInstrument.BASS;
         if (s.is(BlockTags.LOGS)) return Material.LOG;

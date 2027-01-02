@@ -134,6 +134,12 @@ public final class WorldLaws {
         return l != null && l.goes();
     }
 
+    /** For whoever looks why it does not end: what the engine is at, and what it waits for. */
+    public static String doing(ServerLevel level) {
+        LevelLaws l = of(level);
+        return l == null ? "off" : l.engine.doing();
+    }
+
     /** What is due in all worlds, within the one budget of a tick. */
     private static final class Lane implements WorkBudget.Lane {
         /** One server runs in a game at a time; what it holds are measurements, not the world's state. */
