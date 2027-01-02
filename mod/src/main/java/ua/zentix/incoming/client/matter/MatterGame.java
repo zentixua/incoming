@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.matter;
 
 import ua.zentix.base.api.SiteAir;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.matter.Matter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -54,6 +55,10 @@ import java.util.Map;
  * only we know of it: its fireball's light, the detonation's clock. Render thread.
  */
 public final class MatterGame {
+    static {
+        LeftWorld.session(MatterGame::reset);
+    }
+
     private MatterGame() {}
 
     private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();

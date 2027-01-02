@@ -452,7 +452,7 @@ test {
     maxHeapSize = '1g'
     // What the tests read as files, not from the class path: Gradle takes a result from its cache when none of the inputs has changed, so a test that opens
     // another file needs it here
-    inputs.files(fileTree('.') { include 'src/main/**', 'src/test/resources/**', '*/src/**' }, fileTree('../docs/guide') { include '**/*.md' }, '../tools/build_sounds.py', '../tools/bake_fx/pack.py')
+    inputs.files(fileTree('.') { include 'src/main/**', 'src/test/resources/**', '*/src/**' }, fileTree('../docs/guide') { include '**/*.md' }, '../tools/build_sounds.py', '../tools/bake_fx/pack.py', '../tools/media/PhaseProbe.java')
             .withPropertyName('sources').withPathSensitivity(PathSensitivity.RELATIVE)
 }
 

@@ -107,13 +107,23 @@ final class TacticalMap {
             MapSymbols.square(g, p[0], p[1], 2, Ui.YELLOW);
         }
         MapSymbols.arrow(g, own[0], own[1], mc.player.getViewYRot(pt), Ui.WHITE);
-        Ui.label(g, Component.translatable("incoming.map.you"), own[0], own[1] + 7, Ui.WHITE);
         MapSymbols.cross(g, t[0], t[1]);
         Component away = Ui.distance(craft.distanceTo(f.target())), who = f.targetLabel();
-        Ui.label(g, who == null ? away : Component.translatable("incoming.map.named_distance", who, away), t[0], t[1] + 13, Ui.WHITE);
+        Component there = who == null ? away : Component.translatable("incoming.map.named_distance", who, away), you = Component.translatable("incoming.map.you");
+        Ui.label(g, there, t[0], t[1] + 13, Ui.WHITE);
+        Ui.label(g, you, own[0], beside(own, mc.font.width(you), t[0], t[1] + 13, mc.font.width(there)), Ui.WHITE);
         MapSymbols.arrow(g, c[0], c[1], (float) Math.toDegrees(Math.atan2(-v.x, v.z)), Ui.YELLOW);
 
         int range = videoRange(f);
         if (Math.hypot(craft.x - me.x, craft.z - me.z) > range) Ui.label(g, Component.translatable("incoming.camera.picture_within", Ui.distance(range)), w / 2, h - 30, Ui.DIM);
     }
+
+    /** Height of "you", {@code width} wide, at the player's mark: under it, or over it where the words at the target (from {@code y} down) would lie on it. */
+    static int beside(int[] own, int width, int x, int y, int other) {
+        int under = own[1] + 7;
+        return Math.abs(own[0] - x) < (width + other) / 2 + 3 && Math.abs(under - y) < LINE ? Math.max(2, own[1] - 17) : under;
+    }
+
+    /** A line of outlined words, interface units. */
+    private static final int LINE = 11;
 }

@@ -12,8 +12,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.event.level.ChunkEvent;
-import net.neoforged.neoforge.event.level.LevelEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.RuinsAhead;
 import ua.zentix.incoming.client.SectionMarks;
 import ua.zentix.incoming.net.S2C;
@@ -36,6 +36,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * the marks are immutable.
  */
 public final class FlashMarksClient {
+    static {
+        LeftWorld.session(FlashMarksClient::reset);
+        LeftWorld.level(FlashMarksClient::reset);
+    }
+
     /** Clock tolerance: the client receives the time once per second, and its clock jumps back when the server catches up. */
     private static final int CLOCK_SLACK = 20;
 
@@ -289,10 +294,6 @@ public final class FlashMarksClient {
     }
 
     /** Client world changed (dimension, logout). */
-    public static void onLevelUnload(LevelEvent.Unload e) {
-        if (e.getLevel().isClientSide()) reset();
-    }
-
     public static void reset() {
         CHUNKS.clear();
         SHOWN.clear();

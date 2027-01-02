@@ -6,9 +6,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.event.level.LevelEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.ClientWeaponSpec;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.ui.Countdown;
 import ua.zentix.incoming.client.far.FarFlightView;
 import ua.zentix.incoming.client.flight.FlightTrack;
@@ -36,6 +36,12 @@ import java.util.UUID;
  * interpolation, no prediction). Projectile number (No. 3) is constant throughout flight.
  */
 public final class ClientFlights {
+    static {
+        LeftWorld.session(ClientFlights::reset);
+        // a world's entities leave with it without an event of their own, and would retain all of it
+        LeftWorld.level(() -> ClientFlights.VISIBLE.clear());
+    }
+
     /** Track points retained per projectile (packet every 5 ticks: ~2 minutes of flight). */
     private static final int TRAIL = 480;
     private static final List<Tracked> FLIGHTS = new ArrayList<>();
@@ -220,14 +226,6 @@ public final class ClientFlights {
     public static void onLeave(EntityLeaveLevelEvent e) {
         // A projectile returning to the world is a new entity with the same UUID: remove only the one that left.
         if (e.getLevel().isClientSide() && e.getEntity() instanceof StrikeProjectile p) VISIBLE.remove(p.getUUID(), p);
-    }
-
-    /**
-     * Client world leaves (dimension change): its entities leave with it without individual {@link EntityLeaveLevelEvent}s.
-     * Forget projectiles of this world, otherwise they would retain the entire old world in memory.
-     */
-    public static void onLevelUnload(LevelEvent.Unload e) {
-        if (e.getLevel() instanceof ClientLevel level) VISIBLE.values().removeIf(p -> p.level() == level);
     }
 
     public static void reset() {

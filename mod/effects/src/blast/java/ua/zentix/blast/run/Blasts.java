@@ -50,6 +50,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.registries.datamaps.DataMapsUpdatedEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Became;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
@@ -241,6 +242,8 @@ public final class Blasts {
     public void register(IEventBus bus) {
         bus.addListener(this::tick);
         WorkBudget.lane(Base.id("blast"), ORDER, SHARE, new Turn());
+        Became.listen((level, at, was, is) -> Sight.changes++);
+        Became.listenWritten((level, chunk) -> Sight.changes++);
         // after the mods, which may ask for their last charges, before destruction
         bus.addListener(EventPriority.LOW, (ServerStoppingEvent e) -> finish());
         if (Bursts.on) Aboard.listen(bus);

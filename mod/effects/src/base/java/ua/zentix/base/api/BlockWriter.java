@@ -32,6 +32,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.inside.Claims;
 import ua.zentix.base.inside.Grains;
 import ua.zentix.base.inside.Shots;
+import ua.zentix.base.inside.Spills;
 
 /**
  * The only way a part changes the world. It asks claim protection as an explosion of the event's cause, never touches a chunk that is not ready, and
@@ -398,10 +399,10 @@ public final class BlockWriter {
         return done;
     }
 
-    /** Lets the neighbours of changed places react as the game does: sand over them falls, water flows, a torch drops, wire goes dark. Sand that hung in the air before hangs on. */
+    /** Lets the neighbours of changed places react as the game does: sand over them falls, water flows, a torch drops, wire goes dark. Sand that hung in the air before hangs on. What drops is put together as of an explosion. */
     public void wake(List<BlockPos> changed) {
         List<BlockPos> touched = new ArrayList<>();
-        Grains.during(level, () -> react(changed, touched));
+        Spills.together(level, () -> Grains.during(level, () -> react(changed, touched)));
         tell(level, touched);
     }
 

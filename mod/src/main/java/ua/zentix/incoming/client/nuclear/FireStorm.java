@@ -70,8 +70,8 @@ public final class FireStorm {
     static final double BLOW_TICKS = 20;
     /** Smoke emission into columns — cell strength raised to this power: strong sources produce columns, weak ones low haze. */
     static final double COLUMN_POWER = 1.4;
-    /** Numbers per map cell, as the texture of the passes takes them: flame, smoke, two unused. */
-    public static final int CHANNELS = 4;
+    /** Numbers per map cell: flame, smoke. The passes take the flame alone. */
+    public static final int CHANNELS = 2;
     /** Refill map every this many ticks while fire is catching anywhere, and every this many afterward. */
     static final int FILL_FAST = 4, FILL_SLOW = 20;
 

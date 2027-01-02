@@ -59,7 +59,20 @@ public final class WeaponView {
 
     /** The model in the rectangle, centred. {@code small}: the simplified parts, for a slot. */
     public static void draw(GuiGraphics g, WeaponType weapon, int x, int y, int w, int h, boolean small) {
-        (small ? SMALL : LARGE).get(weapon).draw(g, x, y, w, h);
+        (small ? SMALL : LARGE).get(weapon).draw(g, x, y, w, h, small);
+    }
+
+    /** How bright the darkest paint stands in a slot, of 255: twice the slot's dark, so that a charcoal body of a dozen pixels shows its outline. */
+    static final float SEEN = 105;
+
+    /**
+     * The panel's lamp for a body of this colour: presentation, charcoal paint disappears on the dark panel, so the darker the paint the stronger its lamp;
+     * on the large picture, where the eye has the shape anyway, only so far that black stays black.
+     */
+    static float lamp(int color, boolean small) {
+        float paint = 0.2126f * (color >> 16 & 255) + 0.7152f * (color >> 8 & 255) + 0.0722f * (color & 255);
+        float lamp = Math.max(1.1f, SEEN / paint);
+        return small ? lamp : Math.min(1.7f, lamp);
     }
 
     private static final class View {
@@ -119,7 +132,7 @@ public final class WeaponView {
             return uploaded;
         }
 
-        void draw(GuiGraphics g, int x, int y, int w, int h) {
+        void draw(GuiGraphics g, int x, int y, int w, int h, boolean small) {
             float[] b = box.get();
             float s = Math.min(w / (b[2] - b[0]), h / (b[3] - b[1]));
             g.flush();
@@ -130,8 +143,7 @@ public final class WeaponView {
             pose.mulPose(new Matrix4f().scaling(s, -s, s * 0.2f));
             pose.translate(-(b[0] + b[2]) / 2, -(b[1] + b[3]) / 2, 0);
             RenderSystem.setShaderLights(KEY, FILL);
-            // presentation: charcoal paint disappears on the dark panel, so the panel's lamp is stronger for it
-            float lamp = weapon == WeaponType.DRONE || weapon == WeaponType.SHAHED_238 || weapon == WeaponType.BUNKER ? 1.7f : 1.1f;
+            float lamp = lamp(ClientWeaponSpec.of(weapon).airframe(false).far().color(), small);
             RenderSystem.setShaderColor(lamp, lamp, lamp, 1);
             Matrix4f view = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.last().pose());
             // as GuiGraphics.flush sets it round what it sends

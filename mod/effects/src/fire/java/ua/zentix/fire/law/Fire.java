@@ -30,6 +30,9 @@ public final class Fire {
         /** {@link Cell#looks} is another now, or the cell is new. */
         default void changed(Cell cell) {}
 
+        /** Marked too faintly to be seen, and never told of: kept as it lies, until its chunk goes. */
+        default void faint(Cell cell) {}
+
         /** No longer a cell of this fire. */
         default void forgotten(Cell cell) {}
 
@@ -875,6 +878,7 @@ public final class Fire {
         if (in == 0 && c.warmth == 0 && c.faced < clock && c.rests()) {
             c.active = false;
             if (unharmed) take(c.x, c.y, c.z);
+            else if (!c.heard) told.faint(c);
             return;
         }
         if (rain && place.rains(c.x, c.y, c.z) && !covered(known, c.x, c.y, c.z)) c.wet = Math.min(1, c.wet + dt * .05);
