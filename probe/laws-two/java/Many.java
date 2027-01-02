@@ -21,7 +21,7 @@ final class Many {
     /** One charge: its block, kg, when it goes off, s, and the listed blocks it has cut by touch or flown through: they are gone at that moment, before its front. */
     public record Charge(int x, int y, int z, double kg, double at, List<At> cut) { public Charge(int x, int y, int z, double kg, double at) { this(x, y, z, kg, at, List.of()); } }
     private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-    static final double HEAT = Blown.HEAT, CALM = Double.parseDouble(System.getProperty("calm", "" + Blown.CALM)), LOW = Blown.LOW, BURNS = .08, LONG = 4;
+    static final double HEAT = Blown.HEAT, CALM = Double.parseDouble(System.getProperty("calm", "" + Blown.CALM)), LOW = Blown.LOW, BURNS = Blown.BURNS, LONG = 4;
     /** From rest a quarter of a metre down: by the same quarter a wall is out of its hole. */
     static final double DROPS = Math.sqrt(2 * .25 / 9.81);
     /** What burns on after the burst, J/kg; the trial against the gas equations has none. */
@@ -30,6 +30,8 @@ final class Many {
     final double far;
     /** For the trial: bare ground that another charge joins is worked again from its beginning. */
     static boolean ANEW;
+    /** For the trial: the gas is worked wherever it is near, though every wall holds many times what the fronts bring. */
+    static boolean WORKS = Boolean.getBoolean("works");
     /** For the trial: the box is that of all charges from the first on. */
     static boolean BIG;
     /** A change of the law offered apart, for it moves the single charge too: a wall that what holds it has stopped begins anew under the next push. */
@@ -69,6 +71,8 @@ final class Many {
     /** N s and Pa since all was last at rest; once it is over, of the greatest push each face has had. */
     final double[] had, most, pace;
     private final double[] asked, borne, under, struck, hits, gap, back, got, kept, kept2;
+    /** What all fronts since the last rest bring to a face, Pa and N s. */
+    private final double[] peaks, blows;
     /** How much of its bending each block has used up by pushes that are over. */
     private final double[] hurt;
     /** For {@link #FORGETS}: what a face bears for ever, Pa, 0 if not asked yet; the motion it has now, N s; all it has had for the building's question. */
@@ -140,7 +144,7 @@ final class Many {
         }
         tops = around != null ? around : new Tops(List.of(s));
         int f = 6 * n;
-        had = new double[f]; most = new double[f]; asked = new double[f]; borne = new double[f]; under = new double[f]; struck = new double[f]; hits = new double[f]; kept = new double[f]; kept2 = new double[f]; hurt = new double[n]; holds = new double[f]; moves = new double[f]; had2 = new double[f]; most2b = new double[f]; flew = new int[n]; then = new boolean[n]; press = new double[f]; back = new double[f]; got = new double[f]; pace = new double[n]; gap = new double[n];
+        had = new double[f]; most = new double[f]; asked = new double[f]; borne = new double[f]; under = new double[f]; struck = new double[f]; hits = new double[f]; kept = new double[f]; kept2 = new double[f]; peaks = new double[f]; blows = new double[f]; hurt = new double[n]; holds = new double[f]; moves = new double[f]; had2 = new double[f]; most2b = new double[f]; flew = new int[n]; then = new boolean[n]; press = new double[f]; back = new double[f]; got = new double[f]; pace = new double[n]; gap = new double[n];
         node = new int[f]; list = new int[f]; went = new int[n]; on = new int[f]; brought = new double[f]; push = new int[f]; raw = new double[f]; nowKg = new double[f]; allKg = new double[f]; top = new double[f]; most2 = new double[f]; many = new int[f]; touch = new int[f]; seenAt = new boolean[f]; capKg = new double[f]; fresh = new double[f]; capOf = new int[f]; Arrays.fill(push, 1);
         land = world;
         rested = FORGETS ? without(then) : world;
@@ -377,6 +381,8 @@ final class Many {
         resting = false;
         for (Charge c : l) if (c.kg > 0) front(c);
         List<Charge> g = l.stream().filter(this::near).toList();
+        // once worked it is worked for all that come to it
+        if (!g.isEmpty() && box == null && !WORKS && shrugs(g)) g = List.of();
         if (!g.isEmpty()) {
             joins(g);
             Air.Fuel f = air.fuel();
@@ -417,6 +423,41 @@ final class Many {
             @Override public boolean loosened(int x, int y, int z) { return world.loosened(x, y, z); }
             @Override public boolean gone(int x, int y, int z) { int i = s.at(x, y, z); return i >= 0 && is[i] || world.gone(x, y, z); }
         };
+    }
+
+    /**
+     * Whether the gas of these need not be worked ({@link Blown#holds}): every wall holds {@link Blown#SURE} times what all fronts since the last rest bring to it together, and as many times more as the charge that is shut in most is shut in; and none of them
+     * is shut in by this building for more than half.
+     */
+    private boolean shrugs(List<Charge> l) {
+        double free = 1;
+        for (Charge c : l) { double[] r = room(c); if (r[1] > .5) return false; free = Math.min(free, r[0]); }
+        double times = Math.min(1e4, Blown.SURE / free);
+        for (int o = 0; o < peaks.length; o++) if (peaks[o] > 0 && !out[o / 6] && Break.breaks(Break.press(rested, s.x[o / 6], s.y[o / 6], s.z[o / 6], times * peaks[o], times * blows[o], o % 6 ^ 1))) return false;
+        return true;
+    }
+    /** {@link Blown#room}. */
+    private static final double ROOM = 6;
+    private double[] room(Charge c) {
+        int far = (int) Math.ceil(ROOM * Math.cbrt(c.kg)), floor = lift(c);
+        double has = 0, open = 0, own = 0;
+        for (int a = -4; a <= 4; a++) for (int b = -4; b <= 4; b++) for (int d = -4; d <= 4; d++) {
+            if (Math.max(Math.abs(a), Math.max(Math.abs(b), Math.abs(d))) < 4) continue;
+            double l = Math.sqrt(a * a + b * b + d * d);
+            int free = 0, bare = 0, by = -1;
+            for (boolean on = true; bare < far; ) {
+                int x = (int) Math.rint((bare + 1) * a / l), y = c.y + (int) Math.rint((bare + 1) * b / l), z = (int) Math.rint((bare + 1) * d / l);
+                if (y < floor) break;
+                bare++;
+                if (on && solid(c.x + x, y, c.z + z)) { on = false; by = s.at(c.x + x, y, c.z + z); }
+                if (on) free = bare;
+            }
+            double of = 1 / (l * l * l);
+            has += of * free * free * free;
+            open += of * bare * bare * bare;
+            if (by >= 0 && !s.ground[by]) own += of * (bare * bare * bare - free * free * free);
+        }
+        return new double[]{has / open, own / open};
     }
 
     /** What a charge has gone before its front: the blocks it cut, and the block it is set into, if its gas shut in there breaks it: from then on it stands in the room the block has left. */
@@ -484,6 +525,7 @@ final class Many {
             face[m] = 6 * i + k;
             v[0][m] = Math.rint(Break.onFace(p, cos));
             v[1][m] = Math.E * whole(im / p, 1e6);
+            peaks[6 * i + k] += v[0][m]; blows[6 * i + k] += v[0][m] * v[1][m] / Math.E;
             v[2][m] = whole(way.to(r), 1e6);
             v[3][m] = sh; v[4][m] = la; v[5][m] = cos; v[6][m] = r;
             f.last = Math.max(f.last, now + v[2][m] + v[1][m]);
@@ -800,6 +842,7 @@ final class Many {
         double[] bent = hurt.clone();
         for (int i = 0; i < n; i++) if (!out[i]) for (int k = 0; k < 6; k++) { int o = 6 * i + k; if (node[o] != -2 && most[o] >= 300 && had[o] > 0) bent[i] = Math.max(bent[i], Break.strain(Break.press(rested, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1))); }
         System.arraycopy(bent, 0, hurt, 0, n);
+        Arrays.fill(peaks, 0); Arrays.fill(blows, 0);
         Arrays.fill(holds, 0); Arrays.fill(moves, 0); Arrays.fill(had2, 0); Arrays.fill(most2b, 0);
         Arrays.fill(had, 0); Arrays.fill(most, 0); Arrays.fill(asked, 0); Arrays.fill(borne, 0); Arrays.fill(under, 0); Arrays.fill(struck, 0); Arrays.fill(hits, 0); flights.clear(); Arrays.fill(press, 0);
         Arrays.fill(brought, 0); Arrays.fill(back, 0); Arrays.fill(on, 0); Arrays.fill(seenAt, false); touched = 0;

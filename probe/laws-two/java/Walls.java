@@ -137,7 +137,7 @@ final class Walls {
 
     public static void main(String[] a) throws Exception {
         double dx = Double.parseDouble(a[0]);
-        Many.AFTER = 0;
+        Many.AFTER = 0; Many.WORKS = true;
         List<Scene> l = all();
         int[] of = a.length > 1 ? Arrays.stream(a, 1, a.length).mapToInt(Integer::parseInt).toArray() : IntStream.range(0, l.size()).toArray();
         file = java.nio.file.Path.of(System.getProperty("ref"));
