@@ -302,68 +302,29 @@ public final class FarLods {
 
     /**
      * The wave has been at a loaded chunk, and its ruins are not written yet: at the edge of a player's view they may wait minutes for neighbours nobody loads. As it stands it would put its
-     * houses up again in a far picture, so it goes as its plan leaves it. Without a plan it goes when there is one ({@link #planless}), or by the world once it is written.
+     * houses up again in a far picture, so it goes as its plan leaves it, and with no plan yet not at all: it comes once it is written.
      *
      * @return false: it is to go as it stands
      */
     private static boolean unwritten(ServerLevel level, LevelChunk loaded, java.util.UUID player) {
         ChunkPos pos = loaded.getPos();
-        long chunk = pos.toLong();
-        Waits w = Waits.of(level, pos);
-        if (!w.struck) return false;
-        if (w.plan == null) {
-            // the ruins of an earlier burst in it are better than nothing
-            boolean ruined = loaded.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) > 0;
-            FarLods f = get(level);
-            Planless had = f.planless.get(chunk);
-            if (had == null) {
-                boolean again = NuclearWorld.get(level).prep().askedAgain(level, chunk, NuclearWorld.get(level).scars());
-                Incoming.LOG.info("TEMPDIAG planless {} again {} full {} state {}", pos, again, level.getChunkSource().getChunkNow(pos.x, pos.z) != null, NuclearWorld.get(level).scars().diagState(chunk, level.getGameTime()));
-                f.planless.put(chunk, had = new Planless(new java.util.HashSet<>(), level.getGameTime()));
-            }
-            had.players.add(player);
-            return !ruined;
+        NuclearWorld nuclear = NuclearWorld.get(level);
+        boolean struck = false;
+        RuinPlan most = null;
+        for (Detonation d : nuclear.scars().unwritten(pos, level.getGameTime())) {
+            // as every far copy by the stored word of a claim: the write asks, and takes the ruins back if it is refused
+            if (NuclearClaims.get(level).denied(d.id(), pos.toLong())) continue;
+            RuinContext ctx = nuclear.ruinsIfKept(d.id());
+            RuinPlan plan = ctx == null ? null : nuclear.scars().planned(ctx, d, pos.toLong());
+            if (plan == RuinPlan.EMPTY) continue;
+            struck = true;
+            if (plan != null && (most == null || most.lowered() < plan.lowered())) most = plan;
         }
-        AheadChunks.Copy copy = AheadChunks.Copy.of(level, loaded, w.plan, PowerGrid.get(level).dark(pos.x, pos.z, ua.zentix.incoming.grid.Blackouts.now(level)));
-        if (copy != null) ua.zentix.incoming.compat.VoxyLods.sendTo(level, pos, copy::ruined, w.plan.lowered(), player);
+        // the ruins of an earlier burst in it are better than nothing
+        if (most == null) return struck && loaded.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) == 0;
+        AheadChunks.Copy copy = AheadChunks.Copy.of(level, loaded, most, PowerGrid.get(level).dark(pos.x, pos.z, ua.zentix.incoming.grid.Blackouts.now(level)));
+        if (copy != null) ua.zentix.incoming.compat.VoxyLods.sendTo(level, pos, copy::ruined, most.lowered(), player);
         return true;
-    }
-
-    /** Whether the wave has brought a chunk ruins that are still to be written there, and the heaviest of them that is planned. */
-    private record Waits(boolean struck, @Nullable RuinPlan plan) {
-        static Waits of(ServerLevel level, ChunkPos pos) {
-            NuclearWorld nuclear = NuclearWorld.get(level);
-            boolean struck = false;
-            RuinPlan most = null;
-            for (Detonation d : nuclear.scars().unwritten(pos, level.getGameTime())) {
-                // as every far copy by the stored word of a claim: the write asks, and takes the ruins back if it is refused
-                if (NuclearClaims.get(level).denied(d.id(), pos.toLong())) continue;
-                RuinContext ctx = nuclear.ruinsIfKept(d.id());
-                RuinPlan plan = ctx == null ? null : nuclear.scars().planned(ctx, d, pos.toLong());
-                if (plan == RuinPlan.EMPTY) continue;
-                struck = true;
-                if (plan != null && (most == null || most.lowered() < plan.lowered())) most = plan;
-            }
-            return new Waits(struck, most);
-        }
-    }
-
-    /** Chunks of the world whose unwritten ruins nobody has planned yet, for the single players who are to have them: the longest waiting first. */
-    private final it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap<Planless> planless = new it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap<>();
-    private record Planless(java.util.Set<java.util.UUID> players, long since) {}
-    /** Of them looked at in a tick. */
-    private static final int PLANLESS_A_TICK = 8;
-
-    private void planless(ServerLevel level, long now) {
-        for (int n = Math.min(PLANLESS_A_TICK, planless.size()); n > 0; n--) {
-            long chunk = planless.firstLongKey();
-            Planless p = planless.removeFirst();
-            Waits w = Waits.of(level, new ChunkPos(chunk));
-            // planned or written meanwhile, or it has left the world: asked anew it goes as it is now
-            if (!w.struck || w.plan != null || !inWorld(level, chunk)) Incoming.LOG.info("TEMPDIAG planless {} over after {}: struck {} plan {}", new ChunkPos(chunk), now - p.since, w.struck, w.plan != null);
-            if (!w.struck || w.plan != null || !inWorld(level, chunk)) for (java.util.UUID player : p.players) refresh(level, chunk, player);
-            else if (now - p.since < PLAN_WAIT) planless.put(chunk, p);
-        }
     }
 
     /** Chunks waiting to be read for single players. */
@@ -529,7 +490,6 @@ public final class FarLods {
             order.empty();
         }
         if (level.getGameTime() % 100 == 0) offerLeft(level);
-        planless(level, level.getGameTime());
         // Voxy-only requests removed without read (loaded, plan timeout) discarded
         if (!refreshFor.isEmpty() && level.getGameTime() % 20 == 0) refreshFor.keySet().removeIf(c -> !queued.containsKey(c) && !reading.contains(c));
         if (queued.isEmpty() && reading.isEmpty() && scanning == 0 && !zone.busy() && !ringsFeeding()) return;
@@ -979,7 +939,6 @@ public final class FarLods {
         queued.clear();
         again.clear();
         refreshFor.clear();
-        planless.clear();
         disk.long2ByteEntrySet().removeIf(e -> e.getByteValue() != SCANNING);
         zone.clear(level);
     }

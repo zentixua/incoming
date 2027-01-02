@@ -224,9 +224,9 @@ public final class NuclearPrep {
             left.add(chunk);
         }
 
-        /** A landed burst's chunk is planned from the disk once more, as it is there now; one fully in the world is planned there, but not one at a view's edge, which the world only holds. */
+        /** A landed burst's chunk is planned from the disk once more, as it is there now. */
         boolean again(ServerLevel level, long chunk) {
-            if (draining || heapStop || zoneRadius < 0 || level.getChunkSource().getChunkNow(ChunkPos.getX(chunk), ChunkPos.getZ(chunk)) != null || distance(chunk) > zoneRadius) return false;
+            if (draining || heapStop || zoneRadius < 0 || FarLods.inWorld(level, chunk) || distance(chunk) > zoneRadius) return false;
             ruins.planLost(chunk);
             ruins.forget(chunk);
             left.add(chunk);
