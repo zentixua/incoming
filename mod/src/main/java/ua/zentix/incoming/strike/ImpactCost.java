@@ -110,7 +110,7 @@ public final class ImpactCost {
         endSeriesTick(level, now, queue.isEmpty());
         long wait = queue.oldestWaitTicks(level);
         if (wait > LONG_WAIT_TICKS && now - lastWaitLog >= LOG_PERIOD) {
-            Incoming.LOG.info("Impacts ({}): {} jobs queued, oldest waiting {} ticks", level.dimension().location(), queue.size(), wait);
+            Incoming.LOG.debug("Impacts ({}): {} jobs queued, oldest waiting {} ticks", level.dimension().location(), queue.size(), wait);
             lastWaitLog = now;
         }
         if (total > SLOW_NANOS) {
@@ -120,7 +120,7 @@ public final class ImpactCost {
                     if (parts.length() > 0) parts.append(", ");
                     parts.append(k.label).append(' ').append(nanos[k.ordinal()] / 1_000_000).append(" ms (").append(counts[k.ordinal()]).append(')');
                 }
-                Incoming.LOG.warn("Impacts ({}): {} ms in a tick — {}; queued {}; such ticks since the last line: {}",
+                Incoming.LOG.debug("Impacts ({}): {} ms in a tick — {}; queued {}; such ticks since the last line: {}",
                         level.dimension().location(), total / 1_000_000, parts, queue.size(), slowSinceLog);
                 lastLog = now;
                 slowSinceLog = 0;

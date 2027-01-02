@@ -20,7 +20,7 @@ final class DiagSteps {
                 int i = 0;
                 for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) {
                     try {
-                        a.writeGroundDiag(base + "_" + i++);
+                        ua.zentix.incoming.client.nuclear.GroundDump.write(a, base + "_" + i++);
                     } catch (java.io.IOException e) {
                         Incoming.LOG.warn("SCENARIO diag ground: not written", e);
                     }

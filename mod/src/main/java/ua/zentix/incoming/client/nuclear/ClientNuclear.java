@@ -65,11 +65,6 @@ public final class ClientNuclear {
         /** Terrain under pall ({@link PallGround}): end of its ray where no world lies behind. */
         final PallGround ground;
 
-        /** Diagnostics: this detonation's terrain map ({@link PallGround#writeDiag}). */
-        public void writeGroundDiag(String prefix) throws java.io.IOException {
-            ground.writeDiag(prefix);
-        }
-
         /** Own client ticks since packet arrival (since replay seek afterward). */
         private long age;
         /** Detonation age shown on this client ({@link AgeClock}). */

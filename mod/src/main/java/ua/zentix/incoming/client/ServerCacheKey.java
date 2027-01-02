@@ -7,8 +7,6 @@ import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -37,7 +35,7 @@ public record ServerCacheKey(String key, List<String> legacyKeys) {
         int port = parsed.getPort();
         boolean ipv6 = host.contains(":");
         // Brackets separate the entire IPv6 host from the port; reversible encoding keeps ':' distinct from '_' and zone '%'.
-        String keyHost = ipv6 ? "[" + URLEncoder.encode(host, StandardCharsets.UTF_8) + "]" : safe(host);
+        String keyHost = ipv6 ? "[" + encoded(host) + "]" : safe(host);
         String key = keyHost + (port == DEFAULT_PORT ? "" : "_" + port);
         String oldHost = ipv6 ? "[" + host + "]" : host;
         String explicit = safe(oldHost + ":" + port);
@@ -72,6 +70,11 @@ public record ServerCacheKey(String key, List<String> legacyKeys) {
             // First login: cache root does not yet exist. Do not hide other read errors by creating a new folder.
         }
         return canonical;
+    }
+
+    /** Each unsafe character of an address (the game has made it ASCII) as {@code %} and two hexadecimal digits. */
+    private static String encoded(String host) {
+        return UNSAFE.matcher(host).replaceAll(c -> String.format(Locale.ROOT, "%%%02X", (int) c.group().charAt(0)));
     }
 
     private static String safe(String value) {
