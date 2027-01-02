@@ -6,7 +6,7 @@ llvmpipe, no game or GPU:
 
     uv run tools/dust_wall_knot_sweep_probe.py [--gap-only]
 
---gap-only: the split at a clear gap alone (main's march, DustWallDiag.split false), for comparison.
+--gap-only: the split at a clear gap alone (main's march), for comparison.
 
 dust_wall_split_probe.py checks one reader (700 blocks) in one haze/wall pair. Here the haze density, the wall's density and
 the depth of its face vary, with readers at several depths in front of and inside the wall, and two orders: thin haze in

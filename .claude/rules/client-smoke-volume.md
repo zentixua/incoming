@@ -107,9 +107,6 @@ pitfalls: `client-glsl.md`.
   differences of sums, so both composite front to back as one medium; composite and layer mix then find the near
   volume cleared. The composite's surface split (`heroBoxesTo`) walks clusters too, from each bin's first volume begun there, bounded by
   `GRID_SPLIT_READS`.
-- Bench splits from the client environment, set by the bench mod (`tools/stand` `DiagSwitches`, the shipped mod reads no
-  environment): `INCOMING_DIAG_NEAR` (> 0: all-ray reference), `INCOMING_DIAG_RAYS`
-  (65536: no carve), `INCOMING_DIAG_RUNG` (−2: follow the GPU budget as in play).
 
 ## Light
 - Open-sky laws, not the pall's: sky light as on open-sky blocks (`PallPass.Frame.heroSky`; the pall's sky drew blue by

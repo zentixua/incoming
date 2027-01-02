@@ -5,6 +5,12 @@ Incoming, a mod for Minecraft 1.21.1 (NeoForge), GPL-3.0-only. Source: https://g
 The version and the commit it was built from are in META-INF/MANIFEST.MF; README.md there tells how to build the same file.
 Nothing is obfuscated or encrypted, and there is no native code. All weapons, targets and damage exist only in the game world.
 
+How it is made
+  ZentixUA is the author and game designer of Incoming: the idea, the physics concept, the direction of the architecture,
+  and the choice of how everything looks and sounds. ZentixUA also playtests every major version and decides what goes into
+  it. The mod is developed with the use of AI: code and texts are written with Claude Code and Codex under the author's
+  direction. Screenshots and clips are taken in the game.
+
 Jars inside (META-INF/jarjar, NeoForge's Jar-in-Jar)
   sable-companion  MIT, https://github.com/ryanhcode/sable-companion, unchanged: the open interface of the mod Sable
 

@@ -14,7 +14,7 @@ rays' end) took the wall's opacity in front of it: 0.36 of transmission against 
   - the gap ray and the no-gap ray differ there by under 0.1, and the transmission moves by under 0.1 as the haze's end
     slides across the wall's face (main's split: 0.52); tools/dust_wall_knot_sweep_probe.py sweeps the profiles,
     tools/dust_wall_knot_bias_probe.py holds the knot at the bend;
-  - control: the split at a clear gap alone (DwProbe below −5, DustWallDiag.split false) shows the defect (over 0.4).
+  - control: the split at a clear gap alone (DwProbe below −5) shows the defect (over 0.4).
 """
 import sys
 from pathlib import Path

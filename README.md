@@ -108,7 +108,7 @@ Incoming opens no network connection of its own: no telemetry, update check or d
 
 ## How it is made
 
-Designed, directed and play-tested by ZentixUA. Most of the code, including the scripts that make the textures and models, and the text of this page were written with AI tools (Claude Code, Codex). Apart from the lettering on the banner and the project icon, the pictures are screenshots and recordings of the running game. The mod itself contains no AI and uses no AI service.
+**ZentixUA is the author and game designer of Incoming**: the idea, the physics concept, the direction of the architecture, and the choice of how everything looks and sounds. ZentixUA also playtests every major version and decides what goes into it. The mod is developed with the use of AI: code and texts are written with Claude Code and Codex under the author's direction. Screenshots and clips are taken in the game.
 
 ## Links
 
