@@ -124,16 +124,27 @@ final class CityCount {
     }
 
     /** {@code dense}: share of the chunks with a house; {@code eye}: blocks from the burst. The city stands before the camera, which looks north and down a little, and falls again and again, half a second a frame. */
-    static synchronized void run(double dense, double eye) {
+    static void start(double dense, double eye) {
+        int mine = ++turn;
+        Thread.ofPlatform().start(() -> run(dense, eye, mine));
+    }
+
+    /** The city asked for last, and one more when it is taken away: one still being cut then is for no one. Render thread. */
+    private static int turn;
+
+    private static synchronized void run(double dense, double eye, int mine) {
         var mc = Minecraft.getInstance();
         Vec3 at = mc.gameRenderer.getMainCamera().getPosition(), burst = new Vec3(Math.floor(at.x), Math.floor(at.y) - UP, Math.floor(at.z - eye));
         Detonation d = new Detonation(Integer.MAX_VALUE - 7, burst, burst.y, 15, true, 0, 0, 0, 20000, 42, .03f, false, 1, 0, false);
         List<One> all = city(dense, eye);
-        mc.submit(() -> {
-            off();
-            WaveFalls.lab = new Sweep(BlockPos.containing(burst));
-            WaveFalls.lab.burst(WaveFalls.law(d));
+        Sweep own = mc.submit(() -> {
+            if (turn != mine) return null;
+            free();
+            Sweep s = new Sweep(BlockPos.containing(burst));
+            s.burst(WaveFalls.law(d));
+            return WaveFalls.lab = s;
         }).join();
+        if (own == null) return;
         double[] todo = new double[Distances.CLASSES], look = new double[Distances.CLASSES], grain = new double[Distances.CLASSES];
         int[] seen = new int[Distances.CLASSES], sharp = new int[Distances.CLASSES], none = new int[Distances.CLASSES];
         for (One o : all) todo[Distances.of(o.away)] += o.high;
@@ -159,17 +170,17 @@ final class CityCount {
             grain[c] += g.grain();
             if (!g.flat()) sharp[c]++;
             Cut piece = cut;
-            mc.execute(() -> WaveFalls.lab.add(piece));
+            mc.execute(() -> { if (turn == mine) own.add(piece); });
         }
         StringBuilder b = new StringBuilder();
         for (int c = 0; c < seen.length; c++) if (seen[c] > 0) b.append(String.format(Locale.ROOT, "%n%5.0f blocks: %d chunks, without pieces %d, sharp %d, look %.1f, grain %.1f", Distances.middle(c), seen[c], none[c], sharp[c], look[c] / Math.max(1, seen[c] - none[c]), grain[c] / Math.max(1, seen[c] - none[c])));
         mc.submit(() -> {
-            Incoming.LOG.info("CITY of {} chunks: {}; {}{}", all.size(), WaveFalls.lab, Sweep.SHARE, b);
+            if (turn != mine) return;
+            Incoming.LOG.info("CITY of {} chunks: {}; {}{}", all.size(), own, Sweep.SHARE, b);
             double[] now = {-STEP};
             int[] most = new int[6];
             WaveFalls.labClock = () -> {
-                Sweep s = WaveFalls.lab;
-                int[] is = {s.drawn(), s.moved, s.looked};
+                int[] is = {own.drawn(), own.moved, own.looked};
                 if (now[0] >= 0) for (int i = 0; i < 3; i++) if (is[i] > most[i]) {
                     most[i] = is[i];
                     most[i + 3] = (int) (now[0] * 10);
@@ -189,6 +200,11 @@ final class CityCount {
     private static final double STEP = .5, ENDS = 14;
 
     static void off() {
+        turn++;
+        free();
+    }
+
+    private static void free() {
         WaveFalls.labClock = null;
         if (WaveFalls.lab != null) WaveFalls.lab.free();
         WaveFalls.lab = null;

@@ -18,7 +18,7 @@ each spread by a Gaussian to all sides (`far/SmokeTubes`, `FxQuads.tube`, `inclu
 - **Its square** (`SmokeTubes.square`) covers all that is seen of the piece (`RIM`) at the near side of the smoke; with the eye at or in it, the part of the screen
   that sees any (`inside`). A square too small cuts straight edges into smoke (`SmokeTubesTest.aSquareHoldsAllThatIsSeen`).
 - **Light and colour are the engine's picture law** (`march.csh`: phases, sky, ground, air, shown curve), at four places along the ray that hold equal shares
-  of the matter; `TubePass.light` copies the engine's numbers. A change of that law is made here too, or the joint with the engine's smoke shows.
+  of the matter; `TubePass.light` copies the engine's numbers, the white of a shader pack's picture too (`WorldLight.packWhite`, `TubeWhite`). A change of that law is made here too, or the joint with the engine's smoke shows.
 - **Fire's light** is taken at each pixel, at the place its smoke is seen (`balls`, `fx_balls.glsl`): one value for a whole piece lit pieces by the flame alone,
   as orange clots in a Grad's raid. A trail over 16-48 m wide has a side lit by it and a shaded one (`tubeLit`); its shade comes off the light already held to the ball's own (`ballAt`). A great burst's light
   (radius over 40-100 m) is the engine's law in linear light (`tubeBalls` `burst`: `light.csh` `beyond`, `BALLLIT`; `march.csh` `WITHIN`, the folds squared), for a launch's column is the engine's below and a tube above: a change of one is made in the other.

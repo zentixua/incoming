@@ -52,7 +52,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   through it (time from the interceptor's rail exit (trail, rail-exit cloud, motor; `track on`
   follows it); starts at gameTime 6000 (same air for branch comparisons, time of day unchanged); `clear` removes it.
 - `launch` / `flight <weapon> [from]`: a real launch (`/incoming salvo … from`; a final `own` launches on the player's
-  behalf: own projectiles, screen list and markers), time from first projectile motion or nearest approach to the point
+  behalf: own projectiles, screen list and markers), time from the last moment at rest or nearest approach to the point
   (Shahed flyby from 400 blocks ~45 s: launcher/catapult). `flight` crosses the point on a straight route: launch
   `from` blocks south (default 600, 50–5000), target the same distance north; Shahed/missile/Lancet use the point as a
   `via` waypoint (`SandboxCommand.order`), others loop behind the shooter, pass 200–350 blocks off and the sandbox
@@ -79,7 +79,8 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   at most 4096 blocks; `later off` disarms and restores what it replaced.
 - `film <name> <fps> <from s> <to s>`: the next effect as `fx/out/<name>/clip.mp4`, each frame at its exact second (`FrameClock`): client and server go frame by
   frame, sky clouds start the same. `walk <m/s> [from s] [until s] [aside]`: the camera goes straight ahead, or to its right; `bob walk` with it: the view sways as a player's does,
-  `bob <phase>`: held at a phase of the step (with `server tick freeze`: what of ours shifts with it), `bob off`. Start with `--exact`, or a compositor shrinks the window.
+  `bob <phase>`: held at a phase of the step (with `server tick freeze`: what of ours shifts with it), `bob off`. Start with `--exact`, or a compositor shrinks the window; a fifth word `asis` films at the size it has
+  (`tools/sandbox.sh clip`: that and a take of sound).
 - `rejoin seek|join <s>`: the effect as a replay seek or a player joining at that second sees it.
 - The hard smoke scenes in one run, each frame at the same second for every branch: `tools/matter_scenes/` (README).
 - `arrival [count] [flash]`: a client-only 30-second terminal sequence (1–128 heads), warning and authoritative

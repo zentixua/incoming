@@ -376,7 +376,7 @@ final class StreetPart implements SandboxPart {
                     case "shake" -> ua.zentix.destruction.client.sweep.Sweep.shake();
                     case "city" -> {
                         if (c.args().size() > 1 && c.args().get(1).equals("off")) CityCount.off();
-                        else Thread.ofPlatform().start(() -> CityCount.run(c.number(1, 1), c.number(2, 450)));
+                        else CityCount.start(c.number(1, 1), c.number(2, 450));
                     }
                     case "reload" -> WaveFalls.sweeps().forEach(s -> s.anew = true);
                     default -> WaveFalls.sweeps().forEach(s -> Incoming.LOG.info("STREET {}; drawn {}, one sees through {}; {}", s, s.drawn(), s.clear(), s.hidden()));

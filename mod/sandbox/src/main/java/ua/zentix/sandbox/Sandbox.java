@@ -264,7 +264,7 @@ public final class Sandbox {
         NeoForge.EVENT_BUS.addListener(this::onScreen);
         // a part takes every step on the CPU: the server waits for the client's ticks, which lockstep() counts by frames
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre e) -> {
-            if (!EXACT && !filming || !ready) { behind = clientTicks; return; }
+            if (!EXACT && !filming && !awaiting || !ready) { behind = clientTicks; return; }
             // leaving the world, or a client that broke, must not hold the server for ever: no frame takes two minutes
 // the ground comes through the server's thread in what is left of a tick: here that is this wait
             for (int i = 0; i < 12000 && !leaving && behind >= clientTicks; i++) {
@@ -341,6 +341,8 @@ public final class Sandbox {
     private volatile boolean leaving;
     /** A {@code film} runs: the client's clock goes frame by frame ({@link FrameClock}) and the server's with it; this render is one of its frames. */
     private static volatile boolean filming;
+    /** A {@code film} waits for its effect: a tick a frame from here on, or the frame in which it begins runs up to ten, and a rocket was out of the picture before the first was taken. */
+    private volatile boolean awaiting;
     private boolean filmFrame;
     /** Ticks to the next render of the film: set when this one is drawn, so its own time does not count. */
     private double filmNext;
@@ -377,7 +379,7 @@ public final class Sandbox {
 
     /** A frame of a part that takes every step moves the game by a tick at most, however long it took to draw. */
     private void lockstep(Minecraft mc) {
-        if (filming || parts.stream().noneMatch(SandboxPart::everyStep)) return;
+        if (filming || awaiting || parts.stream().noneMatch(SandboxPart::everyStep)) return;
         org.lwjgl.opengl.GL11.glFinish();
         try { LAST_MS.setLong(mc.getTimer(), FrameClock.held(LAST_MS.getLong(mc.getTimer()), net.minecraft.Util.getMillis(), (long) mc.level.tickRateManager().millisecondsPerTick())); }
         catch (IllegalAccessException e) { throw new IllegalStateException(e); }
@@ -1274,7 +1276,11 @@ public final class Sandbox {
 
     private void onFrame(RenderFrameEvent.Post e) {
         drawn(e);
-        if (!filming) return;
+        awaiting = ready && armed != null && armed.film != null;
+        if (awaiting) {
+            keepUp();
+            filmNext = 1;
+        } else if (!filming) return;
         org.lwjgl.opengl.GL11.glFinish();
         // the fraction is set anew at each frame: here it only has to give whole ticks, whatever up to a tick is lost between two frames
         FrameClock.setPartial(.02f);
@@ -1408,8 +1414,7 @@ public final class Sandbox {
     private boolean filmDue() {
         Capture cap = capture;
         if (cap == null || effectTick == NONE || cap.next >= cap.times.length) return false;
-        // a fast card outruns the server's 20 ticks/s: wait for it
-        for (int i = 0; i < 5000 && !leaving && clientTicks - behind > 1; i++) java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
+        keepUp();
         double partial = effectTick + cap.times[cap.next] * 20 - tick;
         if (partial > 1.0001) {
             filmNext = 1;
@@ -1419,6 +1424,11 @@ public final class Sandbox {
         // ticks to the next frame's: it lies in (tick, tick + 1]
         filmNext = cap.next + 1 < cap.times.length ? Math.clamp((long) Math.ceil(effectTick + cap.times[cap.next + 1] * 20 - 1e-6) - tick - 1, 0, 1) : 1;
         return true;
+    }
+
+    /** A fast card outruns the server's 20 ticks/s: waits for it. */
+    private void keepUp() {
+        for (int i = 0; i < 5000 && !leaving && clientTicks - behind > 1; i++) java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
     }
 
     /** A film that was cut short: the client's own clock again, ffmpeg ended. */
