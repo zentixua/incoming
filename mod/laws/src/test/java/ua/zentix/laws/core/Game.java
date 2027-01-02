@@ -131,7 +131,7 @@ final class Game implements Writer.Game {
         return l;
     }
     private void hear(Line l) { journal.hear(l); }
-    private void note(Line.Wrote w) { long at = w.key().at(); String k = w.key().tick() + " " + (At.x(at) - scene.dx) + " " + At.y(at) + " " + (At.z(at) - scene.dz) + " " + w.key().what() + (w.key().what() == Write.What.DROP || w.key().what() == Write.What.BITS ? " " + w.key().piece().tick() + " " + (At.x(w.key().piece().at()) - scene.dx) + " " + At.y(w.key().piece().at()) + " " + (At.z(w.key().piece().at()) - scene.dz) : ""), v = w.how() + " " + value(w.value()), was = history.put(k, v); if (was != null && !was.equals(v)) throw new IllegalStateException(k + " was " + was + " and is " + v); }
+    private void note(Line.Wrote w) { long at = w.key().at(); String k = w.key().tick() + " " + (At.x(at) - scene.dx) + " " + At.y(at) + " " + (At.z(at) - scene.dz) + " " + w.key().what() + (w.key().what() == Write.What.DROP || w.key().what() == Write.What.BITS && w.key().piece().at() != at ? " " + w.key().piece().tick() + " " + (At.x(w.key().piece().at()) - scene.dx) + " " + At.y(w.key().piece().at()) + " " + (At.z(w.key().piece().at()) - scene.dz) : ""), v = w.how() + " " + value(w.value()), was = history.put(k, v); if (was != null && !was.equals(v)) throw new IllegalStateException(k + " was " + was + " and is " + v); }
 
     void tick() {
         long t = engine.world() + 1;

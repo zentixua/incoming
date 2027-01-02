@@ -26,6 +26,13 @@ final class Fell {
         if (name.equals("flats")) {
             flats(s, 8, 8, 17, 13, 7);
             s.burst(5, 0, 8 + 2 + r.nextInt(13), 1 + 4 * r.nextInt(4), 8 + 1 + r.nextInt(6), 100 + r.nextInt(350));
+        } else if (name.equals("huts")) {
+            // two small houses side by side and six charges in three seconds, in them and between them
+            for (int x : new int[]{0, 13}) flats(s, x, 0, 9, 9, 2);
+            for (int k = 0; k < 6; k++) {
+                boolean between = r.nextInt(3) == 0;
+                s.burst(5 + 9 * k + r.nextInt(6), 0, between ? 9 + r.nextInt(4) : 13 * r.nextInt(2) + 1 + r.nextInt(7), 1 + 4 * r.nextInt(2), 1 + r.nextInt(7), 4 + r.nextInt(15));
+            }
         } else {
             // three houses of a street, a dozen charges within three seconds: at a front, on a roof, in a room
             int[][] houses = {{0, 0}, {20, 0}, {0, 18}};
