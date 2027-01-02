@@ -46,6 +46,12 @@ record BlastScene(BiConsumer<ServerLevel, BlockPos> builds, Vec3 tnt, Vec3 eye, 
         }, new Vec3(.5, 0, .5), new Vec3(-.85 * far, tower ? 12 : 3, -.53 * far), new Vec3(0, tower ? 28 : .25 * far, 0));
     }
 
+    /** A hundred TNT in heaps of four, five blocks apart: one is lit, and they light each other for some seconds. To look at from afar, {@code lab depot cam}. */
+    static final BlastScene DEPOT = new BlastScene((level, at) -> {
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int i = 0; i < 4; i++)
+            if (x != 0 || z != 0 || i > 0) level.setBlock(at.offset(5 * x + i % 2, 0, 5 * z + i / 2), Blocks.TNT.defaultBlockState(), 2);
+    }, new Vec3(.5, 0, .5), new Vec3(-90, 6, -60), new Vec3(0, 20, 0));
+
     /** A monument of concrete, 16 by 4 and 26 high, on a hill over houses, eight TNT at its foot: what stays in the air long after the fall. */
     static final BlastScene MONUMENT = new BlastScene((level, at) -> {
         for (int x = -44; x <= 44; x++) for (int z = -44; z <= 44; z++) {

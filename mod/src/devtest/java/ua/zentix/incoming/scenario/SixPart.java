@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -12,6 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.api.Detonation;
@@ -24,16 +26,23 @@ import ua.zentix.sandbox.SandboxPart;
 
 /**
  * Scenes of whole events, by which what players are shown is compared before and after a change ({@code tools/six_scenes.sh}): {@code six drone}, a Shahed-136 into a wall of flats;
- * {@code six grad}, twelve Grad rockets in six seconds on a street of houses; {@code six hall}, 8 kg in the middle of a hall. The other three are the lab's:
+ * {@code six grad}, twelve Grad rockets in six seconds on a street of houses; {@code six hall}, 8 kg in the middle of a hall. By the same flats every other weapon ({@code lancet}, {@code shahed-238}, {@code tomahawk}, {@code kh-101},
+ * {@code rocket}, {@code bunker}), by the same street a full Grad salvo ({@code grad-full}) and thirty Shahed-136 ({@code raid}): pairs of two ways ({@code tools/six_scenes.sh pairs}). The other three are the lab's:
  * {@code blast-cottage}, {@code cut}, {@code fire}. Time: from the first burst.
  */
 @SandboxPart.Here
 final class SixPart implements SandboxPart {
     private static final int STEP = 320, KEEP = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-    private static final int ROCKETS = 12, EVERY = 10;
+
+    /** So many of one weapon, one every so many ticks, over a street of houses. */
+    private record Volley(WeaponType weapon, int count, int every) {}
 
     /** Eye and what it looks at, from the site. */
-    private record Scene(Vec3 eye, Vec3 to, Consumer<Site> build, Consumer<Site> start) {}
+    private record Scene(Vec3 eye, Vec3 to, Consumer<Site> build, Consumer<Site> start, @Nullable Volley volley) {
+        Scene(Vec3 eye, Vec3 to, Consumer<Site> build, Consumer<Site> start) {
+            this(eye, to, build, start, null);
+        }
+    }
 
     private record Site(ServerLevel level, BlockPos at) {
         void set(int x, int y, int z, Block b) {
@@ -49,17 +58,38 @@ final class SixPart implements SandboxPart {
         }
     }
 
-    private static final Map<String, Scene> SCENES = Map.of(
-            "drone", new Scene(new Vec3(-26, 12, -30), new Vec3(10, 9, 4), s -> flats(s, 0, 0, 25, 13, 6), s -> s.strike(WeaponType.DRONE, s.to(10.5, 9.5, -.3), 1)),
-            "grad", new Scene(new Vec3(-34, 14, -26), new Vec3(8, 3, 8), s -> {
-                for (int x = -12; x <= 32; x += 15) for (int z : new int[]{-2, 15}) flats(s, x, z, 9, 9, 2);
-            }, s -> {}),
-            "hall", new Scene(new Vec3(-16, 9, -20), new Vec3(12, 4, 8), SixPart::hall,
-                    s -> Detonation.of(s.to(12.5, 1, 8.5), 8, Cause.of(Incoming.id("six"), null, null, WorldRules.ALL)).go(s.level)));
+    private static final Map<String, Scene> SCENES = scenes();
+
+    private static Map<String, Scene> scenes() {
+        Map<String, Scene> m = new TreeMap<>();
+        m.put("drone", flats(s -> s.strike(WeaponType.DRONE, s.to(10.5, 9.5, -.3), 1)));
+        m.put("lancet", flats(s -> s.strike(WeaponType.LOITER, s.to(10.5, 9.5, -.3), 1)));
+        m.put("shahed-238", flats(s -> s.strike(WeaponType.SHAHED_238, s.to(10.5, 9.5, -.3), 1)));
+        m.put("tomahawk", flats(s -> s.strike(WeaponType.MISSILE, s.to(10.5, 9.5, -.3), 1)));
+        m.put("kh-101", flats(s -> s.strike(WeaponType.KH_101, s.to(10.5, 9.5, -.3), 1)));
+        m.put("rocket", flats(s -> s.strike(WeaponType.ROCKET, s.to(10.5, 24.1, 4.5), 1)));
+        // the ground of the flat world is some sixty blocks thick
+        m.put("bunker", flats(s -> Warheads.bunker(s.level, s.to(12.5, -8, 6.5), s.to(12.5, 24, 6.5), null, null)));
+        m.put("grad", street(new Volley(WeaponType.ROCKET, 12, 10)));
+        m.put("grad-full", street(new Volley(WeaponType.ROCKET, 40, 10)));
+        m.put("raid", street(new Volley(WeaponType.DRONE, 30, 5)));
+        m.put("hall", new Scene(new Vec3(-16, 9, -20), new Vec3(12, 4, 8), SixPart::hall, s -> Detonation.of(s.to(12.5, 1, 8.5), 8, Cause.of(Incoming.id("six"), null, null, WorldRules.ALL)).go(s.level)));
+        return m;
+    }
+
+    private static Scene flats(Consumer<Site> start) {
+        return new Scene(new Vec3(-26, 12, -30), new Vec3(10, 9, 4), s -> flats(s, 0, 0, 25, 13, 6), start);
+    }
+
+    private static Scene street(Volley v) {
+        return new Scene(new Vec3(-34, 14, -26), new Vec3(8, 3, 8), s -> {
+            for (int x = -12; x <= 32; x += 15) for (int z : new int[]{-2, 15}) flats(s, x, z, 9, 9, 2);
+        }, s -> {}, v);
+    }
 
     /** Rockets still to come: tick of the server's count, and the order. */
     private final List<Runnable> rockets = new ArrayList<>();
-    private int next;
+    private int next, every;
 
     @Override
     public String name() {
@@ -89,15 +119,17 @@ final class SixPart implements SandboxPart {
         box.onSite(() -> box.onServer(server -> scene.build.accept(new Site(server.overworld(), at))), 40, Minecraft.getInstance().levelRenderer::hasRenderedAllSections, () -> {
             box.effect(server -> scene.start.accept(new Site(server.overworld(), at)));
             rockets.clear();
-            if (!name.equals("grad")) return;
-            for (int i = 0; i < ROCKETS; i++) {
+            Volley v = scene.volley;
+            if (v == null) return;
+            every = v.every;
+            for (int i = 0; i < v.count; i++) {
                 int n = i;
                 // over the street and the houses on both sides, by the golden ratio: even, and in no row
                 double x = -10 + 42 * (n * .618 % 1), z = -4 + 28 * (n * .414 % 1);
                 rockets.add(() -> box.onServer(server -> {
                     ServerLevel level = server.overworld();
                     int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(o.x + x), (int) Math.floor(o.z + z));
-                    Warheads.testDetonate(level, WeaponType.ROCKET, new Vec3(o.x + x, y + .1, o.z + z), null, n + 1);
+                    Warheads.testDetonate(level, v.weapon, new Vec3(o.x + x, y + .1, o.z + z), null, n + 1);
                 }));
             }
             next = 0;
@@ -107,7 +139,7 @@ final class SixPart implements SandboxPart {
     @Override
     public void tick(Sandbox box) {
         double age = box.age(0);
-        while (next < rockets.size() && age * 20 >= next * EVERY) rockets.get(next++).run();
+        while (next < rockets.size() && age * 20 >= next * every) rockets.get(next++).run();
     }
 
     @Override

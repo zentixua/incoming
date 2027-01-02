@@ -346,9 +346,18 @@ public final class BlockWriter {
      * another block stands than in the window the law decided by is left. The drops of one call are put together.
      */
     public List<BlockPos> brokenOn(UUID craft, BlockWindow decided, List<BlockPos> at) {
+        return brokenOn(craft, decided, at, true);
+    }
+
+    /** As {@link #brokenOn}, but they come whole into the hands of who asks: nothing drops of them, and nothing is heard. Not for what has something in it. */
+    public List<BlockPos> takenFrom(UUID craft, BlockWindow decided, List<BlockPos> at) {
+        return brokenOn(craft, decided, at, false);
+    }
+
+    private List<BlockPos> brokenOn(UUID craft, BlockWindow decided, List<BlockPos> at, boolean spills) {
         List<BlockPos> done = new ArrayList<>();
         List<Drop> drops = new ArrayList<>();
-        boolean falls = level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS);
+        boolean falls = spills && level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS);
         for (BlockPos p : on(craft, at)) {
             BlockState was = level.getBlockState(p);
             if (was.isAir() || !was.is(decided.at(p.getX(), p.getY(), p.getZ()).getBlock())) continue;
@@ -357,7 +366,7 @@ public final class BlockWriter {
             if (!level.setBlock(p, was.getFluidState().createLegacyBlock(), Block.UPDATE_ALL)) continue;
             for (ItemStack s : out) drop(drops, s, there(p));
             // the sound and bits of a few are enough for all of them
-            if (done.size() < HEARD) level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, p, Block.getId(was));
+            if (spills && done.size() < HEARD) level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, p, Block.getId(was));
             Shots.changedAround(level, p);
             Hung.changed(level, p);
             done.add(p);

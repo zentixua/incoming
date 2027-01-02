@@ -22,6 +22,7 @@ public final class PlainStruck implements Struck {
         TreeMap<Double, List<Integer>> takes = new TreeMap<>();
         for (Came c : came) switch (c) {
             case Taken t -> { press.computeIfAbsent(t.when(), k -> new ArrayList<>()); takes.computeIfAbsent(t.when(), k -> new ArrayList<>()).add(t.block()); }
+            case Becomes w -> { }
             case Hit h -> press.computeIfAbsent(h.when(), k -> new ArrayList<>()).add(new Solid.Press(h.block(), h.face(), h.peak(), h.push()));
             case Burst u -> {
                 double first = Double.MAX_VALUE;

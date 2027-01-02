@@ -72,9 +72,17 @@ public class Fireball {
      * (by Wien at 555 nm); beyond this the cooling ball is more smoke than fire, K.
      */
     public static final double GLOW_FULL_K = 1200;
+    /** Top of the cloud a charge ends in, m for the fourth root of a kilogram (Church 1969, {@link #HE_HEAT}). */
+    public static final double TOP = 92.6;
+
+    /** Radius of that cloud, m: {@link #ALPHA} of the height its middle stops at. */
+    public static double cloud(double kg) {
+        return ALPHA / (1 + ALPHA) * TOP * Math.pow(kg, .25);
+    }
+
     static {
         // point source in standard atmosphere: top (1 + α)·(8F/(α³N²))^¼ = 92.6·W^¼ gives F per kg TNT
-        double top = 92.6 / (1 + ALPHA);
+        double top = TOP / (1 + ALPHA);
         double f = Math.pow(top, 4) * ALPHA * ALPHA * ALPHA * N_STANDARD * N_STANDARD / 8;
         HE_HEAT = 4 * Math.PI / 3 * f * RHO * CP * T_AIR / G;
     }

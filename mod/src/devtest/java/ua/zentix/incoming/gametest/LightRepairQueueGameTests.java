@@ -222,6 +222,60 @@ public final class LightRepairQueueGameTests {
     }
 
     /**
+     * A neighbor whose light changed is saved by us while it is not yet a chunk of the world. Land being made beside it writes into its sections on another thread, and a save at that moment ended a
+     * server after an hour of play: it waits until nothing that generates holds the neighbor.
+     */
+    @GameTest(template = "range", batch = "light_neighbour_busy", timeoutTicks = 1600, skyAccess = true, manualOnly = true)
+    public static void neighbourInUseByGenerationIsSavedAfterwards(GameTestHelper h) {
+        StrikeGameTests.gameSpeed(h);
+        ServerLevel level = h.getLevel();
+        ChunkPos pad = new ChunkPos(h.absolutePos(BlockPos.ZERO)), pos = new ChunkPos(pad.x + 10240, pad.z + 8192), beside = new ChunkPos(pos.x + 1, pos.z);
+        var source = level.getChunkSource();
+        var lighting = BlockLighting.get(level);
+        List<CompletableFuture<?>> writes = new ArrayList<>();
+        for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) {
+            LevelChunk chunk = new LevelChunk(level, new ChunkPos(pos.x + x, pos.z + z));
+            chunk.setLightCorrect(true);
+            writes.add(RegionFiles.write(level, chunk.getPos(), ChunkSerializer.write(level, chunk)));
+        }
+        var written = CompletableFuture.allOf(writes.toArray(CompletableFuture<?>[]::new));
+        net.minecraft.server.level.ChunkHolder[] held = {null};
+        StrikeGameTests.afterTest(h, () -> {
+            if (held[0] != null) held[0].decreaseGenerationRefCount();
+            source.removeRegionTicket(VIEW, pos, 0, pos);
+        });
+        long[] saved = {0};
+        h.startSequence().thenWaitUntil(() -> h.assertTrue(written.isDone(), "fixture pending"))
+                .thenExecute(() -> source.addRegionTicket(VIEW, pos, 0, pos))
+                .thenWaitUntil(() -> h.assertTrue(source.getChunkNow(pos.x, pos.z) != null && lighting.idle(), "chunk loading"))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    var holder = source.chunkMap.getVisibleChunkIfPresent(beside.toLong());
+                    h.assertTrue(source.getChunkNow(beside.x, beside.z) == null && holder != null && holder.isReadyForSaving(), "the neighbour is a chunk of the world already: the check is of nothing");
+                    holder.increaseGenerationRefCount();
+                    held[0] = holder;
+                    BlockPos lamp = new BlockPos(pos.getMaxBlockX(), 100, pos.getMinBlockZ() + 8);
+                    level.setBlock(lamp, Blocks.GLOWSTONE.defaultBlockState(), 3);
+                    BlockLighting.changed(level, lamp);
+                }).thenIdle(60)
+                .thenExecute(() -> {
+                    h.assertTrue(level.getBrightness(LightLayer.BLOCK, new BlockPos(beside.getMinBlockX(), 100, beside.getMinBlockZ() + 8)) == 14, "the lamp does not shine into the neighbour");
+                    h.assertTrue(unsaved(held[0]), "the neighbour was saved while land beside it was being made: " + lighting.pending(level));
+                    saved[0] = lighting.measurements().savedNeighbours();
+                    held[0].decreaseGenerationRefCount();
+                    held[0] = null;
+                })
+                .thenWaitUntil(() -> h.assertTrue(lighting.idle(), "the work did not go on"))
+                .thenExecute(() -> h.assertTrue(lighting.measurements().savedNeighbours() > saved[0], "the neighbour's new light was not saved"))
+                .thenSucceed();
+    }
+
+    private static boolean unsaved(net.minecraft.server.level.ChunkHolder holder) {
+        return holder.getChunkIfPresentUnchecked(net.minecraft.world.level.chunk.status.ChunkStatus.INITIALIZE_LIGHT) instanceof net.minecraft.world.level.chunk.ImposterProtoChunk proxy
+                && proxy.getWrapped().isUnsaved();
+    }
+
+    /**
      * Legacy recovery feeds vanilla's light engine in slices: a scar chunk whose saved block light is a uniform ghost 15
      * through four sections (every cell a check) never has more than two slices of checks queued in one tick, and the
      * ghost still clears. The engine is one queue for all light, including the light tasks of chunks a moving player

@@ -117,4 +117,11 @@ class BlastMixTest {
         assertEquals(1, BlastSound.arrival(0, Shock.SOUND), 1e-9);
         assertEquals(10_000 / Shock.SOUND, BlastSound.arrival(1, 10_000), .05);
     }
+
+    /** Who comes to a place after the wave has passed it does not hear it; who stood there does, however late his client was. */
+    @Test
+    void whoComesLaterMissesTheWave() {
+        assertTrue(BlastMix.missed(160, 5000) && BlastMix.missed(100, Double.POSITIVE_INFINITY));
+        assertTrue(!BlastMix.missed(60, 3) && !BlastMix.missed(4, 5000) && !BlastMix.missed(-100, 5000));
+    }
 }

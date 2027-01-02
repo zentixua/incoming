@@ -28,8 +28,8 @@ final class Deeds implements AutoCloseable {
 
     /** @param spoken as the mod has it, and {@code said} what it was given with; null: it was not given in the language */
     private record Of(Cause cause, @Nullable ua.zentix.laws.v1.Cause spoken, byte @Nullable [] said) {
-        boolean waits() {
-            return said != null && Voice.waits(said);
+        boolean waits(long tick) {
+            return said != null && Voice.waits(said, tick);
         }
     }
 
@@ -97,7 +97,7 @@ final class Deeds implements AutoCloseable {
     /** Over for so long that nobody asks whose they were: what remembers them longest is the answer to "why", five minutes. The file is made anew at the next start. */
     synchronized void forget(Set<Long> still, long tick) {
         for (long n : still) over.remove(n);
-        of.entrySet().removeIf(e -> !still.contains(e.getKey()) && over.computeIfAbsent(e.getKey(), k -> tick) < tick - 12_000 && !e.getValue().waits());
+        of.entrySet().removeIf(e -> !still.contains(e.getKey()) && over.computeIfAbsent(e.getKey(), k -> tick) < tick - 12_000 && !e.getValue().waits(tick));
         over.keySet().retainAll(of.keySet());
     }
 
@@ -144,8 +144,8 @@ final class Deeds implements AutoCloseable {
     }
 
     /** At the start of a world: all others are over and nobody will ask for them. */
-    synchronized void keep(Set<Long> still) {
-        of.entrySet().removeIf(e -> !still.contains(e.getKey()) && !e.getValue().waits());
+    synchronized void keep(Set<Long> still, long tick) {
+        of.entrySet().removeIf(e -> !still.contains(e.getKey()) && !e.getValue().waits(tick));
         if (of.size() == lines) return;
         List<CompoundTag> left = new ArrayList<>();
         of.forEach((n, o) -> left.add(tag(n, o)));
@@ -158,6 +158,11 @@ final class Deeds implements AutoCloseable {
         tag.put("cause", Cause.CODEC.encodeStart(NbtOps.INSTANCE, o.cause).getOrThrow());
         if (o.said != null) tag.putByteArray("said", o.said);
         return tag;
+    }
+
+    /** For the measurement. */
+    synchronized int size() {
+        return of.size();
     }
 
     void sure() {

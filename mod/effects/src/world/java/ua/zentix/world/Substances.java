@@ -16,6 +16,7 @@ import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Material;
 import ua.zentix.destruction.law.Doors;
 import ua.zentix.laws.seam.Facts;
 
@@ -66,7 +67,13 @@ final class Substances implements AutoCloseable {
         Facts.Substance s = known.get(name);
         if (s != null) return s;
         Map<String, Double> has = now.getOrDefault(name, saved.get(name));
-        if (has == null) return null;
+        if (has == null) {
+            // what reading a block answers with: it can be named, and weighs
+            Material m = Material.named(name);
+            if (m == null || m.density() == 0) return null;
+            known.put(name, s = Doors.substance(name, Map.of("density", m.density())));
+            return s;
+        }
         // whoever asks may be about to put it there
         if (!has.equals(saved.get(name))) {
             CompoundTag tag = new CompoundTag(), numbers = new CompoundTag();
