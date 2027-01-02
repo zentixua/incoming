@@ -7,7 +7,7 @@ final class Open {
             double kg = Double.parseDouble(k);
             Blown.Bare.forget();
             long z = System.nanoTime();
-            Blown.Bare b = Blown.Bare.of(kg, 8, 1);
+            Blown.Bare b = Blown.Bare.of(kg, 8, 1).whole();
             double s = (System.nanoTime() - z) / 1e9;
             if (turn == 2) System.out.printf(Locale.ROOT, "%5.0f kg, 8 up: %.2f s, %s%n", kg, s, b.says());
         }
