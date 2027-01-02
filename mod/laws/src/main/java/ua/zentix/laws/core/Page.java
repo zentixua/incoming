@@ -95,13 +95,20 @@ final class Page {
     Page since(long moment, Laws laws) {
         int n = count(moment);
         if (n == 0) return this;
-        TreeMap<Integer, Integer> old = new TreeMap<>();
-        for (int k = 0; k < oldWhere.length; k++) old.put(oldWhere[k], oldWhat[k]);
-        for (int k = 0; k < n; k++) old.put(where[k], what[k]);
-        int[] a = new int[old.size()], b = new int[old.size()];
-        int k = 0;
-        for (var e : old.entrySet()) { a[k] = e.getKey(); b[k++] = e.getValue(); }
-        return new Page(base, seen, a, b, added(laws, n), Arrays.copyOfRange(when, n, when.length), Arrays.copyOfRange(where, n, when.length), Arrays.copyOfRange(what, n, when.length));
+        // the last of each place, laid into what is in order already
+        long[] l = placed(n);
+        int[] a = new int[oldWhere.length + n], b = new int[a.length];
+        int o = 0, m = 0;
+        for (int k = 0; k < n; k++) {
+            int in = (int) (l[k] >> 32);
+            if (k + 1 < n && (int) (l[k + 1] >> 32) == in) continue;
+            while (o < oldWhere.length && oldWhere[o] < in) { a[m] = oldWhere[o]; b[m++] = oldWhat[o++]; }
+            if (o < oldWhere.length && oldWhere[o] == in) o++;
+            a[m] = in;
+            b[m++] = what[(int) l[k]];
+        }
+        while (o < oldWhere.length) { a[m] = oldWhere[o]; b[m++] = oldWhat[o++]; }
+        return new Page(base, seen, Arrays.copyOf(a, m), Arrays.copyOf(b, m), added(laws, n), Arrays.copyOfRange(when, n, when.length), Arrays.copyOfRange(where, n, when.length), Arrays.copyOfRange(what, n, when.length));
     }
 
     /** Whether any change is still remembered with its moment. */
@@ -113,13 +120,15 @@ final class Page {
         if (n == 0) return past;
         long sum = past;
         View v = over(0);
-        Map<Integer, Integer> now = new HashMap<>();
-        for (int k = 0; k < n; k++) {
-            Integer was = now.put(where[k], what[k]);
-            if ((when[k] & 1) != 0) sum += laws.mg(what[k]) - laws.mg(was == null ? v.at(where[k]) : was);
+        long[] l = placed(n);
+        for (int q = 0; q < n; q++) {
+            int k = (int) l[q];
+            if ((when[k] & 1) != 0) sum += laws.mg(what[k]) - laws.mg(q > 0 && (int) (l[q - 1] >> 32) == where[k] ? what[(int) l[q - 1]] : v.at(where[k]));
         }
         return sum;
     }
+    /** The first so many changes by place, and those of one place by their time: place, then number. */
+    private long[] placed(int n) { long[] l = new long[n]; for (int k = 0; k < n; k++) l[k] = (long) where[k] << 32 | k; Arrays.sort(l); return l; }
 
     void write(DataOutput o) throws IOException {
         Ground.write(o, base);

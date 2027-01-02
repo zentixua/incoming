@@ -253,10 +253,22 @@ public final class Engine implements Land {
 
     // ---- workers ----
 
+    /** What keeps the tables small: no answer hangs on when it is done. */
+    private final Queue<Runnable> chores = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    /** Forgets when the changes of a chunk before that moment were: nobody can ask for that any more. */
+    private void folds(long chunk, long moment) {
+        Page p = pages.get(chunk), q = p == null ? null : p.since(moment, laws);
+        // whoever has changed it meanwhile leaves it to the next time
+        synchronized (this) { if (p != null && !pages.replace(chunk, p, q)) return; if (p == null ? !pages.containsKey(chunk) : !q.told()) told.remove(chunk); }
+    }
+
     /** Takes one step if there is one to take. False: nothing can be done now. */
     public boolean work() {
         Runnable part = parts.poll();
         if (part != null) { part.run(); return true; }
+        Runnable chore = chores.poll();
+        if (chore != null) { chore.run(); return true; }
         if (unfolds()) return true;
         Step s = next();
         if (s == null) return !late && ahead.work();
@@ -302,20 +314,32 @@ public final class Engine implements Land {
         notifyAll();
     }
 
-    private synchronized void done(Step s) {
+    /** What a step has changed in its land and what is due of it is put in order here, for that takes long where a street goes at once, and meanwhile the world's thread would wait. */
+    private void done(Step s) {
+        Map<Long, Map<Integer, Integer>> by = byChunk(s);
+        Map<Long, Page> was = new HashMap<>(), is = new HashMap<>();
+        by.forEach((c, m) -> { Page p = pages.get(c); was.put(c, p); is.put(c, p.with(Page.ours(s.tick), m, laws)); });
+        Map<Long, List<Write>> due = new HashMap<>();
+        for (Write w : s.writes) due.computeIfAbsent(At.chunk(w.at()), c -> new ArrayList<>()).add(w);
+        due.values().forEach(Collections::sort);
+        done(s, by, was, is, due.values());
+    }
+
+    private synchronized void done(Step s, Map<Long, Map<Integer, Integer>> by, Map<Long, Page> was, Map<Long, Page> is, Collection<List<Write>> writes) {
         long z = System.nanoTime();
         Map<Long, List<Mail>> t = mail.get(s.tick);
         t.keySet().removeAll(s.own);
         if (t.isEmpty()) mail.remove(s.tick);
         jobs.done(s);
-        byChunk(s).forEach((c, m) -> { told.add(c); pages.compute(c, (k, p) -> p.with(Page.ours(s.tick), m, laws)); });
+        // the game may have changed something there since
+        by.forEach((c, m) -> { told.add(c); pages.compute(c, (k, p) -> p == was.get(c) ? is.get(c) : p.with(Page.ours(s.tick), m, laws)); });
         for (Write w : s.writes) if (w.what() == Write.What.LAY) laid.merge(w.at(), new long[]{Page.ours(s.tick), w.code()}, Engine::then);
         for (Kept k : s.dropped) for (long c : k.chunks()) kept.computeIfPresent(c, (x, l) -> { List<Kept> n = new ArrayList<>(l); n.remove(k); return n.isEmpty() ? null : n; });
         for (Kept k : s.put) for (long c : k.chunks()) kept.merge(c, List.of(k), (a, b) -> { List<Kept> n = new ArrayList<>(a); n.addAll(b); return n; });
         for (Step.Sent m : s.sent) post(m.tick(), m.mail());
         for (Step.Moved m : s.moved) books.move(m.deed(), m.from(), m.to(), m.kind(), m.amount());
         for (Loose l : s.loosed) if (!landed.remove(l.piece())) aloft.put(l.piece(), l);
-        for (Write w : s.writes) {
+        for (List<Write> l : writes) if (found.containsKey(At.chunk(l.getFirst().at())) || !due.add(l)) for (Write w : l) {
             Due.Early e = due.add(w);
             if (e != null) wrote(w, e.how(), e.tick());
             else if (Due.spares(w, Long.MAX_VALUE) && foundSince(w)) { long then = found.get(At.chunk(w.at())).tick; due.spare(w, then); spared(w, then); }
@@ -359,7 +383,7 @@ public final class Engine implements Land {
         if (world % 20 == 0) forget(f);
         if (world % 200 == 0) notes.forget(world);
         found.values().removeIf(x -> x.tick < f);
-        if (world % 200 == 0) laid.values().removeIf(l -> { for (int k = 0; k < l.length; k += 2) if ((l[k] >> 1) + LOOSE >= f) return false; return true; });
+        if (world % 200 == 0) chores.add(() -> laid.values().removeIf(l -> { for (int k = 0; k < l.length; k += 2) if ((l[k] >> 1) + LOOSE >= f) return false; return true; }));
         // what is not looked through yet still needs them
         while (fresh.isEmpty() && !recent.isEmpty() && recent.peek().tick < f) recent.poll();
         turned.removeIf(c -> {
@@ -371,15 +395,15 @@ public final class Engine implements Land {
             if (k != null && !m.firstEntry().getValue()) { present.remove(c); return true; }
             return k != null;
         });
-        // makes what is remembered of a chunk anew, whole: a second's changes at once
-        if (world % 20 == 0) told.removeIf(c -> { Page p = pages.computeIfPresent(c, (k, q) -> q.since(Page.game(Math.min(f, due.oldest(k))), laws)); return p == null || !p.told(); });
+        // makes what is remembered of a chunk anew, whole: a second's changes at once, and a city has thousands of such chunks, so it is for the workers
+        if (world % 20 == 0) for (long c : told) { long m = Page.game(Math.min(f, due.oldest(c))); chores.add(() -> folds(c, m)); }
     }
 
     /** What no step can ask for any more. */
     private void forget(long tick) { kept.replaceAll((c, l) -> l.stream().allMatch(k -> k.until() >= tick) ? l : l.stream().filter(k -> k.until() >= tick).toList()); kept.values().removeIf(List::isEmpty); }
 
-    /** Whether there is land to be let go. */
-    synchronized boolean holds() { return still() && (!due.holds(pages.keySet()) || !fresh.isEmpty() || kept.values().stream().anyMatch(l -> l.stream().anyMatch(k -> k.until() < world))); }
+    /** Whether there is land to be let go. While much is still to be written that is looked at once a second, for it goes through all of it. */
+    synchronized boolean holds() { return still() && (due.isEmpty() || world % 20 == 0) && (!due.holds(pages.keySet()) || !fresh.isEmpty() || kept.values().stream().anyMatch(l -> l.stream().anyMatch(k -> k.until() < world))); }
 
     /** What the laws keep of it stays, and the deed's answers with it; so does land something is still to be written to, for no copy of it says what it will be. */
     private void letGo() {

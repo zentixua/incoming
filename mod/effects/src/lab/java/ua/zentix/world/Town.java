@@ -168,9 +168,11 @@ public final class Town {
                     BlockState was = h.at(x, y, z);
                     if (was == null) continue;
                     int code = names.of(was);
-                    if (turn == m.turn && s.at(at) == code) {
+                    // a pane beside one that went has another shape by now
+                    if (turn == m.turn && names.state(s.at(at)).is(was.getBlock())) {
+                        int is = s.at(at);
                         Write.Piece p = s.take(m.deed, at, 1);
-                        if (!House.stays(at)) s.bits(m.deed, at, p, code, 1);
+                        if (!House.stays(at)) s.bits(m.deed, at, p, is, 1);
                     } else if (m.turn == LASTS && House.stays(at)) lay(s, m, h, at, new Write.Piece(at, m.first + turn), code, laid);
                 }
                 if (m.turn < LASTS) s.send(m.turn == LASTS - 1 ? RUBBLE : 1, new Comes(m.deed, m.i, m.j, m.first, m.turn + 1, m.part, m.parts));

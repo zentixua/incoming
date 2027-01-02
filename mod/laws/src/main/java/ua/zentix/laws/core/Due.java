@@ -57,6 +57,16 @@ final class Due {
     /** Another step of the same tick has answered for one of these: the laws are at fault, and it is known before anything is in the account. */
     void fits(List<Write> l) { for (Write w : l) { Pile p = by.get(At.chunk(w.at())); if (p != null && p.of[p.to - 1].tick() >= w.tick() && p.find(w.key()) >= 0) throw new IllegalStateException("written twice: " + w); } }
 
+    /** All of one chunk, in order, where nothing is known of them yet. False: they are to be added one by one. */
+    boolean add(List<Write> l) {
+        if (!before.isEmpty()) return false;
+        Pile p = by.computeIfAbsent(At.chunk(l.getFirst().at()), c -> new Pile());
+        if (p.size() > 0 && p.of[p.to - 1].compareTo(l.getFirst()) >= 0) return false;
+        for (int i = 1; i < l.size(); i++) if (l.get(i - 1).compareTo(l.get(i)) == 0) throw new IllegalStateException("written twice: " + l.get(i));
+        for (Write w : l) p.add(w);
+        return true;
+    }
+
     /** @return how it was written already, when the log is played again */
     Early add(Write w) {
         Early e = before.isEmpty() ? null : before.remove(w.key());
