@@ -33,7 +33,7 @@ public interface Surroundings extends Land {
      * @param sky     light of the whole sky on a level surface
      * @param haze    colour of the far air, linear
      * @param round   what that colour is more or less by the way it is seen, for the {@link MatterPicture#WAYS} ways of {@link MatterPicture#way}, three numbers each; null: the same all round
-     * @param air     what hides the distance: haze, clean air and weather, each 1/m, and 1/height of the haze, 1/m
+     * @param air     what hides the distance: haze, clean air and weather, each 1/m, and 1/height of the haze, 1/m; where a fifth is given, how much of that air has the far air's light near the eye too, 0 to 1
      * @param open    light at the blocks near the eye, null: unknown, and matter in a room is lit as outside
      */
     record Sky(org.joml.Vector3f toSun, float[] sun, float[] sky, float[] haze, @Nullable float[] round, float[] air, @Nullable Near open) {}

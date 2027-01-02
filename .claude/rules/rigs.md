@@ -85,7 +85,7 @@ This section and the next hold only there; `dev_client.sh` and `sandbox.sh` do i
 - `./gradlew runServer -PserverDir=run/<name>` with `advertiseDedicatedServerToLan=false`, RCON for commands. `forceload add` loads
   each new chunk on the server's thread (`ServerLevel.setChunkForced`: `getChunk`): it answers when they are there, and the server stands meanwhile
   (12 s seen). While something is measured, load by a background ticket (`rig/SoakProbe`) and wait with `execute if loaded`.
-- Slow-line test without sudo: one user+network namespace (`unshare -U -n --map-user=$(id -u) --map-group=$(id -g)
+- Slow lines: `tools/line.py` (`slow_line.py`: rate and round trip by player, kept through a rejoin). Without sudo: one user+network namespace (`unshare -U -n --map-user=$(id -u) --map-group=$(id -g)
   --keep-caps`, inside a `laptop_job.sh` unit) holds the `rigLaunch` server and client; `tc` shapes loopback (`prio`
   qdisc, `u32 match ip sport <server port>` to a `netem delay rate` band server→client, delay only otherwise), `sysctl`
   sets `tcp_congestion_control`/`tcp_notsent_lowat`. Sample with `ss -tin` (`bytes_acked`, `notsent`, `rtt`). netem

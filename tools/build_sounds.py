@@ -128,7 +128,7 @@ SOURCES = {
     251401: ("felix.blume", "Dynamite explosion in the mountain", CC0, "251/251401_1661766"),
     475780: ("felix.blume", "Big dynamite explosion in an open mine (Chile)", CC0, "475/475780_1661766"),
     165808: ("sidohzen", "Explosion with debris - authentic. 4kg TNT", CC0, "165/165808_2872744"),
-    811474: ("deleted_user_9900733", "UAV explosion in the city", CC0, "811/811474_9900733"),
+    811474: ("rozhkovkirill", "UAV explosion in the city", CC0, "811/811474_9900733"),
     125937: ("alienistcog", "merrimack-st-demolition.aif", CC0, "125/125937_296888"),
     82682: ("juskiddink", "Quarry blasting.wav", BY4, "82/82682_649468"),
     866989: ("tim.kahn", "EXPLReal_Centennial Mills Watertower Demolition", BY4, "866/866989_7037"),
@@ -212,6 +212,7 @@ SOURCES = {
     190505: ("gfrog", "Rocks falling over rocks, over a steep hill, like a cliff.flac", CC0, "190/190505_401105"),
 }
 USED = set()
+MADE = {}  # section → (recordings, files)
 # Recordings from public archives other than Freesound, downloadable without login: key → (author, title, license, page,
 # media URL, SHA-256 of the media). The media is a video or audio file; its audio track is decoded with ffmpeg (lossy, like
 # Freesound previews; ffmpeg must be on PATH). The checksum pins the file: a re-upload under the same URL fails the build
@@ -231,7 +232,7 @@ EXTERNAL = {
                       "https://commons.wikimedia.org/wiki/File:Patriot_Live_Fire_(563866).webm",
                       "https://upload.wikimedia.org/wikipedia/commons/8/8e/Patriot_Live_Fire_%28563866%29.webm",
                       "da14f732fcd5a6a6362066eb1184a402751ec43e930b37aa6fb3278e4b8540cc"),
-    "s400_ashuluk": ("Ministry of Defence of the Russian Federation", "S-400 firing at the Ashuluk Training Ground (2020-09-15)", BY4,
+    "s400_ashuluk": ("Mil.ru, Ministry of Defence of the Russian Federation", "S-400 firing at the Ashuluk Training Ground (2020-09-15)", BY4,
                      "https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm",
                      "https://upload.wikimedia.org/wikipedia/commons/7/74/S-400_firing_at_the_Ashuluk_Training_Ground_%282020-09-15%29.webm",
                      "ea23b950ba210a1cdcc715464a196e0e6a29fec8f72b4db6e6caa5eb0e33ed6c"),
@@ -301,6 +302,7 @@ def src(fid, orig=False, stereo=False):
     """Recording at SR, float64: mono, or two channels (n×2) for stereo. orig uses a lossless original (tools/freesound.py),
     otherwise a Freesound preview (ogg); cache: tools/.sound-cache. A string id is an EXTERNAL recording."""
     USED.add(fid)
+    made()[0].add(fid)
     if isinstance(fid, str):
         path = external(fid)
     elif orig and not PREVIEWS:
@@ -669,6 +671,7 @@ def write(name, x, event=None, subtitle=None, level=0.35):
     if event:
         sub, files = EVENTS.setdefault(event, (subtitle, []))
         files.append(name)
+    made()[1].append(name)
     if not WRITING:
         return
     if event in SPECTRA or event in SOURCES_AT:
@@ -1657,6 +1660,34 @@ def write_json(old=None):
         fh.write("\n")
 
 
+def made():
+    """The recordings and the files of the section being built."""
+    return MADE.setdefault(SECTION, (set(), []))
+
+
+def in_jar(name):
+    """A file's place under assets/ in the jar or in the library inside it."""
+    return os.path.relpath(ogg(name), os.path.join(ROOT, "mod")).replace(os.sep, "/").split("/assets/")[1]
+
+
+MADE_HEAD = "Which files are made of which recordings (by their numbers and names above), group by group as tools/build_sounds.py builds them:"
+
+
+def write_made():
+    """The last part of credits.txt: a line for each section; those of sections not built now stay as they are."""
+    path = os.path.join(OUT, "credits.txt")
+    with open(path, encoding="utf-8") as fh:
+        head, _, tail = fh.read().partition("\n" + MADE_HEAD + "\n")
+    lines = dict(line.split(": ", 1) for line in tail.splitlines() if line)
+    for section, (used, files) in MADE.items():
+        if not files:
+            continue
+        names = [f'"{EXTERNAL[i][1]}"' if i in EXTERNAL else in_jar(i.removeprefix("built:")) if isinstance(i, str) else str(i) for i in sorted(used, key=str)]
+        lines[section] = ", ".join(map(in_jar, files)) + " <- " + (", ".join(names) or "synthesis alone")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(head.rstrip("\n") + "\n\n" + MADE_HEAD + "\n" + "".join(f"{s}: {t}\n" for s, t in lines.items()))
+
+
 def write_credits():
     rows = []
     for fid in sorted(USED, key=lambda i: ((EXTERNAL[i] if isinstance(i, str) else SOURCES[i])[0].lower(), str(i))):
@@ -1682,6 +1713,7 @@ def write_credits():
     txt += [f"{a} - \"{t}\" - {lic} - {u} - {lic_url[lic]}" for a, t, lic, u in rows]
     with open(os.path.join(OUT, "credits.txt"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(txt) + "\n")
+    write_made()
 
 
 def measure():
@@ -1701,6 +1733,7 @@ def measure():
 
 def built(name):
     """A built mono file."""
+    made()[0].add("built:" + name)
     x, sr = sf.read(ogg(name), dtype="float64")
     if sr != SR or x.ndim != 1:
         sys.exit(f"{name}: {sr} Hz, {x.ndim} ch., build requires {SR} Hz mono")
@@ -1781,6 +1814,7 @@ if __name__ == "__main__":
         stale = {f["name"].split(":")[1] + ".ogg" for ev in EVENTS if ev in old for f in old[ev]["sounds"]}
         old = {ev: entry for ev, entry in old.items() if ev not in EVENTS}
         write_json(old)
+        write_made()
         used = {f + ".ogg" for _, files in EVENTS.values() for f in files}
         used |= {f["name"].split(":")[1] + ".ogg" for entry in old.values() for f in entry["sounds"]}
         for f in stale - used:  # previous files of these events no longer used

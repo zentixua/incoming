@@ -249,6 +249,7 @@ public final class NukeBall {
     static void air(Detonation d, Vec3 eye, double range, Vector4f out) {
         Sight.Air a = air(d, eye, range);
         double scale = d.scale();
-        out.set((float) (a.haze() / scale), (float) (a.clean() / scale), (float) (a.weather() / scale), (float) (1 / (Sight.HAZE_HEIGHT * scale)));
+        float[] airs = {(float) (a.haze() / scale), (float) (a.clean() / scale), (float) (a.weather() / scale), (float) (1 / Sight.HAZE_HEIGHT / scale)};
+        ua.zentix.scene.light.PackAir.thicken(eye.y, airs); out.set(airs);
     }
 }

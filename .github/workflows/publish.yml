@@ -55,7 +55,7 @@ jobs:
     outputs:
       version: ${{ steps.find.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - name: Find the released version
@@ -107,8 +107,17 @@ jobs:
         voxy(optional){modrinth:voxy}#(ignore:curseforge)
         roxy(optional){modrinth:roxy}{curseforge:roxy}
         lss(optional){modrinth:lod-server-support}#(ignore:curseforge)
+        mekanism(optional){modrinth:mekanism}{curseforge:mekanism}
+        jade(optional){modrinth:jade}{curseforge:jade}
+        computercraft(optional){modrinth:cc-tweaked}{curseforge:cc-tweaked}
+        openpartiesandclaims(optional){modrinth:open-parties-and-claims}{curseforge:open-parties-and-claims}
+        sodium(optional){modrinth:sodium}{curseforge:sodium}
+        iris(optional){modrinth:iris}#(ignore:curseforge)
+        flashback(optional){modrinth:flashback}#(ignore:curseforge)
+        sound_physics_remastered(optional){modrinth:sound-physics-remastered}{curseforge:sound-physics-remastered}
+        lambdynlights(optional){modrinth:lambdynamiclights}{curseforge:lambdynamiclights}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
 

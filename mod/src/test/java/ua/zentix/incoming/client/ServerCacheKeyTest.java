@@ -30,6 +30,7 @@ class ServerCacheKeyTest {
             "[2001:DB8::1], [2001%3Adb8%3A%3A1]",
             "[2001:db8::1]:25565, [2001%3Adb8%3A%3A1]",
             "[2001:db8::1]:25571, [2001%3Adb8%3A%3A1]_25571",
+            "[fe80::1%eth0], [fe80%3A%3A1%25eth0]",
             "play.example.org, play.example.org"
     })
     void parsedAddressKey(String address, String expected) {

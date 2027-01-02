@@ -70,7 +70,7 @@ import ua.zentix.destruction.client.sweep.Law;
 import ua.zentix.destruction.client.sweep.Share;
 import ua.zentix.destruction.client.sweep.Sweep;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.compat.OtherMods;
+import ua.zentix.incoming.compat.SodiumHooks;
 import ua.zentix.incoming.client.fx.layer.NukePass;
 import ua.zentix.incoming.client.map.VoxyCells;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
@@ -673,7 +673,7 @@ public final class WaveFalls {
 
     /** Whether anything is to be made ahead: there will be no pieces in a replay, nor in a game without a Sodium our hooks fit. */
     private static boolean wanted() {
-        return Sweep.AHEAD && ON && !Replay.active() && OtherMods.sodium();
+        return Sweep.AHEAD && ON && !Replay.active() && SodiumHooks.sodium();
     }
 
 

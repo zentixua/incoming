@@ -2,8 +2,8 @@
 
 ID/namespace `incoming`, command `/incoming`, packages `ua.zentix.incoming`, jar `incoming-<version>.jar`, configs
 `incoming-server.toml`/`incoming-client.toml`. Old `airstrike:*` worlds open through `legacy/` (`OldNamespace` aliases
-registries and `data/airstrike_*.dat`; `LegacyMigration` migrates the old datapack). Open Skies is Artem and friends'
-private pack; never mention it in the mod's public text.
+registries and `data/airstrike_*.dat`; `LegacyMigration` migrates the old datapack). The mod's public texts are about the
+mod alone; the Open Skies packs have their own pages.
 
 A Minecraft game mod: cinematic, realistic in-game strikes with weapons under their real names (Shahed-136 and -238, Lancet,
 Grad, Tomahawk, Kh-101, B-2 bunker-buster, salvos, nuclear ICBM), launched from a remote with binoculars at whatever the
@@ -25,6 +25,9 @@ use judgment where they do not fit, and fix a rule that forces pointless work in
 **A change of a part is judged by the whole,** against the goal and against what was before; what it broke beside it is not accepted: the parts are
 connected, and a neighbour found broken at the end costs the most. The whole is seen by tests for code and behaviour, by a measured run for
 speed, by the cycle of skill `look` for a picture, a sound, the interface and motion. A small change with a plain outcome needs no cycle.
+
+**No needless caution** (Artem's word). A check, a limit or a ban has to cost less than the mistake it guards against; "what if" is no reason. A mistake that is easy
+to see and undo is mended when it happens. A limit in code is set by a measurement. Careful only with what cannot be undone: players' worlds, deleting, publishing, access, Artem's name.
 
 **The loop.** The game runs from the sources and stays open; a change goes into it and is looked at within seconds.
 ```sh
@@ -240,5 +243,5 @@ Each names its files in `paths:`; open the one that covers what you edit.
 - What breaks and burns: `blast.md`, `destruction.md`, `falls-drawn.md`, `fire.md`.
 - World and neighbours: `server-chunks.md`, `sable.md`, `dh.md`, `voxy.md`, `replay.md`.
 - Picture: `client.md`, `client-fx.md`, `client-fx-passes.md`, `client-views.md`, `client-bloom.md`, `client-heat.md`, `client-plume.md`, `client-blast-fx.md`,
-  `client-blast-cloud.md`, `client-smoke.md`, `client-tubes.md`, `matter.md` (smoke, dust, haze), `matter-picture.md`, `matter-bricks.md`, `matter-blocks.md`, `client-glsl.md`, `client-models.md`.
+  `client-blast-cloud.md`, `client-smoke.md`, `client-tubes.md`, `matter.md` (smoke, dust, haze), `matter-time.md`, `matter-picture.md`, `matter-bricks.md`, `matter-blocks.md`, `client-glsl.md`, `client-models.md`.
 - Sound: `client-sound.md`, `client-sound-blast.md`, `client-sound-assets.md`, `client-hearing.md`.

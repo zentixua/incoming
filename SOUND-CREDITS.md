@@ -31,7 +31,6 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | craigsmith | [S31-05 Fire burning with rumble without crackle.wav](https://freesound.org/s/675764/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | craigsmith | [S10-19 Falling wooden beam; big interior crash; house collapses; long.wav](https://freesound.org/s/675967/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | csengeri | [Close lightning strike 2018 07 07](https://freesound.org/s/434359/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| deleted_user_9900733 | [UAV explosion in the city](https://freesound.org/s/811474/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | dobroide | [20110212_paraglider.02.wav](https://freesound.org/s/114628/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | felix.blume | [Dynamite explosion in the mountain](https://freesound.org/s/251401/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | felix.blume | [Big dynamite explosion in an open mine (Chile)](https://freesound.org/s/475780/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -57,8 +56,8 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | LudwigMueller | [FXLM cups dishes shelf kitchen close rattling shaking tinkling earthquake dishes vari XY.wav](https://freesound.org/s/329555/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | LukaCafuka | [Glass panel shattering](https://freesound.org/s/758207/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | metrostock99 | [EARTHQUAKE OR DISTANT SPACE SHUTTLE RUMBLE.WAV](https://freesound.org/s/203281/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Mil.ru, Ministry of Defence of the Russian Federation | [S-400 firing at the Ashuluk Training Ground (2020-09-15)](https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | minian89 | [four_jet_engines.wav](https://freesound.org/s/152567/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Ministry of Defence of the Russian Federation | [S-400 firing at the Ashuluk Training Ground (2020-09-15)](https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | musicace17 | [Huge Cinematic Explosion.wav](https://freesound.org/s/486551/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | NenadSimic | [Muffled Distant Explosion](https://freesound.org/s/149966/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | NeoSpica | [Soil Slide](https://freesound.org/s/426174/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -75,6 +74,7 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | qubodup | [Huge Explosion](https://freesound.org/s/741174/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | qubodup | [Quadcopter Drone Flyby](https://freesound.org/s/854352/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Romaner66 | [Air raid siren in Kyiv](https://freesound.org/s/676589/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| rozhkovkirill | [UAV explosion in the city](https://freesound.org/s/811474/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Sadiquecat | [Stereo earthy shake noise](https://freesound.org/s/855092/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | SamsterBirdies | [Heavy gusts of wind](https://freesound.org/s/565140/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | SamuelGremaud | [FIRECRACKER](https://freesound.org/s/417524/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
