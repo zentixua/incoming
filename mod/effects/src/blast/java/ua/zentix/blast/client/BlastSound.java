@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -169,12 +170,9 @@ public final class BlastSound {
         return far(FAR, BlastMix.v640(c), BlastMix.pitch(c.kg()), range(c), pos, way, seed);
     }
 
-    /** A server tells of a blast no farther than this, m: its sound fades out towards it. */
-    private static final double FURTHEST = 32_000;
-
-    /** How far off a charge is heard on a quiet night, m. */
+    /** How far off a charge is heard on a quiet night, m: as far as the server tells of it. */
     public static double range(BlastMix.Charge c) {
-        return Math.min(FURTHEST, Exposure.audible(c.works()));
+        return Exposure.reach(c.works());
     }
 
     /**
@@ -247,30 +245,41 @@ public final class BlastSound {
         private static final int THICK = 3;
         /** Of a charge shut in rock the ground passes on so much, dull (est.): a thud nearby, no blow on the ears. */
         private static final double THUD = 1e-4;
-
-        private final BlastMix.Charge charge, apart;
+        private final BlastMix.Charge charge;
+        private final double out;
         private final Vec3 at;
         private final double high, ground;
         private final long seed;
+        private final double late;
         private final OwnSources.Clock clock = Ear.clock();
         private final @Nullable BlastEchoes echoes;
         private boolean here;
+        private @Nullable Vec3 was;
 
-        Coming(BlastMix.Charge charge, double away, Vec3 at, double high, double ground, long seed) {
+        /**
+         * @param out  share of its wave that gets past what stands round it ({@link ua.zentix.blast.run.Shown.Seen#out})
+         * @param late ticks since it went off
+         */
+        Coming(BlastMix.Charge charge, double out, Vec3 at, double high, double ground, double late, long seed) {
             this.charge = charge;
-            // half of it out: the walls do not hold it
-            apart = away > .5 ? charge : new BlastMix.Charge(charge.kg(), charge.works() * Math.max(away, THUD), Math.min(charge.crack(), .15));
+            this.late = late;
+            this.out = out;
             this.at = at;
             this.high = high;
             this.ground = ground;
             this.seed = seed;
-            echoes = ear().distanceTo(at) < Outdoor.NEAR && open(at) ? echoes(charge, at, seed, clock) : null;
+            echoes = late <= 0 && ear().distanceTo(at) < Outdoor.NEAR && open(at) ? echoes(charge, at, seed, clock) : null;
         }
 
         /** The land gives echoes to what goes off under the sky, not to a blast in a mine. */
         private static boolean open(Vec3 at) {
             ClientLevel level = Minecraft.getInstance().level;
             return level != null && level.getBrightness(LightLayer.SKY, BlockPos.containing(at.add(0, 1, 0))) > 0;
+        }
+
+        /** What walls let out of it, {@code least} at least: dull. */
+        private BlastMix.Charge held(double least) {
+            return out >= 1 ? charge : new BlastMix.Charge(charge.kg(), charge.works() * Math.max(out, least), Math.min(charge.crack(), .15));
         }
 
         /** Whether the blast and the ear are in places of their own, with thick walls or ground between. */
@@ -291,18 +300,28 @@ public final class BlastSound {
                 if (echoes != null) echoes.tick();
                 return echoes == null || echoes.settled();
             }
+            // the view is still that of the world left, or none: nobody is here yet
+            Entity eye = Minecraft.getInstance().gameRenderer.getMainCamera().getEntity();
+            if (eye == null || eye.level() != level) return false;
             Vec3 ear = ear();
             double d = ear.distanceTo(at);
-            if (20 * arrival(charge.works(), d) > clock.ticks(0)) {
+            double since = clock.ticks(0) + late - 20 * arrival(charge.works(), d), moved = was == null ? late > 0 ? Double.POSITIVE_INFINITY : 0 : was.distanceTo(ear);
+            was = ear;
+            if (BlastMix.missed(since, moved)) {
+                if (echoes != null) echoes.release();
+                return true;
+            }
+            if (since < 0) {
                 if (echoes != null) echoes.approach(ear);
                 return false;
             }
             here = true;
-            BlastMix.Charge charge = apart != this.charge && between(level, at, ear) ? apart : this.charge;
+            // over land only what came out into the open is heard
+            BlastMix.Charge charge = d >= Outdoor.NEAR ? held(0) : out < 1 && between(level, at, ear) ? held(THUD) : this.charge;
             if (d < Outdoor.NEAR) arrive(charge, at, seed, clock, echoes);
             else {
                 Outdoor.Path way = way(d, Sightline.trace(Scene.heights(level), at.x, at.y + 1, at.z, ear.x, ear.y, ear.z).pathDifference(), Math.max(1, high), ground);
-                if (way != null) far(charge, at, way, seed);
+                if (way != null && charge.works() > 0) far(charge, at, way, seed);
                 if (echoes != null) echoes.release();
             }
             wave.accept(BlastMix.pressure(charge, Math.max(1, d)));

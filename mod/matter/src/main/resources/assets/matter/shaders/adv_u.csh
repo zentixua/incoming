@@ -41,11 +41,14 @@ void main() {
         vec3 v = own.xyz; for (int j = 1; j < 3; j++) { int e = (a + j) % 3; v[e] = own_(U, p, e); }
         vec3 q = trace(p, v, 1.);
         if (MODE == 0) { r[a] = speed(U, q, a); continue; }
-        float one = texelFetch(PHI, tex(bi, c), 0)[a], back = speed(PHI, trace(p, v, -1.), a), more = .5 * (own[a] - back);
+        vec3 on = trace(p, v, -1.); float one = texelFetch(PHI, tex(bi, c), 0)[a], back = speed(PHI, on, a), more = .5 * (own[a] - back);
         // A jet does not close again behind an opening: what the air gained on its way in is lost there (Borda and Carnot). Fastest in the opening itself, it would get that back from
         // the correction, and any lasting draught between walls or hills would go ever faster
         ivec3 e = ivec3(0); e[a] = 1; float w = sign(own[a]);
         if (w * (own[a] - texelFetch(U, tex(bi, c - e), 0)[a]) > 0. && w * (own[a] - (only < 0 ? texelFetch(U, tex(bi, c + e), 0)[a] : speed(U, p + vec3(e), a))) > 0. && (beside(c) || beside(c - e))) more = 0.;
+        // It knows the error of the way by going there and back, and so only where the two are alike: round an opening, where the air turns or is drawn in by more than a cell in a step, they end elsewhere, and what it gave back was speed of other air.
+        // A steady blow out of a hole at 100 m/s ran at 190, and that of 10 t in a hall was torn into single cells at 250. Whole up to a cell apart, none from two on (est.). Only in bricks where some air is under a roof, for there are the openings: a cloud on open land keeps its shape.
+        if (roofed(bi)) more *= any(greaterThan(max(abs(p - q), abs(on - p)), vec3(13.99))) ? 0. : clamp(2. - length(2. * p - q - on), 0., 1.);      // a way cut short (trace) says nothing of where it ends
         float f = one + more;
         int b = bi; bool own1 = mine(q, a) && q[a] >= 0.;
         if (!own1 && (!locate(b, q) || br[b].org.w != br[bi].org.w)) { r[a] = one; continue; }      // the coarser cells round it are no bounds for finer ones

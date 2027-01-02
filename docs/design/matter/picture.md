@@ -302,7 +302,7 @@ engine), when the player goes to another world or leaves, and when the engine is
 - **A leap across the world:** the engine's origin stays while matter is in the air. Over 65 thousand blocks from it (`Matter.far`) floats are too coarse, so what was left behind is dropped and
   what is near the eye begins anew at a new origin.
 - **Effects quality OFF** leaves only the sources given by `Matter.keep` (a detonation's cloud), at LOW: the switch, either way, frees the engine and gives what is
-  left anew at its age; other sources and bodies are refused, and without a kept cloud nothing is held.
+  left anew at its age; other sources and bodies are refused, and without a kept cloud, in the air or coming, nothing is held but the programs.
 - **Off.** Without OpenGL 4.3 or on nouveau (`Card`), after a stall of over a second (`MatterCost`, `GpuWatch`) or an error (a shader, no memory) the engine frees all
   and stays off until the game restarts: one log line `[matter] off for this session: <why>` and one chat line (`incoming.matter.*`), which
   the guide's FAQ describes. No older model takes its place. After a stall, which may be another program's, only

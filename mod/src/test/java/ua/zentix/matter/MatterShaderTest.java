@@ -32,6 +32,8 @@ class MatterShaderTest {
         assertTrue(MatterGl.source("src_m.csh").contains("s.w -= max(shut - max(HOT - was.w - s.w + shut, 0.), 0.);"), "no source under a roof makes air hotter than itself");
         assertTrue(MatterGl.source("push.csh").contains("u.w = min(u.w, MAKES / DT);"), "gas in the few cells that are open");
         String m = MatterGl.source("adv_m.csh"); assertTrue(m.contains("if (beside) bounded(i, d, f0, f1);") && m.contains("f0.xyz = s * min(s * f0.xyz, h0.xyz); f1 = s * min(s * f1, h1);"), "finer cells give what they gave");
+        // heat under a roof is over the air it came with, and times the air the next axis divides by: of another air either made heat (run.sh walls ... slabs=2)
+        assertTrue(m.contains("flux(i, d, f0, f1); air = moved;") && m.contains("air = airGiven(kid, side, q, r);") && m.contains("G[id] = air;") && m.contains("float next = 1. + u0.w * DT;") && m.contains("q1.w *= max(next, .05);"), "warmth belongs to the air");
     }
 
     /**
