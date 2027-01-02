@@ -43,8 +43,6 @@ public final class Blown {
     double last;
     private double burns, now;
     private int looks, step;
-    /** By face that looks past the worked ball: which step of bare ground it has come to. */
-    private final int[] at;
     private Air air;
     private Bare bare;
     private boolean over;
@@ -107,7 +105,6 @@ public final class Blown {
         had = new double[6 * n]; most = new double[6 * n]; owed = new double[6 * n]; asked = new double[6 * n]; bore = new double[6 * n]; under = new double[6 * n]; pace = new double[n]; gap = new double[n];
         node = new int[6 * n]; open = new int[6 * n]; list = new int[6 * n]; went = new int[n]; flew = new int[n];
         gives = new boolean[n];
-        at = new int[6 * n];
         for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) {
             int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2];
             if (broken[i] || s.ground[i] || t.at(x, y, z).solid() || y < 0) continue;
@@ -205,7 +202,7 @@ public final class Blown {
                 int from = q;
                 Arrays.fill(side, 0);
                 for (int o; q < looks && (o = list[q]) / 6 == i; q++) {
-                    double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : Math.rint(air.over(node[o]) - (open[o] < 0 ? 0 : part[o] * (fades[o] == 0 ? free[open[o]] : fades[o] * bare.then(now - tardy[o], open[o], at, o)))), p = g;
+                    double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : Math.rint(air.over(node[o]) - (open[o] < 0 ? 0 : part[o] * (fades[o] == 0 ? free[open[o]] : fades[o] * bare.then(now - tardy[o], open[o])))), p = g;
                     if (u >= 0 && u < 1) { p = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (p - g) * h; }
                     else if (u >= 1 && u < 12) p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
                     top = Math.max(top, Math.abs(p));
@@ -370,15 +367,13 @@ public final class Blown {
         int at(int x, int y, int z) { int a = Math.max(Math.abs(x), Math.abs(z)), c = Math.min(Math.abs(x), Math.abs(z)); return y < 0 || y > high || a > wide ? -1 : y * (wide + 1) * (wide + 2) / 2 + a * (a + 1) / 2 + c; }
         /** How far along the way from the charge to there the worked ball ends, of the whole. */
         double within(int x, int y, int z) { return (wide - 1.) / Math.max(Math.max(Math.abs(x), Math.abs(z)), Math.abs(y)); }
-        /** Over, at a moment, between the two steps beside it; {@code from} keeps for {@code o} where it was. */
-        double then(double now, int node, int[] from, int o) {
+        /** Over, at a moment, between the two steps beside it. */
+        double then(double now, int node) {
             if (now < 0) return 0;
             Steps w = worked;
             if (w.n == 0 || w.whens[w.n - 1] <= now) { has(-1, now); w = worked; }
-            // time only goes on: it is at or after the step that was asked last
-            int k = from[o];
-            while (k + 1 < w.n && w.whens[k + 1] <= now) k++;
-            from[o] = k;
+            int k = Arrays.binarySearch(w.whens, 0, w.n, now);
+            if (k < 0) k = -k - 2;
             if (k >= w.n - 1) return at(k)[node] * (k == w.n - 1 ? 1 : 0);
             double t = (now - w.whens[k]) / (w.whens[k + 1] - w.whens[k]);
             return w.at[k][node] * (1 - t) + w.at[k + 1][node] * t;
