@@ -67,7 +67,7 @@ class CoreTest {
     /** The rule of waiting taken out: a check that does not notice it proves nothing. */
     @Test
     void noticesWhenNobodyWaits() {
-        Scene s = Scene.of(-3, 0, 0);
+        Scene s = Scene.of(-4, 0, 0);
         Runs.End want = Runs.end(Runs.settle(s));
         int seen = 0;
         for (int k = 0; k < 4; k++) { try { if (Runs.end(Trials.mixed(s, k, Wait.Rule.NONE, 20, 20, true)).against(want) != null) seen++; } catch (RuntimeException e) { seen++; } }

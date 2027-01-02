@@ -105,8 +105,8 @@ public final class Doors {
     }
 
     /**
-     * {@link Blown} for a burst, {@link Stand} for what else comes, one after the other by their time: each finds the building as all before it have left it in the end. So what comes later never changes what was, as the seam asks; that two
-     * which overlap press together is not in the law yet.
+     * {@link Blown} for a burst, {@link Stand} for what else comes, one after the other by their time, and {@link Many} for the bursts of one moment: each moment finds the building as all before it have left it in the end. So what comes later never changes what was, as the seam asks;
+     * that two a little apart press together is not in it yet.
      */
     public static final class TheStruck implements Struck {
         private final Solid solid = new TheSolid();
@@ -128,7 +128,14 @@ public final class Doors {
                     while (next < todo.size() && todo.get(next).when() < until) {
                         double now = todo.get(next).when();
                         // the law knows no charge under the lowest block of a building: of such a one it gets the front alone
-                        if (todo.get(next) instanceof Burst u) { if (u.y() < 0 || u.joules() == 0) front(u); else burst(u); next++; continue; }
+                        if (todo.get(next) instanceof Burst) { 
+                            // those of one moment press together: two in a house take far more than one after the other. Then those of it that send their front alone
+                            List<Burst> gas = new ArrayList<>(), fronts = new ArrayList<>();
+                            for (; next < todo.size() && todo.get(next).when() == now && todo.get(next) instanceof Burst o; next++) (o.y() < 0 || o.joules() == 0 ? fronts : gas).add(o);
+                            if (gas.size() == 1) burst(gas.getFirst()); else if (!gas.isEmpty()) burst(gas);
+                            fronts.forEach(this::front);
+                            continue;
+                        }
                         // all that comes in one moment and is no burst is one question
                         List<Solid.Press> press = new ArrayList<>();
                         boolean[] taken = new boolean[n];
@@ -166,14 +173,53 @@ public final class Doors {
                     if (!press.isEmpty()) ask(u.when() + first, new boolean[n], press);
                 }
 
+                /** All of one moment in one air ({@link Many}). What leaves by the openings it does not tell. */
+                private void burst(List<Burst> l) {
+                    int[] of = IntStream.range(0, n).filter(i -> !gone[i]).toArray();
+                    if (of.length == 0) return;
+                    int[] x = Arrays.stream(of).map(i -> b.x()[i]).toArray(), y = Arrays.stream(of).map(i -> b.y()[i]).toArray(), z = Arrays.stream(of).map(i -> b.z()[i]).toArray();
+                    Cells now = left();
+                    Stand s = new Stand(now, x, y, z);
+                    Many w = new Many(now, s, l.stream().map(u -> new Many.Charge(u.x(), u.y(), u.z(), u.joules() / Blown.HEAT, 0)).toList(), 1);
+                    // each as far as it breaks a pane, or as the houses go: past that a charge is none to them, as Village has it
+                    Many.Tops tops = new Many.Tops(List.of(s));
+                    w.common = new Many.Common() {
+                        @Override public Cells land() { return now; }
+                        @Override public OneFront front(Many.Charge q) {
+                            int far = Math.max(Math.max(Math.max(q.x() - tops.lo[0], tops.hi[0] - q.x()), Math.max(q.z() - tops.lo[1], tops.hi[2] - q.z())), Math.max(q.y() + 1, tops.hi[1] + 1 - q.y())) + 2;
+                            return Many.front(now, tops, q, Many.lift(now, q), Math.min(OneFront.reach(OneFront.Wave.tnt(q.kg()), true) + 1, far));
+                        }
+                    };
+                    w.work();
+                    java.util.Map<Long, Integer> index = new java.util.HashMap<>();
+                    for (int k = 0; k < of.length; k++) index.put(key(x[k], y[k], z[k]), k);
+                    double when = l.getFirst().when();
+                    for (Blown.Gone g : w.answer()) {
+                        int k = index.get(key(g.x(), g.y(), g.z())), i = of[k];
+                        double[] v = new double[3];
+                        if (!g.fell()) {
+                            for (int q = 0; q < 6; q++) v[q / 2] += (q & 1) == 0 ? -w.had[6 * k + q] : w.had[6 * k + q];
+                            double all = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+                            for (int q = 0; q < 3; q++) v[q] = all == 0 ? 0 : v[q] / all * w.pace[k];
+                        }
+                        gone[i] = true;
+                        went.add(new Gone(i, when + g.when(), g.fell(), v[0], v[1], v[2]));
+                        last = Math.max(last, when + g.when());
+                    }
+                }
+
+                /** The land without what has gone of the building. */
+                private Cells left() {
+                    java.util.Set<Long> lost = new java.util.HashSet<>();
+                    for (int i = 0; i < n; i++) if (gone[i]) lost.add(key(b.x()[i], b.y()[i], b.z()[i]));
+                    return lost.isEmpty() ? b.found() : (p, q, r) -> lost.contains(key(p, q, r)) ? Stuff.AIR : b.found().at(p, q, r);
+                }
+
                 private void burst(Burst u) {
                     int[] of = IntStream.range(0, n).filter(i -> !gone[i]).toArray();
                     if (of.length == 0) return;
                     int[] x = Arrays.stream(of).map(i -> b.x()[i]).toArray(), y = Arrays.stream(of).map(i -> b.y()[i]).toArray(), z = Arrays.stream(of).map(i -> b.z()[i]).toArray();
-                    boolean[] then = gone.clone();
-                    java.util.Map<Long, Integer> lost = new java.util.HashMap<>();
-                    for (int i = 0; i < n; i++) if (then[i]) lost.put(key(b.x()[i], b.y()[i], b.z()[i]), i);
-                    Cells now = lost.isEmpty() ? b.found() : (p, q, r) -> lost.containsKey(key(p, q, r)) ? Stuff.AIR : b.found().at(p, q, r);
+                    Cells now = left();
                     Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y(), u.z()}, u.joules() / Blown.HEAT, 1, false);
                     Outs o = new Outs(now, x, y, z, w, u);
                     for (double t = Outs.LOOKS; !w.on(t); t += Outs.LOOKS) o.look(t);
