@@ -143,11 +143,25 @@ public final class Bends {
         private Plate(Stuff s, int way) { this.s = s; this.way = way; }
         /** The answer of {@link Bends#press}. */
         long press(double peak, double impulse) { return empty ? pack(false, 0, 1, 1, 0) : ask(this, peak, impulse, 1, true); }
+
+        // as it moves, for who follows it in time (Wash): held back by what it bears, lost when its middle has gone so far
+        /** Pa that hold it under a push that has had so much at most and in all. */
+        double holds(double peak, double impulse) { return least == Double.MAX_VALUE || !plate ? least : resist(this, whole(this, peak, impulse)); }
+        /** Pa: the least it holds with, under a push that outlasts it. */
+        double least;
+        /** kg/m² that move. */
+        double moving() { return MOVING * mass; }
+        /** Metres. */
+        double lost() { return limit * (1 - was); }
+        /** m/s all of it leaves with when its middle had that speed. */
+        static double leaves(double speed) { return Math.min(FASTEST, MOVING * speed); }
     }
     static Plate plate(Cells cells, int x, int y, int z, int way) {
         Plate m = new Plate(cells.at(x, y, z), way);
         m.empty = m.s.form() == Form.VOID;
-        if (!m.empty && m.s.form() != Form.FIRM) measure(cells, x, y, z, m);
+        boolean never = m.empty || m.s.form() == Form.FIRM;
+        if (!never) measure(cells, x, y, z, m);
+        m.least = never || m.firm ? Double.MAX_VALUE : m.plate ? resist(m, 1) : m.resist;
         return m;
     }
     private static void measure(Cells cells, int x, int y, int z, Plate m) {
@@ -230,6 +244,11 @@ public final class Bends {
         return ask(m, peak, impulse, gas ? 1 : wx * DX[way] + wy * DY[way] + wz * DZ[way], gas);
     }
 
+    /** A pulse still pressing when the plate gives takes it whole, 1; a shorter one is over and only its middle has gone, 0. */
+    private static double whole(Plate m, double peak, double impulse) { return clamp(2 * impulse / peak / Math.sqrt(2 * m.limit * m.mass / peak) / 2 - 1); }
+    /** Held by nothing in its own plane only its weight keeps it. */
+    private static double resist(Plate m, double whole) { return m.held == 0 ? 500 + m.mass * 9.81 * .6 : (m.moment * m.held + m.stays) / Math.max(.25, m.middle + (1 - m.middle) * whole) * m.weak; }
+
     /** {@code impulse} below nought: of a push that stays. */
     private static long ask(Plate m, double peak, double impulse, double cos, boolean gas) {
         Stuff s = m.s;
@@ -240,11 +259,7 @@ public final class Bends {
         if (m.firm) return pack(false, way, 0, 0, 0);
         double p = gas ? peak : onFace(peak, cos), i = impulse * p / peak, resist = m.resist, mass = m.mass, limit = m.limit;
         if (m.plate) {
-            // a pulse still pressing when the plate gives takes it whole; a shorter one is over and only its middle has gone
-            double whole = clamp(2 * i / p / Math.sqrt(2 * limit * mass / p) / 2 - 1);
-            double middle = m.middle + (1 - m.middle) * whole;
-            // held by nothing in its own plane: only its weight keeps it
-            resist = m.held == 0 ? 500 + mass * 9.81 * .6 : (m.moment * m.held + m.stays) / Math.max(.25, middle) * m.weak;
+            resist = resist(m, whole(m, p, i));
             if (!gas && m.drain < SPAN && p > peak) {
                 double lasts = 2 * i / p, drains = 3 * (m.drain - .5) / (SOUND * Math.sqrt(1 + 6 * peak / (7 * P0)));
                 i = impulse + (i - impulse) * Math.min(1, drains / lasts);

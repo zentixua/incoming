@@ -35,6 +35,11 @@ final class Yard {
             }
 
             @Override
+            public boolean ready(int x, int z) {
+                return true;
+            }
+
+            @Override
             public double damp(int x, int y, int z, double common) {
                 return Double.isNaN(damp) ? common : damp;
             }

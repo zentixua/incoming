@@ -1,6 +1,6 @@
 package ua.zentix.base.api;
 
-import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import ua.zentix.laws.keys.LongLongs;
 
 /** How far up the roof over a place is, up to {@link Indoors#HIGH}. Places of a column are asked for one after another, and what was looked through for one is not looked through for the next. */
 public final class Roofs {
@@ -18,9 +18,9 @@ public final class Roofs {
 
     private final Sky sky;
     /** By column a run of places found to have a roof: from the low half on, below the high one, where it is. */
-    private final Long2LongOpenHashMap under = new Long2LongOpenHashMap();
+    private final LongLongs under = new LongLongs();
     /** By column a run of places that keep nothing off: over the low half, up to the high one. */
-    private final Long2LongOpenHashMap clear = new Long2LongOpenHashMap();
+    private final LongLongs clear = new LongLongs();
 
     public Roofs(Sky sky) {
         this.sky = sky;

@@ -78,6 +78,8 @@ grep -q '^    final double\[\] had, most, pace' $D/destruction/law/Many.java && 
 mv $D/destruction/law/Break.java $D/destruction/law/Bends.java
 sed -i 's/\bBreak\b/Bends/g' $D/destruction/law/*.java $D/laws/front/OneFront.java
 sed -i 's/^final class Bends/public final class Bends/; s/^    static double onFace/    public static double onFace/' $D/destruction/law/Bends.java
+# a wave from without in place of a charge in the air (Wash), till laws-lead has it: no number of a charge in the air is changed
+grep -q 'Wash wash' $D/destruction/law/Blown.java || patch -s -d mod/laws/src/law/java -p1 < mod/laws/src/law/wash.patch
 # the twenty buildings, and the two small helps they call
 V=mod/laws/src/law/test/ua/zentix/destruction/law; mkdir -p $V
 of laws-lead/twenty/Twenty.java > $V/Twenty.java

@@ -17,6 +17,10 @@ public final class Cell {
     /** Heat its neighbours give now, a touching flame is about 1. */
     double in;
     double fuel = 1, charred, soot, wet, ember;
+    /** 0..1: what glows in its cracks and lights it again when it was smothered and air comes. */
+    double coals;
+    /** A front tore its flames off: the fire's second from which its coals may light it again; 0: none did. */
+    double blown;
     /** Who is behind its fire: whatever number the caller gave to what lit it, handed on from block to block. */
     int by;
 
@@ -44,6 +48,8 @@ public final class Cell {
     double cover, outer, air = 1, deep;
     /** W/m² on it of what is not its own flame; W/m² net of its room's air and light, as of the clock {@link #faced}. */
     double on, got, faced = -1;
+    /** W/m² that come to its warmest face in its room, whatever it sends back; W/m² its gas gave in the last step; K of its face while it burns there. */
+    double meets, ate, skin;
     /** Faces to air, those of them to a room; the best oxygen there; J its faces in rooms gave in this step, and how well they breathe. */
     int free = -1, within;
     /** How many of {@link #near} can still catch, they come first; what those that burn give it; the looks these and its sides were asked in; the day's pace for it. */
@@ -57,6 +63,11 @@ public final class Cell {
     /** The step it was lit in. */
     long lit = -1;
     boolean seek;
+    /** It is passed over in this step; s it has been passed over for, and the heat that came by then. */
+    boolean waits;
+    double waited, came;
+    /** s for which its soot has not gone up yet. */
+    double sooty;
     /** Dampness of the place, for what grows. */
     double damp;
     /** {@link #looks} as last told. */
@@ -73,7 +84,7 @@ public final class Cell {
     /** It goes out, and is warm no more: nothing of it can light again by itself. What has charred stays so. */
     public void out() {
         if (stage != Stage.BURNT) stage = Stage.WHOLE;
-        heat = in = deep = 0;
+        heat = in = deep = coals = blown = 0;
         cover = outer = 0;
         ember = Math.min(ember, .25);
         near = null;
@@ -93,19 +104,25 @@ public final class Cell {
         c.cover = cover;
         c.outer = outer;
         c.deep = deep;
+        c.coals = coals;
         return c;
     }
 
+    @Override
+    public String toString() {
+        return String.format(java.util.Locale.ROOT, "%s %s: heat %.2f, fuel %.3f, over %.2f of its room's and %.2f of its yard's faces, air %.2f, %d free, %d of them in a room, wet %.2f, %.0f W/m2 on it, the day %.1f", stuff, stage, heat, fuel, cover, outer, air, free, within, wet, on, pace);
+    }
+
     /** All that has to be kept of a cell. */
-    public record Saved(int x, int y, int z, Stuff stuff, boolean alive, Stage stage, float heat, float fuel, float charred, float soot, float wet, float ember, int by, float cover, float outer, float deep) {
+    public record Saved(int x, int y, int z, Stuff stuff, boolean alive, Stage stage, float heat, float fuel, float charred, float soot, float wet, float ember, int by, float cover, float outer, float deep, float coals) {
         /** From a save that knew no warmth: what burns burns all over. */
         public Saved(int x, int y, int z, Stuff stuff, boolean alive, Stage stage, float heat, float fuel, float charred, float soot, float wet, float ember, int by) {
-            this(x, y, z, stuff, alive, stage, heat, fuel, charred, soot, wet, ember, by, stage == Stage.BURNS ? 1 : 0, stage == Stage.BURNS ? 1 : 0, 0);
+            this(x, y, z, stuff, alive, stage, heat, fuel, charred, soot, wet, ember, by, stage == Stage.BURNS ? 1 : 0, stage == Stage.BURNS ? 1 : 0, 0, 0);
         }
     }
 
     public Saved saved() {
-        return new Saved(x, y, z, stuff, alive, stage, (float) heat, (float) fuel, (float) charred, (float) soot, (float) wet, (float) ember, by, (float) cover, (float) outer, (float) deep);
+        return new Saved(x, y, z, stuff, alive, stage, (float) heat, (float) fuel, (float) charred, (float) soot, (float) wet, (float) ember, by, (float) cover, (float) outer, (float) deep, (float) (blown > 0 ? -coals : coals));
     }
 
     static Cell of(Saved s) {
@@ -121,6 +138,9 @@ public final class Cell {
         c.cover = s.cover;
         c.outer = s.outer;
         c.deep = s.deep;
+        // below 0: a front tore its flames off, and its coals are about to light it again
+        c.coals = Math.abs(s.coals);
+        if (s.coals < 0) c.blown = 1e-9;
         return c;
     }
 
@@ -171,7 +191,7 @@ public final class Cell {
 
     /** Nothing happens to it by itself any more: only its look is worth keeping until new heat or water comes. */
     public boolean rests() {
-        return ember <= 0 && wet <= 0 && stage != Stage.BURNS && (stage == Stage.BURNT || heat < .02 && in == 0);
+        return ember <= 0 && wet <= 0 && stage != Stage.BURNS && (stage == Stage.BURNT || heat < .02 && in == 0 && coals <= 0);
     }
 
     /** 0 below {@code a}, 1 above {@code b}, smooth between. */

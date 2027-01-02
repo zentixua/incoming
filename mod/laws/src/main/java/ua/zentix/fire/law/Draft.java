@@ -100,6 +100,20 @@ public final class Draft {
     public double share(int kind, int i) { return i < 0 ? kind == O2 ? OXYGEN : 0 : kg[kind][i] / mass[i]; }
 
     public void heat(int i, double joules) { heat[i] += joules; given += joules; }
+    /**
+     * J that come so quickly that the air has made room for itself before anything else happens: it is as much warmer, at the yard's pressure, and what has no room has gone out with that heat. Up to so many K.
+     *
+     * @return J that it took
+     */
+    double blow(int i, double joules, double hottest) {
+        double k = warmth(i), full = CP * P0 * volume[i] / R;
+        if (k >= hottest) return 0;
+        double takes = Math.min(joules, full * StrictMath.log(hottest / k)), stays = StrictMath.exp(-takes / full);
+        given += takes; outJ += takes; outKg += mass[i] * (1 - stays);
+        mass[i] *= stays;
+        for (int j = 0; j < KINDS; j++) { out[j] += kg[j][i] * (1 - stays); kg[j][i] *= stays; }
+        return takes;
+    }
     /** Kilograms that come from matter into the air, or go: as warm as the air there, so what they bring of heat comes with them and is named. */
     public void put(int i, int kind, double much) {
         double e = much * R / (GAMMA - 1) * warmth(i);
@@ -154,25 +168,56 @@ public final class Draft {
     private int[] first = {};
     private double[][] row = {};
 
+    private double span, left, h;
+    private double[] all = {};
+    /** The round the search for the pressures of a part is at; below 0: none has begun. */
+    private int round = -1;
+    private boolean broad;
+    private double was, part;
+
     /** Goes on by so many seconds, in as many parts as the quickest stream asks for: no piece is blown through more than some times in one. What was given in heat and drives is spread over them. */
     public void on(double dt) {
-        double left = dt, h = dt;
-        double[] all = Arrays.copyOf(heat, n);
-        while (left > 1e-9 * dt) {
+        begin(dt);
+        while (!work()) {}
+    }
+
+    /** The same a little at a time, by {@link #work}; nothing may be given until that is done. */
+    void begin(double dt) {
+        span = left = h = dt;
+        // nothing gives more than most of what it has, whoever asked for it
+        for (int i = 0; i < n; i++) if (!(heat[i] > -.8 * energy[i])) { outJ += heat[i] + .8 * energy[i]; heat[i] = -.8 * energy[i]; }
+        all = Arrays.copyOf(heat, n);
+        round = -1;
+    }
+
+    /** One round of a search for pressures, and what follows from them when they are found. True: all of the time has gone by. */
+    boolean work() {
+        if (left <= 1e-9 * span) {
+            Arrays.fill(heat, 0, n, 0);
+            drives = 0;
+            return true;
+        }
+        if (round < 0) {
             h = Math.min(h, left);
             if (left - h < .2 * h) h = left;
-            for (int i = 0; i < n; i++) heat[i] = all[i] * h / dt;
-            double most = solve(h);
-            // also where no pressure was found: a shorter part is always an easier one
-            if (!(most <= TURNS) && h > 1e-3 * dt) { h *= most > 0 ? Math.max(.1, .7 * TURNS / most) : .1; continue; }
-            System.arraycopy(p, 0, press, 0, n);
-            go(h);
-            left -= h;
-            steps++;
-            h = Math.min(left, most > 0 ? h * Math.min(3, .7 * TURNS / most) : h * 3);
+            for (int i = 0; i < n; i++) heat[i] = all[i] * h / span;
+            look();
+            round = 0;
         }
-        Arrays.fill(heat, 0, n, 0);
-        drives = 0;
+        if (!nears() && ++round < ROUNDS) return false;
+        round = -1;
+        double most = most();
+        // also where no pressure was found: a shorter part is always an easier one
+        if (!(most <= TURNS) && h > 1e-3 * span) {
+            h *= most > 0 ? Math.max(.1, .7 * TURNS / most) : .1;
+            return false;
+        }
+        System.arraycopy(p, 0, press, 0, n);
+        go(h);
+        left -= h;
+        steps++;
+        h = Math.min(left, most > 0 ? h * Math.min(3, .7 * TURNS / most) : h * 3);
+        return false;
     }
 
     private void room() {
@@ -180,36 +225,44 @@ public final class Draft {
         if (slope.length < links) { slope = new double[from.length]; goes = new double[from.length]; }
     }
 
-    /** Pressures at the end of the step such that each piece's energy is what comes in less what goes out. Returns the greatest share of its air a piece would lose. */
-    private double solve(double h) {
+    /** Looks for the pressures at the end of a part such that each piece's energy is what comes in less what goes out: from those the last one found. */
+    private void look() {
         room();
         for (int i = 0; i < n; i++) { p[i] = press[i]; e0[i] = over(i); first[i] = i; }
         for (int l = 0; l < links; l++) if (to[l] >= 0) { int a = Math.max(from[l], to[l]), b = Math.min(from[l], to[l]); first[a] = Math.min(first[a], b); }
         double price = 0;
         for (int i = 0; i < n; i++) price += (double) (i - first[i]) * (i - first[i]);
-        boolean wide = price > DIRECT * (n + links);
-        for (int i = 0; i < n && !wide; i++) if (row[i] == null || row[i].length < i - first[i] + 1) row[i] = new double[i - first[i] + 4];
-        double was = Double.MAX_VALUE, part = 1;
-        for (int k = 0; k < ROUNDS; k++) {
-            rounds++;
-            double big = 0, scale = 1;
-            for (int i = 0; i < n; i++) { double c = volume[i] / ((GAMMA - 1) * h); diag[i] = c; rhs[i] = heat[i] / h - c * (p[i] - e0[i]); scale = Math.max(scale, Math.abs(heat[i] / h)); if (!wide) Arrays.fill(row[i], 0, i - first[i] + 1, 0); }
-            for (int d = 0; d < drives; d++) { double w = much[d] * CP * warmth(of[d]); rhs[of[d]] -= w; if (into[d] >= 0) rhs[into[d]] += w; }
-            for (int l = 0; l < links; l++) {
-                int a = from[l], b = to[l];
-                stream(l);
-                double w = CP * (there[l] * warmth(a) - back[l] * warmth(b)), s = slope[l];
-                rhs[a] -= w; diag[a] += s;
-                if (b >= 0) { rhs[b] += w; diag[b] += s; if (!wide) { int i = Math.max(a, b), j = Math.min(a, b); row[i][j - first[i]] -= s; } }
-            }
-            for (int i = 0; i < n; i++) big = Math.max(big, Math.abs(rhs[i]));
-            if (big < CLOSE * scale + 5) break;
-            // Newton's step may leap over the root of a root: half of it where the last one made it worse
-            if (big > was) part = Math.max(.25, part * .5); else part = Math.min(1, part * 1.5);
-            was = big;
-            if (wide) together(); else factor();
-            for (int i = 0; i < n; i++) p[i] += part * dp[i];
+        broad = price > DIRECT * (n + links);
+        for (int i = 0; i < n && !broad; i++) if (row[i] == null || row[i].length < i - first[i] + 1) row[i] = new double[i - first[i] + 4];
+        was = Double.MAX_VALUE;
+        part = 1;
+    }
+
+    /** One step of Newton's; true: they are found. */
+    private boolean nears() {
+        rounds++;
+        double big = 0, scale = 1;
+        for (int i = 0; i < n; i++) { double c = volume[i] / ((GAMMA - 1) * h); diag[i] = c; rhs[i] = heat[i] / h - c * (p[i] - e0[i]); scale = Math.max(scale, Math.abs(heat[i] / h)); if (!broad) Arrays.fill(row[i], 0, i - first[i] + 1, 0); }
+        for (int d = 0; d < drives; d++) { double w = much[d] * CP * warmth(of[d]); rhs[of[d]] -= w; if (into[d] >= 0) rhs[into[d]] += w; }
+        for (int l = 0; l < links; l++) {
+            int a = from[l], b = to[l];
+            stream(l);
+            double w = CP * (there[l] * warmth(a) - back[l] * warmth(b)), s = slope[l];
+            rhs[a] -= w; diag[a] += s;
+            if (b >= 0) { rhs[b] += w; diag[b] += s; if (!broad) { int i = Math.max(a, b), j = Math.min(a, b); row[i][j - first[i]] -= s; } }
         }
+        for (int i = 0; i < n; i++) big = Math.max(big, Math.abs(rhs[i]));
+        if (big < CLOSE * scale + 5) return true;
+        // Newton's step may leap over the root of a root: half of it where the last one made it worse
+        if (big > was) part = Math.max(.25, part * .5); else part = Math.min(1, part * 1.5);
+        was = big;
+        if (broad) together(); else factor();
+        for (int i = 0; i < n; i++) p[i] += part * dp[i];
+        return false;
+    }
+
+    /** The greatest share of its air a piece would lose. */
+    private double most() {
         double most = 0;
         for (int i = 0; i < n; i++) dp[i] = 0;
         for (int l = 0; l < links; l++) { dp[from[l]] += there[l]; if (to[l] >= 0) dp[to[l]] += back[l]; }
@@ -244,28 +297,91 @@ public final class Draft {
     private static double root(double d, double calm) { return d > calm ? Math.sqrt(d) : d / Math.sqrt(calm); }
     private static double steep(double d, double calm) { return d > calm ? .5 / Math.sqrt(d) : 1 / Math.sqrt(calm); }
 
-    /** Work of the direct way, by that of one round of the other, from which a wide hall goes by rounds. */
-    private static final double DIRECT = 120;
-    private double[] res = {}, dir, got, pre;
-    /** The same by conjugate gradients, for halls so wide that a skyline fills: what each piece owes. */
-    private void together() {
-        if (res.length < n) { res = new double[mass.length]; dir = new double[mass.length]; got = new double[mass.length]; pre = new double[mass.length]; }
-        double s = 0, end = 0;
-        for (int i = 0; i < n; i++) { dp[i] = 0; res[i] = rhs[i]; pre[i] = res[i] / diag[i]; dir[i] = pre[i]; s += res[i] * pre[i]; }
-        end = s * 1e-8;
-        for (int k = 0; k < 400 && s > end && s > 0; k++) {
-            inner++;
-            for (int i = 0; i < n; i++) got[i] = diag[i] * dir[i];
-            for (int l = 0; l < links; l++) { int a = from[l], b = to[l]; if (b >= 0) { got[a] -= slope[l] * dir[b]; got[b] -= slope[l] * dir[a]; } }
-            double d = 0;
-            for (int i = 0; i < n; i++) d += dir[i] * got[i];
-            double by = s / d, now = 0;
-            for (int i = 0; i < n; i++) { dp[i] += by * dir[i]; res[i] -= by * got[i]; pre[i] = res[i] / diag[i]; now += res[i] * pre[i]; }
-            double keep = now / s;
-            s = now;
-            for (int i = 0; i < n; i++) dir[i] = pre[i] + keep * dir[i];
+    /** Work of the direct way, by that of one round of the other, from which a wide hall goes by rounds (measured on houses: 10 to 60 cost the same). */
+    private static final double DIRECT = 30;
+    private double[] res = {}, dir, got, pre, root, rest;
+    /** Of each piece the links to others, each link twice: where a piece's begin, those to pieces before it first; the other piece; the link. Made anew when a link is added. */
+    private int[] begins = {}, before, other, by;
+    private double[] ties;
+    private int known = -1;
+
+    private void sides() {
+        if (known == links && begins.length > n) return;
+        known = links;
+        begins = new int[n + 1];
+        before = new int[n];
+        for (int l = 0; l < links; l++) if (to[l] >= 0) { begins[from[l] + 1]++; begins[to[l] + 1]++; }
+        for (int i = 0; i < n; i++) begins[i + 1] += begins[i];
+        other = new int[begins[n]];
+        by = new int[begins[n]];
+        ties = new double[begins[n]];
+        int[] at = Arrays.copyOf(begins, n);
+        for (int later = 0; later < 2; later++) {
+            for (int l = 0; l < links; l++) {
+                int a = from[l], b = to[l];
+                if (b < 0) continue;
+                int i = later == 0 ? Math.max(a, b) : Math.min(a, b);
+                other[at[i]] = a + b - i;
+                by[at[i]++] = l;
+            }
+            if (later == 0) System.arraycopy(at, 0, before, 0, n);
         }
     }
+
+    /**
+     * The same by conjugate gradients, for halls so wide that a skyline fills: what each piece owes. Led by an incomplete factor of Cholesky's that keeps the sums of its rows (MIC(0), as pressures of flows are found: Bridson 2008),
+     * so a push crosses the hall in a few rounds and not in one for each piece on the way. As near as a step of Newton's has use for.
+     */
+    private void together() {
+        if (res.length < n) { res = new double[mass.length]; dir = new double[mass.length]; got = new double[mass.length]; pre = new double[mass.length]; root = new double[mass.length]; rest = new double[mass.length]; }
+        sides();
+        for (int k = 0; k < by.length; k++) ties[k] = slope[by[k]];
+        for (int i = 0; i < n; i++) {
+            double d = diag[i];
+            // rest: what a piece is tied by to those after it
+            double after = 0;
+            for (int k = before[i]; k < begins[i + 1]; k++) after += ties[k];
+            rest[i] = after;
+            for (int k = begins[i]; k < before[i]; k++) { int j = other[k]; double a = ties[k]; d -= a * root[j] * root[j] * (a + KEEPS * (rest[j] - a)); }
+            root[i] = 1 / Math.sqrt(d < .25 * diag[i] ? diag[i] : d);
+        }
+        // all is scaled by the factor's diagonal, and the matrix is that factor and its turned half but for the diagonal: so a round goes once over the links and not twice (Eisenstat 1981)
+        for (int i = 0; i < n; i++) {
+            for (int k = begins[i]; k < begins[i + 1]; k++) ties[k] *= root[i] * root[other[k]];
+            rest[i] = diag[i] * root[i] * root[i] - 2;
+            dp[i] = 0;
+        }
+        double s = 0;
+        for (int i = 0; i < n; i++) {
+            double v = rhs[i] * root[i];
+            for (int k = begins[i]; k < before[i]; k++) v += ties[k] * res[other[k]];
+            res[i] = dir[i] = v;
+            s += v * v;
+        }
+        double end = s * NEAR;
+        for (int r = 0; r < 400 && s > end && s > 0; r++) {
+            inner++;
+            for (int i = n - 1; i >= 0; i--) {
+                double v = dir[i];
+                for (int k = before[i]; k < begins[i + 1]; k++) v += ties[k] * pre[other[k]];
+                pre[i] = v;
+            }
+            double d = 0;
+            for (int i = 0; i < n; i++) {
+                double v = dir[i] + rest[i] * pre[i];
+                for (int k = begins[i]; k < before[i]; k++) v += ties[k] * got[other[k]];
+                got[i] = v;
+                d += dir[i] * (v + pre[i]);
+            }
+            double step = s / d, now = 0;
+            for (int i = 0; i < n; i++) { dp[i] += step * pre[i]; res[i] -= step * (got[i] + pre[i]); now += res[i] * res[i]; }
+            double keep = now / s;
+            s = now;
+            for (int i = 0; i < n; i++) dir[i] = res[i] + keep * dir[i];
+        }
+        for (int i = 0; i < n; i++) dp[i] *= root[i];
+    }
+    private static final double KEEPS = .9, NEAR = 1e-3;
 
     /** Symmetrical and positive: a skyline of Cholesky's, no tolerance. */
     private void factor() {
@@ -338,7 +454,7 @@ public final class Draft {
                 for (int k = 0; k <= KINDS; k++) thick[k][i] = sum[k] * by;
                 off = Math.max(off, Math.abs(thick[KINDS][i] / was - 1));
             }
-            if (off < 1e-7) break;
+            if (off < 1e-5) break;
         }
         for (int f = 0; f < flows; f++) {
             int a = out1[f], b = in1[f];

@@ -85,6 +85,9 @@ public final class DestructionMod {
             if (falls != null && !e.getLevel().isClientSide) falls.joins(e);
         });
         // last: a mod or a blast that ends now may still take blocks
+        Became.listen((level, at, was, is) -> {
+            if (falls != null && was.getBlock() != is.getBlock()) falls.became(level, at);
+        });
         bus.addListener(EventPriority.LOWEST, (ServerStoppingEvent e) -> falls().finish(null));
         bus.addListener((ServerStoppedEvent e) -> {
             falls = null;
