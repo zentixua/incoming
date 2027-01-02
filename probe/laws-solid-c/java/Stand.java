@@ -154,6 +154,7 @@ final class Stand {
         spare = new double[n];
         Arrays.fill(spare, 1);
         prove();
+        bore = loads();
         foot(true, null, null, 0, false);
     }
 
@@ -621,6 +622,69 @@ final class Stand {
         return is;
     }
 
+    // ---- posts ----
+
+    /** What each block had to pass on as the building was found, kg. */
+    private long[] bore;
+
+    /**
+     * What goes down through each block, kg: every block's weight goes the nearest way to what bears it, as the reach has it, shared alike where several ways are as near. What stands together in a column with one way is one thing: it gives to the
+     * ground under it, or to all the sides its way comes from. Whole kilograms; what does not share evenly is left out, a few grams in the ton, the same turned.
+     */
+    private long[] loads() {
+        int[] way = ways(4);
+        boolean[] land = land();
+        long[] through = new long[n];
+        // columns of one way: their lowest block speaks for them
+        int[] low = new int[n];
+        for (int q = 0; q < n; q++) { int i = order[q]; if (!here[i]) continue; int j = there(cell[i] - dy); low[i] = j >= 0 && way[j] == way[i] && !land[j] ? low[j] : i; }
+        long[] sum = new long[n];
+        for (int i = 0; i < n; i++) if (here[i] && !land[i]) sum[low[i]] += kg[i];
+        Integer[] by = new Integer[n];
+        int many = 0;
+        for (int i = 0; i < n; i++) if (here[i] && !land[i] && low[i] == i && way[i] < FAR) by[many++] = i;
+        // the farthest first: what it gives is there before the nearer one gives on
+        Arrays.sort(by, 0, many, (a, b) -> way[a] != way[b] ? Integer.compare(way[b], way[a]) : Integer.compare(a, b));
+        int[] from = new int[18 * 64];
+        long[] come = new long[n];
+        for (int k = 0; k < many; k++) {
+            int i = by[k], c = 0;
+            if (way[i] > 0) for (int u = i; u >= 0 && low[u] == i; u = there(cell[u] + dy)) {
+                for (int o = 0; o < 18 && c < from.length; o++) {
+                    if (o == 4 || o == 5) continue;
+                    int j = there(cell[u] + over(o));
+                    if (j < 0 || loose[j] || way[j] >= way[u]) continue;
+                    int step = o < 4 ? cost[18 * j + BACK[o]] : o < 10 ? (int) Math.round(cost[18 * j + BACK[o]] * 1.4142) : cost[18 * j + BACK[o]];
+                    if (way[j] + step == way[u]) from[c++] = j;
+                }
+                if (there(cell[u] + dy) < 0) break;
+            }
+            long g = c == 0 ? 0 : sum[i] / c;
+            for (int q = 0; q < c; q++) { sum[low[from[q]]] += g; come[from[q]] += g; }
+        }
+        // down through each column: what stands on a block and what has come to it from the sides
+        for (int q = n - 1; q >= 0; q--) {
+            int i = order[q];
+            if (!here[i] || land[i]) continue;
+            through[i] += kg[i] + come[i];
+            int j = there(cell[i] - dy);
+            if (j >= 0 && low[j] == low[i]) through[j] += through[i];
+        }
+        return through;
+    }
+
+    /** Lone posts that get more than they bear, tall as they are; what has come anew comes at once and counts twice, as in the reach. How many. */
+    private int posts() {
+        long[] now = loads();
+        int c = 0;
+        int[] go = new int[n];
+        for (int i = 0; i < n; i++) if (here[i] && !slight[i] && !earth[i] && post(cell[i]) != 0 && now[i] > MARGIN * bore[i]) {
+            double load = now[i] * G * (now[i] > WORSE * bore[i] ? 2 : 1);
+            if (load > cm[i] * 10. * crush[i] * slender(i)) go[c++] = i;
+        }
+        return take(go, c);
+    }
+
     // ---- foot ----
 
     private int[] up;
@@ -868,6 +932,20 @@ final class Stand {
         return to;
     }
 
+    /**
+     * A lone post, with nothing beside it that stands on the same floor, is no wall: the taller it is for its thickness the less it bears before it bends out (1 / (1 + (h / 16 t)^2), the shape of Rankine's rule and near the reductions of Eurocode 6 for a load a
+     * little off its middle; est.). In the building as found it bears what it bore.
+     */
+    private double slender(int i) {
+        if (slight[i] || post(cell[i]) == 0) return 1;
+        int high = 1;
+        for (int c = cell[i] + dy; post(c) != 0; c += dy) high++;
+        for (int c = cell[i] - dy; post(c) != 0 && !rests[grid[c + dy]]; c -= dy) high++;
+        double by = high / (16. * Math.max(.1, cm[i] / 100.));
+        return 1 / (1 + by * by);
+    }
+    private int post(int c) { int i = there(c); return i < 0 || slight[i] || earth[i] || solidAt(c + 1) || solidAt(c - 1) || solidAt(c + dz) || solidAt(c - dz) ? 0 : 1; }
+
     /** Something bears it from below. */
     private boolean stands(int i) {
         if (based[i] || there(cell[i] - dy) >= 0) return true;
@@ -999,7 +1077,7 @@ final class Stand {
             do {
                 rounds++;
                 // both, or a floor that rubble broke would not land on the next one
-                again = sag() > 0 | rubble() > 0;
+                again = sag() > 0 | rubble() > 0 | posts() > 0;
             } while (again);
             if (!foot || joints() == 0 && tip(null, 0, (Push) null) == 0) return;
         }
@@ -1015,6 +1093,7 @@ final class Stand {
         Arrays.fill(leant, 0);
         Arrays.fill(pressed, 0);
         Arrays.fill(spare, 1);
+        Arrays.fill(bore, 0);
     }
     private boolean judged;
 
