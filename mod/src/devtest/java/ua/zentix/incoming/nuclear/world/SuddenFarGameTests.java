@@ -21,6 +21,8 @@ import net.minecraft.server.players.PlayerList;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
@@ -263,6 +265,53 @@ public final class SuddenFarGameTests {
                 stage[0] = 3;
             } else if (stage[0] == 3 && now > since[0] + 200) {
                 h.assertTrue(got == 0, got + " chunks were told a second time");
+                h.succeed();
+            }
+        });
+    }
+
+    /** At the edge of somebody's view a chunk's ruins wait for its neighbours. Another mod writes it into a far picture as it lies on the disk, and the player gets it back with the ruins, not as it stands. */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_sudden_far_edge", skyAccess = true, manualOnly = true)
+    public static void unwrittenRuinsAreNotToldAsTheChunkStands(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        var chunks = level.getChunkSource();
+        ChunkPos t = PrepUnloadGameTests.site(h, 43000);
+        for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) {
+            LevelChunk chunk = RuinSettleGameTests.fixture(level, c, GROUND);
+            // what goes through the world so near the border needs the next chunk
+            if (c.equals(t)) chunk.getSection(chunk.getSectionIndex(GROUND + 1)).setBlockState(0, GROUND + 1 & 15, 4, Blocks.CHEST.defaultBlockState(), false);
+            RegionFiles.write(level, c, ChunkSerializer.write(level, chunk));
+        }
+        Came came = new Came(h, t);
+        int[] stage = {0};
+        long[] paced = {0}, since = {0};
+        StrikeGameTests.afterTest(h, () -> chunks.removeRegionTicket(HELD, t, 0, t));
+        h.onEachTick(() -> {
+            RuinBackgroundGameTests.gamePace(paced);
+            long now = level.getGameTime(), chunk = t.toLong();
+            if (stage[0] == 0) {
+                came.in();
+                since[0] = now;
+                stage[0] = 1;
+            } else if (stage[0] == 1 && now >= since[0] + 3) {
+                NuclearEvents events = NuclearEvents.get(level);
+                Detonation d = new Detonation(events.nextId(), new Vec3(t.getMiddleBlockX() + 160.5, GROUND + 1, t.getMiddleBlockZ() + .5), GROUND + 1, 1, true, now + WAVE, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
+                events.add(d, level);
+                NuclearWorld.get(level).onDetonation(level, d, null);
+                stage[0] = 2;
+            } else if (stage[0] == 2 && NuclearWorld.get(level).prep().hasRuins(NuclearEvents.get(level).detonations().getLast().id(), chunk, NuclearWorld.get(level).scars())) {
+                chunks.addRegionTicket(HELD, t, 0, t);
+                stage[0] = 3;
+            } else if (stage[0] == 3 && FarLods.unwritten(level, chunk) != null) {
+                FarPicture.sent(came.player);
+                FarPicture.overwritten(came.player, chunk);
+                since[0] = now;
+                stage[0] = 4;
+            } else if (stage[0] == 4) {
+                LevelChunkSection copy = FarPicture.waiting(came.player, chunk, GROUND + 2 >> 4);
+                h.assertTrue(copy != null || now < since[0] + 100, "nothing was sent in place of what was overwritten");
+                if (copy == null) return;
+                for (int z = 4; z < 12; z++) h.assertTrue(!copy.getBlockState(8, GROUND + 2 & 15, z).is(Blocks.GLASS), "the chunk went with its glass whole, " + (now - since[0]) + " ticks after it was overwritten");
                 h.succeed();
             }
         });

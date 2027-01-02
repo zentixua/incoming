@@ -237,8 +237,11 @@ public final class FarTold {
             // its houses still stand in the world: it goes as it is once the ruins are written
             if (world.ruinsComing(chunk)) return Way.LATER;
             if (world.scars().queued(chunk)) {
+                // and that may be long after: till then as the plan has it
                 h.owed.computeIfAbsent(d.id(), k -> new LongOpenHashSet()).add(t.square);
-                return Way.NONE;
+                if (FarLods.unwritten(level, chunk) == null) return Way.NONE;
+                FarLods.refresh(level, chunk, player);
+                return Way.READ;
             }
             FarLods.refresh(level, chunk, player);
             return Way.LIVE;

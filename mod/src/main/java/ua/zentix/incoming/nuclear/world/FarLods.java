@@ -253,11 +253,11 @@ public final class FarLods {
      * Chunk whose Voxy player copy LOD Server Support overwrote with intact disk chunk ({@code compat/VoxyLods.stale}):
      * rebuild copy only for that player (DH/others already correct), only if different from disk:
      * ready-plan ruins, ground trace outside heavy zone (without plan, copy there is intact city with trace), district darkness.
-     * Otherwise copy equals disk chunk. Loaded chunk sent as current world state, also only to that player.
+     * Otherwise copy equals disk chunk. Loaded chunk sent as current world state, also only to that player, but one whose ruins are still to be written there ({@link #unwritten}) goes with them.
      */
     public static void refresh(ServerLevel level, long chunk, java.util.UUID player) {
         if (!DhUpdates.enabled(level)) return;
-        if (inWorld(level, chunk)) {
+        if (inWorld(level, chunk) && unwritten(level, chunk) == null) {
             // also one of the rings round a view, which the world holds below full loading
             LevelChunk loaded = ua.zentix.incoming.util.Terrain.inMemory(level, chunk);
             if (loaded != null) ua.zentix.incoming.compat.VoxyLods.sendTo(level, loaded, player);
@@ -299,6 +299,23 @@ public final class FarLods {
         if (!f.queued.containsKey(chunk) && !f.reading.contains(chunk)) f.refreshFor.computeIfAbsent(chunk, c -> new java.util.HashSet<>()).add(player);
         else if (f.refreshFor.containsKey(chunk)) f.refreshFor.get(chunk).add(player);
         f.queue(level, chunk, TOLD);
+    }
+
+    /**
+     * The ruins the wave has brought to a chunk of the world that are not written into it: at the edge of a player's view it may wait for neighbours nobody loads for minutes, and as it stands it
+     * would put its houses up again in a far picture. Null: none, or not planned.
+     */
+    @Nullable
+    static RuinPlan unwritten(ServerLevel level, long chunk) {
+        NuclearWorld nuclear = NuclearWorld.get(level);
+        if (!nuclear.scars().queued(chunk)) return null;
+        RuinPlan plan = nuclear.prep().arrivedPlan(level, NuclearEvents.get(level), chunk, level.getGameTime());
+        return plan == RuinPlan.EMPTY ? null : plan;
+    }
+
+    /** The world supplies this chunk's picture itself; not where a single player is owed ruins it has yet to write. */
+    private boolean byWorld(ServerLevel level, long chunk) {
+        return inWorld(level, chunk) && !(refreshFor.containsKey(chunk) && unwritten(level, chunk) != null);
     }
 
     /** Chunks waiting to be read for single players. */
@@ -686,7 +703,7 @@ public final class FarLods {
         }
         boolean ruins = (kind & RUINS) != 0;
         ChunkPos pos = new ChunkPos(r.chunk);
-        if (inWorld(level, r.chunk)) {
+        if (byWorld(level, r.chunk)) {
             // loaded: world supplies ruins/lamps, LOD via their mark (DhUpdates.mark)
             done(r.chunk);
             return false;
@@ -822,7 +839,7 @@ public final class FarLods {
         // whatever it was read for, it tells how high the land is
         if (order.unknown(b.chunk)) surface(b.copy);
         // loaded during read: world has own path
-        if (inWorld(level, b.chunk)) return;
+        if (byWorld(level, b.chunk)) return;
         // unruined copy for chunk with front-held ruined copy would overwrite it
         if (!b.ruined && front(level, b.chunk, true)) return;
         // no twins on disk: darken if district dark
@@ -880,7 +897,7 @@ public final class FarLods {
      * ({@link ScarQueue}, blackout). In-memory partial chunk (ring around loaded world) counts as outside world:
      * nobody processes it until loaded.
      */
-    static boolean inWorld(ServerLevel level, long chunk) {
+    public static boolean inWorld(ServerLevel level, long chunk) {
         ChunkHolder holder = level.getChunkSource().chunkMap.getVisibleChunkIfPresent(chunk);
         return holder != null && holder.getChunkIfPresentUnchecked(ChunkStatus.FULL) instanceof LevelChunk;
     }

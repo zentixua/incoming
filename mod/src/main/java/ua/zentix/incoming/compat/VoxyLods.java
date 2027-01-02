@@ -621,7 +621,8 @@ public final class VoxyLods {
         boolean loaded = chunk instanceof LevelChunk;
         int lowered = chunk instanceof LodSections.DiskCopy d ? d.lowered : v.fell.remove(pos.toLong());
         List<UUID> to = new ArrayList<>();
-        Set<ServerPlayer> seeing = loaded ? new HashSet<>(level.getChunkSource().chunkMap.getPlayers(pos, false)) : Set.of();
+        // a copy too may be of a chunk of the world, whose ruins are not written yet
+        Set<ServerPlayer> seeing = loaded || FarLods.inWorld(level, pos.toLong()) ? new HashSet<>(level.getChunkSource().chunkMap.getPlayers(pos, false)) : Set.of();
         for (ServerPlayer p : level.players()) {
             Viewer viewer = v.viewers.get(p.getUUID());
             if (viewer != null && seeing.contains(p)) viewer.forget(pos.toLong()); // its Voxy rebuilds it from the world
@@ -841,6 +842,12 @@ public final class VoxyLods {
         viewer.queue.clear();
         viewer.bytes = 0;
         for (S2C.VoxyChunk p; (p = viewer.stock.poll()) != null; ) viewer.stockBytes.addAndGet(-p.sections().length);
+    }
+
+    /** Checks: what is kept for player {@code id}. */
+    @Nullable
+    static Viewer testViewerOf(MinecraftServer server, UUID id) {
+        return get(server).viewers.get(id);
     }
 
     /** Checks: whether {@code chunk} was queued for player {@code id}. */
