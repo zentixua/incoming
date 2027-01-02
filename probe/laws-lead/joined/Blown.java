@@ -370,7 +370,8 @@ public final class Blown {
             if (w.n == 0 || w.whens[w.n - 1] <= now) { has(-1, now); w = worked; }
             int k = Arrays.binarySearch(w.whens, 0, w.n, now);
             if (k < 0) k = -k - 2;
-            if (k >= w.n - 1) return at(k)[node] * (k == w.n - 1 ? 1 : 0);
+            // it has been worked as far as now or to its end: past the last step it has rested
+            if (k >= w.n - 1) return 0;
             double t = (now - w.whens[k]) / (w.whens[k + 1] - w.whens[k]);
             return w.at[k][node] * (1 - t) + w.at[k + 1][node] * t;
         }
