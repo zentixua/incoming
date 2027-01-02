@@ -65,7 +65,7 @@ import ua.zentix.laws.core.At;
 /**
  * Hours of a server that is lived in (tools/laws_lived.py): players far apart and together in three dimensions come, go and leave in the middle of a fall, houses with chests, doors and redstone are built, struck, looked at and built anew
  * on the same land, and a life of the process ends by a stop or by a cut at any moment. Every chest holds things with a number of their own, so one that is lost or there twice is known by name; each house has the same charge as all of its
- * kind, so what is left standing has to be the same each time. What is seen goes to the log as lines that begin with LIVED; the script judges them.
+ * kind, so what is left of it with a cut in between has to be as without. What flies hits others on its way and never twice the same, so that holds for many houses and not for each. What is seen goes to the log as lines that begin with LIVED; the script judges them.
  */
 @Mod(Base.ID)
 public final class Lived {
@@ -430,8 +430,21 @@ public final class Lived {
         }
         // what flew further than this land, or still lies where nobody is
         if (wrong.stream().anyMatch(w -> !w.endsWith("x0")) || wrong.isEmpty() || p.seen > 600) {
-            Base.LOG.info("LIVED judge plot={} kind={} dim={} life={} touched={} without={} cut={} tokens={} wrong={} stands={} {} blocks={}", p.id, p.kind, p.level.dimension().location().getPath(), life, p.touched, p.without, p.cut, p.tokens, wrong, stands.size(),
-                    Integer.toHexString(stands.hashCode()), blocks);
+            Map<String, Integer> built = new TreeMap<>();
+            for (int x = 0; x < 9; x++) for (int z = 0; z < 9; z++) for (int y = 0; y < 20; y++) {
+                BlockState s = plan(p.kind, x, y, z);
+                // a door is two blocks and one thing
+                if (s != null && !(s.hasProperty(DoorBlock.HALF) && s.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER)) built.merge(BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath(), 1, Integer::sum);
+            }
+            List<String> more = new ArrayList<>();
+            int left = 0, all = 0;
+            for (var b : built.entrySet()) {
+                int is = blocks.getOrDefault(b.getKey(), 0);
+                if (is > b.getValue() * (b.getKey().endsWith("_door") ? 2 : 1)) more.add(b.getKey() + " " + is + " of " + b.getValue());
+                left += is;
+                all += b.getValue();
+            }
+            Base.LOG.info("LIVED judge plot={} kind={} dim={} life={} touched={} without={} cut={} tokens={} wrong={} more={} left={} of {} stands={} blocks={}", p.id, p.kind, p.level.dimension().location().getPath(), life, p.touched, p.without, p.cut, p.tokens, wrong, more, left, all, stands.size(), blocks);
             if (laws != null) for (long off : laws.engine.audit()) if (off != 0) Base.LOG.warn("LIVED the sum does not close by {} in {}", off, p.level.dimension().location());
             for (int n = p.first; n < p.first + p.tokens; n++) gone.remove(n);
             p.state = State.EMPTY;

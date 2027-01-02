@@ -129,10 +129,10 @@ def judge(at):
     """What is wrong, by name. What a life without the engine has left may lack what flew, and nothing may be there twice."""
     text = (at / "all.log").read_text(errors="replace")
     bad = []
-    kinds = collections.defaultdict(collections.Counter)
+    kinds = collections.defaultdict(lambda: collections.defaultdict(list))
     n = collections.Counter()
-    for m in re.finditer(r"LIVED judge (plot=\d+ kind=(\d) dim=(\S+) life=(\d+) touched=(\w+) without=(\w+) cut=(\w+) tokens=(\d+)) wrong=\[(.*?)\] stands=(\d+) (\w+) blocks=(.*)", text):
-        what, kind, dim, life, touched, without, cut, tokens, wrong, stands, mark, blocks = m.groups()
+    for m in re.finditer(r"LIVED judge (plot=\d+ kind=(\d) dim=(\S+) life=(\d+) touched=(\w+) without=(\w+) cut=(\w+) tokens=(\d+)) wrong=\[(.*?)\] more=\[(.*?)\] left=(\d+) of (\d+) stands=(\d+) blocks=(.*)", text):
+        what, kind, dim, life, touched, without, cut, tokens, wrong, more, left, built, stands, blocks = m.groups()
         n["houses"] += 1
         n["tokens"] += int(tokens)
         n["cut"] += cut == "true"
@@ -143,24 +143,27 @@ def judge(at):
             w = [x for x in w if int(x.split("x")[1]) > 5]
         if w:
             bad.append(f"things: {what}: {w}")
+        # what a player has built there and what he had of the same kind is no doubling
+        if more:
+            bad.append(f"blocks: {what}: {more}")
         if touched == "false" and without == "false":
-            kinds[kind][(stands, mark)] += 1
+            kinds[kind][cut == "true"].append((int(stands), int(left), int(built)))
     for k, c in sorted(kinds.items()):
-        most = c.most_common(1)[0]
-        print(f"kind {k}: {sum(c.values())} houses, {most[1]} stand alike with {most[0][0]} blocks" + "".join(f"; {v} with {s}" for (s, _), v in c.most_common()[1:8]))
-        n["unlike"] += sum(c.values()) - most[1]
+        for cut, l in sorted(c.items()):
+            stood, left = sorted(x[0] for x in l), sorted(x[1] for x in l)
+            print(f"kind {k}{', over an end' if cut else ''}: {len(l)} houses of {l[0][2]} blocks; in place {stood[0]} to {stood[-1]}, middle {stood[len(l) // 2]}; there at all {left[0]} to {left[-1]}, middle {left[len(l) // 2]}")
     for m in re.finditer(r"LIVED (stuck: .{0,300}|the sum does not close.*)", text):
         bad.append(m.group(1))
     errors = collections.Counter(re.sub(r"[-\d]+", "#", m.group(1))[:220] for m in re.finditer(r"/(?:ERROR|FATAL)\] \[[^\]]*\]: (.*)", text))
     bad += [f"error x{c}: {e}" for e, c in errors.most_common(12)]
     for m in list(re.finditer(r"LIVED stat (.*)", text))[-1:]:
         print("last:", m.group(1))
-    print(f"{n['houses']} houses ({n['cut']} over an end of the process, {n['touched']} touched meanwhile, {n['without']} played without the engine), {n['tokens']} kinds of things, {n['unlike']} houses unlike the rest, "
+    print(f"{n['houses']} houses ({n['cut']} over an end of the process, {n['touched']} touched meanwhile, {n['without']} played without the engine), {n['tokens']} kinds of things, "
           f"{text.count('LIVED life')} lives")
     for b in bad[:40]:
         print("WRONG", b)
     print("wrong:", len(bad))
-    return 1 if bad or n["unlike"] or not n["houses"] else 0
+    return 1 if bad or not n["houses"] else 0
 
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
