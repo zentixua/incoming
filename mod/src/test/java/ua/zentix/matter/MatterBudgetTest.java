@@ -22,7 +22,7 @@ class MatterBudgetTest {
             double wanted = Math.min(need / Math.pow(tight, 2), slots);
             told.add(wanted); double due = told.size() > LAG ? told.remove() : used;
             used = wanted > used ? wanted : Math.max(Math.min(used, due), wanted);      // finer bricks come at once
-            tight = MatterEngine.tight(tight, (float) (1 - used / slots), (float) (Math.max(used - wanted, 0) / slots), (int) used, few);
+            tight = MatterEngine.tight(tight, (float) (1 - used / slots), (float) (Math.max(used - wanted, 0) / slots), (int) used, few, 1);
             most = Math.max(most, tight);
         }
     }
@@ -71,7 +71,7 @@ class MatterBudgetTest {
                 double own = Math.min(strike / Math.pow(tight, 2), SLOTS); beside.told.add(own); double left = beside.told.size() > LAG ? beside.told.remove() : beside.used;
                 beside.used = own > beside.used ? own : Math.max(Math.min(beside.used, left), own);
                 double may = MatterEngine.may((int) beside.used, SLOTS); aside = MatterEngine.giving(aside, wanted, (int) trail, may);
-                tight = MatterEngine.tight(tight, (float) ((SLOTS - beside.used - trail + MatterEngine.gives(aside, (int) trail, may)) / SLOTS), (float) (Math.max(beside.used - own, 0) / SLOTS), (int) (beside.used + trail), few);
+                tight = MatterEngine.tight(tight, (float) ((SLOTS - beside.used - trail + MatterEngine.gives(aside, (int) trail, may)) / SLOTS), (float) (Math.max(beside.used - own, 0) / SLOTS), (int) (beside.used + trail), few, 1);
                 most = Math.max(most, tight); if (i > 60 + 2 * LAG) full = Math.max(full, beside.used + trail);
             }
             assertTrue(most <= 1.05 * alone.most, need + " bricks: cells " + most + " times coarser, alone " + alone.most);
@@ -88,7 +88,7 @@ class MatterBudgetTest {
         for (int i = 0; i < 800; i++) {
             double held = MatterEngine.resting(.1 * i, true) * SLOTS, left = SLOTS - held, wanted = Math.min(4000 / Math.pow(c.tight, 2), SLOTS);
             c.told.add(wanted); double due = c.told.size() > LAG ? c.told.remove() : c.used; c.used = wanted > c.used ? wanted : Math.max(Math.min(c.used, due), wanted);
-            float t = MatterEngine.tight(c.tight, (float) ((SLOTS - held - c.used) / left), (float) (Math.max(c.used - wanted, 0) / left), (int) c.used, FEW);
+            float t = MatterEngine.tight(c.tight, (float) ((SLOTS - held - c.used) / left), (float) (Math.max(c.used - wanted, 0) / left), (int) c.used, FEW, 1);
             fastest = Math.max(fastest, t / c.tight); c.tight = t;
         }
         assertTrue(fastest < 1.012, "in one step " + fastest + " times"); assertTrue(c.used < .65 * was, was + " bricks, then " + c.used); assertTrue(c.tight < 1.45 * before, before + " then " + c.tight);
@@ -106,7 +106,7 @@ class MatterBudgetTest {
                 alone.step(need); double own = Math.min(need / Math.pow(tight, 2), slots); beside.told.add(own); double left = beside.told.size() > LAG ? beside.told.remove() : beside.used;
                 beside.used = own > beside.used ? own : Math.max(Math.min(beside.used, left), own);
                 double may = MatterEngine.mayFar((int) beside.used, slots); far = MatterEngine.giving(far, wanted, (int) smoke, may, MatterEngine.WIDEST);
-                tight = MatterEngine.tight(tight, (float) ((slots - beside.used - smoke + MatterEngine.gone(far, (int) smoke, wanted)) / slots), (float) (Math.max(beside.used - own, 0) / slots), (int) (beside.used + smoke), few);
+                tight = MatterEngine.tight(tight, (float) ((slots - beside.used - smoke + MatterEngine.gone(far, (int) smoke, wanted)) / slots), (float) (Math.max(beside.used - own, 0) / slots), (int) (beside.used + smoke), few, 1);
                 late = Math.max(late, tight); if (i > 2 * LAG) full = Math.max(full, beside.used + smoke);
             }
             assertTrue(late <= 1.05 * alone.most, need + " after " + before + ": cells " + late + " times coarser, alone " + alone.most); assertTrue(full < .97 * slots, need + " after " + before + ": " + full + " bricks taken");
@@ -121,7 +121,7 @@ class MatterBudgetTest {
             double need = i < 60 ? 2200 : 900, own = need / Math.pow(tight, 2), room = slots - old - last; boolean refused = own > room; double wanted = Math.min(own, room);
             told.add(wanted); double due = told.size() > LAG ? told.remove() : used; used = wanted > used ? wanted : Math.max(Math.min(used, due), wanted);
             double free = (slots - old - used) / slots + MatterEngine.TAKES; if (refused) free = Math.min(free, MatterEngine.DENIED);
-            tight = MatterEngine.tight(tight, (float) free, (float) ((used - wanted) / slots), (int) (used + old), 102);
+            tight = MatterEngine.tight(tight, (float) free, (float) ((used - wanted) / slots), (int) (used + old), 102, 1);
             if (i > 160) assertTrue(tight < 1.05 * Math.sqrt(900 / room), i + ": " + tight + ", enough " + Math.sqrt(900 / room));
         }
     }

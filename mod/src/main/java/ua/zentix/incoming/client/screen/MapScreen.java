@@ -23,6 +23,7 @@ import org.lwjgl.glfw.GLFW;
 import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.aim.Designator;
 import ua.zentix.incoming.client.hud.Alerts;
 import ua.zentix.incoming.client.hud.ClientFlights;
@@ -79,6 +80,10 @@ import java.util.function.Supplier;
  * earlier launches nothing.
  */
 public class MapScreen extends Screen {
+    static {
+        LeftWorld.session(MapScreen::reset);
+    }
+
     /** Pixels per block: from 1024 blocks per pixel to 8 pixels per block. */
     private static final double MIN_SCALE = 1.0 / 1024, MAX_SCALE = 8, ZOOM_STEP = 1.25;
     /** Mouse movement beyond this, pixels, drags instead of clicking; a sign answers the pointer within {@link #PICK}. */

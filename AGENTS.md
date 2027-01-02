@@ -95,7 +95,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 | Try any change in the running game | dev client on a real map: `tools/dev_client.sh`, by hand `runClient -PhotSwap` | `client-runs` |
 | See or hear one effect: frames, clip, sound at exact seconds | sandbox on flat ground: `tools/sandbox.sh`; a library's part without Incoming: its scenes `lab …` | `sandbox` |
 | Smoke, dust, haze, mushroom: many quick trials without the game; smoke missing or jumping | smoke lab: `tools/matter_lab/run.sh`; hard cases in the game: `tools/matter_scenes/` | `smoke-lab` |
-| Judge a look, a motion or a sound, find what differs from the reference or from before | fingerprint: `tools/fingerprint.py`; motion and repetition: `tools/clip_metrics.py`; sound near, far, on small speakers: `tools/audition_sounds.py` | `look` |
+| Judge a look, a motion or a sound, find what differs from the reference or from before | fingerprint: `tools/fingerprint.py`; motion and repetition: `tools/clip_metrics.py`; sound near, far, on small speakers: `tools/audition_sounds.py`; a blast that is heard as a blow: `tools/sound_judge/` | `look` |
 | Why this pixel, spot, hole or flicker | a captured frame asked in numbers, RenderDoc: `tools/renderdoc.sh` | `deep-debug` |
 | Which pass is slow on the card and what holds it | Nsight: `tools/nsight.sh`; without a card, registers: `tools/matter_lab/registers.py` | `deep-debug`, `smoke-lab` |
 | FPS, long frames | `tools/dev_client.sh probe` | `client-runs` |
@@ -110,6 +110,8 @@ The whole workshop, so look here before making anything of your own, a script fo
 | Shaders on AMD, on macOS's limits, one term alone, without a game | `tools/amd_shader_check.py`, `tools/shader_samplers_gl.py`, `tools/*_gl.py` | `tools.md` |
 | Behaviour and laws, a regression test | GameTest, unit tests, the flight sweep (`runScenarioSweep`) | `gametest.md`, `unit-tests.md` |
 | Several players, joining and leaving | `tools/mp_scenario.sh` | `client-runs` |
+| What each player's line carries after a nuke or in a raid, slow internet; a portal during a raid | `tools/line.py`; `tools/portal.py` | header |
+| A missile jerks, stops or is gone in flight | `tools/flown.py` | header |
 | A server over hours of play: heap, ticks, chunks, saved data | `tools/soak.py` | header |
 | A nuke's ruins block by block; an old world, a clean installation | `tools/nuke_survey.py`; `tools/old_world.py`, `tools/clean_install.py` | header; `release` |
 | Make textures, models, interface, sounds | `tools/gen_*.py`, `tools/build_sounds.py`; never edited by hand | `tools.md` |

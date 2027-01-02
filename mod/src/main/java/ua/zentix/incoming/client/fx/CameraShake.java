@@ -12,6 +12,7 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3d;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.TickTime;
 import ua.zentix.incoming.nuclear.model.BodySway;
 import ua.zentix.incoming.nuclear.model.ShockAtBody;
@@ -46,6 +47,10 @@ import java.util.List;
  * fades to zero — no jerk. Then only body lean and head sway remain ({@link BodySway}).
  */
 public final class CameraShake {
+    static {
+        LeftWorld.session(CameraShake::reset);
+    }
+
     /** Active ground impulses ({@link #ground}). */
     private static final List<Ground> GROUNDS = new ArrayList<>();
     /**

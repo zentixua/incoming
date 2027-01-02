@@ -50,7 +50,6 @@ import ua.zentix.incoming.client.hud.BossBars;
 import ua.zentix.incoming.client.hud.RadarScope;
 import ua.zentix.incoming.client.hud.StrikesHud;
 import ua.zentix.incoming.client.map.MapPlayers;
-import ua.zentix.incoming.client.map.MapTarget;
 import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.client.nuclear.AnimalSilence;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
@@ -77,7 +76,6 @@ import ua.zentix.incoming.client.screen.MapScreen;
 import ua.zentix.incoming.client.screen.NuclearHold;
 import ua.zentix.incoming.client.sound.BlastSounds;
 import ua.zentix.incoming.client.sound.ClientSounds;
-import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.client.sound.StrikeClatter;
 import ua.zentix.incoming.entity.DebrisEntity;
 import ua.zentix.incoming.entity.SpentBoosterEntity;
@@ -97,6 +95,8 @@ public final class IncomingClient {
     private static final int UNLIT_TINT = 0x7C7C84;
 
     public IncomingClient(IEventBus modBus, ModContainer container) {
+        // first: the systems below forget what the player's own view keeps, and a camera's may still stand in its place
+        LeftWorld.session(ua.zentix.scene.view.FxViews::clear);
         container.registerExtensionPoint(IConfigScreenFactory.class, SettingsScreen::new);
         Vacated.listen(level -> (at, was, now) -> RuinsAhead.blockChanged(at));
         modBus.addListener(IncomingClient::renderers);
@@ -153,18 +153,15 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(ClientNuclear::respawned);
         NeoForge.EVENT_BUS.addListener(ClientFlights::onJoin);
         NeoForge.EVENT_BUS.addListener(ClientFlights::onLeave);
-        NeoForge.EVENT_BUS.addListener(ClientFlights::onLevelUnload);
-        NeoForge.EVENT_BUS.addListener(ProjectileCamera::onLevelUnload);
         NeoForge.EVENT_BUS.addListener(ScreenProjection::capture);
         NeoForge.EVENT_BUS.addListener(NukeRenderer::render);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> FlashSections.light());
-        NeoForge.EVENT_BUS.addListener(IncomingClient::left);
+        NeoForge.EVENT_BUS.addListener(LeftWorld::unloads);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> WaveFalls.frame(e.getPartialTick().getGameTimeDeltaPartialTick(true)));
         NeoForge.EVENT_BUS.addListener(WaveFalls::draw);
         ua.zentix.scene.Shadows.add((buffers, pose, view, eye) -> WaveFalls.shadows(pose.pose(), eye));
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FlashMarksMesh::onSection);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FlashMarksClient::onChunkUnload);
-        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FlashMarksClient::onLevelUnload);
         NeoForge.EVENT_BUS.addListener(FxLayer::render);
         NeoForge.EVENT_BUS.addListener(FxLayer::debugText);
         NeoForge.EVENT_BUS.addListener(NukeRenderer::renderRain);
@@ -258,16 +255,6 @@ public final class IncomingClient {
         else if (entity instanceof DebrisEntity d) Exhaust.debris(d);
         else if (entity instanceof SpentBoosterEntity b) Exhaust.spent(b);
         else if (entity instanceof InterceptorEntity i) Exhaust.interceptor(i);
-    }
-
-    /**
-     * The player leaves the world. The game draws one frame more between letting a world go and taking the next ({@code Minecraft.setLevel}), and what worked on the
-     * old one in it was a sign of life: Flywheel, which had let the world go too, took it back for good, some 35 MB a time.
-     */
-    private static void left(net.neoforged.neoforge.event.level.LevelEvent.Unload e) {
-        if (e.getLevel() != Minecraft.getInstance().level) return;
-        FlashSections.left();
-        WaveFalls.clear();
     }
 
     private static void preTick(ClientTickEvent.Pre e) {
@@ -408,46 +395,7 @@ public final class IncomingClient {
     private static boolean nukeWarmed;
 
     private static void logout(ClientPlayerNetworkEvent.LoggingOut e) {
-        resetSession();
-    }
-
-    /** Everything the client holds about the world: sounds, tracks, effects, the nuke, map; world exit (and devtest effects sandbox). */
-    public static void resetSession() {
-        ua.zentix.scene.view.FxViews.clear();
-        ClientStall.reset();
-        VoxyIngest.reset();
-        ua.zentix.incoming.client.fx.BlastTime.reset();
-        ClientSounds.reset();
-        FlightTracks.logout();
-        FarRenderer.reset();
-        ua.zentix.incoming.client.fx.smoke.ThinSmoke.reset();
-        ua.zentix.incoming.client.matter.MatterGame.reset();
-        ua.zentix.incoming.client.fx.FireSmoke.reset();
-        ClientStrikeClouds.reset();
-        FxPool.INSTANCE.clear();
-        FxLayer.reset();
-        Fragments.reset();
-        Effects.clear();
-        CameraShake.reset();
-        Flash.reset();
-        Concussion.reset();
-        Alerts.reset();
-        ProjectileCamera.reset();
-        ClientFlights.reset();
-        BossBars.reset();
-        Designator.reset();
-        NuclearHold.forget();
-        RadarScope.reset();
-        ClientNuclear.reset();
-        FlashSections.reset();
-        ua.zentix.incoming.client.nuclear.FrightPose.reset();
-        ua.zentix.incoming.client.nuclear.FlashMarksClient.reset();
-        MapTarget.reset();
-        MapPlayers.reset();
-        MapScreen.reset();
-        TerrainTiles.reset();
-        FarLand.reset();
-        Replay.reset();
+        LeftWorld.leave();
     }
 
     /**
