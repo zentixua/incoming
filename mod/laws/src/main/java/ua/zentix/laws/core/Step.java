@@ -35,6 +35,29 @@ public final class Step implements Sees {
         return (T) a;
     }
 
+    private static final Object HANGS = new Object();
+    /**
+     * {@link Hangs#together}, found once for the tick, for this step or one begun anew asks it of the same houses again and again. {@code is}: what the land is made of, rubble as air; always the same of one step. Not to be changed by who has it.
+     */
+    public List<Long> together(java.util.function.LongFunction<ua.zentix.destruction.law.Stuff> is, Collection<Long> from) {
+        Map<Long, List<Long>> known = once(HANGS, HashMap::new);
+        Set<List<Long>> all = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (long a : from) {
+            List<Long> l = known.get(a);
+            if (l == null) {
+                if (!Hangs.built(is.apply(a))) continue;
+                l = Collections.unmodifiableList(Hangs.together(is, List.of(a)));
+                for (long b : l) known.put(b, l);
+            }
+            all.add(l);
+        }
+        if (all.size() == 1) return all.iterator().next();
+        List<Long> l = new ArrayList<>();
+        for (List<Long> v : all) l.addAll(v);
+        l.sort(Hangs.ORDER);
+        return l;
+    }
+
     /** A dear question: its name says all that it hangs on ({@link #once}), and how long it will take, ms or so. */
     public record Question(Object key, double weight, java.util.function.Supplier<?> answer) {}
 

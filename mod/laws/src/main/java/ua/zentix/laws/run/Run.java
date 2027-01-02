@@ -8,6 +8,7 @@ import ua.zentix.laws.seam.*;
 
 import java.io.*;
 import java.util.*;
+import java.util.function.LongFunction;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** The solvers behind the account's door: what comes to some land in a tick goes to the one whose matter it is, and what he says is given and taken on the account. */
@@ -77,7 +78,7 @@ public final class Run implements Laws {
 
     @Override public void step(Step s) {
         // whoever does anything to a block has the whole building it is in for himself, or another step of this tick could answer for the same block
-        Set<Long> touched = new TreeSet<>(Hangs.ORDER);
+        Set<Long> touched = new LinkedHashSet<>();
         for (Mail m : s.mail) switch (m) {
             case Rest r -> touched.add(r.at());
             case Light l -> touched.add(l.at());
@@ -240,7 +241,7 @@ public final class Run implements Laws {
     boolean loose(int c) { return c != 0 && facts.stuff(c).form() == Stuff.Form.LOOSE; }
     /** Of what is built; rubble lies on it and is none of it. */
     int part(Sees s, long at) { int c = s.at(at); return c != 0 && built(c) && s.loose(at) ? 0 : c; }
-    List<Long> together(Sees s, Collection<Long> from) { return Hangs.together(a -> stuff(part(s, a)), from); }
+    List<Long> together(Sees s, Collection<Long> from) { LongFunction<Stuff> is = a -> stuff(part(s, a)); return s instanceof Step t ? t.together(is, from) : Hangs.together(is, from); }
     boolean burns(int c) { return facts.turned(c, "burnt") != c; }
     /** What so many mg of that block give as they burn. */
     double joules(int c, long mg) {
