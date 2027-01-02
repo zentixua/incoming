@@ -321,6 +321,7 @@ public final class Engine implements Land {
         }
         // the log is played again, and it was given up before this step
         for (Loose l : s.loosed) if (due.has(l.piece()) == Due.Has.LOST) falls(l.piece());
+        notes.add(s.notes);
         steps++;
         stale = true;
         ahead.changed();
@@ -355,6 +356,7 @@ public final class Engine implements Land {
     private void tidy() {
         long f = floor();
         if (world % 20 == 0) forget(f);
+        if (world % 200 == 0) notes.forget(world);
         found.values().removeIf(x -> x.tick < f);
         if (world % 200 == 0) laid.values().removeIf(l -> { for (int k = 0; k < l.length; k += 2) if ((l[k] >> 1) + LOOSE >= f) return false; return true; });
         // what is not looked through yet still needs them
