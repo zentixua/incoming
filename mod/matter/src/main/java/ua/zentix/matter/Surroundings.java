@@ -35,8 +35,9 @@ public interface Surroundings extends Land {
      * @param round   what that colour is more or less by the way it is seen, for the {@link MatterPicture#WAYS} ways of {@link MatterPicture#way}, three numbers each; null: the same all round
      * @param air     what hides the distance: haze, clean air and weather, each 1/m, and 1/height of the haze, 1/m; where a fifth is given, how much of that air has the far air's light near the eye too, 0 to 1
      * @param open    light at the blocks near the eye, null: unknown, and matter in a room is lit as outside
+     * @param white   the share of its daylight that white matter shows in this picture, by colour: a shader pack has a white of its own. Dark matter keeps all of its light; null: white does too
      */
-    record Sky(org.joml.Vector3f toSun, float[] sun, float[] sky, float[] haze, @Nullable float[] round, float[] air, @Nullable Near open) {}
+    record Sky(org.joml.Vector3f toSun, float[] sun, float[] sky, float[] haze, @Nullable float[] round, float[] air, @Nullable Near open, @Nullable float[] white) {}
 
     /**
      * Light at the blocks near the eye, a texel a block, wrapped: sky, lamps, and 1 where nothing but leaves is above.

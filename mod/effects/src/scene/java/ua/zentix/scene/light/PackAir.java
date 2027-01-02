@@ -12,6 +12,7 @@ import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL30C;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Sea;
+import ua.zentix.matter.Surroundings;
 import ua.zentix.scene.view.Readback;
 import ua.zentix.scene.view.ShaderPack;
 
@@ -24,6 +25,8 @@ public final class PackAir {
 
     /** The switch. */
     public static boolean on = !"false".equals(System.getProperty("zentix.pack_air"));
+    /** Whether white matter is shown by the pack's white; false: by ours, to compare. */
+    public static boolean whites = true;
 
     /**
      * presentation: how much of the thickness the land tells far smoke takes. By all of it smoke at 3 km under Photon is almost gone, as the land there is; by this about half of its contrast is left, and at 6 km about a third. Colour and
@@ -34,6 +37,7 @@ public final class PackAir {
     private static final int W = 96, H = 54, SLOTS = Readback.SLOTS;
     private static final long APART = 60_000_000;
     private static final FarAir AIR = new FarAir();
+    private static final PackWhite WHITE = new PackWhite();
     private static final Matrix4f[] RAYS = {new Matrix4f(), new Matrix4f(), new Matrix4f()};
     /** The light, a byte for each part, then the distance. */
     private static final Readback READ = new Readback(8 * W * H);
@@ -108,15 +112,15 @@ public final class PackAir {
 
     private static void tell(ByteBuffer b, Matrix4f rays, double light, float sun, double up, double sea, int width, int height) {
         long now = System.nanoTime(); double seconds = read == 0 ? 0 : (now - read) / 1e9; read = now;
-        Vector3f d = new Vector3f(), ahead = FarAir.way(rays, 0, 0, new Vector3f()); AIR.begin(-Mth.sin(sun), Mth.cos(sun), 0, up, sea);
+        Vector3f d = new Vector3f(), ahead = FarAir.way(rays, 0, 0, new Vector3f()); AIR.begin(-Mth.sin(sun), Mth.cos(sun), 0, up, sea); WHITE.begin(-Mth.sin(sun), Mth.cos(sun), 0);
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
             int at = 4 * (y * W + x); float off = b.getFloat(4 * W * H + at); FarAir.way(rays, taken(x, W, width), taken(y, H, height), d);
             if (!(off > 1e6)) { if (off > 0) AIR.land(d.x, d.y, d.z, off / Math.max(d.dot(ahead), .05), LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255], light); continue; }
-            AIR.add(d.x, d.y, d.z, LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255]);
+            float red = LINEAR[b.get(at) & 255], green = LINEAR[b.get(at + 1) & 255], blue = LINEAR[b.get(at + 2) & 255]; AIR.add(d.x, d.y, d.z, red, green, blue); WHITE.add(d.x, d.y, d.z, red, green, blue);
         }
-        AIR.end(light, seconds); AIR.landed(seconds);
+        AIR.end(light, seconds); WHITE.end(light, seconds); AIR.landed(seconds);
         if (TELL && now - told > 2_000_000_000L) { told = now; int none = 0; for (int y = 0; y < H; y += 9) for (int x = 0; x < W; x += 8) if (!rays.transformProject(d.set((x + .5f) / W * 2 - 1, (y + .5f) / H * 2 - 1, 1)).isFinite()) none++;
-            Base.LOG.info("Far air under a shader pack: {}; {} of 72 ways are no number at the far plane; {} us", AIR.describe(), none, (System.nanoTime() - now) / 1000); }
+            Base.LOG.info("Far air under a shader pack: {}; white shows {}; {} of 72 ways are no number at the far plane; {} us", AIR.describe(), java.util.Arrays.toString(shown) + " of its light, " + WHITE.describe(), none, (System.nanoTime() - now) / 1000); }
     }
 
     /**
@@ -131,6 +135,10 @@ public final class PackAir {
         double light = open(level, partial); long now = System.nanoTime(); AIR.go(haze, light, (now - went) / 1e9, air[0] + air[1] + air[2]); went = now; air[4] = thick(up, air);
         return AIR.light(light, haze, true);
     }
+
+    /** {@link Surroundings.Sky#white} under this pack, {@code ours}: what white matter shows by our light; null: nothing is known. */
+    static float @Nullable [] white(ClientLevel level, float partial, double[] ours) { return shown = whites ? WHITE.of(open(level, partial), ours) : null; }
+    private static float @Nullable [] shown;
 
     /**
      * The far air for what is no matter of the engine and far off: the pack's for the game's fog colour {@code own}, as shown. Of the last frame with matter.
@@ -164,6 +172,6 @@ public final class PackAir {
 
     /** The world is left, or another pack is on: what was read and what is on its way from the card is no more. */
     public static void forget() {
-        READ.forget(); AIR.reset(); looked = read = went = 0; world.clear(); known = under = false;
+        READ.forget(); AIR.reset(); WHITE.reset(); looked = read = went = 0; world.clear(); known = under = false;
     }
 }

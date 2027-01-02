@@ -25,6 +25,7 @@ layout(std430, binding = 6) readonly buffer Balls { ivec4 nBall; Ball ball[]; };
 layout(binding = 3) uniform sampler3D OPEN;                  // near the eye, a texel a block, wrapped: green, the light lamps leave there (composite.csh)
 uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, given; where that corner lies in it
 layout(binding = 11) uniform sampler3D HEAT;                 // the carried matter, w: buoyancy, m/s2
+layout(binding = 6) uniform sampler3D MIST;                 // x: hanging drops and snow powder, of the same matter
 #include hot
 #include lobes
 #include grown
@@ -154,7 +155,7 @@ float most(vec3 was, float dense, float size) {
 void main() {
     int bi = list[OFS + int(gl_WorkGroupID.x)]; ivec3 q; if (!ringed(q)) return; ivec3 to = inHalf(nodeTexel(bi, q), HIGH), was_ = inHalf(nodeTexel(bi, q), WAS);
     if (live[bi].near == 0u) { imageStore(LIGHT, to, vec4(NONE, 0, .5, 0)); imageStore(GLOW, to, vec4(0)); imageStore(FLOW, to, vec4(0)); return; }
-    int L = br[bi].org.w; vec3 h = CELL[L], c = vec3(q) * 2. - 1.; float m = 0.; vec4 look = vec4(0); vec3 thin = vec3(0); vec2 carried_ = vec2(0); float hot = 0.;
+    int L = br[bi].org.w; vec3 h = CELL[L], c = vec3(q) * 2. - 1.; float m = 0.; vec4 look = vec4(0); vec3 thin = vec3(0); float carried_ = 0., hot = 0.;
     if (RIM == 1) {
         ivec3 t; if (beside(bi, q, t) >= 0) {
             t = inHalf(t, HIGH);
@@ -170,14 +171,14 @@ void main() {
         l.z = texelFetch(LIT, to, 0).z; imageStore(LIGHT, to, l); imageStore(GLOW, to, g); return;
     }
     // the cells that touch the node and those a cell farther: a layer one cell thick is matter too
-    for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) { vec4 a = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + x) / SZ, HIGH), 0.); m = max(m, a.w); look += a; if (DARK == 1 || HOT[0].w > 0.) { vec4 a1 = textureLod(HEAT, (vec3(br[b].base.xyz) + 1. + x) / SZ, 0.); hot += a.w * a1.w; carried_ += vec2(a1.x, a1.y + a1.z); } thin -= (vec3(oct(i & 7)) * 2. - 1.) * a.w; } }
+    for (int i = 0; i < 16; i++) { int b = bi; vec3 x = c + (vec3(oct(i & 7)) * 2. - 1.) * (i < 8 ? .5 : 1.5); if (locate(b, x)) { vec4 a = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + x) / SZ, HIGH), 0.); m = max(m, a.w); look += a; if (DARK == 1 || HOT[0].w > 0.) { vec4 a1 = textureLod(HEAT, (vec3(br[b].base.xyz) + 1. + x) / SZ, 0.); hot += a.w * a1.w; if (nBall.x > 0) carried_ += a1.x + textureLod(MIST, (vec3(br[b].base.xyz) + 1. + x) / SZ, 0.).x; } thin -= (vec3(oct(i & 7)) * 2. - 1.) * a.w; } }
     READ(16);
     meet(bi, c, m);
     // the air beside matter: the picture asks for its light between the nodes of the face behind it
     bool lit = m > 1e-6; vec4 near_ = look; 
-    for (int i = 0; i < 8 && !lit; i++) { int b = bi; vec3 x = c + (vec3(oct(i)) * 2. - 1.) * 3.5; if (locate(b, x)) { vec4 a = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + x) / SZ, HIGH), 0.); lit = a.w > 1e-6; if (lit) { near_ = a; if (DARK == 1) { a = textureLod(HEAT, (vec3(br[b].base.xyz) + 1. + x) / SZ, 0.); carried_ = vec2(a.x, a.y + a.z); } } } READ(1); }
-    // share of soot and of drops: what is carried as no dust and gives back nearly all light, for thrown soil is told by its colour alone. None in an empty place
-    float smoke = 0.; if (DARK == 1 && near_.w > 1e-6) { float rest = max(near_.w - carried_.x, 0.), drops = max(rest - carried_.y, 0.) * smoothstep(.6, .85, (near_.g - .16 * carried_.x) / max(rest, 1e-9)); smoke = min((carried_.x + drops) / near_.w, 1.); }
+    for (int i = 0; i < 8 && !lit; i++) { int b = bi; vec3 x = c + (vec3(oct(i)) * 2. - 1.) * 3.5; if (locate(b, x)) { vec4 a = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + x) / SZ, HIGH), 0.); lit = a.w > 1e-6; if (lit) { near_ = a; if (DARK == 1 && nBall.x > 0) { vec3 at = (vec3(br[b].base.xyz) + 1. + x) / SZ; carried_ = textureLod(HEAT, at, 0.).x + textureLod(MIST, at, 0.).x; } } } READ(1); }
+    // share of what hangs in the air by itself, soot and drops, as the cells carry them: dust, however pale, and what was thrown up are none of it. None in an empty place
+    float smoke = DARK == 1 && near_.w > 1e-6 ? min(carried_ / near_.w, 1.) : 0.;
     // a node inside blocks answers for the air beside it
     vec3 p = c;
     const vec3 SIDE[7] = vec3[7](vec3(.3), vec3(-.3), vec3(.3, 1.2, .3), vec3(1.3, .3, .3), vec3(-1.3, .3, .3), vec3(.3, .3, 1.3), vec3(.3, .3, -1.3));
