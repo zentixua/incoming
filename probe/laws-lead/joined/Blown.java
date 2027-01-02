@@ -494,10 +494,13 @@ public final class Blown {
                 at[4 * o] = of.at(sx * (int) Math.rint(ax * b), (int) Math.rint((y - up) * b) + up, sz * (int) Math.rint(az * b));
             }
         }
+        private int asked = -1;
+        private float[] free;
         double over(int o) {
             if (part[o] == 0) return 0;
             if (fades[o] > 0) return part[o] * (fades[o] * of.then(now - tardy[o], at[4 * o]));
-            float[] free = of.at(step);
+            // once a step for all faces: for a land that moves it is worked each time it is asked
+            if (asked != step) { asked = step; free = of.at(step); }
             double v = 0;
             for (int j = 4 * o; j < 4 * o + 4; j++) if (by[j] > 0) v += by[j] * (double) free[at[j]];
             return part[o] * v;
