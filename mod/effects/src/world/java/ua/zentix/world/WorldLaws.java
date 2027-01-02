@@ -44,6 +44,14 @@ public final class WorldLaws {
     /** What the laws have said lately, for all worlds: named by all it hangs on, blocks and distances, so it says nothing of a world and may be lost at any moment. */
     private static final Answers ANSWERS = new Answers();
 
+    /** Null: what comes loose drops straight down, by the engine's own stand-in. Set as the mods are made. */
+    static volatile @Nullable Flyer flyer;
+
+    /** From now on he flies what comes loose. Before any world is opened. */
+    public static void flies(Flyer by) {
+        flyer = by;
+    }
+
     private static final class Of {
         @Nullable LevelLaws laws;
     }
@@ -97,7 +105,7 @@ public final class WorldLaws {
         }
         LevelLaws l;
         try {
-            l = new LevelLaws(level, names -> new Run(Doors.with(new GameFacts(names)), level.getMinBuildHeight(), level.getMaxBuildHeight(), ANSWERS));
+            l = new LevelLaws(level, names -> new Run(Doors.with(new GameFacts(names)), level.getMinBuildHeight(), level.getMaxBuildHeight(), ANSWERS, flyer != null));
         } catch (UncheckedIOException x) {
             // what it has saved stays as it is, for a version that can read it
             Base.LOG.error("The engine of consequences is off in {}: what it has saved cannot be read", level.dimension().location(), x);
