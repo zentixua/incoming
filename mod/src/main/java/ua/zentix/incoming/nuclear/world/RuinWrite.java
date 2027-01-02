@@ -3,13 +3,10 @@ package ua.zentix.incoming.nuclear.world;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.ThreadedLevelLightEngine;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -17,13 +14,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.lighting.BlockLightEngine;
 import net.minecraft.world.level.lighting.ChunkSkyLightSources;
-import net.minecraft.world.level.lighting.LevelLightEngine;
-import net.minecraft.world.level.lighting.LightEngine;
-import net.minecraft.world.level.lighting.SkyLightEngine;
-import net.minecraft.world.phys.shapes.Shapes;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.WholeChunk;
 import ua.zentix.fire.Fires;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.DhUpdates;
@@ -192,12 +185,7 @@ public final class RuinWrite {
 
     /** Sections that became empty or stopped being empty tell the light engine. */
     private void sectionStatus() {
-        LevelLightEngine light = level.getChunkSource().getLightEngine();
-        for (int i = 0; i < now.length; i++) {
-            if (!RuinPlan.bit(touched, i)) continue;
-            boolean empty = now[i].hasOnlyAir();
-            if (RuinPlan.bit(wasEmpty, i) != empty) light.updateSectionStatus(SectionPos.of(pos, chunk.getSectionYFromSectionIndex(i)), empty);
-        }
+        for (int i = 0; i < now.length; i++) if (RuinPlan.bit(touched, i) && RuinPlan.bit(wasEmpty, i) != now[i].hasOnlyAir()) WholeChunk.status(level, chunk, i);
     }
 
     /** Small changes go as section packets unless a pending whole delivery will carry this write too. */
@@ -224,7 +212,7 @@ public final class RuinWrite {
         LongArrayList at = new LongArrayList();
         for (int c : cells) if ((c & (RuinPlan.LIGHT | RuinPlan.SLOW)) == RuinPlan.LIGHT) at.add(RuinPlan.at(m, c, x0, z0, minY).asLong());
         anyLight = !at.isEmpty();
-        checkLight(level.getChunkSource().getLightEngine(), pos, at.toLongArray());
+        WholeChunk.light(level, pos, at.toLongArray());
     }
 
     /**
@@ -332,32 +320,6 @@ public final class RuinWrite {
     }
 
     /**
-     * Chunk light checks in one light-engine task (like {@code LevelLightEngine.checkBlock} on its thread), not
-     * one mailbox task per position: hundreds per chunk, thousands of chunks within seconds. Non-vanilla light engine
-     * (another mod) uses individual {@code checkBlock} calls.
-     */
-    private static void checkLight(LevelLightEngine light, ChunkPos pos, long[] at) {
-        if (at.length == 0) return;
-        // block engine always present; absent means another mod computes light (Starlight, ScalableLux): task would be empty
-        if (light instanceof ThreadedLevelLightEngine threaded && light.blockEngine != null && vanilla(light.blockEngine, BlockLightEngine.class)
-                && vanilla(light.skyEngine, SkyLightEngine.class)) {
-            var block = light.blockEngine;
-            var sky = light.skyEngine;
-            threaded.addTask(pos.x, pos.z, ThreadedLevelLightEngine.TaskType.PRE_UPDATE, () -> {
-                BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-                for (long a : at) {
-                    p.set(a);
-                    block.checkBlock(p);
-                    if (sky != null) sky.checkBlock(p);
-                }
-            });
-            return;
-        }
-        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-        for (long a : at) light.checkBlock(p.set(a));
-    }
-
-    /**
      * Column heightmaps/sky sources from plan. Live pre-ruin value differs (column edited since plan):
      * false, nothing changed; caller rescans plan columns from chunk.
      */
@@ -377,12 +339,8 @@ public final class RuinWrite {
     }
 
     /**
-     * Heightmaps/lower sky sources of all plan-position columns from chunk after writes, like
-     * {@code Heightmap.primeHeightmaps} and {@code ChunkSkyLightSources.fillFrom}, one pass per column for all
-     * maps/sky, only downward from highest plan position: replacement changed nothing above, live world value
-     * there valid. Chunk edited since plan (roof above gutted house broken, lowering height to a floor
-     * removed by plan), so plan values may be stale. Columns without plan positions untouched, world
-     * maintained them; world-path block entities/POIs changed afterward.
+     * Heights and the sky's reach of all plan-position columns from the chunk after writes ({@link WholeChunk#heights}): a chunk edited since the plan (a roof above a gutted house
+     * broken, lowering the height to a floor the plan removes) makes the plan's values stale. World-path block entities/POIs change afterward.
      */
     private void rescanColumns() {
         int[] top = new int[256];
@@ -392,44 +350,7 @@ public final class RuinWrite {
             int y = minY + (RuinPlan.section(c) << 4) + ((c >> 8) & 15);
             if (y > top[c & 0xFF]) top[c & 0xFF] = y;
         }
-        ChunkSkyLightSources sky = chunk.getSkyLightSources();
-        Heightmap[] maps = new Heightmap[RuinPlan.HEIGHTMAP_TYPES.length];
-        for (int i = 0; i < maps.length; i++) maps[i] = chunk.getOrCreateHeightmapUnprimed(RuinPlan.HEIGHTMAP_TYPES[i]);
-        BlockPos.MutableBlockPos upper = new BlockPos.MutableBlockPos(), lower = new BlockPos.MutableBlockPos();
-        for (int column = 0; column < 256; column++) {
-            int t = top[column];
-            if (t == Integer.MIN_VALUE) continue;
-            int lx = column & 15, lz = column >> 4, x = x0 + lx, z = z0 + lz;
-            // search values at/below highest plan position (above belongs to unchanged block over plan)
-            int open = 0;
-            for (int i = 0; i < maps.length; i++) if (maps[i].getFirstAvailable(lx, lz) <= t + 1) open |= 1 << i;
-            boolean skyOpen = sky.get(column) <= t + 1;
-            BlockState above = chunk.getBlockState(upper.set(x, t + 1, z));
-            for (int y = t; y >= minY - 1 && (open != 0 || skyOpen); y--) {
-                BlockState below = chunk.getBlockState(lower.set(x, y, z));
-                for (int i = 0; open != 0 && i < maps.length; i++) {
-                    if ((open & 1 << i) != 0 && y >= minY && RuinPlan.HEIGHTMAP_TYPES[i].isOpaque().test(below)) {
-                        maps[i].setHeight(lx, lz, y + 1);
-                        open &= ~(1 << i);
-                    }
-                }
-                if (skyOpen) {
-                    upper.set(x, y + 1, z);
-                    if (below.getLightBlock(chunk, lower) != 0 || Shapes.faceShapeOccludes(LightEngine.getOcclusionShape(chunk, upper, above, Direction.DOWN),
-                            LightEngine.getOcclusionShape(chunk, lower, below, Direction.UP))) {
-                        sky.set(column, y + 1);
-                        skyOpen = false;
-                    }
-                }
-                above = below;
-            }
-            for (int i = 0; i < maps.length; i++) if ((open & 1 << i) != 0) maps[i].setHeight(lx, lz, minY);
-            if (skyOpen) sky.set(column, minY - 1);
-        }
-    }
-
-    private static boolean vanilla(@Nullable Object engine, Class<?> type) {
-        return engine == null || engine.getClass() == type;
+        WholeChunk.heights(chunk, RuinPlan.HEIGHTMAP_TYPES, top);
     }
 
     /**

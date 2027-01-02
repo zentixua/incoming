@@ -259,6 +259,14 @@ public final class ChunkDelivery {
                 .thenRunAsync(() -> fenced(level, pos, revision), main::tell);
     }
 
+    /** Blocks of a live chunk were written past the world ({@link ua.zentix.base.api.BlockWriter.Sends}): whole after its light where they are many or the chunk is to go whole already; false: as section deltas. */
+    public static boolean changed(ServerLevel level, LevelChunk chunk, int positions, boolean relit) {
+        boolean goes = whole(positions) || waiting(level, chunk);
+        if (goes) wholeAfterLight(level, chunk, positions, relit);
+        else deltas(positions);
+        return goes;
+    }
+
     /** The chunk just written carries the marks of a flash: it goes while the picture is white ({@link #FLASH_PER_TICK}). false: it does not go whole. */
     public static boolean flash(ServerLevel level, long chunk) {
         PendingWhole pending = get(level).wholeWaiting.get(chunk);

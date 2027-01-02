@@ -160,6 +160,8 @@ public final class Incoming {
                 ua.zentix.incoming.compat.DhUpdates.mark(level, chunk, at);
             });
         });
+        // a chunk much of which has changed goes to the players as the nuke's ruins do: whole, after its light, as many as their client and their line take
+        ua.zentix.base.api.BlockWriter.sends(ua.zentix.incoming.work.ChunkDelivery::changed);
         // flight and the blast wave are never jumped: a jump counted during a front waits for it to cross
         ua.zentix.base.api.WorldClock.holdJumpsWhile(ua.zentix.incoming.nuclear.NuclearStrikes::frontCrossing);
         // a held night seen by someone awake on waking: strikes born during the hold drop it
