@@ -1,17 +1,14 @@
 package ua.zentix.fire.law;
 
-import it.unimi.dsi.fastutil.bytes.ByteArrayList;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
-import it.unimi.dsi.fastutil.longs.Long2IntLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Roofs;
+import ua.zentix.laws.keys.Bytes;
+import ua.zentix.laws.keys.Ints;
+import ua.zentix.laws.keys.LongInts;
+import ua.zentix.laws.keys.LongMap;
+import ua.zentix.laws.keys.Longs;
 
 /**
  * The air under roofs that a fire has to do with: each run of it that hangs together is a {@link Hall}, cut into pieces a block high, by cubes of 8 and at narrow places, whose air {@link Draft} moves. Air with no roof over it,
@@ -36,8 +33,8 @@ public final class Halls {
     /** One run of air. Its arrays are never changed once read; what moves is in {@link #air}. */
     static final class Hall {
         final Draft air = new Draft();
-        final LongArrayList cells = new LongArrayList();
-        final Long2IntOpenHashMap piece = new Long2IntOpenHashMap();
+        final Longs cells = new Longs();
+        final LongInts piece = new LongInts();
         int n;
         /** Of each piece: blocks of air, the piece over most of it or -1, its walls that do not burn, and of them the floor. */
         int[] size, above, inert, floor;
@@ -51,16 +48,16 @@ public final class Halls {
         /** kg of oxygen a second its flames took in the last step. */
         double[] used;
         /** What can burn or burst round it: where, beside which piece, on which side. */
-        final LongArrayList face = new LongArrayList();
-        final IntArrayList of = new IntArrayList();
-        final ByteArrayList side = new ByteArrayList();
+        final Longs face = new Longs();
+        final Ints of = new Ints();
+        final Bytes side = new Bytes();
         Cell[] cell;
         /** Openings to the yard: the place outside each, and the link that is its share of. */
-        final LongArrayList mouth = new LongArrayList();
-        final IntArrayList lets = new IntArrayList();
+        final Longs mouth = new Longs();
+        final Ints lets = new Ints();
         /** The side of its place each opening is on. */
-        final ByteArrayList way = new ByteArrayList();
-        final IntArrayList parts = new IntArrayList();
+        final Bytes way = new Bytes();
+        final Ints parts = new Ints();
         int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1, roofs;
         long read;
         /** The fire's second it was read in. */
@@ -78,7 +75,7 @@ public final class Halls {
     }
 
     /** What a point of smoky air is asked by, on any thread: never changed once made. */
-    record Smoke(int x0, int y0, int z0, int x1, int y1, int z1, Long2IntOpenHashMap piece, double[] soot) {}
+    record Smoke(int x0, int y0, int z0, int x1, int y1, int z1, LongInts piece, double[] soot) {}
 
     private final Place place;
     private final Changes changes;
@@ -88,7 +85,7 @@ public final class Halls {
     double clock;
     private boolean blind;
     private int high;
-    private volatile Long2ObjectOpenHashMap<List<Smoke>> smoke = new Long2ObjectOpenHashMap<>();
+    private volatile LongMap<List<Smoke>> smoke = new LongMap<>();
     /** Halls a new one took a part of: the rest of each is read anew. */
     private final List<Hall> torn = new ArrayList<>();
 
@@ -108,7 +105,7 @@ public final class Halls {
         });
     }
 
-    static int keepsOff(@Nullable Stuff s) {
+    static int keepsOff(Stuff s) {
         return s == null ? -1 : s != Stuff.AIR && s != Stuff.LEAVES && s != Stuff.GRASS ? 1 : 0;
     }
 
@@ -149,14 +146,14 @@ public final class Halls {
         all.clear();
         halls.clear();
         roofs.clear();
-        smoke = new Long2ObjectOpenHashMap<>();
+        smoke = new LongMap<>();
     }
 
     // ---- finding them
 
     /** Whether all round it stands as it was read. */
     boolean holds(Hall h) {
-        return !h.lost && changes.holds(h.read, h.cells.getLong(0), h.x0 - 2, h.y0 - 1, h.z0 - 2, h.x1 + 2, Math.max(h.roofs, h.y1 + 1), h.z1 + 2);
+        return !h.lost && changes.holds(h.read, h.cells.get(0), h.x0 - 2, h.y0 - 1, h.z0 - 2, h.x1 + 2, Math.max(h.roofs, h.y1 + 1), h.z1 + 2);
     }
 
     /** Those that are no more leave the list: never while somebody goes through it. */
@@ -181,14 +178,14 @@ public final class Halls {
     private Look look = Look.ASLEEP;
     private final List<Hall> asleep = new ArrayList<>();
     private List<Hall> again = List.of();
-    private final LongArrayList sought = new LongArrayList();
+    private final Longs sought = new Longs();
     /** Whose six sides the first of those are. */
     private final List<Cell> askers = new ArrayList<>();
     private int next, left;
     /** The hall whose places are gone through: first for what is left of it, then to let go of them. */
-    private @Nullable Hall old;
+    private Hall old;
     private int oldAt;
-    private @Nullable Reading reading;
+    private Reading reading;
 
     void begin() {
         roofs.clear();
@@ -251,19 +248,19 @@ public final class Halls {
             case SOUGHT -> {
                 if (next < sought.size()) {
                     if (next % 6 == 0 && next / 6 < askers.size()) askers.get(next / 6).seek = false;
-                    seek(sought.getLong(next++));
+                    seek(sought.get(next++));
                 } else {
                     // rooms of a save in which nothing burns any more: shut, and hot still
                     look = Look.SAVED;
                     sought.clear();
                     askers.clear();
-                    sought.addAll(saved.keySet());
+                    for (long p : saved.toArray()) sought.add(p);
                     next = 0;
                 }
             }
             case SAVED -> {
                 if (next < sought.size()) {
-                    long at = sought.getLong(next++);
+                    long at = sought.get(next++);
                     if (place.ready(Place.x(at), Place.z(at))) seek(at);
                 } else {
                     look = Look.TORN;
@@ -291,7 +288,7 @@ public final class Halls {
             return;
         }
         int i = oldAt++;
-        long at = i < 0 ? h.from : h.cells.getLong(i % all);
+        long at = i < 0 ? h.from : h.cells.get(i % all);
         if (halls.get(at) != h) return;
         if (i < all) seek(at);
         // no room any more: its air is the yard's
@@ -314,10 +311,10 @@ public final class Halls {
     }
 
     /** What was sought last has its answer; null: it is out of doors. */
-    private void found(@Nullable Hall is) {
+    private void found(Hall is) {
         if (old != null) return;
         if (look == Look.SOUGHT && next % 6 == 0 && next / 6 <= askers.size()) askers.get(next / 6 - 1).seek |= blind;
-        if (look == Look.SAVED && is == null) saved.remove(sought.getLong(next - 1));
+        if (look == Look.SAVED && is == null) saved.remove(sought.get(next - 1));
     }
 
     /** One hall on its way from the first place of it to a {@link Hall}. Nobody sees anything of it before its last part. */
@@ -326,23 +323,23 @@ public final class Halls {
 
         final Hall h = new Hall();
         /** Once it is read: {@link #h}, or null where it is the yard. */
-        @Nullable Hall is;
-        private final LongArrayList cells = h.cells;
-        private final Long2IntOpenHashMap at = h.piece;
+        Hall is;
+        private final Longs cells = h.cells;
+        private final LongInts at = h.piece;
         private Part part = Part.FLOOD;
         private int i, all, parts;
         private int[] of, to, best, number, level;
         private boolean[] narrow;
-        private final IntArrayList first = new IntArrayList(), size = new IntArrayList(), q = new IntArrayList();
-        private final Long2IntLinkedOpenHashMap beside = new Long2IntLinkedOpenHashMap();
+        private final Ints first = new Ints(), size = new Ints(), q = new Ints();
+        private final LongInts beside = new LongInts();
         // by what they are put in order: z, x, y in turn, each by counting
         private long[] from, sorted;
         private int[] counts;
         private int key;
         private boolean counted;
         // by pair of pieces and kind: faces of both wide, of a throat, upward; to the yard by side, up and down
-        private final Long2IntLinkedOpenHashMap links = new Long2IntLinkedOpenHashMap();
-        private final LongArrayList outs = new LongArrayList();
+        private final LongInts links = new LongInts();
+        private final Longs outs = new Longs();
         private int[] walls;
         // of each piece what its places brought
         private int[] had;
@@ -351,9 +348,6 @@ public final class Halls {
         private boolean any;
 
         Reading(long from, int likely) {
-            at.ensureCapacity(likely);
-            cells.ensureCapacity(likely);
-            at.defaultReturnValue(-1);
             h.read = changes.step();
             h.found = clock;
             h.from = from;
@@ -371,11 +365,11 @@ public final class Halls {
             int end = part == Part.FLOOD ? i + PART / 2 : Math.min(all, i + PART);
             switch (part) {
                 case FLOOD -> {
-                    for (; i < end && i < cells.size(); i++) flood(cells.getLong(i));
+                    for (; i < end && i < cells.size(); i++) flood(cells.get(i));
                     if (i < cells.size()) return false;
                     if (cells.size() < NOOK && opens(h)) return true;
                     all = cells.size();
-                    from = cells.toLongArray();
+                    from = cells.toArray();
                     sorted = new long[all];
                     counts = new int[h.z1 - h.z0 + 2];
                     start(Part.ORDER);
@@ -401,7 +395,8 @@ public final class Halls {
                         return false;
                     }
                     // where the search began is no part of the answer: by height, then x, then z
-                    cells.setElements(from);
+                    cells.clear();
+                    for (long c : from) cells.add(c);
                     from = sorted = null;
                     of = new int[all];
                     narrow = new boolean[all];
@@ -409,7 +404,7 @@ public final class Halls {
                 }
                 case WALLS -> {
                     for (; i < end; i++) {
-                        long c = cells.getLong(i);
+                        long c = cells.get(i);
                         at.put(c, i);
                         int x = Place.x(c), y = Place.y(c), z = Place.z(c);
                         of[i] = -1;
@@ -425,8 +420,8 @@ public final class Halls {
                 case SMALL -> {
                     // what is too small goes to the widest beside it that is large enough; a doorway to the larger of its two rooms
                     for (; i < end; i++) {
-                        if (size.getInt(of[i]) >= SMALL) continue;
-                        long c = cells.getLong(i);
+                        if (size.get(of[i]) >= SMALL) continue;
+                        long c = cells.get(i);
                         int x = Place.x(c), y = Place.y(c), z = Place.z(c);
                         for (int s = 2; s < 6; s++) {
                             int j = at.get(Place.key(x + Fire.SIDES[s][0], y, z + Fire.SIDES[s][2]));
@@ -455,7 +450,7 @@ public final class Halls {
                     for (; i < end; i++) {
                         int p = of[i];
                         if (h.size[p]++ == 0) {
-                            h.first[p] = cells.getLong(i);
+                            h.first[p] = cells.get(i);
                             level[p] = Place.y(h.first[p]);
                         }
                     }
@@ -471,7 +466,7 @@ public final class Halls {
                     start(Part.NAME);
                 }
                 case NAME -> {
-                    for (; i < end; i++) at.put(cells.getLong(i), of[i]);
+                    for (; i < end; i++) at.put(cells.get(i), of[i]);
                     if (i < all) return false;
                     had = new int[h.n];
                     m = new double[h.n];
@@ -481,7 +476,7 @@ public final class Halls {
                     start(Part.TAKE);
                 }
                 case TAKE -> {
-                    for (; i < end; i++) take(cells.getLong(i), of[i]);
+                    for (; i < end; i++) take(cells.get(i), of[i]);
                     if (i < all) return false;
                     taken();
                     if (!saved.isEmpty()) wakes(h);
@@ -520,7 +515,7 @@ public final class Halls {
             q.clear();
             q.add(from);
             for (int k = 0; k < q.size(); k++) {
-                long c = cells.getLong(q.getInt(k));
+                long c = cells.get(q.get(k));
                 int x = Place.x(c), y = Place.y(c), z = Place.z(c);
                 for (int s = 2; s < 6; s++) {
                     int a = x + Fire.SIDES[s][0], b = z + Fire.SIDES[s][2], j = at.get(Place.key(a, y, b));
@@ -539,19 +534,19 @@ public final class Halls {
             number = new int[parts];
             for (int p = 0; p < parts; p++) to[p] = p;
             Arrays.fill(number, -1);
-            for (var b : beside.long2IntEntrySet()) {
-                int p = (int) (b.getLongKey() >> 32), o = (int) b.getLongKey();
-                boolean throat = narrow[first.getInt(p)];
-                if (size.getInt(o) <= size.getInt(p) && !(size.getInt(o) == size.getInt(p) && o < p) || narrow[first.getInt(o)] || throat && size.getInt(p) > THROAT || !throat && size.getInt(o) < SMALL) continue;
-                int worth = throat ? size.getInt(o) : b.getIntValue();
-                if (worth <= best[p]) continue;
+            beside.each((pair, faces) -> {
+                int p = (int) (pair >> 32), o = (int) pair;
+                boolean throat = narrow[first.get(p)];
+                if (size.get(o) <= size.get(p) && !(size.get(o) == size.get(p) && o < p) || narrow[first.get(o)] || throat && size.get(p) > THROAT || !throat && size.get(o) < SMALL) return;
+                int worth = throat ? size.get(o) : faces;
+                if (worth <= best[p]) return;
                 best[p] = worth;
                 to[p] = o;
-            }
+            });
         }
 
         private void link(int i) {
-            long c = cells.getLong(i);
+            long c = cells.get(i);
             int x = Place.x(c), y = Place.y(c), z = Place.z(c), p = of[i];
             for (int s = 0; s < 6; s++) {
                 int a = x + Fire.SIDES[s][0], b = y + Fire.SIDES[s][1], d = z + Fire.SIDES[s][2], j = at.get(Place.key(a, b, d));
@@ -580,13 +575,13 @@ public final class Halls {
         }
 
         private void links() {
-            Long2IntOpenHashMap link = new Long2IntOpenHashMap();
+            LongInts link = new LongInts();
             int[] most = new int[h.n];
             Arrays.fill(h.above, -1);
-            for (var l : links.long2IntEntrySet()) {
-                int a = (int) (l.getLongKey() >> 34), b = (int) (l.getLongKey() >> 4 & 0x3FFFFFFF) - 1, kind = (int) (l.getLongKey() & 15), much = l.getIntValue();
+            links.each((of, much) -> {
+                int a = (int) (of >> 34), b = (int) (of >> 4 & 0x3FFFFFFF) - 1, kind = (int) (of & 15);
                 double low = h.air.low[a];
-                link.put(l.getLongKey(), switch (kind) {
+                link.put(of, switch (kind) {
                     case 0, 1 -> h.air.side(a, b, kind == 0 ? much / .7 : much, low, low + 1);
                     case 2 -> h.air.floor(a, b, much, low + 1, 2 * much >= Math.min(h.size[a], h.size[b]));
                     case 3 -> h.air.floor(a, -1, much, low, false);
@@ -597,10 +592,10 @@ public final class Halls {
                     most[a] = much;
                     h.above[a] = b;
                 }
-            }
+            });
             for (int i = 0; i < outs.size(); i++) {
-                h.lets.add(link.get(outs.getLong(i)));
-                h.parts.add(links.get(outs.getLong(i)));
+                h.lets.add(link.get(outs.get(i)));
+                h.parts.add(links.get(outs.get(i)));
             }
             for (int p = 0; p < h.n; p++) if (walls[p] > 0) h.air.side(p, -1, walls[p] * SEAM, h.air.low[p], h.air.low[p] + 1);
             h.cell = new Cell[h.face.size()];
@@ -650,7 +645,7 @@ public final class Halls {
     /** Whether it has any way to the yard. */
     private boolean opens(Hall h) {
         for (int i = 0; i < h.cells.size(); i++) {
-            long c = h.cells.getLong(i);
+            long c = h.cells.get(i);
             for (int[] d : Fire.SIDES) {
                 int x = Place.x(c) + d[0], y = Place.y(c) + d[1], z = Place.z(c) + d[2];
                 Stuff s = h.piece.containsKey(Place.key(x, y, z)) ? null : place.at(x, y, z);
@@ -694,7 +689,7 @@ public final class Halls {
 
     private static final int NUMBERS = Draft.KINDS + 4;
     /** Read from a save, until its hall is found. */
-    final Long2ObjectLinkedOpenHashMap<Air> saved = new Long2ObjectLinkedOpenHashMap<>();
+    final LongMap<Air> saved = new LongMap<>();
 
     List<Air> airs() {
         List<Air> l = new ArrayList<>(saved.values());
@@ -714,7 +709,7 @@ public final class Halls {
 
     /** What a save had of the pieces that are found again by their first place. */
     private void wakes(Hall h) {
-        for (long at : saved.keySet().toLongArray()) {
+        for (long at : saved.toArray()) {
             if (!h.piece.containsKey(at)) continue;
             Air a = saved.remove(at);
             int p = h.piece.get(a.first);
@@ -730,7 +725,7 @@ public final class Halls {
     // ---- what of it is asked from outside
 
     void tell() {
-        Long2ObjectOpenHashMap<List<Smoke>> now = new Long2ObjectOpenHashMap<>();
+        LongMap<List<Smoke>> now = new LongMap<>();
         for (Hall h : all) {
             double[] soot = new double[h.n];
             boolean any = false;

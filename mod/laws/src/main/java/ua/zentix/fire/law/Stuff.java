@@ -1,6 +1,5 @@
 package ua.zentix.fire.law;
 
-import org.jetbrains.annotations.Nullable;
 
 /**
  * What stands in a place, as a fire sees it. What of it burns and how much heat it has is the law's own table ({@code Fire.FUELS}); here is how easily a brand or a blast lights it, by game numbers.
@@ -41,7 +40,7 @@ public enum Stuff { // saved by its number: append only
     }
 
     /** Whether a fire of this can go on where {@code now} stands. */
-    public boolean fits(@Nullable Stuff now) {
+    public boolean fits(Stuff now) {
         return now == (this == POOL ? AIR : this);
     }
 

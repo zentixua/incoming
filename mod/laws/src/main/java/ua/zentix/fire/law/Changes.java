@@ -1,16 +1,16 @@
 package ua.zentix.fire.law;
 
-import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import java.util.List;
+import ua.zentix.laws.keys.LongLongs;
 
 /** In which step blocks of a cube of four last became others: what was read of cubes that have not changed since need not be read again. */
 final class Changes {
     /** Steps after which a thing is read again though nobody told of a change: a mod may write past the world. */
     private static final int AGE = 60;
 
-    private final Long2LongOpenHashMap steps = new Long2LongOpenHashMap();
+    private final LongLongs steps = new LongLongs();
     /** The same of whole chunks. */
-    private final Long2LongOpenHashMap chunks = new Long2LongOpenHashMap();
+    private final LongLongs chunks = new LongLongs();
     /** Counts the steps, from 1 on. */
     private long step = 1;
 
@@ -22,7 +22,7 @@ final class Changes {
     void next() {
         step++;
         // older ones forbid nothing that would still be kept
-        if ((step & 63) == 0) for (var all : List.of(steps, chunks)) all.values().removeIf(s -> step - s > AGE + 32);
+        if ((step & 63) == 0) for (var all : List.of(steps, chunks)) all.removeIf(s -> step - s > AGE + 32);
     }
 
     private static long spread(long own) {
@@ -58,12 +58,10 @@ final class Changes {
         if (steps.isEmpty()) return true;
         // under a high roof there are more cubes than changes
         if (steps.size() < (long) ((x1 >> 2) - (x0 >> 2) + 1) * ((y1 >> 2) - (y0 >> 2) + 1) * ((z1 >> 2) - (z0 >> 2) + 1)) {
-            for (var s : steps.long2LongEntrySet()) {
-                long at = s.getLongKey();
+            return !steps.any((at, when) -> {
                 int x = Place.x(at), y = Place.y(at), z = Place.z(at);
-                if (s.getLongValue() >= read && x >= x0 >> 2 && x <= x1 >> 2 && y >= y0 >> 2 && y <= y1 >> 2 && z >= z0 >> 2 && z <= z1 >> 2) return false;
-            }
-            return true;
+                return when >= read && x >= x0 >> 2 && x <= x1 >> 2 && y >= y0 >> 2 && y <= y1 >> 2 && z >= z0 >> 2 && z <= z1 >> 2;
+            });
         }
         for (int x = x0 >> 2; x <= x1 >> 2; x++) {
             for (int z = z0 >> 2; z <= z1 >> 2; z++) for (int y = y0 >> 2; y <= y1 >> 2; y++) if (steps.get(Place.key(x, y, z)) >= read) return false;
