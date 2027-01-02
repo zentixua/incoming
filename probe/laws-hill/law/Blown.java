@@ -93,9 +93,19 @@ public final class Blown {
         // the front sees the land as it lies, all it reaches, and land and water throw it back whole: no push breaks a hill
         lie = new Lie(reach, hi[1]);
         floor = c[1] - lie.height();
-        OneFront front = new OneFront(lie.front(), 0, 0, 0, wave, reach);
+        Came front;
+        if (SHELLS) {
+            // a trial: as far as the farthest face, as the crow flies
+            double most = 0;
+            for (int i = 0; i < n; i++) if (!s.ground[i]) most = Math.max(most, Math.sqrt(sq(s.x[i] - c[0]) + sq(s.y[i] - c[1]) + sq(s.z[i] - c[2])));
+            OneFront.Land land = lie.front();
+            front = new Shells(land, 0, 0, 0, wave, (int) Math.ceil(most) + 2, land.low() + 3, land.high(), true)::share;
+        } else {
+            OneFront one = new OneFront(lie.front(), 0, 0, 0, wave, reach);
 // what the front takes on its way says only how much of it goes on; whether a wall is lost is asked once, here, by all the push it has had
-        front.field((x, y, z, r) -> { if (s.at(x + c[0], y + c[1], z + c[2]) >= 0) byFront++; });
+            one.field((x, y, z, r) -> { if (s.at(x + c[0], y + c[1], z + c[2]) >= 0) byFront++; });
+            front = one::share;
+        }
         peak = new double[6 * n]; lasts = new double[6 * n]; comes = new double[6 * n];
         part = new double[6 * n]; struck = new double[6 * n]; hits = new double[6 * n];
         had = new double[6 * n]; most = new double[6 * n]; owed = new double[6 * n]; asked = new double[6 * n]; bore = new double[6 * n]; under = new double[6 * n]; pace = new double[n]; gap = new double[n];
@@ -378,6 +388,9 @@ public final class Blown {
         float[] at(int step) { Steps w = worked; return step < w.n ? w.at[step] : has(step, -1) ? worked.at[step] : rest; }
     }
 
+    static final boolean SHELLS = Boolean.getBoolean("shells");
+    private interface Came { float share(int x, int y, int z, boolean push); }
+    private static double sq(double v) { return v * v; }
     /** For trials: what presses on each face, and the gas's share in it. */
     interface Tap { void at(double now, double h, int face, double p, double gas); }
     static final ThreadLocal<Tap> TAP = new ThreadLocal<>();
