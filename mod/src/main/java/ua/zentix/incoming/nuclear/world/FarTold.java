@@ -2,6 +2,7 @@ package ua.zentix.incoming.nuclear.world;
 
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.HolderLookup;
@@ -28,6 +29,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -91,13 +93,13 @@ public final class FarTold {
         }
     }
 
-    /** A chunk in memory whose ruins are still to be written there: asked about again. */
+    /** A chunk in memory whose ruins are still to be written there, or that came there before it was read: asked about again. */
     private record Later(Telling of, long chunk) {}
 
     /** A player since they are here with a far picture: since when each square is within its reach, and what they were sent afterwards, by burst. */
     private static final class Here {
         final Long2LongOpenHashMap since = new Long2LongOpenHashMap();
-        final Map<Integer, LongOpenHashSet> sent = new HashMap<>();
+        final Map<Integer, Long2ObjectOpenHashMap<Telling>> sent = new HashMap<>();
         /** The nearest first, by where they were at the last look. */
         final List<Telling> todo = new ArrayList<>();
         final ArrayDeque<Later> later = new ArrayDeque<>();
@@ -153,12 +155,12 @@ public final class FarTold {
                     continue;
                 }
                 boolean done = world.prep().zonePlanned(d.id()) || !unsettled.contains(d.id());
-                LongOpenHashSet sent = h.sent.computeIfAbsent(d.id(), k -> new LongOpenHashSet());
+                Long2ObjectOpenHashMap<Telling> sent = h.sent.computeIfAbsent(d.id(), k -> new Long2ObjectOpenHashMap<>());
                 for (long s : zone) {
                     if (has.contains(s)) continue;
                     if (!reaches(p.chunkPosition(), s)) {
                         h.since.remove(s);
-                        if (sent.remove(s)) {
+                        if (sent.remove(s) != null) {
                             h.todo.removeIf(t -> t.square == s && t.burst.d.id() == d.id());
                             h.later.removeIf(l -> l.of.square == s && l.of.burst.d.id() == d.id());
                         }
@@ -170,9 +172,11 @@ public final class FarTold {
                         has.add(s);
                         continue;
                     }
-                    if (since > wave + 2 && sent.add(s)) {
+                    if (since > wave + 2 && !sent.containsKey(s)) {
                         // a square is one region file: most of a zone may never have been saved
-                        h.todo.add(new Telling(b, s, RegionFiles.present(RegionFiles.folder(level), ChunkPos.getX(s) << SQUARE, ChunkPos.getZ(s) << SQUARE)));
+                        Telling t = new Telling(b, s, RegionFiles.present(RegionFiles.folder(level), ChunkPos.getX(s) << SQUARE, ChunkPos.getZ(s) << SQUARE));
+                        sent.put(s, t);
+                        h.todo.add(t);
                         still = h.calm = false;
                     }
                     LongOpenHashSet owed = h.owed.get(d.id());
@@ -219,6 +223,25 @@ public final class FarTold {
                 }
             }
         }
+    }
+
+    /**
+     * A chunk was not read for these players, or for anybody ({@code null}), since it came into the world meanwhile: it is told from there, in its turn and once its ruins are written. The world itself tells only of
+     * what changes, and ruins written long ago change no more: that piece of a city stood whole from afar for good.
+     */
+    void again(long chunk, @Nullable Set<UUID> players) {
+        ChunkPos at = new ChunkPos(chunk);
+        long square = ChunkPos.asLong(at.x >> SQUARE, at.z >> SQUARE);
+        here.forEach((id, h) -> {
+            if (players != null && !players.contains(id)) return;
+            for (Long2ObjectOpenHashMap<Telling> of : h.sent.values()) {
+                Telling t = of.get(square);
+                if (t == null || NuclearPrep.horizontal(at, t.burst.d) > radius(t.burst.d)) continue;
+                // of several bursts each for itself: one may have been called off before it got here, another's ruins may still be owed
+                h.later.add(new Later(t, chunk));
+                h.calm = false;
+            }
+        });
     }
 
     private enum Way { NONE, READ, LIVE, LATER }

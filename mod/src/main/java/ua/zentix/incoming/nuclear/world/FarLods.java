@@ -303,23 +303,6 @@ public final class FarLods {
         f.queue(level, chunk, TOLD);
     }
 
-    /** Chunks a tick that go to single players from the world: their bytes are taken on the server thread, as {@code FarTold.LOADED}. */
-    private static final int FROM_WORLD = 4;
-    private int fromWorld;
-
-    /**
-     * The chunk has come into the world while its copy was on the way: who was to have it alone gets it from there.
-     *
-     * @return false: no more in this tick
-     */
-    private boolean fromWorld(ServerLevel level, long chunk) {
-        if (!refreshFor.containsKey(chunk)) return true;
-        if (fromWorld >= FROM_WORLD) return false;
-        fromWorld++;
-        for (java.util.UUID player : refreshFor.remove(chunk)) refresh(level, chunk, player);
-        return true;
-    }
-
     /**
      * The wave has been at a loaded chunk, and its ruins are not written yet: at the edge of a player's view they may wait minutes for neighbours nobody loads. As it stands it would put its
      * houses up again in a far picture, so it goes as its plan leaves it, and with no plan yet not at all: it comes once it is written.
@@ -351,6 +334,11 @@ public final class FarLods {
     /** Chunks waiting to be read for single players. */
     int toldWaiting() {
         return refreshFor.size();
+    }
+
+    /** Whether this chunk waits to be read for this player alone. */
+    boolean waitsFor(java.util.UUID player, long chunk) {
+        return refreshFor.getOrDefault(chunk, java.util.Set.of()).contains(player);
     }
 
     /** No ruins wait to be read for this player's far picture. */
@@ -505,7 +493,6 @@ public final class FarLods {
     }
 
     private void tick(ServerLevel level) {
-        fromWorld = 0;
         if (queued.isEmpty()) {
             // queues contain only removed requests
             ruinQueue.clear();
@@ -735,9 +722,9 @@ public final class FarLods {
         ChunkPos pos = new ChunkPos(r.chunk);
         if (inWorld(level, r.chunk)) {
             // loaded: world supplies ruins/lamps, LOD via their mark (DhUpdates.mark)
-            if (fromWorld(level, r.chunk)) done(r.chunk);
-            // there each is looked at once a tick; the order would hand out the same one again at once
-            else ruinQueue.add(r);
+            done(r.chunk);
+            java.util.Set<java.util.UUID> only = refreshFor.remove(r.chunk);
+            if (only != null || (kind & TOLD) != 0) nuclear.told().again(r.chunk, only);
             return false;
         }
         RuinPlan plan = nuclear.prep().arrivedPlan(level, events, r.chunk, now);
@@ -883,7 +870,7 @@ public final class FarLods {
         if (order.unknown(b.chunk)) surface(b.copy);
         // loaded during read: world has own path
         if (inWorld(level, b.chunk)) {
-            if (!fromWorld(level, b.chunk)) queue(level, b.chunk, TOLD);
+            NuclearWorld.get(level).told().again(b.chunk, refreshFor.remove(b.chunk));
             return;
         }
         // unruined copy for chunk with front-held ruined copy would overwrite it

@@ -118,14 +118,14 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 
 ## Preparation in flight (`NuclearPrep`)
 - Prebuilds ruins during ICBM flight under `WorkScheduler.PREP_SHARE`; a detonation discards the background layout
-  unawaited (`handOff`). Preparation loads nothing into the world (the server thread cannot plan a zone in a flight).
+  unawaited (`handOff`).
 - A burst without a flight gets the same from the burst on (`NuclearPrep.sudden`) while somebody has a far picture, else a city stands whole from afar till the settlement comes. Planned from the
   eye on (`turns`): from the burst outward every plan came behind the wave. A chunk that leaves memory unruined is planned from disk then too (`Prep.toDisk`).
 - Outside memory: disk in wave order (`DiskShots`), only final-block chunks (`DiskStatus.State.blocksFinal`); missing
   heightmaps (editor maps) are primed from blocks where the chunk is read (`DiskShots.prime`, background). Disk planning continues after
-  detonation, on half the pool while ruins a player sees wait.
+  detonation, on half the pool while ruins a player sees wait, and with 1 ms a tick for all strikes together even where the lane is used up (`LEAST_NANOS`).
 - Chunks leave memory in flight. What a cursor passed as "in memory" is then read from disk (`far`: the window at the cursor; `Prep.left`: what the near preparation gave up or lost, in its
-  place of the order); without that one chunk stopped every later disk plan (`PrepUnloadGameTests`).
+  place of the order; first after a burst without a flight that somebody sees); without that one chunk stopped every later disk plan (`PrepUnloadGameTests`).
 - A chunk that gets no plan ahead, a failed one too, is marked so (`Prep.unplanned`): else its window's snapshots wait for it to the end.
 - A chunk not whole on disk (`Prep.unreadable`) gets another read, and the windows skipped for it another turn, only when it is loaded or saved
   whole (`Prep.arrived`), never by time. A snapshot no plan will read is not kept; the window whose turn has come is pinned against

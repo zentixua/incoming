@@ -151,7 +151,7 @@ class Soak:
         env["JAVA_TOOL_OPTIONS"] = env.get("JAVA_TOOL_OPTIONS", "") + f" -Xmx{self.args.heap} -Dincoming.soak=true"
         t = time.time()
         self.server = spawn([str(MOD / "build/rig/soak-server.sh")], RUN / "server.out", env)
-        while not (log.exists() and "Done (" in log.read_text(errors="replace")):
+        while not (log.exists() and "RCON running on" in log.read_text(errors="replace")):  # some ms after "Done": a command sent between them is refused
             if self.server.poll() is not None or time.time() - t > 900:
                 raise RuntimeError("the server did not start: " + str(RUN / "server.out"))
             time.sleep(1)
