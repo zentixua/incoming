@@ -37,6 +37,8 @@ What the mod does outside the game's own data
                - a rename of data/airstrike_*.dat to data/incoming_*.dat in a world of the mod's old version, Airstrike, never over
                  an existing file. (In a world of the still older datapack it also turns that datapack off, takes over its
                  settings and removes its scoreboard objectives.)
+               What a strike changed far away is also handed to Voxy or Distant Horizons, if installed, which keep it in their own
+               databases.
                It reads, besides these and the game's data: the Flashback recording being played, for the times of its strikes; and
                on Linux /proc/stat, only the lines of processor time, once threads are preparing a nuclear strike's ruins: how many cores are
                idle decides how many threads may work. Java's own call for this shares one counter with every other caller, so beside
@@ -66,7 +68,7 @@ Reflection
 Mixins
   Eight, each with its reason in its class: three look at the client's clock, one at blocks the server changed; one holds back
   sending a chunk whose ruins are not placed yet; one removes stopped block entities from the game's list in one pass; two guard
-  against crashes inside Sable and Xaero's library.
+  against crashes inside Sable and Xaero's library, and are read only when that mod is installed.
 
 For the repository's own tests
   Methods named ...ForTest, test... or scenario... and the class client/fx/layer/DustWallDiag are handles for the tests, which are not in

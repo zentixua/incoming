@@ -131,18 +131,19 @@ class ShaderSourceTest {
     }
 
     /**
-      * Every {@code uniform} variable of a {@code core} program (its vertex and pixel shader) is declared in its JSON:
-      * a sampler goes in {@code samplers}, everything else in {@code uniforms}, and the JSON has nothing extra. An
-      * undeclared vanilla uniform is not set or bound: a sampler would read someone else's texture from its own block,
-      * a number would be zero (a new map or a layer number added in one pass and forgotten in another). Except {@code
-      * sampler3D}: vanilla does not bind them, the layer sets them itself ({@code PallPass}). The variables of {@code
-      * include} files that a shader takes via {@code #moj_import} are its too ({@code pall_front.glsl}: the pall in
-      * front of a point for the layer's quads and probes).
+     * Every {@code uniform} variable that a {@code core} program (its vertex and pixel shader) can read is declared in its JSON:
+     * a sampler goes in {@code samplers}, everything else in {@code uniforms}. An undeclared vanilla uniform is not set or
+     * bound: a sampler would read someone else's texture from its own block, a number would be zero (a new map or a layer number
+     * added in one pass and forgotten in another). Except {@code sampler3D}: vanilla does not bind them, the layer sets them
+     * itself ({@code PallPass}). The variables of {@code include} files that a shader takes via {@code #moj_import} are its too
+     * ({@code pall_front.glsl}: the pall in front of a point for the layer's quads and probes).
+     * <p>
+     * The JSON has nothing else: a name no function called from {@code main} mentions cannot change the picture, the driver drops it,
+     * and vanilla writes a warning for it at every start (289 lines in 3.15.2).
      */
     @Test
     void everyUniformIsBoundInItsProgram() throws Exception {
         Path core = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/core").toURI());
-        Pattern uniform = Pattern.compile("(?m)^\\s*uniform\\s+(\\w+)\\s+(\\w+)\\s*;");
         List<String> bad = new ArrayList<>();
         int programs = 0;
         try (Stream<Path> list = Files.list(core)) {
@@ -154,17 +155,13 @@ class ShaderSourceTest {
                 for (String[] stage : new String[][]{{"vertex", ".vsh"}, {"fragment", ".fsh"}}) {
                     String file = program.get(stage[0]).getAsString().replaceFirst("^incoming:", "") + stage[1];
                     String source = withImports(core.resolveSibling("include"), Files.readString(core.resolve(file)), new HashSet<>());
-                    if (source.contains("#define PALL_SINGLE")) {
-                        // The single-burst interface excludes the second slot, whirls and conventional smoke.
-                        source = io.github.ocelot.glslprocessor.api.GlslParser.preprocessParse(source, new java.util.HashMap<>()).toSourceString();
-                    }
-                    Matcher m = uniform.matcher(blankComments(source));
-                    Set<String> declared = new HashSet<>();
-                    while (m.find()) {
-                        String type = m.group(1), u = m.group(2);
-                        // declared both in an include and in the shader itself is a redefinition: the shader does not
-                        // build
-                        if (!declared.add(u)) bad.add(name + ": " + file + " declared twice " + u);
+                    // what the program is after its #define and #ifdef lines (PALL_SINGLE, PALL_HERO_LIGHT and others)
+                    source = io.github.ocelot.glslprocessor.api.GlslParser.preprocessParse(source, new java.util.HashMap<>()).toSourceString();
+                    Reach reach = Reach.of(blankComments(source));
+                    for (String u : reach.twice) bad.add(name + ": " + file + " declared twice " + u);
+                    for (var e : reach.uniforms.entrySet()) {
+                        String u = e.getKey(), type = e.getValue();
+                        if (!reach.read.contains(u)) continue;
                         used.add(u);
                         // the layer binds these itself: 3D textures, the half-resolution tile cuts and quad
                         // rectangles (FxQuads.CUT_UNIT, RECT_UNIT), see-through surfaces (SceneDepth.GLASS_UNIT), the pall
@@ -182,6 +179,71 @@ class ShaderSourceTest {
         }
         assertTrue(programs > 5, "programs " + programs);
         assertTrue(bad.isEmpty(), "uniform without JSON or JSON without uniform: " + bad);
+    }
+
+    @Test
+    void findsWhatAProgramReads() {
+        Reach reach = Reach.of("""
+                uniform float Direct;
+                uniform vec2 Deep;
+                uniform sampler2D Unread;
+                uniform float Initial;
+                uniform float Lost[4];
+                float start = Initial;
+                float deep() { if (true) { return Deep.x; } return 0.0; }
+                float middle(float a) { return a * deep(); }
+                vec4 never() { return texture(Unread, vec2(Lost[0])); }
+                void main() { gl_FragColor = vec4(middle(Direct)); }
+                """);
+        assertEquals(Set.of("Direct", "Deep", "Unread", "Initial"), reach.uniforms.keySet());
+        assertTrue(reach.read.containsAll(Set.of("Direct", "Deep", "Initial")));
+        assertFalse(reach.read.contains("Unread"));
+    }
+
+    /**
+     * A preprocessed shader's uniforms (type by name; arrays are the layer's own business, as before) and every name read by a function
+     * that {@code main} reaches or by a global's own value. A name in a branch never taken still counts: too much here, never too little.
+     */
+    private record Reach(java.util.Map<String, String> uniforms, Set<String> read, List<String> twice) {
+        private static final Pattern WORD = Pattern.compile("[A-Za-z_]\\w*"), FUNCTION = Pattern.compile("(\\w+)\\s*\\([^()]*\\)\\s*$"),
+                UNIFORM = Pattern.compile("^\\s*uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?(\\w+)\\s+(\\w+)\\s*$");
+
+        static Reach of(String source) {
+            var uniforms = new java.util.LinkedHashMap<String, String>();
+            var functions = new java.util.HashMap<String, StringBuilder>();
+            List<String> twice = new ArrayList<>();
+            var todo = new ArrayDeque<String>(List.of("main"));
+            int from = 0;
+            for (int i = 0; i < source.length(); i++) {
+                char c = source.charAt(i);
+                if (c == ';') {
+                    Matcher m = UNIFORM.matcher(source.substring(from, i).replaceAll("(?m)^\\s*#.*$", ""));
+                    if (m.find()) {
+                        if (uniforms.put(m.group(2), m.group(1)) != null) twice.add(m.group(2));
+                    } else words(source.substring(from, i), todo);
+                    from = i + 1;
+                } else if (c == '{') {
+                    int end = i + 1;
+                    for (int depth = 1; depth > 0; end++) depth += source.charAt(end) == '{' ? 1 : source.charAt(end) == '}' ? -1 : 0;
+                    Matcher m = FUNCTION.matcher(source.substring(from, i));
+                    if (m.find()) {
+                        functions.computeIfAbsent(m.group(1), k -> new StringBuilder()).append(source, i, end);
+                        from = end;
+                    }
+                    i = end - 1;
+                }
+            }
+            Set<String> read = new HashSet<>();
+            while (!todo.isEmpty()) {
+                String word = todo.pop();
+                if (read.add(word) && functions.containsKey(word)) words(functions.get(word), todo);
+            }
+            return new Reach(uniforms, read, twice);
+        }
+
+        private static void words(CharSequence text, ArrayDeque<String> into) {
+            WORD.matcher(text).results().forEach(r -> into.add(r.group()));
+        }
     }
 
     /**

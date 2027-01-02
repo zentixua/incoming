@@ -88,7 +88,7 @@ class OpenContentsTests(unittest.TestCase):
     def jar(self, **changed):
         ours = release_checks.OURS
         files = {"META-INF/CONTENTS.txt": (ROOT / "mod/src/main/resources/META-INF/CONTENTS.txt").read_bytes(),
-                 "incoming.mixins.json": (ROOT / "mod/src/main/resources/incoming.mixins.json").read_bytes()}
+                 **{path.name: path.read_bytes() for path in (ROOT / "mod/src/main/resources").glob("*.mixins.json")}}
         uses = {"client/map/LssTerrain": ["java/nio/file/Files.newOutputStream"], "legacy/OldNamespace": ["java/nio/file/Files.move"],
                 "client/render/VoxyDepth": ["java/lang/reflect/Field.setAccessible", "java/lang/Class.forName"],
                 "client/sound/SoundFilters$Spr": ["java/lang/reflect/Field.setAccessible", "java/lang/Class.forName"],

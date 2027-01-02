@@ -19,9 +19,17 @@ description = '''${mod_description}'''
 [[accessTransformers]]
 file = "META-INF/accesstransformer.cfg"
 
-# Eight small hooks, each with its reason in its class; two are crash guards for Sable and Xaero's library, inactive without them.
+# Eight small hooks, each with its reason in its class. Two are crash guards for other mods, read only when that mod is installed.
 [[mixins]]
 config = "incoming.mixins.json"
+
+[[mixins]]
+config = "incoming.sable.mixins.json"
+requiredMods = ["sable"]
+
+[[mixins]]
+config = "incoming.xaerolib.mixins.json"
+requiredMods = ["xaerolib"]
 
 [[dependencies.${mod_id}]]
 modId = "neoforge"

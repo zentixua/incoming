@@ -120,7 +120,7 @@ public final class ImpactCost {
             if (total > SLOW_NANOS) seriesSlowTicks++;
         }
         if (seriesStart < 0 || !idle || now - seriesLastWork < SERIES_QUIET_TICKS) return;
-        Incoming.LOG.info(String.format(Locale.ROOT,
+        Incoming.LOG.debug(String.format(Locale.ROOT,
                 "Impact series summary (%s): strikes %d, units %d, total %.1f ms, longest unit %.1f ms, longest tick %.1f ms, ticks over 50 ms %d, over %d ticks; collapse: %d blocks fell, longest unit %.1f ms",
                 level.dimension().location(), seriesStrikes, seriesUnits, seriesNanos / 1e6, seriesMaxUnit / 1e6, seriesMaxTick / 1e6,
                 seriesSlowTicks, seriesLastWork - seriesStart + 1, seriesCollapsed, seriesCollapseMax / 1e6));
@@ -135,7 +135,7 @@ public final class ImpactCost {
         endSeriesTick(level, now, queue.isEmpty());
         long wait = queue.oldestWaitTicks(level);
         if (wait > LONG_WAIT_TICKS && now - lastWaitLog >= LOG_PERIOD) {
-            Incoming.LOG.info("Impacts ({}): {} jobs queued, oldest waiting {} ticks", level.dimension().location(), queue.size(), wait);
+            Incoming.LOG.debug("Impacts ({}): {} jobs queued, oldest waiting {} ticks", level.dimension().location(), queue.size(), wait);
             lastWaitLog = now;
         }
         if (total > SLOW_NANOS) {
@@ -151,7 +151,7 @@ public final class ImpactCost {
                     parts.append(st.label).append(' ').append(rayStages[st.ordinal()] / 1_000_000);
                 }
                 parts.append(" ms]");
-                Incoming.LOG.warn("Impacts ({}): {} ms in a tick — {}; queued {}; such ticks since the last line: {}",
+                Incoming.LOG.debug("Impacts ({}): {} ms in a tick — {}; queued {}; such ticks since the last line: {}",
                         level.dimension().location(), total / 1_000_000, parts, queue.size(), slowSinceLog);
                 lastLog = now;
                 slowSinceLog = 0;

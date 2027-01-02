@@ -1657,6 +1657,8 @@ public final class PallPass {
             height = h;
             step = rung;
             stage = 0;
+            // on a processor that draws without a graphics card the first start stands still for most of a minute here
+            Incoming.LOG.info("Preparing nuclear volume shaders; the first time the graphics driver compiles them, which can take a while");
             for (int i = 0; i < shaders.length; i++) {
                 shaders[i] = PROGRAMS.get(i).get();
                 ids[i] = shaders[i] == null ? -1 : shaders[i].getId();

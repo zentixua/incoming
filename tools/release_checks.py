@@ -109,8 +109,8 @@ def open_contents(jar):
                   and name != "work/StallWatch" and name != "nuclear/world/RuinWorkers"]
         if untold:
             raise ValueError(f"CONTENTS.txt does not name what {what}: {untold}")
-    mixins = json.loads(jar.read("incoming.mixins.json"))
-    if len(mixins["mixins"]) + len(mixins["client"]) != 8 or "Eight, each with its reason" not in contents:
+    mixins = [json.loads(jar.read(name)) for name in jar.namelist() if name.endswith(".mixins.json")]
+    if sum(len(config.get("mixins", [])) + len(config.get("client", [])) for config in mixins) != 8 or "Eight, each with its reason" not in contents:
         raise ValueError("CONTENTS.txt says eight mixins")
 
 

@@ -65,10 +65,10 @@ Forgified Fabric API 0.116.14+2.3.0 for 1.21.1, and the Voxy jar above as requir
 required dependencies of Incoming. The [compatibility guide](../guide/compatibility.md) links those exact files and explains
 LSS, DH and shader limits. This list is not a claim that every combination has been tested.
 
-The optional upload list in `.github/workflows/publish.yml` uses these same seven integrations. Platform entries
-without a verified alias are explicitly skipped, rather than guessing a project or making a dependency mandatory.
-Sound Physics Remastered, Iris and Flashback are additional supported integrations described in the compatibility guide; the
-upload list records the terrain/recipe/craft integrations above.
+The optional upload list in `.github/workflows/publish.yml` uses these integrations, and for Modrinth also Iris, Flashback, Sound
+Physics Remastered, LambDynamicLights, Mekanism, Jade, CC:Tweaked and Open Parties and Claims (project names checked there).
+FTB Teams has no Modrinth project, and Xaero's library comes inside his maps. CurseForge names of the added ones are not verified.
+Platform entries without a verified alias are explicitly skipped, rather than guessing a project or making a dependency mandatory.
 
 ## Media
 
