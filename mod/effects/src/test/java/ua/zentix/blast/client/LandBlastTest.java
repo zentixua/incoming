@@ -116,7 +116,7 @@ class LandBlastTest {
     }
 
     private static Shown.Seen seen(double kg, double high) {
-        return new Shown.Seen((float) kg, (float) high, 0, (float) Blast.dug(kg, high), null, 1, 1);
+        return new Shown.Seen((float) kg, (float) high, 0, (float) Blast.dug(kg, high), null, 1);
     }
 
     /** Far off and in a raid a column in water has fewer jets, but as much water, thrown as wide. */
