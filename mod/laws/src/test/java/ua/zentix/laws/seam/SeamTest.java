@@ -106,10 +106,10 @@ class SeamTest {
         List<List<Integer>> l = new ArrayList<>(is.keySet());
         l.sort(Comparator.<List<Integer>>comparingInt(p -> p.get(1)).thenComparingInt(p -> p.get(0)).thenComparingInt(p -> p.get(2)));
         Building b = new Building((x, y, z) -> y < 0 ? s.facts().stuff(SOIL) : s.facts().stuff(is.getOrDefault(List.of(x, y, z), AIR)), l.stream().mapToInt(p -> p.get(0)).toArray(), l.stream().mapToInt(p -> p.get(1)).toArray(), l.stream().mapToInt(p -> p.get(2)).toArray());
-        Set<Integer> both = gone(s, b, at(s, 0, 3, 3, .5), at(s, 0, 9, 4, .5)), after = gone(s, b, at(s, 0, 3, 3, .5), at(s, 20, 9, 4, .5));
+        Set<Integer> both = gone(s, b, at(s, 0, 3, 3, .7), at(s, 0, 9, 4, .7)), after = gone(s, b, at(s, 0, 3, 3, .7), at(s, 20, 9, 4, .7));
         assertTrue(both.size() > 2 * after.size(), both.size() + " together, " + after.size() + " one after the other, of " + b.size());
-        assertEquals(both, gone(s, b, at(s, 0, 9, 4, .5), at(s, 0, 3, 3, .5)));
-        assertEquals(gone(s, b, at(s, 0, 3, 3, 1)), gone(s, b, at(s, 0, 3, 3, .5), at(s, 0, 3, 3, .5)));
+        assertEquals(both, gone(s, b, at(s, 0, 9, 4, .7), at(s, 0, 3, 3, .7)));
+        assertEquals(gone(s, b, at(s, 0, 3, 3, 1.4)), gone(s, b, at(s, 0, 3, 3, .7), at(s, 0, 3, 3, .7)));
     }
     private static Struck.Burst at(Solvers s, double when, int x, int z, double kg) { return new Struck.Burst(when, x, 0, z, kg * 4.6e6, 0, kg, s.facts().substance("tnt").curve(kg), null); }
     private static Set<Integer> gone(Solvers s, Building b, Struck.Burst... l) {

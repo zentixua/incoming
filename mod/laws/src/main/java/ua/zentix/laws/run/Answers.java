@@ -14,7 +14,7 @@ import java.util.concurrent.*;
 public final class Answers {
     public record Said(List<Struck.Gone> gone, List<Struck.Bent> bent) {}
 
-    /** Blocks looked at that are kept, 12 bytes each, over all answers: 24 MB. A house with its air is some 20,000. */
+    /** Blocks looked at that are kept, 12 bytes each, over all answers: 24 MB. */
     private static final int MOST = 2_000_000;
 
     private static final class Question {
@@ -41,38 +41,36 @@ public final class Answers {
         }
     }
 
-    /** The land as the law looks at it, and what it has seen. One thread. */
+    /** The land as the law looks at it, and what it has seen, by cubes of sixteen: a law looks down thousands of columns. One thread. */
     private static final class Looked implements Cells {
         private final Cells of;
-        private int[] at = new int[3 * 1024];
-        private Stuff[] what = new Stuff[1024];
-        private int n;
-        private int[] slots = new int[4096];
+        private final Map<Long, Stuff[]> cubes = new HashMap<>();
+        private Stuff[] near;
+        private long nearAt = Long.MIN_VALUE;
         Looked(Cells of) { this.of = of; }
 
         @Override public Stuff at(int x, int y, int z) {
-            int s = slot(x, y, z);
-            if (slots[s] != 0) return what[slots[s] - 1];
-            Stuff v = of.at(x, y, z);
-            if (n == what.length) { what = Arrays.copyOf(what, 2 * n); at = Arrays.copyOf(at, 6 * n); }
-            at[3 * n] = x; at[3 * n + 1] = y; at[3 * n + 2] = z;
-            what[n++] = v;
-            slots[s] = n;
-            if (2 * n > slots.length) { slots = new int[2 * slots.length]; for (int k = 0; k < n; k++) slots[slot(at[3 * k], at[3 * k + 1], at[3 * k + 2])] = k + 1; }
-            return v;
+            long c = cube(x, y, z);
+            if (c != nearAt) { near = cubes.computeIfAbsent(c, k -> new Stuff[4096]); nearAt = c; }
+            int i = (y & 15) << 8 | (x & 15) << 4 | z & 15;
+            Stuff v = near[i];
+            return v != null ? v : (near[i] = of.at(x, y, z));
         }
-        private int slot(int x, int y, int z) {
-            int h = (x * 73856093 ^ y * 19349663 ^ z * 83492791) * 0x9E3779B9, m = slots.length - 1, i = (h ^ h >>> 15) & m;
-            for (int k; (k = slots[i] - 1) >= 0 && (at[3 * k] != x || at[3 * k + 1] != y || at[3 * k + 2] != z); ) i = i + 1 & m;
-            return i;
-        }
-        Known known(Said said) { return new Known(Arrays.copyOf(at, 3 * n), Arrays.copyOf(what, n), said); }
+        private static long cube(int x, int y, int z) { return (long) (x >> 4 & 0x1FFFFF) << 42 | (long) (y >> 4 & 0x1FFFFF) << 21 | z >> 4 & 0x1FFFFF; }
+        private static int part(long c, int shift) { return (int) (c >> shift << 43 >> 43) << 4; }
     }
 
-    private record Known(int[] at, Stuff[] what, Said said) {
-        /** In blocks looked at: what was asked and said takes room as well, some 50 bytes a face. */
-        int size(Question q) { int n = what.length + q.x.length + 7 * said.gone.size() + 3 * said.bent.size(); for (Object c : q.came) n += c instanceof List<?> l ? 3 * l.size() : 4; return n; }
-        boolean holds(Cells now) { for (int k = 0; k < what.length; k++) if (!what[k].equals(now.at(at[3 * k], at[3 * k + 1], at[3 * k + 2]))) return false; return true; }
+    private record Known(Map<Long, Stuff[]> cubes, Said said) {
+        /** In blocks of 12 bytes: what was asked and said takes room as well, some 50 bytes a face. */
+        int size(Question q) { int n = cubes.size() * 4096 / 3 + q.x.length + 7 * (said.gone.size() + said.bent.size()); for (Object c : q.came) n += c instanceof List<?> l ? 3 * l.size() : 4; return n; }
+        boolean holds(Cells now) {
+            for (var e : cubes.entrySet()) {
+                int x = Looked.part(e.getKey(), 42), y = Looked.part(e.getKey(), 21), z = Looked.part(e.getKey(), 0);
+                Stuff[] l = e.getValue();
+                for (int i = 0; i < l.length; i++) if (l[i] != null) { Stuff v = now.at(x | i >> 4 & 15, y | i >> 8, z | i & 15); if (v != l[i] && !v.equals(l[i])) return false; }
+            }
+            return true;
+        }
     }
 
     private final LinkedHashMap<Question, List<Known>> of = new LinkedHashMap<>(16, .75f, true);
@@ -98,7 +96,7 @@ public final class Answers {
         Looked at = new Looked(b.found());
         Struck.Work w = law.begin(new Building(at, b.x(), b.y(), b.z()), before, came);
         if (!w.on(1e9)) throw new IllegalStateException("it never comes to rest");
-        Known k = at.known(new Said(w.gone(), w.bent()));
+        Known k = new Known(at.cubes, new Said(w.gone(), w.bent()));
         synchronized (this) {
             worked++;
             nanos += System.nanoTime() - began;

@@ -99,7 +99,7 @@ public final class Doors {
                     double r = Math.max(.5, Math.sqrt((double) dx * dx + dy * dy + dz * dz)), p = wave.peak(r) * front.share(dx, dy, dz, false), i = wave.impulse(r) * front.share(dx, dy, dz, true), share = Math.min(1, i / wave.impulse(r));
                     if (share <= 0) return null;
                     if (p < 100) return new Brings(0, 0, 0, 0, share);
-                    double on = Break.onFace(p, Math.max(0, -(dx * D[face][0] + dy * D[face][1] + dz * D[face][2]) / r));
+                    double on = Bends.onFace(p, Math.max(0, -(dx * D[face][0] + dy * D[face][1] + dz * D[face][2]) / r));
                     return new Brings(Math.rint(on), whole(i * on / p, 1000), Math.E * whole(i / p, 1e6), way.arrives(r), share);
                 }
             };
@@ -120,9 +120,9 @@ public final class Doors {
             for (Press p : presses) {
                 int i = p.block(), way = p.face() ^ 1;
                 if (gone[i]) continue;
-                long a = Break.press(now, s.x[i], s.y[i], s.z[i], p.peak(), p.push(), way);
+                long a = Bends.press(now, s.x[i], s.y[i], s.z[i], p.peak(), p.push(), way);
                 double bears = 1;
-                if (Break.breaks(a)) { broken[i] = true; bears = Bore.bore(now, s.x[i], s.y[i], s.z[i], p.peak(), p.push(), way); for (int k = 0; k < 3; k++) v[k][i] += D[way][k] * Break.speed(a); }
+                if (Bends.breaks(a)) { broken[i] = true; bears = Bore.bore(now, s.x[i], s.y[i], s.z[i], p.peak(), p.push(), way); for (int k = 0; k < 3; k++) v[k][i] += D[way][k] * Bends.speed(a); }
                 if (way / 2 == 1) continue;
                 Stand.Push to = way < 2 ? px : pz;
                 int sign = (way & 1) == 0 ? 1 : -1;
@@ -216,7 +216,7 @@ public final class Doors {
                 private void bends(Cells in, int i, int x, int y, int z, int face, double peak, double push, double when) {
                     // as the laws themselves: less is no push on a wall
                     if (peak < 300 || push <= 0) return;
-                    double share = Math.min(.99, Break.strain(Break.press(in, x, y, z, peak, push, face ^ 1)));
+                    double share = Math.min(.99, Bends.strain(Bends.press(in, x, y, z, peak, push, face ^ 1)));
                     if (share >= SEEN && share > bends[i]) { bends[i] = share; since[i] = when; }
                 }
 
@@ -242,15 +242,6 @@ public final class Doors {
                     Cells now = left(up);
                     Stand s = new Stand(now, x, y, z);
                     Many w = new Many(now, s, l.stream().map(u -> new Many.Charge(u.x(), u.y() + up, u.z(), u.joules() / Blown.HEAT, 0)).toList(), 1);
-                    // each as far as it breaks a pane, or as the houses go: past that a charge is none to them, as Village has it
-                    Many.Tops tops = new Many.Tops(List.of(s));
-                    w.common = new Many.Common() {
-                        @Override public Cells land() { return now; }
-                        @Override public OneFront front(Many.Charge q) {
-                            int far = Math.max(Math.max(Math.max(q.x() - tops.lo[0], tops.hi[0] - q.x()), Math.max(q.z() - tops.lo[1], tops.hi[2] - q.z())), Math.max(q.y() + 1, tops.hi[1] + 1 - q.y())) + 2;
-                            return Many.front(now, tops, q, Many.lift(now, q), Math.min(OneFront.reach(OneFront.Wave.tnt(q.kg()), true) + 1, far));
-                        }
-                    };
                     w.work();
                     java.util.Map<Long, Integer> index = new java.util.HashMap<>();
                     for (int k = 0; k < of.length; k++) index.put(key(x[k], y[k], z[k]), k);

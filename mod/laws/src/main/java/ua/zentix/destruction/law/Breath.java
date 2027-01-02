@@ -87,7 +87,7 @@ final class Breath {
             if (t[0] == 0) continue;
             sum[o][0] += t[0] * h;
             sum[o][1] += t[1] * h;
-            if (t[0] > 0) sum[o][2] += t[0] * h * SOOT * air.smoke[at[o]] / Math.max(air.mass[at[o]], 1e-9);
+            if (t[0] > 0) sum[o][2] += t[0] * h * SOOT * air.fuelled().at[at[o]] / Math.max(air.mass[at[o]], 1e-9);
         }
         this.now = now;
         while (now >= (tick + 1) * TICK) tell();
@@ -119,7 +119,7 @@ final class Breath {
     /** From here on without the worked air: each place by what is in it now. {@code joules}: what its gas has still to burn, in some hundredths of a second: at once. */
     void rest(double joules) {
         List<Hollow> all = hollows();
-        for (Hollow h : all) h.heat += joules * h.smoke / Math.max(air.gave, 1e-9);
+        for (Hollow h : all) h.heat += joules * h.smoke / Math.max(air.fuelled().gave, 1e-9);
         // the tick that is under way is told whole
         double first = (tick + 1) * TICK - now;
         for (boolean goes = true; goes && now < LAST; first = TICK) {
@@ -182,7 +182,7 @@ final class Breath {
                 w.volume++;
                 w.mass += air.mass[i];
                 w.heat += air.e[i] + Air.E0;
-                w.smoke += air.smoke[i];
+                w.smoke += air.fuelled().at[i];
                 for (int k = 0; k < 6; k++) {
                     Integer hole = by.get(6 * i + k);
                     if (hole != null) {
