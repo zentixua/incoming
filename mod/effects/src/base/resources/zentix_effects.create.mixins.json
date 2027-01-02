@@ -1,0 +1,18 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "ua.zentix.base.create",
+  "plugin": "ua.zentix.base.inside.CreateHooks",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BearingContraptionMixin",
+    "CarriageContraptionMixin",
+    "ContraptionEntityMixin",
+    "ContraptionMixin",
+    "ControlledEntityMixin",
+    "MountedStorageMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

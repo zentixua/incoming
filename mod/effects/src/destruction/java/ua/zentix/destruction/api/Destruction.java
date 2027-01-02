@@ -183,6 +183,11 @@ public final class Destruction {
         if (!bodies.isEmpty()) DestructionMod.falls().fly(level, cause, bodies, owner);
     }
 
+    /** The same of a part that broke off as it lay: it flies on as it moved. */
+    public static void fly(ServerLevel level, Cause cause, Flown.Part part, Flown owner) {
+        if (!part.blocks().isEmpty()) DestructionMod.falls().fly(level, cause, part, owner);
+    }
+
     /** The same of what is in bits as it leaves the world: seen and heard with what flies of that owner there. */
     public static void breaks(ServerLevel level, Cause cause, List<Flown.Bits> bits, Flown owner) {
         if (!bits.isEmpty()) DestructionMod.falls().breaks(level, cause, bits, owner);

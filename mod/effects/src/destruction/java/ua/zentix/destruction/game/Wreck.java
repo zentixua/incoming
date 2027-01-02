@@ -33,6 +33,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
@@ -297,6 +298,37 @@ public final class Wreck {
                 else falls.add(n);
             }
             if (!falls.isEmpty()) run.falls(falls.toIntArray());
+        });
+    }
+
+    /** A part of something of the {@link #owner}'s that moved. */
+    void fly(Flown.Part part) {
+        idle = 0;
+        told = ticks;
+        old = stays = true;
+        // the cells it would have left had it stood straight there: numbers near those of the world
+        BlockPos at = BlockPos.containing(part.at()), by = at.subtract(part.own());
+        if (run == null) {
+            for (Flown.Of b : part.blocks()) owner.bits(b.key(), b.own().offset(by));
+            return;
+        }
+        Vec3 off = part.at().subtract(Vec3.atCenterOf(at));
+        Flying.Way way = new Flying.Way(0, at.getX(), at.getY(), at.getZ(), (float) off.x, (float) off.y, (float) off.z, part.turn(), part.speed().toVector3f(), part.spin().toVector3f());
+        orders.add(() -> {
+            int n = part.blocks().size();
+            int[] b = new int[n], x = new int[n], y = new int[n], z = new int[n];
+            for (int i = 0; i < n; i++) {
+                Flown.Of o = part.blocks().get(i);
+                BlockPos p = o.own().offset(by);
+                x[i] = p.getX();
+                y[i] = p.getY();
+                z[i] = p.getZ();
+                var from = way.centre(x[i], y[i], z[i], at.getX(), at.getY(), at.getZ());
+                b[i] = run.guest(at.getX() + Mth.floor(from.x), at.getY() + Mth.floor(from.y), at.getZ() + Mth.floor(from.z), Materials.of(o.is()));
+                look(b[i], o.is());
+                keys.put(b[i], o.key());
+            }
+            run.fly(way, b, x, y, z, false);
         });
     }
 

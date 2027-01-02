@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
@@ -398,6 +399,44 @@ public final class BlockWriter {
             if (!stands.isAir()) swap(level, chunk, at, stands, keeps);
         });
         Shots.changed(level, at);
+    }
+
+    /** A block that is nowhere in the world and breaks at a place of it. {@code holds}: what its inside is made of; {@code goods}: puts into that what was kept elsewhere. */
+    public record Guest(BlockPos at, BlockState is, @Nullable CompoundTag holds, @Nullable Consumer<BlockEntity> goods) {}
+
+    /**
+     * As {@link #exploded}, for blocks that are nowhere in the world: each stands for that moment in free air at its place or beside it, so its own reaction, drops and things are those of a block that was hit there. Claims
+     * are not asked: they were as it left where it was. Where nothing is free, or nothing ready, only the block itself drops.
+     */
+    public static void exploded(ServerLevel level, List<Guest> all, Explosion explosion) {
+        List<Drop> drops = new ArrayList<>();
+        Grains.during(level, () -> {
+            for (Guest g : all) {
+                BlockPos at = free(level, g.at);
+                if (at == null) {
+                    Block.getDrops(g.is, level, g.at, null).forEach(s -> drop(drops, s, g.at));
+                    continue;
+                }
+                LevelChunk chunk = level.getChunkAt(at);
+                swap(level, chunk, at, g.is, g.holds);
+                BlockEntity inside = level.getBlockEntity(at);
+                if (inside != null) {
+                    if (g.goods != null) g.goods.accept(inside);
+                    level.getCapability(Capabilities.ItemHandler.BLOCK, at, null);
+                }
+                g.is.onExplosionHit(level, at, explosion, (stack, place) -> drop(drops, stack, place));
+                // a block that will not go by an explosion, or that leaves something in its place
+                if (!level.getBlockState(at).isAir()) level.setBlock(at, Blocks.AIR.defaultBlockState(), FLAGS);
+                Shots.changed(level, at);
+            }
+        });
+        for (Drop d : drops) Block.popResource(level, d.at, d.stack);
+    }
+
+    /** The nearest place with nothing in it; null: none near. */
+    private static @Nullable BlockPos free(ServerLevel level, BlockPos at) {
+        for (BlockPos p : BlockPos.withinManhattan(at, 3, 5, 3)) if (!level.isOutsideBuildHeight(p) && Claims.ready(level, p) && level.getBlockState(p).isAir()) return p.immutable();
+        return null;
     }
 
     /** One for another without either of them noticing. */

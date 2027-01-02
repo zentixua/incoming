@@ -1,0 +1,639 @@
+package ua.zentix.lab;
+
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
+import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Contraptions;
+import ua.zentix.base.api.WorldRules;
+import ua.zentix.blast.api.Detonation;
+
+/** Create's trains, lifts and windmills under bursts, standing and on the move. {@code -PwithCreate -Plaw=new}. */
+@GameTestHolder(Base.ID)
+@PrefixGameTestTemplate(false)
+public final class MachineGameTests {
+    private static final boolean LAW = "new".equals(System.getProperty("zentix.law"));
+
+    private MachineGameTests() {}
+
+    private static boolean none(GameTestHelper test) {
+        if (LAW && ModList.get().isLoaded("create")) return false;
+        Base.LOG.warn("PASSED OVER, not run: {} needs Create (-PwithCreate) and the new law", test.testInfo.getTestName());
+        test.succeed();
+        return true;
+    }
+
+    private static long began;
+    private static boolean paced;
+    private static final List<Long> TICKS = new ArrayList<>();
+
+    static {
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre e) -> {
+            // as far from tick to tick as a server has them, or the law's time falls on all of them
+            if (paced) java.util.concurrent.locks.LockSupport.parkNanos(30_000_000);
+            began = System.nanoTime();
+        });
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> TICKS.add(System.nanoTime() - began));
+    }
+
+    enum Kind { TRAIN, LIFT, MILL }
+
+    /** {@code BUILT}: the same blocks in the world, no machine. */
+    enum How { BUILT, STANDS, MOVES }
+
+    /** One machine with a place of its own. Create's classes are named in {@link Made} alone. */
+    private static final class Rig {
+        final ServerLevel level;
+        final Kind kind;
+        final How how;
+        final double kg;
+        final boolean inside;
+        final BlockPos o;
+        /** What it is made of, where it is built. */
+        final Map<BlockPos, BlockState> blocks = new HashMap<>();
+        /** Its 0, 0, 0 when it is assembled, in the world. */
+        BlockPos zero;
+        Made made;
+        /** Blocks of it, planks among them. */
+        int had, made0;
+        long gems;
+        double speed, askew;
+
+        Rig(ServerLevel level, Kind kind, How how, double kg, boolean inside, BlockPos o) {
+            this.level = level;
+            this.kind = kind;
+            this.how = how;
+            this.kg = kg;
+            this.inside = inside;
+            this.o = o;
+            for (int x = -4; x <= 4; x++) for (int z = -3; z <= 3; z++) level.setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
+        }
+
+        boolean ready() {
+            return level.isPositionEntityTicking(o.offset(60, 0, 0)) && level.isPositionEntityTicking(o.offset(-60, 0, 0));
+        }
+
+        private void put(BlockPos p, String state) {
+            try {
+                put(p, net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(level.holderLookup(Registries.BLOCK), state, false).blockState());
+            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+                throw new IllegalArgumentException(state, e);
+            }
+        }
+
+        private void put(BlockPos p, BlockState s) {
+            if (s.isAir()) blocks.remove(p.immutable());
+            else blocks.put(p.immutable(), s);
+        }
+
+        private void box(BlockPos a, BlockPos b, BlockState s) {
+            for (BlockPos p : BlockPos.betweenClosed(a, b)) put(p, s);
+        }
+
+        private void set(BlockPos p, String state, String nbt) {
+            var source = level.getServer().createCommandSourceStack().withLevel(level);
+            level.getServer().getCommands().performPrefixedCommand(source, "setblock %d %d %d %s%s".formatted(p.getX(), p.getY(), p.getZ(), state, nbt));
+        }
+
+        /** A cabin of planks 11 x 5 x 5, hollow, with a chest. */
+        private void cabin(BlockPos c) {
+            box(c, c.offset(10, 4, 4), Blocks.OAK_PLANKS.defaultBlockState());
+            box(c.offset(1, 1, 1), c.offset(9, 3, 3), Blocks.AIR.defaultBlockState());
+            box(c.offset(5, 1, 0), c.offset(5, 2, 0), Blocks.AIR.defaultBlockState());
+            put(c.offset(3, 1, 3), Blocks.CHEST.defaultBlockState());
+        }
+
+        void build() {
+            BlockPos chest = null;
+            switch (kind) {
+                case TRAIN -> {
+                    CraftGameTests.fill(level, o.offset(-62, -3, -12), o.offset(62, -1, 12), Blocks.STONE);
+                    for (int x = -60; x <= 60; x++) set(o.offset(x, 0, 0), "create:track[shape=xo]", "");
+                    zero = o.offset(1, 1, 0);
+                    BlockPos c = o.offset(0, 2, -2);
+                    cabin(c);
+                    put(zero, "create:small_bogey[axis=x]");
+                    put(zero.offset(8, 0, 0), "create:small_bogey[axis=x]");
+                    put(c.offset(1, 1, 2), "create:controls[facing=west]");
+                    put(c.offset(9, 1, 2), "create:controls[facing=east]");
+                    put(c.offset(2, 1, 2), "create:red_seat");
+                    chest = c.offset(3, 1, 3);
+                }
+                case LIFT -> {
+                    CraftGameTests.fill(level, o.offset(-20, -20, -20), o.offset(20, -18, 20), Blocks.STONE);
+                    cabin(o.offset(-5, -4, -2));
+                    zero = o;
+                    chest = o.offset(-5, -4, -2).offset(3, 1, 3);
+                    if (how != How.BUILT) {
+                        for (int i = 2; i <= 14; i++) set(o.above(i), "create:rope", "");
+                        set(o.above(1), "create:pulley_magnet", "");
+                        set(o.above(15), "create:rope_pulley[axis=x]", "{ScrollValue:2}");
+                        set(o.offset(1, 15, 0), "create:creative_motor[facing=west]", "{ScrollValue:128}");
+                    }
+                }
+                case MILL -> {
+                    zero = o;
+                    box(o.offset(-1, -1, 0), o.offset(1, 1, 0), Blocks.OAK_PLANKS.defaultBlockState());
+                    for (Direction d : new Direction[]{Direction.UP, Direction.EAST, Direction.DOWN, Direction.WEST}) for (int i = 2; i <= 10; i++) {
+                        Direction side = d.getClockWise(Direction.Axis.Z);
+                        put(o.relative(d, i), Blocks.OAK_PLANKS.defaultBlockState());
+                        put(o.relative(d, i).relative(side), Blocks.WHITE_WOOL.defaultBlockState());
+                        put(o.relative(d, i).relative(side, 2), Blocks.WHITE_WOOL.defaultBlockState());
+                    }
+                    put(o.south(), Blocks.CHEST.defaultBlockState());
+                    chest = o.south();
+                }
+            }
+            // what stands on others comes last
+            blocks.forEach((p, s) -> level.setBlock(p, s, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+            ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(0, new ItemStack(Items.DIAMOND, 7));
+            if (how == How.BUILT) return;
+            made = new Made();
+            made.glue(this);
+            if (kind == Kind.TRAIN) set(o.offset(0, 1, 4), "create:track_station", "");
+            // turned by hand it would be laid down when it stops: it never places
+            if (kind == Kind.MILL) {
+                set(o.north(), how == How.MOVES ? "create:windmill_bearing[facing=south]" : "create:mechanical_bearing[facing=south]", how == How.MOVES ? "" : "{ScrollValue:2}");
+                if (how == How.STANDS) set(o.north(2), "create:creative_motor[facing=south]", "{ScrollValue:16}");
+            }
+        }
+
+        void assemble(int tick) {
+            if (how == How.BUILT) return;
+            if (kind == Kind.TRAIN) {
+                if (tick == 5) {
+                    BlockEntity s = level.getBlockEntity(o.offset(0, 1, 4));
+                    CompoundTag t = s.saveWithFullMetadata(level.registryAccess());
+                    t.put("TargetTrack", NbtUtils.writeBlockPos(new BlockPos(0, -1, -4)));
+                    t.putBoolean("TargetDirection", true);
+                    t.putBoolean("Ortho", false);
+                    s.loadWithComponents(t, level.registryAccess());
+                }
+                if (tick == 15) made.station(level.getBlockEntity(o.offset(0, 1, 4)));
+            }
+            if (kind == Kind.MILL && how == How.MOVES && tick == 5) made.assembles(level.getBlockEntity(o.north()));
+            if (made.body == null || made.body.isRemoved()) made.find(this);
+            if (tick == 12 && how == How.STANDS) {
+                if (kind == Kind.LIFT) level.removeBlock(o.offset(1, 15, 0), false);
+                if (kind == Kind.MILL) level.removeBlock(o.north(2), false);
+            }
+        }
+
+        /** The blades of both as they stand at the burst: what a law takes of a grid askew hangs on how askew. */
+        static final int TURNS = 6;
+
+        void turn() {
+            if (made != null && kind == Kind.MILL) made.angle(level.getBlockEntity(o.north()), how == How.MOVES ? 30 - TURNS * 2.7F : 30);
+        }
+
+        void drive() {
+            if (made != null && kind == Kind.TRAIN && how == How.MOVES) made.drive(.5);
+        }
+
+        /** The charge in the frame of the machine, whose 0, 0, 0 is its block's corner. */
+        private Vec3 at() {
+            return switch (kind) {
+                // low in the cabin, a metre off the chest
+                case TRAIN -> inside ? new Vec3(5.5, 2.6, .5) : new Vec3(4.5, 3.5, 5.5);
+                case LIFT -> inside ? new Vec3(.5, -2.4, .5) : new Vec3(.5, -1.5, 5.5);
+                case MILL -> inside ? new Vec3(.5, 2.5, 1.6) : new Vec3(.5, 2.5, 4.5);
+            };
+        }
+
+        void burst() {
+            Vec3 at = Vec3.atLowerCornerOf(zero).add(at());
+            had = blocks.size();
+            made0 = (int) blocks.values().stream().filter(s -> s.is(Blocks.OAK_PLANKS)).count();
+            if (made != null) {
+                Contraptions.Moving m = made.moving(level);
+                had = made.count();
+                at = Contraptions.pose(m, at()).at();
+                speed = Contraptions.pose(m, new Vec3(.5, 8.5, .5)).speed().length();
+                askew = Math.toDegrees(Math.atan2(Contraptions.pose(m, Vec3.ZERO).axes()[3], Contraptions.pose(m, Vec3.ZERO).axes()[0]));
+            }
+            charge(level, at, kg);
+        }
+
+        int left() {
+            if (made != null) return made.left(level);
+            int n = 0;
+            for (var b : blocks.entrySet()) if (level.getBlockState(b.getKey()).is(b.getValue().getBlock())) n++;
+            return n;
+        }
+
+        /** Of its planks those that are anywhere: aboard, lying, as items. */
+        long planks() {
+            long n = made == null || made.body.isRemoved() ? 0 : made.planks();
+            for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, AABB.ofSize(Vec3.atCenterOf(o), 300, 600, 160))) if (i.getItem().is(Items.OAK_PLANKS)) n += i.getItem().getCount();
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-64, -24, -40), o.offset(64, 24, 40))) if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) n++;
+            return n;
+        }
+
+        long gems() {
+            long n = made == null ? 0 : made.gems();
+            for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, AABB.ofSize(Vec3.atCenterOf(o), 300, 600, 160))) if (i.getItem().is(Items.DIAMOND)) n += i.getItem().getCount();
+            for (int x = -4; x <= 4; x++) for (int z = -3; z <= 3; z++) for (BlockEntity b : level.getChunk((o.getX() >> 4) + x, (o.getZ() >> 4) + z).getBlockEntities().values()) if (b instanceof ChestBlockEntity c) n += c.countItem(Items.DIAMOND);
+            return n;
+        }
+
+        @Override
+        public String toString() {
+            return "%s %s %.0f kg %s".formatted(kind, how, kg, inside ? "in" : "beside");
+        }
+    }
+
+    private static void charge(ServerLevel level, Vec3 at, double kg) {
+        Detonation.of(at, kg, Cause.of(Base.id("lab_machine"), null, null, WorldRules.ALL)).go(level);
+    }
+
+    /** Create itself: loaded only when it is there. */
+    private static final class Made {
+        AbstractContraptionEntity body;
+
+        void glue(Rig r) {
+            BlockPos a = null, b = null;
+            for (BlockPos p : r.blocks.keySet()) {
+                a = a == null ? p : BlockPos.min(a, p);
+                b = b == null ? p : BlockPos.max(b, p);
+            }
+            r.level.addFreshEntity(new SuperGlueEntity(r.level, AABB.encapsulatingFullBlocks(a, b)));
+        }
+
+        void assembles(BlockEntity by) {
+            call(by, "assemble", new Class<?>[0]);
+        }
+
+        void angle(BlockEntity by, float degrees) {
+            call(by, "setAngle", new Class<?>[]{float.class}, degrees);
+        }
+
+        void station(BlockEntity s) {
+            call(s, "assemble", new Class<?>[]{UUID.class}, UUID.randomUUID());
+        }
+
+        private static void call(Object of, String name, Class<?>[] by, Object... with) {
+            try {
+                of.getClass().getMethod(name, by).invoke(of, with);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(name, e);
+            }
+        }
+
+        void find(Rig r) {
+            for (var e : r.level.getEntitiesOfClass(AbstractContraptionEntity.class, AABB.ofSize(Vec3.atCenterOf(r.o), 40, 60, 40))) body = e;
+        }
+
+        void drive(double speed) {
+            var car = ((CarriageContraptionEntity) body).getCarriage();
+            if (car != null && !car.train.derailed) car.train.speed = speed;
+        }
+
+        Contraptions.Moving moving(ServerLevel level) {
+            for (var m : Contraptions.near(level, body.position(), 5)) if (m.entity() == body) return m;
+            throw new IllegalStateException("not there");
+        }
+
+        int count() {
+            return (int) body.getContraption().getBlocks().values().stream().filter(b -> !b.state().isAir()).count();
+        }
+
+        int left(ServerLevel level) {
+            if (!body.isRemoved()) return count();
+            int n = 0;
+            var m = new Contraptions.Moving(body, null, null);
+            for (var b : body.getContraption().getBlocks().values()) {
+                BlockPos at = Contraptions.laid(m, b.pos());
+                if (at != null && level.getBlockState(at).is(b.state().getBlock())) n++;
+            }
+            return n;
+        }
+
+        /** 0: on the rails; 1: off them; 2: the railway knows it no more. */
+        int derailed() {
+            var train = com.simibubi.create.Create.RAILWAYS.trains.get(((CarriageContraptionEntity) body).trainId);
+            return train == null ? 2 : train.derailed ? 1 : 0;
+        }
+
+        List<BlockPos> all() {
+            return List.copyOf(body.getContraption().getBlocks().keySet());
+        }
+
+        float speed(BlockEntity of) {
+            try {
+                return (float) of.getClass().getMethod("getGeneratedSpeed").invoke(of);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        void sits(ServerLevel level, BlockPos seat) {
+            var v = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+            v.moveTo(body.position());
+            level.addFreshEntity(v);
+            body.addSittingPassenger(v, body.getContraption().getSeats().indexOf(seat));
+        }
+
+        ua.zentix.base.api.BlockWindow whole(Rig r) {
+            return r.made.moving(r.level).window();
+        }
+
+        String tells(ServerLevel level) {
+            return tells(body.getContraption());
+        }
+
+        private static String tells(com.simibubi.create.content.contraptions.Contraption c) {
+            var s = c.getStorage();
+            return c.getBlocks().size() + " blocks, acts at " + sorted(c.getActors().stream().map(a -> a.left.pos())) + ", answers at " + sorted(c.getInteractors().keySet().stream()) + ", keeps at " + sorted(s.getAllItemStorages().keySet().stream()) + ", fluids "
+                    + s.getFluids().storages.entrySet().stream().map(e -> e.getKey().toShortString() + " " + e.getValue().getFluidInTank(0).getAmount()).toList();
+        }
+
+        private static List<String> sorted(java.util.stream.Stream<BlockPos> all) {
+            return all.map(BlockPos::toShortString).sorted().toList();
+        }
+
+        /** What a save would have of it. */
+        String saved(ServerLevel level) {
+            CompoundTag t = body.getContraption().writeNBT(level.registryAccess(), false);
+            return tells(com.simibubi.create.content.contraptions.Contraption.fromNBT(level, t, false));
+        }
+
+        long planks() {
+            return body.getContraption().getBlocks().values().stream().filter(b -> b.state().is(Blocks.OAK_PLANKS)).count();
+        }
+
+        long gems() {
+            if (body.isRemoved()) return 0;
+            var all = body.getContraption().getStorage().getAllItems();
+            long n = 0;
+            for (int i = 0; i < all.getSlots(); i++) if (all.getStackInSlot(i).is(Items.DIAMOND)) n += all.getStackInSlot(i).getCount();
+            return n;
+        }
+    }
+
+    /** A train, a lift and a windmill under 1, 8 and 19 kg, in and beside: on the move they lose what they lose standing, to a tenth; no thing is lost or had twice. */
+    private static void table(GameTestHelper test, Kind kind, int place) {
+        if (none(test)) return;
+        ServerLevel level = test.getLevel();
+        List<Rig> all = new ArrayList<>();
+        int k = 0;
+        for (double kg : new double[]{1, 8, 19}) for (boolean in : new boolean[]{true, false}) for (How how : How.values()) all.add(new Rig(level, kind, how, kg, in, new BlockPos(20000 + 400 * place, 150, 3000 + 200 * k++)));
+        int[] tick = {0};
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(all.stream().allMatch(Rig::ready), "the places are loading")).thenIdle(5).thenExecute(() -> all.forEach(Rig::build)).thenExecuteFor(25, () -> {
+            tick[0]++;
+            all.forEach(r -> r.assemble(tick[0]));
+        }).thenExecute(() -> {
+            for (Rig r : all) test.assertTrue(r.how == How.BUILT || r.made.body != null && !r.made.body.isRemoved(), r + ": no machine");
+        }).thenExecuteFor(12, () -> all.forEach(Rig::drive)).thenExecute(() -> all.forEach(Rig::turn)).thenIdle(Rig.TURNS - 1).thenExecute(() -> {
+            TICKS.clear();
+            all.forEach(Rig::burst);
+        }).thenExecuteFor(20, () -> all.forEach(Rig::drive)).thenWaitUntil(() -> {
+            all.forEach(Rig::drive);
+            test.assertTrue(ua.zentix.blast.run.Blasts.ALL.aboard(level) == 0, "the law is at it");
+        }).thenIdle(100).thenExecute(() -> {
+            long most = TICKS.stream().mapToLong(t -> t).max().orElse(0);
+            StringBuilder wrong = new StringBuilder();
+            for (int i = 0; i < all.size(); i += 3) {
+                int[] lost = new int[3];
+                for (int j = 0; j < 3; j++) {
+                    Rig r = all.get(i + j);
+                    lost[j] = r.had - r.left();
+                    long gems = r.gems();
+                    long planks = r.planks();
+                    if (planks > r.made0) wrong.append(r).append(": planks ").append(planks).append(" of ").append(r.made0).append("; ");
+                    if (gems != 7) wrong.append(r).append(": diamonds ").append(gems).append("; ");
+                    System.out.printf("LAB machine %s: %d of %d, %.1f m/s, %.0f degrees, diamonds %d%s%n", r, lost[j], r.had, r.speed, r.askew, gems, r.made != null && r.made.body.isRemoved() ? ", laid down" : "");
+                }
+                if (Math.abs(lost[2] - lost[1]) > Math.max(2, .1 * all.get(i).had)) wrong.append(all.get(i)).append(": ").append(lost[1]).append(" standing, ").append(lost[2]).append(" moving; ");
+            }
+            System.out.printf("LAB machine %s: longest tick %.1f ms%n", kind, most / 1e6);
+            test.assertTrue(wrong.isEmpty(), wrong.toString());
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "pad", batch = "machine_train", timeoutTicks = 12000)
+    public static void machineTrainMovesAsItStands(GameTestHelper test) {
+        table(test, Kind.TRAIN, 0);
+    }
+
+    @GameTest(template = "pad", batch = "machine_lift", timeoutTicks = 12000)
+    public static void machineLiftMovesAsItStands(GameTestHelper test) {
+        table(test, Kind.LIFT, 1);
+    }
+
+    @GameTest(template = "pad", batch = "machine_mill", timeoutTicks = 12000)
+    public static void machineMillMovesAsItStands(GameTestHelper test) {
+        table(test, Kind.MILL, 2);
+    }
+
+    /**
+     * Create's own state after blocks have left a lift by our hand: nothing acts, sits or keeps where no block is, each thing is there once, a save has the same, and laid down it is the same again with air where blocks went.
+     */
+    @GameTest(template = "pad", batch = "machine_sound", timeoutTicks = 2400)
+    public static void machineIsSoundAfterALoss(GameTestHelper test) {
+        if (none(test)) return;
+        ServerLevel level = test.getLevel();
+        Rig r = new Rig(level, Kind.LIFT, How.STANDS, 0, true, new BlockPos(22000, 150, 3000));
+        BlockPos c = r.o.offset(-5, -4, -2);
+        // in the frame of the lift
+        BlockPos vault = new BlockPos(-4, -3, -1), tank = new BlockPos(4, -3, -1), chests = new BlockPos(-1, -3, 1), seat = new BlockPos(1, -3, 1), drill = new BlockPos(-6, -2, 0), deployer = new BlockPos(6, -2, 0), furnace = new BlockPos(3, -3, 1), door = new BlockPos(0, -3, -2);
+        int[] tick = {0};
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(r.ready(), "the place is loading")).thenIdle(5).thenExecute(() -> {
+            r.build();
+            r.set(c.offset(5, 1, 0), "oak_door[half=lower,facing=south]", "");
+            r.set(c.offset(5, 2, 0), "oak_door[half=upper,facing=south]", "");
+            for (int i = 0; i < 3; i++) r.set(r.o.offset(vault).east(i), "create:item_vault[axis=x]", "");
+            r.set(r.o.offset(tank), "create:fluid_tank", "");
+            r.set(r.o.offset(tank).above(), "create:fluid_tank", "");
+            r.set(r.o.offset(chests), "chest[type=left,facing=south]", "{Items:[{Slot:0b,id:\"minecraft:emerald\",count:5}]}");
+            r.set(r.o.offset(chests).west(), "chest[type=right,facing=south]", "{Items:[{Slot:0b,id:\"minecraft:gold_ingot\",count:3}]}");
+            r.set(r.o.offset(seat), "create:red_seat", "");
+            r.set(r.o.offset(drill), "create:mechanical_drill[facing=west]", "");
+            r.set(r.o.offset(deployer), "create:deployer[facing=east]", "");
+            r.set(r.o.offset(furnace), "furnace", "{Items:[{Slot:1b,id:\"minecraft:coal\",count:9}]}");
+            level.addFreshEntity(new SuperGlueEntity(level, AABB.encapsulatingFullBlocks(r.o.offset(drill), r.o.offset(deployer))));
+            // it waits until the tanks and vaults have found themselves together
+            level.removeBlock(r.o.offset(1, 15, 0), false);
+        }).thenIdle(30).thenExecute(() -> {
+            for (int i = 0; i < 3; i++) fill(level, r.o.offset(vault).east(i), new ItemStack(Items.IRON_INGOT, 10 + i));
+            level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, r.o.offset(deployer), null).insertItem(0, new ItemStack(Items.NETHERITE_INGOT, 2), false);
+            level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, r.o.offset(tank), null).fill(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 16000), net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+            r.set(r.o.offset(1, 15, 0), "create:creative_motor[facing=west]", "{ScrollValue:128}");
+        }).thenExecuteFor(20, () -> {
+            tick[0]++;
+            r.assemble(tick[0]);
+        }).thenExecute(() -> {
+            Made m = r.made;
+            test.assertTrue(m.body != null, "no machine");
+            m.sits(level, seat);
+            test.assertTrue(m.body.getPassengers().size() == 1, "nobody sits");
+            String before = m.tells(level);
+            System.out.println("LAB machine sound, whole: " + before);
+            List<BlockPos> go = List.of(vault.east(), tank.above(), chests, seat, drill, deployer, furnace, door);
+            var gone = Contraptions.loses(level, ua.zentix.base.api.BlockWriter.of(level, Cause.of(Base.id("lab_machine"), null, null, WorldRules.ALL)), m.moving(level), go);
+            test.assertTrue(gone.size() == go.size() + 1, "gone: " + gone);
+            test.assertTrue(Contraptions.loses(level, ua.zentix.base.api.BlockWriter.of(level, Cause.of(Base.id("lab_machine"), null, null, WorldRules.ALL)), new Contraptions.Moving(m.body, m.whole(r), null), go).isEmpty(), "gone twice");
+            List<ua.zentix.base.api.BlockWriter.Guest> here = new ArrayList<>();
+            for (var g : gone) here.add(new ua.zentix.base.api.BlockWriter.Guest(BlockPos.containing(g.at()), g.is(), g.holds(), g.goods()));
+            ua.zentix.base.api.BlockWriter.exploded(level, here, new net.minecraft.world.level.Explosion(level, null, r.o.getX(), r.o.getY(), r.o.getZ(), 1, false, net.minecraft.world.level.Explosion.BlockInteraction.DESTROY));
+            String after = m.tells(level), saved = m.saved(level);
+            System.out.println("LAB machine sound, after: " + after);
+            test.assertTrue(after.equals(saved), "saved as " + saved);
+            test.assertTrue(m.body.getPassengers().isEmpty(), "somebody sits on nothing");
+        }).thenIdle(20).thenExecute(() -> {
+            System.out.println("LAB machine sound, fallen out: " + items(level, r.o));
+            // what moves it goes, and Create lays it down
+            level.removeBlock(r.o.above(15), false);
+        }).thenIdle(20).thenExecute(() -> {
+            Made m = r.made;
+            test.assertTrue(m.body.isRemoved(), "it has not been laid down");
+            StringBuilder s = new StringBuilder();
+            for (BlockPos p : new BlockPos[]{vault, vault.east(), vault.east(2), tank, tank.above(), chests, chests.west(), seat, drill, deployer, furnace, door, door.above()}) {
+                BlockPos at = Contraptions.laid(new Contraptions.Moving(m.body, null, null), p);
+                s.append(level.getBlockState(at)).append(' ');
+            }
+            Map<String, Integer> all = items(level, r.o);
+            for (BlockEntity b : level.getChunkAt(r.o).getBlockEntities().values()) add(all, level, b);
+            for (BlockEntity b : level.getChunkAt(r.o.west(6)).getBlockEntities().values()) if (!level.getChunkAt(r.o).getPos().equals(level.getChunkAt(r.o.west(6)).getPos())) add(all, level, b);
+            System.out.println("LAB machine sound, laid down: " + s + "; things: " + all);
+            for (var e : Map.of("iron_ingot", 33, "emerald", 5, "gold_ingot", 3, "netherite_ingot", 2, "coal", 9).entrySet()) test.assertTrue(all.getOrDefault(e.getKey(), 0).equals(e.getValue()), e + " but " + all);
+        }).thenSucceed();
+    }
+
+    private static void fill(ServerLevel level, BlockPos at, ItemStack with) {
+        BlockEntity b = level.getBlockEntity(at);
+        try {
+            var f = b.getClass().getDeclaredField("inventory");
+            f.setAccessible(true);
+            ((net.neoforged.neoforge.items.ItemStackHandler) f.get(b)).setStackInSlot(0, with);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static Map<String, Integer> items(ServerLevel level, BlockPos o) {
+        Map<String, Integer> all = new java.util.TreeMap<>();
+        for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, AABB.ofSize(Vec3.atCenterOf(o), 60, 600, 60))) all.merge(i.getItem().getItemHolder().unwrapKey().orElseThrow().location().getPath(), i.getItem().getCount(), Integer::sum);
+        return all;
+    }
+
+    private static void add(Map<String, Integer> all, ServerLevel level, BlockEntity b) {
+        net.minecraft.nbt.Tag t = b.saveWithoutMetadata(level.registryAccess());
+        things(all, t);
+    }
+
+    private static void things(Map<String, Integer> all, net.minecraft.nbt.Tag t) {
+        if (t instanceof CompoundTag c) {
+            if (c.contains("id", 8) && c.contains("count")) all.merge(c.getString("id").substring(c.getString("id").indexOf(':') + 1), c.getInt("count"), Integer::sum);
+            else for (String k : c.getAllKeys()) things(all, c.get(k));
+        } else if (t instanceof net.minecraft.nbt.ListTag l) l.forEach(x -> things(all, x));
+    }
+
+    private static List<Contraptions.Gone> take(Rig r, List<BlockPos> go) {
+        return Contraptions.loses(r.level, ua.zentix.base.api.BlockWriter.of(r.level, Cause.of(Base.id("lab_machine"), null, null, WorldRules.ALL)), r.made.moving(r.level), go);
+    }
+
+    /** A train that loses a bogey leaves the rails, without any it lies where it is, and without a block it is no train any more. */
+    @GameTest(template = "pad", batch = "machine_wheels", timeoutTicks = 2400)
+    public static void machineTrainWithoutWheelsDerails(GameTestHelper test) {
+        if (none(test)) return;
+        Rig r = new Rig(test.getLevel(), Kind.TRAIN, How.MOVES, 0, true, new BlockPos(23000, 150, 3000));
+        int[] tick = {0};
+        Vec3[] at = {null};
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(r.ready(), "the place is loading")).thenIdle(5).thenExecute(r::build).thenExecuteFor(25, () -> r.assemble(++tick[0])).thenExecuteFor(10, r::drive).thenExecute(() -> {
+            test.assertTrue(r.made.derailed() == 0, "it has left the rails by itself");
+            int had = r.made.count();
+            var gone = take(r, List.of(new BlockPos(8, 0, 0)));
+            test.assertTrue(gone.size() == 1 && r.made.count() == had - 1, "gone " + gone.size() + ", left " + r.made.count() + " of " + had);
+            test.assertTrue(r.made.derailed() == 1, "it runs on one bogey");
+        }).thenIdle(5).thenExecute(() -> {
+            at[0] = r.made.body.position();
+            var gone = take(r, List.of(BlockPos.ZERO));
+            test.assertTrue(gone.size() == 1 && !r.made.body.isRemoved(), "the body went with its wheels: " + gone.size());
+        }).thenIdle(20).thenExecute(() -> {
+            test.assertTrue(r.made.body.position().equals(at[0]), "it rolls without wheels");
+            take(r, r.made.moving(r.level) == null ? List.of() : r.made.all());
+            test.assertTrue(r.made.count() == 0, "left " + r.made.count());
+        }).thenIdle(20).thenExecute(() -> test.assertTrue(r.made.derailed() == 2 && r.made.body.isRemoved(), "a train of nothing is still there")).thenSucceed();
+    }
+
+    /** A windmill turns by the sails it has left, and one without any stands. */
+    @GameTest(template = "pad", batch = "machine_sails", timeoutTicks = 2400)
+    public static void machineMillTurnsByTheSailsItHasLeft(GameTestHelper test) {
+        if (none(test)) return;
+        ServerLevel level = test.getLevel();
+        Rig r = new Rig(level, Kind.MILL, How.MOVES, 0, true, new BlockPos(24000, 150, 3000));
+        int[] tick = {0};
+        float[] speed = {0};
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(r.ready(), "the place is loading")).thenIdle(5).thenExecute(r::build).thenExecuteFor(25, () -> r.assemble(++tick[0])).thenExecute(() -> {
+            speed[0] = r.made.speed(level.getBlockEntity(r.o.north()));
+            // a blade cut at its root goes whole
+            var gone = take(r, List.of(new BlockPos(0, 2, 0), new BlockPos(1, 2, 0), new BlockPos(2, 2, 0), new BlockPos(-1, 2, 0), new BlockPos(-2, 2, 0)));
+            System.out.println("LAB machine sails: " + gone.size() + " gone with the blade, of them loose " + gone.stream().filter(Contraptions.Gone::loose).count());
+            test.assertTrue(gone.size() >= 27, "gone " + gone.size());
+        }).thenIdle(3).thenExecute(() -> {
+            float now = r.made.speed(level.getBlockEntity(r.o.north()));
+            System.out.println("LAB machine sails: " + speed[0] + " rpm, then " + now);
+            test.assertTrue(Math.abs(now) < Math.abs(speed[0]) && now != 0, "it turns as before");
+            take(r, r.made.all().stream().filter(p -> p.distManhattan(BlockPos.ZERO) > 2).toList());
+        }).thenIdle(3).thenExecute(() -> {
+            test.assertTrue(r.made.speed(level.getBlockEntity(r.o.north())) == 0, "it turns without a sail");
+            test.assertTrue(level.getBlockState(r.o).is(Blocks.OAK_PLANKS), "the hub is not laid down");
+        }).thenSucceed();
+    }
+
+    /** What a burst at a machine costs the tick, one after another: with {@code -Plaw=old} beside it. */
+    @GameTest(template = "pad", batch = "machine_ticks", timeoutTicks = 12000)
+    public static void machineTicksUnderABurst(GameTestHelper test) {
+        if (!ModList.get().isLoaded("create")) {
+            test.succeed();
+            return;
+        }
+        ServerLevel level = test.getLevel();
+        List<Rig> all = new ArrayList<>();
+        for (int i = 0; i < 9; i++) all.add(new Rig(level, Kind.values()[i % 3], How.MOVES, 19, i % 2 == 0, new BlockPos(25000, 150, 3000 + 200 * i)));
+        int[] tick = {0};
+        var run = test.startSequence().thenWaitUntil(() -> test.assertTrue(all.stream().allMatch(Rig::ready), "the places are loading")).thenIdle(5).thenExecute(() -> all.forEach(Rig::build)).thenExecuteFor(25, () -> {
+            tick[0]++;
+            all.forEach(r -> r.assemble(tick[0]));
+        }).thenIdle(20);
+        for (Rig r : all) run = run.thenExecute(() -> {
+            paced = true;
+            TICKS.clear();
+            r.burst();
+        }).thenIdle(60).thenExecute(() -> {
+            List<Long> t = TICKS.stream().map(v -> v / 1000).sorted().toList();
+            System.out.printf("LAB machine ticks %s: longest %.1f, %.1f, %.1f ms, middle %.1f%n", r, t.getLast() / 1e3, t.get(t.size() - 2) / 1e3, t.get(t.size() - 3) / 1e3, t.get(t.size() / 2) / 1e3);
+        });
+        run.thenExecute(() -> paced = false).thenSucceed();
+    }
+}

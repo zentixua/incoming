@@ -78,6 +78,8 @@ Hooks into other mods (mixins), applied only where that mod is installed
   Voxy             far meshes wait for the wave; a change of far land is noted for a recording; a replay only reads the player's far terrain
   Iris             falling pieces cast a shadow
   Sable            a guard against one crash when a craft splits
+  Create           what a moving machine keeps to itself about its blocks is read and set right when an explosion takes some: tanks and
+                   vaults of several blocks, sails, storage, what moves it, how it is laid down; wheels a carriage has lost are not drawn
   Xaero's library  a guard against one crash when two threads ask for a block's colour
 
 Reflection
@@ -96,6 +98,6 @@ Reflection
                    zentix_effects, each line with its reason, or named in the hooks into the game
   Classes          whether a block, an entity or an explosion of any mod answers explosions or fire by code of its own, or has a
                    shape by code of its own (a look for the method, nothing is changed); whether another mod has written the game's own look along a line anew;
-                   whether the mod's own hook into Sodium's built sections has taken hold; the class files of Sodium and Iris are read
+                   whether the mod's own hook into Sodium's built sections has taken hold; the class files of Sodium, Iris and Create are read
                    to see whether the hooks fit that version; classes of the mod itself, of its libraries and
                    of fastutil, which comes with the game, loaded ahead of the first strike

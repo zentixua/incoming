@@ -1,26 +1,72 @@
 package ua.zentix.base.api;
 
+import com.google.common.collect.Multimap;
+import com.simibubi.create.api.behaviour.interaction.ConductorBlockInteractionBehavior;
+import com.simibubi.create.api.behaviour.interaction.MovingInteractionBehaviour;
+import com.simibubi.create.api.behaviour.movement.MovementBehaviour;
+import com.simibubi.create.api.contraption.storage.fluid.MountedFluidStorage;
+import com.simibubi.create.api.contraption.storage.item.MountedItemStorage;
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import com.simibubi.create.content.contraptions.Contraption;
+import com.simibubi.create.content.contraptions.ContraptionHandler;
+import com.simibubi.create.content.contraptions.MountedStorageManager;
+import com.simibubi.create.content.contraptions.TranslatingContraption;
+import com.simibubi.create.content.contraptions.bearing.BearingBlock;
+import com.simibubi.create.content.contraptions.bearing.BearingContraption;
+import com.simibubi.create.content.contraptions.piston.MechanicalPistonHeadBlock;
+import com.simibubi.create.content.contraptions.piston.PistonExtensionPoleBlock;
+import com.simibubi.create.content.trains.bogey.AbstractBogeyBlock;
+import com.simibubi.create.content.trains.entity.Carriage;
+import com.simibubi.create.content.trains.entity.CarriageContraption;
+import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
+import net.createmod.catnip.data.Couple;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Explosion;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.base.inside.CreateParts;
 
 /**
  * Create's trains and contraptions as bodies of blocks that move: the one place that talks with Create about them. Their blocks lie in no world, only in the entity, so they are asked and taken here and not by {@link BlockWriter}; whom the land belongs to
@@ -37,17 +83,23 @@ public final class Contraptions {
             return entity.getUUID();
         }
 
-        /** Whether it is still there, in one piece or another. */
+        /** Whether its blocks are still there: on the move, or laid down into the world as it stopped ({@link #laid}). */
         public boolean there() {
-            return !entity.isRemoved();
+            return !entity.isRemoved() || laid(this, BlockPos.ZERO) != null;
         }
     }
+
+    /**
+     * A block that has left it. {@code own}: where it was, in its frame; {@code at}: its middle, in the world. {@code holds} what its inside is made of, {@code goods} puts into that what was carried in it: the
+     * machine keeps the goods of its chests apart from them. {@code loose}: nothing took it, what it hung on is gone.
+     */
+    public record Gone(BlockPos own, Vec3 at, BlockState is, @Nullable CompoundTag holds, @Nullable Consumer<BlockEntity> goods, boolean loose) {}
 
     /** Whose bounds come within {@code radius}. Server thread. */
     public static List<Moving> near(ServerLevel level, Vec3 at, double radius) {
         if (broken || !ModList.get().isLoaded("create")) return List.of();
         try {
-            return Parts.near(level, AABB.ofSize(at, 2 * radius, 2 * radius, 2 * radius));
+            return Parts.near(level, at, radius);
         } catch (RuntimeException | LinkageError e) {
             fail(e);
             return List.of();
@@ -67,25 +119,60 @@ public final class Contraptions {
     /** Whether that block is still in its place on it. Server thread. */
     public static boolean has(Moving m, BlockPos at, Block of) {
         try {
-            return !broken && m.there() && Parts.has(m, at, of);
+            return !broken && !m.entity.isRemoved() && Parts.has(m, at, of);
         } catch (RuntimeException | LinkageError e) {
             fail(e);
             return false;
         }
     }
 
-    /**
-     * These go, and with them what then hangs on nothing. What lies in them falls out. A train that has lost one of its bogeys leaves the rails.
-     *
-     * @param at in its frame; one that is no more what {@code m} shows is left
-     */
-    public static void explode(ServerLevel level, BlockWriter writer, Moving m, List<BlockPos> at, Explosion explosion) {
-        if (broken) return;
+    /** Where in the world that block lies if the machine has stopped and laid its blocks down, as Create does when what moves it is gone; null: it has not. */
+    public static @Nullable BlockPos laid(Moving m, BlockPos own) {
+        if (broken || !m.entity.isRemoved()) return null;
         try {
-            Parts.explode(level, writer, m, at, explosion);
+            return Parts.laid(m, own);
         } catch (RuntimeException | LinkageError e) {
             fail(e);
+            return null;
         }
+    }
+
+    /**
+     * These leave it, and with them what then hangs on nothing: both are handed out here, once, and are the caller's. Create's own state follows: what the blocks did, who sat on them, what was in them, how many
+     * sails are left; a train that has lost one of its bogeys leaves the rails, and a machine without a block is no more.
+     *
+     * @param at in its frame; one that is no more what {@code m} shows, or stands where claims protect, is left
+     */
+    public static List<Gone> loses(ServerLevel level, BlockWriter writer, Moving m, List<BlockPos> at) {
+        if (broken || m.entity.isRemoved()) return List.of();
+        try {
+            return Parts.loses(level, writer, m, at);
+        } catch (RuntimeException | LinkageError e) {
+            fail(e);
+            return List.of();
+        }
+    }
+
+    /** The same blocks leave it on a player's side. Create's own word for it changes one block, and its drill would go on turning there without one. */
+    private record Lost(int entity, List<BlockPos> at) implements CustomPacketPayload {
+        static final Type<Lost> TYPE = new Type<>(Base.id("contraption_lost"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Lost> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Lost::entity, BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()), Lost::at, Lost::new);
+
+        @Override
+        public Type<Lost> type() {
+            return TYPE;
+        }
+    }
+
+    public static void register(IEventBus bus) {
+        bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar(Base.version()).playToClient(Lost.TYPE, Lost.CODEC, (p, c) -> {
+            Entity on = broken || !ModList.get().isLoaded("create") ? null : c.player().level().getEntity(p.entity);
+            if (on != null) try {
+                Parts.shows(on, p.at);
+            } catch (RuntimeException | LinkageError x) {
+                fail(x);
+            }
+        }));
     }
 
     private static void fail(Throwable e) {
@@ -96,15 +183,24 @@ public final class Contraptions {
 
     /** Create itself: loaded only when it is there. */
     private static final class Parts {
-        static List<Moving> near(ServerLevel level, AABB in) {
+        static List<Moving> near(ServerLevel level, Vec3 at, double radius) {
             List<Moving> l = new ArrayList<>();
-            for (var e : level.getEntitiesOfClass(com.simibubi.create.content.contraptions.AbstractContraptionEntity.class, in)) {
-                var c = e.getContraption();
-                if (c == null || e.isRemoved()) continue;
+            AABB in = AABB.ofSize(at, 2 * radius, 2 * radius, 2 * radius);
+            // its own list: the game looks for an entity by where its middle is, and a long carriage has that far from its end
+            for (var ref : ContraptionHandler.loadedContraptions.get(level).values()) {
+                AbstractContraptionEntity e = ref.get();
+                Contraption c = e == null ? null : e.getContraption();
+                if (c != null && !(c instanceof CreateParts.Blocks)) {
+                    // another Create than these hooks were made for: the log has it
+                    broken = true;
+                    return List.of();
+                }
+                if (c == null || e.isRemoved() || e.level() != level || !e.getBoundingBox().intersects(in)) continue;
                 Map<BlockPos, BlockState> is = new HashMap<>();
                 BoundingBox box = null;
                 for (var b : c.getBlocks().entrySet()) {
-                    if (b.getValue().state().isAir()) continue;
+                    // half a train may be through a portal
+                    if (b.getValue().state().isAir() || c.isHiddenInPortal(b.getKey())) continue;
                     BlockPos p = b.getKey().immutable();
                     is.put(p, b.getValue().state());
                     box = box == null ? new BoundingBox(p) : new BoundingBox(Math.min(box.minX(), p.getX()), Math.min(box.minY(), p.getY()), Math.min(box.minZ(), p.getZ()), Math.max(box.maxX(), p.getX()), Math.max(box.maxY(), p.getY()), Math.max(box.maxZ(), p.getZ()));
@@ -125,15 +221,32 @@ public final class Contraptions {
         }
 
         static boolean has(Moving m, BlockPos at, Block of) {
-            var c = ((com.simibubi.create.content.contraptions.AbstractContraptionEntity) m.entity).getContraption();
+            Contraption c = ((AbstractContraptionEntity) m.entity).getContraption();
             var b = c == null ? null : c.getBlocks().get(at);
             return b != null && b.state().is(of);
         }
 
+        static @Nullable BlockPos laid(Moving m, BlockPos own) {
+            Contraption c = ((AbstractContraptionEntity) m.entity).getContraption();
+            if (c == null || !c.disassembled) return null;
+            return ((CreateParts.Moved) m.entity).zentix$laid().apply(own);
+        }
+
         static Craft.Pose pose(Moving m, Vec3 point) {
-            var e = (com.simibubi.create.content.contraptions.AbstractContraptionEntity) m.entity;
-            Vec3 at = e.toGlobalVector(point, 1), v = e.getContactPointMotion(at).scale(20), spin = Vec3.ZERO;
+            BlockPos zero = Contraptions.laid(m, BlockPos.ZERO);
             double[] r = new double[9];
+            if (zero != null) {
+                Vec3 at = Vec3.atCenterOf(zero), from = point.subtract(.5, .5, .5);
+                for (int k = 0; k < 3; k++) {
+                    BlockPos to = laid(m, new BlockPos(k == 0 ? 1 : 0, k == 1 ? 1 : 0, k == 2 ? 1 : 0)).subtract(zero);
+                    r[k] = to.getX();
+                    r[3 + k] = to.getY();
+                    r[6 + k] = to.getZ();
+                }
+                return new Craft.Pose(point, at.add(r[0] * from.x + r[1] * from.y + r[2] * from.z, r[3] * from.x + r[4] * from.y + r[5] * from.z, r[6] * from.x + r[7] * from.y + r[8] * from.z), r, Vec3.ZERO, Vec3.ZERO);
+            }
+            var e = (AbstractContraptionEntity) m.entity;
+            Vec3 at = e.toGlobalVector(point, 1), v = e.getContactPointMotion(at).scale(20), spin = Vec3.ZERO;
             for (int k = 0; k < 3; k++) {
                 Vec3 to = e.toGlobalVector(point.add(k == 0 ? 1 : 0, k == 1 ? 1 : 0, k == 2 ? 1 : 0), 1), axis = to.subtract(at);
                 r[k] = axis.x;
@@ -144,73 +257,236 @@ public final class Contraptions {
             return new Craft.Pose(point, at, r, v, spin);
         }
 
-        static void explode(ServerLevel level, BlockWriter writer, Moving m, List<BlockPos> at, Explosion x) {
-            var e = (com.simibubi.create.content.contraptions.AbstractContraptionEntity) m.entity;
-            var c = e.getContraption();
-            if (c == null || e.isRemoved()) return;
-            List<BlockPos> go = new ArrayList<>(), where = new ArrayList<>();
+        static List<Gone> loses(ServerLevel level, BlockWriter writer, Moving m, List<BlockPos> at) {
+            var e = (AbstractContraptionEntity) m.entity;
+            Contraption c = e.getContraption();
+            if (c == null) return List.of();
+            Map<BlockPos, BlockPos> where = new LinkedHashMap<>();
             for (BlockPos p : at) {
                 var b = c.getBlocks().get(p);
-                if (b == null || b.state().isAir() || !b.state().is(m.window.at(p.getX(), p.getY(), p.getZ()).getBlock())) continue;
-                go.add(p);
-                where.add(BlockPos.containing(e.toGlobalVector(Vec3.atCenterOf(p), 1)));
+                if (b != null && !b.state().isAir() && b.state().is(m.window.at(p.getX(), p.getY(), p.getZ()).getBlock())) where.put(p.immutable(), BlockPos.containing(e.toGlobalVector(Vec3.atCenterOf(p), 1)));
             }
             // the land it is over may be somebody's
-            Set<BlockPos> open = new HashSet<>(where);
-            List<BlockPos> asked = new ArrayList<>(open);
+            List<BlockPos> asked = new ArrayList<>(new LinkedHashSet<>(where.values()));
             writer.filter(asked);
-            open.retainAll(new HashSet<>(asked));
-            boolean any = false, rolls = true;
-            for (int i = 0; i < go.size(); i++) if (open.contains(where.get(i))) {
-                any = true;
-                rolls &= takes(level, e, c, go.get(i), x);
+            where.values().retainAll(new HashSet<>(asked));
+            if (where.isEmpty()) return List.of();
+            Set<BlockPos> go = new LinkedHashSet<>(where.keySet());
+            // half a door or a bed is none
+            for (BlockPos p : where.keySet()) {
+                BlockPos other = other(p, c.getBlocks().get(p).state());
+                var b = other == null ? null : c.getBlocks().get(other);
+                if (b != null && b.state().is(c.getBlocks().get(p).state().getBlock())) go.add(other);
             }
-            if (!any) return;
-            for (BlockPos p : loose(c)) rolls &= takes(level, e, c, p, x);
-            c.invalidateColliders();
-            if (c.getBlocks().values().stream().allMatch(b -> b.state().isAir())) {
-                if (!(e instanceof com.simibubi.create.content.trains.entity.CarriageContraptionEntity)) e.discard();
+            Carriage car = e instanceof CarriageContraptionEntity t ? t.getCarriage() : null;
+            Set<BlockPos> loose = loose(c, go, car != null);
+            List<Gone> out = new ArrayList<>();
+            out.addAll(hung(e, c, go, loose));
+            Set<BlockPos> all = new LinkedHashSet<>(go);
+            all.addAll(loose);
+            boolean rolls = true;
+            int sails = 0;
+            MountedStorageManager storage = c.getStorage();
+            for (BlockPos p : all) {
+                StructureBlockInfo b = c.getBlocks().get(p);
+                rolls &= !(b.state().getBlock() instanceof AbstractBogeyBlock<?>);
+                if (sail(b)) sails++;
+                out.add(gone(e, c, storage, b, loose.contains(p)));
             }
-            if (!rolls && e instanceof com.simibubi.create.content.trains.entity.CarriageContraptionEntity car && car.getCarriage() != null && !car.getCarriage().train.derailed) car.getCarriage().train.crash();
+            tanks(c, storage, all);
+            List<AbstractContraptionEntity> bodies = new ArrayList<>();
+            // in two dimensions at once while it goes through a portal
+            if (car != null) car.forEachPresentEntity(bodies::add);
+            if (!bodies.contains(e)) bodies.add(e);
+            for (AbstractContraptionEntity b : bodies) {
+                for (Entity rider : List.copyOf(b.getPassengers())) {
+                    BlockPos seat = b.getContraption().getSeatOf(rider.getUUID());
+                    if (seat != null && all.contains(seat)) rider.stopRiding();
+                }
+                leave(b, all);
+                if (b.getContraption() instanceof CarriageContraption t) drives(t);
+                Multimap<BlockPos, StructureBlockInfo> parts = ((CreateParts.Blocks) b.getContraption()).zentix$parts();
+                for (BlockPos k : List.copyOf(parts.keySet())) if (parts.get(k).stream().anyMatch(i -> i == null || all.contains(i.pos()))) {
+                    // as Create marks one that stands alone: what is left finds itself together anew when it is laid down
+                    for (StructureBlockInfo i : parts.removeAll(k)) if (i != null && i.nbt() != null) i.nbt().put("LastKnownPos", NbtUtils.writeBlockPos(new BlockPos(0, Integer.MIN_VALUE + 2, 0)));
+                }
+                PacketDistributor.sendToPlayersTrackingEntity(b, new Lost(b.getId(), List.copyOf(all)));
+            }
+            ((CreateParts.Goods) storage).zentix$without(all);
+            // it keeps what it can strike against by the way it goes; asked for another way it looks anew
+            if (c instanceof TranslatingContraption t) for (Direction d : new Direction[]{Direction.UP, Direction.DOWN}) t.getOrCreateColliders(level, d);
+            BlockEntity by = e instanceof CreateParts.Led l ? l.zentix$by() : null;
+            boolean still = c.getBlocks().isEmpty();
+            if (sails > 0 && c instanceof BearingContraption b) {
+                int left = Math.max(0, b.getSailBlocks() - sails);
+                ((CreateParts.Sails) b).zentix$sails(left);
+                // no sail, no wind: Create lays down what stops
+                if (by != null && by.getClass().getSimpleName().startsWith("Windmill")) {
+                    if (left == 0) still = true;
+                    else asks(by, "updateGeneratedRotation");
+                }
+            }
+            if (car != null) {
+                if (!rolls && !car.train.derailed) car.train.crash();
+                // the railway takes it out of its lists by this, and tells the players
+                if (still && car.train.carriages.stream().allMatch(Parts::empty)) car.train.invalid = true;
+            } else if (still) {
+                if (by != null) asks(by, "disassemble");
+                if (!e.isRemoved() && c.getBlocks().isEmpty()) e.discard();
+            }
+            return out;
         }
 
-        /** False: the train stood on it. */
-        private static boolean takes(ServerLevel level, com.simibubi.create.content.contraptions.AbstractContraptionEntity e, com.simibubi.create.content.contraptions.Contraption c, BlockPos p, Explosion x) {
-            BlockState was = c.getBlocks().get(p).state();
-            Vec3 in = e.toGlobalVector(Vec3.atCenterOf(p), 1);
-            BlockPos there = BlockPos.containing(in);
-            var holds = c.getStorage().getAllItemStorages().get(p);
-            if (holds != null) for (int i = 0; i < holds.getSlots(); i++) {
-                ItemStack s = holds.getStackInSlot(i);
-                if (s.isEmpty()) continue;
-                Block.popResource(level, there, s.copy());
-                holds.setStackInSlot(i, ItemStack.EMPTY);
-            }
-            // as the game has it for its own: all, or one in as many as the blast is wide
-            boolean some = x.getBlockInteraction() != Explosion.BlockInteraction.DESTROY_WITH_DECAY || level.random.nextFloat() * Math.max(1, x.radius()) <= 1;
-            if (some && level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) for (ItemStack s : Block.getDrops(was, level, there, null)) Block.popResource(level, there, s);
-            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, was), in.x, in.y, in.z, 8, .3, .3, .3, .1);
-            e.setBlock(p, new net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo(p, Blocks.AIR.defaultBlockState(), null));
-            return !(was.getBlock() instanceof com.simibubi.create.content.trains.bogey.AbstractBogeyBlock<?>);
+        private static boolean empty(Carriage c) {
+            var e = c.anyAvailableEntity();
+            return e != null && e.getContraption() != null && e.getContraption().getBlocks().isEmpty();
         }
 
-        /** What no way of faces and edges joins to the block it is carried by, which is its 0, 0, 0, or else to the largest part. */
-        private static List<BlockPos> loose(com.simibubi.create.content.contraptions.Contraption c) {
-            Set<BlockPos> left = new HashSet<>();
-            c.getBlocks().forEach((p, b) -> {
-                if (!b.state().isAir()) left.add(p);
+        /** By name: the classes of these hang on more of Create than is on the class path here. */
+        private static void asks(BlockEntity of, String method) {
+            try {
+                of.getClass().getMethod(method).invoke(of);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(method, e);
+            }
+        }
+
+        private static boolean sail(StructureBlockInfo b) {
+            BlockState s = b.state();
+            if (b.nbt() != null && b.nbt().contains("Material") && s.getBlockHolder().is(ResourceLocation.parse("create:copycat_panel"))) s = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), b.nbt().getCompound("Material"));
+            return s.is(SAILS);
+        }
+        private static final TagKey<Block> SAILS = TagKey.create(Registries.BLOCK, ResourceLocation.parse("create:windmill_sails"));
+
+        private static @Nullable BlockPos other(BlockPos p, BlockState s) {
+            if (s.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) return s.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER ? p.above() : p.below();
+            if (s.getBlock() instanceof BedBlock) return p.relative(BedBlock.getConnectedDirection(s));
+            return null;
+        }
+
+        private static Gone gone(AbstractContraptionEntity e, Contraption c, MountedStorageManager storage, StructureBlockInfo b, boolean loose) {
+            BlockPos p = b.pos();
+            var actor = c.getActorAt(p);
+            MovementBehaviour does = actor == null ? null : MovementBehaviour.REGISTRY.get(b.state());
+            // what its hand holds goes back into it
+            if (does != null && actor.right != null) does.stopMoving(actor.right);
+            MountedItemStorage items = storage.getAllItemStorages().get(p);
+            MountedFluidStorage fluid = storage.getFluids().storages.get(p);
+            return new Gone(p, e.toGlobalVector(Vec3.atCenterOf(p), 1), b.state(), b.nbt() == null ? null : b.nbt().copy(), items == null && fluid == null ? null : inside -> {
+                ServerLevel level = (ServerLevel) inside.getLevel();
+                if (items != null) {
+                    items.unmount(level, b.state(), inside.getBlockPos(), inside);
+                    // somebody may still look into it
+                    for (int i = 0; i < items.getSlots(); i++) items.setStackInSlot(i, ItemStack.EMPTY);
+                }
+                if (fluid != null) fluid.unmount(level, b.state(), inside.getBlockPos(), inside);
+            }, loose);
+        }
+
+        /** Of a tank that is hit what stood in the part that went runs out. */
+        private static void tanks(Contraption c, MountedStorageManager storage, Set<BlockPos> all) {
+            Multimap<BlockPos, StructureBlockInfo> parts = ((CreateParts.Blocks) c).zentix$parts();
+            storage.getFluids().storages.forEach((p, f) -> {
+                long of = parts.get(p).size(), went = parts.get(p).stream().filter(i -> i != null && all.contains(i.pos())).count();
+                if (went > 0) for (int i = 0; i < f.getTanks(); i++) f.drain(f.getFluidInTank(i).copyWithAmount((int) (f.getFluidInTank(i).getAmount() * went / of)), IFluidHandler.FluidAction.EXECUTE);
             });
+        }
+
+        /** Either side: the blocks and what they did. */
+        private static void leave(AbstractContraptionEntity e, Collection<BlockPos> all) {
+            Contraption c = e.getContraption();
+            Set<BlockPos> at = new HashSet<>(all);
+            c.getActors().removeIf(a -> at.contains(a.left.pos()));
+            c.getInteractors().keySet().removeAll(at);
+            for (BlockPos p : at) {
+                c.getBlocks().remove(p);
+                c.getIsLegacy().removeBoolean(p);
+            }
+            // half a chest is a chest
+            for (BlockPos p : at) for (Direction d : Direction.Plane.HORIZONTAL) {
+                var b = c.getBlocks().get(p.relative(d));
+                if (b != null && b.state().getBlock() instanceof ChestBlock && b.state().getValue(ChestBlock.TYPE) != ChestType.SINGLE && ChestBlock.getConnectedDirection(b.state()) == d.getOpposite())
+                    c.getBlocks().put(b.pos(), new StructureBlockInfo(b.pos(), b.state().setValue(ChestBlock.TYPE, ChestType.SINGLE), b.nbt()));
+            }
+            c.invalidateColliders();
+        }
+
+        static void shows(Entity on, List<BlockPos> at) {
+            if (!(on instanceof AbstractContraptionEntity e) || e.getContraption() == null) return;
+            leave(e, at);
+            e.getContraption().resetClientContraption();
+        }
+
+        /** Nobody drives from a seat that is gone, or without the controls before it. */
+        private static void drives(CarriageContraption c) {
+            c.conductorSeats.entrySet().removeIf(s -> {
+                s.getValue().replaceWithParams((was, d) -> was && c.inControl(s.getKey(), d), sides(c));
+                return !c.getBlocks().containsKey(s.getKey()) || !s.getValue().either(Boolean::booleanValue);
+            });
+            c.blockConductors.replaceWithParams((was, d) -> was && c.getBlocks().values().stream().anyMatch(b -> MovingInteractionBehaviour.REGISTRY.get(b.state()) instanceof ConductorBlockInteractionBehavior i && i.isValidConductor(b.state()) && c.inControl(b.pos(), d)), sides(c));
+        }
+
+        private static Couple<Direction> sides(CarriageContraption c) {
+            return Couple.create(c.getAssemblyDirection(), c.getAssemblyDirection().getOpposite());
+        }
+
+        /** A machine that turned on a bearing of this one has nothing to turn on: all of it hangs on nothing. */
+        private static List<Gone> hung(AbstractContraptionEntity e, Contraption c, Set<BlockPos> go, Set<BlockPos> loose) {
+            List<Gone> out = new ArrayList<>();
+            for (Entity on : List.copyOf(e.getPassengers())) {
+                BlockPos holds = on instanceof AbstractContraptionEntity ? c.getBearingPosOf(on.getUUID()) : null;
+                if (holds == null) continue;
+                boolean held = false;
+                for (Direction d : Direction.values()) {
+                    BlockPos p = holds.relative(d.getOpposite());
+                    var b = c.getBlocks().get(p);
+                    held |= b != null && !go.contains(p) && !loose.contains(p) && b.state().getBlock() instanceof BearingBlock && b.state().getValue(BearingBlock.FACING) == d;
+                }
+                if (held) continue;
+                var sub = (AbstractContraptionEntity) on;
+                for (StructureBlockInfo b : List.copyOf(sub.getContraption().getBlocks().values())) out.add(gone(sub, sub.getContraption(), sub.getContraption().getStorage(), b, true));
+                sub.ejectPassengers();
+                sub.stopRiding();
+                sub.discard();
+            }
+            return out;
+        }
+
+        /**
+         * What these leave without a hold: no way of faces and edges joins it any more to what carries the machine, and it did before. A carriage is carried by its bogeys, what a piston pushes by the piston's rod, the rest by
+         * the block at 0, 0, 0, which its bearing, rope or cart holds. A carriage without a bogey lies where it is, the largest part of it.
+         */
+        private static Set<BlockPos> loose(Contraption c, Set<BlockPos> go, boolean train) {
+            Set<BlockPos> left = new HashSet<>();
+            boolean held = false;
+            Set<BlockPos> holds = new HashSet<>();
+            for (StructureBlockInfo b : c.getBlocks().values()) {
+                if (b.state().isAir()) continue;
+                boolean holder = train ? b.state().getBlock() instanceof AbstractBogeyBlock<?> : b.pos().equals(BlockPos.ZERO) || b.state().getBlock() instanceof MechanicalPistonHeadBlock || b.state().getBlock() instanceof PistonExtensionPoleBlock;
+                held |= holder;
+                if (go.contains(b.pos())) continue;
+                left.add(b.pos());
+                if (holder) holds.add(b.pos());
+            }
             List<List<BlockPos>> parts = new ArrayList<>();
+            List<BlockPos> largest = List.of();
             while (!left.isEmpty()) {
                 List<BlockPos> one = new ArrayList<>(List.of(left.iterator().next()));
                 left.remove(one.getFirst());
-                for (int i = 0; i < one.size(); i++) for (BlockPos n : BlockPos.betweenClosed(one.get(i).offset(-1, -1, -1), one.get(i).offset(1, 1, 1))) if (n.distManhattan(one.get(i)) < 3 && left.remove(n)) one.add(n.immutable());
-                parts.add(one);
+                boolean stays = holds.contains(one.getFirst()), cut = false;
+                for (int i = 0; i < one.size(); i++) for (BlockPos n : BlockPos.betweenClosed(one.get(i).offset(-1, -1, -1), one.get(i).offset(1, 1, 1))) if (n.distManhattan(one.get(i)) < 3) {
+                    cut |= go.contains(n);
+                    if (!left.remove(n)) continue;
+                    BlockPos p = n.immutable();
+                    one.add(p);
+                    stays |= holds.contains(p);
+                }
+                if (one.size() > largest.size()) largest = one;
+                // what hung so before hangs on by something of Create's own, a chassis
+                if (!stays && cut) parts.add(one);
             }
-            if (parts.size() < 2) return List.of();
-            List<BlockPos> stays = parts.stream().filter(l -> l.contains(BlockPos.ZERO)).findFirst().orElseGet(() -> parts.stream().max(java.util.Comparator.comparingInt(List::size)).orElseThrow());
-            List<BlockPos> loose = new ArrayList<>();
-            for (List<BlockPos> l : parts) if (l != stays) loose.addAll(l);
+            Set<BlockPos> loose = new LinkedHashSet<>();
+            for (List<BlockPos> l : parts) if (!(l == largest && holds.isEmpty() && (train || !held))) loose.addAll(l);
             return loose;
         }
     }
