@@ -160,6 +160,12 @@ def judge(at):
         for cut, l in sorted(c.items()):
             stood, left = sorted(x[0] for x in l), sorted(x[1] for x in l)
             print(f"kind {k}{', over an end' if cut else ''}: {len(l)} houses of {l[0][2]} blocks; in place {stood[0]} to {stood[-1]}, middle {stood[len(l) // 2]}; there at all {left[0]} to {left[-1]}, middle {left[len(l) // 2]}")
+    took = collections.defaultdict(list)
+    for k, t in re.findall(r"LIVED answer kind=(\d) after \d+ ticks, (\d+) ms", text):
+        took[k].append(int(t))
+    for k, l in sorted(took.items()):
+        l.sort()
+        print(f"kind {k} answers {l[len(l) // 2]} ms after the flash in the middle, {l[len(l) * 9 // 10]} in nine of ten, {l[-1]} at most ({len(l)} times; asked: 500)")
     for m in re.finditer(r"LIVED (stuck: .{0,300}|the sum does not close.*)", text):
         bad.append(m.group(1))
     errors = collections.Counter(re.sub(r"[-\d]+", "#", m.group(1))[:220] for m in re.finditer(r"/(?:ERROR|FATAL)\] \[[^\]]*\]: (.*)", text))

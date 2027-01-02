@@ -147,6 +147,9 @@ public final class LineGameTests {
     /** What is the game's own stays so: sand that loses its floor falls by the game and is there once, water stays where a block in it goes, none comes with a block that is laid down, and TNT in the wall goes off with the rest. */
     @GameTest(template = "pad", batch = "line_loose", timeoutTicks = 1200)
     public static void sandWaterAndDynamite(GameTestHelper t) {
+        // what an earlier one has left round it is not this one's
+        for (BlockPos p : BlockPos.betweenClosed(t.absolutePos(new BlockPos(-60, -4, -60)), t.absolutePos(new BlockPos(70, 14, 70))))
+            if (t.getLevel().hasChunk(p.getX() >> 4, p.getZ() >> 4) && (t.getLevel().getBlockState(p).is(Blocks.SAND) || !t.getLevel().getFluidState(p).isEmpty())) t.getLevel().setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
         int stood = house(t), sand = 0;
         for (int x = 3; x <= 7; x++) for (int z = 3; z <= 7; z++, sand++) t.setBlock(new BlockPos(x, 6, z), Blocks.SAND);
         BlockPos wet = new BlockPos(7, 2, 5), tnt = new BlockPos(8, 2, 5);
@@ -162,7 +165,8 @@ public final class LineGameTests {
             t.assertTrue(t.getLevel().getEntitiesOfClass(FallingBlockEntity.class, near).isEmpty() && ++still[0] > 20, "sand is still falling");
             int lies = 0, springs = 0;
             for (ItemEntity e : t.getLevel().getEntitiesOfClass(ItemEntity.class, near)) if (e.getItem().is(Items.SAND)) lies += e.getItem().getCount();
-            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-60, 1, -60), new BlockPos(70, 14, 70))) {
+            // the burst leaves a hole in the floor, and some of it lies there
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-60, -4, -60), new BlockPos(70, 14, 70))) {
                 if (!t.getLevel().hasChunk(t.absolutePos(p).getX() >> 4, t.absolutePos(p).getZ() >> 4)) continue;
                 if (t.getBlockState(p).is(Blocks.SAND)) lies++;
                 if (t.getBlockState(p).getFluidState().isSource()) springs++;

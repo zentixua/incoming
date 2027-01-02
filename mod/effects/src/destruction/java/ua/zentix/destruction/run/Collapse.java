@@ -1868,7 +1868,8 @@ public final class Collapse {
         // and no more questions to it
         Frame over = frame;
         frame = null;
-        List<Integer> loose = new ArrayList<>(rubble);
+        // what has come to lie is its owner's, who has been told: he says what becomes of it
+        List<Integer> loose = guests ? new ArrayList<>() : new ArrayList<>(rubble);
         loose.sort((i, j) -> Integer.compare(liesY[i], liesY[j]));
         for (int b : loose) {
             int x = liesX[b], y = Column.down(this::solid, x, liesY[b], liesZ[b]), z = liesZ[b];

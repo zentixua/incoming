@@ -97,6 +97,36 @@ class CollapseTest {
         c.free();
     }
 
+    /** What has come to lie is its owner's: a server that stops in the middle of a fall, with what it lay on gone since, does not tell of it a second time. */
+    @Test
+    void whatLiesIsToldOnceThoughTheServerStops() {
+        Assumptions.assumeTrue(Physics.ready());
+        Town ground = new Town();
+        ground.box(0, 0, 0, 8, 2, 8, Stuffs.MASONRY);
+        Collapse c = new Collapse(ground, 0, 0, 0, 48, 3000, 1);
+        c.guests = true;
+        int lies = c.guest(4, 5, 4, Stuffs.MASONRY), flies = c.guest(14, 40, 14, Stuffs.MASONRY);
+        c.falls(new int[]{lies});
+        c.falls(new int[]{flies});
+        List<Integer> told = new ArrayList<>();
+        for (int k = 0; k < 60 * 5 && !told.contains(lies); k++) {
+            c.step();
+            for (Collapse.Rest r : c.rests) {
+                told.add(r.block());
+                assertEquals(3, r.y(), "it does not lie on what goes");
+            }
+            c.taken();
+        }
+        assertTrue(told.contains(lies) && !told.contains(flies), "nothing is tried here: " + told);
+        // its owner has let what was under it go
+        ground.box(0, 0, 0, 8, 2, 8, Stuff.AIR);
+        c.finish();
+        for (Collapse.Rest r : c.rests) told.add(r.block());
+        for (Collapse.Crumb r : c.crumbs) told.add(r.block());
+        assertEquals(List.of(lies, flies), told);
+        c.free();
+    }
+
     /** The same house comes down on rubble that is still in the air itself. */
     @Test
     void aWholeHouseOnFallingRubbleGivesItsDustBelowToo() {
