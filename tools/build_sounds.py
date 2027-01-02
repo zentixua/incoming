@@ -224,7 +224,7 @@ EXTERNAL = {
                      "https://commons.wikimedia.org/wiki/File:JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv",
                      "https://d34w7g4gy10iej.cloudfront.net/video/1703/DOD_104221970/DOD_104221970-1024x576-1769k.mp4",
                      "d6272b6f5a12278ff70ca6874d54de2ceafb43f3a551f693981a9760cb673575"),
-    # SAM: Patriot launches at Crete, at McGregor Range and on Palau (US Army)
+    # SAM: Patriot launches at Crete, at McGregor Range and at Fort Bliss (US Army)
     "patriot_crete": ("Anthony Sweeney, U.S. Army", "Patriot Live Fire (563866)", PD,
                       "https://commons.wikimedia.org/wiki/File:Patriot_Live_Fire_(563866).webm",
                       "https://d34w7g4gy10iej.cloudfront.net/video/1711/DOD_105058249/DOD_105058249-1024x576-1769k.mp4",
@@ -233,10 +233,10 @@ EXTERNAL = {
                          "https://www.dvidshub.net/video/902897",
                          "https://d34w7g4gy10iej.cloudfront.net/video/2311/DOD_109977467/DOD_109977467.mp4",
                          "ef8199a79dadbeac95d8b4d8d9b3b687bb7f1939bdc67871bdb6f815995d92a9"),
-    "patriot_palau": ("Nicholas Chopp, U.S. Army", "Patriot Live-fire Exercise during Valiant Shield 22 B-Roll", PD,
-                      "https://www.dvidshub.net/video/847363",
-                      "https://d34w7g4gy10iej.cloudfront.net/video/2206/DOD_109060575/DOD_109060575.mp4",
-                      "6a0dc15ca6cb88bae58b418a11fcd81a529b72ad4b5530aedd88af6769c9b5cb"),
+    "patriot_bliss": ("Christian Morton, U.S. Army", "Patriot Live Fire Exercise, 32d AAMDC", PD,
+                      "https://www.dvidshub.net/video/975591",
+                      "https://d34w7g4gy10iej.cloudfront.net/video/2509/DOD_111266655/DOD_111266655.mp4",
+                      "0f87db67f65d970c5eaa6f81fdacdddf67a301b8b883aa284d5dc76ededff2dd"),
 }
 
 
@@ -914,30 +914,50 @@ def launch():
 # SAM launch clip: length of the ignition, s, and the decay time of its roar after the first 0.2 s, s (presentation: the
 # motor loop carries the roar as the missile leaves, so the clip at the launch point is the ignition alone)
 SAM_IGNITION_S, SAM_IGNITION_TAU = 1.2, 0.3
-# One launch each: recording, ignition s, steady roar from–to s, metres of air it is heard through. Two are heard as
-# recorded, three as from farther off (presentation: near and distant launches among the variants)
-SAM_LAUNCHES = [("patriot_crete", 0.40, 1.5, 6.0, 0), ("patriot_crete", 11.15, 12.0, 16.5, 0),
-                ("patriot_mcgregor", 22.68, 24.0, 28.5, 1000), ("patriot_mcgregor", 2.83, 4.0, 8.5, 600),
-                ("patriot_palau", 22.1, 23.0, 28.5, 600)]
+# One launch each: recording, ignition s, near roar from-to s (before the climbing missile's highs are gone), and where its roar
+# has gone away over the land, s (None: the recording ends before). As recorded, with no air added: the game puts the path's air on
+# the file (ClientSounds.Shot), and air in the file as well made a launch beside the player sound a kilometre off
+SAM_LAUNCHES = [("patriot_crete", 0.40, 1.5, 5.5, None), ("patriot_crete", 11.15, 11.3, 12.2, None),
+                ("patriot_bliss", 20.976, 21.2, 22.3, 24.8), ("patriot_mcgregor", 104.210, 104.45, 105.6, 108.5),
+                ("patriot_bliss", 9.788, 10.0, 11.0, 13.3)]
+# The launch's tail from the land: level under its roar, dB, and decay time, s (presentation: under the motor loop)
+SAM_TAIL_DB, SAM_TAIL_TAU, SAM_TAIL_S = -14, 0.6, 2.4
+# A near exhaust tears: its level above 400 Hz flickers by 2.2-2.9 dB from one 5 ms to the next (standard deviation, the near roars of
+# SAM_LAUNCHES and of the Grad), where noise of the same spectrum has 0.8-1.4. The unevenness added to it, dB, and its quickest, Hz
+TEAR_DB, TEAR_HZ = 2.6, 100
+
+
+def tear(x):
+    """Loop x with a near exhaust's tearing: everything above 400 Hz swells and drops together, at random and without a seam."""
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    g = np.fft.irfft(np.where((f > 0) & (f < TEAR_HZ), np.exp(2j * np.pi * rng.random(len(f))), 0), len(x))
+    high = 1 / (1 + (400 / np.maximum(f, 1)) ** 4)
+    X = np.fft.rfft(x)
+    return np.fft.irfft(X * (1 - high), len(x)) + np.fft.irfft(X * high, len(x)) * 10 ** (g / np.std(g) * TEAR_DB / 20)
 
 
 def sam():
     """SAM interceptor: its own launch and motor, recorded at Patriot live fires (SAM_LAUNCHES), at native
-    speed. Launch: the motor lighting, about a second. Motor loop: steady noise with the mean
-    spectrum of the launch roars (the recordings recede with Doppler and a moving ground-reflection comb, so no segment
+    speed. Launch: the motor lighting, about a second, and its roar's tail from the land. Motor loop: steady noise with the mean
+    spectrum of the near roars, torn as they are (the recordings recede with Doppler and a moving ground-reflection comb, so no segment
     loops steadily); the client controls volume, pitch and Doppler."""
     sigs, roar = [], []
-    for i, (rec, a, b, c, metres) in enumerate(SAM_LAUNCHES, 1):
+    for i, (rec, a, b, c, land) in enumerate(SAM_LAUNCHES, 1):
         x = src(rec)
-        y = air(onset(cut(x, a, a + SAM_IGNITION_S + 1.0), -26, 0.002), metres)
+        y = onset(cut(x, a, a + SAM_IGNITION_S + 1.0), -26, 0.002)
         t = np.arange(len(y)) / SR
         # presentation: the ignition's own seconds, handing the roar to the motor loop, which follows the missile (crossfade)
         y = y * np.exp(-np.clip(t - 0.2, 0, None) / SAM_IGNITION_TAU)
+        if land is not None:
+            tail = cut(x, land, land + SAM_TAIL_S)
+            t = np.arange(len(tail)) / SR
+            tail *= rms(cut(y, 0, 0.2)) / rms(tail) * 10 ** (SAM_TAIL_DB / 20) * np.minimum(1, t / 0.4) * np.exp(-np.clip(t - 0.4, 0, None) / SAM_TAIL_TAU)
+            y = pad(y, len(tail)) + tail
         y = master(fade(F(y, lo=30), 0.001, 0.3), MOTOR_LUFS)
         sigs.append(transient(single(y, f"sam_launch_{i}", after=0.15, rise=10.0, step=0.1), f"sam_launch_{i}"))
-        roar.append(F(air(cut(x, b, c), metres), lo=30, hi=16000))
+        roar.append(F(cut(x, b, c), lo=30, hi=16000))
     variants("sam.launch", "subtitles.incoming.sam", "sam_launch", level(sigs, MOTOR_LUFS))
-    write("sam_engine", engine(noise_loop(roar, 9.0), MOTOR_LUFS, "sam_engine"), "sam.engine", "subtitles.incoming.sam.engine")
+    write("sam_engine", engine(tear(noise_loop(roar, 9.0)), MOTOR_LUFS, "sam_engine"), "sam.engine", "subtitles.incoming.sam.engine")
 
 
 # ================================================================ debris landing
@@ -965,6 +985,8 @@ def landing():
 
 # One rocket's tube exit in a BM-21 ripple, s: the launcher fires every 0.5 s (LauncherEntity), the clip ends before the next
 GRAD_EXIT_S = 0.45
+# The crack laid over the exit heard from farther off: s in the recording, its decay time, s, its level over that exit's roar, dB
+GRAD_CRACK = 37.317, 0.1, 4
 
 def rocket():
     """Multiple-launch rocket system: each rocket leaves its tube with a sharp crackling "fsh-sh" (BM-21 Grad salvos,
@@ -973,13 +995,20 @@ def rocket():
     # BM-21 salvos at native speed: each variant is one rocket's tube exit (until just before the ripple's next rocket,
     # 0.5 s later) joined to the salvo's receding tail; the client plays one per rocket, half a second apart, as the
     # launcher does. Onsets: a salvo's first rocket, or one whose next exit is at least 0.52 s away (2–8 kHz rises, work
-    # probe). The last take was recorded 4 dB below the salvo its tail comes from: raised to it
+    # probe). The last rocket is heard from farther off, the first of its salvo; the exit at 75.9 s swells for 0.15 s, a near one cracks
+    # within 10 ms: the crack is that of another near exit (GRAD_CRACK) over its first moments
     ya = src("bm21_yavoriv")
     decay = cut(ya, 42.7, 44.45)
+    exits = [onset(cut(ya, a - 0.03, a + GRAD_EXIT_S), -26, 0.002) for a in (9.32, 34.02, 76.485)]
+    far = onset(cut(ya, 75.9, 75.9 + GRAD_EXIT_S), -26, 0.002)
+    at, tau, db = GRAD_CRACK
+    crack = onset(cut(ya, at, at + 0.4), -26, 0.002)
+    crack *= np.exp(-np.arange(len(crack)) / SR / tau) * 10 ** (db / 20) / rms(crack[:int(0.05 * SR)])
+    exits.append(mix((far, 1.0)) + pad(crack, len(far)))
+    exits[-1] *= rms(exits[1])
     sigs = []
-    for i, (a, db) in enumerate([(9.32, 0), (34.02, 0), (76.485, 0), (79.2, 4)], 1):
-        body = join(onset(cut(ya, a - 0.03, a + GRAD_EXIT_S), -26, 0.002) * 10 ** (db / 20), decay, 0.1)
-        y = master(fade(F(body, lo=30), 0.001, 0.4), ROCKET_LAUNCH_LUFS)
+    for i, x in enumerate(exits, 1):
+        y = master(fade(F(join(x, decay, 0.1), lo=30), 0.001, 0.4), ROCKET_LAUNCH_LUFS)
         sigs.append(single(y, f"rocket_launch_{i}", lo=2000, hi=8000, after=0.1, rise=6.0, near=10.0, step=0.025))
     variants("rocket.launch", "subtitles.incoming.rocket", "rocket_launch", level(sigs, ROCKET_LAUNCH_LUFS))
 

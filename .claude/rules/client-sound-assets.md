@@ -27,9 +27,11 @@ The recordings and how `tools/build_sounds.py` builds them: Incoming's own, and 
 - Motor loops and starts: EBU R128 1.5 dB under their ceiling (`MOTOR_LUFS`, build events `MOTOR`; MLRS rail exit 2 dB lower,
   separation pop and catapult at reference: never louder than `REF` where a player can stand). Crushed loops play
   louder than explosions.
+- Only the files named far carry air of their own; the game puts the path's air on all others (`ClientSounds.Shot`), and air in both is counted twice: SAM launches
+  through 600-1000 m of it sounded dull beside the launcher (`SoundAssetsTest.launchesCarryNoAirOfTheirOwn`).
 - Loops are steady stationary-engine recordings, not flybys (Doppler jumps back every loop) nor stitched short
   segments (they wobble). `engine()` checks steadiness (momentary loudness std ≤ 1 dB); without a steady recording use noise
-  with the recordings' mean spectrum (`noise_loop`).
+  with the recordings' mean spectrum (`noise_loop`), a near exhaust's with its tearing (`tear`): plain noise hisses.
 - Native speed: the build rejects `speed()` shifts beyond `SHIFT_MAX` (±25 %) without a `why` (Sachs for explosions, or
   "not physical"); nuclear sections (`NATIVE`: `sirens`, `nuke`, `after`) allow none, and their client pitches stay
   within ±25 % (`NukeTonesTest`): nuclear scale comes from the laws (`BlastPulse`, echo, wind, destruction, storm).

@@ -418,6 +418,25 @@ class SoundAssetsTest {
             for (String file : files(event)) assertEquals(-1, secondEvent(file, 0, 0, 0.01, 0.05, 9, 6), file + ": a second hit at s");
     }
 
+    /**
+     * Launch files and the SAM motor are near recordings without a path's air in them: the game puts the air of the real path on top
+     * ({@link ClientSounds}), and a file through 600-1000 m of it already (-59 to -82 dB here) sounded a kilometre off beside the launcher.
+     */
+    @Tag("manual")
+    @Test
+    void launchesCarryNoAirOfTheirOwn() throws IOException {
+        for (String event : List.of("sam.launch", "sam.engine", "rocket.launch"))
+            for (String file : files(event)) {
+                double whole = power(levels(file, 0, 0, 0.1)), highs = power(levels(file, 6000, 20000, 0.1));
+                assertTrue(highs >= whole - 33, file + ": " + (highs - whole) + " dB above 6 kHz");
+            }
+    }
+
+    /** Mean power of windows given in dB, dB. */
+    private static double power(double[] levels) {
+        return 10 * Math.log10(java.util.Arrays.stream(levels).map(v -> Math.pow(10, v / 10)).average().orElseThrow());
+    }
+
     /** Levels of {@code file} in {@code step}-second windows, dB re full scale; in band {@code lo}–{@code hi} Hz if {@code hi} > 0. */
     private static double[] levels(String file, double lo, double hi, double step) throws IOException {
         float[][] pcm = new float[1][];
