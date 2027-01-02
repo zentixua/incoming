@@ -48,7 +48,7 @@ import ua.zentix.incoming.nuclear.model.ShockAtBody;
 import ua.zentix.incoming.nuclear.radiation.Shielding;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.base.api.sound.Propagation;
-import ua.zentix.incoming.util.SoundWeather;
+import ua.zentix.base.api.sound.SoundWeather;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.util.ArrayList;

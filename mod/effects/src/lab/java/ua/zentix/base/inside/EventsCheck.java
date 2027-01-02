@@ -46,4 +46,20 @@ public final class EventsCheck {
     public static void ended(ServerLevel level, int id) {
         Events.ended(level, id);
     }
+
+    /** What a packet of ours says, in words: {@code +id} an event begins, {@code -id} it ends, {@code name:of=bytes} a piece of news, each page in brackets; "" for any other. */
+    public static String says(net.minecraft.network.protocol.common.custom.CustomPacketPayload p) {
+        return switch (p) {
+            case Events.Began b -> "+" + b.id();
+            case Events.Ended e -> "-" + e.id();
+            case Events.Page page -> {
+                var b = Unpooled.buffer();
+                Events.Page.CODEC.encode(new net.minecraft.network.FriendlyByteBuf(b), page);
+                StringBuilder s = new StringBuilder("[");
+                for (Events.Item i : Events.Page.CODEC.decode(new net.minecraft.network.FriendlyByteBuf(b)).items()) s.append(s.length() > 1 ? " " : "").append(i.news().getPath()).append(':').append(i.of()).append('=').append(new String(i.what()));
+                yield s.append(']').toString();
+            }
+            default -> "";
+        };
+    }
 }
