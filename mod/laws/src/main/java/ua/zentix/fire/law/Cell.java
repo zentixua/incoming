@@ -63,9 +63,9 @@ public final class Cell {
     /** The step it was lit in. */
     long lit = -1;
     boolean seek;
-    /** It is passed over in this step; s it has been passed over for. */
+    /** It is passed over in this step; s it has been passed over for, and the heat that came by then. */
     boolean waits;
-    double waited;
+    double waited, came;
     /** s for which its soot has not gone up yet. */
     double sooty;
     /** Dampness of the place, for what grows. */

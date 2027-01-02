@@ -1,6 +1,6 @@
 # Warmth and turning: the fires of the engine
 
-The laws *Warm* and *Turn* (`foundation.md`, sections 4.3 and 6) as a real solver: `fire/law/Fire`, its rooms `Halls` and their air `Draft`, in place of the law that stood there before. Everything is in-game: blocks, rooms of blocks, air of rooms. Marks: **P** measured here, **S** a
+The laws *Warm* and *Turn* (`foundation.md`, sections 4.3 and 6) as a real solver in `mod/laws` (package `ua.zentix.fire.law`, nothing but the JDK): `Fire`, its rooms `Halls` and their air `Draft`. Behind the engine's seam it is `Burning` (`seam/Heat`). Everything is in-game: blocks, rooms of blocks, air of rooms. Marks: **P** measured here, **S** a
 source's measurement, **R** reasoned, **G** guess.
 
 ## 1. The mark, written before any code of the solver
@@ -49,18 +49,18 @@ Outside the game by `probe/build-fire/run.sh <trial>` and `blast.sh <trial>`. **
 |---|---|---|
 | **F1** | 94, 34, 19, 13 s at 25, 35, 50, 65 kW/m²; never at 8. At 50: 119, 116, 83 kW/m² after 20, 300, 700 s (117 and 70 measured at the last two) | passes at all but the height: 211 measured against 119, for a face here begins on a corner and creeps |
 | **F2** | eight of eight within 20 % with three layers of air, seven (eight within 30 %) with two | passes |
-| **F3** | wooden walls: full after 165 s in a room two blocks high, 144 in one of three; with the ceiling 128 and 140; no wood: never | the room of three blocks is 6 s too early |
+| **F3** | wooden walls: full after 164 s in a room two blocks high, 142 in one of three; with the ceiling 128 and 139; no wood: never | the room of three blocks is 8 s too early |
 | **F4** | wooden ceiling full after 157 s, stone never | passes, with a heap two blocks high |
-| **F5** | .82, .76, 1.28, .72 of 1.35 MW × A√H for holes of 1 × 2, 2 × 2, 1 × 1, 3 × 2; 454, 650, 400, 736 °C | heat passes; **warmth misses**: 150 to 400 °C too cool. All the walls of a wooden room take heat here and a real one has a fire load in its middle (**R**) |
-| **F6** | shut: no heat after some 100 s, oxygen down to 2.5 %, no block gone; opened after 600 s: full again 33 s later. Opened after an hour: all walls burn again within a minute, at 400 to 450 °C | **the hour misses**: chars glow on by the little air that leaks in and keep the room near 400 °C, as a charcoal kiln's do (**R**). Oxygen goes half a percent lower than the mark |
-| **F7** | first room full in 1.5 min, all burns after 3.5, first block gone after 11, 20 % of the blocks that burn gone at 20 min, half at 2 h; the frame of logs stays | **too quick at its beginning** (mark: 2 and 5 min), and with logs that char half the blocks go and not six tenths |
+| **F5** | .76, .72, .97, .69 of 1.35 MW × A√H for holes of 1 × 2, 2 × 2, 1 × 1, 3 × 2; 774, 999, 615, 1173 °C. For the same rooms the fire curve of EN 1991-1-2 (annex A, walls of wood, a floor of stone, **R**) gives some 730, 910, 290 and 1040 | heat passes; warmth passes with the two large holes and **misses by 26 °C and by 185** with the small ones, where the engineers' curve lies under this mark as well. In the house the hottest layer comes to 1400 °C after twenty minutes: 150 too much |
+| **F6** | shut: no heat after some 100 s, oxygen down to 2.4 %, no block gone; opened after 600 s: full again 79 s later. Opened after an hour: nothing, at 74 °C | passes, but for oxygen, half a percent lower than the mark |
+| **F7** | first room full in 1.3 min, all burns after 3.5, first block gone after 7.5; of the blocks that burn a fifth is gone at 20 min and half at 2 h; the frame of logs stays | **too quick at its beginning** (marks: 2, 5 and 10 min). Its cause is an agreement: one lit block has to light the next before it is burnt out, so a flame touches what is beside it with six tenths of its strength from the first second (`EDGE`). The pace of a whole house has been seen on film and is decided: it stays |
 | **F8** | 2.5 kPa with 5 m² open, 5.0 with 3: twice as much (2.5 to 3.5 and 6 to 8 measured), flame .38 m/s through still gas, wrinkled twice (**G**, set before the run) | passes. The first form lit whole shells of blocks at once and rang: 7 kPa by any hole. **Not in the game:** nothing there leaks gas yet |
 | **L1** | joules to 2e-14 of what was given, oxygen to 4e-14 kg | passes |
-| **L2** | 100 kW, 10 s: 1, 9, 24 K over the yard at the three heights, by the blast's air 5, 9, 21. 500 kW: 17, 68, 116 against 52, 58, 72 | passes at 100 kW, **misses at 500**: blocks of a metre mix a flame's stream into the room that in truth rises as one (F2 holds the slow air to a measured room). Heat gone out says nothing at one pressure: it is all of it in both |
+| **L2** | 100 kW, 10 s: 1, 9, 24 K over the yard at the three heights, by the blast's air 5, 9, 21. 500 kW: 17, 68, 116 against 52, 58, 72; with the flame's heat given along its height in the blast's air, 44, 60, 84 | passes at 100 kW, **misses at 500**: a flame gives its heat over its height and not at its foot, which is a third of the gap; the rest is the blast's air, whose blocks of a metre mix a stream into the room that in truth rises as one (F2 holds the slow air to a measured room). That law is `laws-lead`'s |
 | **L3** | out after 742, 748, 764 s with steps of .1, .5, 1.2 s, the same 386 blocks left | passes |
 | **L4** | cut up otherwise: the same bits. Saved and gone on: the same cells to a float, the fire within a minute and 40 blocks | **the save is not to the bit**: warmth is kept in floats, and what had just caught is not kept |
 | **L5** | 1 kg takes 2.6 MJ by the law's own number; quenched blocks are wet and do not light again (`FireTest`) | passes |
-| **L6** | 37 of 37, with the changes below | |
+| **L6** | 39 of 39, with the changes below | |
 | **L7** | the game's test house: fire ends, its ridge comes down by what `Cell.strength` leaves (`aHouseBurnsAndItsRoofFalls`) | passes with destruction's own question; the new solid asks once it is in the game |
 
 **What changed in today's tests, and why.** Smoke and the next block take longer, for a fire here begins with a corner of one block: clocks of 10 to 60 s became 60 to 220, a house is *burnt down* within 8 min and its last logs out within 15, a fire on
@@ -68,8 +68,19 @@ a roof comes down within 40. TNT over a plank just lit goes off after some 100 s
 
 **Time.** A flame spreads in real time; what has nothing new to light takes its fuel 72 times as fast on a vanilla day (section 4.3). Without that a house burns for two hours.
 
-**What it took.** A flame that lives in poorer air the more heat its fuel takes (`Fire.lives`): with the warmth of the air alone a wooden room with a door stood at 370 °C and half its heat, and did not wake. And two faults that only the game showed: a flame outside
-heated a shut room through a metre of wood to 1500 °C, and walls that had no air to light in kept the day out of a house for as long as they warmed.
+**What it took.** Each is a cause that was missing, none fitted to one scene:
+- *A burning face takes what its gas and its wood take* (1.8 MJ a kg, and what goes on inwards) and is as warm as it has to be to send back the rest (`face`). It was held near 430 °C and swallowed the heat of its room. A room also shines out of its openings.
+- *A wall has two sides.* One that burnt outside alone was ice to the room behind it; now its inner face warms, and lights when it has air.
+- *Glow is a fire of its own* and dies where too little heat comes back to it: 5 to 6 kW/m² ([Crielaard and others 2019](https://doi.org/10.1016/j.firesaf.2019.01.008)). Before it kept a shut room at 280 °C for ever.
+- *Coals* live in the cracks of smothered wood for a quarter of an hour (**G**, between F6's two lines) and light it when fresh air comes.
+- *A flame lives in poorer air the more heat its fuel takes* (`lives`).
+- Two faults of the sums: by turns every second step burnt twice as much as the one between, for each used the air the next one needed; and a flame outside heated a shut room through a metre of wood.
 
-**Price** (**P**, `FireBench` with `LAB_FIRES=houses`, a hundred houses lit at once, four cores, the old law and the new in one session). At its dearest minute a tick is 2.8 ms (95 %: 7.6) against 3.8 (9.4) before, and all threads 35 ms a tick against 43. The fire
-lasts longer, for a flame spreads in real time: in the mean of ten minutes a tick costs 2.2 ms, as it did in the seven the old one burned, and the whole fire half as much again. So **G2** holds for every minute by the worst, not by the sum.
+**Fire and bursts** breathe the same air. A front of over 17 kPa tears flames off (**G**: rooms on fire were put under 7 to 35 kPa, [Goodale 1970](https://firedoc.nist.gov/article/oXcyXYQBWEcjUZEYzcnJ), and stuffing smouldered on afterwards; no threshold is in hand); what had burnt for half a minute or more comes back by its coals within a minute, what had just caught stays out. The gas of a burst in a room that burns goes into that room's air: its heat, and the oxygen it still burns with. A hole it breaks feeds the fire by itself. Where no fire is, the air is not this law's.
+
+**What is burnt holds by no edge,** and a fall that begins later knows what fire has eaten (`nothingHangsWhereAHouseHasBurnt`: three houses, nothing hangs).
+
+**No tick waits for a great hall.** The longest piece of work in a hall of 121,000 places: reading it 2.6 ms (140 before), its air 1.4 to 6 (39 to 55 before), and a step of that air costs a third of what it did.
+
+**Price** (**P**, `FireBench` with `LAB_FIRES=houses`, a hundred houses lit at once, the game at four times its pace, four cores, each pair in one session; s of the game's own threads, compiler and collector left out, and some 19 of them are the server at rest). After 13 minutes the law before this one took 71, this one 106 (150 when it came in). At its dearest minute it is cheaper (15 against 17), but it burns three times as long. So **G2** holds for every minute by the worst and
+**misses by the sum: half as much again**. About a quarter of it is the fire's, twice what the old law's was; a half is the falls', which ask about a whole quarter of the town for each beam that goes. What burns through is therefore gathered by neighbourhoods of 256 blocks and quarters of a minute (`MOMENT`).

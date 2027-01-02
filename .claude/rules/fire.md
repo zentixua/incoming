@@ -1,7 +1,8 @@
 ---
 paths:
   - "mod/effects/src/fire/**"
-  - "mod/effects/src/test/java/ua/zentix/fire/**"
+  - "mod/laws/src/main/java/ua/zentix/fire/**"
+  - "mod/laws/src/test/java/ua/zentix/fire/**"
 ---
 
 # Fires (`mod/effects/src/fire`, package `ua.zentix.fire`)
@@ -10,10 +11,12 @@ Borders and calls: `docs/design/modules.md`. Agreed with Artem (23.12.2026): a h
 catches only close by or downwind; a dry wood burns wide, a wet one hardly; indoor smoke suffocates from the ceiling down, so one crouches under it; logs stay
 as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTest` hold these; a change of a number that breaks one is a change of the agreement. What it is measured against, and where it misses: `docs/design/laws/fire.md`.
 
-- `law/` knows no Minecraft: `Place` answers what stands where (null: chunk not ready, the fire waits there), `Fire` steps, `Told` hears what burnt through. It is never
+- The law is `ua.zentix.fire.law` in `mod/laws`, with nothing but the JDK (places by `laws/keys`, no fastutil); behind the engine's seam it is `Burning` (`seam/Heat`). It knows no Minecraft: `Place` answers what stands where (null: chunk not ready, the fire waits there), `Fire` steps, `Told` hears what burnt through. It is never
   told that it burns a house, a tree or after which weapon. Numbers are of the world: kg and J of a block, W/m² on a face, K; a number of the game's own says so.
 - **One act:** a face burns by the heat on it and by its char (`gives`), takes its oxygen out of the piece of air before it and gives heat, soot and what did not burn to the same piece (`turn`). Nothing else makes heat, smoke or poor air,
   so a room that has no air goes out, smoulders and wakes when it gets some. How little oxygen a flame needs falls with the warmth of the air and with the heat on its fuel (`least`, `lives`).
+  A burning face keeps of the heat only what its gas and its wood take (`face`), or a room on fire never gets hot. Smothered wood has coals for a quarter of an hour (`Cell.coals`) and lights again in fresh air.
+- **Bursts:** `Heat.Pulse.burst` is the charge; its front tears flames off what it reaches straight (`Fire.front`), its gas goes into the air of a room that burns (`Fire.gas`), never into a room without fire.
 - **The day** (`time.md`): a flame spreads in real time; what has nothing new to light takes its fuel at the day's pace (`pace`, 72 on a vanilla day). So a fire that grows is never hurried, a lone block lasts a minute or two, and what waits for a chunk waits.
 - The outcome must not depend on the step (0.1 to 1.2 s give the same house) nor on hash order: cells are kept in a linked map, chance comes from place and seed.
 - Air of rooms: `Halls` cuts what lies under a roof into pieces a block high and up to eight wide, `Draft` moves mass, heat, oxygen, unburnt gas, soot and steam between them by pressure, solved for the step's end, so a step may be a second. Air at
@@ -21,8 +24,9 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   The client's volume shows the smoke; both must agree on the height of the layer.
   A hall read anew gets its air over place by place, and airs are in the chunk's save (`Halls.Air`).
   Harm asks for the smoke at a point (`Fires.smoke`): the eyes of one who stands and of one who crouches are in the same block, and the edge of the layer hangs between them.
-- A step is cut into parts (`begin`, then `work` until true), so that it can be stopped; how it is cut never shows. Only cells something happens to are looked at (`active`): a cold ruin
-  is free. What a flame reaches is kept as cells and looked over every 3 s. Never add a scan of the world to every step.
+- A step is cut into parts (`begin`, then `work` until true), so that it can be stopped; how it is cut never shows. Reading a hall (`Halls.Reading`) and moving its air (`Draft.work`) are cut as well: the longest part is a few ms in a hall of 120,000 places (trial `Units`). Only cells something happens to are looked at (`active`): a cold ruin
+  is free. What a flame reaches is kept as cells and looked over every 3 s. Never add a scan of the world to every step. A flame outside that can light nothing takes one step in four, as long as all of them (`quiet`): what gives heat to cells in every step is taken in the mean.
+- **What burns through goes by moments** of 15 s for each neighbourhood of 256 blocks (`moment`), and the word that blocks are weaker with it: the falls ask about a whole quarter of a town each time. Spread over every second it was half of what a burning town costs.
 - What was read is kept until a block becomes another: blocks (`Known`), what a flame reaches, and halls with all that stands round them. So whoever changes blocks must tell the law (`Fire.changed`, by cubes of four in `Changes`): in a world `Became` does it for every `setBlock`, `Became.wrote` (and `gust`) for sections written past the world,
   `Field.refuse` for the claims; a test's `Yard` does it in `put`. What nobody tells of is read again by age, within about 80 s. Whoever calls from outside is answered by the `Place` itself.
 - A step works beside the tick (`inside/Beside`, a thread of `WorkBudget.background`, the falls' own); the tick hands it the world and carries out what comes of it. While it runs all of the law, and `gone` and `marks`, are its thread's:

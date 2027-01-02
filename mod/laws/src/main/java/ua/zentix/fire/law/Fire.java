@@ -144,7 +144,7 @@ public final class Fire {
     private static final double THICK = 50, LAST = 30e3;
     private static final double LEAST_FROM = 300;
     /**
-     * W/m² of glowing char with air enough (some 3 mm of it an hour; est.). Glow is a fire of its own and dies when too little heat comes back to it: under 5 to 6 kW/m² on a wall of burnt wood (Crielaard 2015), which is what things of
+     * W/m² of glowing char with air enough (some 3 mm of it an hour; est.). Glow is a fire of its own and dies when too little heat comes back to it: under 5 to 6 kW/m² on a wall of burnt wood (Crielaard and others 2019), which is what things of
      * {@link #DIES} K shine; from {@link #WHOLLY} on it takes all the air that reaches it.
      */
     private static final double CHAR = 5e3, DIES = 560, WHOLLY = 720;
@@ -388,7 +388,7 @@ public final class Fire {
         if (c != null && c.stage == Cell.Stage.BURNS && c.stuff != Stuff.POOL && c.flames() < .6) out(c);
     }
 
-    /** Pa of a front that tears flames off what burns (17 kPa: 2.5 psi, Goodale 1971). */
+    /** Pa of a front that tears flames off what burns (est.: rooms on fire were tried at 7 to 35 kPa, Goodale 1970). */
     public static final double TEARS = 17e3;
     /** How much of its coals a fire needs to come back after that, and s it takes at least and by its chance more. */
     private static final double COMES_BACK = .3, AFTER = 15, AFTER_MORE = 45;
@@ -651,7 +651,7 @@ public final class Fire {
                     burns.addTo(Place.key(c.x >> 2, c.y >> 2, c.z >> 2), 1);
                     boolean turn = (changes.step() + c.x + c.y + c.z & QUIET - 1) == 0;
                     if (c.waits = !turn && quiet(c)) {
-                        c.waited += dt;
+                        c.in += c.beside;
                         continue;
                     }
                     if (!turn && c.near != null && c.catches == 0 && !c.lost && (c.look -= dt) > 0) {
@@ -728,11 +728,18 @@ public final class Fire {
                     Cell c = active.get(next);
                     if (!c.dead && !c.waits) {
                         double step = dt;
-                        dt += c.waited;
-                        c.waited = 0;
+                        if (c.waited > 0) {
+                            // what came to it meanwhile, in the mean
+                            dt += c.waited;
+                            c.in = (c.in * step + c.came) / dt;
+                            c.waited = c.came = 0;
+                        }
                         change(c);
                         dt = step;
                     } else if (c.waits) {
+                        c.came += c.in * dt;
+                        c.waited += dt;
+                        c.in = 0;
                         living = true;
                         c.waits = false;
                     }
