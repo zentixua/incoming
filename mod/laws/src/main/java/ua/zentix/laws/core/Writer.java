@@ -69,9 +69,10 @@ public final class Writer {
      * @param lost    for the same: it was never to be had
      * @param changed when the game last changed a place, null: nowhere
      * @param ahead   what of it goes at once, as a worker has found; null: nobody has
+     * @param alone   nothing of it goes at once
      * @param found   up to that tick nothing is done there, for the land was found changed
      */
-    record Open(long chunk, Write[] due, Held[] hand, boolean[] lost, Moments changed, long found, Together ahead) {
+    record Open(long chunk, Write[] due, Held[] hand, boolean[] lost, Moments changed, long found, Together ahead, boolean alone) {
         boolean gone(Write w) { return changed != null && changed.at(At.in(w.at())) > Page.ours(w.tick()); }
     }
 
@@ -138,9 +139,13 @@ public final class Writer {
             }
         } finally { heard(); }
         // also when there was no time for all: else they would be gone through again and again, and nobody came to the rest
-        if (!again.isEmpty()) e.sleep(again);
+        nothing.addAll(again);
+        if (!nothing.isEmpty()) e.sleep(nothing);
     }
     private void again(Open o, List<Long> again) { waits = false; chunk(o); if (waits) again.add(o.chunk); }
+
+    /** Chunks where nothing went at once, and what waits is waited for. */
+    private final Set<Long> nothing = new HashSet<>();
 
     /** What is left of a chunk after the many: that costs as much for each, a chest with its things, as for a wall, and waits until nobody has walls to go. */
     private record Rest(Open of, int[] left, int count) {}
@@ -167,15 +172,16 @@ public final class Writer {
         while (l.n > 0 && chunks.size() < ahead) { long c = l.next(); if (g.loaded(c)) chunks.add(c); }
         ahead = Math.min(AHEAD, 2 * ahead);
         List<Write> next = new ArrayList<>();
-        for (Open o : e.open(chunks)) { open.add(o); if (o.due.length < g.many() && next.size() < NEXT) Collections.addAll(next, o.due); }
+        for (Open o : e.open(chunks)) { open.add(o); if ((o.alone || o.due.length < g.many()) && next.size() < NEXT) Collections.addAll(next, o.due); }
         if (!next.isEmpty()) g.next(next);
     }
 
     private void chunk(Open o) {
-        if (o.due.length < g.many()) { Set<Long> held = new HashSet<>(); for (int i = 0; i < o.due.length && !over; i++) one(o, i, held); return; }
+        if (o.alone || o.due.length < g.many()) { Set<Long> held = new HashSet<>(); for (int i = 0; i < o.due.length && !over; i++) one(o, i, held); return; }
         // to look through it and to ask the guards costs as much as the writing: there has to be time for that too
         if (!time.more(o.due.length, o.chunk)) { over = true; return; }
         together(o);
+        if (last.all == 0) nothing.add(o.chunk);
         if (last.lefts > 0) rest.add(new Rest(o, last.left, last.lefts));
     }
 

@@ -559,7 +559,7 @@ public final class Engine implements Land {
     /** What is due there, each in order; asked for many at once, and the workers let it go before them. */
     List<Writer.Open> open(List<Long> chunks) { return door(() -> chunks.stream().map(this::open).toList()); }
     /** In these nothing could be done but wait. */
-    void sleep(List<Long> chunks) { door(() -> { chunks.forEach(due::sleep); return null; }); }
+    void sleep(Collection<Long> chunks) { door(() -> { chunks.forEach(due::sleep); return null; }); }
     Held hand(Write.Piece p) { return door(() -> due.hand(p)); }
     boolean never(Write.Piece p) { return door(() -> due.never(p)); }
     private Writer.Open open(long chunk) {
@@ -602,8 +602,8 @@ public final class Engine implements Land {
         Writer.Together t = new Writer.Together(o, at -> { if (o.changed() != null && o.changed().at(At.in(at)) > first) return -1; int c = v.at(At.x(at), At.y(at), At.z(at)); return plain.test(c) ? c : -1; }, plain, null);
         lets();
         synchronized (this) {
-            if (t.all == 0 && t.lefts == 0 && due.state(chunk) == state && due.sleep(chunk)) return;
-            due.ahead(chunk, state, new Writer.Open(o.chunk(), o.due(), o.hand(), o.lost(), o.changed(), o.found(), t));
+            if (t.all == 0) { if (due.state(chunk) == state) due.sleep(chunk); return; }
+            due.ahead(chunk, state, new Writer.Open(o.chunk(), o.due(), o.hand(), o.lost(), o.changed(), o.found(), t, false));
         }
     }
 
@@ -622,7 +622,7 @@ public final class Engine implements Land {
         Writer.Moments m = p == null ? null : p.changed();
         if (now.containsKey(chunk)) { m = m == null ? new Writer.Moments() : m; for (int in : now.get(chunk).keySet()) m.put(in, Long.MAX_VALUE); }
         Found f = found.get(chunk);
-        return new Writer.Open(chunk, l, h, no, m, f == null ? Long.MIN_VALUE : f.tick, null);
+        return new Writer.Open(chunk, l, h, no, m, f == null ? Long.MIN_VALUE : f.tick, null, due.alone(chunk));
     }
     /** Whether the game changed that block after the tick at which we took it or laid something there. */
     synchronized boolean gameChanged(Write w) { return gameChanged(w, Long.MAX_VALUE); }

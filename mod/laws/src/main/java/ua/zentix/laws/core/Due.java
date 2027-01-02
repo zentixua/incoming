@@ -21,6 +21,8 @@ final class Due {
         private Writer.Open ahead;
         /** All that is due there waits for pieces that are not taken yet: nobody need look at it before one of them is. */
         private boolean sleeps;
+        /** However much is due there, none of it goes at once. */
+        private boolean alone;
 
         int size() { return to - from; }
         Write get(int i) { return of[from + i]; }
@@ -74,7 +76,7 @@ final class Due {
     private void changed(long c, Pile p) {
         p.state++;
         p.ahead = null;
-        p.sleeps = false;
+        p.sleeps = p.alone = false;
         if (p.size() > 0) { since[p.slot] = p.get(0).tick(); count[p.slot] = p.size(); return; }
         by.remove(c);
         int last = --piles;
@@ -84,25 +86,27 @@ final class Due {
 
     /** By the chunk a piece is to be taken out of, those that sleep until then. */
     private final Map<Long, Set<Long>> wait = new HashMap<>();
-    private void wakes(long taken) { Set<Long> l = wait.remove(taken); if (l != null) for (long c : l) { Pile p = by.get(c); if (p != null && p.sleeps) changed(c, p); } }
+    private void wakes(long taken) { Set<Long> l = wait.remove(taken); if (l != null) for (long c : l) { Pile p = by.get(c); if (p != null && (p.sleeps || p.alone)) changed(c, p); } }
 
-    /** Nothing could be done there, for all of it waits; false: it need not wait any more. */
-    boolean sleep(long c) {
+    /** Nothing of it goes at once: either all of it waits, or there is something to be done one by one. Until anything changes there, or one of the pieces it waits for is taken. */
+    void sleep(long c) {
         Pile p = by.get(c);
-        if (p == null) return false;
+        if (p == null) return;
         Set<Long> on = new HashSet<>(), held = new HashSet<>();
+        boolean waits = true;
         for (int i = 0; i < p.size(); i++) {
             Write w = p.get(i);
             if (held.contains(w.at())) continue;
-            if (w.what() == Write.What.TAKE || w.what() == Write.What.CLEAR || hand(w.piece()) != null || never(w.piece())) return false;
+            if (w.what() == Write.What.TAKE || w.what() == Write.What.CLEAR || hand(w.piece()) != null || never(w.piece())) { waits = false; continue; }
             held.add(w.at());
             on.add(At.chunk(w.piece().at()));
         }
-        p.sleeps = true;
-        since[p.slot] = Long.MAX_VALUE;
+        p.sleeps = waits;
+        p.alone = !waits;
+        if (waits) since[p.slot] = Long.MAX_VALUE; else count[p.slot] = 0;
         for (long o : on) wait.computeIfAbsent(o, k -> new HashSet<>()).add(c);
-        return true;
     }
+    boolean alone(long c) { Pile p = by.get(c); return p != null && p.alone; }
 
     /** What was taken, with its contents, by the chunk it was taken out of. */
     private final Map<Long, Map<Write.Piece, Held>> hands = new HashMap<>();
