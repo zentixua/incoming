@@ -25,6 +25,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.fire.Fires;
+import ua.zentix.base.api.Cause;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
@@ -35,6 +36,8 @@ import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.StrikeWiring;
 import ua.zentix.incoming.warhead.Warheads;
+import ua.zentix.laws.v1.Gift;
+import ua.zentix.world.LawsOf;
 import ua.zentix.world.WorldLaws;
 
 import java.util.ArrayList;
@@ -109,10 +112,15 @@ public final class ClaimModsGameTests {
         return "missile";
     }
 
+    /** A charge for the engine, in the next tick. */
+    static void burst(ServerLevel level, BlockPos at, double kg, Cause cause) {
+        LawsOf.level(level).give(Gift.at(LawsOf.spot(level, at), 0, LawsOf.cause(level, cause)).put("tnt", kg), .05);
+    }
+
     /** The engine of consequences: its own way to ask and to write, its pieces that come down on the other side of the edge. */
     private static String engine(GameTestHelper h, int edge, List<Entity> busy) {
         for (BlockPos at : List.of(new BlockPos(edge - 2, 12, 20), new BlockPos(edge + 1, 12, 40), room(edge)))
-            WorldLaws.burst(h.getLevel(), h.absolutePos(at), "tnt", 200, StrikeWiring.cause(StrikeRules.ALL, null, ua.zentix.incoming.registry.ModEntities.CRUISE_MISSILE.get()), 1);
+            burst(h.getLevel(), h.absolutePos(at), 200, StrikeWiring.cause(StrikeRules.ALL, null, ua.zentix.incoming.registry.ModEntities.CRUISE_MISSILE.get()));
         return "engine";
     }
 

@@ -105,7 +105,7 @@ public final class Cut {
         build(level);
         level.save(null, true, false);
         note();
-        for (int h = 0; h < HOUSES; h++) WorldLaws.burst(level, corner(life, h).offset(3, 0, 3), "tnt", 200, Cause.of(Base.id("cut"), null, null, WorldRules.ALL), 1 + h);
+        for (int h = 0; h < HOUSES; h++) LineGameTests.give(level, corner(life, h).offset(3, 0, 3), 200, Cause.of(Base.id("cut"), null, null, WorldRules.ALL), 1 + h);
         began = true;
         waited = 0;
         if (life == 0) return;

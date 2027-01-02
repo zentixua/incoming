@@ -64,7 +64,7 @@ public final class ToldGameTests {
         GameRules.BooleanValue fire = t.getLevel().getGameRules().getRule(GameRules.RULE_DOFIRETICK);
         boolean burns = fire.get();
         fire.set(false, t.getLevel().getServer());
-        WorldLaws.burst(t.getLevel(), t.absolutePos(LineGameTests.CHARGE), "tnt", LineGameTests.KG, LineGameTests.cause(WorldRules.ALL), 0);
+        LineGameTests.give(t.getLevel(), t.absolutePos(LineGameTests.CHARGE), LineGameTests.KG, LineGameTests.cause(WorldRules.ALL), 0);
         t.succeedWhen(() -> {
             LineGameTests.over(t, laws);
             Map<BlockPos, List<Line>> told = log;
