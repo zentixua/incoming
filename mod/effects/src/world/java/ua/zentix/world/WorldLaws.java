@@ -2,6 +2,7 @@ package ua.zentix.world;
 
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -14,6 +15,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.level.ChunkDataEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -78,6 +80,9 @@ public final class WorldLaws {
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
             if (e.getChunk() instanceof LevelChunk c && e.getLevel() instanceof ServerLevel level && of(level) != null) of(level).unloaded(c);
         });
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> {
+            if (asked) Why.register(e);
+        });
         WorkBudget.lane(Base.id("laws"), 0, new WorkBudget.Share(1, 0, false), new Lane());
     }
 
@@ -126,6 +131,37 @@ public final class WorldLaws {
     public static void off(ServerLevel level, Cause cause) {
         LevelLaws l = of(level);
         if (l != null) l.off(cause);
+    }
+
+    private static volatile boolean asked;
+
+    /** Gives the server the command {@code /why}: why a block fell or broke. In a mod's constructor; however many ask, there is one. */
+    public static void command() {
+        asked = true;
+    }
+
+    /** Who does what of a burst the engine has no law for: its light, its sound, harm, trees and soil. */
+    @FunctionalInterface
+    public interface Burst {
+        /**
+         * A charge goes off in this tick, whoever gave it. Server thread.
+         *
+         * @param substance what it is made of; "heat": nothing but heat given at once
+         * @param kg        of it; of heat as much as TNT with the same energy
+         * @param given     by a mod; else it stood in the world and was struck, and is told of when that is known
+         */
+        void goesOff(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, boolean given);
+    }
+
+    private static final List<Burst> BURSTS = new CopyOnWriteArrayList<>();
+
+    /** At mod construction. */
+    public static void onBurst(Burst does) {
+        BURSTS.add(does);
+    }
+
+    static void goesOff(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, boolean given) {
+        for (Burst b : BURSTS) b.goesOff(level, at, substance, kg, cause, given);
     }
 
     /** Whether anything is under way in that world that can go on as it is. */

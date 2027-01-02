@@ -1,0 +1,149 @@
+package ua.zentix.world;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.WorldRules;
+import ua.zentix.laws.v1.Cause;
+import ua.zentix.laws.v1.Deed;
+import ua.zentix.laws.v1.Gift;
+import ua.zentix.laws.v1.Handle;
+import ua.zentix.laws.v1.Laws;
+import ua.zentix.laws.v1.News;
+
+/** A mod that knows only the language ({@link ua.zentix.laws.v1}) and {@link LawsOf}, in a real world. */
+@GameTestHolder(Base.ID)
+@PrefixGameTestTemplate(false)
+public final class LanguageGameTests {
+    private static Cause cause() {
+        return Cause.of("stranger", UUID.randomUUID(), null);
+    }
+
+    private static Gift charge(GameTestHelper t, Cause by, double kg) {
+        return Gift.at(LawsOf.spot(t.getLevel(), t.absolutePos(LineGameTests.CHARGE)), 0, by).put("tnt", kg);
+    }
+
+    private static Map<BlockPos, BlockState> stands(GameTestHelper t) {
+        Map<BlockPos, BlockState> m = new HashMap<>();
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-6, 2, -6), new BlockPos(16, 10, 16))) if (!t.getBlockState(p).isAir()) m.put(p.immutable(), t.getBlockState(p));
+        return m;
+    }
+
+    private static void clear(GameTestHelper t) {
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-40, 2, -40), new BlockPos(50, 12, 50)))
+            if (t.getLevel().hasChunk(t.absolutePos(p).getX() >> 4, t.absolutePos(p).getZ() >> 4) && !t.getBlockState(p).isAir()) t.setBlock(p, Blocks.AIR);
+    }
+
+    /** The same house three times in one place: twice by the inner way, which is the control, and then by what a mod says. */
+    @GameTest(template = "pad", batch = "said_same", timeoutTicks = 3600)
+    public static void theSameBlocksAsByTheInnerWay(GameTestHelper t) {
+        LevelLaws laws = WorldLaws.of(t.getLevel());
+        List<Map<BlockPos, BlockState>> left = new ArrayList<>();
+        Runnable next = () -> {
+            LineGameTests.house(t);
+            if (left.size() < 2) WorldLaws.burst(t.getLevel(), t.absolutePos(LineGameTests.CHARGE), "tnt", 8, LineGameTests.cause(WorldRules.ALL), 20);
+            else LawsOf.level(t.getLevel()).give(charge(t, cause(), 8), 1);
+        };
+        // a board laid as rubble and one built in its place within one tick are the same board to the engine: so they are some ticks apart
+        long[] again = {3};
+        boolean[] under = {false};
+        clear(t);
+        t.succeedWhen(() -> {
+            LineGameTests.over(t, laws);
+            if (!under[0]) {
+                t.assertTrue(t.getTick() >= again[0], "waits");
+                next.run();
+                under[0] = true;
+                t.fail("the next is under way");
+            }
+            left.add(stands(t));
+            if (left.size() < 3) {
+                clear(t);
+                under[0] = false;
+                again[0] = t.getTick() + 3;
+                t.fail("the next will come");
+            }
+            for (int k : new int[] {1, 2}) {
+                List<String> other = new ArrayList<>();
+                for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-6, 2, -6), new BlockPos(16, 10, 16))) if (left.get(0).get(p) != left.get(k).get(p)) other.add(p.toShortString() + " " + left.get(0).get(p) + " " + left.get(k).get(p));
+                Base.LOG.info("SAID {} of {} blocks differ in the {}: {}", other.size(), left.get(0).size(), k == 1 ? "control" : "language", other.stream().limit(6).toList());
+            }
+            t.assertTrue(left.get(0).equals(left.get(2)), left.get(0).size() + " blocks left by the inner way, " + left.get(2).size() + " by the language");
+        });
+    }
+
+    /** Called off, moved, told once for each block, kept by a mod's guard, and remembered. */
+    @GameTest(template = "pad", batch = "said_told", timeoutTicks = 2400)
+    public static void whatIsDoneIsToldKeptAndRemembered(GameTestHelper t) {
+        int stood = LineGameTests.house(t);
+        Laws laws = LawsOf.level(t.getLevel());
+        BlockPos kept = new BlockPos(2, 3, 5);
+        String there = LawsOf.spot(t.getLevel(), t.absolutePos(kept)).toString();
+        List<News> broken = new ArrayList<>(), done = new ArrayList<>();
+        Cause by = cause();
+        List<Handle> all = List.of(laws.told("broken", n -> { if (n.cause().id().equals(by.id())) broken.add(n); }), laws.told("done", n -> { if (n.cause().id().equals(by.id())) done.add(n); }),
+                laws.guard(n -> n.at().toString().equals(there), "broken"));
+        List<BlockPos> went = new ArrayList<>();
+        WorldLaws.onBurst((level, at, substance, kg, cause, given) -> { if (cause.event().equals(by.id())) went.add(at); });
+        Deed off = laws.give(charge(t, by, 100), 2);
+        laws.give(charge(t, by, 8), 1);
+        t.assertTrue(laws.deeds("stranger").size() == 2, "deeds: " + laws.deeds("stranger"));
+        t.runAfterDelay(5, off::end);
+        LevelLaws of = WorldLaws.of(t.getLevel());
+        t.runAfterDelay(50, () -> t.succeedWhen(() -> {
+            LineGameTests.over(t, of);
+            int gone = 0;
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(2, 2, 2), new BlockPos(8, 5, 8))) if (t.getBlockState(p).isAir() && broken.stream().anyMatch(n -> n.at().equals(LawsOf.spot(t.getLevel(), t.absolutePos(p))))) gone++;
+            t.assertTrue(gone > 0 && gone >= stood - LineGameTests.boards(t), gone + " told of, " + (stood - LineGameTests.boards(t)) + " boards gone");
+            t.assertBlockPresent(Blocks.OAK_PLANKS, kept);
+            t.assertTrue(done.size() == 1 && off.moved("tnt") == 0, done.size() + " done");
+            t.assertTrue(went.equals(List.of(t.absolutePos(LineGameTests.CHARGE))), "went off: " + went);
+            News one = broken.stream().filter(n -> n.text("why").equals("pushed")).findFirst().orElseThrow();
+            List<News> why = laws.why(one.at());
+            t.assertTrue(why.stream().anyMatch(n -> n.text("why").equals("pushed") && n.get("kg") == 8), "why: " + why);
+            Base.LOG.info("WHY {}", Why.line(t.getLevel(), BlockPos.containing(one.at().x(), one.at().y(), one.at().z()), why.getLast()).getString());
+            all.forEach(Handle::close);
+        }));
+    }
+
+    /** A charge that a body carries goes off where it is by then; said from another thread, and with a wall it has gone through. */
+    @GameTest(template = "pad", batch = "said_carried", timeoutTicks = 2400)
+    public static void aBodyCarriesIt(GameTestHelper t) {
+        LineGameTests.house(t);
+        Laws laws = LawsOf.level(t.getLevel());
+        var pig = t.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(12, 2, 12));
+        List<BlockPos> went = new ArrayList<>();
+        Cause by = cause();
+        WorldLaws.onBurst((level, at, substance, kg, cause, given) -> { if (cause.event().equals(by.id())) went.add(at); });
+        Deed[] deed = new Deed[1];
+        Thread other = Thread.ofPlatform().start(() -> deed[0] = laws.give(Gift.at(LawsOf.spot(pig), 0, by).put("tnt", 8), 1));
+        try {
+            other.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        BlockPos wall = new BlockPos(5, 2, 2);
+        LawsOf.pierced(t.getLevel(), deed[0], List.of(t.absolutePos(wall)));
+        Vec3 inside = t.absoluteVec(new Vec3(5.5, 2, 5.5));
+        t.runAfterDelay(8, () -> pig.teleportTo(inside.x, inside.y, inside.z));
+        LevelLaws of = WorldLaws.of(t.getLevel());
+        t.runAfterDelay(40, () -> t.succeedWhen(() -> {
+            LineGameTests.over(t, of);
+            t.assertTrue(went.size() == 1 && went.getFirst().closerThan(t.absolutePos(LineGameTests.CHARGE), 2), "went off at " + went);
+            t.assertTrue(laws.why(LawsOf.spot(t.getLevel(), t.absolutePos(wall))).stream().anyMatch(n -> n.text("why").equals("crushed")), "the wall it came through is not gone");
+            t.assertTrue(LineGameTests.boards(t) < 110, LineGameTests.boards(t) + " boards left: nothing broke");
+        }));
+    }
+}

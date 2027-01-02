@@ -36,6 +36,13 @@ public interface Outside {
     /** The same with a direction, or null. */
     double[] way(Place at, String word);
 
+    /**
+     * That charge goes off in this tick: what of a burst the engine has no law for yet, its light and sound among it, is the world's to do.
+     *
+     * @param given by a mod; else it stood in the world, and was struck: of those it may be told later than it was
+     */
+    default void burst(long deed, long at, String substance, double kg, boolean given) {}
+
     /** A mod's ear or guard has failed: it is told to whoever reads the log, and all else goes on. */
     void failed(String what, Throwable t);
 }

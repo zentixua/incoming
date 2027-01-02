@@ -127,7 +127,7 @@ final class Pieces {
         gone.add(at);
         Buildings.over(s, r.deed(), at);
         s.move(r.deed(), Holder.BLOCKS, Holder.PIECES, Holder.KG, mg);
-        s.note(new Note(at, s.tick, r.deed(), Note.Why.SLID, 0, 0, by.stuff(c).bend(), 0, "", 0));
+        s.note(new Note(at, s.tick, r.deed(), Note.Why.SLID, 0, 0, Run.bears(by.stuff(c)), 0, "", 0));
         Write.Piece p = s.take(r.deed(), at, mg);
         if (by.outside) s.let(new Loose(r.deed(), p, c, mg, 0, 0, 0)); else again(r.deed(), p, c, mg, at);
     }

@@ -1,5 +1,6 @@
 package ua.zentix.laws.said;
 
+import ua.zentix.laws.core.Bytes;
 import ua.zentix.laws.v1.*;
 
 import java.io.*;
@@ -19,6 +20,8 @@ final class Doing implements Deed {
     volatile boolean came;
     /** The block its middle was in when the engine last heard of it. */
     long at;
+    /** Blocks it has gone through or crushes where it touches them: they go a tick before it. */
+    volatile long[] bored = {};
 
     Doing(Voice of, UUID id, Values.G gift, long due) { this.of = of; this.id = id; this.number = number(id); this.cause = gift.by(); this.gift = gift; this.due = due; }
 
@@ -38,7 +41,8 @@ final class Doing implements Deed {
 
     // ---- as it is kept ----
 
-    static byte[] bytes(UUID id, long due, Values.G g) {
+    byte[] bytes() { return bytes(id, due, gift, bored); }
+    static byte[] bytes(UUID id, long due, Values.G g, long... bored) {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         try (DataOutputStream o = new DataOutputStream(b)) {
             o.writeByte(1);
@@ -59,6 +63,7 @@ final class Doing implements Deed {
             for (double v : new double[]{p.x(), p.y(), p.z(), g.radius(), g.heat(), g.light(), g.push()[0], g.push()[1], g.push()[2], g.over()}) o.writeDouble(v);
             o.writeShort(g.put().size());
             for (var e : g.put().entrySet()) { o.writeUTF(e.getKey()); o.writeDouble(e.getValue()); }
+            Bytes.longs(o, bored);
         } catch (IOException e) { throw new UncheckedIOException(e); }
         return b.toByteArray();
     }
@@ -80,7 +85,9 @@ final class Doing implements Deed {
             double over = i.readDouble();
             Map<String, Double> put = new TreeMap<>();
             for (int n = i.readShort(); n > 0; n--) put.put(i.readUTF(), i.readDouble());
-            return new Doing(of, id, new Values.G(p, r, c, put, heat, light, push, over), due);
+            Doing d = new Doing(of, id, new Values.G(p, r, c, put, heat, light, push, over), due);
+            d.bored = Bytes.longs(i);
+            return d;
         } catch (IOException e) { throw new UncheckedIOException(e); }
     }
     private static void id(DataOutput o, UUID u) throws IOException { o.writeLong(u.getMostSignificantBits()); o.writeLong(u.getLeastSignificantBits()); }

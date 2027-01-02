@@ -23,7 +23,7 @@ public final class Run implements Laws {
     static final Stuff FIRM = Stuff.of(Material.FIRM, 1).even();
 
     final Solvers solvers;
-    final Facts facts;
+    public final Facts facts;
     /** The world's lowest block and the one over its highest. */
     final int bottom, top;
     /** One for all worlds of a server is enough, for an answer says nothing of where it is. */
@@ -46,6 +46,12 @@ public final class Run implements Laws {
     public static Mail shattered(Loose l, long place) { return new Landed(l, place, Mails.How.BITS); }
     /** Something of that deed that is flown outside hits that face of a block: Pa and N·s, and its speed, m/s, which is the most that anything it breaks loose gets; what it does there the laws say. */
     public static Mail knock(long deed, long at, int face, double peak, double push, double speed) { return new Knock(deed, at, (byte) face, peak, push, speed / 20); }
+
+    /** Pa on its face that a block bears for long: as one of a wall three wide held all round, by the strip of {@link ua.zentix.destruction.law.Break}. To tell people; the laws go by the spans there are, and a short blow has to be harder. */
+    public static double bears(Stuff s) {
+        double pane = 16 / 6. * 2 * s.bend() * s.thickness() * s.thickness();
+        return switch (s.form()) { case VOID -> 0; case LOOSE, CROWN -> s.bend(); case PANE -> pane; case PLATE -> pane / 9; case FIRM -> Double.POSITIVE_INFINITY; };
+    }
 
     /** A push on what stands in a ball, N·s: what is loose flies, what is joined bears it or breaks. */
     public static Mail shove(long deed, double x, double y, double z, double radius, double px, double py, double pz) { return new Shove(deed, x, y, z, radius, px, py, pz); }

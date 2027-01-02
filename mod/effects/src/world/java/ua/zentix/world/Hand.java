@@ -37,6 +37,7 @@ final class Hand implements Writer.Game {
     private final Names names;
     private final Deeds deeds;
     private final Things things;
+    private final LevelLaws laws;
     private final LongUnaryOperator saved;
     /** One for each deed: it keeps what claims have answered it. */
     private final Map<Long, BlockWriter> writers = new HashMap<>();
@@ -46,7 +47,8 @@ final class Hand implements Writer.Game {
     /** The hand is at work: a change the world tells of at one place is its own. */
     private @Nullable BlockPos at;
 
-    Hand(ServerLevel level, Names names, Deeds deeds, Things things, LongUnaryOperator saved) {
+    Hand(ServerLevel level, Names names, Deeds deeds, Things things, LongUnaryOperator saved, LevelLaws laws) {
+        this.laws = laws;
         this.saved = saved;
         this.things = things;
         this.level = level;
@@ -89,7 +91,7 @@ final class Hand implements Writer.Game {
     @Override
     public boolean keeps(long deed, long at) {
         this.deed = deed;
-        return !may(deeds.cause(deed).may(), pos(at)) || !writer(deed).may(pos(at));
+        return !may(deeds.cause(deed).may(), pos(at)) || !writer(deed).may(pos(at)) || laws.kept(deed, at);
     }
 
     /** Which of these a claim or a rule keeps from the deed: asked at once, for each question wakes every claim mod. */
@@ -152,6 +154,11 @@ final class Hand implements Writer.Game {
         } finally {
             this.at = null;
         }
+    }
+
+    @Override
+    public void did(Write w, Held value) {
+        laws.voice.did(w, value);
     }
 
     @Override

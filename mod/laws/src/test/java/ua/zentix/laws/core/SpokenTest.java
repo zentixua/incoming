@@ -192,6 +192,22 @@ class SpokenTest {
         assertTrue(laws.deeds("mod").isEmpty());
     }
 
+    /** What it goes through on its way is gone before it, whenever that is said, and is called off with it. */
+    @Test
+    void whatIsPiercedGoesATickBefore() {
+        long wall = At.of(0, 1, 4);
+        ticks(3);
+        Deed d = laws.give(Gift.at(at(40.5, .5, 40.5), 0, BY).put("tnt", 1), 0), off = laws.give(Gift.at(at(40.5, .5, 40.5), 0, BY).put("tnt", 1), 1);
+        g.voice.bored(d, new long[]{wall});
+        g.voice.bored(off, new long[]{At.of(8, 1, 4)});
+        ticks(5);
+        off.end();
+        over(g);
+        assertEquals(0, g.at(wall).code());
+        assertEquals(1, g.history.keySet().stream().filter(k -> k.endsWith("TAKE")).count(), g.history::toString);
+        assertTrue(laws.why(at(0, 1, 4)).stream().anyMatch(n -> n.text("why").equals("crushed")));
+    }
+
     /** After a stop it is there again under its name, and can be called off. */
     @Test
     void aDeedIsFoundAgainAfterAStart() {

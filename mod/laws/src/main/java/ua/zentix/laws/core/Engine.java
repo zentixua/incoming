@@ -401,7 +401,7 @@ public final class Engine implements Land {
     private final Notes notes = new Notes();
     /** What the laws saw of that block in the last minutes, the latest last; some of it may be still to come. */
     public synchronized List<Note> why(long at) { return notes.at(at); }
-    /** Blocks that were met with at least what they bear since this was last asked. {@code listens}: whether anybody will ask again. */
+    /** Blocks that went off since this was last asked, and those met with at least what they bear. {@code listens}: whether anybody will ask again. */
     public synchronized List<Note> met(boolean listens) { notes.listens = listens; return notes.met(); }
     /** What stands there as far as the engine has worked, or -1: it has no such land. */
     public int stood(long at) { Page p = pages.get(At.chunk(at)); return p == null ? -1 : p.before(Long.MAX_VALUE).at(At.x(at), At.y(at), At.z(at)); }

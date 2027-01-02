@@ -37,6 +37,9 @@ public final class Voice implements Laws {
         for (byte[] b : kept) { Doing d = Doing.read(this, b); if (d != null && d.due > engine.world()) live.put(d.number, d); }
     }
 
+    /** Whose deed it was, by what was kept of it; null: a later version wrote it. */
+    public static Cause cause(byte[] said) { Doing d = Doing.read(null, said); return d == null ? null : d.cause; }
+
     // ---- what is said ----
 
     @Override public Deed give(Gift gift, double in) {
@@ -55,9 +58,9 @@ public final class Voice implements Laws {
     }
 
     private void begin(Doing d, long ticks) {
-        long due = engine.world() + 1 + ticks;
-        out.change(d.number, Doing.bytes(d.id, due, d.gift));
+        long due = engine.world() + 1 + (d.bored.length > 0 ? Math.max(1, ticks) : ticks);
         d.due = due;
+        out.change(d.number, d.bytes());
         if (!says(d)) { d.over = true; live.remove(d.number); }
     }
 
@@ -68,6 +71,7 @@ public final class Voice implements Laws {
         d.at = block(at);
         long in = d.due - engine.world() - 1;
         Values.G g = d.gift;
+        if (d.bored.length > 0) out.hear(new Line.Give(Math.max(0, in - 1), Run.bored(d.number, d.bored)));
         g.put().forEach((s, kg) -> { if (kg != 0) out.hear(new Line.Give(in, Run.burst(d.number, d.at, s, kg))); });
         if (g.heat() != 0) out.hear(new Line.Give(in, Run.burst(d.number, d.at, "heat", g.heat() / TNT)));
         double[] p = g.push();
@@ -80,10 +84,26 @@ public final class Voice implements Laws {
         Values.G g = checked(to);
         out.soon(() -> {
             if (d.over) return;
-            out.hear(new Line.Off(d.number));
             d.gift = g;
-            out.change(d.number, Doing.bytes(d.id, d.due, g));
+            // it has not begun yet, and will begin so
+            if (d.due == 0) return;
+            out.hear(new Line.Off(d.number));
+            out.change(d.number, d.bytes());
             if (!says(d)) { d.over = true; live.remove(d.number); }
+        });
+    }
+
+    /** Not of the language: these blocks are in the way of what is given, or are crushed where it touches them. They go in the tick before it, and are called off with it. A gift that was to come at once comes a tick later. */
+    public void bored(Deed deed, long[] at) {
+        if (!(deed instanceof Doing d)) throw new IllegalArgumentException("a deed comes from give");
+        out.soon(() -> {
+            if (d.over) return;
+            d.bored = at.clone();
+            if (d.due == 0) return;
+            out.hear(new Line.Off(d.number));
+            d.due = Math.max(d.due, engine.world() + 2);
+            out.change(d.number, d.bytes());
+            says(d);
         });
     }
 
@@ -154,7 +174,7 @@ public final class Voice implements Laws {
     public boolean keeps(long deed, long at) {
         if (!out.cause(deed).may("blocks")) return true;
         if (guards.isEmpty()) return false;
-        int code = Math.max(0, out.at(at));
+        int there = out.at(at), code = Math.max(0, there >= 0 ? there : engine.stood(at));
         String what = code == 0 ? "laid" : "broken";
         News n = null;
         for (Asked a : guards) if (a.words.contains(what)) {
@@ -188,6 +208,9 @@ public final class Voice implements Laws {
     private static double sq(double v) { return v * v; }
     private Place spot(long at) { return Place.of(out.world(), null, At.x(at) + .5, At.y(at) + .5, At.z(at) + .5); }
 
+    /** Whether anything is waited for here. */
+    public boolean waits() { return !live.isEmpty(); }
+
     /** The tick is about to be over: what comes in it has come. On the world's thread, before the engine hears that it is over. */
     public void tick() {
         long now = engine.world() + 1;
@@ -204,10 +227,12 @@ public final class Voice implements Laws {
             if (d.due > now) continue;
             d.came = d.over = true;
             live.remove(d.number);
+            d.gift.put().forEach((s, kg) -> { if (kg > 0) out.burst(d.number, d.at, s, kg, true); });
+            if (d.gift.heat() > 0) out.burst(d.number, d.at, "heat", d.gift.heat() / TNT, true);
             if (heard("done")) tell(new Told("done", d.gift.at(), now, d.cause, Map.of("late", 0.), Map.of("deed", d.id.toString())));
         }
         boolean listens = heard("struck");
-        for (Note n : engine.met(listens)) if (listens) tell(news("struck", n.at(), n.tick(), n.deed(), Math.max(0, out.at(n.at())), 0, null, n));
+        for (Note n : engine.met(listens)) if (n.why() == Note.Why.WENT_OFF) out.burst(n.deed(), n.at(), n.substance(), n.kg(), false); else if (listens) tell(news("struck", n.at(), n.tick(), n.deed(), Math.max(0, out.at(n.at())), 0, null, n));
     }
 
     // ---- what is asked ----
@@ -224,7 +249,7 @@ public final class Voice implements Laws {
         n.put("kg", s.mass());
         n.put("weight", 9.81);
         if (c != 0) {
-            n.put("bears", s.bend());
+            n.put("bears", Run.bears(s));
             facts.holds(c).entrySet().stream().max(Map.Entry.comparingByValue()).ifPresent(e -> t.put("matter", e.getKey()));
         }
         engine.why(at).stream().filter(v -> v.tick() > engine.world() - 20 && v.tick() <= engine.world() && v.pressure() < ALL_AT_ONCE).mapToDouble(Note::pressure).max().ifPresent(v -> n.put("peak", v));

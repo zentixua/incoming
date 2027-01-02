@@ -210,9 +210,11 @@ final class Buildings {
         Note.Why taken(long at) { return h.bored.containsKey(at) ? Note.Why.CRUSHED : h.taken.containsKey(at) ? Note.Why.BURNT : Note.Why.WENT_OFF; }
         void note(long at, long deed, long tick, Note.Why why) {
             double[] v = on.getOrDefault(at, new double[2]);
-            s.note(new Note(at, tick, deed, why, v[0], v[1], by.stuff(s.at(at)).bend(), most == null ? 0 : most.from(), most == null ? "" : most.substance(), most == null ? 0 : most.kg()));
+            Facts.Store own = why == Note.Why.WENT_OFF ? by.facts.store(s.at(at)) : null;
+            if (own != null) { s.note(new Note(at, tick, deed, why, v[0], v[1], Run.bears(by.stuff(s.at(at))), at, own.substance(), own.kg())); return; }
+            s.note(new Note(at, tick, deed, why, v[0], v[1], Run.bears(by.stuff(s.at(at))), most == null ? 0 : most.from(), most == null ? "" : most.substance(), most == null ? 0 : most.kg()));
         }
-        void met(long at, long deed) { double[] v = on.get(at); if (v != null && v[0] > 0 && v[0] >= by.stuff(s.at(at)).bend()) note(at, deed, s.tick, Note.Why.STRUCK); }
+        void met(long at, long deed) { double[] v = on.get(at); if (v != null && v[0] > 0 && v[0] >= Run.bears(by.stuff(s.at(at)))) note(at, deed, s.tick, Note.Why.STRUCK); }
     }
 
     private static BitSet bits(boolean[] b) { BitSet s = new BitSet(); for (int i = 0; i < b.length; i++) s.set(i, b[i]); return s; }

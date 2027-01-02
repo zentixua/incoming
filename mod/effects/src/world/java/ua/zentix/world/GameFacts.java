@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.world.level.block.TntBlock;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockFacts;
@@ -65,7 +66,7 @@ final class GameFacts implements Facts {
 
     @Override
     public String name(int code) {
-        return names.state(code).toString();
+        return BlockStateParser.serialize(names.state(code));
     }
 
     @Override
