@@ -5,7 +5,7 @@ final class House {
         double day = Double.parseDouble(a[0]), dt = Double.parseDouble(a[1]), end = Double.parseDouble(a[2]), every = Double.parseDouble(a[3]);
         Lot l = new Lot();
         for (var e : new Yard().house(0, 0).blocks.entrySet()) l.blocks.put(e.getKey(), e.getValue());
-        Burning f = l.start(7, day);
+        Fire f = l.start(7, day);
         f.light(11, 0, 5, 0); f.light(11, 0, 6, 0);
         long t0 = System.nanoTime(); double next = every; double out = 0;
         while (l.t < end && l.burning() > 0) { f.step(dt); l.t += dt; if (l.burning() > 0) out = l.t; if (l.t >= next) { java.util.Map<Stuff, int[]> m = new java.util.TreeMap<>(); for (Cell c : f.cells()) if (c.stage() == Cell.Stage.BURNS) { int[] v = m.computeIfAbsent(c.stuff, k -> new int[6]); v[0]++; v[1] += (int) (100 * c.fuel); v[2] += (int) (100 * c.air); v[3] += c.free; v[4] += (int) (c.on / 100); v[5] += (int) (100 * c.cover); }

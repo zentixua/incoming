@@ -10,7 +10,7 @@ final class Yard {
     static final double STEP = .7;
 
     final Map<Long, Stuff> blocks = new HashMap<>();
-    AnyFire fire;
+    Fire fire;
     int gone;
     IntPredicate spread = by -> true;
     /** The climate of the place, for what grows; NaN: it has none of its own. */
@@ -27,8 +27,8 @@ final class Yard {
         return y < 0 ? Stuff.STONE : blocks.getOrDefault(Place.key(x, y, z), Stuff.AIR);
     }
 
-    AnyFire start(long seed) {
-        fire = AnyFire.of(new Place() {
+    Fire start(long seed) {
+        fire = new Fire(new Place() {
             @Override
             public Stuff at(int x, int y, int z) {
                 return get(x, y, z);

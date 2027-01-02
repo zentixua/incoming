@@ -112,7 +112,6 @@ dependencies {
     machines.each { name, artifact -> add("jolt_$name", "$group:jolt-jni-$artifact:$jolt:ReleaseSp") }
 }
 test {
-    systemProperty 'zentix.fire', (project.findProperty('fireLaw') ?: '').toString()
     systemProperty 'jolt.version', jolt
     systemProperty 'jolt', layout.buildDirectory.dir('jolt').get().asFile.path
     maxHeapSize = '2g'
@@ -140,8 +139,6 @@ neoForge {
             // tests by name and how often each: lab/Repeats.java
             systemProperty 'lab.only', (project.findProperty('partsOnly') ?: '').toString()
             systemProperty 'lab.repeat', (project.findProperty('partsRepeat') ?: '1').toString()
-            // which law burns until the new one has taken over (fire/law/AnyFire): -PfireLaw=new
-            systemProperty 'zentix.fire', (project.findProperty('fireLaw') ?: '').toString()
         }
         // cost of falls in the game loop: lab/Bench.java
         partsServer {
@@ -154,7 +151,6 @@ neoForge {
             ['city', 'cellar', 'heaps', 'pile', 'lit', 'game', 'burnt', 'mine', 'blaze', 'kept'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
             if (System.getenv('LAB_WHY')) systemProperty 'zentix.falls.why', 'true'
             systemProperty 'lab.fires', System.getenv('LAB_FIRES') ?: ''
-            systemProperty 'zentix.fire', (project.findProperty('fireLaw') ?: '').toString()
             // huge falls and what they leave: lab/Heavy.java
             systemProperty 'lab.heavy', System.getenv('LAB_HEAVY') ?: ''
             systemProperty 'lab.after', System.getenv('LAB_AFTER') ?: '300'

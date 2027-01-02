@@ -32,14 +32,13 @@ public final class Cell {
     boolean lost;
     /** Whoever carries the outcome has heard of it. */
     boolean heard;
-    /** What the glow of fires and the hottest gas at its sides give it, as of the law's last look at both. */
-    double warmth, gas;
+    /** What the glow of fires gives it, W/m², as of the law's last look at it. */
+    double warmth;
     int turn;
     /** Under a roof on all its open sides: no wind lays its flames over. */
     boolean still;
-    // ---- of the law of warmth alone
-    /** How much of its faces to a room its flame has come over, below 0: no law of warmth has it; the same of those to the yard; how much air that has, 0..1; K over the world behind its skin. */
-    double cover = -1, outer, air = 1, deep;
+    /** How much of its faces to a room its flame has come over; the same of those to the yard; how much air that has, 0..1; K over the world behind its skin. */
+    double cover, outer, air = 1, deep;
     /** W/m² on it of what is not its own flame; W/m² net of its room's air and light, as of the clock {@link #faced}. */
     double on, got, faced = -1;
     /** Faces to air, those of them to a room; the best oxygen there; J its faces in rooms gave in this step, and how well they breathe. */
@@ -55,8 +54,6 @@ public final class Cell {
     /** The step it was lit in. */
     long lit = -1;
     boolean seek;
-    /** No flame stands beside its own. */
-    boolean alone;
     /** Dampness of the place, for what grows. */
     double damp;
     /** {@link #looks} as last told. */
@@ -74,8 +71,7 @@ public final class Cell {
     public void out() {
         if (stage != Stage.BURNT) stage = Stage.WHOLE;
         heat = in = deep = 0;
-        if (cover > 0) cover = 0;
-        outer = 0;
+        cover = outer = 0;
         ember = Math.min(ember, .25);
         near = null;
     }
@@ -99,9 +95,9 @@ public final class Cell {
 
     /** All that has to be kept of a cell. */
     public record Saved(int x, int y, int z, Stuff stuff, boolean alive, Stage stage, float heat, float fuel, float charred, float soot, float wet, float ember, int by, float cover, float outer, float deep) {
-        /** As the older law has it, and a save of before. */
+        /** From a save that knew no warmth: what burns burns all over. */
         public Saved(int x, int y, int z, Stuff stuff, boolean alive, Stage stage, float heat, float fuel, float charred, float soot, float wet, float ember, int by) {
-            this(x, y, z, stuff, alive, stage, heat, fuel, charred, soot, wet, ember, by, -1, 0, 0);
+            this(x, y, z, stuff, alive, stage, heat, fuel, charred, soot, wet, ember, by, stage == Stage.BURNS ? 1 : 0, stage == Stage.BURNS ? 1 : 0, 0);
         }
     }
 
@@ -138,18 +134,18 @@ public final class Cell {
         return stage;
     }
 
-    /** 0..1: how high its flames stand now; they grow in the first eighth of its time and sink in the last third. */
+    /** 0..1: how high its flames stand now: as wide as they have come over it, as its air lets them, and lower in the last third of its fuel. */
     public double flames() {
-        if (stage == Stage.BURNS && stuff == Stuff.POOL) return rise(0, .012, fuel);
-        if (stage == Stage.BURNS && cover >= 0) return Math.max(cover, outer) * rise(0, .3, fuel) * Math.min(1, 2 * air) * (1 - wet);
-        return stage != Stage.BURNS ? 0 : (.25 + .75 * rise(0, .12, 1 - fuel) * rise(0, .3, fuel)) * (1 - wet);
+        if (stage != Stage.BURNS) return 0;
+        if (stuff == Stuff.POOL) return rise(0, .012, fuel);
+        return Math.max(cover, outer) * rise(0, .3, fuel) * Math.min(1, 2 * air) * (1 - wet);
     }
 
     /** Share of its strength left; the core of a charred log still holds something. */
     public double strength() {
         double least = stuff == Stuff.LOG ? .4 : .2;
-        // under the law of warmth a log may stop burning with most of it whole under its char, and bears by that
-        return stage == Stage.BURNT && cover < 0 ? least : 1 - (1 - least) * rise(0, 1, 1 - fuel);
+        // a log may stop burning with most of it whole under its char, and bears by that
+        return 1 - (1 - least) * rise(0, 1, 1 - fuel);
     }
 
     /** 0..1: how black its face is. */

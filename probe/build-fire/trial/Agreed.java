@@ -3,7 +3,7 @@ import java.lang.reflect.*;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
-/** L6: every test of FireTest, here, by either law (OPT=-Dzentix.fire=new). args: part of a name. */
+/** L6: every test of FireTest, here. args: part of a name. */
 final class Agreed {
     public static void main(String[] a) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(3);

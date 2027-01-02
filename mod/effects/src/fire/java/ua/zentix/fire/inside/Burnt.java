@@ -56,7 +56,7 @@ public final class Burnt {
             List<Cell.Saved> cells = new ArrayList<>(a.length / 3);
             Stuff[] stuffs = Stuff.values();
             Cell.Stage[] stages = Cell.Stage.values();
-            // of a cell under the law of warmth what does not fit into twelve bytes: one that is warm or burns has ten numbers, in the order of the cells
+            // of a cell what does not fit into twelve bytes: one that is warm or burns has ten numbers, in the order of the cells
             long[] warm = tag.getLongArray("warm");
             int next = 0;
             for (int i = 0; i + 2 < a.length; i += 3) {
@@ -99,7 +99,7 @@ public final class Burnt {
             LongArrayList warm = new LongArrayList();
             int i = 0;
             for (Cell.Saved c : cells) {
-                boolean all = c.cover() >= 0 && (c.stage() != Cell.Stage.BURNT || c.heat() > .05);
+                boolean all = c.stage() != Cell.Stage.BURNT || c.heat() > .05;
                 Cause cause = c.by() < from.size() ? from.get(c.by()) : null;
                 int by = causes.indexOf(cause);
                 if (by < 0) {

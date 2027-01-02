@@ -175,7 +175,7 @@ class FireTest {
             }
             int fuel = y.fuel();
             y.spread = by -> spreads || by != 5;
-            AnyFire f = y.start(7);
+            Fire f = y.start(7);
             for (int i = 0; i < 8; i++) f.light(1 + i % 4, 0, 3 + i / 4, 5);
             int most = 0;
             for (double t = 0; t < 1200 && y.burning() > 0; t += Yard.STEP) {
@@ -425,7 +425,7 @@ class FireTest {
         Yard y = new Yard();
         for (int r = 0; r < 8; r++) for (int x = 0; x < 32; x++) for (int z = 0; z < 32; z++) for (int h = 0; h < 6; h++)
             if (x == 0 || x == 31 || z == 0 || z == 31 || h == 0 || h == 5) y.put(r * 40 + x, h, z, Stuff.STONE);
-        AnyFire f = y.start(1);
+        Fire f = y.start(1);
         for (int r = 0; r < 8; r++) {
             y.put(r * 40 + 5, 1, 5, Stuff.LOG);
             f.light(r * 40 + 5, 1, 5, 0);
@@ -441,7 +441,7 @@ class FireTest {
     @Test
     void fireGoesAlongWithAPiece() {
         Yard y = new Yard().put(0, 5, 0, Stuff.LOG).put(9, 0, 0, Stuff.BOARDS);
-        AnyFire f = y.start(1);
+        Fire f = y.start(1);
         f.light(0, 5, 0, 0);
         f.step(Yard.STEP);
         Cell c = f.take(0, 5, 0);
@@ -455,7 +455,7 @@ class FireTest {
     void anUnknownPlaceIsWaitedFor() {
         Yard y = new Yard().put(0, 0, 0, Stuff.LOG).put(1, 0, 0, Stuff.BOARDS);
         boolean[] ready = {false};
-        AnyFire f = AnyFire.of((a, b, c) -> a > 0 && !ready[0] ? null : y.get(a, b, c), c -> {}, 1);
+        Fire f = new Fire((a, b, c) -> a > 0 && !ready[0] ? null : y.get(a, b, c), c -> {}, 1);
         f.light(0, 0, 0, 0);
         for (double t = 0; t < 30; t += Yard.STEP) f.step(Yard.STEP);
         assertEquals(1, f.cells().size());
@@ -468,7 +468,7 @@ class FireTest {
     void whatIsNotInMemoryWaitsToo() {
         Yard y = new Yard().put(0, 0, 0, Stuff.CLOTH);
         boolean[] ready = {true};
-        AnyFire f = AnyFire.of((a, b, c) -> ready[0] ? y.get(a, b, c) : null, c -> y.gone++, 1);
+        Fire f = new Fire((a, b, c) -> ready[0] ? y.get(a, b, c) : null, c -> y.gone++, 1);
         f.light(0, 0, 0, 0);
         f.step(Yard.STEP);
         double fuel = f.at(0, 0, 0).fuel;
@@ -486,7 +486,7 @@ class FireTest {
         for (int a = -6; a <= 0; a++) for (int c = -6; c <= 6; c++) y.put(a, 4, c, Stuff.STONE);
         for (int a = -1; a <= 1; a++) for (int b = 0; b < 3; b++) y.put(0, b, a, Stuff.LOG).put(2, b, a, Stuff.BOARDS);
         y.put(0, 5, 0, Stuff.CLOTH);
-        AnyFire f = y.start(1);
+        Fire f = y.start(1);
         for (int a = -1; a <= 1; a++) for (int b = 0; b < 3; b++) f.light(0, b, a, 0);
         for (double t = 0; t < 300; t += Yard.STEP) f.step(Yard.STEP);
         assertEquals(Stuff.CLOTH, y.get(0, 5, 0));
@@ -497,7 +497,7 @@ class FireTest {
     @Test
     void whatWasPutOutEarlyIsStillGood() {
         Yard y = new Yard().put(0, 0, 0, Stuff.BOARDS);
-        AnyFire f = y.start(1);
+        Fire f = y.start(1);
         f.light(0, 0, 0, 0);
         f.step(.2);
         f.douse(0, 0, 0, .75);
@@ -518,7 +518,7 @@ class FireTest {
 
     /** Nanoseconds a question takes, the least of several rounds, asked all over the room right under its roof. */
     private static double asked(int wide, int deep, int high) {
-        AnyFire f = burning(wide, deep, high, new HashSet<>());
+        Fire f = burning(wide, deep, high, new HashSet<>());
         for (double t = 0; t < 120; t += Yard.STEP) f.step(Yard.STEP);
         double least = Double.MAX_VALUE;
         int n = 20_000;
@@ -535,9 +535,9 @@ class FireTest {
     }
 
     /** 50 logs on fire in the middle of a closed room. */
-    private static AnyFire burning(int wide, int deep, int high, Set<Long> logs) {
+    private static Fire burning(int wide, int deep, int high, Set<Long> logs) {
         for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) for (int y = 0; y < 2; y++) logs.add(Place.key(wide / 2 - 2 + x, y, deep / 2 - 2 + z));
-        AnyFire f = AnyFire.of((x, y, z) -> logs.contains(Place.key(x, y, z)) ? Stuff.LOG : x >= 0 && x < wide && z >= 0 && z < deep && y >= 0 && y < high ? Stuff.AIR : Stuff.STONE, c -> logs.remove(Place.key(c.x, c.y, c.z)), 1);
+        Fire f = new Fire((x, y, z) -> logs.contains(Place.key(x, y, z)) ? Stuff.LOG : x >= 0 && x < wide && z >= 0 && z < deep && y >= 0 && y < high ? Stuff.AIR : Stuff.STONE, c -> logs.remove(Place.key(c.x, c.y, c.z)), 1);
         for (long k : logs) f.light(Place.x(k), Place.y(k), Place.z(k), 0);
         return f;
     }
@@ -548,7 +548,7 @@ class FireTest {
     }
 
     private static double smokeOf(int wide, int deep, int high) {
-        AnyFire f = burning(wide, deep, high, new HashSet<>());
+        Fire f = burning(wide, deep, high, new HashSet<>());
         double most = 0;
         for (double t = 0; t < 120; t += Yard.STEP) {
             f.step(Yard.STEP);
@@ -592,7 +592,7 @@ class FireTest {
     @Test
     void fuelBurnsItsTimeWhereItLies() {
         Yard y = new Yard().put(0, 0, 0, Stuff.HOLDS).put(5, 0, 0, Stuff.HOLDS);
-        AnyFire f = y.start(1);
+        Fire f = y.start(1);
         f.rain = true;
         f.pour(0, 1, 0, 60, 0);
         f.pour(5, 1, 0, 60, 0);
@@ -617,7 +617,7 @@ class FireTest {
     @Test
     void fuelLightsTheFloorUnderIt() {
         Yard y = new Yard().put(0, 0, 0, Stuff.BOARDS);
-        AnyFire f = y.start(1);
+        Fire f = y.start(1);
         f.pour(0, 1, 0, 90, 0);
         for (double t = 0; t < 80; t += Yard.STEP) f.step(Yard.STEP);
         assertTrue(y.get(0, 0, 0) == Stuff.AIR || f.at(0, 0, 0).charred() > .5);
@@ -627,7 +627,7 @@ class FireTest {
     void panesBurstBesideFlames() {
         Yard y = new Yard();
         for (int a = 0; a < 5; a++) for (int b = 0; b < 4; b++) y.put(0, b, a, Stuff.LOG).put(1, b, a, Stuff.GLASS);
-        AnyFire f = y.start(1);
+        Fire f = y.start(1);
         for (int a = 0; a < 5; a++) for (int b = 0; b < 4; b++) f.light(0, b, a, 0);
         for (double t = 0; t < 90; t += Yard.STEP) f.step(Yard.STEP);
         assertTrue(y.blocks.values().stream().filter(s -> s == Stuff.GLASS).count() < 10);
@@ -668,7 +668,7 @@ class FireTest {
     @Test
     void whatBurnsIsNotedByTheStep() {
         Yard y = new Yard().house(0, 0);
-        AnyFire f = y.start(1);
+        Fire f = y.start(1);
         y.spark();
         List<Cell> late = List.of();
         for (int i = 0; i < 400; i++) {
@@ -677,7 +677,7 @@ class FireTest {
             for (Cell c : late) assertTrue(noted.contains(c) || c.gone() || c.stage() != Cell.Stage.BURNS, "burns for a step and is not noted");
             late = f.burning().stream().filter(c -> !noted.contains(c)).toList();
         }
-        AnyFire fuel = new Yard().start(1);
+        Fire fuel = new Yard().start(1);
         fuel.pour(0, 30, 0, 600, 0);
         for (int i = 0; i < 20; i++) {
             fuel.step(.5);

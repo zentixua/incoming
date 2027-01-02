@@ -7,7 +7,7 @@ final class Cone {
             Lot l = new Lot();
             // one face open, as the sample in its holder
             l.put(0, 0, 0, Stuff.BOARDS); for (int[] s : Fire.SIDES) if (s[1] != 1) l.put(s[0], s[1], s[2], Stuff.STONE);
-            Burning f = l.start(1, 1);
+            Fire f = l.start(1, 1);
             f.warm(0, 0, 0, 1e-9, 0);
             double lit = -1, was = 0; StringBuilder b = new StringBuilder();
             double chance = Double.NaN;

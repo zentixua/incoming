@@ -1,13 +1,13 @@
 package ua.zentix.fire.law;
 import java.util.*;
-/** Blocks for a fire to burn outside the game: {@code Yard} of the tests, for the new law. */
+/** Blocks for a fire to burn outside the game: {@code Yard} of the tests. */
 class Lot {
     final Map<Long, Stuff> blocks = new HashMap<>();
-    Burning fire; int gone; double firstGone = -1, t;
+    Fire fire; int gone; double firstGone = -1, t;
     Lot put(int x, int y, int z, Stuff s) { if (s == Stuff.AIR) blocks.remove(Place.key(x, y, z)); else blocks.put(Place.key(x, y, z), s); if (fire != null) fire.changed(x, y, z); return this; }
     Stuff get(int x, int y, int z) { return y < 0 ? Stuff.STONE : blocks.getOrDefault(Place.key(x, y, z), Stuff.AIR); }
-    Burning start(long seed, double day) {
-        fire = new Burning(this::get, new Fire.Told() { @Override public void gone(Cell c) { gone++; if (firstGone < 0 && c.stuff != Stuff.GLASS && c.stuff != Stuff.CLOTH) firstGone = t; blocks.remove(Place.key(c.x, c.y, c.z)); } }, seed);
+    Fire start(long seed, double day) {
+        fire = new Fire(this::get, new Fire.Told() { @Override public void gone(Cell c) { gone++; if (firstGone < 0 && c.stuff != Stuff.GLASS && c.stuff != Stuff.CLOTH) firstGone = t; blocks.remove(Place.key(c.x, c.y, c.z)); } }, seed);
         fire.day = day;
         return fire;
     }

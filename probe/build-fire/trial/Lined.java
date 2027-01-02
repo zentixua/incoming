@@ -7,7 +7,7 @@ final class Lined {
             Lot l = new Lot().box(3, high, 4, w[0], w[1], Stuff.STONE);
             l.put(1, 1, -1, Stuff.AIR).put(1, 2, -1, Stuff.AIR);
             if (kw == 0) { l.put(1, 1, 2, Stuff.BOARDS); }
-            Burning f = l.start(5, 1);
+            Fire f = l.start(5, 1);
             double full = -1, most = 0; StringBuilder b = new StringBuilder();
             if (kw > 0) f.burner(0, 1, 3, 1e3 * kw); else f.light(1, 1, 2, 0);
             for (l.t = 0; l.t < 1200; l.t += dt) {
