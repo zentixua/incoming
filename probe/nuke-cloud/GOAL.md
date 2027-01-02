@@ -1,10 +1,12 @@
 # The word given: the nuclear cloud to its end
 Loaded into this work's session at every start and after every compaction. It stands above whatever task is at hand.
 
-**Result.** A nuclear cloud working in the game, any yield from 1 kt to 1 Mt, ground or air, that one looks at and believes and whose might is felt; checked in every aspect, as a ready proposal. Artem may be away for a week: the work goes on without him.
-**Ours to decide:** the way (live, prepared ahead, mixed), the port on a working branch, every check. **His:** the yes to frames and films from the running game; before it nothing goes into `main` or a pack.
+**Two stages, agreed with Artem.**
+1. **Ours, this session:** choose with him how the nuclear cloud looks and moves, any yield from 1 kt to 1 Mt, ground or air; check it whole; he sees it and says "take it". Product: the chosen model, its films, its cost, a design for the port read by a fresh session.
+2. **The main account's:** puts it into the game and checks it there. This session hands over, answers, and looks at the frames from the game. `main` and a pack wait for his yes to those frames.
+**Ours to decide alone:** the way (live, prepared ahead, mixed) and every check; he may be away for a week. **His:** "take it", and the yes to the game.
 If he looks in, show what there is, faults first, and take his eye over any number. What he approved: smoke moving by its own heat. What he refused: a given ring, "a transformer taking its shape".
 
-**The whole, on one version.** `accept.py` holds the 14 aspects. After ANY change all of them are checked again, not only the mended part; a pass needs evidence, seen by someone who did not make it. "Ready" is said only when `accept.py` says READY, with its table.
-**Order.** Choose the way; the engine; the running game; all aspects; mend; all aspects again; the proposal. No polishing outside the game once the way is chosen.
+**The whole, on one version.** `accept.py` holds the aspects, 10 of our stage and 6 of the game's. After ANY change all of them are checked again, not only the mended part; a pass needs evidence, seen by someone who did not make it. "Ready" is said only when `accept.py` says our stage is READY, with its table.
+**Order.** Choose the way; all our aspects; mend; all again; show him; hand over. No polishing for its own sake.
 **Honest.** What is not checked is called not checked. A way that fails twice without gain is dropped, and he is told.
