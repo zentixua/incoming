@@ -39,6 +39,8 @@ public sealed interface Line {
     record Found(long chunk, long saved, long opened) implements Line {}
     /** Between one thing under way and the next nobody tells of saves: what was known of them for land we never touched is of no use any more. */
     record Rests() implements Line {}
+    /** Nothing has been under way for longer than anything stays awake by itself. The engine's clock stands at rest, so the world says it: what is awake sleeps, and what anybody does to it from now on is as found. */
+    record Sleeps() implements Line {}
     /** What was said ahead for that deed and has not come yet does not come: nothing of it has happened. Said again with the same deed, it has moved. */
     record Off(long deed) implements Line {}
     /** What that deed takes away lets nothing come down, from now on. Said before anything of it is given. */
@@ -65,6 +67,7 @@ public sealed interface Line {
             case LetGo() -> o.writeByte(8);
             case Found(long c, long t, long p) -> { o.writeByte(10); o.writeLong(c); o.writeLong(t); o.writeLong(p); }
             case Rests() -> o.writeByte(11);
+            case Sleeps() -> o.writeByte(14);
             case Wrote(Write.Key k, Write.How how, Held v) -> { o.writeByte(6); k.write(o); o.writeByte(how.ordinal()); v.write(o); }
             case Saving(long c, long t, boolean l) -> { o.writeByte(7); o.writeLong(c); o.writeLong(t); o.writeBoolean(l); }
             case Off(long d) -> { o.writeByte(9); o.writeLong(d); }
@@ -87,6 +90,7 @@ public sealed interface Line {
             case 9 -> new Off(i.readLong());
             case 10 -> new Found(i.readLong(), i.readLong(), i.readLong());
             case 11 -> new Rests();
+            case 14 -> new Sleeps();
             case 12 -> new Holds(i.readLong());
             case 13 -> new Rule(i.readLong(), i.readBoolean() ? laws.mail(i) : null);
             default -> throw new IOException("a line of a later version");

@@ -75,6 +75,8 @@ final class LevelLaws implements Keeper {
     final Hand hand;
     /** Who answers mods here. */
     final Voice voice;
+    /** What goes or weakens without a burst. */
+    final Hold hold;
     /** Said on other threads, and heard before the tick is over. */
     private final ConcurrentLinkedQueue<Runnable> said = new ConcurrentLinkedQueue<>();
     private final Away away;
@@ -157,6 +159,7 @@ final class LevelLaws implements Keeper {
         deeds.keep(engine.deeds(), engine.world());
         opened = engine.world();
         voice = new Voice(new Spoken(this, deeds), engine, of.facts, deeds.said());
+        hold = new Hold(level, names, this);
         hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L), this);
         away = new Away(level, names, WORKERS, this::read);
         rests();
@@ -170,7 +173,13 @@ final class LevelLaws implements Keeper {
         goes = !engine.still() || owed.stream().anyMatch(hand::near);
         if (went && !goes) journal.hear(new Line.Rests());
         rubble = goes ? Set.of() : engine.rubble();
+        if (went && !goes) rest = ticks;
     }
+
+    /** The tick since which nothing is under way; after a start the first. */
+    private int rest;
+    /** Longer than a building stays awake ({@code Buildings.SLEEPS}). */
+    private static final int ASLEEP = 200;
 
     /** At once on the world's thread, else before its tick is over. Any thread. */
     void soon(Runnable r) {
@@ -192,6 +201,11 @@ final class LevelLaws implements Keeper {
         journal.hear(l);
     }
 
+    /** What holds from now on; at rest nothing begins for it. */
+    void rule(Line.Rule r) {
+        journal.hear(r);
+    }
+
     /** Whether a mod's guard keeps this from the deed and has not been asked when it was worked out: then this land was not in memory. */
     boolean kept(Laws.Ask a) {
         return engine.answer(a) == null && voice.keeps(a);
@@ -209,6 +223,7 @@ final class LevelLaws implements Keeper {
         for (long n : now) present(n);
         present.clear();
         present.addAll(now);
+        hold.begins();
     }
 
     /** It is there, and these saves of it are the game's with us: the one on the disk, and the one on its way there. */
@@ -421,6 +436,7 @@ final class LevelLaws implements Keeper {
         left.clear();
         things.again();
         for (Runnable r; (r = said.poll()) != null; ) r.run();
+        hold.tick();
         if (goes || voice.waits()) voice.tick();
         if (!latelyWas.isEmpty()) {
             lately.clear();
@@ -429,6 +445,7 @@ final class LevelLaws implements Keeper {
         // asked again and again, and not as land comes: when the game says that it does, it is not to be had yet, and nobody would ever ask about the last one that was missing
         if (!goes && ticks % 10 == 0 && owed.stream().anyMatch(hand::near)) begins();
         if (!goes) {
+            if (ticks - rest == ASLEEP) journal.hear(new Line.Sleeps());
             // what was built beside rubble stood there from this tick on, whoever takes it away later
             if (!changes.isEmpty()) rested();
             // only the clock goes on, for what a mod has said for a time
@@ -501,6 +518,7 @@ final class LevelLaws implements Keeper {
     void saved() {
         if (closed) return;
         long began = System.nanoTime();
+        hold.saved();
         rested();
         List<Long> over = last.stream().filter(n -> there(n) || !onWay.containsKey(n)).toList();
         deeds.forget(engine.deeds(), engine.world());
@@ -644,6 +662,7 @@ final class LevelLaws implements Keeper {
 
     /** The server has saved and closed its worlds: all that runs is kept whole and goes on at the next start. */
     void close() {
+        hold.saved();
         rested();
         closed = true;
         journal.record();
