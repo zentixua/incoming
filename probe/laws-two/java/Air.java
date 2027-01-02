@@ -36,7 +36,8 @@ public final class Air {
      * 0.6 to 0.8 of a sharp one in any handbook (est.). A passage that is as narrow before and behind has no edge.
      */
     private final float[][] wide = new float[3][];
-    private final float[] thru;
+    /** {@link #un} through what the jet fills. */
+    private final float[][] thru = new float[3][];
     private static final float EDGE = .075f;
     /** Whether air of ours has a way out of its block at all: what is shut in one block goes nowhere, however hot, and asks for no short step. */
     private final float[] ways, inner, press, motion, dm, ds, a, b, c, d, f, g, worst, least;
@@ -57,12 +58,12 @@ public final class Air {
         all = n * (ny + 2);
         run = Math.min(all, RUN);
         by = new int[]{nz, n, 1};
-        e = f(); mass = f(); air = f(); snd = f(); inner = f(); ways = f(); sum = f(); now = f(); press = f(); motion = f(); dm = f(); ds = f(); a = f(); b = f(); c = f(); d = f(); f = f(); g = f(); thru = f();
+        e = f(); mass = f(); air = f(); snd = f(); inner = f(); ways = f(); sum = f(); now = f(); press = f(); motion = f(); dm = f(); ds = f(); a = f(); b = f(); c = f(); d = f(); f = f(); g = f();
         worst = new float[run]; least = new float[run];
         Arrays.fill(mass, RHO0);
         first = last = 2 * n;
         Arrays.fill(snd, (float) Math.sqrt(G * P0 / RHO0));
-        for (int k = 0; k < 3; k++) { wide[k] = f(); open[k] = f(); u[k] = f(); un[k] = f(); mid[k] = f(); part[k] = f(); flux[k] = f(); massflux[k] = f(); smokeflux[k] = f(); }
+        for (int k = 0; k < 3; k++) { wide[k] = f(); thru[k] = f(); open[k] = f(); u[k] = f(); un[k] = f(); mid[k] = f(); part[k] = f(); flux[k] = f(); massflux[k] = f(); smokeflux[k] = f(); }
         anew(l);
         for (int k = 0; k < 3; k++) rims(k);
         int most = Math.max(rim[X].length, Math.max(rim[Y].length, rim[Z].length));
@@ -192,7 +193,7 @@ public final class Air {
         Arrays.fill(worst, 0);
         for (int lo = first, hi; lo < last; lo = hi) {
             hi = Math.min(last, lo + run);
-            for (int k = 0; k < 3; k++) { copy(e, by[k], a, lo); lets(lo, hi, un[k], wide[k], thru); goes(lo, hi, dt * G, thru, e, a, E0, flux[k]); }
+            for (int k = 0; k < 3; k++) { copy(e, by[k], a, lo); lets(lo, hi, un[k], wide[k], thru[k]); goes(lo, hi, dt * G, thru[k], e, a, E0, flux[k]); }
             leaves(lo, hi, flux, now);
             tooMuch(lo, hi, now, e, air, d);
             most(hi - lo, lo, d, worst);
@@ -201,15 +202,14 @@ public final class Air {
         for (int lo = first, hi; lo < last; lo = hi) {
             hi = Math.min(last, lo + run);
             for (int k = 0; k < 3; k++) {
-                lets(lo, hi, un[k], wide[k], thru);
-                copy(mass, by[k], a, lo); goes(lo, hi, dt, thru, mass, a, 0, massflux[k]);
+                copy(mass, by[k], a, lo); goes(lo, hi, dt, thru[k], mass, a, 0, massflux[k]);
             }
             leaves(lo, hi, massflux, dm);
         }
         if (carries) for (Fuel q : fuels) {
             for (int lo = first, hi; lo < last; lo = hi) {
                 hi = Math.min(last, lo + run);
-                for (int k = 0; k < 3; k++) { lets(lo, hi, un[k], wide[k], thru); copy(q.at, by[k], a, lo); goes(lo, hi, dt, thru, q.at, a, 0, smokeflux[k]); }
+                for (int k = 0; k < 3; k++) { copy(q.at, by[k], a, lo); goes(lo, hi, dt, thru[k], q.at, a, 0, smokeflux[k]); }
                 leaves(lo, hi, smokeflux, ds);
             }
             for (int k = 0; k < 3; k++) { double g = 0; for (int j = 0; j < rim[k].length; j++) g += Math.max(way[k][j] * smokeflux[k][rim[k][j]], 0); q.out += g; }
