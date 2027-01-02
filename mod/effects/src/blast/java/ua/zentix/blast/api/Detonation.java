@@ -66,7 +66,7 @@ public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Di
         return new Detonation(at, kg, cause, way, into, deep, pierced, fuel, body, source, shown);
     }
 
-    /** Laws, harm, events and heat as ever, but no picture and no sound: whoever asks for it shows it. */
+    /** Laws, harm, events and heat as ever, but no picture and no sound of the burst: whoever asks for it shows it. Gas that leaves a shut place is heard all the same. */
     public Detonation unseen() {
         return new Detonation(at, kg, cause, way, into, deep, pierced, fuel, body, source, false);
     }

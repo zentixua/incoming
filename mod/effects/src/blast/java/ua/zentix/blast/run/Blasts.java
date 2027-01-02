@@ -265,7 +265,7 @@ public final class Blasts {
         bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background("blast", () -> {
             Blast.warm();
             if (Bursts.on && ModList.get().isLoaded("sable")) Aboard.warm();
-            Stream.warm(System.nanoTime() + WARM / 8);
+            if (Bursts.on) Stream.warm(System.nanoTime() + WARM / 8);
             if (Bursts.on) Ruin.warm(System.nanoTime() + WARM);
             return null;
         }));

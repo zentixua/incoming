@@ -87,6 +87,22 @@ class BreathTest {
         assertTrue(open.sum(0, 1) > 2 * shut.sum(0, 1));
     }
 
+    /** A wall that goes when the room is a hollow already lets it out all the same; and whoever stands there feels the same whether somebody listens or not. */
+    @Test
+    void aLateWallIsAWayOut() {
+        Gas.Land house = (x, y, z) -> y < 0 || x >= -1 && x <= 12 && z >= -1 && z <= 12 && y <= 6 && (x == -1 || x == 12 || z == -1 || z == 12 || y == 6) && !(x == -1 && y == 1 && z == 2);
+        List<Stream.Opens> wall = new ArrayList<>();
+        for (int y = 0; y < 5; y++) for (int z = 0; z < 12; z++) wall.add(new Stream.Opens(12, y, z, .7));
+        Stream.Charge c = new Stream.Charge(6, 0, 6, 5, 0);
+        Breathed b = breathed("house whose wall goes at .7 s", house, c, wall);
+        assertTrue(b.ticks.subList(0, 13).stream().allMatch(t -> t[1] <= 1) && b.ticks.subList(14, 20).stream().anyMatch(t -> t[1] > 50), "the wall is no way out");
+        List<Stream.Who> who = List.of(new Stream.Who(2, 1, 9, .01));
+        Stream.Felt alone = Stream.of(house, List.of(c), wall, who)[0], heard = Stream.of(house, List.of(c), wall, who, (tick, l) -> {})[0];
+        assertArrayEquals(alone.over(), heard.over());
+        assertArrayEquals(alone.v(), heard.v());
+        assertEquals(alone.heat(), heard.heat());
+    }
+
     /** By hand: burst and burning raise the pressure of 140 m³ of air, and what is over goes out as it cools by spreading. The window is sharp-edged, and in so short a time the walls take little. */
     @Test
     void asMuchGoesAsByHand() {

@@ -22,11 +22,12 @@ import ua.zentix.laws.seam.Struck;
 final class Breathing implements Stream.Shows {
     private static final double TICK = .05;
     /** Ticks: a beat after the burst it is still one with it (est.); what a cave of 19,000 blocks needs to be worked on a slow core is half of that. */
-    private static final int LATE = 10;
+    static final int LATE = 10;
 
     private final Cause cause;
     private final Vec3 at;
-    private final ConcurrentLinkedQueue<List<Struck.Out>> ahead = new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedQueue<List<Openings.One>> ahead = new ConcurrentLinkedQueue<>();
+    /** The worker's alone: some hundred faces make a hole. */
     private final Openings openings = new Openings();
     private @Nullable Vents vents;
     private volatile boolean told;
@@ -48,7 +49,9 @@ final class Breathing implements Stream.Shows {
 
     @Override
     public void tick(int tick, List<Struck.Out> through) {
-        ahead.add(through);
+        List<Openings.Face> faces = new ArrayList<>(through.size());
+        for (Struck.Out o : through) faces.add(new Openings.Face(o.x(), o.y(), o.z(), o.face(), o.kg(), o.joules()));
+        ahead.add(openings.tick(faces, TICK));
     }
 
     /** That was all: nothing follows. Any thread. */
@@ -59,7 +62,7 @@ final class Breathing implements Stream.Shows {
     /** Once a tick, on the server's thread; false: it is over. */
     boolean tick(ServerLevel level) {
         boolean last = told;
-        List<Struck.Out> l = ahead.poll();
+        List<Openings.One> l = ahead.poll();
         while (l != null && done++ < level.getGameTime() - born - LATE) l = ahead.poll();
         if (l == null) {
             if (last && vents != null) vents.end();
@@ -69,9 +72,7 @@ final class Breathing implements Stream.Shows {
             if (l.isEmpty()) return true;
             vents = Vents.open(level, cause, at, Outdoor.NEAR);
         }
-        List<Openings.Face> faces = new ArrayList<>(l.size());
-        for (Struck.Out o : l) faces.add(new Openings.Face(o.x(), o.y(), o.z(), o.face(), o.kg(), o.joules()));
-        vents.now(openings.tick(faces, TICK));
+        vents.now(l);
         return true;
     }
 }

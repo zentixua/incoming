@@ -3,9 +3,12 @@ package ua.zentix.destruction.law;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import ua.zentix.base.api.Inside;
 import ua.zentix.laws.seam.Struck.Out;
 
@@ -40,6 +43,10 @@ final class Breath {
     /** By opening, of this tick: kg, J, kg of soot. */
     private final double[][] sum;
     private final To to;
+    /** By opening, m/s out by it, when the place goes on as a hollow. */
+    private final double[] fast;
+    /** What has gone of the walls since; the air itself may still be worked for bodies, who are not there yet. */
+    private final BitSet left = new BitSet();
     private int tick;
     private double now;
 
@@ -73,6 +80,7 @@ final class Breath {
         this.z = z;
         face = f;
         sum = new double[n][3];
+        fast = new double[n];
     }
 
     /** Nothing leads out, or may. */
@@ -113,17 +121,29 @@ final class Breath {
     /** A place whose air is one. */
     private static final class Hollow {
         double volume, mass, heat, smoke, walls;
+        final BitSet cells = new BitSet();
         final List<Hole> holes = new ArrayList<>();
     }
 
-    /** From here on without the worked air: each place by what is in it now. {@code joules}: what its gas has still to burn, in some hundredths of a second: at once. */
-    void rest(double joules) {
+    /** From here on without the worked air: each place by what is in it now. {@code joules}: what its gas has still to burn, in some hundredths of a second: at once; {@code doors}: what of its walls goes later, by its time. */
+    void rest(double joules, List<Stream.Opens> doors) {
+        for (int o = 0; o < at.length; o++) fast[o] = air.through(at[o], face[o])[0] / air.mass[at[o]] / EDGE;
         List<Hollow> all = hollows();
         for (Hollow h : all) h.heat += joules * h.smoke / Math.max(air.fuelled().gave, 1e-9);
         // the tick that is under way is told whole
         double first = (tick + 1) * TICK - now;
-        for (boolean goes = true; goes && now < LAST; first = TICK) {
+        int door = 0;
+        for (boolean goes = true; (goes || door < doors.size()) && now < LAST; first = TICK) {
             goes = false;
+            int was = door;
+            for (; door < doors.size() && doors.get(door).at() <= now; door++) {
+                Stream.Opens d = doors.get(door);
+                if (air.at(d.x(), d.y(), d.z()) >= 0) left.set(air.at(d.x(), d.y(), d.z()));
+            }
+            if (door > was) for (Hollow h : all) {
+                for (Hole o : h.holes) for (int f : o.faces) fast[f] = o.speed;
+                holes(h);
+            }
             for (Hollow h : all) goes |= on(h, first);
             now += first;
             tell();
@@ -165,32 +185,27 @@ final class Breath {
     }
 
     private List<Hollow> hollows() {
-        Map<Integer, Integer> by = new HashMap<>();
-        for (int o = 0; o < at.length; o++) if (open(o)) by.put(6 * at[o] + face[o], o);
+        BitSet leads = new BitSet();
+        for (int o = 0; o < at.length; o++) leads.set(6 * at[o] + face[o]);
         List<Hollow> out = new ArrayList<>();
         boolean[] seen = new boolean[air.all];
         for (int o = 0; o < at.length; o++) {
-            if (seen[at[o]] || !open(o)) continue;
+            if (seen[at[o]]) continue;
             Hollow w = new Hollow();
-            List<Integer> mine = new ArrayList<>();
             ArrayDeque<int[]> next = new ArrayDeque<>();
             next.add(new int[]{x[o], y[o], z[o]});
             seen[at[o]] = true;
             while (!next.isEmpty()) {
                 int[] p = next.poll();
                 int i = air.at(p[0], p[1], p[2]);
+                w.cells.set(i);
                 w.volume++;
                 w.mass += air.mass[i];
                 w.heat += air.e[i] + Air.E0;
                 w.smoke += air.fuelled().at[i];
                 for (int k = 0; k < 6; k++) {
-                    Integer hole = by.get(6 * i + k);
-                    if (hole != null) {
-                        mine.add(hole);
-                        continue;
-                    }
                     int a = p[0] + D[k][0], c = p[1] + D[k][1], d = p[2] + D[k][2], j = air.at(a, c, d);
-                    if (j < 0) continue;
+                    if (j < 0 || leads.get(6 * i + k) && air.there[j] != 0) continue;
                     if (air.there[j] == 0) w.walls++;
                     // a partition that has gone joins two rooms; where the wall to the street stood the street begins
                     else if (!seen[j] && (inside.at(a, c, d) || gone(a, c, d, k))) {
@@ -199,7 +214,7 @@ final class Breath {
                     }
                 }
             }
-            holes(w, mine);
+            holes(w);
             out.add(w);
         }
         return out;
@@ -212,11 +227,16 @@ final class Breath {
     }
 
     private boolean open(int o) {
-        int k = face[o] / 2;
-        return air.open[k][(face[o] & 1) == 0 ? at[o] : at[o] - air.by[k]] != 0;
+        int[] d = D[face[o]];
+        int j = air.at(x[o] + d[0], y[o] + d[1], z[o] + d[2]);
+        return air.there[j] != 0 || left.get(j);
     }
 
-    private void holes(Hollow w, List<Integer> mine) {
+    /** Its ways out as its walls are now. */
+    private void holes(Hollow w) {
+        w.holes.clear();
+        List<Integer> mine = new ArrayList<>();
+        for (int o = 0; o < at.length; o++) if (w.cells.get(at[o]) && open(o)) mine.add(o);
         Map<List<Integer>, Integer> left = new HashMap<>();
         for (int o : mine) left.put(List.of(x[o], y[o], z[o], face[o]), o);
         for (int from : mine) {
@@ -227,14 +247,14 @@ final class Breath {
             while (!next.isEmpty()) {
                 int o = next.poll(), f = face[o];
                 h.faces.add(o);
-                flows += air.through(at[o], f)[0] / air.mass[at[o]];
+                flows += fast[o];
                 for (int k = 0; k < 6; k++) if (k / 2 != f / 2) {
                     Integer q = left.remove(List.of(x[o] + D[k][0], y[o] + D[k][1], z[o] + D[k][2], f));
                     if (q != null) next.add(q);
                 }
             }
             h.area = h.faces.size();
-            h.speed = flows / (h.area * EDGE);
+            h.speed = flows / h.area;
             h.neck = deep(h) + ENDS * Math.sqrt(h.area);
             w.holes.add(h);
         }
@@ -243,21 +263,18 @@ final class Breath {
     /** How far in from a hole its way is no wider than itself, m. */
     private int deep(Hole h) {
         int[] in = D[face[h.faces.getFirst()] ^ 1];
+        Set<List<Integer>> own = new HashSet<>();
+        for (int o : h.faces) own.add(List.of(x[o], y[o], z[o]));
         for (int n = 1; ; n++) {
             int through = 0, aside = 0;
             for (int o : h.faces) {
                 int a = x[o] + n * in[0], c = y[o] + n * in[1], d = z[o] + n * in[2];
                 if (!inside.at(a, c, d)) continue;
                 through++;
-                for (int k = 0; k < 6; k++) if (k / 2 != face[o] / 2 && inside.at(a + D[k][0], c + D[k][1], d + D[k][2]) && !h.faces.contains(other(h, x[o] + D[k][0], y[o] + D[k][1], z[o] + D[k][2]))) aside++;
+                for (int k = 0; k < 6; k++) if (k / 2 != face[o] / 2 && inside.at(a + D[k][0], c + D[k][1], d + D[k][2]) && !own.contains(List.of(x[o] + D[k][0], y[o] + D[k][1], z[o] + D[k][2]))) aside++;
             }
             // it ends, or opens into what is wider than it by half of its rim
             if (2 * through < h.faces.size() || aside > 2 * Math.sqrt(h.area)) return n;
         }
-    }
-
-    private int other(Hole h, int a, int c, int d) {
-        for (int o : h.faces) if (x[o] == a && y[o] == c && z[o] == d) return o;
-        return -1;
     }
 }

@@ -72,7 +72,7 @@ public final class Stream {
         java.util.HashSet<Long> gone = new java.util.HashSet<>();
         for (Opens o : opens) gone.add(key(o.x, o.y, o.z));
         int[] box = box(gone.isEmpty() ? land : (x, y, z) -> land.solid(x, y, z) && !gone.contains(key(x, y, z)), charges);
-        boolean near = box != null && who.stream().anyMatch(w -> w.x >= box[0] && w.x <= box[3] && w.y >= box[1] && w.y <= box[4] && w.z >= box[2] && w.z <= box[5]);
+        boolean feels = false, near = box != null && who.stream().anyMatch(w -> w.x >= box[0] && w.x <= box[3] && w.y >= box[1] && w.y <= box[4] && w.z >= box[2] && w.z <= box[5]);
         if (box == null || !near && shows == null) return null;
         if (!near) who = List.of();
         int[] b = {box[0] - 2, box[1] - 1, box[2] - 2, box[3] + 2, box[4] + 2, box[5] + 2};
@@ -97,7 +97,7 @@ public final class Stream {
         double now = 0, last = 0, since = 0, kg = 0, way = 0;
         // till the sound of it is there
         for (Who w : who) for (Charge c : charges) if (air.at(w.x, w.y, w.z) >= 0) way = Math.max(way, Math.sqrt((w.x - c.x) * (w.x - c.x) + (w.y - c.y) * (w.y - c.y) + (w.z - c.z) * (w.z - c.z)) / Air.SOUND);
-        while (breath != null || now < since + END && (went < todo.size() || now < last + QUIET || now < since + way + QUIET || door < doors.size() || now < since + Blown.BURNS)) {
+        while ((feels = near && (steps == 0 || feels) && now < since + END && (went < todo.size() || now < last + QUIET || now < since + way + QUIET || door < doors.size() || now < since + Blown.BURNS)) || breath != null) {
             for (; went < todo.size() && todo.get(went).at <= now; went++) {
                 Charge c = todo.get(went);
                 air.give(air.at(c.x, c.y, c.z), c.kg * Blown.HEAT, c.kg);
@@ -118,11 +118,13 @@ public final class Stream {
             if (breath != null) {
                 breath.on(now, h);
                 if (now >= even && went == todo.size()) {
-                    breath.rest(kg * Blown.AFTER * Math.max(0, 1 - (now - since) / Blown.BURNS));
+                    breath.rest(kg * Blown.AFTER * Math.max(0, 1 - (now - since) / Blown.BURNS), doors.subList(door, doors.size()));
                     breath = null;
-                    if (!near) break;
+                    if (!feels) break;
                 }
             }
+            // what bodies feel hangs on nobody who listens
+            if (!feels) continue;
             if (steps == seconds.length) {
                 seconds = Arrays.copyOf(seconds, 2 * steps);
                 for (int i = 0; i < n; i++) over[i] = Arrays.copyOf(over[i], 2 * steps);
