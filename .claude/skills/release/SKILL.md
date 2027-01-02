@@ -23,7 +23,8 @@ A release is a public step: only on Artem's explicit word (AGENTS.md, "How we wo
    If `main` has moved on from the commit checked in the game: a branch `claude/release-…` from that commit with only
    the notes, and the run on it.
 5. The open-skies-friends build takes the jar by itself (its `update` workflow runs every 3 hours; start it manually on
-   its `main` to run at once), checks it and releases it; players with auto-update get it on their next launch.
+   its `main` to run at once), checks it and releases it. While it holds pinned test jars of ours, a PR there first moves
+   `incoming.pw.toml` to the release file without the pin (its `jars/README.md`); players with auto-update get it on their next launch.
 6. A PR moves `mod_version` on `main` to the next `X.Y.Z-dev`.
 
 ## A fix for the released version

@@ -137,16 +137,16 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   young "after GC" pool (it includes in-cycle allocation); no old-gen pools: post-GC sum. Two readings > 75 % stop
   prebuilding.
 - Memory accounting (`NuclearPrep.memory`, `RetainedPlans`) is not a heap bound (solver results, layouts, chunks, network). Cancelled preparations keep reservations until
-  completion; FarLods tags results by cancellation generation (late ones release slots, never publish).
+  completion; FarLods tags results by cancellation generation (late ones only release slots).
 
 ## After the burst
-- Nothing is loaded into the world for the plans, with a flight or without: they go to the far pictures (`FarLods`), a chunk that loads takes its own, `RuinSettle` writes the saved zone. Loading the
-  zone beside it did that twice: 120,000 chunks after 1 Mt, and full collections of .5 to .9 s with 4 GB.
+- Nothing is loaded into the world for the plans, with a flight or without (but unfinished chunks with DH: `dh.md`): they go to the far pictures (`FarLods`), a chunk that loads takes its own, `RuinSettle` writes the saved zone. Loading the
+  zone too did it twice: 120,000 chunks after 1 Mt, full collections of .5–.9 s with 4 GB.
 - Plans have `LANDED_CAP` from then on, the settlement needs the rest. Beyond it those the wave has passed and the far pictures have had go (`giveBack`, `nuke_sudden_far_room`).
 - A plan that no longer fits the saved chunk (the crater's: it was in the world meanwhile) is made once more (`NuclearPrep.stale`).
-- Every turn of the planning counts its time: tens of thousands over land never made took 3.6 s in one tick.
+- Every planning turn counts its time: tens of thousands over land never made took 3.6 s in one tick.
 - A chunk refused for a newer `CHUNK_SCAR` drops its plan (`refusedChunkDropsItsPreparedPlan`). After a restart chunks without `CHUNK_SCAR` get ruins on load.
-- One burst leaves the same ruins however it came (`nuke_same_ruins`); only the crater's edge and glass are the burst's own dice.
+- A burst leaves the same ruins however it came (`nuke_same_ruins`); only the crater's edge and glass are its own dice.
 
 ## Settlement of the saved zone
 `RuinSettle` settles the whole ruin zone on disk after the wave, without players: `nuclear-settle.md`. Tests and the
