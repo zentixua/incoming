@@ -923,7 +923,7 @@ public final class MatterEngine {
     private static int floor(float v) { return (int) Math.floor(v); }
 
     /** Bricks solved a step at most while violent moments are cut into parts, and the most parts. */
-    private static final int WORK = Integer.getInteger("t.work", 900), PARTS = Integer.getInteger("t.parts", 6); double wanted;
+    private static final int WORK = 900, PARTS = 6;
     /** What a source could not give within the parts its step had: given in the next steps, so a crowded sky never costs more and loses nothing. */
     private List<Release> owed = new ArrayList<>();
     /** Parts the last step was cut into. */
@@ -1058,7 +1058,7 @@ public final class MatterEngine {
     private boolean empty;
 
     /** Cells the fastest gas may cross in a part of a step: matter goes no further in one ({@code adv_m.csh}), and the air itself is found up to fourteen away ({@code adv_u.csh}). */
-    private static final double CROSSES = Double.parseDouble(System.getProperty("t.crosses", "6"));
+    private static final double CROSSES = 6;
     /** Cells finer than this, m, ask for no more parts than cells of it: gas over 80 m/s goes a little less far there than the air does, for a step near the eye in half as many parts. */
     private static final float FINEST = 2 / 3f;
 
@@ -1084,7 +1084,7 @@ public final class MatterEngine {
         double[] of = new double[now.size()];
         double own = 0; for (int i = 0; i < of.length; i++) { own = Math.max(own, of[i] = parts(now.get(i), dt)); if (of[i] > 1) { driven = end + CALMS; if (MatterGrid.ACROSS[levelFor(now.get(i))] <= SMALL) thrownSmall = end; } }
         own = Math.max(own, bodies.parts(grid, time, dt)); hard = Math.max(hard, own); parts = (shared ? own : hard) / dt;
-        credit = Math.min(credit + WORK, PARTS * grid.slots); int n = (int) Math.clamp(Math.ceil(hard), 1, most()); inParts = n; wanted = hard; credit = Math.max(credit - n * (grid.slots - grid.freeSlots()), 0);
+        credit = Math.min(credit + WORK, PARTS * grid.slots); int n = (int) Math.clamp(Math.ceil(hard), 1, most()); inParts = n; credit = Math.max(credit - n * (full ? grid.slots : grid.slots - grid.freeSlots()), 0);
         List<Release> given = Release.joined(share(now, of, n, owed)); float d = dt / n;
         for (int i = 0; i < n; i++) {
             // of the step after this one only its likely length is known, or it was said
@@ -1102,8 +1102,14 @@ public final class MatterEngine {
         works.begun(costs.of(Costs.LIGHT));
     }
 
+    /**
+     * The same by the fastest air of all, in great bursts aside ({@link #shared}): such air needs short steps for as long as it blows, whatever its age and whoever drives it. In a part longer than the air takes through an opening the pressure
+     * drives the same air through it twice: a steady blow of 100 m/s ran at 300 to 400, five seconds after a great charge under a roof, when its steps became twice as long.
+     */
+    boolean rushes(double dt) { return !shared && parts * dt > most(); }
+
     /** Whether a step of {@code dt} would need more parts than it may have, as the last one went: a jet still blows, and in a long step its air would cross cells unseen. */
-    boolean violent(double dt) { return parts * dt > most() || shared && shared(crossing, crossers, dt) > most(); }
+    boolean violent(double dt) { return rushes(dt) || shared && shared(crossing, crossers, dt) > most(); }
 
     /**
      * Parts of a step of {@code dt} in a great burst's air. Its wind crosses the few smallest cells round an eye or in a room several times faster than any others, and cut for them the step cost all the rest of the bricks as much again. So it is cut into no more
@@ -1118,9 +1124,11 @@ public final class MatterEngine {
     private static final float SMALL = 2; private static final double THROWS = 2; private double thrownSmall = -1e9;
 
     /** Parts a step may be cut into: fewer the more bricks each of them works on. */
-    private int most() { return (int) Math.clamp(credit / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS); }
+    private int most() { return (int) Math.clamp(credit / Math.max(full ? grid.slots : grid.slots - grid.freeSlots(), 1), 1, PARTS); }
     /** Bricks that may be solved now: {@link #WORK} more each step, so a lone burst beside a great cloud has all its parts, and a raid as many as before in the mean. With two parts of six it threw a sixth as hard. */
     double credit;
+    /** For the lab: the parts of a step are those of a store without a free brick. */
+    boolean full;
 
     /** Sources the next step can still take beside what is owed. */
     int places() { return MOST - owed.size(); }
@@ -1414,7 +1422,7 @@ public final class MatterEngine {
     }
 
     private void velocity(float next) {
-        MatterGl.Program advU = now(this.advU), force = now(this.force); advU.use(); advU.i("TRIAL", Integer.getInteger("t.trial", 0)); MatterGl.read(0, u); advU.i("MODE", 0); MatterGl.write(0, phi, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
+        MatterGl.Program advU = now(this.advU), force = now(this.force); advU.use(); MatterGl.read(0, u); advU.i("MODE", 0); MatterGl.write(0, phi, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         aprons(phi, 1);
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }

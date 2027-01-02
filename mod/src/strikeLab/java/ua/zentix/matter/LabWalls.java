@@ -50,7 +50,7 @@ final class LabWalls {
         if (place.equals("tower")) tower(w, x0, g, z0, size, floors, storey, i(set, "room", 7), hole, i(set, "glass", 0));
         else w.box(x0, floor, z0, x0 + size, floor + high, z0 + size, 0);
         if (hole > 0 && place.equals("cave")) w.box(hx, g - rock, hz, hx + hole, g, hz + hole, 0);
-        MatterLab lab = new MatterLab(w, i(set, "slots", MatterSettings.MEDIUM.bricks()), out); MatterEngine e = lab.engine; LabPlay play = new LabPlay(lab, new Vec3(shift, g + 3, shift - eye)); play.air.windX = 2; play.air.windZ = 1; MatterSettings m = play.air.settings;
+        MatterLab lab = new MatterLab(w, i(set, "slots", MatterSettings.MEDIUM.bricks()), out); MatterEngine e = lab.engine; e.full = i(set, "full", 0) > 0; LabPlay play = new LabPlay(lab, new Vec3(shift, g + 3, shift - eye)); play.air.windX = 2; play.air.windZ = 1; MatterSettings m = play.air.settings;
         play.air.settings = new MatterSettings(m.bricks(), coarse > 1 ? 1 : m.few(), m.angle() * coarse, m.budget());
         double kg = Math.min(19.2 * tnt, 1e6), h = .5, dug = .325 * Math.cbrt(kg); Vec3 at = new Vec3(x0 + size / 2. + .1, (place.equals("tower") ? on + 1 : floor) + h, z0 + size / 2. + .1);
         MatterSource whole = LandBlast.of(Shot.bare(kg, Shot.TNT), new LandBlast.Place(new Soil(Dust.GREY, 2300, Soil.CRUSHED, 1, 0, 2650, false), h, dug, Math.PI / 2 * dug * dug * dug, Double.POSITIVE_INFINITY, false, GROUNDS), 5);
@@ -92,7 +92,7 @@ final class LabWalls {
             if (balance != null) balance.print(String.format(Locale.ROOT, "  t=%.2f", t), i(set, "balance", 3));
             if (e.fault != null) { System.out.println(e.fault + "; " + e.where(0, 0, true)); e.fault = null; }
             if (i(set, "tell", 0) > 1) System.out.println("  " + e.where(0, 0, true));
-            if (tell) System.out.printf(Locale.ROOT, "  tell t=%.3f born %.0f missing %.0f (%.2f %%) dust %.2f %%, air %.0f m/s, divergence %.1f, parts %d of %.1f, tight %.2f, bricks %s%n", t, e.given, e.missing(0) * e.given, 100 * e.missing(0), 100 * e.missing(1), e.topSpeed, e.worstDivergence, e.inParts, e.wanted, e.tight(), java.util.Arrays.toString(e.bricksByLevel()));
+            if (tell) System.out.printf(Locale.ROOT, "  tell t=%.3f born %.0f missing %.0f (%.2f %%) dust %.2f %%, air %.0f m/s, divergence %.1f, parts %d, tight %.2f, bricks %s%n", t, e.given, e.missing(0) * e.given, 100 * e.missing(0), 100 * e.missing(1), e.topSpeed, e.worstDivergence, e.inParts, e.tight(), java.util.Arrays.toString(e.bricksByLevel()));
             if (tell) System.out.println("  " + hottest(e, g));
             boolean log = WHERE || t >= next - 1e-3; if (log) {
                 next = t < 0 ? 0 : t + (t < 1 ? .1f : .5f); double[] s = held(e, w, sky, in); soot = s[3]; all = Math.max(all, s[0] + s[1] + s[3] + s[4]); worst = Math.max(worst, s[0] + s[1]);

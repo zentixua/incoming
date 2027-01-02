@@ -6,7 +6,7 @@
 // Velocity along itself: MODE 0 semi-Lagrangian; MODE 1 MacCormack correction, clamped (Selle et al. 2008).
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(binding = 2) uniform sampler3D PHI;
-uniform int MODE, TRIAL;
+uniform int MODE;
 vec3 k = vec3(0);
 // Whether blocks shut any part of a face of cell q.
 bool beside(ivec3 q) {
@@ -46,7 +46,9 @@ void main() {
         // the correction, and any lasting draught between walls or hills would go ever faster
         ivec3 e = ivec3(0); e[a] = 1; float w = sign(own[a]);
         if (w * (own[a] - texelFetch(U, tex(bi, c - e), 0)[a]) > 0. && w * (own[a] - (only < 0 ? texelFetch(U, tex(bi, c + e), 0)[a] : speed(U, p + vec3(e), a))) > 0. && (beside(c) || beside(c - e))) more = 0.;
-        if (TRIAL == 1) more = 0.; float off = length(2. * p - q - on); if (TRIAL == 2) more *= clamp(2. - 2. * off, 0., 1.); if (TRIAL == 4) more *= clamp(2. - 8. * off, 0., 1.); if (TRIAL == 3) more *= clamp(2. - off, 0., 1.);
+        // It knows the error of the way by going there and back, and so only where the two are alike: round an opening, where the air turns or is drawn in by more than a cell in a step, they end elsewhere, and what it gave back was speed of other air.
+        // A steady blow out of a hole at 100 m/s ran at 150 and was torn into single cells at 250. Whole up to a cell apart, none from two on (est.).
+        more *= clamp(2. - length(2. * p - q - on), 0., 1.);
         float f = one + more;
         int b = bi; bool own1 = mine(q, a) && q[a] >= 0.;
         if (!own1 && (!locate(b, q) || br[b].org.w != br[bi].org.w)) { r[a] = one; continue; }      // the coarser cells round it are no bounds for finer ones
