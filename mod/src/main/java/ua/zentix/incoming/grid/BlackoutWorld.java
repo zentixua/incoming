@@ -681,8 +681,7 @@ public final class BlackoutWorld {
     /**
      * Log a slow unit with a breakdown by work kind: what it contained and each kind's time. For a queue unit, the remainder
      * (“outside kinds”) is time assigned to no kind: thread preemption (the integrated server runs beside the
-     * client), district sound. A remainder or GC pauses (counted since {@code gc0}, wherever in the unit they fell, a kind's own time too)
-     * exceeding half the unit are not blackout work: INFO, not WARN (one GC pause already
+     * client), district sound, a GC pause. A remainder exceeding half the unit is not blackout work (one GC pause already
      * exceeds the threshold). Relighting and cascade rows have no kind breakdown — only time and amount.
      */
     private void logSlowUnit(ServerLevel level, String unit, long took, String what, long[] counted, long[] timed) {

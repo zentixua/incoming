@@ -48,11 +48,11 @@ KINDS = (".class", ".json", ".png", ".ogg", ".obj", ".mtl", ".fsh", ".vsh", ".cs
 MOD, LIBRARY = "ua/zentix/incoming/", "ua/zentix/"
 # META-INF/CONTENTS.txt says the mod does none of this; what is gone stays gone
 NEVER = re.compile(r"java/net/(?!InetSocketAddress\b|URL\b|URLClassLoader\b|URI\b|MalformedURLException\b)|java/net/URL\.(open|getContent)|java/nio/channels/(\w*Socket|Datagram)"
-                   r"|io/netty/bootstrap/|javax/net/|net/minecraft/util/HttpUtil"
-                   r"|java/lang/Process|java/lang/Runtime\.(exec|load|loadLibrary|addShutdownHook|halt|exit)\b"
+                   r"|io/netty/bootstrap/|io/netty/channel/(socket|epoll|kqueue)/|net/minecraft/network/Connection\.connect|org/apache/http/|javax/net/|net/minecraft/util/HttpUtil"
+                   r"|java/lang/Process|net/minecraft/Util\$OS\.open|oshi/|java/lang/Runtime\.(exec|load|loadLibrary|addShutdownHook|halt|exit)\b"
                    r"|java/lang/System\.(loadLibrary|exit|getenv|getProperties|setProperty|setProperties)\b"
-                   r"|java/lang/StackWalker|java/lang/Thread\.get(AllStackTraces|StackTrace)\b|java/lang/Throwable\.getStackTrace\b|java/lang/management/ThreadInfo"
-                   r"|.*/proc/|org/lwjgl/glfw/GLFW\.glfwGet(Key|MouseButton)\b"
+                   r"|java/lang/StackWalker|java/lang/Thread\.get(AllStackTraces|StackTrace)\b|[\w/$]+\.getStackTrace\b|java/lang/management/ThreadInfo|java/lang/management/ThreadMXBean\.(dumpAllThreads|getThreadInfo)"
+                   r"|.*/proc\b|org/lwjgl/glfw/GLFW\.n?glfw(Get(Key|MouseButton)|Set(Key|Char|MouseButton)\w*Callback)\b"
                    r"|java/lang/(Boolean\.getBoolean|Integer\.getInteger|Long\.getLong)\b"
                    r"|(sun|jdk/internal)/misc/|java/lang/instrument/|javax/script/|java/io/ObjectInputStream|java/util/Base64"
                    r"|java/security/|javax/crypto/|java/awt/|[\w/$]+\.(defineClass|defineHiddenClass|privateLookupIn)\b|.*ObfuscationReflectionHelper"
@@ -61,7 +61,7 @@ NEVER = re.compile(r"java/net/(?!InetSocketAddress\b|URL\b|URLClassLoader\b|URI\
 ONLY = {
     "writes files": (re.compile(r"java/nio/file/Files\.(new(Output|Byte|BufferedWriter)|write|move|copy|delete|create)"
                                 r"|java/io/(FileOutputStream|FileWriter|PrintWriter|PrintStream|RandomAccessFile)\.|java/nio/channels/FileChannel\.(open|write)"
-                                r"|java/io/File\.(delete|renameTo|mkdir|createNewFile|createTempFile)|net/minecraft/nbt/NbtIo\.write|[\w/$]+NativeImage\.write"),
+                                r"|java/io/File\.(delete|renameTo|mkdir|createNewFile|createTempFile)|org/apache/commons/io/|com/google/common/io/Files\.(write|copy|move|touch|create|as\w*Sink)|net/minecraft/nbt/NbtIo\.write|[\w/$]+NativeImage\.write"),
                      {MOD + "client/map/LssTerrain", MOD + "client/replay/FarFile", MOD + "legacy/OldNamespace", LIBRARY + "destruction/run/Physics"}),
     "loads native code": (re.compile(r"java/lang/System\.load$"), {LIBRARY + "destruction/jolt/Solids"}),
     "asks Java for a property": (re.compile(r"java/lang/System\.getProperty$"), {LIBRARY + "destruction/run/Physics"}),

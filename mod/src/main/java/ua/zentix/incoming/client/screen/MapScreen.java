@@ -526,7 +526,8 @@ public class MapScreen extends Screen {
 
     /** The key ({@code 0}: left mouse button on the launch button) is down and the game is in front; asked only while the map is open. Scripted checks press here. */
     protected boolean down(int key) {
-        if (!Minecraft.getInstance().isWindowActive()) return false;
+        // under a loading screen of resources a release does not reach this screen
+        if (!Minecraft.getInstance().isWindowActive() || Minecraft.getInstance().getOverlay() != null) return false;
         long window = Minecraft.getInstance().getWindow().getWindow();
         return key == 0 ? launchPressed : InputConstants.isKeyDown(window, key);
     }

@@ -37,7 +37,9 @@ Files that may look unusual
 
 What the mod does outside the game's own data
   Network          It opens no connection: no telemetry, update check or download. Its packets go through the game's connection between the player and
-                   the server the player is on. A player's game tells that server what the player orders and where it aims, and
+                   the server the player is on. A player's game tells that server what the player orders and where it aims, a round's new target and the
+                   direction of the camera in a round's view, requests on the targeting map, how deaf a blast has left the player's character,
+                   which chunks must be sent again and how far it has received them, and
                    whether it has Voxy and a Sodium the hooks below fit, and with Voxy how much of its processor the game uses, in percent, so that the
                    server sends far terrain no faster than it is taken in.
                    One handler in the network pipeline, net/ChunkLine: on a server it counts the bytes each player's connection has sent, to pace
@@ -58,16 +60,19 @@ What the mod does outside the game's own data
   Files read       the same, the world's own files, and the Flashback recording the player has opened, wherever it lies
   System           From Java's management interface, to hold the mod's own work back when the game is short of time or memory: how much memory a garbage
                    collection left in use (nuclear/world/HeapWatch), the processor time of loading a chunk (work/ChunkLoadPace) and of the game's
-                   process (nuclear/world/RuinWorkers, client/ClientLodBatches), and how busy the computer is (RuinWorkers).
+                   process (nuclear/world/RuinWorkers, client/ClientLodBatches), and how busy the computer is (RuinWorkers). While somebody
+                   records the game (next paragraph), also the processor time and the memory the server's thread used in a tick (base/inside/TickTrace).
                    From Java itself: how much memory it has, the number of processor cores, and the names of the system and of its processor
                    (os.name, os.arch: destruction/run/Physics, to take the right one of the five physics libraries).
                    It reads no environment variables and no other Java property, and it has no hidden switches.
-  Java Flight Recorder   While somebody records the game with this tool of Java, as the game's own command /jfr does, the turning points of strikes and
-                   the length of server ticks go into that recording (base/api/Trace, base/inside/TickTrace). The mod starts no recording and keeps none.
+  Java Flight Recorder   While somebody records the game with this tool of Java, as the game's own command /jfr does, what the mod does goes into
+                   that recording too: strikes, blasts, falls and fires, its sounds and their volumes, the state of the smoke, its work and the length of
+                   server ticks, how fast a player's connection takes chunks (base/api/Trace, base/inside/TickTrace). The mod starts no recording and keeps none.
   Keyboard         The game's key settings and input events. One screen, client/screen/MapScreen, asks through the game's own InputConstants whether
                    Enter or the keypad's Enter is down, only while the targeting map is open: holding one of them confirms a nuclear strike.
   Graphics card    A few numbers are read back from the card: how far the place in the binoculars' sight is, how bright the land is under a nuclear
-                   flash, the colour of a shader pack's air, sums of the smoke. No picture of the screen is kept, written or sent.
+                   flash, the colour of a shader pack's air, sums of the smoke. To draw no more than the
+                   card can, the mod also asks for its name, its free memory and the time its own work took there. No picture of the screen is kept, written or sent.
   Threads          Daemon threads for smoke, falling pieces, fires, ruins, the map, far terrain and a replay's times; besides, the game's own background
                    threads and Java's common pool.
 
@@ -110,7 +115,7 @@ Reflection
                    with the game, loaded ahead of the first strike (client/StrikeWarm, nuclear/world/FlashRehearsal)
 
 For the repository's own tests
-  Methods named ...ForTest, and the fields of the three classes named Checks, are handles for the tests and measurements of the repository, which are not
+  Methods named ...ForTest, the fields of the three classes named Checks and a few others, told as such in their comments, are handles for the tests and measurements of the repository, which are not
   in this file. No setting, command, packet, key or Java argument reaches them: in the game they stay as they are written.
 
 tools/release_checks.py in the source checks a built jar against this text before a release.

@@ -138,7 +138,8 @@ class OpenContentsTests(unittest.TestCase):
     def test_what_the_text_denies_is_found(self):
         for method in (("java/net/Socket", "connect"), ("java/net/URLEncoder", "encode"), ("java/net/URL", "openStream"), ("java/net/HttpURLConnection", "connect"),
                        ("java/lang/ProcessBuilder", "start"), ("java/lang/Runtime", "addShutdownHook"), ("java/lang/System", "getenv"),
-                       ("java/lang/StackWalker", "walk"), ("java/lang/Thread", "getStackTrace"), ("java/lang/Boolean", "getBoolean"),
+                       ("java/lang/StackWalker", "walk"), ("java/lang/Thread", "getStackTrace"), ("java/lang/Exception", "getStackTrace"), ("net/minecraft/Util$OS", "openUri"),
+                       ("net/minecraft/network/Connection", "connectToServer"), ("oshi/SystemInfo", "getHardware"), ("java/lang/Boolean", "getBoolean"),
                        ("java/lang/Integer", "getInteger"), ("org/lwjgl/glfw/GLFW", "glfwGetKey"), ("java/lang/invoke/MethodHandles$Lookup", "defineClass")):
             with self.subTest(method=method), self.assertRaisesRegex(ValueError, "says the mod does not do it"):
                 self.check({"ua/zentix/A.class": self.compiled(methods=[method])})

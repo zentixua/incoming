@@ -698,6 +698,7 @@ public final class ClientNuclear {
      */
     public static void warm() {
         long from = System.nanoTime();
+        EyeShieldTakes.of(false);
         for (int i = 0; i < 2 || i < WARM && System.nanoTime() - from < WARM_NANOS; i++) {
             boolean surface = i % 2 == 0;
             // each round another one: a detonation's own tables are kept
