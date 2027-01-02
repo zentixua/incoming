@@ -61,7 +61,10 @@ public final class Blown {
     private Plain plain;
     private Lie lie;
     private Tap tap;
-    private boolean over;
+    private boolean over, rests;
+    private double noise;
+    /** A house full of air swings there and back in some .2 to .4 s, and is calm for a moment twice in that: it has to have been calm for longer (est.). */
+    private static final double REST = .2;
 
     /** What a land among others has from without ({@link Together}): the air they share, what the charge's gas does in the open at a place, what stands over a column, and who wants to know what presses. */
     interface With {
@@ -137,6 +140,7 @@ public final class Blown {
         double far = Math.sqrt(sq(c[0], lo[0], hi[0]) + sq(c[2], lo[1], hi[2]) + sq(c[1], 0, hi[1])), cube = Math.cbrt(kg);
         double[] room = dry || with != null ? null : room(floor);
         boolean roof = !dry && far <= NEAR * cube && (room == null || room[1] > .5 || !holds(Math.min(1e4, SURE / room[0])));
+        house = new int[][]{{lo[0], base(), lo[1]}, {hi[0] + 1, hi[1] + 1, hi[2] + 1}};
         int edge = 3 + (int) Math.ceil(EDGE * cube);
         int[] box = {Math.min(lo[0], c[0] - 1) - edge, lie.floor(Math.min(lo[0], c[0] - 1) - edge, Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge, Math.max(hi[2], c[2] + 1) + edge, edge), Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge + 1, Math.max(hi[1], c[1] + 1) + edge + 1, Math.max(hi[2], c[2] + 1) + edge + 1};
         this.box = box;
@@ -145,6 +149,8 @@ public final class Blown {
         plain = roof ? new Plain() : null;
         if (air != null) {
             air.fine = fine;
+            if (with == null) air.sleeps();
+            hand = with == null ? Math.max(BURNS, HAND * longest(house) / Air.SOUND) : Double.MAX_VALUE;
             if (RIM) air.from(c[0] + .5, c[1] + .5, c[2] + .5);
             air.give(air.at(c[0], c[1], c[2]), kg * HEAT, kg);
             given = kg * HEAT;
@@ -214,29 +220,38 @@ public final class Blown {
             if (gone > 0) lists();
             if (air != null) {
                 if (now < burns) given += air.burn(kg * AFTER * Math.min(h, burns - now) / burns);
-                air.carries = now < burns; air.tau = SWING * step(now, 1); air.on(h);
+                air.carries = now < burns; air.tau = SWING * Math.clamp(now * SHARE, FIRST, RINGS);
+                if (now >= hand / fine) air.settles(house[0], house[1]);
+                if (!rests) air.on(h);
             }
             now += h;
             step++;
+            if (most >= CALM || now <= last || now <= burns) noise = now;
+            // what is calm stays so: what is still in the air flies on and falls, and the air is no more asked
+            rests = with == null && now - noise > REST;
             calm = now > last && now > burns && most < CALM && flights.isEmpty();
             over = now >= 4 || calm && with == null;
         }
         if (over && end == 0) ends();
         return over;
     }
+    /** The front's push by the share of its time gone by: falling to nothing at 1, and what sucks after it, to 12 of them. By 256 places for each: the exponential itself is not the same on every machine, and was asked some half a million times. */
+    private static final double[] PUSH = new double[12 * 256 + 2];
+    static { for (int k = 0; k < PUSH.length; k++) { double u = k / 256.; PUSH[k] = (1 - u) * StrictMath.exp(-u); } }
+    private static double pushed(double u) { double v = u * 256; int k = (int) v; v -= k; return PUSH[k] * (1 - v) + PUSH[k + 1] * v; }
     /** What presses on each face that looks into air, Pa. @return the most of it. */
     private double presses(double h) {
         double mid = now + h / 2, most = 0;
-        if (air == null) Arrays.fill(press, 0, looks, 0); else air.over(looks, place, press);
-        if (air != null) plain.takes(looks, list, press);
+        if (air == null || rests) Arrays.fill(press, 0, looks, 0); else air.over(looks, place, press);
+        if (air != null && !rests) plain.takes(looks, list, press);
         wholes(looks, press);
         double[] gas = tap == null ? null : Arrays.copyOf(press, looks);
         if (mid < passed) for (int q = 0; q < looks; q++) {
             if (!(mid >= from[q] && mid < to[q])) continue;
             int o = list[q];
             double g = press[q], u = (mid - comes[o]) / lasts[o];
-            if (u < 1) { press[q] = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (press[q] - g) * h; }
-            else press[q] = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
+            if (u < 1) { press[q] = Math.max(g, peak[o] * pushed(u)); owed[o] += (press[q] - g) * h; }
+            else press[q] = Math.max(LOW, g + owed[o] * Math.E * pushed(u) / lasts[o]);
         }
         for (int q = 0; q < looks; q++) most = Math.max(most, Math.abs(press[q]));
         if (with != null) for (int q = 0; q < looks; q++) with.presses(list[q], press[q] * h);
@@ -350,10 +365,12 @@ public final class Blown {
     }
 
     /** A share of the time gone by since the charge went off: what presses changes the slower the later it is. */
-    static double step(double now, double fine) { return fine * Math.clamp(now * SHARE, FIRST, LAST); }
+    static double step(double now, double fine) { return fine * Math.max(now * SHARE, FIRST); }
     static final boolean WHOLE = Boolean.getBoolean("whole");
+    /** The longest the damping of a swing is reckoned by, s: a number of the law and not of the step. */
+    private static final double RINGS = 2e-3;
     static double SWING = Double.parseDouble(System.getProperty("swing", ".05"));
-    static double SHARE = Double.parseDouble(System.getProperty("share", ".01")), FIRST = Double.parseDouble(System.getProperty("first", "1e-4")), LAST = Double.parseDouble(System.getProperty("last", "2e-3"));
+    static double SHARE = Double.parseDouble(System.getProperty("share", ".01")), FIRST = Double.parseDouble(System.getProperty("first", "1e-4"));
 
     /** The gas of a charge on bare ground, on the grid and in the steps of the building's: worked once for a weight and a height and kept, an eighth of it, for the rest is the same turned. */
     static class Bare {
@@ -385,6 +402,7 @@ public final class Blown {
             int from = full ? -wide : -3;
             r = new Air((a, b, c) -> b < 0, from, -1, from, wide + 1, high + 1, wide + 1);
             if (!full) r.mirrored();
+            r.sleeps();
             r.fine = fine; this.fine = fine; this.kg = kg;
             if (RIM) r.from(.5, y + .5, .5);
             r.give(r.at(0, y, 0), kg * HEAT, kg);
@@ -404,7 +422,7 @@ public final class Blown {
                 worked = w = new Steps(w.at, w.whens, w.n + 1);
                 double h = step(now, fine);
                 if (now < BURNS) r.burn(kg * AFTER * Math.min(h, BURNS - now) / BURNS);
-                r.carries = now < BURNS; r.tau = SWING * step(now, 1); r.on(h);
+                r.carries = now < BURNS; r.tau = SWING * Math.clamp(now * SHARE, FIRST, RINGS); r.on(h);
                 now += h;
             }
             return step < w.n;
@@ -609,9 +627,33 @@ public final class Blown {
 
     /** What burns on after the burst takes as long as its gas needs to find air: a wave four and a half times across some 8 m (after Oswald 2018; est.). Measured along lines through the charge, one log before the door changed it. */
     static final double BURNS = .08;
+    /**
+     * The air is worked by large cells ({@link Rooms}) from when a wave could have run so many times over the free way in the building, from wall to wall: by then it has been thrown back from everything there is and what is left swings as large
+     * cells can. In a hall that takes as much longer as the hall is long; a wave along it is sharp as long as it is loud. By T2's measure the ruin is then .2 % of the charge from the metre grid's, where half the step moves it 1.5. It goes finer with
+     * the step.
+     */
+    static double HAND = Double.parseDouble(System.getProperty("hand", "3.5"));
+    private double hand;
+    /** The building's lowest corner, and past its highest. */
+    private final int[][] house;
+    /** How far the air of the building goes free from wall to wall, along x, up or along z, whichever is the longest: for each block of it the run it lies in, and of these the mean, so a line through a door is no hall. */
+    private double longest(int[][] house) {
+        double most = 1;
+        for (int k = 0; k < 3; k++) {
+            int p = (k + 1) % 3, q = (k + 2) % 3;
+            double runs = 0, blocks = 0;
+            int[] c = new int[3];
+            for (c[p] = house[0][p]; c[p] < house[1][p]; c[p]++) for (c[q] = house[0][q]; c[q] < house[1][q]; c[q]++) {
+                int from = Integer.MIN_VALUE;
+                for (c[k] = house[0][k] - (k == 1 ? 1 : 0); c[k] < house[1][k]; c[k]++) if (solid(c[0], c[1], c[2])) { double run = from > Integer.MIN_VALUE ? c[k] - from - 1 : 0; runs += run * run; blocks += run; from = c[k]; }
+            }
+            if (blocks > 0) most = Math.max(most, runs / blocks);
+        }
+        return most;
+    }
     /** In units of a charge's own size, m / kg^(1/3): past this from all that is asked the gas is not worked. At 4 a fence post that came nearer than the house turned it on for the house too. */
     static final boolean RIM = !Boolean.getBoolean("still");
-    static double EDGE = Double.parseDouble(System.getProperty("edge", "1"));
+    static double EDGE = Double.parseDouble(System.getProperty("edge", "0"));
     /** How large a ball of bare ground is worked, in the same units; past it its gas goes on as a ball does ({@link Bare#within}). At 3, 4 and 5 the same ruins, at 2 no longer (Balls); its price goes with the cube. */
     static double REACH = Double.parseDouble(System.getProperty("reach", "3"));
     /** So many times what the front brings a house holds in every wall when its gas is left out. In 855 runs the gas changed the answer of none that held more than 2.3 times (Sure); a house with panes seldom holds that much, and there it is worked. */
@@ -697,14 +739,21 @@ public final class Blown {
         int left = 0;
         for (int i = 0; i < s.n; i++) if (!s.here[i] && !broken[i]) { when[i] = Double.NaN; left++; }
         double[] at = left == 0 ? new double[0] : java.util.stream.IntStream.range(0, s.n).filter(i -> broken[i]).mapToDouble(i -> this.when[i]).sorted().distinct().toArray();
-        // the first of the moments at which it does not hold is its own, so the later ones are not asked once all have theirs
-        for (int k = 0, m = Math.min(16, at.length); k < m && left > 0; k++) {
+        int m = Math.min(16, at.length);
+        // between a moment at which it holds and a later one at which it does not, the one in the middle is asked, and only as long as something fell between the two
+        int[] holds = new int[s.n], gone = new int[s.n];
+        Arrays.fill(holds, -1); Arrays.fill(gone, m);
+        for (int step = Integer.highestOneBit(Math.max(1, m)); step > 0 && left > 0; step >>= 1) for (int k = step - 1; k < m; k += 2 * step) {
+            boolean asked = false;
+            for (int i = 0; i < s.n && !asked; i++) asked = Double.isNaN(when[i]) && holds[i] < k && k < gone[i];
+            if (!asked) continue;
             double now = at[(int) ((long) k * (at.length - 1) / Math.max(1, m - 1))];
             Stand then = new Stand(s);
             for (int i = 0; i < s.n; i++) if (broken[i] && this.when[i] <= now) then.lose(s.x[i], s.y[i], s.z[i]);
             then.settle();
-            for (int i = 0; i < s.n; i++) if (Double.isNaN(when[i]) && !then.here[i]) { when[i] = now; left--; }
+            for (int i = 0; i < s.n; i++) if (Double.isNaN(when[i])) { if (then.here[i]) holds[i] = Math.max(holds[i], k); else gone[i] = Math.min(gone[i], k); }
         }
+        for (int i = 0; i < s.n; i++) if (Double.isNaN(when[i]) && gone[i] < m) when[i] = at[(int) ((long) gone[i] * (at.length - 1) / Math.max(1, m - 1))];
         for (int i = 0; i < s.n; i++) if (Double.isNaN(when[i])) when[i] = lastWent;
         return when;
     }
