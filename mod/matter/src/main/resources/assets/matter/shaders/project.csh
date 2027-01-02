@@ -1,6 +1,7 @@
 #include common
 #include cells
 #include body
+#include pent
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(binding = 1) uniform sampler3D A;
 layout(binding = 2) uniform sampler3D P;
@@ -11,7 +12,7 @@ void main() {
 #ifdef SOLID
     vec4 w = whole(bi, tex(bi, c), a); g *= airy(bi, a, w); a = w;
 #endif
-    u.xyz -= g;
+    u.xyz -= g; if (pent(u.w)) u.w *= -max(1. - p / PRESSED, 0.);
 #ifdef SOLID
     if (bodied(bi)) u.xyz = clamp(u.xyz, -LIMIT, LIMIT);
 #endif
