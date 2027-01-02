@@ -51,6 +51,9 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   tickets, entities, ticks, saved data and the size of every queue of ours after each round (`table`); in the background, needs about 11 GB of memory and no card.
   Its server's log also says what each autosave spent its time on (`AUTOSAVE`).
 - `portal.py`: how long a player through a portal into new ground stops the server, alone and during a raid. Run on changes to what loads chunks. 5 GB, no card.
+- `exam.py run [part|scene]`: are the consequences of bursts, falls, fires, craft and strikes in their bands and no worse than today? The short set at every merge, `--full` at night, `cut` with the server going down in the middle, `hour` two players
+  and everything going on. Scenes: devtest `exam/Scenes` (new ones at the end), bands with their reasons: `mod/src/devtest/resources/exam/bands.json`. Who builds sets no band, and a band is not mended after a run: a foolish one goes to `_out` with
+  its reason. Do not compile the same tree while it runs (the game reads `build/classes`): run it in a worktree of its own. Random places and wall time: judge a difference by `--repeat 3`.
 - `server_bench.py run [scene]`: what each system costs a dedicated server in a raid, a fall, a fire, a nuclear burst, and after them, and under swarms of 1 to 2550 drones (`swarm`, `swarm-hills`): ms a tick, cores, memory, bytes to a player; `--crowd 40`: bots of a team in one place; `table <before> <after>` sets two
   builds side by side, `cost <file.jfr>` tells the same of any server's recording, a real game's too (`ServerCost.java` reads it). A small part of a tick rests on few samples: their number is told. Run alone on the machine; no card, 5 GB.
 - `line.py`: what the server sends each player around a nuclear burst in a dense city or a raid on it, near, far and on slow lines (kernel-shaped): bytes, packets, the queue, how long a

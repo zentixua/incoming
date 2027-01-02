@@ -106,14 +106,21 @@ def play(args, way, label):
     shutil.rmtree(where, ignore_errors=True)
     ids = chosen(args)
     # long ones apart, or one server would have them all
-    parts = [ids[i::args.jobs] for i in range(args.jobs)] if args.jobs > 1 else [ids]
-    jobs = []
-    for i, p in enumerate(x for x in parts if x):
+    # and a nuke after all others, in a world of its own: its ruins reach kilometres
+    last = [s["id"] for s in scenes() if s["id"] in ids and "nuke" in s["parts"].split()]
+    ids = [i for i in ids if i not in last]
+    parts = [ids[i::args.jobs] for i in range(args.jobs)]
+    began, jobs, all_jobs = time.time(), [], []
+    for i, p in enumerate([x for x in parts if x] + [[x] for x in last]):
+        if p[0] in last and jobs:
+            wait(jobs, args.limit * 60)
+            jobs = []
         d = where / f"job{i}"
         d.mkdir(parents=True)
         jobs.append((server(d, "|".join(p), way, args.repeat), d))
-    began = time.time()
+        all_jobs.append(jobs[-1])
     wait(jobs, args.limit * 60)
+    jobs, ids = all_jobs, ids + last
     for _, d in jobs:
         if (d / "scenes.json").exists():
             shutil.copy(d / "scenes.json", HOME)
@@ -370,6 +377,7 @@ def table(label, against=None):
     run = json.loads((RUN / label / "run.json").read_text())
     want = bands()
     each, order = want.pop("every", {}), want.pop("order", [])
+    alike = want.pop("alike", [])
     today = json.loads((HOME / "today.json").read_text())["scenes"] if (HOME / "today.json").exists() else {}
     if against:
         today = {k: {m: [min(v), statistics.median(v), max(v)] for m, v in s.items() if m != "rows"} for k, s in gather(against)[0].items()}
@@ -420,6 +428,13 @@ def table(label, against=None):
         zone = next((m for m in s if m.startswith("zone ")), None)
         lost = f"{mid('lost'):g}" + (f" ({mid(zone):g} % of {zone[5:]})" if zone else "")
         print(f"| {scene} | {lost} | {mid('hangs'):g} | {mid('first'):g}, {mid('half'):g}, {mid('most of it'):g}, {mid('still at'):g} | " + (f"{mid('longest tick'):g}, {mid('tick 95'):g} | {mid('work ms'):g}" if timed else "- | -") + f" | {'; '.join(bad)} | {'; '.join(more)} |")
+    for a, b, m, within, why in alike:
+        ma, mb = (m.split("|") * 2)[:2]
+        if a in told and b in told and ma in told[a] and mb in told[b]:
+            x, y = statistics.median(told[a][ma]), statistics.median(told[b][mb])
+            if abs(x - y) > within:
+                out += 1
+                print(f"\nNOT ALIKE: {m} of {a} is {x:g}, of {b} {y:g}, within {within} was asked: {why}")
     for less, more_, m, why in order:
         if less in told and more_ in told and m in told[less] and m in told[more_]:
             a, b = (statistics.median(told[x][m]) for x in (less, more_))

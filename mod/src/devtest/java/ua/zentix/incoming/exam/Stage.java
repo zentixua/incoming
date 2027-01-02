@@ -46,6 +46,10 @@ final class Stage {
     /** What has to be over before the scene is. */
     final List<Runnable> after = new ArrayList<>();
 
+    /** Chunks the exam keeps in memory for the scene. */
+    final Set<Long> held = new HashSet<>();
+    private int gone;
+
     Stage(ServerLevel l, BlockPos o, Way way) {
         this.l = l;
         this.o = o;
@@ -127,6 +131,21 @@ final class Stage {
     void fill(BlockPos at, Item item, int count) {
         if (!(l.getBlockEntity(at) instanceof Container c)) throw new IllegalStateException("no container at " + at);
         for (int slot = 0; count > 0; slot++, count -= 64) c.setItem(slot, new ItemStack(item, Math.min(64, count)));
+    }
+
+    /** Lets go of all ground but that from {@code x0} to {@code x1} (and two chunks round it, as the game has it), and of everybody who keeps it. */
+    void away(int x0, int x1) {
+        for (var p : l.players()) p.teleportTo(o.getX() - 600, 140, o.getZ());
+        for (long c : held) if (net.minecraft.world.level.ChunkPos.getX(c) < o.getX() + x0 >> 4 || net.minecraft.world.level.ChunkPos.getX(c) > o.getX() + x1 >> 4) l.setChunkForced(net.minecraft.world.level.ChunkPos.getX(c), net.minecraft.world.level.ChunkPos.getZ(c), false);
+    }
+
+    void back() {
+        // what was let go was written and read again, or it proves nothing
+        asked.put("was away", () -> gone);
+        for (long c : held) {
+            if (l.getChunkSource().getChunkNow(net.minecraft.world.level.ChunkPos.getX(c), net.minecraft.world.level.ChunkPos.getZ(c)) == null) gone++;
+            l.setChunkForced(net.minecraft.world.level.ChunkPos.getX(c), net.minecraft.world.level.ChunkPos.getZ(c), true);
+        }
     }
 
     /** So many of it there are: in containers of the place, on the ground, in the air. */

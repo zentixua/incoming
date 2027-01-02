@@ -258,6 +258,37 @@ final class Scenes {
         for (String quick : List.of("t8a", "t9a", "t10a", "r1", "r14a")) for (int i = 0; i < ALL.size(); i++) if (ALL.get(i).id().equals(quick)) ALL.set(i, ALL.get(i).often());
 
         // new ones from here on
+        // the far side is out of memory when it happens, and comes back later: as if it had been there (the second is the same with all of it there)
+        for (boolean there : new boolean[]{false, true}) {
+            as(add(there ? "edge-there" : "edge-away", "world burst solid", 88, 44, 8, s -> {
+                s.zone("flats", Plans.build(s, "t10a", 40, 0, -5));
+                s.zone("near end", 40, 0, -5, 51, 27, 5);
+            }, s -> {
+                if (!there) s.away(-88, 8);
+                s.later.put(300, () -> s.way.charge(s.l, Vec3.atCenterOf(s.at(36, 0, 0)), 200));
+                s.later.put(420, () -> s.back());
+                s.later.put(560, () -> {});
+            }).lasts(560, 2400));
+        }
+        as(add("machine", "world burst", 24, 20, 8, s -> {
+            // two observers that look at each other: a clock that stops for good if anything of it is touched
+            s.set(s.at(9, 0, 0), Blocks.OBSERVER.defaultBlockState().setValue(net.minecraft.world.level.block.ObserverBlock.FACING, net.minecraft.core.Direction.EAST));
+            s.set(s.at(10, 0, 0), Blocks.OBSERVER.defaultBlockState().setValue(net.minecraft.world.level.block.ObserverBlock.FACING, net.minecraft.core.Direction.WEST));
+            s.box(7, 0, -2, 7, 3, 2, Blocks.OBSIDIAN);
+            int[] beats = {0};
+            s.asked.put("beats", () -> beats[0]);
+            for (int t = 60; t < 120; t++) s.later.put(t, () -> beats[0] += s.l.getBlockState(s.at(9, 0, 0)).is(Blocks.OBSERVER) && s.l.getBlockState(s.at(9, 0, 0)).getValue(net.minecraft.world.level.block.ObserverBlock.POWERED) ? 1 : 0);
+        }, s -> {
+            s.l.setBlockAndUpdate(s.at(9, 0, 0), s.l.getBlockState(s.at(9, 0, 0)).setValue(net.minecraft.world.level.block.ObserverBlock.POWERED, true));
+            s.l.scheduleTick(s.at(9, 0, 0), Blocks.OBSERVER, 2);
+            s.tnt(-.5, 0, .5);
+        }).lasts(130, 200));
+        as(add("end-island", "solid burst end", 32, 40, 12, s -> {
+            for (int x = -14; x <= 14; x++) for (int z = -14; z <= 14; z++) for (int y = -6; y < 0; y++) if (Math.hypot(x, z) < 20 + y) s.set(x, y, z, Blocks.END_STONE);
+            s.zone("the island", -14, -6, -14, 14, -1, 14);
+            house(s, "t2a");
+        }, s -> s.tnt(-2.5, 0, .5)));
+        as(add("nuke-1kt", "weapon city nuke", 96, 48, 20, Scenes::town, s -> ua.zentix.incoming.nuclear.NuclearWarhead.detonate(s.l, Vec3.atBottomCenterOf(s.at(-230, 0, 0)), 1, false, null, 1f)).lasts(200, 3600));
     }
 
     private static void need(String mod) {

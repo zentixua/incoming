@@ -57,6 +57,9 @@ public final class Exam {
     private static final boolean RESUME = Boolean.getBoolean("incoming.exam.resume");
     private static final int APART = 1024, REST = 30, QUIET = 40;
 
+    /** Time the game spent in this tick on writing away chunks that were let go, ns. */
+    public static long spare;
+
     private enum Now { WAIT, LOAD, REST, WATCH }
 
     private List<Scene> scenes;
@@ -80,10 +83,13 @@ public final class Exam {
 
     public Exam() {
         if (CHOSEN.isEmpty()) return;
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ServerTickEvent.Pre e) -> from = System.nanoTime());
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ServerTickEvent.Pre e) -> {
+            from = System.nanoTime();
+            spare = 0;
+        });
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerTickEvent.Post e) -> {
-            double took = (System.nanoTime() - from) / 1e6;
-            long t0 = System.nanoTime(), own = threadTime();
+            double took = (System.nanoTime() - from - spare) / 1e6;
+            long own = threadTime() - spare;
             try {
                 after(e.getServer(), took);
             } catch (RuntimeException | IOException x) {
@@ -174,7 +180,7 @@ public final class Exam {
             }
         }
         scene = played().get(next++);
-        ServerLevel l = server.overworld();
+        ServerLevel l = scene.parts().endsWith("end") ? server.getLevel(net.minecraft.world.level.Level.END) : server.overworld();
         // a place of its own, the same in every run
         int n = Scenes.number(scene);
         BlockPos o = new BlockPos(8 + APART * (n % 40), l.getMinBuildHeight() + 125, 8 + APART * (n / 40 + 8 * (pass + 1)));
@@ -182,14 +188,17 @@ public final class Exam {
         failed = null;
         acted = false;
         force(true);
-        for (Player p : l.players()) p.teleportTo(o.getX() - scene.half() - 8, o.getY() + 20, o.getZ());
+        for (var p : server.getPlayerList().getPlayers()) p.teleportTo(l, o.getX() - scene.half() - 8, o.getY() + 20, o.getZ(), 0, 0);
         now = Now.LOAD;
         tick = 0;
     }
 
     private void force(boolean on) {
         int r = scene.half() + 40;
-        for (int x = stage.o.getX() - r >> 4; x <= stage.o.getX() + r >> 4; x++) for (int z = stage.o.getZ() - r >> 4; z <= stage.o.getZ() + r >> 4; z++) stage.l.setChunkForced(x, z, on);
+        for (int x = stage.o.getX() - r >> 4; x <= stage.o.getX() + r >> 4; x++) for (int z = stage.o.getZ() - r >> 4; z <= stage.o.getZ() + r >> 4; z++) {
+            stage.l.setChunkForced(x, z, on);
+            stage.held.add(net.minecraft.world.level.ChunkPos.asLong(x, z));
+        }
     }
 
     private boolean loaded() {

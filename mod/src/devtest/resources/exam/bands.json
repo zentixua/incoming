@@ -309,6 +309,33 @@
 "tnt-wood-burning": {
   "zone house": [50, 100, "19 kg in a house of boards, alight or not", "R"]
 },
+"edge-away": {
+  "zone near end": [2, 80, "200 kg four metres from a brick front, whether that front was in memory or not (exam, S12)", "R"],
+  "was away": [20, 100000, "its ground was let go indeed", "R"],
+  "first": [300, 900, "when its ground is back at the latest", "R"]
+},
+"edge-there": {
+  "zone near end": [2, 80, "200 kg four metres from a brick front", "R"]
+},
+"machine": {
+  "beats": [15, 45, "a clock ten blocks off, behind obsidian, goes on (exam, S5)", "R"],
+  "first": [10, 20, "the fuse is ten ticks", "G"]
+},
+"end-island": {
+  "zone house": [20, 100, "as on the ground (tnt-brick-in)", "R"],
+  "zone the island": [0, 8, "a bite; it hangs on nothing and stays (exam, S20)", "R"],
+  "first": [10, 20, "the fuse is ten ticks", "G"]
+},
+"nuke-1kt": {
+  "zone the town": [50, 100, "1 kt on the ground 165 to 295 m away: some 300 to 80 kPa, and houses go at 35", "R"],
+  "first": [4, 40, "nothing breaks before the wave is there, and the near houses go with it", "R"],
+  "longest tick": [0, 173, "no dearer than 5000 TNT", "G"]
+},
+"alike": [
+  ["edge-away", "edge-there", "zone flats", 10, "what was out of memory gets what it would have got (exam, S12)"],
+  ["tnt-brick-in", "end-island", "zone house", 25, "the same house, the same charge, another world"],
+  ["t2b", "tnt-brick-in", "zone all|zone house", 25, "19 kg are 19 kg, whoever lights them"]
+],
 "order": [
   ["creeper-wood-in", "tnt-wood-in", "zone house", "8 kg takes no more than 19"],
   ["creeper-wood-at", "tnt-wood-at", "zone house", "8 kg takes no more than 19"],
