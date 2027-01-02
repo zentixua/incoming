@@ -218,9 +218,10 @@ def far_picture(d, take, marks):
     wave = {c: due / 20 for c, (_, due) in ruins.items()}
     houses = {c: top for c, (top, _) in read(f"houses-{n}.txt").items() if top >= 73 and c in wave}
     print(f"\n{len(houses)} houses in the city")
-    print("| player | fallen in the far picture after 15 s | 30 s | 60 s | at the end | stood up again | after the wave, s: 50 % / 95 % | sent ahead of the wave | at the end: houses known | of them whole, though ruins for the server |")
-    print("|" + "---|" * 10)
-    for name, (where, mbit, trip) in zip(marks["names"], marks["who"]):
+    print("| player | fallen in the far picture after 15 s | 30 s | 60 s | at the end | stood up again | after the wave, s: 50 % / 95 % | sent ahead of the wave | at the end: houses known | of them whole, though ruins for the server | whole, though fallen for the first player: 30 s after coming in | 90 s | at the end |")
+    print("|" + "---|" * 13)
+    first = tops_over_time(d, marks, 0)
+    for i, (name, (where, mbit, trip)) in enumerate(zip(marks["names"], marks["who"])):
         fell, again, ahead, last = {}, 0, 0, {}
         for row in open(d / f"picture-{name}.txt"):
             t, x, z, top, *_ = row.split()
@@ -242,7 +243,24 @@ def far_picture(d, take, marks):
         by = lambda s: sum(at <= s for at in fell.values())  # noqa: E731
         late = sorted(at - wave[c] for c, at in fell.items())
         of = lambda q: f"{late[int(len(late) * q)]:.1f}" if late else "-"  # noqa: E731
-        print(f"| {where} {line_of(mbit, trip)} | {by(15)} | {by(30)} | {by(60)} | {len(fell)} | {again} | {of(.5)} / {of(.95)} | {ahead} | {len(last)} | {sum(houses[c] - t < 3 <= houses[c] - ruins[c][0] for c, t in last.items())} |")
+        print(f"| {where} {line_of(mbit, trip)} | {by(15)} | {by(30)} | {by(60)} | {len(fell)} | {again} | {of(.5)} / {of(.95)} | {ahead} | {len(last)} | {sum(houses[c] - t < 3 <= houses[c] - ruins[c][0] for c, t in last.items())} | {apart(houses, first, tops_over_time(d, marks, i), marks)} |")
+
+
+def tops_over_time(d, marks, i):
+    """How high the chunks stood in a player's far picture, change by change."""
+    rows = (r.split() for r in open(d / f"picture-{marks['names'][i]}.txt"))
+    return sorted((int(t), (int(x), int(z)), int(top)) for t, x, z, top, *_ in rows if top != "ahead")
+
+
+def apart(houses, first, own, marks):
+    """Of the houses both know and the first player has seen fall, those that stand in this one's far picture."""
+    came = next((t for t, *_ in own if t > marks["burst"]), marks["end"])
+    cells = []
+    for at in (came + 30_000, came + 90_000, marks["end"]):
+        a, b = ({c: top for t, c, top in rows if t <= min(at, marks["end"])} for rows in (first, own))
+        fallen = [c for c in houses if c in a and c in b and houses[c] - a[c] >= 3]
+        cells.append(f"{sum(houses[c] - b[c] < 3 for c in fallen)} of {len(fallen)}")
+    return " | ".join(cells)
 
 
 def burnt_land(d, take, marks):
