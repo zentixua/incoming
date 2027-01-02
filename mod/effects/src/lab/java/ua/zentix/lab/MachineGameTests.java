@@ -57,6 +57,9 @@ public final class MachineGameTests {
     private static boolean paced;
     /** When the longest of them was over: for a profiler's recording beside it. */
     private static long longest;
+    /** Of that one, what its thread had a core for. */
+    private static long worked, cpu;
+    private static final java.lang.management.ThreadMXBean CPU = java.lang.management.ManagementFactory.getThreadMXBean();
     private static final List<Long> TICKS = new ArrayList<>();
 
     static {
@@ -64,10 +67,14 @@ public final class MachineGameTests {
             // as far from tick to tick as a server has them, or the law's time falls on all of them
             if (paced) java.util.concurrent.locks.LockSupport.parkNanos(30_000_000);
             began = System.nanoTime();
+            cpu = CPU.getCurrentThreadCpuTime();
         });
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
             TICKS.add(System.nanoTime() - began);
-            if (paced && TICKS.getLast() == TICKS.stream().mapToLong(t -> t).max().orElse(0)) longest = System.currentTimeMillis();
+            if (paced && TICKS.getLast() == TICKS.stream().mapToLong(t -> t).max().orElse(0)) {
+                longest = System.currentTimeMillis();
+                worked = CPU.getCurrentThreadCpuTime() - cpu;
+            }
         });
     }
 
@@ -793,14 +800,15 @@ public final class MachineGameTests {
         var run = test.startSequence().thenWaitUntil(() -> test.assertTrue(all.stream().allMatch(Rig::ready), "the places are loading")).thenIdle(5).thenExecute(() -> all.forEach(Rig::build)).thenExecuteFor(25, () -> {
             tick[0]++;
             all.forEach(r -> r.assemble(tick[0]));
-        }).thenIdle(20);
+            // -Dlab.wait: how long after the start of the server the first one goes off
+        }).thenIdle(20).thenExecute(() -> paced = true).thenIdle(Integer.getInteger("lab.wait", 1));
         for (Rig r : all) run = run.thenExecute(() -> {
             paced = true;
             TICKS.clear();
             r.burst();
         }).thenIdle(60).thenExecute(() -> {
             List<Long> t = TICKS.stream().map(v -> v / 1000).sorted().toList();
-            System.out.printf("LAB machine ticks %s: longest %.1f, %.1f, %.1f ms, middle %.1f; over at %d%n", r, t.getLast() / 1e3, t.get(t.size() - 2) / 1e3, t.get(t.size() - 3) / 1e3, t.get(t.size() / 2) / 1e3, longest);
+            System.out.printf("LAB machine ticks %s: longest %.1f, %.1f, %.1f ms, middle %.1f; the longest worked %.1f, over at %d%n", r, t.getLast() / 1e3, t.get(t.size() - 2) / 1e3, t.get(t.size() - 3) / 1e3, t.get(t.size() / 2) / 1e3, worked / 1e6, longest);
         });
         run.thenExecute(() -> paced = false).thenSucceed();
     }
