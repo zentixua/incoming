@@ -24,7 +24,7 @@ public sealed interface Line {
     /** Gives the same bytes each time; any thread. Two with the same bytes say the same. */
     interface Whole { byte[] bytes(); }
     /** A guard's answer. */
-    record Answer(long deed, long at, boolean keeps) implements Line {}
+    record Answer(long deed, long at, boolean lays, boolean keeps) implements Line {}
     /** The tick is over: all that comes from now on is of the next. */
     record Tick() implements Line {}
     /** Nothing was under way or unwritten, and the land was let go: it is the game's alone again, and comes anew when it is needed. */
@@ -56,7 +56,7 @@ public sealed interface Line {
             case Set(long at, int was, Held now, long saved) -> { o.writeByte(1); o.writeLong(at); o.writeInt(was); now.write(o); o.writeLong(saved); }
             case Present(long c, boolean is, long t) -> { o.writeByte(2); o.writeLong(c); o.writeBoolean(is); o.writeLong(t); }
             case Land(long c, long saved, Whole of, Ground b) -> { byte[] w = of == null ? null : of.bytes(); o.writeByte(3); o.writeLong(c); o.writeLong(saved); o.writeInt(w == null ? -1 : w.length); if (w != null) o.write(w); o.writeBoolean(b != null); if (b != null) Ground.write(o, b); }
-            case Answer(long d, long at, boolean k) -> { o.writeByte(4); o.writeLong(d); o.writeLong(at); o.writeBoolean(k); }
+            case Answer(long d, long at, boolean l, boolean k) -> { o.writeByte(4); o.writeLong(d); o.writeLong(at); o.writeBoolean(l); o.writeBoolean(k); }
             case Tick() -> o.writeByte(5);
             case LetGo() -> o.writeByte(8);
             case Found(long c, long t, long p) -> { o.writeByte(10); o.writeLong(c); o.writeLong(t); o.writeLong(p); }
@@ -73,7 +73,7 @@ public sealed interface Line {
             case 1 -> new Set(i.readLong(), i.readInt(), Held.read(i), i.readLong());
             case 2 -> new Present(i.readLong(), i.readBoolean(), i.readLong());
             case 3 -> { long c = i.readLong(), t = i.readLong(); int n = i.readInt(); byte[] w = n < 0 ? null : new byte[n]; if (n > 0) i.readFully(w); yield new Land(c, t, w == null ? null : () -> w, i.readBoolean() ? Ground.read(i) : null); }
-            case 4 -> new Answer(i.readLong(), i.readLong(), i.readBoolean());
+            case 4 -> new Answer(i.readLong(), i.readLong(), i.readBoolean(), i.readBoolean());
             case 5 -> new Tick();
             case 6 -> new Wrote(Write.Key.read(i), Write.How.values()[i.readByte()], Held.read(i));
             case 7 -> new Saving(i.readLong(), i.readLong(), i.readBoolean());

@@ -1,0 +1,35 @@
+14 kPa nine storeys of panels     1.2   1.2   1.2   2.4   2.4   2.4   2.4   2.4   2.4   2.4 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+14 kPa five storeys of brick      0.8   0.8   0.8   0.9   0.9   0.9   0.9   0.9   0.9   0.9 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+14 kPa wood                       0.5   2.8   5.7   6.4   8.8   9.3   9.6   9.8  10.1  10.1 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+14 kPa brick                      0.5   2.3   2.3   2.3   2.3   2.3   2.3   2.3   2.3   2.3 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+14 kPa masonry                    0.5   2.3   2.3   2.3   2.3   2.6   3.5   3.9   4.2   4.6 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+14 kPa cabin of boards            0.0   0.5   2.0   2.0   2.0   2.0   2.0   2.0   2.0   2.0 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+35 kPa nine storeys of panels     1.2   1.2   2.4   2.4   2.4   2.4   2.4   2.4   2.4   2.4 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+35 kPa five storeys of brick      0.8   0.8   0.9   1.7   1.6   2.4   2.4   6.7   7.9   8.5 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+35 kPa wood                       8.9   9.8  16.7  27.6  30.6  39.5 100.0 100.0 100.0 100.0 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+35 kPa brick                      2.3   2.3   3.0   4.2   4.2   4.4   5.4   5.6   5.9   5.9 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+35 kPa masonry                    2.3   2.3   7.7  10.8  11.4  15.6  17.8  19.6  21.0  23.7 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+35 kPa cabin of boards            2.0   2.9   5.4   5.4   5.4 100.0 100.0 100.0 100.0 100.0 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+70 kPa nine storeys of panels     1.2   2.4   2.4   2.4   2.4   2.4   2.4   2.9   5.0 100.0 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+70 kPa five storeys of brick      0.8   1.6   6.2   8.0   8.1   8.2  11.3  16.6  17.6 100.0 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+70 kPa wood                      17.1  27.8  45.3 100.0 100.0 100.0 100.0 100.0 100.0 100.0 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+70 kPa brick                      2.3   5.2   7.5  11.4  14.6  16.2  19.4  26.2  27.8  28.3 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+70 kPa masonry                    3.2  13.6  21.2  25.6  33.6  42.7  42.4  88.9  94.7  94.4 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.4 at most
+70 kPa cabin of boards            8.8  14.7 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 % at [0.01, 0.02, 0.04, 0.08, 0.15, 0.3, 0.6, 1.0, 2.0, 3.0] s; falls back by 0.0 at most
+TNT: blocks lost here, by Blown, the same in both
+  100 kg at  45 m (13.7 kPa, 20 ms) wood                   43   82   43
+  100 kg at  31 m (24.7 kPa, 16 ms) wood                   85   94   84
+  500 kg at  75 m (14.2 kPa, 34 ms) wood                   71  191   71
+  500 kg at  52 m (25.6 kPa, 27 ms) wood                   85  312   85
+  100 kg at  45 m (13.7 kPa, 20 ms) brick                  12   24   12
+  100 kg at  31 m (24.7 kPa, 16 ms) brick                  20   24   20
+  500 kg at  75 m (14.2 kPa, 34 ms) brick                  20   24   20
+  500 kg at  52 m (25.6 kPa, 27 ms) brick                  20   24   20
+  100 kg at  45 m (13.7 kPa, 20 ms) masonry                12   24   12
+  100 kg at  31 m (24.7 kPa, 16 ms) masonry                20   30   20
+  500 kg at  75 m (14.2 kPa, 34 ms) masonry                20   67   20
+  500 kg at  52 m (25.6 kPa, 27 ms) masonry                20   64   20
+  100 kg at  45 m (13.7 kPa, 20 ms) cabin of boards         1    4    1
+  100 kg at  31 m (24.7 kPa, 16 ms) cabin of boards        11   10   10
+  500 kg at  75 m (14.2 kPa, 34 ms) cabin of boards         4    7    4
+  500 kg at  52 m (25.6 kPa, 27 ms) cabin of boards        11   20   11

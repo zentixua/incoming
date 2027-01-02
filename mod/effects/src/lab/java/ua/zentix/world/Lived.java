@@ -221,7 +221,7 @@ public final class Lived {
 
     private void saves(MinecraftServer server) {
         // by halves as the game does it, or all there is as a command asks
-        server.saveEverything(true, chance.nextInt(3) == 0, false);
+        server.saveEverything(true, chance.nextInt(12) == 0, false);
         for (ServerLevel l : server.getAllLevels()) {
             l.getChunkSource().chunkMap.worker.synchronize(true).join();
             ((net.minecraft.world.level.chunk.storage.EntityStorage) l.entityManager.permanentStorage).simpleRegionStorage.synchronize(true).join();

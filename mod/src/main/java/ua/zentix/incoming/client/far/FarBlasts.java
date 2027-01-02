@@ -296,7 +296,7 @@ public final class FarBlasts {
      * What the charge hit ({@link BlastTarget}): the packet's material and the support at the impact face from the packet
      * ({@link S2C.Blast.Support}) —
      * the server's breach computes it by the same rule that removes a slab, with a ray along the face's normal
-     * ({@code warhead.SlabBreach#support}):
+     * ({@code warhead.StruckFace}):
      * a slab over a void is one, and only one, that the server breaches, at any distance (the client has no blocks far away, the server has
      * them); the charge's place on the face and the normal — the axis of the hole and the spall. There is no support in
      * the packet (a replay from before this field, an explosion without a server, a charge not applied to a barrier) — by the material's
