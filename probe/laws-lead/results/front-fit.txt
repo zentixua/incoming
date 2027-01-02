@@ -1,0 +1,26 @@
+k 0.70 n 2.0 | walls peak 0.33 imp 0.18 | slits peak 0.33 imp 0.36
+  wall 4 .25 12: peak rms 0.11 mean +0.04, impulse 0.12 -0.10
+  wall 4 .5 12: peak rms 0.23 mean +0.18, impulse 0.17 -0.14
+  wall 4 1 12: peak rms 0.40 mean +0.30, impulse 0.16 -0.15
+  wall 4 2 12: peak rms 0.49 mean +0.42, impulse 0.16 -0.15
+  wall 8 .5 8: peak rms 0.18 mean +0.13, impulse 0.19 -0.17
+  wall 8 1 8: peak rms 0.33 mean +0.27, impulse 0.22 -0.20
+  wall 8 2 8: peak rms 0.38 mean +0.35, impulse 0.22 -0.20
+  wall 8 4 8: peak rms 0.43 mean +0.41, impulse 0.17 -0.12
+  slit 2 L 5: peak rms 0.43 mean -0.16, impulse 0.51 -0.06
+  slit 8 L 5: peak rms 0.29 mean +0.04, impulse 0.44 -0.09
+  slit 2 L 20: peak rms 0.34 mean -0.28, impulse 0.23 +0.14
+  slit 8 L 20: peak rms 0.21 mean -0.06, impulse 0.16 +0.07
+k 2.00 n 2.0 | walls peak 0.48 imp 0.11 | slits peak 0.39 imp 0.20
+  wall 4 .25 12: peak rms 0.14 mean +0.09, impulse 0.07 -0.06
+  wall 4 .5 12: peak rms 0.30 mean +0.26, impulse 0.09 -0.05
+  wall 4 1 12: peak rms 0.54 mean +0.46, impulse 0.04 +0.02
+  wall 4 2 12: peak rms 0.72 mean +0.67, impulse 0.12 +0.11
+  wall 8 .5 8: peak rms 0.24 mean +0.20, impulse 0.11 -0.10
+  wall 8 1 8: peak rms 0.46 mean +0.41, impulse 0.09 -0.06
+  wall 8 2 8: peak rms 0.62 mean +0.59, impulse 0.07 +0.04
+  wall 8 4 8: peak rms 0.79 mean +0.78, impulse 0.28 +0.25
+  slit 2 L 5: peak rms 0.25 mean -0.15, impulse 0.20 -0.05
+  slit 8 L 5: peak rms 0.36 mean +0.02, impulse 0.20 -0.10
+  slit 2 L 20: peak rms 0.52 mean -0.46, impulse 0.22 -0.04
+  slit 8 L 20: peak rms 0.37 mean -0.24, impulse 0.17 -0.10
