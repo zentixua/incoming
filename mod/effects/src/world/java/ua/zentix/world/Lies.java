@@ -12,6 +12,9 @@ public interface Lies {
     /** This copy is made and will be written. Server thread. */
     void saving(ChunkPos at, CompoundTag things);
 
+    /** An empty copy is written as the game writes it, without a mark. Server thread. */
+    void unmarked(ChunkPos at);
+
     /** This copy was read, null: there is none. Any thread. */
     void read(ChunkPos at, @Nullable CompoundTag things);
 

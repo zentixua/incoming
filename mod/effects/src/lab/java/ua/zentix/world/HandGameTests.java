@@ -73,6 +73,8 @@ public final class HandGameTests {
     public static void whatIsLiftedKeepsItsThingsAndHasThemWhereItIsLaid(GameTestHelper t) {
         BlockPos from = new BlockPos(2, 2, 2), to = new BlockPos(4, 2, 4);
         BlockWriter w = writer(t);
+        // what another test has left
+        lies(t);
         for (Block b : HOLDERS) {
             t.setBlock(from, full(b));
             fill(t, from);
@@ -94,6 +96,8 @@ public final class HandGameTests {
     @GameTest(template = "pad")
     public static void whatBreaksInTheHandDropsAsInTheGame(GameTestHelper t) {
         BlockPos at = new BlockPos(3, 2, 3);
+        // what another test has left
+        lies(t);
         for (Block b : HOLDERS) {
             t.setBlock(at, full(b));
             fill(t, at);

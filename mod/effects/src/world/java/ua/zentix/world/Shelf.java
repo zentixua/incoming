@@ -74,6 +74,9 @@ final class Shelf implements Journal.Disk, AutoCloseable {
 
     @Override
     public synchronized void add(byte[] line) throws IOException {
+        // after a cut the disk may have the one and not the other, whichever was written first
+        names.sure();
+        deeds.sure();
         write(log, line);
         unsure = true;
     }

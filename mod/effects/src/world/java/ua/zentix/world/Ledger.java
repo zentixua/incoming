@@ -25,6 +25,7 @@ final class Ledger implements AutoCloseable {
     private final FileChannel file;
     private final List<CompoundTag> found = new ArrayList<>();
     private boolean unsure;
+    private final Object forces = new Object();
 
     Ledger(Path at) {
         try {
@@ -72,15 +73,22 @@ final class Ledger implements AutoCloseable {
         unsure = true;
     }
 
-    /** All that was added is on the disk when this returns: it waits for it, so never in a tick. */
-    synchronized void sure() {
-        if (!unsure) return;
-        try {
-            file.force(false);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+    /** All that was added is on the disk when this returns: it waits for it, so never in a tick. Whoever adds meanwhile does not wait. */
+    void sure() {
+        synchronized (forces) {
+            synchronized (this) {
+                if (!unsure) return;
+                unsure = false;
+            }
+            try {
+                file.force(false);
+            } catch (IOException e) {
+                synchronized (this) {
+                    unsure = true;
+                }
+                throw new UncheckedIOException(e);
+            }
         }
-        unsure = false;
     }
 
     /** Nothing that is kept names any entry. */
@@ -95,7 +103,7 @@ final class Ledger implements AutoCloseable {
     }
 
     @Override
-    public synchronized void close() {
+    public void close() {
         sure();
         try {
             file.close();

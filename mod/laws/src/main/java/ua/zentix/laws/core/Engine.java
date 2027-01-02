@@ -67,7 +67,8 @@ public final class Engine {
             case Line.Answer(long d, long at, boolean k) -> { answers.computeIfAbsent(d, x -> new HashMap<>()).putIfAbsent(at, k); asked.remove(new Ask(d, at)); }
             case Line.Tick t -> { changed(now); world = now; tidy(); }
             case Line.LetGo g -> letGo();
-            case Line.Found(long c, long saved) -> found(c, now);
+            case Line.Found(long c, long saved, long opened) -> found(c, now, opened);
+            case Line.Rests r -> {}
             case Line.Wrote l -> { Write w = due.wrote(l, now); if (w != null) wrote(w, l.how(), now); }
             case Line.Saving s -> {}
         }
@@ -163,14 +164,15 @@ public final class Engine {
     private record Found(long tick, boolean strange) {}
     private final Map<Long, Found> found = new HashMap<>();
 
-    private void found(long c, long now) {
-        found.put(c, new Found(now, !pages.containsKey(c) && !fresh.containsKey(c)));
+    private void found(long c, long now, long opened) {
+        boolean strange = !pages.containsKey(c) && !fresh.containsKey(c);
+        found.put(c, new Found(strange ? Math.min(opened, now) : now, strange));
         due.lose(c, now);
         for (Write w : due.spared(c, now)) spared(w, now);
     }
 
     /** It is not taken, whenever its step comes to say so: the same as if a guard had kept it at the moment the land was found. */
-    private void spared(Write w, long then) { wrote(w, gameChanged(w) ? Write.How.GONE : Write.How.KEPT, then); }
+    private void spared(Write w, long then) { wrote(w, gameChanged(w, then) ? Write.How.GONE : Write.How.KEPT, then); }
     /** Whether the land has been found since that was to be done. */
     synchronized boolean foundSince(Write w) { Found f = found.get(At.chunk(w.at())); return f != null && w.tick() <= f.tick; }
 
@@ -332,7 +334,14 @@ public final class Engine {
     synchronized Due.Has has(Write w) { return due.has(w.piece()); }
     synchronized Held hand(Write.Piece p) { return due.hand.get(p); }
     /** Whether the game changed that block after the tick at which we took it or laid something there. */
-    synchronized boolean gameChanged(Write w) { Map<Integer, Integer> m = now.get(At.chunk(w.at())); if (m != null && m.containsKey(At.in(w.at()))) return true; Page p = pages.get(At.chunk(w.at())); return p != null && p.changed(At.in(w.at()), Page.ours(w.tick())); }
+    synchronized boolean gameChanged(Write w) { return gameChanged(w, Long.MAX_VALUE); }
+    /** @param to up to that tick: what came later is not known where the log is heard to there */
+    private boolean gameChanged(Write w, long to) {
+        Map<Integer, Integer> m = to > world ? now.get(At.chunk(w.at())) : null;
+        if (m != null && m.containsKey(At.in(w.at()))) return true;
+        Page p = pages.get(At.chunk(w.at()));
+        return p != null && p.changed(At.in(w.at()), Page.ours(w.tick()), to > world ? Long.MAX_VALUE : Page.game(to));
+    }
 
     /**
      * What should stand in the game's chunk now, if nobody but us and who told us has touched it: what we know of it, without what is still to be written. Null: we know nothing of it. For a chunk that comes back from a save nobody

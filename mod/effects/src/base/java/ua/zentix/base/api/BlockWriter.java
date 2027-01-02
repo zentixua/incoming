@@ -244,9 +244,16 @@ public final class BlockWriter {
         CompoundTag held = held(level, at);
         boolean[] done = {false};
         Grains.during(level, () -> done[0] = logged(level, at, held, () -> cause, () -> {
-            // gone before its block is: a container spills what its block entity still has
-            if (was.hasBlockEntity()) level.getChunkAt(at).removeBlockEntity(at);
-            return level.setBlock(at, to, FLAGS);
+            // the loader's own way to say that blocks are only being put: one that has lost its hold and goes by itself as its inside is taken drops nothing, for it is in the hand
+            boolean before = level.restoringBlockSnapshots;
+            level.restoringBlockSnapshots = true;
+            try {
+                // gone before its block is: a container spills what its block entity still has
+                if (was.hasBlockEntity()) level.getChunkAt(at).removeBlockEntity(at);
+                return level.setBlock(at, to, FLAGS) || to != was && level.getBlockState(at) == to;
+            } finally {
+                level.restoringBlockSnapshots = before;
+            }
         }));
         Shots.changed(level, at);
         if (!done[0]) return false;

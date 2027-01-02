@@ -45,7 +45,11 @@ abstract class EntityStorageMixin implements Lies.Holder {
     @Inject(method = "storeEntities", at = @At("HEAD"), cancellable = true)
     private void zentix$empty(ChunkEntities<Entity> of, CallbackInfo c) {
         Lies l = zentix$lies;
-        if (l == null || !of.isEmpty() || !l.concerns(of.getPos())) return;
+        if (l == null || !of.isEmpty()) return;
+        if (!l.concerns(of.getPos())) {
+            if (!emptyChunks.contains(of.getPos().toLong())) l.unmarked(of.getPos());
+            return;
+        }
         CompoundTag none = NbtUtils.addCurrentDataVersion(new CompoundTag());
         none.put("Entities", new ListTag());
         none.put("Position", new IntArrayTag(new int[]{of.getPos().x, of.getPos().z}));

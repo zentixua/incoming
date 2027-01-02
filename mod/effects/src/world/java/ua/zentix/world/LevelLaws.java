@@ -21,6 +21,7 @@ import java.util.function.Function;
 import java.util.function.LongFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -30,6 +31,7 @@ import net.minecraft.world.level.chunk.storage.EntityStorage;
 import net.minecraft.world.level.chunk.storage.SimpleRegionStorage;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Cores;
@@ -84,6 +86,12 @@ final class LevelLaws implements Keeper {
     private Set<Long> owed = Set.of();
     /** Chunks that came from a save nobody here knows. */
     private final Set<Long> strange = ConcurrentHashMap.newKeySet();
+    /** Land that was found changed since the world was opened. */
+    private final Set<Long> found = new HashSet<>();
+    /** The last tick before the world was opened. */
+    private final long opened;
+    /** Gone out of memory in this tick. */
+    private final List<ChunkPos> left = new ArrayList<>();
     private volatile boolean closed;
     /** For the measurement: nanoseconds of the world's thread, by what they went to. */
     final long[] took = new long[Took.values().length];
@@ -110,6 +118,7 @@ final class LevelLaws implements Keeper {
         Laws of = laws.apply(names);
         engine = new Engine(of);
         journal = new Journal(shelf, of, engine);
+        opened = engine.world();
         hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L));
         away = new Away(level, names, WORKERS, this::read);
         rests();
@@ -118,8 +127,10 @@ final class LevelLaws implements Keeper {
 
     /** Whether there is anything to do in this world as it is now. */
     private void rests() {
+        boolean went = goes;
         owed = engine.still() ? engine.owed() : Set.of();
         goes = !engine.still() || owed.stream().anyMatch(hand::near);
+        if (went && !goes) journal.hear(new Line.Rests());
     }
 
     /** Something is given, to come in so many ticks; nothing follows within this call. */
@@ -134,6 +145,7 @@ final class LevelLaws implements Keeper {
         hand.forget();
         things.forget();
         goes = true;
+        journal.hear(new Line.Rests());
         Set<Long> now = new HashSet<>();
         for (long n : loaded) now.add(At.chunk(ChunkPos.getX(n), ChunkPos.getZ(n)));
         for (long n : present) if (!now.contains(n)) journal.hear(new Line.Present(n, false));
@@ -187,6 +199,8 @@ final class LevelLaws implements Keeper {
         // what was brought forward is newer than its save
         if (journal.unsaved.concerns(n)) c.setUnsaved(true);
         loaded.add(c.getPos().toLong());
+        // one the game has just made has no save
+        onDisk.putIfAbsent(n, 0L);
         if (!goes && pays(c.getPos())) begins();
         if (goes && present.add(n)) present(n);
         if (strange.remove(n)) meets(c, n);
@@ -205,8 +219,20 @@ final class LevelLaws implements Keeper {
             tell();
             if (present.remove(n)) journal.hear(new Line.Present(n, false));
         }
-        onDisk.remove(n);
+        // the game saves it after this
+        left.add(c.getPos());
         things.unloaded(n);
+    }
+
+    private void found(long n, long saved) {
+        found.add(n);
+        journal.hear(new Line.Found(n, saved, opened));
+    }
+
+    /** Whether what had been taken out of that land may be told of: null, as long as it is not in memory and nobody knows. */
+    @Nullable Boolean ours(long n) {
+        if (found.contains(n)) return false;
+        return loaded.contains(ChunkPos.asLong(At.cx(n), At.cz(n))) ? true : null;
     }
 
     /**
@@ -216,7 +242,7 @@ final class LevelLaws implements Keeper {
     private void meets(LevelChunk c, long n) {
         View should = engine.stands(n);
         // as the land is now, in one moment with what is told of it
-        journal.hear(new Line.Found(n, onDisk.getOrDefault(n, 0L)));
+        found(n, onDisk.getOrDefault(n, 0L));
         int others = 0;
         if (should != null) {
             Land is = Land.of(names, c);
@@ -265,7 +291,7 @@ final class LevelLaws implements Keeper {
     @Override
     public void written(ChunkPos at, CompoundTag chunk) {
         long n = chunk(at), stamp = Stamp.of(chunk);
-        onDisk.put(n, stamp);
+        onDisk.replace(n, stamp);
         // somebody may wait for this very one
         if (onWay.remove(n, stamp) && waits.contains(n)) call();
     }
@@ -305,6 +331,8 @@ final class LevelLaws implements Keeper {
     /** The tick is over. */
     void tick() {
         ticks++;
+        for (ChunkPos p : left) if (!loaded.contains(p.toLong())) onDisk.remove(chunk(p));
+        left.clear();
         things.again();
         if (!goes) return;
         tell();
@@ -330,29 +358,32 @@ final class LevelLaws implements Keeper {
     /** Between two ticks, as what the laws wait for is what makes an event late: a millisecond, and again if the server still has time then. */
     private void between() {
         long until = System.nanoTime() + 1_000_000;
-        serve(() -> System.nanoTime() < until);
+        if (!serve(() -> System.nanoTime() < until)) call();
     }
 
-    /** Land and answers the laws wait for; land for as long as there is time. */
-    void serve(BooleanSupplier time) {
+    /**
+     * Land and answers the laws wait for; land for as long as there is time.
+     *
+     * @return false: there was more than time
+     */
+    boolean serve(BooleanSupplier time) {
         called.set(false);
-        if (closed || !goes) return;
+        if (closed || !goes) return true;
         for (Away.Read r; (r = read.poll()) != null; ) {
             long n = chunk(r.at());
             reading.remove(n);
             // it has come into memory meanwhile, and may have changed there
             if (level.getChunkSource().getChunkNow(r.at().x, r.at().z) != null) continue;
-            if (strange.remove(n)) journal.hear(new Line.Found(n, r.stamp()));
+            if (strange.remove(n)) found(n, r.stamp());
             journal.hear(new Line.Land(n, r.stamp(), null, r.land()));
         }
         List<Long> wanted = engine.wanted();
         if (!wanted.isEmpty()) tell();
         long began = System.nanoTime();
+        boolean all = true;
         for (long n : wanted) {
-            if (!time.getAsBoolean()) {
-                call();
-                break;
-            }
+            if (reading.contains(n)) continue;
+            if (!(all = time.getAsBoolean())) break;
             hand(n);
         }
         took(Took.LAND, began);
@@ -361,6 +392,7 @@ final class LevelLaws implements Keeper {
         if (!asks.isEmpty()) answer(asks);
         took(Took.CLAIMS, began);
         kick();
+        return all;
     }
 
     void hand(long n) {
@@ -407,7 +439,7 @@ final class LevelLaws implements Keeper {
 
     /** The world's thread is to look in when it has time. Any thread. */
     void call() {
-        if (!closed && called.compareAndSet(false, true)) level.getServer().execute(this::between);
+        if (!closed && called.compareAndSet(false, true)) level.getServer().tell(new TickTask(level.getServer().getTickCount(), this::between));
     }
 
     /** Any thread. */

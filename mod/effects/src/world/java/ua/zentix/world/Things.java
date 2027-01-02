@@ -49,7 +49,11 @@ final class Things implements Lies, Keeper {
             if (told.add(n)) of.journal.saving(n, onDisk.getOrDefault(n, 0L), true);
             stamp = Stamp.mark(things);
             of.journal.saving(n, stamp, true);
-        } else return;
+        } else {
+            // it has no mark, as all the game's own
+            onDisk.put(n, 0L);
+            return;
+        }
         onDisk.put(n, stamp);
     }
 
@@ -59,6 +63,11 @@ final class Things implements Lies, Keeper {
         onDisk.put(n, stamp);
         List<Unsaved.Op> ops = of.journal.unsaved.dropped(n, stamp);
         if (ops != null && !ops.isEmpty()) again.put(n, ops);
+    }
+
+    @Override
+    public void unmarked(ChunkPos at) {
+        onDisk.put(LevelLaws.chunk(at), 0L);
     }
 
     /** All that had dropped when this copy was made is in the log before the copy is there. */
@@ -81,9 +90,9 @@ final class Things implements Lies, Keeper {
 
     /** Whether something may drop there: what lies there is in memory, and the engine knows which copy of it is on the disk. */
     boolean ready(long chunk) {
-        if (told.contains(chunk)) return true;
         ServerLevel level = of.level;
         if (again.containsKey(chunk) || !level.areEntitiesLoaded(ChunkPos.asLong(At.cx(chunk), At.cz(chunk)))) return false;
+        if (told.contains(chunk)) return true;
         of.journal.saving(chunk, onDisk.getOrDefault(chunk, 0L), true);
         return told.add(chunk);
     }
@@ -97,7 +106,9 @@ final class Things implements Lies, Keeper {
         if (again.isEmpty()) return;
         for (long n : Set.copyOf(again.keySet())) {
             if (!of.hand.near(n) || !of.level.areEntitiesLoaded(ChunkPos.asLong(At.cx(n), At.cz(n)))) continue;
-            for (Unsaved.Op o : again.remove(n)) of.hand.drops(o.at(), o.value());
+            // one whose land was changed without us may stand there again; that is known once it is in memory
+            if (again.get(n).stream().anyMatch(o -> of.ours(At.chunk(o.from())) == null)) continue;
+            for (Unsaved.Op o : again.remove(n)) if (of.ours(At.chunk(o.from()))) of.hand.drops(o.at(), o.value());
         }
     }
 

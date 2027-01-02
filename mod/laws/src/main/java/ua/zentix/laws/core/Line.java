@@ -33,9 +33,12 @@ public sealed interface Line {
      * The game has another state of that chunk than it ever had with us: it counts as it is found. What was taken out of it and is not laid down yet may stand there again, so it is nowhere else; what was still to be done to
      * it is not done. What is another block there than we know is told beside this ({@link Set}).
      *
-     * @param saved the time of the save it was found in
+     * @param saved  the time of the save it was found in
+     * @param opened the last tick before the world was opened this time: what was on its way until then is not done to land nobody here had seen yet
      */
-    record Found(long chunk, long saved) implements Line {}
+    record Found(long chunk, long saved, long opened) implements Line {}
+    /** Between one thing under way and the next nobody tells of saves: what was known of them for land we never touched is of no use any more. */
+    record Rests() implements Line {}
     /** A write of ours was done, or could not be. {@code value}: what was taken or laid, with its contents. */
     record Wrote(Write.Key key, Write.How how, Held value) implements Line {}
     /**
@@ -54,7 +57,8 @@ public sealed interface Line {
             case Answer(long d, long at, boolean k) -> { o.writeByte(4); o.writeLong(d); o.writeLong(at); o.writeBoolean(k); }
             case Tick() -> o.writeByte(5);
             case LetGo() -> o.writeByte(8);
-            case Found(long c, long t) -> { o.writeByte(9); o.writeLong(c); o.writeLong(t); }
+            case Found(long c, long t, long p) -> { o.writeByte(9); o.writeLong(c); o.writeLong(t); o.writeLong(p); }
+            case Rests() -> o.writeByte(10);
             case Wrote(Write.Key k, Write.How how, Held v) -> { o.writeByte(6); k.write(o); o.writeByte(how.ordinal()); v.write(o); }
             case Saving(long c, long t, boolean l) -> { o.writeByte(7); o.writeLong(c); o.writeLong(t); o.writeBoolean(l); }
         }
@@ -71,7 +75,8 @@ public sealed interface Line {
             case 6 -> new Wrote(Write.Key.read(i), Write.How.values()[i.readByte()], Held.read(i));
             case 7 -> new Saving(i.readLong(), i.readLong(), i.readBoolean());
             case 8 -> new LetGo();
-            case 9 -> new Found(i.readLong(), i.readLong());
+            case 9 -> new Found(i.readLong(), i.readLong(), i.readLong());
+            case 10 -> new Rests();
             default -> throw new IOException("a line of a later version");
         };
     }
