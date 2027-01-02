@@ -297,7 +297,16 @@ public final class FarLods {
         // asked for on its own account: it goes to everyone
         if (!f.queued.containsKey(chunk) && !f.reading.contains(chunk)) f.refreshFor.computeIfAbsent(chunk, c -> new java.util.HashSet<>()).add(player);
         else if (f.refreshFor.containsKey(chunk)) f.refreshFor.get(chunk).add(player);
+        // ruins go before the soot of the whole land, for one player as for all: in the order of what somebody looks at the houses beside him waited for minutes
+        RuinPlan plan = NuclearWorld.get(level).prep().arrivedPlan(level, NuclearEvents.get(level), chunk, level.getGameTime());
+        if (plan != null && plan != RuinPlan.EMPTY) f.queue(level, chunk, RUINS);
         f.queue(level, chunk, TOLD);
+    }
+
+    /** The chunk has come into the world while its copy was on the way: who was to have it alone gets it from there. */
+    private void fromWorld(ServerLevel level, long chunk) {
+        java.util.Set<java.util.UUID> only = refreshFor.remove(chunk);
+        if (only != null) for (java.util.UUID player : only) refresh(level, chunk, player);
     }
 
     /**
@@ -715,6 +724,7 @@ public final class FarLods {
         if (inWorld(level, r.chunk)) {
             // loaded: world supplies ruins/lamps, LOD via their mark (DhUpdates.mark)
             done(r.chunk);
+            fromWorld(level, r.chunk);
             return false;
         }
         RuinPlan plan = nuclear.prep().arrivedPlan(level, events, r.chunk, now);
@@ -860,7 +870,10 @@ public final class FarLods {
         // whatever it was read for, it tells how high the land is
         if (order.unknown(b.chunk)) surface(b.copy);
         // loaded during read: world has own path
-        if (inWorld(level, b.chunk)) return;
+        if (inWorld(level, b.chunk)) {
+            fromWorld(level, b.chunk);
+            return;
+        }
         // unruined copy for chunk with front-held ruined copy would overwrite it
         if (!b.ruined && front(level, b.chunk, true)) return;
         // no twins on disk: darken if district dark
