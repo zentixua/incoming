@@ -138,13 +138,23 @@ public final class Journal implements AutoCloseable {
             Write.Piece p = laws.lands(m);
             if (p != null && !engine.flies(p)) throw new IllegalArgumentException("nothing of that name is in the air: " + p);
         }
+        logs(l);
+        take(l);
+    }
+
+    /** What the writer has done: all of it in one go, for nothing of it can be refused. */
+    void hear(List<Line> done) {
+        for (Line l : done) { logs(l); heard(l); }
+        engine.hear(done);
+    }
+
+    private void logs(Line l) {
         long number = ++line;
         put(() -> {
             byte[] b = Bytes.of(o -> { o.writeLong(number); l.write(laws, o); });
             disk.add(Bytes.of(o -> { o.writeInt(b.length - 8); o.writeInt(sum(b, 0, b.length)); o.write(b); }));
             logged += b.length + 8;
         });
-        take(l);
     }
 
     /** The tick is over. With nothing under way the land is let go, and that is heard like all else: who plays the log again has to come to that point before he goes on. */
@@ -155,9 +165,12 @@ public final class Journal implements AutoCloseable {
     }
 
     private void take(Line l) {
+        heard(l);
+        engine.hear(l);
+    }
+    private void heard(Line l) {
         open = l instanceof Line.Tick ? 0 : l instanceof Line.Give || l instanceof Line.Holds || l instanceof Line.Rule || l instanceof Line.Off || l instanceof Line.Set || l instanceof Line.Present ? open + 1 : open;
         unsaved.hear(l);
-        engine.hear(l);
     }
 
     /** The game is about to save a chunk that concerns us. Whatever is in it must be in the log before the chunk is on the disk: {@link #sure()}, and that line too. */

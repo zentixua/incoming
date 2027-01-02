@@ -99,6 +99,12 @@ public final class Writer {
     private boolean over;
     /** Something in this chunk waits for a piece that has not been taken. */
     private boolean waits;
+    /**
+     * Done and not heard yet, with what was taken out one by one meanwhile. All of it is heard at once at the end: at the engine's door the world's thread waits for whoever is inside, and for each chunk anew that was half of the time in the
+     * first seconds of a city.
+     */
+    private final List<Line> lines = new ArrayList<>();
+    private final Map<Write.Piece, Held> mine = new HashMap<>();
     private final Places places = new Places();
 
     private Writer(Journal j, Game g, Time time, java.util.function.Consumer<Line.Wrote> told) { this.j = j; this.e = j.engine; this.g = g; this.time = time; this.told = told; }
@@ -112,64 +118,66 @@ public final class Writer {
         l.heap();
         ArrayDeque<Open> open = new ArrayDeque<>();
         List<Long> again = new ArrayList<>();
-        while (!over) {
-            if (open.isEmpty()) ahead(l, open);
-            Open o = open.poll();
-            if (o == null) break;
-            waits = false;
-            chunk(o);
-            if (waits) again.add(o.chunk);
-        }
-        // a piece may be taken in one chunk and laid in another: whoever waited for it is gone to again
-        for (int had = 0; !over && !again.isEmpty() && done > had; ) {
-            had = done;
-            List<Long> todo = again;
-            again = new ArrayList<>();
-            for (long c : todo) { waits = false; chunk(e.open(c)); if (over) break; if (waits) again.add(c); }
-        }
+        try {
+            while (!over) {
+                if (open.isEmpty()) ahead(l, open);
+                Open o = open.poll();
+                if (o == null) break;
+                again(o, again);
+            }
+            // a piece may be taken in one chunk and laid in another: whoever waited for it is gone to again
+            for (int had = 0; !over && !again.isEmpty() && done > had; ) {
+                had = done;
+                heard();
+                List<Long> todo = again;
+                again = new ArrayList<>();
+                for (Open o : e.open(todo)) { again(o, again); if (over) break; }
+            }
+        } finally { heard(); }
     }
+    private void again(Open o, List<Long> again) { waits = false; chunk(o); if (waits) again.add(o.chunk); }
+    private void heard() { if (!lines.isEmpty()) j.hear(List.copyOf(lines)); lines.clear(); mine.clear(); }
 
-    /** The next chunks there are in memory, up to one that is put at once; what goes one by one in them is asked about together. */
+    /** So many chunks are looked at together. */
+    private static final int AHEAD = 32;
+
+    /** The next chunks there are in memory; what goes one by one in them is asked about together. */
     private void ahead(Order l, ArrayDeque<Open> open) {
+        List<Long> chunks = new ArrayList<>(AHEAD);
+        while (l.n > 0 && chunks.size() < AHEAD) { long c = l.next(); if (g.loaded(c)) chunks.add(c); }
         List<Write> next = new ArrayList<>();
-        while (l.n > 0 && next.size() < NEXT) {
-            long c = l.next();
-            if (!g.loaded(c)) continue;
-            Open o = e.open(c);
-            open.add(o);
-            if (o.due.length >= g.many()) break;
-            Collections.addAll(next, o.due);
-        }
+        for (Open o : e.open(chunks)) { open.add(o); if (o.due.length < g.many() && next.size() < NEXT) Collections.addAll(next, o.due); }
         if (!next.isEmpty()) g.next(next);
     }
 
     private void chunk(Open o) {
-        List<Write> one = o.due.length >= g.many() ? together(o) : Arrays.asList(o.due);
         Set<Long> held = new HashSet<>();
-        for (Write w : one) {
-            if (over) return;
-            one(o, w, held);
-        }
+        if (o.due.length < g.many()) { for (int i = 0; i < o.due.length && !over; i++) one(o, i, held); return; }
+        together(o);
+        for (int k = 0; k < lefts && !over; k++) one(o, left[k], held);
     }
 
-    private void one(Open o, Write w, Set<Long> held) {
+    private void one(Open o, int i, Set<Long> held) {
+        Write w = o.due[i];
         boolean lays = lays(w), block = block(w);
-        Due.Has has = lays ? e.has(w) : null;
+        Held hand = !lays ? null : o.hand[i] != null ? o.hand[i] : mine.get(w.piece());
+        boolean lost = lays && hand == null && o.lost[i];
         // a piece is laid down only after it was taken, and what comes later to that block only after that
-        if (held.contains(w.at()) || has == Due.Has.WAITS) { held.add(w.at()); waits = true; return; }
+        if (held.contains(w.at()) || lays && hand == null && !lost) { held.add(w.at()); waits = true; return; }
         if (!time.more(1)) { over = true; return; }
-        Held value = lays ? has == Due.Has.HAND ? e.hand(w.piece()) : Held.NOTHING : g.at(w.at());
+        Held value = lays ? hand != null ? hand : Held.NOTHING : g.at(w.at());
         // it lies as its fall has left it
         if (w.what() == Write.What.LAY && value.code() != 0 && value.code() != w.code()) value = new Held(w.code(), value.holds());
-        Write.How how = has == Due.Has.LOST ? Write.How.EMPTY : !block ? Write.How.DONE : e.gameChanged(w) ? Write.How.GONE : w.tick() <= o.found || g.keeps(w.deed(), w.at(), lays) ? Write.How.KEPT : Write.How.DONE;
+        Write.How how = lost ? Write.How.EMPTY : !block ? Write.How.DONE : o.gone(w) ? Write.How.GONE : w.tick() <= o.found || g.keeps(w.deed(), w.at(), lays) ? Write.How.KEPT : Write.How.DONE;
         // something else stands there and nobody said so: land the game has made since, or a mod that writes past the game. It is a change of the game's like any other, and told now
         if (how == Write.How.DONE && block) {
             Held there = lays ? g.at(w.at()) : value;
             int meant = lays ? 0 : w.code();
-            if (there.code() != meant) { j.hear(new Line.Set(w.at(), meant, there, g.saved(o.chunk))); how = Write.How.GONE; }
+            if (there.code() != meant) { lines.add(new Line.Set(w.at(), meant, there, g.saved(o.chunk))); how = Write.How.GONE; }
         }
         Line.Wrote l = new Line.Wrote(w.key(), how, value);
-        j.hear(l);
+        lines.add(l);
+        if (w.what() == Write.What.TAKE && how == Write.How.DONE) mine.put(w.piece(), value);
         done++;
         if (told != null) told.accept(l);
         if (how == Write.How.DONE && block) g.set(w.at(), lays ? value : Held.NOTHING);
@@ -189,7 +197,10 @@ public final class Writer {
     /** For each write its place, and whether the guards were asked about it. */
     private int[] at;
     private boolean[] asked;
-    private final List<Write> ask = new ArrayList<>(), left = new ArrayList<>();
+    private final List<Write> ask = new ArrayList<>();
+    /** By their numbers, what is left to be done one by one. */
+    private int[] left;
+    private int lefts;
     /** What is done, and with which block. */
     private Write[] did;
     private Held[] value;
@@ -197,23 +208,22 @@ public final class Writer {
     /** What is taken here and may be laid here too, from the first that asks on. */
     private Map<Write.Piece, Held> taken;
 
-    /** Puts what is plain at once. @return what is left to be done one by one */
-    private List<Write> together(Open o) {
+    /** Puts what is plain at once. */
+    private void together(Open o) {
         begins(o.due.length);
         for (int i = 0; i < o.due.length; i++) place(o, i);
         boolean[] keeps = g.keep(ask);
         for (int i = 0, k = 0; i < o.due.length; i++) if (asked[i] && keeps[k++]) alone[at[i]] = true;
-        for (int i = 0; i < o.due.length; i++) if (!waiting[at[i]]) { if (alone[at[i]]) left.add(o.due[i]); else if (lays(o.due[i])) laid(o, i); else gone(o.due[i], at[i]); }
+        for (int i = 0; i < o.due.length; i++) if (!waiting[at[i]]) { if (alone[at[i]]) left[lefts++] = i; else if (lays(o.due[i])) laid(o, i); else gone(o, i); }
         if (all > 0) puts(o.chunk);
-        return left;
     }
 
     private void begins(int n) {
         places.clear();
-        if (at == null || at.length < n) { int m = Math.max(n, 1024); at = new int[m]; now = new int[m]; was = new int[m]; alone = new boolean[m]; waiting = new boolean[m]; whose = new long[m]; asked = new boolean[m]; }
+        if (at == null || at.length < n) { int m = Math.max(n, 1024); at = new int[m]; now = new int[m]; was = new int[m]; alone = new boolean[m]; waiting = new boolean[m]; whose = new long[m]; asked = new boolean[m]; left = new int[m]; }
         Arrays.fill(waiting, 0, n, false);
         ask.clear();
-        left.clear();
+        lefts = 0;
         did = new Write[n];
         value = new Held[n];
         all = 0;
@@ -237,9 +247,11 @@ public final class Writer {
         return w.what() != Write.What.LAY || bare && !o.lost[i] && g.plain(w.code());
     }
 
-    private void gone(Write w, int p) {
+    private void gone(Open o, int i) {
+        Write w = o.due[i];
+        int p = at[i];
         // the game has something else there and nobody said so: that is told one by one
-        if (now[p] != w.code()) { alone[p] = true; left.add(w); return; }
+        if (now[p] != w.code()) { alone[p] = true; left[lefts++] = i; return; }
         Held v = plain(now[p]);
         if (taken != null && w.what() == Write.What.TAKE) taken.put(w.piece(), v);
         now[p] = 0;
@@ -253,7 +265,7 @@ public final class Writer {
         Held v = hand(o, i);
         if (v == null) { waiting[p] = waits = true; return; }
         if (w.what() == Write.What.LAY) {
-            if (now[p] != 0) { alone[p] = true; left.add(w); return; }
+            if (now[p] != 0) { alone[p] = true; left[lefts++] = i; return; }
             v = plain(w.code());
             now[p] = w.code();
             whose[p] = w.deed();
@@ -279,7 +291,7 @@ public final class Writer {
 
     private void puts(long chunk) {
         if (!time.more(all)) { over = true; return; }
-        j.hear(new Line.Wrotes(chunk, all == did.length ? did : Arrays.copyOf(did, all), all == did.length ? value : Arrays.copyOf(value, all)));
+        lines.add(new Line.Wrotes(chunk, all == did.length ? did : Arrays.copyOf(did, all), all == did.length ? value : Arrays.copyOf(value, all)));
         done += all;
         if (told != null) for (int i = 0; i < all; i++) told.accept(new Line.Wrote(did[i].key(), Write.How.DONE, value[i]));
         int c = 0;

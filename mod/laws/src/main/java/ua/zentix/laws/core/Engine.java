@@ -13,7 +13,7 @@ public final class Engine implements Land {
     final Laws laws;
     final Wait wait;
     /** The last tick that is over in the world: no step goes past it. */
-    private long world;
+    private volatile long world;
     private final Map<Long, Page> pages = new java.util.concurrent.ConcurrentHashMap<>();
     /** What is on its way, by tick and then by chunk; the same mail lies in each chunk it comes to. */
     private final TreeMap<Long, Map<Long, List<Mail>>> mail = new TreeMap<>();
@@ -79,12 +79,14 @@ public final class Engine implements Land {
 
     // ---- what the world tells ----
 
-    public void hear(Line line) {
-        speaks.incrementAndGet();
-        try { hears(line); } finally { speaks.decrementAndGet(); }
-    }
+    public void hear(Line line) { hear(List.of(line)); }
+    void hear(List<Line> lines) { door(() -> { for (Line l : lines) hears(l); return null; }); }
     /** The world's thread is at the door: a lock asks nobody in turn, and workers that go through thousands of chunks would keep it out for a tenth of a second and more. */
     private final java.util.concurrent.atomic.AtomicInteger speaks = new java.util.concurrent.atomic.AtomicInteger();
+    private <T> T door(java.util.function.Supplier<T> asks) {
+        speaks.incrementAndGet();
+        try { synchronized (this) { return asks.get(); } } finally { speaks.decrementAndGet(); }
+    }
     private void lets() { while (speaks.get() > 0 && !Thread.holdsLock(this)) Thread.onSpinWait(); }
 
     private synchronized void hears(Line line) {
@@ -105,7 +107,8 @@ public final class Engine implements Land {
             // the tick that is not over yet counts among what has not come: no step has gone by it
             case Line.Off(long d) -> { var l = mail.tailMap(now, true); l.values().forEach(t -> { t.values().forEach(v -> v.removeIf(m -> m.deed() == d && laws.said(m))); t.values().removeIf(List::isEmpty); }); l.values().removeIf(Map::isEmpty); }
             case Line.Wrote l -> { Write w = due.wrote(l, now); if (w != null) wrote(w, l.how(), now); }
-            case Line.Wrotes l -> due.wrote(l, now);
+            // no step waits for it
+            case Line.Wrotes l -> { due.wrote(l, now); heldWorld += System.nanoTime() - z; return; }
             case Line.Saving s -> {}
         }
         // that a tick is over lets work begin, but what can still come where hangs on what is undone alone
@@ -519,7 +522,7 @@ public final class Engine implements Land {
     private void forget(long tick) { kept.replaceAll((c, l) -> l.stream().allMatch(k -> k.until() >= tick) ? l : l.stream().filter(k -> k.until() >= tick).toList()); kept.values().removeIf(List::isEmpty); }
 
     /** Whether there is land to be let go. While much is still to be written that is looked at once a second, for it goes through all of it. */
-    synchronized boolean holds() { return still() && (due.isEmpty() || world % 20 == 0) && (!due.holds(pages.keySet()) || !fresh.isEmpty() || kept.values().stream().anyMatch(l -> l.stream().anyMatch(k -> k.until() < world))); }
+    boolean holds() { return door(() -> still() && (due.isEmpty() || world % 20 == 0) && (!due.holds(pages.keySet()) || !fresh.isEmpty() || kept.values().stream().anyMatch(l -> l.stream().anyMatch(k -> k.until() < world)))); }
 
     /** What the laws keep of it stays, and the deed's answers with it; so does land something is still to be written to, for no copy of it says what it will be. */
     private void letGo() {
@@ -546,16 +549,18 @@ public final class Engine implements Land {
     /** What the laws saw of that block in the last minutes, the latest last; some of it may be still to come. */
     public synchronized List<Note> why(long at) { return notes.at(at); }
     /** Blocks that went off since this was last asked, and those met with at least what they bear. {@code listens}: whether anybody will ask again. */
-    public synchronized List<Note> met(boolean listens) { notes.listens = listens; return notes.met(); }
+    public List<Note> met(boolean listens) { return door(() -> { notes.listens = listens; return notes.met(); }); }
     /** What stands there as far as the engine has worked, or -1: it has no such land. */
     public int stood(long at) { Page p = pages.get(At.chunk(at)); return p == null ? -1 : p.before(Long.MAX_VALUE).at(At.x(at), At.y(at), At.z(at)); }
 
     /** Chunks a step waits for, and blocks a guard is to be asked about. */
-    public synchronized List<Long> wanted() { return List.copyOf(wanted); }
-    public synchronized List<Ask> asked() { return List.copyOf(asked); }
+    public List<Long> wanted() { return door(() -> List.copyOf(wanted)); }
+    public List<Ask> asked() { return door(() -> List.copyOf(asked)); }
     /** Chunks with something due: since when, and how much. */
-    synchronized void owing(Writer.Order to) { due.owed(to); }
-    synchronized Writer.Open open(long chunk) {
+    void owing(Writer.Order to) { door(() -> { due.owed(to); return null; }); }
+    /** What is due there, each in order; asked for many at once, and the workers let it go before them. */
+    List<Writer.Open> open(List<Long> chunks) { return door(() -> chunks.stream().map(this::open).toList()); }
+    private Writer.Open open(long chunk) {
         Write[] l = due.all(chunk);
         Held[] h = new Held[l.length];
         boolean[] no = new boolean[h.length];
@@ -572,8 +577,6 @@ public final class Engine implements Land {
         Found f = found.get(chunk);
         return new Writer.Open(chunk, l, h, no, m, f == null ? Long.MIN_VALUE : f.tick);
     }
-    synchronized Due.Has has(Write w) { return due.has(w.piece()); }
-    synchronized Held hand(Write.Piece p) { return due.hand(p); }
     /** Whether the game changed that block after the tick at which we took it or laid something there. */
     synchronized boolean gameChanged(Write w) { return gameChanged(w, Long.MAX_VALUE); }
     /** @param to up to that tick: what came later is not known where the log is heard to there */
@@ -617,7 +620,7 @@ public final class Engine implements Land {
     public synchronized Set<Long> rubble() { Set<Long> s = new HashSet<>(); for (long at : laid.keySet()) s.add(At.chunk(at)); return s; }
     public synchronized Set<Long> owed() { return due.chunks(); }
     /** Whether anything is still to be written to land of that kind. */
-    public synchronized boolean owes(java.util.function.LongPredicate land) { return due.any(land); }
+    public boolean owes(java.util.function.LongPredicate land) { return door(() -> due.any(land)); }
     /** Those anything here is still done for. */
     public synchronized Set<Long> deeds() {
         Set<Long> s = due.deeds();
@@ -626,17 +629,17 @@ public final class Engine implements Land {
         s.addAll(rules.keySet());
         return s;
     }
-    public synchronized long world() { return world; }
+    public long world() { return world; }
     public synchronized long behind() { return world - floor() + 1; }
     /** What is flown outside and is out of the game's land by now. Whoever flies them asks every tick, and again after a start: what has not been told to have landed has not. */
-    public synchronized List<Loose> aloft() { return aloft.values().stream().filter(l -> due.hand(l.piece()) != null).toList(); }
+    public List<Loose> aloft() { return door(() -> aloft.values().stream().filter(l -> due.hand(l.piece()) != null).toList()); }
     /** Nothing is to be worked or written; something may still fly outside. */
     synchronized boolean written() { return mail.isEmpty() && due.isEmpty(); }
     /** Whether it can be told of: it is in the air, and out of the game's land. */
     public synchronized boolean flies(Write.Piece p) { return aloft.containsKey(p) && due.hand(p) != null; }
     public synchronized boolean idle() { return mail.isEmpty() && due.isEmpty() && aloft.isEmpty(); }
     /** Nothing is on its way; all there may be is what waits to be written, for land that is not in memory as long as it takes. */
-    public synchronized boolean still() { return mail.isEmpty() && aloft.keySet().stream().noneMatch(p -> due.hand(p) != null); }
+    public boolean still() { return door(() -> mail.isEmpty() && aloft.keySet().stream().noneMatch(p -> due.hand(p) != null)); }
     public synchronized void rest(long ms) throws InterruptedException { wait(ms); }
 
     /** The books against what is there: nought each, whatever still runs. Milligrams of blocks; then all kinds of what flies. */
