@@ -151,6 +151,11 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
             return phase == FlightPhase.TERMINAL && terminal != null ? terminal : cruise;
         }
 
+        /** A motor burns in this phase: a jet stands behind the nozzle, and the nozzle itself is hot. */
+        public boolean burns(FlightPhase phase) {
+            return stage(phase).motor != null;
+        }
+
         /**
          * The same at age ticks into the phase (including partial tick), with booster thrust from the thrust curve
          * ({@code Airframe.thrust}: ramp-up, plateau, decay to separation): flame, light and launch cloud follow the

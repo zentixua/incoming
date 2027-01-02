@@ -757,8 +757,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
     /** Impact ETA, ticks (server): remaining route at cruise speed plus launch. */
     public int etaTicks() {
         if (tracker == null) return 0;
-        double v = Math.max(cruiseSpeed(), speed);
-        return (int) Math.ceil(pathToAim() / v) + launchTicksLeft();
+        return (int) Math.ceil(pathToAim() / Route.pace(flightPhase(), cruiseSpeed(), speed)) + launchTicksLeft();
     }
 
     /**

@@ -108,6 +108,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   (`OcclusionTest`). `ThroughLeaves` checks air and empty shape before the leaves tag.
 - Louder than the file: a `Loud` sound (`SoundEngineMixin`, `AL_MAX_GAIN`) plays up to `Loudness.LIFT`, and near its file's loudness it is wide (`AL_SOURCE_RADIUS`): OpenAL
   gives a point source at the side whole to one ear, whose peak then has no room (−1 dBTP already); in both ears it has 3 dB.
+  An engine plays from its real place, so its width goes with the distance (`Loud.width(volume, distance)`), and it is never a point: one ear would hear a drone alone for half a minute.
 - A layer or loop lives while it has a channel in `instanceToChannel` (`ClientSounds.playing`, `AmbientLoop.playing`),
   never `isActive`/`isStopped`: zero category volume, F3+T, device changes and exhaustion drop channels without `stop`
   while `isActive` still says playing (also `SirenSound`); master 0 only blocks new sounds. Do not start while category
