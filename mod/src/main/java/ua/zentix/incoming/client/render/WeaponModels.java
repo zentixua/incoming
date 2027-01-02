@@ -18,6 +18,7 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.entity.BomberEntity;
 import ua.zentix.incoming.entity.FlightPhase;
 
@@ -58,7 +59,10 @@ public final class WeaponModels {
         /** SAM container rack above its block: stationary, not drawn at distance, no simplified copy. */
         SAM_PACK("sam_pack", false),
         SHAHED_238_BODY("shahed_238_body", true), SHAHED_238_ENGINE("shahed_238_engine", true), SHAHED_238_BOOSTER("shahed_238_booster", true),
-        KH_101_BODY("kh_101_body", true), KH_101_WING_L("kh_101_wing_l", true), KH_101_WING_R("kh_101_wing_r", true), KH_101_ENGINE("kh_101_engine", true);
+        KH_101_BODY("kh_101_body", true), KH_101_WING_L("kh_101_wing_l", true), KH_101_WING_R("kh_101_wing_r", true), KH_101_ENGINE("kh_101_engine", true),
+        /** Hot faces of the nozzles, drawn over their dark ones while the engine burns ({@link #glow}). */
+        MISSILE_GLOW("missile_glow", false), ICBM_GLOW("icbm_glow", false), ROCKET_GLOW("rocket_glow", false), INTERCEPTOR_GLOW("interceptor_glow", false),
+        SHAHED_238_GLOW("shahed_238_glow", false), KH_101_GLOW("kh_101_glow", false);
 
         /** OBJ name (models/weapon/&lt;name&gt;.obj). */
         public final String file;
@@ -197,6 +201,14 @@ public final class WeaponModels {
         return k * k * (3 - 2 * k);
     }
 
+    /**
+     * The hot face in the nozzle, only while the motor of this phase burns (the same {@link ClientWeaponSpec.FarLook#burns} that gives the jet): not on
+     * the rack, not after burnout. A wreck is drawn by its own parts and has none.
+     */
+    private static void glow(ClientWeaponSpec.ClientAirframe airframe, Mesh mesh, ProjectilePose p, PoseStack pose, Parts parts) {
+        if (airframe.far().burns(p.phase)) parts.part(mesh, pose, p.coarse);
+    }
+
     // ---------------------------------------------------------------- Shahed
 
     /** Propeller pivot: Z axis. Propeller speed, rad/tick: engine already idles on the launcher. */
@@ -217,6 +229,7 @@ public final class WeaponModels {
     public static void shahed238(ProjectilePose p, PoseStack pose, Parts parts) {
         parts.part(Mesh.SHAHED_238_BODY, pose, p.coarse);
         parts.part(Mesh.SHAHED_238_ENGINE, pose, p.coarse);
+        glow(ClientWeaponSpec.SHAHED_238.airframe(false), Mesh.SHAHED_238_GLOW, p, pose, parts);
         if (boosterAttached(p)) parts.part(Mesh.SHAHED_238_BOOSTER, pose, p.coarse);
     }
 
@@ -227,7 +240,9 @@ public final class WeaponModels {
 
     public static void missile(ProjectilePose p, PoseStack pose, Parts parts) {
         parts.part(Mesh.MISSILE_BODY, pose, p.coarse);
+        // the booster covers the nozzle
         if (boosterAttached(p)) parts.part(Mesh.MISSILE_BOOSTER, pose, p.coarse);
+        else glow(ClientWeaponSpec.MISSILE.airframe(false), Mesh.MISSILE_GLOW, p, pose, parts);
         float wings = deployed(p, 2, 10);
         for (int side = -1; side <= 1; side += 2) {
             pose.pushPose();
@@ -267,6 +282,7 @@ public final class WeaponModels {
         pose.pushPose();
         pose.translate(0, KH_101_ENGINE_DROP * (1 - deployed(p, 20, 14)), 0);
         parts.part(Mesh.KH_101_ENGINE, pose, p.coarse);
+        glow(ClientWeaponSpec.KH_101.airframe(false), Mesh.KH_101_GLOW, p, pose, parts);
         pose.popPose();
     }
 
@@ -318,6 +334,7 @@ public final class WeaponModels {
         pose.pushPose();
         if (!p.phase.onLauncher()) pose.mulPose(new Quaternionf().rotationZ(p.age * 0.5f));
         parts.part(Mesh.ROCKET_BODY, pose, p.coarse);
+        glow(ClientWeaponSpec.ROCKET.airframe(false), Mesh.ROCKET_GLOW, p, pose, parts);
         pose.popPose();
     }
 
@@ -345,9 +362,11 @@ public final class WeaponModels {
     /** SAM missile: body. */
     public static void interceptor(ProjectilePose p, PoseStack pose, Parts parts) {
         parts.part(Mesh.INTERCEPTOR_BODY, pose, p.coarse);
+        glow(ClientWeaponSpec.INTERCEPTOR, Mesh.INTERCEPTOR_GLOW, p, pose, parts);
     }
 
     public static void icbm(ProjectilePose p, PoseStack pose, Parts parts) {
         parts.part(Mesh.ICBM_BODY, pose, p.coarse);
+        glow(ClientWeaponSpec.NUKE.airframe(false), Mesh.ICBM_GLOW, p, pose, parts);
     }
 }
