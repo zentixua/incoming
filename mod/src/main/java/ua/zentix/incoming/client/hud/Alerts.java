@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.hud;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.sound.Sources;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.registry.ModSounds;
@@ -13,6 +14,10 @@ import ua.zentix.incoming.strike.WeaponType;
  * Also how much of the player's own salvo has left, for {@link FlightList}.
  */
 public final class Alerts {
+    static {
+        LeftWorld.session(Alerts::reset);
+    }
+
     private static final int SIREN_MEMORY = 530;
     private static final int BANNER_TICKS = 100;
 

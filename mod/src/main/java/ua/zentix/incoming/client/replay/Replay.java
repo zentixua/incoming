@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.storage.LevelResource;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.compat.FlashbackReplay;
 import ua.zentix.incoming.net.S2C;
 
@@ -29,6 +30,10 @@ import java.util.function.DoubleSupplier;
  * Outside replay, without Flashback or without markers, everything is live immediately.
  */
 public final class Replay {
+    static {
+        LeftWorld.session(Replay::reset);
+    }
+
     /** Client ticks without any marker before pending events become live: markers are not arriving at all. */
     private static final int NO_MARKERS = 600;
     /** Kind of the libraries' running events ({@code Running}): a state with a beginning and an end. */

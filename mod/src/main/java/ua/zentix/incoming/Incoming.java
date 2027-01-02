@@ -150,6 +150,7 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.util.StopDrain::onServerStopping);
         ua.zentix.incoming.nuclear.world.NukeFires.register();
         // what the libraries change: light at the edge of what is loaded is saved, far terrain redraws
+        ua.zentix.base.api.Became.listenWritten(ua.zentix.incoming.work.BlockLighting::changed);
         ua.zentix.base.api.BlockWriter.watch((level, places) -> {
             var chunks = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
             for (var p : places) chunks.add(net.minecraft.world.level.ChunkPos.asLong(p));

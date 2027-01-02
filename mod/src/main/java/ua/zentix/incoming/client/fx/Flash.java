@@ -4,6 +4,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.LeftWorld;
 
 /**
  * Blast flash on screen: light arrives instantaneously,
@@ -11,6 +12,10 @@ import ua.zentix.incoming.IncomingConfig;
  * (accessibility) caps it at {@link #CALM} — as for the nuclear flash ({@code NukeFlash}).
  */
 public final class Flash {
+    static {
+        LeftWorld.session(Flash::reset);
+    }
+
     /** Below this strength no flash appears on screen (presentation). */
     public static final float FLOOR = 0.01f;
     /** Screen flash cap with vanilla Hide Lightning Flashes: shared by conventional and nuclear flashes (player convenience). */

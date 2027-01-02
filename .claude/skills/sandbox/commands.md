@@ -92,7 +92,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   clear|rain` (then `wait 40` for client rain/humidity); `overlay on` (model values over the frame: effect time,
   distance, last and distant explosions, ear sound with pressure/echo/hearing, fires, `describe` lines of the same
   classes as the log; with `near`, front relative to point/eye, pressure at the point, debris/dust streaks
-  `NukeDust.describe`); `clear` removes everything (each part its own: Incoming's `IncomingClient.resetSession`, like a world exit).
+  `NukeDust.describe`); `clear` removes everything (each part its own: Incoming's `LeftWorld.leave`, like a world exit).
 - `folk <ahead> <right> [turn] [main] [off] [slim,cape,iron,wings,sneak,boat]`: another player before the camera, of this client alone, facing the point (`folk off`); `act <second>
   attack|use|slot|screen|close|swing`: the player's own hands (`swing`: the others') at that second (`act off`); `view first|back|front`.
 - `air standard|light|<tick> [real]`: the game time `blast`, `raid`, `fire` and `sam` take their wind at (`Wind.at`;

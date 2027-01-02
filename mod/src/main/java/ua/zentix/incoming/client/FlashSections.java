@@ -25,6 +25,11 @@ import java.util.List;
  * {@link #holds} may be asked off the render thread.
  */
 public final class FlashSections {
+    static {
+        LeftWorld.session(FlashSections::reset);
+        LeftWorld.level(FlashSections::reset);
+    }
+
     /** So long after the burst nothing more is kept, ticks. */
     static final double MOST = 200;
     /**
@@ -215,16 +220,12 @@ public final class FlashSections {
         return null;
     }
 
-    /** The player leaves the world ({@code IncomingClient.left}): nothing waits there any more, and {@link #light} has no light to work off in it. */
-    public static void left() {
-        reset();
-    }
-
     /** Tests: a burst whose land waits. */
     static void holdForTest(Burst b) {
         bursts = List.of(b);
     }
 
+    /** Nothing waits any more, and {@link #light} has no light to work off in the world that is left. */
     public static void reset() {
         for (KeptSection k : KEPT) k.leave();
         KEPT.clear();

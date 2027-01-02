@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.fx.layer;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.nuclear.FireStorm;
 
 import java.util.Random;
 
@@ -175,7 +176,7 @@ class HeatAreaTest {
     @Test
     void firestormFieldTakesItsHotLayer() {
         int side = 16;
-        float[] map = new float[side * side * 4];
+        float[] map = new float[side * side * FireStorm.CHANNELS];
         map[4 * (5 * side + 7)] = 1;
         HeatPass.Frame f = new HeatPass.Frame();
         f.storm(0, -3000, -9000, side * 90 / 2.0, 90, 32, 1, 1, map, side, "a", 1);

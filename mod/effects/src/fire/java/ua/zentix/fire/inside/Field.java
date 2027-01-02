@@ -158,6 +158,10 @@ public final class Field implements Place, Fire.Told {
             Field f = there(l);
             if (f != null) f.became(at, was, is);
         });
+        Became.listenWritten((l, in) -> {
+            Field f = there(l);
+            if (f != null) f.anew(in.getPos());
+        });
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> {
             if (!(e.getLevel() instanceof ServerLevel l) || !(e.getChunk() instanceof LevelChunk c)) return;
             if (c.hasData(Burnt.TYPE)) of(l).loaded(c);
@@ -205,11 +209,6 @@ public final class Field implements Place, Fire.Told {
         fire.put(new Cell.Saved(at.getX(), at.getY(), at.getZ(), s, s == Stuff.LEAVES || s == Stuff.GRASS, Cell.Stage.BURNS, 1, 1, 0, 0, 0, 1, number(cause)));
         changed(fire.at(at.getX(), at.getY(), at.getZ()));
         show();
-    }
-
-    public static void wrote(ServerLevel level, LevelChunk in) {
-        Field f = there(level);
-        if (f != null) f.anew(in.getPos());
     }
 
     private void anew(ChunkPos at) {
