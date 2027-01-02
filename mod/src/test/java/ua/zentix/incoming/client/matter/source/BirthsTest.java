@@ -101,12 +101,12 @@ class BirthsTest {
     /** Every file that makes matter, and its cause. */
     private static final Map<String, String> GIVERS = Map.ofEntries(
             Map.entry("LandBlast", "charge, fuel, crater, wave"), Map.entry("Soil", "crater"), Map.entry("WaterBlast", "water thrown"),
-            Map.entry("Rubble", "blow of a fall"), Map.entry("client/Struck", "blow of a fall"), Map.entry("Hearths", "blocks that burn, water on them"),
+            Map.entry("Rubble", "blow of a fall"), Map.entry("client/Struck", "blow of a fall"), Map.entry("GasShown", "gas out of openings"), Map.entry("Hearths", "blocks that burn, water on them"),
             Map.entry("MatterGame", "gas blown out, surface under a flash, trail"), Map.entry("Buried", "charge held in the ground"), Map.entry("Collapse", "fall of a known height"),
             Map.entry("Fires", "oil and fuel that burn"), Map.entry("Ground", "crater"), Map.entry("Jets", "motor"), Map.entry("GroundWave", "nuclear wave"), Map.entry("Breach", "walls a nuclear wave breaks"),
             Map.entry("Mushroom", "nuclear cloud"), Map.entry("NuclearHaze", "nuclear fires"));
     /** Every file that hands a source to the engine. */
-    private static final List<String> HANDS = List.of("BlastClient", "Hearths", "MatterGame", "Scene", "client/Struck");
+    private static final List<String> HANDS = List.of("BlastClient", "GasShown", "Hearths", "MatterGame", "Scene", "client/Struck");
     /** The engine itself: it divides, joins and warms up what it was given. */
     private static final List<String> ENGINE = List.of("Amounts", "Emitter", "Front", "MatterWarm", "Release", "Waves");
 

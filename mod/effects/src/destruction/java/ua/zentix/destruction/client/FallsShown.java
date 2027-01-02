@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -27,6 +28,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -247,27 +249,28 @@ public final class FallsShown {
     private final ConcurrentHashMap<Integer, BlockPos> origins = new ConcurrentHashMap<>();
 
     /** On the thread that reads the packet: all of a great tick that can be made without the render thread; the rest is for that. What the server says next waits for this, so its order stays. */
-    Runnable receive(FallPackets.Tick f) {
+    Consumer<Level> receive(long of, byte[] told) {
+        int id = (int) of;
         Read read = null;
         ClientLevel level = Minecraft.getInstance().level;
-        BlockPos o = origins.get(f.id());
+        BlockPos o = origins.get(id);
         // a block takes four bytes at least
-        if (level != null && o != null && f.told().length > 4 * Relit.FEW) try {
-            Shown.Ahead a = Shown.Ahead.of(f.told(), o.getX(), o.getY(), o.getZ());
+        if (level != null && o != null && told.length > 4 * Relit.FEW) try {
+            Shown.Ahead a = Shown.Ahead.of(told, o.getX(), o.getY(), o.getZ());
             if (a != null && a.state.length > Relit.FEW) read = new Read(a, new Vacated(level, a.x, a.y, a.z, a.state));
         } catch (RuntimeException e) {
             // the render thread gave a palette another entry while it was copied, or the packet is broken: then it is found there
             DestructionMod.LOG.debug("Destruction: a tick of a fall is not made ahead", e);
         }
         Read made = read;
-        return () -> Running.hear(news -> told(f, made, news));
+        return in -> Running.hear(news -> told(id, told, made, news));
     }
 
-    private void told(FallPackets.Tick f, @Nullable Read read, boolean news) {
-        One o = all.get(f.id());
+    private void told(int id, byte[] told, @Nullable Read read, boolean news) {
+        One o = all.get(id);
         if (o == null) return;
         long t = System.nanoTime();
-        told(f.id(), o, f.told(), read, news);
+        told(id, o, told, read, news);
         t = System.nanoTime() - t;
         toldNs += t;
         toldMost = Math.max(toldMost, t);

@@ -1,5 +1,6 @@
 {
   "subtitles.zentix_effects.explosion": "Explosion",
+  "subtitles.zentix_effects.gas": "Air roars out",
   "death.attack.zentix_effects.smoke": "%1$s choked on smoke",
   "death.attack.zentix_effects.smoke.player": "%1$s choked on smoke whilst fighting %2$s",
   "zentix_effects.configuration.title": "Smoke and dust",

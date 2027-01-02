@@ -88,7 +88,7 @@ import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
 import ua.zentix.incoming.target.TargetPicker;
 import ua.zentix.incoming.target.TargetTracker;
-import ua.zentix.incoming.util.SoundWeather;
+import ua.zentix.base.api.sound.SoundWeather;
 import ua.zentix.incoming.util.Terrain;
 import net.minecraft.world.entity.Entity;
 import ua.zentix.incoming.util.Local;

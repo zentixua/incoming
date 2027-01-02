@@ -71,11 +71,13 @@ OUT = os.path.join(ASSETS, "sounds")
 EXPLOSION = os.path.join(ROOT, "mod", "effects", "src", "blast", "resources", "assets", "zentix_effects", "sounds", "explosion")
 # ... and the rumble through the ear (ua.zentix.scene.sound.Ear), blast_rumble_1 as rumble_1
 SCENE = os.path.join(ROOT, "mod", "effects", "src", "scene", "resources", "assets", "zentix_effects", "sounds")
-LIBRARY = {"blast.near", "blast.mid", "blast.far", "blast.sub"}
+LIBRARY = {"blast.near", "blast.mid", "blast.far", "blast.sub", "gas"}
 
 
 def ogg(name):
     """Where the recording lies."""
+    if name.startswith("gas_"):
+        return os.path.join(SCENE, name + ".ogg")
     view = re.fullmatch(r"blast_((near|mid|far|sub|rumble)_\d+)", name)
     if not view:
         return os.path.join(OUT, name + ".ogg")
@@ -84,6 +86,8 @@ def ogg(name):
 
 def resource(name):
     """The recording's name in Incoming's sounds.json."""
+    if name.startswith("gas_"):
+        return f"zentix_effects:{name}"
     return name.replace("blast_rumble_", "zentix_effects:rumble_") if name.startswith("blast_rumble_") else f"incoming:{name}"
 
 
@@ -1313,6 +1317,42 @@ def rumble():
         write(f"blast_rumble_{i}", y, "blast.rumble", "subtitles.incoming.blast", level=0.2)
 
 
+# Gas out of an opening (scene/sound/Roar): one voice each of at most three at once, so three that share no noise.
+GAS_VARIANTS = 3
+GAS_SECONDS = 9.0
+# what is heard of a window of a metre that blows at 150 m/s, Hz: most of its power is at .2·v/width = 30 Hz, which no speaker plays; the client plays it slower for a cave's mouth, faster for a slit
+GAS_TOP = 90
+
+
+def gas():
+    """The roar of a jet, synthesised: no recording of a burst room's mouth is free, and those of jet engines carry their turbines' tones. Noise with the spectrum of fine turbulence (Tam,
+    Golebiowski and Seiner 1996: rises with f^3, falls with f^-1 an octave, as base/api/sound/JetNoise has it), and the large eddies that go by it: its loudness wanders by a few dB, slower
+    for the low part than for the high one, never in a beat. Seamless, for all of it is made on the circle of the loop's length."""
+    n = int(GAS_SECONDS * SR)
+    f = np.fft.rfftfreq(n, 1 / SR)
+
+    def noise(shape):
+        return np.fft.irfft(shape * np.exp(2j * np.pi * rng.random(len(f))), n)
+
+    def wander(hz, db):
+        # eddies of many sizes round one: a hill of an octave and a half, as decibels
+        x = np.maximum(f, 1e-6) / hz
+        w = noise(np.exp(-0.5 * (np.log2(x) / 0.75) ** 2) / np.sqrt(np.maximum(f, 1e-6)))
+        return 10 ** (db * w / np.std(w) / 20)
+
+    for i in range(1, GAS_VARIANTS + 1):
+        y = np.maximum(f, 1e-6) / GAS_TOP * 3 ** 0.25
+        # power an octave is f times power a hertz
+        octave = y ** 3 / (1 + y ** 4)
+        psd = octave / np.maximum(f, 1e-6)
+        psd[f < 20] = 0
+        out = 0
+        for lo, hi, hz, db in ((20, 200, 2.3, 2.6), (200, 1200, 5, 2.0), (1200, 16000, 11, 1.6)):
+            band = np.sqrt(psd) * (1 / (1 + (lo / np.maximum(f, 1e-6)) ** 8) if lo > 20 else 1) / np.sqrt(1 + (f / hi) ** 8)
+            out = out + noise(band) * wander(hz, db)
+        write(f"gas_{i}", engine(out, MOTOR_LUFS, f"gas_{i}"), "gas", "subtitles.zentix_effects.gas", level=0.2)
+
+
 def bunker():
     """Bunker-buster: ground impact, underground blast, gas vent, cavity collapse, ground shake."""
     # no impact crack: the supersonic bomb's flight plays its N-wave (Booms); absent at subsonic speed
@@ -1735,7 +1775,7 @@ def resink():
 
 
 if __name__ == "__main__":
-    PARTS = (drone, shahed_238, missile, kh_101, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, ringing, after, misc, sam, landing, rocket, loiter, grid,
+    PARTS = (drone, shahed_238, missile, kh_101, launch, bomber, blasts, fire, rumble, gas, bunker, sirens, nuke, ringing, after, misc, sam, landing, rocket, loiter, grid,
              sonic)
     PARTS += (scene, front, ground, thunder)
     args = sys.argv[1:]

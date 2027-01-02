@@ -66,6 +66,8 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   log distance rings (within 0.5 dB of the exact sum, `FireRoarTest`) and follows the modelled storm (`FireStorm.map`,
   the pall's flame) and real local fire, not the server's fire count.
 
+- Gas out of an opening: `scene/sound/Roar`, by the stream alone (`JetNoise`).
+
 ## Crater fire
 - `CraterFire`: a continuous fire recording at native speed; level from `Sources.poolFlame` (`POOL_FLAME_EFFICIENCY`,
   gas-flare (est.) proxy, source in its comment; the city storm keeps `FLAME_EFFICIENCY`) and ISO 9613; duration and
@@ -84,7 +86,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   refines obstruction, not audibility: an untraced fire joins at once with its sector's known openness
   (`FireRays.known`). Order: `CraterFire.hear`, rays, mix (`FireRays.tick`); refresh every `FireRays.lag` ticks, volume
   approaching by 0.05 a tick (`FireRaysTest`). The fire core has no Minecraft (`SoundFilters.Path`).
-- No 260-tick repeat: fading files and weapon-dependent speed leave gaps or overlaps.
+- No 260-tick repeat: fading files leave gaps or overlaps.
 
 ## OpenAL and filters
 - `SoundFilters` (air, obstruction, deafness) attach in `PlaySoundSourceEvent` (sound thread) and last to sound end;

@@ -262,6 +262,7 @@ public final class Sandbox {
     private Sandbox() {
         LOG.info("SANDBOX parts: {}", parts.stream().map(SandboxPart::name).toList());
         NeoForge.EVENT_BUS.addListener(this::onScreen);
+        Sent.listen();
         // a part takes every step on the CPU: the server waits for the client's ticks, which lockstep() counts by frames
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre e) -> {
             if (!EXACT && !filming || !ready) { behind = clientTicks; return; }
@@ -811,6 +812,7 @@ public final class Sandbox {
                 snapFrom = c.args().size() == 1 ? null : new double[]{c.number(1), c.number(2, camHeight), c.number(3, camBearing), c.number(4, camLook)};
                 snap = c.args().getFirst();
             }
+            case "sent" -> finish("ok " + Sent.json());
             case "wait" -> waitUntil = tick + (int) c.number(0);
             default -> finish("error " + c);
         }
@@ -1049,6 +1051,7 @@ public final class Sandbox {
         clock = "effect start";
         effectTick = at;
         plays++;
+        Sent.anew();
         gameOffset = Minecraft.getInstance().level.getGameTime() - tick;
         lost = 0;
         LOG.info("SANDBOX effect {} at {} tick {} (now {}) audio {}", pendingCmd, xyz(site), at, tick, audioBytes());
@@ -1711,10 +1714,10 @@ public final class Sandbox {
 
     private String json(Capture c) {
         return String.format(Locale.ROOT, "{\"name\": \"%s\", \"effect\": %s, \"site\": [%.1f, %.1f, %.1f], \"camera\": [%.1f, %.1f, %.1f, %.1f], "
-                        + "\"audio\": {\"file\": \"%s\", \"start\": %d, \"from\": %.2f, \"seconds\": %.2f}, \"clock\": \"t = 0 at %s\", \"frames\": [%s]}\n",
+                        + "\"audio\": {\"file\": \"%s\", \"start\": %d, \"from\": %.2f, \"seconds\": %.2f}, \"clock\": \"t = 0 at %s\", \"sent\": %s, \"frames\": [%s]}\n",
                 c.name, new com.google.gson.JsonPrimitive(lastEffect.toString()), site.x, site.y, site.z, camDist, camHeight, camBearing, camLook,
                 FMLPaths.GAMEDIR.get().resolve("audio.wav").toAbsolutePath(), c.audioStart, (c.audioTick - effectTick) / 20.0, c.wavSeconds,
-                clock, String.join(", ", c.frames));
+                clock, Sent.json(), String.join(", ", c.frames));
     }
 
     private static void write(Path file, String text) {

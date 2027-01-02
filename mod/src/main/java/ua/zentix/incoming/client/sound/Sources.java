@@ -12,7 +12,7 @@ import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.sound.Spectra;
 import ua.zentix.base.api.sound.Spectrum;
 import ua.zentix.incoming.strike.Hearing;
-import ua.zentix.incoming.util.SoundWeather;
+import ua.zentix.base.api.sound.SoundWeather;
 
 import java.util.ArrayList;
 import java.util.Iterator;
