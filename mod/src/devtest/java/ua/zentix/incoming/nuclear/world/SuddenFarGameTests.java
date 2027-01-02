@@ -19,6 +19,7 @@ import net.minecraft.server.players.PlayerList;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
@@ -37,6 +38,7 @@ import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.util.RegionFiles;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +56,7 @@ public final class SuddenFarGameTests {
 
     @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_sudden_far", skyAccess = true, manualOnly = true)
     public static void farRuinsComeWithTheWave(GameTestHelper h) {
-        run(h, 31000, false);
+        run(h, 31000, false, -1);
     }
 
     /** The only player with a far picture is away while the wave passes and comes back before the zone is planned: plans made after that reach them too. */
@@ -62,7 +64,10 @@ public final class SuddenFarGameTests {
     public static void whoComesBackBeforeThePlansIsTold(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ChunkPos t = PrepUnloadGameTests.site(h, 37000);
-        for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, GROUND)));
+        // nobody has been there yet: Voxy has no picture of it, so none is made for its sake
+        ChunkPos unmade = new ChunkPos(t.x + LOOKED + RuinPlanner.REACH + 1, t.z);
+        long made = taken(level);
+        for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) if (!c.equals(unmade)) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, GROUND)));
         List<ChunkPos> looked = ChunkPos.rangeClosed(t, LOOKED).toList();
         Came came = new Came(h, t);
         int[] stage = {0};
@@ -106,6 +111,7 @@ public final class SuddenFarGameTests {
                 default -> {
                     long got = looked.stream().filter(c -> FarPicture.got(level.getServer(), came.player.getUUID(), c.toLong())).count();
                     h.assertTrue(now < since[0] + 700, "ruins of " + got + " chunks of " + looked.size() + " came");
+                    h.assertTrue(taken(level) == made, "land was made for a player with Voxy");
                     if (got == looked.size()) h.succeed();
                 }
             }
@@ -194,7 +200,13 @@ public final class SuddenFarGameTests {
     /** In memory at the burst and gone from it before the wave, as behind a player who jumped away: nobody planned these ruins. */
     @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_sudden_far_left", skyAccess = true, manualOnly = true)
     public static void ruinsOfChunksLeftBeforeTheWave(GameTestHelper h) {
-        run(h, 33000, true);
+        run(h, 33000, true, -1);
+    }
+
+    /** More plans than there is room for: those the far picture has had are let go for the next, and the world gets the same ruins from the settlement. */
+    @GameTest(template = "range", timeoutTicks = 9000, batch = "nuke_sudden_far_room", skyAccess = true, manualOnly = true)
+    public static void usedPlansMakeRoom(GameTestHelper h) {
+        run(h, 43000, false, 20_000);
     }
 
     /** Struck while nobody was there and written to the disk since: who comes later is told of it, and once. */
@@ -240,12 +252,58 @@ public final class SuddenFarGameTests {
         });
     }
 
-    private static void run(GameTestHelper h, int away, boolean left) {
+    /** The same, and before the chunks are read for them somebody else walks in and loads them: the ruins were written long ago, so nothing in the world tells of them any more. */
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "nuke_sudden_far_walked", skyAccess = true, manualOnly = true)
+    public static void whoComesLaterIsToldOfChunksLoadedMeanwhile(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ChunkPos t = PrepUnloadGameTests.site(h, 47000);
+        for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, GROUND)));
+        List<ChunkPos> looked = ChunkPos.rangeClosed(t, LOOKED).toList();
+        NuclearEvents events = NuclearEvents.get(level);
+        Detonation d = new Detonation(events.nextId(), new Vec3(t.getMiddleBlockX() + .5, GROUND + 1, t.getMiddleBlockZ() + .5), GROUND + 1, 1, true, level.getGameTime() - 2000, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
+        events.add(d, level);
+        Came came = new Came(h, t);
+        List<ChunkPos> walked = new ArrayList<>();
+        StrikeGameTests.afterTest(h, () -> walked.forEach(c -> level.getChunkSource().removeRegionTicket(HELD, c, 0, c)));
+        int[] stage = {0};
+        long[] paced = {0}, since = {0};
+        h.onEachTick(() -> {
+            RuinBackgroundGameTests.gamePace(paced);
+            long now = level.getGameTime();
+            if (stage[0] == 0) {
+                if (!NuclearWorld.get(level).settling(level).isEmpty()) return;
+                h.assertTrue(looked.stream().noneMatch(c -> FarLods.inWorld(level, c.toLong())), "the land is in the world still");
+                came.in();
+                stage[0] = 1;
+                return;
+            }
+            UUID id = came.player.getUUID();
+            if (stage[0] == 1) {
+                looked.stream().filter(c -> FarLods.get(level).waitsFor(id, c.toLong())).forEach(walked::add);
+                h.assertTrue(looked.stream().noneMatch(c -> FarPicture.got(level.getServer(), id, c.toLong())), "read before anybody could load them: the check means nothing");
+                if (walked.isEmpty()) return;
+                for (ChunkPos c : walked) {
+                    level.getChunkSource().addRegionTicket(HELD, c, 0, c);
+                    level.getChunk(c.x, c.z);
+                }
+                since[0] = now;
+                stage[0] = 2;
+                return;
+            }
+            long got = looked.stream().filter(c -> FarPicture.got(level.getServer(), id, c.toLong())).count();
+            if (got == looked.size()) h.succeed();
+            h.assertTrue(now < since[0] + 300, "ruins of " + got + " chunks of " + looked.size() + " were told, " + walked.size() + " of them loaded meanwhile");
+        });
+    }
+
+    private static void run(GameTestHelper h, int away, boolean left, long room) {
         ServerLevel level = h.getLevel();
         ChunkPos t = PrepUnloadGameTests.site(h, away);
         for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, GROUND)));
         List<ChunkPos> looked = ChunkPos.rangeClosed(t, LOOKED).toList();
         var chunks = level.getChunkSource();
+        NuclearPrep prep = NuclearWorld.get(level).prep();
+        prep.landedCapForTest(room);
         /* By chunk: whether the last copy it went with has its wall of glass still. */
         Long2BooleanOpenHashMap whole = new Long2BooleanOpenHashMap();
         int[] scorched = {0}, stage = {0};
@@ -253,20 +311,20 @@ public final class SuddenFarGameTests {
         DhUpdates.testSink(level, (l, chunk) -> {
             ChunkPos c = chunk.getPos();
             if (stage[0] < 2 || c.getChessboardDistance(t) > LOOKED) return;
-            boolean stands = false;
-            for (int z = 4; z < 12; z++) stands |= chunk.getSection(chunk.getSectionIndex(GROUND + 2)).getBlockState(8, GROUND + 2 & 15, z).is(Blocks.GLASS);
+            boolean stands = stands(chunk);
             if (stands) scorched[0]++;
             whole.put(c.toLong(), stands);
         });
         FarLods.testViewer(level, t);
         StrikeGameTests.afterTest(h, () -> {
+            prep.landedCapForTest(-1);
             for (ChunkPos c : looked) chunks.removeRegionTicket(HELD, c, 0, c);
             DhUpdates.testSink(level, null);
             FarLods.testViewer(level, null);
             NuclearStrikes.resetForTest(level);
         });
         if (left) for (ChunkPos c : looked) chunks.addRegionTicket(HELD, c, 0, c);
-        long[] last = {0};
+        long[] last = {0}, most = {0};
         h.onEachTick(() -> {
             // disk and plans work in wall time
             RuinBackgroundGameTests.gamePace(paced);
@@ -285,11 +343,30 @@ public final class SuddenFarGameTests {
                 if (left && now == last[0] - WAVE) for (ChunkPos c : looked) chunks.removeRegionTicket(HELD, c, 0, c);
                 // what leaves memory goes to the far picture as it stands: not what is asked about here
                 if (now >= last[0] - 20) stage[0] = 2;
+            } else if (room >= 0) {
+                most[0] = Math.max(most[0], prep.planBytes());
+                h.assertTrue(scorched[0] == 0, scorched[0] + " copies with the houses still whole went to the far picture");
+                h.assertTrue(now < last[0] + 7000, "ruins of " + whole.size() + " chunks of " + looked.size() + " came, plans " + prep.planBytes() + " bytes, settling " + NuclearWorld.get(level).settling(level));
+                if (whole.size() < looked.size() || !NuclearWorld.get(level).settling(level).isEmpty()) return;
+                h.assertTrue(most[0] > room && prep.planBytes() <= room, "the plans never filled the room, or hold it: at most " + most[0] + " bytes, now " + prep.planBytes());
+                for (ChunkPos c : looked) h.assertTrue(!stands(FarLods.savedCopy(level, c.toLong()).join()), "the saved world has the house of " + c + " still");
+                h.succeed();
             } else if (now > last[0] + 200) {
                 h.assertTrue(scorched[0] == 0, scorched[0] + " copies with the houses still whole went to the far picture");
-                h.assertTrue(whole.size() == looked.size(), "ruins of " + whole.size() + " chunks of " + looked.size() + " came within ten seconds of the wave");
+                h.assertTrue(whole.size() == looked.size(), "ruins of " + whole.size() + " chunks of " + looked.size() + " came within ten seconds of the wave, not " + looked.stream().filter(c -> !whole.containsKey(c.toLong())).toList() + " round " + t);
                 h.succeed();
             }
         });
+    }
+
+    /** Squares of land ever asked to be made for the far picture. */
+    private static long taken(ServerLevel level) {
+        long[] zone = FarLods.get(level).zoneStats();
+        return zone[0] + zone[2] + zone[5];
+    }
+
+    private static boolean stands(ChunkAccess chunk) {
+        for (int z = 4; z < 12; z++) if (chunk.getSection(chunk.getSectionIndex(GROUND + 2)).getBlockState(8, GROUND + 2 & 15, z).is(Blocks.GLASS)) return true;
+        return false;
     }
 }

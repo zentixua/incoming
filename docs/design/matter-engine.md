@@ -72,7 +72,7 @@ When the budget is full, the bricks with the smallest value on screen coarsen fi
 the memory and the time of a step have a ceiling whatever the raid. The cells grow by a tenth a step, too slowly for a great burst, whose first step may ask for ten times the bricks there are: what was
 asked first then had them all, and the fireball's smoke stood as a square in its middle. Such a step asks again in larger cells before it reads anything (`MatterEngine.fit`; check: `run.sh surge crowd=1`).
 Its ground is the most of what the render thread has to do for it. Where a great burst is known to come (`Matter.expect` with its events, `Matter.plan`), the surfaces under the widest cells are asked for in flight (`GameBlocks.await`),
-and the bricks of its first half second are made beforehand, by the same pieces that prepare any step and whatever smoke is in the air (`MatterEngine.look`; how: `.claude/rules/matter.md`): made in the burst's first step, some 300 at
+and the bricks of its first half second are made beforehand, by the same pieces that prepare any step and whatever smoke is in the air (`MatterEngine.look`; how: `.claude/rules/matter-time.md`): made in the burst's first step, some 300 at
 once, they left the smoke up to .7 s behind. The burst's own steps find them there; what is not ready, or all of it for a burst nobody knew of, comes with those steps.
 
 ## 4. One step
@@ -314,11 +314,13 @@ In the game (`INCOMING_MATTER=exact`, 512 bricks, CPU renderer; m² of extinctio
 **Cost.** 424 texture reads a cell-step were counted in the first lab shaders; the budget of cells follows the measured time of
 the frame. Real GPU time is a gate, not an estimate.
 
-| Quality | Cells | Memory |
-|---|---|---|
-| LOW | 1.3 M | 204 MB |
-| MEDIUM | 1.8 M | 265 MB |
-| HIGH | 2.6 M | 357 MB |
+| Quality | Cells |
+|---|---|
+| LOW | 1.3 M |
+| MEDIUM | 1.8 M |
+| HIGH | 2.6 M |
+
+Memory: `matter/picture.md`, "Memory on the card".
 
 Limits of the whole engine, ms added to a frame, HIGH, RTX 4060 laptop, 2560 × 1600. They are ceilings with room: what is left goes into the look, and a
 good look that does not fit is shown with its numbers, not cut.
@@ -333,7 +335,7 @@ In the first three seconds after a great burst, when the whole game is at work a
 20 frames a second may run slower than the clock for that time. The memory of an engine is made while the strike that needs it still flies (`Matter.expect`): in the burst's own frame the driver took
 15 to 100 ms for it.
 
-Memory is counted without the frames of a view (117 MB at 2560 × 1600), and all of it is freed in clean air: `matter/picture.md`.
+Memory is counted without the frames of a view (162 MB at 2560 × 1600), and all of it is freed in clean air: `matter/picture.md`.
 
 Needs OpenGL 4.3 with compute, and not from the driver nouveau (`Card`). Without it there is no engine matter, and with `effects_quality` OFF only a detonation's cloud; fire,
 flash and debris stay. No second drawer is kept for that case.

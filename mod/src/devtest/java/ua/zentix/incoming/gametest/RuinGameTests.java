@@ -610,9 +610,9 @@ public final class RuinGameTests {
                     scarred = chunk != null && house != null && chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= d.id()
                             && house.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= d.id();
                 }
-                if (!scarred || NuclearGameTests.left(h, w, d) > 0 || w.prep().heldTiles() > 0) {
+                if (!scarred || NuclearGameTests.left(h, w, d) > 0) {
                     if (level.getGameTime() < d.gameTime() + 2400) return;
-                    failure = "the ruins near the wall did not stand behind 2400 tick after the explosion: left " + NuclearGameTests.left(h, w, d) + ", squares " + w.prep().heldTiles()
+                    failure = "the ruins near the wall did not stand behind 2400 tick after the explosion: left " + NuclearGameTests.left(h, w, d)
                             + ", wall and house chunks scarred " + scarred;
                 } else if (w.scars().ruinStats()[0] == 0) {
                     failure = "not a single chunk fell into place according to a ready-made plan";

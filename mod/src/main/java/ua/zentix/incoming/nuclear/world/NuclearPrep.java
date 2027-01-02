@@ -11,7 +11,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -22,23 +21,16 @@ import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.registry.ModAttachments;
-import ua.zentix.incoming.util.DiskStatus;
 import ua.zentix.incoming.work.WorkScheduler;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.NuclearWarhead;
-import ua.zentix.incoming.strike.AreaLoader;
-import ua.zentix.incoming.work.ChunkLoadPace;
-import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * Prebuilt ruins during ICBM flight (minute and a half): in-memory chunks within ruin radius ({@link Detonation#ruinRadius})
@@ -47,46 +39,16 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * write plan into sections ({@link RuinPlan#apply}): destruction follows front instead of chasing it. Chunks
  * loaded during flight picked up every {@link #REFRESH} ticks; preparation loads nothing.
  * <p>
- * After detonation, zone behind wave: heavy zone (ground pressure from 5 psi) loads in 5×5 squares following front, putting ruins
- * on disk and in Distant Horizons LODs beyond player locations. Each square chunk loads if ruin
- * window ({@link RuinPlanner#REACH}) whole on disk ({@link DiskStatus.State#WHOLE}: headers read in background via
- * {@code chunkScanner}) or memory, same window as disk plan. Strike generates no world: vanilla loads such chunks
- * without generation (chunk whole, neighbors ready, {@code ChunkGenerationTask.canLoadWithoutGeneration}).
- * 1.17 chunk with below-zero retrogen gets disk plan ({@link DiskStatus.State#FINAL}), but zone does not
- * load it: plan awaits player or distant LOD copy ({@link FarLods}). Each chunk held by own non-ticking load ticket
- * ({@link AreaLoader}, {@code ticks = false}, level 33: no ticking even under external tick count), nearest-target squares
- * first, at most {@link #HELD_TILES} at once; queue ({@link ScarQueue}) builds chunk ruins; release square
- * once ruins applied. Unsaved: restart rebuilds preparation from
- * scheduled strike.
+ * After the burst nothing is loaded into the world for these plans: they go to the far pictures ({@link FarLods}), a chunk that loads takes its own ({@link ScarQueue}), and {@link RuinSettle} writes
+ * the saved zone at the pace the server has room for. The zone loaded here once more, 29 km across after 1 Mt, filled a server of 4 GB. Unsaved: restart rebuilds preparation from scheduled strike.
  * <p>
  * Burst location/ground match detonation ({@link NuclearWarhead#geometry}); plan depends neither on time
  * nor detonation seed, only location, yield, scale, and matches detonation there; such detonation
  * takes preparation location, ground and visibility ({@link #planned}).
  */
 public final class NuclearPrep {
-    private static final TicketType<UUID> TYPE = TicketType.create("incoming_nuclear_prep", Comparator.<UUID>naturalOrder());
     /** Ground pressure threshold for prebuilt ruins. */
     static final double PSI = 5;
-    /** Squares: 5×5 chunks whose ruins built together. */
-    private static final int TILE_RADIUS = 2;
-    private static final int TILE = TILE_RADIUS * 2 + 1;
-    /** All square chunks: bit {@code (dx + 2) * 5 + (dz + 2)}. */
-    private static final int ALL = (1 << TILE * TILE) - 1;
-    /**
-     * Square chunk ruin windows: square plus {@link RuinPlanner#REACH} margins; load chunk if window whole on disk.
-     * Do not hold square margins: ruin queue ({@link ScarQueue}) reads edge-chunk windows from disk
-     * ({@link RuinContext#requestWindow}); ready plans need no neighbors (except {@link RuinPlan#neighbourRadius}, holding
-     * their own). Margined 9×9 square means 81 chunks per 25 ruins, tripling behind-wave zone load time (~23 chunks
-     * per second, player lag up to 6514 ticks). Skip individual non-whole-window chunk, not entire square:
-     * otherwise disk plans near explored-world edge and partial chunks would await zone completion.
-     */
-    private static final int WINDOWS_REACH = TILE_RADIUS + RuinPlanner.REACH, WINDOWS = 2 * WINDOWS_REACH + 1;
-    /** Squares released per tick: each means 25 chunk unloads/disk writes this server tick. */
-    private static final int RELEASE_PER_TICK = 2;
-    /** Concurrent loading squares (not all at once: players need world loads too). */
-    private static final int LOADING_TILES = 6;
-    /** Concurrent disk chunk-header reads. */
-    private static final int SCANS = 64;
     /** Minimum ticks before detonation to start preparation. */
     private static final int MIN_LEAD = 100;
     /**
@@ -94,17 +56,20 @@ public final class NuclearPrep {
      * hour it would hold the plans' memory, its area against an earlier strike and the weather its geometry was taken in.
      */
     static final int MAX_LEAD = 12_000;
-    /** Maximum held squares behind wave (loading/ruins queued): server memory. */
-    private static final int HELD_TILES = 6;
     /** Ticks between picking up flight-loaded chunks and logging behind-wave zone progress. */
     private static final int REFRESH = 40, ZONE_REPORT = 600;
-    /** Maximum held-square duration after detonation, ticks. */
+    /** How long after the burst its plans are kept at most, ticks. */
     private static final int ZONE_HOLD = 12_000;
     /**
      * Prebuilt-ruin memory cap, bytes: ready plans, chunk snapshots (memory/disk), in-flight reads, background
      * thread buffers. Beyond cap new reads await plans releasing snapshots; no further plans built above cap.
      */
     static final long PLANS_CAP = 512L << 20;
+    /**
+     * Of it once the burst is there, {@link #giveBack} beyond: the plans of a large saved zone fill the cap, and {@link RuinSettle}, which works in the half of it that is free, would stand still.
+     */
+    private static final long LANDED_CAP = PLANS_CAP / 4;
+    private long landedCap = LANDED_CAP;
     /** Concurrent disk reads and estimated memory per read (parsed city chunk tens of KB). */
     static final int READS = 64;
     static final long READ_BYTES = 96L << 10;
@@ -125,86 +90,6 @@ public final class NuclearPrep {
     private int heapStrikes;
     /** Chunks without a snapshot in the window last looked through ({@link #window}). */
     private final LongArrayList missing = new LongArrayList();
-
-    private enum TileState { SCAN, SKIP, WAIT, LOADING, READY }
-
-    private static final class Tile {
-        final ChunkPos centre;
-        TileState state = TileState.SCAN;
-        /** Square ruin-window chunks with disk result not received/requested. */
-        int unknown = WINDOWS * WINDOWS;
-        /** Square chunks (bits {@link #bit}) with non-whole-disk chunk in ruin window: zone does not load them. */
-        int partial;
-        /** Square chunks whose tickets held (bits {@link #bit}). */
-        int held;
-        /**
-         * Square chunks to hold (bits {@link #bit}): chunks not in memory get their tickets as the load pace allows
-         * ({@link ChunkLoadPace}), so a square's 25 disk loads do not all decode in one gap between ticks.
-         */
-        int want;
-        /** Tickets taken with all chunks already in memory: square loads nothing, uses no load slot. */
-        boolean resident;
-        /** For {@link NukeDiag}: ticket acquisition/all-chunks-full game times, −1 if not yet. */
-        long heldAt = -1, readyAt = -1;
-
-        Tile(ChunkPos centre) {
-            this.centre = centre;
-        }
-
-        /** Chunks zone brings into world: ruin window whole on disk. */
-        int loads() {
-            return ALL & ~partial;
-        }
-
-        static int bit(int dx, int dz) {
-            return 1 << (dx + TILE_RADIUS) * TILE + dz + TILE_RADIUS;
-        }
-
-        /** Square chunk by center offset. */
-        long chunk(int dx, int dz) {
-            return ChunkPos.asLong(centre.x + dx, centre.z + dz);
-        }
-
-        /** Square chunk ticket: unique per chunk, level 33 full loading only. */
-        AreaLoader.Area area(int strike, int dx, int dz) {
-            ChunkPos c = new ChunkPos(centre.x + dx, centre.z + dz);
-            return new AreaLoader.Area(TYPE, c, 0, new UUID(strike, c.toLong()), false);
-        }
-
-        /** Acquire square chunk tickets from {@code chunks} mask: in-memory chunks now, the rest at the load pace. */
-        void hold(ServerLevel level, int strike, int chunks) {
-            want = chunks;
-            holdMore(level, strike);
-        }
-
-        /** Tickets of {@link #want} not yet held, while the load pace allows; whether all are held now. */
-        boolean holdMore(ServerLevel level, int strike) {
-            AreaLoader areas = StrikeWorld.get(level).areas();
-            ChunkLoadPace pace = ChunkLoadPace.of(level.getServer());
-            for (int dx = -TILE_RADIUS; dx <= TILE_RADIUS; dx++) {
-                for (int dz = -TILE_RADIUS; dz <= TILE_RADIUS; dz++) {
-                    int b = bit(dx, dz);
-                    if ((want & ~held & b) == 0) continue;
-                    if (level.getChunkSource().getChunkNow(centre.x + dx, centre.z + dz) == null
-                            && !pace.tryStart(level, centre.x + dx, centre.z + dz)) return false;
-                    areas.hold(level, area(strike, dx, dz));
-                    held |= b;
-                }
-            }
-            return true;
-        }
-
-        /** Release tickets held by square. */
-        void release(ServerLevel level, int strike) {
-            AreaLoader areas = StrikeWorld.get(level).areas();
-            for (int dx = -TILE_RADIUS; dx <= TILE_RADIUS; dx++) {
-                for (int dz = -TILE_RADIUS; dz <= TILE_RADIUS; dz++) {
-                    if ((held & bit(dx, dz)) != 0) areas.release(level, area(strike, dx, dz));
-                }
-            }
-            held = want = 0;
-        }
-    }
 
     private static final class Prep {
         final int strike;
@@ -236,35 +121,18 @@ public final class NuclearPrep {
         Tally tally, lastTally;
         /** Chunks beyond heavy-zone edge within {@link #EDGE}: no prebuilt plans from disk. */
         long[] edge = new long[0];
-        /** Squares by distance; those before {@link #nextTile} are taken or passed over. */
-        List<Tile> tiles = new ArrayList<>();
-        int nextTile;
-        /** The same by their centres. */
-        Long2ObjectOpenHashMap<Tile> tileAt = new Long2ObjectOpenHashMap<>();
-        /** Squares holding tickets (LOADING, READY), nearest first. */
-        final List<Tile> held = new ArrayList<>();
-        /** Memory tight: stop prebuilding, behind-wave squares load only chunks with ready plans. */
+        /** Memory tight: stop prebuilding. */
         boolean heapStop;
-        /** Disk-read queue and results (from I/O thread). */
-        LongArrayList toScan = new LongArrayList();
-        int nextScan, scanning;
-        final ConcurrentLinkedQueue<long[]> scanned = new ConcurrentLinkedQueue<>();
-        /**
-         * For {@link NukeDiag}: square admission stop reasons in ticks (slots, square awaiting disk, wave
-         * not arrived, nothing to acquire, detonation forgotten), released squares: count, ticket → full (sum/max),
-         * full → release, wave → ticket.
-         */
-        final long[] diagStops = new long[6], diagDone = new long[8];
-        /** Times ready square not released because neighbor-waiting chunks lack holds (whole detonation). */
-        long diagRefused;
-        long nextIoReport;
         final RetainedPlans plans = new RetainedPlans();
         /** All-chunk ruins (neighbor fractures): transferred to detonation with plans. */
         @Nullable
         RuinContext ruins;
-        /** Handed to this detonation ID (tickets still held); -1 still flying. */
+        /** The burst itself: {@link #geometry} of a strike in flight has no time yet. */
+        @Nullable
+        Detonation landed;
+        /** Handed to this detonation ID; -1 still flying. */
         int detonation = -1;
-        /** Ruins no longer needed: release a few squares per tick. */
+        /** Ruins no longer needed: ends with the next tick. */
         boolean draining;
         long handedOff;
         boolean announced;
@@ -303,6 +171,11 @@ public final class NuclearPrep {
         int farPlans, diskShots, farSkipped;
         /** {@link #order} cursor: wave-reached chunks submitted to distant LODs ({@link FarLods}). */
         int nextLod;
+        /** Planned a second time ({@link #stale}): no chunk is a third. */
+        final LongOpenHashSet renewed = new LongOpenHashSet();
+        /** After the burst {@link #giveBack} goes round in {@link #turns}, and what it has given back, by how far each brought its chunk down. */
+        int nextBack;
+        final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap gaveBack = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
         /**
          * Heavy-zone chunks in memory at detonation; the rest of {@link #order} is the “far rings” line. Collected from the
          * loaded chunk holders (a few thousand), not by asking for each of the zone's chunks (1 Mt: 524k, 32 ms).
@@ -349,6 +222,15 @@ public final class NuclearPrep {
             }
             if (ruins.planAgain(chunk)) farSkipped--;
             left.add(chunk);
+        }
+
+        /** A landed burst's chunk is planned from the disk once more, as it is there now. */
+        boolean again(ServerLevel level, long chunk) {
+            if (draining || heapStop || zoneRadius < 0 || FarLods.inWorld(level, chunk) || distance(chunk) > zoneRadius) return false;
+            ruins.planLost(chunk);
+            ruins.forget(chunk);
+            left.add(chunk);
+            return true;
         }
 
         /** The chunk has a plan, or one in work, or will be planned on the spot. */
@@ -404,8 +286,9 @@ public final class NuclearPrep {
 
         /** The wave has been there and the plan brings something down: the far picture has got it, or is about to. */
         boolean reached(long chunk, long now) {
-            RuinPlan plan = detonation < 0 ? null : plans.get(chunk);
-            return plan != null && plan.lowered() > 0 && handedOff + ScarQueue.due(geometry, new ChunkPos(chunk)) - geometry.gameTime() <= now;
+            if (gaveBack.get(chunk) > 0) return true;
+            RuinPlan plan = landed == null ? null : plans.get(chunk);
+            return plan != null && plan.lowered() > 0 && ScarQueue.due(landed, new ChunkPos(chunk)) <= now;
         }
 
         Handoff handoff() {
@@ -488,7 +371,7 @@ public final class NuclearPrep {
         for (Prep p : preps) {
             bytes += p.plans.bytes() + p.lods.retainedBytes();
             if (p.ruins != null && p.detonation < 0) bytes += p.ruins.retainedBytes();
-            bytes += (long) (p.order.length + (p.turns == p.order ? 0 : p.turns.length) + p.edge.length + p.toScan.size()) * Long.BYTES;
+            bytes += (long) (p.order.length + (p.turns == p.order ? 0 : p.turns.length) + p.edge.length) * Long.BYTES;
         }
         return bytes;
     }
@@ -507,11 +390,6 @@ public final class NuclearPrep {
             bytes += NuclearWorld.get(other).workingRuinBytes();
         }
         return bytes + (reserveWorkers ? RuinWorkers.bufferBytes(height) : RuinWorkers.residentBufferBytes(height));
-    }
-
-    /** Squares held by tickets (tests). */
-    public int heldTiles() {
-        return preps.stream().mapToInt(p -> p.held.size()).sum();
     }
 
     // ---------------------------------------------------------------- tick
@@ -548,11 +426,10 @@ public final class NuclearPrep {
                     p.lods.clear(level);
                     // before detonation preparation tasks not handed off: abandon
                     if (p.ruins != null && p.detonation < 0) p.ruins.cancelTasks();
-                    if (releaseSome(level, p, RELEASE_PER_TICK) == 0) it.remove();
+                    it.remove();
                     continue;
                 }
                 if (p.detonation >= 0) {
-                    // handed to detonation: behind-wave zone loads squares, releases when ruins applied
                     if (!p.heapStop && heapTight()) stopForHeap(p);
                     Detonation d = events.detonations().stream().filter(x -> x.id() == p.detonation).findFirst().orElse(null);
                     if (p.layout != null) {
@@ -563,24 +440,29 @@ public final class NuclearPrep {
                         p.farAtDetonation = p.order.length - p.loadedAtDetonation.size();
                     }
                     long q0 = System.nanoTime();
-                    behindWave(level, p, scars, d, now, shared);
-                    long q1 = System.nanoTime();
+                    if (landedBytes() > room(p)) giveBack(level, p, shared);
                     if (d != null && p.ruins != null) far(level, p, shared);
-                    long q2 = System.nanoTime();
+                    long q1 = System.nanoTime();
                     if (d != null) farLods(level, p, d, now);
-                    long q3 = System.nanoTime();
+                    long q2 = System.nanoTime();
                     frontLods(level, p, now);
-                    long q4 = System.nanoTime();
-                    if (NukeDiag.ON && q4 - q0 > 20_000_000L) Incoming.LOG.info("DIAG prep #{} tick {}: behind the wave {} ms, far {} ms, far LODs {} ms, front LODs {} ms",
-                            p.detonation, now - p.handedOff, (q1 - q0) / 100_000 / 10.0, (q2 - q1) / 100_000 / 10.0, (q3 - q2) / 100_000 / 10.0, (q4 - q3) / 100_000 / 10.0);
-                    // a zone whose squares are all passed over may have its first plan still to come
-                    boolean planning = d != null && !p.heapStop && !p.capped && !(p.farSubmitted() && p.farRunning.isEmpty());
-                    boolean zoneDone = p.nextTile >= p.tiles.size() && p.held.isEmpty() && !planning;
-                    if (zoneDone && !scars.hasPrepared(p.detonation) || now - p.handedOff > ZONE_HOLD) {
+                    long q3 = System.nanoTime();
+                    if (NukeDiag.ON && q3 - q0 > 20_000_000L) Incoming.LOG.info("DIAG prep #{} tick {}: far {} ms, far LODs {} ms, front LODs {} ms",
+                            p.detonation, now - p.handedOff, (q1 - q0) / 100_000 / 10.0, (q2 - q1) / 100_000 / 10.0, (q3 - q2) / 100_000 / 10.0);
+                    if (now >= p.nextZoneReport && p.tally == null) {
+                        p.nextZoneReport = now + ZONE_REPORT;
+                        p.tally = new Tally();
+                        if (NukeDiag.ON) Incoming.LOG.info("DIAG ruin queue: {}; I/O: {}", NukeDiag.takeWaits(), NukeDiag.io(level));
+                    }
+                    tally(p, scars, d, now);
+                    boolean zoneDone = d == null || p.heapStop || p.capped || p.farSubmitted() && p.farRunning.isEmpty()
+                            // whoever had a far picture may come back: till the saved world has the ruins
+                            || !DhUpdates.enabled(level) && now % 100 == 0 && NuclearWorld.get(level).settling(level).stream().noneMatch(x -> x.detonation() == p.detonation);
+                    if (zoneDone && p.gaveBack.isEmpty() && !scars.hasPrepared(p.detonation) || now - p.handedOff > ZONE_HOLD) {
                         // last finished count (a fresh full pass would cost one long tick)
                         if (p.lastTally != null) report(p, p.lastTally, d != null && p.loadedAtDetonation != null && p.ruins != null);
                         scars.dropPrepared(p.detonation, zone(p));
-                        if (zoneDone && p.farSubmitted() && !p.capped && !p.heapStop) planned.add(p.detonation);
+                        if (zoneDone && p.farSubmitted() && !p.capped && !p.heapStop && p.gaveBack.isEmpty()) planned.add(p.detonation);
                         p.draining = true;
                     }
                     continue;
@@ -596,13 +478,8 @@ public final class NuclearPrep {
                 Incoming.LOG.error("Ruin preparation for strike #{} failed with an exception; dropped", p.strike, e);
                 failed.add(p.strike);
                 if (p.draining) {
-                    // failed while releasing squares: release all, do not retry (otherwise error every tick)
+                    // failed while ending: not again (otherwise error every tick)
                     it.remove();
-                    try {
-                        release(level, p);
-                    } catch (RuntimeException again) {
-                        Incoming.LOG.error("Ruin preparation for strike #{}: tiles not released", p.strike, again);
-                    }
                     continue;
                 }
                 if (p.detonation >= 0) scars.dropPrepared(p.detonation, zone(p));
@@ -618,7 +495,7 @@ public final class NuclearPrep {
             p.geometry = NuclearWarhead.geometry(level, s.surface() ? NuclearWarhead.surfaceAt(level, s.target()) : s.target(), s.yieldKt(), s.airBurst(),
                     (float) IncomingConfig.SERVER.effectsScale());
             Detonation g = p.geometry;
-            // background layout: 15 kt zone ~33 thousand chunks/~1400 squares, costing 50–65 ms on tick
+            // background layout: a 15 kt zone has some 33 thousand chunks
             p.layout = CompletableFuture.supplyAsync(() -> layout(g, List.of()), Util.backgroundExecutor());
             p.ruins = new RuinContext(level, p.geometry);
         }
@@ -733,7 +610,7 @@ public final class NuclearPrep {
     /** Add ready plan to prebuilt ruins; halt further building beyond capacity. */
     private static void keep(ServerLevel level, Prep p, long c, RuinPlan plan) {
         p.plans.put(c, plan);
-        if (p.plans.bytes() + RuinWorkers.bufferBytes(level.getHeight()) > PLANS_CAP && !p.capped) {
+        if (p.plans.bytes() + RuinWorkers.bufferBytes(level.getHeight()) > PLANS_CAP && !p.capped && p.detonation < 0) {
             p.capped = true;
             p.awaitNothing();
             Incoming.LOG.warn("Ruins for strike #{}: finished plans take {} MB — no more ruins are pre-built (plans {}, heavy zone chunks {})",
@@ -744,8 +621,8 @@ public final class NuclearPrep {
     /**
      * Phase 2: heavy zone outside memory. Read chunks in wave-arrival order (each 5×5 window
      * {@link #READS} reads ahead); disk snapshot enters detonation ruins, background threads plan by same
-     * rules as in-memory chunks ({@link RuinContext#submitDisk}). Continues after detonation: behind-wave squares
-     * take ready plans. No world loads; memory under {@link #PLANS_CAP} including plans.
+     * rules as in-memory chunks ({@link RuinContext#submitDisk}). Continues after detonation
+     * while somebody has a far picture. No world loads; memory under {@link #PLANS_CAP} including plans.
      */
     private void far(ServerLevel level, Prep p, WorkClock shared) {
         if (p.heapStop || !IncomingConfig.SERVER.nukeBlockDamage.get()) return;
@@ -804,10 +681,12 @@ public final class NuclearPrep {
                 spent(shared.end(c0));
             }
         }
-        if (p.capped) return;
+        // nobody has a far picture now: the world plans for itself
+        if (p.capped || p.detonation >= 0 && !DhUpdates.enabled(level)) return;
         // window read-ahead in wave order; what the plans' cursor has passed needs no reading
         p.nextRead = Math.max(p.nextRead, p.nextFar);
-        for (int looks = clock.canStart() && shared.canStart() ? LOOKS : READS; looks > 0 && p.nextRead < p.turns.length && p.reading.size() < READS && memory(level) + READ_BYTES <= PLANS_CAP; looks--) {
+        boolean full = p.detonation >= 0 && landedBytes() > landedCap;
+        for (int looks = clock.canStart() && shared.canStart() ? LOOKS : READS; !full && looks > 0 && p.nextRead < p.turns.length && p.reading.size() < READS && memory(level) + READ_BYTES <= PLANS_CAP; looks--) {
             // a window that will be skipped is not read: nobody would take its snapshots
             long c = p.turns[p.nextRead];
             if (!p.settled(c) && window(level, p, c) && !read(level, p, false)) break;
@@ -841,6 +720,32 @@ public final class NuclearPrep {
         }
     }
 
+    /** What the plans of all bursts that have come take: they share {@link #landedCap}. */
+    private long landedBytes() {
+        long bytes = 0;
+        for (Prep p : preps) if (p.detonation >= 0) bytes += p.plans.bytes();
+        return bytes;
+    }
+
+    /** With little memory left a used plan is not kept at all. */
+    private long room(Prep p) {
+        return p.heapStop ? 0 : landedCap;
+    }
+
+    /** Lets plans go that have done their work: the wave has been there and the far pictures have been given the ruins. The settlement plans these chunks again when it comes to them. */
+    private void giveBack(ServerLevel level, Prep p, WorkClock shared) {
+        long c0 = shared.begin();
+        for (int looks = Math.min(TALLY_SLICE, p.turns.length); looks > 0 && landedBytes() > room(p); looks--) {
+            long c = p.turns[p.nextBack];
+            p.nextBack = (p.nextBack + 1) % p.turns.length;
+            RuinPlan plan = p.plans.get(c);
+            if (plan == null || plan == RuinPlan.EMPTY || ScarQueue.due(p.landed, new ChunkPos(c)) >= now || FarLods.waits(level, c) || FarLods.inWorld(level, c)) continue;
+            p.plans.remove(c);
+            p.gaveBack.put(c, plan.lowered());
+        }
+        spent(shared.end(c0));
+    }
+
     /** What became of a zone chunk's turn: done with it, its window is being read, or the threads take no more now. */
     private enum Step { PASSED, READING, BUSY }
 
@@ -851,6 +756,16 @@ public final class NuclearPrep {
      * @param must  those reads ignore the read and memory limits
      */
     private Step plan(ServerLevel level, Prep p, long c, boolean reads, boolean must, WorkClock shared) {
+        // also a turn that only passes counts: over land never made tens of thousands follow one another, seconds in one tick
+        long c0 = shared.begin();
+        try {
+            return turn(level, p, c, reads, must);
+        } finally {
+            spent(shared.end(c0));
+        }
+    }
+
+    private Step turn(ServerLevel level, Prep p, long c, boolean reads, boolean must) {
         // ready, building, or in-memory chunk with neighbors, preplanned by near preparation
         if (p.ruins.failed(c)) {
             // given back meanwhile ({@link Prep#toDisk}, {@link Prep#arrived}); still built on the spot
@@ -873,12 +788,15 @@ public final class NuclearPrep {
             p.await(c);
             return Step.BUSY;
         }
+        if (p.detonation >= 0 && landedBytes() > landedCap) {
+            p.await(c);
+            return Step.BUSY;
+        }
         // bursts without a flight may be many at once, over one place too: they share the room, and wait till another's plans are used
         if (preps.stream().mapToLong(o -> o.plans.bytes()).sum() + RuinWorkers.bufferBytes(level.getHeight()) > PLANS_CAP && preps.size() > 1) {
             p.await(c);
             return Step.BUSY;
         }
-        long c0 = shared.begin();
         try {
             if (!p.ruins.submitDisk(level, new ChunkPos(c))) {
                 p.await(c);
@@ -888,8 +806,6 @@ public final class NuclearPrep {
         } catch (RuntimeException e) {
             Incoming.LOG.error("Pre-built ruins: snapshots of chunk {} from disk failed with an exception; its ruins will be built on the spot", new ChunkPos(c), e);
             p.unplanned(c);
-        } finally {
-            spent(shared.end(c0));
         }
         return Step.PASSED;
     }
@@ -961,7 +877,40 @@ public final class NuclearPrep {
     boolean shownRuined(long chunk, ScarQueue scars) {
         for (Prep p : preps) {
             if (p.draining || !p.far.sent(chunk) && !p.reached(chunk, now)) continue;
-            if (p.detonation < 0 || !scars.ruined(p.detonation, chunk) && (scars.pendingPlan(p.detonation, chunk) || scars.queued(chunk))) return true;
+            if (p.detonation < 0 || !scars.ruined(p.detonation, chunk) && (p.gaveBack.containsKey(chunk) || scars.pendingPlan(p.detonation, chunk) || scars.queued(chunk))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The saved chunk is no longer the one its plan was made for: it was in the world meanwhile, and something has changed it, as the crater does. Planned again from the disk.
+     *
+     * @return whether there is a plan to wait for
+     */
+    boolean stale(ServerLevel level, long chunk) {
+        boolean again = false;
+        for (Prep p : preps) {
+            if (p.detonation < 0 || !p.plans.containsKey(chunk) || !p.renewed.add(chunk)) continue;
+            p.plans.remove(chunk);
+            again |= p.again(level, chunk);
+        }
+        return again;
+    }
+
+    /** Somebody asks for ruins whose plan was given back before the world has them: planned once more. Whether there is a plan to wait for. */
+    boolean askedAgain(ServerLevel level, long chunk, ScarQueue scars) {
+        boolean again = false;
+        for (Prep p : preps) if (p.gaveBack.containsKey(chunk) && !p.plans.containsKey(chunk) && !scars.ruined(p.detonation, chunk)) again |= p.left.contains(chunk) || p.ruins.running(chunk) || p.again(level, chunk);
+        return again;
+    }
+
+    /**
+     * The far pictures have had ruins of this chunk, from a plan given back since, that bring it down at least as far as {@code plan}, and the saved world has not: a copy of it as saved, or with the lighter
+     * ruins, would put its houses up again.
+     */
+    boolean shownBetter(long chunk, @Nullable RuinPlan plan, ScarQueue scars) {
+        for (Prep p : preps) {
+            if (!p.draining && p.gaveBack.containsKey(chunk) && !p.plans.containsKey(chunk) && (plan == null || p.gaveBack.get(chunk) > plan.lowered()) && !scars.ruined(p.detonation, chunk)) return true;
         }
         return false;
     }
@@ -1014,9 +963,9 @@ public final class NuclearPrep {
         return most;
     }
 
-    /** Every chunk of this burst's zone had its turn; the memory ran out for none. */
+    /** Every chunk of this burst's zone had its turn, and its plan is there or written; the memory ran out for none. */
     boolean zonePlanned(int detonation) {
-        for (Prep p : preps) if (p.detonation == detonation) return !p.draining && !p.heapStop && !p.capped && p.layout == null && p.farSubmitted() && p.farRunning.isEmpty();
+        for (Prep p : preps) if (p.detonation == detonation) return !p.draining && !p.heapStop && !p.capped && p.gaveBack.isEmpty() && p.layout == null && p.farSubmitted() && p.farRunning.isEmpty();
         return planned.contains(detonation);
     }
 
@@ -1079,8 +1028,8 @@ public final class NuclearPrep {
         return lo;
     }
 
-    /** Heavy-zone layout: chunks and load squares by distance, and the chunks whose state on disk the squares await. */
-    private record Layout(long[] order, long[] turns, long[] edge, List<Tile> tiles, Long2ObjectOpenHashMap<Tile> tileAt, LongArrayList toScan) {}
+    /** Heavy-zone layout: its chunks by distance and by turn, and those round it. */
+    private record Layout(long[] order, long[] turns, long[] edge) {}
 
     private static void install(Prep p, Layout l) {
         p.layout = null;
@@ -1088,9 +1037,6 @@ public final class NuclearPrep {
         p.turns = l.turns;
         p.zoneRadius = heavyRadius(p.geometry) + 16;
         p.edge = l.edge;
-        p.tiles = l.tiles;
-        p.tileAt = l.tileAt;
-        p.toScan = l.toScan;
     }
 
     /** Side of the squares the zone is gone through by where the eyes are, as a power of two, chunks: neighbours share the windows they are planned from. */
@@ -1115,7 +1061,7 @@ public final class NuclearPrep {
         return turns;
     }
 
-    /** Zone chunks by distance, outside edge, load squares by distance; world-free background work. */
+    /** World-free background work. */
     private static Layout layout(Detonation d, List<ChunkPos> eyes) {
         double radius = heavyRadius(d) + 16;
         int cx = Mth.floor(d.burst().x) >> 4, cz = Mth.floor(d.burst().z) >> 4, r = Mth.ceil(radius / 16) + 1 + EDGE;
@@ -1135,22 +1081,7 @@ public final class NuclearPrep {
         java.util.Arrays.sort(keyed);
         long[] byWave = new long[order.length];
         for (int i = 0; i < order.length; i++) byWave[i] = order[(int) (keyed[i] & 0xFFFFF)];
-        Layout l = new Layout(byWave, turns(byWave, eyes), edge.toLongArray(), new ArrayList<>(), new Long2ObjectOpenHashMap<>(), new LongArrayList());
-        LongOpenHashSet asked = new LongOpenHashSet();
-        for (long c : l.order) {
-            ChunkPos centre = new ChunkPos(Math.floorDiv(ChunkPos.getX(c), TILE) * TILE + TILE_RADIUS, Math.floorDiv(ChunkPos.getZ(c), TILE) * TILE + TILE_RADIUS);
-            if (l.tileAt.containsKey(centre.toLong())) continue;
-            Tile t = new Tile(centre);
-            l.tiles.add(t);
-            l.tileAt.put(centre.toLong(), t);
-            for (int dx = -WINDOWS_REACH; dx <= WINDOWS_REACH; dx++) {
-                for (int dz = -WINDOWS_REACH; dz <= WINDOWS_REACH; dz++) {
-                    long k = t.chunk(dx, dz);
-                    if (asked.add(k)) l.toScan.add(k);
-                }
-            }
-        }
-        return l;
+        return new Layout(byWave, turns(byWave, eyes), edge.toLongArray());
     }
 
     /** Horizontal epicenter distance to nearest chunk point. */
@@ -1158,225 +1089,6 @@ public final class NuclearPrep {
         double x = Math.max(p.getMinBlockX(), Math.min(d.burst().x, p.getMaxBlockX() + 1));
         double z = Math.max(p.getMinBlockZ(), Math.min(d.burst().z, p.getMaxBlockZ() + 1));
         return Math.hypot(x - d.burst().x, z - d.burst().z);
-    }
-
-    /** Whether chunks whole on disk ({@link DiskStatus.State#WHOLE}): memory immediate, others background header reads. */
-    private static void scan(ServerLevel level, Prep p) {
-        for (long[] r; (r = p.scanned.poll()) != null; ) {
-            p.scanning--;
-            answer(p, r[0], r[1] != 0);
-        }
-        while (p.nextScan < p.toScan.size() && p.scanning < SCANS) {
-            long c = p.toScan.getLong(p.nextScan++);
-            if (NuclearTickets.inMemory(level, c) != null) {
-                answer(p, c, true);
-                continue;
-            }
-            p.scanning++;
-            ConcurrentLinkedQueue<long[]> out = p.scanned;
-            DiskStatus.scan(level, new ChunkPos(c)).thenAccept(state -> out.add(new long[]{c, state == DiskStatus.State.WHOLE ? 1 : 0}));
-        }
-    }
-
-    /** Chunk result: not whole means neighboring square chunks (ruin-window radius) not loaded. */
-    private static void answer(Prep p, long chunk, boolean whole) {
-        int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);
-        // the squares whose windows have the chunk: centres stand TILE apart
-        for (int tx = Math.ceilDiv(x - WINDOWS_REACH - TILE_RADIUS, TILE) * TILE + TILE_RADIUS; tx <= x + WINDOWS_REACH; tx += TILE) {
-            for (int tz = Math.ceilDiv(z - WINDOWS_REACH - TILE_RADIUS, TILE) * TILE + TILE_RADIUS; tz <= z + WINDOWS_REACH; tz += TILE) {
-                Tile t = p.tileAt.get(ChunkPos.asLong(tx, tz));
-                if (t == null) continue;
-                if (!whole) {
-                    for (int dx = Math.max(-TILE_RADIUS, x - tx - RuinPlanner.REACH); dx <= Math.min(TILE_RADIUS, x - tx + RuinPlanner.REACH); dx++) {
-                        for (int dz = Math.max(-TILE_RADIUS, z - tz - RuinPlanner.REACH); dz <= Math.min(TILE_RADIUS, z - tz + RuinPlanner.REACH); dz++) t.partial |= Tile.bit(dx, dz);
-                    }
-                }
-                if (--t.unknown == 0 && t.state == TileState.SCAN) t.state = t.loads() == 0 ? TileState.SKIP : TileState.WAIT;
-            }
-        }
-    }
-
-    /**
-     * Squares nearest first, behind front (wave passed nearest square edge), a few loading at once
-     * and at most {@link #HELD_TILES} total; square whose loadable chunks all in memory without ready plans not
-     * held, since ruins already queued. With ready plan, hold without occupying slot: in-memory chunk
-     * may use external ticket (detonation area released on detonation tick); without own ticket it would leave memory before
-     * wave, losing plan. After heap stop, square loads only ready-plan chunks: on-site planning unplanned chunks
-     * would consume scarce memory; their ruins wait for another loader.
-     */
-    private static void load(ServerLevel level, Prep p, ScarQueue scars, Detonation d, long now) {
-        int loading = 0, held = 0;
-        for (Tile t : p.held) {
-            if (t.state == TileState.LOADING) {
-                // the rest of a square's tickets at the load pace; not while ruins in view wait (as for new squares);
-                // after a heap stop only chunks with ready plans, like a new square
-                if (p.heapStop) t.want &= withPlan(p, scars, t) | t.held;
-                if (t.held != t.want && !scars.seenWaiting()) t.holdMore(level, p.strike);
-                if (t.held == t.want && ready(level, t)) {
-                    t.state = TileState.READY;
-                    t.readyAt = now;
-                } else {
-                    loading++;
-                }
-            }
-            if (!t.resident) held++;
-        }
-        int stop = 3;
-        for (; p.nextTile < p.tiles.size(); p.nextTile++) {
-            Tile t = p.tiles.get(p.nextTile);
-            if (t.state == TileState.SCAN) {
-                stop = 1;
-                break; // distance order: distant await nearest disk reads
-            }
-            if (t.state != TileState.WAIT) continue;
-            if (now < d.gameTime() + d.arrivalTicks(nearest(new ChunkPos(t.centre.x - TILE_RADIUS, t.centre.z - TILE_RADIUS), t, d))) {
-                stop = 2;
-                break;
-            }
-            int planned = withPlan(p, scars, t), take = p.heapStop ? planned : t.loads();
-            if (full(level, t.centre, take)) {
-                if (planned == 0) {
-                    t.state = TileState.SKIP;
-                } else {
-                    // all already in memory: tickets hold until ruins, no loads/slot needed
-                    t.hold(level, p.strike, take);
-                    t.resident = true;
-                    p.held.add(t);
-                    t.state = TileState.READY;
-                    t.heldAt = t.readyAt = now;
-                }
-                continue;
-            }
-            if (loading >= LOADING_TILES || held >= HELD_TILES) {
-                stop = 0;
-                break;
-            }
-            // chunks nobody sees wait while ruins in view do: new squares mean disk loads on the server thread
-            if (scars.seenWaiting()) {
-                stop = 5;
-                break;
-            }
-            t.hold(level, p.strike, take);
-            t.state = TileState.LOADING;
-            p.held.add(t);
-            if (NukeDiag.ON) {
-                t.heldAt = now;
-                long wait = now - d.gameTime() - (long) Math.ceil(d.arrivalTicks(nearest(new ChunkPos(t.centre.x - TILE_RADIUS, t.centre.z - TILE_RADIUS), t, d)));
-                p.diagDone[5] += wait;
-                p.diagDone[7]++;
-                p.diagDone[6] = Math.max(p.diagDone[6], wait);
-            }
-            loading++;
-            held++;
-        }
-        p.diagStops[stop]++;
-    }
-
-    /** Loadable square chunks ({@link Tile#loads}) with ready but unapplied plan. */
-    private static int withPlan(Prep p, ScarQueue scars, Tile t) {
-        int chunks = 0;
-        for (int dx = -TILE_RADIUS; dx <= TILE_RADIUS; dx++) {
-            for (int dz = -TILE_RADIUS; dz <= TILE_RADIUS; dz++) {
-                if ((t.loads() & Tile.bit(dx, dz)) != 0 && scars.pendingPlan(p.detonation, t.chunk(dx, dz))) chunks |= Tile.bit(dx, dz);
-            }
-        }
-        return chunks;
-    }
-
-    /** Slant range to nearest square point at ground level. */
-    private static double nearest(ChunkPos corner, Tile t, Detonation d) {
-        double x = Math.max(corner.getMinBlockX(), Math.min(d.burst().x, (t.centre.x + TILE_RADIUS + 1) * 16.0));
-        double z = Math.max(corner.getMinBlockZ(), Math.min(d.burst().z, (t.centre.z + TILE_RADIUS + 1) * 16.0));
-        double dx = x - d.burst().x, dz = z - d.burst().z, dy = d.burst().y - d.groundY();
-        return Math.sqrt(dx * dx + dy * dy + dz * dz);
-    }
-
-    /**
-     * All square chunks centered at {@code centre} fully loaded now: ruins proceed without square. In-memory chunk
-     * below full loading (loaded-world edge) excluded: awaits neighbors without own ticket; skipping square
-     * because of it leaves it without ruins. Exposed for tests.
-     */
-    public static boolean tileFull(ServerLevel level, ChunkPos centre) {
-        return full(level, centre, ALL);
-    }
-
-    /** Square chunks in {@code chunks} mask (bits {@link Tile#bit}) fully loaded now. */
-    private static boolean full(ServerLevel level, ChunkPos centre, int chunks) {
-        for (int dx = -TILE_RADIUS; dx <= TILE_RADIUS; dx++) {
-            for (int dz = -TILE_RADIUS; dz <= TILE_RADIUS; dz++) {
-                if ((chunks & Tile.bit(dx, dz)) != 0 && level.getChunkSource().getChunkNow(centre.x + dx, centre.z + dz) == null) return false;
-            }
-        }
-        return true;
-    }
-
-    /** Zone behind wave (after detonation): header reads, square loads, release ruined squares. */
-    private static void behindWave(ServerLevel level, Prep p, ScarQueue scars, @Nullable Detonation d, long now, WorkClock clock) {
-        if (d != null) {
-            scan(level, p);
-            load(level, p, scars, d, now);
-        } else {
-            // detonation forgotten: stop loading zone behind wave
-            p.nextTile = p.tiles.size();
-            p.diagStops[4]++;
-        }
-        releaseDone(level, p, scars, clock);
-        if (NukeDiag.ON && now >= p.nextIoReport) {
-            p.nextIoReport = now + 200;
-            Incoming.LOG.info("DIAG I/O #{}: {}", p.detonation, NukeDiag.io(level));
-        }
-        if (now >= p.nextZoneReport && p.tally == null) {
-            p.nextZoneReport = now + ZONE_REPORT;
-            p.tally = new Tally();
-            if (NukeDiag.ON) diagReport(level, p, scars, now);
-        }
-        tally(p, scars, d, now);
-    }
-
-    /**
-     * “DIAG” lines (only {@link NukeDiag#ON}): what holds behind-wave zone slots. Square states, admission
-     * stop reasons, released-square durations, non-full chunks in loading squares; ready squares show
-     * chunks blocking release; ruin-queue/disk-read wait reasons.
-     */
-    private static void diagReport(ServerLevel level, Prep p, ScarQueue scars, long now) {
-        int[] states = new int[TileState.values().length];
-        for (Tile t : p.tiles) states[t.state.ordinal()]++;
-        long[] s = p.diagStops, dn = p.diagDone;
-        long n = Math.max(1, dn[0]);
-        Incoming.LOG.info("DIAG zone #{}: tiles SCAN {}, SKIP {}, WAIT {}, LOADING {}, READY {}; headers read {} of {} (in flight {}); "
-                        + "intake stalled, ticks — slots {}, disk reply {}, wave {}, nothing to take {}, detonation forgotten {}, visible ruins {}; released {}: ticket→full avg {} (max {}), "
-                        + "full→released {} ({}), wave→ticket {} ({}); holds for tiles {}, tile releases refused (too few holds) {}",
-                p.detonation, states[0], states[1], states[2], states[3], states[4], p.nextScan - p.scanning, p.toScan.size(), p.scanning,
-                s[0], s[1], s[2], s[3], s[4], s[5], dn[0], dn[1] / n, dn[2], dn[3] / n, dn[4], dn[5] / Math.max(1, dn[7]), dn[6], scars.tileHoldsDiag(), p.diagRefused);
-        java.util.Arrays.fill(s, 0);
-        for (Tile t : p.tiles) {
-            if (t.state == TileState.LOADING) {
-                int notFull = 0;
-                for (int dx = -TILE_RADIUS; dx <= TILE_RADIUS; dx++) {
-                    for (int dz = -TILE_RADIUS; dz <= TILE_RADIUS; dz++) {
-                        if ((t.held & Tile.bit(dx, dz)) != 0 && !Terrain.ready(level, t.centre.x + dx, t.centre.z + dz)) notFull++;
-                    }
-                }
-                Incoming.LOG.info("DIAG tile {} loading for {} ticks: {} of {} chunks not full", t.centre, now - t.heldAt, notFull, Integer.bitCount(t.held));
-            } else if (t.state == TileState.READY) {
-                java.util.Map<String, Integer> why = new java.util.TreeMap<>();
-                String example = null;
-                for (int dx = -TILE_RADIUS; dx <= TILE_RADIUS; dx++) {
-                    for (int dz = -TILE_RADIUS; dz <= TILE_RADIUS; dz++) {
-                        if ((t.held & Tile.bit(dx, dz)) == 0) continue;
-                        long c = t.chunk(dx, dz);
-                        String state = scars.diagState(c, now);
-                        if (state == null && scars.pendingPlan(p.detonation, c)) state = "finished plan, no queued work";
-                        if (state == null) continue;
-                        why.merge(state, 1, Integer::sum);
-                        if (example == null) example = new ChunkPos(c) + " — " + state;
-                    }
-                }
-                Incoming.LOG.info("DIAG tile {} ready for {} ticks (loaded in {}): held by {}{}", t.centre, now - t.readyAt, t.readyAt - t.heldAt,
-                        why.isEmpty() ? "nothing" : why, example == null ? "" : "; e.g. " + example);
-            }
-        }
-        Incoming.LOG.info("DIAG ruin queue: {}", NukeDiag.takeWaits());
     }
 
     /**
@@ -1388,7 +1100,7 @@ public final class NuclearPrep {
         long lateSum, lateMax;
     }
 
-    /** Chunks counted per tick by {@link Tally}: well under a millisecond. */
+    /** Chunks counted per tick by {@link Tally}, or looked through by {@link #giveBack}: well under a millisecond. */
     private static final int TALLY_SLICE = 4096;
 
     /** Advances the zone report by one slice; logs it when complete. */
@@ -1396,7 +1108,11 @@ public final class NuclearPrep {
         Tally t = p.tally;
         if (t == null) return;
         int budget = TALLY_SLICE;
-        for (; t.cursor < p.order.length && budget > 0; t.cursor++, budget--) if (scars.ruined(p.detonation, p.order[t.cursor])) t.done++;
+        for (; t.cursor < p.order.length && budget > 0; t.cursor++, budget--) {
+            if (!scars.ruined(p.detonation, p.order[t.cursor])) continue;
+            t.done++;
+            p.gaveBack.remove(p.order[t.cursor]);
+        }
         boolean far = d != null && p.loadedAtDetonation != null && p.ruins != null;
         if (far) {
             for (; t.farCursor < p.order.length && budget > 0; t.farCursor++, budget--) {
@@ -1427,21 +1143,12 @@ public final class NuclearPrep {
 
     /** Test line: ruined heavy-zone chunks (in memory at detonation and loaded behind wave), distant rings. */
     private static void report(Prep p, Tally t, boolean far) {
-        Incoming.LOG.info("Detonation #{}: zone behind the wave — {} of {} chunks done, tiles held {}", p.detonation, t.done, p.order.length, p.held.size());
+        Incoming.LOG.info("Detonation #{}: zone behind the wave — {} of {} chunks done", p.detonation, t.done, p.order.length);
         if (!far) return;
         // distant rings: outside-memory chunks at detonation already wave-reached, whether plan ready at arrival
         Incoming.LOG.info("Detonation #{}: far rings: ready for the wave {} of {} (after the wave {}: avg {} ticks late, max {}; "
                         + "no plan yet {}, not from disk {}; wave still ahead for {})", p.detonation, t.ready, t.passed, t.late, t.late == 0 ? 0 : t.lateSum / t.late, t.lateMax,
                 t.none, t.unreadable, p.farAtDetonation - t.passed);
-    }
-
-    private static boolean ready(ServerLevel level, Tile t) {
-        for (int dx = -TILE_RADIUS; dx <= TILE_RADIUS; dx++) {
-            for (int dz = -TILE_RADIUS; dz <= TILE_RADIUS; dz++) {
-                if ((t.held & Tile.bit(dx, dz)) != 0 && !Terrain.ready(level, t.centre.x + dx, t.centre.z + dz)) return false;
-            }
-        }
-        return true;
     }
 
     /**
@@ -1513,8 +1220,7 @@ public final class NuclearPrep {
     // ---------------------------------------------------------------- detonation
 
     /**
-     * Detonation: transfer ready ruins at same location/yield/scale (queue processes their chunks first). Hold tickets
-     * until ruins applied.
+     * Detonation: transfer ready ruins at same location/yield/scale (queue processes their chunks first).
      *
      * @return ready ruins; null if unprepared
      */
@@ -1548,6 +1254,9 @@ public final class NuclearPrep {
             }
             long t0 = System.nanoTime();
             p.detonation = d.id();
+            p.landed = d;
+            // the plans had the whole room; the rest of the zone is planned as they go
+            p.capped = false;
             p.handedOff = now;
             p.loadedAtDetonation = inMemory(level, p.geometry != null ? p.geometry : d);
             p.farAtDetonation = p.order.length - p.loadedAtDetonation.size();
@@ -1580,7 +1289,7 @@ public final class NuclearPrep {
     /**
      * A burst without a flight takes the way of one that had it, from the burst on: the ruins nobody holds are planned from disk, the nearest to an eye first ({@link #turns}), go to the far pictures ahead of it
      * where there is time, and with it or soon after where there is none. Without this they waited for {@link RuinSettle}: a city stood whole from afar for minutes.
-     * Only for somebody's far picture: the world itself settles in any case.
+     * Only for somebody's far picture, the world itself settles in any case.
      */
     @Nullable
     Handoff sudden(ServerLevel level, Detonation d, long now) {
@@ -1591,6 +1300,7 @@ public final class NuclearPrep {
         List<ChunkPos> eyes = level.players().stream().filter(DhUpdates::shows).map(ServerPlayer::chunkPosition).toList();
         p.layout = CompletableFuture.supplyAsync(() -> layout(d, eyes), Util.backgroundExecutor());
         p.detonation = d.id();
+        p.landed = d;
         p.handedOff = now;
         p.loadedAtDetonation = inMemory(level, d);
         p.nextZoneReport = now + ZONE_REPORT;
@@ -1624,69 +1334,6 @@ public final class NuclearPrep {
         return new LongOpenHashSet(p.order)::contains;
     }
 
-    /**
-     * After detonation, square whose loaded chunks ruined no longer held; release only a few
-     * per tick: chunk unload writes disk on server tick. Unloaded chunk saved with ruins; chunks
-     * square never loaded (window not whole on disk) do not hold it: ruins follow own path if loaded
-     * by someone else.
-     */
-    private static void releaseDone(ServerLevel level, Prep p, ScarQueue scars, WorkClock clock) {
-        int released = 0;
-        for (Iterator<Tile> it = p.held.iterator(); it.hasNext(); ) {
-            Tile t = it.next();
-            if (released >= RELEASE_PER_TICK || !clock.canStart()) return;
-            if (t.state != TileState.READY) continue;
-            // all chunks ruined, or remainder await only neighbors and hold own tickets
-            boolean done = true;
-            int waiting = 0;
-            for (int dx = -TILE_RADIUS; done && dx <= TILE_RADIUS; dx++) {
-                for (int dz = -TILE_RADIUS; done && dz <= TILE_RADIUS; dz++) {
-                    if ((t.held & Tile.bit(dx, dz)) == 0) continue;
-                    long c = t.chunk(dx, dz);
-                    if (!scars.pendingPlan(p.detonation, c) && !scars.queued(c)) continue;
-                    done = scars.waitsNeighbours(c);
-                    if (done) waiting++;
-                }
-            }
-            if (!done) continue;
-            if (waiting > scars.tileHoldsLeft()) {
-                p.diagRefused++;
-                continue;
-            }
-            long c0 = clock.begin();
-            if (waiting > 0) {
-                for (int dx = -TILE_RADIUS; dx <= TILE_RADIUS; dx++) {
-                    for (int dz = -TILE_RADIUS; dz <= TILE_RADIUS; dz++) if ((t.held & Tile.bit(dx, dz)) != 0) scars.holdForTile(level, t.chunk(dx, dz));
-                }
-            }
-            t.release(level, p.strike);
-            clock.end(c0);
-            t.state = TileState.SKIP;
-            it.remove();
-            released++;
-            if (NukeDiag.ON) {
-                long now = level.getGameTime(), load = t.readyAt - t.heldAt, idle = now - t.readyAt;
-                long[] dn = p.diagDone;
-                dn[0]++;
-                dn[1] += load;
-                dn[2] = Math.max(dn[2], load);
-                dn[3] += idle;
-                dn[4] = Math.max(dn[4], idle);
-            }
-        }
-    }
-
-    /** Release up to {@code limit} squares; returns remaining held count. */
-    private static int releaseSome(ServerLevel level, Prep p, int limit) {
-        for (Iterator<Tile> it = p.held.iterator(); it.hasNext() && limit-- > 0; it.remove()) it.next().release(level, p.strike);
-        return p.held.size();
-    }
-
-    private static void release(ServerLevel level, Prep p) {
-        for (Tile t : p.held) t.release(level, p.strike);
-        p.held.clear();
-    }
-
     /** Release unused asynchronous ownership; detached late reads cannot refill a cancelled preparation. */
     private static void discardPreparation(Prep p) {
         if (p.layout != null) {
@@ -1700,10 +1347,9 @@ public final class NuclearPrep {
         p.plans.clear();
     }
 
-    /** Cancellation, world unload, error: release all tickets; queues no longer need ready ruins handed to detonation. */
+    /** Cancellation, world unload, error: queues no longer need ready ruins handed to detonation. */
     public void clear(ServerLevel level, ScarQueue scars) {
         for (Prep p : preps) {
-            release(level, p);
             discardPreparation(p);
             p.lods.clear(level);
             if (p.ruins != null && p.detonation < 0) p.ruins.cancelTasks();
@@ -1711,5 +1357,21 @@ public final class NuclearPrep {
         }
         preps.clear();
         planned.clear();
+    }
+
+    /** For tests: the room of plans after the burst, bytes; negative: as in the game. */
+    public void landedCapForTest(long bytes) {
+        landedCap = bytes < 0 ? LANDED_CAP : bytes;
+    }
+
+    /** For tests: whether a plan of the chunk is ready. */
+    public boolean planReady(long chunk) {
+        for (Prep p : preps) if (p.plans.containsKey(chunk)) return true;
+        return false;
+    }
+
+    /** For tests: what the ready plans take. */
+    public long planBytes() {
+        return preps.stream().mapToLong(p -> p.plans.bytes()).sum();
     }
 }

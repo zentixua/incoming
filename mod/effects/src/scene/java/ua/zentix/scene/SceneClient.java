@@ -25,6 +25,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.CleanAir;
+import ua.zentix.scene.light.LateLight;
 import ua.zentix.scene.light.PackAir;
 import ua.zentix.scene.sound.Ear;
 import ua.zentix.scene.sound.Envelopes;
@@ -89,6 +90,7 @@ public final class SceneClient {
     private static void views() {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientPlayerNetworkEvent.LoggingIn e) -> FxViews.anchor());
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderFrameEvent.Pre e) -> FxViews.outerFrame());
+        NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre e) -> LateLight.frame(Minecraft.getInstance().level));
         // by the world's own stage: a replay's export draws worlds without the frame's event
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderLevelStageEvent e) -> {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) OpenAir.picture();

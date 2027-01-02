@@ -42,7 +42,8 @@ final class FarAir {
     /** One place of its sky: the direction (unit) and linear light. */
     void add(double x, double y, double z, float r, float g, float b) {
         double up = Math.toDegrees(Math.asin(Math.clamp(y, -1, 1)));
-        if (up < LOWEST || up > HIGHEST + BAND || Math.abs(x * sunX + y * sunY + z * sunZ) > Math.cos(Math.toRadians(DISC))) return;
+        // a direction that is no number passes every comparison turned round: one such place, once, and nothing read was ever shown again
+        if (!(up >= LOWEST && up <= HIGHEST + BAND) || Math.abs(x * sunX + y * sunY + z * sunZ) > Math.cos(Math.toRadians(DISC))) return;
         int w = Math.round(MatterPicture.way((float) x, (float) z)) % WAYS, n = skies[w]++; float[] s = sky[w]; if (4 * n + 4 > s.length) sky[w] = s = Arrays.copyOf(s, 2 * s.length);
         s[4 * n] = (float) up; s[4 * n + 1] = r; s[4 * n + 2] = g; s[4 * n + 3] = b;
     }
@@ -50,6 +51,8 @@ final class FarAir {
     /** All of the frame is told. {@code light}: of the open sky then, which every reading is a share of; {@code seconds} since the last. */
     void end(double light, double seconds) {
         for (int w = 0; w < WAYS; w++) {
+            // whatever spoilt it, it is read anew and not for ever
+            if (!Double.isFinite(known[w] + read[3 * w] + read[3 * w + 1] + read[3 * w + 2])) { known[w] = 0; Arrays.fill(read, 3 * w, 3 * w + 3, 0); }
             known[w] *= Math.exp(-seconds / FORGETS); int n = skies[w]; if (n < 4) continue;
             float[] s = sky[w], ups = new float[n]; for (int i = 0; i < n; i++) ups[i] = s[4 * i];
             Arrays.sort(ups); double low = ups[n / 20]; int m = 0; long[] in = new long[n];
@@ -59,7 +62,7 @@ final class FarAir {
             for (int i = from; i < to; i++) for (int k = 0; k < 3; k++) c[k] += s[4 * (int) in[i] + 1 + k] / (double) (to - from) / light;
             double good = Math.min(m / 16., 1) * (1 - Curves.smooth(0, HIGHEST / 2, low));
             // over a hill stands the sky and not the horizon, darker by a tenth at 2 degrees: while a better look is remembered a worse one is not asked
-            if (good < .02 || good < WORSE * known[w]) continue;
+            if (!(good >= .02 && good >= WORSE * known[w])) continue;
             double a = known[w] < .02 ? 1 : 1 - Math.exp(-seconds / SOON);
             for (int k = 0; k < 3; k++) read[3 * w + k] += (c[k] - read[3 * w + k]) * a;
             known[w] = Math.max(known[w], good);
@@ -95,6 +98,14 @@ final class FarAir {
         StringBuilder s = new StringBuilder("known");
         for (double k : known) s.append(String.format(java.util.Locale.ROOT, " %.1f", k));
         return s.toString();
+    }
+
+    /**
+     * Which way a place of the frame is seen, of length 1. {@code rays}: from the screen back to the camera. From one point of the way to another: the far plane, where an LOD mod pushes it out, is no number, and the sway of a walk moves the eye off the
+     * camera, so that a near point seen from the camera lies elsewhere.
+     */
+    static org.joml.Vector3f way(org.joml.Matrix4f rays, float x, float y, org.joml.Vector3f into) {
+        float fromX = rays.transformProject(into.set(x, y, -1)).x, fromY = into.y, fromZ = into.z; return rays.transformProject(into.set(x, y, 0)).sub(fromX, fromY, fromZ).normalize();
     }
 
     private static float luma(float[] s, int i) { return (float) luma(s[4 * i + 1], s[4 * i + 2], s[4 * i + 3]); }

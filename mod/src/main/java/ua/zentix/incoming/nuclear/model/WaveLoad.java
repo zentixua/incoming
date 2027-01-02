@@ -52,6 +52,11 @@ public record WaveLoad(double peak, double dynamic, double phase) {
         return DRAG * dynamic;
     }
 
+    /** What a thing {@code size} m wide that stands on nothing gets on a square metre of its face, Pa·s: the blow until it has cleared, the wind from then on. */
+    public double push(double size) {
+        return Math.max(0, Shock.reflected(peak) - free()) * Math.min(phase, clearing(size)) / 2 + held(free());
+    }
+
     /** Impulse of a pressure held through the phase, Pa·s. */
     public double held(double pressure) {
         return pressure * phase / 2;

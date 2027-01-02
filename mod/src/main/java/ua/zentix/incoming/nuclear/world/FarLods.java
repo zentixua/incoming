@@ -45,8 +45,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * as disk plan, {@link DiskStatus#scan}): final blocks await plan ({@link #PLAN_WAIT}); partial
  * or absent (explored-world edge: cannot build copy, DH generator would build intact LOD) enters world
  * in 5×5 square ({@link FarZone}): vanilla finishes generation, load path applies ruins, mark sends LOD to DH.
- * 1.17 chunk with below-zero retrogen ({@link DiskStatus.State#FINAL}) that timed out awaiting plan also enters world square:
- * zone behind wave never loads it (requires generation), otherwise LOD remains intact city.
+ * 1.17 chunk with below-zero retrogen ({@link DiskStatus.State#FINAL}) that timed out awaiting plan also enters world square. Both only where the server has DH ({@link DhUpdates#horizons}).
  * <p>
  * Only with DH or Voxy players ({@link DhUpdates#room}, {@code compat/VoxyLods}), only chunks within
  * {@link #FAR_CHUNKS} of player: farther DH by default
@@ -276,7 +275,7 @@ public final class FarLods {
         RuinPlan arrived = NuclearWorld.get(level).prep().arrivedPlan(level, NuclearEvents.get(level), chunk, now);
         Ring ring = f.ringOf(chunk, now);
         // a chunk claim protection denied (empty plan, NuclearClaims) has no ruins or trace to send
-        if (arrived != null && arrived != RuinPlan.EMPTY) kind = RUINS;
+        if (arrived != null && arrived != RuinPlan.EMPTY || NuclearWorld.get(level).prep().askedAgain(level, chunk, NuclearWorld.get(level).scars())) kind = RUINS;
         else if (arrived == null && ring != null && !f.inHeavyZone(chunk, now) && !NuclearClaims.get(level).denied(ring.d.id(), chunk)) kind = SCORCH;
         else if (PowerGrid.get(level).dark(ChunkPos.getX(chunk), ChunkPos.getZ(chunk), ua.zentix.incoming.grid.Blackouts.now(level))) kind = LIGHTS;
         // no plan, trace outside heavy zone or darkness: copy equals disk chunk already sent by LSS
@@ -304,6 +303,11 @@ public final class FarLods {
     /** Chunks waiting to be read for single players. */
     int toldWaiting() {
         return refreshFor.size();
+    }
+
+    /** Whether this chunk waits to be read for this player alone. */
+    boolean waitsFor(java.util.UUID player, long chunk) {
+        return refreshFor.getOrDefault(chunk, java.util.Set.of()).contains(player);
     }
 
     /** No ruins wait to be read for this player's far picture. */
@@ -689,9 +693,17 @@ public final class FarLods {
         if (inWorld(level, r.chunk)) {
             // loaded: world supplies ruins/lamps, LOD via their mark (DhUpdates.mark)
             done(r.chunk);
+            java.util.Set<java.util.UUID> only = refreshFor.remove(r.chunk);
+            if (only != null || (kind & TOLD) != 0) nuclear.told().again(r.chunk, only);
             return false;
         }
         RuinPlan plan = nuclear.prep().arrivedPlan(level, events, r.chunk, now);
+        if (nuclear.prep().shownBetter(r.chunk, plan, nuclear.scars())) {
+            // the settlement sends it once it is written; whoever asked for the ruins gets them as soon as they are planned again
+            if (ruins && nuclear.prep().expects(r.chunk)) ruinQueue.add(r);
+            else done(r.chunk);
+            return false;
+        }
         if (plan == null && ruins) {
             byte state = disk.get(r.chunk);
             if (state == 0 && scanning < SCANS) {
@@ -701,7 +713,7 @@ public final class FarLods {
             if (state == PARTIAL) {
                 // cannot build copy: load into world, ruins via load path (far_zone disabled means wait for player approach)
                 done(r.chunk);
-                if (IncomingConfig.SERVER.nukeFarZone.get()) zone.offer(r.chunk);
+                if (IncomingConfig.SERVER.nukeFarZone.get() && DhUpdates.horizons(level)) zone.offer(r.chunk);
                 partial++;
                 return false;
             }
@@ -711,9 +723,9 @@ public final class FarLods {
             }
             noPlan++;
             if (state == FINAL) {
-                // unplanned 1.17 chunk not loaded by zone behind wave: load as square, ruins via load path
+                // unplanned 1.17 chunk: load as square, ruins via load path
                 done(r.chunk);
-                if (IncomingConfig.SERVER.nukeFarZone.get()) zone.offer(r.chunk);
+                if (IncomingConfig.SERVER.nukeFarZone.get() && DhUpdates.horizons(level)) zone.offer(r.chunk);
                 return false;
             }
             if ((kind & LIGHTS) == 0 && ringOf(r.chunk, now) == null) {
@@ -815,14 +827,19 @@ public final class FarLods {
         for (byte kind : new byte[]{RUINS, SCORCH, LIGHTS, TOLD}) if ((asked & kind) != 0) queue(level, b.chunk, kind);
         if (revision != generation) return;
         if (b.copy == null) {
-            if ("stale plan".equals(b.skip)) stale++;
-            else unread++;
+            if ("stale plan".equals(b.skip)) {
+                stale++;
+                if (NuclearWorld.get(level).prep().stale(level, b.chunk)) queue(level, b.chunk, RUINS);
+            } else unread++;
             return;
         }
         // whatever it was read for, it tells how high the land is
         if (order.unknown(b.chunk)) surface(b.copy);
         // loaded during read: world has own path
-        if (inWorld(level, b.chunk)) return;
+        if (inWorld(level, b.chunk)) {
+            NuclearWorld.get(level).told().again(b.chunk, refreshFor.remove(b.chunk));
+            return;
+        }
         // unruined copy for chunk with front-held ruined copy would overwrite it
         if (!b.ruined && front(level, b.chunk, true)) return;
         // no twins on disk: darken if district dark
@@ -873,6 +890,12 @@ public final class FarLods {
         if (b.copy == null) return null;
         if (PowerGrid.get(level).dark(chunk.getPos().x, chunk.getPos().z, ua.zentix.incoming.grid.Blackouts.now(level))) ChunkLights.applyToCopy(level, b.copy, true);
         return b.copy;
+    }
+
+    /** A copy of this chunk is still to be made, or is being made. */
+    static boolean waits(ServerLevel level, long chunk) {
+        FarLods f = get(level);
+        return f.queued.containsKey(chunk) || f.reading.contains(chunk);
     }
 
     /**

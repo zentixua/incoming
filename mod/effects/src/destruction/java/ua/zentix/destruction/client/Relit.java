@@ -9,7 +9,9 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.LightLayer;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.destruction.DestructionMod;
+import ua.zentix.scene.light.LateLight;
 
 /**
  * Light where many blocks have left. The game has its engine look at every one of them, and a tower took it 200 ms of one frame. But light comes by itself through the air they leave: the engine has to be
@@ -87,13 +89,16 @@ final class Relit {
         if (done) return true;
         if (!found.isDone()) return false;
         LongArrayList[] all = found.join();
-        var engine = level.getChunkSource().getLightEngine();
         for (int work = 0; next < all[0].size() && work < FRAME; next++) {
-            engine.checkBlock(BlockPos.of(all[0].getLong(next)));
+            LateLight.look(level, BlockPos.of(all[0].getLong(next)));
             work += (int) all[1].getLong(next);
         }
         done = next == all[0].size();
         return false;
+    }
+
+    boolean of(@Nullable ClientLevel level) {
+        return this.level == level;
     }
 
     /** Places the engine was told of so far. */

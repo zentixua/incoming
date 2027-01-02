@@ -53,26 +53,11 @@ SWARM = (1, 150, 600, 2550)
 SWARM_FLIES = 300
 
 
-class Patient(soak.Rcon):
-    """The server says it is done a moment before it opens its console."""
-
-    def __call__(self, command):
-        until = time.time() + 30
-        while True:
-            try:
-                return super().__call__(command)
-            except ConnectionRefusedError:
-                if time.time() > until:
-                    raise
-                time.sleep(.5)
-
-
 class Bench(line.Line):
     beside = ["-PworldMods"]
 
     def __init__(self, scene, args):
         soak.Soak.__init__(self, argparse.Namespace(seed=1, players=2, keep=False, heap=args.heap))
-        self.rcon = Patient(self.rport)
         self.names, self.scene, self.bench, self.marks = [], scene, args, []
         self.hills = scene.endswith("-hills")
 
@@ -256,7 +241,7 @@ def run(scene, args, label):
     soak.SERVER = soak.RUN / "server"
     shutil.rmtree(soak.RUN, ignore_errors=True)
     b = Bench(scene, args)
-    b.line = argparse.Namespace(takes=[(0, [])], lss=False)
+    b.line = argparse.Namespace(takes=[(0, [])], lss=False, wave=None)
     b.out = soak.RUN
     try:
         b.go()
