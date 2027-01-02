@@ -1,7 +1,7 @@
 # The nuclear cloud: trials, 1 and 2 January 2027
 
 Stand-alone trials outside the game. Goal: `docs/design/nuke-cloud-goal.md`; how we check: `CHECK.md`; talk between sessions: #1691.
-**State: one model carries all yields and burst heights, `form/best2/jl.py`. Air bursts take `form/air/air.py` (the same model with a flatter cap and a thin hem; its terms are zero at the ground, but its ground pictures were seen to differ slightly from 22 s, cause not found, so the ground films are `jl.py`'s). Artem rejected its motion on 2 January (`judges.md`, end); the cause is being tested, the port waits.** After his choice the work goes to the main account.
+**State: the cloud moves by its own heat, `form/move2/j3.py`.** Artem rejected the given ring (`form/best2/`, `form/air/`) for its motion and approves this one ("much better, more plausible, more logical", 2 January, 15 kt ground). The air is solved from the ground up; the law holds only mean height and size, the first 8 s are still the given ones. 1 Mt stands with the same numbers; 1 and 100 kt and air bursts not tried. Left: the cap too thin after 70 s, 96 ms a step (4070 Ti SUPER). The port waits. Pictures: `pictures/heat-15kt.jpg` (left: the first trial), `pictures/heat-1mt.jpg`.
 
 ## The model
 - The large flow is **given** by a short law (rise, ring, stem draught, wake, wind; `crowd/law.md`, ranges of real bursts `crowd/ranges.md`). Gas, dust and heat are **carried** through it on a grid, with small eddies.
