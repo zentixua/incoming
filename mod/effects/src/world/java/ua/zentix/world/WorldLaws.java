@@ -36,7 +36,7 @@ import ua.zentix.laws.run.Run;
 @Mod(Base.ID)
 public final class WorldLaws {
     /** The one switch between today's way and the engine, for whoever develops it: {@code -Dzentix.laws=true}. */
-    public static final boolean ON = Boolean.getBoolean("zentix.laws");
+    public static final boolean ON = Boolean.getBoolean("zentix.laws") || "core".equals(System.getProperty("zentix.law"));
 
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
     private static final Supplier<AttachmentType<Of>> LAWS = ATTACHMENTS.register("laws", () -> AttachmentType.builder(() -> new Of()).build());
@@ -128,6 +128,25 @@ public final class WorldLaws {
         LevelLaws l = of(level);
         if (l == null) throw new IllegalStateException("the engine is off");
         l.give(cause, in, deed -> Run.burst(deed, At.of(at.getX(), at.getY(), at.getZ()), substance, kg));
+    }
+
+    /** The same of a charge that has cut these blocks where it touched them, or that its body has flown through: its front finds them gone. In one tick at the soonest. */
+    public static void burst(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, int in, List<BlockPos> cut) {
+        LevelLaws l = of(level);
+        if (l == null) throw new IllegalStateException("the engine is off");
+        if (!cut.isEmpty()) l.give(cause, Math.max(1, in) - 1, deed -> Run.bored(deed, cut.stream().mapToLong(p -> At.of(p.getX(), p.getY(), p.getZ())).toArray()));
+        burst(level, at, substance, kg, cause, Math.max(1, in));
+    }
+
+    /** Whether the engine is in that world. */
+    public static boolean there(ServerLevel level) {
+        return of(level) != null;
+    }
+
+    /** Whether anything given in the name of that cause still goes on. */
+    public static boolean goes(ServerLevel level, Cause cause) {
+        LevelLaws l = of(level);
+        return l != null && l.goes(cause);
     }
 
     /** What was said ahead in the name of that cause and has not gone off yet does not. Said again with the same cause, it has moved. */

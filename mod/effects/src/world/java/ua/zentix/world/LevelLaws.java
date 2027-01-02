@@ -217,6 +217,10 @@ final class LevelLaws implements Keeper {
         if (goes) journal.hear(new Line.Off(deeds.of(cause)));
     }
 
+    boolean goes(Cause cause) {
+        return goes && engine.deeds().contains(deeds.of(cause));
+    }
+
     static long chunk(ChunkPos p) {
         return At.chunk(p.x, p.z);
     }
