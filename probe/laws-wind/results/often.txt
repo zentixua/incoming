@@ -10,4 +10,4 @@ villa                           523 blocks: a hundred gusts more take 0; looked 
 brick hall, board roof          828 blocks: a hundred gusts more take 0; looked at anew three times 0; raised by 1 m/s at a time differs by 0, over a tenth in 0 of 21
 glasshouse                      235 blocks: a hundred gusts more take 0; looked at anew three times 0; raised by 1 m/s at a time differs by 0, over a tenth in 0 of 21
 terrace                        1072 blocks: a hundred gusts more take 0; looked at anew three times 0; raised by 1 m/s at a time differs by 0, over a tenth in 0 of 21
-88 s
+100 s

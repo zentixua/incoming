@@ -4,7 +4,7 @@
 
 **Пять строк для Артёма**
 
-1. Ветер теперь берёт дом по частям, как в жизни: у деревянного дома сначала улетают доски с края крыши, потом вся крыша, и только потом валятся стены.
+1. Ветер теперь берёт дом по частям, как в жизни: у деревянного дома сначала улетают доски с края крыши, потом вся крыша, и только потом валятся стены. Но маленькая хижина ещё опрокидывается целиком, вместе с крышей.
 2. Если ветер дует час или налетает сто раз, дом от этого понемногу не рассыпается: что выдержало один порыв, то и стоит.
 3. Землетрясение теперь различает короткую дрожь и долгую качку, и кирпичный дом с бетонными полами падает примерно как настоящий, а не стоит до последнего.
 4. Взрыв в маленькой хижине всё ещё оставляет «клетку» из углов. Правило против этого есть, но с ним большой кирпичный дом падает целиком от среднего заряда и стоит при большом, поэтому я его не отдал.
@@ -14,7 +14,7 @@ Everything here is a building of blocks in the game; nothing of it ran in the ga
 
 ## What speaks against it, first
 
-@@T2@@
+0. **The hut of 3 x 3 keeps its cage** (**P**): 43 of 71 from 1 kg on, as before. The rule that cures it, 9, takes a brick house whole with 10 to 15 kg and not with 19, so it is kept back.
 1. **The roof of a heavy house holds too long** (**P**). Board roofs on brick and stone first go at 62 to 90 m/s where 45 to 60 is usual (**R**, EF scale for wooden houses). Panes that flying things break, and the sharp suction at a roof's corners (-1.8 and more in EN 1991-1-4), are not there.
 2. **A brick chimney 28 high falls at 0.15 g** (tower 38 high 0.20; before rule 10 they fell at 0.13 and 0.14). Asked for were 0.17 to 0.3. A single log pole 40 high now stands more than one 20 high, 0.50 g against 0.34.
 3. **A garden wall one block high that touches a wooden house makes it stronger,** 69 to 90 m/s (the examiner's case): what hangs together has one foot, and the wall lends it its lever. That is the foot's law and is older than this work; I have no cure.
@@ -67,12 +67,12 @@ Number 6 is missing: I tried to trust the "usual wind of 20 m/s" without its mar
 | S1 | all five stay; brick with concrete floors 0.50 to 0.62 g; wood stands 0.84 | met |
 | S2 | 200 long shakes a hundredth under the limit take 0; longer takes no less but for a few blocks of the 6 x 5 stone house (149, then 118) | met but for that one |
 | S3 | tower 0.20 g, **chimney 0.15**; nothing under 20 high moves | **missed** for the chimney |
-| H1 | @@HUT@@ | **missed** |
+| H1 | the hut of boards 43 of 71 from 1 to 8 kg (with rule 9: 71) | **missed** |
 | H2 | 7a and 7c stay; **7b 1.2 % for 2, 17c 0 for 3, 17d 43 % for 60** | **missed** |
-| A1 | **41 of 49** for 42, **11 of 15** for 12, 28 of 28; @@110@@ of 110 for 99 | **missed by one and one** |
-| P1, P2 | @@PRICE@@ | met |
+| A1 | **41 of 49** for 42, **11 of 15** for 12, 28 of 28; 100 of 110 for 99 | **missed by one and one** |
+| P1, P2 | 1.1 s a side, 0.001 ms a tick; 0.7 s | met |
 
-@@T2B@@
+**Trial T2 with the seven** (places drawn by `1ea8066`, 1600 blasts, `results/t2-seven.txt`): half the step 0.6 % (3), a quarter 1.3 % (2), worst building 1.6 (6), roughness 0.3 (3), 2 rows of 24 back by a tenth (2 allowed), none by a quarter; turned, mirrored, shuffled, moved 0; mined and shaken step 0.0. **Passed.** In shakes the roughness is 3.5; the mark sets no line there, and it comes from one tower asked within a hundredth of the g at which it falls. At other places (`a2de302`) 0.8 and 0.2 %, one row back. With 9 as well 1.5 and 0.8 %, but 3 rows back and one by more than a quarter. With 3 and 9 on the law of `cdd7334` 2.2 and 3.7 %; without 3 1.1 and 0.8 %.
 
 ## Every miss that is left
 
@@ -87,11 +87,11 @@ Number 6 is missing: I tried to trust the "usual wind of 20 m/s" without its mar
 | 17c and 17d, at 0.1 and 0.05 s | 0 % for 3; 43 and 24 % for 60 | the same number for 17c; the wave's length is a guess |
 | 23b, 23b' thick posts | 1.54 times for 2; 3.48 for 3.5 | unfair question: a mast that by hand falls in 5 m/s is held to 20 by the promise that what stands has stood; and a hair |
 
-Small houses that still lose less than their authors expected: brick cabin 1 kg 3.5 % for 20, small stone house 11 % for 30, barns 4.4 % for 5 and 24 % for 30 (before: 2, 4, 0 and 14). A brick hut with a concrete roof loses nothing at 1 kg: by this law brick between two floors bears 30 kPa. That is the strength table's to say (step 0a).
+Small houses that still lose less than their authors expected, 1 kg inside: brick cabin 5.8 % for 20, small stone house 7.9 % for 30, the barn of road a nothing for 5, with 4 kg 13 % for 30. A brick hut with a concrete roof loses nothing at 1 kg: by this law brick between two floors bears 30 kPa. That is the strength table's to say (step 0a).
 
 ## Price
 
-Three workers, 250 houses of twelve kinds, 137,000 blocks (`results/price.txt`), four cores of a cloud machine: what each bears from one side 1.6 s, kept until its blocks change; then a day of wind costs 0.0004 ms a tick, for only a number is compared. All sixteen sides 25 s, to be spread over minutes. A storm of 60 m/s that comes at once 2.3 s for 24,000 lost blocks. A shake of 0.8 g on all at once 0.7 s for 68,000.
+Three workers, 250 houses of twelve kinds, 137,000 blocks (`results/price.txt`), four cores of a cloud machine: what each bears from one side 1.1 s, kept until its blocks change; then a day of wind costs 0.001 ms a tick, for only a number is compared. All sixteen sides 18 s, to be spread over minutes. A storm of 60 m/s that comes at once 1.4 s for 20,000 lost blocks. A shake of 0.8 g on all at once 0.7 s for 68,000.
 
 ## What a fresh examiner broke
 
