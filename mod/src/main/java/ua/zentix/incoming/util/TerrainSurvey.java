@@ -1,5 +1,6 @@
 package ua.zentix.incoming.util;
 
+import ua.zentix.world.Made;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.Util;
@@ -45,7 +46,7 @@ import java.util.function.LongPredicate;
  *   <li>Disk chunk: its file's {@code Heightmaps} field, read by chunk I/O thread ({@code chunkScanner}, same
  *   as {@link DiskStatus#scan} headers), without parsing/loading the chunk. Also supplies not-yet-written data
  *   ({@code IOWorker.pendingWrites}); unloaded chunk writes enter its queue before subsequent reads.
- *   Only chunks with final blocks ({@link DiskStatus.State#blocksFinal}) in 1.18+ format qualify.</li>
+ *   Only chunks with final blocks ({@link Made#blocksFinal}) in 1.18+ format qualify.</li>
  *   <li>Chunk absent/partially generated on disk: generator terrain ({@code ChunkGenerator.getBaseHeight}, no
  *   trees or structures, at least sea level), on a Minecraft background thread: grid nodes every {@link #GENERATOR_STEP}
  *   blocks; column uses maximum of its cell's four nodes. Upper estimate for smooth slopes, lower for
@@ -502,7 +503,7 @@ public final class TerrainSurvey {
                 // Read failure does not prove chunk absence: generator could invent terrain for someone else's world.
                 finish(o, null, Terrain.Source.UNKNOWN, true);
                 Incoming.LOG.warn("Terrain survey: reading chunk {} failed", new ChunkPos(o.chunk), e);
-            } else if (tag != null && DiskStatus.of(tag).blocksFinal()) {
+            } else if (tag != null && Made.of(tag).blocksFinal()) {
                 finish(o, null, Terrain.Source.UNKNOWN, false);
             } else if (o.live) {
                 if (toGenerate.add(o)) pump(level);
@@ -550,7 +551,7 @@ public final class TerrainSurvey {
      */
     @Nullable
     static int[] decode(CompoundTag tag, Heightmap.Types type, int minY, int worldHeight) {
-        if (!DiskStatus.of(tag).blocksFinal() || tag.contains("Level", Tag.TAG_COMPOUND)) return null;
+        if (!Made.of(tag).blocksFinal() || tag.contains("Level", Tag.TAG_COMPOUND)) return null;
         CompoundTag maps = tag.getCompound(HEIGHTMAPS);
         if (!maps.contains(type.getSerializationKey(), Tag.TAG_LONG_ARRAY)) return null;
         SimpleBitStorage storage;
