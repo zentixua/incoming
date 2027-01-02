@@ -106,11 +106,19 @@ public final class Doors {
         }
     }
 
-    /** {@link Stand}: a building as it was found, what has gone from it since, what presses on it now; what goes. Nothing is kept. */
+    /** {@link Stand}: a building as it was found, what has gone from it since, what presses on it now; what goes. Nothing is kept but what saves time ({@link Stood}). */
     public static final class TheSolid implements Solid {
+        private final Stood stood;
+        public TheSolid() { this(new Stood()); }
+        private TheSolid(Stood stood) { this.stood = stood; }
+
         @Override public Answer ask(Building b, boolean[] gone, boolean[] taken, List<Press> presses) {
+            // what has become something else is written into the building itself
+            if (b.now() != null) return ask(new Stand(b.found(), b.x().clone(), b.y().clone(), b.z().clone()), b, gone, taken, presses);
+            return stood.ask(b.found(), b.x(), b.y(), b.z(), s -> ask(s, b, gone, taken, presses));
+        }
+        private static Answer ask(Stand s, Building b, boolean[] gone, boolean[] taken, List<Press> presses) {
             int n = b.size();
-            Stand s = new Stand(b.found(), b.x().clone(), b.y().clone(), b.z().clone());
             for (int i = 0; i < n; i++) if (gone[i]) s.here[i] = false;
             Cells now = worn(b.found(), 0, (x, y, z) -> { int i = s.at(x, y, z); return i >= 0 && !s.here[i] ? Stuff.AIR : b.is().at(x, y, z); });
             if (b.now() != null) s.becomes(b.now());
@@ -147,7 +155,8 @@ public final class Doors {
      * that two a little apart press together is not in it yet.
      */
     public static final class TheStruck implements Struck {
-        private final Solid solid = new TheSolid();
+        private final Stood stood = new Stood();
+        private final Solid solid = new TheSolid(stood);
         private static Building becomes(Building b, Becomes w) {
             java.util.Map<Long, Stuff> is = new java.util.HashMap<>();
             for (int i = 0; i < b.size(); i++) is.put(key(b.x()[i], b.y()[i], b.z()[i]), w.now().get(i));
@@ -284,7 +293,12 @@ public final class Doors {
                     int[] x = Arrays.stream(of).map(i -> b.x()[i]).toArray(), y = Arrays.stream(of).map(i -> b.y()[i]).toArray(), z = Arrays.stream(of).map(i -> b.z()[i]).toArray();
                     int up = lift(List.of(u), y);
                     Cells now = left(up);
-                    Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y() + up, u.z()}, u.joules() / Blown.HEAT, 1, false);
+                    // as it was found, whatever hits it afterwards asks for the same
+                    if (of.length == n && up == 0 && b.now() == null) stood.ask(now, x, y, z, s -> { burst(u, of, x, y, z, up, now, s); return 0; }); else burst(u, of, x, y, z, up, now, new Stand(now, x, y, z));
+                }
+
+                private void burst(Burst u, int[] of, int[] x, int[] y, int[] z, int up, Cells now, Stand found) {
+                    Blown w = new Blown(now, found, new int[]{u.x(), u.y() + up, u.z()}, u.joules() / Blown.HEAT, 1, false);
                     Outs o = new Outs(now, x, y, z, w, new Burst(u.when(), u.x(), u.y() + up, u.z(), u.joules(), u.burns(), u.kg(), u.curve(), u.field()));
                     for (double t = Outs.LOOKS; !w.on(t); t += Outs.LOOKS) o.look(t);
                     List<Out> told = new ArrayList<>();
