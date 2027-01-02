@@ -1,0 +1,9 @@
+package ua.zentix.destruction.law;
+import java.util.*;
+/** shakes of random houses with something tall at them */
+final class Tsh { public static void main(String[] a){ long end=System.nanoTime()+(long)(Double.parseDouble(a[2])*1e9); int ran=0; System.out.println("off="+System.getProperty("off"));
+  for(int seed=Integer.parseInt(a[0]);seed<Integer.parseInt(a[1])&&System.nanoTime()<end;seed++){ Fz f=Fz.of(seed); Random r=new Random(seed*31L); int[] b=f.box(); if(f.at.size()>600) continue; int h=24+r.nextInt(40),w=3+r.nextInt(3),x=b[3]+(r.nextInt(3)==0?2:0),z=b[2]+r.nextInt(3); Stuff s=Fz.pick(r,Fz.K,Fz.C,Fz.M,Fz.L,Fz.B); f.box(x,0,z,x+w-1,h-1,z+w-1,s).box(x+1,0,z+1,x+w-2,h-1,z+w-2,Fz.A); for(int y=5;y<h;y+=5) f.box(x,y,z,x+w-1,y,z+w-1,s); ran++; int n=f.at.size();
+   try { String o=""; for(int way:new int[]{0,4}){ int top=0;double at=0; for(double g:new double[]{.1,.15,.2,.3,.45,.65,1,1.5}){ int l=Fuzz.k(f,g,way,2,10); if(l<top-.1*n) o+=" MONO way "+way+" "+at+":"+top+" then "+g+":"+l; if(l>top){top=l;at=g;} } for(double g:new double[]{.2,.45}){ top=0; for(double sec:new double[]{1,5,20,80}){ int l=Fuzz.k(f,g,way,2,sec); if(l<top-.05*n) o+=" LEN way "+way+" g "+g+" s "+at+":"+top+" then "+sec+":"+l; if(l>top){top=l;at=sec;} } 
+      Stand q=f.st(); q.shake(g,way,2,10); int l=q.lost(); for(int k=0;k<4;k++) q.shake(g*(1-.1*k),way,2,10); if(q.lost()>l) o+=" AGAIN g "+g+" way "+way+" "+l+" then "+q.lost();
+      int kk=1+r.nextInt(7); Fz t=f.turned(kk); Stand p=f.st(),u=t.raw(seed); p.shake(g,way,2,10); u.shake(g,(kk&1)==0?way:4-way,2,10); int d=Fz.diff(f,p,t,u,kk); if(d>0) o+=" TURN g "+g+" way "+way+" k"+kk+" "+p.lost()+"/"+u.lost()+" differ "+d; } }
+     if(!o.isEmpty()) System.out.println("#"+seed+" n="+n+" high "+h+o); } catch(Throwable e){ System.out.println("#"+seed+" THROW "+e+Arrays.toString(Arrays.copyOf(e.getStackTrace(),3))); } } System.out.println("ran "+ran); } }

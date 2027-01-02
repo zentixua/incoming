@@ -22,6 +22,8 @@ public final class Blown {
     /** When each block that the push took went, s after the burst; and the last of them. What falls falls then. */
     final double[] when;
     double lastWent;
+    /** Height of the land under the charge. */
+    int floor;
     final Stand.Push px, pz;
     /** What the front brings to each face: peak, how long, when. */
     final double[] peak, lasts, comes;
@@ -38,15 +40,31 @@ public final class Blown {
     private final int[] node, open, went, list;
     private final boolean[] gives;
     private final double fine;
-    private double last, burns, now;
+    double last;
+    private double burns, now;
     private int looks, step;
     private Air air;
     private Bare bare;
     private boolean over;
 
+    /** What a land among others has from without ({@link Together}): the air they share, what the charge's gas does in the open at a place, what stands over a column, and who wants to know what presses. */
+    interface With {
+        Air air(Gas.Land shut, int[] box);
+        Bare bare(double kg, int high, double fine);
+        int top(int x, int z);
+        int high();
+        void presses(int o, double push);
+    }
+    private final With with;
+    /** As {@link #over}, but for the others: who is calm waits for them, for the air is one. */
+    boolean calm;
     Blown(Cells world, Stand s, int[] charge, double kg, double fine) { this(world, s, charge, kg, fine, true); }
+    Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through) { this(world, s, charge, kg, fine, through, null, false); }
     /** All but the time: the front, the box of air, the faces. */
-    Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through) {
+    Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through, With with) { this(world, s, charge, kg, fine, through, with, false); }
+    /** dry: without the gas, for the trial of what it adds (Sure). */
+    Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through, With with, boolean dry) {
+        this.with = with;
         this.fine = fine; this.s = s; this.world = world; c = charge; this.kg = kg;
         int n = s.n;
         broken = new boolean[n];
@@ -67,7 +85,7 @@ public final class Blown {
         // the ground of bare ground is the land under the charge, listed or not
         int low = 0;
         while (low < c[1] && t.at(c[0], low, c[2]).natural()) low++;
-        int lift = low;
+        int lift = floor = low;
         OneFront.Wave wave = OneFront.Wave.tnt(kg);
         // a charge set into a block has that block first: its gas is shut in there with it and presses until it goes; from then on the charge stands in the room the block has left
         int in = s.at(c[0], c[1], c[2]);
@@ -75,9 +93,9 @@ public final class Blown {
         this.t = t;
         OneFront.Land land = new OneFront.Land() {
             public Stuff at(int x, int y, int z) { return t.at(x + c[0], y + c[1], z + c[2]); }
-            public int top(int x, int z) { x += c[0] - lo[0]; z += c[2] - lo[1]; return -c[1] + (x >= 0 && z >= 0 && x < wide && z < deep ? Math.max(tops[x * deep + z], lift - 1) : lift - 1); }
+            public int top(int x, int z) { int other = with == null ? -1 : with.top(x + c[0], z + c[2]); x += c[0] - lo[0]; z += c[2] - lo[1]; return -c[1] + Math.max(other, x >= 0 && z >= 0 && x < wide && z < deep ? Math.max(tops[x * deep + z], lift - 1) : lift - 1); }
             public int low() { return lift - 4 - c[1]; }
-            public int high() { return hi[1] + 1 - c[1]; }
+            public int high() { return (with == null ? hi[1] : Math.max(hi[1], with.high())) + 1 - c[1]; }
         };
         OneFront front = new OneFront(land, 0, 0, 0, wave, WHOLE ? 60 : Math.max(Math.max(Math.max(c[0] - lo[0], hi[0] - c[0]), Math.max(c[2] - lo[1], hi[2] - c[2])), Math.max(c[1] + 1, hi[1] + 1 - c[1])) + 2);
 // what the front takes on its way says only how much of it goes on; whether a wall is lost is asked once, here, by all the push it has had
@@ -103,13 +121,13 @@ public final class Blown {
         // the front's curve has in it what the gas does in the open; the air gives only what the walls add to that: the same charge is worked twice on one grid, among the walls and on bare ground, and the second is taken off. So no rule
         // says what is "inside", and where nothing shuts the gas in the difference is nothing by itself. Past NEAR it is not worked, for so far off nothing of a house breaks, gas or no gas (Far)
         double far = Math.sqrt(sq(c[0], lo[0], hi[0]) + sq(c[2], lo[1], hi[2]) + sq(c[1], 0, hi[1])), cube = Math.cbrt(kg);
-        boolean roof = far <= NEAR * cube;
+        boolean roof = !dry && far <= NEAR * cube && (with != null || !holds(Math.min(1e4, SURE / room(lift))));
         int edge = 3 + (int) Math.ceil(EDGE * cube);
         int[] box = {Math.min(lo[0], c[0] - 1) - edge, -1, Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge + 1, Math.max(hi[1], c[1] + 1) + edge + 1, Math.max(hi[2], c[2] + 1) + edge + 1};
         this.box = box;
         if (fine == 0) { over = true; return; }
-        air = roof ? new Air(this::solid, box[0], box[1], box[2], box[3], box[4], box[5]) : null;
-        bare = roof ? Bare.of(kg, c[1] - lift, fine) : null;
+        air = !roof ? null : with != null ? with.air(this::solid, box) : new Air(this::solid, box[0], box[1], box[2], box[3], box[4], box[5]);
+        bare = !roof ? null : with != null ? with.bare(kg, c[1] - lift, fine) : Bare.of(kg, c[1] - lift, fine);
         if (air != null) {
             air.fine = fine;
             if (RIM) air.from(c[0] + .5, c[1] + .5, c[2] + .5);
@@ -130,6 +148,36 @@ public final class Blown {
         looks = list(node, list);
         if (through) on(Double.MAX_VALUE);
     }
+
+    /** Whether every wall holds so many times what the front brings to it, peak and push: then what gas and echoes add cannot take one either, and the air need not be worked. */
+    boolean holds(double times) {
+        if (times <= 0) return false;
+        for (int o = 0; o < peak.length; o++) if (peak[o] > 0 && Break.breaks(Break.press(t, s.x[o / 6], s.y[o / 6], s.z[o / 6], times * peak[o], times * peak[o] * lasts[o] / Math.E, o % 6 ^ 1))) return false;
+        return true;
+    }
+    /** How much of the room its gas would have on bare ground the charge sees round it, 0 to 1: what shuts it in presses it up by as much. Lines to all the places on a cube's sides, so it is the same turned. */
+    double room(int floor) {
+        int far = (int) Math.ceil(ROOM * Math.cbrt(kg));
+        double has = 0, open = 0;
+        for (int a = -4; a <= 4; a++) for (int b = -4; b <= 4; b++) for (int d = -4; d <= 4; d++) {
+            if (Math.max(Math.abs(a), Math.max(Math.abs(b), Math.abs(d))) < 4) continue;
+            double l = Math.sqrt(a * a + b * b + d * d);
+            int free = 0, bare = 0;
+            for (boolean on = true; bare < far; ) {
+                int x = (int) Math.rint((bare + 1) * a / l), y = c[1] + (int) Math.rint((bare + 1) * b / l), z = (int) Math.rint((bare + 1) * d / l);
+                if (y < floor) break;
+                bare++;
+                if (on &= !solid(c[0] + x, y, c[2] + z)) free = bare;
+            }
+            // a line stands for the less of the sky the nearer it is to a corner of the cube
+            double of = 1 / (l * l * l);
+            has += of * free * free * free;
+            open += of * bare * bare * bare;
+        }
+        return has / open;
+    }
+    /** m / kg^(1/3): twice as far as the gas of a charge goes on bare ground until it presses no more than the air does (15 MJ/kg at 1 atm: 59 m³ a kg, a half ball of 3). */
+    private static final double ROOM = 6;
 
     /** The worked air, and if the charge is too far off for it the land it would have been. */
     private final int[] box;
@@ -159,6 +207,7 @@ public final class Blown {
                     else if (u >= 1 && u < 12) p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
                     top = Math.max(top, Math.abs(p));
                     side[o - 6 * i] = p;
+                    if (with != null) with.presses(o, p * h);
                 }
                 for (int w = from; w < q; w++) {
                     int o = list[w], k = o - 6 * i;
@@ -196,7 +245,8 @@ public final class Blown {
             }
             now += h;
             step++;
-            over = now >= 4 || now > last && now > burns && top < CALM && flights.isEmpty();
+            calm = now > last && now > burns && top < CALM && flights.isEmpty();
+            over = now >= 4 || calm && with == null;
         }
         if (over && end == 0) ends();
         return over;
@@ -228,6 +278,8 @@ public final class Blown {
     }
     /** s in which a thing falls a metre. */
     private static final double FALLS = Math.sqrt(2 / 9.81);
+    /** All are calm: it is over. */
+    void close() { over = true; if (end == 0) ends(); }
     /** The moment of play it has come to, s. */
     double now() { return now; }
 
@@ -253,14 +305,17 @@ public final class Blown {
     static double SHARE = Double.parseDouble(System.getProperty("share", ".01")), FIRST = Double.parseDouble(System.getProperty("first", "1e-4")), LAST = Double.parseDouble(System.getProperty("last", "2e-3"));
 
     /** The gas of a charge on bare ground, on the grid and in the steps of the building's: worked once for a weight and a height and kept, an eighth of it, for the rest is the same turned. */
-    static final class Bare {
+    static class Bare {
         /** The last few asked for: some 10 MB each. */
         private static final Map<String, FutureTask<Bare>> KEPT = new LinkedHashMap<>(16, .75f, true) { protected boolean removeEldestEntry(Map.Entry<String, FutureTask<Bare>> e) { return size() > 8; } };
         static void forget() { synchronized (KEPT) { KEPT.clear(); } }
-        private final int wide, high;
-        private final List<float[]> at = new ArrayList<>();
+        final int wide, high;
+        /** What is worked of it so far, by step; read without the lock. */
+        private record Steps(float[][] at, double[] whens, int n) {}
+        private volatile Steps worked = new Steps(new float[256][], new double[256], 0);
         private final float[] rest;
-        private final List<Double> whens = new ArrayList<>();
+        /** For who answers otherwise. */
+        Bare() { wide = high = 0; rest = null; }
         static Bare of(double kg, int y, double fine) {
             String k = kg + " " + y + " " + fine + " " + REACH;
             FutureTask<Bare> mine = new FutureTask<>(() -> new Bare(kg, y, fine, false)), b;
@@ -275,44 +330,56 @@ public final class Blown {
             wide = (int) Math.ceil(REACH * cube) + 1; high = y + wide;
             rest = new float[(wide + 1) * (wide + 2) / 2 * (high + 1)];
             OneFront.Wave w = OneFront.Wave.tnt(kg);
-            double till = arrives(w, wide) + Math.E * w.impulse(wide) / w.peak(wide), burns = BURNS, now = 0;
+            till = arrives(w, wide) + Math.E * w.impulse(wide) / w.peak(wide);
             int from = full ? -wide : -3;
-            Air r = new Air((a, b, c) -> b < 0, from, -1, from, wide + 1, high + 1, wide + 1);
+            r = new Air((a, b, c) -> b < 0, from, -1, from, wide + 1, high + 1, wide + 1);
             if (!full) r.mirrored();
-            r.fine = fine;
+            r.fine = fine; this.fine = fine; this.kg = kg;
             if (RIM) r.from(.5, y + .5, .5);
             r.give(r.at(0, y, 0), kg * HEAT, kg);
-            double most = 1e9;
-            while (now < till || most > CALM && now < 1) {
+        }
+        private double kg, till, fine, now, most = 1e9;
+        private Air r;
+        /** Worked as far as it is asked, by whoever asks first: who has come to a tenth of a second has no use for the last one. Whether there is such a step. */
+        private synchronized boolean has(int step, double until) {
+            Steps w = worked;
+            while (r != null && (w.n <= step || w.n == 0 || w.whens[w.n - 1] <= until)) {
+                if (!(now < till || most > CALM && now < 1)) { r = null; break; }
                 most = 0;
                 float[] f = new float[(wide + 1) * (wide + 2) / 2 * (high + 1)];
                 for (int b = 0; b <= high; b++) for (int a = 0; a <= wide; a++) for (int c = 0; c <= a; c++) { float q = (float) r.over(r.at(a, b, c)); f[b * (wide + 1) * (wide + 2) / 2 + a * (a + 1) / 2 + c] = q; most = Math.max(most, Math.abs(q)); }
-                at.add(f);
-                whens.add(now);
+                if (w.n == w.at.length) w = new Steps(Arrays.copyOf(w.at, 2 * w.n), Arrays.copyOf(w.whens, 2 * w.n), w.n);
+                w.at[w.n] = f; w.whens[w.n] = now;
+                worked = w = new Steps(w.at, w.whens, w.n + 1);
                 double h = step(now, fine);
-                if (now < burns) r.burn(kg * AFTER * Math.min(h, burns - now) / burns);
-                r.carries = now < burns; r.tau = SWING * step(now, 1); r.on(h);
+                if (now < BURNS) r.burn(kg * AFTER * Math.min(h, BURNS - now) / BURNS);
+                r.carries = now < BURNS; r.tau = SWING * step(now, 1); r.on(h);
                 now += h;
             }
-            steps = r.steps;
+            return step < w.n;
         }
-        private long steps;
-        String says() { return at.size() + " steps of play, " + steps + " of the air, a ball of " + wide + " blocks, " + at.size() * (long) rest.length * 4 / 1000000 + " MB kept"; }
-        String apart(Bare o) { float m = 0; for (int i = 0; i < at.size(); i++) for (int j = 0; j < at.get(i).length; j++) m = Math.max(m, Math.abs(at.get(i)[j] - o.at.get(i)[j])); return at.size() + " and " + o.at.size() + " steps, " + m + " Pa apart"; }
+        /** The next step of it, for a thread that has nothing better to do; false: there is none. */
+        boolean ahead() { return has(worked.n, -1); }
+        /** All of it at once, for a clock. */
+        Bare whole() { has(Integer.MAX_VALUE, 0); return this; }
+        String says() { whole(); return worked.n + " steps of play, a ball of " + wide + " blocks, " + worked.n * (long) rest.length * 4 / 1000000 + " MB kept"; }
+        String apart(Bare o) { has(Integer.MAX_VALUE, 0); o.has(Integer.MAX_VALUE, 0); float m = 0; for (int i = 0; i < worked.n; i++) for (int j = 0; j < worked.at[i].length; j++) m = Math.max(m, Math.abs(worked.at[i][j] - o.worked.at[i][j])); return worked.n + " and " + o.worked.n + " steps, " + m + " Pa apart"; }
         int at(int x, int y, int z) { int a = Math.max(Math.abs(x), Math.abs(z)), c = Math.min(Math.abs(x), Math.abs(z)); return y < 0 || y > high || a > wide ? -1 : y * (wide + 1) * (wide + 2) / 2 + a * (a + 1) / 2 + c; }
         /** How far along the way from the charge to there the worked ball ends, of the whole. */
         double within(int x, int y, int z) { return (wide - 1.) / Math.max(Math.max(Math.abs(x), Math.abs(z)), Math.abs(y)); }
         /** Over, at a moment, between the two steps beside it. */
         double then(double now, int node) {
             if (now < 0) return 0;
-            int k = Collections.binarySearch(whens, now);
+            Steps w = worked;
+            if (w.n == 0 || w.whens[w.n - 1] <= now) { has(-1, now); w = worked; }
+            int k = Arrays.binarySearch(w.whens, 0, w.n, now);
             if (k < 0) k = -k - 2;
-            if (k >= at.size() - 1) return at(k)[node] * (k == at.size() - 1 ? 1 : 0);
-            double t = (now - whens.get(k)) / (whens.get(k + 1) - whens.get(k));
-            return at.get(k)[node] * (1 - t) + at.get(k + 1)[node] * t;
+            if (k >= w.n - 1) return at(k)[node] * (k == w.n - 1 ? 1 : 0);
+            double t = (now - w.whens[k]) / (w.whens[k + 1] - w.whens[k]);
+            return w.at[k][node] * (1 - t) + w.at[k + 1][node] * t;
         }
         /** Pressure at that step by place; none once it has rested. */
-        float[] at(int step) { return step < at.size() ? at.get(step) : rest; }
+        float[] at(int step) { Steps w = worked; return step < w.n ? w.at[step] : has(step, -1) ? worked.at[step] : rest; }
     }
 
     /** What the blocks that go at this moment ask of the air, by its blocks: each block of air is asked once, for all of them together. So no one of them is first. */
@@ -356,11 +423,15 @@ public final class Blown {
     }
 
     /** What burns on after the burst takes as long as its gas needs to find air: a wave four and a half times across some 8 m (after Oswald 2018; est.). Measured along lines through the charge, one log before the door changed it. */
-    private static final double BURNS = .08;
+    static final double BURNS = .08;
     /** In units of a charge's own size, m / kg^(1/3): past this from all that is asked the gas is not worked. At 4 a fence post that came nearer than the house turned it on for the house too. */
     static final boolean RIM = !Boolean.getBoolean("still");
     static double EDGE = Double.parseDouble(System.getProperty("edge", "1"));
-    static double REACH = Double.parseDouble(System.getProperty("reach", "5"));
+    /** How large a ball of bare ground is worked, in the same units; past it its gas goes on as a ball does ({@link Bare#within}). At 3, 4 and 5 the same ruins, at 2 no longer (Balls); its price goes with the cube. */
+    static double REACH = Double.parseDouble(System.getProperty("reach", "3"));
+    /** So many times what the front brings a house holds in every wall when its gas is left out. In 855 runs the gas changed the answer of none that held more than 2.3 times (Sure); a house with panes seldom holds that much, and there it is worked. */
+    /** So many times what the front brings a house holds in every wall when its gas is left out, and as many times more as the charge is shut in ({@link #room}). Of a thousand houses whose answer the gas changed none held more than 3.2 times (Sure). */
+    static double SURE = Double.parseDouble(System.getProperty("sure", "5"));
     static final double NEAR = Double.parseDouble(System.getProperty("near", "16"));
     private static double sq(int v, int lo, int hi) { double d = Math.max(0, Math.max(lo - v, v - hi)); return d * d; }
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }

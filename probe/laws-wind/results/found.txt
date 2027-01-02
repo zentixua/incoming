@@ -1,0 +1,30 @@
+113 plans: 1 faults untouched, at 20 m/s from eight sides, or in a shake of 0.03 g
+31: cottage loses 9 of 295
+31: cottage loses 18 of 295
+31: #1699 5a loses 20 of 20
+31: #1699 5b loses 68 of 68
+31: #1699 5c loses 24 of 24
+31: #1699 5d loses 104 of 104
+31: #1699 5e loses 40 of 40
+31: #1699 5f loses 28 of 28
+31: #1699 5g loses 104 of 104
+31: #1699 15 loses 234 of 234
+31: #1699 19a loses 9 of 295
+31: #1699 19a loses 18 of 295
+31: #1699 20a loses 86 of 89
+31: #1699 20b loses 86 of 89
+31: #1699 21b loses 65 of 65
+twenty 7 at 0.03 g loses 129
+31: twenty 19 loses 9 of 295
+31: twenty 19 loses 18 of 295
+31: c 5 loses 1 of 854
+31: c 8 loses 1 of 854
+31: c 19 loses 12 of 20
+31: c 20 loses 12 of 20
+31: c 26 loses 84 of 87
+31: c 27 loses 84 of 87
+31: c 28 loses 9 of 295
+31: c 28 loses 18 of 295
+31: c 35 loses 65 of 65
+31: c 37 loses 65 of 65
+36 s

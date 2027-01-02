@@ -1,0 +1,7 @@
+250 houses, 137419 blocks, three workers
+  the houses read and their strength as found 0.13 s
+  asked once in a wind of 30 m/s 0.22 s, 189 blocks lost
+  what each bears from one side 1.10 s (sixteen sides 17.5 s)
+  then a tick in which nobody is over that 0.00082 ms (0 over)
+  a storm of 60 m/s that comes at once 1.39 s, 19677 blocks lost
+  a shake of 0.1 g 0.13 s, 0 lost; of 0.8 g 0.69 s, 68418 lost
