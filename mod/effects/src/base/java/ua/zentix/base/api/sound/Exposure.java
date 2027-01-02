@@ -109,11 +109,26 @@ public final class Exposure {
      */
     public static double reach(double kg) {
         // almost every charge is heard there: where its range ends need not be looked for
-        return kg > 0 && ofCharge(kg, FURTHEST) > NIGHT ? FURTHEST : Math.min(FURTHEST, audible(kg));
+        return kg >= Ends.KG ? FURTHEST : Math.min(FURTHEST, audible(kg));
     }
 
     /** As much as a quiet night gives the ear in the time it sums over, dB·s. */
     private static final double NIGHT = QUIET_NIGHT_A + 10 * Math.log10(INTEGRATION_S);
+
+    /** The least charge heard at {@link #FURTHEST}, kg: some hundredths. Looked for once, when first asked. */
+    private static final class Ends {
+        static final double KG = least();
+
+        private static double least() {
+            double lo = 1e-6, hi = 1e6;
+            for (int i = 0; i < 60; i++) {
+                double mid = Math.sqrt(lo * hi);
+                if (ofCharge(mid, FURTHEST) > NIGHT) hi = mid;
+                else lo = mid;
+            }
+            return hi;
+        }
+    }
 
     private static double solve(double kg) {
         double threshold = NIGHT, lo = 1, hi = 1e7;

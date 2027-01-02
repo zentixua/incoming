@@ -36,6 +36,12 @@ class ShownTest {
         }
     }
 
+    /** The short answer for what is heard at the furthest is that of the law. */
+    @Test
+    void theShortAnswerIsTheLaws() {
+        for (double kg = 1e-4; kg < 1e5; kg *= 1.3) assertEquals(Math.min(Exposure.FURTHEST, Exposure.audible(kg)), Exposure.reach(kg), .01 * Exposure.FURTHEST, kg + " kg");
+    }
+
     /** Rock lets nothing out into the open land; what gets out of a cellar goes as far as so much alone would. */
     @Test
     void aBlastInACaveStaysThere() {
