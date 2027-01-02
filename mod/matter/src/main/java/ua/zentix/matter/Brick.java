@@ -35,6 +35,7 @@ final class Brick {
     double soot, dust;
     /** Contrast of the plainest ray from the eye through it ({@code sheer.csh}), and how fast its matter goes for that ({@link Leaving#pace}). */
     double contrast = 1; int thin;
+    double fast;
     /** What its blocks let through was read; its cells while they wait to be sent. */
     boolean opened;
     java.nio.ByteBuffer cells;

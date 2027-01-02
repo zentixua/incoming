@@ -960,6 +960,22 @@ public final class MatterEngine {
     private double end;
 
     /** The moving solids from the next step on, in the engine's coordinates and time. */
+    /**
+     * TRIAL (level-steps): what there is to solve, near first and then far: bricks, blocks awake. Far: of 8 m cells and wider by its distance alone (the law of Matter.calm), with no finer brick in it that is near. Then the far bricks that stand beside near ones or whose
+     * level ends at a near one (the border), the fastest air of the far, cells a second, and bricks whose blocks all sleep, near and far.
+     */
+    double[] lets() {
+        double[] r = new double[8]; ByteBuffer d = BufferUtils.createByteBuffer(grid.slots * 32); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, live); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d);
+        Set<Brick> far = new HashSet<>();
+        for (int l = 0; l < grid.deep; l++) for (Brick b : grid.levels.get(l)) { boolean f = MatterGrid.ACROSS[l] >= 8 && own(law.angle, cells, away(b)) >= 8; for (Brick c : b.child) f &= c == null || far.contains(c); if (f) far.add(b); }
+        for (Brick b : grid.at) {
+            if (b == null) continue; int f = far.contains(b) ? 1 : 0, on = Long.bitCount(d.getLong(b.slot * 32 + 16)); r[f]++; r[2 + f] += on; if (on == 0) r[6 + f]++;
+            if (f == 1) { r[5] = Math.max(r[5], b.fast); boolean edge = false; for (int k : new int[]{12, 14, 10, 16, 4, 22}) { Brick n = b.near[k]; edge |= n == null ? b.parent == null || !far.contains(b.parent) : !far.contains(n); } if (edge) r[4]++; }
+        }
+        return r;
+    }
+    int cutIn() { return inParts; }
+
     void solids(List<Bodies.Held> now) { bodies.set(now); }
 
     /** Moves everything {@code dt} on at once, with what the causes give meanwhile. */
@@ -1822,7 +1838,7 @@ public final class MatterEngine {
                 double leak = (d.get(i + 4) & 0xffffffffL) / 1e4, speed = (d.get(i + 5) & 0x7fffffff) / 100.;
                 if (leak > worstDivergence) { worstDivergence = leak; leakiest = b; }
                 if (speed > topSpeed) { topSpeed = speed; swiftest = b; }
-                double fast = (d.get(i + 18) & 0xffffffffL) / 100. / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), FINEST); crossed = Math.max(crossed, fast); if (b.roofed) blows = Math.max(blows, fast); crossing[b.level] = Math.max(crossing[b.level], fast); crossers[b.level]++;
+                double fast = (d.get(i + 18) & 0xffffffffL) / 100. / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), FINEST); b.fast = fast; crossed = Math.max(crossed, fast); if (b.roofed) blows = Math.max(blows, fast); crossing[b.level] = Math.max(crossing[b.level], fast); crossers[b.level]++;
                 race = Math.max(race, (d.get(i + 17) & 0xffffffffL) / 100.);
                 if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
