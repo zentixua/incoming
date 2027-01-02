@@ -28,7 +28,7 @@ public final class FireBench {
     private static final int SIDE = 200, MINUTES = 10, START = 400, STRIKES = 100;
     private final SplittableRandom rnd = new SplittableRandom(7);
     private final double[] ms = new double[1200];
-    private long began;
+    private long began, cpu;
     private int tick, before;
 
     public FireBench() {
@@ -95,8 +95,12 @@ public final class FireBench {
         for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, -2, -20), o.offset(SIDE + 20, 16, SIDE + 20))) if (Fires.burns(l, p)) burn++;
         for (double m : ms) if (m > 50) over++;
         Arrays.sort(ms);
-        System.out.printf("FIRES %s minute %d: %d blocks burn, %d of %d left; tick %.2f ms on average, 95%% %.2f, worst %.1f, %d over 50%n", KIND, (t + 1) / ms.length, burn, left(l), before,
-                Arrays.stream(ms).average().orElse(0), ms[ms.length * 95 / 100], ms[ms.length - 1], over);
+        // what works beside the tick is paid for as well
+        long now = ((com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean()).getProcessCpuTime();
+        double all = (now - cpu) / 1e6 / ms.length;
+        cpu = now;
+        System.out.printf("FIRES %s minute %d: %d blocks burn, %d of %d left; tick %.2f ms on average, 95%% %.2f, worst %.1f, %d over 50; all threads %.2f ms a tick%n", KIND, (t + 1) / ms.length, burn, left(l), before,
+                Arrays.stream(ms).average().orElse(0), ms[ms.length * 95 / 100], ms[ms.length - 1], over, all);
         System.out.flush();
         if (t + 1 >= MINUTES * ms.length || burn == 0) Runtime.getRuntime().halt(0);
     }

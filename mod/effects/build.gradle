@@ -19,7 +19,7 @@ def parts = [
     scene: ['base'],                        // its client half: the one Matter, light, ear, shake
     destruction: ['base', 'scene'],         // scene and matter: client halves only
     fire: ['base', 'scene'],
-    blast: ['base', 'scene', 'destruction'],
+    blast: ['base', 'world', 'scene', 'destruction'],   // gives its bursts to the engine, and the engine's loose blocks to the falls
 ]
 parts.each { part, uses ->
     def set = sourceSets.create(part)

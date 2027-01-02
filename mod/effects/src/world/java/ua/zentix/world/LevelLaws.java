@@ -22,6 +22,7 @@ import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongFunction;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
@@ -33,6 +34,7 @@ import net.minecraft.world.level.chunk.storage.EntityStorage;
 import net.minecraft.world.level.chunk.storage.SimpleRegionStorage;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
@@ -43,8 +45,10 @@ import ua.zentix.laws.core.Held;
 import ua.zentix.laws.core.Journal;
 import ua.zentix.laws.core.Laws;
 import ua.zentix.laws.core.Line;
+import ua.zentix.laws.core.Loose;
 import ua.zentix.laws.core.Unsaved;
 import ua.zentix.laws.core.View;
+import ua.zentix.laws.core.Write;
 import ua.zentix.laws.core.Writer;
 import ua.zentix.laws.run.Run;
 import ua.zentix.laws.said.Voice;
@@ -411,7 +415,43 @@ final class LevelLaws implements Keeper {
         journal.tick();
         kick();
         took(Took.TICK, began);
+        flies();
         rests();
+    }
+
+    /** In the air, and with who flies them. */
+    private final Map<Write.Piece, Loose> flown = new HashMap<>();
+    private final Flyer.Back back = new Flyer.Back() {
+        @Override
+        public void lies(Loose l, BlockPos at) {
+            back(l, Run.landed(l, At.of(at.getX(), at.getY(), at.getZ())));
+        }
+
+        @Override
+        public void bits(Loose l, BlockPos at) {
+            back(l, Run.shattered(l, At.of(at.getX(), at.getY(), at.getZ())));
+        }
+
+        @Override
+        public void strikes(Loose l, BlockPos at, Direction face, double peak, double push, double speed) {
+            // as the laws count faces: east, west, up, down, south, north
+            int k = 2 * (face.getAxis() == Direction.Axis.X ? 0 : face.getAxis() == Direction.Axis.Y ? 1 : 2) + (face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 0 : 1);
+            if (!closed) journal.hear(new Line.Give(0, Run.knock(l.deed(), At.of(at.getX(), at.getY(), at.getZ()), k, peak, push, speed)));
+        }
+    };
+
+    private void back(Loose l, Laws.Mail said) {
+        if (flown.remove(l.piece()) != null && !closed) journal.hear(new Line.Give(0, said));
+    }
+
+    /** What has left the world since the last tick goes to who flies it; after a start all that was in the air, from where it stood. */
+    private void flies() {
+        Flyer by = WorldLaws.flyer;
+        if (by == null) return;
+        Map<Long, List<Flyer.Body>> all = new LinkedHashMap<>();
+        for (Loose l : engine.aloft()) if (flown.putIfAbsent(l.piece(), l) == null)
+            all.computeIfAbsent(l.deed(), d -> new ArrayList<>()).add(new Flyer.Body(l, Hand.pos(l.piece().at()), names.state(l.code()), new Vec3(l.vx(), l.vy(), l.vz()).scale(20)));
+        all.forEach((deed, bodies) -> by.fly(level, deeds.cause(deed), bodies, back));
     }
 
     /** With the game's own saving: the record takes the place of the log. */

@@ -40,8 +40,6 @@ public final class Writer {
             // a piece is laid down only after it was taken, and what comes later to that block only after that
             if (!g.loaded(At.chunk(w.at())) || held.contains(w.at()) || lays && e.has(w) == Due.Has.WAITS) { held.add(w.at()); continue; }
             Held value = lays ? e.has(w) == Due.Has.HAND ? e.hand(w.piece()) : Held.NOTHING : g.at(w.at());
-            // it lies as its fall has left it
-            if (w.what() == Write.What.LAY && value.code() != 0 && value.code() != w.code()) value = new Held(w.code(), value.holds());
             Write.How how = lays && e.has(w) == Due.Has.LOST ? Write.How.EMPTY : !block ? Write.How.DONE : e.gameChanged(w) ? Write.How.GONE : e.foundSince(w) || g.keeps(w.deed(), w.at()) ? Write.How.KEPT : Write.How.DONE;
             // something else stands there and nobody said so: land the game has made since, or a mod that writes past the game. It is a change of the game's like any other, and told now
             if (how == Write.How.DONE && block) {
