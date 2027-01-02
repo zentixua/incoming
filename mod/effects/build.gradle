@@ -61,7 +61,12 @@ dependencies {
     baseCompileOnly("dev.ryanhcode.sable:sable-common-${minecraft_version}:${sable_version}") { transitive = false }
     labCompileOnly("dev.ryanhcode.sable:sable-common-${minecraft_version}:${sable_version}") { transitive = false }
     // trains and contraptions (Contraptions.Parts), if Create is there
-    ['base', 'lab'].each { add("${it}CompileOnly", "maven.modrinth:create:${create_version}") { transitive = false } }
+    ['base', 'lab'].each {
+        add("${it}CompileOnly", "maven.modrinth:create:${create_version}") { transitive = false }
+        add("${it}CompileOnly", "net.createmod.ponder:ponder-neoforge:${ponder_version}") { transitive = false }
+    }
+    // HooksTest reads its classes
+    testRuntimeOnly("maven.modrinth:create:${create_version}") { transitive = false }
     // Distant Horizons: the depth of its terrain (scene/view/DhDepthApi), if it is there
     sceneCompileOnly "maven.modrinth:distanthorizonsapi:${dh_api_version}"
     // Sodium: which build of a section is drawn (destruction/client/sodium), if it is there
