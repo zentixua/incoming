@@ -14,10 +14,13 @@ import org.joml.Quaternionf;
 public interface Flown {
     /**
      * @param key   his own name for it
-     * @param from  where it stood: the world has nothing there any more
+     * @param from  where it stood, and may stand yet until it {@link #begins}
      * @param speed m/s, as it was pushed off; {@link Vec3#ZERO}: it has lost its hold
      */
     record Body(Object key, BlockPos from, BlockState is, Vec3 speed) {}
+
+    /** The players are shown it from this tick on: its block may go, if it stands yet. */
+    default void begins(Object key) {}
 
     /** One block of a {@link Part}, by where it was in the frame of what it broke off. */
     record Of(Object key, BlockPos own, BlockState is) {}

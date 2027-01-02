@@ -186,6 +186,30 @@ public final class Voice implements Laws {
         });
     }
 
+    /** Not of the language: what blocks there have bent so far already, 0 to 1, by what came before; the next blow finds them the weaker. In the name of that deed. */
+    public void worn(Deed deed, Map<Long, Float> share) {
+        if (!(deed instanceof Doing d)) throw new IllegalArgumentException("a deed comes from give");
+        Map<Long, List<Long>> by = new TreeMap<>();
+        for (long a : new TreeSet<>(share.keySet())) by.computeIfAbsent(At.chunk(a), c -> new ArrayList<>()).add(a);
+        out.soon(() -> by.values().forEach(l -> {
+            float[] f = new float[l.size()];
+            for (int k = 0; k < f.length; k++) f[k] = share.get(l.get(k));
+            out.hear(new Line.Give(0, Run.worn(d.number, l.stream().mapToLong(a -> a).toArray(), f)));
+        }));
+    }
+
+    /** By which the engine knows it. */
+    public static long number(Deed deed) { return ((Doing) deed).number; }
+
+    /** Not of the language: a charge so deep in that ground has gone off by another way than this engine's, and its shake goes to all that stands there. TNT, kg; m. */
+    public void heave(Place at, Cause by, double kg, double depth, ua.zentix.destruction.law.GroundShock.Medium in) {
+        here(at);
+        known(by);
+        if (!by.may("blocks")) return;
+        long n = named(Gift.at(at, 0, by), 0).number;
+        out.soon(() -> { if (!by.may("falls")) out.hear(new Line.Holds(n)); out.hear(new Line.Give(0, Run.heave(n, block(at.x(), at.y(), at.z()), kg, depth, in))); });
+    }
+
     void end(Doing d) {
         out.soon(() -> {
             if (d.over) return;
@@ -246,7 +270,7 @@ public final class Voice implements Laws {
         if (!d.cause.may("blocks")) return;
         Place p = now.at();
         if (!d.cause.may("falls")) out.hear(new Line.Holds(d.number));
-        out.hear(new Line.Rule(d.number, Run.rule(d.number, p.x(), p.y(), p.z(), now.radius(), now.times())));
+        out.hear(new Line.Rule(d.number, Run.rule(d.number, p.x(), p.y(), p.z(), now.radius(), now.times(), now.plus(), d.since, now.over())));
         d.judged.clear();
         if (was != null && !(was.at().equals(p) && was.radius() == now.radius())) judges(d, was);
         d.judged.clear();
@@ -290,7 +314,7 @@ public final class Voice implements Laws {
             if (!Run.rules(w)) throw new IllegalArgumentException("nobody knows what " + w + " is");
             if (w.contains("/") && facts.substance(w.substring(w.indexOf('/') + 1)) == null) throw new IllegalArgumentException("nobody knows what " + w.substring(w.indexOf('/') + 1) + " is");
         }
-        for (String w : r.plus().keySet()) { if (!Set.of("weight", "ground", "wind").contains(w)) throw new IllegalArgumentException("nobody knows what " + w + " is"); throw not("adds to " + w); }
+        for (String w : r.plus().keySet()) { if (w.equals("weight")) throw not("adds to " + w); if (!Run.STIRS.contains(w)) throw new IllegalArgumentException("nobody knows what " + w + " is"); if (r.plus().get(w)[1] != 0) throw not("has a " + w + " go up and down"); }
         if (r.at().frame() != null) throw not("holds round a body");
         if (r.stick()) throw not("sticks to matter that moves");
         return r;

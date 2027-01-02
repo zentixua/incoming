@@ -106,13 +106,19 @@ public final class Doors {
         }
     }
 
-    /** {@link Stand}: a building as it was found, what has gone from it since, what presses on it now; what goes. Nothing is kept. */
+    /** {@link Stand}: a building as it was found, what has gone from it since, what presses on it now; what goes. Nothing is kept but what saves time ({@link Stood}). */
     public static final class TheSolid implements Solid {
+        private final Stood stood;
+        public TheSolid() { this(new Stood()); }
+        private TheSolid(Stood stood) { this.stood = stood; }
+
         @Override public Answer ask(Building b, boolean[] gone, boolean[] taken, List<Press> presses) {
+            return stood.ask(b.found(), b.x(), b.y(), b.z(), b.now() != null, s -> ask(s, b, gone, taken, presses));
+        }
+        private static Answer ask(Stand s, Building b, boolean[] gone, boolean[] taken, List<Press> presses) {
             int n = b.size();
-            Stand s = new Stand(b.found(), b.x().clone(), b.y().clone(), b.z().clone());
             for (int i = 0; i < n; i++) if (gone[i]) s.here[i] = false;
-            Cells now = (x, y, z) -> { int i = s.at(x, y, z); return i >= 0 && !s.here[i] ? Stuff.AIR : b.is().at(x, y, z); };
+            Cells now = worn(b.found(), 0, (x, y, z) -> { int i = s.at(x, y, z); return i >= 0 && !s.here[i] ? Stuff.AIR : b.is().at(x, y, z); });
             if (b.now() != null) s.becomes(b.now());
             boolean[] broken = new boolean[n];
             double[][] v = new double[3][n];
@@ -147,7 +153,8 @@ public final class Doors {
      * that two a little apart press together is not in it yet.
      */
     public static final class TheStruck implements Struck {
-        private final Solid solid = new TheSolid();
+        private final Stood stood = new Stood();
+        private final Solid solid = new TheSolid(stood);
         private static Building becomes(Building b, Becomes w) {
             java.util.Map<Long, Stuff> is = new java.util.HashMap<>();
             for (int i = 0; i < b.size(); i++) is.put(key(b.x()[i], b.y()[i], b.z()[i]), w.now().get(i));
@@ -185,18 +192,46 @@ public final class Doors {
                             fronts.forEach(this::front);
                             continue;
                         }
+                        if (stirs(todo.get(next))) { stir(todo.get(next++), now); continue; }
                         // all that comes in one moment and is no burst is one question
                         List<Solid.Press> press = new ArrayList<>();
                         boolean[] taken = new boolean[n];
-                        for (; next < todo.size() && todo.get(next).when() == now && !(todo.get(next) instanceof Burst); next++) switch (todo.get(next)) {
+                        for (; next < todo.size() && todo.get(next).when() == now && !(todo.get(next) instanceof Burst) && !stirs(todo.get(next)); next++) switch (todo.get(next)) {
                             case Hit h -> press.add(new Solid.Press(h.block(), h.face(), h.peak(), h.push()));
                             case Taken t -> taken[t.block()] = !gone[t.block()];
                             case Burst u -> throw new IllegalStateException();
                             case Becomes w -> throw new IllegalStateException();
+                            case Shake u -> throw new IllegalStateException();
+                            case Wind u -> throw new IllegalStateException();
                         }
                         ask(now, taken, press);
                     }
+                    // what still blows or shakes finds what the others have left
+                    if (next == todo.size() && last <= until) for (Came c : todo) if (stirs(c) && c.when() + length(c) > last && went.size() + lost > (int) known.getOrDefault(c, 0)) stir(c, last);
                     return next == todo.size() && last <= until;
+                }
+
+                private static boolean stirs(Came c) { return c instanceof Shake || c instanceof Wind; }
+                private static double length(Came c) { return c instanceof Shake s ? s.seconds() : ((Wind) c).seconds(); }
+                /** How much had gone when each of them was last asked; and of that, what another law took. */
+                private final java.util.Map<Came, Integer> known = new java.util.HashMap<>();
+                private int lost;
+
+                /** {@code from}: nothing of it goes before that. */
+                private void stir(Came c, double from) {
+                    List<Integer> on = c instanceof Shake k ? k.on() : ((Wind) c).on();
+                    int[] of = on == null ? IntStream.range(0, n).toArray() : on.stream().mapToInt(i -> i).toArray();
+                    if (Arrays.stream(of).allMatch(i -> gone[i])) { known.put(c, went.size() + lost); return; }
+                    Stand s = new Stand(b.found(), Arrays.stream(of).map(i -> b.x()[i]).toArray(), Arrays.stream(of).map(i -> b.y()[i]).toArray(), Arrays.stream(of).map(i -> b.z()[i]).toArray());
+                    for (int k = 0; k < of.length; k++) if (gone[of[k]]) s.here[k] = false;
+                    if (b.now() != null) s.becomes(b.now());
+                    for (Stirs.Gone g : c instanceof Shake k ? Stirs.shake(s, k.g(), k.way(), k.beat(), k.seconds()) : Stirs.wind(s, ((Wind) c).pa(), ((Wind) c).wx(), ((Wind) c).wz(), ((Wind) c).seconds())) {
+                        double when = Math.max(from, c.when() + g.when());
+                        gone[of[g.block()]] = true;
+                        went.add(new Gone(of[g.block()], when, g.fell(), g.vx(), 0, g.vz(), c));
+                        last = Math.max(last, when);
+                    }
+                    known.put(c, went.size() + lost);
                 }
 
                 private void ask(double now, boolean[] taken, List<Solid.Press> press) {
@@ -204,7 +239,7 @@ public final class Doors {
                     Solid.Answer a = solid.ask(b, gone.clone(), taken, press);
                     for (Solid.Press p : press) if (a.goes()[p.block()] == Solid.Goes.STANDS && !gone[p.block()] && !taken[p.block()]) bends(found, p.block(), b.x()[p.block()], b.y()[p.block()], b.z()[p.block()], p.face(), p.peak(), p.push(), now);
                     for (int i = 0; i < n; i++) {
-                        if (taken[i]) { gone[i] = true; continue; }
+                        if (taken[i]) { gone[i] = true; lost++; continue; }
                         if (gone[i] || a.goes()[i] == Solid.Goes.STANDS) continue;
                         gone[i] = true;
                         went.add(new Gone(i, now, a.goes()[i] == Solid.Goes.FALLS, a.vx()[i], a.vy()[i], a.vz()[i]));
@@ -274,7 +309,7 @@ public final class Doors {
                 private Cells left(int up) {
                     java.util.Set<Long> lost = new java.util.HashSet<>();
                     for (int i = 0; i < n; i++) if (gone[i]) lost.add(key(b.x()[i], b.y()[i], b.z()[i]));
-                    return lost.isEmpty() && up == 0 ? b.is() : (p, q, r) -> lost.contains(key(p, q - up, r)) ? Stuff.AIR : b.is().at(p, q - up, r);
+                    return lost.isEmpty() && up == 0 && b.now() == null ? b.found() : worn(b.found(), -up, (p, q, r) -> lost.contains(key(p, q - up, r)) ? Stuff.AIR : b.is().at(p, q - up, r));
                 }
 
                 private void burst(Burst u) {
@@ -283,7 +318,12 @@ public final class Doors {
                     int[] x = Arrays.stream(of).map(i -> b.x()[i]).toArray(), y = Arrays.stream(of).map(i -> b.y()[i]).toArray(), z = Arrays.stream(of).map(i -> b.z()[i]).toArray();
                     int up = lift(List.of(u), y);
                     Cells now = left(up);
-                    Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y() + up, u.z()}, u.joules() / Blown.HEAT, 1, false);
+                    // as it was found, whatever hits it afterwards asks for the same
+                    if (of.length == n && up == 0 && b.now() == null) stood.ask(now, x, y, z, false, s -> { burst(u, of, x, y, z, up, now, s); return 0; }); else burst(u, of, x, y, z, up, now, new Stand(now, x, y, z));
+                }
+
+                private void burst(Burst u, int[] of, int[] x, int[] y, int[] z, int up, Cells now, Stand found) {
+                    Blown w = new Blown(now, found, new int[]{u.x(), u.y() + up, u.z()}, u.joules() / Blown.HEAT, 1, false);
                     w.on(1e9);
                     List<Blown.Gone> l = w.answer();
                     java.util.Map<Long, Integer> index = new java.util.HashMap<>();
@@ -307,6 +347,14 @@ public final class Doors {
             };
         }
         private static long key(int x, int y, int z) { return (long) (x + 100_000) << 40 | (long) (y + 100_000) << 20 | z + 100_000; }
+    }
+
+    /** These cells, bent as far as those were that lie {@code low} lower. */
+    private static Cells worn(Cells of, int low, Cells now) {
+        return new Cells() {
+            @Override public Stuff at(int x, int y, int z) { return now.at(x, y, z); }
+            @Override public double strain(int x, int y, int z) { return of.strain(x, y + low, z); }
+        };
     }
 
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }

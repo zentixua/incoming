@@ -35,6 +35,29 @@ public final class Step implements Sees {
         return (T) a;
     }
 
+    private static final Object HANGS = new Object();
+    /**
+     * {@link Hangs#together}, found once for the tick, for this step or one begun anew asks it of the same houses again and again. {@code is}: what the land is made of, rubble as air; always the same of one step. Not to be changed by who has it.
+     */
+    public List<Long> together(java.util.function.LongFunction<ua.zentix.destruction.law.Stuff> is, Collection<Long> from) {
+        Map<Long, List<Long>> known = once(HANGS, HashMap::new);
+        Set<List<Long>> all = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (long a : from) {
+            List<Long> l = known.get(a);
+            if (l == null) {
+                if (!Hangs.built(is.apply(a))) continue;
+                l = Collections.unmodifiableList(Hangs.together(is, List.of(a)));
+                for (long b : l) known.put(b, l);
+            }
+            all.add(l);
+        }
+        if (all.size() == 1) return all.iterator().next();
+        List<Long> l = new ArrayList<>();
+        for (List<Long> v : all) l.addAll(v);
+        l.sort(Hangs.ORDER);
+        return l;
+    }
+
     /** A dear question: its name says all that it hangs on ({@link #once}), and how long it will take, ms or so. */
     public record Question(Object key, double weight, java.util.function.Supplier<?> answer) {}
 
@@ -74,6 +97,26 @@ public final class Step implements Sees {
             @Override public boolean loose(long at) { int c = at(at); return c != 0 && (apart.contains(at) || of.loose(at, c, tick)); }
             @Override public List<Mail> rules() { return Step.this.rules(); }
         };
+    }
+
+    /** The land as it stood before the game's own changes of an earlier tick, or of this one: what a burst has dug since it went off is no part of what its front ran through. {@link Engine#BACK} ticks at most. */
+    public Sees then(long then) {
+        if (then > tick || then < tick - Engine.BACK) throw new IllegalArgumentException(then + " asked in " + tick);
+        return new Sees() {
+            private View near;
+            private int nearX, nearZ;
+            @Override public int at(int x, int y, int z) {
+                if (near == null || x >> 4 != nearX || z >> 4 != nearZ) { near = land(At.chunk(x >> 4, z >> 4), then); nearX = x >> 4; nearZ = z >> 4; }
+                return near.at(x, y, z);
+            }
+            @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, then); }
+            @Override public List<Mail> rules() { return Step.this.rules(); }
+        };
+    }
+    public View land(long chunk, long then) {
+        Page p = of.page(chunk, tick);
+        if (p == null) throw Missing.land(List.of(chunk));
+        return p.before(Page.game(then));
     }
 
     record Sent(long tick, Mail mail) {}
@@ -178,6 +221,8 @@ public final class Step implements Sees {
     public void bent(long deed, long at, long tick, double share) { bent.add(new Bent(deed, at, tick, share)); }
     public void put(Kept k) { put.add(k); }
     public void drop(Kept k) { dropped.add(k); }
+    /** The same once: false if this step has dropped it already. */
+    public boolean drops(Kept k) { for (Kept o : dropped) if (o == k) return false; dropped.add(k); return true; }
     public void move(long deed, Holder from, Holder to, int kind, long amount) { if (amount != 0) moved.add(new Moved(deed, from, to, kind, amount)); }
 
     /** A law that answers twice for one block fails here, before anything of it is in the account. */

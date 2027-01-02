@@ -114,7 +114,18 @@ public final class Bends {
     public static long ask(Cells cells, int x, int y, int z, double peak, double impulse, double wx, double wy, double wz) {
         boolean gas = wx == 0 && wy == 0 && wz == 0;
         if (cells.at(x, y, z).form() == Form.VOID) return pack(false, 0, 1, 1, 0);
-        return ask(cells, x, y, z, peak, impulse, wx, wy, wz, gas, gas ? thinWay(cells, x, y, z) : faceWay(cells, x, y, z, wx, wy, wz));
+        if (gas) return thinnest(cells, x, y, z, peak, impulse);
+        int way = faceWay(cells, x, y, z, wx, wy, wz), other = Math.abs(wx) != Math.abs(wz) || way >> 1 == 1 ? way : way < 2 ? 4 + (wz < 0 ? 1 : 0) : wx < 0 ? 1 : 0;
+        long a = ask(cells, x, y, z, peak, impulse, wx, wy, wz, false, way);
+        // straight from the corner neither side comes first: both are asked, or a house turned would break otherwise
+        return other == way || open(cells, x, y, z, other) != open(cells, x, y, z, way) ? a : weaker(a, ask(cells, x, y, z, peak, impulse, wx, wy, wz, false, other));
+    }
+    private static boolean open(Cells cells, int x, int y, int z, int way) { return !cells.at(x - DX[way], y - DY[way], z - DZ[way]).solid(); }
+    /** Of two answers about one block the one by which it goes, and goes the sooner. */
+    private static long weaker(long a, long b) {
+        if (breaks(a) != breaks(b)) return breaks(a) ? a : b;
+        int c = breaks(a) ? Double.compare(speed(a), speed(b)) : Double.compare(strain(a), strain(b));
+        return c != 0 ? c > 0 ? a : b : peakShare(a) >= peakShare(b) ? a : b;
     }
 
     /** The same for still gas that stands denser on one side: it presses along {@code way} (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), into the open face there. */
@@ -143,11 +154,25 @@ public final class Bends {
         private Plate(Stuff s, int way) { this.s = s; this.way = way; }
         /** The answer of {@link Bends#press}. */
         long press(double peak, double impulse) { return empty ? pack(false, 0, 1, 1, 0) : ask(this, peak, impulse, 1, true); }
+
+        // as it moves, for who follows it in time (Wash): held back by what it bears, lost when its middle has gone so far
+        /** Pa that hold it under a push that has had so much at most and in all. */
+        double holds(double peak, double impulse) { return least == Double.MAX_VALUE || !plate ? least : resist(this, whole(this, peak, impulse)); }
+        /** Pa: the least it holds with, under a push that outlasts it. */
+        double least;
+        /** kg/m² that move. */
+        double moving() { return MOVING * mass; }
+        /** Metres. */
+        double lost() { return limit * (1 - was); }
+        /** m/s all of it leaves with when its middle had that speed. */
+        static double leaves(double speed) { return Math.min(FASTEST, MOVING * speed); }
     }
     static Plate plate(Cells cells, int x, int y, int z, int way) {
         Plate m = new Plate(cells.at(x, y, z), way);
         m.empty = m.s.form() == Form.VOID;
-        if (!m.empty && m.s.form() != Form.FIRM) measure(cells, x, y, z, m);
+        boolean never = m.empty || m.s.form() == Form.FIRM;
+        if (!never) measure(cells, x, y, z, m);
+        m.least = never || m.firm ? Double.MAX_VALUE : m.plate ? resist(m, 1) : m.resist;
         return m;
     }
     private static void measure(Cells cells, int x, int y, int z, Plate m) {
@@ -230,6 +255,11 @@ public final class Bends {
         return ask(m, peak, impulse, gas ? 1 : wx * DX[way] + wy * DY[way] + wz * DZ[way], gas);
     }
 
+    /** A pulse still pressing when the plate gives takes it whole, 1; a shorter one is over and only its middle has gone, 0. */
+    private static double whole(Plate m, double peak, double impulse) { return clamp(2 * impulse / peak / Math.sqrt(2 * m.limit * m.mass / peak) / 2 - 1); }
+    /** Held by nothing in its own plane only its weight keeps it. */
+    private static double resist(Plate m, double whole) { return m.held == 0 ? 500 + m.mass * 9.81 * .6 : (m.moment * m.held + m.stays) / Math.max(.25, m.middle + (1 - m.middle) * whole) * m.weak; }
+
     /** {@code impulse} below nought: of a push that stays. */
     private static long ask(Plate m, double peak, double impulse, double cos, boolean gas) {
         Stuff s = m.s;
@@ -240,11 +270,7 @@ public final class Bends {
         if (m.firm) return pack(false, way, 0, 0, 0);
         double p = gas ? peak : onFace(peak, cos), i = impulse * p / peak, resist = m.resist, mass = m.mass, limit = m.limit;
         if (m.plate) {
-            // a pulse still pressing when the plate gives takes it whole; a shorter one is over and only its middle has gone
-            double whole = clamp(2 * i / p / Math.sqrt(2 * limit * mass / p) / 2 - 1);
-            double middle = m.middle + (1 - m.middle) * whole;
-            // held by nothing in its own plane: only its weight keeps it
-            resist = m.held == 0 ? 500 + mass * 9.81 * .6 : (m.moment * m.held + m.stays) / Math.max(.25, middle) * m.weak;
+            resist = resist(m, whole(m, p, i));
             if (!gas && m.drain < SPAN && p > peak) {
                 double lasts = 2 * i / p, drains = 3 * (m.drain - .5) / (SOUND * Math.sqrt(1 + 6 * peak / (7 * P0)));
                 i = impulse + (i - impulse) * Math.min(1, drains / lasts);
@@ -279,15 +305,20 @@ public final class Bends {
         return best < 0 || most < .2 && turned > .5 ? any : best;
     }
 
-    /** Still gas: the thinnest way out. */
-    private static int thinWay(Cells cells, int x, int y, int z) {
+    /** Still gas: the thinnest way out; of several as thin the one that gives. */
+    private static long thinnest(Cells cells, int x, int y, int z, double peak, double impulse) {
         for (int deep = 1; deep < DEEP; deep++) {
+            long best = 0;
+            boolean any = false;
             for (int d = 0; d < 6; d++) {
-                if (cells.at(x - DX[d], y - DY[d], z - DZ[d]).solid()) continue;
-                if (!cells.at(x + DX[d] * deep, y + DY[d] * deep, z + DZ[d] * deep).solid()) return d;
+                if (!open(cells, x, y, z, d) || cells.at(x + DX[d] * deep, y + DY[d] * deep, z + DZ[d] * deep).solid()) continue;
+                long a = ask(cells, x, y, z, peak, impulse, 0, 0, 0, true, d);
+                best = any ? weaker(best, a) : a;
+                any = true;
             }
+            if (any) return best;
         }
-        return 0;
+        return ask(cells, x, y, z, peak, impulse, 0, 0, 0, true, 0);
     }
 
     /** Whether what holds the plate so far along {@code d} is wood alone. */

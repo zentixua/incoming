@@ -15,12 +15,14 @@ moved() { # <file>: every scene of the trial with what was lost in it
 # the code beside it may be ahead of the law that is there: then there is no before
 [ ! -d "$D" ] || { moved "$T/before" 2>/dev/null || rm -f "$T/before"; cp -r "$D" "$T/was"; rm -r "$D"; }
 mkdir -p $D/destruction/law $D/laws/front
-of laws-one/house/java/front/OneFront.java | sed 's/^package front;/package ua.zentix.laws.front;/; s/Stuff\.of(ua\.zentix\.base\.api\.Material\.GLASS, 1)/&.even()/' > $D/laws/front/OneFront.java
-for f in Air Rooms Gas Blown; do of laws-lead/joined/$f.java | sed 's/^import front\.OneFront;/import ua.zentix.laws.front.OneFront;/; s/Blast\.bore(/Bore.bore(/' > $D/destruction/law/$f.java; done
+for f in OneFront Ways; do of laws-one/house/java/front/$f.java | sed 's/^package front;/package ua.zentix.laws.front;/; s/Stuff\.of(ua\.zentix\.base\.api\.Material\.GLASS, 1)/&.even()/' > $D/laws/front/$f.java; done
+for f in Air Rooms Gas Wash Blown; do of laws-lead/joined/$f.java | sed 's/^import front\.OneFront;/import ua.zentix.laws.front.OneFront;/; s/Blast\.bore(/Bore.bore(/' > $D/destruction/law/$f.java; done
 # how a plate bends is the law's own, under a name of its own: Break is what today's bursts go by, until they are gone
 for f in Break Gusts; do of laws-solid-c/java/$f.java > $D/destruction/law/$f.java; done
 # what else is read of it: the push each face has had, for the cracks
-sed -i 's/private final double\[\] had, most, owed/final double[] had, most, owed/' $D/destruction/law/Blown.java
+sed -i "s/private final double\\[\\] asked, bore, under/final double[] asked, bore, under/" $D/destruction/law/Blown.java
+# the build takes no warning
+sed -i 's/((Near) t)\.empty/t.empty/' $D/destruction/law/Blown.java
 # one door more: how fast and which way a broken block leaves, which the law knows and does not tell
 sed -i '$d' $D/destruction/law/Blown.java
 cat >> $D/destruction/law/Blown.java <<'J'
@@ -76,12 +78,15 @@ sed -i 's/\.parallelStream()/.stream()/g; s/\.parallel()//g' $D/destruction/law/
 grep -q '^    final double\[\] had, most, pace' $D/destruction/law/Many.java && ! grep -q parallel $D/destruction/law/Village.java || { echo "the law of several charges has changed where this script opens it" >&2; exit 1; }
 # the law's Break by its name here
 mv $D/destruction/law/Break.java $D/destruction/law/Bends.java
-sed -i 's/\bBreak\b/Bends/g' $D/destruction/law/*.java $D/laws/front/OneFront.java
+sed -i 's/\bBreak\b/Bends/g' $D/destruction/law/*.java $D/laws/front/*.java
 sed -i 's/^final class Bends/public final class Bends/; s/^    static double onFace/    public static double onFace/' $D/destruction/law/Bends.java
 # the twenty buildings, and the two small helps they call
 V=mod/laws/src/law/test/ua/zentix/destruction/law; mkdir -p $V
 of laws-lead/twenty/Twenty.java > $V/Twenty.java
 { printf 'package ua.zentix.destruction.law;\n\nimport java.util.*;\n\n/** What the twenty call of an older trial. */\nfinal class Trial {\n'; of laws-trial-force/java/ua/zentix/destruction/law/Trial.java | sed -n '/static List<int\[\]> blocks(/,/^    }/p; /static Town storeys(/,/^    }/p'; echo '}'; } > $V/Trial.java
+# the real cases with the bands that were written before any law was run on them (#1699), and the houses they borrow
+git show 751b38ce:probe/laws-cases/java/Real.java > $V/Real.java
+{ printf 'package ua.zentix.destruction.law;\n\n/** The house of the trials that the real cases borrow. */\nfinal class Cases {\n'; of laws-solid-c/java/Cases.java | sed -n '/static Town home(/,/^    }/p; /static Town wood()/p'; echo '}'; } > $V/Cases.java
 echo "$c" > mod/laws/src/law/commit.txt
 moved "$T/after"
 if [ -f "$T/before" ]; then diff "$T/before" "$T/after" > "$T/diff" && echo "$c: nothing moved in $(wc -l < "$T/after") scenes" || { echo "$c: moved ('<' before, '>' after):"; cat "$T/diff"; }; else cat "$T/after"; fi

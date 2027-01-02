@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongFunction;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -56,6 +57,7 @@ import ua.zentix.laws.core.Write;
 import ua.zentix.laws.core.Writer;
 import ua.zentix.laws.run.Run;
 import ua.zentix.laws.said.Voice;
+import ua.zentix.laws.v1.Deed;
 
 /**
  * The engine in one world. It tells it what the game and the players change, hands it land, asks claims for it and does what it has worked out; the engine itself works on threads of its own and never
@@ -63,7 +65,7 @@ import ua.zentix.laws.said.Voice;
  */
 final class LevelLaws implements Keeper {
     /** Threads for the laws of all worlds: as many as today's laws of blasts and falls have. */
-    private static final ThreadPoolExecutor WORKERS = Cores.pool("Zentix laws", Cores.laws(), Cores.Order.NOW);
+    private static final ThreadPoolExecutor WORKERS = Cores.pool("Zentix laws", Cores.bursts(), Cores.Order.NOW);
 
     final ServerLevel level;
     final Names names;
@@ -163,6 +165,9 @@ final class LevelLaws implements Keeper {
         hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L), this);
         away = new Away(level, names, WORKERS, this::read);
         rests();
+        // what was foreseen before the world closed is foreseen anew by whoever brings it
+        voice.deeds(WorldLaws.AHEAD.toString()).forEach(Deed::end);
+        rests();
         if (goes || !owed.isEmpty()) Base.LOG.info("The laws go on in {} at tick {}: {} chunks were being worked on when the world closed", level.dimension().location(), engine.world(), journal.unsaved.chunks().size());
     }
 
@@ -170,7 +175,8 @@ final class LevelLaws implements Keeper {
     private void rests() {
         boolean went = goes;
         owed = engine.still() ? engine.owed() : Set.of();
-        goes = !engine.still() || owed.stream().anyMatch(hand::near);
+        // a worker may have ended the last step since the land was last let go: at rest nobody would tell of a change to it
+        goes = !engine.still() || owed.stream().anyMatch(hand::near) || engine.holds();
         if (went && !goes) journal.hear(new Line.Rests());
         rubble = goes ? Set.of() : engine.rubble();
         if (went && !goes) rest = ticks;
@@ -279,6 +285,26 @@ final class LevelLaws implements Keeper {
         if (goes || changes.isEmpty()) return;
         tell();
         journal.tick();
+    }
+
+    /** In words, for whoever asks why it does not end. */
+    String doing() {
+        StringBuilder s = new StringBuilder();
+        for (long n : engine.owed()) s.append(new ChunkPos(At.cx(n), At.cz(n))).append(hand.near(n) ? " in memory" : " away").append(hand.loaded(n) ? ", its things too; " : "; ");
+        int handed = 0, begun = 0, loose = 0;
+        for (Loose l : engine.loose()) {
+            loose++;
+            Flight f = flown.get(l.piece());
+            if (f != null && f.handed) handed++;
+            if (f != null && f.begun) begun++;
+        }
+        return s + (engine.still() ? "still, " : "") + "loose " + loose + ", handed over " + handed + ", begun " + begun + "; " + engine.doing();
+    }
+
+    Predicate<Deed> works() {
+        if (!goes) return d -> false;
+        Set<Long> all = engine.works(hand::near);
+        return d -> all.contains(Voice.number(d));
     }
 
     static long chunk(ChunkPos p) {
@@ -420,6 +446,7 @@ final class LevelLaws implements Keeper {
 
     /** What is due, for as long as there is time. */
     void write(BooleanSupplier time) {
+        flies();
         long began = System.nanoTime();
         Writer.write(journal, hand, time);
         hand.wake();
@@ -465,11 +492,31 @@ final class LevelLaws implements Keeper {
     }
 
     /** In the air, and with who flies them. */
-    private final Map<Write.Piece, Loose> flown = new HashMap<>();
+    private static final class Flight {
+        /** The tick in which it was handed over. */
+        final int since;
+        boolean begun, handed;
+        /** What has become of it, not told yet. */
+        @Nullable Laws.Mail end;
+
+        Flight(int since) {
+            this.since = since;
+        }
+    }
+
+    private final Map<Write.Piece, Flight> flown = new HashMap<>();
+    /** Ticks after which a block goes whether its piece is shown or not: whoever flies it has failed, or has no thread for it. */
+    private static final int WAITS_FOR_FLIGHT = 10;
     private final Flyer.Back back = new Flyer.Back() {
         @Override
-        public void lies(Loose l, BlockPos at) {
-            back(l, Run.landed(l, At.of(at.getX(), at.getY(), at.getZ())));
+        public void begins(Loose l) {
+            Flight f = flown.get(l.piece());
+            if (f != null) f.begun = true;
+        }
+
+        @Override
+        public void lies(Loose l, BlockPos at, BlockState as) {
+            back(l, Run.landed(l, At.of(at.getX(), at.getY(), at.getZ()), names.of(as)));
         }
 
         @Override
@@ -486,17 +533,60 @@ final class LevelLaws implements Keeper {
     };
 
     private void back(Loose l, Laws.Mail said) {
-        if (flown.remove(l.piece()) != null && !closed) journal.hear(new Line.Give(0, said));
+        Flight f = flown.get(l.piece());
+        if (f == null || closed) return;
+        f.begun = true;
+        // it came to its end before its block was out of its place
+        f.end = said;
+        if (ended(l.piece())) flown.remove(l.piece());
     }
 
-    /** What has left the world since the last tick goes to who flies it; after a start all that was in the air, from where it stood. */
+    /** True: nothing is left to do for it. */
+    private boolean ended(Write.Piece p) {
+        Flight f = flown.get(p);
+        if (f.end == null || !engine.flies(p)) return !engine.loose(p);
+        journal.hear(new Line.Give(0, f.end));
+        return true;
+    }
+
+    /** Whether that block may leave its place: its piece is shown, or none will be. */
+    boolean begun(Write.Piece p) {
+        if (WorldLaws.flyer == null || !engine.loose(p)) return true;
+        Flight f = flown.get(p);
+        return f != null && (f.begun || ticks - f.since > WAITS_FOR_FLIGHT);
+    }
+
+    /** Nobody flies it yet: it has just come loose, or it was to be kept and has left its place after all. */
+    private boolean waits(Write.Piece p) {
+        Flight f = flown.get(p);
+        return f == null ? engine.flies(p) || hand.near(At.chunk(p.at())) : !f.handed && engine.flies(p);
+    }
+
+    /**
+     * What has come loose goes to who flies it, while it still stands: it leaves its place when its piece is shown ({@link #begun}). What a claim keeps now will be kept when it is to be taken, and never flies. After a start all that was in the air
+     * flies from where it stood.
+     */
     private void flies() {
         Flyer by = WorldLaws.flyer;
         List<Bent> holds = engine.bent();
         if (by == null) return;
         Map<Long, List<Flyer.Body>> all = new LinkedHashMap<>();
-        for (Loose l : engine.aloft()) if (flown.putIfAbsent(l.piece(), l) == null)
-            all.computeIfAbsent(l.deed(), d -> new ArrayList<>()).add(new Flyer.Body(l, Hand.pos(l.piece().at()), names.state(l.code()), new Vec3(l.vx(), l.vy(), l.vz()).scale(20)));
+        // the game had kept it after all, or its end was told too early
+        flown.keySet().removeIf(this::ended);
+        Map<Long, List<Loose>> fresh = new LinkedHashMap<>();
+        for (Loose l : engine.loose()) if (waits(l.piece())) fresh.computeIfAbsent(l.deed(), d -> new ArrayList<>()).add(l);
+        fresh.forEach((deed, l) -> {
+            Set<BlockPos> may = new HashSet<>(hand.may(deed, l.stream().map(p -> Hand.pos(p.piece().at())).toList()));
+            for (Loose p : l) {
+                BlockPos at = Hand.pos(p.piece().at());
+                boolean out = engine.flies(p.piece());
+                Flight f = flown.computeIfAbsent(p.piece(), k -> new Flight(ticks));
+                // it stays, or is another by now: the writer will find that out
+                if (f.begun = out || !may.contains(at) || hand.at(p.piece().at()).code() != p.code()) if (!out) continue;
+                f.handed = true;
+                all.computeIfAbsent(deed, d -> new ArrayList<>()).add(new Flyer.Body(p, at, names.state(p.code()), new Vec3(p.vx(), p.vy(), p.vz()).scale(20)));
+            }
+        });
         all.forEach((deed, bodies) -> by.fly(level, deeds.cause(deed), bodies, back));
         broke.forEach((deed, bits) -> by.breaks(level, deeds.cause(deed), bits, back));
         broke.clear();
@@ -625,7 +715,7 @@ final class LevelLaws implements Keeper {
 
     /** Any thread. */
     private void kick() {
-        if (closed || working.get() >= Cores.laws()) return;
+        if (closed || working.get() >= Cores.bursts()) return;
         working.incrementAndGet();
         WORKERS.execute(() -> {
             try {

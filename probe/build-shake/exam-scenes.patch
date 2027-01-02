@@ -1,0 +1,259 @@
+diff --git a/mod/src/devtest/java/ua/zentix/incoming/exam/Plans.java b/mod/src/devtest/java/ua/zentix/incoming/exam/Plans.java
+index 1621e7b8..1e46be7a 100644
+--- a/mod/src/devtest/java/ua/zentix/incoming/exam/Plans.java
++++ b/mod/src/devtest/java/ua/zentix/incoming/exam/Plans.java
+@@ -22,11 +22,18 @@ import java.util.Set;
+ 
+ /**
+  * The twenty buildings and the real cases that were written down before any law of the solid was run on them (docs/design/laws/twenty.md and laws-cases.md of the engine's design), in the game's blocks: {@code exam/cases.json},
+- * made from their own code, plans and bands alike. Shakes, wind, snow and standing pressure are not among them: nothing in the game can be told them yet.
++ * made from their own code, plans and bands alike. Shakes, wind, snow and standing pressure ({@link Stirs}) only the engine has a law for.
+  */
+ final class Plans {
+     private static final JsonObject ALL = read("cases.json").getAsJsonObject();
+ 
++    static {
++        // wind, shakes, standing pressure: of the same plans and bands, and told to the engine in its language (stirs.json)
++        JsonObject more = read("stirs.json").getAsJsonObject();
++        more.getAsJsonObject("plans").entrySet().forEach(e -> ALL.getAsJsonObject("plans").add(e.getKey(), e.getValue()));
++        ALL.getAsJsonArray("cases").addAll(more.getAsJsonArray("cases"));
++    }
++
+     private Plans() {}
+ 
+     static JsonElement read(String name) {
+@@ -52,7 +59,7 @@ final class Plans {
+         return b == Blocks.OAK_LEAVES ? b.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true) : b.defaultBlockState();
+     }
+ 
+-    private static int[] ints(JsonElement a) {
++    static int[] ints(JsonElement a) {
+         JsonArray l = a.getAsJsonArray();
+         int[] n = new int[l.size()];
+         for (int i = 0; i < n.length; i++) n[i] = l.get(i).getAsInt();
+@@ -95,10 +102,16 @@ final class Plans {
+         List<Scene> l = new ArrayList<>();
+         for (JsonElement e : ALL.getAsJsonArray("cases")) {
+             JsonObject c = e.getAsJsonObject();
+-            if (c.has("shake")) continue;
+             String plan = c.get("plan").getAsString();
+             int[] size = size(plan);
+             int x0 = -size[0] / 2, z0 = -size[2] / 2;
++            if (Stirs.is(c)) {
++                l.add(new Scene(c.get("id").getAsString(), "solid stirs", false, Math.max(size[0], size[2]) / 2 + 16, size[1] + 12, 8, 80, 1200, s -> {
++                    List<BlockPos> blocks = build(s, plan, x0, 0, z0);
++                    for (JsonElement b : c.getAsJsonArray("bands")) zone(s, blocks, b.getAsJsonObject(), x0, z0);
++                }, s -> Stirs.come(s, c, size, x0, z0)));
++                continue;
++            }
+             l.add(new Scene(c.get("id").getAsString(), c.has("kg") ? "burst solid" : "solid", false, Math.max(size[0], size[2]) / 2 + 16, size[1] + 12, 8, 40, 1200, s -> {
+                 List<BlockPos> blocks = build(s, plan, x0, 0, z0);
+                 for (JsonElement b : c.getAsJsonArray("bands")) zone(s, blocks, b.getAsJsonObject(), x0, z0);
+diff --git a/mod/src/devtest/java/ua/zentix/incoming/exam/Stirs.java b/mod/src/devtest/java/ua/zentix/incoming/exam/Stirs.java
+new file mode 100644
+index 00000000..13d82bd2
+--- /dev/null
++++ b/mod/src/devtest/java/ua/zentix/incoming/exam/Stirs.java
+@@ -0,0 +1,62 @@
++package ua.zentix.incoming.exam;
++
++import com.google.gson.JsonArray;
++import com.google.gson.JsonObject;
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.Direction;
++import net.minecraft.world.level.block.Block;
++import ua.zentix.laws.v1.Cause;
++import ua.zentix.laws.v1.Gift;
++import ua.zentix.laws.v1.Laws;
++import ua.zentix.laws.v1.Rule;
++import ua.zentix.world.LawsOf;
++
++import java.util.UUID;
++
++/** Cases of wind, of the ground shaken and of air that presses for a time: said to the engine as any mod says them. Today's way has no law for them, so without the engine they are not played. */
++final class Stirs {
++    private Stirs() {}
++
++    static boolean is(JsonObject c) {
++        return c.has("wind") || c.has("shake") || c.has("press");
++    }
++
++    static void come(Stage s, JsonObject c, int[] size, int x0, int z0) {
++        Laws laws = LawsOf.level(s.l);
++        if (laws == null) throw new IllegalStateException("needs the engine (-Dzentix.laws=true)");
++        Cause by = Cause.of("exam", UUID.randomUUID(), null);
++        if (c.has("press")) {
++            press(s, laws, by, c, size, x0, z0);
++            return;
++        }
++        Rule all = Rule.at(LawsOf.spot(s.l, s.at(0, size[1] / 2, 0)), Math.hypot(Math.hypot(size[0], size[2]), size[1]) / 2 + 3, by);
++        boolean x = !c.has("way") || c.get("way").getAsInt() == 0, wind = c.has("wind");
++        double v = wind ? c.get("wind").getAsDouble() : c.get("shake").getAsDouble() * 9.81;
++        // a gust of three seconds; the twenty's shakes last five, the real ones ten
++        laws.hold(all.plus(wind ? "wind" : "ground", x ? v : 0, 0, x ? 0 : v).over(wind ? 3 : c.has("way") ? 10 : 5));
++    }
++
++    /** On each face that looks into that air, what the other side does not hold; it falls off to nought, so it pushes half as long. Under a tick it cannot last. */
++    private static void press(Stage s, Laws laws, Cause by, JsonObject c, int[] size, int x0, int z0) {
++        double seconds = c.get("seconds").getAsDouble();
++        JsonArray pa = c.getAsJsonArray("pa"), boxes = c.getAsJsonArray("press");
++        for (BlockPos p : BlockPos.betweenClosed(s.at(x0, 0, z0), s.at(x0 + size[0] - 1, size[1] - 1, z0 + size[2] - 1))) {
++            if (!Land.matter(Block.getId(s.l.getBlockState(p)))) continue;
++            double[] at = new double[6];
++            for (Direction d : Direction.values()) {
++                BlockPos q = p.relative(d).subtract(s.o);
++                for (int k = 0; k < boxes.size(); k++) {
++                    int[] b = Plans.ints(boxes.get(k));
++                    int x = q.getX() - x0, y = q.getY(), z = q.getZ() - z0;
++                    if (x >= b[0] && y >= b[1] && z >= b[2] && x <= b[3] && y <= b[4] && z <= b[5]) at[d.get3DDataValue()] = pa.get(k).getAsDouble();
++                }
++            }
++            for (Direction d : Direction.values()) {
++                double on = at[d.get3DDataValue()] - at[d.getOpposite().get3DDataValue()];
++                if (on <= 0) continue;
++                Gift g = Gift.at(LawsOf.spot(s.l, p), 0, by);
++                laws.give(seconds > 100 ? g.push(-on * d.getStepX(), -on * d.getStepY(), -on * d.getStepZ()).steady() : g.push(-on * seconds / 2 * d.getStepX(), -on * seconds / 2 * d.getStepY(), -on * seconds / 2 * d.getStepZ()).over(seconds / 2), .1);
++            }
++        }
++    }
++}
+diff --git a/mod/src/devtest/resources/exam/scenes.json b/mod/src/devtest/resources/exam/scenes.json
+index bcc0ad45..da9b41cc 100644
+--- a/mod/src/devtest/resources/exam/scenes.json
++++ b/mod/src/devtest/resources/exam/scenes.json
+@@ -81,6 +81,9 @@
+ {"id":"t17a","parts":"burst solid","quick":false},
+ {"id":"t18a","parts":"solid","quick":false},
+ {"id":"t18b","parts":"burst solid","quick":false},
++{"id":"t19a","parts":"solid stirs","quick":false},
++{"id":"t20a","parts":"solid stirs","quick":false},
++{"id":"t20b","parts":"solid stirs","quick":false},
+ {"id":"r1","parts":"solid","quick":true},
+ {"id":"r2","parts":"solid","quick":false},
+ {"id":"r3","parts":"solid","quick":false},
+@@ -107,6 +110,38 @@
+ {"id":"r12ax","parts":"solid","quick":false},
+ {"id":"r13ax","parts":"solid","quick":false},
+ {"id":"r5h","parts":"solid","quick":false},
++{"id":"r6","parts":"solid stirs","quick":false},
++{"id":"r7a","parts":"solid stirs","quick":false},
++{"id":"r7b","parts":"solid stirs","quick":false},
++{"id":"r8a","parts":"solid stirs","quick":false},
++{"id":"r8b","parts":"solid stirs","quick":false},
++{"id":"r8c","parts":"solid stirs","quick":false},
++{"id":"r9","parts":"solid stirs","quick":false},
++{"id":"r10","parts":"solid stirs","quick":false},
++{"id":"r11","parts":"solid stirs","quick":false},
++{"id":"r16","parts":"solid stirs","quick":false},
++{"id":"r17a","parts":"solid stirs","quick":false},
++{"id":"r17b","parts":"solid stirs","quick":false},
++{"id":"r17c","parts":"solid stirs","quick":false},
++{"id":"r17d","parts":"solid stirs","quick":false},
++{"id":"r18a","parts":"solid stirs","quick":false},
++{"id":"r18b","parts":"solid stirs","quick":false},
++{"id":"r19a","parts":"solid stirs","quick":false},
++{"id":"r19b","parts":"solid stirs","quick":false},
++{"id":"r19c","parts":"solid stirs","quick":false},
++{"id":"r20a","parts":"solid stirs","quick":false},
++{"id":"r20b","parts":"solid stirs","quick":false},
++{"id":"r21a","parts":"solid stirs","quick":false},
++{"id":"r21b","parts":"solid stirs","quick":false},
++{"id":"r21c","parts":"solid stirs","quick":false},
++{"id":"r19bx","parts":"solid stirs","quick":false},
++{"id":"r21ax","parts":"solid stirs","quick":false},
++{"id":"r21bx","parts":"solid stirs","quick":false},
++{"id":"r21cx","parts":"solid stirs","quick":false},
++{"id":"r17c-05","parts":"solid stirs","quick":false},
++{"id":"r17d-05","parts":"solid stirs","quick":false},
++{"id":"r17c-2","parts":"solid stirs","quick":false},
++{"id":"r17d-2","parts":"solid stirs","quick":false},
+ {"id":"edge-away","parts":"world burst solid","quick":false},
+ {"id":"edge-there","parts":"world burst solid","quick":false},
+ {"id":"machine","parts":"world burst","quick":false},
+diff --git a/mod/src/devtest/resources/exam/stirs.json b/mod/src/devtest/resources/exam/stirs.json
+new file mode 100644
+index 00000000..83c153dd
+--- /dev/null
++++ b/mod/src/devtest/resources/exam/stirs.json
+@@ -0,0 +1,50 @@
++{"plans":{
++"r6":{"from":[0, 0, 0],"to":[35, 7, 8],"rows":"3k.6k.6k.6k.6k.5k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.39kg.kg3kg.kg3kg.kg3kg.kg3kg.kg3k6.k6.k6.k6.k6.kg6.g6.g6.g6.g6.gk6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.kg6.g6.g6.g6.g6.gk6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.3kg2kg3kg2kg3kg2kg3kg2kg3kg2kg39k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.37k324b37k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.39kg2kg3kg2kg3kg2kg3kg2kg3kg2kg3k6.k6.k6.k6.k6.kg6.g6.g6.g6.g6.gk6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.kg6.g6.g6.g6.g6.gk6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.3kg2kg3kg2kg3kg2kg3kg2kg3kg2kg39k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.2k6.k6.k6.k6.k6.37k324b"},
++"r7a":{"from":[0, 0, 0],"to":[12, 7, 8],"rows":"3k.10k5.k5.2k5.k5.2k5.k5.2k11.2k5.k5.2k5.k5.2k5.k5.16kg.kg2kg5k5.k5.kg5.k5.gk5.k5.2k11.kg5.k5.gk5.k5.2k5.k5.3kg2kg2kg18k5.k5.2k5.k5.2k5.k5.2k5.k5.2k5.k5.2k5.k5.2k5.k5.14k117c14k5.k5.2k5.k5.2k5.k5.2k11.2k5.k5.2k5.k5.2k5.k5.16kg2kg2kg5k5.k5.kg5.k5.gk5.k5.2k11.kg5.k5.gk5.k5.2k5.k5.3kg2kg2kg18k5.k5.2k5.k5.2k5.k5.2k5.k5.2k5.k5.2k5.k5.2k5.k5.14k117c"},
++"r7b":{"from":[0, 0, 0],"to":[12, 7, 8],"rows":"l11blb5.b5.2b5.b5.2b5.b5.2b11.2b5.b5.2b5.b5.2b5.b5.bl11b2lbg2bg2bg3blb5.b5.bg5.b5.gb5.b5.2b11.bg5.b5.gb5.b5.2b5.b5.blbg2bg2bg3b2l11blb5.b5.2b5.b5.2b5.b5.2b5.b5.2b5.b5.2b5.b5.2b5.b5.bl11bl117bl11blb5.b5.2b5.b5.2b5.b5.2b11.2b5.b5.2b5.b5.2b5.b5.bl11b2lbg2bg2bg3blb5.b5.bg5.b5.gb5.b5.2b11.bg5.b5.gb5.b5.2b5.b5.blbg2bg2bg3b2l11blb5.b5.2b5.b5.2b5.b5.2b5.b5.2b5.b5.2b5.b5.2b5.b5.bl11bl117b"},
++"r8a":{"from":[0, 0, 0],"to":[5, 7, 4],"rows":"2s.4s4.2s4.2s4.9s.4s4.sg4.gs4.3sg10s4.2s4.2s4.7s30b7s4.2s4.2s4.9sg4s4.sg4.gs4.3sg10s4.2s4.2s4.7s30b"},
++"r8c":{"from":[0, 0, 0],"to":[8, 7, 7],"rows":"2s.7s7.2s7.2s7.2s7.2s7.2s7.12s.2sg4s7.sg7.gs7.2s7.sg7.gs7.3sg2sg13s7.2s7.2s7.2s7.2s7.2s7.10s72b10s7.2s7.2s7.2s7.2s7.2s7.12sg2sg4s7.sg7.gs7.2s7.sg7.gs7.3sg2sg13s7.2s7.2s7.2s7.2s7.2s7.10s72b"},
++"r9":{"from":[0, 0, 0],"to":[12, 7, 8],"rows":"3k.10k5.k5.2k5.k5.2k5.k5.2k11.2k5.k5.2k5.k5.2k5.k5.16kg.kg2kg5k5.k5.kg5.k5.gk5.k5.2k11.kg5.k5.gk5.k5.2k5.k5.3kg2kg2kg18k5.k5.2k5.k5.2k5.k5.2k5.k5.2k5.k5.2k5.k5.2k5.k5.14k117b14k5.k5.2k5.k5.2k5.k5.2k11.2k5.k5.2k5.k5.2k5.k5.16kg2kg2kg5k5.k5.kg5.k5.gk5.k5.2k11.kg5.k5.gk5.k5.2k5.k5.3kg2kg2kg18k5.k5.2k5.k5.2k5.k5.2k5.k5.2k5.k5.2k5.k5.2k5.k5.14k117b"},
++"r10":{"from":[0, 0, 0],"to":[16, 9, 10],"rows":"l3b.3bl7blb7.b7.2b7.b7.2b7.b7.2b7.b7.2b15.2b7.b7.2b7.b7.2b7.b7.2b7.b7.bl7bl7b2l3b.3bl7blb7.b7.2b7.b7.2b7.b7.2b7.b7.2b15.2b7.b7.2b7.b7.2b7.b7.2b7.b7.bl7bl7b2l2bgbg2bl2bgbg2blb7.b7.2b7.b7.bg7.b7.gb7.b7.2b7.b7.2b7.b7.bg7.b7.gb7.b7.2b7.b7.bl2bgbg2bl2bgbg2b2l7bl7blb7.b7.2b7.b7.2b7.b7.2b7.b7.2b7.b7.2b7.b7.2b7.b7.2b7.b7.2b7.b7.bl7bl7bl150b.16b.19bl7bl7blb7.b7.2b7.b7.2b7.b7.2b7.b7.2b15.2b7.b7.2b7.b7.2b7.b7.2b7.b7.bl7bl7b2l7bl7blb7.b7.2b7.b7.2b7.b7.2b7.b7.2b15.2b7.b7.2b7.b7.2b7.b7.2b7.b7.bl7bl7b2l2bgbg2bl2bgbg2blb7.b7.2b7.b7.bg7.b7.gb7.b7.2b7.b7.2b7.b7.bg7.b7.gb7.b7.2b7.b7.bl2bgbg2bl2bgbg2b2l7bl7blb7.b7.2b7.b7.2b7.b7.2b7.b7.2b7.b7.2b7.b7.2b7.b7.2b7.b7.2b7.b7.bl7bl7bl187b"},
++"r11":{"from":[0, 0, 0],"to":[20, 11, 10],"rows":"l4.l4.l4.l4.l84.l4.l4.l4.l4.l84.21bl4.l4.l4.l4.l84.l4.l4.l4.l4.l84.21bl4.l4.l4.l4.l84.l4.l4.l4.l4.l84.252bl19blb4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b19.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.bl19b2lbg2bg2bg2bg2bg2bg2blb4.b4.b4.b4.bg4.b4.b4.b4.gb4.b4.b4.b4.2b4.b4.b4.b4.bg19.gb4.b4.b4.b4.2b4.b4.b4.b4.bg4.b4.b4.b4.gb4.b4.b4.b4.blbg2bg2bg2bg2bg2bg2b2l19blb4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.bl19bl231bl19blb4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b19.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.bl19b2lbg2bg2bg2bg2bg2bg2blb4.b4.b4.b4.bg4.b4.b4.b4.gb4.b4.b4.b4.2b4.b4.b4.b4.bg19.gb4.b4.b4.b4.2b4.b4.b4.b4.bg4.b4.b4.b4.gb4.b4.b4.b4.blbg2bg2bg2bg2bg2bg2b2l19blb4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.2b4.b4.b4.b4.bl19bl231b"},
++"r16":{"from":[0, 0, 0],"to":[36, 35, 11],"rows":"38k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.39kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg3k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg40k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.38k444c38k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.39kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg3k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg40k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.38k444c38k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.39kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg3k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg40k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.38k444c38k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.39kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg3k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg40k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.38k444c38k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.39kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg3k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg40k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.38k444c38k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.39kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg3k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg40k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.38k444c38k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.39kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg3k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg40k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.38k444c38k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.39kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg3k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg40k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.38k444c38k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.39kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg3k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg2kg40k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.4k.5k.5k.5k.5k.5k.4k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.2k5.k5.k5.k5.k5.k5.38k444c"},
++"r18a":{"from":[0, 0, 0],"to":[6, 3, 6],"rows":"3b.4b5.2b5.2b5.2b5.2b5.11b.4b5.2b5.2b5.2b5.2b5.16b5.2b5.2b5.2b5.2b5.57b"},
++"r18b":{"from":[0, 0, 0],"to":[24, 5, 24],"rows":"12k2.12k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.38k2.12k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.38k2.12k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.52k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.52k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.2k23.26k25l75b25l75b25l75b25l75b25l75b25l75b25l"},
++"r19a":{"from":[-1, 0, 0],"to":[11, 9, 8],"rows":".l4b.4bl2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.l9bl2.l4b.4bl2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.l9bl2.l2bg3bg2bl2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.l2bg3bg2bl2.l9bl2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.l9bl2.l9bl2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.b9.b2.l9bl.13b91.13b13.13b65.13b39.13b39.13b65.13b13.13b91.13b52."},
++"r20a":{"from":[0, 0, 0],"to":[4, 8, 4],"rows":"12.l24.l24.l24.l24.l12.12vl24vl24vl12v6.3v2.3v2.3v6."},
++"r21a":{"from":[0, 0, 0],"to":[12, 0, 0],"rows":"13k"},
++"r21b":{"from":[0, 0, 0],"to":[12, 4, 0],"rows":"65k"},
++"r21c":{"from":[0, 0, 0],"to":[12, 2, 1],"rows":"78k"}},
++"cases":[
++{"id":"r6","name":"Heysham: a terraced house full of gas, 60 kPa","plan":"r6","press":[[15, 0, 1, 20, 2, 7], [15, 4, 1, 20, 6, 7]],"pa":[60000.0, 60000.0],"seconds":0.2,"bands":[{"of":"that house","mask":"12 7 14 2 4 2 4 2 4 2 4 2 4 2 4 2 16 8 26 7 14 2 4 2 4 2 4 2 4 2 4 2 4 2 16 8 28 8 16 2 4 2 4 2 4 2 4 2 4 2 4 2 16 8 28 8 28 8 28 8 28 8 28 8 28 8 28 8 28 8 28 8 28 8 16 2 4 2 4 2 4 2 4 2 4 2 4 2 16 8 28 8 16 2 4 2 4 2 4 2 4 2 4 2 4 2 16 8 28 8 16 2 4 2 4 2 4 2 4 2 4 2 4 2 16 8 28 8 28 8 28 8 28 8 28 8 28 8 28 8 28 8 28 8 14","low":0.6,"high":1.0},{"of":"its neighbours","mask":"6 6 7 6 7 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 8 7 8 7 13 6 7 6 7 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 8 7 8 7 14 7 8 7 8 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 8 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 8 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 8 7 8 7 14 7 8 7 8 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 8 7 8 7 14 7 8 7 8 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 8 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 14 7 8 7 7","low":0.1,"high":0.9},{"of":"the end houses","mask":"0 6 19 7 4 2 4 2 4 2 4 2 4 2 4 2 4 8 22 13 19 7 4 2 4 2 4 2 4 2 4 2 4 2 4 8 22 14 22 8 4 2 4 2 4 2 4 2 4 2 4 2 4 8 22 14 22 14 22 14 22 14 22 14 22 14 22 14 22 14 22 14 22 14 22 8 4 2 4 2 4 2 4 2 4 2 4 2 4 8 22 14 22 8 4 2 4 2 4 2 4 2 4 2 4 2 4 8 22 14 22 8 4 2 4 2 4 2 4 2 4 2 4 2 4 8 22 14 22 14 22 14 22 14 22 14 22 14 22 14 22 14 22 14 22 7","low":0.0,"high":0.1}]},
++{"id":"r7a","name":"gas in one room of a brick house, 13 kPa as measured","plan":"r7a","press":[[1, 0, 1, 5, 2, 7]],"pa":[13200.0],"seconds":0.2,"bands":[{"of":"panes of the room","mask":"47 1 1 1 10 1 7 1 10 1 2 1 427","low":0.8,"high":1.0},{"of":"all but panes","mask":"0 47 1 1 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 216 1 2 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 168","low":0.0,"high":0.1},{"of":"upper floor","mask":"254 256","low":0.0,"high":0.05}]},
++{"id":"r7b","name":"the same in a house of boards","plan":"r7b","press":[[1, 0, 1, 5, 2, 7]],"pa":[13200.0],"seconds":0.2,"bands":[{"of":"all","mask":"0 512","low":0.02,"high":0.5},{"of":"other half","mask":"7 6 2 1 2 1 2 1 1 1 2 1 2 1 2 1 7 6 7 6 2 1 2 1 2 1 1 1 2 1 2 1 2 1 7 6 7 6 2 1 2 1 2 1 2 1 2 1 2 1 2 1 7 6 7 6 7 6 7 6 7 6 7 6 7 6 7 6 7 6 7 6 7 6 2 1 2 1 2 1 1 1 2 1 2 1 2 1 7 6 7 6 2 1 2 1 2 1 1 1 2 1 2 1 2 1 7 6 7 6 2 1 2 1 2 1 2 1 2 1 2 1 2 1 7 6 7 6 7 6 7 6 7 6 7 6 7 6 7 6 7 6 7 6","low":0.0,"high":0.15}]},
++{"id":"r8a","name":"stone house of the shaking table, 0.315 g","plan":"r8a","shake":0.315,"way":0,"bands":[{"of":"all","mask":"0 166","low":0.0,"high":0.02}]},
++{"id":"r8b","name":"the same, 0.629 g, near its end","plan":"r8a","shake":0.629,"way":0,"bands":[{"of":"all","mask":"0 166","low":0.0,"high":0.5}]},
++{"id":"r8c","name":"Amatrice: stone house, 0.87 g","plan":"r8c","shake":0.87,"way":0,"bands":[{"of":"all","mask":"0 322","low":0.2,"high":1.0}]},
++{"id":"r9","name":"Christchurch: brick of two storeys, board floors, 0.8 g","plan":"r9","shake":0.8,"way":0,"bands":[{"of":"all","mask":"0 510","low":0.05,"high":1.0}]},
++{"id":"r10","name":"wooden house of two storeys on the table, 0.84 g","plan":"r10","shake":0.84,"way":0,"bands":[{"of":"all","mask":"0 854","low":0.0,"high":0.05}]},
++{"id":"r11","name":"Northridge Meadows: wood over an open ground floor, 0.8 g","plan":"r11","shake":0.8,"way":0,"bands":[{"of":"the floors above","mask":"93 1203","low":0.5,"high":1.0}]},
++{"id":"r16","name":"Chelyabinsk: 3.2 kPa on nine storeys","plan":"r16","press":[[0, 0, -1, 36, 35, -1], [-1, 0, 0, -1, 35, 11], [37, 0, 0, 37, 35, 11], [0, 0, 12, 36, 35, 12], [0, 36, 0, 36, 36, 11]],"pa":[6400.0, 3200.0, 3200.0, 3200.0, 3200.0],"seconds":1.0,"bands":[{"of":"panes of the front","mask":"169 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 914 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 914 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 914 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 914 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 914 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 914 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 914 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 914 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 745","low":0.02,"high":1.0},{"of":"all but panes","mask":"0 169 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 97 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 783 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 97 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 783 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 97 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 783 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 97 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 783 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 97 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 783 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 97 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 783 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 97 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 783 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 97 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 783 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 97 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 614","low":0.0,"high":0.002}]},
++{"id":"r17a","name":"brick house in a wave of 1 kPa","plan":"r9","press":[[0, 0, -1, 12, 7, -1], [-1, 0, 0, -1, 7, 8], [13, 0, 0, 13, 7, 8], [0, 0, 9, 12, 7, 9], [0, 8, 0, 12, 8, 8]],"pa":[2000.0, 1000.0, 1000.0, 1000.0, 1000.0],"seconds":0.1,"bands":[{"of":"all but panes","mask":"0 47 1 1 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 216 1 2 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 168","low":0.0,"high":0.0}]},
++{"id":"r17b","name":"7 kPa: partly broken, not to be lived in","plan":"r9","press":[[0, 0, -1, 12, 7, -1], [-1, 0, 0, -1, 7, 8], [13, 0, 0, 13, 7, 8], [0, 0, 9, 12, 7, 9], [0, 8, 0, 12, 8, 8]],"pa":[14500.0, 7000.0, 7000.0, 7000.0, 7000.0],"seconds":0.1,"bands":[{"of":"panes of the front","mask":"47 1 1 1 2 1 249 1 2 1 2 1 201","low":0.5,"high":1.0},{"of":"all but panes","mask":"0 47 1 1 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 216 1 2 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 168","low":0.0,"high":0.4}]},
++{"id":"r17c","name":"15 kPa: roof and walls fall in part","plan":"r9","press":[[0, 0, -1, 12, 7, -1], [-1, 0, 0, -1, 7, 8], [13, 0, 0, 13, 7, 8], [0, 0, 9, 12, 7, 9], [0, 8, 0, 12, 8, 8]],"pa":[32000.0, 15000.0, 15000.0, 15000.0, 15000.0],"seconds":0.1,"bands":[{"of":"all but panes","mask":"0 47 1 1 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 216 1 2 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 168","low":0.03,"high":0.7}]},
++{"id":"r17d","name":"70 kPa: nothing unreinforced is left","plan":"r9","press":[[0, 0, -1, 12, 7, -1], [-1, 0, 0, -1, 7, 8], [13, 0, 0, 13, 7, 8], [0, 0, 9, 12, 7, 9], [0, 8, 0, 12, 8, 8]],"pa":[180000.0, 70000.0, 70000.0, 70000.0, 70000.0],"seconds":0.1,"bands":[{"of":"all but panes","mask":"0 47 1 1 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 216 1 2 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 168","low":0.6,"high":1.0}]},
++{"id":"r18a","name":"a small roof of 5 under 1 kPa","plan":"r18a","press":[[0, 4, 0, 6, 4, 6]],"pa":[960.0],"seconds":10000.0,"bands":[{"of":"all","mask":"0 119","low":0.0,"high":0.0}]},
++{"id":"r18b","name":"Bad Reichenhall: 23 free under 1.55 kPa","plan":"r18b","press":[[0, 6, 0, 24, 6, 24]],"pa":[1550.0],"seconds":10000.0,"bands":[{"of":"the roof","mask":"500 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 2 23 26","low":0.3,"high":1.0},{"of":"the walls","mask":"0 474 625","low":0.0,"high":0.3}]},
++{"id":"r19a","name":"wooden cottage, 29 m/s","plan":"r19a","wind":29.0,"way":0,"bands":[{"of":"all","mask":"0 295","low":0.0,"high":0.01}]},
++{"id":"r19b","name":"wooden cottage, 54.5 m/s: much of the roof goes, most walls stay","plan":"r19a","wind":54.5,"way":0,"bands":[{"of":"all","mask":"0 295","low":0.02,"high":0.6}]},
++{"id":"r19c","name":"wooden cottage, 76 m/s: all walls down","plan":"r19a","wind":76.0,"way":0,"bands":[{"of":"all","mask":"0 295","low":0.4,"high":1.0}]},
++{"id":"r20a","name":"a tree, 27 m/s","plan":"r20a","wind":27.0,"way":0,"bands":[{"of":"all","mask":"0 89","low":0.0,"high":0.0}]},
++{"id":"r20b","name":"a tree, 60 m/s","plan":"r20a","wind":60.0,"way":0,"bands":[{"of":"all","mask":"0 89","low":0.7,"high":1.0}]},
++{"id":"r21a","name":"garden wall a brick thick, 1 high, 40 m/s","plan":"r21a","wind":40.0,"way":4,"bands":[{"of":"all","mask":"0 13","low":0.0,"high":0.0}]},
++{"id":"r21b","name":"garden wall a brick thick, 5 high, 40 m/s","plan":"r21b","wind":40.0,"way":4,"bands":[{"of":"all","mask":"0 65","low":0.5,"high":1.0}]},
++{"id":"r21c","name":"garden wall twice as thick, 3 high, 40 m/s","plan":"r21c","wind":40.0,"way":4,"bands":[{"of":"all","mask":"0 78","low":0.0,"high":0.0}]},
++{"id":"r19bx","name":"wooden cottage, 54.5 m/s, the other way","plan":"r19a","wind":54.5,"way":4,"bands":[{"of":"all","mask":"0 295","low":0.02,"high":0.6}]},
++{"id":"r21ax","name":"garden wall a brick thick, 1 high, 30 m/s","plan":"r21a","wind":30.0,"way":4,"bands":[{"of":"all","mask":"0 13","low":0.0,"high":0.0}]},
++{"id":"r21bx","name":"garden wall a brick thick, 5 high, 30 m/s","plan":"r21b","wind":30.0,"way":4,"bands":[{"of":"all","mask":"0 65","low":0.5,"high":1.0}]},
++{"id":"r21cx","name":"garden wall twice as thick, 3 high, 30 m/s","plan":"r21c","wind":30.0,"way":4,"bands":[{"of":"all","mask":"0 78","low":0.0,"high":0.0}]},
++{"id":"r17c-05","name":"the same wave for 0.05 s","plan":"r9","press":[[0, 0, -1, 12, 7, -1], [-1, 0, 0, -1, 7, 8], [13, 0, 0, 13, 7, 8], [0, 0, 9, 12, 7, 9], [0, 8, 0, 12, 8, 8]],"pa":[32000.0, 15000.0, 15000.0, 15000.0, 15000.0],"seconds":0.05,"bands":[{"of":"all but panes","mask":"0 47 1 1 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 216 1 2 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 168","low":0.03,"high":0.7}]},
++{"id":"r17d-05","name":"the same wave for 0.05 s","plan":"r9","press":[[0, 0, -1, 12, 7, -1], [-1, 0, 0, -1, 7, 8], [13, 0, 0, 13, 7, 8], [0, 0, 9, 12, 7, 9], [0, 8, 0, 12, 8, 8]],"pa":[180000.0, 70000.0, 70000.0, 70000.0, 70000.0],"seconds":0.05,"bands":[{"of":"all but panes","mask":"0 47 1 1 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 216 1 2 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 168","low":0.6,"high":1.0}]},
++{"id":"r17c-2","name":"the same wave for 0.2 s","plan":"r9","press":[[0, 0, -1, 12, 7, -1], [-1, 0, 0, -1, 7, 8], [13, 0, 0, 13, 7, 8], [0, 0, 9, 12, 7, 9], [0, 8, 0, 12, 8, 8]],"pa":[32000.0, 15000.0, 15000.0, 15000.0, 15000.0],"seconds":0.2,"bands":[{"of":"all but panes","mask":"0 47 1 1 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 216 1 2 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 168","low":0.03,"high":0.7}]},
++{"id":"r17d-2","name":"the same wave for 0.2 s","plan":"r9","press":[[0, 0, -1, 12, 7, -1], [-1, 0, 0, -1, 7, 8], [13, 0, 0, 13, 7, 8], [0, 0, 9, 12, 7, 9], [0, 8, 0, 12, 8, 8]],"pa":[180000.0, 70000.0, 70000.0, 70000.0, 70000.0],"seconds":0.2,"bands":[{"of":"all but panes","mask":"0 47 1 1 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 216 1 2 1 2 1 7 1 1 1 5 1 1 1 8 1 2 1 2 1 168","low":0.6,"high":1.0}]}]}
+diff --git a/tools/exam.py b/tools/exam.py
+index 44ee8e39..6398f86b 100644
+--- a/tools/exam.py
++++ b/tools/exam.py
+@@ -34,7 +34,7 @@ import soak  # noqa: E402
+ 
+ RUN = soak.MOD / "run" / "exam"
+ HOME = soak.MOD / "src/devtest/resources/exam"
+-PARTS = ("burst", "solid", "fire", "craft", "world", "weapon", "city")
++PARTS = ("burst", "solid", "fire", "craft", "world", "weapon", "city", "stirs")
+ # measure: how much over the worst of today's runs is worse (times it, plus it)
+ WORSE = {"hangs": (1, 2), "first": (1.3, 4), "most of it": (1.3, 10), "still at": (1.3, 40), "longest tick": (1.3, 10), "tick 95": (1.3, 2), "server ms": (1.3, 50), "work ms": (2, 200), "burns": (1.3, 5)}
+ TIMES = ("longest tick", "tick 95", "server ms", "work ms")
+@@ -56,7 +56,7 @@ def server(where, chosen, way, repeat, extra=()):
+     subprocess.check_call(["./gradlew", "--daemon", "--console=plain", "-q", "rigLaunch", "-PworldMods", "-PrigRun=runServer", f"-PserverDir={world.relative_to(soak.MOD)}", f"-PrigOut={name}"], cwd=soak.MOD, stdout=open(where / "gradle.out", "a"), stderr=subprocess.STDOUT)
+     env = dict(os.environ)
+     (where / "chosen.txt").write_text(chosen)
+-    flags = ["-Xms5g", "-Xmx5g", "-Dincoming.bench=true", f"-Dincoming.exam={chosen}", f"-Dincoming.exam.out={where / 'scenes.jsonl'}", f"-Dincoming.exam.repeat={repeat}", *(["-Dzentix.law=new"] if way == "new" else []), *extra]
++    flags = ["-Xms5g", "-Xmx5g", "-Dincoming.bench=true", f"-Dincoming.exam={chosen}", f"-Dincoming.exam.out={where / 'scenes.jsonl'}", f"-Dincoming.exam.repeat={repeat}", *(["-Dzentix.law=new", "-Dzentix.laws=true"] if way == "new" else []), *extra]
+     env["JAVA_TOOL_OPTIONS"] = env.get("JAVA_TOOL_OPTIONS", "") + " " + " ".join(f"'{f}'" if re.search(r"[|()*\s]", f) else f for f in flags)
+     return soak.spawn([str(soak.MOD / f"build/rig/{name}.sh")], where / "server.out", env)
+ 
+@@ -362,7 +362,7 @@ class Hour(soak.Soak):
+ 
+ def bands():
+     out = {k: v for k, v in json.loads((HOME / "bands.json").read_text()).items() if not k.startswith("_")}
+-    for c in json.loads((HOME / "cases.json").read_text())["cases"]:
++    for c in [c for f in ("cases", "stirs") for c in json.loads((HOME / f"{f}.json").read_text())["cases"]]:
+         b = out.setdefault(c["id"], {})
+         for z in c["bands"]:
+             b.setdefault("zone " + z["of"], [100 * z["low"], 100 * z["high"], "twenty.md" if c["id"][0] == "t" else "laws-cases.md", "R"])

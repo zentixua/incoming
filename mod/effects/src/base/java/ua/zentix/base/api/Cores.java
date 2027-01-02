@@ -36,6 +36,18 @@ public final class Cores {
         return cores < 6 ? Math.clamp(cores / 2, 1, 2) : Math.clamp(cores / 3, 2, 8);
     }
 
+    /**
+     * Threads for what bursts do to buildings: of all the game can spare but two, which the falls seen meanwhile keep, or a raid of many questions of a second each would hold them up. On four cores as many as for {@link #laws}. Measured on four
+     * cores only.
+     */
+    public static int bursts() {
+        return bursts(Runtime.getRuntime().availableProcessors(), FMLEnvironment.dist == Dist.CLIENT);
+    }
+
+    static int bursts(int cores, boolean client) {
+        return Math.max(laws(cores), room(cores, client) - 2);
+    }
+
     /** Threads of the game's own pool that help one fall with its laws, and as many of Jolt's: for one alone uses a single one of {@link #laws}. */
     public static int help() {
         return help(Runtime.getRuntime().availableProcessors(), FMLEnvironment.dist == Dist.CLIENT);

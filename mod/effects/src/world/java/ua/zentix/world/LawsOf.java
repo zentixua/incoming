@@ -1,12 +1,16 @@
 package ua.zentix.world;
 
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.laws.core.At;
+import ua.zentix.laws.said.Voice;
 import ua.zentix.laws.v1.Cause;
 import ua.zentix.laws.v1.Deed;
 import ua.zentix.laws.v1.Laws;
@@ -56,6 +60,14 @@ public final class LawsOf {
     }
 
     /**
+     * A charge of so many kg of TNT has gone off so deep in that ground by another way than the engine's: the engine shakes all that stands there, and does nothing else. One that is given to the engine shakes the ground by itself. Nothing where the engine is off.
+     */
+    public static void heaved(ServerLevel level, Vec3 at, double kg, double depth, ua.zentix.destruction.law.GroundShock.Medium in, ua.zentix.base.api.Cause cause) {
+        LevelLaws l = WorldLaws.of(level);
+        if (l != null) l.voice.heave(spot(level, at), l.speaks(cause), kg, depth, in);
+    }
+
+    /**
      * What has been given goes through these blocks on its way, or crushes them where it touches them: they go in the tick before it, its front finds the hole, and they are called off with it. What was to come at once comes a tick
      * later. Of this version of the game, and not of the language: there a mod takes such blocks away by itself and says {@link Laws#touched}.
      */
@@ -63,5 +75,42 @@ public final class LawsOf {
         LevelLaws l = WorldLaws.of(level);
         if (l == null) throw new IllegalStateException("the engine is off");
         l.voice.bored(deed, blocks.stream().mapToLong(p -> At.of(p.getX(), p.getY(), p.getZ())).sorted().toArray());
+    }
+
+    /** What of these blocks has bent so far already, 0 to 1: what has been given finds them the weaker. Of this version of the game, as {@link #pierced}. */
+    public static void worn(ServerLevel level, Deed deed, Map<BlockPos, Float> share) {
+        LevelLaws l = WorldLaws.of(level);
+        if (l == null) throw new IllegalStateException("the engine is off");
+        if (share.isEmpty()) return;
+        Map<Long, Float> at = new HashMap<>();
+        share.forEach((p, v) -> at.put(At.of(p.getX(), p.getY(), p.getZ()), v));
+        l.voice.worn(deed, at);
+    }
+
+    /** Of which deeds something is still to be worked, or to leave its place in land that is in memory; its pieces may fly yet, and what it shook is awake for some time. As it is now, for many questions. */
+    public static Predicate<Deed> works(ServerLevel level) {
+        LevelLaws l = WorldLaws.of(level);
+        return l == null ? d -> false : l.works();
+    }
+
+    /** The engine's own tick that is under way. */
+    public static long tick(ServerLevel level) {
+        LevelLaws l = WorldLaws.of(level);
+        return l == null ? 0 : l.engine.world() + 1;
+    }
+
+    /** Of those deeds of which all answers are known, what goes out of its place by them, with the engine's tick in which it does: some seconds ahead. The others are not there. */
+    public static Map<Deed, Map<BlockPos, Long>> goes(ServerLevel level, Collection<Deed> of) {
+        LevelLaws l = WorldLaws.of(level);
+        Map<Deed, Map<BlockPos, Long>> all = new HashMap<>();
+        if (l == null) return all;
+        Map<Long, Deed> by = new HashMap<>();
+        for (Deed d : of) by.put(Voice.number(d), d);
+        l.engine.goes(by.keySet()).forEach((n, goes) -> {
+            Map<BlockPos, Long> m = new HashMap<>();
+            goes.forEach((at, tick) -> m.put(Hand.pos(at), tick));
+            all.put(by.get(n), m);
+        });
+        return all;
     }
 }

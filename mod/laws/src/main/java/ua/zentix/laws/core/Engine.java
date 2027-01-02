@@ -477,6 +477,9 @@ public final class Engine implements Land {
     /** The oldest tick that anything undone, or not written, still speaks of. */
     private long floor() { return Math.min(world + 1, mail.isEmpty() ? Long.MAX_VALUE : mail.firstKey()); }
 
+    /** So many ticks back a step may ask how the land stood ({@link Step#then}): a front has gone a mile by then. */
+    static final int BACK = 100;
+
     private void tidy() {
         long f = floor();
         if (world % 20 == 0) forget(f);
@@ -489,7 +492,7 @@ public final class Engine implements Land {
         }
         if (world % 200 == 0) laid.values().removeIf(l -> { for (int k = 0; k < l.length; k += 2) if ((l[k] >> 1) + LOOSE >= f) return false; return true; });
         // what is not looked through yet still needs them
-        while (fresh.isEmpty() && !recent.isEmpty() && recent.peek().tick < f) recent.poll();
+        while (fresh.isEmpty() && !recent.isEmpty() && recent.peek().tick < f - BACK) recent.poll();
         turned.removeIf(c -> {
             TreeMap<Long, Boolean> m = present.get(c);
             Long k = m.floorKey(f);
@@ -500,14 +503,14 @@ public final class Engine implements Land {
             return k != null;
         });
         // makes what is remembered of a chunk anew, whole: a second's changes at once
-        if (world % 20 == 0) told.removeIf(c -> { Page p = pages.computeIfPresent(c, (k, q) -> q.since(Page.game(Math.min(f, due.oldest(k))), laws)); return p == null || !p.told(); });
+        if (world % 20 == 0) told.removeIf(c -> { Page p = pages.computeIfPresent(c, (k, q) -> q.since(Page.game(Math.min(f - BACK, due.oldest(k))), laws)); return p == null || !p.told(); });
     }
 
     /** What no step can ask for any more. */
     private void forget(long tick) { kept.replaceAll((c, l) -> l.stream().allMatch(k -> k.until() >= tick) ? l : l.stream().filter(k -> k.until() >= tick).toList()); kept.values().removeIf(List::isEmpty); }
 
     /** Whether there is land to be let go. */
-    synchronized boolean holds() { return still() && (!due.holds(pages.keySet()) || !fresh.isEmpty() || kept.values().stream().anyMatch(l -> l.stream().anyMatch(k -> k.until() < world))); }
+    public synchronized boolean holds() { return still() && (!due.holds(pages.keySet()) || !fresh.isEmpty() || kept.values().stream().anyMatch(l -> l.stream().anyMatch(k -> k.until() < world))); }
 
     /** What the laws keep of it stays, and the deed's answers with it; so does land something is still to be written to, for no copy of it says what it will be. */
     private void letGo() {
@@ -521,6 +524,7 @@ public final class Engine implements Land {
         recent.clear();
         feet.clear();
         moved = true;
+        laws.rests();
         due.forget();
         Set<Long> still = due.deeds();
         kept.values().forEach(l -> l.forEach(k -> still.add(k.deed())));
@@ -584,8 +588,9 @@ public final class Engine implements Land {
 
     /** What is under way, in words. */
     public synchronized String doing() {
-        StringBuilder s = new StringBuilder("world " + world + ", due " + due.all().stream().limit(4).toList() + ", wanted " + wanted.size() + ", asked " + asked + "\n" + jobs);
+        StringBuilder s = new StringBuilder("world " + world + ", due " + due.all().stream().limit(1).toList() + ", wanted " + wanted.size() + ", asked " + asked + "\n" + jobs);
         for (var t : mail.entrySet()) for (var c : t.getValue().entrySet()) if (t.getKey() < world) s.append("\n ").append(t.getKey()).append(" at ").append(At.cx(c.getKey())).append(' ').append(At.cz(c.getKey())).append(wait.settled(c.getKey(), t.getKey()) ? " settled " : " not settled ").append(c.getValue());
+        for (var t : mail.tailMap(world, true).entrySet()) { Mail m = t.getValue().values().iterator().next().getFirst(); String say = m.toString(); s.append("\n to come in ").append(t.getKey() - world).append(": ").append(say, 0, Math.min(160, say.length())); }
         return s.toString();
     }
 
@@ -595,17 +600,34 @@ public final class Engine implements Land {
     public synchronized Set<Long> owed() { return due.chunks(); }
     /** Those anything here is still done for. */
     public synchronized Set<Long> deeds() {
-        Set<Long> s = due.deeds();
-        for (var t : mail.values()) for (List<Mail> l : t.values()) for (Mail m : l) s.add(m.deed());
+        Set<Long> s = works(c -> true);
         for (List<Kept> l : kept.values()) for (Kept k : l) s.add(k.deed());
         for (Loose l : aloft.values()) s.add(l.deed());
         s.addAll(rules.keySet());
         return s;
     }
+    /** Those something is still to be worked for, or written to land that is {@code there}: of all others the last block is out of its place, though pieces of theirs may fly yet, or a building they shook is still awake. */
+    public synchronized Set<Long> works(java.util.function.LongPredicate there) {
+        Set<Long> s = due.deeds(there);
+        for (var t : mail.values()) for (List<Mail> l : t.values()) for (Mail m : l) s.add(m.deed());
+        return s;
+    }
+    /** Of those deeds whose answers are all known: what goes by them out of its place, and in which tick, ahead of it. */
+    public synchronized Map<Long, Map<Long, Long>> goes(Set<Long> of) {
+        Map<Long, Map<Long, Long>> by = new HashMap<>();
+        for (long d : of) by.put(d, new HashMap<>());
+        for (var t : mail.values()) for (List<Mail> l : t.values()) for (Mail m : l) if (by.containsKey(m.deed()) && laws.open(m)) by.remove(m.deed());
+        if (!by.isEmpty()) for (List<Kept> l : kept.values()) for (Kept k : l) k.goes((deed, at, tick) -> { Map<Long, Long> m = by.get(deed); if (m != null) m.put(at, tick); });
+        return by;
+    }
     public synchronized long world() { return world; }
     public synchronized long behind() { return world - floor() + 1; }
     /** What is flown outside and is out of the game's land by now. Whoever flies them asks every tick, and again after a start: what has not been told to have landed has not. */
     public synchronized List<Loose> aloft() { return aloft.values().stream().filter(l -> due.hand.containsKey(l.piece())).toList(); }
+    /** All that is flown outside, and what is to be: some of it may still stand in the game's land. */
+    public synchronized List<Loose> loose() { return List.copyOf(aloft.values()); }
+    /** Whether that piece is flown outside. */
+    public synchronized boolean loose(Write.Piece p) { return aloft.containsKey(p); }
     /** Nothing is to be worked or written; something may still fly outside. */
     synchronized boolean written() { return mail.isEmpty() && due.isEmpty(); }
     /** Whether it can be told of: it is in the air, and out of the game's land. */

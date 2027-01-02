@@ -7,9 +7,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.storage.EntityStorage;
 import net.neoforged.bus.api.EventPriority;
@@ -44,6 +46,9 @@ public final class WorldLaws {
     /** The one switch between today's way and the engine, for whoever develops it: {@code -Dzentix.law=new}; {@code -Dzentix.laws=true} has the engine there with nothing given to it but by tests. */
     public static final boolean ON = Boolean.getBoolean("zentix.laws") || "new".equals(System.getProperty("zentix.law"));
 
+    /** The origin of causes that only foresee: a burst given by one is called off before it comes, and what was worked out for it serves the real one. None outlives a start. */
+    public static final ResourceLocation AHEAD = Base.id("ahead");
+
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
     private static final Supplier<AttachmentType<Of>> LAWS = ATTACHMENTS.register("laws", () -> AttachmentType.builder(() -> new Of()).build());
 
@@ -56,6 +61,19 @@ public final class WorldLaws {
     /** From now on he flies what comes loose. Before any world is opened. */
     public static void flies(Flyer by) {
         flyer = by;
+    }
+
+    /** What a block leaves that is only itself and has gone to bits there. */
+    @FunctionalInterface
+    public interface Leaves {
+        void bits(ServerLevel level, Cause cause, BlockPos at, BlockState is);
+    }
+
+    /** Null: nothing. */
+    static volatile @Nullable Leaves leaves;
+
+    public static void leaves(Leaves by) {
+        leaves = by;
     }
 
     private static final class Of {
@@ -136,6 +154,11 @@ public final class WorldLaws {
     /** Whether the engine is in that world. */
     public static boolean there(ServerLevel level) {
         return of(level) != null;
+    }
+
+    /** How often a building's law has had to work since the start, and how often it was asked: what was foreseen rightly is asked again and not worked again. */
+    public static long[] worked() {
+        return new long[]{ANSWERS.worked, ANSWERS.asked};
     }
 
     /** These blocks go in this tick without a burst: another law has taken them, or what it does is over by the end of the tick. What they bore is judged then, in that name; a place where the same block stands on is none. */
