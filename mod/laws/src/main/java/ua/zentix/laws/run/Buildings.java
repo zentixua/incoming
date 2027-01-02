@@ -122,7 +122,7 @@ final class Buildings {
             for (int q = 0; q < 6; q++) if (f[q][1] > 0) push.add(new Solid.Press(k, q, f[q][0], f[q][1] / 1000));
         }
         // what of it a guard keeps holds like the ground, and nothing moves it
-        Cells found = (a, b, c) -> { long p = At.of(a + ox, b + oy, c + oz); Integer i = index.get(p); return i == null ? by.stands(s, p) : own.contains(p) ? by.stuff(code[i]) : before[i] ? Stuff.AIR : Stuff.UNKNOWN; };
+        Cells found = (a, b, c) -> { long p = At.of(a + ox, b + oy, c + oz); Integer i = index.get(p); return i == null ? by.stands(s, p) : own.contains(p) ? by.stuff(code[i]) : before[i] ? Stuff.AIR : Run.FIRM; };
         return by.solvers.solid().ask(new Building(found, x, y, z), gone, taken, push);
     }
 

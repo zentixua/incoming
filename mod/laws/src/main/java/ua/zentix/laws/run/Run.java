@@ -1,5 +1,6 @@
 package ua.zentix.laws.run;
 
+import ua.zentix.base.api.Material;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.laws.core.*;
 import ua.zentix.laws.run.Mails.*;
@@ -17,6 +18,9 @@ public final class Run implements Laws {
     static final double FASTEST = 3;
     /** Blocks above the ground a piece is thought to fall at most, when it is asked how far it can come. */
     private static final double HIGH = 40;
+
+    /** What a guard keeps, and what is under the world: it holds and never breaks. Not {@link Stuff#UNKNOWN}: the front goes through that as through air. */
+    static final Stuff FIRM = Stuff.of(Material.FIRM, 1).even();
 
     final Solvers solvers;
     final Facts facts;
@@ -60,14 +64,14 @@ public final class Run implements Laws {
 
     Stuff stuff(int c) { return c == 0 ? Stuff.AIR : facts.stuff(c); }
     /** What stands there; under the world's lowest block nothing gives. */
-    Stuff stands(Step s, long at) { return At.y(at) < bottom ? Stuff.UNKNOWN : stuff(s.at(at)); }
+    Stuff stands(Step s, long at) { return At.y(at) < bottom ? FIRM : stuff(s.at(at)); }
     boolean built(int c) { return c != 0 && Hangs.built(facts.stuff(c)); }
     List<Long> together(Step s, Collection<Long> from) { return Hangs.together(a -> stuff(s.at(a)), from); }
     boolean burns(int c) { return facts.turned(c, "burnt") != c; }
     /** What so many mg of that block give as they burn. */
     double joules(int c, long mg) {
         double j = 0, kg = 0;
-        for (var e : new TreeMap<>(facts.holds(c)).entrySet()) { double b = facts.substance(e.getKey()) == null ? 0 : facts.substance(e.getKey()).get("burns"); kg += e.getValue(); if (b > 0) j += b * e.getValue(); }
+        for (var e : facts.holds(c).entrySet()) { double b = facts.substance(e.getKey()) == null ? 0 : facts.substance(e.getKey()).get("burns"); kg += e.getValue(); if (b > 0) j += b * e.getValue(); }
         return kg == 0 ? 0 : mg / 1e6 * j / kg;
     }
     double joules(Burst b) { return b.kg() * facts.substance(b.substance()).get("bursts"); }
@@ -78,7 +82,12 @@ public final class Run implements Laws {
     private final Map<Charge, Integer> reaches = new ConcurrentHashMap<>();
     private final Map<Charge, Double> heads = new ConcurrentHashMap<>();
     Front.Curve curve(Burst b) { return curve(new Charge(b)); }
-    private Front.Curve curve(Charge c) { return facts.substance(c.substance).curve(c.kg); }
+    private Front.Curve curve(Charge c) {
+        Facts.Substance s = facts.substance(c.substance);
+        Front.Curve v = s == null ? null : s.curve(c.kg);
+        if (v == null) throw new IllegalArgumentException("does not burst: " + c);
+        return v;
+    }
     int reach(Burst b) { return reach(new Charge(b)); }
     private int reach(Charge b) { return reaches.computeIfAbsent(b, c -> solvers.front().reach(curve(c))); }
 

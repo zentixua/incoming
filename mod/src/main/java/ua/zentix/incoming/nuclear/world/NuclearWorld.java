@@ -87,6 +87,10 @@ public final class NuclearWorld {
 
     private final FarTold told = new FarTold();
 
+    FarTold told() {
+        return told;
+    }
+
     /** Unfinished saved craters resumed (after world load). */
     private boolean restored;
     /** World game time of last slow-tick log. */

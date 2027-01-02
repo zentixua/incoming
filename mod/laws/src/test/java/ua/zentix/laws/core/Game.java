@@ -40,7 +40,9 @@ final class Game implements Writer.Game {
         start = mass();
         begin(engine);
     }
-    private final long start;
+    private long start;
+    /** What the game makes late is not flat: so many layers of soil over the ground. */
+    int hills;
 
     private void begin(Engine e) {
         engine = e;
@@ -139,7 +141,7 @@ final class Game implements Writer.Game {
         if (t == scene.gives.stream().mapToLong(Scene.Give::tick).min().orElse(0) && ways.first) for (var c : chunks.entrySet()) if (c.getValue().here) land(c.getKey());
         serve();
         // in the end the game makes what land it never had, where something is owed to it
-        if (t >= scene.back) for (long c : engine.owed()) if (!loaded(c)) { if (!chunks.containsKey(c)) { Chunk k = new Chunk(); drive.replace(file(c), bytes(k)); chunks.put(c, k); } hear(new Line.Present(c, true)); chunks.get(c).here = true; }
+        if (t >= scene.back) for (long c : engine.owed()) if (!loaded(c)) { if (!chunks.containsKey(c)) { Chunk k = new Chunk(); Arrays.fill(k.of, 256, 256 * (1 + hills), ua.zentix.laws.plain.PlainFacts.SOIL); start += 256L * (1 + hills) * laws.mg(ua.zentix.laws.plain.PlainFacts.SOIL); drive.replace(file(c), bytes(k)); chunks.put(c, k); } hear(new Line.Present(c, true)); chunks.get(c).here = true; }
         write();
         for (var c : chunks.entrySet()) if (c.getValue().here && (journal.unsaved.concerns(c.getKey()) || journal.unsaved.lies(c.getKey())) && chance.nextDouble() < ways.saves) save(c.getKey());
         if (chance.nextDouble() < ways.records) { audit(); journal.record(); journal.sure(); }
@@ -204,7 +206,6 @@ final class Game implements Writer.Game {
     // ---- the writer's side ----
 
     /** All changes are told here. */
-    @Override public void otherwise(Write w, Held there) { throw new IllegalStateException("not what stood there: " + w + ", " + there); }
     private final Set<Long> told = new HashSet<>();
     @Override public boolean loaded(long c) {
         Chunk k = chunks.get(c);
@@ -214,6 +215,7 @@ final class Game implements Writer.Game {
         return true;
     }
     @Override public boolean keeps(long deed, long at) { return scene.keeps(at); }
+    @Override public long saved(long c) { return chunks.get(c).saved; }
     @Override public Held at(long at) { Chunk k = chunks.get(At.chunk(at)); return k == null ? Held.NOTHING : held(k.of[in(at)]); }
     @Override public void set(long at, Held v) { chunks.get(At.chunk(at)).of[in(at)] = value(v); }
     @Override public void item(long at, Held v) { chunks.get(At.chunk(at)).items.add(value(v)); }

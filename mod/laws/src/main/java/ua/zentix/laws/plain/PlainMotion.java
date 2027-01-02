@@ -22,7 +22,7 @@ public final class PlainMotion implements Motion {
             List<Hit> hits = new ArrayList<>();
             for (int i = 0; i < b.x().length; i++) {
                 int x = c[0] + b.x()[i] + (way == 0 ? step : 0), y = c[1] + b.y()[i] + (way == 1 ? step : 0), z = c[2] + b.z()[i] + (way == 2 ? step : 0);
-                if (land.stuff(land.code(x, y, z)).solid()) hits.add(new Hit(x, y, z, 2 * way + (step > 0 ? 1 : 0), b.mg()[i] / 1e6 * Math.abs(v[way])));
+                if (land.stuff(land.code(x, y, z)).solid()) hits.add(new Hit(seconds - left + first, x, y, z, 2 * way + (step > 0 ? 1 : 0), 1e9, b.mg()[i] / 1e6 * Math.abs(v[way])));
             }
             if (!hits.isEmpty()) {
                 // a wall stops it and it falls on from there; only the ground under it ends its way

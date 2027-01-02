@@ -28,7 +28,7 @@ public interface Motion {
      * @param lays  blocks of it that come to rest, in the order in which they want their places; the account asks the guards and finds the next free place where one is taken
      */
     record Went(long id, Body now, List<Hit> hits, List<Lays> lays) {}
-    /** Pa s on that face. */
-    record Hit(int x, int y, int z, int face, double push) {}
+    /** Pa and Pa s on that face, {@code when} seconds into the tick. */
+    record Hit(double when, int x, int y, int z, int face, double peak, double push) {}
     record Lays(int block, int x, int y, int z) {}
 }

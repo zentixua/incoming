@@ -97,7 +97,7 @@ final class LevelLaws implements Keeper {
         Laws of = laws.apply(names);
         engine = new Engine(of);
         journal = new Journal(shelf, of, engine);
-        hand = new Hand(level, names, deeds, things);
+        hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L));
         away = new Away(level, names, WORKERS, this::read);
         goes = !engine.idle();
         if (goes) Base.LOG.info("The laws go on in {}: {} chunks were being worked on when the world closed", level.dimension().location(), journal.unsaved.chunks().size());

@@ -17,7 +17,8 @@ public final class Unsaved {
     private static final class Spans {
         final Map<Long, List<Span>> of = new HashMap<>();
 
-        void from(long chunk, Span s) { of.put(chunk, new ArrayList<>(List.of(s))); }
+        /** What an older copy needs stays until a newer one is known to be on the disk: the game may still be writing it. */
+        void land(long chunk, long saved, Line.Whole whole) { List<Span> l = of.computeIfAbsent(chunk, x -> new ArrayList<>()); if (whole != null || l.isEmpty() || l.getLast().time != saved) l.add(new Span(saved, whole, new ArrayList<>())); }
         void next(long chunk, long time) { List<Span> l = of.computeIfAbsent(chunk, x -> new ArrayList<>()); if (l.isEmpty() || l.getLast().time != time) l.add(new Span(time, null, new ArrayList<>())); }
         void op(long saved, Op o) { of.computeIfAbsent(At.chunk(o.at), c -> new ArrayList<>(List.of(new Span(saved, null, new ArrayList<>())))).getLast().ops.add(o); }
         void saved(long chunk, long time) { List<Span> l = of.get(chunk); if (l != null && l.stream().anyMatch(s -> s.time == time)) while (l.getFirst().time != time) l.removeFirst(); }
@@ -26,24 +27,35 @@ public final class Unsaved {
         Forward forward(long chunk, long time) {
             List<Span> l = of.get(chunk);
             if (l == null) return null;
-            for (int k = l.size() - 1; k >= 0; k--) if (l.get(k).time == time) { List<Op> ops = new ArrayList<>(); for (Span s : l.subList(k, l.size())) ops.addAll(s.ops); return new Forward(l.get(k).whole, ops); }
+            for (int k = l.size() - 1; k >= 0; k--) if (l.get(k).time == time) {
+                // the last time all of it was written down is the nearest to now
+                Line.Whole whole = null;
+                List<Op> ops = new ArrayList<>();
+                for (Span s : l.subList(k, l.size())) { if (s.whole != null) { whole = s.whole; ops.clear(); } ops.addAll(s.ops); }
+                return new Forward(whole, ops);
+            }
             return null;
         }
 
-        void write(DataOutput o) throws IOException {
-            o.writeInt(of.size());
-            for (var e : of.entrySet()) {
-                o.writeLong(e.getKey());
-                o.writeInt(e.getValue().size());
-                for (Span s : e.getValue()) {
-                    o.writeLong(s.time);
-                    byte[] b = s.whole == null ? null : s.whole.bytes();
-                    o.writeInt(b == null ? -1 : b.length);
-                    if (b != null) o.write(b);
-                    o.writeInt(s.ops.size());
-                    for (Op p : s.ops) { o.writeLong(p.at); p.value.write(o); }
+        /** As it is at this moment; the bytes may be made later and by another thread. */
+        Bytes.Writes write() {
+            Map<Long, List<Span>> now = new HashMap<>();
+            of.forEach((c, l) -> now.put(c, l.stream().map(s -> new Span(s.time, s.whole, List.copyOf(s.ops))).toList()));
+            return o -> {
+                o.writeInt(now.size());
+                for (var e : now.entrySet()) {
+                    o.writeLong(e.getKey());
+                    o.writeInt(e.getValue().size());
+                    for (Span s : e.getValue()) {
+                        o.writeLong(s.time);
+                        byte[] b = s.whole == null ? null : s.whole.bytes();
+                        o.writeInt(b == null ? -1 : b.length);
+                        if (b != null) o.write(b);
+                        o.writeInt(s.ops.size());
+                        for (Op p : s.ops) { o.writeLong(p.at); p.value.write(o); }
+                    }
                 }
-            }
+            };
         }
 
         void read(DataInput i) throws IOException {
@@ -66,7 +78,7 @@ public final class Unsaved {
 
     synchronized void hear(Line line) {
         switch (line) {
-            case Line.Land(long c, long saved, Line.Whole whole, Ground g) -> { if (g != null) blocks.from(c, new Span(saved, whole, new ArrayList<>())); }
+            case Line.Land(long c, long saved, Line.Whole whole, Ground g) -> { if (g != null) blocks.land(c, saved, whole); }
             case Line.Set(long at, int was, Held now, long saved) -> blocks.op(saved, new Op(at, now));
             case Line.Wrote(Write.Key k, Write.How how, Held v) -> {
                 boolean lays = k.what() == Write.What.LAY || k.what() == Write.What.DROP;
@@ -95,6 +107,6 @@ public final class Unsaved {
 
     public synchronized Set<Long> chunks() { Set<Long> s = new HashSet<>(blocks.of.keySet()); s.addAll(things.of.keySet()); return s; }
 
-    synchronized void write(DataOutput o) throws IOException { blocks.write(o); things.write(o); }
+    synchronized Bytes.Writes write() { Bytes.Writes b = blocks.write(), t = things.write(); return o -> { b.to(o); t.to(o); }; }
     synchronized void read(DataInput i) throws IOException { blocks.read(i); things.read(i); }
 }

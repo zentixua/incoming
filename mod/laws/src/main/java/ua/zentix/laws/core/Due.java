@@ -47,15 +47,21 @@ final class Due {
     long oldest(long chunk) { TreeSet<Write> l = by.get(chunk); return l == null ? Long.MAX_VALUE : l.first().tick(); }
     List<Write> all() { List<Write> l = new ArrayList<>(keys.values()); Collections.sort(l); return l; }
 
-    void write(DataOutput o) throws IOException {
-        o.writeInt(keys.size());
-        for (Write w : all()) w.write(o);
-        o.writeInt(hand.size());
-        for (var e : hand.entrySet()) { e.getKey().write(o); e.getValue().write(o); }
-        o.writeInt(lost.size());
-        for (var e : lost.entrySet()) { e.getKey().write(o); o.writeLong(e.getValue()); }
-        o.writeInt(before.size());
-        for (var e : before.entrySet()) { e.getKey().write(o); o.writeByte(e.getValue().how.ordinal()); o.writeLong(e.getValue().tick); }
+    Bytes.Writes write() {
+        List<Write> l = all();
+        Map<Write.Piece, Held> h = new TreeMap<>(hand);
+        Map<Write.Piece, Long> g = new TreeMap<>(lost);
+        Map<Write.Key, Early> b = new HashMap<>(before);
+        return o -> {
+            o.writeInt(l.size());
+            for (Write w : l) w.write(o);
+            o.writeInt(h.size());
+            for (var e : h.entrySet()) { e.getKey().write(o); e.getValue().write(o); }
+            o.writeInt(g.size());
+            for (var e : g.entrySet()) { e.getKey().write(o); o.writeLong(e.getValue()); }
+            o.writeInt(b.size());
+            for (var e : b.entrySet()) { e.getKey().write(o); o.writeByte(e.getValue().how.ordinal()); o.writeLong(e.getValue().tick); }
+        };
     }
 
     void read(DataInput i) throws IOException {

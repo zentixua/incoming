@@ -10,12 +10,12 @@ public final class Writer {
         boolean loaded(long chunk);
         /** Whether a guard keeps that block now, for one of these deeds. */
         boolean keeps(long deed, long at);
+        /** The time of the chunk's last save. */
+        long saved(long chunk);
         /** What stands there. */
         Held at(long at);
         void set(long at, Held value);
         void item(long at, Held value);
-        /** Another block stands there than anybody has told of: it counts as changed by the game now. */
-        default void otherwise(Write w, Held there) {}
     }
 
     private Writer() {}
@@ -33,14 +33,11 @@ public final class Writer {
             if (!g.loaded(At.chunk(w.at())) || held.contains(w.at()) || lays && e.has(w) == Due.Has.WAITS) { held.add(w.at()); continue; }
             Held value = lays ? e.has(w) == Due.Has.HAND ? e.hand(w.piece()) : Held.NOTHING : g.at(w.at());
             Write.How how = lays && e.has(w) == Due.Has.LOST ? Write.How.EMPTY : w.what() == Write.What.DROP ? Write.How.DONE : e.gameChanged(w) ? Write.How.GONE : g.keeps(w.deed(), w.at()) ? Write.How.KEPT : Write.How.DONE;
+            // something else stands there and nobody said so: land the game has made since, or a mod that writes past the game. It is a change of the game's like any other, and told now
             if (how == Write.How.DONE && w.what() != Write.What.DROP) {
                 Held there = lays ? g.at(w.at()) : value;
-                int should = lays ? 0 : w.code();
-                if (there.code() != should) {
-                    g.otherwise(w, there);
-                    j.hear(new Line.Set(w.at(), should, there, 0));
-                    how = Write.How.GONE;
-                }
+                int meant = lays ? 0 : w.code();
+                if (there.code() != meant) { j.hear(new Line.Set(w.at(), meant, there, g.saved(At.chunk(w.at())))); how = Write.How.GONE; }
             }
             Line.Wrote l = new Line.Wrote(w.key(), how, value);
             j.hear(l);

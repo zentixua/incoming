@@ -306,6 +306,11 @@ public final class FarLods {
         return refreshFor.size();
     }
 
+    /** Whether this chunk waits to be read for this player alone. */
+    boolean waitsFor(java.util.UUID player, long chunk) {
+        return refreshFor.getOrDefault(chunk, java.util.Set.of()).contains(player);
+    }
+
     /** No ruins wait to be read for this player's far picture. */
     boolean owesNothing(java.util.UUID player) {
         return ruinQueue.isEmpty() && reading.size() == lesserReading.size() && refreshFor.values().stream().noneMatch(s -> s.contains(player));
@@ -689,6 +694,8 @@ public final class FarLods {
         if (inWorld(level, r.chunk)) {
             // loaded: world supplies ruins/lamps, LOD via their mark (DhUpdates.mark)
             done(r.chunk);
+            java.util.Set<java.util.UUID> only = refreshFor.remove(r.chunk);
+            if (only != null || (kind & TOLD) != 0) nuclear.told().again(r.chunk, only);
             return false;
         }
         RuinPlan plan = nuclear.prep().arrivedPlan(level, events, r.chunk, now);
@@ -830,7 +837,10 @@ public final class FarLods {
         // whatever it was read for, it tells how high the land is
         if (order.unknown(b.chunk)) surface(b.copy);
         // loaded during read: world has own path
-        if (inWorld(level, b.chunk)) return;
+        if (inWorld(level, b.chunk)) {
+            NuclearWorld.get(level).told().again(b.chunk, refreshFor.remove(b.chunk));
+            return;
+        }
         // unruined copy for chunk with front-held ruined copy would overwrite it
         if (!b.ruined && front(level, b.chunk, true)) return;
         // no twins on disk: darken if district dark

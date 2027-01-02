@@ -23,7 +23,7 @@ final class Scene {
     int dx, dz;
 
     /** What the scenes are worked by. */
-    static Laws laws() { return new ua.zentix.laws.run.Run(ua.zentix.laws.plain.Plain.with(new ua.zentix.laws.plain.PlainFacts()), 0, HIGH); }
+    static Laws laws() { return new ua.zentix.laws.run.Run(ua.zentix.destruction.law.Doors.with(new ua.zentix.laws.plain.PlainFacts()), 0, HIGH); }
 
     Scene(String name) { this.name = name; }
 

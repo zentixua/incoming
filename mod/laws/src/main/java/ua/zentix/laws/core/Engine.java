@@ -23,6 +23,8 @@ public final class Engine {
     private final Map<Long, Map<Long, Boolean>> answers = new HashMap<>();
     /** When a chunk came into memory or left it, by the tick. */
     private final Map<Long, TreeMap<Long, Boolean>> present = new HashMap<>();
+    /** Those of them that say more than that it is there. */
+    private final Set<Long> turned = new HashSet<>();
     /** What the game changed since the oldest tick that is not done: for land that is handed over late. */
     private final ArrayDeque<Change> recent = new ArrayDeque<>();
     final Due due = new Due();
@@ -37,6 +39,9 @@ public final class Engine {
 
     /** For the measurement: steps done, steps begun in vain, looks at the waiting; nanoseconds under the lock by workers and by the world's thread. */
     public long steps, vain, looks, held, heldWorld;
+    /** Steps whose law failed, and the last reason. What was on its way there is over; its amounts are the game's in the books. */
+    public volatile long faults;
+    public volatile Throwable fault;
     /** Something has come since the last look at the waiting; land has come or gone since. */
     private boolean stale = true, moved = true;
     /** For the trial: the order of work by chance, within what the rule allows. */
@@ -56,10 +61,11 @@ public final class Engine {
         switch (line) {
             case Line.Give(long in, Mail m) -> { post(now + in, m); wait.told(now + in); }
             case Line.Set(long at, int was, Held to, long saved) -> { recent.add(new Change(now, at, was, to.code())); change(now, at, to.code()); wait.told(now); }
-            case Line.Present(long c, boolean is) -> present.computeIfAbsent(c, k -> new TreeMap<>()).put(now, is);
+            case Line.Present(long c, boolean is) -> { present.computeIfAbsent(c, k -> new TreeMap<>()).put(now, is); turned.add(c); }
             case Line.Land l -> land(l);
-            case Line.Answer(long d, long at, boolean k) -> { answers.computeIfAbsent(d, x -> new HashMap<>()).put(at, k); asked.remove(new Ask(d, at)); }
-            case Line.Tick t -> { world = now; tidy(); }
+            // the first answer stands: a step may have gone by it
+            case Line.Answer(long d, long at, boolean k) -> { answers.computeIfAbsent(d, x -> new HashMap<>()).putIfAbsent(at, k); asked.remove(new Ask(d, at)); }
+            case Line.Tick t -> { changed(now); world = now; tidy(); }
             case Line.LetGo g -> letGo();
             case Line.Wrote l -> { Write w = due.wrote(l, now); if (w != null) wrote(w, l.how(), now); }
             case Line.Saving s -> {}
@@ -73,7 +79,20 @@ public final class Engine {
 
     private void post(long tick, Mail m) { for (long c : m.chunks()) { List<Mail> l = mail.computeIfAbsent(tick, t -> new HashMap<>()).computeIfAbsent(c, k -> new ArrayList<>()); l.add(m); } }
 
-    private void change(long tick, long at, int to) { told.add(At.chunk(at)); pages.computeIfPresent(At.chunk(at), (c, p) -> p.with(Page.game(tick), At.in(at), to, laws)); }
+    private void change(long tick, long at, int to) {
+        if (!pages.containsKey(At.chunk(at))) return;
+        if (tick > world) { now.computeIfAbsent(At.chunk(at), c -> new HashMap<>()).put(At.in(at), to); return; }
+        // the log is played again, and the step that asked for this write comes after it
+        told.add(At.chunk(at));
+        pages.computeIfPresent(At.chunk(at), (c, p) -> p.with(Page.game(tick), Map.of(At.in(at), to), laws));
+    }
+
+    /** What the game has changed in the tick that is not over: no step may ask for that yet, and a mod may fill a whole chunk in one, so it goes into the pages all at once. */
+    private final Map<Long, Map<Integer, Integer>> now = new HashMap<>();
+    private void changed(long tick) {
+        now.forEach((c, m) -> { told.add(c); pages.computeIfPresent(c, (k, p) -> p.with(Page.game(tick), m, laws)); });
+        now.clear();
+    }
 
     private void land(Line.Land l) {
         wanted.remove(l.chunk());
@@ -102,10 +121,14 @@ public final class Engine {
             Page p = new Page(g, seen);
             List<Change> here = recent.stream().filter(c -> At.chunk(c.at) == chunk).toList();
             // as it stood before all of them, under every moment there is; what was said after it was handed over goes back to the same
-            Map<Integer, Integer> first = new LinkedHashMap<>();
-            for (Change c : here) first.putIfAbsent(At.in(c.at), c.was);
-            if (!first.isEmpty()) p = p.with(Long.MIN_VALUE + 2, first.keySet().stream().mapToInt(i -> i).toArray(), first.values().stream().mapToInt(i -> i).toArray(), laws).since(Long.MIN_VALUE + 3, laws);
-            for (Change c : here) p = p.with(Page.game(c.tick), At.in(c.at), c.now, laws);
+            Map<Integer, Integer> first = new HashMap<>();
+            TreeMap<Long, Map<Integer, Integer>> by = new TreeMap<>();
+            for (Change c : here) { first.putIfAbsent(At.in(c.at), c.was); by.computeIfAbsent(c.tick, t -> new HashMap<>()).put(At.in(c.at), c.now); }
+            if (!first.isEmpty()) p = p.with(Long.MIN_VALUE + 2, first, laws).since(Long.MIN_VALUE + 3, laws);
+            // those of this very tick wait for its end, as all do
+            Map<Integer, Integer> last = by.remove(world + 1);
+            if (last != null) now.put(chunk, last);
+            for (var e : by.entrySet()) p = p.with(Page.game(e.getKey()), e.getValue(), laws);
             pages.put(chunk, p);
             told.add(chunk);
             moved = stale = true;
@@ -154,7 +177,11 @@ public final class Engine {
         if (unfolds()) return true;
         Step s = next();
         if (s == null) return false;
-        try { laws.step(s); } catch (Missing m) { lacks(s, m); return true; }
+        try { laws.step(s); } catch (Missing m) { lacks(s, m); return true; } catch (RuntimeException | StackOverflowError | AssertionError e) {
+            // a law that fails fails for the same question again, so what came there ends there, by name, and all else goes on
+            s = s.ended();
+            synchronized (this) { faults++; fault = e; }
+        }
         done(s);
         return true;
     }
@@ -181,7 +208,7 @@ public final class Engine {
         vain++;
         // with what lies round it, for whoever needs this needs that next, and what is read shortens the wait
         for (long c : m.land) if (!pages.containsKey(c)) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) { long n = At.chunk(At.cx(c) + x, At.cz(c) + z); if (!pages.containsKey(n) && !fresh.containsKey(n)) wanted.add(n); }
-        asked.addAll(m.asks);
+        for (Ask a : m.asks) if (answer(a.deed(), a.at()) == null) asked.add(a);
         notifyAll();
     }
 
@@ -191,9 +218,9 @@ public final class Engine {
         t.keySet().removeAll(s.own);
         if (t.isEmpty()) mail.remove(s.tick);
         jobs.done(s);
-        Map<Long, List<Map.Entry<Long, Integer>>> by = new HashMap<>();
-        for (var e : s.sets.entrySet()) by.computeIfAbsent(At.chunk(e.getKey()), c -> new ArrayList<>()).add(e);
-        by.forEach((c, l) -> { told.add(c); pages.compute(c, (k, p) -> p.with(Page.ours(s.tick), l.stream().mapToInt(e -> At.in(e.getKey())).toArray(), l.stream().mapToInt(Map.Entry::getValue).toArray(), laws)); });
+        Map<Long, Map<Integer, Integer>> by = new HashMap<>();
+        for (var e : s.sets.entrySet()) by.computeIfAbsent(At.chunk(e.getKey()), c -> new HashMap<>()).put(At.in(e.getKey()), e.getValue());
+        by.forEach((c, m) -> { told.add(c); pages.compute(c, (k, p) -> p.with(Page.ours(s.tick), m, laws)); });
         for (Kept k : s.dropped) for (long c : k.chunks()) kept.computeIfPresent(c, (x, l) -> { List<Kept> n = new ArrayList<>(l); n.remove(k); return n.isEmpty() ? null : n; });
         for (Kept k : s.put) for (long c : k.chunks()) kept.merge(c, List.of(k), (a, b) -> { List<Kept> n = new ArrayList<>(a); n.addAll(b); return n; });
         for (Step.Sent m : s.sent) post(m.tick(), m.mail());
@@ -234,7 +261,15 @@ public final class Engine {
         if (world % 20 == 0) forget(f);
         // what is not looked through yet still needs them
         while (fresh.isEmpty() && !recent.isEmpty() && recent.peek().tick < f) recent.poll();
-        for (TreeMap<Long, Boolean> m : present.values()) { Long k = m.floorKey(f); if (k != null) m.headMap(k, false).clear(); }
+        turned.removeIf(c -> {
+            TreeMap<Long, Boolean> m = present.get(c);
+            Long k = m.floorKey(f);
+            if (k != null) m.headMap(k, false).clear();
+            if (m.size() > 1) return false;
+            // away for as long as anybody can ask: that is what is not in the table
+            if (k != null && !m.firstEntry().getValue()) { present.remove(c); return true; }
+            return k != null;
+        });
         told.removeIf(c -> { Page p = pages.computeIfPresent(c, (k, q) -> q.since(Page.game(Math.min(f, due.oldest(k))), laws)); return p == null || !p.told(); });
     }
 
@@ -251,6 +286,7 @@ public final class Engine {
         forget(world);
         for (Page p : pages.values()) past += p.added(laws);
         pages.clear();
+        now.clear();
         fresh.clear();
         moved = true;
         due.forget();
@@ -269,7 +305,7 @@ public final class Engine {
     synchronized Due.Has has(Write w) { return due.has(w.piece()); }
     synchronized Held hand(Write.Piece p) { return due.hand.get(p); }
     /** Whether the game changed that block after the tick at which we took it or laid something there. */
-    synchronized boolean gameChanged(Write w) { Page p = pages.get(At.chunk(w.at())); return p != null && p.changed(At.in(w.at()), Page.ours(w.tick())); }
+    synchronized boolean gameChanged(Write w) { Map<Integer, Integer> m = now.get(At.chunk(w.at())); if (m != null && m.containsKey(At.in(w.at()))) return true; Page p = pages.get(At.chunk(w.at())); return p != null && p.changed(At.in(w.at()), Page.ours(w.tick())); }
 
     /**
      * What should stand in the game's chunk now, if nobody but us and who told us has touched it: what we know of it, without what is still to be written. Null: we know nothing of it. For a chunk that comes back from a save nobody
@@ -278,8 +314,11 @@ public final class Engine {
     public synchronized View stands(long chunk) {
         Page p = pages.get(chunk);
         if (p == null) return null;
-        List<Write> late = due.all().stream().filter(w -> At.chunk(w.at()) == chunk && w.what() != Write.What.DROP).toList().reversed();
-        if (!late.isEmpty()) p = p.with(Long.MAX_VALUE - 1, late.stream().mapToInt(w -> At.in(w.at())).toArray(), late.stream().mapToInt(w -> w.what() == Write.What.LAY ? 0 : w.code()).toArray(), laws);
+        // of several things due at one place the first says what stands there; what the game has done in this tick is later than all of them
+        Map<Integer, Integer> by = new HashMap<>();
+        for (Write w : due.all().stream().filter(w -> At.chunk(w.at()) == chunk && w.what() != Write.What.DROP).toList().reversed()) by.put(At.in(w.at()), w.what() == Write.What.LAY ? 0 : w.code());
+        by.putAll(now.getOrDefault(chunk, Map.of()));
+        if (!by.isEmpty()) p = p.with(Long.MAX_VALUE - 1, by, laws);
         return p.before(Long.MAX_VALUE);
     }
 
@@ -311,28 +350,40 @@ public final class Engine {
 
     // ---- the record ----
 
-    synchronized void write(DataOutput o) throws IOException {
-        o.writeLong(world);
-        o.writeLong(past);
-        o.writeInt(pages.size());
-        for (var e : pages.entrySet()) { o.writeLong(e.getKey()); e.getValue().write(o); }
-        List<Object[]> l = new ArrayList<>();
-        for (var t : mail.entrySet()) for (Mail m : once(t.getValue().values())) l.add(new Object[]{t.getKey(), m});
-        o.writeInt(l.size());
-        for (Object[] m : l) { o.writeLong((Long) m[0]); ((Mail) m[1]).write(o); }
+    /** All of it as it is at this moment. The tables are copied here, what is in them never changes, so the bytes can be made by another thread. */
+    synchronized Bytes.Writes write() {
+        changed(world + 1);
+        long w = world, before = past;
+        Map<Long, Page> p = new HashMap<>(pages);
+        List<Step.Sent> l = new ArrayList<>();
+        for (var t : mail.entrySet()) for (Mail m : once(t.getValue().values())) l.add(new Step.Sent(t.getKey(), m));
         Set<Kept> k = once(kept.values());
-        o.writeInt(k.size());
-        for (Kept v : k) v.write(o);
-        o.writeInt(answers.size());
-        for (var d : answers.entrySet()) { o.writeLong(d.getKey()); o.writeInt(d.getValue().size()); for (var a : d.getValue().entrySet()) { o.writeLong(a.getKey()); o.writeBoolean(a.getValue()); } }
-        o.writeInt(present.size());
-        for (var c : present.entrySet()) { o.writeLong(c.getKey()); o.writeInt(c.getValue().size()); for (var a : c.getValue().entrySet()) { o.writeLong(a.getKey()); o.writeBoolean(a.getValue()); } }
-        o.writeInt(recent.size());
-        for (Change c : recent) { o.writeLong(c.tick); o.writeLong(c.at); o.writeInt(c.was); o.writeInt(c.now); }
-        o.writeInt(fresh.size());
-        for (var e : fresh.entrySet()) { o.writeLong(e.getKey()); Ground.write(o, e.getValue()); }
-        due.write(o);
-        books.write(o);
+        Map<Long, Map<Long, Boolean>> a = new HashMap<>(), here = new HashMap<>();
+        answers.forEach((d, m) -> a.put(d, new HashMap<>(m)));
+        present.forEach((c, m) -> here.put(c, new TreeMap<>(m)));
+        List<Change> r = new ArrayList<>(recent);
+        Map<Long, Ground> f = new LinkedHashMap<>(fresh);
+        Bytes.Writes d = due.write(), b = books.write();
+        return o -> {
+            o.writeLong(w);
+            o.writeLong(before);
+            o.writeInt(p.size());
+            for (var e : p.entrySet()) { o.writeLong(e.getKey()); e.getValue().write(o); }
+            o.writeInt(l.size());
+            for (Step.Sent m : l) { o.writeLong(m.tick()); m.mail().write(o); }
+            o.writeInt(k.size());
+            for (Kept v : k) v.write(o);
+            for (var table : List.of(a, here)) {
+                o.writeInt(table.size());
+                for (var e : table.entrySet()) { o.writeLong(e.getKey()); o.writeInt(e.getValue().size()); for (var q : e.getValue().entrySet()) { o.writeLong(q.getKey()); o.writeBoolean(q.getValue()); } }
+            }
+            o.writeInt(r.size());
+            for (Change c : r) { o.writeLong(c.tick); o.writeLong(c.at); o.writeInt(c.was); o.writeInt(c.now); }
+            o.writeInt(f.size());
+            for (var e : f.entrySet()) { o.writeLong(e.getKey()); Ground.write(o, e.getValue()); }
+            d.to(o);
+            b.to(o);
+        };
     }
 
     synchronized void read(DataInput i) throws IOException {
@@ -342,7 +393,7 @@ public final class Engine {
         for (int n = i.readInt(); n > 0; n--) post(i.readLong(), laws.mail(i));
         for (int n = i.readInt(); n > 0; n--) { Kept k = laws.kept(i); for (long c : k.chunks()) kept.computeIfAbsent(c, x -> new ArrayList<>()).add(k); }
         for (int n = i.readInt(); n > 0; n--) { Map<Long, Boolean> m = new HashMap<>(); answers.put(i.readLong(), m); for (int k = i.readInt(); k > 0; k--) m.put(i.readLong(), i.readBoolean()); }
-        for (int n = i.readInt(); n > 0; n--) { TreeMap<Long, Boolean> m = new TreeMap<>(); present.put(i.readLong(), m); for (int k = i.readInt(); k > 0; k--) m.put(i.readLong(), i.readBoolean()); }
+        for (int n = i.readInt(); n > 0; n--) { TreeMap<Long, Boolean> m = new TreeMap<>(); long c = i.readLong(); present.put(c, m); turned.add(c); for (int k = i.readInt(); k > 0; k--) m.put(i.readLong(), i.readBoolean()); }
         for (int n = i.readInt(); n > 0; n--) recent.add(new Change(i.readLong(), i.readLong(), i.readInt(), i.readInt()));
         for (int n = i.readInt(); n > 0; n--) fresh.put(i.readLong(), Ground.read(i));
         due.read(i);

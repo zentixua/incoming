@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongUnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
@@ -28,6 +29,7 @@ final class Hand implements Writer.Game {
     private final Names names;
     private final Deeds deeds;
     private final Things things;
+    private final LongUnaryOperator saved;
     /** One for each deed: it keeps what claims have answered it. */
     private final Map<Long, BlockWriter> writers = new HashMap<>();
     /** Changed since the neighbours were last told, by deed. */
@@ -36,7 +38,8 @@ final class Hand implements Writer.Game {
     /** The hand is at work: a change the world tells of at one place is its own. */
     private @Nullable BlockPos at;
 
-    Hand(ServerLevel level, Names names, Deeds deeds, Things things) {
+    Hand(ServerLevel level, Names names, Deeds deeds, Things things, LongUnaryOperator saved) {
+        this.saved = saved;
         this.things = things;
         this.level = level;
         this.names = names;
@@ -111,8 +114,8 @@ final class Hand implements Writer.Game {
 
     /** Somebody wrote past the game's own ways: no event tells of it, and it stays. */
     @Override
-    public void otherwise(Write w, Held there) {
-        Base.LOG.debug("{} stands at {} where the engine knew of {}", names.state(there.code()), pos(w.at()), names.state(w.code()));
+    public long saved(long chunk) {
+        return saved.applyAsLong(chunk);
     }
 
     boolean own(BlockPos p) {

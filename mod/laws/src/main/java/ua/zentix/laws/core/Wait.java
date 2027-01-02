@@ -19,8 +19,11 @@ final class Wait {
 
     private final Laws laws;
     private final Rule rule;
-    private volatile Map<Long, Long> soonest = Map.of();
-    private volatile long others = Long.MIN_VALUE;
+    /**
+     * What the last look found, and the tick of the first thing that was given, or changed by the game, since: that look cannot have known what comes of it. One thing and never changed, for it is read by workers while another looks.
+     */
+    private record Known(Map<Long, Long> soonest, long others, long news) {}
+    private volatile Known known = new Known(Map.of(), Long.MIN_VALUE, Long.MAX_VALUE);
 
     // the land that was read, by number; the last number is all the land nobody has read, one place, for nobody knows how it hangs together
     private final Map<Long, Integer> number = new HashMap<>();
@@ -29,12 +32,10 @@ final class Wait {
 
     Wait(Laws laws, Rule rule) { this.laws = laws; this.rule = rule; }
 
-    /** The tick of the first thing that was given, or changed by the game, since the last look: that look cannot have known what comes of it. */
-    private volatile long news = Long.MAX_VALUE;
-    void told(long tick) { if (rule != Rule.OLD_LOOK_HOLDS) news = Math.min(news, tick); }
+    void told(long tick) { Known k = known; if (rule != Rule.OLD_LOOK_HOLDS && tick < k.news) known = new Known(k.soonest, k.others, tick); }
 
     /** Whether all that could come to this chunk by that tick has come. */
-    boolean settled(long chunk, long tick) { return rule == Rule.NONE || tick <= news && soonest.getOrDefault(chunk, others) > tick; }
+    boolean settled(long chunk, long tick) { Known k = known; return rule == Rule.NONE || tick <= k.news && k.soonest.getOrDefault(chunk, k.others) > tick; }
 
     /** Which land is beside which: for as long as no land is read anew or let go. */
     void land(Collection<Long> pages) {
@@ -90,9 +91,7 @@ final class Wait {
         }
         Map<Long, Long> s = new HashMap<>();
         number.forEach((c, i) -> s.put(c, tick(at[i])));
-        others = tick(at[away]);
-        soonest = s;
-        news = Long.MAX_VALUE;
+        known = new Known(s, tick(at[away]), Long.MAX_VALUE);
     }
     private static void reach(PriorityQueue<Way> q, double[] left, int n, double range) { if (range >= 0 && range > left[n]) q.add(new Way(n, left[n] = range)); }
     private static long tick(double at) { return at == Double.MAX_VALUE ? Long.MAX_VALUE : (long) Math.floor(at / SPEED); }

@@ -1,8 +1,9 @@
 ---
 paths:
-  - "mod/effects/src/destruction/java/ua/zentix/destruction/client/{Before,Drawn,GameSections,FallsShown,Vacated,Making,PieceMesh,Relit}.java"
-  - "mod/effects/src/destruction/java/ua/zentix/destruction/client/mixin/**"
+  - "mod/effects/src/destruction/java/ua/zentix/destruction/client/{Before,Clock,Drawn,GameSections,FallsShown,Vacated,Making,PieceMesh,Relit,SodiumHooks}.java"
+  - "mod/effects/src/destruction/java/ua/zentix/destruction/client/{mixin,compat}/**"
   - "mod/effects/src/destruction/java/ua/zentix/destruction/client/sodium/**"
+  - "mod/effects/src/scene/java/ua/zentix/scene/light/LateLight.java"
 ---
 
 # A piece and its hole are drawn in one frame (`client/Drawn`)
@@ -18,7 +19,7 @@ paths:
 ## A great fall costs no frame
 One tick can take 167,000 blocks out of the world. Nothing of that is the render thread's but putting it in:
 - `Vacated`: the chunks are made without the blocks from a copy, on the thread that reads the packet (`FallsShown.receive`); `fit` asks whether the copy still holds, else the chunk is made again at once. Never `level.setBlock` in a loop: each
-  block marks sections 54 times. Who hears of changed blocks from the game's renderer hears of these by `Vacated.listen`.
+  block marks sections 54 times. Who hears of changed blocks from the game's renderer or from `LevelChunk.setBlockState` (Aeronautics' balloons: `compat/Balloons`) hears of these by `Vacated.listen`.
 - `Relit`: the game's own light engine, on the render thread, is told of few places and not of every block: a column the sky reaches deeper into, a lamp, a slab the sky shone on, a place where light and darkness met. Some in each frame.
   `VacatedTest` holds it to the light the engine gives when it looks at every block.
 - Light that came with a chunk waits in the game's queue, ten chunks a frame, and is laid over what the engine has looked at since: a block that went meanwhile left a black cell till the player came anew. Who changes blocks past
