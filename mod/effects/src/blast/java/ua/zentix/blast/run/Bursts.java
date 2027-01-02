@@ -291,13 +291,16 @@ public final class Bursts {
                     }
                     b.free();
                 }
-                Question.Land l = deep ? null : new Question.Land(s, cracks, c, touched);
-                boolean land = deep ? old == null : old != null && old.land.same(l), same = had.equals(craft);
+                Question.Land l = new Question.Land(s, cracks, c, touched);
+                // in a building they are asked with it, when it comes
+                if (deep && !l.built.isEmpty()) return null;
+                Aboard fresh = old == null || old.craft == null || by.getFirst() == null ? null : by.getFirst().fresh;
+                boolean land = deep ? old == null : old != null && old.land.same(l), same = had.equals(craft) && (fresh == null || old.craft.lies(fresh));
                 // what was asked with a building is the answer only while both are as they were
                 if (e.dropped || land && same) return null;
-                if (old != null && old.craft != null && same) {
+                if (fresh != null) {
                     craft.clear();
-                    craft.add(old.craft.anew());
+                    craft.add(fresh);
                 }
                 Question q = null;
                 if (deep) craft.forEach(Aboard::alone);
@@ -434,10 +437,14 @@ public final class Bursts {
                 for (One o : of) if (o.craft != null && o.craft != craft) o.craft.alone();
                 if (craft != null && craft.waits()) {
                     // asked before with what is built here: the answer for both, while both are as they were
-                    Question q = claimed(before, l, craft);
+                    Question q = craft.lies() ? claimed(before, l, craft) : null;
                     if (q != null) {
                         craft.settled();
                         return q;
+                    }
+                    for (Early e : before) {
+                        Question o = e.question();
+                        if (o != null && o.craft == craft) o.drop();
                     }
                     craft.again();
                 }
@@ -483,7 +490,12 @@ public final class Bursts {
                     over = true;
                     return;
                 }
-                if (known) early.removeIf(e -> e.question() == question);
+                if (known) early.removeIf(e -> {
+                    if (e.question() != question) return false;
+                    // what has been claimed goes on
+                    e.drop();
+                    return true;
+                });
                 starts();
             }
             List<Question.Part> l = question.next();

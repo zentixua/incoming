@@ -303,7 +303,12 @@ public final class CraftGameTests {
             } else if (ahead > 0) charge(in, 2).ahead(level, test, ahead);
             else charge(in, 2).go(level);
             at[0] = System.nanoTime();
-        }).thenIdle(ahead).thenExecute(() -> {
+        }).thenIdle(ahead * 2 / 3).thenExecute(() -> {
+            // said again, as a round does: where the charge will be by now
+            if (ahead == 0) return;
+            var box = Craft.plotBox(craft[0]);
+            charge(Craft.toWorld(level, new Vec3(box.minX() + 5.5, box.minY() + 2.5, box.minZ() + 3.5)), 2).ahead(level, test, ahead - ahead * 2 / 3);
+        }).thenIdle(ahead - ahead * 2 / 3).thenExecute(() -> {
             if (ahead == 0) return;
             var box = Craft.plotBox(craft[0]);
             charge(Craft.toWorld(level, new Vec3(box.minX() + 5.5, box.minY() + 2.5, box.minZ() + 3.5)), 2).go(level);
@@ -353,10 +358,10 @@ public final class CraftGameTests {
         hall(test, 15, 30, 0, 60, 100);
     }
 
-    /** It falls to the floor between the word and the burst: it is asked anew as it lies then. */
+    /** It falls to the floor between the first word and the second: it is asked anew as it lies then. Its blocks go later than they are known: a hull on a floor that loses many at once holds the tick for 0.2 s, by today's way too. */
     @GameTest(template = "pad", batch = "craft_hall_moved", timeoutTicks = 2400)
     public static void craftThatHasMovedInItsHallIsAskedAnew(GameTestHelper test) {
-        hall(test, 16, 30, 0, 60, 2);
+        hall(test, 16, 30, 0, 150, 2);
     }
 
     /** Create itself: loaded only when it is there. */

@@ -110,7 +110,6 @@ final class Aboard {
     private Cells land;
     private double x, y, z;
     private final int low;
-    private final Map<Stuff, Stuff> even = new IdentityHashMap<>();
 
     /** Any thread. It is worked once it has been told how: {@link #alone}, or with a building ({@link Ruin.Beside}). @param land the world as it was */
     Aboard(ServerLevel level, List<Hull> hulls, Cells land, Blast burst) {
@@ -123,24 +122,11 @@ final class Aboard {
         z = burst.z;
     }
 
-    private Aboard(Aboard o) {
-        for (One h : o.all) all.add(new One(h.hull));
-        land = o.land;
-        low = o.low;
-        kg = o.kg;
-        x = o.x;
-        y = o.y;
-        z = o.z;
-    }
-
-    /** The same craft and charge, not asked yet. */
-    Aboard anew() {
-        return new Aboard(this);
-    }
-
     /** The craft as the law takes them, the world counted from there. */
     private List<Together.Craft> crafts(int ox, int oy, int oz) {
         List<Together.Craft> l = new ArrayList<>();
+        // each asking has its own: one that is not heard any more may still be worked
+        Map<Stuff, Stuff> even = new IdentityHashMap<>();
         for (One o : all) {
             Hull h = o.hull;
             BoundingBox b = h.box;
@@ -202,6 +188,7 @@ final class Aboard {
                 boolean over = dropped;
                 if (!over && t == null) {
                     int ox = Mth.floor(x), oz = Mth.floor(z);
+                    Map<Stuff, Stuff> even = new IdentityHashMap<>();
                     t = Together.begin((a, b, c) -> even(even, known(land.at(a + ox, b + low, c + oz))), List.of(), crafts(ox, low, oz), x - ox, y - low, z - oz, kg);
                     begun(t);
                 }
@@ -225,6 +212,26 @@ final class Aboard {
     void settled() {
         waits = false;
     }
+
+    /** Whether they still lie in the building as they did when they were asked: a hull that has turned or slid leaves the gas other ways. */
+    synchronized boolean lies() {
+        return come == null || lies(come.hulls);
+    }
+
+    boolean lies(Aboard o) {
+        return lies(o.all.stream().map(h -> h.hull).toList());
+    }
+
+    private boolean lies(List<Hull> now) {
+        for (int i = 0; i < all.size(); i++) {
+            Craft.Pose a = all.get(i).hull.pose, b = now.get(i).pose;
+            if (a.at().distanceToSqr(b.at()) > SLID * SLID) return false;
+            for (int k = 0; k < 9; k++) if (Math.abs(a.axes()[k] - b.axes()[k]) > TURNED) return false;
+        }
+        return true;
+    }
+    /** Half a block, and as much at the end of a hull of twenty. */
+    private static final double SLID = .5, TURNED = .05;
 
     boolean waits() {
         return waits;

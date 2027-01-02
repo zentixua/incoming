@@ -145,6 +145,7 @@ final class Crafts {
             }).toList();
             for (Aboard a : early) if (a.same(now, at.out) && (!comes || a.claim(now, cells, at))) {
                 aboard = a;
+                if (!comes) fresh = new Aboard(level, now, cells, at);
                 return;
             }
             aboard = new Aboard(level, now, cells, at);
@@ -153,6 +154,8 @@ final class Crafts {
         if (comes) count(world, way);
     }
     private volatile @Nullable Aboard aboard;
+    /** If {@link #ask} found them asked already: the same as they lie now, not asked. */
+    @Nullable Aboard fresh;
     /** What was asked about these bursts before they came. */
     List<Aboard> early = List.of();
 
