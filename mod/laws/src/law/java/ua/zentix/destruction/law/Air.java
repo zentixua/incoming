@@ -8,7 +8,7 @@ import java.util.*;
  * is. No rounds, no tolerance, nothing added up over the box: turned or mirrored the same numbers come out.
  * <p>One plain index in every loop, a neighbour's numbers copied beside it first: only so does the compiler work eight or sixteen at once.
  */
-public final class Air {
+public class Air {
     static final float G = 1.4f, G1 = .4f, P0 = 101325, RHO0 = Gas.RHO0, GRAV = 9.81f, E0 = P0 / G1, DUST = 1e-9f, SOUND = 340.3f;
     /** Of the longest step at which a wave on such a grid stays what it is. */
     static double PART = Double.parseDouble(System.getProperty("part", ".95"));
@@ -16,34 +16,36 @@ public final class Air {
     /** The two level ways first and the upright one after them: a house turned is the same to the last digit. */
     private static final int[] LEVEL = {X, Z, Y};
     final int x0, y0, z0, nx, ny, nz, n, all;
+    /** Where there is air, whoever works it: {@link #air} is only what is worked here ({@link Airs}). */
+    final float[] there;
     /** So many blocks are worked in one go: few enough to stay in a processor's nearest memory, many enough that the ends of a loop do not count. */
-    private final int run;
+    final int run;
     private static final int RUN = Integer.getInteger("run", 1024);
     /** The layers with air of ours in them: the ground under the box and the sky over it are never worked. */
-    private int first, last;
+    int first, last;
     /** What a way is in the arrays. */
-    private final int[] by;
+    final int[] by;
     /** Energy over the open air's, J; mass and smoke, kg; whether it is air of ours; the speed of sound. */
-    private final float[] e, mass, smoke, air, snd;
-    private final float[][] open = new float[3][], u = new float[3][], un = new float[3][], mid = new float[3][], part = new float[3][], flux = new float[3][], massflux = new float[3][], smokeflux = new float[3][];
-    private float[] sum, now;
+    final float[] e, mass, smoke, air, snd;
+    final float[][] open = new float[3][], u = new float[3][], un = new float[3][], mid = new float[3][], part = new float[3][], flux = new float[3][], massflux = new float[3][], smokeflux = new float[3][];
+    float[] sum, now;
     /**
      * What a jet fills of an opening: where the wall beside a face ends there and the room beside it is wider, the stream draws together behind the edge; an edge on one side takes {@link #EDGE}, so a hole of one block lets by 0.7 of its face, near the
      * 0.6 to 0.8 of a sharp one in any handbook (est.). A passage that is as narrow before and behind has no edge.
      */
-    private final float[][] wide = new float[3][];
+    final float[][] wide = new float[3][];
     private final float[] thru;
-    private static final float EDGE = .075f;
+    static final float EDGE = .075f;
     /** Whether air of ours has a way out of its block at all: what is shut in one block goes nowhere, however hot, and asks for no short step. */
-    private final float[] ways, inner, press, motion, dm, ds, a, b, c, d, f, g, worst, least;
-    private double outEnergy, outSmoke, gave;
+    final float[] ways, inner, press, motion, dm, ds, a, b, c, d, f, g, worst, least;
+    double outEnergy, outSmoke, gave;
     long steps, again;
     double fine = 1;
     /** Whether the smoke goes along. Nothing presses by it: it is wanted while it burns, and by whoever wants to see it. */
     boolean carries = true;
     /** How long the air takes to answer a squeeze, s: what wears a room's swing away, a number of the law and not of the step. */
     public double tau;
-    private float before;
+    float before;
 
     public Air(Gas.Land l, int x0, int y0, int z0, int x1, int y1, int z1) {
         this.x0 = x0 - 1; this.y0 = y0 - 1; this.z0 = z0 - 1;
@@ -59,20 +61,22 @@ public final class Air {
         first = last = 2 * n;
         Arrays.fill(snd, (float) Math.sqrt(G * P0 / RHO0));
         for (int k = 0; k < 3; k++) { wide[k] = f(); open[k] = f(); u[k] = f(); un[k] = f(); mid[k] = f(); part[k] = f(); flux[k] = f(); massflux[k] = f(); smokeflux[k] = f(); }
+        there = f();
         anew(l);
         for (int k = 0; k < 3; k++) rims(k);
         int most = Math.max(rim[X].length, Math.max(rim[Y].length, rim[Z].length));
         ra = new float[most]; rb = new float[most];
     }
     private float[] f() { return new float[all]; }
-    private int i(int x, int y, int z) { return ((y + 1) * nx + x) * nz + z; }
-    private boolean sky(int x, int y, int z) { return x == 0 || y == 0 || z == 0 || x == nx - 1 || y == ny - 1 || z == nz - 1; }
+    int i(int x, int y, int z) { return ((y + 1) * nx + x) * nz + z; }
+    boolean sky(int x, int y, int z) { return x == 0 || y == 0 || z == 0 || x == nx - 1 || y == ny - 1 || z == nz - 1; }
 
     public int at(int x, int y, int z) { x -= x0; y -= y0; z -= z0; return x <= 0 || y <= 0 || z <= 0 || x >= nx - 1 || y >= ny - 1 || z >= nz - 1 ? -1 : i(x, y, z); }
 
     /** Blocks have gone: their room is the open air's, and what moves goes on moving. */
     void anew(Gas.Land l) {
         for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++) for (int z = 1; z < nz - 1; z++) air[i(x, y, z)] = l.solid(x + x0, y + y0, z + z0) ? 0 : 1;
+        System.arraycopy(air, 0, there, 0, all);
         for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) for (int z = 0; z < nz; z++) for (int k = 0; k < 3; k++) joins(k, x, y, z);
         for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) for (int z = 0; z < nz; z++) for (int k = 0; k < 3; k++) draws(k, x, y, z);
         for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++) for (int z = 1; z < nz - 1; z++) leads(x, y, z);
@@ -82,18 +86,18 @@ public final class Air {
         if (open[k][i(x, y, z)] != 0) for (int o = 0; o < 3; o++) if (o != k) for (int d = -1; d <= 1; d += 2) {
             int x1 = x + (o == X ? d : 0), y1 = y + (o == Y ? d : 0), z1 = z + (o == Z ? d : 0), x2 = x1 + (k == X ? 1 : 0), y2 = y1 + (k == Y ? 1 : 0), z2 = z1 + (k == Z ? 1 : 0);
             if (x1 < 0 || y1 < 0 || z1 < 0 || x2 >= nx || y2 >= ny || z2 >= nz) continue;
-            if ((sky(x1, y1, z1) || air[i(x1, y1, z1)] != 0) != (sky(x2, y2, z2) || air[i(x2, y2, z2)] != 0)) edges++;
+            if ((sky(x1, y1, z1) || there[i(x1, y1, z1)] != 0) != (sky(x2, y2, z2) || there[i(x2, y2, z2)] != 0)) edges++;
         }
         wide[k][i(x, y, z)] = 1 - EDGE * edges;
     }
     private void leads(int x, int y, int z) { int i = i(x, y, z); float o = 0; for (int k = 0; k < 3; k++) o = Math.max(o, Math.max(open[k][i], open[k][i - by[k]])); ways[i] = air[i] * o; if (air[i] > 0) holds(y); }
     /** The layer and the one under it, whose upper faces are its floor. */
-    private void holds(int y) { if (first == last) { first = y * n; last = (y + 2) * n; } first = Math.min(first, y * n); last = Math.max(last, (y + 2) * n); }
+    void holds(int y) { if (first == last) { first = y * n; last = (y + 2) * n; } first = Math.min(first, y * n); last = Math.max(last, (y + 2) * n); }
     /** The one block has gone. */
     void opens(int x, int y, int z) {
         x -= x0; y -= y0; z -= z0;
         if (sky(x, y, z)) return;
-        air[i(x, y, z)] = 1;
+        air[i(x, y, z)] = there[i(x, y, z)] = 1;
         for (int k = 0; k < 3; k++) { joins(k, x, y, z); joins(k, x - (k == X ? 1 : 0), y - (k == Y ? 1 : 0), z - (k == Z ? 1 : 0)); }
         for (int a = Math.max(0, x - 1); a <= Math.min(nx - 1, x + 1); a++) for (int b = Math.max(0, y - 1); b <= Math.min(ny - 1, y + 1); b++) for (int c = Math.max(0, z - 1); c <= Math.min(nz - 1, z + 1); c++) for (int k = 0; k < 3; k++) draws(k, a, b, c);
         for (int q = 0; q < 7; q++) { int a = x + (q == 1 ? 1 : q == 2 ? -1 : 0), b = y + (q == 3 ? 1 : q == 4 ? -1 : 0), c = z + (q == 5 ? 1 : q == 6 ? -1 : 0); if (!sky(a, b, c)) leads(a, b, c); }
@@ -136,7 +140,7 @@ public final class Air {
         }
     }
 
-    private double longest() {
+    double longest() {
         Arrays.fill(worst, 0);
         for (int lo = first, hi; lo < last; lo = hi) {
             hi = Math.min(last, lo + run);

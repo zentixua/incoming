@@ -171,7 +171,7 @@ final class Buildings {
             x[k] = At.x(a) - ox; y[k] = At.y(a) - oy; z[k] = At.z(a) - oz;
             before[k] = lost[of[k]];
             if (taken[of[k]]) came.add(new Struck.Taken(0, k));
-            // what strikes one face in one tick is one push: the greatest peak, all the N·s
+            // what hits one face in one tick is one push: the greatest peak, all the N·s
             double[][] f = new double[6][2];
             for (Hits.Hit p : h.on.getOrDefault(a, List.of())) { f[p.face()][0] = Math.max(f[p.face()][0], p.peak()); f[p.face()][1] += Math.rint(p.push() * 1000); }
             for (int q = 0; q < 6; q++) if (f[q][1] > 0) came.add(new Struck.Hit(0, k, q, f[q][0], f[q][1] / 1000));

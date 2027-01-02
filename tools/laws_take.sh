@@ -47,6 +47,8 @@ cat >> $D/destruction/law/Air.java <<'J'
     double kg(int i) { return mass[i]; }
 }
 J
+# the doors by which several lands share one air (Together, Airs): no number of a law is changed by them, and a building alone is answered to the last bit as without
+patch -s -d mod/laws/src/law/java -p1 < mod/laws/src/law/doors.patch
 of laws-solid-c/java/Stand.java > $D/destruction/law/Stand.java
 # of the trial's stand-in for front and gas the law uses one answer
 { printf 'package ua.zentix.destruction.law;\n\n/** Of a push that breaks a plate, the share it bore until it did. */\nfinal class Bore {\n    private Bore() {}\n\n'; of laws-solid-c/java/Blast.java | sed -n '/static double bore(/,/^    }/p'; echo '}'; } > $D/destruction/law/Bore.java

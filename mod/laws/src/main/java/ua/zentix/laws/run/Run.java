@@ -44,7 +44,7 @@ public final class Run implements Laws {
     public static Mail dropped(Loose l, long place) { return new Landed(l, place, Mails.How.ITEM); }
     /** It broke to bits there. */
     public static Mail shattered(Loose l, long place) { return new Landed(l, place, Mails.How.BITS); }
-    /** Something of that deed that is flown outside strikes that face of a block: Pa and N·s, and its speed, m/s, which is the most that anything it breaks loose gets; what it does there the laws say. */
+    /** Something of that deed that is flown outside hits that face of a block: Pa and N·s, and its speed, m/s, which is the most that anything it breaks loose gets; what it does there the laws say. */
     public static Mail knock(long deed, long at, int face, double peak, double push, double speed) { return new Knock(deed, at, (byte) face, peak, push, speed / 20); }
 
     @Override public void step(Step s) {
@@ -139,7 +139,7 @@ public final class Run implements Laws {
             case Knock k -> thrown(k.speed());
             case Bored b -> thrown(FASTEST);
             case Goes g -> thrown(FASTEST);
-            // what it strikes may fly on with the speed it has by then, and no quicker (Hits.Hit)
+            // what it hits may fly on with the speed it has by then, and no quicker (Hits.Hit)
             case Lies l -> l.f().hard() ? thrown(l.f().speed()) : 1;
             case Fly f -> (f.hard() ? thrown(Math.sqrt(f.speed() * f.speed() + 2 * G * (HIGH + Math.max(0, f.y())))) : 0) + 2 + Math.hypot(f.vx(), f.vz()) * (Math.max(0, f.vy()) + Math.sqrt(f.vy() * f.vy() + 2 * G * (HIGH + Math.max(0, f.y())))) / G;
             case Bell b -> 0;
