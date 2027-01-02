@@ -1,5 +1,6 @@
 {
   "subtitles.zentix_effects.explosion": "Взрыв",
+  "subtitles.zentix_effects.gas": "Ревёт вырывающийся воздух",
   "death.attack.zentix_effects.smoke": "Дым не выпустил %1$s",
   "death.attack.zentix_effects.smoke.player": "Дым не выпустил %1$s из боя с %2$s",
   "zentix_effects.configuration.title": "Дым и пыль",

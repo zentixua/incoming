@@ -28,7 +28,7 @@ import ua.zentix.incoming.strike.RoundEnd;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
-import ua.zentix.incoming.util.SoundWeather;
+import ua.zentix.base.api.sound.SoundWeather;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.UUID;

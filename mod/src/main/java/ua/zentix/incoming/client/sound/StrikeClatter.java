@@ -6,7 +6,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.base.api.sound.Spectrum;
-import ua.zentix.incoming.util.SoundWeather;
+import ua.zentix.base.api.sound.SoundWeather;
 
 import java.util.ArrayList;
 import java.util.List;

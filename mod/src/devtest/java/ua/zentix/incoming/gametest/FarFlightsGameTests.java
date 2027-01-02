@@ -29,7 +29,7 @@ import ua.zentix.incoming.strike.FarFlights;
 import ua.zentix.incoming.strike.Hearing;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.VirtualFlights;
-import ua.zentix.incoming.util.SoundWeather;
+import ua.zentix.base.api.sound.SoundWeather;
 
 import java.util.ArrayList;
 import java.util.Comparator;

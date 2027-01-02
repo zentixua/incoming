@@ -20,7 +20,7 @@ import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.base.api.sound.Propagation;
-import ua.zentix.incoming.util.SoundWeather;
+import ua.zentix.base.api.sound.SoundWeather;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.util.ArrayList;

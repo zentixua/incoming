@@ -10,6 +10,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.Hung;
+import ua.zentix.base.api.Vents;
 import ua.zentix.base.api.WorldClock;
 import ua.zentix.base.inside.Cleared;
 import ua.zentix.base.inside.Events;
@@ -39,6 +40,7 @@ public final class Base {
         Lanes.register(bus);
         TickTrace.register(bus);
         Events.register(bus);
+        Vents.load();
         Refusals.register(bus);
         SeaLevels.register(bus);
         Hush.register();
