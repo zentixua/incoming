@@ -192,7 +192,7 @@ final class Game implements Writer.Game {
         k.saved = time;
         drive.replace(file(c), bytes(k));
         journal.unsaved.saved(c, time, false);
-        if (told.add(c)) hear(new Line.Saving(c, k.lain, true));
+        if (told.add(c) | !journal.unsaved.lies(c)) hear(new Line.Saving(c, k.lain, true));
         long lain = ++times;
         journal.saving(c, lain, true);
         journal.sure();
@@ -219,7 +219,7 @@ final class Game implements Writer.Game {
         Chunk k = chunks.get(c);
         if (k == null || !k.here) return false;
         // which copy of what lies about is the one on the disk has to be known before anything of ours drops there
-        if (told.add(c)) hear(new Line.Saving(c, k.lain, true));
+        if (told.add(c) | !journal.unsaved.lies(c)) hear(new Line.Saving(c, k.lain, true));
         return true;
     }
     @Override public boolean keeps(long deed, long at, boolean lays) { Laws.Ask a = new Laws.Ask(deed, at, lays); return scene.keeps(deed, at) || voice != null && engine.answer(a) == null && voice.keeps(a); }
