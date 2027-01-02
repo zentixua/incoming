@@ -290,7 +290,7 @@ final class LevelLaws implements Keeper {
 
     Predicate<Deed> works() {
         if (!goes) return d -> false;
-        Set<Long> all = engine.works();
+        Set<Long> all = engine.works(hand::near);
         return d -> all.contains(Voice.number(d));
     }
 

@@ -78,7 +78,7 @@ public final class LawsOf {
         l.voice.worn(deed, at);
     }
 
-    /** Of which deeds something is still to be worked or to leave its place; its pieces may fly yet, and what it shook is awake for some time. As it is now, for many questions. */
+    /** Of which deeds something is still to be worked, or to leave its place in land that is in memory; its pieces may fly yet, and what it shook is awake for some time. As it is now, for many questions. */
     public static Predicate<Deed> works(ServerLevel level) {
         LevelLaws l = WorldLaws.of(level);
         return l == null ? d -> false : l.works();

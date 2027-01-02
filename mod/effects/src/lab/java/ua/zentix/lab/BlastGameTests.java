@@ -1066,16 +1066,18 @@ public final class BlastGameTests {
             fill(level, o.offset(x, 0, z), o.offset(x + 8, 5, z + 8), Blocks.BRICKS);
             fill(level, o.offset(x + 1, 0, z + 1), o.offset(x + 7, 4, z + 7), Blocks.AIR);
         }
+        // by the engine a hundred of 50 kg in a town of brick are minutes of work (January 2027): what so many cost there is asked by hundredBurstsInAVillage, here the tick alone
+        int many = Bursts.on ? 10 : 100;
         int[] went = new int[1];
         long[] worst = new long[1];
         for (int t = 6; t < 400; t++) test.runAfterDelay(t, () -> worst[0] = Math.max(worst[0], level.getServer().getTickTimesNanos()[(level.getServer().getTickCount() - 1) % 100]));
         test.runAfterDelay(5, () -> {
             BLASTS.longest = 0;
-            for (int k = 0; k < 100; k++) Detonation.of(Vec3.atBottomCenterOf(o.offset(k % 10 * 8 - 36, 0, k / 10 * 8 - 36)), 50, cause()).go(level, a -> went[0]++);
+            for (int k = 0; k < many; k++) Detonation.of(Vec3.atBottomCenterOf(o.offset(k % 10 * 8 - 36, 0, k / 10 * 8 - 36)), 50, cause()).go(level, a -> went[0]++);
         });
         test.succeedWhen(() -> {
             // whoever comes next is not to wait for these
-            test.assertTrue(went[0] == 100 && BLASTS.waiting(level) == 0 && !BLASTS.bursts(level).busy(), "went off: " + went[0]);
+            test.assertTrue(went[0] == many && BLASTS.waiting(level) == 0 && !BLASTS.bursts(level).busy(), "went off: " + went[0]);
             System.out.printf("LAB hundred: longest turn %.1f ms, worst tick %.0f ms%n", BLASTS.longest / 1e6, worst[0] / 1e6);
         });
     }

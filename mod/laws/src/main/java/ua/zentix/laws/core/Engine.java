@@ -565,14 +565,14 @@ public final class Engine implements Land {
     public synchronized Set<Long> owed() { return due.chunks(); }
     /** Those anything here is still done for. */
     public synchronized Set<Long> deeds() {
-        Set<Long> s = works();
+        Set<Long> s = works(c -> true);
         for (List<Kept> l : kept.values()) for (Kept k : l) s.add(k.deed());
         s.addAll(rules.keySet());
         return s;
     }
-    /** Those something is still to be worked or written for: of all others the last block is out of its place, though pieces of theirs may fly yet, or a building they shook is still awake. */
-    public synchronized Set<Long> works() {
-        Set<Long> s = due.deeds();
+    /** Those something is still to be worked for, or written to land that is {@code there}: of all others the last block is out of its place, though pieces of theirs may fly yet, or a building they shook is still awake. */
+    public synchronized Set<Long> works(java.util.function.LongPredicate there) {
+        Set<Long> s = due.deeds(there);
         for (var t : mail.values()) for (List<Mail> l : t.values()) for (Mail m : l) s.add(m.deed());
         return s;
     }
