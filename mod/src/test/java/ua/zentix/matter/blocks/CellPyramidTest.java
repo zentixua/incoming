@@ -39,6 +39,25 @@ class CellPyramidTest {
         }
     }
 
+    /** The scratch goes from brick to brick, of any level and land: nothing of the last one is in the next, and a brick given out is never written again. */
+    @Test
+    void aBrickIsTheSameInAUsedRoom() {
+        BlockWorld used = town(7), spoilt = town(11);
+        for (int level = LEVELS - 1; level >= 0; level--) {
+            spoilt.brick(LEVELS - 1, 0, 0, 0);
+            spoilt.brick(level, 0, 0, 0);
+            byte[] fresh = town(7).brick(level, 0, 0, 0), first = spoilt.brick(level, used), kept = first.clone();
+            org.junit.jupiter.api.Assertions.assertArrayEquals(fresh, first, "level " + level);
+            spoilt.brick(level, 0, 0, 0);
+            org.junit.jupiter.api.Assertions.assertArrayEquals(kept, first, "given out at level " + level);
+        }
+    }
+
+    /** Walls and floors with holes over flat ground. */
+    private static BlockWorld town(int step) {
+        return new BlockWorld((x, y, z) -> y < 0 || y < 40 && (Math.floorMod(x, step) == 0 || Math.floorMod(z, step + 2) == 0 || Math.floorMod(y, 5) == 0) && Math.floorMod(x * 31 + y * 17 + z * 7, 9) != 0 ? STONE : AIR);
+    }
+
     /** One wall one block thick, at every place in a cell and across every axis: a shut face in each row of cells, wherever it stands. */
     @Tag("manual")
     @Test

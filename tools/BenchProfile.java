@@ -4,9 +4,12 @@ import java.util.function.Function;
 import jdk.jfr.consumer.*;
 
 /**
- * Whose processor time and whose garbage a recording of async-profiler holds between two moments, by system of the mod: {@code java tools/BenchProfile.java <recording.jfr> <from ms> <to ms> <sample ms>},
+ * Whose processor time and whose garbage a recording of async-profiler holds between two moments, by system of the mod: {@code java tools/BenchProfile.java <recording.jfr> <from ms> <to ms> <sample ms> [<scene.tsv> <stops.log>]},
  * for tools/client_bench.sh. A sample belongs to the innermost code of ours on its stack that is no common helper ({@link #SYSTEMS}, the first that fits), once; what has none of ours is the game's.
  * On the render thread the client's tick stands apart from the frame, and what was spent inside the driver apart from our own code: on a processor that draws, the driver's part means nothing for a card.
+ * <p>
+ * With the scene's own file ({@code <scene.tsv>}) and the log of the machine's stops ({@code -Xlog:safepoint:file=…:utctime}) also every one of its longest frames and ticks: {@code long <kind> <at, s of the window> <ms>
+ * <processor ms> <ms all threads stood still> <which stops> <pieces>}, under each {@code stood <ms> <innermost two of ours, what runs inside them, the two outermost>}, by samples of that thread in that very time.
  * <p>
  * Lines, by tabs: {@code cpu <thread> <where> <system> <ms> <of it in the driver>}, {@code method <thread> <where> <system> <class.method> <ms>}, {@code bytes <thread> <where> <system> <share>},
  * {@code maker <thread> <system> <class.method> <what> <share>}.
@@ -106,11 +109,62 @@ class BenchProfile {
         return "background";
     }
 
+    /** One of the longest frames or ticks. */
+    private static final class Long1 {
+        String kind, pieces; double from, took, cpu;
+        final Map<String, Integer> stood = new HashMap<>();
+        int samples;
+    }
+    private record Stop(double from, double to, String why) {}
+
+    private static List<Long1> longest(Path scene) throws Exception {
+        List<Long1> out = new ArrayList<>();
+        for (String l : Files.readAllLines(scene)) {
+            String[] p = l.split("\t", -1);
+            if (!p[0].equals("long")) continue;
+            Long1 x = new Long1(); x.kind = p[1]; x.from = Double.parseDouble(p[2]); x.took = Double.parseDouble(p[3]); x.cpu = Double.parseDouble(p[4]); x.pieces = p[5];
+            out.add(x);
+        }
+        return out;
+    }
+
+    /** A line is written when the stop is over, with its whole length. */
+    private static List<Stop> stops(Path log) throws Exception {
+        List<Stop> out = new ArrayList<>();
+        var line = java.util.regex.Pattern.compile("^\\[([^]]+)].*Safepoint \"([^\"]+)\".* Total: +(\\d+) ns");
+        for (String l : Files.readAllLines(log)) {
+            var m = line.matcher(l);
+            if (!m.find()) continue;
+            double end = java.time.OffsetDateTime.parse(m.group(1), java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSZ")).toInstant().toEpochMilli();
+            out.add(new Stop(end - Double.parseDouble(m.group(3)) / 1e6, end, m.group(2)));
+        }
+        return out;
+    }
+
+    /** Innermost two of ours, what runs inside them, and the two outermost: who asked for it. */
+    private static String stack(RecordedStackTrace trace) {
+        List<String> ours = new ArrayList<>();
+        String top = null, game = null;
+        for (RecordedFrame f : trace.getFrames()) {
+            if (f.getMethod() == null || f.getMethod().getType() == null) continue;
+            String type = f.getMethod().getType().getName(), name = shorter(f);
+            if (top == null) top = name;
+            if (type.startsWith("ua.zentix.")) { if (!ours.contains(name) && !name.startsWith("0x") && !(type.endsWith(".IncomingClient") && !ours.isEmpty())) ours.add(name); }
+            else if (ours.isEmpty() && game == null && (type.startsWith("net.minecraft.") || type.startsWith("net.caffeinemc."))) game = name;
+        }
+        String inside = game == null || game.equals(top) ? top : game + " > " + top;
+        int n = ours.size();
+        String who = n <= 4 ? String.join(" < ", ours) : ours.get(0) + " < " + ours.get(1) + " < .. < " + ours.get(n - 2) + " < " + ours.get(n - 1);
+        return ours.isEmpty() ? "game: " + inside : who + (ours.get(0).equals(top) ? "" : " [" + inside + "]");
+    }
+
     public static void main(String[] a) throws Exception {
         long from = Long.parseLong(a[1]), to = Long.parseLong(a[2]);
         double ms = Double.parseDouble(a[3]);
         Map<String, double[]> cpu = new TreeMap<>();
         Map<String, Double> methods = new HashMap<>(), bytes = new TreeMap<>(), makers = new HashMap<>(), whole = new HashMap<>();
+        List<Long1> longest = a.length > 4 ? longest(Path.of(a[4])) : List.of();
+        List<Stop> stops = a.length > 5 && Files.exists(Path.of(a[5])) ? stops(Path.of(a[5])) : List.of();
         try (RecordingFile f = new RecordingFile(Path.of(a[0]))) {
             while (f.hasMoreEvents()) {
                 RecordedEvent e = f.readEvent();
@@ -119,6 +173,8 @@ class BenchProfile {
                 String type = e.getEventType().getName();
                 if (type.equals("jdk.ExecutionSample")) {
                     String t = thread(e.getThread("sampledThread"), e.getStackTrace());
+                    double when = e.getStartTime().getEpochSecond() * 1e3 + e.getStartTime().getNano() / 1e6;
+                    for (Long1 x : longest) if (when >= x.from && when <= x.from + x.took && t.equals(x.kind.equals("server tick") ? "server" : "render")) { x.samples++; x.stood.merge(stack(e.getStackTrace()), 1, Integer::sum); }
                     Whose w = whose(e.getStackTrace());
                     String where = t.equals("render") ? w.tick ? "tick" : "frame" : "-", key = t + "\t" + where + "\t" + w.system;
                     double[] c = cpu.computeIfAbsent(key, k -> new double[2]);
@@ -133,6 +189,18 @@ class BenchProfile {
                     if (!w.system.startsWith("game")) makers.merge(t + "\t" + w.system + "\t" + w.method + "\t" + e.getClass("objectClass").getName(), n, Double::sum);
                 }
             }
+        }
+        for (Long1 x : longest) {
+            double still = 0;
+            Map<String, Double> why = new TreeMap<>();
+            for (Stop s : stops) {
+                double both = Math.min(s.to, x.from + x.took) - Math.max(s.from, x.from);
+                if (both > .05) { still += both; why.merge(s.why, both, Double::sum); }
+            }
+            StringBuilder names = new StringBuilder();
+            why.forEach((k, v) -> names.append(names.isEmpty() ? "" : ", ").append(k).append(String.format(Locale.ROOT, " %.1f", v)));
+            System.out.printf(Locale.ROOT, "long\t%s\t%.2f\t%.1f\t%.1f\t%.1f\t%s\t%s%n", x.kind, (x.from - from) / 1e3, x.took, x.cpu, still, names, x.pieces);
+            x.stood.entrySet().stream().sorted((p, q) -> q.getValue() - p.getValue()).limit(8).forEach(s -> System.out.printf(Locale.ROOT, "stood\t%.1f\t%s%n", x.cpu * s.getValue() / x.samples, s.getKey()));
         }
         cpu.forEach((k, v) -> System.out.printf(Locale.ROOT, "cpu\t%s\t%.0f\t%.0f%n", k, v[0], v[1]));
         top(methods, 60, v -> v).forEach((k, v) -> System.out.printf(Locale.ROOT, "method\t%s\t%.0f%n", k, v));

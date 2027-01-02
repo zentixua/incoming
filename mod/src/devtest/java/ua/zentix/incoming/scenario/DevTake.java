@@ -42,10 +42,10 @@ class DevTake {
     private long[] frames = new long[1 << 14];
     private int n;
     private int shown;
-    /** Server ticks since the command (end, length), written by the server thread. */
-    private final long[] tickEnd = new long[1 << 14], tickNanos = new long[1 << 14];
+    /** Server ticks since the command (end, length, processor time), written by the server thread. */
+    private final long[] tickEnd = new long[1 << 14], tickNanos = new long[1 << 14], tickCpu = new long[1 << 14];
     private volatile int ticks;
-    private long tickStart;
+    private long tickStart, tickStartCpu;
     private @Nullable String refused;
 
     /** {@code now|flash <seconds> <warm s> <command>}: {@code out} gets the raw frame times after the zero's epoch ms (or the film's frames). */
@@ -75,11 +75,12 @@ class DevTake {
     }
 
     void serverTick(boolean start) {
-        long now = System.nanoTime();
-        if (start) tickStart = now;
+        long now = System.nanoTime(), cpu = java.lang.management.ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
+        if (start) { tickStart = now; tickStartCpu = cpu; }
         else if (tickStart != 0 && ticks < tickEnd.length) {
             tickEnd[ticks] = now;
             tickNanos[ticks] = now - tickStart;
+            tickCpu[ticks] = cpu - tickStartCpu;
             ticks++;
         }
     }
@@ -88,6 +89,12 @@ class DevTake {
     final double[] serverTicks(long from, long to) {
         int n = Math.min(ticks, tickEnd.length);
         return java.util.stream.IntStream.range(0, n).filter(i -> tickEnd[i] >= from && tickEnd[i] < to).mapToDouble(i -> tickNanos[i] / 1e6).sorted().toArray();
+    }
+
+    /** The same ticks as they came: begin, length, processor time, ns. */
+    final java.util.List<long[]> serverTickList(long from, long to) {
+        int n = Math.min(ticks, tickEnd.length);
+        return java.util.stream.IntStream.range(0, n).filter(i -> tickEnd[i] >= from && tickEnd[i] < to).mapToObj(i -> new long[]{tickEnd[i] - tickNanos[i], tickNanos[i], tickCpu[i]}).toList();
     }
 
     /** After every rendered frame; true once the try is over (its answer is given). */

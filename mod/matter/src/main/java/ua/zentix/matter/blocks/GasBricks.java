@@ -162,6 +162,7 @@ public final class GasBricks {
         /** Units of flat ground by kind and height in the section. */
         private final GasUnit[][] flat = new GasUnit[UNITS][16];
         private final CellPyramid pyramid = new CellPyramid();
+        private final BrickCells.Room room = new BrickCells.Room();
         private ShapeTable shapes = new ShapeTable();
         private final short[] blocks = new short[4096];
 
@@ -237,7 +238,7 @@ public final class GasBricks {
                 if (dx < 0 || dz < 0 || x > b.x1 || z > b.z1) return unit(unit, x, y, z);
                 GasUnit[] column = columns[dz * side + dx];
                 return column == null || column[y - min] == null ? GasUnit.OPEN : column[y - min];
-            });
+            }, room);
         }
     }
 

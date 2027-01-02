@@ -23,9 +23,21 @@ final class BrickCells {
         GasUnit at(int x, int y, int z);
     }
 
+    /**
+     * Scratch of whoever computes bricks, kept from brick to brick: the two coarsest levels work in some 4 MB, and that made anew for each brick that was most of the garbage while there was smoke in a town.
+     * One thread at a time.
+     */
+    static final class Room {
+        private final byte[] out = new byte[BYTES];
+        private final int[][] count = new int[3][256];
+        /** The flat units of a box, and what they are joined into, once or twice. */
+        private final Grid[] grids = {new Grid(), new Grid(), new Grid()};
+        private boolean[] kept = {};
+    }
+
     private BrickCells() {}
 
-    static byte[] of(int level, int bx, int by, int bz, Units units) {
+    static byte[] of(int level, int bx, int by, int bz, Units units, Room room) {
         boolean open = true, closed = true;
         for (int z = GasLevels.first(level, false, bz); z <= GasLevels.last(level, false, bz) && (open || closed); z++)
             for (int y = GasLevels.first(level, true, by); y <= GasLevels.last(level, true, by); y++)
@@ -36,25 +48,25 @@ final class BrickCells {
                 }
         if (open) return OPEN;
         if (closed) return CLOSED;
-        byte[] out = new byte[BYTES];
+        byte[] out = room.out;
+        Arrays.fill(out, (byte) 0);
         if (level == 0) halves(bx * 16 - 1, by * 16 - 1, bz * 16 - 1, units, out);
-        else if (level <= GasLevels.UNITS) cells(level - 1, bx * 16 - 1, by * 16 - 1, bz * 16 - 1, units, out);
-        else joined(level, bx, by, bz, units, out);
-        return Arrays.equals(out, OPEN) ? OPEN : Arrays.equals(out, CLOSED) ? CLOSED : out;
+        else if (level <= GasLevels.UNITS) cells(level - 1, bx * 16 - 1, by * 16 - 1, bz * 16 - 1, units, out, room.count);
+        else joined(level, bx, by, bz, units, out, room);
+        return Arrays.equals(out, OPEN) ? OPEN : Arrays.equals(out, CLOSED) ? CLOSED : out.clone();
     }
 
     /** Cells of the units' own size from cell (x0, y0, z0). */
-    private static void cells(int unit, int x0, int y0, int z0, Units units, byte[] out) {
+    private static void cells(int unit, int x0, int y0, int z0, Units units, byte[] out, int[][] count) {
         int n = 16 / GasLevels.across(unit), m = 16 / GasLevels.up(unit);
-        int[][] count = new int[3][];
         for (int sz = Math.floorDiv(z0, n); sz <= Math.floorDiv(z0 + SIDE - 1, n); sz++)
             for (int sy = Math.floorDiv(y0, m); sy <= Math.floorDiv(y0 + SIDE - 1, m); sy++)
                 for (int sx = Math.floorDiv(x0, n); sx <= Math.floorDiv(x0 + SIDE - 1, n); sx++) {
                     GasUnit u = units.at(sx, sy, sz);
                     if (u == GasUnit.CLOSED) continue;
-                    count[0] = border(units.at(sx - 1, sy, sz), u, 0, unit);
-                    count[1] = border(units.at(sx, sy - 1, sz), u, 1, unit);
-                    count[2] = border(units.at(sx, sy, sz - 1), u, 2, unit);
+                    border(units.at(sx - 1, sy, sz), u, 0, unit, count[0]);
+                    border(units.at(sx, sy - 1, sz), u, 1, unit, count[1]);
+                    border(units.at(sx, sy, sz - 1), u, 2, unit, count[2]);
                     for (int z = Math.max(z0, sz * n); z < Math.min(z0 + SIDE, sz * n + n); z++)
                         for (int y = Math.max(y0, sy * m); y < Math.min(y0 + SIDE, sy * m + m); y++)
                             for (int x = Math.max(x0, sx * n); x < Math.min(x0 + SIDE, sx * n + n); x++) {
@@ -69,18 +81,17 @@ final class BrickCells {
     }
 
     /** Openness (0 to 255) of the faces between two units across {@code axis}, by rows as in {@link GasShape} and columns of cells. */
-    private static int[] border(GasUnit low, GasUnit high, int axis, int unit) {
-        int w = GasLevels.across(unit), h = axis == 1 ? w : GasLevels.up(unit), cols = 16 / w;
-        int[] count = new int[16 / h * cols];
+    private static void border(GasUnit low, GasUnit high, int axis, int unit, int[] count) {
+        int w = GasLevels.across(unit), h = axis == 1 ? w : GasLevels.up(unit), cols = 16 / w, n = 16 / h * cols;
+        Arrays.fill(count, 0, n, 0);
         short[] a = low.border()[axis * 2 + 1], b = high.border()[axis * 2];
-        if (a == GasUnit.NONE || b == GasUnit.NONE) return count;
+        if (a == GasUnit.NONE || b == GasUnit.NONE) return;
         if (a == GasUnit.FREE && b == a) {
-            Arrays.fill(count, 255);
-            return count;
+            Arrays.fill(count, 0, n, 255);
+            return;
         }
         for (int k = 0; k < 256; k++) count[(k >> 4) / h * cols + (k & 15) / w] += Integer.bitCount(a[k] & b[k] & 0xFFFF);
-        for (int i = 0; i < count.length; i++) count[i] = CellPyramid.share(count[i], 16L * w * h) & 0xFF;
-        return count;
+        for (int i = 0; i < n; i++) count[i] = CellPyramid.share(count[i], 16L * w * h) & 0xFF;
     }
 
     /**
@@ -115,26 +126,36 @@ final class BrickCells {
 
     /** A box of cells: openness of the low faces and kept air, shares of 1. */
     private static final class Grid {
-        final int nx, ny, nz;
-        final float[][] face = new float[3][];
-        final float[] air;
+        int nx, ny, nz;
+        /** As long as the largest box so far. */
+        final float[][] face = {{}, {}, {}};
+        float[] air = {};
 
-        Grid(int nx, int ny, int nz) {
+        /** All shut. */
+        Grid empty(int nx, int ny, int nz) {
             this.nx = nx;
             this.ny = ny;
             this.nz = nz;
-            for (int a = 0; a < 3; a++) face[a] = new float[nx * ny * nz];
-            air = new float[nx * ny * nz];
+            int n = nx * ny * nz;
+            for (int a = 0; a < 3; a++) face[a] = zeros(face[a], n);
+            air = zeros(air, n);
+            return this;
+        }
+
+        private static float[] zeros(float[] had, int n) {
+            if (had.length < n) return new float[n];
+            Arrays.fill(had, 0, n, 0);
+            return had;
         }
     }
 
     /** The two coarsest levels, joined from units of 16 × 8. The low faces of the box's own lowest cells are not needed, nor filled. */
-    private static void joined(int level, int bx, int by, int bz, Units units, byte[] out) {
+    private static void joined(int level, int bx, int by, int bz, Units units, byte[] out, Room room) {
         // from cell −2 to 16: the apron's low faces need the kept air beyond them
         int across = 1 << level - 5, up = level == 7 ? 2 : 1;
-        Grid g = flat((bx * 16 - 2) * across, (by * 16 - 2) * up, (bz * 16 - 2) * across, 19 * across, 19 * up, 19 * across, units);
-        g = join(g, 1);
-        if (level == 7) g = join(g, 2);
+        Grid g = flat((bx * 16 - 2) * across, (by * 16 - 2) * up, (bz * 16 - 2) * across, 19 * across, 19 * up, 19 * across, units, room.grids[0]);
+        g = join(g, 1, room.grids[1], room);
+        if (level == 7) g = join(g, 2, room.grids[2], room);
         for (int z = 0, to = 0; z < SIDE; z++)
             for (int y = 0; y < SIDE; y++)
                 for (int x = 0; x < SIDE; x++, to += 4) {
@@ -148,8 +169,8 @@ final class BrickCells {
         return CellPyramid.share((long) Math.ceil(v * 1e6), 1_000_000);
     }
 
-    private static Grid flat(int x0, int y0, int z0, int nx, int ny, int nz, Units units) {
-        Grid g = new Grid(nx, ny, nz);
+    private static Grid flat(int x0, int y0, int z0, int nx, int ny, int nz, Units units, Grid into) {
+        Grid g = into.empty(nx, ny, nz);
         for (int z = 0; z < nz; z++)
             for (int y = 0; y < ny; y++) {
                 int sy = y0 + y >> 1, layer = y0 + y & 1;
@@ -180,9 +201,12 @@ final class BrickCells {
     }
 
     /** Cells of 2 × {@code up} × 2 of the grid's, by the law of {@link CellPyramid}. */
-    private static Grid join(Grid g, int up) {
-        Grid out = new Grid(g.nx / 2, g.ny / up, g.nz / 2);
-        boolean[] kept = new boolean[g.air.length], across = new boolean[24];
+    private static Grid join(Grid g, int up, Grid into, Room room) {
+        Grid out = into.empty(g.nx / 2, g.ny / up, g.nz / 2);
+        int cells = g.nx * g.ny * g.nz;
+        if (room.kept.length < cells) room.kept = new boolean[cells];
+        else Arrays.fill(room.kept, 0, cells, false);
+        boolean[] kept = room.kept, across = new boolean[24];
         int[] child = new int[8], self = {0, 1, 2, 3, 4, 5, 6, 7};
         long[] body = new long[8];
         int children = 4 * up;
