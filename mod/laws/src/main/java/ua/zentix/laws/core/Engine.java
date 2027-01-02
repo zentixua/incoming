@@ -286,6 +286,8 @@ public final class Engine implements Land {
         // what can be asked is asked first, or the line would not know what is in it
         Step s = next();
         if (s == null) return answers() || !late && ahead.work();
+        // not under the lock: the world's thread would wait while hundreds of bursts are read through
+        sort(s.mail);
         try { laws.step(s); synchronized (this) { due.fits(s.writes); } } catch (Parts.Later l) { return true; } catch (Missing m) { lacks(s, m); return true; } catch (RuntimeException | StackOverflowError | AssertionError e) { fails(s, e); return true; }
         done(s);
         return true;
@@ -304,7 +306,6 @@ public final class Engine implements Land {
         Set<Mail> in = Collections.newSetFromMap(new IdentityHashMap<>());
         for (long c : j.own) in.addAll(mail(c, j.tick));
         List<Mail> l = new ArrayList<>(in);
-        sort(l);
         // what was on its way to land nobody here ever saw as it was then is over
         List<Mail> over = new ArrayList<>();
         if (!found.isEmpty()) for (Mail m : l) for (long c : m.chunks()) { Found f = found.get(c); if (f != null && f.strange && j.tick <= f.tick) { over.add(m); break; } }
