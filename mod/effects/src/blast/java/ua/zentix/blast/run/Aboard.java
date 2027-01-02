@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.locks.LockSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -17,6 +18,9 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.BlockWriter;
@@ -117,6 +121,7 @@ final class Aboard {
             boolean over = false;
             long told = System.nanoTime();
             while (!over) {
+                aside();
                 over = t.on(Math.nextUp(t.now()));
                 long now = System.nanoTime();
                 if (!over && now - told < TELLS) continue;
@@ -132,6 +137,20 @@ final class Aboard {
             return null;
         });
     }
+    /** When the server's tick began, {@link System#nanoTime}; 0: it is between two. */
+    private static volatile long tick;
+
+    static void listen(IEventBus bus) {
+        bus.addListener(EventPriority.HIGHEST, (ServerTickEvent.Pre e) -> tick = System.nanoTime() | 1);
+        bus.addListener(EventPriority.LOWEST, (ServerTickEvent.Post e) -> tick = 0);
+    }
+
+    /** The craft's own physics goes on all cores at once, within the tick, and waits there for the last of them: while it does this thread stands aside, but no longer than {@link #ASIDE}, or a slow server would never hear the end. */
+    private static void aside() {
+        for (long t = tick; t != 0 && t == tick && System.nanoTime() - t < ASIDE; ) LockSupport.parkNanos(200_000);
+    }
+    private static final long ASIDE = 25_000_000;
+
     /** ns between two tellings: some four a tick, so a tick is never long behind. */
     private static final long TELLS = 12_000_000;
 

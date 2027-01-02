@@ -219,6 +219,7 @@ public final class Blasts {
         WorkBudget.lane(Base.id("blast"), ORDER, SHARE, new Turn());
         // after the mods, which may ask for their last charges, before destruction
         bus.addListener(EventPriority.LOW, (ServerStoppingEvent e) -> finish());
+        if (Aboard.ON) Aboard.listen(bus);
         bus.addListener((LevelEvent.Unload e) -> {
             if (!(e.getLevel() instanceof ServerLevel level)) return;
             queues.remove(level);
