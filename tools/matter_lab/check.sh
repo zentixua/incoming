@@ -13,10 +13,10 @@ lab account chimney only=chimney minutes=1 finest=2 angle=.03 slots=90 rate=.02 
 lab account leap only=leap minutes=.2 after=16 finest=2 slots=160                 # the eye goes 8 km off over known ground and comes back (.001; .002 before faint smoke was rounded fairly: a guard, what a leap lost in a game is the scene risen)
 lab account risen only=risen minutes=.1 after=1 finest=2 slots=160                # land that was only guessed turns out higher than the smoke over it: that smoke is told of (all of it gone unsaid without)
 lab walls cave size=40 rock=4 end=1 limit=0 keeps=.97                                    # a blast in a shut cave: nothing of it, its wave's dust included, is over the rock (64 % without its law)
-lab walls house place=house size=5 rock=1 coarse=64 eye=50 end=1.5 limit=0 keeps=.97       # in a shut house in cells as of crowded air (all of it in the street without)
+LAB_OPTS=-Dmatter.calm=0 lab walls house place=house size=5 rock=1 coarse=64 eye=50 end=1.5 limit=0 keeps=.97       # in a shut house in cells as of crowded air (all of it in the street without)
 lab walls later place=house size=5 rock=1 end=10 wave=0 grow=.5:16 limit=0 keeps=.97          # cells that grow while a shut house holds smoke (16 % without)
-lab walls opened size=15 rock=2 end=3 tnt=1 coarse=64 opens=.5:1 limit=.01             # a hole of a block comes in the roof over the burst: the rest of the roof still holds
-lab walls full place=house size=5 rock=1 end=1 coarse=64 eye=50 crowd=200 slots=48 keeps=.97   # no brick is left: the smoke of a shut house waits inside
+LAB_OPTS=-Dmatter.calm=0 lab walls opened size=15 rock=2 end=3 tnt=1 coarse=64 opens=.5:1 limit=.01             # a hole of a block comes in the roof over the burst: the rest of the roof still holds
+LAB_OPTS=-Dmatter.calm=0 lab walls full place=house size=5 rock=1 end=1 coarse=64 eye=50 crowd=200 slots=48 keeps=.97   # no brick is left: the smoke of a shut house waits inside
 lab walls nook rock=24 size=1 tnt=5000 eye=60 opens=.25:40 end=.6 most=800 miss=.02     # 96 t in a nook of a block, the rock opens later: no smoke is lost, the air is a burst's (340 m/s, and .1 %; 15 700, and two thirds lost, when it did not wait)
 lab walls nook-wide rock=24 size=3 tnt=5000 eye=60 opens=.25:40 end=.6 most=800 miss=.02     # and of three (cells without a number when it did not wait)
 lab walls nook-shut rock=30 size=3 tnt=5000 eye=60 end=2 most=800 miss=.02     # the rock never opens: what fits comes after 1.5 s, the rest never
