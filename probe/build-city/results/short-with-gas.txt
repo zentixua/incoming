@@ -1,0 +1,4 @@
+wood 75 m: theirs 191, ours 71; only theirs: panes 4 front 28 back 4 sides 31 roof 40 floor 0 inner 3, fell 10, last at 0.322 s
+wood 52 m: theirs 312, ours 85; only theirs: panes 4 front 10 back 14 sides 49 roof 39 floor 0 inner 30, fell 81, last at 0.326 s
+masonry 75 m: theirs 67, ours 20; only theirs: panes 4 front 0 back 0 sides 0 roof 43 floor 0 inner 0, fell 0, last at 0.302 s
+masonry 52 m: theirs 64, ours 20; only theirs: panes 4 front 0 back 0 sides 0 roof 40 floor 0 inner 0, fell 0, last at 0.196 s

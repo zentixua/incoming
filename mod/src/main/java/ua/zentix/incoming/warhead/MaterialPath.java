@@ -1,9 +1,11 @@
 package ua.zentix.incoming.warhead;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 
 /** Geometric path inside a block shape, before applying its represented material thickness. */
 public final class MaterialPath {
@@ -35,4 +37,19 @@ public final class MaterialPath {
         return Math.min(len, sum);
     }
 
+    /** How far from {@code at} along the unit way {@code dir} block {@code b} ends, m. */
+    public static double exit(BlockPos b, Vec3 at, Vec3 dir) {
+        return Math.min(exit(at.x, dir.x, b.getX()), Math.min(exit(at.y, dir.y, b.getY()), exit(at.z, dir.z, b.getZ())));
+    }
+
+    /** The side of the block by which that way leaves it; null: no way. */
+    static @Nullable Direction leaves(BlockPos b, Vec3 at, Vec3 dir) {
+        double x = exit(at.x, dir.x, b.getX()), y = exit(at.y, dir.y, b.getY()), z = exit(at.z, dir.z, b.getZ()), least = Math.min(x, Math.min(y, z));
+        if (least == Double.POSITIVE_INFINITY) return null;
+        return least == x ? dir.x > 0 ? Direction.EAST : Direction.WEST : least == y ? dir.y > 0 ? Direction.UP : Direction.DOWN : dir.z > 0 ? Direction.SOUTH : Direction.NORTH;
+    }
+
+    private static double exit(double p, double d, int low) {
+        return Math.abs(d) < 1e-9 ? Double.POSITIVE_INFINITY : ((d > 0 ? low + 1 : low) - p) / d;
+    }
 }

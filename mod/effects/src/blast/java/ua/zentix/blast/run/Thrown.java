@@ -64,7 +64,7 @@ final class Thrown implements Flown {
     }
 
     @Override
-    public void strikes(Object key, BlockPos at, Direction face, double peak, double push, double speed) {}
+    public void knocks(Object key, BlockPos at, Direction face, double peak, double push, double speed) {}
 
     /** {@code whole}: nothing has happened to it; else as many as the game leaves of what an explosion breaks. */
     private void drops(@Nullable BlockState s, BlockPos at, boolean whole) {

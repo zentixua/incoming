@@ -386,7 +386,7 @@ final class LevelLaws implements Keeper {
         }
 
         @Override
-        public void strikes(Loose l, BlockPos at, Direction face, double peak, double push, double speed) {
+        public void knocks(Loose l, BlockPos at, Direction face, double peak, double push, double speed) {
             // as the laws count faces: east, west, up, down, south, north
             int k = 2 * (face.getAxis() == Direction.Axis.X ? 0 : face.getAxis() == Direction.Axis.Y ? 1 : 2) + (face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 0 : 1);
             if (!closed) journal.hear(new Line.Give(0, Run.knock(l.deed(), At.of(at.getX(), at.getY(), at.getZ()), k, peak, push, speed)));

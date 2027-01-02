@@ -251,6 +251,26 @@ public final class Bursts {
         return l;
     }
 
+    /** {@link Detonation#off}. */
+    void off(Object who) {
+        said.removeIf(s -> s.who.equals(who));
+        boarded.removeIf(b -> {
+            if (!b.who.equals(who)) return false;
+            b.drop();
+            return true;
+        });
+        early.removeIf(e -> {
+            if (!who.equals(e.who)) return false;
+            e.drop();
+            return true;
+        });
+    }
+
+    /** What is said ahead just now by {@code who}, for tests. */
+    public boolean expects(Object who) {
+        return said.stream().anyMatch(s -> s.who.equals(who)) || boarded.stream().anyMatch(b -> b.who.equals(who)) || early.stream().anyMatch(e -> who.equals(e.who));
+    }
+
     private record Said(Object who, Fore what, int due) {}
 
     /** What was said in this tick. */

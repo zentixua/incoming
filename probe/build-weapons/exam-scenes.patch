@@ -1,0 +1,43 @@
+diff --git a/mod/src/devtest/java/ua/zentix/incoming/exam/Scenes.java b/mod/src/devtest/java/ua/zentix/incoming/exam/Scenes.java
+index 8f30e6a33..3da262e78 100644
+--- a/mod/src/devtest/java/ua/zentix/incoming/exam/Scenes.java
++++ b/mod/src/devtest/java/ua/zentix/incoming/exam/Scenes.java
+@@ -214,6 +214,10 @@ final class Scenes {
+             }
+         }).lasts(100, 3600));
+ 
++        // a full Grad salvo, 40 rounds in 20 s, and thirty Shahed-136 in 7 s, each on the town
++        as(add("grad-40", "weapon burst solid", 96, 48, 20, Scenes::town, s -> rain(s, WeaponType.ROCKET, 40, 10, 1)).lasts(500, 3600));
++        as(add("raid-30", "weapon burst solid", 96, 48, 20, Scenes::town, s -> rain(s, WeaponType.DRONE, 30, 5, .7)).lasts(250, 3600));
++
+         // --- many
+         add("tnt-heap-37", "burst solid", 48, 130, 10, s -> tall(s), s -> heap(s, 37));
+         as(ALL.getLast().lasts(60, 2400));
+@@ -381,6 +385,14 @@ final class Scenes {
+         hit(s, w, to.add(0, 40 * down, -40), to);
+     }
+ 
++    /** So many of one weapon over the town, one every so many ticks, each on a place of its own. */
++    private static void rain(Stage s, WeaponType w, int count, int every, double down) {
++        for (int i = 0; i < count; i++) {
++            Vec3 to = Vec3.atCenterOf(s.at(-50 + i * 37 % 100, 2, -40 + i * 53 % 90));
++            s.later.put(1 + every * i, () -> hit(s, w, to.add(0, 60 * down, -60), to));
++        }
++    }
++
+     /** Along a line till it meets something, as a body in flight does. */
+     private static void hit(Stage s, WeaponType w, Vec3 from, Vec3 to) {
+         Vec3 dir = to.subtract(from).normalize();
+diff --git a/mod/src/devtest/resources/exam/scenes.json b/mod/src/devtest/resources/exam/scenes.json
+index f0d992cb3..10ea2200b 100644
+--- a/mod/src/devtest/resources/exam/scenes.json
++++ b/mod/src/devtest/resources/exam/scenes.json
+@@ -47,6 +47,8 @@
+ {"id":"weapon-shahed_238","parts":"weapon burst solid","quick":false},
+ {"id":"weapon-kh_101","parts":"weapon burst solid","quick":false},
+ {"id":"salvo","parts":"weapon burst solid","quick":false},
++{"id":"grad-40","parts":"weapon burst solid","quick":false},
++{"id":"raid-30","parts":"weapon burst solid","quick":false},
+ {"id":"tnt-heap-37","parts":"burst solid","quick":false},
+ {"id":"tnt-500","parts":"burst solid","quick":false},
+ {"id":"tnt-5000","parts":"burst solid city","quick":false},
