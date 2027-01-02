@@ -71,7 +71,7 @@ final class LabWalls {
         else if (gas > 0) play.at(first, () -> play.matter.add(MatterSource.of(java.util.List.of(ua.zentix.matter.source.Emitter.of(ua.zentix.matter.source.Amounts.gas(gas * end).plus(ua.zentix.matter.source.Amounts.matter(10 * end, 0, 0, 0)), 0, end, 2, new ua.zentix.matter.source.Emitter.Course() {
             @Override public double share(double f) { return f; }
             @Override public ua.zentix.matter.source.Shape shape(double f) { return ua.zentix.matter.source.Shape.ball(0, 1.5, 0, 3); }
-        }, Dust.GREY, 0, 5))), at, floor, first, 5));
+        }, Dust.GREY, 0, 5))), at, floor, first, 5).steady());
         else play.at(first, () -> play.matter.add(source, at, floor, first, 5).sudden()); int walls = w.walls(at.x, at.y, at.z);
         // later the cells grow (grow=s:times), the player walks off (away=s:m) or an opening comes (opens=s:blocks); the blocks of a brick are known so many steps after it is made (late=)
         if (set.containsKey("grow")) for (String one : set.get("grow").split("/")) { String[] p = one.split(":"); play.at(Double.parseDouble(p[0]), () -> play.air.settings = new MatterSettings(m.bricks(), 1, m.angle() * Float.parseFloat(p[1]), m.budget())); }
