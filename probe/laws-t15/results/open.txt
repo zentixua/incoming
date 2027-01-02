@@ -1,0 +1,23 @@
+
+## Room with an opening, DDESB tests 66 to 68 (TNT)
+test 66: room 405 blocks, 10.1 kg, opening 3.29 blocks, scale 4.46; with 3 and 4 blocks: [148.14310944766345, 88791.26538014365, 99.26194664387413, 14944.853295216222] [147.78090135610438, 66105.97912137125, 82.86812625784646, 11197.3592171808]
+test 67: room 405 blocks, 20.1 kg, opening 3.61 blocks, scale 4.46; with 3 and 4 blocks: [257.9561360970854, 154608.95766282312, 194.1880620342074, 31197.90484532321] [257.501876784316, 115186.83087065067, 161.6233521844331, 23055.646888079555]
+test 68: room 900 blocks, 20.0 kg, opening 3.50 blocks, scale 4.45; with 3 and 4 blocks: [133.04382611320452, 176185.11279252844, 110.38039092891199, 28231.90258232612] [132.89665373918547, 131232.52651365523, 101.78616411503397, 20721.973617720945]
+
+### Peak pressure of the gases, kPa
+| Point | Published | Mod | Mod / published | Core | Core / published |
+|---|---:|---:|---:|---:|---:|
+| test 66 | 122.0 | 148.0 | 1.21 | 93.44 | 0.77 |
+| test 67 | 209.6 | 257.7 | 1.23 | 172.3 | 0.82 |
+| test 68 | 104.1 | 133.0 | 1.28 | 105.5 | 1.01 |
+
+Within 1.5: mod 3 of 3 (1.21 to 1.28 times), core 3 of 3 (0.77 to 1.01 times).
+
+### Impulse of the gases, kPa ms, at the scale of the test
+| Point | Published | Mod | Mod / published | Core | Core / published |
+|---|---:|---:|---:|---:|---:|
+| test 66 | 3723 | 1.809e+04 | 4.86 ✗ | 3051 | 0.82 |
+| test 67 | 5557 | 2.870e+04 | 5.17 ✗ | 5764 | 1.04 |
+| test 68 | 4171 | 3.380e+04 | 8.10 ✗ | 5377 | 1.29 |
+
+Within 1.5: mod 0 of 3 (4.86 to 8.10 times), core 3 of 3 (0.82 to 1.29 times).

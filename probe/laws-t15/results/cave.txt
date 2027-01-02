@@ -1,0 +1,8 @@
+
+## S6: a cave with two mouths, one TNT (19.2 kg) in the hall
+| Mouth | Way of the air, blocks | Mod: wave, kPa | Mod: gases, kPa | Mod: wave comes, ms | Core: peak, kPa | Core: impulse, kPa ms | Core: comes, ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| near | 10 | 51.05 | 109.63 | 15.2 | 73.2 | 1013 | 15.2 |
+| far | 39 | 0.00 | 36.18 | 70.1 | 51.0 | 818 | 85.0 |
+
+The far mouth is 29 blocks further: at most 84.5 ms later, by sound. Mod 55.0 ms, core 69.8 ms (415 m/s on the way).
