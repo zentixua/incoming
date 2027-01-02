@@ -3,7 +3,8 @@ package ua.zentix.fire.law;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * What stands in a place, as a fire sees it. What of it burns and how much heat it has is the law's own table ({@code Fire.FUELS}); here is how easily a brand or a blast lights it, by game numbers.
+ * What stands in a place, as a fire sees it. The times are game numbers, not physical: a metre of real wood chars 0.65 mm a minute, and a house that
+ * burns for hours is no game.
  */
 public enum Stuff { // saved by its number: append only
     /** Lets fire and gas through: air, and what is too thin to matter. */
@@ -26,7 +27,7 @@ public enum Stuff { // saved by its number: append only
 
     /** Seconds of a touching flame's whole heat that light it. */
     final double catches;
-    /** Above 0: it burns. Seconds poured fuel lasts, for that alone. */
+    /** Seconds its fuel lasts. */
     final double burns;
     /** How often it is left as char when its fuel is out; else it is gone. */
     final double stays;

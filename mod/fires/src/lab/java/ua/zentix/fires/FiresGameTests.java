@@ -162,7 +162,7 @@ public final class FiresGameTests {
     }
 
     /** What answers fire itself does so, and is not burnt for boards. */
-    @GameTest(template = "pad", timeoutTicks = 3600)
+    @GameTest(template = "pad", timeoutTicks = 1200)
     public static void tntIsLit(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         t.setBlock(AT, Blocks.OAK_PLANKS);

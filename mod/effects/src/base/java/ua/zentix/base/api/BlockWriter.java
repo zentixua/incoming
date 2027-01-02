@@ -22,9 +22,11 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.inside.Claims;
@@ -213,6 +215,89 @@ public final class BlockWriter {
                 done.add(p);
             }
         }
+    }
+
+    /**
+     * What stands there with all it keeps, so that it can be put elsewhere; null: nothing beside the block itself. A machine that cannot save itself has nothing, as in the game's own save.
+     */
+    public static @Nullable CompoundTag whole(ServerLevel level, BlockPos at) {
+        if (!level.getBlockState(at).hasBlockEntity()) return null;
+        BlockEntity inside = level.getBlockEntity(at);
+        try {
+            return inside == null ? null : inside.saveWithId(level.registryAccess());
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Puts one block in the place of another, neither of which breaks: a chest that is lifted out keeps its things and spills none, and one that is laid down has those of {@code holds}. Neighbours do
+     * not react until they are told ({@link #wake}), and whoever watches hears of it then.
+     *
+     * @param holds as {@link #whole} gave it
+     * @return false: claims keep the place, its chunk is not ready, or the game would not have the block there
+     */
+    public boolean put(BlockPos at, BlockState to, @Nullable CompoundTag holds) {
+        if (!may(at)) return false;
+        BlockState was = level.getBlockState(at);
+        if (!was.is(to.getBlock())) Pois.known(level, at, was);
+        CompoundTag held = held(level, at);
+        boolean[] done = {false};
+        Grains.during(level, () -> done[0] = logged(level, at, held, () -> cause, () -> {
+            // the loader's own way to say that blocks are only being put: one that has lost its hold and goes by itself as its inside is taken drops nothing, for it is in the hand
+            boolean before = level.restoringBlockSnapshots;
+            level.restoringBlockSnapshots = true;
+            try {
+                // gone before its block is: a container spills what its block entity still has
+                if (was.hasBlockEntity()) level.getChunkAt(at).removeBlockEntity(at);
+                return level.setBlock(at, to, FLAGS) || to != was && level.getBlockState(at) == to;
+            } finally {
+                level.restoringBlockSnapshots = before;
+            }
+        }));
+        Shots.changed(level, at);
+        if (!done[0]) return false;
+        BlockEntity inside = holds == null ? null : level.getBlockEntity(at);
+        if (inside != null) {
+            inside.loadWithComponents(holds, level.registryAccess());
+            inside.setChanged();
+            // what it shows, a sign's text or a banner's pattern, goes to the players with the block
+            level.sendBlockUpdated(at, to, to, Block.UPDATE_CLIENTS);
+        }
+        return true;
+    }
+
+    /**
+     * Lets a block that is nowhere in the world break at a place by its own rule and the game's: what it drops and what it kept fall out there. What stands at the place stays as it is, and no client sees
+     * the block there. It has to be in the world for that moment: a lectern, a furnace or a mod's machine gives up what it holds only as it leaves its place.
+     */
+    public static void breaks(ServerLevel level, BlockPos at, BlockState block, @Nullable CompoundTag holds) {
+        if (block.isAir() || level.isOutsideBuildHeight(at) || !Claims.ready(level, at)) return;
+        LevelChunk chunk = level.getChunkAt(at);
+        BlockState stands = level.getBlockState(at);
+        CompoundTag keeps = whole(level, at);
+        Grains.during(level, () -> {
+            swap(level, chunk, at, block, holds);
+            if (level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) Block.dropResources(block, level, at, level.getBlockEntity(at));
+            chunk.setBlockState(at, Blocks.AIR.defaultBlockState(), false);
+            if (!stands.isAir()) swap(level, chunk, at, stands, keeps);
+        });
+        Shots.changed(level, at);
+    }
+
+    /** One for another without either of them noticing. */
+    private static void swap(ServerLevel level, LevelChunk chunk, BlockPos at, BlockState to, @Nullable CompoundTag holds) {
+        chunk.removeBlockEntity(at);
+        // the loader's own way to hold back what a block does when it is placed
+        boolean before = level.captureBlockSnapshots;
+        level.captureBlockSnapshots = true;
+        try {
+            chunk.setBlockState(at, to, false);
+        } finally {
+            level.captureBlockSnapshots = before;
+        }
+        BlockEntity inside = holds == null ? null : level.getBlockEntity(at);
+        if (inside != null) inside.loadWithComponents(holds, level.registryAccess());
     }
 
     /**

@@ -46,7 +46,17 @@ final class Due {
     boolean lost(Write.Piece p, long tick) { return lost.getOrDefault(p, Long.MAX_VALUE) <= tick; }
     Set<Long> chunks() { return Set.copyOf(by.keySet()); }
     boolean isEmpty() { return keys.isEmpty(); }
-    void forget() { lost.clear(); }
+    /** What is in the hand out of that chunk is not to be had any more. */
+    List<Write.Piece> lose(long chunk, long now) { List<Write.Piece> l = hand.keySet().stream().filter(p -> At.chunk(p.at()) == chunk).toList(); for (Write.Piece p : l) { hand.remove(p); lost.put(p, now); } return l; }
+    /** What was to be taken out of that chunk up to that tick, and is no more. */
+    List<Write> spared(long chunk, long to) { List<Write> l = by.getOrDefault(chunk, new TreeSet<>()).stream().filter(w -> spares(w, to)).toList(); for (Write w : l) spare(w, to); return l; }
+    static boolean spares(Write w, long to) { return w.tick() <= to && (w.what() == Write.What.TAKE || w.what() == Write.What.CLEAR); }
+    void spare(Write w, long now) { keys.remove(w.key()); lost.put(w.piece(), now); by.computeIfPresent(At.chunk(w.at()), (c, t) -> { t.remove(w); return t.isEmpty() ? null : t; }); }
+    /** What was never to be had and nobody waits for any more. */
+    void forget() { Set<Write.Piece> of = new TreeSet<>(); for (Write w : keys.values()) of.add(w.piece()); lost.keySet().retainAll(of); }
+    /** Whether something is to be written to each of them. */
+    boolean holds(Set<Long> chunks) { return by.keySet().containsAll(chunks); }
+    Set<Long> deeds() { Set<Long> s = new HashSet<>(); for (Write w : keys.values()) s.add(w.deed()); return s; }
     long oldest(long chunk) { TreeSet<Write> l = by.get(chunk); return l == null ? Long.MAX_VALUE : l.first().tick(); }
     List<Write> all() { List<Write> l = new ArrayList<>(keys.values()); Collections.sort(l); return l; }
 

@@ -8,6 +8,8 @@ public final class Writer {
     /** The game's side of it. A value is a block with all it holds. */
     public interface Game {
         boolean loaded(long chunk);
+        /** What comes next, in order, as far as there is time: to ask the guards about many at once. */
+        default void next(List<Write> due) {}
         /** Whether a guard keeps that block now, for one of these deeds. */
         boolean keeps(long deed, long at);
         /** The time of the chunk's last save. */
@@ -28,13 +30,15 @@ public final class Writer {
         Engine e = j.engine;
         Set<Long> held = new HashSet<>();
         List<Line.Wrote> done = new ArrayList<>();
-        for (Write w : e.due()) {
+        List<Write> due = e.due();
+        g.next(due);
+        for (Write w : due) {
             if (!time.getAsBoolean()) break;
             boolean lays = w.what() == Write.What.LAY || w.what() == Write.What.DROP || w.what() == Write.What.BITS, block = w.what() != Write.What.DROP && w.what() != Write.What.BITS;
             // a piece is laid down only after it was taken, and what comes later to that block only after that
             if (!g.loaded(At.chunk(w.at())) || held.contains(w.at()) || lays && e.has(w) == Due.Has.WAITS) { held.add(w.at()); continue; }
             Held value = lays ? e.has(w) == Due.Has.HAND ? e.hand(w.piece()) : Held.NOTHING : g.at(w.at());
-            Write.How how = lays && e.has(w) == Due.Has.LOST ? Write.How.EMPTY : !block ? Write.How.DONE : e.gameChanged(w) ? Write.How.GONE : g.keeps(w.deed(), w.at()) ? Write.How.KEPT : Write.How.DONE;
+            Write.How how = lays && e.has(w) == Due.Has.LOST ? Write.How.EMPTY : !block ? Write.How.DONE : e.gameChanged(w) ? Write.How.GONE : e.foundSince(w) || g.keeps(w.deed(), w.at()) ? Write.How.KEPT : Write.How.DONE;
             // something else stands there and nobody said so: land the game has made since, or a mod that writes past the game. It is a change of the game's like any other, and told now
             if (how == Write.How.DONE && block) {
                 Held there = lays ? g.at(w.at()) : value;

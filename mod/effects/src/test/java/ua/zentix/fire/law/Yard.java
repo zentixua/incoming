@@ -42,8 +42,7 @@ final class Yard {
             @Override
             public void gone(Cell c) {
                 gone++;
-                // what the law burnt through itself it knows, as in the game: nobody tells it
-                blocks.remove(Place.key(c.x, c.y, c.z));
+                put(c.x, c.y, c.z, Stuff.AIR);
             }
 
             @Override
