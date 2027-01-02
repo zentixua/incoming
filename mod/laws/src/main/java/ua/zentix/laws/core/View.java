@@ -5,7 +5,7 @@ public final class View {
     private final Ground base;
     /** Open addressing by place; a place plus one, so that 0 is a free slot. */
     private final int[] keys, codes;
-    private final int mask;
+    private final int mask, hash;
     /** Lowest section and the one after the highest in which anything stands or stood. */
     public final int low, high;
 
@@ -27,6 +27,9 @@ public final class View {
         }
         low = lo;
         high = hi;
+        int h = System.identityHashCode(base);
+        for (int k = 0; k < keys.length; k++) if (keys[k] != 0) h += (keys[k] * 31 + codes[k]) * 0x9E3779B9;
+        hash = h;
     }
     private int slot(int in) { int i = (in * 0x9E3779B9 >>> 7) & mask; while (keys[i] != 0 && keys[i] != in + 1) i = i + 1 & mask; return i; }
 
@@ -45,5 +48,16 @@ public final class View {
         for (int k : keys) if (k != 0 && (k - 1 >> 12) - 128 == section) return false;
         return true;
     }
+    /** The same land with the same changes over it, in whatever order they came: what the one says the other says. */
+    @Override public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof View v) || v.base != base || v.hash != hash) return false;
+        return in(v) && v.in(this);
+    }
+    private boolean in(View v) {
+        for (int k = 0; k < keys.length; k++) if (keys[k] != 0) { int i = v.mask < 0 ? -1 : v.slot(keys[k] - 1); if (i < 0 || v.keys[i] == 0 || v.codes[i] != codes[k]) return false; }
+        return true;
+    }
+    @Override public int hashCode() { return hash; }
     int at(int in) { return at(in & 15, (in >> 8) - 2048, in >> 4 & 15); }
 }

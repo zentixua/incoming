@@ -6,9 +6,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.storage.EntityStorage;
 import net.neoforged.bus.api.EventPriority;
@@ -40,8 +42,11 @@ import ua.zentix.laws.run.Run;
 /** The engine of consequences in the worlds of a server: where it is given something, and where the game's events reach it. */
 @Mod(Base.ID)
 public final class WorldLaws {
-    /** The one switch between today's way and the engine, for whoever develops it: {@code -Dzentix.laws=true}. */
-    public static final boolean ON = Boolean.getBoolean("zentix.laws");
+    /** The one switch between today's way and the engine, for whoever develops it: {@code -Dzentix.law=new}; {@code -Dzentix.laws=true} has the engine there with nothing given to it but by tests. */
+    public static final boolean ON = Boolean.getBoolean("zentix.laws") || "new".equals(System.getProperty("zentix.law"));
+
+    /** The origin of causes that only foresee: a burst given by one is called off before it comes, and what was worked out for it serves the real one. None outlives a start. */
+    public static final ResourceLocation AHEAD = Base.id("ahead");
 
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
     private static final Supplier<AttachmentType<Of>> LAWS = ATTACHMENTS.register("laws", () -> AttachmentType.builder(() -> new Of()).build());
@@ -55,6 +60,19 @@ public final class WorldLaws {
     /** From now on he flies what comes loose. Before any world is opened. */
     public static void flies(Flyer by) {
         flyer = by;
+    }
+
+    /** What a block leaves that is only itself and has gone to bits there. */
+    @FunctionalInterface
+    public interface Leaves {
+        void bits(ServerLevel level, Cause cause, BlockPos at, BlockState is);
+    }
+
+    /** Null: nothing. */
+    static volatile @Nullable Leaves leaves;
+
+    public static void leaves(Leaves by) {
+        leaves = by;
     }
 
     private static final class Of {
@@ -130,6 +148,16 @@ public final class WorldLaws {
         // what lies about is saved by a worker of its own: its mark says no more than the log does by then
         marks.zentix$keep(l.things);
         things.zentix$lies(l.things);
+    }
+
+    /** Whether the engine is in that world. */
+    public static boolean there(ServerLevel level) {
+        return of(level) != null;
+    }
+
+    /** How often a building's law has had to work since the start, and how often it was asked: what was foreseen rightly is asked again and not worked again. */
+    public static long[] worked() {
+        return new long[]{ANSWERS.worked, ANSWERS.asked};
     }
 
     private static volatile boolean asked;

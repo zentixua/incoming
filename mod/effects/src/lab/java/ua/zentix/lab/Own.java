@@ -68,7 +68,7 @@ final class Own {
     static void paced(GameTestHelper t) {
         long[] next = {System.nanoTime()};
         t.onEachTick(() -> {
-            next[0] = Math.max(next[0] + 50_000_000, System.nanoTime() - 50_000_000);
+            next[0] = Math.clamp(next[0] + 50_000_000, System.nanoTime() - 50_000_000, System.nanoTime() + 50_000_000);
             java.util.concurrent.locks.LockSupport.parkNanos(next[0] - System.nanoTime());
         });
     }

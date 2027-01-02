@@ -27,6 +27,7 @@ public final class Answers {
             this.before = before.clone();
             this.came = new ArrayList<>();
             for (Struck.Came c : came) this.came.add(c instanceof Struck.Burst u ? says(u, b) : c);
+            for (int i = 0; i < x.length; i++) { double v = b.found().strain(x[i], y[i], z[i]); if (v > 0) this.came.add(List.of(i, v)); }
             hash = Objects.hash(Arrays.hashCode(x), Arrays.hashCode(y), Arrays.hashCode(z), Arrays.hashCode(before), this.came);
         }
         @Override public int hashCode() { return hash; }
@@ -61,6 +62,8 @@ public final class Answers {
             if (2 * n > slots.length) { slots = new int[2 * slots.length]; for (int k = 0; k < n; k++) slots[slot(at[3 * k], at[3 * k + 1], at[3 * k + 2])] = k + 1; }
             return v;
         }
+        /** Said with the question. */
+        @Override public double strain(int x, int y, int z) { return of.strain(x, y, z); }
         private int slot(int x, int y, int z) {
             int h = (x * 73856093 ^ y * 19349663 ^ z * 83492791) * 0x9E3779B9, m = slots.length - 1, i = (h ^ h >>> 15) & m;
             for (int k; (k = slots[i] - 1) >= 0 && (at[3 * k] != x || at[3 * k + 1] != y || at[3 * k + 2] != z); ) i = i + 1 & m;

@@ -29,6 +29,11 @@ final class Matter {
         return new Stuff("charge", Stuff.Form.LOOSE, g.density(), g.thickness(), 100e3, .005, g.opens(), 1, g.cut(), false, 0, g.hold());
     }
 
+    /** A block that answers an explosion itself. */
+    static boolean charge(Stuff s) {
+        return s == CHARGE;
+    }
+
     static Stuff of(BlockState s) {
         Stuff[] all = known;
         if (all.length == 0) known = all = new Stuff[Block.BLOCK_STATE_REGISTRY.size()];

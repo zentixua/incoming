@@ -64,7 +64,11 @@ final class Buildings {
             awake.addAll(o.up);
             if (!o.now.isEmpty()) todo.add(new One(new ArrayList<>(o.now), h, o.was));
         }
-        for (long a : all) if (!done.contains(a) && (by.built(s.at(a)) || by.loose(s.at(a)) && !h.bored.containsKey(a))) { if (s.loose(a) || by.loose(s.at(a))) { alone.add(a); continue; } List<Long> l = building(a, h); done.addAll(l); todo.add(new One(l, h)); }
+        for (long a : all) if (!done.contains(a) && (by.built(s.at(a)) || by.loose(s.at(a)) && !h.bored.containsKey(a))) { if (s.loose(a)) { alone.add(a); continue; }
+            // a fence or a lantern that hangs together with no wall is asked as it stands there, one with a wall is that house's, whichever of it was hit first
+            if (by.loose(s.at(a)) && (!by.built(s.at(a)) || by.together(s, List.of(a)).stream().noneMatch(p -> Hangs.house(by.stands(s, p))))) { alone.add(a); continue; }
+            List<Long> l = building(a, h); done.addAll(l); todo.add(new One(l, h));
+        }
         lone(alone, h);
         Set<Long> round = new TreeSet<>();
         for (One o : todo) o.round(round);
@@ -410,10 +414,34 @@ final class Buildings {
             double burns = u.get("burns");
             came.add(new Struck.Burst((b.since() - s.tick) / 20., At.x(b.from()) - ox, At.y(b.from()) - oy, At.z(b.from()) - oz, b.gas() ? b.kg() * u.get("bursts") : 0, b.gas() && burns > 0 ? b.kg() * burns : 0, b.kg(), u.curve(b.kg()), field));
         }
-        Sees e = s.eye();
+        Sees e = s.eye(), t = burst.isEmpty() ? e : s.then(Math.max(s.tick - REMEMBERS, burst.stream().mapToLong(Blow::since).max().orElseThrow()));
         // what of it a guard keeps holds like the ground, and nothing moves it
-        Cells found = (a, b, c) -> { long p = At.of(a + ox, b + oy, c + oz); Integer i = index.get(p); return i == null ? e.loose(p) ? Stuff.AIR : by.stands(e, p) : own.contains(p) ? by.stuff(code[i]) : lost[i] ? Stuff.AIR : Run.FIRM; };
+        Map<Long, Float> weak = weak(at);
+        Cells stands = (a, b, c) -> { long p = At.of(a + ox, b + oy, c + oz); Integer i = index.get(p); return i == null ? around(e, t, p) : own.contains(p) ? by.stuff(code[i]) : lost[i] ? Stuff.AIR : Run.FIRM; };
+        Cells found = weak.isEmpty() ? stands : new Cells() {
+            @Override public Stuff at(int a, int b, int c) { return stands.at(a, b, c); }
+            @Override public double strain(int a, int b, int c) { return weak.getOrDefault(At.of(a + ox, b + oy, c + oz), 0f); }
+        };
         return by.answers.ask(by.solvers.struck(), new Building(found, x, y, z), before, came);
+    }
+
+    /** How far what of these has bent before. Of several steps' words in one tick each holds for a chunk of its own. */
+    private Map<Long, Float> weak(long[] at) {
+        Map<Long, Float> m = new HashMap<>();
+        for (long c : Mails.chunks(at)) for (Laws.Kept k : s.kept(c)) if (k instanceof Weak w && w.until() >= s.tick) for (int i = 0; i < w.at().length; i++) m.put(w.at()[i], w.share()[i]);
+        return m;
+    }
+
+    /** Ticks: no blow is on its way for longer, a front has gone 1.5 km by then. */
+    private static final int REMEMBERS = 90;
+
+    /** What is no part of any building: as the front found it. What that burst has dug or swept away itself by now was there when it went off, and how much of it is gone in this very tick is chance. */
+    private Stuff around(Sees now, Sees then, long p) {
+        if (now.loose(p)) return Stuff.AIR;
+        Stuff is = by.stands(now, p);
+        if (then == now || Hangs.built(is)) return is;
+        Stuff was = by.stands(then, p);
+        return Hangs.built(was) ? is : was;
     }
 
     /** A piece that lies there by itself: what comes to it finds nothing of a building in it, so it is asked as it lies, and no gas is worked for it. */

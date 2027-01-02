@@ -112,7 +112,7 @@ public final class Doors {
             int n = b.size();
             Stand s = new Stand(b.found(), b.x().clone(), b.y().clone(), b.z().clone());
             for (int i = 0; i < n; i++) if (gone[i]) s.here[i] = false;
-            Cells now = (x, y, z) -> { int i = s.at(x, y, z); return i >= 0 && !s.here[i] ? Stuff.AIR : b.is().at(x, y, z); };
+            Cells now = worn(b.found(), 0, (x, y, z) -> { int i = s.at(x, y, z); return i >= 0 && !s.here[i] ? Stuff.AIR : b.is().at(x, y, z); });
             if (b.now() != null) s.becomes(b.now());
             boolean[] broken = new boolean[n];
             double[][] v = new double[3][n];
@@ -284,7 +284,7 @@ public final class Doors {
                 private Cells left(int up) {
                     java.util.Set<Long> lost = new java.util.HashSet<>();
                     for (int i = 0; i < n; i++) if (gone[i]) lost.add(key(b.x()[i], b.y()[i], b.z()[i]));
-                    return lost.isEmpty() && up == 0 ? b.is() : (p, q, r) -> lost.contains(key(p, q - up, r)) ? Stuff.AIR : b.is().at(p, q - up, r);
+                    return lost.isEmpty() && up == 0 && b.now() == null ? b.found() : worn(b.found(), -up, (p, q, r) -> lost.contains(key(p, q - up, r)) ? Stuff.AIR : b.is().at(p, q - up, r));
                 }
 
                 private void burst(Burst u) {
@@ -323,6 +323,14 @@ public final class Doors {
             };
         }
         private static long key(int x, int y, int z) { return (long) (x + 100_000) << 40 | (long) (y + 100_000) << 20 | z + 100_000; }
+    }
+
+    /** These cells, bent as far as those were that lie {@code low} lower. */
+    private static Cells worn(Cells of, int low, Cells now) {
+        return new Cells() {
+            @Override public Stuff at(int x, int y, int z) { return now.at(x, y, z); }
+            @Override public double strain(int x, int y, int z) { return of.strain(x, y + low, z); }
+        };
     }
 
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }

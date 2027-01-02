@@ -20,7 +20,7 @@ final class Bursts {
         final Burst b;
         final Front.Curve curve;
         final int reach;
-        final Set<Long> chunks = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
+        final Set<Long> chunks = new TreeSet<>(), reads = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
         private List<List<Long>> buildings = new ArrayList<>();
         int low, high = Integer.MIN_VALUE;
         Front.Field front;
@@ -30,6 +30,9 @@ final class Bursts {
             reach = by.reach(b) + 1;
             int x = At.x(b.at()), z = At.z(b.at());
             for (int cx = x - reach >> 4; cx <= x + reach >> 4; cx++) for (int cz = z - reach >> 4; cz <= z + reach >> 4; cz++) chunks.add(At.chunk(cx, cz));
+            // its outermost cells stand out over its reach, by a cell and a half: an eighth of it, and what stands at the edge is looked at to its neighbours
+            int edge = reach + reach / 8 + 2;
+            for (int cx = x - edge >> 4; cx <= x + edge >> 4; cx++) for (int cz = z - edge >> 4; cz <= z + edge >> 4; cz++) reads.add(At.chunk(cx, cz));
         }
 
         /** A step begun anew finds the same. */
@@ -53,6 +56,8 @@ final class Bursts {
                     List<Long> l = known.get(at);
                     if (l == null) { l = s.loose(at) ? List.of(at) : by.together(s, List.of(at)); for (long p : l) known.put(p, l); }
                     seen.addAll(l);
+                    // what stands or lies about by itself is no building, and a wood would be one of a hundred thousand blocks: whoever gives the burst sees to it
+                    if (l.stream().noneMatch(p -> Hangs.house(by.stands(s, p)))) continue;
                     buildings.add(l);
                 }
             }
@@ -63,7 +68,7 @@ final class Bursts {
 
         /** Counted from the charge. */
         Front.Field runs() {
-            Sees e = s.eye();
+            Sees e = s.then(s.tick);
             Set<Long> no = Set.copyOf(firm);
             int ox = At.x(b.at()), oy = At.y(b.at()), oz = At.z(b.at());
             Map<Long, Integer> tops = new HashMap<>();
@@ -87,7 +92,7 @@ final class Bursts {
         if (l.isEmpty()) return;
         List<One> all = l.stream().map(One::new).toList();
         Set<Long> chunks = new TreeSet<>();
-        for (One o : all) chunks.addAll(o.chunks);
+        for (One o : all) chunks.addAll(o.reads);
         s.read(chunks);
         Map<Long, List<Long>> known = new HashMap<>();
         for (One o : all) o.finds(known);
@@ -113,9 +118,11 @@ final class Bursts {
 
     /** What may not be harmed is solid from the start: each front is asked what it takes with nobody refusing, the guards about that, and once more with what they keep, till nobody has anything new to say. */
     private void fronts(List<One> all) {
+        Map<One, List<View>> land = new IdentityHashMap<>();
+        for (One o : all) land.put(o, o.reads.stream().map(c -> s.land(c, s.tick)).toList());
         for (List<One> open = all; !open.isEmpty(); ) {
             List<Step.Question> ask = new ArrayList<>();
-            for (One o : open) ask.add(new Step.Question(o.key(), o.reach, o::runs));
+            for (One o : open) ask.add(new Step.Question(o.key(), o.reach, () -> by.fronts.run(o.b, Set.copyOf(o.firm), land.get(o), o.low, o.high, s.rules(), o::runs)));
             s.work(ask);
             Map<Long, Set<Long>> places = new TreeMap<>();
             for (One o : open) { o.front = s.once(o.key(), null); places.computeIfAbsent(o.b.deed(), d -> new TreeSet<>(Hangs.ORDER)).addAll(o.takes()); }
@@ -124,10 +131,12 @@ final class Bursts {
         }
     }
 
-    /** A lantern, a fence, a chest are in no building: the front has said itself which of them it tears off, and each goes as it gets there. */
+    /** A lantern, a fence, a chest that hangs together with no building: the front has said itself which of them it tears off, and each goes as it gets there. */
     private void loose(One o) {
         Map<Long, List<Long>> when = new TreeMap<>();
-        for (long a : o.takes()) if (!o.firm.contains(a) && by.loose(s.at(a))) when.computeIfAbsent(by.ticks(o.b, Math.sqrt(sq(At.x(a) - At.x(o.b.at())) + sq(At.y(a) - At.y(o.b.at())) + sq(At.z(a) - At.z(o.b.at())))), t -> new ArrayList<>()).add(a);
+        Set<Long> in = new HashSet<>();
+        for (List<Long> l : o.buildings) in.addAll(l);
+        for (long a : o.takes()) if (!o.firm.contains(a) && !in.contains(a) && by.loose(s.at(a))) when.computeIfAbsent(by.ticks(o.b, Math.sqrt(sq(At.x(a) - At.x(o.b.at())) + sq(At.y(a) - At.y(o.b.at())) + sq(At.z(a) - At.z(o.b.at())))), t -> new ArrayList<>()).add(a);
         for (List<Long> l : when.values()) blow(o.b, o.front, l, o.reach, false);
     }
 

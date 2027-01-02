@@ -17,7 +17,11 @@ public interface Flyer {
 
     /** What becomes of them: each comes back once, by {@link #lies} or {@link #bits}. */
     interface Back {
-        void lies(Loose key, BlockPos at);
+        /** It is shown from this tick on, so its block may go. Each once, before all else. */
+        void begins(Loose key);
+
+        /** @param as how it lies: turned, as a rule */
+        void lies(Loose key, BlockPos at, BlockState as);
 
         void bits(Loose key, BlockPos at);
 
@@ -28,7 +32,7 @@ public interface Flyer {
     /** One that went to bits where it stood: {@code crushed} by what touched it, or too light to fly whole. */
     record Bits(BlockPos from, BlockState is, Vec3 speed, boolean crushed) {}
 
-    /** They have left the world in this tick. */
+    /** They are to fly from where they stand. The world may show them there still, until they {@link Back#begins begin}. */
     void fly(ServerLevel level, Cause cause, List<Body> bodies, Back back);
 
     /** These have left the world in this tick and are in bits: to be seen and heard, nothing of them comes back. */
