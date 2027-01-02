@@ -43,6 +43,7 @@ import ua.zentix.destruction.game.FallPackets;
 import ua.zentix.destruction.game.Materials;
 import ua.zentix.destruction.run.Shown;
 import ua.zentix.scene.Scene;
+import ua.zentix.scene.light.LateLight;
 import ua.zentix.scene.light.WorldLight;
 import ua.zentix.scene.view.ShaderPack;
 
@@ -180,6 +181,8 @@ public final class FallsShown {
     }, clock);
     /** In the order they let go. */
     private final List<Going> going = new ArrayList<>();
+    /** Light of falls that is looked at once more, some in each frame ({@link #relit}). */
+    private final List<Relit> late = new ArrayList<>();
     private final Making making = new Making();
     /** Of the last frame. */
     @Nullable
@@ -288,7 +291,7 @@ public final class FallsShown {
     }
 
     /** The past is told to its end: what flies there is not in its wall as well. */
-    private static void holes(ClientLevel level, Shown s) {
+    private void holes(ClientLevel level, Shown s) {
         if (s.holes.isEmpty()) return;
         int n = 0;
         int[] x = new int[s.holes.size()], y = new int[x.length], z = new int[x.length], state = new int[x.length];
@@ -303,8 +306,20 @@ public final class FallsShown {
         out.fit();
         out.go();
         out.open();
-        new Relit(level, out.lit).finish();
+        relit(level, out.lit).finish();
         mark(out.marks);
+    }
+
+    /** Light after what went; once more when light that came for these chunks before is in, for it is laid over this ({@link LateLight}). */
+    Relit relit(ClientLevel level, List<Relit.Changed> lit) {
+        if (LateLight.waits(level)) LateLight.after(level, () -> late.add(new Relit(level, lit)));
+        return new Relit(level, lit);
+    }
+
+    /** Whether some of it is left. */
+    boolean late(@Nullable ClientLevel level) {
+        late.removeIf(l -> !l.of(level) || l.step());
+        return !late.isEmpty();
     }
 
     /** The sections are to be built anew. */
@@ -424,7 +439,7 @@ public final class FallsShown {
             go(g);
             return;
         }
-        g.light = new Relit(g.level, g.out.lit);
+        g.light = relit(g.level, g.out.lit);
         going.add(g);
     }
 
@@ -620,6 +635,7 @@ public final class FallsShown {
         drawn.go();
         for (int i = 0; i < going.size(); ) if (ready(going.get(i))) go(going.remove(i));
         else i++;
+        late(mc.level);
         if (all.isEmpty()) drawn.clear();
         if (all.isEmpty() || mc.level == null || mc.isPaused()) return;
         for (One o : all.values()) {

@@ -79,4 +79,13 @@ class WaveLoadTest {
         assertTrue(load.blow(4, load.free()) < load.blow(4, load.closed(1)));
         assertTrue(load.clearing(100) == load.clearing(WaveLoad.FRONT));
     }
+
+    /** A piece in the air: the blow of its face and then the wind; a longer wave pushes longer, a wider piece clears later. */
+    @Test
+    void whatIsInTheAirGetsTheBlowAndTheWind() {
+        WaveLoad load = new WaveLoad(100e3, 30e3, .35);
+        assertTrue(load.push(10) > load.held(load.free()) && load.push(10) < load.held(ua.zentix.base.api.Shock.reflected(100e3)), load.push(10) + " Pa s");
+        assertTrue(load.push(2) < load.push(10));
+        assertTrue(new WaveLoad(100e3, 30e3, 2).push(10) > 3 * load.push(10));
+    }
 }

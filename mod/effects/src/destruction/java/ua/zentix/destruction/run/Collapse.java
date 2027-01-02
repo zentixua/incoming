@@ -19,6 +19,7 @@ import java.util.function.Consumer;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import ua.zentix.destruction.api.Gust;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Column;
 import ua.zentix.destruction.law.Fall;
@@ -1258,7 +1259,7 @@ public final class Collapse {
         // thrown, not fallen: a wall's worth of brick or board does not come down whole from that and roll on
         boolean thrown = s == 1 && !young && blow > 3 && Math.hypot(p.speedWas.x, p.speedWas.z) > WHOLE && stuff[p.block[0]].rubble() <= 1;
         // what goes to bits tells of its energy itself
-        boolean tells = blow > 1 && lost > 500 && !thrown, breaks = !young && s > 1 && blow > .6f + .6f / (float) Math.sqrt(s), crumbles = s > BIG && !young && (steps + p.id) % 6 == 0;
+        boolean tells = blow > 1 && lost > 500 && !thrown, breaks = !young && s > 1 && blow > breaks(s), crumbles = s > BIG && !young && (steps + p.id) % 6 == 0;
         if (ahead && (tells || breaks || thrown || crumbles)) return ASKS;
         p.told = tells ? lost / p.kg : 0;
         if (tells) struck(p, lost);
@@ -1306,6 +1307,62 @@ public final class Collapse {
     private float size(float wanted) {
         float crowd = pieces.size() / (float) most;
         return crowd < .5f ? wanted : wanted * (1 + 6 * (crowd - .5f));
+    }
+
+    /** Speed a blow of this much breaks a piece of {@code n} blocks, m/s. */
+    private static float breaks(int n) {
+        return .6f + .6f / (float) Math.sqrt(n);
+    }
+
+    /**
+     * A wave of air comes from a place and has gone over what is between {@code near} and {@code far} of it since it was last told. What stands is for whoever sent the wave; a piece in the air gets its push on
+     * the face it shows, and that is a blow as any other, only on all its walls at once: of one it breaks by no great part stays whole. Places from the event's origin.
+     */
+    public void gust(double x, double y, double z, double near, double far, Gust by) {
+        List<Piece> was = new ArrayList<>(pieces);
+        pieces.clear();
+        waiting = was.size();
+        try {
+            for (Piece p : was) {
+                waiting--;
+                Vector3f way = new Vector3f((float) (p.at.x - x), (float) (p.at.y - y), (float) (p.at.z - z));
+                float from = way.length();
+                if (fails != null || from < near || from >= far || from < 1e-3f) {
+                    pieces.add(p);
+                    continue;
+                }
+                way.div(from);
+                way.mul((float) (by.push(x0 + p.at.x, y0 + p.at.y, z0 + p.at.z) * face(p, way) / Math.max(1, p.kg)));
+                p.speed.add(way);
+                solids.speed(p, p.speed);
+                int s = p.size();
+                if (s == 1 || way.length() <= breaks(s)) {
+                    pieces.add(p);
+                    continue;
+                }
+                p.speedWas.set(p.speed);
+                p.told = 0;
+                shatter(p, s > 40 ? 14 : s > 8 ? 4 : 1, s > 40 ? .95f : .8f);
+                drop(p);
+            }
+        } finally {
+            if (waiting > 0) pieces.addAll(was.subList(was.size() - waiting, was.size()));
+            waiting = 0;
+        }
+    }
+
+    /** What a piece shows to who looks along {@code way}, m². */
+    private static int face(Piece p, Vector3f way) {
+        Vector3f side = Math.abs(way.y) > .9f ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0), up = new Vector3f();
+        side.cross(way).normalize();
+        way.cross(side, up);
+        LongOpenHashSet seen = new LongOpenHashSet();
+        Vector3f c = new Vector3f();
+        for (int k = 0; k < p.size(); k++) {
+            p.centre(k, c).sub(p.at);
+            seen.add((long) Math.round(c.dot(side)) << 32 | Math.round(c.dot(up)) & 0xFFFFFFFFL);
+        }
+        return seen.size();
     }
 
     private void shatter(Piece p, int size, float keep) {

@@ -601,6 +601,64 @@ class CollapseTest {
         c.free();
     }
 
+    /** A tower whose foot is gone stands on its rubble for long; the wave of a great burst that goes over it then takes it at once, as it takes one that stands. */
+    @Test
+    void aWaveTakesATowerThatIsComingDown() {
+        float[] down = new float[2];
+        for (int wave = 0; wave < 2; wave++) {
+            Town house = Buildings.tower();
+            Collapse c = new Collapse(house, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            for (int x = 0; x < 7; x++) for (int y = 0; y < 4; y++) for (int z = 0; z < 7; z++) c.remove(x, y, z, 0, 0, 0, true);
+            c.close();
+            int most = 0, blocks = 0;
+            for (int k = 0; k < 60 * 60 && c.active(); k++) {
+                if (k == 20) {
+                    for (Piece p : c.pieces) blocks += p.size();
+                    // behind it, here, before it: each place once
+                    if (wave == 1) for (int r = 560; r < 660; r += 20) c.gust(-600, 0, 3, r, r + 20, (x, y, z) -> 9000);
+                    for (Piece p : c.pieces) most = Math.max(most, p.size());
+                    int after = c.crumbs.size();
+                    for (Piece p : c.pieces) after += p.size();
+                    if (wave == 1) {
+                        assertTrue(most < 60, "a part of " + most + " blocks stayed whole");
+                        assertTrue(after >= blocks, "blocks are lost: " + after + " of " + blocks);
+                        double way = c.pieces.stream().mapToDouble(p -> p.speed.x).average().orElse(0);
+                        assertTrue(way > 1, "it goes with the wave, " + way + " m/s");
+                    }
+                }
+                c.step();
+                float top = 0;
+                for (Piece p : c.pieces) if (p.at.y > 12) top = c.time;
+                down[wave] = Math.max(down[wave], top);
+                c.taken();
+            }
+            c.free();
+        }
+        System.out.printf("a tower without its foot is under 12 m after %.1f s, with a wave after %.1f s%n", down[0], down[1]);
+        assertTrue(down[1] < 4 && down[1] <= down[0], down[1] + " s");
+    }
+
+    /** A wave too weak to break a piece pushes it, and what it has not reached it leaves alone. */
+    @Test
+    void aWeakWaveOnlyPushes() {
+        for (int k = 0; k < 2; k++) {
+            boolean far = k == 1;
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && z >= 0 && z < 3 && y >= 20 && y < 23 ? Stuffs.BRICK : x == 0 && z == 0 && y < 20 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            for (int y = 0; y < 20; y++) c.remove(0, y, 0, 0, 0, 0, true);
+            c.close();
+            for (int i = 0; i < 12; i++) c.step();
+            Piece p = c.pieces.stream().max(java.util.Comparator.comparingInt(Piece::size)).orElseThrow();
+            int n = c.pieces.size();
+            c.gust(-100, 20, 1, far ? 0 : 90, far ? 90 : 110, (x, y, z) -> 150);
+            assertEquals(n, c.pieces.size());
+            if (far) assertEquals(0, p.speed.x, 1e-3);
+            else assertEquals(150 * 9 / p.kg, p.speed.x, .05 * 150 * 9 / p.kg);
+            c.free();
+        }
+    }
+
     @Tag("manual")
     @Test
     void aBlockBlownOutDoesNotFlyFar() {

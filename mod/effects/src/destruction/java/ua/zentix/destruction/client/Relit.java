@@ -9,6 +9,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.LightLayer;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.destruction.DestructionMod;
 
 /**
@@ -94,6 +95,10 @@ final class Relit {
         }
         done = next == all[0].size();
         return false;
+    }
+
+    boolean of(@Nullable ClientLevel level) {
+        return this.level == level;
     }
 
     /** Places the engine was told of so far. */

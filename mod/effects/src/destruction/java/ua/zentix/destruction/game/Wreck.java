@@ -56,6 +56,7 @@ import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Running;
 import ua.zentix.base.api.Unopened;
 import ua.zentix.base.api.WorkBudget;
+import ua.zentix.destruction.api.Gust;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Fall;
@@ -309,6 +310,14 @@ public final class Wreck {
         doubt(x, y, z);
         if (run != null) orders.add(() -> run.remove(x, y, z, vx, vy, vz, crushed));
         else still.add(x, y, z, vx, vy, vz, crushed, false);
+    }
+
+    /** A wave has come this far ({@link Collapse#gust}). */
+    void gust(ServerLevel l, Vec3 from, double near, double far, Gust by) {
+        // where its pieces are the laws alone know, and they may be at work; none is farther than it sees
+        double at = Vec3.atCenterOf(centre).distanceTo(from);
+        if (at + 2 * SEEN < near || at - 2 * SEEN >= far) return;
+        orders.add(() -> run.gust(from.x - run.x0, from.y - run.y0, from.z - run.z0, near, far, by));
     }
 
     /** Those of the places that may be changed. */
