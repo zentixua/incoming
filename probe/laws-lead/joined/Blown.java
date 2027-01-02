@@ -262,7 +262,7 @@ public final class Blown {
         private final float[] rest;
         private final List<Double> whens = new ArrayList<>();
         static Bare of(double kg, int y, double fine) {
-            String k = kg + " " + y + " " + fine;
+            String k = kg + " " + y + " " + fine + " " + REACH;
             FutureTask<Bare> mine = new FutureTask<>(() -> new Bare(kg, y, fine, false)), b;
             synchronized (KEPT) { b = KEPT.get(k); if (b == null) KEPT.put(k, mine); }
             // who asks first works it, the others wait for it: twenty houses with one weight of charge need it once
@@ -272,7 +272,7 @@ public final class Blown {
         }
         Bare(double kg, int y, double fine, boolean full) {
             double cube = Math.cbrt(kg);
-            wide = (int) Math.ceil(5 * cube) + 1; high = y + wide;
+            wide = (int) Math.ceil(REACH * cube) + 1; high = y + wide;
             rest = new float[(wide + 1) * (wide + 2) / 2 * (high + 1)];
             OneFront.Wave w = OneFront.Wave.tnt(kg);
             double till = arrives(w, wide) + Math.E * w.impulse(wide) / w.peak(wide), burns = BURNS, now = 0;
@@ -294,7 +294,10 @@ public final class Blown {
                 r.carries = now < burns; r.tau = SWING * step(now, 1); r.on(h);
                 now += h;
             }
+            steps = r.steps;
         }
+        private long steps;
+        String says() { return at.size() + " steps of play, " + steps + " of the air, a ball of " + wide + " blocks, " + at.size() * (long) rest.length * 4 / 1000000 + " MB kept"; }
         String apart(Bare o) { float m = 0; for (int i = 0; i < at.size(); i++) for (int j = 0; j < at.get(i).length; j++) m = Math.max(m, Math.abs(at.get(i)[j] - o.at.get(i)[j])); return at.size() + " and " + o.at.size() + " steps, " + m + " Pa apart"; }
         int at(int x, int y, int z) { int a = Math.max(Math.abs(x), Math.abs(z)), c = Math.min(Math.abs(x), Math.abs(z)); return y < 0 || y > high || a > wide ? -1 : y * (wide + 1) * (wide + 2) / 2 + a * (a + 1) / 2 + c; }
         /** How far along the way from the charge to there the worked ball ends, of the whole. */
@@ -357,6 +360,7 @@ public final class Blown {
     /** In units of a charge's own size, m / kg^(1/3): past this from all that is asked the gas is not worked. At 4 a fence post that came nearer than the house turned it on for the house too. */
     static final boolean RIM = !Boolean.getBoolean("still");
     static double EDGE = Double.parseDouble(System.getProperty("edge", "1"));
+    static double REACH = Double.parseDouble(System.getProperty("reach", "5"));
     static final double NEAR = Double.parseDouble(System.getProperty("near", "16"));
     private static double sq(int v, int lo, int hi) { double d = Math.max(0, Math.max(lo - v, v - hi)); return d * d; }
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }
