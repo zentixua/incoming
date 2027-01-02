@@ -84,8 +84,11 @@ final class Village {
     private Cells land;
 
     Village(Cells world, List<int[]> blocks, Collection<Many.Charge> charges, double link, double fine) {
-        events = events(blocks, charges, link).stream().filter(e -> !e.all.isEmpty()).toList();
-        List<Stand> s = events.parallelStream().map(e -> Blown.stand(world, e.blocks)).toList();
+        // where nothing but land is listed there is nothing to ask
+        record Asked(Event e, Stand s) {}
+        List<Asked> some = events(blocks, charges, link).stream().filter(e -> !e.all.isEmpty()).toList().parallelStream().map(e -> new Asked(e, Blown.stand(world, e.blocks))).filter(q -> IntStream.range(0, q.s.n).anyMatch(i -> !q.s.ground[i])).toList();
+        events = some.stream().map(Asked::e).toList();
+        List<Stand> s = some.stream().map(Asked::s).toList();
         int[] b0 = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE};
         // listed blocks of soil and the like: whether they are land or part of a building
         Map<Long, Integer> soil = new HashMap<>();

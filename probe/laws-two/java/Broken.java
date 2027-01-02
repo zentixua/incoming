@@ -54,9 +54,11 @@ final class Broken {
         Town soil = new Town().box(0, 0, 0, 6, 2, 6, Stuffs.SOIL);
         say("nothing but land", many(soil, c(3, 3, 3, 5, 0)) == 0 && village(soil, c(3, 3, 3, 5, 0)) == 0, "nothing lost");
         Town rock = new Town().box(0, 0, 0, 2, 2, 2, Stuffs.ROCK).set(1, 3, 1, Stuffs.BOARDS);
+        Many.WORKS = true;
         Many shut = new Many(rock, Blown.stand(rock, Trial.blocks(rock)), List.of(c(1, 1, 1, 1, 0)), 1).work();
         // what burns in its first step, before its smoke is found to have no air, is not told
         say("heat of a charge shut in rock", Math.abs(shut.given - shut.paid - shut.after) < 5e-3 * shut.given, String.format("%.1f J of %.0f missing", shut.given - shut.paid - shut.after, shut.given));
+        Many.WORKS = false;
         boolean no = false; try { many(v, c(3, 0, 4, 1, Double.NaN)); } catch (IllegalArgumentException q) { no = true; } say("a charge at no moment", no, "refused");
     }
 }
