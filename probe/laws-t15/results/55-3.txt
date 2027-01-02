@@ -1,0 +1,62 @@
+
+## WES shot 55, corner of 90 degrees, tunnel 3 blocks wide: 443.7 kg TNT, charge 9.19 blocks before the mouth
+
+### Peak, kPa
+| Point | Published | Mod | Mod / published | Core | Core / published |
+|---|---:|---:|---:|---:|---:|
+| 1, before the corner, 0.76 m | 320.0 | 157.6 | 0.49 ✗ | 340.9 | 1.07 |
+| 2, before the corner, 0.76 m | 290.0 | 157.6 | 0.54 ✗ | 340.9 | 1.18 |
+| 3, before the corner, 1.07 m | 230.0 | 106.6 | 0.46 ✗ | 284.3 | 1.24 |
+| 4, before the corner, 1.07 m | 240.0 | 106.6 | 0.44 ✗ | 284.3 | 1.18 |
+| 5, round the corner, 0.61 m | 180.0 | 27.62 | 0.15 ✗ | 164.6 | 0.91 |
+| 6, round the corner, 0.61 m | 170.0 | 27.62 | 0.16 ✗ | 164.6 | 0.97 |
+| 7, round the corner, 0.91 m | 160.0 | 15.88 | 0.10 ✗ | 151.7 | 0.95 |
+| 8, round the corner, 0.91 m | 140.0 | 15.88 | 0.11 ✗ | 151.7 | 1.08 |
+| 9, round the corner, 1.68 m | 120.0 | 5.469 | 0.05 ✗ | 129.6 | 1.08 |
+| 10, round the corner, 1.68 m | 130.0 | 5.469 | 0.04 ✗ | 129.6 | 1.00 |
+| 11, round the corner, 2.29 m | 90.00 | 2.592 | 0.03 ✗ | 115.2 | 1.28 |
+| 12, round the corner, 2.29 m | 70.00 | 2.592 | 0.04 ✗ | 115.2 | 1.65 ✗ |
+
+Within 1.5: mod 0 of 12 (0.03 to 0.54 times), core 11 of 12 (0.91 to 1.65 times).
+
+### Impulse of the first pulse, kPa ms, at the scale of the test
+| Point | Published | Mod | Mod / published | Core | Core / published |
+|---|---:|---:|---:|---:|---:|
+| 1, before the corner, 0.76 m | 190.0 | 57.62 | 0.30 ✗ | 174.5 | 0.92 |
+| 2, before the corner, 0.76 m | 160.0 | 57.62 | 0.36 ✗ | 174.5 | 1.09 |
+| 3, before the corner, 1.07 m | 170.0 | 50.28 | 0.30 ✗ | 169.3 | 1.00 |
+| 4, before the corner, 1.07 m | 160.0 | 50.28 | 0.31 ✗ | 169.3 | 1.06 |
+| 5, round the corner, 0.61 m | 160.0 | 24.47 | 0.15 ✗ | 157.9 | 0.99 |
+| 6, round the corner, 0.61 m | 190.0 | 24.47 | 0.13 ✗ | 157.9 | 0.83 |
+| 7, round the corner, 0.91 m | 190.0 | 17.29 | 0.09 ✗ | 157.5 | 0.83 |
+| 8, round the corner, 0.91 m | 170.0 | 17.29 | 0.10 ✗ | 157.5 | 0.93 |
+| 9, round the corner, 1.68 m | 180.0 | 9.001 | 0.05 ✗ | 164.0 | 0.91 |
+| 10, round the corner, 1.68 m | 170.0 | 9.001 | 0.05 ✗ | 164.0 | 0.96 |
+
+Within 1.5: mod 0 of 10 (0.05 to 0.36 times), core 10 of 10 (0.83 to 1.09 times).
+
+### Arrival, ms, at the scale of the test
+| Point | Published | Mod | Mod / published | Core | Core / published |
+|---|---:|---:|---:|---:|---:|
+| 1, before the corner, 0.76 m | 1.530 | 1.701 | 1.11 | 1.695 | 1.11 |
+| 2, before the corner, 0.76 m | 1.530 | 1.701 | 1.11 | 1.695 | 1.11 |
+| 3, before the corner, 1.07 m | 2.040 | 2.316 | 1.14 | 2.148 | 1.05 |
+| 4, before the corner, 1.07 m | 2.000 | 2.316 | 1.16 | 2.148 | 1.07 |
+| 5, round the corner, 0.61 m | 4.100 | 3.844 | 0.94 | 3.905 | 0.95 |
+| 6, round the corner, 0.61 m | 3.950 | 3.844 | 0.97 | 3.905 | 0.99 |
+| 7, round the corner, 0.91 m | 4.750 | 4.055 | 0.85 | 4.620 | 0.97 |
+| 8, round the corner, 0.91 m | 4.640 | 4.055 | 0.87 | 4.620 | 1.00 |
+| 9, round the corner, 1.68 m | 6.440 | 4.905 | 0.76 | 6.096 | 0.95 |
+| 10, round the corner, 1.68 m | 6.400 | 4.905 | 0.77 | 6.096 | 0.95 |
+| 11, round the corner, 2.29 m | 7.700 | 5.857 | 0.76 | 7.263 | 0.94 |
+| 12, round the corner, 2.29 m | 7.700 | 5.857 | 0.76 | 7.263 | 0.94 |
+
+Within 1.5: mod 12 of 12 (0.76 to 1.16 times), core 12 of 12 (0.94 to 1.11 times).
+
+Parts, kPa and kPa ms (mod: wave peak, wave impulse, gas peak, gas impulse; core: front peak, front impulse, air peak):
+  gauge 1: mod 157.6 57.6 0.0 0.0; core 340.9 100.9 157.5
+  gauge 3: mod 106.6 50.3 0.0 0.0; core 284.3 105.7 135.8
+  gauge 5: mod 27.6 24.5 0.0 0.0; core 164.6 107.1 82.2
+  gauge 7: mod 15.9 17.3 0.0 0.0; core 151.7 112.8 78.1
+  gauge 9: mod 5.5 9.0 0.0 0.0; core 129.6 122.8 71.4
+  gauge 11: mod 2.6 5.7 0.0 0.0; core 115.2 128.2 76.4

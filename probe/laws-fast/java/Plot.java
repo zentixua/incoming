@@ -93,12 +93,12 @@ final class Plot {
             double p = wave.peak(r) * (close ? f.share(x + h.x(), y, z + h.z(), false) : b.share(x + h.x(), y, z + h.z(), false));
             if (p < 100) continue;
             double im = wave.impulse(r) * (close ? f.share(x + h.x(), y, z + h.z(), true) : b.share(x + h.x(), y, z + h.z(), true));
-            double cos = Math.max(0, -(dx * d[0] + dy * d[1] + dz * d[2]) / r);
+            double cos = f.onto(x + h.x(), y, z + h.z(), -d[0], -d[1], -d[2]), by = f.seconds(x + h.x(), y, z + h.z());
             fc[m] = i;
             sd[m] = k;
             pk[m] = Math.rint(Break.onFace(p, cos));
             ls[m] = Math.rint(im / p * 1e6) / 1e6;
-            cm[m] = Math.rint(at(arrives, r) * 1e6) / 1e6;
+            cm[m] = Math.rint((by < 0 ? at(arrives, r) : by) * 1e6) / 1e6;
             begins = Math.min(begins, cm[m++]);
         }
         if (q0.kg > 0 && ox >= h.x() && ox < h.x() + h.wide() && oz >= h.z() && oz < h.z() + h.deep() && oy < h.high()) inside.add(q0);

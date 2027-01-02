@@ -1,0 +1,44 @@
+open ground                          0 broken       0 led by ways 4eaafd0a93ee4607
+open ground, 64                      0 broken       0 led by ways c7ba7f4693ee4607
+house 9 x 4 x 9 in the open          0 broken       0 led by ways 8cba5b5009f6fcd8
+tunnel 3 wide under rock             0 broken    2266 led by ways a1aff67a9d74a3d0
+street 7 wide                        0 broken    7544 led by ways 339713bdc19ab044
+grid of tunnels                      0 broken   30692 led by ways 4ab42a76198d13d9
+town of houses 12 high, 1 t          0 broken  104520 led by ways 897e1f896213225c
+go57                                 0 broken      63 led by ways 25fdf9e13748e9fd
+go55                                 0 broken      61 led by ways ca82613ee3df0fd
+57                                   0 broken      14 led by ways aa46d08ccefe94e9
+55                                   0 broken      14 led by ways 111e12744048b49f
+46                                   0 broken      23 led by ways edfa10ca4047a08
+in1                                  0 broken     128 led by ways b7fc562d96b869b9
+street7                              0 broken    7512 led by ways b6b2a27aa3ea8a5e
+street5                              0 broken    9368 led by ways 21445facabdcb4ea
+in3                                  0 broken    1132 led by ways ecd705809d47b3cf
+in5                                  0 broken    3082 led by ways c4cbf88e15f86be5
+turn3                                0 broken     258 led by ways a310c12ca4f897e2
+side3                                0 broken     411 led by ways 6bae5effb568e7f
+cave                                 0 broken     265 led by ways c27b2b7d3961df36
+chance 0                             0 broken   17253 led by ways e331198804fbffef
+chance 1                           201 broken   80627 led by ways 16e491c162b4fa01
+chance 2                          2462 broken   18656 led by ways 9a58feb4b020c87a
+chance 3                             0 broken   41950 led by ways 6076d2b2e986cf62
+chance 4                             0 broken   22302 led by ways 6a52544b38191b24
+chance 5                          2309 broken   75911 led by ways 95203db2da65c977
+chance 6                           782 broken    4699 led by ways 1178da027004357f
+chance 7                             0 broken   41689 led by ways 813497e4d4b0ed
+chance 8                             0 broken   23381 led by ways ad9cf52fa121e70d
+chance 9                           664 broken   48750 led by ways d4a5d5c0f8cc26d1
+chance 10                         2036 broken    9764 led by ways 81bd35b19ec281ad
+chance 11                            0 broken   44387 led by ways 73c5866adbcfd2ad
+chance 12                            0 broken   16586 led by ways 3f7e9577b24f4a20
+chance 13                          170 broken   52677 led by ways f3828d0a8365e2b7
+chance 14                         1823 broken   15587 led by ways 7d605bfb559b2a44
+chance 15                            0 broken   28079 led by ways 2a9eb24bcde8fb41
+chance 16                            0 broken   19069 led by ways 86802c5779ecd401
+chance 17                         1636 broken   63153 led by ways b8e91b41944ce543
+chance 18                          892 broken   15961 led by ways fd6001dedbee6542
+chance 19                            0 broken   54046 led by ways ccf657ccbfe65bf2
+chance 20                            0 broken   20846 led by ways 996e03a195862937
+chance 21                          881 broken   70135 led by ways 96b42e5e4d22eac6
+chance 22                         4126 broken   20945 led by ways 4b2a7763ba9afac7
+chance 23                            0 broken   39082 led by ways 37c630e7cf614fa0

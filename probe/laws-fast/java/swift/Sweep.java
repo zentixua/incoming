@@ -4,6 +4,7 @@ package swift;
 
 import java.util.Arrays;
 
+import front.Ways;
 import ua.zentix.base.api.Shock;
 import ua.zentix.destruction.law.Break;
 import ua.zentix.destruction.law.Cells;
@@ -54,7 +55,7 @@ public final class Sweep {
     }
 
     /** The wave in the open as its cause makes it, by metres: overpressure, Pa, and impulse, Pa·s, of a push that falls off evenly. */
-    public interface Wave {
+    public interface Wave extends Ways.Open {
         double peak(double r);
 
         double impulse(double r);
@@ -104,6 +105,9 @@ public final class Sweep {
     /** Metres to which the weakest thing there gives way. */
     public final int reach;
     private final Field[] levels;
+    /** Whether walls keep the front together ({@link Ways}, the rule itself); -Dways=false: as before, for the comparison. */
+    private static final boolean WALLS = !"false".equals(System.getProperty("ways"));
+    private Ways ways;
     /** Cells worked, blocks the strength law was asked about. */
     public long cells, asked;
 
@@ -175,8 +179,22 @@ public final class Sweep {
             f.run(k == 0 ? 1 : N / 2 + 1, m, k == 0 ? out : null, null);
             if (SAY) System.out.printf("   level %d: %d x %d x %d cells, %d worked, %.0f ms%n", k, 2 * m + 1, top - low + 1, 2 * m + 1, f.worked, (System.nanoTime() - z) / 1e6);
             levels[k] = f;
+            if (k == 0 && WALLS) ways = Ways.of(box(f), m, N, this::larger, out == null ? null : out::gone);
             if (k > 0 && levels[k - 1] != null) levels[k - 1].pack();
         }
+    }
+
+    private Ways.Box box(Field f) { return new Ways.Box(land, wave, ox, oy, oz, f.x0, f.y0, f.z0, f.x1, f.y1, f.z1, f.tops, f.peak, f.late, f.open, Math.min(N, reach)); }
+
+    /** The same front through the blocks to so many of them from the charge; null: no land is in that box. */
+    private Ways.Box larger(int m) {
+        int low = Math.max(-m, land.low() - 1 - oy), top = Math.min(m, land.high() + 1 - oy);
+        if (top < low) return null;
+        Field f = new Field(this, 1, -m, low, -m, m, top, m);
+        f.sky = f.y1 < m;
+        f.roofs();
+        f.run(1, m, (x, y, z, r) -> {}, null);
+        return box(f);
     }
 
     public void sealed() { for (Field f : levels) if (f != null && f.peak != null) f.pack(); }
@@ -198,6 +216,7 @@ public final class Sweep {
     public Sweep with(Land now) {
         Sweep f = new Sweep(now, ox, oy, oz, wave, reach);
         System.arraycopy(levels, 0, f.levels, 0, levels.length);
+        f.ways = ways;
         return f;
     }
 
@@ -252,9 +271,9 @@ public final class Sweep {
         Box(Field f) { this.f = f; }
         public float share(int x, int y, int z, boolean impulse) {
             x -= ox; y -= oy; z -= oz;
-            if (!f.in(x, y, z)) return at(x, y, z, impulse);
+            if (!f.in(x, y, z)) return Sweep.this.share(x + ox, y + oy, z + oz, impulse);
             int i = f.index(x, y, z);
-            return f.open[i] <= 0 ? 0 : root((impulse ? f.late[i] : f.peak[i]) / f.open[i], impulse);
+            return f.open[i] <= 0 ? 0 : greater(x, y, z, impulse, root(f.peak[i] / f.open[i], false), root(f.late[i] / f.open[i], true));
         }
     }
 
@@ -279,7 +298,27 @@ public final class Sweep {
 
     /** The share at a place of the world, for tests and bodies: the cells' own, in large cells their mean. */
     public float share(int x, int y, int z, boolean impulse) {
-        return at(x - ox, y - oy, z - oz, impulse);
+        x -= ox; y -= oy; z -= oz;
+        return ways == null ? at(x, y, z, impulse) : greater(x, y, z, impulse, at(x, y, z, false), at(x, y, z, true));
+    }
+
+    /** The greater of the two fronts, the open one and the one between walls: peak and push of the same one. */
+    private float greater(int x, int y, int z, boolean impulse, float peak, float late) {
+        float p = ways == null ? 0 : ways.share(x, y, z, false);
+        return p <= peak ? impulse ? late : peak : impulse ? Math.max(late, ways.share(x, y, z, true)) : p;
+    }
+
+    /** When the front comes to a place of the world by a way between walls, s; less than nothing where the open front is the stronger: that comes straight. */
+    public double seconds(int x, int y, int z) {
+        x -= ox; y -= oy; z -= oz;
+        return ways == null || ways.share(x, y, z, false) <= at(x, y, z, false) ? -1 : ways.seconds(x, y, z);
+    }
+
+    /** How squarely the front meets what stands beside a place on that side, as a cosine: along its way where it came by one, else straight from the charge. */
+    public double onto(int x, int y, int z, int ax, int ay, int az) {
+        double dx = x - ox, dy = y - oy, dz = z - oz;
+        if (seconds(x, y, z) >= 0) return Math.max(0, ways.onto(x - ox, y - oy, z - oz, ax, ay, az));
+        return Math.max(0, (dx * ax + dy * ay + dz * az) / Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)));
     }
 
     /** A box of cells of one size and the wave in it. Cells are counted from the charge, which is in the middle of one. */
@@ -540,7 +579,7 @@ public final class Sweep {
             // a wave still there when the reflected blow has cleared asks what is behind a wall: once more over the standing blocks, first
             if (out != null && lasts(to)) {
                 peakOnly = true;
-                for (int m = from; m <= to; m++) { shell(m, null, null, false); if (of.faint != null && core == null && faint(m)) break; }
+                for (int m = from; m <= to; m++) { shell(m, null, null, false); if (of.faint != null && core == null && !(WALLS && s == 1) && faint(m)) break; }
                 peakOnly = false;
                 // that answer stays as it is beside the second; what was given from outside is given again
                 behind = peak;
@@ -554,7 +593,7 @@ public final class Sweep {
                     }
                 }, null);
             }
-            for (int m = from; m <= to; m++) { shell(m, out, core, true); if (of.faint != null && s == 1 && core == null && faint(m)) { of.ended = m; break; } }
+            for (int m = from; m <= to; m++) { shell(m, out, core, true); if (of.faint != null && s == 1 && core == null && !WALLS && faint(m)) { of.ended = m; break; } }
         }
 
         /** Whether at the rim the push outlasts the clearing of a face one block wide: below that nothing depends on what is behind. */
