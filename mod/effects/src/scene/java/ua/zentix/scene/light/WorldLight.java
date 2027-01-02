@@ -34,10 +34,18 @@ public final class WorldLight {
         float day = 0; for (int c = 0; c < 3; c++) day += (sky[c] + light[c] * Math.max(sunY, 0)) / 3;
         float[] airs = {(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT), 0};
         float[] far = linear(haze[0], haze[1], haze[2]), round = PackAir.into(level, f.partial(), far, f.fog()[1] > 0, f.eye().y, airs);
-        float[] white = round == null ? null : PackAir.white(level, f.partial(), Daylight.onWhite(light, sky));
+        float[] white = round == null || !level.dimensionType().hasSkyLight() ? null : PackAir.white(level, f.partial(), white(level, f.partial(), sunY, strength));
         if (eye < 1) { day *= eye; for (float[] of : new float[][]{light, sky, far, round}) dim(of, eye); }
         return new Sky(new Vector3f(sunX, sunY, 0).normalize(), light, sky, far, round,
                 airs, near(level, f.eye(), day), white);
+    }
+
+    /** What white matter shows by our light of this hour and weather alone: the light of a flash or of a potion is no light of the pack's sky, and measured against that sky it would be taken away again. */
+    private static double[] white(ClientLevel level, float partial, float sunY, float strength) {
+        float dark = level.getSkyDarken(partial), day = dark * .95f + .05f, gamma = Minecraft.getInstance().options.gamma().get().floatValue(); Vec3 cloud = level.getCloudColor(partial);
+        // the light map's own law (LightTexture.updateLightTexture) for an open sky without lamps
+        float[] map = new float[3]; for (int c = 0; c < 3; c++) { float x = Mth.clamp(day * Mth.lerp(.35f, c == 2 ? 1 : dark, 1) * .96f + .03f, 0, 1), up = 1 - (1 - x) * (1 - x) * (1 - x) * (1 - x); map[c] = Mth.clamp(Mth.lerp(Math.max(0, gamma), x, up) * .96f + .03f, 0, 1); }
+        Vector3f s = open(new Vector3f(map), cloud.x, cloud.y, cloud.z, new Vector3f()); float[] sun = new float[3], sky = new float[3]; Daylight.part(sunY, strength, linear(s.x, s.y, s.z), sun, sky); return Daylight.onWhite(sun, sky);
     }
 
     /**

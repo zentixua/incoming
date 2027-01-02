@@ -16,19 +16,22 @@ final class PackWhite {
     private static final double SHARE = .9, OVER = 1.3;
     /** Seconds in which a reading goes over to a new one; in which an old one is forgotten; by what change of the sine of the sun's height, and of the open sky's light (natural logarithm), it is as well. */
     private static final double SOON = 2, FORGETS = 240, MOVES = .1, TURNS = .25;
-    /** White is never told to be darker than this share of ours. */
-    private static final double LEAST = .1;
+    /** White is never told to be darker than this share of ours: grey dust, which keeps our light ({@code PALE} in march.csh), shows as much, and spray would be darker than it. */
+    private static final double LEAST = .5;
     private static final int FEWEST = 8;
 
     /** By the way, shares of the open sky's light then, and how far each is believed. */
     private final double[] read = new double[3 * WAYS], known = new double[WAYS];
+    /** Of all ways together, what {@link #of} goes by: it goes over to what is read in {@link #SOON}, and stays while no sky is seen. */
+    private final double[] mean = new double[3];
+    private boolean told;
     private double sunX, sunY, sunZ, was;
     // one frame's: brightness and place in `light` of each piece of sky
     private final long[][] order = new long[WAYS][64];
     private final float[][] light = new float[WAYS][3 * 64];
     private final int[] many = new int[WAYS];
 
-    void reset() { Arrays.fill(known, 0); was = 0; }
+    void reset() { Arrays.fill(known, 0); was = 0; told = false; }
 
     /** A frame begins; the sun, and the moon opposite it. */
     void begin(double x, double y, double z) {
@@ -58,6 +61,9 @@ final class PackWhite {
             }
             known[w] += (1 - known[w]) * Math.max(1 - Math.exp(-seconds / SOON), .05);       // little by little: an eye that turns brings new ways in without a step
         }
+        double all = 0; double[] c = new double[3]; for (int w = 0; w < WAYS; w++) { double q = known[w] * known[w]; all += q; for (int k = 0; k < 3; k++) c[k] += q * read[3 * w + k]; }
+        if (!(all > 1e-4) || !Double.isFinite(c[0] + c[1] + c[2])) return;
+        double a = told ? 1 - Math.exp(-seconds / SOON) : 1; told = true; for (int k = 0; k < 3; k++) mean[k] += (c[k] / all - mean[k]) * a;
     }
 
     String describe() {
@@ -73,12 +79,11 @@ final class PackWhite {
      * @param ours what it shows by our light ({@link Daylight#onWhite})
      */
     float @Nullable [] of(double open, double[] ours) {
-        double all = 0; double[] c = new double[3];
-        for (int w = 0; w < WAYS; w++) { double q = known[w] * known[w]; all += q; for (int k = 0; k < 3; k++) c[k] += q * read[3 * w + k]; }
-        if (!(all > 1e-4) || !Double.isFinite(c[0] + c[1] + c[2])) return null;
-        double most = 0; for (int k = 0; k < 3; k++) most = Math.max(most, c[k] *= open / all);
-        float[] out = new float[3]; double lifted = OVER * FarAir.lifted(most);       // what is read is shown already, and ours is yet to be
-        for (int k = 0; k < 3; k++) out[k] = (float) Math.clamp(c[k] * lifted / Math.max(ours[k], 1e-6), LEAST, 1);
+        if (!told) return null;
+        double lifted = OVER * FarAir.lifted(Math.max(mean[0], Math.max(mean[1], mean[2])) * open);       // what is read is shown already, and ours is yet to be
+        double[] shows = new double[3]; for (int k = 0; k < 3; k++) shows[k] = mean[k] * open * lifted;
+        double less = LEAST * FarAir.luma(ours[0], ours[1], ours[2]) / Math.max(FarAir.luma(shows[0], shows[1], shows[2]), 1e-9);
+        float[] out = new float[3]; for (int k = 0; k < 3; k++) out[k] = (float) Math.clamp(shows[k] * Math.max(less, 1) / Math.max(ours[k], 1e-6), 0, 1);
         return out;
     }
 }

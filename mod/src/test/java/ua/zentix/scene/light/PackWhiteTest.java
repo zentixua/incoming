@@ -51,6 +51,21 @@ class PackWhiteTest {
         PackWhite white = new PackWhite(); float[] bright = {.4f, .25f, .15f}, dim = {.2f, .15f, .12f}; look(white, 0, .1, bright, null, 1, 60); float was = white.of(1, EVENING)[0], first = was;
         for (int i = 0; i < 200; i++) { look(white, 180, .1, dim, null, 1, 1); float is = white.of(1, EVENING)[0]; assertTrue(Math.abs(is - was) < .03, i + ": " + was + " to " + is); was = is; }
         assertTrue(was < first && was > .5 * first);
-        look(white, 180, -.5, new float[]{.01f, .01f, .02f}, null, 1, 30); assertTrue(white.of(1, EVENING)[0] < .15);
+        look(white, 180, -.5, new float[]{.01f, .01f, .02f}, null, 1, 30); assertTrue(white.of(1, EVENING)[0] < was);
+    }
+
+    /** The eye looks down at the spray while the sun sets: what was read stays, and the sky seen again goes over without a step. */
+    @Test
+    void anEyeTurnedFromTheSkyKeepsIt() {
+        PackWhite white = new PackWhite(); look(white, 90, .15, new float[]{.4f, .25f, .15f}, null, 1, 60); float was = white.of(1, EVENING)[0]; double open = 1;
+        for (int i = 0; i < 400; i++) { white.begin(1, .15 - i * .0005, 0); white.end(open *= .996, .1); float is = white.of(open, new double[]{EVENING[0] * open, EVENING[1] * open, EVENING[2] * open})[0]; assertEquals(was, is, .03, "at " + i); was = is; }
+        for (int i = 0; i < 60; i++) { look(white, 90, -.05, new float[]{.2f, .1f, .1f}, null, open, 1); float is = white.of(open, new double[]{EVENING[0] * open, EVENING[1] * open, EVENING[2] * open})[0]; assertEquals(was, is, .04, "seen again " + i); was = is; }
+    }
+
+    /** Grey dust keeps our light and shows half of what white does: in no pack's dark is spray darker than it. */
+    @Test
+    void whiteIsNeverDarkerThanGrey() {
+        PackWhite white = new PackWhite(); look(white, 90, .05, new float[]{.02f, .01f, .004f}, null, 1, 30); float[] s = white.of(1, EVENING);
+        assertTrue(FarAir.luma(s[0] * EVENING[0], s[1] * EVENING[1], s[2] * EVENING[2]) > .45 * FarAir.luma(EVENING[0], EVENING[1], EVENING[2]));
     }
 }

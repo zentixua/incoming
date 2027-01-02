@@ -698,7 +698,7 @@ void main() {
 #endif
             float pale = smoothstep(PALE.x, PALE.y, al.g);
 #ifdef VAST
-            pale *= (1. - vast_) * (1. - laid);
+            pale *= (1. - vast_) * (1. - min(max(laid, wave_), 1.));
 #endif
             sc = (sc * 1.7 * SUNC + plain * open) * mix(vec3(1), WHITE, pale) + ms * gl;     // SUNC: the beam by 1.6
 #ifdef VAST
