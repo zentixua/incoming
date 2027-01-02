@@ -1,5 +1,5 @@
 wood: 125 taken, 385 more of 385 fall
 brick, board floors: 125 taken, 385 more of 385 fall
-brick, concrete floors: 125 taken, 146 more of 385 fall
+brick, concrete floors: 125 taken, 385 more of 385 fall
 stone, board floors: 125 taken, 376 more of 385 fall
 tree house of 244, .5 kg on its floor: 173 gone
