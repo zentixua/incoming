@@ -1076,8 +1076,8 @@ final class Stand {
             boolean again;
             do {
                 rounds++;
-                // both, or a floor that rubble broke would not land on the next one
-                again = sag() > 0 | rubble() > 0 | posts() > 0;
+                // all three at one look, the posts before anything has fallen off them; or a floor that rubble broke would not land on the next one
+                again = posts() > 0 | sag() > 0 | rubble() > 0;
             } while (again);
             if (!foot || joints() == 0 && tip(null, 0, (Push) null) == 0) return;
         }
