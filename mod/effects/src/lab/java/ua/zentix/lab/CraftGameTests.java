@@ -114,7 +114,7 @@ public final class CraftGameTests {
         SubLevelAccess[] craft = {null};
         Vec3[] seen = {null};
         List<String> told = new ArrayList<>();
-        int[] had = {0}, first = {0};
+        int[] had = {0}, first = {0}, paced = {0};
         test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(c) && (ahead == 0 || System.nanoTime() - start > 20_000_000_000L), "the place is loading, or the laws are still being compiled")).thenIdle(5).thenExecute(() -> {
             if (parts == 1) ship(level, c);
             else twin(level, c);
@@ -128,11 +128,16 @@ public final class CraftGameTests {
             if (ahead == 0) return;
             SubLevelAccess s = craft[0];
             var box = Craft.plotBox(s);
-            charge(Craft.toWorld(level, new Vec3(box.minX() + in.x, box.minY() + in.y, box.minZ() + in.z)), kg).ahead(level, name, 20 * ahead);
+            charge(Craft.toWorld(level, new Vec3(box.minX() + in.x, box.minY() + in.y, box.minZ() + in.z)), kg).ahead(level, name, ahead);
+            // for so many ticks as a server at its own pace takes for it: here they may follow on each other
+            paced[0] = ahead;
             at0[0] = System.nanoTime();
-        }).thenIdle(1)
-        // the server's ticks may run faster than the clock here
-        .thenWaitUntil(() -> test.assertTrue(System.nanoTime() - at0[0] > 50_000_000L * ahead, "it is not due")).thenExecute(() -> {
+        }).thenIdle(1).thenWaitUntil(() -> {
+            if (paced[0] > 0) {
+                java.util.concurrent.locks.LockSupport.parkNanos(Math.max(0, at0[0] + 50_000_000L * (ahead - --paced[0]) - System.nanoTime()));
+                test.assertTrue(paced[0] == 0, "it is not due");
+            }
+        }).thenExecute(() -> {
             SubLevelAccess s = craft[0];
             var box = Craft.plotBox(s);
             Vec3 at = Craft.toWorld(level, new Vec3(box.minX() + in.x, box.minY() + in.y, box.minZ() + in.z));
