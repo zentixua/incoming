@@ -1,5 +1,5 @@
 #version 430 core
-const int NX = 288, NZ = 264, NB = 36, NBZ = 33, NP = 200, FX = 256, FZ = 28, CAP = 8192; const float HX = 143.5, MEAN = 0.5916435718536377;
+const int NX = 96, NZ = 96, NB = 12, NBZ = 12, NP = 200, FX = 256, FZ = 28, CAP = 8192; const float HX = 47.5, MEAN = 0.5916435718536377;
 layout(std140, binding = 0) uniform U { vec4 U_[23]; };
 layout(std140, binding = 1) uniform Ar { vec4 XO[10], XL[10], KO[6], KL[6]; };
 #define s_vort U_[0].xyz
@@ -53,32 +53,31 @@ layout(std140, binding = 1) uniform Ar { vec4 XO[10], XL[10], KO[6], KL[6]; };
 #define s_roll (U_[15].w)
 #define s_age (U_[16].x)
 #define s_last (U_[16].y)
-#define s_young (U_[16].z)
-#define s_cold (U_[16].w)
-#define s_fresh (U_[17].x)
-#define s_lc (U_[17].y)
-#define s_wet (U_[17].z)
-#define s_edge0 (U_[17].w)
-#define s_flat (U_[18].x)
-#define ed_crisp (U_[18].y)
-#define s_dirty (U_[18].z)
-#define ed_clock (U_[18].w)
-#define ed_zs (U_[19].x)
-#define ft_rf (U_[19].y)
-#define ft_uf (U_[19].z)
-#define ft_H (U_[19].w)
-#define ft_t (U_[20].x)
-#define ft_wind int(U_[20].y)
-#define ft_draw (U_[20].z)
-#define ft_ph0 (U_[20].w)
-#define ft_ph1 (U_[21].x)
-#define ft_dt (U_[21].y)
-#define ft_bare (U_[21].z)
-#define ft_loss (U_[21].w)
-#define z_zs (U_[22].x)
-#define z_rs (U_[22].y)
-#define z_np (U_[22].z)
-#define z_many (U_[22].w)
+#define s_cold (U_[16].z)
+#define s_fresh (U_[16].w)
+#define s_lc (U_[17].x)
+#define s_wet (U_[17].y)
+#define s_edge0 (U_[17].z)
+#define s_flat (U_[17].w)
+#define ed_crisp (U_[18].x)
+#define s_dirty (U_[18].y)
+#define ed_clock (U_[18].z)
+#define ed_zs (U_[18].w)
+#define ft_rf (U_[19].x)
+#define ft_uf (U_[19].y)
+#define ft_H (U_[19].z)
+#define ft_t (U_[19].w)
+#define ft_wind int(U_[20].x)
+#define ft_draw (U_[20].y)
+#define ft_ph0 (U_[20].z)
+#define ft_ph1 (U_[20].w)
+#define ft_dt (U_[21].x)
+#define ft_bare (U_[21].y)
+#define ft_loss (U_[21].z)
+#define z_zs (U_[21].w)
+#define z_rs (U_[22].x)
+#define z_np (U_[22].y)
+#define z_many (U_[22].z)
 
 layout(std430, binding = 0) readonly buffer B0 { vec4 dd[]; };
 layout(std430, binding = 1) buffer B1 { uint old_[]; };
@@ -122,13 +121,11 @@ vec3 outside(vec3 p_a) {
 float girth(float z_a) {
     float q_f;
     float b_f;
-    float c_f;
     float w_f;
     q_f = ((z_a - s_w1[3]) / s_rs);
     b_f = ((1.0 + (s_w1[0] * sin(((q_f / 2.6) + s_w1[1])))) + ((s_w1[0] * sin(((q_f / 1.13) + s_w1[2]))) * sin(((q_f / 4.1) + (2.0 * s_w1[1])))));
-    c_f = ((z_a - s_w2[0]) / (0.9 * s_rs));
     w_f = ((z_a - s_w2[2]) / (0.45 * s_b));
-    return max(0.5, ((b_f + (s_w2[1] * exp(((-c_f) * c_f)))) - (s_w2[3] * exp(((-w_f) * w_f)))));
+    return max(0.5, (b_f - (s_w2[3] * exp(((-w_f) * w_f)))));
 }
 vec3 air(vec3 p_a) {
     float x_f;
@@ -217,7 +214,7 @@ vec3 stir(vec3 c_a) {
     int q_i;
     float l_f;
     float g_f;
-    p_v = vec3(((c_a[0] - 143.5) * s_h), ((c_a[1] - 143.5) * s_h), ((c_a[2] + 0.5) * s_h));
+    p_v = vec3(((c_a[0] - 47.5) * s_h), ((c_a[1] - 47.5) * s_h), ((c_a[2] + 0.5) * s_h));
     R_f = capr(p_v);
     z_f = ((p_v[2] - s_zc) / s_b);
     r2_f = (((p_v[0] * p_v[0]) + (p_v[1] * p_v[1])) / (s_rs * s_rs));
@@ -237,7 +234,7 @@ vec3 stir(vec3 c_a) {
                 continue;
             }
             g_f = (ca_f + ((st_f * pow((ed_big / wide_f), 0.3333)) * (1.0 - smoothstep(wide_f, (1.6 * wide_f), l_f))));
-            g_f *= pow((l_f / ed_big), 0.3333);
+            g_f *= pow((l_f / ed_big), 0.45);
             if (((s_par < 1.0) && ((g_f * s_dt) < (0.05 * s_h)))) {
                 continue;
             }

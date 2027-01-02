@@ -1,5 +1,5 @@
 #version 430 core
-const int NX = 288, NZ = 264, NB = 36, NBZ = 33, NP = 200, FX = 256, FZ = 28, CAP = 8192; const float HX = 143.5, MEAN = 0.5916435718536377;
+const int NX = 96, NZ = 96, NB = 12, NBZ = 12, NP = 200, FX = 256, FZ = 28, CAP = 8192; const float HX = 47.5, MEAN = 0.5916435718536377;
 layout(std140, binding = 0) uniform U { vec4 U_[23]; };
 layout(std140, binding = 1) uniform Ar { vec4 XO[10], XL[10], KO[6], KL[6]; };
 #define s_vort U_[0].xyz
@@ -53,32 +53,31 @@ layout(std140, binding = 1) uniform Ar { vec4 XO[10], XL[10], KO[6], KL[6]; };
 #define s_roll (U_[15].w)
 #define s_age (U_[16].x)
 #define s_last (U_[16].y)
-#define s_young (U_[16].z)
-#define s_cold (U_[16].w)
-#define s_fresh (U_[17].x)
-#define s_lc (U_[17].y)
-#define s_wet (U_[17].z)
-#define s_edge0 (U_[17].w)
-#define s_flat (U_[18].x)
-#define ed_crisp (U_[18].y)
-#define s_dirty (U_[18].z)
-#define ed_clock (U_[18].w)
-#define ed_zs (U_[19].x)
-#define ft_rf (U_[19].y)
-#define ft_uf (U_[19].z)
-#define ft_H (U_[19].w)
-#define ft_t (U_[20].x)
-#define ft_wind int(U_[20].y)
-#define ft_draw (U_[20].z)
-#define ft_ph0 (U_[20].w)
-#define ft_ph1 (U_[21].x)
-#define ft_dt (U_[21].y)
-#define ft_bare (U_[21].z)
-#define ft_loss (U_[21].w)
-#define z_zs (U_[22].x)
-#define z_rs (U_[22].y)
-#define z_np (U_[22].z)
-#define z_many (U_[22].w)
+#define s_cold (U_[16].z)
+#define s_fresh (U_[16].w)
+#define s_lc (U_[17].x)
+#define s_wet (U_[17].y)
+#define s_edge0 (U_[17].z)
+#define s_flat (U_[17].w)
+#define ed_crisp (U_[18].x)
+#define s_dirty (U_[18].y)
+#define ed_clock (U_[18].z)
+#define ed_zs (U_[18].w)
+#define ft_rf (U_[19].x)
+#define ft_uf (U_[19].y)
+#define ft_H (U_[19].z)
+#define ft_t (U_[19].w)
+#define ft_wind int(U_[20].x)
+#define ft_draw (U_[20].y)
+#define ft_ph0 (U_[20].z)
+#define ft_ph1 (U_[20].w)
+#define ft_dt (U_[21].x)
+#define ft_bare (U_[21].y)
+#define ft_loss (U_[21].z)
+#define z_zs (U_[21].w)
+#define z_rs (U_[22].x)
+#define z_np (U_[22].y)
+#define z_many (U_[22].z)
 
 layout(std430, binding = 0) readonly buffer B0 { vec4 dd[]; };
 layout(std430, binding = 1) buffer B1 { uint old_[]; };
@@ -106,5 +105,5 @@ void main() { ivec3 g_ = unbix(int(list_[gl_WorkGroupID.x])) * 8 + ivec3(gl_Loca
     if (me < NP && s_par > 0. && pc[me].w >= .5 * s_h && distance(mid, pc[me].xyz) < 1.35 * pc[me].w + 6.1 * s_h) near[atomicAdd(n_, 1u)] = uint(me);
     barrier(); vec2 o = vec2(0); vec3 p = (vec3(g_) - vec3(HX, HX, -.5)) * s_h;
     for (uint a = 0u; a < n_; a++) { uint q = near[a]; vec3 l = (p - pc[q].xyz) / pc[q].w; float d = length(l); if (d > 1.35) continue; l = qback(pb[q], l); vec3 t = l * .24 + vec3(.137, .291, .533) * (float(q) + 5000.);
-        float w = .6 * tile(t) + .4 * tile(t * 2.3), m = clamp((1.1 + .5 * (w - .5) - d) / 0.6, 0., 1.); o = max(o, vec2(m, m * pd[q].y)); }
+        float w = .6 * tile(t) + .4 * tile(t * 2.3), m = clamp((0.95 + .5 * (w - .5) - d) / 0.4, 0., 1.); o = max(o, vec2(m, m * pd[q].y)); }
     imageStore(O, at_, vec4(o, 0., 0.)); }

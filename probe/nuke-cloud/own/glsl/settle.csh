@@ -1,5 +1,5 @@
 #version 430 core
-const int NX = 288, NZ = 264, NB = 36, NBZ = 33, NP = 200, FX = 256, FZ = 28, CAP = 8192; const float HX = 143.5, MEAN = 0.5916435718536377;
+const int NX = 96, NZ = 96, NB = 12, NBZ = 12, NP = 200, FX = 256, FZ = 28, CAP = 8192; const float HX = 47.5, MEAN = 0.5916435718536377;
 layout(std140, binding = 0) uniform U { vec4 U_[23]; };
 layout(std140, binding = 1) uniform Ar { vec4 XO[10], XL[10], KO[6], KL[6]; };
 #define s_vort U_[0].xyz
@@ -53,32 +53,31 @@ layout(std140, binding = 1) uniform Ar { vec4 XO[10], XL[10], KO[6], KL[6]; };
 #define s_roll (U_[15].w)
 #define s_age (U_[16].x)
 #define s_last (U_[16].y)
-#define s_young (U_[16].z)
-#define s_cold (U_[16].w)
-#define s_fresh (U_[17].x)
-#define s_lc (U_[17].y)
-#define s_wet (U_[17].z)
-#define s_edge0 (U_[17].w)
-#define s_flat (U_[18].x)
-#define ed_crisp (U_[18].y)
-#define s_dirty (U_[18].z)
-#define ed_clock (U_[18].w)
-#define ed_zs (U_[19].x)
-#define ft_rf (U_[19].y)
-#define ft_uf (U_[19].z)
-#define ft_H (U_[19].w)
-#define ft_t (U_[20].x)
-#define ft_wind int(U_[20].y)
-#define ft_draw (U_[20].z)
-#define ft_ph0 (U_[20].w)
-#define ft_ph1 (U_[21].x)
-#define ft_dt (U_[21].y)
-#define ft_bare (U_[21].z)
-#define ft_loss (U_[21].w)
-#define z_zs (U_[22].x)
-#define z_rs (U_[22].y)
-#define z_np (U_[22].z)
-#define z_many (U_[22].w)
+#define s_cold (U_[16].z)
+#define s_fresh (U_[16].w)
+#define s_lc (U_[17].x)
+#define s_wet (U_[17].y)
+#define s_edge0 (U_[17].z)
+#define s_flat (U_[17].w)
+#define ed_crisp (U_[18].x)
+#define s_dirty (U_[18].y)
+#define ed_clock (U_[18].z)
+#define ed_zs (U_[18].w)
+#define ft_rf (U_[19].x)
+#define ft_uf (U_[19].y)
+#define ft_H (U_[19].z)
+#define ft_t (U_[19].w)
+#define ft_wind int(U_[20].x)
+#define ft_draw (U_[20].y)
+#define ft_ph0 (U_[20].z)
+#define ft_ph1 (U_[20].w)
+#define ft_dt (U_[21].x)
+#define ft_bare (U_[21].y)
+#define ft_loss (U_[21].z)
+#define z_zs (U_[21].w)
+#define z_rs (U_[22].x)
+#define z_np (U_[22].y)
+#define z_many (U_[22].z)
 
 layout(std430, binding = 0) readonly buffer B0 { vec4 dd[]; };
 layout(std430, binding = 1) buffer B1 { uint old_[]; };
@@ -137,13 +136,11 @@ vec3 outside(vec3 p_a) {
 float girth(float z_a) {
     float q_f;
     float b_f;
-    float c_f;
     float w_f;
     q_f = ((z_a - s_w1[3]) / s_rs);
     b_f = ((1.0 + (s_w1[0] * sin(((q_f / 2.6) + s_w1[1])))) + ((s_w1[0] * sin(((q_f / 1.13) + s_w1[2]))) * sin(((q_f / 4.1) + (2.0 * s_w1[1])))));
-    c_f = ((z_a - s_w2[0]) / (0.9 * s_rs));
     w_f = ((z_a - s_w2[2]) / (0.45 * s_b));
-    return max(0.5, ((b_f + (s_w2[1] * exp(((-c_f) * c_f)))) - (s_w2[3] * exp(((-w_f) * w_f)))));
+    return max(0.5, (b_f - (s_w2[3] * exp(((-w_f) * w_f)))));
 }
 vec3 air(vec3 p_a) {
     float x_f;
@@ -220,7 +217,7 @@ float capr(vec3 p_a) {
     return sqrt(((((p_a[0] * p_a[0]) + (p_a[1] * p_a[1])) / (s_a * s_a)) + (z_f * z_f)));
 }
 void main() { ivec3 g_ = unbix(int(list_[gl_WorkGroupID.x])) * 8 + ivec3(gl_LocalInvocationID), at_ = lies(gl_WorkGroupID.x + 1u, g_); int i = g_.x, j = g_.y, k = g_.z;
-mine = texelFetch(V, at_, 0).xyz; vec2 pq_ = texelFetch(PQ, at_, 0).xy, cl_ = texelFetch(CL, at_, 0).xy;
+mine = texelFetch(V, at_, 0).xyz; vec2 pq_ = texelFetch(PQ, at_, 0).xy; vec4 cl_ = texelFetch(CL, at_, 0);
     vec3 c_v;
     vec4 f_q;
     vec4 q_q;
@@ -259,10 +256,10 @@ mine = texelFetch(V, at_, 0).xyz; vec2 pq_ = texelFetch(PQ, at_, 0).xy, cl_ = te
     float have_f;
     float out_f;
     float cut_f;
-    float fold_f;
+    float q1_f;
     float big_f;
     float open_f;
-    float q1_f;
+    float due_f;
     float lev_f;
     float g1_f;
     float dry_f;
@@ -291,7 +288,7 @@ mine = texelFetch(V, at_, 0).xyz; vec2 pq_ = texelFetch(PQ, at_, 0).xy, cl_ = te
         ra_f = mix(ra_f, clamp((q_q[1] / max(q_q[0], 0.05)), 0.0, 1.0), smoothstep(0.2, 0.6, f_q[0]));
         q_q = vec4(q0_f, (ra_f * q0_f), ((f_q[2] / max(f_q[0], 0.0001)) * q0_f), (f_q[3] + (smoothstep(0.1, 0.6, f_q[3]) * (q_q[3] - f_q[3]))));
     }
-    p_v = vec3(((c_v[0] - 143.5) * s_h), ((c_v[1] - 143.5) * s_h), ((c_v[2] + 0.5) * s_h));
+    p_v = vec3(((c_v[0] - 47.5) * s_h), ((c_v[1] - 47.5) * s_h), ((c_v[2] + 0.5) * s_h));
     R_f = capr(p_v);
     zn_f = ((p_v[2] - s_zc) / s_b);
     g_f = q_q[0];
@@ -304,7 +301,7 @@ mine = texelFetch(V, at_, 0).xyz; vec2 pq_ = texelFetch(PQ, at_, 0).xy, cl_ = te
         own_f = (ht_f / max(g_f, 0.001));
         g_f += (w_f * (1.0 - g_f));
         ht_f = (mix(own_f, (pq_.y / max(pq_.x, 0.01)), (w_f * 0.0)) * g_f);
-        g0_f = exp((((((((((-s_dt) * ed_lumps) * s_om) * s_par) * (0.1 + (0.9 * s_lob))) * 1.0) * (1.0 - smoothstep(0.0, 0.4, pq_.x))) * smoothstep(0.5, 0.8, R_f)) * (1.0 - low0_f)));
+        g0_f = exp((((((((((-s_dt) * ed_lumps) * s_om) * s_par) * (0.1 + (0.9 * s_lob))) * 2.0) * (1.0 - smoothstep(0.0, 0.4, pq_.x))) * smoothstep(0.5, 0.8, R_f)) * (1.0 - low0_f)));
         g_f *= g0_f;
         ht_f *= g0_f;
         if ((s_par < 1.0)) {
@@ -349,22 +346,26 @@ mine = texelFetch(V, at_, 0).xyz; vec2 pq_ = texelFetch(PQ, at_, 0).xy, cl_ = te
         ht_f *= g0_f;
     }
     du_f *= exp(((((-s_dt) * s_W) / (6.0 * s_rs)) * smoothstep(1.2, 3.0, (sqrt(((p_v[0] * p_v[0]) + (p_v[1] * p_v[1]))) / s_rs))));
-    ht_f *= exp(((((((-s_dt) * s_om) * ed_cool) * smoothstep(0.5, 0.95, R_f)) * (1.0 + (0.6 * zn_f))) * s_roll));
-    ht_f *= exp(((((((-s_dt) * s_om) * 2.0) * s_roll) * s_roll) * smoothstep(1.0, 1.2, R_f)));
+    ht_f *= exp((((((((-s_dt) * s_om) * ed_cool) * smoothstep(0.5, 0.95, R_f)) * (1.0 + (0.6 * zn_f))) * s_roll) * s_par));
+    ht_f *= exp((((((((-s_dt) * s_om) * 2.0) * s_par) * s_roll) * s_roll) * smoothstep(1.0, 1.2, R_f)));
     if ((ht_f > 0.01)) {
         bare_f = ((((((((((9.0 - at3(i, j, (k + ((zn_f > 0.0) ? 8 : (-8))))[0]) - at3(i, (j + ((p_v[1] > 0.0) ? 8 : (-8))), k)[0]) - at3((i + ((p_v[0] > 0.0) ? 8 : (-8))), j, k)[0]) - at3((i - 4), j, k)[0]) - at3((i + 4), j, k)[0]) - at3(i, (j - 4), k)[0]) - at3(i, (j + 4), k)[0]) - at3(i, j, (k - 4))[0]) - at3(i, j, (k + 4))[0]) / 6.0);
-        own_f = mix(cl_.y, (pq_.y / max(pq_.x, 0.01)), s_par);
+        own_f = mix(vec2(cl_.z * 2.5 - .5, cl_.w)[1], (pq_.y / max(pq_.x, 0.01)), s_par);
         lump_f = max((1.0 - s_par), smoothstep(0.1, 0.5, pq_.x));
         bell_f = ((1.0 - smoothstep((-1.1), (-0.9), zn_f)) * (1.0 - smoothstep(0.4, 1.0, s_age)));
-        have_f = (s_last * exp(((-s_age) / (1.4 * exp((2.0 * (own_f - 0.5)))))));
+        have_f = (s_last * exp((-pow((s_age / (1.5 * exp((2.0 * (own_f - 0.5))))), 1.7))));
         out_f = (1.0 - smoothstep(0.2, 0.4, have_f));
-        cut_f = (mix(1.0, 0.45, smoothstep(0.2, 0.8, have_f)) - s_young);
-        fold_f = ((1.0 - smoothstep((cut_f - 0.2), (cut_f + 0.08), cl_.x)) * (1.0 - (0.6 * bell_f)));
+        cut_f = mix(1.05, 0.05, smoothstep(0.35, 1.0, have_f));
+        q1_f = (ht_f / max(g_f, 0.001));
         big_f = (((s_par * (1.0 - smoothstep(0.1, 0.6, pq_.x))) * smoothstep(0.6, 0.8, R_f)) * (1.0 - smoothstep(1.0, 1.1, R_f)));
         open_f = smoothstep(0.0, 0.15, bare_f);
-        q1_f = (ht_f / max(g_f, 0.001));
-        q1_f *= exp((((-s_dt) * s_cold) * ((((0.06 + fold_f) + big_f) * open_f) + (out_f * (0.3 + (0.7 * open_f))))));
-        q1_f += ((1.0 - exp((((((((-s_dt) * s_fresh) * lump_f) * (1.0 - fold_f)) * (1.0 - big_f)) * (1.0 - out_f)) * (1.0 - (0.7 * s_roll))))) * (max(q1_f, ((0.64 + (0.36 * have_f)) * mix(1.0, 0.78, bell_f))) - q1_f));
+        due_f = ((((mix(0.25, 1.0, clamp((((vec2(cl_.z * 2.5 - .5, cl_.w)[0] + (0.15 * bell_f)) - cut_f) / 0.45), 0.0, 1.0)) * (0.8 + ((1.0 - 0.8) * have_f))) * mix(1.0, 0.78, bell_f)) * (1.0 - out_f)) * (1.0 - big_f));
+        if ((due_f < q1_f)) {
+            q1_f += ((1.0 - exp(((((-s_dt) * 1.0) * s_cold) * open_f))) * (due_f - q1_f));
+        } else {
+            q1_f += ((1.0 - exp((((((-s_dt) * 1.0) * s_fresh) * lump_f) * (1.0 - (0.0 * s_roll))))) * (due_f - q1_f));
+        }
+        q1_f *= exp((((-s_dt) * s_cold) * ((0.06 * open_f) + ((out_f + big_f) * (0.3 + (0.7 * open_f))))));
         ht_f = (q1_f * g_f);
     }
     lev_f = float(1000000000.0);
@@ -372,7 +373,7 @@ mine = texelFetch(V, at_, 0).xyz; vec2 pq_ = texelFetch(PQ, at_, 0).xy, cl_ = te
         lev_f = (s_lc + (206.79238573439443 * ((2.18 * (0.5 - tile((p_v / (6.8 * 206.79238573439443))))) + (1.21 * (0.5 - tile((p_v / (2.4 * 206.79238573439443))))))));
     }
     wet_f = (1.0 - ((1.0 - wet_f) * exp(((((-s_dt) / s_wet) * smoothstep(0.0, (1.21 * 206.79238573439443), (p_v[2] - lev_f))) * (1.0 - smoothstep(0.1, 0.35, (ht_f / max(g_f, 0.001))))))));
-    g1_f = (g_f + ((((((s_dt * ((((s_om * 3.0) * s_roll) + s_edge0) + ((0.12 * (1.0 - s_flat)) * s_roll))) * 4.0) * g_f) * (1.0 - g_f)) * ((g_f - 0.4) - (0.04 * s_edge0))) * (1.0 - smoothstep(1.2, 1.5, R_f))));
+    g1_f = (g_f + ((((((s_dt * ((((s_om * 0.0) * s_roll) + s_edge0) + ((0.12 * (1.0 - s_flat)) * s_roll))) * 4.0) * g_f) * (1.0 - g_f)) * ((g_f - 0.4) - (0.04 * s_edge0))) * (1.0 - smoothstep(1.2, 1.5, R_f))));
     g1_f = clamp(g1_f, 0.0, 1.0);
     ht_f *= (g1_f / max(g_f, 0.0001));
     g_f = g1_f;
@@ -401,7 +402,7 @@ mine = texelFetch(V, at_, 0).xyz; vec2 pq_ = texelFetch(PQ, at_, 0).xy, cl_ = te
     imageStore(O, at_, vec4(g_f, min(ht_f, g_f), (wet_f * g_f), du_f));
     if (((g_f + du_f) > 0.0)) {
         for (int m_n2 = 0; m_n2 < 8; m_n2++) {
-            mark((clamp(((i - 5) + (10 * (m_n2 & 1))), 0, (288 - 1)) / 8), (clamp(((j - 5) + (10 * ((m_n2 >> 1) & 1))), 0, (288 - 1)) / 8), (clamp(((k - 5) + (10 * (m_n2 >> 2))), 0, (264 - 1)) / 8));
+            mark((clamp(((i - 5) + (10 * (m_n2 & 1))), 0, (96 - 1)) / 8), (clamp(((j - 5) + (10 * ((m_n2 >> 1) & 1))), 0, (96 - 1)) / 8), (clamp(((k - 5) + (10 * (m_n2 >> 2))), 0, (96 - 1)) / 8));
         }
         mark((g_[0] / 8), (g_[1] / 8), (g_[2] / 8));
     }

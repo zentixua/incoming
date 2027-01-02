@@ -155,3 +155,58 @@ Code: `own/own.py` (storage, passes, drive), `own/glsl.py` (turns the bodies of 
 2. Then the motion between solutions at 12 steps a second, on film.
 3. Then the step in Java beside the engine, the foot handed to the engine's wave, the old cloud out.
 
+
+## 10. The engine's light on the smoke of the own step
+**Verdict: yes, the look survives, and it is cheap; but not in the engine as it is.** Form, furrows, lobes, wisps and stem come through whole. Fire comes through only after two changes of the light: heat kept in every cell, and the picture code's own fire tone. Without them it is flat orange blobs. White cap against brown stem comes through only with colours tuned for the game's brighter light; my tuning is a proof, not the final one. On an RTX 4060 Ti at 1080p and 60 FPS the whole cloud (step, filling, light, drawing) comes to **some 3 to 5 ms a frame on average (added up from separate timings)**, where section 9 reckoned 6 to 7. **Still unknown: motion.** All of this is standing clouds.
+
+Sheet: `engine-own-light.jpg`; the same scale down each column, rows: the game today / own picture code / own smoke in the changed engine / own smoke in the engine as it is. Light: the sun of j.py, so that rows 2 to 4 compare; under the first proof's morning light: `engine/light/tint.jpg` and `mt.jpg`.
+
+### The way in
+The cloud's cells are resampled into the engine's own bricks, at the level nearest its cell: 4 m at 6 s (cell 4.3), 8 m at 22 s (7.7), 16 x 8 m at 60 s (15.6), 64 x 16 m for 1 Mt at 60 s (41.6); dust on the ground in 16 m; parents above. **Why:** the cloud's cells fall on the levels almost by themselves; light, shadow, march, mixing with other smoke and things in front work unchanged. A march that reads the cloud's box would be a second walk, second light and second shadow. This replaces point 2 of "Where the engine would take it in".
+
+Changes needed (trial switch `-Dmatter.own=true`, patch `engine/light/wt2.patch`):
+1. Heat in every cell; it rides in the free half of the looks' colour, no extra read. No price measured.
+2. The fire tone of j.py in place of `burns()`, and no white added at the hottest.
+3. The window of fine levels must stand round the cloud, not the eye (4 m cells reach 2 km from the eye, 8 m 4 km). Done in the lab only; in the game it has to serve eye and cloud both.
+4. Colours converted from j.py's tone curve to the game's, then tuned.
+
+### What survives
+| | Engine as it is | Changed engine | Still lost, and what it takes |
+|---|---|---|---|
+| Fire: bright crests, red flanks, dark folds | lost | there | less red glow between lumps, no halo: the mod's bloom, and the fire's light on soot (one lamp is not enough: all brown or nothing; needs glow spread over light nodes) |
+| Furrows, lobes | there | there | softer: light stands on nodes two cells apart, march at half resolution |
+| Shade in the folds | weaker | weaker | less sky fill inside creases; a number, not a new pass |
+| Edge | crisp at 22 s, softer at 60 s | same | finer bricks at the rim, if wanted |
+| White cap, brown stem | all sandy | reads at 22 and 60 s and at 1 Mt | white and brown stand in patches, a brown one on the crown; brown too strong at 15 kt. The water's share is patchy: for whoever owns the colour |
+| 1 Mt at 60 s | works | works | softest of all: 64 m cells across, since the 32 m level would take 10 700 bricks |
+
+**Through binoculars** (fov 4 to 10, `engine/light/zoom.jpg`) it is blurred and a faint grid shows: there is nothing below 4 to 16 m. The engine's drawn fine detail was off; turning it on for this smoke was not tried.
+
+### Prices (RTX 4060 Ti, driver 595.112, GL timers, 1080p, ms)
+| State | bricks | light a solution | of it the shadow on land | frame at about 1/20 of the view | 1/5 | 1/2 |
+|---|---|---|---|---|---|---|
+| 15 kt, 6 s | 1537 | 5.5-5.9 | 1.1 | 1.08 (march .53) | 1.28 (.63) | 1.83 (1.03) at .55 |
+| 15 kt, 22 s | 1600 | 5.6-5.9 | 1.2 | 1.19 (.58) | 1.40 (.78) | 1.76 (1.03) at .52 |
+| 15 kt, 60 s | 1773 | 6.1 | 1.2 | 1.35 (.68) | 1.41 (.80) | 2.04 (1.24) at .69 |
+| 1 Mt, 60 s | 1880 | 6.2 | 1.2 | 1.63 (1.06) | 1.99 (1.35) | 2.42 (1.68) at .58 |
+
+- "Frame" is all passes of the picture, every frame.
+- **Filling the bricks** on the card: a trial shader takes 1.5-1.7 ms for 1133 to 1276 bricks. The pictures have some 300 to 500 more (neighbours of parents), so reckon 2 to 2.5. Its output was not compared with the bricks of the pictures, which were filled on the processor.
+- **Whole, reckoned from these at 12 solutions a second and 60 FPS:** step .6-.7 + filling .3-.5 + light 1.1-1.25 + frame 1.1-2.4 = **3.1 to 4.9 a frame**.
+- **The peak matters more than the mean:** step, filling and light in one frame are 10 to 12 ms. They have to be spread over the five frames between solutions. Not done.
+
+### The step brought up to done/j.py
+Done: `own2/` (formulas read from `done/j.py` of 23:39; by hand only the new pair of numbers a cell, height and store).
+- Same card, same hour, old against new: 1-4 s 2.74 / 2.89 ms, 4-10 s 3.14 / 3.44, 10-22 s 3.08 / 3.08, 22-30 s 2.84 / 2.87, 30-60 s 2.48 / 2.53. **The new fire costs at most .3 ms a step**, .06 a frame. Worst step 4.7 in both. Memory 278 MB, was 261.
+- 1 Mt: 2.5 to 3.6, worst 4.5.
+- Against Warp (`engine/light/cmp2.jpg`): at 6 s the same (sums within .01 %, correlation 1.0000). From 22 s the lumps of the cap go other ways (.89), as far as Warp from itself when its start is moved by 2 % (.89). The stem stays equal at 60 s; the cap's dust is 12 % less there and its last heat 40 % less, with that heat under .1 % of what it was at 6 s: nothing to see, not followed further.
+
+### Not checked
+Motion between solutions (bricks stood still, speed zero): **the next risk**. Inside Minecraft, AMD, Intel, a weak card, shader packs. The wave's own dust front together with the cloud. That ordinary smoke is the same to the byte with the trial off. Two clouds.
+
+### Next
+1. Film of 10 s: the step running beside the engine, bricks filled on the card, solutions 12 a second, motion between them by the cloud's speed; work spread over frames, worst frame measured.
+2. Colour and shade in the folds tuned by the owner of the look, in the game's light.
+3. Only then Java in the mod.
+
+Files: `engine/wt2` (trial copy), `engine/light/` (`wt2.patch`, `state.py`, `bricks.py`, `final.py` the sheet), `own2/` (step, `brk.py` the filling). Nothing committed. The card is down: about 40 minutes, .1 $.

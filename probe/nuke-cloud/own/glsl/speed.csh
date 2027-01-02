@@ -1,5 +1,5 @@
 #version 430 core
-const int NX = 288, NZ = 264, NB = 36, NBZ = 33, NP = 200, FX = 256, FZ = 28, CAP = 8192; const float HX = 143.5, MEAN = 0.5916435718536377;
+const int NX = 96, NZ = 96, NB = 12, NBZ = 12, NP = 200, FX = 256, FZ = 28, CAP = 8192; const float HX = 47.5, MEAN = 0.5916435718536377;
 layout(std140, binding = 0) uniform U { vec4 U_[23]; };
 layout(std140, binding = 1) uniform Ar { vec4 XO[10], XL[10], KO[6], KL[6]; };
 #define s_vort U_[0].xyz
@@ -53,32 +53,31 @@ layout(std140, binding = 1) uniform Ar { vec4 XO[10], XL[10], KO[6], KL[6]; };
 #define s_roll (U_[15].w)
 #define s_age (U_[16].x)
 #define s_last (U_[16].y)
-#define s_young (U_[16].z)
-#define s_cold (U_[16].w)
-#define s_fresh (U_[17].x)
-#define s_lc (U_[17].y)
-#define s_wet (U_[17].z)
-#define s_edge0 (U_[17].w)
-#define s_flat (U_[18].x)
-#define ed_crisp (U_[18].y)
-#define s_dirty (U_[18].z)
-#define ed_clock (U_[18].w)
-#define ed_zs (U_[19].x)
-#define ft_rf (U_[19].y)
-#define ft_uf (U_[19].z)
-#define ft_H (U_[19].w)
-#define ft_t (U_[20].x)
-#define ft_wind int(U_[20].y)
-#define ft_draw (U_[20].z)
-#define ft_ph0 (U_[20].w)
-#define ft_ph1 (U_[21].x)
-#define ft_dt (U_[21].y)
-#define ft_bare (U_[21].z)
-#define ft_loss (U_[21].w)
-#define z_zs (U_[22].x)
-#define z_rs (U_[22].y)
-#define z_np (U_[22].z)
-#define z_many (U_[22].w)
+#define s_cold (U_[16].z)
+#define s_fresh (U_[16].w)
+#define s_lc (U_[17].x)
+#define s_wet (U_[17].y)
+#define s_edge0 (U_[17].z)
+#define s_flat (U_[17].w)
+#define ed_crisp (U_[18].x)
+#define s_dirty (U_[18].y)
+#define ed_clock (U_[18].z)
+#define ed_zs (U_[18].w)
+#define ft_rf (U_[19].x)
+#define ft_uf (U_[19].y)
+#define ft_H (U_[19].z)
+#define ft_t (U_[19].w)
+#define ft_wind int(U_[20].x)
+#define ft_draw (U_[20].y)
+#define ft_ph0 (U_[20].z)
+#define ft_ph1 (U_[20].w)
+#define ft_dt (U_[21].x)
+#define ft_bare (U_[21].y)
+#define ft_loss (U_[21].z)
+#define z_zs (U_[21].w)
+#define z_rs (U_[22].x)
+#define z_np (U_[22].y)
+#define z_many (U_[22].z)
 
 layout(std430, binding = 0) readonly buffer B0 { vec4 dd[]; };
 layout(std430, binding = 1) buffer B1 { uint old_[]; };
@@ -97,7 +96,7 @@ vec3 at4(int q, vec3 c) { return drift(X10, q, 10, c); }
 vec3 at4k(int q, vec3 c) { return drift(X6, q, 6, c); }
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
 layout(rgba16f, binding = 0) uniform writeonly image3D O;
-layout(rg16, binding = 1) uniform writeonly image3D C; layout(binding = 0) uniform sampler3D M;
+layout(rgba16, binding = 1) uniform writeonly image3D C; layout(binding = 0) uniform sampler3D M;
 
 vec4 rd(ivec3 c) { if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(NX, NX, NZ)))) return vec4(0); uint s = old_[bix(c >> 3)]; return s == 0u ? vec4(0) : texelFetch(M, lies(s, c), 0); }
 vec4 at3(int i, int j, int k) { return rd(clamp(ivec3(i, j, k), ivec3(0), ivec3(NX, NX, NZ) - 1)); }
@@ -126,13 +125,11 @@ vec3 outside(vec3 p_a) {
 float girth(float z_a) {
     float q_f;
     float b_f;
-    float c_f;
     float w_f;
     q_f = ((z_a - s_w1[3]) / s_rs);
     b_f = ((1.0 + (s_w1[0] * sin(((q_f / 2.6) + s_w1[1])))) + ((s_w1[0] * sin(((q_f / 1.13) + s_w1[2]))) * sin(((q_f / 4.1) + (2.0 * s_w1[1])))));
-    c_f = ((z_a - s_w2[0]) / (0.9 * s_rs));
     w_f = ((z_a - s_w2[2]) / (0.45 * s_b));
-    return max(0.5, ((b_f + (s_w2[1] * exp(((-c_f) * c_f)))) - (s_w2[3] * exp(((-w_f) * w_f)))));
+    return max(0.5, (b_f - (s_w2[3] * exp(((-w_f) * w_f)))));
 }
 vec3 air(vec3 p_a) {
     float x_f;
@@ -212,12 +209,12 @@ vec3 main_air(vec3 c_a, vec3 e_a) {
     vec3 p_v;
     vec3 v_v;
     int k_i;
-    p_v = vec3(((c_a[0] - 143.5) * s_h), ((c_a[1] - 143.5) * s_h), ((c_a[2] + 0.5) * s_h));
+    p_v = vec3(((c_a[0] - 47.5) * s_h), ((c_a[1] - 47.5) * s_h), ((c_a[2] + 0.5) * s_h));
     v_v = (air(p_v) + e_a);
     k_i = clamp(int(c_a[2]), 0, (NZ - 1));
     v_v += outside((p_v + vec3(dd[k_i].x, 0.0, 0.0)));
     v_v -= vec3((dd[k_i].z + (v_v[2] * dd[k_i].y)), 0.0, 0.0);
-    return vec3(((v_v[0] / s_h) - ((c_a[0] - 143.5) * s_grow)), ((v_v[1] / s_h) - ((c_a[1] - 143.5) * s_grow)), ((v_v[2] / s_h) - ((c_a[2] + 0.5) * s_grow)));
+    return vec3(((v_v[0] / s_h) - ((c_a[0] - 47.5) * s_grow)), ((v_v[1] / s_h) - ((c_a[1] - 47.5) * s_grow)), ((v_v[2] / s_h) - ((c_a[2] + 0.5) * s_grow)));
 }
 vec3 stir(vec3 c_a) {
     vec3 p_v;
@@ -232,7 +229,7 @@ vec3 stir(vec3 c_a) {
     int q_i;
     float l_f;
     float g_f;
-    p_v = vec3(((c_a[0] - 143.5) * s_h), ((c_a[1] - 143.5) * s_h), ((c_a[2] + 0.5) * s_h));
+    p_v = vec3(((c_a[0] - 47.5) * s_h), ((c_a[1] - 47.5) * s_h), ((c_a[2] + 0.5) * s_h));
     R_f = capr(p_v);
     z_f = ((p_v[2] - s_zc) / s_b);
     r2_f = (((p_v[0] * p_v[0]) + (p_v[1] * p_v[1])) / (s_rs * s_rs));
@@ -252,7 +249,7 @@ vec3 stir(vec3 c_a) {
                 continue;
             }
             g_f = (ca_f + ((st_f * pow((ed_big / wide_f), 0.3333)) * (1.0 - smoothstep(wide_f, (1.6 * wide_f), l_f))));
-            g_f *= pow((l_f / ed_big), 0.3333);
+            g_f *= pow((l_f / ed_big), 0.45);
             if (((s_par < 1.0) && ((g_f * s_dt) < (0.05 * s_h)))) {
                 continue;
             }
@@ -267,11 +264,15 @@ vec3 sampue(vec3 c) { c = clamp(c, vec3(0), vec3(NX / 2, NX / 2, NZ / 2) - 1.001
     for (int m = 0; m < 8; m++) { ivec3 d = ivec3(m & 1, m >> 1 & 1, m >> 2), b = a + d; uint s = new_[bix(b >> 2)]; if (s == 0u) { b = clamp(b, own, own + 3); s = gl_WorkGroupID.x + 1u; } int n = int(s) - 1; vec3 w = mix(y, x, vec3(d)); o += texelFetch(UE_, ivec3(n & 31, n >> 5 & 31, n >> 10) * 4 + (b & 3), 0).xyz * (w.x * w.y * w.z); }
     return o; }
 void main() { ivec3 g_ = unbix(int(list_[gl_WorkGroupID.x])) * 8 + ivec3(gl_LocalInvocationID), at_ = lies(gl_WorkGroupID.x + 1u, g_); int i = g_.x, j = g_.y, k = g_.z;
-float cell_, lab_; vec3 v_;
+float cell_, lab_; vec2 hgt_; vec3 v_;
     vec3 c_v;
     vec3 u_v;
     float cr_f;
     float own_f;
+    float fi_f;
+    float hi_f;
+    float st_f;
+    float ow2_f;
     float gx_f;
     float gy_f;
     float gz_f;
@@ -281,11 +282,16 @@ float cell_, lab_; vec3 v_;
     float b1_f;
     int y_i;
     vec3 x_v;
+    float ww_f;
     float lm_f;
     c_v = vec3(float(i), float(j), float(k));
     u_v = ((s_par >= 1.0) ? stir(c_v) : sampue(((c_v - vec3(0.5, 0.5, 0.5)) * 0.5)));
     cr_f = float(1.0);
     own_f = float(0.0);
+    fi_f = float(0.0);
+    hi_f = float(1.0);
+    st_f = float(0.0);
+    ow2_f = float(0.0);
     if ((sk_amp > 0.0)) {
         gx_f = (at3((i - 3), j, k)[0] - at3((i + 3), j, k)[0]);
         gy_f = (at3(i, (j - 3), k)[0] - at3(i, (j + 3), k)[0]);
@@ -301,18 +307,33 @@ float cell_, lab_; vec3 v_;
                     y_i = ((2 * a1_n3) + t_n4);
                     x_v = (((c_v + at4k(y_i, c_v)) * ((KL[y_i].y * 0.188) / KL[y_i].x)) + KO[y_i].xyz);
                     b1_f += ((KO[y_i].w * KO[y_i].w) * tile(x_v));
+                    if ((a1_n3 == 2)) {
+                        fi_f += ((KO[y_i].w * KO[y_i].w) * ((tile(((x_v * 2.0) + vec3(0.21, 0.63, 0.47))) + (0.7 * tile(((x_v * 4.0) + vec3(0.83, 0.29, 0.11))))) - (1.7 * 0.5916435718536377)));
+                    }
+                    if ((a1_n3 == 0)) {
+                        ow2_f += ((KO[y_i].w * KO[y_i].w) * tile(((x_v * 1.2) + vec3(0.37, 0.11, 0.73))));
+                    }
                     if ((a1_n3 == 0)) {
                         own_f += ((KO[y_i].w * KO[y_i].w) * tile(((x_v * 0.5) + vec3(0.37, 0.11, 0.73))));
                     }
                 }
+                ww_f = max(0.2, ((KO[(2 * a1_n3)].w * KO[(2 * a1_n3)].w) + (KO[((2 * a1_n3) + 1)].w * KO[((2 * a1_n3) + 1)].w)));
+                hi_f = min(hi_f, ((b1_f / ww_f) + (0.07 * float(a1_n3))));
                 lm_f = KL[(2 * a1_n3)].x;
+                if ((a1_n3 == 0)) {
+                    st_f = (ow2_f / ww_f);
+                }
+                if ((a1_n3 == 2)) {
+                    hi_f += ((0.7 * fi_f) / ww_f);
+                }
                 f_f += (sqrt((9.81 * lm_f)) * (b1_f - 0.5916435718536377));
                 cr_f = min(cr_f, (b1_f + (0.07 * float(a1_n3))));
             }
             u_v += ((((n_v / q_f) * smoothstep(0.05, 0.5, q_f)) * sk_amp) * ((f_f > 0.0) ? f_f : (0.0 * f_f)));
         }
     }
+    hgt_ = vec2(hi_f, ((own_f > 0.0) ? clamp((0.5 + (2.5 * (st_f - 0.5916435718536377))), 0.0, 1.0) : 0.5));
     cell_ = cr_f;
     lab_ = ((own_f > 0.0) ? clamp((0.5 + (2.5 * (own_f - 0.5916435718536377))), 0.0, 1.0) : 0.5);
     v_ = (s_dt * main_air(c_v, u_v));
-    imageStore(O, at_, vec4(v_, 0.)); imageStore(C, at_, vec4(cell_, lab_, 0., 0.)); }
+    imageStore(O, at_, vec4(v_, 0.)); imageStore(C, at_, vec4(cell_, lab_, (hgt_.x + .5) * .4, hgt_.y)); }

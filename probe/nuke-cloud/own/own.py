@@ -13,9 +13,9 @@ def build(c):
     BIG = func('main_air', 'vec3', dd)
     STIR = func('stir', 'vec3', oe)
     here = lambda s, w: f"texelFetch({s}, at_, 0).{w}"
-    PATHS = t.fn('paths', dict(dd, **oe, **{'m': ('vec4', ''), 'ue': ('vec3', ''), 'sk.nz': ('float', '')}), 4, stores=dict(cell='cell_ = {v};', lab='lab_ = {v};', o='v_ = {v};'), pre='i:int j:int k:int')[1]
+    PATHS = t.fn('paths', dict(dd, **oe, **{'m': ('vec4', ''), 'ue': ('vec3', ''), 'sk.nz': ('float', '')}), 4, stores=dict(cell='cell_ = {v};', lab='lab_ = {v};', hgt='hgt_ = {v};', o='v_ = {v};'), pre='i:int j:int k:int')[1]
     PATHS = PATHS.replace('sampv(', 'sampue(')
-    SETTLE = t.fn('settle', {'on[b]': ('int', '(g_[{0}] / 8)')} | dict(P=('float', 'pq_.x'), Q=('float', 'pq_.y'), cell=('float', 'cl_.x'), lab=('float', 'cl_.y'), v=('vec3', here('V', 'xyz')), fwd=('vec4', here('F', 'xyzw')), back=('vec4', here('K', 'xyzw')), src=('vec4', 'rd({i})')), 4, stores=dict(dst='imageStore(O, at_, {v});', top='mark({0}, {1}, {2});'), pre='i:int j:int k:int')[1]
+    SETTLE = t.fn('settle', {'on[b]': ('int', '(g_[{0}] / 8)')} | dict(P=('float', 'pq_.x'), Q=('float', 'pq_.y'), cell=('float', 'cl_.x'), lab=('float', 'cl_.y'), hgt=('vec2', 'vec2(cl_.z * 2.5 - .5, cl_.w)'), v=('vec3', here('V', 'xyz')), fwd=('vec4', here('F', 'xyzw')), back=('vec4', here('K', 'xyzw')), src=('vec4', 'rd({i})')), 4, stores=dict(dst='imageStore(O, at_, {v});', top='mark({0}, {1}, {2});'), pre='i:int j:int k:int')[1]
     RIDE = t.fn('ride', dict(oe, x=('vec3', 'pe[{0}].xyz'), rel=('float', 'pa[{0}].w'), rot=('vec4', 'pb[{0}]'), at=('vec3', 'pc[{0}].xyz'), rad=('float', 'pc[{0}].w'), deep=('float', 'pd[{0}].x'), q=('float', 'pd[{0}].y')), 1,
                 stores=dict(x='pa[{0}].xyz = {v};', rot='pb[{0}] = {v};', q='pd[{0}].y = {v};', at='pc[{0}].xyz = {v};', rad='pc[{0}].w = {v};'), pre='i:int many:float')[1]
     FIRST = t.fn('first', {}, 1, stores=dict(dst='imageStore(O, at_, {v});', t='mark({0}, {1}, {2});'), pre='i:int j:int k:int')[1]
@@ -97,8 +97,8 @@ void main() { int n = int(gl_GlobalInvocationID.x); if (n >= NB * NB * NBZ) retu
     S['drift'] = rid('at4', 'XL', 10); S['drift6'] = rid('at4k', 'KL', 6)
     S['parcels'] = HEAD + Q + LAW + STIR + "layout(local_size_x = 64) in; void main() { int i = int(gl_GlobalInvocationID.x); if (i >= NP) return; float many = z_many;\n" + RIDE + "}"
     S['keep'] = HEAD + Q + 'layout(local_size_x = 64) in; void main() { uint i = gl_GlobalInvocationID.x; if (i < uint(NP)) pe[i] = pa[i]; }'      # all see where the others were, whoever comes first
-    S['speed'] = HEAD + BLOCK + OUT + "layout(rg16, binding = 1) uniform writeonly image3D C; layout(binding = 0) uniform sampler3D M;\n" + TAPS('rd', 'old_', 'M') + "vec4 at3(int i, int j, int k) { return rd(clamp(ivec3(i, j, k), ivec3(0), ivec3(NX, NX, NZ) - 1)); }\n" + LAW + BIG + STIR \
-        + UE + "void main() { " + CELL + "float cell_, lab_; vec3 v_;\n" + PATHS + "    imageStore(O, at_, vec4(v_, 0.)); imageStore(C, at_, vec4(cell_, lab_, 0., 0.)); }"
+    S['speed'] = HEAD + BLOCK + OUT + "layout(rgba16, binding = 1) uniform writeonly image3D C; layout(binding = 0) uniform sampler3D M;\n" + TAPS('rd', 'old_', 'M') + "vec4 at3(int i, int j, int k) { return rd(clamp(ivec3(i, j, k), ivec3(0), ivec3(NX, NX, NZ) - 1)); }\n" + LAW + BIG + STIR \
+        + UE + "void main() { " + CELL + "float cell_, lab_; vec2 hgt_; vec3 v_;\n" + PATHS + "    imageStore(O, at_, vec4(v_, 0.)); imageStore(C, at_, vec4(cell_, lab_, (hgt_.x + .5) * .4, hgt_.y)); }"
     S['eddies'] = HEAD + "layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;\n" + OUT + LAW + STIR + """void main() { ivec3 l = ivec3(gl_LocalInvocationID), g = unbix(int(list_[gl_WorkGroupID.x])) * 4 + l; int n = int(gl_WorkGroupID.x);
     imageStore(O, ivec3(n & 31, n >> 5 & 31, n >> 10) * 4 + l, vec4(stir(vec3(2 * g) + .5), 0.)); }"""
     car = lambda sign, tab: HEAD + BLOCK + OUTM + "layout(binding = 0) uniform sampler3D M; layout(binding = 1) uniform sampler3D V;\n" + SAMPV + TAP4(tab, 'M') + "void main() { " + CELL + f"mine = texelFetch(V, at_, 0).xyz; vec3 c = vec3(g_); imageStore(O, at_, tap4(c - {sign} * sampv(c - .5 * {sign} * mine))); }}"
@@ -111,12 +111,18 @@ void main() { int n = int(gl_GlobalInvocationID.x); if (n >= NB * NB * NBZ) retu
         float w = .6 * tile(t) + .4 * tile(t * 2.3), m = clamp(({j.TIGHT} + .5 * (w - .5) - d) / {j.SOFT}, 0., 1.); o = max(o, vec2(m, m * pd[q].y)); }}
     imageStore(O, at_, vec4(o, 0., 0.)); }}"""
     S['settle'] = HEAD + BLOCK + OUTM + MARK + "layout(binding = 0) uniform sampler3D M; layout(binding = 1) uniform sampler3D V; layout(binding = 2) uniform sampler3D F; layout(binding = 3) uniform sampler3D K; layout(binding = 4) uniform sampler3D PQ; layout(binding = 5) uniform sampler3D CL;\n" + TAPS('rd', 'old_', 'M') \
-        + "vec4 at3(int i, int j, int k) { return rd(clamp(ivec3(i, j, k), ivec3(0), ivec3(NX, NX, NZ) - 1)); }\n" + SAMPV + LAW + "void main() { " + CELL + "mine = texelFetch(V, at_, 0).xyz; vec2 pq_ = texelFetch(PQ, at_, 0).xy, cl_ = texelFetch(CL, at_, 0).xy;\n" + SETTLE.replace('mark((ivec3', 'mark((ivec3') + "}"
+        + "vec4 at3(int i, int j, int k) { return rd(clamp(ivec3(i, j, k), ivec3(0), ivec3(NX, NX, NZ) - 1)); }\n" + SAMPV + LAW + "void main() { " + CELL + "mine = texelFetch(V, at_, 0).xyz; vec2 pq_ = texelFetch(PQ, at_, 0).xy; vec4 cl_ = texelFetch(CL, at_, 0);\n" + SETTLE.replace('mark((ivec3', 'mark((ivec3') + "}"
     FB = "layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;\n"; FC = "ivec3 at_ = ivec3(gl_GlobalInvocationID); int i = at_.x, j = at_.y, k = at_.z;\n"; FS = f"layout(binding = 1) uniform sampler3D V; vec3 sampv(vec3 c) {{ vec3 n = vec3(FX, FX, FZ); return textureLod(V, (clamp(c, vec3(0), n - 1.001) + .5) / n, 0.).xyz; }}\n"
     S['g speed'] = HEAD + FB + OUT + LAW + RIM + "void main() { " + FC + FPATH + "}"
     fc = lambda sign: HEAD + FB + FS + "layout(r16, binding = 0) uniform writeonly image3D O; layout(binding = 0) uniform sampler3D A;\nvoid main() { " + FC + f"vec3 n = vec3(FX, FX, FZ), c = vec3(at_), a = c - {sign} * sampv(c - .5 * {sign} * texelFetch(V, at_, 0).xyz); a.z = clamp(a.z, 0., {j.FZ1}); ivec3 b = ivec3(floor(a)); imageStore(O, at_, any(lessThan(b, ivec3(0))) || any(greaterThanEqual(b + 1, ivec3(n))) ? vec4(0) : textureLod(A, (a + .5) / n, 0.)); }}"
     S['g there'] = fc('1.'); S['g back'] = fc('-1.')
     S['g settle'] = HEAD + FB + "layout(r16, binding = 0) uniform writeonly image3D O; layout(binding = 0) uniform sampler3D A; layout(binding = 1) uniform sampler3D V; layout(binding = 2) uniform sampler3D F; layout(binding = 3) uniform sampler3D K;\n" + RIM + "void main() { " + FC + FSET + "}"
+    S['bricks'] = HEAD + "layout(local_size_x = 6, local_size_y = 6, local_size_z = 6) in; layout(rgba16f, binding = 0) uniform writeonly image3D O; layout(rgba16f, binding = 1) uniform writeonly image3D O2; layout(binding = 0) uniform sampler3D M; layout(binding = 1) uniform sampler3D G;\n" + TAP4('old_', 'M') + """layout(std430, binding = 7) readonly buffer B7 { vec4 bk[]; };     // low corner from the burst, m; cell across; then up, taps a side
+void main() { int n = int(gl_WorkGroupID.x), g = n % 27; n /= 27; ivec3 c = ivec3(gl_LocalInvocationID) + 6 * ivec3(g % 3, g / 3 % 3, g / 9); vec4 a = bk[2 * n], b = bk[2 * n + 1]; int t = int(b.y); vec4 m = vec4(0); float f = 0.;
+    for (int k = 0; k < t * t * t; k++) { vec3 x = a.xyz + (vec3(c) - 1. + (vec3(k % t, k / t % t, k / t / t) + .5) / float(t)) * vec3(a.w, b.x, a.w).xzy.xzy; vec3 p = x.xzy; p.z = max(p.z, 0.); float z = p.z / s_h - .5; int z0 = clamp(int(z), 0, NZ - 2); float lean = mix(dd[z0].x, dd[z0 + 1].x, clamp(z - float(z0), 0., 1.));
+        m += tap4(vec3((p.x - lean) / s_h + HX, p.y / s_h + HX, z)); if (p.z < float(FZ) * 12.) f += textureLod(G, (vec3(p.x / 12. + float(FX) * .5, p.y / 12. + float(FX) * .5, p.z / 12.)) / vec3(FX, FX, FZ), 0.).x; }
+    float w = 1. / float(t * t * t); m *= w; f *= w; float wt = clamp(m.z / max(m.x, .02), 0., 1.), og = .1 * m.x, od = .19 * m.w * (1. - .7 * m.x), e = og + od + .05 * f; vec2 rb = og * mix(vec2(.2, .135), vec2(.88), wt) + od * vec2(.3, .2) + .05 * f * vec2(.35, .22);
+    ivec3 to = ivec3(n % 16, n / 16 % 16, n / 256) * 18 + c; imageStore(O, to, vec4(0., e, 0., (288. + 2000. * m.y / max(m.x, .02)) / 5000.)); imageStore(O2, to, vec4(0., 0., rb)); }"""
     return S, lay, nu
 
 class Own(j.Cloud):
@@ -132,7 +138,7 @@ class Own(j.Cloud):
         def buf(a): a = np.asarray(a); c.mem += a.nbytes; return g.buffer(a.tobytes())
         no = c.noise.numpy(); ti = c.tile.numpy(); ti = np.concatenate([ti, 0 * ti[..., :1]], -1)
         c.tn = tex((96,) * 3, 1, 'f2', no.transpose(2, 1, 0).astype('f2').tobytes(), True); c.tt = tex((64,) * 3, 4, 'f2', ti.transpose(2, 1, 0, 3).astype('f2').tobytes(), True)
-        at = (256, 256, 8 * math.ceil(CAP / 1024)); c.M = [tex(at, 4, 'nu2', near=True) for _ in range(2)]; c.A = {n: tex(at, 4, 'f2' if n == 'V' else 'nu2', near=True) for n in 'VFK'}; c.A.update({n: tex(at, 2, 'nu2', near=True) for n in ('PQ', 'CL')})
+        at = (256, 256, 8 * math.ceil(CAP / 1024)); c.M = [tex(at, 4, 'nu2', near=True) for _ in range(2)]; c.A = {n: tex(at, 4, 'f2' if n == 'V' else 'nu2', near=True) for n in 'VFK'}; c.A['PQ'] = tex(at, 2, 'nu2', near=True); c.A['CL'] = tex(at, 4, 'nu2', near=True)
         c.UE = tex(tuple(v // 2 for v in at), 4, 'f2', near=True)
         z = lambda n: np.zeros((NB * NB * NBZ * n, 4), 'f4').tobytes(); c.X10 = [tex((NB, NB, NBZ * 10), 4, 'f4', z(10)) for _ in range(2)]; c.X6 = [tex((NB, NB, NBZ * 6), 4, 'f4', z(6)) for _ in range(2)]
         nf = np.zeros(FX * FX * FZ * 4, 'f2').tobytes(); c.G = [tex((FX, FX, FZ), 1, 'nu2', nf[:len(nf) // 4]) for _ in range(4)]; c.Gv = tex((FX, FX, FZ), 4, 'f2', nf)

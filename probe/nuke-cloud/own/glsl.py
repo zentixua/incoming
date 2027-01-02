@@ -1,7 +1,7 @@
 """The bodies of j.py's Warp kernels as GLSL 4.3: the formulas are read from j.py itself, so the two cannot drift apart. What is stored where is written by hand (own.py)."""
 import ast, re, inspect
 FN = dict(length='float', dot='float', sqrt='same', exp='same', pow='same', abs='same', floor='same', sin='same', cos='same', atan='same', min='first', max='first', clamp='first', lerp='first', smoothstep='last', normalize='same', log='same',
-          vec3='vec3', vec4='vec4', quat_from_axis_angle='vec4', mul='vec4', float='float', int='int')
+          vec2='vec2', vec3='vec3', vec4='vec4', quat_from_axis_angle='vec4', mul='vec4', float='float', int='int')
 NAME = dict(lerp='mix', quat_from_axis_angle='qaxis', mul='qmul')
 OWN = dict(tile='float', tilev='vec3', at4='vec3', air='vec3', outside='vec3', girth='float', capr='float', stir='vec3', main_air='vec3', at3='vec4', rim='float')
 class T:
