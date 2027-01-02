@@ -1,0 +1,3 @@
+package ua.zentix.destruction.law;
+final class Un { static void t(String n,Fz f) throws Exception { Thread t=new Thread(()->f.st()); t.setDaemon(true); t.start(); t.join(5000); System.out.println(n+(t.isAlive()?": never ends (5 s)":": ends")); }
+ public static void main(String[] a) throws Exception { t("one listed UNKNOWN on the ground",new Fz().box(0,0,0,0,0,0,Stuff.UNKNOWN)); t("house with one UNKNOWN in its wall",new Fz().walls(0,0,0,5,5,3,Fz.K).set(0,1,2,Stuff.UNKNOWN)); t("FIRM",new Fz().box(0,0,0,0,0,0,Stuffs.FIRM)); t("leaves of 1/40",new Fz().box(0,0,0,0,0,0,Stuff.of(ua.zentix.base.api.Material.LEAVES,1/40.))); t("plant 1/16",new Fz().box(0,0,0,0,0,0,Stuff.of(ua.zentix.base.api.Material.PLANT,1/16.))); } }

@@ -1,17 +1,20 @@
 # Wind, shakes and small houses by the same law as bursts
 
+**Unfinished, handed over** (#1712, its description has what comes next).
+
 **Пять строк для Артёма**
 
 1. Ветер теперь берёт дом по частям, как в жизни: у деревянного дома сначала улетают доски с края крыши, потом вся крыша, и только потом валятся стены.
 2. Если ветер дует час или налетает сто раз, дом от этого понемногу не рассыпается: что выдержало один порыв, то и стоит.
 3. Землетрясение теперь различает короткую дрожь и долгую качку, и кирпичный дом с бетонными полами падает примерно как настоящий, а не стоит до последнего.
-4. Взрыв в маленькой хижине больше не оставляет «клетку» из углов: дощатая разлетается целиком от одного динамита, каменной нужно больше.
+4. Взрыв в маленькой хижине больше не оставляет «клетку» из углов, но это правило ещё сырое: из-за него большой кирпичный дом рушится целиком раньше, чем надо, и его надо переделать.
 5. Плохо пока вот что: с тяжёлых каменных домов крышу срывает слишком поздно, высокие башни падают от слишком слабой тряски, а низкий заборчик, приставленный к деревянному дому, делает его крепче, чем должен.
 
 Everything here is a building of blocks in the game; nothing of it ran in the game. Code: `probe/laws-wind` (`./run.sh build`, `./all.sh`). It works on copies of the law's `Stand` and the mod's `Break`; `mod/` is untouched. Each change is marked `on(n)` in the code and can be left out with `OFF=n`. Marks: **P** measured here, **S** read in a source's summary or table, **R** reasoned, **G** guessed.
 
 ## What speaks against it, first
 
+0. **Rule 9 breaks trial T2** (see "Against the mark"). The other seven can be judged without it.
 1. **The roof of a heavy house holds too long** (**P**). Board roofs on brick and stone first go at 62 to 90 m/s where 45 to 60 is usual (**R**, EF scale for wooden houses). Panes that flying things break, and the sharp suction at a roof's corners (-1.8 and more in EN 1991-1-4), are not there.
 2. **A tower 38 high and a chimney 28 high fall at 0.14 and 0.13 g** (0.2 before). Tall things swing slowly and are not pushed harder by it; ours are (`SWAY` is one number for all). Cure, not done: let it fall with height as the codes do; by a hand sum the tower would stand to some 0.2 g.
 3. **A garden wall one block high that touches a wooden house makes it stronger,** 69 to 90 m/s (the examiner's case): what hangs together has one foot, and the wall lends it its lever. That is the foot's law and is older than this work; I have no cure.
@@ -22,7 +25,18 @@ Everything here is a building of blocks in the game; nothing of it ran in the ga
 
 One number for each, and what each moves. *Alone*: the law of `b94c516` with this rule only. *Without*: all rules but this one. Base: 37 of 49, 10 of 15, 28 of 28; all together 43, 11, 28.
 
-@TABLE@
+| Rule | Alone | Without it |
+|---|---|---|
+| 1 wind by faces | 37, 9: brings 23a in, drops 19a and 23b' | 40, 11: 19b, 19c, 21b', 23a go out (19b' comes in) |
+| 2 mortar needs two holds | 37, 10: nothing | 43, 9: 6' and 21b' go out |
+| 3 boards lie on their edges | 39, 10: 7b and 17c come in | 41, 11: 7b, 17c, 6' go out (19b' in) |
+| 4 a plate goes on over a step | 37, 10: nothing | 42, 12: 19a goes out (19b' in) |
+| 5 a wall is tied to its ground | 37, 10: 21a in, 19c out | 41, 11: 19b and 21a go out |
+| 7 a shake has beat and length | 38, 10: 23c in | 42, 11: 23c goes out |
+| 8 mortar is shorn by its load | 37, 10: nothing | 43, 11: nothing; limits of shakes move (brick with concrete floors) |
+| 9 holders bear what the plate bore | 37, 10: nothing | 43, 10: 6' goes out; the huts keep their corners |
+
+The twenty are 28 of 28 in every one of these runs (`results/each.txt`). As found, 113 plans and 600 drawn buildings lose nothing untouched or in 20 m/s.
 
 The rules in words:
 - **1. Wind by faces** (`Airs`, `Stand.wind`). Every cell of air beside a building has one pressure, as a share of half the density times speed squared: before a wall +0.8; close behind anything -0.5; along a face -0.7, in its first two blocks -1.2 (**S**, EN 1991-1-4 tables 7.1 and 7.2). In a room as much comes in as goes out by its openings; a shut one breathes by its seams. Then the three questions of a burst: does a plate bend, does the lift find enough weight and ties, does a foot tip or fold, the air's own weight on roofs counted in. **The gust rises:** the weakest gives first, is gone, and the air is worked anew. A tie bears 4 kN a metre in boards (two toe nails bear 1.52 kN a rafter, [tests on old houses](https://ascelibrary.com/doi/10.1061/41016%28314%29132), **S**; the number itself **G**).
@@ -40,7 +54,23 @@ Number 6 is missing: I tried to trust the "usual wind of 20 m/s" without its mar
 
 ## Against the mark
 
-@MARKTABLE@
+| | Result | |
+|---|---|---|
+| W1 | 19b and 21b' in, 21a too; **19b' out** (walls at 53 m/s, asked at 54.5) | **missed** |
+| W2 | roofs of boards mostly before walls, not on every side; the first boards of the cottage go at 27 and 29 m/s (line 35), the barn at 37; half of a wooden house at 43 to 80 m/s by house and side | **missed in part** |
+| W3 | 0 in all: a hundred gusts more (the mark says a thousand), three times looked at anew, raised by 1 m/s | met, but for the count |
+| W4 | 3 s and for ever the same in all 36 rows; shorter takes less; one step back of 16 blocks (brick hall, 80 m/s, 0.1 and 0.2 s) | met but for that one |
+| W5 | never less than its strongest gust from its own side; nothing under 20 m/s | met |
+| W6 | 0 in 1008 runs, and 0 in 254 drawn buildings | met |
+| W7 | 0 | met |
+| S1 | all five stay; brick with concrete floors at 0.50 to 0.62 g; wood stands 0.84 | met |
+| S2 | 200 long shakes a hundredth under the limit take 0; longer takes no less but for a few blocks of the 6 x 5 stone house (149, then 118) | met but for that one |
+| H1 | the hut of boards 71 of 71 from 0.5 kg; brick and stone ones need 2 to 8 kg | met for the judge's hut (**R**: its 43 of 71 fits the one of boards) |
+| H2 | 7b and 17c in, **17d 50 % for 60** | **missed** |
+| A1 | 43 of 49, **11 of 15** for 12, 28 of 28; 100 of 110 for 99 (run before the last repairs) | **missed by one** |
+| P1, P2 | 1.3 s a side, 0.001 ms a tick; 0.8 s | met |
+
+**Trial T2 is not passed with these rules** (not in my mark, but the law must hold it). Blasts at 16 places, 20 charges: half the step moves the limit by 3.2 % (3 allowed), a quarter by 2.8 % (2 allowed); two rows go back by a tenth. With 10 charges at the same places: the law before 0.9 and 0.9; without rule 9 **0.3 and 1.0**; without rule 3 5.8 and 1.8; without rule 2 1.7 and 2.1. So **rule 9 is the cause** and must not be taken in as it is. It also makes the brick house with concrete floors go whole at 8 kg (504 of 510) where 102 went: its corners go, and then the one foot tips it all. Mined walls and shakes 0.0 %, turned and moved 0 of 496.
 
 ## Every miss that is left
 

@@ -1,0 +1,2 @@
+package ua.zentix.destruction.law;
+final class One { public static void main(String[] a){ Town t=Twenty.village(Stuffs.BRICK,Stuffs.CONCRETE); StringBuilder s=new StringBuilder(System.getProperty("off","-")+":"); for(double kg:new double[]{4,8,12}) { Stand q=Blown.stand(t,Winds.at(t)); Blown j=new Blown(t,q,new int[]{9,0,6},kg,1); int b=0; for(boolean x:j.broken) if(x)b++; q.blow(j.broken,j.px,j.pz); s.append("  "+kg+" kg push "+b+" all "+q.lost()+" by foot "+q.byFoot); } System.out.println(s); } }
