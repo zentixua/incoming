@@ -21,6 +21,9 @@ Read only by the separate mod Almighty, an AI game master for servers, where a s
   [via …] | load N | fire | clear | owner <player>|none]»; the mission target is x z or x y z, as in salvo. A redstone
   signal at the block does the same as fire. A launcher on a Create Aeronautics craft is named by the position where
   the craft carries it now (it also fires from the craft).
+- `incoming give Steve` gives a player a strike designator, the remote strikes are ordered with (with launch.designator_for_everyone false
+  only operators can use it), and returns the number of players. `incoming menu` opens the map and is a player's own command: it fails for you. `incoming help`
+  lists the commands.
 - Strikes load their own areas: there is no need to load the place in advance.
 - Routes at the default GAME scale: drone (shahed) flies 45 blocks above the launch site and the target, shahed_238 135 (three times faster, wide turns), loiter (lancet) circles 45 blocks above
   the target, missile flies 12 blocks above the terrain, kh_101 16; all five follow via. kh_101 needs no launcher and always comes from
