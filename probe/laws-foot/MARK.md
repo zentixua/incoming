@@ -35,3 +35,18 @@ No number may be fitted to one house; each new one has its source or `est.` and 
 | F10 | met | `Time`: 196 and 195 ms for 194 and 184 |
 
 Tried and left: the weight of floors that are gone still counted (brick goes whole from 9 kg, frames too); a floor that breaks handing on by the square of its reach (4a falls, and the row still goes back at 11 kg); a floor's row held in its own plane (moves nothing).
+
+# The same on the newest head (20beebabb), draw 9a1426760
+
+The planks rule (9a1426760) had been taken out there until the foot is mended.
+
+| | head, planks out | with the law | head, planks in | with the law |
+|---|---|---|---|---|
+| Published houses | 6 | 6; wood at 3 psi 16 and 100 % | 8 | 8; 31 and 33 |
+| Real cases | 44, 12 by `laws-lead-2` | 43, 12 | 45 by `laws-lead-2` | 44, 12 |
+| T2: half the step, a quarter, worst building, roughness | not run | 1.0, 2.0, 2.3, 1.0: met | 6.7 worst by `laws-lead-2`: missed | 3.9, 2.6, 11.5, 3.3: **missed** |
+| T2: rows back by a tenth (2 may), by a quarter (none) | 1, 0 | **3**, 0: **missed** | 2, 1: missed | **3, 1: missed** |
+
+**The jump with planks is not cured.** A wooden house loses 303 blocks or all 510 by whether a strip of roof one block wide still joins two thin walls that lean at each other. Alone each leans 14 and 20 times over what it can. Joined, the strip carries at most 0.57 of what it bears if its ends are held in: then the two do hold each other, and the foot is right.
+
+**Tried, `parts.patch`, not taken:** the foot takes for one piece only what its links can hold together. Cut at every place, each side is asked on its own posts, and the cut bears what it lacks; planks turn at their nails, so a strip of them bears nothing. No new number. The two rows no longer go back. But the house goes whole from some 3 kg on (4.6 before), wood at 3 psi 31 and 81 %, real cases 43 and 13 (a tree house loses its trunk), and `Stand` takes 261 ms for 215. T2 was not sat with it.
