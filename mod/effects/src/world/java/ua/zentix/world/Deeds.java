@@ -29,7 +29,7 @@ final class Deeds implements AutoCloseable {
     /** @param spoken as the mod has it, and {@code said} what it was given with */
     private record Of(Cause cause, ua.zentix.laws.v1.Cause spoken, byte[] said) {
         boolean waits(long tick) {
-            return Voice.waits(said, tick);
+            return said.length > 0 && Voice.waits(said, tick);
         }
     }
 
@@ -52,10 +52,22 @@ final class Deeds implements AutoCloseable {
         for (CompoundTag tag : found)
             Cause.CODEC.parse(NbtOps.INSTANCE, tag.get("cause")).resultOrPartial().ifPresent(c -> {
                 byte[] said = tag.getByteArray("said");
-                ua.zentix.laws.v1.Cause by = Voice.cause(said);
-                // a later version may have said it in a way this one cannot read
-                of.put(tag.getLong("deed"), new Of(c, by != null ? by : spoken(c), said));
+                ua.zentix.laws.v1.Cause by = words(said);
+                // another version may have said it in a way this one cannot read, or not at all: whose it is stands beside it, and its words alone are gone
+                of.put(tag.getLong("deed"), new Of(c, by != null ? by : spoken(c), by != null ? said : NONE));
             });
+    }
+
+    private static final byte[] NONE = {};
+
+    private static ua.zentix.laws.v1.@Nullable Cause words(byte[] said) {
+        if (said.length == 0) return null;
+        try {
+            return Voice.cause(said);
+        } catch (java.io.UncheckedIOException e) {
+            Base.LOG.warn("What a deed was given with cannot be read: {}", e.toString());
+            return null;
+        }
     }
 
     /** @return false: that number is another's */
@@ -104,7 +116,7 @@ final class Deeds implements AutoCloseable {
     /** All that was said of deeds that may still go on. */
     synchronized List<byte[]> said() {
         List<byte[]> l = new ArrayList<>();
-        for (Of o : of.values()) l.add(o.said);
+        for (Of o : of.values()) if (o.said.length > 0) l.add(o.said);
         return l;
     }
 
