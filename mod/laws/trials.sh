@@ -38,6 +38,11 @@ drop Attack order drop 0 $(many 60 10) 3
 creep Attack order creep 0 $(many 40 8) 3
 slam Attack order slam 0 $(many 20 6) 3
 slow Attack order slow 0 $(many 20 6) 3
+dunes Attack order dunes 0 $(many 20 6) 4
+dunes-threads Attack threads dunes 0 $(many 10 3) 4
+dunes-outside Outside 0 $(many 20 6) $(many 20 5) same dunes
+dunes-moved Attack moved dunes 0 $(many 10 3) 4
+dunes-kill Attack kill2 dunes 0 $(many 10 3) $(many 20 4)
 quiet Attack order quiet 0 $(many 20 6) 3
 violent Attack order violent 0 $(many 20 5) 2
 shaken Attack order shaken 0 $(many 12 4) 3

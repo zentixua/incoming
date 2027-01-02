@@ -94,13 +94,13 @@ public final class BlastGameTests {
         for (BlockPos p : BlockPos.betweenClosed(grass.offset(-18, -2, -18), grass.offset(18, 0, 18))) level.setBlock(p, ground.defaultBlockState(), 2);
         List<BlockPos> soilBlocks = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(grass.offset(-18, -4, -18), grass.offset(18, 0, 18))) soilBlocks.add(p.immutable());
-        double tnt = WeaponType.MISSILE.spec().charge(), rc = Blast.CRATER * CraterModel.chargeRadius(tnt, soil);
+        double tnt = WeaponType.MISSILE.spec().charge(), rc = Blast.CRATER * soil.crater(tnt).radius();
         List<Vec3> hits = new ArrayList<>();
         for (int i = -1; i <= 1; i++) {
             for (int k = -1; k <= 1; k++) hits.add(Vec3.atBottomCenterOf(grass.offset(12 * i, 1, 12 * k)));
         }
         for (Vec3 at : hits) Warheads.detonate(level, WeaponType.MISSILE, at, null, null);
-        double law = hits.size() * Math.pow(Blast.CRATER, 3) * CraterModel.chargeVolume(tnt, soil);
+        double law = hits.size() * Math.pow(Blast.CRATER, 3) * soil.crater(tnt).volume();
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "hit queue is not empty");
             int dug = 0;

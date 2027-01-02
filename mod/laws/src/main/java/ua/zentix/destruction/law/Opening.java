@@ -12,9 +12,7 @@ import ua.zentix.destruction.law.Stuff.Form;
  * A charge on a face or below it: the hole through to a free rear face ({@link Cut}), else the crater. One law for ground, wall, roof
  * and floor: what decides is how much of which material lies between the charge and open space.
  * <p>
- * Crater: diameter 0.65·∛W m, depth a quarter of it, a paraboloid (Ambrosini, Luccioni, Danesi 2003, charges on soil), wider for a
- * buried charge, R₀·(1+2λ)·(1-λ²) with λ = depth/∛W, nothing thrown out beyond λ = 1 (est. after burst-depth curves), other
- * materials by {@link Cut#crater}. Layers of a mixed mass add as shares of what the charge can cut or dig of each (est.).
+ * The crater is {@link Crater}, other materials by {@link Cut#crater}. Layers of a mixed mass add as shares of what the charge can cut or dig of each (est.).
  */
 public final class Opening {
     /** Cast TNT, kg/m³: how far the charge's own body reaches. */
@@ -48,13 +46,6 @@ public final class Opening {
         return Math.cbrt(3 * Math.max(0, kg) / (4 * Math.PI * TNT));
     }
 
-    /** Crater radius in dry soil, m, for a charge {@code deep} m under the surface. */
-    public static double crater(double kg, double deep) {
-        double w = Math.cbrt(Math.max(0, kg));
-        double l = w > 0 ? Math.max(0, deep) / w : 1;
-        return l >= 1 ? 0 : .325 * w * (1 + 2 * l) * (1 - l * l);
-    }
-
     /**
      * {@code kg} of TNT at the point (px, py, pz) of a face, {@code (ax, ay, az)} the unit way into it, {@code deep} m in.
      * The point may lie up to a block inside the struck block: it is brought back to the face. {@code scale} enlarges the crater
@@ -75,7 +66,7 @@ public final class Opening {
             cut[m.ordinal()] = m.depth(kg, c);
             lying[m.ordinal()] = m.depth(kg, Cut.ON_FACE);
         }
-        double law = crater(kg, deep), soil = law * scale, built = Math.min(1, scale);
+        double law = Crater.of(kg, deep, 1).radius(), soil = law * scale, built = Math.min(1, scale);
         double reach = Math.max(cut[Cut.EARTH.ordinal()] + 1, soil > 0 ? soil + deep + 1 : 0);
         int[] end = new int[3];
         // how far the hole goes is counted in material: where its blocks are thin, the way out lies further than the same charge digs in soil

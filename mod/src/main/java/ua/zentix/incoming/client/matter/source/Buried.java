@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.destruction.law.Crater;
 import ua.zentix.blast.client.LandBlast;
 import ua.zentix.blast.client.Shot;
 import ua.zentix.matter.source.Amounts;
@@ -9,7 +10,6 @@ import ua.zentix.matter.source.Front;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
-import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.destruction.law.Cut;
 import ua.zentix.incoming.warhead.BuriedBlast;
 
@@ -51,12 +51,13 @@ public final class Buried {
         double air = b.airCharge(bore);
         Front wave = null;
         if (b.breaches()) {
-            double r = b.craterRadius(ground.soil), kg = b.craterVolume(ground.soil) * ground.matter.density;
+            Crater crater = b.crater(ground.soil);
+            double r = crater.radius(), kg = crater.volume() * ground.matter.density;
             LandBlast.products(out, Shot.bare(air, freeCarbon), ground.dug, kg, seed);
             LandBlast.thrown(out, ground.dug, kg, r, 0, LandBlast.STEEP + STEEPER * Math.max(0, b.scaledDepth()), false, false, seed + 2);
             // the gas in the air runs along the ground, and its share of dust was measured over surface bursts: it gets the crater a surface burst of that
             // charge digs. What the depth adds to the crater goes up with the throw (est.)
-            LandBlast.skirt(out, ground.dug, Math.min(kg, CraterModel.chargeVolume(air, ground.soil) * ground.matter.density), r, air, 0, open, seed + 3);
+            LandBlast.skirt(out, ground.dug, Math.min(kg, ground.soil.crater(air).volume() * ground.matter.density), r, air, 0, open, seed + 3);
             wave = LandBlast.wave(Ground.LIES, air, 0, r);
         } else {
             shaken(out, b, ground, seed + 7);

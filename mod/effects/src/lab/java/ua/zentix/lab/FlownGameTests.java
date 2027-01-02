@@ -35,8 +35,8 @@ public final class FlownGameTests {
         for (BlockPos p : BlockPos.betweenClosed(o.offset(0, 0, 0), o.offset(8, 0, 8))) level.setBlock(p, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
         Map<Object, Integer> ends = new HashMap<>();
         List<Flown.Body> all = new ArrayList<>();
-        for (BlockPos p : BlockPos.betweenClosed(o.offset(1, 9, 1), o.offset(7, 9, 7))) all.add(new Flown.Body("roof " + p.toShortString(), p.immutable(), Blocks.BRICKS.defaultBlockState(), Vec3.ZERO));
-        for (int i = 0; i < 6; i++) all.add(new Flown.Body("pushed " + i, o.offset(12 + 2 * i, 4, 4), Blocks.OAK_PLANKS.defaultBlockState(), new Vec3(6, 3, 0)));
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(1, 9, 1), o.offset(7, 9, 7))) all.add(new Flown.Body("roof " + p.toShortString(), p.immutable(), Blocks.BRICKS.defaultBlockState(), Vec3.ZERO, 0));
+        for (int i = 0; i < 6; i++) all.add(new Flown.Body("pushed " + i, o.offset(12 + 2 * i, 4, 4), Blocks.OAK_PLANKS.defaultBlockState(), new Vec3(6, 3, 0), 0));
         List<Hit> hits = new ArrayList<>();
         int[] laid = {0}, others = {0};
         boolean[] mine = {false};

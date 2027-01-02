@@ -257,8 +257,8 @@ class BlastVoicesTest {
     private static void stress(float[][][] energy, float[][] max, boolean crowded) {
         BlastSource drone = BlastSource.of(WeaponType.DRONE, false);
         double pitch = BlastMix.pitch(drone.chargeKg());
-        double kg = CraterModel.chargeVolume(drone.chargeKg(), CraterModel.Soil.DRY) * CloudModel.SOIL_DENSITY * (1 - CloudModel.DUST_LOFTED);
-        Sources.Source ejecta = Sources.EJECTA.power(Sources.fall(kg, 2 * CraterModel.chargeRadius(drone.chargeKg(), CraterModel.Soil.DRY), 2,
+        double kg = CraterModel.Soil.DRY.crater(drone.chargeKg()).volume() * CloudModel.SOIL_DENSITY * (1 - CloudModel.DUST_LOFTED);
+        Sources.Source ejecta = Sources.EJECTA.power(Sources.fall(kg, 2 * CraterModel.Soil.DRY.crater(drone.chargeKg()).radius(), 2,
                 ua.zentix.incoming.sound.Spectra.DEBRIS_FALL));
         Vec3 ear = new Vec3(0.5, 66.62, 0.5);
         Random r = new Random(20261025L);

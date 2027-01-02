@@ -4,7 +4,7 @@ import java.util.Random;
 
 /**
  * What comes loose is flown by the game and comes back when the game says so. That hangs on the game's clock, so the blocks may end otherwise from run to run; but whatever is cut when: all that flew has landed, each chest is there once and the sums close.
- * Args: scenes from, to, cuts each. With a fourth, "same": nothing that flew ever comes back, so the order in which steps are taken may change nothing: each run is held against the one that nobody works ahead of its time.
+ * Args: scenes from, to, cuts each. With a fourth, "same": nothing that flew ever comes back, so the order in which steps are taken may change nothing: each run is held against the one that nobody works ahead of its time. A fifth: a kind of scene of {@link Attack}.
  */
 final class Outside {
     /** Cut before that write of the disk, if it comes to that. */
@@ -23,10 +23,10 @@ final class Outside {
     }
     private static Engine engine(long seed) { Engine e = new Engine(Scene.outside()); e.chance = new Random(seed); e.latest = seed % 2 == 1; e.late = seed % 3 > 0; return e; }
 
-    private static void same(int from, int to, int many) {
+    private static void same(String kind, int from, int to, int many) {
         int runs = 0, same = 0;
         for (int t = from; t < to; t++) {
-            Scene s = Scene.of(t, 0, 0);
+            Scene s = Attack.scene(kind, t, 0, 0);
             Runs.settle(s);
             String want = null;
             for (int k = -1; k < many; k++) {
@@ -45,7 +45,7 @@ final class Outside {
     }
 
     public static void main(String[] a) {
-        if (a.length > 3) { same(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2])); return; }
+        if (a.length > 3) { same(a.length > 4 ? a[4] : "town", Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2])); return; }
         int runs = 0, whole = 0, struck = 0;
         for (int t = Integer.parseInt(a[0]); t < Integer.parseInt(a[1]); t++) {
             Scene s = Scene.of(t, 0, 0);

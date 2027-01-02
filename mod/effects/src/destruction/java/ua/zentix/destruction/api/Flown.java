@@ -16,8 +16,9 @@ public interface Flown {
      * @param key   his own name for it
      * @param from  where it stood: the world has nothing there any more
      * @param speed m/s, as it was pushed off; {@link Vec3#ZERO}: it has lost its hold
+     * @param body  all of one call with the same number go over as one about their foot, each part as fast as its speed says; 0: by itself if it was pushed, else with what it touches
      */
-    record Body(Object key, BlockPos from, BlockState is, Vec3 speed) {}
+    record Body(Object key, BlockPos from, BlockState is, Vec3 speed, long body) {}
 
     /** One block of a {@link Part}, by where it was in the frame of what it broke off. */
     record Of(Object key, BlockPos own, BlockState is) {}

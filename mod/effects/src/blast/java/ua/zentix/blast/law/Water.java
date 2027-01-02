@@ -1,7 +1,7 @@
 package ua.zentix.blast.law;
 
 import ua.zentix.destruction.law.Cells;
-import ua.zentix.destruction.law.Stuff;
+import ua.zentix.destruction.law.Under;
 
 /**
  * A charge under water and the bodies in it. Water hardly gives, so the shock goes further than in air and hurts far more; near the surface the
@@ -13,8 +13,6 @@ public final class Water {
     private static final double SOUND = 1500, STIFF = 1.5e6;
     /** Beyond this many metres nothing is counted. */
     public static final int FURTHEST = 64;
-    /** Deepest looked for a surface, m: under more water its echo comes when all is over. */
-    private static final int DEEP = 24;
     /**
      * Impulse that kills half, Pa·s, of bodies of so many kg: fish of 0.3 kg (Yelverton and others 1975, by Keevin and Hempen 1997). Grows as mass
      * to 0.386 (est.); for a sheep it gives five times the impulse that hurts but never kills (Yelverton 1973), so injury is put at a fifth.
@@ -50,17 +48,12 @@ public final class Water {
 
     /** Whether a liquid fills the place. */
     public static boolean in(Cells cells, double x, double y, double z) {
-        return Blast.water(cells.at(Charge.floor(x), Charge.floor(y), Charge.floor(z)));
+        return Under.water(cells.at(Charge.floor(x), Charge.floor(y), Charge.floor(z)));
     }
 
-    /** Metres of water over a place; {@link #DEEP} at most, and so under a roof, which sends no such echo. */
+    /** {@link Under#water(Cells, double, double, double)} */
     public static double depth(Cells cells, double x, double y, double z) {
-        int bx = Charge.floor(x), by = Charge.floor(y), bz = Charge.floor(z);
-        for (int k = 0; k < DEEP; k++) {
-            Stuff s = cells.at(bx, by + k, bz);
-            if (!Blast.water(s)) return s.solid() ? DEEP : Math.max(.1, by + k - y);
-        }
-        return DEEP;
+        return Under.water(cells, x, y, z);
     }
 
     /** Whether there is water all the way: the shock is lost in air and behind a wall. */
@@ -92,8 +85,8 @@ public final class Water {
         return Math.min(WORST, Math.max(dies, Harm.part(impulse, half * INJURY, INJURY_B) * .6) / Math.max(luck, 1e-9));
     }
 
-    /** The part of a charge {@code deep} m under water that still works in the air above (est.): none from a third of a scaled metre on. */
+    /** {@link Under#surfaces} */
     public static double vents(double kg, double deep) {
-        return Math.max(0, 1 - deep / (.35 * Math.cbrt(kg)));
+        return Under.surfaces(kg, deep);
     }
 }

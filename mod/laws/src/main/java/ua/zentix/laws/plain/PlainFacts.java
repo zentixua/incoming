@@ -10,11 +10,11 @@ import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
-/** A dozen blocks of a made-up world out of today's own materials. */
+/** Some blocks of a made-up world out of today's own materials. */
 public final class PlainFacts implements Facts {
-    public static final int AIR = 0, BOARDS = 1, LOG = 2, BRICK = 3, STONE = 4, GLASS = 5, CONCRETE = 6, SOIL = 7, CHEST = 8, STORE = 9, FENCE = 10, GRASS = 11, ROCK = 12;
-    private static final List<String> NAMES = List.of("air", "boards", "log", "brick", "stone", "glass", "concrete", "soil", "chest", "store", "fence", "grass", "rock");
-    private static final List<Stuff> STUFF = List.of(Stuff.AIR, of(Material.BOARDS), of(Material.LOG), of(Material.BRICK), of(Material.MASONRY), of(Material.GLASS), of(Material.CONCRETE), of(Material.SOIL), of(Material.GOODS), of(Material.GOODS), of(Material.FENCE), of(Material.PLANT), of(Material.ROCK));
+    public static final int AIR = 0, BOARDS = 1, LOG = 2, BRICK = 3, STONE = 4, GLASS = 5, CONCRETE = 6, SOIL = 7, CHEST = 8, STORE = 9, FENCE = 10, GRASS = 11, LEAVES = 12, SAND = 13, WATER = 14, ROCK = 15;
+    private static final List<String> NAMES = List.of("air", "boards", "log", "brick", "stone", "glass", "concrete", "soil", "chest", "store", "fence", "grass", "leaves", "sand", "water", "rock");
+    private static final List<Stuff> STUFF = List.of(Stuff.AIR, of(Material.BOARDS), of(Material.LOG), of(Material.BRICK), of(Material.MASONRY), of(Material.GLASS), of(Material.CONCRETE), of(Material.SOIL), of(Material.GOODS), of(Material.GOODS), of(Material.FENCE), of(Material.PLANT), of(Material.LEAVES), of(Material.SOIL), Stuff.WATER, of(Material.ROCK));
     /** J/kg of TNT at the burst, and of wood. */
     public static final double TNT = ua.zentix.destruction.law.Doors.TNT, WOOD = 15e6;
     private static Stuff of(Material m) { return Stuff.of(m, 1).even(); }
@@ -23,6 +23,7 @@ public final class PlainFacts implements Facts {
     @Override public SortedMap<String, Double> holds(int code) { return code == AIR ? new TreeMap<>() : new TreeMap<>(Map.of(code == BOARDS || code == LOG ? "wood" : code == STORE ? "tnt" : NAMES.get(code), stuff(code).mass())); }
     @Override public int turned(int code, String how) { return how.equals("burnt") && (code == BOARDS || code == LOG) ? AIR : code; }
     @Override public Store store(int code) { return code == STORE ? new Store("tnt", 5, 100, 570) : null; }
+    @Override public double slope(int code) { return code == SAND ? .7 : Double.NaN; }
     @Override public String name(int code) { return NAMES.get(code); }
     @Override public int code(String name) { return Math.max(0, NAMES.indexOf(name)); }
 

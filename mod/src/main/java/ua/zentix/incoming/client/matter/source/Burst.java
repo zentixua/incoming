@@ -1,12 +1,12 @@
 package ua.zentix.incoming.client.matter.source;
 
+import ua.zentix.destruction.law.Crater;
 import ua.zentix.blast.client.LandBlast;
 import ua.zentix.blast.client.Shot;
 import ua.zentix.blast.client.WaterBlast;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.blast.law.FuelBall;
-import ua.zentix.incoming.nuclear.model.CraterModel;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,9 +27,9 @@ public final class Burst {
 
     /** As above; {@code few}, {@code open}: {@link LandBlast.Place}. */
     public static MatterSource of(Charge c, Ground ground, double hob, double vx, double vy, double vz, boolean few, double open, long seed) {
-        boolean digs = c.tnt() > 0 && ground != Ground.WATER && CraterModel.digs(CraterModel.chargeDepth(c.tnt(), ground.soil), Math.max(0, hob));
-        double hole = digs ? CraterModel.chargeRadius(c.tnt(), ground.soil) : 0, volume = digs ? CraterModel.chargeVolume(c.tnt(), ground.soil) : 0;
-        return LandBlast.of(shot(c, vx, vy, vz), new LandBlast.Place(ground.dug, hob, hole, volume, open, few, Ground.LIES), seed);
+        Crater crater = ground.soil.crater(ground != Ground.WATER ? c.tnt() : 0);
+        boolean digs = crater.digs(Math.max(0, hob));
+        return LandBlast.of(shot(c, vx, vy, vz), new LandBlast.Place(ground.dug, hob, digs ? crater.radius() : 0, digs ? crater.volume() : 0, open, few, Ground.LIES), seed);
     }
 
     /** Charge {@code c} {@code depth} m under the surface of water {@code water} m deep. The event's point is on the surface. */

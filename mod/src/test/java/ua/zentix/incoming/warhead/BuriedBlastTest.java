@@ -15,8 +15,8 @@ class BuriedBlastTest {
     @Test
     void radiiScaleWithCubeRoot() {
         BuriedBlast b = new BuriedBlast(MOP, 20);
-        assertEquals(0.25 * Math.cbrt(MOP), b.cavity(), 1e-9);
-        assertEquals(3.36, b.cavity(), 0.01);
+        assertEquals(ua.zentix.destruction.law.Opening.hollow(MOP, Cut.ROCK), b.cavity());
+        assertEquals(3.3, b.cavity(), 0.02);
         assertEquals(3 * b.cavity(), b.crush(), 1e-9);
         assertTrue(b.fracture() > 20 && b.fracture() < 40, "cracks " + b.fracture());
     }
@@ -33,7 +33,7 @@ class BuriedBlastTest {
         assertFalse(new BuriedBlast(MOP, 21).subsides(Cut.ROCK));
         assertTrue(new BuriedBlast(MOP, 21).subsides(Cut.EARTH));
         assertFalse(new BuriedBlast(MOP, 30).subsides(Cut.EARTH));
-        assertEquals(0, b.craterRadius(ua.zentix.incoming.nuclear.model.CraterModel.Soil.DRY));
+        assertEquals(0, b.crater(ua.zentix.incoming.nuclear.model.CraterModel.Soil.DRY).radius());
     }
 
     /** Fine: crater of release, into the air - the smaller the smaller; the entire charge is at the surface itself. */
@@ -43,11 +43,11 @@ class BuriedBlastTest {
         assertTrue(b.breaches());
         assertFalse(b.subsides(Cut.EARTH));
         var dry = ua.zentix.incoming.nuclear.model.CraterModel.Soil.DRY;
-        double r0 = ua.zentix.incoming.nuclear.model.CraterModel.chargeRadius(MOP, dry);
-        assertEquals(r0, new BuriedBlast(MOP, 0).craterRadius(dry), 1e-9, "near the surface - ground charge crater");
-        double half = new BuriedBlast(MOP, 0.5 * Math.cbrt(MOP)).craterRadius(dry);
+        double r0 = dry.crater(MOP).radius();
+        assertEquals(r0, new BuriedBlast(MOP, 0).crater(dry).radius(), 1e-9, "near the surface - ground charge crater");
+        double half = new BuriedBlast(MOP, 0.5 * Math.cbrt(MOP)).crater(dry).radius();
         assertTrue(half > 1.4 * r0, "about λ 0,5 - wider than ground: " + half);
-        assertTrue(new BuriedBlast(MOP, 0.95 * Math.cbrt(MOP)).craterRadius(dry) < 0.4 * r0, "at the breakout boundary: fades out");
+        assertTrue(new BuriedBlast(MOP, 0.95 * Math.cbrt(MOP)).crater(dry).radius() < 0.4 * r0, "at the breakout boundary: fades out");
         assertEquals(1 - 3 / Math.cbrt(MOP), b.airShare(HOLE), 1e-9);
         assertEquals(1, new BuriedBlast(MOP, 0).airShare(HOLE), 1e-12);
         assertTrue(new BuriedBlast(MOP, 12).airShare(HOLE) > new BuriedBlast(MOP, 14).airShare(HOLE));

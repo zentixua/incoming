@@ -25,7 +25,7 @@ import java.util.UUID;
  * client's particles from the same laws ({@code BlastEffects}).
  * <ul>
  * <li><b>Ground</b>: the crater's kept clods — the clod share {@value #BOULDER_SHARE} (est.) of its ejected mass (crater volume
- * {@link CraterModel#chargeVolume} × 1600 kg/m³ bulk soil) in pieces of a block (1600 kg), thrown by the
+ * {@link CraterModel.Soil#crater(double)} × 1600 kg/m³ bulk soil) in pieces of a block (1600 kg), thrown by the
  * Housen law ({@link EjectaLaw}); an intact cohesive face gives chips. Water gives none.</li>
  * <li><b>A craft hit</b> throws the craft's own blocks as chips (at most {@value #CRAFT_CHIPS}, est.), never ground.</li>
  * <li><b>The weapon's own parts</b> that survive its blast ({@link WreckPart#survivors}: an engine, a light wing set, a motor tube),
@@ -137,7 +137,7 @@ public final class DebrisSpawner {
         BlockPos face = BlockPos.containing(at.add(0, -1e-5, 0));
         boolean small = Terrain.ready(level, face) && SurfaceBlocks.solid(level, face, level.getBlockState(face))
                 && SurfaceBlocks.cohesive(level.getBlockState(face));
-        double radius = CraterModel.chargeRadius(charge, mat.soil());
+        double radius = mat.soil().crater(charge).radius();
         double[] piece = new double[4];
         for (int i = 0; i < n; i++) {
             EjectaLaw.piece(radius, r::nextDouble, piece);
@@ -151,7 +151,7 @@ public final class DebrisSpawner {
 
     /** Kept clods of a {@code charge} kg TNT crater in {@code soil}: its boulder share in block-sized pieces ({@link DebrisSpawner}). */
     static int boulders(double charge, CraterModel.Soil soil) {
-        return (int) Math.round(CraterModel.chargeVolume(charge, soil) * BOULDER_SHARE);
+        return (int) Math.round(soil.crater(charge).volume() * BOULDER_SHARE);
     }
 
     /** Exit velocity of a surviving {@code kg} kg part of a {@code charge} kg blast, blocks/tick: its energy share, upward (est. 20–70°). */

@@ -338,7 +338,7 @@ public final class Warheads {
      * damaged where world loaded.
      */
     static double chargeReach(double tntKg, double fuelKg) {
-        double crater = 2 * CraterModel.chargeRadius(tntKg, CraterModel.Soil.WET) + 1;
+        double crater = 2 * CraterModel.Soil.WET.crater(tntKg).radius() + 1;
         return Math.max(breakReach(tntKg), Math.max(crater, FuelBall.diameter(FuelBall.ballKg(fuelKg)) / 2)) + EDGE;
     }
 
@@ -601,7 +601,7 @@ public final class Warheads {
             double air = law.airCharge(hole);
             // The TM depth-coupling factor already includes venting: W and scaled depth both use the full charge.
             this.groundShock = new S2C.Quake(pos, law.tnt(), law.depth(), mat.ordinal(), level.getGameTime());
-            double held = Math.max(law.fracture(), 2 * law.craterRadius(CraterModel.Soil.WET) + 1) + EDGE;
+            double held = Math.max(law.fracture(), 2 * law.crater(CraterModel.Soil.WET).radius() + 1) + EDGE;
             this.area = BlastArea.hold(level, pos, held, impact);
             try {
 

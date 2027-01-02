@@ -44,7 +44,7 @@ final class Thrown implements Flown {
     void leaves(BlockState block, Vec3 from, Vec3 speed) {
         Integer key = next++;
         is.put(key, block);
-        now.add(new Body(key, BlockPos.containing(from), block, speed));
+        now.add(new Body(key, BlockPos.containing(from), block, speed, 0));
     }
 
     /** These have lost their hold on what moves so: they fly on as one, as it moved. */

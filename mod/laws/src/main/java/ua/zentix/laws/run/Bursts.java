@@ -1,6 +1,7 @@
 package ua.zentix.laws.run;
 
 import ua.zentix.destruction.law.Stuff;
+import ua.zentix.destruction.law.Under;
 import ua.zentix.laws.core.*;
 import ua.zentix.laws.run.Mails.*;
 import ua.zentix.laws.seam.Front;
@@ -12,8 +13,9 @@ import java.util.*;
 final class Bursts {
     private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     private final Step s;
+    private final Slides slides;
     private final Run by;
-    Bursts(Step s, Run by) { this.s = s; this.by = by; }
+    Bursts(Step s, Slides slides, Run by) { this.s = s; this.slides = slides; this.by = by; }
 
     /** All that is built of which a block lies within so many of a place, each building once; what lies loose alone. {@code known}: buildings by block, found before. @return the height over the highest block there, too */
     private int near(long at, int reach, Iterable<Long> chunks, Map<Long, List<Long>> known, List<List<Long>> to) {
@@ -57,47 +59,55 @@ final class Bursts {
 
     /** One burst of this tick: what it may reach, and its front among what the guards keep. */
     private final class One {
-        final Burst b;
+        /** As it was said, and where and how strong it works in the air. */
+        final Burst said, b;
         final Front.Curve curve;
         final int reach;
         final Set<Long> chunks = new TreeSet<>(), reads = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
         private List<List<Long>> buildings = new ArrayList<>();
         int low, high = Integer.MIN_VALUE;
+        /** Sand lies in it: what slides goes farther than the front. */
+        boolean sand;
         Front.Field front;
-        One(Burst b) {
+        One(Burst said, Burst b) {
+            this.said = said;
             this.b = b;
             curve = by.curve(b);
             reach = by.reach(b) + 1;
             chunks.addAll(round(b.at(), reach));
             // its outermost cells stand out over its reach by an eighth
-            reads.addAll(round(b.at(), reach + reach / 8 + 2));
+            reads.addAll(round(b.at(), Math.max(reach + reach / 8 + 2, reach + beyond(reach))));
         }
+
+        /** Blocks past its reach the front looks at: round what it breaks last, and two of its largest cells. Land it had to ask for in between would cost it all again from the start, for each chunk. */
+        private static int beyond(int reach) { return 6 + 2 * Integer.highestOneBit(Math.max(1, reach / ua.zentix.laws.front.OneFront.N)); }
 
         /** A step begun anew finds the same. */
         void finds(Map<Long, List<Long>> known) {
-            record Found(List<List<Long>> buildings, int low, int high) {}
-            Found f = s.once(List.of("finds", b), () -> { looks(known); return new Found(buildings, low, high); });
-            buildings = f.buildings; low = f.low; high = f.high;
+            record Found(List<List<Long>> buildings, int low, int high, boolean sand) {}
+            Found f = s.once(List.of("finds", b), () -> { looks(known); return new Found(buildings, low, high, sand); });
+            buildings = f.buildings; low = f.low; high = f.high; sand = f.sand;
         }
         private void looks(Map<Long, List<Long>> known) {
             low = Math.max(by.bottom, At.y(b.at()) - reach);
             high = near(b.at(), reach, chunks, known, buildings);
+            // what it takes at its rim lets slip what lies beyond; only what reaches out of the land looked through has to be asked block by block
+            int y = At.y(b.at());
+            for (long c : reads) if (!sand) {
+                View v = s.land(c);
+                for (int q = Math.max(v.low, low >> 4); q < v.high && q <= y + reach + Slides.WIDE >> 4 && !sand; q++) if (!v.empty(q)) for (int i = 0; i < 4096 && !sand; i++) { int k = v.at(i & 15, (q << 4) + (i >> 8), i >> 4 & 15); sand = k != 0 && by.facts.slope(k) > 0; }
+            }
+            for (List<Long> l : buildings) for (long at : l) { if (sand) return; if (At.y(at) >= y + reach || At.y(at) <= low || !inside(at)) sand = slides.near(at); }
         }
+
+        /** All land as far from it as anything slides from has been looked through. */
+        private boolean inside(long at) { for (int a = -Slides.WIDE; a <= Slides.WIDE; a += 2 * Slides.WIDE) for (int b = -Slides.WIDE; b <= Slides.WIDE; b += 2 * Slides.WIDE) if (!reads.contains(At.chunk(At.x(at) + a >> 4, At.z(at) + b >> 4))) return false; return true; }
 
         Object key() { return List.of("front", b, Set.copyOf(firm)); }
 
         /** Counted from the charge. */
         Front.Field runs() {
-            Sees e = s.eye();
-            Set<Long> no = Set.copyOf(firm);
-            int ox = At.x(b.at()), oy = At.y(b.at()), oz = At.z(b.at());
-            Map<Long, Integer> tops = new HashMap<>();
-            return by.solvers.front().run(new Front.Land() {
-                @Override public Stuff at(int x, int y, int z) { long p = At.of(x + ox, y + oy, z + oz); return no.contains(p) ? Run.FIRM : by.stands(e, p); }
-                @Override public int top(int x, int z) { return tops.computeIfAbsent(At.of(x + ox, 0, z + oz), k -> { int y = high - 1; while (y >= low && e.at(x + ox, y, z + oz) == 0) y--; return y - oy; }); }
-                @Override public int low() { return low - oy; }
-                @Override public int high() { return high - oy; }
-            }, 0, 0, 0, curve);
+            return by.solvers.front().run(new Over(s, by, b.at(), Set.copyOf(firm), reach + beyond(reach), low, high), 0, 0, 0, curve);
         }
 
         Set<Long> takes() {
@@ -110,21 +120,23 @@ final class Bursts {
     /** All that go off in this tick: each finds the land as it stood before any of them. */
     void goOff(List<Burst> l) {
         if (l.isEmpty()) return;
-        List<One> all = l.stream().map(One::new).toList();
+        List<One> all = new ArrayList<>();
+        for (Burst b : l) { Burst air = surfaces(b); if (air != null) all.add(new One(b, air)); else if (by.outside) s.foot(b, List.of(At.chunk(b.at()))); }
+        if (all.isEmpty()) return;
         Set<Long> chunks = new TreeSet<>();
         for (One o : all) chunks.addAll(o.reads);
         s.read(chunks);
         Map<Long, List<Long>> known = new HashMap<>();
         for (One o : all) o.finds(known);
         // what it does it does to these buildings; what comes loose is flown by others, and where it lands they say
-        if (by.outside) for (One o : all) { Set<Long> f = new TreeSet<>(o.chunks); for (List<Long> u : o.buildings) f.addAll(whole(u)); s.foot(o.b, f); }
+        if (by.outside) for (One o : all) if (!o.sand) { Set<Long> f = new TreeSet<>(o.chunks); for (List<Long> u : o.buildings) f.addAll(tree(u) ? round(whole(u)) : whole(u)); s.foot(o.said, f); }
         fronts(all);
         for (One o : all) {
             Burst b = o.b;
             // from its box: who is in a hall is no way off it, whatever stands beside
             double[] off = new double[o.buildings.size()];
             double best = Struck.LINK * Math.cbrt(b.kg() * by.facts.substance(b.substance()).get("bursts") / 4.6e6), first = Double.MAX_VALUE;
-            for (int k = 0; k < off.length; k++) first = Math.min(first, off[k] = s.loose(o.buildings.get(k).getFirst()) ? Double.MAX_VALUE : off(b, o.buildings.get(k)));
+            for (int k = 0; k < off.length; k++) first = Math.min(first, off[k] = s.loose(o.buildings.get(k).getFirst()) || tree(o.buildings.get(k)) ? Double.MAX_VALUE : off(b, o.buildings.get(k)));
             // those its gas has to do with are asked together
             List<Long> gas = new ArrayList<>();
             Tremors under = new Tremors(s, by, b, b.kg() * by.facts.substance(b.substance()).get("bursts") / ua.zentix.destruction.law.Doors.TNT);
@@ -135,10 +147,22 @@ final class Bursts {
             for (int k = 0; k < off.length; k++) if (off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE) gas.addAll(o.buildings.get(k)); else blow(b, o.front, o.buildings.get(k), o.reach, false);
             if (!gas.isEmpty()) blow(b, o.front, gas, o.reach, true);
             loose(o);
+            torn(o);
             // heat alone weighs nothing
             if (b.given() && by.facts.substance(b.substance()).get("density") > 0) s.move(b.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(b.kg() * 1e6));
             s.move(b.deed(), b.given() ? Holder.GIVEN : Holder.FUEL, Holder.SKY, Holder.J, Math.round(by.joules(b) * 100));
         }
+    }
+
+    /** In water nothing breaks: that takes the blast, but for what comes out of its surface and works in the air over it ({@link Under#surfaces}). Null: nothing does. */
+    private Burst surfaces(Burst b) {
+        int x = At.x(b.at()), y = At.y(b.at()), z = At.z(b.at());
+        if (!Under.water(by.stands(s, b.at()))) return b;
+        double deep = Under.water((p, q, r) -> by.stands(s, At.of(p, q, r)), x + .5, y + .5, z + .5), kg = b.kg() * Under.surfaces(Run.tnt(by.facts, b.substance(), b.kg()), deep);
+        Burst air = Run.tnt(by.facts, b.substance(), kg) < Under.LEAST ? null : new Burst(b.deed(), At.of(x, y + (int) Math.round(deep + .5), z), b.substance(), kg, b.given());
+        if (b.given() && by.facts.substance(b.substance()).get("density") > 0) s.move(b.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(b.kg() * 1e6) - (air == null ? 0 : Math.round(kg * 1e6)));
+        s.move(b.deed(), b.given() ? Holder.GIVEN : Holder.FUEL, Holder.GROUND, Holder.J, Math.round(by.joules(b) * 100) - (air == null ? 0 : Math.round(by.joules(air) * 100)));
+        return air;
     }
 
     /** What may not be harmed is solid from the start: each front is asked what it takes with nobody refusing, the guards about that, and once more with what they keep, till nobody has anything new to say. */
@@ -153,6 +177,26 @@ final class Bursts {
             open = open.stream().filter(o -> { Set<Long> l = o.takes(); return o.asked.addAll(l) && o.firm.addAll(s.kept(List.of(o.b.deed()), l)); }).toList();
         }
     }
+
+    /** Leaves: nothing stands on them, and each is torn off or stays as the front says, when it comes there. By chunks, or a wood would be one piece of work. */
+    private void torn(One o) {
+        record When(long in, long chunk) {}
+        Map<When, List<Long>> l = new TreeMap<>(Comparator.comparingLong(When::in).thenComparingLong(When::chunk));
+        for (long at : o.takes()) {
+            int c = s.at(at);
+            if (!by.leaf(c) || o.firm.contains(at)) continue;
+            l.computeIfAbsent(new When(by.ticks(o.b, Math.sqrt(sq(At.x(at) - At.x(o.b.at())) + sq(At.y(at) - At.y(o.b.at())) + sq(At.z(at) - At.z(o.b.at())))), At.chunk(at)), k -> new ArrayList<>()).add(at);
+        }
+        l.forEach((w, of) -> {
+            long[] at = of.stream().mapToLong(a -> a).toArray();
+            boolean[] bits = new boolean[at.length];
+            Arrays.fill(bits, true);
+            s.send(w.in, new Dug(o.b.deed(), at, Arrays.stream(at).mapToInt(s::at).toArray(), new float[3 * at.length], bits, false));
+        });
+    }
+
+    /** It shuts no gas in. */
+    private boolean tree(List<Long> l) { return Trees.is(by, s, l.stream().mapToLong(a -> a).toArray(), l.stream().mapToInt(s::at).toArray()); }
 
     /** A lantern, a fence, a chest are in no building: the front has said itself which of them it tears off, and each goes as it gets there. */
     private void loose(One o) {
@@ -190,6 +234,9 @@ final class Bursts {
         });
     }
 
+    /** With those beside them: a tree's leaves hang over them and go with it. */
+    private static Set<Long> round(Set<Long> chunks) { Set<Long> s = new TreeSet<>(); for (long c : chunks) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) s.add(At.chunk(At.cx(c) + x, At.cz(c) + z)); return s; }
+
     private static double off(Burst b, List<Long> l) {
         int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE}, hi = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE}, c = {At.x(b.at()), At.y(b.at()), At.z(b.at())};
         for (long a : l) { int[] p = {At.x(a), At.y(a), At.z(a)}; for (int k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }
@@ -225,7 +272,7 @@ final class Bursts {
             for (int q = 0; q < Blow.OF; q++) to[Blow.OF * k + q] = (float) v[q];
         }
         Blow w = new Blow(b.deed(), b.at(), s.tick, b.substance(), b.kg(), gas, at, face, to);
-        if (by.outside) s.foot(w, whole(blocks));
+        if (by.outside && blocks.stream().noneMatch(slides::near)) s.foot(w, tree(blocks) ? round(whole(blocks)) : whole(blocks));
         s.send(by.ticks(b, near), w);
     }
     private static double sq(double v) { return v * v; }

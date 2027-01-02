@@ -11,9 +11,11 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Material;
 import ua.zentix.destruction.law.Break;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Crater;
 import ua.zentix.destruction.law.Cut;
 import ua.zentix.destruction.law.Opening;
 import ua.zentix.destruction.law.Removals;
+import ua.zentix.destruction.law.Under;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -24,23 +26,16 @@ public final class Blast {
     /** Speed pieces leave with at most, m/s. */
     private static final double FASTEST = 60;
 
-    /**
-     * Not physical: crater of a charge on the ground against the law's (1). The law digs one block for a TNT where the game digs a pit;
-     * at 2 it is about three wide and one deep, the law comes back with 1.
-     */
-    public static final double CRATER = 2;
-    /** Not physical: how high over bare ground a charge still digs, metres for the cube root of its kilograms; in life a crater is gone at a third of it. */
-    private static final double OVER = 1;
-    /** Share of the soil of a crater that is strewn as bits instead of lying about as whole blocks, half of them back in the pit (est.). */
-    private static final double SCATTERED = .6;
+    /** {@link Crater#GAME}. */
+    public static final double CRATER = Crater.GAME;
     /**
      * Game rule, not physical: water takes the whole blast, as the game has it. Cannons, farms and moats are built on it. What a window
      * on the world gives for water and other liquids.
      */
-    public static final Stuff WATER = new Stuff("water", Stuff.Form.VOID, 1000, 1, 0, 0, 0, 1, Cut.EARTH, false, 0, Stuff.Hold.NONE);
+    public static final Stuff WATER = Stuff.WATER;
 
     static boolean water(Stuff s) {
-        return s.form() == Stuff.Form.VOID && s.density() > 0;
+        return Under.water(s);
     }
 
     public final Wave wave = new Wave();
@@ -55,9 +50,6 @@ public final class Blast {
     public @Nullable Blast inside;
     /** Where it began. */
     public double x, y, z;
-    /** Ways looked along for such a hollow, and the step, m. */
-    private static final int LOOKS = 400;
-    private static final double STEP = .2;
 
     public int size;
     public long[] place = new long[256];
@@ -155,49 +147,13 @@ public final class Blast {
         sort();
     }
 
-    /**
-     * What does not come out of the ground stays in it, unless the charge has cut its way to a cave or a bunker: then it goes there, by the
-     * thinnest way, less what cutting it took ({@link Removals#through} has the same measure for a wall).
-     */
+    /** Into a cave or a bunker it has broken through to ({@link Under}). */
     private void into(Cells cells, double x, double y, double z, double kg, double ax, double ay, double az, double deep) {
-        if (contact.size == 0) return;
-        LongOpenHashSet cut = new LongOpenHashSet();
-        for (int i = 0; i < contact.size; i++) cut.add(Room.key(contact.x[i], contact.y[i], contact.z[i]));
-        double[] cuts = new double[Cut.values().length];
-        for (Cut c : Cut.values()) cuts[c.ordinal()] = c.depth(kg, Cut.INSIDE);
-        double cx = x + ax * deep, cy = y + ay * deep, cz = z + az * deep, far = cuts[Cut.EARTH.ordinal()] + 1, least = 1, ex = 0, ey = 0, ez = 0;
-        // the hole itself goes as far as its material lets it
-        for (int i = 0; i < contact.size; i++) if (!contact.crater[i]) {
-            double dx = contact.x[i] + .5 - cx, dy = contact.y[i] + .5 - cy, dz = contact.z[i] + .5 - cz;
-            far = Math.max(far, Math.sqrt(dx * dx + dy * dy + dz * dz) + 1.5);
-        }
-        for (int i = 0; i < LOOKS; i++) {
-            double up = 1 - 2 * (i + .5) / LOOKS, flat = Math.sqrt(1 - up * up), turn = i * Math.PI * (3 - Math.sqrt(5)), wx = flat * Math.cos(turn), wz = flat * Math.sin(turn), used = 0;
-            for (double d = 0; d < far && used < least; d += STEP) {
-                double px = cx + wx * d, py = cy + up * d, pz = cz + wz * d;
-                // back out by the face it went in at
-                if ((px - x) * ax + (py - y) * ay + (pz - z) * az < .5) break;
-                int bx = Charge.floor(px), by = Charge.floor(py), bz = Charge.floor(pz);
-                Stuff s = cells.at(bx, by, bz);
-                if (s.solid()) {
-                    if (!cut.contains(Room.key(bx, by, bz))) break;
-                    used += STEP * s.thickness() / cuts[s.cut().ordinal()];
-                } else if (used > 0) {
-                    // a slope beside it is no hollow
-                    if (!Room.roofed(cells, bx, by, bz)) break;
-                    least = used;
-                    ex = bx + .5;
-                    ey = by + .5;
-                    ez = bz + .5;
-                    break;
-                }
-            }
-        }
-        double in = (kg - out) * (1 - least * least * least);
-        if (least >= 1 || in < .1) return;
+        Under.Hollow h = Under.into(cells, contact, x, y, z, kg, ax, ay, az, deep);
+        if (h == null) return;
         inside = new Blast();
         // the charge itself is not there: it digs nothing
-        inside.run(Worn.of((bx, by, bz) -> cut.contains(Room.key(bx, by, bz)) ? Stuff.AIR : cells.at(bx, by, bz), cells), ex, ey, ez, in, 0, 0, 0, 0);
+        inside.run(Worn.of((bx, by, bz) -> h.cut().contains(Under.key(bx, by, bz)) ? Stuff.AIR : cells.at(bx, by, bz), cells), h.x() + .5, h.y() + .5, h.z() + .5, h.kg(), 0, 0, 0, 0);
         for (var b : inside.bent.long2FloatEntrySet()) if (b.getFloatValue() > bent.get(b.getLongKey())) bent.put(b.getLongKey(), b.getFloatValue());
         for (int i = 0; i < inside.size; i++) {
             long k = inside.place[i];
@@ -238,30 +194,24 @@ public final class Blast {
 
     /** By place, so the same crater is the same on every machine. */
     private static boolean scattered(int x, int y, int z) {
-        return (HashCommon.mix(Room.key(x, y, z)) >>> 40) / (double) (1 << 24) < SCATTERED;
+        return (HashCommon.mix(Room.key(x, y, z)) >>> 40) / (double) (1 << 24) < Crater.SCATTERED;
     }
 
-    /** How near the ground a charge lies on it, m. */
-    public static final double LIES = .3;
-
-    /** Size of the crater of a charge {@code high} m over the ground in that of one that lies on it. */
-    public static double digs(double kg, double high) {
-        return high <= LIES ? 1 : Math.max(0, 1 - high / (OVER * Math.cbrt(kg)));
-    }
+    /** {@link Crater#LIES}. */
+    public static final double LIES = Crater.LIES;
 
     /** The same of what it throws out. */
     public static double dug(double kg, double high) {
-        double size = digs(kg, high);
+        double size = Crater.raised(kg, high);
         return size * size * size;
     }
 
     /** A charge that hangs over bare ground digs too, the less the higher. Walls and floors take only what the wave gives them. */
     private void dig(Cells cells, double x, double y, double z, double kg, double crater) {
-        double high = OVER * Math.cbrt(kg);
-        for (int by = Charge.floor(y); y - by - 1 < high; by--) {
+        for (int by = Charge.floor(y); Crater.raised(kg, y - by - 1) > 0; by--) {
             Stuff s = cells.at(Charge.floor(x), by, Charge.floor(z));
             if (!s.solid() && !water(s)) continue;
-            if (s.natural()) Opening.contact(cells, x, by + 1.05, z, 0, -1, 0, 0, kg, crater * digs(kg, y - by - 1), contact);
+            if (s.natural()) Opening.contact(cells, x, by + 1.05, z, 0, -1, 0, 0, kg, crater * Crater.raised(kg, y - by - 1), contact);
             return;
         }
     }

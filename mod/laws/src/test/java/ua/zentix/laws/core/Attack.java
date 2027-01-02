@@ -42,7 +42,31 @@ final class Attack {
         if (kind.equals("far")) return far(k, dx, dz);
         if (kind.equals("quiet")) return quiet(k, dx, dz);
         if (kind.equals("slow")) return slow(k, dx, dz);
+        if (kind.equals("dunes")) return dunes(k, dx, dz);
         throw new IllegalArgumentException(kind);
+    }
+
+    /** Sand dunes with soil in them, grass, trees whose leaves hang over chunk borders, two huts and a store, and charges on and over them here and there: what slides and goes over comes farther than any front, and far ends are at work at once. */
+    static Scene dunes(int k, int dx, int dz) {
+        Random r = new Random(k * 31L + 7);
+        Scene s = new Scene("dunes " + k); s.dx = dx; s.dz = dz; s.land(-64, -64, 143, 95);
+        int[][] h = new int[80][32];
+        for (int x = 0; x < 80; x++) for (int z = 0; z < 32; z++) {
+            h[x][z] = (int) (5.5 + 2.4 * Math.sin(x * .33 + k) + 2 * Math.cos(z * .4 + k));
+            for (int y = 0; y < h[x][z]; y++) s.set(x, y, z, r.nextInt(6) == 0 ? ua.zentix.laws.plain.PlainFacts.SOIL : ua.zentix.laws.plain.PlainFacts.SAND);
+            if (r.nextInt(3) == 0) s.set(x, h[x][z], z, ua.zentix.laws.plain.PlainFacts.GRASS);
+        }
+        for (int n = 0; n < 7; n++) {
+            int x = 3 + r.nextInt(74), z = 3 + r.nextInt(26), y = h[x][z];
+            s.set(x, y - 1, z, ua.zentix.laws.plain.PlainFacts.SOIL);
+            s.box(x, y, z, x, y + 4, z, ua.zentix.laws.plain.PlainFacts.LOG);
+            for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) for (int c = 3; c <= 5; c++) if (Math.abs(a) + Math.abs(b) < 4 && s.blocks.getOrDefault(At.of(x + a + dx, y + c, z + b + dz), 0L) == 0) s.set(x + a, y + c, z + b, ua.zentix.laws.plain.PlainFacts.LEAVES);
+        }
+        for (int n = 0; n < 2; n++) { int x = 6 + 40 * n + r.nextInt(20), z = 34; s.house(x, z, 7, 7, 1, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS); }
+        if (r.nextBoolean()) s.set(r.nextInt(80), 10, r.nextInt(32), ua.zentix.laws.plain.PlainFacts.STORE);
+        for (int n = 0; n < 2; n++) { int x = r.nextInt(74), z = r.nextInt(26); s.keep(x, z, x + 5, z + 5); }
+        for (int n = 4 + r.nextInt(4); n > 0; n--) s.burst(2 + r.nextInt(60), r.nextInt(3) == 0 ? r.nextInt(20) : 0, r.nextInt(80), 10 + r.nextInt(2), r.nextInt(32), 2 + r.nextInt(30));
+        s.until = 120; s.back = 100; return s;
     }
 
     /** One house, a charge, a second charge long after the first is over. */
@@ -229,7 +253,7 @@ final class Attack {
         for (Scene.Change c : s.changes) m.changes.add(new Scene.Change(c.tick(), by(c.at(), dx, dz), c.to()));
         for (Scene.Give g : s.gives) {
             long at, d = g.mail().deed(); double kg = 0;
-            try { java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); g.mail().write(new java.io.DataOutputStream(o)); java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(o.toByteArray()); b.get(); b.getLong(); at = b.getLong(); if (b.remaining() >= 8) kg = b.getDouble(); } catch (java.io.IOException x) { throw new java.io.UncheckedIOException(x); }
+            try { java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); g.mail().write(new java.io.DataOutputStream(o)); java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(o.toByteArray()); b.get(); b.getLong(); at = b.getLong(); if (b.remaining() >= 8) { b.position(b.position() + 2 + b.getShort(b.position())); kg = b.getDouble(); } } catch (java.io.IOException x) { throw new java.io.UncheckedIOException(x); }
             m.gives.add(new Scene.Give(g.tick(), g.in(), kg > 0 ? ua.zentix.laws.run.Run.burst(d, by(at, dx, dz), "tnt", kg) : ua.zentix.laws.run.Run.light(d, by(at, dx, dz)), g.kg()));
         }
         return m;

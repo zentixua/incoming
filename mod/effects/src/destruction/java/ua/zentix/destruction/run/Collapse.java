@@ -619,7 +619,7 @@ public final class Collapse {
         double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
         // to bits by the blow itself, as at the end of a fall
         double broke = Math.max(CRUSH, speed * speed / 2);
-        if (crushed || !s.solid() || s.form() == Stuff.Form.PANE || rnd.nextDouble() > flies(s, speed)) crumbs.add(new Crumb(b, c.x, c.y, c.z, vx, vy, vz));
+        if (crushed || !s.solid() || s.form() == Stuff.Form.PANE || s.rubble() <= 1 && rnd.nextDouble() > flies(s, speed)) crumbs.add(new Crumb(b, c.x, c.y, c.z, vx, vy, vz));
         else {
             // what a harder blow gives goes into breaking it: the bits fly that fast, what is left of the block does not
             float slow = speed <= WHOLE ? 1 : (float) (WHOLE / speed) * (.4f + .6f * rnd.nextFloat());
@@ -644,6 +644,24 @@ public final class Collapse {
     /** It was pushed off, m/s. */
     public void fly(int block, float vx, float vy, float vz) {
         thrown(block, stuff[block], fromX[block], fromY[block], fromZ[block], vx, vy, vz, false, true);
+    }
+
+    /** rad/s for a lean of one. */
+    private static final float TIPS = .16f;
+    /** What has lost its foot goes over at least so quickly, in the lean of {@link #TIPS}: it never stood quite straight (est.). */
+    private static final double LEANS = .5;
+
+    /** These go over as one about their foot: at the height {@code top} they have that speed, m/s, level. */
+    public void tips(int[] block, int top, double vx, double vz) {
+        int n = block.length, low = Integer.MAX_VALUE;
+        int[] x = new int[n], y = new int[n], z = new int[n];
+        for (int i = 0; i < n; i++) {
+            x[i] = fromX[block[i]];
+            low = Math.min(low, y[i] = fromY[block[i]]);
+            z[i] = fromZ[block[i]];
+        }
+        double v = Math.hypot(vx, vz), lean = Math.max(LEANS, v / (top - low + .5) / TIPS), a = v > 0 ? 0 : 2 * Math.PI * rnd.nextDouble();
+        fallen(block.clone(), x, y, z, lean * (v > 0 ? vx / v : Math.cos(a)), lean * (v > 0 ? vz / v : Math.sin(a)));
     }
 
     /** It went to bits as it was sent off, m/s. */
@@ -1098,7 +1116,7 @@ public final class Collapse {
             int[] pick = parts.of(g);
             Vector3f speed = new Vector3f(0, -.2f, 0), spin = lie;
             if (tipX != 0 || tipZ != 0) {
-                float w = .16f, my = 0;
+                float w = TIPS, my = 0;
                 for (int k : pick) my += y[k];
                 spin = new Vector3f((float) tipZ * w, 0, (float) -tipX * w);
                 speed = new Vector3f((float) tipX, 0, (float) tipZ).mul(w * (my / pick.length - low));

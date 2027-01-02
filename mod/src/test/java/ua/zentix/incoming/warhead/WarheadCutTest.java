@@ -36,7 +36,7 @@ class WarheadCutTest {
     void tampedEarthBreachMatchesBuriedBlast() {
         for (double k : new double[]{50, 150, 2423}) {
             double r = Cut.EARTH.depth(k, Cut.INSIDE);
-            double breach = BuriedBlast.BREACH * Math.cbrt(k);
+            double breach = ua.zentix.destruction.law.Crater.HELD * Math.cbrt(k);
             assertEquals(breach, r, 0.1 * breach, k + " kg");
         }
     }

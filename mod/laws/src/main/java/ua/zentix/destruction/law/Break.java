@@ -87,7 +87,8 @@ public final class Break {
         return .85 + .3 * hash(x, y, z);
     }
 
-    static double hash(int x, int y, int z) {
+    /** 0 to 1, always the same for one place. */
+    public static double hash(int x, int y, int z) {
         long h = x * 0x9E3779B97F4A7C15L ^ y * 0xC2B2AE3D27D4EB4FL ^ z * 0x165667B19E3779F9L;
         h = (h ^ h >>> 32) * 0xD6E8FEB86659FD93L;
         return ((h ^ h >>> 32) & 0xFFFFFF) / (double) 0x1000000;

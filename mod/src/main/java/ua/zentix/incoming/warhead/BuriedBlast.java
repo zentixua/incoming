@@ -1,5 +1,6 @@
 package ua.zentix.incoming.warhead;
 
+import ua.zentix.destruction.law.Crater;
 import ua.zentix.destruction.law.Cut;
 import ua.zentix.destruction.law.Opening;
 import ua.zentix.incoming.nuclear.model.CraterModel;
@@ -13,15 +14,8 @@ import ua.zentix.incoming.nuclear.model.CraterModel;
  * @param depth charge depth below overlying top, m
  */
 public record BuriedBlast(double tnt, double depth) {
-    /**
-     * Cavity radius, ·W^⅓ m: 0.12–0.5 (between underground nuclear/chemical data, TM 5-855-1, broad estimate);
-     * logarithmic midpoint 0.25: 2.4 t gives 3.4 m.
-     */
-    static final double CAVITY = 0.25;
     /** Crushing zone in cavity radii (review says “several radii”, estimate). */
     static final double CRUSH = 3;
-    /** Below this scaled depth, explosion ejects ground outward, forming crater (TM 5-855-1: ~1 m/kg^⅓). */
-    static final double BREACH = 1;
     /**
      * How far the stones of a cavity's roof fall, in cavity radii (estimate from underground nuclear test chimneys,
      * 4–6 radii): how loud and how late the collapse is. How deep it is still felt at the top: {@link #subsides}.
@@ -50,14 +44,14 @@ public record BuriedBlast(double tnt, double depth) {
         return depth / cube();
     }
 
-    /** Explosion ejects ground outward (λ < {@value #BREACH}): ejecta crater/cloud like surface burst. */
+    /** Explosion ejects ground outward (λ < {@link Crater#HELD}): ejecta crater/cloud like surface burst. */
     public boolean breaches() {
-        return scaledDepth() < BREACH;
+        return scaledDepth() < Crater.HELD;
     }
 
-    /** Cavity radius, m. */
+    /** Radius of the hollow it presses in the rock it has gone down to, m. */
     public double cavity() {
-        return CAVITY * cube();
+        return Opening.hollow(tnt, Cut.ROCK);
     }
 
     /** Crushing-zone radius, m. */
@@ -85,28 +79,9 @@ public record BuriedBlast(double tnt, double depth) {
         return 4.0 / 3 * Math.PI * Math.pow(Opening.hollow(tnt, in), 3);
     }
 
-    /**
-     * Visible ejecta-crater radius in {@code soil}, m: at surface, surface-charge crater ({@link
-     * CraterModel#chargeRadius}); initially wider with depth (more ground ejected), vanishing at breakout
-     * boundary (λ = {@value #BREACH}), beyond which only contained cavity. Shape R₀·(1 + 2λ)·(1 − λ²): maximum
-     * ~1.5 R₀ near λ ≈ 0.5 (shape estimate from burst-depth reviews, scaled-depth crater curves; values not
-     * checked against primary source). 0 means no crater.
-     */
-    public double craterRadius(CraterModel.Soil soil) {
-        if (!breaches()) return 0;
-        double l = Math.max(0, scaledDepth()) / BREACH;
-        return CraterModel.chargeRadius(tnt, soil) * (1 + 2 * l) * (1 - l * l);
-    }
-
-    /** Visible ejecta-crater depth, m: quarter diameter like surface-charge crater. */
-    public double craterDepth(CraterModel.Soil soil) {
-        return 0.5 * craterRadius(soil);
-    }
-
-    /** Ejecta-crater bowl volume (paraboloid π/2·r²·h), m³: ground ejected. */
-    public double craterVolume(CraterModel.Soil soil) {
-        double r = craterRadius(soil);
-        return Math.PI / 2 * r * r * craterDepth(soil);
+    /** The crater it throws out of the ground, as wide as nothing if it is held in. */
+    public Crater crater(CraterModel.Soil soil) {
+        return soil.crater(tnt, depth);
     }
 
     /**
@@ -116,7 +91,7 @@ public record BuriedBlast(double tnt, double depth) {
      */
     public double airShare(double hole) {
         double r = cavity(), through = Math.min(1, hole / (4 * Math.PI * r * r));
-        return breaches() ? Math.max(through, 1 - Math.max(0, scaledDepth()) / BREACH) : through;
+        return breaches() ? Math.max(through, 1 - Math.max(0, scaledDepth()) / Crater.HELD) : through;
     }
 
     /** Charge heard/seen above ground, kg TNT: {@link #airShare} of charge. */

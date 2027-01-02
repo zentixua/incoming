@@ -21,7 +21,7 @@ public enum Cut {
     public static final double ON_FACE = 1.8, INSIDE = 1;
 
     /** Crater size against dry soil: soil 1, rock 0.7 (TM 23-200: 0.8 for granite); the rest est. */
-    final double crater;
+    public final double crater;
     private final boolean firstInclusive;
     private final double[] bounds, factor;
 

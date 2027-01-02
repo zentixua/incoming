@@ -43,6 +43,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
@@ -296,14 +297,23 @@ public final class Wreck {
         }
         orders.add(() -> {
             IntArrayList falls = new IntArrayList();
+            Map<Long, IntArrayList> bodies = new LinkedHashMap<>();
+            Map<Long, Flown.Body> tops = new HashMap<>();
             for (Flown.Body b : all) {
-                int n = run.guest(b.from().getX(), b.from().getY(), b.from().getZ(), Materials.of(b.is()));
+                Stuff of = Materials.of(b.is());
+                // ground that slides or sinks does not become less, or the hole it runs into is never full and draws in more for ever
+                if (of.natural() && (b.is().getBlock() instanceof FallingBlock || b.speed().lengthSqr() == 0)) of = of.kept();
+                int n = run.guest(b.from().getX(), b.from().getY(), b.from().getZ(), of);
                 look(n, b.is());
                 keys.put(n, b.key());
-                if (b.speed().lengthSqr() > 0) run.fly(n, (float) b.speed().x, (float) b.speed().y, (float) b.speed().z);
+                if (b.body() != 0) {
+                    bodies.computeIfAbsent(b.body(), k -> new IntArrayList()).add(n);
+                    tops.merge(b.body(), b, (p, q) -> q.from().getY() > p.from().getY() ? q : p);
+                } else if (b.speed().lengthSqr() > 0) run.fly(n, (float) b.speed().x, (float) b.speed().y, (float) b.speed().z);
                 else falls.add(n);
             }
             if (!falls.isEmpty()) run.falls(falls.toIntArray());
+            bodies.forEach((k, l) -> run.tips(l.toIntArray(), tops.get(k).from().getY(), tops.get(k).speed().x, tops.get(k).speed().z));
         });
     }
 

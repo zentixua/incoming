@@ -136,9 +136,9 @@ class BlastDamageTest {
     /** crater Shahed in dry soil - 2,4 m in diameter, 0,6 m in depth; ball of fuel 30 kg - 18 m, 1,4 s, ~9 cal/cm². */
     @Test
     void craterAndFuelFireball() {
-        assertEquals(1.2, CraterModel.chargeRadius(50, CraterModel.Soil.DRY), 0.01);
-        assertEquals(0.6, CraterModel.chargeDepth(50, CraterModel.Soil.DRY), 0.01);
-        assertEquals(Math.PI / 4 * Math.pow(1.2, 3), CraterModel.chargeVolume(50, CraterModel.Soil.DRY), 0.02);
+        assertEquals(1.2, CraterModel.Soil.DRY.crater(50).radius(), 0.01);
+        assertEquals(0.6, CraterModel.Soil.DRY.crater(50).depth(), 0.01);
+        assertEquals(Math.PI / 4 * Math.pow(1.2, 3), CraterModel.Soil.DRY.crater(50).volume(), 0.02);
         assertEquals(18.0, FuelBall.diameter(30), 0.1);
         assertEquals(1.40, FuelBall.seconds(30), 0.01);
         assertEquals(9.2, FuelBall.exposure(30), 0.2);

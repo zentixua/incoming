@@ -216,13 +216,13 @@ public record BlastTarget(Family family, GroundMaterial material, double slab, d
 
     /**
      * Destroyed target volume, m³: slab breach (disc radius {@link #hole}, thickness {@link #slab}); otherwise crater-law
-     * bowl for material soil ({@link CraterModel#chargeVolume}: same law server digs with; ⚠ for cohesive matter server
+     * bowl for material soil ({@link CraterModel.Soil#crater(double)}: same law server digs with; ⚠ for cohesive matter server
      * removes metres and retains depth remainder, {@code SurfaceDamage}, same volume); water and air 0.
      */
     public double volume(double tntKg) {
         return switch (family) {
             case SLAB -> Math.PI * hole * hole * slab;
-            case SOIL, HARD -> CraterModel.chargeVolume(tntKg, material.soil());
+            case SOIL, HARD -> material.soil().crater(tntKg).volume();
             case WATER, AIR -> 0;
         };
     }

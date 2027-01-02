@@ -259,11 +259,11 @@ public final class BombGameTests {
             h.assertTrue(StrikeWorld.get(level).idle(), "demolition work is underway");
             int gone = 0;
             for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) if (h.getBlockState(new BlockPos(32 + dx, 22, 32 + dz)).isAir()) gone++;
-            // bowl crater in stone (BuriedBlast.craterRadius): the top is removed where it is deeper than the block - a circle with radius r,
+            // bowl crater in stone (BuriedBlast.crater): the top is removed where it is deeper than the block - a circle with radius r,
             // where h·(1 − (r/R)²) ≥ 1
             BuriedBlast law = new BuriedBlast(2423, 3);
             var rock = ua.zentix.incoming.nuclear.model.CraterModel.Soil.ROCK;
-            double r = law.craterRadius(rock) * Math.sqrt(Math.max(0, 1 - 1 / law.craterDepth(rock)));
+            double r = law.crater(rock).radius() * Math.sqrt(Math.max(0, 1 - 1 / law.crater(rock).depth()));
             int expect = (int) Math.floor(0.8 * Math.PI * r * r);
             h.assertTrue(gone >= expect, "crater no: demolished " + gone + " from the 81 block of the top around the charge, we waited no less " + expect);
             h.assertTrue(h.getBlockState(new BlockPos(32, 20, 32)).isAir(), "crater did not reach the cavity");

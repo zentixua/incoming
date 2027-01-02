@@ -55,7 +55,7 @@ import java.util.function.Consumer;
  * <p>
  * Expectations are the sourced laws already used by the mod and their variation in the data:
  * <ul>
- * <li>Charge crater in soil: {@link CraterModel#chargeRadius} (EMRTC, Ambrosini et al. 2003, Kinney–Graham;
+ * <li>Charge crater in soil: {@link CraterModel.Soil#crater(double)} (EMRTC, Ambrosini et al. 2003, Kinney–Graham;
  * soil: TM 23-200): removed volume 0,6–1,45 of the law (as in {@code BlastGameTests.craterTest}, #417), plus
  * whole-block variation (crater columns remove whole blocks with a random addition for the fractional part:
  * 2σ of that addition);</li>
@@ -258,7 +258,7 @@ public final class SurfaceGameTests {
     /** The pitch of the impact grid: adjacent ones do not touch each other either with a crater or a wave on masonry and concrete. */
     private static int spacing(WeaponType weapon) {
         double tnt = weapon.spec().charge();
-        double reach = Math.max(2 * CraterModel.chargeRadius(tnt, CraterModel.Soil.DRY) + 1,
+        double reach = Math.max(2 * CraterModel.Soil.DRY.crater(tnt).radius() + 1,
                 Math.max(breachRadius(tnt) + FM_ROUND, BlastDamage.breakRange(BlastModel.kpa(12), tnt)));
         return Math.max(8, Mth.ceil(2 * reach + 2));
     }
@@ -365,12 +365,12 @@ public final class SurfaceGameTests {
             // crater in its environment; concrete roads - the environment is no softer than rock and no more than a crater in the ground
             CraterModel.Soil soil = s == Surface.PAVED ? CraterModel.Soil.ROCK : s.soil();
             // only bare ground is dug larger than the law
-            double larger = s == Surface.PAVED ? 1 : Blast.CRATER, rc = larger * CraterModel.chargeRadius(tnt, soil), depth = larger * CraterModel.chargeDepth(tnt, soil);
+            double larger = s == Surface.PAVED ? 1 : Blast.CRATER, rc = larger * soil.crater(tnt).radius(), depth = larger * soil.crater(tnt).depth();
             double[] one = lawBlocks(rc, depth);
             // data - 0,6–1,45 of the scope of the law; whole blocks - another 2σ random addition
             double mean = count * one[0], sigma = Math.sqrt(count * one[1]);
-            double upper = s == Surface.PAVED ? count * lawBlocks(CraterModel.chargeRadius(tnt, CraterModel.Soil.DRY),
-                    CraterModel.chargeDepth(tnt, CraterModel.Soil.DRY))[0] : mean;
+            double upper = s == Surface.PAVED ? count * lawBlocks(CraterModel.Soil.DRY.crater(tnt).radius(),
+                    CraterModel.Soil.DRY.crater(tnt).depth())[0] : mean;
             double cap = ua.zentix.incoming.registry.ModDataMaps.Penetrability.of(s.layer(0)).thickness();
             int lo = (int) Math.max(0, Math.floor(0.6 * mean - 2 * sigma)), hi = (int) Math.ceil(1.45 * upper + 2 * sigma);
             // After a thin cohesive cap, loose soil still rounds up by a whole metre with its fractional probability.
@@ -602,7 +602,7 @@ public final class SurfaceGameTests {
         // ejection crater - along the radius of the hole: law BuriedBlast - shape assessment (as stated in it), tolerance ±50 %; camouflage -
         // at the top only the bomb path (Ø 0,8 m, block along the axis): in the top three layers - no more than three columns; loose ground
         // sinks over the hollow (tolerance as above)
-        double lawR = law.breaches() ? law.craterRadius(soil) : 0, gotR = Math.sqrt(columns / Math.PI);
+        double lawR = law.breaches() ? law.crater(soil).radius() : 0, gotR = Math.sqrt(columns / Math.PI);
         boolean pathOk = path >= lo2 * young && path <= hi2 * young;
         boolean craterOk = law.breaches() ? gotR >= 0.5 * lawR && gotR <= 1.5 * lawR
                 : removedTop >= 1 && (loose ? gotR <= 1.5 * law.cavity() : columns <= 3);
