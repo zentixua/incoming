@@ -215,7 +215,10 @@ public final class Falls {
         // rubble is no part of any building: whoever it lies there for is told, and nobody else asks what it bears
         for (Wreck w : all) if (w.left(level, at)) {
             w.weakened(at.getX(), at.getY(), at.getZ(), left, false);
-            if (left <= 0) burnt.computeIfAbsent(level, k -> new LongOpenHashSet()).add(at.asLong());
+            if (left <= 0) {
+                burnt.computeIfAbsent(level, k -> new LongOpenHashSet()).add(at.asLong());
+                w.placed(level, at);
+            }
             return;
         }
         Wreck runs = null;
@@ -250,6 +253,11 @@ public final class Falls {
 
     public void gust(ServerLevel level, Vec3 from, double near, double far, Gust by) {
         for (Wreck w : all) w.gust(level, from, near, far, by);
+    }
+
+    /** A player or another mod has put a block there. */
+    public void placed(ServerLevel level, BlockPos at) {
+        for (Wreck w : all) w.placed(level, at);
     }
 
     /** All under way, of every level. */

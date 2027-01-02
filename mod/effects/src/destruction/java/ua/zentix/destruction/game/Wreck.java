@@ -349,9 +349,14 @@ public final class Wreck {
         else still.loosen(x, y, z);
     }
 
-    /** Whether its rubble lies there. */
+    /** Whether its rubble lies there, and somebody is still to be told of it. */
     boolean left(ServerLevel l, BlockPos at) {
-        return l == level && rubble.at(at.getX(), at.getY(), at.getZ());
+        return l == level && !settles && rubble.at(at.getX(), at.getY(), at.getZ());
+    }
+
+    /** Somebody has put something there: whatever lay there is gone. */
+    void placed(ServerLevel l, BlockPos at) {
+        if (l == level) rubble.remove(at.getX(), at.getY(), at.getZ());
     }
 
     /** {@code bears}: something may come down with it. */
@@ -827,6 +832,7 @@ public final class Wreck {
                 // somebody changed the place since: it is theirs now
                 if (!ready || there.getBlock() != c.is.getBlock()) {
                     lost.add(c.block);
+                    if (ready) rubble.remove(p.getX(), p.getY(), p.getZ());
                     continue;
                 }
                 var held = BlockWriter.held(level, p);

@@ -250,6 +250,36 @@ class CollapseTest {
         }
     }
 
+    /** A heap of another fall lay in the house before this one began, and a floor leans on it: told that it is rubble the house stays as it is; when it goes it is so many blocks less. */
+    @Test
+    void aHeapThatLayThereBeforeIsAPartOfWhatWasLookedAt() {
+        Town t = Buildings.flats();
+        Lying heap = new Lying();
+        for (int x = 2; x < 5; x++) for (int z = 2; z < 5; z++) for (int y = 0; y < 3; y++) if (!t.at(x, y, z).solid()) {
+            t.set(x, y, z, Stuffs.BRICK);
+            heap.add(x, y, z);
+        }
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        for (int y = 1; y < 3; y++) c.remove(0, y, 0, 0, 0, 0, true);
+        c.close();
+        run("a corner, with a heap inside", c);
+        int looks = c.looks, went = c.count;
+        for (int k = 0; k < 3; k++) {
+            c.refresh(seen(c), (x, y, z, b) -> b >= 0, heap);
+            c.again();
+            run("told of the heap", c);
+        }
+        assertEquals(looks, c.looks, "looks");
+        assertEquals(went, c.count, "blocks that fell for being told");
+        ua.zentix.destruction.law.Cells is = seen(c);
+        c.refresh((x, y, z) -> heap.at(x, y, z) ? Stuff.AIR : is.at(x, y, z), (x, y, z, b) -> b >= 0, new Lying());
+        run("the heap is gone", c);
+        assertEquals(looks, c.looks, "looks");
+        assertTrue(c.count - went < 20, c.count - went + " blocks of the house came down");
+        c.free();
+    }
+
     /** What lies of this fall burns away, piece by piece: what lay on it comes down, and the house is not looked at again. */
     @Test
     void rubbleThatBurnsCallsForNoLook() {

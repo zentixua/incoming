@@ -1748,7 +1748,8 @@ public final class Frame {
      * Whether the rest of the building beside this look still has a way to the land of its own, so that what it holds here is held: as {@link #beyond} asks it of a new one. A place beside it that is empty
      * now is for the caller to know. {@code rubble}: what lies loose, and holds nothing.
      */
-    public boolean held(Cells now, Kept rubble) {
+    public boolean held(Cells world, Kept rubble) {
+        Cells now = new Shot(world);
         Ground land = new Ground(now, NOTHING);
         Hold hold = new Hold(now, (px, py, pz) -> land.is(px, py, pz) || now.at(px, py, pz) == Stuff.UNKNOWN, (px, py, pz) -> at(px, py, pz) >= 0, rubble::at);
         for (int i = 0; i < n; i++) if (here[i] && fixed[i] && why[i] != HUNG) for (int k = 0; k < 18; k++) {

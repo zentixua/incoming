@@ -1,6 +1,7 @@
 package ua.zentix.destruction;
 
 import com.mojang.logging.LogUtils;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import ua.zentix.destruction.game.Aloft;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -67,8 +68,8 @@ public final class DestructionMod {
         });
         bus.addListener((BlockEvent.EntityPlaceEvent e) -> {
             if (!(e.getLevel() instanceof ServerLevel l)) return;
-            if (e instanceof BlockEvent.EntityMultiPlaceEvent m) m.getReplacedBlockSnapshots().forEach(b -> Cracks.forget(l, b.getPos()));
-            else Cracks.forget(l, e.getPos());
+            if (e instanceof BlockEvent.EntityMultiPlaceEvent m) m.getReplacedBlockSnapshots().forEach(b -> placed(l, b.getPos()));
+            else placed(l, e.getPos());
         });
         bus.addListener(Cracks::onLoad);
         bus.addListener((ChunkEvent.Load e) -> {
@@ -107,5 +108,11 @@ public final class DestructionMod {
     public static Falls falls() {
         if (falls == null) throw new IllegalStateException("no server runs");
         return falls;
+    }
+
+    /** What was known of the block that was there is no more. */
+    private static void placed(ServerLevel level, BlockPos at) {
+        Cracks.forget(level, at);
+        if (falls != null) falls.placed(level, at);
     }
 }

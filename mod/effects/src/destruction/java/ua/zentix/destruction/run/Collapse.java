@@ -367,16 +367,21 @@ public final class Collapse {
 
     /**
      * The world went on while this fall ran: {@code after} is how it stands now, where it differs from what this fall made of it, others have built or
-     * dug. {@code own}: of a cell this fall has changed, whether what the world shows there is its own work; {@code theirs}: where rubble of other falls lies loose now. That is no part of
+     * dug. {@code own}: of a cell this fall has changed, whether what the world shows there is its own work; {@code lying}: where rubble of other falls lies loose now. That is no part of
      * any building: it shifts for as long as they go on, and taken for something built it had falls side by side look at their whole buildings in turn, for minutes, and nothing fell.
      */
-    public void refresh(Cells after, Own own, Lying theirs) {
+    public void refresh(Cells after, Own own, Lying lying) {
+        Lying lay = strange, theirs = new Lying();
         // what has not been touched since is what it was, though the fall that left it is over
-        Lying lay = strange;
         lay.each((x, y, z) -> {
-            if (!theirs.at(x, y, z) && after.at(x, y, z).solid() && after.at(x, y, z).equals(before.at(x, y, z))) theirs.add(x, y, z);
+            if (after.at(x, y, z).solid() && after.at(x, y, z).equals(before.at(x, y, z))) theirs.add(x, y, z);
+        });
+        // what lay there before this fall looked is a part of what it looked at, and one block less when it goes
+        lying.each((x, y, z) -> {
+            if (after.at(x, y, z).solid() && (now.get(x, y, z) != Changed.NONE || !after.at(x, y, z).equals(before.at(x, y, z)))) theirs.add(x, y, z);
         });
         strange = theirs;
+        slips = true;
         boolean[] others = new boolean[1];
         now.each((x, y, z, b) -> {
             long k = key(x, y, z);
@@ -396,6 +401,7 @@ public final class Collapse {
                 return EMPTY;
             }
             if (theirs.at(x, y, z)) {
+                if (b >= 0 && frame != null) carry(x, y, z, -stuff[b].hold().weight());
                 built.remove(k);
                 return Changed.NONE;
             }
@@ -545,6 +551,8 @@ public final class Collapse {
 
     /** Where rubble of other falls lay when the world was last looked at. */
     private Lying strange = new Lying();
+    /** The world is another than a step ago: rubble may have lost what it lay on. */
+    private boolean slips;
 
     /** Rubble, of this fall, of others, or of the one that went down with its server. */
     private boolean loose(int x, int y, int z) {
@@ -1208,7 +1216,8 @@ public final class Collapse {
             if (!spans && !frame.loose.isEmpty()) spans();
             frame.loose.clear();
         }
-        if (steps % 6 == 0) slip();
+        if (steps % 6 == 0 || slips) slip();
+        slips = false;
         if (steps % LOOKS == 0 && open == 0 && !due && !owes && !asks && frame != null && moves != stands && still()) settled();
         long t1 = System.nanoTime();
         nsFrame += t1 - t0;
