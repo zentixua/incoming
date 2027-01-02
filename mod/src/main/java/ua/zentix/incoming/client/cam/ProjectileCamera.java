@@ -61,6 +61,7 @@ import java.util.UUID;
 public final class ProjectileCamera {
     static {
         LeftWorld.session(ProjectileCamera::reset);
+        // the filming camera must not retain its world
         LeftWorld.level(() -> rig = null);
     }
 
@@ -457,7 +458,6 @@ public final class ProjectileCamera {
         mc.getSoundManager().play(SimpleSoundInstance.forUI(ua.zentix.incoming.registry.ModSounds.DESIGNATOR_LOCK.get(), 1.0f, 0.8f));
     }
 
-    /** Client world is leaving (dimension change): filming camera is no longer needed and must not retain it. */
     public static void reset() {
         close();
         SEEN.clear();

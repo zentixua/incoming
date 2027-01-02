@@ -31,7 +31,8 @@ public final class Spills {
     public static void register() {
         // last: what other mods made of them
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (EntityJoinLevelEvent e) -> {
-            if (now != null && e.getLevel() == now.level && e.getEntity().getClass() == ItemEntity.class && now.joined((ItemEntity) e.getEntity())) e.setCanceled(true);
+            // the client's bodies come on its own thread, while the server's is at work here
+            if (!e.getLevel().isClientSide && now != null && e.getLevel() == now.level && e.getEntity().getClass() == ItemEntity.class && now.joined((ItemEntity) e.getEntity())) e.setCanceled(true);
         });
     }
 
@@ -49,7 +50,7 @@ public final class Spills {
     /** Whether it lies with one that came before it. */
     private boolean joined(ItemEntity i) {
         // somebody's own, or marked by a mod: it is not one of many
-        if (i.getOwner() != null || !i.getPersistentData().isEmpty()) return false;
+        if (i.getOwner() != null || i.getTarget() != null || !i.getPersistentData().isEmpty()) return false;
         for (ItemEntity e : lie) {
             // one that somebody has taken for himself meanwhile is not in the world
             if (!e.isAlive() || !e.isAddedToLevel() || !e.closerThan(i, NEAR) || e.getItem().getCount() + i.getItem().getCount() > MOST || !ItemEntity.areMergable(e.getItem(), i.getItem())) continue;

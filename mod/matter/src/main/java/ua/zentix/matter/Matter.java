@@ -643,8 +643,8 @@ public final class Matter {
     /** A front that throws has been met in this session: each engine from then on leaves its grains their memory. A player who never sees one keeps those bricks. */
     private boolean grains;
 
-    /** An engine at work stays as large as it is: the next one, or this one when it rests, is fitted anew. */
-    private void meets(MatterSource source) { if (!grains && source.wave() != null && source.wave().throwing()) { grains = true; room = 0; } }
+    /** An engine at work stays as large as it is: the next one, or this one when it rests, is fitted anew, and what was made ahead for the old size goes. */
+    private void meets(MatterSource source) { if (!grains && source.wave() != null && source.wave().throwing()) { grains = true; room = 0; MatterGl.unstock(); } }
 
     /** What the matter holds itself is free for it. An engine made anew keeps the count: a driver may give back later what the last one freed, and would tell of too little. */
     private void room() {

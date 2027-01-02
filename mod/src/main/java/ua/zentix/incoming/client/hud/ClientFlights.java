@@ -38,6 +38,7 @@ import java.util.UUID;
 public final class ClientFlights {
     static {
         LeftWorld.session(ClientFlights::reset);
+        // a world's entities leave with it without an event of their own, and would retain all of it
         LeftWorld.level(() -> ClientFlights.VISIBLE.clear());
     }
 
@@ -227,10 +228,6 @@ public final class ClientFlights {
         if (e.getLevel().isClientSide() && e.getEntity() instanceof StrikeProjectile p) VISIBLE.remove(p.getUUID(), p);
     }
 
-    /**
-     * Client world leaves (dimension change): its entities leave with it without individual {@link EntityLeaveLevelEvent}s.
-     * Forget projectiles of this world, otherwise they would retain the entire old world in memory.
-     */
     public static void reset() {
         FLIGHTS.clear();
         VISIBLE.clear();
