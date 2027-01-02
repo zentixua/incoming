@@ -277,20 +277,19 @@ public final class Engine {
     private void forget(long tick) { kept.replaceAll((c, l) -> l.stream().allMatch(k -> k.until() >= tick) ? l : l.stream().filter(k -> k.until() >= tick).toList()); kept.values().removeIf(List::isEmpty); }
 
     /** Whether there is land to be let go. */
-    synchronized boolean holds() { return idle() && (!pages.isEmpty() || !fresh.isEmpty() || kept.values().stream().anyMatch(l -> l.stream().anyMatch(k -> k.until() < world))); }
+    synchronized boolean holds() { return still() && (!due.holds(pages.keySet()) || !fresh.isEmpty() || kept.values().stream().anyMatch(l -> l.stream().anyMatch(k -> k.until() < world))); }
 
-    /** What the laws keep of it stays, and the deed's answers with it. */
+    /** What the laws keep of it stays, and the deed's answers with it; so does land something is still to be written to, for no copy of it says what it will be. */
     private void letGo() {
         // only when the log is played again is there anything left to do here
-        while (!idle()) if (!work()) throw new IllegalStateException("the log does not come to where it once was");
+        while (!still()) if (!work()) throw new IllegalStateException("the log does not come to where it once was");
         forget(world);
-        for (Page p : pages.values()) past += p.added(laws);
-        pages.clear();
+        pages.entrySet().removeIf(e -> { if (due.holds(Set.of(e.getKey()))) return false; past += e.getValue().added(laws); return true; });
         now.clear();
         fresh.clear();
         moved = true;
         due.forget();
-        Set<Long> still = new HashSet<>();
+        Set<Long> still = due.deeds();
         kept.values().forEach(l -> l.forEach(k -> still.add(k.deed())));
         answers.keySet().retainAll(still);
         books.close(still);
@@ -334,6 +333,8 @@ public final class Engine {
     public synchronized long world() { return world; }
     public synchronized long behind() { return world - floor() + 1; }
     public synchronized boolean idle() { return mail.isEmpty() && due.isEmpty(); }
+    /** Nothing is on its way; all there may be is what waits to be written, for land that is not in memory as long as it takes. */
+    public synchronized boolean still() { return mail.isEmpty(); }
     public synchronized void rest(long ms) throws InterruptedException { wait(ms); }
 
     /** The books against what is there: nought each, whatever still runs. Milligrams of blocks; then all kinds of what flies. */

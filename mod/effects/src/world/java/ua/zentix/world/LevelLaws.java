@@ -80,6 +80,8 @@ final class LevelLaws implements Keeper {
     private static final int COMES_BACK = 200;
     /** Something is under way: else no change is worth a look. */
     private boolean goes;
+    /** Land that is not in memory and has something to be written to it. With nothing else under way the engine rests until some of it is there. */
+    private Set<Long> owed = Set.of();
     /** Chunks that came from a save nobody here knows. */
     private final Set<Long> strange = ConcurrentHashMap.newKeySet();
     private volatile boolean closed;
@@ -99,8 +101,14 @@ final class LevelLaws implements Keeper {
         journal = new Journal(shelf, of, engine);
         hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L));
         away = new Away(level, names, WORKERS, this::read);
-        goes = !engine.idle();
-        if (goes) Base.LOG.info("The laws go on in {}: {} chunks were being worked on when the world closed", level.dimension().location(), journal.unsaved.chunks().size());
+        rests();
+        if (goes || !owed.isEmpty()) Base.LOG.info("The laws go on in {}: {} chunks were being worked on when the world closed", level.dimension().location(), journal.unsaved.chunks().size());
+    }
+
+    /** Whether there is anything to do in this world as it is now. */
+    private void rests() {
+        owed = engine.still() ? engine.owed() : Set.of();
+        goes = !engine.still() || owed.stream().anyMatch(hand::near);
     }
 
     /** Something is given, to come in so many ticks; nothing follows within this call. */
@@ -127,6 +135,8 @@ final class LevelLaws implements Keeper {
 
     /** Every change of a block of this world comes here, thousands in a tick. */
     void became(BlockPos at, BlockState was) {
+        // at the edge of what is in memory a mod may reach over into land that waits for the rest of it
+        if (!goes && !owed.isEmpty() && owed.contains(At.chunk(At.of(at.getX(), at.getY(), at.getZ())))) begins();
         // a hand's own write is told by the writer; what follows from it beside that place is the game's
         if (goes && !hand.own(at)) changes.putIfAbsent(at.immutable(), was);
     }
@@ -156,8 +166,15 @@ final class LevelLaws implements Keeper {
         // what was brought forward is newer than its save
         if (journal.unsaved.concerns(n)) c.setUnsaved(true);
         loaded.add(c.getPos().toLong());
+        if (!goes && pays(c.getPos())) begins();
         if (goes && present.add(n)) journal.hear(new Line.Present(n, true));
         if (strange.remove(n)) meets(c, n);
+    }
+
+    /** With this chunk there, something owed near it can be written. */
+    private boolean pays(ChunkPos at) {
+        if (!owed.isEmpty()) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (owed.contains(At.chunk(at.x + x, at.z + z)) && hand.near(At.chunk(at.x + x, at.z + z))) return true;
+        return false;
     }
 
     void unloaded(LevelChunk c) {
@@ -272,7 +289,7 @@ final class LevelLaws implements Keeper {
         tell();
         journal.tick();
         kick();
-        goes = !engine.idle();
+        rests();
     }
 
     /** With the game's own saving: the record takes the place of the log. */

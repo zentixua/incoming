@@ -1,6 +1,8 @@
 package ua.zentix.world;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -15,6 +17,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.WorldRules;
+import ua.zentix.laws.core.At;
 
 /** The thinnest line through all of it: a charge is given, a whole house answers, the world is written, and it is over. */
 @GameTestHolder(Base.ID)
@@ -43,15 +46,15 @@ public final class LineGameTests {
     }
 
     private static AABB around(GameTestHelper t) {
-        return new AABB(t.absolutePos(new BlockPos(5, 3, 5))).inflate(60, 30, 60);
+        return new AABB(t.absolutePos(new BlockPos(5, 3, 5))).inflate(120, 30, 120);
     }
 
     /** In every chest and lying about. */
     static int diamonds(GameTestHelper t) {
         int n = 0;
         for (ItemEntity e : t.getLevel().getEntitiesOfClass(ItemEntity.class, around(t))) if (e.getItem().is(Items.DIAMOND)) n += e.getItem().getCount();
-        for (BlockPos p : BlockPos.betweenClosed(t.absolutePos(new BlockPos(-20, -2, -20)), t.absolutePos(new BlockPos(30, 14, 30))))
-            if (t.getLevel().getBlockEntity(p) instanceof Container c) n += c.countItem(Items.DIAMOND);
+        for (BlockPos p : BlockPos.betweenClosed(t.absolutePos(new BlockPos(-100, -2, -100)), t.absolutePos(new BlockPos(110, 14, 110))))
+            if (t.getLevel().hasChunk(p.getX() >> 4, p.getZ() >> 4) && t.getLevel().getBlockEntity(p) instanceof Container c) n += c.countItem(Items.DIAMOND);
         return n;
     }
 
@@ -61,6 +64,18 @@ public final class LineGameTests {
         return n;
     }
 
+    /** Over, or not yet: here ticks go by as fast as they can, and the laws work beside them in a time of their own, so each tick that waits for them lasts as one of the game's may. */
+    static void over(GameTestHelper t, LevelLaws laws) {
+        if (!laws.goes()) return;
+        try {
+            Thread.sleep(20);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        String doing = laws.engine.doing();
+        t.fail("still under way: " + doing.substring(0, Math.min(700, doing.length())));
+    }
+
     @GameTest(template = "pad", batch = "line_one", timeoutTicks = 1200)
     public static void oneChargeOneHouse(GameTestHelper t) {
         int stood = house(t), had = diamonds(t);
@@ -68,13 +83,19 @@ public final class LineGameTests {
         t.assertFalse(laws.goes(), "something is under way before anything was given");
         WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(WorldRules.ALL), 0);
         long began = System.nanoTime();
-        boolean[] said = {false};
+        int[] far = {-1};
         t.succeedWhen(() -> {
-            t.assertFalse(laws.goes(), "still under way: " + laws.engine.doing());
+            over(t, laws);
+            // what flew further than the game has land in memory waits for it, and the engine rests meanwhile
+            if (far[0] < 0) {
+                Set<Long> owed = laws.engine.owed();
+                far[0] = owed.size();
+                Base.LOG.info("LINE one house: {} steps, {} in vain, {} ticks, {} ms, {} chunks far off are owed something", laws.engine.steps, laws.engine.vain, t.getTick(), (System.nanoTime() - began) / 1_000_000, far[0]);
+                for (long c : owed) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) t.getLevel().setChunkForced(At.cx(c) + x, At.cz(c) + z, true);
+            }
+            t.assertTrue(laws.engine.idle(), "land is there and what is owed to it is not: " + laws.engine.owed().size());
             int left = boards(t), have = diamonds(t);
-            if (!said[0]) Base.LOG.info("LINE one house: {} of {} boards left, {} diamonds, {} steps, {} in vain, {} ticks, {} ms, off {}", left, stood, have, laws.engine.steps, laws.engine.vain, t.getTick(),
-                    (System.nanoTime() - began) / 1_000_000, List.of(java.util.Arrays.stream(laws.engine.audit()).boxed().toArray()));
-            said[0] = true;
+            Base.LOG.info("LINE one house: {} of {} boards left, {} diamonds, off {}", left, stood, have, List.of(Arrays.stream(laws.engine.audit()).boxed().toArray()));
             t.assertTrue(left < stood, "nothing broke");
             t.assertTrue(have == had, have + " diamonds of " + had);
             for (long off : laws.engine.audit()) t.assertTrue(off == 0, "the sum does not close");
@@ -88,7 +109,7 @@ public final class LineGameTests {
         LevelLaws laws = WorldLaws.of(t.getLevel());
         WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(new WorldRules(false, true, true, true, true)), 0);
         t.succeedWhen(() -> {
-            t.assertFalse(laws.goes(), "still under way: " + laws.engine.doing());
+            over(t, laws);
             t.assertTrue(boards(t) == stood && diamonds(t) == had, boards(t) + " of " + stood + " boards left");
         });
     }

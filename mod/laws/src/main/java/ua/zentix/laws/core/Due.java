@@ -43,7 +43,11 @@ final class Due {
     boolean lost(Write.Piece p, long tick) { return lost.getOrDefault(p, Long.MAX_VALUE) <= tick; }
     Set<Long> chunks() { return Set.copyOf(by.keySet()); }
     boolean isEmpty() { return keys.isEmpty(); }
-    void forget() { lost.clear(); }
+    /** What was never to be had and nobody waits for any more. */
+    void forget() { Set<Write.Piece> of = new TreeSet<>(); for (Write w : keys.values()) of.add(w.piece()); lost.keySet().retainAll(of); }
+    /** Whether something is to be written to each of them. */
+    boolean holds(Set<Long> chunks) { return by.keySet().containsAll(chunks); }
+    Set<Long> deeds() { Set<Long> s = new HashSet<>(); for (Write w : keys.values()) s.add(w.deed()); return s; }
     long oldest(long chunk) { TreeSet<Write> l = by.get(chunk); return l == null ? Long.MAX_VALUE : l.first().tick(); }
     List<Write> all() { List<Write> l = new ArrayList<>(keys.values()); Collections.sort(l); return l; }
 
