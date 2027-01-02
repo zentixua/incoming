@@ -93,6 +93,7 @@ final class Bursts {
             double best = Struck.LINK * Math.cbrt(b.kg() * by.facts.substance(b.substance()).get("bursts") / 4.6e6), first = Double.MAX_VALUE;
             for (int k = 0; k < off.length; k++) first = Math.min(first, off[k] = s.loose(o.buildings.get(k).getFirst()) ? Double.MAX_VALUE : off(b, o.buildings.get(k)));
             for (int k = 0; k < off.length; k++) blow(b, o.front, o.buildings.get(k), o.reach, off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE);
+            torn(o);
             if (b.given()) s.move(b.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(b.kg() * 1e6));
             s.move(b.deed(), b.given() ? Holder.GIVEN : Holder.FUEL, Holder.SKY, Holder.J, Math.round(by.joules(b) * 100));
         }
@@ -109,6 +110,23 @@ final class Bursts {
             s.kept(places);
             open = open.stream().filter(o -> { Set<Long> l = o.takes(); return o.asked.addAll(l) && o.firm.addAll(s.kept(List.of(o.b.deed()), l)); }).toList();
         }
+    }
+
+    /** Leaves, grass, crops, torches: nothing stands on them, so the front alone says whether they go, each when it comes there. By chunks, or a wood would be one piece of work. */
+    private void torn(One o) {
+        record When(long in, long chunk) {}
+        Map<When, List<Long>> l = new TreeMap<>(Comparator.comparingLong(When::in).thenComparingLong(When::chunk));
+        for (long at : o.takes()) {
+            int c = s.at(at);
+            if (c == 0 || by.stuff(c).solid() || o.firm.contains(at)) continue;
+            l.computeIfAbsent(new When(by.ticks(o.b, Math.sqrt(sq(At.x(at) - At.x(o.b.at())) + sq(At.y(at) - At.y(o.b.at())) + sq(At.z(at) - At.z(o.b.at())))), At.chunk(at)), k -> new ArrayList<>()).add(at);
+        }
+        l.forEach((w, of) -> {
+            long[] at = of.stream().mapToLong(a -> a).toArray();
+            boolean[] bits = new boolean[at.length];
+            Arrays.fill(bits, true);
+            s.send(w.in, new Dug(o.b.deed(), at, Arrays.stream(at).mapToInt(s::at).toArray(), new float[3 * at.length], bits, false));
+        });
     }
 
     private static double off(Burst b, List<Long> l) {

@@ -12,11 +12,14 @@ final class Hits {
     /** Burnt through, by the deed that lit it. */
     final Map<Long, Long> taken = new HashMap<>();
 
-    /** Crushed by a charge that touched it, by whose. */
-    final Map<Long, Long> bored = new HashMap<>();
+    /** It goes whatever holds it: by whose doing, how fast, blocks a tick, or in bits. */
+    record Dig(long deed, float vx, float vy, float vz, boolean bits) {}
+    final Map<Long, Dig> dug = new HashMap<>();
+    /** Of two that take one block the earlier deed has it. */
+    void dig(Mails.Dug d, int k) { dug.merge(d.at()[k], new Dig(d.deed(), d.way()[3 * k], d.way()[3 * k + 1], d.way()[3 * k + 2], d.bits()[k]), (a, b) -> b.deed < a.deed ? b : a); }
 
     /** By whose doing another law takes that block, or null. */
-    Long takes(long at) { Long b = bored.get(at); return b != null ? b : taken.get(at); }
+    Long takes(long at) { Dig d = dug.get(at); return d != null ? (Long) d.deed : taken.get(at); }
 
     void blow(Mails.Blow b) { for (long at : b.at()) blows.computeIfAbsent(at, a -> Collections.newSetFromMap(new IdentityHashMap<>())).add(b); }
     void add(long at, Hit h) { on.computeIfAbsent(at, a -> new ArrayList<>()).add(h); }

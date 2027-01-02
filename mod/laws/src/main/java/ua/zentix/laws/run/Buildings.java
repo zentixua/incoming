@@ -18,10 +18,11 @@ final class Buildings {
     static final int SLEEPS = 200;
     private final Step s;
     private final Fires fires;
+    private final Slides slides;
     private final Run by;
     private final Set<Long> gone = new HashSet<>();
 
-    Buildings(Step s, Fires fires, Run by) { this.s = s; this.fires = fires; this.by = by; }
+    Buildings(Step s, Fires fires, Slides slides, Run by) { this.s = s; this.slides = slides; this.fires = fires; this.by = by; }
 
     /** @return what has gone */
     Set<Long> ask(Hits h) {
@@ -29,12 +30,12 @@ final class Buildings {
         all.addAll(h.on.keySet());
         all.addAll(h.blows.keySet());
         all.addAll(h.taken.keySet());
-        all.addAll(h.bored.keySet());
+        all.addAll(h.dug.keySet());
         Set<Long> done = new HashSet<>();
         List<One> todo = new ArrayList<>();
         List<Long> alone = new ArrayList<>();
         Map<Long, Set<Long>> land = new TreeMap<>();
-        for (var e : h.bored.entrySet()) if (!by.built(s.at(e.getKey())) && by.stuff(s.at(e.getKey())).form() != Stuff.Form.FIRM) land.computeIfAbsent(e.getValue(), d -> new TreeSet<>(Hangs.ORDER)).add(e.getKey());
+        for (var e : h.dug.entrySet()) if (!by.built(s.at(e.getKey())) && by.stuff(s.at(e.getKey())).form() != Stuff.Form.FIRM) land.computeIfAbsent(e.getValue().deed(), d -> new TreeSet<>(Hangs.ORDER)).add(e.getKey());
         Set<Long> no = s.kept(land);
         land.forEach((d, l) -> { for (long a : l) if (!no.contains(a)) goes(d, a, 0, 0, 0, Set.of(), h); });
         for (long a : all) if (!done.contains(a) && by.built(s.at(a))) { if (s.loose(a)) { alone.add(a); continue; } List<Long> l = building(a); done.addAll(l); todo.add(new One(l, h)); }
@@ -50,7 +51,7 @@ final class Buildings {
 
     /** These blocks' buildings belong to the step. */
     static void own(Step s, Set<Long> blocks, Run by) {
-        Buildings b = new Buildings(s, null, by);
+        Buildings b = new Buildings(s, null, null, by);
         Set<Long> done = new HashSet<>();
         for (long a : blocks) if (!done.contains(a) && by.built(s.at(a))) { if (s.loose(a)) s.own(List.of(At.chunk(a))); else done.addAll(b.building(a)); }
     }
@@ -289,6 +290,7 @@ final class Buildings {
         long mg = by.mg(c) - fires.out(at);
         gone.add(at);
         over(s, deed, at);
+        slides.opens(deed, at);
         if (store != null || h.taken.containsKey(at)) {
             s.clear(deed, at, mg);
             s.move(deed, Holder.BLOCKS, Holder.SKY, Holder.KG, mg);
@@ -299,7 +301,9 @@ final class Buildings {
         }
         Write.Piece p = s.take(deed, at, mg);
         s.move(deed, Holder.BLOCKS, Holder.PIECES, Holder.KG, mg);
-        if (h.bored.containsKey(at)) { s.bits(deed, at, p, c, mg); s.move(deed, Holder.PIECES, Holder.GROUND, Holder.KG, mg); return; }
+        Hits.Dig dug = h.dug.get(at);
+        if (dug != null && dug.bits()) { s.bits(deed, at, p, c, mg); s.move(deed, Holder.PIECES, Holder.GROUND, Holder.KG, mg); return; }
+        if (dug != null) { vx = dug.vx(); vy = dug.vy(); vz = dug.vz(); }
         if (by.outside) {
             Loose l = new Loose(deed, p, c, mg, vx, vy, vz);
             for (int k = Holder.J; k < Holder.KINDS; k++) s.move(deed, k == Holder.J ? Holder.SKY : Holder.GROUND, Holder.PIECES, k, by.has(l, k));

@@ -10,10 +10,12 @@ final class Pieces {
     private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     private final Step s;
     private final Hits hits;
+    private final Slides slides;
     private final Run by;
-    private final Set<Long> laid = new HashSet<>();
+    /** Where something has come to lie in this step. */
+    final Set<Long> laid = new HashSet<>();
 
-    Pieces(Step s, Hits hits, Run by) { this.s = s; this.hits = hits; this.by = by; }
+    Pieces(Step s, Hits hits, Slides slides, Run by) { this.s = s; this.slides = slides; this.hits = hits; this.by = by; }
 
     /** What a piece of that weight and speed has of a kind, in the account's numbers. */
     static long has(long mg, double vx, double vy, double vz, int kind) {
@@ -109,6 +111,7 @@ final class Pieces {
             s.move(deed, Holder.PIECES, Holder.BLOCKS, Holder.KG, mg);
             s.move(deed, Holder.WHOLE, Holder.BLOCKS, Holder.KG, by.mg(code) - mg);
             s.send(1, new Rest(deed, at));
+            slides.lies(deed, at, code);
             return;
         }
         drops(deed, p, code, mg, place);
@@ -126,6 +129,7 @@ final class Pieces {
         long mg = by.mg(c) - fires.out(at);
         gone.add(at);
         Buildings.over(s, r.deed(), at);
+        slides.opens(r.deed(), at);
         s.move(r.deed(), Holder.BLOCKS, Holder.PIECES, Holder.KG, mg);
         Write.Piece p = s.take(r.deed(), at, mg);
         if (by.outside) s.let(new Loose(r.deed(), p, c, mg, 0, 0, 0)); else again(r.deed(), p, c, mg, at);

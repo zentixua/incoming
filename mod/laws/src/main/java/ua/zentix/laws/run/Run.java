@@ -38,7 +38,14 @@ public final class Run implements Laws {
     public static Mail light(long deed, long at) { return new Light(deed, at); }
 
     /** A charge has crushed these blocks where it touched them: they are in bits. To be given for the tick before its burst, whose front then finds the hole. Land among them goes too. */
-    public static Mail bored(long deed, long[] at) { return new Bored(deed, at); }
+    public static Mail bored(long deed, long[] at) { boolean[] b = new boolean[at.length]; Arrays.fill(b, true); return new Dug(deed, at, new int[at.length], new float[3 * at.length], b, true); }
+    /** The same where some of it is thrown out whole: {@code way} m/s, three numbers a block; {@code bits}: these are crushed. */
+    public static Mail dug(long deed, long[] at, double[] way, boolean[] bits) { return new Dug(deed, at, new int[at.length], ways(way), bits.clone(), true); }
+    private static float[] ways(double[] v) {
+        float[] w = new float[v.length];
+        for (int k = 0; k < v.length; k += 3) { double l = Math.sqrt(v[k] * v[k] + v[k + 1] * v[k + 1] + v[k + 2] * v[k + 2]) / 20, less = (l > FASTEST ? FASTEST / l : 1) / 20; for (int q = 0; q < 3; q++) w[k + q] = (float) (v[k + q] * less); }
+        return w;
+    }
     /** It lies there now as a block, or over it if that place is taken; on the third it is an item. */
     public static Mail landed(Loose l, long place) { return new Landed(l, place, Mails.How.LIES); }
     public static Mail dropped(Loose l, long place) { return new Landed(l, place, Mails.How.ITEM); }
@@ -62,8 +69,10 @@ public final class Run implements Laws {
         Fires fires = new Fires(s, this);
         Hits hits = new Hits();
         Bursts bursts = new Bursts(s, this);
-        Pieces down = new Pieces(s, hits, this);
+        Slides slides = new Slides(s, this);
+        Pieces down = new Pieces(s, hits, slides, this);
         List<Rest> rests = new ArrayList<>();
+        List<Slips> slips = new ArrayList<>();
         List<Lies> lies = new ArrayList<>();
         List<Burst> off = new ArrayList<>();
         List<Landed> landed = new ArrayList<>();
@@ -72,11 +81,12 @@ public final class Run implements Laws {
             case Blow b -> hits.blow(b);
             case Goes g -> { }
             case Fly f -> down.flies(f);
-            case Bored b -> { s.own(toSet(b.chunks())); for (long at : b.at()) if (s.at(at) != 0) hits.bored.merge(at, b.deed(), Math::min); }
+            case Dug d -> { s.own(toSet(d.chunks())); for (int k = 0; k < d.at().length; k++) { int c = s.at(d.at()[k]); if (c != 0 && (d.code()[k] == 0 || d.code()[k] == c)) hits.dig(d, k); } }
             case Lies l -> lies.add(l);
             case Landed l -> landed.add(l);
             case Knock k -> { if (At.y(k.at()) >= bottom && s.at(k.at()) != 0) hits.add(k.at(), new Hits.Hit(k.deed(), k.face(), k.peak(), k.push(), k.speed())); }
             case Rest r -> rests.add(r);
+            case Slips l -> slips.add(l);
             case Light l -> fires.light(l);
             case Bell b -> fires.bell(b, hits);
             default -> throw new IllegalStateException(m.toString());
@@ -85,13 +95,29 @@ public final class Run implements Laws {
         // who comes first to one place: by the piece, never by where in the world it is
         lies.sort(Comparator.<Lies>comparingLong(l -> l.f().piece().tick()).thenComparing(l -> l.f().piece().at(), Hangs.ORDER));
         for (Lies l : lies) down.meets(l);
-        Set<Long> gone = new Buildings(s, fires, this).ask(hits);
+        Set<Long> gone = new Buildings(s, fires, slides, this).ask(hits);
         landed.sort(Comparator.comparingLong((Landed l) -> l.piece().piece().tick()).thenComparing(l -> l.piece().piece().at(), Hangs.ORDER));
         down.asks(lies, landed, rests, gone);
         for (Lies l : lies) down.lies(l, gone);
         for (Landed l : landed) down.landed(l);
         for (Rest r : rests) down.rests(r, gone, fires);
+        slides.slips(slips, gone, down.laid);
+        slides.sends();
         fires.keep();
+    }
+    /** A whole block leaves its place with that speed, blocks a tick: from now on it is a piece. */
+    void loosens(Step s, long deed, long at, int c, long mg, double vx, double vy, double vz) {
+        Write.Piece p = s.take(deed, at, mg);
+        s.move(deed, Holder.BLOCKS, Holder.PIECES, Holder.KG, mg);
+        if (outside) {
+            Loose l = new Loose(deed, p, c, mg, vx, vy, vz);
+            for (int k = Holder.J; k < Holder.KINDS; k++) s.move(deed, k == Holder.J ? Holder.SKY : Holder.GROUND, Holder.PIECES, k, has(l, k));
+            s.let(l);
+            return;
+        }
+        Fly f = new Fly(deed, p, c, mg, .5, .5, .5, vx, vy, vz, false);
+        Pieces.gets(s, f, 0, 0, 0, Holder.SKY, Holder.GROUND);
+        s.send(1, f);
     }
     static Set<Long> toSet(long[] l) { Set<Long> s = new TreeSet<>(); for (long v : l) s.add(v); return s; }
 
@@ -139,21 +165,22 @@ public final class Run implements Laws {
             case Burst b -> reach(b) + thrown(FASTEST);
             case Blow b -> thrown(FASTEST);
             case Knock k -> thrown(k.speed());
-            case Bored b -> thrown(FASTEST);
+            case Dug d -> thrown(d.speed());
             case Goes g -> thrown(FASTEST);
             // what it hits may fly on with the speed it has by then, and no quicker (Hits.Hit)
             case Lies l -> l.f().hard() ? thrown(l.f().speed()) : 1;
             case Fly f -> (f.hard() ? thrown(Math.sqrt(f.speed() * f.speed() + 2 * G * (HIGH + Math.max(0, f.y())))) : 0) + 2 + Math.hypot(f.vx(), f.vz()) * (Math.max(0, f.vy()) + Math.sqrt(f.vy() * f.vy() + 2 * G * (HIGH + Math.max(0, f.y())))) / G;
             case Bell b -> 0;
+            case Slips l -> thrown(Slides.PACE) + Slides.WIDE;
             default -> 1;
         };
     }
     /** How far a piece of that speed can come. What is flown outside comes back as something said, like a player's doing: nobody waits for it. */
     private double thrown(double v) { return outside ? 1 : 2 + v / G * Math.sqrt(v * v + 2 * G * HIGH); }
 
-    @Override public boolean said(Mail m) { return m instanceof Burst b && b.given() || m instanceof Bored; }
+    @Override public boolean said(Mail m) { return m instanceof Burst b && b.given() || m instanceof Dug d && d.given(); }
 
-    @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Blow || m instanceof Goes || m instanceof Bored ? 0 : -1; }
+    @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Blow || m instanceof Goes || m instanceof Dug ? 0 : -1; }
 
     @Override public double head(Mail m) {
         return !(m instanceof Burst b) || !b.given() ? 0 : heads.computeIfAbsent(new Charge(b), c -> {

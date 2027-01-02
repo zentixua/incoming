@@ -11,11 +11,11 @@ import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
-/** Ten blocks of a made-up world out of today's own materials. */
+/** Some blocks of a made-up world out of today's own materials. */
 public final class PlainFacts implements Facts {
-    public static final int AIR = 0, BOARDS = 1, LOG = 2, BRICK = 3, STONE = 4, GLASS = 5, CONCRETE = 6, SOIL = 7, CHEST = 8, STORE = 9;
-    private static final List<String> NAMES = List.of("air", "boards", "log", "brick", "stone", "glass", "concrete", "soil", "chest", "store");
-    private static final List<Stuff> STUFF = List.of(Stuff.AIR, of(Material.BOARDS), of(Material.LOG), of(Material.BRICK), of(Material.MASONRY), of(Material.GLASS), of(Material.CONCRETE), of(Material.SOIL), of(Material.GOODS), of(Material.GOODS));
+    public static final int AIR = 0, BOARDS = 1, LOG = 2, BRICK = 3, STONE = 4, GLASS = 5, CONCRETE = 6, SOIL = 7, CHEST = 8, STORE = 9, LEAVES = 10, PLANT = 11, SAND = 12;
+    private static final List<String> NAMES = List.of("air", "boards", "log", "brick", "stone", "glass", "concrete", "soil", "chest", "store", "leaves", "plant", "sand");
+    private static final List<Stuff> STUFF = List.of(Stuff.AIR, of(Material.BOARDS), of(Material.LOG), of(Material.BRICK), of(Material.MASONRY), of(Material.GLASS), of(Material.CONCRETE), of(Material.SOIL), of(Material.GOODS), of(Material.GOODS), of(Material.LEAVES), of(Material.PLANT), of(Material.SOIL));
     /** J/kg of TNT at the burst, and of wood. */
     public static final double TNT = 4.6e6, WOOD = 15e6;
     private static Stuff of(Material m) { return Stuff.of(m, 1).even(); }
@@ -24,6 +24,7 @@ public final class PlainFacts implements Facts {
     @Override public SortedMap<String, Double> holds(int code) { return code == AIR ? new TreeMap<>() : new TreeMap<>(Map.of(code == BOARDS || code == LOG ? "wood" : code == STORE ? "tnt" : NAMES.get(code), stuff(code).mass())); }
     @Override public int turned(int code, String how) { return how.equals("burnt") && (code == BOARDS || code == LOG) ? AIR : code; }
     @Override public Store store(int code) { return code == STORE ? new Store("tnt", 5, 100, 570) : null; }
+    @Override public double slope(int code) { return code == SAND ? .7 : Double.NaN; }
     @Override public String name(int code) { return NAMES.get(code); }
     @Override public int code(String name) { return Math.max(0, NAMES.indexOf(name)); }
 
@@ -34,7 +35,7 @@ public final class PlainFacts implements Facts {
             default -> null;
         };
         return has == null ? null : new Substance() {
-            @Override public String name() { return name; }
+    @Override public String name() { return name; }
             @Override public double get(String what) { return has.getOrDefault(what, Double.NaN); }
             @Override public Front.Curve curve(double kg) { return has.containsKey("bursts") ? ua.zentix.destruction.law.Doors.tnt(kg * has.get("bursts") / TNT) : null; }
         };

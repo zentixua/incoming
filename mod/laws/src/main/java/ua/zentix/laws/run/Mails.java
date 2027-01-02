@@ -9,6 +9,8 @@ import ua.zentix.laws.seam.Front;
 
 import java.io.*;
 import java.util.Arrays;
+import java.util.Set;
+import java.util.TreeSet;
 
 /** What is on its way from one step to the next, and what is kept of a place. Each is written as its number and then its parts in order. */
 final class Mails {
@@ -69,10 +71,39 @@ final class Mails {
         public long[] chunks() { return in(at); }
         public void write(DataOutput o) throws IOException { o.writeByte(9); o.writeLong(deed); o.writeLong(at); o.writeByte(face); o.writeDouble(peak); o.writeDouble(push); o.writeDouble(speed); }
     }
-    /** These blocks are crushed where they are by a charge that touches them. */
-    record Bored(long deed, long[] at) implements Mail {
+    /**
+     * These blocks go whatever holds them: a charge that touches them has dug or crushed them, or a front has torn them off.
+     *
+     * @param code what stood there when that was worked out: if it is something else by now it stays; 0: whatever it is
+     * @param way  how fast each leaves, blocks a tick, three numbers a block
+     * @param bits nothing is left of it but bits
+     * @param given somebody outside has said it
+     */
+    record Dug(long deed, long[] at, int[] code, float[] way, boolean[] bits, boolean given) implements Mail {
         public long[] chunks() { return Mails.chunks(at); }
-        public void write(DataOutput o) throws IOException { o.writeByte(10); o.writeLong(deed); Bytes.longs(o, at); }
+        double speed() { double v = 0; for (int k = 0; k < at.length; k++) if (!bits[k]) v = Math.max(v, Math.sqrt(way[3 * k] * way[3 * k] + way[3 * k + 1] * way[3 * k + 1] + way[3 * k + 2] * way[3 * k + 2])); return v; }
+        public void write(DataOutput o) throws IOException {
+            o.writeByte(10); o.writeLong(deed); o.writeBoolean(given); o.writeInt(at.length);
+            for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeInt(code[k]); o.writeBoolean(bits[k]); if (!bits[k]) for (int q = 0; q < 3; q++) o.writeFloat(way[3 * k + q]); }
+        }
+        static Dug read(DataInput i) throws IOException {
+            long d = i.readLong();
+            boolean given = i.readBoolean();
+            int n = i.readInt();
+            long[] at = new long[n]; int[] c = new int[n]; float[] w = new float[3 * n]; boolean[] b = new boolean[n];
+            for (int k = 0; k < n; k++) { at[k] = i.readLong(); c[k] = i.readInt(); b[k] = i.readBoolean(); if (!b[k]) for (int q = 0; q < 3; q++) w[3 * k + q] = i.readFloat(); }
+            return new Dug(d, at, c, w, b, given);
+        }
+    }
+    /** Loose matter is looked at: round places that have opened, or the blocks there themselves. */
+    record Slips(long deed, long[] at, boolean opened) implements Mail {
+        /** All it may write in: whatever else comes there in that tick is answered with it. */
+        public long[] chunks() {
+            Set<Long> l = new TreeSet<>();
+            for (long a : at) for (int x = -Slides.WIDE; x <= Slides.WIDE; x += 2 * Slides.WIDE) for (int z = -Slides.WIDE; z <= Slides.WIDE; z += 2 * Slides.WIDE) l.add(At.chunk(At.of(At.x(a) + x, 0, At.z(a) + z)));
+            return l.stream().mapToLong(c -> c).toArray();
+        }
+        public void write(DataOutput o) throws IOException { o.writeByte(11); o.writeLong(deed); Bytes.longs(o, at); o.writeBoolean(opened); }
     }
     /** What lies there since the tick before: does it still lie on something? */
     record Rest(long deed, long at) implements Mail {
@@ -95,7 +126,8 @@ final class Mails {
             case 0 -> new Burst(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readBoolean());
             case 1 -> Blow.read(i);
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
-            case 10 -> new Bored(i.readLong(), Bytes.longs(i));
+            case 10 -> Dug.read(i);
+            case 11 -> new Slips(i.readLong(), Bytes.longs(i), i.readBoolean());
             case 8 -> new Landed(Loose.read(i), i.readLong(), How.values()[i.readByte()]);
             case 9 -> new Knock(i.readLong(), i.readLong(), i.readByte(), i.readDouble(), i.readDouble(), i.readDouble());
             case 2 -> new Fly(i.readLong(), Piece.read(i), i.readInt(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readBoolean());
@@ -128,8 +160,16 @@ final class Mails {
         public void write(DataOutput o) throws IOException { o.writeByte(1); o.writeLong(deed); o.writeLong(at); o.writeLong(since); o.writeInt(age); o.writeLong(burnt); o.writeLong(bell); }
     }
 
+    /** Loose matter is on its way down to the foot of that column, until then. */
+    record Pours(long deed, long at, long until) implements Kept {
+        public long[] chunks() { return in(at); }
+        public void write(DataOutput o) throws IOException { o.writeByte(2); o.writeLong(deed); o.writeLong(at); o.writeLong(until); }
+    }
+
     static Kept kept(DataInput i) throws IOException {
-        if (i.readByte() == 1) return new Fire(i.readLong(), i.readLong(), i.readLong(), i.readInt(), i.readLong(), i.readLong());
+        byte of = i.readByte();
+        if (of == 2) return new Pours(i.readLong(), i.readLong(), i.readLong());
+        if (of == 1) return new Fire(i.readLong(), i.readLong(), i.readLong(), i.readInt(), i.readLong(), i.readLong());
         long d = i.readLong(), u = i.readLong();
         int n = i.readInt();
         long[] at = new long[n], g = new long[n], by = new long[n]; int[] c = new int[n]; float[] w = new float[3 * n];

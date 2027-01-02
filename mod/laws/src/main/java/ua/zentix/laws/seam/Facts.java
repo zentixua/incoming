@@ -12,6 +12,8 @@ public interface Facts {
     SortedMap<String, Double> holds(int code);
     /** The block this one is when that has been done to it: "burnt", "melted", "frozen", "dried"; 0: nothing is left; itself: it does not turn. */
     int turned(int code, String how);
+    /** Loose matter: how steep it lies, rise over run (sand some 0.7); NaN: it holds together and stands as steep as it is cut. */
+    default double slope(int code) { return Double.NaN; }
     /** What goes off in it, or null. */
     Store store(int code);
     /** Null: nobody knows it. */
