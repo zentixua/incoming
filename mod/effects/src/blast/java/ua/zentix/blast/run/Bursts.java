@@ -22,7 +22,6 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockWindow;
-import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.blast.BlastMod;
@@ -70,6 +69,7 @@ public final class Bursts {
         final @Nullable Object who;
         final int due;
         private volatile @Nullable Question question;
+        private volatile List<Aboard> craft = List.of();
         /** What the same one said before: good until this one's question is made. */
         private volatile @Nullable Early before;
         private volatile boolean dropped;
@@ -85,10 +85,16 @@ public final class Bursts {
             return q != null || b == null ? q : b.question();
         }
 
+        List<Aboard> craft() {
+            Early b = before;
+            return b == null ? craft : b.craft();
+        }
+
         void drop() {
             dropped = true;
             Question q = question();
             if (q != null) q.drop();
+            for (Aboard a : craft()) a.drop();
         }
     }
 
@@ -171,11 +177,6 @@ public final class Bursts {
         });
         for (Said s : said) ahead(g, s.who, List.of(s.what), s.due);
         said.clear();
-        boarded.removeIf(b -> {
-            if (now < b.due) return false;
-            b.drop();
-            return true;
-        });
         early.removeIf(e -> {
             if (now < e.due + KEPT) return false;
             e.drop();
@@ -197,71 +198,19 @@ public final class Bursts {
 
     /** {@link Detonation#ahead}. */
     void ahead(Object who, Detonation d, Vec3 at, int ticks) {
-        aboard(who, d, at, ticks);
-        // one that goes in deep asks for more land, one on a craft was for the craft alone
-        if (d.deep() > 0 || !Craft.near(level, at, 1).isEmpty()) return;
         said.add(new Said(who, new Fore(at, d.kg(), d), level.getServer().getTickCount() + ticks));
     }
 
-    /** A burst near craft, asked of them: who said it, until when it is kept. */
-    private record Boarded(Object who, int due, CompletableFuture<@Nullable Aboard> asked) {
-        void drop() {
-            asked.thenAccept(a -> {
-                if (a != null) a.drop();
-            });
-        }
-    }
-
-    private final List<Boarded> boarded = new ArrayList<>();
-
-    /** Asks what it will do to the craft round it, as they lie now: whoever flies at one aims at it where it is, so the place in its frame is right though the craft flies on. */
-    private void aboard(Object who, Detonation d, Vec3 at, int ticks) {
-        Crafts crafts = Crafts.round(level, at, d.kg(), d.pierced(), Blast.CRATER);
-        if (crafts == null) return;
-        crafts.early = aboard();
-        int due = level.getServer().getTickCount() + ticks + KEPT;
-        BoundingBox box = new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2);
-        BlockWindow left = BlockWindow.shot(level, box);
-        LongOpenHashSet holes = new LongOpenHashSet();
-        for (BlockPos p : d.pierced()) holes.add(p.asLong());
-        List<Boarded> mine = boarded.stream().filter(b -> b.who.equals(who)).toList();
-        boarded.add(new Boarded(who, due, WorkBudget.background("craft", () -> {
-            Blast b = Blasts.count(d, at, d.kg(), Blast.CRATER, left, holes.isEmpty() ? left : BlockWindow.without(left, holes), holes, box, Worn.NONE, true);
-            // in a building they are asked with it, when it comes
-            Ruin.Charge c = charges(at, b, new Sections(left, box), d.pierced()).getFirst();
-            if (crafts.in(Ruin.built(Question.Land.read(left, box), List.of(c), new int[]{box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()}, java.util.Set.of()))) {
-                b.free();
-                return null;
-            }
-            boolean known = !crafts.ask(b, new Sections(left, box), d.way());
-            b.free();
-            // what it said before stands if it is still the same, else it is let go
-            if (!known) for (Boarded o : mine) o.drop();
-            return known ? null : crafts.aboard();
-        }).exceptionally(e -> {
-            BlastMod.LOG.error("Craft could not be asked ahead about a burst at {}", at, e);
-            return null;
-        })));
-    }
-
-    /** All that was asked of craft before its burst and is begun. */
+    /** All that was asked of craft before its burst. */
     List<Aboard> aboard() {
         List<Aboard> l = new ArrayList<>();
-        for (Boarded b : boarded) {
-            Aboard a = b.asked.isDone() && !b.asked.isCompletedExceptionally() ? b.asked.join() : null;
-            if (a != null && !a.dropped()) l.add(a);
-        }
+        for (Early e : early) for (Aboard a : e.craft()) if (!a.dropped()) l.add(a);
         return l;
     }
 
     /** {@link Detonation#off}. */
     void off(Object who) {
         said.removeIf(s -> s.who.equals(who));
-        boarded.removeIf(b -> {
-            if (!b.who.equals(who)) return false;
-            b.drop();
-            return true;
-        });
         early.removeIf(e -> {
             if (!who.equals(e.who)) return false;
             e.drop();
@@ -271,7 +220,7 @@ public final class Bursts {
 
     /** What is said ahead just now by {@code who}, for tests. */
     public boolean expects(Object who) {
-        return said.stream().anyMatch(s -> s.who.equals(who)) || boarded.stream().anyMatch(b -> b.who.equals(who)) || early.stream().anyMatch(e -> who.equals(e.who));
+        return said.stream().anyMatch(s -> s.who.equals(who)) || early.stream().anyMatch(e -> who.equals(e.who));
     }
 
     private record Said(Object who, Fore what, int due) {}
@@ -293,6 +242,12 @@ public final class Bursts {
             else return;
         }
         in.sort(Comparator.comparingDouble((Fore f) -> f.at.y).thenComparingDouble(f -> f.at.x).thenComparingDouble(f -> f.at.z));
+        // as they lie now: whoever flies at one aims at it where it is, so the place in its frame is right though the craft flies on
+        List<@Nullable Crafts> by = new ArrayList<>();
+        for (Fore f : in) by.add(Crafts.round(level, f.at, f.kg, f.what == null ? List.of() : f.what.pierced(), Blast.CRATER));
+        // one that goes in deep asks for more land
+        boolean deep = in.stream().anyMatch(f -> f.what != null && f.what.deep() > 0);
+        if (deep && by.stream().allMatch(c -> c == null)) return;
         Early e = new Early(who, due);
         for (Iterator<Early> i = early.iterator(); who != null && i.hasNext(); ) {
             Early o = i.next();
@@ -312,7 +267,11 @@ public final class Bursts {
                 Cells cells = Worn.of(s, cracks);
                 List<Ruin.Charge> c = new ArrayList<>();
                 LongOpenHashSet touched = new LongOpenHashSet();
-                for (Fore f : in) {
+                Question old = e.question();
+                List<Aboard> had = e.craft(), craft = new ArrayList<>();
+                for (int i = 0; i < in.size(); i++) {
+                    Fore f = in.get(i);
+                    Crafts near = by.get(i);
                     List<BlockPos> through = f.what == null ? List.of() : f.what.pierced();
                     Blast b;
                     if (f.what == null) {
@@ -321,22 +280,44 @@ public final class Bursts {
                     } else {
                         LongOpenHashSet holes = new LongOpenHashSet();
                         for (BlockPos p : through) holes.add(p.asLong());
-                        b = Blasts.count(f.what, f.at, f.kg, Blast.CRATER, left, holes.isEmpty() ? left : BlockWindow.without(left, holes), holes, box, cracks, false);
+                        b = Blasts.count(f.what, f.at, f.kg, Blast.CRATER, left, holes.isEmpty() ? left : BlockWindow.without(left, holes), holes, box, cracks, near != null);
                     }
                     c.addAll(charges(f.at, b, s, through));
                     touched.addAll(LongArrayList.wrap(b.place, b.size));
+                    if (near != null) {
+                        near.early = had;
+                        Aboard a = near.ask(b, cells, f.what == null ? Vec3.ZERO : f.what.way());
+                        if (a != null) craft.add(a);
+                    }
                     b.free();
                 }
                 Question.Land l = new Question.Land(s, cracks, c, touched);
-                Question old = e.question();
-                if (e.dropped || old != null && old.land.same(l)) return null;
-                Question q = new Question(l, eyes, moment, true);
+                // in a building they are asked with it, when it comes
+                if (deep && !l.built.isEmpty()) return null;
+                Aboard fresh = old == null || old.craft == null || by.getFirst() == null ? null : by.getFirst().fresh;
+                boolean land = deep ? old == null : old != null && old.land.same(l), same = had.equals(craft) && (fresh == null || old.craft.lies(fresh));
+                // what was asked with a building is the answer only while both are as they were
+                if (e.dropped || land && same) return null;
+                if (fresh != null) {
+                    craft.clear();
+                    craft.add(fresh);
+                }
+                Question q = null;
+                if (deep) craft.forEach(Aboard::alone);
+                else {
+                    // one burst and its gas: as in Ask
+                    Aboard with = craft.size() == 1 && c.size() == 1 ? craft.getFirst() : null;
+                    for (Aboard a : craft) if (a != with) a.alone();
+                    q = new Question(l, eyes, moment, true, with);
+                }
                 e.question = q;
+                e.craft = craft;
                 e.before = null;
                 // let go in between
-                if (e.dropped || closed) q.drop();
+                if (e.dropped || closed) e.drop();
                 if (old != null) old.drop();
-                q.begin();
+                for (Aboard a : had) if (!craft.contains(a)) a.drop();
+                if (q != null) q.begin();
             } catch (RuntimeException x) {
                 BlastMod.LOG.error("A burst at {} could not be asked ahead", in.getFirst().at, x);
             }
@@ -348,8 +329,6 @@ public final class Bursts {
     void end() {
         closed = true;
         for (Early e : early) e.drop();
-        for (Boarded b : boarded) b.drop();
-        boarded.clear();
         craft.clear();
         for (Ask a : running) if (a.question != null) a.question.end();
         early.clear();
@@ -456,25 +435,44 @@ public final class Bursts {
                 // one burst and its gas: craft in what is built are asked with it. Of several each has its craft alone
                 Aboard craft = of.size() == 1 && c.size() == 1 ? of.getFirst().craft : null;
                 for (One o : of) if (o.craft != null && o.craft != craft) o.craft.alone();
+                if (craft != null && craft.waits()) {
+                    // asked before with what is built here: the answer for both, while both are as they were
+                    Question q = craft.lies() ? claimed(before, l, craft) : null;
+                    if (q != null) {
+                        craft.settled();
+                        return q;
+                    }
+                    for (Early e : before) {
+                        Question o = e.question();
+                        if (o != null && o.craft == craft) o.drop();
+                    }
+                    craft.again();
+                }
                 if (craft != null) {
-                    Question q = new Question(l, eyes, began, craft);
-                    if (q.craft) {
+                    Question q = new Question(l, eyes, began, false, craft);
+                    if (q.craft != null) {
                         q.begin();
                         return q;
                     }
                 }
-                for (Early e : before) {
-                    Question q = e.question();
-                    if (q == null || !q.land.same(l) || !q.claim(began)) continue;
-                    known = true;
-                    return q;
-                }
-                Question q = new Question(l, eyes, began, false);
+                Question q = claimed(before, l, null);
+                if (q != null) return q;
+                q = new Question(l, eyes, began, false, null);
                 if (closed) q.end();
                 q.begin();
                 return q;
             });
             g.last = asked;
+        }
+
+        private @Nullable Question claimed(List<Early> before, Question.Land l, @Nullable Aboard craft) {
+            for (Early e : before) {
+                Question q = e.question();
+                if (q == null || q.craft != craft || !q.land.same(l) || !q.claim(began)) continue;
+                known = true;
+                return q;
+            }
+            return null;
         }
 
         void tick() {
@@ -492,7 +490,12 @@ public final class Bursts {
                     over = true;
                     return;
                 }
-                if (known) early.removeIf(e -> e.question() == question);
+                if (known) early.removeIf(e -> {
+                    if (e.question() != question) return false;
+                    // what has been claimed goes on
+                    e.drop();
+                    return true;
+                });
                 starts();
             }
             List<Question.Part> l = question.next();
