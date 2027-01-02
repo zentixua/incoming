@@ -462,6 +462,36 @@ public final class RuinGameTests {
         }));
     }
 
+    /** A house is no one with its lawn and the hedge behind it; a fence at its lowest corner is its own and is answered once; a charge in a block on its floor lights by the game's rule. */
+    @GameTest(template = "pad", batch = "ruin_lawn", timeoutTicks = 4000)
+    public static void aHouseOnItsLawn(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        switched(test);
+        BlockPos o = land(test, 165);
+        Put put = (x, y, z, b) -> level.setBlock(o.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        put.house(0, 0, 0, 10, 8, 1, Blocks.OAK_PLANKS, Blocks.OAK_PLANKS);
+        for (int x = -12; x <= 30; x++) for (int z = -12; z <= 24; z++) if (level.getBlockState(o.offset(x, 0, z)).isAir() && (x < 0 || x > 10 || z < 0 || z > 8)) put.at(x, 0, z, Blocks.SHORT_GRASS);
+        put.box(11, 0, 0, 38, 3, 3, Blocks.OAK_LEAVES);
+        put.box(-3, 0, 0, -1, 0, 0, Blocks.OAK_FENCE);
+        put.at(5, 0, 2, Blocks.TNT);
+        int[] lit = {0};
+        Own.listen(test, net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class, e -> {
+            if (e.getEntity() instanceof PrimedTnt t && t.blockPosition().distManhattan(o) < 60) lit[0]++;
+        });
+        boolean[] off = {false};
+        test.runAfterDelay(10, () -> Detonation.of(Vec3.atCenterOf(o.offset(2, 0, 2)), 8, Cause.of(Base.id("lab_ruin"), null, null, WorldRules.ALL)).go(level, a -> off[0] = true));
+        int[] still = {0};
+        test.succeedWhen(() -> {
+            if (!off[0] || Blasts.ALL.bursts(level).busy() || Destruction.falls(level, o, 64)) still[0] = 0;
+            test.assertTrue(++still[0] > 40, "still at work");
+            int boards = 0, leaves = 0;
+            for (BlockPos p : BlockPos.betweenClosed(o, o.offset(10, 3, 8))) if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) boards++;
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(25, 0, 0), o.offset(38, 3, 3))) if (level.getBlockState(p).is(Blocks.OAK_LEAVES)) leaves++;
+            test.assertTrue(boards < 120 && leaves == 224 && lit[0] == 1, boards + " boards left, " + leaves + " of 224 leaves far off, " + lit[0] + " charges lit");
+            test.assertFalse(level.getBlockState(o.offset(-1, 0, 0)).is(Blocks.OAK_FENCE), "the fence at the corner stands");
+        });
+    }
+
     private static final Set<Integer> MADE = new HashSet<>();
 
     /** Flat land of its own, far from every other test's. */

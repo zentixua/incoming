@@ -293,9 +293,11 @@ public final class Wreck {
             }
             return;
         }
+        unflown.addAll(all);
         orders.add(() -> {
             IntArrayList falls = new IntArrayList();
             for (Flown.Body b : all) {
+                unflown.remove(b);
                 int n = run.guest(b.from().getX(), b.from().getY(), b.from().getZ(), Materials.of(b.is()));
                 look(n, b.is());
                 keys.put(n, b.key());
@@ -754,6 +756,7 @@ public final class Wreck {
 
     /** Of the {@link #owner}: what has begun to fly and he has not been told of, and places whose blocks he may not have taken out yet, with the tick. */
     private final Queue<Object> begun = new ConcurrentLinkedQueue<>();
+    private final Set<Flown.Body> unflown = ConcurrentHashMap.newKeySet();
     private final Map<Long, Integer> leaving = new ConcurrentHashMap<>();
 
     /** Of blocks whose end is not known the owner is told that they are bits, where they stood. */
@@ -761,6 +764,12 @@ public final class Wreck {
         for (Object key; (key = begun.poll()) != null; ) owner.begins(key);
         keys.forEach((b, key) -> owner.bits(key, run == null || stuck ? centre : from(b)));
         keys.clear();
+        // handed over, and its laws failed before they came to them
+        for (Flown.Body b : unflown) {
+            owner.begins(b.key());
+            owner.bits(b.key(), b.from());
+        }
+        unflown.clear();
     }
 
     /** What has become of the owner's blocks since the last tick. */
@@ -1211,7 +1220,7 @@ public final class Wreck {
 
     /** It came to rest by itself, or broke off: then the next run looks at what it left. */
     void closes() {
-        if (owner != null && !keys.isEmpty()) gives();
+        if (owner != null) gives();
         if (!broken) over();
         free();
     }

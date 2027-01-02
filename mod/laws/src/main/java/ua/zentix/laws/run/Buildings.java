@@ -64,7 +64,11 @@ final class Buildings {
             awake.addAll(o.up);
             if (!o.now.isEmpty()) todo.add(new One(new ArrayList<>(o.now), h, o.was));
         }
-        for (long a : all) if (!done.contains(a) && (by.built(s.at(a)) || by.loose(s.at(a)) && !h.bored.containsKey(a))) { if (s.loose(a) || by.loose(s.at(a))) { alone.add(a); continue; } List<Long> l = building(a, h); done.addAll(l); todo.add(new One(l, h)); }
+        for (long a : all) if (!done.contains(a) && (by.built(s.at(a)) || by.loose(s.at(a)) && !h.bored.containsKey(a))) { if (s.loose(a)) { alone.add(a); continue; }
+            // a fence or a lantern that hangs together with no wall is asked as it stands there, one with a wall is that house's, whichever of it was hit first
+            if (by.loose(s.at(a)) && (!by.built(s.at(a)) || by.together(s, List.of(a)).stream().noneMatch(p -> Hangs.house(by.stands(s, p))))) { alone.add(a); continue; }
+            List<Long> l = building(a, h); done.addAll(l); todo.add(new One(l, h));
+        }
         lone(alone, h);
         Set<Long> round = new TreeSet<>();
         for (One o : todo) o.round(round);

@@ -5,11 +5,9 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.LongFunction;
@@ -200,7 +198,7 @@ public final class Bursts {
     private final List<Gone> under = new ArrayList<>();
     private final List<Early> early = new ArrayList<>();
     /** Events of charges that others have given the engine in its own language: all else that a burst does is done here, and they are not given again. */
-    private final Set<UUID> others = new HashSet<>();
+    private final List<UUID> others = new ArrayList<>();
 
     Bursts(Blasts blasts, ServerLevel level) {
         this.blasts = blasts;
@@ -271,7 +269,7 @@ public final class Bursts {
 
     /** What belongs to a building, and is the engine's to take: it asks no tree and nothing that stands or lies about by itself ({@link Hangs#house}). */
     private static final class Houses {
-        /** What hangs together with no wall among so many blocks is taken for one that has one farther on. */
+        /** What hangs together with no wall among so many blocks has none: a fence round a field. */
         private static final int MOST = 4096;
         final LongFunction<Stuff> land;
         private final Long2BooleanOpenHashMap known = new Long2BooleanOpenHashMap();
@@ -282,7 +280,8 @@ public final class Bursts {
 
         boolean is(long p) {
             Stuff s = land.apply(p);
-            if (!Hangs.built(s)) return false;
+            // a charge in a block answers a blast by its own rule: it lights, and is no brick of the wall
+            if (!Hangs.built(s) || Matter.charge(s)) return false;
             if (Hangs.house(s)) return true;
             if (known.containsKey(p)) return known.get(p);
             LongArrayList all = new LongArrayList(new long[]{p});
@@ -292,7 +291,8 @@ public final class Bursts {
                 int x = k % 3 - 1, y = k / 3 % 3 - 1, z = k / 9 - 1;
                 long q = BlockPos.offset(all.getLong(i), x, y, z);
                 if (x * x + y * y + z * z > 2 || seen.contains(q) || !Hangs.built(land.apply(q))) continue;
-                house = Hangs.house(land.apply(q)) || all.size() == MOST;
+                house = Hangs.house(land.apply(q));
+                if (all.size() == MOST) break;
                 seen.add(q);
                 all.add(q);
             }
@@ -329,7 +329,10 @@ public final class Bursts {
 
     /** Once a tick, when all that goes off in it has. Server thread. */
     void tick(Blasts.Going g) {
-        if (!on || !WorldLaws.there(level)) return;
+        if (!on || !WorldLaws.there(level)) {
+            said.clear();
+            return;
+        }
         if (!under.isEmpty()) {
             Predicate<Deed> works = LawsOf.works(level);
             // whoever is told may ask for more

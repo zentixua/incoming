@@ -122,7 +122,7 @@ final class Bursts {
         for (One o : all) land.put(o, o.reads.stream().map(c -> s.land(c, s.tick)).toList());
         for (List<One> open = all; !open.isEmpty(); ) {
             List<Step.Question> ask = new ArrayList<>();
-            for (One o : open) ask.add(new Step.Question(o.key(), o.reach, () -> by.fronts.run(o.b, Set.copyOf(o.firm), land.get(o), o::runs)));
+            for (One o : open) ask.add(new Step.Question(o.key(), o.reach, () -> by.fronts.run(o.b, Set.copyOf(o.firm), land.get(o), o.low, o.high, s.rules(), o::runs)));
             s.work(ask);
             Map<Long, Set<Long>> places = new TreeMap<>();
             for (One o : open) { o.front = s.once(o.key(), null); places.computeIfAbsent(o.b.deed(), d -> new TreeSet<>(Hangs.ORDER)).addAll(o.takes()); }

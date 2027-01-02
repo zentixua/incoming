@@ -458,7 +458,7 @@ final class LevelLaws implements Keeper {
     private static final class Flight {
         /** The tick in which it was handed over. */
         final int since;
-        boolean begun;
+        boolean begun, handed;
         /** What has become of it, not told yet. */
         @Nullable Laws.Mail end;
 
@@ -519,6 +519,12 @@ final class LevelLaws implements Keeper {
         return f != null && (f.begun || ticks - f.since > WAITS_FOR_FLIGHT);
     }
 
+    /** Nobody flies it yet: it has just come loose, or it was to be kept and has left its place after all. */
+    private boolean waits(Write.Piece p) {
+        Flight f = flown.get(p);
+        return f == null ? engine.flies(p) || hand.near(At.chunk(p.at())) : !f.handed && engine.flies(p);
+    }
+
     /**
      * What has come loose goes to who flies it, while it still stands: it leaves its place when its piece is shown ({@link #begun}). What a claim keeps now will be kept when it is to be taken, and never flies. After a start all that was in the air
      * flies from where it stood.
@@ -530,16 +536,16 @@ final class LevelLaws implements Keeper {
         // the game had kept it after all, or its end was told too early
         flown.keySet().removeIf(this::ended);
         Map<Long, List<Loose>> fresh = new LinkedHashMap<>();
-        for (Loose l : engine.loose()) if (!flown.containsKey(l.piece()) && (engine.flies(l.piece()) || hand.near(At.chunk(l.piece().at())))) fresh.computeIfAbsent(l.deed(), d -> new ArrayList<>()).add(l);
+        for (Loose l : engine.loose()) if (waits(l.piece())) fresh.computeIfAbsent(l.deed(), d -> new ArrayList<>()).add(l);
         fresh.forEach((deed, l) -> {
             Set<BlockPos> may = new HashSet<>(hand.may(deed, l.stream().map(p -> Hand.pos(p.piece().at())).toList()));
             for (Loose p : l) {
                 BlockPos at = Hand.pos(p.piece().at());
                 boolean out = engine.flies(p.piece());
-                Flight f = new Flight(ticks);
-                flown.put(p.piece(), f);
+                Flight f = flown.computeIfAbsent(p.piece(), k -> new Flight(ticks));
                 // it stays, or is another by now: the writer will find that out
                 if (f.begun = out || !may.contains(at) || hand.at(p.piece().at()).code() != p.code()) if (!out) continue;
+                f.handed = true;
                 all.computeIfAbsent(deed, d -> new ArrayList<>()).add(new Flyer.Body(p, at, names.state(p.code()), new Vec3(p.vx(), p.vy(), p.vz()).scale(20)));
             }
         });
