@@ -32,7 +32,7 @@ public final class Blown {
     // how far it has come: it may be left at any step and gone on with
     /** How much of the first blow comes to a face: so much of the open's gas came with it, and is taken off. Where none comes, in a vault beside the burst, there is nothing to take off. */
     private final double[] part, fades, tardy, struck, hits;
-    private final double[] had, most, owed, asked, bore, under, pace, gap;
+    final double[] had, most, owed, asked, bore, under, pace, gap;
     /** The sides it was pressed out by: what sucks there afterwards holds it back. */
     private final int[] flew;
     private final int[] node, open, went, list;
@@ -474,4 +474,6 @@ public final class Blown {
         for (int k = 0; k < 3; k++) v[k] = all == 0 ? 0 : v[k] / all * pace[i];
         return v;
     }
+
+    void cut(int i) { gives[i] = true; gap[i] = .25; }
 }

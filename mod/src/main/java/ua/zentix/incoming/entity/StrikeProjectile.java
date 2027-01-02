@@ -1400,7 +1400,31 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         }
         if (leavesTickingChunks(level, next)) return false;
         moveAlong(level, next, dir);
+        foresee(level, dir);
         return true;
+    }
+
+    /**
+     * Ticks before its burst at which a round says where that will be. The first time is for what hangs on weight and height alone, and takes seconds of a great charge; the later ones know better from which side it comes.
+     */
+    private static final int[] FORESEES = {200, 40, 16, 8, 4, 2};
+    /** How many of them have been said. */
+    private int foreseen;
+
+    /** Says its burst ahead ({@link Warheads#ahead}): at the first thing between it and its aim, else at the aim, as {@link #advance} will have it. */
+    private void foresee(ServerLevel level, Vec3 dir) {
+        if (nuclear != null || !armed() || !onFinalLeg() || tracker == null || !(speed > 0)) return;
+        Vec3 pos = position(), aim = tracker.point(), to = aim.subtract(pos);
+        double ticks = to.length() / speed;
+        int stage = foreseen;
+        while (stage < FORESEES.length && ticks <= FORESEES[stage]) stage++;
+        if (stage == foreseen || to.dot(dir) <= 0 || !Terrain.readyAlong(level, pos, aim)) return;
+        foreseen = stage;
+        Vec3 contact = blockContact(level, pos, aim);
+        // where nothing is met it goes on past an aim that hangs in the air
+        if (contact == null && beyond(level, aim, to.normalize()) != null) return;
+        ContactPath.Burst burst = contact == null ? new ContactPath.Burst(aim, List.of()) : ContactPath.burst(level, weapon(), contact, to);
+        Warheads.ahead(level, weapon(), burst.at(), this, ownerId(), burst.holed(), Math.max(1, (int) ticks));
     }
 
     /**

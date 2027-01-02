@@ -620,6 +620,29 @@ public final class Collapse {
         return true;
     }
 
+    /**
+     * These have lost their hold by another's word: they come down as what the frame lets go does, those that hang together as one piece. What gives way
+     * though something firm is under it has been crushed by what stands on it, as with the frame: else a house let go whole would go on standing on its own posts. {@code at}: x, y, z each.
+     */
+    public void release(int[] at) {
+        LongOpenHashSet places = new LongOpenHashSet();
+        for (int i = 0; i < at.length; i += 3) {
+            Stuff.Form form = at(at[i], at[i + 1], at[i + 2]).form();
+            if (form != Stuff.Form.VOID && form != Stuff.Form.FIRM) places.add(key(at[i], at[i + 1], at[i + 2]));
+        }
+        LongArrayList crushed = new LongArrayList();
+        for (long k : places) {
+            int x = keyX(k), y = keyY(k), z = keyZ(k);
+            if (places.contains(key(x, y + 1, z)) && !places.contains(key(x, y - 1, z)) && at(x, y - 1, z).solid()) crushed.add(k);
+        }
+        for (long k : crushed) {
+            int x = keyX(k), y = keyY(k), z = keyZ(k);
+            places.remove(k);
+            crumbs.add(new Crumb(leave(x, y, z, at(x, y, z)), x - x0 + .5f, y - y0 + .5f, z - z0 + .5f, 0, 0, 0));
+        }
+        drop(places);
+    }
+
     /** The ground here stays, but holds on to nothing beside it any more. */
     public void loosen(int x, int y, int z) {
         if (now.get(x, y, z) != EMPTY && torn.add(key(x, y, z))) tore = true;

@@ -1,5 +1,6 @@
 package ua.zentix.destruction.api;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -48,6 +49,9 @@ public final class Destruction {
          * @param crushed only bits are left of it
          */
         void remove(BlockPos at, Vec3 speed, boolean crushed);
+
+        /** These have lost their hold: they come down whole, those that hang together as one piece, and nothing pushes them. For a law that says itself what falls and when. */
+        void release(Collection<BlockPos> at);
 
         /** A block that held, bent this far ({@link Break#strain}): it wears cracks, and gives way the sooner next time. Kept when the event closes; below a fifth nothing is. */
         void crack(BlockPos at, double strain);
@@ -115,6 +119,12 @@ public final class Destruction {
             }
 
             @Override
+            public void release(Collection<BlockPos> at) {
+                if (closed) throw new IllegalStateException("the event is closed");
+                w.release(at);
+            }
+
+            @Override
             public void crack(BlockPos p, double strain) {
                 if (closed) throw new IllegalStateException("the event is closed");
                 if (strain >= Cracks.SEEN) cracked.merge(p.immutable(), (float) strain, Math::max);
@@ -146,6 +156,9 @@ public final class Destruction {
     private static final Event NOTHING = new Event() {
         @Override
         public void remove(BlockPos at, Vec3 speed, boolean crushed) {}
+
+        @Override
+        public void release(Collection<BlockPos> at) {}
 
         @Override
         public void crack(BlockPos at, double strain) {}
