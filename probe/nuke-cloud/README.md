@@ -1,7 +1,7 @@
 # The nuclear cloud: trials, 1 and 2 January 2027
 
 Stand-alone trials outside the game. Goal: `docs/design/nuke-cloud-goal.md`; how we check: `CHECK.md`; talk between sessions: #1691.
-**State: one model carries all yields and burst heights, `form/best/`. Artem has not chosen it yet.** After his choice the work goes to the main account.
+**State: one model carries all yields and burst heights, `form/best2/` (its late 1 kt is being mended). Artem has not chosen it yet.** After his choice the work goes to the main account.
 
 ## The model
 - The large flow is **given** by a short law (rise, ring, stem draught, wake, wind; `crowd/law.md`, ranges of real bursts `crowd/ranges.md`). Gas, dust and heat are **carried** through it on a grid, with small eddies.
@@ -51,6 +51,6 @@ Traps: a narrow box makes a live cloud rise higher than it should; conservation 
 
 ## Next
 1. Artem chooses by eye.
-2. Design document for the step in `mod/matter`, reviewed; then the port, blocks for new bricks read in the background.
+2. Design document `docs/design/nuke-cloud-port.md`, written, to be reviewed by a fresh session; then the port.
 3. Frames from the game itself beside film; into `main` only after his yes.
 4. The cloud reads the world's air by one question, velocity at a place and moment (#1691). `c39d64d0` on this branch is an unseen trial of a stem law with a failing test: not to be taken.
