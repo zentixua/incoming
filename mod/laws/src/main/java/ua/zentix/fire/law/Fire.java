@@ -1183,7 +1183,8 @@ public final class Fire {
             c.charred = Math.max(c.charred, .55 + .45 * Cell.rise(1, .35, c.fuel));
             c.heat = 1;
             c.coals = Math.min(1, c.coals + dt / BEDS);
-            if (moment(c) && (c.fuel <= 0 || f.chars < NEVER && Math.max(c.cover, c.outer) >= 1 && c.air > .5 && most < (f.kg >= THICK ? LAST : .7 * LAST))) {
+            // grass bears nothing, so nobody is asked about it
+            if (c.fuel <= 0 && c.stuff == Stuff.GRASS || moment(c) && (c.fuel <= 0 || f.chars < NEVER && Math.max(c.cover, c.outer) >= 1 && c.air > .5 && most < (f.kg >= THICK ? LAST : .7 * LAST))) {
                 spent(c);
             } else if (c.fuel <= 0) {
                 // it only waits for its moment
@@ -1210,7 +1211,7 @@ public final class Fire {
             // nothing new lights by a glow: the day takes of it as well
             c.fuel -= c.glows * pace(c) / (f.kg * f.joules);
             c.glows = 0;
-            if (c.fuel <= 0 && moment(c)) {
+            if (c.fuel <= 0 && (c.stuff == Stuff.GRASS || moment(c))) {
                 spent(c);
                 return;
             }
