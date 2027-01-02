@@ -19,6 +19,8 @@ public final class Cell {
     double fuel = 1, charred, soot, wet, ember;
     /** 0..1: what glows in its cracks and lights it again when it was smothered and air comes. */
     double coals;
+    /** A front tore its flames off: the fire's second from which its coals may light it again; 0: none did. */
+    double blown;
     /** Who is behind its fire: whatever number the caller gave to what lit it, handed on from block to block. */
     int by;
 
@@ -82,7 +84,7 @@ public final class Cell {
     /** It goes out, and is warm no more: nothing of it can light again by itself. What has charred stays so. */
     public void out() {
         if (stage != Stage.BURNT) stage = Stage.WHOLE;
-        heat = in = deep = coals = 0;
+        heat = in = deep = coals = blown = 0;
         cover = outer = 0;
         ember = Math.min(ember, .25);
         near = null;

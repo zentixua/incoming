@@ -386,6 +386,55 @@ public final class Fire {
         if (c != null && c.stage == Cell.Stage.BURNS && c.stuff != Stuff.POOL && c.flames() < .6) out(c);
     }
 
+    /** Pa of a front that tears flames off what burns (17 kPa: 2.5 psi, Goodale 1971). */
+    public static final double TEARS = 17e3;
+    /** How much of its coals a fire needs to come back after that, and s it takes at least and by its chance more. */
+    private static final double COMES_BACK = .3, AFTER = 15, AFTER_MORE = 45;
+
+    /** A burst's front goes over it, so many Pa. Its flames are gone; where it had burnt for a while its coals light it again within a minute, and one that had just caught is out. */
+    public void front(int x, int y, int z, double peak) {
+        Cell c = cells.get(Place.key(x, y, z));
+        if (c == null || peak < TEARS || c.stage != Cell.Stage.BURNS || c.stuff == Stuff.POOL) return;
+        c.stage = Cell.Stage.SMOULDERS;
+        c.heat = Math.min(c.heat, .99);
+        c.cover = c.outer = 0;
+        c.near = null;
+        c.blown = clock + AFTER + AFTER_MORE * chance(c, 5);
+        if (c.coals < COMES_BACK) c.coals = 0;
+        wake(c);
+        tell(c);
+    }
+
+    /** What a burst leaves in the air of a room that has a fire, or its smoke: the room's fire and the burst breathe the same air. */
+    private record Gift(long at, double joules, double oxygen, double soot, int by) {}
+    private final List<Gift> gifts = new ArrayList<>();
+    /** J of bursts that went to rooms, and those that found none of this fire's there. */
+    public double given, passed;
+
+    /** Heat, oxygen that what came would still burn with, for as much more heat as there is of it, and soot, kg, that come into the air of a place at once. Where no fire has to do with that air it is nobody's here. */
+    public void gas(int x, int y, int z, double joules, double oxygen, double soot, int by) {
+        if (halls.any()) gifts.add(new Gift(Place.key(x, y, z), joules, oxygen, soot, by));
+        else passed += joules;
+    }
+
+    private void take(Gift g) {
+        for (int k = 0; k < 7; k++) {
+            int[] s = k == 0 ? new int[3] : SIDES[k - 1];
+            Halls.Hall h = halls.at(Place.key(Place.x(g.at) + s[0], Place.y(g.at) + s[1], Place.z(g.at) + s[2]));
+            if (h == null) continue;
+            int p = h.piece.get(Place.key(Place.x(g.at) + s[0], Place.y(g.at) + s[1], Place.z(g.at) + s[2]));
+            double burns = Math.min(g.oxygen, .95 * h.air.kg[Draft.O2][p]);
+            h.air.kg[Draft.O2][p] -= burns;
+            h.air.kg[Draft.STEAM][p] += burns;
+            h.air.put(p, Draft.SOOT, g.soot);
+            h.air.heat(p, g.joules + burns * PER_OXYGEN);
+            if (h.by < 0) h.by = g.by;
+            given += g.joules + burns * PER_OXYGEN;
+            return;
+        }
+        passed += g.joules;
+    }
+
     /** It goes out at once, blown or put out; what has charred stays so. */
     public void out(int x, int y, int z) {
         Cell c = cells.get(Place.key(x, y, z));
@@ -622,6 +671,8 @@ public final class Fire {
                 // halls whose blocks are others now are read anew, and those flames have come to
                 if (!halls.find()) return false;
                 halls.sweep();
+                gifts.forEach(this::take);
+                gifts.clear();
                 start(Work.HALLS);
             }
             case HALLS -> {
@@ -1158,6 +1209,14 @@ public final class Fire {
         if (c.stage == Cell.Stage.BURNT) return;
         c.stage = c.heat > .45 ? Cell.Stage.SMOULDERS : Cell.Stage.WHOLE;
         c.charred = Math.max(c.charred, Cell.rise(.3, 1, c.heat) * .55);
+        if (c.blown > 0) {
+            if (clock < c.blown) return;
+            c.blown = 0;
+            if (c.coals > 0 && open && (room && breathes || c.free > c.within)) {
+                light(c, room && breathes ? ROOM | YARD : YARD);
+                return;
+            }
+        }
         if (c.coals > 0 && room && c.within > 0 && c.fresh > FANNED && c.heat <= 1) {
             // air has come back to it
             light(c, ROOM);

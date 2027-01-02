@@ -48,6 +48,7 @@ import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
+import ua.zentix.base.api.Shock;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.Unopened;
 import ua.zentix.base.api.Visibility;
@@ -351,7 +352,27 @@ public final class Field implements Place, Fire.Told {
         return fire.lives();
     }
 
+    /** J a kg of TNT gives at the burst; kg of oxygen it takes for the rest, and of soot it leaves. */
+    private static final double BURSTS = 4.6e6, BREATHES = .79, SOOTS = .05;
+
+    /** What a burst does to fires that burn already: its front tears their flames off where it comes straight to them, and its gas is in the air of a room that burns. */
+    private void burst(Vec3 at, double kg, Cause cause) {
+        if (fire.idle()) return;
+        mine();
+        fresh();
+        for (Cell c : fire.alight()) {
+            Vec3 middle = new Vec3(c.x + .5, c.y + .5, c.z + .5);
+            double peak = Shock.peak(Math.sqrt(middle.distanceToSqr(at)), kg);
+            if (c.gone() || peak < Fire.TEARS || !sees(at, middle, new BlockPos(c.x, c.y, c.z))) continue;
+            fire.front(c.x, c.y, c.z, peak);
+        }
+        BlockPos in = BlockPos.containing(at);
+        fire.gas(in.getX(), in.getY(), in.getZ(), BURSTS * kg, BREATHES * kg, SOOTS * kg, number(cause));
+        if (!fire.busy()) show();
+    }
+
     public void heat(Heat heat, Cause cause) {
+        if (heat instanceof Heat.Pulse p && p.burst() > 0) burst(p.at(), p.burst(), cause);
         if (!cause.may().burns() || !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
         mine();
         fresh();

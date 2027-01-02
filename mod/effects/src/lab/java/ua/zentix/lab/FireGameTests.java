@@ -771,6 +771,32 @@ public final class FireGameTests {
         return hang;
     }
 
+    /** A burst near a fire tears its flames off: a log that has burnt for a while comes back by its coals, one just lit stays out, one behind a wall is not touched. */
+    @GameTest(template = "pad", batch = "fires_blown", timeoutTicks = 400)
+    public static void aBurstBlowsOutWhatHasJustCaught(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos old = t.absolutePos(new BlockPos(1, 2, 1)), young = t.absolutePos(new BlockPos(1, 2, 6)), behind = t.absolutePos(new BlockPos(6, 2, 1));
+        for (BlockPos p : List.of(old, young, behind)) level.setBlockAndUpdate(p, Blocks.OAK_LOG.defaultBlockState());
+        for (int y = 2; y < 6; y++) for (int z = 0; z < 4; z++) t.setBlock(4, y, z, Blocks.OBSIDIAN);
+        Fires.light(level, old, cause(true));
+        Fires.light(level, behind, cause(true));
+        Field.of(level).hurry(50);
+        Fires.light(level, young, cause(true));
+        Field.of(level).hurry(1);
+        t.assertTrue(Fires.burns(level, old) && Fires.burns(level, young) && Fires.burns(level, behind), "all three burn");
+        Fires.heat(level, new Heat.Pulse(Vec3.atCenterOf(t.absolutePos(new BlockPos(2, 3, 3))), 1, .1, .1, 1), cause(true));
+        t.assertTrue(!Fires.burns(level, old) && !Fires.burns(level, young), "its front tears their flames off");
+        t.assertTrue(Fires.burns(level, behind), "a wall keeps it off");
+        boolean[] back = {false};
+        for (int s = 0; s < 70; s++) {
+            Field.of(level).hurry(1);
+            back[0] |= Fires.burns(level, old);
+            t.assertTrue(!Fires.burns(level, young), "what had just caught is out");
+        }
+        t.assertTrue(back[0], "coals light it again");
+        t.succeed();
+    }
+
     /** s of work of the game's own threads since the start: what a whole fire costs is seen by it in a minute, where the town of FireBench takes ten. */
     private static double cpu() {
         var threads = java.lang.management.ManagementFactory.getThreadMXBean();

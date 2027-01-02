@@ -134,6 +134,12 @@ public final class Halls {
         return true;
     }
 
+    /** The hall a place of air is in, as far as one is known. */
+    Hall at(long place) {
+        Hall h = halls.get(place);
+        return h == null || h.gone ? null : h;
+    }
+
     boolean any() {
         return !all.isEmpty() || !saved.isEmpty();
     }

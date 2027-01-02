@@ -730,7 +730,7 @@ public final class Blasts {
     private static void heat(ServerLevel level, Vec3 at, Shown.Seen s, Cause cause) {
         if (s.water() > 0) return;
         double ball = Fireball.BALL * Math.cbrt(s.kg());
-        Consequences.of(cause).heat(level, new Heat.Pulse(at, HEAT * s.kg(), Fireball.burns(s.kg()), LIGHTS * ball), cause);
+        Consequences.of(cause).heat(level, new Heat.Pulse(at, HEAT * s.kg(), Fireball.burns(s.kg()), LIGHTS * ball, s.kg()), cause);
     }
 
     /** A charge that is on its way: {@link Bursts#ahead}. */
