@@ -20,6 +20,8 @@ class FarAirTest {
     private boolean shadows;
     private boolean rough;
     private double crest = 3000;
+    /** Places whose direction could not be worked out. */
+    private int lost;
     /** Of the usual field of view. */
     private double wide = 1;
     /** The air's light over the land where it is not the horizon's. */
@@ -42,6 +44,7 @@ class FarAirTest {
             double lift = bright * Math.exp(-Math.max(v, 0) / 25); boolean white = cloud > 0 && Math.sin(h * 13 + v * 7) > .8;
             air.add(x, y, z, white ? cloud : (float) (far[0] * lift), white ? 1.5f * cloud : (float) (far[1] * lift), white ? .5f * cloud : (float) (far[2] * lift));
         }
+        for (int i = 0; i < lost; i++) { air.add(Double.NaN, Double.NaN, Double.NaN, .5f, .5f, .5f); air.land(Double.NaN, Double.NaN, Double.NaN, 500, .5f, .5f, .5f, open); }
         air.end(open, seconds); air.landed(seconds, 0);
     }
 
@@ -171,5 +174,12 @@ class FarAirTest {
         FarAir air = new FarAir(); thick = 4.8e-4; shadows = true; look(air, 0, 0, 300); double was = left(air, 2000);
         wide = .08; for (int i = 0; i < 1500; i++) step(air, 0, 1 - i * 2e-4);
         assertEquals(was, left(air, 2000), .15);
+    }
+
+    /** On a card the smoke kept the game's fog colour for good: a few directions that were no numbers had passed for known sky. */
+    @Test
+    void aDirectionThatIsNoNumberSpoilsNothing() {
+        FarAir air = new FarAir(); lost = 5; look(air, 180, 0, 1); lost = 0; look(air, 180, 0, 60); double[] is = at(air, 8);
+        assertEquals(.3, is[0], .05); assertEquals(.5, is[2], .05);
     }
 }

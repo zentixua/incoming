@@ -50,14 +50,15 @@ final class FarAir {
     /** One place of its sky: the direction (unit) and linear light. */
     void add(double x, double y, double z, float r, float g, float b) {
         double up = Math.toDegrees(Math.asin(Math.clamp(y, -1, 1)));
-        if (up < LOWEST || up > HIGHEST + BAND || Math.abs(x * sunX + y * sunY + z * sunZ) > Math.cos(Math.toRadians(DISC))) return;
+        // a direction that is no number passes every comparison turned round: one such place, once, and nothing read was ever shown again
+        if (!(up >= LOWEST && up <= HIGHEST + BAND) || Math.abs(x * sunX + y * sunY + z * sunZ) > Math.cos(Math.toRadians(DISC))) return;
         int w = Math.round(MatterPicture.way((float) x, (float) z)) % WAYS, n = skies[w]++; float[] s = sky[w]; if (4 * n + 4 > s.length) sky[w] = s = Arrays.copyOf(s, 2 * s.length);
         s[4 * n] = (float) up; s[4 * n + 1] = r; s[4 * n + 2] = g; s[4 * n + 3] = b;
     }
 
     /** One place of its land, {@code off} m away. {@code light}: of the open sky then. */
     void land(double x, double y, double z, double off, float r, float g, float b, double light) {
-        int w = Math.round(MatterPicture.way((float) x, (float) z)) % WAYS; if (known[w] < .02) return;
+        if (!Double.isFinite(x + y + z)) return; int w = Math.round(MatterPicture.way((float) x, (float) z)) % WAYS; if (!(known[w] >= .02)) return;
         land.add(off, y * off, r / light, g / light, b / light, read[3 * w], read[3 * w + 1], read[3 * w + 2]);
     }
 
