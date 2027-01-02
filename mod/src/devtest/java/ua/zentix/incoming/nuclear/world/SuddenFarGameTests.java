@@ -38,6 +38,7 @@ import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.util.RegionFiles;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -248,6 +249,50 @@ public final class SuddenFarGameTests {
                 h.assertTrue(got == 0, got + " chunks were told a second time");
                 h.succeed();
             }
+        });
+    }
+
+    /** The same, and before the chunks are read for them somebody else walks in and loads them: the ruins were written long ago, so nothing in the world tells of them any more. */
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "nuke_sudden_far_walked", skyAccess = true, manualOnly = true)
+    public static void whoComesLaterIsToldOfChunksLoadedMeanwhile(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ChunkPos t = PrepUnloadGameTests.site(h, 47000);
+        for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, GROUND)));
+        List<ChunkPos> looked = ChunkPos.rangeClosed(t, LOOKED).toList();
+        NuclearEvents events = NuclearEvents.get(level);
+        Detonation d = new Detonation(events.nextId(), new Vec3(t.getMiddleBlockX() + .5, GROUND + 1, t.getMiddleBlockZ() + .5), GROUND + 1, 1, true, level.getGameTime() - 2000, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
+        events.add(d, level);
+        Came came = new Came(h, t);
+        List<ChunkPos> walked = new ArrayList<>();
+        StrikeGameTests.afterTest(h, () -> walked.forEach(c -> level.getChunkSource().removeRegionTicket(HELD, c, 0, c)));
+        int[] stage = {0};
+        long[] paced = {0}, since = {0};
+        h.onEachTick(() -> {
+            RuinBackgroundGameTests.gamePace(paced);
+            long now = level.getGameTime();
+            if (stage[0] == 0) {
+                if (!NuclearWorld.get(level).settling(level).isEmpty()) return;
+                h.assertTrue(looked.stream().noneMatch(c -> FarLods.inWorld(level, c.toLong())), "the land is in the world still");
+                came.in();
+                stage[0] = 1;
+                return;
+            }
+            UUID id = came.player.getUUID();
+            if (stage[0] == 1) {
+                looked.stream().filter(c -> FarLods.get(level).waitsFor(id, c.toLong())).forEach(walked::add);
+                h.assertTrue(looked.stream().noneMatch(c -> FarPicture.got(level.getServer(), id, c.toLong())), "read before anybody could load them: the check means nothing");
+                if (walked.isEmpty()) return;
+                for (ChunkPos c : walked) {
+                    level.getChunkSource().addRegionTicket(HELD, c, 0, c);
+                    level.getChunk(c.x, c.z);
+                }
+                since[0] = now;
+                stage[0] = 2;
+                return;
+            }
+            long got = looked.stream().filter(c -> FarPicture.got(level.getServer(), id, c.toLong())).count();
+            if (got == looked.size()) h.succeed();
+            h.assertTrue(now < since[0] + 300, "ruins of " + got + " chunks of " + looked.size() + " were told, " + walked.size() + " of them loaded meanwhile");
         });
     }
 

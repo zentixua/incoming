@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.IntConsumer;
 import org.jetbrains.annotations.Nullable;
@@ -51,6 +52,8 @@ final class Rooms {
     private static final class Air {
         /** Its places in the order they were found; the first is where the search began. */
         final LongArrayList places = new LongArrayList();
+        /** The same by their number, once all are read: every creature that breathes asks in every tick whether its head is in one, and a hall has 25,000. */
+        long[] sorted = {};
         /** What takes soot at the sides of its places, one after another: where it stands, beside which place, whether it is a wall, and its cell as last seen. */
         final LongArrayList beside = new LongArrayList();
         final IntArrayList of = new IntArrayList();
@@ -110,7 +113,7 @@ final class Rooms {
             for (int k = 0; near != null && k < near.size(); k++) {
                 int i = near.getInt(k);
                 Air a = airs[i];
-                if (x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1 || y < a.y0 || y > a.y1 || height < rooms[i].from || !a.places.contains(Place.key(x, y, z))) continue;
+                if (x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1 || y < a.y0 || y > a.y1 || height < rooms[i].from || Arrays.binarySearch(a.sorted, Place.key(x, y, z)) < 0) continue;
                 return rooms[i].heat;
             }
             return 0;
@@ -380,7 +383,11 @@ final class Rooms {
         a.cells = new Cell[a.hall ? 0 : a.beside.size()];
         kept.add(a);
         reading = null;
-        if (!a.hall) fill(fire, a, dt);
+        if (!a.hall) {
+            a.sorted = a.places.toLongArray();
+            Arrays.sort(a.sorted);
+            fill(fire, a, dt);
+        }
         return true;
     }
 

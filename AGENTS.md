@@ -26,6 +26,9 @@ use judgment where they do not fit, and fix a rule that forces pointless work in
 connected, and a neighbour found broken at the end costs the most. The whole is seen by tests for code and behaviour, by a measured run for
 speed, by the cycle of skill `look` for a picture, a sound, the interface and motion. A small change with a plain outcome needs no cycle.
 
+**No needless caution** (Artem's word). A check, a limit or a ban has to cost less than the mistake it guards against; "what if" is no reason. A mistake that is easy
+to see and undo is mended when it happens. A limit in code is set by a measurement. Careful only with what cannot be undone: players' worlds, deleting, publishing, access, Artem's name.
+
 **The loop.** The game runs from the sources and stays open; a change goes into it and is looked at within seconds.
 ```sh
 cd mod && ./gradlew runClient -PhotSwap -PquickPlay=<save>   # by hand; edited classes: the IDE's "reload changed classes"
@@ -240,5 +243,5 @@ Each names its files in `paths:`; open the one that covers what you edit.
 - What breaks and burns: `blast.md`, `destruction.md`, `falls-drawn.md`, `fire.md`, `laws.md` (the engine that is to take their place).
 - World and neighbours: `server-chunks.md`, `sable.md`, `dh.md`, `voxy.md`, `replay.md`.
 - Picture: `client.md`, `client-fx.md`, `client-fx-passes.md`, `client-views.md`, `client-bloom.md`, `client-heat.md`, `client-plume.md`, `client-blast-fx.md`,
-  `client-blast-cloud.md`, `client-smoke.md`, `client-tubes.md`, `matter.md` (smoke, dust, haze), `matter-picture.md`, `matter-bricks.md`, `matter-blocks.md`, `client-glsl.md`, `client-models.md`.
+  `client-blast-cloud.md`, `client-smoke.md`, `client-tubes.md`, `matter.md` (smoke, dust, haze), `matter-time.md`, `matter-picture.md`, `matter-bricks.md`, `matter-blocks.md`, `client-glsl.md`, `client-models.md`.
 - Sound: `client-sound.md`, `client-sound-blast.md`, `client-sound-assets.md`, `client-hearing.md`.
