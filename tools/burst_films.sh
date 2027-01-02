@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Films of the trial of the new law of bursts (lab/Burst): one house, one TNT, the same view; today's way, the new law with its wait, the new law said ahead.
-#   tools/burst_films.sh <inside|wall|post> <1|4|8|19> [--fps 60] [--seconds 20] [--time night] [brick] [first] [twice]
+#   tools/burst_films.sh <inside|wall|post> <1|4|8|19> [--fps 60] [--seconds 20] [--time night] [brick] [first|cold] [twice]
 # The sandbox must run: tools/sandbox.sh start gpu --exact --size 1920x1080. Seconds are from the lit fuse, which burns four; the wait of the new law is in its film, uncut:
 # that of a game's later bursts of the same weight, with `first` the longer one of the first, for which the law also works out the charge on bare ground.
+# cold: right after the start of the game, the wait of the very first burst (only the film of `law`, for one burst is the first).
 # twice: when all lies still another charge is lit in the same place; give it --seconds 45. Under a shader pack: tools/sandbox.sh start shaders --exact --size 1920x1080.
 # Out, in mod/run/sandbox/fx/out, with sound: burst-<place>-<kg>-<today|law|ahead>.mp4, and the three beside each other with the sound of the first: burst-<place>-<kg>.mp4.
 set -euo pipefail
@@ -16,7 +17,7 @@ while [ $# -gt 0 ]; do
     --fps) fps=$2; shift 2 ;;
     --seconds) seconds=$2; shift 2 ;;
     --time) time=$2; shift 2 ;;
-    brick|first|twice) more+=" $1"; shift ;;
+    brick|first|cold|twice) more+=" $1"; shift ;;
     *) echo "unknown: $1" >&2; exit 2 ;;
   esac
 done

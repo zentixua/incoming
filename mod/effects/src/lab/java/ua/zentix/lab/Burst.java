@@ -48,6 +48,7 @@ import ua.zentix.blast.run.Blasts;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Blown;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Strained;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -83,7 +84,7 @@ public final class Burst {
 
     /**
      * @param with {@code brick}: a house of brick and concrete; {@code changed}: somebody takes a block out of the house two seconds after the fuse was lit, an answer given before is worth nothing;
-     *             {@code first}: the wait is that of the first burst of its weight in a game, when the law still has to work out the same charge on bare ground, else of any later one; {@code twice}:
+     *             {@code first}: the wait is that of the first burst of its weight in a game, when the law still has to work out the same charge on bare ground, else of any later one; {@code cold}: the law is not asked before, as at the very first burst after a start; {@code twice}:
      *             when all has come to rest another charge is lit in the same place, on what lies there now; {@code again}: this is that one
      */
     public record Take(Place place, double kg, Way way, Set<String> with) {
@@ -108,6 +109,8 @@ public final class Burst {
     private static final int WIDE = 32, HIGH = 32;
     /** Blocks of ground under the charge that the laws may ask for. */
     private static final int GROUND = 8;
+    /** Share of its strength from which a block shows cracks: the least the game draws. */
+    private static final double CRACKS = .2;
     private static final int FUSE = 80, HELD = 4;
     /** The world is asked whether it is still the same so many ticks before the answer is due. */
     private static final int LOOKS = 2;
@@ -150,10 +153,11 @@ public final class Burst {
     }
 
     /**
+     * @param strained what stands and has been strained: it wears cracks
      * @param today  today's law asked over the same copy, from the house's corner: how pieces fly is its to say, and the same in every take
      * @param seconds of its thread; {@code wall}: by the clock
      */
-    public record Answer(Land land, List<Blown.Gone> gone, Blast today, double seconds, double wall) {}
+    public record Answer(Land land, List<Blown.Gone> gone, List<Strained.Block> strained, Blast today, double seconds, double wall) {}
 
     private final ServerLevel level;
     private final BlockPos corner;
@@ -248,13 +252,13 @@ public final class Burst {
     public static Answer ask(BlockWindow shot, BlockPos corner, BlockPos charge, double kg) {
         long wall = System.nanoTime(), own = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
         Land land = new Land(shot, corner, charge);
-        List<Blown.Gone> gone = Blown.burst(land, land.blocks, charge.getX(), charge.getY(), charge.getZ(), kg);
+        Strained.Said said = Strained.burst(land, land.blocks, charge.getX(), charge.getY(), charge.getZ(), kg, CRACKS);
         // the wait is the price of the new law alone
         double seconds = (ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - own) / 1e9, clock = (System.nanoTime() - wall) / 1e9;
         Blast today = new Blast();
         Vec3 at = Vec3.atCenterOf(charge);
         today.run(land, at.x, at.y, at.z, kg, 0, 0, 0, Blast.CRATER);
-        return new Answer(land, gone, today, seconds, clock);
+        return new Answer(land, said.gone(), said.strained(), today, seconds, clock);
     }
 
     private String key() {
@@ -266,7 +270,7 @@ public final class Burst {
      */
     public static CompletableFuture<Void> ready(ServerLevel level, BlockPos corner, Take take) {
         Burst b = new Burst(level, corner, take);
-        if (take.way == Way.TODAY || TOOK.containsKey(b.key())) return CompletableFuture.completedFuture(null);
+        if (take.way == Way.TODAY || take.has("cold") || TOOK.containsKey(b.key())) return CompletableFuture.completedFuture(null);
         BlockWindow shot = shot(level, corner.offset(take.place.at));
         return WorkBudget.background("blast", () -> {
             double cold = ask(shot, b.corner, take.place.at, take.kg).seconds;
@@ -322,7 +326,9 @@ public final class Burst {
             b.goes(x + cx, y + cy, z + cz, w.seconds[i], w.vx[i], w.vy[i], w.vz[i], w.crushed[i]);
             pit++;
         }
+        for (Strained.Block c : a.strained) b.bent.put(Room.key(c.x() + cx, c.y() + cy, c.z() + cz), (float) c.share());
         b.sort();
+        Base.LOG.info("BURST {}: {} blocks that stand wear cracks, the hardest at {} of its strength", take, a.strained.size(), a.strained.stream().mapToDouble(Strained.Block::share).max().orElse(0));
         Base.LOG.info("BURST {}: the law takes {} of {} blocks: {} knocked out as today's law has it, {} let go whole ({} of them fell); {} of the ground; first {} s, last {} s", take, a.gone.size(),
                 a.land.blocks.size(), pushed, let, a.gone.stream().filter(Blown.Gone::fell).count(), pit, a.gone.isEmpty() ? 0 : a.gone.getFirst().when(), a.gone.isEmpty() ? 0 : a.gone.getLast().when());
     }
@@ -410,7 +416,8 @@ public final class Burst {
 
     /** Ticks the answer takes: as long as it took its thread, were the game's own time slowed for a take; where it runs as it is, it is waited for besides. */
     private int takes() {
-        return (int) Math.ceil(20 * TOOK.getOrDefault(key(), answer.isDone() ? answer.join().seconds : 0.));
+        double own = answer.isDone() ? answer.join().seconds : 0;
+        return (int) Math.ceil(20 * (take.has("cold") ? own : TOOK.getOrDefault(key(), own)));
     }
 
     /** False: over. */

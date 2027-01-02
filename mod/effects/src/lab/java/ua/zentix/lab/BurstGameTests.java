@@ -4,11 +4,14 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
+import ua.zentix.destruction.api.Destruction;
+import ua.zentix.destruction.law.Stuff;
 
-/** The trial's law in a real world takes what it takes by itself (probe/laws-lead/results/once.txt at b94c516; 8 kg in brick as its author names it, in wood as found), and nothing else goes. */
+/** The trial's law in a real world takes what it takes by itself (as the law's own files at 13623e62a give it without the game), and nothing else goes. */
 @GameTestHolder(Base.ID)
 @PrefixGameTestTemplate(false)
 public final class BurstGameTests {
@@ -16,12 +19,12 @@ public final class BurstGameTests {
 
     @GameTest(template = "pad", batch = "burst_wood", timeoutTicks = 4000)
     public static void burstInTheWoodenHouse(GameTestHelper test) {
-        counts(test, false, 854, 173, 507, 760, 854);
+        counts(test, false, 854, 172, 508, 763, 854);
     }
 
     @GameTest(template = "pad", batch = "burst_brick", timeoutTicks = 4000)
     public static void burstInTheBrickHouse(GameTestHelper test) {
-        counts(test, true, 854, 12, 82, 323, 359);
+        counts(test, true, 854, 12, 82, 320, 359);
     }
 
     /** One that is said ahead goes off as the fuse ends, and throws the same pieces as one that is waited for; a house that is changed meanwhile costs the whole wait again. */
@@ -31,9 +34,22 @@ public final class BurstGameTests {
         for (int i = 0; i < 3; i++) b[i] = begin(test, 8 + i, new Burst.Take(Burst.Place.INSIDE, 4, i == 2 ? Burst.Way.LAW : Burst.Way.AHEAD, i == 1 ? Set.of("changed") : Set.of()));
         test.succeedWhen(() -> {
             test.assertTrue(b[0].over() && b[1].over() && b[2].over(), "still at work");
-            test.assertTrue(b[0].burst == 4 && b[0].lost() == 507, "said ahead: at " + b[0].burst + " s, " + b[0].lost());
+            test.assertTrue(b[0].burst == 4 && b[0].lost() == 508, "said ahead: at " + b[0].burst + " s, " + b[0].lost());
             test.assertTrue(b[2].fates().flew() == b[0].fates().flew(), "waited for: " + b[2].fates() + ", said ahead: " + b[0].fates());
             test.assertTrue(b[1].burst > 4.1 && b[1].lost() == b[1].answer().gone().size() + 1, "changed: at " + b[1].burst + " s, " + b[1].lost());
+        });
+    }
+
+    /** The very first burst after a start, when run alone: how long it is waited for stands in the log. */
+    @GameTest(template = "pad", batch = "burst_cold", timeoutTicks = 4000)
+    public static void burstColdInBrick(GameTestHelper test) {
+        Burst b = begin(test, 24, new Burst.Take(Burst.Place.INSIDE, 4, Burst.Way.LAW, Set.of("brick", "cold")));
+        test.succeedWhen(() -> {
+            test.assertTrue(b.over(), "still at work");
+            BlockPos stub = land(test, 24 + 4 + 16).offset(8, 0, 1);
+            test.assertTrue(b.lost() == 82 && b.asNamed() && b.allEnd(), b.lost() + " gone");
+            // the end of the inner wall, on which the storey over the blown-out room rests
+            test.assertTrue(Destruction.cracked(test.getLevel(), new BoundingBox(stub), (x, y, z) -> Stuff.AIR).strain(stub.getX(), stub.getY(), stub.getZ()) > .4, "no crack where it is loaded most");
         });
     }
 

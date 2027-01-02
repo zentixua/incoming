@@ -9,7 +9,9 @@ from=${1:?commit of claude/laws-lead}
 law=mod/effects/src/lab/java/ua/zentix/destruction/law front=mod/effects/src/lab/java/front
 mkdir -p "$law" "$front"
 named() { sed 's/\bBreak\b/EvenBreak/g'; }
-for f in probe/laws-lead/joined/Blown probe/laws-lead/joined/Gas probe/laws-solid-c/java/Stand probe/laws-solid-c/java/Blast; do git show "$from:$f.java" | named > "$law/$(basename $f).java"; done
+rm -f "$law"/Gas.java "$law"/Air.java
+air=; for a in Gas Air; do ! git cat-file -e "$from:probe/laws-lead/joined/$a.java" 2>/dev/null || air+=" probe/laws-lead/joined/$a"; done   # the quick air came with 13623e62a
+for f in probe/laws-lead/joined/Blown $air probe/laws-solid-c/java/Stand probe/laws-solid-c/java/Blast; do git show "$from:$f.java" | named > "$law/$(basename $f).java"; done
 git show "$from:probe/laws-one/house/java/front/OneFront.java" | named > "$front/OneFront.java"
 git show "$from:mod/effects/src/destruction/java/ua/zentix/destruction/law/Break.java" | sed 's/return .85 + .3 \* hash(x, y, z);/return 1;/' | named > "$law/EvenBreak.java"
 grep -q 'return 1;' "$law/EvenBreak.java" || { echo "the place of uneven() has changed in Break" >&2; exit 1; }
