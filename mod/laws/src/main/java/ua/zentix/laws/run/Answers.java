@@ -35,7 +35,7 @@ public final class Answers {
 
         /** All a burst says: its numbers, its curve by some places, and what its front brings to every face there. */
         private static List<Object> says(Struck.Burst u, Building b) {
-            List<Object> l = new ArrayList<>(List.of(u.when(), u.x(), u.y(), u.z(), u.joules(), u.burns(), u.kg()));
+            List<Object> l = new ArrayList<>(List.of(u.when(), u.x(), u.y(), u.z(), u.in(), u.joules(), u.burns(), u.kg()));
             for (double r : new double[]{1, 3, 10, 40}) { l.add(u.curve().peak(r)); l.add(u.curve().push(r)); }
             for (int i = 0; i < b.size(); i++) for (int f = 0; f < 6; f++) { Front.Brings g = u.field().brings(b.x()[i], b.y()[i], b.z()[i], f); if (g != null) { l.add(6 * i + f); l.add(g); } }
             return l;

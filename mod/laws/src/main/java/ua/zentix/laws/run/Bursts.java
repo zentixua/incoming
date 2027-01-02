@@ -193,7 +193,7 @@ final class Bursts {
             double[] v = {Math.rint(g.peak()), Math.rint(g.push() * 1000) / 1000, g.lasts(), g.after(), g.share()};
             for (int q = 0; q < Blow.OF; q++) to[Blow.OF * k + q] = (float) v[q];
         }
-        Blow w = new Blow(b.deed(), b.at(), s.tick, b.substance(), b.kg(), gas, at, face, to);
+        Blow w = new Blow(b.deed(), b.at(), b.in(), s.tick, b.substance(), b.kg(), gas, at, face, to);
         if (by.outside) s.foot(w, whole(blocks));
         s.send(by.ticks(b, near), w);
     }

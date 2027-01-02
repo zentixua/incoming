@@ -26,7 +26,6 @@ final class Many {
         public static final int FINE = Straight.FINE;
         public Charge(int x, int y, int z, double kg, double at) { this(x, y, z, kg, at, List.of()); }
         public Charge(int x, int y, int z, double kg, double at, List<At> cut) { this(x, y, z, kg, at, cut, new At(0, 0, 0)); }
-        int[] off() { return new int[]{in.x, in.y, in.z}; }
         /** Both as one: between them, nearer to the heavier. */
         Charge with(Charge c) {
             List<At> both = new ArrayList<>(cut);
@@ -609,7 +608,7 @@ final class Many {
     }
     /** Where a charge's gas is once it goes as air does; what it has thrown out of its way is gone from this moment, as in {@link Blown}. */
     private Straight straight(Charge c) {
-        Straight to = new Straight(c.kg, c.off(), (x, y, z) -> solid(x + c.x, y + c.y, z + c.z), (x, y, z) -> { int i = s.at(x + c.x, y + c.y, z + c.z); return i < 0 || s.ground[i] ? null : s.stuff[i]; });
+        Straight to = new Straight(c.kg, lies(c), (x, y, z) -> solid(x + c.x, y + c.y, z + c.z), (x, y, z) -> { int i = s.at(x + c.x, y + c.y, z + c.z); return i < 0 || s.ground[i] ? null : s.stuff[i]; });
         int g = 0;
         Front f = fronts.stream().filter(q -> q.c == c).findFirst().orElse(null);
         for (var e : to.out.entrySet()) {
@@ -633,6 +632,10 @@ final class Many {
         opens(g);
     }
 
+    /** Where in its block its middle is, found once, when its front sets out or its gas. */
+    private int[] lies(Charge c) { return middles.computeIfAbsent(c, q -> Straight.lies(new int[]{q.in.x, q.in.y, q.in.z}, q.kg, (x, y, z) -> solid(x + q.x, y + q.y, z + q.z))); }
+    private final Map<Charge, int[]> middles = new HashMap<>();
+
     private void front(Charge c) {
         OneFront.Wave wave = OneFront.Wave.tnt(c.kg);
         Cells t = common == null ? land : common.land();
@@ -640,6 +643,7 @@ final class Many {
         ups.put(c, new Lie(t, c, null).height());
         double[] part = near(c) ? new double[6 * n] : null;
         if (part != null) parts.put(c, part);
+        int[] in = lies(c);
         Way way = new Way(wave);
         Front f = new Front();
         f.c = c;
@@ -649,7 +653,7 @@ final class Many {
         for (int i = 0; i < n; i++) if (!out[i]) for (int k = 0; k < 6; k++) {
             int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2];
             if (s.ground[i] || t.at(x, y, z).solid() || y < 0) continue;
-            double dx = x - c.x - (double) c.in.x / Charge.FINE, dy = y - c.y - (double) c.in.y / Charge.FINE, dz = z - c.z - (double) c.in.z / Charge.FINE, r = Math.max(.1, Blown.far(dx, dy, dz, k)), sh = front.share(x - c.x, y - c.y, z - c.z, false), la = front.share(x - c.x, y - c.y, z - c.z, true), p = wave.peak(r) * sh, im = wave.impulse(r) * la;
+            double dx = x - c.x - (double) in[0] / Charge.FINE, dy = y - c.y - (double) in[1] / Charge.FINE, dz = z - c.z - (double) in[2] / Charge.FINE, r = Math.max(.1, Blown.far(dx, dy, dz, k)), sh = front.share(x - c.x, y - c.y, z - c.z, false), la = front.share(x - c.x, y - c.y, z - c.z, true), p = wave.peak(r) * sh, im = wave.impulse(r) * la;
             if (part != null) part[6 * i + k] = whole(Math.min(1, im / wave.impulse(r)), 1e3);
             if (p < 100) continue;
             double cos = Blown.cos(dx, dy, dz, k);

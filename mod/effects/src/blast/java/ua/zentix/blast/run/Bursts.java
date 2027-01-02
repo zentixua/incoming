@@ -54,8 +54,8 @@ public final class Bursts {
     /** More than this the gas of a charge among walls has not been run with (docs/design/laws/foundation.md, section 10), kg: its air would be hundreds of thousands of blocks. */
     private static final double MOST = 1000;
 
-    /** A burst as the engine is given it: the open block it lies in, and what it has cut by touch or its body has flown through. */
-    private record Lies(BlockPos at, double kg, List<BlockPos> cut) {}
+    /** A burst as the engine is given it: the open block it lies in, the place in it, and what it has cut by touch or its body has flown through. */
+    private record Lies(BlockPos at, Vec3 in, double kg, List<BlockPos> cut) {}
 
     /** In whose name bursts are foreseen: nobody is asked or told of it, for it never comes. */
     private static final Cause FORESEES = Cause.of(WorldLaws.AHEAD, null, null, WorldRules.ALL);
@@ -237,7 +237,7 @@ public final class Bursts {
     }
 
     private Deed give(Lies l, Cause by, int in) {
-        Deed d = LawsOf.level(level).give(Gift.at(LawsOf.spot(level, l.at), 0, LawsOf.cause(level, by)).put("tnt", l.kg), in * .05);
+        Deed d = LawsOf.level(level).give(Gift.at(LawsOf.spot(level, l.in), 0, LawsOf.cause(level, by)).put("tnt", l.kg), in * .05);
         if (!l.cut.isEmpty()) LawsOf.pierced(level, d, l.cut);
         LawsOf.worn(level, d, Destruction.cracks(level, new BoundingBox(l.at).inflatedBy(Wave.reach(1.8 * l.kg) + 2)));
         return d;
@@ -318,8 +318,9 @@ public final class Bursts {
             cut.sort(null);
         }
         List<Lies> l = new ArrayList<>();
-        l.add(new Lies(open(in.land, BlockPos.containing(at)), today.out, cut));
-        if (today.inside != null && today.inside.out > .1) l.add(new Lies(new BlockPos(Mth.floor(today.inside.x), Mth.floor(today.inside.y), Mth.floor(today.inside.z)), today.inside.out, List.of()));
+        BlockPos lies = open(in.land, BlockPos.containing(at));
+        l.add(new Lies(lies, within(lies, at), today.out, cut));
+        if (today.inside != null && today.inside.out > .1) l.add(new Lies(new BlockPos(Mth.floor(today.inside.x), Mth.floor(today.inside.y), Mth.floor(today.inside.z)), new Vec3(today.inside.x, today.inside.y, today.inside.z), today.inside.out, List.of()));
         return l;
     }
 
@@ -329,6 +330,13 @@ public final class Bursts {
         for (BlockPos q : new BlockPos[]{p.above(), p.north(), p.south(), p.east(), p.west(), p.below()}) if (!land.apply(q.asLong()).solid()) return q;
         return p;
     }
+
+    /** The place of that block nearest to there. */
+    private static Vec3 within(BlockPos p, Vec3 at) {
+        return new Vec3(Mth.clamp(at.x, p.getX() + RIM, p.getX() + 1 - RIM), Mth.clamp(at.y, p.getY() + RIM, p.getY() + 1 - RIM), Mth.clamp(at.z, p.getZ() + RIM, p.getZ() + 1 - RIM));
+    }
+    /** m */
+    private static final double RIM = .01;
 
     /** Some block a burst takes is still in its place. */
     public boolean busy() {

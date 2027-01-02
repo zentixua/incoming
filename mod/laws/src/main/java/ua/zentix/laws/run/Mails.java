@@ -1,5 +1,6 @@
 package ua.zentix.laws.run;
 
+import ua.zentix.laws.seam.Struck;
 import ua.zentix.laws.core.At;
 import ua.zentix.laws.core.Loose;
 import ua.zentix.laws.core.Laws.*;
@@ -22,28 +23,39 @@ final class Mails {
     private static long[] in(long at) { return new long[]{At.chunk(at)}; }
     static long[] chunks(long... at) { return Arrays.stream(at).map(At::chunk).distinct().sorted().toArray(); }
 
-    /** So many kg of a substance go off. {@code given}: by a deed that said so; else it is a store of the world's. */
-    record Burst(long deed, long at, String substance, double kg, boolean given) implements Mail {
-        public long[] chunks() { return in(at); }
-        public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeLong(at); o.writeUTF(substance); o.writeDouble(kg); o.writeBoolean(given); }
+    /** Where in its block something lies: {@link Struck#FINE} parts of a block from the middle along each way, five bits each; 0 is the middle. It never lies on the border, for there it would be in two blocks. */
+    final class In {
+        private In() {}
+        static int of(double x, double y, double z) { return part(x) | part(y) << 5 | part(z) << 10; }
+        private static int part(double v) { int most = Struck.FINE / 2 - 1; return Math.clamp(Math.round((v - Math.floor(v) - .5) * Struck.FINE), -most, most) & 31; }
+        static int x(int in) { return in << 27 >> 27; }
+        static int y(int in) { return in << 22 >> 27; }
+        static int z(int in) { return in << 17 >> 27; }
+    }
+    /** So many kg of a substance go off. {@code in}: where in its block ({@link In}). {@code given}: by a deed that said so; else it is a store of the world's. */
+    record Burst(long deed, long at, int in, String substance, double kg, boolean given) implements Mail {
+        public long[] chunks() { return Mails.in(at); }
+        public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeLong(at); o.writeInt(in); o.writeUTF(substance); o.writeDouble(kg); o.writeBoolean(given); }
     }
     /**
-     * A burst comes to one building: what its front brings to each face that is open, at the tick at which it first gets there, and what the gas behind it is made of. {@code from}, {@code since}: where and in which tick it went off; {@code gas}: whether its gas is this building's affair ({@link ua.zentix.laws.seam.Struck#LINK}).
+     * A burst comes to one building: what its front brings to each face that is open, at the tick at which it first gets there, and what the gas behind it is made of. {@code from}, {@code in}, {@code since}: where and in which tick it went off; {@code gas}: whether its gas is this building's affair ({@link ua.zentix.laws.seam.Struck#LINK}).
      * {@code peak} to {@code share}: {@link Front.Brings}, in this order, five numbers a face.
      */
-    record Blow(long deed, long from, long since, String substance, double kg, boolean gas, long[] at, byte[] face, float[] brings, long[] chunks) implements Mail {
+    record Blow(long deed, long from, int in, long since, String substance, double kg, boolean gas, long[] at, byte[] face, float[] brings, long[] chunks) implements Mail {
         static final int OF = 5;
-        Blow(long deed, long from, long since, String substance, double kg, boolean gas, long[] at, byte[] face, float[] brings) { this(deed, from, since, substance, kg, gas, at, face, brings, Mails.chunks(at)); }
-        public void write(DataOutput o) throws IOException { o.writeByte(1); o.writeLong(deed); o.writeLong(from); o.writeLong(since); o.writeUTF(substance); o.writeDouble(kg); o.writeBoolean(gas); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeByte(face[k]); for (int q = 0; q < OF; q++) o.writeFloat(brings[OF * k + q]); } }
+        Blow(long deed, long from, int in, long since, String substance, double kg, boolean gas, long[] at, byte[] face, float[] brings) { this(deed, from, in, since, substance, kg, gas, at, face, brings, Mails.chunks(at)); }
+        public void write(DataOutput o) throws IOException { o.writeByte(1); o.writeLong(deed); o.writeLong(from); o.writeInt(in); o.writeLong(since); o.writeUTF(substance); o.writeDouble(kg); o.writeBoolean(gas); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeByte(face[k]); for (int q = 0; q < OF; q++) o.writeFloat(brings[OF * k + q]); } }
         static Blow read(DataInput i) throws IOException {
-            long d = i.readLong(), from = i.readLong(), since = i.readLong();
+            long d = i.readLong(), from = i.readLong();
+            int in = i.readInt();
+            long since = i.readLong();
             String s = i.readUTF();
             double kg = i.readDouble();
             boolean gas = i.readBoolean();
             int n = i.readInt();
             long[] at = new long[n]; byte[] f = new byte[n]; float[] b = new float[OF * n];
             for (int k = 0; k < n; k++) { at[k] = i.readLong(); f[k] = i.readByte(); for (int q = 0; q < OF; q++) b[OF * k + q] = i.readFloat(); }
-            return new Blow(d, from, since, s, kg, gas, at, f, b);
+            return new Blow(d, from, in, since, s, kg, gas, at, f, b);
         }
     }
     /** In this tick something goes of a building that was answered for before ({@link Awake#goes}). */
@@ -142,7 +154,7 @@ final class Mails {
 
     static Mail mail(DataInput i) throws IOException {
         return switch (i.readByte()) {
-            case 0 -> new Burst(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readBoolean());
+            case 0 -> new Burst(i.readLong(), i.readLong(), i.readInt(), i.readUTF(), i.readDouble(), i.readBoolean());
             case 1 -> Blow.read(i);
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
             case 13 -> Ruled.read(i);

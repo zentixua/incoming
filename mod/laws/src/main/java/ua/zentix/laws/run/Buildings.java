@@ -414,7 +414,7 @@ final class Buildings {
             };
             Facts.Substance u = by.facts.substance(b.substance());
             double burns = u.get("burns");
-            came.add(new Struck.Burst((b.since() - s.tick) / 20., At.x(b.from()) - ox, At.y(b.from()) - oy, At.z(b.from()) - oz, b.gas() ? b.kg() * u.get("bursts") : 0, b.gas() && burns > 0 ? b.kg() * burns : 0, b.kg(), u.curve(b.kg()), field));
+            came.add(new Struck.Burst((b.since() - s.tick) / 20., At.x(b.from()) - ox, At.y(b.from()) - oy, At.z(b.from()) - oz, new Struck.In(In.x(b.in()), In.y(b.in()), In.z(b.in())), b.gas() ? b.kg() * u.get("bursts") : 0, b.gas() && burns > 0 ? b.kg() * burns : 0, b.kg(), u.curve(b.kg()), field));
         }
         Sees e = s.eye(), t = burst.isEmpty() ? e : s.then(Math.max(s.tick - REMEMBERS, burst.stream().mapToLong(Blow::since).max().orElseThrow()));
         // what of it a guard keeps holds like the ground, and nothing moves it
@@ -509,7 +509,7 @@ final class Buildings {
             s.move(deed, Holder.BLOCKS, Holder.SKY, Holder.KG, mg);
             // the last of it burns too
             if (store == null) s.move(deed, Holder.FUEL, Holder.SKY, Holder.J, Math.round(by.joules(c, mg) * 100));
-            else s.send(1, new Burst(deed, at, store.substance(), store.kg(), false));
+            else s.send(1, new Burst(deed, at, 0, store.substance(), store.kg(), false));
             return;
         }
         Write.Piece p = s.take(deed, at, mg);

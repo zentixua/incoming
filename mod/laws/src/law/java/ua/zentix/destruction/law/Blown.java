@@ -20,7 +20,8 @@ public final class Blown {
     final int[] c;
     /** So far it lies from the middle of its block, m. */
     private final double[] aside;
-    private static double[] aside(int[] c) { return c.length < 6 ? new double[3] : new double[]{(double) c[3] / Straight.FINE, (double) c[4] / Straight.FINE, (double) c[5] / Straight.FINE}; }
+    /** The same in {@link Straight#FINE} parts of a block. */
+    private final int[] in;
     final double kg;
     final Stand s;
     final boolean[] broken;
@@ -150,7 +151,7 @@ public final class Blown {
     Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through, With with) { this(world, s, charge, kg, fine, through, with, false); }
     /** dry: without the gas, for the trial of what it adds (Sure). */
     Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through, With with, boolean dry) {
-        this.with = with; wash = null; aside = aside(charge);
+        this.with = with; wash = null;
         this.fine = fine; this.s = s; this.world = world; c = charge; this.kg = kg;
         tap = TAP.get();
         wet = water(world.at(c[0], c[1], c[2]));
@@ -170,10 +171,12 @@ public final class Blown {
         Near t = new Near(world, lo[0] - NEXT, -2, lo[1] - NEXT, hi[0] + NEXT, hi[1] + NEXT, hi[2] + NEXT);
         OneFront.Wave wave = OneFront.Wave.tnt(kg);
         // a charge set into a block has that block first: its gas is shut in there with it and presses until it goes; from then on the charge stands in the room the block has left
-        int in = s.at(c[0], c[1], c[2]);
-        if (in >= 0 && !s.ground[in] && s.stuff[in].solid() && java.util.stream.IntStream.range(0, 6).anyMatch(k -> Bends.breaks(Bends.press(t, c[0], c[1], c[2], kg * HEAT * Air.G1, kg * HEAT * Air.G1 * BURNS, k)))) { broken[in] = true; t.empty(c[0], c[1], c[2]); }
+        int own = s.at(c[0], c[1], c[2]);
+        if (own >= 0 && !s.ground[own] && s.stuff[own].solid() && java.util.stream.IntStream.range(0, 6).anyMatch(k -> Bends.breaks(Bends.press(t, c[0], c[1], c[2], kg * HEAT * Air.G1, kg * HEAT * Air.G1 * BURNS, k)))) { broken[own] = true; t.empty(c[0], c[1], c[2]); }
         // a charge set into soil or rock at its face throws that open, as it lies there or listed; deep under, its gas stays shut in
-        if (c[1] >= 0 && (in < 0 || s.ground[in]) && t.at(c[0], c[1], c[2]).natural() && java.util.Arrays.stream(D).anyMatch(d -> !t.at(c[0] + d[0], c[1] + d[1], c[2] + d[2]).solid())) { t.empty(c[0], c[1], c[2]); if (in >= 0) broken[in] = true; }
+        if (c[1] >= 0 && (own < 0 || s.ground[own]) && t.at(c[0], c[1], c[2]).natural() && java.util.Arrays.stream(D).anyMatch(d -> !t.at(c[0] + d[0], c[1] + d[1], c[2] + d[2]).solid())) { t.empty(c[0], c[1], c[2]); if (own >= 0) broken[own] = true; }
+        in = Straight.lies(c.length < 6 ? Straight.NONE : Arrays.copyOfRange(c, 3, 6), kg, (x, y, z) -> y + c[1] < 0 || t.at(x + c[0], y + c[1], z + c[2]).solid());
+        aside = new double[]{(double) in[0] / Straight.FINE, (double) in[1] / Straight.FINE, (double) in[2] / Straight.FINE};
         this.t = t;
         int reach = WHOLE ? 60 : Math.max(Math.max(Math.max(c[0] - lo[0], hi[0] - c[0]), Math.max(c[2] - lo[1], hi[2] - c[2])), Math.max(c[1] + 1 - base(), hi[1] + 1 - c[1])) + 2;
         // the front sees the land as it lies, all it reaches, and land and water throw it back whole: no push breaks a hill
@@ -222,7 +225,7 @@ public final class Blown {
             if (with == null) air.sleeps();
             hand = with == null ? hand(far > 0 ? last : 0, longest(house)) : Double.MAX_VALUE;
             if (RIM) air.from(c[0] + .5, c[1] + .5, c[2] + .5);
-            Straight to = new Straight(kg, c.length < 6 ? Straight.NONE : Arrays.copyOfRange(c, 3, 6), (x, y, z) -> solid(x + c[0], y + c[1], z + c[2]), with != null ? null : (x, y, z) -> { int i = s.at(x + c[0], y + c[1], z + c[2]); return i < 0 || s.ground[i] ? null : s.stuff[i]; });
+            Straight to = new Straight(kg, in, (x, y, z) -> solid(x + c[0], y + c[1], z + c[2]), with != null ? null : (x, y, z) -> { int i = s.at(x + c[0], y + c[1], z + c[2]); return i < 0 || s.ground[i] ? null : s.stuff[i]; });
             throwsOut(to);
             air.give(to, c[0], c[1], c[2], kg * HEAT, kg, air.fuel());
             given = kg * HEAT;
@@ -248,7 +251,7 @@ public final class Blown {
 
     /** The same of a building to which the wave alone comes, however long it presses: the air round it is worked as above, and what sets it going is the wave from without in place of a charge within. */
     Blown(Cells world, Stand s, Wash w, double fine, boolean through) {
-        with = null; wash = w; wet = false; aside = new double[3]; this.fine = fine; this.s = s; this.world = world; c = w.charge; kg = 0;
+        with = null; wash = w; wet = false; aside = new double[3]; in = Straight.NONE; this.fine = fine; this.s = s; this.world = world; c = w.charge; kg = 0;
         tap = TAP.get();
         int n = s.n;
         broken = new boolean[n];

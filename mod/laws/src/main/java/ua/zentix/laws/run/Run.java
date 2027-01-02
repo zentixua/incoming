@@ -36,7 +36,9 @@ public final class Run implements Laws {
     final boolean outside;
     public Run(Solvers solvers, int bottom, int top, Answers answers, boolean outside) { this.outside = outside; this.answers = answers; this.solvers = solvers; this.facts = solvers.facts(); this.bottom = bottom; this.top = top; }
 
-    public static Mail burst(long deed, long at, String substance, double kg) { return new Burst(deed, at, substance, kg, true); }
+    public static Mail burst(long deed, long at, String substance, double kg) { return new Burst(deed, at, 0, substance, kg, true); }
+    /** At that very place: against a wall it tells whether the gas goes in. */
+    public static Mail burst(long deed, double x, double y, double z, String substance, double kg) { return new Burst(deed, At.of((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)), In.of(x, y, z), substance, kg, true); }
     public static Mail light(long deed, long at) { return new Light(deed, at); }
 
     /** A charge has crushed these blocks where it touched them: they are in bits. To be given for the tick before its burst, whose front then finds the hole. Land among them goes too. */

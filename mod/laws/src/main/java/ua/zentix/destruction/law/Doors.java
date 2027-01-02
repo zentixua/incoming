@@ -242,7 +242,7 @@ public final class Doors {
                     int up = lift(l, y);
                     Cells now = left(up);
                     Stand s = new Stand(now, x, y, z);
-                    Many w = new Many(now, s, l.stream().map(u -> new Many.Charge(u.x(), u.y() + up, u.z(), u.joules() / Blown.HEAT, 0)).toList(), 1);
+                    Many w = new Many(now, s, l.stream().map(u -> new Many.Charge(u.x(), u.y() + up, u.z(), u.joules() / Blown.HEAT, 0, List.of(), new Many.At(u.in().x(), u.in().y(), u.in().z()))).toList(), 1);
                     w.work();
                     java.util.Map<Long, Integer> index = new java.util.HashMap<>();
                     for (int k = 0; k < of.length; k++) index.put(key(x[k], y[k], z[k]), k);
@@ -284,8 +284,8 @@ public final class Doors {
                     int[] x = Arrays.stream(of).map(i -> b.x()[i]).toArray(), y = Arrays.stream(of).map(i -> b.y()[i]).toArray(), z = Arrays.stream(of).map(i -> b.z()[i]).toArray();
                     int up = lift(List.of(u), y);
                     Cells now = left(up);
-                    Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y() + up, u.z()}, u.joules() / Blown.HEAT, 1, false);
-                    Outs o = new Outs(now, x, y, z, w, new Burst(u.when(), u.x(), u.y() + up, u.z(), u.joules(), u.burns(), u.kg(), u.curve(), u.field()));
+                    Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y() + up, u.z(), u.in().x(), u.in().y(), u.in().z()}, u.joules() / Blown.HEAT, 1, false);
+                    Outs o = new Outs(now, x, y, z, w, new Burst(u.when(), u.x(), u.y() + up, u.z(), u.in(), u.joules(), u.burns(), u.kg(), u.curve(), u.field()));
                     for (double t = Outs.LOOKS; !w.on(t); t += Outs.LOOKS) o.look(t);
                     List<Out> told = new ArrayList<>();
                     o.all(told);

@@ -16,10 +16,15 @@ public interface Struck {
     /** From the very first on each of its blocks is made of this, the same kind of thing with other numbers; how it was found stays what {@link Building#found} says. What bears too little then falls by itself. */
     record Becomes(List<ua.zentix.destruction.law.Stuff> now) implements Came { public double when() { return 0; } }
     /**
-     * A burst, near or far; with no {@code joules} it sends its front alone: where its charge is, in the building's numbers. {@code when}: of the burst itself. {@code burns}: J that come after it as its gas finds air. {@code field}: asked in the building's numbers too, and only what it
+     * A burst, near or far; with no {@code joules} it sends its front alone: where its charge is, in the building's numbers, and {@code in} its block. {@code when}: of the burst itself. {@code burns}: J that come after it as its gas finds air. {@code field}: asked in the building's numbers too, and only what it
      * {@code brings} to faces of the building's own blocks that were open when the front ran: that is kept with the building and saved, the field itself is not.
      */
-    record Burst(double when, int x, int y, int z, double joules, double burns, double kg, Front.Curve curve, Front.Field field) implements Came {}
+    record Burst(double when, int x, int y, int z, In in, double joules, double burns, double kg, Front.Curve curve, Front.Field field) implements Came {
+        public Burst(double when, int x, int y, int z, double joules, double burns, double kg, Front.Curve curve, Front.Field field) { this(when, x, y, z, In.MIDDLE, joules, burns, kg, curve, field); }
+    }
+    /** A place in a block, {@link #FINE} parts of it from the middle along each way. */
+    record In(int x, int y, int z) { public static final In MIDDLE = new In(0, 0, 0); }
+    int FINE = 16;
     /** A blow by something that flew. */
     record Hit(double when, int block, int face, double peak, double push) implements Came {}
     /** Another law has taken that block. */

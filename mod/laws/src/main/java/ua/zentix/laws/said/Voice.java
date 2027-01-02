@@ -105,8 +105,8 @@ public final class Voice implements Laws {
         Values.G g = d.gift;
         if (!d.cause.may("falls")) out.hear(new Line.Holds(d.number));
         if (d.bored.length > 0) out.hear(new Line.Give(Math.max(0, in - 1), Run.bored(d.number, d.bored)));
-        g.put().forEach((s, kg) -> { if (kg > 0) out.hear(new Line.Give(in, Run.burst(d.number, d.at, s, kg))); else if (kg < 0) { sweeps.add(d.number); out.hear(new Line.Give(in, Run.sweep(d.number, at[0], at[1], at[2], g.radius(), s, -kg))); } });
-        if (g.heat() != 0) out.hear(new Line.Give(in, Run.burst(d.number, d.at, "heat", g.heat() / TNT)));
+        g.put().forEach((s, kg) -> { if (kg > 0) out.hear(new Line.Give(in, Run.burst(d.number, at[0], at[1], at[2], s, kg))); else if (kg < 0) { sweeps.add(d.number); out.hear(new Line.Give(in, Run.sweep(d.number, at[0], at[1], at[2], g.radius(), s, -kg))); } });
+        if (g.heat() != 0) out.hear(new Line.Give(in, Run.burst(d.number, at[0], at[1], at[2], "heat", g.heat() / TNT)));
     }
     /** A force of this tick. A body gets it tick by tick; what stands is asked each second whether it still bears it, for what held it may have gone since. */
     private void presses(Doing d, long now) {
