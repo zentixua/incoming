@@ -1,0 +1,9 @@
+lost when it bears [1.0, 0.9, 0.5, 0.3, 0.2, 0.1, 0.05, 0.02, 0.01] times what it did, and when it weighs [1.0, 1.1, 2.0, 3.0, 5.0, 10.0, 20.0, 50.0] times
+planks over six on two brick walls, the planks             of   56: [0, 0, 0, 16, 16, 24, 24, 24, 24]  [0, 0, 0, 0, 0, 56, 56, 24]
+house of boards, two storeys, its ground floor             of  292: [0, 0, 0, 0, 0, 0, 0, 292, 292]  [0, 0, 0, 0, 0, 0, 0, 0]
+house of boards, all of it                                 of  292: [0, 0, 0, 30, 30, 62, 76, 292, 292]  [0, 0, 0, 0, 0, 30, 30, 292]
+house of brick, two storeys, its ground floor              of  292: [0, 0, 0, 0, 0, 0, 0, 292, 292]  [0, 0, 0, 0, 0, 0, 0, 0]
+house of brick, all of it                                  of  292: [0, 0, 70, 70, 70, 76, 76, 292, 292]  [0, 0, 0, 70, 70, 70, 76, 292]
+house of masonry, two storeys, its ground floor            of  292: [0, 0, 0, 0, 0, 0, 0, 292, 292]  [0, 0, 0, 0, 0, 0, 0, 0]
+house of masonry, all of it                                of  292: [0, 0, 62, 70, 70, 76, 76, 76, 292]  [0, 0, 2, 70, 70, 70, 76, 76]
+roof on four posts of logs, the posts                      of   65: [0, 0, 0, 0, 0, 0, 0, 0, 0]  [0, 0, 0, 0, 0, 0, 0, 0]
