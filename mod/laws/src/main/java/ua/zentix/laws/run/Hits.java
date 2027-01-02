@@ -41,6 +41,9 @@ final class Hits {
     /** By whose doing another law takes that block, or null. */
     Long takes(long at) { Long b = bored.get(at); if (b == null) b = absent.get(at); return b != null ? b : taken.get(at); }
 
+    /** All of those. */
+    Set<Long> takes() { if (bored.isEmpty() && taken.isEmpty()) return absent.keySet(); Set<Long> l = new TreeSet<>(ua.zentix.laws.core.Hangs.ORDER); l.addAll(bored.keySet()); l.addAll(absent.keySet()); l.addAll(taken.keySet()); return l; }
+
     void blow(Mails.Blow b) { for (long at : b.at()) blows.computeIfAbsent(at, a -> Collections.newSetFromMap(new IdentityHashMap<>())).add(b); }
     void add(long at, Hit h) { on.computeIfAbsent(at, a -> new ArrayList<>()).add(h); }
 }

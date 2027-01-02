@@ -18,7 +18,7 @@ public final class Hangs {
     public static boolean house(Stuff s) { return s.solid() && built(s) && !s.name().equals("log"); }
 
     /** @param land asked once for each place that is in it or beside it */
-    public static List<Long> together(LongFunction<Stuff> land, Collection<Long> from) {
+    public static Places together(LongFunction<Stuff> land, Collection<Long> from) {
         Found f = new Found();
         for (long a : from) f.look(a, land);
         for (int k = 0; k < f.n; k++) {
@@ -29,9 +29,8 @@ public final class Hangs {
         long[] l = new long[f.n];
         for (int k = 0; k < l.length; k++) { long a = f.in[k]; l[k] = ((long) At.y(a) << 52 | (At.x(a) + 0x2000000L) << 26 | At.z(a) + 0x2000000L); }
         Arrays.sort(l);
-        List<Long> all = new ArrayList<>(l.length);
-        for (long v : l) all.add(At.of((int) (v >> 26 & 0x3FFFFFF) - 0x2000000, (int) (v >> 52), (int) (v & 0x3FFFFFF) - 0x2000000));
-        return all;
+        for (int k = 0; k < l.length; k++) { long v = l[k]; l[k] = At.of((int) (v >> 26 & 0x3FFFFFF) - 0x2000000, (int) (v >> 52), (int) (v & 0x3FFFFFF) - 0x2000000); }
+        return new Places(l);
     }
 
     /** Places looked at, and of them those that are built, in the order they were found. */

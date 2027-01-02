@@ -1,6 +1,7 @@
 package ua.zentix.laws.run;
 
 import ua.zentix.laws.core.At;
+import ua.zentix.laws.core.Places;
 import ua.zentix.laws.core.Loose;
 import ua.zentix.laws.core.Laws.*;
 import ua.zentix.laws.core.Bytes;
@@ -20,7 +21,13 @@ final class Mails {
         return a * a + b * b + c * c <= r * r;
     }
     private static long[] in(long at) { return new long[]{At.chunk(at)}; }
-    static long[] chunks(long... at) { return Arrays.stream(at).map(At::chunk).distinct().sorted().toArray(); }
+    static long[] chunks(long... at) {
+        // one after the other they mostly lie in the same
+        long[] l = new long[at.length];
+        int n = 0;
+        for (long a : at) { long c = At.chunk(a); if (n == 0 || l[n - 1] != c) l[n++] = c; }
+        return Arrays.stream(l, 0, n).distinct().sorted().toArray();
+    }
 
     /** So many kg of a substance go off. {@code given}: by a deed that said so; else it is a store of the world's. */
     record Burst(long deed, long at, String substance, double kg, boolean given) implements Mail {
@@ -219,14 +226,15 @@ final class Mails {
      * @param shaken something has come to it since it was found: a push, a load, a fire. Who takes a block out of it then takes a hold of it; out of one that was only looked at he takes what the game lets him
      * @param on  what lay on it as it was found, two numbers a block ({@link Loads})
      */
-    record Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, float[] on, boolean shaken, long until, long[] chunks) implements Kept {
-        Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, float[] on, boolean shaken, long until) { this(deed, at, code, goes, by, way, on, shaken, until, Mails.chunks(at)); }
-        @Override public void goes(Goes to) { for (int k = 0; k < at.length; k++) if (goes[k] != 0) to.goes(by[k], at[k], goes[k]); }
+    record Awake(long deed, Places places, int[] code, long[] goes, long[] by, float[] way, float[] on, boolean shaken, long until, long[] chunks) implements Kept {
+        Awake(long deed, Places places, int[] code, long[] goes, long[] by, float[] way, float[] on, boolean shaken, long until) { this(deed, places, code, goes, by, way, on, shaken, until, Mails.chunks(places.at())); }
+        long[] at() { return places.at(); }
+        @Override public void goes(Goes to) { for (int k = 0; k < goes.length; k++) if (goes[k] != 0) to.goes(by[k], places.at()[k], goes[k]); }
         boolean stands(int k, long tick) { return goes[k] == 0 || goes[k] >= tick; }
         boolean goes(long tick) { for (long g : goes) if (g == tick) return true; return false; }
         /** The next tick after that one in which something goes; 0: none. */
         long next(long tick) { long n = 0; for (long g : goes) if (g > tick && (n == 0 || g < n)) n = g; return n; }
-        public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeBoolean(shaken); o.writeLong(until); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeInt(code[k]); o.writeLong(goes[k]); if (goes[k] == 0) continue; o.writeLong(by[k]); for (int q = 0; q < 3; q++) o.writeFloat(way[3 * k + q]); } int n = 0; for (int k = 0; k < at.length; k++) if (on[2 * k] != 0) n++; o.writeInt(n); for (int k = 0; k < at.length; k++) if (on[2 * k] != 0) { o.writeInt(k); o.writeFloat(on[2 * k]); o.writeFloat(on[2 * k + 1]); } }
+        public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeBoolean(shaken); o.writeLong(until); long[] at = at(); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeInt(code[k]); o.writeLong(goes[k]); if (goes[k] == 0) continue; o.writeLong(by[k]); for (int q = 0; q < 3; q++) o.writeFloat(way[3 * k + q]); } int n = 0; for (int k = 0; k < at.length; k++) if (on[2 * k] != 0) n++; o.writeInt(n); for (int k = 0; k < at.length; k++) if (on[2 * k] != 0) { o.writeInt(k); o.writeFloat(on[2 * k]); o.writeFloat(on[2 * k + 1]); } }
     }
     /** A block that burns: worked up to {@code since}, {@code burnt} mg of it gone; its step ends at {@code bell}. */
     record Fire(long deed, long at, long since, int age, long burnt, long bell) implements Kept {
@@ -254,6 +262,6 @@ final class Mails {
         for (int k = 0; k < n; k++) { at[k] = i.readLong(); c[k] = i.readInt(); g[k] = i.readLong(); if (g[k] == 0) continue; by[k] = i.readLong(); for (int q = 0; q < 3; q++) w[3 * k + q] = i.readFloat(); }
         float[] on = new float[2 * n];
         for (int m = i.readInt(); m > 0; m--) { int k = i.readInt(); on[2 * k] = i.readFloat(); on[2 * k + 1] = i.readFloat(); }
-        return new Awake(d, at, c, g, by, w, on, shaken, u);
+        return new Awake(d, new Places(at), c, g, by, w, on, shaken, u);
     }
 }

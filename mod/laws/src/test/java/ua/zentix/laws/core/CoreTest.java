@@ -277,6 +277,35 @@ class CoreTest {
         assertTrue(Runs.end(g).whole(), () -> "" + Runs.end(g).count());
     }
 
+    /** Two huts shaken each by a charge of its own, then one between them: they are asked as one, and what each has lost by then is not forgotten, or what is left would count as built so and nothing that hangs or stands on too little would ever fall. */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void housesAskedTogetherStayAsTheyWereFound(boolean one) {
+        Scene s = new Scene("two");
+        s.land(-64, -64, 79, 79);
+        for (int x : new int[]{0, 11}) s.house(x, 0, 7, 7, 1, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        s.burst(3, 0, 3, 0, -2, 1);
+        // or the other has not been touched yet
+        if (!one) s.burst(3, 0, 14, 0, -2, 1);
+        s.burst(20, 0, 9, 0, 3, 2);
+        s.until = 40;
+        Engine e = new Engine(Scene.laws());
+        Game g = new Game(s, Game.Ways.PLAIN, Scene.laws(), e, new Drive());
+        java.util.function.Supplier<Set<Long>> lost = () -> {
+            Set<Long> l = new java.util.TreeSet<>();
+            for (long c : s.chunks) for (Laws.Kept k : e.kept(c)) k.goes((deed, at, tick) -> { if (tick < 20) l.add(at); });
+            return l;
+        };
+        Set<Long> first = Set.of();
+        while (e.world() < 40) {
+            g.tick();
+            do { while (e.work()) { } } while (g.serve());
+            if (e.world() == 19) first = lost.get();
+        }
+        assertTrue(first.stream().anyMatch(a -> At.x(a) < 9) && (one || first.stream().anyMatch(a -> At.x(a) > 9)), "they have lost something");
+        assertEquals(first, lost.get());
+    }
+
     /** What is due comes in portions in the order of the event, all of it to land that is there; a debt elsewhere is not even looked at, for it may wait for days beside everything that happens meanwhile. */
     @Test
     void debtsElsewhereAreNobodysConcern() {
@@ -457,6 +486,53 @@ class CoreTest {
             do { while (e.work()) { } asked |= e.asked().stream().anyMatch(a -> a.deed() == 7777 && a.at() == At.of(6, 1, 5)); } while (g.serve());
         }
         assertTrue(asked, () -> "" + g.history);
+    }
+
+    /** A house, charges at it in one tick, and some of them a claim lets do nothing: how many of its blocks are gone. */
+    private static long goes(double[] kg, int... barred) {
+        Scene s = new Scene("barred");
+        s.land(-64, -64, 79, 79);
+        s.house(0, 0, 9, 8, 2, ua.zentix.laws.plain.PlainFacts.BRICK, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        for (int k = 0; k < kg.length; k++) if (kg[k] > 0) s.burst(3, 0, new int[]{3, -2, 11}[k], 0, 4, kg[k]); else s.gives.add(new Scene.Give(300, 0, ua.zentix.laws.run.Run.light(1000 + k, At.of(-40, 0, -40)), 0));
+        for (int k : barred) s.barred.add(1000L + k);
+        s.until = 60;
+        s.back = 1;
+        Game g = Runs.plain(s);
+        assertTrue(Runs.end(g).whole());
+        return g.history.entrySet().stream().filter(e -> e.getKey().endsWith("TAKE") && e.getValue().startsWith("DONE")).count();
+    }
+
+    /**
+     * More never does less: a charge that may not, beside one that may, saves no wall from it. What the two take is what they take where nobody forbids it. Against the one alone a block or two less is right: what pushes from outside
+     * holds a wall against the push from within.
+     */
+    @Test
+    void aChargeThatMayNotSavesNoWallFromOneThatMay() {
+        long alone = goes(new double[]{4, 0, 0});
+        for (double other : new double[]{1, 4, 8}) {
+            long two = goes(new double[]{4, other, 0}, 1), three = goes(new double[]{4, other, other}, 1, 2);
+            assertEquals(goes(new double[]{4, other, 0}), two, "with one of " + other + " kg that may not");
+            assertEquals(goes(new double[]{4, other, other}), three, "with two of " + other + " kg that may not");
+            assertTrue(Math.min(two, three) >= .97 * alone && alone > 20, "one takes " + alone + ", with others of " + other + " kg " + two + " and " + three);
+        }
+        assertEquals(0, goes(new double[]{4, 4, 0}, 0, 1), "neither may");
+    }
+
+    /** A store in the house that both have struck goes off in the name of the one that may: in the other's it would stand there afterwards, and have gone off all the same. */
+    @Test
+    void aStoreGoesOffInTheNameOfWhoMay() {
+        Scene s = new Scene("store");
+        s.land(-64, -64, 79, 79);
+        s.house(0, 0, 9, 8, 2, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        s.set(2, 0, 0, ua.zentix.laws.plain.PlainFacts.STORE);
+        s.burst(3, 0, 3, 0, -4, 4);
+        s.burst(3, 0, 5, 0, -4, 3);
+        s.barred.add(1000L);
+        s.until = 60;
+        s.back = 1;
+        Game g = Runs.plain(s);
+        assertTrue(Runs.end(g).whole(), () -> "" + Runs.end(g).count());
+        assertTrue(g.history.entrySet().stream().anyMatch(e -> e.getKey().endsWith(" 2 0 0 CLEAR") && e.getValue().startsWith("DONE")), () -> "" + g.history);
     }
 
     /** The world is saved between the last step of an event and what it writes: nothing is on its way, and the engine still has the land. Which save of it there was stays known until it has let go of it, for what is in the air may come down there. */

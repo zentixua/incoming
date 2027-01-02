@@ -352,7 +352,7 @@ public final class Run implements Laws {
     }
     /** The building that is awake and had that block till now. */
     static Awake of(Step s, long at) {
-        for (Kept k : s.kept(At.chunk(at))) if (k instanceof Awake a && a.until() >= s.tick) for (int i = 0; i < a.at().length; i++) if (a.at()[i] == at) { if (a.stands(i, s.tick)) return a; break; }
+        for (Kept k : s.kept(At.chunk(at))) if (k instanceof Awake a && a.until() >= s.tick) { int i = a.places().of(at); if (i >= 0 && a.stands(i, s.tick)) return a; }
         return null;
     }
 
@@ -385,7 +385,7 @@ public final class Run implements Laws {
     boolean loose(int c) { return c != 0 && facts.stuff(c).form() == Stuff.Form.LOOSE; }
     /** Of what is built; rubble lies on it and is none of it. */
     int part(Sees s, long at) { int c = s.at(at); return c != 0 && built(c) && s.loose(at) ? 0 : c; }
-    List<Long> together(Sees s, Collection<Long> from) { LongFunction<Stuff> is = a -> stuff(part(s, a)); return s instanceof Step t ? t.together(is, from) : Hangs.together(is, from); }
+    Places together(Sees s, Collection<Long> from) { LongFunction<Stuff> is = a -> stuff(part(s, a)); return s instanceof Step t ? t.together(is, from) : Hangs.together(is, from); }
     boolean burns(int c) { return facts.turned(c, "burnt") != c; }
     /** What so many mg of that block give as they burn. */
     double joules(int c, long mg) {

@@ -39,24 +39,24 @@ public final class Step implements Sees {
     /**
      * {@link Hangs#together}, found once for the tick, for this step or one begun anew asks it of the same houses again and again. {@code is}: what the land is made of, rubble as air; always the same of one step. Not to be changed by who has it.
      */
-    public List<Long> together(java.util.function.LongFunction<ua.zentix.destruction.law.Stuff> is, Collection<Long> from) {
-        Map<Long, List<Long>> known = once(HANGS, HashMap::new);
-        Set<List<Long>> all = Collections.newSetFromMap(new IdentityHashMap<>());
+    public Places together(java.util.function.LongFunction<ua.zentix.destruction.law.Stuff> is, Collection<Long> from) {
+        List<Places> known = once(HANGS, ArrayList::new), all = new ArrayList<>();
         for (long a : from) {
-            List<Long> l = known.get(a);
+            if (among(all, a) != null) continue;
+            Places l = among(known, a);
             if (l == null) {
                 if (!Hangs.built(is.apply(a))) continue;
-                l = Collections.unmodifiableList(Hangs.together(is, List.of(a)));
-                for (long b : l) known.put(b, l);
+                known.add(l = Hangs.together(is, List.of(a)));
             }
             all.add(l);
         }
-        if (all.size() == 1) return all.iterator().next();
+        if (all.size() == 1) return all.getFirst();
         List<Long> l = new ArrayList<>();
-        for (List<Long> v : all) l.addAll(v);
-        l.sort(Hangs.ORDER);
-        return l;
+        for (Places v : all) l.addAll(v);
+        return Places.of(l);
     }
+
+    private static Places among(List<Places> l, long at) { for (Places p : l) if (p.has(at)) return p; return null; }
 
     /** A dear question: its name says all that it hangs on ({@link #once}), and how long it will take, ms or so. */
     public record Question(Object key, double weight, java.util.function.Supplier<?> answer) {}

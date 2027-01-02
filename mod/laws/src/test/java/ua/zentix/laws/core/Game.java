@@ -131,7 +131,7 @@ final class Game implements Writer.Game {
         return l;
     }
     private void hear(Line l) { journal.hear(l); }
-    private void note(Line.Wrote w) { long at = w.key().at(); String k = w.key().tick() + " " + (At.x(at) - scene.dx) + " " + At.y(at) + " " + (At.z(at) - scene.dz) + " " + w.key().what() + (w.key().what() == Write.What.DROP ? " " + w.key().piece().tick() + " " + (At.x(w.key().piece().at()) - scene.dx) + " " + At.y(w.key().piece().at()) + " " + (At.z(w.key().piece().at()) - scene.dz) : ""), v = w.how() + " " + value(w.value()), was = history.put(k, v); if (was != null && !was.equals(v)) throw new IllegalStateException(k + " was " + was + " and is " + v); }
+    private void note(Line.Wrote w) { long at = w.key().at(); String k = w.key().tick() + " " + (At.x(at) - scene.dx) + " " + At.y(at) + " " + (At.z(at) - scene.dz) + " " + w.key().what() + (w.key().what() == Write.What.DROP || w.key().what() == Write.What.BITS && w.key().piece().at() != at ? " " + w.key().piece().tick() + " " + (At.x(w.key().piece().at()) - scene.dx) + " " + At.y(w.key().piece().at()) + " " + (At.z(w.key().piece().at()) - scene.dz) : ""), v = w.how() + " " + value(w.value()), was = history.put(k, v); if (was != null && !was.equals(v)) throw new IllegalStateException(k + " was " + was + " and is " + v); }
 
     void tick() {
         long t = engine.world() + 1;
@@ -146,6 +146,7 @@ final class Game implements Writer.Game {
         if (t >= scene.back) for (long c : engine.owed()) if (!loaded(c)) { if (!chunks.containsKey(c)) { Chunk k = new Chunk(); Arrays.fill(k.of, 256, 256 * (1 + hills), ua.zentix.laws.plain.PlainFacts.SOIL); start += 256L * (1 + hills) * laws.mg(ua.zentix.laws.plain.PlainFacts.SOIL); drive.replace(file(c), bytes(k)); chunks.put(c, k); } hear(new Line.Present(c, true)); chunks.get(c).here = true; }
         write();
         if (falls) falls();
+        if (flyer != null) flyer.run();
         for (var c : chunks.entrySet()) if (c.getValue().here && (journal.unsaved.concerns(c.getKey()) || journal.unsaved.lies(c.getKey())) && chance.nextDouble() < ways.saves) save(c.getKey());
         if (chance.nextDouble() < ways.records) { audit(); journal.record(); journal.sure(); }
         else if (chance.nextDouble() < ways.records) journal.sure();
@@ -170,7 +171,7 @@ final class Game implements Writer.Game {
             any = true;
             land(c);
         }
-        for (var a : engine.asked()) if (ready.computeIfAbsent(a, k -> now + chance.nextInt(Math.max(1, ways.guards + 1))) <= now) { ready.remove(a); any = true; hear(new Line.Answer(a.deed(), a.at(), a.lays(), loaded(At.chunk(a.at())) && (scene.keeps(a.at()) || voice != null && voice.keeps(a)))); }
+        for (var a : engine.asked()) if (ready.computeIfAbsent(a, k -> now + chance.nextInt(Math.max(1, ways.guards + 1))) <= now) { ready.remove(a); any = true; hear(new Line.Answer(a.deed(), a.at(), a.lays(), loaded(At.chunk(a.at())) && (scene.keeps(a.deed(), a.at()) || voice != null && voice.keeps(a)))); }
         return any;
     }
 
@@ -222,7 +223,7 @@ final class Game implements Writer.Game {
         if (told.add(c)) hear(new Line.Saving(c, k.lain, true));
         return true;
     }
-    @Override public boolean keeps(long deed, long at, boolean lays) { Laws.Ask a = new Laws.Ask(deed, at, lays); return scene.keeps(at) || voice != null && engine.answer(a) == null && voice.keeps(a); }
+    @Override public boolean keeps(long deed, long at, boolean lays) { Laws.Ask a = new Laws.Ask(deed, at, lays); return scene.keeps(deed, at) || voice != null && engine.answer(a) == null && voice.keeps(a); }
     @Override public long saved(long c) { return chunks.get(c).saved; }
     @Override public Held at(long at) { Chunk k = chunks.get(At.chunk(at)); return k == null ? Held.NOTHING : held(k.of[in(at)]); }
     @Override public void set(long at, Held v) { chunks.get(At.chunk(at)).of[in(at)] = value(v); }
@@ -235,6 +236,10 @@ final class Game implements Writer.Game {
 
     /** Whether it flies what the engine lets go: each after a while of its own straight down, on what stands there then, which it strikes; some break to bits, some are left as items. What it has in the air is in no save: after a cut it asks anew. */
     boolean falls;
+    /** Who flies it in place of that, asked once a tick. */
+    Runnable flyer;
+    /** What stands or lies there in the game, 0 for nothing; land no chunk was made for is soil up to 0. */
+    int code(int x, int y, int z) { Chunk c = chunks.get(At.chunk(x >> 4, z >> 4)); return c == null ? y < 0 ? ua.zentix.laws.plain.PlainFacts.SOIL : 0 : y < -1 ? ua.zentix.laws.plain.PlainFacts.SOIL : y >= Scene.HIGH ? 0 : code(c.of[(x & 15) | (z & 15) << 4 | y + 1 << 8]); }
     int struck;
     private final Map<Write.Piece, Long> falling = new TreeMap<>();
     private void falls() {

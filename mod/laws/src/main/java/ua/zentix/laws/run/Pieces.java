@@ -154,7 +154,7 @@ final class Pieces {
     }
 
     /** Whether it is still all that hangs together there: somebody may have built on to it since. */
-    private boolean whole(Awake a, long at) { return whole.computeIfAbsent(a, k -> Run.toSet(a.at()).containsAll(by.together(s, List.of(at)))); }
+    private boolean whole(Awake a, long at) { return whole.computeIfAbsent(a, k -> a.places().containsAll(by.together(s, List.of(at)))); }
     private final Map<Awake, Boolean> whole = new IdentityHashMap<>();
 
     /** What has come to lie weighs on what bears it; what came in half a second is one question ({@link Run#EVERY}). */

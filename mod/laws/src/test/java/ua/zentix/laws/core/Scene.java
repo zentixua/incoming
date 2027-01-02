@@ -7,7 +7,7 @@ import static ua.zentix.laws.plain.PlainFacts.*;
 
 /** A made-up place and what happens there by the tick. Flat ground: soil under y = 0, and nothing gives below that. */
 final class Scene {
-    static final int HIGH = 24;
+    static final int HIGH = Integer.getInteger("high", 24);
     final String name;
     /** What stands where: a block, and above its sixteen bits the number of a chest. */
     final Map<Long, Long> blocks = new HashMap<>();
@@ -49,6 +49,9 @@ final class Scene {
     void light(long tick, int x, int y, int z) { gives.add(new Give(tick, 0, ua.zentix.laws.run.Run.light(1000 + gives.size(), At.of(x + dx, y, z + dz)), 0)); }
     void change(long tick, int x, int y, int z, int c) { changes.add(new Change(tick, At.of(x + dx, y, z + dz), c)); }
     void keep(int x0, int z0, int x1, int z1) { for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) kept.add(At.of(x + dx, 0, z + dz)); }
+    /** Deeds a claim lets do nothing anywhere. */
+    final Set<Long> barred = new HashSet<>();
+    boolean keeps(long deed, long at) { return barred.contains(deed) || keeps(at); }
     boolean keeps(long at) { return kept.contains(At.of(At.x(at), 0, At.z(at))); }
 
     /** The chunks of a box are there; what is not is land the game never made. */

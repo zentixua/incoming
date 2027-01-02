@@ -187,7 +187,7 @@ final class Bursts {
                 for (long a : more) if (in.add(a)) fresh.add(At.chunk(a));
                 chunks.addAll(fresh);
                 Set<Long> next = new HashSet<>();
-                for (long c : chunks) for (Laws.Kept o : s.kept(c)) if (o instanceof Awake a && !seen.contains(a) && Arrays.stream(a.at()).anyMatch(in::contains)) { seen.add(a); for (long b : a.at()) if (!in.contains(b)) next.add(b); }
+                for (long c : chunks) for (Laws.Kept o : s.kept(c)) if (o instanceof Awake a && !seen.contains(a) && a.places().stream().anyMatch(in::contains)) { seen.add(a); for (long b : a.at()) if (!in.contains(b)) next.add(b); }
                 more = next.isEmpty() ? next : new HashSet<>(next);
                 if (!next.isEmpty()) for (long b : by.together(s, next)) if (!in.contains(b)) more.add(b);
             }
