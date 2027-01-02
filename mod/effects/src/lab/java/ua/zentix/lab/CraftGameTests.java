@@ -128,7 +128,7 @@ public final class CraftGameTests {
             if (ahead == 0) return;
             SubLevelAccess s = craft[0];
             var box = Craft.plotBox(s);
-            charge(Craft.toWorld(level, new Vec3(box.minX() + in.x, box.minY() + in.y, box.minZ() + in.z)), kg).ahead(level, name, ahead);
+            charge(Craft.toWorld(level, new Vec3(box.minX() + in.x, box.minY() + in.y, box.minZ() + in.z)), kg).ahead(level, name, 20 * ahead);
             at0[0] = System.nanoTime();
         }).thenIdle(1)
         // the server's ticks may run faster than the clock here
