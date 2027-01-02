@@ -100,16 +100,16 @@ final class Hand implements Writer.Game {
     private static final double NEAR = 64;
 
     /**
-     * What comes late is seen: near a player first, then what somebody has in view, then the rest; and each as the wave comes to whoever looks on, for to the eye and the ear of one who is far off it comes later. In a city a part of it is
+     * What comes late is seen: near a player first, then what somebody has in view, then the rest; of each much of a chunk before a few blocks; and each as the wave comes to whoever looks on, for to the eye and the ear of one who is far off it comes later. In a city a part of it is
      * due before the players' own street and out of everybody's sight.
      */
     @Override
-    public double first(long chunk, long tick) {
+    public double first(long chunk, long tick, int count) {
         double far = Double.MAX_VALUE;
         int x = (At.cx(chunk) << 4) + 8, z = (At.cz(chunk) << 4) + 8;
         for (ServerPlayer p : level.players()) far = Math.min(far, (p.getX() - x) * (p.getX() - x) + (p.getZ() - z) * (p.getZ() - z));
         far = Math.max(0, Math.sqrt(far) - 8);
-        return (far <= NEAR ? -2e12 : seen(chunk) ? -1e12 : 0) + tick + Math.min(far, 1e9) / SOUND;
+        return (far <= NEAR ? -4e12 : seen(chunk) ? -2e12 : 0) + (count >= MANY ? 0 : 1e12) + tick + Math.min(far, 1e9) / SOUND;
     }
 
     /** Somebody has that chunk in view. */

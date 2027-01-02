@@ -57,12 +57,13 @@ final class Due {
     private void counts(long deed, int n) { writes += n; of.merge(deed, n, (a, b) -> a + b == 0 ? null : a + b); }
     /** All of them side by side: the writer goes through these in each tick, and from pile to pile that is a way through all of memory. */
     private long[] chunk = new long[16], since = new long[16];
+    private int[] count = new int[16];
     private Pile[] pile = new Pile[16];
     private int piles, writes;
 
     private Pile pile(long c) {
         return by.computeIfAbsent(c, k -> {
-            if (piles == pile.length) { chunk = Arrays.copyOf(chunk, 2 * piles); since = Arrays.copyOf(since, 2 * piles); pile = Arrays.copyOf(pile, 2 * piles); }
+            if (piles == pile.length) { chunk = Arrays.copyOf(chunk, 2 * piles); since = Arrays.copyOf(since, 2 * piles); count = Arrays.copyOf(count, 2 * piles); pile = Arrays.copyOf(pile, 2 * piles); }
             Pile p = new Pile();
             chunk[piles] = c;
             pile[p.slot = piles++] = p;
@@ -74,10 +75,10 @@ final class Due {
         p.state++;
         p.ahead = null;
         p.sleeps = false;
-        if (p.size() > 0) { since[p.slot] = p.get(0).tick(); return; }
+        if (p.size() > 0) { since[p.slot] = p.get(0).tick(); count[p.slot] = p.size(); return; }
         by.remove(c);
         int last = --piles;
-        chunk[p.slot] = chunk[last]; since[p.slot] = since[last]; (pile[p.slot] = pile[last]).slot = p.slot;
+        chunk[p.slot] = chunk[last]; since[p.slot] = since[last]; count[p.slot] = count[last]; (pile[p.slot] = pile[last]).slot = p.slot;
         pile[last] = null;
     }
 
@@ -201,7 +202,7 @@ final class Due {
     boolean any(java.util.function.LongPredicate land) { for (long c : by.keySet()) if (land.test(c)) return true; return false; }
     Set<Long> chunks() { return Set.copyOf(by.keySet()); }
     /** Chunks with something due: since when, and how much. */
-    void owed(Writer.Order to) { to.take(chunk, since, piles); }
+    void owed(Writer.Order to) { to.take(chunk, since, count, piles); }
     /** Below nought: there is nothing. */
     int state(long chunk) { Pile p = by.get(chunk); return p == null ? -1 : p.state; }
     int size(long chunk) { Pile p = by.get(chunk); return p == null ? 0 : p.size(); }

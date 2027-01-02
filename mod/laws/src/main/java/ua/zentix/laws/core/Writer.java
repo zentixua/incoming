@@ -11,8 +11,8 @@ public final class Writer {
     /** The game's side of it. A value is a block with all it holds. */
     public interface Game {
         boolean loaded(long chunk);
-        /** What is written first has the least; the tick at which the chunk's oldest was due. */
-        default double first(long chunk, long tick) { return tick; }
+        /** What is written first has the least; {@code tick}: at which the chunk's oldest was due, {@code count}: how much is. */
+        default double first(long chunk, long tick, int count) { return tick; }
         /** What comes next one by one, in order, as far as there is time: to ask the guards about many at once. */
         default void next(List<Write> due) {}
         /** Whether a guard keeps that block now from the deed, or keeps it from laying something there. */
@@ -49,11 +49,12 @@ public final class Writer {
         private final Game g;
         private double[] first;
         private long[] chunk;
+        private int[] many;
         private int n;
         Order(Game g) { this.g = g; }
 
-        void take(long[] chunks, long[] since, int count) { chunk = new long[count]; first = new double[count]; for (int i = 0; i < count; i++) if (since[i] != Long.MAX_VALUE) { chunk[n] = chunks[i]; first[n++] = since[i]; } }
-        void heap() { for (int i = 0; i < n; i++) first[i] = g.first(chunk[i], (long) first[i]); for (int i = n / 2 - 1; i >= 0; i--) down(i); }
+        void take(long[] chunks, long[] since, int[] due, int count) { chunk = new long[count]; first = new double[count]; many = new int[count]; for (int i = 0; i < count; i++) if (since[i] != Long.MAX_VALUE) { chunk[n] = chunks[i]; many[n] = due[i]; first[n++] = since[i]; } }
+        void heap() { for (int i = 0; i < n; i++) first[i] = g.first(chunk[i], (long) first[i], many[i]); for (int i = n / 2 - 1; i >= 0; i--) down(i); }
         private boolean less(int a, int b) { return first[a] != first[b] ? first[a] < first[b] : chunk[a] < chunk[b]; }
         private void swap(int a, int b) { double f = first[a]; long c = chunk[a]; first[a] = first[b]; chunk[a] = chunk[b]; first[b] = f; chunk[b] = c; }
         private void down(int i) { for (int k; (k = 2 * i + 1) < n; i = k) { if (k + 1 < n && less(k + 1, k)) k++; if (!less(k, i)) return; swap(i, k); } }
@@ -125,6 +126,7 @@ public final class Writer {
                 if (o == null) break;
                 again(o, again);
             }
+            rests(again);
             // a piece may be taken in one chunk and laid in another: whoever waited for it is gone to again
             for (int had = 0; !over && !again.isEmpty() && done > had; ) {
                 had = done;
@@ -132,30 +134,48 @@ public final class Writer {
                 List<Long> todo = again;
                 again = new ArrayList<>();
                 for (Open o : e.open(todo)) { again(o, again); if (over) break; }
+                rests(again);
             }
         } finally { heard(); }
         if (!over && !again.isEmpty()) e.sleep(again);
     }
     private void again(Open o, List<Long> again) { waits = false; chunk(o); if (waits) again.add(o.chunk); }
+
+    /** What is left of a chunk after the many: that costs as much for each, a chest with its things, as for a wall, and waits until nobody has walls to go. */
+    private record Rest(Open of, int[] left, int count) {}
+    private final List<Rest> rest = new ArrayList<>();
+    private void rests(List<Long> again) {
+        for (Rest v : rest) {
+            if (over) break;
+            waits = false;
+            Set<Long> held = new HashSet<>();
+            for (int k = 0; k < v.count && !over; k++) one(v.of, v.left[k], held);
+            if (waits && !again.contains(v.of.chunk)) again.add(v.of.chunk);
+        }
+        rest.clear();
+    }
     private void heard() { if (!lines.isEmpty()) j.hear(List.copyOf(lines)); lines.clear(); mine.clear(); }
 
-    /** So many chunks are looked at together: what there is no time for has been looked at in vain. */
-    private static final int AHEAD = 8;
+    /** So many chunks are opened together at most, and twice as many each time: what there is no time for has been opened in vain. */
+    private static final int AHEAD = 16;
+    private int ahead = 1;
 
     /** The next chunks there are in memory; what goes one by one in them is asked about together. */
     private void ahead(Order l, ArrayDeque<Open> open) {
         List<Long> chunks = new ArrayList<>(AHEAD);
-        while (l.n > 0 && chunks.size() < AHEAD) { long c = l.next(); if (g.loaded(c)) chunks.add(c); }
+        while (l.n > 0 && chunks.size() < ahead) { long c = l.next(); if (g.loaded(c)) chunks.add(c); }
+        ahead = Math.min(AHEAD, 2 * ahead);
         List<Write> next = new ArrayList<>();
         for (Open o : e.open(chunks)) { open.add(o); if (o.due.length < g.many() && next.size() < NEXT) Collections.addAll(next, o.due); }
         if (!next.isEmpty()) g.next(next);
     }
 
     private void chunk(Open o) {
-        Set<Long> held = new HashSet<>();
-        if (o.due.length < g.many()) { for (int i = 0; i < o.due.length && !over; i++) one(o, i, held); return; }
+        if (o.due.length < g.many()) { Set<Long> held = new HashSet<>(); for (int i = 0; i < o.due.length && !over; i++) one(o, i, held); return; }
+        // to look through it and to ask the guards costs as much as the writing: there has to be time for that too
+        if (!time.more(o.due.length, o.chunk)) { over = true; return; }
         together(o);
-        for (int k = 0; k < last.lefts && !over; k++) one(o, last.left[k], held);
+        if (last.lefts > 0) rest.add(new Rest(o, last.left, last.lefts));
     }
 
     private void one(Open o, int i, Set<Long> held) {
@@ -200,7 +220,6 @@ public final class Writer {
         waits |= t.waits;
         last = t;
         if (t.all == 0) return;
-        if (!time.more(t.all, o.chunk)) { over = true; return; }
         lines.add(new Line.Wrotes(o.chunk, t.did, t.value));
         done += t.all;
         if (told != null) for (int i = 0; i < t.all; i++) told.accept(new Line.Wrote(t.did[i].key(), Write.How.DONE, t.value[i]));
