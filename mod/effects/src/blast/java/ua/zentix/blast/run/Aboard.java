@@ -31,7 +31,6 @@ import ua.zentix.base.api.WorkBudget;
 import ua.zentix.blast.BlastMod;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.destruction.law.Cells;
-import ua.zentix.destruction.law.Ruin;
 import ua.zentix.destruction.law.Stance;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Together;
@@ -109,7 +108,7 @@ final class Aboard {
     private final int low;
     private final Map<Stuff, Stuff> even = new IdentityHashMap<>();
 
-    /** Any thread. It is worked once it has been told how: {@link #alone}, or with a building ({@link Ruin.Beside}). @param land the world as it was */
+    /** Any thread. It is worked once it has been told how: {@link #alone}. @param land the world as it was */
     Aboard(ServerLevel level, List<Hull> hulls, Cells land, Blast burst) {
         for (Hull h : hulls) all.add(new One(h));
         this.land = land;
@@ -201,46 +200,6 @@ final class Aboard {
         });
     }
     private static final long TURN = 50_000_000;
-
-    /** With the building they stand in or by: whoever works that works them, and says when it is over or has failed. Null: they are worked already. */
-    synchronized Ruin.@Nullable Beside with() {
-        if (work != null) return null;
-        CompletableFuture<Void> end = new CompletableFuture<>();
-        work = end;
-        return new Ruin.Beside() {
-            @Override
-            public Together begin(Cells world, int low, List<int[]> blocks, int x, int y, int z, double kg) {
-                // where in its block the charge is matters to a hull that stands askew
-                Aboard a = Aboard.this;
-                boolean in = Mth.floor(a.x) == x && Mth.floor(a.y) == y + low && Mth.floor(a.z) == z;
-                Together t = Together.begin((p, q, r) -> known(world.at(p, q, r)), blocks, crafts(0, low, 0), in ? a.x : x + .5, in ? a.y - low : y + .5, in ? a.z : z + .5, kg);
-                begun(t);
-                return t;
-            }
-
-            @Override
-            public void told(Together t, boolean over) {
-                tells(t, over);
-                if (over) end.complete(null);
-            }
-
-            @Override
-            public void failed(Throwable e) {
-                end.completeExceptionally(e);
-            }
-        };
-    }
-
-    /** Whether any of them lies so near to that box of the world, x, y, z of its lowest and highest block. */
-    boolean near(int[] box, double far) {
-        for (One o : all) {
-            BoundingBox b = o.hull.box;
-            double r = .5 * Math.sqrt(Mth.square(b.getXSpan()) + Mth.square(b.getYSpan()) + Mth.square(b.getZSpan())) + far;
-            Vec3 m = o.hull.pose.at();
-            if (m.x > box[0] - r && m.x < box[3] + 1 + r && m.y > box[1] - r && m.y < box[4] + 1 + r && m.z > box[2] - r && m.z < box[5] + 1 + r) return true;
-        }
-        return false;
-    }
 
     /** When the server's tick began, {@link System#nanoTime}; 0: it is between two. */
     private static volatile long tick;

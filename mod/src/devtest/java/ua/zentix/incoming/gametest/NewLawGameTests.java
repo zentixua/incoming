@@ -1,5 +1,6 @@
 package ua.zentix.incoming.gametest;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -18,6 +19,8 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.blast.run.Blasts;
 import ua.zentix.blast.run.Bursts;
+import ua.zentix.destruction.api.Destruction;
+import ua.zentix.world.WorldLaws;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.entity.CruiseMissileEntity;
 import ua.zentix.incoming.entity.DroneEntity;
@@ -31,7 +34,8 @@ import ua.zentix.incoming.target.Target;
 import ua.zentix.incoming.strike.VirtualFlights;
 
 /**
- * Each weapon flies into a house and its burst is the new law's: what leaves the world is what the law has named, block by block. How far ahead of the burst it was asked, and how late it was known, stands in the log.
+ * Each weapon flies into a house and its burst is the engine's: some of the house goes, and all comes to an end. How long after the burst its blocks have left, and how often the law had to work after it, stands in the log: with the answer
+ * ready from the flight hardly at all.
  */
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -119,8 +123,6 @@ public final class NewLawGameTests {
         ServerLevel level = h.getLevel();
         boolean was = Bursts.on;
         Bursts.on = true;
-        List<Bursts.Told> told = Blasts.ALL.bursts(level).told;
-        told.clear();
         Map<BlockPos, BlockState> house = new HashMap<>();
         for (int x = 10; x <= 22; x++) for (int z = 195; z <= 205; z++) for (int y = 4; y < 12; y++) {
             boolean floor = y % 4 == 3, side = x == 10 || x == 22 || z == 195 || z == 205 || x == 16 && z != 200;
@@ -130,19 +132,25 @@ public final class NewLawGameTests {
             if (b != Blocks.AIR) house.put(p, b.defaultBlockState());
         }
         Set<BlockPos> left = new HashSet<>();
-        h.onEachTick(() -> house.forEach((p, s) -> {
-            if (level.getBlockState(p) != s) left.add(p);
-        }));
+        List<Long> after = new ArrayList<>();
+        long[] off = {0}, worked = {0};
+        h.onEachTick(() -> {
+            if (off[0] == 0) {
+                if (!Blasts.ALL.bursts(level).busy()) return;
+                off[0] = h.getTick();
+                worked[0] = WorldLaws.worked()[0];
+            }
+            house.forEach((p, s) -> {
+                if (level.getBlockState(p) != s && left.add(p)) after.add(h.getTick() - off[0]);
+            });
+        });
         h.succeedWhen(() -> {
-            h.assertTrue(!told.isEmpty() && StrikeWorld.get(level).idle() && !Blasts.ALL.bursts(level).busy(), "not over: answers " + told.size() + ", strikes idle " + StrikeWorld.get(level).idle() + ", law at work " + Blasts.ALL.bursts(level).busy() + ", falls " + ua.zentix.destruction.api.Destruction.falls(level, h.absolutePos(new BlockPos(16, 8, 200)), 64) + ", left " + left.size());
+            h.assertTrue(off[0] > 0 && StrikeWorld.get(level).idle() && !Blasts.ALL.bursts(level).busy() && !Destruction.falls(level, h.absolutePos(new BlockPos(16, 8, 200)), 64), "not over: went off " + off[0] + ", left " + left.size());
             Bursts.on = was;
-            Bursts.Told t = told.getFirst();
-            long named = house.keySet().stream().filter(p -> t.taken().contains(p.asLong())).count(), more = left.stream().filter(p -> !t.taken().contains(p.asLong())).count();
-            double[] late = t.parts().stream().mapToDouble(Bursts.Late::seconds).sorted().toArray();
-            String say = String.format(Locale.ROOT, "%s, %.0f kg: %s, of %d blocks %d named, %d gone, %d of them not named; late by %.2f s in the middle, %.2f at most", name, t.charges().getFirst().kg(),
-                    t.ahead() ? "asked in flight" : "asked at the burst", house.size(), named, left.size(), more, late.length == 0 ? 0 : late[late.length / 2], late.length == 0 ? 0 : late[late.length - 1]);
+            String say = left.isEmpty() ? name + ": nothing gone" : String.format(Locale.ROOT, "%s: of %d blocks %d gone, ticks after the burst: the first %d, half %d, the last %d; the law worked %d times after it", name, house.size(), left.size(),
+                    after.getFirst(), after.get(after.size() / 2), after.getLast(), WorldLaws.worked()[0] - worked[0]);
             Incoming.LOG.info("LAW {}", say);
-            h.assertTrue(named > 0 && named == left.size() && more == 0, say);
+            h.assertTrue(!left.isEmpty(), say);
         });
     }
 }

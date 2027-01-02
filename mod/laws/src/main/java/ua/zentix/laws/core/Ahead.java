@@ -91,6 +91,11 @@ final class Ahead {
             played.removeAll(its);
             todo.add(g);
         }
+        // what comes first is worked first
+        List<Group> order = new ArrayList<>(todo);
+        order.sort(Comparator.comparingLong(g -> g.by.firstKey()));
+        todo.clear();
+        todo.addAll(order);
         stale = later;
     }
 

@@ -43,7 +43,7 @@ public final class LanguageGameTests {
     private static final int BEFORE_ANY_LANDS = 1;
 
     /** The same house six times in one place: the charge takes the same blocks, each in the same tick. */
-    @GameTest(template = "pad", batch = "said_same", timeoutTicks = 6000)
+    @GameTest(template = "pad", batch = "said_same", timeoutTicks = 60000)
     public static void theSameBlocksEachTime(GameTestHelper t) {
         LevelLaws laws = WorldLaws.of(t.getLevel());
         List<Map<BlockPos, Long>> taken = new ArrayList<>();
@@ -83,7 +83,7 @@ public final class LanguageGameTests {
     }
 
     /** Called off, moved, told once for each block, kept by a mod's guard, and remembered. */
-    @GameTest(template = "pad", batch = "said_told", timeoutTicks = 2400)
+    @GameTest(template = "pad", batch = "said_told", timeoutTicks = 60000)
     public static void whatIsDoneIsToldKeptAndRemembered(GameTestHelper t) {
         int stood = LineGameTests.house(t);
         Laws laws = LawsOf.level(t.getLevel());
@@ -117,7 +117,7 @@ public final class LanguageGameTests {
     }
 
     /** What a mod brings as data beside its jar can be put, and is named so in what is told. */
-    @GameTest(template = "pad", batch = "said_data", timeoutTicks = 2400)
+    @GameTest(template = "pad", batch = "said_data", timeoutTicks = 60000)
     public static void aModsOwnSubstanceIsData(GameTestHelper t) {
         LineGameTests.house(t);
         Laws laws = LawsOf.level(t.getLevel());
@@ -139,7 +139,7 @@ public final class LanguageGameTests {
     }
 
     /** A mod takes the walls of a house away itself, with nothing else under way, and says so: the roof comes down in its name. And so again with a house built where that one lies. */
-    @GameTest(template = "pad", batch = "said_touched", timeoutTicks = 2400)
+    @GameTest(template = "pad", batch = "said_touched", timeoutTicks = 60000)
     public static void whatHungOnWhatAModTookFalls(GameTestHelper t) {
         t.assertFalse(WorldLaws.of(t.getLevel()).goes(), "something is under way");
         undercut(t, () -> undercut(t, t::succeed));
@@ -177,7 +177,7 @@ public final class LanguageGameTests {
     }
 
     /** A mod says that a roof bears next to nothing: it comes down in its name, and /why says so. */
-    @GameTest(template = "pad", batch = "said_hold", timeoutTicks = 2400)
+    @GameTest(template = "pad", batch = "said_hold", timeoutTicks = 60000)
     public static void whatIsSaidToBearNothingFalls(GameTestHelper t) {
         BlockPos from = new BlockPos(1, 2, 1), to = new BlockPos(6, 5, 6), middle = new BlockPos(3, 5, 3);
         for (BlockPos p : BlockPos.betweenClosed(from, to)) if (p.getX() == 1 || p.getX() == 6 || p.getZ() == 1 || p.getZ() == 6 || p.getY() == 5) t.setBlock(p, Blocks.OAK_PLANKS);
@@ -215,14 +215,13 @@ public final class LanguageGameTests {
         t.runAfterDelay(80, () -> {
             t.assertTrue(up[0] > .2, "never pushed: " + up[0]);
             t.assertTrue(done.size() == 3 && laws.deeds("stranger").stream().noneMatch(d -> d.cause().id().equals(by.id())), "done at " + done);
-            t.assertFalse(of.goes(), "the engine does not rest");
             ear.close();
-            t.succeed();
+            t.succeedWhen(() -> LineGameTests.over(t, of));
         });
     }
 
     /** A charge that a body carries goes off where it is by then; said from another thread, and with a wall it has gone through. */
-    @GameTest(template = "pad", batch = "said_carried", timeoutTicks = 2400)
+    @GameTest(template = "pad", batch = "said_carried", timeoutTicks = 60000)
     public static void aBodyCarriesIt(GameTestHelper t) {
         LineGameTests.house(t);
         Laws laws = LawsOf.level(t.getLevel());

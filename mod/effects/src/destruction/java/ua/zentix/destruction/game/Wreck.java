@@ -19,9 +19,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
@@ -284,15 +287,22 @@ public final class Wreck {
         old = stays = true;
         if (run == null) {
             // no physics here: each comes down where it stood, by what is under it
-            for (Flown.Body b : all) owner.bits(b.key(), b.from());
+            for (Flown.Body b : all) {
+                owner.begins(b.key());
+                owner.bits(b.key(), b.from());
+            }
             return;
         }
+        unflown.addAll(all);
         orders.add(() -> {
             IntArrayList falls = new IntArrayList();
             for (Flown.Body b : all) {
+                unflown.remove(b);
                 int n = run.guest(b.from().getX(), b.from().getY(), b.from().getZ(), Materials.of(b.is()));
                 look(n, b.is());
                 keys.put(n, b.key());
+                begun.add(b.key());
+                leaving.put(b.from().asLong(), ticks);
                 if (b.speed().lengthSqr() > 0) run.fly(n, (float) b.speed().x, (float) b.speed().y, (float) b.speed().z);
                 else falls.add(n);
             }
@@ -692,6 +702,9 @@ public final class Wreck {
         Seen was = shot, after = shot = new Seen(level, centre, SEEN, writer, halted);
         LongOpenHashSet owed = new LongOpenHashSet();
         for (Change c : changes) if (c.kind != Kind.BITS) owed.add(c.at);
+        // the owner takes his blocks out when he is told that they fly, a tick or two after they have left here
+        leaving.values().removeIf(t -> ticks - t > FRESH + 20);
+        owed.addAll(leaving.keySet());
         orders.addFirst(() -> {
             run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock()));
             was.old();
@@ -756,14 +769,27 @@ public final class Wreck {
         run.taken();
     }
 
+    /** Of the {@link #owner}: what has begun to fly and he has not been told of, and places whose blocks he may not have taken out yet, with the tick. */
+    private final Queue<Object> begun = new ConcurrentLinkedQueue<>();
+    private final Set<Flown.Body> unflown = ConcurrentHashMap.newKeySet();
+    private final Map<Long, Integer> leaving = new ConcurrentHashMap<>();
+
     /** Of blocks whose end is not known the owner is told that they are bits, where they stood. */
     private void gives() {
+        for (Object key; (key = begun.poll()) != null; ) owner.begins(key);
         keys.forEach((b, key) -> owner.bits(key, run == null || stuck ? centre : from(b)));
         keys.clear();
+        // handed over, and its laws failed before they came to them
+        for (Flown.Body b : unflown) {
+            owner.begins(b.key());
+            owner.bits(b.key(), b.from());
+        }
+        unflown.clear();
     }
 
     /** What has become of the owner's blocks since the last tick. */
     private void tells() {
+        for (Object key; (key = begun.poll()) != null; ) owner.begins(key);
         moved += run.rests.size() + run.crumbs.size();
         for (Collapse.Knock s : run.knocks) owner.knocks(keys.get(s.block()), new BlockPos(s.x(), s.y(), s.z()), Direction.fromDelta(s.dx(), s.dy(), s.dz()), s.peak(), s.push(), s.speed());
         for (Collapse.Rest r : run.rests) {
@@ -1051,14 +1077,19 @@ public final class Wreck {
 
     /** Bits of a block: some leave an item. */
     private void drop(BlockState s, Vec3 at) {
+        drop(falls, level, owed, s, at, drops);
+    }
+
+    /** @param owed by kind, what the event would have left so far */
+    static void drop(Falls falls, ServerLevel level, Reference2DoubleOpenHashMap<Block> owed, BlockState s, Vec3 at, double share) {
         if (s.isAir() || s.hasBlockEntity() || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) return;
-        if (!leaves(s, drops)) return;
+        if (!leaves(level, owed, s, share)) return;
         LootParams.Builder b = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, at).withParameter(LootContextParams.TOOL, ItemStack.EMPTY);
         for (ItemStack i : s.getDrops(b)) falls.leavings(level).lay(i, at);
     }
 
     /** Whether one more block of the kind leaves its things, of which the event would leave this share. Ore always does. */
-    private boolean leaves(BlockState s, double share) {
+    private static boolean leaves(ServerLevel level, Reference2DoubleOpenHashMap<Block> owed, BlockState s, double share) {
         if (s.is(Tags.Blocks.ORES)) return true;
         double all = owed.addTo(s.getBlock(), share) + share;
         return level.random.nextDouble() < share * Math.min(1, PLENTY / all);
@@ -1066,7 +1097,7 @@ public final class Wreck {
 
     /** What a block that this fall let go gives of itself, a torch, a carpet, a chest: a thing with an inside gives all of it, for some keep there what they hold. */
     void left(BlockState s, List<ItemStack> things, Vec3 at) {
-        boolean leaves = s.hasBlockEntity() || leaves(s, 1);
+        boolean leaves = s.hasBlockEntity() || leaves(level, owed, s, 1);
         for (ItemStack i : things) if (leaves || !i.getComponentsPatch().isEmpty()) falls.leavings(level).lay(i, at);
     }
 
@@ -1219,7 +1250,7 @@ public final class Wreck {
 
     /** It came to rest by itself, or broke off: then the next run looks at what it left. */
     void closes() {
-        if (owner != null && !keys.isEmpty()) gives();
+        if (owner != null) gives();
         if (!broken) over();
         free();
     }

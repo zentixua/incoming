@@ -28,6 +28,7 @@ public final class Run implements Laws {
     final int bottom, top;
     /** One for all worlds of a server is enough, for an answer says nothing of where it is. */
     final Answers answers;
+    final Fronts fronts = new Fronts();
     public Run(Solvers solvers, int bottom, int top) { this(solvers, bottom, top, new Answers()); }
     public Run(Solvers solvers, int bottom, int top, Answers answers) { this(solvers, bottom, top, answers, false); }
     /** Whether what comes loose is flown by somebody outside, who is told by {@link Engine#aloft} and tells {@link #landed} and {@link #knock}. */
@@ -58,6 +59,8 @@ public final class Run implements Laws {
     /** Blocks between these corners, both included, were changed in this tick by whoever says so: what those bore that are gone is judged. What he has put there stands until something comes to it. */
     public static Mail touched(long deed, long from, long to) { return new Touched(deed, from, to); }
 
+    /** These blocks, all of one chunk, have bent so far before, 0 to 1: whatever comes in the next seconds finds them the weaker. What is told later of a block holds. */
+    public static Mail worn(long deed, long[] at, float[] share) { return new Worn(deed, at, share); }
     /** "density", "bears" and its three ways "pull", "crush", "shear", each of all there or, as "bears/iron", of one substance. */
     public static boolean rules(String word) { String w = word.contains("/") ? word.substring(0, word.indexOf('/')) : word; return List.of("density", "bears", "pull", "crush", "shear").contains(w); }
     /** What holds in a ball: to be heard as a {@link Line.Rule}, and {@link #judge} with it. */
@@ -110,6 +113,7 @@ public final class Run implements Laws {
             case Landed l -> landed.add(l);
             case Knock k -> { if (At.y(k.at()) >= bottom && s.at(k.at()) != 0) hits.add(k.at(), new Hits.Hit(k.deed(), k.face(), k.peak(), k.push(), k.speed())); }
             case Shove p -> shoved(s, p, hits);
+            case Worn w -> worn(s, w);
             case Rest r -> rests.add(r);
             case Light l -> fires.light(l);
             case Bell b -> fires.bell(b, hits);
@@ -132,6 +136,18 @@ public final class Run implements Laws {
         for (Landed l : landed) down.landed(l, gone, fires);
         for (Rest r : rests) down.rests(r, gone, fires);
         fires.keep();
+    }
+    /** Ticks a front may be on its way, and the gas behind it. */
+    private static final int WEARS = 200;
+    private static void worn(Step s, Worn w) {
+        s.own(toSet(w.chunks()));
+        Map<Long, Float> all = new TreeMap<>();
+        for (Kept k : s.kept(w.chunks()[0])) if (k instanceof Weak o && s.drops(o) && o.until() >= s.tick) for (int i = 0; i < o.at().length; i++) all.put(o.at()[i], o.share()[i]);
+        for (int i = 0; i < w.at().length; i++) all.put(w.at()[i], w.share()[i]);
+        long[] at = all.keySet().stream().mapToLong(a -> a).toArray();
+        float[] share = new float[at.length];
+        for (int i = 0; i < at.length; i++) share[i] = all.get(at[i]);
+        s.put(new Weak(w.deed(), at, share, s.tick + WEARS));
     }
     private void judged(Step s, Judge j, Hits hits) {
         Index l = index(s.rules());
@@ -278,9 +294,9 @@ public final class Run implements Laws {
     /** How far a piece of that speed can come. What is flown outside comes back as something said, like a player's doing: nobody waits for it. */
     private double thrown(double v) { return outside ? 1 : 2 + v / G * Math.sqrt(v * v + 2 * G * HIGH); }
 
-    @Override public boolean said(Mail m) { return m instanceof Burst b && b.given() || m instanceof Bored || m instanceof Shove || m instanceof Sweep; }
+    @Override public boolean said(Mail m) { return m instanceof Burst b && b.given() || m instanceof Bored || m instanceof Shove || m instanceof Worn || m instanceof Sweep; }
 
-    @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Blow || m instanceof Goes || m instanceof Bored || m instanceof Shove ? 0 : -1; }
+    @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Blow || m instanceof Goes || m instanceof Bored || m instanceof Shove || m instanceof Worn ? 0 : -1; }
 
     @Override public double head(Mail m) {
         return !(m instanceof Burst b) || !b.given() ? 0 : heads.computeIfAbsent(new Charge(b), c -> {
@@ -289,6 +305,10 @@ public final class Run implements Laws {
             return h;
         });
     }
+
+    @Override public boolean open(Mail m) { return m instanceof Burst || m instanceof Blow || m instanceof Bored; }
+
+    @Override public void rests() { fronts.forget(); }
 
     @Override public Mail mail(DataInput i) throws IOException { return Mails.mail(i); }
     @Override public Kept kept(DataInput i) throws IOException { return Mails.kept(i); }

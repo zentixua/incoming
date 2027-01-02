@@ -27,6 +27,7 @@ public final class Answers {
             this.before = before.clone();
             this.came = new ArrayList<>();
             for (Struck.Came c : came) this.came.add(c instanceof Struck.Burst u ? says(u, b) : c);
+            for (int i = 0; i < x.length; i++) { double v = b.found().strain(x[i], y[i], z[i]); if (v > 0) this.came.add(List.of(i, v)); }
             hash = Objects.hash(Arrays.hashCode(x), Arrays.hashCode(y), Arrays.hashCode(z), Arrays.hashCode(before), this.came);
         }
         @Override public int hashCode() { return hash; }
@@ -58,6 +59,8 @@ public final class Answers {
         }
         private static long cube(int x, int y, int z) { return (long) (x >> 4 & 0x1FFFFF) << 42 | (long) (y >> 4 & 0x1FFFFF) << 21 | z >> 4 & 0x1FFFFF; }
         private static int part(long c, int shift) { return (int) (c >> shift << 43 >> 43) << 4; }
+        /** Said with the question. */
+        @Override public double strain(int x, int y, int z) { return of.strain(x, y, z); }
     }
 
     private record Known(Map<Long, Stuff[]> cubes, Said said) {

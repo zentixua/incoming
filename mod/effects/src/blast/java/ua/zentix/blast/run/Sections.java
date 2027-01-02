@@ -8,14 +8,14 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.destruction.game.Materials;
 import ua.zentix.blast.law.Reach;
-import ua.zentix.destruction.law.Ruin;
+import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
 
 /**
  * A window as the laws read it, translated by whole sections as they are touched: a strong wave asks for a million cells, and one by one through
  * windows laid over windows that took most of its time. For one thread.
  */
-final class Sections implements Ruin.Land, Reach.Empty {
+final class Sections implements Cells, Reach.Empty {
     private static final Stuff[] EMPTY = new Stuff[4096];
 
     static {
