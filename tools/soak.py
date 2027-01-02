@@ -188,6 +188,12 @@ class Soak:
             time.sleep(3)
         say("all players are in")
 
+    def stand_ins(self):
+        """Somebody else is there too, where one client is all the machine has room for."""
+        if self.args.town and len(self.names) == 1:
+            for i, name in enumerate(("Yankee", "Zulu")):
+                self.asked(f"bench player {name} {-14 - 3 * i} 151 -12", "done")
+
     def tell(self, name, word):
         """A line for a client; it takes one at a time."""
         f = RUN / name / "soak.txt"
@@ -290,7 +296,7 @@ class Soak:
         self.strike("drone", 4, 60, 20, 0)
         self.strike("missile", 2, 60, 20, 0)
         # a player pays for a strike of his own, on a player
-        for n in self.names[1:]:
+        for n in self.names[1:] or self.names:
             self.tell(n, "/incoming salvo drone 2 20 at 180 0")
         # an approach to a player who leaves in the middle and comes back, one who dies, one who changes worlds
         c(f"incoming salvo missile 3 10 {self.names[-1]}")
@@ -302,6 +308,9 @@ class Soak:
         time.sleep(8)
         c("setblock 0 152 0 minecraft:air")
         self.fired += 20
+        if len(self.names) == 1:
+            self.tell(self.names[0], "in")
+            self.wait_players(120)
         c("kill " + self.names[0])
         time.sleep(15)
         self.tell(self.names[-1], "in")
@@ -455,6 +464,7 @@ class Soak:
                 self.wait_players(300)
             else:
                 self.start_clients()
+            self.stand_ins()
             self.base()
             self.settle()
             self.measure(hour, "start", None)
@@ -489,7 +499,7 @@ def main():
     a.add_argument("dir", nargs="?", default=str(RUN))
     a.add_argument("--hours", type=int, default=4)
     a.add_argument("--rounds", type=int, default=3)
-    a.add_argument("--players", type=int, default=2, choices=[2, 3, 4])
+    a.add_argument("--players", type=int, default=2, choices=[1, 2, 3, 4], help="1, with --town: 9 GB instead of 13, and two stand-ins without a client (devtest BenchProbe) beside the one")
     a.add_argument("--heap", default="4g")
     a.add_argument("--client-heap", default="2200m", help="1200m is full within an hour of play")
     a.add_argument("--seed", type=int, default=1)
