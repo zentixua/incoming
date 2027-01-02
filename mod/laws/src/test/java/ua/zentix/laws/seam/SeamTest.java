@@ -61,21 +61,96 @@ class SeamTest {
         assertEquals(again.gone(), both.gone());
     }
 
+    /** A hut of boards with a door, on soil, for a fire. What burnt through leaves it. */
+    private static final class Yard implements Heat.Place {
+        final Map<List<Integer>, Integer> is = new HashMap<>();
+        double day = 72;
+        Yard() {
+            for (int y = 0; y < 5; y++) for (int x = 0; x < 7; x++) for (int z = 0; z < 7; z++) if (y == 4 || x % 6 == 0 || z % 6 == 0) is.put(List.of(x, y, z), x % 6 == 0 && z % 6 == 0 ? LOG : BOARDS);
+            for (int y = 0; y < 2; y++) is.remove(List.of(3, y, 0));
+            is.put(List.of(1, 0, 1), BOARDS);
+            is.put(List.of(1, 1, 1), BOARDS);
+        }
+        @Override public int code(int x, int y, int z) { return y < 0 ? SOIL : is.getOrDefault(List.of(x, y, z), AIR); }
+        @Override public double wind(int axis) { return 0; }
+        @Override public double day() { return day; }
+        void take(Heat.Did d, Heat.Hearth h) { for (Heat.Turned t : d.turned()) { assertEquals(t.was(), is.remove(List.of(t.x(), t.y(), t.z()))); } }
+    }
+
     /** Asked in the middle of a step, heat comes to the same as when nobody asks. */
     @ParameterizedTest @MethodSource("solvers")
     void twoHalvesOfAStepAreTheWhole(Solvers s) {
-        Heat.Place p = new Heat.Place() {
-            @Override public int code(int x, int y, int z) { return y == 0 ? LOG : AIR; }
-            @Override public Cells cells() { return (x, y, z) -> s.facts().stuff(code(x, y, z)); }
-            @Override public double oxygen(int x, int y, int z) { return .28; }
-            @Override public double warmth(int x, int y, int z) { return 288; }
-            @Override public double wind(int axis) { return 0; }
-        };
-        List<Heat.Warm> lit = List.of(new Heat.Warm(0, 0, 0, LOG, 0, new TreeMap<>(), 0));
-        Heat.Answer whole = s.heat().on(lit, p, s.facts(), 4), half = s.heat().on(s.heat().on(lit, p, s.facts(), 1.5).now(), p, s.facts(), 2.5);
-        assertEquals(whole.now(), half.now());
-        assertFalse(whole.now().isEmpty());
+        List<List<Object>> told = new ArrayList<>();
+        for (double[] parts : new double[][]{{4}, {1.5, 2.5}, {.05, .9, 3, .05}}) {
+            Yard y = new Yard();
+            Heat.Hearth h = s.heat().hearth(y, s.facts(), 5);
+            assertEquals(Double.POSITIVE_INFINITY, h.looks());
+            h.light(1, 1, 1, 7);
+            List<Object> all = new ArrayList<>();
+            for (int i = 0; i < 20; i++) for (double p : parts) { Heat.Did d = h.on(p); all.addAll(d.turned()); y.take(d, h); }
+            for (var at : y.is.keySet()) all.add(List.of(at, h.left(at.get(0), at.get(1), at.get(2)), h.burns(at.get(0), at.get(1), at.get(2))));
+            told.add(all);
+            assertTrue(h.looks() > 0 && h.looks() <= 1);
+        }
+        assertFalse(told.getFirst().isEmpty());
+        assertEquals(told.get(0).size(), told.get(1).size());
+        assertEquals(new HashSet<>(told.get(0)), new HashSet<>(told.get(1)));
+        assertEquals(new HashSet<>(told.get(0)), new HashSet<>(told.get(2)));
     }
+
+    /** Written down and read again it is the same fire, whoever's it is, and what another version wrote is refused and not guessed at. */
+    @ParameterizedTest @MethodSource("solvers")
+    void aFireWrittenDownGoesOn(Solvers s) {
+        Yard y = new Yard();
+        Heat.Hearth h = s.heat().hearth(y, s.facts(), 5);
+        h.light(1, 1, 1, 7);
+        for (int i = 0; i < 60; i++) y.take(h.on(1), h);
+        h = s.heat().again(y, s.facts(), 5, h.save());
+        assertNotNull(h);
+        assertTrue(h.looks() <= 1);
+        double burnt = 0;
+        for (int i = 0; i < 200; i++) { Heat.Did d = h.on(1); burnt += d.burnt(); y.take(d, h); for (Heat.Turned t : d.turned()) assertEquals(7, t.deed()); for (Heat.Weaker w : d.weaker()) assertEquals(7, w.deed()); }
+        assertTrue(burnt > 0);
+        assertNull(s.heat().again(y, s.facts(), 5, new byte[]{9, 9, 9, 9, 9}));
+    }
+
+    /** The real fire and a burst: its front tears flames off, its gas is in the room's air, a post that burns bears less before it goes, and a hole it breaks feeds a room that smothered. */
+    @org.junit.jupiter.api.Test
+    void aBurstAndAFireMeetInOneRoom() {
+        Solvers s = Doors.with(new PlainFacts());
+        Yard y = new Yard();
+        y.day = 1;
+        for (int k = 0; k < 2; k++) y.is.put(List.of(3, k, 0), BOARDS);
+        for (int x = 1; x < 4; x++) for (int z = 4; z < 6; z++) for (int k = 0; k < 2; k++) y.is.put(List.of(x, k, z), BOARDS);
+        Heat.Hearth h = s.heat().hearth(y, s.facts(), 5);
+        for (int x = 1; x < 4; x++) for (int z = 4; z < 6; z++) for (int k = 0; k < 2; k++) h.light(x, k, z, 7);
+        int most = 0;
+        for (int i = 0; i < 500; i++) { y.take(h.on(1), h); most = Math.max(most, burning(h)); }
+        assertTrue(most > 3 && burning(h) == 0, "shut, it smothers: " + most + " burnt, " + burning(h) + " burn");
+        double cool = h.warmth(3, 2, 3), breath = h.holds(3, 0, 3, "oxygen");
+        h.gas(3, 1, 3, 2e6, new TreeMap<>(Map.of("oxygen", -.3, "soot", .02)), 8);
+        h.on(1);
+        assertTrue(h.warmth(3, 2, 3) > cool + 5, cool + " K, after the burst " + h.warmth(3, 2, 3));
+        // the burst takes the door, and the day goes on
+        y.day = 72;
+        for (int k = 0; k < 2; k++) { y.is.remove(List.of(3, k, 0)); h.changed(3, k, 0); }
+        for (int i = 0; i < 5; i++) y.take(h.on(1), h);
+        assertTrue(h.holds(3, 0, 3, "oxygen") > breath, "air comes in by the door");
+        int again = 0;
+        double least = 1;
+        for (int i = 0; i < 300; i++) { y.take(h.on(1), h); again = Math.max(again, burning(h)); least = Math.min(least, h.left(0, 1, 0)); }
+        assertTrue(again > most, "opened, it is greater than it was: " + again);
+        assertTrue(least < .9, "a corner post bears less: " + least);
+        assertEquals(1, h.left(50, 0, 50));
+        Yard z = new Yard();
+        h = s.heat().hearth(z, s.facts(), 5);
+        h.light(1, 1, 1, 7);
+        for (int i = 0; i < 5; i++) h.on(1);
+        assertTrue(h.burns(1, 1, 1));
+        h.front(1, 1, 1, 40e3);
+        for (int i = 0; i < 60; i++) { h.on(1); assertFalse(h.burns(1, 1, 1)); }
+    }
+    private static int burning(Heat.Hearth h) { int n = 0; for (int x = 0; x < 7; x++) for (int y = 0; y < 5; y++) for (int z = 0; z < 7; z++) if (h.burns(x, y, z)) n++; return n; }
 
     @ParameterizedTest @MethodSource("solvers")
     void whatIsLooseFallsAndLiesDown(Solvers s) {

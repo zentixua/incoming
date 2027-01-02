@@ -68,8 +68,6 @@ import ua.zentix.fire.law.Stuff;
  * and whoever needs an answer of it at once takes it back first ({@link #mine}).
  */
 public final class Field implements Place, Fire.Told {
-    /** Heat on a surface that does what a touching flame does in a second, J/m² (game number: near the 30 kW/m² that light wood in seconds). */
-    private static final double TOUCH = 40e3;
     /** The fires of nobody: read from a save that names a cause no more. */
     private static final Cause NOBODY = new Cause(new UUID(0, 0), Base.id("fire"), null, null, WorldRules.ALL);
 
@@ -391,7 +389,7 @@ public final class Field implements Place, Fire.Told {
             Stuff s = at(q.getX(), q.getY(), q.getZ());
             if (s == null || !s.fuel()) continue;
             Vec3 middle = Vec3.atCenterOf(q);
-            double touch = p.on(middle.distanceTo(p.at())) / TOUCH;
+            double touch = p.on(middle.distanceTo(p.at())) / Fire.TOUCH;
             if (touch < .2 || !sees(p.at(), middle, q)) continue;
             // uneven, as splinters and grain are: some of what stands at the same distance catches, some chars
             fire.warm(q.getX(), q.getY(), q.getZ(), touch * (.3 + 1.4 * RandomSource.create(q.asLong()).nextDouble()), number(cause));

@@ -21,7 +21,7 @@ public final class Doors {
     private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
     /** The laws where there are some, stand-ins for the rest. */
-    public static Solvers with(Facts facts) { return Plain.with(facts).front(new TheFront()).solid(new TheSolid()).struck(new TheStruck()); }
+    public static Solvers with(Facts facts) { return Plain.with(facts).heat(new ua.zentix.fire.law.Burning()).front(new TheFront()).solid(new TheSolid()).struck(new TheStruck()); }
 
     /** One curve of ours for the law and back: TNT of so many kg. */
     /** J/kg of TNT at the burst. */

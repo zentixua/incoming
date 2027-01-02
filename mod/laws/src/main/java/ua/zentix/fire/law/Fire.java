@@ -131,7 +131,9 @@ public final class Fire {
     /** Of a flame's heat what goes by sight; kg of soot a kg of wood; J a kg of water takes to go as steam. */
     private static final double SIGHT = .35, SOOT = .02, BOILS = 2.6e6;
     /** kg of water on a m² of face that is soaked through. */
-    private static final double SOAKED = 1.5;
+    static final double SOAKED = 1.5;
+    /** Heat on a surface that does what a touching flame does in a second, J/m² (game number: near the 30 kW/m² that light wood in seconds). */
+    public static final double TOUCH = 40e3;
     /** What lies behind the skin of matter that chars: W/(m² K) into it, J/(m² K) it holds, a centimetre of wood. Burnt wood stays hot by it, and lights again when air comes. */
     private static final double INTO = 50, SKIN = 2000, HOLDS = 10e3;
     /** And out of that through the rest of the wall, W/(m² K): a board of 4 cm of .12 W/(m K). */
