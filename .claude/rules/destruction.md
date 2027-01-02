@@ -7,7 +7,7 @@ paths:
 
 # Destruction (`mod/effects/src/destruction`)
 
-Calls: `docs/design/modules.md`.
+Calls: `docs/design/modules.md`. Players have `Frame`; the engine's law of support, `Stand` (`laws.md`), waits behind `-Plaw=new`. Flight, landing and dust are one for both.
 
 ## Parts
 - `api/Destruction`: what others call. `cells(window)` for the laws; `open(level, at, cause)` → `remove`…, `close`; `weakened`, `falls`, `finish`; `sweep` for a wave far away, where only glass gives way.
@@ -16,12 +16,12 @@ Calls: `docs/design/modules.md`.
 - `game/`: `Wreck` one running fall in the world, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them, `Panes` the far glass.
 - `client/`: `CracksShown`, `FallsShown` (pieces), `PieceMesh`, `Struck` (dust and sound of blows), `InTheWay` (big pieces as walls to smoke).
   A piece of a house is hollow to smoke: floors and walls are boxes of their own, eight a body, as many bodies as it takes; past `InTheWay.MANY` bodies a new piece is one coarse block. One that breaks up in the air vanishes (`Scene.vanish`), one that comes to rest is removed when its blocks stand (`Scene.remove`).
-  A block's model is asked in the world as it was before those that leave with it went (`Before`) and keeps that look: char, a frame's filling, joined pictures. A quad's own colour and full light count too.
+  A block's model is asked in the world as it was before those that leave with it went (`Before`) and keeps that look: char, a frame's filling, joined pictures.
 - What a first fall draws is drawn once before it, unseen (`client/FirstDraws`): pieces go by the game's own programs for blocks, which standing blocks do not use under Sodium, and a driver holds the frame at a program's first draw.
   So are cracks and bits; a new way of drawing joins (`KINDS`).
 
 ## Laws
-- No building types or special cases: a wrong fall means a wrong law or `Material`. `FallTest` and the gallery there must hold.
+- A wrong fall means a wrong law or `Material`, never a special case. `FallTest` and the gallery there must hold.
 - `Frame` has two laws of strength. Load: how much a bond carries (`give`). Reach: how far a block is from what holds it, up and down free, sideways by the material and the height of the run it is in (`sag`, `REACH`); a span too long, and longer than it stood, goes. Boards and brick reach four blocks, concrete and logs six, glass, which bears itself alone, seven.
   What stood past its reach by two holds falls with one (`Frame.spanned`, `overhangs`); a thin link is no hold (`JOINS`), nor the next span behind the pier (`lonely`), a long span's stub has half (`STUB`). A half that hangs on the end of the look alone calls for a look to the other pier (`Frame.halves`).
 - A span breaks where its hold was lost (`Frame.breaks`), not everything on the same foot: a floor without its far wall goes whole, one beside it stays.
@@ -98,7 +98,6 @@ Calls: `docs/design/modules.md`.
 - `./gradlew :effects:test -PallTests`, `./gradlew runPartsTest` (falls in a real world; `LAB_NO_PHYSICS=true`: as on a machine without the library; `-PwithSable`: the tests of craft too), `LAB_BENCH=<n> ./gradlew runPartsServer` (ticks with n nine-storey blocks falling at once; with `LAB_HITS=<m>` m charges of 50 kg at the front of each, one every other tick; `LAB_BUILDS`, `LAB_BUILD`: a building of people instead; how much falls differs by half between runs),
   `LAB_HEAVY=corner|tower|five|city|cottage ./gradlew runPartsServer -PwithSable -PwithLithium` (lab/Heavy: lived-in houses blown up beside two walking players; ticks, items, memory),
   `tools/lab_film.sh <scene>` (a clip of a `LabScene`).
-- A city: `LAB_CITY=<blocks of TNT>` (`lab/City`; `LAB_CELLAR=true`: one slab and cellar under all; `LAB_HEAPS`): dynamite under a tower among houses, streets and roofs of hanging powder.
-- Furniture burning in a town: `LAB_BURNT=<pieces>` (`lab/BurntTown`). Wooden tower, `LAB_BLAZE=<storeys>`, mines in caves, `LAB_MINE=<mines>` (`lab/Ablaze`; without a server `MineBench`).
+- More scenes: a city, `LAB_CITY=<blocks of TNT>` (`lab/City`; `LAB_CELLAR=true`, `LAB_HEAPS`); furniture burning in a town, `LAB_BURNT=<pieces>` (`lab/BurntTown`); a wooden tower, `LAB_BLAZE=<storeys>`, mines in caves, `LAB_MINE=<mines>` (`lab/Ablaze`; without a server `MineBench`).
 - Why did it fall: `-Dzentix.falls.why=true` on the server (`LAB_WHY=1` in the runs) logs what the events took and every part let go, and by what: `gone` (what held it was taken), `load`, `blow` (something lay or fell on it), `reach` (too far from a hold), `balance`.
 - What people really build: structure files (`.nbt`, never in git) in `LAB_BUILDS=<folder>`: `runPartsTest` strikes each with one charge of 50 kg and nine more and fails on what hangs; `LAB_BUILD=<name> tools/lab_film.sh build` films one.

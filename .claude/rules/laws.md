@@ -5,7 +5,7 @@ paths:
 
 # The engine of consequences (`mod/laws`)
 
-The design: `docs/design/laws/foundation.md` on `claude/laws-lead`. Here: what the code is and how to put a part into it.
+What it is, its words, its laws and which of them are on for players: `docs/design/laws/foundation.md`. The language for mods: `docs/dev/engine-language.md`; a word that is let through or refused anew changes that page. Here: what the code is and how to put a part into it.
 
 - **Nothing but the JDK is on its class path,** and its build fails when something is. Its classes lie in the effects library's jar and every part of that library sees them. What the laws share with today's code (`Material`, `Shock`, `Stuff`, `Cut`, `Cells`, `Break`) lives here under its old package: one home.
 - `v1` the language. A name there changes only before it is frozen and by who holds `mod/laws`. `Values` is the engine's own.
