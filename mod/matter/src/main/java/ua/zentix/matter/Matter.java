@@ -436,7 +436,7 @@ public final class Matter {
     }
 
     /** Every event begins anew, and what its wave took lies there again until then. */
-    private void retell() { for (Event s : events) { s.given = s.due = Double.NaN; s.wave = null; if (s.took != null) s.took.back(); s.took = null; s.pent = 0; s.counted = Double.NaN; s.roomed = 0; } }
+    private void retell() { for (Event s : events) { s.given = s.due = s.filled = Double.NaN; s.wave = null; if (s.took != null) s.took.back(); s.took = null; s.pent = 0; s.counted = Double.NaN; s.roomed = 0; } }
 
     /** For its wave, whose event was {@code age} s old at {@code t} of the air's clock; null: it takes nothing that lies there once. */
     private Swept.@Nullable Share takes(Event s, Front wave, double age, double t) { return wave.sweeps() ? s.took = swept.share(t - age, originX, originZ) : null; }

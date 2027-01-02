@@ -34,15 +34,15 @@ class BrickFlagsTest {
     /** The floor of a hall has its ceiling bricks higher: taken for open land there, its air kept its heat by another law than that over it, and blew for ever. */
     @Test
     void aRoofIsARoofHoweverHigh() {
-        Brick[] hall = new Brick[3]; for (int i = 0; i < 3; i++) { hall[i] = new Brick(i, 0, 0, i, 0, 0); if (i > 0) { hall[i - 1].near[16] = hall[i]; hall[i].near[10] = hall[i - 1]; } }
+        int[] pass = {0}; Brick[] hall = new Brick[3]; for (int i = 0; i < 3; i++) { hall[i] = new Brick(i, 0, 0, i, 0, 0); if (i > 0) { hall[i - 1].near[16] = hall[i]; hall[i].near[10] = hall[i - 1]; } }
         java.util.function.BiConsumer<Brick, ByteBuffer> read = (b, of) -> { b.under = MatterEngine.under(of); b.lids(of); };
         read.accept(hall[0], layers(y -> y < 3)); read.accept(hall[1], layers(y -> false)); read.accept(hall[2], layers(y -> y > 9));
-        assertFalse(hall[0].under); assertTrue(hall[0].covered(), "two bricks up"); assertTrue(hall[1].covered()); assertTrue(hall[2].covered());
-        read.accept(hall[2], layers(y -> false)); for (Brick b : hall) assertFalse(b.covered(), "the roof has gone");
+        assertFalse(hall[0].under); assertTrue(hall[0].covered(++pass[0]), "two bricks up"); assertTrue(hall[1].covered(++pass[0])); assertTrue(hall[2].covered(++pass[0]));
+        read.accept(hall[2], layers(y -> false)); for (Brick b : hall) assertFalse(b.covered(++pass[0]), "the roof has gone");
         // where its level ends the coarser one knows
         Brick floor = hall[0], over = new Brick(5, 1, 0, 0, 0, 0); floor.near[16] = null; floor.parent = over; floor.octant = 0;
-        read.accept(over, layers(y -> y < 2 || y == 14)); assertTrue(floor.covered()); read.accept(over, layers(y -> y < 5)); assertFalse(floor.covered(), "a face lower than its own top is none over it");
-        read.accept(floor, layers(y -> true)); read.accept(over, layers(y -> y < 2 || y == 14)); assertFalse(floor.covered(), "solid ground");
+        read.accept(over, layers(y -> y < 2 || y == 14)); assertTrue(floor.covered(++pass[0])); read.accept(over, layers(y -> y < 5)); assertFalse(floor.covered(++pass[0]), "a face lower than its own top is none over it");
+        read.accept(floor, layers(y -> true)); read.accept(over, layers(y -> y < 2 || y == 14)); assertFalse(floor.covered(++pass[0]), "solid ground");
     }
 
     /** Seen as its parent, clear air beside a dense cloud showed the parent's spread of that cloud: a dark scrap apart from it. */

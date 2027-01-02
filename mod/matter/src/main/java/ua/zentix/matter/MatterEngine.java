@@ -191,7 +191,7 @@ public final class MatterEngine {
         least = carried(crossing, dt, most(), grid.deep); if (least == 0) return;
         for (int l = 0; l < least; l++) for (Brick b : List.copyOf(grid.levels.get(l))) if (levelFor(b) > l && grid.loose(b)) grid.drop(b);
         // the readings are of the cells there were: from here on their gas goes through the wider ones
-        crossed = 0; for (int l = 0; l < grid.deep; l++) { if (l < least) { crossing[least] = Math.max(crossing[least], crossing[l] * across(l) / across(least)); if (grid.levels.get(l).isEmpty()) crossing[l] = 0; } crossed = Math.max(crossed, crossing[l]); }
+        crossed = 0; for (int l = 0; l < grid.deep; l++) { if (l < least) { crossing[least] = Math.max(crossing[least], crossing[l] * across(l) / across(least)); if (grid.levels.get(l).isEmpty()) crossing[l] = 0; } crossed = Math.max(crossed, crossing[l]); } blows = Math.min(blows, crossed);
     }
 
     /** The longest step of a gap crossed in few ({@link Matter#fewer}), s: the wind crosses at most three of the widest cells there are in it ({@link #crosses}), and no longer than those of a gap of two and a half minutes: in steps of 12 s fires made a tenth more smoke than they gave ({@code run.sh slow … still=1}). */
@@ -1228,7 +1228,7 @@ public final class MatterEngine {
     private void sources(float dt, List<Release> now) {
         MatterCalls.mark("settle");
         if (bodies.on()) MatterStream.after();       // the openness was drawn into: its new bricks are written after that
-        blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) { open(b); changed.add(b); } else grid.opened(l, x, y, z); }, this::enough); MatterCalls.mark("reread");
+        blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) { open(b); changed.add(b); } else grid.opened(l, x, y, z); }, this::enough); MatterCalls.mark("reread"); if (!grid.changed) roofs();
         for (int l = 1; l < grid.deep; l++) for (Brick b : grid.levels.get(l)) { boolean late = (b.unheard || time < driven + HEARS) && !blocks.heard(l, b.x, b.y, b.z); if (late != b.unheard) { b.unheard = late; flags(b); } }
         if (total == 0) { changed.clear(); return; }
         agree(); watch("bricks", m, n); fill(); watch("filled", m, n); now = placed(now); frame(dt); upload(shut.isEmpty() && rooms.isEmpty() && beyond.isEmpty() ? now : closed(now, shut, this::waits), dt); MatterCalls.mark("sources");
@@ -1598,11 +1598,12 @@ public final class MatterEngine {
     }
 
     /** What is over the air of some brick is not known yet: blocks were read since {@link #roofs()}. */
-    private boolean roofs;
+    private boolean roofs; private int roofPass;
     /** Which bricks have air under a roof, in whatever brick that is. */
     private void roofs() {
-        if (!roofs && !grid.changed) return; roofs = false;
-        for (Brick b : grid.at) if (b != null) { boolean now = b.covered(); if (now == b.roofed) continue; b.roofed = now; if (b.known && !(grid.changed && grid.dirty[b.slot])) flags(b); }
+        if (!roofs && !grid.changed) return; roofs = false; roofPass++;
+        for (Brick b : grid.at) if (b != null) { boolean now = b.covered(roofPass); if (now == b.roofed) continue; b.roofed = now; if (b.known && !(grid.changed && grid.dirty[b.slot])) flags(b); }
+        MatterCalls.mark("roofs");
     }
 
     private void cells(Brick b, ByteBuffer of) {

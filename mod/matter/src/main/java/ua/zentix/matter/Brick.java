@@ -53,21 +53,26 @@ final class Brick {
             int at = 4 * (x + 1 + 18 * 18 * (z + 1)), y = 16; while (y > 0 && of.get(at + 4 * 18 * (y + 1) + 1) != 0) y--;
             boolean on = y < 16 && of.get(at + 4 * 18 * 16 + 3) != 0; int k = x + 16 * z; other |= lids[k] != y || goesOn[k] != on; lids[k] = (byte) y; goesOn[k] = on;
         }
+        lidded = false; for (byte l : lids) lidded |= l > 0;
         return other;
     }
-    /** Whether some air in it has a shut face over it, here or higher up: in the bricks of its level that stand on it, and where these end in the coarser ones. */
-    boolean covered() {
-        if (under) return true;
-        for (int k = 0; k < 256; k++) {
-            if (!goesOn[k]) continue; int x = k & 15, z = k >> 4;
-            for (Brick b = this; ; ) {
-                Brick on = b.near[16];      // the one that stands on it
-                if (on != null) { if (on.lids[x + 16 * z] > 0) return true; b = on; continue; }
-                Brick p = b.parent; if (p == null) break;
-                x = (x >> 1) + 8 * (b.octant & 1); z = (z >> 1) + 8 * (b.octant >> 2); if (p.lids[x + 16 * z] > (MatterGrid.ratioUp(b.level) == 2 ? 8 + 8 * (b.octant >> 1 & 1) : 16)) return true; b = p;
-            }
-        }
+    /** Some column has a shut face; the columns with one over the brick's top, as {@link #above} of the pass {@link #seen} found them, and whether there are any. */
+    private boolean lidded, overAny; private final boolean[] over = new boolean[256]; private int seen;
+    /** Whether some air in it has a shut face over it, here or higher up: in the bricks of its level that stand on it, and where these end in the coarser ones. {@code pass}: another number each time the bricks or their blocks may have changed. */
+    boolean covered(int pass) {
+        if (under) return true; above(pass); if (!overAny) return false;
+        for (int k = 0; k < 256; k++) if (over[k] && goesOn[k]) return true;
         return false;
+    }
+    /** Each brick asks only the one on it, or its parent where its level ends, and does so once a pass: in the open that is one look. */
+    private void above(int pass) {
+        if (seen == pass) return; seen = pass; overAny = false; Brick on = near[16], from = on != null ? on : parent;
+        if (from != null) from.above(pass); boolean any = from != null && (from.lidded || from.overAny);
+        int top = on != null ? 0 : MatterGrid.ratioUp(level) == 2 ? 8 + 8 * (octant >> 1 & 1) : 16;      // of the cells it asks
+        for (int k = 0; k < 256; k++) {
+            int c = !any || on != null ? k : ((k & 15) >> 1) + 8 * (octant & 1) + 16 * ((k >> 5) + 8 * (octant >> 2));
+            over[k] = any && (from.lids[c] > top || from.over[c]); overAny |= over[k];
+        }
     }
     /** Soon after a violent source, when blocks in it changed and it was not told yet ({@link MatterBlocks#heard}). Its pressure is that of the ground of before, and finer cells begin from the level over it. */
     boolean unheard;
