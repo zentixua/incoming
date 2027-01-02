@@ -1,6 +1,7 @@
 package ua.zentix.scene.light;
 
 import java.util.Arrays;
+import ua.zentix.base.api.Curves;
 
 /**
  * The air before the land of a finished picture, told by the land itself: with distance it goes over to one colour, and that colour, how fast it does and how low such air lies are found together. So the thickness of a pack's air never comes without
@@ -17,7 +18,7 @@ final class LandAir {
     /** What is farther than this share of the farthest land may be hidden by the fog that closes a pack's world. */
     private static final double EDGE = .6;
     /** Seconds in which a piece of land takes a new look; in which an old one is forgotten; metres the eye rises or sinks by which it is. */
-    private static final double SOON = .5, FORGETS = 120, RISES = 40;
+    private static final double SOON = .5, FORGETS = 600, RISES = 40;
     /** The heights in which such air may thin to a third, m: Photon's has half of itself 30 m higher by day and 7 m in the evening, Complementary's ends 90 m up. */
     private static final double[] LOWS = {12, 25, 45, 90, 180, 600};
     /** Thicknesses tried, 1/m at the height of the lowest land seen, from {@link #LEAST} to {@link #MOST}. */
@@ -55,7 +56,7 @@ final class LandAir {
 
     /** All of the frame is told. {@code up}: the eye's height, m; {@code own}: how thick our own air is, 1/m. */
     void end(double seconds, double up, double own) {
-        keeps(Math.exp(-seconds / FORGETS - Math.abs(up - eye) / RISES)); eye = up; double a = 1 - Math.exp(-seconds / SOON);
+        keeps(Math.exp(-seconds / FORGETS - Math.abs(up - eye) / RISES)); eye = up; if (thick > 0) thick = own * Math.pow(thick / own, Math.exp(-seconds / FORGETS)); double a = 1 - Math.exp(-seconds / SOON);
         far *= Math.exp(-seconds / FORGETS); for (int k = 0; k < BINS; k++) if (many[k] >= 8) far = Math.max(far, sums[k][6] / many[k]);
         for (int k = 0; k < BINS; k++) {
             int n = many[k]; if (n < 12) continue; double by = sure[k] < .05 ? 1 : a;
@@ -70,12 +71,12 @@ final class LandAir {
         for (int k = 0; k < BINS; k++) if (sure[k] > .02 && kept[k][6] < EDGE * far) {
             at[n++] = k; ground = Math.min(ground, kept[k][7]); all += sure[k]; for (int c = 0; c < 3; c++) { sky[c] += sure[k] * kept[k][3 + c]; scale += sure[k] * kept[k][c] * kept[k][c]; }
         }
-        if (n < 3) { thick = own; high = 0; low = 0; Arrays.fill(hue, 1); return; }
+        if (thick == 0) thick = own; if (n < 3) return;
         for (int c = 0; c < 3; c++) sky[c] /= all; scale = Math.max(scale / all, 1e-12) * NOISE * NOISE;
         // no air is much dimmer than the sky or brighter than all that is seen: thin air of such a light would explain any land, and clear air over hills dark with distance was a dark fog
         double[] top = new double[3]; for (int c = 0; c < 3; c++) { top[c] = sky[c]; for (int j = 0; j < n; j++) top[c] = Math.max(top[c], kept[at[j]][c]); top[c] *= 1.2; }
         double held = scale / Math.max(SKY * SKY * (sky[0] * sky[0] + sky[1] * sky[1] + sky[2] * sky[2]) / 3, 1e-12);
-        double[] cost = new double[LOWS.length * TRIES]; double least = 1e300;
+        double[] cost = new double[LOWS.length * TRIES]; double least = 1e300, thin = 1e300;
         for (int i = 0; i < cost.length; i++) {
             double h = 1 / LOWS[i / TRIES], s = tried(i), w = held, t1 = 0, t2 = 0, off = 0; double[] y = new double[3], yt = new double[3], yy = new double[3];
             for (int c = 0; c < 3; c++) { y[c] = held * sky[c]; yy[c] = held * sky[c] * sky[c]; }
@@ -85,8 +86,10 @@ final class LandAir {
             }
             double det = Math.max(w * t2 - t1 * t1, 1e-9);
             for (int c = 0; c < 3; c++) { double air = Math.clamp((y[c] * t2 - yt[c] * t1) / det, Math.min(DIMMEST * sky[c], top[c]), top[c]), bare = Math.max((yt[c] - air * t1) / Math.max(t2, 1e-9), -air); off += Math.max(yy[c] - 2 * air * y[c] - 2 * bare * yt[c] + air * air * w + 2 * air * bare * t1 + bare * bare * t2, 0) / scale; }
-            double like = Math.log(s / own) / 1.5; cost[i] = off + LIKE * like * like; least = Math.min(least, cost[i]);
+            double like = Math.log(s / own) / 1.5; cost[i] = off + LIKE * like * like; least = Math.min(least, cost[i]); if (i % TRIES <= 2) thin = Math.min(thin, cost[i]);
         }
+        // through binoculars only far land is seen, all of one colour, and any air would do: what was known stays until the land says more against clear air than chance does
+        double says = Curves.smooth(2, 8, thin - least), was = thick, wasHigh = high, wasLow = low; double[] wasHue = hue.clone();
         double sum = 0, log = 0, h = 0; for (int i = 0; i < cost.length; i++) { double p = Math.exp(least - cost[i]); sum += p; log += p * Math.log(tried(i)); h += p / LOWS[i / TRIES]; }
         thick = Math.exp(log / sum); high = h / sum; low = ground;
         // the colour that the land goes over to: of each piece the part that is air, by how much of it that is; the sky's where there is hardly any
@@ -97,7 +100,12 @@ final class LandAir {
             double[] l = kept[at[j]]; double t = Math.exp(-thick * before(l, high, ground)), q = Math.max(.6 - t, 0) / .6; q *= q * sure[at[j]]; v += q; for (int c = 0; c < 3; c++) air[c] += q * Math.max(l[c] - t * bare[c], 0) / (1 - t + 1e-3);
         }
         for (int c = 0; c < 3; c++) hue[c] = Math.clamp(air[c] / v / Math.max(sky[c], 1e-9), .2, 3);
+        if (clear()) says = 1;
+        thick = was * Math.pow(thick / was, says); high = wasHigh + (high - wasHigh) * says; low = wasLow + (low - wasLow) * says; for (int c = 0; c < 3; c++) hue[c] = wasHue[c] + (hue[c] - wasHue[c]) * says;
     }
+
+    /** Near land and far is known, so that air which takes nothing is told as well as air that does. */
+    private boolean clear() { double near = 1e9, away = 0; for (int k = 0; k < BINS; k++) if (sure[k] > .8) { near = Math.min(near, kept[k][6]); away = Math.max(away, kept[k][6]); } return near < 300 && away > 1000; }
 
     private static double tried(int i) { return LEAST * Math.pow(MOST / LEAST, i % TRIES / (TRIES - 1.)); }
 

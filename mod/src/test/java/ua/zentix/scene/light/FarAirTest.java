@@ -20,6 +20,8 @@ class FarAirTest {
     private boolean shadows;
     private boolean rough;
     private double crest = 3000;
+    /** Of the usual field of view. */
+    private double wide = 1;
     /** The air's light over the land where it is not the horizon's. */
     private float[] haze;
 
@@ -30,7 +32,7 @@ class FarAirTest {
 
     private void frame(FarAir air, double yaw, double up, double seconds, double open) {
         air.begin(.05, .9987, 0);
-        for (double v = up - 20; v < up + 20; v += .5) for (double h = yaw - 35; h < yaw + 35; h += .7) {
+        for (double v = up - 20 * wide; v < up + 20 * wide; v += .5 * wide) for (double h = yaw - 35 * wide; h < yaw + 35 * wide; h += .7 * wide) {
             double a = Math.toRadians(h), e = Math.toRadians(v), x = Math.cos(e) * Math.cos(a), y = Math.sin(e), z = Math.cos(e) * Math.sin(a); double[] far = horizon(x, z);
             double d = y < -.0005 ? 60 / -y : 1e9; if (d > ends) d = 1e9; if (hills > 0 && d > crest && y < (rough ? Math.max(Math.sin(h / 4), -1) : 1) * hills / crest) d = crest;
             if (d < 1e6) {
@@ -161,5 +163,13 @@ class FarAirTest {
         FarAir air = new FarAir(); thick = 4.8e-4; shadows = true; look(air, 0, 0, 300); double was = left(air, 2000), most = 0;
         for (int i = 0; i < 300; i++) { frame(air, 1.2 * i, 30 * Math.sin(i / 20.), .1); air.go(OWN, 1, .1, OURS); most = Math.max(most, Math.abs(left(air, 2000) - was)); }
         assertTrue(most < .12, "goes by " + most);
+    }
+
+    /** Binoculars on a far strike for minutes, while the day goes on: only far land is seen, all of one colour, and the smoke must not come out of its air. */
+    @Test
+    void binocularsKeepTheAirThatWasKnown() {
+        FarAir air = new FarAir(); thick = 4.8e-4; shadows = true; look(air, 0, 0, 300); double was = left(air, 2000);
+        wide = .08; for (int i = 0; i < 1500; i++) step(air, 0, 1 - i * 2e-4);
+        assertEquals(was, left(air, 2000), .15);
     }
 }
