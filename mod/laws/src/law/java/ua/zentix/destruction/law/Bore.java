@@ -8,7 +8,7 @@ final class Bore {
         double lo = 0, hi = 1;
         for (int k = 0; k < 20; k++) {
             double mid = (lo + hi) / 2;
-            if (Plates.breaks(Plates.press(c, x, y, z, p * mid, im * mid, way))) hi = mid;
+            if (Bends.breaks(Bends.press(c, x, y, z, p * mid, im * mid, way))) hi = mid;
             else lo = mid;
         }
         return lo;

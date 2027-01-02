@@ -113,7 +113,7 @@ public final class LineGameTests {
                 Base.LOG.info("LINE one house: {} steps, {} in vain, {} ticks, {} ms, {} chunks far off are owed something", laws.engine.steps, laws.engine.vain, t.getTick(), (System.nanoTime() - began) / 1_000_000, far[0]);
                 for (long c : owed) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) t.getLevel().setChunkForced(At.cx(c) + x, At.cz(c) + z, true);
             }
-            t.assertTrue(laws.engine.idle(), "land is there and what is owed to it is not: " + laws.engine.owed().size());
+            t.assertTrue(laws.engine.idle(), "land is there and what is owed to it is not: " + laws.engine.owed().stream().limit(3).map(laws::waits).toList() + " goes " + laws.goes() + " " + laws.engine.doing().lines().findFirst().orElse(""));
             int left = boards(t), have = diamonds(t);
             Base.LOG.info("LINE one house: {} of {} boards left, {} diamonds, off {}", left, stood, have, List.of(Arrays.stream(laws.engine.audit()).boxed().toArray()));
             t.assertTrue(left < stood, "nothing broke");
@@ -231,14 +231,14 @@ public final class LineGameTests {
     }
 
     /** What was done to land that has left memory since is remembered until its save is sure, and no longer: else the engine would keep a copy of every place where anything ever happened. */
-    @GameTest(template = "pad", batch = "line_away", timeoutTicks = 4000)
+    @GameTest(template = "pad", batch = "line_away", timeoutTicks = 60000)
     public static void landThatWentAwayIsLetGo(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         LevelLaws laws = WorldLaws.of(level);
         BlockPos o = t.absolutePos(new BlockPos(1500, 2, 5));
         long at = At.chunk(o.getX() >> 4, o.getZ() >> 4);
         Cut.house(level, o);
-        int[] step = {0};
+        int[] step = {0, 0};
         t.succeedWhen(() -> {
             if (step[0] == 0) {
                 give(level, o.offset(3, 0, 3), KG, cause(WorldRules.ALL), 0);
@@ -251,9 +251,12 @@ public final class LineGameTests {
                 step[0]++;
             }
             t.assertTrue(level.getChunkSource().getChunkNow(At.cx(at), At.cz(at)) == null, "it is still there");
-            level.save(null, false, false);
-            List<Long> left = laws.journal.unsaved.chunks().stream().filter(c -> Math.abs(At.cx(c) - At.cx(at)) < 20 && Math.abs(At.cz(c) - At.cz(at)) < 20).toList();
-            t.assertTrue(left.isEmpty(), left.size() + " chunks that are saved and gone are still remembered");
+            // not each tick: to be sure of the disk goes before what is to be written to it
+            if (step[1]++ % 50 == 0) level.save(null, false, false);
+            // where something has still to come down all is remembered until it has
+            Set<Long> owed = laws.engine.owed();
+            List<Long> left = laws.journal.unsaved.chunks().stream().filter(c -> !owed.contains(c) && Math.abs(At.cx(c) - At.cx(at)) < 20 && Math.abs(At.cz(c) - At.cz(at)) < 20).toList();
+            t.assertTrue(left.isEmpty(), left.size() + " chunks that are saved and gone are still remembered: " + left.stream().limit(3).map(laws::waits).toList());
         });
     }
 

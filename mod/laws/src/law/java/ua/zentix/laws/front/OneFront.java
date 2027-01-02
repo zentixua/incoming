@@ -5,7 +5,7 @@ package ua.zentix.laws.front;
 import java.util.Arrays;
 
 import ua.zentix.base.api.Shock;
-import ua.zentix.destruction.law.Plates;
+import ua.zentix.destruction.law.Bends;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
 
@@ -121,9 +121,9 @@ public final class OneFront {
         return m;
     }
 
-    /** Whether the weakest pane breaks when the wave meets it straight, by {@link Plates} itself. */
+    /** Whether the weakest pane breaks when the wave meets it straight, by {@link Bends} itself. */
     private static boolean pane(double p, double i) {
-        for (int k = 0; k < 40; k++) if (Plates.breaks(Plates.ask(PANE, k, 0, 0, p, i, 1, 0, 0))) return true;
+        for (int k = 0; k < 40; k++) if (Bends.breaks(Bends.ask(PANE, k, 0, 0, p, i, 1, 0, 0))) return true;
         return false;
     }
 
@@ -389,27 +389,35 @@ public final class OneFront {
                 fill[0] = c.solid() ? 1 : 0;
                 return false;
             }
-            // four lines a side, each looked along block by block: a wall one block thick is not missed
-            int n = Math.min(4, s), step = s / n, x0 = of.ox + x * s - s / 2, y0 = of.oy + y * s - s / 2, z0 = of.oz + z * s - s / 2, half = step / 2, shut = 0;
+            // four lines a side, each looked along block by block from the charge outwards: a wall one block thick is not missed. Level ways evenly about the cell's middle, its outermost lines shared with the next cell, or a house mirrored would lie a block
+            // otherwise on the grid
+            int n = Math.min(4, s), step = s / n, half = step / 2, more = half == 0 ? 1 : 0, cx = of.ox + x * s, y0 = of.oy + y * s - s / 2, cz = of.oz + z * s;
+            double shut = 0;
+            long best = Long.MAX_VALUE;
             boolean soft = false;
-            for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) for (int j = 0; j < s; j++) {
-                int px = x0 + (axis == 0 ? j : i * step + half), py = y0 + (axis == 1 ? j : (axis == 0 ? i : k) * step + half), pz = z0 + (axis == 2 ? j : k * step + half);
-                if (axis == 1 && j == 0) {
-                    int t = of.land.top(px, pz);
-                    if (t < y0) break;
-                } else if (axis != 1 && of.land.top(px, pz) < py) continue;
-                Stuff c = of.land.at(px, py, pz);
-                if (!c.solid() || c == Stuff.UNKNOWN && py >= of.land.low()) continue;
-                shut++;
-                if (!c.natural() && !soft) {
-                    soft = true;
-                    sx_ = px;
-                    sy_ = py;
-                    sz_ = pz;
+            for (int i = 0; i < n + (axis == 1 ? more : 0); i++) for (int k = 0; k < n + more; k++) {
+                // along x: height, z; along z: height, x; upright: x, z
+                int a = i * step + half, b = k * step + half;
+                double part = (axis == 1 && (i == 0 || i == n) ? 1 - .5 * more : 1) * (k == 0 || k == n ? 1 - .5 * more : 1);
+                for (int j = 0; j < s; j++) {
+                    int on = (axis == 0 ? x : z) < 0 ? s / 2 - j : j - s / 2;
+                    int px = axis == 0 ? cx + on : axis == 1 ? cx + a - s / 2 : cx + b - s / 2, py = axis == 1 ? y0 + j : y0 + a, pz = axis == 2 ? cz + on : cz + b - s / 2;
+                    if (axis == 1 && j == 0) {
+                        int t = of.land.top(px, pz);
+                        if (t < y0) break;
+                    } else if (axis != 1 && of.land.top(px, pz) < py) continue;
+                    Stuff c = of.land.at(px, py, pz);
+                    if (!c.solid() || c == Stuff.UNKNOWN && py >= of.land.low()) continue;
+                    shut += part;
+                    if (!c.natural()) {
+                        // the one nearest to the charge speaks for the cell, whichever way the house is turned
+                        long dx = px - of.ox, dy = py - of.oy, dz = pz - of.oz, far = (dx * dx + dy * dy + dz * dz << 12) + dy + 2048;
+                        if (far < best) { best = far; soft = true; sx_ = px; sy_ = py; sz_ = pz; }
+                    }
+                    break;
                 }
-                break;
             }
-            fill[0] = shut / (double) (n * n);
+            fill[0] = shut / (n * n);
             return soft;
         }
 
@@ -771,7 +779,7 @@ public final class OneFront {
                         double cover = what[o].cover();
                         if (breaks && p > DARK) {
                             long ans = strike(o, x, y, z, root(p, false), root(l, true), 0, out, core);
-                            later(o, p * raise(Plates.peakShare(ans), false), l * raise(Plates.impulseShare(ans), true));
+                            later(o, p * raise(Bends.peakShare(ans), false), l * raise(Bends.impulseShare(ans), true));
                         } else {
                             later(o, p * raise(1 - cover, false), l * raise(1 - cover, true));
                         }
@@ -811,16 +819,16 @@ public final class OneFront {
                     }
                     if (p <= DARK) continue;
                     long ans = strike(o, x, y, z, root(p, false), root(l, true), bestSide, out, core);
-                    if (Plates.breaks(ans)) {
-                        later(o, p * raise(Plates.peakShare(ans), false), l * raise(Plates.impulseShare(ans), true));
+                    if (Bends.breaks(ans)) {
+                        later(o, p * raise(Bends.peakShare(ans), false), l * raise(Bends.impulseShare(ans), true));
                     }
                 } else if (p > DARK && solid(x, y, z, axis)) {
                     // what blocks a large cell gives way or not as one block of it does
                     double d = Math.sqrt((double) x * x + (double) y * y + (double) z * z) * s;
                     of.asked++;
-                    long ans = Plates.ask(of.land, sx_, sy_, sz_, of.wave.peak(d) * root(p, false), of.wave.impulse(d) * root(l, true), x * s / d, y * s / d, z * s / d);
-                    if (Plates.breaks(ans)) {
-                        later(o, peak[o] + p * (1 - a[q]) * raise(Plates.peakShare(ans), false), late[o] + l * (1 - a[q]) * raise(Plates.impulseShare(ans), true));
+                    long ans = Bends.ask(of.land, sx_, sy_, sz_, of.wave.peak(d) * root(p, false), of.wave.impulse(d) * root(l, true), x * s / d, y * s / d, z * s / d);
+                    if (Bends.breaks(ans)) {
+                        later(o, peak[o] + p * (1 - a[q]) * raise(Bends.peakShare(ans), false), late[o] + l * (1 - a[q]) * raise(Bends.impulseShare(ans), true));
                     }
                 }
             }
@@ -893,21 +901,21 @@ public final class OneFront {
             long ans;
             double size = 1;
             worked++;
-            if (behind == null) ans = Plates.ask(cells, bx, by, bz, pa, im, wx, wy, wz);
+            if (behind == null) ans = Bends.ask(cells, bx, by, bz, pa, im, wx, wy, wz);
             else {
                 size = rise(bx, by, bz);
                 double q = Shock.dynamic(pa), turned = Math.max(0, side < 2 ? (side == 0 ? -wx : wx) : side < 4 ? (side == 2 ? -wy : wy) : side == 4 ? -wz : wz);
                 double back = Math.min(1, back(x, y, z, side) / Math.max(1e-3, p)), hold = pa * (1 - back) + q * (back * DRAG + (1 - back) * turned);
                 double face = Shock.reflected(pa), clears = 3 * size / Shock.front(pa);
                 double blow = (Math.max(0, face - hold) * Math.min(phase, clears) / 2 + Math.min(face, hold) * Math.min(phase / 2, Math.max(phase < clears ? phase / 2 : 0, GIVES))) * pa / face;
-                ans = Plates.ask(cells, bx, by, bz, pa, Math.min(im, blow), wx, wy, wz);
+                ans = Bends.ask(cells, bx, by, bz, pa, Math.min(im, blow), wx, wy, wz);
                 // the push that stays when the blow is over
-                if (!Plates.breaks(ans) && phase > clears) {
-                    long held = Plates.ask(cells, bx, by, bz, hold, hold * phase / 2, 0, 0, 0);
-                    if (Plates.breaks(held)) ans = held;
+                if (!Bends.breaks(ans) && phase > clears) {
+                    long held = Bends.ask(cells, bx, by, bz, hold, hold * phase / 2, 0, 0, 0);
+                    if (Bends.breaks(held)) ans = held;
                 }
             }
-            if (Plates.breaks(ans) && out != null && mine(x, y, z, core)) out.gone(bx, by, bz, (float) d);
+            if (Bends.breaks(ans) && out != null && mine(x, y, z, core)) out.gone(bx, by, bz, (float) d);
             return ans;
         }
 
@@ -919,7 +927,7 @@ public final class OneFront {
         /** Of the wave, what stands behind the plate the block is in, on the side away from {@code side}. */
         private float back(int x, int y, int z, int side) {
             int dx = side == 0 ? -1 : side == 1 ? 1 : 0, dy = side == 2 ? -1 : side == 3 ? 1 : 0, dz = side == 4 ? -1 : side == 5 ? 1 : 0;
-            for (int k = 1; k <= Plates.DEEP; k++) {
+            for (int k = 1; k <= Bends.DEEP; k++) {
                 int px = x + dx * k, py = y + dy * k, pz = z + dz * k;
                 if (!in(px, py, pz)) return 0;
                 int i = index(px, py, pz);

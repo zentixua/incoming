@@ -56,7 +56,7 @@ final class Gusts {
                 if (edge(q[k], SIDE[o])) continue;
                 int c = q[k] + on[o];
                 if (!solid[c]) { if (room[c] == -1) { room[c] = rooms; q[t++] = c; } else if (room[c] == 0) by.computeIfAbsent(at[c], g -> new int[2])[0]++; continue; }
-                for (int deep = 1; deep < Plates.DEEP && solid[c] && !edge(c, SIDE[o]); deep++) c += on[o];
+                for (int deep = 1; deep < Bends.DEEP && solid[c] && !edge(c, SIDE[o]); deep++) c += on[o];
                 if (!solid[c] && room[c] == 0) by.computeIfAbsent(at[c], g -> new int[2])[1]++;
             }
             double lo = -3, hi = 3;
@@ -118,7 +118,7 @@ final class Gusts {
         double near = face[6 * i + k];
         if (Double.isNaN(near)) return near;
         int o = k == 0 ? -1 : k == 1 ? 1 : k == 2 ? -s.dy : k == 3 ? s.dy : k == 4 ? -s.dz : s.dz, c = s.cell[i];
-        for (int deep = 1; deep <= Plates.DEEP; deep++) {
+        for (int deep = 1; deep <= Bends.DEEP; deep++) {
             int j = s.grid[c];
             if (j < 0) return Double.NaN;
             if (!Double.isNaN(face[6 * j + (k ^ 1)])) return near - face[6 * j + (k ^ 1)];

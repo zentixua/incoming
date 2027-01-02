@@ -60,7 +60,7 @@ final class Bursts {
         final Burst b;
         final Front.Curve curve;
         final int reach;
-        final Set<Long> chunks = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
+        final Set<Long> chunks = new TreeSet<>(), reads = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
         private List<List<Long>> buildings = new ArrayList<>();
         int low, high = Integer.MIN_VALUE;
         Front.Field front;
@@ -69,6 +69,8 @@ final class Bursts {
             curve = by.curve(b);
             reach = by.reach(b) + 1;
             chunks.addAll(round(b.at(), reach));
+            // its outermost cells stand out over its reach by an eighth
+            reads.addAll(round(b.at(), reach + reach / 8 + 2));
         }
 
         /** A step begun anew finds the same. */
@@ -110,7 +112,7 @@ final class Bursts {
         if (l.isEmpty()) return;
         List<One> all = l.stream().map(One::new).toList();
         Set<Long> chunks = new TreeSet<>();
-        for (One o : all) chunks.addAll(o.chunks);
+        for (One o : all) chunks.addAll(o.reads);
         s.read(chunks);
         Map<Long, List<Long>> known = new HashMap<>();
         for (One o : all) o.finds(known);
