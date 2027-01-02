@@ -1104,7 +1104,7 @@ public final class MatterEngine {
 
     /**
      * The same by the fastest air of all, in great bursts aside ({@link #shared}): such air needs short steps for as long as it blows, whatever its age and whoever drives it. In a part longer than the air takes through an opening the pressure
-     * drives the same air through it twice: a steady blow of 100 m/s ran at 300 to 400, five seconds after a great charge under a roof, when its steps became twice as long.
+     * drives the same air through it twice: a steady blow of 100 m/s ran at 350 to 460; so did the air some five seconds after a great charge under a roof, when its steps became twice as long.
      */
     boolean rushes(double dt) { return !shared && parts * dt > most(); }
 
