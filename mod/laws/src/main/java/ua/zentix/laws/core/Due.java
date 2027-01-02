@@ -19,6 +19,8 @@ final class Due {
         /** Is another one whenever anything came or went, and for what it was then it was looked through ahead. */
         private int state;
         private Writer.Open ahead;
+        /** All that is due there waits for pieces that are not taken yet: nobody need look at it before one of them is. */
+        private boolean sleeps;
 
         int size() { return to - from; }
         Write get(int i) { return of[from + i]; }
@@ -71,11 +73,34 @@ final class Due {
     private void changed(long c, Pile p) {
         p.state++;
         p.ahead = null;
+        p.sleeps = false;
         if (p.size() > 0) { since[p.slot] = p.get(0).tick(); return; }
         by.remove(c);
         int last = --piles;
         chunk[p.slot] = chunk[last]; since[p.slot] = since[last]; (pile[p.slot] = pile[last]).slot = p.slot;
         pile[last] = null;
+    }
+
+    /** By the chunk a piece is to be taken out of, those that sleep until then. */
+    private final Map<Long, Set<Long>> wait = new HashMap<>();
+    private void wakes(long taken) { Set<Long> l = wait.remove(taken); if (l != null) for (long c : l) { Pile p = by.get(c); if (p != null && p.sleeps) changed(c, p); } }
+
+    /** Nothing could be done there, for all of it waits; false: it need not wait any more. */
+    boolean sleep(long c) {
+        Pile p = by.get(c);
+        if (p == null) return false;
+        Set<Long> on = new HashSet<>(), held = new HashSet<>();
+        for (int i = 0; i < p.size(); i++) {
+            Write w = p.get(i);
+            if (held.contains(w.at())) continue;
+            if (w.what() == Write.What.TAKE || w.what() == Write.What.CLEAR || hand(w.piece()) != null || never(w.piece())) return false;
+            held.add(w.at());
+            on.add(At.chunk(w.piece().at()));
+        }
+        p.sleeps = true;
+        since[p.slot] = Long.MAX_VALUE;
+        for (long o : on) wait.computeIfAbsent(o, k -> new HashSet<>()).add(c);
+        return true;
     }
 
     /** What was taken, with its contents, by the chunk it was taken out of. */
@@ -113,14 +138,15 @@ final class Due {
         return null;
     }
 
-    private void takes(Write.Piece p, Held v) { hands.computeIfAbsent(At.chunk(p.at()), c -> new HashMap<>()).put(p, v); }
+    private void takes(Write.Piece p, Held v) { long c = At.chunk(p.at()); hands.computeIfAbsent(c, k -> new HashMap<>()).put(p, v); wakes(c); }
+    private void loses(Write.Piece p, long now) { lost.put(p, now); wakes(At.chunk(p.at())); }
     private void gives(Write.Piece p) { long c = At.chunk(p.at()); Map<Write.Piece, Held> h = hands.get(c); if (h != null && h.remove(p) != null && h.isEmpty()) hands.remove(c); }
 
     /** @return the write, or null if nobody has asked for it yet */
     Write wrote(Line.Wrote l, long now) {
         if (l.key().what() != Write.What.TAKE) gives(l.key().piece());
         else if (l.how() == Write.How.DONE) takes(l.key().piece(), l.value());
-        else lost.put(l.key().piece(), now);
+        else loses(l.key().piece(), now);
         long c = At.chunk(l.key().at());
         Pile p = by.get(c);
         int i = p == null ? -1 : p.find(l.key());
@@ -143,7 +169,7 @@ final class Due {
                 if (i + 1 < of.length && of[i + 1].what() == Write.What.BITS && of[i + 1].piece().equals(w.piece())) i++; else here.put(w.piece(), l.value()[i]);
             } else if (At.chunk(w.piece().at()) == l.chunk()) here.remove(w.piece()); else gives(w.piece());
         }
-        if (here.isEmpty()) hands.remove(l.chunk()); else hands.put(l.chunk(), here);
+        if (here.isEmpty()) hands.remove(l.chunk()); else { hands.put(l.chunk(), here); wakes(l.chunk()); }
         Pile p = by.get(l.chunk());
         int k = 0, n = of.length;
         if (p != null) {
@@ -191,12 +217,12 @@ final class Due {
     List<Write.Piece> lose(long chunk, long now) {
         // somewhere one of them is thought to be at hand
         for (int i = 0; i < piles; i++) { pile[i].state++; pile[i].ahead = null; }
-        Map<Write.Piece, Held> h = hands.remove(chunk); if (h == null) return List.of(); List<Write.Piece> l = h.keySet().stream().sorted().toList(); for (Write.Piece p : l) lost.put(p, now); return l;
+        Map<Write.Piece, Held> h = hands.remove(chunk); if (h == null) return List.of(); List<Write.Piece> l = h.keySet().stream().sorted().toList(); for (Write.Piece p : l) loses(p, now); return l;
     }
     /** What was to be taken out of that chunk up to that tick, and is no more. */
     List<Write> spared(long chunk, long to) { List<Write> l = of(chunk).stream().filter(w -> spares(w, to)).toList(); for (Write w : l) spare(w, to); return l; }
     static boolean spares(Write w, long to) { return w.tick() <= to && (w.what() == Write.What.TAKE || w.what() == Write.What.CLEAR); }
-    void spare(Write w, long now) { lost.put(w.piece(), now); long c = At.chunk(w.at()); Pile p = by.get(c); int i = p == null ? -1 : p.find(w.key()); if (i >= 0) { p.remove(i); counts(w.deed(), -1); changed(c, p); } }
+    void spare(Write w, long now) { loses(w.piece(), now); long c = At.chunk(w.at()); Pile p = by.get(c); int i = p == null ? -1 : p.find(w.key()); if (i >= 0) { p.remove(i); counts(w.deed(), -1); changed(c, p); } }
     /** What was never to be had and nobody waits for any more. */
     void forget() {
         // a few are no burden, and to know them for sure takes a way through all that is due

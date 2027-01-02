@@ -52,7 +52,7 @@ public final class Writer {
         private int n;
         Order(Game g) { this.g = g; }
 
-        void take(long[] chunks, long[] since, int count) { n = count; chunk = Arrays.copyOf(chunks, n); first = new double[n]; for (int i = 0; i < n; i++) first[i] = since[i]; }
+        void take(long[] chunks, long[] since, int count) { chunk = new long[count]; first = new double[count]; for (int i = 0; i < count; i++) if (since[i] != Long.MAX_VALUE) { chunk[n] = chunks[i]; first[n++] = since[i]; } }
         void heap() { for (int i = 0; i < n; i++) first[i] = g.first(chunk[i], (long) first[i]); for (int i = n / 2 - 1; i >= 0; i--) down(i); }
         private boolean less(int a, int b) { return first[a] != first[b] ? first[a] < first[b] : chunk[a] < chunk[b]; }
         private void swap(int a, int b) { double f = first[a]; long c = chunk[a]; first[a] = first[b]; chunk[a] = chunk[b]; first[b] = f; chunk[b] = c; }
@@ -134,6 +134,7 @@ public final class Writer {
                 for (Open o : e.open(todo)) { again(o, again); if (over) break; }
             }
         } finally { heard(); }
+        if (!over && !again.isEmpty()) e.sleep(again);
     }
     private void again(Open o, List<Long> again) { waits = false; chunk(o); if (waits) again.add(o.chunk); }
     private void heard() { if (!lines.isEmpty()) j.hear(List.copyOf(lines)); lines.clear(); mine.clear(); }

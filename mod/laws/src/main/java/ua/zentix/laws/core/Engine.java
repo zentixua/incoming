@@ -561,6 +561,8 @@ public final class Engine implements Land {
     void owing(Writer.Order to) { door(() -> { due.owed(to); return null; }); }
     /** What is due there, each in order; asked for many at once, and the workers let it go before them. */
     List<Writer.Open> open(List<Long> chunks) { return door(() -> chunks.stream().map(this::open).toList()); }
+    /** In these nothing could be done but wait. */
+    void sleep(List<Long> chunks) { door(() -> { chunks.forEach(due::sleep); return null; }); }
     Held hand(Write.Piece p) { return door(() -> due.hand(p)); }
     boolean never(Write.Piece p) { return door(() -> due.never(p)); }
     private Writer.Open open(long chunk) {
@@ -593,7 +595,10 @@ public final class Engine implements Land {
         // what the game has set there since goes one by one
         Writer.Together t = new Writer.Together(o, at -> { if (o.changed() != null && o.changed().at(At.in(at)) > first) return -1; int c = v.at(At.x(at), At.y(at), At.z(at)); return plain.test(c) ? c : -1; }, plain, null);
         lets();
-        synchronized (this) { due.ahead(chunk, state, new Writer.Open(o.chunk(), o.due(), o.hand(), o.lost(), o.changed(), o.found(), t)); }
+        synchronized (this) {
+            if (t.all == 0 && t.lefts == 0 && due.state(chunk) == state && due.sleep(chunk)) return;
+            due.ahead(chunk, state, new Writer.Open(o.chunk(), o.due(), o.hand(), o.lost(), o.changed(), o.found(), t));
+        }
     }
 
     private Writer.Open opened(long chunk) {
