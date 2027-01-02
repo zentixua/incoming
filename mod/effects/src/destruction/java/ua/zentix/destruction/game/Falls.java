@@ -246,6 +246,11 @@ public final class Falls {
         for (Wreck w : all) w.gust(level, from, near, far, by);
     }
 
+    /** All under way, of every level. */
+    List<Wreck> all() {
+        return all;
+    }
+
     /** Whether the fall still goes on. */
     public boolean runs(Wreck w) {
         return all.contains(w);
@@ -259,7 +264,10 @@ public final class Falls {
             Wreck w = all.get(i);
             if (w.stays && w.ticks % 40 == 0) hold(w);
             if (w.collect()) {
-                if (w.rested()) for (Wreck beside : all) if (beside.meets(w)) beside.again();
+                if (w.rested()) {
+                    boolean fell = w.fell();
+                    for (Wreck beside : all) if (beside.meets(w)) beside.again(fell);
+                }
                 if (!w.endless()) continue;
                 DestructionMod.LOG.warn("Destruction: the fall at {} does not end by itself and is laid down as it is; it waits for: {}", w.centre.toShortString(), w.waits());
                 if (Trace.on()) Trace.write("fall.end", Vec3.atCenterOf(w.centre), w.id, w.moved, "its number, blocks moved: it did not end by itself and is laid down as it is; %s", w.waits());

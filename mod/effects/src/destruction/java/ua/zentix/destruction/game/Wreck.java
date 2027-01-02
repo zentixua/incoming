@@ -66,6 +66,7 @@ import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.run.Collapse;
 import ua.zentix.destruction.run.Flying;
 import ua.zentix.destruction.run.Hull;
+import ua.zentix.destruction.run.Lying;
 import ua.zentix.destruction.run.Physics;
 import ua.zentix.destruction.run.Piece;
 import ua.zentix.destruction.run.Track;
@@ -134,6 +135,8 @@ public final class Wreck {
     private boolean old, wrong;
     /** Cells this fall has changed, or is about to. */
     private final LongOpenHashSet mine = new LongOpenHashSet();
+    /** Where its rubble lies in the world now: loose for the falls beside it as well. */
+    private final Lying rubble = new Lying();
     /** Null: no physics on this machine, falls end at once by {@link Fall}. */
     @Nullable private final Collapse run;
     @Nullable private final Track track;
@@ -200,7 +203,8 @@ public final class Wreck {
     /** Ticks it has waited for its turn since. */
     private int waits;
     /** {@link #again} was asked for. */
-    private boolean beside;
+    private boolean beside, asks;
+    private int felled;
 
     Wreck(Falls falls, int id, ServerLevel level, BlockPos centre, Cause cause) {
         this.falls = falls;
@@ -278,9 +282,21 @@ public final class Wreck {
         return true;
     }
 
-    /** A fall beside this one has come to rest: each saw the other's end of a bridge stand. It looks again when it rests itself: a long look would hold up what is in the air. */
-    void again() {
+    /** Whether it has taken anything of a building since it was last asked, and not only moved its rubble. */
+    boolean fell() {
+        int all = run == null ? 0 : run.count;
+        boolean more = all != felled;
+        felled = all;
+        return more;
+    }
+
+    /**
+     * A fall beside this one has come to rest. It looks at the world anew when it rests itself: a long look would hold up what is in the air. {@code fell}: each saw the other's end of a bridge stand, and it
+     * asks whether what held here hung on that.
+     */
+    void again(boolean fell) {
         beside = run != null;
+        asks |= fell;
     }
 
     /** Whether one of its events was within this many blocks of a place. */
@@ -416,7 +432,8 @@ public final class Wreck {
             beside = false;
             busy = old = true;
             shotAt = ticks - FRESH;
-            orders.add(run::again);
+            if (asks) orders.add(run::again);
+            asks = false;
         }
         idle = busy ? 0 : idle + 1;
         count(t);
@@ -626,8 +643,10 @@ public final class Wreck {
         Seen was = shot, after = shot = new Seen(level, centre, SEEN, writer, halted);
         LongOpenHashSet owed = new LongOpenHashSet();
         for (Change c : changes) if (c.kind != Kind.BITS) owed.add(c.at);
+        Lying theirs = new Lying();
+        for (Wreck w : falls.all()) if (meets(w)) theirs.addAll(w.rubble);
         orders.addFirst(() -> {
-            run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock()));
+            run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock()), theirs);
             was.old();
         });
     }
@@ -824,6 +843,9 @@ public final class Wreck {
             for (BlockPos p : done) went.add(p.asLong());
             for (Change c : in) if (went.contains(c.at)) {
                 landed(c.block);
+                BlockPos at = BlockPos.of(c.at);
+                if (c.kind == Kind.LIES) rubble.add(at.getX(), at.getY(), at.getZ());
+                else rubble.remove(at.getX(), at.getY(), at.getZ());
                 if (c.kind == Kind.LIES || Materials.of(c.is).form() != Stuff.Form.CROWN) {
                     holes.add(ChunkPos.asLong(BlockPos.of(c.at)));
                     Aloft.hole(level, falls, this, c.at, c.kind == Kind.LIES ? AIR : c.is, cause.may());

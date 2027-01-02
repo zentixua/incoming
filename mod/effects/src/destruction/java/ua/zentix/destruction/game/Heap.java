@@ -46,7 +46,7 @@ final class Heap extends ItemEntity {
         if (pickupDelay > 0 && pickupDelay != NEVER) pickupDelay--;
         if (age != ENDLESS) age++;
         // the game does it within its turn, which would set it moving till it is next moved
-        if (tickCount % MERGES == 0) mergeWithNearby();
+        if (tickCount % MERGES == 0) mergeWithNeighbours();
     }
 
     private boolean rests() {

@@ -213,6 +213,61 @@ class CollapseTest {
         c.free();
     }
 
+    /** The world as the fall has made it by now. */
+    private static ua.zentix.destruction.law.Cells seen(Collapse c) {
+        java.util.Map<Long, Stuff> all = new java.util.HashMap<>();
+        for (int x = -20; x < 50; x++) for (int y = -8; y < 50; y++) for (int z = -20; z < 50; z++) all.put(Town.key(x, y, z), c.at(x, y, z));
+        return (x, y, z) -> all.getOrDefault(Town.key(x, y, z), y < 0 ? Stuffs.SOIL : Stuff.AIR);
+    }
+
+    /** What another fall left lying in the gap of this house is no part of it: it shifts as long as that fall goes on, and the house is not looked at again for it. Something built there is. */
+    @Test
+    void rubbleOfAnotherFallCallsForNoLook() {
+        for (boolean loose : new boolean[]{true, false}) {
+            Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
+            c.open();
+            for (int x = 0; x < 4; x++) for (int y = 1; y < 4; y++) c.remove(x, y, 0, 0, 0, 0, true);
+            c.close();
+            run("a hole in a front", c);
+            int looks = c.looks, went = c.count;
+            for (int step = 0; step < 4; step++) {
+                int at = step;
+                Lying theirs = new Lying();
+                if (loose) theirs.add(at, 1, 0);
+                Collapse.Own own = (x, y, z, b) -> b >= 0;
+                ua.zentix.destruction.law.Cells is = seen(c);
+                c.refresh((x, y, z) -> x == at && y == 1 && z == 0 ? Stuffs.BRICK : y > 0 && y < 4 && x >= 0 && x < 4 && z == 0 ? Stuff.AIR : is.at(x, y, z), own, theirs);
+                c.again();
+                run("something else lies in the hole", c);
+                assertEquals(Stuffs.BRICK, c.at(at, 1, 0), "what flies meets it all the same");
+            }
+            if (loose) assertEquals(looks, c.looks, "looks for rubble");
+            else assertTrue(c.looks > looks, "looks for what was built");
+            c.anew();
+            run("looked at anew", c);
+            assertTrue(c.count - went < 20, c.count - went + " blocks fell of themselves");
+            c.free();
+        }
+    }
+
+    /** Another fall takes the posts of a slab this one knows: they are blocks less, no reason to look at the whole anew, and the slab comes down. */
+    @Test
+    void whatAnotherFallTookIsLessInTheSameLook() {
+        Collapse c = new Collapse(posts(Stuffs.BRICK, Stuffs.LOG), 0, 0, 0, 48, 3000, 1);
+        c.open();
+        c.remove(0, 6, 0, 0, 0, 0, true);
+        c.close();
+        run("a corner of a slab on two posts", c);
+        assertEquals(1, c.looks);
+        int went = c.count;
+        ua.zentix.destruction.law.Cells is = seen(c);
+        c.refresh((x, y, z) -> y >= 0 && y < 6 ? Stuff.AIR : is.at(x, y, z), (x, y, z, b) -> b >= 0);
+        run("the posts taken by another fall", c);
+        assertEquals(1, c.looks, "looks");
+        assertTrue(c.count - went >= 14, c.count - went + " blocks came down");
+        c.free();
+    }
+
     /** What is built where a post has burnt stands there for the fall too. */
     @Test
     void aPostBuiltAnewBears() {

@@ -561,7 +561,7 @@ class StandsTest {
             c.close();
             run(c);
             int before = c.count;
-            c.again();
+            c.anew();
             run(c);
             assertTrue(c.looks == 2 && c.count - before < 5, "fell of itself " + (c.count - before) + ", looks " + c.looks);
             c.free();
@@ -577,7 +577,7 @@ class StandsTest {
         c.close();
         run(c);
         int before = c.count;
-        c.again();
+        c.anew();
         run(c);
         assertTrue(c.looks == 2 && c.count - before < 20, "fell of itself " + (c.count - before) + " after " + before + ", looks " + c.looks);
         c.free();

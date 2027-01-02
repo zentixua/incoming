@@ -1744,6 +1744,23 @@ public final class Frame {
         return false;
     }
 
+    /**
+     * Whether the rest of the building beside this look still has a way to the land of its own, so that what it holds here is held: as {@link #beyond} asks it of a new one. A place beside it that is empty
+     * now is for the caller to know. {@code rubble}: what lies loose, and holds nothing.
+     */
+    public boolean held(Cells now, Kept rubble) {
+        Ground land = new Ground(now, NOTHING);
+        Hold hold = new Hold(now, (px, py, pz) -> land.is(px, py, pz) || now.at(px, py, pz) == Stuff.UNKNOWN, (px, py, pz) -> at(px, py, pz) >= 0, rubble::at);
+        for (int i = 0; i < n; i++) if (here[i] && fixed[i] && why[i] != HUNG) for (int k = 0; k < 18; k++) {
+            int[] o = k < 6 ? SIDE[k] : EDGE[k - 6];
+            int px = x[i] + o[0], py = y[i] + o[1], pz = z[i] + o[2];
+            if (at(px, py, pz) >= 0 || rubble.at(px, py, pz)) continue;
+            hold.lost(px, py, pz);
+            if (hold.hangs.contains(Ground.key(px, py, pz))) return false;
+        }
+        return true;
+    }
+
     /** Held by nothing but the end of the look where its reach ends. */
     private boolean atEnd(int i) {
         return fixed[i] && why[i] == ENDS && (x[i] == rim[0] || z[i] == rim[1] || x[i] == rim[2] || z[i] == rim[3]);

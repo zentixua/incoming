@@ -360,11 +360,23 @@ public final class Collapse {
         return due;
     }
 
+    /** The same where no other fall goes on. */
+    public void refresh(Cells after, Own own) {
+        refresh(after, own, new Lying());
+    }
+
     /**
      * The world went on while this fall ran: {@code after} is how it stands now, where it differs from what this fall made of it, others have built or
-     * dug. {@code own}: of a cell this fall has changed, whether what the world shows there is its own work.
+     * dug. {@code own}: of a cell this fall has changed, whether what the world shows there is its own work; {@code theirs}: where rubble of other falls lies loose now. That is no part of
+     * any building: it shifts for as long as they go on, and taken for something built it had falls side by side look at their whole buildings in turn, for minutes, and nothing fell.
      */
-    public void refresh(Cells after, Own own) {
+    public void refresh(Cells after, Own own, Lying theirs) {
+        // what has not been touched since is what it was, though the fall that left it is over
+        Lying lay = strange;
+        lay.each((x, y, z) -> {
+            if (!theirs.at(x, y, z) && after.at(x, y, z).solid() && after.at(x, y, z).equals(before.at(x, y, z))) theirs.add(x, y, z);
+        });
+        strange = theirs;
         boolean[] others = new boolean[1];
         now.each((x, y, z, b) -> {
             long k = key(x, y, z);
@@ -376,6 +388,10 @@ public final class Collapse {
             }
             if (pending.containsKey(k) || own.is(x, y, z, b) || b == EMPTY && after.at(x, y, z).form() == Stuff.Form.VOID) return b;
             if (b >= 0) rubble.rem(b);
+            if (theirs.at(x, y, z)) {
+                built.remove(k);
+                return Changed.NONE;
+            }
             others[0] = true;
             Stuff is = after.at(x, y, z);
             if (is.form() == Stuff.Form.VOID || is == Stuff.UNKNOWN) built.remove(key(x, y, z));
@@ -383,19 +399,27 @@ public final class Collapse {
             return Changed.NONE;
         });
         boolean other = others[0];
+        LongOpenHashSet lost = new LongOpenHashSet();
         if (frame != null && !other) {
             look:
             for (int i = 0; i < frame.n; i++) for (int s = 0; s < 7; s++) {
                 int x = frame.x[i] + SX[s], y = frame.y[i] + SY[s], z = frame.z[i] + SZ[s];
                 if (now.get(x, y, z) != Changed.NONE) continue;
                 Stuff was = before.at(x, y, z), is = after.at(x, y, z);
-                if (!was.solid() && !is.solid() || was.equals(is)) continue;
-                other = true;
-                break look;
+                boolean stood = was.solid() && !lay.at(x, y, z), stands = is.solid() && !theirs.at(x, y, z);
+                if (!stood && !stands || was.equals(is) && stood == stands) continue;
+                // another fall took it: one block less, as if an event of this one had
+                if (!stands && frame.at(x, y, z) >= 0) lost.add(key(x, y, z));
+                // somebody has built there, or what held the look from outside is gone
+                else if (stands || frame.stands(i) && frame.held(i)) {
+                    other = true;
+                    break look;
+                }
             }
         }
         // by all it was made of: what bears at its edge may stand on something far beyond it
         nearby.removeIf(l -> others[0] || !l.seen.holds(after, (x, y, z, was, is) -> now.get(x, y, z) != Changed.NONE
+                || (lay.at(x, y, z) || was.form() == Stuff.Form.VOID) && (theirs.at(x, y, z) || is.form() == Stuff.Form.VOID)
                 // it knows of one that burnt before its last word was heard
                 || !is.solid() && weak.get(key(x, y, z)) == 0 && pending.containsKey(key(x, y, z))
                 // a carpet, a torch, a fence that has gone is one more loss to it: at worst it says that something gives, and then a new one is asked
@@ -409,17 +433,29 @@ public final class Collapse {
             w.setValue(0f);
             asks = true;
         }
+        if (!other) for (long k : lost) {
+            pending.putIfAbsent(k, before.at(keyX(k), keyY(k), keyZ(k)));
+            px.add(keyX(k));
+            py.add(keyY(k));
+            pz.add(keyZ(k));
+            due = true;
+        }
         before = after;
         if (solids != null) solids.changed();
         // what the frame knows is no longer what stands
-        if (other && frame != null) tore = due = true;
+        if (other) anew();
     }
 
-    /** Another fall beside this one has come to its end: what held here may have hung on what that one took. */
-    public void again() {
+    /** The whole building is looked at once more. */
+    void anew() {
         if (frame != null) tore = due = true;
+    }
+
+    /** Another fall beside this one has taken something and come to rest: what held here may have hung on that. */
+    public void again() {
+        if (frame != null && !frame.held(this::at, this::loose)) anew();
         // what stood without the burnt blocks may have stood on what the other fall took
-        else if (!weak.isEmpty()) asks = true;
+        if (frame == null && !weak.isEmpty()) asks = true;
         nearby.clear();
     }
 
@@ -500,11 +536,15 @@ public final class Collapse {
         return frame.hangs(this::at, first, this::kept, this::loose, dropped, why);
     }
 
-    /** Rubble, of this fall or of the one that went down with its server. */
+    /** Where rubble of other falls lay when the world was last looked at. */
+    private Lying strange = new Lying();
+
+    /** Rubble, of this fall, of others, or of the one that went down with its server. */
     private boolean loose(int x, int y, int z) {
-        if (now.get(x, y, z) >= 0) return true;
+        int b = now.get(x, y, z);
+        if (b >= 0 || b == Changed.NONE && strange.at(x, y, z)) return true;
         Stuff was = stood.isEmpty() ? null : stood.get(key(x, y, z));
-        return was != null && now.get(x, y, z) == Changed.NONE;
+        return was != null && b == Changed.NONE;
     }
 
     private boolean kept(int x, int y, int z) {
