@@ -409,7 +409,6 @@ final class Stand {
                 int e = head[b], label = who[e], i = label >= n ? label - n : label, across = label - i, l = len[e];
                 head[b] = link[e];
                 if (l != way[label]) continue;
-                if (note != null) note.settled(label);
                 boolean inland = land != null && land[i];
                 for (int k = begin[i], end = begin[i + 1]; k < end; k++) {
                     int h = how[k], j = to[k];
@@ -420,7 +419,7 @@ final class Stand {
                 }
             }
         }
-        if (note != null) { note.way = way.clone(); note.land = land; note.floating = floating; }
+        if (note != null) { note.way = way.clone(); note.land = land; note.floating = floating; note.done(p); }
         if (!all) {
             for (int i = 0; i < n; i++) way[i] = Math.min(way[i], way[i + n]);
             way = Arrays.copyOf(way, n);
@@ -429,16 +428,23 @@ final class Stand {
     }
     private boolean begins(int i, boolean[] land) { return based[i] || held[i] || floating[i] || placed[i] || land != null && land[i]; }
 
-    /** The ways of one kind as the building was found, by label ({@link #ways}): how long each is, over which step of {@link Paths} and from which label it came, and the order in which they were found. Shared by all copies. */
+    /** The ways of one kind as the building was found, by label ({@link #ways}): how long each is, over which step of {@link Paths} and from which label it came, and which others go on from it. Shared by all copies. */
     private final class Led {
         static final int BEGINS = -1, SOIL = -2;
-        final int[] by, from, order;
+        final int[] by, from, first, next;
         int[] way;
+        /** Labels that came past a corner, which needs one of two others to be there, or begin at soil beside them. */
+        int[] corner = new int[16];
+        int corners;
         boolean[] land, floating;
-        private final boolean[] in;
-        int many;
-        Led(int labels) { by = new int[labels]; from = new int[labels]; order = new int[labels]; in = new boolean[labels]; Arrays.fill(by, BEGINS); }
-        void settled(int label) { if (!in[label]) { in[label] = true; order[many++] = label; } }
+        Led(int labels) { by = new int[labels]; from = new int[labels]; first = new int[labels]; next = new int[labels]; Arrays.fill(by, BEGINS); Arrays.fill(first, -1); }
+        void done(Paths p) {
+            for (int q = 0; q < by.length; q++) {
+                if (way[q] >= FAR || by[q] == BEGINS) continue;
+                if (by[q] >= 0) { next[q] = first[from[q]]; first[from[q]] = q; }
+                if (by[q] == SOIL || (p.how[by[q]] & BESIDE) != 0) { if (corners == corner.length) corner = Arrays.copyOf(corner, 2 * corners); corner[corners++] = q; }
+            }
+        }
     }
     private Led[] led = new Led[5];
 
@@ -451,16 +457,19 @@ final class Stand {
         boolean[] edge = new boolean[n];
         int[] lost = new int[way.length];
         int many = 0;
-        for (int q = 0; q < led.many; q++) {
-            int label = led.order[q], i = label >= n ? label - n : label, k = led.by[label];
-            boolean holds = here[i];
-            if (holds && k >= 0) {
-                int f = led.from[label];
-                holds = way[f] < FAR && way[f] + p.cost[k] == way[label] && ((p.how[k] & BESIDE) == 0 || p.by[k] >= 0 && here[p.by[k]] || p.or[k] >= 0 && here[p.or[k]]);
-            } else if (holds && k == Led.SOIL) holds = false;
-            if (!holds) { way[label] = FAR; if (here[i]) lost[many++] = i; }
+        for (int i = 0; i < n; i++) {
+            if (!here[i]) { if (way[i] < FAR) { way[i] = FAR; lost[many++] = i; } if (!all && way[n + i] < FAR) { way[n + i] = FAR; lost[many++] = n + i; } }
+            // steps that take something else
+            else if (p.other != null && p.other[i]) for (int f = i; f < way.length; f += n) for (int q = led.first[f]; q >= 0; q = led.next[q]) if (way[q] < FAR && led.way[f] + p.cost[led.by[q]] != led.way[q]) { way[q] = FAR; lost[many++] = q; }
         }
-        for (int q = 0; q < many; q++) for (int o = 0; o < 18; o++) { int j = there(cell[lost[q]] + over(o)); if (j >= 0) edge[j] = true; }
+        for (int c = 0; c < led.corners; c++) {
+            int q = led.corner[c], k = led.by[q];
+            if (way[q] < FAR && (k == Led.SOIL || !(p.by[k] >= 0 && here[p.by[k]] || p.or[k] >= 0 && here[p.or[k]]))) { way[q] = FAR; lost[many++] = q; }
+        }
+        // and all that went on from there
+        for (int k = 0; k < many; k++) for (int q = led.first[lost[k]]; q >= 0; q = led.next[q]) if (way[q] < FAR) { way[q] = FAR; lost[many++] = q; }
+        for (int k = 0; k < many; k++) lost[k] = lost[k] % n;
+        for (int q = 0; q < many; q++) for (int o = 0; o < 18; o++) { int j = here[lost[q]] ? there(cell[lost[q]] + over(o)) : -1; if (j >= 0) edge[j] = true; }
         // steps that take less than they did lead on from where they begin
         if (p.other != null) for (int i = 0; i < n; i++) edge[i] |= p.other[i] && here[i];
         for (int i = 0; i < n; i++) if (edge[i]) { if (way[i] < FAR) put(way, i, way[i]); if (!all && way[n + i] < FAR) put(way, n + i, way[n + i]); }

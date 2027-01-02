@@ -88,7 +88,7 @@ final class Buildings {
     /** A building somebody has laid hands on: as it stood before, what stands of it, and how it was found if it is awake. */
     private static final class Hand { final Set<Long> was = new TreeSet<>(Hangs.ORDER), now = new TreeSet<>(Hangs.ORDER); final Set<Awake> up = Collections.newSetFromMap(new IdentityHashMap<>()); }
 
-    private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}, WAY = IntStream.range(0, 6).mapToObj(Places::way).toArray(int[][]::new);
     /** What hung together with that block before the hands of this tick came to it, or stood on it if it was land; the land they took from under it is listed with it. */
     private static List<Long> before(Step s, Run by, long at, Set<Long> absent) {
         List<Long> from = new ArrayList<>(List.of(at));
@@ -314,7 +314,7 @@ final class Buildings {
             for (int i = 0; i < at.length; i++) when[i] = goes[i] == 0 ? Holds.EVER : goes[i];
             for (Struck.Gone g : w) when[of[g.block()]] = tick(g.when());
             for (int i : of) if (taken[i]) when[i] = h.absent.containsKey(at[i]) ? s.tick - 1 : s.tick;
-            long[] until = Holds.until(index, when, i -> firm.contains(at[i]) || stands(at[i]), i -> by.loose(code[i]));
+            long[] until = Holds.until(index, when, i -> firm.contains(at[i]) || stands(i), i -> by.loose(code[i]));
             Map<Integer, Struck.Gone> by = new TreeMap<>();
             for (Struck.Gone g : w) by.put(g.block(), g);
             for (int k = 0; k < of.length; k++) {
@@ -326,8 +326,9 @@ final class Buildings {
         }
         private long tick(double when) { return s.tick + Math.max(0, (long) Math.floor(when * 20)); }
         /** On land, or beside or under it: nothing else that is solid touches a building and is no part of it. */
-        private boolean stands(long a) {
-            for (int[] d : D) { long b = At.of(At.x(a) + d[0], At.y(a) + d[1], At.z(a) + d[2]); if (!index.has(b) && by.stands(s, b).solid() && !(At.y(b) >= by.bottom && s.loose(b))) return true; }
+        private boolean stands(int i) {
+            int[] beside = index.beside();
+            for (int o = 0; o < 6; o++) if (beside[18 * i + o] < 0) { int[] d = WAY[o]; long b = At.of(At.x(at[i]) + d[0], At.y(at[i]) + d[1], At.z(at[i]) + d[2]); if (by.stands(s, b).solid() && !(At.y(b) >= by.bottom && s.loose(b))) return true; }
             return false;
         }
 

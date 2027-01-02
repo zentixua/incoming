@@ -7,7 +7,7 @@ import java.util.*;
  * from step to step, whatever of it goes: a tower has sixteen thousand, and a fire asks about it twice a second. As a list and as a set of numbers it is what it holds.
  */
 public final class Places extends AbstractList<Long> implements RandomAccess {
-    /** The eighteen ways to what touches by a face or an edge. */
+    /** The eighteen ways to what touches: the six by a face first, then those along an edge. */
     private static final int[][] BESIDE = ways();
     private final long[] at;
     private volatile int[] slots, beside;
@@ -20,7 +20,7 @@ public final class Places extends AbstractList<Long> implements RandomAccess {
 
     private static int[][] ways() {
         List<int[]> l = new ArrayList<>();
-        for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) { int r = dx * dx + dy * dy + dz * dz; if (r == 1 || r == 2) l.add(new int[]{dx, dy, dz}); }
+        for (int r = 1; r <= 2; r++) for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) if (dx * dx + dy * dy + dz * dz == r) l.add(new int[]{dx, dy, dz});
         return l.toArray(int[][]::new);
     }
 

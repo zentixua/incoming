@@ -257,7 +257,7 @@ public final class Engine implements Land {
 
     /** Whether that block was laid there by one of our steps before that tick, and not too long ago. */
     @Override public boolean loose(long at, int code, long tick) {
-        long[] l = laid.get(at);
+        long[] l = laid.isEmpty() ? null : laid.get(at);
         if (l == null) return false;
         // they come in the order of the work, not of the ticks
         int last = -1;
