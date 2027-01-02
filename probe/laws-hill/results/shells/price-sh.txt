@@ -1,0 +1,40 @@
+plain        brick  inside                  19 kg: 18.8 ms
+plain        brick  inside                 450 kg: 21.2 ms
+plain        brick  inside    20 off, 6 up  19 kg: 74.3 ms
+plain        brick  inside    20 off, 6 up 450 kg: 56.8 ms
+plain        brick  uphill                  19 kg: 29.4 ms
+plain        brick  uphill                 450 kg: 26.8 ms
+plain        brick  uphill    20 off, 6 up  19 kg: 162.9 ms
+plain        brick  uphill    20 off, 6 up 450 kg: 186.2 ms
+plain        brick  downhill                19 kg: 26.0 ms
+plain        brick  downhill               450 kg: 26.9 ms
+plain        brick  downhill  20 off, 6 up  19 kg: 31.5 ms
+plain        brick  downhill  20 off, 6 up 450 kg: 31.1 ms
+plain        brick  beside                  19 kg: 18.7 ms
+plain        brick  beside                 450 kg: 18.4 ms
+plain        brick  beside    20 off, 6 up  19 kg: 67.1 ms
+plain        brick  beside    20 off, 6 up 450 kg: 73.8 ms
+plain        brick  uphill 8                19 kg: 41.0 ms
+plain        brick  uphill 8               450 kg: 42.1 ms
+plain        brick  uphill 8  20 off, 6 up  19 kg: 260.9 ms
+plain        brick  uphill 8  20 off, 6 up 450 kg: 331.2 ms
+cliff edge   brick  inside                  19 kg: 19.3 ms
+cliff edge   brick  inside                 450 kg: 21.7 ms
+cliff edge   brick  inside    20 off, 6 up  19 kg: 71.7 ms
+cliff edge   brick  inside    20 off, 6 up 450 kg: 60.3 ms
+cliff edge   brick  uphill                  19 kg: 29.4 ms
+cliff edge   brick  uphill                 450 kg: 28.5 ms
+cliff edge   brick  uphill    20 off, 6 up  19 kg: 147.6 ms
+cliff edge   brick  uphill    20 off, 6 up 450 kg: 223.8 ms
+cliff edge   brick  downhill                19 kg: 108.5 ms
+cliff edge   brick  downhill               450 kg: 74.8 ms
+cliff edge   brick  downhill  20 off, 6 up  19 kg: 11.4 ms
+cliff edge   brick  downhill  20 off, 6 up 450 kg: 11.4 ms
+cliff edge   brick  beside                  19 kg: 24.5 ms
+cliff edge   brick  beside                 450 kg: 22.9 ms
+cliff edge   brick  beside    20 off, 6 up  19 kg: 78.2 ms
+cliff edge   brick  beside    20 off, 6 up 450 kg: 79.7 ms
+cliff edge   brick  uphill 8                19 kg: 45.1 ms
+cliff edge   brick  uphill 8               450 kg: 46.1 ms
+cliff edge   brick  uphill 8  20 off, 6 up  19 kg: 238.4 ms
+cliff edge   brick  uphill 8  20 off, 6 up 450 kg: 282.7 ms

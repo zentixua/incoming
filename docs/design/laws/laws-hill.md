@@ -2,7 +2,7 @@
 
 ## Для владельца
 
-Дом на склоне, у обрыва, под скалой, над погребом и на сваях над водой считается тем же правилом, что и на равнине, а на самой равнине ни один блок ответа не изменился. Холм между домом и взрывом по-настоящему прикрывает, сам не ломается, а скала рядом со стеной держит дом, но не приклеивает его к себе. Нашлась и исправлена грубая ошибка самого этого правила: вынутый рядом с домом над погребом один блок земли мог обрушить весь дом. Плохо то, что прямо под краем обрыва удар волны пока в три-пять раз слабее настоящего, а там, где взрыв давит заметно, сила совпадает с точным расчётом примерно в трёх случаях из четырёх, на равнине так же. В игре это значит, что под обрывом сейчас безопаснее, чем должно быть, а в остальном холмы ведут себя правдоподобно.
+Дом на склоне, у обрыва, под скалой, над погребом и на сваях над водой считается тем же правилом, что и на равнине, а на самой равнине ни один блок ответа не изменился. Холм между домом и взрывом по-настоящему прикрывает, сам не ломается, а скала рядом со стеной держит дом, но не приклеивает его к себе. Нашлась и исправлена грубая ошибка самого этого правила: вынутый рядом с домом над погребом один блок земли мог обрушить весь дом. Плохо то, что прямо под краем обрыва удар волны пока в три-четыре раза слабее настоящего (лечение найдено, но для больших взрывов издалека оно ещё слишком медленное), а там, где взрыв давит заметно, сила совпадает с точным расчётом примерно в трёх случаях из четырёх, на равнине так же. В игре это значит, что под обрывом сейчас безопаснее, чем должно быть, а в остальном холмы ведут себя правдоподобно.
 
 ## What speaks against it first
 
@@ -26,7 +26,7 @@ The caller's duty stays that of section 6: what hangs over a hollow is no ground
 
 ## By the mark
 
-All on the law of 1ea806602 (#1755: a smaller ball of bare ground, the front on the slant, no gas where every wall holds) with the two patches below, after the examiner's mends.
+All on the law of 1ea806602 (#1755: a smaller ball of bare ground, the front on the slant, no gas where every wall holds) with the rule of this page, after the examiner's mends; the law has changed since in the solid and was not run again on land.
 
 | | Result | |
 |---|---|---|
@@ -39,7 +39,7 @@ All on the law of 1ea806602 (#1755: a smaller ball of bare ground, the front on 
 | H7 one block of land | at 8 kg 960 of 960; at limits, by a harder line, 519 of 528: brick 264 of 264; wood 255, the 9 others by 8 to 31 blocks with the charge outside, and once by three over the line where the whole house is at its limit; on the plain as on hills | met |
 | H8 untouched | 22 of 22 | met |
 
-**The step (T2's sweep)** was not run on the patches: its scenes are flat, and on flat land they give the same blocks as the law without them.
+**The step (T2's sweep)** was not run on the rule: its scenes are flat, and on flat land they give the same blocks as the law without them.
 
 ## The fault that one block of land showed
 
@@ -55,7 +55,23 @@ On slopes, before and on ridges and behind a brow of 1:1 the front is right in m
 | **the spread across the way by the slant (`build-craft`'s, since d103dbd7b the law's)** | 113 | 0.19 for 0.25 | 0.10 / 0.20 |
 | shells by true distance (`java/Shells.java`) | 117 | 0.14 for 0.25 | 0.28 / 0.51 |
 
-**Behind a screen the slant is cured on every bearing**, by one general rule at no price. The cliff's edge wants shells. That is a trial: it asks nothing that can break, its two numbers were set on these same places, its price is not known. It is a step of its own.
+**Behind a screen the slant is cured on every bearing**, by one general rule at no price. The cliff's edge wants shells.
+
+**Shells, as they stand** (`-Dshells=true`, walls break in them as in today's front):
+
+| | Today's front | Shells |
+|---|---|---|
+| the 130 places here; the shells' two numbers were set on these | 113 | 117 |
+| the 130 places #1668 fitted today's front to, new to the shells; off by, root of the mean square of the logarithm | peak 0.33 behind walls, 0.33 through slits; push 0.11 and 0.20 | peak **0.25, 0.25**; push 0.13 and **0.40**, too strong through long slits |
+| H1 at 5 kg; at 19 kg, five scenes; stilts at 19 kg | 90.2 %; 82 %; 70 % | 89.5 %; 84 %; **78 %** |
+| the twenty; #1699; other authors | 28 of 28; 37 of 49; 73 of 78 and 26 of 32 | the same counts |
+| T2, draw a2de302: half the step, a quarter, worst building, roughness | | 0.8 %, 0.4, 2.5, 0.3, 12 of 16 live: all inside; one row back by more than a quarter where none may, as today's law has it too |
+| turned, mirrored, moved | 0 out | 0 of 616 out, 0 of 88 differ |
+| T2's scenes; houses on land | | at most 6 blocks; of 220 runs 99 differ, 3 by more than 5, at most 12 |
+| the front alone, one house, charge up to 20 m off | 8 to 210 ms | 18 to 330 ms, 450 kg as 19 |
+| **450 kg at 50, 90, 120 m** | 0.27, 0.45, 0.60 s | **0.86, 3.2, 5.4 s** |
+
+Against them: no ruin under a cliff changed by more than three blocks, for there little breaks either way; what they mend is the blow itself, which people and light things feel. And far off they are too dear, for every cell to the charge is a block and all round is worked. What should mend that, not tried: only the cells between charge and house, and as far aside as a shade spreads.
 
 ## The questions
 
@@ -67,14 +83,9 @@ On slopes, before and on ridges and behind a brow of 1:1 the front is right in m
 
 **Cost.** One plain for a charge, as on flat land. First burst of 450 kg at a slope of 1:2 5.3 s, on the plain 3.4; 19 kg 1.0 and 1.5; each again 1 to 3 s (one thread of a machine at work on four other things, so these are rough). Memory was not measured.
 
-## For laws-lead-2: two patches on 1ea806602, in `probe/laws-hill/for-lead`
+## For laws-lead-2
 
-| | File | Moves |
-|---|---|---|
-| `1-land-front-gas` | `joined/Blown.java` | flat land: nothing. Hills: what is pushed there |
-| `2-land-solid` | `laws-solid-c/java/Stand.java` | flat land: nothing. In it one fault of the law as it is: in a push the run of a wall with *listed* soil before its first block was not counted at all, so a brick house in a listed pit fell at 0.94 g and in an unlisted one at 1.52 |
-
-Each goes on by itself; `hangs()` names the height of the plain, the land, the water and what touches the house. What shuts a charge in (`room`) is measured from that same plain; lands that share one air keep theirs (`With`): that was compiled and not run. Beside them, the solid's own: point 3 at the top.
+The rule is in the law since fa373f1 (front and gas) and a4829e6 (the solid), both of #1755. Left: `for-lead/3-front-shells.patch`, the shells behind a switch, off. In the solid two faults of the law as it was came out with it: an answer's name did not say what touches the house; and in a push a wall with *listed* soil before its first block was not counted at all, so a brick house in a listed pit fell at 0.94 g and in an unlisted one at 1.52. Not run: lands that share one air (`With`) on a hill. Beside that, the solid's own: point 3 at the top.
 
 ## Which bare ground: six ways tried
 
