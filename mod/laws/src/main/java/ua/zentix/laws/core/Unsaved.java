@@ -27,7 +27,7 @@ public final class Unsaved {
         void op(long saved, Op o) { of.computeIfAbsent(At.chunk(o.at), c -> new ArrayList<>(List.of(new Span(saved, null, new ArrayList<>())))).getLast().ops.add(o); }
         void saved(long chunk, long time) { List<Span> l = of.get(chunk); if (l != null && l.stream().anyMatch(s -> s.time == time)) while (l.getFirst().time != time) l.removeFirst(); }
         /** Of land that was only saved there is nothing to bring forward, whichever of its copies is on the disk. */
-        void tidy() { of.values().removeIf(l -> l.stream().allMatch(s -> s.whole == null && s.ops.isEmpty())); }
+        void tidy(Set<Long> but) { of.entrySet().removeIf(e -> !but.contains(e.getKey()) && e.getValue().stream().allMatch(s -> s.whole == null && s.ops.isEmpty())); }
 
         Forward forward(long chunk, long time) {
             List<Span> l = of.get(chunk);
@@ -111,7 +111,7 @@ public final class Unsaved {
     public synchronized void saved(long chunk, long time, boolean things) { (things ? this.things : blocks).saved(chunk, time); }
 
     /** With nothing under way: lets go of what is saved and has not been touched since. */
-    synchronized void tidy() { blocks.tidy(); things.tidy(); with.clear(); }
+    synchronized void tidy(Set<Long> owed) { blocks.tidy(owed); things.tidy(owed); with.keySet().retainAll(owed); }
 
     public synchronized boolean concerns(long chunk) { return blocks.of.containsKey(chunk); }
     /** Whether that save was made without us: of land we have something to say about, or that was there when something began. */

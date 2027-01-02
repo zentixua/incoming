@@ -174,7 +174,8 @@ public final class Journal implements AutoCloseable {
 
     /** All that runs, whole, in place of the log up to now. On the disk after {@link #sure()}. */
     public void record() {
-        if (engine.idle()) unsaved.tidy();
+        // debts may wait for days: of their land all is kept, and of no other
+        if (engine.still()) unsaved.tidy(engine.owed());
         long number = line;
         int said = open;
         Bytes.Writes u = unsaved.write(), e = engine.write();

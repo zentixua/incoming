@@ -278,7 +278,6 @@ final class LevelLaws implements Keeper {
         if (forward.remove(n)) Posts.asTheyStand(level, c);
         // one the game has just made has no save
         onDisk.putIfAbsent(n, 0L);
-        if (!goes && pays(c.getPos())) begins();
         if (goes && present.add(n)) present(n);
         if (strange.remove(n)) meets(c, n);
         voice.came(n);
@@ -288,12 +287,6 @@ final class LevelLaws implements Keeper {
         List<Long> all = new ArrayList<>(loaded.size());
         for (long n : loaded) all.add(At.chunk(ChunkPos.getX(n), ChunkPos.getZ(n)));
         return all;
-    }
-
-    /** With this chunk there, something owed near it can be written. */
-    private boolean pays(ChunkPos at) {
-        if (!owed.isEmpty()) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (owed.contains(At.chunk(at.x + x, at.z + z)) && hand.near(At.chunk(at.x + x, at.z + z))) return true;
-        return false;
     }
 
     void unloaded(LevelChunk c) {
@@ -433,6 +426,8 @@ final class LevelLaws implements Keeper {
             lately.clear();
             latelyWas.clear();
         }
+        // asked again and again, and not as land comes: when the game says that it does, it is not to be had yet, and nobody would ever ask about the last one that was missing
+        if (!goes && ticks % 10 == 0 && owed.stream().anyMatch(hand::near)) begins();
         if (!goes) {
             // what was built beside rubble stood there from this tick on, whoever takes it away later
             if (!changes.isEmpty()) rested();

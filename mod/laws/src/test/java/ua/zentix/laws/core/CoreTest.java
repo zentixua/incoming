@@ -311,11 +311,14 @@ class CoreTest {
         long at = At.of(40, 9, 3);
         u.hear(new Line.Set(at, 0, new Held(5, null), 302));
         u.hear(new Line.Saving(At.chunk(at), 402, false));
-        u.tidy();
+        // something is still owed to one of them, for as long as it takes
+        u.tidy(Set.of(At.chunk(7, 0)));
+        assertEquals(Set.of(At.chunk(at), At.chunk(7, 0)), u.chunks());
+        u.tidy(Set.of());
         assertEquals(Set.of(At.chunk(at)), u.chunks());
         assertEquals(1, u.forward(At.chunk(at), 102).ops().size());
         u.saved(At.chunk(at), 402, false);
-        u.tidy();
+        u.tidy(Set.of());
         assertTrue(u.chunks().isEmpty());
     }
 
