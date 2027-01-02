@@ -61,7 +61,7 @@ grep -q 's.uneven() ? uneven' $D/destruction/law/Break.java && grep -q 'return .
 if [ -n "$2" ]; then
   c2=$(git rev-parse --short=9 "$2^{commit}")
   # its air is the law's with what several charges ask beside; it has a name of its own here, for the doors above are laid on the other
-  for f in Village Many Air Read; do git show "$c2:probe/laws-two/java/$f.java" | sed 's/^import front\.OneFront;/import ua.zentix.laws.front.OneFront;/; s/Blast\.bore(/Bore.bore(/g; s/\bTown\.key\b/Places.key/g; s/\bAir\b/QuickAir/g; s/Blown\.REACH/5/g' > $D/destruction/law/$(echo $f | sed 's/^Air$/QuickAir/').java; done
+  for f in Village Many Lie Air Read; do git show "$c2:probe/laws-two/java/$f.java" | sed 's/^import front\.OneFront;/import ua.zentix.laws.front.OneFront;/; s/Blast\.bore(/Bore.bore(/g; s/\bTown\.key\b/Places.key/g; s/\bAir\b/QuickAir/g; s/Blown\.REACH/5/g' > $D/destruction/law/$(echo $f | sed 's/^Air$/QuickAir/').java; done
   # threads are the caller's to give
   sed -i 's/\.parallelStream()/.stream()/g; s/\.parallel()//g' $D/destruction/law/Village.java
   grep -q '^    final double\[\] had, most, pace' $D/destruction/law/Many.java && ! grep -q parallel $D/destruction/law/Village.java || { echo "the law of several charges has changed where this script opens it" >&2; exit 1; }

@@ -105,6 +105,11 @@ final class Mails {
         public long[] chunks() { return Mails.chunks(at); }
         public void write(DataOutput o) throws IOException { o.writeByte(16); o.writeLong(deed); Bytes.longs(o, at); o.writeDouble(g); o.writeByte(way); o.writeDouble(beat); o.writeDouble(seconds); }
     }
+    /** These blocks of the land come off and fall. */
+    record Shed(long deed, long[] at) implements Mail {
+        public long[] chunks() { return Mails.chunks(at); }
+        public void write(DataOutput o) throws IOException { o.writeByte(17); o.writeLong(deed); Bytes.longs(o, at); }
+    }
     /** What holds in that ball has changed in this tick by that deed: who stands there in that chunk is asked whether he still bears what he has to. */
     record Judge(long deed, long chunk, double x, double y, double z, double r) implements Mail {
         public long[] chunks() { return new long[]{chunk}; }
@@ -149,6 +154,7 @@ final class Mails {
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
             case 13 -> Ruled.read(i);
             case 14 -> new Judge(i.readLong(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
+            case 17 -> new Shed(i.readLong(), Bytes.longs(i));
             case 16 -> new Tremor(i.readLong(), Bytes.longs(i), i.readDouble(), i.readByte(), i.readDouble(), i.readDouble());
             case 15 -> new Sweep(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readUTF(), i.readLong());
             case 12 -> new Touched(i.readLong(), i.readLong(), i.readLong());

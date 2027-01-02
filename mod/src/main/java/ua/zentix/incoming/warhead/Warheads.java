@@ -36,7 +36,7 @@ import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.blast.law.FuelBall;
-import ua.zentix.incoming.nuclear.model.GroundShock;
+import ua.zentix.destruction.law.GroundShock;
 import ua.zentix.incoming.registry.ModDamageTypes;
 import ua.zentix.incoming.registry.ModParticles;
 import ua.zentix.incoming.strike.ImpactCost;

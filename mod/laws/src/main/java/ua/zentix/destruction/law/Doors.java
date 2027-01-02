@@ -270,15 +270,6 @@ public final class Doors {
                     Cells now = left(up);
                     Stand s = new Stand(now, x, y, z);
                     Many w = new Many(now, s, l.stream().map(u -> new Many.Charge(u.x(), u.y() + up, u.z(), u.joules() / Blown.HEAT, 0)).toList(), 1);
-                    // each as far as it breaks a pane, or as the houses go: past that a charge is none to them, as Village has it
-                    Many.Tops tops = new Many.Tops(List.of(s));
-                    w.common = new Many.Common() {
-                        @Override public Cells land() { return now; }
-                        @Override public OneFront front(Many.Charge q) {
-                            int far = Math.max(Math.max(Math.max(q.x() - tops.lo[0], tops.hi[0] - q.x()), Math.max(q.z() - tops.lo[1], tops.hi[2] - q.z())), Math.max(q.y() + 1, tops.hi[1] + 1 - q.y())) + 2;
-                            return Many.front(now, tops, q, Many.lift(now, q), Math.min(OneFront.reach(OneFront.Wave.tnt(q.kg()), true) + 1, far));
-                        }
-                    };
                     w.work();
                     java.util.Map<Long, Integer> index = new java.util.HashMap<>();
                     for (int k = 0; k < of.length; k++) index.put(key(x[k], y[k], z[k]), k);

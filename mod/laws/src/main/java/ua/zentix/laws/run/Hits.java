@@ -24,6 +24,9 @@ final class Hits {
     /** The ground that goes to and fro under these blocks. */
     final Map<Long, List<Mails.Tremor>> shakes = new TreeMap<>(ua.zentix.laws.core.Hangs.ORDER);
 
+    /** Land that comes off, and by whose deed. */
+    final Map<Long, Long> shed = new TreeMap<>(ua.zentix.laws.core.Hangs.ORDER);
+
     /** By whose doing another law takes that block, or null. */
     Long takes(long at) { Long b = bored.get(at); if (b == null) b = absent.get(at); return b != null ? b : taken.get(at); }
 

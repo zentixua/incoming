@@ -40,8 +40,9 @@ final class Buildings {
         List<Long> alone = new ArrayList<>();
         Map<Long, Set<Long>> land = new TreeMap<>();
         for (var e : h.bored.entrySet()) if (!by.built(s.at(e.getKey())) && by.stuff(s.at(e.getKey())).form() != Stuff.Form.FIRM) land.computeIfAbsent(e.getValue(), d -> new TreeSet<>(Hangs.ORDER)).add(e.getKey());
+        for (var e : h.shed.entrySet()) if (!h.bored.containsKey(e.getKey()) && by.stuff(s.at(e.getKey())).form() != Stuff.Form.FIRM) land.computeIfAbsent(e.getValue(), d -> new TreeSet<>(Hangs.ORDER)).add(e.getKey());
         Set<Long> no = s.kept(land);
-        land.forEach((d, l) -> { for (long a : l) if (!no.contains(a)) { new Came(List.of(a), List.of(), h).note(a, d, s.tick, Note.Why.CRUSHED); goes(d, a, 0, 0, 0, Set.of(), h); } });
+        land.forEach((d, l) -> { for (long a : l) if (!no.contains(a)) { new Came(List.of(a), List.of(), h).note(a, d, s.tick, h.bored.containsKey(a) ? Note.Why.CRUSHED : Note.Why.FELL); goes(d, a, 0, 0, 0, Set.of(), h); } });
         // what one's own hands have taken: the building as it stood with it, whatever it falls into without. Two that were one when they were last found, or are one now, are one question
         List<Hand> hands = new ArrayList<>();
         for (long a : h.absent.keySet()) if (hands.stream().noneMatch(o -> o.was.contains(a)) && bore(s, by, a)) {

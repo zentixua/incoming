@@ -110,4 +110,17 @@ class StirTest {
             for (int k = 0; k < 4; k++) assertEquals(List.of(), ask(b, List.of(new Struck.Wind(0, 240, k == 0 ? 1 : k == 1 ? -1 : 0, k == 2 ? 1 : k == 3 ? -1 : 0, Struck.STAYS))), c.id() + " from " + k);
         }
     }
+
+    /** What the ground's own speed does to a house, as blasting practice has it: nothing at 0.2 m/s, whatever the beat; masonry is down at 0.8, wood stands it. {@link ua.zentix.laws.run} asks nothing under the first. */
+    @Test
+    void whatAQuickJoltDoesGoesByTheSpeedOfTheGround() {
+        Town[] of = {Twenty.village(Stuffs.BRICK, Stuffs.CONCRETE), Twenty.village(Stuffs.BRICK, Stuffs.BOARDS), Real.stone(6, 5), Cases.wood()};
+        for (int k = 0; k < of.length; k++) {
+            Building b = Moved.Seen.of(of[k], Real.blocks(of[k])).b();
+            for (double f : new double[]{10, 80, 400}) for (double v : new double[]{.2, .8}) {
+                int gone = ask(b, List.of(new Struck.Shake(0, v * 2 * Math.PI * f / 9.81, 0, f, 1 / f))).size();
+                if (v < .5 || k == 3) assertEquals(0, gone, k + " at " + f + " Hz, " + v); else assertTrue(gone > b.size() / 2, k + " at " + f + " Hz: " + gone);
+            }
+        }
+    }
 }

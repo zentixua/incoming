@@ -107,6 +107,7 @@ public final class Run implements Laws {
             case Goes g -> { }
             case Touched t -> { }
             case Judge j -> { }
+            case Shed t -> { s.own(toSet(t.chunks())); for (long at : t.at()) if (s.at(at) != 0 && !built(s.at(at))) hits.shed.merge(at, t.deed(), Math::min); }
             case Tremor t -> { for (long at : t.at()) if (built(s.at(at)) && !s.loose(at)) hits.shakes.computeIfAbsent(at, a -> new ArrayList<>()).add(t); }
             case Sweep w -> sweeps.add(w);
             case Fly f -> down.flies(f);
@@ -180,7 +181,7 @@ public final class Run implements Laws {
             if (x != 0) l.add(new Struck.Shake(when, Math.abs(x) / 9.81, 0, BEAT, lasts));
             if (z != 0) l.add(new Struck.Shake(when, Math.abs(z) / 9.81, 4, BEAT, lasts));
         }
-        for (Tremor t : under) l.add(new Struck.Shake(0, t.g(), t.way(), t.beat(), t.seconds()));
+        for (Tremor t : under) l.add(new Struck.Shake(-t.seconds(), t.g(), t.way(), t.beat(), t.seconds()));
         return l;
     }
     /** So often a second the ground goes to and fro when nobody says how often: where an earthquake is strongest. */
@@ -294,6 +295,7 @@ public final class Run implements Laws {
             case Touched t -> thrown(FASTEST);
             case Judge j -> thrown(FASTEST);
             case Tremor t -> thrown(FASTEST);
+            case Shed t -> thrown(FASTEST);
             case Sweep w -> 1;
             case Goes g -> thrown(FASTEST);
             // what it hits may fly on with the speed it has by then, and no quicker (Hits.Hit)
@@ -308,7 +310,7 @@ public final class Run implements Laws {
 
     @Override public boolean said(Mail m) { return m instanceof Burst b && b.given() || m instanceof Bored || m instanceof Shove || m instanceof Sweep; }
 
-    @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Blow || m instanceof Tremor || m instanceof Goes || m instanceof Bored || m instanceof Shove ? 0 : -1; }
+    @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Blow || m instanceof Tremor || m instanceof Shed || m instanceof Goes || m instanceof Bored || m instanceof Shove ? 0 : -1; }
 
     @Override public double head(Mail m) {
         return !(m instanceof Burst b) || !b.given() ? 0 : heads.computeIfAbsent(new Charge(b), c -> {

@@ -34,10 +34,13 @@ final class Village {
     static List<Event> events(List<int[]> blocks, Collection<Many.Charge> charges, double link) {
         List<List<int[]>> b = buildings(blocks);
         Many.Charge[] c = Many.sorted(charges);
+        Map<Long, Integer> of = new HashMap<>();
+        if (Arrays.stream(c).anyMatch(q -> !q.cut().isEmpty())) for (int i = 0; i < b.size(); i++) for (int[] p : b.get(i)) of.put(Places.key(p[0], p[1], p[2]), i);
         int[] up = IntStream.range(0, b.size()).toArray();
         int[][] box = b.stream().map(Village::box).toArray(int[][]::new);
         List<Integer> to = new ArrayList<>();
         for (Many.Charge q : c) {
+            if (q.kg() <= 0) { to.add(-1); continue; }
             double reach = link * Math.cbrt(q.kg()), best = Double.MAX_VALUE;
             double[] d = new double[b.size()];
             // as the plain law has it, from the building's box: who is in a hall is no way off it, whatever stands beside
@@ -50,7 +53,12 @@ final class Village {
         for (int i = 0; i < b.size(); i++) { Event v = e.computeIfAbsent(root(up, i), k -> new Event(new ArrayList<>(), new HashSet<>(), new ArrayList<>(), new int[]{Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE})); v.blocks.addAll(b.get(i)); for (int k = 0; k < 6; k++) v.box[k] = k < 3 ? Math.min(v.box[k], box[i][k]) : Math.max(v.box[k], box[i][k]); }
         for (int j = 0; j < c.length; j++) if (to.get(j) >= 0) e.get(root(up, to.get(j))).gas.add(c[j]);
         // where its front alone breaks no pane any more a charge is none
-        for (Many.Charge q : c) { double d = OneFront.reach(q.kg(), true); for (Event v : e.values()) if (v.gas.contains(q) || away(q, v.box) < d) v.all.add(q); }
+        for (Many.Charge q : c) {
+            double d = q.kg() > 0 ? OneFront.reach(q.kg(), true) : 0;
+            Set<Integer> cut = new HashSet<>();
+            for (Many.At p : q.cut()) { Integer i = of.get(Places.key(p.x(), p.y(), p.z())); if (i != null) cut.add(root(up, i)); }
+            for (var v : e.entrySet()) if (v.getValue().gas.contains(q) || away(q, v.getValue().box) < d || cut.contains(v.getKey())) v.getValue().all.add(q);
+        }
         return new ArrayList<>(e.values());
     }
     private static int root(int[] up, int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
@@ -71,7 +79,6 @@ final class Village {
     /** When charges go off, s after the first. */
     final double[] moments;
     private final Cells world;
-    private final Many.Tops tops;
     private final Map<Many.Charge, FutureTask<OneFront>> fronts = new ConcurrentHashMap<>();
     private final Set<Long> gone = new HashSet<>();
     private Cells land;
@@ -79,19 +86,26 @@ final class Village {
     Village(Cells world, List<int[]> blocks, Collection<Many.Charge> charges, double link, double fine) {
         events = events(blocks, charges, link).stream().filter(e -> !e.all.isEmpty()).toList();
         List<Stand> s = events.stream().map(e -> Blown.stand(world, e.blocks)).toList();
-        tops = new Many.Tops(s);
-        Cells read = new Read(world, tops.lo[0] - 3, -2, tops.lo[1] - 3, tops.hi[0] + 3, tops.hi[1] + 3, tops.hi[2] + 3);
+        int[] b0 = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE};
+        // listed blocks of soil and the like: whether they are land or part of a building
+        Map<Long, Integer> soil = new HashMap<>();
+        for (Stand q : s) for (int i = 0; i < q.n; i++) {
+            if (q.stuff[i].natural()) soil.put(Places.key(q.x[i], q.y[i], q.z[i]), q.ground[i] ? 1 : 0);
+            if (q.ground[i]) continue;
+            b0[0] = Math.min(b0[0], q.x[i]); b0[1] = Math.min(b0[1], q.z[i]); b0[2] = Math.max(b0[2], q.x[i]); b0[3] = Math.max(b0[3], q.y[i]); b0[4] = Math.max(b0[4], q.z[i]); b0[5] = Math.min(b0[5], q.y[i]);
+        }
+        Cells read = b0[0] > b0[2] ? world : new Read(world, b0[0] - 3, -2, b0[1] - 3, b0[2] + 3, b0[3] + 3, b0[4] + 3);
         this.world = land = read;
         Many.Charge[] c = Many.sorted(charges);
         double first = c[0].at();
         moments = Arrays.stream(c).mapToDouble(q -> q.at() - first).distinct().toArray();
         Map<Many.Charge, Integer> reach = new HashMap<>();
-        for (Event e : events) for (Many.Charge q : e.all) { int[] b = e.box; int d = Math.max(Math.max(Math.max(q.x() - b[0], b[3] - q.x()), Math.max(q.z() - b[2], b[5] - q.z())), Math.max(q.y() + 1, b[4] + 1 - q.y())) + 2; reach.merge(q, d, Math::max); }
         Many.Common common = new Many.Common() {
             public Cells land() { return land; }
-            public OneFront front(Many.Charge q) { FutureTask<OneFront> mine = new FutureTask<>(() -> Many.front(land, tops, q, Many.lift(read, q), reach.get(q))), f = fronts.putIfAbsent(q, mine); if (f == null) { mine.run(); f = mine; } try { return f.get(); } catch (Exception e) { throw new IllegalStateException(e); } }
+            public OneFront front(Many.Charge q) { FutureTask<OneFront> mine = new FutureTask<>(() -> new Lie(land, q, (x, y, z) -> soil.getOrDefault(Places.key(x, y, z), -1)).front(q.kg(), reach.get(q), b0[3], b0[5])), f = fronts.putIfAbsent(q, mine); if (f == null) { mine.run(); f = mine; } try { return f.get(); } catch (Exception e) { throw new IllegalStateException(e); } }
         };
-        many = IntStream.range(0, s.size()).mapToObj(i -> { Many m = new Many(read, s.get(i), events.get(i).all, events.get(i).gas, tops, fine, Blown.NEAR, first); m.common = common; return m; }).toList();
+        many = IntStream.range(0, s.size()).mapToObj(i -> { Many m = new Many(read, s.get(i), events.get(i).all, events.get(i).gas, fine, Blown.NEAR, first); m.common = common; return m; }).toList();
+        for (int i = 0; i < many.size(); i++) for (Many.Charge q : events.get(i).all) reach.merge(q, many.get(i).reach(q), Math::max);
     }
     double after(double t) { int i = Arrays.binarySearch(moments, t); return i + 1 < moments.length ? moments[i + 1] : Double.MAX_VALUE; }
 
@@ -99,7 +113,7 @@ final class Village {
     void comes(double t) {
         List<Many> here = many.stream().filter(m -> m.due(t)).toList();
         here.stream().forEach(Many::found);
-        for (Many m : here) for (int i : m.cut(t)) gone.add(Places.key(m.s.x[i], m.s.y[i], m.s.z[i]));
+        for (Many m : here) for (Many.At q : m.cut(t)) gone.add(Places.key(q.x(), q.y(), q.z()));
         for (Many m : many) for (int i = 0; i < m.s.n; i++) if (m.out(i)) gone.add(Places.key(m.s.x[i], m.s.y[i], m.s.z[i]));
         if (gone.isEmpty()) return;
         Set<Long> is = Set.copyOf(gone);

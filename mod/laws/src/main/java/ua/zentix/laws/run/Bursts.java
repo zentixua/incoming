@@ -102,6 +102,8 @@ final class Bursts {
             for (int k = 0; k < off.length; k++) first = Math.min(first, off[k] = s.loose(o.buildings.get(k).getFirst()) ? Double.MAX_VALUE : off(b, o.buildings.get(k)));
             // those its gas has to do with are asked together
             List<Long> gas = new ArrayList<>();
+            Tremors under = new Tremors(s, by, b, b.kg() * by.facts.substance(b.substance()).get("bursts") / ua.zentix.destruction.law.Doors.TNT);
+            if (under.source != null) ground(b, under, o.buildings);
             for (int k = 0; k < off.length; k++) if (off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE) gas.addAll(o.buildings.get(k)); else blow(b, o.front, o.buildings.get(k), o.reach, false);
             if (!gas.isEmpty()) blow(b, o.front, gas, o.reach, true);
             loose(o);
@@ -129,6 +131,17 @@ final class Bursts {
         Map<Long, List<Long>> when = new TreeMap<>();
         for (long a : o.takes()) if (!o.firm.contains(a) && by.loose(s.at(a))) when.computeIfAbsent(by.ticks(o.b, Math.sqrt(sq(At.x(a) - At.x(o.b.at())) + sq(At.y(a) - At.y(o.b.at())) + sq(At.z(a) - At.z(o.b.at())))), t -> new ArrayList<>()).add(a);
         for (List<Long> l : when.values()) blow(o.b, o.front, l, o.reach, false);
+    }
+
+    /** What goes through the ground comes with the front, though in rock it is some ticks sooner: so each building is asked once, with both. */
+    private void ground(Burst b, Tremors by, List<List<Long>> buildings) {
+        for (List<Long> l : buildings) if (!s.loose(l.getFirst())) for (Tremor t : by.under(b.deed(), l)) {
+            double near = Double.MAX_VALUE;
+            for (long a : l) near = Math.min(near, Math.sqrt(sq(At.x(a) - At.x(b.at())) + sq(At.y(a) - At.y(b.at())) + sq(At.z(a) - At.z(b.at()))));
+            if (this.by.outside) s.foot(t, whole(l));
+            s.send(this.by.ticks(b, near), t);
+        }
+        by.sheds().forEach((r, l) -> s.send(this.by.ticks(b, r), new Shed(b.deed(), l.stream().mapToLong(a -> a).toArray())));
     }
 
     private final Map<List<Long>, Set<Long>> wholes = new IdentityHashMap<>();
