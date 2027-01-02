@@ -40,20 +40,22 @@ import ua.zentix.fire.inside.Field;
  * <p>
  * {@code LAB_AFTER=<seconds>}: no longer than that, 300 if not told.
  * <p>
+ * {@code LAB_VILLAGE=<houses>}: so many wooden houses ({@link FireScene}) in rows of five, each lit in a corner at once.
+ * <p>
  * {@code LAB_BLAZE=<storeys>}: a tower with floors, partitions and posts of wood between brick fronts, 37 blocks wide, its third storey lit all over: of 20 storeys some 60,000 blocks, which come down bit by bit for minutes.
  */
 @Mod(Base.ID)
 public final class Ablaze {
-    private static final int MINES = Integer.getInteger("lab.mine", 0), STOREYS = Integer.getInteger("lab.blaze", 0), WIDE = 37, ROUND = 5, FIRES = 5, APART = 24, EACH = 20, LONGEST = 20 * Integer.getInteger("lab.after", 300);
+    private static final int MINES = Integer.getInteger("lab.mine", 0), STOREYS = Integer.getInteger("lab.blaze", 0), HOUSES = Integer.getInteger("lab.village", 0), WIDE = 37, ROUND = 5, FIRES = 5, APART = 24, EACH = 20, LONGEST = 20 * Integer.getInteger("lab.after", 300);
     private static final String KEPT = System.getProperty("lab.kept", "");
 
     private final List<BlockPos> lit = new ArrayList<>();
     private int tick, start, over, quiet;
     private long began;
-    private double worst, sum;
+    private double worst, sum, before;
 
     public Ablaze() {
-        if (MINES + STOREYS == 0) return;
+        if (MINES + STOREYS + HOUSES == 0) return;
         org.apache.logging.log4j.core.config.Configurator.setLevel(DestructionMod.LOG.getName(), org.apache.logging.log4j.Level.DEBUG);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ServerTickEvent.Pre e) -> began = System.nanoTime());
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerTickEvent.Post e) -> after(e.getServer().overworld()));
@@ -65,6 +67,17 @@ public final class Ablaze {
         House.timber(l, o, WIDE, STOREYS);
         for (int x = 3; x < WIDE; x += 6) for (int z = 3; z < WIDE; z += 6) lit.add(o.offset(x, 11, z));
         System.out.println("ABLAZE a tower of " + STOREYS + " storeys at " + o.toShortString());
+    }
+
+    private void village(ServerLevel l) {
+        BlockPos o = new BlockPos(1600, l.getMinBuildHeight() + 4, 1600);
+        for (int x = -4; x <= 9; x++) for (int z = -4; z <= HOUSES / 5 + 4; z++) l.setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
+        for (int i = 0; i < HOUSES; i++) {
+            BlockPos at = o.offset(i % 5 * 16, 0, i / 5 * 16);
+            new FireScene().build(l, at);
+            lit.add(at.offset(1, 0, FireScene.WIDE - 2));
+        }
+        System.out.println("ABLAZE a village of " + HOUSES + " houses at " + o.toShortString());
     }
 
     private void find(ServerLevel l) {
@@ -112,14 +125,14 @@ public final class Ablaze {
         }
     }
 
-    /** Processor time of the threads the laws of falls and fires work on, s. */
+    /** Processor time of the threads the laws of falls and fires and the engine work on, s. They warm up at a start, for longer than a whole fire costs: only what comes after the first flame is told. */
     private static double beside() {
         ThreadMXBean threads = ManagementFactory.getThreadMXBean();
         long ns = 0;
         for (long id : threads.getAllThreadIds()) {
             ThreadInfo i = threads.getThreadInfo(id);
             // a fall's loops borrow the game's own threads for a moment
-            if (i != null && i.getThreadName().startsWith("Zentix effects")) ns += Math.max(0, threads.getThreadCpuTime(id));
+            if (i != null && (i.getThreadName().startsWith("Zentix effects") && !i.getThreadName().contains("warm-up") || i.getThreadName().startsWith("Zentix laws"))) ns += Math.max(0, threads.getThreadCpuTime(id));
         }
         return ns / 1e9;
     }
@@ -129,8 +142,9 @@ public final class Ablaze {
         tick++;
         if (tick == 20) {
             if (MINES > 0) find(l);
+            else if (HOUSES > 0) village(l);
             else tower(l);
-            start = tick + 200;
+            start = tick + 600;
         }
         if (!KEPT.isEmpty()) {
             if (tick == 60) l.getServer().halt(false);
@@ -138,22 +152,32 @@ public final class Ablaze {
         }
         if (tick < 20 || tick <= start) return;
         int since = tick - start - 1;
-        if (STOREYS > 0 && since == 0) for (BlockPos p : lit) Fires.light(l, p, FireScene.cause());
-        if (STOREYS == 0 && since % EACH == 0 && since / EACH < lit.size()) Fires.light(l, lit.get(since / EACH), FireScene.cause());
+        if (since == 0) before = beside();
+        if (STOREYS + HOUSES > 0 && since == 0) for (BlockPos p : lit) Fires.light(l, p, FireScene.cause());
+        if (MINES > 0 && since % EACH == 0 && since / EACH < lit.size()) Fires.light(l, lit.get(since / EACH), FireScene.cause());
         if (since % 400 == 0) System.out.printf("ABLAZE after %d ticks %d blocks burn; %.2f ms a tick, worst %.0f%n", since, Field.of(l).burning(), sum / Math.max(1, since), worst);
         sum += ms;
         worst = Math.max(worst, ms);
         if (ms > 50) over++;
-        boolean still = lit.stream().noneMatch(p -> Destruction.falls(l, p, 64)) && Field.of(l).burning() == 0;
-        quiet = still ? quiet + 1 : 0;
+        // not in each tick: to count what burns is a seventh of the tick that is measured here
+        if (since % EACH == 0) quiet = lit.stream().noneMatch(p -> Destruction.falls(l, p, 64)) && Field.of(l).burning() == 0 ? quiet + EACH : 0;
         if (since <= EACH * lit.size() || quiet < 60 && since < LONGEST) return;
         DestructionMod.falls().finish(l);
+        if (HOUSES > 0) {
+            StringBuilder s = new StringBuilder();
+            for (BlockPos p : lit) {
+                int stands = 0;
+                for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, 0, 2 - FireScene.WIDE), p.offset(FireScene.LONG - 2, 2 * FireScene.HIGH, 1))) if (!l.getBlockState(q).isAir()) stands++;
+                s.append(' ').append(stands);
+            }
+            System.out.println("ABLAZE blocks left of each house:" + s);
+        }
         if (STOREYS > 0) {
             int stands = 0;
             for (BlockPos p : BlockPos.betweenClosed(lit.getFirst().offset(-3, -11, -3), lit.getFirst().offset(WIDE - 4, 4 * STOREYS - 12, WIDE - 4))) if (!l.getBlockState(p).isAir()) stands++;
             System.out.println("ABLAZE " + stands + " blocks are left where the tower stood");
         }
-        System.out.printf("ABLAZE over after %d ticks: tick %.2f ms on average, worst %.0f, %d over 50; the threads beside it worked %.1f s; %d still burn%n", since, sum / since, worst, over, beside(), Field.of(l).burning());
+        System.out.printf("ABLAZE over after %d ticks: tick %.2f ms on average, worst %.0f, %d over 50; the threads beside it worked %.1f s; %d still burn%n", since, sum / since, worst, over, beside() - before, Field.of(l).burning());
         System.out.flush();
         Runtime.getRuntime().halt(0);
     }
