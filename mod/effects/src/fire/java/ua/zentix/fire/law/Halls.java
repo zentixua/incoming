@@ -50,6 +50,8 @@ final class Halls {
         /** Openings to the yard: the place outside each, and the link that is its share of. */
         final LongArrayList mouth = new LongArrayList();
         final IntArrayList lets = new IntArrayList();
+        /** The side of its place each opening is on. */
+        final ByteArrayList way = new ByteArrayList();
         final IntArrayList parts = new IntArrayList();
         int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1, roofs;
         long read;
@@ -366,6 +368,7 @@ final class Halls {
                     links.addTo(key(p, -1, s == 0 ? 3 : s == 1 ? 4 : 5), 1);
                     outs.add(key(p, -1, s == 0 ? 3 : s == 1 ? 4 : 5));
                     h.mouth.add(Place.key(a, b, d));
+                    h.way.add((byte) s);
                 }
             }
             Stuff own = place.at(x, y, z);

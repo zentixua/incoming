@@ -38,8 +38,8 @@ public final class Cell {
     /** Under a roof on all its open sides: no wind lays its flames over. */
     boolean still;
     // ---- of the law of warmth alone
-    /** How much of its faces its flame has come over, below 0: none yet; how much air that has, 0..1; K over the world behind its skin. */
-    double cover = -1, air = 1, deep;
+    /** How much of its faces to a room its flame has come over, below 0: no law of warmth has it; the same of those to the yard; how much air that has, 0..1; K over the world behind its skin. */
+    double cover = -1, outer, air = 1, deep;
     /** W/m² on it of what is not its own flame; W/m² net of its room's air and light, as of the clock {@link #faced}. */
     double on, got, faced = -1;
     /** Faces to air, those of them to a room; the best oxygen there; J its faces in rooms gave in this step, and how well they breathe. */
@@ -47,7 +47,9 @@ public final class Cell {
     /** How many of {@link #near} can still catch, they come first; what those that burn give it; the looks these and its sides were asked in; the day's pace for it. */
     int catches, sorted = -1, asked = -1;
     double beside, pace = 1, luck;
-    double fresh, spent, breathes, chokes;
+    /** Which sides the flames that touch it stand on. */
+    int via, side;
+    double glows, fresh, spent, breathes, chokes;
     /** Whose fire fills its room; rooms beside it have to be looked for. */
     int byRoom = -1;
     boolean seek;
@@ -70,6 +72,8 @@ public final class Cell {
     public void out() {
         if (stage != Stage.BURNT) stage = Stage.WHOLE;
         heat = in = deep = 0;
+        if (cover > 0) cover = 0;
+        outer = 0;
         ember = Math.min(ember, .25);
         near = null;
     }
@@ -86,6 +90,7 @@ public final class Cell {
         c.ember = ember;
         c.by = by;
         c.cover = cover;
+        c.outer = outer;
         c.deep = deep;
         return c;
     }
@@ -126,7 +131,7 @@ public final class Cell {
     /** 0..1: how high its flames stand now; they grow in the first eighth of its time and sink in the last third. */
     public double flames() {
         if (stage == Stage.BURNS && stuff == Stuff.POOL) return rise(0, .012, fuel);
-        if (stage == Stage.BURNS && cover >= 0) return cover * rise(0, .3, fuel) * Math.min(1, 2 * air) * (1 - wet);
+        if (stage == Stage.BURNS && cover >= 0) return Math.max(cover, outer) * rise(0, .3, fuel) * Math.min(1, 2 * air) * (1 - wet);
         return stage != Stage.BURNS ? 0 : (.25 + .75 * rise(0, .12, 1 - fuel) * rise(0, .3, fuel)) * (1 - wet);
     }
 
