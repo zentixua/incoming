@@ -102,7 +102,7 @@ class MatterBlocksTest {
     /** An old fire's gas that waited behind walls is as old as the fire: it counted as a fresh cloud for a minute, and took the cells of what is near. */
     @Test
     void pentGasIsAsOldAsItsEvent() {
-        List<Release> in = new ArrayList<>(); Release.indoors(in, blocks((x, y, z) -> false), 0, .5, 0, .5, 500, .05, true, 300);
+        List<Release> in = new ArrayList<>(); Release.indoors(in, blocks((x, y, z) -> false), new Release.Room(0, MatterBlocks.HALL, false, true, 300), .5, 0, .5, 500, .05, new Vents());
         assertEquals(1, in.size()); assertEquals(300, in.getFirst().age()); assertTrue(in.getFirst().aside());
     }
 
@@ -127,7 +127,7 @@ class MatterBlocksTest {
     @Test
     void aDoorLetsLittleGasOut() {
         MatterBlocks house = blocks((x, y, z) -> room(x, y, z) && !(x > 4 && y < 2 && z == 0)); double pent = 0, out = 0;
-        assertEquals(2, house.opening(.5, 0, .5, 1e9));
+        assertEquals(2, house.opening(.5, 0, .5, 1e9, MatterBlocks.HALL));
         for (int step = 1; step <= 4; step++) {
             List<Release> in = new ArrayList<>(List.of(ball(0, 1, 0).vented(700), ball(0, 1, 0).vented(300)));
             pent = Release.indoors(in, house, .5, 0, .5, pent, .05, 0); double now = gas(in);
@@ -137,13 +137,38 @@ class MatterBlocksTest {
         assertEquals(0, Release.indoors(fire, house, .5, 0, .5, 0, .05, 0)); assertEquals(1.5, fire.getFirst().amounts().gas());
     }
 
+    private static Release.Room fire(int walls) { return new Release.Room(walls, MatterBlocks.HALL, true, false, Float.POSITIVE_INFINITY); }
+
+    /** One door lets out as much however many fires burn behind it: each counted it as its own, and a burning house blew through it at 400 m/s. Who stands behind a wall has a way of its own. */
+    @Test
+    void anOpeningIsSharedByAllWhoStandBeforeIt() {
+        MatterBlocks house = blocks((x, y, z) -> room(x, y, z) && !(x > 4 && y < 2 && z == 0)); double door = 2 * Release.BREATH * .1; Vents vents = new Vents();
+        for (int step = 0; step < 3; step++) {
+            double all = 0; vents.clear();
+            for (int i = 0; i < 12; i++) { List<Release> in = new ArrayList<>(List.of(ball(0, 1, 0).vented(20))); assertEquals(0, Release.indoors(in, house, fire(house.walls(.5, 0, .5)), .5, 0, .5, 0, .1, vents), "a fire's gas does not wait"); all += gas(in); assertEquals(10, in.getFirst().amounts().soot()); }
+            assertEquals(door, all, 1e-3, "step " + step);
+        }
+        MatterBlocks two = blocks((x, y, z) -> house.full(x, y, z) || house.full(x - 10, y, z)); vents.clear();
+        for (double x : new double[] {.5, 10.5}) { List<Release> in = new ArrayList<>(List.of(ball((float) x, 1, 0).vented(20))); Release.indoors(in, two, fire(MatterBlocks.INSIDE), x, 0, .5, 0, .1, vents); assertTrue(gas(in) > .9 * door || x < 1, "the next house: " + gas(in)); }
+    }
+
+    /** A cave is looked at as far as the gas of its burst reaches: 40 m wide, it was the field, and all gas of 10 t came at once out of a hole of three. */
+    @Test
+    void aWideCaveHoldsAGreatBurst() {
+        MatterBlocks cave = blocks((x, y, z) -> (Math.max(Math.abs(x), Math.abs(z)) > 20 || y < 0 || y > 12) && !(Math.max(Math.abs(x), Math.abs(z)) < 2 && y > 12));
+        double gas = 45000, far = Release.far(gas); assertEquals(MatterBlocks.HALL, Release.far(200)); assertTrue(far > 30 && far < 60, "" + far);
+        assertTrue(cave.opening(.5, 0, .5, 1e9, MatterBlocks.HALL) > 100, "by the near look it is open"); assertEquals(9, cave.opening(.5, 0, .5, 1e9, far), 1);
+        List<Release> in = new ArrayList<>(List.of(ball(0, 1, 0).vented(5000))); double pent = Release.indoors(in, cave, new Release.Room(MatterBlocks.INSIDE, far, false, false, 0), .5, 0, .5, 0, .05, new Vents());
+        assertTrue(gas(in) <= 10 * Release.VENT * .05); assertEquals(5000, gas(in) + pent, 1);
+    }
+
     /** What is walled but open to the sky, or has a wide mouth, holds nothing back; the field neither. */
     @Test
     void anOpeningCountsByItsSize() {
         MatterBlocks yard = blocks((x, y, z) -> Math.max(Math.abs(x), Math.abs(z)) == 11 && y < 12), shaft = blocks((x, y, z) -> Math.max(Math.abs(x), Math.abs(z)) == 4 && y < 20);
-        assertTrue(yard.walls(.5, 0, .5) >= MatterBlocks.INSIDE); assertTrue(yard.opening(.5, 0, .5, 1e9) > 250, "a courtyard: " + yard.opening(.5, 0, .5, 1e9));
-        double up = shaft.opening(.5, 0, .5, 1e9); assertTrue(up > 25 && up < 64, "a shaft of 7 m: " + up);
-        assertEquals(0, blocks(MatterBlocksTest::room).opening(.5, 0, .5, 1e9));
+        assertTrue(yard.walls(.5, 0, .5) >= MatterBlocks.INSIDE); assertTrue(yard.opening(.5, 0, .5, 1e9, MatterBlocks.HALL) > 250, "a courtyard: " + yard.opening(.5, 0, .5, 1e9, MatterBlocks.HALL));
+        double up = shaft.opening(.5, 0, .5, 1e9, MatterBlocks.HALL); assertTrue(up > 25 && up < 64, "a shaft of 7 m: " + up);
+        assertEquals(0, blocks(MatterBlocksTest::room).opening(.5, 0, .5, 1e9, MatterBlocks.HALL));
         for (MatterBlocks b : List.of(yard, blocks((x, y, z) -> false))) {
             List<Release> in = new ArrayList<>(List.of(ball(0, 1, 0).vented(900)));
             assertEquals(0, Release.indoors(in, b, .5, 0, .5, 0, .05, 0)); assertEquals(900, gas(in), 1e-3); assertEquals(1, in.size());

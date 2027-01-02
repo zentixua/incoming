@@ -372,7 +372,7 @@ public final class MatterEngine {
         grid.release();
         MatterGl.free(eddies.volume(), u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare, edges, live, found, lifted, kept); touch.close(); waves.close(); bodies.close(); picture.close(); costs.close();
         for (Reading r : readings) r.answer.free();
-        stream.close();
+        if (asks != null) asks.answer.free(); stream.close();
     }
 
     public int bricksInUse() { return grid.slots - grid.freeSlots(); }
@@ -1249,29 +1249,50 @@ public final class MatterEngine {
         wants.clear(); return l == null ? now : l;
     }
 
-    /** Places of a fault in the world, whose engine begins at ({@code x}, {@code z}): the fastest air, the worst leak, and what was given last nearest to the fastest. {@code cells}: with the fastest cell itself, for which the card is waited for (80 ms in a frame full of its work). */
+    /** Places of a fault in the world, whose engine begins at ({@code x}, {@code z}): the fastest air, the worst leak, and what was given last nearest to the fastest. {@code cells}: with the fastest cell itself, for which the card is waited for: checks only. */
     String where(double x, double z, boolean cells) {
         if (swiftest == null) return "worst leak in " + place(leakiest, x, z) + ", no number in " + place(unnumbered, x, z);
         Release by = null; double least = Double.POSITIVE_INFINITY; double[] at = middle(swiftest);
         for (List<Release> step : lately) for (Release r : step) { double far = Math.sqrt((r.x() - at[0]) * (r.x() - at[0]) + (r.y() - at[1]) * (r.y() - at[1]) + (r.z() - at[2]) * (r.z() - at[2])); if (far <= least) { least = far; by = r; } }
-        return "fastest in " + place(swiftest, x, z) + (cells ? fastest(swiftest, x, z) : "") + ", worst leak in " + place(leakiest, x, z) + (unnumbered == null ? "" : ", no number in " + place(unnumbered, x, z)) + (by == null ? ", nothing given lately"
+        return "fastest in " + place(swiftest, x, z) + (cells ? " (" + now(x, z) + ")" : "") + ", worst leak in " + place(leakiest, x, z) + (unnumbered == null ? "" : ", no number in " + place(unnumbered, x, z)) + (by == null ? ", nothing given lately"
                 : String.format(java.util.Locale.ROOT, ", given %.0f m from there: %s at %.0f %.0f %.0f, %s", least, by.shape(), by.x() + x, by.y(), by.z() + z, by.amounts()));
     }
 
-    /** The fastest air of a brick now, its way, its pressure and how open the cell and those beside it are: read back from the card, which waits for it; empty where the card cannot give a part. */
-    private String fastest(Brick b, double x, double z) {
-        if (grid.at[b.slot] != b || !org.lwjgl.opengl.GL.getCapabilities().OpenGL45) return "";
-        int sx = b.slot % ax * PAD, sy = b.slot / ax % ay * PAD, sz = b.slot / (ax * ay) * PAD, n = PAD * PAD * PAD, at = -1; float most = 0;
-        java.nio.FloatBuffer v = BufferUtils.createFloatBuffer(4 * n), q = BufferUtils.createFloatBuffer(n); ByteBuffer o = BufferUtils.createByteBuffer(4 * n);
-        org.lwjgl.opengl.GL45C.glGetTextureSubImage(u, 0, sx, sy, sz, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_FLOAT, v); org.lwjgl.opengl.GL45C.glGetTextureSubImage(p, 0, sx, sy, sz, PAD, PAD, PAD, GL11C.GL_RED, GL11C.GL_FLOAT, q);
-        org.lwjgl.opengl.GL45C.glGetTextureSubImage(a, 0, sx, sy, sz, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, o);
-        for (int k = 1; k <= 16; k++) for (int j = 1; j <= 16; j++) for (int i = 1; i <= 16; i++) { int c = i + PAD * (j + PAD * k); float w = Math.max(Math.abs(v.get(4 * c)), Math.max(Math.abs(v.get(4 * c + 1)), Math.abs(v.get(4 * c + 2)))); if (w > most) { most = w; at = c; } }
-        if (at < 0) return "";
-        StringBuilder s = new StringBuilder(); double h = MatterGrid.ACROSS[b.level]; int[] beside = {0, -1, 1, -PAD, PAD, -PAD * PAD, PAD * PAD}; String[] names = {"", "west", "east", "under", "over", "north", "south"};
-        s.append(String.format(java.util.Locale.ROOT, " (cell %.0f %.0f %.0f:", (b.x * 16 + at % PAD - .5) * h + x, (b.y * 16 + at / PAD % PAD - .5) * MatterGrid.UP[b.level], (b.z * 16 + at / (PAD * PAD) - .5) * h + z));
-        for (int k = 0; k < 7; k++) { int c = at + beside[k]; s.append(String.format(java.util.Locale.ROOT, "%s air %.0f %.0f %.0f, pressure %.0f, open %d %d %d of %d;", k == 0 ? "" : " " + names[k], v.get(4 * c), v.get(4 * c + 1), v.get(4 * c + 2), q.get(c), o.get(4 * c) & 255, o.get(4 * c + 1) & 255, o.get(4 * c + 2) & 255, o.get(4 * c + 3) & 255)); }
-        return s.append(')').toString();
+    /** What a brick held when its fault was seen, on its way from the card. */
+    private record Asked(MatterStream.Answer answer, Brick of) {}
+    private static final int BOX = PAD * PAD * PAD * 24;
+    private @org.jetbrains.annotations.Nullable Asked asks;
+
+    /** Asks the card for the brick of the fastest air as it is now, between two steps, and waits for nothing: {@link #named(double, double)} has the words some frames later. */
+    private void name() {
+        Brick b = swiftest; if (asks != null || b == null || grid.at[b.slot] != b) return;
+        int f = GL11C.GL_RGBA, half = GL30C.GL_HALF_FLOAT; MatterStream.Answer answer = stream.box(b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, BOX, new int[] {u, f, half, 8}, new int[] {m, f, half, 8}, new int[] {p, GL11C.GL_RED, GL11C.GL_FLOAT, 4}, new int[] {a, f, GL11C.GL_UNSIGNED_BYTE, 4});
+        if (answer != null) asks = new Asked(answer, b);
     }
+
+    /** The next fastest cell there are words for, the world's ({@code x}, {@code z}) being where the engine begins; null: none. */
+    @org.jetbrains.annotations.Nullable String named(double x, double z) {
+        if (asks == null || !asks.answer.ready(wait)) return null;
+        Asked was = asks; asks = null; ByteBuffer d = BufferUtils.createByteBuffer(BOX); was.answer.take(d); return fastest(was.of, d, x, z);
+    }
+
+    /** The fastest air of a brick, its way, pressure, heat and the gas that is born there, and how open the cell and those beside it are; then the hottest cell. Empty: the air is still. */
+    private static String fastest(Brick b, ByteBuffer d, double x, double z) {
+        int n = PAD * PAD * PAD, at = -1, hot = -1; float most = 0, heat = 0;
+        for (int k = 1; k <= 16; k++) for (int j = 1; j <= 16; j++) for (int i = 1; i <= 16; i++) { int c = i + PAD * (j + PAD * k); float w = Math.max(Math.abs(half(d, 8 * c)), Math.max(Math.abs(half(d, 8 * c + 2)), Math.abs(half(d, 8 * c + 4)))), q = half(d, 8 * (n + c) + 6); if (w > most) { most = w; at = c; } if (q > heat) { heat = q; hot = c; } }
+        if (at < 0) return "";
+        StringBuilder s = new StringBuilder(); int[] beside = {0, -1, 1, -PAD, PAD, -PAD * PAD, PAD * PAD}; String[] names = {"", "west", "east", "under", "over", "north", "south"};
+        s.append(String.format(java.util.Locale.ROOT, "cell %s of %.1f m:", cell(b, at, x, z), MatterGrid.ACROSS[b.level]));
+        for (int k = 0; k < 7; k++) { int c = at + beside[k], o = 20 * n + 4 * c; s.append(String.format(java.util.Locale.ROOT, "%s air %.0f %.0f %.0f, pressure %.0f, heat %.1f m/s2, gas %.1f 1/s, open %d %d %d of %d;", k == 0 ? "" : " " + names[k], half(d, 8 * c), half(d, 8 * c + 2), half(d, 8 * c + 4), d.getFloat(16 * n + 4 * c), half(d, 8 * (n + c) + 6), half(d, 8 * c + 6), d.get(o) & 255, d.get(o + 1) & 255, d.get(o + 2) & 255, d.get(o + 3) & 255)); }
+        if (hot >= 0) s.append(String.format(java.util.Locale.ROOT, " the hottest of its brick %s: %.1f m/s2", cell(b, hot, x, z), heat)); return s.toString();
+    }
+
+    private static float half(ByteBuffer d, int at) { return Float.float16ToFloat(d.getShort(at)); }
+
+    private static String cell(Brick b, int at, double x, double z) { double h = MatterGrid.ACROSS[b.level]; return String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f", (b.x * 16 + at % PAD - .5) * h + x, (b.y * 16 + at / PAD % PAD - .5) * MatterGrid.UP[b.level], (b.z * 16 + at / (PAD * PAD) - .5) * h + z); }
+
+    /** The fastest cell at once. */
+    private String now(double x, double z) { boolean waits = wait; wait = true; if (asks != null) named(x, z); name(); String s = named(x, z); wait = waits; return s == null ? "" : s; }
 
     private static double[] middle(Brick b) { double h = 16 * MatterGrid.ACROSS[b.level]; return new double[] {(b.x + .5) * h, (b.y + .5) * 16 * MatterGrid.UP[b.level], (b.z + .5) * h}; }
 
@@ -1824,7 +1845,7 @@ public final class MatterEngine {
             if (b.leaves(patience)) gone.add(b);
         }
         if (held && bodies.on()) bounded++;
-        String line = !sound ? null : runaway.of(read, read < driven || vast && topSpeed < Math.max(Runaway.SOUND, lawful), totals[0] + settled[0] + dispersed(0), givenThen, topSpeed, worstDivergence, broken); if (line != null) fault = line;
+        String line = !sound ? null : runaway.of(read, read < driven || vast && topSpeed < Math.max(Runaway.SOUND, lawful), totals[0] + settled[0] + dispersed(0), givenThen, topSpeed, worstDivergence, broken); if (line != null) { fault = line; name(); }
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
         for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b) && b.leaves(patience)) grid.drop(b);      // asked again: one it takes from may have gone just now
