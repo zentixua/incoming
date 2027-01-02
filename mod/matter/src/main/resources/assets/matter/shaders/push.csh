@@ -22,6 +22,6 @@ void main() {
         float g = GRAIN / float(n); any_ = true; if (q.gas > 0.) { float w = q.gas * form(q, bi, c, mid, d) * g / DT; u.w += w; if (q.x0 > 0.) roofs += w; }       // gas that needs room: air flows out of the cell at this rate, 1/s
         for (int a = 0; a < 3; a++) if (a4[a] > 0. && (only < 0 || a == only)) { vec3 x = vec3(c) + .5; x[a] -= .5; ivec3 in_ = c; if (only >= 0) in_[only] = 15; float w = form(q, bi, in_, pos(bi, x), d); if (w > 0.) u[a] += w * g * (q.push[a] + q.push.w * d[a]); }
     }
-    u.w = min(u.w, MAKES / DT); if (VENTS > 0. && roofs > .5 * u.w) u.w = -u.w;      // pent.glsl
+    bool under = VENTS > 0. && roofs > .5 * u.w; u.w = min(u.w, MAKES / DT); if (under) u.w = -u.w;      // pent.glsl
     if (any_) { if (only >= 0) u.w = 0.; u += imageLoad(O, t); u.xyz = clamp(u.xyz, -400., 400.); imageStore(O, t, unrounded(u, t)); }
 }

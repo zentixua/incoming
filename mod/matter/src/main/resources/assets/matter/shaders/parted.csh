@@ -2,7 +2,7 @@
 #include cells
 #include body
 // What a sweep of the pressure (smooth.csh) needs of a cell and no sweep changes: the gas that comes together in it, and whether it
-// has walls: 0 no face open, -1 the same where air may be shut in, 1 all faces open, 2 some of them shut; what is over 2: how it gives way (GIVE).
+// has walls: 0 no face open, -1 the same where air may be shut in, 1 all faces open, 2 some of them shut; what is over 2: how it gives way (GIVE) and how its gas does (pent.glsl).
 layout(rg32f, binding = 0) uniform writeonly image3D R;
 layout(binding = 0) uniform sampler3D U;
 layout(binding = 1) uniform sampler3D A;
@@ -34,6 +34,6 @@ void main() {
     a = whole(bi, t, a); a1 = vec3(whole(bi, t + X, vec4(a1.x)).x, whole(bi, t + Y, vec4(a1.y)).y, whole(bi, t + Z, vec4(a1.z)).z);
     // it gives way to what the pressure is over that of the air round it, the level above: near a great burst that is thousands everywhere, and by its own height every eave drew in air for nothing
     float gives = kind > 2. ? (kind - 2.) * above(bi, c) : 0.;
-    float gas = u.w * a.w, from = 0.; if (pent(gas)) { gas = kind < .5 || texelFetch(P, t, 0).x < PRESSED ? -gas : 0.; from = gas / PRESSED; if (kind > .5) kind = max(kind, 2.) + from; }
+    float gas = u.w * a.w; if (pent(gas)) { float p = texelFetch(P, t, 0).x; gas = kind < .5 || p < PRESSED ? -gas : 0.; if (kind > .5) kind = max(kind, 2.) + gas / PRESSED; }
     imageStore(R, t, vec4(dot((a1 * u1 - a.xyz * u.xyz) / h, vec3(1)) - gas - gives, kind, 0, 0));
 }

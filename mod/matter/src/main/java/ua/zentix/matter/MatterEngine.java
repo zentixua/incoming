@@ -1424,16 +1424,16 @@ public final class MatterEngine {
     }
 
     private void velocity(float next) {
-        float vents = waves.throwing(time) ? 0 : (float) Release.VENT; for (MatterGl.Program q : new MatterGl.Program[]{push, now(this.restrict), now(this.parted), now(this.project)}) { q.use(); q.f("VENTS", vents); }      // pent.glsl
+        float vents = waves.throwing(time) ? 0 : (float) Release.VENT;      // pent.glsl
         MatterGl.Program advU = now(this.advU), force = now(this.force); advU.use(); MatterGl.read(0, u); advU.i("MODE", 0); MatterGl.write(0, phi, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         aprons(phi, 1);
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         if (law.confinement > 0) { aprons(u1, 1); curl.use(); MatterGl.read(0, u1); MatterGl.write(0, phi, MatterGl.RGBA16F); over(curl, 8); aprons(phi, 0); }
         force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); lobes(force); int there = eddies.give(stream, wait) ? 1 : 0; force.f4("SWIRLS", there * of(swirls, 0), there * of(swirls, 1), there * of(swirls, 2), there * of(swirls, 3)); force.f4("RISEN", of(risen, 0), of(risen, 1), of(risen, 2), of(risen, 3)); MatterGl.read(5, eddies.volume());
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); ends(force, total * 2); over(force, 8); if (mixed != law.stirred) { mixed = law.stirred; MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); }
-        if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); push.use(); ends(push, touch.groups()); touched(push); }
+        if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); push.use(); push.f("VENTS", vents); ends(push, touch.groups()); touched(push); }
         if (waves.throwing(time)) { hurl.use(); waves.use(hurl, time, time + next); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.read(0, u1); MatterGl.read(1, a); MatterGl.read(2, m); ends(hurl, total * 2); over(hurl, 8); }
-        bodies.after(time, next); airs(next);
+        bodies.after(time, next); airs(next); for (MatterGl.Program q : List.of(now(restrict), now(parted), now(project))) { q.use(); q.f("VENTS", vents); }      // those that run from here on: a body may have come or gone just now
         average(u, 1); aprons(u, 3);      // the pressure asks the bricks beside themselves
     }
 
